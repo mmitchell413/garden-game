@@ -14,6 +14,10 @@ var _checks := 0
 
 
 func _ready() -> void:
+	if "weather" in OS.get_cmdline_user_args():
+		_test_real_weather()
+		_finish()
+		return
 	_test_every_plant()
 	_test_chill()
 	_test_winter_rest()
@@ -24,6 +28,14 @@ func _ready() -> void:
 	_test_light()
 	_test_unlocking()
 	_test_words()
+	_test_sleeping_out_frost()
+	_test_ripe_at_bedtime()
+	_test_digging_up()
+	_test_glasshouse_stays()
+	_finish()
+
+
+func _finish() -> void:
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -113,7 +125,8 @@ func _test_every_plant() -> void:
 		_check(not harvests.is_empty(), "%s ripens (forecast %d)" % [species.id, forecast])
 		if harvests.is_empty():
 			continue
-		_check(absi(harvests[0] - forecast) <= 1, "%s ripens after %d nights as forecast, %d" % [species.id, harvests[0], forecast])
+		# Forecasts allow for cloudy days, and there are none here.
+		_check(harvests[0] <= forecast + 1 and harvests[0] >= forecast * 0.8 - 3.0, "%s ripens after %d nights as forecast, %d" % [species.id, harvests[0], forecast])
 		_check(harvests[0] <= species.days * SLOWEST + 30.0, "%s is not too slow: %d nights for %d days" % [species.id, harvests[0], species.days])
 		if species.is_yearly:
 			_equal(harvests.size(), 2 * species.picks, "%s crops fully two years running %s" % [species.id, harvests])
@@ -257,3 +270,84 @@ func _test_words() -> void:
 	_equal(Species.find("spinach").named(), "spinach", "no article for spinach")
 	_equal(Species.find("fig").starts_text(1), "1 fig sapling", "one sapling")
 	_equal(Species.find("potato").starts_text(4), "4 potato tubers", "seed potatoes")
+
+
+## Grows every outdoor plant through real weather, watered and fed but never covered.
+func _test_real_weather() -> void:
+	for species in Species.all():
+		if species.wants_glass or species.is_pond_plant():
+			continue
+		for weather_seed: int in [11, 42]:
+			var weather := Weather.new(weather_seed)
+			var garden := _prepared_garden()
+			var day := 1
+			while not GardenWords.is_good_to_plant(species, day):
+				day += 1
+			garden.current_day = day
+			garden.use(Garden.Tool.TROWEL, BED, species.id)
+			_support(garden, species)
+			var planted := day
+			var forecast := GardenWords._nights_left(garden, 1, weather.on(day))
+			while garden.plants.has(1) and not garden.is_ready(1) and garden.stage_of(1) != Garden.Stage.SPENT and day < planted + 5 * GardenCalendar.DAYS_PER_YEAR:
+				_tend(garden)
+				garden.pass_night(weather.on(day), weather.on(day + 1))
+				day += 1
+			var nights := day - planted
+			_check(garden.plants.has(1) and garden.is_ready(1), "%s ripens in real weather (seed %d, day %d, %d nights)" % [species.id, weather_seed, planted, nights])
+			_check(nights <= forecast * 1.15 + 3.0, "%s is about on time: %d nights, forecast %d (seed %d)" % [species.id, nights, forecast, weather_seed])
+
+
+func _support(garden: Garden, species: Species) -> void:
+	if not species.supports.is_empty():
+		garden.build(species.supports[0], Garden.square_of(BED), Garden.square_of(BED))
+
+
+func _test_sleeping_out_frost() -> void:
+	var garden := _planted("wasabi", 60.0, WINTER)
+	garden.plants[1]["asleep"] = true
+	var bitter := DayWeather.usual(WINTER)
+	bitter.low = -5.0
+	_check(not garden.fears_frost(1, bitter), "a sleeping plant fears no frost")
+	garden.pass_night(bitter, DayWeather.usual(WINTER + 1))
+	_check(garden.stage_of(1) != Garden.Stage.SPENT, "and lives through the hardest one")
+
+
+func _test_ripe_at_bedtime() -> void:
+	var species := Species.find("blueberry")
+	var garden := _planted("blueberry", species.days + 1.0, 86)
+	garden.plants[1]["ripe_nights"] = 2
+	var day := _pass_nights(garden, 86, 5)
+	_check(garden.plants[1]["asleep"], "a bush with berries left still falls asleep")
+	_check(not garden.is_ready(1), "without its berries")
+	_check(garden.wants_pruning(1), "and can be pruned")
+	_equal(garden.plants[1]["cropped"], 1, "the crop counts for the year it ripened, by day %d" % day)
+	var lavender := _planted("lavender", Species.find("lavender").days, WINTER)
+	lavender.plants[1]["asleep"] = true
+	_equal(PlantShapes.look_of(lavender, 1)["fruit"], -1.0, "lavender does not bloom in the snow")
+
+
+func _test_digging_up() -> void:
+	for species_id: String in ["blueberry", "dahlia", "tomato"]:
+		var garden := _planted(species_id, 30.0)
+		var before: int = garden.market.seeds[species_id]
+		garden.use(Garden.Tool.SHOVEL, BED)
+		_check(not garden.plants.has(1), "%s is dug up" % species_id)
+		_equal(garden.market.seeds[species_id], before + (0 if species_id == "tomato" else 1), "%s goes back in the seed box if it can be moved" % species_id)
+	var frosted := _planted("dahlia", 30.0)
+	frosted.plants[1]["ended"] = true
+	var tubers: int = frosted.market.seeds["dahlia"]
+	frosted.use(Garden.Tool.SHOVEL, BED)
+	_equal(frosted.market.seeds["dahlia"], tubers + 1, "frost spares the dahlia's tuber")
+
+
+func _test_glasshouse_stays() -> void:
+	var garden := _prepared_garden()
+	garden.build("glasshouse", Garden.square_of(BED), Garden.square_of(BED))
+	var house := 0
+	for id in garden.layout.pieces:
+		if garden.layout.kind_of(id).is_heated():
+			house = id
+	_equal(garden.why_keep(house), "", "an empty glasshouse can be put away")
+	garden.use(Garden.Tool.TROWEL, BED, "banana" if Species.find("banana") else "vanilla")
+	_check(garden.plants.has(1), "a tropical plant goes in")
+	_check(garden.why_keep(house) != "", "and the glasshouse stays while it grows")

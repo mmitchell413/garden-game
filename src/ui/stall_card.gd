@@ -9,6 +9,11 @@ enum Shelf { NOW, LATER, TENDER, SOON }
 const WIDTH := 720.0
 const LIST_HEIGHT := 400.0
 const SHELVES: Array[String] = ["To plant now", "Other seasons", "Glass and pond", "Coming next"]
+const EMPTY_SHELVES: Array[String] = [
+	"Nothing to plant just now.", "Everything I have can go in the ground today.",
+	"Plants for a heated glasshouse or a pond come here once you have grown a few rare kinds.",
+	"That is everything there is to grow. What a garden!",
+]
 ## How many plants of each tier to promise at once.
 const SOON_SHOWN := 3
 ## Buying a tool puts the next, dearer one in its place, so wait out a double click.
@@ -248,11 +253,18 @@ func _list_seeds(market: Market) -> void:
 		var compost := _add_row(Color("7a5340"), "Compost, %d scoops in your bin" % market.compost, "Feeds tired soil. Work it in with the hoe." + _shortfall(market, Market.COMPOST_PRICE))
 		_add_deal(compost, "%d scoops for %d" % [Market.COMPOST_PACK, Market.COMPOST_PRICE], "compost", "", 1, market.coins >= Market.COMPOST_PRICE)
 	var coming := {}
-	for species in Species.all():
+	var in_order := Species.all().duplicate()
+	if _shelf == Shelf.NOW:
+		in_order.sort_custom(func(one: Species, other: Species) -> bool:
+			var is_good := GardenWords.is_good_to_plant(one, day)
+			if is_good != GardenWords.is_good_to_plant(other, day):
+				return is_good
+			return Species.all().find(one) < Species.all().find(other))
+	for species: Species in in_order:
 		if not market.is_unlocked(species):
 			coming[species.tier] = coming.get(species.tier, 0) + 1
 			if _shelf == Shelf.SOON and coming[species.tier] <= SOON_SHOWN:
-				_add_row(Color(species.color, 0.35), species.label(), "%s. %s" % [species.tier.capitalize(), GardenWords.unlock_text(market, species)], species)
+				_add_row(Color(species.color, 0.45), species.label(), "%s. %s" % [species.tier.capitalize(), GardenWords.unlock_text(market, species)], species)
 			continue
 		if _shelf != _shelf_of(species, day):
 			continue
@@ -262,7 +274,7 @@ func _list_seeds(market: Market) -> void:
 		_add_deal(row, "%d %s for %d" % [species.packet_seeds, species.starts_noun(species.packet_seeds), species.packet_price], "seeds", species.id, 1,
 			market.coins >= species.packet_price)
 	if _rows.get_child_count() == 0:
-		_rows.add_child(CozyTheme.note("Nothing on this shelf just now."))
+		_rows.add_child(CozyTheme.note(EMPTY_SHELVES[_shelf]))
 
 
 static func _shelf_of(species: Species, day: int) -> Shelf:
@@ -277,12 +289,12 @@ func _add_shelves() -> void:
 		_shelves.remove_child(old)
 		old.queue_free()
 	for i in SHELVES.size():
-		var button := CozyTheme.button(SHELVES[i], func() -> void:
+		var button := CozyTheme.tab(SHELVES[i], func() -> void:
 			_shelf = i as Shelf
 			refresh()
 			_scroll.scroll_vertical = 0)
 		button.add_theme_font_size_override("font_size", 18)
-		button.modulate.a = 1.0 if i == _shelf else 0.7
+		button.button_pressed = i == _shelf
 		button.set_meta("deal", "shelf %d" % i)
 		_shelves.add_child(button)
 

@@ -13,6 +13,8 @@ const TIRED_SOIL := "Tired soil. Compost, peas or a rest will feed it."
 const FORECAST_NIGHTS := 4 * GardenCalendar.DAYS_PER_YEAR
 ## A usual end this late means that winter does not stop it.
 const NEVER := 1 << 20
+## Clouds and dry spells slow plants a little, so forecasts allow for them.
+const REAL_WEATHER := 0.9
 const GOOD_NOW := "Good to plant now."
 const GROUND_NAMES: Array[String] = ["Rough ground", "Dug over", "Ready to plant"]
 
@@ -78,7 +80,7 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 	if scores["warmth"] < 0.75:
 		return "A little cool, so growing slowly." if high < species.best_low \
 			else "A little warm, so growing slowly."
-	var waiting := _waiting_text(species, plant, today.day)
+	var waiting := _waiting_text(garden, id, today.day)
 	if waiting != "":
 		return waiting
 	if garden.soil_under(id, "moisture") < DRYING_MOISTURE:
@@ -101,10 +103,15 @@ static func _resting_tip(garden: Garden, id: int) -> String:
 
 
 ## Why a plant that has grown enough is not flowering yet, or "".
-static func _waiting_text(species: Species, plant: Dictionary, day: int) -> String:
+static func _waiting_text(garden: Garden, id: int, day: int) -> String:
+	var species := garden.species_of(id)
+	var plant := garden.plants[id]
 	if plant["growth"] < species.waiting_growth() - 0.001 or plant["growth"] > species.waiting_growth() + 0.001:
 		return ""
 	if plant["chill"] < species.chill_nights:
+		var cover := garden.cover_of(id)
+		if cover and cover.is_heated():
+			return "It needs a cold winter first, and it is always warm in here."
 		return "Content, and needs %d more cold nights before it blooms." % (species.chill_nights - plant["chill"])
 	if species.is_yearly and plant["cropped"] >= GardenCalendar.year_of(day):
 		return "Its crop is done for this year. More will come next year."
@@ -164,7 +171,8 @@ static func usual_end(species: Species) -> int:
 static func is_too_late(species: Species, day: int) -> bool:
 	var day_of_year := (day - 1) % GardenCalendar.DAYS_PER_YEAR + 1
 	var nights := _nights_until(species, Garden.NEW_PLANT, 1.0, day, PieceKind.find("basic_bed"), null)
-	return day_of_year > Weather.LAST_FROST and (nights < 0 or day_of_year + nights > usual_end(species))
+	# Plants that sleep through winter carry on in spring.
+	return day_of_year > Weather.LAST_FROST and not species.winters and (nights < 0 or day_of_year + nights > usual_end(species))
 
 
 static func is_too_early(species: Species, day: int) -> bool:
@@ -185,7 +193,7 @@ static func ready_text(garden: Garden, id: int, today: DayWeather) -> String:
 	var day_of_year := (today.day - 1) % GardenCalendar.DAYS_PER_YEAR + 1
 	var cover := garden.cover_of(id)
 	var is_heated := cover != null and cover.is_heated()
-	if day_of_year > Weather.LAST_FROST and day_of_year + nights > usual_end(species) and not is_heated:
+	if day_of_year > Weather.LAST_FROST and not species.winters and day_of_year + nights > usual_end(species) and not is_heated:
 		return "%s, but frost may come before it is ready" % title
 	return "%s, ready in about %s" % [title, _days(nights)]
 
@@ -228,7 +236,7 @@ static func _count_nights(species: Species, plant: Dictionary, food: float, day:
 		plant["asleep"] = Garden.sleeps_on(species, night, high)
 		if low < Species.CHILL_BELOW:
 			plant["chill"] += 1
-		Garden.advance(species, plant, minf(food, minf(species.light_score(light), species.warmth_score(high))), night)
+		Garden.advance(species, plant, minf(food, minf(species.light_score(light), species.warmth_score(high))) * REAL_WEATHER, night)
 		if plant["growth"] > species.days - 0.001:
 			return night - day + 1
 	return -1
@@ -256,7 +264,7 @@ static func facts(species: Species) -> String:
 	const SUN := {"full": "full sun", "part": "part shade or sun", "shade": "shade"}
 	var lines: Array[String] = []
 	var when := "Grow it under heated glass" if species.wants_glass else "Plant in %s" % " and ".join(species.seasons)
-	lines.append("%s. Takes about %s%s." % [when, _days(roundi(species.days)), ", then crops every year" if species.is_yearly else ""])
+	lines.append("%s. Takes about %s%s." % [when, _long_time(roundi(species.days)), ", then %s every year" % ("blooms" if species.picture == "flower" else "crops") if species.is_yearly else ""])
 	lines.append("Likes %d to %d°F, %s and %s." % [species.best_low, species.best_high, SUN[species.sun], WATER[species.water_level]])
 	var wants: Array[String] = []
 	if species.size > Garden.SLOTS_PER_SQUARE:
@@ -274,8 +282,8 @@ static func facts(species: Species) -> String:
 ## What has to happen before the seed seller stocks a plant.
 static func unlock_text(market: Market, species: Species) -> String:
 	var needed := market.needed_for(species)
-	var what: String = {"common": "more crop", "rare": "new kind", "exotic": "rare kind"}[species.tier]
-	return "Harvest %d %s%s first" % [needed, what, "" if needed == 1 else "s"]
+	var what: String = {"common": "crop", "rare": "kind", "exotic": "rare kind"}[species.tier]
+	return "Pip will stock it after you %s %d more %s%s." % ["pick" if species.tier == "common" else "grow", needed, what, "" if needed == 1 else "s"]
 
 
 ## Whether to put it with the seeds for now: in season, and with time to ripen.
@@ -290,20 +298,30 @@ static func is_good_to_plant(species: Species, day: int) -> bool:
 static func planting_fit(species: Species, day: int) -> String:
 	if species.wants_glass:
 		return "Grow it in a pond in a heated glasshouse." if species.is_pond_plant() else "Grow it in a heated glasshouse, any time."
-	if species.is_pond_plant() and GardenCalendar.season_name(day) in species.seasons:
-		return "Grow it in a pond."
+	var season := next_season(species, day)
+	if species.is_pond_plant():
+		return "Grow it in a pond%s." % ("" if season == GardenCalendar.season_name(day) else ", from %s" % season)
+	if season != GardenCalendar.season_name(day):
+		return "Best kept for %s." % season
 	var high := Climate.daytime_high(day)
-	if not GardenCalendar.season_name(day) in species.seasons:
-		return "Best kept for %s." % species.seasons[0]
 	if is_too_late(species, day):
 		return "Too late to be ready before the cold."
 	if is_too_early(species, day):
 		return "Safest after Spring %d, when frosts end." % Weather.LAST_FROST
-	if species.is_bulb() or species.chill_nights > 0:
+	if species.is_bulb() or species.chill_nights > 0 or species.warmth_score(high) >= 0.75:
 		return GOOD_NOW
-	if species.warmth_score(high) < 0.35:
-		return "Too cool to grow yet." if high < species.best_low else "Too hot for it now."
-	return "Slow to grow just now." if species.warmth_score(high) < 0.75 else GOOD_NOW
+	if high > species.best_high:
+		return "Fine to plant. It grows slowly in this heat, then picks up."
+	return "Too cool to grow yet." if species.warmth_score(high) < 0.35 else "Fine to plant. A little slow until it warms up."
+
+
+## The season it can be planted in, now or soonest.
+static func next_season(species: Species, day: int) -> String:
+	for ahead in 4:
+		var season := GardenCalendar.season_name(day + ahead * GardenCalendar.DAYS_PER_SEASON)
+		if season in species.seasons:
+			return season
+	return species.seasons[0]
 
 
 ## A few lines for the morning, good news first.
@@ -355,9 +373,9 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 			at_risk[garden.plants[id]["species"]] = 1
 			is_cloth_enough = is_cloth_enough or frost_cloth_saves(garden, id, today)
 	if not at_risk.is_empty():
-		notes.append("%s tonight. Pick anything ready from: %s." % [_threat(today), _list(at_risk)])
+		notes.append("%s tonight. It may harm: %s." % [_threat(today), _list(at_risk)])
 		if is_cloth_enough:
-			notes.append("Frost cloth over a bed would keep them safe.")
+			notes.append("Frost cloth over a bed would keep them safe. Pick anything that is ready.")
 	elif today.kind == DayWeather.Kind.HEAT and not garden.plants.is_empty():
 		notes.append("A very hot day. Soil will dry fast.")
 	elif in_hail:
@@ -406,6 +424,13 @@ static func shorten(names: Array[String], most := 5) -> String:
 	if names.size() <= most + 1:
 		return ", ".join(names)
 	return "%s and %d more" % [", ".join(names.slice(0, most)), names.size() - most]
+
+
+static func _long_time(days: int) -> String:
+	if days <= GardenCalendar.DAYS_PER_YEAR:
+		return _days(days)
+	var halves := roundi(2.0 * days / GardenCalendar.DAYS_PER_YEAR)
+	return ["a year", "a year and a half"][halves - 2] if halves < 4 else "%s%s years" % [halves / 2, " and a half" if halves % 2 else ""]
 
 
 static func _days(count: int) -> String:

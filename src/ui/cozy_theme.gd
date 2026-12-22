@@ -82,6 +82,20 @@ static func button(text: String, action: Callable) -> Button:
 	return made
 
 
+## A page tab: green while its page is open, and paper otherwise.
+static func tab(text: String, action: Callable) -> Button:
+	var made := button(text, action)
+	made.toggle_mode = true
+	made.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
+	for state: String in ["normal", "hover"]:
+		made.add_theme_stylebox_override(state, _box(PAPER.lightened(0.3) if state == "hover" else PAPER, PAPER_EDGE.darkened(0.12), 14, 12))
+	made.add_theme_stylebox_override("pressed", _box(LEAF, LEAF.darkened(0.22), 14, 12))
+	for state: String in ["font_color", "font_hover_color", "font_focus_color"]:
+		made.add_theme_color_override(state, INK)
+	made.add_theme_color_override("font_hover_pressed_color", PAPER)
+	return made
+
+
 ## Text drawn straight over the game, readable against both sky and grass.
 static func float_text(label: Label, size: int) -> void:
 	label.add_theme_font_override("font", _font(600))

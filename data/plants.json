@@ -51,7 +51,7 @@
 		"note": "Frost makes the roots sweeter."
 	},
 	"calendula": {
-		"name": "calendula", "plural": "calendulas", "start": "seed", "tier": "common", "unlock_after": 4,
+		"name": "calendula", "plural": "calendulas", "start": "seed", "tier": "common", "unlock_after": 2,
 		"real_days": 55, "sprout_days": 3.1, "regrow_days": 3, "picks": 8, "yield": 2, "keeps_days": 7,
 		"seasons": ["spring", "autumn"], "hardy_f": 24, "best_f": [50, 75],
 		"water": "medium", "sun": "full", "nutrients": 0.003, "size": 1,
@@ -61,7 +61,7 @@
 		"note": "Slows down in high summer."
 	},
 	"marigold": {
-		"name": "marigold", "plural": "marigolds", "start": "seed", "tier": "common", "unlock_after": 8,
+		"name": "marigold", "plural": "marigolds", "start": "seed", "tier": "common", "unlock_after": 5,
 		"real_days": 55, "sprout_days": 1.7, "regrow_days": 4, "picks": 8, "yield": 3, "keeps_days": 7,
 		"seasons": ["spring", "summer"], "hardy_f": 32, "best_f": [60, 90],
 		"water": "medium", "sun": "full", "nutrients": 0.003, "size": 1,
@@ -71,7 +71,7 @@
 		"note": "Its scent is said to keep pests from its neighbors."
 	},
 	"carrot": {
-		"name": "carrot", "plural": "carrots", "start": "seed", "tier": "common", "unlock_after": 10,
+		"name": "carrot", "plural": "carrots", "start": "seed", "tier": "common", "unlock_after": 6,
 		"real_days": 70, "sprout_days": 4.3, "regrow_days": 0, "picks": 1, "yield": 1, "keeps_days": 14,
 		"sweetens": true,
 		"seasons": ["spring", "summer"], "hardy_f": 18, "best_f": [55, 75],
@@ -82,7 +82,7 @@
 		"note": "Slow to sprout. A frost turns its starch to sugar."
 	},
 	"tomato": {
-		"name": "tomato", "plural": "tomatoes", "start": "seed", "tier": "common", "unlock_after": 16,
+		"name": "tomato", "plural": "tomatoes", "start": "seed", "tier": "common", "unlock_after": 10,
 		"real_days": 110, "sprout_days": 2.0, "regrow_days": 4, "picks": 8, "yield": 3, "keeps_days": 8,
 		"prune": "shoots",
 		"seasons": ["spring"], "hardy_f": 32, "best_f": [65, 88],
@@ -93,7 +93,7 @@
 		"note": "Snip out the side shoots and it puts more into its fruit."
 	},
 	"beet": {
-		"name": "beet", "plural": "beets", "start": "seed", "tier": "common", "unlock_after": 14,
+		"name": "beet", "plural": "beets", "start": "seed", "tier": "common", "unlock_after": 8,
 		"real_days": 60, "sprout_days": 2.8, "regrow_days": 0, "picks": 1, "yield": 1, "keeps_days": 10,
 		"seasons": ["spring", "summer"], "hardy_f": 24, "best_f": [50, 75],
 		"water": "medium", "sun": "full", "nutrients": 0.004, "size": 1,
@@ -103,7 +103,7 @@
 		"note": "Each knobbly seed is really a cluster of seeds."
 	},
 	"green_onion": {
-		"name": "green onion", "plural": "green onions", "start": "seed", "tier": "common", "unlock_after": 18,
+		"name": "green onion", "plural": "green onions", "start": "seed", "tier": "common", "unlock_after": 11,
 		"real_days": 60, "sprout_days": 2.8, "regrow_days": 0, "picks": 1, "yield": 1, "keeps_days": 14,
 		"seasons": ["spring", "summer"], "hardy_f": 14, "best_f": [50, 75],
 		"water": "medium", "sun": "full", "nutrients": 0.003, "size": 1,
@@ -113,7 +113,7 @@
 		"note": "Slim enough to fit between other crops."
 	},
 	"chard": {
-		"name": "bunch of chard", "plural": "bunches of chard", "plant_name": "Swiss chard", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 22,
+		"name": "bunch of chard", "plural": "bunches of chard", "plant_name": "Swiss chard", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 13,
 		"real_days": 60, "sprout_days": 2.8, "regrow_days": 4, "picks": 7, "yield": 1, "keeps_days": 7,
 		"seasons": ["spring", "summer"], "hardy_f": 22, "best_f": [50, 80],
 		"water": "medium", "sun": "part", "nutrients": 0.004, "size": 2,
@@ -123,7 +123,7 @@
 		"note": "Handles summer heat better than other greens."
 	},
 	"zinnia": {
-		"name": "zinnia", "plural": "zinnias", "start": "seed", "tier": "common", "unlock_after": 26,
+		"name": "zinnia", "plural": "zinnias", "start": "seed", "tier": "common", "unlock_after": 16,
 		"real_days": 65, "sprout_days": 1.5, "regrow_days": 3, "picks": 9, "yield": 2, "keeps_days": 8,
 		"seasons": ["spring", "summer"], "hardy_f": 32, "best_f": [65, 92],
 		"water": "medium", "sun": "full", "nutrients": 0.003, "size": 1,
@@ -133,7 +133,7 @@
 		"note": "The more you cut, the more it blooms."
 	},
 	"bush_bean": {
-		"name": "bean", "plural": "beans", "plant_name": "bush bean", "start": "seed", "tier": "common", "unlock_after": 30,
+		"name": "bean", "plural": "beans", "plant_name": "bush bean", "start": "seed", "tier": "common", "unlock_after": 18,
 		"real_days": 60, "sprout_days": 2.5, "regrow_days": 3, "picks": 4, "yield": 6, "keeps_days": 5,
 		"seasons": ["spring", "summer"], "hardy_f": 32, "best_f": [65, 85],
 		"water": "medium", "sun": "full", "nutrients": -0.006, "size": 1,
@@ -143,7 +143,7 @@
 		"note": "Its roots feed the soil with nitrogen."
 	},
 	"kale": {
-		"name": "bunch of kale", "plural": "bunches of kale", "plant_name": "kale", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 34,
+		"name": "bunch of kale", "plural": "bunches of kale", "plant_name": "kale", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 20,
 		"real_days": 60, "sprout_days": 2.1, "regrow_days": 4, "picks": 7, "yield": 1, "keeps_days": 10,
 		"sweetens": true,
 		"seasons": ["spring", "summer"], "hardy_f": 6, "best_f": [45, 75],
@@ -154,7 +154,7 @@
 		"note": "Stands through snow, and tastes better for it."
 	},
 	"dill": {
-		"name": "bunch of dill", "plural": "bunches of dill", "plant_name": "dill", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 38,
+		"name": "bunch of dill", "plural": "bunches of dill", "plant_name": "dill", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 23,
 		"real_days": 50, "sprout_days": 3.7, "regrow_days": 4, "picks": 4, "yield": 1, "keeps_days": 5,
 		"seasons": ["spring", "summer"], "hardy_f": 26, "best_f": [55, 80],
 		"water": "medium", "sun": "full", "nutrients": 0.003, "size": 1,
@@ -164,7 +164,7 @@
 		"note": "Its flat flowers feed helpful insects."
 	},
 	"alyssum": {
-		"name": "sprig of alyssum", "plural": "sprigs of alyssum", "plant_name": "sweet alyssum", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 42,
+		"name": "sprig of alyssum", "plural": "sprigs of alyssum", "plant_name": "sweet alyssum", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 25,
 		"real_days": 50, "sprout_days": 2.8, "regrow_days": 3, "picks": 8, "yield": 3, "keeps_days": 7,
 		"seasons": ["spring", "autumn"], "hardy_f": 25, "best_f": [50, 78],
 		"water": "medium", "sun": "full", "nutrients": 0.002, "size": 1,
@@ -174,7 +174,7 @@
 		"note": "A carpet of honey for small bees."
 	},
 	"cucumber": {
-		"name": "cucumber", "plural": "cucumbers", "start": "seed", "tier": "common", "unlock_after": 46,
+		"name": "cucumber", "plural": "cucumbers", "start": "seed", "tier": "common", "unlock_after": 28,
 		"real_days": 55, "sprout_days": 1.8, "regrow_days": 2, "picks": 7, "yield": 2, "keeps_days": 5,
 		"seasons": ["spring", "summer"], "hardy_f": 32, "best_f": [65, 88],
 		"water": "high", "sun": "full", "nutrients": 0.009, "size": 2, "supports": ["trellis"],
@@ -184,7 +184,7 @@
 		"note": "Climbing keeps the fruit straight and clean."
 	},
 	"basil": {
-		"name": "bunch of basil", "plural": "bunches of basil", "plant_name": "basil", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 50,
+		"name": "bunch of basil", "plural": "bunches of basil", "plant_name": "basil", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 30,
 		"real_days": 65, "sprout_days": 2.1, "regrow_days": 4, "picks": 6, "yield": 1, "keeps_days": 6,
 		"prune": "pinch",
 		"seasons": ["spring", "summer"], "hardy_f": 34, "best_f": [65, 90],
@@ -195,7 +195,7 @@
 		"note": "Pinch out the tips and it grows bushy."
 	},
 	"nasturtium": {
-		"name": "nasturtium", "plural": "nasturtiums", "start": "seed", "tier": "common", "unlock_after": 55,
+		"name": "nasturtium", "plural": "nasturtiums", "start": "seed", "tier": "common", "unlock_after": 33,
 		"real_days": 55, "sprout_days": 3.1, "regrow_days": 3, "picks": 8, "yield": 3, "keeps_days": 6,
 		"seasons": ["spring", "summer"], "hardy_f": 32, "best_f": [55, 78],
 		"water": "low", "sun": "full", "nutrients": 0.001, "size": 2,
@@ -205,7 +205,7 @@
 		"note": "Poor soil gives more flowers and fewer leaves."
 	},
 	"potato": {
-		"name": "potato", "plural": "potatoes", "start": "tuber", "tier": "common", "unlock_after": 60,
+		"name": "potato", "plural": "potatoes", "start": "tuber", "tier": "common", "unlock_after": 36,
 		"real_days": 125, "sprout_days": 5.5, "regrow_days": 0, "picks": 1, "yield": 6, "keeps_days": 14,
 		"seasons": ["spring"], "hardy_f": 28, "best_f": [55, 75],
 		"water": "medium", "sun": "full", "nutrients": 0.006, "size": 2,
@@ -215,7 +215,7 @@
 		"note": "Grown from pieces of potato, not from seed."
 	},
 	"broccoli": {
-		"name": "head of broccoli", "plural": "heads of broccoli", "plant_name": "broccoli", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 65,
+		"name": "head of broccoli", "plural": "heads of broccoli", "plant_name": "broccoli", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 39,
 		"real_days": 100, "sprout_days": 1.8, "regrow_days": 5, "picks": 4, "yield": 2, "keeps_days": 4,
 		"seasons": ["spring", "summer"], "hardy_f": 22, "best_f": [50, 72],
 		"water": "high", "sun": "full", "nutrients": 0.009, "size": 4,
@@ -225,7 +225,7 @@
 		"note": "Side shoots follow after the first cut."
 	},
 	"sunflower": {
-		"name": "sunflower", "plural": "sunflowers", "start": "seed", "tier": "common", "unlock_after": 70,
+		"name": "sunflower", "plural": "sunflowers", "start": "seed", "tier": "common", "unlock_after": 42,
 		"real_days": 80, "sprout_days": 2.8, "regrow_days": 0, "picks": 1, "yield": 2, "keeps_days": 8,
 		"seasons": ["spring", "summer"], "hardy_f": 28, "best_f": [60, 90],
 		"water": "medium", "sun": "full", "nutrients": 0.006, "size": 2, "supports": ["stake", "cage"],
@@ -235,7 +235,7 @@
 		"note": "Young ones turn to follow the sun."
 	},
 	"corn": {
-		"name": "ear of corn", "plural": "ears of corn", "plant_name": "sweet corn", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 76,
+		"name": "ear of corn", "plural": "ears of corn", "plant_name": "sweet corn", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 46,
 		"real_days": 75, "sprout_days": 2.1, "regrow_days": 0, "picks": 1, "yield": 3, "keeps_days": 5,
 		"seasons": ["spring"], "hardy_f": 32, "best_f": [65, 90],
 		"water": "high", "sun": "full", "nutrients": 0.012, "size": 2,
@@ -245,7 +245,7 @@
 		"note": "Wind carries its pollen, so plant it in blocks."
 	},
 	"parsley": {
-		"name": "bunch of parsley", "plural": "bunches of parsley", "plant_name": "parsley", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 82,
+		"name": "bunch of parsley", "plural": "bunches of parsley", "plant_name": "parsley", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 49,
 		"real_days": 75, "sprout_days": 6.4, "regrow_days": 4, "picks": 6, "yield": 1, "keeps_days": 8,
 		"seasons": ["spring", "summer"], "hardy_f": 14, "best_f": [50, 75],
 		"water": "medium", "sun": "part", "nutrients": 0.003, "size": 1,
@@ -255,7 +255,7 @@
 		"note": "Famously slow to sprout."
 	},
 	"cosmos": {
-		"name": "cosmos", "plural": "cosmos", "start": "seed", "tier": "common", "unlock_after": 88,
+		"name": "cosmos", "plural": "cosmos", "start": "seed", "tier": "common", "unlock_after": 53,
 		"real_days": 65, "sprout_days": 2.5, "regrow_days": 3, "picks": 9, "yield": 2, "keeps_days": 7,
 		"seasons": ["spring", "summer"], "hardy_f": 32, "best_f": [60, 88],
 		"water": "low", "sun": "full", "nutrients": 0.001, "size": 1,
@@ -265,7 +265,7 @@
 		"note": "Rich soil gives leaves instead of flowers."
 	},
 	"cilantro": {
-		"name": "bunch of cilantro", "plural": "bunches of cilantro", "plant_name": "cilantro", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 94,
+		"name": "bunch of cilantro", "plural": "bunches of cilantro", "plant_name": "cilantro", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 56,
 		"real_days": 50, "sprout_days": 2.8, "regrow_days": 4, "picks": 3, "yield": 1, "keeps_days": 4,
 		"seasons": ["spring", "autumn"], "hardy_f": 24, "best_f": [50, 72],
 		"water": "medium", "sun": "part", "nutrients": 0.003, "size": 1,
@@ -275,7 +275,7 @@
 		"note": "Bolts quickly in heat. Its seeds are coriander."
 	},
 	"zucchini": {
-		"name": "zucchini", "plural": "zucchini", "start": "seed", "tier": "common", "unlock_after": 100,
+		"name": "zucchini", "plural": "zucchini", "start": "seed", "tier": "common", "unlock_after": 60,
 		"real_days": 50, "sprout_days": 2.1, "regrow_days": 2, "picks": 9, "yield": 2, "keeps_days": 4,
 		"seasons": ["spring", "summer"], "hardy_f": 32, "best_f": [65, 88],
 		"water": "high", "sun": "full", "nutrients": 0.01, "size": 4,
@@ -285,7 +285,7 @@
 		"note": "Turn your back and one becomes a canoe."
 	},
 	"pansy": {
-		"name": "pansy", "plural": "pansies", "start": "seed", "tier": "common", "unlock_after": 106,
+		"name": "pansy", "plural": "pansies", "start": "seed", "tier": "common", "unlock_after": 64,
 		"real_days": 90, "sprout_days": 3.7, "regrow_days": 3, "picks": 8, "yield": 2, "keeps_days": 8,
 		"seasons": ["spring", "autumn"], "hardy_f": 2, "best_f": [40, 68],
 		"water": "medium", "sun": "part", "nutrients": 0.002, "size": 1,
@@ -295,7 +295,7 @@
 		"note": "Blooms in the cool, even near frost."
 	},
 	"bachelors_button": {
-		"name": "bachelor's button", "plural": "bachelor's buttons", "start": "seed", "tier": "common", "unlock_after": 112,
+		"name": "bachelor's button", "plural": "bachelor's buttons", "start": "seed", "tier": "common", "unlock_after": 67,
 		"real_days": 70, "sprout_days": 3.1, "regrow_days": 3, "picks": 7, "yield": 2, "keeps_days": 7,
 		"seasons": ["spring", "autumn"], "hardy_f": 10, "best_f": [50, 78],
 		"water": "low", "sun": "full", "nutrients": 0.001, "size": 1,
@@ -305,7 +305,7 @@
 		"note": "Once called cornflower, for the fields it grew in."
 	},
 	"onion": {
-		"name": "onion", "plural": "onions", "start": "seed", "tier": "common", "unlock_after": 118,
+		"name": "onion", "plural": "onions", "start": "seed", "tier": "common", "unlock_after": 71,
 		"real_days": 110, "sprout_days": 2.8, "regrow_days": 0, "picks": 1, "yield": 1, "keeps_days": 20,
 		"seasons": ["spring"], "hardy_f": 18, "best_f": [55, 80],
 		"water": "medium", "sun": "full", "nutrients": 0.005, "size": 1,
@@ -315,7 +315,7 @@
 		"note": "Ready when its leaves flop over."
 	},
 	"pole_bean": {
-		"name": "bean pod", "plural": "bean pods", "plant_name": "pole bean", "start": "seed", "tier": "common", "unlock_after": 124,
+		"name": "bean pod", "plural": "bean pods", "plant_name": "pole bean", "start": "seed", "tier": "common", "unlock_after": 74,
 		"real_days": 65, "sprout_days": 2.5, "regrow_days": 3, "picks": 6, "yield": 6, "keeps_days": 5,
 		"seasons": ["spring", "summer"], "hardy_f": 32, "best_f": [65, 85],
 		"water": "medium", "sun": "full", "nutrients": -0.006, "size": 1, "supports": ["trellis"],
@@ -325,7 +325,7 @@
 		"note": "Always climbs in the same direction, counterclockwise."
 	},
 	"tulip": {
-		"name": "tulip", "plural": "tulips", "start": "bulb", "tier": "common", "unlock_after": 60,
+		"name": "tulip", "plural": "tulips", "start": "bulb", "tier": "common", "unlock_after": 36,
 		"real_days": 190, "sprout_days": 39.9, "regrow_days": 0, "picks": 1, "yield": 1, "keeps_days": 7,
 		"is_yearly": true, "wakes": "autumn", "chill_nights": 28,
 		"seasons": ["autumn"], "hardy_f": -20, "best_f": [40, 65],
@@ -336,7 +336,7 @@
 		"note": "Needs a long cold winter to bloom."
 	},
 	"daffodil": {
-		"name": "daffodil", "plural": "daffodils", "start": "bulb", "tier": "common", "unlock_after": 70,
+		"name": "daffodil", "plural": "daffodils", "start": "bulb", "tier": "common", "unlock_after": 42,
 		"real_days": 170, "sprout_days": 35.3, "regrow_days": 0, "picks": 1, "yield": 1, "keeps_days": 8,
 		"is_yearly": true, "wakes": "autumn", "chill_nights": 28,
 		"seasons": ["autumn"], "hardy_f": -20, "best_f": [40, 65],
@@ -347,7 +347,7 @@
 		"note": "Squirrels leave it alone, and it returns for decades."
 	},
 	"crocus": {
-		"name": "crocus", "plural": "crocuses", "start": "corm", "tier": "common", "unlock_after": 80,
+		"name": "crocus", "plural": "crocuses", "start": "corm", "tier": "common", "unlock_after": 48,
 		"real_days": 140, "sprout_days": 29.2, "regrow_days": 0, "picks": 1, "yield": 2, "keeps_days": 6,
 		"is_yearly": true, "wakes": "autumn", "chill_nights": 28,
 		"seasons": ["autumn"], "hardy_f": -20, "best_f": [35, 60],
@@ -358,7 +358,7 @@
 		"note": "Often the first flower through the snow."
 	},
 	"garlic": {
-		"name": "head of garlic", "plural": "heads of garlic", "plant_name": "garlic", "is_mass": true, "start": "clove", "tier": "common", "unlock_after": 90,
+		"name": "head of garlic", "plural": "heads of garlic", "plant_name": "garlic", "is_mass": true, "start": "clove", "tier": "common", "unlock_after": 54,
 		"real_days": 240, "sprout_days": 6.1, "regrow_days": 0, "picks": 1, "yield": 1, "keeps_days": 20,
 		"chill_nights": 28, "winters": true,
 		"seasons": ["autumn"], "hardy_f": -10, "best_f": [45, 75],
@@ -369,7 +369,7 @@
 		"note": "One clove becomes a whole head after a cold winter."
 	},
 	"chives": {
-		"name": "bunch of chives", "plural": "bunches of chives", "plant_name": "chives", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 130,
+		"name": "bunch of chives", "plural": "bunches of chives", "plant_name": "chives", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 78,
 		"real_days": 80, "sprout_days": 3.7, "regrow_days": 5, "picks": 5, "yield": 1, "keeps_days": 10,
 		"is_yearly": true, "crops": ["spring", "summer", "autumn"], "winters": true,
 		"seasons": ["spring"], "hardy_f": -20, "best_f": [45, 80],
@@ -380,7 +380,7 @@
 		"note": "The purple flowers are good to eat."
 	},
 	"strawberry": {
-		"name": "strawberry", "plural": "strawberries", "start": "seed", "tier": "common", "unlock_after": 136,
+		"name": "strawberry", "plural": "strawberries", "start": "runner", "tier": "common", "unlock_after": 82,
 		"real_days": 150, "sprout_days": 6.1, "regrow_days": 3, "picks": 5, "yield": 5, "keeps_days": 4,
 		"is_yearly": true, "crops": ["spring", "summer"], "winters": true,
 		"seasons": ["spring"], "hardy_f": -10, "best_f": [55, 78],
@@ -391,18 +391,18 @@
 		"note": "Returns each year, and sends out runners."
 	},
 	"mint": {
-		"name": "bunch of mint", "plural": "bunches of mint", "plant_name": "mint", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 142,
+		"name": "bunch of mint", "plural": "bunches of mint", "plant_name": "mint", "is_mass": true, "start": "cutting", "tier": "common", "unlock_after": 85,
 		"real_days": 90, "sprout_days": 4.0, "regrow_days": 4, "picks": 6, "yield": 1, "keeps_days": 8,
 		"is_yearly": true, "crops": ["spring", "summer", "autumn"], "winters": true,
 		"seasons": ["spring"], "hardy_f": -20, "best_f": [55, 80],
 		"water": "high", "sun": "part", "nutrients": 0.003, "size": 2,
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": false,
-		"price": 30, "packet_seeds": 4, "packet_price": 145, "color": "5fae6d", "picture": "leaf",
+		"price": 30, "packet_seeds": 1, "packet_price": 35, "color": "5fae6d", "picture": "leaf",
 		"taste": "cool and sweet", "past": "A bit leggy. Cut it back and it comes again.",
 		"note": "Spreads by runners, so a bed keeps it in check."
 	},
 	"snapdragon": {
-		"name": "snapdragon", "plural": "snapdragons", "start": "seed", "tier": "common", "unlock_after": 148,
+		"name": "snapdragon", "plural": "snapdragons", "start": "seed", "tier": "common", "unlock_after": 89,
 		"real_days": 100, "sprout_days": 3.7, "regrow_days": 4, "picks": 6, "yield": 1, "keeps_days": 8,
 		"prune": "pinch",
 		"seasons": ["spring"], "hardy_f": 22, "best_f": [50, 75],
@@ -413,7 +413,7 @@
 		"note": "Squeeze a flower gently and it opens its jaws."
 	},
 	"cabbage": {
-		"name": "cabbage", "plural": "cabbages", "start": "seed", "tier": "common", "unlock_after": 156,
+		"name": "cabbage", "plural": "cabbages", "start": "seed", "tier": "common", "unlock_after": 94,
 		"real_days": 120, "sprout_days": 2.1, "regrow_days": 0, "picks": 1, "yield": 1, "keeps_days": 14,
 		"sweetens": true,
 		"seasons": ["spring", "summer"], "hardy_f": 18, "best_f": [50, 72],
@@ -424,7 +424,7 @@
 		"note": "A hungry plant that wants rich soil."
 	},
 	"thyme": {
-		"name": "bunch of thyme", "plural": "bunches of thyme", "plant_name": "thyme", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 164,
+		"name": "bunch of thyme", "plural": "bunches of thyme", "plant_name": "thyme", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 98,
 		"real_days": 90, "sprout_days": 5.5, "regrow_days": 5, "picks": 5, "yield": 1, "keeps_days": 12,
 		"is_yearly": true, "crops": ["spring", "summer", "autumn"], "winters": true, "is_evergreen": true,
 		"seasons": ["spring"], "hardy_f": -15, "best_f": [55, 85],
@@ -435,19 +435,19 @@
 		"note": "Comes from dry hillsides, and dislikes wet feet."
 	},
 	"bell_pepper": {
-		"name": "bell pepper", "plural": "bell peppers", "start": "seed", "tier": "common", "unlock_after": 172,
-		"real_days": 130, "sprout_days": 4.3, "regrow_days": 4, "picks": 6, "yield": 2, "keeps_days": 7,
+		"name": "bell pepper", "plural": "bell peppers", "start": "seedling", "tier": "common", "unlock_after": 103,
+		"real_days": 85, "sprout_days": 0.0, "regrow_days": 4, "picks": 6, "yield": 2, "keeps_days": 7,
 		"seasons": ["spring"], "hardy_f": 32, "best_f": [68, 86],
 		"water": "medium", "sun": "full", "nutrients": 0.007, "size": 2, "supports": ["stake", "cage"],
 		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true,
-		"price": 16, "packet_seeds": 4, "packet_price": 70, "color": "d8392c", "picture": "fruit",
+		"price": 12, "packet_seeds": 4, "packet_price": 55, "color": "d8392c", "picture": "fruit",
 		"taste": "sweet and crunchy", "past": "A little wrinkled, and even sweeter.",
 		"note": "Green ones turn red if you wait."
 	},
 	"cauliflower": {
-		"name": "cauliflower", "plural": "cauliflowers", "start": "seed", "tier": "common", "unlock_after": 180,
+		"name": "cauliflower", "plural": "cauliflowers", "start": "seed", "tier": "common", "unlock_after": 108,
 		"real_days": 100, "sprout_days": 2.1, "regrow_days": 0, "picks": 1, "yield": 1, "keeps_days": 4,
-		"seasons": ["spring", "summer"], "hardy_f": 26, "best_f": [55, 70],
+		"seasons": ["spring", "summer"], "hardy_f": 26, "best_f": [52, 73],
 		"water": "high", "sun": "full", "nutrients": 0.01, "size": 4,
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": false,
 		"price": 139, "packet_seeds": 2, "packet_price": 40, "color": "f3edda", "picture": "leaf",
@@ -455,7 +455,7 @@
 		"note": "Fussy about heat, and worth the care."
 	},
 	"pumpkin": {
-		"name": "pumpkin", "plural": "pumpkins", "start": "seed", "tier": "common", "unlock_after": 190,
+		"name": "pumpkin", "plural": "pumpkins", "start": "seed", "tier": "common", "unlock_after": 114,
 		"real_days": 100, "sprout_days": 2.5, "regrow_days": 0, "picks": 1, "yield": 2, "keeps_days": 25,
 		"seasons": ["spring"], "hardy_f": 31, "best_f": [65, 88],
 		"water": "high", "sun": "full", "nutrients": 0.009, "size": 6,
@@ -486,12 +486,12 @@
 		"note": "Makes a sleepy tea."
 	},
 	"eggplant": {
-		"name": "eggplant", "plural": "eggplants", "start": "seed", "tier": "rare", "unlock_kinds": 6,
-		"real_days": 120, "sprout_days": 3.1, "regrow_days": 4, "picks": 6, "yield": 2, "keeps_days": 6,
+		"name": "eggplant", "plural": "eggplants", "start": "seedling", "tier": "rare", "unlock_kinds": 6,
+		"real_days": 80, "sprout_days": 0.0, "regrow_days": 4, "picks": 6, "yield": 2, "keeps_days": 6,
 		"seasons": ["spring"], "hardy_f": 33, "best_f": [70, 90],
 		"water": "high", "sun": "full", "nutrients": 0.009, "size": 4, "supports": ["stake", "cage"],
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": true,
-		"price": 41, "packet_seeds": 2, "packet_price": 90, "color": "5a3468", "picture": "fruit",
+		"price": 32, "packet_seeds": 2, "packet_price": 70, "color": "5a3468", "picture": "fruit",
 		"taste": "creamy when roasted", "past": "The skin has dulled and the seeds are bitter. New ones are coming.",
 		"note": "Loves the hottest weeks of the year."
 	},
@@ -539,7 +539,7 @@
 	"ranunculus": {
 		"name": "ranunculus", "plural": "ranunculus", "start": "corm", "tier": "rare", "unlock_kinds": 10,
 		"real_days": 90, "sprout_days": 4.3, "regrow_days": 3, "picks": 7, "yield": 1, "keeps_days": 8,
-		"seasons": ["spring"], "hardy_f": 24, "best_f": [40, 65],
+		"seasons": ["spring"], "hardy_f": 24, "best_f": [42, 72],
 		"water": "medium", "sun": "full", "nutrients": 0.002, "size": 1,
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": true,
 		"price": 12, "packet_seeds": 6, "packet_price": 45, "color": "f0a45a", "picture": "flower",
@@ -559,7 +559,7 @@
 	"dahlia": {
 		"name": "dahlia", "plural": "dahlias", "start": "tuber", "tier": "rare", "unlock_kinds": 11,
 		"real_days": 100, "sprout_days": 5.5, "regrow_days": 4, "picks": 7, "yield": 1, "keeps_days": 6,
-		"prune": "pinch",
+		"prune": "pinch", "lifts": true,
 		"seasons": ["spring"], "hardy_f": 32, "best_f": [60, 80],
 		"water": "high", "sun": "full", "nutrients": 0.006, "size": 4, "supports": ["stake", "cage"],
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": true,
@@ -589,12 +589,12 @@
 		"note": "Best after a few frosts."
 	},
 	"hot_chili": {
-		"name": "chili", "plural": "chilies", "plant_name": "hot chili", "start": "seed", "tier": "rare", "unlock_kinds": 13,
-		"real_days": 150, "sprout_days": 4.9, "regrow_days": 4, "picks": 6, "yield": 5, "keeps_days": 9,
+		"name": "chili", "plural": "chilies", "plant_name": "hot chili", "start": "seedling", "tier": "rare", "unlock_kinds": 13,
+		"real_days": 90, "sprout_days": 0.0, "regrow_days": 4, "picks": 6, "yield": 5, "keeps_days": 9,
 		"seasons": ["spring"], "hardy_f": 34, "best_f": [70, 92],
 		"water": "low", "sun": "full", "nutrients": 0.005, "size": 2,
 		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true,
-		"price": 10, "packet_seeds": 4, "packet_price": 105, "color": "d3291f", "picture": "pod",
+		"price": 7, "packet_seeds": 4, "packet_price": 75, "color": "d3291f", "picture": "pod",
 		"taste": "it bites back", "past": "Drying on the plant, and hotter than ever.",
 		"note": "A thirsty plant makes hotter fruit."
 	},
@@ -641,8 +641,8 @@
 		"note": "Prune in winter for a strong new year."
 	},
 	"artichoke": {
-		"name": "artichoke", "plural": "artichokes", "start": "seed", "tier": "rare", "unlock_kinds": 16,
-		"real_days": 180, "sprout_days": 4.3, "regrow_days": 6, "picks": 3, "yield": 2, "keeps_days": 6,
+		"name": "artichoke", "plural": "artichokes", "start": "seedling", "tier": "rare", "unlock_kinds": 16,
+		"real_days": 150, "sprout_days": 4.3, "regrow_days": 6, "picks": 3, "yield": 2, "keeps_days": 6,
 		"is_yearly": true, "crops": ["spring", "summer"], "winters": true,
 		"seasons": ["spring"], "hardy_f": 20, "best_f": [50, 75],
 		"water": "high", "sun": "full", "nutrients": 0.005, "size": 6,
@@ -741,8 +741,8 @@
 	},
 	"raspberry": {
 		"name": "raspberry", "plural": "raspberries", "start": "cane", "tier": "rare", "unlock_kinds": 22,
-		"real_days": 730, "sprout_days": 0.0, "regrow_days": 3, "picks": 5, "yield": 8, "keeps_days": 3,
-		"is_yearly": true, "crops": ["summer"], "winters": true, "is_woody": true, "prune": "winter",
+		"real_days": 640, "sprout_days": 0.0, "regrow_days": 3, "picks": 5, "yield": 8, "keeps_days": 3,
+		"is_yearly": true, "crops": ["summer"], "chill_nights": 28, "winters": true, "is_woody": true, "prune": "winter",
 		"seasons": ["spring"], "hardy_f": -20, "best_f": [55, 78],
 		"water": "medium", "sun": "full", "nutrients": 0.003, "size": 4, "supports": ["trellis"],
 		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true,
@@ -752,7 +752,7 @@
 	},
 	"rhubarb": {
 		"name": "bundle of rhubarb", "plural": "bundles of rhubarb", "plant_name": "rhubarb", "is_mass": true, "start": "crown", "tier": "rare", "unlock_kinds": 23,
-		"real_days": 730, "sprout_days": 3.1, "regrow_days": 5, "picks": 3, "yield": 2, "keeps_days": 9,
+		"real_days": 600, "sprout_days": 3.1, "regrow_days": 5, "picks": 3, "yield": 2, "keeps_days": 9,
 		"is_yearly": true, "crops": ["spring"], "chill_nights": 28, "winters": true,
 		"seasons": ["spring"], "hardy_f": -25, "best_f": [40, 75],
 		"water": "high", "sun": "part", "nutrients": 0.004, "size": 6,
@@ -774,8 +774,8 @@
 	},
 	"grape": {
 		"name": "bunch of grapes", "plural": "bunches of grapes", "plant_name": "grape", "start": "vine", "tier": "rare", "unlock_kinds": 24,
-		"real_days": 1095, "sprout_days": 0.0, "regrow_days": 5, "picks": 2, "yield": 6, "keeps_days": 9,
-		"is_yearly": true, "crops": ["summer", "autumn"], "winters": true, "is_woody": true, "prune": "winter",
+		"real_days": 960, "sprout_days": 0.0, "regrow_days": 5, "picks": 2, "yield": 6, "keeps_days": 9,
+		"is_yearly": true, "crops": ["summer", "autumn"], "chill_nights": 28, "winters": true, "is_woody": true, "prune": "winter",
 		"seasons": ["spring"], "hardy_f": -10, "best_f": [60, 90],
 		"water": "low", "sun": "full", "nutrients": 0.003, "size": 4, "supports": ["trellis"],
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": true,
@@ -786,7 +786,7 @@
 	"blueberry": {
 		"name": "handful of blueberries", "plural": "handfuls of blueberries", "plant_name": "blueberry", "start": "bush", "tier": "rare", "unlock_kinds": 25,
 		"real_days": 1095, "sprout_days": 0.0, "regrow_days": 4, "picks": 4, "yield": 3, "keeps_days": 6,
-		"is_yearly": true, "crops": ["summer"], "winters": true, "is_woody": true, "prune": "winter",
+		"is_yearly": true, "crops": ["summer"], "chill_nights": 28, "winters": true, "is_woody": true, "prune": "winter",
 		"seasons": ["spring", "autumn"], "hardy_f": -15, "best_f": [55, 80],
 		"water": "high", "sun": "full", "nutrients": 0.002, "size": 4,
 		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true,
@@ -819,7 +819,7 @@
 		"name": "pinch of saffron", "plural": "pinches of saffron", "plant_name": "saffron crocus", "is_mass": true, "start": "corm", "tier": "exotic", "unlock_rare": 2,
 		"real_days": 75, "sprout_days": 5.5, "regrow_days": 0, "picks": 1, "yield": 1, "keeps_days": 4,
 		"is_yearly": true, "wakes": "summer",
-		"seasons": ["summer"], "hardy_f": -5, "best_f": [45, 75],
+		"seasons": ["summer"], "hardy_f": -5, "best_f": [48, 80],
 		"water": "low", "sun": "full", "nutrients": 0.001, "size": 1,
 		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true,
 		"price": 163, "packet_seeds": 6, "packet_price": 295, "color": "9a6fd6", "picture": "flower",
@@ -844,7 +844,7 @@
 		"seasons": ["spring"], "hardy_f": 18, "best_f": [60, 88],
 		"water": "high", "sun": "full", "nutrients": 0.0, "size": 1,
 		"harvest_tool": "basket", "harvest_verb": "Lift", "flowers": false,
-		"price": 218, "packet_seeds": 2, "packet_price": 130, "color": "c84a4f", "picture": "leaf",
+		"price": 218, "packet_seeds": 8, "packet_price": 525, "color": "c84a4f", "picture": "leaf",
 		"taste": "snap", "past": "It is getting crowded, and would love to be divided.",
 		"note": "Eats insects because its soil has so little to give."
 	},
@@ -899,7 +899,7 @@
 		"seasons": ["spring"], "hardy_f": 40, "best_f": [68, 85],
 		"water": "high", "sun": "shade", "nutrients": 0.002, "size": 2,
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": true,
-		"price": 161, "packet_seeds": 1, "packet_price": 95, "color": "4a2a45", "picture": "flower",
+		"price": 161, "packet_seeds": 4, "packet_price": 385, "color": "4a2a45", "picture": "flower",
 		"taste": "like a small bat at dusk", "past": "The whiskers are wilting. It rests before the next.",
 		"note": "Whiskers up to a foot long."
 	},
@@ -910,7 +910,7 @@
 		"seasons": ["spring", "summer", "autumn", "winter"], "hardy_f": 45, "best_f": [65, 82],
 		"water": "low", "sun": "shade", "nutrients": 0.0, "size": 1,
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": true,
-		"price": 34, "packet_seeds": 2, "packet_price": 80, "color": "e6a3d3", "picture": "flower",
+		"price": 34, "packet_seeds": 8, "packet_price": 325, "color": "e6a3d3", "picture": "flower",
 		"taste": "patient and perfect", "past": "The blooms are dropping, one by one.",
 		"note": "In the wild it lives on trees, not in soil."
 	},
@@ -921,7 +921,7 @@
 		"seasons": ["spring"], "hardy_f": 34, "best_f": [65, 86],
 		"water": "medium", "sun": "full", "nutrients": 0.003, "size": 4,
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": true,
-		"price": 161, "packet_seeds": 1, "packet_price": 195, "color": "f08a24", "picture": "flower",
+		"price": 161, "packet_seeds": 2, "packet_price": 385, "color": "f08a24", "picture": "flower",
 		"taste": "ready to fly away", "past": "The crest has faded.",
 		"note": "Blooms best when a little crowded."
 	},
@@ -1009,7 +1009,7 @@
 		"seasons": ["spring"], "hardy_f": 36, "best_f": [62, 78],
 		"water": "high", "sun": "part", "nutrients": 0.004, "size": 4,
 		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true,
-		"price": 72, "packet_seeds": 1, "packet_price": 195, "color": "b8322e", "picture": "fruit",
+		"price": 72, "packet_seeds": 2, "packet_price": 385, "color": "b8322e", "picture": "fruit",
 		"taste": "promising", "past": "Drying on the branch, which is one way to do it.",
 		"note": "Shade keeps it happy, as in the forest it came from."
 	},
@@ -1026,7 +1026,7 @@
 	},
 	"olive": {
 		"name": "handful of olives", "plural": "handfuls of olives", "plant_name": "olive", "start": "sapling", "tier": "exotic", "unlock_rare": 12,
-		"real_days": 1460, "sprout_days": 0.0, "regrow_days": 6, "picks": 3, "yield": 4, "keeps_days": 14,
+		"real_days": 1200, "sprout_days": 0.0, "regrow_days": 6, "picks": 3, "yield": 4, "keeps_days": 14,
 		"is_yearly": true, "crops": ["autumn", "winter"], "winters": true, "is_evergreen": true, "is_woody": true, "prune": "winter",
 		"seasons": ["spring"], "hardy_f": 15, "best_f": [60, 92],
 		"water": "low", "sun": "full", "nutrients": 0.002, "size": 6,

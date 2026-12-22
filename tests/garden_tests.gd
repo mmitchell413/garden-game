@@ -560,7 +560,9 @@ func _test_shopping() -> void:
 	market.trade("seeds", "pea", 1)
 	_equal(market.seeds.get("pea"), Species.find("pea").packet_seeds, "peas come by the packet")
 	_equal(market.trade("seeds", "tomato", 1), "", "tomatoes are not in stock yet")
-	market.put_in_basket(Species.find("radish"), Species.find("tomato").unlock_after, 1.0)
+	market.put_in_basket(Species.find("radish"), 100, 1.0)
+	_check(not market.is_unlocked(Species.find("tomato")), "one big picking is still one picking")
+	market.pickings = Species.find("tomato").unlock_after
 	market.coins = 0
 	_equal(market.trade("seeds", "tomato", 1), "", "and cannot be had for nothing")
 	market.coins = 100
@@ -670,6 +672,7 @@ func _test_favors() -> void:
 	market.pass_night(15 + Market.PATIENCE, ["pea"])
 	_check(not market.requests.has("wren"), "but nobody waits for what cannot be had")
 	market.put_in_basket(Species.find("radish"), 20, 1.0)
+	market.pickings = 20
 	_check("tomato" in market.new_on_the_shelf() and market.new_on_the_shelf().is_empty(), "new seeds are announced once")
 	market.pass_night(26, ["radish"])
 	var broken := market.to_dictionary()

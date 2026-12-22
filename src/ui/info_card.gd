@@ -43,7 +43,7 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 			_set_row(need, moisture, GardenWords.moisture_word(moisture))
 		else:
 			_set_row(need, scores[need], GardenWords.score_word(scores[need]))
-		_rows[need].visible = garden.stage_of(id) != Garden.Stage.SPENT
+		_rows[need].visible = garden.stage_of(id) != Garden.Stage.SPENT and not garden.is_resting(id, today.day)
 	_tip.text = GardenWords.plant_tip(garden, id, today, snow)
 
 
@@ -57,8 +57,8 @@ func show_soil(garden: Garden, slot: Vector2i, day: int) -> void:
 	var cover := garden.layout.piece_at(PieceKind.Layer.COVER, place)
 	if cover:
 		warmth = garden.layout.kind_of(cover).felt_high(warmth)
-	_subtitle.text = "%s, %s at %d°F" % [bed.label(), "water" if bed.is_pond else "soil", roundi(warmth)]
-	_set_row("water", square["moisture"], GardenWords.moisture_word(square["moisture"]))
+	_subtitle.text = "Water at %d°F" % roundi(warmth) if bed.is_pond else "%s, soil at %d°F" % [bed.label(), roundi(warmth)]
+	_set_row("water", square["moisture"], "Full" if bed.is_pond else GardenWords.moisture_word(square["moisture"]))
 	_set_row("nutrients", square["nutrients"], GardenWords.score_word(square["nutrients"] / Garden.FULL_NUTRIENTS))
 	_rows["warmth"].visible = false
 	_rows["light"].visible = false

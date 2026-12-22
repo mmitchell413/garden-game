@@ -85,6 +85,8 @@ var is_woody := false
 var prune := ""
 ## Frost makes it sweeter.
 var sweetens := false
+## Digging it up gives back something to plant, even after frost has ended it.
+var lifts := false
 ## Too tender and slow to live outdoors here all year.
 var wants_glass := false
 ## A true and friendly fact for the journal.
@@ -158,6 +160,7 @@ func _init(species_id: String, entry: Dictionary) -> void:
 	is_evergreen = entry.get("is_evergreen", false)
 	is_woody = entry.get("is_woody", false)
 	prune = entry.get("prune", "")
+	lifts = entry.get("lifts", false)
 	sweetens = entry.get("sweetens", false)
 	wants_glass = entry.get("wants_glass", false)
 	note = entry["note"]

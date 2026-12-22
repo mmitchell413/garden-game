@@ -58,6 +58,8 @@ var stocked: Dictionary[String, bool] = {}
 ## Species id -> the best quality ever harvested, from 0 to 1.
 var best: Dictionary[String, float] = {}
 var compost := START_COMPOST
+## How many times a plant has been picked, whatever it gave. New common plants wait for this.
+var pickings := 0
 
 
 func _init() -> void:
@@ -134,14 +136,14 @@ func kinds_grown(tier := "") -> int:
 	return count
 
 
-## How much more has to be grown before a plant is in stock: crops, kinds or rare kinds.
+## How much more has to be grown before a plant is in stock: pickings, kinds or rare kinds.
 func needed_for(species: Species) -> int:
 	match species.tier:
 		"rare":
 			return species.unlock_kinds - kinds_grown()
 		"exotic":
 			return species.unlock_rare - kinds_grown("rare")
-	return species.unlock_after - total_harvest()
+	return species.unlock_after - pickings
 
 
 func level_of(upgrade: String) -> int:
@@ -270,6 +272,7 @@ func put_in_basket(species: Species, count: int, quality: float) -> void:
 	var tally: Array = stores.get(species.id, [0, 0.0])
 	stores[species.id] = [tally[0] + count, tally[1] + quality * count]
 	harvested[species.id] = harvested.get(species.id, 0) + count
+	pickings += 1
 	best[species.id] = maxf(best.get(species.id, 0.0), quality)
 
 
@@ -353,7 +356,7 @@ func to_dictionary() -> Dictionary:
 		"coins": coins, "earned": earned, "seeds": seeds.duplicate(), "stores": stores.duplicate(true),
 		"harvested": harvested.duplicate(), "glut": glut.duplicate(), "levels": levels.duplicate(),
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
-		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost,
+		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
 	}
 
 
@@ -379,6 +382,7 @@ static func from_dictionary(raw: Dictionary) -> Market:
 		market.levels[id] = clampi(market.levels[id], 0, Upgrade.find(id).steps.size())
 	for id in market.glut:
 		market.glut[id] = clampf(market.glut[id], 0.0, 1.0) if is_finite(market.glut[id]) else 0.0
+	market.pickings = maxi(raw["pickings"], 0) if raw.get("pickings") is int else market.total_harvest()
 	market.new_on_the_shelf()
 	# A plant that comes into stock overnight is still news in the morning.
 	if raw.get("stocked") is Dictionary:
@@ -412,6 +416,7 @@ static func for_older_garden(raw_stores: Dictionary) -> Market:
 	for species_id in OLDER_KINDS:
 		market.seeds[species_id] = OLDER_SEEDS
 	market.harvested[RESCUE_SEED] = OLDER_HARVEST
+	market.pickings = OLDER_HARVEST
 	market.new_on_the_shelf()
 	for id: Variant in raw_stores:
 		var tally: Variant = raw_stores[id]

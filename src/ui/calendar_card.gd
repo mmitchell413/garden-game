@@ -139,8 +139,10 @@ static func planting_text(season: GardenCalendar.Season, day: int) -> String:
 			elif not GardenWords.is_too_late(species, day):
 				names.append(species.title)
 	if names.is_empty():
-		return "Nothing to plant until spring. Clear old plants, stock up on seeds, and look out for the robin."
+		return "Nothing to plant until spring. Prune sleeping bushes, leave them in the ground, and look out for the robin."
 	var text := "Good to plant now: %s." % GardenWords.shorten(names, NAMES_SHOWN)
+	if names.size() > NAMES_SHOWN + 1:
+		text += " J has the full list."
 	return text if later.is_empty() else "%s\nAfter Spring %d: %s." % [text, Weather.LAST_FROST, GardenWords.shorten(later, NAMES_SHOWN)]
 
 

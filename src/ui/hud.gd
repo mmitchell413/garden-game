@@ -34,6 +34,8 @@ var _stall := StallCard.new()
 var _journal := JournalCard.new()
 var _purse := Label.new()
 var _purse_change := Label.new()
+## The sky and the purse.
+var _slips := HBoxContainer.new()
 var _coins_shown := -1
 var _purse_tween: Tween
 var _next_step := PanelContainer.new()
@@ -70,19 +72,18 @@ func _ready() -> void:
 	var slip := PanelContainer.new()
 	slip.add_theme_stylebox_override("panel", CozyTheme.slip())
 	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var slips := HBoxContainer.new()
-	slips.add_theme_constant_override("separation", 8)
-	slips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slips.position = Vector2(24.0, 86.0)
-	add_child(slips)
+	_slips.add_theme_constant_override("separation", 8)
+	_slips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_slips.position = Vector2(24.0, 86.0)
+	add_child(_slips)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	slip.add_child(row)
 	_sky_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	row.add_child(_sky_icon)
 	row.add_child(_sky_words)
-	slips.add_child(slip)
-	slips.add_child(_make_purse())
+	_slips.add_child(slip)
+	_slips.add_child(_make_purse())
 
 	_friends.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_friends.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -280,6 +281,7 @@ func _on_told(text: String) -> void:
 
 ## The tools make way for the plans.
 func _match_builder() -> void:
+	_slips.visible = not _journal.visible
 	_toolbar.visible = not _builder.is_open and not is_card_open()
 	_build_bar.visible = _builder.is_open
 	_hints.visible = _toolbar.visible

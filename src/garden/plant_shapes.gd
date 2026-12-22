@@ -48,7 +48,9 @@ static func look_of(garden: Garden, id: int) -> Dictionary:
 		look["size"] = 1.0
 	if garden.stage_of(id) == Garden.Stage.SPENT:
 		look["size"] = 0.3 if is_cut_leaf else 1.0
-	elif plant["asleep"] and not species.is_evergreen:
+	elif plant["asleep"] and species.is_evergreen:
+		pass
+	elif plant["asleep"]:
 		# Woody plants stand bare, and the rest die back to a tuft.
 		look["bare"] = species.is_woody
 		look["size"] = look["size"] if species.is_woody else minf(share, 0.12)
