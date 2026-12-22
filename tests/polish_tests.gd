@@ -23,6 +23,7 @@ func _ready() -> void:
 	_test_controller()
 	_test_no_mark_is_left()
 	_test_guide()
+	_test_journal_ui()
 	_test_door()
 	_test_opening_to_friends()
 	print("%d checks, %d failed" % [_checks, _failures])
@@ -126,8 +127,12 @@ func _test_changing_keys() -> void:
 	for key: Key in [KEY_ESCAPE, KEY_3]:
 		press.physical_keycode = key
 		_check(not Controls.rebind("wave", press), "%s stays as it is" % OS.get_keycode_string(key))
+	var rebound := Settings.keys.duplicate()
 	Controls.reset_keys()
 	_equal([Controls.key_name("build"), Controls.key_name("journal")], ["B", "J"], "the usual keys")
+	Controls.reset_keys(rebound)
+	_equal(Controls.key_name("build"), "J", "undo restores the previous bindings")
+	Controls.reset_keys()
 	press.physical_keycode = KEY_UP
 	_check(not Controls.rebind("wave", press), "the arrow keys cannot be given away")
 	_check(press.is_action_pressed("move_forward"), "the arrow keys still walk")
@@ -158,6 +163,17 @@ func _test_no_mark_is_left() -> void:
 			if file.ends_with(".gd"):
 				for found in mark.search_all(FileAccess.get_file_as_string("res://src/%s/%s" % [folder, file])):
 					_check(not Controls.fill(found.get_string()).contains("{"), "%s in %s is filled in" % [found.get_string(), file])
+
+
+func _test_journal_ui() -> void:
+	_equal(SettingsCard._display_value("main_volume", 0.8), "80%", "volume readout")
+	_equal(SettingsCard._display_value("grass_density", 0.35), "35%", "grass readout")
+	_equal(SettingsCard._display_value("field_of_view", 75.0), "75°", "camera angle")
+	_equal(SettingsCard._display_value("stick_speed", 1.25), "1.25×", "controller speed")
+	var current := Place.new()
+	current.id = Place.here.id
+	_equal(TravelCard.state_text(current, Market.new()), "You are here", "travel identifies the current garden by ID")
+	_equal(CozyTheme.REGIONS.size(), CozyTheme.Art.size(), "one region for each painted sprite")
 
 
 func _test_guide() -> void:

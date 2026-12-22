@@ -194,7 +194,7 @@ static func ready_text(garden: Garden, id: int, today: DayWeather) -> String:
 	var is_heated := cover != null and cover.is_heated()
 	if day_of_year > Climate.here().last_frost and not species.winters and day_of_year + nights > usual_end(species) and not is_heated:
 		return "%s, but frost may come before it is ready" % title
-	return "%s, ready in about %s" % [title, _days(nights)]
+	return "%s · About %s" % [title, _days(nights)]
 
 
 static func _stage_name(garden: Garden, id: int) -> String:

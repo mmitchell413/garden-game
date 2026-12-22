@@ -31,7 +31,7 @@ func _ready() -> void:
 	_menu.join_canceled.connect(_return_to_menu)
 	_menu.start_over_chosen.connect(_start_over)
 	_pause.resumed.connect(func() -> void:
-		if _hud.is_card_open():
+		if _hud.is_card_open() or _hud.is_calendar_open():
 			_hud.focus_card()
 		else:
 			_capture_mouse())

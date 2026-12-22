@@ -26,6 +26,7 @@ var _is_busy := false
 var _model := GnomeModel.new()
 var _settings := SettingsCard.new()
 var _panel: Control
+var _shade := ColorRect.new()
 var _title: Label
 var _portrait: Control
 
@@ -33,10 +34,9 @@ var _portrait: Control
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = CozyTheme.create()
-	var title := Label.new()
-	title.text = "Garden Game"
-	CozyTheme.float_text(title, 76)
-	title.add_theme_constant_override("outline_size", 18)
+	var title := CozyTheme.heading("Garden Gnomes", 62)
+	title.add_theme_color_override("font_outline_color", CozyTheme.PAPER)
+	title.add_theme_constant_override("outline_size", 7)
 	title.position = Vector2(64.0, 40.0)
 	_title = title
 	add_child(title)
@@ -81,6 +81,10 @@ func _ready() -> void:
 	column.add_child(_status)
 	_refresh_model()
 	_panel = panel
+	_shade.color = Color("38264466")
+	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shade.visible = false
+	add_child(_shade)
 	var middle := CenterContainer.new()
 	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,16 +92,21 @@ func _ready() -> void:
 	add_child(middle)
 	_settings.closed.connect(func() -> void:
 		_panel.visible = true
+		_title.visible = true
+		_shade.visible = false
 		focus_first())
 
 
 func _open_settings() -> void:
 	_panel.visible = false
+	_title.visible = false
+	_shade.visible = true
 	_settings.open()
 
 
 func _process(delta: float) -> void:
-	_model.rotation.y += delta * MODEL_SPIN
+	if not Settings.less_motion:
+		_model.rotation.y += delta * MODEL_SPIN
 	_model.animate(delta, 0.0, 0.0)
 	_fit()
 
@@ -142,6 +151,8 @@ func focus_first() -> void:
 
 func _add_button(parent: Control, text: String, action: Callable) -> Button:
 	var button := CozyTheme.button(text, action)
+	if text != "Garden alone" and text != "Keep my garden":
+		CozyTheme.secondary(button)
 	parent.add_child(button)
 	return button
 
@@ -220,9 +231,21 @@ func _make_swatches(label_text: String, colors: Array[Color], names: Array[Strin
 		swatch.button_group = group
 		swatch.custom_minimum_size = Vector2(44.0, 36.0)
 		swatch.tooltip_text = names[i]
+		swatch.accessibility_name = names[i]
+		swatch.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var shapes := ["M3 26L16 2L29 26Z", "M2 26Q5 -3 30 10L25 16L19 12L27 26Z",
+			"M1 26L3 21L7 20L15 7L24 20L30 21L31 26Z", "M3 26Q13 -8 27 7Q30 17 18 12Q27 9 20 7L29 26Z"]
+		if setting == "hat":
+			swatch.icon = CozyTheme.svg('<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32"><path d="%s" fill="#%s"/></svg>' % [shapes[i], colors[i].to_html(false)])
+		else:
+			var tick := CozyTheme.svg('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="M5 12L10 18L20 6" stroke="#fff6df" stroke-width="4" fill="none"/></svg>')
+			swatch.toggled.connect(func(on: bool) -> void: swatch.icon = tick if on else null)
 		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
 			var box := StyleBoxFlat.new()
 			box.bg_color = colors[i].lightened(0.1) if state == "hover" else colors[i]
+			if setting == "hat":
+				box.bg_color = CozyTheme.PAPER if state == "hover" else CozyTheme.PAPER_EDGE
+			box.set_content_margin_all(2)
 			box.set_corner_radius_all(12)
 			box.set_border_width_all(4 if state.contains("pressed") else 0)
 			box.border_color = CozyTheme.INK

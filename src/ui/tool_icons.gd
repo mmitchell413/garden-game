@@ -1,34 +1,19 @@
 class_name ToolIcons
 extends RefCounted
-## Small drawings of the tools, plant needs and weather, made from code so they stay sharp.
+## Painted sprites and small vector drawings for the garden UI.
 
 
-const TOOLS: Array[String] = [
-	'<path d="M21 5l6 6M24 8L14 18" stroke="#b07f4c" stroke-width="3.4" stroke-linecap="round"/><path d="M15 13l5 5c0 5-5 10-13 10C7 20 10 15 15 13z" fill="#8d9496"/>',
-	'<path d="M27 5L9 23" stroke="#b07f4c" stroke-width="3.4" stroke-linecap="round"/><path d="M4 18l8 8-3 3-8-6z" fill="#8d9496" transform="translate(2,-1)"/>',
-	'<path d="M20 12l7-7" stroke="#b07f4c" stroke-width="5.5" stroke-linecap="round"/><path d="M19 13l-3 3" stroke="#8d9496" stroke-width="2.4"/><path d="M12 13l7 7c-3 5-8 8-14 8 0-6 3-12 7-15z" fill="#8d9496"/>',
-	'<path d="M12 13h13v13H12z" fill="#8d9496" stroke="#8d9496" stroke-width="2" stroke-linejoin="round"/><path d="M13 23L4 12" stroke="#8d9496" stroke-width="3"/><path d="M1 13l6-5" stroke="#737a7c" stroke-width="3.4" stroke-linecap="round"/><path d="M14 12c0-7 9-7 10 0" fill="none" stroke="#737a7c" stroke-width="2.6"/>',
-	'<path d="M18 16L7 4M14 16L25 4" stroke="#8d9496" stroke-width="3.6" stroke-linecap="round"/><circle cx="10.5" cy="23" r="4.6" fill="none" stroke="#b3483c" stroke-width="3.2"/><circle cx="21.5" cy="23" r="4.6" fill="none" stroke="#b3483c" stroke-width="3.2"/>',
-	'<path d="M4 15h24l-4 13H8z" fill="#c08e5a" stroke="#c08e5a" stroke-width="2" stroke-linejoin="round"/><path d="M8 15c0-13 16-13 16 0" fill="none" stroke="#94683b" stroke-width="2.8"/><path d="M6 20h20M7 24.500h18" stroke="#94683b" stroke-width="1.8"/>',
-]
 const NEEDS := {
-	"water": '<path d="M16 4c6 8 9 12 9 16a9 9 0 0 1-18 0c0-4 3-8 9-16z" fill="#5f8fae"/>',
-	"warmth": '<path d="M13 6a3 3 0 0 1 6 0v12a6 6 0 1 1-6 0z" fill="#f7ebd3" stroke="#3e3230" stroke-width="2.4"/><circle cx="16" cy="23" r="3.6" fill="#c96f4a"/><path d="M16 22V11" stroke="#c96f4a" stroke-width="2.6"/>',
-	"light": '<circle cx="16" cy="16" r="6.500" fill="#dea234"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M7 25l3-3M22 10l3-3" stroke="#dea234" stroke-width="2.800" stroke-linecap="round"/>',
-	"nutrients": '<path d="M4 20c4-3 8-3 12 0s8 3 12 0v8H4z" fill="#7a5340"/><path d="M16 19c0-6-1-9-7-11 0 6 2 9 7 9 0-5 2-8 7-10 0 7-3 10-7 10" fill="#5f8650"/>',
+	"water": CozyTheme.Art.DROP, "warmth": CozyTheme.Art.THERMOMETER,
+	"light": CozyTheme.Art.SUN, "nutrients": CozyTheme.Art.SOIL,
 }
-## The groups of things to build.
 const BUILDING := {
-	"beds": '<path d="M4 14h24v5H4z" fill="#7a5340"/><path d="M3 18h26v9H3z" fill="#c08e5a" stroke="#8a6242" stroke-width="1.6"/><path d="M3 22.500h26" stroke="#8a6242" stroke-width="1.6"/><path d="M10 14V8M22 14V8" stroke="#5f8650" stroke-width="2.6" stroke-linecap="round"/><path d="M10 9c-4 0-5-2-5-4 3 0 5 1 5 4zM22 9c4 0 5-2 5-4-3 0-5 1-5 4z" fill="#5f8650"/>',
-	"paths": '<path d="M12 3h8l7 26H5z" fill="#dcc59b"/><ellipse cx="16" cy="7.500" rx="3.200" ry="1.800" fill="#94866c"/><ellipse cx="14" cy="13.500" rx="4" ry="2.300" fill="#94866c"/><ellipse cx="18" cy="19.500" rx="4.800" ry="2.600" fill="#94866c"/><ellipse cx="13.500" cy="25.800" rx="5.400" ry="2.600" fill="#94866c"/>',
-	"water": '<path d="M16 28V15" stroke="#5f7f9e" stroke-width="3.400" stroke-linecap="round"/><path d="M9 28h14" stroke="#5f7f9e" stroke-width="3.400" stroke-linecap="round"/><path d="M14 12C11 7 7 6 4 9M18 12c3-5 7-6 10-3M16 11V4" fill="none" stroke="#4f86ab" stroke-width="2.600" stroke-linecap="round" stroke-dasharray="3 3.600"/>',
-	"supports": '<path d="M7 29V5M25 29V5M5 8h22M7 15h18M7 22h18M16 29V8" fill="none" stroke="#8a6242" stroke-width="2.600" stroke-linecap="round"/><path d="M16 26c-6-3 6-7 0-11s4-5 1-8" fill="none" stroke="#5f8650" stroke-width="2.800" stroke-linecap="round"/>',
-	"covers": '<path d="M3 27c0-26 26-26 26 0z" fill="#e6e2d6" stroke="#8b99a3" stroke-width="2"/><path d="M8 27C9 12 13 8 16 7.500 19 8 23 12 24 27M5 18h22M16 8v19" fill="none" stroke="#8b99a3" stroke-width="1.500"/>',
+	"beds": CozyTheme.Art.BED, "paths": CozyTheme.Art.PATH, "water": CozyTheme.Art.SPRINKLER,
+	"supports": CozyTheme.Art.TRELLIS, "covers": CozyTheme.Art.COVER,
 }
 ## In the order of DayWeather.Kind.
 const WEATHER: Array[String] = [
-	'<circle cx="16" cy="16" r="6.5" fill="#dea234"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M7 25l3-3M22 10l3-3" stroke="#dea234" stroke-width="2.8" stroke-linecap="round"/>',
-	'<path d="M9 23 a5 5 0 0 1 1-10 7 7 0 0 1 13-1 5.500 5.500 0 0 1 1 11z" fill="#c9d3da" stroke="#6f7f8c" stroke-width="1.6"/>',
+	"", "", # Sun and cloud have painted icons.
 	'<path d="M5 10h22M8 16h20M4 22h21" stroke="#8b99a3" stroke-width="3.4" stroke-linecap="round"/>',
 	'<path d="M9 20 a5 5 0 0 1 1-10 7 7 0 0 1 13-1 5.500 5.500 0 0 1 1 11z" fill="#c9d3da" stroke="#6f7f8c" stroke-width="1.6"/><path d="M13 24l-2 5" stroke="#4f86ab" stroke-width="2.6" stroke-linecap="round"/><path d="M21 24l-2 5" stroke="#4f86ab" stroke-width="2.6" stroke-linecap="round"/>',
 	'<path d="M9 19 a5 5 0 0 1 1-10 7 7 0 0 1 13-1 5.500 5.500 0 0 1 1 11z" fill="#a9b6c0" stroke="#6f7f8c" stroke-width="1.6"/><path d="M10 22l-2 5" stroke="#4f86ab" stroke-width="2.6" stroke-linecap="round"/><path d="M16 24l-2 5" stroke="#4f86ab" stroke-width="2.6" stroke-linecap="round"/><path d="M22 22l-2 5" stroke="#4f86ab" stroke-width="2.6" stroke-linecap="round"/>',
@@ -43,23 +28,29 @@ static var _cache: Dictionary[String, Texture2D] = {}
 
 
 static func tool(which: Garden.Tool, size := 44) -> Texture2D:
-	return _draw(TOOLS[which], size)
+	return CozyTheme.art((CozyTheme.Art.SHOVEL + which) as CozyTheme.Art, size)
 
 
 static func building(group: String, size := 44) -> Texture2D:
-	return _draw(BUILDING[group], size)
+	return CozyTheme.art(BUILDING[group], size)
 
 
 static func need(which: String, size := 26) -> Texture2D:
-	return _draw(NEEDS[which], size)
+	return CozyTheme.art(NEEDS[which], size)
 
 
 static func weather(kind: DayWeather.Kind, size := 34) -> Texture2D:
+	if kind == DayWeather.Kind.SUN:
+		return CozyTheme.art(CozyTheme.Art.SUN, size)
+	if kind == DayWeather.Kind.CLOUD:
+		return CozyTheme.art(CozyTheme.Art.CLOUD, size)
 	return _draw(WEATHER[kind], size)
 
 
 ## A plant's fruit, root, leaf or flower, in its own color.
 static func plant(species: Species, size := 44) -> Texture2D:
+	if species.id == "radish" or species.id == "lettuce":
+		return CozyTheme.art(CozyTheme.Art.RADISH if species.id == "radish" else CozyTheme.Art.LETTUCE, size)
 	var color := species.color.to_html(false)
 	var dark := species.color.darkened(0.22).to_html(false)
 	var leaf := "5f8650"
@@ -79,7 +70,7 @@ static func plant(species: Species, size := 44) -> Texture2D:
 
 
 static func coin(size := 26) -> Texture2D:
-	return _draw('<circle cx="16" cy="16" r="12.5" fill="#dea234" stroke="#94683b" stroke-width="2.4"/><path d="M16 23c0-5-1-8-6-9 0 5 1 7 6 9zM16 23c0-6 2-10 7-12 0 7-2 10-7 12z" fill="#94683b"/>', size)
+	return CozyTheme.art(CozyTheme.Art.PIN, size)
 
 
 static func lock(size := 20) -> Texture2D:

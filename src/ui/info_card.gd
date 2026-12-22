@@ -4,7 +4,9 @@ extends PanelContainer
 
 const NEEDS := {"water": "Water", "warmth": "Warmth", "light": "Light", "nutrients": "Soil food"}
 
-var _title := CozyTheme.heading("", 28)
+var _title := CozyTheme.heading("", 36)
+var _portrait := TextureRect.new()
+var _shown := ""
 var _subtitle := CozyTheme.note()
 var _mark := CozyTheme.note()
 var _tip := Label.new()
@@ -15,22 +17,51 @@ var _words: Dictionary[String, Label] = {}
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size.x = 350.0
+	custom_minimum_size.x = 348.0
+	add_theme_stylebox_override("panel", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 22))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
 	add_child(column)
-	column.add_child(_title)
-	column.add_child(_subtitle)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	header.add_child(_portrait)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.add_child(_title)
+	text.add_child(_subtitle)
+	header.add_child(text)
+	column.add_child(header)
 	column.add_child(_mark)
+	column.add_child(HSeparator.new())
 	for need: String in NEEDS:
 		column.add_child(_make_row(need))
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tip.add_theme_font_size_override("font_size", 21)
+	column.add_child(HSeparator.new())
 	column.add_child(_tip)
+	var tack := TextureRect.new()
+	tack.texture = CozyTheme.art(CozyTheme.Art.PIN, 27)
+	tack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tack.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	tack.offset_left = -13
+	tack.offset_top = -31
+	tack.offset_right = 14
+	tack.offset_bottom = -4
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
+	overlay.add_child(tack)
 
 
 func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void:
 	var species := garden.species_of(id)
+	_portrait.visible = true
+	_tip.visible = true
+	if _shown != species.id:
+		_portrait.texture = ToolIcons.plant(species, 64)
+		_shown = species.id
 	_title.text = species.label()
 	_subtitle.text = GardenWords.ready_text(garden, id, today)
 	_mark.text = GardenWords.mark_text(garden, id)
@@ -47,10 +78,11 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 	_tip.text = Controls.fill(GardenWords.plant_tip(garden, id, today, snow))
 
 
-func show_soil(garden: Garden, slot: Vector2i, day: int) -> void:
+func show_soil(garden: Garden, slot: Vector2i, day: int, guided := false) -> void:
 	var square := garden.soil[Garden.square_of(slot)]
 	var place := Garden.square_of(slot)
 	_mark.visible = false
+	_portrait.visible = false
 	var bed := garden.layout.kind_of(garden.layout.bed_at(Garden.square_of(slot)))
 	_title.text = bed.label() if bed.is_pond else GardenWords.GROUND_NAMES[square["ground"]]
 	var warmth := bed.felt_high(Climate.here().soil(day))
@@ -64,7 +96,8 @@ func show_soil(garden: Garden, slot: Vector2i, day: int) -> void:
 	_rows["light"].visible = false
 	_rows["water"].visible = true
 	_rows["nutrients"].visible = true
-	_tip.text = GardenWords.soil_tip(square, bed)
+	_tip.text = "" if guided else GardenWords.soil_tip(square, bed)
+	_tip.visible = not guided
 
 
 func _make_row(need: String) -> Control:
@@ -87,6 +120,7 @@ func _make_row(need: String) -> Control:
 	row.add_child(bar)
 	var word := Label.new()
 	word.custom_minimum_size.x = 62.0
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(word)
 	_rows[need] = row
 	_bars[need] = bar

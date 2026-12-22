@@ -19,6 +19,7 @@ var port := Session.DEFAULT_PORT
 var _panel := PanelContainer.new()
 var _settings := SettingsCard.new()
 var _keys := GridContainer.new()
+var _shortcuts := CozyTheme.tab("Shortcuts", _toggle_shortcuts)
 ## Everything about friends, while hosting.
 var _friends := VBoxContainer.new()
 var _friends_note := CozyTheme.note()
@@ -27,7 +28,7 @@ var _invite_button := CozyTheme.button("", _on_invite_pressed)
 var _by_hand_button := CozyTheme.button("I forwarded the port myself", func() -> void: Session.doorway.open_by_hand())
 var _guests := VBoxContainer.new()
 var _code_row := HBoxContainer.new()
-var _code := CozyTheme.heading("", 32)
+var _code := Label.new()
 var _copy_button := CozyTheme.button("Copy", _on_copy_pressed)
 var _build_switch := CheckButton.new()
 var _trade_switch := CheckButton.new()
@@ -40,7 +41,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = CozyTheme.create()
 	var shade := ColorRect.new()
-	shade.color = Color(0.12, 0.09, 0.07, 0.4)
+	shade.color = Color("38264466")
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	var center := CenterContainer.new()
@@ -53,20 +54,22 @@ func _ready() -> void:
 		_panel.visible = true
 		_back_button.grab_focus())
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 9)
 	_panel.add_child(column)
 
-	column.add_child(CozyTheme.heading("Taking a break"))
+	column.add_child(CozyTheme.heading("Taking a break", 42))
 	column.add_child(_back_button)
-	column.add_child(CozyTheme.button("Settings", _on_settings_pressed))
-	column.add_child(_open_button)
+	column.add_child(CozyTheme.secondary(CozyTheme.button("Settings", _on_settings_pressed)))
+	column.add_child(CozyTheme.secondary(_open_button))
 	column.add_child(_make_friends())
 	column.add_child(HSeparator.new())
+	column.add_child(_shortcuts)
 	_keys.columns = 4
 	_keys.add_theme_constant_override("h_separation", 14)
-	_keys.add_theme_constant_override("v_separation", 0)
+	_keys.add_theme_constant_override("v_separation", 1)
 	column.add_child(_keys)
-	column.add_child(_leave_button)
+	column.add_child(HSeparator.new())
+	column.add_child(CozyTheme.secondary(_leave_button))
 	Session.doorway.changed.connect(_refresh_friends)
 	Session.roster_changed.connect(_refresh_friends)
 	Controls.changed.connect(_list_keys)
@@ -78,6 +81,7 @@ func _make_friends() -> Control:
 	_friends.add_child(HSeparator.new())
 	_friends.add_child(_friends_note)
 	_code_row.add_theme_constant_override("separation", 14)
+	_code.add_theme_font_size_override("font_size", 32)
 	_code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_code_row.add_child(_code)
 	_code_row.add_child(_copy_button)
@@ -124,7 +128,8 @@ func _refresh_friends() -> void:
 	_code_row.visible = doorway.state == Doorway.State.OPEN and doorway.code != ""
 	_by_hand_button.visible = doorway.state == Doorway.State.FAILED and doorway.can_open_by_hand
 	# The settings list them too, and friends need the room here.
-	_keys.visible = not _friends.visible
+	_shortcuts.visible = not _friends.visible
+	_keys.visible = _shortcuts.visible and _shortcuts.button_pressed
 	_list_guests()
 	_code.text = doorway.code
 	_copy_button.text = "Copy"
@@ -191,6 +196,10 @@ func _on_copy_pressed() -> void:
 
 
 ## Two keys to a line, each beside what it does.
+func _toggle_shortcuts() -> void:
+	_keys.visible = _shortcuts.button_pressed
+
+
 func _list_keys() -> void:
 	var keys: Array = KEYS + [HOST_KEY] if Session.is_host() else KEYS
 	for old in _keys.get_children():
@@ -203,6 +212,8 @@ func _list_keys() -> void:
 			words.add_theme_font_size_override("font_size", 18)
 			if i == 0:
 				words.add_theme_color_override("font_color", CozyTheme.INK)
+				words.add_theme_stylebox_override("normal", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 4, Color("eadac0")))
+				words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			else:
 				words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_keys.add_child(words)

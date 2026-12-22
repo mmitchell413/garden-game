@@ -2,6 +2,10 @@ class_name CalendarCard
 extends PanelContainer
 ## The month at a glance: today's weather, the three days to come, and what to plant now.
 
+signal closed
+
+var close_button := CozyTheme.secondary(CozyTheme.button("Close", func() -> void: closed.emit()))
+
 const WEATHER_WORDS: Array[String] = [
 	"Clear skies. A lovely day to garden.",
 	"Soft gray skies. Soil dries slowly.",
@@ -48,6 +52,15 @@ func _ready() -> void:
 	for i in GardenCalendar.DAYS_PER_SEASON:
 		grid.add_child(_make_cell(i + 1))
 	left.add_child(_frost_note)
+	var key := HBoxContainer.new()
+	var frost := TextureRect.new()
+	frost.texture = ToolIcons.frost()
+	frost.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	key.add_child(frost)
+	var legend := Label.new()
+	legend.text = "Frost overnight"
+	key.add_child(legend)
+	left.add_child(key)
 
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 400.0
@@ -70,13 +83,12 @@ func _ready() -> void:
 		right.add_child(_make_row())
 	right.add_child(HSeparator.new())
 	right.add_child(_plant_note)
-	var close := CozyTheme.note()
+	close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	Controls.changed.connect(func() -> void:
-		close.text = Controls.fill("{calendar}   Put away")
+		close_button.text = Controls.fill("{calendar}   Close")
 		_shown = "")
-	close.text = Controls.fill("{calendar}   Put away")
-	close.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	right.add_child(close)
+	close_button.text = Controls.fill("{calendar}   Close")
+	right.add_child(close_button)
 
 
 func show_day(weather: Weather, day: int, days_known: int) -> void:

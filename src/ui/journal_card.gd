@@ -10,7 +10,7 @@ const PAGES: Array[String] = ["Seed box", "Plant now", "Common", "Rare", "Exotic
 const COLUMNS := 5
 const TILE := Vector2(126.0, 104.0)
 const LIST_HEIGHT := 486.0
-const PREVIEW := Vector2i(348, 210)
+const PREVIEW := Vector2i(348, 188)
 ## Room for the longest entry, so the card keeps its size from page to page.
 const FACTS_HEIGHT := 150.0
 const PREVIEW_DEPTH := -500.0
@@ -71,11 +71,14 @@ func _ready() -> void:
 
 	var side := VBoxContainer.new()
 	side.custom_minimum_size.x = PREVIEW.x
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 6)
 	pages.add_child(side)
 	side.add_child(_name)
 	side.add_child(_kind)
-	side.add_child(_make_preview())
+	var preview := _make_preview()
+	preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	side.add_child(preview)
 	_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_facts.add_theme_font_size_override("font_size", 18)
 	_facts.custom_minimum_size.y = FACTS_HEIGHT
@@ -90,7 +93,7 @@ func _ready() -> void:
 	buttons.add_theme_constant_override("separation", 10)
 	_plant.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(_plant)
-	buttons.add_child(CozyTheme.button("Close", close))
+	buttons.add_child(CozyTheme.secondary(CozyTheme.button("Close", close)))
 	side.add_child(buttons)
 	visible = false
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
@@ -114,7 +117,7 @@ func close() -> void:
 
 
 func _process(delta: float) -> void:
-	if visible:
+	if visible and not Settings.less_motion:
 		_model.rotate_y(TURN_SPEED * delta)
 
 
@@ -133,8 +136,19 @@ func _turn_to(page: int) -> void:
 			shown.append(species)
 	_empty.visible = shown.is_empty()
 	_empty.text = "No seeds left. The seed seller at the market has more." if page == 0 else "Nothing to plant until spring."
+	var few := page == 0 and shown.size() <= 4
+	_grid.columns = 2 if few else COLUMNS
+	_scroll.custom_minimum_size.x = 400 if few else COLUMNS * (TILE.x + 8.0) + 14.0
 	for species in shown:
-		_grid.add_child(_make_tile(species))
+		var tile := _make_tile(species)
+		if few:
+			tile.custom_minimum_size = Vector2(180, 214)
+			tile.icon = ToolIcons.plant(species, 128)
+			tile.add_theme_font_size_override("font_size", 22)
+			tile.add_theme_stylebox_override("normal", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 20, Color("f4e9d7")))
+			tile.add_theme_stylebox_override("hover", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 20))
+			tile.add_theme_stylebox_override("pressed", CozyTheme.painted(CozyTheme.Art.STITCH, 20))
+		_grid.add_child(tile)
 	if not _species in shown and not shown.is_empty():
 		_species = shown[0]
 	_show_details()
@@ -158,6 +172,12 @@ func _belongs(species: Species, page: int) -> bool:
 func _make_tile(species: Species) -> Button:
 	var market := Session.garden.market
 	var tile := CozyTheme.button("", _pick.bind(species))
+	var focus := StyleBoxFlat.new()
+	focus.draw_center = false
+	focus.set_corner_radius_all(13)
+	focus.set_border_width_all(3)
+	focus.border_color = CozyTheme.INK
+	tile.add_theme_stylebox_override("focus", focus)
 	tile.custom_minimum_size = TILE
 	tile.icon = ToolIcons.plant(species)
 	tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -165,9 +185,9 @@ func _make_tile(species: Species) -> Button:
 	tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tile.add_theme_font_size_override("font_size", 16)
 	tile.add_theme_constant_override("line_spacing", -4)
-	var paper := CozyTheme.slip()
-	paper.set_content_margin_all(6)
-	for state: String in ["normal", "hover", "pressed"]:
+	var paper := CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 6, Color("f4e9d7"))
+	tile.add_theme_stylebox_override("hover", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 6))
+	for state: String in ["normal", "pressed"]:
 		tile.add_theme_stylebox_override(state, paper)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		tile.add_theme_color_override(state, CozyTheme.INK)
@@ -219,7 +239,8 @@ func _show_details() -> void:
 		_kind.text = GardenWords.planting_fit(species, Session.clock.day)
 	_plant.disabled = seeds == 0
 	if seeds > 0:
-		_plant.text = "Plant this, %d left" % seeds
+		_plant.text = "Equip %s" % species.starts_name()
+		_record.text = "%d left  ·  %s" % [seeds, _record.text]
 	elif market.is_unlocked(species):
 		_plant.text = "At the seed stall, %d coins" % species.packet_price
 	else:

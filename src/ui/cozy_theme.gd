@@ -3,12 +3,35 @@ extends RefCounted
 ## Colours, font and control styles shared by every menu.
 
 const FONT := preload("res://assets/fonts/Fredoka.ttf")
+const SCRIPT := preload("res://assets/fonts/Courgette.ttf")
+const JOURNAL := preload("res://assets/ui/journal.png")
+const GARDEN := preload("res://assets/ui/garden.png")
+enum Art { BOOK, PAPER_SLIP, GREEN, STITCH, ROBIN, KNOB, RADISH, PIN,
+	SHOVEL, HOE, TROWEL, CAN, SHEARS, BASKET, LETTUCE, SUN,
+	BED, PATH, SPRINKLER, TRELLIS, COVER, DROP, THERMOMETER, SOIL, CLOUD }
+const REGIONS := [
+	Rect2i(34, 50, 263, 248), Rect2i(331, 68, 282, 215),
+	Rect2i(636, 92, 294, 171), Rect2i(952, 68, 289, 214),
+	Rect2i(10, 362, 300, 220), Rect2i(375, 379, 188, 191),
+	Rect2i(644, 336, 278, 278), Rect2i(1006, 383, 178, 182),
+	Rect2i(19, 637, 295, 295), Rect2i(341, 646, 278, 278),
+	Rect2i(649, 661, 257, 257), Rect2i(942, 635, 302, 302),
+	Rect2i(44, 975, 240, 240), Rect2i(344, 968, 250, 250),
+	Rect2i(640, 950, 282, 282), Rect2i(962, 962, 265, 265),
+	# The remaining sprites are on the garden sheet.
+	Rect2i(58, 60, 360, 360), Rect2i(447, 80, 338, 338), Rect2i(839, 70, 350, 350),
+	Rect2i(69, 457, 335, 335), Rect2i(423, 429, 392, 392), Rect2i(875, 481, 280, 280),
+	Rect2i(69, 843, 330, 330), Rect2i(471, 861, 297, 297), Rect2i(842, 832, 346, 346),
+]
+static var _textures := {}
+static var _sheets := {}
+
 const INK := Palette.BARK_INK
-const FADED_INK := Color("75615a")
+const FADED_INK := Color("685046")
 const PAPER := Palette.CREAM
 const PAPER_EDGE := Color("dcc59b")
-const LEAF := Color("4f7343")
-const LEAF_BRIGHT := Color("5f8650")
+const LEAF := Color("445c32")
+const LEAF_BRIGHT := Color("5d763e")
 
 
 static func create() -> Theme:
@@ -16,11 +39,11 @@ static func create() -> Theme:
 	theme.default_font = _font(500)
 	theme.default_font_size = 20
 	theme.set_color("font_color", "Label", INK)
-	theme.set_stylebox("panel", "PanelContainer", _box(PAPER, PAPER_EDGE, 22, 28))
+	theme.set_stylebox("panel", "PanelContainer", painted(Art.BOOK, 28))
 
-	theme.set_stylebox("normal", "Button", _box(LEAF, LEAF.darkened(0.22), 14, 12))
-	theme.set_stylebox("hover", "Button", _box(LEAF_BRIGHT, LEAF.darkened(0.22), 14, 12))
-	theme.set_stylebox("pressed", "Button", _box(LEAF.darkened(0.12), LEAF.darkened(0.3), 14, 12))
+	theme.set_stylebox("normal", "Button", painted(Art.GREEN, 12))
+	theme.set_stylebox("hover", "Button", painted(Art.GREEN, 12, Color(1.24, 1.23, 1.1)))
+	theme.set_stylebox("pressed", "Button", painted(Art.GREEN, 12, Color("cbccbc")))
 	theme.set_stylebox("disabled", "Button", _box(PAPER_EDGE, PAPER_EDGE.darkened(0.1), 14, 12))
 	theme.set_stylebox("focus", "Button", _outline())
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -41,28 +64,58 @@ static func create() -> Theme:
 	theme.set_stylebox("focus", "CheckButton", _outline())
 	theme.set_icon("checked", "CheckButton", _switch_icon(true))
 	theme.set_icon("unchecked", "CheckButton", _switch_icon(false))
-	theme.set_stylebox("slider", "HSlider", _bar(PAPER_EDGE))
+	theme.set_stylebox("slider", "HSlider", _bar(Color("cfac78")))
+	theme.set_stylebox("focus", "HSlider", _outline())
 	theme.set_stylebox("grabber_area", "HSlider", _bar(LEAF_BRIGHT))
 	theme.set_stylebox("grabber_area_highlight", "HSlider", _bar(LEAF_BRIGHT))
-	for state: String in ["grabber", "grabber_disabled"]:
-		theme.set_icon(state, "HSlider", _disc(24, LEAF))
-	theme.set_icon("grabber_highlight", "HSlider", _disc(32, LEAF, Palette.MUSTARD))
+	theme.set_icon("grabber", "HSlider", art(Art.KNOB, 36))
+	theme.set_icon("grabber_highlight", "HSlider", art(Art.KNOB, 42))
+	theme.set_icon("grabber_disabled", "HSlider", _disc(32, FADED_INK))
+	theme.set_stylebox("separator", "HSeparator", _bar(Color("c59f71"), 1))
 	theme.set_stylebox("background", "ProgressBar", _bar(PAPER_EDGE))
 	theme.set_stylebox("fill", "ProgressBar", _bar(LEAF_BRIGHT))
 	return theme
 
 
-## A small paper slip, for things that stay on screen while you play.
-static func slip(is_chosen := false) -> StyleBoxFlat:
-	var box := _box(Color(PAPER, 1.0 if is_chosen else 0.86), Palette.MUSTARD if is_chosen else PAPER_EDGE, 14, 9)
-	if is_chosen:
-		box.set_border_width_all(4)
+## Each region is sampled once per requested size, even when a HUD label refreshes every frame.
+static func art(part: Art, width: int) -> Texture2D:
+	var key := Vector2i(part, width)
+	if not _textures.has(key):
+		var sheet := GARDEN if part >= Art.BED else JOURNAL
+		if not _sheets.has(sheet):
+			_sheets[sheet] = sheet.get_image()
+		var region: Rect2i = REGIONS[part]
+		var image: Image = _sheets[sheet].get_region(region)
+		image.resize(width, roundi(width * float(region.size.y) / region.size.x), Image.INTERPOLATE_LANCZOS)
+		_textures[key] = ImageTexture.create_from_image(image)
+	return _textures[key]
+
+
+static func painted(part: Art, padding: int, tint := Color.WHITE) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = art(part, 188 if part == Art.BOOK else 96)
+	var edge := 35 if part == Art.BOOK else 16
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		box.set_texture_margin(side, edge)
+	box.set_content_margin_all(padding)
+	box.modulate_color = tint
+	if part == Art.BOOK:
+		box.set_expand_margin_all(9)
+	if part == Art.STITCH:
+		box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+		box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
 	return box
+
+
+static func slip(is_chosen := false) -> StyleBoxTexture:
+	return painted(Art.STITCH if is_chosen else Art.PAPER_SLIP, 10)
 
 
 static func heading(text: String, size := 30) -> Label:
 	var label := Label.new()
 	label.text = text
+	if size >= 26:
+		label.add_theme_font_override("font", SCRIPT)
 	label.add_theme_font_size_override("font_size", size)
 	return label
 
@@ -83,27 +136,41 @@ static func button(text: String, action: Callable) -> Button:
 	return made
 
 
+static func secondary(button_control: Button) -> Button:
+	button_control.add_theme_stylebox_override("normal", painted(Art.PAPER_SLIP, 12, Color("f1e1cb")))
+	button_control.add_theme_stylebox_override("hover", painted(Art.PAPER_SLIP, 12))
+	for state: String in ["font_color", "font_hover_color", "font_focus_color"]:
+		button_control.add_theme_color_override(state, INK)
+	return button_control
+
+
 ## A page tab: green while its page is open, and paper otherwise.
 static func tab(text: String, action: Callable) -> Button:
 	var made := button(text, action)
 	made.toggle_mode = true
 	made.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
-	for state: String in ["normal", "hover"]:
-		made.add_theme_stylebox_override(state, _box(PAPER.lightened(0.3) if state == "hover" else PAPER, PAPER_EDGE.darkened(0.12), 14, 12))
-	made.add_theme_stylebox_override("pressed", _box(LEAF, LEAF.darkened(0.22), 14, 12))
-	for state: String in ["font_color", "font_hover_color", "font_focus_color"]:
-		made.add_theme_color_override(state, INK)
+	secondary(made)
+	var selected := painted(Art.GREEN, 12)
+	made.add_theme_stylebox_override("pressed", selected)
+	made.add_theme_stylebox_override("hover_pressed", selected)
 	made.add_theme_color_override("font_hover_pressed_color", PAPER)
+	made.draw.connect(func() -> void:
+		if made.button_pressed:
+			made.draw_dashed_line(Vector2(17, made.size.y - 7), made.size - Vector2(17, 7), Palette.MUSTARD, 2.5, 7))
 	return made
 
 
 ## Text drawn straight over the game, readable against both sky and grass.
 static func float_text(label: Label, size: int) -> void:
-	label.add_theme_font_override("font", _font(600))
+	label.add_theme_font_override("font", strong_font())
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", PAPER)
 	label.add_theme_color_override("font_outline_color", Color(INK, 0.85))
 	label.add_theme_constant_override("outline_size", 7)
+
+
+static func strong_font() -> FontVariation:
+	return _font(600)
 
 
 static func _font(weight: int) -> FontVariation:
@@ -124,12 +191,12 @@ static func _box(fill: Color, edge: Color, corner: int, padding: int) -> StyleBo
 	return box
 
 
-static func _bar(fill: Color) -> StyleBoxFlat:
+static func _bar(fill: Color, half_height := 7) -> StyleBoxFlat:
 	var bar := StyleBoxFlat.new()
 	bar.bg_color = fill
-	bar.set_corner_radius_all(4)
-	bar.content_margin_top = 4.0
-	bar.content_margin_bottom = 4.0
+	bar.set_corner_radius_all(half_height)
+	bar.content_margin_top = half_height
+	bar.content_margin_bottom = half_height
 	return bar
 
 
@@ -152,7 +219,8 @@ static func svg(markup: String) -> Texture2D:
 
 
 static func _outline() -> StyleBoxFlat:
-	var box := _box(Color.TRANSPARENT, Palette.MUSTARD, 14, 10)
+	var box := _box(Color.TRANSPARENT, INK, 14, 0)
 	box.draw_center = false
+	box.set_expand_margin_all(4)
 	box.set_border_width_all(3)
 	return box

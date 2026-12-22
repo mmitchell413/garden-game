@@ -7,8 +7,8 @@ signal card_opened
 signal card_closed
 
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
-const HINT_SECONDS := 30.0
-const HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool for the job      {build}  build      {calendar}  calendar      {journal}  journal      {pause}  menu and all keys"
+const HINT_SECONDS := 9.0
+const HINTS := "{right_tool}  choose tool     {build}  build     {calendar}  calendar     {journal}  journal     {pause}  all keys"
 ## Names of buttons are longer, so fewer fit.
 const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {pause}  all buttons"
 ## How long the eyes stay closed and open again on a new day.
@@ -16,7 +16,9 @@ const MORNING_SECONDS := 3.6
 const NOTES_SECONDS := 25.0
 const PURSE_SECONDS := 2.5
 
-var _date := Label.new()
+var _date := CozyTheme.heading("", 30)
+var _status := PanelContainer.new()
+var _dot := Panel.new()
 var _time := Label.new()
 var _friends := Label.new()
 var _hints := Label.new()
@@ -41,8 +43,7 @@ var _trip := PanelContainer.new()
 var _trip_words := Label.new()
 var _purse := Label.new()
 var _purse_change := Label.new()
-## The sky and the purse.
-var _slips := HBoxContainer.new()
+var _note_hour := 0.0
 var _coins_shown := -1
 var _kinds_shown := 0
 var _picked_shown := 0
@@ -53,6 +54,7 @@ var _next_step_words := Label.new()
 var _guide := GuideCard.new()
 var _belt: ToolBelt
 var _builder: Builder
+var _hint_tween: Tween
 var _toast_tween: Tween
 var _notes_tween: Tween
 var _fade_material := ShaderMaterial.new()
@@ -63,35 +65,40 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = CozyTheme.create()
-	_date.add_theme_font_size_override("font_size", 24)
-	_time.add_theme_font_size_override("font_size", 18)
+	_time.add_theme_font_size_override("font_size", 20)
 	CozyTheme.float_text(_friends, 18)
 	CozyTheme.float_text(_hints, 18)
 	CozyTheme.float_text(_morning, 44)
 	_notes.add_theme_stylebox_override("normal", CozyTheme.slip())
 	_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notes.custom_minimum_size.x = 400.0
-	CozyTheme.float_text(_prompt, 24)
+	_prompt.add_theme_stylebox_override("normal", CozyTheme.slip())
+	_prompt.add_theme_font_override("font", CozyTheme.strong_font())
 	CozyTheme.float_text(_toast, 26)
 	CozyTheme.float_text(_bedtime_words, 34)
-	add_child(_make_date_slip())
-
-	# The icon sits on a paper slip, so it shows against any sky.
-	var slip := PanelContainer.new()
-	slip.add_theme_stylebox_override("panel", CozyTheme.slip())
-	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_slips.add_theme_constant_override("separation", 8)
-	_slips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_slips.position = Vector2(24.0, 86.0)
-	add_child(_slips)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	slip.add_child(row)
+	var corner := VBoxContainer.new()
+	corner.position = Vector2(20, 16)
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner.add_theme_constant_override("separation", 12)
+	add_child(corner)
+	_status.add_theme_stylebox_override("panel", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 15))
+	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	corner.add_child(_status)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	_status.add_child(column)
+	column.add_child(_date)
+	column.add_child(_time)
+	column.add_child(HSeparator.new())
+	var weather_row := HBoxContainer.new()
+	column.add_child(weather_row)
+	weather_row.add_theme_constant_override("separation", 9)
 	_sky_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	row.add_child(_sky_icon)
-	row.add_child(_sky_words)
-	_slips.add_child(slip)
-	_slips.add_child(_make_purse())
+	weather_row.add_child(_sky_icon)
+	_sky_words.add_theme_font_size_override("font_size", 18)
+	weather_row.add_child(_sky_words)
+	weather_row.add_child(_make_purse())
 
 	_friends.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_friends.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -100,13 +107,9 @@ func _ready() -> void:
 	_friends.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_friends)
 
-	var left := VBoxContainer.new()
-	left.position = Vector2(24.0, 142.0)
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left.add_theme_constant_override("separation", 10)
-	left.add_child(_notes)
-	left.add_child(_guide)
-	add_child(left)
+	corner.add_child(_notes)
+	corner.add_child(_guide)
+	_add_next_step(corner)
 	_add_garden_parts()
 
 	_hints.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -116,24 +119,24 @@ func _ready() -> void:
 	_hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_hints)
 
-	var dot := Panel.new()
 	var dot_style := StyleBoxFlat.new()
 	dot_style.bg_color = Color(CozyTheme.PAPER, 0.75)
 	dot_style.set_corner_radius_all(3)
-	dot.add_theme_stylebox_override("panel", dot_style)
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dot.set_anchors_preset(Control.PRESET_CENTER)
-	dot.offset_left = -3.0
-	dot.offset_top = -3.0
-	dot.offset_right = 3.0
-	dot.offset_bottom = 3.0
-	add_child(dot)
+	_dot.add_theme_stylebox_override("panel", dot_style)
+	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dot.set_anchors_preset(Control.PRESET_CENTER)
+	_dot.offset_left = -3.0
+	_dot.offset_top = -3.0
+	_dot.offset_right = 3.0
+	_dot.offset_bottom = 3.0
+	add_child(_dot)
 
 	var middle := CenterContainer.new()
 	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	middle.add_child(_calendar)
 	_calendar.visible = false
+	_calendar.closed.connect(_show_calendar.bind(false))
 	middle.add_child(_journal)
 	middle.add_child(_travel)
 	_travel.closed.connect(_on_card_closed)
@@ -204,16 +207,19 @@ func begin(gnome: Gnome) -> void:
 	_last_cheer = 0
 	_guide.start_over()
 	_builder.toggled.connect(_match_builder)
+	_hints.modulate.a = 1.0
 	_match_words()
 	_notes.text = ""
 	_toast.modulate.a = 0.0
 	_show_calendar(false)
 	_refresh_sleepers()
 	_hints.text = Controls.fill(PAD_HINTS if Controls.is_pad else HINTS)
-	_hints.modulate.a = 1.0
-	var tween := create_tween()
-	tween.tween_interval(HINT_SECONDS)
-	tween.tween_property(_hints, "modulate:a", 0.0, 1.5)
+	if _hint_tween:
+		_hint_tween.kill()
+	_hint_tween = create_tween()
+	_hint_tween.tween_interval(HINT_SECONDS)
+	_hint_tween.tween_property(_hints, "modulate:a", 0.0, 1.5)
+	_hint_tween.tween_callback(func() -> void: _toolbar.offset_bottom = -24.0)
 
 
 ## Words float over the garden, or sit on paper for those who find that easier to read.
@@ -227,7 +233,7 @@ func _match_words() -> void:
 			words.remove_theme_stylebox_override("normal")
 			CozyTheme.float_text(words, 26 if words == _toast else 18)
 	_hints.reset_size()
-	_toolbar.offset_bottom = -58.0 if Settings.words_on_paper else -40.0
+	_toolbar.offset_bottom = -24.0 if _hints.modulate.a == 0.0 else (-58.0 if Settings.words_on_paper else -40.0)
 	_friends.visible = _friends.text != ""
 	if is_instance_valid(_builder):
 		_match_builder()
@@ -245,7 +251,7 @@ func _process(_delta: float) -> void:
 	if not Session.is_active():
 		return
 	_date.text = GardenCalendar.label(Session.clock.day)
-	_time.text = "%s   %s" % [Session.clock.time_label(), Place.here.title]
+	_time.text = "%s  ·  %s" % [Session.clock.time_label(), Place.here.title]
 	var today := Session.today()
 	_sky_icon.texture = ToolIcons.weather(today.kind, 28)
 	_sky_words.text = GardenWords.sky_text(today, Session.clock.hour)
@@ -255,27 +261,9 @@ func _process(_delta: float) -> void:
 	_refresh_target()
 
 
-## The date, the time and the garden, on paper so they can be read against any sky.
-func _make_date_slip() -> Control:
-	var slip := PanelContainer.new()
-	slip.add_theme_stylebox_override("panel", CozyTheme.slip())
-	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slip.position = Vector2(24.0, 14.0)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", -6)
-	column.add_child(_date)
-	column.add_child(_time)
-	slip.add_child(column)
-	return slip
-
-
 func _make_purse() -> Control:
-	var slip := PanelContainer.new()
-	slip.add_theme_stylebox_override("panel", CozyTheme.slip())
-	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	slip.add_child(row)
 	var coin := TextureRect.new()
 	coin.texture = ToolIcons.coin()
 	coin.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
@@ -283,7 +271,7 @@ func _make_purse() -> Control:
 	row.add_child(_purse)
 	_purse_change.visible = false
 	row.add_child(_purse_change)
-	return slip
+	return row
 
 
 ## Coins in the shared purse, and for a moment what was just earned or spent.
@@ -330,13 +318,16 @@ func is_card_open() -> bool:
 
 
 func focus_card() -> void:
-	if _stall.visible:
+	if _calendar.visible:
+		_calendar.close_button.grab_focus()
+	elif _stall.visible:
 		_stall.refresh()
 	elif _travel.visible:
 		_travel.refresh()
 
 
 func close_cards() -> void:
+	_show_calendar(false)
 	_stall.close()
 	_journal.close()
 	_travel.close()
@@ -388,19 +379,13 @@ func _on_told(text: String) -> void:
 ## The tools make way for the plans.
 func _match_builder() -> void:
 	_refresh_trip.call_deferred()
-	_slips.visible = not _journal.visible and not _travel.visible
-	_toolbar.visible = not _builder.is_open and not is_card_open()
-	_build_bar.visible = _builder.is_open
+	var reading := is_card_open() or _calendar.visible
+	_status.visible = not reading
+	_dot.visible = not reading
+	_toolbar.visible = not _builder.is_open and not reading
+	_build_bar.visible = _builder.is_open and not reading
 	_hints.visible = _toolbar.visible
-	# From above there is grass and foliage behind the words, so they go on paper.
-	if _builder.is_open or Settings.words_on_paper:
-		_prompt.add_theme_stylebox_override("normal", CozyTheme.slip())
-		_prompt.add_theme_color_override("font_color", CozyTheme.INK)
-		_prompt.add_theme_constant_override("outline_size", 0)
-		_prompt.add_theme_font_size_override("font_size", 20)
-	else:
-		_prompt.remove_theme_stylebox_override("normal")
-		CozyTheme.float_text(_prompt, 24)
+	_prompt.offset_top = -120 if _builder.is_open else 26
 
 
 func is_building() -> bool:
@@ -422,11 +407,18 @@ func toggle_calendar() -> void:
 
 
 func _show_calendar(is_open: bool) -> void:
-	if _calendar.visible != is_open:
-		Sounds.play("page")
+	if _calendar.visible == is_open:
+		return
+	Sounds.play("page")
 	_calendar.visible = is_open
+	if is_open:
+		_calendar.close_button.grab_focus()
+		card_opened.emit()
+	else:
+		card_closed.emit()
 	if is_instance_valid(_belt):
 		_belt.is_reading = is_open
+		_match_builder()
 
 
 func _refresh_friends() -> void:
@@ -442,7 +434,6 @@ func _refresh_friends() -> void:
 func _on_day_started(day: int, notes: Array[String]) -> void:
 	_show_notes(notes)
 	close_cards()
-	_show_calendar(false)
 	_toolbar.refresh()
 	Sounds.play("cue_night", -4.0)
 	if is_instance_valid(_belt) and _belt.is_at_door and not _bedtime.visible:
@@ -488,7 +479,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_setting_out(place: Place) -> void:
 	close_cards()
-	_show_calendar(false)
 	if is_instance_valid(_builder):
 		_builder.close()
 		_belt.is_reading = true
@@ -562,14 +552,6 @@ func _add_garden_parts() -> void:
 	_build_bar.visible = false
 	add_child(_build_bar)
 
-	_next_step.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_next_step.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_next_step.offset_top = 22.0
-	_next_step.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_next_step.add_theme_stylebox_override("panel", CozyTheme.slip())
-	_next_step.add_child(_next_step_words)
-	add_child(_next_step)
-
 	_trip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_trip.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_trip.offset_top = 84.0
@@ -590,6 +572,14 @@ func _add_garden_parts() -> void:
 	add_child(_toast)
 
 
+func _add_next_step(corner: VBoxContainer) -> void:
+	_next_step.custom_minimum_size.x = 380
+	_next_step.add_theme_stylebox_override("panel", CozyTheme.slip())
+	_next_step_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_next_step.add_child(_next_step_words)
+	corner.add_child(_next_step)
+
+
 ## Keeps the prompt and card in step with whatever the player is looking at.
 func _refresh_target() -> void:
 	if not is_instance_valid(_belt):
@@ -599,12 +589,12 @@ func _refresh_target() -> void:
 	_hold_bar.visible = progress > 0.0
 	_hold_bar.value = progress
 	var is_reading := _calendar.visible or is_card_open()
-	_notes.visible = _notes.text != "" and not is_reading
+	_notes.visible = _notes.text != "" and not is_reading and _notes.modulate.a > 0.0 and Session.clock.hour < _note_hour + 1.0
 	_card.visible = not target.is_empty() and not is_reading
 	_next_step_words.text = Controls.fill(GardenWords.next_step(Session.garden, Session.today()))
 	_guide.follow(Session.garden, Session.clock.day, _belt.global_position)
 	_guide.visible = not _guide.is_done and Settings.show_guide and not is_reading and not _builder.is_open
-	_next_step.visible = _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
+	_next_step.visible = target.is_empty() and not _notes.visible and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
 	_prompt.text = "" if is_reading else Controls.fill(_prompt_text())
 	_prompt.visible = _prompt.text != ""
 	_prompt.reset_size()
@@ -614,7 +604,7 @@ func _refresh_target() -> void:
 	if target["plant"]:
 		_card.show_plant(Session.garden, target["plant"], Session.today(), Session.snow_tonight())
 	else:
-		_card.show_soil(Session.garden, target["slot"], Session.clock.day)
+		_card.show_soil(Session.garden, target["slot"], Session.clock.day, _guide.visible)
 	# Shrink to fit, because plants have more to say than soil.
 	_card.reset_size()
 
@@ -634,6 +624,12 @@ func _prompt_text() -> String:
 	if offer.is_empty() or offer["text"] == "":
 		return ""
 	if offer["can"]:
+		# A moist square may still have room for an optional top-up.
+		if _belt.tool == Garden.Tool.CAN and _belt.target.get("plant", 0):
+			var id: int = _belt.target["plant"]
+			var moisture := Session.garden.soil_under(id, "moisture")
+			if moisture >= Garden.SEED_DAMP and Session.garden.species_of(id).water_score(moisture) >= Garden.THIRSTY:
+				return "Well watered  ·  {use_tool}  Top up"
 		var action := "%s   %s" % ["{hold}" if offer["hold"] else "{use_tool}", offer["text"]]
 		if offer["tool"] < 0:
 			return action
@@ -654,6 +650,7 @@ func _show_toast(text: String) -> void:
 
 
 func _show_notes(notes: Array[String]) -> void:
+	_note_hour = Session.clock.hour
 	_notes.text = Controls.fill("\n".join(notes))
 	if _notes_tween:
 		_notes_tween.kill()

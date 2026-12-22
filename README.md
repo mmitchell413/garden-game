@@ -163,5 +163,8 @@ and ffmpeg. To use a recording instead, replace the file and keep its name. A na
 
 ## Credits
 
-The Fredoka font is used under the SIL Open Font License, in
-`assets/fonts/Fredoka-OFL.txt`.
+Fredoka and Courgette are used under the SIL Open Font License. See
+`assets/fonts/Fredoka-OFL.txt` and `assets/fonts/Courgette-OFL.txt`.
+
+The painted interface sprites in `assets/ui/journal.png` and `assets/ui/garden.png`
+were generated with OpenAI image generation. `CozyTheme` defines the sprite regions.

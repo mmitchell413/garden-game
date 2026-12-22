@@ -36,7 +36,7 @@ var _shelves := HBoxContainer.new()
 var _rows := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _all := CozyTheme.button("", func() -> void: Session.trade("sell_spare", ""))
-var _bye := CozyTheme.button("Goodbye", close)
+var _bye := CozyTheme.secondary(CozyTheme.button("Goodbye", close))
 
 
 func _ready() -> void:
@@ -167,7 +167,9 @@ func refresh() -> void:
 func _process(_delta: float) -> void:
 	if not visible:
 		return
-	var height := minf(_rows.get_combined_minimum_size().y, LIST_HEIGHT)
+	var other := get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	var room := maxf(80, get_viewport_rect().size.y - other - 36)
+	var height := minf(_rows.get_combined_minimum_size().y, minf(room, LIST_HEIGHT))
 	if height != _scroll.custom_minimum_size.y:
 		_scroll.custom_minimum_size.y = height
 	if size.y > get_combined_minimum_size().y:

@@ -1,6 +1,6 @@
 class_name GuideCard
 extends PanelContainer
-## The first day, one step at a time, with a tick for each that is done. It reads the garden
+## The first day, one step at a time. It reads the garden
 ## itself, so it is right however the steps were done, and by whom.
 
 const LAST_DAY := 3
@@ -17,7 +17,7 @@ const STEPS: Array[Array] = [
 
 var is_done := false
 
-var _rows: Array[Label] = []
+var _step_title := Label.new()
 var _hint := CozyTheme.note()
 var _shown := -1
 
@@ -29,11 +29,7 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
 	add_child(column)
-	column.add_child(CozyTheme.heading("Your first day", 22))
-	for step in STEPS.size():
-		var row := Label.new()
-		column.add_child(row)
-		_rows.append(row)
+	column.add_child(_step_title)
 	_hint.add_theme_font_size_override("font_size", 18)
 	column.add_child(_hint)
 	Controls.changed.connect(func() -> void: _shown = -1)
@@ -57,13 +53,8 @@ func follow(garden: Garden, day: int, at: Vector3) -> void:
 	if _shown >= 0 and step > _shown:
 		Sounds.play("tap")
 	_shown = step
-	for i in _rows.size():
-		_rows[i].text = "%s  %s" % ["✓" if i < step else "•", STEPS[i][0]]
-		_rows[i].add_theme_color_override("font_color", CozyTheme.INK if i == step else CozyTheme.FADED_INK)
+	_step_title.text = "%d / %d   %s" % [step + 1, STEPS.size(), STEPS[step][0]]
 	_hint.text = Controls.fill(STEPS[step][1])
-	# To the end first, so the row keeps its place while this one moves.
-	_hint.get_parent().move_child(_hint, -1)
-	_hint.get_parent().move_child(_hint, _rows[step].get_index() + 1)
 
 
 ## The number of steps behind the player. All of them, once this is no new garden.

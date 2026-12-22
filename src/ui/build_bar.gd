@@ -35,7 +35,9 @@ func _ready() -> void:
 	add_child(row)
 	for i in PieceKind.GROUPS.size():
 		row.add_child(_make_slot(i))
-	CozyTheme.float_text(_keys, 18)
+	_keys.add_theme_font_size_override("font_size", 18)
+	_keys.add_theme_stylebox_override("normal", CozyTheme.slip())
+	_keys.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_keys.text = Controls.fill(KEYS)
 	Controls.changed.connect(func() -> void:
 		_keys.text = Controls.fill(KEYS)
@@ -54,7 +56,7 @@ func use_builder(builder: Builder) -> void:
 func refresh() -> void:
 	for i in _slots.size():
 		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _builder.group))
-		_slots[i].modulate.a = 1.0 if i == _builder.group else 0.82
+		_slots[i].custom_minimum_size.y = 98 if i == _builder.group else 88
 	for old in _options.get_children():
 		_options.remove_child(old)
 		old.queue_free()
@@ -69,17 +71,19 @@ func refresh() -> void:
 
 func _make_option(text: String, is_chosen: bool) -> Control:
 	var option := PanelContainer.new()
-	var box := CozyTheme.slip(is_chosen)
-	box.set_content_margin_all(6)
+	var box := CozyTheme.painted(CozyTheme.Art.GREEN if is_chosen else CozyTheme.Art.PAPER_SLIP, 9)
 	option.add_theme_stylebox_override("panel", box)
 	var label := Label.new()
 	label.text = text
+	if is_chosen:
+		label.add_theme_color_override("font_color", CozyTheme.PAPER)
 	option.add_child(label)
 	return option
 
 
 func _make_slot(index: int) -> Control:
 	var slot := PanelContainer.new()
+	slot.size_flags_vertical = Control.SIZE_SHRINK_END
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.custom_minimum_size = Vector2(98.0, 0.0)
 	var column := VBoxContainer.new()

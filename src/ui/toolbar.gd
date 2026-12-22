@@ -4,6 +4,7 @@ extends VBoxContainer
 
 var _belt: ToolBelt
 var _slots: Array[PanelContainer] = []
+var _pins: Array[TextureRect] = []
 var _detail := PanelContainer.new()
 var _detail_title := Label.new()
 var _detail_note := CozyTheme.note()
@@ -45,7 +46,8 @@ func refresh() -> void:
 		return
 	for i in _slots.size():
 		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _belt.tool))
-		_slots[i].modulate.a = 1.0 if i == _belt.tool else 0.82
+		_slots[i].custom_minimum_size.y = 110 if i == _belt.tool else 96
+		_pins[i].visible = i == _belt.tool
 	match _belt.tool:
 		Garden.Tool.TROWEL:
 			var species := _belt.seed_species()
@@ -74,20 +76,36 @@ static func slot_name(index: int, title: String) -> String:
 func _make_slot(index: int) -> Control:
 	var slot := PanelContainer.new()
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slot.custom_minimum_size = Vector2(84.0, 0.0)
+	slot.custom_minimum_size = Vector2(106, 96)
+	slot.size_flags_vertical = Control.SIZE_SHRINK_END
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", -2)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 1)
 	slot.add_child(column)
 	var icon := TextureRect.new()
-	icon.texture = ToolIcons.tool(index as Garden.Tool)
+	icon.texture = ToolIcons.tool(index as Garden.Tool, 51)
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	column.add_child(icon)
 	var label := Label.new()
 	var title := Garden.TOOL_NAMES[index].trim_prefix("watering ")
 	label.text = slot_name(index, title)
 	Controls.changed.connect(func() -> void: label.text = slot_name(index, title))
-	label.add_theme_font_size_override("font_size", 17)
+	label.add_theme_font_size_override("font_size", 19)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(label)
+	var pin := TextureRect.new()
+	pin.texture = CozyTheme.art(CozyTheme.Art.PIN, 19)
+	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pin.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	# An overlay keeps the tack out of the label's layout.
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(overlay)
+	overlay.add_child(pin)
+	pin.offset_left = -9
+	pin.offset_top = -16
+	pin.offset_right = 10
+	pin.offset_bottom = 3
+	_pins.append(pin)
 	_slots.append(slot)
 	return slot

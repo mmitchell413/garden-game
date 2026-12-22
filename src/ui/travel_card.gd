@@ -8,7 +8,7 @@ signal closed
 const WIDTH := 940.0
 const PICTURE := 40
 ## What the title, the words under it and the last button take, with a margin.
-const ROOM_AROUND := 215.0
+const ROOM_AROUND := 235.0
 
 ## The garden that was clicked once. Coins go only on the second click.
 var _asked := ""
@@ -109,7 +109,7 @@ func refresh() -> void:
 
 func _make_row(place: Place, market: Market) -> Control:
 	var paper := PanelContainer.new()
-	paper.add_theme_stylebox_override("panel", CozyTheme.slip(place == Place.here))
+	paper.add_theme_stylebox_override("panel", CozyTheme.slip(place.id == Place.here.id))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	paper.add_child(row)
@@ -140,14 +140,14 @@ func _make_row(place: Place, market: Market) -> Control:
 	about.add_theme_font_size_override("font_size", 17)
 	words.add_child(about)
 	row.add_child(words)
-	if place != Place.here:
+	if place.id != Place.here.id:
 		row.add_child(_make_button(place, market))
 	return paper
 
 
 ## The date there and what is waiting, or how far off it still is.
 static func state_text(place: Place, market: Market) -> String:
-	if place == Place.here:
+	if place.id == Place.here.id:
 		return "You are here"
 	if Session.visits.has(place.id):
 		var visit: Dictionary = Session.visits[place.id]

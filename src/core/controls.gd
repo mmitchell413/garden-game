@@ -254,8 +254,8 @@ func _is_second_key(code: int) -> bool:
 	return false
 
 
-func reset_keys() -> void:
-	Settings.keys = {}
+func reset_keys(bindings := {}) -> void:
+	Settings.keys = bindings.duplicate()
 	_apply_keys()
 
 
