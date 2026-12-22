@@ -14,7 +14,7 @@ const TOMATO := preload("res://assets/models/tomato.glb")
 const CALYX := preload("res://assets/models/calyx.glb")
 
 # Order matches the finish selector in painted.gdshader.
-enum Finish { WOOL, FELT, HAIR, SKIN, LEATHER, TIN, TOOL, WICKER }
+enum Finish { WOOL, FELT, HAIR, SKIN, LEATHER, TIN, TOOL, WICKER, BARK, MASONRY, SLATE, JOINERY }
 const PAINTED := preload("res://shaders/painted.gdshader")
 static var _finishes: Dictionary[String, ShaderMaterial] = {}
 static var _meshes: Dictionary[PackedScene, Mesh] = {}
@@ -31,8 +31,7 @@ static func mesh(scene: PackedScene) -> Mesh:
 	return _meshes[scene]
 
 
-static func part(parent: Node3D, scene: PackedScene, finish: Finish, tint: Color,
-		at := Vector3.ZERO, turn := Vector3.ZERO, stretch := Vector3.ONE) -> MeshInstance3D:
+static func painted(finish: Finish, tint: Color) -> ShaderMaterial:
 	var key := "%d/%s" % [finish, tint.to_html()]
 	if not _finishes.has(key):
 		var material := ShaderMaterial.new()
@@ -40,9 +39,14 @@ static func part(parent: Node3D, scene: PackedScene, finish: Finish, tint: Color
 		material.set_shader_parameter("finish", finish)
 		material.set_shader_parameter("tint", tint)
 		_finishes[key] = material
+	return _finishes[key]
+
+
+static func part(parent: Node3D, scene: PackedScene, finish: Finish, tint: Color,
+		at := Vector3.ZERO, turn := Vector3.ZERO, stretch := Vector3.ONE) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh(scene)
-	instance.material_override = _finishes[key]
+	instance.material_override = painted(finish, tint)
 	instance.position = at
 	instance.rotation_degrees = turn
 	instance.scale = stretch

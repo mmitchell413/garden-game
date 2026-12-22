@@ -222,9 +222,8 @@ func _show_plant(id: int) -> void:
 	_spaces[id] = Vector2(PlantShapes.radius_of(species, look) * 0.7, PlantShapes.height_of(species, look))
 
 
-## A little heap of soil and a marker with a picture of what is coming.
+## PlotView shapes the seed mound. Add a marker with a picture of what is coming.
 func _add_seed_mound(node: Node3D, species: Species) -> void:
-	Paint.part(node, Paint.ball(0.13), Color("7d5642"), Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.5, 1.0))
 	Paint.part(node, Paint.box(Vector3(0.035, 0.3, 0.025)), Palette.HONEY_OAK, Vector3(0.17, 0.12, 0.0))
 	for face: float in [0.0, 180.0]:
 		var plaque := Node3D.new()

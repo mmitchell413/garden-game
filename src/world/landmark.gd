@@ -8,7 +8,7 @@ const DARK_WOOD := Palette.DARK_OAK
 var _map: MapData
 
 
-func build(map: MapData) -> void:
+func build(map: MapData, glass: Material) -> void:
 	_map = map
 	var spot: Array = map.land["landmark"]
 	position = map.on_ground(MapData.point_of(spot))
@@ -23,7 +23,7 @@ func build(map: MapData) -> void:
 		"chalet":
 			_add_lookout()
 		"hut":
-			_add_jetty()
+			_add_jetty(glass)
 
 
 ## Bigger than a gnome, with a rosette and a ladder against it.
@@ -102,7 +102,7 @@ func _add_bench() -> void:
 
 
 ## Runs straight out over the shallows from the beach, with a lantern at the end.
-func _add_jetty() -> void:
+func _add_jetty(glass: Material) -> void:
 	var foot := Vector2(position.x, position.z)
 	var out := foot.angle()
 	# The walkable land ends a little before this.
@@ -119,5 +119,4 @@ func _add_jetty() -> void:
 		for side: float in [-1.0, 1.0]:
 			Paint.part(self, Paint.tube(0.11, 0.11, 3.2, 8), DARK_WOOD, Vector3(side * 1.12, -1.0, -minf(i * 2.4, length - 0.3)))
 	Paint.part(self, Paint.tube(0.05, 0.05, 1.5, 7), DARK_WOOD, Vector3(1.12, 1.2, 0.3 - length))
-	Paint.part(self, Paint.box(Vector3(0.32, 0.4, 0.32)), Palette.BUTTER, Vector3(1.12, 2.0, 0.3 - length))
-	Paint.part(self, Paint.tube(0.32, 0.03, 0.24, 4), Color("5b6b78"), Vector3(1.12, 2.32, 0.3 - length))
+	BoundaryKit.lantern(self, BoundaryKit.REGIONS.hut, glass, Vector3(1.12, 2.0, 0.3 - length), 1.4)

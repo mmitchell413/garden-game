@@ -11,7 +11,9 @@ Hollow, the Mole Road leads to five more gardens, each with a climate of its own
 ## Play
 
 Open the folder in [Godot 4.8](https://godotengine.org/download/archive/4.8-stable/) and press
-F5.
+F5. Development runs leave your cursor free, so mouse look stops at the window edge.
+For continuous mouse look, run `godot --path . -- --capture-mouse`.
+Release builds capture by default unless you pass `--free-mouse` after `--`.
 
 | Key | Action |
 | --- | --- |
@@ -150,6 +152,7 @@ the sky colors.
 who gets turned away.
 
 `tools/playtest.sh` plays the game from a list of steps and takes screenshots.
+The playtest scene simulates mouse capture automatically, so your desktop cursor stays free.
 
 Two Claude Code agents in `.claude/agents` review each stage before it is merged:
 `ux-reviewer` looks at screens, words and controls, and `player-tester` looks at fun, feel and

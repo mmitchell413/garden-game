@@ -5,7 +5,7 @@ shader_type spatial;
 #include "season.gdshaderinc"
 
 uniform vec3 tint : source_color = vec3(1.0);
-uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker") = 0;
+uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker", "Bark", "Masonry", "Slate", "Joinery") = 0;
 instance uniform float sheltered = 0.0;
 
 const int WOOL = 0;
@@ -16,6 +16,10 @@ const int LEATHER = 4;
 const int TIN = 5;
 const int TOOL = 6;
 const int WICKER = 7;
+const int BARK = 8;
+const int MASONRY = 9;
+const int SLATE = 10;
+const int JOINERY = 11;
 varying vec3 local;
 varying vec3 axis;
 
@@ -89,6 +93,24 @@ void fragment() {
 		brush.x += 0.003 * sin(17.0 * local.z);
 		base += warm * (0.034 * edge + 0.026 * abs(n.z));
 		lightness = 0.093;
+	} else if (finish == MASONRY) {
+		wash = daubs(p * 4.3);
+		brush = vec2(p.y + p.x * 0.14, p.x) * 0.28;
+		lightness = 0.128;
+	} else if (finish == SLATE) {
+		wash = daubs(local.xz * 3.2);
+		brush = vec2(local.x + 0.24 * local.z, local.z + 0.36 * local.y) * 0.26;
+		lightness = 0.106;
+	} else if (finish == JOINERY) {
+		wash = daubs(p * 6.0);
+		brush = vec2(local.x + 0.011 * sin(local.y * 9.0), local.y * 0.35);
+		lightness = 0.108;
+	} else if (finish == BARK) {
+		// Grain runs up the trunk. Fade into the shade under the crown.
+		brush = vec2(local.x + 0.58 * local.z + 0.012 * sin(local.y * 21.0), local.y * 0.43);
+		base *= 1.02 - 0.17 * smoothstep(0.24, 0.64, local.y);
+		base += warm * (0.024 * edge + 0.018 * smoothstep(0.25, 0.8, n.y));
+		lightness = 0.105;
 	} else if (finish == WICKER) {
 		brush = vec2(local.y, p.x * 0.6);
 		base *= 0.97 + 0.09 * n.y;

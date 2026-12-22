@@ -56,6 +56,12 @@ void fragment() {
 		color *= vec3(0.96, 1.05, 1.02) * (0.965 + blush * 0.11 + speckle * 0.065);
 		color += vec3(0.08, 0.055, 0.018) * blush;
 		color += vec3(0.18, 0.14, 0.09) * (sheen + 0.48 * smoothstep(0.981, 1.0, facing));
+	} else {
+		// Follow the unbent plant so washes stay put during gusts.
+		float wash = value_noise(place * vec2(7.0, 11.0)) - 0.5;
+		float stroke = value_noise(vec2(place.x + 0.43 * place.y, place.y) * vec2(49.0, 16.0)) - 0.5;
+		color *= 1.0 + wash * 0.155 + stroke * 0.093;
+		color += vec3(0.065, 0.043, 0.012) * (wash + stroke * 0.55);
 	}
 	// Hail leaves small brown nicks, and frost a pale blue edge.
 	color = mix(color, vec3(0.52, 0.42, 0.28), bruised * smoothstep(0.70, 0.78, speckle) * 0.8 * COLOR.a);

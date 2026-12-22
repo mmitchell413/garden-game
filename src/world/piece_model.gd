@@ -5,17 +5,55 @@ extends RefCounted
 
 const BOARD := 0.16
 const CEDAR := Color("a8714a")
-const STEEL := Color("aeb9b8")
-const HOSE_COLOR := Color("5b8a6a")
-const TWINE := Color("d8c08c")
-const HOSE_RADIUS := 0.05
+const TAP := preload("res://assets/models/structures/tap.glb")
+const HOSE := preload("res://assets/models/structures/hose.glb")
+const JOINT := preload("res://assets/models/structures/joint.glb")
+const SPRINKLER := preload("res://assets/models/structures/sprinkler.glb")
+const STAKE := preload("res://assets/models/structures/stake.glb")
+const TRELLIS := preload("res://assets/models/structures/trellis.glb")
+const FLOWER_NET := preload("res://assets/models/structures/flower_net.glb")
+const CAGE := preload("res://assets/models/structures/cage.glb")
+const RIB := preload("res://assets/models/structures/rib.glb")
+const STEEL_CORNER := preload("res://assets/models/structures/steel_corner.glb")
+const ROLL := preload("res://assets/models/structures/roll.glb")
+const POST_CAP := preload("res://assets/models/structures/post_cap.glb")
+const TRIM := preload("res://assets/models/structures/trim.glb")
+const RAIL := preload("res://assets/models/structures/rail.glb")
+const UPRIGHT := preload("res://assets/models/structures/upright.glb")
+const FINIAL := preload("res://assets/models/structures/finial.glb")
+const CREST := preload("res://assets/models/structures/crest.glb")
+const SOCKET := preload("res://assets/models/structures/socket.glb")
+const STOVE := preload("res://assets/models/structures/stove.glb")
+const PAVING := {
+	"brick": preload("res://assets/models/landscape/brick.glb"),
+	"gravel": preload("res://assets/models/landscape/gravel.glb"),
+	"bark": preload("res://assets/models/landscape/bark.glb"),
+}
+const LANDSCAPE := preload("res://shaders/landscape.gdshader")
+static var _path_finish: ShaderMaterial
+const STEPS := [
+	preload("res://assets/models/scenery/step.glb"),
+	preload("res://assets/models/scenery/step_1.glb"),
+	preload("res://assets/models/scenery/step_2.glb"),
+	preload("res://assets/models/scenery/step_3.glb"),
+	preload("res://assets/models/scenery/step_4.glb"),
+	preload("res://assets/models/scenery/step_5.glb"),
+	preload("res://assets/models/scenery/step_6.glb"),
+	preload("res://assets/models/scenery/step_7.glb"),
+]
+const FLAGSTONE := preload("res://shaders/flagstone.gdshader")
+static var _stone_finish: ShaderMaterial
+const BANK := preload("res://assets/models/scenery/bank.glb")
+const PAINTED := preload("res://shaders/structures.gdshader")
+static var _finish: ShaderMaterial
 ## Covers stand at least this high, and higher over tall plants.
 const LOWEST_COVER := 2.6
 const SUPPORT_HEIGHTS: Dictionary[String, float] = {"trellis": 4.1, "stake": 8.0, "cage": 6.6, "flower_net": 2.2}
-const ARCH_STEPS := 12
+const ARCH_STEPS := 56
+const FRAME_OFFSET := 0.16
 const CLOTHS := {
 	"hail_net": Color(0.93, 0.95, 0.93, 0.55), "frost_cloth": Color(0.97, 0.97, 1.0, 0.5),
-	"shade_cloth": Color(0.24, 0.33, 0.27, 0.6), "glasshouse": Color(0.86, 0.95, 0.97, 0.2),
+	"shade_cloth": Color(0.23, 0.43, 0.34, 0.66), "glasshouse": Color(0.56, 0.86, 0.88, 0.26),
 }
 const CLOTH_SHADER := preload("res://shaders/cloth.gdshader")
 
@@ -23,7 +61,12 @@ static var _cache: Dictionary[String, ArrayMesh] = {}
 
 
 ## "top" is how high a cover stands above the lawn. "joins" lists the sides a hose runs on to.
-static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER, joins: Array[Vector2i] = []) -> Node3D:
+static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
+		joins: Array[Vector2i] = [], square := Vector2i.ZERO) -> Node3D:
+	if kind.id == "stones":
+		return _stepping_stone(square)
+	if kind.id in PAVING:
+		return _paving(kind, square)
 	var model := Node3D.new()
 	var key := "%s %s %.1f %s" % [kind.id, size, top, joins]
 	if not _cache.has(key):
@@ -32,11 +75,16 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER, joins: 
 	visual.mesh = _cache[key]
 	if kind.id in ["basic_bed", "raised_bed"]:
 		visual.set_instance_shader_parameter("wood_half", Vector2(size) * MapData.SQUARE * 0.5)
+	else:
+		if not _finish:
+			_finish = ShaderMaterial.new()
+			_finish.shader = PAINTED
+		visual.material_override = _finish
 	# Tall parts thin out while building, so they never hide the plan.
 	visual.set_instance_shader_parameter("thins_out", 1.0)
 	model.add_child(visual)
 	if kind.layer == PieceKind.Layer.COVER:
-		model.add_child(_make_cloth(kind, Vector2(size) * MapData.SQUARE / 2.0, top))
+		model.add_child(_make_cloth(kind, size, top))
 	return model
 
 
@@ -53,25 +101,24 @@ static func _draw(kind: PieceKind, size: Vector2i, top: float, joins: Array[Vect
 		"pond":
 			_add_pond_edge(root, half)
 		"flower_net":
-			_add_flower_net(root)
+			_part(root, FLOWER_NET)
 		"glasshouse":
 			_add_glasshouse(root, half, size, top)
-		"stones":
-			_add_stones(root)
 		"tap":
-			_add_tap(root)
+			_part(root, TAP)
 			_add_hose(root, joins)
 		"hose":
-			_add_hose(root, joins if not joins.is_empty() else [Vector2i.LEFT, Vector2i.RIGHT] as Array[Vector2i])
+			var straight: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT]
+			_add_hose(root, joins if not joins.is_empty() else straight)
 		"sprinkler":
-			_add_sprinkler(root)
+			_part(root, SPRINKLER, Vector3.ZERO, Vector3(0.0, -24.0, 0.0))
 			_add_hose(root, joins)
 		"trellis":
-			_add_trellis(root)
+			_part(root, TRELLIS)
 		"stake":
-			_add_stake(root)
+			_part(root, STAKE)
 		"cage":
-			_add_cage(root)
+			_part(root, CAGE)
 		_:
 			if kind.layer == PieceKind.Layer.COVER:
 				_add_hoops(root, half, size, top)
@@ -94,82 +141,84 @@ static func _add_planks(root: Node3D, half: Vector2, rim: float, layers: int, co
 			Paint.part(root, board, tone, Vector3(edge.x * side, height, 0),
 				Vector3(0, turn + 90, 0), Vector3(edge.y * 2.0, thickness * 1.09, BOARD))
 		for end: float in [-1.0, 1.0]:
+			_part(root, POST_CAP, Vector3(edge.x * side, rim + 0.125, edge.y * end))
 			var turn := rad_to_deg(atan2(side, end)) - 45.0 + 3.0 * side
 			Paint.part(root, GardenKit.mesh(GardenKit.POST), post.lightened(0.12),
 				Vector3(edge.x * side, (rim + 0.1) / 2.0, edge.y * end),
 				Vector3(0, turn, 0), Vector3(0.32, rim + 0.16, 0.32))
 
 
-## Corrugated sheet with a rolled top edge and rounded corners.
+static func _part(root: Node3D, scene: PackedScene, at := Vector3.ZERO,
+		turn := Vector3.ZERO, stretch := Vector3.ONE) -> void:
+	Paint.part(root, GardenKit.mesh(scene), Color.WHITE, at, turn, stretch)
+
+
+## A unit moulding between two points, including pitched rafters.
+static func _rail(root: Node3D, start: Vector3, end: Vector3, width := 1.0, profile := RAIL) -> void:
+	var span := end - start
+	var rail := Paint.part(root, GardenKit.mesh(profile), Color.WHITE, (start + end) * 0.5)
+	rail.quaternion = Quaternion(Vector3.RIGHT, span.normalized())
+	rail.scale = Vector3(span.length(), width, width)
+
+
 static func _add_steel(root: Node3D, half: Vector2, rim: float) -> void:
-	const RIB := 0.2
 	var edge := half + Vector2.ONE * BOARD / 2.0
-	var rib := Paint.tube(0.07, 0.07, rim, 8)
-	for side: float in [-1.0, 1.0]:
-		Paint.part(root, Paint.box(Vector3(edge.x * 2.0, rim, 0.06)), STEEL, Vector3(0.0, rim / 2.0, edge.y * side))
-		Paint.part(root, Paint.box(Vector3(0.06, rim, edge.y * 2.0)), STEEL, Vector3(edge.x * side, rim / 2.0, 0.0))
-		for i in roundi(edge.x * 2.0 / RIB) + 1:
-			Paint.part(root, rib, STEEL.darkened(0.06), Vector3(-edge.x + i * edge.x * 2.0 / roundi(edge.x * 2.0 / RIB), rim / 2.0, edge.y * side))
-		for i in roundi(edge.y * 2.0 / RIB) + 1:
-			Paint.part(root, rib, STEEL.darkened(0.06), Vector3(edge.x * side, rim / 2.0, -edge.y + i * edge.y * 2.0 / roundi(edge.y * 2.0 / RIB)))
-		var roll := STEEL.lightened(0.2)
-		Paint.part(root, Paint.tube(0.075, 0.075, edge.x * 2.0, 10), roll, Vector3(0.0, rim, edge.y * side), Vector3(0.0, 0.0, 90.0))
-		Paint.part(root, Paint.tube(0.075, 0.075, edge.y * 2.0, 10), roll, Vector3(edge.x * side, rim, 0.0), Vector3(90.0, 0.0, 0.0))
-		for end: float in [-1.0, 1.0]:
-			Paint.part(root, Paint.tube(0.13, 0.13, rim + 0.06, 14), STEEL.darkened(0.12), Vector3(edge.x * side, (rim + 0.06) / 2.0, edge.y * end))
+	for axis in 2:
+		var turn := Vector3(0.0, 90.0 * axis, 0.0)
+		var along := Vector3.RIGHT if axis == 0 else Vector3.BACK
+		var across := Vector3.BACK if axis == 0 else Vector3.RIGHT
+		var length := edge[axis] * 2.0
+		var count := roundi(length / 0.21)
+		var pitch := length / count
+		for side: float in [-1.0, 1.0]:
+			var center := across * side * edge[1 - axis]
+			for i in count:
+				var at := center + along * (pitch * (i + 0.5) - length / 2.0)
+				_part(root, RIB, at, turn, Vector3(pitch, rim, 1.0))
+			_part(root, ROLL, center + Vector3.UP * rim, turn, Vector3(length, 1.0, 1.0))
+			_part(root, STEEL_CORNER, Vector3(side * edge.x, 0.0, edge.y * (1.0 if axis == 0 else -1.0)), Vector3.ZERO, Vector3(1.0, rim, 1.0))
 
 
-## Rounded stones all the way around the water.
 static func _add_pond_edge(root: Node3D, half: Vector2) -> void:
-	const STONE := 0.62
-	var stone := Paint.ball(0.5)
 	var edge := half + Vector2.ONE * 0.12
-	for along: Array in [[Vector2(-edge.x, -edge.y), Vector2(edge.x, -edge.y)], [Vector2(edge.x, -edge.y), Vector2(edge.x, edge.y)],
-			[Vector2(edge.x, edge.y), Vector2(-edge.x, edge.y)], [Vector2(-edge.x, edge.y), Vector2(-edge.x, -edge.y)]]:
-		var from: Vector2 = along[0]
-		var to: Vector2 = along[1]
-		var count := roundi(from.distance_to(to) / STONE)
-		for i in count:
-			var at := from.lerp(to, (i + 0.5 * float(i > 0)) / count)
-			var tone := Palette.FIELD_STONE.lightened(0.05 * (i * 7 % 4)) if i % 3 else Palette.FIELD_STONE.darkened(0.08)
-			Paint.part(root, stone, tone, Vector3(at.x, 0.2, at.y), Vector3(0.0, i * 47.0, 0.0), Vector3(0.78, 0.66 + 0.1 * (i % 3), 0.62))
+	for axis in 2:
+		var along := Vector3.RIGHT if axis == 0 else Vector3.BACK
+		var across := Vector3.BACK if axis == 0 else Vector3.RIGHT
+		var count := roundi(2.0 * edge[axis] / 0.62)
+		for side: float in [-1.0, 1.0]:
+			# Walk the perimeter, sharing the end of each span with the next.
+			var start := -side if axis == 0 else side
+			for i in count:
+				var at := across * side * edge[1 - axis]
+				at += along * lerpf(start, -start, float(i) / count) * edge[axis]
+				_part(root, BANK, at + Vector3.UP * 0.15, Vector3(0.0, i * 47.0, 0.0),
+					Vector3(0.81, 0.62 + 0.079 * (i % 3), 0.74))
 
 
-## Wide mesh stretched between four canes, for flowers to grow up through.
-static func _add_flower_net(root: Node3D) -> void:
-	const TOP := SUPPORT_HEIGHTS["flower_net"]
-	var half := MapData.SQUARE / 2.0 - 0.05
-	for x: float in [-half, half]:
-		for z: float in [-half, half]:
-			Paint.part(root, Paint.tube(0.04, 0.035, TOP, 7), Palette.HONEY_OAK, Vector3(x, TOP / 2.0, z))
-	for level: float in [1.1, 1.95]:
-		for i in 5:
-			var across := lerpf(-half, half, i / 4.0)
-			Paint.part(root, Paint.tube(0.014, 0.014, half * 2.0, 5), TWINE, Vector3(0.0, level, across), Vector3(0.0, 0.0, 90.0))
-			Paint.part(root, Paint.tube(0.014, 0.014, half * 2.0, 5), TWINE, Vector3(across, level, 0.0), Vector3(90.0, 0.0, 0.0))
-
-
-## A white frame with a pitched roof, and a little stove pipe at one end.
 static func _add_glasshouse(root: Node3D, half: Vector2, size: Vector2i, top: float) -> void:
-	var white := Palette.CREAM
 	var eave := glass_eave(top)
-	var edge := half + Vector2.ONE * 0.16
-	var bays := maxi(size.x, 1)
-	for i in bays + 1:
-		var x := lerpf(-edge.x, edge.x, float(i) / bays)
+	var edge := half + Vector2.ONE * FRAME_OFFSET
+	for i in size.x + 1:
+		var x := lerpf(-edge.x, edge.x, float(i) / size.x)
 		for side: float in [-1.0, 1.0]:
-			Paint.part(root, Paint.box(Vector3(0.09, eave, 0.09)), white, Vector3(x, eave / 2.0, edge.y * side))
-			var slope := Vector2(edge.y, top - eave)
-			Paint.part(root, Paint.box(Vector3(0.08, 0.08, slope.length())), white, Vector3(x, (eave + top) / 2.0, edge.y * side / 2.0),
-				Vector3(rad_to_deg(atan2(slope.y, slope.x)) * side, 0.0, 0.0))
-	for level: float in [0.08, eave * 0.5, eave]:
-		for side: float in [-1.0, 1.0]:
-			Paint.part(root, Paint.box(Vector3(edge.x * 2.0, 0.08, 0.08)), white, Vector3(0.0, level, edge.y * side))
-			Paint.part(root, Paint.box(Vector3(0.08, 0.08, edge.y * 2.0)), white, Vector3(edge.x * side, level, 0.0))
-	Paint.part(root, Paint.box(Vector3(edge.x * 2.0 + 0.2, 0.12, 0.14)), white, Vector3(0.0, top, 0.0))
-	Paint.part(root, Paint.rounded(Vector3(0.5, 0.6, 0.44), 0.2), Palette.BARK_INK.lightened(0.12), Vector3(edge.x + 0.3, 0.32, 0.0))
-	Paint.part(root, Paint.box(Vector3(0.04, 0.2, 0.22)), Color("f0a040"), Vector3(edge.x + 0.56, 0.3, 0.0))
-	Paint.part(root, Paint.tube(0.08, 0.08, 2.0, 8), Palette.BARK_INK.lightened(0.12), Vector3(edge.x + 0.3, 1.5, 0.0))
+			var foot := Vector3(x, 0.0, side * edge.y)
+			_part(root, UPRIGHT, foot, Vector3.ZERO, Vector3(1.0, eave, 1.0))
+			_rail(root, foot + Vector3.UP * eave, Vector3(x, top, 0.0))
+	for side: float in [-1.0, 1.0]:
+		var x := edge.x * side
+		var z := edge.y * side
+		for level: float in [0.08, eave * 0.5, eave]:
+			_rail(root, Vector3(-edge.x, level, z), Vector3(edge.x, level, z), 1.0, TRIM if level == eave else RAIL)
+			_rail(root, Vector3(x, level, -edge.y), Vector3(x, level, edge.y), 1.0, TRIM if level == eave else RAIL)
+		_rail(root, Vector3(x, 0.0, 0.0), Vector3(x, top, 0.0))
+		_part(root, FINIAL, Vector3(x, top, 0.0))
+		_part(root, CREST, Vector3(x + side * 0.076, top - 0.17, 0.0), Vector3(0.0, 90.0 * side, 0.0))
+		for corner: float in [-1.0, 1.0]:
+			var joint := Vector3(x, eave, edge.y * corner)
+			_rail(root, joint - Vector3.UP * 0.42, joint - Vector3.RIGHT * side * 0.42, 0.74)
+			_rail(root, joint - Vector3.UP * 0.42, joint - Vector3.BACK * corner * 0.42, 0.74)
+	_rail(root, Vector3(-edge.x - 0.1, top, 0.0), Vector3(edge.x + 0.1, top, 0.0), 1.45, TRIM)
+	_part(root, STOVE, Vector3(edge.x + 0.34, 0.0, -0.49), Vector3(0.0, 90.0, 0.0))
 
 
 ## How high the walls of a glasshouse stand before the roof begins.
@@ -179,7 +228,7 @@ static func glass_eave(top: float) -> float:
 
 ## The panes of a glasshouse: four walls, two gables and a roof.
 static func _make_glass(half: Vector2, top: float) -> MeshInstance3D:
-	var edge := half + Vector2.ONE * 0.16
+	var edge := half + Vector2.ONE * (FRAME_OFFSET + 0.025)
 	var eave := glass_eave(top)
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -202,133 +251,160 @@ static func _make_glass(half: Vector2, top: float) -> MeshInstance3D:
 	return glass
 
 
-static func _add_stones(root: Node3D) -> void:
-	var slab := Paint.lathe([Vector2(0.5, -0.08), Vector2(0.5, 0.03), Vector2(0.43, 0.07), Vector2(0.0, 0.08)], 9)
-	for spot: Array in [[Vector3(-0.3, 0.0, -0.32), 0.86, 20.0], [Vector3(0.36, 0.0, 0.02), 0.72, 95.0], [Vector3(-0.28, 0.0, 0.42), 0.68, 200.0]]:
-		Paint.part(root, slab, Palette.FIELD_STONE.lightened(0.06), spot[0], Vector3(0.0, spot[2], 0.0), Vector3(spot[1], 1.0, spot[1] * 0.86))
+static func path_finish() -> ShaderMaterial:
+	if not _path_finish:
+		_path_finish = ShaderMaterial.new()
+		_path_finish.shader = LANDSCAPE
+	return _path_finish
 
 
-static func _add_tap(root: Node3D) -> void:
-	Paint.part(root, Paint.rounded(Vector3(0.26, 1.15, 0.26), 0.2), Palette.DARK_OAK, Vector3(0.0, 0.55, 0.0))
-	Paint.part(root, Paint.rounded(Vector3(0.34, 0.09, 0.34), 0.3), Palette.HONEY_OAK, Vector3(0.0, 1.14, 0.0))
-	var brass := Palette.MUSTARD.darkened(0.1)
-	Paint.part(root, Paint.tube(0.05, 0.05, 0.28, 10), brass, Vector3(0.0, 0.86, 0.22), Vector3(90.0, 0.0, 0.0))
-	Paint.part(root, Paint.tube(0.06, 0.05, 0.16, 10), brass, Vector3(0.0, 0.8, 0.36))
-	Paint.part(root, Paint.tube(0.025, 0.025, 0.12, 8), brass, Vector3(0.0, 0.95, 0.24))
-	for turn: float in [0.0, 90.0]:
-		Paint.part(root, Paint.rounded(Vector3(0.26, 0.05, 0.06), 0.5), Palette.BRICK_RED, Vector3(0.0, 1.02, 0.24), Vector3(0.0, turn, 0.0))
-	# The hose hangs from the spout to the ground.
-	Paint.part(root, Paint.tube(HOSE_RADIUS, HOSE_RADIUS, 0.74, 8), HOSE_COLOR, Vector3(0.0, 0.38, 0.36))
-	Paint.part(root, Paint.tube(HOSE_RADIUS, HOSE_RADIUS, 0.4, 8), HOSE_COLOR, Vector3(0.0, HOSE_RADIUS, 0.18), Vector3(90.0, 0.0, 0.0))
+static func loose_turn(square: Vector2i) -> float:
+	return (hash(square) % 4) * PI * 0.5
+
+
+static func _paving(kind: PieceKind, square: Vector2i) -> Node3D:
+	var model := Node3D.new()
+	var detail := MeshInstance3D.new()
+	detail.mesh = GardenKit.mesh(PAVING[kind.id])
+	detail.material_override = path_finish()
+	detail.set_instance_shader_parameter("paving", float(kind.paving))
+	detail.set_instance_shader_parameter("thins_out", 1.0)
+	# Keep the running bond aligned across adjacent brick squares.
+	if kind.id != "brick":
+		detail.rotation.y = loose_turn(square)
+	detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	detail.visibility_range_end = 26.0
+	model.add_child(detail)
+	return model
+
+
+static func stone_finish() -> ShaderMaterial:
+	if not _stone_finish:
+		_stone_finish = ShaderMaterial.new()
+		_stone_finish.shader = FLAGSTONE
+	return _stone_finish
+
+
+# A stable choice per square, independent of build order and save/load.
+# Keep the original mesh so the shader has the worn edge and turf UVs.
+static func _stepping_stone(square: Vector2i) -> Node3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(square)
+	var model := Node3D.new()
+	var slab := MeshInstance3D.new()
+	slab.mesh = GardenKit.mesh(STEPS[rng.randi_range(0, STEPS.size() - 1)])
+	slab.material_override = stone_finish()
+	slab.set_instance_shader_parameter("thins_out", 1.0)
+	slab.set_instance_shader_parameter("in_lawn", 1.0)
+	slab.rotation.y = rng.randf() * TAU
+	slab.position = Vector3(rng.randf_range(-0.08, 0.08), 0, rng.randf_range(-0.08, 0.08))
+	slab.scale = Vector3(rng.randf_range(0.95, 1.06), 1.0, rng.randf_range(0.95, 1.06))
+	model.add_child(slab)
+	return model
 
 
 static func _add_hose(root: Node3D, joins: Array[Vector2i]) -> void:
-	Paint.part(root, Paint.ball(HOSE_RADIUS), HOSE_COLOR, Vector3(0.0, HOSE_RADIUS, 0.0))
-	var half := MapData.SQUARE / 2.0
+	_part(root, JOINT)
 	for side in joins:
-		var out := Vector3(side.x, 0.0, side.y)
-		# A gentle wiggle that still meets the next length in the middle of its side.
-		var across := Vector3(out.z, 0.0, -out.x) * 0.09
-		var points: Array[Vector3] = [Vector3.ZERO, out * half * 0.35 + across, out * half * 0.7 + across * 0.6, out * half]
-		for i in 3:
-			var span := points[i + 1] - points[i]
-			var middle := (points[i] + points[i + 1]) / 2.0 + Vector3.UP * HOSE_RADIUS
-			Paint.part(root, Paint.tube(HOSE_RADIUS, HOSE_RADIUS, span.length() + 0.03, 8), HOSE_COLOR, middle,
-				Vector3(90.0, rad_to_deg(atan2(span.x, span.z)), 0.0))
+		_part(root, HOSE, Vector3.ZERO, Vector3(0.0, rad_to_deg(atan2(side.x, side.y)), 0.0))
 
 
-static func _add_sprinkler(root: Node3D) -> void:
-	Paint.part(root, Paint.tube(0.26, 0.2, 0.07, 16), Palette.SLATE_BLUE, Vector3(0.0, 0.08, 0.0))
-	Paint.part(root, Paint.tube(0.05, 0.05, 0.5, 10), Palette.MUSTARD.darkened(0.1), Vector3(0.0, 0.34, 0.0))
-	Paint.part(root, Paint.rounded(Vector3(0.6, 0.07, 0.07), 0.4), Palette.MUSTARD, Vector3(0.0, 0.6, 0.0), Vector3(0.0, 35.0, 0.0))
-	Paint.part(root, Paint.ball(0.08), Palette.MUSTARD, Vector3(0.0, 0.62, 0.0))
-
-
-## Two rows of twine, one for each row of plants in the square.
-static func _add_trellis(root: Node3D) -> void:
-	const TOP := SUPPORT_HEIGHTS["trellis"]
-	var half := MapData.SQUARE / 2.0
-	for z: float in [-MapData.SLOT / 2.0, MapData.SLOT / 2.0]:
-		for x: float in [-half + 0.06, half - 0.06]:
-			Paint.part(root, Paint.tube(0.05, 0.04, TOP, 7), Palette.DARK_OAK, Vector3(x, TOP / 2.0, z))
-		for level: float in [0.5, 1.4, 2.3, 3.2]:
-			Paint.part(root, Paint.tube(0.014, 0.014, half * 2.0 - 0.1, 5), TWINE, Vector3(0.0, level, z), Vector3(0.0, 0.0, 90.0))
-		Paint.part(root, Paint.tube(0.045, 0.045, half * 2.0, 7), Palette.DARK_OAK, Vector3(0.0, TOP - 0.05, z), Vector3(0.0, 0.0, 90.0))
-		for i in 3:
-			Paint.part(root, Paint.tube(0.012, 0.012, TOP - 0.5, 5), TWINE, Vector3(-half + (i + 1) * half / 2.0, TOP / 2.0 + 0.2, z))
-
-
-static func _add_stake(root: Node3D) -> void:
-	Paint.part(root, Paint.tube(0.09, 0.075, 8.0, 9), Palette.HONEY_OAK, Vector3(0.24, 4.0, 0.1))
-	for i in 4:
-		Paint.part(root, Paint.tube(0.1, 0.1, 0.1, 9), TWINE, Vector3(0.24, 1.4 + i * 1.7, 0.1))
-
-
-static func _add_cage(root: Node3D) -> void:
-	const TOP := SUPPORT_HEIGHTS["cage"]
-	const SIDES := 12
-	var wire := Color("a9a58f")
-	for i in 6:
-		var out := Vector3(cos(TAU * i / 6.0), 0.0, sin(TAU * i / 6.0))
-		var post := Paint.part(root, Paint.tube(0.026, 0.026, TOP, 6), wire, out * 1.05 + Vector3.UP * TOP / 2.0)
-		post.rotation = Vector3(out.z * 0.03, 0.0, -out.x * 0.03)
-	for level: float in [0.9, 2.3, 3.7, 5.1, 6.5]:
-		var radius := 0.95 + level * 0.03
+## Sweep a constant-width cane along the cloth profile. Scaling a fixed arch
+## would stretch the cane when the cover grows taller to clear a support.
+static func _hoop(half_width: float, top: float) -> ArrayMesh:
+	const SIDES := 16
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for step in ARCH_STEPS + 1:
+		var p := arch_point(float(step) / ARCH_STEPS, half_width, top)
+		var before := arch_point(float(maxi(0, step - 1)) / ARCH_STEPS, half_width, top)
+		var after := arch_point(float(mini(ARCH_STEPS, step + 1)) / ARCH_STEPS, half_width, top)
+		var tangent := (after - before).normalized()
+		var outward := Vector3(0, tangent.x, -tangent.y)
 		for i in SIDES:
-			var angle := TAU * (i + 0.5) / SIDES
-			Paint.part(root, Paint.tube(0.02, 0.02, TAU * radius / SIDES + 0.03, 5), wire,
-				Vector3(cos(angle) * radius, level, sin(angle) * radius), Vector3(90.0, -rad_to_deg(angle), 0.0))
+			var a := TAU * i / SIDES
+			var normal := Vector3.RIGHT * cos(a) + outward * sin(a)
+			surface.set_normal(normal)
+			surface.set_color(Color("ebc887").darkened(0.14 * (1.0 - sin(a))))
+			surface.add_vertex(Vector3(0, p.y, p.x) + normal * 0.047)
+			if step > 0:
+				var first := (step - 1) * SIDES
+				var u := first + i
+				var v := first + (i + 1) % SIDES
+				for index: int in [u, u + SIDES, v, v, u + SIDES, v + SIDES]:
+					surface.add_index(index)
+	return surface.commit()
 
 
-## Arched poles across the bed, one for every other square.
+static func _bays(size: Vector2i) -> int:
+	return maxi(1, size.x / 2)
+
+
 static func _add_hoops(root: Node3D, half: Vector2, size: Vector2i, top: float) -> void:
-	var count := maxi(2, size.x / 2 + 1)
+	var count := _bays(size) + 1
+	var hoop := _hoop(half.y, top)
 	for i in count:
 		var x := lerpf(-half.x, half.x, float(i) / (count - 1))
-		for step in ARCH_STEPS:
-			var from := arch_point(float(step) / ARCH_STEPS, half.y, top)
-			var to := arch_point(float(step + 1) / ARCH_STEPS, half.y, top)
-			var span := to - from
-			Paint.part(root, Paint.tube(0.04, 0.04, span.length() + 0.04, 7), Palette.LINEN.darkened(0.12),
-				Vector3(x, (from.y + to.y) / 2.0, (from.x + to.x) / 2.0), Vector3(rad_to_deg(atan2(span.x, span.y)), 0.0, 0.0))
+		Paint.part(root, hoop, Color.WHITE, Vector3(x, 0.0, 0.0))
+		for side: float in [-1.0, 1.0]:
+			_part(root, SOCKET, Vector3(x, 0.56, side * (half.y + 0.1)))
+	for side: float in [-1.0, 1.0]:
+		var z := (half.y + 0.1) * side
+		_rail(root, Vector3(-half.x, 0.73, z), Vector3(half.x, 0.73, z), 0.68, TRIM)
 
 
 ## A point on the arch from one side of a bed (0) over the top to the other (1): x is across
 ## the bed and y is up. The sides rise straight before they curve over.
 static func arch_point(share: float, half_width: float, top: float) -> Vector2:
-	var angle := PI * share
-	var bulge := pow(sin(angle), 0.55)
+	var angle := PI * lerpf(share, smoothstep(0.0, 1.0, share), 0.65)
+	var bulge := pow(maxf(0.0, sin(angle)), 0.55)
 	return Vector2(-cos(angle) * (half_width + 0.1), bulge * top)
 
 
-static func _make_cloth(kind: PieceKind, half: Vector2, top: float) -> MeshInstance3D:
-	var cloth := _make_glass(half, top) if kind.is_heated() else _make_hoop_cloth(half, top)
+static func _make_cloth(kind: PieceKind, size: Vector2i, top: float) -> MeshInstance3D:
+	var half := Vector2(size) * MapData.SQUARE / 2.0
+	var cloth := _make_glass(half, top) if kind.is_heated() else _make_hoop_cloth(half, top, _bays(size))
 	var material := ShaderMaterial.new()
 	material.shader = CLOTH_SHADER
 	material.set_shader_parameter("color", CLOTHS[kind.id])
+	material.set_shader_parameter("glass", kind.is_heated())
 	material.set_shader_parameter("is_net", kind.id in ["hail_net", "shade_cloth"])
+	material.set_shader_parameter("bay", half.x * 2.0 / _bays(size))
+	material.set_shader_parameter("eave", glass_eave(top))
 	cloth.material_override = material
 	cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return cloth
 
 
-static func _make_hoop_cloth(half: Vector2, top: float) -> MeshInstance3D:
+static func _make_hoop_cloth(half: Vector2, top: float, bays: int) -> MeshInstance3D:
+	const DIVISIONS := 12
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var length := half.x * 2.0
+	var columns := bays * DIVISIONS + 1
+	var span := half.x * 2.0 / bays
 	var along := 0.0
-	for step in ARCH_STEPS:
-		var from := arch_point(float(step) / ARCH_STEPS, half.y + 0.02, top + 0.04)
-		var to := arch_point(float(step + 1) / ARCH_STEPS, half.y + 0.02, top + 0.04)
-		var next := along + from.distance_to(to)
-		var normal := Vector3(0.0, to.x - from.x, -(to.y - from.y)).normalized()
-		var corners: Array[Vector3] = [Vector3(-half.x, from.y, from.x), Vector3(half.x, from.y, from.x), Vector3(-half.x, to.y, to.x), Vector3(half.x, to.y, to.x)]
-		var uvs: Array[Vector2] = [Vector2(0.0, along), Vector2(length, along), Vector2(0.0, next), Vector2(length, next)]
-		for corner: int in [0, 1, 2, 1, 3, 2]:
-			surface.set_normal(normal)
-			surface.set_uv(uvs[corner])
-			surface.add_vertex(corners[corner])
-		along = next
+	var previous := arch_point(0.0, half.y, top)
+	for step in ARCH_STEPS + 1:
+		var p := arch_point(float(step) / ARCH_STEPS, half.y, top)
+		var following := arch_point(float(mini(step + 1, ARCH_STEPS)) / ARCH_STEPS, half.y, top)
+		var tangent := (following - previous).normalized()
+		var outward := Vector3(0.0, tangent.x, -tangent.y)
+		along += previous.distance_to(p)
+		previous = p
+		# Wrap the outside of the cane. Ease the sag to zero at each sewn seam.
+		var sag := 0.028 * span * outward.y
+		for col in columns:
+			var u := span * col / DIVISIONS
+			var phase := TAU * col / DIVISIONS
+			var offset := lerpf(0.023, 0.05, smoothstep(0.73, 0.96, p.y)) - sag * (1.0 - cos(phase)) * 0.5
+			var slope := -PI * sag * sin(phase) / span
+			surface.set_normal((outward - Vector3.RIGHT * slope).normalized())
+			surface.set_uv(Vector2(u, along))
+			surface.add_vertex(Vector3(u - half.x, p.y, p.x) + offset * outward)
+			if step > 0 and col > 0:
+				var a := (step - 1) * columns + col - 1
+				for index: int in [a, a + 1, a + columns, a + 1, a + columns + 1, a + columns]:
+					surface.add_index(index)
 	var cloth := MeshInstance3D.new()
 	cloth.mesh = surface.commit()
 	return cloth

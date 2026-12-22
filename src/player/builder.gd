@@ -96,7 +96,7 @@ func _on_permissions_changed() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or _belt.is_reading or Session.is_in_bed(_gnome.peer_id):
+	if Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED or _belt.is_reading or Session.is_in_bed(_gnome.peer_id):
 		return
 	if event.is_action_pressed("build"):
 		if is_open:
@@ -205,7 +205,7 @@ func _hold_to_take_back(delta: float) -> void:
 		_tapped = piece
 	elif _tapped != piece:
 		_tapped = 0
-	var is_holding := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (Input.is_action_pressed("take_back") or _tapped > 0)
+	var is_holding := Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and (Input.is_action_pressed("take_back") or _tapped > 0)
 	if not is_holding:
 		_has_taken = false
 		_clearing = null

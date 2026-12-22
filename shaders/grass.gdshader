@@ -15,12 +15,17 @@ uniform sampler2D built : filter_nearest, repeat_disable;
 uniform vec2 built_half = vec2(14.4, 9.6);
 
 varying vec3 blade_color;
+varying float brush_phase;
 
 void vertex() {
 	vec2 root = MODEL_MATRIX[3].xz;
 	float bend = UV.y * UV.y;
 	float height = VERTEX.y - MODEL_MATRIX[3].y;
 
+	float lawn = INSTANCE_CUSTOM.r;
+	brush_phase = INSTANCE_CUSTOM.g;
+	// Short lawn blades stand more upright. Wind and footsteps act afterwards.
+	VERTEX.xz = mix(VERTEX.xz, root, 0.12 * lawn * UV.y);
 	vec2 lean = vec2(0.8, 0.55) * wind_at(root, TIME) * sway;
 	for (int i = 0; i < MAX_GNOMES; i++) {
 		vec2 away = root - gnomes[i].xz;
@@ -46,12 +51,17 @@ void vertex() {
 	vec2 square = root / (built_half * 2.0) + 0.5;
 	if (square == clamp(square, 0.0, 1.0)) {
 		float there = textureLod(built, square, 0.0).r;
-		VERTEX.y -= (there > 1.5 ? 1.2 : there * 0.5) * height;
+		VERTEX.y -= (there > 1.5 ? 1.2 : there * 0.26) * height;
 	}
 
-	float lawn = INSTANCE_CUSTOM.r;
 	vec3 base = meadow_color(root, lawn);
-	blade_color = mix(base * 0.73, base * 1.06 + vec3(0.035, 0.025, 0.0), UV.y) * (0.90 + INSTANCE_CUSTOM.g * 0.19);
+	// Cool root shadows give way to yellow-green sunlit tips.
+	vec3 root_wash = base * vec3(0.63, 0.71, 0.74);
+	vec3 tip_wash = base * vec3(1.03, 1.045, 0.94) + vec3(0.049, 0.038, 0.008);
+	blade_color = mix(root_wash, tip_wash, smoothstep(0.0, 1.0, UV.y));
+	blade_color *= 0.87 + INSTANCE_CUSTOM.g * 0.22 + 0.065 * tuft;
+	// Meet the same ground wash at the foot of the blade.
+	blade_color = mix(base * 0.86, blade_color, smoothstep(0.0, 0.38, UV.y));
 	blade_color *= 1.0 - wet_ground * 0.12;
 	blade_color = mix(blade_color, FROST, frost_cover * UV.y * 0.65);
 	blade_color = mix(blade_color, SNOW, snow_on(1.0, INSTANCE_CUSTOM.g * 0.5) * (0.45 + 0.55 * UV.y));
@@ -60,7 +70,23 @@ void vertex() {
 void fragment() {
 	// Blades are lit like the ground beneath them, which keeps the meadow soft.
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	ALBEDO = blade_color;
+	// Vary the curve of each brush stroke without moving its root.
+	float rise = UV.y;
+	float across = 2.0 * UV.x - 1.0 + (0.06 + 0.52 * brush_phase) * rise * (1.0 - rise);
+	float width = 0.89 - 0.31 * rise * rise;
+	float edge = width * width * (1.0 - rise * rise) - across * across;
+	float detail = smoothstep(0.0, 0.36, rise) * (1.0 - smoothstep(0.055, 0.31, length(fwidth(UV))));
+	if (edge < 0.0) {
+		discard;
+	}
+	float vein = 1.0 - smoothstep(0.0, 0.18, abs(across + 0.04));
+	float rim = 1.0 - smoothstep(0.0, 0.14, edge);
+	float streak = 0.0;
+	if (detail > 0.0) {
+		streak = detail * (value_noise(vec2(across * 3.4 + brush_phase * 6.0, rise * 2.4)) - 0.5);
+	}
+	vec3 painted = blade_color * (0.982 + 0.053 * across + 0.078 * streak);
+	ALBEDO = mix(painted, blade_color * vec3(1.24, 1.16, 0.97), detail * (0.29 * vein + 0.34 * rim));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

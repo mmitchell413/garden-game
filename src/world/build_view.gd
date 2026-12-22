@@ -25,7 +25,8 @@ var _looks: Dictionary[int, String] = {}
 var _sprays: Dictionary[int, CPUParticles3D] = {}
 var _showing_off: Dictionary[int, float] = {}
 var _running: Array[int] = []
-var _built := Image.create_empty(Layout.SQUARES.x, Layout.SQUARES.y, false, Image.FORMAT_RF)
+# R is the surface id. G turns the painted contact mask with its mesh.
+var _built := Image.create_empty(Layout.SQUARES.x, Layout.SQUARES.y, false, Image.FORMAT_RGF)
 var _built_texture: ImageTexture
 var _grid := MeshInstance3D.new()
 var _outline := MeshInstance3D.new()
@@ -152,8 +153,9 @@ func _match_garden(is_change: bool) -> void:
 		var area := layout.area_of(id)
 		if kind.paving or kind.is_bed():
 			for square in Layout.squares_in(area):
-				_built.set_pixelv(square, Color(kind.paving if kind.paving else BED_VALUE, 0.0, 0.0))
-		if kind.is_bed() or kind.paving > 1:
+				var turn := PieceModel.loose_turn(square) if kind.paving in [2, 4] else 0.0
+				_built.set_pixelv(square, Color(kind.paving if kind.paving else BED_VALUE, turn, 0.0))
+		if kind.is_bed():
 			continue
 		var top := _cover_height(area) if kind.layer == PieceKind.Layer.COVER else 0.0
 		var joins := _joins_of(id)
@@ -173,7 +175,7 @@ func _match_garden(is_change: bool) -> void:
 
 
 func _show(id: int, kind: PieceKind, area: Rect2i, top: float, joins: Array[Vector2i], height: float) -> void:
-	var node := PieceModel.create(kind, area.size, top, joins)
+	var node := PieceModel.create(kind, area.size, top, joins, area.position)
 	node.position = MapData.area_middle(area) + Vector3.UP * height
 	add_child(node)
 	_shown[id] = node

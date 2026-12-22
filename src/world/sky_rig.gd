@@ -14,8 +14,8 @@ const MOMENTS: Array[Array] = [
 	[4.8, "25305f", "5a5184", "a3b0e6", 0.34, "766c9c", 0.46],
 	[6.0, "8fb4d2", "f9c6a0", "ffbe8c", 0.50, "a48fb2", 0.52],
 	[7.5, "86bbd9", "f8dfbe", "ffdcae", 0.72, "a897b8", 0.52],
-	[10.0, "729dd8", "f3e2d3", "ffe7c2", 0.70, "ac9dbd", 0.58],
-	[14.0, "709cd9", "eee2dc", "ffecca", 0.74, "ac9dbd", 0.58],
+	[10.0, "729dd8", "f3e2d3", "ffe4bd", 0.67, "a29dbc", 0.55],
+	[14.0, "709cd9", "eee2dc", "ffe7bf", 0.71, "a39dbc", 0.55],
 	[17.5, "82b0cf", "f6dfb6", "ffd798", 0.80, "a893b6", 0.52],
 	[19.3, "7279a8", "fbb27c", "ffa768", 0.62, "9a80a8", 0.48],
 	[20.5, "414a80", "cf7f84", "f09a84", 0.20, "7d6c9f", 0.46],
@@ -47,7 +47,7 @@ func _match_detail() -> void:
 
 func _ready() -> void:
 	_light.shadow_enabled = true
-	_light.shadow_blur = 1.6
+	_light.shadow_blur = 2.0
 	_light.shadow_opacity = 0.85
 	_light.directional_shadow_split_1 = 0.22
 	_light.directional_shadow_blend_splits = true
@@ -134,8 +134,8 @@ func show_sky(hour: float, weather: WeatherView) -> void:
 	_environment.fog_light_color = horizon.lerp(top, 0.48)
 
 	_environment.fog_depth_begin = lerpf(16.0, 2.0, weather.haze)
-	_environment.fog_depth_end = lerpf(90.0, 48.0, weather.haze)
-	_environment.fog_density = lerpf(0.55, 0.96, weather.haze)
+	_environment.fog_depth_end = lerpf(82.0, 48.0, weather.haze)
+	_environment.fog_density = lerpf(0.60, 0.96, weather.haze)
 	_environment.fog_sky_affect = weather.haze * 0.6
 	_sky_material.set_shader_parameter("cloud_cover", lerpf(0.2, 0.95, weather.overcast))
 	_sky_material.set_shader_parameter("sun_veil", veil)

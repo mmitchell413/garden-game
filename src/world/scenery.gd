@@ -1,21 +1,34 @@
 class_name Scenery
 extends Node3D
-## Everything placed by hand around one garden: the fence, stepping stones, lanterns, pond
-## life and other placeholder props. The house is a Home.
+## Fixed scenery around the garden. Keep model origins at the existing physics anchors.
 
-const WOOD := Palette.HONEY_OAK
-const DARK_WOOD := Palette.DARK_OAK
-const STONE := Palette.FIELD_STONE
-## The color of the garden fence beside each kind of house.
-const FENCES := {
-	"stone": WOOD, "farmhouse": Color("e9e2d2"), "stump": Color("8f6f52"), "villa": Color("7fa3bd"), "chalet": Color("a5714a"), "hut": Color("cfae72"),
-}
+const GARDEN_SIGN := preload("res://assets/models/market/garden_sign.glb")
+const WHEELBARROW := preload("res://assets/models/scenery/wheelbarrow.glb")
+const SOIL := preload("res://assets/models/scenery/soil.glb")
+const BARREL := preload("res://assets/models/scenery/barrel.glb")
+const RAINWATER := preload("res://assets/models/scenery/rainwater.glb")
+const LITTER := preload("res://assets/models/landscape/litter.glb")
+const SEDGE := preload("res://assets/models/landscape/sedge.glb")
+const SHINGLE := preload("res://assets/models/landscape/shingle.glb")
+const BANK := preload("res://assets/models/scenery/bank.glb")
+const BOULDER := preload("res://assets/models/scenery/boulder.glb")
+const REED := preload("res://assets/models/scenery/reed.glb")
+const CATTAIL := preload("res://assets/models/scenery/cattail.glb")
+const PAD := preload("res://assets/models/scenery/pad.glb")
+const LILY := preload("res://assets/models/scenery/lily.glb")
+const STEM := preload("res://assets/models/scenery/stem.glb")
+const CAPS := [
+	preload("res://assets/models/scenery/cap.glb"),
+	preload("res://assets/models/scenery/apricot.glb"),
+	preload("res://assets/models/scenery/chestnut.glb"),
+]
 
 var _map: MapData
 var _rng := RandomNumberGenerator.new()
 var _lamps: Array[OmniLight3D] = []
 var _glass: ShaderMaterial
-var _fence_color: Color
+var _kit: Dictionary
+var _cap_material := ShaderMaterial.new()
 var _fireflies: CPUParticles3D
 var _pollen: CPUParticles3D
 
@@ -26,7 +39,7 @@ func build(map: MapData) -> void:
 	# A material of its own, because its glow changes through the day.
 	_glass = Paint.toon(Color("f7dc9a")).duplicate()
 	_glass.set_shader_parameter("glow", Palette.BUTTER)
-	_fence_color = FENCES[map.land["home"]]
+	_kit = BoundaryKit.REGIONS[map.land["home"]]
 	var home := Home.new()
 	home.position = map.on_ground(map.cottage)
 	home.rotation.y = map.cottage_turn
@@ -38,7 +51,7 @@ func build(map: MapData) -> void:
 	if map.land.has("landmark"):
 		var landmark := Landmark.new()
 		add_child(landmark)
-		landmark.build(map)
+		landmark.build(map, _glass)
 	_add_fence()
 	_add_stones()
 	for spot: Array in map.land["lanterns"]:
@@ -47,6 +60,7 @@ func build(map: MapData) -> void:
 	_add_pond_life()
 	_add_garden_corner()
 	_add_tiny_life()
+	_add_drift()
 
 
 ## Fireflies come out on warm nights, and pollen drifts on dry, warm days.
@@ -65,7 +79,7 @@ func _add_fence() -> void:
 	var corners: Array[Vector2] = [
 		Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y), Vector2(-half.x, half.y),
 	]
-	var picket := Paint.rounded(Vector3(0.27, 1.1, 0.12), 0.25)
+	var rails: Array[Transform3D] = []
 	var pickets: Array[Transform3D] = []
 	var tints: Array[Color] = []
 	for i in 4:
@@ -83,46 +97,67 @@ func _add_fence() -> void:
 				continue
 			var middle := from + along * (span.x + span.y) / 2.0
 			for rail_height: float in [0.35, 0.72]:
-				var rail := Paint.part(body, Paint.box(Vector3(span_length, 0.11, 0.07)), _fence_color.darkened(0.25),
-					Vector3(middle.x, rail_height, middle.y))
-				rail.basis = turn
+				var basis := turn.scaled_local(Vector3(span_length, 0.88, 0.66))
+				rails.append(Transform3D(basis, Vector3(middle.x, rail_height, middle.y)))
 			Props.add_box(body, Vector3(span_length, 2.4, 0.3), Vector3(middle.x, 1.2, middle.y), turn)
 			var count := roundi(span_length / 0.5)
 			for j in count + 1:
 				var at := from + along * lerpf(span.x, span.y, float(j) / count)
 				var jitter := _rng.randf_range(-0.08, 0.08)
 				var lean := turn * Basis(Vector3.BACK, _rng.randf_range(-0.05, 0.05))
+				var shade := _rng.randf() * 0.18
+				# Sample even at shared corners and gate posts to keep later scenery seeded.
+				var gate_post := i % 2 == 0 and (absf(at.x) < 1.8 or absf(absf(at.x) - 3.0) < 0.15)
+				if j == count or gate_post:
+					continue
 				pickets.append(Transform3D(lean, Vector3(at.x, 0.44 + jitter, at.y)))
-				tints.append(_fence_color.lerp(_fence_color.darkened(0.3), _rng.randf() * 0.6))
-	Props.draw_many(self, picket, Color.WHITE, pickets, tints)
+				tints.append(Color.WHITE.darkened(shade))
+	BoundaryKit.batch(self, _kit.picket, pickets, tints)
+	BoundaryKit.batch(self, _kit.rail, rails)
+	var vines := ShaderMaterial.new()
+	vines.shader = BoundaryKit.VINES
 	for z: float in [-half.y, half.y]:
-		_add_arch(Vector2(0.0, z))
-
-
-func _add_arch(at: Vector2) -> void:
-	for x: float in [-1.5, 1.5]:
-		Paint.part(self, Paint.box(Vector3(0.2, 2.5, 0.2)), _fence_color, Vector3(at.x + x, 1.25, at.y))
-	const PIECES := 9
-	for i in PIECES:
-		var angle := PI * (i + 0.5) / PIECES
-		var piece := Paint.part(self, Paint.box(Vector3(0.62, 0.16, 0.2)), _fence_color,
-			Vector3(at.x + cos(angle) * 1.5, 2.45 + sin(angle) * 0.95, at.y))
-		piece.rotation.z = atan2(cos(angle) * 0.95, -sin(angle) * 1.5)
+		var gate := GardenKit.part(self, _kit.gate, GardenKit.Finish.JOINERY, Color.WHITE, Vector3(0.0, 0.0, z))
+		var garland := MeshInstance3D.new()
+		garland.mesh = GardenKit.mesh(_kit.vines)
+		garland.material_override = vines
+		gate.add_child(garland)
 
 
 func _add_stones() -> void:
-	var slab := Paint.lathe([Vector2(0.5, -0.1), Vector2(0.5, 0.03), Vector2(0.42, 0.07), Vector2(0.0, 0.08)], 9)
-	var stones: Array[Transform3D] = []
+	var stones: Array[Array] = []
+	for scene in PieceModel.STEPS:
+		var poses: Array[Transform3D] = []
+		stones.append(poses)
+	var index := 0
 	for path in _map.paths:
 		for i in path.size() - 1:
 			var count := maxi(1, roundi(path[i].distance_to(path[i + 1]) / 1.15))
 			for j in count:
 				var point := path[i].lerp(path[i + 1], float(j) / count)
 				point += Vector2(_rng.randf_range(-0.14, 0.14), _rng.randf_range(-0.14, 0.14))
-				var size := _rng.randf_range(0.8, 1.05)
-				var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(size, 1.0, size * 0.85))
-				stones.append(Transform3D(basis, _map.on_ground(point)))
-	Props.draw_many(self, slab, STONE.lightened(0.06), stones)
+				var size := _rng.randf_range(0.81, 0.94)
+				var turn := Basis(Vector3.UP, _rng.randf() * TAU)
+				var basis := _slope_at(point) * turn.scaled(Vector3(size, 0.95, size))
+				stones[index].append(Transform3D(basis, _map.on_ground(point)))
+				index = (index + 1) % stones.size()
+	for i in stones.size():
+		if not stones[i].is_empty():
+			var mesh := GardenKit.mesh(PieceModel.STEPS[i])
+			var group := Props.draw_many(self, mesh, Color.WHITE, stones[i])
+			group.material_override = PieceModel.stone_finish()
+
+
+# Sample across a slab's footprint so both edges settle into sloping paths.
+func _slope_at(point: Vector2) -> Basis:
+	var across := _map.on_ground(point + Vector2.RIGHT * 0.5) - _map.on_ground(point - Vector2.RIGHT * 0.5)
+	var along := _map.on_ground(point + Vector2.DOWN * 0.5) - _map.on_ground(point - Vector2.DOWN * 0.5)
+	return Basis(Quaternion(Vector3.UP, along.cross(across).normalized()))
+
+
+func _paint_many(scene: PackedScene, finish: GardenKit.Finish, poses: Array[Transform3D], tints: Array[Color] = []) -> void:
+	var group := Props.draw_many(self, GardenKit.mesh(scene), Color.WHITE, poses, tints)
+	group.material_override = GardenKit.painted(finish, Color.WHITE)
 
 
 func _add_lantern(spot: Vector2) -> void:
@@ -131,13 +166,10 @@ func _add_lantern(spot: Vector2) -> void:
 	lantern.rotation.y = _rng.randf() * TAU
 	add_child(lantern)
 	Props.add_box(lantern, Vector3(0.3, 4.0, 0.3), Vector3(0.0, 2.0, 0.0))
-	Paint.part(lantern, Paint.tube(0.08, 0.06, 1.7, 8), DARK_WOOD, Vector3(0.0, 0.85, 0.0))
-	Paint.part(lantern, Paint.box(Vector3(0.5, 0.07, 0.07)), DARK_WOOD, Vector3(0.18, 1.66, 0.0))
-	Paint.part(lantern, Paint.tube(0.17, 0.17, 0.04, 8), DARK_WOOD, Vector3(0.38, 1.18, 0.0))
-	Props.glow(lantern, _glass, Paint.tube(0.13, 0.13, 0.28, 8), Vector3(0.38, 1.34, 0.0), Vector3.ZERO)
-	Paint.part(lantern, Paint.tube(0.22, 0.03, 0.16, 8), Palette.TIN, Vector3(0.38, 1.55, 0.0))
+	GardenKit.part(lantern, _kit.support, GardenKit.Finish.JOINERY, Color.WHITE)
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0.38, 1.34, 0.0)
+	BoundaryKit.lantern(lantern, _kit, _glass, lamp.position)
 	lamp.light_color = Palette.BUTTER
 	lamp.omni_range = 7.0
 	lamp.omni_attenuation = 1.3
@@ -147,11 +179,7 @@ func _add_lantern(spot: Vector2) -> void:
 
 ## Springy enough to bounce on.
 func _add_mushrooms() -> void:
-	var stem := Paint.lathe([Vector2(0.2, -0.1), Vector2(0.13, 0.3), Vector2(0.12, 0.62)], 14)
-	var cap := Paint.lathe([
-		Vector2(0.0, 0.52), Vector2(0.42, 0.5), Vector2(0.46, 0.58), Vector2(0.36, 0.8), Vector2(0.18, 0.93), Vector2(0.0, 0.97),
-	], 20)
-	var caps: Array[Color] = [Palette.BRICK_RED, Color("c98650"), Color("a9745a")]
+	_cap_material.shader = Home.ORGANIC_ROOF
 	for spot: Array in _map.land["mushrooms"]:
 		var cluster := MapData.point_of(spot)
 		for i in _rng.randi_range(3, 5):
@@ -169,26 +197,71 @@ func _add_mushrooms() -> void:
 			shape.shape = cylinder
 			shape.position.y = 0.46
 			mushroom.add_child(shape)
-			Paint.part(mushroom, stem, Palette.CREAM)
-			Paint.part(mushroom, cap, caps[_rng.randi() % caps.size()])
-			for j in 4:
-				var out := Vector3(cos(j * 1.7), 0.0, sin(j * 1.7))
-				Paint.part(mushroom, Paint.ball(0.06), Palette.CREAM, out * 0.28 + Vector3.UP * 0.84)
+			GardenKit.part(mushroom, STEM, GardenKit.Finish.WOOL, Color.WHITE)
+			var cap := MeshInstance3D.new()
+			cap.mesh = GardenKit.mesh(CAPS[_rng.randi() % CAPS.size()])
+			cap.material_override = _cap_material
+			mushroom.add_child(cap)
+
+
+# Use a separate stream so extra details never move lanterns or flowers.
+func _add_drift() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 415
+	var leaves: Array[Transform3D] = []
+	var stones: Array[Transform3D] = []
+	for tree: Array in _map.land["trees"]:
+		for i in 6:
+			var point := MapData.point_of(tree) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.55, 2.2)
+			if MapData.garden_distance(point) > 0.4 and _map.is_dry(point):
+				leaves.append(_drift_pose(point, rng))
+	for path in _map.paths:
+		for i in path.size() - 1:
+			var span := path[i + 1] - path[i]
+			for j in ceili(span.length() * 3.0):
+				var offset := span.normalized().orthogonal() * rng.randf_range(0.51, 0.98)
+				var point := path[i] + span * rng.randf() + (offset if j % 2 else -offset)
+				if j % 5 == 0:
+					leaves.append(_drift_pose(point, rng))
+				else:
+					stones.append(_drift_pose(point, rng))
+	var rushes: Array[Transform3D] = []
+	for i in 135:
+		var point := _map.pond + Vector2.from_angle(rng.randf() * TAU) * (_map.pond_radius + rng.randf_range(-0.86, 0.6))
+		stones.append(_drift_pose(point, rng))
+	for i in 19:
+		var angle := rng.randf() * TAU
+		for j in 4:
+			var point := _map.pond + Vector2.from_angle(angle + rng.randf_range(-0.07, 0.07)) * (_map.pond_radius + rng.randf_range(-0.74, 0.1))
+			rushes.append(_drift_pose(point, rng))
+	_draw_drift(SEDGE, rushes)
+	_draw_drift(SHINGLE, stones)
+	_draw_drift(LITTER, leaves)
+
+
+func _drift_pose(point: Vector2, rng: RandomNumberGenerator) -> Transform3D:
+	var turn := Basis(Vector3.UP, rng.randf() * TAU)
+	var scale_by := rng.randf_range(0.55, 1.19)
+	return Transform3D(_slope_at(point) * turn.scaled(Vector3.ONE * scale_by), _map.on_ground(point))
+
+
+func _draw_drift(scene: PackedScene, poses: Array[Transform3D]) -> void:
+	if poses.is_empty():
+		return
+	var group := Props.draw_many(self, GardenKit.mesh(scene), Color.WHITE, poses)
+	group.material_override = PieceModel.path_finish()
+	group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _add_pond_life() -> void:
 	var center := Vector3(_map.pond.x, MapData.WATER_LEVEL + 0.03, _map.pond.y)
-	var pad := Paint.tube(0.55, 0.55, 0.04, 20)
 	for spot: Vector3 in [Vector3(1.8, 0.0, 1.3), Vector3(2.7, 0.0, 0.4), Vector3(-2.2, 0.0, -2.0), Vector3(-1.4, 0.0, -3.0),
 			Vector3(0.4, 0.0, 3.2), Vector3(-3.4, 0.0, 1.4)]:
-		Paint.part(self, pad, Color("6f9a55"), center + spot, Vector3.ZERO, Vector3.ONE * _rng.randf_range(0.8, 1.4))
-	for spot: Vector3 in [Vector3(1.8, 0.05, 1.3), Vector3(-2.2, 0.05, -2.0)]:
-		for i in 8:
-			var out := Basis(Vector3.UP, TAU * i / 8.0)
-			var petal := Paint.part(self, Paint.ball(0.17), Palette.CREAM.lerp(Palette.BLOSSOM, 0.35 * (i % 2)),
-				center + spot + out * Vector3(0.0, 0.12, 0.17))
-			petal.basis = (out * Basis(Vector3.RIGHT, -0.6)).scaled_local(Vector3(0.55, 0.3, 1.25))
-		Paint.part(self, Paint.ball(0.09), Palette.BUTTER, center + spot + Vector3.UP * 0.14)
+		var size := _rng.randf_range(0.8, 1.4)
+		GardenKit.part(self, PAD, GardenKit.Finish.WOOL, Color.WHITE, center + spot,
+			Vector3(0.0, rad_to_deg(atan2(spot.z, spot.x)), 0.0), Vector3.ONE * size)
+	for spot: Vector3 in [Vector3(1.8, 0.008, 1.3), Vector3(-2.2, 0.008, -2.0)]:
+		GardenKit.part(self, LILY, GardenKit.Finish.WOOL, Color.WHITE, center + spot)
 	# A ring of flat stones, open where the path arrives.
 	var rim: Array[Transform3D] = []
 	var rim_tints: Array[Color] = []
@@ -201,8 +274,8 @@ func _add_pond_life() -> void:
 		var point := _map.pond + Vector2.from_angle(angle) * (_map.pond_radius + 0.55 + _rng.randf_range(-0.12, 0.12))
 		var turn := Basis(Vector3.UP, -angle + _rng.randf_range(-0.2, 0.2))
 		rim.append(Transform3D(turn.scaled_local(Vector3(0.8, 0.42, _rng.randf_range(0.9, 1.2))), _map.on_ground(point)))
-		rim_tints.append(STONE.lerp(Color("a8957c"), _rng.randf()))
-	Props.draw_many(self, Paint.rounded(Vector3.ONE, 0.5), Color.WHITE, rim, rim_tints)
+		rim_tints.append(Color.WHITE.lerp(Color("dac8bb"), _rng.randf()))
+	_paint_many(BANK, GardenKit.Finish.MASONRY, rim, rim_tints)
 	# Reeds around the far shore, and a few boulders.
 	var reeds: Array[Transform3D] = []
 	var heads: Array[Transform3D] = []
@@ -215,8 +288,8 @@ func _add_pond_life() -> void:
 		reeds.append(Transform3D(lean.scaled_local(Vector3(1.0, height, 1.0)), foot + lean.y * height / 2.0))
 		if i % 3 == 0:
 			heads.append(Transform3D(lean, foot + lean.y * height))
-	Props.draw_many(self, Paint.tube(0.035, 0.015, 1.0, 5), Color("8b9c56"), reeds)
-	Props.draw_many(self, Paint.tube(0.07, 0.07, 0.34, 8), DARK_WOOD, heads)
+	_paint_many(REED, GardenKit.Finish.WOOL, reeds)
+	_paint_many(CATTAIL, GardenKit.Finish.WOOL, heads)
 	for boulder: Array in _map.land["boulders"]:
 		_add_boulder(MapData.point_of(boulder), boulder[2])
 
@@ -225,8 +298,8 @@ func _add_boulder(point: Vector2, radius: float) -> void:
 	var body := StaticBody3D.new()
 	body.position = _map.on_ground(point)
 	add_child(body)
-	Paint.part(body, Paint.ball(radius), STONE, Vector3(0.0, radius * 0.2, 0.0),
-		Vector3(10.0, _rng.randf() * 360.0, 6.0), Vector3(1.2, 0.72, 0.95))
+	GardenKit.part(body, BOULDER, GardenKit.Finish.MASONRY, Color.WHITE, Vector3(0.0, radius * 0.2, 0.0),
+		Vector3(10.0, _rng.randf() * 360.0, 6.0), Vector3(1.2, 0.72, 0.95) * radius)
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = radius * 0.95
@@ -240,26 +313,19 @@ func _add_garden_corner() -> void:
 	barrel.position = _map.on_ground(MapData.point_of(_map.land["barrel"]))
 	add_child(barrel)
 	Props.add_box(barrel, Vector3(1.1, 1.2, 1.1), Vector3(0.0, 0.6, 0.0))
-	Paint.part(barrel, Paint.lathe([
-		Vector2(0.5, 0.0), Vector2(0.62, 0.45), Vector2(0.62, 0.75), Vector2(0.5, 1.2), Vector2(0.42, 1.2), Vector2(0.42, 1.05), Vector2(0.0, 1.05),
-	], 18), WOOD)
-	for height: float in [0.28, 0.92]:
-		Paint.part(barrel, Paint.tube(0.6, 0.6, 0.08, 18), Palette.TIN.darkened(0.15), Vector3(0.0, height, 0.0))
+	# Aim the tap into the clearing, leaving the collider axis-aligned.
+	var toward := _map.spawn - MapData.point_of(_map.land["barrel"])
+	var cooperage := GardenKit.part(barrel, BARREL, GardenKit.Finish.JOINERY, Color.WHITE)
+	cooperage.rotation.y = atan2(toward.x, toward.y)
+	GardenKit.part(barrel, RAINWATER, GardenKit.Finish.TIN, Color.WHITE)
 
 	var barrow := StaticBody3D.new()
 	barrow.position = _map.on_ground(MapData.point_of(_map.land["barrow"]))
 	barrow.rotation.y = _map.land["barrow"][2]
 	add_child(barrow)
 	Props.add_box(barrow, Vector3(1.0, 1.0, 2.1), Vector3(0.0, 0.5, 0.2))
-	var tub := Paint.part(barrow, Paint.tube(0.42, 0.72, 0.5, 4), Palette.TIN, Vector3(0.0, 0.62, 0.0))
-	tub.rotation.y = PI / 4.0
-	Paint.part(barrow, Paint.tube(0.26, 0.26, 0.12, 18), DARK_WOOD, Vector3(0.0, 0.26, -0.72), Vector3(0.0, 0.0, 90.0))
-	for x: float in [-0.3, 0.3]:
-		Paint.part(barrow, Paint.box(Vector3(0.07, 0.07, 2.1)), WOOD, Vector3(x, 0.45, 0.3), Vector3(-8.0, 0.0, 0.0))
-		Paint.part(barrow, Paint.box(Vector3(0.07, 0.45, 0.07)), WOOD, Vector3(x, 0.22, 0.6))
-	for i in 5:
-		Paint.part(barrow, Paint.ball(0.24), Palette.DRY_SOIL, Vector3(cos(i * 1.26) * 0.24, 0.88, sin(i * 1.26) * 0.24))
-	Paint.part(barrow, Paint.ball(0.3), Palette.DRY_SOIL, Vector3(0.0, 0.94, 0.0))
+	GardenKit.part(barrow, WHEELBARROW, GardenKit.Finish.TOOL, Color.WHITE)
+	GardenKit.part(barrow, SOIL, GardenKit.Finish.MASONRY, Color.WHITE)
 
 	var sign_post := StaticBody3D.new()
 	sign_post.position = _map.on_ground(MapData.point_of(_map.land["sign"]))
@@ -267,8 +333,7 @@ func _add_garden_corner() -> void:
 	sign_post.rotation.y = _map.land["sign"][2]
 	add_child(sign_post)
 	Props.add_box(sign_post, Vector3(1.5, 3.0, 0.3), Vector3(0.0, 1.5, 0.0))
-	Paint.part(sign_post, Paint.box(Vector3(0.14, 0.9, 0.1)), DARK_WOOD, Vector3(0.0, 0.4, -0.1))
-	Paint.part(sign_post, Paint.box(Vector3(1.5, 0.55, 0.1)), WOOD, Vector3(0.0, 1.1, -0.1), Vector3(0.0, 0.0, 2.0))
+	GardenKit.part(sign_post, GARDEN_SIGN, GardenKit.Finish.JOINERY, Color.WHITE)
 	for face: float in [-1.0, 1.0]:
 		var words := Label3D.new()
 		words.text = Place.here.title
@@ -279,8 +344,8 @@ func _add_garden_corner() -> void:
 		words.modulate = Palette.CREAM
 		words.shaded = false
 		words.double_sided = false
-		words.position = Vector3(0.0, 1.1, -0.1 + 0.06 * face)
-		words.rotation_degrees = Vector3(0.0, 90.0 - 90.0 * face, 2.0 * face)
+		words.position = Vector3(0.0, 1.1, 0.154 * face)
+		words.rotation_degrees = Vector3(0.0, 90.0 - 90.0 * face, 0.0)
 		sign_post.add_child(words)
 
 

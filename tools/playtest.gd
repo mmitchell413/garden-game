@@ -18,6 +18,7 @@ var _folder := ""
 
 
 func _ready() -> void:
+	Controls.simulate_mouse = true
 	var steps: Array[String] = []
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("out="):
@@ -307,6 +308,7 @@ func _print_state() -> void:
 		"players": Session.roster.values().map(func(player: Dictionary) -> String: return player["name"]),
 		"paused": get_tree().paused,
 		"mouse_captured": Input.mouse_mode == Input.MOUSE_MODE_CAPTURED,
+		"gameplay_input": Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED,
 	}
 	var market := Session.garden.market
 	report["coins"] = market.coins

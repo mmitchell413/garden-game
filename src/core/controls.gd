@@ -69,10 +69,30 @@ const NINTENDO_NAMES := {
 ## Whether the last thing touched was a controller.
 var is_pad := false
 
+## Scripted input needs the same gameplay and menu transitions without moving,
+## hiding or confining the desktop cursor.
+var simulate_mouse := _use_free_mouse()
+var mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE:
+	get:
+		return mouse_mode if simulate_mouse else Input.mouse_mode
+	set(value):
+		if simulate_mouse:
+			mouse_mode = value
+		else:
+			Input.mouse_mode = value
+
 var _pad_names := XBOX_NAMES
 var _triggers_down: Dictionary[int, bool] = {}
 ## Action -> the keyboard and mouse events it came with.
 var _first_events: Dictionary[String, Array] = {}
+
+
+func _use_free_mouse() -> bool:
+	var args := OS.get_cmdline_user_args()
+	if DisplayServer.get_name() == "headless" or "--free-mouse" in args:
+		return true
+	# Includes F5 and direct godot --path launches, even without a test scene.
+	return OS.is_debug_build() and "--capture-mouse" not in args
 
 
 func _ready() -> void:
@@ -137,13 +157,13 @@ func _input(event: InputEvent) -> void:
 		_triggers_down[event.axis] = is_down
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > STICK_NOISE):
 		_pick_up(true, event.device)
-		if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
-			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+		if mouse_mode == Input.MOUSE_MODE_VISIBLE:
+			mouse_mode = Input.MOUSE_MODE_HIDDEN
 		_find_focus(event)
 	elif event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length() > MOUSE_NOISE):
 		_pick_up(false, 0)
-		if Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if mouse_mode == Input.MOUSE_MODE_HIDDEN:
+			mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _pick_up(pad: bool, device: int) -> void:
@@ -168,7 +188,7 @@ static func names_for(joy: String) -> Dictionary:
 
 ## A controller needs a button to start from, so give it the first one on the open page.
 func _find_focus(event: InputEvent) -> void:
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or get_viewport().gui_get_focus_owner():
+	if mouse_mode == Input.MOUSE_MODE_CAPTURED or get_viewport().gui_get_focus_owner():
 		return
 	for action: String in ["ui_up", "ui_down", "ui_left", "ui_right", "ui_accept"]:
 		if event.is_action(action):

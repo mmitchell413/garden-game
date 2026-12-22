@@ -37,7 +37,7 @@ func _ready() -> void:
 			_capture_mouse())
 	_pause.left.connect(_return_to_menu)
 	_pause.port = _port
-	_hud.card_opened.connect(func() -> void: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
+	_hud.card_opened.connect(func() -> void: Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE)
 	_hud.card_closed.connect(func() -> void:
 		if Session.is_active() and not _pause.visible:
 			_capture_mouse())
@@ -75,7 +75,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_hud.step_back_from_building()
 	elif event.is_action_pressed("pause"):
 		_pause.open()
-	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	elif Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	elif event.is_action_pressed("wave"):
 		Session.send_wave()
@@ -188,8 +188,8 @@ func _return_to_menu(message := "") -> void:
 	_refresh_saved_garden()
 	_menu.show_status(message)
 	_menu.focus_first()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _capture_mouse() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Controls.mouse_mode = Input.MOUSE_MODE_CAPTURED

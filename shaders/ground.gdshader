@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "meadow.gdshaderinc"
-#include "toon_light.gdshaderinc"
+uniform sampler2D loose_contacts : filter_linear_mipmap, repeat_disable;
+uniform sampler2D contacts : filter_linear_mipmap, repeat_disable;
 
 // Distances in units: R to a path, G to the garden lawn (negative inside), B to the pond.
 uniform sampler2D field : filter_linear, repeat_disable;
@@ -16,10 +17,10 @@ uniform vec3 mud_color : source_color = vec3(0.36, 0.38, 0.28);
 // What is built on each square of the lawn: 1 stepping stones, 2 gravel, 3 brick, 4 bark.
 uniform sampler2D built : filter_nearest, repeat_disable;
 uniform vec2 built_half = vec2(14.4, 9.6);
-uniform vec3 gravel_color : source_color = vec3(0.79, 0.74, 0.65);
-uniform vec3 brick_color : source_color = vec3(0.70, 0.42, 0.32);
-uniform vec3 mortar_color : source_color = vec3(0.74, 0.66, 0.54);
-uniform vec3 bark_color : source_color = vec3(0.49, 0.34, 0.24);
+uniform vec3 gravel_color : source_color = vec3(0.62, 0.53, 0.45);
+uniform vec3 brick_color : source_color = vec3(0.62, 0.35, 0.26);
+uniform vec3 mortar_color : source_color = vec3(0.49, 0.41, 0.34);
+uniform vec3 bark_color : source_color = vec3(0.41, 0.262, 0.193);
 
 varying vec3 world_position;
 varying float steepness;
@@ -38,28 +39,57 @@ vec3 brick_pattern(vec2 at) {
 	vec2 brick = at / vec2(0.4, 0.2);
 	brick.x += 0.5 * mod(floor(brick.y), 2.0);
 	vec2 inside = fract(brick);
-	float gap = min(min(inside.x, 1.0 - inside.x) * 2.0, min(inside.y, 1.0 - inside.y));
-	vec3 tone = brick_color * (0.86 + 0.3 * hash21(floor(brick)));
-	return mix(mortar_color, tone, smoothstep(0.05, 0.11, gap));
+	vec2 d = abs(inside - 0.5) * vec2(2.0, 1.0) - vec2(0.79, 0.30);
+	float gap = 0.155 - length(max(d, vec2(0.0))) + 0.036 * (value_noise(at * 24.0) - 0.5);
+	vec3 tone = brick_color * (0.79 + 0.28 * hash21(floor(brick)) + 0.12 * value_noise(at * 8.0));
+	tone *= 0.88 + 0.12 * smoothstep(0.01, 0.086, gap);
+	tone += vec3(0.079, 0.053, 0.026) * smoothstep(0.74, 0.93, inside.y);
+	return mix(mortar_color * 0.83, tone, smoothstep(-0.019, 0.036, gap));
 }
 
 // Paths laid on the lawn. Loose ones have ragged edges and brick has straight ones.
-vec3 with_paving(vec3 color, vec2 at) {
+vec3 with_paving(vec3 color, vec2 at, float distance_out) {
 	float kind = built_at(at);
 	if (kind == 3.0) {
 		return brick_pattern(at);
 	}
-	vec2 wobble = (vec2(value_noise(at * 3.0), value_noise(at * 3.0 + 7.0)) - 0.5) * 0.35;
-	kind = built_at(at + wobble);
-	if (kind == 2.0) {
-		float grit = value_noise(at * 24.0);
-		return gravel_color * (0.82 + 0.32 * grit) + smoothstep(0.7, 0.8, value_noise(at * 13.0)) * 0.05;
+	// Only feather loose paving into open turf. Two materials sharing a
+	// boundary must never reveal a thin green seam.
+	vec2 wobble = (vec2(value_noise(at * 4.1), value_noise(at * 4.1 + 7.0)) - 0.5) * 0.21;
+	float other = built_at(at + wobble);
+	float gravel = mix(float(kind == 2.0), float(other == 2.0), 0.72);
+	float bark = mix(float(kind == 4.0), float(other == 4.0), 0.72);
+	if (kind == 2.0 || kind == 4.0) {
+		gravel = max(gravel, kind == 2.0 && other == 3.0 ? 1.0 : 0.0);
+		bark = max(bark, kind == 4.0 && other == 3.0 ? 1.0 : 0.0);
 	}
-	if (kind == 4.0) {
-		float chips = value_noise(at * vec2(9.0, 26.0)) * 0.5 + value_noise(at.yx * vec2(8.0, 23.0)) * 0.5;
-		return bark_color * (0.7 + 0.62 * chips);
+	if (gravel + bark > 0.0) {
+		float wash = value_noise(at * 6.7);
+		float grit = value_noise(at * 31.0);
+		vec3 loose = gravel_color * gravel + bark_color * bark;
+		float flecks = value_noise(at * vec2(113.0, 86.0));
+		loose *= 0.5 + 0.29 * wash + 0.24 * grit + 0.18 * flecks;
+		if (kind == 2.0 || kind == 4.0) {
+			vec2 square = at / (built_half * 2.0) + 0.5;
+			float angle = texture(built, square).g;
+			vec2 tile = fract(square * vec2(textureSize(built, 0))) - 0.5;
+			mat2 turn = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)));
+			vec2 contact = texture(loose_contacts, turn * tile + 0.5).rg;
+			float fade = 1.0 - smoothstep(16.0, 20.0, distance_out);
+			loose *= 1.0 - 0.54 * fade * (kind == 2.0 ? contact.r : contact.g);
+		}
+		color = color * (1.0 - gravel - bark) + loose;
 	}
-	return color;
+	// The board casts a soft contact shadow just outside planted beds.
+	vec2 stride = built_half * 2.0 / vec2(textureSize(built, 0));
+	vec2 side = fract((at + built_half) / stride) - 0.5;
+	vec2 gap = (0.5 - abs(side)) * stride;
+	float shadow = 0.0;
+	if (gap.x < 0.37 && built_at(at + vec2(sign(side.x) * stride.x, 0.0)) > 5.0)
+		shadow = 1.0 - smoothstep(0.12, 0.37, gap.x);
+	if (gap.y < 0.37 && built_at(at + vec2(0.0, sign(side.y) * stride.y)) > 5.0)
+		shadow = max(shadow, 1.0 - smoothstep(0.12, 0.37, gap.y));
+	return color * (1.0 - 0.36 * shadow);
 }
 
 void fragment() {
@@ -68,7 +98,13 @@ void fragment() {
 	float ragged = (value_noise(at * 2.6) - 0.5) * 0.7 + (value_noise(at * 7.0) - 0.5) * 0.25;
 
 	float lawn = 1.0 - smoothstep(-0.1, 0.3, distances.g + ragged * 0.3);
-	vec3 color = meadow_color(at, lawn) * (0.82 + ragged * 0.14 + value_noise(at * 15.0) * 0.08);
+	float wash = value_noise(at * 1.23);
+	float brush = value_noise(at * vec2(11.0, 6.2) + wash * 2.7);
+	float speck = value_noise(at * 32.0);
+	vec3 color = meadow_color(at, lawn) * (0.73 + ragged * 0.19 + brush * 0.19 + speck * 0.056);
+	float moss = smoothstep(0.55, 0.83, wash * 0.61 + brush * 0.39);
+	color = mix(color, color * vec3(0.68, 0.83, 1.04), moss);
+	color += vec3(0.042, 0.027, 0.004) * smoothstep(0.61, 0.86, brush);
 
 	float crags = smoothstep(0.10, 0.17, steepness + ragged * 0.09) * rockiness;
 	color = mix(color, ROCK * (0.86 + 0.26 * value_noise(at * 0.7)), crags);
@@ -77,20 +113,32 @@ void fragment() {
 	color *= mix(0.82, 1.0, smoothstep(-0.1, 0.35, dry));
 
 	float path = 1.0 - smoothstep(0.75, 0.95, distances.r + ragged);
-	float pebbles = smoothstep(0.62, 0.72, value_noise(at * 5.5));
-	vec3 path_paint = path_color * (0.92 + 0.12 * value_noise(at * 1.3)) + pebbles * 0.05;
-	color = mix(color, path_paint, path);
+	float edge = smoothstep(0.24, 0.97, distances.r + ragged);
+	float pebbles = smoothstep(0.66, 0.86, speck * 0.55 + brush * 0.45);
+	vec3 path_paint = path_color * (0.68 + 0.21 * wash + 0.13 * brush + 0.07 * speck - edge * 0.15);
+	color = mix(color, path_paint + pebbles * 0.072, path);
 
-	float shore = 1.0 - smoothstep(0.5, 0.9, distances.b + ragged);
-	color = mix(color, sand_color, shore);
-	color = mix(color, mud_color, 1.0 - smoothstep(-2.4, -0.4, distances.b));
+	float bank = distances.b + ragged * 0.55;
+	float shore = 1.0 - smoothstep(0.06, 0.97, bank);
+	vec3 ochre = mix(sand_color, mud_color, 0.25 + 0.35 * brush);
+	vec3 mud = mix(mud_color * 0.75, ochre, smoothstep(-0.55, 0.44, bank));
+	color = mix(color, mud * (0.69 + 0.23 * wash + 0.33 * speck), shore);
 
-	color = with_paving(color, at);
+	color = with_paving(color, at, distance(at, CAMERA_POSITION_WORLD.xz));
 	color = mix(color, FROST, frost_cover * 0.35 * (0.5 + 0.5 * value_noise(at * 9.0)));
-	color *= 1.0 - wet_ground * 0.17;
+	float shadow = texture(contacts, at / ground_size + 0.5).r;
+	color *= mix(vec3(1.0), vec3(0.54, 0.55, 0.65), shadow);
+	color *= 1.0 - wet_ground * (0.35 - 0.18 * wash);
+	float pools = smoothstep(0.63, 0.76, 0.79 * wash + 0.21 * brush);
+	color = mix(color, vec3(0.35, 0.41, 0.48), pools * wet_ground * path * 0.28);
 	float under_water = 1.0 - smoothstep(-0.5, 0.0, distances.b);
-	color = mix(color, SNOW, snow_on(1.0, value_noise(at * 0.9) * 0.6 + value_noise(at * 4.0) * 0.4) * (1.0 - under_water));
+	color = mix(color, SNOW * (0.86 + 0.12 * brush - 0.24 * shadow), snow_on(1.0, wash * 0.56 + brush * 0.29 + speck * 0.15) * (1.0 - under_water));
 	ALBEDO = color;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+}
+
+void light() {
+	float lit = smoothstep(-0.53, 0.91, dot(NORMAL, LIGHT));
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (vec3(0.07, 0.08, 0.1) + 0.84 * lit * ATTENUATION);
 }

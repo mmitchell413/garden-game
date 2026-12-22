@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords;
-// Meadow flowers. UV.x marks petals, which take the instance's colour.
+// The daisy mesh assigns separate UV ranges to petals, leaves and pollen.
 #include "meadow.gdshaderinc"
 #include "toon_light.gdshaderinc"
 
@@ -20,7 +20,40 @@ void vertex() {
 
 void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	ALBEDO = mix(mix(COLOR.rgb, petal_color, UV.x), SNOW, snow_cover * 0.5);
+	vec3 base = COLOR.rgb;
+	float detail = 1.0 - smoothstep(0.045, 0.23, length(fwidth(UV)));
+	vec2 p = vec2(2.0 * (mod(UV.x + 1.0, 2.0) - 0.5), UV.y);
+	float wash = value_noise(p * vec2(2.1, 3.8)) - 0.5;
+	float fleck = detail * (value_noise(p * 18.0) - 0.5);
+	if (UV.x > 4.5) {
+		float radius = length(vec2(p.x, p.y * 2.0 - 1.0));
+		base *= 1.02 - 0.21 * smoothstep(0.48, 1.0, radius);
+		base += vec3(0.23, 0.19, 0.042) * smoothstep(0.12, 0.43, fleck + wash * 0.29);
+	} else if (UV.x > 0.5) {
+		bool leaf = UV.x > 2.5;
+		float across = p.x + 0.069 * sin(5.0 * p.y);
+		float along = 2.0 * p.y - 1.0;
+		float breadth = leaf ? 0.84 - 0.14 * along : 0.74 + 0.19 * along;
+		if (leaf) {
+			along = max(-0.9, along);
+		}
+		float edge = 0.952 - length(vec2(across / breadth, along)) + 0.028 * wash + 0.013 * fleck;
+		if (edge < 0.0) {
+			discard;
+		}
+		float rim = 1.0 - smoothstep(0.0, 0.167, edge);
+		if (leaf) {
+			float vein = 1.0 - smoothstep(0.0, 0.11, abs(across));
+			base = mix(base, vec3(0.73, 0.81, 0.23), 0.16 * vein + 0.065 * rim);
+		} else {
+			float tip = smoothstep(0.13, 0.94, p.y + 0.075 * wash);
+			base = mix(petal_color * vec3(0.9, 0.66, 0.49), petal_color, tip);
+			base = mix(base, vec3(1.0, 0.88, 0.76), tip * 0.27 + rim * 0.13);
+			base *= 0.925 + 0.066 * across + 0.062 * abs(across);
+		}
+	}
+	base *= 1.0 + 0.1 * wash + 0.072 * fleck;
+	ALBEDO = mix(base, SNOW, snow_cover * 0.5);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

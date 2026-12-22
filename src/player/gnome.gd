@@ -138,7 +138,7 @@ func follow_pose(pose: Dictionary) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_own or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if not is_own or Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventMouseMotion:
 		_turn(event.screen_relative * MOUSE_SCALE * Settings.mouse_sensitivity)
@@ -150,7 +150,7 @@ func _turn(by: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
-	if not is_own or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if not is_own or Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	var push := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if push != Vector2.ZERO:
@@ -180,7 +180,7 @@ func _physics_process(delta: float) -> void:
 
 func _steer(delta: float) -> void:
 	var wish := Vector2.ZERO
-	var is_playing := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(peer_id)
+	var is_playing := Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(peer_id)
 	if is_playing:
 		wish = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	walk(wish, is_playing and _is_skipping(wish), delta)

@@ -15,9 +15,17 @@ var _checks := 0
 
 func _ready() -> void:
 	_test_garden_kit()
+	_test_construction()
+	_test_soil_models()
+	_test_stepping_stones()
 	_test_gnome()
 	_test_painted_materials()
 	_test_tools()
+	_test_woodland()
+	_test_meadow()
+	_test_cottage()
+	_test_regional_homes()
+	_test_boundaries()
 	_test_invites()
 	_test_private_addresses()
 	_test_sounds()
@@ -62,13 +70,20 @@ func _test_garden_kit() -> void:
 			_check(extra.x > 0.0 and extra.y > 0.0 and extra.x < 0.65 and extra.y < 0.65,
 				"%s rails fit the footprint %s" % [kind, size])
 			model.free()
-	for crop in ["radish", "tomato"]:
-		var species := Species.find(crop)
-		var look := {"size": 1.0, "fruit": 1.0, "bare": false}
-		var plant := PlantShapes.mesh_for(species, look, 0)
-		_equal(plant.get_surface_count(), 1, crop + " batches fruit with leaves")
-		var arrays := plant.surface_get_arrays(0)
-		_equal(arrays[Mesh.ARRAY_TEX_UV].size(), arrays[Mesh.ARRAY_VERTEX].size(), crop + " has wind data")
+	for species in Species.all():
+		var stages := [Vector2(0, -1), Vector2(0.5, -1), Vector2(1, 1 if species.has_flowers else -1)]
+		if species.has_flowers:
+			stages.append_array([Vector2(0.8, 0.2), Vector2(0.9, 0.6)])
+		for stage: Vector2 in stages:
+			var label := "%s %s" % [species.id, stage]
+			var look := {"size": stage.x, "fruit": stage.y, "bare": false}
+			var plant := PlantShapes.mesh_for(species, look, 0)
+			_equal(plant.get_surface_count(), 1, label + " batches produce with leaves")
+			var arrays := plant.surface_get_arrays(0)
+			var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+			_check(count > 0 and plant.get_aabb().is_finite(), label + " has geometry")
+			_equal(arrays[Mesh.ARRAY_COLOR].size(), count, label + " has health and color data")
+			_equal(arrays[Mesh.ARRAY_TEX_UV].size(), count, label + " has wind data")
 
 
 func _test_gnome() -> void:
@@ -108,6 +123,268 @@ func _test_painted_materials() -> void:
 	var metal := (can.get_child(0) as MeshInstance3D).material_override as ShaderMaterial
 	_equal(metal.get_shader_parameter("finish"), GardenKit.Finish.TIN, "watering can uses tin")
 	root.free()
+
+
+func _test_cottage() -> void:
+	var house := Home.new()
+	var glass := Paint.toon(Palette.BUTTER).duplicate()
+	house.build("stone", glass)
+	var panes := 0
+	var doors := 0
+	var moss_layers := 0
+	var triangles := 0
+	for child in house.find_children("*", "MeshInstance3D", true, false):
+		var part := child as MeshInstance3D
+		triangles += int(part.mesh.get_faces().size() / 3.0)
+		if part.mesh == GardenKit.mesh(Home.MOSS):
+			moss_layers += 1
+			var arrays := part.mesh.surface_get_arrays(0)
+			_equal(arrays[Mesh.ARRAY_TEX_UV].size(), arrays[Mesh.ARRAY_VERTEX].size(),
+				"every moss vertex maps to the painted edge mask")
+			_equal((part.material_override as ShaderMaterial).shader, Home.MOSS_SHADER,
+				"roof moss uses its own brushwork")
+		if part.mesh == GardenKit.mesh(Home.DOOR):
+			doors += 1
+		if part.material_override == glass:
+			panes += 1
+	_equal(moss_layers, 1, "both roof slopes share a single moss mesh")
+	_equal(doors, 1, "cottage has a separate door")
+	_equal(panes, 6, "five windows and the door share the dusk glow")
+	_check(triangles <= 15000, "assembled cottage fits the art budget")
+	var shapes := house.find_children("*", "CollisionShape3D", true, false)
+	_equal(shapes.size(), 1, "one cottage collision box")
+	if shapes.size() == 1:
+		var box := (shapes[0] as CollisionShape3D).shape as BoxShape3D
+		_check(box.size.is_equal_approx(Vector3(7.3, 9.0, 5.1)), "cottage keeps its footprint")
+	house.free()
+
+
+func _test_boundaries() -> void:
+	for place in Place.all():
+		var kit: Dictionary = BoundaryKit.REGIONS[place.land["home"]]
+		var scene := Scenery.new()
+		add_child(scene)
+		scene.build(place.map())
+		var gates := 0
+		var spans := 0
+		for child in scene.get_children():
+			if child is MeshInstance3D and child.mesh == GardenKit.mesh(kit.gate):
+				gates += 1
+				var vines := child.get_child(0) as MeshInstance3D
+				_equal(vines.mesh, GardenKit.mesh(kit.vines), place.id + " has its own gate vines")
+				_equal((vines.material_override as ShaderMaterial).shader, BoundaryKit.VINES,
+					place.id + " uses painted foliage on the gate")
+				var arrays := vines.mesh.surface_get_arrays(0)
+				var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+				_equal(uv.size(), arrays[Mesh.ARRAY_VERTEX].size(), place.id + " maps every vine vertex")
+				var strokes := {}
+				for point in uv:
+					strokes[floori(point.x / 2.0)] = true
+				_check(strokes.has_all([0, 1, 2]), place.id + " maps leaves, petals and pollen")
+			if child is StaticBody3D:
+				for shape in child.get_children():
+					if not (shape is CollisionShape3D and shape.shape is BoxShape3D):
+						continue
+					var box := shape.shape as BoxShape3D
+					if box.size.x > 10.0 and is_equal_approx(box.size.y, 2.4):
+						spans += 1
+						if absf(shape.position.z) > 10.0:
+							_check(is_equal_approx(absf(shape.position.x) - box.size.x * 0.5, 1.5),
+								place.id + " leaves a three metre gate opening")
+		_equal(gates, 2, place.id + " has two painted gates")
+		_equal(spans, 6, place.id + " keeps the fence collision spans")
+		_equal(scene._lamps.size(), place.land["lanterns"].size(), place.id + " keeps every lamp")
+		scene.set_life(1.0, 60.0, 0.0)
+		for light in scene._lamps:
+			_check(light.visible and light.light_energy > 0.0, place.id + " lights the path at night")
+			var panes := 0
+			for part: MeshInstance3D in light.get_parent().find_children("*", "MeshInstance3D", true, false):
+				if part.mesh == GardenKit.mesh(kit.glass) and part.material_override == scene._glass:
+					panes += 1
+			_equal(panes, 1, place.id + " has a separate glowing lantern pane")
+		scene.set_life(0.0, 60.0, 0.0)
+		for light in scene._lamps:
+			_check(not light.visible, place.id + " switches off in sunlight")
+		scene.free()
+
+
+func _test_regional_homes() -> void:
+	var glass := Paint.toon(Palette.BUTTER).duplicate()
+	for place in Place.all():
+		var style: String = place.land["home"]
+		if style == "stone":
+			continue
+		_check(Home.REGIONAL.has(style), style + " has a dedicated model")
+		var house := Home.new()
+		house.build(style, glass)
+		var parts: Dictionary = Home.REGIONAL[style]
+		var meshes: Array[Mesh] = []
+		var triangles := 0
+		for child in house.find_children("*", "MeshInstance3D", true, false):
+			var part := child as MeshInstance3D
+			meshes.append(part.mesh)
+			triangles += int(part.mesh.get_faces().size() / 3.0)
+			if style in ["stump", "hut"] and part.mesh == GardenKit.mesh(parts.roof):
+				var arrays := part.mesh.surface_get_arrays(0)
+				var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+				_equal(uv.size(), arrays[Mesh.ARRAY_VERTEX].size(), style + " roof has brush coordinates")
+				var bounds := Rect2()
+				for point in uv:
+					bounds = bounds.expand(point)
+				var expected := 2.0 if style == "stump" else 4.0
+				_check(absf(bounds.end.x - expected) < 0.01, style + " has its painted edge mask")
+				_equal((part.material_override as ShaderMaterial).shader, Home.ORGANIC_ROOF,
+					style + " uses the soft roof shader")
+			if part.mesh == GardenKit.mesh(parts.glass):
+				_equal(part.material_override, glass, style + " lights up with the garden")
+			else:
+				_check(part.material_override is ShaderMaterial, style + " uses painted finishes")
+		for key in parts:
+			_equal(meshes.count(GardenKit.mesh(parts[key])), 1, style + " has one " + key)
+		_check(triangles >= 5000 and triangles <= 15000, style + " fits the art budget")
+		var bodies := house.find_children("*", "CollisionShape3D", true, false)
+		_equal(bodies.size(), 1, style + " has one collision shape")
+		if bodies.size() == 1:
+			var shape := (bodies.front() as CollisionShape3D).shape
+			_equal(shape is CylinderShape3D, style == "stump", style + " keeps its footprint type")
+		var smoke := house.find_children("*", "CPUParticles3D", true, false)
+		_equal(smoke.size(), int(style in ["farmhouse", "chalet", "stump"]), style + " chimney smoke")
+		house.free()
+
+
+func _test_soil_models() -> void:
+	var area := Rect2i(Layout.FIRST_BED.position, Vector2i(2, 1))
+	var first: Array[Transform3D] = []
+	for kind: String in ["basic_bed", "raised_bed", "metal_bed", "pond"]:
+		var plot := PlotView.new()
+		plot.build(PieceKind.find(kind), area)
+		plot.refresh_roots()
+		var batches := plot.find_children("*", "MultiMeshInstance3D", false, false)
+		_equal(batches.size(), 0 if kind == "pond" else 3, kind + " has the right soil layers")
+		for i in batches.size():
+			var batch: MultiMesh = batches[i].multimesh
+			var bounds := batch.mesh.get_aabb()
+			_check(bounds.has_volume() and bounds.position.y < 0 and bounds.end.y > 0, "earth has a buried skirt")
+			_check(batch.instance_count > 0 and batch.use_custom_data and batch.use_colors, "soil has painted instances")
+			# The headless dummy renderer doesn't store MultiMesh transforms or custom data.
+			if DisplayServer.get_name() == "headless":
+				continue
+			var anchored := true
+			for j in batch.instance_count:
+				var data := batch.get_instance_custom_data(j)
+				var uv := Vector2(data.r, data.g)
+				var point := batch.get_instance_transform(j).origin
+				var expected := (uv - Vector2.ONE * 0.5) * Vector2(area.size) * MapData.SQUARE
+				if not Rect2(Vector2.ZERO, Vector2.ONE).has_point(uv) or data.b <= 0.0 or expected.distance_to(Vector2(point.x, point.z)) > 0.005:
+					anchored = false
+			_check(anchored, "earth samples the soil beneath it")
+			if kind == "basic_bed":
+				first.append(batch.get_instance_transform(0))
+			else:
+				_equal(batch.get_instance_transform(0), first[i], "changing the rim preserves the scatter")
+		plot.free()
+
+
+func _test_stepping_stones() -> void:
+	for scene in PieceModel.STEPS:
+		var mesh := GardenKit.mesh(scene)
+		var bounds := mesh.get_aabb()
+		_check(bounds.position.y < 0 and bounds.end.y > 0.1, "slab has a buried base and raised rim")
+		var arrays := mesh.surface_get_arrays(0)
+		_equal(arrays[Mesh.ARRAY_TEX_UV].size(), arrays[Mesh.ARRAY_VERTEX].size(), "stone has weathering coordinates")
+	var stones := PieceKind.find("stones")
+	var seen := {}
+	for x in 12:
+		var square := Vector2i(x, 5)
+		var a := PieceModel.create(stones, Vector2i.ONE, 0.0, [], square)
+		var b := PieceModel.create(stones, Vector2i.ONE, 0.0, [], square)
+		var original := a.get_child(0) as MeshInstance3D
+		var rebuilt := b.get_child(0) as MeshInstance3D
+		_check(original.mesh == rebuilt.mesh and original.transform == rebuilt.transform, "stone survives rebuild")
+		seen[original.mesh] = true
+		a.free()
+		b.free()
+	_check(seen.size() >= 3, "a paving run has varied slabs")
+
+
+func _test_construction() -> void:
+	for kind in PieceKind.all():
+		var sizes: Array[Vector2i] = [kind.size]
+		if kind.is_bed():
+			sizes.append(kind.most)
+		elif kind.layer == PieceKind.Layer.COVER:
+			sizes.append(Vector2i(8, 4))
+		for size in sizes:
+			var top := 9.2 if size == Vector2i(8, 4) else PieceModel.LOWEST_COVER
+			var piece := PieceModel.create(kind, size, top)
+			var body := piece.get_child(0) as MeshInstance3D
+			var bounds := body.mesh.get_aabb()
+			_check(bounds.is_finite() and bounds.has_volume(), kind.id + " has a finite mesh")
+			_equal(body.get_instance_shader_parameter("thins_out"), 1.0, kind.id + " supports build mode")
+			if kind.layer == PieceKind.Layer.COVER:
+				var cover := piece.get_child(1) as MeshInstance3D
+				var panes := cover.mesh.get_aabb()
+				_check(panes.is_finite() and absf(panes.end.y - top) < 0.1, kind.id + " clears supports")
+				_check(bounds.end.y >= top - 0.01, kind.id + " frame reaches the cover")
+			if kind.id in PieceModel.SUPPORT_HEIGHTS:
+				_check(absf(bounds.end.y - PieceModel.SUPPORT_HEIGHTS[kind.id]) < 0.1,
+					kind.id + " fits its support clearance")
+			piece.free()
+	for direction: Vector2i in Layout.SIDES:
+		var hose := PieceModel.create(PieceKind.find("hose"), Vector2i.ONE, 0.0, [direction])
+		var mesh := (hose.get_child(0) as MeshInstance3D).mesh
+		var end := mesh.get_aabb().get_support(Vector3(direction.x, 0, direction.y))
+		var reach := Vector2(end.x, end.z).dot(Vector2(direction))
+		_check(absf(reach - MapData.SQUARE / 2.0) < 0.01, "hose meets the next square")
+		hose.free()
+
+
+func _test_meadow() -> void:
+	var tuft := GardenKit.mesh(Meadow.TUFT).surface_get_arrays(0)
+	var blade_uv: PackedVector2Array = tuft[Mesh.ARRAY_TEX_UV]
+	var vertices: PackedVector3Array = tuft[Mesh.ARRAY_VERTEX]
+	_equal(blade_uv.size(), vertices.size(), "each grass vertex has bend coordinates")
+	var anchored := true
+	for i in blade_uv.size():
+		if is_zero_approx(vertices[i].y) != is_zero_approx(blade_uv[i].y):
+			anchored = false
+	_check(anchored, "only grass roots stay fixed during gusts")
+	var daisy := GardenKit.mesh(Meadow.DAISY).surface_get_arrays(0)
+	var flower_uv: PackedVector2Array = daisy[Mesh.ARRAY_TEX_UV]
+	_equal(flower_uv.size(), daisy[Mesh.ARRAY_VERTEX].size(), "each flower vertex has brush coordinates")
+	var regions := {}
+	for point in flower_uv:
+		regions[ceili(point.x / 2.0)] = true
+	_check(regions.has_all([0, 1, 2, 3]), "flower separates stem, petals, leaves and pollen")
+
+
+func _test_woodland() -> void:
+	for scene in [Foliage.CROWN_MODEL, Foliage.SILVER_MODEL, Foliage.SHRUB_MODEL, Foliage.HEDGE_MODEL,
+			Foliage.FIR_MODEL, Foliage.PINE_MODEL, Foliage.CYPRESS_MODEL, Foliage.FROND_MODEL]:
+		var arrays := GardenKit.mesh(scene).surface_get_arrays(0)
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		_equal(arrays[Mesh.ARRAY_COLOR].size(), count, scene.resource_path + " has painted shading")
+		_equal(arrays[Mesh.ARRAY_TEX_UV].size(), count, scene.resource_path + " has seasonal and wind data")
+		if scene in [Foliage.CROWN_MODEL, Foliage.SILVER_MODEL, Foliage.SHRUB_MODEL, Foliage.HEDGE_MODEL]:
+			var paint_uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+			_equal(paint_uv.size(), count, scene.resource_path + " maps the brushwork over the leaves")
+			var bounds := Rect2()
+			for uv in paint_uv:
+				bounds = bounds.expand(uv)
+			_check(bounds.size.x > 0.9 and bounds.size.y > 0.9, "brushwork spans the blade")
+	for place in Place.all():
+		var scenery := Foliage.new()
+		scenery.build(place.map())
+		var bodies := scenery.find_children("*", "StaticBody3D", true, false)
+		_check(bodies.size() >= place.land["trees"].size(), "trees keep their collision bodies")
+		var groups := scenery.find_children("*", "MultiMeshInstance3D", true, false)
+		var seasonal := false
+		for group: MultiMeshInstance3D in groups:
+			var material := group.material_override as ShaderMaterial
+			if material and material.shader == Foliage.FOLIAGE_SHADER:
+				seasonal = true
+		_check(seasonal, "foliage uses the seasonal shader")
+		scenery.free()
 
 
 func _test_tools() -> void:

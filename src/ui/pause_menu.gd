@@ -107,7 +107,7 @@ func _add_switch(text: String, setting: String, switch: CheckButton) -> void:
 func open() -> void:
 	visible = true
 	_panel.visible = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_refresh_friends()
 	_list_keys()
 	_back_button.grab_focus()

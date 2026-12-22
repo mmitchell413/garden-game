@@ -17,8 +17,8 @@ const OUTLINES: Dictionary[String, Array] = {
 	"toothed": [0.1, 0.72, 0.62, 1.0, 0.76, 0.84, 0.5, 0.5, 0.2, 0.0],
 	"lobed": [0.12, 0.5, 0.36, 0.86, 0.5, 1.0, 0.7, 0.75, 0.2],
 	"spoon": [0.14, 0.2, 0.36, 0.8, 1.0, 0.9, 0.35],
-	"petal": [0.35, 0.8, 1.0, 0.92, 0.45],
-	"ray": [0.55, 1.0, 1.0, 0.45],
+	"petal": [0.26, 0.59, 0.86, 1.0, 0.97, 0.77, 0.34],
+	"ray": [0.33, 0.75, 0.94, 1.0, 0.82, 0.28],
 	"pointed": [0.3, 0.8, 1.0, 0.6, 0.0],
 }
 const GREEN := Color("6f9a52")
@@ -33,6 +33,8 @@ const FRUIT_FROM := 0.4
 
 static var _looks: Dictionary[String, Dictionary] = {}
 
+var _species_id: String
+var _produce: PackedScene
 var _mesh: PlantMesh
 var _rng: RandomNumberGenerator
 var _data: Dictionary
@@ -63,8 +65,13 @@ static func full_size(species_id: String) -> Vector2:
 func draw(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String, size: float, reach: float, fruit: float, is_bare: bool) -> void:
 	_mesh = mesh
 	_rng = rng
+	_species_id = species_id
 	_data = look_for(species_id)
 	_leaf = _data.get("leaf", {})
+	if _data["shape"] != "cactus":
+		_mesh.foliage(species_id, size)
+	if _data.has("fruit") or _data.has("root") or _data.has("heart") or _data.has("sprouts"):
+		_produce = PlantMesh.crop_scene(species_id)
 	_color = Color(_leaf.get("color", "6f9a52"))
 	_stem_color = Color(_data.get("stem", _color.lightened(0.12).to_html(false)))
 	_size = size
@@ -119,9 +126,9 @@ func _add_leaf(at: Vector3, heading: float, rise: float, fall: float, length: fl
 	var form: String = _leaf.get("form", "oval")
 	var width: float = length * _leaf.get("width", 0.5)
 	var color := _shade(tone)
-	var options := {"flop": flop, "ruffle": _leaf.get("ruffle", 0.0) * length, "cup": _leaf.get("cup", 0.12)}
+	var vein := color.lightened(0.14)
 	if _leaf.has("vein"):
-		options["vein"] = color.lerp(Color(_leaf["vein"]), VEIN_SHARE)
+		vein = color.lerp(Color(_leaf["vein"]), VEIN_SHARE)
 	match form:
 		"feather":
 			_add_feather(at, heading, rise, fall, length, width, flop, color)
@@ -130,12 +137,9 @@ func _add_leaf(at: Vector3, heading: float, rise: float, fall: float, length: fl
 			for i in lobes:
 				var turn := lerpf(-1.35, 1.35, float(i) / (lobes - 1))
 				var share := 1.0 - 0.3 * absf(turn) / 1.35
-				_mesh.leaf(at, heading + turn, rise, fall, length * share, width, _outline("lance"), color, options)
-		"tube":
-			var tip := at + _out(heading, rise) * length * 0.6
-			_mesh.stem([at, tip, tip + _out(heading, fall) * length * 0.4], width * 0.5, 0.005, color, flop + length * 0.3, 0.3, PlantMesh.LEAFY, 5)
+				_mesh.blade(at, heading + turn, rise, fall, length * share, width, color, flop, vein)
 		"trap":
-			_mesh.leaf(at, heading, rise, fall, length * 0.65, width * 0.5, _outline("spoon"), color, options)
+			_mesh.blade(at, heading, rise, fall, length * 0.65, width * 0.5, color, flop, vein)
 			var jaw := at + _out(heading, (rise + fall) / 2.0) * length * 0.6
 			var side := Vector3(-sin(heading), 0.0, cos(heading))
 			for way: float in [-1.0, 1.0]:
@@ -145,7 +149,7 @@ func _add_leaf(at: Vector3, heading: float, rise: float, fall: float, length: fl
 					var root := jaw + _out(heading, 0.5) * length * (0.1 + tooth * 0.08) + side * way * length * 0.13
 					_mesh.stem([root, root + Vector3.UP * length * 0.14 + side * way * 0.02], 0.008, 0.002, Color("b9cf7a"), 0.05, 0.2, 1.0, 3)
 		_:
-			_mesh.leaf(at, heading, rise, fall, length, width, _outline(form), color, options)
+			_mesh.blade(at, heading, rise, fall, length, width, color, flop, vein)
 
 
 ## Leaflets in pairs along a stalk, and one at the tip.
@@ -160,9 +164,8 @@ func _add_feather(at: Vector3, heading: float, rise: float, fall: float, length:
 	for i in range(1 + bare, pairs + 2):
 		var taper := 1.0 - 0.45 * absf(float(i) / (pairs + 1) - 0.45)
 		for side: float in [-1.0, 1.0]:
-			_mesh.leaf(points[i], heading + side * 1.0, 0.25, -0.3, width * taper, width * taper * slim,
-				_outline(_leaf.get("leaflet", "oval")), color, {"flop": flop + length * 0.6 * i / pairs})
-	_mesh.leaf(points[pairs + 1], heading, fall, fall - 0.4, width, width * slim, _outline(_leaf.get("leaflet", "oval")), color, {"flop": flop + length * 0.6})
+			_mesh.blade(points[i], heading + side * 1.0, 0.25, -0.3, width * taper, width * taper * slim, color, flop + length * 0.6 * i / pairs)
+	_mesh.blade(points[pairs + 1], heading, fall, fall - 0.4, width, width * slim, color, flop + length * 0.6)
 
 
 ## A leaf held out on a stalk of its own.
@@ -182,7 +185,8 @@ func _add_petals(at: Vector3, axis: Vector3, count: int, length: float, width: f
 		var radial := across.rotated(axis, turn + TAU * i / count)
 		var along := (radial * cos(tilt) + axis * sin(tilt)).normalized()
 		var face := (axis * cos(tilt) - radial * sin(tilt)).normalized()
-		_mesh.petal(at, along, face, length, width, _outline(form), color, bend, {"tip": tip})
+		var reach := length * (1.0 + 0.045 * sin(2.4 * i + turn))
+		_mesh.petal(at, along, face, reach, width, _outline(form), color, bend, {"tip": tip})
 
 
 ## "open" runs from a tight bud (0) to full bloom (1).
@@ -195,7 +199,8 @@ func _add_bloom(at: Vector3, axis: Vector3, open: float, scale := 1.0) -> void:
 	var form: String = bloom["form"]
 	var is_long := form in ["spike", "tassel", "umbel", "globe"]
 	if open < 0.25 and not is_long:
-		_mesh.ball(at, size * 0.24, _stem_color.lerp(color, open), Vector3(0.8, 1.3, 0.8), 0.1, 0.25, color, 5, 7)
+		_mesh.crop_part(PlantMesh.BUD, at + axis * size * 0.19, size * 0.28, color, 0.1, 0.25, PlantMesh.PETAL,
+			Basis(Quaternion(Vector3.UP, axis)) * Basis.from_scale(Vector3(0.9, 1.45, 0.9)), _stem_color)
 		return
 	var spread := smoothstep(0.2, 1.0, open)
 	match form:
@@ -203,11 +208,11 @@ func _add_bloom(at: Vector3, axis: Vector3, open: float, scale := 1.0) -> void:
 			var droop: float = bloom.get("droop", 0.0)
 			var petals: int = bloom.get("petals", 12)
 			for ring: int in bloom.get("rings", 1):
-				_add_petals(at + axis * 0.02 * ring, axis, petals, size * (1.0 - ring * 0.18), size * 4.2 / petals,
+				_add_petals(at + axis * 0.02 * ring, axis, petals, size * (1.0 - ring * 0.18), size * 5.25 / petals,
 					lerpf(1.3, 0.1 + ring * 0.3 - droop, spread), 0.25, color.darkened(ring * 0.05), "ray", ring * 0.3)
 			var disc: float = size * bloom.get("disc", 0.32)
-			_mesh.ball(at + axis * disc * 0.2, disc, center, Vector3.ONE * 0.6 + axis.abs() * bloom.get("cone", 0.0) + (Vector3.ONE - axis.abs()) * 0.4,
-				0.1, 0.3, center.darkened(0.12), 5, 10)
+			_mesh.crop_part(PlantMesh.DISC, at + axis * disc * 0.18, disc, center, 0.1, 0.3, PlantMesh.PETAL,
+				Basis(Quaternion(Vector3.UP, axis)) * Basis.from_scale(Vector3(1, 1.0 + bloom.get("cone", 0.0), 1)))
 		"double":
 			for ring in 5:
 				var count := 11 - ring * 2
@@ -331,70 +336,53 @@ func _add_fruit(at: Vector3, ripe: float, heading := 0.0) -> void:
 		center = Vector3(at.x, high * 0.85, at.z)
 	elif fruit.get("is_upright", false):
 		center = at + Vector3.UP * high
-	match fruit.get("form", "ball"):
-		"ball":
-			_mesh.ball(center, wide, color, stretch, 0.12, 0.2, tip, 7, 11)
-			if fruit.get("sepals", false):
-				_add_petals(center + Vector3.UP * high * 0.94, Vector3.UP, 5, wide * 0.8, wide * 0.4, -0.35, 0.4, _color, "pointed")
-		"cone":
-			# Broad shoulders and a point, as on strawberries.
-			_mesh.ball(center + Vector3.UP * high * 0.3, wide, color, Vector3(1.0, high * 0.75 / wide, 1.0), 0.12, 0.25, color, 6, 9)
-			_mesh.ball(center - Vector3.UP * high * 0.25, wide * 0.66, color, Vector3(1.0, high * 1.1 / wide, 1.0), 0.12, 0.25, color, 5, 9)
-			_add_petals(center + Vector3.UP * high, Vector3.UP, 6, wide * 0.8, wide * 0.35, 0.1, 0.5, _color, "pointed")
-		"ribbed":
-			for i in 8:
-				var out := _out(TAU * i / 8.0) * wide * 0.42
-				_mesh.ball(center + out, wide * 0.6, color.darkened(0.05 * (i % 2)), Vector3(1.0, high / wide / 0.6, 1.0), 0.0, 0.0, color, 7, 8)
-			_mesh.stem([center + Vector3.UP * high * 0.9, center + Vector3(0.05, high * 1.25, 0.03)], 0.07 * grown, 0.05 * grown, Color("7f8a4a"), 0.0, 0.0, 0.0)
+	var shape := Basis.from_scale(stretch)
+	match fruit["form"]:
+		"ball", "cone", "pear", "ribbed", "striped":
+			var grounded: bool = fruit.get("is_grounded", false)
+			var flop := 0.0 if grounded else 0.12
+			var sway := 0.0 if grounded else 0.2
+			_mesh.crop_part(_produce, center, wide, color, flop, sway, PlantMesh.RIGID, shape, tip)
+			var shoulder := center + Vector3.UP * high * 0.9
+			if fruit["form"] == "cone" or fruit.get("sepals", false) or _species_id in ["bell_pepper", "hot_chili"]:
+				_add_petals(shoulder, Vector3.UP, 6, wide * 0.86, wide * 0.4, 0.06, 0.48, _color, "pointed")
+			if fruit["form"] == "ribbed" or grounded:
+				_mesh.stem([shoulder - Vector3.UP * high * 0.2, shoulder, shoulder + Vector3(0.06, high * 0.33, 0.03)],
+					wide * 0.16, wide * 0.08, Color("7f8a4a"), flop, sway, PlantMesh.RIGID)
 		"lying":
-			# On its side, pointing out from the plant.
-			var out := _out(heading)
 			var foot := Vector3(at.x, wide, at.z)
-			_mesh.stem([foot - out * high * 0.98, foot - out * high * 0.8, foot, foot + out * high * 0.8, foot + out * high * 0.98], wide, wide, color, 0.0, 0.0, 0.0, 9)
-			for end: float in [-0.95, 0.95]:
-				_mesh.ball(foot + out * high * end, wide, color, Vector3.ONE, 0.0, 0.0, color, 5, 9)
-		"striped":
-			_mesh.ball(center, wide, color, stretch, 0.0, 0.0, color, 9, 14)
-			for i in 9:
-				var line := PackedVector3Array()
-				for step in 9:
-					var tilt := lerpf(0.15, PI - 0.15, step / 8.0)
-					line.append(center + Vector3(sin(tilt) * cos(TAU * i / 9.0) * wide, cos(tilt) * high, sin(tilt) * sin(TAU * i / 9.0) * wide) * 0.99)
-				_mesh.stem(line, wide * 0.07, wide * 0.07, tip, 0.0, 0.0, 0.0, 4)
-		"pear":
-			_mesh.ball(center - Vector3.UP * high * 0.4, wide, color, Vector3(1.0, 0.95, 1.0), 0.1, 0.1, color, 7, 11)
-			_mesh.ball(center + Vector3.UP * high * 0.25, wide * 0.62, color, Vector3(1.0, high * 1.1 / wide, 1.0), 0.1, 0.1, color, 7, 9)
+			_mesh.crop_part(_produce, foot, wide, color, 0, 0, PlantMesh.RIGID, Basis(Quaternion(Vector3.UP, _out(heading))) * shape)
 		"bunch":
 			for i in 16:
 				var level := i / 16.0
 				var ring := wide * (1.0 - level * 0.75)
 				var spot := at + _out(i * GOLDEN_TURN) * ring * 0.75 - Vector3.UP * high * (0.2 + level * 1.7)
-				_mesh.ball(spot, wide * 0.36, _shade(color), Vector3.ONE, 0.15, 0.25, color, 4, 7)
+				_mesh.crop_part(_produce, spot, wide * 0.36, _shade(color), 0.15, 0.25)
 		"cluster":
 			for i: int in fruit.get("many", 6):
-				_mesh.ball(at + _out(i * GOLDEN_TURN) * wide * 1.1 - Vector3.UP * high * (0.6 + 0.35 * (i % 3)), wide, _shade(color), stretch, 0.12, 0.25, tip, 5, 8)
+				var spot := at + _out(i * GOLDEN_TURN) * wide * 1.1 - Vector3.UP * high * (0.6 + 0.35 * (i % 3))
+				_mesh.crop_part(_produce, spot, wide, _shade(color), 0.12, 0.25, PlantMesh.RIGID, shape, tip)
 		"hand":
 			# Rows of bananas around a stalk, curving upwards.
 			_mesh.stem([at, at - Vector3.UP * high * 2.0], 0.06, 0.04, _stem_color, 0.0, 0.1, 0.0)
 			for row in 3:
 				for i in 8:
-					var out := _out(TAU * (i + row * 0.5) / 8.0)
+					var angle := TAU * (i + row * 0.5) / 8.0
 					var root := at - Vector3.UP * high * (0.35 + row * 0.6)
-					_mesh.stem([root, root + out * wide * 0.55 - Vector3.UP * wide * 0.08, root + out * wide * 0.9 + Vector3.UP * wide * 0.25, root + out * wide + Vector3.UP * wide * 0.6],
-						0.085 * grown, 0.04 * grown, color, 0.0, 0.05, 0.0, 6)
+					_mesh.crop_part(_produce, root, wide, color, 0, 0.05, PlantMesh.RIGID, Basis(Vector3.UP, -angle))
 			_mesh.ball(at - Vector3.UP * high * 2.2, 0.16, Color("7a3550"), Vector3(0.8, 1.6, 0.8), 0.0, 0.1)
 		"ear":
 			var lean := _out(heading, 1.15)
 			var ear := at + lean * high
-			_mesh.stem([at, at + lean * high * 0.6, at + lean * high * 1.9], wide * 0.75, wide * 0.55, color, 0.0, 0.1, 0.0, 9)
+			_mesh.crop_part(_produce, ear, wide, color, 0, 0.1, PlantMesh.RIGID, Basis(Quaternion(Vector3.UP, lean)) * shape)
 			for i in 4:
 				_mesh.petal(at, lean.rotated(Vector3.UP, 0.0), _out(heading + TAU * i / 4.0), high * lerpf(1.9, 1.45, float(_fruit >= 1.0)), wide * 2.4, _outline("strap"), _color.lightened(0.12), 0.18, {"healthy": 1.0})
 			for i in 6:
 				_mesh.stem([ear + lean * high * 0.85, ear + lean * high * 1.2 + _out(i * GOLDEN_TURN, -0.5) * wide], 0.012, 0.006, tip, 0.1, 0.4, 0.0, 3)
 		"cactus_fruit":
-			_mesh.ball(center, wide, color, stretch, 0.0, 0.1, color, 7, 10)
+			_mesh.crop_part(_produce, center, wide, color, 0, 0.1, PlantMesh.RIGID, shape)
 			for i in 9:
-				_add_petals(center + Vector3.UP * high * (0.7 - 0.16 * i), Vector3.UP, 1, wide * 0.9, wide * 0.4, 0.6, 0.6, color, "pointed", i * GOLDEN_TURN, Color("8fb85a"))
+				_add_petals(center + _out(i * GOLDEN_TURN) * wide * 0.7 + Vector3.UP * high * (0.7 - 0.16 * i), Vector3.UP, 1, wide * 0.9, wide * 0.4, 0.6, 0.6, color, "pointed", i * GOLDEN_TURN, Color("8fb85a"))
 
 
 ## --- Shapes ---
@@ -406,8 +394,8 @@ func _rosette() -> void:
 		var root: Dictionary = _data["root"]
 		var fat: float = root["size"] * smoothstep(0.3, 1.0, _size)
 		if fat > 0.02:
-			_mesh.ball(Vector3(0.0, fat * 0.4, 0.0), fat, Color(root["color"]), Vector3(1.0, root.get("tall", 0.95), 1.0), 0.0, 0.0,
-				Color(root.get("tip", root["color"])), 7, 12)
+			_mesh.crop_part(_produce, Vector3.UP * fat * 0.4, fat, Color(root["color"]), 0, 0, PlantMesh.RIGID,
+				Basis.from_scale(Vector3(1, root.get("tall", 0.95), 1)), Color(root.get("tip", root["color"])))
 			crown.y = fat * (0.4 + 0.85 * root.get("tall", 0.95))
 	var trunk: float = _data.get("trunk", 0.0) * _reach
 	if trunk > 0.0:
@@ -465,15 +453,12 @@ func _add_heart(crown: Vector3) -> void:
 	var color := Color(heart["color"])
 	match heart["form"]:
 		"ball":
-			_mesh.ball(crown + Vector3.UP * fat * 0.85, fat, color, Vector3(1.0, 0.92, 1.0), 0.0, 0.0, color, 8, 14)
+			_mesh.crop_part(_produce, crown + Vector3.UP * fat * 0.85, fat, color)
 			for i in 6:
 				var heading := i * GOLDEN_TURN
 				_mesh.leaf(crown + _out(heading) * fat * 0.75, heading, 1.75, 2.6, fat * 1.9, fat * 1.8, _outline("round"), color.lightened(0.05 * (i % 3)), {"cup": 0.35, "sway": 0.0, "vein": color.lightened(0.3)})
 		"curd":
-			for i in 22:
-				var up := 1.0 - 0.95 * (i + 0.5) / 22.0
-				var out := Vector3(cos(i * GOLDEN_TURN) * sqrt(1.0 - up * up), up * 0.75, sin(i * GOLDEN_TURN) * sqrt(1.0 - up * up))
-				_mesh.ball(crown + Vector3.UP * fat * 0.35 + out * fat * 0.8, fat * 0.33, _shade(color), Vector3.ONE, 0.0, 0.05, color, 4, 7)
+			_mesh.crop_part(_produce, crown + Vector3.UP * fat * 0.35, fat, color, 0, 0.05)
 		"pineapple":
 			if _fruit < 0.0:
 				return
@@ -482,11 +467,8 @@ func _add_heart(crown: Vector3) -> void:
 			var base := crown + Vector3.UP * 0.7 * _reach
 			var ripe := Color("8fa05a").lerp(color, smoothstep(0.7, 1.0, _fruit))
 			_mesh.stem([crown, base], 0.09, 0.09, _stem_color)
-			_mesh.ball(base + Vector3.UP * tall, fat * grown, ripe.darkened(0.12), Vector3(1.0, 1.5, 1.0), 0.0, 0.0, ripe, 8, 12)
-			for i in 40:
-				var level := (i + 0.5) / 40.0
-				var out := sqrt(maxf(1.0 - pow(level * 2.0 - 1.0, 2.0), 0.05)) * fat * grown
-				_mesh.ball(base + Vector3.UP * tall * 2.0 * level + _out(i * GOLDEN_TURN) * out * 0.96, fat * 0.15 * grown, ripe, Vector3.ONE, 0.0, 0.0, ripe, 3, 5)
+			_mesh.crop_part(_produce, base + Vector3.UP * tall, fat * grown, ripe, 0, 0, PlantMesh.RIGID,
+				Basis.from_scale(Vector3(1, 1.5, 1)))
 			for i in 14:
 				_mesh.leaf(base + Vector3.UP * tall * 1.95, i * GOLDEN_TURN, lerpf(0.7, 1.5, i / 14.0), lerpf(0.0, 1.2, i / 14.0), fat * 1.5 * grown, fat * 0.3, _outline("strap"), _color)
 
@@ -498,7 +480,8 @@ func _blades() -> void:
 		var root: Dictionary = _data["root"]
 		var fat: float = root["size"] * smoothstep(0.4, 1.0, _size)
 		if fat > 0.02:
-			_mesh.ball(Vector3(0.0, fat * 0.45, 0.0), fat, Color(root["color"]), Vector3(1.0, root.get("tall", 0.9), 1.0), 0.0, 0.0, Color(root.get("tip", root["color"])), 7, 12)
+			_mesh.crop_part(_produce, Vector3.UP * fat * 0.45, fat, Color(root["color"]), 0, 0, PlantMesh.RIGID,
+				Basis.from_scale(Vector3(1, root.get("tall", 0.9), 1)), Color(root.get("tip", root["color"])))
 			crown.y = fat * 0.9
 	if _data.has("shaft"):
 		var shaft: Dictionary = _data["shaft"]
@@ -591,7 +574,7 @@ func _stalk() -> void:
 			var swell := smoothstep(0.5, 1.0, _size)
 			for bud in 46:
 				var spot := base.lerp(top, lerpf(0.12, 0.8, bud / 46.0)) + _out(bud * GOLDEN_TURN) * (thick + 0.06)
-				_mesh.ball(spot, 0.13 * swell * lerpf(1.1, 0.7, bud / 46.0), Color(_data["sprouts"]), Vector3.ONE, 0.0, 0.05, Color(_data["sprouts"]).lightened(0.15), 4, 7)
+				_mesh.crop_part(_produce, spot, 0.13 * swell * lerpf(1.1, 0.7, bud / 46.0), Color(_data["sprouts"]), 0, 0.05)
 		if _has_fruit():
 			for spot: int in _data["fruit"]["count"]:
 				var along := lerpf(_data["fruit"].get("from", 0.4), _data["fruit"].get("to", 0.75), (spot + 0.5) / _data["fruit"]["count"])
@@ -755,7 +738,7 @@ func _lotus() -> void:
 		var tone := _shade(_color)
 		for wedge in 9:
 			var heading := TAU * wedge / 9.0
-			_mesh.leaf(at + Vector3.UP * tall, heading, 0.05, 0.35, wide, wide * 0.76, [0.05, 0.4, 0.75, 1.0, 0.92] as Array[float], tone, {"cup": 0.0, "flop": 0.1, "sway": 0.12})
+			_mesh.blade(at + Vector3.UP * tall, heading, 0.05, 0.35, wide, wide * 0.76, tone, 0.1, tone.lightened(0.15), 0.12)
 	if _fruit < 0.0:
 		return
 	for i in 3:

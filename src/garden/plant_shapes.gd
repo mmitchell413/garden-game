@@ -102,6 +102,8 @@ static func _reach(size: float) -> float:
 
 func _build(species: Species, size: float, fruit: float, is_bare: bool) -> ArrayMesh:
 	var reach := _reach(size)
+	if species.id in ["lettuce", "pea", "marigold"]:
+		_mesh.foliage(species.id, size)
 	match species.id:
 		"radish":
 			_radish(size, reach)
@@ -160,9 +162,8 @@ func _lettuce(size: float, reach: float) -> void:
 		var rise := lerpf(0.92, 1.56, inner)
 		var base := Vector3(cos(heading), 0.0, sin(heading)) * 0.05 * reach + Vector3(0.0, 0.02 + inner * 0.05 * reach, 0.0)
 		var color := LETTUCE_LEAF.darkened(0.23 * (1.0 - inner)).lightened(0.14 * inner)
-		_mesh.leaf(base, heading, rise, lerpf(-0.13, 1.27, inner), length, length * 0.82,
-			[0.18, 0.25, 0.36, 0.48, 0.58, 0.64, 0.79, 0.74, 0.89, 0.85, 1.0, 0.92, 0.98, 0.84, 0.86, 0.62, 0.36], color,
-			{"ruffle": 0.042 * reach, "cup": 0.40, "vein": color.lightened(0.19), "sway": 0.15})
+		_mesh.blade(base, heading, rise, lerpf(-0.14, 1.48, inner), length, length * 0.86,
+			color, 0.0, color.lightened(0.24), 0.15)
 
 
 func _pea(size: float, reach: float, fruit: float) -> void:
@@ -190,8 +191,8 @@ func _pea_node(at: Vector3, heading: float, scale: float, fruit: float, index: i
 	for pair in 2:
 		var spot := at + stalk_out * reach * (0.35 + 0.5 * pair)
 		for side: float in [-1.0, 1.0]:
-			_mesh.leaf(spot, heading + side * 1.1, 0.35, -0.3, length, length * 0.62, [0.2, 0.8, 1.0, 0.85, 0.45, 0.0],
-				PEA_LEAF.lightened(_rng.randf() * 0.08), {"flop": reach * 0.5})
+			_mesh.blade(spot, heading + side * 1.1, 0.35, -0.3, length, length * 0.72,
+				PEA_LEAF.lightened(_rng.randf() * 0.08), reach * 0.5)
 	var curl := PackedVector3Array()
 	for i in 9:
 		var turn := i * 0.9
@@ -209,7 +210,9 @@ func _pea_node(at: Vector3, heading: float, scale: float, fruit: float, index: i
 		return
 	var ripe := inverse_lerp(0.45, 1.0, fruit)
 	var pod := lerpf(0.14, 0.4, ripe)
-	_mesh.ball(hang - Vector3(0.0, pod * 0.5, 0.0), pod * 0.5, Color("8dba55"), Vector3(0.2 + ripe * 0.06, 1.0, 0.3 + ripe * 0.04), 0.1, 0.3)
+	var radius := pod * (0.13 + ripe * 0.06)
+	_mesh.crop_part(PlantMesh.crop_scene("pea"), hang - Vector3.UP * pod * 0.5, radius,
+		Color("99bf51"), 0.1, 0.2, PlantMesh.RIGID, Basis(Vector3.UP, heading) * Basis.from_scale(Vector3(1, pod * 0.5 / radius, 0.74)))
 
 
 func _tomato(size: float, reach: float, fruit: float) -> void:
@@ -312,15 +315,16 @@ func _marigold_leaf(base: Vector3, heading: float, length: float) -> void:
 	_mesh.stem([base, base + direction * length], 0.01, 0.006, MARIGOLD_LEAF, length * 0.6, 0.3, PlantMesh.LEAFY, 4)
 	for i in 4:
 		for side: float in [-1.0, 1.0]:
-			_mesh.leaf(base + direction * length * (0.25 + i * 0.22), heading + side * 0.95, 0.3, -0.3, length * 0.42, length * 0.13,
-				[0.5, 1.0, 0.8, 0.0], MARIGOLD_LEAF, {"flop": length * 0.5})
+			_mesh.blade(base + direction * length * (0.25 + i * 0.22), heading + side * 0.95, 0.3, -0.3,
+				length * 0.42, length * 0.16, MARIGOLD_LEAF, length * 0.5)
 
 
 func _marigold_bloom(at: Vector3, radius: float, ripe: float) -> void:
-	_mesh.ball(at + Vector3(0.0, 0.05, 0.0), 0.075, MARIGOLD_LEAF.lightened(0.08), Vector3(0.9, 1.3, 0.9), 0.1, 0.25)
+	_mesh.crop_part(PlantMesh.BUD, at + Vector3.UP * 0.05, 0.08, MARIGOLD_LEAF.lightened(0.08),
+		0.1, 0.25, PlantMesh.PETAL, Basis.from_scale(Vector3(1, 1.4, 1)))
 	if ripe < 0.3:
 		return
-	var open := smoothstep(0.3, 1.0, ripe)
+	var open := lerpf(0.27, 1.0, smoothstep(0.3, 1.0, ripe))
 	var orange := Color("ec9a2e")
 	for ring in 4:
 		var count := 11 - ring * 2
@@ -329,4 +333,4 @@ func _marigold_bloom(at: Vector3, radius: float, ripe: float) -> void:
 			var heading := TAU * (i + ring * 0.5) / count
 			var rise := lerpf(1.4, 0.15 + ring * 0.36, open)
 			_mesh.leaf(at + Vector3(0.0, 0.12 + ring * 0.02, 0.0), heading, rise, rise - 0.5, length, length * 0.62,
-				[0.4, 0.9, 1.0, 0.6], orange.lerp(Color("d9702a"), 0.25 * ring), {"healthy": 0.0, "flop": 0.1, "ruffle": 0.012, "vein": orange, "sway": 0.25})
+				[0.26, 0.62, 0.86, 1.0, 0.95, 0.7, 0.25], orange.lerp(Color("d9702a"), 0.25 * ring), {"healthy": PlantMesh.PETAL, "flop": 0.1, "ruffle": 0.007 * open, "vein": orange, "sway": 0.25})

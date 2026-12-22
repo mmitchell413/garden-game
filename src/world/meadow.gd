@@ -2,6 +2,8 @@ class_name Meadow
 extends Node3D
 ## Grass and wildflowers, drawn in square patches so distant or hidden ones cost nothing.
 
+const TUFT := preload("res://assets/models/scenery/tuft.glb")
+const DAISY := preload("res://assets/models/scenery/daisy.glb")
 const GRASS_SHADER := preload("res://shaders/grass.gdshader")
 const FLOWER_SHADER := preload("res://shaders/flower.gdshader")
 const PATCH := 8.0
@@ -22,12 +24,10 @@ func build(map: MapData) -> void:
 	_map = map
 	_grass_material.shader = GRASS_SHADER
 	_grass_material.set_shader_parameter("fade_distance", DRAW_DISTANCE)
-	var tuft := _make_tuft()
-	tuft.surface_set_material(0, _grass_material)
+	var tuft := GardenKit.mesh(TUFT)
+	var flower := GardenKit.mesh(DAISY)
 	var flower_material := ShaderMaterial.new()
 	flower_material.shader = FLOWER_SHADER
-	var flower := _make_flower()
-	flower.surface_set_material(0, flower_material)
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -36,7 +36,7 @@ func build(map: MapData) -> void:
 		for ix in steps:
 			var corner := Vector2(ix, iz) * PATCH - Vector2.ONE * _map.edge
 			_add_grass(map, corner, tuft, rng)
-			_add_flowers(map, corner, flower, rng)
+			_add_flowers(map, corner, flower, flower_material, rng)
 	set_density(Settings.grass_density)
 
 
@@ -75,12 +75,12 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, rng: RandomNumberGene
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(spread, height, spread))
 		transforms.append(Transform3D(basis, map.on_ground(point) - Vector3(0.0, 0.02, 0.0)))
 		extras.append(Color(1.0 if is_lawn else 0.0, rng.randf(), 0.0))
-	var patch := _add_patch(mesh, transforms, extras)
+	var patch := _add_patch(mesh, transforms, extras, _grass_material)
 	if patch:
 		_patches.append(patch)
 
 
-func _add_flowers(map: MapData, corner: Vector2, mesh: Mesh, rng: RandomNumberGenerator) -> void:
+func _add_flowers(map: MapData, corner: Vector2, mesh: Mesh, material: Material, rng: RandomNumberGenerator) -> void:
 	var transforms: Array[Transform3D] = []
 	var extras: Array[Color] = []
 	for i in roundi(PATCH * PATCH * FLOWERS):
@@ -97,7 +97,7 @@ func _add_flowers(map: MapData, corner: Vector2, mesh: Mesh, rng: RandomNumberGe
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size)
 			transforms.append(Transform3D(basis, map.on_ground(point)))
 			extras.append(color)
-	_add_patch(mesh, transforms, extras)
+	_add_patch(mesh, transforms, extras, material)
 
 
 func _can_grow(point: Vector2, path_gap: float) -> bool:
@@ -109,7 +109,7 @@ func _can_grow(point: Vector2, path_gap: float) -> bool:
 		and point.distance_to(_map.cottage) > MapData.COTTAGE_RADIUS - 0.4)
 
 
-func _add_patch(mesh: Mesh, transforms: Array[Transform3D], extras: Array[Color]) -> MultiMeshInstance3D:
+func _add_patch(mesh: Mesh, transforms: Array[Transform3D], extras: Array[Color], material: Material) -> MultiMeshInstance3D:
 	if transforms.is_empty():
 		return null
 	var multimesh := MultiMesh.new()
@@ -129,67 +129,9 @@ func _add_patch(mesh: Mesh, transforms: Array[Transform3D], extras: Array[Color]
 		multimesh.set_instance_custom_data(i, extras[i])
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = multimesh
+	instance.material_override = material
 	instance.position = center
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	instance.visibility_range_end = DRAW_DISTANCE + PATCH
 	add_child(instance)
 	return instance
-
-
-## Five curved blades fanned around a point, one unit tall.
-func _make_tuft() -> ArrayMesh:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for blade in 5:
-		var angle := TAU * blade / 5.0 + 0.4 * (blade % 2)
-		var out := Vector3(cos(angle), 0.0, sin(angle))
-		var side := Vector3(-out.z, 0.0, out.x) * 0.028
-		var root := out * 0.048
-		var middle := out * 0.087 + Vector3.UP * (0.65 - 0.08 * (blade % 3))
-		var tip := out * (0.158 + 0.025 * (blade % 3)) + Vector3.UP * (1.0 - 0.13 * (blade % 3))
-		var corners: Array[Vector3] = [
-			root - side, root + side, middle - side * 0.69,
-			root + side, middle + side * 0.69, middle - side * 0.69,
-			middle - side * 0.69, middle + side * 0.69, tip,
-		]
-		for corner in corners:
-			surface.set_normal(Vector3.UP)
-			surface.set_uv(Vector2(0.0, corner.y))
-			surface.add_vertex(corner)
-	surface.index()
-	return surface.commit()
-
-
-## A stem with a leaf and a small open flower. UV.x is 1 on petals.
-func _make_flower() -> ArrayMesh:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var green := Color("5d8f3a")
-	var yellow := Color("f2b632")
-	var head := Vector3(0.0, 0.5, 0.0)
-	for turn: Vector3 in [Vector3(0.018, 0.0, 0.0), Vector3(0.0, 0.0, 0.018)]:
-		_flower_triangle(surface, -turn, turn, head, green, 0.0)
-	_flower_triangle(surface, Vector3.ZERO, Vector3(0.14, 0.16, 0.03), Vector3(0.05, 0.22, -0.02), green, 0.0)
-	const PETALS := 7
-	for i in PETALS:
-		var left := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i - 0.42) / PETALS)
-		var middle := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / PETALS)
-		var right := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + 0.42) / PETALS)
-		var lift := Vector3(0.0, 0.03, 0.0)
-		_flower_triangle(surface, head, head + left * 0.085 + lift, head + middle * 0.12 + lift, Color.WHITE, 1.0)
-		_flower_triangle(surface, head, head + middle * 0.12 + lift, head + right * 0.085 + lift, Color.WHITE, 1.0)
-	const CENTER_SIDES := 6
-	for i in CENTER_SIDES:
-		var from := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / CENTER_SIDES) * 0.04
-		var to := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + 1) / CENTER_SIDES) * 0.04
-		var raised := head + Vector3(0.0, 0.03, 0.0)
-		_flower_triangle(surface, head + Vector3(0.0, 0.05, 0.0), raised + from, raised + to, yellow, 0.0)
-	return surface.commit()
-
-
-func _flower_triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, color: Color, petal: float) -> void:
-	for corner: Vector3 in [a, b, c]:
-		surface.set_color(color)
-		surface.set_normal(Vector3.UP)
-		surface.set_uv(Vector2(petal, 0.0))
-		surface.add_vertex(corner)

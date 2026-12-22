@@ -157,6 +157,12 @@ func _test_screens_fill_window() -> void:
 	var window := get_viewport().get_visible_rect().size
 	for screen: Control in main.get_node("Screen").get_children():
 		_equal(screen.size, window, "%s fills the window" % screen.get_script().get_global_name())
+	var previous_mode := Input.mouse_mode
+	_check(Controls.simulate_mouse, "test runs default to a free desktop cursor")
+	main._capture_mouse()
+	_equal(Controls.mouse_mode, Input.MOUSE_MODE_CAPTURED, "playtests enable gameplay input")
+	_equal(Input.mouse_mode, previous_mode, "playtests leave the desktop cursor alone")
+	Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	main.queue_free()
 
 

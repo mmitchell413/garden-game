@@ -1,0 +1,54 @@
+shader_type spatial;
+render_mode cull_disabled;
+#include "noise.gdshaderinc"
+#include "season.gdshaderinc"
+
+varying vec3 local;
+
+void vertex() {
+	local = VERTEX;
+}
+
+void fragment() {
+	// Follow the fabric from the roof over the rolled front and down the valance.
+	vec2 cloth = vec2(local.x, local.z - local.y);
+	float wash = value_noise(cloth * 4.7) - 0.5;
+	float grain = value_noise(cloth * vec2(38.0, 19.0)) - 0.5;
+	float detail = 1.0 - smoothstep(0.002, 0.012, length(fwidth(cloth)));
+	float tooth = detail * (value_noise(cloth * 156.0) - 0.5);
+	vec3 base = COLOR.rgb * (0.965 + 0.13 * wash + 0.095 * grain + 0.072 * tooth);
+
+	// The binding follows an ellipse on the scallop and continues into the seam.
+	float x = abs(2.0 * UV.x - 1.0);
+	float border = 1.0 - length(vec2(0.97 * x, max(0.0, UV.y)));
+	float seam = (1.0 - x) * 2.55 + 0.038;
+	float edge = mix(seam, border, smoothstep(-0.38, 0.26, UV.y)) + 0.009 * grain + 0.006 * tooth;
+	float blur = 0.014 + min(0.035, fwidth(edge));
+	vec3 ochre = mix(vec3(0.66, 0.39, 0.13), vec3(0.98, 0.735, 0.32),
+		smoothstep(0.0, 0.067, edge));
+	ochre *= 1.0 + 0.12 * wash + 0.09 * grain;
+	float band = 1.0 - smoothstep(0.119 - blur, 0.119 + blur, edge);
+	base *= 0.86 + 0.14 * smoothstep(0.11, 0.21, edge);
+	base = mix(base, ochre, band);
+
+	// Short dashes run round the inside of the hem. Fade before they alias.
+	float arc = atan(max(0.001, UV.y), 0.97 * (2.0 * UV.x - 1.0));
+	float stitch = smoothstep(-0.24, 0.36, sin(arc * 36.0 + grain)) * smoothstep(0.01, 0.12, UV.y);
+	stitch *= (1.0 - smoothstep(0.005, 0.019, abs(border - 0.18))) * detail;
+	base = mix(base, vec3(1.0, 0.83, 0.52), 0.62 * stitch);
+	if (!FRONT_FACING) {
+		base *= vec3(0.71, 0.66, 0.68);
+	}
+	ALBEDO = mix(base * (1.0 - wet_ground * 0.12), SNOW,
+		snow_on(dot(NORMAL, VIEW_MATRIX[1].xyz), wash + 0.5));
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+}
+
+void light() {
+	float facing = dot(NORMAL, LIGHT);
+	float diffuse = 0.63 * smoothstep(-0.54, 0.59, facing) + 0.25 * smoothstep(0.1, 1.0, facing);
+	vec3 bounce = vec3(0.103, 0.095, 0.118) * (1.0 - diffuse);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (bounce * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION)
+		+ diffuse * ATTENUATION);
+}

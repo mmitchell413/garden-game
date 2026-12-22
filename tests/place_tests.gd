@@ -246,6 +246,67 @@ func _test_agreeing() -> void:
 	Session.leave()
 
 
+func _check_scenery(world: World, map: MapData) -> void:
+	var meadow := world._meadow
+	var grass := meadow._patches.front() as MultiMeshInstance3D
+	_equal(grass.multimesh.mesh, GardenKit.mesh(Meadow.TUFT), "lawn uses the modelled tuft")
+	_equal(grass.material_override, meadow._grass_material, "wind and build mask reach the patch")
+	meadow.set_density(0.0)
+	_equal(grass.multimesh.visible_instance_count, 0, "density can hide grass")
+	meadow.set_density(Settings.grass_density)
+	_equal(grass.multimesh.visible_instance_count, roundi(grass.multimesh.instance_count * Settings.grass_density),
+		"grass density restores the requested amount")
+	var bouncy := 0
+	var props: Array[Mesh] = []
+	for node in world._scenery.get_children():
+		if node.is_in_group(Gnome.BOUNCY):
+			bouncy += 1
+		if node is StaticBody3D:
+			for part in node.get_children():
+				if part is MeshInstance3D:
+					props.append(part.mesh)
+					if part.mesh == GardenKit.mesh(Scenery.BARREL):
+						var toward := map.spawn - MapData.point_of(map.land["barrel"])
+						_check(Vector2(part.basis.z.x, part.basis.z.z).dot(toward) > 0.0,
+							"the tap faces the clearing")
+	for scene in [Scenery.BARREL, Scenery.RAINWATER, Scenery.WHEELBARROW, Scenery.SOIL]:
+		_check(props.has(GardenKit.mesh(scene)), "garden corner includes " + scene.resource_path)
+	_equal(props.count(GardenKit.mesh(Scenery.STEM)), bouncy, "each mushroom retains its bounce body")
+	_equal(props.count(GardenKit.mesh(Scenery.BOULDER)), map.land["boulders"].size(), "all rocks retain their bodies")
+
+
+func _check_market_models(green: MarketGreen, map: MapData) -> void:
+	_equal(green._lamps.size(), map.stalls.size(), "each merchant has a light")
+	for id in map.stalls:
+		var stand := green._neighbors[id].get_parent() as StaticBody3D
+		var parts: Dictionary = MarketGreen.STALLS[id]
+		var meshes: Array[Mesh] = []
+		for child in stand.get_children():
+			if child is MeshInstance3D:
+				meshes.append(child.mesh)
+				if child.mesh == GardenKit.mesh(parts.canvas):
+					_equal((child.material_override as ShaderMaterial).shader, MarketGreen.CANVAS,
+						id + " uses the painted canvas material")
+					var arrays: Array = child.mesh.surface_get_arrays(0)
+					var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+					_equal(uv.size(), arrays[Mesh.ARRAY_VERTEX].size(), id + " maps the awning hem")
+		_check(meshes.has(GardenKit.mesh(parts.stand)), id + " has a dedicated stall")
+		_check(meshes.has(GardenKit.mesh(parts.canvas)), id + " has a matching awning")
+		_equal(green._flags[id].visible, Session.garden.market.requests.has(id), id + " marks requests")
+		_check(stand.find_children("*", "CollisionShape3D", false, false).size() == 1, id + " keeps its counter collision")
+	var arrows := 0
+	for label: Label3D in green.find_children("*", "Label3D", true, false):
+		if label.text != "Market":
+			continue
+		arrows += 1
+		var post := label.get_parent() as Node3D
+		for part in post.get_children():
+			if part is MeshInstance3D and part.mesh == GardenKit.mesh(MarketGreen.ARROW):
+				var toward := map.market - Vector2(post.position.x, post.position.z)
+				_check(part.global_basis.x.x * toward.x > 0.0, "arrow points along the market path")
+	_equal(arrows, 2, "market sign reads from both sides")
+
+
 ## Walks from the cottage to the round door, through both gates and on to the market, then
 ## out to the edge of the map.
 func _test_walking(place: Place) -> void:
@@ -257,6 +318,8 @@ func _test_walking(place: Place) -> void:
 	var gnome := world.own_gnome()
 	gnome.set_physics_process(false)
 	var map := place.map()
+	_check_market_models(world._market, map)
+	_check_scenery(world, map)
 	var side := signf(map.cottage.y)
 	await _walk_to(gnome, Vector2(0.0, side * 14.3))
 	await _walk_to(gnome, map.tunnel_stand)

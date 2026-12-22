@@ -81,7 +81,7 @@ func _show_tool() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if _waking_left > 0.0 or is_reading or is_building:
 		return
@@ -163,7 +163,7 @@ func _is_facing(point: Vector2) -> bool:
 
 
 func _look() -> void:
-	var is_playing := not is_reading and not is_building and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
+	var is_playing := not is_reading and not is_building and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
 	var feet := Vector2(_gnome.position.x, _gnome.position.z)
 	is_at_door = feet.distance_to(Place.here.map().door) < 1.9
 	neighbor = Place.here.map().neighbor_near(feet) if is_playing else ""
@@ -193,7 +193,7 @@ func _spot() -> String:
 
 func _work(delta: float) -> void:
 	_wait = maxf(_wait - delta, 0.0)
-	var is_playing := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var is_playing := Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if Settings.tap_to_hold and _hold_spot != "" and _hold_spot == _spot() and offer.get("hold", false):
 		# One press was enough, for as long as the plant stays in view.
 		_hold_on(_spot(), delta)

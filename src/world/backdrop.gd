@@ -5,8 +5,8 @@ extends Node3D
 
 const SEA_SHADER := preload("res://shaders/sea.gdshader")
 const FAR_SIZE := 1200.0
-const SNOW := Color("dfe8f2")
-const ROCK := Color("8d90a6")
+const PEAK_SHADER := preload("res://shaders/peaks.gdshader")
+var _summit := ShaderMaterial.new()
 
 var _map: MapData
 var _rng := RandomNumberGenerator.new()
@@ -76,57 +76,48 @@ func _add_plain(height: float, ground_material: Material) -> void:
 
 ## Mountains behind the ledge, and lower blue ones across the valley.
 func _add_peaks() -> void:
+	_summit.shader = PEAK_SHADER
 	var toward := deg_to_rad(_map.land["open"]["toward"])
 	for i in 30:
 		var angle := TAU * i / 30.0 + _rng.randf_range(-0.08, 0.08)
 		var is_open := absf(angle_difference(angle, toward)) < deg_to_rad(_map.land["open"]["width"] * 0.5)
-		var distance := _rng.randf_range(190.0, 260.0) if is_open else _rng.randf_range(95.0, 150.0)
-		var height := _rng.randf_range(45.0, 75.0) if is_open else _rng.randf_range(48.0, 92.0)
+		var distance := _rng.randf_range(190.0, 260.0) if is_open else _rng.randf_range(132.0, 176.0)
+		var height := _rng.randf_range(45.0, 75.0) if is_open else _rng.randf_range(43.0, 68.0)
 		var at := Vector2.from_angle(angle) * distance
-		_add_peak(Vector3(at.x, -28.0 if is_open else -8.0, at.y), height, height * _rng.randf_range(0.6, 0.85))
+		_add_peak(Vector3(at.x, -28.0 if is_open else -8.0, at.y), height, minf(height * _rng.randf_range(0.68, 0.91), (distance - MapData.HALF) / 1.35))
 
 
-## A rough cone, white where the snow never melts.
+## Continuous ridges carry the same crest down through the foothills.
 func _add_peak(at: Vector3, height: float, radius: float) -> void:
-	const SIDES := 11
-	const RINGS := 7
-	var rows: Array[PackedVector3Array] = []
-	for ring in RINGS + 1:
-		var share := float(ring) / RINGS
-		var row := PackedVector3Array()
-		for side in SIDES:
-			var angle := TAU * (side + 0.5 * (ring % 2)) / SIDES
-			var out := radius * pow(1.0 - share, 1.15) * _rng.randf_range(0.8, 1.2)
-			row.append(Vector3(cos(angle) * out, height * share + (_rng.randf_range(-0.04, 0.04) * height if ring < RINGS else 0.0), sin(angle) * out))
-		rows.append(row)
+	const SIDES := 36
+	const RINGS := 16
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for ring in RINGS:
+	var phase := at.x * 0.73 + at.z
+	for ring in RINGS + 1:
+		var share := float(ring) / RINGS
 		for side in SIDES:
-			var next := (side + 1) % SIDES
-			var low := rows[ring]
-			var high := rows[ring + 1]
-			if ring % 2 == 0:
-				_add_facet(surface, low[side], high[side], low[next], height)
-				_add_facet(surface, low[next], high[side], high[next], height)
-			else:
-				_add_facet(surface, low[side], high[side], high[next], height)
-				_add_facet(surface, low[side], high[next], low[next], height)
-	var peak := Paint.part(self, surface.commit(), Color.WHITE, at)
+			var angle := TAU * side / SIDES
+			var contour := 0.15 * sin(angle * 4.0 + phase + share) + 0.08 * cos(angle * 9.0 - phase + 2.0 * share)
+			var width := radius * pow(1.0 - share, 0.88) * (1.0 + contour)
+			var drift := sin(share * 3.8 + phase) * radius * 0.1
+			surface.set_uv(Vector2(contour, share))
+			surface.add_vertex(Vector3(cos(angle) * width + drift, height * share, sin(angle) * width))
+			if ring > 0:
+				var a := (ring - 1) * SIDES + side
+				var b := (ring - 1) * SIDES + (side + 1) % SIDES
+				for index: int in [a, b, a + SIDES]:
+					surface.add_index(index)
+				if ring != RINGS:
+					for index: int in [b, b + SIDES, a + SIDES]:
+						surface.add_index(index)
+	surface.generate_normals()
+	var peak := MeshInstance3D.new()
+	peak.mesh = surface.commit()
+	peak.position = at
+	peak.material_override = _summit
 	peak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _add_facet(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, height: float) -> void:
-	var normal := (c - a).cross(b - a).normalized()
-	if normal.y < 0.0:
-		normal = -normal
-	var middle := (a + b + c) / 3.0
-	var is_white := middle.y / height + _rng.randf_range(-0.09, 0.09) > 0.64
-	var color := SNOW if is_white else ROCK.lerp(Color("7f8a80"), clampf(0.5 - middle.y / height, 0.0, 1.0)).darkened(_rng.randf() * 0.1)
-	for corner: Vector3 in [a, b, c]:
-		surface.set_color(color)
-		surface.set_normal(normal)
-		surface.add_vertex(corner)
+	add_child(peak)
 
 
 func _add_wind_pump(spot: Vector2) -> void:

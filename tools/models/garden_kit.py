@@ -97,13 +97,16 @@ class Model:
     def cord(self, points, radius, color, n=8, ref=X, soften=False):
         self.sweep([(p, radius, 1) for p in points], color, n, ref, soften=soften)
 
-    def save(self, name):
+    def save(self, name, *, uv=None, uv2=None, normal_overrides=None):
         normals = [O] * len(self.points)
         for a, b, c in self.faces:
             origin = self.points[a]
             normal = unit(cross(sub(self.points[b], origin), sub(self.points[c], origin)))
             for i in (a, b, c):
                 normals[i] = add(normals[i], normal)
+        if normal_overrides:
+            for index, normal in normal_overrides.items():
+                normals[index] = normal
         data, views, accessors = bytearray(), [], []
 
         def channel(values, size, index=False):
@@ -114,12 +117,18 @@ class Model:
                 data.extend(struct.pack("<" + ("H" if index else "f") * size, *value))
             views.append(dict(buffer=0, byteOffset=start, byteLength=len(data)-start))
             accessors.append(dict(bufferView=len(views)-1, componentType=5123 if index else 5126,
-                                  count=len(values), type="SCALAR" if index else "VEC3"))
+                                  count=len(values), type="SCALAR" if index else f"VEC{size}"))
             return len(views)-1
 
         attrs = dict(POSITION=channel(self.points, 3),
                      NORMAL=channel(list(map(unit, normals)), 3),
                      COLOR_0=channel(self.colors, 3))
+        if uv is not None:
+            assert len(uv) == len(self.points)
+            attrs["TEXCOORD_0"] = channel(uv, 2)
+        if uv2 is not None:
+            assert len(uv2) == len(self.points)
+            attrs["TEXCOORD_1"] = channel(uv2, 2)
         accessors[0].update(min=list(map(min, zip(*self.points))), max=list(map(max, zip(*self.points))))
         primitive = dict(attributes=attrs, indices=channel([(v,) for f in self.faces for v in f], 1, True))
         scene = dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=[0])],

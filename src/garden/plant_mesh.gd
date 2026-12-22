@@ -3,6 +3,8 @@ extends RefCounted
 ## Collects leaves, stems, fruit and petals into one mesh for shaders/plant.gdshader, which
 ## explains what the color alpha and UVs mean.
 
+const BUD := preload("res://assets/models/crops/bud.glb")
+const DISC := preload("res://assets/models/crops/disc.glb")
 const RIGID := 0.0
 const LEAFY := 1.0
 ## Petals let light through as leaves do, but never yellow.
@@ -10,11 +12,28 @@ const PETAL := 0.1
 
 static var _parts: Dictionary[PackedScene, Array] = {}
 
+var _blade: Array
+var _growth: float
 var _vertices := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
 var _uvs := PackedVector2Array()
 var _indices := PackedInt32Array()
+
+
+func foliage(species_id: String, growth: float) -> void:
+	_growth = growth
+	_blade = part_arrays(crop_scene(species_id + "_leaf"))
+
+
+static func crop_scene(id: String) -> PackedScene:
+	return load("res://assets/models/crops/%s.glb" % id)
+
+
+static func part_arrays(scene: PackedScene) -> Array:
+	if not _parts.has(scene):
+		_parts[scene] = GardenKit.mesh(scene).surface_get_arrays(0)
+	return _parts[scene]
 
 
 func finish(material: Material) -> ArrayMesh:
@@ -29,6 +48,37 @@ func finish(material: Material) -> ArrayMesh:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, material)
 	return mesh
+
+
+## Imported blades have a unit midrib along +X. Bend that midrib into an
+## arc, keeping its length and the sculpted cross section at every row.
+func blade(base: Vector3, heading: float, rise: float, fall: float, length: float,
+		width: float, color: Color, flop := 0.0, vein := color.lightened(0.21), sway := 0.4) -> void:
+	var points: PackedVector3Array = _blade[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = _blade[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = _blade[Mesh.ARRAY_COLOR]
+	var first := _vertices.size()
+	var out := Vector3(cos(heading), 0, sin(heading))
+	var side := Vector3(-out.z, 0, out.x)
+	var bend := fall - rise
+	var start := out * sin(rise) - Vector3.UP * cos(rise)
+	var girth := width * lerpf(0.63, 1.0, smoothstep(0.0, 0.55, _growth))
+	for i in points.size():
+		var p := points[i]
+		var t := p.x
+		var angle := rise + t * bend
+		var along := out * cos(angle) + Vector3.UP * sin(angle)
+		var up := Vector3.UP * cos(angle) - out * sin(angle)
+		var arc := along * t if absf(bend) < 0.001 else (-up - start) / bend
+		var n := normals[i]
+		_vertices.append(base + arc * length + (up * p.y + side * p.z) * girth)
+		_normals.append((along * n.x * girth / maxf(length, 0.001) + up * n.y + side * n.z).normalized())
+		var wash := colors[i]
+		var tint := color.lerp(vein, 0.59) if wash.b < wash.r * 0.84 else color
+		_colors.append(Color(tint * wash * 1.13, LEAFY))
+		_uvs.append(Vector2(flop + t * t * length, sway * (0.3 + t)))
+	for index: int in _blade[Mesh.ARRAY_INDEX]:
+		_indices.append(first + index)
 
 
 ## A leaf that arches from one steepness to another (radians above level) as it grows out
@@ -108,18 +158,21 @@ func stem(points: PackedVector3Array, thick: float, thin: float, color: Color, f
 ## Fold authored parts into the same surface as the leaves. The calyx and
 ## the tomato have identical motion coordinates, even as the vine wilts.
 func crop_part(scene: PackedScene, center: Vector3, radius: float, tint: Color,
-		flop := 0.0, sway := 0.0, healthy := RIGID) -> void:
-	if not _parts.has(scene):
-		_parts[scene] = GardenKit.mesh(scene).surface_get_arrays(0)
-	var arrays := _parts[scene]
+		flop := 0.0, sway := 0.0, healthy := RIGID, shape := Basis.IDENTITY, tip := tint) -> void:
+	if radius <= 0.0:
+		return
+	var arrays := part_arrays(scene)
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var normal_basis := shape.inverse().transposed()
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var first := _vertices.size()
 	for i in points.size():
-		_vertices.append(center + points[i] * radius)
-		_colors.append(Color(colors[i] * tint, healthy))
+		var p := points[i]
+		_vertices.append(center + shape * p * radius)
+		_normals.append((normal_basis * normals[i]).normalized())
+		_colors.append(Color(colors[i] * tint.lerp(tip, smoothstep(-0.25, 0.35, -p.y)), healthy))
 		_uvs.append(Vector2(flop, sway))
-	_normals.append_array(arrays[Mesh.ARRAY_NORMAL])
 	for index: int in arrays[Mesh.ARRAY_INDEX]:
 		_indices.append(first + index)
 
@@ -155,6 +208,7 @@ func _stitch(first: int, rows: int, columns: int, stride: int) -> void:
 func petal(base: Vector3, along: Vector3, face: Vector3, length: float, width: float, widths: Array[float],
 		color: Color, bend := 0.3, options := {}) -> void:
 	var side := along.cross(face).normalized()
+	var edges := [-1.0, -0.46, 0.0, 0.46, 1.0] if width > 0.09 else [-1.0, 0.0, 1.0]
 	var flop: float = options.get("flop", 0.1)
 	var sway: float = options.get("sway", 0.3)
 	var cup: float = options.get("cup", 0.12)
@@ -171,9 +225,13 @@ func petal(base: Vector3, along: Vector3, face: Vector3, length: float, width: f
 		if i > 0:
 			at += direction * length / steps
 		var half := width * widths[i] / 2.0
-		for edge: float in [-1.0, 0.0, 1.0]:
-			_vertices.append(at + side * edge * half + normal * absf(edge) * cup * half)
-			_normals.append((normal - side * edge * 0.3).normalized())
-			_colors.append(Color((vein if edge == 0.0 else color).lerp(tip, share), healthy))
+		for edge: float in edges:
+			var rim := edge * edge
+			var curl := cup + 0.11 * sin(share * PI)
+			var lift := rim * curl + 0.04 * sin(edge * 5.0 + share * 6.0)
+			_vertices.append(at + side * edge * half + normal * lift * half - direction * rim * half * 0.12)
+			_normals.append((normal - side * edge * curl * 2.0).normalized())
+			var shade := (vein if edge == 0.0 else color).lerp(tip, share)
+			_colors.append(Color(shade * (0.69 + 0.28 * share + 0.07 * rim), healthy))
 			_uvs.append(Vector2(flop, sway))
-	_stitch(first, steps, 2, 3)
+	_stitch(first, steps, edges.size() - 1, edges.size())
