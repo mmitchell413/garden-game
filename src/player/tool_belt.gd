@@ -32,7 +32,8 @@ var is_building := false
 var _beds: GardenView
 var _gnome: Gnome
 var _hand := Node3D.new()
-var _held: Node3D
+var _sleeve: MeshInstance3D
+var _held: ToolModel
 var _wait := 0.0
 var _swing_left := 0.0
 var _swap_dip := 0.0
@@ -47,10 +48,7 @@ func setup(gnome: Gnome, beds: GardenView, coat: Color) -> void:
 	_gnome = gnome
 	_beds = beds
 	add_child(_hand)
-	Paint.part(_hand, Paint.tube(0.058, 0.045, 0.36, 14), coat, Vector3(0.02, -0.05, 0.22), Vector3(-80.0, 0.0, 0.0))
-	Paint.part(_hand, Paint.tube(0.058, 0.058, 0.05, 14), coat.lightened(0.2), Vector3(0.008, -0.018, 0.055), Vector3(-80.0, 0.0, 0.0))
-	Paint.part(_hand, Paint.rounded(Vector3(0.1, 0.095, 0.11), 0.6), GnomeModel.GLOVE)
-	Paint.part(_hand, Paint.rounded(Vector3(0.034, 0.04, 0.085), 0.6), GnomeModel.GLOVE, Vector3(-0.045, 0.035, -0.02), Vector3(0.0, -25.0, 0.0))
+	_sleeve = GardenKit.dress_hand(_hand, coat)
 	_show_tool()
 	# A plant may vanish between frames, so never keep pointing at one that is gone.
 	Session.garden_changed.connect(func(_patch: Dictionary) -> void: _look())
@@ -245,24 +243,27 @@ func _move_hand(delta: float) -> void:
 	_swap_dip = maxf(_swap_dip - delta * 4.0, 0.0)
 	_hand.visible = not is_building and not is_reading and not Session.is_in_bed(_gnome.peer_id)
 	var push := sin(PI * _swing_left / SWING_SECONDS)
-	var is_long := tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]
 	_hand.position = HAND_REST + Vector3(0.0, -0.35 * _swap_dip, 0.0)
 	_hand.rotation = Vector3(-0.1, 0.12, 0.0)
 	match tool:
 		Garden.Tool.SHOVEL:
-			_hand.position += Vector3(-0.05, -0.06, -0.22) * push
-			_hand.rotation.x = 0.1 - 0.75 * push
+			_hand.position += Vector3(0.15, 0.025, -0.04) + Vector3(-0.05, -0.06, -0.22) * push
+			_hand.rotation = Vector3(0.015 - 0.56 * push, -0.135 + 0.23 * push, 0.78 - 0.65 * push)
 		Garden.Tool.HOE:
-			_hand.position += Vector3(-0.05, -0.02, 0.16 * push)
-			_hand.rotation.x = 0.14 - 0.6 * push
+			_hand.position += Vector3(0.15, 0.025, -0.04) + Vector3(-0.05, -0.02, 0.16) * push
+			_hand.rotation = Vector3(0.16 - 0.52 * push, 0.02, 0.24)
 		Garden.Tool.CAN:
-			_hand.position += Vector3(-0.06, 0.1, -0.08) * push
-			_hand.rotation.x = -0.6 * push
+			_hand.position += Vector3(0.375, 0.038, -0.288) + Vector3(-0.215, 0.135, -0.08) * push
+			_hand.rotation.y = 0.58
+			_hand.rotation.x = -0.74 * push
 		Garden.Tool.BASKET:
-			_hand.position += Vector3(-0.02, 0.13, -0.1) + Vector3(-0.12, -0.04, -0.2) * push
-		_:
-			_hand.position += Vector3(-0.1, -0.05, -0.22) * push
-			_hand.rotation.x = -0.1 - 0.5 * push
-	if is_long:
-		_hand.position += Vector3(0.05, -0.02, 0.14)
-		_hand.rotation.y = 0.3
+			_hand.position += Vector3(0.415, 0.048, -0.36) + Vector3(-0.17, -0.04, -0.2) * push
+			_hand.rotation = Vector3(-0.06, 0.82, 0)
+		Garden.Tool.TROWEL, Garden.Tool.SHEARS:
+			_hand.position += Vector3(0.09, 0.05, -0.02) + Vector3(-0.1, -0.05, -0.22) * push
+			_hand.rotation = Vector3(0.19 - 0.48 * push, 0.25, 0.65)
+			if tool == Garden.Tool.SHEARS:
+				_hand.rotation.x += 0.33 * push
+				_held.snip(push)
+	# Keep the forearm reaching down out of frame as the wrist turns.
+	_sleeve.basis = _hand.basis.inverse() * Basis.from_euler(Vector3(0.50, 0.22, 0)) * Basis.from_scale(Vector3(1, 1, 1.85))

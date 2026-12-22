@@ -1,0 +1,121 @@
+shader_type spatial;
+// Close-up garden kit. Brush coordinates follow the unanimated model, even
+// when the arms stretch, the head turns or the camera moves around a prop.
+#include "noise.gdshaderinc"
+#include "season.gdshaderinc"
+
+uniform vec3 tint : source_color = vec3(1.0);
+uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker") = 0;
+instance uniform float sheltered = 0.0;
+
+const int WOOL = 0;
+const int FELT = 1;
+const int HAIR = 2;
+const int SKIN = 3;
+const int LEATHER = 4;
+const int TIN = 5;
+const int TOOL = 6;
+const int WICKER = 7;
+varying vec3 local;
+varying vec3 axis;
+
+void vertex() {
+	local = VERTEX;
+	axis = NORMAL;
+}
+
+// Stagger broad washes and finer broken strokes. Fade small marks before
+// they become subpixel in the character picker or on a distant neighbour.
+float daubs(vec2 uv) {
+	float fade = 1.0 - smoothstep(0.25, 1.0, length(fwidth(uv)));
+	return (smoothstep(0.12, 0.88, value_noise(uv)) - 0.5) * fade;
+}
+
+void fragment() {
+	vec3 base = COLOR.rgb * tint;
+	vec3 n = normalize(axis);
+	vec2 p = vec2(local.x + 0.68 * local.z, local.y - 0.42 * local.z);
+	float wash = daubs(p * 12.0);
+	vec2 brush = p;
+	vec3 warm = vec3(1.0, 0.77, 0.48);
+	float edge = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.0);
+	float lightness = 0.068;
+	if (finish == HAIR) {
+		// Let adjacent locks share a rounded mass. Pull the strokes down
+		// towards the chin, then out to the sides across the moustache.
+		float jaw = smoothstep(0.01, 0.10, -local.y);
+		float curl = local.x * (1.0 + 1.85 * jaw * abs(local.y));
+		brush = vec2(curl + 0.26 * local.z + 0.012 * sin(local.y * 30.0), local.y);
+		float lip = smoothstep(-0.067, -0.006, local.y) * (1.0 - smoothstep(-0.228, -0.188, local.z));
+		brush = mix(brush, vec2(local.y + 0.23 * abs(local.x), local.x), lip);
+		vec3 round_n = normalize(vec3(local.x * 4.0, local.y * 2.7, local.z * 3.0 - 0.1));
+		vec3 rounded = (VIEW_MATRIX * MODEL_MATRIX * vec4(round_n, 0.0)).xyz;
+		NORMAL = normalize(mix(NORMAL, normalize(rounded), 0.34));
+		base *= mix(vec3(0.91, 0.86, 0.81), vec3(1.04, 1.015, 0.99), smoothstep(-0.76, 0.35, n.y));
+		// Glaze in the contact shadow just below the swept moustache.
+		float chin = length((local.xy - vec2(0.0, -0.045)) * vec2(6.8, 21.0));
+		float contact = (1.0 - smoothstep(0.2, 1.2, chin)) * smoothstep(-0.28, -0.236, local.z);
+		base *= 1.0 - 0.16 * contact;
+		base *= vec3(0.995, 1.015, 1.01);
+		lightness = 0.059;
+	} else if (finish == FELT) {
+		brush = vec2(local.y + 0.2 * local.x - 0.28 * local.z, local.x - 0.6 * local.z);
+		lightness = 0.059;
+		base *= mix(vec3(0.9, 0.81, 0.86), vec3(1.0, 1.18, 1.14), smoothstep(0.16, 0.78, local.y));
+		// Worn band and a thin, lighter turn of the rolled hem.
+		base += warm * (0.042 * smoothstep(0.36, 0.83, n.y) + 0.025 * edge);
+	} else if (finish == SKIN) {
+		lightness = 0.032;
+		base *= vec3(1.025, 1.01, 0.99);
+		// Under the brim and around the bulb of the nose.
+		base *= 1.0 - 0.18 * smoothstep(0.09, 0.2, local.y);
+		base *= 0.91 + 0.14 * smoothstep(-0.6, 0.7, n.y);
+		base += warm * 0.065 * smoothstep(0.22, 0.86, n.y) * (1.0 - smoothstep(-0.26, -0.225, local.z));
+	} else if (finish == LEATHER) {
+		brush = vec2(p.y - p.x * 0.36, p.x);
+		base = mix(base, vec3(0.61, 0.42, 0.29), 0.10);
+		base *= 0.93 + 0.09 * smoothstep(-0.49, 0.66, n.y);
+		base += warm * smoothstep(0.2, 0.85, n.y) * 0.039;
+	} else if (finish == TIN || (finish == TOOL && COLOR.b > COLOR.r)) {
+		// Broad vertical swipes of sky and earth on aged, matte tin.
+		float streak = daubs(vec2(p.x * 35.0, local.y * 6.0));
+		float band = smoothstep(0.56, 0.96, dot(NORMAL, normalize(vec3(-0.57, 0.22, 0.8))) + streak * 0.14);
+		base *= mix(vec3(0.74, 0.69, 0.59), vec3(0.97, 0.95, 0.88), smoothstep(-0.85, 0.55, n.y));
+		base += warm * (band * 0.125 + edge * 0.048);
+		lightness = 0.067;
+	} else if (finish == TOOL) {
+		// Draw the grain along the shaft and catch the turned edges.
+		brush = vec2(local.x + 0.65 * local.y, local.z * 0.25);
+		brush.x += 0.003 * sin(17.0 * local.z);
+		base += warm * (0.034 * edge + 0.026 * abs(n.z));
+		lightness = 0.093;
+	} else if (finish == WICKER) {
+		brush = vec2(local.y, p.x * 0.6);
+		base *= 0.97 + 0.09 * n.y;
+		base += warm * 0.022 * edge;
+		lightness = 0.084;
+	} else {
+		brush = vec2(p.x + 0.27 * p.y, p.y);
+		base += warm * (0.018 + 0.028 * smoothstep(0.1, 0.89, n.y));
+	}
+	brush.x += wash * 0.019;
+	float stroke = daubs(brush * vec2(93.0, 34.0));
+	float tooth = daubs(brush * vec2(225.0, 94.0) + 8.0);
+	base *= 1.0 + lightness * (wash + 0.6 * stroke + 0.72 * tooth);
+	base += warm * lightness * (0.19 * stroke + 0.2 * wash);
+	vec3 up = VIEW_MATRIX[1].xyz;
+	ALBEDO = mix(base * (1.0 - wet_ground * 0.12 * (1.0 - sheltered)), SNOW,
+		snow_on(dot(NORMAL, up), wash + 0.5) * (1.0 - sheltered));
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+}
+
+void light() {
+	float facing = dot(NORMAL, LIGHT);
+	float diffuse = 0.65 * smoothstep(-0.54, 0.53, facing) + 0.27 * smoothstep(0.08, 1.0, facing);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	// A little bounced light retains the warm half-tones under the brim.
+	vec3 bounce = vec3(0.097, 0.10, 0.122) * (1.0 - diffuse);
+	vec3 sunlight = diffuse * (1.0 + vec3(0.29, 0.2, 0.10) * rim);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (bounce * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION) + sunlight * ATTENUATION);
+}

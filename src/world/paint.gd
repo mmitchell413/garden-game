@@ -126,11 +126,11 @@ static func fused(root: Node3D) -> ArrayMesh:
 		if not surfaces.has(material):
 			surfaces[material] = SurfaceTool.new()
 			surfaces[material].begin(Mesh.PRIMITIVE_TRIANGLES)
-		# Only positions and normals matter to the toon shader.
+		# Keep the painted grain and pegs when batching the bed kit.
 		var arrays := part_node.mesh.surface_get_arrays(0)
 		var plain := []
 		plain.resize(Mesh.ARRAY_MAX)
-		for channel: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_INDEX]:
+		for channel: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_INDEX]:
 			plain[channel] = arrays[channel]
 		var source := ArrayMesh.new()
 		source.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, plain)

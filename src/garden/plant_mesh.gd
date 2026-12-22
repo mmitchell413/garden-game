@@ -8,6 +8,8 @@ const LEAFY := 1.0
 ## Petals let light through as leaves do, but never yellow.
 const PETAL := 0.1
 
+static var _parts: Dictionary[PackedScene, Array] = {}
+
 var _vertices := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
@@ -101,6 +103,25 @@ func stem(points: PackedVector3Array, thick: float, thin: float, color: Color, f
 			_colors.append(Color(color, healthy))
 			_uvs.append(Vector2(flop * along, sway * along))
 	_stitch(first, count - 1, sides, sides + 1)
+
+
+## Fold authored parts into the same surface as the leaves. The calyx and
+## the tomato have identical motion coordinates, even as the vine wilts.
+func crop_part(scene: PackedScene, center: Vector3, radius: float, tint: Color,
+		flop := 0.0, sway := 0.0, healthy := RIGID) -> void:
+	if not _parts.has(scene):
+		_parts[scene] = GardenKit.mesh(scene).surface_get_arrays(0)
+	var arrays := _parts[scene]
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var first := _vertices.size()
+	for i in points.size():
+		_vertices.append(center + points[i] * radius)
+		_colors.append(Color(colors[i] * tint, healthy))
+		_uvs.append(Vector2(flop, sway))
+	_normals.append_array(arrays[Mesh.ARRAY_NORMAL])
+	for index: int in arrays[Mesh.ARRAY_INDEX]:
+		_indices.append(first + index)
 
 
 ## Fruit, buds and roots. Stretch squashes or lengthens the ball.

@@ -38,8 +38,20 @@ void fragment() {
 			across = plank.x + plank.y;
 		}
 		float warp = value_noise(vec2(along * 1.5, across * 4.0));
-		float streak = value_noise(vec2(along * 0.8, across * 32.0 + warp * 1.6));
-		ALBEDO *= vec3(0.88, 0.93, 1.05) * (0.91 + streak * 0.15 + warp * 0.05);
+		// Wavy fibres wrap around occasional small knots in the oak.
+		vec2 wood = vec2(along * 0.64, across * 3.6);
+		vec2 cell = floor(wood);
+		vec2 local = fract(wood) - 0.5;
+		local.x += (hash21(cell) - 0.5) * 0.52;
+		float knot = length(local * vec2(2.2, 1.0));
+		float burl = step(0.62, hash21(cell + 3.0)) * (1.0 - smoothstep(0.04, 0.31, knot));
+		float streak = value_noise(vec2(along * 0.8, across * 21.0 + warp * 1.24 + burl * 1.7));
+		ALBEDO *= 1.0 - burl * (0.18 + 0.085 * cos(knot * 60.0));
+		float scuff = value_noise(vec2(along * 6.0, across * 69.0 + warp * 3.0));
+		ALBEDO *= vec3(0.92, 0.99, 1.11) * (0.86 + streak * 0.16 + warp * 0.08 + scuff * 0.067);
+		ALBEDO += vec3(0.055, 0.039, 0.023) * smoothstep(0.45, 0.9, world_normal.y);
+		// Blend the bevel normals towards the sky for a softer lit edge.
+		NORMAL = normalize(NORMAL + VIEW_MATRIX[1].xyz * 0.13);
 	}
 	float grain = value_noise(world_position.xz * 3.0);
 	ALBEDO *= 1.0 - wet_ground * 0.12 * (1.0 - sheltered);

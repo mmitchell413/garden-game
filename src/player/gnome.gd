@@ -227,14 +227,7 @@ func _add_own_hand(profile: Dictionary) -> void:
 	_own_hand.visible = false
 	_camera.add_child(_own_hand)
 	var coat: Color = GnomeProfile.COAT_COLORS[profile["coat"]]
-	Paint.part(_own_hand, Paint.tube(0.05, 0.043, 0.24, 14), coat, Vector3(0.0, -0.2, 0.0))
-	Paint.part(_own_hand, Paint.tube(0.054, 0.054, 0.05, 14), coat.lightened(0.2), Vector3(0.0, -0.07, 0.0))
-	Paint.part(_own_hand, Paint.rounded(Vector3(0.105, 0.11, 0.05), 0.6), GnomeModel.GLOVE)
-	for i in 4:
-		Paint.part(_own_hand, Paint.rounded(Vector3(0.026, 0.085, 0.032), 0.6), GnomeModel.GLOVE,
-			Vector3(-0.039 + i * 0.026, 0.075, 0.0), Vector3(0.0, 0.0, 8.0 - i * 5.5))
-	Paint.part(_own_hand, Paint.rounded(Vector3(0.03, 0.08, 0.034), 0.6), GnomeModel.GLOVE, Vector3(-0.066, 0.015, 0.0),
-		Vector3(0.0, 0.0, 42.0))
+	GardenKit.dress_hand(_own_hand, coat, true)
 
 
 func _move_own_hand(delta: float) -> void:

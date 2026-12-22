@@ -1,5 +1,5 @@
 extends Node
-## Checks of invites, keys, settings and sounds. Run with tests/run.sh.
+## Checks of invites, keys, settings, sounds and art. Run with tests/run.sh.
 
 const EVERY_SOUND: Array[String] = [
 	"dig", "till", "plant", "water", "snip", "pick", "pull", "knock", "step_grass", "step_stone",
@@ -14,6 +14,10 @@ var _checks := 0
 
 
 func _ready() -> void:
+	_test_garden_kit()
+	_test_gnome()
+	_test_painted_materials()
+	_test_tools()
 	_test_invites()
 	_test_private_addresses()
 	_test_sounds()
@@ -39,6 +43,93 @@ func _check(passed: bool, what: String) -> void:
 
 func _equal(actual: Variant, expected: Variant, what: String) -> void:
 	_check(actual == expected, "%s: expected %s, got %s" % [what, expected, actual])
+
+
+func _test_garden_kit() -> void:
+	for scene in [GardenKit.CAN, GardenKit.GRIP, GardenKit.WAVE, GardenKit.SLEEVE,
+			GardenKit.POST, GardenKit.BOARD, GardenKit.TOMATO, GardenKit.CALYX, GardenKit.RADISH]:
+		var mesh := GardenKit.mesh(scene)
+		_equal(mesh.get_surface_count(), 1, scene.resource_path + " has one painted surface")
+		var arrays := mesh.surface_get_arrays(0)
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		_equal(arrays[Mesh.ARRAY_COLOR].size(), count, scene.resource_path + " has vertex colors")
+		_check(arrays[Mesh.ARRAY_INDEX].size() > 0, scene.resource_path + " is indexed")
+	for kind in ["basic_bed", "raised_bed"]:
+		for size: Vector2i in [Vector2i(1, 3), Vector2i(6, 2)]:
+			var model := PieceModel.create(PieceKind.find(kind), size)
+			var bounds := (model.get_child(0) as MeshInstance3D).mesh.get_aabb()
+			var extra := Vector2(bounds.size.x, bounds.size.z) - Vector2(size) * MapData.SQUARE
+			_check(extra.x > 0.0 and extra.y > 0.0 and extra.x < 0.65 and extra.y < 0.65,
+				"%s rails fit the footprint %s" % [kind, size])
+			model.free()
+	for crop in ["radish", "tomato"]:
+		var species := Species.find(crop)
+		var look := {"size": 1.0, "fruit": 1.0, "bare": false}
+		var plant := PlantShapes.mesh_for(species, look, 0)
+		_equal(plant.get_surface_count(), 1, crop + " batches fruit with leaves")
+		var arrays := plant.surface_get_arrays(0)
+		_equal(arrays[Mesh.ARRAY_TEX_UV].size(), arrays[Mesh.ARRAY_VERTEX].size(), crop + " has wind data")
+
+
+func _test_gnome() -> void:
+	var model := GnomeModel.new()
+	var profiles: Array[Dictionary] = []
+	for i in GnomeProfile.HAT_COLORS.size():
+		profiles.append(GnomeProfile.create("Gnome", i, i))
+	for neighbor in Neighbor.all():
+		profiles.append(neighbor.look)
+	for profile in profiles:
+		model.dress(profile)
+		var parts := model.find_children("*", "MeshInstance3D", true, false)
+		var meshes := parts.map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
+		_check(GardenKit.mesh(GnomeModel.HATS[profile["hat"]]) in meshes, "hat follows profile")
+		_equal(GardenKit.mesh(GnomeModel.BEARD) in meshes, profile.get("hair", "beard") == "beard", "beard follows profile")
+		_equal(GardenKit.mesh(GnomeModel.BRAIDS) in meshes, profile.get("hair") == "braids", "braids follow profile")
+	model.hold_tool(Garden.Tool.CAN)
+	model.swing_tool()
+	model.animate(GnomeModel.SWING_SECONDS * 0.5, 0.0, 0.0)
+	_check((model._arms[1].basis * model._held.basis * Vector3.FORWARD).y < 0, "rose tips down")
+	model.animate(GnomeModel.SWING_SECONDS, 0.0, 0.0)
+	for arm in model._arms:
+		_check(arm.scale.is_equal_approx(Vector3.ONE), "sleeves return to resting length")
+	model.free()
+
+
+func _test_painted_materials() -> void:
+	var root := Node3D.new()
+	var coat := GnomeProfile.COAT_COLORS[0]
+	var sleeve := GardenKit.part(root, GardenKit.SLEEVE, GardenKit.Finish.WOOL, coat)
+	var second := GardenKit.part(root, GnomeModel.COAT, GardenKit.Finish.WOOL, coat)
+	var felt := GardenKit.part(root, GnomeModel.HATS[0], GardenKit.Finish.FELT, coat)
+	_check(sleeve.material_override == second.material_override, "matching wool shares a material")
+	_check(sleeve.material_override != felt.material_override, "felt keeps its own brushwork")
+	var can := ToolModel.create(Garden.Tool.CAN)
+	root.add_child(can)
+	var metal := (can.get_child(0) as MeshInstance3D).material_override as ShaderMaterial
+	_equal(metal.get_shader_parameter("finish"), GardenKit.Finish.TIN, "watering can uses tin")
+	root.free()
+
+
+func _test_tools() -> void:
+	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.SHEARS, Garden.Tool.BASKET]:
+		var model := ToolModel.create(tool)
+		var shears: bool = tool == Garden.Tool.SHEARS
+		_equal(model.get_child_count(), 2 if shears else 1, "tool has one mesh per moving part")
+		for part: MeshInstance3D in model.get_children():
+			var arrays := part.mesh.surface_get_arrays(0)
+			_check(arrays[Mesh.ARRAY_COLOR] != null, "tool carries painted vertex colours")
+			var material := part.material_override as ShaderMaterial
+			var finish := GardenKit.Finish.WICKER if tool == Garden.Tool.BASKET else GardenKit.Finish.TOOL
+			_equal(material.get_shader_parameter("finish"), finish, "tool uses its painted finish")
+		if shears:
+			var upper := model.get_child(0) as MeshInstance3D
+			var lower := model.get_child(1) as MeshInstance3D
+			_check(upper.position == lower.position, "blades share a pivot")
+			model.snip(1.0)
+			_check(is_zero_approx(upper.rotation.y - lower.rotation.y), "blades meet")
+			model.snip(0.0)
+			_check(upper.rotation.y < 0 and lower.rotation.y > 0, "blades reopen")
+		model.free()
 
 
 func _test_invites() -> void:

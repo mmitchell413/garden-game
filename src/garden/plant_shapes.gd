@@ -130,7 +130,7 @@ func _radish(size: float, reach: float) -> void:
 	var crown := Vector3(0.0, root * 0.91, 0.0)
 	if root > 0.02:
 		# The shoulder of the root pushes up out of the soil as it fattens.
-		_mesh.ball(Vector3(0.0, root * 0.06, 0.0), root, Color("c63d43"), Vector3(1.0, 0.95, 1.0), 0.0, 0.0, Color("932f48"), 10, 18)
+		_mesh.crop_part(GardenKit.RADISH, Vector3.UP * root * 0.06, root, Color("c83e45"))
 	if size < 0.2:
 		_mesh.stem([Vector3.ZERO, Vector3(0.0, 0.1, 0.0)], 0.014, 0.012, Color("cf8d86"))
 		_seed_leaves(Vector3(0.0, 0.1, 0.0), 0.13, 0.11, RADISH_LEAF)
@@ -268,9 +268,9 @@ func _tomato_truss(base: Vector3, heading: float, ripe: float) -> void:
 	for i in 4:
 		var segment := 1 if i < 2 else 2
 		var joint := line[segment].lerp(line[segment + 1], [0.0, 0.62, 0.25, 1.0][i])
-		var side := Vector3(-out.z, 0.0, out.x) * (0.18 if i % 2 == 0 else -0.18)
+		var side := Vector3(-out.z, 0.0, out.x) * (0.207 if i % 2 == 0 else -0.207)
 		var at := joint + side - Vector3.UP * 0.08
-		_mesh.stem([joint, joint + side * 0.75, at], 0.016, 0.011, TOMATO_LEAF, 0.12, 0.25, PlantMesh.LEAFY, 5)
+		_mesh.stem([joint, joint + side * 0.57 + Vector3.UP * 0.026, joint + side * 0.92, at], 0.019, 0.014, TOMATO_LEAF, 0.12, 0.25, PlantMesh.LEAFY, 5)
 		if ripe < 0.25:
 			for petal in 5:
 				_mesh.leaf(at, TAU * petal / 5.0, 0.3, -0.6, 0.1, 0.05, [0.7, 1.0, 0.0], Palette.BUTTER, {"healthy": 0.0, "vein": Palette.BUTTER})
@@ -279,10 +279,9 @@ func _tomato_truss(base: Vector3, heading: float, ripe: float) -> void:
 		var own := clampf(ripe * 1.25 - i * 0.09, 0.0, 1.0)
 		var radius := lerpf(0.07, 0.19, smoothstep(0.2, 0.75, own))
 		var color := GREEN_FRUIT.lerp(Color("e0913f"), smoothstep(0.72, 0.86, own)).lerp(Palette.BRICK_RED, smoothstep(0.84, 1.0, own))
-		_mesh.ball(at - Vector3(0.0, radius, 0.0), radius, color, Vector3(1.02, 0.99, 1.02), 0.12, 0.25, color.darkened(0.18), 10, 16)
-		for sepal in 5:
-			_mesh.leaf(at - Vector3(0.0, radius * 0.1, 0.0), TAU * sepal / 5.0, 0.3, -0.7, radius * 0.95, radius * 0.4, [0.8, 1.0, 0.0],
-				TOMATO_LEAF, {"flop": 0.12, "sway": 0.25})
+		var center := at - Vector3.UP * radius
+		_mesh.crop_part(GardenKit.TOMATO, center, radius, color.darkened(0.06), 0.12, 0.25)
+		_mesh.crop_part(GardenKit.CALYX, center, radius, Color.WHITE, 0.12, 0.25, PlantMesh.LEAFY)
 
 
 func _marigold(size: float, reach: float, fruit: float) -> void:

@@ -1,0 +1,311 @@
+"""Regenerate the garden kit with Python 3.10+, no packages required.
+
+All coordinates use Godot's Y-up frame. One mesh per file, with painted
+vertex colours so the game can share toon materials and batch the parts.
+"""
+import json
+import struct
+from math import cos, sin, pi, tau, sqrt
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parents[2] / "assets/models"
+X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+O = (0, 0, 0)
+
+
+def add(*vs):
+    return tuple(map(sum, zip(*vs)))
+
+
+def mul(v, a):
+    return tuple(x * a for x in v)
+
+
+def sub(a, b):
+    return add(a, mul(b, -1))
+
+
+def cross(a, b):
+    x, y, z = a
+    u, v, w = b
+    return y*w-z*v, z*u-x*w, x*v-y*u
+
+
+def unit(v):
+    return mul(v, 1 / sqrt(sum(x*x for x in v)))
+
+
+def paint(hex_code, shade=1):
+    return tuple(min(1, c / 255 * shade) for c in bytes.fromhex(hex_code))
+
+
+class Model:
+    def __init__(self):
+        self.points, self.colors, self.faces = [], [], []
+
+    def point(self, p, color):
+        self.points.append(p)
+        self.colors.append(color)
+        return len(self.points) - 1
+
+    def strip(self, a, b):
+        for i in range(len(a)):
+            self.faces.extend([(a[i-1], a[i], b[i]), (b[i], b[i-1], a[i-1])])
+
+    def cap(self, ring):
+        for i in range(2, len(ring)):
+            self.faces.append((ring[0], ring[i-1], ring[i]))
+
+    def sweep(self, path, color, n=10, ref=X, deform=None, caps=True, fixed=None, soften=False):
+        """Rows are (centre, radius, shade). Carry the frame along a curved path."""
+        rings = []
+        for i, (p, r, shade) in enumerate(path):
+            axis = fixed or unit(sub(path[min(i+1, len(path)-1)][0], path[max(i-1, 0)][0]))
+            side = unit(cross(axis, ref))
+            ref = cross(side, axis)
+            ring = []
+            for j in range(n):
+                t = j * tau / n
+                pos = add(p, mul(ref, r*cos(t)), mul(side, r*sin(t)))
+                tint = paint(color, shade)
+                if deform:
+                    pos, tint = deform(pos, t, i, tint)
+                ring.append(pos + tint)
+            rings.append(ring)
+        if soften:
+            # One pass of corner cutting along the silhouette, preserving
+            # the first and last rings so attachments stay at their anchors.
+            rounded = [rings[0]]
+            for i in range(1, len(rings)-1):
+                for neighbor in (rings[i-1], rings[i+1]):
+                    rounded.append([add(mul(p, .76), mul(q, .24))
+                                    for p, q in zip(rings[i], neighbor)])
+            rings = rounded + [rings[-1]]
+        for i, row in enumerate(rings):
+            ring = [self.point(v[:3], v[3:]) for v in row]
+            if i:
+                self.strip(last, ring)
+            elif caps:
+                self.cap(ring[::-1])
+            last = ring
+        if caps:
+            self.cap(last)
+
+    def profile(self, p, rows, color, n=16, axis=Y, **kw):
+        self.sweep([(add(p, mul(axis, h)), r, s) for h, r, s in rows], color, n, fixed=axis, **kw)
+
+    def cord(self, points, radius, color, n=8, ref=X, soften=False):
+        self.sweep([(p, radius, 1) for p in points], color, n, ref, soften=soften)
+
+    def save(self, name):
+        normals = [O] * len(self.points)
+        for a, b, c in self.faces:
+            origin = self.points[a]
+            normal = unit(cross(sub(self.points[b], origin), sub(self.points[c], origin)))
+            for i in (a, b, c):
+                normals[i] = add(normals[i], normal)
+        data, views, accessors = bytearray(), [], []
+
+        def channel(values, size, index=False):
+            while len(data) % 4:
+                data.append(0)
+            start = len(data)
+            for value in values:
+                data.extend(struct.pack("<" + ("H" if index else "f") * size, *value))
+            views.append(dict(buffer=0, byteOffset=start, byteLength=len(data)-start))
+            accessors.append(dict(bufferView=len(views)-1, componentType=5123 if index else 5126,
+                                  count=len(values), type="SCALAR" if index else "VEC3"))
+            return len(views)-1
+
+        attrs = dict(POSITION=channel(self.points, 3),
+                     NORMAL=channel(list(map(unit, normals)), 3),
+                     COLOR_0=channel(self.colors, 3))
+        accessors[0].update(min=list(map(min, zip(*self.points))), max=list(map(max, zip(*self.points))))
+        primitive = dict(attributes=attrs, indices=channel([(v,) for f in self.faces for v in f], 1, True))
+        scene = dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=[0])],
+                     nodes=[dict(mesh=0, name=name)], meshes=[dict(primitives=[primitive])],
+                     buffers=[dict(byteLength=len(data))], bufferViews=views, accessors=accessors)
+
+        def chunk(kind, raw, pad):
+            raw += pad * (-len(raw) % 4)
+            return struct.pack("<I4s", len(raw), kind) + raw
+
+        chunks = chunk(b"JSON", json.dumps(scene).encode(), b" ") + chunk(b"BIN\0", data, b"\0")
+        (OUT / (name + ".glb")).write_bytes(struct.pack("<4sII", b"glTF", 2, 12+len(chunks)) + chunks)
+        print(name, len(self.faces), "triangles")
+
+
+def watering_can():
+    m = Model()
+    tin, seam, brass = "828c91", "626870", "b18450"
+    body = (0, 0, -.065)
+
+    def hammer(p, t, i, color):
+        x, y, z = p
+        dent = max(0, 1-((t-3.37)/.55)**2-((y+.20)/.105)**2)
+        return (x+.012*dent, y, z), mul(color, 1+.035*sin(5*t)-.12*dent)
+
+    # Continuous rolled lip, dark recessed interior and folded foot.
+    m.profile(body, [(-.326,.14,.63),(-.323,.155,.82),(-.31,.157,1.1),(-.303,.15,.86),
+                     (-.285,.15,.96),(-.21,.146,1),(-.16,.143,1.04),(-.115,.14,1.09),
+                     (-.108,.147,1.22),(-.096,.144,1.26),(-.096,.132,.86),
+                     (-.117,.13,.55),(-.256,.13,.36)], tin, 30, deform=hammer)
+    for y, r in [(-.285,.152),(-.147,.145)]:
+        m.profile(body, [(y-.005,r-.003,.76),(y,r,1.23),(y+.006,r-.003,.93)], tin, 26, caps=False)
+    m.profile(body, [(-.205,.125,.65),(-.201,.126,1)], "51727a", 20)
+    # Carrying arch centred on the grip, with a turned wooden sleeve.
+    m.cord([(0,-.117,.071),(0,-.053,.072),(0,-.015,.056),(0,0,.032),
+            (0,0,-.052),(0,-.01,-.12),(0,-.043,-.18),(0,-.109,-.198)], .014, seam, 10, soften=True)
+    m.profile(O, [(-.066,.018,.73),(-.06,.022,1),(-.048,.021,.92),
+                  (.039,.021,1.1),(.046,.022,.91),(.05,.017,.75)], "a76038", 12, Z)
+    m.cord([(0,-.134,.068),(0,-.119,.112),(0,-.117,.145),(0,-.124,.175),
+            (0,-.14,.198),(0,-.167,.212),(0,-.196,.217),(0,-.225,.21),
+            (0,-.247,.194),(0,-.267,.17),(0,-.28,.136),(0,-.283,.069)], .014, tin, 10, soften=True)
+    # Flared socket, tapered spout and perforated rose.
+    start = (0,-.251,-.17)
+    axis = unit((0,.213,-.315))
+    m.profile(start, [(0,.062,.68),(.061,.061,.93),(.067,.057,1.2),(.081,.042,.94),
+                      (.31,.021,1),(.33,.024,1.16)], tin, 14, axis)
+    m.profile(start, [(.321,.024,.64),(.335,.032,.91),(.374,.067,1),(.385,.073,1.15),
+                      (.393,.069,1.12),(.394,.061,.85)], brass, 20, axis)
+    for count, radius in [(1,0),(7,.022),(14,.046)]:
+        for i in range(count):
+            t = tau*i/count
+            at = add(start, mul(X, radius*cos(t)), mul(cross(axis,X), radius*sin(t)))
+            m.profile(at, [(.393,.005,1),(.395,.005,1)], "473c36", 5, axis)
+    for side in [-1, 1]:
+        for height in [-.13,-.263]:
+            m.profile((0,height,-.065), [(.135,.012,.6),(.148,.012,1),(.153,.007,1.2)],
+                      brass, 8, mul(X,side), ref=Y)
+    m.save("watering_can")
+
+def hands():
+    m = Model()
+    # Pale ribs pick up the player's coat tint in the shader.
+    def knit(p, t, i, color):
+        rib = cos(20*t + .25*i) if i < 6 else sin(6*t+i*.6)
+        return add(p, (.0015*rib*cos(t),.0015*rib*sin(t),0)), mul(color, .94+.06*rib)
+
+    m.profile(O, [(0,.041,.72),(.005,.052,1),(.011,.055,1.12),(.041,.052,1.05),
+                  (.046,.055,1.12),(.052,.05,.75),(.056,.047,.74),(.067,.06,.94),
+                  (.093,.062,1),(.105,.058,.85),(.123,.062,.94),(.21,.077,.92),(.27,.076,.85),(.31,.058,.78)],
+              "ededde", 48, Z, deform=knit)
+    m.save("sleeve")
+    leather, thread = "b77e49", "f2cf8b"
+    for wave in [False, True]:
+        m = Model()
+        def palm(p, t, i, color):
+            x, y, z = p
+            return (x, y, z*.55) if wave else (x*.62+.026,y,z), color
+
+        m.profile(O, [(-.052,.023,.74),(-.038,.045,.9),(-.012,.055,1),
+                      (.023,.056,1.02),(.042,.047,1.08),(.048,.03,.94)], leather, 18, deform=palm, soften=True)
+        for i, length in enumerate([.078,.088,.082,.065]):
+            z = (i-1.5)*.027
+            if wave:
+                path = [((z,.029,0),.015,.87),((z*1.13,.067,0),.015,1),
+                        ((z*1.28,.027+length,.006),.013,1.06),
+                        ((z*1.29,.036+length,.009),.007,1.1)]
+            else:
+                path = [((.039,.018,z),.018,.84),((.02,.037,z),.017,1),
+                        ((-.012,.039,z),.016,1.08),((-.035,.021,z),.015,1),
+                        ((-.037,-.006,z),.014,.94),((-.024,-.024,z),.013,.84),
+                        ((-.016,-.026,z),.008,.78)]
+            m.sweep(path, leather, 10, Z, soften=True)
+        if wave:
+            thumb = [(-.029,-.018,0),(-.06,.004,.004),(-.08,.032,.009),(-.082,.041,.01)]
+        else:
+            thumb = [(.022,-.019,.032),(-.007,-.023,.05),(-.042,-.004,.038),
+                     (-.05,.013,.016),(-.047,.02,.003)]
+        m.sweep([(p,.019 if i < len(thumb)-1 else .01, .95+.035*i)
+                 for i,p in enumerate(thumb)], "c38b54", 10, Z, soften=True)
+        # Saddle stitches along the gauntlet.
+        for i in range(10):
+            t = i*pi/10
+            def stitch(a):
+                return (.049*cos(a),-.026,.027*sin(a)) if wave else (.026+.03*cos(a),-.026,.05*sin(a))
+            m.cord([stitch(t),stitch(t+.16)],.0017,thread,5,Y)
+        if not wave:
+            for i in range(6):
+                z = -.037+i*.013
+                m.cord([(-.021,.036,z),(-.021,.036,z+.006)],.0013,thread,5)
+        m.save("wave" if wave else "grip")
+
+
+def crops():
+    m = Model()
+    def shoulder(p, t, i, color):
+        x,y,z = p
+        return (x+.09*y*y,y,z*(.96+.025*cos(t*3))), mul(color,1+.045*sin(t*5))
+    m.profile(O, [(-1.6,.025,1),(-1.18,.13,.94),(-.89,.44,.85),(-.63,.77,.8),
+                  (-.31,.956,.9),(.08,1,.99),(.41,.925,1),(.71,.749,1.04),
+                  (.873,.44,1.09),(.906,.25,1.02),(.858,.13,.82),(.89,.08,.72)],
+              "ffffff", 20, deform=shoulder)
+    m.save("radish")
+    m = Model()
+    def lobes(p, t, i, color):
+        x,y,z = p
+        groove = (.5+.5*cos(6*t+.13*i))**3
+        pinch = 1-groove*(.036+.092*y*y)
+        return (x*pinch,y*(1-.05*groove),z*pinch), mul(color,1-.09*groove)
+    m.profile(O, [(-.86,.12,.67),(-.895,.32,.8),(-.83,.52,.85),(-.66,.79,.91),
+                  (-.34,.979,.95),(.05,1.04,1),(.41,.983,1.03),(.71,.79,1.04),
+                  (.86,.54,1.06),(.91,.35,1),(.84,.2,.84),(.76,.09,.65)],
+              "ffffff", 24, deform=lobes)
+    m.save("tomato")
+    m = Model()
+    for i in range(5):
+        t = i*tau/5
+        out = (cos(t),0,sin(t))
+        side = cross(Y,out)
+        for j,(r,h,w) in enumerate([(.02,.83,.085),(.26,.975,.185),(.49,.967,.145),
+                                    (.69,.89,.097),(.898,.78+.19*sin(i*2),.012)]):
+            # Thin diamond cross section with a raised central vein.
+            p = add(mul(out,r),mul(Y,h))
+            ring = [m.point(add(p,mul(side,a*w),mul(Y,b*w)),paint("587633",s))
+                    for a,b,s in [(1,0,1),(0,.47,1.31),(-1,0,1),(0,-.18,.78)]]
+            if j:
+                m.strip(last,ring)
+            else:
+                m.cap(ring[::-1])
+            last = ring
+        m.cap(last)
+    m.profile(O, [(.75,.116,.8),(.94,.105,1),(1.05,.08,1.14)], "69853e", 8)
+    m.save("calyx")
+
+def beds():
+    # Normalized length and height. Keep the rail thickness fixed in game.
+    for post in [False, True]:
+        m = Model()
+        rows = [(-.5,.9),(-.46,1),(.38,1),(.46,.97),(.5,.76)] if post else [
+            (-.5,.9),(-.49,1),(-.25,.97),(.04,1),(.34,.97),(.49,1),(.5,.92)]
+        for j,(u,scale) in enumerate(rows):
+            ring = []
+            for a,b,shade in [(.5,.36,.98),(.38,.5,1.09),(.25,.5,1.05),(-.24,.5,1),(-.36,.5,1),(-.5,.38,.85),
+                              (-.5,-.38,.78),(-.36,-.5,.94),(-.23,-.5,.99),(.23,-.5,1.04),(.38,-.5,1.06),(.5,-.36,1)]:
+                a,b = a*scale,b*scale
+                if post:
+                    p = (a+.025*u,u+.026*a,-b+.04*u)
+                else:
+                    p = (u,a+.035*sin(6*u+.4)+.02*b,b+.084*cos(4.7*u))
+                ring.append(m.point(p, paint("ece0c9",shade*(.967+.032*cos(7*u)))))
+            if j:
+                m.strip(last,ring)
+            else:
+                m.cap(ring[::-1])
+            last = ring
+        m.cap(last)
+        if post:
+            for y in [-.21,.17]:
+                for axis in [X,Z]:
+                    m.profile((0,y,0),[(.43,.09,.59),(.515,.091,.72),(.545,.071,1)],
+                              "aa774a", 8, axis, ref=Y)
+        m.save("oak_post" if post else "oak_board")
+
+
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True, parents=True)
+    watering_can()
+    hands()
+    crops()
+    beds()

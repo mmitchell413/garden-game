@@ -87,11 +87,17 @@ static func _add_planks(root: Node3D, half: Vector2, rim: float, layers: int, co
 		for layer in layers:
 			var height := thickness * (layer + 0.5)
 			var tone := color.darkened(0.08 * ((layer + 1) % 2))
-			Paint.part(root, Paint.rounded(Vector3(edge.x * 2.0 + 0.1, thickness * 1.08, BOARD), 0.22), tone, Vector3(0.0, height, edge.y * side))
-			Paint.part(root, Paint.rounded(Vector3(BOARD, thickness * 1.08, edge.y * 2.0 + 0.1), 0.22), tone, Vector3(edge.x * side, height, 0.0))
+			var board := GardenKit.mesh(GardenKit.BOARD)
+			var turn := 180.0 * (layer % 2)
+			Paint.part(root, board, tone, Vector3(0, height, edge.y * side),
+				Vector3(0, turn, 0), Vector3(edge.x * 2.0, thickness * 1.09, BOARD))
+			Paint.part(root, board, tone, Vector3(edge.x * side, height, 0),
+				Vector3(0, turn + 90, 0), Vector3(edge.y * 2.0, thickness * 1.09, BOARD))
 		for end: float in [-1.0, 1.0]:
-			Paint.part(root, Paint.rounded(Vector3(0.3, rim + 0.16, 0.3), 0.25), post,
-				Vector3(edge.x * side, (rim + 0.1) / 2.0, edge.y * end), Vector3(0.0, 4.0 * side, 0.0))
+			var turn := rad_to_deg(atan2(side, end)) - 45.0 + 3.0 * side
+			Paint.part(root, GardenKit.mesh(GardenKit.POST), post.lightened(0.12),
+				Vector3(edge.x * side, (rim + 0.1) / 2.0, edge.y * end),
+				Vector3(0, turn, 0), Vector3(0.32, rim + 0.16, 0.32))
 
 
 ## Corrugated sheet with a rolled top edge and rounded corners.
