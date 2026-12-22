@@ -44,7 +44,7 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 		else:
 			_set_row(need, scores[need], GardenWords.score_word(scores[need]))
 		_rows[need].visible = garden.stage_of(id) != Garden.Stage.SPENT and not garden.is_resting(id, today.day)
-	_tip.text = GardenWords.plant_tip(garden, id, today, snow)
+	_tip.text = Controls.fill(GardenWords.plant_tip(garden, id, today, snow))
 
 
 func show_soil(garden: Garden, slot: Vector2i, day: int) -> void:

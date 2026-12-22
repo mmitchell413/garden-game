@@ -22,6 +22,8 @@ var _sure_row: HBoxContainer
 var _saved_date := ""
 var _is_busy := false
 var _model := GnomeModel.new()
+var _settings := SettingsCard.new()
+var _panel: Control
 
 
 func _ready() -> void:
@@ -57,11 +59,12 @@ func _ready() -> void:
 	visit.add_theme_constant_override("separation", 10)
 	column.add_child(visit)
 	_address_edit.text = Settings.last_address
-	_address_edit.placeholder_text = "Friend's address"
+	_address_edit.placeholder_text = "Invite code or address"
 	_address_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_address_edit.text_submitted.connect(func(_text: String) -> void: _on_visit_pressed())
 	visit.add_child(_address_edit)
 	_visit_button = _add_button(visit, "Visit", _on_visit_pressed)
+	_add_button(column, "Settings", _open_settings)
 	_last_row = _add_pair(column, "Start a new garden", func() -> void: _ask_to_start_over(true), "Quit", func() -> void: get_tree().quit())
 	_start_over_button = _last_row.get_child(0)
 	_sure_row = _add_pair(column, "Keep my garden", func() -> void: _ask_to_start_over(false), "Yes, start fresh", func() -> void: start_over_chosen.emit())
@@ -71,6 +74,20 @@ func _ready() -> void:
 	_start_over_button.visible = false
 	column.add_child(_status)
 	_refresh_model()
+	_panel = panel
+	var middle := CenterContainer.new()
+	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	middle.add_child(_settings)
+	add_child(middle)
+	_settings.closed.connect(func() -> void:
+		_panel.visible = true
+		focus_first())
+
+
+func _open_settings() -> void:
+	_panel.visible = false
+	_settings.open()
 
 
 func _process(delta: float) -> void:
@@ -140,7 +157,7 @@ func _on_visit_pressed() -> void:
 		return
 	var address := _address_edit.text.strip_edges()
 	if address == "":
-		show_status("Type your friend's address first. They can find it in their pause menu.")
+		show_status("Type the invite code or address your friend sent you. They can find it in their break menu.")
 		return
 	Settings.last_address = address
 	join_chosen.emit(address)

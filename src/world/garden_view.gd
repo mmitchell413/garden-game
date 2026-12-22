@@ -11,6 +11,8 @@ const LOOK_STEP := 0.08
 ## How far a tall plant leans with nothing to hold it, and after a windy day.
 const SPRAWL := 0.3
 const BENT := 0.8
+## One for each tool, in the order of Garden.Tool.
+const TOOL_SOUNDS: Array[String] = ["dig", "till", "plant", "water", "snip", "pick"]
 
 ## Bed id -> its view.
 var _plots: Dictionary[int, PlotView] = {}
@@ -255,6 +257,7 @@ func _add_picture(plaque: Node3D, species: Species) -> void:
 
 func _on_tool_used(_id: int, tool: Garden.Tool, slot: Vector2i) -> void:
 	var at := MapData.slot_position(slot, soil_height(slot))
+	Sounds.play_at(TOOL_SOUNDS[tool], at)
 	match tool:
 		Garden.Tool.CAN:
 			at.y += 1.1

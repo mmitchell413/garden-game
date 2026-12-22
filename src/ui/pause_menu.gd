@@ -6,14 +6,27 @@ signal resumed
 signal left
 
 const KEYS := [
-	["WASD", "walk"], ["Shift", "skip along"], ["Space", "hop"], ["G", "wave"],
-	["Click", "use tool"], ["1 to 6", "change tool"], ["Q", "right tool"], ["R", "next seeds"],
-	["B", "build"], ["C", "calendar"], ["J", "journal and seeds"], ["E", "sleep, talk or travel"],
+	["{walk}", "walk"], ["{look}", "look"], ["{skip_along}", "skip along"], ["{jump}", "hop"],
+	["{use_tool}", "use tool"], ["{tools}", "change tool"], ["{right_tool}", "right tool"], ["{next_seed}", "next seeds"],
+	["{build}", "build"], ["{calendar}", "calendar"], ["{journal}", "journal and seeds"], ["{interact}", "sleep, talk or travel"],
+	["{wave}", "wave"],
 ]
-const HOST_KEY := ["T", "let an hour pass"]
+const HOST_KEY := ["{pass_hour}", "let an hour pass"]
 
-var _friends_note := CozyTheme.note()
+## Where friends connect, for opening the way to the internet.
+var port := Session.DEFAULT_PORT
+
+var _panel := PanelContainer.new()
+var _settings := SettingsCard.new()
 var _keys := GridContainer.new()
+## Everything about friends, while hosting.
+var _friends := VBoxContainer.new()
+var _friends_note := CozyTheme.note()
+var _open_button := CozyTheme.button("Open the garden to friends", _on_open_pressed)
+var _invite_button := CozyTheme.button("", _on_invite_pressed)
+var _code_row := HBoxContainer.new()
+var _code := CozyTheme.heading("", 32)
+var _copy_button := CozyTheme.button("Copy", _on_copy_pressed)
 var _build_switch := CheckButton.new()
 var _trade_switch := CheckButton.new()
 var _back_button := CozyTheme.button("Back to the garden", close)
@@ -31,61 +44,130 @@ func _ready() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 480.0
-	center.add_child(panel)
+	_panel.custom_minimum_size.x = 560.0
+	center.add_child(_panel)
+	center.add_child(_settings)
+	_settings.closed.connect(func() -> void:
+		_panel.visible = true
+		_back_button.grab_focus())
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
-	panel.add_child(column)
+	_panel.add_child(column)
 
 	column.add_child(CozyTheme.heading("Taking a break"))
-	column.add_child(_friends_note)
-	_add_slider(column, "Look speed", "mouse_sensitivity", 0.2, 3.0)
-	_add_slider(column, "Field of view", "field_of_view", 55.0, 100.0)
-	_add_slider(column, "Grass", "grass_density", 0.1, 1.0)
-	_add_switch(column, "Walking bob", "head_bob")
-	_add_switch(column, "Invert up and down", "invert_look")
-	_add_switch(column, "Friends may build with your coins", "guests_may_build", _build_switch)
-	_add_switch(column, "Friends may buy and sell", "guests_may_trade", _trade_switch)
-	for switch: CheckButton in [_build_switch, _trade_switch]:
-		switch.toggled.connect(func(_on: bool) -> void:
-			Session.let_guests(Settings.guests_may_build, Settings.guests_may_trade))
+	column.add_child(_back_button)
+	column.add_child(CozyTheme.button("Settings", _on_settings_pressed))
+	column.add_child(_open_button)
+	column.add_child(_make_friends())
 	column.add_child(HSeparator.new())
 	_keys.columns = 4
 	_keys.add_theme_constant_override("h_separation", 14)
 	_keys.add_theme_constant_override("v_separation", 0)
 	column.add_child(_keys)
-	column.add_child(_back_button)
 	column.add_child(_leave_button)
+	Session.doorway.changed.connect(_refresh_friends)
+	Controls.changed.connect(_list_keys)
 	visible = false
+
+
+func _make_friends() -> Control:
+	_friends.add_theme_constant_override("separation", 8)
+	_friends.add_child(HSeparator.new())
+	_friends.add_child(_friends_note)
+	_code_row.add_theme_constant_override("separation", 14)
+	_code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_code_row.add_child(_code)
+	_code_row.add_child(_copy_button)
+	_friends.add_child(_code_row)
+	_friends.add_child(_invite_button)
+	_add_switch("Friends may build with your coins", "guests_may_build", _build_switch)
+	_add_switch("Friends may buy and sell", "guests_may_trade", _trade_switch)
+	return _friends
+
+
+func _add_switch(text: String, setting: String, switch: CheckButton) -> void:
+	switch.text = text
+	switch.button_pressed = Settings.get(setting)
+	switch.toggled.connect(func(on: bool) -> void:
+		Settings.set(setting, on)
+		Session.let_guests(Settings.guests_may_build, Settings.guests_may_trade))
+	_friends.add_child(switch)
 
 
 func open() -> void:
 	visible = true
+	_panel.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().paused = Session.mode == Session.Mode.SOLO
-	_friends_note.visible = Session.mode == Session.Mode.HOST
-	_build_switch.visible = Session.mode == Session.Mode.HOST
-	_trade_switch.visible = _build_switch.visible
-	var addresses := local_addresses()
-	if addresses.is_empty():
-		_friends_note.text = "Connect to your home network so friends can visit."
-	else:
-		_friends_note.text = "Friends on your network can visit you at %s" % " or ".join(addresses)
-	_list_keys(KEYS + [HOST_KEY] if Session.is_host() else KEYS)
-	var has_guests := Session.is_host() and Session.roster.size() > 1
-	_leave_button.text = "Close the garden for everyone" if has_guests else "Leave the garden"
+	_refresh_friends()
+	_list_keys()
 	_back_button.grab_focus()
 
 
+func _refresh_friends() -> void:
+	if not visible:
+		return
+	get_tree().paused = Session.mode == Session.Mode.SOLO
+	_open_button.visible = Session.mode == Session.Mode.SOLO
+	_friends.visible = Session.mode == Session.Mode.HOST
+	var has_guests := Session.is_host() and Session.roster.size() > 1
+	_leave_button.text = "Close the garden for everyone" if has_guests else "Leave the garden"
+	var addresses := local_addresses()
+	var at_home := "At home, friends can visit at %s." % " or ".join(addresses) if not addresses.is_empty() \
+		else "Connect to your home network so friends can visit."
+	var doorway := Session.doorway
+	_code_row.visible = doorway.state == Doorway.State.OPEN
+	_code.text = doorway.code
+	_copy_button.text = "Copy"
+	_invite_button.disabled = doorway.state == Doorway.State.ASKING
+	match doorway.state:
+		Doorway.State.SHUT:
+			_friends_note.text = at_home
+			_invite_button.text = "Invite friends over the internet"
+		Doorway.State.ASKING:
+			_friends_note.text = at_home
+			_invite_button.text = "Asking your router..."
+		Doorway.State.OPEN:
+			_friends_note.text = "%s\nAnywhere else, they type this code. Share it only with friends: it leads to your home's internet address, and works until you close the garden." % at_home
+			_invite_button.text = "Stop inviting"
+		Doorway.State.FAILED:
+			_friends_note.text = "%s\n%s" % [at_home, doorway.trouble]
+			_invite_button.text = "Try again"
+
+
+func _on_settings_pressed() -> void:
+	_panel.visible = false
+	_settings.open()
+
+
+func _on_open_pressed() -> void:
+	if Session.open_to_friends(port) != OK:
+		_open_button.text = "Could not open. Is another game running?"
+		return
+	_refresh_friends()
+	_invite_button.grab_focus()
+
+
+func _on_invite_pressed() -> void:
+	if Session.doorway.state == Doorway.State.OPEN:
+		Session.stop_inviting()
+	else:
+		Session.doorway.open(port)
+
+
+func _on_copy_pressed() -> void:
+	DisplayServer.clipboard_set(Session.doorway.code)
+	_copy_button.text = "Copied"
+
+
 ## Two keys to a line, each beside what it does.
-func _list_keys(keys: Array) -> void:
+func _list_keys() -> void:
+	var keys: Array = KEYS + [HOST_KEY] if Session.is_host() else KEYS
 	for old in _keys.get_children():
 		_keys.remove_child(old)
 		old.queue_free()
 	for entry: Array in keys:
 		for i in 2:
-			var words := CozyTheme.note(entry[i])
+			var words := CozyTheme.note(Controls.fill(entry[i]))
 			words.autowrap_mode = TextServer.AUTOWRAP_OFF
 			words.add_theme_font_size_override("font_size", 18)
 			if i == 0:
@@ -103,6 +185,7 @@ func close() -> void:
 
 
 func _put_away() -> void:
+	_settings.close()
 	visible = false
 	get_tree().paused = false
 	Settings.save()
@@ -119,7 +202,7 @@ static func local_addresses() -> Array[String]:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("pause"):
+	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
 		get_viewport().set_input_as_handled()
 		close()
 
@@ -128,29 +211,3 @@ func _on_leave_pressed() -> void:
 	_put_away()
 	left.emit()
 
-
-func _add_slider(column: Control, text: String, setting: String, low: float, high: float) -> void:
-	var row := HBoxContainer.new()
-	var label := Label.new()
-	label.text = text
-	label.custom_minimum_size.x = 160.0
-	row.add_child(label)
-	var slider := HSlider.new()
-	slider.min_value = low
-	slider.max_value = high
-	slider.step = (high - low) / 40.0
-	slider.value = Settings.get(setting)
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	slider.value_changed.connect(func(value: float) -> void:
-		Settings.set(setting, value)
-		Settings.changed.emit())
-	row.add_child(slider)
-	column.add_child(row)
-
-
-func _add_switch(column: Control, text: String, setting: String, switch := CheckButton.new()) -> void:
-	switch.text = text
-	switch.button_pressed = Settings.get(setting)
-	switch.toggled.connect(func(on: bool) -> void: Settings.set(setting, on))
-	column.add_child(switch)

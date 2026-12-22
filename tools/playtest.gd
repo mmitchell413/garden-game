@@ -8,6 +8,9 @@ const PIXELS_PER_DEGREE := PI / 180.0 / Gnome.MOUSE_SCALE
 ## Slots are counted from the corner of the first bed.
 const FIRST_SLOT := Layout.FIRST_BED.position * Garden.SLOTS_PER_SQUARE
 const ARRIVE_DISTANCE := 0.35
+## In the order Godot numbers them.
+const PAD_BUTTONS: Array[String] = ["a", "b", "x", "y", "view", "guide", "menu", "left_stick", "right_stick", "lb", "rb", "up", "down", "left", "right"]
+const PAD_AXES: Array[String] = ["left_x", "left_y", "right_x", "right_y", "lt", "rt"]
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 
 var _main: Node
@@ -55,6 +58,8 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			Input.action_press(words[1])
 			await _frames(roundi(words[2].to_float() * FRAMES_PER_SECOND))
 			Input.action_release(words[1])
+		"pad":
+			return await _press_pad(words)
 		"use":
 			await _use(maxf(rest.to_float(), 0.05))
 		"aim":
@@ -204,6 +209,31 @@ func _tap(action: String) -> bool:
 			await _press(event)
 			return true
 	return false
+
+
+## "pad a" presses a button, and "pad left_y -1 2" pushes a stick or trigger for two seconds.
+func _press_pad(words: PackedStringArray) -> bool:
+	if words.size() < 2:
+		return false
+	var button := PAD_BUTTONS.find(words[1])
+	if button >= 0:
+		for is_down: bool in [true, false]:
+			var press := InputEventJoypadButton.new()
+			press.button_index = button as JoyButton
+			press.pressed = is_down
+			Input.parse_input_event(press)
+			await _frames(roundi(words[2].to_float() * FRAMES_PER_SECOND) if is_down and words.size() > 2 else 4)
+		return true
+	var axis := PAD_AXES.find(words[1])
+	if axis < 0 or words.size() < 4:
+		return false
+	for value: float in [words[2].to_float(), 0.0]:
+		var push := InputEventJoypadMotion.new()
+		push.axis = axis as JoyAxis
+		push.axis_value = value
+		Input.parse_input_event(push)
+		await _frames(roundi(words[3].to_float() * FRAMES_PER_SECOND) if value else 2)
+	return true
 
 
 func _click(text: String) -> bool:

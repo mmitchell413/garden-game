@@ -45,9 +45,9 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 			return "Thirsty, but enough rain is on its way today."
 		return "Thirsty: water today."
 	if fears_frost and frost_cloth_saves(garden, id, today):
-		return "%s tonight. Press B to cover the bed with frost cloth." % _threat(today)
+		return "%s tonight. Press {build} to cover the bed with frost cloth." % _threat(today)
 	if Climate.here().needs_glass(species) and fears_frost:
-		return "Tonight will be too cold for it. Press B to put a heated glasshouse over the bed."
+		return "Tonight will be too cold for it. Press {build} to put a heated glasshouse over the bed."
 	if garden.fears_hard_frost(id, today, snow):
 		return "A hard frost tonight will end its season. Real gardens do this too."
 	if fears_frost:
@@ -55,8 +55,8 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 	if garden.lacks_support(id):
 		var support := PieceKind.find(species.supports[0]).with_article()
 		if garden.fears_wind(id, today):
-			return "Wind today may bend it. Press B to give it %s." % support
-		return "Would love %s to climb. Press B to build one." % support
+			return "Wind today may bend it. Press {build} to give it %s." % support
+		return "Would love %s to climb. Press {build} to build one." % support
 	if garden.is_soggy(id):
 		return "Soggy from days of rain. Raised and metal beds drain better."
 	if garden.wants_pruning(id):
@@ -563,9 +563,9 @@ static func stores_text(garden: Garden) -> String:
 ## One gentle pointer at a time, until the first harvest.
 static func next_step(garden: Garden, today: DayWeather) -> String:
 	if garden.layout.beds().is_empty():
-		return "Press B to build a garden bed."
+		return "Press {build} to build a garden bed."
 	var is_first_bed_alone := garden.layout.pieces.size() == 1
-	const BUILD_TIP := "Want more room? Press B to build beds and paths."
+	const BUILD_TIP := "Want more room? Press {build} to build beds and paths."
 	var market := garden.market
 	if not market.harvested.is_empty():
 		if market.earned == 0 and Place.here.id == Place.HOME:

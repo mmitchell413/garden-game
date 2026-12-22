@@ -34,9 +34,13 @@ enum Mode { NONE, SOLO, HOST, GUEST }
 
 const MAX_PLAYERS := 4
 const DEFAULT_PORT := 24560
+## A stranger who connects and says nothing is shown out after this long.
+const ENTRY_SECONDS := 10.0
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 7
+const PROTOCOL := 8
 const HOST_ID := 1
+## A door_key that lets in friends who come by address, without a code.
+const OPEN_DOOR := -1
 const JOIN_TIMEOUT := 8.0
 const CLOCK_SYNC_INTERVAL := 1.0
 ## Clock differences larger than this (in game hours) snap instead of easing.
@@ -56,7 +60,7 @@ const RAIN_STEP := 0.05
 const TRIP_PATIENCE := 60.0
 ## Time for everyone's curtain to close before the garden changes.
 const TRIP_CURTAIN := 1.2
-const NO_ANSWER := "No answer. Check the address, and that your friend is hosting on the same network."
+const NO_ANSWER := "No answer. Check the code or address, and that your friend's garden is still open."
 
 var mode := Mode.NONE
 var clock := DayClock.new()
@@ -78,9 +82,15 @@ var visits: Dictionary[String, Dictionary] = {}
 ## The trip being talked over: "to", "by" and "agreed" (player -> true). Empty when there is none.
 var trip := {}
 
+## Opens the way for friends from the internet.
+var doorway := Doorway.new()
+## Host only: what an invite code from the internet has to match. 0 while closed.
+var door_key := 0
+
 var _join_time_left := 0.0
 var _clock_sync_left := 0.0
 var _own_profile := {}
+var _own_key := 0
 var _save_path := ""
 var _autosave_left := AUTOSAVE_SECONDS
 ## Host only: where each guest was last seen, and when they last used a tool.
@@ -97,6 +107,8 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(_fail_join.bind(NO_ANSWER))
 	multiplayer.server_disconnected.connect(_on_host_left)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.peer_connected.connect(_expect_entry)
+	add_child(doorway)
 	# Guests talk only to the host.
 	(multiplayer as SceneMultiplayer).server_relay = false
 
@@ -182,8 +194,28 @@ func start_host(profile: Dictionary, port := DEFAULT_PORT) -> Error:
 	return OK
 
 
-func join(address: String, profile: Dictionary, port := DEFAULT_PORT) -> Error:
+## Lets friends into the garden you are already in.
+func open_to_friends(port := DEFAULT_PORT) -> Error:
+	var peer := ENetMultiplayerPeer.new()
+	var error := peer.create_server(port, MAX_PLAYERS * 2)
+	if error != OK:
+		return error
+	multiplayer.multiplayer_peer = peer
+	mode = Mode.HOST
+	guests_may_build = Settings.guests_may_build
+	guests_may_trade = Settings.guests_may_trade
+	return OK
+
+
+## Friends already here stay. The code stops working.
+func stop_inviting() -> void:
+	door_key = 0
+	doorway.shut()
+
+
+func join(address: String, profile: Dictionary, port := DEFAULT_PORT, key := 0) -> Error:
 	_reset()
+	_own_key = key
 	var peer := ENetMultiplayerPeer.new()
 	var error := peer.create_client(address, port)
 	if error != OK:
@@ -405,6 +437,8 @@ func _reset() -> void:
 	save_garden()
 	_save_path = ""
 	is_talking = false
+	doorway.shut()
+	door_key = 0
 	_others.clear()
 	visits.clear()
 	trip = {}
@@ -654,7 +688,7 @@ func _spread_wave(about: int) -> void:
 
 
 func _on_connected_to_host() -> void:
-	_request_entry.rpc_id(HOST_ID, PROTOCOL, _own_profile)
+	_request_entry.rpc_id(HOST_ID, PROTOCOL, _own_profile, _own_key)
 
 
 func _on_host_left() -> void:
@@ -686,15 +720,31 @@ func _on_peer_disconnected(id: int) -> void:
 	_share_sleepers()
 
 
+func _address_of(id: int) -> String:
+	var peer := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id)
+	return peer.get_remote_address().trim_prefix("::ffff:") if peer else ""
+
+
+func _expect_entry(id: int) -> void:
+	if mode != Mode.HOST:
+		return
+	await get_tree().create_timer(ENTRY_SECONDS).timeout
+	if mode == Mode.HOST and not roster.has(id) and id in multiplayer.get_peers():
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+
+
 # --- Guest to host ---------------------------------------------------------------------
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_entry(protocol: int, profile: Dictionary) -> void:
+func _request_entry(protocol: int, profile: Dictionary, key: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode != Mode.HOST or roster.has(id):
 		return
 	if protocol != PROTOCOL:
 		_refuse_entry.rpc_id(id, "Your game version does not match the host's.")
+		return
+	if not Invite.is_private(_address_of(id)) and door_key != OPEN_DOOR and (door_key == 0 or key != door_key):
+		_refuse_entry.rpc_id(id, "That invite has run out. Ask your friend for a new code.")
 		return
 	if roster.size() >= MAX_PLAYERS:
 		_refuse_entry.rpc_id(id, "That garden already has four gnomes.")

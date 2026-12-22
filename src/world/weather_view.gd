@@ -85,7 +85,7 @@ func show_weather(weather: Weather, day: int, hour: float, delta: float) -> void
 
 	_set_value("snow_cover", weather.snow_depth(day, hour), share)
 	_set_value("wet_ground", _wetness(today, hour), share)
-	_set_value("wind_strength", 0.45 + 1.75 * wind, share)
+	_set_value("wind_strength", (0.45 + 1.75 * wind) * (0.25 if Settings.less_motion else 1.0), share)
 	_set_value("frost_cover", _frost(weather, day, hour), share)
 	if day != _shown_day:
 		_shown_day = day
@@ -136,7 +136,7 @@ func _fall(today: DayWeather, look: Dictionary) -> void:
 	_blow(_hail, today.kind == DayWeather.Kind.HAIL and falling > 0.1, Vector3.DOWN + slant * 0.15)
 	_blow(_snow, today.kind == DayWeather.Kind.SNOW and falling > 0.05, Vector3.DOWN + slant)
 	var has_loose_leaves: bool = look["autumn"] > 0.6 and look["bare"] < 0.97
-	_blow(_leaves, has_loose_leaves, Vector3.DOWN * 0.8 + slant * 2.0)
+	_blow(_leaves, has_loose_leaves and not Settings.less_motion, Vector3.DOWN * 0.8 + slant * 2.0)
 
 
 func _blow(fall: CPUParticles3D, is_on: bool, direction: Vector3) -> void:

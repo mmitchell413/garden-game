@@ -71,6 +71,7 @@ func greet(gnomes: Array[Vector3], delta: float) -> void:
 		var is_near := nearest < NOTICE_DISTANCE
 		if is_near and not _has_greeted.get(id, false):
 			model.wave()
+			Sounds.speak(id, model.global_position + Vector3.UP)
 		_has_greeted[id] = is_near
 		model.rotation.y = lerp_angle(model.rotation.y, goal, 1.0 - exp(-TURN_EASE * delta))
 		model.animate(delta, 0.0, 0.0)

@@ -20,19 +20,19 @@
 		"height": 0.3, "rim": 0.4, "drains": true, "drying": 0, "is_pond": true
 	},
 	"stones": {
-		"name": "stepping stones", "group": "paths", "layer": "ground", "placing": "each",
+		"name": "stepping stones", "group": "paths", "tread": "stone", "layer": "ground", "placing": "each",
 		"cost": 3, "note": "Flat stones with grass between them.", "paving": 1
 	},
 	"gravel": {
-		"name": "gravel path", "group": "paths", "layer": "ground", "placing": "each",
+		"name": "gravel path", "group": "paths", "tread": "sand", "layer": "ground", "placing": "each",
 		"cost": 4, "note": "Pale gravel with soft edges.", "paving": 2
 	},
 	"brick": {
-		"name": "brick path", "group": "paths", "layer": "ground", "placing": "each",
+		"name": "brick path", "group": "paths", "tread": "stone", "layer": "ground", "placing": "each",
 		"cost": 6, "note": "Warm bricks laid in rows.", "paving": 3
 	},
 	"bark": {
-		"name": "bark path", "group": "paths", "layer": "ground", "placing": "each",
+		"name": "bark path", "group": "paths", "tread": "wood", "layer": "ground", "placing": "each",
 		"cost": 3, "note": "Chipped bark, like a woodland trail.", "paving": 4
 	},
 	"tap": {

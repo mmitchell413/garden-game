@@ -363,6 +363,6 @@ func _add_deal(row: HBoxContainer, text: String, deal: String, what: String, cou
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("interact")):
+	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
 		get_viewport().set_input_as_handled()
 		close()

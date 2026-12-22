@@ -8,6 +8,7 @@ signal card_closed
 
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 30.0
+const HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool for the job      {build}  build      {calendar}  calendar      {journal}  journal      {pause}  menu and all keys"
 ## How long the eyes stay closed and open again on a new day.
 const MORNING_SECONDS := 3.6
 const NOTES_SECONDS := 25.0
@@ -41,9 +42,13 @@ var _purse_change := Label.new()
 ## The sky and the purse.
 var _slips := HBoxContainer.new()
 var _coins_shown := -1
+var _kinds_shown := 0
+var _picked_shown := 0
+var _last_cheer := 0
 var _purse_tween: Tween
 var _next_step := PanelContainer.new()
 var _next_step_words := Label.new()
+var _guide := GuideCard.new()
 var _belt: ToolBelt
 var _builder: Builder
 var _toast_tween: Tween
@@ -93,8 +98,13 @@ func _ready() -> void:
 	_friends.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_friends)
 
-	_notes.position = Vector2(28.0, 146.0)
-	add_child(_notes)
+	var left := VBoxContainer.new()
+	left.position = Vector2(24.0, 142.0)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_theme_constant_override("separation", 10)
+	left.add_child(_notes)
+	left.add_child(_guide)
+	add_child(left)
 	_add_garden_parts()
 
 	_hints.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -168,6 +178,12 @@ func _ready() -> void:
 	Session.trip_changed.connect(_refresh_trip)
 	Session.setting_out.connect(_on_setting_out)
 	Session.arrived.connect(_on_arrived)
+	Controls.changed.connect(_rename_keys)
+	Settings.changed.connect(_match_words)
+	Session.garden_changed.connect(_celebrate)
+	Session.garden_replaced.connect(func() -> void:
+		_kinds_shown = Session.garden.market.harvested.size()
+		_picked_shown = Session.garden.market.total_harvest())
 
 
 func begin(gnome: Gnome) -> void:
@@ -181,16 +197,38 @@ func begin(gnome: Gnome) -> void:
 	_set_closed(0.0)
 	_coins_shown = -1
 	_builder.toggled.connect(_match_builder)
-	_match_builder()
+	_match_words()
 	_notes.text = ""
 	_toast.modulate.a = 0.0
 	_show_calendar(false)
 	_refresh_sleepers()
-	_hints.text = "WASD  walk      Click  use tool      1 to 6 or wheel  change tool      Q  right tool for the job      B  build      C  calendar      J  journal      Esc  menu and all keys"
+	_hints.text = Controls.fill(HINTS)
 	_hints.modulate.a = 1.0
 	var tween := create_tween()
 	tween.tween_interval(HINT_SECONDS)
 	tween.tween_property(_hints, "modulate:a", 0.0, 1.5)
+
+
+## Words float over the garden, or sit on paper for those who find that easier to read.
+func _match_words() -> void:
+	for words: Label in [_hints, _toast, _friends]:
+		if Settings.words_on_paper:
+			words.add_theme_stylebox_override("normal", CozyTheme.slip())
+			words.add_theme_color_override("font_color", CozyTheme.INK)
+			words.add_theme_constant_override("outline_size", 0)
+		else:
+			words.remove_theme_stylebox_override("normal")
+			CozyTheme.float_text(words, 26 if words == _toast else 18)
+	_friends.visible = _friends.text != ""
+	if is_instance_valid(_builder):
+		_match_builder()
+
+
+func _rename_keys() -> void:
+	_hints.text = Controls.fill(HINTS)
+	_toolbar.refresh()
+	_refresh_trip()
+	_refresh_sleepers()
 
 
 func _process(_delta: float) -> void:
@@ -244,6 +282,7 @@ func _show_purse() -> void:
 	if coins == _coins_shown:
 		return
 	if _coins_shown >= 0:
+		Sounds.play("coins", -4.0)
 		_purse_change.text = "%+d" % (coins - _coins_shown)
 		_purse_change.add_theme_color_override("font_color", CozyTheme.LEAF if coins > _coins_shown else CozyTheme.INK)
 		_purse_change.visible = true
@@ -261,6 +300,8 @@ func _open_stall(neighbor: String) -> void:
 	_belt.face_neighbor(neighbor)
 	_belt.is_reading = true
 	_stall.open(neighbor)
+	var stand := Place.here.map().stalls[neighbor]
+	Sounds.speak(neighbor, Place.here.map().on_ground(stand) + Vector3.UP)
 	_match_builder()
 	card_opened.emit()
 
@@ -297,6 +338,7 @@ func open_journal() -> void:
 	_show_calendar(false)
 	_belt.is_reading = true
 	_journal.open(_belt.seed_species())
+	Sounds.play("page")
 	_match_builder()
 	card_opened.emit()
 
@@ -306,6 +348,22 @@ func _on_card_closed() -> void:
 		_belt.is_reading = false
 		_match_builder()
 	card_closed.emit()
+
+
+## A small tune for a plant never picked before, and for the first pick of the day.
+func _celebrate(patch: Dictionary) -> void:
+	if not patch.has("market"):
+		return
+	var kinds := Session.garden.market.harvested.size()
+	var picked := Session.garden.market.total_harvest()
+	if kinds > _kinds_shown:
+		Sounds.play("cue_discover", -4.0)
+		_last_cheer = Session.clock.day
+	elif picked > _picked_shown and _last_cheer != Session.clock.day:
+		Sounds.play("cue_harvest", -6.0)
+		_last_cheer = Session.clock.day
+	_kinds_shown = kinds
+	_picked_shown = picked
 
 
 func _on_told(text: String) -> void:
@@ -325,7 +383,7 @@ func _match_builder() -> void:
 	_build_bar.visible = _builder.is_open
 	_hints.visible = _toolbar.visible
 	# From above there is grass and foliage behind the words, so they go on paper.
-	if _builder.is_open:
+	if _builder.is_open or Settings.words_on_paper:
 		_prompt.add_theme_stylebox_override("normal", CozyTheme.slip())
 		_prompt.add_theme_color_override("font_color", CozyTheme.INK)
 		_prompt.add_theme_constant_override("outline_size", 0)
@@ -354,6 +412,8 @@ func toggle_calendar() -> void:
 
 
 func _show_calendar(is_open: bool) -> void:
+	if _calendar.visible != is_open:
+		Sounds.play("page")
 	_calendar.visible = is_open
 	if is_instance_valid(_belt):
 		_belt.is_reading = is_open
@@ -365,6 +425,7 @@ func _refresh_friends() -> void:
 		for id in Session.roster:
 			names.append(Session.roster[id]["name"] + (" (in bed)" if Session.is_in_bed(id) else ""))
 	_friends.text = "\n".join(names)
+	_friends.visible = not names.is_empty()
 
 
 ## Eyes close at midnight and open on the new day.
@@ -373,6 +434,9 @@ func _on_day_started(day: int, notes: Array[String]) -> void:
 	close_cards()
 	_show_calendar(false)
 	_toolbar.refresh()
+	Sounds.play("cue_night", -4.0)
+	if notes.any(func(note: String) -> bool: return note.begins_with("New sprouts")):
+		get_tree().create_timer(MORNING_SECONDS * 0.6).timeout.connect(Sounds.play.bind("cue_sprout", -5.0))
 	_open_eyes("Good morning\n%s" % GardenCalendar.label(day))
 
 
@@ -386,13 +450,14 @@ func _refresh_trip() -> void:
 	var to := Place.find(Session.trip["to"]).title
 	var suggested_by: int = Session.trip["by"]
 	if Session.is_asked_along(Session.own_id()):
-		_trip_words.text = "%s would like everyone to go to %s.\nY   Come along          N   Not yet" % [Session.roster.get(suggested_by, {"name": "A friend"})["name"], to]
+		_trip_words.text = "%s would like everyone to go to %s.\n{agree}   Come along          {decline}   Not yet" % [Session.roster.get(suggested_by, {"name": "A friend"})["name"], to]
 	else:
 		var waiting: Array[String] = []
 		for id in Session.roster:
 			if Session.is_asked_along(id):
 				waiting.append(Session.roster[id]["name"])
-		_trip_words.text = "Off to %s once you hear from %s.\n%sN   Stay after all" % [to, " and ".join(waiting), "Y   Go now, everyone          " if Session.is_host() else ""]
+		_trip_words.text = "Off to %s once you hear from %s.\n%s{decline}   Stay after all" % [to, " and ".join(waiting), "{agree}   Go now, everyone          " if Session.is_host() else ""]
+	_trip_words.text = Controls.fill(_trip_words.text)
 	_trip.reset_size()
 	_trip.offset_top = 8.0 if is_card_open() else 84.0
 	if _travel.visible:
@@ -416,6 +481,7 @@ func _on_setting_out(place: Place) -> void:
 		_builder.close()
 		_belt.is_reading = true
 	_trip.visible = false
+	Sounds.play("door")
 	_morning.text = "Off to %s" % place.title
 	_restart_fade()
 	_fade_tween.tween_method(_set_closed, 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE)
@@ -523,9 +589,11 @@ func _refresh_target() -> void:
 	var is_reading := _calendar.visible or is_card_open()
 	_notes.visible = _notes.text != "" and not is_reading
 	_card.visible = not target.is_empty() and not is_reading
-	_next_step_words.text = GardenWords.next_step(Session.garden, Session.today())
-	_next_step.visible = _next_step_words.text != "" and not is_reading and not _builder.is_open
-	_prompt.text = "" if is_reading else _prompt_text()
+	_next_step_words.text = Controls.fill(GardenWords.next_step(Session.garden, Session.today()))
+	_guide.follow(Session.garden, Session.clock.day, _belt.global_position)
+	_guide.visible = not _guide.is_done and Settings.show_guide and not is_reading and not _builder.is_open
+	_next_step.visible = _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
+	_prompt.text = "" if is_reading else Controls.fill(_prompt_text())
 	_prompt.visible = _prompt.text != ""
 	_prompt.reset_size()
 	_build_bar.visible = _builder.is_open and not _calendar.visible
@@ -545,26 +613,26 @@ func _prompt_text() -> String:
 	if _builder.is_open:
 		return _builder.prompt_text()
 	if _belt.is_at_door:
-		return "E   Go to bed" if Session.clock.hour >= 18.0 else "E   Sleep until morning"
+		return "{interact}   Go to bed" if Session.clock.hour >= 18.0 else "{interact}   Sleep until morning"
 	if _belt.neighbor != "":
-		return "E   Talk to %s" % Neighbor.find(_belt.neighbor).title
+		return "{interact}   Talk to %s" % Neighbor.find(_belt.neighbor).title
 	if _belt.is_at_tunnel:
-		return "E   Take the Mole Road to another garden"
+		return "{interact}   Take the Mole Road to another garden"
 	var offer := _belt.offer
 	if offer.is_empty() or offer["text"] == "":
 		return ""
 	if offer["can"]:
-		var action := "%s   %s" % ["Hold click" if offer["hold"] else "Click", offer["text"]]
+		var action := "%s   %s" % ["{hold}" if offer["hold"] else "{use_tool}", offer["text"]]
 		if offer["tool"] < 0:
 			return action
-		return "%s\nQ   Take the %s\n\n%s" % [offer["advice"], Garden.TOOL_NAMES[offer["tool"]], action]
+		return "%s\n{right_tool}   Take the %s\n\n%s" % [offer["advice"], Garden.TOOL_NAMES[offer["tool"]], action]
 	if offer["tool"] >= 0:
-		return "%s\nQ   Take the %s" % [offer["text"], Garden.TOOL_NAMES[offer["tool"]]]
+		return "%s\n{right_tool}   Take the %s" % [offer["text"], Garden.TOOL_NAMES[offer["tool"]]]
 	return offer["text"]
 
 
 func _show_toast(text: String) -> void:
-	_toast.text = text
+	_toast.text = Controls.fill(text)
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast.modulate.a = 1.0
@@ -574,8 +642,7 @@ func _show_toast(text: String) -> void:
 
 
 func _show_notes(notes: Array[String]) -> void:
-	_notes.text = "\n".join(notes)
-	_notes.reset_size()
+	_notes.text = Controls.fill("\n".join(notes))
 	if _notes_tween:
 		_notes_tween.kill()
 	_notes.modulate.a = 1.0
@@ -586,6 +653,8 @@ func _show_notes(notes: Array[String]) -> void:
 
 func _refresh_sleepers() -> void:
 	_refresh_friends()
+	if _bedtime.visible != Session.is_in_bed(Session.own_id()):
+		Sounds.play("door", -3.0)
 	_bedtime.visible = Session.is_in_bed(Session.own_id())
 	if _bedtime.visible:
 		_show_calendar(false)
@@ -595,4 +664,5 @@ func _refresh_sleepers() -> void:
 	for id in Session.roster:
 		if not Session.is_in_bed(id):
 			awake.append(Session.roster[id]["name"])
-	_bedtime_words.text = "Tucked in. Still up: %s.\n\nE   Get up again" % ", ".join(awake)
+	_bedtime_words.text = "Tucked in. Still up: %s.\n\n{interact}   Get up again" % ", ".join(awake)
+	_bedtime_words.text = Controls.fill(_bedtime_words.text)

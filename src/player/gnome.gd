@@ -10,6 +10,8 @@ const GRAVITY := 12.0
 const ACCELERATION := 12.0
 const EYE_HEIGHT := 1.0
 const MOUSE_SCALE := 0.0022
+## Radians a second with the stick pushed all the way.
+const STICK_TURN := 2.7
 const MAX_PITCH := 1.45
 const POSES_PER_SECOND := 15.0
 ## Resend a still pose this often, so late joiners and lost packets catch up.
@@ -21,6 +23,11 @@ const WORLD_LAYER := 1
 const SIGHT := 520.0
 const BOUNCY := &"bouncy"
 const BOUNCE_SPEED := 6.4
+## How far a gnome goes between footfalls.
+const STRIDE := 1.15
+const DEEP_SNOW := 0.15
+const BEACH_WIDTH := 9.0
+const PATH_HALF := 1.0
 
 var peer_id := 1
 var is_own := false
@@ -42,6 +49,8 @@ var _last_pose := {}
 var _bob := 0.0
 var _own_hand: Node3D
 var _wave_left := 0.0
+var _since_step := 0.0
+var _skips_on := false
 
 
 func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
@@ -132,9 +141,33 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_own or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventMouseMotion:
-		var turn: Vector2 = event.screen_relative * MOUSE_SCALE * Settings.mouse_sensitivity
-		rotation.y -= turn.x
-		pitch = clampf(pitch - turn.y * (-1.0 if Settings.invert_look else 1.0), -MAX_PITCH, MAX_PITCH)
+		_turn(event.screen_relative * MOUSE_SCALE * Settings.mouse_sensitivity)
+
+
+func _turn(by: Vector2) -> void:
+	rotation.y -= by.x
+	pitch = clampf(pitch - by.y * (-1.0 if Settings.invert_look else 1.0), -MAX_PITCH, MAX_PITCH)
+
+
+func _process(delta: float) -> void:
+	if not is_own or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	var push := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if push != Vector2.ZERO:
+		# Gentle near the middle, for aiming at one plant.
+		_turn(push * push.length() * STICK_TURN * Settings.stick_speed * delta)
+
+
+## Holding the key skips along. On a controller, or by choice, one press does until you stop.
+func _is_skipping(wish: Vector2) -> bool:
+	if not Settings.skip_toggle and not Controls.is_pad:
+		_skips_on = false
+		return Input.is_action_pressed("skip_along")
+	if wish == Vector2.ZERO:
+		_skips_on = false
+	elif Input.is_action_just_pressed("skip_along"):
+		_skips_on = not _skips_on
+	return _skips_on
 
 
 func _physics_process(delta: float) -> void:
@@ -150,7 +183,7 @@ func _steer(delta: float) -> void:
 	var is_playing := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(peer_id)
 	if is_playing:
 		wish = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	walk(wish, is_playing and Input.is_action_pressed("skip_along"), delta)
+	walk(wish, is_playing and _is_skipping(wish), delta)
 	if is_playing and is_on_floor() and Input.is_action_just_pressed("jump"):
 		velocity.y = JUMP_SPEED
 
@@ -170,9 +203,11 @@ func walk(wish: Vector2, skipping: bool, delta: float) -> void:
 		_bounce()
 	var speed := Vector2(velocity.x, velocity.z).length()
 	_model.animate(delta, speed, pitch)
+	if is_on_floor():
+		_tread(speed * delta)
 	if _camera:
 		_bob = fposmod(_bob + speed * delta * 2.6, TAU)
-		var bounce := sin(_bob * 2.0) * 0.022 * clampf(speed / WALK_SPEED, 0.0, 1.0) if Settings.head_bob else 0.0
+		var bounce := sin(_bob * 2.0) * 0.022 * clampf(speed / WALK_SPEED, 0.0, 1.0) if Settings.head_bob and not Settings.less_motion else 0.0
 		_camera.position.y = EYE_HEIGHT + bounce + lift
 		_camera.rotation.x = pitch
 		_move_own_hand(delta)
@@ -232,3 +267,28 @@ func _glide(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, _target_yaw, follow)
 	var moved := position - before
 	_model.animate(delta, Vector2(moved.x, moved.z).length() / delta, pitch)
+	_tread(Vector2(moved.x, moved.z).length())
+
+
+## Soft footfalls, by how far the gnome has gone.
+func _tread(distance: float) -> void:
+	_since_step += distance
+	if _since_step < STRIDE:
+		return
+	_since_step = 0.0
+	if visible:
+		Sounds.play_at("step_" + _underfoot(), position, -9.0 if is_own else -7.0)
+
+
+func _underfoot() -> String:
+	if Session.snow_depth() > DEEP_SNOW:
+		return "snow"
+	var map := Place.here.map()
+	var layout := Session.garden.layout
+	var piece := layout.piece_at(PieceKind.Layer.GROUND, MapData.square_at(position))
+	if piece:
+		return layout.kind_of(piece).tread
+	var at := Vector2(position.x, position.z)
+	if map.land.has("shore") and at.length() > float(map.land["shore"]) - BEACH_WIDTH:
+		return "sand"
+	return "stone" if map.path_distance(at) < PATH_HALF else "grass"

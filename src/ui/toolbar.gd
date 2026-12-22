@@ -50,7 +50,7 @@ func refresh() -> void:
 		Garden.Tool.TROWEL:
 			var species := _belt.seed_species()
 			var left: int = Session.garden.market.seeds.get(species.id, 0)
-			_detail_title.text = "%s, %s left     R  next     J  choose" % [Species.capitalized(species.starts_name()), left if left else "none"]
+			_detail_title.text = Controls.fill("%s, %s left     {next_seed}  next     {journal}  choose") % [Species.capitalized(species.starts_name()), left if left else "none"]
 			_detail_note.text = GardenWords.seed_note(species, Session.clock.day)
 			_detail.visible = true
 		Garden.Tool.HOE:
@@ -66,6 +66,11 @@ func refresh() -> void:
 			_detail.visible = false
 
 
+## Numbers only mean something on a keyboard.
+static func slot_name(index: int, title: String) -> String:
+	return title.capitalize() if Controls.is_pad else "%d  %s" % [index + 1, title.capitalize()]
+
+
 func _make_slot(index: int) -> Control:
 	var slot := PanelContainer.new()
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -78,7 +83,9 @@ func _make_slot(index: int) -> Control:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	column.add_child(icon)
 	var label := Label.new()
-	label.text = "%d  %s" % [index + 1, Garden.TOOL_NAMES[index].trim_prefix("watering ").capitalize()]
+	var title := Garden.TOOL_NAMES[index].trim_prefix("watering ")
+	label.text = slot_name(index, title)
+	Controls.changed.connect(func() -> void: label.text = slot_name(index, title))
 	label.add_theme_font_size_override("font_size", 17)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(label)

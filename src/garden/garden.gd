@@ -525,7 +525,7 @@ func _offer_planting(slot: Vector2i, seed_id: String) -> Dictionary:
 		return _refuse("")
 	var is_pond := layout.kind_of(layout.bed_at(square_of(slot))).is_pond
 	if species.is_pond_plant() and not is_pond:
-		return _refuse("%s grows in a pond.\nPress B to build one" % species.label())
+		return _refuse("%s grows in a pond.\nPress {build} to build one" % species.label())
 	if is_pond and not species.is_pond_plant():
 		return _refuse("%s would not like living in a pond" % species.label())
 	var slots := area(corner_for(species, slot), species)

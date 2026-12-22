@@ -23,19 +23,37 @@ const MOMENTS: Array[Array] = [
 	[24.0, "1b2350", "34396e", "a3b0e6", 0.40, "6c6699", 0.46],
 ]
 
+const SHADOW_REACH := 60.0
+## With lighter drawing, shadows end sooner and the view is drawn a little smaller.
+const LIGHT_SHADOW_REACH := 26.0
+const LIGHT_SCALE := 0.8
+
 var _light := DirectionalLight3D.new()
 var _environment := Environment.new()
 var _sky_material := ShaderMaterial.new()
+
+
+## Shadows are half of all that is drawn, so they do the most for a slow computer.
+func _match_detail() -> void:
+	var is_light := Settings.light_detail
+	_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if is_light else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_light.directional_shadow_max_distance = LIGHT_SHADOW_REACH if is_light else SHADOW_REACH
+	if DisplayServer.get_name() != "headless":
+		var view := get_viewport()
+		view.msaa_3d = Viewport.MSAA_2X if is_light else Viewport.MSAA_4X
+		view.scaling_3d_scale = LIGHT_SCALE if is_light else 1.0
+		_environment.glow_enabled = not is_light
 
 
 func _ready() -> void:
 	_light.shadow_enabled = true
 	_light.shadow_blur = 1.6
 	_light.shadow_opacity = 0.85
-	_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	_light.directional_shadow_max_distance = 60.0
+	_light.directional_shadow_split_1 = 0.22
 	_light.directional_shadow_blend_splits = true
 	add_child(_light)
+	Settings.changed.connect(_match_detail)
+	_match_detail()
 
 	_sky_material.shader = SKY_SHADER
 	var sky := Sky.new()

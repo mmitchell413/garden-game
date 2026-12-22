@@ -195,12 +195,19 @@ func _spot() -> String:
 
 func _work(delta: float) -> void:
 	_wait = maxf(_wait - delta, 0.0)
-	var is_pressed := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("use_tool")
+	var is_playing := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if Settings.tap_to_hold and _hold_spot != "" and _hold_spot == _spot() and offer.get("hold", false):
+		# One press was enough, for as long as the plant stays in view.
+		_hold_on(_spot(), delta)
+		return
+	var is_pressed := is_playing and Input.is_action_pressed("use_tool")
 	if not is_pressed:
 		_last_worked = ""
 		_hold_spot = ""
 		hold_progress = 0.0
 		return
+	if not offer.get("can", false) and not target.is_empty() and Input.is_action_just_pressed("use_tool"):
+		Sounds.play("dull", -6.0)
 	if not offer.get("can", false) or _wait > 0.0:
 		hold_progress = 0.0
 		return
@@ -212,13 +219,21 @@ func _work(delta: float) -> void:
 		if _hold_spot != spot:
 			hold_progress = 0.0
 			return
-		hold_progress += delta / HOLD_SECONDS
-		if hold_progress < 1.0:
-			return
+		_hold_on(spot, delta)
+		return
+	if spot != _last_worked:
+		_use(spot)
+
+
+func _hold_on(spot: String, delta: float) -> void:
+	hold_progress += delta / HOLD_SECONDS
+	if hold_progress >= 1.0:
 		hold_progress = 0.0
 		_hold_spot = ""
-	elif spot == _last_worked:
-		return
+		_use(spot)
+
+
+func _use(spot: String) -> void:
 	_last_worked = spot
 	_wait = REPEAT_SECONDS
 	_swing_left = SWING_SECONDS

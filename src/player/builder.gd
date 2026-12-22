@@ -36,6 +36,8 @@ var _reason := ""
 ## The kind of single-square piece being cleared, from the first one until the key is let go.
 var _clearing: PieceKind
 var _has_taken := false
+## The piece a single press began to take back, when holding is switched off.
+var _tapped := 0
 var _is_tipping := false
 
 
@@ -113,6 +115,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				_let_go()
 				group = i
 				chose.emit()
+	for step: int in [-1, 1]:
+		if event.is_action_pressed("group_next" if step > 0 else "group_previous") and not carrying:
+			_let_go()
+			group = posmod(group + step, PieceKind.GROUPS.size())
+			chose.emit()
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("next_seed") and carrying:
 		_is_turned = not _is_turned
 	elif event.is_action_pressed("next_seed") or event.is_action_pressed("tool_next"):
@@ -126,8 +135,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_drag_from = NOWHERE
 			carrying = piece
 	elif event.is_action_pressed("use_tool"):
-		_press()
-	elif event.is_action_released("use_tool"):
+		if Settings.tap_to_hold and _drag_from != NOWHERE:
+			_release()
+		else:
+			_press()
+	elif event.is_action_released("use_tool") and not Settings.tap_to_hold:
 		_release()
 	_aim()
 
@@ -180,7 +192,11 @@ func _process(delta: float) -> void:
 
 
 func _hold_to_take_back(delta: float) -> void:
-	var is_holding := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("take_back")
+	if Settings.tap_to_hold and Input.is_action_just_pressed("take_back"):
+		_tapped = piece
+	elif _tapped != piece:
+		_tapped = 0
+	var is_holding := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (Input.is_action_pressed("take_back") or _tapped > 0)
 	if not is_holding:
 		_has_taken = false
 		_clearing = null
@@ -194,6 +210,7 @@ func _hold_to_take_back(delta: float) -> void:
 	hold_progress += delta / HOLD_SECONDS
 	if hold_progress >= 1.0:
 		hold_progress = 0.0
+		_tapped = 0
 		_has_taken = true
 		var taken := Session.garden.layout.kind_of(piece)
 		if taken.placing in [PieceKind.Placing.EACH, PieceKind.Placing.LINE]:
@@ -276,8 +293,8 @@ func prompt_text() -> String:
 	if _square == NOWHERE:
 		return "Look at the lawn to build"
 	if carrying:
-		var put := "Click   Put it down here" if _reason == "" else _reason
-		return "%s\nR   Turn it        F   Leave it where it was" % put
+		var put := "{use_tool}   Put it down here" if _reason == "" else _reason
+		return "%s\n{next_seed}   Turn it        {move_piece}   Leave it where it was" % put
 	if _drag_from != NOWHERE and _drag_from != _square:
 		if _reason != "":
 			return _reason
@@ -286,9 +303,9 @@ func prompt_text() -> String:
 			_price_text(_drag_from)]
 	var lines: Array[String] = []
 	if _reason == "" and Session.garden.rebuilt_bed(kind(), _square, _square):
-		lines.append("Click   Turn it into %s, %s" % [kind().with_article(), _price_text(_square)])
+		lines.append("{use_tool}   Turn it into %s, %s" % [kind().with_article(), _price_text(_square)])
 	elif _reason == "":
-		lines.append("%s   Build %s, %s" % ["Click and drag" if _is_dragged_out() else "Click", kind().with_article(), _price_text(_square)])
+		lines.append("%s   Build %s, %s" % ["{drag}" if _is_dragged_out() else "{use_tool}", kind().with_article(), _price_text(_square)])
 	elif not piece:
 		lines.append(_reason)
 	if piece:
@@ -300,10 +317,10 @@ func prompt_text() -> String:
 			lines.append("This sprinkler needs a hose from a tap")
 		var keep := why_keep()
 		if Session.may_change(_gnome.peer_id, piece):
-			lines.append("F   Move the %s" % title)
+			lines.append("{move_piece}   Move the %s" % title)
 		if keep == "":
 			var is_single := layout.kind_of(piece).placing in [PieceKind.Placing.EACH, PieceKind.Placing.LINE]
-			lines.append("Hold X%s   Take back the %s%s" % [" and sweep" if is_single else "", title, _refund_text()])
+			lines.append("{hold_take_back}%s   Take back the %s%s" % [" and sweep" if is_single and not Settings.tap_to_hold else "", title, _refund_text()])
 		elif _reason != "":
 			# Not worth saying while something else can be built here.
 			lines.append(keep)
