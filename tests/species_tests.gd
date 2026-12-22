@@ -266,6 +266,8 @@ func _test_words() -> void:
 	for species in Species.all():
 		_check(GardenWords.facts(species).length() > 60, "%s has facts" % species.id)
 		_check(GardenWords.seed_note(species, 10) != "", "%s has a seed note" % species.id)
+	var tropical := _planted("bird_of_paradise", 1.0)
+	_equal(tropical._harvest_name(1), Species.find("bird_of_paradise").plural, "bird of paradise keeps its whole name")
 	_equal(Species.find("onion").named(), "an onion", "an onion")
 	_equal(Species.find("spinach").named(), "spinach", "no article for spinach")
 	_equal(Species.find("fig").starts_text(1), "1 fig sapling", "one sapling")
