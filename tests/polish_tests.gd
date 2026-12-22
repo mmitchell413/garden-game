@@ -153,6 +153,17 @@ func _test_controller() -> void:
 	_check(press.is_action_pressed("ui_accept"), "A presses a menu button")
 	press.button_index = JOY_BUTTON_B
 	_check(press.is_action_pressed("ui_cancel"), "B closes a page")
+	var motion := InputEventJoypadMotion.new()
+	motion.axis = JOY_AXIS_RIGHT_X
+	motion.axis_value = -1.0
+	motion.device = 100
+	Controls._bind_axes(100, true)
+	_check(motion.is_action("look_left"), "a mapped gamepad can turn left")
+	motion.device = 101
+	_check(not motion.is_action("look_left"), "an unrelated joystick cannot turn the camera")
+	Controls._bind_axes(100, false)
+	motion.device = 100
+	_check(not motion.is_action("look_left"), "a disconnected gamepad frees its device number")
 
 
 ## Every key named in the game's text is one that exists.

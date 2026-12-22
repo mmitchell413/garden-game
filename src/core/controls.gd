@@ -85,12 +85,12 @@ func _ready() -> void:
 		button.device = -1
 		_add(action, button)
 	for action: String in PAD_AXES:
-		var motion := InputEventJoypadMotion.new()
-		motion.axis = PAD_AXES[action][0]
-		motion.axis_value = PAD_AXES[action][1]
-		motion.device = -1
-		_add(action, motion)
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
 		InputMap.action_set_deadzone(action, STICK_REST if action in STICKS else AXIS_PRESS)
+	Input.joy_connection_changed.connect(_joy_changed)
+	for device in Input.get_connected_joypads():
+		_joy_changed(device, true)
 	# Godot only gives these keys of the keyboard.
 	for action: String in ["ui_accept", "ui_cancel"]:
 		var button := InputEventJoypadButton.new()
@@ -100,6 +100,25 @@ func _ready() -> void:
 	_apply_keys()
 
 
+## Flight sticks and pedals can rest at -1 on what would be a gamepad stick.
+func _joy_changed(device: int, connected: bool) -> void:
+	if connected and not Input.is_joy_known(device):
+		return
+	_bind_axes(device, connected)
+
+
+func _bind_axes(device: int, connected: bool) -> void:
+	for action: String in PAD_AXES:
+		var motion := InputEventJoypadMotion.new()
+		motion.axis = PAD_AXES[action][0]
+		motion.axis_value = PAD_AXES[action][1]
+		motion.device = device
+		if connected:
+			InputMap.action_add_event(action, motion)
+		else:
+			InputMap.action_erase_event(action, motion)
+
+
 func _add(action: String, event: InputEvent) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action)
@@ -107,6 +126,9 @@ func _add(action: String, event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion and not Input.is_joy_known(event.device):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
 		# One squeeze sends many movements. Only the first and last mean something.
 		var is_down: bool = event.axis_value > AXIS_PRESS
@@ -201,11 +223,11 @@ func _hold_name(action: String) -> String:
 
 
 func name_of(action: String) -> String:
+	if is_pad and PAD_AXES.has(action):
+		return _pad_names["left" if PAD_AXES[action][0] == JOY_AXIS_TRIGGER_LEFT else "right"]
 	for event in InputMap.action_get_events(action):
 		if is_pad and event is InputEventJoypadButton:
 			return SHARED_NAMES.get(event.button_index, _pad_names.get(event.button_index, "?"))
-		if is_pad and event is InputEventJoypadMotion:
-			return _pad_names["left" if event.axis == JOY_AXIS_TRIGGER_LEFT else "right"]
 		if not is_pad and (event is InputEventKey or event is InputEventMouseButton):
 			return event_name(event)
 	return "?"
