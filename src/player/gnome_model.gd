@@ -2,10 +2,11 @@ class_name GnomeModel
 extends Node3D
 ## A placeholder gnome made of simple shapes. Faces -Z, feet at the origin.
 
-const SKIN := Color("e9b391")
-const BEARD := Color("f3ede2")
-const BOOTS := Color("6b4630")
-const TROUSERS := Color("5b5148")
+const SKIN := Color("e8b393")
+const BEARD := Palette.CREAM
+const BOOTS := Palette.WET_SOIL
+const TROUSERS := Color("7b4f40")
+const GLOVE := Color("cba56f")
 const WAVE_SECONDS := 1.8
 const STRIDE := 5.2
 
@@ -42,7 +43,7 @@ func dress(profile: Dictionary) -> void:
 		Vector2(0.0, 0.24), Vector2(0.26, 0.24), Vector2(0.29, 0.34), Vector2(0.27, 0.52), Vector2(0.19, 0.72), Vector2(0.0, 0.78),
 	], 24), coat)
 	Paint.part(_torso, Paint.tube(0.292, 0.29, 0.07, 24), BOOTS, Vector3(0.0, 0.4, 0.0))
-	Paint.part(_torso, Paint.box(Vector3(0.11, 0.09, 0.03)), Color("e8b84a"), Vector3(0.0, 0.4, -0.29))
+	Paint.part(_torso, Paint.box(Vector3(0.11, 0.09, 0.03)), Palette.BUTTER, Vector3(0.0, 0.4, -0.29))
 
 	for side: float in [-1.0, 1.0]:
 		var arm := Node3D.new()
@@ -50,14 +51,14 @@ func dress(profile: Dictionary) -> void:
 		arm.rotation.z = 0.35 * side
 		_torso.add_child(arm)
 		Paint.part(arm, Paint.tube(0.065, 0.075, 0.3, 12), coat, Vector3(0.0, -0.13, 0.0))
-		Paint.part(arm, Paint.ball(0.075), Color("d8c08a"), Vector3(0.0, -0.31, 0.0))
+		Paint.part(arm, Paint.ball(0.075), GLOVE, Vector3(0.0, -0.31, 0.0))
 		_arms.append(arm)
 
 	_head.position.y = 0.78
 	Paint.part(_head, Paint.ball(0.19), SKIN, Vector3(0.0, 0.08, 0.0))
 	Paint.part(_head, Paint.ball(0.07), SKIN.darkened(0.08), Vector3(0.0, 0.07, -0.2))
 	for side: float in [-1.0, 1.0]:
-		Paint.part(_head, Paint.ball(0.024), Color("33281f"), Vector3(0.075 * side, 0.12, -0.175))
+		Paint.part(_head, Paint.ball(0.024), Palette.BARK_INK, Vector3(0.075 * side, 0.12, -0.175))
 		Paint.part(_head, Paint.ball(0.05), SKIN, Vector3(0.19 * side, 0.07, 0.0))
 		# Moustache.
 		Paint.part(_head, Paint.ball(0.065), BEARD, Vector3(0.06 * side, 0.01, -0.19), Vector3(0.0, 0.0, 18.0 * side), Vector3(1.3, 0.6, 0.7))
@@ -67,11 +68,38 @@ func dress(profile: Dictionary) -> void:
 	beard.scale = Vector3(1.0, 1.0, 0.75)
 	beard.rotation.x = -0.16
 
-	# A tall soft hat with a slouching tip.
-	Paint.part(_head, Paint.lathe([
-		Vector2(0.0, 0.15), Vector2(0.245, 0.14), Vector2(0.25, 0.2), Vector2(0.19, 0.3), Vector2(0.125, 0.48), Vector2(0.07, 0.64), Vector2(0.0, 0.68),
-	], 24), hat)
-	Paint.part(_head, Paint.tube(0.09, 0.0, 0.24, 14), hat, Vector3(0.05, 0.7, 0.03), Vector3(12.0, 0.0, -28.0))
+	_add_hat(profile["hat"], hat)
+
+
+## Four silhouettes, so friends can be told apart from across the garden.
+func _add_hat(shape: int, color: Color) -> void:
+	match shape:
+		0:  # Tall straight cone.
+			_hat_part([Vector2(0.0, 0.14), Vector2(0.245, 0.14), Vector2(0.255, 0.19), Vector2(0.16, 0.46), Vector2(0.03, 0.82), Vector2(0.0, 0.83)], color)
+		1:  # Long, flopped to one side.
+			_hat_part([Vector2(0.0, 0.14), Vector2(0.245, 0.14), Vector2(0.255, 0.2), Vector2(0.2, 0.36), Vector2(0.13, 0.46), Vector2(0.0, 0.5)], color)
+			_hat_bend([Vector3(0.03, 0.42, 0.0), Vector3(0.16, 0.5, 0.02), Vector3(0.29, 0.42, 0.04), Vector3(0.36, 0.26, 0.05), Vector3(0.38, 0.1, 0.05)], 0.13, 0.03, color)
+			Paint.part(_head, Paint.ball(0.055), Palette.CREAM, Vector3(0.385, 0.06, 0.05))
+		2:  # Short and wide-brimmed.
+			_hat_part([Vector2(0.0, 0.13), Vector2(0.42, 0.11), Vector2(0.43, 0.14), Vector2(0.24, 0.19), Vector2(0.2, 0.34), Vector2(0.12, 0.42), Vector2(0.0, 0.44)], color)
+			Paint.part(_head, Paint.tube(0.238, 0.222, 0.06, 24), Palette.LINEN, Vector3(0.0, 0.215, 0.0))
+		_:  # Curled tip.
+			_hat_part([Vector2(0.0, 0.14), Vector2(0.245, 0.14), Vector2(0.255, 0.19), Vector2(0.17, 0.4), Vector2(0.09, 0.58), Vector2(0.0, 0.62)], color)
+			_hat_bend([Vector3(0.0, 0.55, 0.0), Vector3(0.0, 0.67, 0.04), Vector3(0.0, 0.73, 0.14), Vector3(0.0, 0.68, 0.23), Vector3(0.0, 0.59, 0.21), Vector3(0.0, 0.59, 0.15)], 0.085, 0.03, color)
+
+
+func _hat_part(outline: PackedVector2Array, color: Color) -> void:
+	Paint.part(_head, Paint.lathe(outline, 24), color)
+
+
+## A row of shrinking balls along a line reads as one bent tube of felt.
+func _hat_bend(line: PackedVector3Array, thick: float, thin: float, color: Color) -> void:
+	const STEPS := 5
+	var count := (line.size() - 1) * STEPS
+	for i in count + 1:
+		var segment := mini(i / STEPS, line.size() - 2)
+		var at := line[segment].lerp(line[segment + 1], float(i) / STEPS - segment)
+		Paint.part(_head, Paint.ball(lerpf(thick, thin, float(i) / count)), color, at)
 
 
 ## Only the shadow stays, for the player looking out from inside this gnome.

@@ -3,12 +3,12 @@ extends RefCounted
 ## Colours, font and control styles shared by every menu.
 
 const FONT := preload("res://assets/fonts/Fredoka.ttf")
-const INK := Color("4a3527")
-const FADED_INK := Color("7d6551")
-const PAPER := Color("fbf2dd")
+const INK := Palette.BARK_INK
+const FADED_INK := Color("75615a")
+const PAPER := Palette.CREAM
 const PAPER_EDGE := Color("dcc59b")
-const LEAF := Color("55803d")
-const LEAF_BRIGHT := Color("6a9a4c")
+const LEAF := Color("4f7343")
+const LEAF_BRIGHT := Color("5f8650")
 
 
 static func create() -> Theme:
@@ -34,6 +34,18 @@ static func create() -> Theme:
 	theme.set_color("caret_color", "LineEdit", INK)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		theme.set_color(state, "CheckButton", INK)
+	var row := StyleBoxEmpty.new()
+	row.set_content_margin_all(4)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		theme.set_stylebox(state, "CheckButton", row)
+	theme.set_stylebox("focus", "CheckButton", _outline())
+	theme.set_icon("checked", "CheckButton", _switch_icon(true))
+	theme.set_icon("unchecked", "CheckButton", _switch_icon(false))
+	theme.set_stylebox("slider", "HSlider", _bar(PAPER_EDGE))
+	theme.set_stylebox("grabber_area", "HSlider", _bar(LEAF_BRIGHT))
+	theme.set_stylebox("grabber_area_highlight", "HSlider", _bar(LEAF_BRIGHT))
+	for state: String in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		theme.set_icon(state, "HSlider", _disc(24, LEAF))
 	return theme
 
 
@@ -47,7 +59,7 @@ static func heading(text: String, size := 30) -> Label:
 static func note(text := "") -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_font_size_override("font_size", 20)
 	label.add_theme_color_override("font_color", FADED_INK)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
@@ -87,8 +99,35 @@ static func _box(fill: Color, edge: Color, corner: int, padding: int) -> StyleBo
 	return box
 
 
+static func _bar(fill: Color) -> StyleBoxFlat:
+	var bar := StyleBoxFlat.new()
+	bar.bg_color = fill
+	bar.set_corner_radius_all(4)
+	bar.content_margin_top = 4.0
+	bar.content_margin_bottom = 4.0
+	return bar
+
+
+static func _disc(size: int, fill: Color) -> Texture2D:
+	return _svg('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#%s" stroke="#%s" stroke-width="3"/></svg>'
+		% [size, size, fill.to_html(false), PAPER.to_html(false)])
+
+
+## A slider switch with a tick when on, so it does not rely on color.
+static func _switch_icon(on: bool) -> Texture2D:
+	var tick := '<path d="M10 14l4 4 8-9" fill="none" stroke="#%s" stroke-width="3"/>' % PAPER.to_html(false)
+	return _svg('<svg xmlns="http://www.w3.org/2000/svg" width="52" height="28"><rect x="1" y="1" width="50" height="26" rx="13" fill="#%s"/>%s<circle cx="%d" cy="14" r="10" fill="#%s"/></svg>'
+		% [(LEAF if on else Color("a8927a")).to_html(false), tick if on else "", 38 if on else 14, PAPER.to_html(false)])
+
+
+static func _svg(markup: String) -> Texture2D:
+	var image := Image.new()
+	image.load_svg_from_string(markup)
+	return ImageTexture.create_from_image(image)
+
+
 static func _outline() -> StyleBoxFlat:
-	var box := _box(Color.TRANSPARENT, Color("e0a03c"), 14, 10)
+	var box := _box(Color.TRANSPARENT, Palette.MUSTARD, 14, 10)
 	box.draw_center = false
 	box.set_border_width_all(3)
 	return box

@@ -6,18 +6,20 @@ signal resumed
 signal left
 
 var _friends_note := CozyTheme.note()
+var _back_button := CozyTheme.button("Back to the garden", close)
+var _leave_button := CozyTheme.button("", _on_leave_pressed)
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = CozyTheme.create()
 	var shade := ColorRect.new()
 	shade.color = Color(0.12, 0.09, 0.07, 0.4)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size.x = 480.0
@@ -34,8 +36,8 @@ func _ready() -> void:
 	_add_switch(column, "Walking bob", "head_bob")
 	_add_switch(column, "Invert up and down", "invert_look")
 	column.add_child(HSeparator.new())
-	column.add_child(CozyTheme.button("Back to the garden", close))
-	column.add_child(CozyTheme.button("Leave the garden", _on_leave_pressed))
+	column.add_child(_back_button)
+	column.add_child(_leave_button)
 	visible = false
 
 
@@ -44,7 +46,14 @@ func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = Session.mode == Session.Mode.SOLO
 	_friends_note.visible = Session.mode == Session.Mode.HOST
-	_friends_note.text = "Friends on your network can visit you at %s" % " or ".join(local_addresses())
+	var addresses := local_addresses()
+	if addresses.is_empty():
+		_friends_note.text = "Connect to your home network so friends can visit."
+	else:
+		_friends_note.text = "Friends on your network can visit you at %s" % " or ".join(addresses)
+	var has_guests := Session.is_host() and Session.roster.size() > 1
+	_leave_button.text = "Close the garden for everyone" if has_guests else "Leave the garden"
+	_back_button.grab_focus()
 
 
 func close() -> void:
@@ -67,8 +76,6 @@ static func local_addresses() -> Array[String]:
 		var is_private_172 := address.begins_with("172.") and address.get_slice(".", 1).to_int() in range(16, 32)
 		if address.begins_with("192.168.") or address.begins_with("10.") or is_private_172:
 			found.append(address)
-	if found.is_empty():
-		found.append("127.0.0.1")
 	return found
 
 

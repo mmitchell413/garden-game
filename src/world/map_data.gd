@@ -12,7 +12,7 @@ const HALF := SIZE / 2.0
 const EDGE_RADIUS := 46.0
 const GARDEN_HALF := Vector2(15.0, 11.0)
 const COTTAGE := Vector2(-13.0, -23.0)
-const COTTAGE_RADIUS := 4.6
+const COTTAGE_RADIUS := 5.0
 const POND := Vector2(27.0, 8.0)
 const POND_RADIUS := 7.0
 const WATER_LEVEL := -0.35
@@ -23,7 +23,7 @@ const FAR := 16.0
 ## Each path is a line of points on the ground. Not a const, because Godot leaves nested
 ## packed arrays unconverted in constants and then misreads them.
 static var paths: Array[PackedVector2Array] = [
-	PackedVector2Array([Vector2(-12.2, -18.6), Vector2(-10.0, -15.0), Vector2(-4.0, -13.6), Vector2(0.0, -11.0)]),
+	PackedVector2Array([Vector2(-12.5, -20.0), Vector2(-10.0, -15.0), Vector2(-4.0, -13.6), Vector2(0.0, -11.0)]),
 	PackedVector2Array([Vector2(0.0, -13.0), Vector2(7.0, -15.5), Vector2(15.0, -13.0), Vector2(19.5, -4.0), Vector2(20.5, 3.0)]),
 	PackedVector2Array([Vector2(0.0, 11.0), Vector2(-3.0, 18.0), Vector2(-12.0, 24.0), Vector2(-20.0, 25.0)]),
 ]

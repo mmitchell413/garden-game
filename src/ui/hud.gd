@@ -15,7 +15,7 @@ var _fade_tween: Tween
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = CozyTheme.create()
 	CozyTheme.float_text(_date, 26)
@@ -57,10 +57,10 @@ func _ready() -> void:
 	var fade := ColorRect.new()
 	_fade_material.shader = FADE_SHADER
 	fade.material = _fade_material
-	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fade)
-	_morning.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_morning.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_morning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_morning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_morning.modulate.a = 0.0

@@ -17,7 +17,7 @@ var _sky := SkyRig.new()
 var _backdrop_camera := Camera3D.new()
 var _gnomes: Dictionary[int, Gnome] = {}
 var _shown_hour := BACKDROP_HOUR
-var _backdrop_angle := 0.6
+var _backdrop_time := 0.0
 
 
 func _ready() -> void:
@@ -71,9 +71,11 @@ func _process(delta: float) -> void:
 
 
 func _drift_backdrop(delta: float) -> void:
-	_backdrop_angle += delta * 0.02
+	# A slow swing back and forth, which keeps clear of the cottage and trees.
+	_backdrop_time += delta
+	var angle := 0.55 + sin(_backdrop_time * 0.05) * 0.4
 	var focus := Vector3(-6.0, 1.6, -13.0)
-	var offset := Vector3(sin(_backdrop_angle) * 17.0, 3.4, cos(_backdrop_angle) * 17.0)
+	var offset := Vector3(sin(angle) * 17.0, 3.4, cos(angle) * 17.0)
 	_backdrop_camera.look_at_from_position(focus + offset, focus)
 
 

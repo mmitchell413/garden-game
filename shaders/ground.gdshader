@@ -5,8 +5,8 @@ shader_type spatial;
 // Distances in units: R to a path, G to the garden lawn (negative inside), B to the pond.
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform float ground_size = 128.0;
-uniform vec3 path_color : source_color = vec3(0.78, 0.63, 0.43);
-uniform vec3 sand_color : source_color = vec3(0.80, 0.71, 0.50);
+uniform vec3 path_color : source_color = vec3(0.74, 0.60, 0.43);
+uniform vec3 sand_color : source_color = vec3(0.78, 0.68, 0.51);
 uniform vec3 mud_color : source_color = vec3(0.36, 0.38, 0.28);
 
 varying vec3 world_position;

@@ -4,7 +4,7 @@
 #   tools/playtest.sh OUTPUT_FOLDER "step" "step" ...
 #
 # Steps:
-#   click TEXT          press the button with this text (swatches: "Hat color 2")
+#   click TEXT          press the button with this text (swatches: "Wide blue hat")
 #   buttons             list the buttons on screen
 #   type TEXT           type into the focused text box
 #   key ACTION          tap a key: jump, wave, pass_hour, pause
@@ -43,6 +43,5 @@ fi
 # Keep the reviewer's settings apart from the player's own.
 export XDG_DATA_HOME="$FOLDER/user-data"
 "${GODOT:-godot}" --path . --resolution "$SIZE" --fixed-fps 60 --audio-driver Dummy \
-	--rendering-method gl_compatibility --rendering-driver opengl3 \
 	res://tools/playtest.tscn -- "out=$FOLDER" "$@" 2>&1 |
 	grep -vE "^$|^Godot Engine|^OpenGL API|V-Sync|set_use_vsync|ObjectDB|at: cleanup" || true

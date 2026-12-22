@@ -27,6 +27,7 @@ const CLOCK_SYNC_INTERVAL := 1.0
 const CLOCK_SNAP_HOURS := 0.25
 const POSE_CHANNEL := 1
 const WORLD_LIMIT := 80.0
+const NO_ANSWER := "No answer. Check the address, and that your friend is hosting on the same network."
 
 var mode := Mode.NONE
 var clock := DayClock.new()
@@ -40,7 +41,7 @@ var _own_profile := {}
 
 func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected_to_host)
-	multiplayer.connection_failed.connect(_fail_join.bind("Could not reach that garden."))
+	multiplayer.connection_failed.connect(_fail_join.bind(NO_ANSWER))
 	multiplayer.server_disconnected.connect(_on_host_left)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	# Guests talk only to the host.
@@ -51,7 +52,7 @@ func _process(delta: float) -> void:
 	if _join_time_left > 0.0:
 		_join_time_left -= delta
 		if _join_time_left <= 0.0:
-			_fail_join("That garden did not answer.")
+			_fail_join(NO_ANSWER)
 	if mode == Mode.NONE:
 		return
 	if not is_host():
@@ -166,6 +167,15 @@ func _reset() -> void:
 	_clock_sync_left = 0.0
 
 
+## Keeps hats different, so friends can always tell each other apart. There is a hat for
+## every player, and newcomers whose hat is taken get the next one along.
+func _with_free_hat(profile: Dictionary) -> Dictionary:
+	var taken := roster.values().map(func(player: Dictionary) -> int: return player["hat"])
+	while taken.has(profile["hat"]):
+		profile["hat"] = (profile["hat"] + 1) % GnomeProfile.HAT_COLORS.size()
+	return profile
+
+
 func _guest_ids() -> Array[int]:
 	var ids: Array[int] = []
 	for id in roster:
@@ -236,7 +246,7 @@ func _request_entry(protocol: int, profile: Dictionary) -> void:
 	if roster.size() >= MAX_PLAYERS:
 		_refuse_entry.rpc_id(id, "That garden already has four gnomes.")
 		return
-	roster[id] = GnomeProfile.sanitize(profile)
+	roster[id] = _with_free_hat(GnomeProfile.sanitize(profile))
 	_welcome.rpc_id(id, roster, clock.day, clock.hour)
 	for guest in _guest_ids():
 		if guest != id:

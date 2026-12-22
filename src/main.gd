@@ -2,17 +2,19 @@ extends Node
 ## Starts the game and moves between the menu and the garden.
 ##
 ## Handy when testing co-op on one computer (after "--" on the command line):
-##   --solo, --host, or --join=ADDRESS, each with an optional --name=NAME
+##   --solo, --host, or --join=ADDRESS, each with an optional --name=NAME and --port=PORT
 
 @onready var world: World = $World
 @onready var _screen: CanvasLayer = $Screen
 
+var _port := Session.DEFAULT_PORT
 var _menu := MainMenu.new()
 var _hud := Hud.new()
 var _pause := PauseMenu.new()
 
 
 func _ready() -> void:
+	_read_options()
 	_screen.add_child(_hud)
 	_screen.add_child(_pause)
 	_screen.add_child(_menu)
@@ -20,11 +22,13 @@ func _ready() -> void:
 	_menu.solo_chosen.connect(_start_solo)
 	_menu.host_chosen.connect(_start_host)
 	_menu.join_chosen.connect(_start_join)
+	_menu.join_canceled.connect(_return_to_menu)
 	_pause.resumed.connect(_capture_mouse)
 	_pause.left.connect(_return_to_menu)
 	Session.joined.connect(_enter_garden)
 	Session.join_failed.connect(_menu.show_status)
 	Session.ended.connect(_return_to_menu)
+	_menu.focus_first()
 	_follow_command_line()
 
 
@@ -46,12 +50,17 @@ func _notification(what: int) -> void:
 			_pause.open()
 
 
-func _follow_command_line() -> void:
-	var arguments := OS.get_cmdline_user_args()
-	for argument in arguments:
+## Runs before the menu is built, because the menu shows the name.
+func _read_options() -> void:
+	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--name="):
 			Settings.gnome_name = argument.trim_prefix("--name=")
-	for argument in arguments:
+		elif argument.begins_with("--port="):
+			_port = argument.trim_prefix("--port=").to_int()
+
+
+func _follow_command_line() -> void:
+	for argument in OS.get_cmdline_user_args():
 		if argument == "--solo":
 			_start_solo()
 		elif argument == "--host":
@@ -66,7 +75,7 @@ func _start_solo() -> void:
 
 
 func _start_host() -> void:
-	var error := Session.start_host(_menu.take_profile())
+	var error := Session.start_host(_menu.take_profile(), _port)
 	if error != OK:
 		_menu.show_status("Could not open the garden to friends. Is it already open in another window?")
 		return
@@ -74,8 +83,8 @@ func _start_host() -> void:
 
 
 func _start_join(address: String) -> void:
-	if Session.join(address, _menu.take_profile()) != OK:
-		_menu.show_status("That address does not look right.")
+	if Session.join(address, _menu.take_profile(), _port) != OK:
+		_menu.show_status("That address does not look right. It should look like 192.168.1.20.")
 		return
 	_menu.show_status("Walking over...", true)
 
@@ -99,6 +108,7 @@ func _return_to_menu(message := "") -> void:
 	_menu.visible = true
 	_menu.process_mode = Node.PROCESS_MODE_INHERIT
 	_menu.show_status(message)
+	_menu.focus_first()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 

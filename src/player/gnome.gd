@@ -16,6 +16,9 @@ const POSES_PER_SECOND := 15.0
 const IDLE_POSE_SECONDS := 1.0
 const TELEPORT_DISTANCE := 6.0
 const WORLD_LAYER := 1
+## Anything in this group sends a gnome who lands on it back into the air.
+const BOUNCY := &"bouncy"
+const BOUNCE_SPEED := 6.4
 
 var peer_id := 1
 var is_own := false
@@ -30,6 +33,8 @@ var _pose_wait := 0.0
 var _since_pose := 0.0
 var _last_pose := {}
 var _bob := 0.0
+var _own_hand: Node3D
+var _wave_left := 0.0
 
 
 func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
@@ -60,11 +65,13 @@ func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
 		_camera.fov = Settings.field_of_view
 		add_child(_camera)
 		_camera.make_current()
+		_add_own_hand(profile)
 		Settings.changed.connect(func() -> void: _camera.fov = Settings.field_of_view)
 	else:
 		_name_tag = Label3D.new()
 		_name_tag.text = profile["name"]
-		_name_tag.position.y = 1.75
+		_name_tag.font = CozyTheme.FONT
+		_name_tag.position.y = 1.85
 		_name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_name_tag.font_size = 48
 		_name_tag.pixel_size = 0.004
@@ -80,6 +87,7 @@ func face(yaw: float) -> void:
 
 func wave() -> void:
 	_model.wave()
+	_wave_left = GnomeModel.WAVE_SECONDS
 
 
 ## Where a friend's gnome should be, as passed on by the host.
@@ -127,7 +135,10 @@ func walk(wish: Vector2, skipping: bool, delta: float) -> void:
 	velocity.z = lerpf(velocity.z, target.z, ease_in)
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
+	var falling := velocity.y
 	move_and_slide()
+	if falling < -1.0:
+		_bounce()
 	var speed := Vector2(velocity.x, velocity.z).length()
 	_model.animate(delta, speed, pitch)
 	if _camera:
@@ -135,6 +146,39 @@ func walk(wish: Vector2, skipping: bool, delta: float) -> void:
 		var bounce := sin(_bob * 2.0) * 0.022 * clampf(speed / WALK_SPEED, 0.0, 1.0) if Settings.head_bob else 0.0
 		_camera.position.y = EYE_HEIGHT + bounce
 		_camera.rotation.x = pitch
+		_move_own_hand(delta)
+
+
+func _bounce() -> void:
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		if hit.get_normal().y > 0.5 and (hit.get_collider() as Node).is_in_group(BOUNCY):
+			velocity.y = BOUNCE_SPEED
+			return
+
+
+## A knitted cuff and a work glove, raised into view when you wave.
+func _add_own_hand(profile: Dictionary) -> void:
+	_own_hand = Node3D.new()
+	_own_hand.visible = false
+	_camera.add_child(_own_hand)
+	var coat: Color = GnomeProfile.COAT_COLORS[profile["coat"]]
+	Paint.part(_own_hand, Paint.tube(0.05, 0.043, 0.24, 14), coat, Vector3(0.0, -0.2, 0.0))
+	Paint.part(_own_hand, Paint.tube(0.054, 0.054, 0.05, 14), coat.lightened(0.2), Vector3(0.0, -0.07, 0.0))
+	Paint.part(_own_hand, Paint.rounded(Vector3(0.105, 0.11, 0.05), 0.6), GnomeModel.GLOVE)
+	for i in 4:
+		Paint.part(_own_hand, Paint.rounded(Vector3(0.026, 0.085, 0.032), 0.6), GnomeModel.GLOVE,
+			Vector3(-0.039 + i * 0.026, 0.075, 0.0), Vector3(0.0, 0.0, 8.0 - i * 5.5))
+	Paint.part(_own_hand, Paint.rounded(Vector3(0.03, 0.08, 0.034), 0.6), GnomeModel.GLOVE, Vector3(-0.066, 0.015, 0.0),
+		Vector3(0.0, 0.0, 42.0))
+
+
+func _move_own_hand(delta: float) -> void:
+	_wave_left = maxf(_wave_left - delta, 0.0)
+	_own_hand.visible = _wave_left > 0.0
+	var raised := smoothstep(0.0, 0.3, _wave_left) * smoothstep(0.0, 0.3, GnomeModel.WAVE_SECONDS - _wave_left)
+	_own_hand.position = Vector3(0.2, lerpf(-0.5, -0.09, raised), -0.42)
+	_own_hand.rotation.z = -0.15 + sin(_wave_left * 12.0) * 0.28
 
 
 func _share_pose(delta: float) -> void:

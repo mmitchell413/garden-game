@@ -57,6 +57,32 @@ static func box(size: Vector3) -> BoxMesh:
 	return mesh
 
 
+## A box with generously rounded corners, for stones, planks and shingles that look handmade.
+## Lower softness is squarer and 1 is an oval.
+static func rounded(size: Vector3, softness := 0.4, detail := 12) -> ArrayMesh:
+	var ball_mesh := ball(1.0)
+	ball_mesh.radial_segments = detail
+	ball_mesh.rings = detail / 2
+	var arrays := ball_mesh.get_mesh_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in vertices.size():
+		var direction := vertices[i].rotated(Vector3.UP, TAU / detail / 2.0)
+		vertices[i] = _soften(direction, softness) * size / 2.0
+		normals[i] = (_soften(direction, 2.0 - softness) / size).normalized()
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TANGENT] = null
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+static func _soften(direction: Vector3, power: float) -> Vector3:
+	return direction.sign() * Vector3(
+		pow(absf(direction.x), power), pow(absf(direction.y), power), pow(absf(direction.z), power))
+
+
 ## A smooth shape made by spinning a profile. Each point is (radius, height), bottom first.
 static func lathe(profile: PackedVector2Array, sides := 28) -> ArrayMesh:
 	var surface := SurfaceTool.new()

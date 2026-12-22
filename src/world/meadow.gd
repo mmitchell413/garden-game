@@ -10,7 +10,7 @@ const LAWN_TUFTS := 17.0
 const FLOWERS := 0.32
 const DRAW_DISTANCE := 48.0
 const FLOWER_COLORS: Array[Color] = [
-	Color("fdf6e3"), Color("f7cf4f"), Color("e88aa0"), Color("9d86d8"), Color("fdf6e3"),
+	Palette.CREAM, Palette.BUTTER, Color("dd8a9a"), Color("9a86c4"), Palette.CREAM,
 ]
 
 var _grass_material := ShaderMaterial.new()
@@ -89,7 +89,7 @@ func _add_flowers(map: MapData, corner: Vector2, mesh: Mesh, rng: RandomNumberGe
 			var size := rng.randf_range(0.75, 1.25)
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size)
 			transforms.append(Transform3D(basis, map.on_ground(point)))
-			extras.append(color.srgb_to_linear())
+			extras.append(color)
 	_add_patch(mesh, transforms, extras)
 
 
@@ -154,8 +154,8 @@ func _make_tuft() -> ArrayMesh:
 func _make_flower() -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var green := Color("5d8f3a").srgb_to_linear()
-	var yellow := Color("f2b632").srgb_to_linear()
+	var green := Color("5d8f3a")
+	var yellow := Color("f2b632")
 	var head := Vector3(0.0, 0.5, 0.0)
 	for turn: Vector3 in [Vector3(0.018, 0.0, 0.0), Vector3(0.0, 0.0, 0.018)]:
 		_flower_triangle(surface, -turn, turn, head, green, 0.0)

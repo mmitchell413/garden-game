@@ -32,11 +32,13 @@ godot --path . -- --host --name=Moss
 godot --path . -- --join=127.0.0.1 --name=Fern
 ```
 
+Add `--port=NUMBER` to both to use another port.
+
 ## How it fits together
 
 | Folder | What is there |
 | --- | --- |
-| `src/core` | Rules with no graphics: calendar, clock, gnome profile, settings |
+| `src/core` | Rules with no graphics: calendar, clock, gnome profile, settings, palette |
 | `src/net` | `Session`, the only place that sends or receives network messages |
 | `src/world` | The map, grass, trees and sky |
 | `src/player` | Gnome movement and model |
@@ -47,6 +49,10 @@ The host owns the garden. Guests send requests, the host checks them, and everyo
 result. Playing alone is the same thing with no guests, so new features need only one path.
 Walking is the exception: each player moves their own gnome, and the host checks and passes
 on where it is.
+
+The project uses Godot's Compatibility renderer, which runs on almost any computer. It mixes
+light and color differently from Forward+, so switching would mean retuning the shaders and
+the sky colors.
 
 ## Test and review
 

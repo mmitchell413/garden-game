@@ -5,14 +5,15 @@ extends RefCounted
 
 const MAX_NAME_LENGTH := 16
 const DEFAULT_NAME := "Gnome"
+## Each hat has its own color and its own shape, so players can be told apart without color.
 const HAT_COLORS: Array[Color] = [
-	Color("c8473f"), Color("4a7fb5"), Color("6a9a4e"), Color("e0a03c"),
-	Color("8d64a8"), Color("d97c94"),
+	Palette.BRICK_RED, Palette.MUSTARD, Palette.SLATE_BLUE, Palette.MULBERRY,
 ]
+const HAT_NAMES: Array[String] = ["Tall red hat", "Floppy mustard hat", "Wide blue hat", "Curled mulberry hat"]
 const COAT_COLORS: Array[Color] = [
-	Color("4f6f8f"), Color("7a8f4a"), Color("a8623f"), Color("6d5a86"),
-	Color("b98a3e"), Color("4d8078"),
+	Color("5f6b45"), Color("7a5a46"), Color("4f6877"), Color("80566a"), Color("a37a3f"), Color("54756b"),
 ]
+const COAT_NAMES: Array[String] = ["Olive coat", "Brown coat", "Blue coat", "Berry coat", "Ochre coat", "Teal coat"]
 
 
 static func create(gnome_name: String, hat: int, coat: int) -> Dictionary:

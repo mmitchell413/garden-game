@@ -1,9 +1,9 @@
 // Meadow colour and wind. Ground and grass both use these so they blend together.
 #include "noise.gdshaderinc"
 
-uniform vec3 meadow_dark : source_color = vec3(0.27, 0.47, 0.20);
-uniform vec3 meadow_light : source_color = vec3(0.53, 0.70, 0.28);
-uniform vec3 lawn_color : source_color = vec3(0.49, 0.70, 0.32);
+uniform vec3 meadow_dark : source_color = vec3(0.42, 0.57, 0.29);
+uniform vec3 meadow_light : source_color = vec3(0.61, 0.69, 0.36);
+uniform vec3 lawn_color : source_color = vec3(0.53, 0.68, 0.35);
 
 vec3 meadow_color(vec2 at, float lawn) {
 	float patches = smoothstep(0.25, 0.75, fbm(at * 0.09));

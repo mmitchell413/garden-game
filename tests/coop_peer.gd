@@ -38,7 +38,7 @@ func _ready() -> void:
 func _run_player() -> void:
 	_world = World.new()
 	add_child(_world)
-	var profile := GnomeProfile.create("Gnome %d" % _slot, _slot, _slot)
+	var profile := GnomeProfile.create("Gnome %d" % _slot, 0, _slot)
 	if _role == "host":
 		_check(Session.start_host(profile, PORT) == OK, "host opens the garden")
 		Session.clock.hour = 15.0
@@ -52,6 +52,11 @@ func _run_player() -> void:
 	names.sort()
 	_check(names == ["Gnome 0", "Gnome 1", "Gnome 2", "Gnome 3"], "everyone's name arrives: %s" % [names])
 
+	var hats := {}
+	for player: Dictionary in Session.roster.values():
+		hats[player["hat"]] = true
+	_check(hats.size() == Session.MAX_PLAYERS, "everyone wears a different hat")
+
 	# Everyone heads to their own corner of the lawn, then waves.
 	await _seconds(1.0)
 	var own := _world.own_gnome()
@@ -63,7 +68,7 @@ func _run_player() -> void:
 	Session.send_wave()
 	await _seconds(SETTLE_SECONDS)
 	for id in Session.roster:
-		var slot: int = Session.roster[id]["hat"]
+		var slot: int = Session.roster[id]["coat"]
 		var gap := _world.gnome(id).position.distance_to(_corner(slot))
 		_check(gap < 0.4, "gnome %d stands where they walked, off by %.2f" % [slot, gap])
 	_check(_waves.size() == Session.MAX_PLAYERS, "everyone's wave arrives, saw %d" % _waves.size())

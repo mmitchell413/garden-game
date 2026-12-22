@@ -5,10 +5,10 @@ extends Node3D
 const FOLIAGE_SHADER := preload("res://shaders/foliage.gdshader")
 const LEAVES_PER_PUFF := 420
 const AREA := 16.0
-const TREE_GREENS: Array[Color] = [Color("5e9440"), Color("7aa845"), Color("4c8447"), Color("93b04a")]
-const HEDGE_GREENS: Array[Color] = [Color("4a7d3f"), Color("558a42"), Color("437546")]
-const BLOSSOM := Color("eeb0be")
-const BARK := Color("7d5a41")
+const TREE_GREENS: Array[Color] = [Color("6d9450"), Color("8aa659"), Palette.KALE, Color("9cae60")]
+const HEDGE_GREENS: Array[Color] = [Palette.KALE, Color("557f4c"), Color("4a6f4a")]
+const CYPRESS := Color("4d7049")
+const BARK := Color("8d6b50")
 
 ## Position on the map, height, and whether the tree is in blossom.
 const TREES: Array[Array] = [
@@ -64,7 +64,7 @@ func _add_tree(at: Vector3, height: float, in_blossom: bool) -> void:
 	shape.position.y = trunk_height / 2.0
 	trunk.add_child(shape)
 
-	var tint := BLOSSOM if in_blossom else TREE_GREENS[_rng.randi() % TREE_GREENS.size()]
+	var tint := Palette.BLOSSOM if in_blossom else TREE_GREENS[_rng.randi() % TREE_GREENS.size()]
 	var crown := at + Vector3(0.0, height * 0.72, 0.0)
 	_add_puff(crown, height * 0.27, tint)
 	for i in 6:
@@ -89,6 +89,15 @@ func _add_hedge(map: MapData) -> void:
 		_add_puff(map.on_ground(point) + Vector3(0.0, size * 0.6, 0.0), size, TREE_GREENS[_rng.randi() % 4])
 
 
+	# Slim cypresses break up the skyline.
+	for i in 16:
+		var point := Vector2.from_angle(TAU * i / 16.0 + _rng.randf_range(-0.12, 0.12)) * _rng.randf_range(49.0, 56.0)
+		var height := _rng.randf_range(6.0, 10.0)
+		var basis := Basis.from_scale(Vector3(height * 0.13, height * 0.5, height * 0.13))
+		_puffs.append(Transform3D(basis, map.on_ground(point) + Vector3(0.0, height * 0.42, 0.0)))
+		_tints.append(CYPRESS)
+
+
 func _add_bushes(map: MapData) -> void:
 	var spots: Array[Vector2] = [
 		Vector2(-18.6, -21.0), Vector2(-18.0, -18.8), Vector2(-7.6, -22.0), Vector2(-7.0, -24.4),
@@ -96,16 +105,29 @@ func _add_bushes(map: MapData) -> void:
 		Vector2(14.0, 21.0), Vector2(-16.0, 14.5), Vector2(24.0, -14.0), Vector2(-30.0, -24.0),
 	]
 	for spot in spots:
+		_add_bush_body(map.on_ground(spot))
 		for i in 3:
 			var point := spot + Vector2.from_angle(TAU * i / 3.0 + _rng.randf()) * 0.6
 			var size := _rng.randf_range(0.6, 1.0)
 			_add_puff(map.on_ground(point) + Vector3(0.0, size * 0.55, 0.0), size, HEDGE_GREENS[i % 3])
 
 
+func _add_bush_body(at: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.position = at
+	var shape := CollisionShape3D.new()
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = 1.45
+	cylinder.height = 3.0
+	shape.shape = cylinder
+	body.add_child(shape)
+	add_child(body)
+
+
 func _add_puff(at: Vector3, radius: float, tint: Color) -> void:
 	var basis := Basis.from_euler(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, 0.0))
 	_puffs.append(Transform3D(basis.scaled(Vector3(1.0, 0.88, 1.0) * radius), at))
-	_tints.append(tint.lightened(_rng.randf_range(0.0, 0.10)).srgb_to_linear())
+	_tints.append(tint.lightened(_rng.randf_range(0.0, 0.10)))
 
 
 ## Puffs are grouped by area so the ones out of view, or out of a shadow's reach, are skipped.

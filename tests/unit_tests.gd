@@ -15,6 +15,8 @@ func _ready() -> void:
 	_test_sky()
 	_test_solo_session()
 	await _test_walking()
+	await _test_bouncing()
+	await _test_screens_fill_window()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -126,6 +128,36 @@ func _test_walking() -> void:
 	_check(reach > 38.0 and reach < MapData.EDGE_RADIUS, "the hedge stops gnomes, at %.1f" % reach)
 	Session.leave()
 	world.queue_free()
+
+
+func _test_bouncing() -> void:
+	var world := World.new()
+	add_child(world)
+	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	world.enter()
+	var gnome := world.own_gnome()
+	gnome.set_physics_process(false)
+	var mushroom: Node3D = get_tree().get_first_node_in_group(Gnome.BOUNCY)
+	gnome.position = mushroom.position + Vector3.UP * (mushroom.scale.y + 1.0)
+	var highest := 0.0
+	for step in 90:
+		await get_tree().physics_frame
+		gnome.walk(Vector2.ZERO, false, 1.0 / Engine.physics_ticks_per_second)
+		highest = maxf(highest, gnome.velocity.y)
+	_check(highest > Gnome.BOUNCE_SPEED - 1.0, "mushrooms are springy, rose at %.1f" % highest)
+	Session.leave()
+	world.queue_free()
+
+
+## A screen added while the game runs keeps no size unless it asks for one.
+func _test_screens_fill_window() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	var window := get_viewport().get_visible_rect().size
+	for screen: Control in main.get_node("Screen").get_children():
+		_equal(screen.size, window, "%s fills the window" % screen.get_script().get_global_name())
+	main.queue_free()
 
 
 func _walk_to(gnome: Gnome, target: Vector2, max_steps := 400) -> void:

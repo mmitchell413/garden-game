@@ -10,7 +10,8 @@ uniform float grounding : hint_range(0.0, 1.0) = 0.15;
 
 void fragment() {
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	ALBEDO = color * (1.0 - grounding * (0.5 - world_normal.y * 0.5));
+	// Shapes drawn many times bring their own tint.
+	ALBEDO = color * COLOR.rgb * (1.0 - grounding * (0.5 - world_normal.y * 0.5));
 	EMISSION = glow * glow_strength;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

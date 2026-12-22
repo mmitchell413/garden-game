@@ -5,18 +5,22 @@ extends Control
 signal solo_chosen
 signal host_chosen
 signal join_chosen(address: String)
+signal join_canceled
 
 const MODEL_SPIN := 0.5
 
 var _name_edit := LineEdit.new()
 var _address_edit := LineEdit.new()
 var _status := CozyTheme.note()
-var _buttons: Array[Button] = []
+## Buttons that start a session, which rest while a visit is being arranged.
+var _start_buttons: Array[Button] = []
+var _visit_button: Button
+var _is_busy := false
 var _model := GnomeModel.new()
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = CozyTheme.create()
 	var title := Label.new()
 	title.text = "Garden Game"
@@ -38,12 +42,12 @@ func _ready() -> void:
 	_name_edit.max_length = GnomeProfile.MAX_NAME_LENGTH
 	_name_edit.placeholder_text = "Your gnome's name"
 	column.add_child(_name_edit)
-	column.add_child(_make_swatches("Hat", GnomeProfile.HAT_COLORS, "hat"))
-	column.add_child(_make_swatches("Coat", GnomeProfile.COAT_COLORS, "coat"))
+	column.add_child(_make_swatches("Hat", GnomeProfile.HAT_COLORS, GnomeProfile.HAT_NAMES, "hat"))
+	column.add_child(_make_swatches("Coat", GnomeProfile.COAT_COLORS, GnomeProfile.COAT_NAMES, "coat"))
 	column.add_child(HSeparator.new())
 
-	_add_button(column, "Garden alone", func() -> void: solo_chosen.emit())
-	_add_button(column, "Host up to three friends", func() -> void: host_chosen.emit())
+	_start_buttons.append(_add_button(column, "Garden alone", func() -> void: solo_chosen.emit()))
+	_start_buttons.append(_add_button(column, "Host up to three friends", func() -> void: host_chosen.emit()))
 	var visit := HBoxContainer.new()
 	visit.add_theme_constant_override("separation", 10)
 	column.add_child(visit)
@@ -52,8 +56,9 @@ func _ready() -> void:
 	_address_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_address_edit.text_submitted.connect(func(_text: String) -> void: _on_visit_pressed())
 	visit.add_child(_address_edit)
-	_add_button(visit, "Visit", _on_visit_pressed)
+	_visit_button = _add_button(visit, "Visit", _on_visit_pressed)
 	_add_button(column, "Quit", func() -> void: get_tree().quit())
+	_status.add_theme_color_override("font_color", CozyTheme.INK)
 	_status.visible = false
 	column.add_child(_status)
 	_refresh_model()
@@ -67,8 +72,10 @@ func _process(delta: float) -> void:
 func show_status(text := "", busy := false) -> void:
 	_status.text = text
 	_status.visible = text != ""
-	for button in _buttons:
+	_is_busy = busy
+	for button in _start_buttons:
 		button.disabled = busy
+	_visit_button.text = "Cancel" if busy else "Visit"
 
 
 ## Saves the name typed so far and returns the finished profile.
@@ -80,13 +87,20 @@ func take_profile() -> Dictionary:
 	return profile
 
 
-func _add_button(parent: Control, text: String, action: Callable) -> void:
+func focus_first() -> void:
+	_start_buttons[0].grab_focus()
+
+
+func _add_button(parent: Control, text: String, action: Callable) -> Button:
 	var button := CozyTheme.button(text, action)
 	parent.add_child(button)
-	_buttons.append(button)
+	return button
 
 
 func _on_visit_pressed() -> void:
+	if _is_busy:
+		join_canceled.emit()
+		return
 	var address := _address_edit.text.strip_edges()
 	if address == "":
 		show_status("Type your friend's address first. They can find it in their pause menu.")
@@ -116,14 +130,14 @@ func _make_portrait() -> Control:
 	var surroundings := WorldEnvironment.new()
 	surroundings.environment = Environment.new()
 	surroundings.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	surroundings.environment.ambient_light_color = Color("b9b3c4")
+	surroundings.environment.ambient_light_color = Color("a798b9")
 	surroundings.environment.ambient_light_energy = 0.8
 	viewport.add_child(surroundings)
 	viewport.add_child(_model)
 	return frame
 
 
-func _make_swatches(label_text: String, colors: Array[Color], setting: String) -> Control:
+func _make_swatches(label_text: String, colors: Array[Color], names: Array[String], setting: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var label := Label.new()
@@ -136,7 +150,7 @@ func _make_swatches(label_text: String, colors: Array[Color], setting: String) -
 		swatch.toggle_mode = true
 		swatch.button_group = group
 		swatch.custom_minimum_size = Vector2(44.0, 36.0)
-		swatch.tooltip_text = "%s color %d" % [label_text, i + 1]
+		swatch.tooltip_text = names[i]
 		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
 			var box := StyleBoxFlat.new()
 			box.bg_color = colors[i].lightened(0.1) if state == "hover" else colors[i]
