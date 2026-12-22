@@ -270,6 +270,6 @@ func _make_preview() -> Control:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("journal")):
+	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") or (event.is_action_pressed("journal") and not Controls.is_pad)):
 		get_viewport().set_input_as_handled()
 		close()

@@ -19,7 +19,8 @@ var _pause := PauseMenu.new()
 func _ready() -> void:
 	_read_options()
 	get_window().size_changed.connect(_fit_text)
-	_fit_text()
+	Settings.changed.connect(_match_settings)
+	_match_settings()
 	_screen.add_child(_hud)
 	_screen.add_child(_pause)
 	_screen.add_child(_menu)
@@ -35,6 +36,7 @@ func _ready() -> void:
 		else:
 			_capture_mouse())
 	_pause.left.connect(_return_to_menu)
+	_pause.port = _port
 	_hud.card_opened.connect(func() -> void: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
 	_hud.card_closed.connect(func() -> void:
 		if Session.is_active() and not _pause.visible:
@@ -51,13 +53,21 @@ func _ready() -> void:
 func _fit_text() -> void:
 	var window := get_window()
 	var scale := minf(window.size.x / float(window.content_scale_size.x), window.size.y / float(window.content_scale_size.y))
-	window.content_scale_factor = clampf(LEAST_TEXT_SCALE / scale, 1.0, 1.4)
+	window.content_scale_factor = clampf(maxf(LEAST_TEXT_SCALE / scale, Settings.text_size), 1.0, 1.4)
+
+
+func _match_settings() -> void:
+	_fit_text()
+	var window := get_window()
+	var is_full := window.mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+	if is_full != Settings.full_screen and DisplayServer.get_name() != "headless":
+		window.mode = Window.MODE_FULLSCREEN if Settings.full_screen else Window.MODE_WINDOWED
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not Session.is_active():
+	if not Session.is_active() or _pause.visible:
 		return
-	if event.is_action_pressed("calendar") or (event.is_action_pressed("pause") and _hud.is_calendar_open()):
+	if event.is_action_pressed("calendar") or ((event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")) and _hud.is_calendar_open()):
 		_hud.toggle_calendar()
 	elif event.is_action_pressed("journal"):
 		_hud.open_journal()
@@ -65,6 +75,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_hud.step_back_from_building()
 	elif event.is_action_pressed("pause"):
 		_pause.open()
+	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
 	elif event.is_action_pressed("wave"):
 		Session.send_wave()
 	elif event.is_action_pressed("pass_hour"):
@@ -138,8 +150,18 @@ func _refresh_saved_garden() -> void:
 
 
 func _start_join(address: String) -> void:
-	if Session.join(address, _menu.take_profile(), _port) != OK:
-		_menu.show_status("That address does not look right. It should look like 192.168.1.20.")
+	var port := _port
+	var key := 0
+	if Invite.looks_like_code(address):
+		var invite := Invite.read(address)
+		if invite == null:
+			_menu.show_status("There is a slip in that code. It has three groups of four, like 7KQ2-M9XD-4TPB.")
+			return
+		address = invite.address
+		port = invite.port
+		key = invite.key
+	if Session.join(address, _menu.take_profile(), port, key) != OK:
+		_menu.show_status("That does not look right. Type an invite code, or an address such as 192.168.1.20.")
 		return
 	_menu.show_status("Walking over...", true)
 

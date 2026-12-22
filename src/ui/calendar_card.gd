@@ -70,7 +70,11 @@ func _ready() -> void:
 		right.add_child(_make_row())
 	right.add_child(HSeparator.new())
 	right.add_child(_plant_note)
-	var close := CozyTheme.note("C   Put away")
+	var close := CozyTheme.note()
+	Controls.changed.connect(func() -> void:
+		close.text = Controls.fill("{calendar}   Put away")
+		_shown = "")
+	close.text = Controls.fill("{calendar}   Put away")
 	close.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	right.add_child(close)
 
@@ -97,7 +101,7 @@ func show_day(weather: Weather, day: int, days_known: int) -> void:
 	_today_note.text = WEATHER_WORDS[today.kind]
 	if today.has_frost():
 		_today_note.text += " A hard frost tonight." if today.has_hard_frost() else " Frost tonight."
-	_plant_note.text = planting_text(day)
+	_plant_note.text = Controls.fill(planting_text(day))
 	for i in _rows.size():
 		var coming := weather.on(day + 1 + i)
 		_rows[i]["day"].text = "Tomorrow" if i == 0 else short_date(coming.day)
@@ -156,7 +160,7 @@ static func planting_text(day: int) -> String:
 		return "Nothing to plant until spring. Prune sleeping bushes, leave them in the ground, and look out for the robin."
 	var text := "Good to plant now: %s." % GardenWords.shorten(names, NAMES_SHOWN)
 	if names.size() > NAMES_SHOWN + 1:
-		text += " J has the full list."
+		text += " {journal} has the full list."
 	return text if later.is_empty() else "%s\nAfter Spring %d: %s." % [text, Climate.here().last_frost, GardenWords.shorten(later, NAMES_SHOWN)]
 
 

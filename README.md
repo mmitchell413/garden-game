@@ -5,7 +5,7 @@ follow real biology, scaled so that a season lasts 28 days.
 
 The game is being built in stages. So far you can lay out a garden with beds, paths, sprinklers
 and supports, tend a hundred kinds of plants through four seasons of weather, sell the harvest
-to the neighbors at the market, and invite up to three friends on your network. From Cottage
+to the neighbors at the market, and invite up to three friends, at home or over the internet. From Cottage
 Hollow, the Mole Road leads to five more gardens, each with a climate of its own.
 
 ## Play
@@ -30,7 +30,28 @@ F5.
 | Y and N | Agree to a trip a friend suggests, or not yet |
 | G | Wave |
 | T | Let an hour pass (host only, a preview control) |
-| Esc | Menu |
+| Esc | Take a break: settings, friends and all keys |
+
+Every key can be changed under **Settings**, on the Controls page. That is also where to find
+volume, text size, less motion, one press instead of holding, and lighter drawing for older
+computers. A new garden starts with a short guide to the first day, which can be switched off.
+
+A controller works too, and the words on screen change to its buttons. These are the names on
+an Xbox controller.
+
+| Button | Action |
+| --- | --- |
+| Left stick, press it | Walk, skip along |
+| Right stick, press it | Look, wave |
+| RT | Use the tool in hand |
+| LT | Right tool for what you are looking at |
+| LB and RB | Change tool |
+| A | Hop |
+| X | Talk, sleep or travel. Move a piece while building |
+| Y | Next seed packet. Turn a piece while building. Say yes to a trip |
+| B | Close a page. Hold to take a piece back. Say no to a trip |
+| D-pad | Up to build, right for the journal, down to let an hour pass. Left and right change group while building |
+| View and Menu | Calendar, and taking a break |
 
 Dig a patch, rake it with the hoe, plant with the trowel, water it, and sleep. The day ends
 when everyone is in bed, or at midnight.
@@ -71,9 +92,15 @@ in early spring and from mid autumn. A hard frost ends them. The forecast is alw
 The garden is saved on the host's computer as `garden.save`, in Godot's user data folder for
 the game. Starting a new garden keeps the old file beside it with the date added to its name.
 
-To play together, one person chooses **Host up to three friends**. Their pause menu shows the
-address that friends type in to visit. This works on a home network. The host's firewall may
-ask to allow the game, which uses UDP port 24560.
+To play together, one person chooses **Host up to three friends**, or opens a garden they are
+already in from the break menu (Esc). That menu shows the address friends at home type in.
+
+For friends anywhere else, the host presses **Invite friends over the internet** there and sends
+them the code. The game asks the home router to let friends in through UDP port 24560, with
+UPnP, and closes the way again with the garden. The code holds the home's internet address, so
+share it only with friends. It cannot work when an internet provider shares one address between
+homes; the game says so, and a friend can host instead. The host's firewall may ask to allow
+the game.
 
 To try co-op on one computer, start two copies:
 
@@ -94,7 +121,8 @@ Add `--port=NUMBER` to both to use another port.
 | `data/plant_looks.json` | Shape, measurements and colors that `PlantForms` draws each plant from |
 | `data/pieces.json` | Everything that can be built, and what it does for plants |
 | `data/gardens.json` | Each garden: its climate, prices, land and what it is good for |
-| `src/net` | `Session`, the only place that sends or receives network messages |
+| `src/net` | `Session`, the only place that sends or receives network messages, and invites |
+| `src/audio` | `Sounds`, which plays every sound, and the music and garden background |
 | `src/world` | The map, grass, trees, sky, seasons and weather effects |
 | `src/player` | Gnome movement and model, tools, aiming and building |
 | `src/ui` | Menus and on-screen text |
@@ -126,6 +154,12 @@ who gets turned away.
 Two Claude Code agents in `.claude/agents` review each stage before it is merged:
 `ux-reviewer` looks at screens, words and controls, and `player-tester` looks at fun, feel and
 bugs.
+
+## Sounds
+
+`tools/sounds/make_sounds.py` makes every sound and tune in `assets/sounds` with Python, numpy
+and ffmpeg. To use a recording instead, replace the file and keep its name. A name that ends in
+`_1` to `_4` is one of four versions, picked at random.
 
 ## Credits
 

@@ -7,6 +7,7 @@ extends Node3D
 const SPAWN_SPREAD := 1.3
 ## The menu shows a slow stroll around the garden at this hour.
 const BACKDROP_HOUR := 9.2
+const MARKET_EARSHOT := 3.0
 
 var _map: MapData
 ## Everything that belongs to one garden's land. It is built anew after a journey.
@@ -20,6 +21,7 @@ var _built := BuildView.new()
 var _sky := SkyRig.new()
 var _weather := WeatherView.new()
 var _robin := Robin.new()
+var _soundscape := Soundscape.new()
 var _backdrop_camera := Camera3D.new()
 var _gnomes: Dictionary[int, Gnome] = {}
 var _shown_hour := BACKDROP_HOUR
@@ -29,6 +31,7 @@ var _backdrop_time := 0.0
 func _ready() -> void:
 	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _backdrop_camera]:
 		add_child(piece)
+	add_child(_soundscape)
 	_beds.build()
 	_built.build()
 	_match_place()
@@ -42,6 +45,7 @@ func _ready() -> void:
 	Session.wave_received.connect(_on_wave_received)
 	Session.day_started.connect(func(_day: int, _notes: Array[String]) -> void: _weather.snap())
 	Session.tool_used.connect(_on_tool_used)
+	Session.garden_changed.connect(_hear_building)
 	Session.sleepers_changed.connect(_show_sleepers)
 	Settings.changed.connect(func() -> void: _meadow.set_density(Settings.grass_density))
 
@@ -144,11 +148,26 @@ func _process(delta: float) -> void:
 		gnomes.append(_gnomes[id].position)
 	_market.greet(gnomes, delta)
 	_robin.visit(Session.clock.day, _shown_hour, Session.today(), gnomes, delta)
+	var listener := get_viewport().get_camera_3d().global_position
+	_soundscape.listen(_shown_hour, Session.today(), _weather, _map, listener, delta)
+	Sounds.music.suit(_mood(Vector2(listener.x, listener.z)))
+
+
+## Which tune fits the moment.
+func _mood(at: Vector2) -> String:
+	if not Session.is_active():
+		return "title"
+	if SkyRig.darkness(_shown_hour) > 0.6:
+		return "night"
+	if _map.market_distance(at) < MARKET_EARSHOT:
+		return "market"
+	return GardenCalendar.season_name(Session.clock.day)
 
 
 func _drift_backdrop(delta: float) -> void:
 	# A slow swing back and forth, which keeps clear of the cottage and trees.
-	_backdrop_time += delta
+	if not Settings.less_motion:
+		_backdrop_time += delta
 	var angle := 0.55 + sin(_backdrop_time * 0.05) * 0.4
 	# The same view of each garden, however its land is turned.
 	var turned := Vector3(signf(-_map.cottage.x), 1.0, signf(-_map.cottage.y))
@@ -205,6 +224,17 @@ func _on_wave_received(id: int) -> void:
 func _on_tool_used(id: int, _tool: Garden.Tool, _slot: Vector2i) -> void:
 	if _gnomes.has(id) and not _gnomes[id].is_own:
 		_gnomes[id].swing_tool()
+
+
+## A knock of wood wherever something was built or moved.
+func _hear_building(patch: Dictionary) -> void:
+	for id: int in patch.get("pieces", {}):
+		if Session.garden.layout.pieces.has(id):
+			Sounds.play_at("knock", MapData.area_middle(Session.garden.layout.area_of(id)))
+			return
+		if own_gnome() and own_gnome().builder.is_open:
+			Sounds.play("pull", -4.0)
+		return
 
 
 ## Friends who have gone to bed are indoors.

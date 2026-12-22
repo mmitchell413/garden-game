@@ -9,6 +9,8 @@ signal join_canceled
 signal start_over_chosen
 
 const MODEL_SPIN := 0.5
+## The height that has room for everything.
+const FULL_HEIGHT := 880.0
 
 var _name_edit := LineEdit.new()
 var _address_edit := LineEdit.new()
@@ -22,6 +24,10 @@ var _sure_row: HBoxContainer
 var _saved_date := ""
 var _is_busy := false
 var _model := GnomeModel.new()
+var _settings := SettingsCard.new()
+var _panel: Control
+var _title: Label
+var _portrait: Control
 
 
 func _ready() -> void:
@@ -32,6 +38,7 @@ func _ready() -> void:
 	CozyTheme.float_text(title, 76)
 	title.add_theme_constant_override("outline_size", 18)
 	title.position = Vector2(64.0, 40.0)
+	_title = title
 	add_child(title)
 
 	var panel := PanelContainer.new()
@@ -42,7 +49,8 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 12)
 	panel.add_child(column)
 
-	column.add_child(_make_portrait())
+	_portrait = _make_portrait()
+	column.add_child(_portrait)
 	_name_edit.text = Settings.gnome_name
 	_name_edit.max_length = GnomeProfile.MAX_NAME_LENGTH
 	_name_edit.placeholder_text = "Your gnome's name"
@@ -57,11 +65,12 @@ func _ready() -> void:
 	visit.add_theme_constant_override("separation", 10)
 	column.add_child(visit)
 	_address_edit.text = Settings.last_address
-	_address_edit.placeholder_text = "Friend's address"
+	_address_edit.placeholder_text = "Invite code or address"
 	_address_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_address_edit.text_submitted.connect(func(_text: String) -> void: _on_visit_pressed())
 	visit.add_child(_address_edit)
 	_visit_button = _add_button(visit, "Visit", _on_visit_pressed)
+	_add_button(column, "Settings", _open_settings)
 	_last_row = _add_pair(column, "Start a new garden", func() -> void: _ask_to_start_over(true), "Quit", func() -> void: get_tree().quit())
 	_start_over_button = _last_row.get_child(0)
 	_sure_row = _add_pair(column, "Keep my garden", func() -> void: _ask_to_start_over(false), "Yes, start fresh", func() -> void: start_over_chosen.emit())
@@ -71,11 +80,34 @@ func _ready() -> void:
 	_start_over_button.visible = false
 	column.add_child(_status)
 	_refresh_model()
+	_panel = panel
+	var middle := CenterContainer.new()
+	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	middle.add_child(_settings)
+	add_child(middle)
+	_settings.closed.connect(func() -> void:
+		_panel.visible = true
+		focus_first())
+
+
+func _open_settings() -> void:
+	_panel.visible = false
+	_settings.open()
 
 
 func _process(delta: float) -> void:
 	_model.rotation.y += delta * MODEL_SPIN
 	_model.animate(delta, 0.0, 0.0)
+	_fit()
+
+
+## A short window leaves out the portrait, and the title makes room beside the panel.
+func _fit() -> void:
+	_portrait.visible = size.y >= FULL_HEIGHT
+	_panel.reset_size()
+	_panel.position.y = clampf(size.y - _panel.size.y - 12.0, 8.0, 160.0)
+	_title.position.x = 64.0 if _panel.position.y > 130.0 else 540.0
 
 
 func show_status(text := "", busy := false) -> void:
@@ -140,7 +172,7 @@ func _on_visit_pressed() -> void:
 		return
 	var address := _address_edit.text.strip_edges()
 	if address == "":
-		show_status("Type your friend's address first. They can find it in their pause menu.")
+		show_status("Type the invite code or address your friend sent you. They can find it in their break menu.")
 		return
 	Settings.last_address = address
 	join_chosen.emit(address)

@@ -18,6 +18,8 @@ static var _all: Dictionary[String, PieceKind] = {}
 var id := ""
 var title := ""
 var group := ""
+## What footsteps on it sound like.
+var tread := "grass"
 var layer := Layer.GROUND
 var placing := Placing.EACH
 var note := ""
@@ -80,6 +82,7 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 	id = kind_id
 	title = entry["name"]
 	group = entry["group"]
+	tread = entry.get("tread", "grass")
 	layer = Layer[entry["layer"].to_upper()]
 	placing = Placing[entry["placing"].to_upper()]
 	note = entry["note"]

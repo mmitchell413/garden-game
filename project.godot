@@ -19,6 +19,8 @@ config/icon="res://icon.svg"
 [autoload]
 
 Settings="*res://src/core/settings.gd"
+Controls="*res://src/core/controls.gd"
+Sounds="*res://src/audio/sounds.gd"
 Session="*res://src/net/session.gd"
 
 [display]

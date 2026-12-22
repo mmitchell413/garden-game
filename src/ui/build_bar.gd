@@ -2,12 +2,13 @@ class_name BuildBar
 extends VBoxContainer
 ## What can be built, along the bottom of the screen while the plans are out.
 
-const KEYS := "F  move      Hold X  take back      B  finish building"
+const KEYS := "{groups}  change group      {move_piece}  move      {hold_take_back}  take back      {build}  finish building"
 
 var _builder: Builder
 var _slots: Array[PanelContainer] = []
 var _options := HBoxContainer.new()
 var _note := CozyTheme.note()
+var _keys := Label.new()
 
 
 func _ready() -> void:
@@ -34,11 +35,14 @@ func _ready() -> void:
 	add_child(row)
 	for i in PieceKind.GROUPS.size():
 		row.add_child(_make_slot(i))
-	var keys := Label.new()
-	CozyTheme.float_text(keys, 18)
-	keys.text = KEYS
-	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(keys)
+	CozyTheme.float_text(_keys, 18)
+	_keys.text = Controls.fill(KEYS)
+	Controls.changed.connect(func() -> void:
+		_keys.text = Controls.fill(KEYS)
+		if is_instance_valid(_builder):
+			refresh())
+	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_keys)
 
 
 func use_builder(builder: Builder) -> void:
@@ -57,7 +61,7 @@ func refresh() -> void:
 	for kind in PieceKind.in_group(PieceKind.GROUPS[_builder.group]):
 		_options.add_child(_make_option(kind.label(), kind == _builder.kind()))
 	var next := Label.new()
-	next.text = "  R  next"
+	next.text = "  %s  next" % Controls.name_of("next_seed")
 	next.add_theme_color_override("font_color", CozyTheme.FADED_INK)
 	_options.add_child(next)
 	_note.text = "%s. %s" % [_builder.kind().cost_text(), _builder.kind().note]
@@ -86,7 +90,8 @@ func _make_slot(index: int) -> Control:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	column.add_child(icon)
 	var label := Label.new()
-	label.text = "%d  %s" % [index + 1, PieceKind.GROUPS[index].capitalize()]
+	label.text = Toolbar.slot_name(index, PieceKind.GROUPS[index])
+	Controls.changed.connect(func() -> void: label.text = Toolbar.slot_name(index, PieceKind.GROUPS[index]))
 	label.add_theme_font_size_override("font_size", 17)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(label)
