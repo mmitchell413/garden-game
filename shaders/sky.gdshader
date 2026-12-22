@@ -10,6 +10,8 @@ uniform vec3 cloud_shade : source_color = vec3(0.75, 0.80, 0.88);
 uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
 uniform vec3 moon_direction = vec3(0.0, -1.0, 0.0);
 uniform float star_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float storm_glow : hint_range(0.0, 1.0) = 0.0;
+uniform float sun_veil : hint_range(0.0, 1.0) = 0.0;
 uniform float cloud_cover : hint_range(0.0, 1.0) = 0.45;
 
 void sky() {
@@ -17,8 +19,8 @@ void sky() {
 	vec3 color = mix(horizon_color, top_color, pow(clamp(up, 0.0, 1.0), 0.55));
 
 	float to_sun = dot(EYEDIR, sun_direction);
-	color += sun_color * pow(max(to_sun, 0.0), 10.0) * 0.22;
-	color = mix(color, sun_color * 1.25, smoothstep(0.9975, 0.9983, to_sun));
+	color += sun_color * pow(max(to_sun, 0.0), 10.0) * 0.22 * (1.0 - sun_veil);
+	color = mix(color, sun_color * 1.25, smoothstep(0.9975, 0.9983, to_sun) * (1.0 - sun_veil));
 
 	// Stars sit on a grid over the sky dome and twinkle.
 	if (star_amount > 0.0 && up > 0.0) {
@@ -48,5 +50,6 @@ void sky() {
 		float lit = smoothstep(edge + 0.02, edge + 0.22, fbm(at * 1.4 + sun_direction.xz * 0.12 + 0.03));
 		color = mix(color, mix(cloud_color, cloud_shade, lit), cloud * smoothstep(0.02, 0.22, up) * 0.9);
 	}
+	color += vec3(0.20, 0.19, 0.26) * storm_glow * (1.0 - smoothstep(0.0, 0.5, abs(up - 0.15)));
 	COLOR = color;
 }

@@ -1,0 +1,184 @@
+class_name CalendarCard
+extends PanelContainer
+## The month at a glance: today's weather, the three days to come, and what to plant now.
+
+const WEATHER_WORDS: Array[String] = [
+	"Clear skies. A lovely day to garden.",
+	"Soft gray skies. Soil dries slowly.",
+	"Fog this morning, clearing later.",
+	"Light rain. It waters the bed a little.",
+	"Good rain. No need for the can today.",
+	"Heavy rain with wind and far-off thunder.",
+	"Breezy. Soil dries a little faster.",
+	"A short burst of hail. Leaves may bruise, and will mend.",
+	"Snow. Plants rest under it.",
+	"Very hot. Soil dries fast, so water well.",
+]
+
+var _month := CozyTheme.heading("", 30)
+var _cells: Array[PanelContainer] = []
+var _cell_icons: Array[TextureRect] = []
+var _cell_frosts: Array[TextureRect] = []
+var _today := Label.new()
+var _today_note := CozyTheme.note()
+var _rows: Array[Dictionary] = []
+var _frost_note := CozyTheme.note()
+var _plant_note := CozyTheme.note()
+var _shown := ""
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 32)
+	add_child(columns)
+
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 12)
+	columns.add_child(left)
+	left.add_child(_month)
+	var grid := GridContainer.new()
+	grid.columns = 7
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	left.add_child(grid)
+	for i in GardenCalendar.DAYS_PER_SEASON:
+		grid.add_child(_make_cell(i + 1))
+	left.add_child(_frost_note)
+
+	var right := VBoxContainer.new()
+	right.custom_minimum_size.x = 400.0
+	right.add_theme_constant_override("separation", 10)
+	columns.add_child(right)
+	right.add_child(CozyTheme.heading("Today", 26))
+	right.add_child(_today)
+	right.add_child(_today_note)
+	right.add_child(HSeparator.new())
+	var coming := HBoxContainer.new()
+	var coming_title := CozyTheme.heading("Coming up", 26)
+	coming_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	coming.add_child(coming_title)
+	var units := Label.new()
+	units.text = "day / night"
+	units.add_theme_color_override("font_color", CozyTheme.FADED_INK)
+	coming.add_child(units)
+	right.add_child(coming)
+	for i in Weather.FORECAST_DAYS:
+		right.add_child(_make_row())
+	right.add_child(HSeparator.new())
+	right.add_child(_plant_note)
+	var close := CozyTheme.note("C   Put away")
+	close.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	right.add_child(close)
+
+
+func show_day(weather: Weather, day: int) -> void:
+	# Nothing here changes during a day.
+	var key := "%d %d" % [weather.garden_seed, day]
+	if key == _shown:
+		return
+	_shown = key
+	var season := GardenCalendar.season_of(day)
+	var date := GardenCalendar.day_of_season(day)
+	_month.text = "%s, Year %d" % [GardenCalendar.SEASON_NAMES[season], GardenCalendar.year_of(day)]
+	for i in _cells.size():
+		var cell_day := day - date + 1 + i
+		_cells[i].add_theme_stylebox_override("panel", CozyTheme.slip(cell_day == day))
+		_cells[i].modulate.a = 0.55 if cell_day < day else 1.0
+		var is_known := cell_day <= day + Weather.FORECAST_DAYS
+		_cell_icons[i].texture = ToolIcons.weather(weather.on(cell_day).kind, 30) if is_known else null
+		_cell_frosts[i].visible = is_known and weather.on(cell_day).has_frost()
+	var today := weather.on(day)
+	_today.text = "%s   Day %d°F, night %d°F" % [today.name_text(), roundi(today.high), roundi(today.low)]
+	_today_note.text = WEATHER_WORDS[today.kind]
+	if today.has_frost():
+		_today_note.text += " A hard frost tonight." if today.has_hard_frost() else " Frost tonight."
+	for i in _rows.size():
+		var coming := weather.on(day + 1 + i)
+		_rows[i]["day"].text = "Tomorrow" if i == 0 else short_date(coming.day)
+		_rows[i]["icon"].texture = ToolIcons.weather(coming.kind, 30)
+		_rows[i]["words"].text = coming.name_text() + frost_words(coming)
+		_rows[i]["heat"].text = temperatures(coming)
+	match season:
+		GardenCalendar.Season.SPRING:
+			_frost_note.text = "Frosty nights end around Spring %d." % Weather.LAST_FROST
+		GardenCalendar.Season.AUTUMN:
+			_frost_note.text = "Frosty nights begin around Autumn %d." % GardenCalendar.day_of_season(Weather.FIRST_FROST)
+		GardenCalendar.Season.WINTER:
+			_frost_note.text = "Most nights are frosty. The garden is resting."
+		_:
+			_frost_note.text = "No frost until around Autumn %d." % GardenCalendar.day_of_season(Weather.FIRST_FROST)
+	_plant_note.text = planting_text(season, day)
+
+
+static func temperatures(weather: DayWeather) -> String:
+	return "%d° / %d°F" % [roundi(weather.high), roundi(weather.low)]
+
+
+static func short_date(day: int) -> String:
+	return "%s %d" % [GardenCalendar.SEASON_NAMES[GardenCalendar.season_of(day)], GardenCalendar.day_of_season(day)]
+
+
+static func frost_words(weather: DayWeather) -> String:
+	if weather.has_hard_frost():
+		return ", hard frost"
+	return ", frosty night" if weather.has_frost() else ""
+
+
+static func planting_text(season: GardenCalendar.Season, day: int) -> String:
+	var names: Array[String] = []
+	var later: Array[String] = []
+	for species in Species.all():
+		if GardenCalendar.SEASON_NAMES[season].to_lower() in species.seasons:
+			if GardenWords.is_too_early(species, day):
+				later.append(species.title)
+			elif not GardenWords.is_too_late(species, day):
+				names.append(species.title)
+	if names.is_empty():
+		return "Nothing to plant until spring. Clear old plants, and look out for the robin."
+	var text := "Good to plant now: %s." % ", ".join(names)
+	return text if later.is_empty() else "%s\nAfter Spring %d: %s." % [text, Weather.LAST_FROST, ", ".join(later)]
+
+
+func _make_cell(date: int) -> Control:
+	var cell := PanelContainer.new()
+	cell.custom_minimum_size = Vector2(66.0, 72.0)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	cell.add_child(column)
+	var number := Label.new()
+	number.text = str(date)
+	var top := HBoxContainer.new()
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_theme_constant_override("separation", 3)
+	top.add_child(number)
+	var frost := TextureRect.new()
+	frost.texture = ToolIcons.frost()
+	frost.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	top.add_child(frost)
+	_cell_frosts.append(frost)
+	column.add_child(top)
+	var icon := TextureRect.new()
+	icon.custom_minimum_size.y = 30.0
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	column.add_child(icon)
+	_cells.append(cell)
+	_cell_icons.append(icon)
+	return cell
+
+
+func _make_row() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var day := Label.new()
+	day.custom_minimum_size.x = 104.0
+	var icon := TextureRect.new()
+	icon.custom_minimum_size.x = 32.0
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	var words := Label.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var heat := Label.new()
+	for part: Control in [day, icon, words, heat]:
+		row.add_child(part)
+	_rows.append({"day": day, "icon": icon, "words": words, "heat": heat})
+	return row

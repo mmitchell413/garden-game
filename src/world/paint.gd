@@ -19,6 +19,12 @@ static func toon(color: Color, glow := Color.BLACK, glow_strength := 0.0) -> Sha
 	return _materials[key]
 
 
+## Keeps snow and rain off something that moves around, such as a gnome.
+static func shelter(root: Node3D) -> void:
+	for part: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		part.set_instance_shader_parameter("sheltered", 1.0)
+
+
 static func part(parent: Node3D, mesh: Mesh, color: Color, at := Vector3.ZERO,
 		turn := Vector3.ZERO, stretch := Vector3.ONE) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()

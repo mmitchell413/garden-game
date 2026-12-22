@@ -26,6 +26,8 @@ const TREES: Array[Array] = [
 
 var _puffs: Array[Transform3D] = []
 var _tints: Array[Color] = []
+## For the foliage shader: turns in autumn, which color, blossoms, drops its leaves.
+var _habits: Array[Color] = []
 var _rng := RandomNumberGenerator.new()
 
 
@@ -64,15 +66,34 @@ func _add_tree(at: Vector3, height: float, in_blossom: bool) -> void:
 	shape.position.y = trunk_height / 2.0
 	trunk.add_child(shape)
 
-	var tint := Palette.BLOSSOM if in_blossom else TREE_GREENS[_rng.randi() % TREE_GREENS.size()]
+	var tint := TREE_GREENS[_rng.randi() % TREE_GREENS.size()]
+	var habit := Color(1.0, _rng.randf(), 1.0 if in_blossom else 0.0, 1.0)
+	var fork := at + Vector3(0.0, trunk_height * 0.8, 0.0)
 	var crown := at + Vector3(0.0, height * 0.72, 0.0)
-	_add_puff(crown, height * 0.27, tint)
+	_add_puff(crown, height * 0.27, tint, habit)
 	for i in 6:
 		var angle := TAU * i / 6.0 + _rng.randf_range(-0.3, 0.3)
 		var reach := height * _rng.randf_range(0.20, 0.26)
 		var offset := Vector3(cos(angle) * reach, height * _rng.randf_range(-0.10, 0.04), sin(angle) * reach)
-		_add_puff(crown + offset, height * _rng.randf_range(0.15, 0.20), tint)
-	_add_puff(crown + Vector3(0.0, height * 0.18, 0.0), height * 0.19, tint)
+		_add_puff(crown + offset, height * _rng.randf_range(0.15, 0.20), tint, habit)
+		_add_limb(fork, crown + offset * 1.25 + Vector3.UP * height * 0.06, girth * 0.3)
+	_add_puff(crown + Vector3(0.0, height * 0.18, 0.0), height * 0.19, tint, habit)
+	_add_limb(fork, crown + Vector3(0.0, height * 0.24, 0.0), girth * 0.45)
+
+
+## A bough with a few twigs, hidden by leaves until they fall.
+func _add_limb(from: Vector3, to: Vector3, thickness: float) -> void:
+	_add_stick(from, to, thickness, thickness * 0.35)
+	for i in 3:
+		var start := from.lerp(to, 0.5 + 0.15 * i)
+		var side := (to - from).normalized().rotated(Vector3.UP, 0.9 if i % 2 == 0 else -0.9) + Vector3.UP * 0.35
+		_add_stick(start, start + side.normalized() * from.distance_to(to) * 0.38, thickness * 0.42, thickness * 0.15)
+
+
+func _add_stick(from: Vector3, to: Vector3, thick: float, thin: float) -> void:
+	var length := from.distance_to(to)
+	var stick := Paint.part(self, Paint.tube(thick, thin, length, 7), BARK, (from + to) / 2.0)
+	stick.quaternion = Quaternion(Vector3.UP, (to - from) / length)
 
 
 func _add_hedge(map: MapData) -> void:
@@ -86,7 +107,8 @@ func _add_hedge(map: MapData) -> void:
 	for i in 90:
 		var point := Vector2.from_angle(TAU * i / 90.0) * _rng.randf_range(50.0, 60.0)
 		var size := _rng.randf_range(2.6, 4.4)
-		_add_puff(map.on_ground(point) + Vector3(0.0, size * 0.6, 0.0), size, TREE_GREENS[_rng.randi() % 4])
+		_add_puff(map.on_ground(point) + Vector3(0.0, size * 0.6, 0.0), size, TREE_GREENS[_rng.randi() % 4],
+			Color(1.0 if i % 3 else 0.0, _rng.randf(), 0.0, 0.0))
 
 
 	# Slim cypresses break up the skyline.
@@ -96,6 +118,7 @@ func _add_hedge(map: MapData) -> void:
 		var basis := Basis.from_scale(Vector3(height * 0.13, height * 0.5, height * 0.13))
 		_puffs.append(Transform3D(basis, map.on_ground(point) + Vector3(0.0, height * 0.42, 0.0)))
 		_tints.append(CYPRESS)
+		_habits.append(Color(0.0, 0.0, 0.0, 0.0))
 
 
 func _add_bushes(map: MapData) -> void:
@@ -124,10 +147,11 @@ func _add_bush_body(at: Vector3) -> void:
 	add_child(body)
 
 
-func _add_puff(at: Vector3, radius: float, tint: Color) -> void:
+func _add_puff(at: Vector3, radius: float, tint: Color, habit := Color(0.0, 0.0, 0.0, 0.0)) -> void:
 	var basis := Basis.from_euler(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, 0.0))
 	_puffs.append(Transform3D(basis.scaled(Vector3(1.0, 0.88, 1.0) * radius), at))
 	_tints.append(tint.lightened(_rng.randf_range(0.0, 0.10)))
+	_habits.append(habit)
 
 
 ## Puffs are grouped by area so the ones out of view, or out of a shadow's reach, are skipped.
@@ -148,11 +172,13 @@ func _draw_puffs() -> void:
 		var multimesh := MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		multimesh.use_colors = true
+		multimesh.use_custom_data = true
 		multimesh.mesh = mesh
 		multimesh.instance_count = members.size()
 		for i in members.size():
 			multimesh.set_instance_transform(i, _puffs[members[i]])
 			multimesh.set_instance_color(i, _tints[members[i]])
+			multimesh.set_instance_custom_data(i, _habits[members[i]])
 		var instance := MultiMeshInstance3D.new()
 		instance.multimesh = multimesh
 		add_child(instance)

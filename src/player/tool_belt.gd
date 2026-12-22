@@ -18,6 +18,8 @@ var offer := {}
 ## 0 to 1 while a hold action is under way.
 var hold_progress := 0.0
 var is_at_door := false
+## True while the calendar covers the view, so nothing is worked unseen.
+var is_reading := false
 
 var _bed: BedView
 var _gnome: Gnome
@@ -67,6 +69,7 @@ func _show_tool() -> void:
 	_held = ToolModel.create(tool)
 	_hand.add_child(_held)
 	_swap_dip = 1.0
+	Paint.shelter(_hand)
 	for part: GeometryInstance3D in _hand.find_children("*", "GeometryInstance3D", true, false):
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -74,7 +77,7 @@ func _show_tool() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
-	if _waking_left > 0.0:
+	if _waking_left > 0.0 or is_reading:
 		return
 	if event.is_action_pressed("go_to_bed"):
 		if Session.is_in_bed(_gnome.peer_id):
@@ -120,11 +123,11 @@ func _process(delta: float) -> void:
 
 
 func _look() -> void:
-	var is_playing := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
+	var is_playing := not is_reading and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
 	var feet := Vector2(_gnome.position.x, _gnome.position.z)
 	is_at_door = feet.distance_to(MapData.COTTAGE_DOOR) < 1.9
 	target = _bed.look_at_bed(global_position, -global_basis.z) if is_playing else {}
-	offer = Session.garden.offer(tool, target["slot"], seed_species().id) if not target.is_empty() else {}
+	offer = Session.garden.offer(tool, target["slot"], seed_species().id, Session.today()) if not target.is_empty() else {}
 	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):
 		offer["can"] = false
 		offer["hold"] = false

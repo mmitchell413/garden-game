@@ -3,6 +3,7 @@ shader_type spatial;
 // how far it has been dug (0 rough, 0.5 dug, 1 raked) and B is nutrients.
 #include "noise.gdshaderinc"
 #include "toon_light.gdshaderinc"
+#include "season.gdshaderinc"
 
 uniform sampler2D squares : filter_nearest, repeat_disable;
 uniform vec2 grid = vec2(6.0, 3.0);
@@ -57,7 +58,9 @@ void fragment() {
 	// Water shows as soon as it falls and fades from the lumps first.
 	float damp = smoothstep(0.12, 0.72, soil.r + (0.03 - here) * 0.8);
 	vec3 color = mix(bare, wet * (0.95 + weedy * 0.4), damp);
-	ALBEDO = color * (0.86 + 0.22 * grain) * (0.88 + here * 1.6);
+	color *= (0.86 + 0.22 * grain) * (0.88 + here * 1.6);
+	color = mix(color, FROST, frost_cover * 0.35 * grain);
+	ALBEDO = mix(color, SNOW, snow_on(1.0, 0.65 - clamp(here * 4.0, 0.0, 0.65)) * 0.95);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

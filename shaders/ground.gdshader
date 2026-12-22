@@ -32,6 +32,10 @@ void fragment() {
 	color = mix(color, sand_color, shore);
 	color = mix(color, mud_color, 1.0 - smoothstep(-2.4, -0.4, distances.b));
 
+	color = mix(color, FROST, frost_cover * 0.35 * (0.5 + 0.5 * value_noise(at * 9.0)));
+	color *= 1.0 - wet_ground * 0.17;
+	float under_water = 1.0 - smoothstep(-0.5, 0.0, distances.b);
+	color = mix(color, SNOW, snow_on(1.0, value_noise(at * 0.9) * 0.6 + value_noise(at * 4.0) * 0.4) * (1.0 - under_water));
 	ALBEDO = color;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

@@ -21,6 +21,9 @@ var _card := InfoCard.new()
 var _toolbar := Toolbar.new()
 var _bedtime := ColorRect.new()
 var _bedtime_words := Label.new()
+var _sky_icon := TextureRect.new()
+var _sky_words := Label.new()
+var _calendar := CalendarCard.new()
 var _next_step := PanelContainer.new()
 var _next_step_words := Label.new()
 var _belt: ToolBelt
@@ -39,7 +42,9 @@ func _ready() -> void:
 	CozyTheme.float_text(_friends, 18)
 	CozyTheme.float_text(_hints, 18)
 	CozyTheme.float_text(_morning, 44)
-	CozyTheme.float_text(_notes, 22)
+	_notes.add_theme_stylebox_override("normal", CozyTheme.slip())
+	_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notes.custom_minimum_size.x = 400.0
 	CozyTheme.float_text(_prompt, 24)
 	CozyTheme.float_text(_toast, 26)
 	CozyTheme.float_text(_bedtime_words, 34)
@@ -48,6 +53,19 @@ func _ready() -> void:
 	add_child(_date)
 	add_child(_time)
 
+	# The icon sits on a paper slip, so it shows against any sky.
+	var slip := PanelContainer.new()
+	slip.add_theme_stylebox_override("panel", CozyTheme.slip())
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slip.position = Vector2(24.0, 86.0)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	slip.add_child(row)
+	_sky_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	row.add_child(_sky_icon)
+	row.add_child(_sky_words)
+	add_child(slip)
+
 	_friends.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_friends.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_friends.offset_right = -28.0
@@ -55,7 +73,7 @@ func _ready() -> void:
 	_friends.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_friends)
 
-	_notes.position = Vector2(28.0, 100.0)
+	_notes.position = Vector2(28.0, 146.0)
 	add_child(_notes)
 	_add_garden_parts()
 
@@ -77,6 +95,13 @@ func _ready() -> void:
 	dot.offset_right = 3.0
 	dot.offset_bottom = 3.0
 	add_child(dot)
+
+	var middle := CenterContainer.new()
+	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	middle.add_child(_calendar)
+	_calendar.visible = false
+	add_child(middle)
 
 	_bedtime.color = Color(0.11, 0.1, 0.2, 0.82)
 	_bedtime.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -109,10 +134,11 @@ func _ready() -> void:
 func begin(belt: ToolBelt) -> void:
 	_belt = belt
 	_toolbar.use_belt(belt)
-	_notes.text = ""
+	_notes.visible = false
 	_toast.modulate.a = 0.0
+	_show_calendar(false)
 	_refresh_sleepers()
-	_hints.text = "WASD  walk      Click  use tool      1 to 6 or wheel  change tool      Q  right tool for the job      Esc  menu and all keys"
+	_hints.text = "WASD  walk      Click  use tool      1 to 6 or wheel  change tool      Q  right tool for the job      C  calendar and forecast      Esc  menu and all keys"
 	_hints.modulate.a = 1.0
 	var tween := create_tween()
 	tween.tween_interval(HINT_SECONDS)
@@ -124,7 +150,26 @@ func _process(_delta: float) -> void:
 		return
 	_date.text = GardenCalendar.label(Session.clock.day)
 	_time.text = Session.clock.time_label()
+	var today := Session.today()
+	_sky_icon.texture = ToolIcons.weather(today.kind, 28)
+	_sky_words.text = GardenWords.sky_text(today, Session.clock.hour)
+	if _calendar.visible:
+		_calendar.show_day(Session.weather, Session.clock.day)
 	_refresh_target()
+
+
+func is_calendar_open() -> bool:
+	return _calendar.visible
+
+
+func toggle_calendar() -> void:
+	_show_calendar(not _calendar.visible and not Session.is_in_bed(Session.own_id()))
+
+
+func _show_calendar(is_open: bool) -> void:
+	_calendar.visible = is_open
+	if is_instance_valid(_belt):
+		_belt.is_reading = is_open
 
 
 func _refresh_friends() -> void:
@@ -138,6 +183,7 @@ func _refresh_friends() -> void:
 ## Eyes close at midnight and open on the new day.
 func _on_day_started(day: int, notes: Array[String]) -> void:
 	_show_notes(notes)
+	_show_calendar(false)
 	_toolbar.refresh()
 	_morning.text = "Good morning\n%s" % GardenCalendar.label(day)
 	if _fade_tween:
@@ -206,14 +252,14 @@ func _refresh_target() -> void:
 	var target := _belt.target
 	_hold_bar.visible = _belt.hold_progress > 0.0
 	_hold_bar.value = _belt.hold_progress
-	_card.visible = not target.is_empty()
-	_next_step_words.text = GardenWords.next_step(Session.garden)
-	_next_step.visible = _next_step_words.text != ""
-	_prompt.text = _prompt_text()
+	_card.visible = not target.is_empty() and not _calendar.visible
+	_next_step_words.text = GardenWords.next_step(Session.garden, Session.today())
+	_next_step.visible = _next_step_words.text != "" and not _calendar.visible
+	_prompt.text = "" if _calendar.visible else _prompt_text()
 	if target.is_empty():
 		return
 	if target["plant"]:
-		_card.show_plant(Session.garden, target["plant"], Session.clock.day)
+		_card.show_plant(Session.garden, target["plant"], Session.today(), Session.snow_tonight())
 	else:
 		_card.show_soil(Session.garden, target["slot"], Session.clock.day)
 	# Shrink to fit, because plants have more to say than soil.
@@ -250,6 +296,8 @@ func _show_toast(text: String) -> void:
 
 func _show_notes(notes: Array[String]) -> void:
 	_notes.text = "\n".join(notes)
+	_notes.visible = not notes.is_empty()
+	_notes.reset_size()
 	if _notes_tween:
 		_notes_tween.kill()
 	_notes.modulate.a = 1.0
@@ -261,6 +309,8 @@ func _show_notes(notes: Array[String]) -> void:
 func _refresh_sleepers() -> void:
 	_refresh_friends()
 	_bedtime.visible = Session.is_in_bed(Session.own_id())
+	if _bedtime.visible:
+		_show_calendar(false)
 	if not _bedtime.visible:
 		return
 	var awake: Array[String] = []

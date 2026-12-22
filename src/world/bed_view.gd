@@ -111,11 +111,14 @@ func _droop_of(id: int) -> float:
 	var garden := Session.garden
 	if garden.stage_of(id) == Garden.Stage.SPENT:
 		return 0.45
-	var needs := garden.needs(id, Session.clock.day)
+	var needs := garden.needs(id, Session.today())
 	var is_resting: bool = needs["warmth"] < Garden.RESTING_WARMTH
 	var thirst: float = 0.0 if is_resting else 1.0 - needs["water"] / Garden.THIRSTY
 	var tired: float = 0.12 * garden.plants[id]["stress"]
-	return clampf(maxf(thirst, tired), 0.0, 1.0)
+	# Cool-season plants flag in the heat of the day, even with wet feet.
+	var is_hot: bool = Session.today().high > garden.species_of(id).best_high
+	var wilt: float = (1.0 - needs["warmth"]) * 0.5 if is_hot else 0.0
+	return clampf(maxf(maxf(thirst, tired), wilt), 0.0, 1.0)
 
 
 func _on_garden_changed(patch: Dictionary) -> void:
@@ -157,6 +160,8 @@ func _show_plant(id: int) -> void:
 	body.set_instance_shader_parameter("droop", _droops[id])
 	body.set_instance_shader_parameter("yellowing",
 		clampf((garden.plants[id]["stress"] - Garden.YELLOWING_STRESS + 1) / 4.0, 0.0, 1.0))
+	for mark: String in ["frosted", "bruised"]:
+		body.set_instance_shader_parameter(mark, garden.plants[id][mark] / float(Garden.MARKED_NIGHTS))
 	_spaces[id] = Vector2(PlantShapes.radius_of(species, look) * 0.7, PlantShapes.height_of(species, look))
 
 

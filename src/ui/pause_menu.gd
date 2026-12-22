@@ -5,7 +5,7 @@ extends Control
 signal resumed
 signal left
 
-const KEYS := "WASD walk  ·  Shift skip along  ·  Space hop  ·  G wave  ·  Click use tool  ·  1 to 6 or wheel change tool  ·  Q right tool  ·  R next seeds  ·  E bed, at the cottage door"
+const KEYS := "WASD walk  ·  Shift skip along  ·  Space hop  ·  G wave  ·  Click use tool  ·  1 to 6 or wheel change tool  ·  Q right tool  ·  R next seeds  ·  C calendar and forecast  ·  E bed, at the cottage door"
 
 var _friends_note := CozyTheme.note()
 var _keys_note := CozyTheme.note()

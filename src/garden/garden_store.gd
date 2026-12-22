@@ -11,12 +11,15 @@ static func exists(path := DEFAULT_PATH) -> bool:
 	return FileAccess.file_exists(path) or FileAccess.file_exists(_backup(path))
 
 
-static func save(path: String, garden: Garden, clock: DayClock) -> Error:
+static func save(path: String, garden: Garden, clock: DayClock, weather: Weather) -> Error:
 	var spare := path + ".new"
 	var file := FileAccess.open(spare, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
-	file.store_var({"version": VERSION, "day": clock.day, "hour": clock.hour, "garden": garden.to_dictionary()})
+	file.store_var({
+		"version": VERSION, "day": clock.day, "hour": clock.hour, "weather": weather.garden_seed,
+		"garden": garden.to_dictionary(),
+	})
 	var error := file.get_error()
 	file.close()
 	if error != OK:
@@ -26,7 +29,7 @@ static func save(path: String, garden: Garden, clock: DayClock) -> Error:
 	return DirAccess.rename_absolute(spare, path)
 
 
-## Returns "garden", "day" and "hour", or an empty dictionary if nothing readable is there.
+## Returns "garden", "day", "hour" and "weather", or an empty dictionary if nothing readable is there.
 static func open(path := DEFAULT_PATH) -> Dictionary:
 	for candidate: String in [path, _backup(path)]:
 		var found := _read(candidate)
@@ -59,4 +62,9 @@ static func _read(path: String) -> Dictionary:
 	var garden := Garden.from_dictionary(raw["garden"])
 	if garden == null or not day is int or day < 1 or not hour is float:
 		return {}
-	return {"garden": garden, "day": day, "hour": clampf(hour, DayClock.DAY_START_HOUR, DayClock.DAY_END_HOUR - 0.1)}
+	return {
+		"garden": garden, "day": day,
+		"hour": clampf(hour, DayClock.DAY_START_HOUR, DayClock.DAY_END_HOUR - 0.1),
+		# Gardens from before there was weather get some now.
+		"weather": Weather.new(raw["weather"] if raw.get("weather") is int else Weather.new_seed()),
+	}

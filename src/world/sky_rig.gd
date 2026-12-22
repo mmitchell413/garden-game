@@ -77,7 +77,7 @@ static func moon_direction(hour: float) -> Vector3:
 	return Vector3(cos(angle), sin(angle), 0.0).rotated(Vector3.RIGHT, -0.45)
 
 
-func set_hour(hour: float) -> void:
+func show_sky(hour: float, weather: WeatherView) -> void:
 	var next := 1
 	while next < MOMENTS.size() - 1 and MOMENTS[next][0] < hour:
 		next += 1
@@ -89,6 +89,14 @@ func set_hour(hour: float) -> void:
 	var glow := Color(from[3]).lerp(Color(to[3]), t)
 	var strength := lerpf(from[4], to[4], t)
 	var night := darkness(hour)
+	# Thick cloud drains color from the sky and softens the sun and its shadows.
+	var veil := smoothstep(0.45, 1.0, weather.overcast)
+	var grey := lerpf(0.86, 0.3, night)
+	var cloudy := Color(grey * 0.86, grey * 0.9, grey * 0.97)
+	top = top.lerp(cloudy.darkened(0.16), veil * 0.85)
+	horizon = horizon.lerp(cloudy, veil * 0.75)
+	glow = glow.lerp(cloudy.lightened(0.3), veil * 0.6)
+	strength *= 1.0 - veil * 0.55
 
 	var sun := sun_direction(hour)
 	var moon := moon_direction(hour)
@@ -100,17 +108,25 @@ func set_hour(hour: float) -> void:
 	var toward := sun if is_day else moon
 	# Very low light makes endless shadows, so hold it a little above the horizon.
 	toward.y = maxf(toward.y, 0.16)
+	_light.shadow_opacity = 0.85 * (1.0 - veil * 0.65)
 	_light.look_at_from_position(Vector3.ZERO, -toward.normalized(), Vector3.UP)
 
 	_environment.ambient_light_color = Color(from[5]).lerp(Color(to[5]), t)
-	_environment.ambient_light_energy = lerpf(from[6], to[6], t)
+	_environment.ambient_light_energy = lerpf(from[6], to[6], t) * (1.0 + veil * 0.28) + weather.glow * 0.12
 	_environment.fog_light_color = horizon.lerp(top, 0.25)
 
+	_environment.fog_depth_begin = lerpf(24.0, 2.0, weather.haze)
+	_environment.fog_depth_end = lerpf(110.0, 48.0, weather.haze)
+	_environment.fog_density = lerpf(0.55, 0.96, weather.haze)
+	_environment.fog_sky_affect = weather.haze * 0.6
+	_sky_material.set_shader_parameter("cloud_cover", lerpf(0.2, 0.95, weather.overcast))
+	_sky_material.set_shader_parameter("sun_veil", veil)
+	_sky_material.set_shader_parameter("storm_glow", weather.glow)
 	_sky_material.set_shader_parameter("top_color", top)
 	_sky_material.set_shader_parameter("horizon_color", horizon)
 	_sky_material.set_shader_parameter("sun_color", glow)
 	_sky_material.set_shader_parameter("sun_direction", sun)
 	_sky_material.set_shader_parameter("moon_direction", moon)
-	_sky_material.set_shader_parameter("star_amount", smoothstep(0.55, 1.0, night))
-	_sky_material.set_shader_parameter("cloud_color", Color.WHITE.lerp(horizon, 0.35).lerp(top.lightened(0.12), night))
+	_sky_material.set_shader_parameter("star_amount", smoothstep(0.55, 1.0, night) * (1.0 - veil))
+	_sky_material.set_shader_parameter("cloud_color", Color.WHITE.lerp(horizon, lerpf(0.35, 0.85, veil)).lerp(top.lightened(0.12), night))
 	_sky_material.set_shader_parameter("cloud_shade", Color("c3d0e0").lerp(horizon, 0.5).lerp(top.lightened(0.05), night))

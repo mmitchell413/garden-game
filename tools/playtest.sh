@@ -8,7 +8,7 @@
 #   buttons             list the buttons on screen
 #   type TEXT           type into the focused text box
 #   key ACTION          tap a key: jump, wave, pass_hour, pause, tool_1 to tool_6, right_tool,
-#                       next_seed, go_to_bed
+#                       next_seed, go_to_bed, calendar
 #   aim X Y             look at planting slot X (0 to 11), Y (0 to 5)
 #   use [SECONDS]       click, or hold the button, with the tool in hand
 #   tend X Y X Y ...    walk to each slot in turn and click it
@@ -17,6 +17,9 @@
 #   walk_to X Z         walk in a straight line; says so if something is in the way
 #   wait SECONDS        let the game run
 #   hour HOUR           jump forward to this time of day, such as 19.5
+#   day NUMBER          jump to this day, counted from Spring 1 of Year 1 (Summer 1 is 29)
+#   find WEATHER        jump to the next day with this weather: Sunny, Cloudy, Foggy, Drizzle,
+#                       Rain, Storm, Windy, Hail, Snow or Heatwave
 #   shot NAME           save NAME.jpg
 #   state               print position, date, time and players
 #
