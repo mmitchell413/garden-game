@@ -56,7 +56,7 @@ func refresh() -> void:
 		Garden.Tool.HOE:
 			var scoops := Session.garden.market.compost
 			_detail_title.text = "Compost: %s" % ("none" if scoops == 0 else "1 scoop" if scoops == 1 else "%d scoops" % scoops)
-			_detail_note.text = "Feeds tired soil. Dig in finished plants to make more."
+			_detail_note.text = "Feeds tired soil. Finished plants dug in make more."
 			_detail.visible = true
 		Garden.Tool.BASKET:
 			_detail_title.text = "In the shared basket"

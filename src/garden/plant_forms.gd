@@ -24,7 +24,7 @@ const OUTLINES: Dictionary[String, Array] = {
 const GREEN := Color("6f9a52")
 const BARK := Color("8a6a50")
 ## A colored rib tints the middle of a leaf.
-const VEIN_SHARE := 0.5
+const VEIN_SHARE := 0.35
 const GOLDEN_TURN := 2.4
 ## Fruit shows its true color only in the last part of its growth, and fully once ripe.
 const COLOR_FROM := 0.72

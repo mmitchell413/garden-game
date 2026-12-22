@@ -462,6 +462,9 @@ func _refuse(text: String, tool := -1) -> Dictionary:
 
 func _harvest_name(id: int) -> String:
 	var species := species_of(id)
+	# "Cut the chard" reads better than "Cut the bunch of chard".
+	if " of " in species.item:
+		return species.plural.get_slice(" of ", 1)
 	return species.item if species.amount == 1 else species.plural
 
 

@@ -11,6 +11,8 @@ const COLUMNS := 5
 const TILE := Vector2(126.0, 104.0)
 const LIST_HEIGHT := 486.0
 const PREVIEW := Vector2i(348, 230)
+## Room for the longest entry, so the card keeps its size from page to page.
+const FACTS_HEIGHT := 128.0
 const TURN_SPEED := 0.5
 
 var _page := 0
@@ -74,6 +76,7 @@ func _ready() -> void:
 	side.add_child(_make_preview())
 	_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_facts.add_theme_font_size_override("font_size", 18)
+	_facts.custom_minimum_size.y = FACTS_HEIGHT
 	side.add_child(_facts)
 	_record.add_theme_font_size_override("font_size", 18)
 	side.add_child(_record)
