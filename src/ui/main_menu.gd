@@ -1,0 +1,161 @@
+class_name MainMenu
+extends Control
+## The first screen: dress your gnome, then garden alone, host friends or visit one.
+
+signal solo_chosen
+signal host_chosen
+signal join_chosen(address: String)
+
+const MODEL_SPIN := 0.5
+
+var _name_edit := LineEdit.new()
+var _address_edit := LineEdit.new()
+var _status := CozyTheme.note()
+var _buttons: Array[Button] = []
+var _model := GnomeModel.new()
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	theme = CozyTheme.create()
+	var title := Label.new()
+	title.text = "Garden Game"
+	CozyTheme.float_text(title, 76)
+	title.add_theme_constant_override("outline_size", 18)
+	title.position = Vector2(64.0, 40.0)
+	add_child(title)
+
+	var panel := PanelContainer.new()
+	panel.position = Vector2(64.0, 160.0)
+	panel.custom_minimum_size.x = 440.0
+	add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	panel.add_child(column)
+
+	column.add_child(_make_portrait())
+	_name_edit.text = Settings.gnome_name
+	_name_edit.max_length = GnomeProfile.MAX_NAME_LENGTH
+	_name_edit.placeholder_text = "Your gnome's name"
+	column.add_child(_name_edit)
+	column.add_child(_make_swatches("Hat", GnomeProfile.HAT_COLORS, "hat"))
+	column.add_child(_make_swatches("Coat", GnomeProfile.COAT_COLORS, "coat"))
+	column.add_child(HSeparator.new())
+
+	_add_button(column, "Garden alone", func() -> void: solo_chosen.emit())
+	_add_button(column, "Host up to three friends", func() -> void: host_chosen.emit())
+	var visit := HBoxContainer.new()
+	visit.add_theme_constant_override("separation", 10)
+	column.add_child(visit)
+	_address_edit.text = Settings.last_address
+	_address_edit.placeholder_text = "Friend's address"
+	_address_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_address_edit.text_submitted.connect(func(_text: String) -> void: _on_visit_pressed())
+	visit.add_child(_address_edit)
+	_add_button(visit, "Visit", _on_visit_pressed)
+	_add_button(column, "Quit", func() -> void: get_tree().quit())
+	_status.visible = false
+	column.add_child(_status)
+	_refresh_model()
+
+
+func _process(delta: float) -> void:
+	_model.rotation.y += delta * MODEL_SPIN
+	_model.animate(delta, 0.0, 0.0)
+
+
+func show_status(text := "", busy := false) -> void:
+	_status.text = text
+	_status.visible = text != ""
+	for button in _buttons:
+		button.disabled = busy
+
+
+## Saves the name typed so far and returns the finished profile.
+func take_profile() -> Dictionary:
+	Settings.gnome_name = _name_edit.text
+	var profile := Settings.profile()
+	Settings.gnome_name = profile["name"]
+	Settings.save()
+	return profile
+
+
+func _add_button(parent: Control, text: String, action: Callable) -> void:
+	var button := CozyTheme.button(text, action)
+	parent.add_child(button)
+	_buttons.append(button)
+
+
+func _on_visit_pressed() -> void:
+	var address := _address_edit.text.strip_edges()
+	if address == "":
+		show_status("Type your friend's address first. They can find it in their pause menu.")
+		return
+	Settings.last_address = address
+	join_chosen.emit(address)
+
+
+func _make_portrait() -> Control:
+	var frame := SubViewportContainer.new()
+	frame.custom_minimum_size = Vector2(0.0, 190.0)
+	frame.stretch = true
+	var viewport := SubViewport.new()
+	viewport.own_world_3d = true
+	viewport.transparent_bg = true
+	viewport.msaa_3d = Viewport.MSAA_4X
+	frame.add_child(viewport)
+	var camera := Camera3D.new()
+	camera.fov = 32.0
+	camera.position = Vector3(0.0, 0.95, -3.1)
+	camera.rotation_degrees = Vector3(-4.0, 180.0, 0.0)
+	viewport.add_child(camera)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-35.0, 150.0, 0.0)
+	light.light_color = Color("fff0d8")
+	viewport.add_child(light)
+	var surroundings := WorldEnvironment.new()
+	surroundings.environment = Environment.new()
+	surroundings.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	surroundings.environment.ambient_light_color = Color("b9b3c4")
+	surroundings.environment.ambient_light_energy = 0.8
+	viewport.add_child(surroundings)
+	viewport.add_child(_model)
+	return frame
+
+
+func _make_swatches(label_text: String, colors: Array[Color], setting: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var label := Label.new()
+	label.text = label_text
+	label.custom_minimum_size.x = 60.0
+	row.add_child(label)
+	var group := ButtonGroup.new()
+	for i in colors.size():
+		var swatch := Button.new()
+		swatch.toggle_mode = true
+		swatch.button_group = group
+		swatch.custom_minimum_size = Vector2(44.0, 36.0)
+		swatch.tooltip_text = "%s color %d" % [label_text, i + 1]
+		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+			var box := StyleBoxFlat.new()
+			box.bg_color = colors[i].lightened(0.1) if state == "hover" else colors[i]
+			box.set_corner_radius_all(12)
+			box.set_border_width_all(4 if state.contains("pressed") else 0)
+			box.border_color = CozyTheme.INK
+			swatch.add_theme_stylebox_override(state, box)
+		swatch.button_pressed = Settings.get(setting) == i
+		swatch.pressed.connect(_on_swatch_pressed.bind(setting, i))
+		row.add_child(swatch)
+	return row
+
+
+func _on_swatch_pressed(setting: String, index: int) -> void:
+	Settings.set(setting, index)
+	_refresh_model()
+
+
+func _refresh_model() -> void:
+	_model.dress(Settings.profile())
+	if _model.rotation.y == 0.0:
+		_model.rotation.y = 0.4

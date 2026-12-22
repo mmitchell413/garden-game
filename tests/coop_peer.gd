@@ -1,0 +1,126 @@
+extends Node
+## One player in the automated co-op test. tests/run.sh starts a host, three guests and a
+## fifth visitor who should be turned away, each as its own copy of the game.
+##
+## Arguments after "--": role=host|guest|extra  slot=0..3
+
+const PORT := 24599
+const ADDRESS := "127.0.0.1"
+const GATHER_SECONDS := 25.0
+const WALK_SECONDS := 2.0
+const SETTLE_SECONDS := 1.5
+const JOIN_TRIES := 20
+
+var _role := "host"
+var _slot := 0
+var _world: World
+var _refusal := ""
+var _waves: Dictionary[int, bool] = {}
+var _failures := 0
+
+
+func _ready() -> void:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("role="):
+			_role = argument.trim_prefix("role=")
+		elif argument.begins_with("slot="):
+			_slot = argument.trim_prefix("slot=").to_int()
+	Session.join_failed.connect(func(reason: String) -> void: _refusal = reason)
+	Session.wave_received.connect(func(id: int) -> void: _waves[id] = true)
+	if _role == "extra":
+		await _run_extra()
+	else:
+		await _run_player()
+	print("%s %d: %s" % [_role, _slot, "ok" if _failures == 0 else "FAILED"])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _run_player() -> void:
+	_world = World.new()
+	add_child(_world)
+	var profile := GnomeProfile.create("Gnome %d" % _slot, _slot, _slot)
+	if _role == "host":
+		_check(Session.start_host(profile, PORT) == OK, "host opens the garden")
+		Session.clock.hour = 15.0
+	else:
+		await _join(profile)
+	_world.enter()
+	if not await _wait_for(func() -> bool: return Session.roster.size() == Session.MAX_PLAYERS, GATHER_SECONDS):
+		_check(false, "four players gather, saw %d" % Session.roster.size())
+		return
+	var names := Session.roster.values().map(func(player: Dictionary) -> String: return player["name"])
+	names.sort()
+	_check(names == ["Gnome 0", "Gnome 1", "Gnome 2", "Gnome 3"], "everyone's name arrives: %s" % [names])
+
+	# Everyone heads to their own corner of the lawn, then waves.
+	await _seconds(1.0)
+	var own := _world.own_gnome()
+	own.position = _corner(_slot) + Vector3.UP * 0.1
+	var started := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - started < WALK_SECONDS * 1000.0:
+		await get_tree().physics_frame
+		own.rotation.y += 0.01
+	Session.send_wave()
+	await _seconds(SETTLE_SECONDS)
+	for id in Session.roster:
+		var slot: int = Session.roster[id]["hat"]
+		var gap := _world.gnome(id).position.distance_to(_corner(slot))
+		_check(gap < 0.4, "gnome %d stands where they walked, off by %.2f" % [slot, gap])
+	_check(_waves.size() == Session.MAX_PLAYERS, "everyone's wave arrives, saw %d" % _waves.size())
+	_check(absf(Session.clock.hour - 15.0) < 1.0, "clocks agree, at %.2f" % Session.clock.hour)
+
+	# The host skips past midnight, and every guest wakes to the same day.
+	if _role == "host":
+		await _seconds(1.0)
+		Session.skip_hours(10.0)
+	_check(await _wait_for(func() -> bool: return Session.clock.day == 2, 6.0), "the new day reaches everyone")
+	if _role == "host":
+		_check(await _wait_for(func() -> bool: return Session.roster.size() == 1, 10.0), "leaving guests are noticed")
+		await get_tree().process_frame
+		_check(_world.find_children("*", "Gnome", true, false).size() == 1, "their gnomes go home")
+	else:
+		await _seconds(1.0)
+	Session.leave()
+
+
+## Arrives once the garden is full and expects a friendly refusal.
+func _run_extra() -> void:
+	await _seconds(6.0)
+	Session.join(ADDRESS, GnomeProfile.create("Fifth", 0, 0), PORT)
+	await _wait_for(func() -> bool: return _refusal != "" or Session.is_active(), 10.0)
+	_check(_refusal.contains("four gnomes"), "a fifth player is told the garden is full: '%s'" % _refusal)
+
+
+func _join(profile: Dictionary) -> void:
+	# The host may still be starting up.
+	for attempt in JOIN_TRIES:
+		_refusal = ""
+		Session.join(ADDRESS, profile, PORT)
+		await _wait_for(func() -> bool: return _refusal != "" or Session.is_active(), 10.0)
+		if Session.is_active():
+			return
+		await _seconds(0.5)
+	_check(false, "guest gets in: '%s'" % _refusal)
+
+
+func _corner(slot: int) -> Vector3:
+	return Vector3(-6.0 + 4.0 * slot, 0.0, 3.0)
+
+
+func _seconds(amount: float) -> void:
+	await get_tree().create_timer(amount).timeout
+
+
+func _wait_for(condition: Callable, seconds: float) -> bool:
+	var deadline := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < deadline:
+		if condition.call():
+			return true
+		await get_tree().process_frame
+	return condition.call()
+
+
+func _check(passed: bool, what: String) -> void:
+	if not passed:
+		_failures += 1
+		printerr("FAILED (%s %d): %s" % [_role, _slot, what])

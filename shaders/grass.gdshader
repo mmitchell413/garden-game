@@ -1,0 +1,47 @@
+shader_type spatial;
+render_mode cull_disabled, world_vertex_coords;
+// Tufts of blades that sway and lean away from passing gnomes. UV.y runs root to tip.
+#include "meadow.gdshaderinc"
+#include "toon_light.gdshaderinc"
+
+const int MAX_GNOMES = 4;
+// xyz is the position and w is 1 while that gnome is present.
+uniform vec4 gnomes[MAX_GNOMES];
+uniform float sway = 0.22;
+uniform float push_radius = 1.0;
+uniform float fade_distance = 46.0;
+
+varying vec3 blade_color;
+
+void vertex() {
+	vec2 root = MODEL_MATRIX[3].xz;
+	float bend = UV.y * UV.y;
+	float height = VERTEX.y - MODEL_MATRIX[3].y;
+
+	vec2 lean = vec2(0.8, 0.55) * wind_at(root, TIME) * sway;
+	for (int i = 0; i < MAX_GNOMES; i++) {
+		vec2 away = root - gnomes[i].xz;
+		float reach = length(away);
+		float push = (1.0 - smoothstep(0.15, push_radius, reach)) * gnomes[i].w;
+		push *= 1.0 - smoothstep(0.4, 1.2, abs(MODEL_MATRIX[3].y - gnomes[i].y));
+		lean += away / max(reach, 0.01) * push * 0.75;
+	}
+	VERTEX.xz += lean * bend * (0.4 + height);
+	VERTEX.y -= dot(lean, lean) * bend * height * 0.7;
+
+	// Shrink into the ground with distance instead of popping.
+	float far = smoothstep(fade_distance * 0.75, fade_distance, distance(root, CAMERA_POSITION_WORLD.xz));
+	VERTEX.y -= far * (height + 0.05);
+
+	float lawn = INSTANCE_CUSTOM.r;
+	vec3 base = meadow_color(root, lawn);
+	blade_color = mix(base * 0.80, base * 1.16 + vec3(0.03, 0.03, 0.0), UV.y) * (0.94 + INSTANCE_CUSTOM.g * 0.12);
+}
+
+void fragment() {
+	// Blades are lit like the ground beneath them, which keeps the meadow soft.
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	ALBEDO = blade_color;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+}

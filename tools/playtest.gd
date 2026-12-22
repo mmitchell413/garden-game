@@ -1,0 +1,187 @@
+extends Node
+## Plays the real game from a list of steps, using the same keys, mouse and buttons a
+## person would, and saves screenshots. Reviewer agents and people can both use it through
+## tools/playtest.sh, which also lists the steps.
+
+const FRAMES_PER_SECOND := 60.0
+const PIXELS_PER_DEGREE := PI / 180.0 / Gnome.MOUSE_SCALE
+const ARRIVE_DISTANCE := 0.35
+const MAIN_SCENE := preload("res://scenes/main.tscn")
+
+var _main: Node
+var _folder := ""
+
+
+func _ready() -> void:
+	var steps: Array[String] = []
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("out="):
+			_folder = argument.trim_prefix("out=")
+		else:
+			steps.append(argument)
+	_main = MAIN_SCENE.instantiate()
+	add_child(_main)
+	# Drawing is slow without a graphics card, so only draw when a picture is wanted.
+	RenderingServer.render_loop_enabled = false
+	await _frames(5)
+	for step in steps:
+		var words := step.split(" ", false)
+		if words.is_empty():
+			continue
+		if not await _run(words[0], step.substr(words[0].length()).strip_edges(), words):
+			printerr("Unknown or impossible step: ", step)
+			get_tree().quit(1)
+			return
+	get_tree().quit()
+
+
+func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
+	match verb:
+		"click":
+			return await _click(rest)
+		"type":
+			for letter in rest:
+				var event := InputEventKey.new()
+				event.unicode = letter.unicode_at(0)
+				await _press(event)
+		"key":
+			return await _tap(rest)
+		"hold":
+			if words.size() < 3 or not InputMap.has_action(words[1]):
+				return false
+			Input.action_press(words[1])
+			await _frames(roundi(words[2].to_float() * FRAMES_PER_SECOND))
+			Input.action_release(words[1])
+		"look":
+			if words.size() < 3:
+				return false
+			var event := InputEventMouseMotion.new()
+			event.screen_relative = Vector2(words[1].to_float(), -words[2].to_float()) * PIXELS_PER_DEGREE
+			event.relative = event.screen_relative
+			Input.parse_input_event(event)
+			await _frames(2)
+		"walk_to":
+			if words.size() < 3 or _own() == null:
+				return false
+			await _walk_to(Vector2(words[1].to_float(), words[2].to_float()))
+		"wait":
+			await _frames(roundi(rest.to_float() * FRAMES_PER_SECOND))
+		"hour":
+			if not Session.is_host():
+				return false
+			Session.skip_hours(maxf(rest.to_float() - Session.clock.hour, 0.0))
+			await _frames(150)
+		"shot":
+			await _shoot(rest)
+		"state":
+			_print_state()
+		"buttons":
+			for button in _visible_buttons():
+				print("button: \"%s\"%s" % [_button_name(button), " (disabled)" if button.disabled else ""])
+		_:
+			return false
+	return true
+
+
+func _own() -> Gnome:
+	return _main.world.own_gnome() if Session.is_active() else null
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
+
+
+func _press(event: InputEvent) -> void:
+	for down: bool in [true, false]:
+		var half := event.duplicate()
+		half.pressed = down
+		Input.parse_input_event(half)
+		await _frames(2)
+
+
+func _tap(action: String) -> bool:
+	if not InputMap.has_action(action):
+		return false
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey:
+			await _press(event)
+			return true
+	return false
+
+
+func _click(text: String) -> bool:
+	for button in _visible_buttons():
+		if _button_name(button) == text and not button.disabled:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.position = button.get_global_transform_with_canvas() * (button.size / 2.0)
+			event.global_position = event.position
+			var at := InputEventMouseMotion.new()
+			at.position = event.position
+			at.global_position = event.position
+			get_viewport().push_input(at, true)
+			for down: bool in [true, false]:
+				var half: InputEventMouseButton = event.duplicate()
+				half.pressed = down
+				get_viewport().push_input(half, true)
+				await _frames(3)
+			return true
+	return false
+
+
+func _visible_buttons() -> Array[BaseButton]:
+	var found: Array[BaseButton] = []
+	for node in _main.find_children("*", "BaseButton", true, false):
+		if node.is_visible_in_tree():
+			found.append(node)
+	return found
+
+
+func _button_name(button: BaseButton) -> String:
+	var text: String = button.get("text")
+	return text if text != "" else button.tooltip_text
+
+
+func _walk_to(target: Vector2) -> void:
+	var own := _own()
+	Input.action_press("move_forward")
+	var best := INF
+	var stuck_frames := 0
+	while stuck_frames < 60:
+		var offset := target - Vector2(own.position.x, own.position.z)
+		if offset.length() < ARRIVE_DISTANCE:
+			break
+		own.face(atan2(-offset.x, -offset.y))
+		stuck_frames = 0 if offset.length() < best - 0.005 else stuck_frames + 1
+		best = minf(best, offset.length())
+		await _frames(1)
+	Input.action_release("move_forward")
+	await _frames(20)
+	if stuck_frames >= 60:
+		print("stuck %.1f units from (%.1f, %.1f)" % [best, target.x, target.y])
+
+
+func _shoot(shot_name: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	await _frames(1)
+	await RenderingServer.frame_post_draw
+	var path := _folder.path_join("%s.jpg" % shot_name.validate_filename())
+	var error := get_viewport().get_texture().get_image().save_jpg(path, 0.9)
+	RenderingServer.render_loop_enabled = false
+	print("shot: %s" % (path if error == OK else error_string(error)))
+
+
+func _print_state() -> void:
+	var report := {
+		"mode": Session.Mode.keys()[Session.mode],
+		"date": GardenCalendar.label(Session.clock.day),
+		"time": Session.clock.time_label(),
+		"players": Session.roster.values().map(func(player: Dictionary) -> String: return player["name"]),
+		"paused": get_tree().paused,
+		"mouse_captured": Input.mouse_mode == Input.MOUSE_MODE_CAPTURED,
+	}
+	if _own():
+		report["position"] = _own().position.snappedf(0.01)
+		report["on_floor"] = _own().is_on_floor()
+	print("state: ", report)

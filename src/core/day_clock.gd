@@ -1,0 +1,37 @@
+class_name DayClock
+extends RefCounted
+## The time of day and the running day number. Holds no scene state, so tests can drive it.
+
+## The waking day runs from 6 AM to midnight. The night is skipped while gnomes sleep.
+const DAY_START_HOUR := 6.0
+const DAY_END_HOUR := 24.0
+const REAL_SECONDS_PER_DAY := 15.0 * 60.0
+const HOURS_PER_SECOND := (DAY_END_HOUR - DAY_START_HOUR) / REAL_SECONDS_PER_DAY
+
+var day := 1
+var hour := DAY_START_HOUR + 2.0
+
+
+## Moves time forward by real seconds. Returns true when a new day began.
+func advance(seconds: float) -> bool:
+	return advance_hours(seconds * HOURS_PER_SECOND)
+
+
+func advance_hours(hours: float) -> bool:
+	hour += hours
+	if hour < DAY_END_HOUR:
+		return false
+	start_next_day()
+	return true
+
+
+func start_next_day() -> void:
+	day += 1
+	hour = DAY_START_HOUR
+
+
+func time_label() -> String:
+	var minutes := floori(hour * 60.0 / 10.0) * 10
+	var hour_24 := floori(minutes / 60.0) % 24
+	var hour_12 := 12 if hour_24 % 12 == 0 else hour_24 % 12
+	return "%d:%02d %s" % [hour_12, minutes % 60, "AM" if hour_24 < 12 else "PM"]
