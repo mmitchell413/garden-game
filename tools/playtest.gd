@@ -52,6 +52,15 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			Input.action_press(words[1])
 			await _frames(roundi(words[2].to_float() * FRAMES_PER_SECOND))
 			Input.action_release(words[1])
+		"use":
+			await _use(maxf(rest.to_float(), 0.05))
+		"aim":
+			if words.size() < 3 or _own() == null:
+				return false
+			await _aim(Vector2i(words[1].to_int(), words[2].to_int()))
+		"tend":
+			if words.size() < 2 or _own() == null or not await _tend(words):
+				return false
 		"look":
 			if words.size() < 3:
 				return false
@@ -80,6 +89,38 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				print("button: \"%s\"%s" % [_button_name(button), " (disabled)" if button.disabled else ""])
 		_:
 			return false
+	return true
+
+
+## Turns to look straight at a planting slot, counted from the corner nearest the gate.
+func _aim(slot: Vector2i) -> void:
+	var eyes := _own().position + Vector3.UP * Gnome.EYE_HEIGHT
+	var offset := MapData.slot_position(slot) - eyes
+	_own().face(atan2(-offset.x, -offset.z))
+	_own().pitch = atan2(offset.y, Vector2(offset.x, offset.z).length())
+	await _frames(4)
+
+
+func _use(seconds: float) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		Input.parse_input_event(event)
+		await _frames(roundi(seconds * FRAMES_PER_SECOND) if down else 20)
+
+
+## Walks to each slot and clicks it with the tool in hand: tend X Y X Y ...
+func _tend(words: PackedStringArray) -> bool:
+	for i in range(1, words.size() - 1, 2):
+		var slot := Vector2i(words[i].to_int(), words[i + 1].to_int())
+		if not Garden.has_slot(slot):
+			return false
+		var at := MapData.slot_position(slot)
+		if Vector2(at.x - _own().position.x, at.z - _own().position.z).length() > 2.2:
+			await _walk_to(Vector2(at.x, at.z + 1.6))
+		await _aim(slot)
+		await _use(0.05)
 	return true
 
 
@@ -181,7 +222,11 @@ func _print_state() -> void:
 		"paused": get_tree().paused,
 		"mouse_captured": Input.mouse_mode == Input.MOUSE_MODE_CAPTURED,
 	}
+	report["basket"] = Session.garden.stores
+	report["plants"] = Session.garden.plants.size()
 	if _own():
+		report["tool"] = Garden.TOOL_NAMES[_own().belt.tool]
+		report["prompt"] = _own().belt.offer.get("text", "")
 		report["position"] = _own().position.snappedf(0.01)
 		report["on_floor"] = _own().is_on_floor()
 	print("state: ", report)

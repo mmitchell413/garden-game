@@ -9,6 +9,7 @@ const TROUSERS := Color("7b4f40")
 const GLOVE := Color("cba56f")
 const WAVE_SECONDS := 1.8
 const STRIDE := 5.2
+const SWING_SECONDS := 0.4
 
 var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
@@ -17,6 +18,9 @@ var _head := Node3D.new()
 var _stride := 0.0
 var _swing := 0.0
 var _wave_left := 0.0
+var _tool := -1
+var _held: Node3D
+var _swing_left := 0.0
 
 
 func dress(profile: Dictionary) -> void:
@@ -24,6 +28,8 @@ func dress(profile: Dictionary) -> void:
 		child.free()
 	_legs.clear()
 	_arms.clear()
+	_tool = -1
+	_held = null
 	_torso = Node3D.new()
 	_head = Node3D.new()
 	add_child(_torso)
@@ -108,6 +114,21 @@ func show_shadow_only() -> void:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
+func hold_tool(tool: int) -> void:
+	if tool == _tool or _arms.is_empty():
+		return
+	_tool = tool
+	if _held:
+		_held.queue_free()
+	_held = ToolModel.create(tool as Garden.Tool)
+	_held.position = Vector3(0.0, -0.33, -0.04)
+	_arms[1].add_child(_held)
+
+
+func swing_tool() -> void:
+	_swing_left = SWING_SECONDS
+
+
 func wave() -> void:
 	_wave_left = WAVE_SECONDS
 
@@ -121,7 +142,10 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 	_legs[0].rotation.x = step * 0.8
 	_legs[1].rotation.x = -step * 0.8
 	_arms[0].rotation.x = -step * 0.7
-	_arms[1].rotation.x = step * 0.7
+	_swing_left = maxf(_swing_left - delta, 0.0)
+	# An arm with a tool in hand swings less and reaches forward to work.
+	_arms[1].rotation.x = step * (0.7 if _held == null else 0.25) + (0.0 if _held == null else 0.35)
+	_arms[1].rotation.x += sin(PI * _swing_left / SWING_SECONDS) * 1.0
 	_torso.position.y = absf(cos(_stride)) * 0.035 * _swing
 	_torso.rotation.z = sin(_stride) * 0.05 * _swing
 	_head.rotation.x = clampf(look_pitch, -0.6, 0.6) * 0.7

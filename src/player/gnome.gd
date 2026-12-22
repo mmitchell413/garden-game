@@ -23,6 +23,8 @@ const BOUNCE_SPEED := 6.4
 var peer_id := 1
 var is_own := false
 var pitch := 0.0
+## Only your own gnome has one.
+var belt: ToolBelt
 
 var _model := GnomeModel.new()
 var _camera: Camera3D
@@ -80,6 +82,16 @@ func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
 		add_child(_name_tag)
 
 
+func take_tools(bed: BedView, profile: Dictionary) -> void:
+	belt = ToolBelt.new()
+	_camera.add_child(belt)
+	belt.setup(self, bed, GnomeProfile.COAT_COLORS[profile["coat"]])
+
+
+func swing_tool() -> void:
+	_model.swing_tool()
+
+
 func face(yaw: float) -> void:
 	rotation.y = yaw
 	_target_yaw = yaw
@@ -95,6 +107,7 @@ func follow_pose(pose: Dictionary) -> void:
 	_target_position = pose["position"]
 	_target_yaw = pose["yaw"]
 	pitch = pose["pitch"]
+	_model.hold_tool(pose["tool"])
 	if position.distance_to(_target_position) > TELEPORT_DISTANCE:
 		position = _target_position
 
@@ -118,7 +131,7 @@ func _physics_process(delta: float) -> void:
 
 func _steer(delta: float) -> void:
 	var wish := Vector2.ZERO
-	var is_playing := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var is_playing := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(peer_id)
 	if is_playing:
 		wish = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	walk(wish, is_playing and Input.is_action_pressed("skip_along"), delta)
@@ -177,8 +190,9 @@ func _move_own_hand(delta: float) -> void:
 	_wave_left = maxf(_wave_left - delta, 0.0)
 	_own_hand.visible = _wave_left > 0.0
 	var raised := smoothstep(0.0, 0.3, _wave_left) * smoothstep(0.0, 0.3, GnomeModel.WAVE_SECONDS - _wave_left)
-	_own_hand.position = Vector3(0.2, lerpf(-0.5, -0.09, raised), -0.42)
-	_own_hand.rotation.z = -0.15 + sin(_wave_left * 12.0) * 0.28
+	_own_hand.position = Vector3(-0.2, lerpf(-0.5, -0.09, raised), -0.42)
+	_own_hand.scale.x = -1.0
+	_own_hand.rotation.z = 0.15 + sin(_wave_left * 12.0) * 0.28
 
 
 func _share_pose(delta: float) -> void:
@@ -186,7 +200,7 @@ func _share_pose(delta: float) -> void:
 	_since_pose += delta
 	if _pose_wait > 0.0:
 		return
-	var pose := {"position": position, "yaw": rotation.y, "pitch": pitch}
+	var pose := {"position": position, "yaw": rotation.y, "pitch": pitch, "tool": belt.tool if belt else 0}
 	if pose == _last_pose and _since_pose < IDLE_POSE_SECONDS:
 		return
 	_pose_wait = 1.0 / POSES_PER_SECOND

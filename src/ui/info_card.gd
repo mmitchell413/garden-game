@@ -1,0 +1,88 @@
+class_name InfoCard
+extends PanelContainer
+## The plant label that appears when you look at a plant or its soil.
+
+const NEEDS := {"water": "Water", "warmth": "Warmth", "light": "Light", "nutrients": "Soil food"}
+
+var _title := CozyTheme.heading("", 28)
+var _subtitle := CozyTheme.note()
+var _tip := Label.new()
+var _rows: Dictionary[String, Control] = {}
+var _bars: Dictionary[String, ProgressBar] = {}
+var _words: Dictionary[String, Label] = {}
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	custom_minimum_size.x = 350.0
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 7)
+	add_child(column)
+	column.add_child(_title)
+	column.add_child(_subtitle)
+	for need: String in NEEDS:
+		column.add_child(_make_row(need))
+	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip.add_theme_font_size_override("font_size", 21)
+	column.add_child(_tip)
+
+
+func show_plant(garden: Garden, id: int, day: int) -> void:
+	var species := garden.species_of(id)
+	_title.text = species.title.capitalize()
+	_subtitle.text = GardenWords.ready_text(garden, id, day)
+	var scores := garden.needs(id, day)
+	for need: String in NEEDS:
+		if need == "water":
+			# The same bar and words as bare soil. The tip says whether it is enough.
+			var moisture := garden.soil_under(id, "moisture")
+			_set_row(need, moisture, GardenWords.moisture_word(moisture))
+		else:
+			_set_row(need, scores[need], GardenWords.score_word(scores[need]))
+		_rows[need].visible = garden.stage_of(id) != Garden.Stage.SPENT
+	_tip.text = GardenWords.plant_tip(garden, id, day)
+
+
+func show_soil(garden: Garden, slot: Vector2i, day: int) -> void:
+	var square := garden.soil[Garden.square_of(slot)]
+	_title.text = GardenWords.GROUND_NAMES[square["ground"]]
+	_subtitle.text = "Soil temperature %d°F" % roundi(Climate.soil(day))
+	_set_row("water", square["moisture"], GardenWords.moisture_word(square["moisture"]))
+	_set_row("nutrients", square["nutrients"], GardenWords.score_word(square["nutrients"] / Garden.FULL_NUTRIENTS))
+	_rows["warmth"].visible = false
+	_rows["light"].visible = false
+	_rows["water"].visible = true
+	_rows["nutrients"].visible = true
+	_tip.text = GardenWords.soil_tip(square)
+
+
+func _make_row(need: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 9)
+	var icon := TextureRect.new()
+	icon.texture = ToolIcons.need(need)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	row.add_child(icon)
+	var label := Label.new()
+	label.text = NEEDS[need]
+	label.custom_minimum_size.x = 88.0
+	row.add_child(label)
+	var bar := ProgressBar.new()
+	bar.max_value = 1.0
+	bar.show_percentage = false
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.custom_minimum_size.y = 12.0
+	row.add_child(bar)
+	var word := Label.new()
+	word.custom_minimum_size.x = 62.0
+	row.add_child(word)
+	_rows[need] = row
+	_bars[need] = bar
+	_words[need] = word
+	return row
+
+
+func _set_row(need: String, amount: float, word: String) -> void:
+	_bars[need].value = amount
+	_words[need].text = word

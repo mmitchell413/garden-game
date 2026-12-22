@@ -12,14 +12,22 @@ signal ended(reason: String)
 signal roster_changed
 signal pose_received(id: int, pose: Dictionary)
 signal wave_received(id: int)
-signal day_started(day: int)
+## A new morning, after the night's growth.
+signal day_started(day: int, notes: Array[String])
+## The whole garden was replaced, or only the parts in the patch changed.
+signal garden_replaced
+signal garden_changed(patch: Dictionary)
+signal tool_used(id: int, tool: Garden.Tool, slot: Vector2i)
+## A line for this player alone, such as what they just picked.
+signal told(text: String)
+signal sleepers_changed
 
 enum Mode { NONE, SOLO, HOST, GUEST }
 
 const MAX_PLAYERS := 4
 const DEFAULT_PORT := 24560
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 1
+const PROTOCOL := 2
 const HOST_ID := 1
 const JOIN_TIMEOUT := 8.0
 const CLOCK_SYNC_INTERVAL := 1.0
@@ -27,16 +35,29 @@ const CLOCK_SYNC_INTERVAL := 1.0
 const CLOCK_SNAP_HOURS := 0.25
 const POSE_CHANNEL := 1
 const WORLD_LIMIT := 80.0
+const AUTOSAVE_SECONDS := 60.0
+## The host allows guests this much further than their own reach, because their last known
+## position is always a moment old.
+const REACH_ALLOWANCE := 2.0
+const TOOL_INTERVAL_MSEC := 100
 const NO_ANSWER := "No answer. Check the address, and that your friend is hosting on the same network."
 
 var mode := Mode.NONE
 var clock := DayClock.new()
 ## Peer id -> profile, only for players who have been let in.
 var roster: Dictionary[int, Dictionary] = {}
+var garden := Garden.new()
+## Players who have gone to bed. The night starts once everyone has.
+var sleepers: Dictionary[int, bool] = {}
 
 var _join_time_left := 0.0
 var _clock_sync_left := 0.0
 var _own_profile := {}
+var _save_path := ""
+var _autosave_left := AUTOSAVE_SECONDS
+## Host only: where each guest was last seen, and when they last used a tool.
+var _places: Dictionary[int, Vector3] = {}
+var _last_use: Dictionary[int, int] = {}
 
 
 func _ready() -> void:
@@ -60,7 +81,10 @@ func _process(delta: float) -> void:
 		clock.hour = minf(clock.hour + delta * DayClock.HOURS_PER_SECOND, DayClock.DAY_END_HOUR)
 		return
 	if clock.advance(delta):
-		_announce_new_day()
+		_start_new_day()
+	_autosave_left -= delta
+	if _autosave_left <= 0.0:
+		save_garden()
 	_clock_sync_left -= delta
 	if _clock_sync_left <= 0.0:
 		_send_clock()
@@ -134,8 +158,64 @@ func skip_hours(hours: float) -> void:
 	if not is_host():
 		return
 	if clock.advance_hours(hours):
-		_announce_new_day()
+		_start_new_day()
 	_send_clock()
+
+
+## Opens the garden saved at this path, or keeps the new one there if nothing is saved yet.
+## Call it right after starting. Without it nothing is saved. Returns false if there is a
+## save that cannot be read, which is then put aside.
+func keep_garden_at(path: String) -> bool:
+	_save_path = path
+	var saved := GardenStore.open(path)
+	if saved.is_empty():
+		var was_unreadable := GardenStore.exists(path)
+		if was_unreadable:
+			GardenStore.set_aside(path)
+		return not was_unreadable
+	garden = saved["garden"]
+	# Whoever planted these, they are the host's to look after now.
+	for id in garden.plants:
+		garden.plants[id]["by"] = HOST_ID
+	clock.day = saved["day"]
+	clock.hour = saved["hour"]
+	garden_replaced.emit()
+	return true
+
+
+func save_garden() -> void:
+	_autosave_left = AUTOSAVE_SECONDS
+	if _save_path == "" or not is_host():
+		return
+	var error := GardenStore.save(_save_path, garden, clock)
+	if error != OK:
+		push_warning("Could not save the garden: %s" % error_string(error))
+		told.emit("The garden could not be saved. Is the disk full?")
+
+
+func use_tool(tool: Garden.Tool, slot: Vector2i, seed_id := "") -> void:
+	if is_host():
+		_apply_tool(own_id(), tool, slot, seed_id)
+	elif mode == Mode.GUEST:
+		_request_tool.rpc_id(HOST_ID, tool, slot, seed_id)
+
+
+## Guests can dig up finished plants and the ones they planted this visit. The rest are the
+## host's to decide on.
+func may_dig_up(player: int, plant: int) -> bool:
+	return (player == HOST_ID or plant == 0 or garden.plants[plant]["by"] == player
+		or garden.stage_of(plant) == Garden.Stage.SPENT)
+
+
+func set_in_bed(in_bed: bool) -> void:
+	if is_host():
+		_put_to_bed(own_id(), in_bed)
+	elif mode == Mode.GUEST:
+		_request_bed.rpc_id(HOST_ID, in_bed)
+
+
+func is_in_bed(id: int) -> bool:
+	return sleepers.has(id)
 
 
 static func sanitize_pose(raw: Dictionary) -> Dictionary:
@@ -149,6 +229,7 @@ static func sanitize_pose(raw: Dictionary) -> Dictionary:
 		"position": position.clamp(-limit, limit),
 		"yaw": wrapf(_finite(raw.get("yaw")), -PI, PI),
 		"pitch": clampf(_finite(raw.get("pitch")), -PI / 2.0, PI / 2.0),
+		"tool": clampi(raw["tool"], 0, Garden.TOOL_NAMES.size() - 1) if raw.get("tool") is int else 0,
 	}
 
 
@@ -157,6 +238,12 @@ static func _finite(value: Variant) -> float:
 
 
 func _reset() -> void:
+	save_garden()
+	_save_path = ""
+	garden = Garden.new()
+	sleepers.clear()
+	_places.clear()
+	_last_use.clear()
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -189,9 +276,57 @@ func _fail_join(reason: String) -> void:
 	join_failed.emit(reason)
 
 
-func _announce_new_day() -> void:
-	day_started.emit(clock.day)
-	_send_clock()
+## Called once the clock has moved to the new day.
+func _start_new_day() -> void:
+	var notes := GardenWords.morning_notes(garden.pass_night(clock.day - 1))
+	sleepers.clear()
+	_clock_sync_left = CLOCK_SYNC_INTERVAL
+	for id in _guest_ids():
+		_begin_day.rpc_id(id, clock.day, clock.hour, garden.to_dictionary(), notes)
+	save_garden()
+	garden_replaced.emit()
+	sleepers_changed.emit()
+	day_started.emit(clock.day, notes)
+
+
+func _apply_tool(id: int, tool: Garden.Tool, slot: Vector2i, seed_id: String) -> void:
+	if sleepers.has(id) or (tool == Garden.Tool.SHOVEL and not may_dig_up(id, garden.plant_at(slot))):
+		return
+	var patch := garden.use(tool, slot, seed_id, id)
+	if patch.is_empty():
+		return
+	var say: String = patch.get("say", "")
+	patch.erase("say")
+	garden_changed.emit(patch)
+	tool_used.emit(id, tool, slot)
+	for guest in _guest_ids():
+		_change_garden.rpc_id(guest, patch, id, tool, slot)
+	if say == "":
+		return
+	if id == own_id():
+		told.emit(say)
+	else:
+		_tell.rpc_id(id, say)
+
+
+func _put_to_bed(id: int, in_bed: bool) -> void:
+	if in_bed == sleepers.has(id):
+		return
+	if in_bed:
+		sleepers[id] = true
+	else:
+		sleepers.erase(id)
+	_share_sleepers()
+
+
+func _share_sleepers() -> void:
+	if not sleepers.is_empty() and sleepers.size() >= roster.size():
+		clock.start_next_day()
+		_start_new_day()
+		return
+	sleepers_changed.emit()
+	for id in _guest_ids():
+		_sync_sleepers.rpc_id(id, sleepers)
 
 
 func _send_clock() -> void:
@@ -228,9 +363,14 @@ func _on_host_left() -> void:
 func _on_peer_disconnected(id: int) -> void:
 	if mode != Mode.HOST or not roster.erase(id):
 		return
+	_places.erase(id)
+	_last_use.erase(id)
+	sleepers.erase(id)
 	roster_changed.emit()
 	for guest in _guest_ids():
 		_sync_roster.rpc_id(guest, roster)
+	# The last one awake may have been the one who left.
+	_share_sleepers()
 
 
 # --- Guest to host ---------------------------------------------------------------------
@@ -247,7 +387,7 @@ func _request_entry(protocol: int, profile: Dictionary) -> void:
 		_refuse_entry.rpc_id(id, "That garden already has four gnomes.")
 		return
 	roster[id] = _with_free_hat(GnomeProfile.sanitize(profile))
-	_welcome.rpc_id(id, roster, clock.day, clock.hour)
+	_welcome.rpc_id(id, roster, clock.day, clock.hour, garden.to_dictionary(), sleepers)
 	for guest in _guest_ids():
 		if guest != id:
 			_sync_roster.rpc_id(guest, roster)
@@ -262,6 +402,7 @@ func _submit_pose(raw_pose: Dictionary) -> void:
 	var pose := sanitize_pose(raw_pose)
 	if pose.is_empty():
 		return
+	_places[id] = pose["position"]
 	pose_received.emit(id, pose)
 	_relay_pose_to_guests(id, pose)
 
@@ -273,10 +414,36 @@ func _request_wave() -> void:
 		_spread_wave(id)
 
 
+@rpc("any_peer", "call_remote", "reliable")
+func _request_tool(tool: int, slot: Vector2i, seed_id: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode != Mode.HOST or not _places.has(id) or tool < 0 or tool >= Garden.TOOL_NAMES.size():
+		return
+	var now := Time.get_ticks_msec()
+	if now - _last_use.get(id, -TOOL_INTERVAL_MSEC) < TOOL_INTERVAL_MSEC:
+		return
+	_last_use[id] = now
+	if Garden.has_slot(slot) and _places[id].distance_to(MapData.slot_position(slot)) < MapData.REACH + REACH_ALLOWANCE:
+		_apply_tool(id, tool as Garden.Tool, slot, seed_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_bed(in_bed: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and roster.has(id):
+		_put_to_bed(id, in_bed)
+
+
 # --- Host to guests --------------------------------------------------------------------
 
 @rpc("authority", "call_remote", "reliable")
-func _welcome(players: Dictionary, day: int, hour: float) -> void:
+func _welcome(players: Dictionary, day: int, hour: float, raw_garden: Dictionary, in_bed: Dictionary) -> void:
+	var received := Garden.from_dictionary(raw_garden)
+	if received == null:
+		_fail_join("The garden did not arrive in one piece. Please try again.")
+		return
+	garden = received
+	sleepers.assign(in_bed)
 	_join_time_left = 0.0
 	mode = Mode.GUEST
 	roster.assign(players)
@@ -300,14 +467,48 @@ func _sync_roster(players: Dictionary) -> void:
 func _sync_clock(day: int, hour: float) -> void:
 	if mode != Mode.GUEST:
 		return
-	var is_new_day := day != clock.day
-	clock.day = day
-	if is_new_day or absf(hour - clock.hour) > CLOCK_SNAP_HOURS:
+	if day != clock.day or absf(hour - clock.hour) > CLOCK_SNAP_HOURS:
 		clock.hour = hour
 	else:
 		clock.hour = lerpf(clock.hour, hour, 0.3)
-	if is_new_day:
-		day_started.emit(day)
+	clock.day = day
+
+
+@rpc("authority", "call_remote", "reliable")
+func _begin_day(day: int, hour: float, raw_garden: Dictionary, notes: Array) -> void:
+	var received := Garden.from_dictionary(raw_garden)
+	if mode != Mode.GUEST or received == null:
+		return
+	garden = received
+	clock.day = day
+	clock.hour = hour
+	sleepers.clear()
+	garden_replaced.emit()
+	sleepers_changed.emit()
+	var lines: Array[String] = []
+	lines.assign(notes)
+	day_started.emit(day, lines)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _change_garden(patch: Dictionary, id: int, tool: int, slot: Vector2i) -> void:
+	if mode != Mode.GUEST:
+		return
+	garden.apply_patch(patch)
+	garden_changed.emit(patch)
+	tool_used.emit(id, tool as Garden.Tool, slot)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _tell(text: String) -> void:
+	told.emit(text)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _sync_sleepers(in_bed: Dictionary) -> void:
+	if mode == Mode.GUEST:
+		sleepers.assign(in_bed)
+		sleepers_changed.emit()
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", POSE_CHANNEL)

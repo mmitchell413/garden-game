@@ -97,6 +97,7 @@ func _can_grow(point: Vector2, path_gap: float) -> bool:
 	return (point.length() < MapData.EDGE_RADIUS
 		and MapData.path_distance(point) > path_gap
 		and MapData.pond_distance(point) > 0.9
+		and MapData.bed_distance(point) > 0.3
 		and point.distance_to(MapData.COTTAGE) > MapData.COTTAGE_RADIUS - 0.4)
 
 

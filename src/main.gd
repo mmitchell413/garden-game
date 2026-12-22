@@ -4,6 +4,9 @@ extends Node
 ## Handy when testing co-op on one computer (after "--" on the command line):
 ##   --solo, --host, or --join=ADDRESS, each with an optional --name=NAME and --port=PORT
 
+## Text never gets smaller than this share of its full size.
+const LEAST_TEXT_SCALE := 0.8
+
 @onready var world: World = $World
 @onready var _screen: CanvasLayer = $Screen
 
@@ -15,6 +18,8 @@ var _pause := PauseMenu.new()
 
 func _ready() -> void:
 	_read_options()
+	get_window().size_changed.connect(_fit_text)
+	_fit_text()
 	_screen.add_child(_hud)
 	_screen.add_child(_pause)
 	_screen.add_child(_menu)
@@ -23,13 +28,22 @@ func _ready() -> void:
 	_menu.host_chosen.connect(_start_host)
 	_menu.join_chosen.connect(_start_join)
 	_menu.join_canceled.connect(_return_to_menu)
+	_menu.start_over_chosen.connect(_start_over)
 	_pause.resumed.connect(_capture_mouse)
 	_pause.left.connect(_return_to_menu)
 	Session.joined.connect(_enter_garden)
 	Session.join_failed.connect(_menu.show_status)
 	Session.ended.connect(_return_to_menu)
+	_refresh_saved_garden()
 	_menu.focus_first()
 	_follow_command_line()
+
+
+## Small windows shrink everything, so make up for it before text gets hard to read.
+func _fit_text() -> void:
+	var window := get_window()
+	var scale := minf(window.size.x / float(window.content_scale_size.x), window.size.y / float(window.content_scale_size.y))
+	window.content_scale_factor = clampf(LEAST_TEXT_SCALE / scale, 1.0, 1.4)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -44,6 +58,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		Session.save_garden()
 	# Release the mouse when the player switches to another window.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
 		if Session.is_active() and not _pause.visible and DisplayServer.get_name() != "headless":
@@ -71,6 +87,7 @@ func _follow_command_line() -> void:
 
 func _start_solo() -> void:
 	Session.start_solo(_menu.take_profile())
+	_open_saved_garden()
 	_enter_garden()
 
 
@@ -79,7 +96,28 @@ func _start_host() -> void:
 	if error != OK:
 		_menu.show_status("Could not open the garden to friends. Is it already open in another window?")
 		return
+	_open_saved_garden()
 	_enter_garden()
+
+
+func _open_saved_garden() -> void:
+	if not Session.keep_garden_at(GardenStore.DEFAULT_PATH):
+		Session.told.emit.call_deferred("The saved garden could not be read, so it was set aside and a new one started.")
+
+
+func _start_over() -> void:
+	GardenStore.set_aside()
+	_refresh_saved_garden()
+	_menu.show_status("Your new garden is ready. The old one is kept in the save folder.")
+	_menu.focus_first()
+
+
+func _refresh_saved_garden() -> void:
+	var saved := GardenStore.open()
+	# The garden you left shows behind the menu.
+	Session.garden = Garden.new() if saved.is_empty() else saved["garden"]
+	Session.garden_replaced.emit()
+	_menu.set_saved_garden("" if saved.is_empty() else GardenCalendar.label(saved["day"]))
 
 
 func _start_join(address: String) -> void:
@@ -94,8 +132,8 @@ func _enter_garden() -> void:
 	_menu.visible = false
 	_menu.process_mode = Node.PROCESS_MODE_DISABLED
 	_hud.visible = true
-	_hud.begin()
 	world.enter()
+	_hud.begin(world.own_gnome().belt)
 	_capture_mouse()
 
 
@@ -107,6 +145,7 @@ func _return_to_menu(message := "") -> void:
 	_hud.visible = false
 	_menu.visible = true
 	_menu.process_mode = Node.PROCESS_MODE_INHERIT
+	_refresh_saved_garden()
 	_menu.show_status(message)
 	_menu.focus_first()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

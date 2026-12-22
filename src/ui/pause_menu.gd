@@ -5,7 +5,10 @@ extends Control
 signal resumed
 signal left
 
+const KEYS := "WASD walk  ·  Shift skip along  ·  Space hop  ·  G wave  ·  Click use tool  ·  1 to 6 or wheel change tool  ·  Q right tool  ·  R next seeds  ·  E bed, at the cottage door"
+
 var _friends_note := CozyTheme.note()
+var _keys_note := CozyTheme.note()
 var _back_button := CozyTheme.button("Back to the garden", close)
 var _leave_button := CozyTheme.button("", _on_leave_pressed)
 
@@ -36,6 +39,8 @@ func _ready() -> void:
 	_add_switch(column, "Walking bob", "head_bob")
 	_add_switch(column, "Invert up and down", "invert_look")
 	column.add_child(HSeparator.new())
+	_keys_note.add_theme_font_size_override("font_size", 18)
+	column.add_child(_keys_note)
 	column.add_child(_back_button)
 	column.add_child(_leave_button)
 	visible = false
@@ -51,6 +56,9 @@ func open() -> void:
 		_friends_note.text = "Connect to your home network so friends can visit."
 	else:
 		_friends_note.text = "Friends on your network can visit you at %s" % " or ".join(addresses)
+	# Keep each key on the same line as what it does.
+	var keys := KEYS + ("  ·  T let an hour pass" if Session.is_host() else "")
+	_keys_note.text = "  ·  ".join(Array(keys.split("  ·  ")).map(func(key: String) -> String: return key.replace(" ", "\u00a0")))
 	var has_guests := Session.is_host() and Session.roster.size() > 1
 	_leave_button.text = "Close the garden for everyone" if has_guests else "Leave the garden"
 	_back_button.grab_focus()

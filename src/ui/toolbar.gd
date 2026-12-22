@@ -1,0 +1,80 @@
+class_name Toolbar
+extends VBoxContainer
+## The six tools along the bottom, with the seed packet or basket contents above them.
+
+var _belt: ToolBelt
+var _slots: Array[PanelContainer] = []
+var _detail := PanelContainer.new()
+var _detail_title := Label.new()
+var _detail_note := CozyTheme.note()
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alignment = BoxContainer.ALIGNMENT_END
+	add_theme_constant_override("separation", 10)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 2)
+	_detail.add_child(words)
+	_detail.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_detail.custom_minimum_size.x = 440.0
+	_detail.add_theme_stylebox_override("panel", CozyTheme.slip())
+	_detail_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_detail_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.add_child(_detail_title)
+	words.add_child(_detail_note)
+	add_child(_detail)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	add_child(row)
+	for i in Garden.TOOL_NAMES.size():
+		row.add_child(_make_slot(i))
+	Session.garden_changed.connect(func(_patch: Dictionary) -> void: refresh())
+	Session.garden_replaced.connect(refresh)
+
+
+func use_belt(belt: ToolBelt) -> void:
+	_belt = belt
+	belt.picked_tool.connect(refresh)
+	refresh()
+
+
+func refresh() -> void:
+	if not is_instance_valid(_belt):
+		return
+	for i in _slots.size():
+		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _belt.tool))
+		_slots[i].modulate.a = 1.0 if i == _belt.tool else 0.82
+	match _belt.tool:
+		Garden.Tool.TROWEL:
+			var species := _belt.seed_species()
+			_detail_title.text = "%s seeds     R  next packet" % species.title.capitalize()
+			_detail_note.text = GardenWords.seed_note(species, Session.clock.day)
+			_detail.visible = true
+		Garden.Tool.BASKET:
+			_detail_title.text = "In the shared basket"
+			_detail_note.text = GardenWords.stores_text(Session.garden)
+			_detail.visible = true
+		_:
+			_detail.visible = false
+
+
+func _make_slot(index: int) -> Control:
+	var slot := PanelContainer.new()
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.custom_minimum_size = Vector2(84.0, 0.0)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", -2)
+	slot.add_child(column)
+	var icon := TextureRect.new()
+	icon.texture = ToolIcons.tool(index as Garden.Tool)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	column.add_child(icon)
+	var label := Label.new()
+	label.text = "%d  %s" % [index + 1, Garden.TOOL_NAMES[index].trim_prefix("watering ").capitalize()]
+	label.add_theme_font_size_override("font_size", 17)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(label)
+	_slots.append(slot)
+	return slot
