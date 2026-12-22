@@ -46,7 +46,17 @@ static func create() -> Theme:
 	theme.set_stylebox("grabber_area_highlight", "HSlider", _bar(LEAF_BRIGHT))
 	for state: String in ["grabber", "grabber_highlight", "grabber_disabled"]:
 		theme.set_icon(state, "HSlider", _disc(24, LEAF))
+	theme.set_stylebox("background", "ProgressBar", _bar(PAPER_EDGE))
+	theme.set_stylebox("fill", "ProgressBar", _bar(LEAF_BRIGHT))
 	return theme
+
+
+## A small paper slip, for things that stay on screen while you play.
+static func slip(is_chosen := false) -> StyleBoxFlat:
+	var box := _box(Color(PAPER, 1.0 if is_chosen else 0.86), Palette.MUSTARD if is_chosen else PAPER_EDGE, 14, 9)
+	if is_chosen:
+		box.set_border_width_all(4)
+	return box
 
 
 static func heading(text: String, size := 30) -> Label:
@@ -109,18 +119,18 @@ static func _bar(fill: Color) -> StyleBoxFlat:
 
 
 static func _disc(size: int, fill: Color) -> Texture2D:
-	return _svg('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#%s" stroke="#%s" stroke-width="3"/></svg>'
+	return svg('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#%s" stroke="#%s" stroke-width="3"/></svg>'
 		% [size, size, fill.to_html(false), PAPER.to_html(false)])
 
 
 ## A slider switch with a tick when on, so it does not rely on color.
 static func _switch_icon(on: bool) -> Texture2D:
 	var tick := '<path d="M10 14l4 4 8-9" fill="none" stroke="#%s" stroke-width="3"/>' % PAPER.to_html(false)
-	return _svg('<svg xmlns="http://www.w3.org/2000/svg" width="52" height="28"><rect x="1" y="1" width="50" height="26" rx="13" fill="#%s"/>%s<circle cx="%d" cy="14" r="10" fill="#%s"/></svg>'
+	return svg('<svg xmlns="http://www.w3.org/2000/svg" width="52" height="28"><rect x="1" y="1" width="50" height="26" rx="13" fill="#%s"/>%s<circle cx="%d" cy="14" r="10" fill="#%s"/></svg>'
 		% [(LEAF if on else Color("a8927a")).to_html(false), tick if on else "", 38 if on else 14, PAPER.to_html(false)])
 
 
-static func _svg(markup: String) -> Texture2D:
+static func svg(markup: String) -> Texture2D:
 	var image := Image.new()
 	image.load_svg_from_string(markup)
 	return ImageTexture.create_from_image(image)

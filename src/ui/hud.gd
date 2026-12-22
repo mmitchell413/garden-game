@@ -3,13 +3,29 @@ extends Control
 ## The little that stays on screen while you play: date, time, friends and a few hints.
 
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
-const HINT_SECONDS := 14.0
+const HINT_SECONDS := 30.0
+## How long the eyes stay closed and open again on a new day.
+const MORNING_SECONDS := 3.6
+const NOTES_SECONDS := 25.0
 
 var _date := Label.new()
 var _time := Label.new()
 var _friends := Label.new()
 var _hints := Label.new()
 var _morning := Label.new()
+var _notes := Label.new()
+var _prompt := Label.new()
+var _toast := Label.new()
+var _hold_bar := ProgressBar.new()
+var _card := InfoCard.new()
+var _toolbar := Toolbar.new()
+var _bedtime := ColorRect.new()
+var _bedtime_words := Label.new()
+var _next_step := PanelContainer.new()
+var _next_step_words := Label.new()
+var _belt: ToolBelt
+var _toast_tween: Tween
+var _notes_tween: Tween
 var _fade_material := ShaderMaterial.new()
 var _fade_tween: Tween
 
@@ -23,6 +39,10 @@ func _ready() -> void:
 	CozyTheme.float_text(_friends, 18)
 	CozyTheme.float_text(_hints, 18)
 	CozyTheme.float_text(_morning, 44)
+	CozyTheme.float_text(_notes, 22)
+	CozyTheme.float_text(_prompt, 24)
+	CozyTheme.float_text(_toast, 26)
+	CozyTheme.float_text(_bedtime_words, 34)
 	_date.position = Vector2(28.0, 20.0)
 	_time.position = Vector2(28.0, 54.0)
 	add_child(_date)
@@ -35,9 +55,13 @@ func _ready() -> void:
 	_friends.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_friends)
 
+	_notes.position = Vector2(28.0, 100.0)
+	add_child(_notes)
+	_add_garden_parts()
+
 	_hints.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_hints.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_hints.offset_bottom = -26.0
+	_hints.offset_bottom = -8.0
 	_hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_hints)
 
@@ -54,6 +78,16 @@ func _ready() -> void:
 	dot.offset_bottom = 3.0
 	add_child(dot)
 
+	_bedtime.color = Color(0.11, 0.1, 0.2, 0.82)
+	_bedtime.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bedtime.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bedtime.visible = false
+	add_child(_bedtime)
+	_bedtime_words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bedtime_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bedtime_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_bedtime.add_child(_bedtime_words)
+
 	var fade := ColorRect.new()
 	_fade_material.shader = FADE_SHADER
 	fade.material = _fade_material
@@ -66,14 +100,19 @@ func _ready() -> void:
 	_morning.modulate.a = 0.0
 	add_child(_morning)
 
-	Session.roster_changed.connect(_refresh_friends)
+	Session.roster_changed.connect(_refresh_sleepers)
 	Session.day_started.connect(_on_day_started)
+	Session.told.connect(_show_toast)
+	Session.sleepers_changed.connect(_refresh_sleepers)
 
 
-func begin() -> void:
-	_refresh_friends()
-	var time_hint := "     T  let an hour pass" if Session.is_host() else ""
-	_hints.text = "WASD  walk     Shift  skip along     Space  hop     G  wave%s     Esc  menu" % time_hint
+func begin(belt: ToolBelt) -> void:
+	_belt = belt
+	_toolbar.use_belt(belt)
+	_notes.text = ""
+	_toast.modulate.a = 0.0
+	_refresh_sleepers()
+	_hints.text = "WASD  walk      Click  use tool      1 to 6 or wheel  change tool      Q  right tool for the job      Esc  menu and all keys"
 	_hints.modulate.a = 1.0
 	var tween := create_tween()
 	tween.tween_interval(HINT_SECONDS)
@@ -85,18 +124,21 @@ func _process(_delta: float) -> void:
 		return
 	_date.text = GardenCalendar.label(Session.clock.day)
 	_time.text = Session.clock.time_label()
+	_refresh_target()
 
 
 func _refresh_friends() -> void:
 	var names: Array[String] = []
 	if Session.roster.size() > 1:
 		for id in Session.roster:
-			names.append(Session.roster[id]["name"])
+			names.append(Session.roster[id]["name"] + (" (in bed)" if Session.is_in_bed(id) else ""))
 	_friends.text = "\n".join(names)
 
 
 ## Eyes close at midnight and open on the new day.
-func _on_day_started(day: int) -> void:
+func _on_day_started(day: int, notes: Array[String]) -> void:
+	_show_notes(notes)
+	_toolbar.refresh()
 	_morning.text = "Good morning\n%s" % GardenCalendar.label(day)
 	if _fade_tween:
 		_fade_tween.kill()
@@ -111,3 +153,118 @@ func _on_day_started(day: int) -> void:
 
 func _set_closed(amount: float) -> void:
 	_fade_material.set_shader_parameter("closed", amount)
+
+
+func _add_garden_parts() -> void:
+	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_prompt.offset_top = 26.0
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_prompt)
+	_hold_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_hold_bar.offset_left = -70.0
+	_hold_bar.offset_right = 70.0
+	_hold_bar.offset_top = 14.0
+	_hold_bar.offset_bottom = 24.0
+	_hold_bar.max_value = 1.0
+	_hold_bar.show_percentage = false
+	add_child(_hold_bar)
+
+	_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_card.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_card.offset_right = -28.0
+	_card.offset_top = -60.0
+	_card.offset_bottom = -60.0
+	add_child(_card)
+
+	_toolbar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_toolbar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_toolbar.offset_bottom = -40.0
+	add_child(_toolbar)
+
+	_next_step.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_next_step.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_next_step.offset_top = 22.0
+	_next_step.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_next_step.add_theme_stylebox_override("panel", CozyTheme.slip())
+	_next_step.add_child(_next_step_words)
+	add_child(_next_step)
+
+	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast.offset_top = -120.0
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.modulate.a = 0.0
+	add_child(_toast)
+
+
+## Keeps the prompt and card in step with whatever the player is looking at.
+func _refresh_target() -> void:
+	if not is_instance_valid(_belt):
+		return
+	var target := _belt.target
+	_hold_bar.visible = _belt.hold_progress > 0.0
+	_hold_bar.value = _belt.hold_progress
+	_card.visible = not target.is_empty()
+	_next_step_words.text = GardenWords.next_step(Session.garden)
+	_next_step.visible = _next_step_words.text != ""
+	_prompt.text = _prompt_text()
+	if target.is_empty():
+		return
+	if target["plant"]:
+		_card.show_plant(Session.garden, target["plant"], Session.clock.day)
+	else:
+		_card.show_soil(Session.garden, target["slot"], Session.clock.day)
+	# Shrink to fit, because plants have more to say than soil.
+	_card.reset_size()
+
+
+func _prompt_text() -> String:
+	if Session.is_in_bed(Session.own_id()):
+		return ""
+	if _belt.is_at_door:
+		return "E   Go to bed" if Session.clock.hour >= 18.0 else "E   Sleep until morning"
+	var offer := _belt.offer
+	if offer.is_empty() or offer["text"] == "":
+		return ""
+	if offer["can"]:
+		var action := "%s   %s" % ["Hold click" if offer["hold"] else "Click", offer["text"]]
+		if offer["tool"] < 0:
+			return action
+		return "%s\nQ   Take the %s\n\n%s" % [offer["advice"], Garden.TOOL_NAMES[offer["tool"]], action]
+	if offer["tool"] >= 0:
+		return "%s\nQ   Take the %s" % [offer["text"], Garden.TOOL_NAMES[offer["tool"]]]
+	return offer["text"]
+
+
+func _show_toast(text: String) -> void:
+	_toast.text = text
+	if _toast_tween:
+		_toast_tween.kill()
+	_toast.modulate.a = 1.0
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(3.2)
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.8)
+
+
+func _show_notes(notes: Array[String]) -> void:
+	_notes.text = "\n".join(notes)
+	if _notes_tween:
+		_notes_tween.kill()
+	_notes.modulate.a = 1.0
+	_notes_tween = create_tween()
+	_notes_tween.tween_interval(NOTES_SECONDS)
+	_notes_tween.tween_property(_notes, "modulate:a", 0.0, 1.5)
+
+
+func _refresh_sleepers() -> void:
+	_refresh_friends()
+	_bedtime.visible = Session.is_in_bed(Session.own_id())
+	if not _bedtime.visible:
+		return
+	var awake: Array[String] = []
+	for id in Session.roster:
+		if not Session.is_in_bed(id):
+			awake.append(Session.roster[id]["name"])
+	_bedtime_words.text = "Tucked in. Still up: %s.\n\nE   Get up again" % ", ".join(awake)

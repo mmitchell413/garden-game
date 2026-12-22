@@ -7,7 +7,11 @@
 #   click TEXT          press the button with this text (swatches: "Wide blue hat")
 #   buttons             list the buttons on screen
 #   type TEXT           type into the focused text box
-#   key ACTION          tap a key: jump, wave, pass_hour, pause
+#   key ACTION          tap a key: jump, wave, pass_hour, pause, tool_1 to tool_6, right_tool,
+#                       next_seed, go_to_bed
+#   aim X Y             look at planting slot X (0 to 11), Y (0 to 5)
+#   use [SECONDS]       click, or hold the button, with the tool in hand
+#   tend X Y X Y ...    walk to each slot in turn and click it
 #   hold ACTION SECONDS hold a key: move_forward, move_back, move_left, move_right, skip_along
 #   look RIGHT UP       turn the view by degrees with the mouse
 #   walk_to X Z         walk in a straight line; says so if something is in the way
@@ -15,6 +19,8 @@
 #   hour HOUR           jump forward to this time of day, such as 19.5
 #   shot NAME           save NAME.jpg
 #   state               print position, date, time and players
+#
+# The garden is saved in OUTPUT_FOLDER, so a second run there carries on from the first.
 #
 # Example:
 #   tools/playtest.sh /tmp/shots "click Garden alone" "walk_to 0 -11" "shot gate" "state"

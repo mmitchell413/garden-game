@@ -16,6 +16,15 @@ const COTTAGE_RADIUS := 5.0
 const POND := Vector2(27.0, 8.0)
 const POND_RADIUS := 7.0
 const WATER_LEVEL := -0.35
+## The middle of the garden bed, on the flat lawn just inside the gate.
+const BED := Vector2(0.0, -4.0)
+const SLOT := 0.8
+const BED_HALF := Vector2(Garden.SLOTS) * SLOT / 2.0
+const SOIL_HEIGHT := 0.24
+## How far a gnome can use a tool, measured from the eyes.
+const REACH := 3.6
+## Where to stand to go to bed.
+const COTTAGE_DOOR := Vector2(-12.6, -20.2)
 const SPAWN := Vector2(-9.5, -15.0)
 const FIELD_RESOLUTION := 256
 const FAR := 16.0
@@ -77,6 +86,23 @@ func height_at(x: float, z: float) -> float:
 
 func on_ground(point: Vector2) -> Vector3:
 	return Vector3(point.x, height_at(point.x, point.y), point.y)
+
+
+## The middle of a planting slot, on top of the soil.
+static func slot_position(slot: Vector2i) -> Vector3:
+	var at := BED - BED_HALF + (Vector2(slot) + Vector2.ONE * 0.5) * SLOT
+	return Vector3(at.x, SOIL_HEIGHT, at.y)
+
+
+## The slot under a point, which may lie outside the bed.
+static func slot_at(point: Vector3) -> Vector2i:
+	return Vector2i(((Vector2(point.x, point.z) - BED + BED_HALF) / SLOT).floor())
+
+
+## Negative inside the bed, positive outside.
+static func bed_distance(point: Vector2) -> float:
+	var outside := (point - BED).abs() - BED_HALF
+	return outside.max(Vector2.ZERO).length() + minf(maxf(outside.x, outside.y), 0.0)
 
 
 static func path_distance(point: Vector2) -> float:

@@ -6,6 +6,7 @@ signal solo_chosen
 signal host_chosen
 signal join_chosen(address: String)
 signal join_canceled
+signal start_over_chosen
 
 const MODEL_SPIN := 0.5
 
@@ -15,6 +16,10 @@ var _status := CozyTheme.note()
 ## Buttons that start a session, which rest while a visit is being arranged.
 var _start_buttons: Array[Button] = []
 var _visit_button: Button
+var _start_over_button: Button
+var _last_row: HBoxContainer
+var _sure_row: HBoxContainer
+var _saved_date := ""
 var _is_busy := false
 var _model := GnomeModel.new()
 
@@ -57,9 +62,13 @@ func _ready() -> void:
 	_address_edit.text_submitted.connect(func(_text: String) -> void: _on_visit_pressed())
 	visit.add_child(_address_edit)
 	_visit_button = _add_button(visit, "Visit", _on_visit_pressed)
-	_add_button(column, "Quit", func() -> void: get_tree().quit())
+	_last_row = _add_pair(column, "Start a new garden", func() -> void: _ask_to_start_over(true), "Quit", func() -> void: get_tree().quit())
+	_start_over_button = _last_row.get_child(0)
+	_sure_row = _add_pair(column, "Keep my garden", func() -> void: _ask_to_start_over(false), "Yes, start fresh", func() -> void: start_over_chosen.emit())
+	_sure_row.visible = false
 	_status.add_theme_color_override("font_color", CozyTheme.INK)
 	_status.visible = false
+	_start_over_button.visible = false
 	column.add_child(_status)
 	_refresh_model()
 
@@ -87,6 +96,14 @@ func take_profile() -> Dictionary:
 	return profile
 
 
+## Tells the menu which garden is waiting, such as "Spring 5, Year 1", or "" for none.
+func set_saved_garden(date: String) -> void:
+	_start_buttons[0].text = "Garden alone" if date == "" else "Garden alone (%s)" % date
+	_start_over_button.visible = date != ""
+	_saved_date = date
+	_ask_to_start_over(false)
+
+
 func focus_first() -> void:
 	_start_buttons[0].grab_focus()
 
@@ -97,7 +114,27 @@ func _add_button(parent: Control, text: String, action: Callable) -> Button:
 	return button
 
 
+## Swaps in a clear choice, with the safe answer where the pointer already is.
+func _ask_to_start_over(asking: bool) -> void:
+	if asking == _sure_row.visible:
+		return
+	_sure_row.visible = asking
+	_last_row.visible = not asking
+	show_status("Put away your garden from %s and begin again on Spring 1?" % _saved_date if asking else "")
+	(_sure_row if asking else _last_row).get_child(0).grab_focus()
+
+
+func _add_pair(column: Control, first: String, on_first: Callable, second: String, on_second: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	column.add_child(row)
+	for button: Button in [_add_button(row, first, on_first), _add_button(row, second, on_second)]:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return row
+
+
 func _on_visit_pressed() -> void:
+	_ask_to_start_over(false)
 	if _is_busy:
 		join_canceled.emit()
 		return
@@ -111,7 +148,7 @@ func _on_visit_pressed() -> void:
 
 func _make_portrait() -> Control:
 	var frame := SubViewportContainer.new()
-	frame.custom_minimum_size = Vector2(0.0, 190.0)
+	frame.custom_minimum_size = Vector2(0.0, 150.0)
 	frame.stretch = true
 	var viewport := SubViewport.new()
 	viewport.own_world_3d = true
@@ -166,6 +203,7 @@ func _make_swatches(label_text: String, colors: Array[Color], names: Array[Strin
 
 func _on_swatch_pressed(setting: String, index: int) -> void:
 	Settings.set(setting, index)
+	_ask_to_start_over(false)
 	_refresh_model()
 
 

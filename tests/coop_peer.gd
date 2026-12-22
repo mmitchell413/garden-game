@@ -10,6 +10,7 @@ const GATHER_SECONDS := 25.0
 const WALK_SECONDS := 2.0
 const SETTLE_SECONDS := 1.5
 const JOIN_TRIES := 20
+const FAR_SLOT := Vector2i(11, 5)
 
 var _role := "host"
 var _slot := 0
@@ -74,11 +75,13 @@ func _run_player() -> void:
 	_check(_waves.size() == Session.MAX_PLAYERS, "everyone's wave arrives, saw %d" % _waves.size())
 	_check(absf(Session.clock.hour - 15.0) < 1.0, "clocks agree, at %.2f" % Session.clock.hour)
 
+	await _garden_together(own)
+
 	# The host skips past midnight, and every guest wakes to the same day.
 	if _role == "host":
 		await _seconds(1.0)
-		Session.skip_hours(10.0)
-	_check(await _wait_for(func() -> bool: return Session.clock.day == 2, 6.0), "the new day reaches everyone")
+		Session.skip_hours(20.0)
+	_check(await _wait_for(func() -> bool: return Session.clock.day == 3, 6.0), "the new day reaches everyone")
 	if _role == "host":
 		_check(await _wait_for(func() -> bool: return Session.roster.size() == 1, 10.0), "leaving guests are noticed")
 		await get_tree().process_frame
@@ -86,6 +89,39 @@ func _run_player() -> void:
 	else:
 		await _seconds(1.0)
 	Session.leave()
+
+
+## Everyone plants a square of their own at the same time, then turns in one after another.
+func _garden_together(own: Gnome) -> void:
+	# Slower computers may still be checking where everyone stood.
+	await _seconds(1.5)
+	var plot := Vector2i(_slot * 3, 2)
+	own.position = MapData.slot_position(plot) + Vector3.UP * 0.1
+	await _seconds(0.6)
+	for tool: Garden.Tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.CAN]:
+		Session.use_tool(tool, plot, "radish")
+		await _seconds(0.25)
+	if _slot == 1:
+		# Out of reach, so the host should ignore it.
+		Session.use_tool(Garden.Tool.SHOVEL, FAR_SLOT)
+	_check(await _wait_for(func() -> bool: return Session.garden.plants.size() == Session.MAX_PLAYERS, 5.0),
+		"everyone's radish is planted, saw %d" % Session.garden.plants.size())
+	await _seconds(0.5)
+	_check(Session.garden.soil[Garden.square_of(FAR_SLOT)]["ground"] == Garden.Ground.ROUGH,
+		"nobody can dig from across the garden")
+
+	# The night starts only when the last gnome turns in.
+	if _role == "guest":
+		Session.set_in_bed(true)
+	_check(await _wait_for(func() -> bool: return Session.sleepers.size() == 3, 4.0), "three are in bed")
+	_check(Session.clock.day == 1, "and it is still today")
+	if _role == "host":
+		await _seconds(1.0)
+		Session.set_in_bed(true)
+	_check(await _wait_for(func() -> bool: return Session.clock.day == 2, 6.0), "everyone asleep brings the morning")
+	_check(Session.sleepers.is_empty(), "and everyone wakes")
+	for id in Session.garden.plants:
+		_check(Session.garden.stage_of(id) == Garden.Stage.SPROUT, "every radish has sprouted")
 
 
 ## Arrives once the garden is full and expects a friendly refusal.

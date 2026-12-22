@@ -1,0 +1,214 @@
+class_name ToolBelt
+extends Node3D
+## The tools of the player at this computer: what is in hand, what it points at and what
+## happens on a click. Sits on the camera, and shows a gloved hand holding the tool.
+
+signal picked_tool
+
+const REPEAT_SECONDS := 0.28
+const HOLD_SECONDS := 0.9
+const SWING_SECONDS := 0.34
+const HAND_REST := Vector3(0.27, -0.25, -0.5)
+
+var tool := Garden.Tool.SHOVEL
+var seed_index := 0
+## From BedView.look_at_bed: "slot" and "plant", or empty.
+var target := {}
+var offer := {}
+## 0 to 1 while a hold action is under way.
+var hold_progress := 0.0
+var is_at_door := false
+
+var _bed: BedView
+var _gnome: Gnome
+var _hand := Node3D.new()
+var _held: Node3D
+var _wait := 0.0
+var _swing_left := 0.0
+var _swap_dip := 0.0
+## The plant or square last worked, so holding the button never repeats on the same spot.
+var _last_worked := ""
+var _hold_spot := ""
+## Keys rest while the morning fades in, so a second press cannot skip another day.
+var _waking_left := 0.0
+
+
+func setup(gnome: Gnome, bed: BedView, coat: Color) -> void:
+	_gnome = gnome
+	_bed = bed
+	add_child(_hand)
+	Paint.part(_hand, Paint.tube(0.058, 0.045, 0.36, 14), coat, Vector3(0.02, -0.05, 0.22), Vector3(-80.0, 0.0, 0.0))
+	Paint.part(_hand, Paint.tube(0.058, 0.058, 0.05, 14), coat.lightened(0.2), Vector3(0.008, -0.018, 0.055), Vector3(-80.0, 0.0, 0.0))
+	Paint.part(_hand, Paint.rounded(Vector3(0.1, 0.095, 0.11), 0.6), GnomeModel.GLOVE)
+	Paint.part(_hand, Paint.rounded(Vector3(0.034, 0.04, 0.085), 0.6), GnomeModel.GLOVE, Vector3(-0.045, 0.035, -0.02), Vector3(0.0, -25.0, 0.0))
+	_show_tool()
+	# A plant may vanish between frames, so never keep pointing at one that is gone.
+	Session.garden_changed.connect(func(_patch: Dictionary) -> void: _look())
+	Session.garden_replaced.connect(_look)
+	Session.day_started.connect(_on_day_started)
+
+
+func seed_species() -> Species:
+	return Species.all()[seed_index]
+
+
+func choose(new_tool: Garden.Tool) -> void:
+	if new_tool == tool:
+		return
+	tool = new_tool
+	_show_tool()
+	_look()
+	picked_tool.emit()
+
+
+func _show_tool() -> void:
+	if _held:
+		_held.queue_free()
+	_held = ToolModel.create(tool)
+	_hand.add_child(_held)
+	_swap_dip = 1.0
+	for part: GeometryInstance3D in _hand.find_children("*", "GeometryInstance3D", true, false):
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	if _waking_left > 0.0:
+		return
+	if event.is_action_pressed("go_to_bed"):
+		if Session.is_in_bed(_gnome.peer_id):
+			Session.set_in_bed(false)
+		elif is_at_door:
+			Session.set_in_bed(true)
+		return
+	if Session.is_in_bed(_gnome.peer_id):
+		return
+	for i in Garden.TOOL_NAMES.size():
+		if event.is_action_pressed("tool_%d" % (i + 1)):
+			choose(i as Garden.Tool)
+	if event.is_action_pressed("tool_next"):
+		choose((tool + 1) % Garden.TOOL_NAMES.size() as Garden.Tool)
+	elif event.is_action_pressed("tool_previous"):
+		choose((tool + Garden.TOOL_NAMES.size() - 1) % Garden.TOOL_NAMES.size() as Garden.Tool)
+	elif event.is_action_pressed("right_tool"):
+		if offer.get("tool", -1) >= 0:
+			choose(offer["tool"])
+	elif event.is_action_pressed("next_seed"):
+		if tool == Garden.Tool.TROWEL:
+			seed_index = (seed_index + 1) % Species.all().size()
+			_look()
+			picked_tool.emit()
+		else:
+			choose(Garden.Tool.TROWEL)
+
+
+func _on_day_started(_day: int, _notes: Array[String]) -> void:
+	_waking_left = Hud.MORNING_SECONDS
+	if is_at_door:
+		# Step out facing the garden.
+		var toward := MapData.BED - Vector2(_gnome.position.x, _gnome.position.z)
+		_gnome.face(atan2(-toward.x, -toward.y))
+		_gnome.pitch = 0.0
+
+
+func _process(delta: float) -> void:
+	_waking_left = maxf(_waking_left - delta, 0.0)
+	_look()
+	_work(delta)
+	_move_hand(delta)
+
+
+func _look() -> void:
+	var is_playing := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
+	var feet := Vector2(_gnome.position.x, _gnome.position.z)
+	is_at_door = feet.distance_to(MapData.COTTAGE_DOOR) < 1.9
+	target = _bed.look_at_bed(global_position, -global_basis.z) if is_playing else {}
+	offer = Session.garden.offer(tool, target["slot"], seed_species().id) if not target.is_empty() else {}
+	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):
+		offer["can"] = false
+		offer["hold"] = false
+		if offer["tool"] < 0:
+			offer["text"] = "Only the host can dig this one up"
+		else:
+			offer["text"] = offer["advice"]
+	_bed.mark(_touched_slots(), offer.get("can", false))
+
+
+## The slots the tool would work on.
+func _touched_slots() -> Rect2i:
+	if target.is_empty():
+		return Rect2i()
+	var garden := Session.garden
+	if target["plant"]:
+		var species := garden.species_of(target["plant"])
+		if tool != Garden.Tool.CAN or species.size >= Garden.SLOTS_PER_SQUARE:
+			return Garden.area(garden.plants[target["plant"]]["slot"], species)
+	if tool == Garden.Tool.TROWEL:
+		return Garden.area(Garden.corner_for(seed_species(), target["slot"]), seed_species())
+	var corner: Vector2i = target["slot"] / Garden.SLOTS_PER_SQUARE * Garden.SLOTS_PER_SQUARE
+	return Rect2i(corner, Vector2i.ONE * Garden.SLOTS_PER_SQUARE)
+
+
+func _spot() -> String:
+	return "%s %s" % [tool, _touched_slots()]
+
+
+func _work(delta: float) -> void:
+	_wait = maxf(_wait - delta, 0.0)
+	var is_pressed := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("use_tool")
+	if not is_pressed:
+		_last_worked = ""
+		_hold_spot = ""
+		hold_progress = 0.0
+		return
+	if not offer.get("can", false) or _wait > 0.0:
+		hold_progress = 0.0
+		return
+	var spot := _spot()
+	if offer["hold"]:
+		# A steady press that began on this plant, so nothing is dug up by sweeping past.
+		if Input.is_action_just_pressed("use_tool"):
+			_hold_spot = spot
+		if _hold_spot != spot:
+			hold_progress = 0.0
+			return
+		hold_progress += delta / HOLD_SECONDS
+		if hold_progress < 1.0:
+			return
+		hold_progress = 0.0
+		_hold_spot = ""
+	elif spot == _last_worked:
+		return
+	_last_worked = spot
+	_wait = REPEAT_SECONDS
+	_swing_left = SWING_SECONDS
+	Session.use_tool(tool, target["slot"], seed_species().id)
+
+
+func _move_hand(delta: float) -> void:
+	_swing_left = maxf(_swing_left - delta, 0.0)
+	_swap_dip = maxf(_swap_dip - delta * 4.0, 0.0)
+	_hand.visible = not Session.is_in_bed(_gnome.peer_id)
+	var push := sin(PI * _swing_left / SWING_SECONDS)
+	var is_long := tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]
+	_hand.position = HAND_REST + Vector3(0.0, -0.35 * _swap_dip, 0.0)
+	_hand.rotation = Vector3(-0.1, 0.12, 0.0)
+	match tool:
+		Garden.Tool.SHOVEL:
+			_hand.position += Vector3(-0.05, -0.06, -0.22) * push
+			_hand.rotation.x = 0.1 - 0.75 * push
+		Garden.Tool.HOE:
+			_hand.position += Vector3(-0.05, -0.02, 0.16 * push)
+			_hand.rotation.x = 0.14 - 0.6 * push
+		Garden.Tool.CAN:
+			_hand.position += Vector3(-0.06, 0.1, -0.08) * push
+			_hand.rotation.x = -0.6 * push
+		Garden.Tool.BASKET:
+			_hand.position += Vector3(-0.02, 0.13, -0.1) + Vector3(-0.12, -0.04, -0.2) * push
+		_:
+			_hand.position += Vector3(-0.1, -0.05, -0.22) * push
+			_hand.rotation.x = -0.1 - 0.5 * push
+	if is_long:
+		_hand.position += Vector3(0.05, -0.02, 0.14)
+		_hand.rotation.y = 0.3
