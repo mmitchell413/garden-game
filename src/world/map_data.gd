@@ -24,6 +24,16 @@ const GRID_HALF := Vector2(Layout.SQUARES) * SQUARE / 2.0
 const REACH := 3.6
 ## Where to stand to go to bed.
 const COTTAGE_DOOR := Vector2(-12.6, -20.2)
+## The market green, at the end of the path from the far gate.
+const MARKET := Vector2(-20.0, 24.5)
+const MARKET_RADIUS := 6.6
+## Neighbor id -> where you stand to talk to them, in front of their stall.
+const STALLS: Dictionary[String, Vector2] = {
+	"bramble": Vector2(-19.4, 21.1), "pip": Vector2(-22.8, 23.0), "burdock": Vector2(-22.6, 26.6), "wren": Vector2(-19.0, 28.0),
+}
+const TALK_DISTANCE := 2.1
+## From there to the neighbor behind the counter.
+const TO_NEIGHBOR := 2.15
 const SPAWN := Vector2(-9.5, -15.0)
 const FIELD_RESOLUTION := 256
 const FAR := 16.0
@@ -114,7 +124,24 @@ static func path_distance(point: Vector2) -> float:
 		for i in path.size() - 1:
 			var closest := Geometry2D.get_closest_point_to_segment(point, path[i], path[i + 1])
 			nearest = minf(nearest, point.distance_to(closest))
-	return nearest
+	# The market is trodden bare, like a path.
+	return minf(nearest, maxf(market_distance(point) + 2.4, 0.0))
+
+
+## Negative on the market green.
+static func market_distance(point: Vector2) -> float:
+	return point.distance_to(MARKET) - MARKET_RADIUS
+
+
+## The neighbor close enough to talk to, or "".
+static func neighbor_near(point: Vector2) -> String:
+	var found := ""
+	var nearest := TALK_DISTANCE
+	for id in STALLS:
+		if point.distance_to(STALLS[id]) < nearest:
+			nearest = point.distance_to(STALLS[id])
+			found = id
+	return found
 
 
 ## Negative inside the garden, positive outside.
@@ -133,6 +160,7 @@ func _raw_height(point: Vector2) -> float:
 	var flatness := smoothstep(0.0, 9.0, garden_distance(point))
 	flatness = minf(flatness, smoothstep(COTTAGE_RADIUS, COTTAGE_RADIUS + 6.0, point.distance_to(COTTAGE)))
 	flatness = minf(flatness, smoothstep(0.5, 6.0, pond_distance(point)))
+	flatness = minf(flatness, smoothstep(0.5, 6.0, market_distance(point)))
 	var height := hills * flatness
 	height -= (1.0 - smoothstep(-4.0, 1.0, pond_distance(point))) * 1.3
 	# The land rises into a bowl of hills beyond the hedge.

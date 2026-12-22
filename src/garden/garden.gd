@@ -52,6 +52,8 @@ const WIND_CARE_LOST := 0.4
 const SPRAWLING := 0.85
 ## Beds without drainage turn soggy on the second day of heavy rain in a row.
 const SOGGY_DAYS := 2
+## Neighbors ask for something not yet planted only if it is ready within this many days.
+const QUICK_DAYS := 14
 const SOGGY_WATER := 0.5
 ## How moist sprinklers leave the soil each morning.
 const SPRINKLED := 0.75
@@ -72,8 +74,12 @@ var soil: Dictionary[Vector2i, Dictionary] = {}
 ## "bruised" and "bent" count the nights until damage has grown out, and "ended" means a hard
 ## frost finished it. Add and remove plants with _put_plant and _remove_plant.
 var plants: Dictionary[int, Dictionary] = {}
+## The shared purse, seeds, basket and tools.
+var market := Market.new()
 ## Species id -> [count, total quality], shared by everyone.
-var stores: Dictionary[String, Array] = {}
+var stores: Dictionary[String, Array]:
+	get:
+		return market.stores
 
 ## How much of today's rain has soaked in so far.
 var rained := 0.0
@@ -88,7 +94,9 @@ var _resting: Dictionary[Vector2i, float] = {}
 
 
 func _init() -> void:
-	_put_piece(_new_piece(PieceKind.find("basic_bed"), Layout.FIRST_BED, 1), {})
+	var first_bed := _new_piece(PieceKind.find("basic_bed"), Layout.FIRST_BED, 1)
+	first_bed["paid"] = 0
+	_put_piece(first_bed, {})
 
 
 # --- Looking things up -----------------------------------------------------------------
@@ -239,10 +247,49 @@ func soil_under(id: int, measure: String) -> float:
 	return total / squares.size()
 
 
-## The squares a watering can wets: all of a large plant, or else one square.
+## The squares a watering can wets: all of a large plant, and more around it with a better can.
 func watered_squares(slot: Vector2i) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	for square in squares_in(touched_slots(Tool.CAN, slot)):
+		if soil.has(square):
+			found.append(square)
+	return found
+
+
+## The squares a tool works on at once: more with better tools, but never beyond one bed.
+func tool_area(tool: Tool, slot: Vector2i) -> Rect2i:
+	var square := square_of(slot)
+	var width := maxi(_tool_width(tool), 1)
+	var corner := square - Vector2i.ONE * (width / 2)
+	if width == 2:
+		# Spread towards the half of the square that is looked at.
+		corner = square - Vector2i.ONE + slot % SLOTS_PER_SQUARE
+	# Near an edge it slides inwards, to stay as wide as the bed allows.
+	var bed := layout.area_of(layout.bed_at(square))
+	var size := (Vector2i.ONE * width).min(bed.size)
+	return Rect2i(corner.clamp(bed.position, bed.end - size), size)
+
+
+## In squares. Nothing means one plant at a time.
+func _tool_width(tool: Tool) -> int:
+	var level := market.level_of(Upgrade.TOOLS[tool])
+	return level + 1 if tool in [Tool.SHOVEL, Tool.HOE, Tool.CAN] else level
+
+
+## The slots that using a tool here would touch, for the marker on the ground.
+func touched_slots(tool: Tool, slot: Vector2i, seed_id := "") -> Rect2i:
 	var id := plant_at(slot)
-	return squares_under(id) if id else [square_of(slot)] as Array[Vector2i]
+	var squares := slots_of(tool_area(tool, slot))
+	if id:
+		var own := area(plants[id]["slot"], species_of(id))
+		if tool == Tool.CAN:
+			return own.merge(squares)
+		var is_wide := tool in [Tool.SHEARS, Tool.BASKET] and _tool_width(tool) > 0
+		return own.merge(squares) if is_wide and offer(tool, slot)["can"] else own
+	var species := Species.find(seed_id)
+	if tool == Tool.TROWEL and species and (species.size > 1 or _tool_width(tool) == 0):
+		return area(corner_for(species, slot), species)
+	return squares if tool in [Tool.SHOVEL, Tool.HOE, Tool.TROWEL, Tool.CAN] else slots_of(Rect2i(square_of(slot), Vector2i.ONE))
 
 
 ## Growth follows the scarcest need (Liebig's law of the minimum).
@@ -267,7 +314,6 @@ func offer(tool: Tool, slot: Vector2i, seed_id := "", today: DayWeather = null) 
 	if not has_slot(slot):
 		return _refuse("")
 	var id := plant_at(slot)
-	var square := soil[square_of(slot)]
 	match tool:
 		Tool.SHOVEL:
 			if id:
@@ -278,10 +324,10 @@ func offer(tool: Tool, slot: Vector2i, seed_id := "", today: DayWeather = null) 
 				digging["tool"] = better["tool"]
 				digging["advice"] = better["text"]
 				return digging
-			if square["ground"] == Ground.ROUGH:
+			if _has_ground(tool, slot, Ground.ROUGH):
 				return _allow("Dig the soil")
 		Tool.HOE:
-			if not id and square["ground"] == Ground.DUG:
+			if not id and _has_ground(tool, slot, Ground.DUG):
 				return _allow("Rake it smooth")
 		Tool.TROWEL:
 			if not id:
@@ -295,6 +341,14 @@ func offer(tool: Tool, slot: Vector2i, seed_id := "", today: DayWeather = null) 
 			if id and is_ready(id) and species_of(id).harvest_tool == tool:
 				return _allow("%s the %s" % [species_of(id).harvest_verb, _harvest_name(id)])
 	return _suggest(slot, id, today)
+
+
+## Whether any soil within the tool's reach is in this state.
+func _has_ground(tool: Tool, slot: Vector2i, ground: int) -> bool:
+	for square in Layout.squares_in(tool_area(tool, slot)):
+		if soil[square]["ground"] == ground:
+			return true
+	return false
 
 
 func _allow(text: String, hold := false) -> Dictionary:
@@ -355,6 +409,8 @@ func _offer_planting(slot: Vector2i, seed_id: String) -> Dictionary:
 	for square in squares_in(slots):
 		if soil[square]["ground"] == Ground.DUG:
 			return _refuse("Rake it smooth", Tool.HOE)
+	if market.seeds.get(seed_id, 0) < 1:
+		return _refuse("No %s seeds left.\n%s sells them at the market" % [species.title, Neighbor.with_trade(Neighbor.Trade.SEEDS).title])
 	return _allow("Plant a %s" % species.title)
 
 
@@ -364,14 +420,11 @@ func use(tool: Tool, slot: Vector2i, seed_id := "", player := 1) -> Dictionary:
 	if not offer(tool, slot, seed_id)["can"]:
 		return {}
 	var id := plant_at(slot)
-	var square := square_of(slot)
 	match tool:
 		Tool.SHOVEL:
-			if id:
-				return _dig_in(id)
-			soil[square]["ground"] = Ground.DUG
+			return _dig_in(id) if id else _work_ground(tool, slot, Ground.ROUGH, Ground.DUG)
 		Tool.HOE:
-			soil[square]["ground"] = Ground.TILLED
+			return _work_ground(tool, slot, Ground.DUG, Ground.TILLED)
 		Tool.TROWEL:
 			return _plant(slot, seed_id, player)
 		Tool.CAN:
@@ -381,15 +434,33 @@ func use(tool: Tool, slot: Vector2i, seed_id := "", player := 1) -> Dictionary:
 				wetter[wet_square] = soil[wet_square].duplicate()
 			return {"soil": wetter}
 		Tool.SHEARS, Tool.BASKET:
-			return _harvest(id)
-	return {"soil": {square: soil[square].duplicate()}}
+			return _harvest(tool, slot)
+	return {}
+
+
+func _work_ground(tool: Tool, slot: Vector2i, from: int, to: int) -> Dictionary:
+	var changed := {}
+	for square in Layout.squares_in(tool_area(tool, slot)):
+		if soil[square]["ground"] == from:
+			soil[square]["ground"] = to
+			changed[square] = soil[square].duplicate()
+	return {"soil": changed}
 
 
 func _plant(slot: Vector2i, seed_id: String, player: int) -> Dictionary:
-	var id := _next_id
-	_next_id += 1
-	_put_plant(id, {"species": seed_id, "slot": corner_for(Species.find(seed_id), slot), "by": player}.merged(NEW_PLANT))
-	return {"plants": {id: plants[id].duplicate()}}
+	var spots: Array[Vector2i] = [slot]
+	if Species.find(seed_id).size == 1 and _tool_width(Tool.TROWEL) > 0:
+		spots.append_array(Layout.squares_in(slots_of(tool_area(Tool.TROWEL, slot))))
+	var planted := {}
+	for spot in spots:
+		if not _offer_planting(spot, seed_id)["can"]:
+			continue
+		var id := _next_id
+		_next_id += 1
+		market.seeds[seed_id] -= 1
+		_put_plant(id, {"species": seed_id, "slot": corner_for(Species.find(seed_id), spot), "by": player}.merged(NEW_PLANT))
+		planted[id] = plants[id].duplicate()
+	return {"plants": planted, "market": market.to_dictionary()}
 
 
 func _dig_in(id: int) -> Dictionary:
@@ -401,35 +472,54 @@ func _dig_in(id: int) -> Dictionary:
 		soil[square]["nutrients"] = minf(soil[square]["nutrients"] + COMPOST * bulk, 1.0)
 		changed[square] = soil[square].duplicate()
 	_remove_plant(id)
+	if was_seed:
+		market.seeds[species.id] = market.seeds.get(species.id, 0) + 1
 	var words := "The %s seed goes back in the packet." if was_seed else "The %s goes into the soil, and will feed the next one."
-	return {"soil": changed, "plants": {id: null}, "say": words % species.title}
+	return {"soil": changed, "plants": {id: null}, "market": market.to_dictionary(), "say": words % species.title}
 
 
-func _harvest(id: int) -> Dictionary:
+## Picks the plant here, and with a better tool the ripe ones of its kind around it too.
+func _harvest(tool: Tool, slot: Vector2i) -> Dictionary:
+	var first := plant_at(slot)
+	var species := species_of(first)
+	var picked: Array[int] = [first]
+	if _tool_width(tool) > 0:
+		for near in Layout.squares_in(slots_of(tool_area(tool, slot))):
+			var id := plant_at(near)
+			if id and not id in picked and plants[id]["species"] == species.id and is_ready(id):
+				picked.append(id)
+	var is_past := stage_of(first) == Stage.PAST
+	var quality := 0.0
+	var patch := {"soil": {}, "plants": {}}
+	for id in picked:
+		quality += quality_of(id) / picked.size()
+		_pick(id, patch)
+	var count := species.count_text(species.amount * picked.size())
+	patch["say"] = "%s, %s." % [count, species.taste]
+	if is_past:
+		patch["say"] = "%s. %s" % [count, species.past]
+	elif quality < 0.55:
+		patch["say"] = "%s, small but sound." % count
+	patch["market"] = market.to_dictionary()
+	return patch
+
+
+func _pick(id: int, patch: Dictionary) -> void:
 	var species := species_of(id)
 	var plant := plants[id]
-	var quality := quality_of(id)
-	var is_past := stage_of(id) == Stage.PAST
-	var tally: Array = stores.get(species.id, [0, 0.0])
-	stores[species.id] = [tally[0] + species.amount, tally[1] + quality * species.amount]
-	var say := "%s, %s." % [species.count_text(species.amount), species.taste]
-	if is_past:
-		say = "%s. %s" % [species.count_text(species.amount), species.past]
-	elif quality < 0.55:
-		say = "%s, small but sound." % species.count_text(species.amount)
+	market.put_in_basket(species, species.amount, quality_of(id))
 	plant["picked"] += 1
 	plant["ripe_nights"] = 0
 	if species.regrow_days > 0.0:
 		plant["growth"] = species.days - species.regrow_days
-		return {"plants": {id: plant.duplicate()}, "stores": stores.duplicate(true), "say": say}
+		patch["plants"][id] = plant.duplicate()
+		return
 	# Pulling up a root leaves its soil loose, ready to plant again. Its leaves stay behind.
 	var square := square_of(plant["slot"])
 	soil[square]["nutrients"] = minf(soil[square]["nutrients"] + LEAF_COMPOST, 1.0)
 	_remove_plant(id)
-	return {
-		"soil": {square: soil[square].duplicate()}, "plants": {id: null},
-		"stores": stores.duplicate(true), "say": say,
-	}
+	patch["soil"][square] = soil[square].duplicate()
+	patch["plants"][id] = null
 
 
 func _put_plant(id: int, plant: Dictionary) -> void:
@@ -469,8 +559,40 @@ func rebuilt_bed(kind: PieceKind, from: Vector2i, to: Vector2i) -> int:
 func why_not_build(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -> String:
 	var bed := rebuilt_bed(kind, from, to)
 	if bed:
-		return "" if layout.belongs_to(bed, player) else "Only the host can change this bed"
-	return layout.why_not(kind, building_area(kind, from, to), 0, player)
+		if not layout.belongs_to(bed, player):
+			return "Only the host can change this bed"
+	else:
+		var reason := layout.why_not(kind, building_area(kind, from, to), 0, player)
+		if reason != "":
+			return reason
+	var cost := build_cost(kind, from, to, player)
+	return "That costs %d coins, and you have %d" % [cost, market.coins] if cost > market.coins else ""
+
+
+## The coins that building here takes, less what it replaces. Below nothing, coins come back.
+func build_cost(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -> int:
+	var bed := rebuilt_bed(kind, from, to)
+	if bed:
+		var squares := layout.area_of(bed).get_area()
+		var difference := kind.cost_for(squares) - layout.kind_of(bed).cost_for(squares)
+		return maxi(difference, -layout.pieces[bed]["paid"])
+	var space := building_area(kind, from, to)
+	if not kind.placing in [PieceKind.Placing.EACH, PieceKind.Placing.LINE]:
+		return kind.cost_for(space.get_area())
+	var cost := 0
+	for square in layout.free_squares(kind, space, player):
+		var old := layout.piece_at(kind.layer, square)
+		cost += kind.cost - (layout.pieces[old]["paid"] if old else 0)
+	return cost
+
+
+## The coins that taking a piece back returns: all that was paid for it and what stands in it.
+func refund_of(id: int) -> int:
+	var total: int = layout.pieces[id]["paid"]
+	if layout.kind_of(id).is_bed():
+		for fitting in layout.fittings_of(id):
+			total += layout.pieces[fitting]["paid"]
+	return total
 
 
 ## Places a piece, or fills an area with single squares of it. Returns what changed, or an
@@ -482,11 +604,14 @@ func build(kind_id: String, from: Vector2i, to: Vector2i, player := 1) -> Dictio
 	var space := building_area(kind, from, to)
 	if why_not_build(kind, from, to, player) != "":
 		return {}
-	var patch := {"pieces": {}, "soil": {}}
+	var cost := build_cost(kind, from, to, player)
+	market.coins -= cost
+	var patch := {"pieces": {}, "soil": {}, "market": market.to_dictionary()}
 	var bed := rebuilt_bed(kind, from, to)
 	if bed:
 		var rebuilt := layout.pieces[bed].duplicate()
 		rebuilt["kind"] = kind.id
+		rebuilt["paid"] += cost
 		layout.put(bed, rebuilt)
 		patch["pieces"][bed] = rebuilt.duplicate()
 		# Its plants stand at a new height.
@@ -509,7 +634,7 @@ func build(kind_id: String, from: Vector2i, to: Vector2i, player := 1) -> Dictio
 
 
 static func _new_piece(kind: PieceKind, space: Rect2i, player: int) -> Dictionary:
-	return {"kind": kind.id, "at": space.position, "size": space.size, "by": player}
+	return {"kind": kind.id, "at": space.position, "size": space.size, "by": player, "paid": kind.cost_for(space.get_area())}
 
 
 func _put_piece(piece: Dictionary, patch: Dictionary) -> void:
@@ -535,6 +660,8 @@ func why_keep(id: int) -> String:
 	for plant in _plants_in(id):
 		if stage_of(plant) != Stage.SPENT:
 			return "Something is growing here.\nMove the bed instead, or dig up its plants first"
+	if layout.beds().size() == 1:
+		return "This is your only bed.\nMove it instead, or build another first"
 	return ""
 
 
@@ -543,7 +670,8 @@ func why_keep(id: int) -> String:
 func take_back(id: int) -> Dictionary:
 	if not layout.pieces.has(id) or why_keep(id) != "":
 		return {}
-	var patch := {"pieces": {id: null}, "soil": {}, "plants": {}}
+	market.coins += refund_of(id)
+	var patch := {"pieces": {id: null}, "soil": {}, "plants": {}, "market": market.to_dictionary()}
 	if layout.kind_of(id).is_bed():
 		for plant in _plants_in(id):
 			_remove_plant(plant)
@@ -707,6 +835,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	var report := {
 		"sprouted": {}, "flowering": {}, "ready": {}, "thirsty": {}, "cold": {},
 		"nipped": {}, "ended": {}, "bruised": {}, "bent": {}, "sprinkled": 0,
+		"asking": [], "in_stock": [], "rescued": false,
 	}
 	# Going to bed early does not send the rain away.
 	soak(maxf(today.rainfall() - rained, 0.0))
@@ -767,7 +896,30 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 				_count(report["cold"], species_of(id).id)
 		elif wants_water(id, tomorrow):
 			_count(report["thirsty"], species_of(id).id)
+	report["asking"] = market.pass_night(tomorrow.day, _crops_in_reach(tomorrow.day))
+	report["in_stock"] = market.new_on_the_shelf()
+	report["rescued"] = market.rescue(plants.keys().any(func(id: int) -> bool: return stage_of(id) != Stage.SPENT))
 	return report
+
+
+## What a neighbor could fairly ask for: in the basket, growing, or in season and quick to grow.
+func _crops_in_reach(day: int) -> Array[String]:
+	var season := GardenCalendar.SEASON_NAMES[GardenCalendar.season_of(day)].to_lower()
+	var growing := {}
+	for id in plants:
+		if stage_of(id) != Stage.SPENT:
+			growing[plants[id]["species"]] = true
+	var found: Array[String] = []
+	for species in Species.all():
+		if market.is_unlocked(species) and (stores.has(species.id) or growing.has(species.id) or (season in species.seasons and species.days <= QUICK_DAYS)):
+			found.append(species.id)
+	return found
+
+
+## Makes a deal at the market and returns what changed, with "say" for whoever made it.
+func trade(deal: String, what: String, count: int) -> Dictionary:
+	var say := market.trade(deal, what, count)
+	return {} if say == "" else {"market": market.to_dictionary(), "say": say}
 
 
 ## Frost and hail set a plant back. Only a hard frost, well below what it can bear, ends it.
@@ -823,18 +975,26 @@ static func _count(tally: Dictionary, key: String) -> void:
 
 func to_dictionary() -> Dictionary:
 	return {"pieces": layout.pieces.duplicate(true), "next_piece": layout.next_id,
-		"resting": _resting.duplicate(), "soil": soil.duplicate(true), "plants": plants.duplicate(true), "stores": stores.duplicate(true), "next_id": _next_id, "rained": rained}
+		"resting": _resting.duplicate(), "soil": soil.duplicate(true), "plants": plants.duplicate(true), "market": market.to_dictionary(), "next_id": _next_id, "rained": rained}
 
 
 ## Rebuilds a garden from saved or received data, or returns null if it does not add up.
 static func from_dictionary(raw: Dictionary) -> Garden:
-	if not raw.get("plants") is Dictionary or not raw.get("stores") is Dictionary or not raw.get("next_id") is int:
+	if not raw.get("plants") is Dictionary or not raw.get("next_id") is int:
 		return null
 	if raw.get("soil") is Array:
 		raw = _from_one_bed(raw)
 	if not raw.get("soil") is Dictionary or not raw.get("pieces") is Dictionary or not raw.get("next_piece") is int:
 		return null
 	var garden := Garden.new()
+	if raw.get("market") is Dictionary:
+		garden.market = Market.from_dictionary(raw["market"])
+	elif raw.get("stores") is Dictionary:
+		garden.market = Market.for_older_garden(raw["stores"])
+	else:
+		return null
+	if garden.market == null:
+		return null
 	garden.soil.clear()
 	garden.layout = Layout.new()
 	garden.layout.next_id = raw["next_piece"]
@@ -842,6 +1002,8 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 	for beds_only: bool in [true, false]:
 		for id: Variant in raw["pieces"]:
 			var piece: Variant = raw["pieces"][id]
+			if piece is Dictionary:
+				piece = piece.merged(Layout.NEW_PIECE)
 			if not id is int or not Layout.is_piece(piece):
 				return null
 			var kind := PieceKind.find(piece["kind"])
@@ -863,11 +1025,6 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 		if not garden._can_hold(plant):
 			return null
 		garden._put_plant(id, plant)
-	for species_id: Variant in raw["stores"]:
-		var tally: Variant = raw["stores"][species_id]
-		if Species.find(str(species_id)) == null or not tally is Array or tally.size() != 2:
-			return null
-		garden.stores[str(species_id)] = [int(tally[0]), float(tally[1])]
 	garden._next_id = raw["next_id"]
 	var resting: Variant = raw.get("resting", {})
 	if resting is Dictionary:
@@ -892,6 +1049,7 @@ static func _from_one_bed(raw: Dictionary) -> Dictionary:
 	if raw["soil"].size() != squares.size():
 		return {}
 	var garden := Garden.new()
+	garden.market.coins = 1 << 20
 	var soil_by_square := {}
 	for i in squares.size():
 		soil_by_square[squares[i]] = raw["soil"][i]
@@ -906,6 +1064,9 @@ static func _from_one_bed(raw: Dictionary) -> Dictionary:
 		if species and not species.supports.is_empty():
 			var square := square_of(moved[id]["slot"])
 			garden.build(species.supports[0], square, square)
+	# These were never paid for.
+	for id in garden.layout.pieces:
+		garden.layout.pieces[id]["paid"] = 0
 	return raw.merged({
 		"soil": soil_by_square, "plants": moved,
 		"pieces": garden.layout.pieces, "next_piece": garden.layout.next_id,
@@ -942,5 +1103,5 @@ func apply_patch(patch: Dictionary) -> void:
 		if patch["plants"][id] != null:
 			_put_plant(id, patch["plants"][id].duplicate())
 	rained = patch.get("rained", rained)
-	if patch.has("stores"):
-		stores.assign(patch["stores"].duplicate(true))
+	if patch.has("market"):
+		market = Market.from_dictionary(patch["market"])

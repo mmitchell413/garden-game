@@ -13,6 +13,7 @@ var _ground := Ground.new()
 var _meadow := Meadow.new()
 var _foliage := Foliage.new()
 var _hollow := CottageHollow.new()
+var _market := MarketGreen.new()
 var _beds := GardenView.new()
 var _built := BuildView.new()
 var _sky := SkyRig.new()
@@ -26,12 +27,13 @@ var _backdrop_time := 0.0
 
 func _ready() -> void:
 	var field := ImageTexture.create_from_image(_map.field)
-	for piece: Node3D in [_ground, _meadow, _foliage, _hollow, _beds, _built, _sky, _weather, _robin, _backdrop_camera]:
+	for piece: Node3D in [_ground, _meadow, _foliage, _hollow, _market, _beds, _built, _sky, _weather, _robin, _backdrop_camera]:
 		add_child(piece)
 	_ground.build(_map, field)
 	_meadow.build(_map)
 	_foliage.build(_map)
 	_hollow.build(_map)
+	_market.build(_map)
 	_beds.build()
 	_built.build(_ground, _meadow)
 	_backdrop_camera.far = 220.0
@@ -84,10 +86,12 @@ func _process(delta: float) -> void:
 	_weather.show_weather(Session.weather, Session.clock.day, _shown_hour, delta)
 	_sky.show_sky(_shown_hour, _weather)
 	_hollow.set_life(SkyRig.darkness(_shown_hour), Session.today().high, _weather.falling)
+	_market.light_up(SkyRig.darkness(_shown_hour))
 	_part_grass()
 	var gnomes: Array[Vector3] = []
 	for id in _gnomes:
 		gnomes.append(_gnomes[id].position)
+	_market.greet(gnomes, delta)
 	_robin.visit(Session.clock.day, _shown_hour, Session.today(), gnomes, delta)
 
 

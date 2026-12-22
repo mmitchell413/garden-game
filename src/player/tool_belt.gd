@@ -4,9 +4,11 @@ extends Node3D
 ## happens on a click. Sits on the camera, and shows a gloved hand holding the tool.
 
 signal picked_tool
+signal talked(neighbor: String)
 
 const REPEAT_SECONDS := 0.28
 const HOLD_SECONDS := 0.9
+const ASIDE := 0.62
 const SWING_SECONDS := 0.34
 const HAND_REST := Vector3(0.27, -0.25, -0.5)
 
@@ -18,7 +20,9 @@ var offer := {}
 ## 0 to 1 while a hold action is under way.
 var hold_progress := 0.0
 var is_at_door := false
-## True while the calendar covers the view, so nothing is worked unseen.
+## The neighbor close enough to talk to, or "".
+var neighbor := ""
+## True while the calendar or a stall covers the view, so nothing is worked unseen.
 var is_reading := false
 ## True while the plans are out, when the same keys choose what to build.
 var is_building := false
@@ -81,11 +85,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _waking_left > 0.0 or is_reading or is_building:
 		return
-	if event.is_action_pressed("go_to_bed"):
+	if event.is_action_pressed("interact"):
 		if Session.is_in_bed(_gnome.peer_id):
 			Session.set_in_bed(false)
 		elif is_at_door:
 			Session.set_in_bed(true)
+		elif neighbor != "":
+			talked.emit(neighbor)
 		return
 	if Session.is_in_bed(_gnome.peer_id):
 		return
@@ -101,11 +107,28 @@ func _unhandled_input(event: InputEvent) -> void:
 			choose(offer["tool"])
 	elif event.is_action_pressed("next_seed"):
 		if tool == Garden.Tool.TROWEL:
-			seed_index = (seed_index + 1) % Species.all().size()
+			_next_packet()
 			_look()
 			picked_tool.emit()
 		else:
 			choose(Garden.Tool.TROWEL)
+
+
+## Skips the packets that are empty, unless they all are.
+func _next_packet() -> void:
+	for step in range(1, Species.all().size() + 1):
+		var index := (seed_index + step) % Species.all().size()
+		if Session.garden.market.seeds.get(Species.all()[index].id, 0) > 0:
+			seed_index = index
+			return
+
+
+## Turns to talk, with the neighbor to the left of the view and room for words on the right.
+func face_neighbor(id: String) -> void:
+	var stand := MapData.STALLS[id]
+	var toward := stand + (stand - MapData.MARKET).normalized() * MapData.TO_NEIGHBOR - Vector2(_gnome.position.x, _gnome.position.z)
+	_gnome.face(atan2(-toward.x, -toward.y) - ASIDE)
+	_gnome.pitch = 0.02
 
 
 func _on_day_started(_day: int, _notes: Array[String]) -> void:
@@ -128,6 +151,7 @@ func _look() -> void:
 	var is_playing := not is_reading and not is_building and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
 	var feet := Vector2(_gnome.position.x, _gnome.position.z)
 	is_at_door = feet.distance_to(MapData.COTTAGE_DOOR) < 1.9
+	neighbor = MapData.neighbor_near(feet) if is_playing else ""
 	target = _beds.look_at_soil(global_position, -global_basis.z) if is_playing else {}
 	offer = Session.garden.offer(tool, target["slot"], seed_species().id, Session.today()) if not target.is_empty() else {}
 	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):
@@ -144,15 +168,7 @@ func _look() -> void:
 func _touched_slots() -> Rect2i:
 	if target.is_empty():
 		return Rect2i()
-	var garden := Session.garden
-	if target["plant"]:
-		var species := garden.species_of(target["plant"])
-		if tool != Garden.Tool.CAN or species.size >= Garden.SLOTS_PER_SQUARE:
-			return Garden.area(garden.plants[target["plant"]]["slot"], species)
-	if tool == Garden.Tool.TROWEL:
-		return Garden.area(garden.corner_for(seed_species(), target["slot"]), seed_species())
-	var corner: Vector2i = target["slot"] / Garden.SLOTS_PER_SQUARE * Garden.SLOTS_PER_SQUARE
-	return Rect2i(corner, Vector2i.ONE * Garden.SLOTS_PER_SQUARE)
+	return Session.garden.touched_slots(tool, target["slot"], seed_species().id)
 
 
 func _spot() -> String:
@@ -194,7 +210,7 @@ func _work(delta: float) -> void:
 func _move_hand(delta: float) -> void:
 	_swing_left = maxf(_swing_left - delta, 0.0)
 	_swap_dip = maxf(_swap_dip - delta * 4.0, 0.0)
-	_hand.visible = not is_building and not Session.is_in_bed(_gnome.peer_id)
+	_hand.visible = not is_building and not is_reading and not Session.is_in_bed(_gnome.peer_id)
 	var push := sin(PI * _swing_left / SWING_SECONDS)
 	var is_long := tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]
 	_hand.position = HAND_REST + Vector3(0.0, -0.35 * _swap_dip, 0.0)

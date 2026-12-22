@@ -1,0 +1,305 @@
+class_name StallCard
+extends PanelContainer
+## Talking to a neighbor: what they say, what they would like, and what they buy or sell.
+
+signal closed
+
+const WIDTH := 720.0
+const LIST_HEIGHT := 400.0
+## Buying a tool puts the next, dearer one in its place, so wait out a double click.
+const PAUSE_AFTER_UPGRADE_MS := 700
+
+var neighbor: Neighbor
+
+var _title := CozyTheme.heading("", 30)
+var _role := CozyTheme.note()
+var _purse := Label.new()
+var _speech := Label.new()
+var _wish := PanelContainer.new()
+var _wish_words := Label.new()
+var _wish_note := CozyTheme.note()
+var _give := CozyTheme.button("", _on_give)
+var _levels: Dictionary[String, int] = {}
+var _upgraded_at := -PAUSE_AFTER_UPGRADE_MS
+var _rows := VBoxContainer.new()
+var _scroll := ScrollContainer.new()
+var _all := CozyTheme.button("", func() -> void: Session.trade("sell_spare", ""))
+var _bye := CozyTheme.button("Goodbye", close)
+
+
+func _ready() -> void:
+	custom_minimum_size.x = WIDTH
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	add_child(column)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	column.add_child(top)
+	top.add_child(_title)
+	_role.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_role.size_flags_vertical = Control.SIZE_SHRINK_END
+	top.add_child(_role)
+	var coin := TextureRect.new()
+	coin.texture = ToolIcons.coin(30)
+	coin.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	top.add_child(coin)
+	_purse.add_theme_font_size_override("font_size", 26)
+	top.add_child(_purse)
+
+	_speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_speech.add_theme_font_size_override("font_size", 22)
+	column.add_child(_speech)
+
+	_wish.add_theme_stylebox_override("panel", CozyTheme.slip(true))
+	var wish_row := HBoxContainer.new()
+	wish_row.add_theme_constant_override("separation", 14)
+	_wish.add_child(wish_row)
+	var wish_text := VBoxContainer.new()
+	wish_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wish_text.add_theme_constant_override("separation", 0)
+	_wish_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wish_text.add_child(_wish_words)
+	wish_text.add_child(_wish_note)
+	wish_row.add_child(wish_text)
+	_give.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wish_row.add_child(_give)
+	column.add_child(_wish)
+
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows.add_theme_constant_override("separation", 8)
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.add_theme_constant_override("margin_right", 12)
+	inset.add_child(_rows)
+	_scroll.add_child(inset)
+	column.add_child(_scroll)
+
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 12)
+	bottom.alignment = BoxContainer.ALIGNMENT_END
+	bottom.add_child(_all)
+	bottom.add_child(_bye)
+	column.add_child(bottom)
+	visible = false
+	Session.garden_changed.connect(func(patch: Dictionary) -> void:
+		if visible and patch.has("market"):
+			refresh())
+	Session.permissions_changed.connect(func() -> void:
+		if visible:
+			refresh())
+
+
+func open(neighbor_id: String) -> void:
+	neighbor = Neighbor.find(neighbor_id)
+	var market := Session.garden.market
+	_title.text = neighbor.title
+	_role.text = neighbor.role
+	say(neighbor.greeting(market, Session.clock.day))
+	if neighbor.trade == Neighbor.Trade.WEATHER:
+		say("%s\n%s" % [_speech.text, GardenWords.outlook(Session.weather, Session.clock.day)])
+	if not Session.may_trade(Session.own_id()):
+		say("The host is minding the purse today, so just come and chat.")
+	_levels = market.levels.duplicate()
+	visible = true
+	Session.is_talking = true
+	refresh()
+	_scroll.scroll_vertical = 0
+	_bye.grab_focus()
+
+
+func close() -> void:
+	if not visible:
+		return
+	visible = false
+	Session.is_talking = false
+	closed.emit()
+
+
+func say(text: String) -> void:
+	_speech.text = text
+
+
+func refresh() -> void:
+	var market := Session.garden.market
+	_purse.text = str(market.coins)
+	if market.levels != _levels:
+		_levels = market.levels.duplicate()
+		_upgraded_at = Time.get_ticks_msec()
+	var kept := _focused_name()
+	var kept_row := _focused_row()
+	_show_wish(market)
+	for old in _rows.get_children():
+		_rows.remove_child(old)
+		old.queue_free()
+	_all.visible = false
+	match neighbor.trade:
+		Neighbor.Trade.CROPS:
+			_list_crops(market)
+		Neighbor.Trade.SEEDS:
+			_list_seeds(market)
+		_:
+			for upgrade in Upgrade.all():
+				if upgrade.seller == neighbor.id:
+					_list_upgrade(market, upgrade)
+	_restore_focus(kept, kept_row)
+
+
+## Fits the card to its list. Lines wrap a moment after they are written, so keep looking.
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	var height := minf(_rows.get_combined_minimum_size().y, LIST_HEIGHT)
+	if height != _scroll.custom_minimum_size.y:
+		_scroll.custom_minimum_size.y = height
+	if size.y > get_combined_minimum_size().y:
+		reset_size()
+
+
+## Buttons are made anew after every deal, so keep the keyboard where it was.
+func _focused_name() -> String:
+	var focused := get_viewport().gui_get_focus_owner()
+	return str(focused.get_meta("deal", "")) if focused and is_ancestor_of(focused) else ""
+
+
+## The number of the row the keyboard is on, or -1.
+func _focused_row() -> int:
+	var focused := get_viewport().gui_get_focus_owner()
+	return focused.get_parent().get_index() if focused and _rows.is_ancestor_of(focused) else -1
+
+
+func _restore_focus(deal: String, row: int) -> void:
+	for button: Button in _rows.find_children("*", "Button", true, false):
+		if deal != "" and button.get_meta("deal", "") == deal and not button.disabled:
+			button.grab_focus()
+			return
+	# That crop is sold out, so go on to the one that took its place.
+	if row >= 0 and neighbor.trade == Neighbor.Trade.CROPS and not Session.garden.stores.is_empty():
+		var next := _rows.get_child(mini(row, _rows.get_child_count() - 1))
+		for button: Button in next.find_children("*", "Button", true, false):
+			if not button.disabled:
+				button.grab_focus()
+				return
+	_bye.grab_focus()
+
+
+func _show_wish(market: Market) -> void:
+	_wish.visible = market.requests.has(neighbor.id)
+	if not _wish.visible:
+		return
+	var request := market.requests[neighbor.id]
+	var species := Species.find(request["species"])
+	var have := market.count_of(species.id)
+	_wish_words.text = neighbor.request_text(market)
+	_wish_note.text = "You have %d. In return: %d coins%s." % [have, request["coins"],
+		" and some %s seeds" % Species.find(request["gift"]).title if request["gift"] != "" else ""]
+	_give.text = "Hand over %d" % request["count"]
+	_give.disabled = have < request["count"] or not Session.may_trade(Session.own_id())
+
+
+func _on_give() -> void:
+	Session.trade("give", neighbor.id)
+
+
+func _list_crops(market: Market) -> void:
+	if market.stores.is_empty():
+		_rows.add_child(CozyTheme.note("Nothing in the basket just now. Ripe crops go there when you pick them."))
+		return
+	for species in Species.all():
+		var count := market.count_of(species.id)
+		if count == 0:
+			continue
+		var note := GardenWords.quality_word(market.quality_of(species.id)).capitalize()
+		note = note[0] + note.substr(1).to_lower()
+		if market.glut.get(species.id, 0.0) > 0.1:
+			note += ". Plenty about, so cheaper"
+		var wanted := market.wanted(species.id)
+		if wanted:
+			note += ". Neighbors want %d" % wanted
+		var row := _add_row(species.color, species.count_text(count), note + ".")
+		_add_deal(row, "Sell one for %d" % market.quote(species.id, 1), "sell", species.id, 1, true)
+		var spare := market.spare(species.id)
+		if spare > 1:
+			_add_deal(row, "%s %d for %d" % ["Spare" if wanted else "All", spare, market.quote(species.id, spare)], "sell", species.id, spare, true)
+	var total := market.quote_spare()
+	# With one crop and nobody waiting, its own button says the same.
+	_all.visible = total > 0 and (market.stores.size() > 1 or not market.requests.is_empty())
+	_all.disabled = not Session.may_trade(Session.own_id())
+	_all.text = "Sell %s for %d" % ["everything" if market.requests.is_empty() else "all the spares", total]
+
+
+func _list_seeds(market: Market) -> void:
+	for species in Species.all():
+		var name_text := species.title.capitalize()
+		if not market.is_unlocked(species):
+			_add_row(Color(species.color, 0.35), name_text,
+				"I'll have these once you have harvested %d more crops." % (species.unlock_after - market.total_harvest()))
+			continue
+		var note := GardenWords.seed_note(species, Session.clock.day).get_slice("\n", 1)
+		note += _shortfall(market, species.packet_price)
+		var row := _add_row(species.color, "%s, %d in your box" % [name_text, market.seeds.get(species.id, 0)], note)
+		_add_deal(row, "%d seeds for %d" % [species.packet_seeds, species.packet_price], "seeds", species.id, 1,
+			market.coins >= species.packet_price)
+
+
+func _list_upgrade(market: Market, upgrade: Upgrade) -> void:
+	var level := market.level_of(upgrade.id)
+	var now: String = upgrade.title if level == 0 else upgrade.steps[level - 1]["name"]
+	now = now[0].to_upper() + now.substr(1)
+	if level >= upgrade.steps.size():
+		_add_row(Palette.MOSS, now, "Yours. %s There is none better." % upgrade.steps[level - 1]["note"])
+		return
+	var step: Dictionary = upgrade.steps[level]
+	var next: String = step["name"]
+	var row := _add_row(Palette.TIN, next[0].to_upper() + next.substr(1),
+		step["note"] + ("" if level == 0 else " You have the %s." % upgrade.steps[level - 1]["name"]) + _shortfall(market, step["cost"]))
+	_add_deal(row, "Buy for %d" % step["cost"], "upgrade", upgrade.id, level + 1, market.coins >= step["cost"])
+
+
+## Says why a price is grayed out.
+func _shortfall(market: Market, price: int) -> String:
+	return " %d more coins to go." % (price - market.coins) if market.coins < price else ""
+
+
+func _add_row(color: Color, heading: String, note: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var dot := Panel.new()
+	var dot_style := StyleBoxFlat.new()
+	dot_style.bg_color = color
+	dot_style.set_corner_radius_all(9)
+	dot.add_theme_stylebox_override("panel", dot_style)
+	dot.custom_minimum_size = Vector2(18.0, 18.0)
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(dot)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", -2)
+	var title := Label.new()
+	title.text = heading
+	title.add_theme_font_size_override("font_size", 22)
+	words.add_child(title)
+	var small := CozyTheme.note(note)
+	small.add_theme_font_size_override("font_size", 18)
+	words.add_child(small)
+	row.add_child(words)
+	_rows.add_child(row)
+	return row
+
+
+func _add_deal(row: HBoxContainer, text: String, deal: String, what: String, count: int, can_afford: bool) -> void:
+	var button := CozyTheme.button(text, func() -> void:
+		if deal != "upgrade" or Time.get_ticks_msec() - _upgraded_at > PAUSE_AFTER_UPGRADE_MS:
+			Session.trade(deal, what, count))
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.disabled = not can_afford or not Session.may_trade(Session.own_id())
+	button.set_meta("deal", "%s %s %s" % [deal, what, "one" if count == 1 else ("level %d" % count if deal == "upgrade" else "all")])
+	row.add_child(button)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("interact")):
+		get_viewport().set_input_as_handled()
+		close()

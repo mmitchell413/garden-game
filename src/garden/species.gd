@@ -42,6 +42,12 @@ var harvest_verb := "Pick"
 var has_flowers := false
 ## Ids of the pieces that can hold it up, best first. Empty for plants that stand alone.
 var supports: Array = []
+## Coins for one, grown with full care.
+var price := 1
+var packet_seeds := 1
+var packet_price := 1
+## How many crops of any kind have to be harvested before the seed seller stocks it.
+var unlock_after := 0
 var taste := ""
 var past := ""
 var color := Color.WHITE
@@ -87,6 +93,10 @@ func _init(species_id: String, entry: Dictionary) -> void:
 	harvest_verb = entry["harvest_verb"]
 	has_flowers = entry["flowers"]
 	supports = entry.get("supports", [])
+	price = int(entry["price"])
+	packet_seeds = int(entry["packet_seeds"])
+	packet_price = int(entry["packet_price"])
+	unlock_after = int(entry["unlock_after"])
 	taste = entry["taste"]
 	past = entry["past"]
 	color = Color(entry["color"])

@@ -28,7 +28,7 @@ enum Mode { NONE, SOLO, HOST, GUEST }
 const MAX_PLAYERS := 4
 const DEFAULT_PORT := 24560
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 4
+const PROTOCOL := 5
 const HOST_ID := 1
 const JOIN_TIMEOUT := 8.0
 const CLOCK_SYNC_INTERVAL := 1.0
@@ -57,6 +57,10 @@ var weather := Weather.new()
 var sleepers: Dictionary[int, bool] = {}
 ## Whether friends may place, move and take back what is built. The host decides.
 var guests_may_build := true
+## Whether friends may buy, sell and hand things over at the market.
+var guests_may_trade := true
+## Time waits while a gnome who is alone stands talking at a stall.
+var is_talking := false
 
 var _join_time_left := 0.0
 var _clock_sync_left := 0.0
@@ -87,6 +91,8 @@ func _process(delta: float) -> void:
 	if not is_host():
 		# Guests keep time between updates but wait for the host to start a new day.
 		clock.hour = minf(clock.hour + delta * DayClock.HOURS_PER_SECOND, DayClock.DAY_END_HOUR)
+		return
+	if mode == Mode.SOLO and is_talking:
 		return
 	if clock.advance(delta):
 		_start_new_day()
@@ -141,6 +147,7 @@ func start_host(profile: Dictionary, port := DEFAULT_PORT) -> Error:
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
 	guests_may_build = Settings.guests_may_build
+	guests_may_trade = Settings.guests_may_trade
 	weather = Weather.new(Weather.new_seed())
 	roster[HOST_ID] = GnomeProfile.sanitize(profile)
 	return OK
@@ -235,13 +242,26 @@ func may_dig_up(player: int, plant: int) -> bool:
 		or garden.stage_of(plant) == Garden.Stage.SPENT)
 
 
-func let_guests_build(is_allowed: bool) -> void:
-	if not is_host() or guests_may_build == is_allowed:
+func let_guests(may_build_now: bool, may_trade_now: bool) -> void:
+	if not is_host() or (guests_may_build == may_build_now and guests_may_trade == may_trade_now):
 		return
-	guests_may_build = is_allowed
+	guests_may_build = may_build_now
+	guests_may_trade = may_trade_now
 	permissions_changed.emit()
 	for id in _guest_ids():
-		_sync_permissions.rpc_id(id, guests_may_build)
+		_sync_permissions.rpc_id(id, guests_may_build, guests_may_trade)
+
+
+func may_trade(player: int) -> bool:
+	return player == HOST_ID or guests_may_trade
+
+
+## Makes a deal at the market. See Market.trade.
+func trade(deal: String, what: String, count := 1) -> void:
+	if is_host():
+		_apply_trade(own_id(), deal, what, count)
+	elif mode == Mode.GUEST:
+		_request_trade.rpc_id(HOST_ID, deal, what, count)
 
 
 func may_build(player: int) -> bool:
@@ -307,6 +327,7 @@ static func _finite(value: Variant) -> float:
 func _reset() -> void:
 	save_garden()
 	_save_path = ""
+	is_talking = false
 	garden = Garden.new()
 	weather = Weather.new()
 	sleepers.clear()
@@ -380,12 +401,26 @@ func _apply_tool(id: int, tool: Garden.Tool, slot: Vector2i, seed_id: String) ->
 	tool_used.emit(id, tool, slot)
 	for guest in _guest_ids():
 		_change_garden.rpc_id(guest, patch, id, tool, slot)
+	_say_to(id, say)
+
+
+func _say_to(id: int, say: String) -> void:
 	if say == "":
 		return
 	if id == own_id():
 		told.emit(say)
 	else:
 		_tell.rpc_id(id, say)
+
+
+func _apply_trade(id: int, deal: String, what: String, count: int) -> void:
+	if not may_trade(id) or sleepers.has(id):
+		return
+	var patch := garden.trade(deal, what, count)
+	var say: String = patch.get("say", "")
+	patch.erase("say")
+	_spread_patch(patch)
+	_say_to(id, say)
 
 
 func _apply_build(id: int, kind_id: String, from: Vector2i, to: Vector2i) -> void:
@@ -490,7 +525,7 @@ func _request_entry(protocol: int, profile: Dictionary) -> void:
 		_refuse_entry.rpc_id(id, "That garden already has four gnomes.")
 		return
 	roster[id] = _with_free_hat(GnomeProfile.sanitize(profile))
-	_welcome.rpc_id(id, roster, clock.day, clock.hour, garden.to_dictionary(), sleepers, weather.garden_seed, guests_may_build)
+	_welcome.rpc_id(id, roster, clock.day, clock.hour, garden.to_dictionary(), sleepers, weather.garden_seed, guests_may_build, guests_may_trade)
 	for guest in _guest_ids():
 		if guest != id:
 			_sync_roster.rpc_id(guest, roster)
@@ -564,6 +599,17 @@ func _request_take_back(piece: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func _request_trade(deal: String, what: String, count: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	var dealer := Market.dealer(deal, what)
+	if mode != Mode.HOST or not _places.has(id) or not MapData.STALLS.has(dealer) or _is_hurrying(id):
+		return
+	var at := Vector2(_places[id].x, _places[id].z)
+	if at.distance_to(MapData.STALLS[dealer]) < MapData.TALK_DISTANCE + REACH_ALLOWANCE:
+		_apply_trade(id, deal, what, count)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func _request_bed(in_bed: bool) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode == Mode.HOST and roster.has(id):
@@ -573,7 +619,7 @@ func _request_bed(in_bed: bool) -> void:
 # --- Host to guests --------------------------------------------------------------------
 
 @rpc("authority", "call_remote", "reliable")
-func _welcome(players: Dictionary, day: int, hour: float, raw_garden: Dictionary, in_bed: Dictionary, weather_seed: int, may_guests_build: bool) -> void:
+func _welcome(players: Dictionary, day: int, hour: float, raw_garden: Dictionary, in_bed: Dictionary, weather_seed: int, may_guests_build: bool, may_guests_trade: bool) -> void:
 	var received := Garden.from_dictionary(raw_garden)
 	if received == null:
 		_fail_join("The garden did not arrive in one piece. Please try again.")
@@ -581,6 +627,7 @@ func _welcome(players: Dictionary, day: int, hour: float, raw_garden: Dictionary
 	garden = received
 	weather = Weather.new(weather_seed)
 	guests_may_build = may_guests_build
+	guests_may_trade = may_guests_trade
 	sleepers.assign(in_bed)
 	_join_time_left = 0.0
 	mode = Mode.GUEST
@@ -645,9 +692,10 @@ func _receive_patch(patch: Dictionary) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _sync_permissions(may_guests_build: bool) -> void:
+func _sync_permissions(may_guests_build: bool, may_guests_trade: bool) -> void:
 	if mode == Mode.GUEST:
 		guests_may_build = may_guests_build
+		guests_may_trade = may_guests_trade
 		permissions_changed.emit()
 
 

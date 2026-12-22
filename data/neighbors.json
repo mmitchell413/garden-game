@@ -1,0 +1,74 @@
+{
+	"bramble": {
+		"name": "Bramble", "role": "market keeper", "trade": "crops",
+		"look": {"hat": 2, "hat_color": "a8553c", "coat_color": "6d7a45", "hair": "beard", "hair_color": "c98a4b"},
+		"greetings": [
+			"Welcome, welcome! Bring me whatever you grow, and I'll pay a fair price.",
+			"Good soil under those nails. What have you brought?",
+			"A bit of everything sells best. Too much of one crop, and its price dips a few days.",
+			"Well-kept plants fetch more. Folk can taste the care.",
+			"Take your time. The basket keeps."
+		],
+		"friendly": [
+			"There you are! I saved you the good crate.",
+			"My favorite grower. Sit down a minute, if you like.",
+			"Folk ask after your garden, you know. By name."
+		],
+		"thanks": "Oh, these are perfect. Bless you.",
+		"reasons": ["for a big pot of soup", "for the front of the stall", "for Sunday supper"]
+	},
+	"pip": {
+		"name": "Pip", "role": "seed seller", "trade": "seeds",
+		"look": {"hat": 1, "hat_color": "7f9f5a", "coat_color": "b0724f", "hair": "braids", "hair_color": "7a4e36"},
+		"greetings": [
+			"Hello! Seeds, seeds, seeds. Every one of them is a surprise waiting.",
+			"The more you harvest, the more kinds I can order in.",
+			"Peas like the cool. Tomatoes don't. Best not to tell either of them.",
+			"Marigolds sell well, and they cheer up a corner.",
+			"Dig up a seed by mistake? Pop it back in the packet. No harm done."
+		],
+		"friendly": [
+			"It's you! I was just sorting the good packets.",
+			"I dreamt about your beds last night. Very tidy, they were.",
+			"One day I'd like a garden just like yours."
+		],
+		"thanks": "For me? You're a treasure.",
+		"reasons": ["to save the best for seed", "for my lunch", "to paint on a packet"]
+	},
+	"burdock": {
+		"name": "Burdock", "role": "builder and toolmaker", "trade": "tools",
+		"look": {"hat": 0, "hat_color": "8a6242", "coat_color": "4f6877", "hair": "beard", "hair_color": "8f8a84"},
+		"greetings": [
+			"Hello. Better tools, less bending. That's my whole speech.",
+			"A wide can saves a deal of walking.",
+			"Anything you build can be taken back for the full price. Measure once, change your mind twice.",
+			"Raised beds drain. Metal ones warm up. Plain ones hold their water. All good beds.",
+			"Peas want a trellis. Tomatoes want a stake or a cage. I don't make the rules."
+		],
+		"friendly": [
+			"Ah. Good. Kettle's on.",
+			"Sharpened a spade this morning and thought of you.",
+			"Fine beds you keep. I'd not change a plank."
+		],
+		"thanks": "Hm. That's kind. Very kind.",
+		"reasons": ["to go with my bread", "for my mother", "to share at the workshop"]
+	},
+	"wren": {
+		"name": "Wren", "role": "weather-watcher", "trade": "weather",
+		"look": {"hat": 3, "hat_color": "5f7f9e", "coat_color": "80566a", "hair": "bun", "hair_color": "e6e0d6"},
+		"greetings": [
+			"Hello there. Stand still a moment and tell me what the wind is doing.",
+			"The swallows know first. Then me. Then everyone else.",
+			"Frost settles low, so cover your beds in the evening.",
+			"Rain is just watering that someone else did.",
+			"Snow is a blanket, you know. The hardy ones sleep well under it."
+		],
+		"friendly": [
+			"I saw you coming in the clouds. Truly.",
+			"Good weather follows you about, I've noticed.",
+			"Come and see the barometer. It likes you."
+		],
+		"thanks": "How lovely. The sky is brighter already.",
+		"reasons": ["to eat while I watch the clouds", "for the robin and me", "to brighten the lookout"]
+	}
+}

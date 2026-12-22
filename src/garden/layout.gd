@@ -8,10 +8,11 @@ const SQUARES := Vector2i(18, 12)
 const LAWN := Rect2i(Vector2i.ZERO, SQUARES)
 ## Every new garden begins with this one bed, just inside the gate.
 const FIRST_BED := Rect2i(6, 2, 6, 3)
-const NEW_PIECE := {"kind": "", "at": Vector2i.ZERO, "size": Vector2i.ONE, "by": 1}
+const NEW_PIECE := {"kind": "", "at": Vector2i.ZERO, "size": Vector2i.ONE, "by": 1, "paid": 0}
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
-## Piece id -> the entries of NEW_PIECE. "at" is its first square, and "by" who placed it.
+## Piece id -> the entries of NEW_PIECE. "at" is its first square, "by" who placed
+## it, and "paid" the coins that taking it back returns.
 var pieces: Dictionary[int, Dictionary] = {}
 var next_id := 1
 

@@ -21,6 +21,8 @@ var group := ""
 var layer := Layer.GROUND
 var placing := Placing.EACH
 var note := ""
+## Coins for the whole piece, or for each square when it can be different sizes.
+var cost := 0
 var size := Vector2i.ONE
 ## The largest area that can be dragged out.
 var most := Vector2i.ONE
@@ -76,6 +78,7 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 	layer = Layer[entry["layer"].to_upper()]
 	placing = Placing[entry["placing"].to_upper()]
 	note = entry["note"]
+	cost = int(entry["cost"])
 	if entry.has("size"):
 		size = Vector2i(int(entry["size"][0]), int(entry["size"][1]))
 	if entry.has("most"):
@@ -100,6 +103,18 @@ func is_bed() -> bool:
 ## Supports and covers only make sense on a bed.
 func needs_bed() -> bool:
 	return layer in [Layer.SUPPORT, Layer.COVER]
+
+
+func is_priced_by_square() -> bool:
+	return placing != Placing.FIXED
+
+
+func cost_for(squares: int) -> int:
+	return cost * squares if is_priced_by_square() else cost
+
+
+func cost_text() -> String:
+	return "%d coins%s" % [cost, " a square" if is_priced_by_square() else ""]
 
 
 ## How warm a day feels to plants in or under this.

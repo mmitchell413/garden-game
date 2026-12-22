@@ -5,7 +5,7 @@ will follow real biology, scaled so that a season lasts 28 days.
 
 The game is being built in stages. So far you can lay out a garden in
 Cottage Hollow with beds, paths, sprinklers and supports, tend five kinds of plants through
-four seasons of weather, and invite up to three friends on your network.
+four seasons of weather, sell the harvest to the neighbors at the market, and invite up to three friends on your network.
 
 ## Play
 
@@ -24,7 +24,7 @@ F5.
 | R | Next seed packet, with the trowel in hand |
 | B | Build: beds, paths, water, supports and covers |
 | C | Calendar and three-day forecast |
-| E | Go to bed, at the cottage door |
+| E | Go to bed at the cottage door, or talk at the market |
 | G | Wave |
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Menu |
@@ -43,12 +43,17 @@ Press B to plan the garden. The view rises, and the lawn shows its grid of squar
 | Hold X | Take it back (keep holding and sweep to clear a path or hose) |
 | B or Esc | Finish |
 
-Everything is free for now, and will cost coins once there is a market. Moving a bed keeps
-its soil, plants, supports and cover, and clicking a bed with another kind of bed rebuilds it
+Pieces cost coins from the shared purse, moving them is free, and taking one back returns all
+that was paid. The last bed always stays. Moving a bed keeps its soil, plants, supports and cover, and clicking a bed with another kind of bed rebuilds it
 around its plants. Sprinklers water nearby beds each morning once a hose
 joins them to a tap. Peas need a trellis and tomatoes a stake or cage, or the wind bends them.
 Friends can change only what they built during their visit, and the host can switch off
-building for them in the pause menu.
+building, buying and selling for them in the pause menu.
+
+The market is along the path beyond the far gate. Press E at a stall: Bramble buys crops, Pip
+sells seeds, Burdock makes better tools and Wren watches the weather. Good care earns more, and
+selling a lot of one crop lowers its price for a few days. Neighbors sometimes ask for a small
+favor, with no deadline. Pip stocks more kinds of seed as you harvest more.
 
 Each day has its own weather. Rain waters the beds, heat dries it, and frost nips tender plants
 in early spring and from mid autumn. A hard frost ends them. The forecast is always right.
