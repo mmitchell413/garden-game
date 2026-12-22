@@ -278,7 +278,7 @@ func _list_seeds(market: Market) -> void:
 
 
 static func _shelf_of(species: Species, day: int) -> Shelf:
-	if species.wants_glass or species.is_pond_plant():
+	if Climate.here().needs_glass(species) or species.is_pond_plant():
 		return Shelf.TENDER
 	return Shelf.NOW if GardenWords.is_worth_planting(species, day) else Shelf.LATER
 

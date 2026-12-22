@@ -32,6 +32,10 @@ var _sky_words := Label.new()
 var _calendar := CalendarCard.new()
 var _stall := StallCard.new()
 var _journal := JournalCard.new()
+var _travel := TravelCard.new()
+## The question before a journey, or who is still thinking about it.
+var _trip := PanelContainer.new()
+var _trip_words := Label.new()
 var _purse := Label.new()
 var _purse_change := Label.new()
 ## The sky and the purse.
@@ -121,6 +125,8 @@ func _ready() -> void:
 	middle.add_child(_calendar)
 	_calendar.visible = false
 	middle.add_child(_journal)
+	middle.add_child(_travel)
+	_travel.closed.connect(_on_card_closed)
 	_journal.closed.connect(_on_card_closed)
 	_journal.chosen.connect(func(species: Species) -> void: _belt.take_packet(species))
 	add_child(middle)
@@ -158,9 +164,13 @@ func _ready() -> void:
 	add_child(_morning)
 
 	Session.roster_changed.connect(_refresh_sleepers)
+	Session.roster_changed.connect(_refresh_trip)
 	Session.day_started.connect(_on_day_started)
 	Session.told.connect(_on_told)
 	Session.sleepers_changed.connect(_refresh_sleepers)
+	Session.trip_changed.connect(_refresh_trip)
+	Session.setting_out.connect(_on_setting_out)
+	Session.arrived.connect(_on_arrived)
 
 
 func begin(gnome: Gnome) -> void:
@@ -169,6 +179,9 @@ func begin(gnome: Gnome) -> void:
 	_toolbar.use_belt(_belt)
 	_build_bar.use_builder(_builder)
 	_belt.talked.connect(_open_stall)
+	_belt.reached_tunnel.connect(_open_travel)
+	_refresh_trip()
+	_set_closed(0.0)
 	_coins_shown = -1
 	_builder.toggled.connect(_match_builder)
 	_match_builder()
@@ -187,7 +200,7 @@ func _process(_delta: float) -> void:
 	if not Session.is_active():
 		return
 	_date.text = GardenCalendar.label(Session.clock.day)
-	_time.text = Session.clock.time_label()
+	_time.text = "%s   %s" % [Session.clock.time_label(), Place.here.title]
 	var today := Session.today()
 	_sky_icon.texture = ToolIcons.weather(today.kind, 28)
 	_sky_words.text = GardenWords.sky_text(today, Session.clock.hour)
@@ -241,18 +254,29 @@ func _open_stall(neighbor: String) -> void:
 	card_opened.emit()
 
 
+func _open_travel() -> void:
+	_show_calendar(false)
+	_belt.is_reading = true
+	_travel.open()
+	_match_builder()
+	card_opened.emit()
+
+
 func is_card_open() -> bool:
-	return _stall.visible or _journal.visible
+	return _stall.visible or _journal.visible or _travel.visible
 
 
 func focus_card() -> void:
 	if _stall.visible:
 		_stall.refresh()
+	elif _travel.visible:
+		_travel.refresh()
 
 
 func close_cards() -> void:
 	_stall.close()
 	_journal.close()
+	_travel.close()
 
 
 func open_journal() -> void:
@@ -275,13 +299,15 @@ func _on_card_closed() -> void:
 func _on_told(text: String) -> void:
 	if _stall.visible:
 		_stall.say(text)
+	elif _travel.visible:
+		_travel.say(text)
 	else:
 		_show_toast(text)
 
 
 ## The tools make way for the plans.
 func _match_builder() -> void:
-	_slips.visible = not _journal.visible
+	_slips.visible = not _journal.visible and not _travel.visible
 	_toolbar.visible = not _builder.is_open and not is_card_open()
 	_build_bar.visible = _builder.is_open
 	_hints.visible = _toolbar.visible
@@ -334,12 +360,69 @@ func _on_day_started(day: int, notes: Array[String]) -> void:
 	close_cards()
 	_show_calendar(false)
 	_toolbar.refresh()
-	_morning.text = "Good morning\n%s" % GardenCalendar.label(day)
+	_open_eyes("Good morning\n%s" % GardenCalendar.label(day))
+
+
+## A trip needs a yes from everyone, so each player sees where things stand.
+func _refresh_trip() -> void:
+	_trip.visible = not Session.trip.is_empty() and Session.roster.size() > 1 and Session.is_active()
+	if not _trip.visible:
+		return
+	var to := Place.find(Session.trip["to"]).title
+	var suggested_by: int = Session.trip["by"]
+	if Session.is_asked_along(Session.own_id()):
+		_trip_words.text = "%s would like everyone to go to %s.\nY   Come along          N   Not yet" % [Session.roster.get(suggested_by, {"name": "A friend"})["name"], to]
+	else:
+		var waiting: Array[String] = []
+		for id in Session.roster:
+			if Session.is_asked_along(id):
+				waiting.append(Session.roster[id]["name"])
+		_trip_words.text = "Off to %s once you hear from %s.\n%sN   Stay after all" % [to, " and ".join(waiting), "Y   Go now, everyone          " if Session.is_host() else ""]
+	_trip.reset_size()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _trip.visible:
+		return
+	for action: String in ["agree", "decline"]:
+		if event.is_action_pressed(action):
+			get_viewport().set_input_as_handled()
+			Session.answer_trip(action == "agree")
+			return
+
+
+func _on_setting_out(place: Place) -> void:
+	close_cards()
+	_show_calendar(false)
+	if is_instance_valid(_builder):
+		_builder.close()
+		_belt.is_reading = true
+	_trip.visible = false
+	_morning.text = "Off to %s" % place.title
+	_restart_fade()
+	_fade_tween.tween_method(_set_closed, 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE)
+	_fade_tween.parallel().tween_property(_morning, "modulate:a", 1.0, 0.7)
+
+
+func _on_arrived(place: Place) -> void:
+	if is_instance_valid(_belt):
+		_belt.is_reading = false
+	_toolbar.refresh()
+	_show_notes(GardenWords.arrival_notes(place, Session.garden, Session.today()))
+	_open_eyes("%s\n%s" % [place.title, GardenCalendar.label(Session.clock.day)])
+
+
+func _restart_fade() -> void:
 	if _fade_tween:
 		_fade_tween.kill()
+	_fade_tween = create_tween()
+
+
+func _open_eyes(text: String) -> void:
+	_morning.text = text
 	_set_closed(1.0)
 	_morning.modulate.a = 0.0
-	_fade_tween = create_tween()
+	_restart_fade()
 	_fade_tween.tween_property(_morning, "modulate:a", 1.0, 0.6)
 	_fade_tween.tween_interval(1.2)
 	_fade_tween.tween_method(_set_closed, 1.0, 0.0, 1.8).set_trans(Tween.TRANS_SINE)
@@ -391,6 +474,18 @@ func _add_garden_parts() -> void:
 	_next_step.add_child(_next_step_words)
 	add_child(_next_step)
 
+	_trip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_trip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_trip.offset_top = 84.0
+	_trip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_trip.add_theme_stylebox_override("panel", CozyTheme.slip(true))
+	_trip_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_trip_words.add_theme_font_size_override("font_size", 22)
+	_trip.add_child(_trip_words)
+	_trip.visible = false
+	_trip.z_index = 1
+	add_child(_trip)
+
 	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_toast.offset_top = -120.0
@@ -434,6 +529,8 @@ func _prompt_text() -> String:
 		return "E   Go to bed" if Session.clock.hour >= 18.0 else "E   Sleep until morning"
 	if _belt.neighbor != "":
 		return "E   Talk to %s" % Neighbor.find(_belt.neighbor).title
+	if _belt.is_at_tunnel:
+		return "E   Take the Mole Road to another garden"
 	var offer := _belt.offer
 	if offer.is_empty() or offer["text"] == "":
 		return ""

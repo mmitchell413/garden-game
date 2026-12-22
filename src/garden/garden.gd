@@ -824,7 +824,7 @@ func why_keep(id: int) -> String:
 	if layout.kind_of(id).is_heated():
 		var bed := layout.bed_at(layout.pieces[id]["at"])
 		for plant in _plants_in(bed) if bed else ([] as Array[int]):
-			if species_of(plant).wants_glass and stage_of(plant) != Stage.SPENT:
+			if Climate.here().needs_glass(species_of(plant)) and stage_of(plant) != Stage.SPENT:
 				return "The %s needs this to stay warm.\nMove the whole bed instead" % species_of(plant).title
 	if not layout.kind_of(id).is_bed():
 		return ""
@@ -1073,7 +1073,8 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 				_count(report["cold"], species_of(id).id)
 		elif wants_water(id, tomorrow):
 			_count(report["thirsty"], species_of(id).id)
-	report["asking"] = market.pass_night(tomorrow.day, _crops_in_reach(tomorrow.day))
+	market.nights += 1
+	report["asking"] = market.pass_night(market.nights, _crops_in_reach(tomorrow.day))
 	report["in_stock"] = market.new_on_the_shelf()
 	report["rescued"] = market.rescue(plants.keys().any(func(id: int) -> bool: return stage_of(id) != Stage.SPENT))
 	return report
@@ -1152,7 +1153,7 @@ func _weather_plant(id: int, today: DayWeather, snow: float, report: Dictionary)
 
 
 static func _drying(today: DayWeather) -> float:
-	return clampf(0.22 + (today.high - 45.0) * 0.008, 0.12, 0.6) * DayWeather.DRYING[today.kind]
+	return clampf(0.22 + (today.high - 45.0) * 0.008, 0.12, 0.6) * DayWeather.DRYING[today.kind] * today.climate.drying
 
 
 static func _change_stress(plant: Dictionary, score: float, stage: Stage) -> void:
@@ -1230,6 +1231,9 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 			if square is Vector2i and resting[square] is float:
 				garden._resting[square] = clampf(resting[square], 0.0, 1.0)
 	garden.current_day = raw["today"] if raw.get("today") is int else 1
+	# Before there were other gardens, neighbors counted by the date.
+	if garden.market.nights == 0:
+		garden.market.nights = garden.current_day
 	garden.rained = raw["rained"] if raw.get("rained") is float else 0.0
 	return garden
 

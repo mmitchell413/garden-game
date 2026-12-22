@@ -51,7 +51,7 @@ func _ready() -> void:
 static func is_about(day: int, hour: float, today: DayWeather) -> bool:
 	var day_of_year := (day - 1) % GardenCalendar.DAYS_PER_YEAR + 1
 	var is_cold_season := day_of_year >= FIRST_DAY or day_of_year <= LAST_DAY
-	return is_cold_season and hour > 6.5 and hour < 19.5 and today.kind != DayWeather.Kind.STORM
+	return is_cold_season and today.climate.has_frost() and hour > 6.5 and hour < 19.5 and today.kind != DayWeather.Kind.STORM
 
 
 func visit(day: int, hour: float, today: DayWeather, gnomes: Array[Vector3], delta: float) -> void:

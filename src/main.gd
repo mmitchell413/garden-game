@@ -129,11 +129,12 @@ func _start_over() -> void:
 func _refresh_saved_garden() -> void:
 	var saved := GardenStore.open()
 	# The garden you left shows behind the menu.
-	Session.garden = Garden.new() if saved.is_empty() else saved["garden"]
-	Session.weather = Weather.new() if saved.is_empty() else saved["weather"]
-	Session.clock.day = 1 if saved.is_empty() else saved["day"]
-	Session.garden_replaced.emit()
-	_menu.set_saved_garden("" if saved.is_empty() else GardenCalendar.label(saved["day"]))
+	if saved.is_empty():
+		Session.leave()
+		Session.garden_replaced.emit()
+	else:
+		Session.show_saved(saved)
+	_menu.set_saved_garden("" if saved.is_empty() else "%s, %s" % [Place.here.title, GardenCalendar.label(saved["day"])])
 
 
 func _start_join(address: String) -> void:

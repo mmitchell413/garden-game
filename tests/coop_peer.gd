@@ -155,7 +155,7 @@ func _go_to_market(own: Gnome) -> void:
 	var before := Session.garden.market.coins
 	_check(before == 1000 - 4 * PieceKind.find("raised_bed").cost_for(4), "everyone sees the same purse, at %d" % before)
 	if _slot == 2:
-		own.position = MapData.shared().on_ground(MapData.STALLS["bramble"]) + Vector3.UP * 0.1
+		own.position = Place.here.map().on_ground(Place.here.map().stalls["bramble"]) + Vector3.UP * 0.1
 	await _seconds(0.7)
 	if _slot in [1, 2]:
 		Session.trade("sell", "radish", 4)

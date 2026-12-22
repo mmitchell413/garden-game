@@ -60,6 +60,11 @@ var best: Dictionary[String, float] = {}
 var compost := START_COMPOST
 ## How many times a plant has been picked, whatever it gave. New common plants wait for this.
 var pickings := 0
+## Place id -> true for every garden the group may visit.
+var gardens: Dictionary[String, bool] = {Place.HOME: true}
+## Nights passed in all the gardens together. Neighbors count time by these, because each
+## garden has its own date.
+var nights := 0
 
 
 func _init() -> void:
@@ -157,9 +162,8 @@ func forecast_days() -> int:
 # --- Deals -----------------------------------------------------------------------------
 
 ## Makes a deal and returns what the neighbor says, or "" if it cannot be made. "deal" is
-## sell, sell_spare, seeds, compost, upgrade or give, and
-## "what" is what it is about. For an upgrade,
-## "count" is the level wanted, so that pressing twice never buys the next one too.
+## sell, sell_spare, seeds, compost, upgrade, garden or give, and "what" is what it is about.
+## For an upgrade, "count" is the level wanted, so that pressing twice never buys the next one too.
 func trade(deal: String, what: String, count: int) -> String:
 	match deal:
 		"sell":
@@ -172,6 +176,8 @@ func trade(deal: String, what: String, count: int) -> String:
 			return _buy_compost()
 		"upgrade":
 			return _buy_upgrade(what, count)
+		"garden":
+			return _buy_garden(what)
 		"give":
 			return _give(what)
 	return ""
@@ -234,6 +240,15 @@ func _buy_upgrade(id: String, wanted_level: int) -> String:
 	coins -= int(upgrade.steps[level]["cost"])
 	levels[id] = level + 1
 	return "One %s. Everyone in your garden can use it." % upgrade.steps[level]["name"]
+
+
+func _buy_garden(place_id: String) -> String:
+	var place := Place.find(place_id)
+	if place == null or gardens.has(place_id) or coins < place.cost:
+		return ""
+	coins -= place.cost
+	gardens[place_id] = true
+	return "The way to %s is open, and a first bed is waiting there." % place.title
 
 
 func _give(neighbor_id: String) -> String:
@@ -357,6 +372,7 @@ func to_dictionary() -> Dictionary:
 		"harvested": harvested.duplicate(), "glut": glut.duplicate(), "levels": levels.duplicate(),
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
+		"gardens": gardens.duplicate(), "nights": nights,
 	}
 
 
@@ -406,6 +422,10 @@ static func from_dictionary(raw: Dictionary) -> Market:
 			market.requests[id] = request.duplicate()
 			if not request.get("day") is int:
 				market.requests[id]["day"] = 0
+	if raw.get("gardens") is Dictionary:
+		market.gardens.assign(_known(raw["gardens"], TYPE_BOOL, func(id: String) -> bool: return Place.find(id) != null))
+	market.gardens[Place.HOME] = true
+	market.nights = maxi(raw["nights"], 0) if raw.get("nights") is int else 0
 	return market
 
 

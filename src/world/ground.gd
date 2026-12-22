@@ -5,18 +5,23 @@ extends StaticBody3D
 const GROUND_SHADER := preload("res://shaders/ground.gdshader")
 const WATER_SHADER := preload("res://shaders/water.gdshader")
 const WALL_SEGMENTS := 40
-const WALL_HEIGHT := 14.0
+const WALL_HEIGHT := 60.0
+const WALL_CENTER := -4.0
 
 
-var _ground_material: ShaderMaterial
+var ground_material: ShaderMaterial
 
 
 func build(map: MapData, field: Texture2D) -> void:
 	var mesh := _make_mesh(map)
 	var visual := MeshInstance3D.new()
 	visual.mesh = mesh
-	_ground_material = _make_material(GROUND_SHADER, field)
-	visual.material_override = _ground_material
+	ground_material = _make_material(GROUND_SHADER, field)
+	ground_material.set_shader_parameter("sea_level", maxf(map.sea, -1000.0))
+	ground_material.set_shader_parameter("rockiness", 1.0 if map.land.get("rock", false) else 0.0)
+	if map.land.has("path"):
+		ground_material.set_shader_parameter("path_color", Color(map.land["path"]))
+	visual.material_override = ground_material
 	add_child(visual)
 
 	var shape := CollisionShape3D.new()
@@ -25,20 +30,20 @@ func build(map: MapData, field: Texture2D) -> void:
 
 	var water := MeshInstance3D.new()
 	var disc := PlaneMesh.new()
-	disc.size = Vector2.ONE * (MapData.POND_RADIUS + 1.0) * 2.0
+	disc.size = Vector2.ONE * (map.pond_radius + 1.0) * 2.0
 	water.mesh = disc
-	water.position = Vector3(MapData.POND.x, MapData.WATER_LEVEL, MapData.POND.y)
+	water.position = Vector3(map.pond.x, MapData.WATER_LEVEL, map.pond.y)
 	water.material_override = _make_material(WATER_SHADER, field)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 
-	_add_wall_ring(Vector2.ZERO, MapData.EDGE_RADIUS - 1.2, WALL_SEGMENTS)
-	_add_wall_ring(MapData.POND, MapData.POND_RADIUS - 2.2, 16)
+	_add_wall_ring(Vector2.ZERO, WALL_SEGMENTS, func(angle: float) -> float: return map.reach_towards(angle) - 1.2)
+	_add_wall_ring(map.pond, 16, func(_angle: float) -> float: return map.pond_radius - 2.2)
 
 
 ## Which path to paint on each square of the lawn, as a picture with one pixel for each.
 func set_built(built: Texture2D) -> void:
-	_ground_material.set_shader_parameter("built", built)
+	ground_material.set_shader_parameter("built", built)
 
 
 func _make_material(shader: Shader, field: Texture2D) -> ShaderMaterial:
@@ -78,14 +83,16 @@ func _make_mesh(map: MapData) -> ArrayMesh:
 	return mesh
 
 
-## Unseen walls: the hedge line, and the deep part of the pond.
-func _add_wall_ring(center: Vector2, radius: float, segments: int) -> void:
-	var box := BoxShape3D.new()
-	box.size = Vector3(TAU * radius / segments * 1.15, WALL_HEIGHT, 1.0)
+## Unseen walls: the hedge line or the shallows, and the deep part of the pond. "reach" gives
+## how far out the ring is in each direction.
+func _add_wall_ring(center: Vector2, segments: int, reach: Callable) -> void:
 	for i in segments:
-		var angle := TAU * i / segments
+		var from := center + Vector2.from_angle(TAU * i / segments) * float(reach.call(TAU * i / segments))
+		var to := center + Vector2.from_angle(TAU * (i + 1) / segments) * float(reach.call(TAU * (i + 1) / segments))
+		var box := BoxShape3D.new()
+		box.size = Vector3(from.distance_to(to) + 0.8, WALL_HEIGHT, 1.0)
 		var wall := CollisionShape3D.new()
 		wall.shape = box
-		wall.position = Vector3(center.x + cos(angle) * radius, 0.0, center.y + sin(angle) * radius)
-		wall.rotation.y = PI / 2.0 - angle
+		wall.position = Vector3((from.x + to.x) / 2.0, WALL_CENTER, (from.y + to.y) / 2.0)
+		wall.rotation.y = -(to - from).angle()
 		add_child(wall)

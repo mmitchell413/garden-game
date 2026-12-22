@@ -151,7 +151,7 @@ func _belongs(species: Species, page: int) -> bool:
 		0:
 			return market.seeds.get(species.id, 0) > 0
 		1:
-			return market.is_unlocked(species) and not species.wants_glass and GardenWords.is_worth_planting(species, Session.clock.day)
+			return market.is_unlocked(species) and not Climate.here().needs_glass(species) and GardenWords.is_worth_planting(species, Session.clock.day)
 	return species.tier == Species.TIERS[page - 2]
 
 

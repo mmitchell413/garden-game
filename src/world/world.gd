@@ -8,12 +8,13 @@ const SPAWN_SPREAD := 1.3
 ## The menu shows a slow stroll around the garden at this hour.
 const BACKDROP_HOUR := 9.2
 
-var _map := MapData.shared()
-var _ground := Ground.new()
-var _meadow := Meadow.new()
-var _foliage := Foliage.new()
-var _hollow := CottageHollow.new()
-var _market := MarketGreen.new()
+var _map: MapData
+## Everything that belongs to one garden's land. It is built anew after a journey.
+var _land: Node3D
+var _meadow: Meadow
+var _scenery: Scenery
+var _backdrop: Backdrop
+var _market: MarketGreen
 var _beds := GardenView.new()
 var _built := BuildView.new()
 var _sky := SkyRig.new()
@@ -26,19 +27,16 @@ var _backdrop_time := 0.0
 
 
 func _ready() -> void:
-	var field := ImageTexture.create_from_image(_map.field)
-	for piece: Node3D in [_ground, _meadow, _foliage, _hollow, _market, _beds, _built, _sky, _weather, _robin, _backdrop_camera]:
+	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _backdrop_camera]:
 		add_child(piece)
-	_ground.build(_map, field)
-	_meadow.build(_map)
-	_foliage.build(_map)
-	_hollow.build(_map)
-	_market.build(_map)
 	_beds.build()
-	_built.build(_ground, _meadow)
-	_backdrop_camera.far = 220.0
+	_built.build()
+	_match_place()
+	_backdrop_camera.far = Gnome.SIGHT
 	_backdrop_camera.fov = 60.0
 	_backdrop_camera.make_current()
+	Session.place_changed.connect(_match_place.call_deferred)
+	Session.arrived.connect(func(_place: Place) -> void: _step_out())
 	Session.roster_changed.connect(_match_roster)
 	Session.pose_received.connect(_on_pose_received)
 	Session.wave_received.connect(_on_wave_received)
@@ -48,8 +46,60 @@ func _ready() -> void:
 	Settings.changed.connect(func() -> void: _meadow.set_density(Settings.grass_density))
 
 
+## Builds the land of the garden everyone is in, if it is not there yet.
+func _match_place() -> void:
+	if _map == Place.here.map():
+		return
+	_map = Place.here.map()
+	if _land:
+		_land.queue_free()
+	_land = Node3D.new()
+	add_child(_land)
+	var ground := Ground.new()
+	var foliage := Foliage.new()
+	_meadow = Meadow.new()
+	_scenery = Scenery.new()
+	_backdrop = Backdrop.new()
+	_market = MarketGreen.new()
+	for piece: Node3D in [ground, _meadow, foliage, _scenery, _backdrop, _market]:
+		_land.add_child(piece)
+	var field := ImageTexture.create_from_image(_map.field)
+	ground.build(_map, field)
+	_meadow.build(_map)
+	foliage.build(_map)
+	_scenery.build(_map)
+	_backdrop.build(_map, field, ground.ground_material)
+	_market.build(_map)
+	_built.lay_on(ground, _meadow)
+	_weather.snap()
+
+
+## Everyone comes out of the round door together.
+func _step_out() -> void:
+	_match_place()
+	_shown_hour = Session.clock.hour
+	_weather.snap()
+	var slot := 0
+	for id in Session.roster:
+		if _gnomes.has(id):
+			_gnomes[id].stand_at(_map.on_ground(_arrival_point(slot)) + Vector3.UP * 0.05)
+			_face_garden(_gnomes[id])
+		slot += 1
+
+
+func _arrival_point(slot: int) -> Vector2:
+	var out := (_map.tunnel_stand - _map.tunnel).normalized()
+	return _map.tunnel_stand + out * 0.6 + out.orthogonal() * (slot - 1.5) * 0.9
+
+
+func _face_garden(gnome: Gnome) -> void:
+	var toward := Vector2(0.0, signf(gnome.position.z) * 9.0) - Vector2(gnome.position.x, gnome.position.z)
+	gnome.face(atan2(-toward.x, -toward.y))
+
+
 ## Brings everyone in the session into the garden.
 func enter() -> void:
+	_match_place()
 	_shown_hour = Session.clock.hour
 	_weather.snap()
 	_match_roster()
@@ -85,7 +135,8 @@ func _process(delta: float) -> void:
 		_drift_backdrop(delta)
 	_weather.show_weather(Session.weather, Session.clock.day, _shown_hour, delta)
 	_sky.show_sky(_shown_hour, _weather)
-	_hollow.set_life(SkyRig.darkness(_shown_hour), Session.today().high, _weather.falling)
+	_scenery.set_life(SkyRig.darkness(_shown_hour), Session.today().high, _weather.falling)
+	_backdrop.turn_vanes(_weather.breeze, delta)
 	_market.light_up(SkyRig.darkness(_shown_hour))
 	_part_grass()
 	var gnomes: Array[Vector3] = []
@@ -99,8 +150,10 @@ func _drift_backdrop(delta: float) -> void:
 	# A slow swing back and forth, which keeps clear of the cottage and trees.
 	_backdrop_time += delta
 	var angle := 0.55 + sin(_backdrop_time * 0.05) * 0.4
-	var focus := Vector3(-6.0, 1.6, -13.0)
-	var offset := Vector3(sin(angle) * 17.0, 3.4, cos(angle) * 17.0)
+	# The same view of each garden, however its land is turned.
+	var turned := Vector3(signf(-_map.cottage.x), 1.0, signf(-_map.cottage.y))
+	var focus := Vector3(-6.0, 1.6, -13.0) * turned
+	var offset := Vector3(sin(angle) * 17.0, 3.4, cos(angle) * 17.0) * turned
 	_backdrop_camera.look_at_from_position(focus + offset, focus)
 
 
@@ -125,13 +178,11 @@ func _match_roster() -> void:
 func _add_gnome(id: int) -> void:
 	var newcomer := Gnome.new()
 	var slot := _gnomes.size()
-	var point := MapData.SPAWN + Vector2.from_angle(TAU * slot / Session.MAX_PLAYERS) * SPAWN_SPREAD
+	var point := _map.spawn + Vector2.from_angle(TAU * slot / Session.MAX_PLAYERS) * SPAWN_SPREAD
 	newcomer.setup(id, Session.roster[id], id == Session.own_id(), _map.on_ground(point) + Vector3.UP * 0.05)
-	# Look towards the garden gate.
-	var toward := Vector2(0.0, -9.0) - point
-	newcomer.face(atan2(-toward.x, -toward.y))
 	_gnomes[id] = newcomer
 	add_child(newcomer)
+	_face_garden(newcomer)
 	if newcomer.is_own:
 		newcomer.take_tools(_beds, _built, Session.roster[id])
 
