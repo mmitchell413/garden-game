@@ -6,7 +6,7 @@ render_mode cull_disabled;
 // COLOR.a is how much a surface can yellow (leaves 1, petals 0.1, fruit 0).
 // UV.x is how far a vertex sinks when the plant droops, and UV.y how much the wind moves it.
 #include "meadow.gdshaderinc"
-#include "toon_light.gdshaderinc"
+
 
 instance uniform float droop : hint_range(0.0, 1.0) = 0.0;
 instance uniform float yellowing : hint_range(0.0, 1.0) = 0.0;
@@ -35,7 +35,10 @@ void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+varying float leaf_light;
+
 void fragment() {
+	leaf_light = COLOR.a;
 	if (is_thinned(world_position, FRAGCOORD.xy)) {
 		discard;
 	}
@@ -55,13 +58,25 @@ void fragment() {
 		float sheen = smoothstep(0.88, 1.0, facing) * (0.55 + 0.45 * speckle);
 		color *= vec3(0.96, 1.05, 1.02) * (0.965 + blush * 0.11 + speckle * 0.065);
 		color += vec3(0.08, 0.055, 0.018) * blush;
-		color += vec3(0.18, 0.14, 0.09) * (sheen + 0.48 * smoothstep(0.981, 1.0, facing));
+		color += vec3(0.135, 0.093, 0.054) * (sheen + 0.48 * smoothstep(0.981, 1.0, facing));
 	} else {
 		// Follow the unbent plant so washes stay put during gusts.
 		float wash = value_noise(place * vec2(7.0, 11.0)) - 0.5;
 		float stroke = value_noise(vec2(place.x + 0.43 * place.y, place.y) * vec2(49.0, 16.0)) - 0.5;
 		color *= 1.0 + wash * 0.155 + stroke * 0.093;
-		color += vec3(0.065, 0.043, 0.012) * (wash + stroke * 0.55);
+		color += vec3(0.043, 0.031, 0.012) * (wash + stroke * 0.55);
+		if (UV2.x > 0.0) {
+			// Each side vein curves towards the tip. Let small marks merge
+			// into the wash before they become thinner than a pixel.
+			float across = abs(2.0 * UV2.y - 1.0);
+			float rib = UV2.x * 5.8 - across * (0.58 + 0.38 * across) + wash * 0.13;
+			float fine = 1.0 - smoothstep(0.055, 0.31, fwidth(rib));
+			float branch = 1.0 - smoothstep(0.0, 0.09, abs(fract(rib + 0.5) - 0.5));
+			float stem = 1.0 - smoothstep(0.01, 0.1, across);
+			float rim = smoothstep(0.81, 1.0, across);
+			color *= mix(vec3(0.71, 0.8, 0.78), vec3(1.06, 1.02, 0.94), UV2.x);
+			color += vec3(0.13, 0.122, 0.034) * (rim * 0.65 + fine * (0.5 * stem + 0.36 * branch * (1.0 - across)));
+		}
 	}
 	// Hail leaves small brown nicks, and frost a pale blue edge.
 	color = mix(color, vec3(0.52, 0.42, 0.28), bruised * smoothstep(0.70, 0.78, speckle) * 0.8 * COLOR.a);
@@ -73,4 +88,13 @@ void fragment() {
 	ALBEDO = mix(color * (1.0 + wetness * 0.08), SNOW, snow_on(world_normal.y, speckle) * outdoors * 0.8);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+}
+
+void light() {
+	float face = dot(NORMAL, LIGHT);
+	float lit = 0.63 * smoothstep(-0.44, 0.5, face) + 0.28 * smoothstep(0.12, 1.0, face);
+	float thin = leaf_light * smoothstep(0.14, 0.96, -face);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	vec3 glow = vec3(0.26, 0.21, 0.06) * (thin + rim * max(face, 0.0));
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * ((lit + glow) * ATTENUATION + vec3(0.049, 0.041, 0.067) * (1.0 - lit));
 }

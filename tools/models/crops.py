@@ -34,6 +34,7 @@ SPECIAL = {
 
 def leaf(name, spec):
     m = Model()
+    veins = []
     form = spec.get("form", "oval")
     if form == "feather":
         form = spec.get("leaflet", "oval")
@@ -48,16 +49,25 @@ def leaf(name, spec):
         phase = sum(map(ord,name)) * .37
         ruffle = spec.get("ruffle",.012) * 1.53
         cup = spec.get("cup",.19)
-        for i,w in enumerate(widths):
+        # Round each lobe without erasing the teeth. Keep needle sprays cheap.
+        samples = list(enumerate(widths))
+        if not fine:
+            samples = [(i+f,w*(1-f)+widths[i+1]*f) for i,w in enumerate(widths[:-1])
+                       for f in (.18,.82)]
+            samples = [(0,widths[0])] + samples[1:-1] + [(len(widths)-1,widths[-1])]
+        for i,w in samples:
             t = i/(len(widths)-1)
             row = []
             for u in edges:
                 side = u*w*.5
-                wave = ruffle*sin(i*2.1+phase+u*2)*t
+                wave = ruffle*sin(i*1.82+phase+u*2)*(.22+.78*t)
                 ridge = .032*(1-t) if not u else 0
                 lift = w*(ridge + .5*u*u*cup + u*u*wave + .062*u*sin(t*5+phase))
+                if not fine:
+                    lift += w*(.055*u*u*sin(pi*t) - .059*u**4*t + .018*u*sin(8*t+phase))
+                    veins.append((t, u*.5+.5))
                 # A broken gold-green rim, a shaded throat and a raised midrib.
-                light = .63 + .25*t + .055*sin(phase+i*2+u)
+                light = .58 + .32*t + .047*sin(phase+i*1.4+u)
                 if abs(u)==1:
                     light += .09
                 if not u:
@@ -70,7 +80,7 @@ def leaf(name, spec):
                     a,b,c,d = last[j-1],last[j],row[j-1],row[j]
                     m.faces.extend([(a,b,c),(c,b,d)])
             last = row
-    m.save("crops/"+name+"_leaf")
+    m.save("crops/"+name+"_leaf",uv=veins or None)
 
 
 # Profiles are pairs of height and radius. A little relief under the stem

@@ -84,6 +84,7 @@ func _test_garden_kit() -> void:
 			_check(count > 0 and plant.get_aabb().is_finite(), label + " has geometry")
 			_equal(arrays[Mesh.ARRAY_COLOR].size(), count, label + " has health and color data")
 			_equal(arrays[Mesh.ARRAY_TEX_UV].size(), count, label + " has wind data")
+			_equal(arrays[Mesh.ARRAY_TEX_UV2].size(), count, label + " has leaf coordinates")
 
 
 func _test_gnome() -> void:

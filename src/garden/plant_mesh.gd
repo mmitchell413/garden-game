@@ -18,12 +18,46 @@ var _vertices := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
 var _uvs := PackedVector2Array()
+var _veins := PackedVector2Array()
 var _indices := PackedInt32Array()
+var _distant := PackedInt32Array()
+var _copied := 0
+static var _coarse_blades: Dictionary[PackedScene, PackedInt32Array] = {}
+var _coarse := PackedInt32Array()
 
 
 func foliage(species_id: String, growth: float) -> void:
 	_growth = growth
-	_blade = part_arrays(crop_scene(species_id + "_leaf"))
+	var scene := crop_scene(species_id + "_leaf")
+	_blade = part_arrays(scene)
+	if _blade[Mesh.ARRAY_TEX_UV] != null:
+		if not _coarse_blades.has(scene):
+			# Imported vertices can be reordered. Recover the grid along the midrib.
+			var coords: PackedVector2Array = _blade[Mesh.ARRAY_TEX_UV]
+			var order := range(coords.size())
+			order.sort_custom(func(a: int, b: int) -> bool: return coords[a] < coords[b])
+			_coarse_blades[scene] = _reduced_grid(order, 0)
+		_coarse = _coarse_blades[scene]
+
+
+# Broad blades have seven columns. Keep their outside contour and midrib
+# while halving the number of sections along the length in the distance.
+static func _reduced_grid(order: Array, offset: int) -> PackedInt32Array:
+	var result := PackedInt32Array()
+	var end := order.size() - 7
+	for row in range(0, end, 14):
+		var next := mini(row + 14, end)
+		for col: int in [0, 3]:
+			for index: int in [row+col, next+col, row+col+3, row+col+3, next+col, next+col+3]:
+				result.append(offset + order[index])
+	return result
+
+
+func _replace_lod(start: int, simplified: PackedInt32Array, offset: int) -> void:
+	_distant.append_array(_indices.slice(_copied, start))
+	for index in simplified:
+		_distant.append(offset + index)
+	_copied = _indices.size()
 
 
 static func crop_scene(id: String) -> PackedScene:
@@ -43,9 +77,16 @@ func finish(material: Material) -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = _normals
 	arrays[Mesh.ARRAY_COLOR] = _colors
 	arrays[Mesh.ARRAY_TEX_UV] = _uvs
+	# UV2 is reserved for leaf coordinates. Other parts keep a zero sentinel.
+	_veins.resize(_vertices.size())
+	arrays[Mesh.ARRAY_TEX_UV2] = _veins
 	arrays[Mesh.ARRAY_INDEX] = _indices
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var lods := {}
+	if _copied > 0:
+		_distant.append_array(_indices.slice(_copied))
+		lods[0.013] = _distant
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
 	mesh.surface_set_material(0, material)
 	return mesh
 
@@ -55,6 +96,9 @@ func finish(material: Material) -> ArrayMesh:
 func blade(base: Vector3, heading: float, rise: float, fall: float, length: float,
 		width: float, color: Color, flop := 0.0, vein := color.lightened(0.21), sway := 0.4) -> void:
 	var points: PackedVector3Array = _blade[Mesh.ARRAY_VERTEX]
+	if _blade[Mesh.ARRAY_TEX_UV] != null:
+		_veins.resize(_vertices.size())
+		_veins.append_array(_blade[Mesh.ARRAY_TEX_UV])
 	var normals: PackedVector3Array = _blade[Mesh.ARRAY_NORMAL]
 	var colors: PackedColorArray = _blade[Mesh.ARRAY_COLOR]
 	var first := _vertices.size()
@@ -77,8 +121,11 @@ func blade(base: Vector3, heading: float, rise: float, fall: float, length: floa
 		var tint := color.lerp(vein, 0.59) if wash.b < wash.r * 0.84 else color
 		_colors.append(Color(tint * wash * 1.13, LEAFY))
 		_uvs.append(Vector2(flop + t * t * length, sway * (0.3 + t)))
+	var start_index := _indices.size()
 	for index: int in _blade[Mesh.ARRAY_INDEX]:
 		_indices.append(first + index)
+	if not _coarse.is_empty():
+		_replace_lod(start_index, _coarse, first)
 
 
 ## A leaf that arches from one steepness to another (radians above level) as it grows out
@@ -99,8 +146,11 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 	var healthy: float = options.get("healthy", LEAFY)
 	# Reserve extra cross sections for broad leaves, keeping tiny petals inexpensive.
 	var broad := width >= 0.18 and healthy == LEAFY
-	var edges := [-1.0, -0.55, -0.09, 0.0, 0.09, 0.55, 1.0] if broad else [-1.0, 0.0, 1.0]
-	var steps := widths.size() - 1
+	if broad:
+		_veins.resize(_vertices.size())
+	var edges := [-1.0, -0.77, -0.31, 0.0, 0.31, 0.77, 1.0] if broad else [-1.0, 0.0, 1.0]
+	var divisions := 2 if broad else 1
+	var steps := (widths.size() - 1) * divisions
 	var first := _vertices.size()
 	var at := base
 	for i in steps + 1:
@@ -112,27 +162,37 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 		var normal := side.cross(direction).normalized()
 		if normal.y < 0.0 and rise < PI / 2.0:
 			normal = -normal
-		var half := width * widths[i] / 2.0
+		var k := i / divisions
+		var span := widths[k]
+		if broad and i > 0 and i < steps:
+			# Round the lobes but retain the notches between them.
+			span = (widths[k] + widths[k+1]) * 0.5 if i % 2 else (
+				widths[k] * 0.76 + (widths[k-1] + widths[k+1]) * 0.12)
+		var half := width * span / 2.0
 		var sink := flop + along * along * length
 		for edge: float in edges:
-			var phase := i * (1.58 if broad else 2.4) + edge * 1.3 + heading * 3.0
+			var phase := i * (0.79 if broad else 2.4) + edge * 1.3 + heading * 3.0
 			var wave := ruffle * sin(phase)
 			if broad:
 				wave *= smoothstep(0.0, 0.65, along)
 			var lift := edge * edge * (cup * half + wave)
 			var slope := edge * (0.35 + cup)
 			if broad:
-				if edge == 0.0:
-					lift += half * 0.034
-				slope = 2.0 * edge * (cup + wave / maxf(half, 0.06))
+				_veins.append(Vector2(along, edge * 0.5 + 0.5))
+				lift += half * (0.044 * (1.0 - absf(edge)) + 0.12 * edge * sin(heading + along * 4.1))
+				lift -= pow(edge, 4) * half * 0.11 * along
+				slope = 2.0 * edge * (cup + wave / maxf(half, 0.06)) - 0.44 * edge * edge * edge * along
 			_vertices.append(at + side * edge * half + normal * lift)
 			_normals.append((normal - side * slope).normalized())
 			var shade := vein if edge == 0.0 else color.lightened(0.07 * along)
 			if broad:
-				shade = shade.darkened(0.23 * (1.0 - along))
+				shade = shade.darkened(0.32 * (1.0 - along))
 			_colors.append(Color(shade, healthy))
 			_uvs.append(Vector2(sink, sway * (0.3 + along)))
+	var start_index := _indices.size()
 	_stitch(first, steps, edges.size() - 1, edges.size())
+	if broad:
+		_replace_lod(start_index, _reduced_grid(range(_vertices.size() - first), first), 0)
 
 
 ## A round stem through the given points.

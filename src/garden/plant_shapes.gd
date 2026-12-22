@@ -15,7 +15,7 @@ const FULL_SIZE: Dictionary[String, Vector2] = {
 }
 
 const RADISH_LEAF := Color("739144")
-const LETTUCE_LEAF := Color("98b538")
+const LETTUCE_LEAF := Color("91ae42")
 const PEA_LEAF := Color("669a52")
 const TOMATO_LEAF := Color("587637")
 const MARIGOLD_LEAF := Color("4f7f40")
@@ -143,11 +143,11 @@ func _radish(size: float, reach: float) -> void:
 		var length := FULL_SIZE["radish"].x * reach * _rng.randf_range(0.85, 1.12)
 		var rise := lerpf(0.80, 1.50, float(i) / (count - 1)) + _rng.randf_range(-0.08, 0.08)
 		var tilt := Vector3(cos(heading) * cos(rise), sin(rise), sin(heading) * cos(rise))
-		var stalk := length * 0.36
+		var stalk := length * 0.31
 		_mesh.stem([crown, crown + tilt * stalk], 0.021 * reach + 0.006, 0.015 * reach + 0.004, Color("9eb757"), stalk * 0.2)
-		_mesh.leaf(crown + tilt * stalk * 0.94, heading, rise, rise - 1.36, length * 0.77, length * 0.50,
-			[0.10, 0.34, 0.49, 0.43, 0.71, 0.75, 0.65, 0.91, 1.0, 0.97, 0.85, 0.60, 0.08], RADISH_LEAF.lightened(_rng.randf() * 0.08),
-			{"ruffle": 0.018 * reach, "flop": stalk * 0.25})
+		_mesh.leaf(crown + tilt * stalk * 0.94, heading, rise, rise - 1.54, length * 0.82, length * 0.61,
+			[0.09, 0.38, 0.53, 0.32, 0.71, 0.77, 0.54, 0.92, 1.0, 0.97, 0.88, 0.68, 0.16], RADISH_LEAF.lightened(_rng.randf() * 0.08),
+			{"ruffle": 0.026 * reach, "flop": stalk * 0.25})
 
 
 func _lettuce(size: float, reach: float) -> void:
@@ -161,8 +161,8 @@ func _lettuce(size: float, reach: float) -> void:
 		var length := FULL_SIZE["lettuce"].x * reach * lerpf(0.83, 0.85, inner) * _rng.randf_range(0.92, 1.08)
 		var rise := lerpf(0.92, 1.56, inner)
 		var base := Vector3(cos(heading), 0.0, sin(heading)) * 0.05 * reach + Vector3(0.0, 0.02 + inner * 0.05 * reach, 0.0)
-		var color := LETTUCE_LEAF.darkened(0.23 * (1.0 - inner)).lightened(0.14 * inner)
-		_mesh.blade(base, heading, rise, lerpf(-0.14, 1.48, inner), length, length * 0.86,
+		var color := LETTUCE_LEAF.darkened(0.23 * (1.0 - inner)).lightened(0.10 * inner)
+		_mesh.blade(base, heading, rise, lerpf(-0.35, 1.84, inner), length, length * 0.94,
 			color, 0.0, color.lightened(0.24), 0.15)
 
 
@@ -259,7 +259,7 @@ func _tomato_leaf(base: Vector3, heading: float, length: float) -> void:
 		var big := i % 2 == 0 or i == 5
 		var size := length * (0.42 if big else 0.17)
 		for side: float in [-1.0, 1.0]:
-			_mesh.leaf(points[i], heading + side * 1.15, 0.15, -0.65, size, size * 0.56, TOOTHED, color, {"flop": flop, "cup": 0.18})
+			_mesh.leaf(points[i], heading + side * (1.12 + 0.11 * sin(heading + i)), 0.22, -0.84, size, size * 0.64, TOOTHED, color, {"flop": flop, "cup": 0.21, "ruffle": 0.035 * size})
 	_mesh.leaf(points[STEPS], heading, -0.3, -0.9, length * 0.5, length * 0.31, TOOTHED, color, {"flop": length * 0.8, "cup": 0.18})
 
 
