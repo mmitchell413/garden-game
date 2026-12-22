@@ -139,7 +139,7 @@ func say(text: String) -> void:
 
 func refresh() -> void:
 	var market := Session.garden.market
-	_purse.text = str(market.coins)
+	_purse.text = TravelCard.grouped(market.coins)
 	if market.levels != _levels:
 		_levels = market.levels.duplicate()
 		_upgraded_at = Time.get_ticks_msec()
@@ -278,7 +278,7 @@ func _list_seeds(market: Market) -> void:
 
 
 static func _shelf_of(species: Species, day: int) -> Shelf:
-	if species.wants_glass or species.is_pond_plant():
+	if Climate.here().needs_glass(species) or species.is_pond_plant():
 		return Shelf.TENDER
 	return Shelf.NOW if GardenWords.is_worth_planting(species, day) else Shelf.LATER
 

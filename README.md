@@ -3,9 +3,10 @@
 A cozy first-person gardening game for one to four garden gnomes, made with Godot 4.8. Plants
 follow real biology, scaled so that a season lasts 28 days.
 
-The game is being built in stages. So far you can lay out a garden in
-Cottage Hollow with beds, paths, sprinklers and supports, tend a hundred kinds of plants through
-four seasons of weather, sell the harvest to the neighbors at the market, and invite up to three friends on your network.
+The game is being built in stages. So far you can lay out a garden with beds, paths, sprinklers
+and supports, tend a hundred kinds of plants through four seasons of weather, sell the harvest
+to the neighbors at the market, and invite up to three friends on your network. From Cottage
+Hollow, the Mole Road leads to five more gardens, each with a climate of its own.
 
 ## Play
 
@@ -25,7 +26,8 @@ F5.
 | B | Build: beds, paths, water, supports and covers |
 | J | Journal of all hundred plants, and your seed box |
 | C | Calendar and three-day forecast |
-| E | Go to bed at the cottage door, or talk at the market |
+| E | Go to bed at the cottage door, talk at the market, or take the Mole Road at the round door |
+| Y and N | Agree to a trip a friend suggests, or not yet |
 | G | Wave |
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Menu |
@@ -91,6 +93,7 @@ Add `--port=NUMBER` to both to use another port.
 | `data/plants.json` | Growing facts for each plant, with real days to harvest |
 | `data/plant_looks.json` | Shape, measurements and colors that `PlantForms` draws each plant from |
 | `data/pieces.json` | Everything that can be built, and what it does for plants |
+| `data/gardens.json` | Each garden: its climate, prices, land and what it is good for |
 | `src/net` | `Session`, the only place that sends or receives network messages |
 | `src/world` | The map, grass, trees, sky, seasons and weather effects |
 | `src/player` | Gnome movement and model, tools, aiming and building |
@@ -101,6 +104,9 @@ The host owns the garden. Guests send requests, the host checks them, and everyo
 result. Playing alone is the same thing with no guests, so new features need only one path.
 Walking is the exception: each player moves their own gnome, and the host checks and passes
 on where it is.
+
+The group is always in one garden together. The others are kept by the host, in the same save,
+on the date they were left. Coins, seeds, the basket and tools are shared by all of them.
 
 A garden's weather is worked out from one saved number, so every player's computer makes the
 same days and only that number is shared. Shaders read the season and weather from the global

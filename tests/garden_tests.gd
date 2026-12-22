@@ -220,7 +220,7 @@ func _test_weather() -> void:
 			counts[today.kind] = counts.get(today.kind, 0) + 1
 			if today.low >= today.high or today.ends > DayClock.DAY_END_HOUR + 1.0:
 				_check(false, "day %d of garden %d makes sense" % [day, garden_seed])
-			if today.has_frost() and day_of_year > Weather.LAST_FROST and day_of_year < Weather.FIRST_FROST:
+			if today.has_frost() and day_of_year > Climate.here().last_frost and day_of_year < Climate.here().first_frost:
 				_check(false, "no frost on day %d of garden %d" % [day, garden_seed])
 		for kind: DayWeather.Kind in [DayWeather.Kind.HEAT, DayWeather.Kind.HAIL, DayWeather.Kind.SNOW, DayWeather.Kind.RAIN]:
 			_check(kinds.get(kind, 0) >= 2, "garden %d sees %s every year" % [garden_seed, DayWeather.NAMES[kind]])
@@ -684,7 +684,7 @@ func _test_favors() -> void:
 	var copy := Market.from_dictionary(bytes_to_var(var_to_bytes(market.to_dictionary())))
 	_equal(copy.to_dictionary(), market.to_dictionary(), "the purse saves and travels whole")
 	for neighbor in Neighbor.all():
-		_check(MapData.STALLS.has(neighbor.id) and neighbor.greetings.size() > 1, "%s has a stall and something to say" % neighbor.title)
+		_check(Place.here.map().stalls.has(neighbor.id) and neighbor.greetings.size() > 1, "%s has a stall and something to say" % neighbor.title)
 	for deal: String in ["sell", "seeds"]:
 		_check(Neighbor.find(Market.dealer(deal, "radish")) != null, "someone handles %s" % deal)
 	for upgrade in Upgrade.all():

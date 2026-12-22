@@ -77,7 +77,7 @@ func _ready() -> void:
 
 func show_day(weather: Weather, day: int, days_known: int) -> void:
 	# Nothing here changes during a day.
-	var key := "%d %d %d" % [weather.garden_seed, day, days_known]
+	var key := "%s %d %d %d" % [Place.here.id, weather.garden_seed, day, days_known]
 	if key == _shown:
 		return
 	_shown = key
@@ -91,27 +91,38 @@ func show_day(weather: Weather, day: int, days_known: int) -> void:
 		var is_known := cell_day <= day + days_known
 		_cell_icons[i].texture = ToolIcons.weather(weather.on(cell_day).kind, 30) if is_known else null
 		_cell_frosts[i].visible = is_known and weather.on(cell_day).has_frost()
+	var climate := weather.climate
 	var today := weather.on(day)
 	_today.text = "%s   Day %d°F, night %d°F" % [today.name_text(), roundi(today.high), roundi(today.low)]
 	_today_note.text = WEATHER_WORDS[today.kind]
 	if today.has_frost():
 		_today_note.text += " A hard frost tonight." if today.has_hard_frost() else " Frost tonight."
+	_plant_note.text = planting_text(day)
 	for i in _rows.size():
 		var coming := weather.on(day + 1 + i)
 		_rows[i]["day"].text = "Tomorrow" if i == 0 else short_date(coming.day)
 		_rows[i]["icon"].texture = ToolIcons.weather(coming.kind, 30)
 		_rows[i]["words"].text = coming.name_text() + frost_words(coming)
 		_rows[i]["heat"].text = temperatures(coming)
+	if not climate.has_frost():
+		_frost_note.text = "It never freezes here, so tender plants are safe all year."
+		return
 	match season:
 		GardenCalendar.Season.SPRING:
-			_frost_note.text = "Frosty nights end around Spring %d." % Weather.LAST_FROST
+			_frost_note.text = "Frosty nights end around Spring %d." % climate.last_frost
 		GardenCalendar.Season.AUTUMN:
-			_frost_note.text = "Frosty nights begin around Autumn %d." % GardenCalendar.day_of_season(Weather.FIRST_FROST)
+			var begins := GardenCalendar.day_of_season(climate.first_frost)
+			var is_later := GardenCalendar.season_name(climate.first_frost) != GardenCalendar.season_name(day)
+			if is_later:
+				_frost_note.text = "No frost until winter."
+			elif GardenCalendar.day_of_season(day) > begins:
+				_frost_note.text = "Frosty nights can come now, until spring."
+			else:
+				_frost_note.text = "Frosty nights begin around Autumn %d." % begins
 		GardenCalendar.Season.WINTER:
 			_frost_note.text = "Most nights are frosty. The garden is resting."
 		_:
-			_frost_note.text = "No frost until around Autumn %d." % GardenCalendar.day_of_season(Weather.FIRST_FROST)
-	_plant_note.text = planting_text(season, day)
+			_frost_note.text = "No frost until around %s %d." % [GardenCalendar.season_name(climate.first_frost).capitalize(), GardenCalendar.day_of_season(climate.first_frost)]
 
 
 static func temperatures(weather: DayWeather) -> String:
@@ -128,22 +139,25 @@ static func frost_words(weather: DayWeather) -> String:
 	return ", frosty night" if weather.has_frost() else ""
 
 
-static func planting_text(season: GardenCalendar.Season, day: int) -> String:
+static func planting_text(day: int) -> String:
 	var names: Array[String] = []
 	var later: Array[String] = []
 	var market := Session.garden.market
 	for species in Species.all():
-		if market.is_unlocked(species) and not species.wants_glass and GardenCalendar.SEASON_NAMES[season].to_lower() in species.seasons:
+		if market.is_unlocked(species) and not Climate.here().needs_glass(species) and GardenWords.is_worth_planting(species, day):
 			if GardenWords.is_too_early(species, day):
 				later.append(species.title)
-			elif not GardenWords.is_too_late(species, day):
+			elif species.id in Place.here.show:
+				# What the garden is known for comes first.
+				names.push_front(species.title)
+			else:
 				names.append(species.title)
 	if names.is_empty():
 		return "Nothing to plant until spring. Prune sleeping bushes, leave them in the ground, and look out for the robin."
 	var text := "Good to plant now: %s." % GardenWords.shorten(names, NAMES_SHOWN)
 	if names.size() > NAMES_SHOWN + 1:
 		text += " J has the full list."
-	return text if later.is_empty() else "%s\nAfter Spring %d: %s." % [text, Weather.LAST_FROST, GardenWords.shorten(later, NAMES_SHOWN)]
+	return text if later.is_empty() else "%s\nAfter Spring %d: %s." % [text, Climate.here().last_frost, GardenWords.shorten(later, NAMES_SHOWN)]
 
 
 func _make_cell(date: int) -> Control:

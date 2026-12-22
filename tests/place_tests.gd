@@ -1,0 +1,315 @@
+extends Node
+## Checks the six gardens: their land, climate, prices, and the journeys between them. Run
+## with tests/run.sh. "walk hollow seaside" walks those maps instead, and "walk" walks them all.
+
+const SAVE_PATH := "user://place_test.save"
+const YEARS := 3
+## Things on the map keep this far from where gnomes walk and stand.
+const ELBOW_ROOM := 1.0
+
+var _failures := 0
+var _checks := 0
+
+
+func _ready() -> void:
+	var words := OS.get_cmdline_user_args()
+	if "walk" in words:
+		for place in Place.all():
+			if words.size() > 1 and place.id not in words:
+				continue
+			await _test_walking(place)
+	else:
+		for place in Place.all():
+			Place.here = place
+			_test_land(place)
+			_test_weather(place)
+			_test_what_suits_it(place)
+			_test_welcome(place)
+		Place.here = Place.find(Place.HOME)
+		_test_glass()
+		_test_buying()
+		_test_travel()
+		_test_older_save()
+		_test_agreeing()
+	print("%d checks, %d failed" % [_checks, _failures])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(passed: bool, what: String) -> void:
+	_checks += 1
+	if not passed:
+		_failures += 1
+		printerr("FAILED: ", what)
+
+
+func _equal(actual: Variant, expected: Variant, what: String) -> void:
+	_check(actual == expected, "%s: expected %s, got %s" % [what, expected, actual])
+
+
+func _test_land(place: Place) -> void:
+	var map := place.map()
+	for corner: Vector2 in [Vector2.ZERO, MapData.GARDEN_HALF, -MapData.GARDEN_HALF]:
+		_equal(map.height_at(corner.x, corner.y), 0.0, "%s has a flat lawn at %s" % [place.id, corner])
+	_check(map.height_at(map.pond.x, map.pond.y) < MapData.WATER_LEVEL, "%s has water in its pond" % place.id)
+	_check(map.path_distance(Vector2.ZERO) > 5.0, "%s has no path across the garden" % place.id)
+	_equal(MapData.new(place.land).heights, map.heights, "%s is the same on every computer" % place.id)
+	var spots := {"door": map.door, "tunnel": map.tunnel_stand, "start": map.spawn}
+	for id in map.stalls:
+		spots[id] = map.stalls[id]
+	for spot: String in spots:
+		var at: Vector2 = spots[spot]
+		_check(map.is_dry(at), "%s: the %s is on dry land" % [place.id, spot])
+		_check(map.path_distance(at) < 3.0, "%s: a path leads to the %s, %.1f away" % [place.id, spot, map.path_distance(at)])
+	for tree: Array in place.land["trees"]:
+		var at := MapData.point_of(tree)
+		_check(map.path_distance(at) > ELBOW_ROOM and MapData.garden_distance(at) > ELBOW_ROOM and map.pond_distance(at) > 0.5
+			and at.distance_to(map.cottage) > MapData.COTTAGE_RADIUS and at.distance_to(map.tunnel) > 3.5, "%s: the tree at %s is out of the way" % [place.id, at])
+
+
+func _test_weather(place: Place) -> void:
+	var climate := place.climate
+	var kinds := {}
+	for weather_seed: int in [3, 8, 21]:
+		var weather := Weather.new(weather_seed, climate)
+		for day in range(place.first_day, YEARS * GardenCalendar.DAYS_PER_YEAR + 1):
+			var today := weather.on(day)
+			var day_of_year := (day - 1) % GardenCalendar.DAYS_PER_YEAR + 1
+			kinds[today.kind] = kinds.get(today.kind, 0) + 1
+			if today.has_frost() and day_of_year > climate.last_frost and day_of_year < climate.first_frost:
+				_check(false, "%s has no frost on day %d" % [place.id, day_of_year])
+			if today.has_hard_frost() and day_of_year > climate.last_hard_frost and day_of_year < climate.first_frost:
+				_check(false, "%s has no hard frost on day %d" % [place.id, day_of_year])
+		_check(weather.on(place.first_day).kind == DayWeather.Kind.SUN, "%s begins gently" % place.id)
+		_equal(weather.on(place.first_day + 2).kind, DayWeather.Kind.RAIN, "%s soon shows what rain is for" % place.id)
+	_check(kinds.has(DayWeather.Kind.SNOW) == (climate.has_frost()), "%s has snow only where it freezes" % place.id)
+	_check(kinds.has(DayWeather.Kind.HAIL) == (not climate.hail.is_empty()), "%s has hail as planned" % place.id)
+
+
+## The plants a garden is known for grow there outdoors, with only water and food.
+func _test_what_suits_it(place: Place) -> void:
+	for species_id in place.show:
+		var species := Species.find(species_id)
+		_check(not place.climate.needs_glass(species), "%s lives outdoors at %s" % [species_id, place.id])
+		var day := place.first_day
+		while not GardenWords.is_good_to_plant(species, day) and day < place.first_day + GardenCalendar.DAYS_PER_YEAR:
+			day += 1
+		_check(GardenWords.is_good_to_plant(species, day), "%s has a good time to plant %s" % [place.id, species_id])
+		var garden := Garden.new()
+		garden.current_day = day
+		garden.market.coins = 100000
+		garden.market.seeds[species_id] = 9
+		garden.build("raised_bed", Vector2i(0, 0), Vector2i(2, 2))
+		for square: Vector2i in garden.soil:
+			garden.soil[square]["ground"] = Garden.Ground.TILLED
+			garden.soil[square]["nutrients"] = 1.0
+		garden.use(Garden.Tool.TROWEL, Vector2i(0, 0), species_id)
+		if not species.supports.is_empty():
+			garden.build(species.supports[0], Vector2i(0, 0), Vector2i(0, 0))
+		var plant: int = garden.plants.keys()[0]
+		var weather := Weather.new(5, place.climate)
+		var last := day + 5 * GardenCalendar.DAYS_PER_YEAR
+		while garden.plants.has(plant) and not garden.is_ready(plant) and garden.stage_of(plant) != Garden.Stage.SPENT and day < last:
+			for square: Vector2i in garden.soil:
+				garden.soil[square]["moisture"] = 0.95
+				garden.soil[square]["nutrients"] = 1.0
+			garden.pass_night(weather.on(day), weather.on(day + 1))
+			day += 1
+		_check(garden.plants.has(plant) and garden.is_ready(plant), "%s ripens outdoors at %s" % [species_id, place.id])
+
+
+## The young plants a new garden starts with come through their first year with water.
+func _test_welcome(place: Place) -> void:
+	if place.welcome == "":
+		return
+	var garden := Garden.new()
+	garden.current_day = place.first_day
+	garden.welcome(Species.find(place.welcome))
+	_equal(garden.plants.size(), Garden.welcome_count(Species.find(place.welcome)), "%s has a welcome waiting" % place.id)
+	_check(garden.offer(Garden.Tool.TROWEL, (Layout.FIRST_BED.position + Vector2i(0, 2)) * Garden.SLOTS_PER_SQUARE, "radish")["can"], "with room to plant more")
+	var weather := Weather.new(5, place.climate)
+	for day in range(place.first_day, place.first_day + GardenCalendar.DAYS_PER_YEAR):
+		for square: Vector2i in garden.soil:
+			garden.soil[square]["moisture"] = maxf(garden.soil[square]["moisture"], 0.7)
+		garden.pass_night(weather.on(day), weather.on(day + 1))
+	_equal(garden.plants.size(), Garden.welcome_count(Species.find(place.welcome)), "%s keeps its welcome plants all year" % place.id)
+	_check(garden.plants.keys().all(func(id: int) -> bool: return garden.stage_of(id) != Garden.Stage.SPENT), "and they are well")
+
+
+func _test_glass() -> void:
+	var lagoon := Place.find("lagoon").climate
+	for species in Species.all():
+		if species.wants_glass:
+			_check(Place.find(Place.HOME).climate.needs_glass(species), "%s needs glass at home" % species.id)
+			_check(not lagoon.needs_glass(species), "%s lives outdoors on the island" % species.id)
+			_check(GardenWords.facts(species).contains("Lagoon Isle"), "and the journal says so")
+		_check(species.wants_glass or not lagoon.needs_glass(species), "%s never needs glass" % species.id)
+	_check(not Place.find("seaside").climate.needs_glass(Species.find("meyer_lemon")), "lemons live outdoors by the sea")
+	_check(Place.find("seaside").climate.needs_glass(Species.find("cacao")), "but cacao does not")
+
+
+func _test_buying() -> void:
+	var market := Market.new()
+	var prairie := Place.find("prairie")
+	market.coins = prairie.cost - 1
+	_equal(market.trade("garden", "prairie", 1), "", "a garden has to be paid for")
+	market.coins = prairie.cost + 5
+	_check(market.trade("garden", "prairie", 1).contains("Prairie Rise"), "then the way is open")
+	_equal(market.coins, 5, "for its price")
+	market.coins = 100000
+	_equal(market.trade("garden", "prairie", 1), "", "nobody pays twice")
+	_equal(market.trade("garden", "moon", 1), "", "or for somewhere that is not there")
+	market.nights = 40
+	var copy := Market.from_dictionary(market.to_dictionary())
+	_check(copy.gardens.has("prairie") and copy.gardens.has(Place.HOME), "opened gardens are saved")
+	_equal(copy.nights, 40, "and so is the time neighbors count by")
+
+
+func _test_travel() -> void:
+	_remove_saves()
+	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.keep_garden_at(SAVE_PATH)
+	var bed := Session.garden.layout.beds()[0]
+	var slot := Garden.slots_of(Session.garden.layout.area_of(bed)).position
+	for tool: Garden.Tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL]:
+		Session.use_tool(tool, slot, "radish")
+	_equal(Session.garden.plants.size(), 1, "a radish grows at home")
+	Session.clock.day = 9
+	Session.clock.hour = 13.0
+	Session.suggest_trip("alpine")
+	_check(Session.trip.is_empty(), "nobody travels to a garden that is not open")
+	Session.garden.market.coins = 20000
+	Session.trade("garden", "alpine")
+	Session.trade("garden", "lagoon")
+	Session.suggest_trip("alpine")
+	Session._process(Session.TRIP_CURTAIN + 0.1)
+	var left := Session.garden.market.coins
+	_equal(Place.here.id, "alpine", "alone, one word is enough to travel")
+	_equal(Session.clock.day, Place.find("alpine").first_day, "a new garden begins in its own spring")
+	_check(Session.garden.plants.size() == 3 and Session.garden.layout.beds().size() == 1, "with one bed, and three young plants in it")
+	_equal(Session.weather.climate, Place.find("alpine").climate, "under its own sky")
+	_equal(Session.visits["hollow"]["plants"], 1, "the radish at home is not forgotten")
+	Session.garden.market.coins -= 100
+	Session.skip_hours(20.0)
+	Session.skip_hours(20.0)
+	var alpine_day := Session.clock.day
+	_equal(alpine_day, Place.find("alpine").first_day + 2, "days pass here")
+	Session.leave()
+	_equal(Place.here.id, Place.HOME, "leaving forgets where everyone was")
+
+	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.keep_garden_at(SAVE_PATH)
+	_equal(Place.here.id, "alpine", "a saved game opens where it was left")
+	_equal(Session.clock.day, alpine_day, "on the same day")
+	Session.suggest_trip(Place.HOME)
+	Session._process(Session.TRIP_CURTAIN + 0.1)
+	_equal(Place.here.id, Place.HOME, "and everyone can go home again")
+	_equal(Session.clock.day, 9, "where no time has passed")
+	_check(absf(Session.clock.hour - 13.0) < 0.1, "not even an hour, at %.2f" % Session.clock.hour)
+	_equal(Session.garden.plants.size(), 1, "and the radish is still there")
+	_equal(Session.garden.market.coins, left - 100, "with one purse for every garden")
+	_check(Session.garden.market.gardens.has("lagoon"), "and the way to the others open")
+	_equal(Session.visits["alpine"]["day"], alpine_day, "the mountain garden waits in its turn")
+	Session.leave()
+	_remove_saves()
+
+
+## Gardens saved before there were others open at Cottage Hollow.
+func _test_older_save() -> void:
+	var garden := Garden.new()
+	garden.current_day = 30
+	var raw := garden.to_dictionary()
+	raw["market"].erase("gardens")
+	raw["market"].erase("nights")
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	file.store_var({"version": 1, "day": 30, "hour": 9.0, "weather": 77, "garden": raw})
+	file.close()
+	var saved := GardenStore.open(SAVE_PATH)
+	_equal(saved.get("day"), 30, "an older save opens")
+	_equal(saved["place"].id, Place.HOME, "at Cottage Hollow")
+	_equal(saved["garden"].market.nights, 30, "and neighbors keep their sense of time")
+	_remove_saves()
+
+
+## With friends about, everyone has to say yes.
+func _test_agreeing() -> void:
+	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.roster[77] = GnomeProfile.create("Bram", 1, 1)
+	Session.garden.market.gardens["mossy"] = true
+	# Bram is not really connected, so only look at what the host decides.
+	Session.trip = {"to": "mossy", "by": 1, "agreed": {1: true}}
+	_check(Session.is_asked_along(77) and not Session.is_asked_along(1), "a friend is asked along")
+	Session.roster.erase(77)
+	Session.answer_trip(false)
+	_check(Session.trip.is_empty(), "anyone can call it off")
+	Session._process(Session.TRIP_CURTAIN + 0.1)
+	_equal(Place.here.id, Place.HOME, "and then nobody goes anywhere")
+	Session.leave()
+
+
+## Walks from the cottage to the round door, through both gates and on to the market, then
+## out to the edge of the map.
+func _test_walking(place: Place) -> void:
+	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Place.here = place
+	var world := World.new()
+	add_child(world)
+	world.enter()
+	var gnome := world.own_gnome()
+	gnome.set_physics_process(false)
+	var map := place.map()
+	var side := signf(map.cottage.y)
+	await _walk_to(gnome, Vector2(0.0, side * 14.3))
+	await _walk_to(gnome, map.tunnel_stand)
+	_check(map.is_at_tunnel(_feet(gnome)), "%s: the round door can be reached" % place.id)
+	await _walk_to(gnome, Vector2(0.0, side * 14.3))
+	for i in [2, 1, 0]:
+		await _walk_to(gnome, map.paths[0][i])
+	_check(_feet(gnome).distance_to(map.door) < 1.9, "%s: the front door can be reached" % place.id)
+	for i in [1, 2]:
+		await _walk_to(gnome, map.paths[0][i])
+	await _walk_to(gnome, Vector2(0.0, side * 14.3))
+	await _walk_to(gnome, Vector2.ZERO)
+	_check(_feet(gnome).length() < 0.5, "%s: the garden can be reached" % place.id)
+	await _walk_to(gnome, Vector2(0.0, side * -13.0))
+	for point in map.paths[2].slice(1):
+		await _walk_to(gnome, point)
+	_check(map.market_distance(_feet(gnome)) < 0.0, "%s: the market can be reached" % place.id)
+	if place.id in ["mossy", "lagoon"]:
+		var mark: Array = place.land["landmark"]
+		var at := MapData.point_of(mark)
+		var along := Vector2(sin(mark[2]), cos(mark[2])) if place.id == "mossy" else -at.normalized()
+		gnome.stand_at(map.on_ground(at + along * 4.6) + Vector3.UP * 0.3)
+		var far := at - along * (4.6 if place.id == "mossy" else 4.0)
+		await _walk_to(gnome, far)
+		_check(_feet(gnome).distance_to(far) < 0.6, "%s: gnomes can walk along the landmark, %.1f left" % [place.id, _feet(gnome).distance_to(far)])
+		_check(gnome.position.y > map.sea, "%s: with dry feet" % place.id)
+	for turn in 4:
+		gnome.stand_at(map.on_ground(Vector2.from_angle(TAU * turn / 4.0 + 0.4) * 21.0) + Vector3.UP * 0.3)
+		await _walk_to(gnome, Vector2.from_angle(TAU * turn / 4.0 + 0.4) * 80.0, 420)
+		var reach := _feet(gnome).length()
+		_check(reach < map.edge + MapData.PADDLING, "%s: the edge stops gnomes, at %.1f" % [place.id, reach])
+		_check(gnome.position.y > map.sea - 1.2 and gnome.position.y > -40.0, "%s: nobody falls off, at %.1f" % [place.id, gnome.position.y])
+	Session.leave()
+	world.queue_free()
+	await get_tree().process_frame
+
+
+func _feet(gnome: Gnome) -> Vector2:
+	return Vector2(gnome.position.x, gnome.position.z)
+
+
+func _walk_to(gnome: Gnome, target: Vector2, max_steps := 420) -> void:
+	for step in max_steps:
+		var offset := target - _feet(gnome)
+		if offset.length() < 0.25:
+			return
+		gnome.face(atan2(-offset.x, -offset.y))
+		gnome.walk(Vector2(0.0, -1.0), true, 1.0 / Engine.physics_ticks_per_second)
+		if step % 8 == 0:
+			await get_tree().physics_frame
+
+
+func _remove_saves() -> void:
+	for path: String in [SAVE_PATH, SAVE_PATH + ".old"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)

@@ -32,8 +32,9 @@ const TREES: Array[Array] = [
 ## Keys are the names of the shaders' global values.
 static func on(day: int) -> Dictionary:
 	var day_of_year := (day - 1) % GardenCalendar.DAYS_PER_YEAR + 1
-	var grass := _between(GRASS, day_of_year)
-	var trees := _between(TREES, day_of_year)
+	# Some gardens have seasons of their own.
+	var grass := _between(Place.here.land.get("grass", GRASS), day_of_year)
+	var trees := _between(Place.here.land.get("seasons", TREES), day_of_year)
 	return {
 		"meadow_dark": _mix(grass, 1), "meadow_light": _mix(grass, 2), "lawn_color": _mix(grass, 3),
 		"autumn": lerpf(trees[0][1], trees[1][1], trees[2]), "bare": lerpf(trees[0][2], trees[1][2], trees[2]),
@@ -42,7 +43,7 @@ static func on(day: int) -> Dictionary:
 
 
 ## The rows before and after a day, and how far between them it is.
-static func _between(rows: Array[Array], day_of_year: int) -> Array:
+static func _between(rows: Array, day_of_year: int) -> Array:
 	var next := 1
 	while next < rows.size() - 1 and rows[next][0] < day_of_year:
 		next += 1

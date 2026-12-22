@@ -19,7 +19,8 @@ func _ready() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("out="):
 			_folder = argument.trim_prefix("out=")
-		else:
+		elif not argument.begins_with("--"):
+			# The game itself reads the rest, such as --join=127.0.0.1.
 			steps.append(argument)
 	_main = MAIN_SCENE.instantiate()
 	add_child(_main)

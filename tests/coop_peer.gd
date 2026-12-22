@@ -75,7 +75,7 @@ func _run_player() -> void:
 		var slot: int = Session.roster[id]["coat"]
 		var gap := _world.gnome(id).position.distance_to(_corner(slot))
 		_check(gap < 0.4, "gnome %d stands where they walked, off by %.2f" % [slot, gap])
-	_check(_waves.size() == Session.MAX_PLAYERS, "everyone's wave arrives, saw %d" % _waves.size())
+	_check(await _wait_for(func() -> bool: return _waves.size() == Session.MAX_PLAYERS, 3.0), "everyone's wave arrives, saw %d" % _waves.size())
 	_check(Session.weather.garden_seed > 0, "the garden's weather arrives")
 	_check(absf(Session.clock.hour - 15.0) < 1.0, "clocks agree, at %.2f" % Session.clock.hour)
 
@@ -92,6 +92,7 @@ func _run_player() -> void:
 		Session.skip_hours(Session.today().ends - Session.clock.hour + 0.2)
 	_check(await _wait_for(func() -> bool: return Session.garden.soil[Vector2i(11, 4)]["moisture"] > 0.6, 5.0),
 		"rain waters the bed for everyone, at %.2f" % Session.garden.soil[Vector2i(11, 4)]["moisture"])
+	await _go_travelling(own)
 	if _role == "host":
 		_check(await _wait_for(func() -> bool: return Session.roster.size() == 1, 10.0), "leaving guests are noticed")
 		await get_tree().process_frame
@@ -155,7 +156,7 @@ func _go_to_market(own: Gnome) -> void:
 	var before := Session.garden.market.coins
 	_check(before == 1000 - 4 * PieceKind.find("raised_bed").cost_for(4), "everyone sees the same purse, at %d" % before)
 	if _slot == 2:
-		own.position = MapData.shared().on_ground(MapData.STALLS["bramble"]) + Vector3.UP * 0.1
+		own.position = Place.here.map().on_ground(Place.here.map().stalls["bramble"]) + Vector3.UP * 0.1
 	await _seconds(0.7)
 	if _slot in [1, 2]:
 		Session.trade("sell", "radish", 4)
@@ -164,6 +165,47 @@ func _go_to_market(own: Gnome) -> void:
 	await _seconds(0.7)
 	_check(Session.garden.market.count_of("radish") == 6, "and nobody sells from across the garden")
 	_check(Session.garden.market.coins > before, "the coins go in the shared purse")
+
+
+## Everyone goes to another garden and home again. One guest asks, and all have to agree.
+func _go_travelling(own: Gnome) -> void:
+	if _role == "host":
+		Session.garden.market.coins = 5000
+		Session.trade("garden", "seaside")
+	_check(await _wait_for(func() -> bool: return Session.garden.market.gardens.has("seaside"), 4.0), "everyone sees the new way open")
+	var plants := Session.garden.plants.size()
+	var day := Session.clock.day
+	if _slot == 1:
+		# From the lawn, so the host should ignore it.
+		Session.suggest_trip("seaside")
+	await _seconds(0.5)
+	_check(Session.trip.is_empty(), "nobody sets out from across the garden")
+	if _slot == 1:
+		own.stand_at(_at_tunnel())
+		await _seconds(0.7)
+		Session.suggest_trip("seaside")
+	_check(await _wait_for(func() -> bool: return Session.trip.get("to") == "seaside", 5.0), "everyone is asked along")
+	await _seconds(0.4)
+	_check(Place.here.id == Place.HOME, "and nobody leaves before all agree")
+	if _slot != 1:
+		Session.answer_trip(true)
+	_check(await _wait_for(func() -> bool: return Place.here.id == "seaside", 8.0), "then everyone travels together")
+	_check(Session.garden.plants.size() == 3 and Session.clock.day == 1, "to a garden with a date of its own")
+	_check(Session.visits.get("hollow", {}).get("plants") == plants, "while the first one waits")
+	_check(await _wait_for(func() -> bool: return Vector2(own.position.x, own.position.z).distance_to(Place.here.map().tunnel_stand) < 3.0, 4.0), "everyone steps out of the round door")
+	await _seconds(0.7)
+	if _role == "host":
+		Session.suggest_trip(Place.HOME)
+		await _seconds(0.3)
+		# The host need not wait for the others.
+		Session.answer_trip(true)
+	_check(await _wait_for(func() -> bool: return Place.here.id == Place.HOME, 8.0), "the host can bring everyone home")
+	_check(Session.garden.plants.size() == plants and Session.clock.day == day, "where nothing has changed")
+	await _seconds(0.5)
+
+
+func _at_tunnel() -> Vector3:
+	return Place.here.map().on_ground(Place.here.map().tunnel_stand) + Vector3.UP * 0.1
 
 
 ## Arrives once the garden is full and expects a friendly refusal.

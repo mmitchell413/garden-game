@@ -14,6 +14,9 @@ var _checks := 0
 
 
 func _ready() -> void:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("garden="):
+			Place.here = Place.find(argument.trim_prefix("garden="))
 	if "weather" in OS.get_cmdline_user_args():
 		_test_real_weather()
 		_finish()
@@ -89,19 +92,19 @@ func _pass_nights(garden: Garden, day: int, nights: int) -> int:
 ## Plants every species on the first day that suits it, tends it well through years of usual
 ## weather, and checks that it crops when the forecast says, and yearly ones again after that.
 func _test_every_plant() -> void:
-	_check(Climate.daytime_high(1) < Climate.daytime_high(28), "spring warms up")
-	_check(Climate.daytime_high(45) > 80.0, "summer is hot")
-	_check(Climate.daytime_high(100) < 50.0, "winter is cold")
+	_check(Climate.here().daytime_high(1) < Climate.here().daytime_high(28), "spring warms up")
+	_check(Climate.here().daytime_high(45) > 80.0, "summer is hot")
+	_check(Climate.here().daytime_high(100) < 50.0, "winter is cold")
 	for species in Species.all():
 		var garden := _prepared_garden()
 		var spot := BED
 		if species.is_pond_plant():
 			garden.build("pond", Vector2i(0, 8), Vector2i(3, 10))
 			spot = Vector2i(0, 16)
-		if species.wants_glass:
+		if Climate.here().needs_glass(species):
 			garden.build("glasshouse", Garden.square_of(spot), Garden.square_of(spot))
 		var day := 1
-		while not species.wants_glass and not GardenWords.is_good_to_plant(species, day) and not (species.is_pond_plant() and species.warmth_score(Climate.daytime_high(day)) > 0.5):
+		while not Climate.here().needs_glass(species) and not GardenWords.is_good_to_plant(species, day) and not (species.is_pond_plant() and species.warmth_score(Climate.here().daytime_high(day)) > 0.5):
 			day += 1
 			if day > GardenCalendar.DAYS_PER_YEAR:
 				break
@@ -274,17 +277,22 @@ func _test_words() -> void:
 	_equal(Species.find("potato").starts_text(4), "4 potato tubers", "seed potatoes")
 
 
-## Grows every outdoor plant through real weather, watered and fed but never covered.
+## Grows every outdoor plant through real weather, watered and fed but never covered. Add
+## garden=ID to try another garden than Cottage Hollow.
 func _test_real_weather() -> void:
 	for species in Species.all():
-		if species.wants_glass or species.is_pond_plant():
+		if Climate.here().needs_glass(species) or species.is_pond_plant():
 			continue
 		for weather_seed: int in [11, 42]:
 			var weather := Weather.new(weather_seed)
 			var garden := _prepared_garden()
-			var day := 1
-			while not GardenWords.is_good_to_plant(species, day):
+			var day := Place.here.first_day
+			while not GardenWords.is_good_to_plant(species, day) and day < GardenCalendar.DAYS_PER_YEAR:
 				day += 1
+			if day == GardenCalendar.DAYS_PER_YEAR:
+				print("%s has no good day here" % species.id)
+				_check(Place.here.id != Place.HOME, "%s can be planted at home" % species.id)
+				break
 			garden.current_day = day
 			garden.use(Garden.Tool.TROWEL, BED, species.id)
 			_support(garden, species)

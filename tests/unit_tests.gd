@@ -81,13 +81,13 @@ func _test_pose_sanitizing() -> void:
 
 
 func _test_land() -> void:
-	var map := MapData.shared()
+	var map := Place.here.map()
 	for corner: Vector2 in [Vector2.ZERO, MapData.GARDEN_HALF, -MapData.GARDEN_HALF]:
 		_equal(map.height_at(corner.x, corner.y), 0.0, "garden is flat at %s" % corner)
-	_check(map.height_at(MapData.POND.x, MapData.POND.y) < MapData.WATER_LEVEL, "the pond holds water")
-	_check(MapData.path_distance(Vector2(-10.0, -15.0)) < 0.01, "the path passes the cottage")
-	_check(MapData.path_distance(Vector2.ZERO) > 5.0, "no path crosses the garden")
-	_equal(MapData.new().heights, map.heights, "every build makes the same land")
+	_check(map.height_at(map.pond.x, map.pond.y) < MapData.WATER_LEVEL, "the pond holds water")
+	_check(map.path_distance(Vector2(-10.0, -15.0)) < 0.01, "the path passes the cottage")
+	_check(map.path_distance(Vector2.ZERO) > 5.0, "no path crosses the garden")
+	_equal(MapData.new(Place.here.land).heights, map.heights, "every build makes the same land")
 
 
 func _test_sky() -> void:

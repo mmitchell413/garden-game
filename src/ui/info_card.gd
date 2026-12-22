@@ -53,7 +53,7 @@ func show_soil(garden: Garden, slot: Vector2i, day: int) -> void:
 	_mark.visible = false
 	var bed := garden.layout.kind_of(garden.layout.bed_at(Garden.square_of(slot)))
 	_title.text = bed.label() if bed.is_pond else GardenWords.GROUND_NAMES[square["ground"]]
-	var warmth := bed.felt_high(Climate.soil(day))
+	var warmth := bed.felt_high(Climate.here().soil(day))
 	var cover := garden.layout.piece_at(PieceKind.Layer.COVER, place)
 	if cover:
 		warmth = garden.layout.kind_of(cover).felt_high(warmth)

@@ -5,6 +5,7 @@ extends Node3D
 
 signal picked_tool
 signal talked(neighbor: String)
+signal reached_tunnel
 
 const REPEAT_SECONDS := 0.28
 const HOLD_SECONDS := 0.9
@@ -20,6 +21,7 @@ var offer := {}
 ## 0 to 1 while a hold action is under way.
 var hold_progress := 0.0
 var is_at_door := false
+var is_at_tunnel := false
 ## The neighbor close enough to talk to, or "".
 var neighbor := ""
 ## True while the calendar, journal or a stall covers the view, so nothing is worked unseen.
@@ -92,6 +94,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			Session.set_in_bed(true)
 		elif neighbor != "":
 			talked.emit(neighbor)
+		elif is_at_tunnel:
+			reached_tunnel.emit()
 		return
 	if Session.is_in_bed(_gnome.peer_id):
 		return
@@ -132,8 +136,8 @@ func _next_packet() -> void:
 
 ## Turns to talk, with the neighbor to the left of the view and room for words on the right.
 func face_neighbor(id: String) -> void:
-	var stand := MapData.STALLS[id]
-	var toward := stand + (stand - MapData.MARKET).normalized() * MapData.TO_NEIGHBOR - Vector2(_gnome.position.x, _gnome.position.z)
+	var stand := Place.here.map().stalls[id]
+	var toward := stand + (stand - Place.here.map().market).normalized() * MapData.TO_NEIGHBOR - Vector2(_gnome.position.x, _gnome.position.z)
 	_gnome.face(atan2(-toward.x, -toward.y) - ASIDE)
 	_gnome.pitch = 0.02
 
@@ -154,11 +158,18 @@ func _process(delta: float) -> void:
 	_move_hand(delta)
 
 
+## Whether the gnome looks roughly towards a place, so words about it stay out of other views.
+func _is_facing(point: Vector2) -> bool:
+	var ahead := Vector2(-global_basis.z.x, -global_basis.z.z).normalized()
+	return ahead.dot((point - Vector2(_gnome.position.x, _gnome.position.z)).normalized()) > 0.3
+
+
 func _look() -> void:
 	var is_playing := not is_reading and not is_building and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
 	var feet := Vector2(_gnome.position.x, _gnome.position.z)
-	is_at_door = feet.distance_to(MapData.COTTAGE_DOOR) < 1.9
-	neighbor = MapData.neighbor_near(feet) if is_playing else ""
+	is_at_door = feet.distance_to(Place.here.map().door) < 1.9
+	neighbor = Place.here.map().neighbor_near(feet) if is_playing else ""
+	is_at_tunnel = is_playing and Place.here.map().is_at_tunnel(feet) and _is_facing(Place.here.map().tunnel)
 	target = _beds.look_at_soil(global_position, -global_basis.z) if is_playing else {}
 	offer = Session.garden.offer(tool, target["slot"], seed_species().id, Session.today()) if not target.is_empty() else {}
 	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):

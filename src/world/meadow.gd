@@ -14,10 +14,12 @@ const FLOWER_COLORS: Array[Color] = [
 ]
 
 var _grass_material := ShaderMaterial.new()
+var _map: MapData
 var _patches: Array[MultiMeshInstance3D] = []
 
 
 func build(map: MapData) -> void:
+	_map = map
 	_grass_material.shader = GRASS_SHADER
 	_grass_material.set_shader_parameter("fade_distance", DRAW_DISTANCE)
 	var tuft := _make_tuft()
@@ -29,10 +31,10 @@ func build(map: MapData) -> void:
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var steps := ceili(MapData.EDGE_RADIUS * 2.0 / PATCH)
+	var steps := ceili(_map.edge * 2.0 / PATCH)
 	for iz in steps:
 		for ix in steps:
-			var corner := Vector2(ix, iz) * PATCH - Vector2.ONE * MapData.EDGE_RADIUS
+			var corner := Vector2(ix, iz) * PATCH - Vector2.ONE * _map.edge
 			_add_grass(map, corner, tuft, rng)
 			_add_flowers(map, corner, flower, rng)
 	set_density(Settings.grass_density)
@@ -66,9 +68,9 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, rng: RandomNumberGene
 			continue
 		if not _can_grow(point, 1.05):
 			continue
-		var height := rng.randf_range(0.10, 0.17) if is_lawn else rng.randf_range(0.26, 0.55)
+		var height := rng.randf_range(0.10, 0.17) if is_lawn else rng.randf_range(0.26, 0.55) * float(_map.land.get("meadow_height", 1.0))
 		# Grass thins out and shortens beside paths, water and the cottage.
-		height *= clampf((MapData.path_distance(point) - 0.8) * 0.55, 0.3, 1.0)
+		height *= clampf((_map.path_distance(point) - 0.8) * 0.55, 0.3, 1.0)
 		var spread := rng.randf_range(0.8, 1.25)
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(spread, height, spread))
 		transforms.append(Transform3D(basis, map.on_ground(point) - Vector3(0.0, 0.02, 0.0)))
@@ -99,10 +101,12 @@ func _add_flowers(map: MapData, corner: Vector2, mesh: Mesh, rng: RandomNumberGe
 
 
 func _can_grow(point: Vector2, path_gap: float) -> bool:
-	return (point.length() < MapData.EDGE_RADIUS
-		and MapData.path_distance(point) > path_gap
-		and MapData.pond_distance(point) > 0.9
-		and point.distance_to(MapData.COTTAGE) > MapData.COTTAGE_RADIUS - 0.4)
+	return (point.length() < _map.edge
+		and _map.path_distance(point) > path_gap
+		and _map.is_dry(point)
+		and point.distance_to(_map.tunnel) > 2.2
+		and _map.pond_distance(point) > 0.9
+		and point.distance_to(_map.cottage) > MapData.COTTAGE_RADIUS - 0.4)
 
 
 func _add_patch(mesh: Mesh, transforms: Array[Transform3D], extras: Array[Color]) -> MultiMeshInstance3D:

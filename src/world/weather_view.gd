@@ -55,6 +55,7 @@ func _ready() -> void:
 ## Skips the easing, for a new morning or a newly opened garden.
 func snap() -> void:
 	_is_fresh = true
+	_shown_day = 0
 
 
 func show_weather(weather: Weather, day: int, hour: float, delta: float) -> void:

@@ -22,13 +22,20 @@ signal tool_used(id: int, tool: Garden.Tool, slot: Vector2i)
 signal told(text: String)
 signal sleepers_changed
 signal permissions_changed
+## Someone suggested a trip to another garden, someone answered, or it was called off.
+signal trip_changed
+## Everyone agreed. The garden changes TRIP_CURTAIN seconds later.
+signal setting_out(place: Place)
+## The group is somewhere else, and "garden", "weather" and "clock" belong to that place.
+signal place_changed
+signal arrived(place: Place)
 
 enum Mode { NONE, SOLO, HOST, GUEST }
 
 const MAX_PLAYERS := 4
 const DEFAULT_PORT := 24560
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 6
+const PROTOCOL := 7
 const HOST_ID := 1
 const JOIN_TIMEOUT := 8.0
 const CLOCK_SYNC_INTERVAL := 1.0
@@ -45,6 +52,10 @@ const TOOL_INTERVAL_MSEC := 100
 const BUILD_REACH := 40.0
 ## Rain soaks in by steps of at least this much moisture, to keep messages few.
 const RAIN_STEP := 0.05
+## A suggestion to travel is dropped when someone has not answered by then.
+const TRIP_PATIENCE := 60.0
+## Time for everyone's curtain to close before the garden changes.
+const TRIP_CURTAIN := 1.2
 const NO_ANSWER := "No answer. Check the address, and that your friend is hosting on the same network."
 
 var mode := Mode.NONE
@@ -61,6 +72,11 @@ var guests_may_build := true
 var guests_may_trade := true
 ## Time waits while a gnome who is alone stands talking at a stall.
 var is_talking := false
+## The other gardens the group has been to, each with "day", "plants" and "ready". They wait
+## exactly as they were left.
+var visits: Dictionary[String, Dictionary] = {}
+## The trip being talked over: "to", "by" and "agreed" (player -> true). Empty when there is none.
+var trip := {}
 
 var _join_time_left := 0.0
 var _clock_sync_left := 0.0
@@ -70,6 +86,10 @@ var _autosave_left := AUTOSAVE_SECONDS
 ## Host only: where each guest was last seen, and when they last used a tool.
 var _places: Dictionary[int, Vector3] = {}
 var _last_use: Dictionary[int, int] = {}
+## Host only: place id -> the "garden", "day", "hour" and "weather" left there.
+var _others: Dictionary[String, Dictionary] = {}
+var _trip_left := 0.0
+var _curtain_left := 0.0
 
 
 func _ready() -> void:
@@ -92,6 +112,15 @@ func _process(delta: float) -> void:
 		# Guests keep time between updates but wait for the host to start a new day.
 		clock.hour = minf(clock.hour + delta * DayClock.HOURS_PER_SECOND, DayClock.DAY_END_HOUR)
 		return
+	if _curtain_left > 0.0:
+		_curtain_left -= delta
+		if _curtain_left <= 0.0:
+			_travel()
+		return
+	if _trip_left > 0.0:
+		_trip_left -= delta
+		if _trip_left <= 0.0:
+			_call_off_trip("Not everyone was ready to travel, so you stay for now.")
 	if mode == Mode.SOLO and is_talking:
 		return
 	if clock.advance(delta):
@@ -205,25 +234,52 @@ func keep_garden_at(path: String) -> bool:
 		if was_unreadable:
 			GardenStore.set_aside(path)
 		return not was_unreadable
-	garden = saved["garden"]
-	# Whoever planted or built these, they are the host's to look after now.
-	for id in garden.layout.pieces:
-		garden.layout.pieces[id]["by"] = HOST_ID
-	for id in garden.plants:
-		garden.plants[id]["by"] = HOST_ID
-	clock.day = saved["day"]
-	garden.current_day = clock.day
-	clock.hour = saved["hour"]
-	weather = saved["weather"]
-	garden_replaced.emit()
+	show_saved(saved)
 	return true
+
+
+## Goes to the garden that was saved, as GardenStore.open returns it.
+func show_saved(saved: Dictionary) -> void:
+	_others.assign(saved["others"])
+	for left: Dictionary in _others.values() + [saved]:
+		var kept: Garden = left["garden"]
+		# Whoever planted or built these, they are the host's to look after now.
+		for id in kept.layout.pieces:
+			kept.layout.pieces[id]["by"] = HOST_ID
+		for id in kept.plants:
+			kept.plants[id]["by"] = HOST_ID
+		kept.current_day = left["day"]
+	_stand_in(saved["place"], saved)
+	_sum_up_others()
+	garden_replaced.emit()
+
+
+## Makes this the garden everyone is in.
+func _stand_in(place: Place, left: Dictionary) -> void:
+	garden = left["garden"]
+	weather = left["weather"]
+	clock.day = left["day"]
+	clock.hour = left["hour"]
+	if place != Place.here:
+		Place.here = place
+		place_changed.emit()
+
+
+func _sum_up_others() -> void:
+	visits.clear()
+	garden.growing_elsewhere.clear()
+	for id in _others:
+		var left: Garden = _others[id]["garden"]
+		var ready := left.plants.keys().filter(func(plant: int) -> bool: return left.is_ready(plant))
+		visits[id] = {"day": _others[id]["day"], "plants": left.plants.size(), "ready": ready.size()}
+		garden.growing_elsewhere.append_array(left.nearly_ready())
 
 
 func save_garden() -> void:
 	_autosave_left = AUTOSAVE_SECONDS
 	if _save_path == "" or not is_host():
 		return
-	var error := GardenStore.save(_save_path, garden, clock, weather)
+	var error := GardenStore.save(_save_path, garden, clock, weather, Place.here, _others)
 	if error != OK:
 		push_warning("Could not save the garden: %s" % error_string(error))
 		told.emit("The garden could not be saved. Is the disk full?")
@@ -295,6 +351,26 @@ func take_back(piece: int) -> void:
 		_request_take_back.rpc_id(HOST_ID, piece)
 
 
+## Suggests that everyone goes to another garden. Alone, that is all it takes.
+func suggest_trip(to: String) -> void:
+	if is_host():
+		_apply_suggestion(own_id(), to)
+	elif mode == Mode.GUEST:
+		_request_trip.rpc_id(HOST_ID, to)
+
+
+func answer_trip(is_yes: bool) -> void:
+	if is_host():
+		_apply_answer(own_id(), is_yes)
+	elif mode == Mode.GUEST:
+		_request_answer.rpc_id(HOST_ID, is_yes)
+
+
+## Whether someone is waiting to hear if this player will come along.
+func is_asked_along(id: int) -> bool:
+	return not trip.is_empty() and not trip["agreed"].has(id)
+
+
 func set_in_bed(in_bed: bool) -> void:
 	if is_host():
 		_put_to_bed(own_id(), in_bed)
@@ -329,6 +405,14 @@ func _reset() -> void:
 	save_garden()
 	_save_path = ""
 	is_talking = false
+	_others.clear()
+	visits.clear()
+	trip = {}
+	_trip_left = 0.0
+	_curtain_left = 0.0
+	if Place.here.id != Place.HOME:
+		Place.here = Place.find(Place.HOME)
+		place_changed.emit()
 	garden = Garden.new()
 	weather = Weather.new()
 	sleepers.clear()
@@ -468,6 +552,89 @@ func _share_sleepers() -> void:
 		_sync_sleepers.rpc_id(id, sleepers)
 
 
+func _apply_suggestion(id: int, to: String) -> void:
+	if not garden.market.gardens.has(to) or to == Place.here.id or sleepers.has(id) or _curtain_left > 0.0:
+		return
+	# Asking for the same place is just a yes.
+	if trip.get("to") == to:
+		_apply_answer(id, true)
+		return
+	trip = {"to": to, "by": id, "agreed": {id: true}}
+	_trip_left = TRIP_PATIENCE
+	_share_trip()
+
+
+func _apply_answer(id: int, is_yes: bool) -> void:
+	if trip.is_empty() or _curtain_left > 0.0:
+		return
+	if not is_yes:
+		_call_off_trip("%s would rather stay a little longer." % roster[id]["name"])
+		return
+	# The host need not wait for someone who has stepped away.
+	if id == HOST_ID and trip["agreed"].has(id):
+		_set_out()
+		return
+	trip["agreed"][id] = true
+	_share_trip()
+
+
+func _call_off_trip(why: String) -> void:
+	trip = {}
+	_trip_left = 0.0
+	_share_trip()
+	for id in roster:
+		_say_to(id, why)
+
+
+func _share_trip() -> void:
+	if not trip.is_empty() and trip["agreed"].size() >= roster.size():
+		_set_out()
+		return
+	trip_changed.emit()
+	for id in _guest_ids():
+		_sync_trip.rpc_id(id, trip)
+
+
+func _set_out() -> void:
+	_trip_left = 0.0
+	_curtain_left = TRIP_CURTAIN
+	setting_out.emit(Place.find(trip["to"]))
+	for id in _guest_ids():
+		_see_off.rpc_id(id, trip["to"])
+
+
+## Leaves this garden as it is and picks up the other where it was left.
+func _travel() -> void:
+	var to := Place.find(trip["to"])
+	var market := garden.market
+	_others[Place.here.id] = {"garden": garden, "day": clock.day, "hour": clock.hour, "weather": weather}
+	var left: Dictionary = _others.get(to.id, {})
+	if left.is_empty():
+		left = {"garden": Garden.new(), "day": to.first_day, "hour": DayClock.new().hour, "weather": Weather.new(Weather.new_seed(), to.climate)}
+		if to.welcome != "":
+			left["garden"].welcome(Species.find(to.welcome))
+	_others.erase(to.id)
+	# One purse, basket and seed box come along everywhere.
+	left["garden"].market = market
+	left["garden"].current_day = left["day"]
+	_stand_in(to, left)
+	_sum_up_others()
+	_places.clear()
+	for id in _guest_ids():
+		_arrive.rpc_id(id, to.id, clock.day, clock.hour, garden.to_dictionary(), weather.garden_seed, visits)
+	save_garden()
+	_settle_in()
+
+
+func _settle_in() -> void:
+	trip = {}
+	sleepers.clear()
+	trip_changed.emit()
+	garden_replaced.emit()
+	sleepers_changed.emit()
+	arrived.emit(Place.here)
+
+
 func _send_clock() -> void:
 	_clock_sync_left = CLOCK_SYNC_INTERVAL
 	for id in _guest_ids():
@@ -505,9 +672,16 @@ func _on_peer_disconnected(id: int) -> void:
 	_places.erase(id)
 	_last_use.erase(id)
 	sleepers.erase(id)
+	if not trip.is_empty():
+		trip["agreed"].erase(id)
 	roster_changed.emit()
 	for guest in _guest_ids():
 		_sync_roster.rpc_id(guest, roster)
+	if not trip.is_empty() and _curtain_left <= 0.0:
+		if trip["agreed"].is_empty():
+			_call_off_trip("The trip is off, so you stay for now.")
+		else:
+			_share_trip()
 	# The last one awake may have been the one who left.
 	_share_sleepers()
 
@@ -526,7 +700,7 @@ func _request_entry(protocol: int, profile: Dictionary) -> void:
 		_refuse_entry.rpc_id(id, "That garden already has four gnomes.")
 		return
 	roster[id] = _with_free_hat(GnomeProfile.sanitize(profile))
-	_welcome.rpc_id(id, roster, clock.day, clock.hour, garden.to_dictionary(), sleepers, weather.garden_seed, guests_may_build, guests_may_trade)
+	_welcome.rpc_id(id, roster, clock.day, clock.hour, garden.to_dictionary(), sleepers, weather.garden_seed, guests_may_build, guests_may_trade, Place.here.id, visits, trip)
 	for guest in _guest_ids():
 		if guest != id:
 			_sync_roster.rpc_id(guest, roster)
@@ -603,11 +777,36 @@ func _request_take_back(piece: int) -> void:
 func _request_trade(deal: String, what: String, count: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	var dealer := Market.dealer(deal, what)
-	if mode != Mode.HOST or not _places.has(id) or not MapData.STALLS.has(dealer) or _is_hurrying(id):
+	if mode != Mode.HOST or not _places.has(id) or _is_hurrying(id):
 		return
-	var at := Vector2(_places[id].x, _places[id].z)
-	if at.distance_to(MapData.STALLS[dealer]) < MapData.TALK_DISTANCE + REACH_ALLOWANCE:
+	var map := Place.here.map()
+	if deal == "garden":
+		if _is_at_tunnel(id):
+			_apply_trade(id, deal, what, count)
+	elif map.stalls.has(dealer) and _flat(id).distance_to(map.stalls[dealer]) < MapData.TALK_DISTANCE + REACH_ALLOWANCE:
 		_apply_trade(id, deal, what, count)
+
+
+func _flat(id: int) -> Vector2:
+	return Vector2(_places[id].x, _places[id].z)
+
+
+func _is_at_tunnel(id: int) -> bool:
+	return _places.has(id) and _flat(id).distance_to(Place.here.map().tunnel_stand) < MapData.TALK_DISTANCE + REACH_ALLOWANCE
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_trip(to: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and roster.has(id) and _is_at_tunnel(id):
+		_apply_suggestion(id, to)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_answer(is_yes: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and roster.has(id):
+		_apply_answer(id, is_yes)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -620,21 +819,20 @@ func _request_bed(in_bed: bool) -> void:
 # --- Host to guests --------------------------------------------------------------------
 
 @rpc("authority", "call_remote", "reliable")
-func _welcome(players: Dictionary, day: int, hour: float, raw_garden: Dictionary, in_bed: Dictionary, weather_seed: int, may_guests_build: bool, may_guests_trade: bool) -> void:
+func _welcome(players: Dictionary, day: int, hour: float, raw_garden: Dictionary, in_bed: Dictionary, weather_seed: int, may_guests_build: bool, may_guests_trade: bool, place_id: String, other_gardens: Dictionary, trip_now: Dictionary) -> void:
 	var received := Garden.from_dictionary(raw_garden)
-	if received == null:
+	if received == null or Place.find(place_id) == null:
 		_fail_join("The garden did not arrive in one piece. Please try again.")
 		return
-	garden = received
-	weather = Weather.new(weather_seed)
+	_stand_in(Place.find(place_id), {"garden": received, "day": day, "hour": hour, "weather": Weather.new(weather_seed, Place.find(place_id).climate)})
+	visits.assign(other_gardens)
+	trip = trip_now
 	guests_may_build = may_guests_build
 	guests_may_trade = may_guests_trade
 	sleepers.assign(in_bed)
 	_join_time_left = 0.0
 	mode = Mode.GUEST
 	roster.assign(players)
-	clock.day = day
-	clock.hour = hour
 	joined.emit()
 
 
@@ -674,6 +872,30 @@ func _begin_day(day: int, hour: float, raw_garden: Dictionary, notes: Array) -> 
 	var lines: Array[String] = []
 	lines.assign(notes)
 	day_started.emit(day, lines)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _sync_trip(trip_now: Dictionary) -> void:
+	if mode == Mode.GUEST:
+		trip = trip_now
+		trip_changed.emit()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _see_off(to: String) -> void:
+	if mode == Mode.GUEST and Place.find(to):
+		setting_out.emit(Place.find(to))
+
+
+@rpc("authority", "call_remote", "reliable")
+func _arrive(place_id: String, day: int, hour: float, raw_garden: Dictionary, weather_seed: int, other_gardens: Dictionary) -> void:
+	var received := Garden.from_dictionary(raw_garden)
+	var place := Place.find(place_id)
+	if mode != Mode.GUEST or received == null or place == null:
+		return
+	_stand_in(place, {"garden": received, "day": day, "hour": hour, "weather": Weather.new(weather_seed, place.climate)})
+	visits.assign(other_gardens)
+	_settle_in()
 
 
 @rpc("authority", "call_remote", "reliable")

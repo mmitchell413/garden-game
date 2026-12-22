@@ -36,12 +36,8 @@ var _ghost: Node3D
 var _ghost_look := ""
 
 
-func build(ground: Ground, meadow: Meadow) -> void:
-	_ground = ground
-	_meadow = meadow
+func build() -> void:
 	_built_texture = ImageTexture.create_from_image(_built)
-	_ground.set_built(_built_texture)
-	_meadow.set_built(_built_texture)
 	_add_flat(_grid, GRID_SHADER)
 	_grid.position.y = 0.2
 	_grid.scale = Vector3(MapData.GRID_HALF.x * 2.0, 1.0, MapData.GRID_HALF.y * 2.0)
@@ -52,6 +48,12 @@ func build(ground: Ground, meadow: Meadow) -> void:
 	Session.garden_replaced.connect(refresh)
 	Session.garden_changed.connect(_on_garden_changed)
 	refresh()
+
+
+## Hands the picture of the paths to the ground and grass of the garden everyone is in.
+func lay_on(ground: Ground, meadow: Meadow) -> void:
+	ground.set_built(_built_texture)
+	meadow.set_built(_built_texture)
 
 
 func refresh() -> void:

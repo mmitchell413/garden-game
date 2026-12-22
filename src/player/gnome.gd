@@ -17,6 +17,8 @@ const IDLE_POSE_SECONDS := 1.0
 const TELEPORT_DISTANCE := 6.0
 const WORLD_LAYER := 1
 ## Anything in this group sends a gnome who lands on it back into the air.
+## How far the camera sees: the sea and the mountains are a long way off.
+const SIGHT := 520.0
 const BOUNCY := &"bouncy"
 const BOUNCE_SPEED := 6.4
 
@@ -66,7 +68,7 @@ func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
 		_camera = Camera3D.new()
 		_camera.position.y = EYE_HEIGHT
 		_camera.near = 0.05
-		_camera.far = 220.0
+		_camera.far = SIGHT
 		_camera.fov = Settings.field_of_view
 		add_child(_camera)
 		_camera.make_current()
@@ -96,6 +98,14 @@ func take_tools(beds: GardenView, built: BuildView, profile: Dictionary) -> void
 
 func swing_tool() -> void:
 	_model.swing_tool()
+
+
+## Goes there at once, as after a journey.
+func stand_at(at: Vector3) -> void:
+	position = at
+	velocity = Vector3.ZERO
+	pitch = 0.0
+	_target_position = at
 
 
 func face(yaw: float) -> void:

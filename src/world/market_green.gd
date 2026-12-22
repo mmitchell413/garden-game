@@ -33,10 +33,10 @@ func build(map: MapData) -> void:
 	_map = map
 	_glass = Paint.toon(Color("f7dc9a")).duplicate()
 	_glass.set_shader_parameter("glow", Palette.BUTTER)
-	for id in MapData.STALLS:
+	for id in _map.stalls:
 		_add_stall(Neighbor.find(id))
 	_add_middle()
-	_add_signpost(Vector2(-3.4, 14.6))
+	_add_signpost(MapData.point_of(map.land["market_sign"]))
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
 		if patch.has("market"):
 			refresh())
@@ -78,8 +78,8 @@ func greet(gnomes: Array[Vector3], delta: float) -> void:
 
 ## A stall faces -Z, towards the middle of the green.
 func _add_stall(neighbor: Neighbor) -> void:
-	var stand := MapData.STALLS[neighbor.id]
-	var outward := (stand - MapData.MARKET).normalized()
+	var stand := _map.stalls[neighbor.id]
+	var outward := (stand - _map.market).normalized()
 	var stall := StaticBody3D.new()
 	stall.position = _map.on_ground(stand + outward * TO_COUNTER)
 	stall.rotation.y = atan2(outward.x, outward.y)
@@ -244,7 +244,7 @@ func _add_instruments(stall: Node3D) -> void:
 ## A stump table to gather round.
 func _add_middle() -> void:
 	var stump := StaticBody3D.new()
-	stump.position = _map.on_ground(MapData.MARKET + Vector2(0.4, 0.0))
+	stump.position = _map.on_ground(_map.market + Vector2(0.4, 0.0))
 	add_child(stump)
 	var shape := CollisionShape3D.new()
 	var cylinder := CylinderShape3D.new()
@@ -265,10 +265,12 @@ func _add_signpost(spot: Vector2) -> void:
 	var post := StaticBody3D.new()
 	post.position = _map.on_ground(spot)
 	# Read by gnomes leaving the garden, and pointing along the path.
-	post.rotation.y = PI
+	var toward := _map.market - spot
+	post.rotation.y = 0.0 if toward.y > 0.0 else PI
+	var side := signf(toward.x * toward.y)
 	add_child(post)
 	Paint.part(post, Paint.tube(0.07, 0.06, 1.5, 8), DARK_WOOD, Vector3(0.0, 0.7, 0.05))
-	var board := Vector3(0.1, 1.2, -0.04)
+	var board := Vector3(-0.1 * side, 1.2, -0.04)
 	Paint.part(post, Paint.box(Vector3(1.1, 0.4, 0.08)), WOOD, board)
-	Paint.part(post, Paint.tube(0.2, 0.0, 0.26, 4), WOOD, board + Vector3(-0.0, 0.0, 0.0) + Vector3(-0.66, 0.0, 0.0), Vector3(0.0, 0.0, 90.0), Vector3(1.0, 1.0, 0.28))
+	Paint.part(post, Paint.tube(0.2, 0.0, 0.26, 4), WOOD, board + Vector3(0.66 * side, 0.0, 0.0), Vector3(0.0, 0.0, -90.0 * side), Vector3(1.0, 1.0, 0.28))
 	_write(post, "Market", board + Vector3(0.0, 0.0, -0.05), 180.0, 0.003)

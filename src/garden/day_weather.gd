@@ -22,6 +22,7 @@ const HARD_FROST := 28.0
 const RAMP := 0.4
 
 var day := 1
+var climate := Climate.here()
 var kind := Kind.SUN
 var high := 65.0
 ## The coldest moment of the coming night.
@@ -35,8 +36,8 @@ var ends := 0.0
 static func usual(for_day: int) -> DayWeather:
 	var weather := DayWeather.new()
 	weather.day = for_day
-	weather.high = Climate.daytime_high(for_day)
-	weather.low = maxf(Climate.night_low(for_day), FREEZING + 1.0)
+	weather.high = weather.climate.daytime_high(for_day)
+	weather.low = maxf(weather.climate.night_low(for_day), FREEZING + 1.0)
 	return weather
 
 
@@ -61,7 +62,7 @@ func strength_at(hour: float) -> float:
 
 
 func light() -> float:
-	return LIGHT[kind] * Climate.light(day)
+	return LIGHT[kind] * climate.light(day)
 
 
 func has_frost() -> bool:

@@ -5,6 +5,10 @@ shader_type spatial;
 // Distances in units: R to a path, G to the garden lawn (negative inside), B to the pond.
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform float ground_size = 128.0;
+// Sand lies just above the sea, and bare rock on steep mountain slopes.
+uniform float sea_level = -1000.0;
+uniform float rockiness = 0.0;
+const vec3 ROCK = vec3(0.60, 0.59, 0.62);
 uniform vec3 path_color : source_color = vec3(0.74, 0.60, 0.43);
 uniform vec3 sand_color : source_color = vec3(0.78, 0.68, 0.51);
 uniform vec3 mud_color : source_color = vec3(0.36, 0.38, 0.28);
@@ -18,9 +22,11 @@ uniform vec3 mortar_color : source_color = vec3(0.74, 0.66, 0.54);
 uniform vec3 bark_color : source_color = vec3(0.49, 0.34, 0.24);
 
 varying vec3 world_position;
+varying float steepness;
 
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	steepness = 1.0 - normalize(NORMAL).y;
 }
 
 float built_at(vec2 at) {
@@ -63,6 +69,12 @@ void fragment() {
 
 	float lawn = 1.0 - smoothstep(-0.1, 0.3, distances.g + ragged * 0.3);
 	vec3 color = meadow_color(at, lawn) * 0.86;
+
+	float crags = smoothstep(0.10, 0.17, steepness + ragged * 0.09) * rockiness;
+	color = mix(color, ROCK * (0.86 + 0.26 * value_noise(at * 0.7)), crags);
+	float dry = world_position.y - sea_level;
+	color = mix(color, sand_color * (0.96 + 0.08 * value_noise(at * 3.0)), 1.0 - smoothstep(0.75, 1.15, dry + ragged * 0.5));
+	color *= mix(0.82, 1.0, smoothstep(-0.1, 0.35, dry));
 
 	float path = 1.0 - smoothstep(0.75, 0.95, distances.r + ragged);
 	float pebbles = smoothstep(0.62, 0.72, value_noise(at * 5.5));

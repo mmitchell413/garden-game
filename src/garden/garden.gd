@@ -73,6 +73,7 @@ const JUST_PLANTED := 3.0
 ## A slow plant counts as nearly ready within this many days.
 const NEARLY_READY := 14
 
+const WELCOME_MOISTURE := 0.75
 const NEW_SOIL := {"ground": Ground.ROUGH, "moisture": START_MOISTURE, "nutrients": START_NUTRIENTS, "rainy_days": 0}
 
 ## What every plant keeps track of. Saves from older versions get these for anything new.
@@ -82,6 +83,8 @@ const NEW_PLANT := {
 	"chill": 0, "cropped": 0, "asleep": false, "pruned": false, "sweet": false,
 }
 
+## Kinds that are nearly ready in gardens nobody is in now. Neighbors wait for those too.
+var growing_elsewhere: Array[String] = []
 var layout := Layout.new()
 ## Square -> the entries of NEW_SOIL, for every square inside a bed. Moisture and nutrients
 ## run from 0 to 1.
@@ -116,6 +119,22 @@ func _init() -> void:
 	var first_bed := _new_piece(PieceKind.find("basic_bed"), Layout.FIRST_BED, 1)
 	first_bed["paid"] = 0
 	_put_piece(first_bed, {})
+
+
+static func welcome_count(species: Species) -> int:
+	return 3 if species.size <= SLOTS_PER_SQUARE else 2
+
+
+## Gets the first bed ready for a group that comes to a new garden: dug, raked and moist,
+## with a few half-grown plants in the back.
+func welcome(species: Species) -> void:
+	for square: Vector2i in soil:
+		soil[square].merge({"ground": Ground.TILLED, "moisture": WELCOME_MOISTURE}, true)
+	var step := maxi(species.size, SLOTS_PER_SQUARE)
+	for i in welcome_count(species):
+		_put_plant(_next_id, {"species": species.id, "slot": Layout.FIRST_BED.position * SLOTS_PER_SQUARE + Vector2i(i * step, 0),
+			"growth": species.days * 0.5, "care": 1.0, "nights": 1}.merged(NEW_PLANT))
+		_next_id += 1
 
 
 # --- Looking things up -----------------------------------------------------------------
@@ -824,7 +843,7 @@ func why_keep(id: int) -> String:
 	if layout.kind_of(id).is_heated():
 		var bed := layout.bed_at(layout.pieces[id]["at"])
 		for plant in _plants_in(bed) if bed else ([] as Array[int]):
-			if species_of(plant).wants_glass and stage_of(plant) != Stage.SPENT:
+			if Climate.here().needs_glass(species_of(plant)) and stage_of(plant) != Stage.SPENT:
 				return "The %s needs this to stay warm.\nMove the whole bed instead" % species_of(plant).title
 	if not layout.kind_of(id).is_bed():
 		return ""
@@ -1073,7 +1092,8 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 				_count(report["cold"], species_of(id).id)
 		elif wants_water(id, tomorrow):
 			_count(report["thirsty"], species_of(id).id)
-	report["asking"] = market.pass_night(tomorrow.day, _crops_in_reach(tomorrow.day))
+	market.nights += 1
+	report["asking"] = market.pass_night(market.nights, _crops_in_reach(tomorrow.day), growing_elsewhere)
 	report["in_stock"] = market.new_on_the_shelf()
 	report["rescued"] = market.rescue(plants.keys().any(func(id: int) -> bool: return stage_of(id) != Stage.SPENT))
 	return report
@@ -1099,15 +1119,20 @@ func _turn_season(id: int, tomorrow: DayWeather) -> void:
 
 
 ## What a neighbor could fairly ask for: in the basket, growing, or in season and quick to grow.
+func nearly_ready() -> Array[String]:
+	var found: Array[String] = []
+	for id in plants:
+		if stage_of(id) != Stage.SPENT and not plants[id]["asleep"] and species_of(id).days - plants[id]["growth"] <= NEARLY_READY and not plants[id]["species"] in found:
+			found.append(plants[id]["species"])
+	return found
+
+
 func _crops_in_reach(day: int) -> Array[String]:
 	var season := GardenCalendar.season_name(day)
-	var growing := {}
-	for id in plants:
-		if stage_of(id) != Stage.SPENT and not plants[id]["asleep"] and species_of(id).days - plants[id]["growth"] <= NEARLY_READY:
-			growing[plants[id]["species"]] = true
+	var growing := nearly_ready()
 	var found: Array[String] = []
 	for species in Species.all():
-		if market.is_unlocked(species) and (stores.has(species.id) or growing.has(species.id) or (season in species.seasons and species.days <= QUICK_DAYS)):
+		if market.is_unlocked(species) and (stores.has(species.id) or species.id in growing or (season in species.seasons and species.days <= QUICK_DAYS)):
 			found.append(species.id)
 	return found
 
@@ -1152,7 +1177,7 @@ func _weather_plant(id: int, today: DayWeather, snow: float, report: Dictionary)
 
 
 static func _drying(today: DayWeather) -> float:
-	return clampf(0.22 + (today.high - 45.0) * 0.008, 0.12, 0.6) * DayWeather.DRYING[today.kind]
+	return clampf(0.22 + (today.high - 45.0) * 0.008, 0.12, 0.6) * DayWeather.DRYING[today.kind] * today.climate.drying
 
 
 static func _change_stress(plant: Dictionary, score: float, stage: Stage) -> void:
@@ -1230,6 +1255,9 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 			if square is Vector2i and resting[square] is float:
 				garden._resting[square] = clampf(resting[square], 0.0, 1.0)
 	garden.current_day = raw["today"] if raw.get("today") is int else 1
+	# Before there were other gardens, neighbors counted by the date.
+	if garden.market.nights == 0:
+		garden.market.nights = garden.current_day
 	garden.rained = raw["rained"] if raw.get("rained") is float else 0.0
 	return garden
 
