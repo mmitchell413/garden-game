@@ -1,0 +1,73 @@
+{
+	"basic_bed": {
+		"name": "basic bed", "group": "beds", "layer": "ground", "placing": "area", "most": [8, 4],
+		"note": "Wooden sides around garden soil. Holds water the longest, but turns soggy after days of rain.",
+		"height": 0.24, "rim": 0.36, "drying": 0.85
+	},
+	"raised_bed": {
+		"name": "raised bed", "group": "beds", "layer": "ground", "placing": "area", "most": [8, 4],
+		"note": "Deep planks. Never soggy, and a little warmer in cool weather. Dries a little faster.",
+		"height": 0.5, "rim": 0.62, "drains": true, "cool_gain": 4, "drying": 1.2
+	},
+	"metal_bed": {
+		"name": "metal bed", "group": "beds", "layer": "ground", "placing": "area", "most": [8, 4],
+		"note": "Corrugated steel. Warmest in spring and never soggy. Dries fastest, and runs hot in summer.",
+		"height": 0.46, "rim": 0.56, "drains": true, "cool_gain": 7, "heat_gain": 5, "drying": 1.45
+	},
+	"stones": {
+		"name": "stepping stones", "group": "paths", "layer": "ground", "placing": "each",
+		"note": "Flat stones with grass between them.", "paving": 1
+	},
+	"gravel": {
+		"name": "gravel path", "group": "paths", "layer": "ground", "placing": "each",
+		"note": "Pale gravel with soft edges.", "paving": 2
+	},
+	"brick": {
+		"name": "brick path", "group": "paths", "layer": "ground", "placing": "each",
+		"note": "Warm bricks laid in rows.", "paving": 3
+	},
+	"bark": {
+		"name": "bark path", "group": "paths", "layer": "ground", "placing": "each",
+		"note": "Chipped bark, like a woodland trail.", "paving": 4
+	},
+	"tap": {
+		"name": "water tap", "group": "water", "layer": "ground", "placing": "fixed", "size": [1, 1],
+		"note": "Where hoses begin. Run a hose from here to a sprinkler."
+	},
+	"hose": {
+		"name": "hose", "group": "water", "layer": "hose", "placing": "line",
+		"note": "Carries water from a tap to a sprinkler. Crosses paths, but goes around beds."
+	},
+	"sprinkler": {
+		"name": "sprinkler", "group": "water", "layer": "ground", "placing": "fixed", "size": [1, 1],
+		"note": "Waters beds up to two squares away each morning, once a hose joins it to a tap.",
+		"waters": 2
+	},
+	"trellis": {
+		"name": "trellis", "group": "supports", "layer": "support", "placing": "each",
+		"note": "Twine on a frame, for peas and other climbers."
+	},
+	"stake": {
+		"name": "stake", "group": "supports", "layer": "support", "placing": "fixed", "size": [2, 2],
+		"note": "One stout pole to tie a tomato to. Covers four squares."
+	},
+	"cage": {
+		"name": "cage", "group": "supports", "layer": "support", "placing": "fixed", "size": [2, 2],
+		"note": "Wire hoops that hold up a tomato on all sides. Covers four squares."
+	},
+	"hail_net": {
+		"name": "hail netting", "group": "covers", "layer": "cover", "placing": "bed",
+		"note": "Fine net over a whole bed. Stops hail, and lets in rain and light.",
+		"stops_hail": true
+	},
+	"frost_cloth": {
+		"name": "frost cloth", "group": "covers", "layer": "cover", "placing": "bed",
+		"note": "A light blanket that keeps a bed 6°F warmer at night. Dims the light a little.",
+		"night_gain": 6, "light": 0.85
+	},
+	"shade_cloth": {
+		"name": "shade cloth", "group": "covers", "layer": "cover", "placing": "bed",
+		"note": "Keeps a bed up to 10°F cooler on hot days. Take it off when the heat has passed.",
+		"heat_gain": -10, "light": 0.75
+	}
+}

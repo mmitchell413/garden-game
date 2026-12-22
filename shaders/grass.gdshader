@@ -10,6 +10,9 @@ uniform vec4 gnomes[MAX_GNOMES];
 uniform float sway = 0.22;
 uniform float push_radius = 1.0;
 uniform float fade_distance = 46.0;
+// What is built on each square of the lawn: 0 nothing, 1 stepping stones, more for the rest.
+uniform sampler2D built : filter_nearest, repeat_disable;
+uniform vec2 built_half = vec2(14.4, 9.6);
 
 varying vec3 blade_color;
 
@@ -36,6 +39,13 @@ void vertex() {
 	// Snow bends the grass down and buries the shortest of it.
 	float buried = smoothstep(0.1, 1.0, snow_cover) * 0.6;
 	VERTEX.y -= buried * height;
+
+	// No grass grows under beds and paths, and it is short between stepping stones.
+	vec2 square = root / (built_half * 2.0) + 0.5;
+	if (square == clamp(square, 0.0, 1.0)) {
+		float there = textureLod(built, square, 0.0).r;
+		VERTEX.y -= (there > 1.5 ? 1.2 : there * 0.55) * height;
+	}
 
 	float lawn = INSTANCE_CUSTOM.r;
 	vec3 base = meadow_color(root, lawn);

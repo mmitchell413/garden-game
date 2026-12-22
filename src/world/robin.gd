@@ -11,7 +11,7 @@ const FLIGHT_SECONDS := 1.1
 const VISITS_PER_HOUR := 1.5
 ## Tops of the garden bed's corner posts and of a few fence pickets.
 const PERCHES: Array[Vector3] = [
-	Vector3(-4.88, 0.49, -6.48), Vector3(4.88, 0.49, -6.48), Vector3(4.88, 0.49, -1.52), Vector3(-4.88, 0.49, -1.52),
+	Vector3(-6.5, 1.0, -11.6), Vector3(7.0, 1.0, -11.6), Vector3(15.6, 1.0, -5.0), Vector3(-15.6, 1.0, -4.0),
 	Vector3(-4.0, 1.0, -11.6), Vector3(4.6, 1.0, -11.6), Vector3(9.0, 1.0, -11.6), Vector3(-9.0, 1.0, -11.6),
 ]
 

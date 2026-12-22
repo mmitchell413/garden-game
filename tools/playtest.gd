@@ -5,6 +5,8 @@ extends Node
 
 const FRAMES_PER_SECOND := 60.0
 const PIXELS_PER_DEGREE := PI / 180.0 / Gnome.MOUSE_SCALE
+## Slots are counted from the corner of the first bed.
+const FIRST_SLOT := Layout.FIRST_BED.position * Garden.SLOTS_PER_SQUARE
 const ARRIVE_DISTANCE := 0.35
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 
@@ -58,6 +60,17 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			if words.size() < 3 or _own() == null:
 				return false
 			await _aim(Vector2i(words[1].to_int(), words[2].to_int()))
+		"square":
+			if words.size() < 3 or _own() == null:
+				return false
+			await _look_at(MapData.area_middle(Rect2i(words[1].to_int(), words[2].to_int(), 1, 1)))
+		"drag":
+			if words.size() < 5 or _own() == null:
+				return false
+			await _look_at(MapData.area_middle(Rect2i(words[1].to_int(), words[2].to_int(), 1, 1)))
+			await _mouse_button(true)
+			await _look_at(MapData.area_middle(Rect2i(words[3].to_int(), words[4].to_int(), 1, 1)))
+			await _mouse_button(false)
 		"tend":
 			if words.size() < 2 or _own() == null or not await _tend(words):
 				return false
@@ -102,29 +115,40 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 
 ## Turns to look straight at a planting slot, counted from the corner nearest the gate.
 func _aim(slot: Vector2i) -> void:
-	var eyes := _own().position + Vector3.UP * Gnome.EYE_HEIGHT
-	var offset := MapData.slot_position(slot) - eyes
+	slot += FIRST_SLOT
+	await _look_at(MapData.slot_position(slot, GardenView.soil_height(slot)))
+
+
+func _look_at(point: Vector3) -> void:
+	var eyes := get_viewport().get_camera_3d().global_position
+	var offset := point - eyes
 	_own().face(atan2(-offset.x, -offset.z))
 	_own().pitch = atan2(offset.y, Vector2(offset.x, offset.z).length())
 	await _frames(4)
 
 
 func _use(seconds: float) -> void:
-	for down: bool in [true, false]:
-		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.pressed = down
-		Input.parse_input_event(event)
-		await _frames(roundi(seconds * FRAMES_PER_SECOND) if down else 20)
+	await _mouse_button(true)
+	await _frames(roundi(seconds * FRAMES_PER_SECOND))
+	await _mouse_button(false)
+	await _frames(18)
+
+
+func _mouse_button(is_down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = is_down
+	Input.parse_input_event(event)
+	await _frames(2)
 
 
 ## Walks to each slot and clicks it with the tool in hand: tend X Y X Y ...
 func _tend(words: PackedStringArray) -> bool:
 	for i in range(1, words.size() - 1, 2):
 		var slot := Vector2i(words[i].to_int(), words[i + 1].to_int())
-		if not Garden.has_slot(slot):
+		if not Session.garden.has_slot(slot + FIRST_SLOT):
 			return false
-		var at := MapData.slot_position(slot)
+		var at := MapData.slot_position(slot + FIRST_SLOT)
 		if Vector2(at.x - _own().position.x, at.z - _own().position.z).length() > 2.2:
 			await _walk_to(Vector2(at.x, at.z + 1.6))
 		await _aim(slot)
@@ -252,6 +276,9 @@ func _print_state() -> void:
 	}
 	report["basket"] = Session.garden.stores
 	report["plants"] = Session.garden.plants.size()
+	report["built"] = Session.garden.layout.pieces.values().map(
+		func(piece: Dictionary) -> String: return "%s %s %s" % [piece["kind"], piece["at"], piece["size"]])
+	report["sprinklers_running"] = Session.garden.layout.running_sprinklers().size()
 	if _own():
 		report["tool"] = Garden.TOOL_NAMES[_own().belt.tool]
 		report["prompt"] = _own().belt.offer.get("text", "")

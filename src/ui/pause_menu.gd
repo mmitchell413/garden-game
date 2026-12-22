@@ -5,10 +5,11 @@ extends Control
 signal resumed
 signal left
 
-const KEYS := "WASD walk  ·  Shift skip along  ·  Space hop  ·  G wave  ·  Click use tool  ·  1 to 6 or wheel change tool  ·  Q right tool  ·  R next seeds  ·  C calendar and forecast  ·  E bed, at the cottage door"
+const KEYS := "WASD walk  ·  Shift skip along  ·  Space hop  ·  G wave  ·  Click use tool  ·  1 to 6 or wheel change tool  ·  Q right tool  ·  R next seeds  ·  B build  ·  C calendar and forecast  ·  E bed, at the cottage door"
 
 var _friends_note := CozyTheme.note()
 var _keys_note := CozyTheme.note()
+var _guests_switch := CheckButton.new()
 var _back_button := CozyTheme.button("Back to the garden", close)
 var _leave_button := CozyTheme.button("", _on_leave_pressed)
 
@@ -38,6 +39,12 @@ func _ready() -> void:
 	_add_slider(column, "Grass", "grass_density", 0.1, 1.0)
 	_add_switch(column, "Walking bob", "head_bob")
 	_add_switch(column, "Invert up and down", "invert_look")
+	_guests_switch.text = "Friends may build"
+	_guests_switch.button_pressed = Settings.guests_may_build
+	_guests_switch.toggled.connect(func(on: bool) -> void:
+		Settings.guests_may_build = on
+		Session.let_guests_build(on))
+	column.add_child(_guests_switch)
 	column.add_child(HSeparator.new())
 	_keys_note.add_theme_font_size_override("font_size", 18)
 	column.add_child(_keys_note)
@@ -51,6 +58,7 @@ func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = Session.mode == Session.Mode.SOLO
 	_friends_note.visible = Session.mode == Session.Mode.HOST
+	_guests_switch.visible = Session.mode == Session.Mode.HOST
 	var addresses := local_addresses()
 	if addresses.is_empty():
 		_friends_note.text = "Connect to your home network so friends can visit."

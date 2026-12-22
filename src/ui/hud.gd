@@ -19,6 +19,7 @@ var _toast := Label.new()
 var _hold_bar := ProgressBar.new()
 var _card := InfoCard.new()
 var _toolbar := Toolbar.new()
+var _build_bar := BuildBar.new()
 var _bedtime := ColorRect.new()
 var _bedtime_words := Label.new()
 var _sky_icon := TextureRect.new()
@@ -27,6 +28,7 @@ var _calendar := CalendarCard.new()
 var _next_step := PanelContainer.new()
 var _next_step_words := Label.new()
 var _belt: ToolBelt
+var _builder: Builder
 var _toast_tween: Tween
 var _notes_tween: Tween
 var _fade_material := ShaderMaterial.new()
@@ -131,14 +133,18 @@ func _ready() -> void:
 	Session.sleepers_changed.connect(_refresh_sleepers)
 
 
-func begin(belt: ToolBelt) -> void:
-	_belt = belt
-	_toolbar.use_belt(belt)
+func begin(gnome: Gnome) -> void:
+	_belt = gnome.belt
+	_builder = gnome.builder
+	_toolbar.use_belt(_belt)
+	_build_bar.use_builder(_builder)
+	_builder.toggled.connect(_match_builder)
+	_match_builder()
 	_notes.visible = false
 	_toast.modulate.a = 0.0
 	_show_calendar(false)
 	_refresh_sleepers()
-	_hints.text = "WASD  walk      Click  use tool      1 to 6 or wheel  change tool      Q  right tool for the job      C  calendar and forecast      Esc  menu and all keys"
+	_hints.text = "WASD  walk      Click  use tool      1 to 6 or wheel  change tool      Q  right tool for the job      B  build      C  calendar      Esc  menu and all keys"
 	_hints.modulate.a = 1.0
 	var tween := create_tween()
 	tween.tween_interval(HINT_SECONDS)
@@ -156,6 +162,30 @@ func _process(_delta: float) -> void:
 	if _calendar.visible:
 		_calendar.show_day(Session.weather, Session.clock.day)
 	_refresh_target()
+
+
+## The tools make way for the plans.
+func _match_builder() -> void:
+	_toolbar.visible = not _builder.is_open
+	_build_bar.visible = _builder.is_open
+	_hints.visible = not _builder.is_open
+	# From above there is grass and foliage behind the words, so they go on paper.
+	if _builder.is_open:
+		_prompt.add_theme_stylebox_override("normal", CozyTheme.slip())
+		_prompt.add_theme_color_override("font_color", CozyTheme.INK)
+		_prompt.add_theme_constant_override("outline_size", 0)
+		_prompt.add_theme_font_size_override("font_size", 20)
+	else:
+		_prompt.remove_theme_stylebox_override("normal")
+		CozyTheme.float_text(_prompt, 24)
+
+
+func is_building() -> bool:
+	return is_instance_valid(_builder) and _builder.is_open
+
+
+func step_back_from_building() -> void:
+	_builder.cancel()
 
 
 func is_calendar_open() -> bool:
@@ -228,6 +258,11 @@ func _add_garden_parts() -> void:
 	_toolbar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_toolbar.offset_bottom = -40.0
 	add_child(_toolbar)
+	_build_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_build_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_build_bar.offset_bottom = -8.0
+	_build_bar.visible = false
+	add_child(_build_bar)
 
 	_next_step.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_next_step.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -250,12 +285,16 @@ func _refresh_target() -> void:
 	if not is_instance_valid(_belt):
 		return
 	var target := _belt.target
-	_hold_bar.visible = _belt.hold_progress > 0.0
-	_hold_bar.value = _belt.hold_progress
+	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
+	_hold_bar.visible = progress > 0.0
+	_hold_bar.value = progress
 	_card.visible = not target.is_empty() and not _calendar.visible
 	_next_step_words.text = GardenWords.next_step(Session.garden, Session.today())
-	_next_step.visible = _next_step_words.text != "" and not _calendar.visible
+	_next_step.visible = _next_step_words.text != "" and not _calendar.visible and not _builder.is_open
 	_prompt.text = "" if _calendar.visible else _prompt_text()
+	_prompt.visible = _prompt.text != ""
+	_prompt.reset_size()
+	_build_bar.visible = _builder.is_open and not _calendar.visible
 	if target.is_empty():
 		return
 	if target["plant"]:
@@ -269,6 +308,8 @@ func _refresh_target() -> void:
 func _prompt_text() -> String:
 	if Session.is_in_bed(Session.own_id()):
 		return ""
+	if _builder.is_open:
+		return _builder.prompt_text()
 	if _belt.is_at_door:
 		return "E   Go to bed" if Session.clock.hour >= 18.0 else "E   Sleep until morning"
 	var offer := _belt.offer

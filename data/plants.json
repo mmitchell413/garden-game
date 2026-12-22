@@ -22,7 +22,7 @@
 		"real_days": 65, "sprout_days": 2.2, "regrow_days": 3, "picks": 5, "yield": 5, "keeps_days": 5,
 		"seasons": ["spring"], "hardy_f": 25, "best_f": [50, 70],
 		"water": "medium", "nutrients": -0.006, "size": 1,
-		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true,
+		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true, "supports": ["trellis"],
 		"taste": "sweet as anything", "past": "The pods are getting starchy. Picking them brings new ones.",
 		"color": "86ad4b"
 	},
@@ -31,7 +31,7 @@
 		"real_days": 110, "sprout_days": 2.0, "regrow_days": 4, "picks": 8, "yield": 3, "keeps_days": 8,
 		"seasons": ["spring"], "hardy_f": 32, "best_f": [65, 88],
 		"water": "high", "nutrients": 0.013, "size": 4,
-		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true,
+		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true, "supports": ["stake", "cage"],
 		"taste": "warm from the sun", "past": "The fruit is very soft now, and perfect for sauce.",
 		"color": "d1452f"
 	},

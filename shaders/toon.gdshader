@@ -10,6 +10,7 @@ uniform float glow_strength = 0.0;
 // Darkens the lower part of tall shapes a little, like painted ambient shade.
 // Gnomes and the things they carry stay clear of snow.
 instance uniform float sheltered = 0.0;
+instance uniform float thins_out = 0.0;
 uniform float grounding : hint_range(0.0, 1.0) = 0.15;
 
 varying vec3 world_position;
@@ -19,6 +20,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (thins_out > 0.5 && is_thinned(world_position, FRAGCOORD.xy)) {
+		discard;
+	}
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	// Shapes drawn many times bring their own tint.
 	ALBEDO = color * COLOR.rgb * (1.0 - grounding * (0.5 - world_normal.y * 0.5));

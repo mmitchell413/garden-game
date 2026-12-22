@@ -7,6 +7,8 @@ shader_type spatial;
 
 uniform sampler2D squares : filter_nearest, repeat_disable;
 uniform vec2 grid = vec2(6.0, 3.0);
+// Where the bed starts on the lawn, so no two beds have the same crumbs.
+uniform vec2 corner = vec2(0.0);
 uniform vec3 dry : source_color = vec3(0.560, 0.430, 0.320);
 uniform vec3 wet : source_color = vec3(0.330, 0.250, 0.215);
 uniform vec3 crust : source_color = vec3(0.62, 0.53, 0.37);
@@ -29,7 +31,7 @@ vec3 soil_at(vec2 uv) {
 }
 
 float bumps(vec2 uv, float dug) {
-	vec2 spot = uv * grid;
+	vec2 spot = uv * grid + corner;
 	float rough = value_noise(spot * 2.2) * 0.05 + value_noise(spot * 13.0) * 0.012;
 	float clods = pow(value_noise(spot * 4.0), 1.5) * 0.17 + value_noise(spot * 9.0) * 0.07 + value_noise(spot * 21.0) * 0.02;
 	float furrows = (sin(spot.y * TAU * 2.0 - PI * 0.5) * 0.5 + 0.5) * 0.045 + value_noise(spot * 9.0) * 0.05 + value_noise(spot * 24.0) * 0.022;
@@ -38,19 +40,20 @@ float bumps(vec2 uv, float dug) {
 
 void vertex() {
 	at = UV;
-	float edge = smoothstep(0.0, 0.03, min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y) * 0.5));
+	vec2 from_side = min(UV, 1.0 - UV) * grid;
+	float edge = smoothstep(0.0, 0.18, min(from_side.x, from_side.y));
 	VERTEX.y += (bumps(UV, soil_at(UV).g) - 0.04) * edge;
 }
 
 void fragment() {
 	vec3 soil = soil_at(at);
-	const float STEP = 0.0025;
+	vec2 nudge = vec2(0.015) / grid;
 	float here = bumps(at, soil.g);
-	float slope_x = (bumps(at + vec2(STEP, 0.0), soil.g) - here) / (STEP * grid.x * 1.6);
-	float slope_z = (bumps(at + vec2(0.0, STEP), soil.g) - here) / (STEP * grid.y * 1.6);
+	float slope_x = (bumps(at + vec2(nudge.x, 0.0), soil.g) - here) / (0.015 * 1.6);
+	float slope_z = (bumps(at + vec2(0.0, nudge.y), soil.g) - here) / (0.015 * 1.6);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-slope_x, 1.0, -slope_z)), 0.0)).xyz);
 
-	vec2 spot = at * grid;
+	vec2 spot = at * grid + corner;
 	float grain = (value_noise(spot * 22.0) * 0.6 + value_noise(spot * 60.0) * 0.4);
 	vec3 bare = mix(crust, dry, clamp(soil.g * 2.0, 0.0, 1.0));
 	float weedy = smoothstep(0.55, 0.62, value_noise(spot * 3.5 + 4.0)) * (1.0 - clamp(soil.g * 2.0, 0.0, 1.0));

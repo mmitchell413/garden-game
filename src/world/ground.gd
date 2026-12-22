@@ -8,11 +8,15 @@ const WALL_SEGMENTS := 40
 const WALL_HEIGHT := 14.0
 
 
+var _ground_material: ShaderMaterial
+
+
 func build(map: MapData, field: Texture2D) -> void:
 	var mesh := _make_mesh(map)
 	var visual := MeshInstance3D.new()
 	visual.mesh = mesh
-	visual.material_override = _make_material(GROUND_SHADER, field)
+	_ground_material = _make_material(GROUND_SHADER, field)
+	visual.material_override = _ground_material
 	add_child(visual)
 
 	var shape := CollisionShape3D.new()
@@ -30,6 +34,11 @@ func build(map: MapData, field: Texture2D) -> void:
 
 	_add_wall_ring(Vector2.ZERO, MapData.EDGE_RADIUS - 1.2, WALL_SEGMENTS)
 	_add_wall_ring(MapData.POND, MapData.POND_RADIUS - 2.2, 16)
+
+
+## Which path to paint on each square of the lawn, as a picture with one pixel for each.
+func set_built(built: Texture2D) -> void:
+	_ground_material.set_shader_parameter("built", built)
 
 
 func _make_material(shader: Shader, field: Texture2D) -> ShaderMaterial:

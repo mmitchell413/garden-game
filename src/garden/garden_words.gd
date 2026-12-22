@@ -31,23 +31,39 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 		if not garden.wants_water(id, today):
 			return "Thirsty, but enough rain is on its way today."
 		return "Thirsty: water today."
+	if fears_frost and frost_cloth_saves(garden, id, today):
+		return "Frost is coming tonight. Press B to cover the bed with frost cloth."
 	if garden.fears_hard_frost(id, today, snow):
 		return "A hard frost tonight will end its season. Real gardens do this too."
 	if fears_frost:
 		return "Frost is coming tonight, and may nip it."
+	if garden.lacks_support(id):
+		var support := PieceKind.find(species.supports[0]).with_article()
+		if garden.fears_wind(id, today):
+			return "Wind today may bend it. Press B to give it %s." % support
+		return "Would love %s to climb. Press B to build one." % support
+	if garden.is_soggy(id):
+		return "Soggy from days of rain. Raised and metal beds drain better."
+	var high := garden.high_for(id, today)
 	if scores["warmth"] < 0.35:
-		return "Too warm. It will pick up when it cools." if today.high > species.best_high \
+		return "Too warm. Shade cloth would help, or cooler days." if high > species.best_high \
 			else "Waiting for warmer days."
 	if scores["nutrients"] < 0.6:
 		return TIRED_SOIL
 	if plant["stress"] > 0:
 		return "On the mend."
 	if scores["warmth"] < 0.75:
-		return "A little cool, so growing slowly." if today.high < species.best_low \
+		return "A little cool, so growing slowly." if high < species.best_low \
 			else "A little warm, so growing slowly."
 	if garden.soil_under(id, "moisture") < DRYING_MOISTURE:
 		return "Happy, and would enjoy a drink."
 	return "Happy. Nothing needed today."
+
+
+## Whether a frost cloth would keep this plant from harm tonight.
+static func frost_cloth_saves(garden: Garden, id: int, today: DayWeather) -> bool:
+	var gain := PieceKind.find("frost_cloth").night_gain
+	return is_equal_approx(garden.low_for(id, today), today.low) and today.low + gain > garden.species_of(id).hardy_to
 
 
 ## Explains the marks that weather leaves on a plant.
@@ -57,6 +73,8 @@ static func mark_text(garden: Garden, id: int) -> String:
 		return ""
 	if plant["frosted"] > 0:
 		return "Nipped by frost, and recovering."
+	if plant["bent"] > 0 and garden.lacks_support(id):
+		return "Bent by the wind."
 	return "Bruised by hail, and mending." if plant["bruised"] > 0 else ""
 
 
@@ -92,7 +110,7 @@ static func usual_end(species: Species) -> int:
 ## Whether something planted today would usually be ready before the cold ends it.
 static func is_too_late(species: Species, day: int) -> bool:
 	var day_of_year := (day - 1) % GardenCalendar.DAYS_PER_YEAR + 1
-	var nights := _nights_until(species, 0.0, 1.0, day)
+	var nights := _nights_until(species, 0.0, 1.0, day, PieceKind.find("basic_bed"))
 	return day_of_year > Weather.LAST_FROST and (nights < 0 or day_of_year + nights > usual_end(species))
 
 
@@ -127,12 +145,12 @@ static func _stage_name(garden: Garden, id: int) -> String:
 ## Looks ahead through the usual temperatures, assuming the plant is kept watered. Returns
 ## -1 if it will not be ready within half a year.
 static func _nights_left(garden: Garden, id: int, today: DayWeather) -> int:
-	return _nights_until(garden.species_of(id), garden.plants[id]["growth"], garden.needs(id, today)["nutrients"], today.day)
+	return _nights_until(garden.species_of(id), garden.plants[id]["growth"], garden.needs(id, today)["nutrients"], today.day, garden.bed_of(id))
 
 
-static func _nights_until(species: Species, growth: float, food: float, day: int) -> int:
+static func _nights_until(species: Species, growth: float, food: float, day: int, bed: PieceKind) -> int:
 	for night in GardenCalendar.DAYS_PER_YEAR / 2:
-		growth += minf(food, minf(Climate.light(day + night), species.warmth_score(Climate.daytime_high(day + night))))
+		growth += minf(food, minf(Climate.light(day + night), species.warmth_score(bed.felt_high(Climate.daytime_high(day + night)))))
 		if growth > species.days - 0.001:
 			return night + 1
 	return -1
@@ -173,6 +191,10 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 		notes.append("First flowers: %s." % _list(report["flowering"]))
 	if not report["ready"].is_empty():
 		notes.append("Ready to pick: %s." % _list(report["ready"]))
+	if report["sprinkled"] > 0:
+		notes.append("The sprinklers have watered this morning.")
+	if not report["bent"].is_empty():
+		notes.append("The wind bent: %s. A support will set them straight." % _list(report["bent"]))
 	if not report["bruised"].is_empty():
 		notes.append("Hail bruised a few leaves: %s. They will mend." % _list(report["bruised"]))
 	if not report["nipped"].is_empty():
@@ -181,7 +203,7 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 		notes.append("A hard frost ended the season for: %s." % _list(report["ended"]))
 	if today.is_wet():
 		if today.rainfall() >= DayWeather.RAINFALL[DayWeather.Kind.RAIN]:
-			notes.append("%s today will water the bed for you." % today.name_text())
+			notes.append("%s today will water the beds for you." % today.name_text())
 		else:
 			notes.append("%s today will help with the watering." % today.name_text())
 	if not report["thirsty"].is_empty():
@@ -189,15 +211,26 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 	if not report["cold"].is_empty():
 		notes.append("Waiting for warmer days: %s." % _list(report["cold"]))
 	var at_risk := {}
+	var is_cloth_enough := false
+	var in_wind := {}
+	var in_hail := false
 	for id in garden.plants:
+		if garden.fears_wind(id, today):
+			in_wind[garden.plants[id]["species"]] = 1
+		in_hail = in_hail or garden.fears_hail(id, today)
 		if garden.fears_frost(id, today, snow):
 			at_risk[garden.plants[id]["species"]] = 1
+			is_cloth_enough = is_cloth_enough or frost_cloth_saves(garden, id, today)
 	if not at_risk.is_empty():
 		notes.append("Frost tonight. Pick anything ready from: %s." % _list(at_risk))
+		if is_cloth_enough:
+			notes.append("Frost cloth over a bed would keep them safe.")
 	elif today.kind == DayWeather.Kind.HEAT and not garden.plants.is_empty():
 		notes.append("A very hot day. Soil will dry fast.")
-	elif today.kind == DayWeather.Kind.HAIL and not garden.plants.is_empty():
-		notes.append("A little hail is due this afternoon. Leaves mend by themselves.")
+	elif in_hail:
+		notes.append("Hail is due this afternoon. Netting would shelter a bed, and leaves mend by themselves.")
+	if not in_wind.is_empty():
+		notes.append("Windy today. Would like a support: %s." % _list(in_wind))
 	return notes
 
 
@@ -219,6 +252,8 @@ static func moisture_word(moisture: float) -> String:
 
 
 static func soil_tip(square: Dictionary) -> String:
+	if square["rainy_days"] >= Garden.SOGGY_DAYS:
+		return "Soggy after days of rain. It will drain when it stops."
 	match square["ground"]:
 		Garden.Ground.ROUGH:
 			return "Dig it over with the shovel."
@@ -244,10 +279,14 @@ static func stores_text(garden: Garden) -> String:
 
 ## One gentle pointer at a time, until the first harvest.
 static func next_step(garden: Garden, today: DayWeather) -> String:
+	if garden.layout.beds().is_empty():
+		return "Press B to build a garden bed."
+	var is_first_bed_alone := garden.layout.pieces.size() == 1
+	const BUILD_TIP := "Want more room? Press B to build beds and paths."
 	if not garden.stores.is_empty():
-		return ""
+		return BUILD_TIP if is_first_bed_alone else ""
 	if garden.plants.is_empty():
-		var grounds := garden.soil.map(func(square: Dictionary) -> int: return square["ground"])
+		var grounds := garden.soil.values().map(func(square: Dictionary) -> int: return square["ground"])
 		if grounds.has(Garden.Ground.TILLED):
 			return "Plant a few seeds with the trowel."
 		if grounds.has(Garden.Ground.DUG):
@@ -260,4 +299,6 @@ static func next_step(garden: Garden, today: DayWeather) -> String:
 		var is_growing: bool = garden.stage_of(id) != Garden.Stage.SPENT and garden.needs(id, today)["warmth"] >= Garden.RESTING_WARMTH
 		if is_growing and garden.soil_under(id, "moisture") + garden.rain_to_come(today) < DRYING_MOISTURE:
 			return "Give your plants a drink with the watering can."
+	if today.day > 1 and is_first_bed_alone:
+		return BUILD_TIP
 	return "Plants grow overnight. Sleep at the cottage door whenever you like."

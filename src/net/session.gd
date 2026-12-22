@@ -21,13 +21,14 @@ signal tool_used(id: int, tool: Garden.Tool, slot: Vector2i)
 ## A line for this player alone, such as what they just picked.
 signal told(text: String)
 signal sleepers_changed
+signal permissions_changed
 
 enum Mode { NONE, SOLO, HOST, GUEST }
 
 const MAX_PLAYERS := 4
 const DEFAULT_PORT := 24560
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 3
+const PROTOCOL := 4
 const HOST_ID := 1
 const JOIN_TIMEOUT := 8.0
 const CLOCK_SYNC_INTERVAL := 1.0
@@ -40,6 +41,8 @@ const AUTOSAVE_SECONDS := 60.0
 ## position is always a moment old.
 const REACH_ALLOWANCE := 2.0
 const TOOL_INTERVAL_MSEC := 100
+## Building works from anywhere near the lawn.
+const BUILD_REACH := 40.0
 ## Rain soaks in by steps of at least this much moisture, to keep messages few.
 const RAIN_STEP := 0.05
 const NO_ANSWER := "No answer. Check the address, and that your friend is hosting on the same network."
@@ -52,6 +55,8 @@ var garden := Garden.new()
 var weather := Weather.new()
 ## Players who have gone to bed. The night starts once everyone has.
 var sleepers: Dictionary[int, bool] = {}
+## Whether friends may place, move and take back what is built. The host decides.
+var guests_may_build := true
 
 var _join_time_left := 0.0
 var _clock_sync_left := 0.0
@@ -135,6 +140,7 @@ func start_host(profile: Dictionary, port := DEFAULT_PORT) -> Error:
 		return error
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
+	guests_may_build = Settings.guests_may_build
 	weather = Weather.new(Weather.new_seed())
 	roster[HOST_ID] = GnomeProfile.sanitize(profile)
 	return OK
@@ -193,7 +199,9 @@ func keep_garden_at(path: String) -> bool:
 			GardenStore.set_aside(path)
 		return not was_unreadable
 	garden = saved["garden"]
-	# Whoever planted these, they are the host's to look after now.
+	# Whoever planted or built these, they are the host's to look after now.
+	for id in garden.layout.pieces:
+		garden.layout.pieces[id]["by"] = HOST_ID
 	for id in garden.plants:
 		garden.plants[id]["by"] = HOST_ID
 	clock.day = saved["day"]
@@ -225,6 +233,45 @@ func use_tool(tool: Garden.Tool, slot: Vector2i, seed_id := "") -> void:
 func may_dig_up(player: int, plant: int) -> bool:
 	return (player == HOST_ID or plant == 0 or garden.plants[plant]["by"] == player
 		or garden.stage_of(plant) == Garden.Stage.SPENT)
+
+
+func let_guests_build(is_allowed: bool) -> void:
+	if not is_host() or guests_may_build == is_allowed:
+		return
+	guests_may_build = is_allowed
+	permissions_changed.emit()
+	for id in _guest_ids():
+		_sync_permissions.rpc_id(id, guests_may_build)
+
+
+func may_build(player: int) -> bool:
+	return player == HOST_ID or guests_may_build
+
+
+## Guests can move and take back only what they built this visit, so nobody's work goes missing.
+func may_change(player: int, piece: int) -> bool:
+	return may_build(player) and garden.layout.belongs_to(piece, player)
+
+
+func build(kind_id: String, from: Vector2i, to: Vector2i) -> void:
+	if is_host():
+		_apply_build(own_id(), kind_id, from, to)
+	elif mode == Mode.GUEST:
+		_request_build.rpc_id(HOST_ID, kind_id, from, to)
+
+
+func move_piece(piece: int, corner: Vector2i, is_turned: bool) -> void:
+	if is_host():
+		_apply_move(own_id(), piece, corner, is_turned)
+	elif mode == Mode.GUEST:
+		_request_move.rpc_id(HOST_ID, piece, corner, is_turned)
+
+
+func take_back(piece: int) -> void:
+	if is_host():
+		_apply_take_back(own_id(), piece)
+	elif mode == Mode.GUEST:
+		_request_take_back.rpc_id(HOST_ID, piece)
 
 
 func set_in_bed(in_bed: bool) -> void:
@@ -318,10 +365,7 @@ func _let_it_rain() -> void:
 	var due := today().rainfall() * today().fallen_by(clock.hour) - garden.rained
 	if due < RAIN_STEP and (due <= 0.001 or clock.hour < today().ends):
 		return
-	var patch := garden.soak(due)
-	garden_changed.emit(patch)
-	for guest in _guest_ids():
-		_receive_rain.rpc_id(guest, patch)
+	_spread_patch(garden.soak(due))
 
 
 func _apply_tool(id: int, tool: Garden.Tool, slot: Vector2i, seed_id: String) -> void:
@@ -342,6 +386,30 @@ func _apply_tool(id: int, tool: Garden.Tool, slot: Vector2i, seed_id: String) ->
 		told.emit(say)
 	else:
 		_tell.rpc_id(id, say)
+
+
+func _apply_build(id: int, kind_id: String, from: Vector2i, to: Vector2i) -> void:
+	if may_build(id) and not sleepers.has(id):
+		_spread_patch(garden.build(kind_id, from, to, id))
+
+
+func _apply_move(id: int, piece: int, corner: Vector2i, is_turned: bool) -> void:
+	if garden.layout.pieces.has(piece) and may_change(id, piece) and not sleepers.has(id):
+		_spread_patch(garden.move_piece(piece, corner, is_turned))
+
+
+func _apply_take_back(id: int, piece: int) -> void:
+	if garden.layout.pieces.has(piece) and may_change(id, piece) and not sleepers.has(id):
+		_spread_patch(garden.take_back(piece))
+
+
+## Shares a change that no tool caused.
+func _spread_patch(patch: Dictionary) -> void:
+	if patch.is_empty():
+		return
+	garden_changed.emit(patch)
+	for guest in _guest_ids():
+		_receive_patch.rpc_id(guest, patch)
 
 
 func _put_to_bed(id: int, in_bed: bool) -> void:
@@ -422,7 +490,7 @@ func _request_entry(protocol: int, profile: Dictionary) -> void:
 		_refuse_entry.rpc_id(id, "That garden already has four gnomes.")
 		return
 	roster[id] = _with_free_hat(GnomeProfile.sanitize(profile))
-	_welcome.rpc_id(id, roster, clock.day, clock.hour, garden.to_dictionary(), sleepers, weather.garden_seed)
+	_welcome.rpc_id(id, roster, clock.day, clock.hour, garden.to_dictionary(), sleepers, weather.garden_seed, guests_may_build)
 	for guest in _guest_ids():
 		if guest != id:
 			_sync_roster.rpc_id(guest, roster)
@@ -454,12 +522,45 @@ func _request_tool(tool: int, slot: Vector2i, seed_id: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode != Mode.HOST or not _places.has(id) or tool < 0 or tool >= Garden.TOOL_NAMES.size():
 		return
+	if _is_hurrying(id):
+		return
+	if garden.has_slot(slot) and _places[id].distance_to(MapData.slot_position(slot)) < MapData.REACH + REACH_ALLOWANCE:
+		_apply_tool(id, tool as Garden.Tool, slot, seed_id)
+
+
+## Nobody works this fast, so ignore it.
+func _is_hurrying(id: int) -> bool:
 	var now := Time.get_ticks_msec()
 	if now - _last_use.get(id, -TOOL_INTERVAL_MSEC) < TOOL_INTERVAL_MSEC:
-		return
+		return true
 	_last_use[id] = now
-	if Garden.has_slot(slot) and _places[id].distance_to(MapData.slot_position(slot)) < MapData.REACH + REACH_ALLOWANCE:
-		_apply_tool(id, tool as Garden.Tool, slot, seed_id)
+	return false
+
+
+func _can_reach_to_build(id: int, square: Vector2i) -> bool:
+	return (mode == Mode.HOST and _places.has(id) and Layout.LAWN.has_point(square) and not _is_hurrying(id)
+		and _places[id].distance_to(MapData.area_middle(Rect2i(square, Vector2i.ONE))) < BUILD_REACH + REACH_ALLOWANCE)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_build(kind_id: String, from: Vector2i, to: Vector2i) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if _can_reach_to_build(id, to):
+		_apply_build(id, kind_id, from, to)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_move(piece: int, corner: Vector2i, is_turned: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if _can_reach_to_build(id, corner):
+		_apply_move(id, piece, corner, is_turned)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_take_back(piece: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if garden.layout.pieces.has(piece) and _can_reach_to_build(id, garden.layout.pieces[piece]["at"]):
+		_apply_take_back(id, piece)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -472,13 +573,14 @@ func _request_bed(in_bed: bool) -> void:
 # --- Host to guests --------------------------------------------------------------------
 
 @rpc("authority", "call_remote", "reliable")
-func _welcome(players: Dictionary, day: int, hour: float, raw_garden: Dictionary, in_bed: Dictionary, weather_seed: int) -> void:
+func _welcome(players: Dictionary, day: int, hour: float, raw_garden: Dictionary, in_bed: Dictionary, weather_seed: int, may_guests_build: bool) -> void:
 	var received := Garden.from_dictionary(raw_garden)
 	if received == null:
 		_fail_join("The garden did not arrive in one piece. Please try again.")
 		return
 	garden = received
 	weather = Weather.new(weather_seed)
+	guests_may_build = may_guests_build
 	sleepers.assign(in_bed)
 	_join_time_left = 0.0
 	mode = Mode.GUEST
@@ -536,10 +638,17 @@ func _change_garden(patch: Dictionary, id: int, tool: int, slot: Vector2i) -> vo
 
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_rain(patch: Dictionary) -> void:
+func _receive_patch(patch: Dictionary) -> void:
 	if mode == Mode.GUEST:
 		garden.apply_patch(patch)
 		garden_changed.emit(patch)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _sync_permissions(may_guests_build: bool) -> void:
+	if mode == Mode.GUEST:
+		guests_may_build = may_guests_build
+		permissions_changed.emit()
 
 
 @rpc("authority", "call_remote", "reliable")

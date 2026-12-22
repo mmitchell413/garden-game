@@ -1,17 +1,17 @@
 class_name Garden
 extends RefCounted
-## One garden bed and the rules for everything that happens in it. Holds no graphics and no
+## The garden and the rules for everything that happens in it. Holds no graphics and no
 ## networking: the host changes it, and guests receive the same changes as patches.
 ##
-## The bed is a grid of soil squares, and each square has two by two planting slots.
+## The lawn is a grid of squares. Those inside a bed have soil, and each of them has two by
+## two planting slots. Slots are counted across the whole lawn, not from the corner of a bed.
 
 enum Ground { ROUGH, DUG, TILLED }
 enum Tool { SHOVEL, HOE, TROWEL, CAN, SHEARS, BASKET }
 enum Stage { SEED, SPROUT, YOUNG, MATURE, FLOWERING, RIPE, PAST, SPENT }
 
-const SQUARES := Vector2i(6, 3)
 const SLOTS_PER_SQUARE := 2
-const SLOTS := SQUARES * SLOTS_PER_SQUARE
+const SLOTS := Layout.SQUARES * SLOTS_PER_SQUARE
 const TOOL_NAMES: Array[String] = ["shovel", "hoe", "trowel", "watering can", "shears", "basket"]
 const STAGE_NAMES: Array[String] = [
 	"Seed", "Sprout", "Young", "Grown", "In flower", "Ready to pick", "Past its best", "All picked",
@@ -47,18 +47,30 @@ const SNOW_BLANKET := 0.3
 const MARKED_NIGHTS := 4
 const FROST_CARE_LOST := 0.6
 const HAIL_CARE_LOST := 0.4
+const WIND_CARE_LOST := 0.4
+## What a climber left to sprawl on the ground keeps of its quality.
+const SPRAWLING := 0.85
+## Beds without drainage turn soggy on the second day of heavy rain in a row.
+const SOGGY_DAYS := 2
+const SOGGY_WATER := 0.5
+## How moist sprinklers leave the soil each morning.
+const SPRINKLED := 0.75
+
+const NEW_SOIL := {"ground": Ground.ROUGH, "moisture": START_MOISTURE, "nutrients": START_NUTRIENTS, "rainy_days": 0}
 
 ## What every plant keeps track of. Saves from older versions get these for anything new.
 const NEW_PLANT := {
 	"species": "", "slot": Vector2i.ZERO, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
-	"ripe_nights": 0, "picked": 0, "by": 1, "frosted": 0, "bruised": 0, "ended": false,
+	"ripe_nights": 0, "picked": 0, "by": 1, "frosted": 0, "bruised": 0, "bent": 0, "ended": false,
 }
 
-## Per square: ground, moisture and nutrients (both 0 to 1).
-var soil: Array[Dictionary] = []
-## Plant id -> the entries of NEW_PLANT. "by" is the player who planted it, "frosted" and
-## "bruised" count the nights until damage has grown out, and "ended" means a hard frost
-## finished it.
+var layout := Layout.new()
+## Square -> the entries of NEW_SOIL, for every square inside a bed. Moisture and nutrients
+## run from 0 to 1.
+var soil: Dictionary[Vector2i, Dictionary] = {}
+## Plant id -> the entries of NEW_PLANT. "by" is the player who planted it, "frosted",
+## "bruised" and "bent" count the nights until damage has grown out, and "ended" means a hard
+## frost finished it. Add and remove plants with _put_plant and _remove_plant.
 var plants: Dictionary[int, Dictionary] = {}
 ## Species id -> [count, total quality], shared by everyone.
 var stores: Dictionary[String, Array] = {}
@@ -69,50 +81,57 @@ var rained := 0.0
 var _next_id := 1
 
 
+## Slot -> the id of the plant covering it.
+var _covered: Dictionary[Vector2i, int] = {}
+## Square -> nutrients, for lawn where a bed stood on tired soil. It recovers with time.
+var _resting: Dictionary[Vector2i, float] = {}
+
+
 func _init() -> void:
-	for i in SQUARES.x * SQUARES.y:
-		soil.append({"ground": Ground.ROUGH, "moisture": START_MOISTURE, "nutrients": START_NUTRIENTS})
+	_put_piece(_new_piece(PieceKind.find("basic_bed"), Layout.FIRST_BED, 1), {})
 
 
 # --- Looking things up -----------------------------------------------------------------
 
-static func has_slot(slot: Vector2i) -> bool:
-	return Rect2i(Vector2i.ZERO, SLOTS).has_point(slot)
+## Whether there is soil here to plant in.
+func has_slot(slot: Vector2i) -> bool:
+	return soil.has(square_of(slot)) and slot.x >= 0 and slot.y >= 0
 
 
-static func square_of(slot: Vector2i) -> int:
-	return slot.y / SLOTS_PER_SQUARE * SQUARES.x + slot.x / SLOTS_PER_SQUARE
+static func square_of(slot: Vector2i) -> Vector2i:
+	return slot / SLOTS_PER_SQUARE
 
 
-## The corner slot of a plant set down around this slot. Large plants line up with squares.
-static func corner_for(species: Species, slot: Vector2i) -> Vector2i:
+static func slots_of(squares: Rect2i) -> Rect2i:
+	return Rect2i(squares.position * SLOTS_PER_SQUARE, squares.size * SLOTS_PER_SQUARE)
+
+
+## The corner slot of a plant set down around this slot. Large plants line up with squares,
+## and with a cage or stake that is waiting for them.
+func corner_for(species: Species, slot: Vector2i) -> Vector2i:
 	if species.size == 1:
 		return slot
+	var support := layout.piece_at(PieceKind.Layer.SUPPORT, square_of(slot))
+	if support and layout.pieces[support]["size"] * SLOTS_PER_SQUARE == Vector2i.ONE * species.size:
+		return layout.pieces[support]["at"] * SLOTS_PER_SQUARE
 	var corner := slot - Vector2i.ONE * (species.size / 2 - 1)
 	corner = (corner / SLOTS_PER_SQUARE) * SLOTS_PER_SQUARE
-	return corner.clamp(Vector2i.ZERO, SLOTS - Vector2i.ONE * species.size)
+	var bed := slots_of(layout.area_of(layout.bed_at(square_of(slot))))
+	return corner.clamp(bed.position, (bed.end - Vector2i.ONE * species.size).max(bed.position))
 
 
 static func area(corner: Vector2i, species: Species) -> Rect2i:
 	return Rect2i(corner, Vector2i.ONE * species.size)
 
 
-static func squares_in(slots: Rect2i) -> Array[int]:
-	var found: Array[int] = []
-	for y in range(slots.position.y, slots.end.y):
-		for x in range(slots.position.x, slots.end.x):
-			var square := square_of(Vector2i(x, y))
-			if not found.has(square):
-				found.append(square)
-	return found
+static func squares_in(slots: Rect2i) -> Array[Vector2i]:
+	var first := square_of(slots.position)
+	return Layout.squares_in(Rect2i(first, square_of(slots.end - Vector2i.ONE) - first + Vector2i.ONE))
 
 
 ## The id of the plant covering a slot, or 0.
 func plant_at(slot: Vector2i) -> int:
-	for id in plants:
-		if area(plants[id]["slot"], species_of(id)).has_point(slot):
-			return id
-	return 0
+	return _covered.get(slot, 0)
 
 
 func species_of(id: int) -> Species:
@@ -149,15 +168,66 @@ func needs(id: int, today: DayWeather) -> Dictionary:
 	# Seeds carry their own food, and peas make theirs.
 	var feeds_itself := species.nutrients <= 0.0 or stage_of(id) == Stage.SEED
 	return {
-		"water": species.water_score(soil_under(id, "moisture")),
-		"warmth": species.warmth_score(today.high),
-		"light": today.light(),
+		"water": species.water_score(soil_under(id, "moisture")) * (SOGGY_WATER if is_soggy(id) else 1.0),
+		"warmth": species.warmth_score(high_for(id, today)),
+		"light": today.light() * _cover_over(id).light if _cover_over(id) else today.light(),
 		"nutrients": 1.0 if feeds_itself else clampf(soil_under(id, "nutrients") / FULL_NUTRIENTS, 0.0, 1.0),
 	}
 
 
-func squares_under(id: int) -> Array[int]:
+func squares_under(id: int) -> Array[Vector2i]:
 	return squares_in(area(plants[id]["slot"], species_of(id)))
+
+
+## The kind of bed a plant grows in.
+func bed_of(id: int) -> PieceKind:
+	return layout.kind_of(layout.bed_at(square_of(plants[id]["slot"])))
+
+
+## The cover over a plant, or null.
+func _cover_over(id: int) -> PieceKind:
+	var cover := layout.piece_at(PieceKind.Layer.COVER, square_of(plants[id]["slot"]))
+	return layout.kind_of(cover) if cover else null
+
+
+## The day's high as a plant feels it, in its bed and under its cover.
+func high_for(id: int, today: DayWeather) -> float:
+	var high := bed_of(id).felt_high(today.high)
+	var cover := _cover_over(id)
+	return cover.felt_high(high) if cover else high
+
+
+func low_for(id: int, today: DayWeather) -> float:
+	var cover := _cover_over(id)
+	return today.low + (cover.night_gain if cover else 0.0)
+
+
+## Days of heavy rain in a bed that cannot drain. Seeds and finished plants do not mind.
+func is_soggy(id: int) -> bool:
+	return (not stage_of(id) in [Stage.SEED, Stage.SPENT]
+		and squares_under(id).any(func(square: Vector2i) -> bool: return soil[square]["rainy_days"] >= SOGGY_DAYS))
+
+
+## True for a climber or tall plant with nothing to hold on to, once it is big enough to care.
+func lacks_support(id: int) -> bool:
+	var species := species_of(id)
+	if species.supports.is_empty() or stage_of(id) in [Stage.SEED, Stage.SPROUT, Stage.SPENT]:
+		return false
+	for square in squares_under(id):
+		var support := layout.piece_at(PieceKind.Layer.SUPPORT, square)
+		if not support or not layout.pieces[support]["kind"] in species.supports:
+			return true
+	return false
+
+
+func fears_wind(id: int, today: DayWeather) -> bool:
+	return today.kind in [DayWeather.Kind.WIND, DayWeather.Kind.STORM] and lacks_support(id)
+
+
+func fears_hail(id: int, today: DayWeather) -> bool:
+	var cover := _cover_over(id)
+	return (today.kind == DayWeather.Kind.HAIL and not stage_of(id) in [Stage.SEED, Stage.SPENT]
+		and not (cover and cover.stops_hail))
 
 
 ## The average moisture or nutrients under a plant.
@@ -170,9 +240,9 @@ func soil_under(id: int, measure: String) -> float:
 
 
 ## The squares a watering can wets: all of a large plant, or else one square.
-func watered_squares(slot: Vector2i) -> Array[int]:
+func watered_squares(slot: Vector2i) -> Array[Vector2i]:
 	var id := plant_at(slot)
-	return squares_under(id) if id else [square_of(slot)] as Array[int]
+	return squares_under(id) if id else [square_of(slot)] as Array[Vector2i]
 
 
 ## Growth follows the scarcest need (Liebig's law of the minimum).
@@ -184,7 +254,7 @@ static func lowest(scores: Dictionary) -> float:
 func quality_of(id: int) -> float:
 	var plant := plants[id]
 	var care: float = plant["care"] / plant["nights"] if plant["nights"] > 0 else 1.0
-	return care * (0.7 if stage_of(id) == Stage.PAST else 1.0)
+	return care * (0.7 if stage_of(id) == Stage.PAST else 1.0) * (SPRAWLING if lacks_support(id) else 1.0)
 
 
 # --- Using tools -----------------------------------------------------------------------
@@ -268,8 +338,11 @@ func _offer_planting(slot: Vector2i, seed_id: String) -> Dictionary:
 	if species == null:
 		return _refuse("")
 	var slots := area(corner_for(species, slot), species)
-	for id in plants:
-		if slots.intersects(area(plants[id]["slot"], species_of(id))):
+	for square in squares_in(slots):
+		if not soil.has(square):
+			return _refuse("This bed is too small for a %s" % species.title)
+	for covered in Layout.squares_in(slots):
+		if _covered.has(covered):
 			return _refuse("Not enough room for a %s here" % species.title)
 	# Large plants need several squares, which is easy to miss when the nearest one is ready.
 	if species.size > SLOTS_PER_SQUARE and soil[square_of(slot)]["ground"] == Ground.TILLED:
@@ -315,7 +388,7 @@ func use(tool: Tool, slot: Vector2i, seed_id := "", player := 1) -> Dictionary:
 func _plant(slot: Vector2i, seed_id: String, player: int) -> Dictionary:
 	var id := _next_id
 	_next_id += 1
-	plants[id] = {"species": seed_id, "slot": corner_for(Species.find(seed_id), slot), "by": player}.merged(NEW_PLANT)
+	_put_plant(id, {"species": seed_id, "slot": corner_for(Species.find(seed_id), slot), "by": player}.merged(NEW_PLANT))
 	return {"plants": {id: plants[id].duplicate()}}
 
 
@@ -327,7 +400,7 @@ func _dig_in(id: int) -> Dictionary:
 	for square in squares_under(id):
 		soil[square]["nutrients"] = minf(soil[square]["nutrients"] + COMPOST * bulk, 1.0)
 		changed[square] = soil[square].duplicate()
-	plants.erase(id)
+	_remove_plant(id)
 	var words := "The %s seed goes back in the packet." if was_seed else "The %s goes into the soil, and will feed the next one."
 	return {"soil": changed, "plants": {id: null}, "say": words % species.title}
 
@@ -352,11 +425,243 @@ func _harvest(id: int) -> Dictionary:
 	# Pulling up a root leaves its soil loose, ready to plant again. Its leaves stay behind.
 	var square := square_of(plant["slot"])
 	soil[square]["nutrients"] = minf(soil[square]["nutrients"] + LEAF_COMPOST, 1.0)
-	plants.erase(id)
+	_remove_plant(id)
 	return {
 		"soil": {square: soil[square].duplicate()}, "plants": {id: null},
 		"stores": stores.duplicate(true), "say": say,
 	}
+
+
+func _put_plant(id: int, plant: Dictionary) -> void:
+	if plants.has(id):
+		_remove_plant(id)
+	plants[id] = plant
+	for slot in Layout.squares_in(area(plant["slot"], species_of(id))):
+		_covered[slot] = id
+
+
+func _remove_plant(id: int) -> void:
+	for slot in Layout.squares_in(area(plants[id]["slot"], species_of(id))):
+		if _covered.get(slot) == id:
+			_covered.erase(slot)
+	plants.erase(id)
+
+
+# --- Building --------------------------------------------------------------------------
+
+## The squares a new piece would take. A cage or stake settles around the plant it is for.
+func building_area(kind: PieceKind, from: Vector2i, to: Vector2i) -> Rect2i:
+	if kind.layer == PieceKind.Layer.SUPPORT and kind.placing == PieceKind.Placing.FIXED:
+		for slot in Layout.squares_in(slots_of(Rect2i(from, Vector2i.ONE))):
+			var id := plant_at(slot)
+			if id and species_of(id).size == kind.size.x * SLOTS_PER_SQUARE:
+				return Rect2i(square_of(plants[id]["slot"]), kind.size)
+	var bed := rebuilt_bed(kind, from, to)
+	return layout.area_of(bed) if bed else layout.area_for(kind, from, to)
+
+
+## The bed that a click with another kind of bed would rebuild in place, or 0.
+func rebuilt_bed(kind: PieceKind, from: Vector2i, to: Vector2i) -> int:
+	var bed := layout.bed_at(from) if kind.is_bed() and from == to else 0
+	return bed if bed and layout.kind_of(bed) != kind else 0
+
+
+func why_not_build(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -> String:
+	var bed := rebuilt_bed(kind, from, to)
+	if bed:
+		return "" if layout.belongs_to(bed, player) else "Only the host can change this bed"
+	return layout.why_not(kind, building_area(kind, from, to), 0, player)
+
+
+## Places a piece, or fills an area with single squares of it. Returns what changed, or an
+## empty dictionary if it does not fit.
+func build(kind_id: String, from: Vector2i, to: Vector2i, player := 1) -> Dictionary:
+	var kind := PieceKind.find(kind_id)
+	if kind == null or not Layout.LAWN.has_point(from) or not Layout.LAWN.has_point(to):
+		return {}
+	var space := building_area(kind, from, to)
+	if why_not_build(kind, from, to, player) != "":
+		return {}
+	var patch := {"pieces": {}, "soil": {}}
+	var bed := rebuilt_bed(kind, from, to)
+	if bed:
+		var rebuilt := layout.pieces[bed].duplicate()
+		rebuilt["kind"] = kind.id
+		layout.put(bed, rebuilt)
+		patch["pieces"][bed] = rebuilt.duplicate()
+		# Its plants stand at a new height.
+		patch["plants"] = {}
+		for id in _plants_in(bed):
+			patch["plants"][id] = plants[id].duplicate()
+		return patch
+	if kind.placing in [PieceKind.Placing.EACH, PieceKind.Placing.LINE]:
+		for square in layout.free_squares(kind, space, player):
+			var old := layout.piece_at(kind.layer, square)
+			if old:
+				layout.drop(old)
+				patch["pieces"][old] = null
+			_put_piece(_new_piece(kind, Rect2i(square, Vector2i.ONE), player), patch)
+	else:
+		_put_piece(_new_piece(kind, space, player), patch)
+	if kind.group == "water":
+		patch["soil"].merge(sprinkle(), true)
+	return patch
+
+
+static func _new_piece(kind: PieceKind, space: Rect2i, player: int) -> Dictionary:
+	return {"kind": kind.id, "at": space.position, "size": space.size, "by": player}
+
+
+func _put_piece(piece: Dictionary, patch: Dictionary) -> void:
+	var id := layout.next_id
+	layout.next_id += 1
+	layout.put(id, piece)
+	if patch.has("pieces"):
+		patch["pieces"][id] = piece.duplicate()
+	if not layout.kind_of(id).is_bed():
+		return
+	for square in Layout.squares_in(layout.area_of(id)):
+		soil[square] = NEW_SOIL.duplicate()
+		soil[square]["nutrients"] = _resting.get(square, START_NUTRIENTS)
+		_resting.erase(square)
+		if patch.has("soil"):
+			patch["soil"][square] = soil[square].duplicate()
+
+
+## Why a piece cannot be taken back, or "" when it can.
+func why_keep(id: int) -> String:
+	if not layout.kind_of(id).is_bed():
+		return ""
+	for plant in _plants_in(id):
+		if stage_of(plant) != Stage.SPENT:
+			return "Something is growing here.\nMove the bed instead, or dig up its plants first"
+	return ""
+
+
+## Returns a piece to the shed. Finished plants go with their bed, and so do its supports
+## and cover.
+func take_back(id: int) -> Dictionary:
+	if not layout.pieces.has(id) or why_keep(id) != "":
+		return {}
+	var patch := {"pieces": {id: null}, "soil": {}, "plants": {}}
+	if layout.kind_of(id).is_bed():
+		for plant in _plants_in(id):
+			_remove_plant(plant)
+			patch["plants"][plant] = null
+		for fitting in layout.fittings_of(id):
+			layout.drop(fitting)
+			patch["pieces"][fitting] = null
+		for square in Layout.squares_in(layout.area_of(id)):
+			if soil[square]["nutrients"] < START_NUTRIENTS:
+				_resting[square] = soil[square]["nutrients"]
+			soil.erase(square)
+			patch["soil"][square] = null
+	layout.drop(id)
+	return patch
+
+
+## The squares a piece would fill at a new corner, turned by a quarter or not.
+func moved_area(id: int, corner: Vector2i, is_turned: bool) -> Rect2i:
+	var kind := layout.kind_of(id)
+	if kind.placing == PieceKind.Placing.BED:
+		return layout.area_for(kind, corner, corner)
+	if kind.placing == PieceKind.Placing.FIXED and kind.needs_bed():
+		return building_area(kind, corner, corner)
+	var size: Vector2i = layout.pieces[id]["size"]
+	size = Vector2i(size.y, size.x) if is_turned else size
+	return Rect2i(corner.clamp(Vector2i.ZERO, (Layout.SQUARES - size).max(Vector2i.ZERO)), size)
+
+
+func why_not_move(id: int, space: Rect2i) -> String:
+	return layout.why_not(layout.kind_of(id), space, id)
+
+
+## Moves a piece. A bed takes its soil, plants, supports and cover along.
+func move_piece(id: int, corner: Vector2i, is_turned: bool) -> Dictionary:
+	if not layout.pieces.has(id) or not Layout.LAWN.has_point(corner):
+		return {}
+	var from := layout.area_of(id)
+	var to := moved_area(id, corner, is_turned)
+	if why_not_move(id, to) != "":
+		return {}
+	var patch := {"pieces": {}, "soil": {}, "plants": {}}
+	var is_bed := layout.kind_of(id).is_bed()
+	var fittings: Array[int] = []
+	var growing: Array[int] = []
+	if is_bed:
+		fittings = layout.fittings_of(id)
+		growing = _plants_in(id)
+	var moving: Dictionary[int, Dictionary] = {}
+	moving[id] = {"at": to.position, "size": to.size}
+	for fitting in fittings:
+		var old := layout.area_of(fitting)
+		moving[fitting] = {
+			"at": to.position + _carried(old.position - from.position, old.size, from.size, is_turned),
+			"size": Vector2i(old.size.y, old.size.x) if is_turned else old.size,
+		}
+	# Lift everything before setting anything down, because old and new places may overlap.
+	var pieces: Dictionary[int, Dictionary] = {}
+	for piece: int in moving:
+		pieces[piece] = moving[piece].merged(layout.pieces[piece])
+		layout.drop(piece)
+	for piece in pieces:
+		layout.put(piece, pieces[piece])
+		patch["pieces"][piece] = pieces[piece].duplicate()
+	if is_bed:
+		_carry_soil(from, to, is_turned, patch)
+		_carry_plants(growing, from, to, is_turned, patch)
+	if layout.kind_of(id).group == "water" or is_bed:
+		patch["soil"].merge(sprinkle(), true)
+	return patch
+
+
+func _carry_soil(from: Rect2i, to: Rect2i, is_turned: bool, patch: Dictionary) -> void:
+	var carried: Dictionary[Vector2i, Dictionary] = {}
+	for square in Layout.squares_in(from):
+		carried[to.position + _carried(square - from.position, Vector2i.ONE, from.size, is_turned)] = soil[square]
+		soil.erase(square)
+		patch["soil"][square] = null
+	for square in carried:
+		soil[square] = carried[square]
+		patch["soil"][square] = soil[square].duplicate()
+
+
+func _carry_plants(growing: Array[int], from: Rect2i, to: Rect2i, is_turned: bool, patch: Dictionary) -> void:
+	var lifted: Dictionary[int, Dictionary] = {}
+	for id in growing:
+		var offset: Vector2i = plants[id]["slot"] - from.position * SLOTS_PER_SQUARE
+		lifted[id] = plants[id].duplicate()
+		lifted[id]["slot"] = to.position * SLOTS_PER_SQUARE + _carried(
+			offset, Vector2i.ONE * species_of(id).size, from.size * SLOTS_PER_SQUARE, is_turned)
+		_remove_plant(id)
+	for id in lifted:
+		_put_plant(id, lifted[id])
+		patch["plants"][id] = lifted[id].duplicate()
+
+
+## Where something of this size ends up inside a bed of the given size, once it is turned.
+static func _carried(offset: Vector2i, size: Vector2i, bed_size: Vector2i, is_turned: bool) -> Vector2i:
+	return Vector2i(bed_size.y - offset.y - size.y, offset.x) if is_turned else offset
+
+
+func _plants_in(bed: int) -> Array[int]:
+	var found: Array[int] = []
+	for slot in Layout.squares_in(slots_of(layout.area_of(bed))):
+		var id := plant_at(slot)
+		if id and plants[id]["slot"] == slot:
+			found.append(id)
+	return found
+
+
+## Runs every connected sprinkler and returns the soil it changed.
+func sprinkle() -> Dictionary:
+	var changed := {}
+	for sprinkler in layout.running_sprinklers():
+		for square in layout.watered_by(sprinkler):
+			if soil[square]["moisture"] < SPRINKLED:
+				soil[square]["moisture"] = SPRINKLED
+				changed[square] = soil[square].duplicate()
+	return changed
 
 
 # --- Overnight -------------------------------------------------------------------------
@@ -365,9 +670,9 @@ func _harvest(id: int) -> Dictionary:
 func soak(amount: float) -> Dictionary:
 	rained += amount
 	var changed := {}
-	for i in soil.size():
-		soil[i]["moisture"] = minf(soil[i]["moisture"] + amount, 1.0)
-		changed[i] = soil[i].duplicate()
+	for square in soil:
+		soil[square]["moisture"] = minf(soil[square]["moisture"] + amount, 1.0)
+		changed[square] = soil[square].duplicate()
 	return {"soil": changed, "rained": rained}
 
 
@@ -379,35 +684,38 @@ func rain_to_come(today: DayWeather) -> float:
 ## is still to come may be enough.
 func wants_water(id: int, today: DayWeather) -> bool:
 	var species := species_of(id)
-	return (stage_of(id) != Stage.SPENT and species.warmth_score(today.high) >= RESTING_WARMTH
+	return (stage_of(id) != Stage.SPENT and species.warmth_score(high_for(id, today)) >= RESTING_WARMTH
 		and species.water_score(soil_under(id, "moisture") + rain_to_come(today)) < THIRSTY)
 
 
 ## Would tonight's frost harm this plant? Seeds are safe in the ground.
 func fears_frost(id: int, today: DayWeather, snow := 0.0) -> bool:
 	var species := species_of(id)
-	if stage_of(id) in [Stage.SEED, Stage.SPENT] or today.low > species.hardy_to:
+	if stage_of(id) in [Stage.SEED, Stage.SPENT] or low_for(id, today) > species.hardy_to:
 		return false
 	return species.is_tender() or snow < SNOW_BLANKET
 
 
 ## A frost so far below what the plant can bear that it would end its season.
 func fears_hard_frost(id: int, today: DayWeather, snow := 0.0) -> bool:
-	return fears_frost(id, today, snow) and today.low < species_of(id).hardy_to - HARD_FROST_MARGIN
+	return fears_frost(id, today, snow) and low_for(id, today) < species_of(id).hardy_to - HARD_FROST_MARGIN
 
 
 ## Grows everything by one night at the end of today. Returns the species ids that
-## sprouted, flowered, became ready, met frost or hail, or woke up thirsty.
+## sprouted, flowered, became ready, met frost, hail or wind, or woke up thirsty.
 func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Dictionary:
 	var report := {
 		"sprouted": {}, "flowering": {}, "ready": {}, "thirsty": {}, "cold": {},
-		"nipped": {}, "ended": {}, "bruised": {},
+		"nipped": {}, "ended": {}, "bruised": {}, "bent": {}, "sprinkled": 0,
 	}
-	var high := today.high
 	# Going to bed early does not send the rain away.
 	soak(maxf(today.rainfall() - rained, 0.0))
 	rained = 0.0
-	var is_planted: Dictionary[int, bool] = {}
+	for square in soil:
+		var is_filling := today.rainfall() >= DayWeather.RAINFALL[DayWeather.Kind.RAIN]
+		var bed := layout.kind_of(layout.bed_at(square))
+		soil[square]["rainy_days"] = soil[square]["rainy_days"] + 1 if is_filling and not bed.drains else 0
+	var is_planted: Dictionary[Vector2i, bool] = {}
 	for id in plants:
 		var before := stage_of(id)
 		var species := species_of(id)
@@ -419,7 +727,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 			plant["nights"] += 1
 			_change_stress(plant, score, before)
 		if plant["growth"] >= species.days:
-			plant["ripe_nights"] += 2 if high > species.best_high + HEAT_BOLT_MARGIN else 1
+			plant["ripe_nights"] += 2 if high_for(id, today) > species.best_high + HEAT_BOLT_MARGIN else 1
 		elif before != Stage.SPENT:
 			plant["growth"] = minf(plant["growth"] + score, species.days)
 			# Allow for rounding, so ten tenths of a day make a whole one.
@@ -437,17 +745,25 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 			_count(report["flowering"], species.id)
 		if after == Stage.RIPE and before != Stage.RIPE:
 			_count(report["ready"], species.id)
-	for i in soil.size():
-		soil[i]["moisture"] = maxf(soil[i]["moisture"] - _drying(today), 0.0)
-		if not is_planted.has(i):
-			soil[i]["nutrients"] = minf(soil[i]["nutrients"] + FALLOW_GAIN, 1.0)
+	for square in soil:
+		var bed := layout.kind_of(layout.bed_at(square))
+		soil[square]["moisture"] = maxf(soil[square]["moisture"] - _drying(today) * bed.drying, 0.0)
+		if not is_planted.has(square):
+			soil[square]["nutrients"] = minf(soil[square]["nutrients"] + FALLOW_GAIN, 1.0)
+	for square: Vector2i in _resting.keys():
+		_resting[square] += FALLOW_GAIN
+		if _resting[square] >= START_NUTRIENTS:
+			_resting.erase(square)
+	# The sprinklers come on before breakfast, unless the rain will do it.
+	if tomorrow.rainfall() < DayWeather.RAINFALL[DayWeather.Kind.RAIN]:
+		report["sprinkled"] = sprinkle().size()
 	for id in plants:
 		if stage_of(id) == Stage.SPENT:
 			continue
 		var scores := needs(id, tomorrow)
 		# A plant that is too cold to grow is resting, and hardly drinks.
 		if scores["warmth"] < RESTING_WARMTH:
-			if tomorrow.high < species_of(id).best_low:
+			if high_for(id, tomorrow) < species_of(id).best_low:
 				_count(report["cold"], species_of(id).id)
 		elif wants_water(id, tomorrow):
 			_count(report["thirsty"], species_of(id).id)
@@ -458,11 +774,18 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 func _weather_plant(id: int, today: DayWeather, snow: float, report: Dictionary) -> void:
 	var plant := plants[id]
 	var species := species_of(id)
-	for mark: String in ["frosted", "bruised"]:
+	for mark: String in ["frosted", "bruised", "bent"]:
 		plant[mark] = maxi(plant[mark] - 1, 0)
+	# Something to lean on puts a bent plant right by morning.
+	if not lacks_support(id):
+		plant["bent"] = 0
 	if stage_of(id) in [Stage.SEED, Stage.SPENT]:
 		return
-	if today.kind == DayWeather.Kind.HAIL:
+	if fears_wind(id, today):
+		plant["bent"] = MARKED_NIGHTS
+		plant["care"] = maxf(plant["care"] - WIND_CARE_LOST, 0.0)
+		_count(report["bent"], species.id)
+	if fears_hail(id, today):
 		plant["bruised"] = MARKED_NIGHTS
 		plant["care"] = maxf(plant["care"] - HAIL_CARE_LOST, 0.0)
 		_count(report["bruised"], species.id)
@@ -499,40 +822,94 @@ static func _count(tally: Dictionary, key: String) -> void:
 # --- Sharing and saving ----------------------------------------------------------------
 
 func to_dictionary() -> Dictionary:
-	return {"soil": soil.duplicate(true), "plants": plants.duplicate(true), "stores": stores.duplicate(true), "next_id": _next_id, "rained": rained}
+	return {"pieces": layout.pieces.duplicate(true), "next_piece": layout.next_id,
+		"resting": _resting.duplicate(), "soil": soil.duplicate(true), "plants": plants.duplicate(true), "stores": stores.duplicate(true), "next_id": _next_id, "rained": rained}
 
 
 ## Rebuilds a garden from saved or received data, or returns null if it does not add up.
 static func from_dictionary(raw: Dictionary) -> Garden:
-	var garden := Garden.new()
-	var raw_soil: Variant = raw.get("soil")
-	if not raw_soil is Array or raw_soil.size() != garden.soil.size():
-		return null
-	for i in garden.soil.size():
-		if not _fits(raw_soil[i], garden.soil[i]):
-			return null
-		garden.soil[i] = raw_soil[i].duplicate()
 	if not raw.get("plants") is Dictionary or not raw.get("stores") is Dictionary or not raw.get("next_id") is int:
 		return null
+	if raw.get("soil") is Array:
+		raw = _from_one_bed(raw)
+	if not raw.get("soil") is Dictionary or not raw.get("pieces") is Dictionary or not raw.get("next_piece") is int:
+		return null
+	var garden := Garden.new()
+	garden.soil.clear()
+	garden.layout = Layout.new()
+	garden.layout.next_id = raw["next_piece"]
+	# Beds first, because supports and covers stand on them.
+	for beds_only: bool in [true, false]:
+		for id: Variant in raw["pieces"]:
+			var piece: Variant = raw["pieces"][id]
+			if not id is int or not Layout.is_piece(piece):
+				return null
+			var kind := PieceKind.find(piece["kind"])
+			if kind.is_bed() != beds_only:
+				continue
+			if garden.layout.why_not(kind, Rect2i(piece["at"], piece["size"]), id) != "":
+				return null
+			garden.layout.put(id, piece.duplicate())
+	for bed in garden.layout.beds():
+		for square in Layout.squares_in(garden.layout.area_of(bed)):
+			var ground: Variant = raw["soil"].get(square)
+			if not ground is Dictionary or not _fits(ground.merged(NEW_SOIL), NEW_SOIL):
+				return null
+			garden.soil[square] = ground.merged(NEW_SOIL)
 	for id: Variant in raw["plants"]:
 		if not id is int or not raw["plants"][id] is Dictionary:
 			return null
 		var plant: Dictionary = raw["plants"][id].merged(NEW_PLANT)
-		if not is_plant(plant):
+		if not garden._can_hold(plant):
 			return null
-		garden.plants[id] = plant
+		garden._put_plant(id, plant)
 	for species_id: Variant in raw["stores"]:
 		var tally: Variant = raw["stores"][species_id]
 		if Species.find(str(species_id)) == null or not tally is Array or tally.size() != 2:
 			return null
 		garden.stores[str(species_id)] = [int(tally[0]), float(tally[1])]
 	garden._next_id = raw["next_id"]
+	var resting: Variant = raw.get("resting", {})
+	if resting is Dictionary:
+		for square: Variant in resting:
+			if square is Vector2i and resting[square] is float:
+				garden._resting[square] = clampf(resting[square], 0.0, 1.0)
 	garden.rained = raw["rained"] if raw.get("rained") is float else 0.0
 	return garden
 
 
-static func is_plant(raw: Variant) -> bool:
-	return _fits(raw, NEW_PLANT) and Species.find(raw["species"]) != null and has_slot(raw["slot"])
+func _can_hold(plant: Dictionary) -> bool:
+	if not _fits(plant, NEW_PLANT) or Species.find(plant["species"]) == null:
+		return false
+	return Layout.squares_in(area(plant["slot"], Species.find(plant["species"]))).all(
+		func(slot: Vector2i) -> bool: return has_slot(slot) and not _covered.has(slot))
+
+
+## Saves from before there was building had one bed, with squares and slots counted from its
+## corner, and plants that brought their own supports.
+static func _from_one_bed(raw: Dictionary) -> Dictionary:
+	var squares := Layout.squares_in(Layout.FIRST_BED)
+	if raw["soil"].size() != squares.size():
+		return {}
+	var garden := Garden.new()
+	var soil_by_square := {}
+	for i in squares.size():
+		soil_by_square[squares[i]] = raw["soil"][i]
+	var moved := {}
+	for id: Variant in raw["plants"]:
+		var plant: Variant = raw["plants"][id]
+		if not plant is Dictionary or not plant.get("slot") is Vector2i or not plant.get("species") is String:
+			return {}
+		moved[id] = plant.duplicate()
+		moved[id]["slot"] += slots_of(Layout.FIRST_BED).position
+		var species := Species.find(plant["species"])
+		if species and not species.supports.is_empty():
+			var square := square_of(moved[id]["slot"])
+			garden.build(species.supports[0], square, square)
+	return raw.merged({
+		"soil": soil_by_square, "plants": moved,
+		"pieces": garden.layout.pieces, "next_piece": garden.layout.next_id,
+	}, true)
 
 
 static func _fits(raw: Variant, example: Dictionary) -> bool:
@@ -546,13 +923,24 @@ static func _fits(raw: Variant, example: Dictionary) -> bool:
 
 ## Applies a change that the host made.
 func apply_patch(patch: Dictionary) -> void:
-	for square: int in patch.get("soil", {}):
-		soil[square] = patch["soil"][square].duplicate()
+	# Clear what has gone before adding, because pieces and plants may swap places.
+	for id: int in patch.get("pieces", {}):
+		if layout.pieces.has(id):
+			layout.drop(id)
 	for id: int in patch.get("plants", {}):
-		if patch["plants"][id] == null:
-			plants.erase(id)
+		if plants.has(id):
+			_remove_plant(id)
+	for id: int in patch.get("pieces", {}):
+		if patch["pieces"][id] != null:
+			layout.put(id, patch["pieces"][id].duplicate())
+	for square: Vector2i in patch.get("soil", {}):
+		if patch["soil"][square] == null:
+			soil.erase(square)
 		else:
-			plants[id] = patch["plants"][id].duplicate()
+			soil[square] = patch["soil"][square].duplicate()
+	for id: int in patch.get("plants", {}):
+		if patch["plants"][id] != null:
+			_put_plant(id, patch["plants"][id].duplicate())
 	rained = patch.get("rained", rained)
 	if patch.has("stores"):
 		stores.assign(patch["stores"].duplicate(true))

@@ -13,7 +13,8 @@ var _ground := Ground.new()
 var _meadow := Meadow.new()
 var _foliage := Foliage.new()
 var _hollow := CottageHollow.new()
-var _bed := BedView.new()
+var _beds := GardenView.new()
+var _built := BuildView.new()
 var _sky := SkyRig.new()
 var _weather := WeatherView.new()
 var _robin := Robin.new()
@@ -25,13 +26,14 @@ var _backdrop_time := 0.0
 
 func _ready() -> void:
 	var field := ImageTexture.create_from_image(_map.field)
-	for piece: Node3D in [_ground, _meadow, _foliage, _hollow, _bed, _sky, _weather, _robin, _backdrop_camera]:
+	for piece: Node3D in [_ground, _meadow, _foliage, _hollow, _beds, _built, _sky, _weather, _robin, _backdrop_camera]:
 		add_child(piece)
 	_ground.build(_map, field)
 	_meadow.build(_map)
 	_foliage.build(_map)
 	_hollow.build(_map)
-	_bed.build(_map)
+	_beds.build()
+	_built.build(_ground, _meadow)
 	_backdrop_camera.far = 220.0
 	_backdrop_camera.fov = 60.0
 	_backdrop_camera.make_current()
@@ -49,14 +51,16 @@ func enter() -> void:
 	_shown_hour = Session.clock.hour
 	_weather.snap()
 	_match_roster()
-	_bed.refresh()
+	_beds.refresh()
+	_built.refresh()
 	_show_sleepers()
 
 
 func leave() -> void:
 	for id: int in _gnomes.keys():
 		_remove_gnome(id)
-	_bed.refresh()
+	_beds.refresh()
+	_built.refresh()
 	_weather.snap()
 	_backdrop_camera.make_current()
 
@@ -125,7 +129,7 @@ func _add_gnome(id: int) -> void:
 	_gnomes[id] = newcomer
 	add_child(newcomer)
 	if newcomer.is_own:
-		newcomer.take_tools(_bed, Session.roster[id])
+		newcomer.take_tools(_beds, _built, Session.roster[id])
 
 
 func _remove_gnome(id: int) -> void:

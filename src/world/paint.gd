@@ -110,3 +110,33 @@ static func _spin(point: Vector2, side: int, sides: int) -> Vector3:
 	# Wrapping keeps the seam's corners identical so it shades smoothly.
 	var angle := TAU * (side % sides) / sides
 	return Vector3(cos(angle) * point.x, point.y, sin(angle) * point.x)
+
+
+## Joins everything drawn under a node into one mesh with a surface for each color, so a
+## model made of many parts is quick to draw.
+static func fused(root: Node3D) -> ArrayMesh:
+	var surfaces: Dictionary[Material, SurfaceTool] = {}
+	for part_node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var place := part_node.transform
+		var parent := part_node.get_parent() as Node3D
+		while parent != root:
+			place = parent.transform * place
+			parent = parent.get_parent() as Node3D
+		var material := part_node.material_override
+		if not surfaces.has(material):
+			surfaces[material] = SurfaceTool.new()
+			surfaces[material].begin(Mesh.PRIMITIVE_TRIANGLES)
+		# Only positions and normals matter to the toon shader.
+		var arrays := part_node.mesh.surface_get_arrays(0)
+		var plain := []
+		plain.resize(Mesh.ARRAY_MAX)
+		for channel: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_INDEX]:
+			plain[channel] = arrays[channel]
+		var source := ArrayMesh.new()
+		source.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, plain)
+		surfaces[material].append_from(source, 0, place)
+	var mesh := ArrayMesh.new()
+	for material in surfaces:
+		surfaces[material].commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+	return mesh

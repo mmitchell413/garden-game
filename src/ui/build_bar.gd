@@ -1,0 +1,94 @@
+class_name BuildBar
+extends VBoxContainer
+## What can be built, along the bottom of the screen while the plans are out.
+
+const KEYS := "F  move      Hold X  take back      B  finish building"
+
+var _builder: Builder
+var _slots: Array[PanelContainer] = []
+var _options := HBoxContainer.new()
+var _note := CozyTheme.note()
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alignment = BoxContainer.ALIGNMENT_END
+	add_theme_constant_override("separation", 10)
+	var detail := PanelContainer.new()
+	detail.add_theme_stylebox_override("panel", CozyTheme.slip())
+	detail.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	detail.custom_minimum_size.x = 640.0
+	add_child(detail)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 6)
+	detail.add_child(words)
+	_options.alignment = BoxContainer.ALIGNMENT_CENTER
+	_options.add_theme_constant_override("separation", 6)
+	words.add_child(_options)
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.add_child(_note)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	add_child(row)
+	for i in PieceKind.GROUPS.size():
+		row.add_child(_make_slot(i))
+	var keys := Label.new()
+	CozyTheme.float_text(keys, 18)
+	keys.text = KEYS
+	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(keys)
+
+
+func use_builder(builder: Builder) -> void:
+	_builder = builder
+	builder.chose.connect(refresh)
+	refresh()
+
+
+func refresh() -> void:
+	for i in _slots.size():
+		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _builder.group))
+		_slots[i].modulate.a = 1.0 if i == _builder.group else 0.82
+	for old in _options.get_children():
+		_options.remove_child(old)
+		old.queue_free()
+	for kind in PieceKind.in_group(PieceKind.GROUPS[_builder.group]):
+		_options.add_child(_make_option(kind.label(), kind == _builder.kind()))
+	var next := Label.new()
+	next.text = "  R  next"
+	next.add_theme_color_override("font_color", CozyTheme.FADED_INK)
+	_options.add_child(next)
+	_note.text = _builder.kind().note
+
+
+func _make_option(text: String, is_chosen: bool) -> Control:
+	var option := PanelContainer.new()
+	var box := CozyTheme.slip(is_chosen)
+	box.set_content_margin_all(6)
+	option.add_theme_stylebox_override("panel", box)
+	var label := Label.new()
+	label.text = text
+	option.add_child(label)
+	return option
+
+
+func _make_slot(index: int) -> Control:
+	var slot := PanelContainer.new()
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.custom_minimum_size = Vector2(98.0, 0.0)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", -2)
+	slot.add_child(column)
+	var icon := TextureRect.new()
+	icon.texture = ToolIcons.building(PieceKind.GROUPS[index])
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	column.add_child(icon)
+	var label := Label.new()
+	label.text = "%d  %s" % [index + 1, PieceKind.GROUPS[index].capitalize()]
+	label.add_theme_font_size_override("font_size", 17)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(label)
+	_slots.append(slot)
+	return slot

@@ -1,48 +1,50 @@
-class_name BedView
+class_name GardenView
 extends Node3D
-## Shows the garden bed: its boards, soil and plants, always matching Session.garden.
+## Shows the beds and what grows in them, always matching Session.garden. BuildView shows
+## everything else that has been built.
 
 const MARKER_SHADER := preload("res://shaders/marker.gdshader")
-const SOIL_SHADER := preload("res://shaders/soil.gdshader")
-const BOARD := 0.16
-const RIM := 0.36
-const SOIL_DETAIL := 14
-## Seconds for wet soil to darken, and for leaves to lift or sink.
-const SOIL_EASE := 3.0
+## Seconds for leaves to lift or sink.
 const LEAF_EASE := 1.2
+const SETTLED_PER_FRAME := 40
 const LOOK_STEP := 0.08
+## How far a tall plant leans with nothing to hold it, and after a windy day.
+const SPRAWL := 0.3
+const BENT := 0.8
 
-var _map: MapData
-var _soil_material := ShaderMaterial.new()
-var _soil_image := Image.create_empty(Garden.SQUARES.x, Garden.SQUARES.y, false, Image.FORMAT_RGBAF)
-var _soil_texture: ImageTexture
-var _shown_soil: Array[Color] = []
+## Bed id -> its view.
+var _plots: Dictionary[int, PlotView] = {}
 ## Plant id -> its node.
 var _plants: Dictionary[int, Node3D] = {}
-## Plant id -> its leaves, for plants that have sprouted, and how far they droop.
+## Plant id -> its leaves, for plants that have sprouted, and how far they droop now and
+## should droop.
 var _bodies: Dictionary[int, MeshInstance3D] = {}
 var _droops: Dictionary[int, float] = {}
+var _droop_goals: Dictionary[int, float] = {}
+## Plants whose posture may be out of date. A few are seen to each frame, because a shower
+## touches every plant at once.
+var _unsettled: Dictionary[int, bool] = {}
 ## Plant id -> (radius, height) of the space it fills, for looking at it.
 var _spaces: Dictionary[int, Vector2] = {}
 var _marker := MeshInstance3D.new()
 var _marker_material := ShaderMaterial.new()
 
 
-func build(map: MapData) -> void:
-	_map = map
-	position = map.on_ground(MapData.BED)
-	_add_boards()
-	_add_soil()
-	_add_collision()
+func build() -> void:
 	_add_marker()
 	Session.garden_replaced.connect(refresh)
 	Session.garden_changed.connect(_on_garden_changed)
 	Session.tool_used.connect(_on_tool_used)
 	refresh()
-	_ease_soil(INF)
 
 
 func refresh() -> void:
+	var beds := Session.garden.layout.beds()
+	for id: int in _plots.keys():
+		if not id in beds or _plots[id].area != Session.garden.layout.area_of(id):
+			_remove_plot(id)
+	for id in beds:
+		_show_plot(id)
 	for id: int in _plants.keys():
 		_remove_plant(id)
 	for id in Session.garden.plants:
@@ -50,21 +52,34 @@ func refresh() -> void:
 
 
 ## The slot and plant that a line of sight meets first, or an empty dictionary.
-func look_at_bed(from: Vector3, direction: Vector3) -> Dictionary:
+func look_at_soil(from: Vector3, direction: Vector3) -> Dictionary:
+	var garden := Session.garden
+	var nearby: Array[int] = []
+	for id in _plants:
+		var offset := _plants[id].position - from
+		if Vector2(offset.x, offset.z).length() < MapData.REACH + _spaces[id].x:
+			nearby.append(id)
 	var at := from
 	for i in ceili(MapData.REACH / LOOK_STEP):
 		at += direction * LOOK_STEP
-		if MapData.bed_distance(Vector2(at.x, at.z)) > 1.0:
-			continue
-		for id in _plants:
-			var offset := at - _plants[id].global_position
+		for id in nearby:
+			var offset := at - _plants[id].position
 			var is_beside := Vector2(offset.x, offset.z).length() < _spaces[id].x
 			if is_beside and offset.y > 0.0 and offset.y < _spaces[id].y:
-				return {"slot": Session.garden.plants[id]["slot"], "plant": id}
-		if at.y <= position.y + MapData.SOIL_HEIGHT:
-			var slot := MapData.slot_at(at)
-			return {"slot": slot, "plant": Session.garden.plant_at(slot)} if Garden.has_slot(slot) else {}
+				return {"slot": garden.plants[id]["slot"], "plant": id}
+		var slot := MapData.slot_at(at)
+		if garden.has_slot(slot) and at.y <= soil_height(slot):
+			return {"slot": slot, "plant": garden.plant_at(slot)}
+		if at.y < 0.0:
+			break
 	return {}
+
+
+## The top of the soil at a slot, or the lawn outside a bed.
+static func soil_height(slot: Vector2i) -> float:
+	var layout := Session.garden.layout
+	var bed := layout.bed_at(Garden.square_of(slot))
+	return layout.kind_of(bed).height if bed else 0.0
 
 
 ## Outlines the slots a tool would touch.
@@ -73,41 +88,23 @@ func mark(slots: Rect2i, is_allowed: bool) -> void:
 	if not _marker.visible:
 		return
 	var size := Vector2(slots.size) * MapData.SLOT
-	var corner := Vector2(slots.position) * MapData.SLOT - MapData.BED_HALF
-	_marker.position = Vector3(corner.x + size.x / 2.0, MapData.SOIL_HEIGHT + 0.13, corner.y + size.y / 2.0)
+	var middle := (Vector2(slots.position) + Vector2(slots.size) / 2.0) * MapData.SLOT - MapData.GRID_HALF
+	_marker.position = Vector3(middle.x, soil_height(slots.position) + 0.13, middle.y)
 	_marker.scale = Vector3(size.x, 1.0, size.y)
 	_marker_material.set_shader_parameter("size", size)
 	_marker_material.set_shader_parameter("strength", 1.0 if is_allowed else 0.35)
 
 
 func _process(delta: float) -> void:
-	_ease_soil(delta)
+	_settle_plants()
 	var leaf_ease := 1.0 - exp(-LEAF_EASE * delta)
 	for id in _bodies:
-		_droops[id] = lerpf(_droops[id], _droop_of(id), leaf_ease)
-		_bodies[id].set_instance_shader_parameter("droop", _droops[id])
-
-
-func _ease_soil(delta: float) -> void:
-	var share := 1.0 - exp(-SOIL_EASE * delta)
-	var has_changed := false
-	for i in Session.garden.soil.size():
-		var square := Session.garden.soil[i]
-		var target := Color(square["moisture"], square["ground"] / 2.0, square["nutrients"])
-		if _shown_soil.size() <= i:
-			_shown_soil.append(target)
-			has_changed = true
-		elif not _shown_soil[i].is_equal_approx(target):
-			_shown_soil[i] = _shown_soil[i].lerp(target, share)
-			has_changed = true
-		_soil_image.set_pixel(i % Garden.SQUARES.x, i / Garden.SQUARES.x, _shown_soil[i])
-	if has_changed:
-		_soil_texture.update(_soil_image)
+		if not is_equal_approx(_droops[id], _droop_goals[id]):
+			_droops[id] = lerpf(_droops[id], _droop_goals[id], leaf_ease)
+			_bodies[id].set_instance_shader_parameter("droop", _droops[id])
 
 
 func _droop_of(id: int) -> float:
-	if not Session.garden.plants.has(id):
-		return 0.0
 	var garden := Session.garden
 	if garden.stage_of(id) == Garden.Stage.SPENT:
 		return 0.45
@@ -116,16 +113,61 @@ func _droop_of(id: int) -> float:
 	var thirst: float = 0.0 if is_resting else 1.0 - needs["water"] / Garden.THIRSTY
 	var tired: float = 0.12 * garden.plants[id]["stress"]
 	# Cool-season plants flag in the heat of the day, even with wet feet.
-	var is_hot: bool = Session.today().high > garden.species_of(id).best_high
+	var is_hot: bool = garden.high_for(id, Session.today()) > garden.species_of(id).best_high
 	var wilt: float = (1.0 - needs["warmth"]) * 0.5 if is_hot else 0.0
 	return clampf(maxf(maxf(thirst, tired), wilt), 0.0, 1.0)
 
 
+func _lean_of(id: int) -> float:
+	if not Session.garden.lacks_support(id):
+		return 0.0
+	return BENT if Session.garden.plants[id]["bent"] > 0 else SPRAWL
+
+
+## Brings plants' posture in line with their soil, bed and supports.
+func _settle_plants() -> void:
+	var left := SETTLED_PER_FRAME
+	for id: int in _unsettled.keys():
+		if left == 0:
+			break
+		left -= 1
+		_unsettled.erase(id)
+		if _bodies.has(id):
+			_droop_goals[id] = _droop_of(id)
+			_bodies[id].set_instance_shader_parameter("lean", _lean_of(id))
+
+
+func _show_plot(id: int) -> void:
+	if _plots.has(id):
+		return
+	_plots[id] = PlotView.new()
+	add_child(_plots[id])
+	_plots[id].build(Session.garden.layout.kind_of(id), Session.garden.layout.area_of(id))
+
+
+func _remove_plot(id: int) -> void:
+	_plots[id].queue_free()
+	_plots.erase(id)
+
+
 func _on_garden_changed(patch: Dictionary) -> void:
+	for id: int in patch.get("pieces", {}):
+		if _plots.has(id):
+			_remove_plot(id)
+		if id in Session.garden.layout.beds():
+			_show_plot(id)
 	for id: int in patch.get("plants", {}):
 		_remove_plant(id)
 		if Session.garden.plants.has(id):
 			_show_plant(id)
+	if patch.has("pieces"):
+		for id in _bodies:
+			_unsettled[id] = true
+	for square: Vector2i in patch.get("soil", {}):
+		for slot in Layout.squares_in(Garden.slots_of(Rect2i(square, Vector2i.ONE))):
+			var plant := Session.garden.plant_at(slot)
+			if plant:
+				_unsettled[plant] = true
 
 
 func _remove_plant(id: int) -> void:
@@ -134,6 +176,7 @@ func _remove_plant(id: int) -> void:
 		_plants.erase(id)
 		_bodies.erase(id)
 		_droops.erase(id)
+		_droop_goals.erase(id)
 		_spaces.erase(id)
 
 
@@ -142,8 +185,8 @@ func _show_plant(id: int) -> void:
 	var species := garden.species_of(id)
 	var node := Node3D.new()
 	var slots := Garden.area(garden.plants[id]["slot"], species)
-	var middle := (Vector2(slots.position) + Vector2(slots.size) / 2.0) * MapData.SLOT - MapData.BED_HALF
-	node.position = Vector3(middle.x, MapData.SOIL_HEIGHT + 0.03, middle.y)
+	var middle := (Vector2(slots.position) + Vector2(slots.size) / 2.0) * MapData.SLOT - MapData.GRID_HALF
+	node.position = Vector3(middle.x, soil_height(slots.position) + 0.03, middle.y)
 	add_child(node)
 	_plants[id] = node
 	if garden.stage_of(id) == Garden.Stage.SEED:
@@ -157,6 +200,10 @@ func _show_plant(id: int) -> void:
 	node.add_child(body)
 	_bodies[id] = body
 	_droops[id] = _droop_of(id)
+	_droop_goals[id] = _droops[id]
+	body.set_instance_shader_parameter("lean", _lean_of(id))
+	# Room for the shader to lean it over.
+	body.extra_cull_margin = 2.0
 	body.set_instance_shader_parameter("droop", _droops[id])
 	body.set_instance_shader_parameter("yellowing",
 		clampf((garden.plants[id]["stress"] - Garden.YELLOWING_STRESS + 1) / 4.0, 0.0, 1.0))
@@ -207,7 +254,7 @@ func _add_picture(plaque: Node3D, species: Species) -> void:
 
 
 func _on_tool_used(_id: int, tool: Garden.Tool, slot: Vector2i) -> void:
-	var at := MapData.slot_position(slot) - position
+	var at := MapData.slot_position(slot, soil_height(slot))
 	match tool:
 		Garden.Tool.CAN:
 			at.y += 1.1
@@ -242,54 +289,6 @@ func _burst(at: Vector3, color: Color, amount: int, size: float, upward: float) 
 	burst.finished.connect(burst.queue_free)
 	add_child(burst)
 	burst.emitting = true
-
-
-func _add_boards() -> void:
-	var half := MapData.BED_HALF + Vector2.ONE * BOARD / 2.0
-	for side: float in [-1.0, 1.0]:
-		for layer in 2:
-			var height := RIM * (0.25 + 0.5 * layer)
-			var tone := Palette.HONEY_OAK.darkened(0.08 * (1 - layer))
-			Paint.part(self, Paint.rounded(Vector3(half.x * 2.0 + 0.1, RIM * 0.54, BOARD), 0.12), tone,
-				Vector3(0.03 * side, height, half.y * side), Vector3(0.0, 0.0, 0.15 * side))
-			Paint.part(self, Paint.rounded(Vector3(BOARD, RIM * 0.54, half.y * 2.0 + 0.1), 0.12), tone,
-				Vector3(half.x * side, height, 0.02 * side))
-		for end: float in [-1.0, 1.0]:
-			Paint.part(self, Paint.rounded(Vector3(0.3, RIM + 0.16, 0.3), 0.25), Palette.DARK_OAK,
-				Vector3(half.x * side, (RIM + 0.1) / 2.0, half.y * end), Vector3(0.0, 4.0 * side, 0.0))
-
-
-func _add_soil() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = MapData.BED_HALF * 2.0
-	plane.subdivide_width = Garden.SQUARES.x * SOIL_DETAIL
-	plane.subdivide_depth = Garden.SQUARES.y * SOIL_DETAIL
-	_soil_texture = ImageTexture.create_from_image(_soil_image)
-	_soil_material.shader = SOIL_SHADER
-	_soil_material.set_shader_parameter("squares", _soil_texture)
-	_soil_material.set_shader_parameter("grid", Vector2(Garden.SQUARES))
-	var soil := MeshInstance3D.new()
-	soil.mesh = plane
-	soil.material_override = _soil_material
-	soil.position.y = MapData.SOIL_HEIGHT
-	soil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(soil)
-
-
-## Gently sloped edges let gnomes stroll straight onto the soil without hopping.
-func _add_collision() -> void:
-	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var hull := ConvexPolygonShape3D.new()
-	var points := PackedVector3Array()
-	for level: Vector2 in [Vector2(0.6, -0.05), Vector2(0.05, MapData.SOIL_HEIGHT)]:
-		for x: float in [-1.0, 1.0]:
-			for z: float in [-1.0, 1.0]:
-				points.append(Vector3((MapData.BED_HALF.x + level.x) * x, level.y, (MapData.BED_HALF.y + level.x) * z))
-	hull.points = points
-	shape.shape = hull
-	body.add_child(shape)
-	add_child(body)
 
 
 func _add_marker() -> void:
