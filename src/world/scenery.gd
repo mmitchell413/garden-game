@@ -35,6 +35,10 @@ func build(map: MapData) -> void:
 	var road := MoleRoad.new()
 	add_child(road)
 	road.build(map, _glass)
+	if map.land.has("landmark"):
+		var landmark := Landmark.new()
+		add_child(landmark)
+		landmark.build(map)
 	_add_fence()
 	_add_stones()
 	for spot: Array in map.land["lanterns"]:

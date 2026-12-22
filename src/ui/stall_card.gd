@@ -139,7 +139,7 @@ func say(text: String) -> void:
 
 func refresh() -> void:
 	var market := Session.garden.market
-	_purse.text = str(market.coins)
+	_purse.text = TravelCard.grouped(market.coins)
 	if market.levels != _levels:
 		_levels = market.levels.duplicate()
 		_upgraded_at = Time.get_ticks_msec()

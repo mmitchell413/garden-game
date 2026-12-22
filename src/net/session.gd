@@ -267,10 +267,12 @@ func _stand_in(place: Place, left: Dictionary) -> void:
 
 func _sum_up_others() -> void:
 	visits.clear()
+	garden.growing_elsewhere.clear()
 	for id in _others:
 		var left: Garden = _others[id]["garden"]
 		var ready := left.plants.keys().filter(func(plant: int) -> bool: return left.is_ready(plant))
 		visits[id] = {"day": _others[id]["day"], "plants": left.plants.size(), "ready": ready.size()}
+		garden.growing_elsewhere.append_array(left.nearly_ready())
 
 
 func save_garden() -> void:
@@ -609,6 +611,8 @@ func _travel() -> void:
 	var left: Dictionary = _others.get(to.id, {})
 	if left.is_empty():
 		left = {"garden": Garden.new(), "day": to.first_day, "hour": DayClock.new().hour, "weather": Weather.new(Weather.new_seed(), to.climate)}
+		if to.welcome != "":
+			left["garden"].welcome(Species.find(to.welcome))
 	_others.erase(to.id)
 	# One purse, basket and seed box come along everywhere.
 	left["garden"].market = market

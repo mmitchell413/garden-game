@@ -111,11 +111,18 @@ func show_day(weather: Weather, day: int, days_known: int) -> void:
 		GardenCalendar.Season.SPRING:
 			_frost_note.text = "Frosty nights end around Spring %d." % climate.last_frost
 		GardenCalendar.Season.AUTUMN:
-			_frost_note.text = "Frosty nights begin around Autumn %d." % GardenCalendar.day_of_season(climate.first_frost)
+			var begins := GardenCalendar.day_of_season(climate.first_frost)
+			var is_later := GardenCalendar.season_name(climate.first_frost) != GardenCalendar.season_name(day)
+			if is_later:
+				_frost_note.text = "No frost until winter."
+			elif GardenCalendar.day_of_season(day) > begins:
+				_frost_note.text = "Frosty nights can come now, until spring."
+			else:
+				_frost_note.text = "Frosty nights begin around Autumn %d." % begins
 		GardenCalendar.Season.WINTER:
 			_frost_note.text = "Most nights are frosty. The garden is resting."
 		_:
-			_frost_note.text = "No frost until around Autumn %d." % GardenCalendar.day_of_season(climate.first_frost)
+			_frost_note.text = "No frost until around %s %d." % [GardenCalendar.season_name(climate.first_frost).capitalize(), GardenCalendar.day_of_season(climate.first_frost)]
 
 
 static func temperatures(weather: DayWeather) -> String:
@@ -137,10 +144,13 @@ static func planting_text(day: int) -> String:
 	var later: Array[String] = []
 	var market := Session.garden.market
 	for species in Species.all():
-		if market.is_unlocked(species) and not Climate.here().needs_glass(species) and not GardenWords.lacks_chill(species) and not GardenWords.is_too_tender(species) and GardenWords.fits_season(species, day):
+		if market.is_unlocked(species) and not Climate.here().needs_glass(species) and GardenWords.is_worth_planting(species, day):
 			if GardenWords.is_too_early(species, day):
 				later.append(species.title)
-			elif not GardenWords.is_too_late(species, day):
+			elif species.id in Place.here.show:
+				# What the garden is known for comes first.
+				names.push_front(species.title)
+			else:
 				names.append(species.title)
 	if names.is_empty():
 		return "Nothing to plant until spring. Prune sleeping bushes, leave them in the ground, and look out for the robin."

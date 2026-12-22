@@ -5,7 +5,7 @@
 		"first_day": 1,
 		"about": "Four gentle seasons, and a cottage to come home to.",
 		"suits": "almost every common plant",
-		"show": ["tomato", "tulip", "rose"],
+		"show": ["tomato", "daffodil", "carrot"],
 		"climate": {
 			"high": [63, 21],
 			"night": [40, 17],
@@ -58,6 +58,7 @@
 	},
 	"prairie": {
 		"name": "Prairie Rise",
+		"welcome": "echinacea",
 		"cost": 1200,
 		"first_day": 8,
 		"about": "Big sky, hot summers and cold winters. Wind and hail pass through, so bring stakes and netting.",
@@ -85,12 +86,13 @@
 		},
 		"land": {
 			"home": "farmhouse",
+			"landmark": [-24, 9, 0.6],
 			"edge": "rail",
 			"hills": 1.2,
 			"rim": 1.6,
 			"horizon": true,
 			"woods": "none",
-			"grass": [[1, "7c9350", "b3b065", "95ad5c"], [24, "77964c", "b0bd5e", "8fb257"], [44, "94904f", "c4a964", "98a55a"], [62, "9a8950", "cba95f", "a29c5a"], [86, "8f8056", "bba06a", "9d9262"], [104, "8a855a", "b0a26c", "94985f"], [113, "7c9350", "b3b065", "95ad5c"]],
+			"grass": [[1, "6a8644", "9ea34f", "7f9d4a"], [24, "77964c", "b0bd5e", "8fb257"], [44, "94904f", "c4a964", "98a55a"], [62, "9a8950", "cba95f", "a29c5a"], [86, "8f8056", "bba06a", "9d9262"], [104, "8a855a", "b0a26c", "94985f"], [113, "7c9350", "b3b065", "95ad5c"]],
 			"meadow_height": 1.35,
 			"cottage": [13.0, 23.0],
 			"turn": -3.0,
@@ -120,9 +122,10 @@
 	},
 	"mossy": {
 		"name": "Mossy Wood",
+		"welcome": "hydrangea",
 		"cost": 2200,
 		"first_day": 1,
-		"about": "Cool, damp and dappled with shade under very old trees. Soil stays moist by itself.",
+		"about": "Cool, damp and dappled with shade under very old trees. Soil dries slowly.",
 		"suits": "hydrangeas, foxgloves and wasabi",
 		"show": ["hydrangea", "foxglove", "wasabi"],
 		"climate": {
@@ -148,6 +151,7 @@
 		},
 		"land": {
 			"home": "stump",
+			"landmark": [26, 5, 0.5],
 			"edge": "hedge",
 			"hills": 3.2,
 			"rim": 9,
@@ -176,13 +180,14 @@
 			"barrel": [-17.6, 20.6],
 			"barrow": [-12.6, 8.4, 2.44],
 			"mushrooms": [[-22.6, 12.6], [-6.0, 27.6], [16.6, 21.4], [-26.6, -7.6], [-24.8, -29.6], [10.2, -27.4], [28.0, -22.6], [-34.6, 4.4], [-16, 16], [12, 19], [21, -19], [-12, -15.5], [33, -16]],
-			"trees": [[-25, 14, 19], [-6, 30, 17], [19, 24, 22], [31, 12, 16], [-29, -7, 20], [-26, -33, 18], [8, -29, 21], [28, -26, 19], [-37, 6, 22], [38, -3, 17], [-19, -14, 16], [21, 17, 15], [-36, 20, 19], [36, 22, 20], [13, -20, 16]],
+			"trees": [[-19.5, 2, 22], [-18.5, -5.5, 17], [-25, 14, 19], [-6, 30, 17], [19, 24, 22], [31, 12, 16], [-29, -7, 20], [-26, -33, 18], [8, -29, 21], [28, -26, 19], [-37, 6, 22], [38, -3, 17], [-19, -14, 16], [21, 17, 15], [-36, 20, 19], [36, 22, 20], [13, -20, 16]],
 			"bushes": [[-18.6, 21.0], [-18.0, 18.8], [-7.6, 22.0], [-7.0, 24.4], [35.4, -6.0], [33.6, -13.8], [29.0, -17.0], [-33.0, -20.0], [14.0, -21.0], [-16.0, -14.5], [24.0, 14.0], [-30.0, 24.0]],
 			"boulders": [[20.2, -11.6, 0.9], [21.2, -12.6, 0.6], [31.8, -1.8, 1.1], [24.6, -0.9, 0.55]]
 		}
 	},
 	"seaside": {
 		"name": "Seaside Terrace",
+		"welcome": "lavender",
 		"cost": 3600,
 		"first_day": 1,
 		"about": "Mild all year with dry summers, sea air and no frost. Winter brings the rain.",
@@ -209,6 +214,7 @@
 		},
 		"land": {
 			"home": "villa",
+			"landmark": [18.6, 5, -1.571],
 			"edge": "wall",
 			"hills": 1.8,
 			"rim": 9,
@@ -247,11 +253,12 @@
 	},
 	"alpine": {
 		"name": "Alpine Ledge",
+		"welcome": "blue_poppy",
 		"cost": 5500,
 		"first_day": 22,
 		"about": "A short, bright summer high in the mountains, then deep snow. Plants from the heights love it.",
-		"suits": "blue poppies, rhubarb and hardy greens",
-		"show": ["blue_poppy", "rhubarb", "kale"],
+		"suits": "blue poppies, strawberries and hardy greens",
+		"show": ["blue_poppy", "strawberry", "kale"],
 		"climate": {
 			"high": [51, 19],
 			"night": [34, 15],
@@ -275,6 +282,7 @@
 		},
 		"land": {
 			"home": "chalet",
+			"landmark": [-6, 32, 3.1416],
 			"edge": "rocks",
 			"hills": 2.4,
 			"rim": 20,
@@ -313,11 +321,12 @@
 	},
 	"lagoon": {
 		"name": "Lagoon Isle",
+		"welcome": "pineapple",
 		"cost": 9000,
 		"first_day": 1,
 		"about": "Warm every day of the year. Summer and autumn bring the rains, and winter is dry. Nothing here ever sees frost.",
 		"suits": "bananas, cacao and orchids",
-		"show": ["banana", "cacao", "moth_orchid"],
+		"show": ["pineapple", "cacao", "moth_orchid"],
 		"climate": {
 			"high": [85, 2],
 			"night": [73, 3],
@@ -339,6 +348,7 @@
 		},
 		"land": {
 			"home": "hut",
+			"landmark": [-36, -12, 0],
 			"edge": "none",
 			"hills": 1.4,
 			"rim": -12,

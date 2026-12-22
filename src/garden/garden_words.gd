@@ -248,13 +248,36 @@ static func score_word(score: float) -> String:
 
 
 static func seed_note(species: Species, day: int) -> String:
-	var months := " and ".join(species.seasons)
 	var fit := planting_fit(species, day)
 	if species.size > Garden.SLOTS_PER_SQUARE:
 		fit += " Needs %s squares." % species.squares_word()
 	if Climate.here().needs_glass(species):
 		return "Likes %d to %d°F.\n%s" % [species.best_low, species.best_high, fit]
-	return "Plant in %s. Likes %d to %d°F.\n%s" % [months, species.best_low, species.best_high, fit]
+	return "%s. Likes %d to %d°F.\n%s" % [planting_time(species), species.best_low, species.best_high, fit]
+
+
+## The seasons it can be planted in here.
+static func planting_time(species: Species) -> String:
+	var here: Array = seasons_here(species)
+	if Climate.here().has_frost() or here.is_empty():
+		here = species.seasons
+	return "Plant it any time here" if here.size() == GardenCalendar.SEASONS_PER_YEAR else "Plant in %s" % list_of(here)
+
+
+## "spring", "spring and autumn" or "spring, autumn and winter".
+static func list_of(names: Array) -> String:
+	if names.size() < 2:
+		return "".join(names)
+	return "%s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
+
+
+static func seasons_here(species: Species) -> Array[String]:
+	var found: Array[String] = []
+	for season in GardenCalendar.SEASONS_PER_YEAR:
+		var middle := season * GardenCalendar.DAYS_PER_SEASON + GardenCalendar.DAYS_PER_SEASON / 2
+		if fits_season(species, middle):
+			found.append(GardenCalendar.season_name(middle))
+	return found
 
 
 ## How a plant likes to live, for the journal.
@@ -262,7 +285,7 @@ static func facts(species: Species) -> String:
 	const WATER := {"low": "a little water", "medium": "steady water", "high": "plenty of water", "pond": "a pond to live in"}
 	const SUN := {"full": "full sun", "part": "part shade or sun", "shade": "shade"}
 	var lines: Array[String] = []
-	var when := "Grow it under heated glass" if Climate.here().needs_glass(species) else "Plant in %s" % " and ".join(species.seasons)
+	var when := "Grow it under heated glass" if Climate.here().needs_glass(species) else planting_time(species)
 	lines.append("%s. Takes about %s%s." % [when, _long_time(roundi(species.days)), ", then %s every year" % ("blooms" if species.picture == "flower" else "crops") if species.is_yearly else ""])
 	lines.append("Likes %d to %d°F, %s and %s." % [species.best_low, species.best_high, SUN[species.sun], WATER[species.water_level]])
 	var wants: Array[String] = []
@@ -294,7 +317,8 @@ static func unlock_text(market: Market, species: Species) -> String:
 
 ## Whether to put it with the seeds for now: in season, and with time to ripen.
 static func is_worth_planting(species: Species, day: int) -> bool:
-	return fits_season(species, day) and not lacks_chill(species) and not is_too_tender(species) and not is_too_late(species, day)
+	return fits_season(species, day) and not lacks_chill(species) and not is_too_tender(species) and not is_too_late(species, day) \
+		and (best_warmth(species) >= 0.75 or species.is_bulb())
 
 
 ## Where there is never frost, anything can also be planted whenever it is warm enough for it.
@@ -311,10 +335,15 @@ static func is_too_tender(species: Species) -> bool:
 
 ## Whether no season here has the warmth it likes.
 static func is_never_comfortable(species: Species) -> bool:
+	return best_warmth(species) < 0.35
+
+
+## How well the best season here suits it.
+static func best_warmth(species: Species) -> float:
+	var best := 0.0
 	for season in GardenCalendar.SEASONS_PER_YEAR:
-		if species.warmth_score(Climate.here().daytime_high(season * GardenCalendar.DAYS_PER_SEASON + GardenCalendar.DAYS_PER_SEASON / 2)) >= 0.35:
-			return false
-	return true
+		best = maxf(best, species.warmth_score(Climate.here().daytime_high(season * GardenCalendar.DAYS_PER_SEASON + GardenCalendar.DAYS_PER_SEASON / 2)))
+	return best
 
 
 ## Bulbs and some others only bloom or crop after a cold winter.
@@ -347,6 +376,8 @@ static func planting_fit(species: Species, day: int) -> String:
 		return "Safest after Spring %d, when frosts end." % Climate.here().last_frost
 	if species.is_bulb() or species.chill_nights > 0 or species.warmth_score(high) >= 0.75:
 		return GOOD_NOW
+	if best_warmth(species) < 0.75:
+		return "Always a little %s for it here, so it stays slow." % ("hot" if high > species.best_high else "cool")
 	if high > species.best_high:
 		return "Fine to plant. It grows slowly in this heat, then picks up."
 	return "Too cool to grow yet." if species.warmth_score(high) < 0.35 else "Fine to plant. A little slow until it warms up."
@@ -364,10 +395,11 @@ static func next_season(species: Species, day: int) -> String:
 ## What to know on coming to a garden.
 static func arrival_notes(place: Place, garden: Garden, today: DayWeather) -> Array[String]:
 	var notes: Array[String] = []
-	if garden.plants.is_empty():
+	if today.day == place.first_day and place.welcome != "":
 		notes.append(place.about)
 		notes.append("Good for %s." % place.suits)
-		notes.append("There is an empty bed inside the fence. Your seeds, coins and tools came along.")
+		var gift := Species.find(place.welcome)
+		notes.append("The moles have dug you a bed and planted %s young %s plants. Your seeds, coins and tools came along." % ["three" if Garden.welcome_count(gift) == 3 else "two", gift.title])
 	else:
 		notes.append("Everything is just as you left it.")
 		var ready := {}
@@ -536,7 +568,7 @@ static func next_step(garden: Garden, today: DayWeather) -> String:
 	const BUILD_TIP := "Want more room? Press B to build beds and paths."
 	var market := garden.market
 	if not market.harvested.is_empty():
-		if market.earned == 0:
+		if market.earned == 0 and Place.here.id == Place.HOME:
 			return "Take your basket to the market, along the path beyond the far gate." if not garden.stores.is_empty() \
 				else "The market has opened, along the path beyond the far gate."
 		if garden.plants.is_empty() and not market.seeds.values().any(func(left: int) -> bool: return left > 0):

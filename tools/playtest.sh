@@ -34,6 +34,7 @@
 #   tools/playtest.sh /tmp/shots "click Garden alone" "walk_to 0 -11" "shot gate" "state"
 #
 # Needs Godot 4.8 as "godot" (or set GODOT). Without a screen it also needs Xvfb.
+# Options for the game work too: put "--join=127.0.0.1" before the steps to visit a second copy.
 # Set SIZE to try another window size, such as SIZE=1280x720.
 set -euo pipefail
 if [ $# -lt 2 ]; then

@@ -56,8 +56,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = CozyTheme.create()
-	CozyTheme.float_text(_date, 26)
-	CozyTheme.float_text(_time, 20)
+	_date.add_theme_font_size_override("font_size", 24)
+	_time.add_theme_font_size_override("font_size", 18)
 	CozyTheme.float_text(_friends, 18)
 	CozyTheme.float_text(_hints, 18)
 	CozyTheme.float_text(_morning, 44)
@@ -67,10 +67,7 @@ func _ready() -> void:
 	CozyTheme.float_text(_prompt, 24)
 	CozyTheme.float_text(_toast, 26)
 	CozyTheme.float_text(_bedtime_words, 34)
-	_date.position = Vector2(28.0, 20.0)
-	_time.position = Vector2(28.0, 54.0)
-	add_child(_date)
-	add_child(_time)
+	add_child(_make_date_slip())
 
 	# The icon sits on a paper slip, so it shows against any sky.
 	var slip := PanelContainer.new()
@@ -185,7 +182,7 @@ func begin(gnome: Gnome) -> void:
 	_coins_shown = -1
 	_builder.toggled.connect(_match_builder)
 	_match_builder()
-	_notes.visible = false
+	_notes.text = ""
 	_toast.modulate.a = 0.0
 	_show_calendar(false)
 	_refresh_sleepers()
@@ -208,6 +205,20 @@ func _process(_delta: float) -> void:
 		_calendar.show_day(Session.weather, Session.clock.day, Session.garden.market.forecast_days())
 	_show_purse()
 	_refresh_target()
+
+
+## The date, the time and the garden, on paper so they can be read against any sky.
+func _make_date_slip() -> Control:
+	var slip := PanelContainer.new()
+	slip.add_theme_stylebox_override("panel", CozyTheme.slip())
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slip.position = Vector2(24.0, 14.0)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", -6)
+	column.add_child(_date)
+	column.add_child(_time)
+	slip.add_child(column)
+	return slip
 
 
 func _make_purse() -> Control:
@@ -242,7 +253,7 @@ func _show_purse() -> void:
 		_purse_tween.tween_interval(PURSE_SECONDS)
 		_purse_tween.tween_callback(func() -> void: _purse_change.visible = false)
 	_coins_shown = coins
-	_purse.text = str(coins)
+	_purse.text = TravelCard.grouped(coins)
 
 
 func _open_stall(neighbor: String) -> void:
@@ -259,6 +270,7 @@ func _open_travel() -> void:
 	_belt.is_reading = true
 	_travel.open()
 	_match_builder()
+	_refresh_trip()
 	card_opened.emit()
 
 
@@ -307,6 +319,7 @@ func _on_told(text: String) -> void:
 
 ## The tools make way for the plans.
 func _match_builder() -> void:
+	_refresh_trip.call_deferred()
 	_slips.visible = not _journal.visible and not _travel.visible
 	_toolbar.visible = not _builder.is_open and not is_card_open()
 	_build_bar.visible = _builder.is_open
@@ -365,8 +378,10 @@ func _on_day_started(day: int, notes: Array[String]) -> void:
 
 ## A trip needs a yes from everyone, so each player sees where things stand.
 func _refresh_trip() -> void:
-	_trip.visible = not Session.trip.is_empty() and Session.roster.size() > 1 and Session.is_active()
-	if not _trip.visible:
+	var is_asking := not Session.trip.is_empty() and Session.roster.size() > 1 and Session.is_active()
+	# The travel card has a line of its own to say it in.
+	_trip.visible = is_asking and not _travel.visible
+	if not is_asking:
 		return
 	var to := Place.find(Session.trip["to"]).title
 	var suggested_by: int = Session.trip["by"]
@@ -379,10 +394,13 @@ func _refresh_trip() -> void:
 				waiting.append(Session.roster[id]["name"])
 		_trip_words.text = "Off to %s once you hear from %s.\n%sN   Stay after all" % [to, " and ".join(waiting), "Y   Go now, everyone          " if Session.is_host() else ""]
 	_trip.reset_size()
+	_trip.offset_top = 8.0 if is_card_open() else 84.0
+	if _travel.visible:
+		_travel.say(_trip_words.text)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _trip.visible:
+	if Session.trip.is_empty() or Session.roster.size() < 2:
 		return
 	for action: String in ["agree", "decline"]:
 		if event.is_action_pressed(action):
@@ -503,6 +521,7 @@ func _refresh_target() -> void:
 	_hold_bar.visible = progress > 0.0
 	_hold_bar.value = progress
 	var is_reading := _calendar.visible or is_card_open()
+	_notes.visible = _notes.text != "" and not is_reading
 	_card.visible = not target.is_empty() and not is_reading
 	_next_step_words.text = GardenWords.next_step(Session.garden, Session.today())
 	_next_step.visible = _next_step_words.text != "" and not is_reading and not _builder.is_open
@@ -556,7 +575,6 @@ func _show_toast(text: String) -> void:
 
 func _show_notes(notes: Array[String]) -> void:
 	_notes.text = "\n".join(notes)
-	_notes.visible = not notes.is_empty()
 	_notes.reset_size()
 	if _notes_tween:
 		_notes_tween.kill()

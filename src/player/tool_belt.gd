@@ -158,12 +158,18 @@ func _process(delta: float) -> void:
 	_move_hand(delta)
 
 
+## Whether the gnome looks roughly towards a place, so words about it stay out of other views.
+func _is_facing(point: Vector2) -> bool:
+	var ahead := Vector2(-global_basis.z.x, -global_basis.z.z).normalized()
+	return ahead.dot((point - Vector2(_gnome.position.x, _gnome.position.z)).normalized()) > 0.3
+
+
 func _look() -> void:
 	var is_playing := not is_reading and not is_building and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
 	var feet := Vector2(_gnome.position.x, _gnome.position.z)
 	is_at_door = feet.distance_to(Place.here.map().door) < 1.9
 	neighbor = Place.here.map().neighbor_near(feet) if is_playing else ""
-	is_at_tunnel = is_playing and Place.here.map().is_at_tunnel(feet)
+	is_at_tunnel = is_playing and Place.here.map().is_at_tunnel(feet) and _is_facing(Place.here.map().tunnel)
 	target = _beds.look_at_soil(global_position, -global_basis.z) if is_playing else {}
 	offer = Session.garden.offer(tool, target["slot"], seed_species().id, Session.today()) if not target.is_empty() else {}
 	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):

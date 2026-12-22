@@ -190,7 +190,7 @@ func _go_travelling(own: Gnome) -> void:
 	if _slot != 1:
 		Session.answer_trip(true)
 	_check(await _wait_for(func() -> bool: return Place.here.id == "seaside", 8.0), "then everyone travels together")
-	_check(Session.garden.plants.is_empty() and Session.clock.day == 1, "to a garden with a date of its own")
+	_check(Session.garden.plants.size() == 3 and Session.clock.day == 1, "to a garden with a date of its own")
 	_check(Session.visits.get("hollow", {}).get("plants") == plants, "while the first one waits")
 	_check(await _wait_for(func() -> bool: return Vector2(own.position.x, own.position.z).distance_to(Place.here.map().tunnel_stand) < 3.0, 4.0), "everyone steps out of the round door")
 	await _seconds(0.7)

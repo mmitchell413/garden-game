@@ -7,10 +7,15 @@ signal closed
 
 const WIDTH := 940.0
 const PICTURE := 40
+## What the title, the words under it and the last button take, with a margin.
+const ROOM_AROUND := 215.0
 
+## The garden that was clicked once. Coins go only on the second click.
+var _asked := ""
 var _purse := Label.new()
 var _speech := Label.new()
 var _rows := VBoxContainer.new()
+var _scroll := ScrollContainer.new()
 var _stay := CozyTheme.button("Stay here", close)
 
 
@@ -35,7 +40,13 @@ func _ready() -> void:
 	_speech.add_theme_font_size_override("font_size", 20)
 	column.add_child(_speech)
 	_rows.add_theme_constant_override("separation", 6)
-	column.add_child(_rows)
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_scroll.add_child(_rows)
+	column.add_child(_scroll)
+	_rows.minimum_size_changed.connect(_fit)
+	get_viewport().size_changed.connect(_fit)
 	_stay.size_flags_horizontal = Control.SIZE_SHRINK_END
 	column.add_child(_stay)
 	visible = false
@@ -52,10 +63,17 @@ func _ready() -> void:
 
 func open() -> void:
 	_speech.text = "The moles dug these tunnels long ago. Each garden keeps its own date and waits, just as you left it, until you come back. Coins, seeds and tools come along."
+	_asked = ""
 	visible = true
 	Session.is_talking = true
 	refresh()
 	_stay.grab_focus()
+
+
+## The list scrolls only when the window is too low for all of it.
+func _fit() -> void:
+	_scroll.custom_minimum_size.y = minf(_rows.get_combined_minimum_size().y, get_viewport_rect().size.y - ROOM_AROUND)
+	reset_size()
 
 
 func close() -> void:
@@ -72,7 +90,7 @@ func say(text: String) -> void:
 
 func refresh() -> void:
 	var market := Session.garden.market
-	_purse.text = str(market.coins)
+	_purse.text = grouped(market.coins)
 	var focused := get_viewport().gui_get_focus_owner()
 	var kept := str(focused.get_meta("deal", "")) if focused and is_ancestor_of(focused) else ""
 	for old in _rows.get_children():
@@ -144,13 +162,18 @@ static func state_text(place: Place, market: Market) -> String:
 
 func _make_button(place: Place, market: Market) -> Button:
 	var is_open := market.gardens.has(place.id)
-	var button := CozyTheme.button("Go" if is_open else "Open for %s" % grouped(place.cost), func() -> void:
+	var button := CozyTheme.button("Go" if is_open else ("Yes, spend %s" if place.id == _asked else "Open for %s") % grouped(place.cost), func() -> void:
 		if Session.garden.market.gardens.has(place.id):
 			Session.suggest_trip(place.id)
 			close()
+		elif _asked == place.id:
+			_asked = ""
+			Session.trade("garden", place.id)
 		else:
-			Session.trade("garden", place.id))
-	button.custom_minimum_size.x = 170.0
+			_asked = place.id
+			say("Open the way to %s for %s coins? It stays open for good." % [place.title, grouped(place.cost)])
+			refresh())
+	button.custom_minimum_size.x = 190.0
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.disabled = not is_open and (market.coins < place.cost or not Session.may_trade(Session.own_id()))
 	button.set_meta("deal", place.id)

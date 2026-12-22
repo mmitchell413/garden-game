@@ -24,6 +24,7 @@ func _ready() -> void:
 			_test_land(place)
 			_test_weather(place)
 			_test_what_suits_it(place)
+			_test_welcome(place)
 		Place.here = Place.find(Place.HOME)
 		_test_glass()
 		_test_buying()
@@ -116,6 +117,24 @@ func _test_what_suits_it(place: Place) -> void:
 		_check(garden.plants.has(plant) and garden.is_ready(plant), "%s ripens outdoors at %s" % [species_id, place.id])
 
 
+## The young plants a new garden starts with come through their first year with water.
+func _test_welcome(place: Place) -> void:
+	if place.welcome == "":
+		return
+	var garden := Garden.new()
+	garden.current_day = place.first_day
+	garden.welcome(Species.find(place.welcome))
+	_equal(garden.plants.size(), Garden.welcome_count(Species.find(place.welcome)), "%s has a welcome waiting" % place.id)
+	_check(garden.offer(Garden.Tool.TROWEL, (Layout.FIRST_BED.position + Vector2i(0, 2)) * Garden.SLOTS_PER_SQUARE, "radish")["can"], "with room to plant more")
+	var weather := Weather.new(5, place.climate)
+	for day in range(place.first_day, place.first_day + GardenCalendar.DAYS_PER_YEAR):
+		for square: Vector2i in garden.soil:
+			garden.soil[square]["moisture"] = maxf(garden.soil[square]["moisture"], 0.7)
+		garden.pass_night(weather.on(day), weather.on(day + 1))
+	_equal(garden.plants.size(), Garden.welcome_count(Species.find(place.welcome)), "%s keeps its welcome plants all year" % place.id)
+	_check(garden.plants.keys().all(func(id: int) -> bool: return garden.stage_of(id) != Garden.Stage.SPENT), "and they are well")
+
+
 func _test_glass() -> void:
 	var lagoon := Place.find("lagoon").climate
 	for species in Species.all():
@@ -166,7 +185,7 @@ func _test_travel() -> void:
 	var left := Session.garden.market.coins
 	_equal(Place.here.id, "alpine", "alone, one word is enough to travel")
 	_equal(Session.clock.day, Place.find("alpine").first_day, "a new garden begins in its own spring")
-	_check(Session.garden.plants.is_empty() and Session.garden.layout.beds().size() == 1, "with one empty bed")
+	_check(Session.garden.plants.size() == 3 and Session.garden.layout.beds().size() == 1, "with one bed, and three young plants in it")
 	_equal(Session.weather.climate, Place.find("alpine").climate, "under its own sky")
 	_equal(Session.visits["hollow"]["plants"], 1, "the radish at home is not forgotten")
 	Session.garden.market.coins -= 100
@@ -255,6 +274,15 @@ func _test_walking(place: Place) -> void:
 	for point in map.paths[2].slice(1):
 		await _walk_to(gnome, point)
 	_check(map.market_distance(_feet(gnome)) < 0.0, "%s: the market can be reached" % place.id)
+	if place.id in ["mossy", "lagoon"]:
+		var mark: Array = place.land["landmark"]
+		var at := MapData.point_of(mark)
+		var along := Vector2(sin(mark[2]), cos(mark[2])) if place.id == "mossy" else -at.normalized()
+		gnome.stand_at(map.on_ground(at + along * 4.6) + Vector3.UP * 0.3)
+		var far := at - along * (4.6 if place.id == "mossy" else 4.0)
+		await _walk_to(gnome, far)
+		_check(_feet(gnome).distance_to(far) < 0.6, "%s: gnomes can walk along the landmark, %.1f left" % [place.id, _feet(gnome).distance_to(far)])
+		_check(gnome.position.y > map.sea, "%s: with dry feet" % place.id)
 	for turn in 4:
 		gnome.stand_at(map.on_ground(Vector2.from_angle(TAU * turn / 4.0 + 0.4) * 21.0) + Vector3.UP * 0.3)
 		await _walk_to(gnome, Vector2.from_angle(TAU * turn / 4.0 + 0.4) * 80.0, 420)

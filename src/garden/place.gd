@@ -21,6 +21,8 @@ var about := ""
 var suits := ""
 ## Plants that show what it is good for.
 var show: Array[String] = []
+## Planted in the first bed before the group arrives.
+var welcome := ""
 var climate: Climate
 ## Where everything stands. See MapData.
 var land := {}
@@ -52,6 +54,7 @@ static func _load() -> void:
 		place.about = entry["about"]
 		place.suits = entry["suits"]
 		place.show.assign(entry["show"])
+		place.welcome = entry.get("welcome", "")
 		place.climate = Climate.new(entry["climate"], place.first_day)
 		place.land = entry["land"]
 		_all[place_id] = place

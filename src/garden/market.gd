@@ -294,15 +294,16 @@ func put_in_basket(species: Species, count: int, quality: float) -> void:
 # --- Overnight -------------------------------------------------------------------------
 
 ## Prices recover, and neighbors who are not waiting for anything think of something. The
-## ids of plants that could be had soon come from the garden. Returns the neighbors who ask.
-func pass_night(day: int, in_reach: Array[String]) -> Array[String]:
+## ids of plants that could be had soon come from the garden,
+## with those in other gardens, which are only waited for. Returns the neighbors who ask.
+func pass_night(day: int, in_reach: Array[String], elsewhere: Array[String] = []) -> Array[String]:
 	for species_id: String in glut.keys():
 		glut[species_id] -= GLUT_RECOVERY
 		if glut[species_id] <= 0.0:
 			glut.erase(species_id)
 	for neighbor_id: String in requests.keys():
 		var request := requests[neighbor_id]
-		if day - request["day"] >= PATIENCE and not request["species"] in in_reach:
+		if day - request["day"] >= PATIENCE and not request["species"] in in_reach and not request["species"] in elsewhere:
 			requests.erase(neighbor_id)
 	var asking: Array[String] = []
 	# They wait until the first harvest, and then ask one at a time.
