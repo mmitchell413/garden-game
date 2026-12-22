@@ -13,6 +13,7 @@ if ! timeout 120 "$GODOT" --headless --path . --import > "$LOGS/import" 2>&1; th
 fi
 
 declare -A jobs
+failed=0
 launch() {
 	local name="$1"
 	shift
@@ -20,29 +21,41 @@ launch() {
 	jobs[$name]=$!
 }
 
+# Waits for everything launched so far and prints how it went.
+finish() {
+	local name result
+	for name in "${!jobs[@]}"; do
+		result=0
+		wait "${jobs[$name]}" || result=$?
+		# A script error does not change Godot's exit code, so look for one too.
+		if [ "$result" -ne 0 ] || grep -q "SCRIPT ERROR" "$LOGS/$name"; then
+			failed=1
+			echo "--- $name failed (exit $result)"
+			grep -vE "leaked|^ *at: |^$" "$LOGS/$name"
+		else
+			echo "$name passed: $(grep -E 'checks|: ok' "$LOGS/$name")"
+		fi
+	done
+	jobs=()
+}
+
 launch unit res://tests/unit_tests.tscn
 launch garden res://tests/garden_tests.tscn
 launch species res://tests/species_tests.tscn
 launch weather res://tests/species_tests.tscn -- weather
 launch places res://tests/place_tests.tscn
-launch walks res://tests/place_tests.tscn -- walk
 launch coop-host res://tests/coop_peer.tscn -- role=host slot=0
 for slot in 1 2 3; do
 	launch "coop-guest-$slot" res://tests/coop_peer.tscn -- role=guest "slot=$slot"
 done
 launch coop-extra res://tests/coop_peer.tscn -- role=extra
+finish
 
-failed=0
-for name in "${!jobs[@]}"; do
-	result=0
-	wait "${jobs[$name]}" || result=$?
-	# A script error does not change Godot's exit code, so look for one too.
-	if [ "$result" -ne 0 ] || grep -q "SCRIPT ERROR" "$LOGS/$name"; then
-		failed=1
-		echo "--- $name failed (exit $result)"
-		grep -vE "leaked|^ *at: |^$" "$LOGS/$name"
-	else
-		echo "$name passed: $(grep -E 'checks|: ok' "$LOGS/$name")"
-	fi
+# These keep a processor busy each, so they wait until the co-op players are done.
+launch walks-1 res://tests/place_tests.tscn -- walk hollow prairie mossy
+launch walks-2 res://tests/place_tests.tscn -- walk seaside alpine lagoon
+for place in prairie mossy seaside alpine lagoon; do
+	launch "weather-$place" res://tests/species_tests.tscn -- weather "garden=$place"
 done
+finish
 exit "$failed"

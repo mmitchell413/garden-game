@@ -185,7 +185,7 @@
 		"name": "Seaside Terrace",
 		"cost": 3600,
 		"first_day": 1,
-		"about": "Mild all year with dry summers, sea air and almost no frost. Winter brings the rain.",
+		"about": "Mild all year with dry summers, sea air and no frost. Winter brings the rain.",
 		"suits": "lavender, figs, olives and lemons",
 		"show": ["lavender", "meyer_lemon", "olive"],
 		"climate": {

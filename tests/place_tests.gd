@@ -1,6 +1,6 @@
 extends Node
 ## Checks the six gardens: their land, climate, prices, and the journeys between them. Run
-## with tests/run.sh. "walk" walks every map instead.
+## with tests/run.sh. "walk hollow seaside" walks those maps instead, and "walk" walks them all.
 
 const SAVE_PATH := "user://place_test.save"
 const YEARS := 3
@@ -12,8 +12,11 @@ var _checks := 0
 
 
 func _ready() -> void:
-	if "walk" in OS.get_cmdline_user_args():
+	var words := OS.get_cmdline_user_args()
+	if "walk" in words:
 		for place in Place.all():
+			if words.size() > 1 and place.id not in words:
+				continue
 			await _test_walking(place)
 	else:
 		for place in Place.all():
