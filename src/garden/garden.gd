@@ -58,12 +58,26 @@ const SOGGY_WATER := 0.5
 ## How moist sprinklers leave the soil each morning.
 const SPRINKLED := 0.75
 
+## Compost feeds a square this much, and only soil below the limit has room for it.
+const COMPOST_SCOOP := 0.35
+const COMPOST_LIMIT := 0.6
+## Winter days warmer than this, as under glass, keep a plant awake.
+const AWAKE_ABOVE := 55.0
+## Fruit left this long past its best falls by itself, and the plant looks to next year.
+const FALLS_AFTER := 10
+## What pruning adds to each harvest, as a share of the usual one.
+const PRUNED_SHARE := 0.34
+const FROST_SWEETNESS := 0.2
+## A slow plant counts as nearly ready within this many days.
+const NEARLY_READY := 14
+
 const NEW_SOIL := {"ground": Ground.ROUGH, "moisture": START_MOISTURE, "nutrients": START_NUTRIENTS, "rainy_days": 0}
 
 ## What every plant keeps track of. Saves from older versions get these for anything new.
 const NEW_PLANT := {
 	"species": "", "slot": Vector2i.ZERO, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
 	"ripe_nights": 0, "picked": 0, "by": 1, "frosted": 0, "bruised": 0, "bent": 0, "ended": false,
+	"chill": 0, "cropped": 0, "asleep": false, "pruned": false, "sweet": false,
 }
 
 var layout := Layout.new()
@@ -72,7 +86,8 @@ var layout := Layout.new()
 var soil: Dictionary[Vector2i, Dictionary] = {}
 ## Plant id -> the entries of NEW_PLANT. "by" is the player who planted it, "frosted",
 ## "bruised" and "bent" count the nights until damage has grown out, and "ended" means a hard
-## frost finished it. Add and remove plants with _put_plant and _remove_plant.
+## frost finished it. "chill" counts cold nights, "cropped" is the last year a yearly plant
+## finished its crop, and "asleep" means it is resting for the winter. Add and remove plants with _put_plant and _remove_plant.
 var plants: Dictionary[int, Dictionary] = {}
 ## The shared purse, seeds, basket and tools.
 var market := Market.new()
@@ -85,6 +100,8 @@ var stores: Dictionary[String, Array]:
 var rained := 0.0
 
 var _next_id := 1
+## The day it is, for yearly plants to count from. Kept up by pass_night and Session.
+var current_day := 1
 
 
 ## Slot -> the id of the plant covering it.
@@ -149,19 +166,19 @@ func species_of(id: int) -> Species:
 func stage_of(id: int) -> Stage:
 	var plant := plants[id]
 	var species := species_of(id)
-	if plant["ended"] or plant["picked"] >= species.picks:
+	if plant["ended"] or (plant["picked"] >= species.picks and not species.is_yearly):
 		return Stage.SPENT
 	var growth: float = plant["growth"]
 	if growth < species.sprout_days:
 		return Stage.SEED
 	if growth >= species.days:
 		return Stage.PAST if plant["ripe_nights"] > species.keeps_days else Stage.RIPE
-	var share := inverse_lerp(species.sprout_days, species.days, growth)
+	var share := 1.0 if plant["cropped"] and not species.is_bulb() else inverse_lerp(species.sprout_days, species.days, growth)
 	if share < 0.25:
 		return Stage.SPROUT
 	if share < 0.55:
 		return Stage.YOUNG
-	if species.has_flowers and share > 0.72:
+	if species.has_flowers and growth > species.days - species.bloom_days():
 		return Stage.FLOWERING
 	return Stage.MATURE
 
@@ -178,9 +195,54 @@ func needs(id: int, today: DayWeather) -> Dictionary:
 	return {
 		"water": species.water_score(soil_under(id, "moisture")) * (SOGGY_WATER if is_soggy(id) else 1.0),
 		"warmth": species.warmth_score(high_for(id, today)),
-		"light": today.light() * _cover_over(id).light if _cover_over(id) else today.light(),
+		"light": species.light_score(light_for(id, today)),
 		"nutrients": 1.0 if feeds_itself else clampf(soil_under(id, "nutrients") / FULL_NUTRIENTS, 0.0, 1.0),
 	}
+
+
+## The share of a clear summer day's light that reaches it.
+func light_for(id: int, today: DayWeather) -> float:
+	var cover := cover_of(id)
+	return today.light() * cover.light if cover else today.light()
+
+
+## A bulb that has bloomed waits underground until its waking season.
+static func is_dormant(species: Species, plant: Dictionary, day: int) -> bool:
+	return species.is_bulb() and plant["cropped"] > 0 and plant["growth"] <= 0.0 and GardenCalendar.season_name(day) != species.wakes
+
+
+static func sleeps_on(species: Species, day: int, high: float) -> bool:
+	return species.winters and GardenCalendar.season_of(day) == GardenCalendar.Season.WINTER and high < AWAKE_ABOVE
+
+
+## Whether it is resting, and wants nothing for now.
+func is_resting(id: int, day: int) -> bool:
+	return plants[id]["asleep"] or is_dormant(species_of(id), plants[id], day)
+
+
+## Adds one night's growth. A plant grows no further than its winter chill and season allow.
+static func advance(species: Species, plant: Dictionary, score: float, day: int) -> void:
+	if is_dormant(species, plant, day):
+		return
+	var most := species.days
+	var is_waiting: bool = (plant["chill"] < species.chill_nights
+		or (not species.crops.is_empty() and not GardenCalendar.season_name(day + 1) in species.crops)
+		or (species.is_yearly and plant["cropped"] >= GardenCalendar.year_of(day + 1)))
+	# Once ripening has begun it carries on into the next season.
+	if is_waiting and plant["growth"] <= species.waiting_growth():
+		most = species.waiting_growth()
+	# Winter sleep is part of a slow plant's years, so those days count too.
+	plant["growth"] = maxf(plant["growth"], minf(plant["growth"] + (1.0 if plant["asleep"] else score), most))
+	# Allow for rounding, so ten tenths of a day make a whole one.
+	if plant["growth"] > species.days - 0.001:
+		plant["growth"] = species.days
+
+
+## Ends a yearly plant's crop and sets it towards the next.
+static func finish_year(species: Species, plant: Dictionary, day: int) -> void:
+	plant.merge({"picked": 0, "ripe_nights": 0, "pruned": false, "sweet": false, "chill": 0, "care": 0.0, "nights": 0}, true)
+	plant["cropped"] = GardenCalendar.year_of(day)
+	plant["growth"] = 0.0 if species.is_bulb() else maxf(species.days - species.rest_days, species.sprout_days)
 
 
 func squares_under(id: int) -> Array[Vector2i]:
@@ -193,7 +255,7 @@ func bed_of(id: int) -> PieceKind:
 
 
 ## The cover over a plant, or null.
-func _cover_over(id: int) -> PieceKind:
+func cover_of(id: int) -> PieceKind:
 	var cover := layout.piece_at(PieceKind.Layer.COVER, square_of(plants[id]["slot"]))
 	return layout.kind_of(cover) if cover else null
 
@@ -201,13 +263,13 @@ func _cover_over(id: int) -> PieceKind:
 ## The day's high as a plant feels it, in its bed and under its cover.
 func high_for(id: int, today: DayWeather) -> float:
 	var high := bed_of(id).felt_high(today.high)
-	var cover := _cover_over(id)
+	var cover := cover_of(id)
 	return cover.felt_high(high) if cover else high
 
 
 func low_for(id: int, today: DayWeather) -> float:
-	var cover := _cover_over(id)
-	return today.low + (cover.night_gain if cover else 0.0)
+	var cover := cover_of(id)
+	return cover.felt_low(today.low) if cover else today.low
 
 
 ## Days of heavy rain in a bed that cannot drain. Seeds and finished plants do not mind.
@@ -229,11 +291,12 @@ func lacks_support(id: int) -> bool:
 
 
 func fears_wind(id: int, today: DayWeather) -> bool:
-	return today.kind in [DayWeather.Kind.WIND, DayWeather.Kind.STORM] and lacks_support(id)
+	var cover := cover_of(id)
+	return today.kind in [DayWeather.Kind.WIND, DayWeather.Kind.STORM] and lacks_support(id) and not (cover and cover.is_heated())
 
 
 func fears_hail(id: int, today: DayWeather) -> bool:
-	var cover := _cover_over(id)
+	var cover := cover_of(id)
 	return (today.kind == DayWeather.Kind.HAIL and not stage_of(id) in [Stage.SEED, Stage.SPENT]
 		and not (cover and cover.stops_hail))
 
@@ -301,8 +364,39 @@ static func lowest(scores: Dictionary) -> float:
 func quality_of(id: int) -> float:
 	var plant := plants[id]
 	var care: float = plant["care"] / plant["nights"] if plant["nights"] > 0 else 1.0
-	return care * (0.7 if stage_of(id) == Stage.PAST else 1.0) * (SPRAWLING if lacks_support(id) else 1.0)
+	var quality := care * (0.7 if stage_of(id) == Stage.PAST else 1.0) * (SPRAWLING if lacks_support(id) else 1.0)
+	return minf(quality + (FROST_SWEETNESS if plant["sweet"] else 0.0), 1.0)
 
+
+## What one picking gives.
+func yield_of(id: int) -> int:
+	var species := species_of(id)
+	return species.amount + (maxi(1, roundi(species.amount * PRUNED_SHARE)) if plants[id]["pruned"] else 0)
+
+
+func wants_pruning(id: int) -> bool:
+	var species := species_of(id)
+	var plant := plants[id]
+	if plant["pruned"] or plant["ended"]:
+		return false
+	match species.prune:
+		"shoots", "pinch":
+			return plant["picked"] == 0 and stage_of(id) in [Stage.YOUNG, Stage.MATURE, Stage.FLOWERING]
+		"winter":
+			return plant["asleep"] and stage_of(id) == Stage.MATURE
+	return false
+
+
+## The squares under a plant, or that the hoe would work, with room for compost.
+func hungry_squares(tool: Tool, slot: Vector2i) -> Array[Vector2i]:
+	var id := plant_at(slot)
+	var found: Array[Vector2i] = []
+	if id and (species_of(id).nutrients <= 0.0 or stage_of(id) == Stage.SPENT):
+		return found
+	for square in squares_under(id) if id else Layout.squares_in(tool_area(tool, slot)):
+		if soil[square]["nutrients"] < COMPOST_LIMIT and soil[square]["ground"] == Ground.TILLED:
+			found.append(square)
+	return found
 
 # --- Using tools -----------------------------------------------------------------------
 
@@ -329,6 +423,11 @@ func offer(tool: Tool, slot: Vector2i, seed_id := "", today: DayWeather = null) 
 		Tool.HOE:
 			if not id and _has_ground(tool, slot, Ground.DUG):
 				return _allow("Rake it smooth")
+			if not hungry_squares(tool, slot).is_empty():
+				if market.compost > 0:
+					return _allow("Feed with compost, %d left" % market.compost)
+				if not id:
+					return _refuse("No compost left.\n%s sells it, and old plants dug in make more" % Neighbor.with_trade(Neighbor.Trade.SEEDS).title)
 		Tool.TROWEL:
 			if not id:
 				return _offer_planting(slot, seed_id)
@@ -340,6 +439,8 @@ func offer(tool: Tool, slot: Vector2i, seed_id := "", today: DayWeather = null) 
 		Tool.SHEARS, Tool.BASKET:
 			if id and is_ready(id) and species_of(id).harvest_tool == tool:
 				return _allow("%s the %s" % [species_of(id).harvest_verb, _harvest_name(id)])
+			if id and tool == Tool.SHEARS and wants_pruning(id):
+				return _allow("Prune the %s" % species_of(id).title)
 	return _suggest(slot, id, today)
 
 
@@ -379,11 +480,17 @@ func _suggest(slot: Vector2i, id: int, today: DayWeather) -> Dictionary:
 			return _refuse("Dig in the %s" % species.title, Tool.SHOVEL)
 		Stage.RIPE, Stage.PAST:
 			return _refuse("%s the %s" % [species.harvest_verb, _harvest_name(id)], species.harvest_tool)
+	if today and is_resting(id, today.day):
+		return _refuse("Prune the %s" % species.title, Tool.SHEARS) if wants_pruning(id) else _refuse("Resting")
 	var is_dry := species.water_score(soil_under(id, "moisture")) < THIRSTY
 	if is_dry and (today == null or wants_water(id, today)):
 		return _refuse("Water", Tool.CAN)
 	if is_dry:
 		return _refuse("")
+	if wants_pruning(id):
+		return _refuse("Prune the %s" % species.title, Tool.SHEARS)
+	if market.compost > 0 and species.nutrients > 0.0 and soil_under(id, "nutrients") < FULL_NUTRIENTS:
+		return _refuse("Feed with compost", Tool.HOE)
 	return _refuse("Growing nicely" if plants[id]["stress"] == 0 else "Getting better")
 
 
@@ -391,18 +498,23 @@ func _offer_planting(slot: Vector2i, seed_id: String) -> Dictionary:
 	var species := Species.find(seed_id)
 	if species == null:
 		return _refuse("")
+	var is_pond := layout.kind_of(layout.bed_at(square_of(slot))).is_pond
+	if species.is_pond_plant() and not is_pond:
+		return _refuse("%s grows in a pond.\nPress B to build one" % species.label())
+	if is_pond and not species.is_pond_plant():
+		return _refuse("%s would not like living in a pond" % species.label())
 	var slots := area(corner_for(species, slot), species)
 	for square in squares_in(slots):
 		if not soil.has(square):
-			return _refuse("This bed is too small for a %s" % species.title)
+			return _refuse("This bed is too small for %s" % species.named())
 	for covered in Layout.squares_in(slots):
 		if _covered.has(covered):
-			return _refuse("Not enough room for a %s here" % species.title)
+			return _refuse("Not enough room for %s here" % species.named())
 	# Large plants need several squares, which is easy to miss when the nearest one is ready.
 	if species.size > SLOTS_PER_SQUARE and soil[square_of(slot)]["ground"] == Ground.TILLED:
 		for square in squares_in(slots):
 			if soil[square]["ground"] != Ground.TILLED:
-				return _refuse("A %s needs four squares.\nDig and rake the others first" % species.title)
+				return _refuse("%s needs %s squares.\nDig and rake the others first" % [species.label(), species.squares_word()])
 	for square in squares_in(slots):
 		if soil[square]["ground"] == Ground.ROUGH:
 			return _refuse("Dig the soil", Tool.SHOVEL)
@@ -410,8 +522,8 @@ func _offer_planting(slot: Vector2i, seed_id: String) -> Dictionary:
 		if soil[square]["ground"] == Ground.DUG:
 			return _refuse("Rake it smooth", Tool.HOE)
 	if market.seeds.get(seed_id, 0) < 1:
-		return _refuse("No %s seeds left.\n%s sells them at the market" % [species.title, Neighbor.with_trade(Neighbor.Trade.SEEDS).title])
-	return _allow("Plant a %s" % species.title)
+		return _refuse("No %s left.\n%s sells them at the market" % [species.starts_name(), Neighbor.with_trade(Neighbor.Trade.SEEDS).title])
+	return _allow("Plant %s" % species.named())
 
 
 ## Uses a tool and returns what changed, or an empty dictionary if it could not be used.
@@ -424,7 +536,9 @@ func use(tool: Tool, slot: Vector2i, seed_id := "", player := 1) -> Dictionary:
 		Tool.SHOVEL:
 			return _dig_in(id) if id else _work_ground(tool, slot, Ground.ROUGH, Ground.DUG)
 		Tool.HOE:
-			return _work_ground(tool, slot, Ground.DUG, Ground.TILLED)
+			if not id and _has_ground(tool, slot, Ground.DUG):
+				return _work_ground(tool, slot, Ground.DUG, Ground.TILLED)
+			return _feed(hungry_squares(tool, slot))
 		Tool.TROWEL:
 			return _plant(slot, seed_id, player)
 		Tool.CAN:
@@ -434,8 +548,30 @@ func use(tool: Tool, slot: Vector2i, seed_id := "", player := 1) -> Dictionary:
 				wetter[wet_square] = soil[wet_square].duplicate()
 			return {"soil": wetter}
 		Tool.SHEARS, Tool.BASKET:
-			return _harvest(tool, slot)
+			return _harvest(tool, slot) if is_ready(id) and species_of(id).harvest_tool == tool else _prune(id)
 	return {}
+
+
+func _prune(id: int) -> Dictionary:
+	const WORDS := {
+		"shoots": "The side shoots are off, so more will go into the fruit.",
+		"pinch": "Pinched out. It will branch, and give more.",
+		"winter": "A tidy winter shape. Expect more from it next year.",
+	}
+	plants[id]["pruned"] = true
+	return {"plants": {id: plants[id].duplicate()}, "say": WORDS[species_of(id).prune]}
+
+
+## One scoop of compost for each square, as far as it goes.
+func _feed(squares: Array[Vector2i]) -> Dictionary:
+	var changed := {}
+	for square in squares:
+		if market.compost < 1:
+			break
+		market.compost -= 1
+		soil[square]["nutrients"] = minf(soil[square]["nutrients"] + COMPOST_SCOOP, 1.0)
+		changed[square] = soil[square].duplicate()
+	return {"soil": changed, "market": market.to_dictionary(), "say": "A good meal for the soil."}
 
 
 func _work_ground(tool: Tool, slot: Vector2i, from: int, to: int) -> Dictionary:
@@ -472,10 +608,12 @@ func _dig_in(id: int) -> Dictionary:
 		soil[square]["nutrients"] = minf(soil[square]["nutrients"] + COMPOST * bulk, 1.0)
 		changed[square] = soil[square].duplicate()
 	_remove_plant(id)
+	if bulk >= 0.5:
+		market.compost += maxi(species.squares(), 1)
 	if was_seed:
 		market.seeds[species.id] = market.seeds.get(species.id, 0) + 1
-	var words := "The %s seed goes back in the packet." if was_seed else "The %s goes into the soil, and will feed the next one."
-	return {"soil": changed, "plants": {id: null}, "market": market.to_dictionary(), "say": words % species.title}
+	var words := "The %s goes back in the packet." if was_seed else "The %s goes into the soil, and will feed the next one."
+	return {"soil": changed, "plants": {id: null}, "market": market.to_dictionary(), "say": words % (species.starts_name(1) if was_seed else species.title)}
 
 
 ## Picks the plant here, and with a better tool the ripe ones of its kind around it too.
@@ -491,10 +629,12 @@ func _harvest(tool: Tool, slot: Vector2i) -> Dictionary:
 	var is_past := stage_of(first) == Stage.PAST
 	var quality := 0.0
 	var patch := {"soil": {}, "plants": {}}
+	var total := 0
 	for id in picked:
+		total += yield_of(id)
 		quality += quality_of(id) / picked.size()
 		_pick(id, patch)
-	var count := species.count_text(species.amount * picked.size())
+	var count := species.count_text(total)
 	patch["say"] = "%s, %s." % [count, species.taste]
 	if is_past:
 		patch["say"] = "%s. %s" % [count, species.past]
@@ -507,9 +647,13 @@ func _harvest(tool: Tool, slot: Vector2i) -> Dictionary:
 func _pick(id: int, patch: Dictionary) -> void:
 	var species := species_of(id)
 	var plant := plants[id]
-	market.put_in_basket(species, species.amount, quality_of(id))
+	market.put_in_basket(species, yield_of(id), quality_of(id))
 	plant["picked"] += 1
 	plant["ripe_nights"] = 0
+	if species.is_yearly and (plant["picked"] >= species.picks or species.regrow_days <= 0.0):
+		finish_year(species, plant, current_day)
+		patch["plants"][id] = plant.duplicate()
+		return
 	if species.regrow_days > 0.0:
 		plant["growth"] = species.days - species.regrow_days
 		patch["plants"][id] = plant.duplicate()
@@ -561,6 +705,8 @@ func why_not_build(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -
 	if bed:
 		if not layout.belongs_to(bed, player):
 			return "Only the host can change this bed"
+		if kind.is_pond != layout.kind_of(bed).is_pond and not _plants_in(bed).is_empty():
+			return "Its plants would not like that.\nDig them up first"
 	else:
 		var reason := layout.why_not(kind, building_area(kind, from, to), 0, player)
 		if reason != "":
@@ -614,6 +760,10 @@ func build(kind_id: String, from: Vector2i, to: Vector2i, player := 1) -> Dictio
 		rebuilt["paid"] += cost
 		layout.put(bed, rebuilt)
 		patch["pieces"][bed] = rebuilt.duplicate()
+		if kind.is_pond:
+			for square in Layout.squares_in(layout.area_of(bed)):
+				_flood(square)
+				patch["soil"][square] = soil[square].duplicate()
 		# Its plants stand at a new height.
 		patch["plants"] = {}
 		for id in _plants_in(bed):
@@ -649,8 +799,16 @@ func _put_piece(piece: Dictionary, patch: Dictionary) -> void:
 		soil[square] = NEW_SOIL.duplicate()
 		soil[square]["nutrients"] = _resting.get(square, START_NUTRIENTS)
 		_resting.erase(square)
+		if layout.kind_of(id).is_pond:
+			_flood(square)
 		if patch.has("soil"):
 			patch["soil"][square] = soil[square].duplicate()
+
+
+## Pond mud needs no digging and never dries.
+func _flood(square: Vector2i) -> void:
+	soil[square]["ground"] = Ground.TILLED
+	soil[square]["moisture"] = 1.0
 
 
 ## Why a piece cannot be taken back, or "" when it can.
@@ -812,7 +970,7 @@ func rain_to_come(today: DayWeather) -> float:
 ## is still to come may be enough.
 func wants_water(id: int, today: DayWeather) -> bool:
 	var species := species_of(id)
-	return (stage_of(id) != Stage.SPENT and species.warmth_score(high_for(id, today)) >= RESTING_WARMTH
+	return (stage_of(id) != Stage.SPENT and not is_resting(id, today.day) and species.warmth_score(high_for(id, today)) >= RESTING_WARMTH
 		and species.water_score(soil_under(id, "moisture") + rain_to_come(today)) < THIRSTY)
 
 
@@ -840,6 +998,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	# Going to bed early does not send the rain away.
 	soak(maxf(today.rainfall() - rained, 0.0))
 	rained = 0.0
+	current_day = tomorrow.day
 	for square in soil:
 		var is_filling := today.rainfall() >= DayWeather.RAINFALL[DayWeather.Kind.RAIN]
 		var bed := layout.kind_of(layout.bed_at(square))
@@ -851,22 +1010,26 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 		var plant := plants[id]
 		var score := lowest(needs(id, today))
 		var squares := squares_in(area(plant["slot"], species))
-		if before != Stage.SPENT:
+		var is_idle := is_resting(id, today.day)
+		# Cold only makes a plant wait. It is not a sign of poor care.
+		var high := high_for(id, today)
+		var is_paused := high < species.best_low and species.warmth_score(high) < RESTING_WARMTH
+		if before != Stage.SPENT and not is_idle and not is_paused:
 			plant["care"] += score
 			plant["nights"] += 1
 			_change_stress(plant, score, before)
+		if low_for(id, today) < Species.CHILL_BELOW:
+			plant["chill"] = mini(plant["chill"] + 1, 999)
 		if plant["growth"] >= species.days:
 			plant["ripe_nights"] += 2 if high_for(id, today) > species.best_high + HEAT_BOLT_MARGIN else 1
 		elif before != Stage.SPENT:
-			plant["growth"] = minf(plant["growth"] + score, species.days)
-			# Allow for rounding, so ten tenths of a day make a whole one.
-			if plant["growth"] > species.days - 0.001:
-				plant["growth"] = species.days
+			advance(species, plant, score, today.day)
 		for square in squares:
-			if before not in [Stage.SEED, Stage.SPENT]:
+			if before not in [Stage.SEED, Stage.SPENT] and not is_idle:
 				is_planted[square] = true
 				soil[square]["nutrients"] = clampf(soil[square]["nutrients"] - species.nutrients * score, LEAST_NUTRIENTS, 1.0)
 		_weather_plant(id, today, snow, report)
+		_turn_season(id, tomorrow)
 		var after := stage_of(id)
 		if before == Stage.SEED and after != Stage.SEED:
 			_count(report["sprouted"], species.id)
@@ -887,7 +1050,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	if tomorrow.rainfall() < DayWeather.RAINFALL[DayWeather.Kind.RAIN]:
 		report["sprinkled"] = sprinkle().size()
 	for id in plants:
-		if stage_of(id) == Stage.SPENT:
+		if stage_of(id) == Stage.SPENT or is_resting(id, tomorrow.day):
 			continue
 		var scores := needs(id, tomorrow)
 		# A plant that is too cold to grow is resting, and hardly drinks.
@@ -902,12 +1065,27 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	return report
 
 
+## Lets a yearly plant drop what nobody picked, and go to sleep or wake for the new day.
+func _turn_season(id: int, tomorrow: DayWeather) -> void:
+	var species := species_of(id)
+	var plant := plants[id]
+	if plant["ended"]:
+		return
+	if species.is_yearly:
+		var is_over: bool = plant["ripe_nights"] > species.keeps_days + FALLS_AFTER
+		if not species.crops.is_empty() and not GardenCalendar.season_name(tomorrow.day) in species.crops:
+			is_over = is_over or plant["picked"] > 0 or stage_of(id) == Stage.PAST
+		if is_over:
+			finish_year(species, plant, tomorrow.day - 1)
+	plant["asleep"] = sleeps_on(species, tomorrow.day, high_for(id, tomorrow))
+
+
 ## What a neighbor could fairly ask for: in the basket, growing, or in season and quick to grow.
 func _crops_in_reach(day: int) -> Array[String]:
-	var season := GardenCalendar.SEASON_NAMES[GardenCalendar.season_of(day)].to_lower()
+	var season := GardenCalendar.season_name(day)
 	var growing := {}
 	for id in plants:
-		if stage_of(id) != Stage.SPENT:
+		if stage_of(id) != Stage.SPENT and not plants[id]["asleep"] and species_of(id).days - plants[id]["growth"] <= NEARLY_READY:
 			growing[plants[id]["species"]] = true
 	var found: Array[String] = []
 	for species in Species.all():
@@ -941,6 +1119,8 @@ func _weather_plant(id: int, today: DayWeather, snow: float, report: Dictionary)
 		plant["bruised"] = MARKED_NIGHTS
 		plant["care"] = maxf(plant["care"] - HAIL_CARE_LOST, 0.0)
 		_count(report["bruised"], species.id)
+	if species.sweetens and stage_of(id) >= Stage.MATURE and low_for(id, today) <= DayWeather.FREEZING:
+		plant["sweet"] = true
 	if not fears_frost(id, today, snow):
 		return
 	if fears_hard_frost(id, today, snow):
@@ -975,7 +1155,7 @@ static func _count(tally: Dictionary, key: String) -> void:
 
 func to_dictionary() -> Dictionary:
 	return {"pieces": layout.pieces.duplicate(true), "next_piece": layout.next_id,
-		"resting": _resting.duplicate(), "soil": soil.duplicate(true), "plants": plants.duplicate(true), "market": market.to_dictionary(), "next_id": _next_id, "rained": rained}
+		"resting": _resting.duplicate(), "soil": soil.duplicate(true), "plants": plants.duplicate(true), "market": market.to_dictionary(), "next_id": _next_id, "rained": rained, "today": current_day}
 
 
 ## Rebuilds a garden from saved or received data, or returns null if it does not add up.
@@ -1031,6 +1211,7 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 		for square: Variant in resting:
 			if square is Vector2i and resting[square] is float:
 				garden._resting[square] = clampf(resting[square], 0.0, 1.0)
+	garden.current_day = raw["today"] if raw.get("today") is int else 1
 	garden.rained = raw["rained"] if raw.get("rained") is float else 0.0
 	return garden
 

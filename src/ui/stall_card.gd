@@ -4,8 +4,13 @@ extends PanelContainer
 
 signal closed
 
+enum Shelf { NOW, LATER, TENDER, SOON }
+
 const WIDTH := 720.0
 const LIST_HEIGHT := 400.0
+const SHELVES: Array[String] = ["To plant now", "Other seasons", "Glass and pond", "Coming next"]
+## How many plants of each tier to promise at once.
+const SOON_SHOWN := 3
 ## Buying a tool puts the next, dearer one in its place, so wait out a double click.
 const PAUSE_AFTER_UPGRADE_MS := 700
 
@@ -21,6 +26,7 @@ var _wish_note := CozyTheme.note()
 var _give := CozyTheme.button("", _on_give)
 var _levels: Dictionary[String, int] = {}
 var _upgraded_at := -PAUSE_AFTER_UPGRADE_MS
+var _shelf := Shelf.NOW
 var _rows := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _all := CozyTheme.button("", func() -> void: Session.trade("sell_spare", ""))
@@ -103,6 +109,7 @@ func open(neighbor_id: String) -> void:
 	if not Session.may_trade(Session.own_id()):
 		say("The host is minding the purse today, so just come and chat.")
 	_levels = market.levels.duplicate()
+	_shelf = Shelf.NOW
 	visible = true
 	Session.is_talking = true
 	refresh()
@@ -194,7 +201,7 @@ func _show_wish(market: Market) -> void:
 	var have := market.count_of(species.id)
 	_wish_words.text = neighbor.request_text(market)
 	_wish_note.text = "You have %d. In return: %d coins%s." % [have, request["coins"],
-		" and some %s seeds" % Species.find(request["gift"]).title if request["gift"] != "" else ""]
+		" and some %s" % Species.find(request["gift"]).starts_name() if request["gift"] != "" else ""]
 	_give.text = "Hand over %d" % request["count"]
 	_give.disabled = have < request["count"] or not Session.may_trade(Session.own_id())
 
@@ -231,17 +238,49 @@ func _list_crops(market: Market) -> void:
 
 
 func _list_seeds(market: Market) -> void:
+	_add_shelves()
+	var day := Session.clock.day
+	if _shelf == Shelf.NOW:
+		var compost := _add_row(Color("7a5340"), "Compost, %d scoops in your bin" % market.compost, "Feeds tired soil. Work it in with the hoe." + _shortfall(market, Market.COMPOST_PRICE))
+		_add_deal(compost, "%d scoops for %d" % [Market.COMPOST_PACK, Market.COMPOST_PRICE], "compost", "", 1, market.coins >= Market.COMPOST_PRICE)
+	var coming := {}
 	for species in Species.all():
-		var name_text := species.title.capitalize()
 		if not market.is_unlocked(species):
-			_add_row(Color(species.color, 0.35), name_text,
-				"I'll have these once you have harvested %d more crops." % (species.unlock_after - market.total_harvest()))
+			coming[species.tier] = coming.get(species.tier, 0) + 1
+			if _shelf == Shelf.SOON and coming[species.tier] <= SOON_SHOWN:
+				_add_row(Color(species.color, 0.35), species.label(), "%s. %s" % [species.tier.capitalize(), GardenWords.unlock_text(market, species)])
 			continue
-		var note := GardenWords.seed_note(species, Session.clock.day).get_slice("\n", 1)
+		if _shelf != _shelf_of(species, day):
+			continue
+		var note := GardenWords.seed_note(species, day).get_slice("\n", 1)
 		note += _shortfall(market, species.packet_price)
-		var row := _add_row(species.color, "%s, %d in your box" % [name_text, market.seeds.get(species.id, 0)], note)
-		_add_deal(row, "%d seeds for %d" % [species.packet_seeds, species.packet_price], "seeds", species.id, 1,
+		var row := _add_row(species.color, "%s, %d in your box" % [species.label(), market.seeds.get(species.id, 0)], note)
+		_add_deal(row, "%d %s for %d" % [species.packet_seeds, species.starts_noun(species.packet_seeds), species.packet_price], "seeds", species.id, 1,
 			market.coins >= species.packet_price)
+	if _rows.get_child_count() == 1:
+		_rows.add_child(CozyTheme.note("Nothing on this shelf just now."))
+
+
+static func _shelf_of(species: Species, day: int) -> Shelf:
+	if species.wants_glass or species.is_pond_plant():
+		return Shelf.TENDER
+	return Shelf.NOW if GardenWords.is_worth_planting(species, day) else Shelf.LATER
+
+
+## Buttons to look through the seed seller's many packets.
+func _add_shelves() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	for i in SHELVES.size():
+		var button := CozyTheme.button(SHELVES[i], func() -> void:
+			_shelf = i as Shelf
+			refresh()
+			_scroll.scroll_vertical = 0)
+		button.add_theme_font_size_override("font_size", 18)
+		button.modulate.a = 1.0 if i == _shelf else 0.7
+		button.set_meta("deal", "shelf %d" % i)
+		row.add_child(button)
+	_rows.add_child(row)
 
 
 func _list_upgrade(market: Market, upgrade: Upgrade) -> void:

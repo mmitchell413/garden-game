@@ -8,7 +8,11 @@ const START_SEEDS := {"radish": 12, "lettuce": 6}
 ## Gardens from before there were coins begin with a little of everything.
 const OLDER_COINS := 150
 const OLDER_SEEDS := 8
+const OLDER_KINDS: Array[String] = ["radish", "lettuce", "pea", "tomato", "marigold"]
 const OLDER_HARVEST := 20
+const START_COMPOST := 2
+const COMPOST_PACK := 5
+const COMPOST_PRICE := 20
 
 ## What the poorest care still earns, as a share of the full price.
 const LEAST_QUALITY := 0.5
@@ -21,6 +25,8 @@ const GLUT_RECOVERY := 0.2
 const DAYS_BETWEEN_REQUESTS := 2
 const REQUEST_BONUS := 1.6
 const REQUEST_THANKS := 10
+## Neighbors ask for about this many coins' worth at most.
+const REQUEST_WORTH := 160
 ## Every so many favors a neighbor adds a packet of seeds.
 const GIFT_EVERY := 3
 const FORECAST_DAYS := 7
@@ -47,12 +53,16 @@ var levels: Dictionary[String, int] = {}
 var requests: Dictionary[String, Dictionary] = {}
 ## Neighbor id -> favors done for them.
 var favors: Dictionary[String, int] = {}
-## The harvest when the seed shelf was last looked over, to notice what is new on it.
-var shelved := 0
+## Species id -> true once the seed seller has been seen to stock it.
+var stocked: Dictionary[String, bool] = {}
+## Species id -> the best quality ever harvested, from 0 to 1.
+var best: Dictionary[String, float] = {}
+var compost := START_COMPOST
 
 
 func _init() -> void:
 	seeds.assign(START_SEEDS)
+	new_on_the_shelf()
 
 
 # --- Prices ----------------------------------------------------------------------------
@@ -113,7 +123,25 @@ func total_harvest() -> int:
 
 
 func is_unlocked(species: Species) -> bool:
-	return total_harvest() >= species.unlock_after
+	return needed_for(species) <= 0
+
+
+func kinds_grown(tier := "") -> int:
+	var count := 0
+	for species_id in harvested:
+		if harvested[species_id] > 0 and (tier == "" or Species.find(species_id).tier == tier):
+			count += 1
+	return count
+
+
+## How much more has to be grown before a plant is in stock: crops, kinds or rare kinds.
+func needed_for(species: Species) -> int:
+	match species.tier:
+		"rare":
+			return species.unlock_kinds - kinds_grown()
+		"exotic":
+			return species.unlock_rare - kinds_grown("rare")
+	return species.unlock_after - total_harvest()
 
 
 func level_of(upgrade: String) -> int:
@@ -127,7 +155,8 @@ func forecast_days() -> int:
 # --- Deals -----------------------------------------------------------------------------
 
 ## Makes a deal and returns what the neighbor says, or "" if it cannot be made. "deal" is
-## sell, sell_spare, seeds, upgrade or give, and "what" is what it is about. For an upgrade,
+## sell, sell_spare, seeds, compost, upgrade or give, and
+## "what" is what it is about. For an upgrade,
 ## "count" is the level wanted, so that pressing twice never buys the next one too.
 func trade(deal: String, what: String, count: int) -> String:
 	match deal:
@@ -137,6 +166,8 @@ func trade(deal: String, what: String, count: int) -> String:
 			return _sell_spare()
 		"seeds":
 			return _buy_seeds(what)
+		"compost":
+			return _buy_compost()
 		"upgrade":
 			return _buy_upgrade(what, count)
 		"give":
@@ -149,7 +180,7 @@ static func dealer(deal: String, what: String) -> String:
 	match deal:
 		"sell", "sell_spare":
 			return Neighbor.with_trade(Neighbor.Trade.CROPS).id
-		"seeds":
+		"seeds", "compost":
 			return Neighbor.with_trade(Neighbor.Trade.SEEDS).id
 		"upgrade":
 			return Upgrade.find(what).seller if Upgrade.find(what) else ""
@@ -182,7 +213,15 @@ func _buy_seeds(species_id: String) -> String:
 		return ""
 	coins -= species.packet_price
 	seeds[species_id] = seeds.get(species_id, 0) + species.packet_seeds
-	return "%d %s seeds, and good luck to every one of them." % [species.packet_seeds, species.title]
+	return "%s, and good luck to you." % species.starts_text(species.packet_seeds)
+
+
+func _buy_compost() -> String:
+	if coins < COMPOST_PRICE:
+		return ""
+	coins -= COMPOST_PRICE
+	compost += COMPOST_PACK
+	return "%d scoops of my best. Work it in with the hoe." % COMPOST_PACK
 
 
 func _buy_upgrade(id: String, wanted_level: int) -> String:
@@ -209,7 +248,7 @@ func _give(neighbor_id: String) -> String:
 	if request["gift"] != "":
 		var gift := Species.find(request["gift"])
 		seeds[gift.id] = seeds.get(gift.id, 0) + gift.packet_seeds
-		words += " And here, a packet of %s seeds for you." % gift.title
+		words += " And here, %s for you." % gift.starts_text(gift.packet_seeds)
 	return words
 
 
@@ -231,6 +270,7 @@ func put_in_basket(species: Species, count: int, quality: float) -> void:
 	var tally: Array = stores.get(species.id, [0, 0.0])
 	stores[species.id] = [tally[0] + count, tally[1] + quality * count]
 	harvested[species.id] = harvested.get(species.id, 0) + count
+	best[species.id] = maxf(best.get(species.id, 0.0), quality)
 
 
 # --- Overnight -------------------------------------------------------------------------
@@ -272,9 +312,12 @@ func _think_of_something(neighbor: Neighbor, day: int, in_reach: Array[String]) 
 	rng.seed = hash("%s %d %d" % [neighbor.id, day, earned])
 	var species := Species.find(in_reach[rng.randi() % in_reach.size()])
 	var count := rng.randi_range(3, 6) if species.amount == 1 else species.amount * rng.randi_range(1, 3)
+	while count > species.amount and count * species.price > REQUEST_WORTH:
+		count -= 1 if species.amount == 1 else species.amount
 	var gift := ""
 	if (favors.get(neighbor.id, 0) + 1) % GIFT_EVERY == 0:
-		gift = in_reach[rng.randi() % in_reach.size()]
+		var gifts := in_reach.filter(func(id: String) -> bool: return Species.find(id).packet_price <= REQUEST_WORTH)
+		gift = gifts[rng.randi() % gifts.size()] if not gifts.is_empty() else ""
 	return {
 		"species": species.id, "count": count, "gift": gift, "day": day,
 		"coins": roundi(count * species.price * REQUEST_BONUS) + REQUEST_THANKS,
@@ -285,9 +328,9 @@ func _think_of_something(neighbor: Neighbor, day: int, in_reach: Array[String]) 
 func new_on_the_shelf() -> Array[String]:
 	var found: Array[String] = []
 	for species in Species.all():
-		if is_unlocked(species) and species.unlock_after > shelved:
+		if not stocked.has(species.id) and is_unlocked(species):
+			stocked[species.id] = true
 			found.append(species.id)
-	shelved = total_harvest()
 	return found
 
 
@@ -310,7 +353,7 @@ func to_dictionary() -> Dictionary:
 		"coins": coins, "earned": earned, "seeds": seeds.duplicate(), "stores": stores.duplicate(true),
 		"harvested": harvested.duplicate(), "glut": glut.duplicate(), "levels": levels.duplicate(),
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
-		"shelved": shelved,
+		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost,
 	}
 
 
@@ -336,7 +379,13 @@ static func from_dictionary(raw: Dictionary) -> Market:
 		market.levels[id] = clampi(market.levels[id], 0, Upgrade.find(id).steps.size())
 	for id in market.glut:
 		market.glut[id] = clampf(market.glut[id], 0.0, 1.0) if is_finite(market.glut[id]) else 0.0
-	market.shelved = raw["shelved"] if raw.get("shelved") is int else market.total_harvest()
+	market.new_on_the_shelf()
+	# A plant that comes into stock overnight is still news in the morning.
+	if raw.get("stocked") is Dictionary:
+		market.stocked.assign(_known(raw["stocked"], TYPE_BOOL, _is_species))
+	if raw.get("best") is Dictionary:
+		market.best.assign(_known(raw["best"], TYPE_FLOAT, _is_species))
+	market.compost = maxi(raw["compost"], 0) if raw.get("compost") is int else START_COMPOST
 	market.favors.assign(_known(raw["favors"], TYPE_INT, func(id: String) -> bool: return Neighbor.find(id) != null))
 	var tallies := _known(raw["stores"], TYPE_ARRAY, _is_species)
 	for id: String in tallies:
@@ -360,10 +409,10 @@ static func from_dictionary(raw: Dictionary) -> Market:
 static func for_older_garden(raw_stores: Dictionary) -> Market:
 	var market := Market.new()
 	market.coins = OLDER_COINS
-	for species in Species.all():
-		market.seeds[species.id] = OLDER_SEEDS
+	for species_id in OLDER_KINDS:
+		market.seeds[species_id] = OLDER_SEEDS
 	market.harvested[RESCUE_SEED] = OLDER_HARVEST
-	market.shelved = OLDER_HARVEST
+	market.new_on_the_shelf()
 	for id: Variant in raw_stores:
 		var tally: Variant = raw_stores[id]
 		if _is_species(str(id)) and tally is Array and tally.size() == 2 and int(tally[0]) > 0:

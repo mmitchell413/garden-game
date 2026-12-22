@@ -22,6 +22,7 @@ launch() {
 
 launch unit res://tests/unit_tests.tscn
 launch garden res://tests/garden_tests.tscn
+launch species res://tests/species_tests.tscn
 launch coop-host res://tests/coop_peer.tscn -- role=host slot=0
 for slot in 1 2 3; do
 	launch "coop-guest-$slot" res://tests/coop_peer.tscn -- role=guest "slot=$slot"

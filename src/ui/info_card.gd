@@ -31,7 +31,7 @@ func _ready() -> void:
 
 func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void:
 	var species := garden.species_of(id)
-	_title.text = species.title.capitalize()
+	_title.text = species.label()
 	_subtitle.text = GardenWords.ready_text(garden, id, today)
 	_mark.text = GardenWords.mark_text(garden, id)
 	_mark.visible = _mark.text != ""
@@ -49,17 +49,22 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 
 func show_soil(garden: Garden, slot: Vector2i, day: int) -> void:
 	var square := garden.soil[Garden.square_of(slot)]
-	_title.text = GardenWords.GROUND_NAMES[square["ground"]]
+	var place := Garden.square_of(slot)
 	_mark.visible = false
 	var bed := garden.layout.kind_of(garden.layout.bed_at(Garden.square_of(slot)))
-	_subtitle.text = "%s, soil at %d°F" % [bed.label(), roundi(bed.felt_high(Climate.soil(day)))]
+	_title.text = bed.label() if bed.is_pond else GardenWords.GROUND_NAMES[square["ground"]]
+	var warmth := bed.felt_high(Climate.soil(day))
+	var cover := garden.layout.piece_at(PieceKind.Layer.COVER, place)
+	if cover:
+		warmth = garden.layout.kind_of(cover).felt_high(warmth)
+	_subtitle.text = "%s, %s at %d°F" % [bed.label(), "water" if bed.is_pond else "soil", roundi(warmth)]
 	_set_row("water", square["moisture"], GardenWords.moisture_word(square["moisture"]))
 	_set_row("nutrients", square["nutrients"], GardenWords.score_word(square["nutrients"] / Garden.FULL_NUTRIENTS))
 	_rows["warmth"].visible = false
 	_rows["light"].visible = false
 	_rows["water"].visible = true
 	_rows["nutrients"].visible = true
-	_tip.text = GardenWords.soil_tip(square)
+	_tip.text = GardenWords.soil_tip(square, bed)
 
 
 func _make_row(need: String) -> Control:

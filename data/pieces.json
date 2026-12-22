@@ -14,6 +14,11 @@
 		"cost": 30, "note": "Corrugated steel. Warmest in spring and never soggy. Dries fastest, and runs hot in summer.",
 		"height": 0.46, "rim": 0.56, "drains": true, "cool_gain": 7, "heat_gain": 5, "drying": 1.45
 	},
+	"pond": {
+		"name": "lily pond", "group": "beds", "layer": "ground", "placing": "area", "most": [6, 4],
+		"cost": 24, "note": "A shallow pond with a muddy floor, for plants that live in water. Fills itself.",
+		"height": 0.3, "rim": 0.4, "drains": true, "drying": 0, "is_pond": true
+	},
 	"stones": {
 		"name": "stepping stones", "group": "paths", "layer": "ground", "placing": "each",
 		"cost": 3, "note": "Flat stones with grass between them.", "paving": 1
@@ -49,11 +54,15 @@
 	},
 	"stake": {
 		"name": "stake", "group": "supports", "layer": "support", "placing": "fixed", "size": [2, 2],
-		"cost": 15, "note": "One stout pole to tie a tomato to. Covers four squares."
+		"cost": 15, "note": "One stout pole to tie a tall plant to. Covers four squares."
 	},
 	"cage": {
 		"name": "cage", "group": "supports", "layer": "support", "placing": "fixed", "size": [2, 2],
-		"cost": 20, "note": "Wire hoops that hold up a tomato on all sides. Covers four squares."
+		"cost": 20, "note": "Wire hoops that hold up a plant on all sides. Covers four squares."
+	},
+	"flower_net": {
+		"name": "flower netting", "group": "supports", "layer": "support", "placing": "each",
+		"cost": 5, "note": "Wide mesh on short canes, to keep tall flowers upright."
 	},
 	"hail_net": {
 		"name": "hail netting", "group": "covers", "layer": "cover", "placing": "bed",
@@ -69,5 +78,10 @@
 		"name": "shade cloth", "group": "covers", "layer": "cover", "placing": "bed",
 		"cost": 5, "note": "Keeps a bed up to 10°F cooler on hot days. Take it off when the heat has passed.",
 		"heat_gain": -10, "light": 0.75
+	},
+	"glasshouse": {
+		"name": "heated glasshouse", "group": "covers", "layer": "cover", "placing": "bed",
+		"cost": 40, "note": "Glass over a whole bed, with a small stove. Warm all year, so plants from hot countries can live here.",
+		"keeps_day": [74, 84], "keeps_night": 62, "light": 0.9, "stops_hail": true
 	}
 }

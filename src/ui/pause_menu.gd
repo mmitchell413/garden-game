@@ -8,7 +8,7 @@ signal left
 const KEYS := [
 	["WASD", "walk"], ["Shift", "skip along"], ["Space", "hop"], ["G", "wave"],
 	["Click", "use tool"], ["1 to 6", "change tool"], ["Q", "right tool"], ["R", "next seeds"],
-	["B", "build"], ["C", "calendar"], ["E", "sleep or talk"],
+	["B", "build"], ["C", "calendar"], ["J", "journal and seeds"], ["E", "sleep or talk"],
 ]
 const HOST_KEY := ["T", "let an hour pass"]
 

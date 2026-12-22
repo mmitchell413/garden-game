@@ -177,7 +177,6 @@ func _add_lamp(stall: Node3D, at: Vector3) -> void:
 
 ## Open crates at each end, with the middle left clear for talking, of whatever the season's plants give.
 func _add_crates(stall: Node3D) -> void:
-	var goods: Array[Species] = Species.all()
 	for i in 2:
 		var crate := Node3D.new()
 		crate.position = Vector3(-0.94 + i * 1.88, COUNTER.y + 0.09, -0.08)
@@ -186,11 +185,11 @@ func _add_crates(stall: Node3D) -> void:
 		Paint.part(crate, Paint.box(Vector3(0.68, 0.16, 0.5)), WOOD.darkened(0.12), Vector3(0.0, 0.09, 0.0))
 		for z: float in [-0.25, 0.25]:
 			Paint.part(crate, Paint.box(Vector3(0.7, 0.2, 0.03)), WOOD, Vector3(0.0, 0.11, z))
-		var species := goods[[3, 4][i]]
+		var species := Species.find(["tomato", "marigold"][i])
 		for j in 12:
 			var at := Vector3((j % 4 - 1.5) * 0.155, 0.2 + 0.02 * (j % 3), (j / 4 - 1) * 0.15)
 			Paint.part(crate, Paint.ball(0.085), species.color.lightened(0.06 * (j % 2)), at)
-			if species.id != "marigold":
+			if species.picture == "fruit":
 				Paint.part(crate, Paint.tube(0.03, 0.005, 0.07, 5), Color("6d9450"), at + Vector3.UP * 0.09)
 
 

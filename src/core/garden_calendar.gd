@@ -18,6 +18,10 @@ static func season_of(day: int) -> Season:
 	return (floori((day - 1) / float(DAYS_PER_SEASON)) % SEASONS_PER_YEAR) as Season
 
 
+static func season_name(day: int) -> String:
+	return SEASON_NAMES[season_of(day)].to_lower()
+
+
 static func day_of_season(day: int) -> int:
 	return (day - 1) % DAYS_PER_SEASON + 1
 
