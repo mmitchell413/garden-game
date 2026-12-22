@@ -75,6 +75,7 @@ func dress(profile: Dictionary) -> void:
 	beard.rotation.x = -0.16
 
 	_add_hat(profile["hat"], hat)
+	Paint.shelter(self)
 
 
 ## Four silhouettes, so friends can be told apart from across the garden.
@@ -123,6 +124,7 @@ func hold_tool(tool: int) -> void:
 	_held = ToolModel.create(tool as Garden.Tool)
 	_held.position = Vector3(0.0, -0.33, -0.04)
 	_arms[1].add_child(_held)
+	Paint.shelter(_held)
 
 
 func swing_tool() -> void:

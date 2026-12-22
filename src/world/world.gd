@@ -15,6 +15,8 @@ var _foliage := Foliage.new()
 var _hollow := CottageHollow.new()
 var _bed := BedView.new()
 var _sky := SkyRig.new()
+var _weather := WeatherView.new()
+var _robin := Robin.new()
 var _backdrop_camera := Camera3D.new()
 var _gnomes: Dictionary[int, Gnome] = {}
 var _shown_hour := BACKDROP_HOUR
@@ -23,7 +25,7 @@ var _backdrop_time := 0.0
 
 func _ready() -> void:
 	var field := ImageTexture.create_from_image(_map.field)
-	for piece: Node3D in [_ground, _meadow, _foliage, _hollow, _bed, _sky, _backdrop_camera]:
+	for piece: Node3D in [_ground, _meadow, _foliage, _hollow, _bed, _sky, _weather, _robin, _backdrop_camera]:
 		add_child(piece)
 	_ground.build(_map, field)
 	_meadow.build(_map)
@@ -36,6 +38,7 @@ func _ready() -> void:
 	Session.roster_changed.connect(_match_roster)
 	Session.pose_received.connect(_on_pose_received)
 	Session.wave_received.connect(_on_wave_received)
+	Session.day_started.connect(func(_day: int, _notes: Array[String]) -> void: _weather.snap())
 	Session.tool_used.connect(_on_tool_used)
 	Session.sleepers_changed.connect(_show_sleepers)
 	Settings.changed.connect(func() -> void: _meadow.set_density(Settings.grass_density))
@@ -44,6 +47,7 @@ func _ready() -> void:
 ## Brings everyone in the session into the garden.
 func enter() -> void:
 	_shown_hour = Session.clock.hour
+	_weather.snap()
 	_match_roster()
 	_bed.refresh()
 	_show_sleepers()
@@ -53,6 +57,7 @@ func leave() -> void:
 	for id: int in _gnomes.keys():
 		_remove_gnome(id)
 	_bed.refresh()
+	_weather.snap()
 	_backdrop_camera.make_current()
 
 
@@ -72,9 +77,14 @@ func _process(delta: float) -> void:
 	else:
 		_shown_hour = BACKDROP_HOUR
 		_drift_backdrop(delta)
-	_sky.set_hour(_shown_hour)
-	_hollow.set_darkness(SkyRig.darkness(_shown_hour))
+	_weather.show_weather(Session.weather, Session.clock.day, _shown_hour, delta)
+	_sky.show_sky(_shown_hour, _weather)
+	_hollow.set_life(SkyRig.darkness(_shown_hour), Session.today().high, _weather.falling)
 	_part_grass()
+	var gnomes: Array[Vector3] = []
+	for id in _gnomes:
+		gnomes.append(_gnomes[id].position)
+	_robin.visit(Session.clock.day, _shown_hour, Session.today(), gnomes, delta)
 
 
 func _drift_backdrop(delta: float) -> void:

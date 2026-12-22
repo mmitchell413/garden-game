@@ -2,7 +2,7 @@
 	"radish": {
 		"name": "radish", "plural": "radishes",
 		"real_days": 30, "sprout_days": 0.7, "regrow_days": 0, "picks": 1, "yield": 1, "keeps_days": 7,
-		"seasons": ["spring", "autumn"], "best_f": [50, 70],
+		"seasons": ["spring", "autumn"], "hardy_f": 25, "best_f": [50, 70],
 		"water": "medium", "nutrients": 0.003, "size": 1,
 		"harvest_tool": "basket", "harvest_verb": "Pull", "flowers": false,
 		"taste": "crisp and peppery", "past": "It has turned a little woody, but still makes good soup.",
@@ -11,7 +11,7 @@
 	"lettuce": {
 		"name": "lettuce", "plural": "lettuces",
 		"real_days": 60, "sprout_days": 1.4, "regrow_days": 5, "picks": 4, "yield": 1, "keeps_days": 6,
-		"seasons": ["spring", "autumn"], "best_f": [50, 70],
+		"seasons": ["spring", "autumn"], "hardy_f": 26, "best_f": [50, 70],
 		"water": "high", "nutrients": 0.004, "size": 1,
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": false,
 		"taste": "cool and tender", "past": "It is bolting, so the leaves are a little bitter now.",
@@ -20,7 +20,7 @@
 	"pea": {
 		"name": "pea pod", "plural": "pea pods", "plant_name": "pea",
 		"real_days": 65, "sprout_days": 2.2, "regrow_days": 3, "picks": 5, "yield": 5, "keeps_days": 5,
-		"seasons": ["spring"], "best_f": [50, 70],
+		"seasons": ["spring"], "hardy_f": 25, "best_f": [50, 70],
 		"water": "medium", "nutrients": -0.006, "size": 1,
 		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true,
 		"taste": "sweet as anything", "past": "The pods are getting starchy. Picking them brings new ones.",
@@ -29,7 +29,7 @@
 	"tomato": {
 		"name": "tomato", "plural": "tomatoes",
 		"real_days": 110, "sprout_days": 2.0, "regrow_days": 4, "picks": 8, "yield": 3, "keeps_days": 8,
-		"seasons": ["spring"], "best_f": [65, 88],
+		"seasons": ["spring"], "hardy_f": 32, "best_f": [65, 88],
 		"water": "high", "nutrients": 0.013, "size": 4,
 		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true,
 		"taste": "warm from the sun", "past": "The fruit is very soft now, and perfect for sauce.",
@@ -38,7 +38,7 @@
 	"marigold": {
 		"name": "marigold", "plural": "marigolds",
 		"real_days": 55, "sprout_days": 1.7, "regrow_days": 4, "picks": 8, "yield": 3, "keeps_days": 7,
-		"seasons": ["spring", "summer"], "best_f": [60, 90],
+		"seasons": ["spring", "summer"], "hardy_f": 32, "best_f": [60, 90],
 		"water": "medium", "nutrients": 0.003, "size": 1,
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": true,
 		"taste": "bright as buttons", "past": "The blooms are fading. Cutting them brings new ones.",

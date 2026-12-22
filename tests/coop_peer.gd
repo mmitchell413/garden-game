@@ -73,6 +73,7 @@ func _run_player() -> void:
 		var gap := _world.gnome(id).position.distance_to(_corner(slot))
 		_check(gap < 0.4, "gnome %d stands where they walked, off by %.2f" % [slot, gap])
 	_check(_waves.size() == Session.MAX_PLAYERS, "everyone's wave arrives, saw %d" % _waves.size())
+	_check(Session.weather.garden_seed > 0, "the garden's weather arrives")
 	_check(absf(Session.clock.hour - 15.0) < 1.0, "clocks agree, at %.2f" % Session.clock.hour)
 
 	await _garden_together(own)
@@ -82,6 +83,12 @@ func _run_player() -> void:
 		await _seconds(1.0)
 		Session.skip_hours(20.0)
 	_check(await _wait_for(func() -> bool: return Session.clock.day == 3, 6.0), "the new day reaches everyone")
+	# The third day brings rain, which has to wet everyone's soil alike.
+	await _seconds(0.5)
+	if _role == "host":
+		Session.skip_hours(Session.today().ends - Session.clock.hour + 0.2)
+	_check(await _wait_for(func() -> bool: return Session.garden.soil[17]["moisture"] > 0.6, 5.0),
+		"rain waters the bed for everyone, at %.2f" % Session.garden.soil[17]["moisture"])
 	if _role == "host":
 		_check(await _wait_for(func() -> bool: return Session.roster.size() == 1, 10.0), "leaving guests are noticed")
 		await get_tree().process_frame

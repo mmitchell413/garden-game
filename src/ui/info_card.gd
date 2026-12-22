@@ -6,6 +6,7 @@ const NEEDS := {"water": "Water", "warmth": "Warmth", "light": "Light", "nutrien
 
 var _title := CozyTheme.heading("", 28)
 var _subtitle := CozyTheme.note()
+var _mark := CozyTheme.note()
 var _tip := Label.new()
 var _rows: Dictionary[String, Control] = {}
 var _bars: Dictionary[String, ProgressBar] = {}
@@ -20,6 +21,7 @@ func _ready() -> void:
 	add_child(column)
 	column.add_child(_title)
 	column.add_child(_subtitle)
+	column.add_child(_mark)
 	for need: String in NEEDS:
 		column.add_child(_make_row(need))
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -27,11 +29,13 @@ func _ready() -> void:
 	column.add_child(_tip)
 
 
-func show_plant(garden: Garden, id: int, day: int) -> void:
+func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void:
 	var species := garden.species_of(id)
 	_title.text = species.title.capitalize()
-	_subtitle.text = GardenWords.ready_text(garden, id, day)
-	var scores := garden.needs(id, day)
+	_subtitle.text = GardenWords.ready_text(garden, id, today)
+	_mark.text = GardenWords.mark_text(garden, id)
+	_mark.visible = _mark.text != ""
+	var scores := garden.needs(id, today)
 	for need: String in NEEDS:
 		if need == "water":
 			# The same bar and words as bare soil. The tip says whether it is enough.
@@ -40,12 +44,13 @@ func show_plant(garden: Garden, id: int, day: int) -> void:
 		else:
 			_set_row(need, scores[need], GardenWords.score_word(scores[need]))
 		_rows[need].visible = garden.stage_of(id) != Garden.Stage.SPENT
-	_tip.text = GardenWords.plant_tip(garden, id, day)
+	_tip.text = GardenWords.plant_tip(garden, id, today, snow)
 
 
 func show_soil(garden: Garden, slot: Vector2i, day: int) -> void:
 	var square := garden.soil[Garden.square_of(slot)]
 	_title.text = GardenWords.GROUND_NAMES[square["ground"]]
+	_mark.visible = false
 	_subtitle.text = "Soil temperature %d°F" % roundi(Climate.soil(day))
 	_set_row("water", square["moisture"], GardenWords.moisture_word(square["moisture"]))
 	_set_row("nutrients", square["nutrients"], GardenWords.score_word(square["nutrients"] / Garden.FULL_NUTRIENTS))

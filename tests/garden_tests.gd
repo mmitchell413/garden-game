@@ -16,6 +16,9 @@ func _ready() -> void:
 	_test_harvest()
 	_test_distress()
 	_test_seasons()
+	_test_weather()
+	_test_frost_and_hail()
+	_test_rain()
 	_test_patches()
 	_test_saving()
 	_test_bedtime()
@@ -81,7 +84,7 @@ func _test_soil_and_planting() -> void:
 		square["moisture"] = 0.0
 	_equal(garden.offer(Garden.Tool.SHOVEL, Vector2i(9, 3))["tool"], Garden.Tool.CAN, "but a thirsty plant is offered the can first")
 	garden.use(Garden.Tool.CAN, Vector2i(9, 3))
-	_equal(garden.needs(1, MILD_DAY)["water"], 1.0, "one click waters all of a large plant")
+	_equal(garden.needs(1, DayWeather.usual(MILD_DAY))["water"], 1.0, "one click waters all of a large plant")
 	garden = Garden.new()
 	garden.soil[0]["ground"] = Garden.Ground.TILLED
 	_check(garden.offer(Garden.Tool.TROWEL, Vector2i.ZERO, "tomato")["text"].contains("four squares"), "a tomato says how much room it needs")
@@ -90,17 +93,17 @@ func _test_soil_and_planting() -> void:
 func _test_growth() -> void:
 	var garden := _prepared_garden()
 	garden.use(Garden.Tool.TROWEL, Vector2i.ZERO, "radish")
-	var report := garden.pass_night(MILD_DAY)
+	var report := garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
 	_equal(report["sprouted"], {"radish": 1}, "a radish sprouts the first night")
 	var nights := 1
 	while not garden.is_ready(1) and nights < 40:
 		_water_all(garden)
-		garden.pass_night(MILD_DAY)
+		garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
 		nights += 1
 	_equal(nights, 9, "a well-kept radish takes nine nights")
 	_check(garden.quality_of(1) > 0.95, "good care makes good quality")
 	for i in 8:
-		garden.pass_night(MILD_DAY)
+		garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
 	_equal(garden.stage_of(1), Garden.Stage.PAST, "a forgotten radish goes past its best")
 	_check(garden.is_ready(1), "but can still be pulled")
 
@@ -133,13 +136,13 @@ func _test_distress() -> void:
 	garden.use(Garden.Tool.TROWEL, Vector2i.ZERO, "radish")
 	garden.plants[1]["growth"] = 4.0
 	for i in 40:
-		garden.pass_night(MILD_DAY)
+		garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
 	_check(garden.plants.has(1), "a forgotten plant does not die")
 	_check(garden.plants[1]["growth"] < 9.0, "but it stops growing")
 	_equal(garden.plants[1]["stress"], Garden.MAX_STRESS, "and looks unhappy")
 	for i in 2:
 		_water_all(garden)
-		garden.pass_night(MILD_DAY)
+		garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
 	_equal(garden.plants[1]["stress"], 0, "two good nights bring it back")
 
 
@@ -158,7 +161,7 @@ func _test_seasons() -> void:
 		garden.use(Garden.Tool.TROWEL, Vector2i.ZERO, species.id)
 		while not garden.is_ready(1) and day < planted + GardenCalendar.DAYS_PER_YEAR:
 			_water_all(garden)
-			garden.pass_night(day)
+			garden.pass_night(DayWeather.usual(day), DayWeather.usual(day + 1))
 			day += 1
 		_check(day - planted <= species.days * 1.5,
 			"%s ripens in good time: %d nights, planted on day %d" % [species.id, day - planted, planted])
@@ -168,7 +171,7 @@ func _test_seasons() -> void:
 	peas.plants[1]["growth"] = 5.0
 	for i in 5:
 		_water_all(peas)
-		peas.pass_night(MILD_DAY)
+		peas.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
 	_check(peas.soil[0]["nutrients"] > Garden.START_NUTRIENTS, "peas feed the soil")
 	_test_tired_soil()
 
@@ -182,7 +185,7 @@ func _test_tired_soil() -> void:
 			pulled += 0 if garden.use(Garden.Tool.BASKET, slot).is_empty() else 1
 			garden.use(Garden.Tool.TROWEL, slot, "radish")
 		_water_all(garden)
-		garden.pass_night(MILD_DAY)
+		garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
 	_check(pulled >= 32, "a year of radishes in one square keeps giving, pulled %d" % pulled)
 	for square in garden.soil:
 		square["nutrients"] = 0.0
@@ -191,8 +194,119 @@ func _test_tired_soil() -> void:
 	garden.use(Garden.Tool.TROWEL, Vector2i.ZERO, "pea")
 	for night in 25:
 		_water_all(garden)
-		garden.pass_night(MILD_DAY)
+		garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
 	_check(garden.is_ready(garden.plants.keys()[0]), "peas grow even in tired soil")
+
+
+## Many gardens, two years each, all have a full and fair helping of weather.
+func _test_weather() -> void:
+	_equal(Weather.new(7).on(60).high, Weather.new(7).on(60).high, "the same garden always gets the same weather")
+	_check(Weather.new(7).on(60).high != Weather.new(8).on(60).high, "and other gardens get their own")
+	var counts := {}
+	for garden_seed in range(1, 41):
+		var weather := Weather.new(garden_seed)
+		var kinds := {}
+		for day in range(1, GardenCalendar.DAYS_PER_YEAR * 2 + 1):
+			var today := weather.on(day)
+			var day_of_year := (day - 1) % GardenCalendar.DAYS_PER_YEAR + 1
+			kinds[today.kind] = kinds.get(today.kind, 0) + 1
+			counts[today.kind] = counts.get(today.kind, 0) + 1
+			if today.low >= today.high or today.ends > DayClock.DAY_END_HOUR + 1.0:
+				_check(false, "day %d of garden %d makes sense" % [day, garden_seed])
+			if today.has_frost() and day_of_year > Weather.LAST_FROST and day_of_year < Weather.FIRST_FROST:
+				_check(false, "no frost on day %d of garden %d" % [day, garden_seed])
+		for kind: DayWeather.Kind in [DayWeather.Kind.HEAT, DayWeather.Kind.HAIL, DayWeather.Kind.SNOW, DayWeather.Kind.RAIN]:
+			_check(kinds.get(kind, 0) >= 2, "garden %d sees %s every year" % [garden_seed, DayWeather.NAMES[kind]])
+		var first := _prepared_garden()
+		first.use(Garden.Tool.TROWEL, Vector2i.ZERO, "radish")
+		_equal(first.pass_night(weather.on(1), weather.on(2))["sprouted"], {"radish": 1}, "garden %d opens with a sprout" % garden_seed)
+		var has_early_frost := false
+		for day in range(1, 15):
+			has_early_frost = has_early_frost or weather.on(day).has_frost()
+		_check(has_early_frost, "garden %d has frost in early spring" % garden_seed)
+		var most_snow := 0.0
+		for day in range(85, 113):
+			most_snow = maxf(most_snow, weather.snow_depth(day, 18.0))
+		_check(most_snow > 0.5, "snow settles in garden %d" % garden_seed)
+		_equal(weather.snow_depth(56, 18.0), 0.0, "and is gone by summer")
+	var shares: Array[String] = []
+	for kind: DayWeather.Kind in counts:
+		shares.append("%s %.1f" % [DayWeather.NAMES[kind], counts[kind] / 80.0])
+	print("Days a year: ", ", ".join(shares))
+
+
+func _test_frost_and_hail() -> void:
+	var lettuce := Species.find("lettuce")
+	_check(not GardenWords.is_too_late(lettuce, 57), "lettuce suits early autumn")
+	_check(GardenWords.is_too_late(lettuce, 70), "but not Autumn 14")
+	_check(not GardenWords.is_too_late(Species.find("radish"), 74), "radishes still suit Autumn 18")
+	for species in Species.all():
+		_check(species.hardy_to <= DayWeather.FREEZING, "%s only suffers frosts the forecast shows" % species.id)
+		_check(not GardenWords.is_too_late(species, 20), "%s suits spring" % species.id)
+	var garden := _prepared_garden()
+	garden.use(Garden.Tool.TROWEL, Vector2i(0, 0), "tomato")
+	garden.use(Garden.Tool.TROWEL, Vector2i(6, 0), "pea")
+	garden.use(Garden.Tool.TROWEL, Vector2i(8, 0), "tomato")
+	garden.plants[1]["growth"] = 20.0
+	garden.plants[2]["growth"] = 10.0
+	var cold := DayWeather.usual(MILD_DAY)
+	cold.low = 31.0
+	var report := garden.pass_night(cold, DayWeather.usual(MILD_DAY))
+	_equal(report["nipped"], {"tomato": 1}, "a light frost nips the tomato but not the pea or the seed")
+	_check(garden.stage_of(1) != Garden.Stage.SPENT, "and does not end it")
+	cold.low = 27.0
+	report = garden.pass_night(cold, DayWeather.usual(MILD_DAY))
+	_equal(report["ended"], {"tomato": 1}, "a hard frost does")
+	_equal(garden.stage_of(1), Garden.Stage.SPENT, "leaving it ready to dig in")
+	cold.low = 24.0
+	_check(garden.fears_frost(2, cold) and not garden.fears_frost(2, cold, 0.6), "snow keeps peas safe from the cold")
+	var hail := DayWeather.usual(MILD_DAY)
+	hail.kind = DayWeather.Kind.HAIL
+	garden.pass_night(hail, DayWeather.usual(MILD_DAY))
+	_check(garden.plants[2]["bruised"] > 0, "hail bruises")
+	for i in Garden.MARKED_NIGHTS:
+		_water_all(garden)
+		garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY))
+	_equal(garden.plants[2]["bruised"], 0, "and bruises heal")
+
+
+func _test_rain() -> void:
+	var rain := DayWeather.usual(MILD_DAY)
+	rain.kind = DayWeather.Kind.RAIN
+	rain.starts = 8.0
+	rain.ends = 12.0
+	_equal(rain.fallen_by(10.0), 0.5, "half the rain has fallen halfway through")
+	var early := Garden.new()
+	var late := Garden.new()
+	late.soak(rain.rainfall())
+	for garden: Garden in [early, late]:
+		garden.pass_night(rain, DayWeather.usual(MILD_DAY))
+	_check(is_equal_approx(early.soil[0]["moisture"], late.soil[0]["moisture"]), "sleeping early does not lose the rain")
+	_check(early.soil[0]["moisture"] > Garden.START_MOISTURE, "rain leaves the bed wetter")
+	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.clock.day = 3
+	Session.clock.hour = Session.today().starts - 0.1
+	var before: float = Session.garden.soil[4]["moisture"]
+	Session.skip_hours(12.0)
+	Session._process(0.0)
+	_check(Session.garden.soil[4]["moisture"] > before + 0.5, "the first rain waters the bed")
+	_equal(Garden.new().soak(0.2)["rained"], 0.2, "guests learn how much rain has fallen")
+	Session.leave()
+	var thirsty := _prepared_garden()
+	thirsty.use(Garden.Tool.TROWEL, Vector2i.ZERO, "lettuce")
+	thirsty.soil[0]["moisture"] = 0.1
+	_check(not thirsty.wants_water(1, rain), "no need for the can when rain is coming")
+	rain.kind = DayWeather.Kind.DRIZZLE
+	_check(thirsty.wants_water(1, rain), "but drizzle is not enough for lettuce")
+
+	# A garden saved before there was weather.
+	var old := _prepared_garden()
+	old.use(Garden.Tool.TROWEL, Vector2i.ZERO, "pea")
+	var raw := old.to_dictionary()
+	raw.erase("rained")
+	for key: String in ["frosted", "bruised", "ended"]:
+		raw["plants"][1].erase(key)
+	_check(Garden.from_dictionary(raw) != null, "older saves still open")
 
 
 ## A guest who only receives patches ends up with the same garden as the host.
@@ -226,12 +340,14 @@ func _test_saving() -> void:
 	_check(Session.keep_garden_at(SAVE_PATH), "a new garden opens")
 	Session.use_tool(Garden.Tool.SHOVEL, Vector2i(2, 2))
 	Session.clock.day = 12
+	var sky := Session.weather.garden_seed
 	Session.leave()
 	Session.start_solo(profile)
 	_equal(Session.garden.soil[7]["ground"], Garden.Ground.ROUGH, "a garden is fresh until a save is opened")
 	Session.keep_garden_at(SAVE_PATH)
 	_equal(Session.garden.soil[7]["ground"], Garden.Ground.DUG, "the garden comes back")
 	_equal(Session.clock.day, 12, "on the same day")
+	_equal(Session.weather.garden_seed, sky, "under the same sky")
 	Session.save_garden()
 	var damaged := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	damaged.store_string("not a garden at all")

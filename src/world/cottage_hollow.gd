@@ -40,13 +40,14 @@ func build(map: MapData) -> void:
 	_add_tiny_life()
 
 
-func set_darkness(night: float) -> void:
+## Fireflies come out on warm nights, and pollen drifts on dry, warm days.
+func set_life(night: float, high: float, falling: float) -> void:
 	_glass_material.set_shader_parameter("glow_strength", night * 1.5)
 	for lamp in _lamps:
 		lamp.light_energy = night * 2.2
 		lamp.visible = night > 0.01
-	_fireflies.emitting = night > 0.6
-	_pollen.emitting = night < 0.2
+	_fireflies.emitting = night > 0.6 and high > 66.0 and falling < 0.1
+	_pollen.emitting = night < 0.2 and high > 50.0 and falling < 0.1
 
 
 func _add_cottage() -> void:

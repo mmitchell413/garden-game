@@ -1,6 +1,6 @@
 class_name ToolIcons
 extends RefCounted
-## Small drawings of the tools and plant needs, made from code so they stay sharp.
+## Small drawings of the tools, plant needs and weather, made from code so they stay sharp.
 
 
 const TOOLS: Array[String] = [
@@ -17,6 +17,19 @@ const NEEDS := {
 	"light": '<circle cx="16" cy="16" r="6.500" fill="#dea234"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M7 25l3-3M22 10l3-3" stroke="#dea234" stroke-width="2.800" stroke-linecap="round"/>',
 	"nutrients": '<path d="M4 20c4-3 8-3 12 0s8 3 12 0v8H4z" fill="#7a5340"/><path d="M16 19c0-6-1-9-7-11 0 6 2 9 7 9 0-5 2-8 7-10 0 7-3 10-7 10" fill="#5f8650"/>',
 }
+## In the order of DayWeather.Kind.
+const WEATHER: Array[String] = [
+	'<circle cx="16" cy="16" r="6.5" fill="#dea234"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M7 25l3-3M22 10l3-3" stroke="#dea234" stroke-width="2.8" stroke-linecap="round"/>',
+	'<path d="M9 23 a5 5 0 0 1 1-10 7 7 0 0 1 13-1 5.500 5.500 0 0 1 1 11z" fill="#c9d3da" stroke="#6f7f8c" stroke-width="1.6"/>',
+	'<path d="M5 10h22M8 16h20M4 22h21" stroke="#8b99a3" stroke-width="3.4" stroke-linecap="round"/>',
+	'<path d="M9 20 a5 5 0 0 1 1-10 7 7 0 0 1 13-1 5.500 5.500 0 0 1 1 11z" fill="#c9d3da" stroke="#6f7f8c" stroke-width="1.6"/><path d="M13 24l-2 5" stroke="#4f86ab" stroke-width="2.6" stroke-linecap="round"/><path d="M21 24l-2 5" stroke="#4f86ab" stroke-width="2.6" stroke-linecap="round"/>',
+	'<path d="M9 19 a5 5 0 0 1 1-10 7 7 0 0 1 13-1 5.500 5.500 0 0 1 1 11z" fill="#a9b6c0" stroke="#6f7f8c" stroke-width="1.6"/><path d="M10 22l-2 5" stroke="#4f86ab" stroke-width="2.6" stroke-linecap="round"/><path d="M16 24l-2 5" stroke="#4f86ab" stroke-width="2.6" stroke-linecap="round"/><path d="M22 22l-2 5" stroke="#4f86ab" stroke-width="2.6" stroke-linecap="round"/>',
+	'<path d="M9 18 a5 5 0 0 1 1-10 7 7 0 0 1 13-1 5.500 5.500 0 0 1 1 11z" fill="#8794a1" stroke="#6f7f8c" stroke-width="1.6"/><path d="M17 17l-5 7h4l-2 6 7-8h-4l2-5z" fill="#dea234" stroke="#94683b" stroke-width="1"/>',
+	'<path d="M4 12h15a4 4 0 1 0-4-4M4 18h20a4 4 0 1 1-4 4" fill="none" stroke="#5f8fae" stroke-width="2.8" stroke-linecap="round"/>',
+	'<path d="M9 19 a5 5 0 0 1 1-10 7 7 0 0 1 13-1 5.500 5.500 0 0 1 1 11z" fill="#a9b6c0" stroke="#6f7f8c" stroke-width="1.6"/><circle cx="10" cy="24" r="2.4" fill="#f2f8fc" stroke="#54707f" stroke-width="1.6"/><circle cx="17" cy="27" r="2.4" fill="#f2f8fc" stroke="#54707f" stroke-width="1.6"/><circle cx="23" cy="24" r="2.4" fill="#f2f8fc" stroke="#54707f" stroke-width="1.6"/>',
+	'<path d="M9 19 a5 5 0 0 1 1-10 7 7 0 0 1 13-1 5.500 5.500 0 0 1 1 11z" fill="#c9d3da" stroke="#6f7f8c" stroke-width="1.6"/><path d="M11 21v6M8 22l5 3M8 25l5-3" stroke="#4f86ab" stroke-width="1.5" stroke-linecap="round"/><path d="M21 23v6M18 24l5 3M18 27l5-3" stroke="#4f86ab" stroke-width="1.5" stroke-linecap="round"/>',
+	'<circle cx="16" cy="13" r="7" fill="#c96f4a"/><path d="M16 1v3M4 13h3M25 13h3M7 5l2 2M25 5l-2 2" stroke="#c96f4a" stroke-width="2.8" stroke-linecap="round"/><path d="M6 25c3-3 5 3 8 0s5 3 8 0 3 1 4 1" fill="none" stroke="#c96f4a" stroke-width="2.6" stroke-linecap="round"/>',
+]
 
 static var _cache: Dictionary[String, Texture2D] = {}
 
@@ -27,6 +40,14 @@ static func tool(which: Garden.Tool, size := 44) -> Texture2D:
 
 static func need(which: String, size := 26) -> Texture2D:
 	return _draw(NEEDS[which], size)
+
+
+static func weather(kind: DayWeather.Kind, size := 34) -> Texture2D:
+	return _draw(WEATHER[kind], size)
+
+
+static func frost(size := 18) -> Texture2D:
+	return _draw('<path d="M16 3v26M5 9l22 14M27 9L5 23" stroke="#4f86ab" stroke-width="4" stroke-linecap="round"/>', size)
 
 
 static func _draw(shape: String, size: int) -> Texture2D:

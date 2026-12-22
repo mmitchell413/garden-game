@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque;
 #include "noise.gdshaderinc"
 #include "toon_light.gdshaderinc"
+#include "season.gdshaderinc"
 
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform float ground_size = 128.0;
@@ -29,8 +30,15 @@ void fragment() {
 	color = mix(color, vec3(0.95), lap * (1.0 - smoothstep(0.7, 2.0, edge)) * 0.6);
 
 	float glance = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = mix(color, sky_tint, glance * 0.5);
-	ALPHA = mix(0.72, 0.94, smoothstep(0.3, 3.0, inside));
+	color = mix(color, sky_tint, glance * 0.5);
+	// Rain dimples the surface.
+	float drops = step(0.93, hash21(floor(at * 5.0) + floor(TIME * 5.0) * 1.7));
+	color = mix(color, vec3(0.9, 0.96, 0.98), drops * wet_ground * 0.35);
+	// Ice creeps in from the edges while snow lies.
+	float ice = smoothstep(0.0, 0.8, snow_cover * 6.0 - inside);
+	color = mix(color, vec3(0.80, 0.90, 0.94) + 0.04 * smoothstep(0.6, 0.65, value_noise(at * 1.3)), ice);
+	ALBEDO = color;
+	ALPHA = mix(mix(0.72, 0.94, smoothstep(0.3, 3.0, inside)), 0.97, ice);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

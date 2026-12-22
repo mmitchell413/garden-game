@@ -33,9 +33,16 @@ void vertex() {
 	float far = smoothstep(fade_distance * 0.75, fade_distance, distance(root, CAMERA_POSITION_WORLD.xz));
 	VERTEX.y -= far * (height + 0.05);
 
+	// Snow bends the grass down and buries the shortest of it.
+	float buried = smoothstep(0.1, 1.0, snow_cover) * 0.6;
+	VERTEX.y -= buried * height;
+
 	float lawn = INSTANCE_CUSTOM.r;
 	vec3 base = meadow_color(root, lawn);
 	blade_color = mix(base * 0.80, base * 1.16 + vec3(0.03, 0.03, 0.0), UV.y) * (0.94 + INSTANCE_CUSTOM.g * 0.12);
+	blade_color *= 1.0 - wet_ground * 0.12;
+	blade_color = mix(blade_color, FROST, frost_cover * UV.y * 0.65);
+	blade_color = mix(blade_color, SNOW, snow_on(1.0, INSTANCE_CUSTOM.g * 0.5) * (0.45 + 0.55 * UV.y));
 }
 
 void fragment() {

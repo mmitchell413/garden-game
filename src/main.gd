@@ -49,7 +49,9 @@ func _fit_text() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not Session.is_active():
 		return
-	if event.is_action_pressed("pause"):
+	if event.is_action_pressed("calendar") or (event.is_action_pressed("pause") and _hud.is_calendar_open()):
+		_hud.toggle_calendar()
+	elif event.is_action_pressed("pause"):
 		_pause.open()
 	elif event.is_action_pressed("wave"):
 		Session.send_wave()
@@ -116,6 +118,8 @@ func _refresh_saved_garden() -> void:
 	var saved := GardenStore.open()
 	# The garden you left shows behind the menu.
 	Session.garden = Garden.new() if saved.is_empty() else saved["garden"]
+	Session.weather = Weather.new() if saved.is_empty() else saved["weather"]
+	Session.clock.day = 1 if saved.is_empty() else saved["day"]
 	Session.garden_replaced.emit()
 	_menu.set_saved_garden("" if saved.is_empty() else GardenCalendar.label(saved["day"]))
 

@@ -10,12 +10,17 @@ render_mode cull_disabled;
 
 instance uniform float droop : hint_range(0.0, 1.0) = 0.0;
 instance uniform float yellowing : hint_range(0.0, 1.0) = 0.0;
+instance uniform float frosted : hint_range(0.0, 1.0) = 0.0;
+instance uniform float bruised : hint_range(0.0, 1.0) = 0.0;
 instance uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 
 uniform vec3 yellow : source_color = vec3(0.86, 0.74, 0.32);
 uniform float sway = 0.12;
 
+varying vec2 place;
+
 void vertex() {
+	place = VERTEX.xz + VERTEX.y * vec2(0.7, 0.4);
 	vec2 root = MODEL_MATRIX[3].xz;
 	VERTEX.xz *= 1.0 - droop * 0.18 * clamp(UV.x, 0.0, 1.0);
 	VERTEX.y = max(VERTEX.y * (1.0 - droop * 0.06) - droop * UV.x * 0.45, min(VERTEX.y, 0.02));
@@ -32,7 +37,13 @@ void fragment() {
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	NORMAL = normalize(mix(NORMAL, up, 0.35 * COLOR.a));
 	vec3 color = mix(COLOR.rgb, yellow * (0.55 + 0.6 * COLOR.g), yellowing * COLOR.a);
-	ALBEDO = color * (1.0 + wetness * 0.08);
+	// Hail leaves small brown nicks, and frost a pale blue edge.
+	float speckle = value_noise(place * 34.0);
+	color = mix(color, vec3(0.52, 0.42, 0.28), bruised * smoothstep(0.70, 0.78, speckle) * 0.8 * COLOR.a);
+	float chill = max(frosted * 0.75, frost_cover * 0.5) * (0.35 + 0.65 * value_noise(place * 18.0));
+	color = mix(color, FROST, chill * COLOR.a);
+	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	ALBEDO = mix(color * (1.0 + wetness * 0.08), SNOW, snow_on(world_normal.y, speckle) * 0.8);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

@@ -80,6 +80,14 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				return false
 			Session.skip_hours(maxf(rest.to_float() - Session.clock.hour, 0.0))
 			await _frames(150)
+		"day":
+			if not Session.is_host() or rest.to_int() < 1:
+				return false
+			_go_to_day(rest.to_int(), 8.0)
+			await _frames(260)
+		"find":
+			if not Session.is_host() or not await _find_weather(rest):
+				return false
 		"shot":
 			await _shoot(rest)
 		"state":
@@ -122,6 +130,25 @@ func _tend(words: PackedStringArray) -> bool:
 		await _aim(slot)
 		await _use(0.05)
 	return true
+
+
+## Jumps to a date without playing the days between.
+func _go_to_day(day: int, hour: float) -> void:
+	Session.clock.day = day
+	Session.clock.hour = hour
+	Session.garden.rained = 0.0
+	Session.garden_replaced.emit()
+	Session.day_started.emit(day, [] as Array[String])
+
+
+func _find_weather(text: String) -> bool:
+	for day in range(Session.clock.day, Session.clock.day + GardenCalendar.DAYS_PER_YEAR):
+		var weather := Session.weather.on(day)
+		if weather.name_text().to_lower() == text.to_lower():
+			_go_to_day(day, (weather.starts + weather.ends) / 2.0 if weather.ends > 0.0 else 12.0)
+			await _frames(260)
+			return true
+	return false
 
 
 func _own() -> Gnome:
@@ -218,6 +245,7 @@ func _print_state() -> void:
 		"mode": Session.Mode.keys()[Session.mode],
 		"date": GardenCalendar.label(Session.clock.day),
 		"time": Session.clock.time_label(),
+		"weather": "%s, high %d, low %d, snow %.2f" % [Session.today().name_text(), Session.today().high, Session.today().low, Session.snow_depth()],
 		"players": Session.roster.values().map(func(player: Dictionary) -> String: return player["name"]),
 		"paused": get_tree().paused,
 		"mouse_captured": Input.mouse_mode == Input.MOUSE_MODE_CAPTURED,

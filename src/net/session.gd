@@ -27,7 +27,7 @@ enum Mode { NONE, SOLO, HOST, GUEST }
 const MAX_PLAYERS := 4
 const DEFAULT_PORT := 24560
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 2
+const PROTOCOL := 3
 const HOST_ID := 1
 const JOIN_TIMEOUT := 8.0
 const CLOCK_SYNC_INTERVAL := 1.0
@@ -40,6 +40,8 @@ const AUTOSAVE_SECONDS := 60.0
 ## position is always a moment old.
 const REACH_ALLOWANCE := 2.0
 const TOOL_INTERVAL_MSEC := 100
+## Rain soaks in by steps of at least this much moisture, to keep messages few.
+const RAIN_STEP := 0.05
 const NO_ANSWER := "No answer. Check the address, and that your friend is hosting on the same network."
 
 var mode := Mode.NONE
@@ -47,6 +49,7 @@ var clock := DayClock.new()
 ## Peer id -> profile, only for players who have been let in.
 var roster: Dictionary[int, Dictionary] = {}
 var garden := Garden.new()
+var weather := Weather.new()
 ## Players who have gone to bed. The night starts once everyone has.
 var sleepers: Dictionary[int, bool] = {}
 
@@ -82,6 +85,7 @@ func _process(delta: float) -> void:
 		return
 	if clock.advance(delta):
 		_start_new_day()
+	_let_it_rain()
 	_autosave_left -= delta
 	if _autosave_left <= 0.0:
 		save_garden()
@@ -102,9 +106,23 @@ func own_id() -> int:
 	return multiplayer.get_unique_id()
 
 
+func today() -> DayWeather:
+	return weather.on(clock.day)
+
+
+func snow_depth() -> float:
+	return weather.snow_depth(clock.day, clock.hour)
+
+
+## The snow that will cover plants when tonight's frost comes.
+func snow_tonight() -> float:
+	return weather.snow_depth(clock.day, DayClock.DAY_END_HOUR)
+
+
 func start_solo(profile: Dictionary) -> void:
 	_reset()
 	mode = Mode.SOLO
+	weather = Weather.new(Weather.new_seed())
 	roster[HOST_ID] = GnomeProfile.sanitize(profile)
 
 
@@ -117,6 +135,7 @@ func start_host(profile: Dictionary, port := DEFAULT_PORT) -> Error:
 		return error
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.HOST
+	weather = Weather.new(Weather.new_seed())
 	roster[HOST_ID] = GnomeProfile.sanitize(profile)
 	return OK
 
@@ -179,6 +198,7 @@ func keep_garden_at(path: String) -> bool:
 		garden.plants[id]["by"] = HOST_ID
 	clock.day = saved["day"]
 	clock.hour = saved["hour"]
+	weather = saved["weather"]
 	garden_replaced.emit()
 	return true
 
@@ -187,7 +207,7 @@ func save_garden() -> void:
 	_autosave_left = AUTOSAVE_SECONDS
 	if _save_path == "" or not is_host():
 		return
-	var error := GardenStore.save(_save_path, garden, clock)
+	var error := GardenStore.save(_save_path, garden, clock, weather)
 	if error != OK:
 		push_warning("Could not save the garden: %s" % error_string(error))
 		told.emit("The garden could not be saved. Is the disk full?")
@@ -241,6 +261,7 @@ func _reset() -> void:
 	save_garden()
 	_save_path = ""
 	garden = Garden.new()
+	weather = Weather.new()
 	sleepers.clear()
 	_places.clear()
 	_last_use.clear()
@@ -278,7 +299,10 @@ func _fail_join(reason: String) -> void:
 
 ## Called once the clock has moved to the new day.
 func _start_new_day() -> void:
-	var notes := GardenWords.morning_notes(garden.pass_night(clock.day - 1))
+	var yesterday := weather.on(clock.day - 1)
+	var snow := weather.snow_depth(clock.day - 1, DayClock.DAY_END_HOUR)
+	var report := garden.pass_night(yesterday, today(), snow)
+	var notes := GardenWords.morning_notes(report, garden, today(), snow_tonight())
 	sleepers.clear()
 	_clock_sync_left = CLOCK_SYNC_INTERVAL
 	for id in _guest_ids():
@@ -287,6 +311,17 @@ func _start_new_day() -> void:
 	garden_replaced.emit()
 	sleepers_changed.emit()
 	day_started.emit(clock.day, notes)
+
+
+## Wets the soil as rain falls, for everyone.
+func _let_it_rain() -> void:
+	var due := today().rainfall() * today().fallen_by(clock.hour) - garden.rained
+	if due < RAIN_STEP and (due <= 0.001 or clock.hour < today().ends):
+		return
+	var patch := garden.soak(due)
+	garden_changed.emit(patch)
+	for guest in _guest_ids():
+		_receive_rain.rpc_id(guest, patch)
 
 
 func _apply_tool(id: int, tool: Garden.Tool, slot: Vector2i, seed_id: String) -> void:
@@ -387,7 +422,7 @@ func _request_entry(protocol: int, profile: Dictionary) -> void:
 		_refuse_entry.rpc_id(id, "That garden already has four gnomes.")
 		return
 	roster[id] = _with_free_hat(GnomeProfile.sanitize(profile))
-	_welcome.rpc_id(id, roster, clock.day, clock.hour, garden.to_dictionary(), sleepers)
+	_welcome.rpc_id(id, roster, clock.day, clock.hour, garden.to_dictionary(), sleepers, weather.garden_seed)
 	for guest in _guest_ids():
 		if guest != id:
 			_sync_roster.rpc_id(guest, roster)
@@ -437,12 +472,13 @@ func _request_bed(in_bed: bool) -> void:
 # --- Host to guests --------------------------------------------------------------------
 
 @rpc("authority", "call_remote", "reliable")
-func _welcome(players: Dictionary, day: int, hour: float, raw_garden: Dictionary, in_bed: Dictionary) -> void:
+func _welcome(players: Dictionary, day: int, hour: float, raw_garden: Dictionary, in_bed: Dictionary, weather_seed: int) -> void:
 	var received := Garden.from_dictionary(raw_garden)
 	if received == null:
 		_fail_join("The garden did not arrive in one piece. Please try again.")
 		return
 	garden = received
+	weather = Weather.new(weather_seed)
 	sleepers.assign(in_bed)
 	_join_time_left = 0.0
 	mode = Mode.GUEST
@@ -497,6 +533,13 @@ func _change_garden(patch: Dictionary, id: int, tool: int, slot: Vector2i) -> vo
 	garden.apply_patch(patch)
 	garden_changed.emit(patch)
 	tool_used.emit(id, tool as Garden.Tool, slot)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_rain(patch: Dictionary) -> void:
+	if mode == Mode.GUEST:
+		garden.apply_patch(patch)
+		garden_changed.emit(patch)
 
 
 @rpc("authority", "call_remote", "reliable")

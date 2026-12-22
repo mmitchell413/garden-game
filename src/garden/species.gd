@@ -30,6 +30,8 @@ var keeps_days := 5
 var seasons: Array = []
 var best_low := 50.0
 var best_high := 70.0
+## Nights colder than this nip it.
+var hardy_to := 32.0
 var water := Vector2.ZERO
 ## Soil nutrients used by each good day's growth. Peas give some back.
 var nutrients := 0.0
@@ -75,6 +77,7 @@ func _init(species_id: String, entry: Dictionary) -> void:
 	seasons = entry["seasons"]
 	best_low = entry["best_f"][0]
 	best_high = entry["best_f"][1]
+	hardy_to = entry["hardy_f"]
 	water = WATER_NEEDS[entry["water"]]
 	nutrients = entry["nutrients"]
 	size = int(entry["size"])
@@ -84,6 +87,11 @@ func _init(species_id: String, entry: Dictionary) -> void:
 	taste = entry["taste"]
 	past = entry["past"]
 	color = Color(entry["color"])
+
+
+## Tender plants are harmed by any frost at all.
+func is_tender() -> bool:
+	return hardy_to >= DayWeather.FREEZING - 1.0
 
 
 func water_score(moisture: float) -> float:

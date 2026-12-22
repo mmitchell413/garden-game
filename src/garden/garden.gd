@@ -39,13 +39,32 @@ const YELLOWING_STRESS := 3
 const MAX_STRESS := 6
 const HEAT_BOLT_MARGIN := 8.0
 
+## Frost this much colder than a plant can bear ends its season.
+const HARD_FROST_MARGIN := 4.0
+## Snow this deep keeps hardy plants safe from the cold above it.
+const SNOW_BLANKET := 0.3
+## Nights for frost or hail damage to grow out.
+const MARKED_NIGHTS := 4
+const FROST_CARE_LOST := 0.6
+const HAIL_CARE_LOST := 0.4
+
+## What every plant keeps track of. Saves from older versions get these for anything new.
+const NEW_PLANT := {
+	"species": "", "slot": Vector2i.ZERO, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
+	"ripe_nights": 0, "picked": 0, "by": 1, "frosted": 0, "bruised": 0, "ended": false,
+}
+
 ## Per square: ground, moisture and nutrients (both 0 to 1).
 var soil: Array[Dictionary] = []
-## Plant id -> species, slot, growth, stress, care, nights, ripe_nights, picked, and the
-## player it was planted by.
+## Plant id -> the entries of NEW_PLANT. "by" is the player who planted it, "frosted" and
+## "bruised" count the nights until damage has grown out, and "ended" means a hard frost
+## finished it.
 var plants: Dictionary[int, Dictionary] = {}
 ## Species id -> [count, total quality], shared by everyone.
 var stores: Dictionary[String, Array] = {}
+
+## How much of today's rain has soaked in so far.
+var rained := 0.0
 
 var _next_id := 1
 
@@ -103,7 +122,7 @@ func species_of(id: int) -> Species:
 func stage_of(id: int) -> Stage:
 	var plant := plants[id]
 	var species := species_of(id)
-	if plant["picked"] >= species.picks:
+	if plant["ended"] or plant["picked"] >= species.picks:
 		return Stage.SPENT
 	var growth: float = plant["growth"]
 	if growth < species.sprout_days:
@@ -125,14 +144,14 @@ func is_ready(id: int) -> bool:
 
 
 ## How well each need is met right now, from 0 to 1.
-func needs(id: int, day: int) -> Dictionary:
+func needs(id: int, today: DayWeather) -> Dictionary:
 	var species := species_of(id)
 	# Seeds carry their own food, and peas make theirs.
 	var feeds_itself := species.nutrients <= 0.0 or stage_of(id) == Stage.SEED
 	return {
 		"water": species.water_score(soil_under(id, "moisture")),
-		"warmth": species.warmth_score(Climate.daytime_high(day)),
-		"light": Climate.light(day),
+		"warmth": species.warmth_score(today.high),
+		"light": today.light(),
 		"nutrients": 1.0 if feeds_itself else clampf(soil_under(id, "nutrients") / FULL_NUTRIENTS, 0.0, 1.0),
 	}
 
@@ -173,7 +192,8 @@ func quality_of(id: int) -> float:
 ## What a tool would do here, for the prompt on screen and for the host's check:
 ## "can" (whether it works), "text", "tool" (a better tool, or -1), "advice" (what the better
 ## tool would do) and "hold" (needs a steady press, because it cannot be undone).
-func offer(tool: Tool, slot: Vector2i, seed_id := "") -> Dictionary:
+## With "today" given, it only suggests watering plants that need it.
+func offer(tool: Tool, slot: Vector2i, seed_id := "", today: DayWeather = null) -> Dictionary:
 	if not has_slot(slot):
 		return _refuse("")
 	var id := plant_at(slot)
@@ -184,7 +204,7 @@ func offer(tool: Tool, slot: Vector2i, seed_id := "") -> Dictionary:
 				if stage_of(id) == Stage.SPENT:
 					return _allow("Dig in the %s" % species_of(id).title, true)
 				var digging := _allow("Dig up the %s" % species_of(id).title, true)
-				var better := _suggest(slot, id)
+				var better := _suggest(slot, id, today)
 				digging["tool"] = better["tool"]
 				digging["advice"] = better["text"]
 				return digging
@@ -204,7 +224,7 @@ func offer(tool: Tool, slot: Vector2i, seed_id := "") -> Dictionary:
 		Tool.SHEARS, Tool.BASKET:
 			if id and is_ready(id) and species_of(id).harvest_tool == tool:
 				return _allow("%s the %s" % [species_of(id).harvest_verb, _harvest_name(id)])
-	return _suggest(slot, id)
+	return _suggest(slot, id, today)
 
 
 func _allow(text: String, hold := false) -> Dictionary:
@@ -221,7 +241,7 @@ func _harvest_name(id: int) -> String:
 
 
 ## The tool that would help here, when the one in hand does not.
-func _suggest(slot: Vector2i, id: int) -> Dictionary:
+func _suggest(slot: Vector2i, id: int, today: DayWeather) -> Dictionary:
 	if not id:
 		match soil[square_of(slot)]["ground"]:
 			Ground.ROUGH:
@@ -235,8 +255,11 @@ func _suggest(slot: Vector2i, id: int) -> Dictionary:
 			return _refuse("Dig in the %s" % species.title, Tool.SHOVEL)
 		Stage.RIPE, Stage.PAST:
 			return _refuse("%s the %s" % [species.harvest_verb, _harvest_name(id)], species.harvest_tool)
-	if needs(id, 1)["water"] < THIRSTY:
+	var is_dry := species.water_score(soil_under(id, "moisture")) < THIRSTY
+	if is_dry and (today == null or wants_water(id, today)):
 		return _refuse("Water", Tool.CAN)
+	if is_dry:
+		return _refuse("")
 	return _refuse("Growing nicely" if plants[id]["stress"] == 0 else "Getting better")
 
 
@@ -292,10 +315,7 @@ func use(tool: Tool, slot: Vector2i, seed_id := "", player := 1) -> Dictionary:
 func _plant(slot: Vector2i, seed_id: String, player: int) -> Dictionary:
 	var id := _next_id
 	_next_id += 1
-	plants[id] = {
-		"species": seed_id, "slot": corner_for(Species.find(seed_id), slot), "growth": 0.0,
-		"stress": 0, "care": 0.0, "nights": 0, "ripe_nights": 0, "picked": 0, "by": player,
-	}
+	plants[id] = {"species": seed_id, "slot": corner_for(Species.find(seed_id), slot), "by": player}.merged(NEW_PLANT)
 	return {"plants": {id: plants[id].duplicate()}}
 
 
@@ -341,17 +361,58 @@ func _harvest(id: int) -> Dictionary:
 
 # --- Overnight -------------------------------------------------------------------------
 
-## Grows everything by one night at the end of the given day. Returns the species ids that
-## sprouted, flowered, became ready, or woke up thirsty.
-func pass_night(day: int) -> Dictionary:
-	var report := {"sprouted": {}, "flowering": {}, "ready": {}, "thirsty": {}, "cold": {}}
-	var high := Climate.daytime_high(day)
+## Lets rain fall on every square and returns what changed.
+func soak(amount: float) -> Dictionary:
+	rained += amount
+	var changed := {}
+	for i in soil.size():
+		soil[i]["moisture"] = minf(soil[i]["moisture"] + amount, 1.0)
+		changed[i] = soil[i].duplicate()
+	return {"soil": changed, "rained": rained}
+
+
+func rain_to_come(today: DayWeather) -> float:
+	return maxf(today.rainfall() - rained, 0.0)
+
+
+## Whether a plant needs the can today. One resting in the cold hardly drinks, and rain that
+## is still to come may be enough.
+func wants_water(id: int, today: DayWeather) -> bool:
+	var species := species_of(id)
+	return (stage_of(id) != Stage.SPENT and species.warmth_score(today.high) >= RESTING_WARMTH
+		and species.water_score(soil_under(id, "moisture") + rain_to_come(today)) < THIRSTY)
+
+
+## Would tonight's frost harm this plant? Seeds are safe in the ground.
+func fears_frost(id: int, today: DayWeather, snow := 0.0) -> bool:
+	var species := species_of(id)
+	if stage_of(id) in [Stage.SEED, Stage.SPENT] or today.low > species.hardy_to:
+		return false
+	return species.is_tender() or snow < SNOW_BLANKET
+
+
+## A frost so far below what the plant can bear that it would end its season.
+func fears_hard_frost(id: int, today: DayWeather, snow := 0.0) -> bool:
+	return fears_frost(id, today, snow) and today.low < species_of(id).hardy_to - HARD_FROST_MARGIN
+
+
+## Grows everything by one night at the end of today. Returns the species ids that
+## sprouted, flowered, became ready, met frost or hail, or woke up thirsty.
+func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Dictionary:
+	var report := {
+		"sprouted": {}, "flowering": {}, "ready": {}, "thirsty": {}, "cold": {},
+		"nipped": {}, "ended": {}, "bruised": {},
+	}
+	var high := today.high
+	# Going to bed early does not send the rain away.
+	soak(maxf(today.rainfall() - rained, 0.0))
+	rained = 0.0
 	var is_planted: Dictionary[int, bool] = {}
 	for id in plants:
 		var before := stage_of(id)
 		var species := species_of(id)
 		var plant := plants[id]
-		var score := lowest(needs(id, day))
+		var score := lowest(needs(id, today))
 		var squares := squares_in(area(plant["slot"], species))
 		if before != Stage.SPENT:
 			plant["care"] += score
@@ -368,6 +429,7 @@ func pass_night(day: int) -> Dictionary:
 			if before not in [Stage.SEED, Stage.SPENT]:
 				is_planted[square] = true
 				soil[square]["nutrients"] = clampf(soil[square]["nutrients"] - species.nutrients * score, LEAST_NUTRIENTS, 1.0)
+		_weather_plant(id, today, snow, report)
 		var after := stage_of(id)
 		if before == Stage.SEED and after != Stage.SEED:
 			_count(report["sprouted"], species.id)
@@ -376,24 +438,48 @@ func pass_night(day: int) -> Dictionary:
 		if after == Stage.RIPE and before != Stage.RIPE:
 			_count(report["ready"], species.id)
 	for i in soil.size():
-		soil[i]["moisture"] = maxf(soil[i]["moisture"] - _drying(high), 0.0)
+		soil[i]["moisture"] = maxf(soil[i]["moisture"] - _drying(today), 0.0)
 		if not is_planted.has(i):
 			soil[i]["nutrients"] = minf(soil[i]["nutrients"] + FALLOW_GAIN, 1.0)
 	for id in plants:
 		if stage_of(id) == Stage.SPENT:
 			continue
-		var scores := needs(id, day + 1)
+		var scores := needs(id, tomorrow)
 		# A plant that is too cold to grow is resting, and hardly drinks.
 		if scores["warmth"] < RESTING_WARMTH:
-			if high < species_of(id).best_low:
+			if tomorrow.high < species_of(id).best_low:
 				_count(report["cold"], species_of(id).id)
-		elif scores["water"] < THIRSTY:
+		elif wants_water(id, tomorrow):
 			_count(report["thirsty"], species_of(id).id)
 	return report
 
 
-static func _drying(high: float) -> float:
-	return clampf(0.22 + (high - 45.0) * 0.008, 0.12, 0.6)
+## Frost and hail set a plant back. Only a hard frost, well below what it can bear, ends it.
+func _weather_plant(id: int, today: DayWeather, snow: float, report: Dictionary) -> void:
+	var plant := plants[id]
+	var species := species_of(id)
+	for mark: String in ["frosted", "bruised"]:
+		plant[mark] = maxi(plant[mark] - 1, 0)
+	if stage_of(id) in [Stage.SEED, Stage.SPENT]:
+		return
+	if today.kind == DayWeather.Kind.HAIL:
+		plant["bruised"] = MARKED_NIGHTS
+		plant["care"] = maxf(plant["care"] - HAIL_CARE_LOST, 0.0)
+		_count(report["bruised"], species.id)
+	if not fears_frost(id, today, snow):
+		return
+	if fears_hard_frost(id, today, snow):
+		plant["ended"] = true
+		_count(report["ended"], species.id)
+		return
+	plant["frosted"] = MARKED_NIGHTS
+	plant["care"] = maxf(plant["care"] - FROST_CARE_LOST, 0.0)
+	plant["stress"] = mini(plant["stress"] + 1, MAX_STRESS)
+	_count(report["nipped"], species.id)
+
+
+static func _drying(today: DayWeather) -> float:
+	return clampf(0.22 + (today.high - 45.0) * 0.008, 0.12, 0.6) * DayWeather.DRYING[today.kind]
 
 
 static func _change_stress(plant: Dictionary, score: float, stage: Stage) -> void:
@@ -413,7 +499,7 @@ static func _count(tally: Dictionary, key: String) -> void:
 # --- Sharing and saving ----------------------------------------------------------------
 
 func to_dictionary() -> Dictionary:
-	return {"soil": soil.duplicate(true), "plants": plants.duplicate(true), "stores": stores.duplicate(true), "next_id": _next_id}
+	return {"soil": soil.duplicate(true), "plants": plants.duplicate(true), "stores": stores.duplicate(true), "next_id": _next_id, "rained": rained}
 
 
 ## Rebuilds a garden from saved or received data, or returns null if it does not add up.
@@ -429,24 +515,24 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 	if not raw.get("plants") is Dictionary or not raw.get("stores") is Dictionary or not raw.get("next_id") is int:
 		return null
 	for id: Variant in raw["plants"]:
-		if not id is int or not is_plant(raw["plants"][id]):
+		if not id is int or not raw["plants"][id] is Dictionary:
 			return null
-		garden.plants[id] = raw["plants"][id].duplicate()
+		var plant: Dictionary = raw["plants"][id].merged(NEW_PLANT)
+		if not is_plant(plant):
+			return null
+		garden.plants[id] = plant
 	for species_id: Variant in raw["stores"]:
 		var tally: Variant = raw["stores"][species_id]
 		if Species.find(str(species_id)) == null or not tally is Array or tally.size() != 2:
 			return null
 		garden.stores[str(species_id)] = [int(tally[0]), float(tally[1])]
 	garden._next_id = raw["next_id"]
+	garden.rained = raw["rained"] if raw.get("rained") is float else 0.0
 	return garden
 
 
 static func is_plant(raw: Variant) -> bool:
-	var example := {
-		"species": "", "slot": Vector2i.ZERO, "growth": 0.0, "stress": 0, "care": 0.0,
-		"nights": 0, "ripe_nights": 0, "picked": 0, "by": 1,
-	}
-	return _fits(raw, example) and Species.find(raw["species"]) != null and has_slot(raw["slot"])
+	return _fits(raw, NEW_PLANT) and Species.find(raw["species"]) != null and has_slot(raw["slot"])
 
 
 static func _fits(raw: Variant, example: Dictionary) -> bool:
@@ -467,5 +553,6 @@ func apply_patch(patch: Dictionary) -> void:
 			plants.erase(id)
 		else:
 			plants[id] = patch["plants"][id].duplicate()
+	rained = patch.get("rained", rained)
 	if patch.has("stores"):
 		stores.assign(patch["stores"].duplicate(true))

@@ -372,6 +372,27 @@ go_to_bed={
 "script": null
 )]
 }
+calendar={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,
+"resource_local_to_scene": false,
+"resource_name": "",
+"device": -1,
+"window_id": 0,
+"alt_pressed": false,
+"shift_pressed": false,
+"ctrl_pressed": false,
+"meta_pressed": false,
+"pressed": false,
+"keycode": 0,
+"physical_keycode": 67,
+"key_label": 0,
+"unicode": 0,
+"location": 0,
+"echo": false,
+"script": null
+)]
+}
 tool_next={
 "deadzone": 0.2,
 "events": [Object(InputEventMouseButton,
@@ -553,3 +574,50 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 anti_aliasing/quality/msaa_3d=2
+
+[shader_globals]
+
+meadow_dark={
+"type": "vec3",
+"value": Vector3(0.42, 0.57, 0.29)
+}
+meadow_light={
+"type": "vec3",
+"value": Vector3(0.61, 0.69, 0.36)
+}
+lawn_color={
+"type": "vec3",
+"value": Vector3(0.53, 0.68, 0.35)
+}
+autumn={
+"type": "float",
+"value": 0.0
+}
+bare={
+"type": "float",
+"value": 0.0
+}
+blossom={
+"type": "float",
+"value": 1.0
+}
+bloom={
+"type": "float",
+"value": 1.0
+}
+snow_cover={
+"type": "float",
+"value": 0.0
+}
+wet_ground={
+"type": "float",
+"value": 0.0
+}
+frost_cover={
+"type": "float",
+"value": 0.0
+}
+wind_strength={
+"type": "float",
+"value": 1.0
+}
