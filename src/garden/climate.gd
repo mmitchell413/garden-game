@@ -24,6 +24,10 @@ var last_hard_frost := 0
 var spell := 0.0
 ## How fast soil dries here, compared with Cottage Hollow.
 var drying := 1.0
+## Clouds and dry spells slow plants a little, so forecasts count on this share of a good night.
+var clearness := 0.9
+## How much cloud and rain usually take off a day's warmth, beyond what clearness allows for.
+var cooling := 0.0
 ## The first day of a new garden, whose weather is kept gentle.
 var first_day := 1
 ## The days of the year between which each year's hailstorms, heatwaves and snowy spells begin.
@@ -53,6 +57,8 @@ func _init(entry: Dictionary, begins_on: int) -> void:
 	_night_swing = entry["night"][1]
 	spell = entry["spell"]
 	drying = entry["drying"]
+	clearness = entry.get("clearness", 0.9)
+	cooling = entry.get("cooling", 0.0)
 	last_frost = int(entry["last_frost"])
 	first_frost = int(entry["first_frost"])
 	last_hard_frost = int(entry["last_hard_frost"])

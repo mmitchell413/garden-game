@@ -13,8 +13,6 @@ const TIRED_SOIL := "Tired soil. Compost, peas or a rest will feed it."
 const FORECAST_NIGHTS := 4 * GardenCalendar.DAYS_PER_YEAR
 ## A usual end this late means that winter does not stop it.
 const NEVER := 1 << 20
-## Clouds and dry spells slow plants a little, so forecasts allow for them.
-const REAL_WEATHER := 0.9
 const GOOD_NOW := "Good to plant now."
 const GROUND_NAMES: Array[String] = ["Rough ground", "Dug over", "Ready to plant"]
 
@@ -160,10 +158,12 @@ static func clock_text(hour: float) -> String:
 
 ## The day of the year when hard frost usually ends this plant.
 static func usual_end(species: Species) -> int:
+	# Where winters are mild, a cold night still comes for the tenderest soon after the first frost.
+	var tender_end := Climate.here().first_frost + 8 if species.is_tender() and Climate.here().has_frost() else NEVER
 	for day in range(Climate.here().last_frost + 1, GardenCalendar.DAYS_PER_YEAR + 1):
 		if Climate.here().night_low(day) - Climate.COLD_SPELL < species.hardy_to - Garden.HARD_FROST_MARGIN:
-			return day
-	return NEVER
+			return mini(day, tender_end)
+	return tender_end
 
 
 ## Whether something planted today would usually be ready before the cold ends it.
@@ -171,7 +171,7 @@ static func is_too_late(species: Species, day: int) -> bool:
 	var day_of_year := (day - 1) % GardenCalendar.DAYS_PER_YEAR + 1
 	var nights := _nights_until(species, Garden.NEW_PLANT, 1.0, day, PieceKind.find("basic_bed"), null)
 	# Plants that sleep through winter carry on in spring.
-	return day_of_year > Climate.here().last_frost and not species.winters and (nights < 0 or day_of_year + nights > usual_end(species))
+	return day_of_year > Climate.here().last_hard_frost and not species.winters and (nights < 0 or day_of_year + nights > usual_end(species))
 
 
 static func is_too_early(species: Species, day: int) -> bool:
@@ -225,7 +225,7 @@ static func _nights_until(species: Species, plant: Dictionary, food: float, day:
 
 static func _count_nights(species: Species, plant: Dictionary, food: float, day: int, bed: PieceKind, cover: PieceKind) -> int:
 	for night in range(day, day + FORECAST_NIGHTS):
-		var high := bed.felt_high(Climate.here().daytime_high(night))
+		var high := bed.felt_high(Climate.here().daytime_high(night) - Climate.here().cooling)
 		var light := Climate.here().light(night)
 		var low := Climate.here().night_low(night)
 		if cover:
@@ -235,7 +235,7 @@ static func _count_nights(species: Species, plant: Dictionary, food: float, day:
 		plant["asleep"] = Garden.sleeps_on(species, night, high)
 		if low < Species.CHILL_BELOW:
 			plant["chill"] += 1
-		Garden.advance(species, plant, minf(food, minf(species.light_score(light), species.warmth_score(high))) * REAL_WEATHER, night)
+		Garden.advance(species, plant, minf(food, minf(species.light_score(light), species.warmth_score(high))) * Climate.here().clearness, night)
 		if plant["growth"] > species.days - 0.001:
 			return night - day + 1
 	return -1
@@ -294,13 +294,27 @@ static func unlock_text(market: Market, species: Species) -> String:
 
 ## Whether to put it with the seeds for now: in season, and with time to ripen.
 static func is_worth_planting(species: Species, day: int) -> bool:
-	return fits_season(species, day) and not lacks_chill(species) and not is_too_late(species, day)
+	return fits_season(species, day) and not lacks_chill(species) and not is_too_tender(species) and not is_too_late(species, day)
 
 
 ## Where there is never frost, anything can also be planted whenever it is warm enough for it.
 static func fits_season(species: Species, day: int) -> bool:
 	return GardenCalendar.season_name(day) in species.seasons or (not Climate.here().has_frost() and not species.is_bulb()
 		and species.warmth_score(Climate.here().daytime_high(day)) >= 0.75)
+
+
+## A plant that stays for years has to bear the last nights of autumn, before it sleeps.
+static func is_too_tender(species: Species) -> bool:
+	var last_of_autumn := 3 * GardenCalendar.DAYS_PER_SEASON
+	return species.winters and Climate.here().night_low(last_of_autumn) - Climate.COLD_SPELL < species.hardy_to - Garden.HARD_FROST_MARGIN
+
+
+## Whether no season here has the warmth it likes.
+static func is_never_comfortable(species: Species) -> bool:
+	for season in GardenCalendar.SEASONS_PER_YEAR:
+		if species.warmth_score(Climate.here().daytime_high(season * GardenCalendar.DAYS_PER_SEASON + GardenCalendar.DAYS_PER_SEASON / 2)) >= 0.35:
+			return false
+	return true
 
 
 ## Bulbs and some others only bloom or crop after a cold winter.
@@ -317,6 +331,10 @@ static func planting_fit(species: Species, day: int) -> String:
 		return "Grow it in a pond in a heated glasshouse." if species.is_pond_plant() else "Grow it in a heated glasshouse, any time."
 	if lacks_chill(species):
 		return "Needs a cold winter, so it will not do well in this garden."
+	if is_too_tender(species):
+		return "Winters here are too cold for it."
+	if is_never_comfortable(species):
+		return "It is too %s here for it all year." % ("hot" if Climate.here().daytime_high(day) > species.best_high else "cool")
 	var season := next_season(species, day)
 	if species.is_pond_plant():
 		return "Grow it in a pond%s." % ("" if season == GardenCalendar.season_name(day) else ", from %s" % season)

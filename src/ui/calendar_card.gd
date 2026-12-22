@@ -137,7 +137,7 @@ static func planting_text(day: int) -> String:
 	var later: Array[String] = []
 	var market := Session.garden.market
 	for species in Species.all():
-		if market.is_unlocked(species) and not Climate.here().needs_glass(species) and not GardenWords.lacks_chill(species) and GardenWords.fits_season(species, day):
+		if market.is_unlocked(species) and not Climate.here().needs_glass(species) and not GardenWords.lacks_chill(species) and not GardenWords.is_too_tender(species) and GardenWords.fits_season(species, day):
 			if GardenWords.is_too_early(species, day):
 				later.append(species.title)
 			elif not GardenWords.is_too_late(species, day):

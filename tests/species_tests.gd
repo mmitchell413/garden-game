@@ -14,6 +14,9 @@ var _checks := 0
 
 
 func _ready() -> void:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("garden="):
+			Place.here = Place.find(argument.trim_prefix("garden="))
 	if "weather" in OS.get_cmdline_user_args():
 		_test_real_weather()
 		_finish()
@@ -274,7 +277,8 @@ func _test_words() -> void:
 	_equal(Species.find("potato").starts_text(4), "4 potato tubers", "seed potatoes")
 
 
-## Grows every outdoor plant through real weather, watered and fed but never covered.
+## Grows every outdoor plant through real weather, watered and fed but never covered. Add
+## garden=ID to try another garden than Cottage Hollow.
 func _test_real_weather() -> void:
 	for species in Species.all():
 		if Climate.here().needs_glass(species) or species.is_pond_plant():
@@ -282,9 +286,13 @@ func _test_real_weather() -> void:
 		for weather_seed: int in [11, 42]:
 			var weather := Weather.new(weather_seed)
 			var garden := _prepared_garden()
-			var day := 1
-			while not GardenWords.is_good_to_plant(species, day):
+			var day := Place.here.first_day
+			while not GardenWords.is_good_to_plant(species, day) and day < GardenCalendar.DAYS_PER_YEAR:
 				day += 1
+			if day == GardenCalendar.DAYS_PER_YEAR:
+				print("%s has no good day here" % species.id)
+				_check(Place.here.id != Place.HOME, "%s can be planted at home" % species.id)
+				break
 			garden.current_day = day
 			garden.use(Garden.Tool.TROWEL, BED, species.id)
 			_support(garden, species)
