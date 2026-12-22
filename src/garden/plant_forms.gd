@@ -1,0 +1,853 @@
+class_name PlantForms
+extends RefCounted
+## Draws most plants from a dozen basic shapes, using the measurements and colors in
+## data/plant_looks.json. The five first plants have drawings of their own in PlantShapes.
+##
+## Each entry gives a "shape", full "height" and "spread", and usually a "leaf", "bloom" and
+## "fruit". Blooms show while fruit is young, or stay and open if there is no fruit.
+
+const LOOKS_PATH := "res://data/plant_looks.json"
+## Shares of a leaf's greatest width, from base to tip.
+const OUTLINES: Dictionary[String, Array] = {
+	"oval": [0.12, 0.72, 1.0, 0.86, 0.5, 0.0],
+	"lance": [0.2, 0.75, 1.0, 0.75, 0.38, 0.0],
+	"strap": [0.75, 1.0, 1.0, 0.92, 0.7, 0.35, 0.0],
+	"round": [0.35, 0.86, 1.0, 0.97, 0.7, 0.15],
+	"heart": [0.5, 1.0, 0.98, 0.76, 0.4, 0.0],
+	"toothed": [0.1, 0.72, 0.62, 1.0, 0.76, 0.84, 0.5, 0.5, 0.2, 0.0],
+	"lobed": [0.12, 0.5, 0.36, 0.86, 0.5, 1.0, 0.7, 0.75, 0.2],
+	"spoon": [0.14, 0.2, 0.36, 0.8, 1.0, 0.9, 0.35],
+	"petal": [0.35, 0.8, 1.0, 0.92, 0.45],
+	"ray": [0.55, 1.0, 1.0, 0.45],
+	"pointed": [0.3, 0.8, 1.0, 0.6, 0.0],
+}
+const GREEN := Color("6f9a52")
+const BARK := Color("8a6a50")
+## A colored rib tints the middle of a leaf.
+const VEIN_SHARE := 0.35
+const GOLDEN_TURN := 2.4
+## Fruit shows its true color only in the last part of its growth, and fully once ripe.
+const COLOR_FROM := 0.72
+const UNPICKED_COLOR := 0.35
+const FRUIT_FROM := 0.4
+
+static var _looks: Dictionary[String, Dictionary] = {}
+
+var _mesh: PlantMesh
+var _rng: RandomNumberGenerator
+var _data: Dictionary
+var _leaf: Dictionary
+var _color := GREEN
+var _stem_color := GREEN
+var _size := 1.0
+var _reach := 1.0
+## From bud (0) to ripe (1), or -1 when there is nothing.
+var _fruit := -1.0
+var _is_bare := false
+var _height := 1.0
+var _spread := 1.0
+
+
+static func look_for(species_id: String) -> Dictionary:
+	if _looks.is_empty():
+		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LOOKS_PATH))
+		_looks.assign(raw)
+	return _looks.get(species_id, {})
+
+
+static func full_size(species_id: String) -> Vector2:
+	var data := look_for(species_id)
+	return Vector2(data["height"], data["spread"])
+
+
+func draw(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String, size: float, reach: float, fruit: float, is_bare: bool) -> void:
+	_mesh = mesh
+	_rng = rng
+	_data = look_for(species_id)
+	_leaf = _data.get("leaf", {})
+	_color = Color(_leaf.get("color", "6f9a52"))
+	_stem_color = Color(_data.get("stem", _color.lightened(0.12).to_html(false)))
+	_size = size
+	_reach = reach
+	_fruit = fruit
+	_is_bare = is_bare
+	_height = _data["height"] * reach
+	_spread = _data["spread"] * reach
+	if size < 0.12 and not is_bare and _data["shape"] in ["rosette", "bush", "stalk", "vine", "sprawl"]:
+		for side in 2:
+			_mesh.leaf(Vector3(0.0, 0.06, 0.0), PI * side + 0.4, 0.6, -0.1, 0.13, 0.08, _outline("round"), _color.lightened(0.1))
+	match _data["shape"]:
+		"rosette": _rosette()
+		"blades": _blades()
+		"bush": _bush()
+		"stalk": _stalk()
+		"vine": _vine()
+		"sprawl": _sprawl()
+		"tree": _tree()
+		"palm": _palm()
+		"lotus": _lotus()
+		"arum": _arum()
+		"orchid": _orchid()
+		"cactus": _cactus()
+
+
+static func _outline(name: String) -> Array[float]:
+	var widths: Array[float] = []
+	widths.assign(OUTLINES[name])
+	return widths
+
+
+static func _out(heading: float, rise := 0.0) -> Vector3:
+	return Vector3(cos(heading) * cos(rise), sin(rise), sin(heading) * cos(rise))
+
+
+func _shade(color: Color) -> Color:
+	return color.lightened(_rng.randf() * 0.09)
+
+
+func _has_blooms() -> bool:
+	return _fruit >= 0.0 and _data.has("bloom") and (not _data.has("fruit") or _fruit < FRUIT_FROM)
+
+
+func _has_fruit() -> bool:
+	return _fruit >= FRUIT_FROM and _data.has("fruit")
+
+
+## --- Leaves ---
+
+func _add_leaf(at: Vector3, heading: float, rise: float, fall: float, length: float, flop := 0.0, tone := _color) -> void:
+	var form: String = _leaf.get("form", "oval")
+	var width: float = length * _leaf.get("width", 0.5)
+	var color := _shade(tone)
+	var options := {"flop": flop, "ruffle": _leaf.get("ruffle", 0.0) * length, "cup": _leaf.get("cup", 0.12)}
+	if _leaf.has("vein"):
+		options["vein"] = color.lerp(Color(_leaf["vein"]), VEIN_SHARE)
+	match form:
+		"feather":
+			_add_feather(at, heading, rise, fall, length, width, flop, color)
+		"palm":
+			var lobes: int = _leaf.get("lobes", 5)
+			for i in lobes:
+				var turn := lerpf(-1.35, 1.35, float(i) / (lobes - 1))
+				var share := 1.0 - 0.3 * absf(turn) / 1.35
+				_mesh.leaf(at, heading + turn, rise, fall, length * share, width, _outline("lance"), color, options)
+		"tube":
+			var tip := at + _out(heading, rise) * length * 0.6
+			_mesh.stem([at, tip, tip + _out(heading, fall) * length * 0.4], width * 0.5, 0.005, color, flop + length * 0.3, 0.3, PlantMesh.LEAFY, 5)
+		"trap":
+			_mesh.leaf(at, heading, rise, fall, length * 0.65, width * 0.5, _outline("spoon"), color, options)
+			var jaw := at + _out(heading, (rise + fall) / 2.0) * length * 0.6
+			var side := Vector3(-sin(heading), 0.0, cos(heading))
+			for way: float in [-1.0, 1.0]:
+				_mesh.petal(jaw, _out(heading, 0.5), (side * way + Vector3.UP * 0.5).normalized(), length * 0.38, length * 0.36,
+					_outline("round"), Color("c8484c"), 0.2, {"tip": Color("e8857a"), "healthy": 0.0})
+				for tooth in 4:
+					var root := jaw + _out(heading, 0.5) * length * (0.1 + tooth * 0.08) + side * way * length * 0.13
+					_mesh.stem([root, root + Vector3.UP * length * 0.14 + side * way * 0.02], 0.008, 0.002, Color("b9cf7a"), 0.05, 0.2, 1.0, 3)
+		_:
+			_mesh.leaf(at, heading, rise, fall, length, width, _outline(form), color, options)
+
+
+## Leaflets in pairs along a stalk, and one at the tip.
+func _add_feather(at: Vector3, heading: float, rise: float, fall: float, length: float, width: float, flop: float, color: Color) -> void:
+	var pairs: int = _leaf.get("pairs", 4)
+	var slim: float = _leaf.get("slim", 0.4)
+	var points := PackedVector3Array([at])
+	for i in pairs + 1:
+		points.append(points[i] + _out(heading, lerpf(rise, fall, float(i) / pairs)) * length * 0.8 / (pairs + 1))
+	_mesh.stem(points, 0.006 + length * 0.008, 0.005, color, flop + length * 0.6, 0.35, PlantMesh.LEAFY, 3)
+	var bare := int(pairs * _leaf.get("stalk", 0.2))
+	for i in range(1 + bare, pairs + 2):
+		var taper := 1.0 - 0.45 * absf(float(i) / (pairs + 1) - 0.45)
+		for side: float in [-1.0, 1.0]:
+			_mesh.leaf(points[i], heading + side * 1.0, 0.25, -0.3, width * taper, width * taper * slim,
+				_outline(_leaf.get("leaflet", "oval")), color, {"flop": flop + length * 0.6 * i / pairs})
+	_mesh.leaf(points[pairs + 1], heading, fall, fall - 0.4, width, width * slim, _outline(_leaf.get("leaflet", "oval")), color, {"flop": flop + length * 0.6})
+
+
+## A leaf held out on a stalk of its own.
+func _add_stalked(at: Vector3, heading: float, rise: float, stalk: float, length: float, color := _stem_color, thick := 0.02) -> void:
+	var end: Vector3 = at + _out(heading, rise) * stalk
+	_mesh.stem([at, at.lerp(end, 0.5) + Vector3.UP * stalk * 0.05, end], thick, thick * 0.7, color, stalk * 0.4, 0.2, PlantMesh.LEAFY, 5)
+	_add_leaf(end - _out(heading, rise) * 0.02, heading, rise * 0.6, rise * 0.6 - 1.0, length, stalk * 0.4)
+
+
+## --- Flowers ---
+
+## Petals in a ring around an axis. Tilt is how far they close up, from flat (0) to shut.
+func _add_petals(at: Vector3, axis: Vector3, count: int, length: float, width: float, tilt: float, bend: float,
+		color: Color, form := "petal", turn := 0.0, tip := color.lightened(0.1)) -> void:
+	var across: Vector3 = axis.cross(Vector3(0.31, 0.2, 0.93)).normalized()
+	for i in count:
+		var radial := across.rotated(axis, turn + TAU * i / count)
+		var along := (radial * cos(tilt) + axis * sin(tilt)).normalized()
+		var face := (axis * cos(tilt) - radial * sin(tilt)).normalized()
+		_mesh.petal(at, along, face, length, width, _outline(form), color, bend, {"tip": tip})
+
+
+## "open" runs from a tight bud (0) to full bloom (1).
+func _add_bloom(at: Vector3, axis: Vector3, open: float, scale := 1.0) -> void:
+	var bloom: Dictionary = _data["bloom"]
+	var size: float = bloom["size"] * scale
+	var colors: Array = bloom["colors"] if bloom.has("colors") else [bloom["color"]]
+	var color := _shade(Color(colors[_rng.randi() % colors.size()]))
+	var center := Color(bloom.get("center", "e9b93c"))
+	var form: String = bloom["form"]
+	var is_long := form in ["spike", "tassel", "umbel", "globe"]
+	if open < 0.25 and not is_long:
+		_mesh.ball(at, size * 0.24, _stem_color.lerp(color, open), Vector3(0.8, 1.3, 0.8), 0.1, 0.25, color, 5, 7)
+		return
+	var spread := smoothstep(0.2, 1.0, open)
+	match form:
+		"daisy":
+			var droop: float = bloom.get("droop", 0.0)
+			var petals: int = bloom.get("petals", 12)
+			for ring: int in bloom.get("rings", 1):
+				_add_petals(at + axis * 0.02 * ring, axis, petals, size * (1.0 - ring * 0.18), size * 4.2 / petals,
+					lerpf(1.3, 0.1 + ring * 0.3 - droop, spread), 0.25, color.darkened(ring * 0.05), "ray", ring * 0.3)
+			var disc: float = size * bloom.get("disc", 0.32)
+			_mesh.ball(at + axis * disc * 0.2, disc, center, Vector3.ONE * 0.6 + axis.abs() * bloom.get("cone", 0.0) + (Vector3.ONE - axis.abs()) * 0.4,
+				0.1, 0.3, center.darkened(0.12), 5, 10)
+		"double":
+			for ring in 5:
+				var count := 11 - ring * 2
+				var length := size * lerpf(0.75, 1.0, spread) * (1.0 - ring * 0.16)
+				_add_petals(at + axis * size * 0.05 * ring, axis, count, length, length * bloom.get("wide", 0.62),
+					lerpf(1.35, 0.12 + ring * 0.32, spread), lerpf(-0.5, bloom.get("bend", 0.2), spread), color.darkened(0.05 * ring), "petal", ring * 0.5)
+		"cup":
+			for ring in 2:
+				_add_petals(at, axis, 3, size, size * bloom.get("wide", 0.62), lerpf(1.3, bloom.get("tilt", 0.95), spread) + ring * 0.08,
+					lerpf(-0.6, bloom.get("bend", -0.5), spread), color.darkened(ring * 0.06), "petal", ring * PI / 3.0, Color(bloom.get("tip", color.lightened(0.12).to_html(false))))
+			_mesh.ball(at + axis * size * 0.3, size * 0.1, center, Vector3.ONE + axis.abs() * 1.4, 0.1, 0.3, center, 4, 6)
+		"trumpet":
+			_add_petals(at, axis, 6, size, size * 0.42, lerpf(1.3, 0.25, spread), 0.25, color, "pointed")
+			_add_petals(at, axis, 6, size * 0.6, size * 0.44, 1.35, 0.7 * spread, center, "ray")
+		"lily":
+			_add_petals(at, axis, 6, size, size * 0.36, lerpf(1.45, 0.75, spread), 1.3 * spread, color, "pointed", 0.0, Color(bloom.get("tip", "fff2f5")))
+			for i in 5:
+				var stamen := at + axis * size * 0.75 + axis.cross(Vector3(0.3, 0.2, 0.9)).normalized().rotated(axis, TAU * i / 5.0) * size * 0.16
+				_mesh.stem([at, stamen], 0.008, 0.006, Color("d9e3a8"), 0.1, 0.3, 0.0, 3)
+				_mesh.ball(stamen, size * 0.045, center, Vector3.ONE, 0.1, 0.3, center, 3, 5)
+		"star":
+			var petals: int = bloom.get("petals", 5)
+			_add_petals(at, axis, petals, size, size * bloom.get("wide", 0.8), lerpf(1.2, bloom.get("tilt", 0.15), spread), 0.2, color)
+			_mesh.ball(at + axis * size * 0.08, size * 0.24, center, Vector3.ONE, 0.1, 0.3, center, 4, 7)
+		"globe":
+			# Many small flowers in a ball, as on chives and hydrangeas.
+			var count: int = bloom.get("count", 26)
+			var budded := _stem_color.lightened(0.2).lerp(color, spread)
+			_mesh.ball(at, size * 0.8, budded.darkened(0.12), Vector3.ONE, 0.1, 0.3, budded.darkened(0.12), 6, 9)
+			for i in count:
+				var up := 1.0 - 1.7 * (i + 0.5) / count
+				var out := Vector3(cos(i * GOLDEN_TURN) * sqrt(1.0 - up * up), up, sin(i * GOLDEN_TURN) * sqrt(1.0 - up * up))
+				if bloom.get("petals", 0) > 0:
+					_add_petals(at + out * size * 0.8, out, 4, size * 0.3, size * 0.27, 0.3, 0.2, _shade(budded), "ray", i)
+				else:
+					_mesh.petal(at + out * size * 0.7, out, out.cross(Vector3(0.3, 0.9, 0.1)).normalized(), size * 0.42, size * 0.22, _outline("pointed"), _shade(budded), 0.0)
+		"umbel":
+			var rays := 7
+			for i in rays:
+				var out := _out(i * GOLDEN_TURN, lerpf(1.3, 0.75, spread * float(i) / rays + 0.2)) * size
+				_mesh.stem([at, at + out], 0.008, 0.006, _stem_color, 0.1, 0.35, 1.0, 3)
+				_mesh.ball(at + out, size * 0.22, _stem_color.lerp(color, spread), Vector3(1.3, 0.5, 1.3), 0.1, 0.35, color, 4, 7)
+		"tassel":
+			for i in 7:
+				var out := _out(i * GOLDEN_TURN, 1.0 if i else 1.5)
+				_mesh.stem([at, at + out * size * 0.6, at + out * size + Vector3(out.x, -0.1, out.z) * size * 0.3], 0.03, 0.012, color, 0.1, 0.5, 0.0, 4)
+		"spike":
+			_add_spike(at, size, spread, bloom, color)
+		"pea":
+			_mesh.petal(at, (axis + Vector3.UP * 0.8).normalized(), axis, size, size * 1.3, _outline("round"), color, 0.6 * spread)
+			for way: float in [-0.5, 0.5]:
+				_mesh.petal(at, (axis + axis.cross(Vector3.UP) * way).normalized(), Vector3.UP, size * 0.75, size * 0.6, _outline("petal"), color.lightened(0.18), -0.4)
+		"pansy":
+			var side := axis.cross(Vector3.UP).normalized()
+			var up := side.cross(axis).normalized()
+			for i in 5:
+				var angle: float = [PI / 2.0 - 0.45, PI / 2.0 + 0.45, 0.05, PI - 0.05, -PI / 2.0][i]
+				var tone := color if i < 2 else Color(bloom.get("face", "f3d25a"))
+				_mesh.petal(at + axis * (0.02 if i >= 2 else 0.0), (side * cos(angle) + up * sin(angle)).normalized(), axis, size, size * (1.1 if i != 4 else 1.35),
+					_outline("round"), tone.darkened(0.3) if i >= 2 else tone, 0.2, {"tip": tone})
+			_mesh.ball(at + axis * 0.03, size * 0.13, center, Vector3.ONE, 0.1, 0.3, center, 3, 6)
+		"bird":
+			# A beak-like sheath with flames of orange and a blue tongue.
+			_mesh.petal(at, axis, Vector3.UP, size * 1.3, size * 0.3, _outline("pointed"), Color("6f8f5a"), 0.0, {"tip": Color("c0505a"), "cup": 0.8})
+			for i in 5:
+				var rise := lerpf(0.5, 1.5, i / 4.0)
+				_mesh.petal(at + axis * size * 0.25, (axis * cos(rise) + Vector3.UP * sin(rise)).normalized(), axis.cross(Vector3.UP).normalized(),
+					size * spread, size * 0.26, _outline("pointed"), color, 0.0)
+			_mesh.petal(at + axis * size * 0.3, (axis + Vector3.UP * 0.7).normalized(), axis.cross(Vector3.UP).normalized(), size * 0.9, size * 0.14, _outline("pointed"), center)
+		"bat":
+			for way: float in [-1.0, 1.0]:
+				_mesh.petal(at, (Vector3.UP * 0.7 + axis.cross(Vector3.UP) * way).normalized(), axis, size, size * 0.85, _outline("oval"), color.lightened(0.05), 0.3 * way * 0.0 + 0.2)
+			for i in 6:
+				var hang := at - Vector3.UP * size * 0.3 + axis.rotated(Vector3.UP, (i - 2.5) * 0.4) * size * 0.35
+				_mesh.stem([at, hang], 0.012, 0.01, color, 0.1, 0.3, 0.0, 4)
+				_mesh.ball(hang, size * 0.13, color.darkened(0.15), Vector3(1.0, 1.2, 1.0), 0.1, 0.3, color, 4, 6)
+			for i in 10:
+				var side := axis.rotated(Vector3.UP, lerpf(-1.4, 1.4, i / 9.0))
+				_mesh.stem([at, at + side * size * 0.6 - Vector3.UP * size * 0.4, at + side * size * 0.75 - Vector3.UP * size * _rng.randf_range(1.3, 2.0)],
+					0.008, 0.003, center, 0.2, 0.5, 0.0, 3)
+
+
+## Small flowers all the way up a stem, opening from the bottom.
+func _add_spike(top: Vector3, size: float, open: float, bloom: Dictionary, color: Color) -> void:
+	var length: float = bloom["long"] * lerpf(0.5, 1.0, _reach)
+	var count: int = bloom.get("count", 14)
+	for i in count:
+		var share := (i + 0.5) / count
+		var at := top - Vector3.UP * length * (1.0 - share)
+		var own := clampf(open * 1.7 - share * 0.8, 0.0, 1.0)
+		var heading := i * GOLDEN_TURN
+		var big := size * lerpf(1.0, 0.45, share)
+		if own < 0.3:
+			_mesh.ball(at + _out(heading) * big * 0.35, big * 0.32, _stem_color.lerp(color, own * 2.0), Vector3(1.0, 1.3, 1.0), 0.1, 0.3, color, 4, 5)
+		elif bloom.get("bells", false):
+			# Hanging bells, as on foxgloves.
+			var axis := _out(heading, -0.45)
+			_add_petals(at, axis, 5, big, big * 0.62, 1.2, 0.35, color, "ray", 0.0, color.lightened(0.25))
+		elif bloom.get("wide", false):
+			_add_petals(at, _out(heading, 0.2), 5, big, big * 0.95, 0.35, 0.2, color)
+			_mesh.ball(at + _out(heading, 0.2) * big * 0.15, big * 0.16, Color("f3e6a0"), Vector3.ONE, 0.1, 0.3, Color("f3e6a0"), 3, 5)
+		else:
+			_mesh.ball(at + _out(heading) * big * 0.4, big * 0.55, _shade(color), Vector3(1.0, 1.1, 1.0), 0.1, 0.35, color.lightened(0.15), 4, 6)
+
+
+## --- Fruit ---
+
+## Hangs or rests at a point. "ripe" is this fruit's own progress from set (0) to ripe (1).
+func _add_fruit(at: Vector3, ripe: float, heading := 0.0) -> void:
+	var fruit: Dictionary = _data["fruit"]
+	var full: Array = fruit["size"]
+	var grown := lerpf(0.25, 1.0, smoothstep(0.0, 0.8, ripe))
+	var wide: float = full[0] * grown
+	var high: float = full[1] * grown
+	var green := Color(fruit.get("unripe", "a3bb62"))
+	var color := green.lerp(Color(fruit["color"]), smoothstep(COLOR_FROM, 1.0, ripe) * (1.0 if _fruit >= 1.0 else UNPICKED_COLOR))
+	var tip := Color(fruit["tip"]) if fruit.has("tip") else color
+	var stretch := Vector3(1.0, high / wide, 1.0)
+	var center := at - Vector3.UP * high
+	if fruit.get("is_grounded", false):
+		center = Vector3(at.x, high * 0.85, at.z)
+	elif fruit.get("is_upright", false):
+		center = at + Vector3.UP * high
+	match fruit.get("form", "ball"):
+		"ball":
+			_mesh.ball(center, wide, color, stretch, 0.12, 0.2, tip, 7, 11)
+			if fruit.get("sepals", false):
+				_add_petals(center + Vector3.UP * high * 0.94, Vector3.UP, 5, wide * 0.8, wide * 0.4, -0.35, 0.4, _color, "pointed")
+		"cone":
+			# Broad shoulders and a point, as on strawberries.
+			_mesh.ball(center + Vector3.UP * high * 0.3, wide, color, Vector3(1.0, high * 0.75 / wide, 1.0), 0.12, 0.25, color, 6, 9)
+			_mesh.ball(center - Vector3.UP * high * 0.25, wide * 0.66, color, Vector3(1.0, high * 1.1 / wide, 1.0), 0.12, 0.25, color, 5, 9)
+			_add_petals(center + Vector3.UP * high, Vector3.UP, 6, wide * 0.8, wide * 0.35, 0.1, 0.5, _color, "pointed")
+		"ribbed":
+			for i in 8:
+				var out := _out(TAU * i / 8.0) * wide * 0.42
+				_mesh.ball(center + out, wide * 0.6, color.darkened(0.05 * (i % 2)), Vector3(1.0, high / wide / 0.6, 1.0), 0.0, 0.0, color, 7, 8)
+			_mesh.stem([center + Vector3.UP * high * 0.9, center + Vector3(0.05, high * 1.25, 0.03)], 0.07 * grown, 0.05 * grown, Color("7f8a4a"), 0.0, 0.0, 0.0)
+		"lying":
+			# On its side, pointing out from the plant.
+			var out := _out(heading)
+			var foot := Vector3(at.x, wide, at.z)
+			_mesh.stem([foot - out * high * 0.98, foot - out * high * 0.8, foot, foot + out * high * 0.8, foot + out * high * 0.98], wide, wide, color, 0.0, 0.0, 0.0, 9)
+			for end: float in [-0.95, 0.95]:
+				_mesh.ball(foot + out * high * end, wide, color, Vector3.ONE, 0.0, 0.0, color, 5, 9)
+		"striped":
+			_mesh.ball(center, wide, color, stretch, 0.0, 0.0, color, 9, 14)
+			for i in 9:
+				var line := PackedVector3Array()
+				for step in 9:
+					var tilt := lerpf(0.15, PI - 0.15, step / 8.0)
+					line.append(center + Vector3(sin(tilt) * cos(TAU * i / 9.0) * wide, cos(tilt) * high, sin(tilt) * sin(TAU * i / 9.0) * wide) * 0.99)
+				_mesh.stem(line, wide * 0.07, wide * 0.07, tip, 0.0, 0.0, 0.0, 4)
+		"pear":
+			_mesh.ball(center - Vector3.UP * high * 0.4, wide, color, Vector3(1.0, 0.95, 1.0), 0.1, 0.1, color, 7, 11)
+			_mesh.ball(center + Vector3.UP * high * 0.25, wide * 0.62, color, Vector3(1.0, high * 1.1 / wide, 1.0), 0.1, 0.1, color, 7, 9)
+		"bunch":
+			for i in 16:
+				var level := i / 16.0
+				var ring := wide * (1.0 - level * 0.75)
+				var spot := at + _out(i * GOLDEN_TURN) * ring * 0.75 - Vector3.UP * high * (0.2 + level * 1.7)
+				_mesh.ball(spot, wide * 0.36, _shade(color), Vector3.ONE, 0.15, 0.25, color, 4, 7)
+		"cluster":
+			for i: int in fruit.get("many", 6):
+				_mesh.ball(at + _out(i * GOLDEN_TURN) * wide * 1.1 - Vector3.UP * high * (0.6 + 0.35 * (i % 3)), wide, _shade(color), stretch, 0.12, 0.25, tip, 5, 8)
+		"hand":
+			# Rows of bananas around a stalk, curving upwards.
+			_mesh.stem([at, at - Vector3.UP * high * 2.0], 0.06, 0.04, _stem_color, 0.0, 0.1, 0.0)
+			for row in 3:
+				for i in 8:
+					var out := _out(TAU * (i + row * 0.5) / 8.0)
+					var root := at - Vector3.UP * high * (0.35 + row * 0.6)
+					_mesh.stem([root, root + out * wide * 0.55 - Vector3.UP * wide * 0.08, root + out * wide * 0.9 + Vector3.UP * wide * 0.25, root + out * wide + Vector3.UP * wide * 0.6],
+						0.085 * grown, 0.04 * grown, color, 0.0, 0.05, 0.0, 6)
+			_mesh.ball(at - Vector3.UP * high * 2.2, 0.16, Color("7a3550"), Vector3(0.8, 1.6, 0.8), 0.0, 0.1)
+		"ear":
+			var lean := _out(heading, 1.15)
+			var ear := at + lean * high
+			_mesh.stem([at, at + lean * high * 0.6, at + lean * high * 1.9], wide * 0.75, wide * 0.55, color, 0.0, 0.1, 0.0, 9)
+			for i in 4:
+				_mesh.petal(at, lean.rotated(Vector3.UP, 0.0), _out(heading + TAU * i / 4.0), high * lerpf(1.9, 1.45, float(_fruit >= 1.0)), wide * 2.4, _outline("strap"), _color.lightened(0.12), 0.18, {"healthy": 1.0})
+			for i in 6:
+				_mesh.stem([ear + lean * high * 0.85, ear + lean * high * 1.2 + _out(i * GOLDEN_TURN, -0.5) * wide], 0.012, 0.006, tip, 0.1, 0.4, 0.0, 3)
+		"cactus_fruit":
+			_mesh.ball(center, wide, color, stretch, 0.0, 0.1, color, 7, 10)
+			for i in 9:
+				_add_petals(center + Vector3.UP * high * (0.7 - 0.16 * i), Vector3.UP, 1, wide * 0.9, wide * 0.4, 0.6, 0.6, color, "pointed", i * GOLDEN_TURN, Color("8fb85a"))
+
+
+## --- Shapes ---
+
+## Leaves from a crown at the ground: roots, greens, strawberries and many flowers.
+func _rosette() -> void:
+	var crown := Vector3.ZERO
+	if _data.has("root"):
+		var root: Dictionary = _data["root"]
+		var fat: float = root["size"] * smoothstep(0.3, 1.0, _size)
+		if fat > 0.02:
+			_mesh.ball(Vector3(0.0, fat * 0.4, 0.0), fat, Color(root["color"]), Vector3(1.0, root.get("tall", 0.95), 1.0), 0.0, 0.0,
+				Color(root.get("tip", root["color"])), 7, 12)
+			crown.y = fat * (0.4 + 0.85 * root.get("tall", 0.95))
+	var trunk: float = _data.get("trunk", 0.0) * _reach
+	if trunk > 0.0:
+		_mesh.stem([Vector3.ZERO, Vector3.UP * trunk], 0.1 * _reach + 0.02, 0.09 * _reach + 0.02, _stem_color)
+	var count := 2 + roundi(_size * (_leaf.get("count", 9) - 2))
+	var rises: Array = _leaf.get("rise", [0.7, 1.35])
+	var stalk_share: float = _leaf.get("stalk", 0.0) if _leaf.get("form", "") != "feather" else 0.0
+	var start := _rng.randf() * TAU
+	for i in count:
+		var inner := float(i) / maxi(count - 1, 1)
+		var heading := start + i * GOLDEN_TURN
+		var length: float = _leaf["length"] * _reach * _rng.randf_range(0.86, 1.1) * lerpf(1.0, _leaf.get("inner", 0.85), inner)
+		var rise := lerpf(rises[0], rises[1], inner)
+		var base := crown + Vector3.UP * trunk * lerpf(0.25, 1.0, inner) + _out(heading) * 0.04 * _reach
+		var fall: float = rise - _leaf.get("arch", 0.9)
+		if stalk_share > 0.0:
+			var end: Vector3 = base + _out(heading, rise) * length * stalk_share
+			var stalks: Array = _data.get("stalks", [_stem_color.to_html(false)])
+			var thick: float = _leaf.get("thick", 0.022) * _reach + 0.006
+			_mesh.stem([base, end], thick, thick * 0.7, Color(stalks[i % stalks.size()]), length * 0.2, 0.15, PlantMesh.LEAFY, 6)
+			_add_leaf(end - _out(heading, rise) * length * 0.05, heading, rise, fall, length * (1.0 - stalk_share), length * 0.2)
+		else:
+			_add_leaf(base, heading, rise, fall, length)
+	if _data.has("heart") and _size > 0.45:
+		_add_heart(crown + Vector3.UP * trunk)
+	if _has_fruit():
+		for i: int in _data["fruit"]["count"]:
+			var heading := start + i * GOLDEN_TURN * 1.1
+			var arm: float = _leaf["length"] * _reach * _rng.randf_range(0.7, 0.95)
+			var high: float = _data["fruit"]["size"][1] * 2.0 + 0.06
+			var end: Vector3 = _out(heading) * arm + Vector3.UP * high
+			_mesh.stem([crown, end * 0.5 + Vector3.UP * 0.35 * _reach, end], 0.012, 0.01, _stem_color, 0.1, 0.2, 1.0, 4)
+			_add_fruit(end, clampf(_fruit * 1.25 - i * 0.08, 0.0, 1.0) if _fruit < 1.0 else 1.0 - 0.12 * (i / 3))
+	elif _has_blooms():
+		_add_flower_stems(crown)
+
+
+func _add_flower_stems(crown: Vector3) -> void:
+	var count: int = _data.get("stems", 3)
+	var arch: float = _data.get("lean", 0.35)
+	for i in count:
+		var heading := i * GOLDEN_TURN + 0.7
+		var tall := _height * (1.0 if i == 0 else _rng.randf_range(0.72, 0.95)) * lerpf(0.4, 1.0, smoothstep(0.0, 0.5, _fruit))
+		var top: Vector3 = crown + Vector3(cos(heading) * arch * _spread, tall, sin(heading) * arch * _spread)
+		if count == 1:
+			top = crown + Vector3.UP * tall
+		_mesh.stem([crown, crown.lerp(top, 0.5) + Vector3.UP * tall * 0.08, top], _data.get("stem_width", 0.022), _data.get("stem_width", 0.022) * 0.7, _stem_color, 0.15, 0.25)
+		_add_bloom(top, (Vector3.UP * _data.get("facing", 1.6) + _out(heading)).normalized(), clampf(_fruit * 1.2 - i * 0.05, 0.0, 1.0))
+
+
+## The part of a cabbage, cauliflower or pineapple that everyone waits for.
+func _add_heart(crown: Vector3) -> void:
+	var heart: Dictionary = _data["heart"]
+	var fat: float = heart["size"] * smoothstep(0.45, 1.0, _size)
+	var color := Color(heart["color"])
+	match heart["form"]:
+		"ball":
+			_mesh.ball(crown + Vector3.UP * fat * 0.85, fat, color, Vector3(1.0, 0.92, 1.0), 0.0, 0.0, color, 8, 14)
+			for i in 6:
+				var heading := i * GOLDEN_TURN
+				_mesh.leaf(crown + _out(heading) * fat * 0.75, heading, 1.75, 2.6, fat * 1.9, fat * 1.8, _outline("round"), color.lightened(0.05 * (i % 3)), {"cup": 0.35, "sway": 0.0, "vein": color.lightened(0.3)})
+		"curd":
+			for i in 22:
+				var up := 1.0 - 0.95 * (i + 0.5) / 22.0
+				var out := Vector3(cos(i * GOLDEN_TURN) * sqrt(1.0 - up * up), up * 0.75, sin(i * GOLDEN_TURN) * sqrt(1.0 - up * up))
+				_mesh.ball(crown + Vector3.UP * fat * 0.35 + out * fat * 0.8, fat * 0.33, _shade(color), Vector3.ONE, 0.0, 0.05, color, 4, 7)
+		"pineapple":
+			if _fruit < 0.0:
+				return
+			var grown := lerpf(0.35, 1.0, _fruit)
+			var tall: float = fat * 1.5 * grown
+			var base := crown + Vector3.UP * 0.7 * _reach
+			var ripe := Color("8fa05a").lerp(color, smoothstep(0.7, 1.0, _fruit))
+			_mesh.stem([crown, base], 0.09, 0.09, _stem_color)
+			_mesh.ball(base + Vector3.UP * tall, fat * grown, ripe.darkened(0.12), Vector3(1.0, 1.5, 1.0), 0.0, 0.0, ripe, 8, 12)
+			for i in 40:
+				var level := (i + 0.5) / 40.0
+				var out := sqrt(maxf(1.0 - pow(level * 2.0 - 1.0, 2.0), 0.05)) * fat * grown
+				_mesh.ball(base + Vector3.UP * tall * 2.0 * level + _out(i * GOLDEN_TURN) * out * 0.96, fat * 0.15 * grown, ripe, Vector3.ONE, 0.0, 0.0, ripe, 3, 5)
+			for i in 14:
+				_mesh.leaf(base + Vector3.UP * tall * 1.95, i * GOLDEN_TURN, lerpf(0.7, 1.5, i / 14.0), lerpf(0.0, 1.2, i / 14.0), fat * 1.5 * grown, fat * 0.3, _outline("strap"), _color)
+
+
+## Long narrow leaves from the ground: onions, bulbs, ginger and grasses.
+func _blades() -> void:
+	var crown := Vector3.ZERO
+	if _data.has("root"):
+		var root: Dictionary = _data["root"]
+		var fat: float = root["size"] * smoothstep(0.4, 1.0, _size)
+		if fat > 0.02:
+			_mesh.ball(Vector3(0.0, fat * 0.45, 0.0), fat, Color(root["color"]), Vector3(1.0, root.get("tall", 0.9), 1.0), 0.0, 0.0, Color(root.get("tip", root["color"])), 7, 12)
+			crown.y = fat * 0.9
+	if _data.has("shaft"):
+		var shaft: Dictionary = _data["shaft"]
+		var fat: float = shaft["size"] * lerpf(0.4, 1.0, _size)
+		_mesh.stem([crown, crown + Vector3.UP * shaft["tall"] * _reach], fat, fat * 0.95, Color(shaft["color"]), 0.0, 0.05, 0.5, 9)
+		crown.y += shaft["tall"] * _reach * 0.85
+	var clumps: int = _data.get("clumps", 1)
+	var count := 2 + roundi(_size * (_leaf.get("count", 7) - 2))
+	var rises: Array = _leaf.get("rise", [1.0, 1.5])
+	for clump in clumps:
+		var middle := crown
+		if clumps > 1:
+			middle += _out(clump * GOLDEN_TURN) * _spread * 0.5 * sqrt(float(clump) / clumps)
+		var start := _rng.randf() * TAU
+		for i in count:
+			var inner := float(i) / maxi(count - 1, 1)
+			var heading := start + (PI * i + 0.2 * _rng.randf() if _leaf.get("is_fan", false) else i * GOLDEN_TURN)
+			var rise := lerpf(rises[0], rises[1], inner) + _rng.randf_range(-0.08, 0.08)
+			var length: float = _leaf["length"] * _reach * _rng.randf_range(0.85, 1.1)
+			_add_leaf(middle + _out(heading) * 0.03, heading, rise, rise - _leaf.get("arch", 0.5), length, 0.05)
+	if _has_blooms():
+		_add_flower_stems(crown)
+
+
+## Several branching stems with leaves along them and flowers or fruit among the leaves.
+func _bush() -> void:
+	var stems := 1 + roundi(_size * (_data.get("stems", 6) - 1))
+	var pairs := 1 + roundi(_size * (_leaf.get("pairs_up", 4) - 1))
+	var thick: float = (_data.get("thick", 0.028)) * _reach + 0.008
+	var tops: Array[Vector3] = []
+	for i in stems:
+		var heading := i * GOLDEN_TURN + _rng.randf() * 0.3
+		var lean := 0.0 if i == 0 else _spread * _rng.randf_range(0.45, 0.72)
+		var tall := _height * (0.95 if i == 0 else _rng.randf_range(0.66, 0.9))
+		var top: Vector3 = Vector3(cos(heading) * lean, tall, sin(heading) * lean)
+		var points := PackedVector3Array([Vector3.ZERO, Vector3(top.x * 0.7, tall * 0.45, top.z * 0.7), top])
+		_mesh.stem(points, thick, thick * 0.55, _stem_color, 0.1, 0.2)
+		tops.append(top)
+		if _is_bare:
+			for twig in 3:
+				var spot := points[1].lerp(top, twig * 0.3)
+				_mesh.stem([spot, spot + _out(heading + twig * 2.2, 0.8) * _spread * 0.3], thick * 0.4, thick * 0.2, _stem_color, 0.0, 0.15, 1.0, 4)
+			continue
+		for pair in pairs:
+			var along := (pair + 0.6) / pairs
+			var spot := points[0].lerp(points[1], along * 2.0) if along < 0.5 else points[1].lerp(points[2], minf(along * 2.0 - 1.0, 1.0))
+			for side in 2:
+				var length: float = _leaf["length"] * lerpf(0.4, 1.0, _reach) * lerpf(1.0, 0.7, along) * _rng.randf_range(0.85, 1.1)
+				_add_leaf(spot, heading + pair * 1.57 + PI * side, 0.55, -0.35, length, 0.12)
+		if _has_fruit() and i < _data["fruit"]["count"]:
+			var hang := points[1].lerp(top, 0.62) + _out(heading + 0.8) * 0.16
+			var tall_fruit: float = _data["fruit"]["size"][1] * 2.0
+			hang.y = maxf(hang.y, tall_fruit + 0.05)
+			_mesh.stem([points[1].lerp(top, 0.6), hang], 0.014, 0.012, _stem_color, 0.1, 0.2, 1.0, 4)
+			_add_fruit(hang, 1.0 - 0.1 * (i % 3) if _fruit >= 1.0 else clampf(inverse_lerp(FRUIT_FROM, 1.0, _fruit) - 0.06 * (i % 3), 0.0, 1.0), heading)
+	if _has_blooms():
+		for i in tops.size():
+			var more: int = _data["bloom"].get("each", 1)
+			for extra in more:
+				var offset := Vector3.ZERO if extra == 0 else _out(extra * GOLDEN_TURN + i) * _spread * 0.2 - Vector3.UP * _height * 0.08
+				_add_bloom(tops[i] + offset + Vector3.UP * 0.05, (Vector3.UP * _data.get("facing", 1.6) + _out(i * GOLDEN_TURN)).normalized(), clampf(_fruit * 1.15 - 0.05 * (i % 4), 0.0, 1.0))
+
+
+## Tall upright stems: sunflowers, corn, foxgloves, lilies, Brussels sprouts.
+func _stalk() -> void:
+	var stems := maxi(1, roundi(_data.get("stems", 1) * lerpf(0.4, 1.0, _size)))
+	var thick: float = _data.get("thick", 0.05) * _reach + 0.012
+	for i in stems:
+		var heading := i * GOLDEN_TURN + _rng.randf()
+		var base := Vector3.ZERO if stems == 1 else _out(heading) * _spread * 0.35 * sqrt((i + 0.3) / stems)
+		var tall := _height * (1.0 if i == 0 else _rng.randf_range(0.8, 0.97))
+		var top: Vector3 = base * 1.5 + Vector3.UP * tall
+		_mesh.stem([base, base.lerp(top, 0.5) + _out(heading) * 0.02, top], thick, thick * 0.6, _stem_color, 0.0, 0.15, PlantMesh.LEAFY, 7)
+		var levels := 2 + roundi(_size * (_leaf.get("levels", 9) - 2))
+		var first: float = _leaf.get("from", 0.05)
+		var last: float = _leaf.get("to", 0.95)
+		if _is_bare:
+			levels = 0
+		for level in levels:
+			var along := lerpf(first, last, (level + 0.5) / levels)
+			var length: float = _leaf["length"] * lerpf(0.35, 1.0, _reach) * lerpf(1.0, _leaf.get("top", 0.5), along) * _rng.randf_range(0.9, 1.1)
+			for side: int in _leaf.get("whorl", 1):
+				var turn: float = heading + (PI * level + 0.25 * sin(level * 2.0) if _leaf.get("is_fan", false) else level * GOLDEN_TURN) + TAU * side / _leaf.get("whorl", 1)
+				var rise: float = _leaf.get("rises", 0.7)
+				if _leaf.has("stalk") and _leaf.get("form", "") != "feather":
+					_add_stalked(base.lerp(top, along), turn, rise, length * _leaf["stalk"], length)
+				else:
+					_add_leaf(base.lerp(top, along), turn, rise, rise - _leaf.get("arch", 1.1), length, 0.1)
+		if _data.has("sprouts") and _size > 0.5:
+			var swell := smoothstep(0.5, 1.0, _size)
+			for bud in 46:
+				var spot := base.lerp(top, lerpf(0.12, 0.8, bud / 46.0)) + _out(bud * GOLDEN_TURN) * (thick + 0.06)
+				_mesh.ball(spot, 0.13 * swell * lerpf(1.1, 0.7, bud / 46.0), Color(_data["sprouts"]), Vector3.ONE, 0.0, 0.05, Color(_data["sprouts"]).lightened(0.15), 4, 7)
+		if _has_fruit():
+			for spot: int in _data["fruit"]["count"]:
+				var along := lerpf(_data["fruit"].get("from", 0.4), _data["fruit"].get("to", 0.75), (spot + 0.5) / _data["fruit"]["count"])
+				_add_fruit(base.lerp(top, along) + _out(heading + spot * GOLDEN_TURN) * (thick + 0.03), 1.0 if _fruit >= 1.0 else inverse_lerp(FRUIT_FROM, 1.0, _fruit), heading + spot * GOLDEN_TURN)
+		if _data.has("tassel") and _size > 0.7:
+			var keep: Dictionary = _data["bloom"]
+			_data["bloom"] = _data["tassel"]
+			_add_bloom(top, Vector3.UP, 1.0)
+			_data["bloom"] = keep
+		elif _has_blooms():
+			var facing: float = _data.get("facing", 1.6)
+			_add_bloom(top, (Vector3.UP * facing + _out(heading)).normalized(), clampf(_fruit * 1.1 - 0.06 * i, 0.0, 1.0))
+			for extra in range(1, _data["bloom"].get("each", 1)):
+				var spot := base.lerp(top, 1.0 - extra * _data["bloom"].get("gap", 0.09))
+				var side := heading + extra * GOLDEN_TURN
+				var end: Vector3 = spot + _out(side, 0.5) * _data["bloom"]["size"] * 0.9
+				_mesh.stem([spot, end], thick * 0.4, thick * 0.35, _stem_color, 0.1, 0.2, 1.0, 4)
+				_add_bloom(end, (Vector3.UP * facing * 0.6 + _out(side)).normalized(), clampf(_fruit * 1.1 - 0.12 * extra, 0.0, 1.0), 0.9)
+
+
+## Climbers wind up their trellis, two or more vines side by side.
+func _vine() -> void:
+	var vines: int = _data.get("stems", 2)
+	var nodes := 2 + roundi(_size * (_leaf.get("levels", 10) - 2))
+	for vine in vines:
+		var across: float = (float(vine) / maxi(vines - 1, 1) - 0.5) * _data.get("row", 0.3) if vines > 1 else 0.0
+		var start := _rng.randf() * TAU
+		var points := PackedVector3Array()
+		for i in nodes + 1:
+			var along := float(i) / nodes
+			var turn := start + along * _height * 1.2
+			points.append(Vector3(across + cos(turn) * 0.16 * _reach, along * _height * (1.0 - 0.08 * vine), sin(turn) * 0.16 * _reach))
+		_mesh.stem(points, _data.get("thick", 0.03) * _reach + 0.008, 0.012, _stem_color, 0.2, 0.15)
+		for i in range(1, nodes + 1):
+			var heading := start + i * GOLDEN_TURN
+			if not _is_bare:
+				for side: int in _leaf.get("each", 1):
+					var length: float = _leaf["length"] * lerpf(0.4, 1.0, _reach) * lerpf(1.0, 0.7, float(i) / nodes) * _rng.randf_range(0.85, 1.1)
+					_add_stalked(points[i], heading + side * 2.0, 0.5, length * 0.45, length, _stem_color, 0.014)
+			if _has_blooms() and i % 2 == 0:
+				var spot := points[i] + _out(heading + 1.6, 0.3) * 0.32
+				_mesh.stem([points[i], spot], 0.01, 0.008, _stem_color, 0.1, 0.2, 1.0, 4)
+				for extra: int in _data["bloom"].get("each", 1):
+					_add_bloom(spot + Vector3.UP * 0.16 * extra, _out(heading + 1.6 + extra, 0.35), clampf(_fruit * (1.15 if not _data.has("fruit") else 2.6), 0.0, 1.0))
+		if _has_fruit():
+			var many: int = _data["fruit"]["count"]
+			for i in many:
+				var spot := points[clampi(roundi(lerpf(0.25, 0.9, (i + 0.5) / many) * nodes), 1, nodes)]
+				var heading := start + i * GOLDEN_TURN + vine
+				var hang := spot + _out(heading, 0.1) * 0.3
+				hang.y = maxf(hang.y, _data["fruit"]["size"][1] * 2.0 + 0.08)
+				_mesh.stem([spot, hang], 0.014, 0.012, _stem_color, 0.1, 0.2, 1.0, 4)
+				_add_fruit(hang, 1.0 - 0.1 * (i % 3) if _fruit >= 1.0 else clampf(inverse_lerp(FRUIT_FROM, 1.0, _fruit) - 0.05 * (i % 3), 0.0, 1.0), heading)
+
+
+## Trailing plants, with leaves held up on stalks and fruit resting on the ground.
+func _sprawl() -> void:
+	var runners := 1 + roundi(_size * (_data.get("stems", 4) - 1))
+	var steps := 1 + roundi(_size * (_leaf.get("levels", 6) - 1))
+	var stalk: float = _leaf.get("tall", 0.6) * _reach
+	var length: float = _leaf["length"] * lerpf(0.3, 1.0, _reach)
+	for i in runners:
+		var heading := TAU * i / runners + _rng.randf() * 0.4
+		var points := PackedVector3Array([Vector3(0.0, 0.05, 0.0)])
+		for step in steps:
+			var turn := heading + sin(step * 1.7 + i) * 0.35
+			points.append(points[step] + _out(turn) * _spread / steps)
+		_mesh.stem(points, 0.045 * _reach + 0.008, 0.02, _stem_color, 0.0, 0.05)
+		for step in range(1, steps + 1):
+			_add_stalked(points[step], heading + step * GOLDEN_TURN, 1.15, stalk * _rng.randf_range(0.7, 1.05), length * lerpf(1.0, 0.65, float(step) / steps))
+			if _has_blooms() and step % 2 == 1:
+				var top: Vector3 = points[step] + _out(heading + 1.0) * 0.12 + Vector3.UP * stalk * _data["bloom"].get("lift", 0.8)
+				_mesh.stem([points[step], top], 0.016, 0.014, _stem_color, 0.1, 0.2, 1.0, 4)
+				_add_bloom(top, _out(heading + step, 0.9), clampf(_fruit * (1.2 if not _data.has("fruit") else 2.6), 0.0, 1.0))
+		if _has_fruit() and i < _data["fruit"]["count"]:
+			_add_fruit(points[maxi(1, roundi(steps * 0.55))] + _out(heading + 1.3) * 0.2, 1.0 if _fruit >= 1.0 else inverse_lerp(FRUIT_FROM, 1.0, _fruit), heading)
+	for i in 1 + roundi(3 * _size):
+		_add_stalked(Vector3.ZERO, i * GOLDEN_TURN, 1.2, stalk, length)
+
+
+## A trunk that forks into branches, with leaves in tufts. Shrubs fork at the ground.
+func _tree() -> void:
+	var bark := Color(_data.get("bark", "8a6a50"))
+	var fork: float = _height * _data.get("fork", 0.3)
+	var thick: float = _data.get("thick", 0.16) * _reach + 0.012
+	if fork > 0.05:
+		_mesh.stem([Vector3.ZERO, Vector3(0.05 * _reach, fork * 0.5, 0.0), Vector3.UP * fork], thick, thick * 0.75, bark, 0.0, 0.0, 0.0, 9)
+	var branches := 2 + roundi(_size * (_data.get("stems", 7) - 2))
+	var hung := 0
+	for i in branches:
+		var heading := i * GOLDEN_TURN + _rng.randf() * 0.4
+		var inner := float(i) / branches
+		var tall := lerpf(0.55, 0.96, inner) * _height
+		var wide := _spread * lerpf(0.85, 0.3, inner)
+		var base := Vector3.UP * fork * lerpf(0.75, 1.0, inner)
+		var end: Vector3 = Vector3(cos(heading) * wide, maxf(tall, fork + 0.1), sin(heading) * wide)
+		var knee := base.lerp(end, 0.5) + _out(heading) * wide * 0.12
+		_mesh.stem([base, knee, end], thick * 0.5, thick * 0.18, bark, 0.0, 0.08, 0.0, 6)
+		for tuft in 3:
+			var spot := knee.lerp(end, tuft * 0.5) if tuft else knee
+			var twig_heading := heading + (tuft - 1) * 1.5
+			var twig := spot + _out(twig_heading, 0.6) * _spread * 0.24
+			_mesh.stem([spot, twig], thick * 0.2, thick * 0.1, bark, 0.0, 0.12, 0.0, 4)
+			if not _is_bare:
+				var leaves: int = _leaf.get("tuft", 6)
+				for leaf in roundi(leaves * lerpf(0.5, 1.0, _size)):
+					var length: float = _leaf["length"] * lerpf(0.4, 1.0, _reach) * _rng.randf_range(0.8, 1.1)
+					_add_leaf(spot.lerp(twig, (leaf + 1.0) / leaves), twig_heading + leaf * GOLDEN_TURN, 0.6, -0.4, length, 0.15)
+			if _has_blooms() and tuft >= _data["bloom"].get("ends", 0):
+				for extra: int in _data["bloom"].get("each", 1):
+					_add_bloom(twig + _out(extra * GOLDEN_TURN) * 0.16 * float(extra > 0) + Vector3.UP * 0.08, (Vector3.UP * _data.get("facing", 1.2) + _out(twig_heading)).normalized(),
+						clampf(_fruit * (1.15 if not _data.has("fruit") else 2.6) - 0.04 * tuft, 0.0, 1.0))
+			if _has_fruit() and hung < _data["fruit"]["count"] and (tuft + i) % 2 == 0:
+				var at := twig - Vector3.UP * 0.06
+				# Cacao pods grow straight from the trunk.
+				if _data["fruit"].get("on_trunk", false):
+					at = Vector3.UP * _height * lerpf(0.22, 0.6, hung / float(_data["fruit"]["count"])) + _out(hung * GOLDEN_TURN) * (thick + 0.12)
+				_add_fruit(at, 1.0 - 0.1 * (hung % 3) if _fruit >= 1.0 else clampf(inverse_lerp(FRUIT_FROM, 1.0, _fruit) - 0.05 * (hung % 3), 0.0, 1.0), heading)
+				hung += 1
+
+
+## One trunk with a crown of great leaves, and fruit just beneath: papaya and banana.
+func _palm() -> void:
+	var trunk: float = _height * _data.get("fork", 0.6)
+	var thick: float = _data.get("thick", 0.2) * _reach + 0.02
+	_mesh.stem([Vector3.ZERO, Vector3.UP * trunk], thick, thick * 0.8, Color(_data.get("bark", "a8a878")), 0.0, 0.03, 0.3, 10)
+	var count := 2 + roundi(_size * (_leaf.get("count", 9) - 2))
+	for i in count:
+		var inner := float(i) / count
+		var length: float = _leaf["length"] * lerpf(0.25, 1.0, _reach) * _rng.randf_range(0.9, 1.05)
+		var rise := lerpf(0.35, 1.25, inner)
+		if _leaf.has("stalk"):
+			_add_stalked(Vector3.UP * trunk, i * GOLDEN_TURN, rise, length * _leaf["stalk"], length, _stem_color, 0.035)
+		else:
+			_add_leaf(Vector3.UP * trunk * 0.97, i * GOLDEN_TURN, rise, rise - 1.3, length, 0.1)
+	var side := _out(0.6)
+	if _has_blooms():
+		for i in 3:
+			_add_bloom(Vector3.UP * (trunk - 0.2 - 0.25 * i) + _out(i * GOLDEN_TURN) * (thick + 0.1), _out(i * GOLDEN_TURN, 0.4), clampf(_fruit * 2.6, 0.0, 1.0))
+	elif _has_fruit():
+		var ripe := 1.0 if _fruit >= 1.0 else inverse_lerp(FRUIT_FROM, 1.0, _fruit)
+		var many: int = _data["fruit"]["count"]
+		if many == 1:
+			var hang := Vector3.UP * trunk * 0.98 + side * (thick + 0.55)
+			_mesh.stem([Vector3.UP * trunk, Vector3.UP * (trunk + 0.3) + side * 0.4, hang], 0.09, 0.07, _stem_color, 0.0, 0.05)
+			_add_fruit(hang, ripe)
+		else:
+			for i in many:
+				_add_fruit(Vector3.UP * (trunk - 0.1 - 0.13 * i) + _out(i * GOLDEN_TURN) * (thick + _data["fruit"]["size"][0] * 0.8), ripe if i > 1 or _fruit < 1.0 else 1.0)
+
+
+## Round leaves held above the water, and one great flower or more.
+func _lotus() -> void:
+	var count := 2 + roundi(_size * (_leaf.get("count", 9) - 2))
+	for i in count:
+		var out := _spread * sqrt((i + 0.4) / count)
+		var at := _out(i * GOLDEN_TURN) * out
+		var tall := _height * (0.12 if i % 3 == 0 else _rng.randf_range(0.4, 0.7))
+		var wide: float = _leaf["length"] * lerpf(0.3, 1.0, _reach) * _rng.randf_range(0.8, 1.1)
+		_mesh.stem([at, at + Vector3.UP * tall], 0.03, 0.025, _stem_color, 0.0, 0.1)
+		var tone := _shade(_color)
+		for wedge in 9:
+			var heading := TAU * wedge / 9.0
+			_mesh.leaf(at + Vector3.UP * tall, heading, 0.05, 0.35, wide, wide * 0.76, [0.05, 0.4, 0.75, 1.0, 0.92] as Array[float], tone, {"cup": 0.0, "flop": 0.1, "sway": 0.12})
+	if _fruit < 0.0:
+		return
+	for i in 3:
+		var at := _out(i * 2.1 + 0.5) * _spread * 0.35
+		var top: Vector3 = at + Vector3.UP * _height * (1.0 - 0.13 * i) * lerpf(0.5, 1.0, smoothstep(0.0, 0.5, _fruit))
+		_mesh.stem([at, top], 0.032, 0.026, _stem_color, 0.0, 0.12)
+		var open := clampf(_fruit * 1.1 - 0.12 * i, 0.0, 1.0)
+		var size: float = _data["bloom"]["size"]
+		if open < 0.3:
+			_mesh.ball(top + Vector3.UP * size * 0.2, size * 0.26, Color(_data["bloom"]["color"]), Vector3(1.0, 1.7, 1.0), 0.1, 0.15)
+			continue
+		for ring in 3:
+			_add_petals(top, Vector3.UP, 7, size * (1.0 - ring * 0.14), size * 0.44, lerpf(1.35, 0.35 + ring * 0.38, open), -0.7, Color("fbe3ea"), "petal", ring * 0.45, Color(_data["bloom"]["color"]))
+		_mesh.ball(top + Vector3.UP * size * 0.2, size * 0.2, Color("e8c84a"), Vector3(1.0, 0.8, 1.0), 0.1, 0.15)
+
+
+## Titan arum: for years one leaf as large as a small tree, then the giant bloom.
+func _arum() -> void:
+	if _fruit < 0.0:
+		var stalk := _height * 0.62
+		_mesh.stem([Vector3.ZERO, Vector3.UP * stalk], 0.16 * _reach + 0.02, 0.09 * _reach + 0.01, Color("7f9f68"), 0.0, 0.05, 0.3, 9)
+		for arm in 3:
+			var heading := TAU * arm / 3.0
+			var end: Vector3 = Vector3.UP * (stalk + _height * 0.22) + _out(heading) * _spread * 0.6
+			_mesh.stem([Vector3.UP * stalk, Vector3.UP * (stalk + _height * 0.16) + _out(heading) * _spread * 0.25, end], 0.07 * _reach + 0.01, 0.03, Color("7f9f68"), 0.0, 0.1)
+			for i in 7:
+				var at := (Vector3.UP * stalk).lerp(end, (i + 1.0) / 7.0) + Vector3.UP * 0.1 * _reach
+				for side: float in [-1.0, 1.0]:
+					_add_leaf(at, heading + side * 1.1, 0.25, -0.5, _leaf["length"] * _reach * (0.65 + 0.06 * i), 0.2)
+			_add_leaf(end, heading, 0.0, -0.6, _leaf["length"] * _reach, 0.25)
+		return
+	# The bloom comes up in place of the leaf.
+	var rise := smoothstep(0.0, 0.7, _fruit)
+	var open := smoothstep(0.6, 1.0, _fruit)
+	var tall := 6.2 * lerpf(0.25, 1.0, rise)
+	var cup := tall * 0.42
+	_mesh.stem([Vector3.ZERO, Vector3.UP * 0.7], 0.3, 0.26, Color("8fa678"), 0.0, 0.0, 0.0, 10)
+	_mesh.stem([Vector3.UP * 0.6, Vector3.UP * tall * 0.55, Vector3.UP * tall], 0.42 * rise + 0.08, 0.1, Color("d8bf6a"), 0.0, 0.03, 0.0, 12)
+	_mesh.ball(Vector3.UP * tall, 0.1, Color("d8bf6a"), Vector3.ONE, 0.0, 0.03)
+	for i in 14:
+		var radial := _out(TAU * i / 14.0)
+		var tilt := lerpf(1.45, 1.12, open)
+		var along := (radial * cos(tilt) + Vector3.UP * sin(tilt)).normalized()
+		var face := (Vector3.UP * cos(tilt) - radial * sin(tilt)).normalized()
+		_mesh.petal(Vector3.UP * 0.65 + radial * 0.18, along, face, cup * 1.35, cup * lerpf(0.36, 0.5, open), [0.4, 0.7, 0.9, 1.0, 1.02, 0.9] as Array[float], Color("7a2745"), 0.55 * open, {"tip": Color("8f3355"), "flop": 0.0, "sway": 0.03, "vein": Color("6a2040")})
+
+
+## Moth orchids: broad leaves low down and an arching spray.
+func _orchid() -> void:
+	var count := 2 + roundi(_size * 4.0)
+	for i in count:
+		_add_leaf(Vector3(0.0, 0.03, 0.0), PI * i + 0.15 * i, 0.5 + 0.08 * i, -0.3, _leaf["length"] * _reach)
+	if _fruit < 0.0:
+		return
+	for spray in 2:
+		var heading := 0.8 + spray * 2.6
+		var points := PackedVector3Array([Vector3(0.0, 0.05, 0.0)])
+		for i in 8:
+			points.append(points[i] + _out(heading, lerpf(1.5, -0.35, i / 7.0)) * _height * 0.19 * lerpf(0.4, 1.0, smoothstep(0.0, 0.5, _fruit)))
+		_mesh.stem(points, 0.02, 0.012, _stem_color, 0.05, 0.25)
+		for i in 5:
+			var at := points[3 + i]
+			var axis := (_out(heading + (0.9 if i % 2 == 0 else -0.9)) + Vector3.DOWN * 0.1).normalized()
+			var open := clampf(_fruit * 1.4 - 0.12 * i, 0.0, 1.0)
+			var size: float = _data["bloom"]["size"]
+			var color := Color(_data["bloom"]["color"])
+			if open < 0.4:
+				_mesh.ball(at - Vector3.UP * 0.05, size * 0.25, color.lerp(_stem_color, 0.5), Vector3.ONE, 0.1, 0.3)
+				continue
+			var side := axis.cross(Vector3.UP).normalized()
+			var up := side.cross(axis).normalized()
+			at += axis * 0.06
+			for part: Array in [[PI / 2.0, 0.55], [-PI * 0.22, 0.5], [-PI * 0.78, 0.5], [0.15, 1.15], [PI - 0.15, 1.15]]:
+				var is_wing: bool = part[1] > 1.0
+				_mesh.petal(at + axis * (0.015 if is_wing else 0.0), side * cos(part[0]) + up * sin(part[0]), axis, size, size * part[1], _outline("round" if is_wing else "oval"), color.lightened(0.12), 0.15, {"tip": color, "vein": color.darkened(0.12)})
+			_mesh.petal(at + axis * 0.03, (axis - up * 0.7).normalized(), (up + axis * 0.4).normalized(), size * 0.55, size * 0.4, _outline("lobed"), Color("b83a78"), -0.5, {"tip": Color("e8b84a")})
+
+
+## Dragon fruit: a post hidden by three-sided stems that spill over the top.
+func _cactus() -> void:
+	for i in 2 + roundi(_size * 6.0):
+		var heading := i * GOLDEN_TURN
+		var foot := _out(heading) * 0.14
+		var top: Vector3 = _out(heading) * 0.3 + Vector3.UP * _height * _rng.randf_range(0.85, 1.0)
+		var points := PackedVector3Array([foot, foot.lerp(top, 0.5), top])
+		if _size > 0.5:
+			points.append(top + _out(heading, 0.3) * _spread * 0.4)
+			points.append(top + _out(heading) * _spread * 0.7 - Vector3.UP * _height * 0.16)
+			points.append(top + _out(heading) * _spread * 0.8 - Vector3.UP * _height * 0.4)
+		_mesh.stem(points, 0.09 * _reach + 0.02, 0.06, _color.lightened(0.05 * (i % 3)), 0.05, 0.05, PlantMesh.LEAFY, 3)
+		var end: Vector3 = points[points.size() - 1]
+		if _has_blooms() and i < 5:
+			_add_bloom(end, _out(heading, -0.2), clampf(_fruit * 2.6, 0.0, 1.0))
+		elif _has_fruit() and i < _data["fruit"]["count"]:
+			_add_fruit(end + Vector3.UP * 0.1, 1.0 if _fruit >= 1.0 else inverse_lerp(FRUIT_FROM, 1.0, _fruit))

@@ -7,7 +7,8 @@ const SHADER := preload("res://shaders/plant.gdshader")
 const SIZE_STEPS := 14
 const FRUIT_STEPS := 5
 const VARIANTS := 3
-## Full-grown height and how far leaves reach from the stem, in units.
+## Full-grown height and how far leaves reach from the stem, in units, for the plants drawn
+## here. The rest are drawn by PlantForms.
 const FULL_SIZE: Dictionary[String, Vector2] = {
 	"radish": Vector2(0.85, 0.5), "lettuce": Vector2(0.9, 0.55), "pea": Vector2(4.0, 0.45),
 	"tomato": Vector2(7.6, 1.5), "marigold": Vector2(1.3, 0.5),
@@ -30,7 +31,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 ## How a plant looks today: "size" from sprout to full, and "fruit" from bud (0) to ripe (1),
-## or -1 before it flowers.
+## or -1 before it flowers. "bare" plants have lost their leaves for the winter.
 static func look_of(garden: Garden, id: int) -> Dictionary:
 	var plant := garden.plants[id]
 	var species := garden.species_of(id)
@@ -40,35 +41,50 @@ static func look_of(garden: Garden, id: int) -> Dictionary:
 	var regrown := 1.0
 	if has_been_picked:
 		regrown = clampf(1.0 - (species.days - growth) / species.regrow_days, 0.0, 1.0)
-	var look := {"size": share, "fruit": -1.0}
+	var look := {"size": share, "fruit": -1.0, "bare": false}
+	var bloom_from := species.days - species.bloom_days()
+	var is_cut_leaf := not species.has_flowers and species.harvest_tool == Garden.Tool.SHEARS and species.regrow_days > 0.0
+	if plant["cropped"] > 0 and not species.is_bulb():
+		look["size"] = 1.0
 	if garden.stage_of(id) == Garden.Stage.SPENT:
-		look = {"size": 0.3 if species.id == "lettuce" else 1.0, "fruit": -1.0}
-	elif species.id == "lettuce":
+		look["size"] = 0.3 if is_cut_leaf else 1.0
+	elif plant["asleep"] and species.is_evergreen:
+		pass
+	elif plant["asleep"]:
+		# Woody plants stand bare, and the rest die back to a tuft.
+		look["bare"] = species.is_woody
+		look["size"] = look["size"] if species.is_woody else minf(share, 0.12)
+	elif is_cut_leaf:
 		# Cut leaves grow back from the heart.
-		look["size"] = lerpf(0.35, 1.0, regrown) if has_been_picked else share
+		look["size"] = lerpf(0.35, 1.0, regrown) if has_been_picked else look["size"]
 	elif has_been_picked:
-		look = {"size": 1.0, "fruit": regrown}
-	elif species.has_flowers and share > 0.72:
-		look["fruit"] = inverse_lerp(0.72, 1.0, share)
+		look["size"] = 1.0
+		look["fruit"] = regrown if species.has_flowers else -1.0
+	elif species.has_flowers and growth > bloom_from:
+		look["fruit"] = inverse_lerp(bloom_from, species.days, growth)
 	return look
 
 
+static func full_size(species_id: String) -> Vector2:
+	return FULL_SIZE[species_id] if FULL_SIZE.has(species_id) else PlantForms.full_size(species_id)
+
+
 static func height_of(species: Species, look: Dictionary) -> float:
-	return maxf(FULL_SIZE[species.id].y * 0.3, FULL_SIZE[species.id].x * _reach(look["size"]))
+	return maxf(full_size(species.id).y * 0.3, full_size(species.id).x * _reach(look["size"]))
 
 
 static func radius_of(species: Species, look: Dictionary) -> float:
-	return maxf(0.2, FULL_SIZE[species.id].y * _reach(look["size"]))
+	return maxf(0.2, full_size(species.id).y * _reach(look["size"]))
 
 
 static func mesh_for(species: Species, look: Dictionary, variant: int) -> ArrayMesh:
 	var size := roundi(look["size"] * SIZE_STEPS)
 	var fruit := roundi(look["fruit"] * FRUIT_STEPS)
-	var key := "%s/%d/%d/%d" % [species.id, size, fruit, variant % VARIANTS]
+	var key := "%s/%d/%d/%s/%d" % [species.id, size, fruit, look["bare"], variant % VARIANTS]
 	if not _cache.has(key):
 		var shapes := PlantShapes.new()
 		shapes._rng.seed = hash("%s/%d" % [species.id, variant % VARIANTS])
-		_cache[key] = shapes._build(species, float(size) / SIZE_STEPS, float(fruit) / FRUIT_STEPS)
+		_cache[key] = shapes._build(species, float(size) / SIZE_STEPS, float(fruit) / FRUIT_STEPS, look["bare"])
 	return _cache[key]
 
 
@@ -84,7 +100,7 @@ static func _reach(size: float) -> float:
 	return lerpf(0.13, 1.0, size * size * (1.8 - 0.8 * size))
 
 
-func _build(species: Species, size: float, fruit: float) -> ArrayMesh:
+func _build(species: Species, size: float, fruit: float, is_bare: bool) -> ArrayMesh:
 	var reach := _reach(size)
 	match species.id:
 		"radish":
@@ -97,6 +113,8 @@ func _build(species: Species, size: float, fruit: float) -> ArrayMesh:
 			_tomato(size, reach, fruit)
 		"marigold":
 			_marigold(size, reach, fruit)
+		_:
+			PlantForms.new().draw(_mesh, _rng, species.id, size, reach, fruit, is_bare)
 	return _mesh.finish(material())
 
 

@@ -5,6 +5,8 @@ extends RefCounted
 
 const RIGID := 0.0
 const LEAFY := 1.0
+## Petals let light through as leaves do, but never yellow.
+const PETAL := 0.1
 
 var _vertices := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -110,3 +112,33 @@ func _stitch(first: int, rows: int, columns: int, stride: int) -> void:
 			var b := a + stride
 			for corner: int in [a, b, a + 1, a + 1, b, b + 1]:
 				_indices.append(corner)
+
+
+## A petal, bract or lobe that can face any way. It grows along "along" with its top side
+## towards "face", and bends away from that side as it goes ("bend" in radians, or towards
+## it if negative).
+func petal(base: Vector3, along: Vector3, face: Vector3, length: float, width: float, widths: Array[float],
+		color: Color, bend := 0.3, options := {}) -> void:
+	var side := along.cross(face).normalized()
+	var flop: float = options.get("flop", 0.1)
+	var sway: float = options.get("sway", 0.3)
+	var cup: float = options.get("cup", 0.12)
+	var tip: Color = options.get("tip", color.lightened(0.08))
+	var vein: Color = options.get("vein", color)
+	var healthy: float = options.get("healthy", PETAL)
+	var steps := widths.size() - 1
+	var first := _vertices.size()
+	var at := base
+	for i in steps + 1:
+		var share := float(i) / steps
+		var direction := along.rotated(side, -bend * share)
+		var normal := side.cross(direction).normalized()
+		if i > 0:
+			at += direction * length / steps
+		var half := width * widths[i] / 2.0
+		for edge: float in [-1.0, 0.0, 1.0]:
+			_vertices.append(at + side * edge * half + normal * absf(edge) * cup * half)
+			_normals.append((normal - side * edge * 0.3).normalized())
+			_colors.append(Color((vein if edge == 0.0 else color).lerp(tip, share), healthy))
+			_uvs.append(Vector2(flop, sway))
+	_stitch(first, steps, 2, 3)

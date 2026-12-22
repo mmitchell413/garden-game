@@ -39,6 +39,11 @@ var night_gain := 0.0
 ## The share of light let through.
 var light := 1.0
 var stops_hail := false
+## Heated covers only: the coolest and hottest it gets inside by day, and the coolest night.
+var keeps_day := Vector2.ZERO
+var keeps_night := -INF
+## Full of water, for plants that live in a pond.
+var is_pond := false
 ## Paths only: which pattern the ground shader paints, from 1.
 var paving := 0
 ## Sprinklers only: how many squares away it waters.
@@ -92,12 +97,24 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 	night_gain = entry.get("night_gain", night_gain)
 	light = entry.get("light", light)
 	stops_hail = entry.get("stops_hail", stops_hail)
+	if entry.has("keeps_day"):
+		keeps_day = Vector2(entry["keeps_day"][0], entry["keeps_day"][1])
+		keeps_night = entry["keeps_night"]
+	is_pond = entry.get("is_pond", false)
 	paving = int(entry.get("paving", paving))
 	waters = int(entry.get("waters", waters))
 
 
 func is_bed() -> bool:
 	return group == "beds"
+
+
+func is_heated() -> bool:
+	return keeps_day != Vector2.ZERO
+
+
+func felt_low(low: float) -> float:
+	return maxf(low + night_gain, keeps_night)
 
 
 ## Supports and covers only make sense on a bed.
@@ -119,6 +136,8 @@ func cost_text() -> String:
 
 ## How warm a day feels to plants in or under this.
 func felt_high(high: float) -> float:
+	if is_heated():
+		return clampf(high, keeps_day.x, keeps_day.y)
 	if high < COOL_BELOW:
 		return minf(high + cool_gain, COOL_BELOW)
 	if high <= HOT_ABOVE:

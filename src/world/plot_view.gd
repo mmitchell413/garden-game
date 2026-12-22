@@ -4,8 +4,10 @@ extends Node3D
 
 const SOIL_SHADER := preload("res://shaders/soil.gdshader")
 const SOIL_DETAIL := 14
+const POND_SHADER := preload("res://shaders/pond.gdshader")
 ## Seconds for wet soil to darken.
 const SOIL_EASE := 3.0
+const WATER_DEPTH := 0.14
 
 var area := Rect2i()
 
@@ -22,6 +24,8 @@ func build(kind: PieceKind, new_area: Rect2i) -> void:
 	_squares = Layout.squares_in(area)
 	add_child(PieceModel.create(kind, area.size))
 	_add_soil(kind.height)
+	if kind.is_pond:
+		_add_water(kind.height)
 	_add_slope(kind.height)
 	_ease_soil(INF)
 
@@ -67,6 +71,19 @@ func _add_soil(height: float) -> void:
 	soil.position.y = height
 	soil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(soil)
+
+
+func _add_water(height: float) -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(area.size) * MapData.SQUARE
+	var material := ShaderMaterial.new()
+	material.shader = POND_SHADER
+	var water := MeshInstance3D.new()
+	water.mesh = plane
+	water.material_override = material
+	water.position.y = height + WATER_DEPTH
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
 
 
 ## Gently sloped edges let gnomes stroll straight onto the soil without hopping.

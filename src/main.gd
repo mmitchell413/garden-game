@@ -30,13 +30,13 @@ func _ready() -> void:
 	_menu.join_canceled.connect(_return_to_menu)
 	_menu.start_over_chosen.connect(_start_over)
 	_pause.resumed.connect(func() -> void:
-		if _hud.is_at_stall():
-			_hud.focus_stall()
+		if _hud.is_card_open():
+			_hud.focus_card()
 		else:
 			_capture_mouse())
 	_pause.left.connect(_return_to_menu)
-	_hud.stall_opened.connect(func() -> void: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
-	_hud.stall_closed.connect(func() -> void:
+	_hud.card_opened.connect(func() -> void: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
+	_hud.card_closed.connect(func() -> void:
 		if Session.is_active() and not _pause.visible:
 			_capture_mouse())
 	Session.joined.connect(_enter_garden)
@@ -59,6 +59,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("calendar") or (event.is_action_pressed("pause") and _hud.is_calendar_open()):
 		_hud.toggle_calendar()
+	elif event.is_action_pressed("journal"):
+		_hud.open_journal()
 	elif event.is_action_pressed("pause") and _hud.is_building():
 		_hud.step_back_from_building()
 	elif event.is_action_pressed("pause"):
@@ -152,7 +154,7 @@ func _enter_garden() -> void:
 
 
 func _return_to_menu(message := "") -> void:
-	_hud.close_stall()
+	_hud.close_cards()
 	Session.leave()
 	world.leave()
 	get_tree().paused = false

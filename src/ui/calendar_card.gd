@@ -15,6 +15,9 @@ const WEATHER_WORDS: Array[String] = [
 	"Very hot. Soil dries fast, so water well.",
 ]
 
+## The journal has the rest.
+const NAMES_SHOWN := 8
+
 var _month := CozyTheme.heading("", 30)
 var _cells: Array[PanelContainer] = []
 var _cell_icons: Array[TextureRect] = []
@@ -128,16 +131,19 @@ static func frost_words(weather: DayWeather) -> String:
 static func planting_text(season: GardenCalendar.Season, day: int) -> String:
 	var names: Array[String] = []
 	var later: Array[String] = []
+	var market := Session.garden.market
 	for species in Species.all():
-		if GardenCalendar.SEASON_NAMES[season].to_lower() in species.seasons:
+		if market.is_unlocked(species) and not species.wants_glass and GardenCalendar.SEASON_NAMES[season].to_lower() in species.seasons:
 			if GardenWords.is_too_early(species, day):
 				later.append(species.title)
 			elif not GardenWords.is_too_late(species, day):
 				names.append(species.title)
 	if names.is_empty():
-		return "Nothing to plant until spring. Clear old plants, stock up on seeds, and look out for the robin."
-	var text := "Good to plant now: %s." % ", ".join(names)
-	return text if later.is_empty() else "%s\nAfter Spring %d: %s." % [text, Weather.LAST_FROST, ", ".join(later)]
+		return "Nothing to plant until spring. Prune sleeping bushes, leave them in the ground, and look out for the robin."
+	var text := "Good to plant now: %s." % GardenWords.shorten(names, NAMES_SHOWN)
+	if names.size() > NAMES_SHOWN + 1:
+		text += " J has the full list."
+	return text if later.is_empty() else "%s\nAfter Spring %d: %s." % [text, Weather.LAST_FROST, GardenWords.shorten(later, NAMES_SHOWN)]
 
 
 func _make_cell(date: int) -> Control:

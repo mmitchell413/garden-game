@@ -8,7 +8,7 @@
 #   buttons             list the buttons on screen
 #   type TEXT           type into the focused text box
 #   key ACTION          tap a key: jump, wave, pass_hour, pause, tool_1 to tool_6, right_tool,
-#                       next_seed, interact, calendar, build, move_piece, take_back
+#                       next_seed, interact, calendar, journal, build, move_piece, take_back
 #   aim X Y             look at planting slot X (0 to 11), Y (0 to 5) of the first bed
 #   square X Y          look at square X (0 to 17), Y (0 to 11) of the lawn, for building. The
 #                       first bed covers squares 6 to 11 across and 2 to 4 down. After "key

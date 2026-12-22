@@ -22,7 +22,7 @@ var hold_progress := 0.0
 var is_at_door := false
 ## The neighbor close enough to talk to, or "".
 var neighbor := ""
-## True while the calendar or a stall covers the view, so nothing is worked unseen.
+## True while the calendar, journal or a stall covers the view, so nothing is worked unseen.
 var is_reading := false
 ## True while the plans are out, when the same keys choose what to build.
 var is_building := false
@@ -112,6 +112,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			picked_tool.emit()
 		else:
 			choose(Garden.Tool.TROWEL)
+
+
+## Puts a packet in hand with the trowel.
+func take_packet(species: Species) -> void:
+	seed_index = Species.all().find(species)
+	choose(Garden.Tool.TROWEL)
+	picked_tool.emit()
 
 
 ## Skips the packets that are empty, unless they all are.

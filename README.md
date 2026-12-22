@@ -1,10 +1,10 @@
 # Garden Game
 
 A cozy first-person gardening game for one to four garden gnomes, made with Godot 4.8. Plants
-will follow real biology, scaled so that a season lasts 28 days.
+follow real biology, scaled so that a season lasts 28 days.
 
 The game is being built in stages. So far you can lay out a garden in
-Cottage Hollow with beds, paths, sprinklers and supports, tend five kinds of plants through
+Cottage Hollow with beds, paths, sprinklers and supports, tend a hundred kinds of plants through
 four seasons of weather, sell the harvest to the neighbors at the market, and invite up to three friends on your network.
 
 ## Play
@@ -23,6 +23,7 @@ F5.
 | Q | Take the right tool for what you are looking at |
 | R | Next seed packet, with the trowel in hand |
 | B | Build: beds, paths, water, supports and covers |
+| J | Journal of all hundred plants, and your seed box |
 | C | Calendar and three-day forecast |
 | E | Go to bed at the cottage door, or talk at the market |
 | G | Wave |
@@ -53,7 +54,14 @@ building, buying and selling for them in the pause menu.
 The market is along the path beyond the far gate. Press E at a stall: Bramble buys crops, Pip
 sells seeds, Burdock makes better tools and Wren watches the weather. Good care earns more, and
 selling a lot of one crop lowers its price for a few days. Neighbors sometimes ask for a small
-favor, with no deadline. Pip stocks more kinds of seed as you harvest more.
+favor, with no deadline. Pip stocks more kinds of seed as you harvest more: common plants
+come with crops picked, rare ones with different kinds grown, and exotic ones with rare kinds.
+
+Some plants live as they do in real gardens. Bulbs need a cold winter underground, and fruit
+bushes, herbs and trees sleep through winter and crop again every year. The shears also prune:
+the plant's card says when, it gives more fruit or flowers, and skipping it does no harm. Finished plants dug
+in make compost, which the hoe works into tired soil. Plants from hot countries need a heated
+glasshouse over their bed, a lotus needs a pond, and shade plants like shade cloth in summer.
 
 Each day has its own weather. Rain waters the beds, heat dries it, and frost nips tender plants
 in early spring and from mid autumn. A hard frost ends them. The forecast is always right.
@@ -81,6 +89,7 @@ Add `--port=NUMBER` to both to use another port.
 | `src/core` | Rules with no graphics: calendar, clock, gnome profile, settings, palette |
 | `src/garden` | Plant, soil, building and weather rules, saving, the words on cards, and generated plant models |
 | `data/plants.json` | Growing facts for each plant, with real days to harvest |
+| `data/plant_looks.json` | Shape, measurements and colors that `PlantForms` draws each plant from |
 | `data/pieces.json` | Everything that can be built, and what it does for plants |
 | `src/net` | `Session`, the only place that sends or receives network messages |
 | `src/world` | The map, grass, trees, sky, seasons and weather effects |

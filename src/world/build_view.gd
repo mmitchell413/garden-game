@@ -219,7 +219,7 @@ func _cover_height(area: Rect2i) -> float:
 	for slot in Layout.squares_in(Garden.slots_of(area)):
 		var plant := garden.plant_at(slot)
 		if plant:
-			top = maxf(top, PlantShapes.FULL_SIZE[garden.plants[plant]["species"]].x + 1.2)
+			top = maxf(top, PlantShapes.full_size(garden.plants[plant]["species"]).x + 1.2)
 		var support := garden.layout.piece_at(PieceKind.Layer.SUPPORT, Garden.square_of(slot))
 		if support:
 			top = maxf(top, PieceModel.SUPPORT_HEIGHTS[garden.layout.pieces[support]["kind"]] + 1.2)

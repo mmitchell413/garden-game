@@ -58,8 +58,32 @@ static func weather(kind: DayWeather.Kind, size := 34) -> Texture2D:
 	return _draw(WEATHER[kind], size)
 
 
+## A plant's fruit, root, leaf or flower, in its own color.
+static func plant(species: Species, size := 44) -> Texture2D:
+	var color := species.color.to_html(false)
+	var dark := species.color.darkened(0.22).to_html(false)
+	var leaf := "5f8650"
+	var shapes := {
+		"root": '<path d="M16 11c-3-6-7-7-10-7 1 5 4 8 10 8zM16 11c3-6 7-7 10-7-1 5-4 8-10 8z" fill="#%s"/><path d="M7 16c0-7 18-7 18 0 0 6-6 8-9 14-3-6-9-8-9-14z" fill="#%s" stroke="#%s" stroke-width="1.6"/>' % [leaf, color, dark],
+		"leaf": '<path d="M16 29C6 27 3 17 7 8c5 2 8 6 9 12 1-6 4-10 9-12 4 9 1 19-9 21z" fill="#%s" stroke="#%s" stroke-width="1.6"/><path d="M16 29C11 21 11 10 16 3c5 7 5 18 0 26z" fill="#%s" stroke="#%s" stroke-width="1.6"/>' % [color, dark, species.color.lightened(0.14).to_html(false), dark],
+		"pod": '<path d="M25 4l-3 4" stroke="#%s" stroke-width="2.6" stroke-linecap="round"/><path d="M23 7c4 8-6 21-18 21C4 17 13 6 23 7z" fill="#%s" stroke="#%s" stroke-width="1.6"/><path d="M9 24C12 17 16 13 21 11" stroke="#%s" stroke-width="2" stroke-linecap="round"/>' % [leaf, color, dark, species.color.lightened(0.3).to_html(false)],
+		"fruit": '<circle cx="16" cy="19" r="10.500" fill="#%s" stroke="#%s" stroke-width="1.6"/><path d="M16 11C14 6 10 5 6 6c2 4 5 6 10 5zM16 11V4M16 11c2-4 6-5 9-4-2 4-5 5-9 4z" fill="#%s" stroke="#%s" stroke-width="1.6"/>' % [color, dark, leaf, leaf],
+	}
+	if species.picture != "flower":
+		return _draw(shapes[species.picture], size)
+	var petals := ""
+	for i in 6:
+		petals += '<ellipse cx="16" cy="8" rx="4.800" ry="6.500" fill="#%s" stroke="#%s" stroke-width="1.4" transform="rotate(%d 16 16)"/>' % [color, dark, i * 60]
+	var is_yellow := species.color.g > 0.6 and species.color.b < 0.45
+	return _draw(petals + '<circle cx="16" cy="16" r="4.200" fill="#%s"/>' % ("a5613a" if is_yellow else "e9b93c"), size)
+
+
 static func coin(size := 26) -> Texture2D:
 	return _draw('<circle cx="16" cy="16" r="12.5" fill="#dea234" stroke="#94683b" stroke-width="2.4"/><path d="M16 23c0-5-1-8-6-9 0 5 1 7 6 9zM16 23c0-6 2-10 7-12 0 7-2 10-7 12z" fill="#94683b"/>', size)
+
+
+static func lock(size := 20) -> Texture2D:
+	return _draw('<path d="M10 15v-4a6 6 0 0 1 12 0v4" stroke="#75615a" stroke-width="3.4"/><rect x="6" y="14" width="20" height="14" rx="3" fill="#75615a"/>', size)
 
 
 static func frost(size := 18) -> Texture2D:

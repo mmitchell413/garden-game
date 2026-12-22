@@ -3,7 +3,7 @@ render_mode cull_disabled;
 // Every plant in the garden. The mesh carries its own colors, and the plant's state drives
 // droop and yellowing, so a change in health never needs a new mesh.
 //
-// COLOR.a is how much a surface can yellow (leaves 1, fruit and flowers 0).
+// COLOR.a is how much a surface can yellow (leaves 1, petals 0.1, fruit 0).
 // UV.x is how far a vertex sinks when the plant droops, and UV.y how much the wind moves it.
 #include "meadow.gdshaderinc"
 #include "toon_light.gdshaderinc"
@@ -44,15 +44,18 @@ void fragment() {
 	}
 	// Leaves pass on some light from the sky, which keeps thick foliage from going dark.
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	NORMAL = normalize(mix(NORMAL, up, 0.35 * COLOR.a));
+	float glow = COLOR.a > 0.5 ? 0.35 : (COLOR.a > 0.05 ? 0.6 : 0.0);
+	NORMAL = normalize(mix(NORMAL, up, glow));
 	vec3 color = mix(COLOR.rgb, yellow * (0.55 + 0.6 * COLOR.g), yellowing * COLOR.a);
 	// Hail leaves small brown nicks, and frost a pale blue edge.
 	float speckle = value_noise(place * 34.0);
 	color = mix(color, vec3(0.52, 0.42, 0.28), bruised * smoothstep(0.70, 0.78, speckle) * 0.8 * COLOR.a);
-	float chill = max(frosted * 0.75, frost_cover * 0.5) * (0.35 + 0.65 * value_noise(place * 18.0));
+	// The plants pictured in the journal stand far below the garden, out of the weather.
+	float outdoors = step(-50.0, world_position.y);
+	float chill = max(frosted * 0.75, frost_cover * outdoors * 0.5) * (0.35 + 0.65 * value_noise(place * 18.0));
 	color = mix(color, FROST, chill * COLOR.a);
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	ALBEDO = mix(color * (1.0 + wetness * 0.08), SNOW, snow_on(world_normal.y, speckle) * 0.8);
+	ALBEDO = mix(color * (1.0 + wetness * 0.08), SNOW, snow_on(world_normal.y, speckle) * outdoors * 0.8);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

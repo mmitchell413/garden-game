@@ -2,8 +2,9 @@ class_name Hud
 extends Control
 ## The little that stays on screen while you play: date, time, friends and a few hints.
 
-signal stall_opened
-signal stall_closed
+## A card that needs the mouse.
+signal card_opened
+signal card_closed
 
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 30.0
@@ -30,8 +31,11 @@ var _sky_icon := TextureRect.new()
 var _sky_words := Label.new()
 var _calendar := CalendarCard.new()
 var _stall := StallCard.new()
+var _journal := JournalCard.new()
 var _purse := Label.new()
 var _purse_change := Label.new()
+## The sky and the purse.
+var _slips := HBoxContainer.new()
 var _coins_shown := -1
 var _purse_tween: Tween
 var _next_step := PanelContainer.new()
@@ -68,19 +72,18 @@ func _ready() -> void:
 	var slip := PanelContainer.new()
 	slip.add_theme_stylebox_override("panel", CozyTheme.slip())
 	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var slips := HBoxContainer.new()
-	slips.add_theme_constant_override("separation", 8)
-	slips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slips.position = Vector2(24.0, 86.0)
-	add_child(slips)
+	_slips.add_theme_constant_override("separation", 8)
+	_slips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_slips.position = Vector2(24.0, 86.0)
+	add_child(_slips)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	slip.add_child(row)
 	_sky_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	row.add_child(_sky_icon)
 	row.add_child(_sky_words)
-	slips.add_child(slip)
-	slips.add_child(_make_purse())
+	_slips.add_child(slip)
+	_slips.add_child(_make_purse())
 
 	_friends.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_friends.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -117,6 +120,9 @@ func _ready() -> void:
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	middle.add_child(_calendar)
 	_calendar.visible = false
+	middle.add_child(_journal)
+	_journal.closed.connect(_on_card_closed)
+	_journal.chosen.connect(func(species: Species) -> void: _belt.take_packet(species))
 	add_child(middle)
 	# To the right, so the neighbor stays in view on the left.
 	var side := MarginContainer.new()
@@ -125,7 +131,7 @@ func _ready() -> void:
 	side.add_theme_constant_override("margin_right", 28)
 	_stall.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_stall.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_stall.closed.connect(_on_stall_closed)
+	_stall.closed.connect(_on_card_closed)
 	side.add_child(_stall)
 	add_child(side)
 
@@ -170,7 +176,7 @@ func begin(gnome: Gnome) -> void:
 	_toast.modulate.a = 0.0
 	_show_calendar(false)
 	_refresh_sleepers()
-	_hints.text = "WASD  walk      Click  use tool      1 to 6 or wheel  change tool      Q  right tool for the job      B  build      C  calendar      Esc  menu and all keys"
+	_hints.text = "WASD  walk      Click  use tool      1 to 6 or wheel  change tool      Q  right tool for the job      B  build      C  calendar      J  journal      Esc  menu and all keys"
 	_hints.modulate.a = 1.0
 	var tween := create_tween()
 	tween.tween_interval(HINT_SECONDS)
@@ -232,26 +238,38 @@ func _open_stall(neighbor: String) -> void:
 	_belt.is_reading = true
 	_stall.open(neighbor)
 	_match_builder()
-	stall_opened.emit()
+	card_opened.emit()
 
 
-func is_at_stall() -> bool:
-	return _stall.visible
+func is_card_open() -> bool:
+	return _stall.visible or _journal.visible
 
 
-func focus_stall() -> void:
-	_stall.refresh()
+func focus_card() -> void:
+	if _stall.visible:
+		_stall.refresh()
 
 
-func close_stall() -> void:
+func close_cards() -> void:
 	_stall.close()
+	_journal.close()
 
 
-func _on_stall_closed() -> void:
+func open_journal() -> void:
+	if is_card_open() or is_building() or Session.is_in_bed(Session.own_id()):
+		return
+	_show_calendar(false)
+	_belt.is_reading = true
+	_journal.open(_belt.seed_species())
+	_match_builder()
+	card_opened.emit()
+
+
+func _on_card_closed() -> void:
 	if is_instance_valid(_belt):
 		_belt.is_reading = false
 		_match_builder()
-	stall_closed.emit()
+	card_closed.emit()
 
 
 func _on_told(text: String) -> void:
@@ -263,7 +281,8 @@ func _on_told(text: String) -> void:
 
 ## The tools make way for the plans.
 func _match_builder() -> void:
-	_toolbar.visible = not _builder.is_open and not _stall.visible
+	_slips.visible = not _journal.visible
+	_toolbar.visible = not _builder.is_open and not is_card_open()
 	_build_bar.visible = _builder.is_open
 	_hints.visible = _toolbar.visible
 	# From above there is grass and foliage behind the words, so they go on paper.
@@ -290,7 +309,7 @@ func is_calendar_open() -> bool:
 
 
 func toggle_calendar() -> void:
-	if is_at_stall():
+	if is_card_open():
 		return
 	_show_calendar(not _calendar.visible and not Session.is_in_bed(Session.own_id()))
 
@@ -312,7 +331,7 @@ func _refresh_friends() -> void:
 ## Eyes close at midnight and open on the new day.
 func _on_day_started(day: int, notes: Array[String]) -> void:
 	_show_notes(notes)
-	_stall.close()
+	close_cards()
 	_show_calendar(false)
 	_toolbar.refresh()
 	_morning.text = "Good morning\n%s" % GardenCalendar.label(day)
@@ -388,7 +407,7 @@ func _refresh_target() -> void:
 	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
 	_hold_bar.visible = progress > 0.0
 	_hold_bar.value = progress
-	var is_reading := _calendar.visible or _stall.visible
+	var is_reading := _calendar.visible or is_card_open()
 	_card.visible = not target.is_empty() and not is_reading
 	_next_step_words.text = GardenWords.next_step(Session.garden, Session.today())
 	_next_step.visible = _next_step_words.text != "" and not is_reading and not _builder.is_open

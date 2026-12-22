@@ -28,7 +28,7 @@ enum Mode { NONE, SOLO, HOST, GUEST }
 const MAX_PLAYERS := 4
 const DEFAULT_PORT := 24560
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 5
+const PROTOCOL := 6
 const HOST_ID := 1
 const JOIN_TIMEOUT := 8.0
 const CLOCK_SYNC_INTERVAL := 1.0
@@ -212,6 +212,7 @@ func keep_garden_at(path: String) -> bool:
 	for id in garden.plants:
 		garden.plants[id]["by"] = HOST_ID
 	clock.day = saved["day"]
+	garden.current_day = clock.day
 	clock.hour = saved["hour"]
 	weather = saved["weather"]
 	garden_replaced.emit()

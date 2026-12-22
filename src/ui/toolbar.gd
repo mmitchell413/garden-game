@@ -50,8 +50,13 @@ func refresh() -> void:
 		Garden.Tool.TROWEL:
 			var species := _belt.seed_species()
 			var left: int = Session.garden.market.seeds.get(species.id, 0)
-			_detail_title.text = "%s seeds, %s left     R  next packet" % [species.title.capitalize(), left if left else "none"]
+			_detail_title.text = "%s, %s left     R  next     J  choose" % [Species.capitalized(species.starts_name()), left if left else "none"]
 			_detail_note.text = GardenWords.seed_note(species, Session.clock.day)
+			_detail.visible = true
+		Garden.Tool.HOE:
+			var scoops := Session.garden.market.compost
+			_detail_title.text = "Compost: %s" % ("none" if scoops == 0 else "1 scoop" if scoops == 1 else "%d scoops" % scoops)
+			_detail_note.text = "Feeds tired soil. Finished plants dug in make more."
 			_detail.visible = true
 		Garden.Tool.BASKET:
 			_detail_title.text = "In the shared basket"
