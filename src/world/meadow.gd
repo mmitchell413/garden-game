@@ -143,19 +143,20 @@ func _make_tuft() -> ArrayMesh:
 	for blade in 5:
 		var angle := TAU * blade / 5.0 + 0.4 * (blade % 2)
 		var out := Vector3(cos(angle), 0.0, sin(angle))
-		var side := Vector3(-out.z, 0.0, out.x) * 0.035
-		var root := out * 0.07
-		var middle := out * 0.12 + Vector3.UP * 0.55
-		var tip := out * (0.24 + 0.05 * (blade % 3)) + Vector3.UP * (1.0 - 0.13 * (blade % 3))
+		var side := Vector3(-out.z, 0.0, out.x) * 0.028
+		var root := out * 0.048
+		var middle := out * 0.087 + Vector3.UP * (0.65 - 0.08 * (blade % 3))
+		var tip := out * (0.158 + 0.025 * (blade % 3)) + Vector3.UP * (1.0 - 0.13 * (blade % 3))
 		var corners: Array[Vector3] = [
-			root - side, root + side, middle - side * 0.8,
-			root + side, middle + side * 0.8, middle - side * 0.8,
-			middle - side * 0.8, middle + side * 0.8, tip,
+			root - side, root + side, middle - side * 0.69,
+			root + side, middle + side * 0.69, middle - side * 0.69,
+			middle - side * 0.69, middle + side * 0.69, tip,
 		]
 		for corner in corners:
 			surface.set_normal(Vector3.UP)
 			surface.set_uv(Vector2(0.0, corner.y))
 			surface.add_vertex(corner)
+	surface.index()
 	return surface.commit()
 
 

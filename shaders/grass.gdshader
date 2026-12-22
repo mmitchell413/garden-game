@@ -29,7 +29,7 @@ void vertex() {
 		push *= 1.0 - smoothstep(0.4, 1.2, abs(MODEL_MATRIX[3].y - gnomes[i].y));
 		lean += away / max(reach, 0.01) * push * 0.75;
 	}
-	VERTEX.xz += lean * bend * (0.4 + height);
+	VERTEX.xz += lean * bend * (0.18 + height);
 	VERTEX.y -= dot(lean, lean) * bend * height * 0.7;
 
 	// Shrink into the ground with distance instead of popping.
@@ -37,6 +37,8 @@ void vertex() {
 	VERTEX.y -= far * (height + 0.05);
 
 	// Snow bends the grass down and buries the shortest of it.
+	float tuft = smoothstep(0.18, 0.78, value_noise(root * 1.8));
+	VERTEX.y -= (1.0 - tuft) * 0.30 * height;
 	float buried = smoothstep(0.1, 1.0, snow_cover) * 0.6;
 	VERTEX.y -= buried * height;
 
@@ -44,12 +46,12 @@ void vertex() {
 	vec2 square = root / (built_half * 2.0) + 0.5;
 	if (square == clamp(square, 0.0, 1.0)) {
 		float there = textureLod(built, square, 0.0).r;
-		VERTEX.y -= (there > 1.5 ? 1.2 : there * 0.55) * height;
+		VERTEX.y -= (there > 1.5 ? 1.2 : there * 0.5) * height;
 	}
 
 	float lawn = INSTANCE_CUSTOM.r;
 	vec3 base = meadow_color(root, lawn);
-	blade_color = mix(base * 0.80, base * 1.16 + vec3(0.03, 0.03, 0.0), UV.y) * (0.94 + INSTANCE_CUSTOM.g * 0.12);
+	blade_color = mix(base * 0.73, base * 1.06 + vec3(0.035, 0.025, 0.0), UV.y) * (0.90 + INSTANCE_CUSTOM.g * 0.19);
 	blade_color *= 1.0 - wet_ground * 0.12;
 	blade_color = mix(blade_color, FROST, frost_cover * UV.y * 0.65);
 	blade_color = mix(blade_color, SNOW, snow_on(1.0, INSTANCE_CUSTOM.g * 0.5) * (0.45 + 0.55 * UV.y));

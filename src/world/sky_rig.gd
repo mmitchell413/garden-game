@@ -14,8 +14,8 @@ const MOMENTS: Array[Array] = [
 	[4.8, "25305f", "5a5184", "a3b0e6", 0.34, "766c9c", 0.46],
 	[6.0, "8fb4d2", "f9c6a0", "ffbe8c", 0.50, "a48fb2", 0.52],
 	[7.5, "86bbd9", "f8dfbe", "ffdcae", 0.72, "a897b8", 0.52],
-	[10.0, "79b6da", "cfe5e6", "ffedcf", 0.84, "a798b9", 0.54],
-	[14.0, "74b2d9", "d3e7e6", "fff1d6", 0.88, "a798b9", 0.54],
+	[10.0, "729dd8", "f3e2d3", "ffe7c2", 0.70, "ac9dbd", 0.58],
+	[14.0, "709cd9", "eee2dc", "ffecca", 0.74, "ac9dbd", 0.58],
 	[17.5, "82b0cf", "f6dfb6", "ffd798", 0.80, "a893b6", 0.52],
 	[19.3, "7279a8", "fbb27c", "ffa768", 0.62, "9a80a8", 0.48],
 	[20.5, "414a80", "cf7f84", "f09a84", 0.20, "7d6c9f", 0.46],
@@ -66,13 +66,13 @@ func _ready() -> void:
 	_environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	_environment.fog_enabled = true
 	_environment.fog_mode = Environment.FOG_MODE_DEPTH
-	_environment.fog_depth_begin = 24.0
-	_environment.fog_depth_end = 110.0
+	_environment.fog_depth_begin = 16.0
+	_environment.fog_depth_end = 90.0
 	_environment.fog_density = 0.55
 	_environment.fog_sky_affect = 0.0
 	_environment.glow_enabled = true
-	_environment.glow_intensity = 0.35
-	_environment.glow_bloom = 0.04
+	_environment.glow_intensity = 0.26
+	_environment.glow_bloom = 0.018
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = _environment
 	add_child(world_environment)
@@ -131,10 +131,10 @@ func show_sky(hour: float, weather: WeatherView) -> void:
 
 	_environment.ambient_light_color = Color(from[5]).lerp(Color(to[5]), t)
 	_environment.ambient_light_energy = lerpf(from[6], to[6], t) * (1.0 + veil * 0.28) + weather.glow * 0.12
-	_environment.fog_light_color = horizon.lerp(top, 0.25)
+	_environment.fog_light_color = horizon.lerp(top, 0.48)
 
-	_environment.fog_depth_begin = lerpf(24.0, 2.0, weather.haze)
-	_environment.fog_depth_end = lerpf(110.0, 48.0, weather.haze)
+	_environment.fog_depth_begin = lerpf(16.0, 2.0, weather.haze)
+	_environment.fog_depth_end = lerpf(90.0, 48.0, weather.haze)
 	_environment.fog_density = lerpf(0.55, 0.96, weather.haze)
 	_environment.fog_sky_affect = weather.haze * 0.6
 	_sky_material.set_shader_parameter("cloud_cover", lerpf(0.2, 0.95, weather.overcast))

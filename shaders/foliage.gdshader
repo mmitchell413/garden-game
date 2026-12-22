@@ -41,7 +41,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(round_normal, 0.0)).xyz);
 	float from_sky = round_normal.y * 0.5 + 0.5;
 	// UV.x is a random value for each leaf.
-	vec3 color = leaf_color * mix(0.72, 1.12, from_sky) * (0.90 + UV.x * 0.20);
+	vec3 color = leaf_color * mix(0.82, 1.02, from_sky) * (0.94 + UV.x * 0.12);
 	color = mix(color, FROST, frost_cover * 0.3 * from_sky);
 	ALBEDO = mix(color, SNOW, snow_on(round_normal.y, grain * 0.8));
 	ROUGHNESS = 1.0;

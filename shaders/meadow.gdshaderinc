@@ -11,7 +11,9 @@ global uniform float wind_strength;
 vec3 meadow_color(vec2 at, float lawn) {
 	float patches = smoothstep(0.25, 0.75, fbm(at * 0.09));
 	vec3 color = mix(meadow_dark, meadow_light, patches);
-	return mix(color, lawn_color * (0.94 + 0.12 * value_noise(at * 0.5)), lawn);
+	float patch = smoothstep(0.22, 0.78, value_noise(at * 0.68 + patches));
+	vec3 moss = lawn_color * mix(vec3(0.78, 0.78, 0.91), vec3(1.02, 0.93, 0.96), patch);
+	return mix(color * vec3(0.94, 0.90, 0.96), moss, lawn);
 }
 
 // Slow gusts rolling across the land, from -1 to 1.

@@ -44,9 +44,12 @@ void fragment() {
 	}
 	// Leaves pass on some light from the sky, which keeps thick foliage from going dark.
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	float glow = COLOR.a > 0.5 ? 0.35 : (COLOR.a > 0.05 ? 0.6 : 0.0);
+	float glow = COLOR.a > 0.5 ? 0.43 : (COLOR.a > 0.05 ? 0.6 : 0.0);
 	NORMAL = normalize(mix(NORMAL, up, glow));
 	vec3 color = mix(COLOR.rgb, yellow * (0.55 + 0.6 * COLOR.g), yellowing * COLOR.a);
+	// A small satin glint on round fruit and exposed roots.
+	float sheen = smoothstep(0.94, 0.994, dot(NORMAL, normalize(vec3(0.38, 0.47, 0.8))));
+	color += vec3(0.19, 0.14, 0.09) * sheen * (1.0 - step(0.05, COLOR.a));
 	// Hail leaves small brown nicks, and frost a pale blue edge.
 	float speckle = value_noise(place * 34.0);
 	color = mix(color, vec3(0.52, 0.42, 0.28), bruised * smoothstep(0.70, 0.78, speckle) * 0.8 * COLOR.a);

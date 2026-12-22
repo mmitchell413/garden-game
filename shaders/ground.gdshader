@@ -68,7 +68,7 @@ void fragment() {
 	float ragged = (value_noise(at * 2.6) - 0.5) * 0.7 + (value_noise(at * 7.0) - 0.5) * 0.25;
 
 	float lawn = 1.0 - smoothstep(-0.1, 0.3, distances.g + ragged * 0.3);
-	vec3 color = meadow_color(at, lawn) * 0.86;
+	vec3 color = meadow_color(at, lawn) * (0.82 + ragged * 0.14 + value_noise(at * 15.0) * 0.08);
 
 	float crags = smoothstep(0.10, 0.17, steepness + ragged * 0.09) * rockiness;
 	color = mix(color, ROCK * (0.86 + 0.26 * value_noise(at * 0.7)), crags);

@@ -45,6 +45,9 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 	var sway: float = options.get("sway", 0.4)
 	var vein: Color = options.get("vein", color.lightened(0.16))
 	var healthy: float = options.get("healthy", LEAFY)
+	# Reserve extra cross sections for broad leaves, keeping tiny petals inexpensive.
+	var broad := width >= 0.18 and healthy == LEAFY
+	var edges := [-1.0, -0.55, -0.09, 0.0, 0.09, 0.55, 1.0] if broad else [-1.0, 0.0, 1.0]
 	var steps := widths.size() - 1
 	var first := _vertices.size()
 	var at := base
@@ -59,14 +62,25 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 			normal = -normal
 		var half := width * widths[i] / 2.0
 		var sink := flop + along * along * length
-		for edge: float in [-1.0, 0.0, 1.0]:
-			var lift := absf(edge) * (cup * half + ruffle * sin(i * 2.4 + edge * 1.3 + heading * 3.0))
+		for edge: float in edges:
+			var phase := i * (1.58 if broad else 2.4) + edge * 1.3 + heading * 3.0
+			var wave := ruffle * sin(phase)
+			if broad:
+				wave *= smoothstep(0.0, 0.65, along)
+			var lift := edge * edge * (cup * half + wave)
+			var slope := edge * (0.35 + cup)
+			if broad:
+				if edge == 0.0:
+					lift += half * 0.034
+				slope = 2.0 * edge * (cup + wave / maxf(half, 0.06))
 			_vertices.append(at + side * edge * half + normal * lift)
-			_normals.append((normal - side * edge * (0.35 + cup)).normalized())
+			_normals.append((normal - side * slope).normalized())
 			var shade := vein if edge == 0.0 else color.lightened(0.07 * along)
+			if broad:
+				shade = shade.darkened(0.23 * (1.0 - along))
 			_colors.append(Color(shade, healthy))
 			_uvs.append(Vector2(sink, sway * (0.3 + along)))
-	_stitch(first, steps, 2, 3)
+	_stitch(first, steps, edges.size() - 1, edges.size())
 
 
 ## A round stem through the given points.

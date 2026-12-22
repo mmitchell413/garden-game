@@ -14,10 +14,10 @@ const FULL_SIZE: Dictionary[String, Vector2] = {
 	"tomato": Vector2(7.6, 1.5), "marigold": Vector2(1.3, 0.5),
 }
 
-const RADISH_LEAF := Color("5f8f43")
-const LETTUCE_LEAF := Color("86b548")
+const RADISH_LEAF := Color("739144")
+const LETTUCE_LEAF := Color("98b538")
 const PEA_LEAF := Color("669a52")
-const TOMATO_LEAF := Color("47773f")
+const TOMATO_LEAF := Color("587637")
 const MARIGOLD_LEAF := Color("4f7f40")
 const GREEN_FRUIT := Color("a3bb62")
 ## Fruit stays green to pale orange until it can be picked.
@@ -127,10 +127,10 @@ func _seed_leaves(at: Vector3, length: float, width: float, color: Color) -> voi
 
 func _radish(size: float, reach: float) -> void:
 	var root := 0.19 * smoothstep(0.25, 1.0, size)
-	var crown := Vector3(0.0, root * 1.25, 0.0)
+	var crown := Vector3(0.0, root * 0.91, 0.0)
 	if root > 0.02:
 		# The shoulder of the root pushes up out of the soil as it fattens.
-		_mesh.ball(Vector3(0.0, root * 0.45, 0.0), root, Palette.BRICK_RED, Vector3(1.0, 0.95, 1.0), 0.0, 0.0, Palette.CREAM, 8, 14)
+		_mesh.ball(Vector3(0.0, root * 0.06, 0.0), root, Color("c63d43"), Vector3(1.0, 0.95, 1.0), 0.0, 0.0, Color("932f48"), 10, 18)
 	if size < 0.2:
 		_mesh.stem([Vector3.ZERO, Vector3(0.0, 0.1, 0.0)], 0.014, 0.012, Color("cf8d86"))
 		_seed_leaves(Vector3(0.0, 0.1, 0.0), 0.13, 0.11, RADISH_LEAF)
@@ -139,12 +139,12 @@ func _radish(size: float, reach: float) -> void:
 	for i in count:
 		var heading := start + i * 2.4
 		var length := FULL_SIZE["radish"].x * reach * _rng.randf_range(0.85, 1.12)
-		var rise := _rng.randf_range(1.12, 1.35)
+		var rise := lerpf(0.80, 1.50, float(i) / (count - 1)) + _rng.randf_range(-0.08, 0.08)
 		var tilt := Vector3(cos(heading) * cos(rise), sin(rise), sin(heading) * cos(rise))
-		var stalk := length * 0.38
-		_mesh.stem([crown, crown + tilt * stalk], 0.03 * reach + 0.008, 0.02 * reach + 0.006, Color("b9cf8c"), stalk * 0.2)
-		_mesh.leaf(crown + tilt * stalk * 0.94, heading, rise, rise - 1.5, length * 0.78, length * 0.46,
-			[0.12, 0.42, 0.34, 0.62, 0.56, 0.92, 1.0, 0.96, 0.7, 0.1], RADISH_LEAF.lightened(_rng.randf() * 0.08),
+		var stalk := length * 0.36
+		_mesh.stem([crown, crown + tilt * stalk], 0.021 * reach + 0.006, 0.015 * reach + 0.004, Color("9eb757"), stalk * 0.2)
+		_mesh.leaf(crown + tilt * stalk * 0.94, heading, rise, rise - 1.36, length * 0.77, length * 0.50,
+			[0.10, 0.34, 0.49, 0.43, 0.71, 0.75, 0.65, 0.91, 1.0, 0.97, 0.85, 0.60, 0.08], RADISH_LEAF.lightened(_rng.randf() * 0.08),
 			{"ruffle": 0.018 * reach, "flop": stalk * 0.25})
 
 
@@ -156,13 +156,13 @@ func _lettuce(size: float, reach: float) -> void:
 		# Outer leaves lie wide, and the heart stands up.
 		var inner := float(i) / count
 		var heading := i * 2.4 + _rng.randf() * 0.3
-		var length := FULL_SIZE["lettuce"].x * reach * lerpf(0.8, 0.72, inner) * _rng.randf_range(0.92, 1.08)
-		var rise := lerpf(0.55, 1.45, inner)
+		var length := FULL_SIZE["lettuce"].x * reach * lerpf(0.83, 0.85, inner) * _rng.randf_range(0.92, 1.08)
+		var rise := lerpf(0.92, 1.56, inner)
 		var base := Vector3(cos(heading), 0.0, sin(heading)) * 0.05 * reach + Vector3(0.0, 0.02 + inner * 0.05 * reach, 0.0)
-		var color := LETTUCE_LEAF.darkened(0.12 * (1.0 - inner)).lightened(0.12 * inner)
-		_mesh.leaf(base, heading, rise, rise - lerpf(0.35, 0.8, inner), length, length * 0.86,
-			[0.24, 0.36, 0.55, 0.78, 0.94, 1.0, 0.98, 0.8, 0.45], color,
-			{"ruffle": 0.055 * reach, "cup": 0.3, "vein": color.lightened(0.3), "sway": 0.15})
+		var color := LETTUCE_LEAF.darkened(0.23 * (1.0 - inner)).lightened(0.14 * inner)
+		_mesh.leaf(base, heading, rise, lerpf(-0.13, 1.27, inner), length, length * 0.82,
+			[0.18, 0.25, 0.36, 0.48, 0.58, 0.64, 0.79, 0.74, 0.89, 0.85, 1.0, 0.92, 0.98, 0.84, 0.86, 0.62, 0.36], color,
+			{"ruffle": 0.042 * reach, "cup": 0.40, "vein": color.lightened(0.19), "sway": 0.15})
 
 
 func _pea(size: float, reach: float, fruit: float) -> void:
@@ -242,7 +242,7 @@ func _tomato(size: float, reach: float, fruit: float) -> void:
 ## A compound leaf: toothed leaflets in pairs along an arching stalk, one more at the tip,
 ## and tiny ones in between.
 func _tomato_leaf(base: Vector3, heading: float, length: float) -> void:
-	const TOOTHED: Array[float] = [0.1, 0.75, 0.62, 1.0, 0.74, 0.82, 0.5, 0.5, 0.2, 0.0]
+	const TOOTHED: Array[float] = [0.08, 0.49, 0.77, 0.54, 0.91, 1.0, 0.64, 0.86, 0.77, 0.45, 0.54, 0.29, 0.18, 0.0]
 	var out := Vector3(cos(heading), 0.0, sin(heading))
 	var points := PackedVector3Array([base])
 	const STEPS := 6
@@ -266,7 +266,11 @@ func _tomato_truss(base: Vector3, heading: float, ripe: float) -> void:
 		base + out * 0.6 - Vector3(0.0, 0.42, 0.0)])
 	_mesh.stem(line, 0.026, 0.016, TOMATO_LEAF.lightened(0.2), 0.12, 0.2, PlantMesh.LEAFY, 5)
 	for i in 4:
-		var at := line[1].lerp(line[3], i / 3.0) + Vector3(-out.z, 0.0, out.x) * (0.13 if i % 2 == 0 else -0.13)
+		var segment := 1 if i < 2 else 2
+		var joint := line[segment].lerp(line[segment + 1], [0.0, 0.62, 0.25, 1.0][i])
+		var side := Vector3(-out.z, 0.0, out.x) * (0.18 if i % 2 == 0 else -0.18)
+		var at := joint + side - Vector3.UP * 0.08
+		_mesh.stem([joint, joint + side * 0.75, at], 0.016, 0.011, TOMATO_LEAF, 0.12, 0.25, PlantMesh.LEAFY, 5)
 		if ripe < 0.25:
 			for petal in 5:
 				_mesh.leaf(at, TAU * petal / 5.0, 0.3, -0.6, 0.1, 0.05, [0.7, 1.0, 0.0], Palette.BUTTER, {"healthy": 0.0, "vein": Palette.BUTTER})
@@ -275,7 +279,7 @@ func _tomato_truss(base: Vector3, heading: float, ripe: float) -> void:
 		var own := clampf(ripe * 1.25 - i * 0.09, 0.0, 1.0)
 		var radius := lerpf(0.07, 0.19, smoothstep(0.2, 0.75, own))
 		var color := GREEN_FRUIT.lerp(Color("e0913f"), smoothstep(0.72, 0.86, own)).lerp(Palette.BRICK_RED, smoothstep(0.84, 1.0, own))
-		_mesh.ball(at - Vector3(0.0, radius, 0.0), radius, color, Vector3(1.08, 0.94, 1.08), 0.12, 0.25, color, 8, 12)
+		_mesh.ball(at - Vector3(0.0, radius, 0.0), radius, color, Vector3(1.02, 0.99, 1.02), 0.12, 0.25, color.darkened(0.18), 10, 16)
 		for sepal in 5:
 			_mesh.leaf(at - Vector3(0.0, radius * 0.1, 0.0), TAU * sepal / 5.0, 0.3, -0.7, radius * 0.95, radius * 0.4, [0.8, 1.0, 0.0],
 				TOMATO_LEAF, {"flop": 0.12, "sway": 0.25})

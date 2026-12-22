@@ -3,7 +3,7 @@ extends Node3D
 ## One bed: its sides, its soil and the slope that lets gnomes walk onto it.
 
 const SOIL_SHADER := preload("res://shaders/soil.gdshader")
-const SOIL_DETAIL := 14
+const SOIL_DETAIL := 22
 const POND_SHADER := preload("res://shaders/pond.gdshader")
 ## Seconds for wet soil to darken.
 const SOIL_EASE := 3.0
@@ -14,6 +14,7 @@ var area := Rect2i()
 var _material := ShaderMaterial.new()
 var _image: Image
 var _texture: ImageTexture
+var _roots: ImageTexture
 var _shown: Array[Color] = []
 var _squares: Array[Vector2i] = []
 
@@ -28,6 +29,26 @@ func build(kind: PieceKind, new_area: Rect2i) -> void:
 		_add_water(kind.height)
 	_add_slope(kind.height)
 	_ease_soil(INF)
+
+
+## Each occupied slot points to the same centre, even for multi-square crops.
+func refresh_roots() -> void:
+	var slots := Garden.slots_of(area)
+	var image := Image.create_empty(slots.size.x, slots.size.y, false, Image.FORMAT_RGBAF)
+	var garden := Session.garden
+	for slot in Layout.squares_in(slots):
+		var id := garden.plant_at(slot)
+		if not id:
+			continue
+		var footprint := Garden.area(garden.plants[id]["slot"], garden.species_of(id))
+		var center := Vector2(footprint.position - slots.position) + Vector2(footprint.size) * 0.5
+		center /= Garden.SLOTS_PER_SQUARE
+		image.set_pixelv(slot - slots.position, Color(center.x, center.y, 1.0))
+	if _roots == null:
+		_roots = ImageTexture.create_from_image(image)
+		_material.set_shader_parameter("roots", _roots)
+	else:
+		_roots.update(image)
 
 
 func _process(delta: float) -> void:

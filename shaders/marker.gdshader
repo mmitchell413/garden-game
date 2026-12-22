@@ -11,6 +11,8 @@ void fragment() {
 	vec2 from_edge = (0.5 - abs(UV - 0.5)) * size;
 	float edge = min(from_edge.x, from_edge.y);
 	float outline = smoothstep(0.02, 0.035, edge) * (1.0 - smoothstep(line + 0.02, line + 0.04, edge));
+	float reach = min(size.x, size.y) * 0.27;
+	float corner = 1.0 - smoothstep(reach - line, reach, max(from_edge.x, from_edge.y));
 	ALBEDO = color;
-	ALPHA = (outline * 0.8 + 0.07) * strength;
+	ALPHA = (outline * corner * 0.82 + 0.035) * strength;
 }

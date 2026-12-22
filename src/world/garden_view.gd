@@ -51,6 +51,12 @@ func refresh() -> void:
 		_remove_plant(id)
 	for id in Session.garden.plants:
 		_show_plant(id)
+	_refresh_roots()
+
+
+func _refresh_roots() -> void:
+	for id in _plots:
+		_plots[id].refresh_roots()
 
 
 ## The slot and plant that a line of sight meets first, or an empty dictionary.
@@ -162,6 +168,8 @@ func _on_garden_changed(patch: Dictionary) -> void:
 		_remove_plant(id)
 		if Session.garden.plants.has(id):
 			_show_plant(id)
+	if patch.has("plants") or patch.has("pieces"):
+		_refresh_roots()
 	if patch.has("pieces"):
 		for id in _bodies:
 			_unsettled[id] = true
