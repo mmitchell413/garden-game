@@ -1,0 +1,38 @@
+class_name GardenCalendar
+extends RefCounted
+## Turns a running day number into seasons and years.
+##
+## Day 1 is Spring 1 of Year 1. A season is 28 days, so a year is 112 days.
+## Real growth times are scaled by the same ratio (see to_game_days).
+
+enum Season { SPRING, SUMMER, AUTUMN, WINTER }
+
+const DAYS_PER_SEASON := 28
+const SEASONS_PER_YEAR := 4
+const DAYS_PER_YEAR := DAYS_PER_SEASON * SEASONS_PER_YEAR
+const REAL_DAYS_PER_YEAR := 365.0
+const SEASON_NAMES: Array[String] = ["Spring", "Summer", "Autumn", "Winter"]
+
+
+static func season_of(day: int) -> Season:
+	return (floori((day - 1) / float(DAYS_PER_SEASON)) % SEASONS_PER_YEAR) as Season
+
+
+static func day_of_season(day: int) -> int:
+	return (day - 1) % DAYS_PER_SEASON + 1
+
+
+static func year_of(day: int) -> int:
+	return floori((day - 1) / float(DAYS_PER_YEAR)) + 1
+
+
+static func label(day: int) -> String:
+	return "%s %d, Year %d" % [SEASON_NAMES[season_of(day)], day_of_season(day), year_of(day)]
+
+
+## Converts a real growth time to game days. The first real year keeps the calendar's
+## ratio, and each later year takes one season so slow plants stay reachable.
+static func to_game_days(real_days: float) -> int:
+	var first_year := minf(real_days, REAL_DAYS_PER_YEAR) / REAL_DAYS_PER_YEAR * DAYS_PER_YEAR
+	var later_years := maxf(real_days - REAL_DAYS_PER_YEAR, 0.0) / REAL_DAYS_PER_YEAR * DAYS_PER_SEASON
+	return maxi(1, roundi(first_year + later_years))

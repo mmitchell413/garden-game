@@ -1,0 +1,106 @@
+class_name Paint
+extends RefCounted
+## Makes cartoon materials and simple placeholder shapes in one line each.
+
+const TOON_SHADER := preload("res://shaders/toon.gdshader")
+
+static var _materials: Dictionary[String, ShaderMaterial] = {}
+
+
+static func toon(color: Color, glow := Color.BLACK, glow_strength := 0.0) -> ShaderMaterial:
+	var key := "%s/%s/%s" % [color.to_html(), glow.to_html(), glow_strength]
+	if not _materials.has(key):
+		var material := ShaderMaterial.new()
+		material.shader = TOON_SHADER
+		material.set_shader_parameter("color", color)
+		material.set_shader_parameter("glow", glow)
+		material.set_shader_parameter("glow_strength", glow_strength)
+		_materials[key] = material
+	return _materials[key]
+
+
+static func part(parent: Node3D, mesh: Mesh, color: Color, at := Vector3.ZERO,
+		turn := Vector3.ZERO, stretch := Vector3.ONE) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = toon(color)
+	instance.position = at
+	instance.rotation_degrees = turn
+	instance.scale = stretch
+	parent.add_child(instance)
+	return instance
+
+
+static func ball(radius: float) -> SphereMesh:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 24
+	mesh.rings = 12
+	return mesh
+
+
+## A tapered cylinder. A top of zero makes a cone.
+static func tube(bottom: float, top: float, height: float, sides := 20) -> CylinderMesh:
+	var mesh := CylinderMesh.new()
+	mesh.bottom_radius = bottom
+	mesh.top_radius = top
+	mesh.height = height
+	mesh.radial_segments = sides
+	mesh.rings = 1
+	return mesh
+
+
+static func box(size: Vector3) -> BoxMesh:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return mesh
+
+
+## A box with generously rounded corners, for stones, planks and shingles that look handmade.
+## Lower softness is squarer and 1 is an oval.
+static func rounded(size: Vector3, softness := 0.4, detail := 12) -> ArrayMesh:
+	var ball_mesh := ball(1.0)
+	ball_mesh.radial_segments = detail
+	ball_mesh.rings = detail / 2
+	var arrays := ball_mesh.get_mesh_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in vertices.size():
+		var direction := vertices[i].rotated(Vector3.UP, TAU / detail / 2.0)
+		vertices[i] = _soften(direction, softness) * size / 2.0
+		normals[i] = (_soften(direction, 2.0 - softness) / size).normalized()
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TANGENT] = null
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+static func _soften(direction: Vector3, power: float) -> Vector3:
+	return direction.sign() * Vector3(
+		pow(absf(direction.x), power), pow(absf(direction.y), power), pow(absf(direction.z), power))
+
+
+## A smooth shape made by spinning a profile. Each point is (radius, height), bottom first.
+static func lathe(profile: PackedVector2Array, sides := 28) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_smooth_group(0)
+	for i in profile.size() - 1:
+		for side in sides:
+			var a := _spin(profile[i], side, sides)
+			var b := _spin(profile[i], side + 1, sides)
+			var c := _spin(profile[i + 1], side, sides)
+			var d := _spin(profile[i + 1], side + 1, sides)
+			for corner: Vector3 in [a, b, c, b, d, c]:
+				surface.add_vertex(corner)
+	surface.generate_normals()
+	return surface.commit()
+
+
+static func _spin(point: Vector2, side: int, sides: int) -> Vector3:
+	# Wrapping keeps the seam's corners identical so it shades smoothly.
+	var angle := TAU * (side % sides) / sides
+	return Vector3(cos(angle) * point.x, point.y, sin(angle) * point.x)

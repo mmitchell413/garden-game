@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Plays the game from a list of steps and saves screenshots.
+#
+#   tools/playtest.sh OUTPUT_FOLDER "step" "step" ...
+#
+# Steps:
+#   click TEXT          press the button with this text (swatches: "Wide blue hat")
+#   buttons             list the buttons on screen
+#   type TEXT           type into the focused text box
+#   key ACTION          tap a key: jump, wave, pass_hour, pause
+#   hold ACTION SECONDS hold a key: move_forward, move_back, move_left, move_right, skip_along
+#   look RIGHT UP       turn the view by degrees with the mouse
+#   walk_to X Z         walk in a straight line; says so if something is in the way
+#   wait SECONDS        let the game run
+#   hour HOUR           jump forward to this time of day, such as 19.5
+#   shot NAME           save NAME.jpg
+#   state               print position, date, time and players
+#
+# Example:
+#   tools/playtest.sh /tmp/shots "click Garden alone" "walk_to 0 -11" "shot gate" "state"
+#
+# Needs Godot 4.8 as "godot" (or set GODOT). Without a screen it also needs Xvfb.
+# Set SIZE to try another window size, such as SIZE=1280x720.
+set -euo pipefail
+if [ $# -lt 2 ]; then
+	sed -n '2,/^set /p' "$0" | sed '$d; s/^# \{0,1\}//'
+	exit 1
+fi
+FOLDER="$(mkdir -p "$1" && cd "$1" && pwd)"
+shift
+cd "$(dirname "$0")/.."
+SIZE="${SIZE:-1280x720}"
+
+if [ -z "${DISPLAY:-}" ]; then
+	exec {display_fd}<> <(:)
+	Xvfb -displayfd "$display_fd" -screen 0 "${SIZE}x24" > /dev/null 2>&1 &
+	trap 'kill %1 2> /dev/null' EXIT
+	read -r -u "$display_fd" number
+	export DISPLAY=":$number"
+fi
+# A fresh checkout has to be imported once.
+[ -d .godot/imported ] || "${GODOT:-godot}" --headless --path . --import > /dev/null 2>&1
+# Keep the reviewer's settings apart from the player's own.
+export XDG_DATA_HOME="$FOLDER/user-data"
+"${GODOT:-godot}" --path . --resolution "$SIZE" --fixed-fps 60 --audio-driver Dummy \
+	res://tools/playtest.tscn -- "out=$FOLDER" "$@" 2>&1 |
+	grep -vE "^$|^Godot Engine|^OpenGL API|V-Sync|set_use_vsync|ObjectDB|at: cleanup" || true
