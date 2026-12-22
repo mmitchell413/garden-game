@@ -6,13 +6,12 @@ extends PanelContainer
 const LAST_DAY := 3
 const NEAR_BED := 4.5
 const WIDTH := 400.0
-const DAMP := 0.45
 const STEPS: Array[Array] = [
-	["Find your garden bed", "Walk with {walk} and look around with {the_look}. The bed is through the gate."],
+	["Find your garden bed", "Walk with {the_walk} and look around with {the_look}. The bed is through the gate."],
 	["Dig the soil", "Look down at the bed and {press_use} with the shovel."],
 	["Rake it smooth", "Take the hoe with {right_tool}, which always finds the right tool. Then rake what you dug."],
 	["Plant some seeds", "{right_tool} again for the trowel. Radishes are quick, and don't mind cold nights."],
-	["Water them", "Take the watering can and give the seeds a drink."],
+	["Water them", "Look at the seeds and take the watering can with {right_tool}. Then give them a drink."],
 	["Sleep until morning", "Plants grow overnight. Go to the round cottage door and press {interact}."],
 ]
 
@@ -38,6 +37,12 @@ func _ready() -> void:
 	_hint.add_theme_font_size_override("font_size", 18)
 	column.add_child(_hint)
 	Controls.changed.connect(func() -> void: _shown = -1)
+
+
+## For another garden, or another try at this one.
+func start_over() -> void:
+	_shown = -1
+	is_done = false
 
 
 ## Moves on to the first step that is not done yet.
@@ -67,7 +72,7 @@ static func step_of(garden: Garden, day: int, at: Vector3) -> int:
 		return STEPS.size()
 	if not garden.plants.is_empty():
 		for id in garden.plants:
-			if day > 1 or garden.soil_under(id, "moisture") >= DAMP:
+			if day > 1 or garden.soil_under(id, "moisture") >= Garden.SEED_DAMP:
 				return STEPS.size() if day > 1 else 5
 		return 4
 	var grounds := garden.soil.values().map(func(square: Dictionary) -> int: return square["ground"])

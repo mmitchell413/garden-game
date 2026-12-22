@@ -23,6 +23,7 @@ func _ready() -> void:
 	_test_controller()
 	_test_no_mark_is_left()
 	_test_guide()
+	_test_door()
 	_test_opening_to_friends()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -128,6 +129,7 @@ func _test_changing_keys() -> void:
 	Controls.reset_keys()
 	_equal([Controls.key_name("build"), Controls.key_name("journal")], ["B", "J"], "the usual keys")
 	press.physical_keycode = KEY_UP
+	_check(not Controls.rebind("wave", press), "the arrow keys cannot be given away")
 	_check(press.is_action_pressed("move_forward"), "the arrow keys still walk")
 
 
@@ -136,10 +138,16 @@ func _test_controller() -> void:
 	_equal(Controls.names_for("Nintendo Switch Pro Controller")[JOY_BUTTON_A], "B", "Nintendo names")
 	_equal(Controls.names_for("Xbox Series Controller")[JOY_BUTTON_A], "A", "Xbox names")
 	Controls.is_pad = true
-	_equal(Controls.fill("{walk}, {hold}, {interact}, {build}, {calendar}"), "Left stick, Hold RT, X, D-pad up, View", "names on a controller")
+	_equal(Controls.fill("{walk}, {hold}, {interact}, {build}, {calendar}"), "Left stick, Hold RT, X, D-pad up, View button", "names on a controller")
 	for action: String in Controls.CHANGEABLE:
 		_check(Controls.name_of(action) != "?", "%s has a button" % action)
 	Controls.is_pad = false
+	var press := InputEventJoypadButton.new()
+	press.pressed = true
+	press.button_index = JOY_BUTTON_A
+	_check(press.is_action_pressed("ui_accept"), "A presses a menu button")
+	press.button_index = JOY_BUTTON_B
+	_check(press.is_action_pressed("ui_cancel"), "B closes a page")
 
 
 ## Every key named in the game's text is one that exists.
@@ -180,3 +188,19 @@ func _test_opening_to_friends() -> void:
 	_equal([Session.mode, Session.clock.hour, Session.roster.size()], [Session.Mode.HOST, hour, 1], "and stays as it was")
 	Session.leave()
 	_equal(Session.door_key, 0, "a closed garden has no code")
+
+
+func _test_door() -> void:
+	_equal(Session._why_not_enter(Session.PROTOCOL, 0, true), "", "friends at home need no code")
+	_check(Session._why_not_enter(Session.PROTOCOL - 1, 0, true) != "", "another version stays out")
+	_check(Session._why_not_enter(Session.PROTOCOL, 0, false) != "", "nobody comes in from the internet uninvited")
+	Session.door_key = 77
+	_equal(Session._why_not_enter(Session.PROTOCOL, 77, false), "", "the right code opens the door")
+	for i in Session.WRONG_CODES:
+		_check(Session._why_not_enter(Session.PROTOCOL, i, false) != "", "a wrong code does not")
+	_check(Session._why_not_enter(Session.PROTOCOL, 77, false) != "", "after many wrong codes the door stays shut for a while")
+	_equal(Session._why_not_enter(Session.PROTOCOL, 0, true), "", "but not for friends at home")
+	Session._shut_until = 0
+	Session.door_key = Session.OPEN_DOOR
+	_equal(Session._why_not_enter(Session.PROTOCOL, 0, false), "", "a door opened by hand needs no code")
+	Session.leave()

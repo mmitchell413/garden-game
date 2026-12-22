@@ -19,7 +19,7 @@ var key := 0
 
 
 static func new_key() -> int:
-	return Crypto.new().generate_random_bytes(4).decode_u32(0) % (1 << KEY_BITS - 1) + 1
+	return Crypto.new().generate_random_bytes(4).decode_u32(0) % ((1 << KEY_BITS) - 1) + 1
 
 
 static func write(address_now: String, port_now: int, key_now: int) -> String:

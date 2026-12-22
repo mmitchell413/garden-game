@@ -18,6 +18,8 @@ const STAGE_NAMES: Array[String] = [
 ]
 
 const START_MOISTURE := 0.3
+## Seeds need steady damp soil to wake up.
+const SEED_DAMP := 0.45
 const START_NUTRIENTS := 0.8
 const ONE_POUR := 0.6
 const FULL_MOISTURE := 0.95
@@ -512,6 +514,8 @@ func _suggest(slot: Vector2i, id: int, today: DayWeather) -> Dictionary:
 		return _refuse("Water", Tool.CAN)
 	if is_dry:
 		return _refuse("")
+	if stage_of(id) == Stage.SEED and soil_under(id, "moisture") < SEED_DAMP and (today == null or rain_to_come(today) <= 0.0):
+		return _refuse("Water the seeds", Tool.CAN)
 	if wants_pruning(id):
 		return _refuse("Prune the %s" % species.title, Tool.SHEARS)
 	if market.compost > 0 and species.nutrients > 0.0 and soil_under(id, "nutrients") < FULL_NUTRIENTS:

@@ -232,7 +232,8 @@ func _hear_building(patch: Dictionary) -> void:
 		if Session.garden.layout.pieces.has(id):
 			Sounds.play_at("knock", MapData.area_middle(Session.garden.layout.area_of(id)))
 			return
-		Sounds.play("pull", -4.0)
+		if own_gnome() and own_gnome().builder.is_open:
+			Sounds.play("pull", -4.0)
 		return
 
 

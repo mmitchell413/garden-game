@@ -71,6 +71,12 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if _asking != "":
+		var click := event as InputEventMouseButton
+		var under := get_viewport().gui_get_hovered_control()
+		if click and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and under is BaseButton and under != _key_buttons[_asking]:
+			# On the way to another button, so the question is dropped.
+			_stop_asking()
+			return
 		if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
 			get_viewport().set_input_as_handled()
 			if event.is_pressed() and not event.is_echo():
@@ -102,7 +108,7 @@ func _make_view() -> Control:
 	_add_slider(page, "Field of view", "field_of_view", 55.0, 100.0)
 	_add_slider(page, "Grass", "grass_density", 0.1, 1.0)
 	_add_switch(page, "Lighter drawing, for older computers", "light_detail")
-	page.add_child(CozyTheme.note("If the garden feels slow, try this first and then less grass."))
+	page.add_child(CozyTheme.note("If the garden feels slow, try this first and then less grass. Small windows always use large text."))
 	_add_switch(page, "Fill the whole screen", "full_screen")
 	_add_switch(page, "Words on paper, easier to read", "words_on_paper")
 	return page
@@ -164,7 +170,8 @@ func _name_keys() -> void:
 		var button := _key_buttons[action]
 		button.set_pressed_no_signal(action == _asking)
 		button.text = "Press a key" if action == _asking else Controls.key_name(action)
-	_key_note.text = "Esc keeps the old key." if _asking != "" else "Choose a key to change it."
+	_key_note.text = ("Press it on the keyboard, or any button here to keep the old one." if Controls.is_pad else "Esc keeps the old key.") if _asking != "" \
+		else "Choose a key of the keyboard to change it."
 
 
 func _ask_for_key(action: String) -> void:
@@ -185,7 +192,7 @@ func _take_key(event: InputEvent) -> void:
 	if Controls.rebind(action, event):
 		_stop_asking()
 	else:
-		_key_note.text = "That one is taken by the tools. Try another."
+		_key_note.text = "That one always does something else. Try another."
 
 
 func _add_slider(page: Control, text: String, setting: String, low: float, high: float) -> void:

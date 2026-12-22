@@ -24,6 +24,8 @@ var _friends := VBoxContainer.new()
 var _friends_note := CozyTheme.note()
 var _open_button := CozyTheme.button("Open the garden to friends", _on_open_pressed)
 var _invite_button := CozyTheme.button("", _on_invite_pressed)
+var _by_hand_button := CozyTheme.button("I forwarded the port myself", func() -> void: Session.doorway.open_by_hand())
+var _guests := VBoxContainer.new()
 var _code_row := HBoxContainer.new()
 var _code := CozyTheme.heading("", 32)
 var _copy_button := CozyTheme.button("Copy", _on_copy_pressed)
@@ -66,6 +68,7 @@ func _ready() -> void:
 	column.add_child(_keys)
 	column.add_child(_leave_button)
 	Session.doorway.changed.connect(_refresh_friends)
+	Session.roster_changed.connect(_refresh_friends)
 	Controls.changed.connect(_list_keys)
 	visible = false
 
@@ -80,6 +83,9 @@ func _make_friends() -> Control:
 	_code_row.add_child(_copy_button)
 	_friends.add_child(_code_row)
 	_friends.add_child(_invite_button)
+	_friends.add_child(_by_hand_button)
+	_guests.add_theme_constant_override("separation", 6)
+	_friends.add_child(_guests)
 	_add_switch("Friends may build with your coins", "guests_may_build", _build_switch)
 	_add_switch("Friends may buy and sell", "guests_may_trade", _trade_switch)
 	return _friends
@@ -104,7 +110,7 @@ func open() -> void:
 
 
 func _refresh_friends() -> void:
-	if not visible:
+	if not visible or not is_inside_tree():
 		return
 	get_tree().paused = Session.mode == Session.Mode.SOLO
 	_open_button.visible = Session.mode == Session.Mode.SOLO
@@ -115,7 +121,11 @@ func _refresh_friends() -> void:
 	var at_home := "At home, friends can visit at %s." % " or ".join(addresses) if not addresses.is_empty() \
 		else "Connect to your home network so friends can visit."
 	var doorway := Session.doorway
-	_code_row.visible = doorway.state == Doorway.State.OPEN
+	_code_row.visible = doorway.state == Doorway.State.OPEN and doorway.code != ""
+	_by_hand_button.visible = doorway.state == Doorway.State.FAILED and doorway.can_open_by_hand
+	# The settings list them too, and friends need the room here.
+	_keys.visible = not _friends.visible
+	_list_guests()
 	_code.text = doorway.code
 	_copy_button.text = "Copy"
 	_invite_button.disabled = doorway.state == Doorway.State.ASKING
@@ -127,11 +137,32 @@ func _refresh_friends() -> void:
 			_friends_note.text = at_home
 			_invite_button.text = "Asking your router..."
 		Doorway.State.OPEN:
-			_friends_note.text = "%s\nAnywhere else, they type this code. Share it only with friends: it leads to your home's internet address, and works until you close the garden." % at_home
+			_friends_note.text = "%s\nAnywhere else, they type this code. Share it only with friends: it leads to your home's internet address, and works until you close the garden." % at_home if doorway.code != "" \
+				else "%s\nAnywhere else, they type your internet address. So can anyone who finds it, so stop inviting once your friends are here." % at_home
 			_invite_button.text = "Stop inviting"
 		Doorway.State.FAILED:
 			_friends_note.text = "%s\n%s" % [at_home, doorway.trouble]
 			_invite_button.text = "Try again"
+
+
+## Everyone who is visiting, each with a way to say goodbye.
+func _list_guests() -> void:
+	for old in _guests.get_children():
+		_guests.remove_child(old)
+		old.queue_free()
+	if Session.mode != Session.Mode.HOST:
+		return
+	for id in Session.roster:
+		if id == Session.HOST_ID:
+			continue
+		var row := HBoxContainer.new()
+		var title := Label.new()
+		title.text = Session.roster[id]["name"]
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(title)
+		var goodbye := CozyTheme.button("Send home", Session.send_home.bind(id))
+		row.add_child(goodbye)
+		_guests.add_child(row)
 
 
 func _on_settings_pressed() -> void:

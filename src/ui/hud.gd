@@ -9,6 +9,8 @@ signal card_closed
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 30.0
 const HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool for the job      {build}  build      {calendar}  calendar      {journal}  journal      {pause}  menu and all keys"
+## Names of buttons are longer, so fewer fit.
+const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {pause}  all buttons"
 ## How long the eyes stay closed and open again on a new day.
 const MORNING_SECONDS := 3.6
 const NOTES_SECONDS := 25.0
@@ -107,7 +109,8 @@ func _ready() -> void:
 	add_child(left)
 	_add_garden_parts()
 
-	_hints.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_hints.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_hints.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hints.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_hints.offset_bottom = -8.0
 	_hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -196,13 +199,17 @@ func begin(gnome: Gnome) -> void:
 	_refresh_trip()
 	_set_closed(0.0)
 	_coins_shown = -1
+	_kinds_shown = Session.garden.market.harvested.size()
+	_picked_shown = Session.garden.market.total_harvest()
+	_last_cheer = 0
+	_guide.start_over()
 	_builder.toggled.connect(_match_builder)
 	_match_words()
 	_notes.text = ""
 	_toast.modulate.a = 0.0
 	_show_calendar(false)
 	_refresh_sleepers()
-	_hints.text = Controls.fill(HINTS)
+	_hints.text = Controls.fill(PAD_HINTS if Controls.is_pad else HINTS)
 	_hints.modulate.a = 1.0
 	var tween := create_tween()
 	tween.tween_interval(HINT_SECONDS)
@@ -219,13 +226,16 @@ func _match_words() -> void:
 		else:
 			words.remove_theme_stylebox_override("normal")
 			CozyTheme.float_text(words, 26 if words == _toast else 18)
+	_hints.reset_size()
+	_toolbar.offset_bottom = -58.0 if Settings.words_on_paper else -40.0
 	_friends.visible = _friends.text != ""
 	if is_instance_valid(_builder):
 		_match_builder()
 
 
 func _rename_keys() -> void:
-	_hints.text = Controls.fill(HINTS)
+	_hints.text = Controls.fill(PAD_HINTS if Controls.is_pad else HINTS)
+	_hints.reset_size()
 	_toolbar.refresh()
 	_refresh_trip()
 	_refresh_sleepers()
@@ -435,6 +445,8 @@ func _on_day_started(day: int, notes: Array[String]) -> void:
 	_show_calendar(false)
 	_toolbar.refresh()
 	Sounds.play("cue_night", -4.0)
+	if is_instance_valid(_belt) and _belt.is_at_door and not _bedtime.visible:
+		Sounds.play("door", -3.0)
 	if notes.any(func(note: String) -> bool: return note.begins_with("New sprouts")):
 		get_tree().create_timer(MORNING_SECONDS * 0.6).timeout.connect(Sounds.play.bind("cue_sprout", -5.0))
 	_open_eyes("Good morning\n%s" % GardenCalendar.label(day))

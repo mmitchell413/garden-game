@@ -7,6 +7,8 @@ const LEAST_GAP := 110.0
 const MOST_GAP := 220.0
 ## The first tune waits a moment, so the garden is heard first.
 const FIRST_GAP := 12.0
+## Moods that put an end to any other tune.
+const ABRUPT: Array[String] = ["title", "night"]
 const HUSHED := -40.0
 
 ## The tune that suits the moment. It starts at the next chance.
@@ -34,6 +36,9 @@ func suit(new_mood: String) -> void:
 		return
 	_wait = 0.5 if new_mood == "title" else FIRST_GAP
 	if _playing == "" or _playing == new_mood:
+		return
+	if not (new_mood in ABRUPT or _playing in ABRUPT):
+		# A walk past the market does not cut a tune short.
 		return
 	_playing = ""
 	if _fade:

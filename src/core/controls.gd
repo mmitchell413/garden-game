@@ -52,12 +52,12 @@ const SHARED_NAMES := {
 const XBOX_NAMES := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_LEFT_SHOULDER: "LB",
 	JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_LEFT_STICK: "Left stick press", JOY_BUTTON_RIGHT_STICK: "Right stick press",
-	JOY_BUTTON_BACK: "View", JOY_BUTTON_START: "Menu", "left": "LT", "right": "RT",
+	JOY_BUTTON_BACK: "View button", JOY_BUTTON_START: "Menu button", "left": "LT", "right": "RT",
 }
 const PLAYSTATION_NAMES := {
 	JOY_BUTTON_A: "Cross", JOY_BUTTON_B: "Circle", JOY_BUTTON_X: "Square", JOY_BUTTON_Y: "Triangle", JOY_BUTTON_LEFT_SHOULDER: "L1",
 	JOY_BUTTON_RIGHT_SHOULDER: "R1", JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
-	JOY_BUTTON_BACK: "Create", JOY_BUTTON_START: "Options", "left": "L2", "right": "R2",
+	JOY_BUTTON_BACK: "Create button", JOY_BUTTON_START: "Options button", "left": "L2", "right": "R2",
 }
 ## Nintendo has the same places with other letters.
 const NINTENDO_NAMES := {
@@ -70,6 +70,7 @@ const NINTENDO_NAMES := {
 var is_pad := false
 
 var _pad_names := XBOX_NAMES
+var _triggers_down: Dictionary[int, bool] = {}
 ## Action -> the keyboard and mouse events it came with.
 var _first_events: Dictionary[String, Array] = {}
 
@@ -90,6 +91,12 @@ func _ready() -> void:
 		motion.device = -1
 		_add(action, motion)
 		InputMap.action_set_deadzone(action, STICK_REST if action in STICKS else AXIS_PRESS)
+	# Godot only gives these keys of the keyboard.
+	for action: String in ["ui_accept", "ui_cancel"]:
+		var button := InputEventJoypadButton.new()
+		button.button_index = JOY_BUTTON_A if action == "ui_accept" else JOY_BUTTON_B
+		button.device = -1
+		_add(action, button)
 	_apply_keys()
 
 
@@ -100,6 +107,12 @@ func _add(action: String, event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		# One squeeze sends many movements. Only the first and last mean something.
+		var is_down: bool = event.axis_value > AXIS_PRESS
+		if is_down == _triggers_down.get(event.axis, false):
+			get_viewport().set_input_as_handled()
+		_triggers_down[event.axis] = is_down
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > STICK_NOISE):
 		_pick_up(true, event.device)
 		if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
@@ -163,6 +176,7 @@ func fill(text: String) -> String:
 		return text
 	text = text.replace("{walk}", walk_name())
 	text = text.replace("{look}", "Right stick" if is_pad else "Mouse")
+	text = text.replace("{the_walk}", "the left stick" if is_pad else walk_name())
 	text = text.replace("{the_look}", "the right stick" if is_pad else "the mouse")
 	var use := name_of("use_tool")
 	text = text.replace("{press_use}", use.to_lower() if use.ends_with("lick") else "press %s" % use)
@@ -220,7 +234,7 @@ static func event_name(event: InputEvent) -> String:
 ## Returns false for keys that cannot be used.
 func rebind(action: String, event: InputEvent) -> bool:
 	var code := _code_of(event)
-	if code == 0:
+	if code == 0 or _is_second_key(code):
 		return false
 	var old := _code_of(_own_event(action))
 	for other: String in CHANGEABLE:
@@ -229,6 +243,15 @@ func rebind(action: String, event: InputEvent) -> bool:
 	Settings.keys[action] = code
 	_apply_keys()
 	return true
+
+
+## The arrow keys always walk as well.
+func _is_second_key(code: int) -> bool:
+	for action in _first_events:
+		for event: InputEvent in _first_events[action].slice(1):
+			if _code_of(event) == code:
+				return true
+	return false
 
 
 func reset_keys() -> void:

@@ -44,8 +44,9 @@ static func create() -> Theme:
 	theme.set_stylebox("slider", "HSlider", _bar(PAPER_EDGE))
 	theme.set_stylebox("grabber_area", "HSlider", _bar(LEAF_BRIGHT))
 	theme.set_stylebox("grabber_area_highlight", "HSlider", _bar(LEAF_BRIGHT))
-	for state: String in ["grabber", "grabber_highlight", "grabber_disabled"]:
+	for state: String in ["grabber", "grabber_disabled"]:
 		theme.set_icon(state, "HSlider", _disc(24, LEAF))
+	theme.set_icon("grabber_highlight", "HSlider", _disc(32, LEAF, Palette.MUSTARD))
 	theme.set_stylebox("background", "ProgressBar", _bar(PAPER_EDGE))
 	theme.set_stylebox("fill", "ProgressBar", _bar(LEAF_BRIGHT))
 	return theme
@@ -132,9 +133,9 @@ static func _bar(fill: Color) -> StyleBoxFlat:
 	return bar
 
 
-static func _disc(size: int, fill: Color) -> Texture2D:
+static func _disc(size: int, fill: Color, ring := PAPER) -> Texture2D:
 	return svg('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#%s" stroke="#%s" stroke-width="3"/></svg>'
-		% [size, size, fill.to_html(false), PAPER.to_html(false)])
+		% [size, size, fill.to_html(false), ring.to_html(false)])
 
 
 ## A slider switch with a tick when on, so it does not rely on color.

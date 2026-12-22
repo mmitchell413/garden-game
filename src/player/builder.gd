@@ -38,6 +38,7 @@ var _clearing: PieceKind
 var _has_taken := false
 ## The piece a single press began to take back, when holding is switched off.
 var _tapped := 0
+var _waits_for_release := false
 var _is_tipping := false
 
 
@@ -192,6 +193,14 @@ func _process(delta: float) -> void:
 
 
 func _hold_to_take_back(delta: float) -> void:
+	if _belt.is_reading:
+		# The same button closes a page, so wait until it is let go.
+		_tapped = 0
+		_waits_for_release = true
+	if _waits_for_release:
+		_waits_for_release = _belt.is_reading or Input.is_action_pressed("take_back")
+		hold_progress = 0.0
+		return
 	if Settings.tap_to_hold and Input.is_action_just_pressed("take_back"):
 		_tapped = piece
 	elif _tapped != piece:
@@ -299,7 +308,7 @@ func prompt_text() -> String:
 		if _reason != "":
 			return _reason
 		var is_largest := kind().placing == PieceKind.Placing.AREA and _is_past_limit()
-		return "Let go to build   %d × %d%s, %s" % [_area.size.x, _area.size.y, ", the largest bed" if is_largest else "",
+		return "%s   %d × %d%s, %s" % ["{use_tool} again to build" if Settings.tap_to_hold else "Let go to build", _area.size.x, _area.size.y, ", the largest bed" if is_largest else "",
 			_price_text(_drag_from)]
 	var lines: Array[String] = []
 	if _reason == "" and Session.garden.rebuilt_bed(kind(), _square, _square):

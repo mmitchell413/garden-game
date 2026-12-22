@@ -9,6 +9,8 @@ signal join_canceled
 signal start_over_chosen
 
 const MODEL_SPIN := 0.5
+## The height that has room for everything.
+const FULL_HEIGHT := 880.0
 
 var _name_edit := LineEdit.new()
 var _address_edit := LineEdit.new()
@@ -24,6 +26,8 @@ var _is_busy := false
 var _model := GnomeModel.new()
 var _settings := SettingsCard.new()
 var _panel: Control
+var _title: Label
+var _portrait: Control
 
 
 func _ready() -> void:
@@ -34,6 +38,7 @@ func _ready() -> void:
 	CozyTheme.float_text(title, 76)
 	title.add_theme_constant_override("outline_size", 18)
 	title.position = Vector2(64.0, 40.0)
+	_title = title
 	add_child(title)
 
 	var panel := PanelContainer.new()
@@ -44,7 +49,8 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 12)
 	panel.add_child(column)
 
-	column.add_child(_make_portrait())
+	_portrait = _make_portrait()
+	column.add_child(_portrait)
 	_name_edit.text = Settings.gnome_name
 	_name_edit.max_length = GnomeProfile.MAX_NAME_LENGTH
 	_name_edit.placeholder_text = "Your gnome's name"
@@ -93,6 +99,15 @@ func _open_settings() -> void:
 func _process(delta: float) -> void:
 	_model.rotation.y += delta * MODEL_SPIN
 	_model.animate(delta, 0.0, 0.0)
+	_fit()
+
+
+## A short window leaves out the portrait, and the title makes room beside the panel.
+func _fit() -> void:
+	_portrait.visible = size.y >= FULL_HEIGHT
+	_panel.reset_size()
+	_panel.position.y = clampf(size.y - _panel.size.y - 12.0, 8.0, 160.0)
+	_title.position.x = 64.0 if _panel.position.y > 130.0 else 540.0
 
 
 func show_status(text := "", busy := false) -> void:
