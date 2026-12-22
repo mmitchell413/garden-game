@@ -6,6 +6,7 @@
 		"water": "medium", "nutrients": 0.003, "size": 1,
 		"harvest_tool": "basket", "harvest_verb": "Pull", "flowers": false,
 		"taste": "crisp and peppery", "past": "It has turned a little woody, but still makes good soup.",
+		"price": 10, "packet_seeds": 10, "packet_price": 20, "unlock_after": 0,
 		"color": "c8473a"
 	},
 	"lettuce": {
@@ -15,6 +16,7 @@
 		"water": "high", "nutrients": 0.004, "size": 1,
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": false,
 		"taste": "cool and tender", "past": "It is bolting, so the leaves are a little bitter now.",
+		"price": 14, "packet_seeds": 8, "packet_price": 30, "unlock_after": 0,
 		"color": "9cc257"
 	},
 	"pea": {
@@ -24,6 +26,7 @@
 		"water": "medium", "nutrients": -0.006, "size": 1,
 		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true, "supports": ["trellis"],
 		"taste": "sweet as anything", "past": "The pods are getting starchy. Picking them brings new ones.",
+		"price": 3, "packet_seeds": 8, "packet_price": 40, "unlock_after": 0,
 		"color": "86ad4b"
 	},
 	"tomato": {
@@ -33,6 +36,7 @@
 		"water": "high", "nutrients": 0.013, "size": 4,
 		"harvest_tool": "basket", "harvest_verb": "Pick", "flowers": true, "supports": ["stake", "cage"],
 		"taste": "warm from the sun", "past": "The fruit is very soft now, and perfect for sauce.",
+		"price": 22, "packet_seeds": 2, "packet_price": 50, "unlock_after": 16,
 		"color": "d1452f"
 	},
 	"marigold": {
@@ -42,6 +46,7 @@
 		"water": "medium", "nutrients": 0.003, "size": 1,
 		"harvest_tool": "shears", "harvest_verb": "Cut", "flowers": true,
 		"taste": "bright as buttons", "past": "The blooms are fading. Cutting them brings new ones.",
+		"price": 3, "packet_seeds": 8, "packet_price": 50, "unlock_after": 8,
 		"color": "eda233"
 	}
 }

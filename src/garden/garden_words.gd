@@ -6,6 +6,8 @@ extends RefCounted
 const DRYING_MOISTURE := 0.5
 ## From this hour the night ahead matters more than the day.
 const EVENING := 18.0
+## Enough for a small bed.
+const BUILD_TIP_COINS := 60
 const TIRED_SOIL := "Tired soil. Peas, old plants dug in, or a rest will feed it."
 const GROUND_NAMES: Array[String] = ["Rough ground", "Dug over", "Ready to plant"]
 
@@ -201,6 +203,12 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 		notes.append("Nipped by frost: %s. They will recover." % _list(report["nipped"]))
 	if not report["ended"].is_empty():
 		notes.append("A hard frost ended the season for: %s." % _list(report["ended"]))
+	if report["rescued"]:
+		notes.append("%s left a packet of radish seeds at your door." % Neighbor.with_trade(Neighbor.Trade.SEEDS).title)
+	for species_id: String in report["in_stock"]:
+		notes.append("%s has %s seeds in stock now." % [Neighbor.with_trade(Neighbor.Trade.SEEDS).title, Species.find(species_id).title])
+	for neighbor_id: String in report["asking"]:
+		notes.append("%s has a small favor to ask, at the market." % Neighbor.find(neighbor_id).title)
 	if today.is_wet():
 		if today.rainfall() >= DayWeather.RAINFALL[DayWeather.Kind.RAIN]:
 			notes.append("%s today will water the beds for you." % today.name_text())
@@ -232,6 +240,33 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 	if not in_wind.is_empty():
 		notes.append("Windy today. Would like a support: %s." % _list(in_wind))
 	return notes
+
+
+## What the weather-watcher sees coming in the week ahead.
+static func outlook(weather: Weather, day: int) -> String:
+	for ahead in range(1, Market.FORECAST_DAYS + 1):
+		var coming := weather.on(day + ahead)
+		var when := "tomorrow" if ahead == 1 else "in %d days" % ahead
+		match coming.kind:
+			DayWeather.Kind.HAIL:
+				return "I feel hail %s. Netting over a bed keeps leaves whole." % when
+			DayWeather.Kind.STORM:
+				return "A storm %s, I'd say. Tall plants will want something to lean on." % when
+			DayWeather.Kind.HEAT:
+				return "Great heat %s. Water well, and think about shade cloth." % when
+			DayWeather.Kind.SNOW:
+				return "Snow %s. I can smell it." % when
+		if coming.has_frost() and not weather.on(day).has_frost():
+			return "Frost comes back %s. Frost cloth would see most things through." % when
+	return "Nothing but ordinary sky for a week. Enjoy it."
+
+
+static func quality_word(quality: float) -> String:
+	if quality >= 0.85:
+		return "beautifully grown"
+	if quality >= 0.55:
+		return "well grown"
+	return "small but sound"
 
 
 static func _list(tally: Dictionary) -> String:
@@ -283,8 +318,14 @@ static func next_step(garden: Garden, today: DayWeather) -> String:
 		return "Press B to build a garden bed."
 	var is_first_bed_alone := garden.layout.pieces.size() == 1
 	const BUILD_TIP := "Want more room? Press B to build beds and paths."
-	if not garden.stores.is_empty():
-		return BUILD_TIP if is_first_bed_alone else ""
+	var market := garden.market
+	if not market.harvested.is_empty():
+		if market.earned == 0:
+			return "Take your basket to the market, along the path beyond the far gate." if not garden.stores.is_empty() \
+				else "The market has opened, along the path beyond the far gate."
+		if garden.plants.is_empty() and not market.seeds.values().any(func(left: int) -> bool: return left > 0):
+			return "Out of seeds? %s sells them at the market." % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
+		return BUILD_TIP if is_first_bed_alone and market.coins >= BUILD_TIP_COINS else ""
 	if garden.plants.is_empty():
 		var grounds := garden.soil.values().map(func(square: Dictionary) -> int: return square["ground"])
 		if grounds.has(Garden.Ground.TILLED):
@@ -299,6 +340,6 @@ static func next_step(garden: Garden, today: DayWeather) -> String:
 		var is_growing: bool = garden.stage_of(id) != Garden.Stage.SPENT and garden.needs(id, today)["warmth"] >= Garden.RESTING_WARMTH
 		if is_growing and garden.soil_under(id, "moisture") + garden.rain_to_come(today) < DRYING_MOISTURE:
 			return "Give your plants a drink with the watering can."
-	if today.day > 1 and is_first_bed_alone:
-		return BUILD_TIP
+	if today.day >= 2 and market.coins == Market.START_COINS:
+		return "While these grow, %s sells seeds at the market, along the path beyond the far gate." % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
 	return "Plants grow overnight. Sleep at the cottage door whenever you like."

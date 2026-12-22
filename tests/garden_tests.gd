@@ -30,6 +30,12 @@ func _ready() -> void:
 	_test_beds_and_covers()
 	_test_supports()
 	_test_permissions()
+	_test_selling()
+	_test_shopping()
+	_test_better_tools()
+	_test_costs()
+	_test_favors()
+	_test_older_purse()
 	_test_saving()
 	_test_bedtime()
 	await _test_using_tools()
@@ -48,8 +54,17 @@ func _equal(actual: Variant, expected: Variant, what: String) -> void:
 	_check(actual == expected, "%s: expected %s, got %s" % [what, expected, actual])
 
 
-func _prepared_garden() -> Garden:
+## Coins and seeds to spare, for tests that are about something else.
+func _rich_garden() -> Garden:
 	var garden := Garden.new()
+	garden.market.coins = 1 << 20
+	for species in Species.all():
+		garden.market.seeds[species.id] = 1 << 20
+	return garden
+
+
+func _prepared_garden() -> Garden:
+	var garden := _rich_garden()
 	for square in garden.soil.values():
 		square["ground"] = Garden.Ground.TILLED
 	_water_all(garden)
@@ -73,7 +88,7 @@ func _test_plant_data() -> void:
 
 
 func _test_soil_and_planting() -> void:
-	var garden := Garden.new()
+	var garden := _rich_garden()
 	var spot := BED + Vector2i(3, 2)
 	_check(garden.use(Garden.Tool.TROWEL, spot, "radish").is_empty(), "no planting in rough ground")
 	_equal(garden.offer(Garden.Tool.TROWEL, spot, "radish")["tool"], Garden.Tool.SHOVEL, "the prompt names the shovel")
@@ -95,7 +110,7 @@ func _test_soil_and_planting() -> void:
 	_equal(garden.offer(Garden.Tool.SHOVEL, BED + Vector2i(9, 3))["tool"], Garden.Tool.CAN, "but a thirsty plant is offered the can first")
 	garden.use(Garden.Tool.CAN, BED + Vector2i(9, 3))
 	_equal(garden.needs(1, DayWeather.usual(MILD_DAY))["water"], 1.0, "one click waters all of a large plant")
-	garden = Garden.new()
+	garden = _rich_garden()
 	garden.soil[FIRST]["ground"] = Garden.Ground.TILLED
 	_check(garden.offer(Garden.Tool.TROWEL, BED, "tomato")["text"].contains("four squares"), "a tomato says how much room it needs")
 
@@ -287,8 +302,8 @@ func _test_rain() -> void:
 	rain.starts = 8.0
 	rain.ends = 12.0
 	_equal(rain.fallen_by(10.0), 0.5, "half the rain has fallen halfway through")
-	var early := Garden.new()
-	var late := Garden.new()
+	var early := _rich_garden()
+	var late := _rich_garden()
 	late.soak(rain.rainfall())
 	for garden: Garden in [early, late]:
 		garden.pass_night(rain, DayWeather.usual(MILD_DAY))
@@ -301,7 +316,7 @@ func _test_rain() -> void:
 	Session.skip_hours(12.0)
 	Session._process(0.0)
 	_check(Session.garden.soil[FIRST + Vector2i(4, 0)]["moisture"] > before + 0.5, "the first rain waters the bed")
-	_equal(Garden.new().soak(0.2)["rained"], 0.2, "guests learn how much rain has fallen")
+	_equal(_rich_garden().soak(0.2)["rained"], 0.2, "guests learn how much rain has fallen")
 	Session.leave()
 	var thirsty := _prepared_garden()
 	thirsty.use(Garden.Tool.TROWEL, BED, "lettuce")
@@ -322,7 +337,7 @@ func _test_rain() -> void:
 
 ## A guest who only receives patches ends up with the same garden as the host.
 func _test_patches() -> void:
-	var host := Garden.new()
+	var host := _rich_garden()
 	var guest := Garden.from_dictionary(host.to_dictionary())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
@@ -359,7 +374,7 @@ func _test_building() -> void:
 	for species in Species.all():
 		for support: String in species.supports:
 			_check(PieceKind.find(support) != null, "%s can be built for %s" % [support, species.id])
-	var garden := Garden.new()
+	var garden := _rich_garden()
 	_equal(garden.soil.size(), 18, "a new garden has one bed")
 	_check(garden.build("raised_bed", Vector2i(5, 4), Vector2i(7, 7)).is_empty(), "beds cannot overlap")
 	_check(garden.build("raised_bed", Vector2i(2, 8), Vector2i(40, 9)).is_empty(), "or leave the lawn")
@@ -391,13 +406,14 @@ func _test_building() -> void:
 	tired.build("metal_bed", FIRST, FIRST)
 	_check(tired.bed_of(1).id == "metal_bed" and tired.soil[FIRST]["nutrients"] == 0.2, "a bed can be rebuilt around its plants")
 	tired.use(Garden.Tool.SHOVEL, BED)
-	tired.take_back(tired.layout.bed_at(FIRST))
-	_equal(GardenWords.next_step(tired, DayWeather.usual(1)), "Press B to build a garden bed.", "an empty lawn suggests building")
+	_check(tired.take_back(tired.layout.bed_at(FIRST)).is_empty(), "the only bed stays")
+	tired.build("basic_bed", Vector2i.ZERO, Vector2i.ZERO)
+	_check(not tired.take_back(tired.layout.bed_at(FIRST)).is_empty(), "but not once there is another")
 	tired = Garden.from_dictionary(tired.to_dictionary())
 	tired.build("basic_bed", FIRST, FIRST)
 	_check(is_equal_approx(tired.soil[FIRST]["nutrients"], 0.2), "a new bed does not freshen tired ground")
 
-	var small := Garden.new()
+	var small := _rich_garden()
 	small.build("basic_bed", Vector2i(0, 0), Vector2i(0, 0))
 	small.soil[Vector2i.ZERO]["ground"] = Garden.Ground.TILLED
 	_check(small.offer(Garden.Tool.TROWEL, Vector2i.ZERO, "tomato")["text"].contains("too small"), "a tomato needs a bigger bed")
@@ -434,7 +450,7 @@ func _shared_part(garden: Garden) -> Dictionary:
 
 
 func _test_water() -> void:
-	var garden := Garden.new()
+	var garden := _rich_garden()
 	garden.build("sprinkler", Vector2i(8, 6), Vector2i(8, 6))
 	garden.build("tap", Vector2i(12, 7), Vector2i(12, 7))
 	garden.build("hose", Vector2i(9, 6), Vector2i(10, 6))
@@ -454,8 +470,10 @@ func _test_water() -> void:
 func _test_beds_and_covers() -> void:
 	var gardens: Dictionary[String, Garden] = {}
 	for kind: String in ["basic_bed", "raised_bed", "metal_bed"]:
-		var garden := Garden.new()
+		var garden := _rich_garden()
+		garden.build("basic_bed", Vector2i.ZERO, Vector2i.ZERO)
 		garden.take_back(garden.layout.bed_at(FIRST))
+		garden.take_back(garden.layout.bed_at(Vector2i.ZERO))
 		garden.build(kind, FIRST, FIRST + Vector2i(1, 1))
 		for square in garden.soil.values():
 			square["ground"] = Garden.Ground.TILLED
@@ -534,9 +552,181 @@ func _test_supports() -> void:
 		_check(not old.lacks_support(1) and not old.lacks_support(2), "its climbers keep their supports")
 
 
+func _test_selling() -> void:
+	var market := Market.new()
+	var radish := Species.find("radish")
+	market.put_in_basket(radish, 20, 1.0)
+	_equal(market.quote("radish", 1), radish.price, "good care earns the full price")
+	var all := market.quote("radish", 20)
+	_check(all < radish.price * 20 and all > radish.price * 15, "selling many lowers the price a little: %d" % all)
+	market.trade("sell", "radish", 5)
+	market.trade("sell", "radish", 15)
+	_check(absi(market.coins - Market.START_COINS - all) <= 1, "in parts or all at once, it comes to the same")
+	_equal(market.trade("sell", "radish", 1), "", "nothing left to sell")
+	market.put_in_basket(radish, 1, 1.0)
+	_check(market.quote("radish", 1) < radish.price, "the price stays down for a while")
+	for night in 5:
+		market.pass_night(2 + night, [])
+	_equal(market.quote("radish", 1), radish.price, "and is back within days")
+	market = Market.new()
+	market.put_in_basket(radish, 1, 0.0)
+	_equal(market.quote("radish", 1), radish.price / 2, "even the poorest radish earns half")
+	_equal(market.trade("sell", "radish", -3), "", "nobody sells less than nothing")
+	_equal(market.trade("sell", "nonsense", 1), "", "or things that do not exist")
+
+
+func _test_shopping() -> void:
+	var garden := Garden.new()
+	var market := garden.market
+	_equal(market.coins, Market.START_COINS, "a new garden has a few coins")
+	market.trade("seeds", "pea", 1)
+	_equal(market.seeds.get("pea"), Species.find("pea").packet_seeds, "peas come by the packet")
+	_equal(market.trade("seeds", "tomato", 1), "", "tomatoes are not in stock yet")
+	market.put_in_basket(Species.find("radish"), Species.find("tomato").unlock_after, 1.0)
+	market.coins = 0
+	_equal(market.trade("seeds", "tomato", 1), "", "and cannot be had for nothing")
+	market.coins = 100
+	_check(market.trade("seeds", "tomato", 1) != "", "but can after a few harvests")
+
+	for square in garden.soil.values():
+		square["ground"] = Garden.Ground.TILLED
+	market.seeds.assign({"radish": 1})
+	garden.use(Garden.Tool.TROWEL, BED, "radish")
+	_equal(market.seeds["radish"], 0, "planting takes a seed")
+	_check(garden.use(Garden.Tool.TROWEL, BED + Vector2i(1, 0), "radish").is_empty(), "and there has to be one")
+	garden.use(Garden.Tool.SHOVEL, BED)
+	_equal(market.seeds["radish"], 1, "a seed dug up goes back in the packet")
+
+	market.seeds.clear()
+	market.stores.clear()
+	market.coins = 3
+	var report := garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
+	_check(report["rescued"] and market.seeds["radish"] > 0, "someone with nothing at all finds seeds at the door")
+	_check(not garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))["rescued"], "but only when it is needed")
+
+
+func _test_better_tools() -> void:
+	var garden := _rich_garden()
+	garden.trade("upgrade", "shovel", 1)
+	garden.use(Garden.Tool.SHOVEL, BED + Vector2i(1, 1))
+	var dug := garden.soil.values().filter(func(square: Dictionary) -> bool: return square["ground"] == Garden.Ground.DUG)
+	_equal(dug.size(), 4, "a broad spade digs four squares")
+	_check(garden.trade("upgrade", "shovel", 1).is_empty(), "pressing twice does not buy the next one")
+	garden.trade("upgrade", "shovel", 2)
+	garden.use(Garden.Tool.SHOVEL, BED + Vector2i(8, 2))
+	dug = garden.soil.values().filter(func(square: Dictionary) -> bool: return square["ground"] == Garden.Ground.DUG)
+	_equal(dug.size(), 13, "and a giant's spade nine")
+	_check(garden.trade("upgrade", "shovel", 3).is_empty(), "there is none better")
+	for corner: Vector2i in [BED, BED + Vector2i(11, 5)]:
+		_equal(garden.tool_area(Garden.Tool.SHOVEL, corner).get_area(), 9, "it reaches as far from a corner")
+	garden.soil[FIRST]["ground"] = Garden.Ground.TILLED
+	garden.soil[FIRST + Vector2i(1, 1)]["ground"] = Garden.Ground.ROUGH
+	_check(garden.offer(Garden.Tool.SHOVEL, BED)["can"], "and works while any of its squares need it")
+
+	garden = _prepared_garden()
+	for tool: String in ["trowel", "basket", "can"]:
+		garden.trade("upgrade", tool, 1)
+	garden.use(Garden.Tool.TROWEL, BED, "radish")
+	_equal(garden.plants.size(), 4, "a dibber fills the square")
+	for plant in garden.plants.values():
+		plant["growth"] = 9.0
+	garden.use(Garden.Tool.BASKET, BED + Vector2i(1, 1))
+	_equal(garden.market.count_of("radish"), 4, "a wide basket picks all of them")
+	for square in garden.soil.values():
+		square["moisture"] = 0.0
+	garden.use(Garden.Tool.CAN, BED)
+	_check(garden.soil[FIRST]["moisture"] > 0.0 and garden.soil.size() == 18, "a wide can stays inside the bed")
+	garden.market.seeds["pea"] = 2
+	garden.use(Garden.Tool.TROWEL, BED + Vector2i(6, 2), "pea")
+	_equal(garden.plants.size(), 2, "a dibber plants only as many seeds as there are")
+
+
+func _test_costs() -> void:
+	var garden := Garden.new()
+	var basic := PieceKind.find("basic_bed")
+	garden.market.coins = basic.cost * 4
+	_check(garden.build("basic_bed", Vector2i.ZERO, Vector2i(2, 1)).is_empty(), "a bed has to be paid for")
+	_check(garden.why_not_build(basic, Vector2i.ZERO, Vector2i(2, 1)).contains("costs"), "and the prompt says so")
+	garden.build("basic_bed", Vector2i.ZERO, Vector2i.ONE)
+	_equal(garden.market.coins, 0, "it costs its squares")
+	garden.move_piece(garden.layout.bed_at(Vector2i.ZERO), Vector2i(0, 8), false)
+	_equal(garden.market.coins, 0, "moving is free")
+	garden.market.coins = 1000
+	var bed := garden.layout.bed_at(Vector2i(0, 8))
+	garden.build("hail_net", Vector2i(0, 8), Vector2i(0, 8))
+	garden.build("metal_bed", Vector2i(0, 8), Vector2i(0, 8))
+	garden.build("basic_bed", Vector2i(0, 8), Vector2i(0, 8))
+	garden.build("raised_bed", Vector2i(0, 8), Vector2i(0, 8))
+	garden.take_back(bed)
+	_equal(garden.market.coins, 1000 + basic.cost * 4, "all of it comes back, however often it was rebuilt")
+	garden.build("gravel", Vector2i(0, 7), Vector2i(3, 7))
+	garden.build("brick", Vector2i(0, 7), Vector2i(3, 7))
+	_equal(garden.market.coins, 1000 + basic.cost * 4 - PieceKind.find("brick").cost * 4, "a path laid over another pays for the first")
+	var before := garden.market.coins
+	garden.take_back(garden.layout.bed_at(FIRST))
+	_equal(garden.market.coins, before, "the first bed was a gift, so it returns nothing")
+
+
+func _test_favors() -> void:
+	var market := Market.new()
+	_check(market.pass_night(2, ["radish"]).is_empty(), "nobody asks for anything before the first harvest")
+	market.put_in_basket(Species.find("radish"), 1, 1.0)
+	for night in 4:
+		_equal(market.pass_night(4 + night * 2, ["radish"]).size(), 1, "then one neighbor asks every other day")
+	_check(market.pass_night(12, ["radish"]).is_empty() and market.requests.size() == 4, "until all four are waiting")
+	_equal(market.trade("give", "pip", 1), "", "a favor needs the goods")
+	var wanted: int = market.requests["pip"]["count"]
+	market.put_in_basket(Species.find("radish"), wanted, 1.0)
+	_check(market.requests["pip"]["coins"] > market.quote("radish", wanted), "and pays better than the stall")
+	_equal(market.spare("radish"), 0, "what neighbors want is not sold with the rest")
+	var before := market.coins
+	_check(market.trade("give", "pip", 1) != "", "handing it over")
+	_check(market.coins > before and market.favors["pip"] == 1 and not market.requests.has("pip"), "earns coins and a friend")
+	market.favors["wren"] = Market.GIFT_EVERY - 1
+	market.favors.merge({"bramble": 9, "burdock": 9, "pip": 9}, true)
+	market.requests.clear()
+	market.pass_night(14, ["radish"])
+	_equal(market.requests["wren"]["gift"], "radish", "every third favor brings seeds too")
+	market.pass_night(14 + Market.PATIENCE, ["radish"])
+	_check(market.requests.has("wren"), "a favor within reach has no deadline")
+	market.pass_night(15 + Market.PATIENCE, ["pea"])
+	_check(not market.requests.has("wren"), "but nobody waits for what cannot be had")
+	market.put_in_basket(Species.find("radish"), 20, 1.0)
+	_check("tomato" in market.new_on_the_shelf() and market.new_on_the_shelf().is_empty(), "new seeds are announced once")
+	market.pass_night(26, ["radish"])
+	var broken := market.to_dictionary()
+	broken["stores"] = {"radish": [3, NAN]}
+	_equal(Market.from_dictionary(broken), null, "a purse that makes no sense is refused")
+	broken["stores"] = {}
+	broken["levels"] = {"shovel": 99}
+	_equal(Market.from_dictionary(broken).level_of("shovel"), 2, "and odd levels are put right")
+	var copy := Market.from_dictionary(bytes_to_var(var_to_bytes(market.to_dictionary())))
+	_equal(copy.to_dictionary(), market.to_dictionary(), "the purse saves and travels whole")
+	for neighbor in Neighbor.all():
+		_check(MapData.STALLS.has(neighbor.id) and neighbor.greetings.size() > 1, "%s has a stall and something to say" % neighbor.title)
+	for deal: String in ["sell", "seeds"]:
+		_check(Neighbor.find(Market.dealer(deal, "radish")) != null, "someone handles %s" % deal)
+	for upgrade in Upgrade.all():
+		_check(Neighbor.find(upgrade.seller) != null, "someone sells the %s" % upgrade.title)
+
+
+func _test_older_purse() -> void:
+	var raw := _prepared_garden().to_dictionary()
+	raw.erase("market")
+	raw["stores"] = {"pea": [10, 9.0]}
+	for id: int in raw["pieces"]:
+		raw["pieces"][id].erase("paid")
+	var garden := Garden.from_dictionary(raw)
+	_check(garden != null and garden.market.count_of("pea") == 10, "a save from before the market keeps its basket")
+	if garden:
+		_check(garden.market.is_unlocked(Species.find("tomato")) and garden.market.seeds["tomato"] > 0, "and can grow all it could before")
+		_equal(garden.refund_of(garden.layout.bed_at(FIRST)), 0, "what was free returns nothing")
+
+
 func _test_permissions() -> void:
 	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
 	Session.guests_may_build = true
+	Session.garden.market.coins = 5000
 	var bed := Session.garden.layout.bed_at(FIRST)
 	Session._apply_build(77, "basic_bed", Vector2i.ZERO, Vector2i.ONE)
 	var own := Session.garden.layout.bed_at(Vector2i.ZERO)
@@ -547,7 +737,7 @@ func _test_permissions() -> void:
 	_equal(Session.garden.layout.kind_of(Session.garden.layout.piece_at(PieceKind.Layer.GROUND, Vector2i(1, 7))).id, "gravel", "guests cannot pave over the host's path")
 	Session._apply_build(77, "metal_bed", FIRST, FIRST)
 	_equal(Session.garden.layout.kind_of(bed).id, "basic_bed", "or rebuild the host's bed")
-	Session.let_guests_build(false)
+	Session.let_guests(false, true)
 	Session._apply_build(77, "stones", Vector2i(0, 5), Vector2i(0, 5))
 	_equal(Session.garden.layout.piece_at(PieceKind.Layer.GROUND, Vector2i(0, 5)), 0, "but not when the host says no")
 	Session.build("stones", Vector2i(0, 5), Vector2i(0, 5))
@@ -562,6 +752,7 @@ func _test_saving() -> void:
 	Session.start_solo(profile)
 	_check(Session.keep_garden_at(SAVE_PATH), "a new garden opens")
 	Session.use_tool(Garden.Tool.SHOVEL, BED + Vector2i(2, 2))
+	Session.garden.market.coins = 1000
 	Session.build("metal_bed", Vector2i(0, 0), Vector2i(1, 2))
 	Session.build("hail_net", Vector2i(0, 0), Vector2i(0, 0))
 	Session.clock.day = 12

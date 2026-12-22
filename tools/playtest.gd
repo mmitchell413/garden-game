@@ -103,6 +103,9 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				return false
 		"shot":
 			await _shoot(rest)
+		"switch_away":
+			get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+			await _frames(10)
 		"state":
 			_print_state()
 		"buttons":
@@ -274,6 +277,10 @@ func _print_state() -> void:
 		"paused": get_tree().paused,
 		"mouse_captured": Input.mouse_mode == Input.MOUSE_MODE_CAPTURED,
 	}
+	var market := Session.garden.market
+	report["coins"] = market.coins
+	report["seeds"] = market.seeds
+	report["asked_for"] = market.requests
 	report["basket"] = Session.garden.stores
 	report["plants"] = Session.garden.plants.size()
 	report["built"] = Session.garden.layout.pieces.values().map(

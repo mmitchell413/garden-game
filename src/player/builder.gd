@@ -282,12 +282,13 @@ func prompt_text() -> String:
 		if _reason != "":
 			return _reason
 		var is_largest := kind().placing == PieceKind.Placing.AREA and _is_past_limit()
-		return "Let go to build   %d × %d%s" % [_area.size.x, _area.size.y, ", the largest bed" if is_largest else ""]
+		return "Let go to build   %d × %d%s, %s" % [_area.size.x, _area.size.y, ", the largest bed" if is_largest else "",
+			_price_text(_drag_from)]
 	var lines: Array[String] = []
 	if _reason == "" and Session.garden.rebuilt_bed(kind(), _square, _square):
-		lines.append("Click   Turn it into %s" % kind().with_article())
+		lines.append("Click   Turn it into %s, %s" % [kind().with_article(), _price_text(_square)])
 	elif _reason == "":
-		lines.append("%s   Build %s" % ["Click and drag" if _is_dragged_out() else "Click", kind().with_article()])
+		lines.append("%s   Build %s, %s" % ["Click and drag" if _is_dragged_out() else "Click", kind().with_article(), _price_text(_square)])
 	elif not piece:
 		lines.append(_reason)
 	if piece:
@@ -302,11 +303,23 @@ func prompt_text() -> String:
 			lines.append("F   Move the %s" % title)
 		if keep == "":
 			var is_single := layout.kind_of(piece).placing in [PieceKind.Placing.EACH, PieceKind.Placing.LINE]
-			lines.append("Hold X%s   Take back the %s" % [" and sweep" if is_single else "", title])
+			lines.append("Hold X%s   Take back the %s%s" % [" and sweep" if is_single else "", title, _refund_text()])
 		elif _reason != "":
 			# Not worth saying while something else can be built here.
 			lines.append(keep)
 	return "\n".join(lines)
+
+
+func _price_text(from: Vector2i) -> String:
+	var cost := Session.garden.build_cost(kind(), from, _square, _gnome.peer_id)
+	if cost < 0:
+		return "%d coins back" % -cost
+	return "%d coins" % cost
+
+
+func _refund_text() -> String:
+	var refund := Session.garden.refund_of(piece)
+	return ", %d coins back" % refund if refund else ""
 
 
 func _is_past_limit() -> bool:

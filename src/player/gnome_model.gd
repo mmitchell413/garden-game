@@ -23,6 +23,8 @@ var _held: Node3D
 var _swing_left := 0.0
 
 
+## Players choose a hat and coat by number. Neighbors also bring colors of their own, and
+## "hair", which is beard, braids or bun.
 func dress(profile: Dictionary) -> void:
 	for child in get_children():
 		child.free()
@@ -34,8 +36,11 @@ func dress(profile: Dictionary) -> void:
 	_head = Node3D.new()
 	add_child(_torso)
 	_torso.add_child(_head)
-	var hat: Color = GnomeProfile.HAT_COLORS[profile["hat"]]
-	var coat: Color = GnomeProfile.COAT_COLORS[profile["coat"]]
+	var hat_shape := int(profile["hat"])
+	var hat := Color(profile["hat_color"]) if profile.has("hat_color") else GnomeProfile.HAT_COLORS[hat_shape]
+	var coat := Color(profile["coat_color"]) if profile.has("coat_color") else GnomeProfile.COAT_COLORS[profile["coat"]]
+	var hair_color := Color(profile["hair_color"]) if profile.has("hair_color") else BEARD
+	var hair: String = profile.get("hair", "beard")
 
 	for side: float in [-1.0, 1.0]:
 		var leg := Node3D.new()
@@ -66,16 +71,37 @@ func dress(profile: Dictionary) -> void:
 	for side: float in [-1.0, 1.0]:
 		Paint.part(_head, Paint.ball(0.024), Palette.BARK_INK, Vector3(0.075 * side, 0.12, -0.175))
 		Paint.part(_head, Paint.ball(0.05), SKIN, Vector3(0.19 * side, 0.07, 0.0))
-		# Moustache.
-		Paint.part(_head, Paint.ball(0.065), BEARD, Vector3(0.06 * side, 0.01, -0.19), Vector3(0.0, 0.0, 18.0 * side), Vector3(1.3, 0.6, 0.7))
+		if hair == "beard":
+			# Moustache.
+			Paint.part(_head, Paint.ball(0.065), hair_color, Vector3(0.06 * side, 0.01, -0.19), Vector3(0.0, 0.0, 18.0 * side), Vector3(1.3, 0.6, 0.7))
+	if hair == "beard":
+		_add_beard(hair_color)
+	else:
+		_add_hair(hair == "braids", hair_color)
+	_add_hat(hat_shape, hat)
+	Paint.shelter(self)
+
+
+func _add_beard(color: Color) -> void:
 	var beard := Paint.part(_head, Paint.lathe([
 		Vector2(0.0, -0.42), Vector2(0.06, -0.33), Vector2(0.14, -0.16), Vector2(0.175, 0.0), Vector2(0.13, 0.06), Vector2(0.0, 0.07),
-	], 20), BEARD, Vector3(0.0, 0.0, -0.09))
+	], 20), color, Vector3(0.0, 0.0, -0.09))
 	beard.scale = Vector3(1.0, 1.0, 0.75)
 	beard.rotation.x = -0.16
 
-	_add_hat(profile["hat"], hat)
-	Paint.shelter(self)
+
+## Hair under the hat, with two braids over the shoulders or a bun behind, and rosy cheeks.
+func _add_hair(has_braids: bool, color: Color) -> void:
+	Paint.part(_head, Paint.ball(0.2), color, Vector3(0.0, 0.1, 0.035), Vector3.ZERO, Vector3(1.04, 0.95, 1.0))
+	Paint.part(_head, Paint.ball(0.02), SKIN.darkened(0.35), Vector3(0.0, -0.01, -0.182), Vector3.ZERO, Vector3(2.0, 0.6, 0.6))
+	for side: float in [-1.0, 1.0]:
+		Paint.part(_head, Paint.ball(0.035), Palette.BLOSSOM, Vector3(0.105 * side, 0.045, -0.15))
+		if has_braids:
+			for i in 5:
+				Paint.part(_head, Paint.ball(0.062 - i * 0.004), color, Vector3((0.19 + 0.012 * i) * side, -0.03 - i * 0.075, -0.09 - i * 0.018))
+			Paint.part(_head, Paint.ball(0.034), Palette.BUTTER, Vector3(0.245 * side, -0.375, -0.17))
+	if not has_braids:
+		Paint.part(_head, Paint.ball(0.11), color, Vector3(0.0, 0.06, 0.24))
 
 
 ## Four silhouettes, so friends can be told apart from across the garden.

@@ -72,9 +72,9 @@ func _ready() -> void:
 	right.add_child(close)
 
 
-func show_day(weather: Weather, day: int) -> void:
+func show_day(weather: Weather, day: int, days_known: int) -> void:
 	# Nothing here changes during a day.
-	var key := "%d %d" % [weather.garden_seed, day]
+	var key := "%d %d %d" % [weather.garden_seed, day, days_known]
 	if key == _shown:
 		return
 	_shown = key
@@ -85,7 +85,7 @@ func show_day(weather: Weather, day: int) -> void:
 		var cell_day := day - date + 1 + i
 		_cells[i].add_theme_stylebox_override("panel", CozyTheme.slip(cell_day == day))
 		_cells[i].modulate.a = 0.55 if cell_day < day else 1.0
-		var is_known := cell_day <= day + Weather.FORECAST_DAYS
+		var is_known := cell_day <= day + days_known
 		_cell_icons[i].texture = ToolIcons.weather(weather.on(cell_day).kind, 30) if is_known else null
 		_cell_frosts[i].visible = is_known and weather.on(cell_day).has_frost()
 	var today := weather.on(day)
@@ -135,7 +135,7 @@ static func planting_text(season: GardenCalendar.Season, day: int) -> String:
 			elif not GardenWords.is_too_late(species, day):
 				names.append(species.title)
 	if names.is_empty():
-		return "Nothing to plant until spring. Clear old plants, and look out for the robin."
+		return "Nothing to plant until spring. Clear old plants, stock up on seeds, and look out for the robin."
 	var text := "Good to plant now: %s." % ", ".join(names)
 	return text if later.is_empty() else "%s\nAfter Spring %d: %s." % [text, Weather.LAST_FROST, ", ".join(later)]
 

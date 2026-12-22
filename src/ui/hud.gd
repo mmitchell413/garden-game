@@ -2,11 +2,15 @@ class_name Hud
 extends Control
 ## The little that stays on screen while you play: date, time, friends and a few hints.
 
+signal stall_opened
+signal stall_closed
+
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 30.0
 ## How long the eyes stay closed and open again on a new day.
 const MORNING_SECONDS := 3.6
 const NOTES_SECONDS := 25.0
+const PURSE_SECONDS := 2.5
 
 var _date := Label.new()
 var _time := Label.new()
@@ -25,6 +29,11 @@ var _bedtime_words := Label.new()
 var _sky_icon := TextureRect.new()
 var _sky_words := Label.new()
 var _calendar := CalendarCard.new()
+var _stall := StallCard.new()
+var _purse := Label.new()
+var _purse_change := Label.new()
+var _coins_shown := -1
+var _purse_tween: Tween
 var _next_step := PanelContainer.new()
 var _next_step_words := Label.new()
 var _belt: ToolBelt
@@ -59,14 +68,19 @@ func _ready() -> void:
 	var slip := PanelContainer.new()
 	slip.add_theme_stylebox_override("panel", CozyTheme.slip())
 	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slip.position = Vector2(24.0, 86.0)
+	var slips := HBoxContainer.new()
+	slips.add_theme_constant_override("separation", 8)
+	slips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slips.position = Vector2(24.0, 86.0)
+	add_child(slips)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	slip.add_child(row)
 	_sky_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	row.add_child(_sky_icon)
 	row.add_child(_sky_words)
-	add_child(slip)
+	slips.add_child(slip)
+	slips.add_child(_make_purse())
 
 	_friends.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_friends.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -104,6 +118,16 @@ func _ready() -> void:
 	middle.add_child(_calendar)
 	_calendar.visible = false
 	add_child(middle)
+	# To the right, so the neighbor stays in view on the left.
+	var side := MarginContainer.new()
+	side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side.add_theme_constant_override("margin_right", 28)
+	_stall.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_stall.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_stall.closed.connect(_on_stall_closed)
+	side.add_child(_stall)
+	add_child(side)
 
 	_bedtime.color = Color(0.11, 0.1, 0.2, 0.82)
 	_bedtime.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -129,7 +153,7 @@ func _ready() -> void:
 
 	Session.roster_changed.connect(_refresh_sleepers)
 	Session.day_started.connect(_on_day_started)
-	Session.told.connect(_show_toast)
+	Session.told.connect(_on_told)
 	Session.sleepers_changed.connect(_refresh_sleepers)
 
 
@@ -138,6 +162,8 @@ func begin(gnome: Gnome) -> void:
 	_builder = gnome.builder
 	_toolbar.use_belt(_belt)
 	_build_bar.use_builder(_builder)
+	_belt.talked.connect(_open_stall)
+	_coins_shown = -1
 	_builder.toggled.connect(_match_builder)
 	_match_builder()
 	_notes.visible = false
@@ -160,15 +186,86 @@ func _process(_delta: float) -> void:
 	_sky_icon.texture = ToolIcons.weather(today.kind, 28)
 	_sky_words.text = GardenWords.sky_text(today, Session.clock.hour)
 	if _calendar.visible:
-		_calendar.show_day(Session.weather, Session.clock.day)
+		_calendar.show_day(Session.weather, Session.clock.day, Session.garden.market.forecast_days())
+	_show_purse()
 	_refresh_target()
+
+
+func _make_purse() -> Control:
+	var slip := PanelContainer.new()
+	slip.add_theme_stylebox_override("panel", CozyTheme.slip())
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	slip.add_child(row)
+	var coin := TextureRect.new()
+	coin.texture = ToolIcons.coin()
+	coin.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	row.add_child(coin)
+	row.add_child(_purse)
+	_purse_change.visible = false
+	row.add_child(_purse_change)
+	return slip
+
+
+## Coins in the shared purse, and for a moment what was just earned or spent.
+func _show_purse() -> void:
+	var coins := Session.garden.market.coins
+	if coins == _coins_shown:
+		return
+	if _coins_shown >= 0:
+		_purse_change.text = "%+d" % (coins - _coins_shown)
+		_purse_change.add_theme_color_override("font_color", CozyTheme.LEAF if coins > _coins_shown else CozyTheme.INK)
+		_purse_change.visible = true
+		if _purse_tween:
+			_purse_tween.kill()
+		_purse_tween = create_tween()
+		_purse_tween.tween_interval(PURSE_SECONDS)
+		_purse_tween.tween_callback(func() -> void: _purse_change.visible = false)
+	_coins_shown = coins
+	_purse.text = str(coins)
+
+
+func _open_stall(neighbor: String) -> void:
+	_show_calendar(false)
+	_belt.face_neighbor(neighbor)
+	_belt.is_reading = true
+	_stall.open(neighbor)
+	_match_builder()
+	stall_opened.emit()
+
+
+func is_at_stall() -> bool:
+	return _stall.visible
+
+
+func focus_stall() -> void:
+	_stall.refresh()
+
+
+func close_stall() -> void:
+	_stall.close()
+
+
+func _on_stall_closed() -> void:
+	if is_instance_valid(_belt):
+		_belt.is_reading = false
+		_match_builder()
+	stall_closed.emit()
+
+
+func _on_told(text: String) -> void:
+	if _stall.visible:
+		_stall.say(text)
+	else:
+		_show_toast(text)
 
 
 ## The tools make way for the plans.
 func _match_builder() -> void:
-	_toolbar.visible = not _builder.is_open
+	_toolbar.visible = not _builder.is_open and not _stall.visible
 	_build_bar.visible = _builder.is_open
-	_hints.visible = not _builder.is_open
+	_hints.visible = _toolbar.visible
 	# From above there is grass and foliage behind the words, so they go on paper.
 	if _builder.is_open:
 		_prompt.add_theme_stylebox_override("normal", CozyTheme.slip())
@@ -193,6 +290,8 @@ func is_calendar_open() -> bool:
 
 
 func toggle_calendar() -> void:
+	if is_at_stall():
+		return
 	_show_calendar(not _calendar.visible and not Session.is_in_bed(Session.own_id()))
 
 
@@ -213,6 +312,7 @@ func _refresh_friends() -> void:
 ## Eyes close at midnight and open on the new day.
 func _on_day_started(day: int, notes: Array[String]) -> void:
 	_show_notes(notes)
+	_stall.close()
 	_show_calendar(false)
 	_toolbar.refresh()
 	_morning.text = "Good morning\n%s" % GardenCalendar.label(day)
@@ -288,10 +388,11 @@ func _refresh_target() -> void:
 	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
 	_hold_bar.visible = progress > 0.0
 	_hold_bar.value = progress
-	_card.visible = not target.is_empty() and not _calendar.visible
+	var is_reading := _calendar.visible or _stall.visible
+	_card.visible = not target.is_empty() and not is_reading
 	_next_step_words.text = GardenWords.next_step(Session.garden, Session.today())
-	_next_step.visible = _next_step_words.text != "" and not _calendar.visible and not _builder.is_open
-	_prompt.text = "" if _calendar.visible else _prompt_text()
+	_next_step.visible = _next_step_words.text != "" and not is_reading and not _builder.is_open
+	_prompt.text = "" if is_reading else _prompt_text()
 	_prompt.visible = _prompt.text != ""
 	_prompt.reset_size()
 	_build_bar.visible = _builder.is_open and not _calendar.visible
@@ -312,6 +413,8 @@ func _prompt_text() -> String:
 		return _builder.prompt_text()
 	if _belt.is_at_door:
 		return "E   Go to bed" if Session.clock.hour >= 18.0 else "E   Sleep until morning"
+	if _belt.neighbor != "":
+		return "E   Talk to %s" % Neighbor.find(_belt.neighbor).title
 	var offer := _belt.offer
 	if offer.is_empty() or offer["text"] == "":
 		return ""

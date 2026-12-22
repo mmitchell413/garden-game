@@ -17,6 +17,7 @@ var grass_density := 1.0
 var last_address := ""
 ## For hosting: whether friends may build, or only tend plants.
 var guests_may_build := true
+var guests_may_trade := true
 
 
 func _ready() -> void:
@@ -47,4 +48,5 @@ func _keys() -> Array[String]:
 	return [
 		"gnome_name", "hat", "coat", "mouse_sensitivity", "invert_look",
 		"field_of_view", "head_bob", "grass_density", "last_address", "guests_may_build",
+		"guests_may_trade",
 	]

@@ -29,8 +29,16 @@ func _ready() -> void:
 	_menu.join_chosen.connect(_start_join)
 	_menu.join_canceled.connect(_return_to_menu)
 	_menu.start_over_chosen.connect(_start_over)
-	_pause.resumed.connect(_capture_mouse)
+	_pause.resumed.connect(func() -> void:
+		if _hud.is_at_stall():
+			_hud.focus_stall()
+		else:
+			_capture_mouse())
 	_pause.left.connect(_return_to_menu)
+	_hud.stall_opened.connect(func() -> void: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
+	_hud.stall_closed.connect(func() -> void:
+		if Session.is_active() and not _pause.visible:
+			_capture_mouse())
 	Session.joined.connect(_enter_garden)
 	Session.join_failed.connect(_menu.show_status)
 	Session.ended.connect(_return_to_menu)
@@ -144,6 +152,7 @@ func _enter_garden() -> void:
 
 
 func _return_to_menu(message := "") -> void:
+	_hud.close_stall()
 	Session.leave()
 	world.leave()
 	get_tree().paused = false

@@ -5,11 +5,17 @@ extends Control
 signal resumed
 signal left
 
-const KEYS := "WASD walk  ·  Shift skip along  ·  Space hop  ·  G wave  ·  Click use tool  ·  1 to 6 or wheel change tool  ·  Q right tool  ·  R next seeds  ·  B build  ·  C calendar and forecast  ·  E bed, at the cottage door"
+const KEYS := [
+	["WASD", "walk"], ["Shift", "skip along"], ["Space", "hop"], ["G", "wave"],
+	["Click", "use tool"], ["1 to 6", "change tool"], ["Q", "right tool"], ["R", "next seeds"],
+	["B", "build"], ["C", "calendar"], ["E", "sleep or talk"],
+]
+const HOST_KEY := ["T", "let an hour pass"]
 
 var _friends_note := CozyTheme.note()
-var _keys_note := CozyTheme.note()
-var _guests_switch := CheckButton.new()
+var _keys := GridContainer.new()
+var _build_switch := CheckButton.new()
+var _trade_switch := CheckButton.new()
 var _back_button := CozyTheme.button("Back to the garden", close)
 var _leave_button := CozyTheme.button("", _on_leave_pressed)
 
@@ -39,15 +45,16 @@ func _ready() -> void:
 	_add_slider(column, "Grass", "grass_density", 0.1, 1.0)
 	_add_switch(column, "Walking bob", "head_bob")
 	_add_switch(column, "Invert up and down", "invert_look")
-	_guests_switch.text = "Friends may build"
-	_guests_switch.button_pressed = Settings.guests_may_build
-	_guests_switch.toggled.connect(func(on: bool) -> void:
-		Settings.guests_may_build = on
-		Session.let_guests_build(on))
-	column.add_child(_guests_switch)
+	_add_switch(column, "Friends may build with your coins", "guests_may_build", _build_switch)
+	_add_switch(column, "Friends may buy and sell", "guests_may_trade", _trade_switch)
+	for switch: CheckButton in [_build_switch, _trade_switch]:
+		switch.toggled.connect(func(_on: bool) -> void:
+			Session.let_guests(Settings.guests_may_build, Settings.guests_may_trade))
 	column.add_child(HSeparator.new())
-	_keys_note.add_theme_font_size_override("font_size", 18)
-	column.add_child(_keys_note)
+	_keys.columns = 4
+	_keys.add_theme_constant_override("h_separation", 14)
+	_keys.add_theme_constant_override("v_separation", 0)
+	column.add_child(_keys)
 	column.add_child(_back_button)
 	column.add_child(_leave_button)
 	visible = false
@@ -58,18 +65,34 @@ func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = Session.mode == Session.Mode.SOLO
 	_friends_note.visible = Session.mode == Session.Mode.HOST
-	_guests_switch.visible = Session.mode == Session.Mode.HOST
+	_build_switch.visible = Session.mode == Session.Mode.HOST
+	_trade_switch.visible = _build_switch.visible
 	var addresses := local_addresses()
 	if addresses.is_empty():
 		_friends_note.text = "Connect to your home network so friends can visit."
 	else:
 		_friends_note.text = "Friends on your network can visit you at %s" % " or ".join(addresses)
-	# Keep each key on the same line as what it does.
-	var keys := KEYS + ("  ·  T let an hour pass" if Session.is_host() else "")
-	_keys_note.text = "  ·  ".join(Array(keys.split("  ·  ")).map(func(key: String) -> String: return key.replace(" ", "\u00a0")))
+	_list_keys(KEYS + [HOST_KEY] if Session.is_host() else KEYS)
 	var has_guests := Session.is_host() and Session.roster.size() > 1
 	_leave_button.text = "Close the garden for everyone" if has_guests else "Leave the garden"
 	_back_button.grab_focus()
+
+
+## Two keys to a line, each beside what it does.
+func _list_keys(keys: Array) -> void:
+	for old in _keys.get_children():
+		_keys.remove_child(old)
+		old.queue_free()
+	for entry: Array in keys:
+		for i in 2:
+			var words := CozyTheme.note(entry[i])
+			words.autowrap_mode = TextServer.AUTOWRAP_OFF
+			words.add_theme_font_size_override("font_size", 18)
+			if i == 0:
+				words.add_theme_color_override("font_color", CozyTheme.INK)
+			else:
+				words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_keys.add_child(words)
 
 
 func close() -> void:
@@ -126,8 +149,7 @@ func _add_slider(column: Control, text: String, setting: String, low: float, hig
 	column.add_child(row)
 
 
-func _add_switch(column: Control, text: String, setting: String) -> void:
-	var switch := CheckButton.new()
+func _add_switch(column: Control, text: String, setting: String, switch := CheckButton.new()) -> void:
 	switch.text = text
 	switch.button_pressed = Settings.get(setting)
 	switch.toggled.connect(func(on: bool) -> void: Settings.set(setting, on))

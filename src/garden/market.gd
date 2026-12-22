@@ -1,0 +1,383 @@
+class_name Market
+extends RefCounted
+## The shared purse, basket and seed box, and every deal made with the neighbors. The garden
+## owns one, and the host runs it like everything else in the garden.
+
+const START_COINS := 80
+const START_SEEDS := {"radish": 12, "lettuce": 6}
+## Gardens from before there were coins begin with a little of everything.
+const OLDER_COINS := 150
+const OLDER_SEEDS := 8
+const OLDER_HARVEST := 20
+
+## What the poorest care still earns, as a share of the full price.
+const LEAST_QUALITY := 0.5
+## Selling this many coins' worth of one crop brings its price down by GLUT_DEPTH, and it
+## recovers by GLUT_RECOVERY each night.
+const GLUT_COINS := 600.0
+const GLUT_DEPTH := 0.4
+const GLUT_RECOVERY := 0.2
+
+const DAYS_BETWEEN_REQUESTS := 2
+const REQUEST_BONUS := 1.6
+const REQUEST_THANKS := 10
+## Every so many favors a neighbor adds a packet of seeds.
+const GIFT_EVERY := 3
+const FORECAST_DAYS := 7
+## A favor has no deadline, but after this long a neighbor stops hoping for something that
+## has gone out of reach, and can ask for another thing.
+const PATIENCE := 10
+## What a neighbor brings when purse, seed box and beds are all empty.
+const RESCUE_SEED := "radish"
+
+var coins := START_COINS
+## Everything earned so far, which never goes down.
+var earned := 0
+## Species id -> seeds left.
+var seeds: Dictionary[String, int] = {}
+## Species id -> [count, total quality], waiting in the basket.
+var stores: Dictionary[String, Array] = {}
+## Species id -> how many have ever been harvested.
+var harvested: Dictionary[String, int] = {}
+## Species id -> how full the market is of it, from 0 to 1.
+var glut: Dictionary[String, float] = {}
+## Upgrade id -> level bought.
+var levels: Dictionary[String, int] = {}
+## Neighbor id -> {"species", "count", "coins", "gift", "day"}. The gift is a species id or "".
+var requests: Dictionary[String, Dictionary] = {}
+## Neighbor id -> favors done for them.
+var favors: Dictionary[String, int] = {}
+## The harvest when the seed shelf was last looked over, to notice what is new on it.
+var shelved := 0
+
+
+func _init() -> void:
+	seeds.assign(START_SEEDS)
+
+
+# --- Prices ----------------------------------------------------------------------------
+
+func count_of(species_id: String) -> int:
+	return stores[species_id][0] if stores.has(species_id) else 0
+
+
+func quality_of(species_id: String) -> float:
+	return stores[species_id][1] / stores[species_id][0] if count_of(species_id) else 0.0
+
+
+## What this many from the basket would fetch now. Each one sold lowers the next a little.
+func quote(species_id: String, count: int) -> int:
+	return roundi(_run_down(species_id, count)[0])
+
+
+## Returns the coins for selling this many, and how full of it the market would be after.
+func _run_down(species_id: String, count: int) -> Array[float]:
+	var price := Species.find(species_id).price * lerpf(LEAST_QUALITY, 1.0, quality_of(species_id))
+	var full: float = glut.get(species_id, 0.0)
+	var total := 0.0
+	for i in count:
+		var paid := price * (1.0 - GLUT_DEPTH * full)
+		total += paid
+		full = minf(full + paid / GLUT_COINS, 1.0)
+	return [total, full]
+
+
+## How many can be sold without going short of what neighbors asked for.
+func spare(species_id: String) -> int:
+	return maxi(count_of(species_id) - wanted(species_id), 0)
+
+
+## How many neighbors are hoping for.
+func wanted(species_id: String) -> int:
+	var total := 0
+	for neighbor in requests:
+		if requests[neighbor]["species"] == species_id:
+			total += requests[neighbor]["count"]
+	return total
+
+
+func quote_spare() -> int:
+	var total := 0
+	for species_id in stores:
+		total += quote(species_id, spare(species_id))
+	return total
+
+
+# --- Unlocking -------------------------------------------------------------------------
+
+func total_harvest() -> int:
+	var total := 0
+	for species_id in harvested:
+		total += harvested[species_id]
+	return total
+
+
+func is_unlocked(species: Species) -> bool:
+	return total_harvest() >= species.unlock_after
+
+
+func level_of(upgrade: String) -> int:
+	return levels.get(upgrade, 0)
+
+
+func forecast_days() -> int:
+	return FORECAST_DAYS if level_of("almanac") else Weather.FORECAST_DAYS
+
+
+# --- Deals -----------------------------------------------------------------------------
+
+## Makes a deal and returns what the neighbor says, or "" if it cannot be made. "deal" is
+## sell, sell_spare, seeds, upgrade or give, and "what" is what it is about. For an upgrade,
+## "count" is the level wanted, so that pressing twice never buys the next one too.
+func trade(deal: String, what: String, count: int) -> String:
+	match deal:
+		"sell":
+			return _sell(what, count)
+		"sell_spare":
+			return _sell_spare()
+		"seeds":
+			return _buy_seeds(what)
+		"upgrade":
+			return _buy_upgrade(what, count)
+		"give":
+			return _give(what)
+	return ""
+
+
+## The neighbor who handles a deal.
+static func dealer(deal: String, what: String) -> String:
+	match deal:
+		"sell", "sell_spare":
+			return Neighbor.with_trade(Neighbor.Trade.CROPS).id
+		"seeds":
+			return Neighbor.with_trade(Neighbor.Trade.SEEDS).id
+		"upgrade":
+			return Upgrade.find(what).seller if Upgrade.find(what) else ""
+		"give":
+			return what
+	return ""
+
+
+func _sell(species_id: String, count: int) -> String:
+	if count < 1 or count > count_of(species_id):
+		return ""
+	var sale := _run_down(species_id, count)
+	var paid := roundi(sale[0])
+	glut[species_id] = sale[1]
+	_take_from_basket(species_id, count)
+	_earn(paid)
+	return "%s for %d coins. Thank you kindly." % [Species.find(species_id).count_text(count), paid]
+
+
+func _sell_spare() -> String:
+	var before := coins
+	for species_id: String in stores.keys():
+		_sell(species_id, spare(species_id))
+	return "That comes to %d coins. A pleasure, as always." % (coins - before) if coins > before else ""
+
+
+func _buy_seeds(species_id: String) -> String:
+	var species := Species.find(species_id)
+	if species == null or not is_unlocked(species) or coins < species.packet_price:
+		return ""
+	coins -= species.packet_price
+	seeds[species_id] = seeds.get(species_id, 0) + species.packet_seeds
+	return "%d %s seeds, and good luck to every one of them." % [species.packet_seeds, species.title]
+
+
+func _buy_upgrade(id: String, wanted_level: int) -> String:
+	var upgrade := Upgrade.find(id)
+	var level := level_of(id)
+	if upgrade == null or wanted_level != level + 1 or level >= upgrade.steps.size() or coins < upgrade.steps[level]["cost"]:
+		return ""
+	coins -= int(upgrade.steps[level]["cost"])
+	levels[id] = level + 1
+	return "One %s. Everyone in your garden can use it." % upgrade.steps[level]["name"]
+
+
+func _give(neighbor_id: String) -> String:
+	if not requests.has(neighbor_id):
+		return ""
+	var request := requests[neighbor_id]
+	if count_of(request["species"]) < request["count"]:
+		return ""
+	_take_from_basket(request["species"], request["count"])
+	_earn(request["coins"])
+	favors[neighbor_id] = favors.get(neighbor_id, 0) + 1
+	requests.erase(neighbor_id)
+	var words := Neighbor.find(neighbor_id).thanks
+	if request["gift"] != "":
+		var gift := Species.find(request["gift"])
+		seeds[gift.id] = seeds.get(gift.id, 0) + gift.packet_seeds
+		words += " And here, a packet of %s seeds for you." % gift.title
+	return words
+
+
+func _earn(amount: int) -> void:
+	coins += amount
+	earned += amount
+
+
+func _take_from_basket(species_id: String, count: int) -> void:
+	var quality := quality_of(species_id)
+	var left := count_of(species_id) - count
+	if left:
+		stores[species_id] = [left, quality * left]
+	else:
+		stores.erase(species_id)
+
+
+func put_in_basket(species: Species, count: int, quality: float) -> void:
+	var tally: Array = stores.get(species.id, [0, 0.0])
+	stores[species.id] = [tally[0] + count, tally[1] + quality * count]
+	harvested[species.id] = harvested.get(species.id, 0) + count
+
+
+# --- Overnight -------------------------------------------------------------------------
+
+## Prices recover, and neighbors who are not waiting for anything think of something. The
+## ids of plants that could be had soon come from the garden. Returns the neighbors who ask.
+func pass_night(day: int, in_reach: Array[String]) -> Array[String]:
+	for species_id: String in glut.keys():
+		glut[species_id] -= GLUT_RECOVERY
+		if glut[species_id] <= 0.0:
+			glut.erase(species_id)
+	for neighbor_id: String in requests.keys():
+		var request := requests[neighbor_id]
+		if day - request["day"] >= PATIENCE and not request["species"] in in_reach:
+			requests.erase(neighbor_id)
+	var asking: Array[String] = []
+	# They wait until the first harvest, and then ask one at a time.
+	if day % DAYS_BETWEEN_REQUESTS or harvested.is_empty() or in_reach.is_empty():
+		return asking
+	for neighbor in Neighbor.all():
+		if not requests.has(neighbor.id) and favors.get(neighbor.id, 0) <= _fewest_favors():
+			requests[neighbor.id] = _think_of_something(neighbor, day, in_reach)
+			asking.append(neighbor.id)
+			break
+	return asking
+
+
+## Neighbors take turns, so nobody is forgotten.
+func _fewest_favors() -> int:
+	var fewest := 1 << 30
+	for neighbor in Neighbor.all():
+		if not requests.has(neighbor.id):
+			fewest = mini(fewest, favors.get(neighbor.id, 0))
+	return fewest
+
+
+func _think_of_something(neighbor: Neighbor, day: int, in_reach: Array[String]) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s %d %d" % [neighbor.id, day, earned])
+	var species := Species.find(in_reach[rng.randi() % in_reach.size()])
+	var count := rng.randi_range(3, 6) if species.amount == 1 else species.amount * rng.randi_range(1, 3)
+	var gift := ""
+	if (favors.get(neighbor.id, 0) + 1) % GIFT_EVERY == 0:
+		gift = in_reach[rng.randi() % in_reach.size()]
+	return {
+		"species": species.id, "count": count, "gift": gift, "day": day,
+		"coins": roundi(count * species.price * REQUEST_BONUS) + REQUEST_THANKS,
+	}
+
+
+## The seeds that have come into stock since this was last asked.
+func new_on_the_shelf() -> Array[String]:
+	var found: Array[String] = []
+	for species in Species.all():
+		if is_unlocked(species) and species.unlock_after > shelved:
+			found.append(species.id)
+	shelved = total_harvest()
+	return found
+
+
+## Leaves a packet for someone with nothing left to grow, sell or spend.
+func rescue(has_plants: bool) -> bool:
+	var cheapest := 1 << 30
+	for species in Species.all():
+		if is_unlocked(species):
+			cheapest = mini(cheapest, species.packet_price)
+	if has_plants or coins >= cheapest or not stores.is_empty() or seeds.values().any(func(left: int) -> bool: return left > 0):
+		return false
+	seeds[RESCUE_SEED] = Species.find(RESCUE_SEED).packet_seeds
+	return true
+
+
+# --- Sharing and saving ----------------------------------------------------------------
+
+func to_dictionary() -> Dictionary:
+	return {
+		"coins": coins, "earned": earned, "seeds": seeds.duplicate(), "stores": stores.duplicate(true),
+		"harvested": harvested.duplicate(), "glut": glut.duplicate(), "levels": levels.duplicate(),
+		"requests": requests.duplicate(true), "favors": favors.duplicate(),
+		"shelved": shelved,
+	}
+
+
+## Returns null if the data does not add up. Plants and neighbors this version does not know
+## are left out.
+static func from_dictionary(raw: Dictionary) -> Market:
+	for key: String in ["coins", "earned"]:
+		if not raw.get(key) is int or raw[key] < 0:
+			return null
+	for key: String in ["seeds", "stores", "harvested", "glut", "levels", "requests", "favors"]:
+		if not raw.get(key) is Dictionary:
+			return null
+	var market := Market.new()
+	market.coins = raw["coins"]
+	market.earned = raw["earned"]
+	market.seeds.assign(_known(raw["seeds"], TYPE_INT, _is_species))
+	market.harvested.assign(_known(raw["harvested"], TYPE_INT, _is_species))
+	market.glut.assign(_known(raw["glut"], TYPE_FLOAT, _is_species))
+	market.levels.assign(_known(raw["levels"], TYPE_INT, func(id: String) -> bool: return Upgrade.find(id) != null))
+	for id in market.seeds:
+		market.seeds[id] = maxi(market.seeds[id], 0)
+	for id in market.levels:
+		market.levels[id] = clampi(market.levels[id], 0, Upgrade.find(id).steps.size())
+	for id in market.glut:
+		market.glut[id] = clampf(market.glut[id], 0.0, 1.0) if is_finite(market.glut[id]) else 0.0
+	market.shelved = raw["shelved"] if raw.get("shelved") is int else market.total_harvest()
+	market.favors.assign(_known(raw["favors"], TYPE_INT, func(id: String) -> bool: return Neighbor.find(id) != null))
+	var tallies := _known(raw["stores"], TYPE_ARRAY, _is_species)
+	for id: String in tallies:
+		var tally: Array = tallies[id]
+		if tally.size() != 2 or not tally[0] is int or tally[0] < 1 or not tally[1] is float or not is_finite(tally[1]):
+			return null
+		market.stores[id] = [tally[0], clampf(tally[1], 0.0, tally[0])]
+	var asked := _known(raw["requests"], TYPE_DICTIONARY, func(id: String) -> bool: return Neighbor.find(id) != null)
+	for id: String in asked:
+		var request: Dictionary = asked[id]
+		if (request.get("species") is String and _is_species(request["species"]) and request.get("count") is int and request["count"] > 0
+				and request.get("coins") is int and request["coins"] >= 0 and request.get("gift") is String
+				and (request["gift"] == "" or _is_species(request["gift"]))):
+			market.requests[id] = request.duplicate()
+			if not request.get("day") is int:
+				market.requests[id]["day"] = 0
+	return market
+
+
+## For a garden saved before there was a market. Nothing that could be grown is locked again.
+static func for_older_garden(raw_stores: Dictionary) -> Market:
+	var market := Market.new()
+	market.coins = OLDER_COINS
+	for species in Species.all():
+		market.seeds[species.id] = OLDER_SEEDS
+	market.harvested[RESCUE_SEED] = OLDER_HARVEST
+	market.shelved = OLDER_HARVEST
+	for id: Variant in raw_stores:
+		var tally: Variant = raw_stores[id]
+		if _is_species(str(id)) and tally is Array and tally.size() == 2 and int(tally[0]) > 0:
+			market.stores[str(id)] = [int(tally[0]), float(tally[1])]
+	return market
+
+
+static func _is_species(id: String) -> bool:
+	return Species.find(id) != null
+
+
+static func _known(raw: Dictionary, type: Variant.Type, is_known: Callable) -> Dictionary:
+	var found := {}
+	for id: Variant in raw:
+		if id is String and typeof(raw[id]) == type and is_known.call(id):
+			found[id] = raw[id]
+	return found

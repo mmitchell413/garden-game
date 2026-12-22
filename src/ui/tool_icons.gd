@@ -58,6 +58,10 @@ static func weather(kind: DayWeather.Kind, size := 34) -> Texture2D:
 	return _draw(WEATHER[kind], size)
 
 
+static func coin(size := 26) -> Texture2D:
+	return _draw('<circle cx="16" cy="16" r="12.5" fill="#dea234" stroke="#94683b" stroke-width="2.4"/><path d="M16 23c0-5-1-8-6-9 0 5 1 7 6 9zM16 23c0-6 2-10 7-12 0 7-2 10-7 12z" fill="#94683b"/>', size)
+
+
 static func frost(size := 18) -> Texture2D:
 	return _draw('<path d="M16 3v26M5 9l22 14M27 9L5 23" stroke="#4f86ab" stroke-width="4" stroke-linecap="round"/>', size)
 

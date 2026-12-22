@@ -1,0 +1,28 @@
+{
+	"shovel": {"name": "shovel", "seller": "burdock", "steps": [
+		{"name": "broad spade", "cost": 90, "note": "Digs two by two squares at once."},
+		{"name": "giant's spade", "cost": 320, "note": "Digs three by three squares at once."}
+	]},
+	"hoe": {"name": "hoe", "seller": "burdock", "steps": [
+		{"name": "wide rake", "cost": 90, "note": "Rakes two by two squares at once."},
+		{"name": "giant's rake", "cost": 320, "note": "Rakes three by three squares at once."}
+	]},
+	"can": {"name": "watering can", "seller": "burdock", "steps": [
+		{"name": "rain can", "cost": 120, "note": "Waters two by two squares at once."},
+		{"name": "cloud can", "cost": 380, "note": "Waters three by three squares at once."}
+	]},
+	"trowel": {"name": "trowel", "seller": "burdock", "steps": [
+		{"name": "four-seed dibber", "cost": 140, "note": "Fills a whole square with small plants at once."}
+	]},
+	"shears": {"name": "shears", "seller": "burdock", "steps": [
+		{"name": "long shears", "cost": 140, "note": "Cuts every ripe plant of a kind in one square."},
+		{"name": "garden snips", "cost": 380, "note": "Cuts every ripe plant of a kind in two by two squares."}
+	]},
+	"basket": {"name": "basket", "seller": "burdock", "steps": [
+		{"name": "wide basket", "cost": 140, "note": "Picks every ripe plant of a kind in one square."},
+		{"name": "harvest basket", "cost": 380, "note": "Picks every ripe plant of a kind in two by two squares."}
+	]},
+	"almanac": {"name": "three-day forecast", "seller": "wren", "steps": [
+		{"name": "weather almanac", "cost": 150, "note": "Your calendar shows the weather seven days ahead, not three."}
+	]}
+}

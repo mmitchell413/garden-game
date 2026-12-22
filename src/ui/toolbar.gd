@@ -49,7 +49,8 @@ func refresh() -> void:
 	match _belt.tool:
 		Garden.Tool.TROWEL:
 			var species := _belt.seed_species()
-			_detail_title.text = "%s seeds     R  next packet" % species.title.capitalize()
+			var left: int = Session.garden.market.seeds.get(species.id, 0)
+			_detail_title.text = "%s seeds, %s left     R  next packet" % [species.title.capitalize(), left if left else "none"]
 			_detail_note.text = GardenWords.seed_note(species, Session.clock.day)
 			_detail.visible = true
 		Garden.Tool.BASKET:

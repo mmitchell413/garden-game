@@ -60,7 +60,7 @@ func refresh() -> void:
 	next.text = "  R  next"
 	next.add_theme_color_override("font_color", CozyTheme.FADED_INK)
 	_options.add_child(next)
-	_note.text = _builder.kind().note
+	_note.text = "%s. %s" % [_builder.kind().cost_text(), _builder.kind().note]
 
 
 func _make_option(text: String, is_chosen: bool) -> Control:

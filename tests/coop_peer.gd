@@ -44,6 +44,8 @@ func _run_player() -> void:
 	if _role == "host":
 		_check(Session.start_host(profile, PORT) == OK, "host opens the garden")
 		Session.clock.hour = 15.0
+		Session.garden.market.coins = 1000
+		Session.garden.market.put_in_basket(Species.find("radish"), 10, 1.0)
 	else:
 		await _join(profile)
 	_world.enter()
@@ -125,12 +127,14 @@ func _garden_together(own: Gnome) -> void:
 
 	# Once the host says no, a guest's request changes nothing.
 	if _role == "host":
-		Session.let_guests_build(false)
+		Session.let_guests(false, true)
 	_check(await _wait_for(func() -> bool: return not Session.guests_may_build, 4.0), "everyone hears who may build")
 	if _role == "guest":
 		Session.build("tap", Vector2i(_slot * 4, 11), Vector2i(_slot * 4, 11))
 	await _seconds(0.7)
 	_check(Session.garden.layout.pieces.size() == 5, "and guests cannot build after that")
+
+	await _go_to_market(own)
 
 	# The night starts only when the last gnome turns in.
 	if _role == "guest":
@@ -144,6 +148,22 @@ func _garden_together(own: Gnome) -> void:
 	_check(Session.sleepers.is_empty(), "and everyone wakes")
 	for id in Session.garden.plants:
 		_check(Session.garden.stage_of(id) == Garden.Stage.SPROUT, "every radish has sprouted")
+
+
+## One guest sells at the stall, and another tries it from the garden. The purse is shared.
+func _go_to_market(own: Gnome) -> void:
+	var before := Session.garden.market.coins
+	_check(before == 1000 - 4 * PieceKind.find("raised_bed").cost_for(4), "everyone sees the same purse, at %d" % before)
+	if _slot == 2:
+		own.position = MapData.shared().on_ground(MapData.STALLS["bramble"]) + Vector3.UP * 0.1
+	await _seconds(0.7)
+	if _slot in [1, 2]:
+		Session.trade("sell", "radish", 4)
+	_check(await _wait_for(func() -> bool: return Session.garden.market.count_of("radish") == 6, 5.0),
+		"a sale reaches everyone, %d left" % Session.garden.market.count_of("radish"))
+	await _seconds(0.7)
+	_check(Session.garden.market.count_of("radish") == 6, "and nobody sells from across the garden")
+	_check(Session.garden.market.coins > before, "the coins go in the shared purse")
 
 
 ## Arrives once the garden is full and expects a friendly refusal.
