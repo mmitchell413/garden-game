@@ -25,6 +25,9 @@ var is_own := false
 var pitch := 0.0
 ## Only your own gnome has one.
 var belt: ToolBelt
+var builder: Builder
+## How far the view is raised while building.
+var lift := 0.0
 
 var _model := GnomeModel.new()
 var _camera: Camera3D
@@ -82,10 +85,13 @@ func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
 		add_child(_name_tag)
 
 
-func take_tools(bed: BedView, profile: Dictionary) -> void:
+func take_tools(beds: GardenView, built: BuildView, profile: Dictionary) -> void:
 	belt = ToolBelt.new()
 	_camera.add_child(belt)
-	belt.setup(self, bed, GnomeProfile.COAT_COLORS[profile["coat"]])
+	belt.setup(self, beds, GnomeProfile.COAT_COLORS[profile["coat"]])
+	builder = Builder.new()
+	_camera.add_child(builder)
+	builder.setup(self, belt, built)
 
 
 func swing_tool() -> void:
@@ -157,7 +163,7 @@ func walk(wish: Vector2, skipping: bool, delta: float) -> void:
 	if _camera:
 		_bob = fposmod(_bob + speed * delta * 2.6, TAU)
 		var bounce := sin(_bob * 2.0) * 0.022 * clampf(speed / WALK_SPEED, 0.0, 1.0) if Settings.head_bob else 0.0
-		_camera.position.y = EYE_HEIGHT + bounce
+		_camera.position.y = EYE_HEIGHT + bounce + lift
 		_camera.rotation.x = pitch
 		_move_own_hand(delta)
 

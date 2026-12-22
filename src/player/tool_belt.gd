@@ -12,7 +12,7 @@ const HAND_REST := Vector3(0.27, -0.25, -0.5)
 
 var tool := Garden.Tool.SHOVEL
 var seed_index := 0
-## From BedView.look_at_bed: "slot" and "plant", or empty.
+## From GardenView.look_at_soil: "slot" and "plant", or empty.
 var target := {}
 var offer := {}
 ## 0 to 1 while a hold action is under way.
@@ -20,8 +20,10 @@ var hold_progress := 0.0
 var is_at_door := false
 ## True while the calendar covers the view, so nothing is worked unseen.
 var is_reading := false
+## True while the plans are out, when the same keys choose what to build.
+var is_building := false
 
-var _bed: BedView
+var _beds: GardenView
 var _gnome: Gnome
 var _hand := Node3D.new()
 var _held: Node3D
@@ -35,9 +37,9 @@ var _hold_spot := ""
 var _waking_left := 0.0
 
 
-func setup(gnome: Gnome, bed: BedView, coat: Color) -> void:
+func setup(gnome: Gnome, beds: GardenView, coat: Color) -> void:
 	_gnome = gnome
-	_bed = bed
+	_beds = beds
 	add_child(_hand)
 	Paint.part(_hand, Paint.tube(0.058, 0.045, 0.36, 14), coat, Vector3(0.02, -0.05, 0.22), Vector3(-80.0, 0.0, 0.0))
 	Paint.part(_hand, Paint.tube(0.058, 0.058, 0.05, 14), coat.lightened(0.2), Vector3(0.008, -0.018, 0.055), Vector3(-80.0, 0.0, 0.0))
@@ -77,7 +79,7 @@ func _show_tool() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
-	if _waking_left > 0.0 or is_reading:
+	if _waking_left > 0.0 or is_reading or is_building:
 		return
 	if event.is_action_pressed("go_to_bed"):
 		if Session.is_in_bed(_gnome.peer_id):
@@ -110,7 +112,7 @@ func _on_day_started(_day: int, _notes: Array[String]) -> void:
 	_waking_left = Hud.MORNING_SECONDS
 	if is_at_door:
 		# Step out facing the garden.
-		var toward := MapData.BED - Vector2(_gnome.position.x, _gnome.position.z)
+		var toward := -Vector2(_gnome.position.x, _gnome.position.z)
 		_gnome.face(atan2(-toward.x, -toward.y))
 		_gnome.pitch = 0.0
 
@@ -123,10 +125,10 @@ func _process(delta: float) -> void:
 
 
 func _look() -> void:
-	var is_playing := not is_reading and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
+	var is_playing := not is_reading and not is_building and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
 	var feet := Vector2(_gnome.position.x, _gnome.position.z)
 	is_at_door = feet.distance_to(MapData.COTTAGE_DOOR) < 1.9
-	target = _bed.look_at_bed(global_position, -global_basis.z) if is_playing else {}
+	target = _beds.look_at_soil(global_position, -global_basis.z) if is_playing else {}
 	offer = Session.garden.offer(tool, target["slot"], seed_species().id, Session.today()) if not target.is_empty() else {}
 	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):
 		offer["can"] = false
@@ -135,7 +137,7 @@ func _look() -> void:
 			offer["text"] = "Only the host can dig this one up"
 		else:
 			offer["text"] = offer["advice"]
-	_bed.mark(_touched_slots(), offer.get("can", false))
+	_beds.mark(_touched_slots(), offer.get("can", false))
 
 
 ## The slots the tool would work on.
@@ -148,7 +150,7 @@ func _touched_slots() -> Rect2i:
 		if tool != Garden.Tool.CAN or species.size >= Garden.SLOTS_PER_SQUARE:
 			return Garden.area(garden.plants[target["plant"]]["slot"], species)
 	if tool == Garden.Tool.TROWEL:
-		return Garden.area(Garden.corner_for(seed_species(), target["slot"]), seed_species())
+		return Garden.area(garden.corner_for(seed_species(), target["slot"]), seed_species())
 	var corner: Vector2i = target["slot"] / Garden.SLOTS_PER_SQUARE * Garden.SLOTS_PER_SQUARE
 	return Rect2i(corner, Vector2i.ONE * Garden.SLOTS_PER_SQUARE)
 
@@ -192,7 +194,7 @@ func _work(delta: float) -> void:
 func _move_hand(delta: float) -> void:
 	_swing_left = maxf(_swing_left - delta, 0.0)
 	_swap_dip = maxf(_swap_dip - delta * 4.0, 0.0)
-	_hand.visible = not Session.is_in_bed(_gnome.peer_id)
+	_hand.visible = not is_building and not Session.is_in_bed(_gnome.peer_id)
 	var push := sin(PI * _swing_left / SWING_SECONDS)
 	var is_long := tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]
 	_hand.position = HAND_REST + Vector3(0.0, -0.35 * _swap_dip, 0.0)

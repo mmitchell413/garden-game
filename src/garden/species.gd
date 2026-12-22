@@ -40,6 +40,8 @@ var size := 1
 var harvest_tool := Garden.Tool.BASKET
 var harvest_verb := "Pick"
 var has_flowers := false
+## Ids of the pieces that can hold it up, best first. Empty for plants that stand alone.
+var supports: Array = []
 var taste := ""
 var past := ""
 var color := Color.WHITE
@@ -84,6 +86,7 @@ func _init(species_id: String, entry: Dictionary) -> void:
 	harvest_tool = Garden.Tool.SHEARS if entry["harvest_tool"] == "shears" else Garden.Tool.BASKET
 	harvest_verb = entry["harvest_verb"]
 	has_flowers = entry["flowers"]
+	supports = entry.get("supports", [])
 	taste = entry["taste"]
 	past = entry["past"]
 	color = Color(entry["color"])

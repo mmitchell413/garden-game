@@ -10,7 +10,8 @@ const GATHER_SECONDS := 25.0
 const WALK_SECONDS := 2.0
 const SETTLE_SECONDS := 1.5
 const JOIN_TRIES := 20
-const FAR_SLOT := Vector2i(11, 5)
+const BED := Layout.FIRST_BED.position * Garden.SLOTS_PER_SQUARE
+const FAR_SLOT := BED + Vector2i(11, 5)
 
 var _role := "host"
 var _slot := 0
@@ -87,8 +88,8 @@ func _run_player() -> void:
 	await _seconds(0.5)
 	if _role == "host":
 		Session.skip_hours(Session.today().ends - Session.clock.hour + 0.2)
-	_check(await _wait_for(func() -> bool: return Session.garden.soil[17]["moisture"] > 0.6, 5.0),
-		"rain waters the bed for everyone, at %.2f" % Session.garden.soil[17]["moisture"])
+	_check(await _wait_for(func() -> bool: return Session.garden.soil[Vector2i(11, 4)]["moisture"] > 0.6, 5.0),
+		"rain waters the bed for everyone, at %.2f" % Session.garden.soil[Vector2i(11, 4)]["moisture"])
 	if _role == "host":
 		_check(await _wait_for(func() -> bool: return Session.roster.size() == 1, 10.0), "leaving guests are noticed")
 		await get_tree().process_frame
@@ -102,8 +103,8 @@ func _run_player() -> void:
 func _garden_together(own: Gnome) -> void:
 	# Slower computers may still be checking where everyone stood.
 	await _seconds(1.5)
-	var plot := Vector2i(_slot * 3, 2)
-	own.position = MapData.slot_position(plot) + Vector3.UP * 0.1
+	var plot := BED + Vector2i(_slot * 3, 2)
+	own.position = MapData.slot_position(plot, 0.34)
 	await _seconds(0.6)
 	for tool: Garden.Tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.CAN]:
 		Session.use_tool(tool, plot, "radish")
@@ -113,9 +114,23 @@ func _garden_together(own: Gnome) -> void:
 		Session.use_tool(Garden.Tool.SHOVEL, FAR_SLOT)
 	_check(await _wait_for(func() -> bool: return Session.garden.plants.size() == Session.MAX_PLAYERS, 5.0),
 		"everyone's radish is planted, saw %d" % Session.garden.plants.size())
+	await _seconds(0.25)
+	# Everyone builds a small bed at the same time, and all of them see all four.
+	Session.build("raised_bed", Vector2i(_slot * 4, 8), Vector2i(_slot * 4 + 1, 9))
+	_check(await _wait_for(func() -> bool: return Session.garden.layout.beds().size() == 5, 5.0),
+		"everyone's bed is built, saw %d" % Session.garden.layout.beds().size())
 	await _seconds(0.5)
 	_check(Session.garden.soil[Garden.square_of(FAR_SLOT)]["ground"] == Garden.Ground.ROUGH,
 		"nobody can dig from across the garden")
+
+	# Once the host says no, a guest's request changes nothing.
+	if _role == "host":
+		Session.let_guests_build(false)
+	_check(await _wait_for(func() -> bool: return not Session.guests_may_build, 4.0), "everyone hears who may build")
+	if _role == "guest":
+		Session.build("tap", Vector2i(_slot * 4, 11), Vector2i(_slot * 4, 11))
+	await _seconds(0.7)
+	_check(Session.garden.layout.pieces.size() == 5, "and guests cannot build after that")
 
 	# The night starts only when the last gnome turns in.
 	if _role == "guest":

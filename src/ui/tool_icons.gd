@@ -17,6 +17,14 @@ const NEEDS := {
 	"light": '<circle cx="16" cy="16" r="6.500" fill="#dea234"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M7 25l3-3M22 10l3-3" stroke="#dea234" stroke-width="2.800" stroke-linecap="round"/>',
 	"nutrients": '<path d="M4 20c4-3 8-3 12 0s8 3 12 0v8H4z" fill="#7a5340"/><path d="M16 19c0-6-1-9-7-11 0 6 2 9 7 9 0-5 2-8 7-10 0 7-3 10-7 10" fill="#5f8650"/>',
 }
+## The groups of things to build.
+const BUILDING := {
+	"beds": '<path d="M4 14h24v5H4z" fill="#7a5340"/><path d="M3 18h26v9H3z" fill="#c08e5a" stroke="#8a6242" stroke-width="1.6"/><path d="M3 22.500h26" stroke="#8a6242" stroke-width="1.6"/><path d="M10 14V8M22 14V8" stroke="#5f8650" stroke-width="2.6" stroke-linecap="round"/><path d="M10 9c-4 0-5-2-5-4 3 0 5 1 5 4zM22 9c4 0 5-2 5-4-3 0-5 1-5 4z" fill="#5f8650"/>',
+	"paths": '<path d="M12 3h8l7 26H5z" fill="#dcc59b"/><ellipse cx="16" cy="7.500" rx="3.200" ry="1.800" fill="#94866c"/><ellipse cx="14" cy="13.500" rx="4" ry="2.300" fill="#94866c"/><ellipse cx="18" cy="19.500" rx="4.800" ry="2.600" fill="#94866c"/><ellipse cx="13.500" cy="25.800" rx="5.400" ry="2.600" fill="#94866c"/>',
+	"water": '<path d="M16 28V15" stroke="#5f7f9e" stroke-width="3.400" stroke-linecap="round"/><path d="M9 28h14" stroke="#5f7f9e" stroke-width="3.400" stroke-linecap="round"/><path d="M14 12C11 7 7 6 4 9M18 12c3-5 7-6 10-3M16 11V4" fill="none" stroke="#4f86ab" stroke-width="2.600" stroke-linecap="round" stroke-dasharray="3 3.600"/>',
+	"supports": '<path d="M7 29V5M25 29V5M5 8h22M7 15h18M7 22h18M16 29V8" fill="none" stroke="#8a6242" stroke-width="2.600" stroke-linecap="round"/><path d="M16 26c-6-3 6-7 0-11s4-5 1-8" fill="none" stroke="#5f8650" stroke-width="2.800" stroke-linecap="round"/>',
+	"covers": '<path d="M3 27c0-26 26-26 26 0z" fill="#e6e2d6" stroke="#8b99a3" stroke-width="2"/><path d="M8 27C9 12 13 8 16 7.500 19 8 23 12 24 27M5 18h22M16 8v19" fill="none" stroke="#8b99a3" stroke-width="1.500"/>',
+}
 ## In the order of DayWeather.Kind.
 const WEATHER: Array[String] = [
 	'<circle cx="16" cy="16" r="6.5" fill="#dea234"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M7 25l3-3M22 10l3-3" stroke="#dea234" stroke-width="2.8" stroke-linecap="round"/>',
@@ -36,6 +44,10 @@ static var _cache: Dictionary[String, Texture2D] = {}
 
 static func tool(which: Garden.Tool, size := 44) -> Texture2D:
 	return _draw(TOOLS[which], size)
+
+
+static func building(group: String, size := 44) -> Texture2D:
+	return _draw(BUILDING[group], size)
 
 
 static func need(which: String, size := 26) -> Texture2D:

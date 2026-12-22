@@ -21,8 +21,6 @@ const MARIGOLD_LEAF := Color("4f7f40")
 const GREEN_FRUIT := Color("a3bb62")
 ## Fruit stays green to pale orange until it can be picked.
 const UNRIPE_LIMIT := 0.62
-const TWIG := Palette.DARK_OAK
-const TWINE := Color("d8c08c")
 
 static var _material: ShaderMaterial
 static var _cache: Dictionary[String, ArrayMesh] = {}
@@ -151,13 +149,6 @@ func _lettuce(size: float, reach: float) -> void:
 
 func _pea(size: float, reach: float, fruit: float) -> void:
 	var height := FULL_SIZE["pea"].x * reach
-	# Peas arrive with a few twigs to climb.
-	if size > 0.12:
-		for i in 3:
-			var turn := TAU * i / 3.0
-			var foot := Vector3(cos(turn), 0.0, sin(turn)) * 0.26
-			_mesh.stem([foot - Vector3(0.0, 0.1, 0.0), foot * 0.3 + Vector3(0.0, 4.15, 0.0)], 0.032, 0.022, TWIG, 0.0, 0.0, PlantMesh.RIGID)
-		_mesh.ball(Vector3(0.0, 3.85, 0.0), 0.1, TWINE, Vector3(1.0, 0.7, 1.0))
 	var nodes := 2 + roundi(size * 11.0)
 	for vine in 2:
 		var points := PackedVector3Array()
@@ -208,11 +199,6 @@ func _tomato(size: float, reach: float, fruit: float) -> void:
 	var woody := smoothstep(0.05, 0.6, size)
 	if size < 0.1:
 		_seed_leaves(Vector3(0.0, 0.16, 0.0), 0.2, 0.07, TOMATO_LEAF)
-	if size > 0.2:
-		var stake := Vector3(0.24, 0.0, 0.1)
-		_mesh.stem([stake - Vector3(0.0, 0.2, 0.0), stake + Vector3(0.0, 8.0, 0.0)], 0.085, 0.075, Palette.HONEY_OAK, 0.0, 0.0, PlantMesh.RIGID, 8)
-		for tie in floori(height / 1.7):
-			_mesh.ball(Vector3(0.12, 1.4 + tie * 1.7, 0.05), 0.17, TWINE, Vector3(1.15, 0.32, 0.8), 0.0, 0.02)
 	var nodes := 3 + roundi(size * 17.0)
 	var points := PackedVector3Array()
 	for i in nodes + 1:

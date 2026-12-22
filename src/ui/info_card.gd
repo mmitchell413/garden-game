@@ -51,7 +51,8 @@ func show_soil(garden: Garden, slot: Vector2i, day: int) -> void:
 	var square := garden.soil[Garden.square_of(slot)]
 	_title.text = GardenWords.GROUND_NAMES[square["ground"]]
 	_mark.visible = false
-	_subtitle.text = "Soil temperature %d°F" % roundi(Climate.soil(day))
+	var bed := garden.layout.kind_of(garden.layout.bed_at(Garden.square_of(slot)))
+	_subtitle.text = "%s, soil at %d°F" % [bed.label(), roundi(bed.felt_high(Climate.soil(day)))]
 	_set_row("water", square["moisture"], GardenWords.moisture_word(square["moisture"]))
 	_set_row("nutrients", square["nutrients"], GardenWords.score_word(square["nutrients"] / Garden.FULL_NUTRIENTS))
 	_rows["warmth"].visible = false

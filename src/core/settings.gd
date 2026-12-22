@@ -15,6 +15,8 @@ var field_of_view := 75.0
 var head_bob := true
 var grass_density := 1.0
 var last_address := ""
+## For hosting: whether friends may build, or only tend plants.
+var guests_may_build := true
 
 
 func _ready() -> void:
@@ -44,5 +46,5 @@ func profile() -> Dictionary:
 func _keys() -> Array[String]:
 	return [
 		"gnome_name", "hat", "coat", "mouse_sensitivity", "invert_look",
-		"field_of_view", "head_bob", "grass_density", "last_address",
+		"field_of_view", "head_bob", "grass_density", "last_address", "guests_may_build",
 	]

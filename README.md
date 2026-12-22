@@ -3,9 +3,9 @@
 A cozy first-person gardening game for one to four garden gnomes, made with Godot 4.8. Plants
 will follow real biology, scaled so that a season lasts 28 days.
 
-The game is being built in stages. So far you can walk around Cottage Hollow, tend one garden
-bed with five kinds of plants through four seasons of weather, and invite up to three friends on your
-network.
+The game is being built in stages. So far you can lay out a garden in
+Cottage Hollow with beds, paths, sprinklers and supports, tend five kinds of plants through
+four seasons of weather, and invite up to three friends on your network.
 
 ## Play
 
@@ -22,6 +22,7 @@ F5.
 | 1 to 6 or mouse wheel | Change tool |
 | Q | Take the right tool for what you are looking at |
 | R | Next seed packet, with the trowel in hand |
+| B | Build: beds, paths, water, supports and covers |
 | C | Calendar and three-day forecast |
 | E | Go to bed, at the cottage door |
 | G | Wave |
@@ -31,7 +32,25 @@ F5.
 Dig a patch, rake it with the hoe, plant with the trowel, water it, and sleep. The day ends
 when everyone is in bed, or at midnight.
 
-Each day has its own weather. Rain waters the bed, heat dries it, and frost nips tender plants
+Press B to plan the garden. The view rises, and the lawn shows its grid of squares.
+
+| Key while building | Action |
+| --- | --- |
+| 1 to 5 | Beds, paths, water, supports or covers |
+| R or mouse wheel | Next choice |
+| Click, or click and drag | Place it, or fill an area |
+| F | Move what you are looking at (R turns it, F or Esc leaves it where it was) |
+| Hold X | Take it back (keep holding and sweep to clear a path or hose) |
+| B or Esc | Finish |
+
+Everything is free for now, and will cost coins once there is a market. Moving a bed keeps
+its soil, plants, supports and cover, and clicking a bed with another kind of bed rebuilds it
+around its plants. Sprinklers water nearby beds each morning once a hose
+joins them to a tap. Peas need a trellis and tomatoes a stake or cage, or the wind bends them.
+Friends can change only what they built during their visit, and the host can switch off
+building for them in the pause menu.
+
+Each day has its own weather. Rain waters the beds, heat dries it, and frost nips tender plants
 in early spring and from mid autumn. A hard frost ends them. The forecast is always right.
 
 The garden is saved on the host's computer as `garden.save`, in Godot's user data folder for
@@ -55,11 +74,12 @@ Add `--port=NUMBER` to both to use another port.
 | Folder | What is there |
 | --- | --- |
 | `src/core` | Rules with no graphics: calendar, clock, gnome profile, settings, palette |
-| `src/garden` | Plant, soil and weather rules, saving, the words on cards, and generated plant models |
+| `src/garden` | Plant, soil, building and weather rules, saving, the words on cards, and generated plant models |
 | `data/plants.json` | Growing facts for each plant, with real days to harvest |
+| `data/pieces.json` | Everything that can be built, and what it does for plants |
 | `src/net` | `Session`, the only place that sends or receives network messages |
 | `src/world` | The map, grass, trees, sky, seasons and weather effects |
-| `src/player` | Gnome movement and model, tools and aiming |
+| `src/player` | Gnome movement and model, tools, aiming and building |
 | `src/ui` | Menus and on-screen text |
 | `shaders` | Cartoon lighting, grass, water, sky, plants, soil |
 

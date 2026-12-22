@@ -12,24 +12,33 @@ instance uniform float droop : hint_range(0.0, 1.0) = 0.0;
 instance uniform float yellowing : hint_range(0.0, 1.0) = 0.0;
 instance uniform float frosted : hint_range(0.0, 1.0) = 0.0;
 instance uniform float bruised : hint_range(0.0, 1.0) = 0.0;
+// How far it has flopped over: 0 is upright.
+instance uniform float lean : hint_range(0.0, 1.0) = 0.0;
 instance uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 
 uniform vec3 yellow : source_color = vec3(0.86, 0.74, 0.32);
 uniform float sway = 0.12;
 
 varying vec2 place;
+varying vec3 world_position;
 
 void vertex() {
 	place = VERTEX.xz + VERTEX.y * vec2(0.7, 0.4);
 	vec2 root = MODEL_MATRIX[3].xz;
 	VERTEX.xz *= 1.0 - droop * 0.18 * clamp(UV.x, 0.0, 1.0);
 	VERTEX.y = max(VERTEX.y * (1.0 - droop * 0.06) - droop * UV.x * 0.45, min(VERTEX.y, 0.02));
+	VERTEX.xz += vec2(0.8, 0.6) * lean * VERTEX.y * 0.8;
+	VERTEX.y *= 1.0 - lean * 0.5;
 	float gust = wind_at(root + VERTEX.xz * 0.5, TIME);
 	float flutter = sin(TIME * 2.6 + VERTEX.y * 3.0 + root.x * 5.0) * 0.25;
 	VERTEX.xz += vec2(0.8, 0.55) * (gust + flutter) * sway * UV.y * (1.0 - droop * 0.6);
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
+	if (is_thinned(world_position, FRAGCOORD.xy)) {
+		discard;
+	}
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}

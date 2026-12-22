@@ -49,6 +49,11 @@ func set_gnomes(positions: PackedVector4Array) -> void:
 	_grass_material.set_shader_parameter("gnomes", positions)
 
 
+## Where beds and paths keep the grass away.
+func set_built(built: Texture2D) -> void:
+	_grass_material.set_shader_parameter("built", built)
+
+
 func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, rng: RandomNumberGenerator) -> void:
 	var transforms: Array[Transform3D] = []
 	var extras: Array[Color] = []
@@ -97,7 +102,6 @@ func _can_grow(point: Vector2, path_gap: float) -> bool:
 	return (point.length() < MapData.EDGE_RADIUS
 		and MapData.path_distance(point) > path_gap
 		and MapData.pond_distance(point) > 0.9
-		and MapData.bed_distance(point) > 0.3
 		and point.distance_to(MapData.COTTAGE) > MapData.COTTAGE_RADIUS - 0.4)
 
 

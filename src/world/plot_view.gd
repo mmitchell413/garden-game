@@ -1,0 +1,86 @@
+class_name PlotView
+extends Node3D
+## One bed: its sides, its soil and the slope that lets gnomes walk onto it.
+
+const SOIL_SHADER := preload("res://shaders/soil.gdshader")
+const SOIL_DETAIL := 14
+## Seconds for wet soil to darken.
+const SOIL_EASE := 3.0
+
+var area := Rect2i()
+
+var _material := ShaderMaterial.new()
+var _image: Image
+var _texture: ImageTexture
+var _shown: Array[Color] = []
+var _squares: Array[Vector2i] = []
+
+
+func build(kind: PieceKind, new_area: Rect2i) -> void:
+	area = new_area
+	position = MapData.area_middle(area)
+	_squares = Layout.squares_in(area)
+	add_child(PieceModel.create(kind, area.size))
+	_add_soil(kind.height)
+	_add_slope(kind.height)
+	_ease_soil(INF)
+
+
+func _process(delta: float) -> void:
+	_ease_soil(delta)
+
+
+func _ease_soil(delta: float) -> void:
+	var share := 1.0 - exp(-SOIL_EASE * delta)
+	var has_changed := false
+	for i in _squares.size():
+		if not Session.garden.soil.has(_squares[i]):
+			continue
+		var square := Session.garden.soil[_squares[i]]
+		var target := Color(square["moisture"], square["ground"] / 2.0, square["nutrients"])
+		if _shown.size() <= i:
+			_shown.append(target)
+		elif not _shown[i].is_equal_approx(target):
+			_shown[i] = _shown[i].lerp(target, share)
+		else:
+			continue
+		_image.set_pixel(i % area.size.x, i / area.size.x, _shown[i])
+		has_changed = true
+	if has_changed:
+		_texture.update(_image)
+
+
+func _add_soil(height: float) -> void:
+	_image = Image.create_empty(area.size.x, area.size.y, false, Image.FORMAT_RGBAF)
+	_texture = ImageTexture.create_from_image(_image)
+	_material.shader = SOIL_SHADER
+	_material.set_shader_parameter("squares", _texture)
+	_material.set_shader_parameter("grid", Vector2(area.size))
+	_material.set_shader_parameter("corner", Vector2(area.position))
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(area.size) * MapData.SQUARE
+	plane.subdivide_width = area.size.x * SOIL_DETAIL
+	plane.subdivide_depth = area.size.y * SOIL_DETAIL
+	var soil := MeshInstance3D.new()
+	soil.mesh = plane
+	soil.material_override = _material
+	soil.position.y = height
+	soil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(soil)
+
+
+## Gently sloped edges let gnomes stroll straight onto the soil without hopping.
+func _add_slope(height: float) -> void:
+	var half := Vector2(area.size) * MapData.SQUARE / 2.0
+	var points := PackedVector3Array()
+	for level: Vector2 in [Vector2(0.35 + height, -0.05), Vector2(0.05, height)]:
+		for x: float in [-1.0, 1.0]:
+			for z: float in [-1.0, 1.0]:
+				points.append(Vector3((half.x + level.x) * x, level.y, (half.y + level.x) * z))
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = points
+	var shape := CollisionShape3D.new()
+	shape.shape = hull
+	var body := StaticBody3D.new()
+	body.add_child(shape)
+	add_child(body)

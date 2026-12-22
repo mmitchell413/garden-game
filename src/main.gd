@@ -51,6 +51,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("calendar") or (event.is_action_pressed("pause") and _hud.is_calendar_open()):
 		_hud.toggle_calendar()
+	elif event.is_action_pressed("pause") and _hud.is_building():
+		_hud.step_back_from_building()
 	elif event.is_action_pressed("pause"):
 		_pause.open()
 	elif event.is_action_pressed("wave"):
@@ -137,7 +139,7 @@ func _enter_garden() -> void:
 	_menu.process_mode = Node.PROCESS_MODE_DISABLED
 	_hud.visible = true
 	world.enter()
-	_hud.begin(world.own_gnome().belt)
+	_hud.begin(world.own_gnome())
 	_capture_mouse()
 
 
