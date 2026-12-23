@@ -70,7 +70,14 @@ func _test_garden_kit() -> void:
 			_check(extra.x > 0.0 and extra.y > 0.0 and extra.x < 0.65 and extra.y < 0.65,
 				"%s rails fit the footprint %s" % [kind, size])
 			model.free()
+	var icons := {}
 	for species in Species.all():
+		var icon := ToolIcons.plant(species, 34).get_image()
+		_equal(icon.get_size(), Vector2i(34, 34), species.id + " fits the stall row")
+		_check(icon.get_used_rect().has_area(), species.id + " has a visible icon")
+		var fingerprint := hash(icon.get_data())
+		_check(not icons.has(fingerprint), species.id + " has a distinct icon")
+		icons[fingerprint] = true
 		var stages := [Vector2(0, -1), Vector2(0.5, -1), Vector2(1, 1 if species.has_flowers else -1)]
 		if species.has_flowers:
 			stages.append_array([Vector2(0.8, 0.2), Vector2(0.9, 0.6)])

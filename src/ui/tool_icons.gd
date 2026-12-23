@@ -24,6 +24,25 @@ const WEATHER: Array[String] = [
 	'<circle cx="16" cy="13" r="7" fill="#c96f4a"/><path d="M16 1v3M4 13h3M25 13h3M7 5l2 2M25 5l-2 2" stroke="#c96f4a" stroke-width="2.8" stroke-linecap="round"/><path d="M6 25c3-3 5 3 8 0s5 3 8 0 3 1 4 1" fill="none" stroke="#c96f4a" stroke-width="2.6" stroke-linecap="round"/>',
 ]
 
+const PLANTS := preload("res://assets/ui/plants.png")
+## One row per sheet row, independent of the order in plants.json.
+const PLANT_IDS := [
+	"pea", "spinach", "turnip", "calendula", "marigold", "carrot", "tomato",
+	"beet", "green_onion", "chard", "zinnia", "bush_bean", "kale", "dill",
+	"alyssum", "cucumber", "basil", "nasturtium", "potato", "broccoli", "sunflower",
+	"corn", "parsley", "cosmos", "cilantro", "zucchini", "pansy", "bachelors_button",
+	"onion", "pole_bean", "tulip", "daffodil", "crocus", "garlic", "chives",
+	"strawberry", "mint", "snapdragon", "cabbage", "thyme", "bell_pepper", "cauliflower",
+	"pumpkin", "leek", "chamomile", "eggplant", "okra", "sweet_pea", "parsnip",
+	"fennel", "ranunculus", "cantaloupe", "dahlia", "butternut", "brussels", "hot_chili",
+	"lisianthus", "watermelon", "sweet_potato", "rose", "artichoke", "echinacea", "lavender",
+	"rosemary", "foxglove", "hollyhock", "larkspur", "oriental_lily", "hydrangea", "raspberry",
+	"rhubarb", "asparagus", "grape", "blueberry", "peony", "lemongrass", "saffron",
+	"lotus", "venus_flytrap", "wasabi", "blue_poppy", "ginger", "turmeric", "black_bat_flower",
+	"moth_orchid", "bird_of_paradise", "pineapple", "papaya", "passionfruit", "banana", "fig",
+	"dragon_fruit", "meyer_lemon", "coffee", "vanilla", "olive", "cacao", "titan_arum",
+]
+static var _plants: Image
 static var _cache: Dictionary[String, Texture2D] = {}
 
 
@@ -47,26 +66,24 @@ static func weather(kind: DayWeather.Kind, size := 34) -> Texture2D:
 	return _draw(WEATHER[kind], size)
 
 
-## A plant's fruit, root, leaf or flower, in its own color.
+## Radish and lettuce are on the original journal sheet.
 static func plant(species: Species, size := 44) -> Texture2D:
-	if species.id == "radish" or species.id == "lettuce":
-		return CozyTheme.art(CozyTheme.Art.RADISH if species.id == "radish" else CozyTheme.Art.LETTUCE, size)
-	var color := species.color.to_html(false)
-	var dark := species.color.darkened(0.22).to_html(false)
-	var leaf := "5f8650"
-	var shapes := {
-		"root": '<path d="M16 11c-3-6-7-7-10-7 1 5 4 8 10 8zM16 11c3-6 7-7 10-7-1 5-4 8-10 8z" fill="#%s"/><path d="M7 16c0-7 18-7 18 0 0 6-6 8-9 14-3-6-9-8-9-14z" fill="#%s" stroke="#%s" stroke-width="1.6"/>' % [leaf, color, dark],
-		"leaf": '<path d="M16 29C6 27 3 17 7 8c5 2 8 6 9 12 1-6 4-10 9-12 4 9 1 19-9 21z" fill="#%s" stroke="#%s" stroke-width="1.6"/><path d="M16 29C11 21 11 10 16 3c5 7 5 18 0 26z" fill="#%s" stroke="#%s" stroke-width="1.6"/>' % [color, dark, species.color.lightened(0.14).to_html(false), dark],
-		"pod": '<path d="M25 4l-3 4" stroke="#%s" stroke-width="2.6" stroke-linecap="round"/><path d="M23 7c4 8-6 21-18 21C4 17 13 6 23 7z" fill="#%s" stroke="#%s" stroke-width="1.6"/><path d="M9 24C12 17 16 13 21 11" stroke="#%s" stroke-width="2" stroke-linecap="round"/>' % [leaf, color, dark, species.color.lightened(0.3).to_html(false)],
-		"fruit": '<circle cx="16" cy="19" r="10.500" fill="#%s" stroke="#%s" stroke-width="1.6"/><path d="M16 11C14 6 10 5 6 6c2 4 5 6 10 5zM16 11V4M16 11c2-4 6-5 9-4-2 4-5 5-9 4z" fill="#%s" stroke="#%s" stroke-width="1.6"/>' % [color, dark, leaf, leaf],
-	}
-	if species.picture != "flower":
-		return _draw(shapes[species.picture], size)
-	var petals := ""
-	for i in 6:
-		petals += '<ellipse cx="16" cy="8" rx="4.800" ry="6.500" fill="#%s" stroke="#%s" stroke-width="1.4" transform="rotate(%d 16 16)"/>' % [color, dark, i * 60]
-	var is_yellow := species.color.g > 0.6 and species.color.b < 0.45
-	return _draw(petals + '<circle cx="16" cy="16" r="4.200" fill="#%s"/>' % ("a5613a" if is_yellow else "e9b93c"), size)
+	if species.id == "radish":
+		return CozyTheme.art(CozyTheme.Art.RADISH, size)
+	if species.id == "lettuce":
+		return CozyTheme.art(CozyTheme.Art.LETTUCE, size)
+	var key := "plant:%s:%d" % [species.id, size]
+	if not _cache.has(key):
+		if _plants == null:
+			_plants = PLANTS.get_image()
+		var index := PLANT_IDS.find(species.id)
+		assert(index >= 0, "Missing plant icon for " + species.id)
+		var cell := Vector2i(index % 7, index / 7)
+		var image := _plants.get_region(Rect2i(cell * 128, Vector2i(128, 128)))
+		if size != 128:
+			image.resize(size, size, Image.INTERPOLATE_LANCZOS)
+		_cache[key] = ImageTexture.create_from_image(image)
+	return _cache[key]
 
 
 static func coin(size := 26) -> Texture2D:
