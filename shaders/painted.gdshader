@@ -59,12 +59,14 @@ void fragment() {
 		// Glaze in the contact shadow just below the swept moustache.
 		float chin = length((local.xy - vec2(0.0, -0.045)) * vec2(6.8, 21.0));
 		float contact = (1.0 - smoothstep(0.2, 1.2, chin)) * smoothstep(-0.28, -0.236, local.z);
-		base *= 1.0 - 0.16 * contact;
+		base *= 1.0 - 0.28 * contact;
 		base *= vec3(0.995, 1.015, 1.01);
-		lightness = 0.059;
+		brush.y *= 0.52;
+		lightness = 0.104;
 	} else if (finish == FELT) {
 		brush = vec2(local.y + 0.2 * local.x - 0.28 * local.z, local.x - 0.6 * local.z);
-		lightness = 0.059;
+		lightness = 0.105;
+		base += warm * (0.024 + 0.041 * smoothstep(0.18, 0.73, local.y));
 		base *= mix(vec3(0.9, 0.81, 0.86), vec3(1.0, 1.18, 1.14), smoothstep(0.16, 0.78, local.y));
 		// Worn band and a thin, lighter turn of the rolled hem.
 		base += warm * (0.042 * smoothstep(0.36, 0.83, n.y) + 0.025 * edge);
@@ -78,21 +80,27 @@ void fragment() {
 	} else if (finish == LEATHER) {
 		brush = vec2(p.y - p.x * 0.36, p.x);
 		base = mix(base, vec3(0.61, 0.42, 0.29), 0.10);
-		base *= 0.93 + 0.09 * smoothstep(-0.49, 0.66, n.y);
-		base += warm * smoothstep(0.2, 0.85, n.y) * 0.039;
+		base *= 0.86 + 0.19 * smoothstep(-0.49, 0.66, n.y);
+		base += warm * smoothstep(0.2, 0.85, n.y) * 0.059;
+		lightness = 0.118;
 	} else if (finish == TIN || (finish == TOOL && COLOR.b > COLOR.r)) {
 		// Broad vertical swipes of sky and earth on aged, matte tin.
 		float streak = daubs(vec2(p.x * 35.0, local.y * 6.0));
 		float band = smoothstep(0.56, 0.96, dot(NORMAL, normalize(vec3(-0.57, 0.22, 0.8))) + streak * 0.14);
 		base *= mix(vec3(0.74, 0.69, 0.59), vec3(0.97, 0.95, 0.88), smoothstep(-0.85, 0.55, n.y));
-		base += warm * (band * 0.125 + edge * 0.048);
-		lightness = 0.067;
+		base += warm * (band * 0.18 + edge * 0.072);
+		lightness = 0.105;
 	} else if (finish == TOOL) {
 		// Draw the grain along the shaft and catch the turned edges.
 		brush = vec2(local.x + 0.65 * local.y, local.z * 0.25);
 		brush.x += 0.003 * sin(17.0 * local.z);
 		base += warm * (0.034 * edge + 0.026 * abs(n.z));
-		lightness = 0.093;
+		lightness = 0.125;
+	} else if (finish == WOOL) {
+		brush = vec2(p.x + 0.009 * sin(p.y * 36.0), p.y * 0.66);
+		base *= 0.92 + 0.13 * smoothstep(-0.65, 0.6, n.y);
+		base += warm * (0.028 * edge + 0.022 * smoothstep(0.15, 0.83, n.y));
+		lightness = 0.115;
 	} else if (finish == MASONRY) {
 		wash = daubs(p * 4.3);
 		brush = vec2(p.y + p.x * 0.14, p.x) * 0.28;
