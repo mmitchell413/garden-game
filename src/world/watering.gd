@@ -1,7 +1,8 @@
 extends MultiMeshInstance3D
 ## One shower per use. Each drop keeps its launch position even if the player turns.
 
-const DROPS := 72
+const JETS := 9
+const DROPS := JETS * 8
 const POUR := 0.19
 const FLIGHT := 0.26
 const SPLASH := 0.13
@@ -19,10 +20,12 @@ func _init(can: ToolModel, target: Vector3) -> void:
 	_can = can
 	position = target
 	_starts.resize(DROPS)
-	var drop := Paint.ball(0.009)
-	drop.radial_segments = 6
-	drop.rings = 3
-	drop.material = Paint.toon(Color("b0e2ee"), Color("fff8ce"), 0.29)
+	var drop := Paint.ball(0.012)
+	drop.radial_segments = 10
+	drop.rings = 6
+	var water := ShaderMaterial.new()
+	water.shader = preload("res://shaders/watering.gdshader")
+	drop.material = water
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -41,18 +44,25 @@ func _process(delta: float) -> void:
 		_source = to_local(_can.to_global(ROSE))
 	for i in count:
 		var t := (_age - POUR * i / DROPS) / FLIGHT
-		var fan := Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * sqrt(float(i % 13 + 1) / 13.0)
+		# Keep a few distinct streams close to the rose. Break them into
+		# uneven beads as they spread towards the roots.
+		var jet := i % JETS
+		var angle := jet * 2.4 + 0.068 * sin(i * 1.7)
+		var radius := sqrt((jet + 0.45) / JETS)
+		var fan := Vector3(cos(angle), 0, sin(angle)) * radius
+		var size := 0.85 + 0.21 * sin(i * 4.7)
 		if i >= _launched:
 			_starts[i] = _source + fan * 0.046
 		var start := _starts[i]
-		var end := fan * 0.31
+		var end := fan * (0.29 + 0.037 * sin(i * 2.1))
 		var at := start.lerp(end, t) + Vector3.UP * (0.42 * t * (1.0 - t))
 		var velocity := end - start + Vector3.UP * (0.42 - 0.84 * t)
-		var shape := Vector3(0.8, 0.8, 1.9)
+		var stretch := lerpf(3.7, 1.32, smoothstep(0.18, 0.96, t))
+		var shape := Vector3(size, size, stretch * size)
 		if t > 1.0:
 			var bounce := minf(1.0, (t - 1.0) * FLIGHT / SPLASH)
 			at = end + fan * 0.10 * bounce + Vector3.UP * (0.32 * bounce * (1.0 - bounce))
-			shape = Vector3.ONE * (1.0 - bounce)
+			shape = Vector3.ONE * size * (1.0 - bounce * bounce)
 		if velocity.is_zero_approx():
 			velocity = Vector3.DOWN
 		var basis := Basis.looking_at(velocity, Vector3.RIGHT if absf(velocity.normalized().y) > 0.99 else Vector3.UP)

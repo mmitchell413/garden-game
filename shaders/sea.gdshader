@@ -87,6 +87,7 @@ void fragment() {
 	float clarity = 1.0 - smoothstep(0.26, 1.3, length(fwidth(at)));
 	float broken = mix(swell, mix(stroke, fine, 0.32 * detail), clarity);
 	float sparkle = smoothstep(0.69, 0.9, broken + ripple * 0.13) * (0.37 + 0.63 * clarity);
+	sparkle += 0.58 * wave_catch(stroke, fine) * detail * (1.0 - foam);
 	float sun = light_path(ray, swell);
 	water += vec3(0.24, 0.23, 0.175) * sparkle * (1.0 - distance_wash);
 	water += vec3(0.38) * detail * rain_rings(at, TIME);

@@ -5,7 +5,7 @@ shader_type spatial;
 #include "season.gdshaderinc"
 
 uniform sampler2D squares : filter_nearest, repeat_disable;
-uniform sampler2D contact : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform sampler2D contact : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
 uniform sampler2D roots : filter_nearest, repeat_disable;
 uniform vec2 grid = vec2(6.0, 3.0);
 // Where the bed starts on the lawn, so no two beds have the same crumbs.
@@ -103,7 +103,7 @@ void fragment() {
 	float wash = value_noise(paper * 6.5);
 	// Sample through the clods so a patch never stretches down a steep face.
 	float brush = layer > 0.5 ? volume_noise(world * 32.0 + wash)
-		: value_noise(paper * vec2(24.0, 39.0) + wash);
+		: pigment_noise(paper * vec2(24.0, 39.0) + wash);
 	float close = 1.0 - smoothstep(0.3, 1.05, length(fwidth(world * 92.0)));
 	float grain = layer > 0.5 ? volume_noise(world * 92.0 + brush)
 		: value_noise(paper * 92.0 + brush);
@@ -138,7 +138,28 @@ void fragment() {
 	float grit = smoothstep(0.74, 0.83, fleck + 0.16 * (wash - 0.5)) * shoulder;
 	color += vec3(0.102, 0.071, 0.043) * grit * close * max(up, 0.0);
 	vec2 margin = min(at, 1.0 - at) * grid;
-	float board = 1.0 - smoothstep(0.0, 0.18, min(margin.x, margin.y));
+	float wall = min(margin.x, margin.y);
+	float board = 1.0 - smoothstep(0.0, 0.22, wall + (brush - 0.5) * 0.08);
+	// Warm dry shoulders above plum-coloured pockets. Compost stays in the hollows.
+	float pocket = clamp(seam * (0.36 + 0.45 * damp) + board * 0.27, 0.0, 1.0);
+	color *= mix(vec3(1.0), vec3(0.74, 0.62, 0.79), pocket);
+	color += vec3(0.034, 0.019, 0.007) * shoulder * worked * (1.0 - damp) * max(up, 0.0);
+	if (layer < 0.5) {
+		// A forked root or a short, square-ended piece of straw, aligned to the soil.
+		vec2 cell = paper * 5.3;
+		float seed = hash21(floor(cell));
+		vec2 q = fract(cell) - 0.5;
+		vec2 dir = vec2(cos(seed * TAU), sin(seed * TAU));
+		q = vec2(dot(q, dir), dot(q, vec2(-dir.y, dir.x)));
+		float straw = step(0.91, seed);
+		float spine = q.y + (1.0 - straw) * (0.048 * sin(q.x * 11.0) + 0.19 * q.x);
+		float fork = abs(spine - 0.51 * q.x) + max(0.0, abs(q.x - 0.095) - 0.095);
+		float line = min(abs(spine), fork + 0.3 * straw);
+		float width = mix(0.024 - 0.04 * q.x, 0.033, straw);
+		float fibre = (1.0 - smoothstep(width * 0.44, width + 0.013, line)) * (1.0 - smoothstep(0.27, 0.34, abs(q.x)));
+		float show = smoothstep(0.77, 0.89, seed) * smoothstep(0.22, 0.49, brush);
+		color = mix(color, vec3(0.42, 0.24, 0.094) * (1.0 - damp * 0.56), fibre * show * close * (0.21 + 0.42 * soil.b));
+	}
 	color *= mix(vec3(1.0), vec3(0.49, 0.45, 0.56), max(board, root.x - root.y));
 	color = mix(color, FROST, frost_cover * 0.35 * brush);
 	color += vec3(0.39, 0.42, 0.45) * splash(soil_world, TIME, length(VERTEX)) * max(up, 0.0);

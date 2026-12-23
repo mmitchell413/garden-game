@@ -26,13 +26,16 @@ void fragment() {
 		NORMAL = -NORMAL;
 	}
 	float wash = value_noise(UV * 3.0);
-	float grain = value_noise(UV * vec2(38.0, 12.0) + wash);
-	vec3 pigment = color.rgb * (0.9 + 0.13 * wash + 0.074 * grain);
+	float grain = pigment_noise(UV * vec2(38.0, 12.0) + wash);
+	vec3 dye = garden_pigment(color.rgb);
+	vec3 pigment = dye * (0.9 + 0.13 * wash + 0.074 * grain);
 	float cover = color.a;
 	if (glass) {
 		// Broken, sky-coloured brush marks and a pooling of teal along the rails.
 		float diagonal = UV.x * 2.3 - UV.y * 1.7 + 0.48 * wash;
-		float shine = smoothstep(0.42, 1.0, sin(diagonal)) * (0.25 + 0.55 * grain);
+		float shine = smoothstep(0.42, 1.0, sin(diagonal)) * (0.25 + 0.42 * grain);
+		float glint = 1.0 - smoothstep(0.014, 0.062, abs(sin(diagonal) - 0.69));
+		shine += 0.18 * glint * smoothstep(0.29, 0.69, grain);
 		float rim = 1.0 - smoothstep(0.03, 0.21, min(abs(UV.y - eave), abs(UV.y - 0.5 * eave)));
 		pigment = mix(pigment, vec3(0.96, 0.99, 0.85), shine);
 		pigment *= 1.0 - 0.27 * rim;
@@ -63,13 +66,13 @@ void fragment() {
 		float band = 1.0 - smoothstep(0.048 - aa, 0.061 + aa, d + 0.006 * (grain - 0.5));
 		float stitches = (1.0 - smoothstep(0.002, 0.005 + aa, abs(d - 0.038)))
 			* smoothstep(-0.45, 0.35, sin((seam < height - 0.73 ? UV.y : UV.x) * 125.0)) * (1.0 - smoothstep(0.004, 0.025, fwidth(UV.y)));
-		vec3 binding = mix(color.rgb, vec3(0.84, 0.59, 0.29), 0.16) * (0.69 + 0.26 * grain + 0.14 * wash);
+		vec3 binding = mix(dye, vec3(0.84, 0.59, 0.29), 0.16) * (0.69 + 0.26 * grain + 0.14 * wash);
 		binding *= 1.0 - 0.27 * smoothstep(0.02, 0.056, d);
 		pigment = mix(pigment, binding + stitches * vec3(0.37, 0.23, 0.09), band);
 		cover = mix(cover, 0.83, band);
 	}
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	ALBEDO = mix(pigment, SNOW, snow_on(abs(world_normal.y), 0.3));
+	ALBEDO = garden_albedo(mix(pigment, SNOW, snow_on(abs(world_normal.y), 0.3)));
 	ALPHA = cover * (1.0 - planning * 0.75);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

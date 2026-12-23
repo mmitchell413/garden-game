@@ -14,7 +14,7 @@ const TOMATO := preload("res://assets/models/tomato.glb")
 const CALYX := preload("res://assets/models/calyx.glb")
 
 # Order matches the finish selector in painted.gdshader.
-enum Finish { WOOL, FELT, HAIR, SKIN, LEATHER, TIN, TOOL, WICKER, BARK, MASONRY, SLATE, JOINERY, GOURD, WILDLIFE, BOTANICAL, PICKET }
+enum Finish { WOOL, FELT, HAIR, SKIN, LEATHER, TIN, TOOL, WICKER, BARK, MASONRY, SLATE, JOINERY, GOURD, WILDLIFE, BOTANICAL, PICKET, CLAY }
 const PAINTED := preload("res://shaders/painted.gdshader")
 static var _finishes: Dictionary[String, ShaderMaterial] = {}
 static var _meshes: Dictionary[PackedScene, Mesh] = {}

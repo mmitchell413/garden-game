@@ -1,11 +1,11 @@
 shader_type spatial;
 #include "meadow.gdshaderinc"
-uniform sampler2D loose_contacts : filter_linear_mipmap, repeat_disable;
-uniform sampler2D contacts : filter_linear_mipmap, repeat_disable;
+uniform sampler2D loose_contacts : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D contacts : filter_linear_mipmap_anisotropic, repeat_disable;
 
 // Distances in units: R to a path, G to the garden lawn (negative inside), B to the pond.
 uniform sampler2D field : filter_linear, repeat_disable;
-uniform sampler2D grass_roots : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform sampler2D grass_roots : hint_default_black, filter_linear_mipmap_anisotropic, repeat_disable;
 // Wheelbarrow position and its local right axis.
 uniform vec4 barrow = vec4(0.0);
 uniform float root_strength = 0.0;
@@ -49,7 +49,10 @@ vec3 brick_pattern(vec2 at) {
 	vec2 d = abs(inside - 0.5) * vec2(2.0, 1.0) - vec2(0.79, 0.30);
 	float gap = 0.155 - length(max(d, vec2(0.0))) + 0.036 * (value_noise(at * 24.0) - 0.5);
 	vec3 tone = garden_pigment(brick_color) * (0.79 + 0.28 * hash21(floor(brick)) + 0.12 * value_noise(at * 8.0));
-	tone *= 0.88 + 0.12 * smoothstep(0.01, 0.086, gap);
+	// Dark firing marks break up the rolled edge of each brick.
+	float clay = pigment_noise(at * vec2(35.0, 63.0));
+	float pit = smoothstep(0.73, 0.85, clay) * smoothstep(0.0, 0.08, gap);
+	tone *= 0.88 + 0.12 * smoothstep(0.01, 0.086, gap) - 0.15 * pit;
 	tone += vec3(0.079, 0.053, 0.026) * smoothstep(0.74, 0.93, inside.y);
 	return mix(garden_pigment(mortar_color) * 0.83, tone, smoothstep(-0.019, 0.036, gap));
 }
@@ -72,9 +75,9 @@ vec3 with_paving(vec3 color, vec2 at, float distance_out) {
 	}
 	if (gravel + bark > 0.0) {
 		float wash = value_noise(at * 6.7);
-		float grit = value_noise(at * 31.0);
+		float grit = pigment_noise(at * 31.0);
 		vec3 loose = garden_pigment(gravel_color) * gravel + garden_pigment(bark_color) * bark;
-		float flecks = value_noise(at * vec2(113.0, 86.0));
+		float flecks = pigment_noise(at * vec2(113.0, 86.0));
 		loose *= 0.5 + 0.29 * wash + 0.24 * grit + 0.18 * flecks;
 		if (kind == 2.0 || kind == 4.0) {
 			vec2 square = at / (built_half * 2.0) + 0.5;
@@ -200,6 +203,9 @@ void fragment() {
 		float strand = 1.0 - smoothstep(0.014, 0.065, abs(tide - 0.24));
 		vec3 sand = garden_pigment(sand_color) * (0.78 + 0.21 * wash + 0.13 * brush + 0.074 * speck);
 		sand *= mix(vec3(1.0), vec3(0.66, 0.73, 0.82), wet);
+		// Short windrows of pale sand collect above the tide.
+		float ridge = sin(62.0 * tide + 3.0 * brush + 1.5 * speck);
+		sand *= 1.0 + 0.085 * fine * (1.0 - wet) * smoothstep(0.4, 0.75, brush) * ridge;
 		sand += vec3(0.065, 0.05, 0.03) * strand * smoothstep(0.35, 0.77, brush);
 		color = mix(color, sand, 1.0 - smoothstep(0.69, 1.17, tide + ragged * 0.5));
 	}
@@ -218,7 +224,8 @@ void fragment() {
 	float shore = 1.0 - smoothstep(0.06, 0.97, bank);
 	vec3 ochre = mix(garden_pigment(sand_color), garden_pigment(mud_color), 0.25 + 0.35 * brush);
 	vec3 mud = mix(garden_pigment(mud_color) * 0.75, ochre, smoothstep(-0.55, 0.44, bank));
-	color = mix(color, mud * (0.69 + 0.23 * wash + 0.33 * speck), shore);
+	float silt = smoothstep(0.57, 0.72, speck * 0.6 + brush * 0.4);
+	color = mix(color, mud * (0.775 + 0.23 * wash + 0.098 * speck + 0.14 * silt), shore);
 
 	// Patchwork beyond the walkable meadow. A warm strip on the uphill
 	// side of each boundary separates the grass from the hedge below it.

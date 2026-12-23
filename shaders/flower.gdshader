@@ -91,9 +91,9 @@ void fragment() {
 		} else {
 			float tip = smoothstep(0.13, 0.94, p.y + 0.075 * wash);
 			base = mix(petal_color * vec3(0.9, 0.66, 0.49), petal_color, tip);
-			base = mix(base, vec3(1.0, 0.88, 0.76), tip * 0.16 + rim * 0.13);
+			base = mix(base, vec3(1.0, 0.88, 0.76), tip * 0.16 + rim * (0.13 + 0.09 * across * detail));
 			float fold = abs(abs(across + 0.065 * wash) - (0.045 + 0.32 * p.y));
-			float flute = 1.0 - smoothstep(0.008, 0.065, fold);
+			float flute = 1.0 - smoothstep(0.008, mix(0.095, 0.019, tip), fold);
 			base *= 0.94 + 0.045 * across + 0.062 * abs(across);
 			base *= 1.0 - vec3(0.06, 0.19, 0.24) * flute * detail * (1.0 - tip);
 		}

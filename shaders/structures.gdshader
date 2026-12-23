@@ -28,7 +28,7 @@ void fragment() {
 	vec2 paper = vec2(local.x + local.z * 0.61, local.y - local.z * 0.37);
 	float wash = value_noise(paper * 4.2);
 	float stroke = value_noise(paper * vec2(4.5, 28.0) + wash);
-	float grain = value_noise(paper * 97.0);
+	float grain = pigment_noise(paper * 97.0);
 	float fade = 1.0 - smoothstep(0.007, 0.04, length(fwidth(paper)));
 	vec3 base = COLOR.rgb * (0.93 + 0.14 * wash + fade * (0.062 * (stroke - 0.5) + 0.052 * (grain - 0.5)));
 	// Map material only to authored surfaces, leaving nails and reliefs clean.
@@ -38,10 +38,10 @@ void fragment() {
 		base *= timber(board, UV.y);
 	} else if (UV.x > 24.5 && UV.x < 25.5) {
 		float furrow = volume_noise(local * vec3(41.0, 41.0, 5.0));
-		base *= 0.92 + 0.25 * furrow - 0.22 * smoothstep(0.65, 0.81, furrow);
+		base *= 0.92 + 0.25 * furrow - 0.22 * smoothstep(0.65, 0.81, furrow) * fade;
 	} else if (UV.x > 25.5 && UV.x < 26.5) {
 		float chip = volume_noise(local * vec3(39.0, 29.0, 39.0));
-		base *= 0.89 + 0.17 * chip + 0.086 * smoothstep(0.58, 0.71, chip);
+		base *= 0.89 + 0.17 * chip + 0.105 * smoothstep(0.62, 0.73, chip) * fade;
 	} else if (UV.x > 28.0) {
 		// Local coordinates on the sawn ends. Offset the heart and break a
 		// ring open at the edge with a short drying crack.

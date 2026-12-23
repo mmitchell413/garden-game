@@ -19,13 +19,24 @@ float light_path(vec3 ray, float wave) {
 	return across * along * light_visibility;
 }
 
+// Short reflected strokes follow the wave field, never the view.
+float wave_catch(float wave, float breakup) {
+	float spacing = fwidth(wave);
+	float crest = abs(wave - 0.61);
+	float width = clamp(spacing, 0.008, 0.08);
+	float mark = 1.0 - smoothstep(0.016, 0.034 + width, crest);
+	return mark * smoothstep(0.42, 0.78, breakup) * (1.0 - smoothstep(0.035, 0.16, spacing));
+}
+
 // A soft ring starts at a different time in each rain cell.
 float rain_rings(vec2 at, float time) {
 	vec2 cell = at * 2.6;
 	vec2 id = floor(cell);
 	float phase = fract(time * 1.29 + hash21(id));
 	vec2 center = vec2(0.31) + 0.38 * vec2(hash21(id + 4.0), hash21(id + 9.0));
-	float ring = abs(length(fract(cell) - center) - 0.29 * phase);
+	float ring = abs(length(fract(cell) - center) - 0.26 * phase);
+	float pixel = length(fwidth(cell));
 	float visible = smoothstep(0.38, 0.68, hash21(id + 2.0));
-	return rainfall * visible * (1.0 - smoothstep(0.007, 0.035, ring)) * (1.0 - phase);
+	float edge = 1.0 - smoothstep(0.007, 0.035 + min(pixel, 0.03), ring);
+	return rainfall * visible * edge * (1.0 - phase) * (1.0 - smoothstep(0.03, 0.13, pixel));
 }

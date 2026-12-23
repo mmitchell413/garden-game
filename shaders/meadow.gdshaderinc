@@ -59,8 +59,6 @@ vec3 dapple(vec2 point, float cover, float time) {
 	if (cover * canopy_light < 0.001) {
 		return vec3(1.0);
 	}
-	vec2 p = point + vec2(0.08, 0.05) * sin(time * 1.4 + point.y) * wind_strength;
-	float patch = value_noise(p * 1.18) * 0.68 + value_noise(p * 4.3) * 0.32;
-	vec3 light = mix(vec3(0.86, 0.83, 0.94), vec3(1.25, 1.17, 1.05), smoothstep(0.36, 0.79, patch));
+	vec3 light = mix(vec3(0.95, 0.92, 1.01), vec3(1.14, 1.09, 1.0), leaf_breaks(point, time));
 	return mix(vec3(1.0), light, canopy_light * cover);
 }

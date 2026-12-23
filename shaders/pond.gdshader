@@ -5,6 +5,7 @@ render_mode blend_mix, depth_draw_opaque;
 #include "season.gdshaderinc"
 #include "model_light.gdshaderinc"
 #include "toon_light.gdshaderinc"
+#include "droplets.gdshaderinc"
 
 uniform vec3 water_color : source_color = vec3(0.30, 0.56, 0.58);
 uniform vec3 sky_tint : source_color = vec3(0.65, 0.85, 0.95);
@@ -19,14 +20,17 @@ void fragment() {
 	garden_position = world_position;
 	vec2 at = world_position.xz;
 	vec2 drift = vec2(TIME * 0.06, TIME * 0.04);
-	float ripple = value_noise(at * 2.2 + drift) + value_noise(at * 3.7 - drift * 1.6);
-	vec3 color = mix(water_color, sky_tint, smoothstep(1.24, 1.32, ripple) * 0.5);
-	color = mix(color, sky_tint, pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * 0.5);
-	float drops = step(0.93, hash21(floor(at * 5.0) + floor(TIME * 5.0) * 1.7));
-	color = mix(color, vec3(0.9, 0.96, 0.98), drops * wet_ground * 0.35);
+	float ripple = value_noise(at * vec2(1.9, 3.7) + drift) + value_noise(at * vec2(3.1, 6.6) - drift * 1.6);
+	float curl = pigment_noise(at * vec2(5.4, 12.0) + ripple - drift);
+	vec3 sky = garden_pigment(sky_tint);
+	vec3 color = mix(garden_pigment(water_color), sky, smoothstep(1.19, 1.35, ripple) * 0.34);
+	color = mix(color, sky, pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * 0.5);
+	float stroke = 1.0 - smoothstep(0.018, 0.068, abs(ripple - 1.29));
+	color += vec3(0.15, 0.18, 0.16) * stroke * smoothstep(0.48, 0.73, curl);
+	color += vec3(0.52, 0.57, 0.59) * splash(at, TIME, length(VERTEX));
 	float ice = smoothstep(0.1, 0.6, snow_cover);
 	color = mix(color, vec3(0.80, 0.90, 0.94), ice);
-	ALBEDO = color;
+	ALBEDO = garden_albedo(color);
 	ALPHA = mix(0.72, 0.95, ice);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

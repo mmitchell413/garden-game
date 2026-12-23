@@ -109,8 +109,8 @@ void fragment() {
 	float fold = across + 0.08 * (brush_phase - 0.5) * sin(3.14 * rise);
 	float vein = 1.0 - smoothstep(0.005, mix(0.105, 0.024, rise), abs(fold));
 	if (clover) {
-		float chevron = abs(rise - 0.53 - 0.22 * abs(across) + 0.036 * brush_phase);
-		vein += 1.25 * (1.0 - smoothstep(0.012, 0.047, chevron)) * (1.0 - smoothstep(0.38, 0.72, abs(across)));
+		float chevron = abs(rise - 0.53 - (0.18 + 0.09 * brush_phase) * abs(across) + 0.053 * across * across + 0.036 * brush_phase);
+		vein += (0.86 + 0.64 * brush_phase) * (1.0 - smoothstep(0.012, 0.047, chevron)) * (1.0 - smoothstep(0.38, 0.72, abs(across)));
 	}
 	float rim = (1.0 - smoothstep(0.0, 0.085, edge)) * smoothstep(-0.25, 0.2, across);
 	float flank = smoothstep(-0.09, 0.06, fold) - 0.5;

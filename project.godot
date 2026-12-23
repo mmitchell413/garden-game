@@ -790,6 +790,10 @@ snow_cover={
 "type": "float",
 "value": 0.0
 }
+crown_map={
+"type": "sampler2D",
+"value": ""
+}
 canopy_light={
 "type": "float",
 "value": 0.0

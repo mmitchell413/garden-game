@@ -26,7 +26,11 @@ func build(map: MapData, field: Texture2D) -> void:
 	hills.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	hills.position.y = -0.12
 	ground_material = _make_material(GROUND_SHADER, field)
-	ground_material.set_shader_parameter("contacts", _contacts(map))
+	var contacts := _contacts(map)
+	ground_material.set_shader_parameter("contacts", contacts)
+	# The active garden owns the texture for as long as the terrain is visible.
+	RenderingServer.global_shader_parameter_set("crown_map", contacts.get_rid())
+	add_child(preload("res://src/world/orchard_floor.gd").new().build(map))
 	ground_material.set_shader_parameter("pastures", map.land["home"] in ["stone", "farmhouse"])
 	var barrow: Array = map.land.barrow
 	var along := Vector2.RIGHT.rotated(-float(barrow[2]))
@@ -66,7 +70,7 @@ func set_built(built: Texture2D) -> void:
 
 # Bake soft footprints once for stationary props, including in light detail mode.
 func _contacts(map: MapData) -> ImageTexture:
-	const SCALE := 8
+	const SCALE := 12
 	var marks := Image.create_empty(MapData.SIZE * SCALE, MapData.SIZE * SCALE, false, Image.FORMAT_RG8)
 	var spots := [[map.cottage, 5.2], [map.tunnel, 2.0]]
 	if map.land.has("landmark"):

@@ -105,11 +105,12 @@ void fragment() {
 	float midrib = (1.0 - smoothstep(0.0, 0.051, abs(p.y + 0.028 * sin(p.x * 4.0))))
 		* (1.0 - smoothstep(0.24, 0.9, abs(p.x)));
 	// Taper the secondary veins as they sweep from the midrib to the rim.
-	float vein = p.x - 0.55 * abs(p.y) - 0.18 * p.y * p.y;
-	float fork = 1.0 - smoothstep(0.01, 0.062, abs(fract(vein * 2.35 + 0.5) - 0.5) / 2.35);
+	float vein = p.x - 0.55 * abs(p.y) - 0.18 * p.y * p.y + 0.053 * daub;
+	float width = mix(0.048, 0.014, smoothstep(0.0, 0.78, abs(p.y)));
+	float fork = 1.0 - smoothstep(0.004, width, abs(fract(vein * 2.35 + 0.5) - 0.5) / 2.35);
 	fork *= (1.0 - edge) * (1.0 - smoothstep(0.05, 0.72, abs(p.y)));
 	color *= 1.0 + detail * (0.14 * daub + 0.16 * p.x - 0.055 * p.y);
-	color += detail * vec3(0.086, 0.072, 0.022) * (edge * 0.91 + midrib * 1.28 + fork * 0.72 + 0.18 * daub);
+	color += detail * vec3(0.086, 0.072, 0.022) * (edge * 0.91 + midrib * 1.28 + fork * 0.88 + 0.18 * daub);
 	// Let distant leaf clusters read as a single warm, shaded crown.
 	// Follow the resting branches so patches of light stay with the foliage in wind.
 	float bough = value_noise(cross_brush * 0.84 + brush * 0.37 + wash * 0.13);
@@ -119,7 +120,13 @@ void fragment() {
 	color *= mix(vec3(1.0), hue, 0.27 + 0.62 * distance_fade);
 	color *= 1.0 - blade * (0.05 + 0.08 * distance_fade) * (1.0 - glow);
 	color += vec3(0.056, 0.042, 0.013) * glow * distance_fade * canopy_light;
-	color = mix(color, FROST, frost_cover * 0.3 * from_sky);
+	// Pockets of cool shade collect under each spray. Keep sky-facing tips warm.
+	float pocket = (1.0 - glow) * (1.0 - from_sky) * (1.0 - distance_fade);
+	color *= mix(vec3(1.0), vec3(0.76, 0.82, 0.94), pocket);
+	float sun_tip = blade * detail * edge * smoothstep(0.52, 0.89, glow);
+	color += vec3(0.092, 0.063, 0.009) * sun_tip * canopy_light;
+	float rime = from_sky * (0.19 + 0.39 * sun_tip + 0.26 * smoothstep(0.48, 0.72, grain));
+	color = mix(color, FROST, frost_cover * rime);
 	ALBEDO = mix(color, SNOW, snow_on(round_normal.y, grain * 0.8));
 	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;

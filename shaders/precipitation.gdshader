@@ -29,6 +29,11 @@ void fragment() {
 		ALBEDO = vec3(0.79, 0.88, 0.94);
 	} else {
 		float r = length(p);
+		// A soft six-lobed silhouette appears on nearby flakes only.
+		if (kind == 1) {
+			float detail = 1.0 - smoothstep(0.08, 0.29, fwidth(r));
+			r *= 1.0 + 0.115 * detail * cos(6.0 * atan(p.y, p.x + 0.00001));
+		}
 		float glow = 1.0 - smoothstep(0.0, 0.64, length(p + vec2(0.19, 0.24)));
 		ALBEDO = mix(vec3(0.70, 0.79, 0.94), vec3(1.0, 0.99, 0.90), glow + 0.22);
 		ALPHA = fade * (1.0 - smoothstep(kind == 1 ? 0.43 : 0.62, 0.98, r));

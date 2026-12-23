@@ -35,7 +35,7 @@ void fragment() {
 	if (glazed) {
 		// Reflected sky above the orchard, on the outside of the lit glass.
 		vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
-		float leaves = value_noise(ray.xz * 13.0 + world_position.xz * 0.4);
+		float leaves = pigment_noise(ray.xz * 13.0 + world_position.xz * 0.4);
 		float sky = smoothstep(-0.09, 0.26, ray.y + 0.13 * (leaves - 0.5));
 		vec3 reflection = mix(vec3(0.267, 0.328, 0.254), vec3(0.52, 0.68, 0.77), sky);
 		float streak = 1.0 - smoothstep(0.013, 0.038, abs(ray.x + ray.y * 0.47 - 0.15));
@@ -62,7 +62,7 @@ void fragment() {
 		local.x += (hash21(cell) - 0.5) * 0.52;
 		float knot = length(local * vec2(2.2, 1.0));
 		float burl = step(0.46, hash21(cell + 3.0)) * (1.0 - smoothstep(0.04, 0.31, knot));
-		float streak = value_noise(vec2(along * 0.8, across * 29.0 + warp * 1.24 + burl * 1.7));
+		float streak = pigment_noise(vec2(along * 0.8, across * 29.0 + warp * 1.24 + burl * 1.7));
 		ALBEDO *= 1.0 - burl * (0.115 + 0.046 * cos(knot * 60.0));
 		float detail = 1.0 - smoothstep(0.005, 0.024, fwidth(across));
 		float scuff = mix(0.5, value_noise(vec2(along * 6.0, across * 69.0 + warp * 3.0)), detail);
@@ -72,6 +72,9 @@ void fragment() {
 		float phase = across * 218.0 + warp * 11.0 + burl * 15.0 + scuff * 2.7;
 		ALBEDO *= 1.0 + cut_fibre(phase, smoothstep(0.28, 0.64, scuff + 0.37 * (fibre - 0.5)));
 		float worn = smoothstep(0.22, 0.93, world_normal.y + (warp - 0.5) * 0.22);
+		// The lower board absorbs damp soil, leaving a broken ochre line above it.
+		float earth = 1.0 - smoothstep(0.02, 0.146, world_position.y + 0.062 * (fibre - 0.5));
+		ALBEDO *= mix(vec3(1.0), vec3(0.68, 0.53, 0.48), earth * (0.65 + 0.35 * wet_ground));
 		ALBEDO += vec3(0.093, 0.071, 0.047) * worn;
 		ALBEDO *= 0.96 + 0.075 * smoothstep(0.29, 0.73, fibre + 0.21 * (streak - 0.5));
 		// Blend the bevel normals towards the sky for a softer lit edge.

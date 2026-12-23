@@ -23,9 +23,13 @@ void fragment() {
 		float radius = length(local.xz);
 		float y = local.y + 0.004 * mineral;
 		float pores = volume_noise(local * 91.0);
-		float fleck = smoothstep(0.68, 0.84, pores) * (1.0 - smoothstep(0.003, 0.018, length(fwidth(local))));
+		float detail = 1.0 - smoothstep(0.003, 0.014, length(fwidth(local)));
+		pores = mix(0.5, pores, detail);
+		float fleck = smoothstep(0.765, 0.855, pores);
 		float turn = sin(y * 158.0 + 1.5 * wash);
-		base *= 1.0 + 0.014 * turn + 0.072 * mineral - 0.074 * fleck;
+		// Broken throwing lines follow the potter's wheel below the lip.
+		float groove = smoothstep(0.81, 0.98, turn) * smoothstep(-0.11, 0.25, mineral);
+		base *= 1.0 + detail * (0.021 * turn - 0.085 * groove) + 0.072 * mineral - 0.139 * fleck;
 		base += vec3(0.095, 0.062, 0.036) * smoothstep(0.475, 0.5, y);
 		base *= 1.0 - 0.18 * smoothstep(0.33, 0.38, y) * (1.0 - smoothstep(0.38, 0.41, y));
 		if (local.y > 0.44 && radius < 0.262) {
@@ -50,10 +54,11 @@ void fragment() {
 		if (abs(UV.y) > width) {
 			discard;
 		}
-		float midrib = 1.0 - smoothstep(0.01, 0.091, abs(UV.y));
+		float midrib = 1.0 - smoothstep(0.005, mix(0.083, 0.017, t), abs(UV.y));
 		base += vec3(0.119, 0.104, 0.042) * midrib * (55.0 - UV.x);
 		base *= 1.0 + 0.13 * wash;
 	}
+	if (!FRONT_FACING) NORMAL = -NORMAL;
 	float up = dot(NORMAL, VIEW_MATRIX[1].xyz);
 	ALBEDO = garden_albedo(mix(base * (1.0 - 0.12 * wet_ground), SNOW, snow_on(up, wash + 0.5)));
 	ROUGHNESS = 1.0;

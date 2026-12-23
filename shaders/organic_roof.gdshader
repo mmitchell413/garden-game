@@ -18,7 +18,7 @@ void fragment() {
 	vec2 p = vec2(local.x + 0.57 * local.z, local.y - 0.43 * local.z);
 	float wash = value_noise(p * 3.4) - 0.5;
 	float detail = 1.0 - smoothstep(0.005, 0.028, length(fwidth(p)));
-	float grain = detail * (value_noise(p * 49.0) - 0.5);
+	float grain = detail * (pigment_noise(p * 49.0) - 0.5);
 	vec3 base = COLOR.rgb;
 	if (UV.x > 19.5) {
 		// Meadow mushrooms have a single uninterrupted dome.
@@ -46,14 +46,15 @@ void fragment() {
 		float along = UV.y;
 		float bend = x + 0.047 * sin(along * 6.0 + wash * 3.0);
 		float strands = value_noise(vec2(bend * 5.0 + 2.6 * (local.x + local.z), 2.0 * along + local.y));
-		float fine = detail * (value_noise(vec2(bend * 16.0 + 4.0 * (local.x + local.z), along * 5.0)) - 0.5);
+		float fine = detail * (pigment_noise(vec2(bend * 16.0 + 4.0 * (local.x + local.z), along * 5.0)) - 0.5);
 		// Round the end of the bundle and split its lip into uneven wisps.
 		float fringe = 0.902 + 0.066 * (strands - 0.5) + 0.034 * fine;
 		float edge = fringe - along - 0.138 * pow(abs(bend), 2.8);
 		if (edge < 0.0) {
 			discard;
 		}
-		base *= 0.953 + 0.094 * strands + 0.032 * fine + 0.12 * wash;
+		float crease = smoothstep(0.27, 0.39, fine) * smoothstep(0.27, 0.84, along);
+		base *= 0.953 + 0.094 * strands + 0.032 * fine + 0.12 * wash - 0.16 * crease;
 		base += vec3(0.13, 0.073, 0.018) * (1.0 - smoothstep(0.0, 0.065, edge));
 	} else if (UV.x > 0.5) {
 		vec2 spot = (UV - vec2(1.5, 0.5)) * 2.0;
@@ -68,6 +69,7 @@ void fragment() {
 		float stroke = value_noise(p * vec2(16.0, 10.0)) - 0.5;
 		base *= 1.0 + 0.082 * wash + 0.037 * stroke + 0.023 * grain;
 	}
+	if (!FRONT_FACING) NORMAL = -NORMAL;
 	ALBEDO = mix(base * (1.0 - wet_ground * 0.12), SNOW,
 		snow_on(dot(NORMAL, VIEW_MATRIX[1].xyz), wash + 0.5));
 	ALBEDO = garden_albedo(ALBEDO);

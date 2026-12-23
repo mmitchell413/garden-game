@@ -1,5 +1,22 @@
 global uniform float canopy_light;
+global uniform sampler2D crown_map : hint_default_black, filter_linear, repeat_disable;
+
+// Match Ground's 128-unit contact atlas. Only the lower storey sits under the crowns.
+float leaf_breaks(vec2 point, float time) {
+	vec2 p = point + vec2(0.037, 0.023) * sin(time * 1.4 + point.y);
+	float patch = value_noise(p * 1.18) * 0.68 + value_noise(p * 4.3) * 0.32;
+	return smoothstep(0.36, 0.79, patch);
+}
 varying vec3 garden_position;
+
+// Fragment-only pigment. Average unresolved cells back to their mean.
+// The longer screen axis sets the cutoff on grazing surfaces.
+float pigment_noise(vec2 uv) {
+	vec2 dx = dFdx(uv);
+	vec2 dy = dFdy(uv);
+	float footprint = max(dot(dx, dx), dot(dy, dy));
+	return mix(value_noise(uv), 0.5, smoothstep(0.09, 0.81, footprint));
+}
 
 // Project a soft, broken layer of cloud along the sunlight. Every surface
 // on the same ray shares its exposure, including vertical faces and grass.
@@ -12,15 +29,24 @@ float garden_sun(vec3 ray_view, mat4 to_world, float time) {
 	// A short, slow drift keeps the transition gentle during play.
 	p = p * 0.126 + vec2(0.42 * sin(time * 0.04602), 0.38 * cos(time * 0.03068));
 	float cover = 0.72 * value_noise(p) + 0.28 * value_noise(p * 2.63 + 9.1);
-	return mix(1.0, 0.695 + 0.305 * smoothstep(0.19, 0.71, cover), canopy_light);
+	float sky = 0.695 + 0.305 * smoothstep(0.19, 0.71, cover);
+	if (garden_position.y > -4.0 && garden_position.y < 5.0) {
+		vec2 uv = garden_position.xz / 128.0 + 0.5;
+		float crown = textureLod(crown_map, uv, 0.0).g;
+		if (crown > 0.01) {
+			float gap = leaf_breaks(garden_position.xz, time);
+			sky *= mix(1.0, 0.63 + gap * 0.42, crown * (1.0 - smoothstep(1.8, 5.0, garden_position.y)));
+		}
+	}
+	return mix(1.0, sky, canopy_light);
 }
 
 // Approximate light returned from sky and sunlit earth. The shaded side
 // receives most of it. Local lights keep their own falloff and colour.
 vec3 garden_bounce(float elevation, float direct) {
 	float sky = smoothstep(-0.83, 0.96, elevation);
-	vec3 ground = vec3(0.153, 0.102, 0.062);
-	vec3 returned = mix(ground, vec3(0.067, 0.093, 0.149), sky);
+	vec3 ground = vec3(0.196, 0.122, 0.076);
+	vec3 returned = mix(ground, vec3(0.078, 0.099, 0.158), sky);
 	// Warm reflected light persists into partial shade along the penumbra.
 	float partial = clamp(direct, 0.0, 1.0);
 	returned += vec3(0.048, 0.032, 0.014) * (4.0 * partial * (1.0 - partial));

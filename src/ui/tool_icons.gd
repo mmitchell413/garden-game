@@ -215,6 +215,7 @@ static func plant(species: Species, size := 44) -> Texture2D:
 		var cell := Vector2i(index % 7, index / 7)
 		var image := _plants.get_region(Rect2i(cell * 128, Vector2i(128, 128)))
 		if size != 128:
+			image.fix_alpha_edges()
 			image.resize(size, size, Image.INTERPOLATE_LANCZOS)
 		_cache[key] = ImageTexture.create_from_image(image)
 	return _cache[key]

@@ -24,12 +24,11 @@ func build(map: MapData) -> void:
 	_planter.add_child(_roots)
 	for side in [-1, 1]:
 		_bowl(_planter, side * 0.37)
-		var top := Vector3(side * 0.37, 0.58, 0)
-		Paint.part(_roots, Paint.ball(0.24), Color("d92651"), top)
-		Paint.part(_roots, Paint.tube(0.047, 0.032, 0.18), STEM, top + Vector3.UP * 0.24)
-		for j in 5:
-			var dir := Vector3.RIGHT.rotated(Vector3.UP, j * TAU / 5)
-			_leaf(_roots, top + Vector3.UP * (0.41 + j * 0.015) + dir * 0.16, dir, 0.28)
+		var crop := MeshInstance3D.new()
+		var look := {"size": 1.0, "fruit": -1.0, "bare": false}
+		crop.mesh = PlantShapes.mesh_for(Species.find("radish"), look, side + 1)
+		crop.position = Vector3(side * 0.37, 0.53, 0)
+		_roots.add_child(crop)
 	for piece in [_pot, _leaves, _bread]:
 		add_child(piece)
 	_pot.position = map.on_ground(DAYS.POT)
@@ -47,8 +46,9 @@ func build(map: MapData) -> void:
 	for side in [-1, 1]:
 		Paint.part(_pot, Paint.tube(0.028, 0.028, 1.2), Color("905232"), Vector3(side * 0.41, 0.6, -0.2))
 	for i in 7:
-		Paint.part(_pot, Paint.rounded(Vector3(0.16, 0.09, 0.87)), CREAM if i % 2 else Color("40968b"),
+		var stripe := Paint.part(_pot, Paint.rounded(Vector3(0.16, 0.09, 0.87)), CREAM if i % 2 else Color("40968b"),
 			Vector3((i - 3) * 0.15, 1.24, 0), Vector3(12, 0, 0))
+		stripe.material_override = GardenKit.painted(GardenKit.Finish.WOOL, CREAM if i % 2 else Color("40968b"))
 	_leaves.position = map.on_ground(DAYS.PACKET)
 	for j in 10:
 		var dir := Vector3.RIGHT.rotated(Vector3.UP, j * 2.4)
@@ -79,8 +79,10 @@ func build(map: MapData) -> void:
 
 
 func _bowl(parent: Node3D, x: float) -> void:
-	Paint.part(parent, Paint.tube(0.24, 0.35, 0.48), CLAY, Vector3(x, 0.23, 0))
-	Paint.part(parent, Paint.tube(0.36, 0.37, 0.1), CLAY.lightened(0.15), Vector3(x, 0.47, 0))
+	var bowl := Paint.part(parent, Paint.tube(0.24, 0.35, 0.48), CLAY, Vector3(x, 0.23, 0))
+	bowl.material_override = GardenKit.painted(GardenKit.Finish.CLAY, CLAY)
+	var lip := Paint.part(parent, Paint.tube(0.36, 0.37, 0.1), CLAY.lightened(0.15), Vector3(x, 0.47, 0))
+	lip.material_override = GardenKit.painted(GardenKit.Finish.CLAY, CLAY.lightened(0.15))
 	Paint.part(parent, Paint.tube(0.342, 0.345, 0.035), CREAM, Vector3(x, 0.39, 0))
 	Paint.part(parent, Paint.tube(0.32, 0.32, 0.02), Color("5e392b"), Vector3(x, 0.52, 0))
 

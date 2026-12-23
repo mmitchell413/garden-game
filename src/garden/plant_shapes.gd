@@ -23,7 +23,9 @@ const GREEN_FRUIT := Color("a3bb62")
 ## Fruit stays green to pale orange until it can be picked.
 const UNRIPE_LIMIT := 0.62
 
-static var _material: ShaderMaterial
+# Shared profiles follow the crop into the journal and through each growth stage.
+const SKINS := ["", "tomato", "radish", "lettuce", "cabbage", "carrot", "strawberry", "pumpkin", "pea"]
+static var _materials: Dictionary[int, ShaderMaterial] = {}
 static var _cache: Dictionary[String, ArrayMesh] = {}
 
 var _variety := false
@@ -122,14 +124,17 @@ func _cutting(id: String) -> ArrayMesh:
 		_mesh.stem([stem, stem + Vector3(0, 0.28, 0)], 0.019, 0.015, PEA_LEAF)
 		_pea_node(stem, -2.2, 0.88, 1.0, 5, 10)
 		_pea_node(stem + Vector3.UP * 0.14, 0.74, 0.85, 1.0, 7, 10)
-	return _mesh.finish(material())
+	return _mesh.finish(material(id))
 
 
-static func material() -> ShaderMaterial:
-	if _material == null:
-		_material = ShaderMaterial.new()
-		_material.shader = SHADER
-	return _material
+static func material(id := "") -> ShaderMaterial:
+	var profile := maxi(0, SKINS.find(id))
+	if not _materials.has(profile):
+		var surface := ShaderMaterial.new()
+		surface.shader = SHADER
+		surface.set_shader_parameter("crop", profile)
+		_materials[profile] = surface
+	return _materials[profile]
 
 
 ## Young plants gain height slowly at first, then quickly.
@@ -154,7 +159,7 @@ func _build(species: Species, size: float, fruit: float, is_bare: bool) -> Array
 			_marigold(size, reach, fruit)
 		_:
 			PlantForms.new().draw(_mesh, _rng, species.id, size, reach, fruit, is_bare)
-	return _mesh.finish(material())
+	return _mesh.finish(material(species.id))
 
 
 ## The first pair of leaves, which most seedlings share.

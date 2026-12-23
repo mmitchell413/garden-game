@@ -20,7 +20,7 @@ void fragment() {
 	float wash = value_noise(cloth * 4.7) - 0.5;
 	float grain = value_noise(cloth * vec2(38.0, 19.0)) - 0.5;
 	float detail = 1.0 - smoothstep(0.002, 0.012, length(fwidth(cloth)));
-	float tooth = detail * (value_noise(cloth * 156.0) - 0.5);
+	float tooth = detail * (pigment_noise(cloth * 156.0) - 0.5);
 	vec3 base = COLOR.rgb * (0.915 + 0.09 * wash + 0.039 * grain + 0.053 * tooth);
 
 	// The binding follows an ellipse on the scallop and continues into the seam.
@@ -48,8 +48,15 @@ void fragment() {
 	float pollen = 1.0 - smoothstep(0.075 - aa, 0.075 + aa, r);
 	vec3 thread = mix(vec3(1.0, 0.898, 0.667), vec3(0.73, 0.324, 0.13), smoothstep(0.53, 0.76, min(COLOR.r, COLOR.g)));
 	base = mix(base, mix(thread, vec3(1.0, 0.646, 0.15), pollen), motif * 0.89);
-	float weave = sin(420.0 * cloth.x) * sin(407.0 * cloth.y);
-	base *= 1.0 + 0.055 * weave * detail + 0.041 * grain;
+	// Follow the warp and weft over the curved hem and into the embroidery.
+	vec2 threads = cloth * vec2(362.0, 407.0) + 0.8 * grain;
+	float weave = sin(threads.x) * sin(threads.y);
+	float weave_fade = 1.0 - smoothstep(0.78, 2.65, length(fwidth(threads)));
+	float piping = 1.0 - smoothstep(0.004, 0.012 + blur, abs(edge - 0.089));
+	base *= 1.0 - 0.16 * piping * (1.0 - smoothstep(0.02, 0.05, blur));
+	float faded = smoothstep(0.32, 0.87, dot(NORMAL, VIEW_MATRIX[1].xyz));
+	base = mix(base, vec3(0.93, 0.76, 0.5), faded * (0.074 + 0.08 * grain));
+	base *= 1.0 + 0.089 * weave * weave_fade + 0.041 * grain;
 	float stitch = smoothstep(-0.26, 0.22, sin(arc * 32.0 + grain)) * smoothstep(0.01, 0.12, UV.y)
 		* (1.0 - smoothstep(0.012, 0.044, abs(border - 0.206))) * (1.0 - smoothstep(0.04, 0.14, fwidth(border)));
 	base = mix(base, vec3(1.0, 0.83, 0.52), 0.84 * stitch);

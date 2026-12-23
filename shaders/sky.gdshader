@@ -28,8 +28,8 @@ void sky() {
 		vec2 dome = EYEDIR.xz / (1.0 + up) * 60.0;
 		vec2 cell = floor(dome);
 		float chance = hash21(cell);
-		vec2 center = vec2(hash21(cell + 7.7), hash21(cell + 3.1)) * 0.6 + 0.2;
-		float size = 0.05 + 0.09 * hash21(cell + 9.4);
+		vec2 center = vec2(hash21(cell + vec2(7.0, 29.0)), hash21(cell + vec2(31.0, 3.0))) * 0.6 + 0.2;
+		float size = 0.05 + 0.09 * hash21(cell + vec2(9.0, 17.0));
 		float star = 1.0 - smoothstep(size * 0.5, size, distance(fract(dome), center));
 		float twinkle = 0.75 + 0.25 * sin(TIME * 2.0 + chance * 80.0);
 		color += star * step(0.72, chance) * twinkle * star_amount * smoothstep(0.02, 0.25, up);
@@ -63,13 +63,16 @@ void sky() {
 		float curl = value_noise(uv * 6.8) - 0.5;
 		uv += 0.13 * (value_noise(uv * 2.8) - 0.5) + 0.041 * curl;
 		float puff = fbm(uv) - 0.038 * (1.0 - sun_veil);
-		float cloud = smoothstep(threshold - 0.035, threshold + 0.083, puff);
+		// Rounded banks stay soft at the horizon. Pick out the nearer sunlit curls.
+		float near_cloud = smoothstep(0.09, 0.46, up);
+		float contour = puff + 0.018 * curl * near_cloud;
+		float cloud = smoothstep(threshold - 0.032, threshold + 0.081 - 0.045 * near_cloud, contour);
 		vec2 light_step = sun_direction.xz * 0.16 - EYEDIR.xz * 0.085;
 		float depth = fbm(uv + light_step) - 0.038 * (1.0 - sun_veil);
 		float light = smoothstep(-0.061, 0.13, puff - depth + 0.027 * curl);
-		float rim = 1.0 - smoothstep(0.025, 0.105, puff - threshold);
-		vec3 billow = mix(cloud_shade, cloud_color, 0.22 + 0.73 * light);
-		billow += cloud_color * (0.041 * rim + 0.04 * curl) * (1.0 - sun_veil);
+		float rim = 1.0 - smoothstep(0.014, 0.087, contour - threshold);
+		vec3 billow = mix(cloud_shade, cloud_color, 0.17 + 0.79 * light);
+		billow += cloud_color * (0.086 * rim * light + 0.029 * curl) * (1.0 - sun_veil);
 		color = mix(color, billow, cloud * smoothstep(0.035, 0.195, up) * 0.93);
 	}
 	color += vec3(0.20, 0.19, 0.26) * storm_glow * (1.0 - smoothstep(0.0, 0.5, abs(up - 0.15)));

@@ -10,9 +10,11 @@ void vertex() {
 }
 
 void fragment() {
-	float vein = 1.0 - smoothstep(0.0, 0.09, abs(UV.x));
+	float detail = 1.0 - smoothstep(0.045, 0.2, length(fwidth(UV)));
+	float vein = 1.0 - smoothstep(0.0, mix(0.104, 0.026, UV.y), abs(UV.x));
 	float ribs = abs(fract(4.7 * UV.y - 0.54 * abs(UV.x)) - 0.5);
-	float gold = 0.22 * vein + 0.105 * (1.0 - smoothstep(0.0, 0.12, ribs));
+	float taper = 1.0 - smoothstep(0.18, 0.86, abs(UV.x));
+	float gold = detail * (0.22 * vein + 0.14 * taper * (1.0 - smoothstep(0.0, 0.1, ribs)));
 	ALBEDO = COLOR.rgb * (0.71 + 0.26 * UV.y + 0.11 * UV.x) + vec3(1.0, 0.72, 0.25) * gold;
 	ALBEDO = garden_albedo(ALBEDO);
 }

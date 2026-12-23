@@ -17,6 +17,8 @@ instance uniform float lean : hint_range(0.0, 1.0) = 0.0;
 instance uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 
 uniform vec3 yellow : source_color = vec3(0.86, 0.74, 0.32);
+// Order matches PlantShapes.SKINS. Fruit uses the unbent position for soil and scars.
+uniform int crop : hint_enum("Default","Tomato","Radish","Lettuce","Cabbage","Carrot","Strawberry","Pumpkin","Pea") = 0;
 uniform float sway = 0.12;
 
 varying vec2 place;
@@ -61,7 +63,7 @@ void fragment() {
 	NORMAL = normalize(mix(NORMAL, up, glow));
 	vec3 color = mix(COLOR.rgb, garden_pigment(yellow) * (0.55 + 0.6 * COLOR.g), yellowing * COLOR.a);
 	// Broken blush and a broad, off-centre gleam follow each fruit.
-	float speckle = value_noise(place * 34.0);
+	float speckle = pigment_noise(place * 34.0);
 	if (COLOR.a < 0.05) {
 		float blush = value_noise(place * vec2(14.0, 8.0)) - 0.5;
 		// Broad sky reflection follows the world up axis as the camera turns.
@@ -70,7 +72,38 @@ void fragment() {
 		color = mix(color, vec3(dot(color, vec3(0.36, 0.47, 0.17))), 0.085);
 		color *= vec3(0.96, 1.05, 1.02) * (1.015 + blush * 0.046 + speckle * 0.024);
 		color += vec3(0.08, 0.055, 0.018) * blush;
-		float bloom = smoothstep(0.76, 0.93, value_noise(place * 92.0));
+		float top = dot(NORMAL, up);
+		if (crop == 1) {
+			// Keep the ripening colour of each truss visible under the golden shoulder.
+			float shoulder = smoothstep(0.48, 0.98, top + blush * 0.37);
+			color = mix(color, color * vec3(0.85, 1.18, 0.78) + vec3(0.025, 0.036, 0.0), shoulder);
+			sheen *= 1.42;
+		} else if (crop == 2 || crop == 5) {
+			float foot = rest.y + (speckle - 0.5) * 0.044 + blush * 0.034;
+			float earth = 1.0 - smoothstep(0.004, 0.042, foot);
+			earth *= 0.54 + 0.46 * smoothstep(0.22, 0.69, speckle);
+			if (crop == 2) {
+				color = mix(color, vec3(0.84, 0.51, 0.35), 0.42 * (1.0 - smoothstep(0.015, 0.09, foot)));
+			} else {
+				float scar = abs(fract(rest.y * 39.0 + blush * 0.38 + 0.5) - 0.5);
+				color *= 1.0 - 0.24 * (1.0 - smoothstep(0.01, 0.12, scar)) * smoothstep(0.08, 0.32, blush);
+			}
+			color = mix(color, vec3(0.112, 0.052, 0.032) * (0.82 + speckle), earth * 0.88);
+			sheen *= (1.0 - earth) * (crop == 2 ? 0.84 : 0.23);
+		} else if (crop == 6) {
+			// Preserve the little pale seeds already modelled into the berry.
+			color *= mix(vec3(0.89, 0.83, 0.91), vec3(1.13, 1.18, 0.99), smoothstep(-0.6, 0.95, top + blush));
+		} else if (crop == 7) {
+			color *= 0.94 + 0.13 * top + 0.12 * blush;
+			sheen *= 0.32;
+		} else if (crop == 8) {
+			color += vec3(0.058, 0.073, 0.009) * smoothstep(0.42, 0.94, top);
+			sheen *= 0.45;
+		} else if (crop == 4) {
+			color = mix(color, vec3(0.35, 0.53, 0.36), 0.14 + 0.09 * blush);
+			sheen *= 0.28;
+		}
+		float bloom = smoothstep(0.76, 0.93, pigment_noise(place * 92.0));
 		color += vec3(0.126, 0.104, 0.085) * bloom * (1.0 - smoothstep(1.0, 4.0, length(VERTEX)));
 		color += vec3(0.13, 0.106, 0.087) * (sheen + 0.65 * smoothstep(0.979, 0.998, facing + 0.022 * (speckle - 0.5)));
 	} else {
@@ -96,6 +129,16 @@ void fragment() {
 			float margin = max(across, blade_uv.x);
 			margin_light = smoothstep(0.83, 1.0, margin);
 			float rim = smoothstep(0.938, 0.995, margin) * (1.0 - smoothstep(0.06, 0.24, fwidth(margin)));
+			if (crop == 3 || crop == 4) {
+				float heart = 1.0 - smoothstep(0.0, 0.76, blade_uv.x);
+				float spine = (1.0 - smoothstep(0.012, 0.12 + 0.13 * heart, across)) * heart;
+				vec3 sap = crop == 3 ? vec3(0.78, 0.83, 0.24) : vec3(0.61, 0.72, 0.42);
+				color = mix(color, sap, 0.33 * spine + 0.13 * heart + 0.18 * margin_light);
+				color += sap * fine * branch * 0.085 * (1.0 - across);
+				if (crop == 4) {
+					color *= vec3(0.86, 1.0, 1.16);
+				}
+			}
 			float fold = smoothstep(0.09, 0.61, across) * (1.0 - smoothstep(0.64, 0.98, across));
 			color *= mix(vec3(0.65, 0.74, 0.74), vec3(1.055, 1.02, 0.95), blade_uv.x);
 			color *= 1.0 + fold * (wash * 0.095 + 0.029 * sin(rib * 6.283));
@@ -111,7 +154,7 @@ void fragment() {
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	if (outdoors > 0.0 && COLOR.a > 0.5 && blade_uv.x > 0.0) {
 		float edge = max(abs(2.0 * blade_uv.y - 1.0), blade_uv.x);
-		float ice = smoothstep(0.82, 1.0, edge + 0.22 * (speckle - 0.5)) * (0.47 + 0.46 * value_noise(place * 67.0));
+		float ice = smoothstep(0.82, 1.0, edge + 0.22 * (speckle - 0.5)) * (0.47 + 0.46 * pigment_noise(place * 67.0));
 		color = mix(color, FROST, ice * frost_cover * 0.87);
 		float damp = max(max(morning_dew, wet_ground), wetness) * (1.0 - frost_cover);
 		if (damp > 0.0 && length(VERTEX) < 4.0) {
@@ -152,6 +195,9 @@ void light() {
 	if (leaf_light < 0.05) {
 		float glint = clamp(dot(reflect(-LIGHT, NORMAL), VIEW), 0.0, 1.0);
 		float wax = 0.088 * pow(glint, 11.0) + 0.29 * pow(glint, 48.0);
+		if (crop == 4 || crop == 5 || crop == 7) {
+			wax *= 0.24;
+		}
 		SPECULAR_LIGHT += LIGHT_COLOR / PI * (wax * sunlight * max(face, 0.0));
 	}
 	float thin = leaf_light * smoothstep(0.14, 0.96, -face);

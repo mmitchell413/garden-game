@@ -91,6 +91,7 @@ static func art(part: Art, width: int) -> Texture2D:
 			_sheets[sheet] = sheet.get_image()
 		var region: Rect2i = REGIONS[part]
 		var image: Image = _sheets[sheet].get_region(region)
+		image.fix_alpha_edges()
 		image.resize(width, roundi(width * float(region.size.y) / region.size.x), Image.INTERPOLATE_LANCZOS)
 		_textures[key] = ImageTexture.create_from_image(image)
 	return _textures[key]
@@ -253,7 +254,10 @@ static func style_switch(switch: CheckButton, text: String) -> void:
 
 static func svg(markup: String) -> Texture2D:
 	var image := Image.new()
-	image.load_svg_from_string(markup)
+	# Resolve small curves and diagonal strokes at twice their display size.
+	image.load_svg_from_string(markup, 2.0)
+	image.fix_alpha_edges()
+	image.resize(image.get_width() >> 1, image.get_height() >> 1, Image.INTERPOLATE_LANCZOS)
 	return ImageTexture.create_from_image(image)
 
 

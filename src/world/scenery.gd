@@ -354,6 +354,8 @@ func _slope_at(point: Vector2) -> Basis:
 func _paint_many(scene: PackedScene, finish: GardenKit.Finish, poses: Array[Transform3D], tints: Array[Color] = []) -> void:
 	var group := Props.draw_many(self, GardenKit.mesh(scene), Color.WHITE, poses, tints)
 	group.material_override = GardenKit.painted(finish, Color.WHITE)
+	if scene == BANK:
+		group.set_instance_shader_parameter("bank_stone", 1.0)
 
 
 func _add_lantern(spot: Vector2) -> void:
@@ -507,8 +509,9 @@ func _add_pond_life(water: ShaderMaterial) -> void:
 			Vector3(0.4, 0.0, 3.2), Vector3(-3.4, 0.0, 1.4)]:
 		var size := _rng.randf_range(0.8, 1.4)
 		pads.append(Vector3(spot.x, spot.z, size * 0.53))
-		GardenKit.part(self, PAD, GardenKit.Finish.BOTANICAL, Color.WHITE, center + spot,
+		var pad := GardenKit.part(self, PAD, GardenKit.Finish.BOTANICAL, Color.WHITE, center + spot,
 			Vector3(0.0, rad_to_deg(atan2(spot.z, spot.x)), 0.0), Vector3.ONE * size)
+		pad.set_instance_shader_parameter("lily_pad", 1.0)
 	for spot: Vector3 in [Vector3(1.8, 0.008, 1.3), Vector3(-2.2, 0.008, -2.0)]:
 		GardenKit.part(self, LILY, GardenKit.Finish.BOTANICAL, Color.WHITE, center + spot)
 	# A ring of flat stones, open where the path arrives.

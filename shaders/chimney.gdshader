@@ -19,7 +19,8 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float wash = value_noise(p * 2.75 + offset * 0.66);
 	p.x += 0.16 * sin(4.0 * p.y + offset * 2.2);
-	float edge = length(p) + (wash - 0.5) * 0.32;
+	float curl = value_noise(p * 5.4 + vec2(offset, age * 0.65)) - 0.5;
+	float edge = length(p) + (wash - 0.5) * 0.32 + 0.12 * curl * (1.0 - age);
 	float wisp = 1.0 - smoothstep(0.31, 0.96, edge);
 	ALBEDO = mix(vec3(0.76, 0.73, 0.78), vec3(1.0, 0.95, 0.83), wash);
 	ALPHA = wisp * 0.34 * (1.0 - smoothstep(0.18, 1.0, age)) * smoothstep(0.0, 0.052, age);

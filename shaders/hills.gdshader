@@ -32,6 +32,7 @@ void fragment() {
 		float band = tropical ? dot(p, vec2(0.15, 0.09)) : place.y * 0.154;
 		band += wash * 0.46 + brush * 0.065;
 		float hedge = 1.0 - smoothstep(0.016, 0.082, abs(fract(band + 0.046 * stroke) - 0.5));
+		hedge = mix(hedge, 0.098, smoothstep(0.045, 0.24, fwidth(band)));
 		float pasture = smoothstep(0.39, 0.66, wash + 0.23 * (brush - 0.5));
 		tint *= mix(vec3(0.65, 0.83, 0.86), vec3(1.16, 1.02, 0.67), pasture);
 		tint *= 0.86 + 0.19 * brush - 0.27 * hedge;

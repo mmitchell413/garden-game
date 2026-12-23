@@ -5,10 +5,12 @@ shader_type spatial;
 #include "season.gdshaderinc"
 
 uniform vec3 tint : source_color = vec3(1.0);
-uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker", "Bark", "Masonry", "Slate", "Joinery", "Gourd", "Wildlife", "Botanical", "Picket") = 0;
+uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker", "Bark", "Masonry", "Slate", "Joinery", "Gourd", "Wildlife", "Botanical", "Picket", "Clay") = 0;
 global uniform float bloom;
 // 1 coat hem, 2 pennant, 3 high branches, 4 woodland flowers. Keep seams and roots fixed.
 instance uniform float flutter = 0.0;
+instance uniform float lily_pad = 0.0;
+instance uniform float bank_stone = 0.0;
 instance uniform float sheltered = 0.0;
 
 const int WOOL = 0;
@@ -27,6 +29,7 @@ const int GOURD = 12;
 const int WILDLIFE = 13;
 const int BOTANICAL = 14;
 const int PICKET = 15;
+const int CLAY = 16;
 varying vec3 local;
 varying vec3 axis;
 varying float metal;
@@ -76,6 +79,17 @@ void fragment() {
 		base *= mix(vec3(0.74, 0.78, 0.83), vec3(1.02, 1.01, 0.95), sky);
 		base += warm * (0.048 * edge + 0.024 * sky);
 		NORMAL = normalize(mix(NORMAL, up, 0.19));
+		if (lily_pad > 0.5) {
+			vec2 q = local.xz;
+			float r = length(q);
+			float fan = atan(q.y, q.x + 0.0001) * 5.0 + 0.7 * r;
+			float veins = 1.0 - smoothstep(0.008, 0.044, abs(sin(fan)) * r);
+			float near_pad = 1.0 - smoothstep(0.009, 0.043, length(fwidth(q)));
+			base *= 0.82 + 0.23 * smoothstep(0.05, 0.47, r);
+			base += vec3(0.11, 0.10, 0.026) * veins * near_pad * (1.0 - smoothstep(0.13, 0.48, r));
+			float bead = length(q - vec2(0.16, 0.13));
+			base += vec3(0.31, 0.36, 0.32) * near_pad * (1.0 - smoothstep(0.006, 0.023, bead));
+		}
 		if (UV.x > 23.5 && UV.x < 24.5) {
 			// Tapered fibres on the cream stalk under the mushroom skirt.
 			float ribs = volume_noise(local * vec3(48.0, 6.0, 48.0));
@@ -86,6 +100,15 @@ void fragment() {
 		lightness = 0.045;
 	} else if (finish == WILDLIFE) {
 		// Keep tiny eye glints and the markings on wings distinct in shade.
+		// Sweep down the robin's nape and away from Clover's muzzle.
+		if (abs(UV.x - 7.0) < 0.5 || abs(UV.x - 13.0) < 0.5) {
+			float bird = 1.0 - step(10.0, UV.x);
+			float away = mix(-local.z, local.z, bird);
+			vec2 lock = vec2(abs(local.x) + 0.43 * local.y + 0.24 * away, local.y - 0.38 * away);
+			float tuft = daubs(lock * vec2(126.0, 39.0) + 0.51 * wash);
+			float tips = smoothstep(0.02, 0.29, tuft) * smoothstep(-0.07, 0.05, away);
+			base *= 1.0 + 0.16 * tips - 0.055 * smoothstep(-0.12, 0.28, -tuft);
+		}
 		float sky = dot(NORMAL, VIEW_MATRIX[1].xyz);
 		float pigment = smoothstep(0.15, 0.46, max(base.r, max(base.g, base.b)));
 		base *= mix(vec3(0.78, 0.73, 0.83), vec3(1.02, 1.01, 0.97), smoothstep(-0.77, 0.64, sky));
@@ -144,6 +167,7 @@ void fragment() {
 		base *= 0.94 + 0.08 * polish + 0.086 * (grain - 0.5) * close;
 		base *= 1.0 - 0.077 * crease * close * smoothstep(0.06, 0.38, wash);
 		base += vec3(0.042, 0.024, 0.012) * edge * polish;
+		base += vec3(0.064, 0.036, 0.018) * smoothstep(0.36, 0.83, edge) * (0.6 + wash);
 		lightness = 0.118;
 	} else if (finish == TIN || (finish == TOOL && COLOR.b > COLOR.r)) {
 		// Broad reflections follow the view. Keep oxidation on the metal itself.
@@ -157,6 +181,8 @@ void fragment() {
 		float scratch = smoothstep(0.72, 0.82, scuff) * close * smoothstep(-0.21, 0.19, patina);
 		float sky = smoothstep(-0.27, 0.34, ray.y + patina * 0.054);
 		float band = smoothstep(0.69, 0.98, dot(ray, vec3(-0.62, 0.26, 0.74)));
+		float rolled = smoothstep(0.71, 0.97, abs(n.y)) * smoothstep(0.26, 0.72, edge);
+		base += vec3(0.18, 0.16, 0.13) * rolled * sky;
 		metal = 0.86 + patina * 0.24;
 		base *= mix(vec3(0.65, 0.565, 0.493), vec3(0.93, 0.99, 1.05), sky);
 		base *= 0.99 + 0.061 * patina + 0.085 * (scuff - 0.5) * close;
@@ -169,19 +195,44 @@ void fragment() {
 		float fibre = daubs(shaft * vec2(165.0, 8.0));
 		float ash = smoothstep(0.085, 0.17, base.g - base.b) * (1.0 - smoothstep(0.75, 0.81, base.r));
 		float cut = cut_fibre(shaft.x * 532.0 + fibre * 1.8, smoothstep(-0.42, 0.12, fibre));
-		base *= 1.0 + ash * (cut + 0.15 * fibre);
+		float rings = length(local.xy + vec2(0.013, 0.006)) * 310.0;
+		float end_cap = smoothstep(0.73, 0.98, abs(n.z));
+		base *= 1.0 + ash * mix(cut + 0.15 * fibre, cut_fibre(rings, 0.77), end_cap);
 		base += warm * (0.034 * edge + 0.026 * abs(n.z));
 		lightness = 0.125;
 	} else if (finish == WOOL) {
 		brush = vec2(p.x + 0.009 * sin(p.y * 36.0), p.y * 0.66);
 		base *= 0.92 + 0.13 * smoothstep(-0.65, 0.6, n.y);
 		base += warm * (0.014 * edge + 0.014 * smoothstep(0.15, 0.83, n.y));
+		// Broken diagonal stitches follow the curled lower edge of the coat.
+		if (flutter > 0.5 && flutter < 1.5) {
+			float hem = abs(UV.y - 0.065);
+			float thread = smoothstep(0.0, 0.54, sin(UV.x * TAU * 39.0 + UV.y * 52.0));
+			float close = 1.0 - smoothstep(0.004, 0.013, fwidth(UV.x));
+			base += warm * 0.16 * thread * close * (1.0 - smoothstep(0.004, 0.013, hem));
+		}
 		lightness = 0.115;
+	} else if (finish == CLAY) {
+		float wheel = local.y * 198.0 + 1.4 * wash;
+		float pores = smoothstep(0.24, 0.41, daubs(p * 86.0));
+		base *= 0.91 + 0.11 * smoothstep(-0.22, 0.23, local.y) + cut_fibre(wheel, 0.47) - 0.23 * pores;
+		base += vec3(0.085, 0.042, 0.012) * smoothstep(0.27, 0.98, n.y);
 	} else if (finish == MASONRY) {
 		wash = daubs(p * 2.7);
-		float mineral = daubs(p * 11.5 + wash) + 0.44 * daubs(p * 39.0);
+		// Keep limestone bands continuous around corners and across the reveals.
+		float deposit = volume_noise(local * vec3(5.5, 18.0, 6.5) + wash);
+		float mineral = deposit - 0.5 + 0.36 * daubs(p * 39.0);
+		float line = 1.0 - smoothstep(0.015, 0.067, abs(deposit - 0.61));
+		float nearby = 1.0 - smoothstep(0.006, 0.034, length(fwidth(local)));
+		base *= 1.0 - 0.115 * line * nearby * smoothstep(-0.11, 0.29, wash);
 		float damp = 1.0 - smoothstep(0.0, 0.62, local.y + 0.24 * wash);
 		base *= mix(vec3(1.0), vec3(0.84, 0.85, 0.73), damp);
+		if (bank_stone > 0.5) {
+			// Match the pond plane, with a narrow tide mark above the wet band.
+			float level = garden_position.y + 0.35 + 0.046 * mineral;
+			base *= mix(vec3(0.49, 0.56, 0.63), vec3(1.0), smoothstep(0.03, 0.17, level));
+			base += vec3(0.061, 0.046, 0.023) * (1.0 - smoothstep(0.006, 0.027, abs(level - 0.145)));
+		}
 		base *= 0.995 + 0.078 * mineral;
 		base += vec3(0.03, 0.024, 0.017) * smoothstep(0.28, 0.59, mineral);
 		base *= mix(vec3(0.80, 0.76, 0.83), vec3(0.98, 0.97, 0.96), smoothstep(-0.65, 0.48, n.y));
@@ -194,8 +245,12 @@ void fragment() {
 			float mineral_edge = border + 0.046 * mineral;
 			float lip = smoothstep(0.34, 0.48, mineral_edge);
 			float fleck = volume_noise(local * 37.0);
-			float grit = smoothstep(0.66, 0.83, fleck) * (1.0 - smoothstep(0.01, 0.04, length(fwidth(local))));
-			base *= 1.0 + 0.064 * mineral + 0.1 * rock.y - 0.078 * lip;
+			float lichen = smoothstep(0.59, 0.75, fleck * 0.37 + deposit * 0.63);
+			float joint = smoothstep(0.36, 0.49, mineral_edge);
+			base *= mix(vec3(1.0), vec3(0.75, 0.71, 0.78), joint);
+			base = mix(base, vec3(0.26, 0.29, 0.094), lichen * lip * (0.23 + 0.52 * damp));
+			float grit = smoothstep(0.76, 0.875, fleck) * (1.0 - smoothstep(0.01, 0.04, length(fwidth(local))));
+			base *= 1.0 + 0.064 * mineral + 0.1 * rock.y - 0.135 * lip;
 			base += vec3(0.072, 0.054, 0.035) * (grit + lip * smoothstep(0.16, 0.44, rock.y));
 		}
 		lightness = 0.128;
@@ -214,6 +269,10 @@ void fragment() {
 			float worn = 1.0 - smoothstep(-0.46, -0.36, rim);
 			float seam = smoothstep(0.413, 0.505, abs(tile.x) + 0.022 * flake);
 			float split = daubs(vec2(local.x * 8.0, tile.y * 38.0 + wash));
+			// A short split just behind the exposed edge of a slate.
+			float ledge = 1.0 - smoothstep(0.005, 0.028, abs(rim + 0.343 + 0.044 * split));
+			float close = 1.0 - smoothstep(0.012, 0.061, fwidth(tile.y));
+			base *= 1.0 - 0.19 * close * ledge * smoothstep(-0.21, 0.13, flake);
 			base *= 1.015 - 0.17 * seam - 0.19 * smoothstep(0.04, 0.32, rim);
 			base += vec3(0.082, 0.071, 0.057) * worn + vec3(0.059, 0.055, 0.052) * split;
 		}
@@ -247,7 +306,9 @@ void fragment() {
 			// Keep knots occasional. The quieter slats still carry fine fibres.
 			float grain_seed = seed > 0.76 ? 0.51 + 0.18 * seed : 0.38 * seed;
 			base *= mix(1.0, timber(board, strap ? 0.12 : grain_seed), 0.61);
-			base += vec3(0.106, 0.078, 0.039) * wear * fade;
+			float chip = smoothstep(0.08, 0.31, daubs(board * vec2(51.0, 15.0)));
+			base *= 1.0 - 0.19 * fade * smoothstep(0.46, 0.5, abs(strap ? UV.y : u));
+			base += vec3(0.106, 0.078, 0.039) * wear * fade * (0.61 + 0.39 * chip);
 			if (strap) {
 				vec2 pin = vec2((abs(u) - 0.342) * 4.4, UV.y);
 				float blur = min(0.24, 0.52 * length(fwidth(pin)));
@@ -272,7 +333,8 @@ void fragment() {
 		vec3 bark = local * vec3(48.0, 8.0, 48.0);
 		float twist = volume_noise(bark) - 0.5;
 		bark.xz += vec2(0.69, -0.48) * twist + 0.29 * sin(local.y * 21.0);
-		float ridge = volume_noise(bark * 2.54) - 0.5;
+		float close = 1.0 - smoothstep(0.003, 0.013, length(fwidth(local.xz)));
+		float ridge = (volume_noise(bark * 2.54) - 0.5) * close;
 		float split = smoothstep(0.22, 0.47, ridge + 0.24 * twist);
 		float lip = smoothstep(0.14, 0.31, ridge) * (1.0 - split);
 		base *= 1.0 + 0.21 * twist - 0.22 * split + 0.086 * lip;
@@ -311,7 +373,7 @@ void fragment() {
 	base *= 1.0 + lightness * (wash + 0.6 * stroke + 0.72 * tooth);
 	base += warm * lightness * (0.19 * stroke + 0.2 * wash);
 	vec3 up = VIEW_MATRIX[1].xyz;
-	float cover = snow_on(dot(NORMAL, up), wash + 0.5 + stroke * 0.21) * (1.0 - sheltered);
+	float cover = snow_on(dot(NORMAL, up), wash + 0.5 + stroke * 0.21 - 0.11 * smoothstep(0.08, 0.3, -wash)) * (1.0 - sheltered);
 	vec3 powder = mix(vec3(0.54, 0.59, 0.76), vec3(0.94, 0.92, 0.90), cover * 0.9 + wash * 0.18 + tooth * 0.06);
 	ALBEDO = mix(base * (1.0 - wet_ground * 0.12 * (1.0 - sheltered)), powder, cover);
 	ALBEDO = garden_albedo(ALBEDO);

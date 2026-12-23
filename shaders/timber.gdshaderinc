@@ -29,8 +29,11 @@ float timber(vec2 board, float seed) {
 	float visible = 1.0 - smoothstep(1.1, 3.6, fwidth(phase));
 	float line = smoothstep(0.48, 0.94, sin(phase));
 	float cut = smoothstep(-0.29, 0.27, daubs(board * vec2(29.0, 3.6)));
-	float pattern = (0.047 - 0.19 * line) * cut + 0.086 * fibre;
+	float pattern = (0.042 - 0.205 * line) * cut + 0.069 * fibre;
+	// Split growth rings close to the knot, with gaps along the far side.
+	float ring = 9.0 * r + 0.74 * fibre;
+	pattern += cut_fibre(ring, knot * (0.7 + 0.55 * fibre));
 	pattern += cut_fibre(phase * 2.37 + fibre, cut * smoothstep(-0.32, 0.12, fibre));
-	pattern -= knot * (0.17 + 0.15 * cos(9.0 * r));
+	pattern -= knot * (0.18 + 0.105 * cos(ring));
 	return 1.0 + pattern * visible + 0.13 * daubs(board * vec2(19.0, 3.1));
 }

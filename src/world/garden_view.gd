@@ -235,6 +235,7 @@ func _add_seed_mound(node: Node3D, species: Species) -> void:
 		var material := ShaderMaterial.new()
 		material.shader = LABEL_SHADER
 		var art := ToolIcons.plant(species, 128).get_image()
+		art.fix_alpha_edges()
 		art.generate_mipmaps()
 		material.set_shader_parameter("illustration", ImageTexture.create_from_image(art))
 		_labels[species.id] = material

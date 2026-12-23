@@ -16,7 +16,8 @@ void vertex() {
 void fragment() {
 	vec2 p = 2.0 * UV - 1.0;
 	float radius = length(p);
-	float core = 1.0 - smoothstep(0.09, 0.53, radius);
+	float close = 1.0 - smoothstep(0.15, 0.65, fwidth(radius));
+	float core = 1.0 - smoothstep(0.09, 0.53 - 0.16 * close * min(glow, 1.0), radius);
 	float halo = 1.0 - smoothstep(0.0, 1.0, radius);
 	ALBEDO = tint * (1.0 + glow * core);
 	ALPHA = visibility * (0.52 * core + 0.22 * halo);

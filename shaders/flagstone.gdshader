@@ -20,13 +20,13 @@ void fragment() {
 	vec2 p = world.xz + vec2(0.46, -0.86) * world.y;
 	float wash = value_noise(p * 4.2);
 	float stroke = value_noise(p * vec2(12.0, 29.0) + 1.6 * wash);
-	float grain = value_noise(p * 87.0);
+	float grain = pigment_noise(p * 87.0);
 	vec3 pigment = COLOR.rgb * (0.89 + 0.16 * wash + 0.045 * stroke + 0.015 * grain);
 	if (UV.y < 0.5) {
 		// Warm worn faces and lavender shadows below the rolled lip.
 		float edge = smoothstep(0.66, 1.0, UV.x);
 		float face = smoothstep(0.13, 0.93, n.y);
-		pigment = mix(pigment, vec3(0.88, 0.74, 0.61), 0.14 + face * 0.19);
+		pigment = mix(pigment, vec3(0.88, 0.74, 0.61), 0.12 + face * 0.13);
 		// The worn bevel catches a narrow warm highlight above a cooler foot.
 		float rim = smoothstep(0.82, 0.94, UV.x) * (1.0 - smoothstep(0.94, 1.0, UV.x));
 		pigment += vec3(0.064, 0.049, 0.027) * rim * (0.54 + wash);
@@ -41,9 +41,9 @@ void fragment() {
 		// Speckles of calcite and split strata are strongest on exposed sides.
 		vec2 side = vec2(world.x + world.z * 0.69, world.y * 3.1);
 		float strata = value_noise(side * vec2(7.0, 15.0) + wash);
-		float grit = value_noise(p * 53.0 + stroke);
+		float grit = pigment_noise(p * 53.0 + stroke);
 		float crystals = smoothstep(0.72, 0.88, mix(grit, grain, 0.43));
-		pigment *= 0.96 + 0.07 * mix(strata, wash, face) + 0.035 * crystals;
+		pigment *= 0.96 + 0.07 * mix(strata, wash, face) + 0.092 * crystals;
 		pigment *= 1.0 - 0.085 * edge * smoothstep(0.68, 0.76, vein + grain * 0.09);
 		float lichen = smoothstep(0.59, 0.77, wash * 0.62 + stroke * 0.26 + grain * 0.12);
 		pigment = mix(pigment, vec3(0.26, 0.31, 0.116) * (0.73 + 0.53 * grain), lichen * edge * 0.81);
