@@ -2,6 +2,8 @@ class_name Foliage
 extends Node3D
 ## Trees, bushes and the boundary hedge, with shared meshes grouped by area.
 
+const LIMESTONE := preload("res://assets/models/landmarks/limestone.glb")
+const GRANITE := preload("res://assets/models/landmarks/granite.glb")
 const FOLIAGE_SHADER := preload("res://shaders/foliage.gdshader")
 const OAK_MODEL := preload("res://assets/models/woodland/oak.glb")
 const OLIVE_MODEL := preload("res://assets/models/woodland/olive.glb")
@@ -218,7 +220,7 @@ func _add_stone_wall() -> void:
 			var turn := Basis(Vector3.UP, -angle + _rng.randf_range(-0.12, 0.12))
 			stones.append(Transform3D(turn.scaled_local(Vector3(_rng.randf_range(0.5, 0.7), 0.42, _rng.randf_range(0.8, 1.05))), _map.on_ground(point) + Vector3.UP * (0.15 + row * 0.36)))
 			tints.append(Color("d8c8a8").lerp(Color("b5a58a"), _rng.randf()))
-	Props.draw_many(self, Paint.rounded(Vector3.ONE, 0.4), Color.WHITE, stones, tints)
+	_draw_stone(LIMESTONE, stones, tints)
 
 
 func _add_rocks() -> void:
@@ -231,7 +233,16 @@ func _add_rocks() -> void:
 		var turn := Basis.from_euler(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, _rng.randf_range(-0.3, 0.3)))
 		stones.append(Transform3D(turn.scaled_local(Vector3(1.2, 0.85, 1.0) * size), _map.on_ground(point) + Vector3.UP * size * 0.15))
 		tints.append(Color("a7a5ad").lerp(Color("85868f"), _rng.randf()))
-	Props.draw_many(self, Paint.rounded(Vector3.ONE, 0.45), Color.WHITE, stones, tints)
+	_draw_stone(GRANITE, stones, tints)
+
+
+func _draw_stone(scene: PackedScene, poses: Array[Transform3D], tints: Array[Color]) -> void:
+	if poses.is_empty():
+		return
+	var group := Props.draw_many(self, GardenKit.mesh(scene), Color.WHITE, poses, tints)
+	var stone := ShaderMaterial.new()
+	stone.shader = preload("res://shaders/boundary.gdshader")
+	group.material_override = stone
 
 
 ## Woods on the hills behind, so the edge of the world never shows.

@@ -428,6 +428,20 @@ func _add_garden_corner() -> void:
 	GardenKit.part(barrow, WHEELBARROW, GardenKit.Finish.TOOL, Color.WHITE)
 	GardenKit.part(barrow, SOIL, GardenKit.Finish.MASONRY, Color.WHITE)
 
+	# A packet left beside the barrow, with two more in the trug.
+	var supplies := Node3D.new()
+	supplies.position = Vector3(0.72, 0.0, 0.08)
+	supplies.rotation.y = 0.85
+	barrow.add_child(supplies)
+	GardenKit.part(supplies, ToolModel.BASKET, GardenKit.Finish.WICKER, Color.WHITE,
+		Vector3(0.0, 0.415, 0.086), Vector3.ZERO, Vector3.ONE * 1.31)
+	const PACKET := preload("res://assets/models/landmarks/packet.glb")
+	for side: float in [-1.0, 1.0]:
+		GardenKit.part(supplies, PACKET, GardenKit.Finish.JOINERY, Color.WHITE,
+			Vector3(0.074 * side, 0.224, 0.052 * side), Vector3(-11.0, side * 13.0, -19.0 * side))
+	GardenKit.part(supplies, PACKET, GardenKit.Finish.JOINERY, Color.WHITE,
+		Vector3(0.07, 0.024, 0.389), Vector3(-90.0, -24.0, 0.0))
+
 	var sign_post := StaticBody3D.new()
 	sign_post.position = _map.on_ground(MapData.point_of(_map.land["sign"]))
 	# Turned to greet gnomes stepping off the path from the cottage.

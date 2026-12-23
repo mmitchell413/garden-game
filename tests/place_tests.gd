@@ -286,6 +286,17 @@ func _check_scenery(world: World, map: MapData) -> void:
 		_equal(heights.get_size(), Vector2.ONE * (MapData.SIZE + 1), "shoreline follows the full terrain grid")
 		_equal(sea.get_shader_parameter("is_island"), map.land["home"] == "hut", "reflection matches the coast")
 		_check(sea.get_shader_parameter("landmark") != Vector2.ZERO, "reflection has a landmark position")
+	var features := {
+		"farmhouse": [Landmark.PUMPKIN], "stump": [Landmark.LOG],
+		"villa": [Landmark.BENCH, Landmark.LAVENDER], "chalet": [Landmark.BENCH, Landmark.SPYGLASS],
+		"hut": [Landmark.DECK, Landmark.PILE],
+	}
+	var near: Array[Mesh] = []
+	for part: MeshInstance3D in world._scenery.find_children("*", "MeshInstance3D", true, false):
+		near.append(part.mesh)
+	for feature: PackedScene in features.get(map.land.home, []):
+		_check(near.has(GardenKit.mesh(feature)), "local feature " + feature.resource_path)
+	_check(near.has(GardenKit.mesh(ToolModel.BASKET)), "seed trug by the barrow")
 	var landmarks: Array[Mesh] = []
 	for item: MeshInstance3D in world._backdrop.find_children("*", "MeshInstance3D", true, false):
 		landmarks.append(item.mesh)

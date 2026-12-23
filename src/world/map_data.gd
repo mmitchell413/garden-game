@@ -13,6 +13,7 @@ const EDGE_RADIUS := 46.0
 const GARDEN_HALF := Vector2(15.0, 11.0)
 const COTTAGE_RADIUS := 5.0
 const WATER_LEVEL := -0.35
+const CANOE_TURN := 0.9
 const SLOT := 0.8
 ## One square of the building grid, which is centered on the flat lawn.
 const SQUARE := SLOT * Garden.SLOTS_PER_SQUARE
@@ -111,6 +112,10 @@ func height_at(x: float, z: float) -> float:
 	if fx + fz <= 1.0:
 		return a + (b - a) * fx + (c - a) * fz
 	return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
+
+
+func canoe_spot() -> Vector2:
+	return Vector2.from_angle(0.35) * (reach_towards(0.35) - 3.5)
 
 
 func on_ground(point: Vector2) -> Vector3:

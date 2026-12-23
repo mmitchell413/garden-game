@@ -6,6 +6,8 @@ uniform sampler2D contacts : filter_linear_mipmap, repeat_disable;
 // Distances in units: R to a path, G to the garden lawn (negative inside), B to the pond.
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform sampler2D grass_roots : hint_default_black, filter_linear_mipmap, repeat_disable;
+// Wheelbarrow position and its local right axis.
+uniform vec4 barrow = vec4(0.0);
 uniform float root_strength = 0.0;
 uniform float ground_size = 128.0;
 // Sand lies just above the sea, and bare rock on steep mountain slopes.
@@ -96,6 +98,26 @@ vec3 with_paving(vec3 color, vec2 at, float distance_out) {
 	return color * (1.0 - 0.36 * shadow);
 }
 
+// A few muddy boot marks leading up to the trug, worn through in the middle.
+float boot_print(vec2 at, float brush) {
+	vec2 delta = at - barrow.xy;
+	if (dot(delta, delta) > 9.0) {
+		return 0.0;
+	}
+	vec2 p = vec2(dot(delta, barrow.zw), dot(delta, vec2(-barrow.w, barrow.z)));
+	float step_id = floor((p.x - 0.88) / 0.41);
+	if (step_id < 0.0 || step_id > 3.0) {
+		return 0.0;
+	}
+	float side = mod(step_id, 2.0) * 2.0 - 1.0;
+	p -= vec2(1.08 + 0.41 * step_id, 0.52 + 0.106 * side + step_id * 0.061);
+	p.y -= p.x * (0.17 + side * 0.14);
+	float toe = length((p + vec2(0.056, 0.0)) * vec2(9.7, 12.8));
+	float heel = length((p - vec2(0.103, 0.0)) * vec2(19.8, 16.3));
+	float mark = min(toe, heel) + (brush - 0.5) * 0.46;
+	return (1.0 - smoothstep(0.59, 1.13, mark)) * (1.0 - step_id * 0.15);
+}
+
 void fragment() {
 	vec2 at = world_position.xz;
 	vec3 distances = texture(field, at / ground_size + 0.5).rgb;
@@ -151,6 +173,8 @@ void fragment() {
 	float under_water = 1.0 - smoothstep(-0.5, 0.0, distances.b);
 	color = mix(color, SNOW * (0.83 + 0.13 * brush + 0.09 * wash - 0.24 * shadow), snow_on(1.0, wash * 0.56 + brush * 0.29 + speck * 0.15) * (1.0 - under_water));
 	color += vec3(0.49, 0.56, 0.65) * splash(at, TIME, length(VERTEX)) * (1.0 - under_water);
+	float print_ink = boot_print(at, speck) * (1.0 - smoothstep(5.0, 12.0, length(VERTEX)));
+	color = mix(color, vec3(0.24, 0.138, 0.111), print_ink * (0.56 + 0.21 * wet_ground) * (1.0 - snow_cover));
 	ALBEDO = color;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

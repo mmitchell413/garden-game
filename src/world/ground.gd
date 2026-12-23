@@ -20,6 +20,9 @@ func build(map: MapData, field: Texture2D) -> void:
 	visual.mesh = mesh
 	ground_material = _make_material(GROUND_SHADER, field)
 	ground_material.set_shader_parameter("contacts", _contacts(map))
+	var barrow: Array = map.land.barrow
+	var along := Vector2.RIGHT.rotated(-float(barrow[2]))
+	ground_material.set_shader_parameter("barrow", Vector4(barrow[0], barrow[1], along.x, along.y))
 	ground_material.set_shader_parameter("loose_contacts", LOOSE_CONTACTS)
 	ground_material.set_shader_parameter("sea_level", maxf(map.sea, -1000.0))
 	ground_material.set_shader_parameter("rockiness", 1.0 if map.land.get("rock", false) else 0.0)
@@ -57,6 +60,24 @@ func _contacts(map: MapData) -> ImageTexture:
 	const SCALE := 8
 	var marks := Image.create_empty(MapData.SIZE * SCALE, MapData.SIZE * SCALE, false, Image.FORMAT_RG8)
 	var spots := [[map.cottage, 5.2], [map.tunnel, 2.0]]
+	if map.land.has("landmark"):
+		var origin := MapData.point_of(map.land.landmark)
+		match map.land.home:
+			"farmhouse":
+				spots.append([origin, 2.37])
+			"stump":
+				# Keep the middle of the walk-through log clear.
+				var axis := Vector2.RIGHT.rotated(-float(map.land.landmark[2]))
+				for side: float in [-1.0, 1.0]:
+					for i in range(-2, 3):
+						spots.append([origin + axis * 1.15 * side + axis.orthogonal() * i, 0.94])
+			"villa", "chalet":
+				spots.append([origin, 1.48])
+			"hut":
+				var boat := map.canoe_spot()
+				var keel := Vector2.DOWN.rotated(-MapData.CANOE_TURN)
+				for i in range(-4, 5):
+					spots.append([boat + keel * (i * 0.46), 0.88 - 0.093 * absf(i)])
 	for key in ["barrow", "barrel", "sign"]:
 		spots.append([MapData.point_of(map.land[key]), 1.25])
 	for key in ["boulders", "trees", "lanterns"]:

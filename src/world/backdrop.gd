@@ -170,19 +170,15 @@ func _add_lighthouse(at: Vector3) -> void:
 
 func _add_canoe() -> void:
 	var canoe := StaticBody3D.new()
-	var spot := Vector2.from_angle(0.35)
-	spot *= _map.reach_towards(0.35) - 3.5
+	var spot := _map.canoe_spot()
 	canoe.position = _map.on_ground(spot) + Vector3.UP * 0.15
-	canoe.rotation = Vector3(0.0, 0.9, 0.12)
+	canoe.rotation = Vector3(0.0, MapData.CANOE_TURN, 0.12)
 	add_child(canoe)
-	const WOOD := Color("a8673f")
-	for side: float in [-1.0, 1.0]:
-		for i in 7:
-			var along := (i - 3) / 3.5
-			Paint.part(canoe, Paint.rounded(Vector3(0.12, 0.62, 0.78), 0.3), WOOD.lightened(0.08 * (i % 2)),
-				Vector3(side * 0.62 * sqrt(1.0 - along * along * 0.9), 0.3 + along * along * 0.25, along * 2.3), Vector3(0.0, -side * along * 34.0, side * 10.0))
-	Paint.part(canoe, Paint.rounded(Vector3(1.1, 0.14, 4.0), 0.5), WOOD.darkened(0.2), Vector3(0.0, 0.05, 0.0))
-	for z: float in [-0.9, 0.9]:
-		Paint.part(canoe, Paint.box(Vector3(1.1, 0.08, 0.3)), Palette.HONEY_OAK, Vector3(0.0, 0.45, z))
-	Paint.part(canoe, Paint.tube(0.04, 0.04, 2.6, 7), Palette.HONEY_OAK, Vector3(0.1, 0.65, 0.2), Vector3(82.0, 8.0, 0.0))
+	const HULL := preload("res://assets/models/landmarks/canoe.glb")
+	# Rest the keel on the slope without changing the collision anchor.
+	var along := Vector2.DOWN.rotated(-MapData.CANOE_TURN)
+	var rise := _map.on_ground(spot + along).y - _map.on_ground(spot - along).y
+	var boat := GardenKit.part(canoe, HULL, GardenKit.Finish.JOINERY, Color.WHITE)
+	boat.position.y = -0.12
+	boat.rotation.x = -atan(rise * 0.5)
 	Props.add_box(canoe, Vector3(1.5, 1.4, 4.8), Vector3(0.0, 0.5, 0.0))

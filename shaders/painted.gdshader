@@ -5,7 +5,7 @@ shader_type spatial;
 #include "season.gdshaderinc"
 
 uniform vec3 tint : source_color = vec3(1.0);
-uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker", "Bark", "Masonry", "Slate", "Joinery") = 0;
+uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker", "Bark", "Masonry", "Slate", "Joinery", "Gourd") = 0;
 global uniform float bloom;
 // 1 coat hem, 2 pennant, 3 high branches, 4 woodland flowers. Keep seams and roots fixed.
 instance uniform float flutter = 0.0;
@@ -23,6 +23,7 @@ const int BARK = 8;
 const int MASONRY = 9;
 const int SLATE = 10;
 const int JOINERY = 11;
+const int GOURD = 12;
 varying vec3 local;
 varying vec3 axis;
 
@@ -80,6 +81,13 @@ void fragment() {
 		base *= vec3(0.995, 1.015, 1.01);
 		brush.y *= 0.52;
 		lightness = 0.104;
+	} else if (finish == GOURD) {
+		// Carry warm vertical scuffs down the lobes and glaze the base.
+		brush = vec2(local.x + 0.78 * local.z, local.y * 0.31);
+		float stripe = daubs(brush * vec2(9.0, 2.8));
+		base *= mix(vec3(0.68, 0.52, 0.64), vec3(1.0), smoothstep(0.02, 0.75, local.y));
+		base += vec3(0.084, 0.052, 0.008) * stripe;
+		lightness = 0.052;
 	} else if (finish == FELT) {
 		brush = vec2(local.y + 0.2 * local.x - 0.28 * local.z, local.x - 0.6 * local.z);
 		lightness = 0.105;
