@@ -25,6 +25,7 @@ func _ready() -> void:
 	_test_woodland()
 	_test_environment_surfaces()
 	_test_meadow()
+	_test_butterfly_wings()
 	_test_cottage()
 	_test_regional_homes()
 	_test_boundaries()
@@ -448,6 +449,23 @@ func _test_meadow() -> void:
 	for point in flower_uv:
 		regions[ceili(point.x / 2.0)] = true
 	_check(regions.has_all([0, 1, 2, 3]), "flower separates stem, petals, leaves and pollen")
+	_check(flower_uv.has(Vector2(1.5, 0.25)) and flower_uv.has(Vector2(3.5, 0.25)),
+			"petals and leaves have a centre fold between their edges")
+
+
+func _test_butterfly_wings() -> void:
+	const Flight := preload("res://src/world/butterfly_flight.gd")
+	const Visitors := preload("res://src/world/visitors.gd")
+	var wings := [Visitors.BUTTERFLY_WING] + Flight.WINGS
+	for pattern in wings.size():
+		var arrays := GardenKit.mesh(wings[pattern]).surface_get_arrays(0)
+		var coords: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var lobes := {}
+		var valid: bool = coords.size() == arrays[Mesh.ARRAY_VERTEX].size()
+		for uv in coords:
+			valid = valid and roundi(uv.x) == 10 and roundi(absf(uv.y) / 4.0) == pattern + 1
+			lobes[signi(roundi(uv.y))] = true
+		_check(valid and lobes.has_all([-1, 1]), "forewing and hindwing share pattern %d" % pattern)
 
 
 func _test_environment_surfaces() -> void:

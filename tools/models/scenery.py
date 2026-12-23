@@ -354,7 +354,8 @@ def clover():
 
 def daisy():
     m = Relief()
-    m.sweep([(O,.009,.55),((.018,.245,.008),.008,.9),((0,.5,0),.006,1.08)],SAGE,6)
+    m.sweep([((0,-.035,0),.009,.55),((.018,.245,.008),.008,.9),
+             ((0,.478,0),.007,.96),((0,.494,0),.028,.83),((0,.505,0),.033,1)],SAGE,6)
     uv = [(0,0)]*len(m.points)
 
     # Ribbon surfaces have spare width for the hand-painted outline. Each
@@ -362,26 +363,28 @@ def daisy():
     def ribbon(origin, angle, length, width, lift, curl, band, color):
         axis = (cos(angle),0,sin(angle))
         side = (-sin(angle),0,cos(angle))
-        for j,t in enumerate((0,.18,.36,.54,.72,.88,1)):
+        for j,t in enumerate((0,.25,.52,.78,1)):
             p = add(origin,mul(axis,length*t),mul(Y,lift*t+curl*sin(pi*t)),
                     mul(side,width*.23*sin(pi*t)*sin(angle*5)))
             row = []
-            for s in (-1,1):
-                pos = add(p,mul(side,s*width),mul(Y,s*width*.21*sin(angle*4+t*2)))
+            for s in (-1,0,1):
+                fold = (.49 if band == 3 else .38)*s*s*sin(pi*t)
+                pos = add(p,mul(side,s*width),mul(Y,width*(fold+s*.21*sin(angle*4+t*2))))
                 row.append(m.point(pos,paint(color,.76+.24*t)))
                 uv.append((band+(1+s)/2,t))
             if j:
-                m.faces.extend([(last[0],last[1],row[1]),(row[1],row[0],last[0])])
+                for k in range(2):
+                    m.faces.extend([(last[k],last[k+1],row[k+1]),(row[k+1],row[k],last[k])])
             last = row
 
     for i,a in enumerate((.33,3.52,1.76)):
         y = .132+.066*i
-        stem = 1-abs(4*y-1)
+        stem = (y+.035)/.28 if y < .245 else (.478-y)/.233
         ribbon((.018*stem,y,.008*stem),a,.158,.045,.093,.042,3,"689547")
     for i in range(11):
         a = i*tau/11+.047*sin(7*i)
-        ribbon((0,.503,0),a,.132+.008*sin(4*i),.029+.002*cos(5*i),
-               .024+.021*cos(3*i),.006+.012*sin(5*i),1,"ffffff")
+        ribbon((0,.503,0),a,.132+.009*sin(4*i),.034+.003*cos(5*i),
+               .032+.019*cos(3*i),-.009+.009*sin(5*i),1,"ffffff")
     # A shallow dome for the pollen, with radial coordinates for the rim.
     for j,(r,h,c) in enumerate(((.022,.494,"a35229"),(.041,.51,"db7824"),
                                  (.034,.526,"ef9827"),(.016,.535,"ffc74b"))):

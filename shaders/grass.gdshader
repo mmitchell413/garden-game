@@ -105,17 +105,17 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ALPHA_ANTIALIASING_EDGE = 0.4;
 	ALPHA_TEXTURE_COORDINATE = UV * 128.0;
-	float vein = 1.0 - smoothstep(0.0, 0.18, abs(across + 0.04));
+	// Let the crease taper into the point. Keep a quiet side opposite it.
+	float fold = across + 0.08 * (brush_phase - 0.5) * sin(3.14 * rise);
+	float vein = 1.0 - smoothstep(0.005, mix(0.105, 0.024, rise), abs(fold));
 	if (clover) {
-		vein += 2.1 * (1.0 - smoothstep(0.018, 0.09, abs(rise - 0.52 - 0.24 * abs(across))));
+		float chevron = abs(rise - 0.53 - 0.22 * abs(across) + 0.036 * brush_phase);
+		vein += 1.25 * (1.0 - smoothstep(0.012, 0.047, chevron)) * (1.0 - smoothstep(0.38, 0.72, abs(across)));
 	}
-	float rim = 1.0 - smoothstep(0.0, 0.14, edge);
-	float streak = 0.0;
-	if (detail > 0.0) {
-		streak = detail * (value_noise(vec2(across * 3.4 + brush_phase * 6.0, rise * 2.4)) - 0.5);
-	}
-	vec3 painted = blade_color * (0.965 + 0.088 * across + 0.045 * streak);
-	ALBEDO = mix(painted, blade_color * vec3(1.24, 1.16, 0.97), detail * (0.29 * vein + 0.32 * rim));
+	float rim = (1.0 - smoothstep(0.0, 0.085, edge)) * smoothstep(-0.25, 0.2, across);
+	float flank = smoothstep(-0.09, 0.06, fold) - 0.5;
+	vec3 painted = blade_color * (0.975 + 0.076 * across + detail * 0.15 * flank);
+	ALBEDO = painted + blade_color * vec3(0.21, 0.16, 0.035) * detail * (0.68 * vein + 0.52 * rim);
 	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

@@ -1,6 +1,6 @@
 """Garden visitors and the little patches they forage in. Run with Python 3."""
 from math import cos, sin, tau
-from garden_kit import Model, OUT, X, Y, Z, O, add, mul, unit
+from garden_kit import Model, MARKINGS, paint, OUT, X, Y, Z, O, add, mul, unit
 from market import oval as small_oval
 
 INK = "392733"
@@ -95,6 +95,41 @@ def robin():
     save(m, "robin_wing")
 
 
+def butterfly_wing(m, base, accent, span, pattern):
+    """One hinged pair. The forewing rides just above the rounder hindwing."""
+    for fore in (False, True):
+        # Width and sweep are independent so the leading edge can point forward.
+        widths = (.08,.31,.56,.78,.94,1,.97,.86,.66,.42,.19,.045) if fore else (
+                  .09,.33,.59,.81,.95,1,.98,.89,.74,.55,.31,.06)
+        for i,width in enumerate(widths):
+            t = (0,.1,.21,.33,.46,.58,.69,.79,.88,.95,.987,1)[i]
+            row = []
+            reach = .184*span if fore else .139
+            center = -.017-.108*t**1.32 if fore else .012+.088*t-.022*t*t
+            for j in range(20):
+                angle = tau*j/20
+                s = sin(angle)
+                # Keep the terminal ring planar and the hinge inside the thorax.
+                scallop = (.002 if fore else .004)*cos(10*s*width+pattern)*t**3*width
+                x = .007+reach*t+(scallop if i<len(widths)-1 else 0)
+                z = center+width*s*(.085 if fore else .072)
+                y = (.012*min(1,t*4) if fore else 0)+.019*t+.009*sin(t*3.14)*(1-s*s)
+                y += (.0029 if fore else .0024)*cos(angle)*width**.5
+                blush = (1-t)**2 if pattern != 3 else 1-t
+                color = add(mul(paint(accent),blush),mul(paint(base),1-blush))
+                idx = m.point((x,y,z),mul(color,1 if fore else .91))
+                # Pack span inside region 10. Sign distinguishes the two lobes.
+                m.regions[idx] = (MARKINGS["wing_dots"]+.8*(t-.5),
+                                  (1 if fore else -1)*(4*(pattern+1)+s))
+                row.append(idx)
+            if i:
+                m.strip(last,row)
+            else:
+                m.cap(row[::-1])
+            last = row
+        m.cap(last)
+
+
 def visitors():
     for bee in (True, False):
         m = Model()
@@ -122,18 +157,7 @@ def visitors():
                 plume(m, O, (.113,0,z), .036, "cae2de", Y, .11)
                 plume(m, O, (.098,.005,z*.92), .005, CREAM)
         else:
-            for x,z,r in ((.103,.059,.071),(.137,-.082,.089)):
-                # Closed upper and lower surfaces share a dark scalloped edge.
-                def wing(p, angle, i, tint):
-                    u, h, v = p
-                    bright = max(0, min(1, (abs(cos(angle))-.42)*4)) if i<5 else 0
-                    amber = (1,.48+.24*abs(cos(angle)),.15)
-                    return (u,h*.087+u*.145,v), add(mul(tint,1-bright),mul(amber,bright))
-                rows = [((x*i/6,0,z*i/6),r*f,1)
-                        for i,f in enumerate((.07,.36,.63,.81,.85,.7,.13))]
-                start = len(m.points)
-                m.sweep(rows,"643539",20,ref=Y,deform=wing)
-                m.mark("wing_dots",start)
+            butterfly_wing(m, "f29239", "ffdc72", 1, 0)
         save(m, "bee_wing" if bee else "butterfly_wing")
     m = Model()
     # A raised neck flowing into a broad foot and pointed tail.

@@ -1,29 +1,16 @@
 """Painted wing pairs, a willow net, path flowers and a tiny butterfly refuge."""
 from math import sin, cos, tau, pi, sqrt
-from garden_kit import Model, paint, mul, add
+from garden_kit import Model, add, mul
 from cottage import Relief
 from structures import save, collar, oval, O, X, Y, Z, TEAL, OAK, BRASS, ROPE, CREAM, flower
-from wildlife import save as wild, plume
+from wildlife import save as wild, plume, blossom, butterfly_wing
 
-for name,base,accent,length in [
+for pattern,(name,base,accent,length) in enumerate([
     ('blue','59abde','b9edfa',1), ('lemon','f4cd42','fffab1',.91),
     ('rose','ec7b90','ffdda7',1.12), ('peacock','269d91','e6d657',1.18),
-    ('copper','ec7133','f8ba40',.98), ('snow','c9dffc','7876cb',1.05)]:
+    ('copper','ec7133','f8ba40',.98), ('snow','c9dffc','7876cb',1.05)], 1):
     m = Model()
-    for x,z,r in ((.116,.069,.074),(.159*length,-.089,.094)):
-        def wing(p,a,i,tint):
-            u,h,v=p
-            if abs(cos(a))>.37 and i<6:
-                tint=paint(accent if i<3 else base,1)
-            return (u,h*.107+u*.125,v),tint
-        rows=[((x*i/7,0,z*i/7),r*f,1) for i,f in enumerate((.06,.31,.54,.75,.88,.84,.63,.12))]
-        m.sweep(rows,'483043',24,ref=Y,deform=wing)
-        for j in range(-1,2):
-            u,v=x*.82+j*z*.255,z*.82-j*x*.255
-            oval(m,(u,u*.125,v),(.008,.01,.008),CREAM,8)
-        for radius,c in [(.027,'462a40'),(.018,accent),(.008,CREAM)]:
-            u=x*.55
-            oval(m,(u,u*.125,z*.55),(radius,.013-radius*.12,radius),c,10)
+    butterfly_wing(m,base,accent,length,pattern)
     wild(m,'wing_'+name)
 
 m=Relief()
@@ -31,12 +18,24 @@ for i in range(8):
     a=tau*i/8
     x,z=.36*cos(a),.3*sin(a)
     y=.42+.077*(i%4)
-    m.cord([(x*.72,-.09,z*.72),(x*.85,.31,z*.85),(x,y,z)],.019,'689448')
-    plume(m,(x*.85,.18,z*.85),(x+.21*cos(a),.38,z+.21*sin(a)),.077,'92b842')
-    flower(m,x,y,z,.118,[CREAM,'f38881','ffc445'][i%3])
-    m.plane(O,(-1,0,0),Y)
-    flower(m,-x,y,-z,.118,[CREAM,'f38881','ffc445'][i%3])
-    m.plane()
+    root = (x*.72,-.065,z*.72)
+    bend = (x*.82+.034*sin(3*a),.32,z*.82+.04*cos(2*a))
+    tip = (x,y,z)
+    m.sweep([(root,.016,.72),(bend,.012,.95),(tip,.008,1)],'739241',8,soften=True)
+    for side in (-1,1):
+        start = add(mul(root,.47-.13*side),mul(bend,.53+.13*side))
+        angle = a+side*.92
+        end = add(start,(.195*cos(angle),.125+.04*side,.195*sin(angle)))
+        plume(m,start,end,.055,'819f43' if side>0 else '689047',thickness=.115)
+    # Tilt the whole flower, including the pollen disc, around its own stem.
+    first = len(m.points)
+    blossom(m,tip,.122+.018*sin(5*i),[CREAM,'ee8288','ffc445'][i%3],7+i%3)
+    tilt = .58+.31*sin(4*i)
+    for k in range(first,len(m.points)):
+        u,v,w = m.points[k]
+        radial = (u-x)*cos(a)+(w-z)*sin(a)
+        shift = radial*(cos(tilt)-1)+(v-y)*sin(tilt)
+        m.points[k] = (u+shift*cos(a),y+(v-y)*cos(tilt)-radial*sin(tilt),w+shift*sin(a))
 save(m,'nectar')
 
 m=Relief()

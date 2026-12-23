@@ -133,23 +133,34 @@ void fragment() {
 		base *= 0.91 + 0.14 * smoothstep(-0.6, 0.7, n.y);
 		base += warm * 0.065 * smoothstep(0.22, 0.86, n.y) * (1.0 - smoothstep(-0.26, -0.225, local.z));
 	} else if (finish == LEATHER) {
-		brush = vec2(p.y - p.x * 0.36, p.x);
 		base = mix(base, vec3(0.61, 0.42, 0.29), 0.10);
 		base *= 0.86 + 0.19 * smoothstep(-0.49, 0.66, n.y);
 		base += warm * smoothstep(0.2, 0.85, n.y) * 0.059;
 		float polish = smoothstep(0.19, 0.76, n.y + wash * 0.23);
-		base *= 0.94 + 0.08 * polish + 0.13 * daubs(brush * 46.0);
+		// Small worn creases wrap over knuckles without stretching down the sides.
+		float grain = volume_noise(local * vec3(67.0, 112.0, 42.0));
+		float close = 1.0 - smoothstep(0.002, 0.008, length(fwidth(local)));
+		float crease = 1.0 - smoothstep(0.014, 0.085, abs(grain - 0.36));
+		base *= 0.94 + 0.08 * polish + 0.086 * (grain - 0.5) * close;
+		base *= 1.0 - 0.077 * crease * close * smoothstep(0.06, 0.38, wash);
 		base += vec3(0.042, 0.024, 0.012) * edge * polish;
 		lightness = 0.118;
 	} else if (finish == TIN || (finish == TOOL && COLOR.b > COLOR.r)) {
 		// Broad reflections follow the view. Keep oxidation on the metal itself.
 		vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
-		float patina = daubs(p * 43.0) + 0.58 * daubs(p * 123.0);
-		float sky = smoothstep(-0.36, 0.42, ray.y + patina * 0.16);
+		// Isolated burnished patches and short tooling marks around the can.
+		// Tool blades instead carry the strokes along their cutting edge.
+		vec3 scale = finish == TIN ? vec3(18.0, 148.0, 18.0) : vec3(16.0, 62.0, 141.0);
+		float patina = daubs(p * 31.0);
+		float scuff = volume_noise(local * scale + patina);
+		float close = 1.0 - smoothstep(0.25, 0.94, length(fwidth(local * scale)));
+		float scratch = smoothstep(0.72, 0.82, scuff) * close * smoothstep(-0.21, 0.19, patina);
+		float sky = smoothstep(-0.27, 0.34, ray.y + patina * 0.054);
 		float band = smoothstep(0.69, 0.98, dot(ray, vec3(-0.62, 0.26, 0.74)));
 		metal = 0.86 + patina * 0.24;
 		base *= mix(vec3(0.65, 0.565, 0.493), vec3(0.93, 0.99, 1.05), sky);
-		base *= 0.99 + 0.113 * patina;
+		base *= 0.99 + 0.061 * patina + 0.085 * (scuff - 0.5) * close;
+		base += vec3(0.078, 0.072, 0.061) * scratch;
 		base += vec3(0.13, 0.14, 0.16) * (band + edge * 0.82);
 		lightness = 0.127;
 	} else if (finish == TOOL) {
@@ -270,7 +281,12 @@ void fragment() {
 		base = mix(base, vec3(0.33, 0.38, 0.15) * (0.91 + ridge * 0.28), moss * 0.69);
 		lightness = 0.105;
 	} else if (finish == WICKER) {
-		brush = vec2(local.y, p.x * 0.6);
+		// Catch fine horizontal fibres on the lighter faces of the reeds.
+		float reed = smoothstep(0.19, 0.26, base.r - base.g);
+		brush = vec2(local.y + 0.002 * wash, p.x * 0.6);
+		float strand = daubs(brush * vec2(204.0, 19.0));
+		float split = cut_fibre(brush.x * 790.0 + strand, smoothstep(-0.28, 0.2, strand));
+		base *= 1.0 + reed * (0.15 * strand + split);
 		base *= 0.97 + 0.09 * n.y;
 		base += warm * 0.022 * edge;
 		lightness = 0.084;

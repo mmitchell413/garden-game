@@ -119,11 +119,19 @@ float boot_print(vec2 at, float brush) {
 	return (1.0 - smoothstep(0.59, 1.13, mark)) * (1.0 - step_id * 0.15);
 }
 
-// Small fallen leaves and chips sit in the same world space as the grass.
-// Fade out before the narrow shapes can shimmer at grazing angles.
+// A bent, tapering stroke. Keep it inside its cell even with jitter.
+float straw(vec2 q, float aa) {
+	float t = q.x + 0.22;
+	float half_width = 0.046 * (1.0 - smoothstep(0.08, 0.47, t));
+	float d = max(abs(q.y - 0.46 * q.x * q.x) - half_width, abs(t - 0.22) - 0.22);
+	return 1.0 - smoothstep(-aa, aa, d);
+}
+
+// Chips on the path give way to paired blades in the gaps between tufts.
 vec3 litter(vec3 base, vec2 at, float path, float patch) {
 	vec2 cell = at * 6.5;
-	float fade = 1.0 - smoothstep(0.065, 0.29, length(fwidth(cell)));
+	float footprint = length(fwidth(cell));
+	float fade = 1.0 - smoothstep(0.065, 0.29, footprint);
 	if (fade > 0.0) {
 		float seed = hash21(floor(cell));
 		vec2 offset = fract(vec2(17.3, 53.8) * seed) - 0.5;
@@ -131,14 +139,20 @@ vec3 litter(vec3 base, vec2 at, float path, float patch) {
 		float a = seed * 6.283;
 		vec2 axis = vec2(cos(a), sin(a));
 		vec2 q = vec2(dot(p, axis), dot(p, vec2(-axis.y, axis.x)));
-		q.y += 0.68 * q.x * q.x * (1.0 - path);
-		q *= vec2(3.8, mix(13.0, 6.0, path)) * (0.94 + 0.74 * fract(seed * 8.3));
-		float d = dot(q, q);
+		float scale = 0.94 + 0.74 * fract(seed * 8.3);
+		q *= scale;
 		float mask = fade * smoothstep(0.51, 0.86, seed + (patch - 0.5) * 0.55);
-		float face = 1.0 - smoothstep(0.38, 1.12, d);
+		float aa = clamp(0.48 * footprint * scale, 0.006, 0.052);
+		float pair = straw(q, aa);
+		vec2 small = vec2(q.x + 0.048, q.y + 0.54 * q.x + 0.104);
+		pair += 0.66 * straw(small * 1.46, aa) * smoothstep(0.25, 0.68, patch);
+		vec2 chip = q * vec2(3.8, 6.0);
+		float d = dot(chip, chip);
+		float face = mix(pair, 1.0 - smoothstep(0.56, 1.06, d), path);
 		vec3 tint = mix(vec3(1.26, 1.21, 0.92), vec3(0.73, 0.81, 0.76), fract(seed * 31.0));
-		base *= 1.0 - 0.20 * mask * (1.0 - smoothstep(0.31, 1.58, d));
-		base += mask * face * (base * (tint - 0.74) + vec3(0.068, 0.049, 0.022));
+		float hollow = mix(0.07, 0.20, path) * (1.0 - smoothstep(0.31, 1.58, d));
+		base *= 1.0 - mask * hollow;
+		base += mask * face * (base * (tint - 0.83) + vec3(0.068, 0.049, 0.022));
 	}
 	return base;
 }
@@ -163,15 +177,17 @@ void fragment() {
 	// wash die away on the path and where it would shimmer at a distance.
 	float carpet = fine * root_strength * smoothstep(0.89, 1.38, distances.r);
 	if (carpet > 0.001) {
-		vec2 nap = at * vec2(21.0, 38.0) + vec2(wash * 3.1, brush);
-		float clump = value_noise(nap) * 0.65 + value_noise(nap.yx * 1.7) * 0.35;
-		vec3 dry_tips = vec3(0.096, 0.078, 0.021) * smoothstep(0.66, 0.75, clump);
+		vec2 nap = vec2(at.x + 0.48 * at.y, at.y - 0.48 * at.x);
+		float clump = value_noise(nap * vec2(14.0, 34.0) + vec2(wash, brush + 2.0 * wash));
+		vec3 dry_tips = vec3(0.073, 0.058, 0.014) * smoothstep(0.73, 0.83, clump) * brush;
 		// Soft little hollows at the roots, with a broken rim of straw.
 		float thatch = smoothstep(0.49, 0.66, brush + (speck - 0.5) * 0.42);
 		color *= 1.0 - carpet * vec3(0.141, 0.095, 0.043) * (1.0 - thatch);
-		color += carpet * (dry_tips - vec3(0.046, 0.04, 0.018) * (1.0 - smoothstep(0.19, 0.48, clump)));
+		color += carpet * (dry_tips - vec3(0.038, 0.033, 0.015) * (1.0 - smoothstep(0.18, 0.31, clump)));
 	}
-	float roots = texture(grass_roots, at / ground_size + 0.5, 1.12).r;
+	// Retain a small contact shadow per tuft nearby. Mipmaps merge the
+	// shadows at a distance instead of blurring the entire foreground.
+	float roots = texture(grass_roots, at / ground_size + 0.5, mix(1.12, 0.32, fine)).r;
 	float shade = smoothstep(0.0, 0.92, roots) * root_strength;
 	color *= 1.0 - vec3(0.245, 0.209, 0.135) * shade;
 

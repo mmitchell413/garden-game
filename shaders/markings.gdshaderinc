@@ -67,10 +67,44 @@ vec3 markings(vec3 base, vec3 pos, vec2 tag) {
 		vec2 q = pos.xy / tag.y;
 		base = painted_eye(base, (q - vec2(side * 0.62,0.13)) / vec2(0.33,0.42),dark,0.95);
 	} else if (id == 10) {
-		vec2 wing = pos.z > 0.0 ? vec2(0.103,0.059) : vec2(0.137,-0.082);
-		vec2 q = pos.xz - wing * 0.84;
-		vec2 step_uv = vec2(wing.y,-wing.x) * 0.29;
-		base = mix(base,ivory,dab(q,vec2(0.008)) + dab(q-step_uv,vec2(0.006)) + dab(q+step_uv,vec2(0.006)));
+		// The same pigment wraps over both sides, including the scalloped rim.
+		int pattern = int(round(abs(tag.y) * 0.25)) - 1;
+		bool front = tag.y > 0.0;
+		float t = (tag.x - 10.0) * 1.25 + 0.5;
+		float s = abs(tag.y) - float(pattern + 1) * 4.0;
+		float fine = 1.0 - smoothstep(0.08, 0.37, fwidth(s));
+		float arc = t + 0.085 * s * s + 0.024 * sin(10.0 * s) * fine;
+		float rim = max(arc, abs(s) * 0.95);
+		float aa = clamp(fwidth(rim), 0.02, 0.12);
+		vec3 ink = mix(dark, base, pattern == 6 ? 0.55 : 0.19);
+		// Branch before the eyespots and taper into the darker wing margin.
+		float rib = s + 0.34 * t - 0.13 + 0.07 * sin(t * 5.0);
+		float fork = max(t - (front ? 0.31 : 0.42), 0.0);
+		float vein = min(abs(rib), abs(rib - fork * (front ? 1.35 : -1.42)));
+		float width = mix(0.054, 0.011, t);
+		float line = 1.0 - smoothstep(0.0, width + 0.015, vein);
+		base *= 1.0 - 0.185 * fine * line * (1.0 - smoothstep(0.43, 0.83, t));
+		base = mix(base, ink, smoothstep(0.82-aa, 0.85+aa, rim));
+		vec2 q = vec2(t, s);
+		if (pattern == 4 || (pattern == 1 && !front)) {
+			// Peacock eyes and a smaller blue hindwing spot.
+			vec2 eye = (q - vec2(0.65, -0.12)) / vec2(0.128, 0.32);
+			if (pattern == 1) eye *= 1.52;
+			base = mix(base, gold, dab(eye, vec2(1.19)));
+			base = mix(base, ink, dab(eye, vec2(0.94)));
+			base = mix(base, vec3(0.54,0.87,0.88), dab(eye+vec2(0.17,0.23), vec2(0.44)));
+		} else if (pattern == 3 || pattern == 6) {
+			float band = abs(arc - (front ? 0.69 : 0.53));
+			base = mix(base, pattern == 3 ? ivory : vec3(0.98,0.96,1.0),
+				0.78 * fine * (1.0 - smoothstep(0.025, 0.073, band)) * (1.0 - smoothstep(0.5,0.86,abs(s))));
+		} else if (pattern == 5 || pattern == 2) {
+			base = mix(base, ink, dab(q-vec2(0.54,-0.27),vec2(0.073,0.13)));
+			if (pattern == 5) base = mix(base, ink, dab(q-vec2(0.68,0.25),vec2(0.052,0.098)));
+		}
+		float dots = dab(q-vec2(0.91,-0.07),vec2(0.034,0.113))
+			+ dab(q-vec2(0.865,0.49),vec2(0.027,0.085))
+			+ dab(q-vec2(0.87,-0.54),vec2(0.028,0.09));
+		base = mix(base, ivory, dots * fine);
 	} else if (id == 11) {
 		// The snail's whorl is a band of shell pigment.
 		vec2 q = vec2(pos.z-0.023,pos.y-0.103);
