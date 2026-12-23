@@ -225,7 +225,7 @@ func begin(gnome: Gnome) -> void:
 ## Words float over the garden, or sit on paper for those who find that easier to read.
 func _match_words() -> void:
 	for words: Label in [_hints, _toast, _friends]:
-		if Settings.words_on_paper:
+		if Settings.words_on_paper or words == _hints:
 			words.add_theme_stylebox_override("normal", CozyTheme.slip())
 			words.add_theme_color_override("font_color", CozyTheme.INK)
 			words.add_theme_constant_override("outline_size", 0)
@@ -233,7 +233,7 @@ func _match_words() -> void:
 			words.remove_theme_stylebox_override("normal")
 			CozyTheme.float_text(words, 26 if words == _toast else 18)
 	_hints.reset_size()
-	_toolbar.offset_bottom = -24.0 if _hints.modulate.a == 0.0 else (-58.0 if Settings.words_on_paper else -40.0)
+	_toolbar.offset_bottom = -24.0 if _hints.modulate.a == 0.0 else -58.0
 	_friends.visible = _friends.text != ""
 	if is_instance_valid(_builder):
 		_match_builder()
@@ -412,6 +412,7 @@ func _show_calendar(is_open: bool) -> void:
 	Sounds.play("page")
 	_calendar.visible = is_open
 	if is_open:
+		CozyTheme.reveal(_calendar)
 		_calendar.close_button.grab_focus()
 		card_opened.emit()
 	else:
@@ -544,7 +545,7 @@ func _add_garden_parts() -> void:
 
 	_toolbar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_toolbar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_toolbar.offset_bottom = -40.0
+	_toolbar.offset_bottom = -58.0
 	add_child(_toolbar)
 	_build_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_build_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN

@@ -12,6 +12,7 @@ var _shown := ""
 var _subtitle := CozyTheme.note()
 var _mark := CozyTheme.note()
 var _tip := Label.new()
+var _divider := HSeparator.new()
 var _rows: Dictionary[String, Control] = {}
 var _bars: Dictionary[String, ProgressBar] = {}
 var _words: Dictionary[String, Label] = {}
@@ -41,7 +42,9 @@ func _ready() -> void:
 		column.add_child(_make_row(need))
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tip.add_theme_font_size_override("font_size", 21)
-	column.add_child(HSeparator.new())
+	_tip.add_theme_font_override("font", CozyTheme.strong_font())
+	_tip.add_theme_color_override("font_color", CozyTheme.LEAF)
+	column.add_child(_divider)
 	column.add_child(_tip)
 	var tack := TextureRect.new()
 	tack.texture = CozyTheme.art(CozyTheme.Art.PIN, 27)
@@ -60,6 +63,7 @@ func _ready() -> void:
 func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void:
 	var species := garden.species_of(id)
 	_portrait.visible = true
+	_divider.visible = garden.stage_of(id) != Garden.Stage.SPENT and not garden.is_resting(id, today.day)
 	_tip.visible = true
 	if _shown != species.id:
 		_portrait.texture = ToolIcons.plant(species, 64)
@@ -76,7 +80,7 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 			_set_row(need, moisture, GardenWords.moisture_word(moisture))
 		else:
 			_set_row(need, scores[need], GardenWords.score_word(scores[need]))
-		_rows[need].visible = garden.stage_of(id) != Garden.Stage.SPENT and not garden.is_resting(id, today.day)
+		_rows[need].visible = _divider.visible
 	_tip.text = Controls.fill(GardenWords.plant_tip(garden, id, today, snow))
 
 
@@ -100,6 +104,7 @@ func show_soil(garden: Garden, slot: Vector2i, day: int, guided := false) -> voi
 	_rows["nutrients"].visible = true
 	_tip.text = "" if guided else GardenWords.soil_tip(square, bed)
 	_tip.visible = not guided
+	_divider.visible = not guided
 
 
 func _make_row(need: String) -> Control:

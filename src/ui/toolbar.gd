@@ -4,6 +4,7 @@ extends VBoxContainer
 
 var _belt: ToolBelt
 var _slots: Array[PanelContainer] = []
+var _icons: Array[TextureRect] = []
 var _labels: Array[Label] = []
 var _ribbon := CozyTheme.painted(CozyTheme.Art.GREEN, 0)
 var _pins: Array[TextureRect] = []
@@ -49,6 +50,7 @@ func refresh() -> void:
 		return
 	for i in _slots.size():
 		var chosen := i == _belt.tool
+		_icons[i].texture = ToolIcons.tool(i as Garden.Tool, 62 if chosen else 51)
 		if chosen:
 			_labels[i].add_theme_stylebox_override("normal", _ribbon)
 			_labels[i].add_theme_color_override("font_color", CozyTheme.PAPER)
@@ -93,7 +95,7 @@ func _make_slot(index: int) -> Control:
 	column.add_theme_constant_override("separation", 1)
 	slot.add_child(column)
 	var icon := TextureRect.new()
-	icon.texture = ToolIcons.tool(index as Garden.Tool, 51)
+	_icons.append(icon)
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	column.add_child(icon)
 	var label := Label.new()

@@ -69,7 +69,7 @@ func _ready() -> void:
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_illustration.texture = CozyTheme.art(CozyTheme.Art.ROBIN, 220)
-	_illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_illustration.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	_illustration.custom_minimum_size.y = LIST_HEIGHT - 60.0
 	list.add_child(_illustration)
 	list.add_child(_grid)
@@ -78,7 +78,9 @@ func _ready() -> void:
 	pages.add_child(catalogue)
 	_search.clear_button_enabled = true
 	_search.accessibility_name = "Filter plants on this page"
-	_search.text_changed.connect(func(_text: String) -> void: _refresh_list(false))
+	_search.text_changed.connect(func(_text: String) -> void:
+		_scroll.scroll_vertical = 0
+		_refresh_list(false))
 	_search.text_submitted.connect(func(_text: String) -> void:
 		if _grid.get_child_count():
 			_grid.get_child(0).grab_focus())
@@ -123,6 +125,7 @@ func _ready() -> void:
 func open(species: Species) -> void:
 	_species = species
 	visible = true
+	CozyTheme.reveal(self)
 	Session.is_talking = true
 	_turn_to(0)
 
@@ -164,6 +167,7 @@ func _refresh_list(move_focus: bool) -> void:
 	_empty.visible = shown.is_empty()
 	_browse.visible = shown.is_empty() and query.is_empty()
 	_illustration.visible = shown.is_empty()
+	_grid.visible = not shown.is_empty()
 	for detail: Control in [_name, _kind, _preview, _facts, _record, _plant]:
 		detail.visible = not shown.is_empty()
 	if not query.is_empty():

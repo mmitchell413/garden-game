@@ -55,7 +55,16 @@ func _ready() -> void:
 		_back_button.grab_focus())
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 9)
-	_panel.add_child(column)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	_panel.add_child(scroll)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
+	var fit := func() -> void:
+		scroll.custom_minimum_size.y = minf(column.get_combined_minimum_size().y, get_viewport_rect().size.y - 84)
+	column.minimum_size_changed.connect(fit)
+	get_viewport().size_changed.connect(fit)
 
 	column.add_child(CozyTheme.heading("Taking a break", 42))
 	column.add_child(_back_button)
@@ -106,6 +115,7 @@ func _add_switch(text: String, setting: String, switch: CheckButton) -> void:
 
 func open() -> void:
 	visible = true
+	CozyTheme.reveal(self)
 	_panel.visible = true
 	Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_refresh_friends()
@@ -127,9 +137,7 @@ func _refresh_friends() -> void:
 	var doorway := Session.doorway
 	_code_row.visible = doorway.state == Doorway.State.OPEN and doorway.code != ""
 	_by_hand_button.visible = doorway.state == Doorway.State.FAILED and doorway.can_open_by_hand
-	# The settings list them too, and friends need the room here.
-	_shortcuts.visible = not _friends.visible
-	_keys.visible = _shortcuts.visible and _shortcuts.button_pressed
+	_keys.visible = _shortcuts.button_pressed
 	_list_guests()
 	_code.text = doorway.code
 	_copy_button.text = "Copy"

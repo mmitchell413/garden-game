@@ -7,6 +7,7 @@ const KEYS := "{groups}  change group      {move_piece}  move      {hold_take_ba
 var _builder: Builder
 var _slots: Array[PanelContainer] = []
 var _options := HBoxContainer.new()
+var _cost := Label.new()
 var _note := CozyTheme.note()
 var _keys := Label.new()
 
@@ -26,8 +27,18 @@ func _ready() -> void:
 	_options.alignment = BoxContainer.ALIGNMENT_CENTER
 	_options.add_theme_constant_override("separation", 6)
 	words.add_child(_options)
-	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	words.add_child(_note)
+	var summary := HBoxContainer.new()
+	summary.add_theme_constant_override("separation", 10)
+	var coin := TextureRect.new()
+	coin.texture = ToolIcons.coin(24)
+	coin.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	summary.add_child(coin)
+	_cost.add_theme_color_override("font_color", CozyTheme.LEAF)
+	_cost.add_theme_font_override("font", CozyTheme.strong_font())
+	summary.add_child(_cost)
+	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary.add_child(_note)
+	words.add_child(summary)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -56,7 +67,7 @@ func use_builder(builder: Builder) -> void:
 func refresh() -> void:
 	for i in _slots.size():
 		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _builder.group))
-		_slots[i].custom_minimum_size.y = 98 if i == _builder.group else 88
+		_slots[i].custom_minimum_size.y = 114 if i == _builder.group else 96
 	for old in _options.get_children():
 		_options.remove_child(old)
 		old.queue_free()
@@ -66,7 +77,8 @@ func refresh() -> void:
 	next.text = "  %s  next" % Controls.name_of("next_seed")
 	next.add_theme_color_override("font_color", CozyTheme.FADED_INK)
 	_options.add_child(next)
-	_note.text = "%s. %s" % [_builder.kind().cost_text(), _builder.kind().note]
+	_cost.text = _builder.kind().cost_text()
+	_note.text = _builder.kind().note
 
 
 func _make_option(text: String, is_chosen: bool) -> Control:
@@ -85,12 +97,12 @@ func _make_slot(index: int) -> Control:
 	var slot := PanelContainer.new()
 	slot.size_flags_vertical = Control.SIZE_SHRINK_END
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slot.custom_minimum_size = Vector2(98.0, 0.0)
+	slot.custom_minimum_size = Vector2(110.0, 0.0)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", -2)
 	slot.add_child(column)
 	var icon := TextureRect.new()
-	icon.texture = ToolIcons.building(PieceKind.GROUPS[index])
+	icon.texture = ToolIcons.building(PieceKind.GROUPS[index], 52)
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	column.add_child(icon)
 	var label := Label.new()

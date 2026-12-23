@@ -5,8 +5,16 @@ extends PanelContainer
 
 signal closed
 
-const WIDTH := 940.0
-const PICTURE := 40
+const WIDTH := 1090.0
+const PICTURE := 34
+const DESTINATIONS := {
+	"hollow": preload("res://assets/ui/destinations/hollow.jpg"),
+	"prairie": preload("res://assets/ui/destinations/prairie.jpg"),
+	"mossy": preload("res://assets/ui/destinations/mossy.jpg"),
+	"seaside": preload("res://assets/ui/destinations/seaside.jpg"),
+	"alpine": preload("res://assets/ui/destinations/alpine.jpg"),
+	"lagoon": preload("res://assets/ui/destinations/lagoon.jpg"),
+}
 ## What the title, the words under it and the last button take, with a margin.
 const ROOM_AROUND := 235.0
 
@@ -65,6 +73,7 @@ func open() -> void:
 	_speech.text = "The moles dug these tunnels long ago. Each garden keeps its own date and waits, just as you left it, until you come back. Coins, seeds and tools come along."
 	_asked = ""
 	visible = true
+	CozyTheme.reveal(self)
 	Session.is_talking = true
 	refresh()
 	_stay.grab_focus()
@@ -113,6 +122,12 @@ func _make_row(place: Place, market: Market) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	paper.add_child(row)
+	var view := TextureRect.new()
+	view.texture = DESTINATIONS.get(place.id)
+	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	view.custom_minimum_size = Vector2(128, 72)
+	row.add_child(view)
 	var pictures := HBoxContainer.new()
 	pictures.add_theme_constant_override("separation", 0)
 	for species_id in place.show:
@@ -120,7 +135,6 @@ func _make_row(place: Place, market: Market) -> Control:
 		picture.texture = ToolIcons.plant(Species.find(species_id), PICTURE)
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		pictures.add_child(picture)
-	row.add_child(pictures)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_theme_constant_override("separation", -3)
@@ -140,6 +154,7 @@ func _make_row(place: Place, market: Market) -> Control:
 	about.add_theme_font_size_override("font_size", 17)
 	words.add_child(about)
 	row.add_child(words)
+	row.add_child(pictures)
 	if place.id != Place.here.id:
 		row.add_child(_make_button(place, market))
 	return paper
@@ -175,6 +190,8 @@ func _make_button(place: Place, market: Market) -> Button:
 			refresh())
 	button.custom_minimum_size.x = 190.0
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not is_open:
+		CozyTheme.price(button)
 	button.disabled = not is_open and (market.coins < place.cost or not Session.may_trade(Session.own_id()))
 	button.set_meta("deal", place.id)
 	return button

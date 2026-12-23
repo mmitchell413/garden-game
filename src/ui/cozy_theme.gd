@@ -116,6 +116,14 @@ static func slip(is_chosen := false) -> StyleBoxTexture:
 	return painted(Art.STITCH if is_chosen else Art.PAPER_SLIP, 10)
 
 
+## Fade in without moving the controls under the pointer or delaying input.
+static func reveal(card: Control) -> void:
+	if Settings.less_motion:
+		return
+	card.modulate.a = 0.65
+	card.create_tween().tween_property(card, "modulate:a", 1.0, 0.12)
+
+
 static func heading(text: String, size := 30) -> Label:
 	var label := Label.new()
 	label.text = text
@@ -139,6 +147,13 @@ static func button(text: String, action: Callable) -> Button:
 	made.text = text
 	made.pressed.connect(action)
 	return made
+
+
+static func price(control: Button) -> void:
+	control.icon = ToolIcons.coin(20)
+	control.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	control.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.7))
+	control.accessibility_name = control.text + " coins"
 
 
 static func secondary(button_control: Button) -> Button:

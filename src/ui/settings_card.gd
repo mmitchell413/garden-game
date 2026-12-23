@@ -72,6 +72,7 @@ func open() -> void:
 	for refresh in _refresh:
 		refresh.call()
 	visible = true
+	CozyTheme.reveal(self)
 	_turn_to(0)
 	_tabs[0].grab_focus()
 

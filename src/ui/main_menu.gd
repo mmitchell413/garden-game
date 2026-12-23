@@ -29,6 +29,7 @@ var _panel: Control
 var _shade := ColorRect.new()
 var _title: Label
 var _portrait: Control
+var _profile := BoxContainer.new()
 
 
 func _ready() -> void:
@@ -49,22 +50,32 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 12)
 	panel.add_child(column)
 
+	_profile.add_theme_constant_override("separation", 14)
+	column.add_child(_profile)
 	_portrait = _make_portrait()
-	column.add_child(_portrait)
+	_profile.add_child(_portrait)
+	var outfit := VBoxContainer.new()
+	outfit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outfit.add_theme_constant_override("separation", 12)
+	_profile.add_child(outfit)
+	_name_edit.accessibility_name = "Gnome name"
 	_name_edit.text = Settings.gnome_name
 	_name_edit.max_length = GnomeProfile.MAX_NAME_LENGTH
 	_name_edit.placeholder_text = "Your gnome's name"
-	column.add_child(_name_edit)
-	column.add_child(_make_swatches("Hat", GnomeProfile.HAT_COLORS, GnomeProfile.HAT_NAMES, "hat"))
-	column.add_child(_make_swatches("Coat", GnomeProfile.COAT_COLORS, GnomeProfile.COAT_NAMES, "coat"))
+	outfit.add_child(_name_edit)
+	outfit.add_child(_make_swatches("Hat", GnomeProfile.HAT_COLORS, GnomeProfile.HAT_NAMES, "hat"))
+	outfit.add_child(_make_swatches("Coat", GnomeProfile.COAT_COLORS, GnomeProfile.COAT_NAMES, "coat"))
 	column.add_child(HSeparator.new())
 
 	_start_buttons.append(_add_button(column, "Garden alone", func() -> void: solo_chosen.emit()))
+	_start_buttons[0].add_theme_font_size_override("font_size", 24)
+	column.add_child(HSeparator.new())
 	_start_buttons.append(_add_button(column, "Host up to three friends", func() -> void: host_chosen.emit()))
 	var visit := HBoxContainer.new()
 	visit.add_theme_constant_override("separation", 10)
 	column.add_child(visit)
 	_address_edit.text = Settings.last_address
+	_address_edit.accessibility_name = "Invite code or address"
 	_address_edit.placeholder_text = "Invite code or address"
 	_address_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_address_edit.text_submitted.connect(func(_text: String) -> void: _on_visit_pressed())
@@ -73,12 +84,12 @@ func _ready() -> void:
 	_add_button(column, "Settings", _open_settings)
 	_last_row = _add_pair(column, "Start a new garden", func() -> void: _ask_to_start_over(true), "Quit", func() -> void: get_tree().quit())
 	_start_over_button = _last_row.get_child(0)
+	column.add_child(_status)
 	_sure_row = _add_pair(column, "Keep my garden", func() -> void: _ask_to_start_over(false), "Yes, start fresh", func() -> void: start_over_chosen.emit())
 	_sure_row.visible = false
 	_status.add_theme_color_override("font_color", CozyTheme.INK)
 	_status.visible = false
 	_start_over_button.visible = false
-	column.add_child(_status)
 	_refresh_model()
 	_panel = panel
 	_shade.color = Color("38264466")
@@ -111,12 +122,15 @@ func _process(delta: float) -> void:
 	_fit()
 
 
-## A short window leaves out the portrait, and the title makes room beside the panel.
+## Keep the gnome beside the outfit controls when there is less room above them.
 func _fit() -> void:
-	_portrait.visible = size.y >= FULL_HEIGHT
+	var stacked := size.y >= FULL_HEIGHT and not _status.visible
+	_profile.vertical = stacked
+	_portrait.custom_minimum_size = Vector2(0, 150) if stacked else Vector2(130, 150)
 	_panel.reset_size()
 	_panel.position.y = clampf(size.y - _panel.size.y - 12.0, 8.0, 160.0)
-	_title.position.x = 64.0 if _panel.position.y > 130.0 else 540.0
+	var above := _panel.position.y >= _title.size.y + 12
+	_title.position = Vector2(64, minf(40, _panel.position.y - _title.size.y - 6)) if above else Vector2(_panel.position.x + _panel.size.x + 32, 40)
 
 
 func show_status(text := "", busy := false) -> void:
@@ -163,7 +177,7 @@ func _ask_to_start_over(asking: bool) -> void:
 		return
 	_sure_row.visible = asking
 	_last_row.visible = not asking
-	show_status("Put away your garden from %s and begin again on Spring 1?" % _saved_date if asking else "")
+	show_status("Replace your garden from %s with a new one on Spring 1?" % _saved_date if asking else "")
 	(_sure_row if asking else _last_row).get_child(0).grab_focus()
 
 

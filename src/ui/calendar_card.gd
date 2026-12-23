@@ -26,6 +26,7 @@ var _month := CozyTheme.heading("", 30)
 var _cells: Array[PanelContainer] = []
 var _cell_icons: Array[TextureRect] = []
 var _cell_frosts: Array[TextureRect] = []
+var _today_icon := TextureRect.new()
 var _today := Label.new()
 var _today_note := CozyTheme.note()
 var _rows: Array[Dictionary] = []
@@ -67,7 +68,11 @@ func _ready() -> void:
 	right.add_theme_constant_override("separation", 10)
 	columns.add_child(right)
 	right.add_child(CozyTheme.heading("Today", 26))
-	right.add_child(_today)
+	var conditions := HBoxContainer.new()
+	_today_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	conditions.add_child(_today_icon)
+	conditions.add_child(_today)
+	right.add_child(conditions)
 	right.add_child(_today_note)
 	right.add_child(HSeparator.new())
 	var coming := HBoxContainer.new()
@@ -102,13 +107,14 @@ func show_day(weather: Weather, day: int, days_known: int) -> void:
 	_month.text = "%s, Year %d" % [GardenCalendar.SEASON_NAMES[season], GardenCalendar.year_of(day)]
 	for i in _cells.size():
 		var cell_day := day - date + 1 + i
-		_cells[i].add_theme_stylebox_override("panel", CozyTheme.slip(cell_day == day))
+		_cells[i].add_theme_stylebox_override("panel", CozyTheme.painted(CozyTheme.Art.STITCH, 10, Color("ffce79")) if cell_day == day else CozyTheme.slip())
 		_cells[i].modulate.a = 0.55 if cell_day < day else 1.0
 		var is_known := cell_day <= day + days_known
 		_cell_icons[i].texture = ToolIcons.weather(weather.on(cell_day).kind, 30) if is_known else null
 		_cell_frosts[i].visible = is_known and weather.on(cell_day).has_frost()
 	var climate := weather.climate
 	var today := weather.on(day)
+	_today_icon.texture = ToolIcons.weather(today.kind, 40)
 	_today.text = "%s   Day %d°F, night %d°F" % [today.name_text(), roundi(today.high), roundi(today.low)]
 	_today_note.text = WEATHER_WORDS[today.kind]
 	if today.has_frost():

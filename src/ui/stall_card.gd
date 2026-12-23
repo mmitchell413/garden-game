@@ -120,6 +120,7 @@ func open(neighbor_id: String) -> void:
 	_levels = market.levels.duplicate()
 	_shelf = Shelf.NOW
 	visible = true
+	CozyTheme.reveal(self)
 	Session.is_talking = true
 	refresh()
 	_scroll.scroll_vertical = 0
@@ -237,7 +238,7 @@ func _list_crops(market: Market) -> void:
 		var wanted := market.wanted(species.id)
 		if wanted:
 			note += ". Neighbors want %d" % wanted
-		var row := _add_row(species.color, species.count_text(count), note + ".", species)
+		var row := _add_row(ToolIcons.plant(species, 34), species.count_text(count), note + ".")
 		_add_deal(row, "Sell one for %d" % market.quote(species.id, 1), "sell", species.id, 1, true)
 		var spare := market.spare(species.id)
 		if spare > 1:
@@ -247,13 +248,14 @@ func _list_crops(market: Market) -> void:
 	_all.visible = total > 0 and (market.stores.size() > 1 or not market.requests.is_empty())
 	_all.disabled = not Session.may_trade(Session.own_id())
 	_all.text = "Sell %s for %d" % ["everything" if market.requests.is_empty() else "all the spares", total]
+	CozyTheme.price(_all)
 
 
 func _list_seeds(market: Market) -> void:
 	_add_shelves()
 	var day := Session.clock.day
 	if _shelf == Shelf.NOW:
-		var compost := _add_row(Color("7a5340"), "Compost, %d scoops in your bin" % market.compost, "Feeds tired soil. Work it in with the hoe." + _shortfall(market, Market.COMPOST_PRICE))
+		var compost := _add_row(ToolIcons.need("nutrients", 34), "Compost, %d scoops in your bin" % market.compost, "Feeds tired soil. Work it in with the hoe." + _shortfall(market, Market.COMPOST_PRICE))
 		_add_deal(compost, "%d scoops for %d" % [Market.COMPOST_PACK, Market.COMPOST_PRICE], "compost", "", 1, market.coins >= Market.COMPOST_PRICE)
 	var coming := {}
 	var in_order := Species.all().duplicate()
@@ -267,13 +269,13 @@ func _list_seeds(market: Market) -> void:
 		if not market.is_unlocked(species):
 			coming[species.tier] = coming.get(species.tier, 0) + 1
 			if _shelf == Shelf.SOON and coming[species.tier] <= SOON_SHOWN:
-				_add_row(Color(species.color, 0.45), species.label(), "%s. %s" % [species.tier.capitalize(), GardenWords.unlock_text(market, species)], species)
+				_add_row(ToolIcons.plant(species, 34), species.label(), "%s. %s" % [species.tier.capitalize(), GardenWords.unlock_text(market, species)], 0.6)
 			continue
 		if _shelf != _shelf_of(species, day):
 			continue
 		var note := GardenWords.seed_note(species, day).get_slice("\n", 1)
 		note += _shortfall(market, species.packet_price)
-		var row := _add_row(species.color, "%s, %d in your box" % [species.label(), market.seeds.get(species.id, 0)], note, species)
+		var row := _add_row(ToolIcons.plant(species, 34), "%s, %d in your box" % [species.label(), market.seeds.get(species.id, 0)], note)
 		_add_deal(row, "%d %s for %d" % [species.packet_seeds, species.starts_noun(species.packet_seeds), species.packet_price], "seeds", species.id, 1,
 			market.coins >= species.packet_price)
 	if _rows.get_child_count() == 0:
@@ -303,15 +305,17 @@ func _add_shelves() -> void:
 
 
 func _list_upgrade(market: Market, upgrade: Upgrade) -> void:
+	var tool := Upgrade.TOOLS.find(upgrade.id)
+	var icon := ToolIcons.tool(tool as Garden.Tool, 34) if tool >= 0 else CozyTheme.art(CozyTheme.Art.CLOUD, 34)
 	var level := market.level_of(upgrade.id)
 	var now: String = upgrade.title if level == 0 else upgrade.steps[level - 1]["name"]
 	now = now[0].to_upper() + now.substr(1)
 	if level >= upgrade.steps.size():
-		_add_row(Palette.MOSS, now, "Yours. %s There is none better." % upgrade.steps[level - 1]["note"])
+		_add_row(icon, now, "Yours. %s There is none better." % upgrade.steps[level - 1]["note"])
 		return
 	var step: Dictionary = upgrade.steps[level]
 	var next: String = step["name"]
-	var row := _add_row(Palette.TIN, next[0].to_upper() + next.substr(1),
+	var row := _add_row(icon, next[0].to_upper() + next.substr(1),
 		step["note"] + ("" if level == 0 else " You have the %s." % upgrade.steps[level - 1]["name"]) + _shortfall(market, step["cost"]))
 	_add_deal(row, "Buy for %d" % step["cost"], "upgrade", upgrade.id, level + 1, market.coins >= step["cost"])
 
@@ -321,25 +325,14 @@ func _shortfall(market: Market, price: int) -> String:
 	return " %d more coins to go." % (price - market.coins) if market.coins < price else ""
 
 
-## A plant's row starts with its picture, and any other with a dot.
-func _add_row(color: Color, heading: String, note: String, species: Species = null) -> HBoxContainer:
+func _add_row(icon: Texture2D, heading: String, note: String, opacity := 1.0) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	if species:
-		var picture := TextureRect.new()
-		picture.texture = ToolIcons.plant(species, 34)
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		picture.modulate.a = color.a
-		row.add_child(picture)
-	else:
-		var dot := Panel.new()
-		var dot_style := StyleBoxFlat.new()
-		dot_style.bg_color = color
-		dot_style.set_corner_radius_all(9)
-		dot.add_theme_stylebox_override("panel", dot_style)
-		dot.custom_minimum_size = Vector2(18.0, 18.0)
-		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(dot)
+	var picture := TextureRect.new()
+	picture.texture = icon
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	picture.modulate.a = opacity
+	row.add_child(picture)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_theme_constant_override("separation", -2)
@@ -360,6 +353,7 @@ func _add_deal(row: HBoxContainer, text: String, deal: String, what: String, cou
 		if deal != "upgrade" or Time.get_ticks_msec() - _upgraded_at > PAUSE_AFTER_UPGRADE_MS:
 			Session.trade(deal, what, count))
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	CozyTheme.price(button)
 	button.disabled = not can_afford or not Session.may_trade(Session.own_id())
 	button.set_meta("deal", "%s %s %s" % [deal, what, "one" if count == 1 else ("level %d" % count if deal == "upgrade" else "all")])
 	row.add_child(button)
