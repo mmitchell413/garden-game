@@ -5,7 +5,17 @@ extends Node3D
 
 const SEA_SHADER := preload("res://shaders/sea.gdshader")
 const FAR_SIZE := 1200.0
+const HILL_SHADER := preload("res://shaders/hills.gdshader")
 const PEAK_SHADER := preload("res://shaders/peaks.gdshader")
+const HOLLOW := preload("res://assets/models/backdrop/hollow.glb")
+const PRAIRIE := preload("res://assets/models/backdrop/prairie.glb")
+const ISLAND := preload("res://assets/models/backdrop/island.glb")
+const LIGHTHOUSE := preload("res://assets/models/backdrop/lighthouse.glb")
+const HAY := preload("res://assets/models/backdrop/hay.glb")
+const PUMP := preload("res://assets/models/backdrop/pump.glb")
+const ROTOR := preload("res://assets/models/backdrop/rotor.glb")
+
+var _hills := ShaderMaterial.new()
 var _summit := ShaderMaterial.new()
 
 var _map: MapData
@@ -25,14 +35,25 @@ func build(map: MapData, field: Texture2D, ground_material: Material) -> void:
 		_add_plain(-26.5, ground_material)
 		_add_peaks()
 	match map.land["home"]:
+		"stone":
+			_distant(HOLLOW, Vector3.ZERO)
 		"farmhouse":
+			_distant(PRAIRIE, Vector3.ZERO)
 			_add_wind_pump(map.cottage + Vector2(-9.5, 3.5))
 			_add_bales()
 		"villa":
 			_add_lighthouse(Vector3(92.0, map.sea, -34.0))
 		"hut":
-			_add_island(Vector3(-95.0, map.sea, -120.0))
+			_distant(ISLAND, Vector3(-95.0, map.sea, -120.0))
 			_add_canoe()
+
+
+func _distant(scene: PackedScene, at: Vector3) -> void:
+	var view := GardenKit.part(self, scene, GardenKit.Finish.MASONRY, Color.WHITE, at)
+	if scene in [HOLLOW, PRAIRIE, ISLAND]:
+		_hills.shader = HILL_SHADER
+		view.material_override = _hills
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func turn_vanes(breeze: float, delta: float) -> void:
@@ -66,12 +87,6 @@ func _add_plain(height: float, ground_material: Material) -> void:
 	plain.material_override = ground_material
 	plain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(plain)
-	for i in 26:
-		var at := Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(100.0, 260.0)
-		var size := _rng.randf_range(14.0, 40.0)
-		var hill := Paint.part(self, Paint.ball(size), Color.WHITE, Vector3(at.x, height - size * 0.1, at.y), Vector3.ZERO, Vector3(1.5, 0.16, 1.2))
-		hill.material_override = ground_material
-		hill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Mountains behind the ledge, and lower blue ones across the valley.
@@ -99,10 +114,11 @@ func _add_peak(at: Vector3, height: float, radius: float) -> void:
 		for side in SIDES:
 			var angle := TAU * side / SIDES
 			var contour := 0.15 * sin(angle * 4.0 + phase + share) + 0.08 * cos(angle * 9.0 - phase + 2.0 * share)
-			var width := radius * pow(1.0 - share, 0.88) * (1.0 + contour)
-			var drift := sin(share * 3.8 + phase) * radius * 0.1
+			var shoulder := sin(share * 8.0 + phase) * sin(PI * share) * 0.13
+			var width := radius * pow(1.0 - share, 0.71 + 0.16 * cos(phase)) * (1.0 + contour + shoulder)
+			var drift := sin(share * 3.8 + phase) * radius * 0.14
 			surface.set_uv(Vector2(contour, share))
-			surface.add_vertex(Vector3(cos(angle) * width + drift, height * share, sin(angle) * width))
+			surface.add_vertex(Vector3(cos(angle) * width + drift, height * share, sin(angle) * width + share * radius * 0.19 * cos(phase)))
 			if ring > 0:
 				var a := (ring - 1) * SIDES + side
 				var b := (ring - 1) * SIDES + (side + 1) % SIDES
@@ -125,33 +141,9 @@ func _add_wind_pump(spot: Vector2) -> void:
 	tower.position = _map.on_ground(spot)
 	tower.rotation.y = 0.5
 	add_child(tower)
-	const HEIGHT := 9.5
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-1.0, 1.0]:
-			var foot := Vector3(x * 1.3, 0.0, z * 1.3)
-			var top := Vector3(x * 0.25, HEIGHT, z * 0.25)
-			var leg := Paint.part(tower, Paint.tube(0.1, 0.07, HEIGHT, 7), Palette.TIN, (foot + top) / 2.0)
-			leg.quaternion = Quaternion(Vector3.UP, (top - foot).normalized())
-	for i in 4:
-		var y := 1.6 + i * 2.0
-		var half := lerpf(1.3, 0.25, y / HEIGHT)
-		for side: float in [-1.0, 1.0]:
-			Paint.part(tower, Paint.box(Vector3(half * 2.0, 0.09, 0.09)), Palette.TIN.darkened(0.1), Vector3(0.0, y, side * half))
-			Paint.part(tower, Paint.box(Vector3(0.09, 0.09, half * 2.0)), Palette.TIN.darkened(0.1), Vector3(side * half, y, 0.0))
+	GardenKit.part(tower, PUMP, GardenKit.Finish.TIN, Color.WHITE)
 	Props.add_box(tower, Vector3(2.8, 6.0, 2.8), Vector3(0.0, 3.0, 0.0))
-	_vanes = Node3D.new()
-	_vanes.position = Vector3(0.0, HEIGHT + 0.2, 0.6)
-	tower.add_child(_vanes)
-	Paint.part(_vanes, Paint.ball(0.3), Palette.BRICK_RED)
-	for i in 12:
-		var angle := TAU * i / 12.0
-		var blade := Paint.part(_vanes, Paint.box(Vector3(0.5, 1.5, 0.05)), Palette.CREAM if i % 2 else Palette.BRICK_RED.lightened(0.1),
-			Vector3(-sin(angle), cos(angle), 0.0) * 1.25)
-		blade.basis = Basis(Vector3.BACK, angle) * Basis(Vector3.UP, 0.35)
-	var tail := PrismMesh.new()
-	tail.size = Vector3(1.2, 1.5, 0.06)
-	Paint.part(tower, Paint.box(Vector3(0.08, 0.08, 2.0)), Palette.TIN, Vector3(0.0, HEIGHT + 0.2, -0.7))
-	Paint.part(tower, tail, Palette.BRICK_RED, Vector3(0.0, HEIGHT + 0.2, -2.0), Vector3(-90.0, 90.0, 0.0))
+	_vanes = GardenKit.part(tower, ROTOR, GardenKit.Finish.TIN, Color.WHITE, Vector3(0.0, 9.7, 0.6))
 
 
 func _add_bales() -> void:
@@ -160,36 +152,15 @@ func _add_bales() -> void:
 		bale.position = _map.on_ground(spot)
 		bale.rotation.y = _rng.randf() * TAU
 		add_child(bale)
-		Paint.part(bale, Paint.tube(0.95, 0.95, 1.5, 22), Color("d9b65f"), Vector3(0.0, 0.85, 0.0), Vector3(0.0, 0.0, 90.0))
-		for ring in 4:
-			Paint.part(bale, Paint.tube(0.8 - ring * 0.2, 0.8 - ring * 0.2, 1.53 + ring * 0.01, 20), Color("c69f4c") if ring % 2 else Color("e2c47a"), Vector3(0.0, 0.85, 0.0), Vector3(0.0, 0.0, 90.0))
+		GardenKit.part(bale, HAY, GardenKit.Finish.WICKER, Color.WHITE, Vector3(0, 0.85, 0))
 		Props.add_box(bale, Vector3(1.5, 1.9, 1.7), Vector3(0.0, 0.9, 0.0))
 
 
 func _add_lighthouse(at: Vector3) -> void:
-	var light := Node3D.new()
-	light.position = at
-	add_child(light)
-	for i in 6:
-		var out := Vector2.from_angle(TAU * i / 6.0) * 5.0
-		Paint.part(light, Paint.ball(_rng.randf_range(4.0, 7.0)), Color("b3a18c"), Vector3(out.x, -1.0, out.y), Vector3.ZERO, Vector3(1.2, 0.7, 1.0))
-	for i in 5:
-		var low := 3.0 - i * 0.28
-		Paint.part(light, Paint.tube(low, low - 0.28, 4.0, 20), Palette.CREAM if i % 2 == 0 else Palette.BRICK_RED, Vector3(0.0, 4.5 + i * 4.0, 0.0))
-	Paint.part(light, Paint.tube(2.4, 2.4, 0.5, 20), Palette.TIN.darkened(0.3), Vector3(0.0, 24.6, 0.0))
-	Paint.part(light, Paint.tube(1.3, 1.3, 2.4, 14), Palette.BUTTER, Vector3(0.0, 26.0, 0.0)).material_override = Paint.toon(Palette.BUTTER, Palette.BUTTER, 0.6)
-	Paint.part(light, Paint.tube(1.9, 0.1, 1.8, 16), Palette.BRICK_RED, Vector3(0.0, 28.1, 0.0))
-
-
-## A sleepy green mountain across the water.
-func _add_island(at: Vector3) -> void:
-	for hump: Array in [[Vector3.ZERO, 46.0, 34.0], [Vector3(38.0, 0.0, 10.0), 34.0, 14.0], [Vector3(-36.0, 0.0, 6.0), 30.0, 11.0]]:
-		var width: float = hump[1]
-		var height: float = hump[2]
-		Paint.part(self, Paint.lathe([
-			Vector2(width, -2.0), Vector2(width * 0.62, height * 0.3), Vector2(width * 0.3, height * 0.75), Vector2(width * 0.14, height), Vector2(0.0, height * 0.94),
-		], 18), Color("5f9a62"), at + hump[0])
-	Paint.part(self, Paint.tube(60.0, 58.0, 1.4, 26), Color("e6d6a8"), at + Vector3(0.0, 0.2, 5.0))
+	_distant(LIGHTHOUSE, at)
+	var glass := Paint.part(self, Paint.tube(1.3, 1.3, 2.4, 16), Palette.BUTTER, at + Vector3.UP * 25.77)
+	glass.material_override = Paint.toon(Palette.BUTTER, Palette.BUTTER, 0.6)
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _add_canoe() -> void:

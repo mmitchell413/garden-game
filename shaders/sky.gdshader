@@ -16,7 +16,7 @@ uniform float cloud_cover : hint_range(0.0, 1.0) = 0.45;
 
 void sky() {
 	float up = EYEDIR.y;
-	vec3 color = mix(horizon_color, top_color, pow(clamp(up, 0.0, 1.0), 0.55));
+	vec3 color = mix(horizon_color, top_color, pow(clamp(up, 0.0, 1.0), 0.44));
 
 	float to_sun = dot(EYEDIR, sun_direction);
 	color += sun_color * pow(max(to_sun, 0.0), 10.0) * 0.22 * (1.0 - sun_veil);
@@ -48,14 +48,27 @@ void sky() {
 		vec2 high = at * vec2(0.86, 2.6) - TIME * vec2(0.004, 0.002);
 		float veil = smoothstep(0.48, 0.84, value_noise(high) * 0.62 + value_noise(high * 2.6) * 0.38);
 		color = mix(color, cloud_color, veil * 0.14 * smoothstep(0.05, 0.46, up));
-		float puff = fbm(at * 1.4);
-		float edge = 0.78 - cloud_cover * 0.55;
-		float cloud = smoothstep(edge, edge + 0.105, puff);
-		float lit = smoothstep(edge + 0.02, edge + 0.22, fbm(at * 1.4 + sun_direction.xz * 0.12 + 0.03));
-		float lining = smoothstep(0.0, 0.115, puff - edge) * (1.0 - smoothstep(0.115, 0.24, puff - edge));
-		vec3 billow = mix(cloud_color, cloud_shade, lit * 0.78);
-		billow += cloud_color * lining * 0.075 * (1.0 - sun_veil);
-		color = mix(color, billow, cloud * smoothstep(0.02, 0.22, up) * 0.9);
+		// A low bank of small, hazy clouds behind the nearer billows.
+		vec2 low = EYEDIR.xz / (up + 0.12) * 2.4 + TIME * vec2(0.003, 0.005);
+		float bank = value_noise(low) * 0.61 + value_noise(low * 2.13) * 0.25 + value_noise(low * 5.1) * 0.14;
+		float threshold = 0.82 - 0.59 * cloud_cover;
+		float band = smoothstep(0.015, 0.13, up) * (1.0 - smoothstep(0.14, 0.38, up));
+		color = mix(color, mix(cloud_shade, cloud_color, 0.57),
+			band * smoothstep(threshold - 0.055, threshold + 0.09, bank) * 0.51);
+
+		// Broad shapes carry the light. Offset smaller curls towards the sun.
+		vec2 uv = at * 1.36;
+		float curl = value_noise(uv * 6.8) - 0.5;
+		uv += 0.24 * (value_noise(uv * 2.8) - 0.5) + 0.054 * curl;
+		float puff = fbm(uv);
+		float cloud = smoothstep(threshold - 0.026, threshold + 0.068, puff);
+		vec2 light_step = sun_direction.xz * 0.16 - EYEDIR.xz * 0.085;
+		float depth = fbm(uv + light_step);
+		float light = smoothstep(-0.061, 0.13, puff - depth + 0.027 * curl);
+		float rim = 1.0 - smoothstep(0.025, 0.105, puff - threshold);
+		vec3 billow = mix(cloud_shade, cloud_color, 0.22 + 0.73 * light);
+		billow += cloud_color * (0.086 * rim + 0.04 * curl) * (1.0 - sun_veil);
+		color = mix(color, billow, cloud * smoothstep(0.03, 0.245, up) * 0.93);
 	}
 	color += vec3(0.20, 0.19, 0.26) * storm_glow * (1.0 - smoothstep(0.0, 0.5, abs(up - 0.15)));
 	COLOR = color;

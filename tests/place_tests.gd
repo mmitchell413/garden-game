@@ -247,6 +247,26 @@ func _test_agreeing() -> void:
 
 
 func _check_scenery(world: World, map: MapData) -> void:
+	var landmarks: Array[Mesh] = []
+	for item: MeshInstance3D in world._backdrop.find_children("*", "MeshInstance3D", true, false):
+		landmarks.append(item.mesh)
+	match map.land["home"]:
+		"stone":
+			_check(landmarks.has(GardenKit.mesh(Backdrop.HOLLOW)), "hill village beyond the cottage")
+		"farmhouse":
+			_check(landmarks.has(GardenKit.mesh(Backdrop.PRAIRIE)), "fields beyond the prairie")
+			_equal(landmarks.count(GardenKit.mesh(Backdrop.HAY)), 5, "all five bales share the rolled straw mesh")
+			_check(landmarks.has(GardenKit.mesh(Backdrop.PUMP)), "prairie pump tower")
+			var rotor := world._backdrop._vanes as MeshInstance3D
+			_equal(rotor.mesh, GardenKit.mesh(Backdrop.ROTOR), "pump holds the painted rotor")
+			var hub := rotor.global_position
+			var facing := rotor.basis
+			world._backdrop.turn_vanes(0.4, 0.1)
+			_check(facing != rotor.basis and hub == rotor.global_position, "wind turns the blades around the fixed hub")
+		"villa":
+			_check(landmarks.has(GardenKit.mesh(Backdrop.LIGHTHOUSE)), "lighthouse across the bay")
+		"hut":
+			_check(landmarks.has(GardenKit.mesh(Backdrop.ISLAND)), "island beyond the lagoon")
 	var meadow := world._meadow
 	var grass := meadow._patches.front() as MultiMeshInstance3D
 	# The grass mesh adds distant indices at runtime. Its near surface must

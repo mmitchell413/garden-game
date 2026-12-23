@@ -14,8 +14,8 @@ const MOMENTS: Array[Array] = [
 	[4.8, "25305f", "5a5184", "a3b0e6", 0.34, "766c9c", 0.46],
 	[6.0, "8fb4d2", "f9c6a0", "ffbe8c", 0.50, "a48fb2", 0.52],
 	[7.5, "86bbd9", "f8dfbe", "ffdcae", 0.72, "a897b8", 0.52],
-	[10.0, "518edb", "f4e0d0", "ffe4c2", 0.73, "ac99bb", 0.49],
-	[14.0, "548fda", "ece1dd", "ffe7c5", 0.76, "a599bd", 0.5],
+	[10.0, "4684d5", "f4e0d0", "ffe4c2", 0.73, "ac99bb", 0.49],
+	[14.0, "4787d9", "ece1dd", "ffe7c5", 0.76, "a599bd", 0.5],
 	[17.5, "82b0cf", "f6dfb6", "ffd798", 0.80, "a893b6", 0.52],
 	[19.3, "7279a8", "fbb27c", "ffa768", 0.62, "9a80a8", 0.48],
 	[20.5, "414a80", "cf7f84", "f09a84", 0.20, "7d6c9f", 0.46],
@@ -151,4 +151,4 @@ func show_sky(hour: float, weather: WeatherView) -> void:
 	_sky_material.set_shader_parameter("moon_direction", moon)
 	_sky_material.set_shader_parameter("star_amount", smoothstep(0.55, 1.0, night) * (1.0 - veil))
 	_sky_material.set_shader_parameter("cloud_color", Color.WHITE.lerp(horizon, lerpf(0.35, 0.85, veil)).lerp(top.lightened(0.12), night))
-	_sky_material.set_shader_parameter("cloud_shade", Color("c3d0e0").lerp(horizon, 0.5).lerp(top.lightened(0.05), night))
+	_sky_material.set_shader_parameter("cloud_shade", Color("a0adcd").lerp(horizon, 0.39).lerp(top.lightened(0.05), night))
