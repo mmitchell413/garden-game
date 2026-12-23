@@ -19,7 +19,7 @@ var rainfall := 0.0
 var breeze := 0.3
 
 var _shown_day := 0
-var _values: Dictionary[String, float] = {"snow_cover": 0.0, "wet_ground": 0.0, "frost_cover": 0.0, "wind_strength": 1.0}
+var _values: Dictionary[String, float] = {"morning_dew": 0.0, "snow_cover": 0.0, "wet_ground": 0.0, "frost_cover": 0.0, "wind_strength": 1.0}
 var _rain: CPUParticles3D
 var _snow: CPUParticles3D
 var _hail: CPUParticles3D
@@ -30,16 +30,11 @@ var _glow_left := 0.0
 
 
 func _ready() -> void:
-	var streak := Paint.box(Vector3(0.011, 0.42, 0.011))
-	_rain = _make_fall(streak, Color(0.86, 0.93, 0.97, 0.55), 700, 0.75, 14.0)
+	_rain = _make_fall(_drop(0, Vector2(0.029, 0.39)), 1150, 0.82, 14.0)
 	_rain.particle_flag_align_y = true
-	_snow = _make_fall(_low_ball(0.032), Color(0.98, 0.99, 1.0), 900, 6.5, 1.5)
-	_snow.spread = 25.0
-	_hail = _make_fall(_low_ball(0.04), Color(0.93, 0.97, 1.0), 260, 0.75, 14.0)
-	var leaf := Paint.ball(0.075)
-	leaf.radial_segments = 6
-	leaf.rings = 2
-	_leaves = _make_fall(leaf, Color.WHITE, 36, 9.0, 1.0)
+	_snow = _make_fall(_drop(1, Vector2.ONE * 0.125), 940, 7.8, 1.48)
+	_hail = _make_fall(_drop(2, Vector2.ONE * 0.082), 260, 0.83, 14.0)
+	_leaves = _make_fall(_curled_leaf(), 68, 14.0, 1.12)
 	_leaves.scale_amount_min = 0.6
 	_leaves.spread = 35.0
 	_leaves.angle_max = 360.0
@@ -88,6 +83,8 @@ func show_weather(weather: Weather, day: int, hour: float, delta: float) -> void
 	_set_value("wet_ground", _wetness(today, hour), share)
 	_set_value("wind_strength", (0.45 + 1.75 * wind) * (0.25 if Settings.less_motion else 1.0), share)
 	_set_value("frost_cover", _frost(weather, day, hour), share)
+	var dew := smoothstep(4.0, 6.0, hour) * (1.0 - smoothstep(8.0, 10.75, hour))
+	_set_value("morning_dew", dew * (1.0 - _values["frost_cover"]), share)
 	if day != _shown_day:
 		_shown_day = day
 		var look := SeasonLook.on(day)
@@ -131,10 +128,11 @@ func _fall(today: DayWeather, look: Dictionary) -> void:
 	if today.kind == DayWeather.Kind.STORM:
 		amount = 1.0
 	rainfall = amount * falling if is_rain else 0.0
+	RenderingServer.global_shader_parameter_set("rain_impacts", 0.0 if Settings.less_motion else rainfall)
 	_blow(_rain, is_rain and falling > 0.05, Vector3.DOWN + slant * 0.35)
 	# Lighter rain is finer, because changing the number of drops would restart them.
 	_rain.scale_amount_min = lerpf(0.45, 1.0, amount * falling)
-	_rain.scale_amount_max = _rain.scale_amount_min
+	_rain.scale_amount_max = _rain.scale_amount_min * 1.3
 	_blow(_hail, today.kind == DayWeather.Kind.HAIL and falling > 0.1, Vector3.DOWN + slant * 0.15)
 	_blow(_snow, today.kind == DayWeather.Kind.SNOW and falling > 0.05, Vector3.DOWN + slant)
 	var has_loose_leaves: bool = look["autumn"] > 0.6 and look["bare"] < 0.97
@@ -158,22 +156,43 @@ func _flicker(today: DayWeather, strength: float, delta: float) -> void:
 	glow = sin(PI * _glow_left / 1.6)
 
 
-func _low_ball(size: float) -> SphereMesh:
-	var ball := Paint.ball(size)
-	ball.radial_segments = 6
-	ball.rings = 3
-	return ball
+# Taper the streak in the shader. Round flakes turn to the camera and drift.
+static func _drop(kind: int, size: Vector2) -> QuadMesh:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/precipitation.gdshader")
+	paint.set_shader_parameter("kind", kind)
+	quad.material = paint
+	return quad
 
 
-func _make_fall(mesh: Mesh, color: Color, amount: int, seconds: float, speed: float) -> CPUParticles3D:
+# Fold the two halves towards the midrib and turn up the tip.
+static func _curled_leaf() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 17:
+		var t := i / 16.0
+		var width := 0.082 * pow(maxf(sin(PI * t), 0.0), 0.73) * (1.14 - 0.34 * t)
+		for j in 5:
+			var x := (j - 2) * 0.5
+			surface.set_uv(Vector2(x, t))
+			surface.add_vertex(Vector3(width * x + t * t * 0.034, (t - 0.5) * 0.27,
+				absf(x) * width * 0.32 + 0.059 * t * t * t))
+			if i and j:
+				var n := i * 5 + j
+				for index: int in [n - 6, n - 1, n, n, n - 5, n - 6]:
+					surface.add_index(index)
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/autumn_leaf.gdshader")
+	surface.set_material(paint)
+	return surface.commit()
+
+
+func _make_fall(mesh: Mesh, amount: int, seconds: float, speed: float) -> CPUParticles3D:
 	var fall := CPUParticles3D.new()
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.vertex_color_use_as_albedo = true
-	material.albedo_color = color
-	if color.a < 1.0:
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mesh.surface_set_material(0, material)
+	fall.scale_amount_min = 0.54
+	fall.scale_amount_max = 1.24
 	fall.mesh = mesh
 	fall.amount = amount
 	fall.lifetime = seconds

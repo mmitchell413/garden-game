@@ -742,6 +742,14 @@ snow_cover={
 "type": "float",
 "value": 0.0
 }
+morning_dew={
+"type": "float",
+"value": 0.0
+}
+rain_impacts={
+"type": "float",
+"value": 0.0
+}
 wet_ground={
 "type": "float",
 "value": 0.0

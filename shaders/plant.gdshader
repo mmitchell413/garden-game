@@ -20,9 +20,13 @@ uniform vec3 yellow : source_color = vec3(0.86, 0.74, 0.32);
 uniform float sway = 0.12;
 
 varying vec2 place;
+varying vec3 rest;
 varying vec3 world_position;
 
+#include "droplets.gdshaderinc"
+
 void vertex() {
+	rest = VERTEX;
 	place = VERTEX.xz + VERTEX.y * vec2(0.7, 0.4);
 	vec2 root = MODEL_MATRIX[3].xz;
 	VERTEX.xz *= 1.0 - droop * 0.18 * clamp(UV.x, 0.0, 1.0);
@@ -82,9 +86,39 @@ void fragment() {
 	color = mix(color, vec3(0.52, 0.42, 0.28), bruised * smoothstep(0.70, 0.78, speckle) * 0.8 * COLOR.a);
 	// The plants pictured in the journal stand far below the garden, out of the weather.
 	float outdoors = step(-50.0, world_position.y);
-	float chill = max(frosted * 0.75, frost_cover * outdoors * 0.5) * (0.35 + 0.65 * value_noise(place * 18.0));
+	float chill = max(frosted * 0.75, frost_cover * outdoors * 0.26) * (0.35 + 0.65 * value_noise(place * 18.0));
 	color = mix(color, FROST, chill * COLOR.a);
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	if (outdoors > 0.0 && COLOR.a > 0.5 && UV2.x > 0.0) {
+		float edge = max(abs(2.0 * UV2.y - 1.0), UV2.x);
+		float ice = smoothstep(0.82, 1.0, edge + 0.22 * (speckle - 0.5)) * (0.47 + 0.46 * value_noise(place * 67.0));
+		color = mix(color, FROST, ice * frost_cover * 0.87);
+		float damp = max(max(morning_dew, wet_ground), wetness) * (1.0 - frost_cover);
+		if (damp > 0.0 && length(VERTEX) < 4.0) {
+			// Anchor beads to the curved leaf. A dark foot, a cool lower
+			// crescent and a tiny warm reflection give each bead volume.
+			vec2 tile = UV2 * vec2(6.0, 3.0);
+			float seed = hash21(floor(tile) + floor(MODEL_MATRIX[3].xz * 9.0));
+			vec2 q = fract(tile) - 0.5 - (vec2(fract(seed * 31.0), fract(seed * 47.0)) - 0.5) * 0.53;
+			// Convert the offset from leaf coordinates into lengths along
+			// the original surface. Wide leaves would stretch the beads.
+			vec2 dx = dFdx(tile);
+			vec2 dy = dFdy(tile);
+			float area = max(abs(determinant(mat2(dx, dy))), 0.00000001);
+			vec3 along = (dFdx(rest) * dy.y - dFdy(rest) * dx.y) / area;
+			vec3 across = (dFdy(rest) * dx.x - dFdx(rest) * dy.x) / area;
+			q *= clamp(vec2(length(along), length(across)), vec2(0.055), vec2(0.46));
+			q /= 0.004 + 0.012 * seed;
+			float r = length(q);
+			float amount = smoothstep(0.48, 0.77, seed) * damp * (1.0 - smoothstep(1.8, 4.0, length(VERTEX)));
+			color *= 1.0 - 0.38 * amount * (1.0 - smoothstep(0.77, 1.38, length(q - vec2(0.16, 0.19))));
+			float glint = 1.0 - smoothstep(0.1, 0.39, length(q + vec2(0.3, 0.35)));
+			float rim = smoothstep(0.31, 0.92, r) * (0.48 + q.y * 0.36);
+			vec3 bead = color * 0.83 + vec3(0.065, 0.14, 0.19) + rim * vec3(0.47, 0.59, 0.61) + glint;
+			color = mix(color, bead, amount * (1.0 - smoothstep(0.82, 1.04, r)));
+		}
+		color += vec3(0.48, 0.52, 0.54) * splash(place, TIME, length(VERTEX)) * max(world_normal.y, 0.0);
+	}
 	ALBEDO = mix(color * (1.0 + wetness * 0.08), SNOW, snow_on(world_normal.y, speckle) * outdoors * 0.8);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

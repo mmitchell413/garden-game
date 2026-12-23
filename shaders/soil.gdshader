@@ -18,6 +18,7 @@ uniform vec3 weeds : source_color = vec3(0.45, 0.55, 0.30);
 // 0 is the continuous bed, followed by clods, chunks and crumbs.
 instance uniform float layer = 0.0;
 varying vec2 at;
+varying vec2 soil_world;
 varying float relief;
 varying float tint;
 
@@ -54,6 +55,8 @@ float bed_height(vec2 uv, float dug, vec2 root) {
 	return mix(surface, 0.037 + 0.075 * root.y, root.x) * smoothstep(0.0, 0.13, min(margin.x, margin.y));
 }
 
+#include "droplets.gdshaderinc"
+
 void vertex() {
 	at = UV;
 	tint = 1.0;
@@ -84,6 +87,7 @@ void vertex() {
 	} else {
 		VERTEX.y += base;
 	}
+	soil_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
 
 void fragment() {
@@ -120,6 +124,7 @@ void fragment() {
 	float board = 1.0 - smoothstep(0.0, 0.18, min(margin.x, margin.y));
 	color *= mix(vec3(1.0), vec3(0.49, 0.45, 0.56), max(board, root.x - root.y));
 	color = mix(color, FROST, frost_cover * 0.35 * brush);
+	color += vec3(0.39, 0.42, 0.45) * splash(soil_world, TIME, length(VERTEX)) * max(up, 0.0);
 	ALBEDO = mix(color, SNOW, snow_on(up, 0.6 - 2.0 * relief + 0.24 * (wash - 0.5)));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

@@ -134,8 +134,9 @@ void fragment() {
 	base *= 1.0 + lightness * (wash + 0.6 * stroke + 0.72 * tooth);
 	base += warm * lightness * (0.19 * stroke + 0.2 * wash);
 	vec3 up = VIEW_MATRIX[1].xyz;
-	ALBEDO = mix(base * (1.0 - wet_ground * 0.12 * (1.0 - sheltered)), SNOW,
-		snow_on(dot(NORMAL, up), wash + 0.5) * (1.0 - sheltered));
+	float cover = snow_on(dot(NORMAL, up), wash + 0.5 + stroke * 0.21) * (1.0 - sheltered);
+	vec3 powder = mix(vec3(0.54, 0.59, 0.76), vec3(0.89, 0.90, 0.94), cover * 0.9 + wash * 0.18 + tooth * 0.06);
+	ALBEDO = mix(base * (1.0 - wet_ground * 0.12 * (1.0 - sheltered)), powder, cover);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

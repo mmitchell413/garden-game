@@ -11,8 +11,11 @@ const vec3 FROST = vec3(0.80, 0.88, 0.95);
 // How much snow lies on a surface facing this far up (1 is flat ground). "grain" is noise
 // from 0 to 1 that decides which spots whiten first.
 float snow_on(float facing_up, float grain) {
-	float settled = smoothstep(0.15, 0.7, facing_up);
-	return settled * smoothstep(0.0, 0.25, snow_cover * 1.25 - grain * 0.9);
+	// Shallow pockets fill first. A deeper fall rounds over the shoulders.
+	float load = snow_cover * 1.23;
+	float lip = 0.44 + 0.34 * grain - 0.32 * load;
+	float settled = smoothstep(lip - 0.26, lip + 0.17, facing_up);
+	return settled * smoothstep(0.0, 0.33, load - grain * 0.76);
 }
 
 // True for pixels to leave out of tall things while someone is building. What is near the

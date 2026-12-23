@@ -27,6 +27,8 @@ uniform vec3 bark_color : source_color = vec3(0.41, 0.262, 0.193);
 varying vec3 world_position;
 varying float steepness;
 
+#include "droplets.gdshaderinc"
+
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	steepness = 1.0 - normalize(NORMAL).y;
@@ -146,6 +148,7 @@ void fragment() {
 	color = mix(color, vec3(0.35, 0.41, 0.48), pools * wet_ground * path * 0.28);
 	float under_water = 1.0 - smoothstep(-0.5, 0.0, distances.b);
 	color = mix(color, SNOW * (0.86 + 0.12 * brush - 0.24 * shadow), snow_on(1.0, wash * 0.56 + brush * 0.29 + speck * 0.15) * (1.0 - under_water));
+	color += vec3(0.49, 0.56, 0.65) * splash(at, TIME, length(VERTEX)) * (1.0 - under_water);
 	ALBEDO = color;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

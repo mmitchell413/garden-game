@@ -8,6 +8,8 @@ instance uniform float thins_out = 0.0;
 instance uniform float in_lawn = 0.0;
 varying vec3 world;
 
+#include "droplets.gdshaderinc"
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -50,6 +52,9 @@ void fragment() {
 	}
 	pigment *= 1.0 - wet_ground * 0.16;
 	pigment = mix(pigment, FROST, frost_cover * 0.29 * grain);
+	float sheen = smoothstep(0.49, 0.86, wash + 0.24 * stroke) * wet_ground;
+	pigment += vec3(0.09, 0.12, 0.16) * sheen * max(n.y, 0.0);
+	pigment += vec3(0.58, 0.64, 0.7) * splash(world.xz, TIME, length(VERTEX)) * max(n.y, 0.0);
 	ALBEDO = mix(pigment, SNOW, snow_on(n.y, wash * 0.7 + stroke * 0.3));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

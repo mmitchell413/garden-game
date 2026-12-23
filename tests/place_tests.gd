@@ -351,6 +351,27 @@ func _check_market_models(green: MarketGreen, map: MapData) -> void:
 
 ## Walks from the cottage to the round door, through both gates and on to the market, then
 ## out to the edge of the map.
+func _check_seasonal_art(world: World) -> void:
+	var view := world._weather
+	var weather := Weather.new(624)
+	var today := weather.on(16)
+	weather.on(15).low = 48.0
+	today.kind = DayWeather.Kind.RAIN
+	today.starts = 11.0
+	today.ends = 15.0
+	view.snap()
+	view.show_weather(weather, 16, 7.0, 0.0)
+	_check(view._values["morning_dew"] > 0.9 and not view._rain.emitting, "dew before rain")
+	view.snap()
+	view.show_weather(weather, 16, 13.0, 0.0)
+	_check(view._values["morning_dew"] == 0.0 and view._rain.emitting, "rain replaces dew")
+	view.snap()
+	view.show_weather(weather, 16, 16.0, 0.0)
+	_check(view.rainfall == 0.0 and view._values["wet_ground"] > 0.9, "wet stone after rain")
+	_check(view._leaves.mesh is ArrayMesh and view._leaves.mesh.get_aabb().size.z > 0.04, "curled leaf")
+	view.snap()
+
+
 func _test_walking(place: Place) -> void:
 	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
 	Place.here = place
@@ -360,6 +381,7 @@ func _test_walking(place: Place) -> void:
 	var gnome := world.own_gnome()
 	gnome.set_physics_process(false)
 	var map := place.map()
+	_check_seasonal_art(world)
 	_check_market_models(world._market, map)
 	_check_scenery(world, map)
 	var side := signf(map.cottage.y)
