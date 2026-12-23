@@ -235,6 +235,17 @@ func _add_drift() -> void:
 		for j in 4:
 			var point := _map.pond + Vector2.from_angle(angle + rng.randf_range(-0.07, 0.07)) * (_map.pond_radius + rng.randf_range(-0.74, 0.1))
 			rushes.append(_drift_pose(point, rng))
+	if _map.land.has("sea"):
+		# Small, uneven strands follow the tide line, including on the sloping terrace.
+		for i in 172:
+			var angle := TAU * i / 172.0
+			var reach := _map.reach_towards(angle)
+			var point := Vector2.from_angle(angle) * reach
+			if absf(_map.height_at(point.x, point.y) - _map.sea) > 0.65 or rng.randf() > 0.55:
+				continue
+			for j in rng.randi_range(2, 6):
+				var sample := Vector2.from_angle(angle + rng.randf_range(-0.024, 0.024)) * (reach - rng.randf_range(0.15, 1.94))
+				stones.append(_drift_pose(sample, rng))
 	_draw_drift(SEDGE, rushes)
 	_draw_drift(SHINGLE, stones)
 	_draw_drift(LITTER, leaves)

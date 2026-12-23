@@ -253,6 +253,14 @@ func _check_scenery(world: World, map: MapData) -> void:
 	_equal(pads.size(), 6, "all six lily pads cast contact shadows")
 	var bank: Texture2D = pond.get_shader_parameter("bank_profile")
 	_equal(bank.get_height(), 1, "pond reflections use a single strip of bank heights")
+	_equal(world._sky.water_surfaces.size(), 2 if map.land.has("sea") else 1, "only local waters follow the sky")
+	if map.land.has("sea"):
+		var sea := world._backdrop.sea_material
+		_equal(world._sky.water_surfaces[1], sea, "coastal water receives sky updates")
+		var heights: Texture2D = sea.get_shader_parameter("heights")
+		_equal(heights.get_size(), Vector2.ONE * (MapData.SIZE + 1), "shoreline follows the full terrain grid")
+		_equal(sea.get_shader_parameter("is_island"), map.land["home"] == "hut", "reflection matches the coast")
+		_check(sea.get_shader_parameter("landmark") != Vector2.ZERO, "reflection has a landmark position")
 	var landmarks: Array[Mesh] = []
 	for item: MeshInstance3D in world._backdrop.find_children("*", "MeshInstance3D", true, false):
 		landmarks.append(item.mesh)

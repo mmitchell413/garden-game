@@ -73,7 +73,9 @@ func _match_place() -> void:
 	foliage.build(_map)
 	_scenery.build(_map, ground.pond_material)
 	_sky.water_surfaces.assign([ground.pond_material])
-	_backdrop.build(_map, field, ground.ground_material)
+	_backdrop.build(_map, ground.ground_material)
+	if _backdrop.sea_material:
+		_sky.water_surfaces.append(_backdrop.sea_material)
 	_market.build(_map)
 	_built.lay_on(ground, _meadow)
 	_weather.snap()

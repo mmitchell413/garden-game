@@ -115,8 +115,15 @@ void fragment() {
 	float crags = smoothstep(0.10, 0.17, steepness + ragged * 0.09) * rockiness;
 	color = mix(color, ROCK * (0.86 + 0.26 * value_noise(at * 0.7)), crags);
 	float dry = world_position.y - sea_level;
-	color = mix(color, sand_color * (0.96 + 0.08 * value_noise(at * 3.0)), 1.0 - smoothstep(0.75, 1.15, dry + ragged * 0.5));
-	color *= mix(0.82, 1.0, smoothstep(-0.1, 0.35, dry));
+	if (dry < 1.5) {
+		float tide = dry + 0.085 * ragged + 0.032 * (brush - 0.5);
+		float wet = 1.0 - smoothstep(0.05, 0.36, tide);
+		float strand = 1.0 - smoothstep(0.014, 0.065, abs(tide - 0.24));
+		vec3 sand = sand_color * (0.78 + 0.21 * wash + 0.13 * brush + 0.074 * speck);
+		sand *= mix(vec3(1.0), vec3(0.66, 0.73, 0.82), wet);
+		sand += vec3(0.065, 0.05, 0.03) * strand * smoothstep(0.35, 0.77, brush);
+		color = mix(color, sand, 1.0 - smoothstep(0.69, 1.17, tide + ragged * 0.5));
+	}
 
 	float path = 1.0 - smoothstep(0.75, 0.95, distances.r + ragged);
 	float edge = smoothstep(0.24, 0.97, distances.r + ragged);

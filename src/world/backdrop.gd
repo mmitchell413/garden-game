@@ -15,6 +15,7 @@ const HAY := preload("res://assets/models/backdrop/hay.glb")
 const PUMP := preload("res://assets/models/backdrop/pump.glb")
 const ROTOR := preload("res://assets/models/backdrop/rotor.glb")
 
+var sea_material: ShaderMaterial
 var _hills := ShaderMaterial.new()
 var _summit := ShaderMaterial.new()
 
@@ -24,11 +25,11 @@ var _rng := RandomNumberGenerator.new()
 var _vanes: Node3D
 
 
-func build(map: MapData, field: Texture2D, ground_material: Material) -> void:
+func build(map: MapData, ground_material: Material) -> void:
 	_map = map
 	_rng.seed = 58
 	if map.land.has("sea"):
-		_add_sea(field)
+		_add_sea()
 	if map.land.get("horizon", false):
 		_add_plain(-0.6, ground_material)
 	if map.land.get("peaks", false):
@@ -53,6 +54,9 @@ func _distant(scene: PackedScene, at: Vector3) -> void:
 	if scene in [HOLLOW, PRAIRIE, ISLAND]:
 		_hills.shader = HILL_SHADER
 		view.material_override = _hills
+	if scene in [ISLAND, LIGHTHOUSE]:
+		sea_material.set_shader_parameter("landmark", Vector2(at.x, at.z))
+		sea_material.set_shader_parameter("is_island", scene == ISLAND)
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -61,18 +65,19 @@ func turn_vanes(breeze: float, delta: float) -> void:
 		_vanes.rotate_z(delta * (0.4 + breeze * 3.0))
 
 
-func _add_sea(field: Texture2D) -> void:
+func _add_sea() -> void:
 	var sea := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * FAR_SIZE
 	sea.mesh = plane
 	sea.position.y = _map.sea
-	var material := ShaderMaterial.new()
-	material.shader = SEA_SHADER
-	material.set_shader_parameter("field", field)
-	material.set_shader_parameter("ground_size", float(MapData.SIZE))
-	material.set_shader_parameter("sea_level", _map.sea)
-	sea.material_override = material
+	# Use the terrain vertices so the foam meets the same triangle as the beach.
+	var width := MapData.SIZE + 1
+	var heights := Image.create_from_data(width, width, false, Image.FORMAT_RF, _map.heights.to_byte_array())
+	sea_material = ShaderMaterial.new()
+	sea_material.shader = SEA_SHADER
+	sea_material.set_shader_parameter("heights", ImageTexture.create_from_image(heights))
+	sea.material_override = sea_material
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
 
