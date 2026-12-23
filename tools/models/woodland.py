@@ -31,11 +31,12 @@ def crown(name, lobes, sprays, slim=False):
     m = Canopy()
     rng = Random(731)
     cushions = []
-    # Low, overlapping cushions. Each has its own shadowed throat and rim.
+    # Recess the dark interior behind the sprays. Scallop the underside so
+    # the outer leaves can break up the silhouette against the sky.
     for i in range(lobes+1):
         a = i*2.4
         if i == 0:
-            base, r, h = (0,.08,0), .83, .86
+            base, r, h = (0,.09,0), .78, .79
         else:
             base = radial(a, .58, rng.uniform(-.27,.33))
             r = rng.uniform(.34,.49)
@@ -45,9 +46,11 @@ def crown(name, lobes, sprays, slim=False):
 
         def fold(p,t,j,c):
             x,y,z = p
-            ripple = 1+.08*sin(4*t+2*y+i)+.05*cos(3*t+i)
-            pos = add(base,(x*r*ripple,y*h,z*r*ripple))
-            return pos, mul(c,.95+.05*sin(t*3+i))
+            wave = .055*sin(4*t+2*y+i)+.048*cos(3*t+i)
+            ripple = .94+wave
+            lip = .065*sin(5*t+i)*max(0,1-y*y)
+            pos = add(base,(x*r*ripple,h*(.89*y+lip+wave*y),z*r*ripple))
+            return pos, mul(c,.84+.08*sin(t*3+i)+wave)
 
         rows = [(-cos(pi*j/10),sin(pi*j/10),.82-.17*cos(pi*j/10)) for j in range(1,10)]
         m.profile(O,rows,"fffdeb",16 if not i else 12,deform=fold)
@@ -56,6 +59,9 @@ def crown(name, lobes, sprays, slim=False):
     m.blades = [(0,0)]*len(m.points)
     # Small fans of round brush-shaped leaves. Share the crown's normals so
     # leaf shadows break up the silhouette without glittering in motion.
+    # Stagger sprays on a spiral, letting some drape down beneath the bough.
+    density = 1.35 if name=="shrub" else 2.08 if slim else 1.62
+    sprays = int(sprays*density)
     for i in range(sprays):
         y = 1-2*(i+.5)/sprays
         n = radial(i*2.4,sqrt(1-y*y),y)
@@ -71,21 +77,24 @@ def crown(name, lobes, sprays, slim=False):
             d = b*b - a*(x*x + y0*y0*scale + z*z - r*r)
             if d > 0:
                 surface = max(surface, (b+sqrt(d))/a)
-        root = mul(n, surface-rng.uniform(.045,.115))
+        root = mul(n,surface-rng.uniform(.09,.165))
         tilt = rng.uniform(-pi,pi) if abs(y)>.7 else rng.uniform(-.98,.98)
-        for k in ((-1,1,0) if i%3==0 else (-1,1)):
-            t = tilt + k*(.57+.14*cos(2.3*i))
+        if y < -.15 and i%3 != 1:
+            tilt += pi * (.88+.12*cos(i))
+        fall = rng.uniform(.03,.98)
+        for k in (-1,1,0):
+            t = tilt + k*(.92+.22*cos(2.3*i))
             tangent = add(mul(up,cos(t)),mul(across,sin(t)))
             side = cross(tangent,n)
-            direction = unit(add(tangent,mul(n,.68+.18*sin(i+k))))
+            direction = unit(add(tangent,mul(n,.49+.19*sin(i+k))))
             length = rng.uniform(.206,.365) if not slim else rng.uniform(.24,.405)
-            length *= .86 if k==0 else 1.14
-            width = length*(.174 if slim else .314+.06*sin(i*4.6+k))
+            length *= 1.32 if k==0 else 1.18
+            width = length*(.219 if slim else .347+.047*sin(i*4.6+k))
             tint = rng.uniform(.83,1.05)
             # Roll the edges away from the raised midrib. The two sides
             # meet at a rounded tip, with a slight twist along the blade.
             def vertex(f, w, u):
-                lift = .155*sin(pi*f) - .07*w*w + .074*w*sin(4*f+i) - .065*f*f
+                lift = .23*sin(pi*f) - .058*w*w + .062*w*sin(4*f+i) - .035*f*f
                 p = add(root, mul(direction,f*length), mul(side,(w+.16*sin(pi*f)*cos(i))*width), mul(n,lift*length))
                 v = m.point(p,paint("fffde5",(.64+.36*f+.072*abs(w))*tint))
                 m.facing[v] = unit(add(n,mul(side,w*.34),mul(tangent,(f-.4)*.46)))
@@ -94,16 +103,16 @@ def crown(name, lobes, sprays, slim=False):
 
             middle = vertex(.53,0,0)
             # The shader cuts a continuous soft outline inside this perimeter.
-            count = 18 if name=="shrub" else 12 if name=="hedge" else 16
+            count = 10 if name=="shrub" else 8
             for j in range(count):
                 angle = tau*j/count
-                f = .5-.5*cos(angle)
-                u = sin(angle)
+                f = .5-.53*cos(angle)
+                u = 1.055*sin(angle)
                 w = u*(.89+.21*f+.047*sin(3*angle+i))
                 vertex(f,w,u)
             for j in range(count):
                 m.faces.append((middle,middle+1+j,middle+1+(j+1)%count))
-            m.mark(rng.uniform(.03,.98))
+            m.mark(fall,.95)
     m.export(name)
 
 
