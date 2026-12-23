@@ -7,6 +7,9 @@ const WHEELBARROW := preload("res://assets/models/scenery/wheelbarrow.glb")
 const SOIL := preload("res://assets/models/scenery/soil.glb")
 const BARREL := preload("res://assets/models/scenery/barrel.glb")
 const RAINWATER := preload("res://assets/models/scenery/rainwater.glb")
+const MOSS := preload("res://assets/models/wildlife/moss.glb")
+const TWIG := preload("res://assets/models/wildlife/twig.glb")
+const SORREL := preload("res://assets/models/wildlife/wood_sorrel.glb")
 const LITTER := preload("res://assets/models/landscape/litter.glb")
 const SEDGE := preload("res://assets/models/landscape/sedge.glb")
 const SHINGLE := preload("res://assets/models/landscape/shingle.glb")
@@ -23,6 +26,8 @@ const CAPS := [
 	preload("res://assets/models/scenery/chestnut.glb"),
 ]
 
+var perches: Array[Vector3] = []
+var _snail_spot := Vector3.ZERO
 var _map: MapData
 var _rng := RandomNumberGenerator.new()
 var _lamps: Array[OmniLight3D] = []
@@ -31,6 +36,7 @@ var _kit: Dictionary
 var _cap_material := ShaderMaterial.new()
 var _fireflies: CPUParticles3D
 var _pollen: CPUParticles3D
+var _visitors := preload("res://src/world/visitors.gd").new()
 
 
 func build(map: MapData, water: ShaderMaterial = null) -> void:
@@ -60,11 +66,15 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 	_add_pond_life(water)
 	_add_garden_corner()
 	_add_tiny_life()
+	add_child(_visitors)
+	_visitors.build(map, _snail_spot)
 	_add_drift()
+	_add_woodland_floor()
 
 
 ## Fireflies come out on warm nights, and pollen drifts on dry, warm days.
 func set_life(night: float, high: float, falling: float) -> void:
+	_visitors.set_weather(night, high, falling)
 	_glass.set_shader_parameter("glow_strength", night * 1.5)
 	for lamp in _lamps:
 		lamp.light_energy = night * 2.2
@@ -112,6 +122,15 @@ func _add_fence() -> void:
 					continue
 				pickets.append(Transform3D(lean, Vector3(at.x, 0.44 + jitter, at.y)))
 				tints.append(Color.WHITE.darkened(shade))
+	# Match each perch to the closest actual post, including its lean and height.
+	var tip := GardenKit.mesh(_kit.picket).get_aabb().end.y
+	for target in Robin.PERCHES:
+		var nearest := Vector3.INF
+		for pose in pickets:
+			var candidate := pose * (Vector3.UP * (tip - 0.012))
+			if candidate.distance_squared_to(target) < nearest.distance_squared_to(target):
+				nearest = candidate
+		perches.append(nearest)
 	BoundaryKit.batch(self, _kit.picket, pickets, tints)
 	BoundaryKit.batch(self, _kit.rail, rails)
 	var vines := ShaderMaterial.new()
@@ -139,7 +158,11 @@ func _add_stones() -> void:
 				var size := _rng.randf_range(0.81, 0.94)
 				var turn := Basis(Vector3.UP, _rng.randf() * TAU)
 				var basis := _slope_at(point) * turn.scaled(Vector3(size, 0.95, size))
-				stones[index].append(Transform3D(basis, _map.on_ground(point)))
+				var pose := Transform3D(basis, _map.on_ground(point))
+				if _snail_spot == Vector3.ZERO and j == 1:
+					var top := GardenKit.mesh(PieceModel.STEPS[index]).get_aabb().end.y
+					_snail_spot = pose * (Vector3.UP * (top - 0.008))
+				stones[index].append(pose)
 				index = (index + 1) % stones.size()
 	for i in stones.size():
 		if not stones[i].is_empty():
@@ -249,6 +272,45 @@ func _add_drift() -> void:
 	_draw_drift(SEDGE, rushes)
 	_draw_drift(SHINGLE, stones)
 	_draw_drift(LITTER, leaves)
+
+
+# Small groups leave the lawn and the routes between beds clear.
+func _add_woodland_floor() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 481
+	var moss: Array[Transform3D] = []
+	var twigs: Array[Transform3D] = []
+	var flowers: Array[Transform3D] = []
+	for tree: Array in _map.land["trees"]:
+		var trunk := MapData.point_of(tree)
+		var kind := str(tree[4]) if tree.size() > 4 else str(_map.land.get("tree", ""))
+		for i in 4:
+			var angle := i * 1.64 + rng.randf_range(-0.36, 0.36)
+			var direction := Vector2.from_angle(angle)
+			var point := trunk + direction * (float(tree[2]) * 0.09 + rng.randf_range(0.08, 0.31))
+			if not _map.is_dry(point) or _map.path_distance(point) < 1.2 or _map.pond_distance(point) < 0.4:
+				continue
+			if i % 2 == 0:
+				twigs.append(_drift_pose(point + direction * 0.41, rng))
+			if kind == "palm":
+				continue
+			if i < 2:
+				moss.append(_drift_pose(point, rng))
+			if i % 2:
+				flowers.append(_drift_pose(point + direction.orthogonal() * 0.3, rng))
+	_scatter(MOSS, moss)
+	_scatter(TWIG, twigs)
+	_scatter(SORREL, flowers)
+
+
+func _scatter(scene: PackedScene, poses: Array[Transform3D]) -> void:
+	if poses.is_empty():
+		return
+	var patch := Props.draw_many(self, GardenKit.mesh(scene), Color.WHITE, poses)
+	patch.material_override = GardenKit.painted(GardenKit.Finish.BARK, Color.WHITE)
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if scene == SORREL:
+		patch.set_instance_shader_parameter("flutter", 4.0)
 
 
 func _drift_pose(point: Vector2, rng: RandomNumberGenerator) -> Transform3D:

@@ -72,6 +72,7 @@ func _match_place() -> void:
 	_meadow.build(_map, ground.ground_material)
 	foliage.build(_map)
 	_scenery.build(_map, ground.pond_material)
+	_robin.perches = _scenery.perches
 	_sky.water_surfaces.assign([ground.pond_material])
 	_backdrop.build(_map, ground.ground_material)
 	if _backdrop.sea_material:

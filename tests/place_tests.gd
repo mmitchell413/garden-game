@@ -247,6 +247,15 @@ func _test_agreeing() -> void:
 
 
 func _check_scenery(world: World, map: MapData) -> void:
+	var creatures := world._scenery._visitors
+	creatures.set_weather(0.0, 72.0, 0.0)
+	_check(creatures._fliers[0].visible and not creatures._snail.visible, "pollinators visit on dry days")
+	creatures.set_weather(0.0, 60.0, 0.7)
+	_check(not creatures._fliers[1].visible and creatures._snail.visible, "snail comes out in rain")
+	_check(creatures._snail.position.distance_to(map.on_ground(map.door)) < 2.6 and creatures._snail.position.y > 0.05, "snail rests on a door stone")
+	_equal(world._robin.perches.size(), Robin.PERCHES.size(), "all perches have a picket")
+	for tip in world._robin.perches:
+		_check(tip.is_finite() and tip.y > 0.75 and tip.y < 1.2, "perch on fence")
 	var pond := world._sky.water_surfaces[0]
 	_equal(pond.get_shader_parameter("radius"), map.pond_radius, "reflections follow the pond radius")
 	var pads: PackedVector3Array = pond.get_shader_parameter("pads")

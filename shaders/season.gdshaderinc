@@ -5,7 +5,7 @@ global uniform float snow_cover;
 global uniform float frost_cover;
 global uniform float wet_ground;
 
-const vec3 SNOW = vec3(0.70, 0.75, 0.84);
+const vec3 SNOW = vec3(0.82, 0.82, 0.83);
 const vec3 FROST = vec3(0.80, 0.88, 0.95);
 
 // How much snow lies on a surface facing this far up (1 is flat ground). "grain" is noise

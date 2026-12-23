@@ -34,9 +34,10 @@ func _ready() -> void:
 	_rain.particle_flag_align_y = true
 	_snow = _make_fall(_drop(1, Vector2.ONE * 0.125), 940, 7.8, 1.48)
 	_hail = _make_fall(_drop(2, Vector2.ONE * 0.082), 260, 0.83, 14.0)
-	_leaves = _make_fall(_curled_leaf(), 68, 14.0, 1.12)
+	_leaves = _make_fall(_curled_leaf(), 78, 10.0, 1.12)
 	_leaves.scale_amount_min = 0.6
-	_leaves.spread = 35.0
+	_leaves.emission_box_extents = Vector3(9.0, 1.3, 9.0)
+	_leaves.spread = 20.0
 	_leaves.angle_max = 360.0
 	_leaves.particle_flag_rotate_y = true
 	_leaves.angular_velocity_min = -120.0
@@ -136,7 +137,10 @@ func _fall(today: DayWeather, look: Dictionary) -> void:
 	_blow(_hail, today.kind == DayWeather.Kind.HAIL and falling > 0.1, Vector3.DOWN + slant * 0.15)
 	_blow(_snow, today.kind == DayWeather.Kind.SNOW and falling > 0.05, Vector3.DOWN + slant)
 	var has_loose_leaves: bool = look["autumn"] > 0.6 and look["bare"] < 0.97
-	_blow(_leaves, has_loose_leaves and not Settings.less_motion, Vector3.DOWN * 0.8 + slant * 2.0)
+	# Start upwind so the slow leaves actually reach the visible garden.
+	var drift := slant * 1.34
+	_leaves.position = Vector3.UP * 5.7 - drift * 4.6
+	_blow(_leaves, has_loose_leaves and not Settings.less_motion, Vector3.DOWN + drift)
 
 
 func _blow(fall: CPUParticles3D, is_on: bool, direction: Vector3) -> void:

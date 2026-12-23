@@ -6,7 +6,8 @@ shader_type spatial;
 
 uniform vec3 tint : source_color = vec3(1.0);
 uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker", "Bark", "Masonry", "Slate", "Joinery") = 0;
-// 1 coat hem, 2 pennant, 3 high branches. Keep seams and roots fixed.
+global uniform float bloom;
+// 1 coat hem, 2 pennant, 3 high branches, 4 woodland flowers. Keep seams and roots fixed.
 instance uniform float flutter = 0.0;
 instance uniform float sheltered = 0.0;
 
@@ -30,7 +31,11 @@ void vertex() {
 	axis = NORMAL;
 	if (flutter > 0.5) {
 		float gust = wind_at(MODEL_MATRIX[3].xz, TIME);
-		if (flutter > 2.5) {
+		if (flutter > 3.5) {
+			float bud = fract(dot(MODEL_MATRIX[3].xz, vec2(7.31, 3.17)));
+			VERTEX.xz += vec2(0.8, 0.55) * gust * local.y * 0.14;
+			VERTEX *= smoothstep(bud * 0.91, bud * 0.91 + 0.09, bloom);
+		} else if (flutter > 2.5) {
 			VERTEX.xz += vec2(0.008, 0.006) * gust * smoothstep(0.28, 0.86, local.y);
 		} else if (flutter > 1.5) {
 			VERTEX.z += smoothstep(0.05, 0.51, local.x) * (0.072 * gust + 0.026 * wind_strength * sin(TIME * 3.8 - local.x * 8.0));
@@ -147,7 +152,7 @@ void fragment() {
 	base += warm * lightness * (0.19 * stroke + 0.2 * wash);
 	vec3 up = VIEW_MATRIX[1].xyz;
 	float cover = snow_on(dot(NORMAL, up), wash + 0.5 + stroke * 0.21) * (1.0 - sheltered);
-	vec3 powder = mix(vec3(0.54, 0.59, 0.76), vec3(0.89, 0.90, 0.94), cover * 0.9 + wash * 0.18 + tooth * 0.06);
+	vec3 powder = mix(vec3(0.54, 0.59, 0.76), vec3(0.94, 0.92, 0.90), cover * 0.9 + wash * 0.18 + tooth * 0.06);
 	ALBEDO = mix(base * (1.0 - wet_ground * 0.12 * (1.0 - sheltered)), powder, cover);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

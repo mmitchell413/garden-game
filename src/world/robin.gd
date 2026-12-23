@@ -9,12 +9,20 @@ const LAST_DAY := 12
 const SHY_DISTANCE := 2.6
 const FLIGHT_SECONDS := 1.1
 const VISITS_PER_HOUR := 1.5
-## Tops of the garden bed's corner posts and of a few fence pickets.
+## Approximate perches. Scenery matches each to a real picket.
 const PERCHES: Array[Vector3] = [
 	Vector3(-6.5, 1.0, -11.6), Vector3(7.0, 1.0, -11.6), Vector3(15.6, 1.0, -5.0), Vector3(-15.6, 1.0, -4.0),
 	Vector3(-4.0, 1.0, -11.6), Vector3(4.6, 1.0, -11.6), Vector3(9.0, 1.0, -11.6), Vector3(-9.0, 1.0, -11.6),
 ]
 
+const BODY := preload("res://assets/models/wildlife/robin.glb")
+const HEAD := preload("res://assets/models/wildlife/robin_head.glb")
+const WING := preload("res://assets/models/wildlife/robin_wing.glb")
+
+var perches: Array[Vector3] = PERCHES:
+	set(value):
+		perches = value
+		_perch = -1
 var _body := Node3D.new()
 var _head := Node3D.new()
 var _wings: Array[Node3D] = []
@@ -25,25 +33,15 @@ var _time := 0.0
 
 
 func _ready() -> void:
-	const BACK := Color("8a6d55")
-	const BREAST := Color("cf6a3c")
 	add_child(_body)
-	Paint.part(_body, Paint.ball(0.2), BACK, Vector3(0.0, 0.27, 0.03), Vector3(-25.0, 0.0, 0.0), Vector3(0.9, 0.9, 1.2))
-	Paint.part(_body, Paint.ball(0.165), BREAST, Vector3(0.0, 0.29, -0.075), Vector3.ZERO, Vector3(0.92, 1.05, 0.9))
-	Paint.part(_body, Paint.ball(0.12), Palette.CREAM, Vector3(0.0, 0.17, 0.0))
-	Paint.part(_body, Paint.rounded(Vector3(0.1, 0.03, 0.26), 0.4), BACK.darkened(0.15), Vector3(0.0, 0.26, 0.32), Vector3(18.0, 0.0, 0.0))
-	_head.position = Vector3(0.0, 0.47, -0.08)
+	GardenKit.part(_body, BODY, GardenKit.Finish.WOOL, Color.WHITE)
+	_head.position = Vector3(0.0, 0.457, -0.09)
 	_body.add_child(_head)
-	Paint.part(_head, Paint.ball(0.13), BACK)
-	Paint.part(_head, Paint.ball(0.108), BREAST, Vector3(0.0, -0.025, -0.04))
-	Paint.part(_head, Paint.tube(0.022, 0.002, 0.08, 6), Palette.BARK_INK, Vector3(0.0, 0.0, -0.17), Vector3(-90.0, 0.0, 0.0))
+	GardenKit.part(_head, HEAD, GardenKit.Finish.WOOL, Color.WHITE)
 	for side: float in [-1.0, 1.0]:
-		Paint.part(_head, Paint.ball(0.02), Palette.BARK_INK, Vector3(0.075 * side, 0.035, -0.105))
-		Paint.part(_body, Paint.tube(0.012, 0.012, 0.12, 5), Palette.BARK_INK, Vector3(0.06 * side, 0.05, 0.0))
-		var wing := Node3D.new()
-		wing.position = Vector3(0.16 * side, 0.33, 0.03)
-		_body.add_child(wing)
-		Paint.part(wing, Paint.ball(0.13), BACK.darkened(0.12), Vector3(0.02 * side, -0.05, 0.05), Vector3(-20.0, 0.0, 0.0), Vector3(0.35, 0.75, 1.35))
+		var wing := GardenKit.part(_body, WING, GardenKit.Finish.WOOL, Color.WHITE)
+		wing.position = Vector3(0.149 * side, 0.321, 0.025)
+		wing.scale.x = side
 		_wings.append(wing)
 	Paint.shelter(self)
 
@@ -60,13 +58,13 @@ func visit(day: int, hour: float, today: DayWeather, gnomes: Array[Vector3], del
 		_perch = -1
 		return
 	_time += delta
-	var wanted := absi(hash(Vector2i(day, floori(hour * VISITS_PER_HOUR)))) % PERCHES.size()
-	for i in PERCHES.size():
-		if not _is_crowded(PERCHES[wanted], gnomes):
+	var wanted := absi(hash(Vector2i(day, floori(hour * VISITS_PER_HOUR)))) % perches.size()
+	for i in perches.size():
+		if not _is_crowded(perches[wanted], gnomes):
 			break
-		wanted = (wanted + 1) % PERCHES.size()
+		wanted = (wanted + 1) % perches.size()
 	if _perch < 0:
-		position = PERCHES[wanted]
+		position = perches[wanted]
 		_perch = wanted
 		_flight = 1.0
 	elif wanted != _perch and _flight >= 1.0:
@@ -85,13 +83,20 @@ func _move(delta: float) -> void:
 	if is_flying:
 		_flight = minf(_flight + delta / FLIGHT_SECONDS, 1.0)
 		var share := smoothstep(0.0, 1.0, _flight)
-		position = _from.lerp(PERCHES[_perch], share) + Vector3.UP * sin(PI * share) * 1.6
-		var toward := PERCHES[_perch] - _from
+		position = _from.lerp(perches[_perch], share) + Vector3.UP * sin(PI * share) * 1.6
+		var toward := perches[_perch] - _from
 		rotation.y = atan2(-toward.x, -toward.z)
+	var lift := sin(PI * _flight)
+	var beat := fmod(_time, 5.0)
+	var hop := absf(sin(beat * TAU * 1.6)) if beat < 0.62 and not is_flying else 0.0
+	var motion := 0.0 if Settings.less_motion else 1.0
 	for i in _wings.size():
 		var side := -1.0 if i == 0 else 1.0
-		_wings[i].rotation.z = side * (0.9 + sin(_time * 38.0) * 0.8) if is_flying else 0.0
-	# A small hop now and then, and quick looks to each side.
-	var beat := fmod(_time, 5.0)
-	_body.position.y = absf(sin(beat * TAU * 1.6)) * 0.06 if beat < 0.62 and not is_flying else 0.0
-	_head.rotation.y = 0.0 if is_flying else roundf(sin(_time * 0.9) * 1.4) * 0.6
+		var spread := (1.19 + sin(_time * 32.0) * 0.68 * motion) * smoothstep(0.0, 0.33, lift)
+		_wings[i].rotation.z = side * spread
+		_wings[i].rotation.y = side * lift * 0.83
+	_body.position.y = hop * 0.069 * motion
+	_body.rotation.x = 0.41 * lift + 0.035 * sin(_time * 3.0) * motion
+	var glance := roundf(sin(_time * 0.9) * 1.4) * 0.6
+	_head.rotation.y = lerp_angle(_head.rotation.y, glance * (1.0 - lift) * motion, 1.0 - exp(-13.0 * delta))
+	_head.rotation.x = -0.28 * (hop + lift) * motion
