@@ -81,6 +81,7 @@ func _ready() -> void:
 
 	_shelves.add_theme_constant_override("separation", 8)
 	column.add_child(_shelves)
+	_scroll.follow_focus = true
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override("separation", 8)

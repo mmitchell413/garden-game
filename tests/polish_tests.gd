@@ -582,6 +582,15 @@ func _test_no_mark_is_left() -> void:
 
 
 func _test_journal_ui() -> void:
+	var card := SettingsCard.new()
+	add_child(card)
+	var original := Settings.main_volume
+	var slider: HSlider = card._pages[0].find_children("*", "HSlider", true, false)[0]
+	Settings.main_volume = 0.35
+	card.open()
+	_check(is_equal_approx(slider.value, 0.35), "opening settings reads changes made from a different menu")
+	Settings.main_volume = original
+	card.free()
 	_equal(SettingsCard._display_value("main_volume", 0.8), "80%", "volume readout")
 	_equal(SettingsCard._display_value("grass_density", 0.35), "35%", "grass readout")
 	_equal(SettingsCard._display_value("field_of_view", 75.0), "75°", "camera angle")

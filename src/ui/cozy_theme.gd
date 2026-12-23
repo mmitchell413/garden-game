@@ -44,7 +44,7 @@ static func create() -> Theme:
 	theme.set_stylebox("normal", "Button", painted(Art.GREEN, 12))
 	theme.set_stylebox("hover", "Button", painted(Art.GREEN, 12, Color(1.24, 1.23, 1.1)))
 	theme.set_stylebox("pressed", "Button", painted(Art.GREEN, 12, Color("cbccbc")))
-	theme.set_stylebox("disabled", "Button", _box(PAPER_EDGE, PAPER_EDGE.darkened(0.1), 14, 12))
+	theme.set_stylebox("disabled", "Button", painted(Art.PAPER_SLIP, 12, Color("e5d8c5")))
 	theme.set_stylebox("focus", "Button", _outline())
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		theme.set_color(state, "Button", PAPER)
@@ -62,8 +62,13 @@ static func create() -> Theme:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		theme.set_stylebox(state, "CheckButton", row)
 	theme.set_stylebox("focus", "CheckButton", _outline())
-	theme.set_icon("checked", "CheckButton", _switch_icon(true))
-	theme.set_icon("unchecked", "CheckButton", _switch_icon(false))
+	var track := _bar(Color("dec69c"))
+	track.content_margin_left = 14
+	theme.set_stylebox("scroll", "VScrollBar", track)
+	theme.set_stylebox("scroll_focus", "VScrollBar", track)
+	theme.set_stylebox("grabber", "VScrollBar", _bar(LEAF))
+	theme.set_stylebox("grabber_highlight", "VScrollBar", _bar(LEAF_BRIGHT))
+	theme.set_stylebox("grabber_pressed", "VScrollBar", _bar(INK))
 	theme.set_stylebox("slider", "HSlider", _bar(Color("cfac78")))
 	theme.set_stylebox("focus", "HSlider", _outline())
 	theme.set_stylebox("grabber_area", "HSlider", _bar(LEAF_BRIGHT))
@@ -205,11 +210,30 @@ static func _disc(size: int, fill: Color, ring := PAPER) -> Texture2D:
 		% [size, size, fill.to_html(false), ring.to_html(false)])
 
 
-## A slider switch with a tick when on, so it does not rely on color.
-static func _switch_icon(on: bool) -> Texture2D:
-	var tick := '<path d="M10 14l4 4 8-9" fill="none" stroke="#%s" stroke-width="3"/>' % PAPER.to_html(false)
-	return svg('<svg xmlns="http://www.w3.org/2000/svg" width="52" height="28"><rect x="1" y="1" width="50" height="26" rx="13" fill="#%s"/>%s<circle cx="%d" cy="14" r="10" fill="#%s"/></svg>'
-		% [(LEAF if on else Color("a8927a")).to_html(false), tick if on else "", 38 if on else 14, PAPER.to_html(false)])
+static func _toggle_texture(on: bool) -> Texture2D:
+	return CozyTheme.svg('<svg xmlns="http://www.w3.org/2000/svg" width="94" height="36"><rect width="94" height="36" rx="18" fill="#%s"/><circle cx="%d" cy="18" r="14" fill="#f7ebd3"/></svg>'
+		% ["445c32" if on else "796250", 76 if on else 18])
+
+
+static func style_switch(switch: CheckButton, text: String) -> void:
+	switch.text = text
+	switch.add_theme_font_size_override("font_size", 22)
+	switch.custom_minimum_size.y = 40
+	switch.add_theme_icon_override("checked", _toggle_texture(true))
+	switch.add_theme_icon_override("unchecked", _toggle_texture(false))
+	var state := Label.new()
+	state.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	state.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	state.grow_vertical = Control.GROW_DIRECTION_BOTH
+	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	state.add_theme_color_override("font_color", PAPER)
+	switch.add_child(state)
+	var show_state := func(on: bool) -> void:
+		state.text = "On" if on else "Off"
+		state.offset_left = -94 if on else -62
+		state.offset_right = state.offset_left + 54
+	show_state.call(switch.button_pressed)
+	switch.toggled.connect(show_state)
 
 
 static func svg(markup: String) -> Texture2D:

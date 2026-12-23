@@ -4,9 +4,6 @@ extends Node
 ## Handy when testing co-op on one computer (after "--" on the command line):
 ##   --solo, --host, or --join=ADDRESS, each with an optional --name=NAME and --port=PORT
 
-## Text never gets smaller than this share of its full size.
-const LEAST_TEXT_SCALE := 0.8
-
 @onready var world: World = $World
 @onready var _screen: CanvasLayer = $Screen
 
@@ -18,7 +15,6 @@ var _pause := PauseMenu.new()
 
 func _ready() -> void:
 	_read_options()
-	get_window().size_changed.connect(_fit_text)
 	Settings.changed.connect(_match_settings)
 	_match_settings()
 	_screen.add_child(_hud)
@@ -49,11 +45,9 @@ func _ready() -> void:
 	_follow_command_line()
 
 
-## Small windows shrink everything, so make up for it before text gets hard to read.
+## The expanding canvas keeps at least 1280 × 720 logical pixels at Largest.
 func _fit_text() -> void:
-	var window := get_window()
-	var scale := minf(window.size.x / float(window.content_scale_size.x), window.size.y / float(window.content_scale_size.y))
-	window.content_scale_factor = clampf(maxf(LEAST_TEXT_SCALE / scale, Settings.text_size), 1.0, 1.4)
+	get_window().content_scale_factor = Settings.text_size
 
 
 func _match_settings() -> void:

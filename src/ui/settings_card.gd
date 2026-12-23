@@ -10,6 +10,7 @@ const PAGE_SIZE := Vector2(890.0, 388.0)
 const LABEL_WIDTH := 300.0
 const TEXT_SIZES := {"Usual": 1.0, "Large": 1.12, "Largest": 1.25}
 
+var _refresh: Array[Callable] = []
 var _tabs: Array[Button] = []
 var _pages: Array[Control] = []
 var _key_buttons: Dictionary[String, Button] = {}
@@ -68,6 +69,8 @@ func _ready() -> void:
 
 
 func open() -> void:
+	for refresh in _refresh:
+		refresh.call()
 	visible = true
 	_turn_to(0)
 	_tabs[0].grab_focus()
@@ -134,7 +137,7 @@ func _make_view() -> Control:
 	_add_slider(page, "Field of view", "field_of_view", 55.0, 100.0)
 	_add_slider(page, "Grass density", "grass_density", 0.1, 1.0)
 	_add_switch(page, "Lighter drawing, for older computers", "light_detail")
-	page.add_child(CozyTheme.note("If the garden feels slow, try this first and then less grass. Small windows always use large text."))
+	page.add_child(CozyTheme.note("If the garden feels slow, try this first and then less grass."))
 	_add_switch(page, "Fill the whole screen", "full_screen")
 	_add_switch(page, "Words on paper, easier to read", "words_on_paper")
 	return page
@@ -242,14 +245,15 @@ func _add_slider(page: Control, text: String, setting: String, low: float, high:
 	slider.step = 1.0 if setting == "field_of_view" else 0.05
 	slider.custom_minimum_size.y = 44
 	slider.accessibility_name = text
-	slider.value = Settings.get(setting)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var number := Label.new()
 	number.add_theme_font_size_override("font_size", 23)
 	number.custom_minimum_size.x = 90
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	number.text = _display_value(setting, slider.value)
+	_refresh.append(func() -> void:
+		slider.set_value_no_signal(Settings.get(setting))
+		number.text = _display_value(setting, slider.value))
 	slider.value_changed.connect(func(value: float) -> void:
 		number.text = _display_value(setting, value)
 		_put(setting, value)
@@ -270,34 +274,11 @@ static func _display_value(setting: String, value: float) -> String:
 			return "%d%%" % roundi(value * 100)
 
 
-static func _toggle_texture(on: bool) -> Texture2D:
-	return CozyTheme.svg('<svg xmlns="http://www.w3.org/2000/svg" width="94" height="36"><rect width="94" height="36" rx="18" fill="#%s"/><circle cx="%d" cy="18" r="14" fill="#f7ebd3"/></svg>'
-		% ["445c32" if on else "796250", 76 if on else 18])
-
-
 func _add_switch(page: Control, text: String, setting: String) -> void:
 	var switch := CheckButton.new()
-	switch.text = text
-	switch.button_pressed = Settings.get(setting)
-	switch.add_theme_font_size_override("font_size", 22)
-	switch.custom_minimum_size.y = 40
-	switch.add_theme_icon_override("checked", _toggle_texture(true))
-	switch.add_theme_icon_override("unchecked", _toggle_texture(false))
-	var state := Label.new()
-	state.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	state.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	state.grow_vertical = Control.GROW_DIRECTION_BOTH
-	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	state.add_theme_color_override("font_color", CozyTheme.PAPER)
-	switch.add_child(state)
-	var show_state := func(on: bool) -> void:
-		state.text = "On" if on else "Off"
-		state.offset_left = -94 if on else -62
-		state.offset_right = state.offset_left + 54
-	show_state.call(switch.button_pressed)
-	switch.toggled.connect(func(on: bool) -> void:
-		show_state.call(on)
-		_put(setting, on))
+	CozyTheme.style_switch(switch, text)
+	_refresh.append(func() -> void: switch.button_pressed = Settings.get(setting))
+	switch.pressed.connect(func() -> void: _put(setting, switch.button_pressed))
 	page.add_child(switch)
 
 
@@ -310,7 +291,9 @@ func _add_choice(page: Control, text: String, setting: String, choices: Dictiona
 		var button := CozyTheme.tab(choice, _put.bind(setting, choices[choice]))
 		button.button_group = group
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.button_pressed = is_equal_approx(Settings.get(setting), choices[choice])
+		_refresh.append(func() -> void:
+			if is_equal_approx(Settings.get(setting), choices[choice]):
+				button.button_pressed = true)
 		row.add_child(button)
 	page.add_child(row)
 

@@ -23,7 +23,11 @@ var _tabs: Array[Button] = []
 var _count := CozyTheme.note()
 var _grid := GridContainer.new()
 var _scroll := ScrollContainer.new()
+var _search := LineEdit.new()
+var _illustration := TextureRect.new()
 var _empty := CozyTheme.note()
+var _preview: Control
+var _browse := CozyTheme.button("Browse common plants", _turn_to.bind(2))
 var _name := CozyTheme.heading("", 28)
 var _kind := CozyTheme.note()
 var _facts := Label.new()
@@ -61,24 +65,38 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("v_separation", 8)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_scroll.custom_minimum_size = Vector2(COLUMNS * (TILE.x + 8.0) + 14.0, LIST_HEIGHT)
+	_scroll.custom_minimum_size = Vector2(COLUMNS * (TILE.x + 8.0) + 14.0, LIST_HEIGHT - 60.0)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_child(_empty)
+	_illustration.texture = CozyTheme.art(CozyTheme.Art.ROBIN, 220)
+	_illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_illustration.custom_minimum_size.y = LIST_HEIGHT - 60.0
+	list.add_child(_illustration)
 	list.add_child(_grid)
 	_scroll.add_child(list)
-	pages.add_child(_scroll)
+	var catalogue := VBoxContainer.new()
+	pages.add_child(catalogue)
+	_search.clear_button_enabled = true
+	_search.accessibility_name = "Filter plants on this page"
+	_search.text_changed.connect(func(_text: String) -> void: _refresh_list(false))
+	_search.text_submitted.connect(func(_text: String) -> void:
+		if _grid.get_child_count():
+			_grid.get_child(0).grab_focus())
+	catalogue.add_child(_search)
+	catalogue.add_child(_scroll)
 
 	var side := VBoxContainer.new()
 	side.custom_minimum_size.x = PREVIEW.x
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 6)
 	pages.add_child(side)
+	side.add_child(_empty)
+	side.add_child(_browse)
 	side.add_child(_name)
 	side.add_child(_kind)
-	var preview := _make_preview()
-	preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	side.add_child(preview)
+	_preview = _make_preview()
+	_preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	side.add_child(_preview)
 	_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_facts.add_theme_font_size_override("font_size", 18)
 	_facts.custom_minimum_size.y = FACTS_HEIGHT
@@ -98,7 +116,8 @@ func _ready() -> void:
 	visible = false
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
 		if visible and patch.has("market"):
-			_show_details())
+			var focused := get_viewport().gui_get_focus_owner()
+			_refresh_list(focused != null and (_grid.is_ancestor_of(focused) or focused == _browse or focused == _plant)))
 
 
 func open(species: Species) -> void:
@@ -117,12 +136,20 @@ func close() -> void:
 
 
 func _process(delta: float) -> void:
-	if visible and not Settings.less_motion:
+	if visible and _preview.visible and not Settings.less_motion:
 		_model.rotate_y(TURN_SPEED * delta)
 
 
 func _turn_to(page: int) -> void:
 	_page = page
+	_search.text = ""
+	_search.placeholder_text = "Search %s" % PAGES[page].to_lower()
+	_refresh_list(true)
+
+
+func _refresh_list(move_focus: bool) -> void:
+	var page := _page
+	var query := _search.text.strip_edges()
 	var market := Session.garden.market
 	_count.text = "%d of %d kinds grown" % [market.kinds_grown(), Species.all().size()]
 	for i in _tabs.size():
@@ -132,11 +159,20 @@ func _turn_to(page: int) -> void:
 		old.queue_free()
 	var shown: Array[Species] = []
 	for species in Species.all():
-		if _belongs(species, page):
+		if _belongs(species, page) and (query.is_empty() or species.title.containsn(query)):
 			shown.append(species)
 	_empty.visible = shown.is_empty()
-	_empty.text = "No seeds left. The seed seller at the market has more." if page == 0 else "Nothing to plant until spring."
-	var few := page == 0 and shown.size() <= 4
+	_browse.visible = shown.is_empty() and query.is_empty()
+	_illustration.visible = shown.is_empty()
+	for detail: Control in [_name, _kind, _preview, _facts, _record, _plant]:
+		detail.visible = not shown.is_empty()
+	if not query.is_empty():
+		_empty.text = "No matches on this page. Clear the search or try another tab."
+	elif page == 0:
+		_empty.text = "Your seed box is empty. Visit the seed stall at the market to stock up."
+	else:
+		_empty.text = "Nothing suits the season here just now. Browse the journal to plan ahead."
+	var few := page == 0 and market.seeds.size() <= 4
 	_grid.columns = 2 if few else COLUMNS
 	_scroll.custom_minimum_size.x = 400 if few else COLUMNS * (TILE.x + 8.0) + 14.0
 	for species in shown:
@@ -151,7 +187,10 @@ func _turn_to(page: int) -> void:
 		_grid.add_child(tile)
 	if not _species in shown and not shown.is_empty():
 		_species = shown[0]
-	_show_details()
+	if not shown.is_empty():
+		_show_details()
+	if not move_focus:
+		return
 	_scroll.scroll_vertical = 0
 	if shown.is_empty():
 		_tabs[page].grab_focus()
@@ -195,7 +234,7 @@ func _make_tile(species: Species) -> Button:
 	tile.text = Species.capitalized(species.title)
 	if not market.is_unlocked(species) and seeds == 0:
 		for state: String in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
-			tile.add_theme_color_override(state, Color(1.0, 1.0, 1.0, 0.35))
+			tile.add_theme_color_override(state, Color(1.0, 1.0, 1.0, 0.6))
 		var lock := TextureRect.new()
 		lock.texture = ToolIcons.lock()
 		_put_in_corner(tile, lock)

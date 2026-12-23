@@ -96,7 +96,7 @@ func _make_friends() -> Control:
 
 
 func _add_switch(text: String, setting: String, switch: CheckButton) -> void:
-	switch.text = text
+	CozyTheme.style_switch(switch, text)
 	switch.button_pressed = Settings.get(setting)
 	switch.toggled.connect(func(on: bool) -> void:
 		Settings.set(setting, on)
