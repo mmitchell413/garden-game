@@ -31,9 +31,16 @@ void fragment() {
 			vec3 center = vec3(cos(a) * sin(tilt), cos(tilt), sin(a) * sin(tilt));
 			nearest = min(nearest, distance(cap, center) / (0.104 + 0.038 * sin(3.4 * float(i))));
 		}
-		float blur = 0.07 + min(fwidth(nearest), 0.5);
-		base = mix(vec3(0.99, 0.79, 0.5), base, smoothstep(0.92 - blur, 0.92 + blur, nearest + 0.09 * wash));
-		base *= 1.0 + 0.095 * wash + 0.028 * grain;
+		float blur = 0.038 + min(fwidth(nearest) * 0.74, 0.48);
+		float spot = nearest + 0.13 * wash + 0.076 * grain;
+		float lip = smoothstep(0.63, 1.05, spot);
+		vec3 cream = mix(vec3(1.0, 0.916, 0.716), vec3(0.83, 0.53, 0.29), lip);
+		float edge = 1.0 - smoothstep(0.527, 0.61, local.y + grain * 0.021 + wash * 0.04);
+		base = mix(base, vec3(0.98, 0.68, 0.32), 0.64 * edge);
+		float flecks = smoothstep(0.72, 0.9, volume_noise(local * 43.0));
+		base += vec3(0.155, 0.118, 0.054) * flecks * detail;
+		base = mix(cream, base, smoothstep(0.94 - blur, 0.94 + blur, spot));
+		base *= 1.0 + 0.16 * (volume_noise(local * 8.0) - 0.5) + 0.072 * grain;
 	} else if (UV.x > 2.5) {
 		float x = (UV.x - 3.5) * 2.0;
 		float along = UV.y;

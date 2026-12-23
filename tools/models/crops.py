@@ -45,24 +45,27 @@ def lettuce_blade():
             # over both shoulders without the sharp corners of a rectangular grid.
             # Broad folds run up from the stalk. Smaller scallops bunch up
             # along the free margin, with the valleys curling back down.
-            wave = 14*v+.86*sin(7*v+1.3)+.41*t
-            frill = 42*v+1.14*sin(11*v+.4)+.31*cos(21*v)+.4*sin(wave)
+            wave = 11*v+.72*sin(7*v+1.3)+.41*t
+            frill = 39*v+1.14*sin(11*v+.4)+.31*cos(21*v)+.4*sin(wave)
             # Bunch the little ruffles more densely on the crest of each fold.
-            frill += .45*sin(frill+.8)
+            frill += .28*sin(frill+.8)
             fold = .042*sin(wave) + .021*cos(9*v+1.2)
-            r = .46 + fold*t*t + (.029*sin(frill)+.006*cos(2*frill))*t**4
+            r = .46 + fold*t*t + (.032*sin(frill)+.005*cos(2*frill))*t**4
+            # Uneven broad lobes carry a finer curled fringe.
+            r += .037*cos(6*v+.4)*t*t - .021*abs(v)*t
             x = t*(.54+r*cos(a))
             side = .052*v*(1-t) + t*(r+.045)*sin(a)
-            lip = .031*cos(frill+.25)+.012*sin(27*v)
-            lift = .61*side*side + .034*(1-abs(v))*t
+            lip = .024*cos(frill+.25)+.012*sin(27*v)
+            lift = .78*side*side + .034*(1-abs(v))*t
             lift += .052*side*sin(6*t) + .041*cos(wave+.55*t)*t**2.5
             # Curl the free edge back across the folds. Taper ridges at the root.
-            lift += .009*sin(frill+.9)*t**3 + (lip-.081)*t**6
+            lift += .009*sin(frill+.9)*t**3 + (lip-.053)*t**6
             lift += .043*cos(8*v+.7)*sin(t*pi*.85)*t
-            x -= .015*t**7*(.5+.5*cos(frill-.6))
-            shade = .55+.225*x+.142*t**3+.041*cos(wave)*t
+            x -= .026*t**7*(.5+.5*cos(frill-.6))
+            shade = .59+.19*x+.147*t**3+.056*cos(wave)*t
             m.point((x,lift,side),paint("fffabb" if v==0 else "f1ffef",shade))
-            veins.append((t,.5+.5*v))
+            # The second UV band identifies the fan projection to the shader.
+            veins.append((2+t,.5+.5*v))
             if j and col:
                 i = len(m.points)-1
                 m.faces.extend([(i-columns-1,i-columns,i-1),(i-1,i-columns,i)])

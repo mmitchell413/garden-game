@@ -67,6 +67,8 @@ var paths: Array[PackedVector2Array] = []
 ## Height of the sea, or far below the land where there is none.
 var sea := -INF
 
+var orchard: Array[Transform3D] = []
+var orchard_tints: Array[Color] = []
 var heights := PackedFloat32Array()
 ## Distance fields for the shaders: R path, G garden lawn, B pond. A is the height.
 var field: Image
@@ -129,6 +131,34 @@ func _init(from_land: Dictionary) -> void:
 		for x in width:
 			heights[z * width + x] = _raw_height(Vector2(x - HALF, z - HALF))
 	_build_field()
+	if land["home"] in ["stone", "farmhouse"]:
+		_plant_orchards()
+
+
+func _plant_orchards() -> void:
+	# Follow the outer slope in short drifts. Leave gaps onto the skyline
+	# and keep the wind pump and village clear.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 638
+	for i in 24:
+		var angle := TAU * i / 24.0 + rng.randf_range(-0.06, 0.06)
+		var offset := rng.randf_range(54.0, 61.0)
+		var tilt := rng.randf_range(-0.92, 0.92)
+		for j in range(-2, 3):
+			var a := angle + j * 0.034
+			var at := Vector2(sin(a), -cos(a)) * (offset + tilt * j + rng.randf_range(-0.8, 0.8))
+			if not is_dry(at) or rng.randf() < 0.21:
+				continue
+			var size := rng.randf_range(0.65, 1.52) * (1.0 - 0.13 * absf(j))
+			var basis := Basis(Vector3.UP, -a + rng.randf_range(-0.6, 0.6))
+			# Squat, spreading crowns alternate with younger upright trees.
+			# Keep the layout seed independent of the silhouette and pigment.
+			var spread := 1.0 + 0.17 * sin(at.x * 1.7 + at.y)
+			var shape := Vector3(spread, 1.0 / sqrt(spread), spread)
+			orchard.append(Transform3D(basis.scaled_local(shape * size), on_ground(at)))
+			var warmth := 0.5 + 0.5 * sin(angle * 13.0 + 0.81 * j)
+			var leaves := Color("c2e0dc").lerp(Color("fff0ba"), warmth)
+			orchard_tints.append(leaves.darkened(rng.randf_range(0.0, 0.105)))
 
 
 static func point_of(pair: Array) -> Vector2:

@@ -27,6 +27,7 @@ func build(map: MapData, field: Texture2D) -> void:
 	hills.position.y = -0.12
 	ground_material = _make_material(GROUND_SHADER, field)
 	ground_material.set_shader_parameter("contacts", _contacts(map))
+	ground_material.set_shader_parameter("pastures", map.land["home"] in ["stone", "farmhouse"])
 	var barrow: Array = map.land.barrow
 	var along := Vector2.RIGHT.rotated(-float(barrow[2]))
 	ground_material.set_shader_parameter("barrow", Vector4(barrow[0], barrow[1], along.x, along.y))
@@ -95,6 +96,11 @@ func _contacts(map: MapData) -> ImageTexture:
 			if key == "trees":
 				# Green stores the wider crown footprint for grass and ground.
 				spots.append([MapData.point_of(item), float(item[2]) * 0.78, true])
+	for pose in map.orchard:
+		var foot := Vector2(pose.origin.x, pose.origin.z)
+		var radius := pose.basis.x.length()
+		spots.append([foot, 0.61 * radius])
+		spots.append([foot, 1.51 * radius, true])
 	for spot: Array in spots:
 		var center: Vector2 = (spot[0] + Vector2.ONE * MapData.HALF) * SCALE
 		var radius: float = spot[1] * SCALE

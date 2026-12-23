@@ -13,7 +13,9 @@ for x in [-.36,.36]:
 for y,w,h,d,c in [(.316,1.09,.115,.47,TEAL),(.405,.90,.09,.38,DARK),
                    (.587,.96,.293,.405,'dc9237'),(.758,.99,.058,.425,OAK),
                    (.948,.96,.328,.405,'f6be56'),(1.122,1.04,.075,.45,CREAM)]:
+    slat = len(m.points)
     m.block(0,y,w,h,-d,d,c,.023,closed=True)
+    m.mark("board",slat,y*.77)
 for x in [-.42,.42]:
     for y in [.49,.68,.84,1.05]:
         oval(m,(x,y,.409),(.019,.019,.012),BRASS,8)
@@ -32,6 +34,7 @@ collar(m,(0,.775,.624),.054,.046,HONEY)
 collar(m,(0,.933,.538),.025,.12,OAK)
 collar(m,(0,.998,.538),.033,.185,TEAL,X)
 # Overlapping courses of scalloped roof boards.
+shingles = len(m.points)
 for i in range(4):
     w = 1.18-.247*i
     z = .525-.093*i
@@ -49,14 +52,16 @@ for i in range(4):
                 (x+.45*half,y-drop+.003),(x+.86*half,y-.049),(x+half,y-.018),
                 (x+.91*half,y+.051),(x-.89*half,y+.051)],
                z-.054,z+.025,('468775','37766b','40816e')[(i+j)%3],.009,closed=True,tilt=.27)
+m.mark("shingle",shingles)
 collar(m,(0,1.536,0),.113,.092,BRASS)
-oval(m,(0,1.633,0),(.083,.092,.083),HONEY)
+m.profile((0,1.58,0),[(0,.064,.7),(.049,.094,.9),(.093,.076,1.1),(.152,.018,1.12)],HONEY,12)
 # Carved bee on the lid
 for s in [-1,1]:
-    oval(m,(s*.084,1.25,.536),(.071,.047,.019),CREAM)
-oval(m,(0,1.205,.543),(.065,.087,.038),'fdb32d')
-for y in [1.182,1.23]:
-    oval(m,(0,y,.577),(.057,.013,.009),DARK)
+    sprig(m,s*.086,1.243,.56,.48*s,.079,.042,CREAM,.023)
+    sprig(m,s*.074,1.189,.56,-.42*s,.047,.029,'ffcf91',.021)
+    m.cord([(0,1.27,.576),(s*.02,1.299,.581),(s*.046,1.308,.578)],.006,DARK,5,Z)
+for y,w,c in [(1.155,.032,HONEY),(1.182,.052,DARK),(1.209,.059,'ffbd29'),(1.236,.056,DARK),(1.263,.041,'ffbd29')]:
+    sprig(m,0,y,.569,0,w,.021,c,.022)
 save(m,'beehive')
 
 m=Relief()

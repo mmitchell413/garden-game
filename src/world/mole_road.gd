@@ -7,7 +7,9 @@ const ROUND_DOOR := preload("res://assets/models/homes/stump/door.glb")
 const SIGN := preload("res://assets/models/market/garden_sign.glb")
 const MOSS := preload("res://assets/models/wildlife/moss.glb")
 const SORREL := preload("res://assets/models/wildlife/wood_sorrel.glb")
-const MOUND := Color("8aa257")
+const MOUND := preload("res://assets/models/scenery/mole_hill.glb")
+const ARCH := preload("res://assets/models/scenery/mole_arch.glb")
+const TURF := preload("res://shaders/turf.gdshader")
 const EARTH := Color("7a5a44")
 
 
@@ -16,17 +18,12 @@ func build(map: MapData, glass: Material) -> void:
 	position = map.on_ground(map.tunnel)
 	var toward := map.tunnel_stand - map.tunnel
 	rotation.y = atan2(toward.x, toward.y)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
-	Paint.part(self, Paint.ball(2.7), MOUND, Vector3(0.0, -0.3, -1.0), Vector3.ZERO, Vector3(1.15, 0.95, 1.0))
-	for i in 24:
-		var angle := rng.randf() * TAU
-		var height := rng.randf_range(0.05, 0.9)
-		var out := Vector3(cos(angle) * sqrt(1.0 - height * height), height, sin(angle) * sqrt(1.0 - height * height))
-		if out.z > 0.55 and height < 0.8:
-			continue
-		Paint.part(self, Paint.ball(rng.randf_range(0.25, 0.55)), Palette.MOSS.lerp(MOUND, rng.randf()).darkened(rng.randf() * 0.15),
-			Vector3(0.0, -0.3, -1.0) + out * Vector3(3.0, 2.5, 2.6), Vector3.ZERO, Vector3(1.0, 0.45, 1.0))
+	var bank := MeshInstance3D.new()
+	bank.mesh = GardenKit.mesh(MOUND)
+	var turf := ShaderMaterial.new()
+	turf.shader = TURF
+	bank.material_override = turf
+	add_child(bank)
 	for i in 9:
 		var angle := i * TAU / 9.0
 		var y := 0.71 + 0.19 * sin(i * 2.4)
@@ -39,10 +36,7 @@ func build(map: MapData, glass: Material) -> void:
 			Vector3(side * 1.86, 0.06, 1.23), Vector3(12, side * 27, -side * 11), Vector3.ONE * 1.52)
 	# A ring of stones around the door.
 	Paint.part(self, Paint.tube(1.42, 1.42, 0.5, 26), EARTH, Vector3(0.0, 1.05, 1.15), Vector3(90.0, 0.0, 0.0))
-	for i in 15:
-		var angle := lerpf(-0.45, PI + 0.45, i / 14.0)
-		Paint.part(self, Paint.rounded(Vector3(0.5, 0.42, 0.6), 0.45), Palette.FIELD_STONE.darkened(rng.randf() * 0.18),
-			Vector3(cos(angle) * 1.4, 1.05 + sin(angle) * 1.4, 1.25), Vector3(0.0, 0.0, rad_to_deg(angle) + 90.0))
+	GardenKit.part(self, ARCH, GardenKit.Finish.MASONRY, Color.WHITE)
 	# The round cottage door is authored relative to its house. Place the
 	# planks just beyond the turf, with glass behind the raised crossbars.
 	var scale_factor := 1.15
@@ -52,7 +46,6 @@ func build(map: MapData, glass: Material) -> void:
 		Vector3.ZERO, Vector3.ONE * scale_factor)
 	Props.glow(self, glass, Paint.tube(0.303, 0.303, 0.025, 32),
 		center + Vector3(0.0, 0.45, 0.09) * scale_factor, Vector3(90.0, 0.0, 0.0))
-	Paint.part(self, Paint.rounded(Vector3(2.4, 0.22, 1.0), 0.3), Palette.FIELD_STONE, Vector3(0.0, 0.0, 1.8))
 	_add_sign()
 	Props.add_box(self, Vector3(4.6, 4.0, 4.0), Vector3(0.0, 1.6, -0.6))
 

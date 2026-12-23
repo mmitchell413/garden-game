@@ -45,6 +45,9 @@ varying float margin_light;
 void fragment() {
 	garden_position = world_position;
 	leaf_light = COLOR.a;
+	// Fans store angle across the blade, while other leaves store width.
+	bool fan = UV2.x > 1.5;
+	vec2 blade_uv = UV2 - vec2(fan ? 2.0 : 0.0, 0.0);
 	margin_light = 0.0;
 	if (is_thinned(world_position, FRAGCOORD.xy)) {
 		discard;
@@ -74,22 +77,26 @@ void fragment() {
 		// Follow the unbent plant so washes stay put during gusts.
 		float wash = value_noise(place * vec2(7.0, 11.0)) - 0.5;
 		color *= 1.0 + wash * 0.052;
-		if (UV2.x > 0.0) {
+		if (blade_uv.x > 0.0) {
 			// Each side vein curves towards the tip. Let small marks merge
 			// into the wash before they become thinner than a pixel.
-			float across = abs(2.0 * UV2.y - 1.0);
-			float rib = UV2.x * 5.2 - across * (0.73 + 0.41 * across) + wash * 0.16;
+			float across = abs(2.0 * blade_uv.y - 1.0);
+			float rib = blade_uv.x * 4.65 - across * (0.88 + 0.31 * across) + wash * 0.22;
+			if (fan) {
+				// Veins fork toward the scallops, crossing the concentric mesh rows.
+				rib = blade_uv.x * (4.7 - 2.3 * across) - 2.15 * across + 0.24 * wash;
+			}
 			float fine = 1.0 - smoothstep(0.055, 0.31, fwidth(rib));
 			float branch = 1.0 - smoothstep(0.0, 0.09, abs(fract(rib + 0.5) - 0.5));
 			float stem = 1.0 - smoothstep(0.01, 0.1, across);
 			// The tip continues the lit margin across the end of broad leaves.
-			float margin = max(across, UV2.x);
+			float margin = max(across, blade_uv.x);
 			margin_light = smoothstep(0.83, 1.0, margin);
 			float rim = smoothstep(0.938, 0.995, margin) * (1.0 - smoothstep(0.06, 0.24, fwidth(margin)));
 			float fold = smoothstep(0.09, 0.61, across) * (1.0 - smoothstep(0.64, 0.98, across));
-			color *= mix(vec3(0.65, 0.74, 0.74), vec3(1.055, 1.02, 0.95), UV2.x);
-			color *= 1.0 + fold * (wash * 0.095 + 0.037 * sin(rib * 6.283));
-			color += vec3(0.131, 0.127, 0.055) * (rim * 1.05 + fine * (0.44 * stem + 0.21 * branch * (1.0 - across)));
+			color *= mix(vec3(0.65, 0.74, 0.74), vec3(1.055, 1.02, 0.95), blade_uv.x);
+			color *= 1.0 + fold * (wash * 0.095 + 0.029 * sin(rib * 6.283));
+			color += vec3(0.131, 0.127, 0.055) * (rim * 1.05 + fine * (0.52 * stem + 0.34 * branch * (1.0 - across * across)));
 		}
 	}
 	// Hail leaves small brown nicks, and frost a pale blue edge.
@@ -99,15 +106,15 @@ void fragment() {
 	float chill = max(frosted * 0.75, frost_cover * outdoors * 0.26) * (0.35 + 0.65 * value_noise(place * 18.0));
 	color = mix(color, FROST, chill * COLOR.a);
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	if (outdoors > 0.0 && COLOR.a > 0.5 && UV2.x > 0.0) {
-		float edge = max(abs(2.0 * UV2.y - 1.0), UV2.x);
+	if (outdoors > 0.0 && COLOR.a > 0.5 && blade_uv.x > 0.0) {
+		float edge = max(abs(2.0 * blade_uv.y - 1.0), blade_uv.x);
 		float ice = smoothstep(0.82, 1.0, edge + 0.22 * (speckle - 0.5)) * (0.47 + 0.46 * value_noise(place * 67.0));
 		color = mix(color, FROST, ice * frost_cover * 0.87);
 		float damp = max(max(morning_dew, wet_ground), wetness) * (1.0 - frost_cover);
 		if (damp > 0.0 && length(VERTEX) < 4.0) {
 			// Anchor beads to the curved leaf. A dark foot, a cool lower
 			// crescent and a tiny warm reflection give each bead volume.
-			vec2 tile = UV2 * vec2(6.0, 3.0);
+			vec2 tile = blade_uv * vec2(6.0, 3.0);
 			float seed = hash21(floor(tile) + floor(MODEL_MATRIX[3].xz * 9.0));
 			vec2 q = fract(tile) - 0.5 - (vec2(fract(seed * 31.0), fract(seed * 47.0)) - 0.5) * 0.53;
 			// Convert the offset from leaf coordinates into lengths along

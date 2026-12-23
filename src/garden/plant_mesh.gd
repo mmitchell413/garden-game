@@ -170,7 +170,7 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 	if rounded:
 		# Reserve the tightest sections for the rolled edges and the rib.
 		edges = [-1.0, -0.955, -0.83, -0.61, -0.32, -0.085, 0.0, 0.085, 0.32, 0.61, 0.83, 0.955, 1.0]
-	var divisions := 2 if broad else 1
+	var divisions := 3 if rounded else 2 if broad else 1
 	var steps := (widths.size() - 1) * divisions
 	var first := _vertices.size()
 	var at := base
@@ -192,7 +192,15 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 			normal = -normal
 		var k := i / divisions
 		var span := widths[k]
-		if broad and i > 0 and i < steps:
+		if rounded:
+			# Interpolate through each lobe before rounding the terminal fan.
+			var f := float(i % divisions) / divisions
+			var last := widths.size() - 1
+			var next := widths[mini(k + 1, last)]
+			var left := span + (next - widths[maxi(k - 1, 0)]) / 6.0
+			var right := next - (widths[mini(k + 2, last)] - span) / 6.0
+			span = bezier_interpolate(span, left, right, next, f)
+		elif broad and i > 0 and i < steps:
 			# Round the lobes but retain the notches between them.
 			if i % 2:
 				var shoulders := widths[maxi(k-1, 0)] + widths[mini(k+2, widths.size()-1)]
@@ -201,7 +209,7 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 				span = widths[k] * 0.81 + (widths[k-1] + widths[k+1]) * 0.095
 		if rounded and along > 0.66:
 			var tip := (along - 0.66) / 0.34
-			span = sqrt(maxf(0.0, 1.0 - tip * tip)) * 0.98 + 0.02
+			span = lerpf(span, sqrt(maxf(0.0, 1.0 - tip * tip)) * 0.99 + 0.01, smoothstep(0.0, 0.21, tip))
 		var half := width * span / 2.0
 		# Stagger the two sides of a broad leaf without disturbing the midrib.
 		var envelope := sin(along * PI) if broad else 0.0
@@ -231,9 +239,9 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 			if rounded:
 				var margin := absf(edge)
 				var fluting := sin(phase + 1.25) * edge * envelope
-				offset *= 1.0 + 0.086 * fluting * margin
-				sweep += half * envelope * (0.098 * fluting - 0.12 * margin * margin)
-				lift += half * (0.085 * fluting - 0.071 * pow(margin, 8) * along)
+				offset *= 1.0 + 0.052 * fluting * margin
+				sweep += half * envelope * (0.06 * fluting - 0.085 * margin * margin)
+				lift += half * (0.055 * fluting - 0.047 * pow(margin, 8) * along)
 				lift += half * 0.041 * (1.0 - smoothstep(0.0, 0.18, margin)) * (1.0 - along)
 			_vertices.append(at + direction * sweep + side * offset + normal * lift)
 			_normals.append((normal - side * slope).normalized())

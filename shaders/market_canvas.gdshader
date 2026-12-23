@@ -38,9 +38,21 @@ void fragment() {
 
 	// Short dashes run round the inside of the hem. Fade before they alias.
 	float arc = atan(max(0.001, UV.y), 0.97 * (2.0 * UV.x - 1.0));
-	float stitch = smoothstep(-0.24, 0.36, sin(arc * 36.0 + grain)) * smoothstep(0.01, 0.12, UV.y);
-	stitch *= (1.0 - smoothstep(0.005, 0.019, abs(border - 0.18))) * detail;
-	base = mix(base, vec3(1.0, 0.83, 0.52), 0.62 * stitch);
+	// A row of embroidered daisies across the hanging scallops.
+	vec2 q = vec2((UV.x - 0.5) * 2.55, UV.y - 0.29);
+	float theta = atan(q.y, q.x + 0.00001);
+	float r = length(q);
+	float aa = clamp(fwidth(r) * 0.62, 0.004, 0.09);
+	float petal = r - 0.218 - 0.064 * cos(6.0 * theta);
+	float motif = 1.0 - smoothstep(-aa, aa, petal);
+	float pollen = 1.0 - smoothstep(0.075 - aa, 0.075 + aa, r);
+	vec3 thread = mix(vec3(1.0, 0.898, 0.667), vec3(0.73, 0.324, 0.13), smoothstep(0.53, 0.76, min(COLOR.r, COLOR.g)));
+	base = mix(base, mix(thread, vec3(1.0, 0.646, 0.15), pollen), motif * 0.89);
+	float weave = sin(420.0 * cloth.x) * sin(407.0 * cloth.y);
+	base *= 1.0 + 0.055 * weave * detail + 0.041 * grain;
+	float stitch = smoothstep(-0.26, 0.22, sin(arc * 32.0 + grain)) * smoothstep(0.01, 0.12, UV.y)
+		* (1.0 - smoothstep(0.012, 0.044, abs(border - 0.206))) * (1.0 - smoothstep(0.04, 0.14, fwidth(border)));
+	base = mix(base, vec3(1.0, 0.83, 0.52), 0.84 * stitch);
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 		base *= vec3(0.78, 0.72, 0.76);

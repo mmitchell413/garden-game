@@ -41,22 +41,31 @@ save(m,'nectar')
 
 m=Relief()
 m.profile(O,[(-.15,.13,.7),(.12,.15,1),(.82,.093,1),(.9,.14,1)],OAK,10)
+m.mark("upright",scale=.33)
 for y,r,h,c in [(.14,.168,.11,TEAL),(.78,.119,.07,BRASS),(.87,.18,.1,TEAL)]:
     collar(m,(0,y,0),r,h,c)
 m.block(0,.939,1.04,.122,-.38,.38,OAK,closed=True)
+# Build each wall panel once. The chamfer and dark recessed slots
+# on either face sit clear of the paint instead of overlapping boards.
+for j in range(5):
+    x=(j-2)*.147
+    panel = len(m.points)
+    m.block(x,1.303,.146,.632,-.312,.312,'d28b4d' if j%2 else 'e6a661',.018,closed=True)
+    m.mark("upright",panel,.13+.167*j)
+for x in [-.37,.37]:
+    m.block(x,1.3,.073,.69,-.349,.354,TEAL,closed=True)
 for s in [-1,1]:
-    for j in range(5):
-        x=(j-2)*.147
-        m.block(x,1.303,.148,.632,-.312,.312,'d28b4d' if j%2 else 'e6a661',closed=True)
-        if j in [1,2,3]:
-            oval(m,(x,1.33,.31),(.032,.18,.012),'593636')
-    for x in [-.37,.37]:
-        m.block(x,1.3,.073,.69,-.349,.354,TEAL,closed=True)
+    for x in [-.147,0,.147]:
+        for w,h,z,c in [(.041,.201,.321,'a46135'),(.029,.18,.327,'4d3031')]:
+            m.slab([(x+w*cos(a*tau/16),1.33+h*sin(a*tau/16)) for a in range(16)],
+                   .309,z,c,.003)
     for x in [-.33,0,.33]:
         flower(m,x,1.02,.385,.1,CREAM if x else 'f58873')
     m.plane(O,(-1,0,0),Y)
 m.plane()
+roof = len(m.points)
 m.profile(O,[(1.586,.504,.7),(1.63,.654,.9),(1.718,.619,1),(1.91,.253,1.1),(2.03,.083,1.1)],TEAL,12)
+m.mark("shingle",roof)
 collar(m,(0,1.646,0),.664,.038,BRASS, n=12)
 oval(m,(0,2.026,0),(.09,.09,.09),BRASS)
 # A little gilded butterfly perched on the ridge.

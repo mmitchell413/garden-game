@@ -10,6 +10,7 @@ void vertex() {
 }
 
 #include "model_light.gdshaderinc"
+#include "timber.gdshaderinc"
 
 // Painted festival faces follow the turned wood, including pumpkin grooves.
 float prize_mark(vec2 p, vec2 size) {
@@ -30,6 +31,29 @@ void fragment() {
 	float grain = value_noise(paper * 97.0);
 	float fade = 1.0 - smoothstep(0.007, 0.04, length(fwidth(paper)));
 	vec3 base = COLOR.rgb * (0.93 + 0.14 * wash + fade * (0.062 * (stroke - 0.5) + 0.052 * (grain - 0.5)));
+	// Map material only to authored surfaces, leaving nails and reliefs clean.
+	if (UV.x > 21.5 && UV.x < 23.5) {
+		vec2 board = UV.x > 22.5 ? local.xy : local.yx;
+		board.x += 0.39 * local.z;
+		base *= timber(board, UV.y);
+	} else if (UV.x > 24.5 && UV.x < 25.5) {
+		float furrow = volume_noise(local * vec3(41.0, 41.0, 5.0));
+		base *= 0.92 + 0.25 * furrow - 0.22 * smoothstep(0.65, 0.81, furrow);
+	} else if (UV.x > 25.5 && UV.x < 26.5) {
+		float chip = volume_noise(local * vec3(39.0, 29.0, 39.0));
+		base *= 0.89 + 0.17 * chip + 0.086 * smoothstep(0.58, 0.71, chip);
+	} else if (UV.x > 28.0) {
+		// Local coordinates on the sawn ends. Offset the heart and break a
+		// ring open at the edge with a short drying crack.
+		vec2 q = UV - vec2(30.0, 0.0);
+		float r = length(q) + 0.046 * (value_noise(q * 3.0) - 0.5);
+		float rings = sin(r * 32.0 + 0.53 * sin(q.y * 9.0));
+		float visible = 1.0 - smoothstep(0.045, 0.125, fwidth(r));
+		float crack = abs(q.y - 0.24 * q.x + 0.045 * sin(9.0 * q.x));
+		float split = smoothstep(0.29, 0.85, q.x) * (1.0 - smoothstep(0.012, 0.049, crack));
+		base *= 1.0 - visible * (0.24 * smoothstep(0.45, 0.98, rings) + 0.54 * split);
+		base *= 0.76 + 0.24 * smoothstep(0.09, 0.39, r);
+	}
 	if (UV.x > 15.5 && UV.x < 19.5 && local.z > 0.045) {
 		int prize = int(UV.x + 0.5) - 16;
 		vec2 layout_face = prize == 0 ? vec2(0.797, 0.085) : (prize == 1 ? vec2(0.819, 0.092)

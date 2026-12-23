@@ -23,6 +23,7 @@ func _ready() -> void:
 	_test_painted_materials()
 	_test_tools()
 	_test_woodland()
+	_test_environment_surfaces()
 	_test_meadow()
 	_test_cottage()
 	_test_regional_homes()
@@ -447,6 +448,66 @@ func _test_meadow() -> void:
 	for point in flower_uv:
 		regions[ceili(point.x / 2.0)] = true
 	_check(regions.has_all([0, 1, 2, 3]), "flower separates stem, petals, leaves and pollen")
+
+
+func _test_environment_surfaces() -> void:
+	# House regions span a full board or stone around the material number.
+	var finishes := {Home.FIELDSTONE: [48], Home.SLATE: [44], Home.WINDOW: [36, 40], Home.DOOR: [32]}
+	for scene: PackedScene in finishes:
+		var arrays := GardenKit.mesh(scene).surface_get_arrays(0)
+		var regions := {}
+		for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
+			regions[4 * roundi(uv.x / 4.0)] = true
+		_check(regions.has_all(finishes[scene]), scene.resource_path + " keeps architectural surface coordinates")
+	_check_surface_tags(MoleRoad.MOUND, [0, 1])
+	_check_surface_tags(preload("res://assets/models/structures/bench.glb"), [0, 22, 23])
+	_check_surface_tags(preload("res://assets/models/structures/beehive.glb"), [0, 22, 26])
+	for id in ["birdhouse", "bee_hotel", "sanctuary"]:
+		_check_surface_tags(load("res://assets/models/structures/%s.glb" % id), [0, 23, 26])
+	for place in Place.all():
+		var map := place.map()
+		_equal(map.orchard.size(), map.orchard_tints.size(), place.id + " colours each orchard tree")
+		_equal(not map.orchard.is_empty(), map.land.home in ["stone", "farmhouse"], place.id + " matches the pasture backdrop")
+		var grounded := true
+		for pose in map.orchard:
+			var p := Vector2(pose.origin.x, pose.origin.z)
+			if p.length() <= map.edge or not pose.origin.is_equal_approx(map.on_ground(p)):
+				grounded = false
+				break
+		_check(grounded, place.id + " plants orchard trees on the slope beyond the garden")
+	for scene in [Backdrop.HOLLOW, Backdrop.PRAIRIE, Backdrop.ORCHARD]:
+		var arrays := GardenKit.mesh(scene).surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		_equal(uv.size(), vertices.size(), scene.resource_path + " maps each landscape surface")
+		# Large horizon meshes must retain the upper indices after GLB import.
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var highest := -1
+		for index in indices:
+			highest = maxi(highest, index)
+		_equal(highest + 1, vertices.size(), scene.resource_path + " addresses its last vertex")
+		var grove := false
+		for point in uv:
+			if is_equal_approx(point.x, 0.25):
+				grove = true
+				break
+		_check(grove, scene.resource_path + " shades groves separately from pasture")
+	_check_surface_tags(Scenery.STEM, [0, 24])
+	for scene in Scenery.CAPS:
+		_check_surface_tags(scene, [20])
+	for kit: Dictionary in BoundaryKit.REGIONS.values():
+		_check_surface_tags(kit.rail, [22])
+	for stall: Dictionary in MarketGreen.STALLS.values():
+		_check_surface_tags(stall.stand, [0, 22, 23])
+
+
+func _check_surface_tags(scene: PackedScene, expected: Array) -> void:
+	var arrays := GardenKit.mesh(scene).surface_get_arrays(0)
+	var tags := {}
+	if arrays[Mesh.ARRAY_TEX_UV] != null:
+		for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
+			tags[roundi(uv.x)] = true
+	_check(tags.has_all(expected) and tags.size() == expected.size(), scene.resource_path + " keeps its material regions")
 
 
 func _test_woodland() -> void:

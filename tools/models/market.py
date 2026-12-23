@@ -51,7 +51,7 @@ def canopy(color):
             u = .5-.5*cos(pi*i/28)
             x = (stripe+u-3.5)*.47
             belly = sin(pi*u)**2
-            ripple = .008*sin(tau*u+stripe)*belly
+            ripple = .018*sin(tau*u+stripe)*belly
             # Slightly inset the ellipse ends to avoid a zero-width notch.
             lip = .041+drop*(sqrt(1-(.97*(2*u-1))**2)-sqrt(1-.97**2))
             line = [(2.59,-1.87,.73),(2.675,-1.87,.91),(2.717,-1.854,1.03),
@@ -64,7 +64,7 @@ def canopy(color):
                 t = j*pi/12
                 line.append((2.235+.088*cos(t),.8+.088*sin(t),1+.025*sin(2*t)))
             for v in (.38,.72,1):
-                z = .888+(.055*belly+ripple)*sin(1.69*v)+.006*sin(pi*v)
+                z = .888+(.081*belly+ripple)*sin(1.69*v)+.006*sin(pi*v)
                 line.append((2.235-v*(.077+lip),z,.97-.069*v))
             row = []
             for y,z,shade in line:
@@ -90,22 +90,36 @@ def plaque(m, y, width, height, back, depth, color, r):
 def joinery(wood, trim):
     m = Relief()
     m.block(0,.27,2.68,.56,-.38,.36,DARK,.043,closed=True)
+    start = len(m.points)
     for i in range(9):
         m.block((i-4)*.301,.286,.3,.56,.352,.426,(wood,HONEY,OAK)[i%3],.024)
+    m.mark("upright",start)
+    start = len(m.points)
     for y in (.061,.53):
         m.block(0,y,2.85,.095,.412,.469,wood,.024,closed=True)
+    m.mark("board",start)
     for side in (-1,1):
         x = side*1.39
         for z,h in ((.42,2.241),(-1.6,2.61)):
+            start = len(m.points)
             m.profile((x,0,z),[(-.08,.103,.57),(.18,.1,.83),(.28,.084,1),
                                 (h-.36,.069,1),(h-.19,.088,.87),(h,.083,1)],wood,12)
+            m.mark("upright",start)
             for y,r,c in ((.12,.12,DARK),(.245,.104,trim),(h-.23,.102,trim),(h-.16,.099,BRASS)):
                 m.profile((x,y,z),[(-.041,r*.87,.64),(-.029,r,1),(.028,r,1.1),(.04,r*.86,1)],c,12)
             m.cord([(x,h-.57,z),(x-side*.49,h-.1,z)],.052,OAK,8,Z)
+        # A pierced corner bracket above the counter, clear of the nameplate.
+        for h,w in ((1.69,.093),(1.735,.102),(1.79,.084)):
+            m.profile((x,h,.42),[(-.018,w*.91,.72),(.003,w,1.07),(.018,w*.91,.91)],trim,12)
+        m.cord([(x,1.88,.42),(x-side*.16,1.88,.42),(x-side*.23,1.98,.42),
+                (x-side*.23,2.15,.42)],.027,HONEY,8,Z,True)
+        m.plane()
+        sprig(m,x-side*.205,2.037,.46,0,.044,.044,BRASS,.018)
         m.cord([(x,2.208,.81),(x,2.277,-.42),(x,2.599,-1.77)],.051,DARK,10,X)
         m.cord([(x,1.84,.42),(x,2.285,-.38)],.047,OAK,8,X)
     for z,y in ((.755,2.24),(-1.59,2.59)):
         m.cord([(-1.59,y,z),(1.59,y,z)],.063,DARK,10,Y)
+    start = len(m.points)
     # Slatted rear and side panels, open above waist height.
     for i in range(4):
         m.block(0,.14+i*.18,2.78,.174,-1.65,-1.56,wood,.022,closed=True)
@@ -119,6 +133,7 @@ def joinery(wood, trim):
     for i in range(3):
         m.block(0,(i-1)*.329,2.95,.328,.546,.65,(wood,HONEY,wood)[i],.047,closed=True)
     m.plane()
+    m.mark("board",start)
     # Raised painted name plaque with an ochre pinstripe.
     for w,h,z,c in ((2.29,.456,.488,DARK),(2.245,.421,.506,BRASS),(2.192,.39,.53,trim)):
         plaque(m,.302,w,h,.419,z,c,.11)
@@ -130,9 +145,11 @@ def joinery(wood, trim):
 
 
 def box_tray(m,x,front,base,trim):
+    start = len(m.points)
     m.block(x,base+.035,.734,.063,front-.59,front,DARK,.02,closed=True)
     for i in range(2):
         m.block(x,base+.052+i*.084,.758,.077,front-.032,front+.018,HONEY,.017,closed=True)
+    m.mark("board",start)
     for side in (-1,1):
         a=x+side*.342
         m.block(a,base+.102,.057,.212,front-.59,front+.031,trim,.023,closed=True)

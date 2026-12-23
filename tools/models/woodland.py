@@ -185,16 +185,23 @@ def cypress():
     m.profile(O,[(y,r,.68+.32*y) for y,r in outline],"f2ffdf",16,deform=fluted)
     m.mark(.5,.31)
     for i in range(65):
-        t = i*2.4
-        y = .035+i*.013
+        t = i*2.4+rng.uniform(-.37,.37)
+        y = .035+i*.013+rng.uniform(-.011,.011)
         a,b = next((a,b) for a,b in zip(outline,outline[1:]) if a[0]<=y<=b[0])
         r = a[1]+(b[1]-a[1])*(y-a[0])/(b[0]-a[0])
         x = .012*sin(y*7)
-        lift = rng.uniform(.079,.14)*(1-.41*y)
-        m.sweep([(add((x,0,0),radial(t,r*.64,y-.036)),.22*r,.62),
-                 (add((x,0,0),radial(t,r*.99,y)),.265*r,.86),
-                 (add((x,0,0),radial(t+.04,r*.98,y+lift*.57)),.21*r,.94),
-                 (add((x,0,0),radial(t+.09,r*.94,y+lift)),.045*r,.99)],"f1ffdc",7,soften=True)
+        lift = rng.uniform(.072,.158)*(1-.41*y)
+        twist = rng.uniform(-.26,.26)
+        reach = rng.uniform(.84,1.05)
+        first = len(m.points)
+        m.sweep([(add((x,0,0),radial(t,r*.64,y-.036)),.22*r,.73),
+                 (add((x,0,0),radial(t,r*reach,y)),.28*r,.84),
+                 (add((x,0,0),radial(t+twist*.46,r*reach,y+lift*.59)),.23*r,.92),
+                 (add((x,0,0),radial(t+twist,r*reach*.91,y+lift)),.082*r,.98)],"f1ffdc",7,soften=True)
+        # Merge light across the sprays while retaining their curled tips.
+        for v in range(first,len(m.points)):
+            u,h,w = m.points[v]
+            m.facing[v] = unit(((u-x)/r, .16+(h-y)*.34/lift+.22*y,w/r))
         m.mark(.1+.78*y,.35)
     m.export("cypress")
 

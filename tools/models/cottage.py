@@ -24,6 +24,17 @@ class Relief(Model):
     def pos(self, x, y, z):
         return add(self.origin, mul(self.u, x), mul(self.v, y), mul(self.n, z))
 
+    def surface_uv(self, first, region, x, y, width, height):
+        """Map a whole part in its own plane, including the rounded edges."""
+        for i in range(first,len(self.points)):
+            p = add(self.points[i],mul(self.origin,-1))
+            u = sum(a*b for a,b in zip(p,self.u))
+            v = sum(a*b for a,b in zip(p,self.v))
+            # Store a stable per-board offset in the vertical coordinate.
+            # The shader unpacks it before mapping knots onto each plank.
+            seed = round((x+1.3)*17) if region in (32,36) else 0
+            self.regions[i] = (region+(u-x)/width,(v-y)/height+4*seed)
+
     def slab(self, outline, back, front, color, bevel=.02, closed=False, tilt=0, exposed=None):
         # A shaded skirt and softly rolled rim around the painted face.
         count = len(outline)
@@ -100,8 +111,10 @@ def masonry():
                 r = min(w*.54,.092+.034*sin(13*c+row))
                 shape = [(-w+r,-h),(w-r,-h),(w,-h+.09),(w,h-.085),
                          (w-r,h),(-w+r,h),(-w,h-.09),(-w,-h+.08)]
+                start = len(m.points)
                 m.mound([(c+i+rand(-.021,.021),b+k+rand(-.02,.02)) for i,k in shape],
                        -.002,(c,b),rand(.047,.079),rng.choice(stone),.92)
+                m.surface_uv(start,48,c,b,2*w,2*h)
                 x = right
 
     # Chimney courses, projecting cap, hollow clay flues and doorstep.
@@ -188,8 +201,10 @@ def roof():
                 tile = shingle(w,.69,x+row*1.37)
                 color = rng.choice(("68646a","73685f","625d61","827671","756e6b","766961"))
                 border = row == 0 or x == -4.19 or x+w >= 4.18
+                start = len(m.points)
                 m.slab([(x+i,y+j) for i,j in tile],.006,.119+.009*sin(x*8+row),color,.03,
                        tilt=.185,closed=border,exposed=None if border else (0,1,2,3,4))
+                m.surface_uv(start,44,x+w/2,y+.345,w,.69)
                 # Moss grows in connected islands and spills past the lower lip.
                 if sin(x*2.1+row*.55)+cos(row*1.32-x*.6)+rand(-.6,.6) > .37 or (row == 0 and sin(2*x) > -.42):
                     for k in range(rng.choice((1,1,2))):
@@ -249,7 +264,9 @@ def door():
         shape = [(x-.09,.15),(x+.09,.15)]
         for dx in (.09,0,-.09):
             shape.append((x+dx,1.57+(.66**2-(x+dx)**2)**.5))
+        start = len(m.points)
         m.slab(shape,.202,.239,rng.choice((sage,"738464","909875")),.006)
+        m.surface_uv(start,32,x,.15,.18,1)
     for y in (.46,1.21):
         m.slab([(-.68,y-.064),(-.35,y-.029),(-.284,y),(-.35,y+.029),(-.68,y+.064)],
                .236,.27,"493a37",.006)
@@ -268,26 +285,30 @@ def door():
 
 
 def flowers(m, y, z, width, count):
+    # Five cupped flowers fit the same budget as seven flat heads.
+    # Keep the colour stream stable for all the following house parts.
+    palette = []
     for j in range(count):
-        x = width*((j+.5)/count-.5)
-        h = y+rand(-.04,.047)
+        palette.append((rand(-.04,.047),rng.choice(("779944","93ae46","598248")),
+                        rng.choice(("779944","93ae46","598248")),
+                        rng.choice(("ef8582","fff3ca","f5ad36","e37a94"))))
+    for j in range(5):
+        lift,left,right,color = palette[j]
+        x = width*((j+.5)/5-.5)
+        h = y+lift+.034*sin(j*2.2)
         for s in (-1,1):
-            reach = .142+.03*sin(j*4+s)
-            outline = [(x,h-.158),(x+s*.109,h-.098),(x+s*reach,h+.048*cos(3*j+s)),
+            reach = .17+.028*sin(j*4+s)
+            outline = [(x,h-.18),(x+s*.12,h-.104),(x+s*reach,h+.048*cos(3*j+s)),
                        (x+s*.045,h-.015),(x,h-.084)]
-            if s < 0:
-                outline.reverse()
-            m.mound(outline,z+.027,(x+s*.056,h-.065),z+.136,rng.choice(("779944","93ae46","598248")))
-        color = rng.choice(("ef8582","fff3ca","f5ad36","e37a94"))
-        # Five scallops around a raised pollen centre.
+            m.mound(outline[::s],z+.027,(x+s*.064,h-.065),z+.136,left if s<0 else right)
         petals = []
-        for i in range(15):
-            a = tau*i/15 + j*2.4
-            r = (.065 if i%3 == 0 else .094) * (1+.084*sin(a*2+j))
+        for i in range(25):
+            a = tau*i/25 + j*2.4
+            r = (.056,.104,.113,.103,.055)[i%5]*(1+.076*sin(a*2+j))
             petals.append((x+r*cos(a),h+r*sin(a)))
-        m.mound(petals,z+.145,(x,h),z+.167,color,.94)
-        m.mound([(x+.036*cos(i*tau/5),h+.036*sin(i*tau/5)) for i in range(5)],
-                z+.166,(x,h),z+.185,"ffbb2b")
+        m.mound(petals,z+.156,(x,h),z+.134,color,1)
+        m.mound([(x+.034*cos(i*tau/7),h+.034*sin(i*tau/7)) for i in range(7)],
+                z+.15,(x,h),z+.177,"ffbb2b")
 
 
 def window():
@@ -297,45 +318,95 @@ def window():
     m.block(0,.11,.91,.066,.195,.253,oak,.012)
     for s in (-1,1):
         for j in range(3):
+            start = len(m.points)
             m.block(s*(.61+j*.128),-.018,.125,1.15-j*.055,.162,.254,
                     rng.choice((sage,"687e5e","879777")),.017,closed=True)
+            m.surface_uv(start,36,s*(.61+j*.128),-.018,.125,1)
         for y in (-.365,.31):
+            start = len(m.points)
             m.block(s*.74,y,.395,.088,.251,.293,"54654d",.016)
+            m.surface_uv(start,40,s*.74,y,.395,.088)
     m.block(0,-.567,1.47,.138,.064,.39,"e4c099",.042,closed=True)
+    start = len(m.points)
     m.block(0,-.708,1.17,.256,.182,.555,oak,.049,closed=True)
+    m.mark("board",start,.58)
     m.block(0,-.61,1.236,.091,.167,.585,"bf7744",.019,closed=True)
     flowers(m,-.443,.401,1.14,7)
     m.finish("window")
     glass = Relief()
     arch(glass,.445,-.532,.15,.212,"ffffff")
     glass.finish("pane")
+    flowerpot()
+
+
+def flowerpot():
     pot = Relief()
-    pot.profile(O,[(0,.215,.66),(.374,.296,1),(.402,.327,.83),(.49,.328,1.12),
-                   (.505,.264,.86),(.463,.25,.44)],"c7633f",12)
-    # Five slightly tilted blooms, each on its own pair of folded leaves.
-    # Vary their heights around the rim to leave room between heads.
+    # The foot rests on the ground. Spend the bottom cap on the turned lip.
+    pot.profile(O,[(0,.211,.72),(.371,.291,.92),(.391,.322,.78),(.484,.327,1.06),
+                   (.502,.298,1.12),(.452,.261,.59)],"c87852",12,caps=False)
+    pot.cap(list(range(len(pot.points)-12,len(pot.points))))
+    for index,(x,y,z) in enumerate(pot.points):
+        pot.regions[index] = (52, y)
+        if y < .38:
+            pot.normals[index] = unit((x,-.047,z))
+        elif y > .49:
+            pot.normals[index] = Y
+        elif y > .46:
+            pot.normals[index] = unit((x,.12,z))
+    # Each bloom has its own plane and a cupped ring of seven spoon petals.
     for j in range(5):
-        a = j*tau/5
-        tilt = .57+.24*cos(j*2.4)
-        h = .606+.054*sin(j*2.4)
-        pot.plane((.149*sin(a),h,.149*cos(a)),(cos(a),0,-sin(a)),
+        a = j*tau/5+.13*sin(j*3.7)
+        tilt = .95+.21*cos(j*2.4)
+        h = .684+.069*sin(j*2.4)
+        reach = .15+.047*cos(j*3.7)
+        pot.plane((reach*sin(a),h,reach*cos(a)),(cos(a),0,-sin(a)),
                   (-sin(tilt)*sin(a),cos(tilt),-sin(tilt)*cos(a)))
+        pot.sweep([((.062*sin(a),.436,.062*cos(a)),.009,.69),
+                   (pot.pos(0,0,.016),.005,1)],"789340",3,caps=False)
+        # Root both blades below the soil, arching over the rim. Keep their
+        # frames independent of the flower tilt so no leaf hangs in the air.
         for s in (-1,1):
-            reach = .174+.039*sin(4*j+s)
-            blade = [(0,-.184),(.13,-.117),(reach,-.01),(.087,-.022),(.022,-.091)]
-            pot.mound([(s*x,y) for x,y in blade[::s]],-.042,(s*.076,-.088),.028,
-                      "8ea841" if s==1 else "638641")
-        pot.sweep([((.065*sin(a),.45,.065*cos(a)),.016,.72),
-                   (pot.pos(0,0,.016),.01,1)],"74913c",3,caps=False)
-        radius = .109+.012*cos(j*4)
+            angle = a + .35*s
+            radial = (sin(angle),0,cos(angle))
+            across = (cos(angle),0,-sin(angle))
+            spread = .264+.059*sin(4*j+s)
+            height = .195+.052*cos(3*j+s)
+            green = "9daf4c" if s==1 else "77953e"
+            def blade(f,w):
+                y = .424+height*(2.07*f-1.27*f*f)+.029*w*w
+                p = add(mul(radial,.045+spread*f),mul(across,w*.098+.037*s*f*f),mul(Y,y))
+                v = pot.point(p,paint(green,.55+.39*f+.12*abs(w)))
+                pot.regions[v] = (54+f,w)
+                pot.normals[v] = unit(add(Y,mul(radial,1.89*f-1.12),mul(across,-w*.72)))
+                return v
+            mid = blade(.55,0)
+            edge = [blade(f,w) for f,w in [(0,0),(.38,-1.04),(.79,-1.08),
+                                            (1,0),(.81,1.04),(.39,1.08)]]
+            for i in range(len(edge)):
+                pot.faces.append((edge[i-1],edge[i],mid))
+        radius = .096+.013*cos(j*4)
+        center = pot.point(pot.pos(0,0,.013),paint("f6bc4b"))
+        pot.normals[center] = pot.n
+        pot.regions[center] = (57,0)
         rim = []
-        for i in range(30):
-            t = tau*i/30+j*2.4
-            r = radius*(.49,.91,1,.91,.49)[i%5]*(1+.067*sin(3*t+j))
-            rim.append((r*cos(t),r*sin(t)))
-        pot.mound(rim,.026,(0,0),.012,"ffedc7" if j%2==0 else "f6917b",.99)
-        pot.mound([(.032*cos(i*tau/8),.032*sin(i*tau/8)) for i in range(8)],
-                  .018,(0,0),.044,"ffb728")
+        for i in range(35):
+            petal = i//5
+            t = tau*i/35+j*2.4
+            r = radius*(.27,.95,1.12,1.1,.96)[i%5]*(1+.092*sin(4*petal+j))
+            tip = .013+r*(.27+.19*cos(petal*4+j))-.008*(i%5==2)
+            tint = "ffeeda" if j!=4 else "ff9d83"
+            v = pot.point(pot.pos(r*cos(t),r*sin(t),tip),paint(tint,(.67,.91,1.06,1,.87)[i%5]))
+            # Map each tip to the same curved outline, retaining its own length.
+            theta = tau*(i-2.5)/35
+            scale = (.27,.95,1.12,1.1,.96)[i%5]
+            pot.regions[v] = (57+scale*cos(theta),scale*sin(theta))
+            side = mul(pot.u,-sin(t))
+            pot.normals[v] = unit(add(pot.n,mul(side,(0,.54,.09,-.18,-.59)[i%5])))
+            rim.append(v)
+        for i in range(len(rim)):
+            pot.faces.append((rim[i-1],rim[i],center))
+        pot.mound([(.024*cos(i*tau/7),.024*sin(i*tau/7)) for i in range(7)],
+                  .022,(0,0),.039,"ffb728")
     pot.finish("pot")
 
 

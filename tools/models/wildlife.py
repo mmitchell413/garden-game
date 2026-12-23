@@ -1,6 +1,6 @@
 """Garden visitors and the little patches they forage in. Run with Python 3."""
 from math import cos, sin, tau
-from garden_kit import Model, OUT, X, Y, Z, O, add, mul
+from garden_kit import Model, OUT, X, Y, Z, O, add, mul, unit
 from market import oval as small_oval
 
 INK = "392733"
@@ -162,14 +162,14 @@ def blossom(m,center,radius,tint,count):
         a = j*tau/count
         direction = (cos(a),0,sin(a))
         rows = []
-        for t,w,shade in [(.12,.08,.73),(.44,.29,.9),(.77,.36,1),(.95,.26,1.08),(1,.072,1.06)]:
-            lift = .17*t*t+.08*t*sin(j*4.6)
+        for t,w,shade in [(.12,.08,.56),(.44,.26,.79),(.75,.345,1),(.92,.282,1.08),(1,.083,1.06)]:
+            lift = .3*t*t+.14*t*sin(j*4.6)+t*(.33*cos(a+center[1]*28)+.09*sin(3*a))
             p = add(center,mul(direction,t*radius),mul(Y,radius*lift))
             rows.append((p,w*radius,shade))
         def cup(p,angle,i,c):
             x,y,z = p
             v = y-rows[i][0][1]
-            return (x,y-.83*v+.096*radius*sin(angle)**2*rows[i][1]/(.36*radius),z),c
+            return (x,y-.83*v+.135*radius*sin(angle)**2*rows[i][1]/(.36*radius),z),mul(c,.91+.085*sin(angle)**2)
         m.sweep(rows,tint,8,Y,deform=cup)
     m.profile(center,[(h*radius,r*radius,k) for h,r,k in [
         (-.04,.22,.69),(.06,.31,.91),(.145,.25,1.04),(.183,.12,1.08)]],"f3b42f",10)
@@ -195,12 +195,15 @@ def border():
             size = .084*(1-.59*t*t)
             # Each corolla flares, then folds back around a shaded throat.
             rows = []
-            for d,r,k in [(0,.19,.54),(.53,.4,.83),(.83,.43,1),(1.06,.59,1.18),(.95,.4,.86),(.52,.16,.43)]:
+            for d,r,k in [(0,.19,.54),(.5,.42,.83),(.81,.46,1),(1.04,.61,1.26),(1.05,.48,1.09),(.64,.26,.35)]:
                 rows.append((add(root,mul((cos(a),.41+.83*t,sin(a)),d*size)),size*r,k))
             def bell(p,angle,k,c):
                 lip = size*(.093*cos(3*angle)-.17*cos(angle)) if k in (3,4) else 0
-                return add(p,mul((cos(a),.3,sin(a)),lip)),c
-            m.sweep(rows,("925595","b37fbb","795791")[j],7,Y,deform=bell)
+                return add(p,mul((cos(a),.3,sin(a)),lip)),mul(c,1+.092*cos(3*angle))
+            # The tube doubles back inside the flower. Keep its frame facing
+            # outward through the turn, so the lip rolls over without twisting.
+            axis = unit((cos(a),.41+.83*t,sin(a)))
+            m.sweep(rows,("925595","b37fbb","795791")[j],12,Y,deform=bell,fixed=axis)
     save(m,"border_spikes")
     m = Model()
     blossom(m,O,1,"ffffff",6)

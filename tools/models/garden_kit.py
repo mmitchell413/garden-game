@@ -46,6 +46,7 @@ MARKINGS = {
     "wing_dots": 10, "whorl": 11, "eye_stalk": 12, "clover_head": 13,
     "fish_spots": 14, "fish_bars": 15, "bunny": 16, "sun": 17, "pumpkin": 18,
     "snowman": 19, "mushroom": 20, "perch_bars": 21,
+    "board": 22, "upright": 23, "stipe": 24, "log_bark": 25, "shingle": 26,
 }
 
 
@@ -132,10 +133,15 @@ class Model:
             while len(data) % 4:
                 data.append(0)
             start = len(data)
+            # Dense horizon meshes can span more than one 16-bit index range.
+            fmt, component = ("f", 5126)
+            if index:
+                fmt, component = ("I", 5125) if len(self.points) > 65535 else ("H", 5123)
+            pack = struct.Struct("<" + fmt * size).pack
             for value in values:
-                data.extend(struct.pack("<" + ("H" if index else "f") * size, *value))
+                data.extend(pack(*value))
             views.append(dict(buffer=0, byteOffset=start, byteLength=len(data)-start))
-            accessors.append(dict(bufferView=len(views)-1, componentType=5123 if index else 5126,
+            accessors.append(dict(bufferView=len(views)-1, componentType=component,
                                   count=len(values), type="SCALAR" if index else f"VEC{size}"))
             return len(views)-1
 

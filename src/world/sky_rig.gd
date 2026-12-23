@@ -116,7 +116,7 @@ func _ready() -> void:
 	_environment.fog_enabled = true
 	_environment.fog_mode = Environment.FOG_MODE_DEPTH
 	_environment.fog_depth_begin = 9.0
-	_environment.fog_depth_end = 115.0
+	_environment.fog_depth_end = 137.0
 	_environment.fog_density = 0.305
 	_environment.fog_sky_affect = 0.0
 	_environment.glow_enabled = not Settings.light_detail
@@ -199,8 +199,8 @@ func show_sky(hour: float, weather: WeatherView) -> void:
 	_environment.fog_light_color = horizon.lerp(top, 0.32)
 
 	_environment.fog_depth_begin = lerpf(9.0, 2.0, weather.haze)
-	_environment.fog_depth_end = lerpf(115.0, 48.0, weather.haze)
-	_environment.fog_density = lerpf((0.19 if _forward else 0.255) + low_sun * 0.055, 0.96, weather.haze)
+	_environment.fog_depth_end = lerpf(137.0, 48.0, weather.haze)
+	_environment.fog_density = lerpf((0.248 if _forward else 0.29) + low_sun * 0.055, 0.96, weather.haze)
 	_environment.fog_sky_affect = weather.haze * 0.6
 	_sky_material.set_shader_parameter("cloud_cover", lerpf(0.2, 0.95, weather.overcast))
 	_sky_material.set_shader_parameter("sun_veil", veil)

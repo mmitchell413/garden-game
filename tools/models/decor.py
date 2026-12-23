@@ -33,7 +33,9 @@ def bench():
     for s in (-1,1):
         for z in (-.253,.221):
             x = s*.558
+            leg = len(m.points)
             m.block(x,.205,.144,.52,z-.076,z+.076,OAK,closed=True)
+            m.mark("upright",leg,.48+.21*s)
             collar(m,(x,.105,z),.109,.064,TEAL,n=8)
         m.block(s*.556,.473,.13,.408,-.303,-.195,DARK,closed=True)
         m.block(s*.56,.503,.102,.333,.127,.231,SAGE,closed=True)
@@ -42,14 +44,21 @@ def bench():
         for y in (.323,.357):
             collar(m,(s*.558,y,.221),.107,.036,ROPE,n=8)
     for i,c in enumerate((HONEY,'d38e4b','e0aa6a')):
+        slat = len(m.points)
         m.block(0,.431+.007*i,1.39,.103,-.291+i*.198,-.103+i*.198,c,closed=True)
+        m.mark("board",slat,.17+.31*i)
     for i in range(-3,4):
         h = .91+.17*cos(i*.49)+.012*sin(i*4)
         x = i*.189
+        slat = len(m.points)
         m.slab([(x-.092,.45),(x+.092,.45),(x+.091,h-.057),(x+.067,h-.017),(x+.028,h),(x-.037,h+.003),(x-.07,h-.013),
                 (x-.092,h-.04)],-.349,-.241,SAGE if i%2 else '759975',.016,closed=True)
+        m.mark("upright",slat,.46+.122*i)
         collar(m,(x,.573,-.235),.018,.018,BRASS,Z,8)
     m.block(0,.6,1.29,.118,-.401,-.34,OAK,closed=True)
+    for s in (-1,1):
+        m.cord([(0,.74,-.224),(s*.134,.733,-.222),(s*.26,.764,-.224),
+                (s*.397,.773,-.221)],.011,'d5d883',6,Z,True)
     flower(m,0,.845,-.237,.127,CREAM)
     for s in (-1,1):
         sprig(m,.215*s,.811,-.232,s*.55,.096,.039,'b7c96b')
@@ -60,12 +69,15 @@ def bench():
 def sign():
     m = Relief()
     m.profile(O,[(-.06,.102,.56),(.33,.103,1),(.756,.08,.9),(1.29,.102,.91),(1.335,.077,1.14)],OAK,9)
+    m.mark("upright",scale=.45)
     for y in (.621,.655,.689):
         collar(m,(0,y,0),.106,.036,ROPE)
     outline = [(-.618,.751),(.333,.78),(.347,.705),(.704,.995),(.35,1.297),
                (.339,1.212),(-.598,1.229),(-.65,1.17),(-.628,1.035),(-.575,1.018),(-.632,.972)]
+    board = len(m.points)
     m.slab(outline,-.115,.137,HONEY,.026,closed=True)
     m.slab([(x*.92,.992+(y-.992)*.79) for x,y in outline],.127,.153,TEAL,.017,closed=True)
+    m.mark("board",board,.74)
     flower(m,-.297,1.004,.161,.155,GOLD,True)
     sprig(m,-.117,.942,.154,.7,.069,.03,'91b356')
     m.cord([(.016,.989,.174),(.165,.998,.174),(.371,1.003,.174)],.029,CREAM,8,Y)
@@ -85,8 +97,16 @@ def rose(m,x,y,z,r,angle):
                                          (3,.21,.33,.24,.53,'ffb292')]:
         for i in range(n):
             a = angle+2*pi*i/n
-            sprig(m,x+r*spread*cos(a),y+r*spread*sin(a),z+depth*r,
-                  a+1.12,length*r,width*r,c,(.30+.06*cos(3*a))*r)
+            # Roll the rim around the heart instead of stacking flat discs.
+            rim = []
+            for j in range(16):
+                t = pi*j/8
+                u = spread+width*sin(t)*(.88+.12*cos(t))
+                v = length*cos(t)
+                rim.append((x+r*(u*cos(a)-v*sin(a)),y+r*(u*sin(a)+v*cos(a))))
+            cx,cy = x+r*(spread-.09)*cos(a),y+r*(spread-.09)*sin(a)
+            m.mound(rim[::-1],z+depth*r,(cx,cy),z+(depth+.4+.075*cos(3*a))*r,c,.76)
+            m.cap(list(range(len(m.points)-1,len(m.points)-17,-1)))
     sprig(m,x,y,z+.81*r,angle,.205*r,.17*r,'ad4146',.16*r)
 
 
@@ -95,8 +115,10 @@ def arch():
     for s in (-1,1):
         x = .644*s
         for z in (-.184,.184):
+            post = len(m.points)
             m.profile((x,0,z),[(-.06,.092,.71),(.16,.095,.91),(.32,.078,1),(.997,.069,.97),
                               (1.62,.081,1),(1.709,.071,.94)],OAK,9)
+            m.mark("upright",post,.43+.29*s)
             for y in (.177,1.593,1.644):
                 collar(m,(x,y,z),.100 if y>1 else .114,.052,ROPE if y>1 else TEAL)
         for i in range(5):
@@ -138,6 +160,7 @@ def lamp():
     m = Relief()
     m.profile(O,[(-.07,.166,.67),(.092,.173,.92),(.246,.145,1),(.441,.12,.82),
                  (.902,.112,1),(1.063,.138,.98)],OAK,10)
+    m.mark("upright",scale=.62)
     for y,r,h,c in [(.127,.194,.094,TEAL),(.202,.172,.04,BRASS),(.86,.127,.052,ROPE),
                     (.91,.131,.046,ROPE),(.997,.169,.115,TEAL),(1.057,.271,.089,DARK),
                     (1.12,.239,.053,BRASS),(1.53,.26,.072,TEAL)]:
@@ -150,7 +173,7 @@ def lamp():
     m.profile(O,[(1.52,.241,.6),(1.551,.327,.89),(1.593,.328,1),(1.66,.218,1.05),
                  (1.781,.109,1.11),(1.83,.083,.96)],'40786b',12)
     collar(m,(0,1.581,0),.335,.032,BRASS,n=12)
-    oval(m,(0,1.837,0),(.079,.074,.079),GOLD)
+    m.profile(O,[(1.812,.074,.76),(1.843,.081,1),(1.899,.043,1.12),(1.92,.016,1)],GOLD,12)
     plume(m,(0,1.855,0),(-.183,1.933,.032),.078,'8ea755')
     save(m,'glow_post')
     m = Relief()

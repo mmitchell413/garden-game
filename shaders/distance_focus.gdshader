@@ -31,7 +31,7 @@ void fragment() {
 	vec2 pixel = vec2(VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, 1.0) / 720.0;
 	vec3 center = textureLod(scene_color, SCREEN_UV, 0.0).rgb;
 	// Leave the working garden clear, including when looking down in build mode.
-	float far_field = smoothstep(8.0, 36.0, depth);
+	float far_field = smoothstep(13.0, 48.0, depth);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	// Forward+ handles contact shadows in the opaque pass with SSAO.
 	if (depth < 9.0) {
@@ -46,14 +46,14 @@ void fragment() {
 	if (far_field < 0.01) {
 		ALBEDO = center;
 	} else {
-		vec2 radius = pixel * (1.46 + 0.88 * smoothstep(54.0, 165.0, depth)) * far_field;
+		vec2 radius = pixel * (1.08 + 0.61 * smoothstep(52.0, 165.0, depth)) * far_field;
 		vec3 sum = center * 2.0;
 		float total = 2.0;
 		// Reject nearer samples to keep the edges of close leaves and hats clean.
 		for (int i = 0; i < 8; i++) {
 			float a = float(i) * 2.399963;
 			vec2 uv = SCREEN_UV + vec2(cos(a), sin(a)) * radius * sqrt((float(i) + 1.0) / 8.0);
-			float weight = smoothstep(5.0, 13.0, distance_at(uv, INV_PROJECTION_MATRIX));
+			float weight = smoothstep(9.0, 16.0, distance_at(uv, INV_PROJECTION_MATRIX));
 			sum += textureLod(scene_color, uv, 0.0).rgb * weight;
 			total += weight;
 		}

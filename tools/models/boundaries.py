@@ -102,6 +102,7 @@ def rail(color):
         return (x, y*(1.16+.24*abs(sin(a)))+.011*sin(9*x), z*(.91+.24*abs(cos(a)))),tint
     m.profile(O,[(-.5,.071,.78),(-.27,.069,1),(.16,.073,.86),(.5,.068,.96)],
               color,12,axis=X,ref=Y,deform=timber)
+    m.mark("board")
     return m
 
 

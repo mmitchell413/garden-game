@@ -184,14 +184,14 @@ func _radish(size: float, reach: float) -> void:
 		var length := FULL_SIZE["radish"].x * reach * _rng.randf_range(0.85, 1.12)
 		var rise := lerpf(0.88, 1.53, float(i) / (count - 1)) + _rng.randf_range(-0.08, 0.08)
 		var tilt := Vector3(cos(heading) * cos(rise), sin(rise), sin(heading) * cos(rise))
-		var stalk := length * (0.345 + 0.044 * sin(heading))
+		var stalk := length * (0.382 + 0.054 * sin(heading))
 		# Petioles rise together before splaying towards their own blades.
 		var neck := crown + (Vector3.UP * 0.29 + tilt * 0.18) * stalk
 		_mesh.stem([crown, neck, crown + tilt * stalk], 0.017 * reach + 0.005, 0.013 * reach + 0.003,
 			Color("bd647b") if _variety else Color("99ac55"), stalk * 0.25, 0.12, PlantMesh.LEAFY, 9)
-		_mesh.leaf(crown + tilt * stalk * 0.94, heading, rise, rise - 1.11 + 0.47 * sin(heading), length - stalk, length * (0.48 + 0.07 * cos(heading)),
-			[0.08, 0.19, 0.34, 0.44, 0.29, 0.59, 0.72, 0.57, 0.85, 0.97, 1.0, 0.97, 0.9, 0.77, 0.55, 0.09], RADISH_LEAF.lightened(_rng.randf() * 0.08),
-			{"round_tip": true, "cup": 0.24, "ruffle": 0.033 * reach, "flop": stalk * 0.25})
+		_mesh.leaf(crown + tilt * stalk * 0.94, heading, rise, rise - 1.28 + 0.56 * sin(heading), length - stalk, length * (0.435 + 0.065 * cos(heading)),
+			[0.08, 0.19, 0.34, 0.42, 0.35, 0.57, 0.67, 0.62, 0.85, 0.97, 1.0, 0.97, 0.9, 0.77, 0.55, 0.09], RADISH_LEAF.lightened(_rng.randf() * 0.08),
+			{"round_tip": true, "cup": 0.19, "ruffle": 0.018 * reach, "flop": stalk * 0.25})
 
 
 func _lettuce(size: float, reach: float) -> void:
@@ -202,15 +202,15 @@ func _lettuce(size: float, reach: float) -> void:
 		# Outer leaves lie wide, and the heart stands up.
 		var inner := float(i) / count
 		var heading := i * 2.4 + _rng.randf() * 0.3
-		var length := FULL_SIZE["lettuce"].x * reach * lerpf(0.66, 0.81, inner) * _rng.randf_range(0.87, 1.12)
-		var rise := lerpf(0.59, 1.45, inner) + 0.21 * cos(heading * 2.0)
+		var length := FULL_SIZE["lettuce"].x * reach * lerpf(0.62, 0.77, inner) * _rng.randf_range(0.87, 1.12)
+		var rise := lerpf(0.72, 1.57, inner) + 0.26 * cos(heading * 2.0)
 		var base := Vector3(cos(heading), 0.0, sin(heading)) * 0.05 * reach + Vector3(0.0, 0.02 + inner * 0.05 * reach, 0.0)
 		var color := LETTUCE_LEAF.darkened(0.23 * (1.0 - inner)).lightened(0.10 * inner)
 		if _variety:
 			color = Color("8b3648").lerp(Color("86bb67"), smoothstep(0.56, 0.67, inner))
 			length *= 1.05
 			rise += 0.12 * sin(heading * 3.0)
-		_mesh.blade(base, heading, rise, lerpf(-0.39, 1.66, inner) + 0.31 * sin(heading), length, length * (0.83 + 0.14 * sin(heading * 3.0)),
+		_mesh.blade(base, heading, rise, lerpf(-0.66, 1.89, inner) + 0.4 * sin(heading), length, length * (0.91 + 0.15 * sin(heading * 3.0)),
 			color, 0.0, color.lightened(0.13), 0.15)
 
 

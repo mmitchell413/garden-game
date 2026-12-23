@@ -138,10 +138,78 @@ def barrel():
     save("rainwater",water)
 
 
+def mole_hill():
+    """An unbroken turf bank with a clear apron in front of the stone arch."""
+    m = Relief()
+    rng = Random(732)
+    def surface(a,t):
+        x,z = cos(a),-sin(a)
+        front = max(0,z)**5
+        wave = .061*sin(a*4+3*t)+.037*cos(7*a-4*t)+.018*sin(13*a+t)
+        r = cos(t)*(1+wave*cos(t)*(1-front))
+        y = -.3+2.57*sin(t)+.16*sin(3*a+2*t)*cos(t)**2
+        return (3.14*r*x-.26*sin(t)**3,y,2.68*r*z-1)
+
+    for j in range(25):
+        t = -.08+1.646*j/24
+        row = []
+        for i in range(80):
+            a = tau*i/80
+            shade = .76+.29*sin(t)+.076*sin(5*a-4*t)*cos(t)
+            row.append(m.point(surface(a,t),paint("98ac51",shade)))
+        if j:
+            m.strip(last,row)
+        last = row
+    m.cap(last)
+    turf = len(m.points)
+    # Uneven fans of bent blades catch the skyline and spill down the flanks.
+    for i in range(410):
+        a,t = rng.random()*tau,rng.uniform(.16,1.49)
+        x,y,z = surface(a,t)
+        if z>.42 and abs(x)<1.76:
+            continue
+        root = (x*.991,y-.032,z-.015*sin(-a))
+        for j in (-1,0,1):
+            b = a+j*.91
+            length = rng.uniform(.096,.225)
+            side = (.028*sin(b),0,.028*cos(b))
+            mid = add(root,mul((cos(b),1,-sin(b)),length*.51))
+            tip = add(root,mul((cos(b),.83+.24*cos(i),-sin(b)),length))
+            color = rng.choice(("adc34f","809733","c5c960","91b34d"))
+            k = len(m.points)
+            for p,s in [(root,.52),(add(mid,side),.88),(tip,1.17),(add(mid,mul(side,-1)),.91)]:
+                m.point(p,paint(color,s))
+            m.faces.extend([(k,k+1,k+2),(k,k+2,k+3)])
+    save("mole_hill",m,[(0,0)]*turf+[(1,0)]*(len(m.points)-turf))
+
+
+def mole_arch():
+    """Hand-cut voussoirs over a recessed mortar bed and a worn doorstep."""
+    m = Relief()
+    def stone(a,r):
+        return (r*cos(a),1.05+r*sin(a))
+    step = (pi+1.28)/17
+    for i in range(17):
+        a = -.64+(i+.5)*step
+        w = step*.497
+        r = 1.67+.036*sin(1.7*i)+(.108 if i==8 else 0)
+        depth = 1.574+.022*cos(2.8*i)
+        points = [stone(a+u*w,v) for u,v in [
+            (-1,1.25),(-.83,1.19),(.83,1.19),(1,1.25),(1,r-.061),(.81,r),
+            (.03,r+.014),(-.77,r-.013),(-1,r-.082)]]
+        m.slab(points[::-1],.83,depth,("c9ad8a","c19876","dfc19e","d6b693","bda385")[i%5],
+               .027,closed=True,tilt=.036*sin(i))
+    m.plane(O,X,mul(Z,-1))
+    m.slab([(-1.28,-2.04),(-1.16,-2.29),(-.25,-2.34),(.94,-2.31),(1.21,-2.18),
+            (1.25,-1.52),(.99,-1.34),(-1.08,-1.35),(-1.26,-1.56)],-.14,.109,"d6b899",.045,closed=True)
+    save("mole_arch",m)
+
+
 def mushrooms():
     stem = Relief()
     stem.sweep([((x,y,0),r,s) for x,y,r,s in [(0,-.12,.165,.53),(0,.095,.206,.82),
                 (.014,.199,.193,.92),(.032,.357,.137,1),(.008,.527,.106,.64)]], "f7ddac",16,soften=True)
+    stem.mark("stipe")
     stem.profile(O,[(.356,.109,.64),(.326,.179,.85),(.37,.163,1),(.431,.111,.86)],"ffe6bd",16)
     stem.profile(O,[(.446,.109,.48),(.467,.287,.78),(.526,.442,1.04),(.573,.432,.96)],"ffd8ab",28)
     for i in range(24):
@@ -154,9 +222,14 @@ def mushrooms():
 
 def mushroom_cap(name,color):
     cap = Relief()
+    def dome(p,a,i,tint):
+        x,y,z = p
+        wave = .024*cos(3*a+.9)+.013*sin(5*a+.44*i)
+        lean = max(0,y-.53)
+        return (x*(1+wave)+.14*lean,y+wave*(x*x+z*z)*2,z*(1+wave)),mul(tint,1+.045*sin(4*a)*cos(i*.2))
     cap.profile(O,[(.509,.411,.56),(.524,.45,.81),(.553,.466,.96),(.619,.453,.97),
                    (.704,.404,1),(.799,.332,1.04),(.889,.234,1.07),(.943,.139,1.1),
-                   (.967,.054,1.12),(.97,.01,1.12)],color,32)
+                   (.967,.054,1.12),(.97,.01,1.12)],color,40,deform=dome)
     cap.mark("mushroom")
     save(name,cap)
 
@@ -331,6 +404,8 @@ if __name__ == "__main__":
     (OUT/"scenery").mkdir(exist_ok=True,parents=True)
     wheelbarrow()
     barrel()
+    mole_hill()
+    mole_arch()
     mushrooms()
     pond()
     steps()

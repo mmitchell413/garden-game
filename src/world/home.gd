@@ -12,6 +12,7 @@ const DOOR := preload("res://assets/models/cottage/door.glb")
 const PORTHOLE := preload("res://assets/models/cottage/porthole.glb")
 const WINDOW := preload("res://assets/models/cottage/window.glb")
 const PANE := preload("res://assets/models/cottage/pane.glb")
+static var _pot_finish: ShaderMaterial
 const POT := preload("res://assets/models/cottage/pot.glb")
 
 const REGIONAL := {
@@ -99,7 +100,19 @@ func build(style: String, glass: Material) -> void:
 			var at := Vector3(side * 1.39, 0.0, 3.14)
 			if style == "farmhouse":
 				at = Vector3(side * 1.48, 0.0, 3.4)
-			GardenKit.part(self, POT, GardenKit.Finish.MASONRY, Color.WHITE, at)
+			add_pot(self, at)
+
+
+static func add_pot(parent: Node3D, at: Vector3) -> MeshInstance3D:
+	if not _pot_finish:
+		_pot_finish = ShaderMaterial.new()
+		_pot_finish.shader = preload("res://shaders/flowerpot.gdshader")
+	var pot := MeshInstance3D.new()
+	pot.mesh = GardenKit.mesh(POT)
+	pot.material_override = _pot_finish
+	pot.position = at
+	parent.add_child(pot)
+	return pot
 
 
 func _painted_layer(scene: PackedScene, shader: Shader) -> void:
@@ -121,8 +134,7 @@ func _build_stone() -> void:
 	for side: float in [-1.0, 1.0]:
 		_cottage_window(Vector3(side * 2.25, 1.5, COTTAGE_HALF.z), 0.0)
 		_cottage_window(Vector3(side * COTTAGE_HALF.x, 1.5, 0.2), side * 90.0)
-		GardenKit.part(self, POT, GardenKit.Finish.MASONRY, Color.WHITE,
-			Vector3(side * 1.19, 0.0, COTTAGE_HALF.z + 0.65))
+		add_pot(self, Vector3(side * 1.19, 0.0, COTTAGE_HALF.z + 0.65))
 	_cottage_window(Vector3(0.5, 1.5, -COTTAGE_HALF.z), 180.0)
 	_add_smoke(Vector3(-2.3, 7.0, -0.7))
 	Props.add_box(self, Vector3(COTTAGE_HALF.x * 2.0 + 0.1, 9.0, COTTAGE_HALF.z * 2.0 + 0.1), Vector3(0.0, 4.0, 0.0))

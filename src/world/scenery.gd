@@ -55,6 +55,7 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 	# A material of its own, because its glow changes through the day.
 	_glass = Paint.toon(Color("807568")).duplicate()
 	_glass.set_shader_parameter("glow", Palette.BUTTER)
+	_glass.set_shader_parameter("glazed", true)
 	_kit = BoundaryKit.REGIONS[map.land["home"]]
 	var home := Home.new()
 	home.position = map.on_ground(map.cottage)
@@ -637,18 +638,23 @@ func _add_garden_corner() -> void:
 
 
 func _add_tiny_life() -> void:
-	_fireflies = _make_drifters(70, 0.035, Color("f6f29a"), 7.0)
-	_fireflies.mesh.material = Paint.toon(Color("f6f29a"), Color("e9ef7a"), 2.5)
-	_pollen = _make_drifters(60, 0.03, Palette.CREAM, 9.0)
+	_fireflies = _make_drifters(70, 0.035, Color("f6f29a"), 7.0, 2.5)
+	_pollen = _make_drifters(60, 0.018, Palette.CREAM, 9.0)
 
 
-func _make_drifters(amount: int, size: float, color: Color, lifetime: float) -> CPUParticles3D:
+func _make_drifters(amount: int, size: float, color: Color, lifetime: float, glow := 0.0) -> CPUParticles3D:
 	var drifters := CPUParticles3D.new()
 	drifters.amount = amount
 	drifters.lifetime = lifetime
 	drifters.randomness = 1.0
-	drifters.mesh = Paint.ball(size)
-	drifters.mesh.material = Paint.toon(color)
+	var mote := QuadMesh.new()
+	mote.size = Vector2.ONE * size * 4.0
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/drifter.gdshader")
+	material.set_shader_parameter("tint", color)
+	material.set_shader_parameter("glow", glow)
+	mote.material = material
+	drifters.mesh = mote
 	drifters.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	drifters.emission_box_extents = Vector3(32.0, 0.9, 30.0)
 	drifters.position.y = 1.5

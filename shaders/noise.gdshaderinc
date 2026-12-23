@@ -26,6 +26,14 @@ float value_noise(vec2 p) {
 		f.y);
 }
 
+// Stagger two horizontal slices so detail wraps over curved sides and tops.
+float volume_noise(vec3 p) {
+	float layer = floor(p.y);
+	vec2 cell = p.xz + vec2(37.0, 19.0) * layer;
+	return mix(value_noise(cell), value_noise(cell + vec2(37.0, 19.0)),
+		smoothstep(0.0, 1.0, fract(p.y)));
+}
+
 float fbm(vec2 p) {
 	float total = 0.0;
 	float weight = 0.5;

@@ -75,7 +75,9 @@ def entrance(h, depth, floor, color, trim):
                 for dx in (-.099,0,.099):
                     u = x-sign*dx
                     points.append((u,1.07+sign*sqrt(.928**2-u*u)))
+            start = len(m.points)
             m.slab(points,.195,.243,rng.choice(cedar),.004)
+            m.surface_uv(start,32,x,.15,.198,1)
     elif h.style == "villa":
         surround(m,.666,.1,1.57)
         arch(m,.666,.12,1.57,.21,dark)
@@ -83,11 +85,15 @@ def entrance(h, depth, floor, color, trim):
             x = j*.188
             points = [(x-.09,.13),(x+.09,.13)]
             points += [(x+d,1.57+sqrt(.66**2-(x+d)**2)) for d in (.09,0,-.09)]
+            start = len(m.points)
             m.slab(points,.207,.243,color,.005)
+            m.surface_uv(start,32,x,.13,.18,1)
     else:
         m.block(0,1.14,1.62,2.28,-.09,.194,dark,.05)
         for j in range(-3,4):
+            start = len(m.points)
             m.block(j*.188,1.14,.183,2.13,.185,.243,color,.012)
+            m.surface_uv(start,32,j*.188,.075,.183,1)
         for s in (-1,1):
             m.block(s*.758,1.12,.172,2.24,.05,.29,trim,.032)
         m.block(0,2.24,1.83,.18,.03,.32,trim,.046,closed=True)
@@ -130,9 +136,13 @@ def window(h, origin, angle, accent, trim):
             m.cord([m.pos(s*.52,-.1,.25),m.pos(s*.52,.85,.846)],.034,oak,6,ref=m.u)
         else:
             for j in range(3):
+                start = len(m.points)
                 m.block(s*(.653+.126*j),.012,.12,1.13-j*.04,.125,.26,accent,.016,closed=True)
+                m.surface_uv(start,36,s*(.653+.126*j),.012,.12,1)
             for y in (-.35,.34):
+                start = len(m.points)
                 m.block(s*.78,y,.394,.092,.25,.3,trim if accent == red else oak,.017)
+                m.surface_uv(start,40,s*.78,y,.394,.092)
     if h.style == "hut":
         # A hinged awning with a painted leading edge.
         m.plane(m.pos(0,.925,.857),m.u,unit(add(mul(Y,-.435),mul(m.n,-1))))
@@ -141,7 +151,9 @@ def window(h, origin, angle, accent, trim):
         m.block(0,-.018,1.43,.108,-.078,.061,cream,.017,closed=True)
         plane(m,origin,angle)
     m.block(0,-.566,1.39,.124,.1,.38,trim,.019,closed=True)
+    start = len(m.points)
     m.block(0,-.705,1.19,.231,.16,.545,oak,.042,closed=True)
+    m.mark("board",start,.58)
     m.block(0,-.615,1.25,.087,.15,.563,trim,.014,closed=True)
     flowers(m,-.457,.396,1.12,7)
 
@@ -165,8 +177,10 @@ def gable(h, ridge, run, span, tiles, fascia):
                 y = -length+row*length/rows+rand(-.028,.018)
                 b = length/rows+.146
                 shape = shingle(w,b,x+row*1.37)
+                start = len(m.points)
                 m.slab([(x+i,y+k) for i,k in shape],.003,.126+.008*sin(x*8+row),rng.choice(tiles),.025,
                        closed=row==0 or j in (0,count-1),tilt=.19)
+                m.surface_uv(start,44,x+w/2,y+b/2,w,b)
                 if h.style == "villa":
                     m.profile(m.pos(x+.03,y+.025,.149),[(0,.095,1.08),(b-.04,.073,.85)],
                               rng.choice(tiles),5,axis=m.v,ref=m.u)

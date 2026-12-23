@@ -50,13 +50,7 @@ void vertex() {
 	}
 }
 
-// Stagger broad washes and finer broken strokes. Fade small marks before
-// they become subpixel in the character picker or on a distant neighbour.
-float daubs(vec2 uv) {
-	float fade = 1.0 - smoothstep(0.25, 1.0, length(fwidth(uv)));
-	return (smoothstep(0.12, 0.88, value_noise(uv)) - 0.5) * fade;
-}
-
+#include "timber.gdshaderinc"
 #include "model_light.gdshaderinc"
 
 #include "markings.gdshaderinc"
@@ -82,6 +76,13 @@ void fragment() {
 		base *= mix(vec3(0.74, 0.78, 0.83), vec3(1.02, 1.01, 0.95), sky);
 		base += warm * (0.048 * edge + 0.024 * sky);
 		NORMAL = normalize(mix(NORMAL, up, 0.19));
+		if (UV.x > 23.5 && UV.x < 24.5) {
+			// Tapered fibres on the cream stalk under the mushroom skirt.
+			float ribs = volume_noise(local * vec3(48.0, 6.0, 48.0));
+			float earth = smoothstep(0.08, 0.29, local.y + 0.094 * ribs);
+			base *= mix(vec3(0.79, 0.67, 0.59), vec3(1.0), earth);
+			base *= 0.94 + 0.13 * ribs - 0.13 * smoothstep(0.69, 0.84, ribs);
+		}
 		lightness = 0.045;
 	} else if (finish == WILDLIFE) {
 		// Keep tiny eye glints and the markings on wings distinct in shade.
@@ -172,6 +173,17 @@ void fragment() {
 		base *= mix(vec3(0.80, 0.76, 0.83), vec3(0.98, 0.97, 0.96), smoothstep(-0.65, 0.48, n.y));
 		base += warm * 0.031 * smoothstep(0.23, 0.81, n.y);
 		brush = vec2(p.y + p.x * 0.14, p.x) * 0.28;
+		// The centre of each fieldstone sits proud of the lime mortar.
+		if (UV.x > 47.0 && UV.x < 49.0) {
+			vec2 rock = UV - vec2(48.0, 0.0);
+			float border = max(abs(rock.x), abs(rock.y));
+			float mineral_edge = border + 0.046 * mineral;
+			float lip = smoothstep(0.34, 0.48, mineral_edge);
+			float fleck = volume_noise(local * 37.0);
+			float grit = smoothstep(0.66, 0.83, fleck) * (1.0 - smoothstep(0.01, 0.04, length(fwidth(local))));
+			base *= 1.0 + 0.064 * mineral + 0.1 * rock.y - 0.078 * lip;
+			base += vec3(0.072, 0.054, 0.035) * (grit + lip * smoothstep(0.16, 0.44, rock.y));
+		}
 		lightness = 0.128;
 	} else if (finish == SLATE) {
 		wash = daubs(local.xz * 2.1);
@@ -181,6 +193,16 @@ void fragment() {
 		base *= vec3(0.93, 0.96, 0.93) * (0.87 + 0.15 * smoothstep(-0.2, 0.68, n.y));
 		base += warm * 0.045 * smoothstep(0.44, 0.96, n.y);
 		brush = vec2(local.x + 0.24 * local.z, local.z + 0.36 * local.y) * 0.26;
+		if (UV.x > 43.0 && UV.x < 45.0) {
+			// A chipped lower edge fades into the shadow of the course above.
+			vec2 tile = UV - vec2(44.0, 0.0);
+			float rim = tile.y + 0.047 * flake + 0.028 * wash;
+			float worn = 1.0 - smoothstep(-0.46, -0.36, rim);
+			float seam = smoothstep(0.413, 0.505, abs(tile.x) + 0.022 * flake);
+			float split = daubs(vec2(local.x * 8.0, tile.y * 38.0 + wash));
+			base *= 1.015 - 0.17 * seam - 0.19 * smoothstep(0.04, 0.32, rim);
+			base += vec3(0.082, 0.071, 0.057) * worn + vec3(0.059, 0.055, 0.052) * split;
+		}
 		lightness = 0.106;
 	} else if (finish == JOINERY || finish == PICKET) {
 		wash = daubs(p * 4.0);
@@ -192,14 +214,39 @@ void fragment() {
 			// Seed each board from its placement so neighbouring posts differ.
 			float seed = hash21(floor(MODEL_MATRIX[3].xz * 17.0));
 			brush = vec2(p.x + 0.008 * sin(p.y * 9.0 + seed * 6.28) + seed, p.y * 0.18);
-			vec2 knot = local.xy - vec2((seed - 0.5) * 0.15, seed * 0.58 - 0.39);
-			float ring = length(knot * vec2(32.0, 18.0));
-			float curl = (1.0 - smoothstep(0.45, 2.2, ring)) * smoothstep(0.34, 0.61, seed);
-			brush.x -= knot.x * curl * 0.63;
-			base *= 1.0 - curl * (0.12 + 0.071 * cos(ring * 8.0));
+			base *= timber(vec2(local.x + 0.46 * local.z, local.y), seed);
 			float fibre = daubs(brush * vec2(24.0, 7.0));
 			base *= 0.97 + fibre * 0.112 + 0.055 * seed;
 			base += warm * 0.041 * smoothstep(0.26, 0.53, local.y + fibre * 0.08);
+		} else if (UV.x > 31.0 && UV.x < 41.0) {
+			// The frame of reference follows each door plank, shutter and strap.
+			bool strap = UV.x > 39.0;
+			float u = UV.x - (strap ? 40.0 : (UV.x > 35.0 ? 36.0 : 32.0));
+			float slat = floor((UV.y + 0.8) * 0.25);
+			float seed = hash21(vec2(slat, floor(dot(MODEL_MATRIX[3].xz, vec2(7.0, 11.0)))));
+			float height = UV.y - 4.0 * slat;
+			height -= UV.x < 34.0 ? 0.37 + 0.84 * seed : 0.17 * sin(slat);
+			vec2 board = strap ? vec2(UV.y * 0.09, u * 0.39) : vec2(u * 0.16, height);
+			brush = vec2(board.x, board.y * 0.21);
+			float fade = 1.0 - smoothstep(0.04, 0.21, fwidth(u));
+			float wear = smoothstep(0.35, 0.49, abs(strap ? UV.y : u) + 0.073 * wash);
+			// Keep knots occasional. The quieter slats still carry fine fibres.
+			float grain_seed = seed > 0.76 ? 0.51 + 0.18 * seed : 0.38 * seed;
+			base *= mix(1.0, timber(board, strap ? 0.12 : grain_seed), 0.61);
+			base += vec3(0.106, 0.078, 0.039) * wear * fade;
+			if (strap) {
+				vec2 pin = vec2((abs(u) - 0.342) * 4.4, UV.y);
+				float blur = min(0.24, 0.52 * length(fwidth(pin)));
+				float tack = 1.0 - smoothstep(0.19 - blur, 0.21 + blur, length(pin));
+				vec3 iron = mix(vec3(0.22, 0.15, 0.11), vec3(0.73, 0.53, 0.29), smoothstep(0.0, 0.17, pin.y));
+				base = mix(base, iron, tack * fade);
+			}
+		} else if (UV.x > 21.5 && UV.x < 23.5) {
+			float seed = hash21(floor(MODEL_MATRIX[3].xz * 17.0));
+			vec2 board = UV.x > 22.5 ? local.xy : local.yx;
+			board.x += 0.45 * local.z;
+			brush = board * vec2(1.0, 0.18);
+			base *= mix(1.0, timber(board, seed), 0.78);
 		}
 		lightness = finish == PICKET ? 0.131 : 0.093;
 	} else if (finish == BARK) {
@@ -207,6 +254,17 @@ void fragment() {
 		brush = vec2(local.x + 0.58 * local.z + 0.012 * sin(local.y * 21.0), local.y * 0.43);
 		base *= 1.02 - 0.17 * smoothstep(0.24, 0.64, local.y);
 		base += warm * (0.024 * edge + 0.018 * smoothstep(0.25, 0.8, n.y));
+		// Overlapping strips of bark have a dark fissure and a pale lifted side.
+		vec3 bark = local * vec3(48.0, 8.0, 48.0);
+		float twist = volume_noise(bark) - 0.5;
+		bark.xz += vec2(0.69, -0.48) * twist + 0.29 * sin(local.y * 21.0);
+		float ridge = volume_noise(bark * 2.54) - 0.5;
+		float split = smoothstep(0.22, 0.47, ridge + 0.24 * twist);
+		float lip = smoothstep(0.14, 0.31, ridge) * (1.0 - split);
+		base *= 1.0 + 0.21 * twist - 0.22 * split + 0.086 * lip;
+		base += vec3(0.026, 0.018, 0.008) * lip;
+		float moss = (1.0 - smoothstep(0.03, 0.17, local.y + twist * 0.085 + ridge * 0.026));
+		base = mix(base, vec3(0.33, 0.38, 0.15) * (0.91 + ridge * 0.28), moss * 0.69);
 		lightness = 0.105;
 	} else if (finish == WICKER) {
 		brush = vec2(local.y, p.x * 0.6);

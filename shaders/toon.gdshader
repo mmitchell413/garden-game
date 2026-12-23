@@ -6,6 +6,7 @@ shader_type spatial;
 
 uniform vec3 color : source_color = vec3(0.8);
 uniform vec3 glow : source_color = vec3(0.0);
+uniform bool glazed = false;
 uniform float glow_strength = 0.0;
 // Darkens the lower part of tall shapes a little, like painted ambient shade.
 // Gnomes and the things they carry stay clear of snow.
@@ -30,6 +31,16 @@ void fragment() {
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	// Shapes drawn many times bring their own tint.
 	ALBEDO = garden_pigment(color) * COLOR.rgb * (1.0 - grounding * (0.5 - world_normal.y * 0.5));
+	if (glazed) {
+		// Reflected sky above the orchard, on the outside of the lit glass.
+		vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
+		float leaves = value_noise(ray.xz * 13.0 + world_position.xz * 0.4);
+		float sky = smoothstep(-0.09, 0.26, ray.y + 0.13 * (leaves - 0.5));
+		vec3 reflection = mix(vec3(0.267, 0.328, 0.254), vec3(0.52, 0.68, 0.77), sky);
+		float streak = 1.0 - smoothstep(0.013, 0.038, abs(ray.x + ray.y * 0.47 - 0.15));
+		reflection += vec3(0.12, 0.119, 0.109) * streak * sky;
+		ALBEDO = mix(ALBEDO, reflection, 0.68 * (1.0 - smoothstep(0.0, 1.0, glow_strength)));
+	}
 	if (wood_half.x > 0.0) {
 		// The fused bed has no UVs. Follow the nearest rail and turn up the posts.
 		vec2 rail = wood_half - abs(world_position.xz - MODEL_MATRIX[3].xz);

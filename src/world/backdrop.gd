@@ -7,6 +7,7 @@ const SEA_SHADER := preload("res://shaders/sea.gdshader")
 const FAR_SIZE := 1200.0
 const HILL_SHADER := preload("res://shaders/hills.gdshader")
 const PEAK_SHADER := preload("res://shaders/peaks.gdshader")
+const ORCHARD := preload("res://assets/models/backdrop/orchard.glb")
 const HOLLOW := preload("res://assets/models/backdrop/hollow.glb")
 const PRAIRIE := preload("res://assets/models/backdrop/prairie.glb")
 const ISLAND := preload("res://assets/models/backdrop/island.glb")
@@ -54,6 +55,10 @@ func _distant(scene: PackedScene, at: Vector3) -> void:
 	if scene in [HOLLOW, PRAIRIE, ISLAND]:
 		_hills.shader = HILL_SHADER
 		view.material_override = _hills
+		if scene != ISLAND and not _map.orchard.is_empty():
+			var grove := Props.draw_many(self, GardenKit.mesh(ORCHARD), Color.WHITE, _map.orchard, _map.orchard_tints)
+			grove.material_override = _hills
+			grove.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if scene in [ISLAND, LIGHTHOUSE]:
 		sea_material.set_shader_parameter("landmark", Vector2(at.x, at.z))
 		sea_material.set_shader_parameter("is_island", scene == ISLAND)

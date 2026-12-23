@@ -11,12 +11,15 @@ from boundaries import flower
 def birdhouse():
     m = Relief()
     m.profile(O,[(-.06,.14,.7),(.14,.158,.93),(.58,.123,.8),(.86,.155,1)],OAK,10)
+    m.mark("upright",scale=.71)
     for y in (.58,.621,.662):
         collar(m,(0,y,0),.158,.044,ROPE)
     collar(m,O,.201,.14,DARK)
     for y,r,h,c in [(.76,.25,.12,DARK),(.847,.51,.107,HONEY),(.91,.43,.08,'46766b')]:
         collar(m,(0,y,0),r,h,c,n=20)
+    wall = len(m.points)
     m.profile(O,[(.93,.395,.75),(1.08,.427,1),(1.47,.405,1.06),(1.6,.37,.8)],'6a9e89',20)
+    m.mark("upright",wall,.27)
     # Little turned oak surround, perch, and copper pin.
     for z,r,c in [(.401,.189,DARK),(.426,.176,HONEY),(.448,.14,'582f2d'),(.456,.118,'3e2730')]:
         collar(m,(0,1.286,z),r,.04,c,Z,20)
@@ -24,6 +27,11 @@ def birdhouse():
     oval(m,(0,1.028,.638),(.183,.052,.139),HONEY,16)
     for s in [-1,1]:
         flower(m,s*.255,1.077,.353,.068,CREAM)
+    for s in (-1,1):
+        m.cord([(s*.148,1.025,.401),(s*.194,1.091,.377),(s*.25,1.113,.344),
+                (s*.319,1.22,.275)],.009,'d5db7b',6,Z,True)
+        plume(m,(s*.284,1.138,.326),(s*.38,1.215,.229),.042,'a7c35c',Z)
+    shingles = len(m.points)
     # Overlapping acorn scales, deliberately staggered.
     m.profile(O,[(1.503,.42,.55),(1.55,.56,.78),(1.62,.55,1),(1.8,.38,1),(1.88,.18,.93)],'90422d',24)
     for j,(r,y,n) in enumerate([(.47,1.598,13),(.367,1.725,11),(.24,1.813,8)]):
@@ -33,6 +41,7 @@ def birdhouse():
             start = ((r-.093)*cos(a),y+.09,(r-.093)*sin(a))
             end = ((r+.136)*cos(a),y-.049+.013*sin(5*a),(r+.136)*sin(a))
             plume(m,start,end,.148,('ab573d','b86b47','9c5039')[(i+j)%3],Y,.32)
+    m.mark("shingle",shingles)
     collar(m,(0,1.874,0),.217,.086,'925033',n=16)
     m.cord([(0,1.87,0),(-.04,2.02,0),(-.117,2.085,0)],.054,DARK,9,Z)
     plume(m,(-.03,2,0),(.245,2.12,.099),.107,'94ad55')
@@ -48,17 +57,25 @@ def logs():
         def contour(p,a,row,tint):
             k = 1+.042*sin(3*a+i)+.028*cos(5*a-i)
             return (x+(p[0]-x)*k,y+(p[1]-y)*k,p[2]), mul(tint,1+.067*sin(a*4+i))
+        bark = len(m.points)
         m.profile((x,y,0),[(-.38,r*.92,.7),(-.34,r,1),(.13,r*.98,.86),(z-.017,r,.84),(z,r*.94,1)],
                   (DARK,OAK,'845032')[i%3],16,axis=Z,deform=contour)
-        for j,(scale,c) in enumerate([(.84,'d69d63'),(.63,'a86943'),(.55,'dda46a'),(.21,'b97b4b')]):
-            m.profile((x+.005*j,y+.003*j*sin(i),z+.002+j*.004),
-                      [(0,scale*r,.92),(.005,scale*r*.98,1)],c,16,axis=Z,deform=contour)
+        m.mark("log_bark",bark)
+        # A flush cut with a thin bevel. Rotate each end independently.
+        cut = len(m.points)
+        m.profile((x,y,z),[(0,.878*r,.73),(.008,.835*r,1)],"e7b675",22,axis=Z,deform=contour)
+        for k in range(cut,len(m.points)):
+            u,v,_ = m.points[k]
+            u,v = (u-x)/r-.097,(v-y)/r+.043
+            a = i*2.4+.63
+            m.regions[k] = (30+u*cos(a)-v*sin(a),u*sin(a)+v*cos(a))
     for z in (-.19,-.145):
         m.cord([(-.5,.05,z),(-.52,.21,z),(-.322,.573,z),(-.22,.627,z),(.17,.665,z),
                 (.31,.602,z),(.504,.22,z),(.492,.05,z)],.024,ROPE,9,Z,True)
-    for i in range(6):
-        oval(m,(-.18+.09*cos(i),.59+.023*sin(i),.18+.107*sin(i)),(.091,.059,.096),
-             ('879c49','9dad56')[i%2],9)
+    for i in range(11):
+        a = i*2.4
+        plume(m,(-.19,.594,.18),(-.19+.155*cos(a),.648+.025*sin(3*a),.18+.181*sin(a)),
+              .048,('779643','9dad56','aec063')[i%3],distant=True)
     for x,y,z in [(-.451,.298,.2),(-.424,.33,.135),(-.389,.365,.24)]:
         collar(m,(x,y,z),.021,.108,CREAM)
         oval(m,(x,y+.063,z),(.062,.045,.062),'df8751',9)
