@@ -249,9 +249,17 @@ func _test_agreeing() -> void:
 func _check_scenery(world: World, map: MapData) -> void:
 	var meadow := world._meadow
 	var grass := meadow._patches.front() as MultiMeshInstance3D
-	_equal(grass.multimesh.mesh, GardenKit.mesh(Meadow.TUFT), "lawn uses the modelled tuft")
+	# The grass mesh adds distant indices at runtime. Its near surface must
+	# still match the imported tuft, including its wind and ribbon coordinates.
+	var source := GardenKit.mesh(Meadow.TUFT).surface_get_arrays(0)
+	var drawn := grass.multimesh.mesh.surface_get_arrays(0)
+	for channel in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_INDEX, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+		_check(drawn[channel] == source[channel], "lawn preserves tuft channel %d" % channel)
+	_equal(grass.multimesh.mesh, Meadow._tuft_mesh(), "lawn patches share the tuft with distance detail")
+	_equal(meadow._ground.get_shader_parameter("grass_roots").get_width(), Meadow.ROOT_SIZE, "tufts shade the terrain")
 	_equal(grass.material_override, meadow._grass_material, "wind and build mask reach the patch")
 	meadow.set_density(0.0)
+	_equal(meadow._ground.get_shader_parameter("root_strength"), 0.0, "hiding grass removes its shade")
 	_equal(grass.multimesh.visible_instance_count, 0, "density can hide grass")
 	meadow.set_density(Settings.grass_density)
 	_equal(grass.multimesh.visible_instance_count, roundi(grass.multimesh.instance_count * Settings.grass_density),

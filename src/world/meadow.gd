@@ -18,6 +18,8 @@ const FLOWER_COLORS: Array[Color] = [
 
 const ROOT_SIZE := MapData.SIZE * 8
 
+static var _tuft: ArrayMesh
+
 var _grass_material := ShaderMaterial.new()
 var _ground: ShaderMaterial
 var _roots: Image
@@ -56,6 +58,8 @@ func build(map: MapData, ground: ShaderMaterial = null) -> void:
 ## Reuse the same roots, tips and bend coordinates with fewer cross sections
 ## when the extra curvature is smaller than a pixel.
 static func _tuft_mesh() -> ArrayMesh:
+	if _tuft:
+		return _tuft
 	var arrays := GardenKit.mesh(TUFT).surface_get_arrays(0)
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var ribbons: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
@@ -71,9 +75,9 @@ static func _tuft_mesh() -> ArrayMesh:
 			var a: int = first + j
 			for offset in [0, 1, 7, 7, 6, 0]:
 				coarse.append(grid[a + offset])
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {0.009: coarse})
-	return mesh
+	_tuft = ArrayMesh.new()
+	_tuft.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {0.009: coarse})
+	return _tuft
 
 
 ## Shows a share of the tufts, from 0 to 1.
