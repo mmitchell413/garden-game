@@ -459,6 +459,10 @@ calendar={
 "script": null
 )]
 }
+toggle_view={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":86)]
+}
 camera={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,

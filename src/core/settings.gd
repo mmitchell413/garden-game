@@ -12,6 +12,7 @@ var coat := 0
 var mouse_sensitivity := 1.0
 var invert_look := false
 var field_of_view := 75.0
+var third_person := true
 var head_bob := true
 var grass_density := 1.0
 var last_address := ""
@@ -67,7 +68,7 @@ func profile() -> Dictionary:
 func _keys() -> Array[String]:
 	return [
 		"gnome_name", "hat", "coat", "mouse_sensitivity", "invert_look",
-		"field_of_view", "head_bob", "grass_density", "last_address", "guests_may_build",
+		"field_of_view", "third_person", "head_bob", "grass_density", "last_address", "guests_may_build",
 		"guests_may_trade", "main_volume", "effects_volume", "nature_volume", "music_volume",
 		"quiet_in_background", "full_screen", "light_detail", "text_size", "less_motion", "words_on_paper",
 		"tap_to_hold", "skip_toggle", "stick_speed", "show_guide", "keys",

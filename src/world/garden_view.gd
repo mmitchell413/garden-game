@@ -197,6 +197,15 @@ func _remove_plant(id: int) -> void:
 		_spaces.erase(id)
 
 
+# Vary shoulder height independently of spread, keeping the root on the soil.
+static func pose_crop(body: MeshInstance3D, species: String, id: int, middle: Vector2) -> void:
+	body.rotation.y = id * 2.4
+	if species in ["radish", "lettuce", "cabbage"]:
+		var phase := float(id) * 1.71 + middle.x * 7.1 - middle.y * 3.7
+		body.scale = Vector3(1.0 + 0.064 * sin(phase), 0.98 + 0.134 * cos(phase), 1.0 - 0.054 * sin(phase))
+		body.rotation.z = 0.092 * sin(phase * 1.72)
+
+
 func _show_plant(id: int) -> void:
 	var garden := Session.garden
 	var species := garden.species_of(id)
@@ -213,7 +222,7 @@ func _show_plant(id: int) -> void:
 	var look := PlantShapes.look_of(garden, id)
 	var body := MeshInstance3D.new()
 	body.mesh = PlantShapes.mesh_for(species, look, id)
-	body.rotation.y = id * 2.4
+	pose_crop(body, species.id, id, middle)
 	node.add_child(body)
 	_bodies[id] = body
 	_droops[id] = _droop_of(id)
@@ -226,7 +235,7 @@ func _show_plant(id: int) -> void:
 		clampf((garden.plants[id]["stress"] - Garden.YELLOWING_STRESS + 1) / 4.0, 0.0, 1.0))
 	for mark: String in ["frosted", "bruised"]:
 		body.set_instance_shader_parameter(mark, garden.plants[id][mark] / float(Garden.MARKED_NIGHTS))
-	_spaces[id] = Vector2(PlantShapes.radius_of(species, look) * 0.7, PlantShapes.height_of(species, look))
+	_spaces[id] = Vector2(PlantShapes.radius_of(species, look) * 0.7, PlantShapes.height_of(species, look) * body.scale.y)
 
 
 ## PlotView shapes the seed mound. Add a marker with a picture of what is coming.

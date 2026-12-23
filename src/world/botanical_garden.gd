@@ -32,7 +32,7 @@ func build(map: MapData) -> void:
 	_bell.position.y = 1.567
 	var words := Label3D.new()
 	words.text = "Grand Botanical Garden"
-	words.font = CozyTheme.FONT
+	words.font = CozyTheme.SCRIPT
 	words.font_size = 64
 	words.pixel_size = 0.00215
 	words.modulate = Palette.CREAM

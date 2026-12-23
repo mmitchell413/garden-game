@@ -94,6 +94,8 @@ func _match_place() -> void:
 	_backdrop.build(_map, ground.ground_material)
 	if _backdrop.sea_material:
 		_sky.water_surfaces.append(_backdrop.sea_material)
+	if ground.brook_material:
+		_sky.water_surfaces.append(ground.brook_material)
 	_market.build(_map)
 	if Place.here.id == Place.HOME:
 		_finds = preload("res://src/world/first_days_view.gd").new()
@@ -271,6 +273,7 @@ func _process(delta: float) -> void:
 	else:
 		_shown_hour = BACKDROP_HOUR
 		_drift_backdrop(delta)
+	_weather.visible = not own_gnome() or own_gnome().position.y > -20.0
 	_weather.show_weather(Session.weather, Session.clock.day, _shown_hour, delta)
 	_sky.show_sky(_shown_hour, _weather)
 	_scenery.set_life(SkyRig.darkness(_shown_hour), Session.today().high, _weather.falling)
@@ -368,6 +371,8 @@ func _on_tool_used(id: int, tool: Garden.Tool, _slot: Vector2i) -> void:
 
 ## A knock of wood wherever something was built or moved.
 func _hear_building(patch: Dictionary) -> void:
+	if patch.has("furnishings") and own_gnome() and own_gnome().belt.indoors():
+		Sounds.play("knock", -4.0)
 	for id: int in patch.get("pieces", {}):
 		if Session.garden.layout.pieces.has(id):
 			Sounds.play_at("knock", MapData.area_middle(Session.garden.layout.area_of(id)))

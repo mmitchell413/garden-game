@@ -5,6 +5,7 @@ extends Node3D
 
 func _ready() -> void:
 	var land := Place.here.map().land.duplicate(true)
+	land.erase("approach")
 	land.cottage = [0.5, -27.0]
 	land.turn = -0.54
 	land.pond = [-10.0, -26.0]
@@ -16,6 +17,9 @@ func _ready() -> void:
 	land.lanterns = [[-1.0, -21.0]]
 	land.bushes = [[-16.0, -18.8], [-13.5, -32.0], [4.7, -22.0]]
 	land.trees[1] = [-4.0, -32.0, 9.2]
+	# Keep the compact cottage and reflecting pool free of trunks.
+	land.trees = land.trees.filter(func(tree: Array) -> bool:
+		return MapData.point_of(tree).distance_to(MapData.point_of(land.cottage)) > 6.5)
 	land.sign = [2.5, -17.0, 1.32]
 	land.tunnel = [16.0, -20.0]
 	var map := MapData.new(land)
@@ -79,8 +83,8 @@ func _ready() -> void:
 	camera.look_at(Vector3(-7.8, 1.15, -16.32))
 	if "--capture" in OS.get_cmdline_user_args():
 		await _capture("key-art")
-		camera.position = Vector3(-7.34, 0.91, -14.27)
-		camera.look_at(Vector3(-7.32, 0.61, -16.03))
+		camera.position = Vector3(-7.34, 1.24, -14.12)
+		camera.look_at(Vector3(-7.32, 0.65, -16.03))
 		await _capture("key-art-watering")
 		camera.position = Vector3(-7.12, 0.94, -12.62)
 		camera.look_at(Vector3(-8.41, 0.65, -13.86))
@@ -101,7 +105,7 @@ func _crop(bed: PlotView, id: String, cell: Vector2i, height: float) -> void:
 	crop.mesh = PlantShapes.mesh_for(species, PlantShapes.look_of(Session.garden, number), number)
 	var point := (Vector2(cell) + Vector2.ONE * species.size * 0.5 - Vector2(slots.size) * 0.5) * MapData.SLOT
 	crop.position = Vector3(point.x, height + 0.03, point.y)
-	crop.rotation.y = 2.4 * number
+	GardenView.pose_crop(crop, id, number, point)
 	bed.add_child(crop)
 	if id == "tomato":
 		var stake := PieceModel.create(PieceKind.find("stake"), Vector2i(2, 2))

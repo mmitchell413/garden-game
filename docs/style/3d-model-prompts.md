@@ -1,5 +1,7 @@
 # 3D model prompts
 
+Use the [model and material details](style-brief.md#model-and-material-details) when designing each asset and the [visual review](style-brief.md#visual-review) when checking it in the game.
+
 Start from a picture whenever you can. Approve a flat-lit image first, then feed it to an image-to-3D tool such as Meshy or Tripo. The picture carries the style, and a bad design costs one image instead of a whole model.
 
 **Whole plants are not on this list.** The game generates them from code so that they can grow, droop and ripen. Generate only the parts worth modeling, such as fruit and flower heads.
@@ -9,7 +11,7 @@ Start from a picture whenever you can. Approve a flat-lit image first, then feed
 Use the flat-light block from the [image prompts](image-prompts.md#flat-light-block), because dark shadows in the picture [can cause black patches](https://docs.meshy.ai/en/webapp/image-to-3d) on the model.
 
 ```
-Stylized cartoon 3D game art: a single {object}, {materials}, {one sign of wear}, sized for a tiny garden gnome. Flat straight-on front view, whole object visible and centered, standing alone with clear space around it. Chunky solid parts throughout. Plain light grey background. Square 1:1 image.
+Stylized cartoon 3D game art: a single {object}, {materials}, {one sign of wear}, sized for a tiny garden gnome. Flat straight-on front view, whole object visible and centered, standing alone with clear space around it. Rounded, continuous forms with gently uneven edges, natural joins and selective hand-painted detail. Plain light grey background. Square 1:1 image.
 ```
 
 For gnomes and anything with a different back, also make side and back views and upload them together if your tool and plan accept several views.

@@ -12,6 +12,7 @@ const WALL_CENTER := -4.0
 
 var ground_material: ShaderMaterial
 var pond_material: ShaderMaterial
+var brook_material: ShaderMaterial
 
 
 func build(map: MapData, field: Texture2D) -> void:
@@ -58,9 +59,57 @@ func build(map: MapData, field: Texture2D) -> void:
 	water.material_override = pond_material
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
+	if map.has_brook:
+		_add_brook(map, field)
 
 	_add_wall_ring(Vector2.ZERO, WALL_SEGMENTS, func(angle: float) -> float: return map.reach_towards(angle) - 1.2)
 	_add_wall_ring(map.pond, 16, func(_angle: float) -> float: return map.pond_radius - 2.2)
+
+
+# The ribbon follows the channel, including the bends of the forest stream.
+# Store downstream distance in UV so brush strokes follow the current.
+func _add_brook(map: MapData, field: Texture2D) -> void:
+	var strip := SurfaceTool.new()
+	strip.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 61:
+		var z := 11.25 + i * 0.25
+		var along := clampf(z, 13.4, 22.0)
+		for side: float in [-1.0, 1.0]:
+			var x := side * (map.stream_width(along) + 0.78)
+			var at := Vector2(map.stream_center(along) + x, z) * map.cottage.sign()
+			strip.set_uv(Vector2(x, z))
+			strip.set_normal(Vector3.UP)
+			strip.add_vertex(Vector3(at.x, -0.115, at.y))
+	var surface := MeshInstance3D.new()
+	var ribbon := strip.commit()
+	if map.approach_kind == "sluice":
+		# Parabolic spill, narrowing as the water accelerates. The secondary
+		# UV distinguishes the falling sheet from the receiving surface.
+		var spill := SurfaceTool.new()
+		spill.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for i in 13:
+			var t := i / 12.0
+			for side: float in [-1.0, 1.0]:
+				var x := side * (0.46 - 0.13 * t)
+				var at := Vector2(6.0 + x, 22.02 - 1.48 * t) * map.cottage.sign()
+				var fall := maxf(t - 0.69, 0.0) / 0.31
+				spill.set_uv(Vector2(x, 22.0 - t * 2.04))
+				spill.set_uv2(Vector2(1, fall))
+				spill.set_normal(Vector3(0, 1, -map.cottage.sign().y * fall * 4.0).normalized())
+				spill.add_vertex(Vector3(at.x, 0.751 - 0.93 * fall * fall, at.y))
+		spill.commit(ribbon)
+	surface.mesh = ribbon
+	var finish := _make_material(preload("res://shaders/brook.gdshader"), field)
+	if map.approach_kind == "lagoon":
+		finish.set_shader_parameter("pool", Color("269b9f"))
+	elif map.approach_kind == "mill":
+		finish.set_shader_parameter("impact", 19.8)
+	elif map.approach_kind == "sluice":
+		finish.set_shader_parameter("impact", 20.54)
+	brook_material = finish
+	surface.material_override = finish
+	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(surface)
 
 
 ## Which path to paint on each square of the lawn, as a picture with one pixel for each.
@@ -73,6 +122,12 @@ func _contacts(map: MapData) -> ImageTexture:
 	const SCALE := 12
 	var marks := Image.create_empty(MapData.SIZE * SCALE, MapData.SIZE * SCALE, false, Image.FORMAT_RG8)
 	var spots := [[map.cottage, 5.2], [map.tunnel, 2.0]]
+	if map.has_brook:
+		spots.append([MapData.CROSSING * map.cottage.sign(), 2.18])
+	elif map.approach_kind == "well":
+		spots.append([MapData.WELL * map.cottage.sign(), 1.76])
+	for home: Vector2 in map.homes.values():
+		spots.append([home, 3.7])
 	if map.land.has("landmark"):
 		var origin := MapData.point_of(map.land.landmark)
 		match map.land.home:
@@ -95,6 +150,8 @@ func _contacts(map: MapData) -> ImageTexture:
 		spots.append([MapData.point_of(map.land[key]), 1.25])
 	for key in ["boulders", "trees", "lanterns"]:
 		for item: Array in map.land[key]:
+			if key == "trees" and map.home_distance(MapData.point_of(item)) < 4.8:
+				continue
 			var radius := 0.65 if key == "lanterns" else float(item[2]) * (0.33 if key == "trees" else 1.26)
 			spots.append([MapData.point_of(item), radius])
 			if key == "trees":

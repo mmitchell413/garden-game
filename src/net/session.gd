@@ -653,6 +653,27 @@ func build(kind_id: String, from: Vector2i, to: Vector2i) -> void:
 		_request_build.rpc_id(HOST_ID, kind_id, from, to)
 
 
+func furnish(slot: int, item: String) -> void:
+	if is_host():
+		_apply_furnishing(own_id(), slot, item)
+	elif mode == Mode.GUEST:
+		_request_furnishing.rpc_id(HOST_ID, slot, item)
+
+
+func _apply_furnishing(id: int, slot: int, item: String) -> void:
+	if may_build(id) and not sleepers.has(id):
+		_spread_patch(garden.furnish(slot, item))
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_furnishing(slot: int, item: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode != Mode.HOST or not _places.has(id) or _is_hurrying(id):
+		return
+	if slot >= 0 and slot < Garden.DISPLAY_COUNT and _places[id].distance_to(MapData.ROOM + MapData.DISPLAYS[slot]) < 3.0:
+		_apply_furnishing(id, slot, item)
+
+
 func move_piece(piece: int, corner: Vector2i, turns: int) -> void:
 	if is_host():
 		_apply_move(own_id(), piece, corner, turns)

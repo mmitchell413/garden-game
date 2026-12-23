@@ -236,7 +236,7 @@ def hills(prairie):
                     m.slab([(-w*.6,h-.2),(0,h+1.67),(w*.6,h-.2)][::-1],-2.7,2.7,roof,closed=True)
                     m.block(0,h+1.64,.33,.22,-2.77,2.77,"d38455",closed=True)
                     for s in (-1,1):
-                        m.cord([(0,h+1.65,2.705),(s*w*.6,h-.19,2.705)],.105,"dc915f",6,Z)
+                        m.cord([m.pos(0,h+1.65,2.705),m.pos(s*w*.6,h-.19,2.705)],.105,"dc915f",6,Z)
                     # Sunlit eaves, shuttered windows and a single chimney.
                     m.block(0,h-.29,w+.23,.21,-2.31,2.36,"995138",closed=True)
                     for u in (-.25*w,.25*w):
@@ -286,6 +286,8 @@ def hills(prairie):
                 foot = (sin(a)*r,crest(a)*.535-1.87,-cos(a)*r)
                 thicket(m,foot,1.67+.56*sin(i*2.13),"64703a",clustered=i%4==0)
             uv.extend([(.25,0)]*(len(m.points)-len(uv)))
+    # Decorations built in a wall plane must never leak into the playable garden.
+    assert all(x*x + z*z > 46**2 for x, _, z in m.points)
     save(m,"prairie" if prairie else "hollow",uv)
 
 

@@ -55,7 +55,7 @@ func _add_sign() -> void:
 	GardenKit.part(self, SIGN, GardenKit.Finish.JOINERY, Color.WHITE, post)
 	var words := Label3D.new()
 	words.text = "Mole Road"
-	words.font = CozyTheme.FONT
+	words.font = CozyTheme.SCRIPT
 	words.font_size = 64
 	words.pixel_size = 0.0034
 	words.outline_size = 0

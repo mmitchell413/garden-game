@@ -34,7 +34,7 @@ void fragment() {
 	vec3 moss = COLOR.rgb * (0.49 + 0.19 * wash + 0.18 * tuft + 0.14 * fleck + 0.23 * breaks);
 	float tuft_lip = smoothstep(0.54, 0.69, breaks * 0.56 + fleck * 0.24 + tuft * 0.2);
 	moss *= 0.9 + 0.19 * tuft_lip;
-	moss = mix(moss, vec3(0.81, 0.72, 0.29), tips * 0.64 + 0.12 * tuft_lip);
+	moss = mix(moss, vec3(0.81, 0.72, 0.29), tips * (0.21 + detail * 0.32) + 0.074 * tuft_lip);
 	moss *= 0.81 + 0.19 * smoothstep(0.0, 0.28, edge);
 	if (!FRONT_FACING) {
 		moss *= 0.73;

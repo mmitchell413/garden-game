@@ -45,6 +45,8 @@ func build(map: MapData) -> void:
 	_map = map
 	_rng.seed = 23
 	for tree: Array in map.land["trees"]:
+		if map.home_distance(MapData.point_of(tree)) < 4.8:
+			continue
 		var at := map.on_ground(MapData.point_of(tree))
 		var in_blossom: bool = tree.size() > 3 and tree[3] == 1.0
 		var kind := str(tree[4]) if tree.size() > 4 else str(map.land.get("tree", ""))
@@ -316,7 +318,7 @@ func _add_cypress(at: Vector3, height: float) -> void:
 func _add_bushes(map: MapData) -> void:
 	for pair: Array in map.land["bushes"]:
 		var spot := MapData.point_of(pair)
-		if not map.is_dry(spot):
+		if not map.is_dry(spot) or map.home_distance(spot) < 4.0 or map.stream_distance(spot) < 1.2 or map.path_distance(spot) < 1.52:
 			continue
 		_add_bush_body(map.on_ground(spot))
 		for i in 3:

@@ -101,6 +101,11 @@ var soil: Dictionary[Vector2i, Dictionary] = {}
 var plants: Dictionary[int, Dictionary] = {}
 ## The shared purse, seeds, basket and tools.
 var market := Market.new()
+# A display is bought at placement and returned at full price, like garden pieces.
+const FURNISHINGS := ["flower_sign", "bench", "glow_post", "butterfly_dish", "sanctuary",
+	"moon_lamp", "bloom_bunny", "sun_wheel", "pie_pumpkin", "snow_friend"]
+const DISPLAY_COUNT := 6
+var furnishings: Dictionary[int, String] = {}
 ## Species id -> [count, total quality], shared by everyone.
 var stores: Dictionary[String, Array]:
 	get:
@@ -1386,8 +1391,29 @@ static func _count(tally: Dictionary, key: String) -> void:
 
 # --- Sharing and saving ----------------------------------------------------------------
 
+func furnish(slot: int, item: String) -> Dictionary:
+	if slot < 0 or slot >= DISPLAY_COUNT or item == furnishings.get(slot, ""):
+		return {}
+	if item != "" and (item not in FURNISHINGS or not market.has_plan(item)):
+		return {}
+	var cost := furnishing_cost(slot, item)
+	if cost > market.coins:
+		return {}
+	market.coins -= cost
+	if item == "":
+		furnishings.erase(slot)
+	else:
+		furnishings[slot] = item
+	return {"furnishings": furnishings.duplicate(), "market": market.to_dictionary()}
+
+
+func furnishing_cost(slot: int, item: String) -> int:
+	var credit := PieceKind.find(furnishings[slot]).cost if furnishings.has(slot) else 0
+	return (PieceKind.find(item).cost if item != "" else 0) - credit
+
+
 func to_dictionary() -> Dictionary:
-	return {"pieces": layout.pieces.duplicate(true), "next_piece": layout.next_id,
+	return {"furnishings": furnishings.duplicate(), "pieces": layout.pieces.duplicate(true), "next_piece": layout.next_id,
 		"first_days": first_days.snapshot(),
 		"outing": outing.snapshot(),
 		"project": project.snapshot(),
@@ -1454,6 +1480,15 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 	# Before there were other gardens, neighbors counted by the date.
 	if GardenCalendar.festival_open(garden.current_day) and raw.get("festival_stops") is int:
 		garden.festival_stops = clampi(raw.festival_stops, 0, GardenCalendar.ALL_STOPS)
+	var room: Variant = raw.get("furnishings", {})
+	if not room is Dictionary:
+		return null
+	for slot: Variant in room:
+		if not slot is int or slot < 0 or slot >= DISPLAY_COUNT or not room[slot] is String:
+			return null
+		if room[slot] not in FURNISHINGS or not garden.market.has_plan(room[slot]):
+			return null
+		garden.furnishings[slot] = room[slot]
 	if garden.market.nights == 0:
 		garden.market.nights = garden.current_day
 	garden.rained = raw["rained"] if raw.get("rained") is float else 0.0
@@ -1511,6 +1546,8 @@ static func _fits(raw: Variant, example: Dictionary) -> bool:
 
 ## Applies a change that the host made.
 func apply_patch(patch: Dictionary) -> void:
+	if patch.has("furnishings"):
+		furnishings.assign(patch.furnishings)
 	if patch.has("outing"):
 		outing.restore(patch.outing)
 	if patch.has("project"):

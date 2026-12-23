@@ -133,7 +133,7 @@ void fragment() {
 				float heart = 1.0 - smoothstep(0.0, 0.76, blade_uv.x);
 				float spine = (1.0 - smoothstep(0.012, 0.12 + 0.13 * heart, across)) * heart;
 				vec3 sap = crop == 3 ? vec3(0.78, 0.83, 0.24) : vec3(0.61, 0.72, 0.42);
-				color = mix(color, sap, 0.33 * spine + 0.13 * heart + 0.18 * margin_light);
+				color = mix(color, sap, 0.33 * spine + 0.08 * heart + 0.052 * margin_light);
 				color += sap * fine * branch * 0.085 * (1.0 - across);
 				if (crop == 4) {
 					color *= vec3(0.86, 1.0, 1.16);
@@ -142,7 +142,7 @@ void fragment() {
 			float fold = smoothstep(0.09, 0.61, across) * (1.0 - smoothstep(0.64, 0.98, across));
 			color *= mix(vec3(0.65, 0.74, 0.74), vec3(1.055, 1.02, 0.95), blade_uv.x);
 			color *= 1.0 + fold * (wash * 0.095 + 0.029 * sin(rib * 6.283));
-			color += vec3(0.131, 0.127, 0.055) * (rim * 1.05 + fine * max(0.87 * stem, 0.62 * branch * (1.0 - across * across)));
+			color += vec3(0.131, 0.127, 0.055) * (rim * 0.42 + fine * max(0.87 * stem, 0.62 * branch * (1.0 - across * across)));
 		}
 	}
 	// Hail leaves small brown nicks, and frost a pale blue edge.
@@ -200,26 +200,32 @@ void light() {
 		}
 		SPECULAR_LIGHT += LIGHT_COLOR / PI * (wax * sunlight * max(face, 0.0));
 	}
+	// Pool cool shadow under the rosette, preserving the bright upper fans.
+	float crown = smoothstep(0.06, 0.57, rest.y);
+	float shelter = leaf_light * (1.0 - crown) * (1.0 - 0.46 * canopy_light);
+	lit *= 1.0 - 0.24 * shelter;
 	float thin = leaf_light * smoothstep(0.14, 0.96, -face);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	vec3 glow = vec3(0.34, 0.29, 0.085) * (thin + rim * max(face, 0.0));
+	vec3 glow = vec3(0.185, 0.168, 0.061) * (thin + rim * max(face, 0.0));
 	vec3 fill = vec3(0.105, 0.098, 0.116);
 	if (LIGHT_IS_DIRECTIONAL) {
 		float elevation = dot(NORMAL, VIEW_MATRIX[1].xyz);
 		// Transmitted sun gathers at thin, curled margins. Use the incident
 		// angle so the highlight travels around each fold as the sun moves.
-		float scatter = margin_light * canopy_light * leaf_light;
+		float grazing = smoothstep(0.23, 0.91, abs(face)) * smoothstep(-0.17, 0.65, elevation);
+		float scatter = margin_light * canopy_light * leaf_light * grazing;
+		fill *= mix(vec3(1.0), vec3(0.64, 0.76, 0.95), shelter);
 		// Broad waxy reflection on the upper side of a blade.
 		float sky_glint = max(dot(reflect(-LIGHT, NORMAL), VIEW), 0.0);
 		float wax_leaf = leaf_light * smoothstep(0.0, 0.88, elevation) * max(face, 0.0);
 		SPECULAR_LIGHT += LIGHT_COLOR / PI * vec3(0.066, 0.061, 0.032)
 			* (wax_leaf * pow(sky_glint, 5.0) * sunlight * canopy_light);
-		glow += vec3(0.31, 0.277, 0.093) * scatter * (0.44 + 0.56 * abs(face));
+		glow += vec3(0.22, 0.196, 0.078) * scatter * (0.44 + 0.56 * abs(face));
 		fill += vec3(0.09, 0.083, 0.022) * scatter * (1.0 - sunlight);
 		fill += garden_bounce(elevation, lit * sunlight);
 #if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 		// Let a little more direct light through thin, backlit leaf margins.
-		glow += vec3(0.215, 0.195, 0.09) * leaf_light * canopy_light
+		glow += vec3(0.105, 0.103, 0.05) * leaf_light * canopy_light
 			* (thin + rim * smoothstep(-0.4, 0.48, face));
 #endif
 		// Filter light through the blade even where the next leaf casts shade.

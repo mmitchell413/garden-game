@@ -39,7 +39,14 @@ var builder: Builder
 var lift := 0.0
 
 var _model := GnomeModel.new()
+# Tools and proximity checks stay at eye level even when the camera pulls back.
+var _eyes: Node3D
 var _camera: Camera3D
+var _clearance: PhysicsShapeQueryParameters3D
+var _outside := false
+var _arm_fraction := 1.0
+var _tending := 0.0
+var taking_photo := false
 var _name_tag: Label3D
 var _target_position := Vector3.ZERO
 var _target_yaw := 0.0
@@ -73,13 +80,20 @@ func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
 	shape.position.y = capsule.height / 2.0
 	add_child(shape)
 	if own:
-		_model.show_shadow_only()
+		_model.set_shadow_only(true)
+		_eyes = Node3D.new()
+		_eyes.position.y = EYE_HEIGHT
+		add_child(_eyes)
+		var sphere := SphereShape3D.new()
+		sphere.radius = 0.18
+		_clearance = PhysicsShapeQueryParameters3D.new()
+		_clearance.shape = sphere
+		_clearance.collision_mask = WORLD_LAYER
 		_camera = Camera3D.new()
-		_camera.position.y = EYE_HEIGHT
 		_camera.near = 0.05
 		_camera.far = SIGHT
 		_camera.fov = Settings.field_of_view
-		add_child(_camera)
+		_eyes.add_child(_camera)
 		_camera.make_current()
 		_add_own_hand(profile)
 		Settings.changed.connect(func() -> void: _camera.fov = Settings.field_of_view)
@@ -98,15 +112,15 @@ func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
 
 func take_tools(beds: GardenView, built: BuildView, profile: Dictionary) -> void:
 	belt = ToolBelt.new()
-	_camera.add_child(belt)
+	_eyes.add_child(belt)
 	belt.setup(self, beds, GnomeProfile.COAT_COLORS[profile["coat"]])
 	builder = Builder.new()
-	_camera.add_child(builder)
+	_eyes.add_child(builder)
 	builder.setup(self, belt, built)
 
 
 func watering_can() -> ToolModel:
-	return belt.watering_can() if is_own and belt else _model.watering_can()
+	return belt.watering_can() if is_own and belt and not _outside else _model.watering_can()
 
 
 func swing_tool() -> void:
@@ -148,7 +162,12 @@ func follow_pose(pose: Dictionary) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_own or Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
-	if event is InputEventMouseMotion:
+	if event.is_action_pressed("toggle_view") and belt and not belt.is_building and not belt.is_reading:
+		if Session.trip.is_empty() and not Session.is_in_bed(peer_id):
+			Settings.third_person = not Settings.third_person
+			Settings.save()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion:
 		_turn(event.screen_relative * MOUSE_SCALE * Settings.mouse_sensitivity)
 
 
@@ -216,9 +235,52 @@ func walk(wish: Vector2, skipping: bool, delta: float) -> void:
 	if _camera:
 		_bob = fposmod(_bob + speed * delta * 2.6, TAU)
 		var bounce := sin(_bob * 2.0) * 0.022 * clampf(speed / WALK_SPEED, 0.0, 1.0) if Settings.head_bob and not Settings.less_motion else 0.0
-		_camera.position.y = EYE_HEIGHT + bounce + lift
-		_camera.rotation.x = pitch
+		_eyes.position.y = EYE_HEIGHT + lift + (0.0 if Settings.third_person else bounce)
+		_eyes.rotation.x = pitch
+		_place_camera(delta)
 		_move_own_hand(delta)
+
+
+func _place_camera(delta: float) -> void:
+	var outside := Settings.third_person and not taking_photo and belt != null and not belt.is_building and lift < 0.05
+	if outside:
+		# Retract immediately at walls and ease back out once the path is clear.
+		# A lower shoulder keeps the horizon in view. Ease in only when the
+		# eye ray is on soil. Aiming, photo mode and building keep their own lens.
+		var tending := not belt.target.is_empty() and not Settings.less_motion
+		_tending = lerpf(_tending, 1.0 if tending else 0.0, 1.0 - exp(-5.2 * delta))
+		var arm := Vector3(1.03, 0.49, 2.46).lerp(Vector3(1.07, 0.14, 1.86), _tending)
+		# Keep some horizontal separation when looking steeply down into a bed.
+		arm = arm.rotated(Vector3.RIGHT, -minf(pitch, 0.0) * _tending * 0.52)
+		_clearance.transform = Transform3D(Basis.IDENTITY, _eyes.global_position)
+		_clearance.motion = _eyes.global_basis * arm
+		var safe := get_world_3d().direct_space_state.cast_motion(_clearance)[0]
+		_arm_fraction = minf(safe, _arm_fraction + delta * 3.0)
+		outside = _arm_fraction > 0.26
+		if outside:
+			_camera.position = arm * _arm_fraction
+			# Converge on the eye ray at soil level so the selected bed stays centered.
+			var focus := clampf(EYE_HEIGHT / maxf(-sin(pitch), 0.01), 1.0, 3.5)
+			_camera.basis = Basis.looking_at(Vector3.FORWARD * focus - _camera.position)
+	if outside:
+		_camera.fov = Settings.field_of_view * (1.0 - 0.155 * _tending * _arm_fraction)
+	else:
+		_tending = 0.0
+		if not taking_photo:
+			_camera.fov = Settings.field_of_view
+		_camera.transform = Transform3D.IDENTITY
+	if outside != _outside:
+		_outside = outside
+		_model.set_shadow_only(not outside)
+		belt.show_first_person_hands(not outside)
+	if outside:
+		_model.show_tool(belt.tool, belt.visible)
+
+
+## Follow the same footfalls as the camera, with the arms lagging a little.
+func step_offset() -> Vector3:
+	var pace := clampf(Vector2(velocity.x, velocity.z).length() / WALK_SPEED, 0.0, 1.0)
+	return Vector3(0.014 * sin(_bob), -0.009 * sin(2.0 * _bob - 0.5), 0.0) * pace
 
 
 func _bounce() -> void:
@@ -240,7 +302,7 @@ func _add_own_hand(profile: Dictionary) -> void:
 
 func _move_own_hand(delta: float) -> void:
 	_wave_left = maxf(_wave_left - delta, 0.0)
-	_own_hand.visible = is_waving()
+	_own_hand.visible = is_waving() and not _outside
 	var raised := smoothstep(0.0, 0.3, _wave_left) * smoothstep(0.0, 0.3, GnomeModel.WAVE_SECONDS - _wave_left)
 	_own_hand.position = Vector3(-0.2, lerpf(-0.5, -0.09, raised), -0.42)
 	_own_hand.scale.x = -1.0
@@ -282,6 +344,8 @@ func _tread(distance: float) -> void:
 
 
 func _underfoot() -> String:
+	if position.y < -20.0:
+		return "wood"
 	if Session.snow_depth() > DEEP_SNOW:
 		return "snow"
 	var map := Place.here.map()

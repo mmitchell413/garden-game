@@ -21,6 +21,7 @@ const CHANGEABLE: Dictionary[String, String] = {
 	"use_tool": "Use tool", "right_tool": "Right tool for the job", "next_seed": "Next seeds, or turn a piece",
 	"interact": "Talk, sleep or travel", "build": "Build", "move_piece": "Move a piece", "take_back": "Take a piece back",
 	"calendar": "Calendar", "journal": "Journal", "camera": "Camera and album", "wave": "Wave", "pass_hour": "Let an hour pass",
+	"toggle_view": "Switch first and third person",
 	"agree": "Say yes to a trip", "decline": "Say no to a trip",
 }
 const PAD_BUTTONS: Dictionary[String, JoyButton] = {
@@ -28,7 +29,7 @@ const PAD_BUTTONS: Dictionary[String, JoyButton] = {
 	"move_piece": JOY_BUTTON_X, "tool_previous": JOY_BUTTON_LEFT_SHOULDER, "tool_next": JOY_BUTTON_RIGHT_SHOULDER,
 	"skip_along": JOY_BUTTON_LEFT_STICK, "wave": JOY_BUTTON_RIGHT_STICK, "build": JOY_BUTTON_DPAD_UP,
 	"group_previous": JOY_BUTTON_DPAD_LEFT, "group_next": JOY_BUTTON_DPAD_RIGHT, "journal": JOY_BUTTON_DPAD_RIGHT,
-	"camera": JOY_BUTTON_DPAD_LEFT,
+	"camera": JOY_BUTTON_DPAD_LEFT, "toggle_view": JOY_BUTTON_B,
 	"calendar": JOY_BUTTON_BACK, "pass_hour": JOY_BUTTON_DPAD_DOWN, "pause": JOY_BUTTON_START,
 	"agree": JOY_BUTTON_Y, "decline": JOY_BUTTON_B,
 }

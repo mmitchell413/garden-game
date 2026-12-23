@@ -106,7 +106,7 @@ func _on_permissions_changed() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED or _belt.is_reading or Session.is_in_bed(_gnome.peer_id):
+	if _belt.indoors() or Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED or _belt.is_reading or Session.is_in_bed(_gnome.peer_id):
 		return
 	if event.is_action_pressed("build"):
 		if is_open:

@@ -56,6 +56,7 @@ func _ready() -> void:
 	_test_older_purse()
 	_test_saving()
 	_test_bedtime()
+	_test_furnishings()
 	await _test_using_tools()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -1454,6 +1455,31 @@ func _test_bedtime() -> void:
 
 
 ## Points at the bed and walks onto it the way a player does.
+func _test_furnishings() -> void:
+	var garden := Garden.new()
+	var old := garden.to_dictionary()
+	old.erase("furnishings")
+	_check(Garden.from_dictionary(old).furnishings.is_empty(), "old cottages open empty")
+	_check(garden.furnish(-1, "bench").is_empty() and garden.furnish(0, "tap").is_empty(), "only display pieces fit")
+	_check(garden.furnish(0, "moon_lamp").is_empty(), "the mooncap waits for fireflies")
+	garden.market.coins = 14
+	var patch := garden.furnish(0, "bench")
+	_equal(garden.market.coins, 0, "bench paid for once")
+	_check(garden.furnish(1, "bench").is_empty(), "no overdrafts")
+	var guest := Garden.new()
+	guest.apply_patch(patch)
+	_equal(guest.furnishings, garden.furnishings, "guest sees the bench")
+	garden.market.fireflies = Market.ALL_LIGHTS
+	garden.furnish(0, "moon_lamp")
+	_equal(garden.market.coins, 14, "replacing the bench returns its price")
+	var saved := garden.to_dictionary()
+	_equal(Garden.from_dictionary(saved).furnishings.get(0), "moon_lamp", "earned decoration survives saving")
+	saved.furnishings[0] = "tap"
+	_check(Garden.from_dictionary(saved) == null, "invalid furnishings rejected")
+	garden.furnish(0, "")
+	_check(garden.furnishings.is_empty(), "returning a piece clears its mat")
+
+
 func _test_using_tools() -> void:
 	var world := World.new()
 	add_child(world)
@@ -1461,6 +1487,35 @@ func _test_using_tools() -> void:
 	world.enter()
 	var gnome := world.own_gnome()
 	gnome.set_physics_process(false)
+	var mode := Controls.mouse_mode
+	Controls.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var press := InputEventAction.new()
+	press.pressed = true
+	press.action = "interact"
+	gnome.stand_at(Place.here.map().on_ground(Place.here.map().door))
+	gnome.belt._look()
+	gnome.belt._unhandled_input(press)
+	_check(gnome.belt.indoors(), "the cottage door leads inside")
+	for i in 18:
+		await get_tree().physics_frame
+		gnome.walk(Vector2.ZERO, false, 1.0 / 60)
+	_check(gnome.is_on_floor(), "room floor supports the player")
+	gnome.stand_at(MapData.ROOM + Vector3(-0.92, 0, -0.6))
+	gnome.belt._look()
+	press.action = "build"
+	gnome.belt._unhandled_input(press)
+	_equal(Session.garden.furnishings.get(2), "flower_sign", "build decorates the mat in front")
+	gnome.stand_at(MapData.ROOM + Vector3(-2.95, 0, -0.1))
+	gnome.belt._look()
+	_check(gnome.belt._at_bed, "sleep by the quilt")
+	gnome.stand_at(MapData.ROOM + Vector3(0, 0, 2))
+	gnome.face(PI)
+	gnome.belt._look()
+	press.action = "interact"
+	gnome.belt._unhandled_input(press)
+	_check(not gnome.belt.indoors() and gnome.belt.is_at_door, "step back into the same garden")
+	Controls.mouse_mode = mode
+	gnome.face(0)
 	gnome.position = Vector3(0.0, 0.0, -7.6)
 	var bed: GardenView = world.find_children("*", "GardenView", true, false)[0]
 	var eyes := gnome.position + Vector3.UP * Gnome.EYE_HEIGHT

@@ -1,6 +1,6 @@
 # Garden Game
 
-A cozy first-person gardening game for one to four garden gnomes, made with Godot 4.8. Plants
+A cozy gardening game for one to four garden gnomes, made with Godot 4.8. Plants
 follow real biology, scaled so that a season lasts 28 days.
 
 The game is being built in stages. So far you can lay out a garden with beds, paths, sprinklers
@@ -19,6 +19,7 @@ Release builds capture by default unless you pass `--free-mouse` after `--`.
 | --- | --- |
 | W A S D or arrows | Walk |
 | Mouse | Look |
+| V | Switch between third person (default) and first person |
 | Shift | Skip along |
 | Space | Hop |
 | Click | Use the tool in hand (hold to dig up a plant) |
@@ -29,11 +30,14 @@ Release builds capture by default unless you pass `--free-mouse` after `--`.
 | J | Journal of all hundred plants, and your seed box |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
 | C | Calendar and three-day forecast |
-| E | Check the mailbox, go to bed at the cottage door, talk at the market, or take the Mole Road at the round door |
+| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, or take the Mole Road at the round door |
 | Y and N | Agree to a trip a friend suggests, or not yet |
 | G | Wave |
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Take a break: settings, friends and all keys |
+
+Press **V** or the controller’s **B** button while exploring to switch views. The game remembers
+your choice on this device. You can also change it in Settings under View.
 
 Press **P** or D-pad left to compose a photograph. Use the tool button to take
 the picture and LT or **Q** to zoom. Open the album with
@@ -94,6 +98,18 @@ Look for the red flag beside the cottage after your first night. Face the mailbo
 press **E** to read a letter. Each morning brings another one. The last seven stay
 in the mailbox, and gifts wait until someone collects them for the whole group.
 Your mail follows you along the Mole Road.
+
+**Inside the cottage**  Face one of the six small round mats. Use R or the wheel to
+choose a decoration, B to place it and X to return it for its full price. Festival
+prizes, the butterfly sanctuary and the mooncap become available as you earn them.
+Each garden remembers its own room. Friends with building permission can decorate too.
+
+**Visiting neighbors**  Take the fork on the cottage path for Pip or the turn before
+the Mole Road for Burdock. From the far garden gate, the first branch toward the
+pond leads to Wren. Follow the branch opposite the old bell for Bramble.
+Press E to go inside, read the sealed note on the table or step back out.
+Bramble, Pip, Burdock and Wren still trade at their stalls. Their furniture stays
+in place, and your own quilt is where you sleep.
 
 Every key can be changed under **Settings**, on the Controls page. That is also where to find
 volume, text size, less motion, one press instead of holding, and lighter drawing for older

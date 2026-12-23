@@ -161,7 +161,7 @@ func _aim(slot: Vector2i) -> void:
 
 
 func _look_at(point: Vector3) -> void:
-	var eyes := get_viewport().get_camera_3d().global_position
+	var eyes := _own().belt.global_position
 	var offset := point - eyes
 	_own().face(atan2(-offset.x, -offset.z))
 	_own().pitch = atan2(offset.y, Vector2(offset.x, offset.z).length())

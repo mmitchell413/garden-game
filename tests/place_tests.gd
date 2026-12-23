@@ -64,6 +64,14 @@ func _test_seed_labels() -> void:
 
 func _test_land(place: Place) -> void:
 	var map := place.map()
+	for id in map.stalls:
+		var house := map.homes[id]
+		var porch := map.porch(id)
+		_check(house.distance_to(map.market) > 15.0, id + " lives beyond the market in " + place.id)
+		_check(map.is_dry(porch) and map.path_distance(porch) < 0.1, id + " has a dry path home in " + place.id)
+		for other in map.homes:
+			if other != id:
+				_check(house.distance_to(map.homes[other]) > 18.0, "each neighbor has a separate house")
 	for corner: Vector2 in [Vector2.ZERO, MapData.GARDEN_HALF, -MapData.GARDEN_HALF]:
 		_equal(map.height_at(corner.x, corner.y), 0.0, "%s has a flat lawn at %s" % [place.id, corner])
 	_check(map.height_at(map.pond.x, map.pond.y) < MapData.WATER_LEVEL, "%s has water in its pond" % place.id)
@@ -278,7 +286,12 @@ func _check_scenery(world: World, map: MapData) -> void:
 	_equal(pads.size(), 6, "all six lily pads cast contact shadows")
 	var bank: Texture2D = pond.get_shader_parameter("bank_profile")
 	_equal(bank.get_height(), 1, "pond reflections use a single strip of bank heights")
-	_equal(world._sky.water_surfaces.size(), 2 if map.land.has("sea") else 1, "only local waters follow the sky")
+	_equal(world._sky.water_surfaces.size(), 1 + int(map.land.has("sea")) + int(map.has_brook), "only local waters follow the sky")
+	if map.has_brook:
+		var crossing := MapData.CROSSING * map.cottage.sign()
+		_check(map.on_ground(crossing).y < -0.115, "water below the bridge in " + map.approach_kind)
+		_check(map.stream_distance(map.door) > 0.95, "clear threshold in " + map.approach_kind)
+		_check(world._sky.water_surfaces.back().get_shader_parameter("field") != null, "brook follows the height field")
 	if map.land.has("sea"):
 		var sea := world._backdrop.sea_material
 		_equal(world._sky.water_surfaces[1], sea, "coastal water receives sky updates")
@@ -410,6 +423,43 @@ func _check_seasonal_art(world: World) -> void:
 	view.snap()
 
 
+func _visit_houses(gnome: Gnome, map: MapData) -> void:
+	var mode := Controls.mouse_mode
+	Controls.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var press := InputEventAction.new()
+	press.action = "interact"
+	press.pressed = true
+	for id in map.homes:
+		var toward := map.home_facing(id)
+		var lane := map.lanes[id]
+		gnome.stand_at(map.on_ground(lane[-1]) + Vector3.UP * 0.05)
+		for i in range(lane.size() - 2, 0, -1):
+			await _walk_to(gnome, lane[i])
+			_check(_feet(gnome).distance_to(lane[i]) < 0.3, "walk the lane to " + id)
+		await _walk_to(gnome, map.porch(id))
+		_check(_feet(gnome).distance_to(map.porch(id)) < 0.3, "walk to the porch of " + id)
+		gnome.face(atan2(toward.x, toward.y))
+		gnome.belt._look()
+		_equal(gnome.belt.doorstep, id, "reach the door of " + id)
+		gnome.belt._unhandled_input(press)
+		_equal(gnome.belt.visiting, id, "enter the home of " + id)
+		await get_tree().physics_frame
+		for step in 12:
+			gnome.walk(Vector2.ZERO, false, 1.0 / 60)
+		_check(gnome.is_on_floor(), id + " has a solid floor")
+		await _walk_to(gnome, Vector2(MapData.ROOM.x, MapData.ROOM.z - 0.74), 55)
+		gnome.belt._look()
+		_check(gnome.belt.room_prompt().contains("note"), "read the note from " + id)
+		gnome.belt._unhandled_input(press)
+		_check(gnome.belt.room_prompt().contains(ToolBelt.HOUSE_NOTES[id]), "the letter belongs to " + id)
+		_check(gnome.belt._display == -1 and not gnome.belt._at_bed, "respect the furniture of " + id)
+		await _walk_to(gnome, Vector2(MapData.ROOM.x, MapData.ROOM.z + 2.0), 55)
+		gnome.belt._look()
+		gnome.belt._unhandled_input(press)
+		_check(not gnome.belt.indoors() and _feet(gnome).distance_to(map.porch(id)) < 0.2, "exit at the porch of " + id)
+	Controls.mouse_mode = mode
+
+
 func _test_walking(place: Place) -> void:
 	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
 	Place.here = place
@@ -426,6 +476,9 @@ func _test_walking(place: Place) -> void:
 	Session.garden_replaced.emit()
 	_check_market_models(world._market, map)
 	_check_scenery(world, map)
+	var start_position := gnome.position
+	await _visit_houses(gnome, map)
+	gnome.stand_at(start_position)
 	var side := signf(map.cottage.y)
 	await _walk_to(gnome, Vector2(0.0, side * 14.3))
 	await _walk_to(gnome, map.tunnel_stand)

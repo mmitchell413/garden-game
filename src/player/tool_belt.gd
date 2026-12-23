@@ -7,7 +7,15 @@ signal picked_tool
 signal talked(neighbor: String)
 signal reached_mailbox
 signal reached_tunnel
+signal room_changed
 
+var _display := -1
+var _selection := 0
+var _at_bed := false
+var _at_exit := false
+var _was_inside := false
+
+const WRIST := Vector3(0.046, -0.033, -0.024)
 const REPEAT_SECONDS := 0.28
 const HOLD_SECONDS := 0.9
 const ASIDE := 0.62
@@ -23,6 +31,9 @@ var offer := {}
 var hold_progress := 0.0
 var is_at_mailbox := false
 var is_at_door := false
+var doorstep := ""
+var visiting := ""
+var _note_open := false
 var is_at_tunnel := false
 ## The neighbor close enough to talk to, or "".
 var neighbor := ""
@@ -33,6 +44,7 @@ var is_building := false
 
 var _beds: GardenView
 var _gnome: Gnome
+var _rig := Node3D.new()
 var _hand := Node3D.new()
 var _glove: MeshInstance3D
 var _sleeve: MeshInstance3D
@@ -42,6 +54,8 @@ var _held: ToolModel
 var _wait := 0.0
 var _swing_left := 0.0
 var _swap_dip := 0.0
+var _recovery := Transform3D.IDENTITY
+var _repeating := false
 ## The plant or square last worked, so holding the button never repeats on the same spot.
 var _last_worked := ""
 var _hold_spot := ""
@@ -52,14 +66,15 @@ var _waking_left := 0.0
 func setup(gnome: Gnome, beds: GardenView, coat: Color) -> void:
 	_gnome = gnome
 	_beds = beds
-	add_child(_hand)
+	add_child(_rig)
+	_rig.add_child(_hand)
 	_glove = GardenKit.part(_hand, GardenKit.GRIP, GardenKit.Finish.LEATHER, Color.WHITE)
 	_sleeve = GardenKit.part(_hand, GardenKit.SLEEVE, GardenKit.Finish.WOOL, coat.lightened(0.1))
 	_hand.add_child(_support)
 	var left := GardenKit.part(_support, GardenKit.GRIP, GardenKit.Finish.LEATHER, Color.WHITE)
 	left.basis = Basis.from_scale(Vector3(-1, 1, 1)) * ToolModel.grip_basis(-1.25)
 	_left_sleeve = GardenKit.part(_support, GardenKit.SLEEVE, GardenKit.Finish.WOOL, coat.lightened(0.1))
-	_left_sleeve.position = left.basis * Vector3(0.035, -0.025, -0.026)
+	_left_sleeve.position = left.basis * WRIST
 	_show_tool()
 	# A plant may vanish between frames, so never keep pointing at one that is gone.
 	Session.garden_changed.connect(func(_patch: Dictionary) -> void: _look())
@@ -84,10 +99,15 @@ func choose(new_tool: Garden.Tool) -> void:
 	picked_tool.emit()
 
 
+func show_first_person_hands(shown: bool) -> void:
+	_rig.visible = shown
+
+
 func _show_tool() -> void:
 	if _held:
 		_held.queue_free()
 	_swing_left = 0.0
+	_repeating = false
 	_held = ToolModel.create(tool)
 	_hand.add_child(_held)
 	if tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]:
@@ -104,13 +124,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _waking_left > 0.0 or is_reading or is_building:
 		return
+	if indoors() and not Session.is_in_bed(_gnome.peer_id):
+		_room_input(event)
+		return
 	if event.is_action_pressed("interact"):
 		if Session.is_in_bed(_gnome.peer_id):
 			Session.set_in_bed(false)
 		elif is_at_mailbox:
 			reached_mailbox.emit()
-		elif is_at_door:
-			Session.set_in_bed(true)
+		elif is_at_door or doorstep != "":
+			get_tree().call_group("village_rooms", "visit_home", doorstep)
+			_gnome.stand_at(MapData.room_origin(doorstep) + Vector3(0, 0.05, 1.94))
+			_gnome.face(0)
+			Sounds.play("door")
+			_look()
 		elif neighbor != "":
 			talked.emit(neighbor)
 		elif is_at_tunnel:
@@ -191,12 +218,137 @@ func _is_facing(point: Vector2) -> bool:
 	return ahead.dot((point - Vector2(_gnome.position.x, _gnome.position.z)).normalized()) > 0.3
 
 
+func indoors() -> bool:
+	return _gnome.position.y < -20.0
+
+
+func _room_input(event: InputEvent) -> void:
+	if event.is_action_pressed("interact"):
+		if _at_exit:
+			var map := Place.here.map()
+			var outside := map.porch(visiting) if visiting != "" else map.door + map.cottage.direction_to(map.door) * 0.95
+			var toward := map.home_facing(visiting) if visiting != "" else map.cottage.direction_to(map.door)
+			_gnome.stand_at(map.on_ground(outside) + Vector3.UP * 0.05)
+			_gnome.face(atan2(-toward.x, -toward.y))
+			Sounds.play("door")
+			_look()
+		elif visiting != "":
+			if _near_desk():
+				_note_open = not _note_open
+		elif _at_bed:
+			Session.set_in_bed(true)
+		return
+	if visiting != "" or _display < 0 or not Session.may_build(_gnome.peer_id):
+		return
+	if event.is_action_pressed("tool_next") or event.is_action_pressed("tool_previous") or event.is_action_pressed("next_seed"):
+		var step := -1 if event.is_action_pressed("tool_previous") else 1
+		for i in Garden.FURNISHINGS.size():
+			_selection = posmod(_selection + step, Garden.FURNISHINGS.size())
+			if Session.garden.market.has_plan(Garden.FURNISHINGS[_selection]):
+				break
+	elif event.is_action_pressed("build"):
+		var item: String = Garden.FURNISHINGS[_selection]
+		if Session.garden.furnishing_cost(_display, item) > Session.garden.market.coins:
+			Session.told.emit("A few more coins will cover this one.")
+		else:
+			Session.furnish(_display, item)
+	elif event.is_action_pressed("take_back"):
+		Session.furnish(_display, "")
+
+
+const HOUSE_NOTES := {
+	"bramble": "Leave a bowl for the last grower back.\nSoup tastes better with company.",
+	"pip": "Six seeds in the little pot.\nSave the brightest bloom to paint on the packet!",
+	"burdock": "Measure for two hats, side by side.\nThen put the kettle on.",
+	"wren": "The swallows flew low this morning.\nI’ll take my tea under the eaves.",
+}
+
+
+func _near_desk() -> bool:
+	var letter := MapData.room_origin(visiting) + MapData.letter_position(visiting)
+	return global_position.distance_to(letter) < 1.8 and _is_facing(Vector2(letter.x, letter.z))
+
+
+func _look_around_room() -> void:
+	var at := _gnome.position - MapData.room_origin(visiting)
+	at.y = 0
+	var ahead := -global_basis.z
+	ahead.y = 0
+	ahead = ahead.normalized()
+	_at_exit = at.distance_to(MapData.EXIT) < 1.85 and ahead.z > 0.5
+	_at_bed = visiting == "" and at.distance_to(MapData.BED) < 2.12 and ahead.dot(at.direction_to(MapData.BED)) > 0.5
+	_display = -1
+	if _note_open and (visiting == "" or not _near_desk()):
+		_note_open = false
+	if visiting != "" or _at_bed or _at_exit:
+		return
+	var best := 0.53
+	for i in MapData.DISPLAYS.size():
+		var spot := MapData.DISPLAYS[i]
+		var score := ahead.dot(at.direction_to(spot))
+		if at.distance_to(spot) < 2.25 and score > best:
+			best = score
+			_display = i
+	if not Session.garden.market.has_plan(Garden.FURNISHINGS[_selection]):
+		_selection = 0
+
+
+func room_prompt() -> String:
+	if _at_exit:
+		return "{interact}   Step outside"
+	if visiting != "":
+		if _note_open:
+			return HOUSE_NOTES[visiting] + "\n{interact}   Put the note back"
+		var owner := Neighbor.find(visiting)
+		return "{interact}   Read %s’s note" % owner.title if _near_desk() else ""
+	if _at_bed:
+		return "{interact}   Sleep until morning"
+	if not Session.may_build(_gnome.peer_id):
+		return "The host is furnishing the cottage"
+	if _display < 0:
+		return "Face a round mat to decorate  ·  Sleep by the quilt"
+	var garden := Session.garden
+	var item: String = Garden.FURNISHINGS[_selection]
+	var cost := garden.furnishing_cost(_display, item)
+	var current: String = garden.furnishings.get(_display, "")
+	var price := "%d coins" % cost if cost > 0 else ("%d coins back" % -cost if cost < 0 else "free")
+	var words := "{next_seed}   Choose   ·   " + PieceKind.find(item).title.capitalize()
+	if current != item:
+		words += "   ·   {build}   Place (%s)" % price
+	if current != "":
+		words += "\n{take_back}   Return " + PieceKind.find(current).title
+	return words
+
+
 func _look() -> void:
+	visiting = MapData.resident_at(_gnome.position.y) if indoors() else ""
+	doorstep = ""
+	if indoors() != _was_inside:
+		_was_inside = indoors()
+		room_changed.emit()
+	if indoors():
+		is_at_door = false
+		is_at_mailbox = false
+		is_at_tunnel = false
+		neighbor = ""
+		target = {}
+		offer = {}
+		var previous := _display
+		_look_around_room()
+		if _display != previous:
+			get_tree().call_group("cottage_mats", "highlight", _display)
+		return
+	_display = -1
+	_note_open = false
 	var is_playing := not is_reading and not is_building and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
 	var feet := Vector2(_gnome.position.x, _gnome.position.z)
 	var mailbox := Place.here.map().mailbox
 	is_at_mailbox = is_playing and feet.distance_to(mailbox) < MapData.MAIL_REACH and _is_facing(mailbox)
 	is_at_door = feet.distance_to(Place.here.map().door) < 1.9
+	if is_playing:
+		var id := Place.here.map().home_near(feet)
+		if id != "" and _is_facing(Place.here.map().homes[id]):
+			doorstep = id
 	neighbor = Place.here.map().neighbor_near(feet) if is_playing else ""
 	is_at_tunnel = is_playing and Place.here.map().is_at_tunnel(feet) and _is_facing(Place.here.map().tunnel)
 	target = _beds.look_at_soil(global_position, -global_basis.z) if is_playing else {}
@@ -265,7 +417,10 @@ func _hold_on(spot: String, delta: float) -> void:
 func _use(spot: String) -> void:
 	_last_worked = spot
 	_wait = REPEAT_SECONDS
+	_repeating = _swing_left > 0.0
+	_recovery = _hand.transform
 	_swing_left = SWING_SECONDS
+	_gnome.swing_tool()
 	Session.use_tool(tool, target["slot"], packet_id())
 
 
@@ -274,53 +429,73 @@ func _move_hand(delta: float) -> void:
 	_swap_dip = maxf(_swap_dip - delta * 4.0, 0.0)
 	_hand.visible = not is_building and not is_reading and not Session.is_in_bed(_gnome.peer_id)
 	_support.visible = tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE] and not _gnome.is_waving()
+	# Keep the tools near the camera to clear the ground when looking down.
+	# Compensate for the player's lens without changing the aiming ray.
+	var lens := tan(deg_to_rad(Settings.field_of_view * 0.5)) / tan(deg_to_rad(37.5))
+	_rig.scale = Vector3(lens, lens, 1.0) * 0.46
 	var t := 1.0 - _swing_left / SWING_SECONDS
-	var push := ToolModel.stroke(t)
-	var lift := sin(PI * push)
-	var roll := -1.15
+	# Reach first, then turn the wrist. On recovery the edge clears the
+	# ground before the grip comes back toward the body.
+	var reach := smoothstep(0.0, 0.41, t) * (1.0 - smoothstep(0.51, 1.0, t))
+	var strike := smoothstep(0.16, 0.49, t) * (1.0 - smoothstep(0.57, 0.94, t))
+	var lift := reach * (1.0 - strike)
+	var roll := -1.35
 	match tool:
 		Garden.Tool.SHOVEL:
-			_hand.position = Vector3(0.33, -0.235, -0.47) + Vector3(-0.09, 0.05, -0.18) * push
-			_hand.rotation = Vector3(0.09 - 0.41 * push, 0.56 - 0.27 * push, 0.12 - 0.12 * push)
+			_hand.position = Vector3(0.32, -0.253, -0.48) + Vector3(0.005, 0.012, -0.09) * reach
+			_hand.rotation = Vector3(0.06 + 0.12 * lift - 0.30 * strike, 0.86 - 0.32 * reach, 0.46 - 0.83 * strike)
 		Garden.Tool.HOE:
-			# Set the blade out ahead, then draw it back through the soil.
-			var pull := smoothstep(0.32, 0.7, t) * (1.0 - smoothstep(0.7, 1.0, t))
-			_hand.position = Vector3(0.32, -0.225, -0.49) + Vector3(-0.13, 0.055, -0.24) * push
-			_hand.position += Vector3(0.055, -0.08, 0.19) * pull
-			_hand.rotation = Vector3(0.14 - 0.32 * push - 0.1 * pull, 0.56 - 0.29 * push, 0.05)
+			var pull := smoothstep(0.46, 0.72, t) * (1.0 - smoothstep(0.72, 1.0, t))
+			_hand.position = Vector3(0.31, -0.26, -0.47) + Vector3(-0.01, 0.018, -0.15) * reach
+			_hand.position += Vector3(0.025, -0.035, 0.13) * pull
+			_hand.rotation = Vector3(0.1 + 0.18 * lift - 0.23 * strike, 0.89 - 0.32 * reach, -0.12)
 		Garden.Tool.CAN:
-			_hand.position = Vector3(0.54, -0.18, -0.72) + Vector3(-0.21, 0.12, -0.12) * push
-			_hand.rotation = Vector3(-0.76 * push, 0.56, 0)
-			roll = -0.54
+			# Tip early so the spout stays down through the shower.
+			var pour := smoothstep(0.0, 0.32, t) * (1.0 - smoothstep(0.57, 1.0, t))
+			_hand.position = Vector3(0.485, -0.14, -0.705) + Vector3(-0.12, 0.074, -0.09) * reach
+			_hand.rotation = Vector3(-0.78 * pour, 0.75 - 0.24 * reach, -0.06 * reach)
+			roll = -0.24 + 0.3 * pour
 		Garden.Tool.BASKET:
-			_hand.position = Vector3(0.55, -0.17, -0.77) + Vector3(-0.16, 0.04, -0.14) * push
-			_hand.rotation = Vector3(-0.08 * push, 0.55 - 0.16 * push, 0)
-			roll = -0.54
+			_hand.position = Vector3(0.45, -0.14, -0.68) + Vector3(-0.2, 0.045, -0.14) * reach
+			_hand.rotation = Vector3(0.12 * (reach - strike), 0.68 - 0.27 * reach, -0.14 * strike)
+			roll = -0.55
 		Garden.Tool.TROWEL:
-			_hand.position = Vector3(0.31, -0.2, -0.48) + Vector3(-0.14, -0.04, -0.19) * push
-			_hand.rotation = Vector3(0.17 - 0.55 * push, 0.32, 0.32 - 0.28 * push)
+			_hand.position = Vector3(0.285, -0.228, -0.49) + Vector3(-0.085, 0.03, -0.13) * reach
+			_hand.rotation = Vector3(0.34 + 0.13 * lift - 0.61 * strike, 0.66 + 0.12 * strike, 0.42 - 0.24 * strike)
 		Garden.Tool.SHEARS:
-			_hand.position = Vector3(0.32, -0.2, -0.49) + Vector3(-0.15, 0.025, -0.18) * push
-			_hand.rotation = Vector3(0.14 - 0.16 * push, 0.33, 0.12)
-			_held.snip(smoothstep(0.56, 1.0, push))
-	_hand.position.y += 0.045 * lift - 0.42 * smoothstep(0, 1, _swap_dip)
+			_hand.position = Vector3(0.32, -0.23, -0.45) + Vector3(-0.12, 0.07, -0.14) * reach
+			_hand.rotation = Vector3(0.26 - 0.11 * reach, 0.61 + 0.09 * reach, 0.48 - 0.22 * strike)
+			_held.snip(smoothstep(0.32, 0.46, t) * (1.0 - smoothstep(0.58, 0.84, t)))
+
+	if tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]:
+		_hand.position += Vector3(0.085, -0.141, 0.0) * (1.0 - reach)
+	var dip := smoothstep(0.0, 1.0, _swap_dip)
+	_hand.position.y += 0.04 * lift - 0.56 * dip
+	_hand.rotation.x -= 0.55 * dip
+	if Settings.head_bob and not Settings.less_motion:
+		_hand.position += _gnome.step_offset() * (1.0 - reach)
+	if _repeating and t < 0.26:
+		_hand.transform = _recovery.interpolate_with(_hand.transform, smoothstep(0.0, 0.26, t))
 	_glove.basis = ToolModel.grip_basis(roll)
 	if tool == Garden.Tool.SHOVEL:
-		_glove.basis = Basis(Vector3.UP, PI / 2) * ToolModel.grip_basis(-0.35)
-	_sleeve.position = _glove.basis * Vector3(0.035, -0.025, -0.026)
-	var elbow := Vector3(0.86, -0.53, -0.09)
+		_glove.basis = Basis(Vector3.UP, PI / 2) * ToolModel.grip_basis(-2.65)
+	_sleeve.position = _glove.basis * WRIST
+	var elbow := Vector3(0.62, -0.56, -0.16)
 	if tool == Garden.Tool.CAN:
-		elbow = Vector3(1.12, -0.38, -0.24)
+		elbow = Vector3(1.04, -0.4 + 0.11 * reach, -0.39)
+	elif tool == Garden.Tool.BASKET:
+		elbow = Vector3(0.85, -0.47, -0.28)
 	_aim_sleeve(_sleeve, elbow)
 	if _support.visible:
-		_aim_sleeve(_left_sleeve, Vector3(-0.49, -0.76, -0.12), _support.position)
+		_aim_sleeve(_left_sleeve, Vector3(-0.52, -0.56, -0.23), _support.position)
 
 
 func _aim_sleeve(sleeve: Node3D, elbow: Vector3, grip := Vector3.ZERO) -> void:
 	var cuff := _hand.transform * (grip + sleeve.position)
 	var forearm := elbow - cuff
-	var length := Vector3(1, 1, forearm.length() / 0.31)
-	sleeve.basis = _hand.basis.inverse() * Basis.looking_at(-forearm) * Basis.from_scale(length)
+	# Keep the cuff a consistent length as the arm reaches out.
+	var length := 2.6 if sleeve == _left_sleeve else 1.85
+	sleeve.basis = _hand.basis.inverse() * Basis.looking_at(-forearm) * Basis.from_scale(Vector3(1.12, 1.12, length))
 
 
 func watering_can() -> ToolModel:

@@ -35,6 +35,7 @@ var _mail_flag: Node3D
 var _letter: Node3D
 var _festival := Node3D.new()
 var _map: MapData
+var _rooms: Dictionary[String, Node3D] = {}
 var _rng := RandomNumberGenerator.new()
 var _lamps: Array[OmniLight3D] = []
 var _glass: ShaderMaterial
@@ -62,6 +63,10 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 	home.rotation.y = map.cottage_turn
 	add_child(home)
 	home.build(map.land["home"], _glass)
+	_add_village()
+	add_to_group("village_rooms")
+	_rooms[""] = preload("res://src/world/interior.gd").new()
+	add_child(_rooms[""])
 	_add_mailbox()
 	add_child(_festival)
 	Session.garden_replaced.connect(_refresh_festival)
@@ -78,6 +83,9 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 		landmark.build(map, _glass)
 	_add_fence()
 	_add_flower_borders()
+	var approach := preload("res://src/world/garden_walk.gd").new()
+	add_child(approach)
+	approach.build(map, home)
 	_add_stones()
 	for spot: Array in map.land["lanterns"]:
 		_add_lantern(MapData.point_of(spot))
@@ -107,6 +115,11 @@ func set_life(night: float, high: float, falling: float) -> void:
 	_update_mooncaps(night)
 	_visitors.set_weather(night, high, falling)
 	_glass.set_shader_parameter("glow_strength", night * 1.5)
+	var camera := get_viewport().get_camera_3d()
+	for room in _rooms.values():
+		room.visible = camera != null and absf(camera.global_position.y - room.position.y) < 5.0
+		if room.visible:
+			room.set_night(night)
 	for lamp in _lamps:
 		lamp.light_energy = night * 2.2
 		lamp.visible = night > 0.01
@@ -202,6 +215,40 @@ func frame_photo(image: Texture2D) -> void:
 		_easel.add_child(_print)
 	_print.pixel_size = 0.99 / image.get_width()
 	_print.texture = image
+
+
+# Only build the furnished room when this computer visits it.
+func visit_home(id: String) -> void:
+	if not _rooms.has(id):
+		var room := preload("res://src/world/neighbor_home.gd").new(id)
+		_rooms[id] = room
+		add_child(room)
+
+
+func _add_village() -> void:
+	for id in _map.homes:
+		var spot := _map.homes[id]
+		var facing := _map.home_facing(id)
+		var house := Home.new()
+		house.name = id.capitalize() + "House"
+		house.position = _map.on_ground(spot)
+		house.rotation.y = atan2(facing.x, facing.y)
+		house.scale = Vector3.ONE * 0.72
+		add_child(house)
+		house.build(Home.RESIDENCES[id], _glass)
+		var resident := Neighbor.find(id)
+		var sill: Vector2 = Home.THRESHOLDS[Home.RESIDENCES[id]]
+		var lintel := Vector3(0, sill.y + 2.26, sill.x + 0.405)
+		Paint.part(house, Paint.rounded(Vector3(1.39, 0.34, 0.12)), Color(resident.look.hat_color), lintel)
+		var plaque := Label3D.new()
+		plaque.text = resident.title
+		plaque.font = CozyTheme.SCRIPT
+		plaque.font_size = 62
+		plaque.pixel_size = 0.00365
+		plaque.modulate = Color("fff1c6")
+		plaque.outline_modulate = Color("492d22")
+		plaque.position = lintel + Vector3(0, 0, 0.075)
+		house.add_child(plaque)
 
 
 func _add_mailbox() -> void:
@@ -328,8 +375,16 @@ func _add_stones() -> void:
 			for j in count:
 				var point := path[i].lerp(path[i + 1], float(j) / count)
 				point += Vector2(_rng.randf_range(-0.14, 0.14), _rng.randf_range(-0.14, 0.14))
-				var size := _rng.randf_range(0.81, 0.94)
+				var size := _rng.randf_range(0.73, 0.96)
+				if _map.stream_distance(point) < 0.68:
+					continue
 				var turn := Basis(Vector3.UP, _rng.randf() * TAU)
+				# The hut landing replaces the stone directly under its door.
+				if _map.approach_kind == "lagoon" and point.distance_to(_map.door) < 0.8:
+					continue
+				# Leave a full flagstone radius clear at both bridge abutments.
+				if _map.has_brook and (point * _map.cottage.sign()).distance_to(MapData.CROSSING) < 2.64:
+					continue
 				var basis := _slope_at(point) * turn.scaled(Vector3(size, 0.95, size))
 				var pose := Transform3D(basis, _map.on_ground(point))
 				if _snail_spot == Vector3.ZERO and j == 1:
@@ -380,6 +435,8 @@ func _add_mushrooms() -> void:
 	_cap_material.shader = Home.ORGANIC_ROOF
 	for spot: Array in _map.land["mushrooms"]:
 		var cluster := MapData.point_of(spot)
+		if _map.home_distance(cluster) < 4.6:
+			continue
 		for i in _rng.randi_range(3, 5):
 			var mushroom := StaticBody3D.new()
 			mushroom.add_to_group(Gnome.BOUNCY)
@@ -628,7 +685,7 @@ func _add_garden_corner() -> void:
 	for face: float in [-1.0, 1.0]:
 		var words := Label3D.new()
 		words.text = Place.here.title
-		words.font = CozyTheme.FONT
+		words.font = CozyTheme.SCRIPT
 		words.font_size = 64
 		words.pixel_size = 0.0028
 		words.outline_size = 0

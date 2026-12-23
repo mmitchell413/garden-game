@@ -15,6 +15,13 @@ const PANE := preload("res://assets/models/cottage/pane.glb")
 static var _pot_finish: ShaderMaterial
 const POT := preload("res://assets/models/cottage/pot.glb")
 
+const RESIDENCES := {"bramble": "farmhouse", "pip": "stump", "burdock": "chalet", "wren": "hut"}
+# Depth and sill height of the regional door meshes, from tools/models/homes.py.
+const THRESHOLDS := {
+	"farmhouse": Vector2(2.51, 0), "chalet": Vector2(2.57, 0), "villa": Vector2(2.5, 0),
+	"stump": Vector2(2.72, 0.038), "hut": Vector2(2.31, 0.248),
+}
+
 const REGIONAL := {
 	"farmhouse": {
 		"body": preload("res://assets/models/homes/farmhouse/body.glb"),

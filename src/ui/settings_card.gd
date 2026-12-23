@@ -135,6 +135,7 @@ func _make_sound() -> Control:
 func _make_view() -> Control:
 	var page := _make_page()
 	_add_choice(page, "Text size", "text_size", TEXT_SIZES)
+	_add_switch(page, "Third-person view", "third_person")
 	_add_slider(page, "Field of view", "field_of_view", 55.0, 100.0)
 	_add_slider(page, "Grass density", "grass_density", 0.1, 1.0)
 	_add_switch(page, "Lighter drawing, for older computers", "light_detail")

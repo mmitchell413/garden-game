@@ -138,6 +138,7 @@ func start() -> void:
 		return
 	if Session.is_in_bed(Session.own_id()) or not Session.trip.is_empty() or _hud.is_calendar_open():
 		return
+	gnome.taking_photo = true
 	gnome.belt.is_reading = true
 	_hud.hide()
 	show()
@@ -153,6 +154,7 @@ func close() -> void:
 	Session.is_talking = false
 	var gnome := _world.own_gnome()
 	if gnome:
+		gnome.taking_photo = false
 		gnome.belt.is_reading = false
 		get_viewport().get_camera_3d().fov = Settings.field_of_view
 	_hud.show()

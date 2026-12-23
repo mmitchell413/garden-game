@@ -8,9 +8,9 @@ signal card_closed
 
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 9.0
-const HINTS := "{right_tool}  choose tool     {build}  build     {calendar}  calendar     {journal}  journal     {camera}  camera     {pause}  all keys"
+const HINTS := "{right_tool}  choose tool     {build}  build     {calendar}  calendar     {journal}  journal     {camera}  camera     {toggle_view}  view     {pause}  all keys"
 ## Names of buttons are longer, so fewer fit.
-const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {pause}  all buttons"
+const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {toggle_view}  view     {pause}  all buttons"
 ## How long the eyes stay closed and open again on a new day.
 const MORNING_SECONDS := 3.6
 const NOTES_SECONDS := 25.0
@@ -224,6 +224,7 @@ func begin(gnome: Gnome) -> void:
 	_toolbar.use_belt(_belt)
 	_build_bar.use_builder(_builder)
 	_belt.talked.connect(_open_stall)
+	_belt.room_changed.connect(_match_builder)
 	_belt.reached_mailbox.connect(_open_mail)
 	_belt.reached_tunnel.connect(_open_travel)
 	_refresh_trip()
@@ -281,7 +282,10 @@ func _process(delta: float) -> void:
 	if not Session.is_active():
 		return
 	_date.text = GardenCalendar.label(Session.clock.day)
-	_time.text = "%s  ·  %s" % [Session.clock.time_label(), Place.here.title]
+	var location := Place.here.title
+	if is_instance_valid(_belt) and _belt.visiting != "":
+		location = Neighbor.find(_belt.visiting).title + "’s home"
+	_time.text = "%s  ·  %s" % [Session.clock.time_label(), location]
 	var today := Session.today()
 	_sky_icon.texture = ToolIcons.weather(today.kind, 28)
 	_sky_words.text = GardenWords.sky_text(today, Session.clock.hour)
@@ -524,10 +528,10 @@ func _match_builder() -> void:
 	_morning.visible = not reading
 	_status.visible = not reading
 	_dot.visible = not reading
-	_toolbar.visible = not _builder.is_open and not reading and not _net.visible and not _hive and _story_spot == ""
+	_toolbar.visible = not _belt.indoors() and not _builder.is_open and not reading and not _net.visible and not _hive and _story_spot == ""
 	_build_bar.visible = _builder.is_open and not reading
 	_hints.visible = _toolbar.visible
-	_prompt.offset_top = -120 if _builder.is_open else (132 if _hive or _story_spot != "" else 26)
+	_prompt.offset_top = -120 if _builder.is_open else (132 if _hive or _story_spot != "" or _belt.indoors() else 26)
 	_hold_bar.offset_top = 118 if _hive else 14
 	_hold_bar.offset_bottom = _hold_bar.offset_top + 10
 	_toast.offset_top = -205 if _builder.is_open else -120
@@ -682,7 +686,7 @@ func _show_net(path: int) -> void:
 		var sweep := 0.0 if Settings.less_motion else sin(PI * _swing / 0.56)
 		_net.position = Vector3(0.37 - sweep * 0.25, -0.46, -0.66 - sweep * 0.28)
 		_net.rotation = Vector3(-0.31 - 0.34 * sweep, -0.46, -0.22 + 0.63 * sweep)
-	_belt.visible = not _net.visible and not _at_rod() and not _hive and _story_spot == ""
+	_belt.visible = not _belt.indoors() and not _net.visible and not _at_rod() and not _hive and _story_spot == ""
 
 
 func _featured_wings(path: int) -> bool:
@@ -743,7 +747,7 @@ func _at_rack() -> bool:
 		return false
 	var spot := Place.here.map().ribbon_rack
 	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
-	return feet.distance_to(spot) < 2.2 and _belt._is_facing(spot)
+	return _belt.doorstep == "" and feet.distance_to(spot) < 2.2 and _belt._is_facing(spot)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -926,8 +930,8 @@ func _refresh_target() -> void:
 		elif Session.clock.day > 1 or Session.garden.first_days.pulled:
 			_next_step_words.text = Session.garden.first_days.clue(Session.clock.day, Session.garden.festival_stops)
 	_guide.follow(Session.garden, Session.clock.day, _belt.global_position)
-	_guide.visible = not _guide.is_done and Settings.show_guide and not is_reading and not _builder.is_open
-	_next_step.visible = target.is_empty() and not _notes.visible and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
+	_guide.visible = not _belt.indoors() and not _guide.is_done and Settings.show_guide and not is_reading and not _builder.is_open
+	_next_step.visible = not _belt.indoors() and target.is_empty() and not _notes.visible and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
 	_prompt.text = "" if is_reading else Controls.fill(_prompt_text())
 	_prompt.visible = _prompt.text != ""
 	_prompt.reset_size()
@@ -945,6 +949,8 @@ func _refresh_target() -> void:
 func _prompt_text() -> String:
 	if Session.is_in_bed(Session.own_id()):
 		return ""
+	if _belt.indoors():
+		return _belt.room_prompt()
 	if _builder.is_open:
 		return _builder.prompt_text()
 	var first_action := _first_target()
@@ -998,8 +1004,10 @@ func _prompt_text() -> String:
 		return "{interact}   Browse garden ribbons"
 	if _belt.is_at_mailbox:
 		return "{interact}   Check mailbox" if Session.garden.market.post.pending.is_empty() else "{interact}   Read new mail"
+	if _belt.doorstep != "":
+		return "{interact}   Visit %s’s home" % Neighbor.find(_belt.doorstep).title
 	if _belt.is_at_door:
-		return "{interact}   Go to bed" if Session.clock.hour >= 18.0 else "{interact}   Sleep until morning"
+		return "{interact}   Enter cottage"
 	if _belt.neighbor != "":
 		return "{interact}   Talk to %s" % Neighbor.find(_belt.neighbor).title
 	if _belt.is_at_tunnel:

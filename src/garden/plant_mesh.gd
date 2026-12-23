@@ -167,6 +167,7 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 	var healthy: float = options.get("healthy", LEAFY)
 	# Reserve extra cross sections for broad leaves, keeping tiny petals inexpensive.
 	var broad := width >= 0.18 and healthy == LEAFY
+	var basal_lobes: float = options.get("basal_lobes", 0.0)
 	if broad:
 		_veins.resize(_vertices.size())
 	var edges := [-1.0, -0.77, -0.31, 0.0, 0.31, 0.77, 1.0] if broad else [-1.0, 0.0, 1.0]
@@ -237,6 +238,8 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 				offset *= 1.0 + 0.115 * lobe * edge
 				offset += curl
 				sweep = length * edge * edge * (0.046 * span * envelope + 0.024 * lobe * edge)
+				# The two lobes of a heart-shaped blade fold back past the stalk.
+				sweep -= basal_lobes * half * absf(edge) * (1.0 - smoothstep(0.08, 0.48, along))
 				lift += half * (0.044 * (1.0 - absf(edge)) + edge * roll)
 				lift -= pow(edge, 4) * half * 0.11 * along
 				slope = roll + 2.0 * edge * (cup + wave / maxf(half, 0.06)) - 0.44 * edge * edge * edge * along

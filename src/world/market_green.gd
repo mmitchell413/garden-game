@@ -180,7 +180,7 @@ func _add_stall(neighbor: Neighbor) -> void:
 func _write(parent: Node3D, text: String, at: Vector3, turn: float, size: float) -> void:
 	var words := Label3D.new()
 	words.text = text
-	words.font = CozyTheme.FONT
+	words.font = CozyTheme.SCRIPT
 	words.font_size = 64
 	words.pixel_size = size
 	words.outline_size = 0

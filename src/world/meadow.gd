@@ -51,6 +51,8 @@ func build(map: MapData, ground: ShaderMaterial = null) -> void:
 			var corner := Vector2(ix, iz) * PATCH - Vector2.ONE * _map.edge
 			_add_grass(map, corner, tuft, clover, rng)
 			_add_flowers(map, corner, flower, _flower_material, rng)
+	if not map.approach_kind.is_empty():
+		_lawn_flowers(flower)
 	if _ground:
 		_roots.generate_mipmaps()
 		_ground.set_shader_parameter("grass_roots", ImageTexture.create_from_image(_roots))
@@ -167,6 +169,29 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: Ra
 		_patches.append(patch)
 
 
+# Loose islands of oxeyes and buttercups flank the open working aisle.
+# The flower shader already retires each stem as a square is developed.
+func _lawn_flowers(mesh: Mesh) -> void:
+	var poses: Array[Transform3D] = []
+	var colors: Array[Color] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 347
+	for center: Vector2 in [Vector2(-8, -7.1), Vector2(6.87, -5.2), Vector2(-11, -1),
+			Vector2(9, 2), Vector2(-7.8, 6.3), Vector2(5.1, 8.1), Vector2(12.1, -7.6)]:
+		var turn := center.x * 0.8
+		for i in 57:
+			var radius := sqrt(rng.randf())
+			var delta := Vector2.from_angle(i * 2.4) * radius * Vector2(2.53, 1.04)
+			var point := center + delta.rotated(turn)
+			if absf(point.x) < 5.28 and point.y < -1.0:
+				continue
+			var size := (1.0 - 0.57 * radius) * rng.randf_range(1.16, 2.35)
+			var pose := Basis(Vector3.UP, i * 1.87).scaled(Vector3.ONE * size)
+			poses.append(Transform3D(pose, _map.on_ground(point)))
+			colors.append(Palette.CREAM if sin(turn + delta.x * 2.7) > -0.46 else Palette.BUTTER)
+	_add_patch(mesh, poses, colors, _flower_material)
+
+
 func _add_flowers(map: MapData, corner: Vector2, mesh: Mesh, material: Material, rng: RandomNumberGenerator) -> void:
 	var transforms: Array[Transform3D] = []
 	var extras: Array[Color] = []
@@ -239,7 +264,7 @@ func _can_grow(point: Vector2, path_gap: float) -> bool:
 		and _map.is_dry(point)
 		and point.distance_to(_map.tunnel) > 2.2
 		and _map.pond_distance(point) > 0.9
-		and point.distance_to(_map.cottage) > MapData.COTTAGE_RADIUS - 0.4)
+		and _map.home_distance(point) > 3.0 and point.distance_to(_map.cottage) > MapData.COTTAGE_RADIUS - 0.4)
 
 
 func _add_patch(mesh: Mesh, transforms: Array[Transform3D], extras: Array[Color], material: Material) -> MultiMeshInstance3D:

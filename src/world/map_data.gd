@@ -20,8 +20,21 @@ const SQUARE := SLOT * Garden.SLOTS_PER_SQUARE
 const GRID_HALF := Vector2(Layout.SQUARES) * SQUARE / 2.0
 ## How far a gnome can use a tool, measured from the eyes.
 const REACH := 3.6
-## From the middle of the cottage to where you stand to go to bed.
+## From the middle of the cottage to where you stand to enter.
 const TO_DOOR := 2.83
+# Below the terrain, outside all outdoor interaction zones, within the co-op pose bounds.
+const ROOM := Vector3(0, -25, 34)
+# Separate floors let friends visit different houses at the same time.
+const FLOORS := {"bramble": -35.0, "pip": -45.0, "burdock": -55.0, "wren": -65.0}
+const BED := Vector3(-2.95, 0, -1.78)
+const EXIT := Vector3(0, 0, 3.0)
+const DISPLAYS: Array[Vector3] = [
+	Vector3(-3.24, 0, 0.52), Vector3(-2.36, 0, 2.21),
+	Vector3(-0.92, 0, -2.25), Vector3(1.05, 0, -2.25),
+	Vector3(3.16, 0, -1.56), Vector3(3.16, 0, 1.44)]
+var homes: Dictionary[String, Vector2] = {}
+## Each lane runs from the doorstep to a junction on a main path.
+var lanes: Dictionary[String, PackedVector2Array] = {}
 const MAIL_REACH := 1.9
 const MARKET_RADIUS := 6.6
 const TALK_DISTANCE := 2.1
@@ -36,11 +49,16 @@ const PADDLING := 10.0
 
 ## Everything data/gardens.json says about this land.
 var land := {}
+# The crossing is authored in the positive quadrant, then reflected with the garden.
+const CROSSING := Vector2(6.0, 14.22)
+const WELL := Vector2(6.4, 19.6)
+var approach_kind := ""
+var has_brook := false
 var edge := EDGE_RADIUS
 var cottage := Vector2.ZERO
 ## Which way the cottage faces, in radians.
 var cottage_turn := 0.0
-## Where to stand to go to bed.
+## Where to stand to enter the cottage.
 var door := Vector2.ZERO
 var mailbox := Vector2.ZERO
 var keepsakes: Dictionary[String, Vector2] = {}
@@ -104,6 +122,15 @@ func _init(from_land: Dictionary) -> void:
 	# Keep the trail just off the paths, mirrored with the cottage in each garden.
 	var side := cottage.sign()
 	botanical = Vector2(12, -16) * side
+	# Mirror the lanes with the main paths so the same landmarks guide visitors.
+	_add_home("pip", Vector2(26, 4) * side, [
+		Vector2(18, 12) * side, paths[0][1]])
+	_add_home("burdock", Vector2(-1, 32) * side, [
+		Vector2(0, 22) * side, paths[1][0].lerp(paths[1][1], 0.25)])
+	_add_home("wren", Vector2(-20, -22) * side, [
+		Vector2(-15, -16.5) * side, Vector2(-6, -15) * side, paths[2][0].lerp(paths[2][1], 0.7)])
+	_add_home("bramble", Vector2(4, -31) * side, [
+		Vector2(6.5, -25) * side, paths[2][1].lerp(paths[2][2], 0.55)])
 	# A narrow spur leads from the market path to the old bell.
 	paths.append(PackedVector2Array([paths[2][1].lerp(paths[2][2], 0.55), botanical]))
 	keepsakes["bramble"] = point_of(land["barrow"]) + Vector2(0.9, 3.35) * side
@@ -120,6 +147,9 @@ func _init(from_land: Dictionary) -> void:
 	festival_stops.append(paths[0][1] + Vector2(2.38, 0.48) * side)
 	festival_stops.append(tunnel_stand + Vector2(1.68, -0.56) * side)
 	festival_stops.append(market + Vector2(-3.85, 1.4) * side)
+	approach_kind = land.get("approach", "")
+	has_brook = approach_kind in ["mill", "brook", "sluice", "lagoon"]
+	_shape_walk(side)
 	edge = land.get("shore", EDGE_RADIUS)
 	sea = land.get("sea", -INF)
 	_noise.seed = 4207
@@ -133,6 +163,57 @@ func _init(from_land: Dictionary) -> void:
 	_build_field()
 	if land["home"] in ["stone", "farmhouse"]:
 		_plant_orchards()
+
+
+# Preserve all quest and porch anchors. Curve the walk between them before
+# baking the path field so the flagstones, bare earth and grass agree.
+func _shape_walk(side: Vector2) -> void:
+	if approach_kind.is_empty():
+		return
+	# The first three points double as navigation targets for the cottage,
+	# festival and nectar trail. Only subdivide the turn into the gate.
+	var walk := paths[0]
+	walk.insert(3, Vector2(2.5, 13.14) * side)
+	walk.insert(4, Vector2(1.34, 12.62) * side)
+	paths[0] = walk
+	if approach_kind == "well":
+		var circle := PackedVector2Array()
+		for i in 17:
+			circle.append((WELL + Vector2.from_angle(i * TAU / 16.0) * 2.45) * side)
+		paths.append(circle)
+		paths.append(PackedVector2Array([Vector2(8.15, 14.55) * side, circle[12]]))
+		paths.append(PackedVector2Array([circle[8], paths[1][0].lerp(paths[1][1], 0.25)]))
+	elif approach_kind == "terrace":
+		paths.append(PackedVector2Array([Vector2(11.45, 17.9) * side, Vector2(8, 19) * side,
+			Vector2(4, 19.4) * side, Vector2(2, 16) * side, walk[4]]))
+
+
+func stream_center(z: float) -> float:
+	var t := smoothstep(15.0, 21.0, z)
+	match approach_kind:
+		"lagoon": return 6.0 + 2.43 * t
+		"brook": return 6.0 + sin(t * TAU) * 1.42
+		"sluice": return 6.0
+		_: return 6.0 + t * 1.62
+
+
+func stream_distance(point: Vector2) -> float:
+	if not has_brook:
+		return FAR
+	var local := point * cottage.sign()
+	var z := clampf(local.y, 13.4, 22.0)
+	return local.distance_to(Vector2(stream_center(z), z)) - stream_width(z)
+
+
+func stream_width(z: float) -> float:
+	var width := 1.12
+	if approach_kind == "lagoon":
+		width += smoothstep(15.0, 20.5, z) * 2.04
+	elif approach_kind == "mill":
+		width += smoothstep(15.0, 18.0, z) * 0.77
+	elif approach_kind == "sluice":
+		width = 0.89
+	return width
 
 
 func _plant_orchards() -> void:
@@ -245,13 +326,58 @@ static func garden_distance(point: Vector2) -> float:
 	return outside.max(Vector2.ZERO).length() + minf(maxf(outside.x, outside.y), 0.0)
 
 
+static func room_origin(resident: String) -> Vector3:
+	return Vector3(ROOM.x, FLOORS.get(resident, ROOM.y), ROOM.z)
+
+
+static func letter_position(id: String) -> Vector3:
+	return Vector3(0, 1.02, -1.65 if id == "bramble" else -2.0)
+
+
+static func resident_at(height: float) -> String:
+	for id: String in FLOORS:
+		if absf(height - FLOORS[id]) < 4.0:
+			return id
+	return ""
+
+
+func _add_home(id: String, spot: Vector2, bends: PackedVector2Array) -> void:
+	homes[id] = spot
+	var lane := PackedVector2Array([spot + spot.direction_to(bends[0]) * 2.0])
+	lane.append_array(bends)
+	lanes[id] = lane
+	paths.append(lane)
+
+
+func home_facing(id: String) -> Vector2:
+	return homes[id].direction_to(lanes[id][0])
+
+
+func porch(id: String) -> Vector2:
+	return homes[id] + home_facing(id) * 2.8
+
+
+func home_near(point: Vector2) -> String:
+	for id in homes:
+		if point.distance_to(porch(id)) < 1.35:
+			return id
+	return ""
+
+
+func home_distance(point: Vector2) -> float:
+	var nearest := INF
+	for id in homes:
+		nearest = minf(nearest, point.distance_squared_to(homes[id]))
+	return sqrt(nearest)
+
+
 func pond_distance(point: Vector2) -> float:
 	return point.distance_to(pond) - pond_radius
 
 
 ## Whether grass and trees can stand here.
 func is_dry(point: Vector2) -> bool:
-	return height_at(point.x, point.y) > sea + BEACH
+	return height_at(point.x, point.y) > sea + BEACH and stream_distance(point) > 0.08
 
 
 ## Close enough to the round door to use it.
@@ -276,20 +402,31 @@ func _raw_height(point: Vector2) -> float:
 	flatness = minf(flatness, smoothstep(COTTAGE_RADIUS, COTTAGE_RADIUS + 6.0, point.distance_to(cottage)))
 	flatness = minf(flatness, smoothstep(0.5, 6.0, pond_distance(point)))
 	flatness = minf(flatness, smoothstep(0.5, 6.0, market_distance(point)))
-	var height := hills * flatness
+	var village := smoothstep(4.1, 7.0, home_distance(point))
+	var height := hills * flatness * village
+	if has_brook:
+		var bank := stream_distance(point)
+		# Shallow, wadeable banks. Keep the gate and both bridge abutments level.
+		height = lerpf(-0.47 * (1.0 - smoothstep(-0.88, 0.25, bank)), height, smoothstep(0.25, 1.6, bank))
+	elif approach_kind in ["well", "terrace"]:
+		height *= smoothstep(3.3, 5.7, (point * cottage.sign()).distance_to(WELL))
+	if approach_kind in ["terrace", "sluice"]:
+		var q := point * cottage.sign()
+		var shelf := smoothstep(12.0, 14.0, q.y) * (1.0 - smoothstep(14.0, 16.0, q.y))
+		height += 0.56 * shelf * smoothstep(10.8, 13.2, q.x) * (1.0 - smoothstep(17.0, 19.0, q.x))
 	height -= (1.0 - smoothstep(-4.0, 1.0, pond_distance(point))) * 1.3
 	# Beyond the hedge the land rises into a bowl of hills, or slips under the sea.
 	var beyond := maxf(point.length() - edge + 3.0, 0.0)
 	var rise: float = land["rim"] * (1.0 - exp(-pow(beyond, 1.4) * 0.012)) * (1.0 + _noise.get_noise_2dv(point * 1.7) * 0.6)
 	if not land.has("open"):
-		return height + rise
+		return height + rise * village
 	# One side falls away, and leaves the view open.
 	var open: Dictionary = land["open"]
 	var aside := absf(rad_to_deg(angle_difference(point.angle(), deg_to_rad(open["toward"]))))
 	var openness := 1.0 - smoothstep(open["width"] * 0.5 - 14.0, open["width"] * 0.5 + 8.0, aside)
 	openness *= smoothstep(0.5, 7.0, market_distance(point)) * smoothstep(0.5, 7.0, pond_distance(point))
-	var fall := smoothstep(open["start"], EDGE_RADIUS + 12.0, point.length()) * openness
-	return height * (1.0 - fall) + rise * (1.0 - openness) - open["drop"] * fall
+	var fall := village * smoothstep(open["start"], EDGE_RADIUS + 12.0, point.length()) * openness
+	return height * (1.0 - fall) + rise * village * (1.0 - openness) - open["drop"] * fall
 
 
 func _build_field() -> void:

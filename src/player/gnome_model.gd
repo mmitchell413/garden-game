@@ -157,9 +157,16 @@ func _pose_coat() -> void:
 
 
 ## Only the shadow stays, for the player looking out from inside this gnome.
-func show_shadow_only() -> void:
+func set_shadow_only(only: bool) -> void:
+	if only and _held:
+		_held.hide()
 	for part: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if only else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+func show_tool(tool: int, shown: bool) -> void:
+	hold_tool(tool)
+	_held.visible = shown
 
 
 func hold_tool(tool: int) -> void:
@@ -201,9 +208,11 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 	# Shift weight from the hips as the watering can tips. Keep both feet
 	# planted and move the arms, cloth and tool in the same frame.
 	var pour := swing if _tool == Garden.Tool.CAN else 0.0
+	var dig := swing if _tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE] else 0.0
+	var crouch := 0.043 * dig + 0.024 * pour
 	var hip := Vector3.UP * 0.31
-	_torso.rotation = Vector3(-0.094 * pour, 0, sin(_stride) * 0.05 * _swing + 0.043 * pour)
-	_torso.position = hip - _torso.basis * hip + Vector3.UP * absf(cos(_stride)) * 0.035 * _swing
+	_torso.rotation = Vector3(-0.173 * pour - 0.164 * dig, -0.068 * dig, sin(_stride) * 0.05 * _swing + 0.064 * pour)
+	_torso.position = hip - _torso.basis * hip - Vector3.UP * crouch + Vector3.UP * absf(cos(_stride)) * 0.035 * _swing
 	_head.rotation.z = 0.0
 	_head.rotation.x = clampf(look_pitch, -0.6, 0.6) * 0.7
 	_wave_left = maxf(_wave_left - delta, 0.0)

@@ -22,6 +22,8 @@ func _ready() -> void:
 	_test_gnome()
 	_test_painted_materials()
 	_test_tools()
+	_test_first_person_tools()
+	_test_camera_views()
 	_test_woodland()
 	_test_environment_surfaces()
 	_test_meadow()
@@ -566,6 +568,77 @@ func _test_woodland() -> void:
 				seasonal = true
 		_check(seasonal, "foliage uses the seasonal shader")
 		scenery.free()
+
+
+func _test_camera_views() -> void:
+	var saved := Settings.third_person
+	Settings.third_person = true
+	var player := Gnome.new()
+	player.setup(1, GnomeProfile.create("Pip", 0, 0), true, Vector3.ZERO)
+	add_child(player)
+	player.belt = ToolBelt.new()
+	player._eyes.add_child(player.belt)
+	player.belt.setup(player, null, Color.WHITE)
+	player.belt.tool = Garden.Tool.CAN
+	player._place_camera(1.0)
+	_check(player._camera.position.z > 2.0, "third person follows behind the gnome")
+	_check(not player.belt._rig.visible and player.watering_can() != null, "third person uses the gnome's can")
+	var eyes := player.belt.global_position
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(6, 4, 0.2)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = Vector3(0, 1, 1.8)
+	add_child(wall)
+	player._place_camera(0.016)
+	_check(player._camera.position.z < 1.7 and player._outside, "wall pulls camera closer")
+	_equal(player.belt.global_position, eyes, "camera collision leaves tool aim alone")
+	wall.free()
+	player._place_camera(1.0)
+	_check(player._camera.position.z > 2.0, "camera clears the wall")
+	player.taking_photo = true
+	player._place_camera(1.0)
+	_equal(player._camera.global_position, eyes, "photos use eye level")
+	player.taking_photo = false
+	player.belt.is_building = true
+	player._place_camera(1.0)
+	_equal(player._camera.position, Vector3.ZERO, "building uses the lifted aim point")
+	player.belt.is_building = false
+	player._place_camera(1.0)
+	_check(player._outside, "third person returns after building")
+	Settings.third_person = false
+	player._place_camera(1.0)
+	_equal(player._camera.global_position, eyes, "first person keeps tool reach unchanged")
+	_check(player.belt._rig.visible, "first person restores the glove")
+	player.free()
+	Settings.third_person = saved
+
+
+func _test_first_person_tools() -> void:
+	var player := Gnome.new()
+	player.setup(1, GnomeProfile.create("Pip", 0, 0), true, Vector3.ZERO)
+	var belt := ToolBelt.new()
+	player._camera.add_child(belt)
+	belt.setup(player, null, Color.WHITE)
+	for tool in Garden.Tool.values():
+		belt.tool = tool
+		belt._show_tool()
+		belt._move_hand(1.0)
+		var rest := belt._hand.transform
+		var two_hands: bool = tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]
+		_equal(belt._support.visible, two_hands, "only long tools need the left glove")
+		belt._swing_left = ToolBelt.SWING_SECONDS
+		for frame in 11:
+			belt._move_hand(ToolBelt.SWING_SECONDS / 10.0)
+			var hand := belt._rig.transform * belt._hand.transform
+			_check(hand.origin.x > 0 and hand.origin.y < 0, "right hand clears the aiming point")
+			if two_hands:
+				var support := belt._held.transform * ToolModel.SUPPORT
+				_check(belt._support.position.is_equal_approx(support), "left glove stays on the shaft")
+		_check(belt._hand.transform.is_equal_approx(rest), "tool returns to rest")
+	player.free()
 
 
 func _test_tools() -> void:

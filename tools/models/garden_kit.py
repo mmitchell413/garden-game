@@ -262,6 +262,15 @@ def hands():
         rings.append(ring)
     for j,ring in enumerate(rings):
         m.strip(rings[j-1],ring)
+    # The heel fills the transition from curled fingers to the knitted cuff.
+    m.sweep([((.016,-.011,0),.038,.91),((.035,-.025,-.012),.047,1),
+             ((.049,-.035,-.023),.044,.91),((.058,-.041,-.029),.038,.74)],
+            leather,24,Z,soften=True)
+    # Oppose the fingers with a distinct padded thumb across the index finger.
+    m.sweep([((.031,-.028,.001),.024,.84),((.014,-.047,.023),.027,.98),
+             ((-.014,-.053,.038),.023,1.05),((-.041,-.042,.042),.021,1.08),
+             ((-.057,-.019,.032),.019,1),((-.059,-.006,.025),.014,.96),
+             ((-.058,.001,.021),.006,.86)],leather,16,Z,soften=True)
     m.save("grip")
 
     # Relaxed hand. The fingertips curl inward, with a single continuous

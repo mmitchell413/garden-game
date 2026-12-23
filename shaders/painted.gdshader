@@ -72,7 +72,44 @@ void fragment() {
 	vec3 warm = vec3(1.0, 0.77, 0.48);
 	float edge = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.0);
 	float lightness = 0.068;
-	if (finish == BOTANICAL) {
+	// The mill, walkway and well share one mesh per assembly. Each board
+	// carries its own grain direction, even on the revolving wheel.
+	bool fitted = finish == JOINERY && UV.x > 51.5 && UV.x < 57.5;
+	if (fitted) {
+		float seed = UV.y;
+		brush = UV2 * vec2(1.0, 0.18);
+		wash = daubs(UV2 * 4.5 + seed * 9.0);
+		if (UV.x < 52.5) {
+			vec2 plank = UV2 + vec2(0.0, 0.36 * sin(seed * 17.3));
+			float streak = daubs(plank * vec2(33.0, 5.4) + seed);
+			float bleached = smoothstep(0.14, 0.37, streak + 0.33 * wash);
+			float knot_seed = seed > 0.79 ? seed * 0.82 : seed * 0.33;
+			base *= (0.965 + 0.052 * seed) * mix(1.0, timber(plank, knot_seed), 0.79);
+			base += warm * (0.037 * bleached + 0.019 * edge);
+			// Water marks follow world height on rotating paddles.
+			float stain = 1.0 - smoothstep(-0.09, 0.048, garden_position.y + 0.06 * wash);
+			base *= mix(vec3(1.0), vec3(0.55, 0.65, 0.69), stain);
+		} else if (UV.x < 53.5) {
+			// Soft limestone with a pale upper shoulder and a broken damp foot.
+			float grit = daubs(UV2 * 61.0 + seed);
+			float foot = 1.0 - smoothstep(-0.108, -0.025, UV2.y + 0.023 * wash);
+			float moss = (1.0 - smoothstep(0.06, 0.29, local.y + wash * 0.24));
+			base *= 1.0 - 0.23 * foot + 0.14 * wash + 0.062 * grit;
+			base += warm * 0.045 * smoothstep(0.062, 0.11, UV2.y);
+			base = mix(base, vec3(0.19, 0.24, 0.072), 0.62 * moss);
+		} else if (UV.x < 54.5) {
+			float lip = smoothstep(0.105, 0.159, UV2.y + wash * 0.017);
+			base *= 0.77 + 0.22 * smoothstep(-0.08, 0.11, UV2.y) + 0.078 * wash;
+			base += warm * (0.067 * lip + 0.021 * daubs(UV2 * vec2(52.0, 16.0)));
+		} else if (UV.x < 55.5) {
+			base += vec3(0.084, 0.096, 0.102) * edge + warm * 0.025 * wash;
+			metal = 0.43;
+		} else if (UV.x < 56.5) {
+			base *= 0.955 + cut_fibre(UV2.y * 245.0 + UV2.x * 58.0, 0.79);
+		} else {
+			base += vec3(0.046, 0.092, 0.104) * (0.5 + wash);
+		}
+	} else if (finish == BOTANICAL) {
 		// Let thin petals and leaves catch sky light without cloth grain.
 		vec3 up = VIEW_MATRIX[1].xyz;
 		float sky = smoothstep(-0.8, 0.66, dot(NORMAL, up));
@@ -257,7 +294,7 @@ void fragment() {
 	} else if (finish == SLATE) {
 		wash = daubs(local.xz * 2.1);
 		float flake = daubs(local.xz * vec2(5.0, 15.0) + wash);
-		base *= 0.972 + 0.081 * flake + 0.095 * wash;
+		base *= 0.976 + 0.05 * flake + 0.063 * wash;
 		base += vec3(0.028, 0.029, 0.042) * smoothstep(0.12, 0.48, flake);
 		base *= vec3(0.93, 0.96, 0.93) * (0.87 + 0.15 * smoothstep(-0.2, 0.68, n.y));
 		base += warm * 0.045 * smoothstep(0.44, 0.96, n.y);
@@ -274,7 +311,7 @@ void fragment() {
 			float close = 1.0 - smoothstep(0.012, 0.061, fwidth(tile.y));
 			base *= 1.0 - 0.19 * close * ledge * smoothstep(-0.21, 0.13, flake);
 			base *= 1.015 - 0.17 * seam - 0.19 * smoothstep(0.04, 0.32, rim);
-			base += vec3(0.082, 0.071, 0.057) * worn + vec3(0.059, 0.055, 0.052) * split;
+			base += (vec3(0.069, 0.06, 0.048) * worn + vec3(0.044, 0.04, 0.038) * split) * (0.32 + 0.68 * close);
 		}
 		lightness = 0.106;
 	} else if (finish == JOINERY || finish == PICKET) {
@@ -358,7 +395,7 @@ void fragment() {
 	}
 	brush.x += wash * 0.019;
 	// Reserve directional grain for wood, wicker and locks of hair.
-	bool grain = finish == PICKET || finish == JOINERY || finish == BARK || finish == WICKER || finish == HAIR;
+	bool grain = finish == PICKET || (finish == JOINERY && (!fitted || UV.x < 52.5)) || finish == BARK || finish == WICKER || finish == HAIR;
 	float stroke = grain ? daubs(brush * vec2(64.0, 21.0)) : 0.0;
 	bool fabric = finish == WOOL || finish == FELT;
 	float tooth = fabric ? daubs(p * 143.0 + 8.0) + 0.48 * daubs(p * 67.0) : 0.0;
@@ -385,7 +422,7 @@ void light() {
 	float sunlight = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * model_light(NORMAL, LIGHT, VIEW, VIEW_MATRIX[1].xyz,
 		sunlight, LIGHT_IS_DIRECTIONAL, 0.36);
-	if (finish == BOTANICAL || finish == JOINERY || finish == PICKET || finish == MASONRY || finish == SLATE) {
+	if (finish == BOTANICAL || (finish == JOINERY && metal < 0.01) || finish == PICKET || finish == MASONRY || finish == SLATE) {
 		float face = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 		float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 		float soft = max(dot(reflect(-LIGHT, NORMAL), VIEW), 0.0);
