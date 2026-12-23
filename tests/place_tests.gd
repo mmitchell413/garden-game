@@ -26,6 +26,7 @@ func _ready() -> void:
 			_test_what_suits_it(place)
 			_test_welcome(place)
 		Place.here = Place.find(Place.HOME)
+		_test_seed_labels()
 		_test_glass()
 		_test_buying()
 		_test_travel()
@@ -44,6 +45,21 @@ func _check(passed: bool, what: String) -> void:
 
 func _equal(actual: Variant, expected: Variant, what: String) -> void:
 	_check(actual == expected, "%s: expected %s, got %s" % [what, expected, actual])
+
+
+func _test_seed_labels() -> void:
+	var view := GardenView.new()
+	view._add_marker()
+	for species in Species.all():
+		var root := Node3D.new()
+		view._add_seed_mound(root, species)
+		var post := root.get_child(0) as MeshInstance3D
+		_equal(post.mesh, GardenKit.mesh(GardenView.SEED_LABEL), "shared marker for " + species.id)
+		var paint := post.material_override as ShaderMaterial
+		var image: Texture2D = paint.get_shader_parameter("illustration")
+		_check(image != null and image.get_width() > 0, "painted illustration for " + species.id)
+		root.free()
+	view.free()
 
 
 func _test_land(place: Place) -> void:

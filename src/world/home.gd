@@ -137,11 +137,18 @@ func _cottage_window(at: Vector3, yaw: float) -> void:
 func _add_smoke(at: Vector3) -> void:
 	var smoke := CPUParticles3D.new()
 	smoke.position = at
-	smoke.amount = 14
+	smoke.amount = 28
 	smoke.lifetime = 6.0
 	smoke.preprocess = 6.0
-	smoke.mesh = Paint.ball(0.3)
-	smoke.mesh.material = Paint.toon(Color("eeeae4"))
+	var puff := QuadMesh.new()
+	puff.size = Vector2.ONE * 1.32
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/chimney.gdshader")
+	puff.material = paint
+	smoke.mesh = puff
+	# Pass particle age to the shader in the alpha channel.
+	smoke.color_ramp = Gradient.new()
+	smoke.color_ramp.colors = PackedColorArray([Color.WHITE, Color.TRANSPARENT])
 	smoke.direction = Vector3(0.25, 1.0, 0.1)
 	smoke.spread = 8.0
 	smoke.gravity = Vector3(0.05, 0.03, 0.0)
@@ -150,7 +157,7 @@ func _add_smoke(at: Vector3) -> void:
 	var growth := Curve.new()
 	growth.add_point(Vector2(0.0, 0.3))
 	growth.add_point(Vector2(0.4, 1.0))
-	growth.add_point(Vector2(1.0, 0.0))
+	growth.add_point(Vector2(1.0, 1.8))
 	smoke.scale_amount_curve = growth
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(smoke)

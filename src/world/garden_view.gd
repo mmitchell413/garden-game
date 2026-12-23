@@ -3,6 +3,10 @@ extends Node3D
 ## Shows the beds and what grows in them, always matching Session.garden. BuildView shows
 ## everything else that has been built.
 
+const SEED_LABEL := preload("res://assets/models/scenery/seed_label.glb")
+const LABEL_SHADER := preload("res://shaders/seed_label.gdshader")
+static var _labels: Dictionary[String, ShaderMaterial] = {}
+
 const SHOWER := preload("res://src/world/watering.gd")
 const CRUMB := preload("res://assets/models/soil/crumb.glb")
 const CLIPPING := preload("res://assets/models/scenery/clipping.glb")
@@ -227,42 +231,21 @@ func _show_plant(id: int) -> void:
 
 ## PlotView shapes the seed mound. Add a marker with a picture of what is coming.
 func _add_seed_mound(node: Node3D, species: Species) -> void:
-	Paint.part(node, Paint.box(Vector3(0.035, 0.3, 0.025)), Palette.HONEY_OAK, Vector3(0.17, 0.12, 0.0))
-	for face: float in [0.0, 180.0]:
-		var plaque := Node3D.new()
-		plaque.position = Vector3(0.17, 0.32, 0.0)
-		plaque.rotation_degrees.y = face
-		node.add_child(plaque)
-		Paint.part(plaque, Paint.rounded(Vector3(0.21, 0.19, 0.03), 0.25), Palette.CREAM)
-		_add_picture(plaque, species)
-
-
-func _add_picture(plaque: Node3D, species: Species) -> void:
-	var leaf := Palette.MEADOW.darkened(0.15)
-	var flat := Vector3(1.0, 1.0, 0.3)
-	match species.picture:
-		"root":
-			Paint.part(plaque, Paint.ball(0.045), species.color, Vector3(0.0, -0.025, 0.015), Vector3.ZERO, flat)
-			Paint.part(plaque, Paint.tube(0.004, 0.012, 0.05, 6), species.color, Vector3(0.0, -0.075, 0.018), Vector3(180.0, 0.0, 0.0))
-			for side: float in [-1.0, 1.0]:
-				Paint.part(plaque, Paint.ball(0.03), leaf, Vector3(0.02 * side, 0.045, 0.015), Vector3(0.0, 0.0, -28.0 * side), Vector3(0.55, 1.3, 0.3))
-		"leaf":
-			for i in 5:
-				var angle := PI * i / 4.0
-				Paint.part(plaque, Paint.ball(0.038), species.color, Vector3(cos(angle) * 0.045, sin(angle) * 0.04 - 0.015, 0.015), Vector3.ZERO, flat)
-			Paint.part(plaque, Paint.ball(0.04), species.color.lightened(0.25), Vector3(0.0, -0.01, 0.022), Vector3.ZERO, flat)
-		"pod":
-			Paint.part(plaque, Paint.ball(0.08), species.color.darkened(0.12), Vector3(0.0, 0.0, 0.012), Vector3(0.0, 0.0, 25.0), Vector3(1.0, 0.42, 0.2))
-			for i in 3:
-				Paint.part(plaque, Paint.ball(0.02), species.color.lightened(0.3), Vector3((i - 1) * 0.038, (i - 1) * 0.018, 0.024), Vector3.ZERO, flat)
-		"fruit":
-			Paint.part(plaque, Paint.ball(0.062), species.color, Vector3(0.0, -0.01, 0.015), Vector3.ZERO, Vector3(1.1, 0.95, 0.3))
-			for turn: float in [-55.0, 0.0, 55.0]:
-				Paint.part(plaque, Paint.ball(0.024), leaf, Vector3(-turn * 0.0004, 0.045, 0.028), Vector3(0.0, 0.0, turn), Vector3(0.4, 1.2, 0.3))
-		"flower":
-			for i in 7:
-				Paint.part(plaque, Paint.ball(0.026), species.color, Vector3(cos(TAU * i / 7.0) * 0.04, sin(TAU * i / 7.0) * 0.04, 0.014), Vector3.ZERO, flat)
-			Paint.part(plaque, Paint.ball(0.028), species.color.lerp(Palette.BUTTER if species.color.g < 0.55 else Palette.TERRACOTTA, 0.8), Vector3(0.0, 0.0, 0.02), Vector3.ZERO, flat)
+	if not _labels.has(species.id):
+		var material := ShaderMaterial.new()
+		material.shader = LABEL_SHADER
+		var art := ToolIcons.plant(species, 128).get_image()
+		art.generate_mipmaps()
+		material.set_shader_parameter("illustration", ImageTexture.create_from_image(art))
+		_labels[species.id] = material
+	var label := MeshInstance3D.new()
+	label.mesh = GardenKit.mesh(SEED_LABEL)
+	label.material_override = _labels[species.id]
+	# Use the planted location so a refresh never changes the angle.
+	var phase := node.position.x * 9.7 + node.position.z * 5.2
+	label.position = Vector3(0.17, 0.009 * cos(phase), 0.0)
+	label.rotation = Vector3(-0.034, 0.11 * sin(phase), 0.065 * cos(phase))
+	node.add_child(label)
 
 
 func _on_tool_used(id: int, tool: Garden.Tool, slot: Vector2i) -> void:
