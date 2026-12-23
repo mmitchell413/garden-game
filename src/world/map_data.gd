@@ -43,6 +43,7 @@ var cottage_turn := 0.0
 ## Where to stand to go to bed.
 var door := Vector2.ZERO
 var mailbox := Vector2.ZERO
+var nectar := PackedVector2Array()
 var mooncaps := PackedVector2Array()
 var festival_stops := PackedVector2Array()
 var spawn := Vector2.ZERO
@@ -99,6 +100,9 @@ func _init(from_land: Dictionary) -> void:
 	# Keep the trail just off the paths, mirrored with the cottage in each garden.
 	var side := cottage.sign()
 	# In Market.TRAILS order, on the verges of the three main paths.
+	nectar.append(paths[0][2] + Vector2(1.8, 2.0) * side)
+	nectar.append(paths[1][2] + Vector2(-2.85, -2.1) * side)
+	nectar.append(paths[2][1].lerp(paths[2][2], 0.62) + Vector2(0.93, 1.41) * side)
 	mooncaps.append(paths[0][1] + Vector2(1.67, -1.12) * side)
 	mooncaps.append(paths[1][2] + Vector2(-1.47, 1.23) * side)
 	mooncaps.append(paths[2][1] + Vector2(-1.38, -1.08) * side)

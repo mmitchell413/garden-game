@@ -124,6 +124,10 @@ static func visitor(habitat: String, size := 44) -> Texture2D:
 			<circle cx="9" cy="18" r="6.2" fill="#754335"/><circle cx="6.5" cy="17" r="2.4" fill="#402933"/>
 			<circle cx="6" cy="16.3" r=".95" fill="#fff5dd"/>
 			</g>""", size)
+	return butterfly("ed8537", size)
+
+
+static func butterfly(color: String, size := 46) -> Texture2D:
 	var wings := ""
 	for sign_x: int in [1, -1]:
 		wings += """
@@ -135,7 +139,7 @@ static func visitor(habitat: String, size := 44) -> Texture2D:
 			<circle cx="8" cy="25" r=".8" fill="#ffefc4"/>
 			<path d="M0 16Q0 10 4 8" stroke="#422937" stroke-width="1" stroke-linecap="round"/>
 			</g>""" % sign_x
-	return _draw(wings + '<ellipse cx="16" cy="19" rx="1.5" ry="6" fill="#573438"/>', size)
+	return _draw(wings.replace("ed8537", color) + '<ellipse cx="16" cy="19" rx="1.5" ry="6" fill="#573438"/>', size)
 
 
 ## Small packet illustrations echo the shapes and colors of the saved crops.

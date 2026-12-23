@@ -256,6 +256,8 @@ func _show(id: int, kind: PieceKind, area: Rect2i, top: float, joins: Array[Vect
 	node.position = MapData.area_middle(area) + Vector3.UP * height
 	add_child(node)
 	_shown[id] = node
+	if kind.id == "sanctuary":
+		node.add_child(preload("res://src/world/butterfly_flight.gd").new())
 	if kind.group == "decor":
 		if joins.is_empty():
 			node.rotation.y = -float(Session.garden.layout.pieces[id].get("facing", 0)) * PI / 2.0

@@ -474,6 +474,13 @@ func _test_walking(place: Place) -> void:
 	Session._tick_fishing(4.1)
 	Session.fish(_feet(gnome))
 	_equal(Session.garden.market.fish_records.size(), 1, "reel in and release a fish")
+	Session.clock.hour = 12
+	for i in map.nectar.size():
+		var start := map.paths[i][[2, 2, 1][i]]
+		gnome.stand_at(map.on_ground(start) + Vector3.UP * 0.1)
+		await _walk_to(gnome, map.nectar[i])
+		Session.swing_net(_feet(gnome), i)
+		_check((Session.garden.market.butterflies & (1 << Market.WINGS.species(i, 5))) != 0, "net reaches the flowers in " + place.id)
 	Session.clock.hour = 22
 	world._scenery._update_mooncaps(1.0)
 	for i in map.mooncaps.size():

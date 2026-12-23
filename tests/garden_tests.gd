@@ -42,6 +42,7 @@ func _ready() -> void:
 	_test_ribbons()
 	_test_picnic()
 	_test_companion()
+	_test_butterflies()
 	_test_fishing()
 	_test_fireflies()
 	_test_festivals()
@@ -922,6 +923,39 @@ func _test_companion() -> void:
 	legacy.erase("clover_days")
 	legacy.erase("tended_today")
 	_equal(Market.from_dictionary(legacy).bond(), 0, "older gardens can meet Clover")
+
+
+func _test_butterflies() -> void:
+	var garden := Garden.new()
+	var map := Place.here.map()
+	var spot := map.nectar[0]
+	var at := Vector2i(7, 7)
+	_check(garden.build("sanctuary", at, at).is_empty(), "sanctuary needs a first discovery")
+	_check(garden.net_butterfly(spot, 0, map, 6.99).is_empty(), "butterflies wait for daylight")
+	_check(garden.net_butterfly(spot, 0, map, 18).is_empty(), "butterflies go home at six")
+	_check(garden.net_butterfly(Vector2.ZERO, 0, map, 10).is_empty(), "no distant netting")
+	for bad in [-1, 3]:
+		_check(garden.net_butterfly(spot, bad, map, 10).is_empty(), "reject unknown patches")
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	for season in 4:
+		garden.current_day = 1 + season * GardenCalendar.DAYS_PER_SEASON
+		var patch := garden.net_butterfly(spot, 0, map, 7)
+		_equal(patch.butterfly, season + 2, "each season brings a new cottage visitor")
+		_equal(patch.sanctuary, season == 0, "only unlock the sanctuary once")
+		guest.apply_patch(patch)
+		_check(guest.market.has_plan("sanctuary"), "shared sanctuary plan")
+		_check(garden.net_butterfly(spot, 0, map, 9).is_empty(), "duplicate swings are harmless")
+	for path in [1, 2]:
+		garden.net_butterfly(map.nectar[path], path, map, 17)
+	var saved := garden.market.to_dictionary()
+	_equal(Market.from_dictionary(saved).butterflies, 63, "all six species survive reload")
+	saved.butterflies = -1
+	_equal(Market.from_dictionary(saved).butterflies, 0, "reject malformed collection")
+	saved.erase("butterflies")
+	_equal(Market.from_dictionary(saved).butterflies, 0, "older saves start with empty collection")
+	var coins := garden.market.coins
+	_check(not garden.build("sanctuary", at, at).is_empty(), "build a refuge")
+	_equal(garden.market.coins, coins, "sanctuary is a gift")
 
 
 func _test_fishing() -> void:

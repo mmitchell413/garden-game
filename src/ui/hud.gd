@@ -36,6 +36,8 @@ var _sky_icon := TextureRect.new()
 var _sky_words := Label.new()
 var _calendar := CalendarCard.new()
 var _stall := StallCard.new()
+var _net: MeshInstance3D
+var _swing := 0.0
 var _journal := JournalCard.new()
 var _mail := preload("res://src/ui/mail_card.gd").new()
 var _travel := TravelCard.new()
@@ -202,6 +204,9 @@ func _ready() -> void:
 
 func begin(gnome: Gnome) -> void:
 	_belt = gnome.belt
+	_net = Paint.part(_belt.get_parent(), GardenKit.mesh(preload("res://assets/models/structures/willow_net.glb")), Color.WHITE)
+	_net.hide()
+	_swing = 0.0
 	_builder = gnome.builder
 	_toolbar.use_belt(_belt)
 	_build_bar.use_builder(_builder)
@@ -259,7 +264,7 @@ func _rename_keys() -> void:
 	_refresh_sleepers()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not Session.is_active():
 		return
 	_date.text = GardenCalendar.label(Session.clock.day)
@@ -270,6 +275,7 @@ func _process(_delta: float) -> void:
 	if _calendar.visible:
 		_calendar.show_day(Session.weather, Session.clock.day, Session.garden.market.forecast_days())
 	_show_purse()
+	_swing = maxf(0.0, _swing - delta)
 	_refresh_target()
 	if (Session.clock.hour >= Market.FIREFLY_HOUR and _hinted_night != Session.garden.market.nights
 			and not Session.garden.market.has_plan("moon_lamp") and _can_announce()):
@@ -397,6 +403,11 @@ func _on_card_closed() -> void:
 
 ## A small tune for a plant never picked before, and for the first pick of the day.
 func _celebrate(patch: Dictionary) -> void:
+	if patch.has("butterfly"):
+		var name_tag: String = Market.WINGS.NAMES[patch.butterfly]
+		var note := "Sanctuary unlocked in Build under Wildlife!" if patch.sanctuary else "Recorded in Journal under Wildlife."
+		_show_toast("%s caught and released!\n%s" % [name_tag, note])
+		Sounds.play("cue_discover", -5.0)
 	if patch.has("fish"):
 		var fish: Dictionary = patch.fish
 		var note := "New journal entry!" if fish.first else ("New record!" if fish.best else "Released into the pond.")
@@ -456,7 +467,7 @@ func _match_builder() -> void:
 	_morning.visible = not reading
 	_status.visible = not reading
 	_dot.visible = not reading
-	_toolbar.visible = not _builder.is_open and not reading
+	_toolbar.visible = not _builder.is_open and not reading and not _net.visible
 	_build_bar.visible = _builder.is_open and not reading
 	_hints.visible = _toolbar.visible
 	_prompt.offset_top = -120 if _builder.is_open else 26
@@ -545,6 +556,34 @@ func _refresh_trip() -> void:
 		_travel.say(_trip_words.text)
 
 
+func _butterfly_path() -> int:
+	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
+		return -1
+	if not Market.WINGS.flying(Session.clock.hour) or Session.is_in_bed(Session.own_id()):
+		return -1
+	var spots := Place.here.map().nectar
+	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
+	for i in spots.size():
+		if feet.distance_to(spots[i]) <= Market.WINGS.REACH and _belt._is_facing(spots[i]):
+			return i
+	return -1
+
+
+func _show_net(path: int) -> void:
+	var show_net := false
+	if path >= 0:
+		var index := Market.WINGS.species(path, Session.clock.day)
+		show_net = _swing > 0.0 or not (Session.garden.market.butterflies & (1 << index))
+	if _net.visible != show_net:
+		_net.visible = show_net
+		_match_builder()
+	if _net.visible:
+		var sweep := 0.0 if Settings.less_motion else sin(PI * _swing / 0.56)
+		_net.position = Vector3(0.37 - sweep * 0.25, -0.46, -0.66 - sweep * 0.28)
+		_net.rotation = Vector3(-0.31 - 0.34 * sweep, -0.46, -0.22 + 0.63 * sweep)
+	_belt.visible = not _net.visible and not _at_rod()
+
+
 func _at_rod() -> bool:
 	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
 		return false
@@ -562,6 +601,13 @@ func _at_rack() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var path := _butterfly_path()
+		if path >= 0 and _net.visible and _swing <= 0.0:
+			get_viewport().set_input_as_handled()
+			_swing = 0.56
+			Session.swing_net(Vector2(_belt.global_position.x, _belt.global_position.z), path)
+			return
 	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and _at_rod():
 		get_viewport().set_input_as_handled()
 		Session.fish(Vector2(_belt.global_position.x, _belt.global_position.z))
@@ -686,7 +732,7 @@ func _add_next_step(corner: VBoxContainer) -> void:
 func _refresh_target() -> void:
 	if not is_instance_valid(_belt):
 		return
-	_belt.visible = not _at_rod()
+	_show_net(_butterfly_path())
 	var target := _belt.target
 	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
 	_hold_bar.visible = progress > 0.0
@@ -717,6 +763,12 @@ func _prompt_text() -> String:
 		return ""
 	if _builder.is_open:
 		return _builder.prompt_text()
+	var path := _butterfly_path()
+	if path >= 0:
+		var index := Market.WINGS.species(path, Session.clock.day)
+		if Session.garden.market.butterflies & (1 << index):
+			return "%s   ·   In your journal" % Market.WINGS.NAMES[index]
+		return "{interact}   Sweep the butterfly net"
 	if _at_rod():
 		match Session.cork:
 			Session.FloatState.WAITING: return "Watch the cork for a bite…"

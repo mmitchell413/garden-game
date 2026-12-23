@@ -48,6 +48,12 @@ how to earn it and what is still missing. Your ribbons hang on the wooden rack
 at the entrance to the market green. Face the rack and press **E** to browse
 them there. Earlier harvests and discoveries count too.
 
+Between **7 am and 6 pm**, look for butterflies above the pink, yellow and cream
+flowers on the cottage, pond and market paths. Face a butterfly and press **E**
+to catch and release it. The cottage visitor changes each season. See all six
+in **Journal → Wildlife**. Your first discovery unlocks a free **sanctuary** in
+**Build → Wildlife** where the butterflies your group has found return by day.
+
 Follow the pond path to the bamboo rod. Face the water and press **E** to cast.
 When the cork dips, press **E** again to reel in. Friends can finish each other's
 casts. The fish swim free and **Journal → Fish** keeps your group's longest catch

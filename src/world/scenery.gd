@@ -80,6 +80,13 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 		_add_lantern(MapData.point_of(spot))
 	_add_mushrooms()
 	_add_mooncaps()
+	for i in map.nectar.size():
+		var spot := map.on_ground(map.nectar[i])
+		Paint.part(self, GardenKit.mesh(preload("res://assets/models/structures/nectar.glb")), Color.WHITE, spot)
+		var flight := preload("res://src/world/butterfly_flight.gd").new()
+		flight.position = spot
+		flight.path = i
+		add_child(flight)
 	_add_pond_life(water)
 	var rod := preload("res://src/world/fishing_rod.gd").new()
 	add_child(rod)

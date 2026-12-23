@@ -49,7 +49,7 @@ func setup(gnome: Gnome, belt: ToolBelt, view: BuildView) -> void:
 	_choices.resize(PieceKind.GROUPS.size())
 	Session.permissions_changed.connect(_on_permissions_changed)
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
-		if patch.has("firefly") and is_open and Session.garden.market.has_plan("moon_lamp"):
+		if is_open and (patch.get("sanctuary", false) or (patch.has("firefly") and Session.garden.market.has_plan("moon_lamp"))):
 			chose.emit()
 		_aim())
 	Session.garden_replaced.connect(_aim)
@@ -60,7 +60,7 @@ func setup(gnome: Gnome, belt: ToolBelt, view: BuildView) -> void:
 
 func options() -> Array[PieceKind]:
 	var kinds := PieceKind.in_group(PieceKind.GROUPS[group])
-	if PieceKind.GROUPS[group] == "decor":
+	if PieceKind.GROUPS[group] in ["decor", "wildlife"]:
 		return kinds.filter(func(item: PieceKind) -> bool: return Session.garden.market.has_plan(item.id))
 	return kinds
 
@@ -351,7 +351,7 @@ func prompt_text() -> String:
 
 
 func _price_text(from: Vector2i) -> String:
-	if kind().id == "moon_lamp" or kind().id in GardenCalendar.PRIZES:
+	if kind().id in ["moon_lamp", "sanctuary"] or kind().id in GardenCalendar.PRIZES:
 		return "free"
 	var cost := Session.garden.build_cost(kind(), from, _square, _gnome.peer_id)
 	if cost < 0:

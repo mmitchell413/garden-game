@@ -95,6 +95,10 @@
 		"name": "birdhouse", "group": "wildlife", "layer": "ground", "placing": "fixed",
 		"cost": 22, "note": "A perch for the robin in every season. Watch from a few steps away."
 	},
+	"sanctuary": {
+		"name": "sanctuary", "group": "wildlife", "layer": "ground", "placing": "fixed",
+		"cost": 0, "note": "Butterflies from your journal visit these flowers during the day."
+	},
 	"picket_fence": {
 		"name": "pickets", "group": "decor", "layer": "decor", "placing": "line",
 		"cost": 3, "note": "Drag a row. Pickets join around corners and are low enough to hop over."

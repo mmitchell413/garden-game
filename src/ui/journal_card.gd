@@ -174,7 +174,9 @@ func _turn_to(page: int) -> void:
 
 
 func _refresh_list(move_focus: bool) -> void:
+	_grid.add_theme_constant_override("v_separation", 8)
 	var page := _page
+	_scroll.custom_minimum_size.y = LIST_HEIGHT if page == WILDLIFE else LIST_HEIGHT - 60.0
 	var query := _search.text.strip_edges()
 	var market := Session.garden.market
 	_count.text = "%d of %d kinds grown" % [market.kinds_grown(), Species.all().size()]
@@ -359,7 +361,8 @@ func _show_saved(move_focus: bool) -> void:
 			found += 1
 			status = species.starts_text(packets[packet])
 		var tile := CozyTheme.button("%s\n%s" % [Species.VARIETIES[id], status], _pick.bind(species))
-		tile.custom_minimum_size = Vector2(378, 76)
+		tile.custom_minimum_size = Vector2(266, 65)
+		tile.add_theme_font_size_override("font_size", 17)
 		tile.icon = ToolIcons.variety(id, 54)
 		tile.focus_entered.connect(_pick.bind(species))
 		_grid.add_child(tile)
@@ -371,18 +374,19 @@ func _show_saved(move_focus: bool) -> void:
 
 func _show_visitors(move_focus: bool) -> void:
 	var visits := Session.garden.market.visits
-	_count.text = "%d of %d visitors" % [visits.size(), Market.VISITOR_GIFTS.size()]
 	_empty.hide()
 	_browse.hide()
 	_illustration.hide()
 	_plant.hide()
 	for detail: Control in [_grid, _name, _kind, _preview, _facts, _record]:
 		detail.show()
-	_grid.columns = 1
-	_scroll.custom_minimum_size.x = 400
+	_grid.columns = 2
+	_grid.add_theme_constant_override("v_separation", 4)
+	_scroll.custom_minimum_size.x = 558
 	var companion := CozyTheme.button("Clover\nGarden companion", _show_visitor.bind("clover"))
-	companion.custom_minimum_size = Vector2(378, 76)
-	companion.icon = ToolIcons.visitor("clover", 54)
+	companion.custom_minimum_size = Vector2(266, 65)
+	companion.add_theme_font_size_override("font_size", 17)
+	companion.icon = ToolIcons.visitor("clover", 42)
 	companion.focus_entered.connect(_show_visitor.bind("clover"))
 	_grid.add_child(companion)
 	if move_focus and _habitat == "clover":
@@ -391,12 +395,31 @@ func _show_visitors(move_focus: bool) -> void:
 		var guest: String = Market.VISITOR_NAMES[habitat]
 		var status := "Visited" if visits.has(habitat) else "How to invite"
 		var tile := CozyTheme.button("%s\n%s" % [guest, status], _show_visitor.bind(habitat))
-		tile.custom_minimum_size = Vector2(378, 76)
-		tile.icon = ToolIcons.visitor(habitat, 54)
+		tile.custom_minimum_size = Vector2(266, 65)
+		tile.add_theme_font_size_override("font_size", 17)
+		tile.icon = ToolIcons.visitor(habitat, 42)
 		tile.focus_entered.connect(_show_visitor.bind(habitat))
 		_grid.add_child(tile)
 		if move_focus and habitat == _habitat:
 			tile.grab_focus()
+	var mask := Session.garden.market.butterflies
+	var found := 0
+	for i in Market.WINGS.IDS.size():
+		var id: String = Market.WINGS.IDS[i]
+		var seen := (mask & (1 << i)) != 0
+		var label := "Released" if seen else "Where to look"
+		var tile := CozyTheme.button("%s\n%s" % [Market.WINGS.NAMES[i], label], _show_visitor.bind(id))
+		tile.custom_minimum_size = Vector2(378, 76)
+		tile.icon = ToolIcons.butterfly(Market.WINGS.COLORS[i], 42)
+		if seen:
+			found += 1
+		else:
+			CozyTheme.secondary(tile)
+		tile.focus_entered.connect(_show_visitor.bind(id))
+		_grid.add_child(tile)
+		if move_focus and id == _habitat:
+			tile.grab_focus()
+	_count.text = "%d/%d visitors\n%d/6 butterflies" % [visits.size(), Market.VISITOR_GIFTS.size(), found]
 	_show_visitor(_habitat)
 
 
@@ -420,12 +443,31 @@ func _show_clover() -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
+func _show_butterfly(index: int) -> void:
+	var season := "All year" if index < 2 else GardenCalendar.SEASON_NAMES[index - 2]
+	var trail := ["pond", "market", "cottage"][mini(index, 2)] as String
+	_name.text = Market.WINGS.NAMES[index]
+	_kind.text = "%s   ·   7 am to 6 pm" % season
+	_facts.text = Controls.fill("Look for wildflowers on the %s path. Face the butterfly and press {interact} to sweep your net.\n\nFirst catch unlocks a free sanctuary in Build under Wildlife." % trail)
+	_record.text = "Caught and released" if Session.garden.market.butterflies & (1 << index) else "Still to discover"
+	_model.mesh = null
+	_model.rotation.y = PI
+	_visitor_model = preload("res://src/world/butterfly_flight.gd").butterfly(_model, index)
+	_camera.position = Vector3(0, 0.45, 0.25)
+	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
 func _show_visitor(habitat: String) -> void:
 	if _visitor_model and habitat == _habitat:
 		return
 	if _visitor_model:
 		_visitor_model.queue_free()
 	_habitat = habitat
+	var index := Market.WINGS.IDS.find(habitat)
+	if index >= 0:
+		_show_butterfly(index)
+		return
 	if habitat == "clover":
 		_show_clover()
 		return

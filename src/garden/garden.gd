@@ -754,6 +754,8 @@ func rebuilt_bed(kind: PieceKind, from: Vector2i, to: Vector2i) -> int:
 
 func why_not_build(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -> String:
 	if not market.has_plan(kind.id):
+		if kind.id == "sanctuary":
+			return "Meet a butterfly at the path flowers first"
 		if kind.id == "moon_lamp":
 			return "Find fireflies on all three paths after 8 pm"
 		return "Earn this at the seasonal festival"
@@ -1153,6 +1155,19 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	report["in_stock"] = market.new_on_the_shelf()
 	report["rescued"] = market.rescue(plants.keys().any(func(id: int) -> bool: return stage_of(id) != Stage.SPENT))
 	return report
+
+
+func net_butterfly(feet: Vector2, path: int, map: MapData, hour: float) -> Dictionary:
+	if not Market.WINGS.flying(hour) or path < 0 or path >= map.nectar.size():
+		return {}
+	if feet.distance_to(map.nectar[path]) > Market.WINGS.REACH:
+		return {}
+	var index := Market.WINGS.species(path, current_day)
+	if market.butterflies & (1 << index):
+		return {}
+	var unlock := market.butterflies == 0
+	market.butterflies |= 1 << index
+	return {"market": market.to_dictionary(), "butterfly": index, "sanctuary": unlock}
 
 
 func gather_light(feet: Vector2, map: MapData, hour: float) -> Dictionary:

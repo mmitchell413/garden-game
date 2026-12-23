@@ -85,6 +85,15 @@ func _run_player() -> void:
 	await _check_mail(own)
 	await _fish_together(own)
 	if _role == "host":
+		Session.skip_hours(10.0 - Session.clock.hour)
+	elif _slot == 1:
+		var patch := Place.here.map().nectar[0]
+		own.position = Place.here.map().on_ground(patch) + Vector3.UP * 0.1
+		await _seconds(0.7)
+		Session.swing_net(patch, 0)
+	_check(await _wait_for(func() -> bool: return Session.garden.market.has_plan("sanctuary"), 4.0),
+		"a guest unlocks the sanctuary for everyone")
+	if _role == "host":
 		Session.skip_hours(21.0 - Session.clock.hour)
 	else:
 		var trails := Place.here.map()
