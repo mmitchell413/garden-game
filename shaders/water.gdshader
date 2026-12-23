@@ -30,7 +30,12 @@ void fragment() {
 	color = mix(color, vec3(0.106, 0.21, 0.122), reflection * (1.0 - smoothstep(0.1, 3.7, inside)) * 0.57);
 	float glance = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	color = mix(color, sky_tint, (0.06 + 0.23 * glance) * (0.57 + ripple));
-	float glint = smoothstep(0.73, 0.84, ripple);
+	// Short, broken reflections stretch along the waterline.
+	vec2 streaks = at * vec2(5.0, 8.0) + vec2(wash, ripple * 2.0);
+	float pools = value_noise(streaks * 0.36 + drift);
+	float fleck = value_noise(streaks - drift * 2.2);
+	color = mix(color, sky_tint, smoothstep(0.47, 0.82, pools) * (0.068 + 0.12 * glance));
+	float glint = smoothstep(0.69, 0.86, ripple) + smoothstep(0.78, 0.96, fleck) * smoothstep(0.4, 0.8, pools);
 	float edge = inside + (value_noise(at * 1.8 + drift) - 0.5) * 0.29;
 	float lap = smoothstep(0.88, 1.0, cos(edge * 14.0 - TIME * 0.86));
 	color = mix(color, vec3(0.94, 0.94, 0.73), glint * 0.31 + lap * ripple * (1.0 - smoothstep(0.1, 1.45, edge)) * 0.54);

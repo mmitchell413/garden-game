@@ -68,7 +68,7 @@ void fragment() {
 	float angle = abs(dot(normalize(round_normal), normalize(vec3(-0.73,0.48,1.0))));
 	float weight = smoothstep(0.08, 0.59, angle);
 	float marks = mix(dab(cross_brush * 5.3 + 12.8), dab(patch_uv + wash * 0.4), weight);
-	color *= 1.0 + coverage * (marks * 0.29 - 0.025);
+	color *= 1.0 + coverage * (marks * 0.35 - 0.042);
 	color += vec3(0.055, 0.044, 0.009) * coverage * marks;
 	// Rounded leaves carry their own brush coordinates. Fade the fine
 	// midrib and rim once they cover less than a few pixels.
@@ -92,10 +92,10 @@ void light() {
 	float facing = dot(NORMAL, LIGHT);
 	float lit = smoothstep(-0.58, 0.71, facing);
 	float sky = clamp(round_normal.y * 0.5 + 0.5, 0.0, 1.0);
-	float through = LIGHT_IS_DIRECTIONAL ? mix(0.4, 0.84, blade) * (0.36 + 0.64 * sky) : 0.0;
+	float through = LIGHT_IS_DIRECTIONAL ? mix(0.34, 0.78, blade) * (0.36 + 0.64 * sky) : 0.0;
 	float light = mix(ATTENUATION, 1.0, through);
 	vec3 honey = vec3(1.0, 0.80, 0.46);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * light * (0.065 + 0.935 * lit)
-		* (1.0 + honey * rim * 0.19);
+		* (1.0 + honey * rim * 0.28);
 }

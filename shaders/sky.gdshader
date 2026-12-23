@@ -44,11 +44,18 @@ void sky() {
 
 	if (up > 0.01) {
 		vec2 at = EYEDIR.xz / (up + 0.22) * 1.5 + TIME * vec2(0.006, 0.003);
+		// High, thin wisps move independently behind the sunlit billows.
+		vec2 high = at * vec2(0.86, 2.6) - TIME * vec2(0.004, 0.002);
+		float veil = smoothstep(0.48, 0.84, value_noise(high) * 0.62 + value_noise(high * 2.6) * 0.38);
+		color = mix(color, cloud_color, veil * 0.14 * smoothstep(0.05, 0.46, up));
 		float puff = fbm(at * 1.4);
 		float edge = 0.78 - cloud_cover * 0.55;
-		float cloud = smoothstep(edge, edge + 0.07, puff);
+		float cloud = smoothstep(edge, edge + 0.105, puff);
 		float lit = smoothstep(edge + 0.02, edge + 0.22, fbm(at * 1.4 + sun_direction.xz * 0.12 + 0.03));
-		color = mix(color, mix(cloud_color, cloud_shade, lit), cloud * smoothstep(0.02, 0.22, up) * 0.9);
+		float lining = smoothstep(0.0, 0.115, puff - edge) * (1.0 - smoothstep(0.115, 0.24, puff - edge));
+		vec3 billow = mix(cloud_color, cloud_shade, lit * 0.78);
+		billow += cloud_color * lining * 0.075 * (1.0 - sun_veil);
+		color = mix(color, billow, cloud * smoothstep(0.02, 0.22, up) * 0.9);
 	}
 	color += vec3(0.20, 0.19, 0.26) * storm_glow * (1.0 - smoothstep(0.0, 0.5, abs(up - 0.15)));
 	COLOR = color;

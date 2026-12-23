@@ -163,10 +163,11 @@ func _add_tree(at: Vector3, height: float, in_blossom: bool) -> void:
 	_add_cluster(crown, height * 0.27, tint, habit)
 	for i in 6:
 		var angle := TAU * i / 6.0 + _rng.randf_range(-0.3, 0.3)
-		var reach := height * _rng.randf_range(0.20, 0.26)
-		var offset := Vector3(cos(angle) * reach, height * _rng.randf_range(-0.10, 0.04), sin(angle) * reach)
-		_add_cluster(crown + offset, height * _rng.randf_range(0.155, 0.21), tint, habit)
-	_add_cluster(crown + Vector3(0.0, height * 0.14, 0.0), height * 0.20, tint, habit)
+		var reach := height * _rng.randf_range(0.19, 0.285)
+		var offset := Vector3(cos(angle) * reach, height * _rng.randf_range(-0.135, 0.075), sin(angle) * reach)
+		var shade := tint.darkened(clampf(-offset.y / height * 1.2, 0.0, 0.16))
+		_add_cluster(crown + offset, height * _rng.randf_range(0.14, 0.222), shade, habit)
+	_add_cluster(crown + Vector3(0.07 * cos(at.x), 0.156, 0.07 * sin(at.z)) * height, height * 0.20, tint.lightened(0.045), habit)
 
 
 func _add_hedge() -> void:
@@ -305,7 +306,8 @@ func _add_bush_body(at: Vector3) -> void:
 
 func _add_cluster(at: Vector3, radius: float, tint: Color, habit := EVERGREEN, scene := CROWN_MODEL) -> void:
 	var basis := Basis.from_euler(Vector3(_rng.randf_range(-0.24, 0.24), _rng.randf() * TAU, 0.0))
-	var stretch := Vector3(1.14, 0.79, 1.02) if scene == CROWN_MODEL else Vector3(1.05, 0.91, 1.0)
+	var shape := sin(at.x * 2.3 + at.z * 1.1)
+	var stretch := Vector3(1.14 + shape * 0.13, 0.79 - shape * 0.14, 1.02) if scene == CROWN_MODEL else Vector3(1.05, 0.91, 1.0)
 	_place(scene, Transform3D(basis.scaled_local(stretch * radius), at), tint.lightened(_rng.randf_range(0.0, 0.10)), habit)
 
 

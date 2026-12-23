@@ -172,28 +172,30 @@ def mushroom_cap(name,color):
 
 def pond():
     pad = Relief()
-    for i in range(40):
-        a = .116+(tau-.232)*i/39
+    for i in range(72):
+        a = .116+(tau-.232)*i/71
         row = []
-        for r,h,c in ((.012,.012,.72),(.216,.02,.97),(.475,.027,1),(.537,.044,1.07),(.54,.014,.67)):
+        for r,h,c in ((.012,.012,.72),(.216,.02,.97),(.475,.027,1),(.523,.041,1.12),(.537,.047,1.15),(.543,.038,.94),(.54,.014,.67)):
             d = r*(1+.027*cos(a*5)+.016*sin(a*7))
-            row.append(pad.point((d*cos(a),h+.044*r*cos(a*4),-d*sin(a)*.91),paint("78a44f",c)))
+            curl = (r/.54)**5*(.022+.024*cos(3*a-.4)+.018*sin(7*a))
+            row.append(pad.point((d*cos(a),h+curl+.044*r*cos(a*4),-d*sin(a)*.91),
+                                 paint("709c54",c*(.98+.063*cos(9*a)))))
         if i:
             for j in range(1,len(row)):
                 pad.faces.extend([(last[j-1],last[j],row[j]),(row[j],row[j-1],last[j-1])])
         last = row
     for i in range(9):
         a = .31+i*.703
-        pad.cord([(.04*cos(a),.018,-.034*sin(a)),(.433*cos(a),.027+.019*cos(a*4),-.394*sin(a))],
+        pad.cord([(.04*cos(a),.018,-.034*sin(a)),(.433*cos(a),.035+.019*cos(a*4)+.008*cos(3*a-.4),-.394*sin(a))],
                  .0045,"a0ba56",4,Y)
     save("pad",pad)
     lily = Relief()
-    for layer in range(2):
+    for layer in range(3):
         for i in range(9):
             a = i*tau/9+.34*layer
-            r = .369-.132*layer
-            leaf(lily,(0,.023,0),(r*cos(a),.144+.104*layer+.023*sin(4*a),r*sin(a)),
-                 .093-.016*layer,("f4a3a2","ffd1c3","fff1cc")[layer+i%2],(-sin(a),0,cos(a)),9)
+            r = (.369,.276,.151)[layer]
+            leaf(lily,(0,.023,0),(r*cos(a),(.132,.226,.272)[layer]+.03*sin(4*a),r*sin(a)),
+                 .093-.016*layer,("f4a3a2","ffd1c3","fff1cc","fff3dd")[layer+i%2],(-sin(a),0,cos(a)),9)
     oval(lily,(0,.14,0),(.096,.073,.096),"ffc63e")
     for i in range(9):
         a = tau*i/9
