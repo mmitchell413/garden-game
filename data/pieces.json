@@ -95,6 +95,10 @@
 		"name": "birdhouse", "group": "wildlife", "layer": "ground", "placing": "fixed",
 		"cost": 22, "note": "A perch for the robin in every season. Watch from a few steps away."
 	},
+	"beehive": {
+		"name": "beehive", "group": "wildlife", "layer": "ground", "placing": "fixed",
+		"cost": 24, "note": "Bottle seasonal honey after three days, or two with flowers in bloom. Sell jars to Bramble."
+	},
 	"sanctuary": {
 		"name": "sanctuary", "group": "wildlife", "layer": "ground", "placing": "fixed",
 		"cost": 0, "note": "Butterflies from your journal visit these flowers during the day."

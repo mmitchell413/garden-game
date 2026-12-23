@@ -35,6 +35,7 @@ func _ready() -> void:
 	_test_shopping()
 	_test_better_tools()
 	_test_costs()
+	_test_honey()
 	_test_visitors()
 	_test_woodland_visitors()
 	_test_pollination()
@@ -694,6 +695,64 @@ func _test_costs() -> void:
 	var before := garden.market.coins
 	garden.take_back(garden.layout.bed_at(FIRST))
 	_equal(garden.market.coins, before, "the first bed was a gift, so it returns nothing")
+
+
+func _test_honey() -> void:
+	var square := Vector2i(7, 7)
+	var garden := Garden.new()
+	var id := garden.layout.next_id
+	garden.build("beehive", square, square)
+	_equal(garden.market.coins, 56, "a hive costs 24 coins")
+	var feet := MapData.area_middle(Rect2i(square, Vector2i.ONE))
+	for day in [26, 27]:
+		garden.pass_night(DayWeather.usual(day), DayWeather.usual(day + 1))
+	_check(garden.bottle_honey(id, Vector2(feet.x, feet.z)).is_empty(), "no half-filled jars")
+	garden = Garden.from_dictionary(garden.to_dictionary())
+	_equal(garden.layout.pieces[id].comb, 2, "partial comb survives a save")
+	var report := garden.pass_night(DayWeather.usual(28), DayWeather.usual(29))
+	_equal(report.honey, 1, "one full hive in the morning")
+	_equal(garden._fill_hives(29), 0, "full hives wait for bottling")
+	_check(garden.take_back(id).is_empty(), "taking back a full hive cannot discard its crop")
+	square += Vector2i.RIGHT * 2
+	garden.move_piece(id, square, false)
+	_equal(garden.layout.pieces[id].honey, "clover", "moving a hive preserves spring honey into summer")
+	_check(garden.bottle_honey(id, Vector2(feet.x, feet.z)).is_empty(), "cannot bottle from the old square")
+	feet = MapData.area_middle(Rect2i(square, Vector2i.ONE))
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	var patch := garden.bottle_honey(id, Vector2(feet.x, feet.z))
+	guest.apply_patch(patch)
+	_equal(guest.market.jars, {"clover": 1}, "shared jar")
+	_check(not guest.layout.pieces[id].has("comb"), "guest sees an empty comb")
+	_check(garden.bottle_honey(id, Vector2(feet.x, feet.z)).is_empty(), "a second gardener cannot bottle twice")
+	var market := Market.from_dictionary(garden.market.to_dictionary())
+	var before := market.coins
+	for count in [-1, 0, 2]:
+		_equal(market.trade("honey", "clover", count), "", "invalid sale is ignored")
+	_equal(market.trade("honey", "unknown", 1), "", "no unknown jars")
+	_equal(Market.dealer("honey", "clover"), "bramble", "Bramble buys jars")
+	_check(market.trade("honey", "clover", 1) != "", "sell a jar")
+	_equal(market.coins, before + 5, "honey sale adds to the purse")
+	_equal(market.earned, 5, "income includes honey")
+	_equal(market.jars.clover, 0, "sold the last jar")
+	var old := market.to_dictionary()
+	old.erase("jars")
+	_check(Market.from_dictionary(old).jars.is_empty(), "old gardens start with no jars")
+	old.jars = {"clover": -1, "unknown": 2, "spice": 3}
+	_equal(Market.from_dictionary(old).jars, {"spice": 3}, "skip bad balances")
+	var raw := garden.to_dictionary()
+	raw.pieces[id].comb = 3
+	_check(Garden.from_dictionary(raw) == null, "reject a full hive missing its flavor")
+	for season in 4:
+		var blooming := _prepared_garden()
+		var hive := blooming.layout.next_id
+		blooming.build("beehive", square, square)
+		blooming.use(Garden.Tool.TROWEL, BED, "calendula")
+		blooming.plants[blooming.plant_at(BED)].growth = Species.find("calendula").days
+		var day := 1 + season * 28
+		blooming._fill_hives(day)
+		_equal(blooming.layout.pieces[hive].comb, 2, "flowers help bees fill a comb")
+		blooming._fill_hives(day + 1)
+		_equal(blooming.layout.pieces[hive].honey, Market.HONEY.keys()[season], "seasonal variety")
 
 
 func _test_visitors() -> void:

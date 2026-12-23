@@ -23,6 +23,15 @@ const RECIPES := {
 }
 var picnic: Dictionary[String, bool] = {}
 
+## A zero balance still records that the group bottled this variety.
+const HONEY := {
+	"clover": {"name": "Clover honey", "price": 5, "cloth": "61964e"},
+	"sunflower": {"name": "Sunflower honey", "price": 6, "cloth": "e1663e"},
+	"heather": {"name": "Heather honey", "price": 7, "cloth": "9b6298"},
+	"spice": {"name": "Spiced honey", "price": 8, "cloth": "608db1"},
+}
+var jars: Dictionary[String, int] = {}
+
 const START_COINS := 80
 const START_SEEDS := {"radish": 12, "lettuce": 6}
 ## Gardens from before there were coins begin with a little of everything.
@@ -205,6 +214,13 @@ func forecast_days() -> int:
 ## For an upgrade, "count" is the level wanted, so that pressing twice never buys the next one too.
 func trade(deal: String, what: String, count: int) -> String:
 	match deal:
+		"honey":
+			if not HONEY.has(what) or count <= 0 or count > jars.get(what, 0):
+				return ""
+			var paid: int = HONEY[what].price * count
+			jars[what] -= count
+			_earn(paid)
+			return "%s sold for %d coins." % [HONEY[what].name, paid]
 		"recipe":
 			return _make_recipe(what) if count == 1 else ""
 		"sell":
@@ -227,7 +243,7 @@ func trade(deal: String, what: String, count: int) -> String:
 ## The neighbor who handles a deal.
 static func dealer(deal: String, what: String) -> String:
 	match deal:
-		"sell", "sell_spare", "recipe":
+		"sell", "sell_spare", "recipe", "honey":
 			return Neighbor.with_trade(Neighbor.Trade.CROPS).id
 		"seeds", "compost":
 			return Neighbor.with_trade(Neighbor.Trade.SEEDS).id
@@ -505,7 +521,7 @@ func to_dictionary() -> Dictionary:
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
 		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
-		"butterflies": butterflies, "fish_records": fish_records.duplicate(), "picnic": picnic.duplicate(),
+		"jars": jars.duplicate(), "butterflies": butterflies, "fish_records": fish_records.duplicate(), "picnic": picnic.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today,
 	}
 
@@ -568,6 +584,11 @@ static func from_dictionary(raw: Dictionary) -> Market:
 	if raw.get("gardens") is Dictionary:
 		market.gardens.assign(_known(raw["gardens"], TYPE_BOOL, func(id: String) -> bool: return Place.find(id) != null))
 	market.gardens[Place.HOME] = true
+	if raw.get("jars") is Dictionary:
+		for flavor: String in HONEY:
+			var amount: Variant = raw.jars.get(flavor)
+			if amount is int and amount >= 0 and amount <= 100000000:
+				market.jars[flavor] = amount
 	if raw.get("butterflies") is int and raw.butterflies >= 0 and raw.butterflies < (1 << WINGS.IDS.size()):
 		market.butterflies = raw.butterflies
 	if raw.get("fish_records") is Dictionary:

@@ -198,6 +198,13 @@ static func is_piece(raw: Variant) -> bool:
 	for key: String in NEW_PIECE:
 		if typeof(raw[key]) != typeof(NEW_PIECE[key]):
 			return false
+	if raw.has("comb") or raw.has("honey"):
+		if raw.kind != "beehive" or not raw.get("comb") is int or raw.comb < 0 or raw.comb > Garden.FULL_COMB:
+			return false
+		if raw.has("honey") != (raw.comb == Garden.FULL_COMB):
+			return false
+		if raw.has("honey") and (not raw.honey is String or not Market.HONEY.has(raw.honey)):
+			return false
 	if raw.has("facing") and (not raw["facing"] is int or raw["facing"] < 0 or raw["facing"] > 3):
 		return false
 	return (PieceKind.find(raw["kind"]) != null and raw["size"].x > 0 and raw["size"].y > 0

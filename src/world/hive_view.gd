@@ -1,0 +1,71 @@
+extends Node3D
+## Full hives show the season's jar. Only nearby hives need flying bees.
+const JARS := {
+	"clover": preload("res://assets/models/structures/honey_clover.glb"),
+	"sunflower": preload("res://assets/models/structures/honey_sunflower.glb"),
+	"heather": preload("res://assets/models/structures/honey_heather.glb"),
+	"spice": preload("res://assets/models/structures/honey_spice.glb"),
+}
+const VISITORS := preload("res://src/world/visitors.gd")
+var _bees: Array[MeshInstance3D] = []
+var _time := 0.0
+
+
+var _id := 0
+var _jar: MeshInstance3D
+var _open: Node3D
+var _honey: MeshInstance3D
+
+
+func dress(id: int, hive: Dictionary) -> void:
+	_id = id
+	if hive.has("honey"):
+		Paint.part(self, GardenKit.mesh(preload("res://assets/models/structures/comb.glb")), Color.WHITE)
+		_jar = Paint.part(self, GardenKit.mesh(JARS[hive.honey]), Color.WHITE, Vector3(0, 0.437, 0.608))
+		add_to_group("honey_taps")
+		_open = Node3D.new()
+		add_child(_open)
+		_open.position = _jar.position
+		_open.hide()
+		var glass := Paint.part(_open, Paint.tube(0.116, 0.113, 0.225), Color.WHITE, Vector3.UP * 0.114)
+		var clear := StandardMaterial3D.new()
+		clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		clear.albedo_color = Color(0.88, 0.98, 1.0, 0.25)
+		glass.material_override = clear
+		var rim := TorusMesh.new()
+		rim.inner_radius = 0.098
+		rim.outer_radius = 0.119
+		Paint.part(_open, rim, Color("ffe6ab"), Vector3.UP * 0.227)
+		_honey = Paint.part(_open, Paint.tube(0.11, 0.108, 1.0), Color("ffad1e"))
+		Paint.part(_open, Paint.tube(0.013, 0.021, 0.306), Color("ffc438"), Vector3(0, 0.166, 0.016))
+
+
+func pour(id: int, fraction: float) -> void:
+	_open.visible = id == _id and fraction > 0.0
+	_jar.visible = not _open.visible
+	if _open.visible:
+		_honey.scale.y = maxf(0.008, fraction * 0.21)
+		_honey.position.y = _honey.scale.y * 0.5
+
+
+func _process(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var flying := Session.is_active() and camera != null and camera.global_position.distance_squared_to(global_position) < 144.0
+	flying = flying and Session.clock.hour >= 7 and Session.clock.hour < 18 and Garden.insects_fly(Session.today())
+	if flying and _bees.is_empty():
+		for i in 2:
+			_bees.append(VISITORS.flier(self, true))
+	if flying and not Settings.less_motion:
+		_time += delta
+	for i in _bees.size():
+		var bee := _bees[i]
+		bee.visible = flying
+		if not flying:
+			continue
+		var t := 0.0 if Settings.less_motion else _time
+		var a := t * 1.8 + i * PI
+		bee.position = Vector3((1.0 if i else -1.0) * (0.58 + 0.19 * cos(a)), 0.98 + 0.24 * sin(2.0 * a + i), 0.43 + 0.34 * sin(a))
+		bee.rotation.y = atan2(sin(a) * 0.59, -cos(a) * 0.22)
+		var beat := 0.42 + 0.58 * sin(t * 39 + i)
+		bee.get_child(0).rotation.z = -beat
+		bee.get_child(1).rotation.z = beat

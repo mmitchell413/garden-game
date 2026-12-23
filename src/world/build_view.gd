@@ -201,6 +201,15 @@ func _drop_ghost() -> void:
 
 
 func _on_garden_changed(patch: Dictionary) -> void:
+	if patch.has("bottled"):
+		var id: int = patch.pieces.keys()[0]
+		var at := MapData.area_middle(Session.garden.layout.area_of(id)) + Vector3(0, 0.437, 0.608)
+		var jar := Paint.part(self, GardenKit.mesh(preload("res://src/world/hive_view.gd").JARS[patch.bottled]), Color.WHITE, at)
+		var reveal := jar.create_tween()
+		if not Settings.less_motion:
+			reveal.tween_property(jar, "position", at + Vector3(0, 0.18, 0.16), 0.35).set_trans(Tween.TRANS_SINE)
+		reveal.tween_interval(0.65)
+		reveal.tween_callback(jar.queue_free)
 	# Covers rise when something tall is planted under them.
 	if patch.has("pieces"):
 		_ghost_look = ""
@@ -233,6 +242,8 @@ func _match_garden(is_change: bool) -> void:
 		var look := "%s %s %s %.1f %s %s" % [kind.id, area, joins, top, height, bed]
 		if kind.group == "decor":
 			look += str(layout.pieces[id].get("facing", 0))
+		if kind.id == "beehive":
+			look += layout.pieces[id].get("honey", "")
 		if _looks.get(id, "") != look:
 			var is_new := not _shown.has(id)
 			_clear(id)
@@ -256,6 +267,13 @@ func _show(id: int, kind: PieceKind, area: Rect2i, top: float, joins: Array[Vect
 	node.position = MapData.area_middle(area) + Vector3.UP * height
 	add_child(node)
 	_shown[id] = node
+	if kind.id == "beehive":
+		var hive := preload("res://src/world/hive_view.gd").new()
+		node.add_child(hive)
+		hive.dress(id, Session.garden.layout.pieces[id])
+		var body := StaticBody3D.new()
+		node.add_child(body)
+		Props.add_box(body, Vector3(0.94, 1.41, 0.8), Vector3.UP * 0.705)
 	if kind.id == "sanctuary":
 		node.add_child(preload("res://src/world/butterfly_flight.gd").new())
 	if kind.group == "decor":

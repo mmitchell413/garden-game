@@ -36,6 +36,9 @@ var _sky_icon := TextureRect.new()
 var _sky_words := Label.new()
 var _calendar := CalendarCard.new()
 var _stall := StallCard.new()
+const POUR_SECONDS := 1.25
+var _hive := 0
+var _pour := 0.0
 var _net: MeshInstance3D
 var _swing := 0.0
 var _journal := JournalCard.new()
@@ -203,6 +206,8 @@ func _ready() -> void:
 
 
 func begin(gnome: Gnome) -> void:
+	_hive = 0
+	_pour = 0.0
 	_belt = gnome.belt
 	_net = Paint.part(_belt.get_parent(), GardenKit.mesh(preload("res://assets/models/structures/willow_net.glb")), Color.WHITE)
 	_net.hide()
@@ -276,6 +281,10 @@ func _process(delta: float) -> void:
 		_calendar.show_day(Session.weather, Session.clock.day, Session.garden.market.forecast_days())
 	_show_purse()
 	_swing = maxf(0.0, _swing - delta)
+	var was_pouring := _pour > 0.0
+	_check_hive(delta)
+	if was_pouring:
+		get_tree().call_group("honey_taps", "pour", _hive, _pour / POUR_SECONDS)
 	_refresh_target()
 	if (Session.clock.hour >= Market.FIREFLY_HOUR and _hinted_night != Session.garden.market.nights
 			and not Session.garden.market.has_plan("moon_lamp") and _can_announce()):
@@ -403,6 +412,10 @@ func _on_card_closed() -> void:
 
 ## A small tune for a plant never picked before, and for the first pick of the day.
 func _celebrate(patch: Dictionary) -> void:
+	if patch.has("bottled"):
+		var honey: Dictionary = Market.HONEY[patch.bottled]
+		_show_toast("%s bottled! Bramble pays %d coins a jar." % [honey.name, honey.price])
+		Sounds.play("cue_discover", -5.0)
 	if patch.has("butterfly"):
 		var name_tag: String = Market.WINGS.NAMES[patch.butterfly]
 		var note := "Sanctuary unlocked in Build under Wildlife!" if patch.sanctuary else "Recorded in Journal under Wildlife."
@@ -467,10 +480,12 @@ func _match_builder() -> void:
 	_morning.visible = not reading
 	_status.visible = not reading
 	_dot.visible = not reading
-	_toolbar.visible = not _builder.is_open and not reading and not _net.visible
+	_toolbar.visible = not _builder.is_open and not reading and not _net.visible and not _hive
 	_build_bar.visible = _builder.is_open and not reading
 	_hints.visible = _toolbar.visible
-	_prompt.offset_top = -120 if _builder.is_open else 26
+	_prompt.offset_top = -120 if _builder.is_open else (132 if _hive else 26)
+	_hold_bar.offset_top = 118 if _hive else 14
+	_hold_bar.offset_bottom = _hold_bar.offset_top + 10
 	_toast.offset_top = -205 if _builder.is_open else -120
 	_toast.reset_size()
 	_toast.visible = not reading
@@ -556,6 +571,48 @@ func _refresh_trip() -> void:
 		_travel.say(_trip_words.text)
 
 
+func _facing_hive() -> int:
+	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
+		return 0
+	if Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED or Session.is_in_bed(Session.own_id()):
+		return 0
+	var eye := _belt.global_position
+	var square := MapData.square_at(eye)
+	var layout := Session.garden.layout
+	var best := 0
+	var score := 0.0
+	for x in range(square.x - 1, square.x + 2):
+		for y in range(square.y - 1, square.y + 2):
+			var id := layout.piece_at(PieceKind.Layer.GROUND, Vector2i(x, y))
+			if not id or layout.pieces[id].kind != "beehive":
+				continue
+			var center := MapData.area_middle(layout.area_of(id)) + Vector3.UP * 0.8
+			var distance := maxf(0.01, Vector2(center.x - eye.x, center.z - eye.z).length())
+			var alignment := -_belt.global_basis.z.dot(eye.direction_to(center))
+			if distance <= Garden.HIVE_REACH and alignment > 0.77 and alignment / distance > score:
+				best = id
+				score = alignment / distance
+	return best
+
+
+func _check_hive(delta: float) -> void:
+	var target := _facing_hive()
+	if target != _hive or not target or not Session.garden.layout.pieces[target].has("honey"):
+		_pour = 0.0
+	if _hive != target:
+		_hive = target
+		_match_builder()
+	if _pour <= 0.0:
+		return
+	if not Settings.tap_to_hold and not Input.is_action_pressed("interact"):
+		_pour = 0.0
+		return
+	_pour += delta
+	if _pour >= POUR_SECONDS:
+		_pour = 0.0
+		Session.bottle_honey(_hive, Vector2(_belt.global_position.x, _belt.global_position.z))
+
+
 func _butterfly_path() -> int:
 	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
 		return -1
@@ -581,7 +638,7 @@ func _show_net(path: int) -> void:
 		var sweep := 0.0 if Settings.less_motion else sin(PI * _swing / 0.56)
 		_net.position = Vector3(0.37 - sweep * 0.25, -0.46, -0.66 - sweep * 0.28)
 		_net.rotation = Vector3(-0.31 - 0.34 * sweep, -0.46, -0.22 + 0.63 * sweep)
-	_belt.visible = not _net.visible and not _at_rod()
+	_belt.visible = not _net.visible and not _at_rod() and not _hive
 
 
 func _at_rod() -> bool:
@@ -601,7 +658,16 @@ func _at_rack() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _pour > 0.0 and event.is_action_released("interact") and not Settings.tap_to_hold:
+		_pour = 0.0
+		get_tree().call_group("honey_taps", "pour", _hive, 0.0)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if _hive and _hive == _facing_hive() and Session.garden.layout.pieces[_hive].has("honey"):
+			get_viewport().set_input_as_handled()
+			_pour = 0.001
+			return
 		var path := _butterfly_path()
 		if path >= 0 and _net.visible and _swing <= 0.0:
 			get_viewport().set_input_as_handled()
@@ -735,6 +801,8 @@ func _refresh_target() -> void:
 	_show_net(_butterfly_path())
 	var target := _belt.target
 	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
+	if _pour > 0.0:
+		progress = _pour / POUR_SECONDS
 	_hold_bar.visible = progress > 0.0
 	_hold_bar.value = progress
 	var is_reading := _calendar.visible or is_card_open()
@@ -763,6 +831,12 @@ func _prompt_text() -> String:
 		return ""
 	if _builder.is_open:
 		return _builder.prompt_text()
+	if _hive:
+		var piece := Session.garden.layout.pieces[_hive]
+		if piece.has("honey"):
+			var action := "{interact}" if Settings.tap_to_hold else "Hold {interact}"
+			return "Filling the jar…" if _pour > 0.0 else "%s   Bottle %s" % [action, Market.HONEY[piece.honey].name.to_lower()]
+		return "Honeycomb   %d / %d   ·   Flowers speed it up" % [piece.get("comb", 0), Garden.FULL_COMB]
 	var path := _butterfly_path()
 	if path >= 0:
 		var index := Market.WINGS.species(path, Session.clock.day)

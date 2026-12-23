@@ -494,6 +494,15 @@ func _show_visitor(habitat: String) -> void:
 	_record.text = ("Pip sent %s." if seen else "First visit earns %s.") % gift.starts_text(gift.packet_seeds)
 	_model.mesh = null
 	_model.rotation.y = 2.45
+	if bee:
+		var jars := Session.garden.market.jars
+		var varieties := PackedStringArray()
+		for flavor: String in Market.HONEY:
+			if jars.has(flavor):
+				varieties.append(Market.HONEY[flavor].name.trim_suffix(" honey"))
+		_facts.text += "\n\nBuild a beehive for seasonal honey."
+		if not varieties.is_empty():
+			_record.text = "Bottled %d/4   ·   %s" % [varieties.size(), ", ".join(varieties)]
 	match habitat:
 		"birdhouse":
 			_visitor_model = Robin.new()

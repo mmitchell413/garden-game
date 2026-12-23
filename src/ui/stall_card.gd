@@ -232,7 +232,7 @@ func _on_give() -> void:
 func _market_tabs(market: Market) -> void:
 	_clear_tabs()
 	for recipes in [false, true]:
-		var label := "Picnic recipes   %d / %d" % [market.picnic.size(), Market.RECIPES.size()] if recipes else "Sell crops"
+		var label := "Picnic recipes   %d / %d" % [market.picnic.size(), Market.RECIPES.size()] if recipes else "Sell produce"
 		var tab := CozyTheme.tab(label, func() -> void:
 			_recipes = recipes
 			refresh()
@@ -258,7 +258,18 @@ func _list_recipes(market: Market) -> void:
 
 
 func _list_crops(market: Market) -> void:
-	if market.stores.is_empty():
+	var has_honey := false
+	for flavor: String in Market.HONEY:
+		var jars: int = market.jars.get(flavor, 0)
+		if jars == 0:
+			continue
+		has_honey = true
+		var honey: Dictionary = Market.HONEY[flavor]
+		var row := _add_row(ToolIcons.honey(honey.cloth), honey.name, "%d in the basket" % jars)
+		_add_deal(row, "Sell one for %d" % honey.price, "honey", flavor, 1, true)
+		if jars > 1:
+			_add_deal(row, "All %d for %d" % [jars, jars * honey.price], "honey", flavor, jars, true)
+	if market.stores.is_empty() and not has_honey:
 		_rows.add_child(CozyTheme.note("Nothing in the basket just now. Ripe crops go there when you pick them."))
 		return
 	for species in Species.all():
@@ -281,7 +292,7 @@ func _list_crops(market: Market) -> void:
 	# With one crop and nobody waiting, its own button says the same.
 	_all.visible = total > 0 and (market.stores.size() > 1 or not market.requests.is_empty())
 	_all.disabled = not Session.may_trade(Session.own_id())
-	_all.text = "Sell %s for %d" % ["everything" if market.requests.is_empty() else "all the spares", total]
+	_all.text = "Sell %s for %d" % ["all crops" if market.requests.is_empty() else "all the spares", total]
 	CozyTheme.price(_all)
 
 

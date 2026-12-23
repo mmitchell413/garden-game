@@ -85,6 +85,7 @@ func _run_player() -> void:
 	await _check_mail(own)
 	await _fish_together(own)
 	if _role == "host":
+		Session.build("beehive", Vector2i(7, 6), Vector2i(7, 6))
 		Session.skip_hours(10.0 - Session.clock.hour)
 	elif _slot == 1:
 		var patch := Place.here.map().nectar[0]
@@ -117,6 +118,14 @@ func _run_player() -> void:
 		Session.skip_hours(24.0)
 		Session.skip_hours(24.0)
 	_check(await _wait_for(func() -> bool: return Session.clock.day == 5, 5.0), "Blossom Hop begins")
+	var hive := Session.garden.layout.piece_at(PieceKind.Layer.GROUND, Vector2i(7, 6))
+	if _slot in [1, 2]:
+		own.position = MapData.area_middle(Rect2i(7, 6, 1, 1)) + Vector3(_slot - 1.5, 0.1, 1.2)
+	await _seconds(0.6)
+	if _role == "guest":
+		Session.bottle_honey(hive, Vector2.ZERO)
+	_check(await _wait_for(func() -> bool: return Session.garden.market.jars.get("clover", 0) == 1, 4.0),
+		"two guests at the same tap share one jar")
 	if _role == "guest":
 		var map := Place.here.map()
 		own.position = map.on_ground(map.festival_stops[_slot - 1]) + Vector3.UP * 0.1

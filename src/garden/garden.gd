@@ -871,6 +871,8 @@ func _flood(square: Vector2i) -> void:
 
 ## Why a piece cannot be taken back, or "" when it can.
 func why_keep(id: int) -> String:
+	if layout.pieces[id].has("honey"):
+		return "Bottle the honey first, or move the hive instead"
 	if layout.kind_of(id).is_heated():
 		var bed := layout.bed_at(layout.pieces[id]["at"])
 		for plant in _plants_in(bed) if bed else ([] as Array[int]):
@@ -1071,6 +1073,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 		var is_filling := today.rainfall() >= DayWeather.RAINFALL[DayWeather.Kind.RAIN]
 		var bed := layout.kind_of(layout.bed_at(square))
 		soil[square]["rainy_days"] = soil[square]["rainy_days"] + 1 if is_filling and not bed.drains else 0
+	report["honey"] = _fill_hives(today.day)
 	# Bees work during the day just ending. The next morning may be rainy.
 	var bees := insects_fly(today) and layout.pieces.values().any(func(piece: Dictionary) -> bool: return piece["kind"] == "bee_hotel")
 	report["pollinated"] = {}
@@ -1155,6 +1158,40 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	report["in_stock"] = market.new_on_the_shelf()
 	report["rescued"] = market.rescue(plants.keys().any(func(id: int) -> bool: return stage_of(id) != Stage.SPENT))
 	return report
+
+
+const HIVE_REACH := 2.35
+const FULL_COMB := 3
+
+
+## The flavor is set on the day the comb fills, even if bottled next season.
+func _fill_hives(day: int) -> int:
+	var filled := 0
+	var gain := 0
+	for piece: Dictionary in layout.pieces.values():
+		if piece.kind != "beehive" or piece.has("honey"):
+			continue
+		if gain == 0:
+			gain = 2 if _has_blossoms(day) else 1
+		piece.comb = mini(FULL_COMB, piece.get("comb", 0) + gain)
+		if piece.comb == FULL_COMB:
+			piece.honey = Market.HONEY.keys()[GardenCalendar.season_of(day)]
+			filled += 1
+	return filled
+
+
+func bottle_honey(id: int, feet: Vector2) -> Dictionary:
+	var hive: Dictionary = layout.pieces.get(id, {})
+	if hive.get("kind") != "beehive" or not hive.has("honey"):
+		return {}
+	var at := MapData.area_middle(layout.area_of(id))
+	if feet.distance_to(Vector2(at.x, at.z)) > HIVE_REACH:
+		return {}
+	var flavor: String = hive.honey
+	hive.erase("honey")
+	hive.erase("comb")
+	market.jars[flavor] = market.jars.get(flavor, 0) + 1
+	return {"market": market.to_dictionary(), "pieces": {id: hive.duplicate()}, "bottled": flavor}
 
 
 func net_butterfly(feet: Vector2, path: int, map: MapData, hour: float) -> Dictionary:

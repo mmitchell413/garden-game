@@ -48,6 +48,12 @@ how to earn it and what is still missing. Your ribbons hang on the wooden rack
 at the entrance to the market green. Face the rack and press **E** to browse
 them there. Earlier harvests and discoveries count too.
 
+Build a **beehive** under **Build → Wildlife** for 24 coins. A jar is ready
+after three nights, or two with a plant in bloom. The season when the comb fills
+determines the honey. Face the hive and hold **E** to bottle it, or tap once
+with Tap to Hold enabled. Sell jars to **Bramble → Sell produce**. Your Bee
+entry in **Journal → Wildlife** remembers every variety, even after a sale.
+
 Between **7 am and 6 pm**, look for butterflies above the pink, yellow and cream
 flowers on the cottage, pond and market paths. Face a butterfly and press **E**
 to catch and release it. The cottage visitor changes each season. See all six

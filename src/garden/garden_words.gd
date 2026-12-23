@@ -417,6 +417,8 @@ static func arrival_notes(place: Place, garden: Garden, today: DayWeather) -> Ar
 ## A few lines for the morning, good news first.
 static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather, snow := 0.0) -> Array[String]:
 	var notes: Array[String] = []
+	if report.get("honey", 0) > 0:
+		notes.append("Honey is ready! Look for a jar under the brass tap.")
 	for id: String in report.get("varieties", {}):
 		notes.append("A surprise in the %s! Pick %s to save its seeds." % [Species.find(id).title, Species.VARIETIES[id]])
 	for habitat: String in report.get("visitors", []):

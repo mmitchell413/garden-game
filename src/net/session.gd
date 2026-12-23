@@ -44,7 +44,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 14
+const PROTOCOL := 15
 const HOST_ID := 1
 ## A door_key that lets in friends who come by address, without a code.
 const OPEN_DOOR := -1
@@ -367,6 +367,29 @@ func _check_trails(id: int, at: Vector3) -> void:
 	var patch := garden.gather_light(feet, Place.here.map(), clock.hour)
 	if patch.is_empty() and GardenCalendar.festival_open(garden.current_day):
 		patch = garden.visit_festival(feet, Place.here.map())
+	if not patch.is_empty():
+		_spread_patch(patch)
+		save_garden()
+
+
+func bottle_honey(hive: int, feet: Vector2) -> void:
+	if is_host():
+		_bottle(own_id(), hive, feet)
+	elif mode == Mode.GUEST:
+		_request_honey.rpc_id(HOST_ID, hive)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_honey(hive: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
+		_bottle(id, hive, _flat(id))
+
+
+func _bottle(id: int, hive: int, feet: Vector2) -> void:
+	if sleepers.has(id) or _curtain_left > 0.0:
+		return
+	var patch := garden.bottle_honey(hive, feet)
 	if not patch.is_empty():
 		_spread_patch(patch)
 		save_garden()

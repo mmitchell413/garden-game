@@ -133,6 +133,8 @@ static func _draw(kind: PieceKind, size: Vector2i, top: float, joins: Array[Vect
 			_part(root, preload("res://assets/models/structures/rose_arch.glb"))
 		"flower_sign":
 			_part(root, preload("res://assets/models/structures/flower_sign.glb"))
+		"beehive":
+			_part(root, preload("res://assets/models/structures/beehive.glb"))
 		"sanctuary":
 			_part(root, preload("res://assets/models/structures/sanctuary.glb"))
 		"moon_lamp":

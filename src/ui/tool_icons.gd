@@ -74,6 +74,15 @@ static func ribbon(color: String, size := 48) -> Texture2D:
 		<circle cx="16" cy="12" r="2" fill="#fcb333"/>""" % [color, color, color], size)
 
 
+static func honey(cloth: String) -> Texture2D:
+	return _draw("""
+		<rect x="6" y="6" width="20" height="24" rx="5" fill="#e28d26" stroke="#97572c"/>
+		<path d="M5 10L7 3H25L27 10L23 9L20 11L16 9L12 11L9 9Z" fill="#%s"/>
+		<path d="M7 6H25" stroke="#ffdf95" stroke-width="1.5"/>
+		<circle cx="16" cy="20" r="6.5" fill="#fff2c6"/>
+		<path d="M16 15L20 18V22L16 25L12 22V18Z" fill="#%s"/>""" % [cloth, cloth], 40)
+
+
 static func fish(index: int) -> Texture2D:
 	var colors := ["81c8b8", "baca60", "ff9eaa", "ffbf40", "e17b47", "96cfea"]
 	return _draw("""
