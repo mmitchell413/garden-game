@@ -298,11 +298,12 @@ def daisy():
     def ribbon(origin, angle, length, width, lift, curl, band, color):
         axis = (cos(angle),0,sin(angle))
         side = (-sin(angle),0,cos(angle))
-        for j,t in enumerate((0,.34,.72,1)):
-            p = add(origin,mul(axis,length*t),mul(Y,lift*t+curl*sin(pi*t)))
+        for j,t in enumerate((0,.18,.36,.54,.72,.88,1)):
+            p = add(origin,mul(axis,length*t),mul(Y,lift*t+curl*sin(pi*t)),
+                    mul(side,width*.23*sin(pi*t)*sin(angle*5)))
             row = []
             for s in (-1,1):
-                pos = add(p,mul(side,s*width),mul(Y,s*.004*sin(angle*4+t*2)))
+                pos = add(p,mul(side,s*width),mul(Y,s*width*.21*sin(angle*4+t*2)))
                 row.append(m.point(pos,paint(color,.76+.24*t)))
                 uv.append((band+(1+s)/2,t))
             if j:
@@ -312,11 +313,11 @@ def daisy():
     for i,a in enumerate((.33,3.52,1.76)):
         y = .132+.066*i
         stem = 1-abs(4*y-1)
-        ribbon((.018*stem,y,.008*stem),a,.15,.043,.107,.029,3,"689547")
+        ribbon((.018*stem,y,.008*stem),a,.158,.045,.093,.042,3,"689547")
     for i in range(11):
         a = i*tau/11+.047*sin(7*i)
         ribbon((0,.503,0),a,.132+.008*sin(4*i),.029+.002*cos(5*i),
-               .024+.015*cos(3*i),.008*sin(5*i),1,"ffffff")
+               .024+.021*cos(3*i),.006+.012*sin(5*i),1,"ffffff")
     # A shallow dome for the pollen, with radial coordinates for the rim.
     for j,(r,h,c) in enumerate(((.022,.494,"a35229"),(.041,.51,"db7824"),
                                  (.034,.526,"ef9827"),(.016,.535,"ffc74b"))):

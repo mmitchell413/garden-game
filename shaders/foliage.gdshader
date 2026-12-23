@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, world_vertex_coords;
+render_mode cull_disabled, world_vertex_coords, alpha_to_coverage;
 // Baked leaf shading is multiplied by each instance's tint.
 // INSTANCE_CUSTOM: r is 1 if it turns in autumn, g picks which color, b is 1 for blossom
 // trees, and a is 1 if it drops its leaves.
@@ -48,8 +48,10 @@ float dab(vec2 uv) {
 	vec2 at = fract(uv) - 0.5;
 	at.x += (seed - 0.5) * (0.23 + at.y * 0.82);
 	at.y += (fract(seed * 17.0) - 0.5) * 0.19;
-	at.x *= 1.28 + 0.38 * at.y;
-	return (1.0 - smoothstep(0.042, 0.19, dot(at, at))) * (seed - 0.43);
+	// A pointed, leaning stroke with a pale shoulder and a shadow below.
+	at.x *= 1.12 + abs(at.y) * 1.47;
+	float body = 1.0 - smoothstep(0.086, 0.212, dot(at, at));
+	return body * (seed * 0.64 - 0.34 + at.y * 0.74 + at.x * 0.29);
 }
 
 void fragment() {
@@ -67,19 +69,38 @@ void fragment() {
 	// Cross the strokes where the first projection runs along the surface.
 	float angle = abs(dot(normalize(round_normal), normalize(vec3(-0.73,0.48,1.0))));
 	float weight = smoothstep(0.08, 0.59, angle);
-	float marks = mix(dab(cross_brush * 5.3 + 12.8), dab(patch_uv + wash * 0.4), weight);
-	color *= 1.0 + coverage * (marks * 0.35 - 0.042);
+	// Break up the large strokes with overlapping leaf pairs in a second direction.
+	vec2 jitter = mix(vec2(0.31, 0.12), vec2(-0.5, 0.47), swipe + 0.5);
+	vec2 front = patch_uv + wash * 0.83 + jitter;
+	vec2 side = cross_brush * 5.3 + 12.8 + jitter;
+	mat2 tilt = mat2(vec2(1.19, 0.93), vec2(-0.93, 1.19));
+	float marks = mix(dab(side), dab(front), weight);
+	float overlap = mix(dab(tilt * side), dab(tilt * front), weight);
+	marks = 0.65 * marks + 0.51 * overlap;
+	marks += 0.32 * dab(patch_uv * 2.44 + vec2(swipe, wash));
+	color *= 1.0 + coverage * (marks * 0.46 - 0.034);
 	color += vec3(0.055, 0.044, 0.009) * coverage * marks;
 	// Rounded leaves carry their own brush coordinates. Fade the fine
 	// midrib and rim once they cover less than a few pixels.
 	vec2 p = vec2((UV2.x - 0.55) / 0.43, (UV2.y - 0.5) / 0.48);
 	float detail = blade * (1.0 - smoothstep(0.065, 0.34, length(fwidth(p))));
 	float daub = value_noise(p * vec2(2.8, 5.0) + 19.0 * UV.x) - 0.5;
-	float edge = smoothstep(0.66, 1.0, dot(p,p) + daub * 0.14);
+	// A little asymmetry along the rolled edges. Keep the inner crown solid.
+	float contour = dot(p, p) + 0.052 * daub + 0.042 * sin(p.x * 8.0 + grain * 6.0) * p.y;
+	float feather = clamp(fwidth(contour), 0.014, 0.14);
+	ALPHA = 1.0 - blade * smoothstep(0.83 - feather, 0.83 + feather, contour);
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ALPHA_ANTIALIASING_EDGE = 0.4;
+	ALPHA_TEXTURE_COORDINATE = UV2 * 128.0;
+	float edge = smoothstep(0.52, 0.86, contour);
 	float midrib = (1.0 - smoothstep(0.0, 0.085, abs(p.y + 0.028 * sin(p.x * 4.0))))
 		* (1.0 - smoothstep(0.24, 0.9, abs(p.x)));
-	color *= 1.0 + detail * (0.115 * daub + 0.09 * p.x);
-	color += detail * vec3(0.086, 0.072, 0.022) * (edge * 0.65 + midrib * 0.78 + 0.44 * daub);
+	// Taper the secondary veins as they sweep from the midrib to the rim.
+	float vein = p.x - 0.55 * abs(p.y) - 0.18 * p.y * p.y;
+	float fork = 1.0 - smoothstep(0.01, 0.062, abs(fract(vein * 2.35 + 0.5) - 0.5) / 2.35);
+	fork *= (1.0 - edge) * (1.0 - smoothstep(0.05, 0.72, abs(p.y)));
+	color *= 1.0 + detail * (0.14 * daub + 0.16 * p.x - 0.055 * p.y);
+	color += detail * vec3(0.086, 0.072, 0.022) * (edge * 0.78 + midrib * 0.99 + fork * 0.46 + 0.44 * daub);
 	color = mix(color, FROST, frost_cover * 0.3 * from_sky);
 	ALBEDO = mix(color, SNOW, snow_on(round_normal.y, grain * 0.8));
 	ROUGHNESS = 1.0;
@@ -92,7 +113,7 @@ void light() {
 	float facing = dot(NORMAL, LIGHT);
 	float lit = smoothstep(-0.58, 0.71, facing);
 	float sky = clamp(round_normal.y * 0.5 + 0.5, 0.0, 1.0);
-	float through = LIGHT_IS_DIRECTIONAL ? mix(0.34, 0.78, blade) * (0.36 + 0.64 * sky) : 0.0;
+	float through = LIGHT_IS_DIRECTIONAL ? mix(0.48, 0.78, blade) * (0.36 + 0.64 * sky) : 0.0;
 	float light = mix(ATTENUATION, 1.0, through);
 	vec3 honey = vec3(1.0, 0.80, 0.46);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);

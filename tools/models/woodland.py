@@ -71,33 +71,35 @@ def crown(name, lobes, sprays, slim=False):
             d = b*b - a*(x*x + y0*y0*scale + z*z - r*r)
             if d > 0:
                 surface = max(surface, (b+sqrt(d))/a)
-        root = mul(n, surface-rng.uniform(.074,.15))
+        root = mul(n, surface-rng.uniform(.045,.115))
         tilt = rng.uniform(-pi,pi) if abs(y)>.7 else rng.uniform(-.98,.98)
-        for k in (-1,1):
-            t = tilt + k*.48
+        for k in ((-1,1,0) if i%3==0 else (-1,1)):
+            t = tilt + k*(.57+.14*cos(2.3*i))
             tangent = add(mul(up,cos(t)),mul(across,sin(t)))
             side = cross(tangent,n)
-            direction = unit(add(tangent,mul(n,.76)))
+            direction = unit(add(tangent,mul(n,.68+.18*sin(i+k))))
             length = rng.uniform(.206,.365) if not slim else rng.uniform(.24,.405)
-            width = length*(.18 if slim else .33+.052*sin(i*4.6+k))
+            length *= .86 if k==0 else 1.14
+            width = length*(.174 if slim else .314+.06*sin(i*4.6+k))
             tint = rng.uniform(.83,1.05)
             # Roll the edges away from the raised midrib. The two sides
             # meet at a rounded tip, with a slight twist along the blade.
             def vertex(f, w, u):
-                lift = .14*sin(pi*f) - .085*w*w + .055*w*sin(4*f+i)
-                p = add(root, mul(direction,f*length), mul(side,w*width), mul(n,lift*length))
-                v = m.point(p,paint("fffde5",(.72+.28*f+.06*abs(w))*tint))
+                lift = .155*sin(pi*f) - .07*w*w + .074*w*sin(4*f+i) - .065*f*f
+                p = add(root, mul(direction,f*length), mul(side,(w+.16*sin(pi*f)*cos(i))*width), mul(n,lift*length))
+                v = m.point(p,paint("fffde5",(.64+.36*f+.072*abs(w))*tint))
                 m.facing[v] = unit(add(n,mul(side,w*.34),mul(tangent,(f-.4)*.46)))
                 m.blades.append((.12+.86*f,.5+.48*u))
                 return v
 
             middle = vertex(.53,0,0)
-            count = 24 if name=="shrub" else 12 if name=="hedge" else 18
+            # The shader cuts a continuous soft outline inside this perimeter.
+            count = 18 if name=="shrub" else 12 if name=="hedge" else 16
             for j in range(count):
                 angle = tau*j/count
                 f = .5-.5*cos(angle)
                 u = sin(angle)
-                w = u*(.79+.35*f+.059*sin(3*angle+i)+.026*sin(6*angle+k))
+                w = u*(.89+.21*f+.047*sin(3*angle+i))
                 vertex(f,w,u)
             for j in range(count):
                 m.faces.append((middle,middle+1+j,middle+1+(j+1)%count))

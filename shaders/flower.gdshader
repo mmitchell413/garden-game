@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, world_vertex_coords;
+render_mode cull_disabled, world_vertex_coords, alpha_to_coverage;
 // The daisy mesh assigns separate UV ranges to petals, leaves and pollen.
 #include "meadow.gdshaderinc"
 #include "toon_light.gdshaderinc"
@@ -21,6 +21,10 @@ void vertex() {
 void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	vec3 base = COLOR.rgb;
+	ALPHA = 1.0;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ALPHA_ANTIALIASING_EDGE = 0.4;
+	ALPHA_TEXTURE_COORDINATE = UV * 128.0;
 	float detail = 1.0 - smoothstep(0.045, 0.23, length(fwidth(UV)));
 	vec2 p = vec2(2.0 * (mod(UV.x + 1.0, 2.0) - 0.5), UV.y);
 	float wash = value_noise(p * vec2(2.1, 3.8)) - 0.5;
@@ -38,18 +42,18 @@ void fragment() {
 			along = max(-0.9, along);
 		}
 		float edge = 0.952 - length(vec2(across / breadth, along)) + 0.028 * wash + 0.013 * fleck;
-		if (edge < 0.0) {
-			discard;
-		}
+		float feather = clamp(fwidth(edge), 0.01, 0.15);
+		ALPHA = smoothstep(-feather, feather, edge);
 		float rim = 1.0 - smoothstep(0.0, 0.167, edge);
 		if (leaf) {
 			float vein = 1.0 - smoothstep(0.0, 0.11, abs(across));
-			base = mix(base, vec3(0.73, 0.81, 0.23), 0.16 * vein + 0.065 * rim);
+			base = mix(base, vec3(0.73, 0.81, 0.23), 0.19 * vein + 0.10 * rim);
 		} else {
 			float tip = smoothstep(0.13, 0.94, p.y + 0.075 * wash);
 			base = mix(petal_color * vec3(0.9, 0.66, 0.49), petal_color, tip);
 			base = mix(base, vec3(1.0, 0.88, 0.76), tip * 0.27 + rim * 0.13);
-			base *= 0.925 + 0.066 * across + 0.062 * abs(across);
+			float flutes = cos(across * 13.0 + wash * 1.6);
+			base *= 0.925 + 0.066 * across + 0.062 * abs(across) + 0.046 * flutes * detail;
 		}
 	}
 	base *= 1.0 + 0.1 * wash + 0.072 * fleck;
