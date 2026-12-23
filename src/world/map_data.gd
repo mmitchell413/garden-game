@@ -43,6 +43,7 @@ var cottage_turn := 0.0
 ## Where to stand to go to bed.
 var door := Vector2.ZERO
 var mailbox := Vector2.ZERO
+var mooncaps := PackedVector2Array()
 var festival_stops := PackedVector2Array()
 var spawn := Vector2.ZERO
 var pond := Vector2.ZERO
@@ -92,6 +93,10 @@ func _init(from_land: Dictionary) -> void:
 	rack_turn = atan2(face.x, face.y)
 	# Keep the trail just off the paths, mirrored with the cottage in each garden.
 	var side := cottage.sign()
+	# In Market.TRAILS order, on the verges of the three main paths.
+	mooncaps.append(paths[0][1] + Vector2(1.67, -1.12) * side)
+	mooncaps.append(paths[1][2] + Vector2(-1.47, 1.23) * side)
+	mooncaps.append(paths[2][1] + Vector2(-1.38, -1.08) * side)
 	festival_stops.append(paths[0][1] + Vector2(2.38, 0.48) * side)
 	festival_stops.append(tunnel_stand + Vector2(1.68, -0.56) * side)
 	festival_stops.append(market + Vector2(-3.85, 1.4) * side)

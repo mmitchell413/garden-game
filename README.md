@@ -48,6 +48,11 @@ how to earn it and what is still missing. Your ribbons hang on the wooden rack
 at the entrance to the market green. Face the rack and press **E** to browse
 them there. Earlier harvests and discoveries count too.
 
+From **8 pm**, walk close to the glowing turquoise mushrooms on the cottage,
+pond and market paths. Each path gives one firefly light. Your group keeps
+the lights across nights and gardens. Find all three to make free **Mooncap**
+lanterns in **Build > Decor**.
+
 Visit **Bramble** and choose **Picnic recipes** to combine spare produce. Each batch
 sells for 25% above the current crop prices, rounded up. Ingredients promised to
 neighbors stay in your basket. The first batch of each recipe adds a dish or bouquet to the

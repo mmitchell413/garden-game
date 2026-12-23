@@ -48,7 +48,10 @@ func setup(gnome: Gnome, belt: ToolBelt, view: BuildView) -> void:
 	_view = view
 	_choices.resize(PieceKind.GROUPS.size())
 	Session.permissions_changed.connect(_on_permissions_changed)
-	Session.garden_changed.connect(func(_patch: Dictionary) -> void: _aim())
+	Session.garden_changed.connect(func(patch: Dictionary) -> void:
+		if patch.has("firefly") and is_open and Session.garden.market.has_plan("moon_lamp"):
+			chose.emit()
+		_aim())
 	Session.garden_replaced.connect(_aim)
 	Session.sleepers_changed.connect(func() -> void:
 		if Session.is_in_bed(_gnome.peer_id):
@@ -348,7 +351,7 @@ func prompt_text() -> String:
 
 
 func _price_text(from: Vector2i) -> String:
-	if kind().id in GardenCalendar.PRIZES:
+	if kind().id == "moon_lamp" or kind().id in GardenCalendar.PRIZES:
 		return "free"
 	var cost := Session.garden.build_cost(kind(), from, _square, _gnome.peer_id)
 	if cost < 0:

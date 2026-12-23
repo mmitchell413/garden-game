@@ -39,6 +39,10 @@ var _lamps: Array[OmniLight3D] = []
 var _glass: ShaderMaterial
 var _kit: Dictionary
 var _cap_material := ShaderMaterial.new()
+var _caps := Paint.toon(Color.WHITE, Color("45edce")).duplicate() as ShaderMaterial
+var _tails: Array[ShaderMaterial] = []
+var _bugs: Array[MeshInstance3D] = []
+var _pools: Array[OmniLight3D] = []
 var _fireflies: CPUParticles3D
 var _pollen: CPUParticles3D
 var _visitors := preload("res://src/world/visitors.gd").new()
@@ -75,6 +79,7 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 	for spot: Array in map.land["lanterns"]:
 		_add_lantern(MapData.point_of(spot))
 	_add_mushrooms()
+	_add_mooncaps()
 	_add_pond_life(water)
 	_add_garden_corner()
 	_add_tiny_life()
@@ -86,6 +91,7 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 
 ## Fireflies come out on warm nights, and pollen drifts on dry, warm days.
 func set_life(night: float, high: float, falling: float) -> void:
+	_update_mooncaps(night)
 	_visitors.set_weather(night, high, falling)
 	_glass.set_shader_parameter("glow_strength", night * 1.5)
 	for lamp in _lamps:
@@ -93,6 +99,48 @@ func set_life(night: float, high: float, falling: float) -> void:
 		lamp.visible = night > 0.01
 	_fireflies.emitting = night > 0.6 and high > 66.0 and falling < 0.1
 	_pollen.emitting = night < 0.2 and high > 50.0 and falling < 0.1
+
+
+func _add_mooncaps() -> void:
+	var abdomen := Paint.ball(0.064)
+	for j in 3:
+		_tails.append(Paint.toon(Color("ffe368"), Color("ffbf31")).duplicate())
+	for spot in _map.mooncaps:
+		var patch := Paint.part(self, GardenKit.mesh(preload("res://assets/models/structures/mooncap.glb")),
+			Color.WHITE, _map.on_ground(spot))
+		patch.material_override = _caps
+		var lamp := OmniLight3D.new()
+		lamp.position.y = 0.94
+		lamp.light_color = Color("caefd7")
+		lamp.omni_range = 3.4
+		patch.add_child(lamp)
+		_pools.append(lamp)
+		for j in 3:
+			var bug := Paint.part(patch, GardenKit.mesh(preload("res://assets/models/structures/glowbug.glb")), Color.WHITE)
+			var tail := Paint.part(bug, abdomen, Color.WHITE)
+			tail.scale.z = 1.4
+			tail.material_override = _tails[j]
+			_bugs.append(bug)
+
+
+func _update_mooncaps(night: float) -> void:
+	var active := Session.clock.hour >= Market.FIREFLY_HOUR
+	_caps.set_shader_parameter("glow_strength", night * 0.29)
+	var t := 0.0 if Settings.less_motion else Time.get_ticks_msec() * 0.001
+	if active:
+		for j in 3:
+			_tails[j].set_shader_parameter("glow_strength", 1.55 + 0.65 * sin(t * 2.8 + j * 2))
+	for i in _pools.size():
+		var waiting := active and not (Session.garden.market.fireflies & (1 << i))
+		_pools[i].visible = night > 0.01
+		_pools[i].light_energy = night * (1.1 if waiting else 0.4)
+		for j in 3:
+			var bug := _bugs[3 * i + j]
+			bug.visible = waiting
+			if waiting:
+				var a := t * 0.77 + j * TAU / 3.0 + i
+				bug.position = Vector3(0.59 * cos(a), 1.24 + 0.21 * sin(a * 3.0 + j), 0.47 * sin(a))
+				bug.rotation.y = PI - a
 
 
 func _refresh_festival() -> void:

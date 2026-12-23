@@ -139,7 +139,7 @@ func show_ghost(kind: PieceKind, area: Rect2i, does_fit: bool, facing := 0, movi
 			add_child(_ghost)
 		elif does_fit and not kind.paving and kind.placing != PieceKind.Placing.LINE:
 			_ghost = _make_ghost(kind, area)
-			if kind.id == "glow_post":
+			if kind.id in ["glow_post", "moon_lamp"]:
 				_add_glass(_ghost)
 			add_child(_ghost)
 	if _ghost:
@@ -260,7 +260,7 @@ func _show(id: int, kind: PieceKind, area: Rect2i, top: float, joins: Array[Vect
 		if joins.is_empty():
 			node.rotation.y = -float(Session.garden.layout.pieces[id].get("facing", 0)) * PI / 2.0
 		_solid_parts(node, kind.id, joins)
-		if kind.id == "glow_post":
+		if kind.id in ["glow_post", "moon_lamp"]:
 			_add_glass(node)
 			_lanterns[id] = node
 	if kind.waters:
@@ -287,7 +287,7 @@ func _solid_parts(node: Node3D, kind: String, joins: Array[Vector2i]) -> void:
 			for side: Vector2i in (joins if not joins.is_empty() else [Vector2i.LEFT, Vector2i.RIGHT]):
 				var size := Vector3(0.8, 0.68, 0.18) if side.x else Vector3(0.18, 0.68, 0.8)
 				Props.add_box(body, size, Vector3(side.x * 0.4, 0.34, side.y * 0.4))
-		"glow_post":
+		"glow_post", "moon_lamp":
 			Props.add_box(body, Vector3(0.34, 1.78, 0.34), Vector3(0, 0.89, 0))
 		"flower_sign":
 			Props.add_box(body, Vector3(0.21, 1.32, 0.21), Vector3(0, 0.66, 0))

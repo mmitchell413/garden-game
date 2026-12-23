@@ -50,6 +50,7 @@ var _kinds_shown := 0
 var _picked_shown := 0
 const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
 var _earned: Array[String] = []
+var _hinted_night := -1
 var _new_ribbons: Array[String] = []
 var _last_cheer := 0
 var _purse_tween: Tween
@@ -214,6 +215,7 @@ func begin(gnome: Gnome) -> void:
 	_picked_shown = Session.garden.market.total_harvest()
 	_last_cheer = 0
 	_earned = RIBBONS.earned(Session.garden.market)
+	_hinted_night = -1
 	_new_ribbons.clear()
 	_guide.start_over()
 	_builder.toggled.connect(_match_builder)
@@ -269,13 +271,17 @@ func _process(_delta: float) -> void:
 		_calendar.show_day(Session.weather, Session.clock.day, Session.garden.market.forecast_days())
 	_show_purse()
 	_refresh_target()
-	if not _new_ribbons.is_empty() and _can_announce_ribbons():
+	if (Session.clock.hour >= Market.FIREFLY_HOUR and _hinted_night != Session.garden.market.nights
+			and not Session.garden.market.has_plan("moon_lamp") and _can_announce()):
+		_hinted_night = Session.garden.market.nights
+		_show_toast("Fireflies! Walk near glowing mushrooms.\nPaths: " + ", ".join(Session.garden.market.missing_lights()))
+	elif not _new_ribbons.is_empty() and _can_announce():
 		_show_toast("Ribbon earned! %s\n{journal}   Journal   ·   Ribbons" % ", ".join(_new_ribbons))
 		_new_ribbons.clear()
 		Sounds.play("cue_discover", -5.0)
 
 
-func _can_announce_ribbons() -> bool:
+func _can_announce() -> bool:
 	return (visible and not is_card_open() and not _calendar.visible and not is_building()
 		and _toast.modulate.a <= 0.0 and (_fade_tween == null or not _fade_tween.is_running()))
 
@@ -391,6 +397,14 @@ func _on_card_closed() -> void:
 
 ## A small tune for a plant never picked before, and for the first pick of the day.
 func _celebrate(patch: Dictionary) -> void:
+	if patch.has("firefly"):
+		_hinted_night = Session.garden.market.nights
+		Sounds.play("cue_discover", -4.0)
+		var left := Session.garden.market.missing_lights()
+		if left.is_empty():
+			_show_toast("Three firefly lights! Make a Mooncap lantern in Build under Decor.")
+		else:
+			_show_toast("Firefly light from the %s path!\nStill to find: %s" % [patch.firefly, ", ".join(left)])
 	if patch.get("clover", "") != "":
 		Sounds.play("cue_discover", -6.0)
 		_show_toast(patch.clover)

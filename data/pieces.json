@@ -131,6 +131,10 @@
 		"name": "snow friend", "group": "decor", "layer": "decor", "placing": "fixed",
 		"cost": 0, "note": "A winter friend who stays through summer."
 	},
+	"moon_lamp": {
+		"name": "mooncap", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 0, "note": "A lantern made with three firefly lights. Glows at dusk."
+	},
 	"glasshouse": {
 		"name": "heated glasshouse", "group": "covers", "layer": "cover", "placing": "bed",
 		"cost": 40, "note": "Glass over a whole bed, with a small stove. Warm all year, so plants from hot countries can live here.",

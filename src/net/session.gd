@@ -44,7 +44,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 11
+const PROTOCOL := 12
 const HOST_ID := 1
 ## A door_key that lets in friends who come by address, without a code.
 const OPEN_DOOR := -1
@@ -242,7 +242,7 @@ func leave() -> void:
 ## Shares where this player's gnome is. Called often, so lost updates are fine.
 func send_pose(pose: Dictionary) -> void:
 	if is_host() and is_active():
-		_check_festival(own_id(), pose.position)
+		_check_trails(own_id(), pose.position)
 	match mode:
 		Mode.HOST:
 			_relay_pose_to_guests(HOST_ID, pose)
@@ -356,10 +356,13 @@ func may_trade(player: int) -> bool:
 	return player == HOST_ID or guests_may_trade
 
 
-func _check_festival(id: int, at: Vector3) -> void:
-	if sleepers.has(id) or _curtain_left > 0.0 or not GardenCalendar.festival_open(garden.current_day):
+func _check_trails(id: int, at: Vector3) -> void:
+	if sleepers.has(id) or _curtain_left > 0.0:
 		return
-	var patch := garden.visit_festival(Vector2(at.x, at.z), Place.here.map())
+	var feet := Vector2(at.x, at.z)
+	var patch := garden.gather_light(feet, Place.here.map(), clock.hour)
+	if patch.is_empty() and GardenCalendar.festival_open(garden.current_day):
+		patch = garden.visit_festival(feet, Place.here.map())
 	if not patch.is_empty():
 		_spread_patch(patch)
 		save_garden()
@@ -849,7 +852,7 @@ func _submit_pose(raw_pose: Dictionary) -> void:
 	if pose.is_empty():
 		return
 	_places[id] = pose["position"]
-	_check_festival(id, pose.position)
+	_check_trails(id, pose.position)
 	pose_received.emit(id, pose)
 	_relay_pose_to_guests(id, pose)
 

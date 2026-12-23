@@ -42,6 +42,7 @@ func _ready() -> void:
 	_test_ribbons()
 	_test_picnic()
 	_test_companion()
+	_test_fireflies()
 	_test_festivals()
 	_test_mail()
 	_test_saved_seeds()
@@ -920,6 +921,34 @@ func _test_companion() -> void:
 	legacy.erase("clover_days")
 	legacy.erase("tended_today")
 	_equal(Market.from_dictionary(legacy).bond(), 0, "older gardens can meet Clover")
+
+
+func _test_fireflies() -> void:
+	var map := Place.here.map()
+	var garden := Garden.new()
+	var at := Vector2i(7, 7)
+	var spots := map.mooncaps
+	_check(garden.build("moon_lamp", at, at).is_empty(), "find the lights before making a lamp")
+	_check(garden.gather_light(spots[0], map, 19.99).is_empty(), "no lights before evening")
+	_check(garden.gather_light(Vector2.ZERO, map, 21).is_empty(), "no collecting from afar")
+	garden.gather_light(spots[0], map, 20)
+	_check(garden.gather_light(spots[0], map, 21).is_empty(), "each path gives one light")
+	var weather := Weather.new(3)
+	garden.pass_night(weather.on(1), weather.on(2))
+	garden = Garden.from_dictionary(garden.to_dictionary())
+	_equal(garden.market.missing_lights(), PackedStringArray(["pond", "market"]), "lights survive sleep and reload")
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	for i in [2, 1]:
+		guest.apply_patch(garden.gather_light(spots[i], map, 22))
+	_check(guest.market.has_plan("moon_lamp"), "friends learn the lantern plan together")
+	var coins := garden.market.coins
+	_check(not garden.build("moon_lamp", at, at).is_empty(), "three paths unlock the lantern")
+	_equal(garden.market.coins, coins, "mooncap lanterns are free")
+	var old := garden.market.to_dictionary()
+	old.erase("fireflies")
+	_equal(Market.from_dictionary(old).fireflies, 0, "old gardens can start the trail")
+	old.fireflies = -1
+	_equal(Market.from_dictionary(old).fireflies, 0, "invalid progress cannot unlock the lamp")
 
 
 func _test_festivals() -> void:

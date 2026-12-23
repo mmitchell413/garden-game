@@ -83,6 +83,13 @@ func _run_player() -> void:
 
 	await _garden_together(own)
 	await _check_mail(own)
+	if _role == "host":
+		Session.skip_hours(21.0 - Session.clock.hour)
+	else:
+		var trails := Place.here.map()
+		own.position = trails.on_ground(trails.mooncaps[_slot - 1]) + Vector3.UP * 0.1
+	_check(await _wait_for(func() -> bool: return Session.garden.market.has_plan("moon_lamp"), 6.0),
+		"three guests share their firefly lights")
 
 	# The host skips past midnight, and every guest wakes to the same day.
 	if _role == "host":

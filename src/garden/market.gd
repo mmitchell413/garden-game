@@ -89,6 +89,11 @@ var gardens: Dictionary[String, bool] = {Place.HOME: true}
 var nights := 0
 ## One bit per season, shared between gardens.
 var prizes := 0
+
+const FIREFLY_HOUR := 20.0
+const TRAILS := ["cottage", "pond", "market"]
+const ALL_LIGHTS := 0b111
+var fireflies := 0
 ## A single bluebird travels with the whole garden party.
 var clover_days := 0
 var tended_today := false
@@ -349,7 +354,17 @@ func tend_with_clover() -> String:
 	return "Clover settles a little closer." if clover_days < BOND_NAMES.size() else ""
 
 
+func missing_lights() -> PackedStringArray:
+	var paths := PackedStringArray()
+	for i in TRAILS.size():
+		if not (fireflies & (1 << i)):
+			paths.append(TRAILS[i])
+	return paths
+
+
 func has_plan(id: String) -> bool:
+	if id == "moon_lamp":
+		return fireflies == ALL_LIGHTS
 	var season := GardenCalendar.PRIZES.find(id)
 	return season < 0 or (prizes & (1 << season)) != 0
 
@@ -483,7 +498,7 @@ func to_dictionary() -> Dictionary:
 		"harvested": harvested.duplicate(), "glut": glut.duplicate(), "levels": levels.duplicate(),
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
-		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "picnic": picnic.duplicate(),
+		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies, "picnic": picnic.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today,
 	}
 
@@ -546,6 +561,8 @@ static func from_dictionary(raw: Dictionary) -> Market:
 	if raw.get("gardens") is Dictionary:
 		market.gardens.assign(_known(raw["gardens"], TYPE_BOOL, func(id: String) -> bool: return Place.find(id) != null))
 	market.gardens[Place.HOME] = true
+	if raw.get("fireflies") is int and raw.fireflies >= 0 and raw.fireflies <= ALL_LIGHTS:
+		market.fireflies = raw.fireflies
 	if raw.get("prizes") is int:
 		market.prizes = clampi(raw.prizes, 0, (1 << GardenCalendar.SEASONS_PER_YEAR) - 1)
 	if raw.get("clover_days") is int:

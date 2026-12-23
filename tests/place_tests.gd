@@ -458,6 +458,17 @@ func _test_walking(place: Place) -> void:
 	_check((Session.garden.festival_stops & 4) != 0, "festival stop 3 in " + place.id)
 	await _walk_to(gnome, map.paths[2][-1])
 	_check(map.market_distance(_feet(gnome)) < 0.0, "%s: the market can be reached" % place.id)
+	Session.clock.hour = 22
+	world._scenery._update_mooncaps(1.0)
+	for i in map.mooncaps.size():
+		_check(world._scenery._bugs[i * 3].visible, "fireflies come out in " + place.id)
+		var approach := map.paths[i][[1, 2, 1][i]]
+		gnome.stand_at(map.on_ground(approach) + Vector3.UP * 0.1)
+		await _walk_to(gnome, map.mooncaps[i])
+		Session.send_pose({"position": gnome.position})
+		world._scenery._update_mooncaps(1.0)
+		_check(not world._scenery._bugs[i * 3].visible, "fireflies leave after a visit in " + place.id)
+	_check(Session.garden.market.has_plan("moon_lamp"), "all paths reachable in " + place.id)
 	if place.id in ["mossy", "lagoon"]:
 		var mark: Array = place.land["landmark"]
 		var at := MapData.point_of(mark)

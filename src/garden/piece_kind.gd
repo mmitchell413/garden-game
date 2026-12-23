@@ -134,6 +134,8 @@ func cost_for(squares: int) -> int:
 
 
 func cost_text() -> String:
+	if id == "moon_lamp":
+		return "Firefly gift"
 	if id in GardenCalendar.PRIZES:
 		return "Festival gift"
 	return "%d coins%s" % [cost, " a square" if is_priced_by_square() else ""]
