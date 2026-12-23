@@ -113,6 +113,9 @@ func blade(base: Vector3, heading: float, rise: float, fall: float, length: floa
 	var bend := fall - rise
 	# Roll each fan progressively around its midrib, carrying its normals with it.
 	var twist := 0.46 * sin(heading * 3.0 + length * 7.0)
+	# Broad blades turn sideways towards gaps. Keep the root fixed and
+	# carry the tangents with the curve, including on the reduced mesh.
+	var sweep := 0.15 * sin(heading * 1.71 + length * 8.3) * smoothstep(0.09, 0.42, width)
 	var start := out * sin(rise) - Vector3.UP * cos(rise)
 	var girth := width * lerpf(0.63, 1.0, smoothstep(0.0, 0.55, _growth))
 	for i in points.size():
@@ -127,13 +130,14 @@ func blade(base: Vector3, heading: float, rise: float, fall: float, length: floa
 		var across := side * cos(roll) + up * sin(roll)
 		var face := up * cos(roll) - side * sin(roll)
 		var section := face * p.y + across * p.z
-		_vertices.append(base + arc * length + section * girth)
+		_vertices.append(base + arc * length + section * girth + side * (length * sweep * t * t))
 		# Inverse transpose of the bent, twisting cross section. Its outer
 		# edge travels farther than its inner edge as the blade curves.
 		var run := length - bend * girth * section.dot(up)
 		var turn := 2.0 * twist * t * (n.y * p.z - n.z * p.y)
-		var slope := (n.x - turn) * girth / maxf(run, 0.12 * length + 0.0001)
-		_normals.append((along * slope + face * n.y + across * n.z).normalized())
+		var cross_normal := face * n.y + across * n.z
+		var slope := ((n.x - turn) * girth - 2.0 * t * sweep * length * cross_normal.dot(side)) / maxf(run, 0.12 * length + 0.0001)
+		_normals.append((along * slope + cross_normal).normalized())
 		var wash := colors[i]
 		var tint := color.lerp(vein, 0.59) if wash.b < wash.r * 0.84 else color
 		_colors.append(Color(tint * wash * 1.13, LEAFY))
@@ -239,9 +243,10 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 			if rounded:
 				var margin := absf(edge)
 				var fluting := sin(phase + 1.25) * edge * envelope
-				offset *= 1.0 + 0.052 * fluting * margin
+				var scallop := sin(phase * 1.76 + heading) * envelope * margin
+				offset *= 1.0 + 0.076 * fluting * margin + 0.032 * scallop
 				sweep += half * envelope * (0.06 * fluting - 0.085 * margin * margin)
-				lift += half * (0.055 * fluting - 0.047 * pow(margin, 8) * along)
+				lift += half * (0.069 * fluting + 0.041 * scallop - 0.078 * pow(margin, 8) * along)
 				lift += half * 0.041 * (1.0 - smoothstep(0.0, 0.18, margin)) * (1.0 - along)
 			_vertices.append(at + direction * sweep + side * offset + normal * lift)
 			_normals.append((normal - side * slope).normalized())
@@ -269,7 +274,7 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 
 ## A round stem through the given points.
 func stem(points: PackedVector3Array, thick: float, thin: float, color: Color, flop := 0.0, sway := 0.1,
-		healthy := LEAFY, sides := 6) -> void:
+		healthy := LEAFY, sides := 6, start_motion := Vector2.ZERO) -> void:
 	var first := _vertices.size()
 	var count := points.size()
 	for i in count:
@@ -283,7 +288,7 @@ func stem(points: PackedVector3Array, thick: float, thin: float, color: Color, f
 			_vertices.append(points[i] + normal * lerpf(thick, thin, along))
 			_normals.append(normal)
 			_colors.append(Color(color, healthy))
-			_uvs.append(Vector2(flop * along, sway * along))
+			_uvs.append(start_motion.lerp(Vector2(flop, sway), along))
 	_stitch(first, count - 1, sides, sides + 1)
 
 

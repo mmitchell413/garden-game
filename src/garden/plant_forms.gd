@@ -411,11 +411,13 @@ func _rosette() -> void:
 	var start := _rng.randf() * TAU
 	for i in count:
 		var inner := float(i) / maxi(count - 1, 1)
-		var heading := start + i * GOLDEN_TURN
+		var heading := start + i * GOLDEN_TURN + 0.115 * sin(start + 3.7 * i)
 		var length: float = _leaf["length"] * _reach * _rng.randf_range(0.86, 1.1) * lerpf(1.0, _leaf.get("inner", 0.85), inner)
-		var rise := lerpf(rises[0], rises[1], inner)
+		# The young leaves stand together, with the mature outer blades
+		# leaning away from the crown at different angles.
+		var rise := lerpf(rises[0], rises[1], inner) + 0.12 * sin(heading * 2.0) * (1.0 - inner)
 		var base := crown + Vector3.UP * trunk * lerpf(0.25, 1.0, inner) + _out(heading) * 0.04 * _reach
-		var fall: float = rise - _leaf.get("arch", 0.9)
+		var fall: float = rise - _leaf.get("arch", 0.9) * (1.0 + 0.19 * sin(heading + start))
 		if stalk_share > 0.0:
 			var end: Vector3 = base + _out(heading, rise) * length * stalk_share
 			var stalks: Array = _data.get("stalks", [_stem_color.to_html(false)])
@@ -508,7 +510,7 @@ func _blades() -> void:
 		for i in count:
 			var inner := float(i) / maxi(count - 1, 1)
 			var heading := start + (PI * i + 0.2 * _rng.randf() if _leaf.get("is_fan", false) else i * GOLDEN_TURN)
-			var rise := lerpf(rises[0], rises[1], inner) + _rng.randf_range(-0.08, 0.08)
+			var rise := lerpf(rises[0], rises[1], inner) + 0.064 * sin(heading * 2.0) * (1.0 - inner) + _rng.randf_range(-0.08, 0.08)
 			var length: float = _leaf["length"] * _reach * _rng.randf_range(0.85, 1.1)
 			_add_leaf(middle + _out(heading) * 0.03, heading, rise, rise - _leaf.get("arch", 0.5), length, 0.05)
 	if _has_blooms():
@@ -523,7 +525,7 @@ func _bush() -> void:
 	var tops: Array[Vector3] = []
 	for i in stems:
 		var heading := i * GOLDEN_TURN + _rng.randf() * 0.3
-		var lean := 0.0 if i == 0 else _spread * _rng.randf_range(0.45, 0.72)
+		var lean := _spread * 0.081 if i == 0 else _spread * _rng.randf_range(0.39, 0.76)
 		var tall := _height * (0.95 if i == 0 else _rng.randf_range(0.66, 0.9))
 		var top: Vector3 = Vector3(cos(heading) * lean, tall, sin(heading) * lean)
 		var points := PackedVector3Array([Vector3.ZERO, Vector3(top.x * 0.7, tall * 0.45, top.z * 0.7), top])

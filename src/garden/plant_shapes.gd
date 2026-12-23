@@ -170,7 +170,7 @@ func _seed_leaves(at: Vector3, length: float, width: float, color: Color) -> voi
 
 
 func _radish(size: float, reach: float) -> void:
-	var root := 0.19 * smoothstep(0.25, 1.0, size)
+	var root := 0.204 * smoothstep(0.25, 1.0, size)
 	var crown := Vector3(0.0, root * 0.91, 0.0)
 	if root > 0.02:
 		# The shoulder of the root pushes up out of the soil as it fattens.
@@ -185,37 +185,41 @@ func _radish(size: float, reach: float) -> void:
 	var count := 2 + roundi(size * 5.0)
 	var start := _rng.randf() * TAU
 	for i in count:
-		var heading := start + i * 2.4
-		var length := FULL_SIZE["radish"].x * reach * _rng.randf_range(0.85, 1.12)
-		var rise := lerpf(0.88, 1.53, float(i) / (count - 1)) + _rng.randf_range(-0.08, 0.08)
+		# The outside pair spreads under a narrower, more upright central fan.
+		var age := float(i) / (count - 1)
+		var heading := start + i * 2.4 + 0.18 * sin(start + i * 1.7)
+		var length := FULL_SIZE["radish"].x * reach * _rng.randf_range(0.83, 1.13)
+		length *= 1.0 + 0.095 * sin(start) - 0.17 * age * age
+		var rise := lerpf(0.9, 1.52, age) + _rng.randf_range(-0.095, 0.095)
 		var tilt := Vector3(cos(heading) * cos(rise), sin(rise), sin(heading) * cos(rise))
-		var stalk := length * (0.382 + 0.054 * sin(heading))
+		var stalk := length * (0.34 + 0.062 * sin(heading) + 0.051 * age)
 		# Petioles rise together before splaying towards their own blades.
-		var neck := crown + (Vector3.UP * 0.29 + tilt * 0.18) * stalk
+		var neck := crown + (Vector3.UP * 0.28 + tilt * 0.21) * stalk
 		_mesh.stem([crown, neck, crown + tilt * stalk], 0.017 * reach + 0.005, 0.013 * reach + 0.003,
 			Color("bd647b") if _variety else Color("99ac55"), stalk * 0.25, 0.12, PlantMesh.LEAFY, 9)
-		_mesh.leaf(crown + tilt * stalk * 0.94, heading, rise, rise - 1.28 + 0.56 * sin(heading), length - stalk, length * (0.435 + 0.065 * cos(heading)),
-			[0.08, 0.19, 0.34, 0.42, 0.35, 0.57, 0.67, 0.62, 0.85, 0.97, 1.0, 0.97, 0.9, 0.77, 0.55, 0.09], RADISH_LEAF.lightened(_rng.randf() * 0.08),
-			{"round_tip": true, "cup": 0.19, "ruffle": 0.018 * reach, "flop": stalk * 0.25})
+		_mesh.leaf(crown + tilt * stalk * 0.94, heading, rise, rise - 1.22 + 0.53 * age + 0.28 * sin(heading), length - stalk, length * (0.46 - 0.089 * age + 0.043 * cos(heading)),
+			[0.074, 0.16, 0.34, 0.37, 0.25, 0.48, 0.61, 0.49, 0.78, 0.94, 1.0, 0.97, 0.9, 0.77, 0.55, 0.09], RADISH_LEAF.lightened(_rng.randf() * 0.08),
+			{"round_tip": true, "cup": 0.17 + 0.19 * age, "ruffle": 0.024 * reach, "flop": stalk * 0.25})
 
 
 func _lettuce(size: float, reach: float) -> void:
 	if size < 0.12:
 		_seed_leaves(Vector3(0.0, 0.03, 0.0), 0.12, 0.08, LETTUCE_LEAF)
 	var count := 4 + roundi(size * 14.0)
+	var turn := _rng.randf() * TAU
 	for i in count:
 		# Outer leaves lie wide, and the heart stands up.
 		var inner := float(i) / count
-		var heading := i * 2.4 + _rng.randf() * 0.3
-		var length := FULL_SIZE["lettuce"].x * reach * lerpf(0.62, 0.77, inner) * _rng.randf_range(0.87, 1.12)
-		var rise := lerpf(0.72, 1.57, inner) + 0.26 * cos(heading * 2.0)
+		var heading := turn + i * 2.4 + _rng.randf() * 0.32
+		var length := FULL_SIZE["lettuce"].x * reach * (0.61 + 0.167 * sin(inner * PI) - 0.067 * inner) * _rng.randf_range(0.87, 1.12)
+		var rise := lerpf(0.88, 1.5, inner) + 0.14 * cos(heading * 2.0)
 		var base := Vector3(cos(heading), 0.0, sin(heading)) * 0.05 * reach + Vector3(0.0, 0.02 + inner * 0.05 * reach, 0.0)
-		var color := LETTUCE_LEAF.darkened(0.23 * (1.0 - inner)).lightened(0.10 * inner)
+		var color := LETTUCE_LEAF.darkened(0.17 * (1.0 - inner)).lerp(Color("c4d34d"), 0.61 * inner)
 		if _variety:
 			color = Color("8b3648").lerp(Color("86bb67"), smoothstep(0.56, 0.67, inner))
 			length *= 1.05
 			rise += 0.12 * sin(heading * 3.0)
-		_mesh.blade(base, heading, rise, lerpf(-0.66, 1.89, inner) + 0.4 * sin(heading), length, length * (0.91 + 0.15 * sin(heading * 3.0)),
+		_mesh.blade(base, heading, rise, lerpf(-0.46, 2.41, inner) + 0.22 * sin(heading), length, length * (0.91 + 0.10 * sin(heading * 3.0)),
 			color, 0.0, color.lightened(0.13), 0.15)
 
 
@@ -246,12 +250,19 @@ func _pea_node(at: Vector3, heading: float, scale: float, fruit: float, index: i
 		for side: float in [-1.0, 1.0]:
 			_mesh.blade(spot, heading + side * 1.1, 0.35, -0.3, length, length * 0.72,
 				PEA_LEAF.lightened(_rng.randf() * 0.08), reach * 0.5)
+	# Each tendril starts at the end of the petiole, then winds into
+	# a tightening helix. The tip keeps advancing through the last turn.
 	var curl := PackedVector3Array()
-	for i in 9:
-		var turn := i * 0.9
-		var forward := stalk_out * (reach + 0.05 * minf(i, 4.0))
-		curl.append(at + forward + Vector3(0.0, 0.02 + sin(turn) * 0.03, 0.0) + Vector3(-stalk_out.z, 0.0, stalk_out.x) * cos(turn) * 0.03)
-	_mesh.stem(curl, 0.007, 0.005, PEA_LEAF.lightened(0.15), reach, 0.5, PlantMesh.LEAFY, 4)
+	var across := Vector3(-sin(heading), 0, cos(heading))
+	var up := across.cross(stalk_out)
+	var phase := heading + 0.57 * index
+	for i in 17:
+		var t := i / 16.0
+		var turn := phase + t * TAU * 1.57
+		var forward := stalk_out * (reach + length * t * (1.17 - 0.49 * t))
+		var radius := length * 0.17 * smoothstep(0.0, 0.27, t) * (1.0 - 0.54 * t)
+		curl.append(at + forward + (up * sin(turn) + across * cos(turn)) * radius)
+	_mesh.stem(curl, 0.008, 0.003, PEA_LEAF.lightened(0.15), reach * 0.84, 0.37, PlantMesh.LEAFY, 5, Vector2(reach * 0.6, 0.3))
 	if fruit < 0.0 or index < nodes / 3 or index % 2 == 0:
 		return
 	var hang := at + Vector3(cos(heading + 2.2), 0.1, sin(heading + 2.2)) * 0.16
@@ -274,15 +285,29 @@ func _tomato(size: float, reach: float, fruit: float) -> void:
 	if size < 0.1:
 		_seed_leaves(Vector3(0.0, 0.16, 0.0), 0.2, 0.07, TOMATO_LEAF)
 	var nodes := 3 + roundi(size * 17.0)
+	var turn := _rng.randf() * TAU
+	var lean := Vector3(cos(turn), 0, sin(turn))
 	var points := PackedVector3Array()
 	for i in nodes + 1:
 		var along := float(i) / nodes
-		points.append(Vector3(sin(i * 2.1) * 0.05 * woody, along * height, cos(i * 1.7) * 0.05 * woody))
+		var sway := lean * (0.10 * sin(7.4 * along) + 0.14 * along * along)
+		var elbow := Vector3(sin(i * 2.1), 0, cos(i * 1.7)) * 0.045
+		points.append(Vector3.UP * height * along + (sway + elbow) * woody)
 	_mesh.stem(points, lerpf(0.02, 0.091, woody), lerpf(0.014, 0.039, woody), TOMATO_LEAF.lightened(0.16), 0.0, 0.12, PlantMesh.LEAFY, 8)
 	for i in range(2 if size > 0.3 else 1, nodes + 1):
 		var from_top := 1.0 - float(i) / nodes
-		var length := lerpf(0.32, 1.75, woody) * (0.5 + 0.5 * smoothstep(0.0, 0.35, from_top)) * _rng.randf_range(0.88, 1.1)
-		_tomato_leaf(points[i], i * 2.4 + _rng.randf() * 0.4, length)
+		var length := lerpf(0.32, 1.65, woody) * (0.5 + 0.5 * smoothstep(0.0, 0.35, from_top)) * _rng.randf_range(0.88, 1.1)
+		var heading := i * 2.4 + _rng.randf() * 0.4
+		_tomato_leaf(points[i], heading, length)
+		# Short axillary shoots fill the gap above older branches. Leave
+		# the neighbouring truss exposed and the new growth much smaller.
+		if i % 6 == 2 and i < nodes - 2 and size > 0.4:
+			var arm := Vector3(cos(heading), 0.0, sin(heading))
+			var fork := points[i] + (arm * 0.27 + Vector3.UP * 0.18) * length
+			var tip := fork + (arm * 0.13 + Vector3.UP * 0.23) * length
+			_mesh.stem([points[i], fork, tip], 0.03 * woody, 0.012, TOMATO_LEAF, 0.0, 0.12, PlantMesh.LEAFY, 6)
+			_tomato_leaf(fork, heading + 1.14, length * 0.53)
+			_tomato_leaf(tip, heading - 0.89, length * 0.37)
 	if fruit < 0.0:
 		return
 	# A truss every third leaf. The lowest ripen first, within a gnome's reach.
@@ -310,7 +335,7 @@ func _tomato_leaf(base: Vector3, heading: float, length: float) -> void:
 	for i: int in [2, 3, 4, 5]:
 		var flop := length * 0.8 * i / STEPS
 		var big := i % 2 == 0 or i == 5
-		var size := length * (0.39 if big else 0.17)
+		var size := length * (0.445 if big else 0.19)
 		for side: float in [-1.0, 1.0]:
 			# Alternate the attachment points and fold the last pair toward the tip.
 			var stagger := 0.22 + 0.19 * side * cos(heading + i)
@@ -319,7 +344,7 @@ func _tomato_leaf(base: Vector3, heading: float, length: float) -> void:
 			var blade := size * (0.97 + 0.14 * side * sin(heading * 1.7 + i))
 			var rise := 0.21 + 0.29 * side * cos(heading + i)
 			var drop := -1.18 + 0.31 * sin(i + heading + side)
-			_mesh.leaf(joint, heading + side * spread, rise, drop, blade, blade * 0.68, TOOTHED, color,
+			_mesh.leaf(joint, heading + side * spread, rise, drop, blade, blade * 0.74, TOOTHED, color,
 				{"flop": flop - length * 0.8 * stagger / STEPS, "cup": 0.24, "ruffle": 0.039 * blade})
 	_mesh.leaf(points[STEPS], heading, -0.3, -0.9, length * 0.5, length * 0.31, TOOTHED, color, {"flop": length * 0.8, "cup": 0.18})
 
@@ -332,8 +357,9 @@ func _tomato_truss(base: Vector3, heading: float, ripe: float) -> void:
 	for i in 4:
 		var segment := 1 if i < 2 else 2
 		var joint := line[segment].lerp(line[segment + 1], [0.0, 0.62, 0.25, 1.0][i])
-		var side := Vector3(-out.z, 0.0, out.x) * (0.24 if i % 2 == 0 else -0.24)
-		var at := joint + side - Vector3.UP * (0.07 + 0.08 * (i % 2))
+		var side := Vector3(-out.z, 0.0, out.x) * (0.25 if i % 2 == 0 else -0.25)
+		side += out * (0.066 * sin(heading + i * 1.7))
+		var at := joint + side - Vector3.UP * (0.083 + 0.09 * (i % 2) + 0.042 * cos(heading + i))
 		_mesh.stem([joint, joint + side * 0.57 + Vector3.UP * 0.026, joint + side * 0.92, at], 0.019, 0.014, TOMATO_LEAF, 0.12, 0.25, PlantMesh.LEAFY, 5)
 		if ripe < 0.25:
 			for petal in 5:
@@ -341,7 +367,7 @@ func _tomato_truss(base: Vector3, heading: float, ripe: float) -> void:
 			continue
 		# Fruit nearest the stem colors first.
 		var own := clampf(ripe * 1.25 - i * 0.09, 0.0, 1.0)
-		var radius := lerpf(0.07, 0.19, smoothstep(0.2, 0.75, own))
+		var radius := lerpf(0.07, 0.196, smoothstep(0.2, 0.75, own)) * (1.0 + 0.081 * sin(heading - i * 1.7))
 		var color := GREEN_FRUIT.lerp(Color("e0913f"), smoothstep(0.72, 0.86, own))
 		color = color.lerp(Color("de5132"), smoothstep(0.84, 1.0, own))
 		var shape := Basis.IDENTITY
@@ -398,6 +424,6 @@ func _marigold_bloom(at: Vector3, radius: float, ripe: float) -> void:
 		var length := radius * open * (1.0 - ring * 0.17)
 		for i in count:
 			var heading := TAU * (i + ring * 0.5) / count
-			var rise := lerpf(1.4, 0.15 + ring * 0.36, open)
-			_mesh.leaf(at + Vector3(0.0, 0.12 + ring * 0.02, 0.0), heading, rise, rise - 0.5, length, length * 0.62,
+			var rise := lerpf(1.4, 0.47 + ring * 0.29, open) + 0.14 * cos(heading + at.x * 8.0)
+			_mesh.leaf(at + Vector3(0.0, 0.112 + ring * 0.016, 0.0), heading, rise, rise - 0.73, length * (0.95 + 0.085 * sin(i * 2.4)), length * 0.73,
 				[0.26, 0.62, 0.86, 1.0, 0.95, 0.7, 0.25], orange.lerp(heart, ring / 3.0 if _variety else 0.25 * ring), {"healthy": PlantMesh.PETAL, "flop": 0.1, "ruffle": 0.007 * open, "vein": orange, "sway": 0.25})

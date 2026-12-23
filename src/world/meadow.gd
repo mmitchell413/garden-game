@@ -128,7 +128,12 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: Ra
 		var drift_height := sin(point.x * 3.6 + sin(point.y * 4.8)) * cos(point.y * 2.7 + point.x)
 		var height := lerpf(tall, lerpf(0.112, 0.235, growth) * (1.0 + 0.35 * drift_height), lawn)
 		# Grass thins out and shortens beside paths, water and the cottage.
-		height *= clampf((_map.path_distance(point) - 0.8) * 0.55, 0.3, 1.0)
+		var path := _map.path_distance(point)
+		height *= clampf((path - 0.8) * 0.55, 0.3, 1.0)
+		# Taller banks form in pockets along the path, separated by mown gaps.
+		var verge := (1.0 - smoothstep(1.48, 2.47, path)) * (1.0 - lawn)
+		var bank := smoothstep(-0.25, 0.71, sin(point.x * 1.51) + cos(point.y * 1.39))
+		height *= 1.0 + 0.57 * verge * bank
 		# One texel per tuft. Filtering blends nearby roots into a shared pool of shade.
 		if _roots:
 			var pixel := Vector2i((point / MapData.SIZE + Vector2.ONE * 0.5) * ROOT_SIZE)
@@ -147,7 +152,8 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: Ra
 		extras.append(Color(lawn, phase, 0.0))
 		# Short shoots grow beside the oldest tufts. Derive them from existing
 		# samples to keep flowers and clover stable as the density changes.
-		if is_lawn and phase < 0.58 + 0.29 * drift_height and _map.path_distance(point) > 1.26:
+		var companion := is_lawn and phase < 0.58 + 0.29 * drift_height
+		if path > 1.26 and (companion or phase < 0.78 * verge * bank):
 			var shoot := point + Vector2.from_angle(angle) * (0.095 + 0.18 * phase)
 			var size := Vector3(spread * 0.72, height * (0.55 + 0.34 * phase), spread * 0.72)
 			var drift := Basis(Vector3.UP, angle + 2.31).scaled(size)
@@ -194,7 +200,37 @@ func _add_flowers(map: MapData, corner: Vector2, mesh: Mesh, material: Material,
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size)
 			transforms.append(Transform3D(basis, map.on_ground(point)))
 			extras.append(color)
+	_verge_flowers(corner, transforms, extras)
 	_add_patch(mesh, transforms, extras, material)
+
+
+# Plant short ribbons in the space between the mown path and taller grass.
+# Use an independent seed per patch so changing the verge cannot reshuffle
+# the rest of the meadow. Reuse its seasonal flower mesh and draw call.
+func _verge_flowers(corner: Vector2, transforms: Array[Transform3D], extras: Array[Color]) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i(int(corner.x), 173, int(corner.y)))
+	for sample in 24:
+		var center := corner + Vector2(rng.randf(), rng.randf()) * PATCH
+		if MapData.garden_distance(center) < 0.94 or center.length() >= _map.edge:
+			continue
+		var path := _map.path_distance(center)
+		var bank := _map.pond_distance(center)
+		if not ((path > 1.22 and path < 2.18) or (bank > 1.18 and bank < 1.92)):
+			continue
+		var axis := Vector2.from_angle(rng.randf() * TAU)
+		var color := FLOWER_COLORS[rng.randi_range(0, FLOWER_COLORS.size() - 1)]
+		for i in rng.randi_range(5, 10):
+			var offset := axis * rng.randf_range(-0.78, 0.78) + axis.orthogonal() * rng.randf_range(-0.31, 0.31)
+			var point := center + offset
+			if MapData.garden_distance(point) < 0.46 or not _can_grow(point, 1.08):
+				continue
+			var size := rng.randf_range(0.57, 1.03) * (1.0 - offset.length() * 0.41)
+			var tilt := rng.randf_range(-0.29, 0.29)
+			var basis := Basis.from_euler(Vector3(tilt, rng.randf() * TAU, 0.0))
+			var scale := Vector3(size, size * rng.randf_range(0.81, 1.18), size)
+			transforms.append(Transform3D(basis.scaled_local(scale), _map.on_ground(point)))
+			extras.append(color.lerp(Palette.CREAM, rng.randf_range(0.0, 0.32)))
 
 
 func _can_grow(point: Vector2, path_gap: float) -> bool:

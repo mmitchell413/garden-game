@@ -37,6 +37,7 @@ class Cluster:
 
 var _map: MapData
 var _groups: Dictionary[PackedScene, Cluster] = {}
+var _low_leaves := Cluster.new()
 var _rng := RandomNumberGenerator.new()
 
 
@@ -59,6 +60,7 @@ func build(map: MapData) -> void:
 				_add_palm(at, tree[2])
 			_:
 				_add_tree(at, tree[2], in_blossom)
+		_understory(map, Vector2(at.x, at.z), tree[2])
 	match map.land["edge"]:
 		"hedge":
 			_add_hedge()
@@ -75,6 +77,9 @@ func build(map: MapData) -> void:
 	for scene in _groups:
 		_draw(_groups[scene], GardenKit.mesh(scene), leaves)
 	_groups.clear()
+	if not _low_leaves.places.is_empty():
+		_draw(_low_leaves, _shade_plant(), PlantShapes.material())
+		_low_leaves = Cluster.new()
 
 
 func _place(scene: PackedScene, pose: Transform3D, tint: Color, habit := EVERGREEN) -> void:
@@ -168,10 +173,17 @@ func _add_tree(at: Vector3, height: float, in_blossom: bool) -> void:
 		var angle := TAU * i / 6.0 + _rng.randf_range(-0.3, 0.3)
 		var reach := height * _rng.randf_range(0.195, 0.315)
 		# Longer branches hang lower, with one side of each tree reaching for light.
-		var rise := _rng.randf_range(-0.096, 0.1) + 0.064 * cos(angle + at.x)
+		var rise := _rng.randf_range(-0.098, 0.115) + 0.091 * cos(angle + at.x)
 		var offset := Vector3(cos(angle) * reach, height * (rise + 0.25) - reach, sin(angle) * reach)
 		var shade := tint.darkened(clampf(-offset.y / height * 1.2, 0.0, 0.16))
-		_add_cluster(crown + offset, height * _rng.randf_range(0.134, 0.211), shade, habit)
+		var radius := height * _rng.randf_range(0.14, 0.207)
+		_add_cluster(crown + offset, radius, shade, habit)
+		# Smaller sprays break the contour on opposite shoulders.
+		# They share the parent bough's autumn and blossom timing.
+		if i == 1 or i == 4:
+			var spray := Vector3(cos(angle + 0.44), -0.33, sin(angle + 0.44))
+			var axes := Basis(Vector3.UP, -angle).scaled_local(Vector3(0.76, 0.44, 0.56) * radius)
+			_place(CROWN_MODEL, Transform3D(axes, crown + offset + spray * radius * 0.88), shade.lightened(0.032), habit)
 	_add_cluster(crown + Vector3(0.07 * cos(at.x), 0.134, 0.07 * sin(at.z)) * height, height * 0.20, tint.lightened(0.045), habit)
 
 
@@ -180,7 +192,7 @@ func _add_hedge() -> void:
 	for i in COUNT:
 		var angle := TAU * i / COUNT
 		var point := Vector2.from_angle(angle) * (_map.edge + _rng.randf_range(-0.3, 0.9))
-		var size := _rng.randf_range(1.49, 2.1) * (1.0 + 0.18 * sin(angle * 13.0))
+		var size := _rng.randf_range(1.47, 2.13) * (1.0 + 0.19 * sin(angle * 13.0) + 0.11 * sin(angle * 7.0))
 		_add_cluster(_map.on_ground(point) + Vector3(0.0, size * 0.55, 0.0), size, HEDGE_GREENS[i % 3], EVERGREEN, HEDGE_MODEL)
 
 
@@ -309,8 +321,54 @@ func _add_bushes(map: MapData) -> void:
 		_add_bush_body(map.on_ground(spot))
 		for i in 3:
 			var point := spot + Vector2.from_angle(TAU * i / 3.0 + _rng.randf()) * 0.6
-			var size := _rng.randf_range(0.6, 1.0)
+			var size := _rng.randf_range(0.61, 1.0) * (1.18 if i == 0 else 0.93)
 			_add_cluster(map.on_ground(point) + Vector3(0.0, size * 0.55, 0.0), size, HEDGE_GREENS[i % 3], EVERGREEN, SHRUB_MODEL)
+			# Low, overlapping skirts inside the existing bush footprint.
+			var skirt := spot + (point - spot).rotated(0.64) * 1.62
+			var axes := Basis(Vector3.UP, i * 2.4).scaled_local(Vector3(0.52, 0.35, 0.43))
+			_plant_skirt(axes, map.on_ground(skirt), HEDGE_GREENS[(i + 1) % 3])
+
+
+# Small shade-loving clumps at the feet of the larger trees. Keep gaps
+# between stands and leave the path, water and buildable lawn unobstructed.
+func _understory(map: MapData, center: Vector2, height: float) -> void:
+	var turn := center.x * 1.38 + center.y * 2.14
+	for side in 2:
+		var angle := turn + side * 2.15
+		var spot := center + Vector2.from_angle(angle) * (height * 0.16)
+		if not map.is_dry(spot) or map.pond_distance(spot) < 1.42 or map.path_distance(spot) < 2.28:
+			continue
+		if MapData.garden_distance(spot) < 1.42 or spot.distance_to(map.cottage) < MapData.COTTAGE_RADIUS:
+			continue
+		for i in 3:
+			var foot := spot + Vector2.from_angle(angle + 1.39) * (i - 1) * 0.51
+			var size := (0.51 if i == 1 else 0.32) * (1.0 + 0.19 * sin(turn + i))
+			var axes := Basis(Vector3.UP, turn + i * 2.4).scaled_local(Vector3(1.27, 0.83, 1.0) * size)
+			var tint := HEDGE_GREENS[(i + side) % 3].darkened(0.09)
+			_plant_skirt(axes, map.on_ground(foot), tint)
+
+
+func _plant_skirt(axes: Basis, foot: Vector3, tint: Color) -> void:
+	_low_leaves.places.append(Transform3D(axes, foot - Vector3.UP * 0.024))
+	_low_leaves.tints.append(tint)
+	_low_leaves.habits.append(EVERGREEN)
+
+
+# A low rosette of arching blades. Reuse the crop mesh's midrib, weather
+# and reduced grid at distance instead of shrinking a whole woody shrub.
+static func _shade_plant() -> ArrayMesh:
+	var plant := PlantMesh.new()
+	const OUTLINE: Array[float] = [0.056, 0.18, 0.85, 1.0, 0.79, 0.38, 0.015]
+	for i in 11:
+		var turn := i * 2.4
+		var heart := float(i) / 10.0
+		var rise := lerpf(0.88, 1.55, heart)
+		var fall := lerpf(-1.01, 0.63, heart) + 0.2 * cos(turn)
+		var length := 1.09 + 0.13 * sin(turn * 1.33) - 0.24 * heart
+		var color := Color("c8c39f").lerp(Color("fff5c6"), heart)
+		plant.leaf(Vector3.ZERO, turn, rise, fall, length, length * 0.44, OUTLINE, color,
+			{"cup": 0.31, "ruffle": 0.018, "sway": 0.19})
+	return plant.finish(PlantShapes.material())
 
 
 func _add_bush_body(at: Vector3) -> void:
@@ -328,7 +386,7 @@ func _add_bush_body(at: Vector3) -> void:
 func _add_cluster(at: Vector3, radius: float, tint: Color, habit := EVERGREEN, scene := CROWN_MODEL) -> void:
 	var basis := Basis.from_euler(Vector3(_rng.randf_range(-0.24, 0.24), _rng.randf() * TAU, 0.0))
 	var shape := sin(at.x * 2.3 + at.z * 1.1)
-	var stretch := Vector3(1.12 + shape * 0.21, 0.91 - shape * 0.19, 1.02) if scene == CROWN_MODEL else Vector3(1.05, 0.91, 1.0)
+	var stretch := Vector3(1.12 + shape * 0.21, 0.91 - shape * 0.19, 1.02) if scene == CROWN_MODEL else Vector3(1.09 + shape * 0.13, 0.91 - shape * 0.13, 1.0)
 	_place(scene, Transform3D(basis.scaled_local(stretch * radius), at), tint.lightened(_rng.randf_range(0.0, 0.10)), habit)
 
 
