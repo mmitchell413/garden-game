@@ -4,6 +4,8 @@ extends PanelContainer
 
 const NEEDS := {"water": "Water", "warmth": "Warmth", "light": "Light", "nutrients": "Soil food"}
 
+const INKS := {"water": Color("478492"), "warmth": Color("b56541"), "light": Color("c48c30"), "nutrients": Color("687b3d")}
+
 var _title := CozyTheme.heading("", 36)
 var _portrait := TextureRect.new()
 var _shown := ""
@@ -112,6 +114,14 @@ func _make_row(need: String) -> Control:
 	label.custom_minimum_size.x = 88.0
 	row.add_child(label)
 	var bar := ProgressBar.new()
+	var swatch := StyleBoxFlat.new()
+	swatch.bg_color = INKS[need]
+	swatch.set_corner_radius_all(7)
+	swatch.corner_radius_top_left = 4
+	swatch.corner_radius_bottom_right = 4
+	swatch.border_width_bottom = 2
+	swatch.border_color = swatch.bg_color.darkened(0.16)
+	bar.add_theme_stylebox_override("fill", swatch)
 	bar.max_value = 1.0
 	bar.show_percentage = false
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -120,6 +130,7 @@ func _make_row(need: String) -> Control:
 	row.add_child(bar)
 	var word := Label.new()
 	word.custom_minimum_size.x = 62.0
+	word.add_theme_font_override("font", CozyTheme.strong_font())
 	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(word)
 	_rows[need] = row

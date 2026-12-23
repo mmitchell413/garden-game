@@ -396,6 +396,22 @@ func _test_woodland() -> void:
 
 
 func _test_tools() -> void:
+	var can := ToolModel.create(Garden.Tool.CAN)
+	add_child(can)
+	var shower := GardenView.SHOWER.new(can, Vector3(0, -0.8, -1))
+	add_child(shower)
+	shower._process(0.04)
+	var first := shower._starts[0]
+	_check((shower.to_global(first) - can.to_global(shower.ROSE)).length() < 0.05, "water leaves the rose")
+	can.position.x += 0.2
+	shower._process(0.04)
+	_equal(shower._starts[0], first, "moving the can leaves airborne water alone")
+	_check(shower._starts[shower._launched - 1].x > 0.14, "fresh droplets follow the wrist")
+	can.free()
+	shower._process(0.12)
+	_equal(shower.multimesh.visible_instance_count, shower.DROPS, "switching tools during a pour is safe")
+	shower._process(0.5)
+	_check(shower.is_queued_for_deletion(), "splash clears after the last drop lands")
 	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.SHEARS, Garden.Tool.BASKET]:
 		var model := ToolModel.create(tool)
 		var shears: bool = tool == Garden.Tool.SHEARS

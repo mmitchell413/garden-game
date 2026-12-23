@@ -4,6 +4,8 @@ extends VBoxContainer
 
 var _belt: ToolBelt
 var _slots: Array[PanelContainer] = []
+var _labels: Array[Label] = []
+var _ribbon := CozyTheme.painted(CozyTheme.Art.GREEN, 0)
 var _pins: Array[TextureRect] = []
 var _detail := PanelContainer.new()
 var _detail_title := Label.new()
@@ -25,6 +27,7 @@ func _ready() -> void:
 	words.add_child(_detail_title)
 	words.add_child(_detail_note)
 	add_child(_detail)
+	_ribbon.set_expand_margin_all(3)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -45,9 +48,16 @@ func refresh() -> void:
 	if not is_instance_valid(_belt):
 		return
 	for i in _slots.size():
-		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _belt.tool))
-		_slots[i].custom_minimum_size.y = 110 if i == _belt.tool else 96
-		_pins[i].visible = i == _belt.tool
+		var chosen := i == _belt.tool
+		if chosen:
+			_labels[i].add_theme_stylebox_override("normal", _ribbon)
+			_labels[i].add_theme_color_override("font_color", CozyTheme.PAPER)
+		else:
+			_labels[i].remove_theme_stylebox_override("normal")
+			_labels[i].remove_theme_color_override("font_color")
+		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(chosen))
+		_slots[i].custom_minimum_size.y = 114 if chosen else 96
+		_pins[i].visible = chosen
 	match _belt.tool:
 		Garden.Tool.TROWEL:
 			var species := _belt.seed_species()
@@ -93,6 +103,7 @@ func _make_slot(index: int) -> Control:
 	label.add_theme_font_size_override("font_size", 19)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(label)
+	_labels.append(label)
 	var pin := TextureRect.new()
 	pin.texture = CozyTheme.art(CozyTheme.Art.PIN, 19)
 	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE

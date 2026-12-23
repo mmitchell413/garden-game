@@ -105,6 +105,10 @@ func take_tools(beds: GardenView, built: BuildView, profile: Dictionary) -> void
 	builder.setup(self, belt, built)
 
 
+func watering_can() -> ToolModel:
+	return belt.watering_can() if is_own and belt else _model.watering_can()
+
+
 func swing_tool() -> void:
 	_model.swing_tool()
 

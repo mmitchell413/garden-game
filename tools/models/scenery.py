@@ -232,6 +232,13 @@ def stone(name, radius, height, color):
     save(name,m)
 
 
+def clipping():
+    m = Relief()
+    leaf(m,(-.9,-.32,0),(.95,.32,0),.51,"a4c757",unit((-.21,.64,.74)),10)
+    m.cord([(-1,-.36,0),(-.23,.105,0),(.77,.35,0)],.032,"d9dd78",5,Z)
+    save("clipping",m)
+
+
 def meadow():
     # Extra bend samples on the tallest pair. UV.y stays root-to-tip for wind,
     # gnome footsteps, the build mask and frost.
@@ -331,3 +338,4 @@ if __name__ == "__main__":
     stone("bank",.5,.46,"c4a885")
     stone("boulder",1,.95,"bea183")
     meadow()
+    clipping()

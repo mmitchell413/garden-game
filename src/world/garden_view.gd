@@ -3,6 +3,9 @@ extends Node3D
 ## Shows the beds and what grows in them, always matching Session.garden. BuildView shows
 ## everything else that has been built.
 
+const SHOWER := preload("res://src/world/watering.gd")
+const CRUMB := preload("res://assets/models/soil/crumb.glb")
+const CLIPPING := preload("res://assets/models/scenery/clipping.glb")
 const MARKER_SHADER := preload("res://shaders/marker.gdshader")
 ## Seconds for leaves to lift or sink.
 const LEAF_EASE := 1.2
@@ -262,39 +265,49 @@ func _add_picture(plaque: Node3D, species: Species) -> void:
 			Paint.part(plaque, Paint.ball(0.028), species.color.lerp(Palette.BUTTER if species.color.g < 0.55 else Palette.TERRACOTTA, 0.8), Vector3(0.0, 0.0, 0.02), Vector3.ZERO, flat)
 
 
-func _on_tool_used(_id: int, tool: Garden.Tool, slot: Vector2i) -> void:
+func _on_tool_used(id: int, tool: Garden.Tool, slot: Vector2i) -> void:
 	var at := MapData.slot_position(slot, soil_height(slot))
 	Sounds.play_at(TOOL_SOUNDS[tool], at)
 	match tool:
 		Garden.Tool.CAN:
-			at.y += 1.1
-			_burst(at, Color("cfe6ea"), 40, 0.016, -0.6)
+			var world := get_parent() as World
+			var gardener := world.gnome(id) if world else null
+			add_child(SHOWER.new(gardener.watering_can() if gardener else null, at))
 		Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL:
-			_burst(at, Palette.WET_SOIL.lightened(0.08), 16, 0.03, 1.8)
+			var size := 0.028 if tool == Garden.Tool.TROWEL else 0.052
+			_burst(at, CRUMB, Palette.WET_SOIL.lightened(0.08), 16, size, 2.16)
 		_:
 			at.y += 0.5
-			_burst(at, Palette.MEADOW, 7, 0.05, 1.4)
+			_burst(at, CLIPPING, Color.WHITE, 9, 0.079, 1.48)
 
 
-## A few drops or crumbs that clear themselves away.
-func _burst(at: Vector3, color: Color, amount: int, size: float, upward: float) -> void:
+func _burst(at: Vector3, scene: PackedScene, color: Color, amount: int, size: float, upward: float) -> void:
 	var burst := CPUParticles3D.new()
-	var speck := Paint.ball(size)
-	speck.radial_segments = 6
-	speck.rings = 3
-	speck.material = Paint.toon(color)
-	burst.mesh = speck
+	burst.mesh = GardenKit.mesh(scene)
+	burst.material_override = Paint.toon(color)
+	burst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	burst.amount = amount
 	burst.one_shot = true
-	burst.explosiveness = 0.75
-	burst.lifetime = 0.55
+	burst.explosiveness = 0.86
+	burst.lifetime = 0.56
 	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	burst.emission_sphere_radius = 0.32
-	burst.direction = Vector3.UP * signf(upward)
-	burst.spread = 40.0
-	burst.initial_velocity_min = absf(upward) * 0.6
-	burst.initial_velocity_max = absf(upward) * 1.2
+	burst.emission_sphere_radius = 0.19
+	burst.direction = Vector3.UP
+	burst.spread = 39.0
+	burst.initial_velocity_min = upward * 0.62
+	burst.initial_velocity_max = upward * 1.16
 	burst.gravity = Vector3(0.0, -7.0, 0.0)
+	burst.particle_flag_rotate_y = true
+	burst.angle_max = 360.0
+	burst.angular_velocity_min = -490.0
+	burst.angular_velocity_max = 490.0
+	burst.scale_amount_min = size * 0.44
+	burst.scale_amount_max = size
+	var fade := Curve.new()
+	fade.add_point(Vector2(0, 1))
+	fade.add_point(Vector2(0.65, 1))
+	fade.add_point(Vector2(1, 0))
+	burst.scale_amount_curve = fade
 	burst.position = at
 	burst.finished.connect(burst.queue_free)
 	add_child(burst)

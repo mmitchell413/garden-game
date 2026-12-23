@@ -181,3 +181,7 @@ func _reach(arm: Node3D, target: Vector3, weight: float) -> void:
 	var aim := Quaternion(Vector3.DOWN, offset.normalized())
 	var turn := arm.basis.get_rotation_quaternion().slerp(aim, weight)
 	arm.basis = Basis(turn) * Basis.from_scale(Vector3(1, lerpf(1, offset.length() / 0.32, weight), 1))
+
+
+func watering_can() -> ToolModel:
+	return _held if _tool == Garden.Tool.CAN else null

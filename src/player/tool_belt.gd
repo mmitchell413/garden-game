@@ -267,3 +267,7 @@ func _move_hand(delta: float) -> void:
 				_held.snip(push)
 	# Keep the forearm reaching down out of frame as the wrist turns.
 	_sleeve.basis = _hand.basis.inverse() * Basis.from_euler(Vector3(0.50, 0.22, 0)) * Basis.from_scale(Vector3(1, 1, 1.85))
+
+
+func watering_can() -> ToolModel:
+	return _held if tool == Garden.Tool.CAN else null
