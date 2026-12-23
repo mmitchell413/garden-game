@@ -354,6 +354,8 @@ func _check_scenery(world: World, map: MapData) -> void:
 
 
 func _check_market_models(green: MarketGreen, map: MapData) -> void:
+	_equal(green._ribbons.size(), 8, "the rack has a peg for every award")
+	_check(not green._ribbons.first.visible, "the first ribbon waits for a harvest")
 	_equal(green._lamps.size(), map.stalls.size(), "each merchant has a light")
 	for id in map.stalls:
 		var stand := green._neighbors[id].get_parent() as StaticBody3D
@@ -448,6 +450,9 @@ func _test_walking(place: Place) -> void:
 	await _walk_to(gnome, Vector2(0.0, side * -13.0))
 	for point in map.paths[2].slice(1, -1):
 		await _walk_to(gnome, point)
+	var front := Vector2(sin(map.rack_turn), cos(map.rack_turn))
+	await _walk_to(gnome, map.ribbon_rack + front * 1.45)
+	_check(_feet(gnome).distance_to(map.ribbon_rack) < 2.2, "the ribbon rack is reachable in " + place.id)
 	await _walk_to(gnome, map.festival_stops[2])
 	Session.send_pose({"position": gnome.position})
 	_check((Session.garden.festival_stops & 4) != 0, "festival stop 3 in " + place.id)

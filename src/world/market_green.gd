@@ -2,6 +2,17 @@ class_name MarketGreen
 extends Node3D
 ## The market at the end of the far path: four stalls, and the neighbors who keep them.
 
+const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
+const ROSETTES := {
+	"first": preload("res://assets/models/market/ribbon_first.glb"),
+	"friend": preload("res://assets/models/market/ribbon_friend.glb"),
+	"grower": preload("res://assets/models/market/ribbon_grower.glb"),
+	"neighbor": preload("res://assets/models/market/ribbon_neighbor.glb"),
+	"wild": preload("res://assets/models/market/ribbon_wild.glb"),
+	"picnic": preload("res://assets/models/market/ribbon_picnic.glb"),
+	"seasons": preload("res://assets/models/market/ribbon_seasons.glb"),
+	"road": preload("res://assets/models/market/ribbon_road.glb"),
+}
 const WOOD := Palette.HONEY_OAK
 const DARK_WOOD := Palette.DARK_OAK
 const COUNTER := Vector3(2.7, 0.56, 0.8)
@@ -39,6 +50,8 @@ const LAMP_RANGE := 7.0
 
 var _flowers := Node3D.new()
 var _picnic: Dictionary[String, Node3D] = {}
+var _rack := StaticBody3D.new()
+var _ribbons: Dictionary[String, MeshInstance3D] = {}
 var _map: MapData
 var _neighbors: Dictionary[String, GnomeModel] = {}
 var _lamps: Array[OmniLight3D] = []
@@ -57,6 +70,7 @@ func build(map: MapData) -> void:
 	for id in _map.stalls:
 		_add_stall(Neighbor.find(id))
 	_add_middle()
+	_add_ribbons()
 	_add_signpost(MapData.point_of(map.land["market_sign"]))
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
 		if patch.has("market"):
@@ -65,7 +79,24 @@ func build(map: MapData) -> void:
 	refresh()
 
 
+func _add_ribbons() -> void:
+	add_child(_rack)
+	_rack.position = _map.on_ground(_map.ribbon_rack)
+	_rack.rotation.y = _map.rack_turn
+	Props.add_box(_rack, Vector3(1.94, 1.86, 0.29), Vector3.UP * 0.93)
+	GardenKit.part(_rack, preload("res://assets/models/market/ribbon_rack.glb"), GardenKit.Finish.JOINERY, Color.WHITE)
+	_write(_rack, "Garden ribbons", Vector3(0, 1.795, 0.122), 0, 0.0018)
+	var i := 0
+	for id: String in RIBBONS.GOALS:
+		var at := Vector3((i % 4 - 1.5) * 0.433, 1.403 - floori(i / 4.0) * 0.536, 0.166)
+		_ribbons[id] = GardenKit.part(_rack, ROSETTES[id], GardenKit.Finish.WOOL, Color.WHITE, at, Vector3(0, 0, -4 if i % 2 else 3))
+		i += 1
+
+
 func refresh() -> void:
+	var won := RIBBONS.earned(Session.garden.market)
+	for id in _ribbons:
+		_ribbons[id].visible = id in won
 	var made := Session.garden.market.picnic
 	_flowers.visible = made.is_empty()
 	for id in _picnic:

@@ -48,6 +48,9 @@ var _note_hour := 0.0
 var _coins_shown := -1
 var _kinds_shown := 0
 var _picked_shown := 0
+const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
+var _earned: Array[String] = []
+var _new_ribbons: Array[String] = []
 var _last_cheer := 0
 var _purse_tween: Tween
 var _next_step := PanelContainer.new()
@@ -192,7 +195,8 @@ func _ready() -> void:
 	Session.garden_changed.connect(_celebrate)
 	Session.garden_replaced.connect(func() -> void:
 		_kinds_shown = Session.garden.market.harvested.size()
-		_picked_shown = Session.garden.market.total_harvest())
+		_picked_shown = Session.garden.market.total_harvest()
+		_check_ribbons())
 
 
 func begin(gnome: Gnome) -> void:
@@ -209,6 +213,8 @@ func begin(gnome: Gnome) -> void:
 	_kinds_shown = Session.garden.market.harvested.size()
 	_picked_shown = Session.garden.market.total_harvest()
 	_last_cheer = 0
+	_earned = RIBBONS.earned(Session.garden.market)
+	_new_ribbons.clear()
 	_guide.start_over()
 	_builder.toggled.connect(_match_builder)
 	_hints.modulate.a = 1.0
@@ -263,6 +269,23 @@ func _process(_delta: float) -> void:
 		_calendar.show_day(Session.weather, Session.clock.day, Session.garden.market.forecast_days())
 	_show_purse()
 	_refresh_target()
+	if not _new_ribbons.is_empty() and _can_announce_ribbons():
+		_show_toast("Ribbon earned! %s\n{journal}   Journal   ·   Ribbons" % ", ".join(_new_ribbons))
+		_new_ribbons.clear()
+		Sounds.play("cue_discover", -5.0)
+
+
+func _can_announce_ribbons() -> bool:
+	return (visible and not is_card_open() and not _calendar.visible and not is_building()
+		and _toast.modulate.a <= 0.0 and (_fade_tween == null or not _fade_tween.is_running()))
+
+
+func _check_ribbons() -> void:
+	var won := RIBBONS.earned(Session.garden.market)
+	for id in won:
+		if id not in _earned:
+			_new_ribbons.append(RIBBONS.GOALS[id][0])
+	_earned = won
 
 
 func _make_purse() -> Control:
@@ -348,12 +371,12 @@ func close_cards() -> void:
 	_mail.close()
 
 
-func open_journal() -> void:
+func open_journal(ribbons := false) -> void:
 	if is_card_open() or is_building() or Session.is_in_bed(Session.own_id()):
 		return
 	_show_calendar(false)
 	_belt.is_reading = true
-	_journal.open(_belt.seed_species(), _belt.saved_packet)
+	_journal.open(_belt.seed_species(), _belt.saved_packet, ribbons)
 	Sounds.play("page")
 	_match_builder()
 	card_opened.emit()
@@ -383,6 +406,7 @@ func _celebrate(patch: Dictionary) -> void:
 			_build_bar.refresh()
 	if not patch.has("market"):
 		return
+	_check_ribbons()
 	var kinds := Session.garden.market.harvested.size()
 	var picked := Session.garden.market.total_harvest()
 	if kinds > _kinds_shown:
@@ -500,7 +524,19 @@ func _refresh_trip() -> void:
 		_travel.say(_trip_words.text)
 
 
+func _at_rack() -> bool:
+	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
+		return false
+	var spot := Place.here.map().ribbon_rack
+	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
+	return feet.distance_to(spot) < 2.2 and _belt._is_facing(spot)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and _at_rack():
+		get_viewport().set_input_as_handled()
+		open_journal(true)
+		return
 	if Session.trip.is_empty() or Session.roster.size() < 2:
 		return
 	for action: String in ["agree", "decline"]:
@@ -647,6 +683,8 @@ func _prompt_text() -> String:
 		return ""
 	if _builder.is_open:
 		return _builder.prompt_text()
+	if _at_rack():
+		return "{interact}   Browse garden ribbons"
 	if _belt.is_at_mailbox:
 		return "{interact}   Check mailbox" if Session.garden.market.post.pending.is_empty() else "{interact}   Read new mail"
 	if _belt.is_at_door:

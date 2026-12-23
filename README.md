@@ -43,6 +43,11 @@ fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame 
 cottage** to put a favorite on an easel by the door. Your 24 photos stay on this
 device across gardens and co-op games. A full album waits for you to make room.
 
+Open **Journal → Ribbons** for eight shared garden goals. Select a rosette to see
+how to earn it and what is still missing. Your ribbons hang on the wooden rack
+at the entrance to the market green. Face the rack and press **E** to browse
+them there. Earlier harvests and discoveries count too.
+
 Visit **Bramble** and choose **Picnic recipes** to combine spare produce. Each batch
 sells for 25% above the current crop prices, rounded up. Ingredients promised to
 neighbors stay in your basket. The first batch of each recipe adds a dish or bouquet to the

@@ -6,10 +6,12 @@ extends PanelContainer
 signal closed
 signal chosen(species: Species, saved: bool)
 
-const PAGES: Array[String] = ["Seed box", "Plant now", "Common", "Rare", "Exotic", "Wildlife", "Saved"]
+const PAGES: Array[String] = ["Seed box", "Plant now", "Common", "Rare", "Exotic", "Wildlife", "Saved", "Ribbons"]
 const VISITORS := preload("res://src/world/visitors.gd")
 const WILDLIFE := 5
 const SAVED := 6
+const AWARDS := 7
+const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
 const MARKINGS := {
 	"radish": "Plum shoulders, a pale tip and pink stems.",
 	"lettuce": "Wine-red outer leaves around a pale green heart.",
@@ -28,6 +30,7 @@ const RECORD_HEIGHT := 48.0
 const TURN_SPEED := 0.5
 
 var _page := 0
+var _award := "first"
 var _habitat := "bee_hotel"
 var _visitor_model: Node3D
 var _species: Species
@@ -36,6 +39,7 @@ var _count := CozyTheme.note()
 var _grid := GridContainer.new()
 var _scroll := ScrollContainer.new()
 var _search := LineEdit.new()
+var _rack_hint := CozyTheme.note("Find your ribbons at the entrance to the market green.")
 var _illustration := TextureRect.new()
 var _empty := CozyTheme.note()
 var _preview: Control
@@ -98,6 +102,7 @@ func _ready() -> void:
 			_grid.get_child(0).grab_focus())
 	catalogue.add_child(_search)
 	catalogue.add_child(_scroll)
+	catalogue.add_child(_rack_hint)
 
 	var side := VBoxContainer.new()
 	side.custom_minimum_size.x = PREVIEW.x
@@ -137,12 +142,12 @@ func _ready() -> void:
 			_refresh_list(focused != null and (_grid.is_ancestor_of(focused) or focused == _browse or focused == _plant)))
 
 
-func open(species: Species, saved := false) -> void:
+func open(species: Species, saved := false, ribbons := false) -> void:
 	_species = species
 	visible = true
 	CozyTheme.reveal(self)
 	Session.is_talking = true
-	_turn_to(SAVED if saved else 0)
+	_turn_to(AWARDS if ribbons else (SAVED if saved else 0))
 
 
 func close() -> void:
@@ -154,7 +159,7 @@ func close() -> void:
 
 
 func _process(delta: float) -> void:
-	if visible and _preview.visible and not Settings.less_motion:
+	if visible and _preview.visible and _page != AWARDS and not Settings.less_motion:
 		_model.rotate_y(TURN_SPEED * delta)
 
 
@@ -176,9 +181,13 @@ func _refresh_list(move_focus: bool) -> void:
 		_grid.remove_child(old)
 		old.queue_free()
 	_search.visible = page < WILDLIFE
+	_rack_hint.visible = page == AWARDS
 	if _visitor_model:
 		_visitor_model.queue_free()
 		_visitor_model = null
+	if page == AWARDS:
+		_show_ribbons(move_focus)
+		return
 	if page == SAVED:
 		_show_saved(move_focus)
 		return
@@ -225,6 +234,60 @@ func _refresh_list(move_focus: bool) -> void:
 		_tabs[page].grab_focus()
 	else:
 		_grid.get_child(shown.find(_species)).grab_focus()
+
+
+func _show_ribbons(move_focus: bool) -> void:
+	var progress := RIBBONS.progress(Session.garden.market)
+	_empty.hide()
+	_browse.hide()
+	_illustration.hide()
+	_plant.hide()
+	for detail: Control in [_grid, _name, _kind, _preview, _facts, _record]:
+		detail.show()
+	_grid.columns = 2
+	_scroll.custom_minimum_size.x = 570
+	var earned := 0
+	for id: String in RIBBONS.GOALS:
+		var goal: Array = RIBBONS.GOALS[id]
+		var done: bool = progress[id] >= goal[1]
+		var status := "Earned" if done else "%d of %d" % [progress[id], goal[1]]
+		var tile := CozyTheme.button("%s\n%s" % [goal[0], status], _show_ribbon.bind(id))
+		tile.custom_minimum_size = Vector2(268, 92)
+		tile.add_theme_font_size_override("font_size", 19)
+		tile.icon = ToolIcons.ribbon(goal[4] if done else "a08865")
+		if done:
+			earned += 1
+		else:
+			CozyTheme.secondary(tile)
+		tile.focus_entered.connect(_show_ribbon.bind(id))
+		_grid.add_child(tile)
+		if move_focus and id == _award:
+			tile.grab_focus()
+	_count.text = "%d of %d earned" % [earned, RIBBONS.GOALS.size()]
+	_show_ribbon(_award)
+
+
+func _show_ribbon(id: String) -> void:
+	var goal: Array = RIBBONS.GOALS[id]
+	var market := Session.garden.market
+	var amount: int = RIBBONS.progress(market)[id]
+	var done: bool = amount >= goal[1]
+	_name.text = goal[0]
+	_kind.text = "Earned by our garden" if done else "%d of %d" % [amount, goal[1]]
+	_facts.text = "%s\n\n%s" % [goal[2], goal[3]]
+	_record.text = "On display at the market green." if done else RIBBONS.remaining(market, id)
+	if _visitor_model and id == _award:
+		return
+	if _visitor_model:
+		_visitor_model.queue_free()
+	_award = id
+	_model.mesh = null
+	_model.rotation.y = -0.18
+	_visitor_model = GardenKit.part(_model, MarketGreen.ROSETTES[id], GardenKit.Finish.WOOL, Color.WHITE)
+	_visitor_model.position.y = 0.06
+	_camera.position = Vector3(0, 0.07, 0.79)
+	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
 func _show_saved(move_focus: bool) -> void:

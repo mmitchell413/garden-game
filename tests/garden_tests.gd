@@ -39,6 +39,7 @@ func _ready() -> void:
 	_test_woodland_visitors()
 	_test_pollination()
 	_test_photos()
+	_test_ribbons()
 	_test_picnic()
 	_test_companion()
 	_test_festivals()
@@ -820,6 +821,41 @@ func _test_photos() -> void:
 	album.read()
 	_equal(album.pictures.back().day, 1, "the oldest photo is still there")
 	DirAccess.remove_absolute(album.path)
+
+
+func _test_ribbons() -> void:
+	const Awards := preload("res://src/garden/garden_ribbons.gd")
+	var market := Market.new()
+	_check(Awards.earned(market).is_empty(), "the garden begins with no awards")
+	market.put_in_basket(Species.find("radish"), 20, 1.0)
+	market.trade("sell", "radish", 20)
+	_equal(Awards.earned(market), ["first"], "selling a harvest keeps its ribbon")
+	_equal(Awards.progress(market).grower, 1, "many radishes are still one crop")
+	market.favors["pip"] = 5
+	_equal(Awards.progress(market).neighbor, 1, "each neighbor counts only once")
+	_check(not Awards.remaining(market, "neighbor").contains("Pip"), "only unhelped neighbors remain")
+	market.prizes = 5
+	_equal(Awards.progress(market).seasons, 2, "festival ribbons count different seasons")
+	_check(Awards.remaining(market, "seasons").contains("Winter"), "the journal names missing seasons")
+	for plant in Species.all().slice(0, 10):
+		market.put_in_basket(plant, 1, 1.0)
+	for neighbor in Neighbor.all():
+		market.favors[neighbor.id] = 1
+	for habitat: String in Market.VISITOR_NAMES:
+		market.visits[habitat] = true
+	for dish: String in Market.RECIPES:
+		market.picnic[dish] = true
+	for place in Place.all():
+		market.gardens[place.id] = true
+	market.clover_days = 5
+	market.prizes = 15
+	var guest := Garden.new()
+	guest.apply_patch({"market": market.to_dictionary()})
+	_equal(Awards.earned(guest.market).size(), 8, "a guest sees the whole ribbon collection")
+	_equal(Awards.earned(Market.from_dictionary(market.to_dictionary())), Awards.earned(market), "past work earns ribbons on load")
+	for id: String in Awards.GOALS:
+		_equal(Awards.remaining(market, id), "", "no tasks left for " + id)
+		_check(MarketGreen.ROSETTES.has(id), "every ribbon has a model")
 
 
 func _test_picnic() -> void:

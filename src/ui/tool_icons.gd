@@ -64,6 +64,16 @@ static func building(group: String, size := 44) -> Texture2D:
 
 
 ## The flower is a gift, so the invitation cards show the guests themselves.
+static func ribbon(color: String, size := 48) -> Texture2D:
+	return _draw("""
+		<path d="M10 14L6 31L12 27L15 31L17 15M15 15L18 31L21 27L27 30L22 14" fill="#%s"/>
+		<path d="M10 26L12 19M23 26L21 19" stroke="#ffd475" stroke-width="1.3"/>
+		<path d="M16 1L19 3L23 3L24 6L27 9L26 12L27 16L24 18L22 22L18 21L15 23L12 21L8 21L7 18L4 15L5 12L4 9L7 7L8 4L12 4Z" fill="#%s"/>
+		<circle cx="16" cy="12" r="7" fill="#ffefc6" stroke="#e6a333" stroke-width="1.6"/>
+		<path d="M16 7V17M11 12H21M12 8L20 16M12 16L20 8" stroke="#%s" stroke-width="2"/>
+		<circle cx="16" cy="12" r="2" fill="#fcb333"/>""" % [color, color, color], size)
+
+
 static func visitor(habitat: String, size := 44) -> Texture2D:
 	if habitat == "clover":
 		return _draw("""

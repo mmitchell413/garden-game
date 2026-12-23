@@ -49,6 +49,8 @@ var pond := Vector2.ZERO
 var pond_radius := 7.0
 ## The market green, at the end of the path from the far gate.
 var market := Vector2.ZERO
+var ribbon_rack := Vector2.ZERO
+var rack_turn := 0.0
 ## Neighbor id -> where you stand to talk to them, in front of their stall.
 var stalls: Dictionary[String, Vector2] = {}
 ## The round door to the other gardens, and where to stand in front of it.
@@ -83,6 +85,11 @@ func _init(from_land: Dictionary) -> void:
 	tunnel_stand = point_of(land["tunnel_stand"])
 	for path: Array in land["paths"]:
 		paths.append(PackedVector2Array(path.map(point_of)))
+	var approach := (paths[2][-2] - market).normalized()
+	var verge := approach.orthogonal() * signf(approach.x * market.y)
+	ribbon_rack = market + approach * 6.1 - verge * 2.86
+	var face := market + approach * 7.4 - ribbon_rack
+	rack_turn = atan2(face.x, face.y)
 	# Keep the trail just off the paths, mirrored with the cottage in each garden.
 	var side := cottage.sign()
 	festival_stops.append(paths[0][1] + Vector2(2.38, 0.48) * side)
