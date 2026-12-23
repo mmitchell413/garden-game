@@ -165,9 +165,9 @@ void fragment() {
 	if (carpet > 0.001) {
 		vec2 nap = at * vec2(21.0, 38.0) + vec2(wash * 3.1, brush);
 		float clump = value_noise(nap) * 0.65 + value_noise(nap.yx * 1.7) * 0.35;
-		vec3 dry_tips = vec3(0.071, 0.057, 0.014) * smoothstep(0.51, 0.88, clump);
+		vec3 dry_tips = vec3(0.096, 0.078, 0.021) * smoothstep(0.66, 0.75, clump);
 		// Soft little hollows at the roots, with a broken rim of straw.
-		float thatch = smoothstep(0.43, 0.78, brush + (speck - 0.5) * 0.31);
+		float thatch = smoothstep(0.49, 0.66, brush + (speck - 0.5) * 0.42);
 		color *= 1.0 - carpet * vec3(0.141, 0.095, 0.043) * (1.0 - thatch);
 		color += carpet * (dry_tips - vec3(0.046, 0.04, 0.018) * (1.0 - smoothstep(0.19, 0.48, clump)));
 	}
@@ -190,9 +190,11 @@ void fragment() {
 
 	float path = 1.0 - smoothstep(0.58, 1.09, distances.r + ragged * 0.82);
 	float edge = smoothstep(0.24, 0.97, distances.r + ragged);
-	float pebbles = smoothstep(0.66, 0.86, speck * 0.55 + brush * 0.45);
+	float gravel = speck * 0.68 + brush * 0.32;
+	float pebbles = smoothstep(0.713, 0.77, gravel) * fine;
+	float socket = smoothstep(0.65, 0.71, gravel) * fine - pebbles;
 	vec3 path_paint = garden_pigment(path_color) * (0.68 + 0.21 * wash + 0.13 * brush + 0.07 * speck - edge * 0.15);
-	color = mix(color, path_paint + pebbles * 0.072, path);
+	color = mix(color, path_paint * (1.0 - 0.13 * socket) + pebbles * vec3(0.107, 0.084, 0.049), path);
 
 	color = mix(color, litter(color, at, path, wash), (1.0 - crags) * smoothstep(0.73, 1.3, dry));
 

@@ -22,6 +22,7 @@ void vertex() {
 }
 
 #include "model_light.gdshaderinc"
+#include "timber.gdshaderinc"
 
 void fragment() {
 	garden_position = world_position;
@@ -46,7 +47,7 @@ void fragment() {
 		vec2 rail = wood_half - abs(world_position.xz - MODEL_MATRIX[3].xz);
 		vec2 plank = rail.x < rail.y ? world_position.zx : world_position.xz;
 		float along = plank.x;
-		float across = world_position.y + 0.31 * plank.y;
+		float across = world_position.y + 0.82 * plank.y;
 		// The board face ends 0.16 m past the soil. The outer
 		// faces of the intermediate uprights stand proud of that line.
 		if (max(rail.x, rail.y) < 0.05 || min(rail.x, rail.y) < -0.177) {
@@ -67,9 +68,11 @@ void fragment() {
 		float scuff = mix(0.5, value_noise(vec2(along * 6.0, across * 69.0 + warp * 3.0)), detail);
 		float fibre = value_noise(vec2(along * 1.7, across * 15.0 + 0.79 * warp + burl));
 		ALBEDO *= vec3(1.04, 1.11, 1.18) * (0.735 + streak * 0.23 + warp * 0.103 + scuff * 0.06 + fibre * 0.124);
-		ALBEDO = mix(ALBEDO, vec3(0.94, 0.72, 0.49), 0.22);
+		ALBEDO = mix(ALBEDO, vec3(0.94, 0.72, 0.49), 0.12);
+		float phase = across * 218.0 + warp * 11.0 + burl * 15.0 + scuff * 2.7;
+		ALBEDO *= 1.0 + cut_fibre(phase, smoothstep(0.28, 0.64, scuff + 0.37 * (fibre - 0.5)));
 		float worn = smoothstep(0.22, 0.93, world_normal.y + (warp - 0.5) * 0.22);
-		ALBEDO += vec3(0.148, 0.114, 0.081) * worn;
+		ALBEDO += vec3(0.093, 0.071, 0.047) * worn;
 		ALBEDO *= 0.96 + 0.075 * smoothstep(0.29, 0.73, fibre + 0.21 * (streak - 0.5));
 		// Blend the bevel normals towards the sky for a softer lit edge.
 		NORMAL = normalize(NORMAL + VIEW_MATRIX[1].xyz * 0.13);

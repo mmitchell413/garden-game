@@ -101,8 +101,13 @@ void fragment() {
 	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 paper = world.xz + world.y * vec2(0.63, -0.72);
 	float wash = value_noise(paper * 6.5);
-	float brush = value_noise(paper * vec2(24.0, 39.0) + wash);
-	float fleck = value_noise(paper * 92.0 + brush);
+	// Sample through the clods so a patch never stretches down a steep face.
+	float brush = layer > 0.5 ? volume_noise(world * 32.0 + wash)
+		: value_noise(paper * vec2(24.0, 39.0) + wash);
+	float close = 1.0 - smoothstep(0.3, 1.05, length(fwidth(world * 92.0)));
+	float grain = layer > 0.5 ? volume_noise(world * 92.0 + brush)
+		: value_noise(paper * 92.0 + brush);
+	float fleck = mix(0.5, grain, close);
 	float worked = smoothstep(0.0, 0.49, soil.g);
 	float weeds_here = (1.0 - worked) * smoothstep(0.54, 0.72, value_noise(spot * 4.5 + 4.0) * 0.75 + brush * 0.25);
 	vec3 bare = mix(mix(garden_pigment(crust), garden_pigment(dry), worked), garden_pigment(weeds), weeds_here * 0.84);
@@ -123,11 +128,14 @@ void fragment() {
 	float rake = max(0.0, 2.0 * soil.g - 1.0);
 	color *= mix(1.0, 0.67 + 0.39 * smoothstep(0.0, 0.08, relief), rake);
 	// Round broken clods with a broad ochre shoulder and cool, moist seams.
-	float broad = 0.645 + 0.24 * wash + 0.29 * brush + 0.15 * fleck;
+	float clump = brush + 0.15 * (fleck - 0.5);
+	float shoulder = smoothstep(0.56, 0.65, clump);
+	float seam = 1.0 - smoothstep(0.28, 0.37, clump);
+	float broad = 0.715 + 0.19 * wash + 0.26 * brush + 0.09 * fleck;
+	broad += close * (0.086 * shoulder - 0.135 * seam);
 	color *= broad * mix(vec3(0.88, 0.81, 0.85), vec3(1.09, 1.015, 0.95), smoothstep(-0.08, 0.92, up));
 	color = mix(color, color * vec3(0.83, 0.88, 0.95), damp * (1.0 - 0.48 * wash));
-	float close = 1.0 - smoothstep(0.3, 1.45, length(fwidth(paper * 92.0)));
-	float grit = smoothstep(0.57, 0.91, fleck + 0.16 * (wash - 0.5));
+	float grit = smoothstep(0.74, 0.83, fleck + 0.16 * (wash - 0.5)) * shoulder;
 	color += vec3(0.102, 0.071, 0.043) * grit * close * max(up, 0.0);
 	vec2 margin = min(at, 1.0 - at) * grid;
 	float board = 1.0 - smoothstep(0.0, 0.18, min(margin.x, margin.y));

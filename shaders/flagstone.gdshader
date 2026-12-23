@@ -26,14 +26,18 @@ void fragment() {
 		// Warm worn faces and lavender shadows below the rolled lip.
 		float edge = smoothstep(0.66, 1.0, UV.x);
 		float face = smoothstep(0.13, 0.93, n.y);
-		pigment = mix(pigment, vec3(0.88, 0.74, 0.61), 0.19 + face * 0.29);
+		pigment = mix(pigment, vec3(0.88, 0.74, 0.61), 0.14 + face * 0.19);
 		// The worn bevel catches a narrow warm highlight above a cooler foot.
 		float rim = smoothstep(0.82, 0.94, UV.x) * (1.0 - smoothstep(0.94, 1.0, UV.x));
 		pigment += vec3(0.064, 0.049, 0.027) * rim * (0.54 + wash);
 		pigment *= mix(vec3(0.81, 0.79, 0.92), vec3(1.0), face);
 		float vein = value_noise(vec2(p.x - p.y * 0.46, p.y) * vec2(5.0, 13.0) + wash);
 		float chalk = smoothstep(0.64, 0.88, vein + (stroke - 0.5) * 0.23);
-		pigment += vec3(0.051, 0.044, 0.033) * (chalk + 0.37 * grain);
+		// Expose short seams of chalk along the boundary of a mineral patch.
+		float detail = 1.0 - smoothstep(0.004, 0.016, length(fwidth(p)));
+		float seam = 1.0 - smoothstep(0.012, 0.052, abs(vein + 0.065 * (grain - 0.5) - 0.62));
+		float split = seam * detail * smoothstep(0.44, 0.75, stroke);
+		pigment += vec3(0.083, 0.067, 0.042) * (chalk + split);
 		// Speckles of calcite and split strata are strongest on exposed sides.
 		vec2 side = vec2(world.x + world.z * 0.69, world.y * 3.1);
 		float strata = value_noise(side * vec2(7.0, 15.0) + wash);

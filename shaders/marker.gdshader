@@ -23,5 +23,8 @@ void fragment() {
 	float chalk = 1.0 - smoothstep(width - blur, width + blur, d);
 	float shade = 1.0 - smoothstep(width, width + 0.021, d);
 	ALBEDO = mix(color * vec3(0.51, 0.43, 0.55), color, max(chalk, 1.0 - shade));
-	ALPHA = (0.034 + chalk * (0.64 + 0.19 * tooth) + shade * 0.12) * strength;
+	// Linear blending lifts dark soil much more than sRGB blending.
+	// Keep the ground visible through the fill without weakening the brackets.
+	float fill = OUTPUT_IS_SRGB ? 0.034 : 0.008;
+	ALPHA = (mix(fill, 0.034, shade) + chalk * (0.64 + 0.19 * tooth) + shade * 0.12) * strength;
 }

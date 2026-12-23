@@ -87,8 +87,11 @@ void fragment() {
 				rib = blade_uv.x * (4.7 - 2.3 * across) - 2.15 * across + 0.24 * wash;
 			}
 			float fine = 1.0 - smoothstep(0.055, 0.31, fwidth(rib));
-			float branch = 1.0 - smoothstep(0.0, 0.09, abs(fract(rib + 0.5) - 0.5));
-			float stem = 1.0 - smoothstep(0.01, 0.1, across);
+			float width = mix(0.042, 0.009, across);
+			float aa = clamp(0.5 * fwidth(rib), 0.009, 0.08);
+			float branch = 1.0 - smoothstep(width - aa, width + aa, abs(fract(rib + 0.5) - 0.5));
+			float midrib = mix(0.062, 0.008, blade_uv.x);
+			float stem = 1.0 - smoothstep(midrib * 0.48, midrib * 1.38, across);
 			// The tip continues the lit margin across the end of broad leaves.
 			float margin = max(across, blade_uv.x);
 			margin_light = smoothstep(0.83, 1.0, margin);
@@ -96,7 +99,7 @@ void fragment() {
 			float fold = smoothstep(0.09, 0.61, across) * (1.0 - smoothstep(0.64, 0.98, across));
 			color *= mix(vec3(0.65, 0.74, 0.74), vec3(1.055, 1.02, 0.95), blade_uv.x);
 			color *= 1.0 + fold * (wash * 0.095 + 0.029 * sin(rib * 6.283));
-			color += vec3(0.131, 0.127, 0.055) * (rim * 1.05 + fine * (0.52 * stem + 0.34 * branch * (1.0 - across * across)));
+			color += vec3(0.131, 0.127, 0.055) * (rim * 1.05 + fine * max(0.87 * stem, 0.62 * branch * (1.0 - across * across)));
 		}
 	}
 	// Hail leaves small brown nicks, and frost a pale blue edge.

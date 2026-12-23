@@ -154,8 +154,11 @@ void fragment() {
 		lightness = 0.127;
 	} else if (finish == TOOL) {
 		// Draw the grain along the shaft and catch the turned edges.
-		brush = vec2(local.x + 0.65 * local.y, local.z * 0.25);
-		brush.x += 0.003 * sin(17.0 * local.z);
+		vec2 shaft = vec2(local.x + 0.65 * local.y + 0.003 * sin(17.0 * local.z), local.z);
+		float fibre = daubs(shaft * vec2(165.0, 8.0));
+		float ash = smoothstep(0.085, 0.17, base.g - base.b) * (1.0 - smoothstep(0.75, 0.81, base.r));
+		float cut = cut_fibre(shaft.x * 532.0 + fibre * 1.8, smoothstep(-0.42, 0.12, fibre));
+		base *= 1.0 + ash * (cut + 0.15 * fibre);
 		base += warm * (0.034 * edge + 0.026 * abs(n.z));
 		lightness = 0.125;
 	} else if (finish == WOOL) {
@@ -282,7 +285,10 @@ void fragment() {
 	bool fabric = finish == WOOL || finish == FELT;
 	float tooth = fabric ? daubs(p * 143.0 + 8.0) + 0.48 * daubs(p * 67.0) : 0.0;
 	if (fabric) {
-		base *= 0.984 + 0.045 * tooth;
+		// Broken tufts along the nap, with quiet areas between them.
+		float nap = daubs(brush * vec2(238.0, 86.0));
+		float tuft = smoothstep(0.17, 0.33, nap) * smoothstep(-0.18, 0.28, tooth);
+		base *= 0.977 + 0.045 * tooth + 0.11 * tuft;
 		base += vec3(0.047, 0.039, 0.026) * edge * (0.78 + tooth * 0.34);
 	}
 	lightness *= grain ? 0.62 : 0.39;

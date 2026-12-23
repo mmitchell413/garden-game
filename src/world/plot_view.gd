@@ -4,7 +4,8 @@ extends Node3D
 
 const SOIL_SHADER := preload("res://shaders/soil.gdshader")
 const SOIL_DETAIL := 28
-const CONTACT_DETAIL := 40
+# At 2 cm per texel even the smallest crumb spans several samples.
+const CONTACT_DETAIL := 80
 # Mesh, samples per side of a square, radius in metres, visible distance.
 const FRAGMENTS := [
 	[preload("res://assets/models/soil/clod.glb"), 4, 0.213, 36.0],

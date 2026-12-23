@@ -5,6 +5,17 @@ float daubs(vec2 uv) {
 	return (smoothstep(0.12, 0.88, value_noise(uv)) - 0.5) * fade;
 }
 
+// A dark fibre and its pale edge share the same bend. Leave gaps along
+// the grain and fade both together as the projected spacing contracts.
+float cut_fibre(float phase, float coverage) {
+	float width = fwidth(phase);
+	float visible = 1.0 - smoothstep(0.45, 1.65, width);
+	float wave = sin(phase);
+	float groove = smoothstep(0.77, 0.98, wave);
+	float lip = smoothstep(0.25, 0.89, wave) * (1.0 - groove);
+	return visible * coverage * (0.085 * lip - 0.165 * groove);
+}
+
 // Coordinates run across and then along a single plank. Bend the growth
 // rings around one small knot and break their edges into short fibres.
 float timber(vec2 board, float seed) {
@@ -19,6 +30,7 @@ float timber(vec2 board, float seed) {
 	float line = smoothstep(0.48, 0.94, sin(phase));
 	float cut = smoothstep(-0.29, 0.27, daubs(board * vec2(29.0, 3.6)));
 	float pattern = (0.047 - 0.19 * line) * cut + 0.086 * fibre;
+	pattern += cut_fibre(phase * 2.37 + fibre, cut * smoothstep(-0.32, 0.12, fibre));
 	pattern -= knot * (0.17 + 0.15 * cos(9.0 * r));
 	return 1.0 + pattern * visible + 0.13 * daubs(board * vec2(19.0, 3.1));
 }
