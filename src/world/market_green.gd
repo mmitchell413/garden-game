@@ -37,6 +37,8 @@ const ARROW := preload("res://assets/models/market/market_arrow.glb")
 const SIGNS := {"bramble": "Fruit & Flowers", "pip": "Seeds", "burdock": "Tools", "wren": "Weather"}
 const LAMP_RANGE := 7.0
 
+var _flowers := Node3D.new()
+var _picnic: Dictionary[String, Node3D] = {}
 var _map: MapData
 var _neighbors: Dictionary[String, GnomeModel] = {}
 var _lamps: Array[OmniLight3D] = []
@@ -64,6 +66,10 @@ func build(map: MapData) -> void:
 
 
 func refresh() -> void:
+	var made := Session.garden.market.picnic
+	_flowers.visible = made.is_empty()
+	for id in _picnic:
+		_picnic[id].visible = made.has(id)
 	for id in _flags:
 		_flags[id].visible = Session.garden.market.requests.has(id)
 
@@ -192,10 +198,26 @@ func _add_middle() -> void:
 	Paint.part(stump, Paint.lathe([Vector2(0.85, -0.05), Vector2(0.66, 0.12), Vector2(0.62, 0.42), Vector2(0.0, 0.42)], 18), Foliage.BARK)
 	for i in 3:
 		Paint.part(stump, Paint.tube(0.56 - 0.17 * i, 0.56 - 0.17 * i, 0.02, 20), WOOD.lightened(0.1 + 0.08 * (i % 2)), Vector3(0.0, 0.43 + 0.004 * i, 0.0))
-	Paint.part(stump, Paint.tube(0.12, 0.14, 0.2, 14), Palette.TERRACOTTA, Vector3(0.1, 0.54, 0.1))
+	stump.add_child(_flowers)
+	Paint.part(_flowers, Paint.tube(0.12, 0.14, 0.2, 14), Palette.TERRACOTTA, Vector3(0.1, 0.54, 0.1))
 	for i in 7:
 		var out := Vector3(cos(i * 2.4), 0.0, sin(i * 2.4)) * 0.1 * sqrt(i / 2.0)
-		Paint.part(stump, Paint.ball(0.075), [Palette.BUTTER, Palette.CREAM, Palette.BLOSSOM][i % 3], Vector3(0.1, 0.74, 0.1) + out)
+		Paint.part(_flowers, Paint.ball(0.075), [Palette.BUTTER, Palette.CREAM, Palette.BLOSSOM][i % 3], Vector3(0.1, 0.74, 0.1) + out)
+
+	var table := Node3D.new()
+	stump.add_child(table)
+	table.position.y = 0.45
+	# Face the path into the green.
+	var approach := _map.paths[2][-2] - _map.market
+	table.rotation.y = atan2(approach.x, approach.y)
+	_picnic["salad"] = GardenKit.part(table, preload("res://assets/models/market/picnic_salad.glb"),
+		GardenKit.Finish.JOINERY, Color.WHITE, Vector3(-0.219, 0, 0.193))
+	_picnic["soup"] = GardenKit.part(table, preload("res://assets/models/market/picnic_soup.glb"),
+		GardenKit.Finish.JOINERY, Color.WHITE, Vector3(0.252, 0, 0.207))
+	_picnic["jam"] = GardenKit.part(table, preload("res://assets/models/market/picnic_jam.glb"),
+		GardenKit.Finish.JOINERY, Color.WHITE, Vector3(0.072, 0, -0.088))
+	_picnic["posy"] = GardenKit.part(table, preload("res://assets/models/market/picnic_posy.glb"),
+		GardenKit.Finish.JOINERY, Color.WHITE, Vector3(-0.236, 0, -0.265))
 
 
 func _add_signpost(spot: Vector2) -> void:

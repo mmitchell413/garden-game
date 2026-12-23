@@ -46,6 +46,8 @@ func _run_player() -> void:
 		Session.clock.hour = 15.0
 		Session.garden.market.coins = 1000
 		Session.garden.market.put_in_basket(Species.find("radish"), 10, 1.0)
+		Session.garden.market.put_in_basket(Species.find("calendula"), 2, 1.0)
+		Session.garden.market.put_in_basket(Species.find("marigold"), 1, 1.0)
 	else:
 		await _join(profile)
 	_world.enter()
@@ -197,6 +199,11 @@ func _go_to_market(own: Gnome) -> void:
 	await _seconds(0.7)
 	_check(Session.garden.market.count_of("radish") == 6, "and nobody sells from across the garden")
 	_check(Session.garden.market.coins > before, "the coins go in the shared purse")
+	if _slot == 2:
+		Session.trade("recipe", "posy")
+	_check(await _wait_for(func() -> bool: return Session.garden.market.picnic.has("posy"), 4.0),
+		"a guest can make a picnic for everyone")
+	_check(Session.garden.market.count_of("calendula") == 0, "one posy used two calendulas")
 
 
 ## Everyone goes to another garden and home again. One guest asks, and all have to agree.
@@ -223,6 +230,7 @@ func _go_travelling(own: Gnome) -> void:
 		Session.answer_trip(true)
 	_check(await _wait_for(func() -> bool: return Place.here.id == "seaside", 8.0), "then everyone travels together")
 	_check(Session.garden.plants.size() == 3 and Session.clock.day == 1, "to a garden with a date of its own")
+	_check(Session.garden.market.picnic.has("posy"), "the picnic follows friends through the Mole Road")
 	_check(Session.visits.get("hollow", {}).get("plants") == plants, "while the first one waits")
 	_check(await _wait_for(func() -> bool: return Vector2(own.position.x, own.position.z).distance_to(Place.here.map().tunnel_stand) < 3.0, 4.0), "everyone steps out of the round door")
 	await _seconds(0.7)

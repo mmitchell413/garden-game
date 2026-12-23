@@ -27,12 +27,26 @@ Release builds capture by default unless you pass `--free-mouse` after `--`.
 | R | Next seed packet, with the trowel in hand |
 | B | Build: beds, paths, water, supports and covers |
 | J | Journal of all hundred plants, and your seed box |
+| P | Camera. Left click to take a photo, Q to zoom, J for the album |
 | C | Calendar and three-day forecast |
 | E | Check the mailbox, go to bed at the cottage door, talk at the market, or take the Mole Road at the round door |
 | Y and N | Agree to a trip a friend suggests, or not yet |
 | G | Wave |
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Take a break: settings, friends and all keys |
+
+Press **P** or D-pad left to compose a photograph. Use the tool button to take
+the picture and LT or **Q** to zoom. Open the album with
+**J** or D-pad right. The viewfinder shows a name when an animal is close enough
+and near the center. Keep a picture of each season and each of seven animals to
+fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame at
+cottage** to put a favorite on an easel by the door. Your 24 photos stay on this
+device across gardens and co-op games. A full album waits for you to make room.
+
+Visit **Bramble** and choose **Picnic recipes** to combine spare produce. Each batch
+sells for 25% above the current crop prices, rounded up. Ingredients promised to
+neighbors stay in your basket. The first batch of each recipe adds a dish or bouquet to the
+stump table on the market green in all your gardens.
 
 Plant, water, prune or harvest to meet **Clover**, a bluebird who follows the last
 gardener to tend a bed. Each day you garden together counts once for the whole
@@ -62,7 +76,7 @@ an Xbox controller.
 | X | Talk, sleep or travel. Move a piece while building |
 | Y | Next seed packet. Turn a piece while building. Say yes to a trip |
 | B | Close a page. Hold to take a piece back. Say no to a trip |
-| D-pad | Up to build, right for the journal, down to let an hour pass. Left and right change group while building |
+| D-pad | Left for the camera, up to build, right for the journal, down to let an hour pass. Left and right change group while building |
 | View and Menu | Calendar, and taking a break |
 
 Dig a patch, rake it with the hoe, plant with the trowel, water it, and sleep. The day ends

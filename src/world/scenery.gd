@@ -28,6 +28,8 @@ const CAPS := [
 
 var perches: Array[Vector3] = []
 var _snail_spot := Vector3.ZERO
+var _easel: StaticBody3D
+var _print: Sprite3D
 var _mail_flag: Node3D
 var _letter: Node3D
 var _festival := Node3D.new()
@@ -111,6 +113,29 @@ func _refresh_festival() -> void:
 		GardenKit.part(display, PieceModel.PRIZE_MODELS[prize], GardenKit.Finish.JOINERY, Color.WHITE)
 		GardenKit.part(display, preload("res://assets/models/structures/festival_flag.glb"),
 			GardenKit.Finish.JOINERY, Color.WHITE, Vector3(0.34, 0, -0.15))
+
+
+func frame_photo(image: Texture2D) -> void:
+	if not image:
+		if _easel:
+			_easel.queue_free()
+			_easel = null
+		return
+	if not _easel:
+		_easel = StaticBody3D.new()
+		add_child(_easel)
+		var outward := Vector2(sin(_map.cottage_turn), cos(_map.cottage_turn))
+		_easel.position = _map.on_ground(_map.door + outward * 1.62 - outward.orthogonal() * 2.58)
+		_easel.rotation.y = _map.cottage_turn + 0.26
+		Props.add_box(_easel, Vector3(1.23, 1.36, 0.32), Vector3(0, 0.68, -0.04))
+		GardenKit.part(_easel, preload("res://assets/models/structures/photo_easel.glb"), GardenKit.Finish.JOINERY, Color.WHITE)
+		_print = Sprite3D.new()
+		_print.position = Vector3(0, 0.927, 0.079)
+		_print.double_sided = false
+		_print.transparent = false
+		_easel.add_child(_print)
+	_print.pixel_size = 0.99 / image.get_width()
+	_print.texture = image
 
 
 func _add_mailbox() -> void:

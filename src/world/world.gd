@@ -9,6 +9,7 @@ const SPAWN_SPREAD := 1.3
 const BACKDROP_HOUR := 9.2
 const MARKET_EARSHOT := 3.0
 
+var _favorite: Texture2D
 var _map: MapData
 ## Everything that belongs to one garden's land. It is built anew after a journey.
 var _land: Node3D
@@ -75,6 +76,7 @@ func _match_place() -> void:
 	_meadow.build(_map, ground.ground_material)
 	foliage.build(_map)
 	_scenery.build(_map, ground.pond_material)
+	_scenery.frame_photo(_favorite)
 	_robin.perches = _scenery.perches
 	_sky.water_surfaces.assign([ground.pond_material])
 	_backdrop.build(_map, ground.ground_material)
@@ -128,6 +130,45 @@ func leave() -> void:
 	_built.refresh()
 	_weather.snap()
 	_backdrop_camera.make_current()
+
+
+func frame_photo(image: Texture2D) -> void:
+	_favorite = image
+	_scenery.frame_photo(image)
+
+
+## Candidates are sampled from the actual visible animals, including the flying visitors.
+func portrait_subject(camera: Camera3D, crop: Rect2) -> String:
+	var visitors := _scenery._visitors
+	var candidates := {
+		_clover: ["Clover", 0.31, 0.64], _robin: ["Robin", 0.32, 0.57],
+		visitors._snail: ["Snail", 0.08, 0.17], visitors._frog: ["Frog", 0.09, 0.2],
+		visitors._ladybug: ["Ladybug", 0.045, 0.1],
+	}
+	for i in visitors._fliers.size():
+		candidates[visitors._fliers[i]] = ["Bee" if i % 2 == 0 else "Butterfly", 0.0, 0.15]
+	var best := ""
+	var nearest := INF
+	for body: Node3D in candidates:
+		if not body.is_visible_in_tree():
+			continue
+		var info: Array = candidates[body]
+		var center := body.global_position + Vector3.UP * float(info[1])
+		if not camera.is_position_in_frustum(center):
+			continue
+		var point := camera.unproject_position(center)
+		var offset := (point - crop.get_center()) / crop.size
+		var height := point.distance_to(camera.unproject_position(center + camera.global_basis.y * float(info[2])))
+		if offset.abs().x > 0.32 or offset.abs().y > 0.32 or height < crop.size.y * 0.07 or height > crop.size.y * 1.1:
+			continue
+		var ray := PhysicsRayQueryParameters3D.create(camera.global_position, center, Gnome.WORLD_LAYER)
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if not hit.is_empty() and hit.position.distance_to(center) > 0.055:
+			continue
+		if offset.length() < nearest:
+			best = info[0]
+			nearest = offset.length()
+	return best
 
 
 func own_gnome() -> Gnome:

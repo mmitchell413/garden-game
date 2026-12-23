@@ -32,6 +32,7 @@ var _give := CozyTheme.button("", _on_give)
 var _levels: Dictionary[String, int] = {}
 var _upgraded_at := -PAUSE_AFTER_UPGRADE_MS
 var _shelf := Shelf.NOW
+var _recipes := false
 var _shelves := HBoxContainer.new()
 var _rows := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
@@ -119,6 +120,7 @@ func open(neighbor_id: String) -> void:
 		say("The host is minding the purse today, so just come and chat.")
 	_levels = market.levels.duplicate()
 	_shelf = Shelf.NOW
+	_recipes = false
 	visible = true
 	CozyTheme.reveal(self)
 	Session.is_talking = true
@@ -152,10 +154,14 @@ func refresh() -> void:
 		_rows.remove_child(old)
 		old.queue_free()
 	_all.visible = false
-	_shelves.visible = neighbor.trade == Neighbor.Trade.SEEDS
+	_shelves.visible = neighbor.trade in [Neighbor.Trade.SEEDS, Neighbor.Trade.CROPS]
 	match neighbor.trade:
 		Neighbor.Trade.CROPS:
-			_list_crops(market)
+			_market_tabs(market)
+			if _recipes:
+				_list_recipes(market)
+			else:
+				_list_crops(market)
 		Neighbor.Trade.SEEDS:
 			_list_seeds(market)
 		_:
@@ -221,6 +227,34 @@ func _show_wish(market: Market) -> void:
 
 func _on_give() -> void:
 	Session.trade("give", neighbor.id)
+
+
+func _market_tabs(market: Market) -> void:
+	_clear_tabs()
+	for recipes in [false, true]:
+		var label := "Picnic recipes   %d / %d" % [market.picnic.size(), Market.RECIPES.size()] if recipes else "Sell crops"
+		var tab := CozyTheme.tab(label, func() -> void:
+			_recipes = recipes
+			refresh()
+			_scroll.scroll_vertical = 0)
+		tab.button_pressed = recipes == _recipes
+		tab.set_meta("deal", "recipes" if recipes else "crops")
+		_shelves.add_child(tab)
+
+
+func _list_recipes(market: Market) -> void:
+	_rows.add_child(CozyTheme.note("Earn 25% extra. We set aside what neighbors asked for. Each new recipe adds to the market picnic."))
+	for id: String in Market.RECIPES:
+		var recipe: Dictionary = Market.RECIPES[id]
+		var parts: Array[String] = []
+		for crop: String in recipe.needs:
+			parts.append("%s %d/%d" % [Species.find(crop).title.capitalize(), market.spare(crop), recipe.needs[crop]])
+		var title: String = recipe.title
+		if market.picnic.has(id):
+			title += "   ·   On the table"
+		var row := _add_row(ToolIcons.plant(Species.find(recipe.needs.keys()[0]), 42), title, "    ".join(parts))
+		var price := market.recipe_price(id)
+		_add_deal(row, "Make & sell for %d" % price if price else "Need crops", "recipe", id, 1, price > 0)
 
 
 func _list_crops(market: Market) -> void:
@@ -289,10 +323,14 @@ static func _shelf_of(species: Species, day: int) -> Shelf:
 
 
 ## Buttons to look through the seed seller's many packets.
-func _add_shelves() -> void:
+func _clear_tabs() -> void:
 	for old in _shelves.get_children():
 		_shelves.remove_child(old)
 		old.queue_free()
+
+
+func _add_shelves() -> void:
+	_clear_tabs()
 	for i in SHELVES.size():
 		var button := CozyTheme.tab(SHELVES[i], func() -> void:
 			_shelf = i as Shelf
@@ -353,7 +391,8 @@ func _add_deal(row: HBoxContainer, text: String, deal: String, what: String, cou
 		if deal != "upgrade" or Time.get_ticks_msec() - _upgraded_at > PAUSE_AFTER_UPGRADE_MS:
 			Session.trade(deal, what, count))
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	CozyTheme.price(button)
+	if deal != "recipe" or can_afford:
+		CozyTheme.price(button)
 	button.disabled = not can_afford or not Session.may_trade(Session.own_id())
 	button.set_meta("deal", "%s %s %s" % [deal, what, "one" if count == 1 else ("level %d" % count if deal == "upgrade" else "all")])
 	row.add_child(button)

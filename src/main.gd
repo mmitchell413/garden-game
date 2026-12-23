@@ -10,6 +10,7 @@ extends Node
 var _port := Session.DEFAULT_PORT
 var _menu := MainMenu.new()
 var _hud := Hud.new()
+var _photos := preload("res://src/ui/photo_mode.gd").new()
 var _pause := PauseMenu.new()
 
 
@@ -17,6 +18,8 @@ func _ready() -> void:
 	_read_options()
 	Settings.changed.connect(_match_settings)
 	_match_settings()
+	_screen.add_child(_photos)
+	_photos.setup(world, _hud)
 	_screen.add_child(_hud)
 	_screen.add_child(_pause)
 	_screen.add_child(_menu)
@@ -61,7 +64,12 @@ func _match_settings() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not Session.is_active() or _pause.visible:
 		return
-	if event.is_action_pressed("calendar") or ((event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")) and _hud.is_calendar_open()):
+	if _photos.visible:
+		_photos.handle(event)
+		return
+	if event.is_action_pressed("camera") and not _hud.is_building() and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_photos.start()
+	elif event.is_action_pressed("calendar") or ((event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")) and _hud.is_calendar_open()):
 		_hud.toggle_calendar()
 	elif event.is_action_pressed("journal"):
 		_hud.open_journal()
@@ -83,6 +91,7 @@ func _notification(what: int) -> void:
 	# Release the mouse when the player switches to another window.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
 		if Session.is_active() and not _pause.visible and DisplayServer.get_name() != "headless":
+			_photos.close()
 			_pause.open()
 
 
@@ -171,6 +180,7 @@ func _enter_garden() -> void:
 
 
 func _return_to_menu(message := "") -> void:
+	_photos.close()
 	_hud.close_cards()
 	Session.leave()
 	world.leave()

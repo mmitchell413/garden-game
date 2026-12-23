@@ -38,6 +38,8 @@ func _ready() -> void:
 	_test_visitors()
 	_test_woodland_visitors()
 	_test_pollination()
+	_test_photos()
+	_test_picnic()
 	_test_companion()
 	_test_festivals()
 	_test_mail()
@@ -792,6 +794,67 @@ func _test_pollination() -> void:
 	saved.use(crop.harvest_tool, BED, crop.id)
 	_equal(saved.market.count_of(crop.id), crop.amount + 1, "the bonus reaches the basket once")
 	_equal(saved.yield_of(id), crop.amount, "regrowth needs another visit")
+
+
+func _test_photos() -> void:
+	var album := preload("res://src/garden/photo_album.gd").new()
+	album.path = "user://test-garden-photos.dat"
+	var image := Image.create_empty(72, 48, false, Image.FORMAT_RGB8)
+	image.fill(Color.CORAL)
+	_check(album.keep(image, 1, "hollow", "Clover"), "save a spring portrait")
+	_check(album.frame(0), "choose a cottage print")
+	_check(album.keep(image, 30, "seaside", ""), "save a summer landscape")
+	album.read()
+	_equal(album.pictures.size(), 2, "both photographs reload")
+	_equal(album.lost_stamps(1), ["Spring", "Clover"], "removing a unique shot warns about both stamps")
+	_equal(album.favorite, 1, "adding a photo preserves the framed picture")
+	_equal(album.pictures[1].animal, "Clover", "the portrait retains its subject")
+	_equal(album.pictures[0].place, "seaside", "the landscape retains its garden")
+	_check(not album.keep(image, 1, "hollow", "unknown"), "unknown subjects are rejected")
+	_check(not album.remove(-1) and not album.frame(2), "invalid indexes are rejected")
+	_check(album.remove(0) and album.favorite == 0, "deleting a newer print preserves the favorite")
+	_check(album.remove(0) and album.favorite == -1, "deleting a favorite clears the frame")
+	for i in album.LIMIT:
+		_check(album.keep(image, i + 1, "hollow", ""), "add a photograph to the album")
+	_check(not album.keep(image, 30, "hollow", ""), "a full album never discards a photo")
+	album.read()
+	_equal(album.pictures.back().day, 1, "the oldest photo is still there")
+	DirAccess.remove_absolute(album.path)
+
+
+func _test_picnic() -> void:
+	var garden := Garden.new()
+	var market := garden.market
+	var guest := Garden.new()
+	_equal(Market.dealer("recipe", "salad"), "bramble", "recipes are sold at the crop stall")
+	_check(garden.trade("recipe", "unknown", 1).is_empty(), "unknown recipes are refused")
+	market.put_in_basket(Species.find("radish"), 2, 0.8)
+	market.put_in_basket(Species.find("lettuce"), 1, 0.7)
+	market.requests["pip"] = {"species": "radish", "count": 1}
+	var before := market.to_dictionary()
+	_check(garden.trade("recipe", "salad", 1).is_empty(), "promised radishes are reserved")
+	_equal(market.to_dictionary(), before, "a missing ingredient spends nothing")
+	market.requests.clear()
+	_check(garden.trade("recipe", "salad", -1).is_empty(), "invalid batches are refused")
+	for id: String in Market.RECIPES:
+		var needs: Dictionary = Market.RECIPES[id].needs
+		var plain := 0
+		for crop: String in needs:
+			if id != "salad":
+				market.put_in_basket(Species.find(crop), needs[crop], 0.8)
+			plain += market.quote(crop, needs[crop])
+		var price := market.recipe_price(id)
+		_equal(price, ceili(plain * 1.25), "fresh ingredients earn the advertised bonus")
+		var purse := market.coins
+		guest.apply_patch(garden.trade("recipe", id, 1))
+		_equal(guest.market.coins, purse + price, "the whole group sees the recipe sale")
+		_check(guest.market.picnic.has(id), "each new dish appears at the table")
+		_check(garden.trade("recipe", id, 1).is_empty(), "a sold batch cannot be spent twice")
+		_check(market.stores.is_empty(), "a recipe consumes exactly one batch")
+	var saved := market.to_dictionary()
+	_equal(Market.from_dictionary(saved).picnic, market.picnic, "the picnic survives a save")
+	saved.erase("picnic")
+	_check(Market.from_dictionary(saved).picnic.is_empty(), "older gardens start with an empty picnic")
 
 
 func _test_companion() -> void:

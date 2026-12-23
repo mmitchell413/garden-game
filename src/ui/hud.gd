@@ -8,7 +8,7 @@ signal card_closed
 
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 9.0
-const HINTS := "{right_tool}  choose tool     {build}  build     {calendar}  calendar     {journal}  journal     {pause}  all keys"
+const HINTS := "{right_tool}  choose tool     {build}  build     {calendar}  calendar     {journal}  journal     {camera}  camera     {pause}  all keys"
 ## Names of buttons are longer, so fewer fit.
 const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {pause}  all buttons"
 ## How long the eyes stay closed and open again on a new day.

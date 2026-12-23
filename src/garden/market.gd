@@ -14,6 +14,15 @@ const VISITOR_NAMES := {
 }
 var visits: Dictionary[String, bool] = {}
 
+## Each recipe uses only surplus produce. First batches fill the picnic table.
+const RECIPES := {
+	"salad": {"title": "Garden crunch", "needs": {"radish": 2, "lettuce": 1}},
+	"posy": {"title": "Sunshine posy", "needs": {"calendula": 2, "marigold": 1}},
+	"jam": {"title": "Strawberry jam", "needs": {"strawberry": 3, "mint": 1}},
+	"soup": {"title": "Harvest soup", "needs": {"pumpkin": 1, "carrot": 2}},
+}
+var picnic: Dictionary[String, bool] = {}
+
 const START_COINS := 80
 const START_SEEDS := {"radish": 12, "lettuce": 6}
 ## Gardens from before there were coins begin with a little of everything.
@@ -187,6 +196,8 @@ func forecast_days() -> int:
 ## For an upgrade, "count" is the level wanted, so that pressing twice never buys the next one too.
 func trade(deal: String, what: String, count: int) -> String:
 	match deal:
+		"recipe":
+			return _make_recipe(what) if count == 1 else ""
 		"sell":
 			return _sell(what, count)
 		"sell_spare":
@@ -207,7 +218,7 @@ func trade(deal: String, what: String, count: int) -> String:
 ## The neighbor who handles a deal.
 static func dealer(deal: String, what: String) -> String:
 	match deal:
-		"sell", "sell_spare":
+		"sell", "sell_spare", "recipe":
 			return Neighbor.with_trade(Neighbor.Trade.CROPS).id
 		"seeds", "compost":
 			return Neighbor.with_trade(Neighbor.Trade.SEEDS).id
@@ -216,6 +227,33 @@ static func dealer(deal: String, what: String) -> String:
 		"give":
 			return what
 	return ""
+
+
+## Value a batch at today's basket prices with a quarter extra for the work.
+func recipe_price(id: String) -> int:
+	if not RECIPES.has(id):
+		return 0
+	var needs: Dictionary = RECIPES[id].needs
+	var total := 0
+	for crop: String in needs:
+		if spare(crop) < needs[crop]:
+			return 0
+		total += quote(crop, needs[crop])
+	return total + ceili(total * 0.25)
+
+
+func _make_recipe(id: String) -> String:
+	var paid := recipe_price(id)
+	if paid == 0:
+		return ""
+	var needs: Dictionary = RECIPES[id].needs
+	for crop: String in needs:
+		glut[crop] = _run_down(crop, needs[crop])[1]
+		_take_from_basket(crop, needs[crop])
+	_earn(paid)
+	var first := not picnic.has(id)
+	picnic[id] = true
+	return "%s sold for %d coins.%s" % [RECIPES[id].title, paid, " Take a look at the picnic table!" if first else ""]
 
 
 func _sell(species_id: String, count: int) -> String:
@@ -445,7 +483,7 @@ func to_dictionary() -> Dictionary:
 		"harvested": harvested.duplicate(), "glut": glut.duplicate(), "levels": levels.duplicate(),
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
-		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes,
+		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "picnic": picnic.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today,
 	}
 
@@ -513,6 +551,10 @@ static func from_dictionary(raw: Dictionary) -> Market:
 	if raw.get("clover_days") is int:
 		market.clover_days = maxi(0, raw.clover_days)
 		market.tended_today = raw.get("tended_today") is bool and raw.tended_today
+	if raw.get("picnic") is Dictionary:
+		for id: String in RECIPES:
+			if raw.picnic.get(id) is bool and raw.picnic[id]:
+				market.picnic[id] = true
 	market.post.restore(raw.get("post"))
 	market.nights = maxi(raw["nights"], 0) if raw.get("nights") is int else 0
 	return market

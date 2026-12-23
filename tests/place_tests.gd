@@ -418,6 +418,7 @@ func _test_walking(place: Place) -> void:
 	gnome.set_physics_process(false)
 	var map := place.map()
 	_check_seasonal_art(world)
+	world.frame_photo(ImageTexture.create_from_image(Image.create_empty(96, 64, false, Image.FORMAT_RGB8)))
 	Session.garden.current_day = 5
 	Session.clock.day = 5
 	Session.garden_replaced.emit()
