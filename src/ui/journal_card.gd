@@ -268,6 +268,13 @@ func _show_visitors(move_focus: bool) -> void:
 		detail.show()
 	_grid.columns = 1
 	_scroll.custom_minimum_size.x = 400
+	var companion := CozyTheme.button("Clover\nGarden companion", _show_visitor.bind("clover"))
+	companion.custom_minimum_size = Vector2(378, 76)
+	companion.icon = ToolIcons.visitor("clover", 54)
+	companion.focus_entered.connect(_show_visitor.bind("clover"))
+	_grid.add_child(companion)
+	if move_focus and _habitat == "clover":
+		companion.grab_focus()
 	for habitat: String in Market.VISITOR_GIFTS:
 		var guest: String = Market.VISITOR_NAMES[habitat]
 		var status := "Visited" if visits.has(habitat) else "How to invite"
@@ -281,12 +288,35 @@ func _show_visitors(move_focus: bool) -> void:
 	_show_visitor(_habitat)
 
 
+func _show_clover() -> void:
+	var market := Session.garden.market
+	_name.text = "Clover"
+	_kind.text = "Bluebird   ·   " + Market.BOND_NAMES[market.bond()]
+	_facts.text = "Plant, water, prune or pick something to meet Clover." if market.clover_days == 0 else "Clover follows the last gardener to tend a bed."
+	_facts.text += " She finds seeds every third gardening day. Best friends get an extra seed."
+	var days := market.clover_days
+	var next := 3 - days % 3
+	_record.text = "%d %s together. Next find in %d gardening %s." % [
+		days, "day" if days == 1 else "days", next, "day" if next == 1 else "days"]
+	_model.mesh = null
+	_model.rotation.y = -0.48
+	_visitor_model = preload("res://src/world/clover.gd").new()
+	_model.add_child(_visitor_model)
+	_visitor_model.position.y = -0.32
+	_camera.position = Vector3(0, 0.29, 1.05)
+	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
 func _show_visitor(habitat: String) -> void:
 	if _visitor_model and habitat == _habitat:
 		return
 	if _visitor_model:
 		_visitor_model.queue_free()
 	_habitat = habitat
+	if habitat == "clover":
+		_show_clover()
+		return
 	var bee := habitat == "bee_hotel"
 	var seen := Session.garden.market.visits.has(habitat)
 	_name.text = Market.VISITOR_NAMES[habitat]

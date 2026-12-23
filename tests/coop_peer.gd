@@ -129,6 +129,8 @@ func _garden_together(own: Gnome) -> void:
 	_check(await _wait_for(func() -> bool: return Session.garden.plants.size() == Session.MAX_PLAYERS, 5.0),
 		"everyone's radish is planted, saw %d" % Session.garden.plants.size())
 	await _seconds(0.25)
+	_check(Session.garden.market.clover_days == 1, "four gardeners share one day with Clover")
+	_check(_world._clover.visible, "Clover joins the gardening group")
 	# Everyone builds a small bed at the same time, and all of them see all four.
 	Session.build("raised_bed", Vector2i(_slot * 4, 8), Vector2i(_slot * 4 + 1, 9))
 	_check(await _wait_for(func() -> bool: return Session.garden.layout.beds().size() == 5, 5.0),

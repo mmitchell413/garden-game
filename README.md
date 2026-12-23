@@ -34,6 +34,11 @@ Release builds capture by default unless you pass `--free-mouse` after `--`.
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Take a break: settings, friends and all keys |
 
+Plant, water, prune or harvest to meet **Clover**, a bluebird who follows the last
+gardener to tend a bed. Each day you garden together counts once for the whole
+group. She finds seeds every third gardening day and brings an extra seed once
+you become best friends. Check Wildlife in the journal to see your progress.
+
 Look for the red flag beside the cottage after your first night. Face the mailbox and
 press **E** to read a letter. Each morning brings another one. The last seven stay
 in the mailbox, and gifts wait until someone collects them for the whole group.

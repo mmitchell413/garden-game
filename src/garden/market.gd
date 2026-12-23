@@ -80,6 +80,11 @@ var gardens: Dictionary[String, bool] = {Place.HOME: true}
 var nights := 0
 ## One bit per season, shared between gardens.
 var prizes := 0
+## A single bluebird travels with the whole garden party.
+var clover_days := 0
+var tended_today := false
+const CLOVER_FINDS := ["pansy", "dill", "sunflower", "zinnia", "calendula"]
+const BOND_NAMES := ["Waiting to meet you", "Curious", "Familiar", "Trusting", "Devoted", "Best friends"]
 var post := preload("res://src/garden/garden_post.gd").new()
 
 
@@ -285,6 +290,27 @@ func _give(neighbor_id: String) -> String:
 	return words
 
 
+func bond() -> int:
+	return mini(clover_days, BOND_NAMES.size() - 1)
+
+
+func tend_with_clover() -> String:
+	if tended_today:
+		return ""
+	tended_today = true
+	clover_days += 1
+	if clover_days % 3 == 0:
+		var id: String = CLOVER_FINDS[(floori(clover_days / 3.0) - 1) % CLOVER_FINDS.size()]
+		var count := 3 if bond() == BOND_NAMES.size() - 1 else 2
+		seeds[id] = seeds.get(id, 0) + count
+		return "Clover found %s for your seed box!" % Species.find(id).starts_text(count)
+	if clover_days == 1:
+		return "A bluebird has joined you! Meet Clover in the wildlife journal."
+	if clover_days == BOND_NAMES.size() - 1:
+		return "Clover is your best friend! She brings an extra seed on her treasure hunts."
+	return "Clover settles a little closer." if clover_days < BOND_NAMES.size() else ""
+
+
 func has_plan(id: String) -> bool:
 	var season := GardenCalendar.PRIZES.find(id)
 	return season < 0 or (prizes & (1 << season)) != 0
@@ -420,6 +446,7 @@ func to_dictionary() -> Dictionary:
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
 		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes,
+		"clover_days": clover_days, "tended_today": tended_today,
 	}
 
 
@@ -483,6 +510,9 @@ static func from_dictionary(raw: Dictionary) -> Market:
 	market.gardens[Place.HOME] = true
 	if raw.get("prizes") is int:
 		market.prizes = clampi(raw.prizes, 0, (1 << GardenCalendar.SEASONS_PER_YEAR) - 1)
+	if raw.get("clover_days") is int:
+		market.clover_days = maxi(0, raw.clover_days)
+		market.tended_today = raw.get("tended_today") is bool and raw.tended_today
 	market.post.restore(raw.get("post"))
 	market.nights = maxi(raw["nights"], 0) if raw.get("nights") is int else 0
 	return market

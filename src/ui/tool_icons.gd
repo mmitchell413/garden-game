@@ -65,6 +65,16 @@ static func building(group: String, size := 44) -> Texture2D:
 
 ## The flower is a gift, so the invitation cards show the guests themselves.
 static func visitor(habitat: String, size := 44) -> Texture2D:
+	if habitat == "clover":
+		return _draw("""
+			<path fill="#c84b30" d="M7 22Q15 20 24 22L27 31L21 28Q9 30 7 22"/>
+			<path fill="#59aac3" d="M13 6Q12 2 15 1L17 5L21 2L20 7"/>
+			<ellipse cx="16" cy="15" rx="13" ry="11" fill="#4487b2"/>
+			<path d="M4 16Q5 11 10 13Q16 16 22 13Q27 11 28 16C28 29 4 29 4 16" fill="#ffeac0"/>
+			<g fill="#37273a"><circle cx="10" cy="17" r="2.5"/><circle cx="22" cy="17" r="2.5"/></g>
+			<path d="M12 20Q16 14 20 20L16 23Z" fill="#ef992a"/>
+			<path d="M4 5L11 11M4 11L11 5M3 8H12" stroke="#fff5d8" stroke-width="2.3"/>
+			<circle cx="7.5" cy="8" r="1.8" fill="#ffbb36"/>""", size)
 	if habitat == "birdhouse":
 		return CozyTheme.art(CozyTheme.Art.ROBIN, size)
 	if habitat == "pond":

@@ -368,6 +368,9 @@ func _on_card_closed() -> void:
 
 ## A small tune for a plant never picked before, and for the first pick of the day.
 func _celebrate(patch: Dictionary) -> void:
+	if patch.get("clover", "") != "":
+		Sounds.play("cue_discover", -6.0)
+		_show_toast(patch.clover)
 	if patch.has("festival_stops"):
 		Sounds.play("cue_discover", -4.0)
 		if patch.has("repeat_festival"):

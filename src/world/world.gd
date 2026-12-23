@@ -20,6 +20,8 @@ var _beds := GardenView.new()
 var _built := BuildView.new()
 var _sky := SkyRig.new()
 var _weather := WeatherView.new()
+var _clover := preload("res://src/world/clover.gd").new()
+var _gardener := Session.HOST_ID
 var _robin := Robin.new()
 var _soundscape := Soundscape.new()
 var _backdrop_camera := Camera3D.new()
@@ -29,8 +31,9 @@ var _backdrop_time := 0.0
 
 
 func _ready() -> void:
-	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _backdrop_camera]:
+	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _clover, _backdrop_camera]:
 		add_child(piece)
+	_clover.rest()
 	add_child(_soundscape)
 	_beds.build()
 	_built.build()
@@ -117,6 +120,8 @@ func enter() -> void:
 
 
 func leave() -> void:
+	_clover.rest()
+	_gardener = Session.HOST_ID
 	for id: int in _gnomes.keys():
 		_remove_gnome(id)
 	_beds.refresh()
@@ -131,6 +136,16 @@ func own_gnome() -> Gnome:
 
 func gnome(id: int) -> Gnome:
 	return _gnomes.get(id)
+
+
+func _physics_process(delta: float) -> void:
+	if not Session.is_active() or Session.garden.market.clover_days == 0:
+		_clover.rest()
+		return
+	if not _gnomes.has(_gardener):
+		_gardener = Session.HOST_ID
+	if _gnomes.has(_gardener):
+		_clover.follow(_gnomes[_gardener], _map, Session.garden.market.bond(), delta)
 
 
 func _process(delta: float) -> void:
@@ -225,7 +240,10 @@ func _on_wave_received(id: int) -> void:
 		_gnomes[id].wave()
 
 
-func _on_tool_used(id: int, _tool: Garden.Tool, _slot: Vector2i) -> void:
+func _on_tool_used(id: int, tool: Garden.Tool, _slot: Vector2i) -> void:
+	if tool in [Garden.Tool.TROWEL, Garden.Tool.CAN, Garden.Tool.SHEARS, Garden.Tool.BASKET]:
+		_gardener = id
+		_clover.greet()
 	if _gnomes.has(id) and not _gnomes[id].is_own:
 		_gnomes[id].swing_tool()
 

@@ -556,8 +556,13 @@ func _apply_tool(id: int, tool: Garden.Tool, slot: Vector2i, seed_id: String) ->
 	var patch := garden.use(tool, slot, seed_id, id)
 	if patch.is_empty():
 		return
+	if tool in [Garden.Tool.CAN, Garden.Tool.TROWEL, Garden.Tool.SHEARS, Garden.Tool.BASKET] and not garden.market.tended_today:
+		patch["clover"] = garden.market.tend_with_clover()
+		patch["market"] = garden.market.to_dictionary()
 	var say: String = patch.get("say", "")
 	patch.erase("say")
+	if say != "" and patch.get("clover", "") != "":
+		say += "\n" + patch.clover
 	garden_changed.emit(patch)
 	tool_used.emit(id, tool, slot)
 	for guest in _guest_ids():

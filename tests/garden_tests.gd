@@ -38,6 +38,7 @@ func _ready() -> void:
 	_test_visitors()
 	_test_woodland_visitors()
 	_test_pollination()
+	_test_companion()
 	_test_festivals()
 	_test_mail()
 	_test_saved_seeds()
@@ -791,6 +792,35 @@ func _test_pollination() -> void:
 	saved.use(crop.harvest_tool, BED, crop.id)
 	_equal(saved.market.count_of(crop.id), crop.amount + 1, "the bonus reaches the basket once")
 	_equal(saved.yield_of(id), crop.amount, "regrowth needs another visit")
+
+
+func _test_companion() -> void:
+	Session.start_solo({})
+	var market := Session.garden.market
+	Session.use_tool(Garden.Tool.TROWEL, BED, "radish")
+	_equal(market.clover_days, 0, "a failed planting does not count")
+	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.CAN]:
+		Session.use_tool(tool, BED, "radish")
+	_equal(market.clover_days, 1, "planting and watering together count once")
+	var garden := Garden.from_dictionary(Session.garden.to_dictionary())
+	Session.leave()
+	market = garden.market
+	_equal(market.tend_with_clover(), "", "reloading cannot earn a second day")
+	var weather := Weather.new(31)
+	garden.pass_night(weather.on(1), weather.on(2))
+	garden.pass_night(weather.on(2), weather.on(3))
+	_equal(market.bond(), 1, "skipping a day does not cost friendship")
+	for day in range(3, 8):
+		market.tend_with_clover()
+		_equal(market.tend_with_clover(), "", "only one find per gardening day")
+		garden.pass_night(weather.on(day), weather.on(day + 1))
+	_equal(market.seeds.get("pansy"), 2, "the third gardening day brings two seeds")
+	_equal(market.seeds.get("dill"), 3, "a close friend brings an extra seed")
+	_equal(market.bond(), 5, "friendship tops out after five days together")
+	var legacy := market.to_dictionary()
+	legacy.erase("clover_days")
+	legacy.erase("tended_today")
+	_equal(Market.from_dictionary(legacy).bond(), 0, "older gardens can meet Clover")
 
 
 func _test_festivals() -> void:
