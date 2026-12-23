@@ -7,6 +7,8 @@ render_mode cull_disabled, world_vertex_coords, alpha_to_coverage;
 const int MAX_GNOMES = 4;
 // xyz is the position and w is 1 while that gnome is present.
 uniform vec4 gnomes[MAX_GNOMES];
+uniform sampler2D contacts : hint_default_black, filter_linear, repeat_disable;
+uniform float ground_size = 128.0;
 uniform float sway = 0.22;
 uniform float push_radius = 1.0;
 uniform float fade_distance = 46.0;
@@ -70,6 +72,8 @@ void vertex() {
 	if (UV.x > 1.5) {
 		blade_color *= vec3(0.62, 0.87, 0.95);
 	}
+	vec2 shade = textureLod(contacts, root / ground_size + 0.5, 0.0).rg;
+	blade_color *= dapple(root, shade.g, TIME) * mix(vec3(1.0), vec3(0.81, 0.74, 0.87), shade.r);
 	blade_color *= 1.0 - wet_ground * 0.12;
 	blade_color = mix(blade_color, FROST, frost_cover * UV.y * 0.65);
 	blade_color = mix(blade_color, SNOW, snow_on(1.0, INSTANCE_CUSTOM.g * 0.5) * (0.45 + 0.55 * UV.y));

@@ -87,6 +87,7 @@ func _place(scene: PackedScene, pose: Transform3D, tint: Color, habit := EVERGRE
 func _trunk(scene: PackedScene, at: Vector3, height: float, turn := 0.0) -> MeshInstance3D:
 	var wood := GardenKit.part(self, scene, GardenKit.Finish.BARK, Color.WHITE, at)
 	wood.rotation.y = turn
+	wood.set_instance_shader_parameter("flutter", 3.0)
 	wood.scale = Vector3.ONE * height
 	return wood
 

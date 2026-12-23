@@ -36,7 +36,7 @@ void vertex() {
 	leaf_color = mix(COLOR.rgb, BLOSSOM * (0.76 + 0.3 * UV.x), blossom * INSTANCE_CUSTOM.b);
 	leaf_color = mix(leaf_color, mix(GOLD, RUST, INSTANCE_CUSTOM.g), turned);
 	grain = fract(UV.x * 7.0);
-	float gust = wind_at(VERTEX.xz * 0.6 + VERTEX.y * 0.3, TIME);
+	float gust = wind_at(VERTEX.xz + VERTEX.y * 0.042, TIME);
 	VERTEX += vec3(0.8, 0.15, 0.55) * gust * sway * UV.y;
 }
 
@@ -118,5 +118,5 @@ void light() {
 	vec3 honey = vec3(1.0, 0.80, 0.46);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * light * (0.065 + 0.935 * lit)
-		* (1.0 + honey * rim * 0.28);
+		* (1.0 + honey * rim * 0.36);
 }

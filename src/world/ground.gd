@@ -55,7 +55,7 @@ func set_built(built: Texture2D) -> void:
 # Bake soft footprints once for stationary props, including in light detail mode.
 func _contacts(map: MapData) -> ImageTexture:
 	const SCALE := 8
-	var marks := Image.create_empty(MapData.SIZE * SCALE, MapData.SIZE * SCALE, false, Image.FORMAT_R8)
+	var marks := Image.create_empty(MapData.SIZE * SCALE, MapData.SIZE * SCALE, false, Image.FORMAT_RG8)
 	var spots := [[map.cottage, 5.2], [map.tunnel, 2.0]]
 	for key in ["barrow", "barrel", "sign"]:
 		spots.append([MapData.point_of(map.land[key]), 1.25])
@@ -63,6 +63,9 @@ func _contacts(map: MapData) -> ImageTexture:
 		for item: Array in map.land[key]:
 			var radius := 0.65 if key == "lanterns" else float(item[2]) * (0.33 if key == "trees" else 1.26)
 			spots.append([MapData.point_of(item), radius])
+			if key == "trees":
+				# Green stores the wider crown footprint for grass and ground.
+				spots.append([MapData.point_of(item), float(item[2]) * 0.78, true])
 	for spot: Array in spots:
 		var center: Vector2 = (spot[0] + Vector2.ONE * MapData.HALF) * SCALE
 		var radius: float = spot[1] * SCALE
@@ -70,8 +73,12 @@ func _contacts(map: MapData) -> ImageTexture:
 			for x in range(maxi(0, floori(center.x - radius)), mini(marks.get_width(), ceili(center.x + radius))):
 				var d := center.distance_squared_to(Vector2(x + 0.5, y + 0.5)) / (radius * radius)
 				var strength := 1.0 - smoothstep(0.05, 1.0, d)
-				if strength > marks.get_pixel(x, y).r:
-					marks.set_pixel(x, y, Color(strength, 0.0, 0.0))
+				var mark := marks.get_pixel(x, y)
+				if spot.size() == 3:
+					mark.g = maxf(mark.g, strength)
+				else:
+					mark.r = maxf(mark.r, strength)
+				marks.set_pixel(x, y, mark)
 	marks.generate_mipmaps()
 	return ImageTexture.create_from_image(marks)
 

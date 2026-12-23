@@ -131,8 +131,10 @@ func _add_stall(neighbor: Neighbor) -> void:
 	Paint.part(stall, Paint.box(Vector3(1.3, STEP, 0.7)), DARK_WOOD, Vector3(0.0, STEP / 2.0, TO_NEIGHBOR))
 	_neighbors[neighbor.id] = model
 
-	_flags[neighbor.id] = GardenKit.part(stall, PENNANT, GardenKit.Finish.WOOL, Color.WHITE,
+	var pennant := GardenKit.part(stall, PENNANT, GardenKit.Finish.WOOL, Color.WHITE,
 		Vector3(-COUNTER.x / 2.0 - 0.04, ROOF + 0.1, -0.42))
+	pennant.set_instance_shader_parameter("flutter", 2.0)
+	_flags[neighbor.id] = pennant
 
 
 func _write(parent: Node3D, text: String, at: Vector3, turn: float, size: float) -> void:

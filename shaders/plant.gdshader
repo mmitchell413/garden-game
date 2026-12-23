@@ -34,7 +34,7 @@ void vertex() {
 	VERTEX.xz += vec2(0.8, 0.6) * lean * VERTEX.y * 0.8;
 	VERTEX.y *= 1.0 - lean * 0.5;
 	float gust = wind_at(root + VERTEX.xz * 0.5, TIME);
-	float flutter = sin(TIME * 2.6 + VERTEX.y * 3.0 + root.x * 5.0) * 0.25;
+	float flutter = sin(TIME * 2.6 + VERTEX.y * 3.0 + root.x * 5.0) * 0.22 * wind_strength;
 	VERTEX.xz += vec2(0.8, 0.55) * (gust + flutter) * sway * UV.y * (1.0 - droop * 0.6);
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }

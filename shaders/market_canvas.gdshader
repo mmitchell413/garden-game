@@ -1,12 +1,14 @@
 shader_type spatial;
 render_mode cull_disabled;
-#include "noise.gdshaderinc"
+#include "wind.gdshaderinc"
 #include "season.gdshaderinc"
 
 varying vec3 local;
 
 void vertex() {
 	local = VERTEX;
+	float hem = smoothstep(-0.45, 0.86, UV.y);
+	VERTEX.z += hem * wind_at(MODEL_MATRIX[3].xz + vec2(local.x, 0.0), TIME) * 0.046;
 }
 
 void fragment() {

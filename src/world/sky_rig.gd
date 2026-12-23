@@ -122,6 +122,7 @@ func show_sky(hour: float, weather: WeatherView) -> void:
 	glow = glow.lerp(cloudy.lightened(0.3), veil * 0.6)
 	strength *= 1.0 - veil * 0.55
 
+	RenderingServer.global_shader_parameter_set("canopy_light", (1.0 - night) * (1.0 - veil))
 	var sun := sun_direction(hour)
 	var moon := moon_direction(hour)
 	var is_day := hour > SUNRISE and hour < SUNSET
@@ -137,10 +138,10 @@ func show_sky(hour: float, weather: WeatherView) -> void:
 
 	_environment.ambient_light_color = Color(from[5]).lerp(Color(to[5]), t)
 	_environment.ambient_light_energy = lerpf(from[6], to[6], t) * (1.0 + veil * 0.28) + weather.glow * 0.12
-	_environment.fog_light_color = horizon.lerp(top, 0.48)
+	_environment.fog_light_color = horizon.lerp(top, 0.34)
 
-	_environment.fog_depth_begin = lerpf(16.0, 2.0, weather.haze)
-	_environment.fog_depth_end = lerpf(82.0, 48.0, weather.haze)
+	_environment.fog_depth_begin = lerpf(12.0, 2.0, weather.haze)
+	_environment.fog_depth_end = lerpf(74.0, 48.0, weather.haze)
 	_environment.fog_density = lerpf(0.60, 0.96, weather.haze)
 	_environment.fog_sky_affect = weather.haze * 0.6
 	_sky_material.set_shader_parameter("cloud_cover", lerpf(0.2, 0.95, weather.overcast))

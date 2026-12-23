@@ -33,6 +33,9 @@ func build(map: MapData, ground: ShaderMaterial = null) -> void:
 		_roots = Image.create_empty(ROOT_SIZE, ROOT_SIZE, false, Image.FORMAT_R8)
 	_map = map
 	_grass_material.shader = GRASS_SHADER
+	if _ground:
+		_grass_material.set_shader_parameter("contacts", _ground.get_shader_parameter("contacts"))
+		_grass_material.set_shader_parameter("ground_size", float(MapData.SIZE))
 	_grass_material.set_shader_parameter("fade_distance", DRAW_DISTANCE)
 	var clover := GardenKit.mesh(CLOVER)
 	var tuft := _tuft_mesh()

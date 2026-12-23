@@ -1,11 +1,13 @@
 shader_type spatial;
 // Close-up garden kit. Brush coordinates follow the unanimated model, even
 // when the arms stretch, the head turns or the camera moves around a prop.
-#include "noise.gdshaderinc"
+#include "wind.gdshaderinc"
 #include "season.gdshaderinc"
 
 uniform vec3 tint : source_color = vec3(1.0);
 uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker", "Bark", "Masonry", "Slate", "Joinery") = 0;
+// 1 coat hem, 2 pennant, 3 high branches. Keep seams and roots fixed.
+instance uniform float flutter = 0.0;
 instance uniform float sheltered = 0.0;
 
 const int WOOL = 0;
@@ -26,6 +28,16 @@ varying vec3 axis;
 void vertex() {
 	local = VERTEX;
 	axis = NORMAL;
+	if (flutter > 0.5) {
+		float gust = wind_at(MODEL_MATRIX[3].xz, TIME);
+		if (flutter > 2.5) {
+			VERTEX.xz += vec2(0.008, 0.006) * gust * smoothstep(0.28, 0.86, local.y);
+		} else if (flutter > 1.5) {
+			VERTEX.z += smoothstep(0.05, 0.51, local.x) * (0.072 * gust + 0.026 * wind_strength * sin(TIME * 3.8 - local.x * 8.0));
+		} else {
+			VERTEX.xz += vec2(0.011, 0.007) * gust * (1.0 - smoothstep(0.26, 0.42, local.y));
+		}
+	}
 }
 
 // Stagger broad washes and finer broken strokes. Fade small marks before
@@ -146,7 +158,7 @@ void light() {
 	float diffuse = 0.65 * smoothstep(-0.54, 0.53, facing) + 0.27 * smoothstep(0.08, 1.0, facing);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	// A little bounced light retains the warm half-tones under the brim.
-	vec3 bounce = vec3(0.097, 0.10, 0.122) * (1.0 - diffuse);
-	vec3 sunlight = diffuse * (1.0 + vec3(0.29, 0.2, 0.10) * rim);
+	vec3 bounce = vec3(0.117, 0.092, 0.137) * (1.0 - diffuse);
+	vec3 sunlight = diffuse * (1.0 + vec3(0.39, 0.265, 0.12) * rim);
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (bounce * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION) + sunlight * ATTENUATION);
 }

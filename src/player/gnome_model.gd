@@ -60,7 +60,8 @@ func dress(profile: Dictionary) -> void:
 		GardenKit.part(leg, LEG, GardenKit.Finish.LEATHER, Color.WHITE, Vector3.ZERO, Vector3(0, -6 * side, 0))
 		_legs.append(leg)
 
-	GardenKit.part(_torso, COAT, GardenKit.Finish.WOOL, coat.lightened(0.045))
+	var jacket := GardenKit.part(_torso, COAT, GardenKit.Finish.WOOL, coat.lightened(0.045))
+	jacket.set_instance_shader_parameter("flutter", 1.0)
 	GardenKit.part(_torso, BELT, GardenKit.Finish.LEATHER, Color.WHITE)
 
 	for side: float in [-1.0, 1.0]:

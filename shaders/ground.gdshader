@@ -141,8 +141,10 @@ void fragment() {
 
 	color = with_paving(color, at, distance(at, CAMERA_POSITION_WORLD.xz));
 	color = mix(color, FROST, frost_cover * 0.35 * (0.5 + 0.5 * value_noise(at * 9.0)));
-	float shadow = texture(contacts, at / ground_size + 0.5).r;
-	color *= mix(vec3(1.0), vec3(0.54, 0.55, 0.65), shadow);
+	vec2 footprint = texture(contacts, at / ground_size + 0.5).rg;
+	float shadow = footprint.r;
+	color *= dapple(at, footprint.g, TIME);
+	color *= mix(vec3(1.0), vec3(0.54, 0.46, 0.61), shadow);
 	color *= 1.0 - wet_ground * (0.35 - 0.18 * wash);
 	float pools = smoothstep(0.63, 0.76, 0.79 * wash + 0.21 * brush);
 	color = mix(color, vec3(0.35, 0.41, 0.48), pools * wet_ground * path * 0.28);

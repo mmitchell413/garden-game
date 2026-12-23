@@ -742,6 +742,10 @@ snow_cover={
 "type": "float",
 "value": 0.0
 }
+canopy_light={
+"type": "float",
+"value": 0.0
+}
 morning_dew={
 "type": "float",
 "value": 0.0
