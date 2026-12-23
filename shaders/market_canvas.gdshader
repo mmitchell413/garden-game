@@ -11,14 +11,17 @@ void vertex() {
 	VERTEX.z += hem * wind_at(MODEL_MATRIX[3].xz + vec2(local.x, 0.0), TIME) * 0.046;
 }
 
+#include "model_light.gdshaderinc"
+
 void fragment() {
+	garden_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Follow the fabric from the roof over the rolled front and down the valance.
 	vec2 cloth = vec2(local.x, local.z - local.y);
 	float wash = value_noise(cloth * 4.7) - 0.5;
 	float grain = value_noise(cloth * vec2(38.0, 19.0)) - 0.5;
 	float detail = 1.0 - smoothstep(0.002, 0.012, length(fwidth(cloth)));
 	float tooth = detail * (value_noise(cloth * 156.0) - 0.5);
-	vec3 base = COLOR.rgb * (0.965 + 0.13 * wash + 0.095 * grain + 0.072 * tooth);
+	vec3 base = COLOR.rgb * (0.915 + 0.09 * wash + 0.039 * grain + 0.053 * tooth);
 
 	// The binding follows an ellipse on the scallop and continues into the seam.
 	float x = abs(2.0 * UV.x - 1.0);
@@ -39,18 +42,18 @@ void fragment() {
 	stitch *= (1.0 - smoothstep(0.005, 0.019, abs(border - 0.18))) * detail;
 	base = mix(base, vec3(1.0, 0.83, 0.52), 0.62 * stitch);
 	if (!FRONT_FACING) {
-		base *= vec3(0.71, 0.66, 0.68);
+		NORMAL = -NORMAL;
+		base *= vec3(0.78, 0.72, 0.76);
 	}
 	ALBEDO = mix(base * (1.0 - wet_ground * 0.12), SNOW,
 		snow_on(dot(NORMAL, VIEW_MATRIX[1].xyz), wash + 0.5));
+	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
 
 void light() {
-	float facing = dot(NORMAL, LIGHT);
-	float diffuse = 0.63 * smoothstep(-0.54, 0.59, facing) + 0.25 * smoothstep(0.1, 1.0, facing);
-	vec3 bounce = vec3(0.103, 0.095, 0.118) * (1.0 - diffuse);
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (bounce * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION)
-		+ diffuse * ATTENUATION);
+	float sunlight = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * model_light(NORMAL, LIGHT, VIEW, VIEW_MATRIX[1].xyz,
+		sunlight, LIGHT_IS_DIRECTIONAL, 0.20);
 }

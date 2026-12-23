@@ -29,7 +29,6 @@ void vertex() {
 	brush = VERTEX.xy + vec2(0.73, -0.48) * VERTEX.z;
 	cross_brush = vec2(VERTEX.z, 0.73 * VERTEX.x - 0.48 * VERTEX.y);
 	float has_dropped = step(UV.x * 0.98 + 0.01, bare * INSTANCE_CUSTOM.a);
-	VERTEX = mix(VERTEX, MODEL_MATRIX[3].xyz, has_dropped);
 
 	// Neighboring leaves turn at slightly different times.
 	float turned = smoothstep(0.0, 0.5, autumn * 1.5 - UV.x * 0.5) * INSTANCE_CUSTOM.r;
@@ -37,7 +36,11 @@ void vertex() {
 	leaf_color = mix(leaf_color, mix(GOLD, RUST, INSTANCE_CUSTOM.g), turned);
 	grain = fract(UV.x * 7.0);
 	float gust = wind_at(VERTEX.xz + VERTEX.y * 0.042, TIME);
-	VERTEX += vec3(0.8, 0.15, 0.55) * gust * sway * UV.y;
+	// Bend the free tips while the petioles follow the branch.
+	float tip = blade * smoothstep(0.18, 1.0, UV2.x);
+	float flutter = sin(TIME * 4.6 + UV.x * 31.0 + VERTEX.x);
+	VERTEX += (vec3(0.8, 0.15, 0.55) + round_normal * tip * flutter * 0.36) * gust * sway * UV.y;
+	VERTEX = mix(VERTEX, MODEL_MATRIX[3].xyz, has_dropped);
 }
 
 // Overlapping dabs fill gaps between the modelled leaves. Jitter each
@@ -55,13 +58,14 @@ float dab(vec2 uv) {
 }
 
 void fragment() {
+	garden_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(round_normal, 0.0)).xyz);
 	float from_sky = normalize(round_normal).y * 0.5 + 0.5;
 	// UV.x is a random value for each leaf.
 	float wash = value_noise(brush * 2.5) - 0.5;
 	float swipe = value_noise(vec2(brush.x - brush.y * 0.52, brush.y) * vec2(5.0, 10.0)) - 0.5;
 	vec3 color = leaf_color * mix(vec3(0.80, 0.89, 0.99), vec3(1.02, 1.02, 1.01), from_sky);
-	color *= 0.96 + 0.12 * UV.x + 0.235 * wash + 0.13 * swipe;
+	color *= 0.96 + 0.12 * UV.x + 0.16 * wash + 0.04 * swipe;
 	color += vec3(0.045, 0.032, 0.012) * smoothstep(0.48, 0.96, from_sky + 0.26 * wash);
 	color += vec3(0.031, 0.038, 0.026) * (1.0 - from_sky);
 	vec2 patch_uv = vec2(brush.x + brush.y * 0.27, brush.y - brush.x * 0.28) * 4.8;
@@ -78,7 +82,7 @@ void fragment() {
 	float overlap = mix(dab(tilt * side), dab(tilt * front), weight);
 	marks = 0.65 * marks + 0.51 * overlap;
 	marks += 0.32 * dab(patch_uv * 2.44 + vec2(swipe, wash));
-	color *= 1.0 + coverage * (marks * 0.46 - 0.034);
+	color *= 1.0 + coverage * (marks * 0.28 - 0.02);
 	color += vec3(0.055, 0.044, 0.009) * coverage * marks;
 	// Rounded leaves carry their own brush coordinates. Fade the fine
 	// midrib and rim once they cover less than a few pixels.
@@ -86,7 +90,10 @@ void fragment() {
 	float detail = blade * (1.0 - smoothstep(0.065, 0.34, length(fwidth(p))));
 	float daub = value_noise(p * vec2(2.8, 5.0) + 19.0 * UV.x) - 0.5;
 	// A little asymmetry along the rolled edges. Keep the inner crown solid.
-	float contour = dot(p, p) + 0.052 * daub + 0.042 * sin(p.x * 8.0 + grain * 6.0) * p.y;
+	float shoulder = p.y + 0.056 * sin(p.x * 7.0 + grain * 6.0);
+	float taper = 1.02 + p.x * (0.14 + 0.42 * grain);
+	float scallop = 0.064 * cos(12.0 * p.x + 2.0 * grain + p.y);
+	float contour = p.x * p.x + shoulder * shoulder * (taper + scallop) + 0.07 * daub;
 	float feather = clamp(fwidth(contour), 0.014, 0.14);
 	ALPHA = 1.0 - blade * smoothstep(0.83 - feather, 0.83 + feather, contour);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
@@ -101,22 +108,34 @@ void fragment() {
 	fork *= (1.0 - edge) * (1.0 - smoothstep(0.05, 0.72, abs(p.y)));
 	color *= 1.0 + detail * (0.14 * daub + 0.16 * p.x - 0.055 * p.y);
 	color += detail * vec3(0.086, 0.072, 0.022) * (edge * 0.78 + midrib * 0.99 + fork * 0.46 + 0.44 * daub);
+	// Let distant leaf clusters read as a single warm, shaded crown.
+	float distance_fade = smoothstep(12.0, 36.0, length(VERTEX));
+	color *= mix(vec3(1.0), vec3(1.02, 0.94, 0.77), distance_fade);
 	color = mix(color, FROST, frost_cover * 0.3 * from_sky);
 	ALBEDO = mix(color, SNOW, snow_on(round_normal.y, grain * 0.8));
+	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
 
 void light() {
+	float sunlight = (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
 	// Scatter sunlight through the leaves. Retain the stronger shadows
 	// inside the crown, where the underlying branches meet.
 	float facing = dot(NORMAL, LIGHT);
 	float lit = smoothstep(-0.58, 0.71, facing);
 	float sky = clamp(round_normal.y * 0.5 + 0.5, 0.0, 1.0);
-	float through = LIGHT_IS_DIRECTIONAL ? mix(0.48, 0.78, blade) * (0.36 + 0.64 * sky) : 0.0;
-	float light = mix(ATTENUATION, 1.0, through);
+	float through = LIGHT_IS_DIRECTIONAL ? mix(0.42, 0.64, blade) * (0.36 + 0.64 * sky) : 0.0;
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+	// More sky reaches the outer crown than the understorey.
+	lit = mix(lit, 1.0, 0.22 * sky * canopy_light);
+#endif
+	float light = mix(ATTENUATION, 1.0, through) * sunlight;
 	vec3 honey = vec3(1.0, 0.80, 0.46);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	if (LIGHT_IS_DIRECTIONAL) {
+		DIFFUSE_LIGHT += LIGHT_COLOR / PI * garden_bounce(round_normal.y, lit * light) * 0.62;
+	}
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * light * (0.065 + 0.935 * lit)
-		* (1.0 + honey * rim * 0.36);
+		* (1.0 + honey * (rim * 0.28 + 0.13 * blade * sky * canopy_light));
 }

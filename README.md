@@ -48,6 +48,16 @@ how to earn it and what is still missing. Your ribbons hang on the wooden rack
 at the entrance to the market green. Face the rack and press **E** to browse
 them there. Earlier harvests and discoveries count too.
 
+At a market stall choose **Hear a story**, then **How can I help?** Follow the
+clue, face the keepsake and press **E**. Choose **Return find** at the stall to
+finish the story. Each neighbor restores part of the **Grand Botanical Garden**
+on the short branch of the market path. Stories can be completed in any order
+and friends can take turns on the same story.
+
+At the garden bell, press **E** to ring. A different player can answer at the
+same bell within 12 seconds. The first duet each day earns two scoops of shared
+compost. You can finish all four stories and restore the garden solo.
+
 Build a **beehive** under **Build → Wildlife** for 24 coins. A jar is ready
 after three nights, or two with a plant in bloom. The season when the comb fills
 determines the honey. Face the hive and hold **E** to bottle it, or tap once
@@ -106,8 +116,41 @@ an Xbox controller.
 | D-pad | Left for the camera, up to build, right for the journal, down to let an hour pass. Left and right change group while building |
 | View and Menu | Calendar, and taking a break |
 
-Dig a patch, rake it with the hoe, plant with the trowel, water it, and sleep. The day ends
-when everyone is in bed, or at midnight.
+Dig a patch, rake it with the hoe, plant with the trowel and water it. The day ends
+when everyone is in bed, or at midnight. Check **C** for a clue each day of your
+first week in Cottage Hollow.
+
+- **Spring 1** — Look for the two pots beyond the far gate. Pull the radishes with
+  **E** and follow the market path to Bramble for a free pot of cress.
+- **Spring 2** — Meet Clover near the mailbox and press **E** to follow her. You can
+  also find the packet on your own. If you missed Bramble, the cress arrives today.
+- **Spring 3** — Look under the striped awning by the cottage. Press **E** to equip
+  the shears, then **E** to snip the cress. Keep the cutting or share it with Bramble
+  at his produce stall. The cress can wait if you're busy.
+- **Spring 4** — Take the pond path and watch the ripples by the bamboo rod. You
+  can stay to fish or simply enjoy the leap.
+- **Spring 5** — Follow the red flower flags for Blossom Hop. Check the calendar
+  for any stops you missed. The flags stay through Spring 9.
+- **Spring 6** — Collect Burdock's bundle beside the Mole Road door. Visit the blue
+  stakes near the cottage and pond to preview a perch. Press **E** to install it,
+  call Clover back, or move it for free at the other stake.
+- **Spring 7** — At Bramble's stall choose **Join for tea**. Sharing a spare crop
+  is optional. Raise a toast together and look for your keepsake on the picnic
+  stump. You can still visit for tea and build the perch after the first week.
+- **Spring 8 onward** — Check the calendar for a fresh clue in Cottage Hollow.
+  Try waving to a singing frog on a wet day or following red scraps in the wind.
+  Butterfly visits run from 7 am to 6 pm. Lantern walks start at 8 pm. Everyone
+  shares the find, and you can skip a day without losing progress. Once you've
+  found two miniatures, visit the wooden frame beyond the far gate to choose
+  which one stays on display.
+- **Seasonal projects** — From Spring 10, look for a second clue in the calendar.
+  Examine the find, visit its neighbor on a later day and choose what to make
+  together. Return after another night to finish the project. Everyone in the
+  garden shares the first choice. Started projects can wait across seasons.
+  At the stall, use **Remember together** to hear what happened afterward.
+- **Summer** — Fill a birdbath on a hot day or wave to the moonflowers after
+  8 pm. Once you've collected all three lights and all three miniatures,
+  lantern walks lead between two groups of glowing mushrooms.
 
 Press B to plan the garden. The view rises, and the lawn shows its grid of squares.
 
@@ -227,9 +270,23 @@ A garden's weather is worked out from one saved number, so every player's comput
 same days and only that number is shared. Shaders read the season and weather from the global
 values under `[shader_globals]` in `project.godot`, which `WeatherView` keeps up to date.
 
-The project uses Godot's Compatibility renderer, which runs on almost any computer. It mixes
-light and color differently from Forward+, so switching would mean retuning the shaders and
-the sky colors.
+Desktop builds use Forward+ with soft directional shadows, screen-space ambient occlusion
+and screen-space indirect lighting. **Lighter drawing** disables these extra effects and
+reduces shadow distance, antialiasing and render resolution without restarting the game.
+
+Mobile and web use Compatibility. To run that path on desktop, start Godot with
+`godot --path . --rendering-method gl_compatibility`. It uses the depth-based contact
+pass and shared painted fill lighting. Mesh colors and washes are authored in sRGB.
+Use `garden_albedo` from `shaders/palette.gdshaderinc` after mixing painted pigments.
+Use `garden_pigment` on source-color inputs before mixing them into that palette.
+
+### Rebuilding the gnome
+
+Run `python tools/models/gnome.py` and let Godot reimport the generated meshes.
+The coat and sleeves form a continuous surface. Keep its first UV channel intact
+when editing the model. The horizontal coordinate selects the arm and the vertical
+coordinate blends the torso, shoulder and wrist poses in `GnomeModel`. The gloves
+remain separate so the character can relax, wave and grip tools.
 
 ## Test and review
 

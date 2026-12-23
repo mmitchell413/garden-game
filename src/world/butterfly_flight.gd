@@ -13,13 +13,14 @@ var path := -1
 var _flight: Array[MeshInstance3D] = []
 var _day := -1
 var _seen := -1
+var _gathered := false
 var _time := 0.0
 
 
 static func butterfly(parent: Node3D, index: int) -> MeshInstance3D:
-	var body := Paint.part(parent, GardenKit.mesh(preload("res://assets/models/wildlife/butterfly.glb")), Color.WHITE)
+	var body := GardenKit.part(parent, preload("res://assets/models/wildlife/butterfly.glb"), GardenKit.Finish.WILDLIFE, Color.WHITE)
 	for side in [-1, 1]:
-		var wing := Paint.part(body, GardenKit.mesh(WINGS[index]), Color.WHITE)
+		var wing := GardenKit.part(body, WINGS[index], GardenKit.Finish.WILDLIFE, Color.WHITE)
 		wing.position.y = 0.006
 		wing.scale.x = side
 		wing.rotation.z = side * 0.32
@@ -34,6 +35,12 @@ func _refresh() -> void:
 	_flight.clear()
 	if path >= 0:
 		_flight.append(butterfly(self, SPECIES.species(path, _day)))
+		# A release brings the other familiar visitors here until dusk.
+		if _gathered:
+			for other in 3:
+				var guest := SPECIES.species(other, _day)
+				if other != path and _seen & (1 << guest):
+					_flight.append(butterfly(self, guest))
 	else:
 		for i in SPECIES.IDS.size():
 			if _seen & (1 << i):
@@ -47,7 +54,11 @@ func _process(delta: float) -> void:
 	visible = SPECIES.flying(Session.clock.hour) and (not camera or camera.global_position.distance_squared_to(global_position) < 625.0)
 	if not visible:
 		return
-	if _day != Session.clock.day or _seen != Session.garden.market.butterflies:
+	var outing := Session.garden.outing
+	var gathered := path >= 0 and Place.here.id == Place.HOME and outing.day == Session.clock.day \
+		and outing.id == "wings" and outing.done and outing.variant == path
+	if _day != Session.clock.day or _seen != Session.garden.market.butterflies or gathered != _gathered:
+		_gathered = gathered
 		_refresh()
 	if not Settings.less_motion:
 		_time += delta
@@ -55,8 +66,8 @@ func _process(delta: float) -> void:
 	for i in _flight.size():
 		var body := _flight[i]
 		var angle := t * 0.89 + i * TAU / _flight.size() + path
-		var radius := 0.37 if path >= 0 else 0.84
-		var height := 1.03 if path >= 0 else 1.03 + 0.31 * (i % 3)
+		var radius := 0.84 if path < 0 else (0.54 if _flight.size() > 1 else 0.37)
+		var height := 1.03 + 0.31 * (i % 3)
 		body.position = Vector3(radius * cos(angle), height + 0.14 * sin(angle * 2.5 + i * 0.73), radius * sin(angle))
 		body.rotation.y = PI - angle
 		body.rotation.x = -0.26

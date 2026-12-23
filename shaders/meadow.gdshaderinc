@@ -3,6 +3,24 @@
 
 #include "season.gdshaderinc"
 
+// The same four players bend the grass and cast contact shadows.
+const int MAX_GNOMES = 4;
+uniform vec4 gnomes[MAX_GNOMES];
+
+vec3 boot_shade(vec3 world) {
+	float contact = 0.0;
+	for (int i = 0; i < MAX_GNOMES; i++) {
+		vec3 delta = world - gnomes[i].xyz;
+		// The walkable plane can be just below a raised stone.
+		float lift = max(0.0, abs(delta.y) - 0.12);
+		float r2 = dot(delta.xz, delta.xz) + 1.9 * lift * lift;
+		float core = 1.0 - smoothstep(0.012, 0.105, r2);
+		float penumbra = 1.0 - smoothstep(0.018, 0.44, r2);
+		contact = max(contact, gnomes[i].w * (0.56 * core + 0.44 * penumbra));
+	}
+	return vec3(1.0) - vec3(0.5, 0.46, 0.35) * contact;
+}
+
 global uniform vec3 meadow_dark;
 global uniform vec3 meadow_light;
 global uniform vec3 lawn_color;
@@ -11,12 +29,29 @@ global uniform vec3 lawn_color;
 vec3 meadow_color(vec2 at, float lawn) {
 	float patches = smoothstep(0.25, 0.75, fbm(at * 0.09));
 	vec3 color = mix(meadow_dark, meadow_light, patches);
-	float patch = smoothstep(0.22, 0.78, value_noise(at * 0.68 + patches));
-	vec3 moss = lawn_color * mix(vec3(0.78, 0.78, 0.91), vec3(1.02, 0.93, 0.96), patch);
-	return mix(color * vec3(0.94, 0.90, 0.96), moss, lawn);
+	float patch = smoothstep(0.13, 0.87, value_noise(at * 0.39 + patches));
+	// Cool, close turf alternates with dry runs. The same coordinates tint
+	// the blade roots, stone fringes and exposed ground.
+	float growth = value_noise(at * 1.64 + 1.93 * patch);
+	float straw = smoothstep(0.23, 0.77, 0.64 * patch + 0.36 * growth);
+	vec3 moss = lawn_color * mix(vec3(0.795, 0.8, 0.85), vec3(1.16, 1.04, 0.71), straw);
+	moss *= mix(0.9, 1.07, smoothstep(0.22, 0.78, growth));
+	// Broad warm openings link the lawn and the meadow across the fence.
+	float opening = smoothstep(0.24, 0.72, patches * 0.52 + patch * 0.48);
+	vec3 wash = mix(vec3(0.97, 0.95, 1.01), vec3(1.12, 1.045, 0.94), opening);
+	return mix(color * vec3(0.96, 0.91, 0.96), moss, lawn) * wash;
 }
 
-global uniform float canopy_light;
+#include "model_light.gdshaderinc"
+
+// A shared skylight term prevents a halo around the base of each tuft.
+vec3 turf_fill(float direct, bool directional, float attenuation) {
+	vec3 ambient = vec3(0.095, 0.105, 0.135);
+	if (!directional) {
+		return ambient * attenuation;
+	}
+	return ambient + 0.72 * garden_bounce(1.0, direct);
+}
 
 // Keep pools of sunlight in the same place on the grass and the earth.
 // Silhouettes soften under cloud and disappear at night.
@@ -26,6 +61,6 @@ vec3 dapple(vec2 point, float cover, float time) {
 	}
 	vec2 p = point + vec2(0.08, 0.05) * sin(time * 1.4 + point.y) * wind_strength;
 	float patch = value_noise(p * 1.18) * 0.68 + value_noise(p * 4.3) * 0.32;
-	vec3 light = mix(vec3(0.83, 0.78, 0.90), vec3(1.32, 1.21, 1.04), smoothstep(0.45, 0.73, patch));
+	vec3 light = mix(vec3(0.86, 0.83, 0.94), vec3(1.25, 1.17, 1.05), smoothstep(0.36, 0.79, patch));
 	return mix(vec3(1.0), light, canopy_light * cover);
 }

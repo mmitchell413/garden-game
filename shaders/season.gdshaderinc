@@ -1,5 +1,7 @@
 // Snow, frost and rain on any surface. WeatherView keeps these values up to date.
 
+#include "palette.gdshaderinc"
+
 global uniform float planning;
 global uniform float snow_cover;
 global uniform float frost_cover;

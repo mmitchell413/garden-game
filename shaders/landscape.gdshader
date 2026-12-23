@@ -16,7 +16,10 @@ void vertex() {
 	VERTEX.y -= smoothstep(16.0, 25.0, distance_out) * 0.58;
 }
 
+#include "model_light.gdshaderinc"
+
 void fragment() {
+	garden_position = world;
 	vec2 p = world.xz + world.y * vec2(0.39, -0.52);
 	float wash = value_noise(p * 4.8);
 	float stroke = value_noise(p * vec2(16.0, 38.0) + wash);
@@ -45,12 +48,14 @@ void fragment() {
 	base += vec3(0.036, 0.041, 0.048) * wet_ground * smoothstep(0.68, 0.96, stroke) * foot;
 	base = mix(base, FROST, frost_cover * 0.37 * grit);
 	ALBEDO = mix(base, SNOW, snow_on(max(up, 0.0), 0.24 * stroke + 0.63 * value_noise(p * 1.35)));
+	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
 
 void light() {
+	float sunlight = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
 	float lit = smoothstep(-0.53, 0.89, dot(NORMAL, LIGHT));
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (0.085 + 0.84 * lit * ATTENUATION);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (0.085 * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION) + 0.84 * lit * sunlight);
 }
 

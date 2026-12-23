@@ -2,9 +2,13 @@ class_name GnomeModel
 extends Node3D
 ## Modular character with shared painted meshes. Faces -Z, feet at the origin.
 
+const HAND := preload("res://assets/models/gnome_hand.glb")
 const FACE := preload("res://assets/models/gnome_face.glb")
 const HAIR := preload("res://assets/models/gnome_hair.glb")
 const BRAIDS := preload("res://assets/models/gnome_braids.glb")
+const BUN := preload("res://assets/models/gnome_bun.glb")
+const RIBBONS := preload("res://assets/models/gnome_ribbons.glb")
+const TASSEL := preload("res://assets/models/gnome_tassel.glb")
 const BEARD := preload("res://assets/models/gnome_beard.glb")
 const COAT := preload("res://assets/models/gnome_coat.glb")
 const BELT := preload("res://assets/models/gnome_belt.glb")
@@ -20,9 +24,15 @@ const WAVE_SECONDS := 1.8
 const STRIDE := 5.2
 const SWING_SECONDS := 0.4
 
+# Let the cuffs clear the belt when the arms hang at rest.
+const REST_SPREAD := 0.49
+const SHOULDER := Vector3(0.213, 0.65, 0.0)
+
+static var _coat_mesh: ArrayMesh
 var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _gloves: Array[MeshInstance3D] = []
+var _rig: Skeleton3D
 var _torso: Node3D
 var _head: Node3D
 var _stride := 0.0
@@ -60,22 +70,20 @@ func dress(profile: Dictionary) -> void:
 		GardenKit.part(leg, LEG, GardenKit.Finish.LEATHER, Color.WHITE, Vector3.ZERO, Vector3(0, -6 * side, 0))
 		_legs.append(leg)
 
-	var jacket := GardenKit.part(_torso, COAT, GardenKit.Finish.WOOL, coat.lightened(0.045))
-	jacket.set_instance_shader_parameter("flutter", 1.0)
+	_fit_coat(coat)
 	GardenKit.part(_torso, BELT, GardenKit.Finish.LEATHER, Color.WHITE)
 
 	for side: float in [-1.0, 1.0]:
 		var arm := Node3D.new()
-		arm.position = Vector3(0.224 * side, 0.65, 0.0)
-		arm.rotation.z = 0.35 * side
+		arm.position = Vector3(SHOULDER.x * side, SHOULDER.y, 0.0)
+		arm.rotation.z = REST_SPREAD * side
 		_torso.add_child(arm)
-		GardenKit.part(arm, GardenKit.SLEEVE, GardenKit.Finish.WOOL, coat.lightened(0.1),
-			Vector3(0, -0.27, 0), Vector3(-90, 0, 0), Vector3(1.25, 1.25, 1.0))
-		var glove := GardenKit.part(arm, GardenKit.GRIP, GardenKit.Finish.LEATHER, Color.WHITE,
-			Vector3(-0.023 * side, -0.313, -0.01), Vector3.ZERO, Vector3(1.3 * side, 1.3, 1.3))
+		var glove := GardenKit.part(arm, HAND, GardenKit.Finish.LEATHER, Color.WHITE,
+			Vector3(-0.010 * side, -0.321, -0.004), Vector3.ZERO, Vector3(1.3 * side, 1.3, 1.3))
 		_gloves.append(glove)
 		_arms.append(arm)
 
+	_pose_coat()
 	_head.position.y = 0.82
 	GardenKit.part(_head, FACE, GardenKit.Finish.SKIN, Color.WHITE)
 	GardenKit.part(_head, HAIR, GardenKit.Finish.HAIR, hair_color)
@@ -83,18 +91,69 @@ func dress(profile: Dictionary) -> void:
 		GardenKit.part(_head, BEARD, GardenKit.Finish.HAIR, hair_color)
 	elif hair == "braids":
 		GardenKit.part(_head, BRAIDS, GardenKit.Finish.HAIR, hair_color)
-		for side: float in [-1.0, 1.0]:
-			Paint.part(_head, Paint.ball(0.032), Palette.BUTTER,
-				Vector3(0.203 * side, -0.323, -0.205), Vector3.ZERO, Vector3(1, 0.48, 1))
+		GardenKit.part(_head, RIBBONS, GardenKit.Finish.FELT, Palette.BUTTER)
 	else:
-		Paint.part(_head, Paint.ball(0.11), hair_color, Vector3(0.0, 0.044, 0.24))
+		GardenKit.part(_head, BUN, GardenKit.Finish.HAIR, hair_color)
 
 	GardenKit.part(_head, HATS[hat_shape], GardenKit.Finish.FELT, hat)
 	if hat_shape == 1:
-		Paint.part(_head, Paint.ball(0.053), Palette.CREAM, Vector3(0.36, 0.154, 0.038))
+		GardenKit.part(_head, TASSEL, GardenKit.Finish.WOOL, Palette.CREAM)
 	elif hat_shape == 2:
 		Paint.part(_head, Paint.tube(0.24, 0.226, 0.047, 24), Palette.LINEN, Vector3(0, 0.268, 0))
 	Paint.shelter(self)
+
+
+## One shared wool surface. Each arm has a half-turn shoulder bone so
+## lifting a hand overhead keeps the roundness of the sleeve at the seam.
+static func _skinned_coat() -> ArrayMesh:
+	if _coat_mesh:
+		return _coat_mesh
+	var arrays := GardenKit.mesh(COAT).surface_get_arrays(0)
+	var tags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	for tag in tags:
+		var shoulder := 1 + 2 * roundi(tag.x)
+		var bend := clampf(tag.y, 0.0, 1.0) * 2.0
+		bones.append_array(PackedInt32Array([0, shoulder, shoulder + 1, 0]))
+		weights.append_array(PackedFloat32Array([maxf(1.0 - bend, 0.0), 1.0 - absf(1.0 - bend), maxf(0.0, bend - 1.0), 0.0]))
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	_coat_mesh = ArrayMesh.new()
+	_coat_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return _coat_mesh
+
+
+func _fit_coat(coat: Color) -> void:
+	_rig = Skeleton3D.new()
+	_torso.add_child(_rig)
+	var skin := Skin.new()
+	for i in 5:
+		var pivot := Vector3.ZERO
+		if i > 0:
+			pivot = Vector3(-SHOULDER.x if i <= 2 else SHOULDER.x, SHOULDER.y, 0.0)
+		_rig.add_bone(["torso", "left_shoulder", "left_arm", "right_shoulder", "right_arm"][i])
+		var rest := Transform3D(Basis.IDENTITY, pivot)
+		_rig.set_bone_rest(i, rest)
+		_rig.set_bone_pose_position(i, pivot)
+		skin.add_bind(i, rest.affine_inverse())
+	var jacket := MeshInstance3D.new()
+	jacket.mesh = _skinned_coat()
+	jacket.material_override = GardenKit.painted(GardenKit.Finish.WOOL, coat.lightened(0.045))
+	jacket.skin = skin
+	jacket.skeleton = NodePath("..")
+	_rig.add_child(jacket)
+	jacket.set_instance_shader_parameter("flutter", 1.0)
+
+
+func _pose_coat() -> void:
+	for i in 2:
+		var reach := -_arms[i].basis.y
+		var swing := Quaternion(Vector3.LEFT if i == 0 else Vector3.RIGHT, reach.normalized())
+		var bone := 1 + 2 * i
+		_rig.set_bone_pose_rotation(bone, Quaternion.IDENTITY.slerp(swing, 0.5))
+		_rig.set_bone_pose_rotation(bone + 1, swing)
+		_rig.set_bone_pose_scale(bone + 1, Vector3(reach.length(), 1.0, 1.0))
 
 
 ## Only the shadow stays, for the player looking out from inside this gnome.
@@ -107,13 +166,16 @@ func hold_tool(tool: int) -> void:
 	if tool == _tool or _arms.is_empty():
 		return
 	_tool = tool
+	# Only wrap the supporting hand around a shaft on two-handed tools.
+	_gloves[1].mesh = GardenKit.mesh(GardenKit.GRIP)
+	_gloves[0].mesh = GardenKit.mesh(GardenKit.GRIP if tool in [Garden.Tool.HOE, Garden.Tool.SHOVEL] else HAND)
+	_swing_left = 0.0
 	if _held:
 		_held.queue_free()
 	_held = ToolModel.create(tool as Garden.Tool)
-	_held.position = Vector3(0.0, -0.33, -0.04)
-	if tool in [Garden.Tool.CAN, Garden.Tool.BASKET]:
-		_held.basis = _arms[1].basis.inverse()
 	_arms[1].add_child(_held)
+	_pose_tool(0.0, 0.0)
+	_pose_coat()
 	Paint.shelter(_held)
 
 
@@ -133,48 +195,105 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 	var step := sin(_stride) * _swing
 	_legs[0].rotation.x = step * 0.8
 	_legs[1].rotation.x = -step * 0.8
-	_arms[0].basis = Basis.from_euler(Vector3(-step * 0.7, 0, -0.35))
+	_arms[0].basis = Basis.from_euler(Vector3(-step * 0.7, 0, -REST_SPREAD))
 	_swing_left = maxf(_swing_left - delta, 0.0)
-	# An arm with a tool in hand swings less and reaches forward to work.
-	var swing := sin(PI * _swing_left / SWING_SECONDS)
-	var reach := step * (0.7 if _held == null else 0.25) + (0.0 if _held == null else 0.35)
-	reach += swing
-	if _tool in [Garden.Tool.CAN, Garden.Tool.BASKET]:
-		reach += 0.28 - 0.12 * swing
-	_torso.position.y = absf(cos(_stride)) * 0.035 * _swing
-	_torso.rotation.z = sin(_stride) * 0.05 * _swing
+	var swing := ToolModel.stroke(1.0 - _swing_left / SWING_SECONDS)
+	# Shift weight from the hips as the watering can tips. Keep both feet
+	# planted and move the arms, cloth and tool in the same frame.
+	var pour := swing if _tool == Garden.Tool.CAN else 0.0
+	var hip := Vector3.UP * 0.31
+	_torso.rotation = Vector3(-0.094 * pour, 0, sin(_stride) * 0.05 * _swing + 0.043 * pour)
+	_torso.position = hip - _torso.basis * hip + Vector3.UP * absf(cos(_stride)) * 0.035 * _swing
 	_head.rotation.z = 0.0
 	_head.rotation.x = clampf(look_pitch, -0.6, 0.6) * 0.7
 	_wave_left = maxf(_wave_left - delta, 0.0)
 	var raised := smoothstep(0.0, 0.25, _wave_left) * smoothstep(0.0, 0.25, WAVE_SECONDS - _wave_left)
 	if _wave_left <= 0.0:
 		raised = 0.0
-	var wave_angle := lerpf(0.35, 2.7 + sin(_wave_left * 14.0) * 0.3, raised)
-	_arms[1].basis = Basis.from_euler(Vector3(reach, 0, wave_angle))
-	if _tool == Garden.Tool.CAN:
-		_pour(swing * (1.0 - raised))
-	elif _tool == Garden.Tool.BASKET:
-		_held.basis = _arms[1].basis.inverse()
-	elif _tool == Garden.Tool.SHEARS:
-		_held.snip(swing)
-	# The wool stretches with the reach. Keep the leather gloves the same size.
-	for i in _arms.size():
-		_gloves[i].scale.y = 1.3 / _arms[i].scale.y
+	var wave_angle := lerpf(REST_SPREAD, 2.7 + sin(_wave_left * 14.0) * 0.3, raised)
+	if _held:
+		# Wave with the free hand, keeping the tool away from the face.
+		_arms[0].basis = Basis.from_euler(Vector3(-step * 0.7, 0, -wave_angle))
+		_pose_tool(step, swing, raised)
+	else:
+		_arms[1].basis = Basis.from_euler(Vector3(step * 0.7, 0, wave_angle))
+	# Turn an open palm out at the top of the wave. A two-handed tool
+	# regains its support grip as the arm returns to the shaft.
+	var hand := _gloves[0 if _held else 1]
+	if raised > 0.53:
+		hand.mesh = GardenKit.mesh(GardenKit.WAVE)
+		hand.position = Vector3(0, -0.312, 0)
+		hand.basis = Basis(Vector3.RIGHT, PI) * Basis.from_scale(Vector3(-1.18 if _held else 1.18, 1.18, 1.18))
+	elif hand.mesh == GardenKit.mesh(GardenKit.WAVE):
+		var support := _tool in [Garden.Tool.HOE, Garden.Tool.SHOVEL]
+		hand.mesh = GardenKit.mesh(GardenKit.GRIP if support else HAND)
+		if not _held:
+			hand.position = Vector3(-0.010, -0.321, -0.004)
+			hand.basis = Basis.IDENTITY * 1.3
+	_pose_coat()
 
 
-## Keep the handle in the right glove and bring the left glove to the side
-## of the tin. Solve in torso space so this also works in menu previews.
-func _pour(amount: float) -> void:
-	var lift := smoothstep(0.0, 1.0, amount)
+func _pose_tool(step: float, swing: float, raised := 0.0) -> void:
 	var right := _arms[1]
 	var left := _arms[0]
-	var grip := Vector3(0.115, 0.68, -0.448)
-	_reach(right, grip, lift)
-	_reach(left, grip + Basis(Vector3.RIGHT, -0.76) * Vector3(-0.164, -0.17, -0.064), lift)
-	_held.position = Vector3(0, -0.33, -0.04).lerp(Vector3(0, -0.32, 0), lift)
-	_held.basis = right.basis.inverse() * Basis(Vector3.RIGHT, -0.76 * amount)
-	_head.rotation.x = lerpf(_head.rotation.x, -0.235, lift)
-	_head.rotation.z = 0.11 * lift
+	var reach := 0.78 + step * 0.2
+	var pitch := -0.17
+	var yaw := 0.12
+	var spread := 0.42
+	match _tool:
+		Garden.Tool.SHOVEL, Garden.Tool.HOE:
+			_pose_long_tool(step, swing, raised)
+			return
+		Garden.Tool.TROWEL:
+			reach += 0.4 * swing
+			pitch -= 0.79 * swing
+		Garden.Tool.SHEARS:
+			reach += 0.72 * swing
+			pitch = 0.04 - 0.18 * swing
+			_held.snip(smoothstep(0.56, 1.0, swing))
+		Garden.Tool.CAN, Garden.Tool.BASKET:
+			spread = 0.72
+			reach += 0.18 + 0.42 * swing
+			pitch = 0.0
+			yaw = 0.0
+	right.basis = Basis.from_euler(Vector3(reach, 0, spread))
+	if _tool == Garden.Tool.CAN:
+		pitch = -0.67 * swing
+		var grip := Vector3(0.115, 0.68, -0.448)
+		_reach(right, grip, swing)
+		_reach(_arms[0], grip + Basis(Vector3.RIGHT, pitch) * Vector3(-0.164, -0.17, -0.064), swing)
+		_head.rotation.x = lerpf(_head.rotation.x, -0.163, swing)
+		_head.rotation.z = 0.217 * swing
+	_gloves[0].position = Vector3(0.010, -0.321, -0.004)
+	_gloves[0].basis = Basis.from_scale(Vector3(-1.3, 1.3 / left.scale.y, 1.3))
+	# Cancel the sleeve's rotation and stretch at the wrist.
+	_held.position = Vector3(0, -0.32, 0)
+	_held.basis = right.basis.inverse() * Basis.from_euler(Vector3(pitch, yaw, 0))
+	_gloves[1].position = _held.position
+	_gloves[1].basis = _held.basis * ToolModel.grip_basis(0.55) * 1.3
+
+
+func _pose_long_tool(step: float, swing: float, raised: float) -> void:
+	var shovel := _tool == Garden.Tool.SHOVEL
+	var rear := ToolModel.CROSSBAR if shovel else ToolModel.HOE_END
+	var grip := Vector3(0.29, 0.54 + 0.035 * step, -0.26)
+	grip += Vector3(-0.09, 0.075 * sin(PI * swing), -0.085) * swing
+	var pitch := -0.12 - (0.36 if shovel else 0.24) * swing
+	var shaft := Basis.from_euler(Vector3(pitch, 1.22 - 0.33 * swing, 0))
+	var right := _arms[1]
+	var left := _arms[0]
+	_reach(right, grip, 1.0)
+	_reach(left, grip + shaft * (ToolModel.SUPPORT - rear), 1.0 - raised)
+	_held.basis = right.basis.inverse() * shaft
+	_held.position = Vector3(0, -0.32, 0) - _held.basis * rear
+	var wrist := Basis(Vector3.UP, PI / 2) if shovel else Basis.IDENTITY
+	_gloves[1].basis = _held.basis * wrist * ToolModel.grip_basis(0.55) * 1.3
+	var mirror := Basis.from_scale(Vector3(-1, 1, 1))
+	var palm := shaft * mirror * ToolModel.grip_basis(0.55) * mirror
+	var turn := palm.slerp(left.basis.orthonormalized(), raised)
+	_gloves[0].basis = left.basis.inverse() * turn * mirror * 1.3
+	for glove in _gloves:
+		glove.position = Vector3(0, -0.32, 0)
 
 
 func _reach(arm: Node3D, target: Vector3, weight: float) -> void:

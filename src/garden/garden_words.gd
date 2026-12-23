@@ -428,7 +428,7 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 	if not report.get("pollinated", {}).is_empty():
 		notes.append("Bees helped set extra fruit on %s." % _list(report["pollinated"]))
 	if not report["sprouted"].is_empty():
-		if today.day == 2 and not garden.market.visits.has("bee_hotel"):
+		if today.day == 2 and Place.here.id != Place.HOME and not garden.market.visits.has("bee_hotel"):
 			notes.append("Try a bee hotel from Wildlife in the build menu. Pip has seeds for your first visitor.")
 		notes.append("New sprouts: %s." % _list(report["sprouted"]))
 	if not report["flowering"].is_empty():
@@ -609,4 +609,4 @@ static func next_step(garden: Garden, today: DayWeather) -> String:
 			return "Give your plants a drink with the watering can."
 	if today.day >= 2 and market.coins == Market.START_COINS:
 		return "While these grow, %s sells seeds at the market, along the path beyond the far gate." % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
-	return "Plants grow overnight. Sleep at the cottage door whenever you like."
+	return "Plants grow overnight. Check {calendar} for the forecast."

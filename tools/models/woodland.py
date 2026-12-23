@@ -42,6 +42,10 @@ def crown(name, lobes, sprays, slim=False):
             r = rng.uniform(.34,.49)
             h = r*rng.uniform(.86,1.22)
 
+        if not slim and i:
+            # Let gaps between the lower boughs reveal a little sky.
+            base = radial(a, .65+.05*cos(a*3), base[1]+.09*sin(a*2))
+            h *= .91
         cushions.append((base,r,h))
 
         def fold(p,t,j,c):
@@ -82,20 +86,38 @@ def crown(name, lobes, sprays, slim=False):
         if y < -.15 and i%3 != 1:
             tilt += pi * (.88+.12*cos(i))
         fall = rng.uniform(.03,.98)
-        for k in (-1,1,0):
-            t = tilt + k*(.92+.22*cos(2.3*i))
+        # A few pendant shoots carry a second pair beyond the first fan.
+        # Keep the whole shoot on one autumn clock.
+        trailing = name in ("crown","silver") and -.82 < y < .24 and i%5 == 3
+        if trailing:
+            tilt = pi+.62*sin(1.73*i)
+        axis = add(mul(up,cos(tilt)),mul(across,sin(tilt)))
+        for k in ((-1,1,0,-2,2) if trailing else (-1,1,0)):
+            outer = abs(k)==2
+            t = tilt + k*(.32 if outer else .92+.22*cos(2.3*i))
             tangent = add(mul(up,cos(t)),mul(across,sin(t)))
             side = cross(tangent,n)
             direction = unit(add(tangent,mul(n,.49+.19*sin(i+k))))
             length = rng.uniform(.206,.365) if not slim else rng.uniform(.24,.405)
             length *= 1.32 if k==0 else 1.18
             width = length*(.219 if slim else .347+.047*sin(i*4.6+k))
+            if not slim:
+                # Longer terminal leaves, narrower lateral pairs.
+                length *= 1.13 if k == 0 else .95
+                width *= .81+.12*cos(i*3.7+k)
+            start = root
+            if trailing and (outer or k==0):
+                length *= .89 if outer else 1.14
+                width *= .78
+                if outer:
+                    start = add(root,mul(axis,.16),mul(n,.135))
             tint = rng.uniform(.83,1.05)
             # Roll the edges away from the raised midrib. The two sides
             # meet at a rounded tip, with a slight twist along the blade.
             def vertex(f, w, u):
                 lift = .23*sin(pi*f) - .058*w*w + .062*w*sin(4*f+i) - .035*f*f
-                p = add(root, mul(direction,f*length), mul(side,(w+.16*sin(pi*f)*cos(i))*width), mul(n,lift*length))
+                lift -= (.21 if trailing else .075)*f*f*(.65+.35*sin(3*i+k))
+                p = add(start, mul(direction,f*length), mul(side,(w+.16*sin(pi*f)*cos(i))*width), mul(n,lift*length))
                 v = m.point(p,paint("fffde5",(.64+.36*f+.072*abs(w))*tint))
                 m.facing[v] = unit(add(n,mul(side,w*.34),mul(tangent,(f-.4)*.46)))
                 m.blades.append((.12+.86*f,.5+.48*u))
@@ -103,12 +125,12 @@ def crown(name, lobes, sprays, slim=False):
 
             middle = vertex(.53,0,0)
             # The shader cuts a continuous soft outline inside this perimeter.
-            count = 10 if name=="shrub" else 8
+            count = 10 if name=="shrub" or trailing else 8
             for j in range(count):
                 angle = tau*j/count
                 f = .5-.53*cos(angle)
                 u = 1.055*sin(angle)
-                w = u*(.89+.21*f+.047*sin(3*angle+i))
+                w = u*(.84+.26*f+.071*sin(3*angle+i))
                 vertex(f,w,u)
             for j in range(count):
                 m.faces.append((middle,middle+1+j,middle+1+(j+1)%count))
@@ -158,7 +180,7 @@ def cypress():
                (.77,.064),(.91,.034),(.985,.011),(1,.003)]
     def fluted(p,t,i,c):
         x,y,z = p
-        f = 1+.085*sin(6*t+y*8)+.065*sin(3*t-y*12)
+        f = 1+.108*sin(6*t+y*8)+.094*sin(3*t-y*12)
         return (x*f+.012*sin(y*7),y,z*f),mul(c,.92+.075*cos(4*t+i))
     m.profile(O,[(y,r,.68+.32*y) for y,r in outline],"f2ffdf",16,deform=fluted)
     m.mark(.5,.31)
@@ -212,6 +234,11 @@ def trunk(name):
         x,y,z = p
         flute = sin(6*t+y*7)+.48*sin(11*t-y*6)
         return (x*(1+.07*flute),y,z*(1+.07*flute)),mul(c,.95+.09*flute)
+    def branch(p,t,i,c):
+        # Carry the flutes round bends using the sweep's local frame.
+        flute = .093*sin(3*t+.47*i)+.046*sin(5*t-.36*i)
+        return p,mul(c,1+flute)
+
     if pine:
         rows = [(-.05,.068,.66),(.04,.044,.9),(.36,.033,.84),(.8,.013,.8)]
     else:
@@ -226,21 +253,24 @@ def trunk(name):
             a = i*tau/6+.085*sin(3.5*i)
             m.sweep([(radial(a,.025,.125),.035,.84),(radial(a,.07,.046),.032,.98),
                      (radial(a+.14,.125,.003),.021,.95),(radial(a+.22,.17,-.026),.006,.7)],wood,8,Y)
-            start = .31+.046*(i%3)
-            m.sweep([((-.018,start,0),.027,.77),(radial(a,.07,start+.095),.023,.89),
-                     (radial(a+.17,.156,.48),.018,.92),(radial(a+.09,.225,.57),.010,.9),
-                     (radial(a,.25,.67+.05*sin(i)),.002,.83)],wood,9,soften=True)
+            start = .298+.041*(i%3)
+            fork = radial(a+.17,.156,.49+.033*cos(i*2.1))
+            elbow = radial(a+.09,.225,.58+.037*cos(i*1.7))
+            m.sweep([((-.018,start,0),.032,.74),(radial(a,.067,start+.076),.024,.91),
+                     (fork,.019,.96),(elbow,.011,.9),
+                     (radial(a,.25,.67+.05*sin(i)),.002,.83)],wood,9,soften=True,deform=branch)
             for s in (-1,1):
                 level = .63+.045*sin(4*a+s)
                 angle = a+.16+s*.34
                 mid = radial(angle,.238,level)
-                m.sweep([(radial(a+.17,.156,.48),.012,.86),(radial(a+.18+s*.24,.21,.55),.009,.94),
-                         (mid,.005,.91),(radial(angle+s*.18,.28,level+.085),.001,.92)],wood,6)
+                m.sweep([(fork,.014,.81),(radial(a+.18+s*.24,.21,.555+.021*s),.009,.98),
+                         (mid,.005,.91),(radial(angle+s*.18,.28,level+.085),.001,.92)],
+                        wood,7,soften=True,deform=branch)
                 m.sweep([(mid,.004,.79),(radial(angle-s*.06,.275,level+.034),.003,.87),
-                         (radial(angle-s*.19,.31,level+.049),.0009,.94)],wood,5)
+                         (radial(angle-s*.19,.31,level+.049),.0009,.94)],wood,5,soften=True)
         for i in range(4):
             m.sweep([((.015,.555,0),.016,.8),(radial(i*1.57,.078,.695),.011,.92),
-                     (radial(i*1.57+.26,.145,.825),.003,.89)],wood,7)
+                     (radial(i*1.57+.26,.145,.825),.003,.89)],wood,7,soften=True,deform=branch)
     m.save("woodland/"+name)
 
 

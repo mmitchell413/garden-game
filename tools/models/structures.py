@@ -76,8 +76,14 @@ def plumbing():
 
 
 def cane(m,x,z,h,r):
-    m.profile((x,0,z),[(-.026,r,.55),(.19,r*1.1,.81),(.49*h,r,1),
-                        (.98*h,.94*r,.89),(h,.68*r,1.21)],"ba7840",9)
+    # Long pale facets running up the split cane, with a knuckle below the tip.
+    def grain(p,t,i,color):
+        strength = .99+.108*cos(4*t+.13*i)+.065*sin(7*t-.19*i)
+        return p, mul(color,strength)
+
+    m.profile((x,0,z),[(-.026,r,.55),(.19,r*1.1,.81),(.38*h,.98*r,1),
+                        (.67*h,r,.96),(.68*h,r*1.08,.83),(.69*h,r,.99),
+                        (.98*h,.94*r,.89),(h,.72*r,1.27)],"bb8956",12,deform=grain)
     for y in (.21,h-.131):
         collar(m,(x,y,z),r*1.26,.074,TEAL)
         collar(m,(x,y+.044,z),r*1.15,.024,BRASS)
@@ -93,11 +99,14 @@ def binding(m,x,y,z,r):
 def supports():
     m = Relief()
     cane(m,.24,.1,8,.091)
-    for i in range(4):
-        y = 1.4+i*1.7
+    for y in (.68,1.53,3.12,4.8,6.5):
         binding(m,.24,y,.1,.116)
+        # A diagonal turn catches the three wraps beneath the bow.
+        m.cord([(.154,y-.05,.177),(.189,y,.218),(.21,y+.054,.204)],.019,ROPE,6,Z)
         m.cord([(.24,y,.218),(.36,y+.095,.237),(.431,y+.062,.253),
                 (.39,y-.012,.249),(.24,y,.218)],.021,ROPE,7,Z,True)
+        # A diagonal turn catches the three wraps beneath the bow.
+        m.cord([(.154,y-.05,.177),(.189,y,.218),(.21,y+.054,.204)],.019,ROPE,6,Z)
         m.cord([(.24,y,.218),(.14,y-.147,.237),(.162,y-.242,.244)],.02,ROPE,6,Z,True)
     save(m,"stake")
     m = Relief()

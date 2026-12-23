@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode depth_draw_opaque;
 #include "noise.gdshaderinc"
+#include "palette.gdshaderinc"
 #include "water_light.gdshaderinc"
 
 uniform sampler2D heights : filter_nearest, repeat_disable;
@@ -89,7 +90,7 @@ void fragment() {
 	float sun = light_path(ray, swell);
 	water += vec3(0.24, 0.23, 0.175) * sparkle * (1.0 - distance_wash);
 	water += vec3(0.38) * detail * rain_rings(at, TIME);
-	ALBEDO = water;
+	ALBEDO = garden_albedo(water);
 	EMISSION = light_tint * sun * (0.15 + 0.86 * sparkle) * (1.0 - 0.68 * distance_wash);
 	ALPHA = mix(0.36, 0.99, smoothstep(0.0, 1.42, depth)) + foam * 0.41;
 	ALPHA = min(ALPHA, 1.0) * smoothstep(0.0, 0.055, depth);

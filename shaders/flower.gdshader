@@ -5,6 +5,8 @@ render_mode cull_disabled, world_vertex_coords, alpha_to_coverage;
 #include "toon_light.gdshaderinc"
 
 global uniform float bloom;
+uniform sampler2D built : hint_default_black, filter_nearest, repeat_disable;
+uniform vec2 built_half = vec2(14.4, 9.6);
 
 varying vec3 petal_color;
 
@@ -14,11 +16,16 @@ void vertex() {
 	VERTEX.xz += vec2(0.8, 0.55) * wind_at(root, TIME) * 0.16 * height;
 	// Flowers fade away one by one as the year cools, and return in spring.
 	float is_out = step(fract(root.x * 7.31 + root.y * 3.17), bloom * 1.01 - 0.01);
+	vec2 square = root / (2.0 * built_half) + 0.5;
+	if (square == clamp(square, 0.0, 1.0) && textureLod(built, square, 0.0).r > 0.5) {
+		is_out = 0.0;
+	}
 	VERTEX = mix(MODEL_MATRIX[3].xyz - vec3(0.0, 0.1, 0.0), VERTEX, is_out);
 	petal_color = INSTANCE_CUSTOM.rgb;
 }
 
 void fragment() {
+	garden_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	vec3 base = COLOR.rgb;
 	ALPHA = 1.0;
@@ -58,6 +65,7 @@ void fragment() {
 	}
 	base *= 1.0 + 0.1 * wash + 0.072 * fleck;
 	ALBEDO = mix(base, SNOW, snow_cover * 0.5);
+	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

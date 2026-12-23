@@ -40,9 +40,12 @@ void vertex() {
 }
 
 varying float leaf_light;
+varying float margin_light;
 
 void fragment() {
+	garden_position = world_position;
 	leaf_light = COLOR.a;
+	margin_light = 0.0;
 	if (is_thinned(world_position, FRAGCOORD.xy)) {
 		discard;
 	}
@@ -51,35 +54,42 @@ void fragment() {
 	}
 	// Leaves pass on some light from the sky, which keeps thick foliage from going dark.
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	float glow = COLOR.a > 0.5 ? 0.43 : (COLOR.a > 0.05 ? 0.6 : 0.0);
+	float glow = COLOR.a > 0.5 ? 0.155 : (COLOR.a > 0.05 ? 0.6 : 0.0);
 	NORMAL = normalize(mix(NORMAL, up, glow));
-	vec3 color = mix(COLOR.rgb, yellow * (0.55 + 0.6 * COLOR.g), yellowing * COLOR.a);
+	vec3 color = mix(COLOR.rgb, garden_pigment(yellow) * (0.55 + 0.6 * COLOR.g), yellowing * COLOR.a);
 	// Broken blush and a broad, off-centre gleam follow each fruit.
 	float speckle = value_noise(place * 34.0);
 	if (COLOR.a < 0.05) {
 		float blush = value_noise(place * vec2(14.0, 8.0)) - 0.5;
-		float facing = dot(NORMAL, normalize(vec3(0.38, 0.47, 0.8)));
+		// Broad sky reflection follows the world up axis as the camera turns.
+		float facing = dot(NORMAL, normalize(VIEW + 0.69 * up));
 		float sheen = smoothstep(0.88, 1.0, facing) * (0.55 + 0.45 * speckle);
-		color *= vec3(0.96, 1.05, 1.02) * (0.965 + blush * 0.11 + speckle * 0.065);
+		color = mix(color, vec3(dot(color, vec3(0.36, 0.47, 0.17))), 0.085);
+		color *= vec3(0.96, 1.05, 1.02) * (1.015 + blush * 0.046 + speckle * 0.024);
 		color += vec3(0.08, 0.055, 0.018) * blush;
-		color += vec3(0.135, 0.093, 0.054) * (sheen + 0.48 * smoothstep(0.981, 1.0, facing));
+		float bloom = smoothstep(0.76, 0.93, value_noise(place * 92.0));
+		color += vec3(0.126, 0.104, 0.085) * bloom * (1.0 - smoothstep(1.0, 4.0, length(VERTEX)));
+		color += vec3(0.13, 0.106, 0.087) * (sheen + 0.65 * smoothstep(0.979, 0.998, facing + 0.022 * (speckle - 0.5)));
 	} else {
 		// Follow the unbent plant so washes stay put during gusts.
 		float wash = value_noise(place * vec2(7.0, 11.0)) - 0.5;
-		float stroke = value_noise(vec2(place.x + 0.43 * place.y, place.y) * vec2(49.0, 16.0)) - 0.5;
-		color *= 1.0 + wash * 0.155 + stroke * 0.093;
-		color += vec3(0.043, 0.031, 0.012) * (wash + stroke * 0.55);
+		color *= 1.0 + wash * 0.052;
 		if (UV2.x > 0.0) {
 			// Each side vein curves towards the tip. Let small marks merge
 			// into the wash before they become thinner than a pixel.
 			float across = abs(2.0 * UV2.y - 1.0);
-			float rib = UV2.x * 5.8 - across * (0.58 + 0.38 * across) + wash * 0.13;
+			float rib = UV2.x * 5.2 - across * (0.73 + 0.41 * across) + wash * 0.16;
 			float fine = 1.0 - smoothstep(0.055, 0.31, fwidth(rib));
 			float branch = 1.0 - smoothstep(0.0, 0.09, abs(fract(rib + 0.5) - 0.5));
 			float stem = 1.0 - smoothstep(0.01, 0.1, across);
-			float rim = smoothstep(0.81, 1.0, across);
-			color *= mix(vec3(0.71, 0.8, 0.78), vec3(1.06, 1.02, 0.94), UV2.x);
-			color += vec3(0.13, 0.122, 0.034) * (rim * 0.65 + fine * (0.5 * stem + 0.36 * branch * (1.0 - across)));
+			// The tip continues the lit margin across the end of broad leaves.
+			float margin = max(across, UV2.x);
+			margin_light = smoothstep(0.83, 1.0, margin);
+			float rim = smoothstep(0.938, 0.995, margin) * (1.0 - smoothstep(0.06, 0.24, fwidth(margin)));
+			float fold = smoothstep(0.09, 0.61, across) * (1.0 - smoothstep(0.64, 0.98, across));
+			color *= mix(vec3(0.65, 0.74, 0.74), vec3(1.055, 1.02, 0.95), UV2.x);
+			color *= 1.0 + fold * (wash * 0.095 + 0.037 * sin(rib * 6.283));
+			color += vec3(0.131, 0.127, 0.055) * (rim * 1.05 + fine * (0.44 * stem + 0.21 * branch * (1.0 - across)));
 		}
 	}
 	// Hail leaves small brown nicks, and frost a pale blue edge.
@@ -120,15 +130,46 @@ void fragment() {
 		color += vec3(0.48, 0.52, 0.54) * splash(place, TIME, length(VERTEX)) * max(world_normal.y, 0.0);
 	}
 	ALBEDO = mix(color * (1.0 + wetness * 0.08), SNOW, snow_on(world_normal.y, speckle) * outdoors * 0.8);
+	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
 
 void light() {
+	float sunlight = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
 	float face = dot(NORMAL, LIGHT);
-	float lit = 0.63 * smoothstep(-0.44, 0.5, face) + 0.28 * smoothstep(0.12, 1.0, face);
+	float lit = 0.53 * smoothstep(-0.28, 0.47, face) + 0.32 * smoothstep(0.12, 1.0, face);
+	if (leaf_light < 0.05) {
+		float glint = clamp(dot(reflect(-LIGHT, NORMAL), VIEW), 0.0, 1.0);
+		float wax = 0.088 * pow(glint, 11.0) + 0.29 * pow(glint, 48.0);
+		SPECULAR_LIGHT += LIGHT_COLOR / PI * (wax * sunlight * max(face, 0.0));
+	}
 	float thin = leaf_light * smoothstep(0.14, 0.96, -face);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	vec3 glow = vec3(0.26, 0.21, 0.06) * (thin + rim * max(face, 0.0));
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * ((lit + glow) * ATTENUATION + vec3(0.049, 0.041, 0.067) * (1.0 - lit));
+	vec3 glow = vec3(0.34, 0.29, 0.085) * (thin + rim * max(face, 0.0));
+	vec3 fill = vec3(0.105, 0.098, 0.116);
+	if (LIGHT_IS_DIRECTIONAL) {
+		float elevation = dot(NORMAL, VIEW_MATRIX[1].xyz);
+		// Transmitted sun gathers at thin, curled margins. Use the incident
+		// angle so the highlight travels around each fold as the sun moves.
+		float scatter = margin_light * canopy_light * leaf_light;
+		// Broad waxy reflection on the upper side of a blade.
+		float sky_glint = max(dot(reflect(-LIGHT, NORMAL), VIEW), 0.0);
+		float wax_leaf = leaf_light * smoothstep(0.0, 0.88, elevation) * max(face, 0.0);
+		SPECULAR_LIGHT += LIGHT_COLOR / PI * vec3(0.066, 0.061, 0.032)
+			* (wax_leaf * pow(sky_glint, 5.0) * sunlight * canopy_light);
+		glow += vec3(0.31, 0.277, 0.093) * scatter * (0.44 + 0.56 * abs(face));
+		fill += vec3(0.09, 0.083, 0.022) * scatter * (1.0 - sunlight);
+		fill += garden_bounce(elevation, lit * sunlight);
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+		// Let a little more direct light through thin, backlit leaf margins.
+		glow += vec3(0.215, 0.195, 0.09) * leaf_light * canopy_light
+			* (thin + rim * smoothstep(-0.4, 0.48, face));
+#endif
+		// Filter light through the blade even where the next leaf casts shade.
+		fill += vec3(0.086, 0.093, 0.024) * thin * canopy_light * (1.0 - ATTENUATION);
+	} else {
+		fill *= ATTENUATION;
+	}
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * ((lit + glow) * sunlight + fill * (1.0 - lit * sunlight));
 }

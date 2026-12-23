@@ -124,6 +124,8 @@ func _refresh() -> void:
 	_date.text = "%s   ·   %s" % [Place.find(entry.place).title, GardenCalendar.label(entry.day)]
 	_title.text = letter[1]
 	_body.text = letter[2]
+	if entry.id == "welcome" and entry.place == Place.HOME and entry.day == 2:
+		_body.text += " I saw a blue feather by your mailbox. Have a peek under the leaves on the way to the gate!"
 	_sender.text = "—  " + letter[0]
 	_gift.visible = _index > 0 or post.pending.size() != 1 or post.pending.get(letter[3]) != letter[4]
 	_gift.text = "Enclosed   ·   " + _describe(letter[3], letter[4])

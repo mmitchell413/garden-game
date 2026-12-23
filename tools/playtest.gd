@@ -15,13 +15,29 @@ const MAIN_SCENE := preload("res://scenes/main.tscn")
 
 var _main: Node
 var _folder := ""
+var _unattended := false
+
+
+func _notification(what: int) -> void:
+	# Long capture runs may lose desktop focus. Never change the real game's
+	# focus behavior or resume an intentional pause in a menu test.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _unattended and is_instance_valid(_main):
+		if Session.is_active() and not _main._pause.visible:
+			_resume_capture.call_deferred()
+
+
+func _resume_capture() -> void:
+	if is_instance_valid(_main) and _main._pause.visible:
+		_main._pause.close()
 
 
 func _ready() -> void:
 	Controls.simulate_mouse = true
 	var steps: Array[String] = []
 	for argument in OS.get_cmdline_user_args():
-		if argument.begins_with("out="):
+		if argument == "--unattended":
+			_unattended = true
+		elif argument.begins_with("out="):
 			_folder = argument.trim_prefix("out=")
 		elif not argument.begins_with("--"):
 			# The game itself reads the rest, such as --join=127.0.0.1.
@@ -44,6 +60,16 @@ func _ready() -> void:
 
 func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 	match verb:
+		"forecast_seed":
+			if Session.mode != Session.Mode.SOLO or Session.clock.day != 1 or rest.to_int() < 1:
+				return false
+			Session.weather = Weather.new(rest.to_int(), Place.here.climate)
+			Session.garden_replaced.emit()
+			await _frames(4)
+		"outing":
+			var outing := Session.garden.outing
+			print("project ", Session.clock.day, " ", Session.garden.project.snapshot())
+			print("outing ", Session.clock.day, " ", outing.id, " ", outing.variant, " ", outing.stage, " ", outing.done, " ", Session.outing_clue())
 		"click":
 			return await _click(rest)
 		"type":
@@ -89,6 +115,10 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			event.relative = event.screen_relative
 			Input.parse_input_event(event)
 			await _frames(2)
+		"face":
+			if words.size() < 4 or _own() == null:
+				return false
+			await _look_at(Vector3(words[1].to_float(), words[2].to_float(), words[3].to_float()))
 		"walk_to":
 			if words.size() < 3 or _own() == null:
 				return false
@@ -111,6 +141,7 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 		"shot":
 			await _shoot(rest)
 		"switch_away":
+			_unattended = false
 			get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 			await _frames(10)
 		"state":
@@ -312,6 +343,8 @@ func _print_state() -> void:
 	}
 	var market := Session.garden.market
 	report["coins"] = market.coins
+	report["first_days"] = Session.garden.first_days.snapshot()
+	report["trail"] = [Session.trail_leader, Session.trail_step]
 	report["seeds"] = market.seeds
 	report["asked_for"] = market.requests
 	report["basket"] = Session.garden.stores

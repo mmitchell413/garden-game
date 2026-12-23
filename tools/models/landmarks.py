@@ -105,7 +105,10 @@ def bench():
             m.block(side, h/2, .156, h+.05,z-.08,z+.08,BARK,.034,closed=True)
     m.block(0,.398,2.22,.136,-.39,-.29,"915836",.022,closed=True)
     for i in range(2):
-        m.block(0,.84+.29*i,2.41,.253,.332,.467,("c08247","d39253")[i],.053,closed=True)
+        y = .84+.29*i
+        m.slab([(-1.195,y-.088),(-1.15,y-.127),(.09,y-.117),(1.16,y-.129),
+                (1.202,y-.073),(1.195,y+.079),(1.139,y+.122),(-.31,y+.13),
+                (-1.154,y+.112),(-1.205,y+.063)],.332,.467,("b97c49","cf935a")[i],.031,closed=True)
         for x in (-1,1):
             oval(m,(x,.84+.29*i,.328),(.031,.032,.015),BRASS)
     m.plane(O,X,(0,0,-1))
@@ -129,11 +132,28 @@ def bench():
         x,z = cos(a),sin(a)
         h = rng.uniform(1.72,2.17)
         radius = rng.uniform(.095,.41)
-        m.cord([(x*.094,1.42,z*.094),(x*radius,h,z*radius)],.012,"638252",6)
-        plume(m,(x*.12,1.51,z*.12),(x*.51,1.71,z*.51),.09,"7d9759")
-        for j in range(3):
-            oval(m,(radius*x+j*x*.027,h+.074*j,radius*z+j*z*.027),
-                 (.068-.01*j,.087,.068-.01*j),("77539c","9970bb","ba93d2")[j],8)
+        radius *= 1.37
+        m.cord([(x*.094,1.42,z*.094),(x*radius*.54,1.52+(h-1.52)*.47,z*radius*.54),
+                (x*radius,h,z*radius)],.01,"618062",6)
+        reach = .43+.16*cos(3*a)
+        plume(m,(x*.12,1.51,z*.12),(x*reach,1.67+.13*sin(4*a),z*reach),.069,"829961")
+        # Carry a twisted flower spike up from the stalk. Alternating
+        # calyx ridges and lighter tips all share one continuous skin.
+        rows = []
+        for j in range(5):
+            for step,w,k in [(-.46,.031,.75),(.08,.051,1),(.47,.044,1.11)]:
+                t = j+step
+                r = radius+.029*t
+                rows.append(((r*x,h+.051*t,r*z),w*(1-.092*t),k*(.81+.082*j)))
+        rows.append(((x*(radius+.14),h+.257,z*(radius+.14)),.006,1.23))
+        def bud(p,angle,index,c):
+            center = rows[index][0]
+            lobe = cos(3*angle+index*1.17+i)
+            shape = 1+.159*lobe
+            u,y,v = p
+            return (center[0]+(u-center[0])*shape,y+.006*lobe,
+                    center[2]+(v-center[2])*shape),mul(c,.95+.085*lobe)
+        m.sweep(rows,"9b75b9",9,deform=bud)
     save(m,"lavender")
     m = Relief()
     for i in range(3):

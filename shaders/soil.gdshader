@@ -74,13 +74,14 @@ void vertex() {
 		float rake = max(0.0, dug * 2.0 - 1.0);
 		// Leave large fragments buried in compacted soil. Raking breaks up
 		// the large clods but leaves a loose layer of smaller chunks.
-		float loose = layer < 1.5 ? 0.26 + 0.83 * broken + 0.37 * rake
-			: (layer < 2.5 ? 0.42 + 0.58 * broken + 0.40 * rake : 0.68 + 0.32 * dug);
+		float loose = layer < 1.5 ? 0.39 + 0.75 * broken + 0.56 * rake
+			: (layer < 2.5 ? 0.6 + 0.46 * broken + 0.43 * rake : 0.68 + 0.32 * dug);
 		vec2 edge = min(at, 1.0 - at) * grid * 1.6;
 		float clearance = min(1.0, min(edge.x, edge.y) / (1.19 * radius));
 		float scale = min(clearance, loose * (1.0 - root.x * 0.79));
 		VERTEX *= scale;
-		VERTEX.y *= 0.77 + 0.19 * tint;
+		// A few larger, darker clods stand above a bed of finer crumbs.
+		VERTEX.y *= 0.99 - 0.13 * tint + 0.09 * broken;
 		VERTEX.y -= scale * (0.30 - tint * 0.14);
 		relief += VERTEX.y * radius;
 		VERTEX.y += base / radius;
@@ -90,7 +91,10 @@ void vertex() {
 	soil_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
 
+#include "model_light.gdshaderinc"
+
 void fragment() {
+	garden_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 soil = soil_at(at);
 	vec2 spot = at * grid + corner;
 	vec2 root = root_at(at);
@@ -101,36 +105,44 @@ void fragment() {
 	float fleck = value_noise(paper * 92.0 + brush);
 	float worked = smoothstep(0.0, 0.49, soil.g);
 	float weeds_here = (1.0 - worked) * smoothstep(0.54, 0.72, value_noise(spot * 4.5 + 4.0) * 0.75 + brush * 0.25);
-	vec3 bare = mix(mix(crust, dry, worked), weeds, weeds_here * 0.84);
+	vec3 bare = mix(mix(garden_pigment(crust), garden_pigment(dry), worked), garden_pigment(weeds), weeds_here * 0.84);
 	float damp = smoothstep(0.12, 0.77, soil.r + 0.13 * (wash - 0.5) - 0.49 * relief);
-	vec3 color = mix(bare, wet * (1.0 + weeds_here * 0.5), damp);
+	vec3 color = mix(bare, garden_pigment(wet) * (1.0 + weeds_here * 0.5), damp);
 	float up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 	if (layer > 0.5) {
-		color *= mix(vec3(0.66, 0.61, 0.63), vec3(1.39, 1.34, 1.29), tint);
+		color *= mix(vec3(0.76, 0.7, 0.71), vec3(1.29, 1.23, 1.19), tint);
 		color *= mix(COLOR.rgb, vec3(COLOR.r), 0.84) * (0.88 + 0.22 * smoothstep(0.1, 1.0, up));
 	} else {
 		vec3 shade = texture(contact, at).rgb;
 		float broken = 1.0 - abs(2.0 * soil.g - 1.0);
 		vec3 strength = vec3(0.07 + 0.46 * broken + 0.17 * soil.g, 0.14 + 0.28 * worked, 0.26);
-		color *= 1.0 - min(0.68, dot(shade * shade, strength)) * (1.0 - root.x);
+		color *= 1.0 - min(0.59, dot(shade * mix(shade, vec3(1.0), 0.29), strength)) * (1.0 - root.x);
 		color *= 0.55 + 0.27 * wash + 0.29 * smoothstep(-0.01, 0.075, relief);
 	}
 	// Keep raked channels legible even after the soil has been watered.
 	float rake = max(0.0, 2.0 * soil.g - 1.0);
 	color *= mix(1.0, 0.67 + 0.39 * smoothstep(0.0, 0.08, relief), rake);
-	color *= 0.47 + 0.25 * wash + 0.43 * brush + 0.38 * fleck;
-	color += vec3(0.043, 0.034, 0.025) * smoothstep(0.68, 0.94, fleck) * max(up, 0.0);
+	// Round broken clods with a broad ochre shoulder and cool, moist seams.
+	float broad = 0.645 + 0.24 * wash + 0.29 * brush + 0.15 * fleck;
+	color *= broad * mix(vec3(0.88, 0.81, 0.85), vec3(1.09, 1.015, 0.95), smoothstep(-0.08, 0.92, up));
+	color = mix(color, color * vec3(0.83, 0.88, 0.95), damp * (1.0 - 0.48 * wash));
+	float close = 1.0 - smoothstep(0.3, 1.45, length(fwidth(paper * 92.0)));
+	float grit = smoothstep(0.57, 0.91, fleck + 0.16 * (wash - 0.5));
+	color += vec3(0.102, 0.071, 0.043) * grit * close * max(up, 0.0);
 	vec2 margin = min(at, 1.0 - at) * grid;
 	float board = 1.0 - smoothstep(0.0, 0.18, min(margin.x, margin.y));
 	color *= mix(vec3(1.0), vec3(0.49, 0.45, 0.56), max(board, root.x - root.y));
 	color = mix(color, FROST, frost_cover * 0.35 * brush);
 	color += vec3(0.39, 0.42, 0.45) * splash(soil_world, TIME, length(VERTEX)) * max(up, 0.0);
 	ALBEDO = mix(color, SNOW, snow_on(up, 0.6 - 2.0 * relief + 0.24 * (wash - 0.5)));
+	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
 
 void light() {
+	float sunlight = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
 	float diffuse = smoothstep(-0.48, 0.85, dot(NORMAL, LIGHT));
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (0.09 + 0.87 * diffuse) * ATTENUATION;
+	vec3 bounce = LIGHT_IS_DIRECTIONAL ? garden_bounce(dot(NORMAL, VIEW_MATRIX[1].xyz), diffuse * sunlight) : vec3(0.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * ((0.09 + 0.87 * diffuse) * sunlight + 0.72 * bounce);
 }

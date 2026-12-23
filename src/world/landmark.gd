@@ -54,7 +54,7 @@ func _add_hollow_log() -> void:
 func _add_sea_seat() -> void:
 	_add_bench()
 	for side: float in [-1.0, 1.0]:
-		GardenKit.part(self, LAVENDER, GardenKit.Finish.MASONRY, Color.WHITE, Vector3(side * 1.9, 0.0, 0.1))
+		GardenKit.part(self, LAVENDER, GardenKit.Finish.BOTANICAL, Color.WHITE, Vector3(side * 1.9, 0.0, 0.1))
 		Props.add_box(self, Vector3(1.0, 2.0, 1.0), Vector3(side * 1.9, 1.0, 0.1))
 
 

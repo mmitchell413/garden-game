@@ -44,7 +44,16 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 15
+const PROTOCOL := 19
+const STORIES := preload("res://src/garden/neighbor_stories.gd")
+const DUET_WINDOW := 12.0
+var _ringer := 0
+var _echo_left := 0.0
+# Flight is transient. Only the opened packet belongs in a save.
+var trail_leader := 0
+var trail_step := 0
+var _host_feet := Vector2.INF
+var _departure_pending := false
 const HOST_ID := 1
 ## A door_key that lets in friends who come by address, without a code.
 const OPEN_DOOR := -1
@@ -136,6 +145,7 @@ func _process(delta: float) -> void:
 		# Guests keep time between updates but wait for the host to start a new day.
 		clock.hour = minf(clock.hour + delta * DayClock.HOURS_PER_SECOND, DayClock.DAY_END_HOUR)
 		return
+	_echo_left = maxf(0.0, _echo_left - delta)
 	if _curtain_left > 0.0:
 		_curtain_left -= delta
 		if _curtain_left <= 0.0:
@@ -246,6 +256,7 @@ func leave() -> void:
 ## Shares where this player's gnome is. Called often, so lost updates are fine.
 func send_pose(pose: Dictionary) -> void:
 	if is_host() and is_active():
+		_host_feet = Vector2(pose.position.x, pose.position.z)
 		_check_trails(own_id(), pose.position)
 	match mode:
 		Mode.HOST:
@@ -303,13 +314,29 @@ func show_saved(saved: Dictionary) -> void:
 
 ## Makes this the garden everyone is in.
 func _stand_in(place: Place, left: Dictionary) -> void:
+	_clear_trail()
+	_host_feet = Vector2.INF
+	_echo_left = 0.0
 	garden = left["garden"]
 	weather = left["weather"]
 	clock.day = left["day"]
 	clock.hour = left["hour"]
+	if is_host() and place.id == Place.HOME:
+		_select_outing()
 	if place != Place.here:
 		Place.here = place
 		place_changed.emit()
+
+
+func _select_outing() -> void:
+	garden.project.morning(clock.day)
+	garden.outing.choose(today(), weather.garden_seed, garden.market, garden.first_days.perch != "", clock.hour)
+
+
+func outing_clue() -> String:
+	if Place.here.id != Place.HOME or clock.day < garden.outing.START or garden.outing.day != clock.day:
+		return ""
+	return garden.outing.clue(clock.hour, garden.market, garden.first_days.perch)
 
 
 func _sum_up_others() -> void:
@@ -364,11 +391,118 @@ func _check_trails(id: int, at: Vector3) -> void:
 	if sleepers.has(id) or _curtain_left > 0.0:
 		return
 	var feet := Vector2(at.x, at.z)
-	var patch := garden.gather_light(feet, Place.here.map(), clock.hour)
+	if id == trail_leader:
+		var route: Array = garden.first_days.ROUTE
+		var distance := feet.distance_to(route[trail_step])
+		if distance > 6.0:
+			_move_trail(0, 0)
+		elif distance < 1.65 and trail_step < route.size() - 1:
+			_move_trail(id, trail_step + 1)
+	var patch: Dictionary = {}
+	if Place.here.id == Place.HOME and garden.outing.day == clock.day:
+		patch = garden.outing.trail(feet, Place.here.map(), garden.market, clock.hour)
+	patch.merge(garden.gather_light(feet, Place.here.map(), clock.hour))
+	if patch.is_empty() and Place.here.id == Place.HOME and clock.day == 4:
+		patch = garden.first_days.watch_pond(clock.day, feet, Place.here.map())
 	if patch.is_empty() and GardenCalendar.festival_open(garden.current_day):
 		patch = garden.visit_festival(feet, Place.here.map())
 	if not patch.is_empty():
 		_spread_patch(patch)
+		save_garden()
+
+
+func _clear_trail() -> void:
+	trail_leader = 0
+	trail_step = 0
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_trail(id: int, step: int) -> void:
+	trail_leader = id
+	trail_step = step
+
+
+func _move_trail(id: int, step: int) -> void:
+	_receive_trail(id, step)
+	for guest in _guest_ids():
+		_receive_trail.rpc_id(guest, id, step)
+
+
+func discover(action: String, feet: Vector2, shears := false) -> void:
+	if is_host():
+		_discover(own_id(), action, clock.day, feet, shears)
+	elif mode == Mode.GUEST:
+		_request_discovery.rpc_id(HOST_ID, action, clock.day, shears)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_discovery(action: String, day: int, shears: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
+		_discover(id, action, day, _flat(id), shears)
+
+
+func _discover(id: int, action: String, day: int, feet: Vector2, shears: bool) -> void:
+	if Place.here.id != Place.HOME or day != clock.day or sleepers.has(id) or _curtain_left > 0.0:
+		return
+	var first := garden.first_days
+	if action == "lead":
+		if not trail_leader and garden.market.clover_days > 0 and first.nearby(day, feet, true) == action:
+			_move_trail(id, 1)
+		return
+	var patch: Dictionary
+	if action.begins_with("project/"):
+		patch = garden.project.act(action, feet, Place.here.map(), day, clock.hour)
+	elif action.begins_with("outing/") and garden.outing.day == day:
+		patch = garden.outing.interact(action, feet, Place.here.map(), first, garden.market, clock.hour)
+	elif action in first.TOASTS or action.begins_with("bring/"):
+		patch = first.tea(action, day, feet, garden.market, may_trade(id))
+	else:
+		patch = first.take(action, day, feet, garden.market, shears)
+	if patch.is_empty():
+		return
+	if action == "lift":
+		_move_trail(0, 0)
+	_spread_patch(patch)
+	if patch.has("first_days") or patch.has("outing") or patch.has("project"):
+		save_garden()
+
+
+
+func story_action(who: String, stage: int, feet: Vector2) -> void:
+	if is_host():
+		_story_action(own_id(), who, stage, feet)
+	elif mode == Mode.GUEST:
+		_request_story.rpc_id(HOST_ID, who, stage)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_story(who: String, stage: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
+		_story_action(id, who, stage, _flat(id))
+
+
+func _story_action(id: int, who: String, stage: int, feet: Vector2) -> void:
+	if sleepers.has(id) or _curtain_left > 0.0:
+		return
+	var map := Place.here.map()
+	var patch: Dictionary
+	if who == "bell":
+		if feet.distance_to(map.botanical) > STORIES.REACH:
+			return
+		var duet := _echo_left > 0.0 and id != _ringer
+		_echo_left = 0.0 if duet else DUET_WINDOW
+		_ringer = id
+		patch = {"chime": id, "duet": duet}
+		if duet and garden.market.duet_night != garden.market.nights:
+			garden.market.duet_night = garden.market.nights
+			garden.market.compost += 2
+			patch.market = garden.market.to_dictionary()
+	else:
+		patch = STORIES.advance(garden.market, who, stage, feet, map)
+	_spread_patch(patch)
+	if patch.has("market"):
 		save_garden()
 
 
@@ -413,6 +547,8 @@ func _net(id: int, feet: Vector2, path: int) -> void:
 	if sleepers.has(id) or _curtain_left > 0.0:
 		return
 	var patch := garden.net_butterfly(feet, path, Place.here.map(), clock.hour)
+	if Place.here.id == Place.HOME and garden.outing.day == clock.day:
+		patch.merge(garden.outing.sweep(path, feet, Place.here.map(), clock.hour))
 	if not patch.is_empty():
 		_spread_patch(patch)
 		save_garden()
@@ -582,6 +718,10 @@ static func _finite(value: Variant) -> float:
 
 
 func _reset() -> void:
+	_host_feet = Vector2.INF
+	_departure_pending = false
+	_clear_trail()
+	_echo_left = 0.0
 	cork = FloatState.IDLE
 	save_garden()
 	_save_path = ""
@@ -635,10 +775,14 @@ func _fail_join(reason: String) -> void:
 
 ## Called once the clock has moved to the new day.
 func _start_new_day() -> void:
+	_clear_trail()
+	_echo_left = 0.0
 	cork = FloatState.IDLE
 	var yesterday := weather.on(clock.day - 1)
 	var snow := weather.snow_depth(clock.day - 1, DayClock.DAY_END_HOUR)
 	var report := garden.pass_night(yesterday, today(), snow)
+	if Place.here.id == Place.HOME:
+		_select_outing()
 	var notes := GardenWords.morning_notes(report, garden, today(), snow_tonight())
 	sleepers.clear()
 	_clock_sync_left = CLOCK_SYNC_INTERVAL
@@ -728,6 +872,8 @@ func _put_to_bed(id: int, in_bed: bool) -> void:
 		return
 	if in_bed:
 		sleepers[id] = true
+		if trail_leader == id:
+			_move_trail(0, 0)
 	else:
 		sleepers.erase(id)
 	_share_sleepers()
@@ -840,6 +986,14 @@ func _relay_pose_to_guests(about: int, pose: Dictionary) -> void:
 
 
 func _spread_wave(about: int) -> void:
+	if Place.here.id == Place.HOME and garden.outing.day == clock.day and not sleepers.has(about) and _curtain_left <= 0.0:
+		var feet := _host_feet if about == HOST_ID else (_flat(about) if _places.has(about) else Vector2.INF)
+		var patch := garden.outing.wave(feet, clock.hour)
+		if patch.is_empty():
+			patch = garden.project.act("wave", feet, Place.here.map(), clock.day, clock.hour)
+		if not patch.is_empty():
+			_spread_patch(patch)
+			save_garden()
 	wave_received.emit(about)
 	for id in _guest_ids():
 		_receive_wave.rpc_id(id, about)
@@ -861,14 +1015,30 @@ func _on_host_left() -> void:
 func _on_peer_disconnected(id: int) -> void:
 	if mode != Mode.HOST or not roster.erase(id):
 		return
+	if trail_leader == id:
+		_clear_trail()
+	if _ringer == id:
+		_echo_left = 0.0
 	_places.erase(id)
 	_last_use.erase(id)
 	sleepers.erase(id)
 	if not trip.is_empty():
 		trip["agreed"].erase(id)
 	roster_changed.emit()
+	# ENet can retire several peers in one poll. Wait until their callbacks
+	# have pruned the roster before sending to anyone still connected.
+	if not _departure_pending:
+		_departure_pending = true
+		_share_departures.call_deferred()
+
+
+func _share_departures() -> void:
+	if mode != Mode.HOST or not _departure_pending:
+		return
+	_departure_pending = false
 	for guest in _guest_ids():
 		_sync_roster.rpc_id(guest, roster)
+		_receive_trail.rpc_id(guest, trail_leader, trail_step)
 	if not trip.is_empty() and _curtain_left <= 0.0:
 		if trip["agreed"].is_empty():
 			_call_off_trip("The trip is off, so you stay for now.")
@@ -943,6 +1113,8 @@ func _request_entry(protocol: int, profile: Dictionary, key: int) -> void:
 		return
 	roster[id] = _with_free_hat(GnomeProfile.sanitize(profile))
 	_welcome.rpc_id(id, roster, clock.day, clock.hour, garden.to_dictionary(), sleepers, weather.garden_seed, guests_may_build, guests_may_trade, Place.here.id, visits, trip)
+	if trail_leader:
+		_receive_trail.rpc_id(id, trail_leader, trail_step)
 	_sync_float.rpc_id(id, cork)
 	for guest in _guest_ids():
 		if guest != id:
@@ -1110,6 +1282,7 @@ func _sync_clock(day: int, hour: float) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _begin_day(day: int, hour: float, raw_garden: Dictionary, notes: Array) -> void:
+	_clear_trail()
 	cork = FloatState.IDLE
 	var received := Garden.from_dictionary(raw_garden)
 	if mode != Mode.GUEST or received == null:

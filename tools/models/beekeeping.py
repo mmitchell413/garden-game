@@ -42,8 +42,13 @@ for i in range(4):
     n = 8-2*i
     for j in range(n):
         x = (j-(n-1)/2)*(w-.15)/n
-        oval(m,(x,y-.013,z-.012),((w-.15)/n*.545,.059+.006*cos(j*3),.046),
-             ('468775','37766b','40816e')[(i+j)%3],8)
+        # Broad scallops tuck under the course above with a worn lower lip.
+        half = (w-.15)/n*.51
+        drop = .069+.009*cos(j*3+i)
+        m.slab([(x-half,y-.025),(x-.78*half,y-.056),(x-.32*half,y-drop),
+                (x+.45*half,y-drop+.003),(x+.86*half,y-.049),(x+half,y-.018),
+                (x+.91*half,y+.051),(x-.89*half,y+.051)],
+               z-.054,z+.025,('468775','37766b','40816e')[(i+j)%3],.009,closed=True,tilt=.27)
 collar(m,(0,1.536,0),.113,.092,BRASS)
 oval(m,(0,1.633,0),(.083,.092,.083),HONEY)
 # Carved bee on the lid

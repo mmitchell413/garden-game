@@ -3,6 +3,15 @@ extends PanelContainer
 ## Talking to a neighbor: what they say, what they would like, and what they buy or sell.
 
 signal closed
+signal starter_requested(action: String)
+signal story_requested(who: String, stage: int)
+const STORIES := preload("res://src/garden/neighbor_stories.gd")
+var _telling := false
+var _tea := false
+var _story := CozyTheme.button("Hear a story", _toggle_story)
+var _chapter := CozyTheme.button("", _advance_story)
+var _story_title := CozyTheme.heading("", 26)
+var _story_note := CozyTheme.note()
 
 enum Shelf { NOW, LATER, TENDER, SOON }
 
@@ -63,7 +72,10 @@ func _ready() -> void:
 
 	_speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_speech.add_theme_font_size_override("font_size", 22)
+	column.add_child(_story_title)
 	column.add_child(_speech)
+	column.add_child(_story_note)
+	_story_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	_wish.add_theme_stylebox_override("panel", CozyTheme.slip(true))
 	var wish_row := HBoxContainer.new()
@@ -96,12 +108,21 @@ func _ready() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 12)
 	bottom.alignment = BoxContainer.ALIGNMENT_END
+	bottom.add_child(_story)
+	bottom.add_child(_chapter)
 	bottom.add_child(_all)
 	bottom.add_child(_bye)
 	column.add_child(bottom)
 	visible = false
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
-		if visible and patch.has("market"):
+		if visible and patch.has("outing") and patch.get("find") in ["tea", "ribbon"] and not _telling and not _tea:
+			if (neighbor.id == "pip" and patch.find == "ribbon") or (neighbor.id == "bramble" and patch.find == "tea"):
+				say(patch.discovery)
+		if visible and patch.has("project") and not _telling and not _tea:
+			if Session.garden.project.decided and Session.garden.project.PROJECTS[Session.garden.project.current].who == neighbor.id:
+				say(patch.discovery)
+			refresh()
+		if visible and (patch.has("market") or patch.has("outing")):
 			refresh())
 	Session.permissions_changed.connect(func() -> void:
 		if visible:
@@ -109,14 +130,23 @@ func _ready() -> void:
 
 
 func open(neighbor_id: String) -> void:
+	_telling = false
+	_tea = false
 	neighbor = Neighbor.find(neighbor_id)
 	var market := Session.garden.market
 	_title.text = neighbor.title
 	_role.text = neighbor.role
-	say(neighbor.greeting(market, Session.clock.day))
+	_greet()
+	var project := Session.garden.project
+	if neighbor_id == "bramble" and Place.here.id == Place.HOME and Session.garden.first_days.enabled:
+		match Session.clock.day:
+			1: say("See the picnic stump out back? We share our first cuttings there. Have a pot of cress for your doorstep!")
+			3: say("I've buttered the bread. A little cress would be lovely. There's a place for you either way.")
+		if Session.clock.day >= 7 and Session.garden.first_days.toast == "" and not project.busy(neighbor_id, Session.clock.day):
+			say("The kettle's on. Come as you are!" if Session.clock.day == 7 else "I've kept your cup warm. Still time for tea!")
 	if neighbor.trade == Neighbor.Trade.WEATHER:
 		say("%s\n%s" % [_speech.text, GardenWords.outlook(Session.weather, Session.clock.day)])
-	if not Session.may_trade(Session.own_id()):
+	if not Session.may_trade(Session.own_id()) and not project.busy(neighbor_id, Session.clock.day):
 		say("The host is minding the purse today, so just come and chat.")
 	_levels = market.levels.duplicate()
 	_shelf = Shelf.NOW
@@ -141,9 +171,77 @@ func say(text: String) -> void:
 	_speech.text = text
 
 
+func _greet() -> void:
+	var project := Session.garden.project
+	var day := Session.clock.day
+	var lines := project.memories(neighbor.id)
+	if Place.here.id == Place.HOME and project.busy(neighbor.id, day):
+		say(project.question())
+	elif not lines.is_empty() and day % 3 == 0:
+		say(lines[(day / 3) % lines.size()])
+	else:
+		say(neighbor.greeting(Session.garden.market, day, lines.size()))
+
+
+func _toggle_story() -> void:
+	_telling = not _telling
+	if not _telling:
+		_greet()
+		if neighbor.trade == Neighbor.Trade.WEATHER:
+			say("%s\n%s" % [_speech.text, GardenWords.outlook(Session.weather, Session.clock.day)])
+	refresh()
+	if _chapter.visible:
+		_chapter.grab_focus()
+	else:
+		_story.grab_focus()
+
+
+func _advance_story() -> void:
+	var stage: int = Session.garden.market.stories.get(neighbor.id, STORIES.INTRO)
+	if stage in [STORIES.INTRO, STORIES.RETURN]:
+		story_requested.emit(neighbor.id, stage)
+
+
+func _story_page(market: Market) -> void:
+	var stage: int = market.stories.get(neighbor.id, STORIES.INTRO)
+	_story.text = "Back to stall" if _telling else ["Hear a story", "Read clue", "Return find", "Our story"][stage]
+	_story_title.visible = _telling
+	_story_note.visible = _telling
+	_scroll.visible = not _telling
+	_chapter.visible = _telling and stage in [STORIES.INTRO, STORIES.RETURN]
+	if not _telling:
+		return
+	_shelves.hide()
+	_wish.hide()
+	_all.hide()
+	var tale: Dictionary = STORIES.TALES[neighbor.id]
+	_story_title.text = tale.title
+	var count := STORIES.restored(market.stories)
+	_story_note.text = "Grand Botanical Garden   ·   %d of 4 restored" % count
+	match stage:
+		STORIES.INTRO:
+			say(tale.opening)
+			_chapter.text = "How can I help?"
+		STORIES.SEARCH:
+			say(tale.clue)
+			_story_note.text += Controls.fill("\nFace the %s and press {interact}.") % tale.item
+		STORIES.RETURN:
+			say(tale.returning)
+			_chapter.text = "Let's do it!"
+		STORIES.RESTORED:
+			say(tale.finish)
+			_story_note.text += "\nVisit the bell beside the market path."
+	reset_size()
+
+
 func refresh() -> void:
 	var market := Session.garden.market
 	_purse.text = TravelCard.grouped(market.coins)
+	_story_page(market)
+	if _telling:
+		if not _chapter.visible and not _story.has_focus():
+			_bye.grab_focus()
+		return
 	if market.levels != _levels:
 		_levels = market.levels.duplicate()
 		_upgraded_at = Time.get_ticks_msec()
@@ -155,10 +253,32 @@ func refresh() -> void:
 		old.queue_free()
 	_all.visible = false
 	_shelves.visible = neighbor.trade in [Neighbor.Trade.SEEDS, Neighbor.Trade.CROPS]
+	var outing := Session.garden.outing
+	if Place.here.id == Place.HOME and outing.day == Session.clock.day and not _tea:
+		var project := Session.garden.project
+		if project.busy(neighbor.id, Session.clock.day):
+			for option in 2:
+				var title: String = project.PROJECTS[project.current].options[option]
+				_rows.add_child(CozyTheme.button(title, starter_requested.emit.bind(project.token(option))))
+		var label := ""
+		if neighbor.id == "bramble" and outing.active("tea") and not _recipes:
+			label = "Share a cup and a story"
+		if neighbor.id == "pip" and outing.active("ribbon") and outing.stage == 1:
+			label = "Return the windblown ribbon"
+		if label != "":
+			_rows.add_child(CozyTheme.button(label, starter_requested.emit.bind(outing.token())))
+		if not project.busy(neighbor.id, Session.clock.day) and not _recipes:
+			for key in project.completed:
+				var past: Dictionary = project.PROJECTS[key]
+				if past.who == neighbor.id:
+					var pick: int = project.completed[key]
+					_rows.add_child(CozyTheme.button("Remember together · " + past.options[pick], say.bind(past.memory[pick])))
 	match neighbor.trade:
 		Neighbor.Trade.CROPS:
 			_market_tabs(market)
-			if _recipes:
+			if _tea:
+				_list_tea(market)
+			elif _recipes:
 				_list_recipes(market)
 			else:
 				_list_crops(market)
@@ -173,7 +293,7 @@ func refresh() -> void:
 
 ## Fits the card to its list. Lines wrap a moment after they are written, so keep looking.
 func _process(_delta: float) -> void:
-	if not visible:
+	if not visible or _telling:
 		return
 	var other := get_combined_minimum_size().y - _scroll.custom_minimum_size.y
 	var room := maxf(80, get_viewport_rect().size.y - other - 36)
@@ -234,12 +354,43 @@ func _market_tabs(market: Market) -> void:
 	for recipes in [false, true]:
 		var label := "Picnic recipes   %d / %d" % [market.picnic.size(), Market.RECIPES.size()] if recipes else "Sell produce"
 		var tab := CozyTheme.tab(label, func() -> void:
+			if _tea:
+				say(neighbor.greeting(market, Session.clock.day))
+			_tea = false
 			_recipes = recipes
 			refresh()
 			_scroll.scroll_vertical = 0)
-		tab.button_pressed = recipes == _recipes
+		tab.button_pressed = not _tea and recipes == _recipes
 		tab.set_meta("deal", "recipes" if recipes else "crops")
 		_shelves.add_child(tab)
+	if Place.here.id == Place.HOME and Session.clock.day >= 7:
+		var tea_tab := CozyTheme.tab("Join for tea" if Session.garden.first_days.toast == "" else "Our toast", func() -> void:
+			_tea = true
+			refresh()
+			_scroll.scroll_vertical = 0)
+		tea_tab.button_pressed = _tea
+		tea_tab.set_meta("deal", "tea")
+		_shelves.add_child(tea_tab)
+
+
+func _list_tea(market: Market) -> void:
+	_wish.hide()
+	var first := Session.garden.first_days
+	if first.toast != "":
+		var line := "To friends! I tied a blue bow on the table." if first.toast == "friends" else "To the garden! A daisy for the table."
+		var tomorrow := Session.weather.on(Session.clock.day + 1)
+		say(line + (" Rain tomorrow. Listen for frogs by the pond." if tomorrow.is_wet() else " Tomorrow, try the pond path with your camera."))
+		_rows.add_child(CozyTheme.note("Thank you for the %s!" % Species.find(first.offering).item if first.offering != "" else "Your company was enough."))
+		return
+	say(first.memory() + " Shall we raise our cups?")
+	for who: String in first.TOASTS:
+		_rows.add_child(CozyTheme.button("To friends!" if who == "friends" else "To the garden!", starter_requested.emit.bind(who)))
+	if first.offering != "":
+		_rows.add_child(CozyTheme.note("One %s for the table. Thank you!" % Species.find(first.offering).item))
+	elif Session.may_trade(Session.own_id()):
+		for crop: String in market.stores:
+			if market.spare(crop) > 0:
+				_rows.add_child(CozyTheme.button("Share one %s before the toast" % Species.find(crop).item, starter_requested.emit.bind("bring/" + crop)))
 
 
 func _list_recipes(market: Market) -> void:
@@ -258,6 +409,12 @@ func _list_recipes(market: Market) -> void:
 
 
 func _list_crops(market: Market) -> void:
+	if Place.here.id == Place.HOME:
+		var action := Session.garden.first_days.stall_action(Session.clock.day)
+		if action != "":
+			var label := "Take a free cress pot" if action == "pot" else "Give one cress cutting for sandwiches"
+			var button := CozyTheme.button(label, starter_requested.emit.bind(action))
+			_rows.add_child(button)
 	var has_honey := false
 	for flavor: String in Market.HONEY:
 		var jars: int = market.jars.get(flavor, 0)

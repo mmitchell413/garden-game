@@ -8,6 +8,9 @@ var _cast := 0.0
 var _fish: MeshInstance3D
 var _jump := 0.0
 var _ring: MeshInstance3D
+var _ripples: Array[MeshInstance3D] = []
+var _leap_delay := 0.0
+var _visitor := 2
 var _drops: Array[MeshInstance3D] = []
 
 
@@ -16,8 +19,8 @@ func build(map: MapData) -> void:
 	var out := map.pond - map.rod
 	rotation.y = atan2(out.x, out.y) + 0.39
 	_surface = MapData.WATER_LEVEL - position.y
-	Paint.part(self, GardenKit.mesh(preload("res://assets/models/structures/pond_rod.glb")), Color.WHITE)
-	_cork = Paint.part(self, GardenKit.mesh(preload("res://assets/models/structures/pond_cork.glb")), Color.WHITE)
+	GardenKit.part(self, preload("res://assets/models/structures/pond_rod.glb"), GardenKit.Finish.TOOL, Color.WHITE)
+	_cork = GardenKit.part(self, preload("res://assets/models/structures/pond_cork.glb"), GardenKit.Finish.JOINERY, Color.WHITE)
 	_line = Paint.part(self, Paint.tube(0.007, 0.007, 1.0, 6), Color("f5e2ad"))
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.46
@@ -26,6 +29,9 @@ func build(map: MapData) -> void:
 	ring.ring_segments = 6
 	_ring = Paint.part(self, ring, Color("badfd9"))
 	_ring.position = Vector3(0, _surface + 0.04, 3.58)
+	for i in 3:
+		var ripple := Paint.part(self, ring, Color("dafcfa"), Vector3(1.7 - i * 0.8, _surface + 0.055, 4.6 - i * 0.6))
+		_ripples.append(ripple)
 	var drop := Paint.ball(0.041)
 	for i in 6:
 		var bead := Paint.part(self, drop, Color("d5ffff"))
@@ -33,14 +39,19 @@ func build(map: MapData) -> void:
 		_drops.append(bead)
 	_fish = MeshInstance3D.new()
 	add_child(_fish)
-	_fish.material_override = Paint.toon(Color.WHITE)
+	_fish.material_override = GardenKit.painted(GardenKit.Finish.WILDLIFE, Color.WHITE)
 	_fish.hide()
 	Session.garden_changed.connect(_on_catch)
+	Session.garden_replaced.connect(func() -> void: _leap_delay = 0.0)
 	_process(0.0)
 
 
 func _on_catch(patch: Dictionary) -> void:
+	if patch.get("find") == "splash" or patch.has("leap"):
+		_visitor = patch.get("leap", 2)
+		_leap_delay = 0.75
 	if patch.has("fish"):
+		_leap_delay = 0.0
 		_fish.mesh = GardenKit.mesh(Market.FISH.MODELS[patch.fish.index])
 		_fish.show()
 		_jump = 0.0
@@ -52,6 +63,21 @@ func _process(delta: float) -> void:
 	var idle := Session.cork == Session.FloatState.IDLE
 	_cast = 0.0 if idle else minf(1.0, _cast + delta * 2.5)
 	var t := 0.0 if still else Time.get_ticks_msec() * 0.001
+	var opening := Place.here.id == Place.HOME and Session.clock.day == 4 and Session.garden.first_days.enabled
+	for i in _ripples.size():
+		var ring := _ripples[i]
+		ring.visible = (opening and not Session.garden.first_days.splash) or Session.garden.outing.active("rings") or _leap_delay > 0.0
+		if ring.visible:
+			ring.scale = Vector3.ONE * (0.65 if still else 0.1 + fposmod(t - i * 0.45, 1.6) * 0.65)
+	# The approach path faces along the bank. Wait for the player to turn
+	# toward the ripples before the one-off leap.
+	if _leap_delay > 0.0 and _watching():
+		_leap_delay -= delta
+		if _leap_delay <= 0.0:
+			_fish.mesh = GardenKit.mesh(Market.FISH.MODELS[_visitor])
+			_fish.show()
+			_jump = 0.0
+			Sounds.play_at("cue_discover", global_position, -5.0)
 	_ring.visible = bite
 	if bite:
 		_ring.scale = Vector3.ONE * (0.86 + 0.24 * sin(t * 6.0))
@@ -81,3 +107,11 @@ func _process(delta: float) -> void:
 				var offset := Vector2.from_angle(i * TAU / _drops.size()) * (0.08 + splash * 0.55)
 				var height := splash * (1.0 - splash) * (1.1 + 0.55 * (i % 3))
 				bead.position = Vector3((0.94 if u < 0.5 else -0.94) + offset.x, _surface + height, 3.58 + offset.y)
+
+
+func _watching() -> bool:
+	var eye := get_viewport().get_camera_3d()
+	if not eye or eye.global_position.distance_to(global_position) > 5.0:
+		return false
+	var toward := eye.global_position.direction_to(_ring.global_position + Vector3.UP * 0.6)
+	return -eye.global_basis.z.dot(toward) > 0.88

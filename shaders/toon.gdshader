@@ -1,6 +1,6 @@
 shader_type spatial;
 // Plain painted surfaces: gnomes, buildings, rocks and tools.
-#include "toon_light.gdshaderinc"
+
 #include "noise.gdshaderinc"
 #include "season.gdshaderinc"
 
@@ -20,20 +20,25 @@ void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+#include "model_light.gdshaderinc"
+
 void fragment() {
+	garden_position = world_position;
 	if (thins_out > 0.5 && is_thinned(world_position, FRAGCOORD.xy)) {
 		discard;
 	}
 	vec3 world_normal = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	// Shapes drawn many times bring their own tint.
-	ALBEDO = color * COLOR.rgb * (1.0 - grounding * (0.5 - world_normal.y * 0.5));
+	ALBEDO = garden_pigment(color) * COLOR.rgb * (1.0 - grounding * (0.5 - world_normal.y * 0.5));
 	if (wood_half.x > 0.0) {
 		// The fused bed has no UVs. Follow the nearest rail and turn up the posts.
 		vec2 rail = wood_half - abs(world_position.xz - MODEL_MATRIX[3].xz);
 		vec2 plank = rail.x < rail.y ? world_position.zx : world_position.xz;
 		float along = plank.x;
 		float across = world_position.y + 0.31 * plank.y;
-		if (max(rail.x, rail.y) < 0.05) {
+		// The board face ends 0.16 m past the soil. The outer
+		// faces of the intermediate uprights stand proud of that line.
+		if (max(rail.x, rail.y) < 0.05 || min(rail.x, rail.y) < -0.177) {
 			along = world_position.y;
 			across = plank.x + plank.y;
 		}
@@ -46,17 +51,29 @@ void fragment() {
 		float knot = length(local * vec2(2.2, 1.0));
 		float burl = step(0.46, hash21(cell + 3.0)) * (1.0 - smoothstep(0.04, 0.31, knot));
 		float streak = value_noise(vec2(along * 0.8, across * 29.0 + warp * 1.24 + burl * 1.7));
-		ALBEDO *= 1.0 - burl * (0.34 + 0.14 * cos(knot * 60.0));
-		float scuff = value_noise(vec2(along * 6.0, across * 69.0 + warp * 3.0));
-		ALBEDO *= vec3(0.92, 0.99, 1.11) * (0.65 + streak * 0.56 + warp * 0.095 + scuff * 0.094);
-		ALBEDO += vec3(0.055, 0.039, 0.023) * smoothstep(0.45, 0.9, world_normal.y);
+		ALBEDO *= 1.0 - burl * (0.115 + 0.046 * cos(knot * 60.0));
+		float detail = 1.0 - smoothstep(0.005, 0.024, fwidth(across));
+		float scuff = mix(0.5, value_noise(vec2(along * 6.0, across * 69.0 + warp * 3.0)), detail);
+		float fibre = value_noise(vec2(along * 1.7, across * 15.0 + 0.79 * warp + burl));
+		ALBEDO *= vec3(1.04, 1.11, 1.18) * (0.735 + streak * 0.23 + warp * 0.103 + scuff * 0.06 + fibre * 0.124);
+		ALBEDO = mix(ALBEDO, vec3(0.94, 0.72, 0.49), 0.22);
+		float worn = smoothstep(0.22, 0.93, world_normal.y + (warp - 0.5) * 0.22);
+		ALBEDO += vec3(0.148, 0.114, 0.081) * worn;
+		ALBEDO *= 0.96 + 0.075 * smoothstep(0.29, 0.73, fibre + 0.21 * (streak - 0.5));
 		// Blend the bevel normals towards the sky for a softer lit edge.
 		NORMAL = normalize(NORMAL + VIEW_MATRIX[1].xyz * 0.13);
 	}
 	float grain = value_noise(world_position.xz * 3.0);
 	ALBEDO *= 1.0 - wet_ground * 0.12 * (1.0 - sheltered);
 	ALBEDO = mix(ALBEDO, SNOW, snow_on(world_normal.y, grain * 0.8) * (1.0 - sheltered));
+	ALBEDO = garden_albedo(ALBEDO);
 	EMISSION = glow * glow_strength;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+}
+
+void light() {
+	float sunlight = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * model_light(NORMAL, LIGHT, VIEW, VIEW_MATRIX[1].xyz,
+		sunlight, LIGHT_IS_DIRECTIONAL, 0.22);
 }

@@ -1,9 +1,19 @@
 // Small value-noise helpers shared by the ground, grass, sky and water.
 
 float hash21(vec2 p) {
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+	// The four corners of neighbouring noise cells must agree exactly,
+	// even when the driver contracts floating-point multiply/adds.
+	uvec2 cell = uvec2(ivec2(p));
+	uint h = cell.x * 1597334677u + cell.y * 3812015801u;
+	h = (h ^ (h >> 16u)) * 2246822519u;
+	h = (h ^ (h >> 13u)) * 3266489917u;
+	return float(h ^ (h >> 16u)) / 4294967296.0;
+#else
 	p = fract(p * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
 	return fract(p.x * p.y);
+#endif
 }
 
 float value_noise(vec2 p) {

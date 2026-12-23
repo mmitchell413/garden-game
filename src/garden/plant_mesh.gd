@@ -36,19 +36,25 @@ func foliage(species_id: String, growth: float) -> void:
 			var coords: PackedVector2Array = _blade[Mesh.ARRAY_TEX_UV]
 			var order := range(coords.size())
 			order.sort_custom(func(a: int, b: int) -> bool: return coords[a] < coords[b])
-			_coarse_blades[scene] = _reduced_grid(order, 0)
+			var columns := 1
+			while columns < order.size() and coords[order[columns]].x == coords[order[0]].x:
+				columns += 1
+			_coarse_blades[scene] = _reduced_grid(order, 0, columns)
 		_coarse = _coarse_blades[scene]
 
 
-# Broad blades have seven columns. Keep their outside contour and midrib
-# while halving the number of sections along the length in the distance.
-static func _reduced_grid(order: Array, offset: int) -> PackedInt32Array:
+# Keep both margins and the midrib, halving the rows in the distance.
+static func _reduced_grid(order: Array, offset: int, columns := 7) -> PackedInt32Array:
 	var result := PackedInt32Array()
-	var end := order.size() - 7
-	for row in range(0, end, 14):
-		var next := mini(row + 14, end)
-		for col: int in [0, 3]:
-			for index: int in [row+col, next+col, row+col+3, row+col+3, next+col, next+col+3]:
+	var end := order.size() - columns
+	# Three samples suffice for a narrow blade. The fan also needs its lobes.
+	var step := 2 if columns > 13 else 3
+	for row in range(0, end, 2 * columns):
+		var next := mini(row + 2 * columns, end)
+		for col in range(0, columns - 1, step):
+			var a := row + col
+			var b := next + col
+			for index: int in [a, b, a + step, a + step, b, b + step]:
 				result.append(offset + order[index])
 	return result
 
@@ -105,6 +111,8 @@ func blade(base: Vector3, heading: float, rise: float, fall: float, length: floa
 	var out := Vector3(cos(heading), 0, sin(heading))
 	var side := Vector3(-out.z, 0, out.x)
 	var bend := fall - rise
+	# Roll each fan progressively around its midrib, carrying its normals with it.
+	var twist := 0.46 * sin(heading * 3.0 + length * 7.0)
 	var start := out * sin(rise) - Vector3.UP * cos(rise)
 	var girth := width * lerpf(0.63, 1.0, smoothstep(0.0, 0.55, _growth))
 	for i in points.size():
@@ -115,8 +123,17 @@ func blade(base: Vector3, heading: float, rise: float, fall: float, length: floa
 		var up := Vector3.UP * cos(angle) - out * sin(angle)
 		var arc := along * t if absf(bend) < 0.001 else (-up - start) / bend
 		var n := normals[i]
-		_vertices.append(base + arc * length + (up * p.y + side * p.z) * girth)
-		_normals.append((along * n.x * girth / maxf(length, 0.001) + up * n.y + side * n.z).normalized())
+		var roll := twist * t * t
+		var across := side * cos(roll) + up * sin(roll)
+		var face := up * cos(roll) - side * sin(roll)
+		var section := face * p.y + across * p.z
+		_vertices.append(base + arc * length + section * girth)
+		# Inverse transpose of the bent, twisting cross section. Its outer
+		# edge travels farther than its inner edge as the blade curves.
+		var run := length - bend * girth * section.dot(up)
+		var turn := 2.0 * twist * t * (n.y * p.z - n.z * p.y)
+		var slope := (n.x - turn) * girth / maxf(run, 0.12 * length + 0.0001)
+		_normals.append((along * slope + face * n.y + across * n.z).normalized())
 		var wash := colors[i]
 		var tint := color.lerp(vein, 0.59) if wash.b < wash.r * 0.84 else color
 		_colors.append(Color(tint * wash * 1.13, LEAFY))
@@ -149,16 +166,27 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 	if broad:
 		_veins.resize(_vertices.size())
 	var edges := [-1.0, -0.77, -0.31, 0.0, 0.31, 0.77, 1.0] if broad else [-1.0, 0.0, 1.0]
+	var rounded: bool = broad and options.get("round_tip", false)
+	if rounded:
+		# Reserve the tightest sections for the rolled edges and the rib.
+		edges = [-1.0, -0.955, -0.83, -0.61, -0.32, -0.085, 0.0, 0.085, 0.32, 0.61, 0.83, 0.955, 1.0]
 	var divisions := 2 if broad else 1
 	var steps := (widths.size() - 1) * divisions
 	var first := _vertices.size()
 	var at := base
+	var previous := 0.0
 	for i in steps + 1:
 		var along := float(i) / steps
-		var angle := lerpf(rise, fall, along)
+		# Cluster the last rows around the curved tip of the radish.
+		if rounded and along > 0.66:
+			along = 0.66 + 0.34 * sin((along - 0.66) / 0.34 * PI * 0.5)
+		# Keep the shoulder upright, letting the weight turn the end down.
+		var arc := along * (0.56 + 0.44 * along) if broad else along
+		var angle := lerpf(rise, fall, arc)
 		var direction := out * cos(angle) + Vector3.UP * sin(angle)
 		if i > 0:
-			at += direction * length / steps
+			at += direction * length * (along - previous)
+		previous = along
 		var normal := side.cross(direction).normalized()
 		if normal.y < 0.0 and rise < PI / 2.0:
 			normal = -normal
@@ -166,33 +194,69 @@ func leaf(base: Vector3, heading: float, rise: float, fall: float, length: float
 		var span := widths[k]
 		if broad and i > 0 and i < steps:
 			# Round the lobes but retain the notches between them.
-			span = (widths[k] + widths[k+1]) * 0.5 if i % 2 else (
-				widths[k] * 0.76 + (widths[k-1] + widths[k+1]) * 0.12)
+			if i % 2:
+				var shoulders := widths[maxi(k-1, 0)] + widths[mini(k+2, widths.size()-1)]
+				span = (9.0 * (widths[k] + widths[k+1]) - shoulders) / 16.0
+			else:
+				span = widths[k] * 0.81 + (widths[k-1] + widths[k+1]) * 0.095
+		if rounded and along > 0.66:
+			var tip := (along - 0.66) / 0.34
+			span = sqrt(maxf(0.0, 1.0 - tip * tip)) * 0.98 + 0.02
 		var half := width * span / 2.0
+		# Stagger the two sides of a broad leaf without disturbing the midrib.
+		var envelope := sin(along * PI) if broad else 0.0
+		var lobe := sin(along * 14.0 + heading * 2.0) * envelope if broad else 0.0
+		var curl := 0.09 * half * along * sin(heading + 4.0 * along) if broad else 0.0
+		var roll := 0.34 * sin(heading * 2.0 + along * 3.1) * along if broad else 0.0
 		var sink := flop + along * along * length
 		for edge: float in edges:
 			var phase := i * (0.79 if broad else 2.4) + edge * 1.3 + heading * 3.0
+			if rounded:
+				phase = along * 18.0 + sin(9.0 * along + heading) + edge * 1.8 + heading * 3.0
 			var wave := ruffle * sin(phase)
 			if broad:
-				wave *= smoothstep(0.0, 0.65, along)
+				wave *= smoothstep(0.0, 0.65, along) * minf(1.0, 2.5 * span)
 			var lift := edge * edge * (cup * half + wave)
 			var slope := edge * (0.35 + cup)
+			var offset := edge * half
+			var sweep := 0.0
 			if broad:
 				_veins.append(Vector2(along, edge * 0.5 + 0.5))
-				lift += half * (0.044 * (1.0 - absf(edge)) + 0.12 * edge * sin(heading + along * 4.1))
+				offset *= 1.0 + 0.115 * lobe * edge
+				offset += curl
+				sweep = length * edge * edge * (0.046 * span * envelope + 0.024 * lobe * edge)
+				lift += half * (0.044 * (1.0 - absf(edge)) + edge * roll)
 				lift -= pow(edge, 4) * half * 0.11 * along
-				slope = 2.0 * edge * (cup + wave / maxf(half, 0.06)) - 0.44 * edge * edge * edge * along
-			_vertices.append(at + side * edge * half + normal * lift)
+				slope = roll + 2.0 * edge * (cup + wave / maxf(half, 0.06)) - 0.44 * edge * edge * edge * along
+			if rounded:
+				var margin := absf(edge)
+				var fluting := sin(phase + 1.25) * edge * envelope
+				offset *= 1.0 + 0.086 * fluting * margin
+				sweep += half * envelope * (0.098 * fluting - 0.12 * margin * margin)
+				lift += half * (0.085 * fluting - 0.071 * pow(margin, 8) * along)
+				lift += half * 0.041 * (1.0 - smoothstep(0.0, 0.18, margin)) * (1.0 - along)
+			_vertices.append(at + direction * sweep + side * offset + normal * lift)
 			_normals.append((normal - side * slope).normalized())
 			var shade := vein if edge == 0.0 else color.lightened(0.07 * along)
 			if broad:
 				shade = shade.darkened(0.32 * (1.0 - along))
+				if rounded:
+					shade = shade.lightened(0.052 * absf(edge) * along)
 			_colors.append(Color(shade, healthy))
 			_uvs.append(Vector2(sink, sway * (0.3 + along)))
 	var start_index := _indices.size()
 	_stitch(first, steps, edges.size() - 1, edges.size())
 	if broad:
-		_replace_lod(start_index, _reduced_grid(range(_vertices.size() - first), first), 0)
+		# Follow the changing margin along the blade. Blend with the smooth
+		# cross section so a deep notch doesn't create a hard lighting seam.
+		var stride := edges.size()
+		for i in range(first + stride, _vertices.size() - stride):
+			var across := (i - first) % stride
+			var tangent := _vertices[i + stride] - _vertices[i - stride]
+			var lateral := _vertices[i + int(across < stride - 1)] - _vertices[i - int(across > 0)]
+			var surface := lateral.cross(tangent).normalized()
+			_normals[i] = _normals[i].lerp(surface, 0.78 if rounded else 0.56).normalized()
+		_replace_lod(start_index, _reduced_grid(range(_vertices.size() - first), first, stride), 0)
 
 
 ## A round stem through the given points.

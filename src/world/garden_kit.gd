@@ -14,7 +14,7 @@ const TOMATO := preload("res://assets/models/tomato.glb")
 const CALYX := preload("res://assets/models/calyx.glb")
 
 # Order matches the finish selector in painted.gdshader.
-enum Finish { WOOL, FELT, HAIR, SKIN, LEATHER, TIN, TOOL, WICKER, BARK, MASONRY, SLATE, JOINERY, GOURD }
+enum Finish { WOOL, FELT, HAIR, SKIN, LEATHER, TIN, TOOL, WICKER, BARK, MASONRY, SLATE, JOINERY, GOURD, WILDLIFE, BOTANICAL, PICKET }
 const PAINTED := preload("res://shaders/painted.gdshader")
 static var _finishes: Dictionary[String, ShaderMaterial] = {}
 static var _meshes: Dictionary[PackedScene, Mesh] = {}
@@ -54,13 +54,7 @@ static func part(parent: Node3D, scene: PackedScene, finish: Finish, tint: Color
 	return instance
 
 
-static func dress_hand(hand: Node3D, coat: Color, waving := false) -> MeshInstance3D:
-	part(hand, WAVE if waving else GRIP, Finish.LEATHER, Color.WHITE)
-	var sleeve := part(hand, SLEEVE, Finish.WOOL, coat.lightened(0.1))
-	if waving:
-		sleeve.position.y = -0.04
-		sleeve.rotation_degrees.x = 90
-	else:
-		sleeve.position = Vector3(0.026, -0.014, 0.034)
+static func dress_wave(hand: Node3D, coat: Color) -> void:
+	part(hand, WAVE, Finish.LEATHER, Color.WHITE)
+	part(hand, SLEEVE, Finish.WOOL, coat.lightened(0.1), Vector3(0, -0.04, 0), Vector3(90, 0, 0))
 	Paint.shelter(hand)
-	return sleeve

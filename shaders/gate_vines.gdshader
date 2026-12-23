@@ -9,7 +9,10 @@ void vertex() {
 	local = VERTEX;
 }
 
+#include "model_light.gdshaderinc"
+
 void fragment() {
+	garden_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Garlands packs each curved stroke into one of three unit UV squares.
 	vec2 p = 2.0 * (vec2(mod(UV.x, 2.0), UV.y) - 0.5);
 	vec2 paper = local.xy + local.z * vec2(0.56, -0.31);
@@ -47,14 +50,13 @@ void fragment() {
 	base *= 1.0 + 0.12 * wash + 0.075 * fleck;
 	ALBEDO = mix(base * (1.0 - wet_ground * 0.12), SNOW,
 		snow_on(dot(NORMAL, VIEW_MATRIX[1].xyz), wash + 0.5));
+	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
 
 void light() {
-	float facing = dot(NORMAL, LIGHT);
-	float diffuse = 0.68 * smoothstep(-0.6, 0.61, facing) + 0.23 * smoothstep(0.0, 1.0, facing);
-	vec3 bounce = vec3(0.11, 0.106, 0.14) * (1.0 - diffuse);
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (bounce * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION)
-		+ diffuse * ATTENUATION);
+	float sunlight = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * model_light(NORMAL, LIGHT, VIEW, VIEW_MATRIX[1].xyz,
+		sunlight, LIGHT_IS_DIRECTIONAL, 0.31);
 }

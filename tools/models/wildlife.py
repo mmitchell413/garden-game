@@ -1,17 +1,29 @@
 """Garden visitors and the little patches they forage in. Run with Python 3."""
 from math import cos, sin, tau
 from garden_kit import Model, OUT, X, Y, Z, O, add, mul
-from market import oval
+from market import oval as small_oval
 
 INK = "392733"
 CREAM = "fff0c8"
+
+
+def oval(m, at, radii, color, n=12):
+    # More latitude rings on cheeks, eyes and shells. Tiny toes stay inexpensive.
+    if n < 14:
+        return small_oval(m, at, radii, color, n)
+    x,y,z = at
+    a,b,c = radii
+    def round_profile(p, angle, i, tint):
+        return (p[0],p[1],z+(p[2]-z)*c/a),tint
+    m.profile(at,[(b*sin(t),a*cos(t),.96+.12*sin(t))
+                  for t in ((j/12-.5)*3.06 for j in range(13))],color,n,deform=round_profile)
 
 
 def save(mesh, name):
     mesh.save("wildlife/" + name)
 
 
-def plume(m, start, end, width, color, normal=Y, thickness=.21):
+def plume(m, start, end, width, color, normal=Y, thickness=.21, distant=False):
     """Arched stroke, with a blunt root and a tapered tip."""
     rows = []
     for i, scale in enumerate((.18, .82, 1, .86, .54, .13)):
@@ -24,7 +36,7 @@ def plume(m, start, end, width, color, normal=Y, thickness=.21):
         h = sum((v-c)*n for v, c, n in zip(p, center, normal))
         return add(p, mul(normal, h*(thickness-1))), mul(tint, 1+.09*cos(a))
 
-    m.sweep(rows, color, 10, ref=normal, deform=fold, soften=True)
+    m.sweep(rows, color, 5 if distant else 10, ref=normal, deform=fold, soften=not distant)
 
 
 def robin():
@@ -32,10 +44,10 @@ def robin():
     # A continuous bib blends out to a cream belly and olive mantle.
     def bib(p, a, i, tint):
         x, y, z = p
-        z += (.285-y)*.47
-        front = max(0, min(1, (.072-z-abs(x)*.32)*15))
+        z += (.285-y)*.38
+        front = max(0, min(1, (.076-z-abs(x)*.42+.007*cos(a*9+y*19))*10))
         warmth = max(0, min(1, (y-.178+.009*sin(x*142))*12))
-        chest = add(mul((1, .88, .68), 1-warmth), mul((1, .46, .16), warmth))
+        chest = add(mul((1, .88, .68), 1-warmth), mul((.86, .48, .23), warmth))
         return (x, y, z), add(mul(tint, 1-front), mul(chest, front*(.81+.19*sin(i*.24))))
     m.profile((0, .28, 0), [(.198*sin(t), .176*cos(t), .89+.13*sin(t))
               for t in ((i/18-.5)*3.07 for i in range(19))], "896348", 36, deform=bib)
@@ -46,28 +58,40 @@ def robin():
         m.cord([(x,.149,.03), (x,.075,.048), (x,.017,-.004)], .009, "654336")
         for dx, z in ((-.031,-.067), (.031,-.067), (0,.047)):
             m.cord([(x,.017,-.004), (x+dx,.009,z)], .007, "734c3b", ref=Y)
-        for j in range(4):
-            plume(m, (x*.82,.336,-.158), (x*(1+j*.19),.294-j*.012,-.177+j*.008),
-                  .013, "ec8a41", Z)
     save(m, "robin")
     m = Model()
-    oval(m, O, (.141,.137,.142), "976e49", 28)
-    oval(m, (0,-.025,-.045), (.136,.119,.128), "eb742d", 26)
-    m.profile((0,.002,-.144), [(0,.034,.86), (.034,.026,1.1), (.093,.002,.78)], INK, 12, axis=(0,0,-1))
-    for side in (-1, 1):
-        for i, (r, color) in enumerate(((.032,"ffb955"), (.026,INK))):
-            oval(m, ((.095+i*.009)*side,.036,-.113-i*.009), (r,r,r), color, 16)
-        oval(m, (.116*side,.046,-.144), (.007,.007,.006), "fff9df")
-        plume(m, (.062*side,.07,-.113), (.13*side,.051,-.045), .012, "dda362", Y)
+    # A single continuous crown and cheek, with the bib fading into the mantle.
+    def cheek(p,a,i,tint):
+        x,y,z = p
+        blush = max(0,min(1,(-z*.79-y*.82+.014)*9))
+        shade = .88+.12*cos(a)
+        ruff = max(0,-y/.139)**2
+        return (x*(1+.23*ruff),y-.018*ruff,z*1.06-.009+.057*ruff),add(mul(tint,1-blush),mul((1,.57,.24),shade*blush))
+    m.profile(O,[(.139*sin(t),.146*cos(t),.91+.15*sin(t))
+                 for t in ((j/16-.5)*3.08 for j in range(17))],"896442",40,deform=cheek)
+    m.mark("robin_head")
+    def bill(p,a,i,tint):
+        x,y,z = p
+        return (x,y*.69-.008*((z+.144)/.093)**2,z),mul(tint,1.18 if y>.003 else .81)
+    m.profile((0,.002,-.144), [(0,.038,.86),(.032,.031,1.1),(.079,.01,.91),(.093,.003,.78)],
+              "59352b",16,axis=(0,0,-1),deform=bill,soften=True)
     save(m, "robin_head")
     m = Model()
     for i in range(6):
         plume(m, (0,0,-.068), (.014,-.143+i*.028,.143+i*.024), .039,
               ("68403b","855345","9b6949")[i%3], X, .39)
-    oval(m, (.009,-.015,.006), (.042,.091,.12), "936341", 16)
-    for i in range(5):
-        plume(m, (.042,.021,-.056+i*.028), (.049,-.059+i*.009,.011+i*.028),
-              .019, "c4935b", X, .45)
+    # A single tapered mantle, with scalloped coverts painted across the fold.
+    def mantle(p,a,i,tint):
+        x,y,z = p
+        taper = 1-.27*z/.17
+        row = y-.31*z+.009*cos(119*z+4*y)
+        light = max(0,1-abs(row+.037)/.029)
+        bar = .5+.5*cos(130*row+.7*sin(117*z))
+        bevel = bar*max(0,1-abs(row+.024)/.069)
+        return (x*(.42+.042*bevel)+.009,y*taper-.01+.21*z,z),mul(tint,.89+.23*light+.11*bevel+.09*cos(a))
+    m.profile(O,[(-.119,.007,.87),(-.093,.056,.95),(-.043,.086,1),(-.009,.091,1),(.024,.091,1.04),(.055,.087,1.03),
+                 (.086,.077,1),(.132,.056,.98),(.182,.024,.93),(.21,.005,.9)],
+              "8b6143",28,axis=Z,deform=mantle,soften=True)
     save(m, "robin_wing")
 
 
@@ -76,18 +100,19 @@ def visitors():
         m = Model()
         if bee:
             m.profile(O, [(-.057,.023,.54),(-.036,.048,1),(-.009,.051,1.05),
-                          (.023,.048,1),(.063,.032,.88),(.084,.006,.6)], "ffc042", 18, axis=Z)
-            for z, r in ((-.004,.052),(.043,.043)):
-                m.profile((0,0,z), [(-.011,r+.003,.88),(.012,r-.002,1)], "573336", 18, axis=Z)
+                          (.023,.048,1),(.063,.032,.88),(.084,.006,.6)], "efb64e", 22, axis=Z, soften=True)
+            m.mark("bee_stripes")
         else:
             oval(m, O, (.018,.019,.091), "684036")
         r = .036 if bee else .024
-        oval(m, (0,0,-.063), (r,r,r), "603638")
+        start = len(m.points)
+        oval(m, (0,0,-.063), (r,r,r), "603638",20)
+        m.mark("insect_head",start,r)
         for s in (-1,1):
-            oval(m, (s*r*.65,.006,-.063-r*.61), (r*.42,)*3, INK)
-            oval(m, (s*r*.77,.011,-.063-r*.93), (.0035,)*3, CREAM)
-            m.cord([(s*.01,.013,-.061), (s*.024,.046,-.086), (s*.047,.063,-.095)], .003, INK, 5)
-            oval(m, (s*.047,.063,-.095), (.005,)*3, "9d5228")
+            m.sweep([((s*x,y,z),width,k) for x,y,z,width,k in [
+                (.01,.013,-.061,.0034,.8),(.019,.04,-.079,.0026,.89),
+                (.032,.056,-.09,.0023,1),(.044,.062,-.094,.0046,1.4),
+                (.051,.063,-.096,.0017,1.6)]], INK, 7, soften=True)
             for i in range(3):
                 m.cord([(0,0,-.043+i*.026),(s*r,-r,-.04+i*.032),(s*r*1.43,-r*1.64,-.025+i*.032)], .003, INK, 5)
         save(m, "bee" if bee else "butterfly")
@@ -106,25 +131,80 @@ def visitors():
                     return (u,h*.087+u*.145,v), add(mul(tint,1-bright),mul(amber,bright))
                 rows = [((x*i/6,0,z*i/6),r*f,1)
                         for i,f in enumerate((.07,.36,.63,.81,.85,.7,.13))]
+                start = len(m.points)
                 m.sweep(rows,"643539",20,ref=Y,deform=wing)
-                for j in range(-1,2):
-                    u, v = x*.84+j*z*.29, z*.84-j*x*.29
-                    oval(m, (u,.145*u+.004,v), (.007,.003,.007), CREAM, 8)
+                m.mark("wing_dots",start)
         save(m, "bee_wing" if bee else "butterfly_wing")
     m = Model()
-    oval(m, (0,.024,0), (.063,.038,.165), "949253")
-    oval(m, (0,.065,-.13), (.049,.056,.052), "a4ae64")
-    oval(m, (0,.103,.023), (.094,.116,.112), "b76939", 18)
+    # A raised neck flowing into a broad foot and pointed tail.
+    def foot(p,a,i,tint):
+        x,y,z = p
+        neck = min(1,max(0,(-z-.051)/.077))
+        return (x,.035+.026*neck+(y-.035)*(.53+.58*neck),z),mul(tint,.89+.16*sin(a)+.1*neck)
+    m.profile((0,.035,0),[(-.188,.005,1),(-.175,.032,1),(-.144,.05,1),
+              (-.11,.049,1),(-.066,.058,.95),(.03,.067,.9),(.103,.051,.94),
+              (.158,.026,.94),(.189,.004,1)],"a1ab5e",24,axis=Z,deform=foot,soften=True)
+    start = len(m.points)
+    oval(m, (0,.103,.023), (.094,.116,.112), "b76939", 32)
+    m.mark("whorl",start)
     for s in (-1,1):
-        m.cord([(s*.021,.089,-.14),(s*.032,.149,-.169)],.006,"aabd70")
-        oval(m,(s*.032,.149,-.169),(.011,)*3,INK)
-        spiral = []
-        for i in range(40):
-            a = i*.27
-            r = .006+i*.00237
-            spiral.append((s*.094*(1-(r/.116)**2)**.5,.103+r*sin(a),.023+r*cos(a)))
-        m.cord(spiral,.008,"f2bf69",6)
+        start = len(m.points)
+        m.sweep([((s*x,y,z),r,1) for x,y,z,r in [
+            (.021,.089,-.14,.009),(.029,.135,-.162,.005),(.032,.146,-.168,.014),
+            (.033,.156,-.173,.012),(.034,.163,-.176,.003)]],"aabd70",12,soften=True)
+        m.mark("eye_stalk",start)
     save(m, "snail")
+
+
+def blossom(m,center,radius,tint,count):
+    """Individual spoon-shaped petals overlap a shallow pollen disc."""
+    for j in range(count):
+        a = j*tau/count
+        direction = (cos(a),0,sin(a))
+        rows = []
+        for t,w,shade in [(.12,.08,.73),(.44,.29,.9),(.77,.36,1),(.95,.26,1.08),(1,.072,1.06)]:
+            lift = .17*t*t+.08*t*sin(j*4.6)
+            p = add(center,mul(direction,t*radius),mul(Y,radius*lift))
+            rows.append((p,w*radius,shade))
+        def cup(p,angle,i,c):
+            x,y,z = p
+            v = y-rows[i][0][1]
+            return (x,y-.83*v+.096*radius*sin(angle)**2*rows[i][1]/(.36*radius),z),c
+        m.sweep(rows,tint,8,Y,deform=cup)
+    m.profile(center,[(h*radius,r*radius,k) for h,r,k in [
+        (-.04,.22,.69),(.06,.31,.91),(.145,.25,1.04),(.183,.12,1.08)]],"f3b42f",10)
+
+
+def border():
+    """Slender flower spikes with folded lips and pointed lower leaves."""
+    m = Model()
+    for j,(x,z,height) in enumerate(((0,0,1.34),(-.19,.13,.94),(.17,-.11,1.09))):
+        def stem(t):
+            return (x*t+.052*sin(4*t+j)*t,height*t,z*t+.058*sin(j+5*t)*t)
+        m.sweep([(stem(i/6),.019-.012*i/6,.72+.053*i) for i in range(7)],"60762f",6)
+        for i in range(7):
+            a = 2.4*i+j
+            p = stem(.06+i*.052)
+            reach = .27-.023*i
+            plume(m,p,add(p,(cos(a)*reach,.13+.018*i,sin(a)*reach)),
+                  .063-.004*i,"829a43" if i%2 else "637f37",thickness=.15,distant=True)
+        for i in range(15):
+            t = i/14
+            a = 2.4*i+j
+            root = stem(.48+.52*t)
+            size = .084*(1-.59*t*t)
+            # Each corolla flares, then folds back around a shaded throat.
+            rows = []
+            for d,r,k in [(0,.19,.54),(.53,.4,.83),(.83,.43,1),(1.06,.59,1.18),(.95,.4,.86),(.52,.16,.43)]:
+                rows.append((add(root,mul((cos(a),.41+.83*t,sin(a)),d*size)),size*r,k))
+            def bell(p,angle,k,c):
+                lip = size*(.093*cos(3*angle)-.17*cos(angle)) if k in (3,4) else 0
+                return add(p,mul((cos(a),.3,sin(a)),lip)),c
+            m.sweep(rows,("925595","b37fbb","795791")[j],7,Y,deform=bell)
+    save(m,"border_spikes")
+    m = Model()
+    blossom(m,O,1,"ffffff",6)
+    save(m,"blossom")
 
 
 def woodland():
@@ -157,10 +237,7 @@ def woodland():
         h = .26 + i*.054
         m.cord([(0,0,0),(x*.7,h*.5,z*.72),(x,h,z)],.009,"638538",6)
         plume(m, (x*.5,h*.37,z*.5), (x*2,h*.62,z*2),.042,"86a23e")
-        for j in range(5):
-            a = j*tau/5
-            oval(m, (x+.052*cos(a),h,z+.052*sin(a)),(.039,.026,.041),"fff2d7",7)
-        oval(m,(x,h+.014,z),(.043,.033,.043),"efb733",8)
+        blossom(m,(x,h,z),.094,"fff2d7",7)
     save(m, "wood_sorrel")
 
 
@@ -168,4 +245,5 @@ if __name__ == "__main__":
     (OUT / "wildlife").mkdir(exist_ok=True)
     robin()
     visitors()
+    border()
     woodland()

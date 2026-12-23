@@ -15,6 +15,7 @@ var _checks := 0
 
 func _ready() -> void:
 	_test_garden_kit()
+	_test_leaf_surfaces()
 	_test_construction()
 	_test_soil_models()
 	_test_stepping_stones()
@@ -94,6 +95,33 @@ func _test_garden_kit() -> void:
 			_equal(arrays[Mesh.ARRAY_TEX_UV2].size(), count, label + " has leaf coordinates")
 
 
+func _test_leaf_surfaces() -> void:
+	# Different cross sections must keep the tip, both edges and centre
+	# when simplified, including when the blade follows another mesh.
+	for columns in [7, 13, 109]:
+		var order := range(9 * columns)
+		var indices := PlantMesh._reduced_grid(order, 21, columns)
+		var valid := true
+		for index in indices:
+			valid = valid and index >= 21 and index < 21 + order.size()
+		_check(valid, "distant leaf indices stay on their own blade")
+		for edge in [0, int(columns / 2), columns - 1]:
+			_check(21 + 8 * columns + edge in indices, "distant blade retains its final cross section")
+	for id in ["radish", "lettuce", "tomato"]:
+		var plant := PlantShapes.mesh_for(Species.find(id), {"size": 1.0, "fruit": 1.0, "bare": false}, 1)
+		var arrays := plant.surface_get_arrays(0)
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var coords: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var healthy := true
+		var margins := 0
+		for i in normals.size():
+			if coords[i].x > 0.0:
+				healthy = healthy and normals[i].is_finite() and normals[i].length_squared() > 0.98
+				if coords[i].y == 1.0:
+					margins += 1
+		_check(healthy and margins > 0, id + " has lit leaf margins and unit normals")
+
+
 func _test_gnome() -> void:
 	var model := GnomeModel.new()
 	var profiles: Array[Dictionary] = []
@@ -108,11 +136,53 @@ func _test_gnome() -> void:
 		_check(GardenKit.mesh(GnomeModel.HATS[profile["hat"]]) in meshes, "hat follows profile")
 		_equal(GardenKit.mesh(GnomeModel.BEARD) in meshes, profile.get("hair", "beard") == "beard", "beard follows profile")
 		_equal(GardenKit.mesh(GnomeModel.BRAIDS) in meshes, profile.get("hair") == "braids", "braids follow profile")
+		_equal(GardenKit.mesh(GnomeModel.RIBBONS) in meshes, profile.get("hair") == "braids", "ties follow braids")
+		_equal(GardenKit.mesh(GnomeModel.BUN) in meshes, profile.get("hair") == "bun", "bun follows profile")
+		_equal(GardenKit.mesh(GnomeModel.TASSEL) in meshes, profile["hat"] == 1, "tassel follows floppy hat")
+	_equal(model._rig.get_bone_count(), 5, "coat binds torso and both sleeves")
+	var coat := GnomeModel._skinned_coat().surface_get_arrays(0)
+	var weights: PackedFloat32Array = coat[Mesh.ARRAY_WEIGHTS]
+	var bones: PackedInt32Array = coat[Mesh.ARRAY_BONES]
+	var active := {}
+	var normalized := true
+	for i in range(0, weights.size(), 4):
+		var total := 0.0
+		for j in 4:
+			total += weights[i + j]
+			if weights[i + j] > 0.0:
+				active[bones[i + j]] = true
+		normalized = normalized and absf(total - 1.0) < 0.0001
+	_check(normalized and active.size() == 5, "normalized weights cover both shoulders and wrists")
+	model.wave()
+	model.animate(0.4, 0.0, 0.0)
+	_equal(model._gloves[1].mesh, GardenKit.mesh(GardenKit.WAVE), "raised palm opens")
+	model.animate(GnomeModel.WAVE_SECONDS, 0.0, 0.0)
+	_equal(model._gloves[1].mesh, GardenKit.mesh(GnomeModel.HAND), "relaxed palm returns")
+	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]:
+		model.hold_tool(tool)
+		model.wave()
+		model.animate(0.4, 0.0, 0.0)
+		_equal(model._gloves[0].mesh, GardenKit.mesh(GardenKit.WAVE), "supporting hand waves")
+		model.animate(GnomeModel.WAVE_SECONDS, 0.0, 0.0)
+		_equal(model._gloves[0].mesh, GardenKit.mesh(GardenKit.GRIP), "supporting hand grips again")
+		model.swing_tool()
+		var rear := ToolModel.CROSSBAR if tool == Garden.Tool.SHOVEL else ToolModel.HOE_END
+		for frame in 11:
+			model.animate(GnomeModel.SWING_SECONDS / 10.0, 2.0, 0.0)
+			var shaft := model._arms[1].transform * model._held.transform
+			for i in 2:
+				var glove := model._arms[i].transform * model._gloves[i].transform
+				var grip := shaft * (ToolModel.SUPPORT if i == 0 else rear)
+				_check(glove.origin.is_equal_approx(grip), "glove follows handle")
+				_check(is_equal_approx(glove.basis.y.length(), 1.3), "glove keeps its size")
 	model.hold_tool(Garden.Tool.CAN)
+	model.animate(1.5, 0.0, 0.0)
 	model.swing_tool()
 	model.animate(GnomeModel.SWING_SECONDS * 0.5, 0.0, 0.0)
 	_check((model._arms[1].basis * model._held.basis * Vector3.FORWARD).y < 0, "rose tips down")
+	_check(model._torso.rotation.x < 0.0, "gnome leans into the pour")
 	model.animate(GnomeModel.SWING_SECONDS, 0.0, 0.0)
+	_check(model._torso.transform.is_equal_approx(Transform3D.IDENTITY), "torso returns to rest")
 	for arm in model._arms:
 		_check(arm.scale.is_equal_approx(Vector3.ONE), "sleeves return to resting length")
 	model.free()
@@ -393,6 +463,17 @@ func _test_woodland() -> void:
 			for uv in paint_uv:
 				bounds = bounds.expand(uv)
 			_check(bounds.size.x > 0.9 and bounds.size.y > 0.9, "brushwork spans the blade")
+			# The shader collapses a whole triangle when its fall date arrives.
+			# Mixed dates would leave spikes stretching back to the branch.
+			var seasonal_uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var coherent := not indices.is_empty()
+			for i in range(0, indices.size(), 3):
+				var date := seasonal_uv[indices[i]].x
+				if date != seasonal_uv[indices[i + 1]].x or date != seasonal_uv[indices[i + 2]].x:
+					coherent = false
+					break
+			_check(coherent, scene.resource_path + " sheds whole triangles in autumn")
 	for place in Place.all():
 		var scenery := Foliage.new()
 		scenery.build(place.map())
@@ -616,7 +697,9 @@ func _test_guide() -> void:
 	garden.use(Garden.Tool.TROWEL, slot, "radish")
 	_equal(GuideCard.step_of(garden, 1, far), 4, "then watering")
 	garden.use(Garden.Tool.CAN, slot, "radish")
-	_equal(GuideCard.step_of(garden, 1, far), 5, "then sleep")
+	_equal(GuideCard.step_of(garden, 1, far), 5, "then explore past the gate")
+	garden.first_days.pulled = true
+	_equal(GuideCard.step_of(garden, 1, far), GuideCard.STEPS.size(), "no repeat invitation after finding the planter")
 	_equal(GuideCard.step_of(garden, 2, far), GuideCard.STEPS.size(), "and then the guide is done")
 	_equal(GuideCard.step_of(Garden.new(), 40, far), GuideCard.STEPS.size(), "no guide in an old garden")
 

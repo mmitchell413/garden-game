@@ -14,18 +14,50 @@ def save(m, name, uv=None):
     m.save("backdrop/"+name, normal_overrides=m.normals, uv=uv)
 
 
-def thicket(m, foot, size, tint):
-    def scallop(p,a,i,color):
-        x,y,z = p
-        phase = 4*a+foot[0]
-        return (x+.12*size*sin(phase), y+.1*size*cos(phase), z),mul(color,.93+.1*sin(phase))
-    m.profile(foot, [(-size,size*.72,.44),(.18*size,size,.72),
-                     (.81*size,.78*size,.99),(size,.26*size,1.15)],tint,9,deform=scallop)
+def thicket(m, foot, size, tint, clustered=False):
+    # Keep the silhouette irregular even when a crown is only a few pixels tall.
+    seed = foot[0]*1.47+foot[2]*.53
+    height = size*(.97+.31*sin(seed))
+    tree = clustered and cos(seed*2.71) > .51
+    if tree:
+        trunk = height*(.96+.24*cos(seed))
+        top = add(foot,(.14*size*sin(seed),trunk,0))
+        m.cord([add(foot,(0,-size*.52,0)),top],size*.104,"614832",5,Z)
+        foot = top
+        height *= .79
+    def crown(center, r, h, sides):
+        def scallop(p,a,i,color):
+            x,y,z = (v-c for v,c in zip(p,center))
+            phase = seed+3*a+.37*i
+            swell = 1+.134*sin(phase)+.084*cos(5*a-seed)
+            lean = .16*y*sin(seed*3)
+            return add(center,(x*swell+lean,y+h*(.135*cos(phase)+.071*sin(a*5-seed)),z*swell)),mul(color,.93+.09*sin(phase))
+        m.profile(center,[(-h*(.44 if tree else 1),r*.48,.46),(.24*h,r,.72),(.71*h,r*.81,.97),
+                          (h,r*(.29+.092*sin(seed)),1.14)],tint,sides,deform=scallop)
+    crown(foot,size,height,8)
+    if clustered:
+        # Place smaller lobes across the hill rather than behind the main crown.
+        angle = .46*sin(seed)
+        x,z = -foot[2],foot[0]
+        norm = (x*x+z*z)**.5
+        for sign in (-1,1):
+            spread = sign*size*(.67+.18*cos(seed+sign))
+            center = add(foot,(spread*(x-angle*z)/norm,.06*height,spread*(z+angle*x)/norm))
+            crown(center,size*(.51+.11*sign),height*(.72+.21*sin(seed+sign)),5)
 
 
 def spire(m, foot, h, tint):
-    m.profile(foot, [(-.19*h,.07*h,.57),(.17*h,.128*h,.78),(.55*h,.103*h,.89),
-                     (.83*h,.064*h,1), (h,.009*h,1.14)], tint, 7)
+    def lean(p,a,i,color):
+        t = (p[1]-foot[1])/h
+        phase = foot[0]+foot[2]*.78
+        bend = h*(.072*t*t*sin(phase)+.012*sin(7*t+phase))
+        ripple = 1+.15*cos(3*a+i+phase)
+        x,y,z = (v-c for v,c in zip(p,foot))
+        return add(foot,(x*ripple+bend,y,z*ripple+.43*bend)),mul(color,.94+.092*cos(a*3+i))
+    m.profile(foot, [(h*y,h*r,s) for y,r,s in [
+        (-.2,.064,.55),(.16,.127,.78),(.39,.101,.84),(.46,.113,.91),
+        (.63,.076,.89),(.69,.082,.97),(.88,.038,1),(.986,.008,1.12)]],
+        tint,7,deform=lean)
 
 
 def hills(prairie):
@@ -37,7 +69,7 @@ def hills(prairie):
         radius = (118,207)[layer]
         def crest(a):
             wave = .155*sin(a*5+layer*3)+.088*cos(9*a+layer)+.052*sin(17*a+layer)+.017*cos(31*a)
-            return ((8,16)[layer] if prairie else (23.5,53)[layer])*(1+wave)
+            return ((8,16)[layer] if prairie else (21.5,43)[layer])*(1+wave)
 
         for row,(distance,rise,shade) in enumerate(((1.33,-.15,.6),(1.07,.92,.87),
                 (1,1,1.08),(.955,.97,1),(.88,.76,.88),(.8,.32,.75),(.775,-.48,.62))):
@@ -46,7 +78,7 @@ def hills(prairie):
                 a = i*tau/256
                 r = radius*distance
                 y = rise*crest(a)-1.5
-                tint = "8596ae" if layer else "b8af60" if prairie else "92994e"
+                tint = "7087a7" if layer else "b8af60" if prairie else "91944d"
                 stroke = .056*sin(23*a+row*.4)+.035*cos(37*a+row*.9)
                 uv.append((1,layer))
                 ring.append(m.point((r*sin(a),y,-r*cos(a)),paint(tint,shade+stroke)))
@@ -54,18 +86,36 @@ def hills(prairie):
                 m.strip(ring,last)
             last = ring
         if layer:
+            # Sparse copses on the far watershed. Use an independent stream
+            # so they never move the orchards or the village below.
+            ridge = Random(422)
+            for i in range(39):
+                center = (i+ridge.random())*tau/39
+                for j in range(-2,3):
+                    a = center+j*.015+ridge.uniform(-.004,.004)
+                    d = ridge.uniform(.936,.988)
+                    slope = .97+(d-.955)*(2.8 if d < .955 else 2/3)
+                    foot = (radius*d*sin(a),crest(a)*slope-1.88,-radius*d*cos(a))
+                    size = ridge.uniform(2.1,4.2)*(1-.16*abs(j))
+                    if j == 0 and i%3 == 0:
+                        spire(m,foot,size*2.3,"526580")
+                    else:
+                        thicket(m,foot,size,"617592")
+            uv.extend([(.25,1)]*(len(m.points)-len(uv)))
             continue
         for i in range(38):
             angle = rng.uniform(0,tau)
             for j in range(rng.randint(3,7)):
                 a = angle + rng.uniform(-.084,.084)
-                r = radius*rng.uniform(.927,.981)
-                foot = (sin(a)*r,crest(a)*.91-1.5,-cos(a)*r)
+                d = rng.uniform(.927,.981)
+                r = radius*d
+                slope = .97 + (d-.955)*(2.8 if d < .955 else 2/3)
+                foot = (sin(a)*r,crest(a)*slope-1.65,-cos(a)*r)
                 if j==0 or j==1 and not prairie:
-                    spire(m,foot,rng.uniform(4,10),"385848")
+                    spire(m,foot,rng.uniform(4,9.1),"385848")
                 else:
-                    size = rng.uniform(1.4,3.4)
-                    thicket(m,foot,size,"586f40" if j%2 else "748348")
+                    size = rng.uniform(1.25,2.85)
+                    thicket(m,foot,size,"586f40" if j%2 else "748348", clustered=True)
         if not prairie:
             # Clumps follow the descending field boundaries, breaking up the skyline.
             for i in range(61):
@@ -74,14 +124,31 @@ def hills(prairie):
                     a = angle + j*.009 + rng.uniform(-.018,.018)
                     d = rng.uniform(.895,.93) + j*.007
                     r = radius*d
-                    slope = .76 + (min(.955,d)-.88)*2.8
-                    y = crest(a)*slope-1.85
+                    slope = .97 + (d-.955)*(2.8 if d < .955 else 2/3)
+                    y = crest(a)*slope-1.99
                     foot = (r*sin(a),y,-r*cos(a))
                     if j==1 and i%3==0:
                         spire(m,foot,rng.uniform(4,7),"455637")
                     else:
-                        thicket(m,foot,rng.uniform(1.3,2.8),rng.choice(("627136","87923e","7d822d")))
-        uv.extend([(0,0)]*(len(m.points)-len(uv)))
+                        thicket(m,foot,rng.uniform(.86,2.24),rng.choice(("627136","87923e","7d822d")), clustered=j%2==0)
+        # Broken hedges wind down the nearer slope. Keep the hamlet and
+        # skyline clear by anchoring each group between the lower two rings.
+        grove = Random(137)
+        for i in range(33 if prairie else 55):
+            angle = (i+grove.uniform(-.35,.35))*tau/(33 if prairie else 55)
+            depth = grove.uniform(.832,.885)
+            tilt = grove.uniform(-.025,.025)
+            for j in range(-2,3):
+                a = angle + j*.018 + grove.uniform(-.006,.006)
+                d = depth + tilt*j*.5 + grove.uniform(-.006,.006)
+                slope = .76 + (d-.88)*(5.5 if d < .88 else 2.8)
+                foot = (radius*d*sin(a),crest(a)*slope-2.08,-radius*d*cos(a))
+                if j == 1 and i%4 == 0:
+                    spire(m,foot,grove.uniform(4.5,7.6),"344f38")
+                else:
+                    size = grove.uniform(1.19,2.04)*(1.29-.18*abs(j))
+                    thicket(m,foot,size,grove.choice(("445f37","677f38","848739")),clustered=j==0)
+        uv.extend([(.25,0)]*(len(m.points)-len(uv)))
         if not prairie:
             # Sunlit hill hamlet, with a belfry rising out of the tiled roofs.
             for i,(a,w,h) in enumerate(((.335,4.4,3),(.371,5,4),(.412,3.2,9),(.446,4.4,4),(.48,4,3))):
@@ -99,7 +166,30 @@ def hills(prairie):
                 else:
                     m.slab([(-w*.6,h-.2),(0,h+1.67),(w*.6,h-.2)][::-1],-2.7,2.7,ROOF,closed=True)
                     m.block(0,h-1.7,.96,1.36,2.2,2.3,DARK)
+            # A smaller group on a terrace below the eastern skyline.
+            for a,w,h in [(1.452,3.7,2.6),(1.482,3.2,3.2),(1.503,2.26,6.2),(1.535,4.1,2.85)]:
+                r = radius*(.877 if h>3 else .862)
+                base = crest(a)*(.76+5.5*(r/radius-.88))-2.46
+                x,z = sin(a)*r,-cos(a)*r
+                m.plane((x,base,z),(cos(a),0,sin(a)),Y)
+                m.block(0,h/2-2.5,w,h+5,-1.8,1.8,"bf9c79",.1,closed=True)
+                m.block(0,h-.17,w+.18,.21,-1.94,1.94,"985239",closed=True)
+                if h>6:
+                    m.block(0,h-1.42,.58,1.16,1.79,1.92,DARK,.18)
+                    m.block(0,h-2.51,w+.18,.24,-1.92,1.92,"ad714f",closed=True)
+                    m.profile((x,base+h,z),[(0,2.6,.73),(.24,2.18,1),(2.84,.09,1.14)],"9d5947",4,
+                              ref=(cos(a+.785),0,sin(a+.785)))
+                else:
+                    m.slab([(w*.6,h-.1),(0,h+1.61),(-w*.6,h-.1)],-2,2,"a66149",closed=True)
+                    for u in (-.86,.86):
+                        m.block(u,h-1.26,.52,.79,1.78,1.9,"725146")
             uv.extend([(0,0)]*(len(m.points)-len(uv)))
+            for i in range(14):
+                a = 1.431+.009*i
+                r = radius*.839
+                foot = (sin(a)*r,crest(a)*.535-1.87,-cos(a)*r)
+                thicket(m,foot,1.67+.56*sin(i*2.13),"64703a",clustered=i%4==0)
+            uv.extend([(.25,0)]*(len(m.points)-len(uv)))
     save(m,"prairie" if prairie else "hollow",uv)
 
 
@@ -132,7 +222,7 @@ def island():
         oval(m,(x,size*.57,z),(size*1.23,size,size),rng.choice(("527441","74924b","43684c")),8)
         if i%5==1:
             palm(m,(x,1,z),rng.uniform(6,10))
-    uv.extend([(0,0)]*(len(m.points)-len(uv)))
+    uv.extend([(.25,0)]*(len(m.points)-len(uv)))
     save(m,"island",uv)
 
 

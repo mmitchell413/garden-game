@@ -112,6 +112,9 @@ var rained := 0.0
 var _next_id := 1
 ## The day it is, for yearly plants to count from. Kept up by pass_night and Session.
 var current_day := 1
+var first_days := preload("res://src/garden/first_days.gd").new()
+var outing := preload("res://src/garden/discoveries.gd").new()
+var project := preload("res://src/garden/season_projects.gd").new()
 ## Stops reached in this garden during the current festival.
 var festival_stops := 0
 
@@ -1385,6 +1388,9 @@ static func _count(tally: Dictionary, key: String) -> void:
 
 func to_dictionary() -> Dictionary:
 	return {"pieces": layout.pieces.duplicate(true), "next_piece": layout.next_id,
+		"first_days": first_days.snapshot(),
+		"outing": outing.snapshot(),
+		"project": project.snapshot(),
 		"resting": _resting.duplicate(), "soil": soil.duplicate(true), "plants": plants.duplicate(true), "market": market.to_dictionary(), "next_id": _next_id, "rained": rained, "today": current_day, "festival_stops": festival_stops}
 
 
@@ -1442,6 +1448,9 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 			if square is Vector2i and resting[square] is float:
 				garden._resting[square] = clampf(resting[square], 0.0, 1.0)
 	garden.current_day = raw["today"] if raw.get("today") is int else 1
+	garden.first_days.restore(raw.get("first_days"), garden.current_day)
+	garden.outing.restore(raw.get("outing"))
+	garden.project.restore(raw.get("project"))
 	# Before there were other gardens, neighbors counted by the date.
 	if GardenCalendar.festival_open(garden.current_day) and raw.get("festival_stops") is int:
 		garden.festival_stops = clampi(raw.festival_stops, 0, GardenCalendar.ALL_STOPS)
@@ -1502,6 +1511,12 @@ static func _fits(raw: Variant, example: Dictionary) -> bool:
 
 ## Applies a change that the host made.
 func apply_patch(patch: Dictionary) -> void:
+	if patch.has("outing"):
+		outing.restore(patch.outing)
+	if patch.has("project"):
+		project.restore(patch.project)
+	if patch.has("first_days"):
+		first_days.restore(patch.first_days, current_day)
 	if patch.has("festival_stops"):
 		festival_stops = patch.festival_stops
 	# Clear what has gone before adding, because pieces and plants may swap places.

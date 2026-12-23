@@ -9,7 +9,10 @@ void vertex() {
 	local = VERTEX;
 }
 
+#include "model_light.gdshaderinc"
+
 void fragment() {
+	garden_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// The generator leaves the cap, rafters and bindings at UV zero.
 	// The other two UV ranges each describe a single spot or palm bundle.
 	vec2 p = vec2(local.x + 0.57 * local.z, local.y - 0.43 * local.z);
@@ -17,7 +20,21 @@ void fragment() {
 	float detail = 1.0 - smoothstep(0.005, 0.028, length(fwidth(p)));
 	float grain = detail * (value_noise(p * 49.0) - 0.5);
 	vec3 base = COLOR.rgb;
-	if (UV.x > 2.5) {
+	if (UV.x > 19.5) {
+		// Meadow mushrooms have a single uninterrupted dome.
+		vec3 cap = normalize(local - vec3(0.0, 0.493, 0.0));
+		float nearest = 2.0;
+		for (int i = 0; i < 10; i++) {
+			float a = float(i) * 2.4;
+			int band = i % 4;
+			float tilt = band == 0 ? 0.36 : (band == 1 ? 0.68 : (band == 2 ? 0.965 : 1.173));
+			vec3 center = vec3(cos(a) * sin(tilt), cos(tilt), sin(a) * sin(tilt));
+			nearest = min(nearest, distance(cap, center) / (0.104 + 0.038 * sin(3.4 * float(i))));
+		}
+		float blur = 0.07 + min(fwidth(nearest), 0.5);
+		base = mix(vec3(0.99, 0.79, 0.5), base, smoothstep(0.92 - blur, 0.92 + blur, nearest + 0.09 * wash));
+		base *= 1.0 + 0.095 * wash + 0.028 * grain;
+	} else if (UV.x > 2.5) {
 		float x = (UV.x - 3.5) * 2.0;
 		float along = UV.y;
 		float bend = x + 0.047 * sin(along * 6.0 + wash * 3.0);
@@ -29,7 +46,7 @@ void fragment() {
 		if (edge < 0.0) {
 			discard;
 		}
-		base *= 0.93 + 0.14 * strands + 0.076 * fine + 0.12 * wash;
+		base *= 0.953 + 0.094 * strands + 0.032 * fine + 0.12 * wash;
 		base += vec3(0.13, 0.073, 0.018) * (1.0 - smoothstep(0.0, 0.065, edge));
 	} else if (UV.x > 0.5) {
 		vec2 spot = (UV - vec2(1.5, 0.5)) * 2.0;
@@ -42,18 +59,17 @@ void fragment() {
 		base *= 0.95 + 0.1 * wash + 0.054 * grain;
 	} else {
 		float stroke = value_noise(p * vec2(16.0, 10.0)) - 0.5;
-		base *= 1.0 + 0.115 * wash + 0.079 * stroke + 0.049 * grain;
+		base *= 1.0 + 0.082 * wash + 0.037 * stroke + 0.023 * grain;
 	}
 	ALBEDO = mix(base * (1.0 - wet_ground * 0.12), SNOW,
 		snow_on(dot(NORMAL, VIEW_MATRIX[1].xyz), wash + 0.5));
+	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
 
 void light() {
-	float facing = dot(NORMAL, LIGHT);
-	float diffuse = 0.65 * smoothstep(-0.54, 0.53, facing) + 0.27 * smoothstep(0.08, 1.0, facing);
-	vec3 bounce = vec3(0.097, 0.10, 0.122) * (1.0 - diffuse);
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (bounce * (LIGHT_IS_DIRECTIONAL ? 1.0 : ATTENUATION)
-		+ diffuse * ATTENUATION);
+	float sunlight = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * model_light(NORMAL, LIGHT, VIEW, VIEW_MATRIX[1].xyz,
+		sunlight, LIGHT_IS_DIRECTIONAL, 0.19);
 }

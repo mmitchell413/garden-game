@@ -17,12 +17,16 @@ var _meadow: Meadow
 var _scenery: Scenery
 var _backdrop: Backdrop
 var _market: MarketGreen
+var _finds: Node3D
 var _beds := GardenView.new()
 var _built := BuildView.new()
 var _sky := SkyRig.new()
 var _weather := WeatherView.new()
 var _clover := preload("res://src/world/clover.gd").new()
 var _gardener := Session.HOST_ID
+var _invited := false
+var _celebrating := 0.0
+var _perch_time := 0.0
 var _robin := Robin.new()
 var _soundscape := Soundscape.new()
 var _backdrop_camera := Camera3D.new()
@@ -50,6 +54,14 @@ func _ready() -> void:
 	Session.day_started.connect(func(_day: int, _notes: Array[String]) -> void: _weather.snap())
 	Session.tool_used.connect(_on_tool_used)
 	Session.garden_changed.connect(_hear_building)
+	Session.garden_replaced.connect(_reset_invitation)
+	Session.garden_changed.connect(func(patch: Dictionary) -> void:
+		if patch.get("find") in ["cottage", "pond", "call"] or (patch.get("find") == "feather" and Session.garden.outing.done):
+			_perch_time = 12.0
+			Sounds.play_at("songbird", _map.on_ground(Session.garden.first_days.spot("call")), -3.0)
+		if patch.get("find") == "lift":
+			_celebrating = 1.8
+			_clover.greet())
 	Session.sleepers_changed.connect(_show_sleepers)
 	Settings.changed.connect(func() -> void: _meadow.set_density(Settings.grass_density))
 
@@ -83,6 +95,10 @@ func _match_place() -> void:
 	if _backdrop.sea_material:
 		_sky.water_surfaces.append(_backdrop.sea_material)
 	_market.build(_map)
+	if Place.here.id == Place.HOME:
+		_finds = preload("res://src/world/first_days_view.gd").new()
+		_land.add_child(_finds)
+		_finds.build(_map)
 	_built.lay_on(ground, _meadow)
 	_weather.snap()
 
@@ -112,7 +128,10 @@ func _face_garden(gnome: Gnome) -> void:
 
 ## Brings everyone in the session into the garden.
 func enter() -> void:
+	_reset_invitation()
 	_match_place()
+	if Place.here.id == Place.HOME:
+		_finds.refresh()
 	_shown_hour = Session.clock.hour
 	_weather.snap()
 	_match_roster()
@@ -179,14 +198,69 @@ func gnome(id: int) -> Gnome:
 	return _gnomes.get(id)
 
 
+func _reset_invitation() -> void:
+	_perch_time = 0.0
+	_invited = false
+	_celebrating = 0.0
+
+
+func _guide_perch(gnome: Gnome) -> Vector3:
+	var first := Session.garden.first_days
+	if Place.here.id != Place.HOME:
+		return Vector3.INF
+	var feet := Vector2(gnome.position.x, gnome.position.z)
+	if _perch_time > 0.0 and first.perch != "":
+		return _map.on_ground(first.spot("call")) + Vector3.UP * 1.12
+	var outing := Session.garden.outing
+	if outing.active("packet") and feet.distance_to(outing.LEAVES[outing.variant]) < 5.0:
+		return _map.on_ground(outing.LEAVES[outing.variant] + Vector2(0.9, -1.0))
+	if outing.active("feather") or (outing.active("wings") and Market.WINGS.flying(Session.clock.hour)):
+		var goal := outing.point(_map, first, Session.garden.market)
+		if feet.distance_to(goal) < 9.0:
+			var toward := feet.direction_to(goal)
+			var perch := goal + toward.orthogonal() * 0.95
+			if outing.id == "feather" and not outing.stage and feet.distance_to(goal) > 4.0:
+				perch = goal - toward * 3.0
+			return _map.on_ground(perch)
+	if Session.clock.day >= 6 and not first.kit and feet.distance_to(first.KIT) < 4.0:
+		return _map.on_ground(first.KIT + Vector2(1.0, 0.1))
+	if Session.clock.day == 5:
+		for i in _map.festival_stops.size():
+			if (Session.garden.festival_stops & (1 << i)) == 0 and feet.distance_to(_map.festival_stops[i]) < 9.0:
+				var flag := _map.festival_stops[i]
+				return _map.on_ground(flag + flag.direction_to(feet).orthogonal() * 0.95)
+	if Session.clock.day == 1 and not first.pulled and not Session.garden.plants.is_empty():
+		if feet.y > 6 and feet.y < 14 and absf(feet.x) < 4:
+			return _map.on_ground(first.PLANTER) + Vector3(-0.75, 0.1, 0)
+	if Session.clock.day == 2:
+		if _celebrating > 0.0:
+			return _map.on_ground(first.ROUTE[-1])
+		if first.found:
+			return Vector3.INF
+		if Session.trail_leader:
+			return _map.on_ground(first.ROUTE[Session.trail_step])
+		if feet.distance_to(first.ROUTE[0]) < 5.0:
+			if not _invited:
+				Sounds.play_at("songbird", _map.on_ground(first.ROUTE[0]), -3.0)
+				_clover.greet()
+				_invited = true
+			return _map.on_ground(first.ROUTE[0])
+	return Vector3.INF
+
+
+
 func _physics_process(delta: float) -> void:
-	if not Session.is_active() or Session.garden.market.clover_days == 0:
+	if not Session.is_active() or (Session.garden.market.clover_days == 0 and _perch_time <= 0.0):
 		_clover.rest()
 		return
+	_perch_time = maxf(0.0, _perch_time - delta)
+	_celebrating = maxf(0.0, _celebrating - delta)
+	if Session.trail_leader:
+		_gardener = Session.trail_leader
 	if not _gnomes.has(_gardener):
 		_gardener = Session.HOST_ID
 	if _gnomes.has(_gardener):
-		_clover.follow(_gnomes[_gardener], _map, Session.garden.market.bond(), delta)
+		_clover.follow(_gnomes[_gardener], _map, Session.garden.market.bond(), delta, _guide_perch(_gnomes[_gardener]))
 
 
 func _process(delta: float) -> void:
@@ -279,6 +353,9 @@ func _on_pose_received(id: int, pose: Dictionary) -> void:
 func _on_wave_received(id: int) -> void:
 	if _gnomes.has(id):
 		_gnomes[id].wave()
+		if Session.clock.day == 2 and not Session.trail_leader:
+			_invited = false
+			_gardener = id
 
 
 func _on_tool_used(id: int, tool: Garden.Tool, _slot: Vector2i) -> void:

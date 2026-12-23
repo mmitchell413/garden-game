@@ -9,6 +9,7 @@ const BARREL := preload("res://assets/models/scenery/barrel.glb")
 const RAINWATER := preload("res://assets/models/scenery/rainwater.glb")
 const MOSS := preload("res://assets/models/wildlife/moss.glb")
 const TWIG := preload("res://assets/models/wildlife/twig.glb")
+const SPIKES := preload("res://assets/models/wildlife/border_spikes.glb")
 const SORREL := preload("res://assets/models/wildlife/wood_sorrel.glb")
 const LITTER := preload("res://assets/models/landscape/litter.glb")
 const SEDGE := preload("res://assets/models/landscape/sedge.glb")
@@ -52,7 +53,7 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 	_map = map
 	_rng.seed = 31
 	# A material of its own, because its glow changes through the day.
-	_glass = Paint.toon(Color("f7dc9a")).duplicate()
+	_glass = Paint.toon(Color("807568")).duplicate()
 	_glass.set_shader_parameter("glow", Palette.BUTTER)
 	_kit = BoundaryKit.REGIONS[map.land["home"]]
 	var home := Home.new()
@@ -75,6 +76,7 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 		add_child(landmark)
 		landmark.build(map, _glass)
 	_add_fence()
+	_add_flower_borders()
 	_add_stones()
 	for spot: Array in map.land["lanterns"]:
 		_add_lantern(MapData.point_of(spot))
@@ -142,6 +144,9 @@ func _update_mooncaps(night: float) -> void:
 			_tails[j].set_shader_parameter("glow_strength", 1.55 + 0.65 * sin(t * 2.8 + j * 2))
 	for i in _pools.size():
 		var waiting := active and not (Session.garden.market.fireflies & (1 << i))
+		var outing := Session.garden.outing
+		var dancing := active and outing.parade(Session.garden.market) and i == (outing.variant + outing.stage) % 3
+		waiting = waiting or dancing
 		_pools[i].visible = night > 0.01
 		_pools[i].light_energy = night * (1.1 if waiting else 0.4)
 		for j in 3:
@@ -150,6 +155,8 @@ func _update_mooncaps(night: float) -> void:
 			if waiting:
 				var a := t * 0.77 + j * TAU / 3.0 + i
 				bug.position = Vector3(0.59 * cos(a), 1.24 + 0.21 * sin(a * 3.0 + j), 0.47 * sin(a))
+				if dancing and outing.done:
+					bug.position = Vector3(0.9 * sin(2 * a), 1.45 + 0.42 * cos(a), 0.55 * sin(a))
 				bug.rotation.y = PI - a
 
 
@@ -220,6 +227,33 @@ func _refresh_mail() -> void:
 
 
 ## A paling fence around the garden with openings where paths meet it.
+# Group tall spikes and low cream flowers against the fence, with open
+# stretches between groups. Stay outside the build grid and both gateways.
+func _add_flower_borders() -> void:
+	var spikes: Array[Transform3D] = []
+	var sorrel: Array[Transform3D] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3481
+	for normal: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		var along := normal.orthogonal()
+		var half := MapData.GARDEN_HALF
+		var span := absf(along.dot(half))
+		for t: float in [-0.79, -0.41, 0.35, 0.74]:
+			var center := normal * half + along * (span * t + rng.randf_range(-0.57, 0.57))
+			for j in range(-2, 3):
+				var at := center + along * (j * 0.45) + normal * rng.randf_range(-0.13, 0.21)
+				if not _map.is_dry(at) or _map.path_distance(at) < 1.4 or _map.pond_distance(at) < 0.9:
+					continue
+				var scale_by := rng.randf_range(0.84, 1.16)
+				var pose := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * scale_by)
+				if j == 0 or j == 1:
+					spikes.append(Transform3D(pose, _map.on_ground(at)))
+				else:
+					sorrel.append(Transform3D(pose.scaled(Vector3.ONE * 1.43), _map.on_ground(at)))
+	_scatter(SPIKES, spikes)
+	_scatter(SORREL, sorrel)
+
+
 func _add_fence() -> void:
 	var half := MapData.GARDEN_HALF + Vector2(0.6, 0.6)
 	var corners: Array[Vector2] = [
@@ -250,7 +284,9 @@ func _add_fence() -> void:
 			for j in count + 1:
 				var at := from + along * lerpf(span.x, span.y, float(j) / count)
 				var jitter := _rng.randf_range(-0.08, 0.08)
-				var lean := turn * Basis(Vector3.BACK, _rng.randf_range(-0.05, 0.05))
+				var lean := turn * Basis(Vector3.BACK, _rng.randf_range(-0.067, 0.067))
+				# Vary the sawn widths without moving perches or changing the random stream.
+				lean = lean.scaled_local(Vector3(1.0 + 0.105 * sin(j * 2.37 + i), 1.0, 1.0))
 				var shade := _rng.randf() * 0.18
 				# Sample even at shared corners and gate posts to keep later scenery seeded.
 				var gate_post := i % 2 == 0 and (absf(at.x) < 1.8 or absf(absf(at.x) - 3.0) < 0.15)
@@ -356,7 +392,7 @@ func _add_mushrooms() -> void:
 			shape.shape = cylinder
 			shape.position.y = 0.46
 			mushroom.add_child(shape)
-			GardenKit.part(mushroom, STEM, GardenKit.Finish.WOOL, Color.WHITE)
+			GardenKit.part(mushroom, STEM, GardenKit.Finish.BOTANICAL, Color.WHITE)
 			var cap := MeshInstance3D.new()
 			cap.mesh = GardenKit.mesh(CAPS[_rng.randi() % CAPS.size()])
 			cap.material_override = _cap_material
@@ -443,9 +479,9 @@ func _scatter(scene: PackedScene, poses: Array[Transform3D]) -> void:
 	if poses.is_empty():
 		return
 	var patch := Props.draw_many(self, GardenKit.mesh(scene), Color.WHITE, poses)
-	patch.material_override = GardenKit.painted(GardenKit.Finish.BARK, Color.WHITE)
+	patch.material_override = GardenKit.painted(GardenKit.Finish.BARK if scene == TWIG else GardenKit.Finish.BOTANICAL, Color.WHITE)
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if scene == SORREL:
+	if scene == SORREL or scene == SPIKES:
 		patch.set_instance_shader_parameter("flutter", 4.0)
 
 
@@ -470,10 +506,10 @@ func _add_pond_life(water: ShaderMaterial) -> void:
 			Vector3(0.4, 0.0, 3.2), Vector3(-3.4, 0.0, 1.4)]:
 		var size := _rng.randf_range(0.8, 1.4)
 		pads.append(Vector3(spot.x, spot.z, size * 0.53))
-		GardenKit.part(self, PAD, GardenKit.Finish.WOOL, Color.WHITE, center + spot,
+		GardenKit.part(self, PAD, GardenKit.Finish.BOTANICAL, Color.WHITE, center + spot,
 			Vector3(0.0, rad_to_deg(atan2(spot.z, spot.x)), 0.0), Vector3.ONE * size)
 	for spot: Vector3 in [Vector3(1.8, 0.008, 1.3), Vector3(-2.2, 0.008, -2.0)]:
-		GardenKit.part(self, LILY, GardenKit.Finish.WOOL, Color.WHITE, center + spot)
+		GardenKit.part(self, LILY, GardenKit.Finish.BOTANICAL, Color.WHITE, center + spot)
 	# A ring of flat stones, open where the path arrives.
 	var rim: Array[Transform3D] = []
 	var rim_tints: Array[Color] = []
@@ -500,8 +536,8 @@ func _add_pond_life(water: ShaderMaterial) -> void:
 		reeds.append(Transform3D(lean.scaled_local(Vector3(1.0, height, 1.0)), foot + lean.y * height / 2.0))
 		if i % 3 == 0:
 			heads.append(Transform3D(lean, foot + lean.y * height))
-	_paint_many(REED, GardenKit.Finish.WOOL, reeds)
-	_paint_many(CATTAIL, GardenKit.Finish.WOOL, heads)
+	_paint_many(REED, GardenKit.Finish.BOTANICAL, reeds)
+	_paint_many(CATTAIL, GardenKit.Finish.BOTANICAL, heads)
 	if water:
 		water.set_shader_parameter("pads", pads)
 		water.set_shader_parameter("bank_profile", _bank_profile(center, rim, reeds))

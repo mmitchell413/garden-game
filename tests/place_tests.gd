@@ -458,6 +458,22 @@ func _test_walking(place: Place) -> void:
 	_check((Session.garden.festival_stops & 4) != 0, "festival stop 3 in " + place.id)
 	await _walk_to(gnome, map.paths[2][-1])
 	_check(map.market_distance(_feet(gnome)) < 0.0, "%s: the market can be reached" % place.id)
+	for who: String in map.keepsakes:
+		Session.story_action(who, 0, map.stalls[who])
+		var target: Vector2 = map.keepsakes[who]
+		var start := target + target.direction_to(Vector2.ZERO) * 2.7
+		gnome.stand_at(map.on_ground(start) + Vector3.UP * 0.1)
+		await _walk_to(gnome, target)
+		Session.story_action(who, 1, _feet(gnome))
+		_equal(Session.garden.market.stories[who], 2, "recover %s's keepsake in %s" % [who, place.id])
+		Session.story_action(who, 2, map.stalls[who])
+	gnome.stand_at(map.on_ground(map.paths[2][1].lerp(map.paths[2][2], 0.55)) + Vector3.UP * 0.1)
+	await _walk_to(gnome, map.botanical)
+	_check(_feet(gnome).distance_to(map.botanical) < Session.STORIES.REACH, "reach restored bell in " + place.id)
+	var compost := Session.garden.market.compost
+	Session.story_action("bell", 0, _feet(gnome))
+	Session.story_action("bell", 0, _feet(gnome))
+	_equal(Session.garden.market.compost, compost, "one gnome cannot duet alone")
 	gnome.stand_at(map.on_ground(map.paths[1][-2]) + Vector3.UP * 0.1)
 	await _walk_to(gnome, map.rod)
 	Session.fish(Vector2.ZERO)

@@ -18,6 +18,7 @@
 #   tend X Y X Y ...    walk to each slot in turn and click it
 #   hold ACTION SECONDS hold a key: move_forward, move_back, move_left, move_right, skip_along
 #   look RIGHT UP       turn the view by degrees with the mouse
+#   face X Y Z          look directly at a world position
 #   walk_to X Z         walk in a straight line; says so if something is in the way
 #   wait SECONDS        let the game run
 #   hour HOUR           jump forward to this time of day, such as 19.5
@@ -27,6 +28,9 @@
 #   switch_away         act as if the player went to another window, which pauses the game
 #   shot NAME           save NAME.jpg
 #   state               print position, date, time and players
+#   forecast_seed N     use a repeatable forecast on the first solo day
+#   outing              print the current discovery and its progress
+#   --unattended        resume after desktop focus loss during long capture runs
 #
 # The garden is saved in OUTPUT_FOLDER, so a second run there carries on from the first.
 #

@@ -43,6 +43,8 @@ var cottage_turn := 0.0
 ## Where to stand to go to bed.
 var door := Vector2.ZERO
 var mailbox := Vector2.ZERO
+var keepsakes: Dictionary[String, Vector2] = {}
+var botanical := Vector2.ZERO
 var nectar := PackedVector2Array()
 var mooncaps := PackedVector2Array()
 var festival_stops := PackedVector2Array()
@@ -99,6 +101,13 @@ func _init(from_land: Dictionary) -> void:
 	rack_turn = atan2(face.x, face.y)
 	# Keep the trail just off the paths, mirrored with the cottage in each garden.
 	var side := cottage.sign()
+	botanical = Vector2(12, -16) * side
+	# A narrow spur leads from the market path to the old bell.
+	paths.append(PackedVector2Array([paths[2][1].lerp(paths[2][2], 0.55), botanical]))
+	keepsakes["bramble"] = point_of(land["barrow"]) + Vector2(0.9, 3.35) * side
+	keepsakes["pip"] = paths[1][-2].lerp(rod, 0.5) + Vector2(1.12, -0.4) * side
+	keepsakes["burdock"] = tunnel_stand + Vector2(-1.95, 0.56) * side
+	keepsakes["wren"] = point_of(land["market_sign"]) + Vector2(1.17, -0.95) * side
 	# In Market.TRAILS order, on the verges of the three main paths.
 	nectar.append(paths[0][2] + Vector2(1.8, 2.0) * side)
 	nectar.append(paths[1][2] + Vector2(-2.85, -2.1) * side)

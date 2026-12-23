@@ -62,10 +62,10 @@ static func _load() -> void:
 
 
 ## A different line each day, warmer once you know each other.
-func greeting(market: Market, day: int) -> String:
-	if market.earned == 0:
+func greeting(market: Market, day: int, shared_projects := 0) -> String:
+	if market.earned == 0 and not shared_projects:
 		return greetings[0]
-	var lines := friendly if market.favors.get(id, 0) >= FRIEND_AFTER else greetings.slice(1)
+	var lines := friendly if market.favors.get(id, 0) + shared_projects >= FRIEND_AFTER else greetings.slice(1)
 	return lines[day % lines.size()]
 
 

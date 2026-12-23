@@ -39,9 +39,25 @@ def paint(hex_code, shade=1):
     return tuple(min(1, c / 255 * shade) for c in bytes.fromhex(hex_code))
 
 
+# UV.x selectors used by markings.gdshaderinc, structures and organic_roof.
+MARKINGS = {
+    "frog_face": 1, "frog_leg": 3, "ladybug_shell": 4, "ladybug_head": 5,
+    "dwarf_face": 6, "robin_head": 7, "bee_stripes": 8, "insect_head": 9,
+    "wing_dots": 10, "whorl": 11, "eye_stalk": 12, "clover_head": 13,
+    "fish_spots": 14, "fish_bars": 15, "bunny": 16, "sun": 17, "pumpkin": 18,
+    "snowman": 19, "mushroom": 20, "perch_bars": 21,
+}
+
+
 class Model:
     def __init__(self):
         self.points, self.colors, self.faces = [], [], []
+        self.regions = {}
+
+    def mark(self, region, first=0, scale=1):
+        """Tag a complete surface for the markings shader. Never split a triangle."""
+        for i in range(first, len(self.points)):
+            self.regions[i] = (MARKINGS[region], scale)
 
     def point(self, p, color):
         self.points.append(p)
@@ -98,6 +114,9 @@ class Model:
         self.sweep([(p, radius, 1) for p in points], color, n, ref, soften=soften)
 
     def save(self, name, *, uv=None, uv2=None, normal_overrides=None):
+        if self.regions:
+            assert uv is None
+            uv = [self.regions.get(i, (0, 0)) for i in range(len(self.points))]
         normals = [O] * len(self.points)
         for a, b, c in self.faces:
             origin = self.points[a]
@@ -197,48 +216,90 @@ def hands():
 
     m.profile(O, [(0,.041,.72),(.005,.052,1),(.011,.055,1.12),(.041,.052,1.05),
                   (.046,.055,1.12),(.052,.05,.75),(.056,.047,.74),(.067,.06,.94),
-                  (.091,.064,1.04),(.1,.062,.95),(.105,.056,.77),(.123,.062,.94),(.21,.077,.92),(.27,.076,.85),(.31,.058,.78)],
-              "ededde", 48, Z, deform=knit)
-    m.save("sleeve")
+                  (.091,.064,1.04),(.1,.062,.95),(.105,.056,.77),(.123,.065,.94),
+                  (.162,.074,.98),(.21,.078,.99),(.255,.079,1),(.283,.077,1),
+                  (.309,.069,.98),(.331,.052,.95),(.347,.028,.94),(.352,.006,.92)],
+              "ededde", 48, Z, deform=knit, soften=True)
+    # Ease shoulder normals toward the coat at the join. Retain the
+    # direction of the sleeve axis when the character reaches forward.
+    shoulder = {}
+    for index,(x,y,z) in enumerate(m.points):
+        if z > .205:
+            blend = min(1,(z-.205)/.065)
+            shoulder[index] = (x,y*(1-.2*blend),(z-.248)*.86*blend-.009*(1-blend))
+    m.save("sleeve", normal_overrides=shoulder)
     leather, thread = "b77e49", "f2cf8b"
-    for wave in [False, True]:
-        m = Model()
-        def palm(p, t, i, color):
-            x, y, z = p
-            return (x, y, z*.55) if wave else (x*.62+.026,y,z), color
+    # One continuous curled glove. A closed section turns around the handle
+    # axis, from the bore over the knuckles and back around the little finger.
+    m = Model()
+    section = [(-.055,.035),(-.053,.043),(-.049,.048)]
+    section += [(i*.003,.054-.005*(i/15)**2) for i in range(-15,16)]
+    section += [(.049,.047),(.054,.041),(.056,.033),(.054,.028),
+                (.049,.024),(.041,.022),(0,.021),(-.041,.022),(-.05,.025),(-.054,.029)]
+    rings = []
+    for j,(z,r) in enumerate(section):
+        ring = []
+        for i in range(48):
+            a = tau*i/48
+            x,y = cos(a),sin(a)
+            back = max(0,x)**2
+            fingers = ((1-x)*.5)**1.4
+            shell = min(1,max(0,(r-.028)/.018))
+            groove = (.5+.5*cos(tau*(z/.027+.07*y)))**3 * fingers * shell
+            # Sweep the thumb pad diagonally over the curled fingers.
+            pad = max(0,-.89*x-.45*y)**5
+            thumb = pad * max(0,1-((z-.034+.022*y)/.029)**2)**2 * shell
+            radius = r + shell*(.006*back+.003*y) - .005*groove + .019*thumb
+            pos = (radius*x, radius*y-.005*back*shell, z+.009*thumb)
+            shade = .69+.31*shell+.065*y-.18*groove+.095*thumb
+            ring.append(m.point(pos,paint(leather,shade)))
+        rings.append(ring)
+    for j,ring in enumerate(rings):
+        m.strip(rings[j-1],ring)
+    m.save("grip")
 
-        m.profile(O, [(-.052,.023,.74),(-.038,.045,.9),(-.012,.055,1),
-                      (.023,.056,1.02),(.042,.047,1.08),(.048,.03,.94)], leather, 18, deform=palm, soften=True)
-        for i, length in enumerate([.078,.088,.082,.065]):
-            z = (i-1.5)*.027
-            if wave:
-                path = [((z,.029,0),.015,.87),((z*1.13,.067,0),.015,1),
-                        ((z*1.28,.027+length,.006),.013,1.06),
-                        ((z*1.29,.036+length,.009),.007,1.1)]
-            else:
-                path = [((.039,.018,z),.018,.84),((.02,.037,z),.017,1),
-                        ((-.009,.041,z),.017,1.12),((-.018,.037,z),.014,.89),((-.022,.033,z),.016,1.04),((-.035,.021,z),.015,1),
-                        ((-.037,-.006,z),.014,.94),((-.024,-.024,z),.013,.84),
-                        ((-.016,-.026,z),.008,.78)]
-            m.sweep(path, leather, 10, Z, soften=True)
-        if wave:
-            thumb = [(-.029,-.018,0),(-.06,.004,.004),(-.08,.032,.009),(-.082,.041,.01)]
-        else:
-            thumb = [(.022,-.019,.032),(-.007,-.023,.05),(-.035,-.012,.045),(-.042,-.004,.038),
-                     (-.05,.013,.016),(-.047,.02,.003)]
-        m.sweep([(p,.019 if i < len(thumb)-1 else .01, .95+.035*i)
-                 for i,p in enumerate(thumb)], "c38b54", 10, Z, soften=True)
-        # Saddle stitches along the gauntlet.
-        for i in range(20):
-            t = i*pi/10
-            def stitch(a):
-                return (.049*cos(a),-.026,.027*sin(a)) if wave else (.026+.03*cos(a),-.026,.05*sin(a))
-            m.cord([stitch(t),stitch(t+.16)],.0017,thread,5,Y)
-        if not wave:
-            for i in range(6):
-                z = -.037+i*.013
-                m.cord([(-.021,.036,z),(-.021,.036,z+.006)],.0013,thread,5)
-        m.save("wave" if wave else "grip")
+    # Relaxed hand. The fingertips curl inward, with a single continuous
+    # palm and a thumb ridge that runs diagonally across the inside.
+    m = Model()
+    def relaxed(p,t,i,color):
+        x,y,z = p
+        curl = max(0,-y/.068)
+        fingers = min(1,curl*1.8)
+        # Keep the back of the glove broad and roll the fingertips under it.
+        fold = (.5+.5*cos(tau*(z/.027+.09*sin(t)+.085*curl)))**4
+        groove = fold*fingers*(.35+.65*min(1,curl*1.65))
+        thumb = max(0,-cos(t+.84))**6 * max(0,1-((y+.003+z*.32)/.048)**2)**2
+        x = x*(.77-.115*groove)+.015-.035*curl*curl-.027*thumb
+        return (x,y+.008*groove+.011*fingers*(z/.055)**2,z-.013*thumb),mul(color,1-.215*groove+.08*thumb)
+    m.profile(O,[(-.068,.009,.8),(-.064,.031,.9),(-.055,.046,1),
+                 (-.037,.054,.99),(-.014,.057,1.02),(.009,.055,1),
+                 (.029,.049,.96),(.046,.042,.86),(.059,.036,.78)],
+              leather,64,deform=relaxed,soften=True)
+    m.save("gnome_hand")
+
+    # Open palm for the first-person wave.
+    m = Model()
+    def palm(p, t, i, color):
+        x, y, z = p
+        return (x,y,z*.55), color
+
+    m.profile(O, [(-.052,.023,.74),(-.038,.045,.9),(-.012,.055,1),
+                  (.023,.056,1.02),(.042,.047,1.08),(.048,.03,.94)], leather, 24, deform=palm, soften=True)
+    for i, length in enumerate([.078,.088,.082,.065]):
+        z = (i-1.5)*.027
+        path = [((z,.025,0),.017,.95),((z*1.13,.067,0),.015,1),
+                ((z*1.28,.027+length,.006),.013,1.06),
+                ((z*1.29,.036+length,.009),.006,1.1)]
+        m.sweep(path, leather, 12, Z, soften=True)
+    thumb = [(-.029,-.018,0),(-.06,.004,.004),(-.08,.032,.009),(-.082,.041,.01)]
+    m.sweep([(p,.019 if i < len(thumb)-1 else .009, .95+.035*i)
+             for i,p in enumerate(thumb)], "c38b54", 12, Z, soften=True)
+    for i in range(20):
+        t = i*pi/10
+        def stitch(a):
+            return (.049*cos(a),-.026,.027*sin(a))
+        m.cord([stitch(t),stitch(t+.16)],.0017,thread,5,Y)
+    m.save("wave")
 
 
 def crops():
@@ -255,8 +316,8 @@ def crops():
     def lobes(p, t, i, color):
         x,y,z = p
         groove = (.5+.5*cos(6*t+.13*i))**3
-        pinch = 1-groove*(.036+.092*y*y)
-        return (x*pinch,y*(1-.05*groove),z*pinch), mul(color,1-.09*groove)
+        pinch = 1-groove*(.014+.064*y*y)
+        return (x*pinch,y*(1-.05*groove),z*pinch), mul(color,1-.041*groove)
     m.profile(O, [(-.86,.12,.67),(-.895,.32,.8),(-.83,.52,.85),(-.66,.79,.91),
                   (-.34,.979,.95),(.05,1.04,1),(.41,.983,1.03),(.71,.79,1.04),
                   (.86,.54,1.06),(.91,.35,1),(.84,.2,.84),(.76,.09,.65)],
@@ -267,11 +328,12 @@ def crops():
         t = i*tau/5
         out = (cos(t),0,sin(t))
         side = cross(Y,out)
-        for j,(r,h,w) in enumerate([(.02,.83,.085),(.26,.975,.185),(.49,.967,.145),
-                                    (.69,.89,.097),(.898,.78+.19*sin(i*2),.012)]):
+        for j,(r,h,w) in enumerate([(.02,.83,.085),(.24,1.055,.212),(.44,1.112,.174),
+                                    (.64,1.052,.138),(.78,.93,.107),
+                                    (.88,.78+.11*sin(i*2),.065),(.97,.59+.19*sin(i*2),.009)]):
             # Thin diamond cross section with a raised central vein.
             p = add(mul(out,r),mul(Y,h))
-            ring = [m.point(add(p,mul(side,a*w),mul(Y,b*w)),paint("587633",s))
+            ring = [m.point(add(p,mul(side,a*w),mul(Y,b*w)),paint("69803a",s))
                     for a,b,s in [(1,0,1),(0,.47,1.31),(-1,0,1),(0,-.18,.78)]]
             if j:
                 m.strip(last,ring)

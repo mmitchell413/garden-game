@@ -7,21 +7,30 @@ from garden_kit import OUT, O, X, Y, Z, add, mul, paint
 
 # Board, shadow wood, trim, flower, lantern hood
 PALETTES = {
-    "stone": ("cf9057", "905536", "448579", "ff9292", "58637b"),
+    "stone": ("b88c64", "80583e", "598374", "ff9292", "58637b"),
     "farmhouse": ("fff0cb", "af7147", "b74938", "ffbf36", "ba4737"),
     "stump": ("996043", "694131", "83993d", "ffca78", "d3492b"),
     "villa": ("7fbbd0", "427392", "fff1cf", "fa5886", "42888c"),
     "chalet": ("b56840", "783d2b", "ad3a34", "fff5cf", "44556a"),
     "hut": ("e6b765", "ae6b37", "339e8a", "ff6951", "dd9338"),
 }
-BRASS, IRON = "f3b95f", "4b4146"
+BRASS, IRON = "e1ad62", "634938"
 
 
 def sprig(m, x, y, z, angle, length, width, color, height=.028):
     u, v = cos(angle), sin(angle)
-    ring = [(x+length*u*cos(a)-width*v*sin(a), y+length*v*cos(a)+width*u*sin(a))
-            for a in (tau*i/12 for i in range(12))]
-    m.mound(ring, z, (x, y), z+height, color)
+    # Taper botanical reliefs towards their stems. Leave studs and centres round.
+    petal = length > 1.17*width and height > .013
+    ring = []
+    for j in range(12):
+        a = tau*j/12
+        along, across = length*cos(a), width*sin(a)
+        if petal:
+            across *= 1+.21*cos(a)
+            across += width*.14*sin(a)**2*sin(3*angle)
+        ring.append((x+u*along-v*across,y+v*along+u*across))
+    shift = -.17*length if petal else 0
+    m.mound(ring, z, (x+u*shift, y+v*shift), z+height, color, .84 if petal else .78)
     # Give projecting petals a shaded underside when seen through the gate.
     if height > .02:
         m.cap(list(range(len(m.points)-1,len(m.points)-13,-1)))
@@ -30,8 +39,10 @@ def sprig(m, x, y, z, angle, length, width, color, height=.028):
 def flower(m, x, y, z, r, color, sunflower=False):
     n = 10 if sunflower else 6
     for i in range(n):
-        a = tau*i/n
-        sprig(m, x+.59*r*cos(a), y+.59*r*sin(a), z, a, r*.5, r*1.45/n, color, r*.36)
+        phase = 3.1*x+7*y+i*2.4
+        a = tau*i/n+.065*sin(phase)
+        sprig(m, x+.54*r*cos(a), y+.54*r*sin(a), z, a, r*(.52+.04*cos(phase)),
+              r*1.68/n, color, r*(.31+.04*sin(phase)))
     sprig(m, x, y, z+r*.17, 0, r*.4, r*.4, "924c27" if sunflower else "ffcd46", r*.34)
 
 
@@ -53,8 +64,8 @@ def picket(style, board, dark, trim):
             m.cord([(.054,.2,0),(.151,.3,0),(.173,.375,0)],.05,dark,7,Z)
     else:
         tips = {
-            "stone": [(.42,.139),(.505,.107),(.54,.052)],
-            "farmhouse": [(.37,.134),(.53,.028)],
+            "stone": [(.421,.136),(.485,.134),(.523,.122),(.54,.088)],
+            "farmhouse": [(.37,.134),(.406,.124),(.518,.044),(.533,.022)],
             "villa": [(.32,.109),(.4,.137),(.495,.105),(.55,.041)],
             "chalet": [(.32,.145),(.36,.1),(.422,.14),(.55,.03)],
         }
@@ -63,7 +74,11 @@ def picket(style, board, dark, trim):
             row = []
             for a,b in [(1,0),(.88,.84),(.65,1),(-.7,1),(-.92,.78),(-1,0),(-.86,-.9),(-.62,-1),(.69,-1),(.94,-.8)]:
                 shade = (.55 if i==0 else 1+y*.19) * (1 if abs(b)==1 else .85)
-                row.append(m.point((a*w,y,-b*d),paint(board,shade)))
+                # A slightly sloped, worn end keeps the nail and rail seats flat.
+                tip = max(0,(y-.32)/.22)
+                bow = .008*sin(y*5.7)*max(0,1-abs(y-.04)*4)
+                point = (a*w+.016*tip+bow, y+(.018*a+.006*b-.009*a*a)*tip, -b*d+.008*tip*tip)
+                row.append(m.point(point,paint(board,shade*(1+.06*a+.065*tip))))
             if i:
                 m.strip(last,row)
             else:
@@ -72,9 +87,8 @@ def picket(style, board, dark, trim):
         m.cap(last)
         for side in (-1,1):
             m.plane(O,mul(X,side),Y)
-            sprig(m,-.061,.075,.064,1.56,.22,.008,board,.003)
-            sprig(m,.052,-.023,.064,1.61,.128,.006,board,.003)
-            sprig(m,0,.278,.064,0,.023,.022,IRON,.012)
+            sprig(m,0,.278,.064,0,.028,.026,dark,.004)
+            sprig(m,0,.278,.067,0,.019,.018,IRON,.009)
             if style in ("villa","chalet"):
                 sprig(m,0,.425,.065,pi/2,.048,.034,trim,.012)
     return m
@@ -82,7 +96,12 @@ def picket(style, board, dark, trim):
 
 def rail(color):
     m = Relief()
-    m.profile(O,[(-.5,.071,.78),(-.27,.069,1),(.16,.073,.86),(.5,.068,.96)],color,8,axis=X,ref=Y)
+    # A gently bowed rail with broad faces and rounded corners.
+    def timber(p,a,i,tint):
+        x,y,z = p
+        return (x, y*(1.16+.24*abs(sin(a)))+.011*sin(9*x), z*(.91+.24*abs(cos(a)))),tint
+    m.profile(O,[(-.5,.071,.78),(-.27,.069,1),(.16,.073,.86),(.5,.068,.96)],
+              color,12,axis=X,ref=Y,deform=timber)
     return m
 
 

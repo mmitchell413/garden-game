@@ -19,15 +19,18 @@ def save(name, model, uv=None):
 def leaf(m, base, end, width, color, ref=Z, n=7):
     """A curved tapered leaf or petal with a raised centre."""
     path = []
-    for i,r in enumerate((.16,.78,1,.64,.07)):
-        t = i/4
-        p = add(mul(base,1-t),mul(end,t),mul(Y,.29*width*sin(t*pi)))
+    for i,r in enumerate((.13,.51,.86,1,.89,.58,.04)):
+        t = i/6
+        curl = sin(t*pi)
+        p = add(mul(base,1-t),mul(end,t),mul(Y,width*curl*(.33+.18*cos(t*pi))),
+                mul(ref,width*.12*curl*sin(5*t+end[0]*12)))
         path.append((p,r*width,.68+.45*t))
 
     def flatten(p, a, i, tint):
         center = path[i][0]
         delta = sum((v-c)*w for v,c,w in zip(p,center,ref))
-        return add(mul(p,.24),mul(center,.76),mul(ref,delta*.76)),tint
+        cup = .18*delta*delta/width
+        return add(mul(p,.19),mul(center,.81),mul(ref,delta*.81),mul(Y,cup)),mul(tint,.95+.12*abs(delta)/width)
 
     m.sweep(path,color,n,ref=ref,deform=flatten)
 
@@ -154,20 +157,8 @@ def mushroom_cap(name,color):
     cap.profile(O,[(.509,.411,.56),(.524,.45,.81),(.553,.466,.96),(.619,.453,.97),
                    (.704,.404,1),(.799,.332,1.04),(.889,.234,1.07),(.943,.139,1.1),
                    (.967,.054,1.12),(.97,.01,1.12)],color,32)
-    uv = [(0,0)]*len(cap.points)
-    for i in range(10):
-        t = i*2.4
-        angle = (.36,.68,.965,1.173)[i%4]
-        axis = (cos(t)*sin(angle),cos(angle),sin(t)*sin(angle))
-        p = add((0,.493,0),mul(axis,.466))
-        size = .049+.018*sin(3.4*i)
-        # Soft painted edges use the same UV range as the mushroom house roof.
-        cap.profile(p,[(-.026,size*1.14,.78),(.006,size*1.11,.97),(.014,size*.61,1.04)],
-                    "ffe4b5",14,axis=axis,ref=Y,caps=False)
-        for r in (1.14,1.11,.61):
-            uv.extend((1.5+.5*r*cos(tau*j/14),.5+.5*r*sin(tau*j/14)) for j in range(14))
-        cap.cap(list(range(len(cap.points)-14,len(cap.points))))
-    save(name,cap,uv)
+    cap.mark("mushroom")
+    save(name,cap)
 
 
 def pond():

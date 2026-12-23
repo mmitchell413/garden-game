@@ -34,12 +34,12 @@ var _time := 0.0
 
 func _ready() -> void:
 	add_child(_body)
-	GardenKit.part(_body, BODY, GardenKit.Finish.WOOL, Color.WHITE)
+	GardenKit.part(_body, BODY, GardenKit.Finish.WILDLIFE, Color.WHITE)
 	_head.position = Vector3(0.0, 0.457, -0.09)
 	_body.add_child(_head)
-	GardenKit.part(_head, HEAD, GardenKit.Finish.WOOL, Color.WHITE)
+	GardenKit.part(_head, HEAD, GardenKit.Finish.WILDLIFE, Color.WHITE)
 	for side: float in [-1.0, 1.0]:
-		var wing := GardenKit.part(_body, WING, GardenKit.Finish.WOOL, Color.WHITE)
+		var wing := GardenKit.part(_body, WING, GardenKit.Finish.WILDLIFE, Color.WHITE)
 		wing.position = Vector3(0.149 * side, 0.321, 0.025)
 		wing.scale.x = side
 		_wings.append(wing)

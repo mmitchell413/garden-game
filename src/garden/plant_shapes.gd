@@ -14,10 +14,10 @@ const FULL_SIZE: Dictionary[String, Vector2] = {
 	"tomato": Vector2(7.6, 1.5), "marigold": Vector2(1.3, 0.5),
 }
 
-const RADISH_LEAF := Color("739144")
-const LETTUCE_LEAF := Color("91ae42")
+const RADISH_LEAF := Color("6a8548")
+const LETTUCE_LEAF := Color("89a141")
 const PEA_LEAF := Color("669a52")
-const TOMATO_LEAF := Color("587637")
+const TOMATO_LEAF := Color("617e3e")
 const MARIGOLD_LEAF := Color("4f7f40")
 const GREEN_FRUIT := Color("a3bb62")
 ## Fruit stays green to pale orange until it can be picked.
@@ -182,33 +182,36 @@ func _radish(size: float, reach: float) -> void:
 	for i in count:
 		var heading := start + i * 2.4
 		var length := FULL_SIZE["radish"].x * reach * _rng.randf_range(0.85, 1.12)
-		var rise := lerpf(0.80, 1.50, float(i) / (count - 1)) + _rng.randf_range(-0.08, 0.08)
+		var rise := lerpf(0.88, 1.53, float(i) / (count - 1)) + _rng.randf_range(-0.08, 0.08)
 		var tilt := Vector3(cos(heading) * cos(rise), sin(rise), sin(heading) * cos(rise))
-		var stalk := length * 0.31
-		_mesh.stem([crown, crown + tilt * stalk], 0.021 * reach + 0.006, 0.015 * reach + 0.004, Color("bd647b") if _variety else Color("9eb757"), stalk * 0.2)
-		_mesh.leaf(crown + tilt * stalk * 0.94, heading, rise, rise - 1.54, length * 0.82, length * 0.61,
-			[0.09, 0.38, 0.53, 0.32, 0.71, 0.77, 0.54, 0.92, 1.0, 0.97, 0.88, 0.68, 0.16], RADISH_LEAF.lightened(_rng.randf() * 0.08),
-			{"ruffle": 0.026 * reach, "flop": stalk * 0.25})
+		var stalk := length * (0.345 + 0.044 * sin(heading))
+		# Petioles rise together before splaying towards their own blades.
+		var neck := crown + (Vector3.UP * 0.29 + tilt * 0.18) * stalk
+		_mesh.stem([crown, neck, crown + tilt * stalk], 0.017 * reach + 0.005, 0.013 * reach + 0.003,
+			Color("bd647b") if _variety else Color("99ac55"), stalk * 0.25, 0.12, PlantMesh.LEAFY, 9)
+		_mesh.leaf(crown + tilt * stalk * 0.94, heading, rise, rise - 1.11 + 0.47 * sin(heading), length - stalk, length * (0.48 + 0.07 * cos(heading)),
+			[0.08, 0.19, 0.34, 0.44, 0.29, 0.59, 0.72, 0.57, 0.85, 0.97, 1.0, 0.97, 0.9, 0.77, 0.55, 0.09], RADISH_LEAF.lightened(_rng.randf() * 0.08),
+			{"round_tip": true, "cup": 0.24, "ruffle": 0.033 * reach, "flop": stalk * 0.25})
 
 
 func _lettuce(size: float, reach: float) -> void:
 	if size < 0.12:
 		_seed_leaves(Vector3(0.0, 0.03, 0.0), 0.12, 0.08, LETTUCE_LEAF)
-	var count := 4 + roundi(size * 18.0)
+	var count := 4 + roundi(size * 14.0)
 	for i in count:
 		# Outer leaves lie wide, and the heart stands up.
 		var inner := float(i) / count
 		var heading := i * 2.4 + _rng.randf() * 0.3
-		var length := FULL_SIZE["lettuce"].x * reach * lerpf(0.83, 0.85, inner) * _rng.randf_range(0.92, 1.08)
-		var rise := lerpf(0.92, 1.56, inner)
+		var length := FULL_SIZE["lettuce"].x * reach * lerpf(0.66, 0.81, inner) * _rng.randf_range(0.87, 1.12)
+		var rise := lerpf(0.59, 1.45, inner) + 0.21 * cos(heading * 2.0)
 		var base := Vector3(cos(heading), 0.0, sin(heading)) * 0.05 * reach + Vector3(0.0, 0.02 + inner * 0.05 * reach, 0.0)
 		var color := LETTUCE_LEAF.darkened(0.23 * (1.0 - inner)).lightened(0.10 * inner)
 		if _variety:
 			color = Color("8b3648").lerp(Color("86bb67"), smoothstep(0.56, 0.67, inner))
 			length *= 1.05
 			rise += 0.12 * sin(heading * 3.0)
-		_mesh.blade(base, heading, rise, lerpf(-0.35, 1.84, inner), length, length * 0.94,
-			color, 0.0, color.lightened(0.24), 0.15)
+		_mesh.blade(base, heading, rise, lerpf(-0.39, 1.66, inner) + 0.31 * sin(heading), length, length * (0.83 + 0.14 * sin(heading * 3.0)),
+			color, 0.0, color.lightened(0.13), 0.15)
 
 
 func _pea(size: float, reach: float, fruit: float) -> void:
@@ -270,7 +273,7 @@ func _tomato(size: float, reach: float, fruit: float) -> void:
 	for i in nodes + 1:
 		var along := float(i) / nodes
 		points.append(Vector3(sin(i * 2.1) * 0.05 * woody, along * height, cos(i * 1.7) * 0.05 * woody))
-	_mesh.stem(points, lerpf(0.02, 0.12, woody), lerpf(0.014, 0.05, woody), TOMATO_LEAF.lightened(0.16), 0.0, 0.12, PlantMesh.LEAFY, 8)
+	_mesh.stem(points, lerpf(0.02, 0.091, woody), lerpf(0.014, 0.039, woody), TOMATO_LEAF.lightened(0.16), 0.0, 0.12, PlantMesh.LEAFY, 8)
 	for i in range(2 if size > 0.3 else 1, nodes + 1):
 		var from_top := 1.0 - float(i) / nodes
 		var length := lerpf(0.32, 1.75, woody) * (0.5 + 0.5 * smoothstep(0.0, 0.35, from_top)) * _rng.randf_range(0.88, 1.1)
@@ -290,21 +293,29 @@ func _tomato(size: float, reach: float, fruit: float) -> void:
 ## A compound leaf: toothed leaflets in pairs along an arching stalk, one more at the tip,
 ## and tiny ones in between.
 func _tomato_leaf(base: Vector3, heading: float, length: float) -> void:
-	const TOOTHED: Array[float] = [0.08, 0.49, 0.77, 0.54, 0.91, 1.0, 0.64, 0.86, 0.77, 0.45, 0.54, 0.29, 0.18, 0.0]
+	const TOOTHED: Array[float] = [0.08, 0.34, 0.72, 0.74, 0.39, 0.83, 1.0, 0.85, 0.44, 0.75, 0.71, 0.35, 0.47, 0.41, 0.24, 0.025]
 	var out := Vector3(cos(heading), 0.0, sin(heading))
 	var points := PackedVector3Array([base])
 	const STEPS := 6
 	for i in range(1, STEPS + 1):
-		var angle := lerpf(0.65, -0.55, float(i) / STEPS)
+		var angle := lerpf(0.74, -0.52, float(i) / STEPS) + 0.17 * sin(heading * 2.1)
 		points.append(points[i - 1] + (out * cos(angle) + Vector3.UP * sin(angle)) * length / STEPS)
 	_mesh.stem(points, 0.012 + length * 0.014, 0.01, TOMATO_LEAF.lightened(0.12), length * 0.8, 0.4, PlantMesh.LEAFY, 5)
 	var color := TOMATO_LEAF.lightened(_rng.randf() * 0.09)
 	for i: int in [2, 3, 4, 5]:
 		var flop := length * 0.8 * i / STEPS
 		var big := i % 2 == 0 or i == 5
-		var size := length * (0.42 if big else 0.17)
+		var size := length * (0.39 if big else 0.17)
 		for side: float in [-1.0, 1.0]:
-			_mesh.leaf(points[i], heading + side * (1.12 + 0.11 * sin(heading + i)), 0.22, -0.84, size, size * 0.64, TOOTHED, color, {"flop": flop, "cup": 0.21, "ruffle": 0.035 * size})
+			# Alternate the attachment points and fold the last pair toward the tip.
+			var stagger := 0.22 + 0.19 * side * cos(heading + i)
+			var joint := points[i].lerp(points[i - 1], stagger)
+			var spread := 1.42 - 0.14 * i + 0.14 * sin(heading + i + side)
+			var blade := size * (0.97 + 0.14 * side * sin(heading * 1.7 + i))
+			var rise := 0.21 + 0.29 * side * cos(heading + i)
+			var drop := -1.18 + 0.31 * sin(i + heading + side)
+			_mesh.leaf(joint, heading + side * spread, rise, drop, blade, blade * 0.68, TOOTHED, color,
+				{"flop": flop - length * 0.8 * stagger / STEPS, "cup": 0.24, "ruffle": 0.039 * blade})
 	_mesh.leaf(points[STEPS], heading, -0.3, -0.9, length * 0.5, length * 0.31, TOOTHED, color, {"flop": length * 0.8, "cup": 0.18})
 
 
@@ -316,8 +327,8 @@ func _tomato_truss(base: Vector3, heading: float, ripe: float) -> void:
 	for i in 4:
 		var segment := 1 if i < 2 else 2
 		var joint := line[segment].lerp(line[segment + 1], [0.0, 0.62, 0.25, 1.0][i])
-		var side := Vector3(-out.z, 0.0, out.x) * (0.207 if i % 2 == 0 else -0.207)
-		var at := joint + side - Vector3.UP * 0.08
+		var side := Vector3(-out.z, 0.0, out.x) * (0.24 if i % 2 == 0 else -0.24)
+		var at := joint + side - Vector3.UP * (0.07 + 0.08 * (i % 2))
 		_mesh.stem([joint, joint + side * 0.57 + Vector3.UP * 0.026, joint + side * 0.92, at], 0.019, 0.014, TOMATO_LEAF, 0.12, 0.25, PlantMesh.LEAFY, 5)
 		if ripe < 0.25:
 			for petal in 5:
@@ -326,13 +337,14 @@ func _tomato_truss(base: Vector3, heading: float, ripe: float) -> void:
 		# Fruit nearest the stem colors first.
 		var own := clampf(ripe * 1.25 - i * 0.09, 0.0, 1.0)
 		var radius := lerpf(0.07, 0.19, smoothstep(0.2, 0.75, own))
-		var color := GREEN_FRUIT.lerp(Color("e0913f"), smoothstep(0.72, 0.86, own)).lerp(Palette.BRICK_RED, smoothstep(0.84, 1.0, own))
+		var color := GREEN_FRUIT.lerp(Color("e0913f"), smoothstep(0.72, 0.86, own))
+		color = color.lerp(Color("de5132"), smoothstep(0.84, 1.0, own))
 		var shape := Basis.IDENTITY
 		if _variety:
 			color = GREEN_FRUIT.lerp(Color("ffc442"), smoothstep(0.7, 0.96, own))
 			shape = Basis.from_scale(Vector3(0.86, 1.24, 0.86))
 		var center := at - Vector3.UP * radius * shape.y.y
-		_mesh.crop_part(GardenKit.TOMATO, center, radius, color.darkened(0.06), 0.12, 0.25, PlantMesh.RIGID, shape)
+		_mesh.crop_part(GardenKit.TOMATO, center, radius, color, 0.12, 0.25, PlantMesh.RIGID, shape)
 		_mesh.crop_part(GardenKit.CALYX, center, radius, Color.WHITE, 0.12, 0.25, PlantMesh.LEAFY, shape)
 
 

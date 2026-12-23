@@ -36,7 +36,9 @@ var _sky_icon := TextureRect.new()
 var _sky_words := Label.new()
 var _calendar := CalendarCard.new()
 var _stall := StallCard.new()
+const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const POUR_SECONDS := 1.25
+var _story_spot := ""
 var _hive := 0
 var _pour := 0.0
 var _net: MeshInstance3D
@@ -50,6 +52,7 @@ var _trip_words := Label.new()
 var _purse := Label.new()
 var _purse_change := Label.new()
 var _note_hour := 0.0
+var _morning_report := ""
 var _coins_shown := -1
 var _kinds_shown := 0
 var _picked_shown := 0
@@ -198,6 +201,10 @@ func _ready() -> void:
 	Session.arrived.connect(_on_arrived)
 	Controls.changed.connect(_rename_keys)
 	Settings.changed.connect(_match_words)
+	_stall.starter_requested.connect(func(action: String) -> void:
+		Session.discover(action, Vector2(_belt.global_position.x, _belt.global_position.z)))
+	_stall.story_requested.connect(func(who: String, stage: int) -> void:
+		Session.story_action(who, stage, Vector2(_belt.global_position.x, _belt.global_position.z)))
 	Session.garden_changed.connect(_celebrate)
 	Session.garden_replaced.connect(func() -> void:
 		_kinds_shown = Session.garden.market.harvested.size()
@@ -206,6 +213,7 @@ func _ready() -> void:
 
 
 func begin(gnome: Gnome) -> void:
+	_story_spot = ""
 	_hive = 0
 	_pour = 0.0
 	_belt = gnome.belt
@@ -412,6 +420,42 @@ func _on_card_closed() -> void:
 
 ## A small tune for a plant never picked before, and for the first pick of the day.
 func _celebrate(patch: Dictionary) -> void:
+	if patch.has("wind_song"):
+		var song := create_tween()
+		for note in ([0.72, 0.6] if patch.wind_song else [1.1, 1.3, 1.5]):
+			song.tween_callback(Sounds.play_at.bind("cue_discover", Place.here.map().on_ground(patch.instrument), -4.0, "Effects", note))
+			song.tween_interval(0.37)
+	if patch.has("project") or (patch.has("outing") and patch.find != "display"):
+		_notes.text = _morning_report
+		if patch.has("project") and not Session.garden.outing.done:
+			_notes.text = Session.outing_clue() + "\n" + _notes.text
+		if Session.garden.project.current != "":
+			_notes.text = Session.garden.project.clue(Session.clock.day) + "\n" + _notes.text
+	if patch.get("find") in ["splash", "kit", "pond", "cottage", "garden", "friends"] and Session.clock.day in [4, 6, 7]:
+		_notes.text = _morning_report
+	if patch.has("discovery"):
+		if patch.find in ["lift", "cut"] and Session.clock.day in [2, 3]:
+			_notes.text = _morning_report
+		if not patch.has("wind_song"):
+			Sounds.play("songbird" if patch.find == "lift" else "cue_discover", -5.0)
+		_show_toast(patch.discovery)
+		if _stall.visible and _stall.neighbor.id == "bramble" and patch.find in ["pot", "share"]:
+			_stall.say(patch.discovery)
+	if patch.has("story"):
+		var who: String = patch.story
+		if patch.chapter == STORIES.RETURN:
+			Sounds.play("cue_discover", -5.0)
+			_show_toast("%s\nReturn to %s at the market." % [STORIES.TALES[who].find_text, Neighbor.find(who).title])
+		elif patch.chapter == STORIES.RESTORED:
+			Sounds.play("cue_harvest", -4.0)
+			_show_toast("Grand Botanical Garden   ·   %d of 4 restored" % STORIES.restored(Session.garden.market.stories))
+	if patch.has("chime"):
+		if patch.duet:
+			_show_toast("Garden duet! Two scoops of compost." if patch.has("market") else "Garden duet! The bells sing together.")
+		elif Session.roster.size() > 1:
+			_show_toast("Ring the garden bell together!\nA friend has 12 seconds to answer.")
+		else:
+			_show_toast("Grand Botanical Garden   ·   %d of 4 restored\nHear the neighbors' stories at the market." % STORIES.restored(Session.garden.market.stories))
 	if patch.has("bottled"):
 		var honey: Dictionary = Market.HONEY[patch.bottled]
 		_show_toast("%s bottled! Bramble pays %d coins a jar." % [honey.name, honey.price])
@@ -480,10 +524,10 @@ func _match_builder() -> void:
 	_morning.visible = not reading
 	_status.visible = not reading
 	_dot.visible = not reading
-	_toolbar.visible = not _builder.is_open and not reading and not _net.visible and not _hive
+	_toolbar.visible = not _builder.is_open and not reading and not _net.visible and not _hive and _story_spot == ""
 	_build_bar.visible = _builder.is_open and not reading
 	_hints.visible = _toolbar.visible
-	_prompt.offset_top = -120 if _builder.is_open else (132 if _hive else 26)
+	_prompt.offset_top = -120 if _builder.is_open else (132 if _hive or _story_spot != "" else 26)
 	_hold_bar.offset_top = 118 if _hive else 14
 	_hold_bar.offset_bottom = _hold_bar.offset_top + 10
 	_toast.offset_top = -205 if _builder.is_open else -120
@@ -630,7 +674,7 @@ func _show_net(path: int) -> void:
 	var show_net := false
 	if path >= 0:
 		var index := Market.WINGS.species(path, Session.clock.day)
-		show_net = _swing > 0.0 or not (Session.garden.market.butterflies & (1 << index))
+		show_net = _swing > 0.0 or not (Session.garden.market.butterflies & (1 << index)) or _featured_wings(path)
 	if _net.visible != show_net:
 		_net.visible = show_net
 		_match_builder()
@@ -638,7 +682,52 @@ func _show_net(path: int) -> void:
 		var sweep := 0.0 if Settings.less_motion else sin(PI * _swing / 0.56)
 		_net.position = Vector3(0.37 - sweep * 0.25, -0.46, -0.66 - sweep * 0.28)
 		_net.rotation = Vector3(-0.31 - 0.34 * sweep, -0.46, -0.22 + 0.63 * sweep)
-	_belt.visible = not _net.visible and not _at_rod() and not _hive
+	_belt.visible = not _net.visible and not _at_rod() and not _hive and _story_spot == ""
+
+
+func _featured_wings(path: int) -> bool:
+	var outing := Session.garden.outing
+	return outing.active("wings") and outing.variant == path and outing.day == Session.clock.day
+
+
+func _first_target() -> String:
+	if Place.here.id != Place.HOME or not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
+		return ""
+	if _belt.is_at_door or _belt.is_at_mailbox or _belt.is_at_tunnel or Session.is_in_bed(Session.own_id()):
+		return ""
+	var first := Session.garden.first_days
+	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
+	var invite := Session.trail_leader == 0 and Session.garden.market.clover_days > 0
+	var outing := Session.garden.outing
+	if outing.day == Session.clock.day and outing.action(Session.clock.hour, Session.garden.market) != "":
+		var point := outing.point(Place.here.map(), first, Session.garden.market)
+		if feet.distance_to(point) <= outing.REACH and _belt._is_facing(point):
+			return outing.token()
+	var project := Session.garden.project
+	var verb := project.action(Session.clock.day, Session.clock.hour)
+	if verb != "" and verb != "Wave" and feet.distance_to(project.point()) <= project.REACH and _belt._is_facing(project.point()):
+		return project.token()
+	var action := first.nearby(Session.clock.day, feet, invite)
+	if outing.displayed >= 0 and outing.next_scene() >= 0 and feet.distance_to(outing.FRAME) <= outing.REACH:
+		if _belt._is_facing(outing.FRAME) and (action == "" or feet.distance_to(outing.FRAME) < feet.distance_to(first.spot(action))):
+			return outing.display_token()
+	return action if action != "" and _belt._is_facing(first.spot(action)) else ""
+
+
+
+func _story_target() -> String:
+	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building or Session.is_in_bed(Session.own_id()):
+		return ""
+	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
+	var map := Place.here.map()
+	if feet.distance_to(map.botanical) <= STORIES.REACH and _belt._is_facing(map.botanical):
+		return "bell"
+	for who: String in Session.garden.market.stories:
+		if Session.garden.market.stories[who] != STORIES.SEARCH:
+			continue
+		if feet.distance_to(map.keepsakes[who]) <= STORIES.REACH and _belt._is_facing(map.keepsakes[who]):
+			return who
+	return ""
 
 
 func _at_rod() -> bool:
@@ -664,6 +753,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var action := _first_target()
+		if action != "":
+			get_viewport().set_input_as_handled()
+			if action == "cut" and _belt.tool != Garden.Tool.SHEARS:
+				_belt.choose(Garden.Tool.SHEARS)
+			else:
+				Session.discover(action, Vector2(_belt.global_position.x, _belt.global_position.z), _belt.tool == Garden.Tool.SHEARS)
+			return
+		var target := _story_target()
+		if target != "":
+			get_viewport().set_input_as_handled()
+			Session.story_action(target, STORIES.SEARCH, Vector2(_belt.global_position.x, _belt.global_position.z))
+			return
 		if _hive and _hive == _facing_hive() and Session.garden.layout.pieces[_hive].has("honey"):
 			get_viewport().set_input_as_handled()
 			_pour = 0.001
@@ -798,6 +900,10 @@ func _add_next_step(corner: VBoxContainer) -> void:
 func _refresh_target() -> void:
 	if not is_instance_valid(_belt):
 		return
+	var story_spot := _story_target()
+	if story_spot != _story_spot:
+		_story_spot = story_spot
+		_match_builder()
 	_show_net(_butterfly_path())
 	var target := _belt.target
 	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
@@ -809,6 +915,16 @@ func _refresh_target() -> void:
 	_notes.visible = _notes.text != "" and not is_reading and _notes.modulate.a > 0.0 and Session.clock.hour < _note_hour + 1.0
 	_card.visible = not target.is_empty() and not is_reading
 	_next_step_words.text = Controls.fill(GardenWords.next_step(Session.garden, Session.today()))
+	var outing := Session.outing_clue()
+	if outing != "" and not Session.garden.outing.done:
+		_next_step_words.text = outing
+	elif Place.here.id == Place.HOME and Session.garden.project.current != "":
+		_next_step_words.text = Session.garden.project.clue(Session.clock.day)
+	if Place.here.id == Place.HOME and Session.garden.first_days.enabled and Session.clock.day <= 7:
+		if Session.trail_leader == Session.own_id():
+			_next_step_words.text = "Follow Clover toward the garden gate. She'll wait for you."
+		elif Session.clock.day > 1 or Session.garden.first_days.pulled:
+			_next_step_words.text = Session.garden.first_days.clue(Session.clock.day, Session.garden.festival_stops)
 	_guide.follow(Session.garden, Session.clock.day, _belt.global_position)
 	_guide.visible = not _guide.is_done and Settings.show_guide and not is_reading and not _builder.is_open
 	_next_step.visible = target.is_empty() and not _notes.visible and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
@@ -831,6 +947,36 @@ func _prompt_text() -> String:
 		return ""
 	if _builder.is_open:
 		return _builder.prompt_text()
+	var first_action := _first_target()
+	if first_action.begins_with("project/"):
+		return "{interact}   " + Session.garden.project.action(Session.clock.day, Session.clock.hour)
+	var project := Session.garden.project
+	if Place.here.id == Place.HOME and project.action(Session.clock.day, Session.clock.hour) == "Wave":
+		if Vector2(_belt.global_position.x, _belt.global_position.z).distance_to(project.point()) <= project.REACH:
+			return "{wave}   " + ("Launch the kite" if project.PROJECTS[project.current].kind == "kite" else "Call the new tenant")
+	if first_action.begins_with("outing/display/"):
+		return "{interact}   Change the miniature"
+	if first_action.begins_with("outing/"):
+		return "{interact}   " + Session.garden.outing.action(Session.clock.hour, Session.garden.market)
+	var outing := Session.garden.outing
+	if outing.active("moths") and Session.clock.hour >= Market.FIREFLY_HOUR:
+		if Vector2(_belt.global_position.x, _belt.global_position.z).distance_to(outing.MOTHS[outing.variant]) <= outing.REACH:
+			return "{wave}   Stir the moonflowers"
+	if Session.garden.outing.active("frog"):
+		var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
+		if feet.distance_to(Session.garden.outing.FROG) <= Session.garden.outing.REACH:
+			return "{wave}   Wave to the frog"
+	if first_action != "":
+		if first_action == "cut" and _belt.tool != Garden.Tool.SHEARS:
+			return "{interact}   Take out the shears"
+		if first_action in ["pond", "cottage"] and Session.garden.first_days.perch != "":
+			return "{interact}   Move Clover's perch here for free"
+		return "{interact}   " + Session.garden.first_days.ACTIONS[first_action]
+	var target := _story_spot
+	if target == "bell":
+		return "{interact}   Ring the garden bell"
+	if target != "":
+		return "{interact}   " + STORIES.TALES[target].action
 	if _hive:
 		var piece := Session.garden.layout.pieces[_hive]
 		if piece.has("honey"):
@@ -840,7 +986,7 @@ func _prompt_text() -> String:
 	var path := _butterfly_path()
 	if path >= 0:
 		var index := Market.WINGS.species(path, Session.clock.day)
-		if Session.garden.market.butterflies & (1 << index):
+		if Session.garden.market.butterflies & (1 << index) and not _featured_wings(path):
 			return "%s   ·   In your journal" % Market.WINGS.NAMES[index]
 		return "{interact}   Sweep the butterfly net"
 	if _at_rod():
@@ -889,7 +1035,14 @@ func _show_toast(text: String) -> void:
 
 func _show_notes(notes: Array[String]) -> void:
 	_note_hour = Session.clock.hour
-	_notes.text = Controls.fill("\n".join(notes))
+	_morning_report = Controls.fill("\n".join(notes))
+	_notes.text = _morning_report
+	if Session.outing_clue() != "" and not Session.garden.outing.done:
+		_notes.text = Session.outing_clue() + "\n" + _morning_report
+	if Place.here.id == Place.HOME and Session.garden.project.current != "":
+		_notes.text = Session.garden.project.clue(Session.clock.day) + "\n" + _notes.text
+	if Place.here.id == Place.HOME and Session.clock.day in [2, 3, 4, 6, 7] and Session.garden.first_days.enabled:
+		_notes.text = Session.garden.first_days.clue(Session.clock.day) + "\n" + _morning_report
 	if _notes_tween:
 		_notes_tween.kill()
 	_notes.modulate.a = 1.0

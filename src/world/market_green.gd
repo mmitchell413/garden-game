@@ -71,6 +71,9 @@ func build(map: MapData) -> void:
 		_add_stall(Neighbor.find(id))
 	_add_middle()
 	_add_ribbons()
+	var botanical := preload("res://src/world/botanical_garden.gd").new()
+	add_child(botanical)
+	botanical.build(map)
 	_add_signpost(MapData.point_of(map.land["market_sign"]))
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
 		if patch.has("market"):

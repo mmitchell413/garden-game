@@ -16,7 +16,8 @@ uniform float cloud_cover : hint_range(0.0, 1.0) = 0.45;
 
 void sky() {
 	float up = EYEDIR.y;
-	vec3 color = mix(horizon_color, top_color, pow(clamp(up, 0.0, 1.0), 0.44));
+	float clear_day = smoothstep(0.12, 0.59, sun_direction.y) * (1.0 - sun_veil);
+	vec3 color = mix(horizon_color, top_color, pow(clamp(up, 0.0, 1.0), 0.44 - 0.115 * clear_day));
 
 	float to_sun = dot(EYEDIR, sun_direction);
 	color += sun_color * pow(max(to_sun, 0.0), 10.0) * 0.22 * (1.0 - sun_veil);
@@ -57,18 +58,19 @@ void sky() {
 			band * smoothstep(threshold - 0.055, threshold + 0.09, bank) * 0.51);
 
 		// Broad shapes carry the light. Offset smaller curls towards the sun.
-		vec2 uv = at * 1.36;
+		// A less oblique projection keeps the cloud bases rounded near the hills.
+		vec2 uv = EYEDIR.xz / (up + 0.46) * 4.4 + TIME * vec2(0.012, 0.006);
 		float curl = value_noise(uv * 6.8) - 0.5;
-		uv += 0.24 * (value_noise(uv * 2.8) - 0.5) + 0.054 * curl;
-		float puff = fbm(uv);
-		float cloud = smoothstep(threshold - 0.026, threshold + 0.068, puff);
+		uv += 0.13 * (value_noise(uv * 2.8) - 0.5) + 0.041 * curl;
+		float puff = fbm(uv) - 0.038 * (1.0 - sun_veil);
+		float cloud = smoothstep(threshold - 0.035, threshold + 0.083, puff);
 		vec2 light_step = sun_direction.xz * 0.16 - EYEDIR.xz * 0.085;
-		float depth = fbm(uv + light_step);
+		float depth = fbm(uv + light_step) - 0.038 * (1.0 - sun_veil);
 		float light = smoothstep(-0.061, 0.13, puff - depth + 0.027 * curl);
 		float rim = 1.0 - smoothstep(0.025, 0.105, puff - threshold);
 		vec3 billow = mix(cloud_shade, cloud_color, 0.22 + 0.73 * light);
-		billow += cloud_color * (0.086 * rim + 0.04 * curl) * (1.0 - sun_veil);
-		color = mix(color, billow, cloud * smoothstep(0.03, 0.245, up) * 0.93);
+		billow += cloud_color * (0.041 * rim + 0.04 * curl) * (1.0 - sun_veil);
+		color = mix(color, billow, cloud * smoothstep(0.035, 0.195, up) * 0.93);
 	}
 	color += vec3(0.20, 0.19, 0.26) * storm_glow * (1.0 - smoothstep(0.0, 0.5, abs(up - 0.15)));
 	COLOR = color;

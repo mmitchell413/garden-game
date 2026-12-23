@@ -13,6 +13,8 @@ const VISITOR_NAMES := {
 	"pond": "Frog", "birdhouse": "Robin",
 }
 var visits: Dictionary[String, bool] = {}
+var stories: Dictionary[String, int] = {}
+var duet_night := -1
 
 ## Each recipe uses only surplus produce. First batches fill the picnic table.
 const RECIPES := {
@@ -409,6 +411,13 @@ func _earn(amount: int) -> void:
 	earned += amount
 
 
+func share_spare(id: String) -> bool:
+	if not stores.has(id) or spare(id) < 1:
+		return false
+	_take_from_basket(id, 1)
+	return true
+
+
 func _take_from_basket(species_id: String, count: int) -> void:
 	var quality := quality_of(species_id)
 	var left := count_of(species_id) - count
@@ -418,9 +427,13 @@ func _take_from_basket(species_id: String, count: int) -> void:
 		stores.erase(species_id)
 
 
+func add_produce(id: String, count: int, quality: float) -> void:
+	var tally: Array = stores.get(id, [0, 0.0])
+	stores[id] = [tally[0] + count, tally[1] + quality * count]
+
+
 func put_in_basket(species: Species, count: int, quality: float) -> void:
-	var tally: Array = stores.get(species.id, [0, 0.0])
-	stores[species.id] = [tally[0] + count, tally[1] + quality * count]
+	add_produce(species.id, count, quality)
 	harvested[species.id] = harvested.get(species.id, 0) + count
 	pickings += 1
 	best[species.id] = maxf(best.get(species.id, 0.0), quality)
@@ -521,6 +534,7 @@ func to_dictionary() -> Dictionary:
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
 		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
+		"stories": stories.duplicate(), "duet_night": duet_night,
 		"jars": jars.duplicate(), "butterflies": butterflies, "fish_records": fish_records.duplicate(), "picnic": picnic.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today,
 	}
@@ -584,6 +598,11 @@ static func from_dictionary(raw: Dictionary) -> Market:
 	if raw.get("gardens") is Dictionary:
 		market.gardens.assign(_known(raw["gardens"], TYPE_BOOL, func(id: String) -> bool: return Place.find(id) != null))
 	market.gardens[Place.HOME] = true
+	if raw.get("stories") is Dictionary:
+		for neighbor in Neighbor.all():
+			var stage: Variant = raw.stories.get(neighbor.id)
+			if stage is int and stage >= 1 and stage <= 3:
+				market.stories[neighbor.id] = stage
 	if raw.get("jars") is Dictionary:
 		for flavor: String in HONEY:
 			var amount: Variant = raw.jars.get(flavor)
@@ -609,6 +628,8 @@ static func from_dictionary(raw: Dictionary) -> Market:
 				market.picnic[id] = true
 	market.post.restore(raw.get("post"))
 	market.nights = maxi(raw["nights"], 0) if raw.get("nights") is int else 0
+	if raw.get("duet_night") is int and raw.duet_night == market.nights:
+		market.duet_night = market.nights
 	return market
 
 

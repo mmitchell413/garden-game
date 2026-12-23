@@ -43,6 +43,7 @@ func _run_player() -> void:
 	var profile := GnomeProfile.create("Gnome %d" % _slot, 0, _slot)
 	if _role == "host":
 		_check(Session.start_host(profile, PORT) == OK, "host opens the garden")
+		Session.weather = Weather.new(1)
 		Session.clock.hour = 15.0
 		Session.garden.market.coins = 1000
 		Session.garden.market.put_in_basket(Species.find("radish"), 10, 1.0)
@@ -83,6 +84,7 @@ func _run_player() -> void:
 
 	await _garden_together(own)
 	await _check_mail(own)
+	await _follow_clover(own)
 	await _fish_together(own)
 	if _role == "host":
 		Session.build("beehive", Vector2i(7, 6), Vector2i(7, 6))
@@ -131,6 +133,10 @@ func _run_player() -> void:
 		own.position = map.on_ground(map.festival_stops[_slot - 1]) + Vector3.UP * 0.1
 	_check(await _wait_for(func() -> bool: return Session.garden.market.has_plan("bloom_bunny"), 6.0),
 		"three guests find a festival prize together")
+	await _restore_together(own)
+	await _weekend_together(own)
+	await _outing_together(own)
+	await _project_together(own)
 	await _go_travelling(own)
 	if _role == "host":
 		_check(await _wait_for(func() -> bool: return Session.roster.size() == 1, 10.0), "leaving guests are noticed")
@@ -193,6 +199,44 @@ func _garden_together(own: Gnome) -> void:
 		_check(Session.garden.stage_of(id) == Garden.Stage.SPROUT, "every radish has sprouted")
 
 
+func _restore_together(own: Gnome) -> void:
+	var map := Place.here.map()
+	for stage in 3:
+		if _slot == stage + 1:
+			var point: Vector2 = map.keepsakes.pip if stage == 1 else map.stalls.pip
+			own.position = map.on_ground(point) + Vector3.UP * 0.1
+			await _seconds(0.55)
+			Session.story_action("pip", stage, point)
+		_check(await _wait_for(func() -> bool: return Session.garden.market.stories.get("pip", 0) >= stage + 1, 4.0),
+			"friends take turns with Pip's story")
+	var before := Session.garden.market.compost
+	if _slot in [1, 2]:
+		own.position = map.on_ground(map.botanical) + Vector3(_slot - 1.5, 0.15, 1.12)
+		await _seconds(0.7)
+		Session.story_action("bell", 0, map.botanical)
+	_check(await _wait_for(func() -> bool: return Session.garden.market.compost == before + 2, 4.0),
+		"a garden duet shares compost with everyone")
+
+
+func _follow_clover(own: Gnome) -> void:
+	var first := Session.garden.first_days
+	var map := Place.here.map()
+	var before: int = Session.garden.market.seeds.get("pansy", 0)
+	if _slot == 1:
+		own.position = map.on_ground(first.ROUTE[0]) + Vector3.UP * 0.1
+		await _seconds(0.7)
+		Session.discover("lead", Vector2.ZERO)
+	_check(await _wait_for(func() -> bool: return Session.trail_leader != 0, 4.0), "a guest invites Clover")
+	if _slot in [1, 2]:
+		own.position = map.on_ground(first.PACKET) + Vector3(_slot - 1.5, 0.1, 0)
+	await _seconds(0.8)
+	if _slot in [1, 2]:
+		Session.discover("lift", Vector2.ZERO)
+	_check(await _wait_for(func() -> bool: return Session.garden.first_days.found, 4.0), "all see the opened packet")
+	_check(Session.trail_leader == 0 and Session.garden.market.seeds.get("pansy", 0) == before + 1,
+		"two guests share one packet and Clover returns")
+
+
 func _fish_together(own: Gnome) -> void:
 	var map := Place.here.map()
 	if _slot in [1, 2]:
@@ -229,6 +273,80 @@ func _check_mail(own: Gnome) -> void:
 
 
 ## One guest sells at the stall, and another tries it from the garden. The purse is shared.
+func _weekend_together(own: Gnome) -> void:
+	var map := Place.here.map()
+	if _role == "host":
+		Session.skip_hours(24.0)
+	_check(await _wait_for(func() -> bool: return Session.clock.day == 6, 5.0), "perch project begins")
+	if _slot == 1:
+		own.stand_at(map.on_ground(Session.garden.first_days.KIT) + Vector3.UP * 0.1)
+		await _seconds(0.8)
+		Session.discover("kit", Vector2.ZERO)
+	_check(await _wait_for(func() -> bool: return Session.garden.first_days.kit, 5.0), "guest takes the kit")
+	if _slot == 2:
+		own.stand_at(map.on_ground(Session.garden.first_days.SITES.pond) + Vector3.UP * 0.1)
+		await _seconds(0.8)
+		Session.discover("pond", Vector2.ZERO)
+	_check(await _wait_for(func() -> bool: return Session.garden.first_days.perch == "pond", 5.0), "another guest installs it")
+	if _role == "host":
+		await _seconds(0.4)
+		Session.skip_hours(24.0)
+	_check(await _wait_for(func() -> bool: return Session.clock.day == 7, 5.0), "tea begins")
+	if _slot in [2, 3]:
+		own.stand_at(map.on_ground(map.stalls.bramble) + Vector3(_slot - 2.5, 0.1, 0))
+		await _seconds(0.8)
+		Session.discover("friends" if _slot == 2 else "garden", Vector2.ZERO)
+	_check(await _wait_for(func() -> bool: return Session.garden.first_days.toast != "", 5.0), "group shares one toast")
+
+
+func _outing_together(own: Gnome) -> void:
+	if _role == "host":
+		await _seconds(0.5)
+		Session.skip_hours(24.0)
+	_check(await _wait_for(func() -> bool: return Session.clock.day == 8, 5.0), "spring 8 arrives")
+	var outing := Session.garden.outing
+	_check(outing.active("packet"), "everyone sees the same packet")
+	var before: int = Session.garden.market.seeds.get("radish", 0)
+	if _slot in [1, 2]:
+		var spot: Vector2 = outing.LEAVES[outing.variant]
+		own.stand_at(Place.here.map().on_ground(spot) + Vector3(_slot - 1.5, 0.1, 0))
+		await _seconds(0.8)
+		Session.discover(outing.token(), Vector2.ZERO)
+	_check(await _wait_for(func() -> bool: return outing.done, 5.0), "friends share the discovery")
+	_check(Session.garden.market.seeds.get("radish", 0) == before + 1, "two guests get one seed together")
+
+
+func _project_together(own: Gnome) -> void:
+	var map := Place.here.map()
+	for day in range(9, 13):
+		if _role == "host":
+			await _seconds(0.55)
+			Session.skip_hours(24.0)
+		_check(await _wait_for(func() -> bool: return Session.clock.day == day, 5.0), "project day arrives")
+		var book := Session.garden.project
+		var meadow: Dictionary = book.PROJECTS.meadow
+		match day:
+			10:
+				if _slot == 2:
+					own.stand_at(map.on_ground(meadow.start) + Vector3.UP * 0.1)
+					await _seconds(0.8)
+					Session.discover(book.token(), Vector2.ZERO)
+				_check(await _wait_for(func() -> bool: return book.found == 10, 5.0), "shared pod")
+			11:
+				if _slot in [1, 3]:
+					own.stand_at(map.on_ground(map.stalls.pip) + Vector3(0.5, 0.1, _slot - 2))
+					await _seconds(0.8)
+					Session.discover(book.token(1 if _slot == 1 else 0), Vector2.ZERO)
+				_check(await _wait_for(func() -> bool: return book.decided == 11, 5.0), "shared flower choice")
+			12:
+				var choice := book.choice
+				if _slot == 3:
+					own.stand_at(map.on_ground(meadow.end) + Vector3.UP * 0.1)
+					await _seconds(0.8)
+					Session.discover(book.token(), Vector2.ZERO)
+				_check(await _wait_for(func() -> bool: return book.completed.get("meadow") == choice, 5.0), "another player finishes")
+
+
 func _go_to_market(own: Gnome) -> void:
 	var before := Session.garden.market.coins
 	_check(before == 1000 - 4 * PieceKind.find("raised_bed").cost_for(4), "everyone sees the same purse, at %d" % before)
@@ -257,8 +375,14 @@ func _go_travelling(own: Gnome) -> void:
 	_check(await _wait_for(func() -> bool: return Session.garden.market.gardens.has("seaside"), 4.0), "everyone sees the new way open")
 	var plants := Session.garden.plants.size()
 	var day := Session.clock.day
+	var saved_week := Session.garden.first_days.snapshot()
+	var saved_outing := Session.garden.outing.snapshot()
+	var saved_project := Session.garden.project.snapshot()
 	if _slot == 1:
-		# From the lawn, so the host should ignore it.
+		# Leave Burdock's bundle by the tunnel before testing a distant request.
+		own.stand_at(Vector3(0, 0.1, 0))
+	await _seconds(0.7)
+	if _slot == 1:
 		Session.suggest_trip("seaside")
 	await _seconds(0.5)
 	_check(Session.trip.is_empty(), "nobody sets out from across the garden")
@@ -273,6 +397,7 @@ func _go_travelling(own: Gnome) -> void:
 		Session.answer_trip(true)
 	_check(await _wait_for(func() -> bool: return Place.here.id == "seaside", 8.0), "then everyone travels together")
 	_check(Session.garden.plants.size() == 3 and Session.clock.day == 1, "to a garden with a date of its own")
+	_check(Session.garden.first_days.toast == "" and not Session.garden.first_days.kit, "week stays home")
 	_check(Session.garden.market.picnic.has("posy"), "the picnic follows friends through the Mole Road")
 	_check(Session.visits.get("hollow", {}).get("plants") == plants, "while the first one waits")
 	_check(await _wait_for(func() -> bool: return Vector2(own.position.x, own.position.z).distance_to(Place.here.map().tunnel_stand) < 3.0, 4.0), "everyone steps out of the round door")
@@ -284,6 +409,9 @@ func _go_travelling(own: Gnome) -> void:
 		Session.answer_trip(true)
 	_check(await _wait_for(func() -> bool: return Place.here.id == Place.HOME, 8.0), "the host can bring everyone home")
 	_check(Session.garden.plants.size() == plants and Session.clock.day == day, "where nothing has changed")
+	_check(Session.garden.first_days.snapshot() == saved_week, "perch and toast survive the trip")
+	_check(Session.garden.outing.snapshot() == saved_outing, "discovery survives travel without a reroll")
+	_check(Session.garden.project.snapshot() == saved_project, "shared project survives travel")
 	await _seconds(0.5)
 
 

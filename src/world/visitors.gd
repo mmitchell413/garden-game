@@ -23,9 +23,9 @@ var _stone: Vector3
 
 
 static func flier(parent: Node3D, bee: bool) -> MeshInstance3D:
-	var body := GardenKit.part(parent, BEE if bee else BUTTERFLY, GardenKit.Finish.WOOL, Color.WHITE)
+	var body := GardenKit.part(parent, BEE if bee else BUTTERFLY, GardenKit.Finish.WILDLIFE, Color.WHITE)
 	for side: float in [-1.0, 1.0]:
-		var wing := GardenKit.part(body, BEE_WING if bee else BUTTERFLY_WING, GardenKit.Finish.WOOL, Color.WHITE)
+		var wing := GardenKit.part(body, BEE_WING if bee else BUTTERFLY_WING, GardenKit.Finish.WILDLIFE, Color.WHITE)
 		wing.position.y = 0.028 if bee else 0.006
 		wing.scale.x = side
 	return body
@@ -40,9 +40,9 @@ func build(map: MapData, stone: Vector3) -> void:
 		var body := flier(self, i % 2 == 0)
 		_centers.append(map.on_ground(anchors[i]) + Vector3.UP * (0.96 if i < 2 else 0.74))
 		_fliers.append(body)
-	_frog = GardenKit.part(self, FROG, GardenKit.Finish.FELT, Color.WHITE)
-	_ladybug = GardenKit.part(self, LADYBUG, GardenKit.Finish.FELT, Color.WHITE)
-	_snail = GardenKit.part(self, SNAIL, GardenKit.Finish.FELT, Color.WHITE)
+	_frog = GardenKit.part(self, FROG, GardenKit.Finish.WILDLIFE, Color.WHITE)
+	_ladybug = GardenKit.part(self, LADYBUG, GardenKit.Finish.WILDLIFE, Color.WHITE)
+	_snail = GardenKit.part(self, SNAIL, GardenKit.Finish.WILDLIFE, Color.WHITE)
 	_stone = stone
 	_snail.position = stone
 	_snail.rotation.y = map.cottage_turn + 1.04

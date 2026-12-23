@@ -100,6 +100,9 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 
 
 static func _draw(kind: PieceKind, size: Vector2i, top: float, joins: Array[Vector2i]) -> ArrayMesh:
+	# Each prize is already one mesh. Keep the UVs used for its painted face.
+	if PRIZE_MODELS.has(kind.id):
+		return GardenKit.mesh(PRIZE_MODELS[kind.id]) as ArrayMesh
 	var root := Node3D.new()
 	var half := Vector2(size) * MapData.SQUARE / 2.0
 	match kind.id:
@@ -125,8 +128,6 @@ static func _draw(kind: PieceKind, size: Vector2i, top: float, joins: Array[Vect
 				# Keep the pickets on the same side of both halves of a rail.
 				var offset := Vector3(side.x, 0, side.y) * 0.44
 				_part(root, PICKETS, offset, Vector3(0, 0 if side.x else -90, 0))
-		"bloom_bunny", "sun_wheel", "pie_pumpkin", "snow_friend":
-			_part(root, PRIZE_MODELS[kind.id])
 		"bench":
 			_part(root, preload("res://assets/models/structures/bench.glb"))
 		"rose_arch":
@@ -181,6 +182,16 @@ static func _add_planks(root: Node3D, half: Vector2, rim: float, layers: int, co
 				Vector3(0, turn, 0), Vector3(edge.x * 2.0, thickness * 1.09, BOARD))
 			Paint.part(root, board, tone, Vector3(edge.x * side, height, 0),
 				Vector3(0, turn + 90, 0), Vector3(edge.y * 2.0, thickness * 1.09, BOARD))
+		# Brace long boards at pairs of planting squares. Fuse the posts
+		# with the rails so they add no separate draw calls or collisions.
+		for axis in 2:
+			var spans := ceili(snappedf(half[axis] / MapData.SQUARE, 0.5))
+			for joint in range(1, spans):
+				var at := Vector3(0, rim * 0.5, 0)
+				at[2 * axis] = lerpf(-half[axis], half[axis], float(joint) / spans)
+				at[2 - 2 * axis] = edge[1 - axis] * side
+				Paint.part(root, GardenKit.mesh(GardenKit.POST), color,
+					at, Vector3(0, 90 * axis, 0), Vector3(0.23, rim + 0.085, 0.23))
 		for end: float in [-1.0, 1.0]:
 			_part(root, POST_CAP, Vector3(edge.x * side, rim + 0.125, edge.y * end))
 			var turn := rad_to_deg(atan2(side, end)) - 45.0 + 3.0 * side

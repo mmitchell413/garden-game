@@ -13,15 +13,15 @@ var _look := 0.0
 
 
 func _ready() -> void:
-	GardenKit.part(self, preload("res://assets/models/wildlife/clover.glb"), GardenKit.Finish.WOOL, Color.WHITE)
+	GardenKit.part(self, preload("res://assets/models/wildlife/clover.glb"), GardenKit.Finish.WILDLIFE, Color.WHITE)
 	_head = GardenKit.part(self, preload("res://assets/models/wildlife/clover_head.glb"),
-		GardenKit.Finish.WOOL, Color.WHITE, Vector3(0, 0.45, 0.06))
+		GardenKit.Finish.WILDLIFE, Color.WHITE, Vector3(0, 0.45, 0.06))
 	for side in [-1, 1]:
 		var shoulder := Node3D.new()
 		add_child(shoulder)
 		shoulder.position = Vector3(side * 0.156, 0.292, -0.012)
 		var wing := GardenKit.part(shoulder, preload("res://assets/models/wildlife/clover_wing.glb"),
-			GardenKit.Finish.WOOL, Color.WHITE)
+			GardenKit.Finish.WILDLIFE, Color.WHITE)
 		wing.scale.x = side
 		_wings.append(shoulder)
 	Paint.shelter(self)
@@ -56,22 +56,25 @@ func _perch(gnome: Gnome, map: MapData, bond: int) -> Vector3:
 	return gnome.position + gnome.basis.z * 0.9
 
 
-func follow(gnome: Gnome, map: MapData, bond: int, delta: float) -> void:
+func follow(gnome: Gnome, map: MapData, bond: int, delta: float, perch := Vector3.INF) -> void:
 	_time += delta
 	_look = maxf(0.0, _look - delta)
 	var distance := position.distance_to(gnome.position)
-	if not _landing.is_finite() or distance > 12.0:
-		_landing = _perch(gnome, map, bond)
+	var guiding := perch.is_finite()
+	if not _landing.is_finite() or (not guiding and distance > 12.0) or (guiding and position.distance_to(perch) > 12.0):
+		_landing = perch if guiding else _perch(gnome, map, bond)
 		position = _landing
 		_progress = 1.0
 		rotation.y = atan2(gnome.position.x - position.x, gnome.position.z - position.z)
 		show()
-	elif _progress >= 1.0 and (distance > 3.15 or distance < 0.72 or _look > 1.3):
-		var next := _perch(gnome, map, bond)
+	elif _progress >= 1.0 and (guiding or distance > 3.15 or distance < 0.72 or _look > 1.3):
+		var next := perch if guiding else _perch(gnome, map, bond)
 		if next.distance_to(position) > 0.28:
 			_start = position
 			_landing = next
 			_duration = clampf(position.distance_to(next) / 6.8, 0.38, 1.15)
+			if guiding and Settings.less_motion:
+				_duration *= 1.35
 			_progress = 0.0
 	var toward := gnome.position - position
 	var flap := 0.0
@@ -79,7 +82,7 @@ func follow(gnome: Gnome, map: MapData, bond: int, delta: float) -> void:
 		_progress = minf(_progress + delta / _duration, 1.0)
 		var arc := sin(PI * _progress)
 		position = _start.lerp(_landing, smoothstep(0.0, 1.0, _progress))
-		position.y += arc * minf(1.5, 0.35 + _duration)
+		position.y += arc * (0.22 if Settings.less_motion else minf(1.5, 0.35 + _duration))
 		if _progress < 0.72:
 			toward = _landing - _start
 		_wing_time += delta * (17.0 if Settings.less_motion else 36.0)

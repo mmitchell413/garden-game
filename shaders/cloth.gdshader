@@ -18,7 +18,10 @@ void vertex() {
 	height = VERTEX.y;
 }
 
+#include "model_light.gdshaderinc"
+
 void fragment() {
+	garden_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
@@ -73,6 +76,7 @@ void fragment() {
 }
 
 void light() {
-	float diffuse = smoothstep(-0.62, 1.0, dot(NORMAL, LIGHT));
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (0.16 + 0.74 * diffuse) * ATTENUATION;
+	float sunlight = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * model_light(NORMAL, LIGHT, VIEW, VIEW_MATRIX[1].xyz,
+		sunlight, LIGHT_IS_DIRECTIONAL, 0.16);
 }

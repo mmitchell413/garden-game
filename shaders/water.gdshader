@@ -1,8 +1,9 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque;
 #include "noise.gdshaderinc"
-#include "toon_light.gdshaderinc"
 #include "season.gdshaderinc"
+#include "model_light.gdshaderinc"
+#include "toon_light.gdshaderinc"
 #include "water_light.gdshaderinc"
 
 uniform sampler2D field : filter_linear, repeat_disable;
@@ -20,6 +21,7 @@ void vertex() {
 }
 
 void fragment() {
+	garden_position = world_position;
 	vec2 at = world_position.xz;
 	vec4 land = texture(field, at / ground_size + 0.5);
 	float inside = -land.b;
@@ -34,7 +36,7 @@ void fragment() {
 	float ripple = value_noise(at * vec2(2.4, 4.2) + drift + wash);
 	float fleck = value_noise(at * vec2(6.7, 10.0) - drift * 1.75 + ripple);
 	float wobble = (ripple - 0.5 + 0.35 * (fleck - 0.5)) * (0.35 + 0.65 * wind_strength);
-	vec3 color = mix(shallow_color, deep_color, smoothstep(0.02, 0.94, depth + 0.16 * (wash - 0.5)));
+	vec3 color = mix(garden_pigment(shallow_color), garden_pigment(deep_color), smoothstep(0.02, 0.94, depth + 0.16 * (wash - 0.5)));
 
 	// Intersect the reflected ray with a cylinder at the pond rim.
 	float b = dot(local, look);
@@ -71,7 +73,7 @@ void fragment() {
 	// Ice creeps in from the edges while snow lies.
 	float ice = smoothstep(0.0, 0.8, snow_cover * 6.0 - max(inside, 0.0) + (ripple - 0.5) * snow_cover);
 	color = mix(color, vec3(0.80, 0.90, 0.94) + 0.04 * smoothstep(0.6, 0.65, value_noise(at * 1.3)), ice);
-	ALBEDO = color;
+	ALBEDO = garden_albedo(color);
 	EMISSION = light_tint * sun * (0.06 + 0.62 * sparkle) * (1.0 - ice);
 	ALPHA = mix(mix(0.46, 0.95, smoothstep(0.06, 0.68, depth)), 0.97, ice);
 	ALPHA *= smoothstep(-0.02, 0.13, depth);

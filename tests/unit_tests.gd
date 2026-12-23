@@ -13,6 +13,7 @@ func _ready() -> void:
 	_test_pose_sanitizing()
 	_test_land()
 	_test_sky()
+	_test_lighting_detail()
 	_test_solo_session()
 	await _test_walking()
 	await _test_bouncing()
@@ -97,6 +98,34 @@ func _test_sky() -> void:
 		_check(SkyRig.sun_direction(hour).y > 0.0, "the sun is up at %s" % hour)
 	for hour: float in [21.0, 23.9]:
 		_check(SkyRig.moon_direction(hour).y > 0.0, "the moon is up at %s" % hour)
+
+
+func _test_lighting_detail() -> void:
+	var previous := Settings.light_detail
+	var rig := SkyRig.new()
+	var weather := WeatherView.new()
+	add_child(rig)
+	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
+	for lighter in [false, true, false]:
+		Settings.light_detail = lighter
+		Settings.changed.emit()
+		var enhanced: bool = forward and not lighter
+		_equal(rig._environment.ssao_enabled, enhanced, "occlusion follows renderer and detail")
+		_equal(rig._environment.ssil_enabled, enhanced, "bounce follows renderer and detail")
+		_equal(rig._light.light_angular_distance > 0.0, enhanced, "soft sun follows renderer and detail")
+		weather.overcast = 0.0
+		rig.show_sky(12.0, weather)
+		var clear := rig._light.light_energy
+		var shadow := rig._light.shadow_opacity
+		weather.overcast = 1.0
+		rig.show_sky(12.0, weather)
+		_check(rig._light.light_energy < clear and rig._light.shadow_opacity < shadow, "clouds soften sunlight and shadows")
+		rig.show_sky(SkyRig.SUNSET, weather)
+		_equal(rig._light.light_energy, 0.0, "no direct light during handover")
+	Settings.light_detail = previous
+	Settings.changed.emit()
+	rig.free()
+	weather.free()
 
 
 func _test_solo_session() -> void:

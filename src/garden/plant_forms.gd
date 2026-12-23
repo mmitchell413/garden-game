@@ -381,8 +381,13 @@ func _add_fruit(at: Vector3, ripe: float, heading := 0.0) -> void:
 				_mesh.stem([ear + lean * high * 0.85, ear + lean * high * 1.2 + _out(i * GOLDEN_TURN, -0.5) * wide], 0.012, 0.006, tip, 0.1, 0.4, 0.0, 3)
 		"cactus_fruit":
 			_mesh.crop_part(_produce, center, wide, color, 0, 0.1, PlantMesh.RIGID, shape)
-			for i in 9:
-				_add_petals(center + _out(i * GOLDEN_TURN) * wide * 0.7 + Vector3.UP * high * (0.7 - 0.16 * i), Vector3.UP, 1, wide * 0.9, wide * 0.4, 0.6, 0.6, color, "pointed", i * GOLDEN_TURN, Color("8fb85a"))
+			for i in 15:
+				var level := 0.76 - 0.11 * i
+				var outward := _out(i * GOLDEN_TURN)
+				var base := center + outward * wide * sqrt(1.0 - level * level) * 0.86 + Vector3.UP * high * level
+				_mesh.petal(base, (outward * 0.6 + Vector3.UP).normalized(),
+					(outward - Vector3.UP * 0.6).normalized(), wide * 0.88, wide * 0.49,
+					_outline("pointed"), color, 0.38, {"tip": Color("acc454")})
 
 
 ## --- Shapes ---
@@ -456,7 +461,11 @@ func _add_heart(crown: Vector3) -> void:
 			_mesh.crop_part(_produce, crown + Vector3.UP * fat * 0.85, fat, color)
 			for i in 6:
 				var heading := i * GOLDEN_TURN
-				_mesh.leaf(crown + _out(heading) * fat * 0.75, heading, 1.75, 2.6, fat * 1.9, fat * 1.8, _outline("round"), color.lightened(0.05 * (i % 3)), {"cup": 0.35, "sway": 0.0, "vein": color.lightened(0.3)})
+				# Wrap the same fluted leaf around the heart from below the equator.
+				var base := crown + _out(heading) * fat * 0.76 + Vector3.UP * fat * 0.17
+				var leaf_color := _color.lerp(color, 0.46 + 0.08 * i)
+				_mesh.blade(base, heading, 0.94, 3.22 + 0.17 * sin(heading),
+					fat * (2.24 + 0.09 * cos(heading)), fat * 1.98, leaf_color, 0.0, color.lightened(0.17), 0.0)
 		"curd":
 			_mesh.crop_part(_produce, crown + Vector3.UP * fat * 0.35, fat, color, 0, 0.05)
 		"pineapple":
@@ -526,16 +535,27 @@ func _bush() -> void:
 				_mesh.stem([spot, spot + _out(heading + twig * 2.2, 0.8) * _spread * 0.3], thick * 0.4, thick * 0.2, _stem_color, 0.0, 0.15, 1.0, 4)
 			continue
 		for pair in pairs:
-			var along := (pair + 0.6) / pairs
+			var along := (pair + 0.53 + 0.32 * float(pair == pairs - 1)) / pairs
 			var spot := points[0].lerp(points[1], along * 2.0) if along < 0.5 else points[1].lerp(points[2], minf(along * 2.0 - 1.0, 1.0))
 			for side in 2:
 				var length: float = _leaf["length"] * lerpf(0.4, 1.0, _reach) * lerpf(1.0, 0.7, along) * _rng.randf_range(0.85, 1.1)
-				_add_leaf(spot, heading + pair * 1.57 + PI * side, 0.55, -0.35, length, 0.12)
+				var turn := heading + pair * GOLDEN_TURN + PI * side
+				var pitch := 0.48 + 0.18 * sin(turn) + 0.46 * along * along
+				_add_leaf(spot, turn, pitch, -0.58 + 0.32 * cos(turn) + 0.38 * along, length, 0.12)
+		if not _has_blooms():
+			# A folded growing tip hides the cut end of the main stem.
+			var tip: float = _leaf["length"] * _reach * 0.39
+			_mesh.blade(top - Vector3.UP * thick * 0.4, heading, 1.26, 0.57, tip, tip * 0.52, _color.lightened(0.09))
 		if _has_fruit() and i < _data["fruit"]["count"]:
-			var hang := points[1].lerp(top, 0.62) + _out(heading + 0.8) * 0.16
+			var radius: float = _data["fruit"]["size"][0]
+			var joint := points[1].lerp(top, 0.64)
+			var outward := _out(heading + 0.47)
+			var hang := joint + outward * (0.12 + radius)
 			var tall_fruit: float = _data["fruit"]["size"][1] * 2.0
 			hang.y = maxf(hang.y, tall_fruit + 0.05)
-			_mesh.stem([points[1].lerp(top, 0.6), hang], 0.014, 0.012, _stem_color, 0.1, 0.2, 1.0, 4)
+			var elbow := joint.lerp(hang, 0.72) + Vector3.UP * (0.04 + radius * 0.32)
+			_mesh.stem([joint, elbow, hang, hang - Vector3.UP * tall_fruit * 0.09],
+				0.016 + radius * 0.05, 0.013, _stem_color, 0.12, 0.2, 1.0, 5)
 			_add_fruit(hang, 1.0 - 0.1 * (i % 3) if _fruit >= 1.0 else clampf(inverse_lerp(FRUIT_FROM, 1.0, _fruit) - 0.06 * (i % 3), 0.0, 1.0), heading)
 	if _has_blooms():
 		for i in tops.size():
@@ -700,7 +720,21 @@ func _tree() -> void:
 func _palm() -> void:
 	var trunk: float = _height * _data.get("fork", 0.6)
 	var thick: float = _data.get("thick", 0.2) * _reach + 0.02
-	_mesh.stem([Vector3.ZERO, Vector3.UP * trunk], thick, thick * 0.8, Color(_data.get("bark", "a8a878")), 0.0, 0.03, 0.3, 10)
+	# Overlapping leaf sheaths leave broad, slightly slanted collars.
+	var bark := Color(_data.get("bark", "a8a878"))
+	var sections := 2 + roundi(7.0 * _size)
+	var spine := PackedVector3Array([Vector3.ZERO])
+	for j in sections:
+		var previous := spine[j]
+		var t := float(j + 1) / sections
+		var joint := Vector3.UP * trunk * t + _out(0.53) * thick * 0.61 * sin(t * PI)
+		var radius := thick * (1.0 - 0.2 * t)
+		var tint := bark.darkened(0.11 * (1.0 - t) + 0.045 * sin(j * 4.0))
+		var collar := previous.lerp(joint, 0.88)
+		spine.append(joint)
+		_mesh.stem([collar, joint, joint.lerp(previous, -0.04)], radius * 1.05, radius * 1.12,
+			tint.lightened(0.11), 0.0, 0.0, 0.3, 10)
+	_mesh.stem(spine, thick, thick * 0.8, bark, 0.0, 0.0, 0.3, 10)
 	var count := 2 + roundi(_size * (_leaf.get("count", 9) - 2))
 	for i in count:
 		var inner := float(i) / count
@@ -823,12 +857,18 @@ func _cactus() -> void:
 		var heading := i * GOLDEN_TURN
 		var foot := _out(heading) * 0.14
 		var top: Vector3 = _out(heading) * 0.3 + Vector3.UP * _height * _rng.randf_range(0.85, 1.0)
-		var points := PackedVector3Array([foot, foot.lerp(top, 0.5), top])
+		var points := PackedVector3Array([foot, foot.lerp(top, 0.5)])
 		if _size > 0.5:
-			points.append(top + _out(heading, 0.3) * _spread * 0.4)
-			points.append(top + _out(heading) * _spread * 0.7 - Vector3.UP * _height * 0.16)
-			points.append(top + _out(heading) * _spread * 0.8 - Vector3.UP * _height * 0.4)
-		_mesh.stem(points, 0.09 * _reach + 0.02, 0.06, _color.lightened(0.05 * (i % 3)), 0.05, 0.05, PlantMesh.LEAFY, 3)
+			# Let the heavy tips droop over a rounded shoulder.
+			var start := top - Vector3.UP * _height * 0.17
+			var crest := top + Vector3.UP * _height * 0.13
+			var reach := _out(heading + 0.11 * sin(i)) * _spread * (0.8 + 0.09 * cos(i))
+			var end_point := top + reach - Vector3.UP * _height * 0.4
+			for j in 11:
+				points.append(start.bezier_interpolate(crest, crest + reach, end_point, j * 0.1))
+		else:
+			points.append(top)
+		_mesh.stem(points, 0.09 * _reach + 0.02, 0.06, _color.lightened(0.05 * (i % 3)), 0.05, 0.05, PlantMesh.LEAFY, 6)
 		var end: Vector3 = points[points.size() - 1]
 		if _has_blooms() and i < 5:
 			_add_bloom(end, _out(heading, -0.2), clampf(_fruit * 2.6, 0.0, 1.0))

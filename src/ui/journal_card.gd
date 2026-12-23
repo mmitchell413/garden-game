@@ -187,6 +187,7 @@ func _refresh_list(move_focus: bool) -> void:
 		old.queue_free()
 	_search.visible = page < WILDLIFE
 	_rack_hint.visible = page == AWARDS
+	_model.material_override = null
 	if _visitor_model:
 		_visitor_model.queue_free()
 		_visitor_model = null
@@ -281,6 +282,7 @@ func _select_fish(index: int) -> void:
 	_facts.text = Controls.fill("Follow the path to the big pond. Face the water beside the bamboo rod and press {interact} to cast. When the cork dips, press {interact} again to reel in.\n\nFriends can reel in each other's casts.")
 	_record.text = "Garden record   ·   %d cm" % cm if cm else "Waiting for a first catch"
 	_model.mesh = GardenKit.mesh(FISH.MODELS[index])
+	_model.material_override = GardenKit.painted(GardenKit.Finish.WILDLIFE, Color.WHITE)
 	_model.rotation.y = -0.23
 	_camera.position = Vector3(0.045, 0.1, 1.06)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
@@ -511,7 +513,7 @@ func _show_visitor(habitat: String) -> void:
 			_camera.position = Vector3(0, 0.36, 1.26)
 		"pond", "ladybug_logs":
 			var frog := habitat == "pond"
-			_visitor_model = GardenKit.part(_model, VISITORS.FROG if frog else VISITORS.LADYBUG, GardenKit.Finish.FELT, Color.WHITE)
+			_visitor_model = GardenKit.part(_model, VISITORS.FROG if frog else VISITORS.LADYBUG, GardenKit.Finish.WILDLIFE, Color.WHITE)
 			_visitor_model.position.y = -0.24 if frog else -0.08
 			_model.rotation.y = -0.5
 			_camera.position = Vector3(0, 0.35, 1.08) if frog else Vector3(0, 0.42, 0.45)

@@ -51,6 +51,6 @@ static func _between(rows: Array, day_of_year: int) -> Array:
 
 
 static func _mix(rows: Array, column: int) -> Vector3:
-	# Plain numbers, because the Compatibility renderer paints with sRGB values as they are.
+	# Keep seasonal blends in the authored palette until garden_albedo runs.
 	var color := Color(rows[0][column]).lerp(Color(rows[1][column]), rows[2])
 	return Vector3(color.r, color.g, color.b)

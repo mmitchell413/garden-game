@@ -162,15 +162,17 @@ func _add_tree(at: Vector3, height: float, in_blossom: bool) -> void:
 
 	var tint := TREE_GREENS[_rng.randi() % TREE_GREENS.size()]
 	var habit := Color(1.0, _rng.randf(), 1.0 if in_blossom else 0.0, 1.0)
-	var crown := at + Vector3(0.0, height * 0.72, 0.0)
+	var crown := at + Vector3(0.0, height * 0.74, 0.0)
 	_add_cluster(crown, height * 0.27, tint, habit)
 	for i in 6:
 		var angle := TAU * i / 6.0 + _rng.randf_range(-0.3, 0.3)
-		var reach := height * _rng.randf_range(0.19, 0.285)
-		var offset := Vector3(cos(angle) * reach, height * _rng.randf_range(-0.135, 0.075), sin(angle) * reach)
+		var reach := height * _rng.randf_range(0.195, 0.315)
+		# Longer branches hang lower, with one side of each tree reaching for light.
+		var rise := _rng.randf_range(-0.096, 0.1) + 0.064 * cos(angle + at.x)
+		var offset := Vector3(cos(angle) * reach, height * (rise + 0.25) - reach, sin(angle) * reach)
 		var shade := tint.darkened(clampf(-offset.y / height * 1.2, 0.0, 0.16))
-		_add_cluster(crown + offset, height * _rng.randf_range(0.14, 0.222), shade, habit)
-	_add_cluster(crown + Vector3(0.07 * cos(at.x), 0.156, 0.07 * sin(at.z)) * height, height * 0.20, tint.lightened(0.045), habit)
+		_add_cluster(crown + offset, height * _rng.randf_range(0.134, 0.211), shade, habit)
+	_add_cluster(crown + Vector3(0.07 * cos(at.x), 0.134, 0.07 * sin(at.z)) * height, height * 0.20, tint.lightened(0.045), habit)
 
 
 func _add_hedge() -> void:
@@ -178,7 +180,7 @@ func _add_hedge() -> void:
 	for i in COUNT:
 		var angle := TAU * i / COUNT
 		var point := Vector2.from_angle(angle) * (_map.edge + _rng.randf_range(-0.3, 0.9))
-		var size := _rng.randf_range(1.5, 2.3)
+		var size := _rng.randf_range(1.49, 2.1) * (1.0 + 0.18 * sin(angle * 13.0))
 		_add_cluster(_map.on_ground(point) + Vector3(0.0, size * 0.55, 0.0), size, HEDGE_GREENS[i % 3], EVERGREEN, HEDGE_MODEL)
 
 
@@ -270,9 +272,12 @@ func _add_woods(kind: String) -> void:
 					_add_cluster(_map.on_ground(point) + Vector3.UP * size * 0.5, size, OLIVE.lerp(HEDGE_GREENS[0], _rng.randf() * 0.7))
 		"":
 			for i in 90:
-				var point := Vector2.from_angle(TAU * i / 90.0) * _rng.randf_range(50.0, 60.0)
-				var size := _rng.randf_range(2.6, 4.4)
-				_add_cluster(_map.on_ground(point) + Vector3(0.0, size * 0.6, 0.0), size, TREE_GREENS[_rng.randi() % 4],
+				var point := Vector2.from_angle(TAU * (i + 0.39 * sin(i * 7.97)) / 90.0) * _rng.randf_range(50.0, 60.0)
+				# Vary the height in groves, leaving windows onto the distant pasture.
+				var grove := smoothstep(-0.75, 0.85, sin(i * 0.56) + 0.45 * cos(i * 1.19))
+				var size := _rng.randf_range(2.4, 4.0) * lerpf(0.34, 1.13, grove)
+				var tint := TREE_GREENS[_rng.randi() % 4].darkened(0.18 - grove * 0.09)
+				_add_cluster(_map.on_ground(point) + Vector3.UP * size * 0.34, size, tint,
 					Color(1.0 if i % 3 else 0.0, _rng.randf(), 0.0, 0.0))
 			# Slim cypresses break up the skyline.
 			for i in 16:
@@ -289,7 +294,11 @@ func _is_open(point: Vector2) -> bool:
 
 
 func _add_cypress(at: Vector3, height: float) -> void:
-	_place(CYPRESS_MODEL, Transform3D(Basis.from_scale(Vector3.ONE * height), at - Vector3.UP * height * 0.06), CYPRESS)
+	var turn := at.x * 1.17 + at.z * 0.81
+	var width := height * (0.91 + 0.18 * sin(turn))
+	var basis := Basis(Vector3.UP, turn) * Basis(Vector3.BACK, 0.053 * cos(turn))
+	_place(CYPRESS_MODEL, Transform3D(basis.scaled_local(Vector3(width, height, width)),
+		at - Vector3.UP * height * 0.06), CYPRESS)
 
 
 func _add_bushes(map: MapData) -> void:
@@ -319,7 +328,7 @@ func _add_bush_body(at: Vector3) -> void:
 func _add_cluster(at: Vector3, radius: float, tint: Color, habit := EVERGREEN, scene := CROWN_MODEL) -> void:
 	var basis := Basis.from_euler(Vector3(_rng.randf_range(-0.24, 0.24), _rng.randf() * TAU, 0.0))
 	var shape := sin(at.x * 2.3 + at.z * 1.1)
-	var stretch := Vector3(1.14 + shape * 0.13, 0.79 - shape * 0.14, 1.02) if scene == CROWN_MODEL else Vector3(1.05, 0.91, 1.0)
+	var stretch := Vector3(1.12 + shape * 0.21, 0.91 - shape * 0.19, 1.02) if scene == CROWN_MODEL else Vector3(1.05, 0.91, 1.0)
 	_place(scene, Transform3D(basis.scaled_local(stretch * radius), at), tint.lightened(_rng.randf_range(0.0, 0.10)), habit)
 
 

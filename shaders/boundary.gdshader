@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "noise.gdshaderinc"
 #include "season.gdshaderinc"
+#include "model_light.gdshaderinc"
 #include "toon_light.gdshaderinc"
 
 varying vec3 world;
@@ -10,6 +11,7 @@ void vertex() {
 }
 
 void fragment() {
+	garden_position = world;
 	float up = dot(NORMAL, VIEW_MATRIX[1].xyz);
 	vec2 p = world.xz + world.y * vec2(0.41, 1.18);
 	float wash = value_noise(p * 3.4);
@@ -20,6 +22,7 @@ void fragment() {
 	pigment = mix(pigment, vec3(0.41, 0.49, 0.23) * (0.74 + 0.41 * brush + 0.17 * tooth), moss);
 	pigment *= 1.0 - wet_ground * 0.16;
 	ALBEDO = mix(pigment, SNOW, snow_on(up, 0.7 * wash + 0.3 * brush));
+	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

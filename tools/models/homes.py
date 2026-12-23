@@ -3,7 +3,7 @@ from math import atan2, cos, sin, pi, tau, sqrt, hypot
 from random import Random
 
 from garden_kit import OUT, X, Y, Z, O, add, mul, unit, paint
-from cottage import Relief, arch, surround, flowers
+from cottage import Relief, arch, surround, flowers, shingle
 
 rng = Random(73)
 rand = rng.uniform
@@ -164,8 +164,8 @@ def gable(h, ridge, run, span, tiles, fascia):
                 x = -span-.085+j*w
                 y = -length+row*length/rows+rand(-.028,.018)
                 b = length/rows+.146
-                shape = [(0,.095),(.11*w,.018),(.75*w,0),(w,.08),(w,b),(0,b)]
-                m.slab([(x+i,y+k) for i,k in shape],.003,.124,rng.choice(tiles),.018,
+                shape = shingle(w,b,x+row*1.37)
+                m.slab([(x+i,y+k) for i,k in shape],.003,.126+.008*sin(x*8+row),rng.choice(tiles),.025,
                        closed=row==0 or j in (0,count-1),tilt=.19)
                 if h.style == "villa":
                     m.profile(m.pos(x+.03,y+.025,.149),[(0,.095,1.08),(b-.04,.073,.85)],
@@ -312,7 +312,7 @@ def stump(h):
         ripple = sin(21*a+.62*y+sin(7*a+y))+.41*cos(39*a-y)
         swell = 1+.026*ripple+.024*sin(7*a+y*.44)
         # Flatten the sill at the entrance so the roots cannot cover the door.
-        return (x*swell,y,min(2.597,z*swell)), mul(tint,1+.145*ripple)
+        return (x*swell,y,min(2.597,z*swell)), mul(tint,1+.092*ripple)
 
     m.profile(O,[(-.35,3.51,.47),(.19,3.11,.74),(.56,2.888,.89),(1.09,2.69,1.03),
               (1.84,2.588,1.12),(2.53,2.554,1.08),(3.27,2.61,.9),(3.88,2.91,.57)],

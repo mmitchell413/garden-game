@@ -8,7 +8,7 @@ uniform float rainfall = 0.0;
 global uniform float wind_strength;
 
 vec3 reflected_sky(float height) {
-	return mix(sky_horizon, sky_top, pow(clamp(height, 0.0, 1.0), 0.44));
+	return mix(garden_pigment(sky_horizon), garden_pigment(sky_top), pow(clamp(height, 0.0, 1.0), 0.44));
 }
 
 // The path of light widens as the sun or moon approaches the horizon.

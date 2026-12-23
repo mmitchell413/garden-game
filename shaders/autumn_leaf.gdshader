@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded;
+#include "palette.gdshaderinc"
 
 void vertex() {
 	float phase = TIME * 3.2 + dot(MODEL_MATRIX[3].xyz, vec3(0.91, 0.48, 1.31));
@@ -13,4 +14,5 @@ void fragment() {
 	float ribs = abs(fract(4.7 * UV.y - 0.54 * abs(UV.x)) - 0.5);
 	float gold = 0.22 * vein + 0.105 * (1.0 - smoothstep(0.0, 0.12, ribs));
 	ALBEDO = COLOR.rgb * (0.71 + 0.26 * UV.y + 0.11 * UV.x) + vec3(1.0, 0.72, 0.25) * gold;
+	ALBEDO = garden_albedo(ALBEDO);
 }

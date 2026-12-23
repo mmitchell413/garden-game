@@ -34,6 +34,7 @@ var _frost_note := CozyTheme.note()
 var _plant_note := CozyTheme.note()
 var _fair := CozyTheme.heading("", 26)
 var _clue := CozyTheme.note()
+var _outing := CozyTheme.note()
 var _shown := ""
 
 
@@ -90,6 +91,8 @@ func _ready() -> void:
 	conditions.add_child(_today)
 	right.add_child(conditions)
 	right.add_child(_today_note)
+	_outing.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(_outing)
 	right.add_child(HSeparator.new())
 	var coming := HBoxContainer.new()
 	var coming_title := CozyTheme.heading("Coming up", 26)
@@ -115,6 +118,14 @@ func _ready() -> void:
 func show_day(weather: Weather, day: int, days_known: int) -> void:
 	# Friends can find festival prizes while the calendar is open.
 	var key := "%s %d %d %d" % [Place.here.id, weather.garden_seed, day, days_known]
+	var invitation := Session.garden.first_days.clue(day, Session.garden.festival_stops) if Place.here.id == Place.HOME else ""
+	if day == 5:
+		invitation = ""
+	elif day >= Session.garden.outing.START:
+		invitation = Session.outing_clue()
+		if Place.here.id == Place.HOME and Session.garden.project.current != "":
+			invitation += "\n" + Session.garden.project.clue(day)
+	key += invitation
 	key += " %d %d" % [Session.garden.festival_stops, Session.garden.market.prizes]
 	if key == _shown:
 		return
@@ -133,6 +144,8 @@ func show_day(weather: Weather, day: int, days_known: int) -> void:
 		_clue.text = "Walk up to all three flags for %s." % reward
 		if GardenCalendar.festival_open(day):
 			_clue.text += "\nStill to visit: " + Session.garden.festival_clues()
+	_outing.visible = invitation != ""
+	_outing.text = invitation
 	_month.text = "%s, Year %d" % [GardenCalendar.SEASON_NAMES[season], GardenCalendar.year_of(day)]
 	for i in _cells.size():
 		var cell_day := day - date + 1 + i

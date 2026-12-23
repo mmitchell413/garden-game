@@ -28,7 +28,7 @@ collar(m,(0,.048,0),.118,.033,TEAL)
 oval(m,(0,.28,0),(.034,.039,.034),BRASS)
 save(m,'pond_cork')
 
-def fish(name,body,fin,mark,h,pattern):
+def fish(name,body,fin,h,pattern):
     m = Relief()
     # Taper to a narrow wrist before the forked tail.
     def scales(p,a,i,tint):
@@ -40,6 +40,7 @@ def fish(name,body,fin,mark,h,pattern):
         return (x,y*h,z*.74),tint
     m.profile(O,[(-.39,.04,.86),(-.33,.128,1),(-.21,.189,1),(-.035,.214,1),
                  (.15,.161,.97),(.31,.055,.83),(.36,.037,1)],body,20,axis=X,ref=Y,deform=scales,soften=True)
+    m.mark(pattern, scale=h)
     def blade(at,tip,width,color):
         mid=tuple((a+b)*.5 for a,b in zip(at,tip))
         def thin(p,a,i,tint):
@@ -47,23 +48,14 @@ def fish(name,body,fin,mark,h,pattern):
         m.sweep([(at,.025,.7),(mid,width,1),(tip,.013,1.1)],color,10,Z,deform=thin,soften=True)
     for s in [-1,1]:
         blade((.285,0,0),(.524,s*.155,0),.095,fin)
-        for z,r,c in [(.113,.054,CREAM),(.133,.04,'302638'),(.161,.013,'ffffff')]:
-            oval(m,(-.252 if r>.02 else -.267,.04 if r>.02 else .053,s*z),(r,r,r*.61),c)
-        for i in range(3):
-            x=-.078+i*.091
-            y=(.07 if i%2 else .026)*h
-            if pattern==1:
-                oval(m,(x,.072*h,s*(.129-.009*i)),(.032,.079*h,.022),mark)
-            else:
-                oval(m,(x,y,s*(.141-.008*i)),(.022,.022,.014),mark,8)
         blade((-.125,-.044,s*.128),(.054,-.115*h,s*.21),.069,fin)
     blade((-.129,.131*h,0),(.112,.283*h,0),.105,fin)
     oval(m,(-.385,-.018,0),(.026,.024,.045),fin)
     save(m,'fish_'+name)
 
-fish('minnow','7ac3bb','378786','ffed98',.68,0)
-fish('perch','b5c754','f79446','446c42',1,1)
-fish('petal','f59a99','bd4860','fff6c9',1.06,0)
-fish('sun','ffc53a','e5622c','fff3ab',1.13,1)
-fish('maple','d26237','91423d','ffce65',.88,0)
-fish('frost','94cbe6','5364ae','f0ffff',.86,1)
+fish('minnow','7ac3bb','378786',.68,'fish_spots')
+fish('perch','b5c754','f79446',1,'perch_bars')
+fish('petal','f59a99','bd4860',1.06,'fish_spots')
+fish('sun','ffc53a','e5622c',1.13,'fish_bars')
+fish('maple','d26237','91423d',.88,'fish_spots')
+fish('frost','94cbe6','5364ae',.86,'fish_bars')

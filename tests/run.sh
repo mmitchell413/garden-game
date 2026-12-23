@@ -42,6 +42,7 @@ finish() {
 launch unit res://tests/unit_tests.tscn
 launch polish res://tests/polish_tests.tscn
 launch garden res://tests/garden_tests.tscn
+launch discoveries res://tests/discovery_tests.tscn
 launch species res://tests/species_tests.tscn
 launch weather res://tests/species_tests.tscn -- weather
 launch places res://tests/place_tests.tscn

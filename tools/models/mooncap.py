@@ -4,13 +4,16 @@ from cottage import Relief
 from structures import save, collar, O, Z, BRASS, OAK, CREAM, TEAL, oval, flower
 
 def cap(m, x, y, z, r):
+    # Bake the cream markings into the curved cap for both lamp and trail materials.
+    def enamel(p,t,i,c):
+        h = (p[1]-y)/r
+        dist = ((.18*sin(4.5*t))**2 + (h-.34-.025*cos(3*t))**2)**.5
+        amount = max(0,min(1,(.102-dist)*23))
+        return p, tuple(a+(b-a)*amount for a,b in zip(c,(1,.86,.59)))
     m.profile((x,y,z), [(h*r,w*r,v) for h,w,v in [
-        (-.12,.27,.72),(-.04,.86,.85),(0,1,.98),(.1,.99,1),(.35,.83,1),
-        (.59,.52,1.09),(.69,.22,1.15),(.7,.01,1.18)]], '369e99', 20)
-    for i in range(9):
-        a = tau*i/9
-        b = r*(.11+.026*sin(i*2.6+y*4))
-        oval(m,(x+r*.82*cos(a),y+r*.34,z+r*.82*sin(a)),(b,b,b),CREAM,8)
+        (-.12,.27,.72),(-.04,.86,.85),(0,1,.98),(.1,.99,1),
+        (.23,.92,1),(.29,.88,1),(.35,.83,1),(.41,.77,1.03),(.47,.7,1.05),
+        (.59,.52,1.09),(.69,.22,1.15),(.7,.01,1.18)]], '369e99', 72,deform=enamel)
     collar(m,(x,y,z),r*1.01,r*.093,'f0ca77',n=20)
 
 m = Relief()

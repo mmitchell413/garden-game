@@ -17,14 +17,17 @@ void fragment() {
 	// Dark wooded spurs run down to the blue haze of the valley.
 	float foot = 1.0 - smoothstep(0.17, 0.53, line + 0.15 * (brush - 0.5));
 	rock = mix(rock, vec3(0.085, 0.186, 0.171), foot);
-	rock *= 0.82 + 0.37 * smoothstep(-0.17, 0.22, ridge) + 0.095 * brush;
+	rock *= 0.91 + 0.16 * smoothstep(-0.17, 0.22, ridge) + 0.022 * brush;
 	vec3 snow = mix(vec3(0.43, 0.52, 0.72), vec3(0.94, 0.87, 0.79), smoothstep(-0.18, 0.23, ridge));
-	ALBEDO = mix(rock, snow, smoothstep(0.64, 0.76, line)) * (0.87 + wash * 0.21);
+	ALBEDO = mix(rock, snow, smoothstep(0.76, 0.94, line)) * (0.96 + wash * 0.08);
+	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
 
 void light() {
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (0.15 + 0.68 * smoothstep(-0.52, 0.92, dot(NORMAL, LIGHT)));
+	if (LIGHT_IS_DIRECTIONAL) {
+		DIFFUSE_LIGHT += LIGHT_COLOR / PI * (0.15 + 0.68 * smoothstep(-0.52, 0.92, dot(NORMAL, LIGHT)));
+	}
 }
 

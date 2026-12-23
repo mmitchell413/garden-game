@@ -40,20 +40,16 @@ def cheeks(p,a,i,tint):
 
 
 m.profile(O,[(.186*sin(t),.196*cos(t),1+.13*sin(t)) for t in angles],BLUE,44,deform=cheeks)
-for s in (-1,1):
-    oval(m,(s*.109,-.001,.135),(.057,.066,.044),CREAM,14)
-    oval(m,(s*.097,.012,.164),(.035,.042,.028),INK,14)
-    oval(m,(s*.091,.026,.188),(.011,.012,.009),'fffde5',8)
-    oval(m,(s*.143,-.045,.131),(.033,.014,.014),'ea9268',8)
+m.mark("clover_head")
 m.profile((0,-.024,.17),[(0,.045,.74),(.03,.046,1.1),(.103,.006,.88)],GOLD,10,axis=Z)
 for i in range(3):
     plume(m,(.015,.14,-.025),(.092-i*.066,.236-.018*i,-.115-.012*i),.046,BLUE if i==1 else SKY,Y,.56)
 # Angle the daisy along the crown so the outer petals clear the plumage.
 for i in range(6):
     a = i*1.0472
-    oval(m,(-.132+.028*cos(a),.122+.028*sin(a),.103+.018*cos(a)-.017*sin(a)),
-         (.019,.019,.018),CREAM,8)
-oval(m,(-.146,.135,.114),(.021,.021,.021),GOLD,10)
+    plume(m,(-.132,.122,.103),(-.132+.049*cos(a),.122+.049*sin(a),
+          .103+.031*cos(a)-.029*sin(a)),.016,CREAM,(-.5,.5,.707),.27)
+oval(m,(-.137,.127,.111),(.014,.014,.01),GOLD,12)
 save(m,'clover_head')
 m = Model()
 for i in range(6):

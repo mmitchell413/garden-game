@@ -18,6 +18,13 @@ func build(map: MapData, field: Texture2D) -> void:
 	var mesh := _make_mesh(map)
 	var visual := MeshInstance3D.new()
 	visual.mesh = mesh
+	# The rolling hills cast long evening shadows. Offset only the caster below
+	# the turf to keep the flat lawn from shadowing itself at grazing angles.
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var hills := MeshInstance3D.new()
+	hills.mesh = mesh
+	hills.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	hills.position.y = -0.12
 	ground_material = _make_material(GROUND_SHADER, field)
 	ground_material.set_shader_parameter("contacts", _contacts(map))
 	var barrow: Array = map.land.barrow
@@ -30,6 +37,7 @@ func build(map: MapData, field: Texture2D) -> void:
 		ground_material.set_shader_parameter("path_color", Color(map.land["path"]))
 	visual.material_override = ground_material
 	add_child(visual)
+	add_child(hills)
 
 	var shape := CollisionShape3D.new()
 	shape.shape = mesh.create_trimesh_shape()

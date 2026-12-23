@@ -126,6 +126,10 @@ func face(yaw: float) -> void:
 	_target_yaw = yaw
 
 
+func is_waving() -> bool:
+	return _wave_left > 0.0
+
+
 func wave() -> void:
 	_model.wave()
 	_wave_left = GnomeModel.WAVE_SECONDS
@@ -231,12 +235,12 @@ func _add_own_hand(profile: Dictionary) -> void:
 	_own_hand.visible = false
 	_camera.add_child(_own_hand)
 	var coat: Color = GnomeProfile.COAT_COLORS[profile["coat"]]
-	GardenKit.dress_hand(_own_hand, coat, true)
+	GardenKit.dress_wave(_own_hand, coat)
 
 
 func _move_own_hand(delta: float) -> void:
 	_wave_left = maxf(_wave_left - delta, 0.0)
-	_own_hand.visible = _wave_left > 0.0
+	_own_hand.visible = is_waving()
 	var raised := smoothstep(0.0, 0.3, _wave_left) * smoothstep(0.0, 0.3, GnomeModel.WAVE_SECONDS - _wave_left)
 	_own_hand.position = Vector3(-0.2, lerpf(-0.5, -0.09, raised), -0.42)
 	_own_hand.scale.x = -1.0

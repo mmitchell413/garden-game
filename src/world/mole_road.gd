@@ -3,6 +3,10 @@ extends StaticBody3D
 ## The round door into the hill. Moles dug the tunnels behind it, and they lead to every
 ## garden the gnomes look after.
 
+const ROUND_DOOR := preload("res://assets/models/homes/stump/door.glb")
+const SIGN := preload("res://assets/models/market/garden_sign.glb")
+const MOSS := preload("res://assets/models/wildlife/moss.glb")
+const SORREL := preload("res://assets/models/wildlife/wood_sorrel.glb")
 const MOUND := Color("8aa257")
 const EARTH := Color("7a5a44")
 
@@ -23,30 +27,39 @@ func build(map: MapData, glass: Material) -> void:
 			continue
 		Paint.part(self, Paint.ball(rng.randf_range(0.25, 0.55)), Palette.MOSS.lerp(MOUND, rng.randf()).darkened(rng.randf() * 0.15),
 			Vector3(0.0, -0.3, -1.0) + out * Vector3(3.0, 2.5, 2.6), Vector3.ZERO, Vector3(1.0, 0.45, 1.0))
-	for i in 7:
-		var angle := rng.randf_range(-0.2, PI + 0.2)
-		var at := Vector3(cos(angle) * 2.75, 1.0 + sin(angle) * 0.9, 0.0 - rng.randf())
-		Paint.part(self, Paint.ball(0.1), [Palette.CREAM, Palette.BUTTER, Color("9a86c4")][i % 3], at)
+	for i in 9:
+		var angle := i * TAU / 9.0
+		var y := 0.71 + 0.19 * sin(i * 2.4)
+		var radius := sqrt(1.0 - y * y)
+		var at := Vector3(3.05 * radius * cos(angle), 2.52 * y - 0.3, 2.65 * radius * sin(angle) - 1.0)
+		GardenKit.part(self, SORREL, GardenKit.Finish.BOTANICAL, Color.WHITE, at,
+			Vector3(16.0 * sin(angle), i * 137.5, -16.0 * cos(angle)), Vector3.ONE * (1.1 + 0.22 * cos(i)))
+	for side: float in [-1.0, 1.0]:
+		GardenKit.part(self, MOSS, GardenKit.Finish.BOTANICAL, Color.WHITE,
+			Vector3(side * 1.86, 0.06, 1.23), Vector3(12, side * 27, -side * 11), Vector3.ONE * 1.52)
 	# A ring of stones around the door.
 	Paint.part(self, Paint.tube(1.42, 1.42, 0.5, 26), EARTH, Vector3(0.0, 1.05, 1.15), Vector3(90.0, 0.0, 0.0))
 	for i in 15:
 		var angle := lerpf(-0.45, PI + 0.45, i / 14.0)
 		Paint.part(self, Paint.rounded(Vector3(0.5, 0.42, 0.6), 0.45), Palette.FIELD_STONE.darkened(rng.randf() * 0.18),
 			Vector3(cos(angle) * 1.4, 1.05 + sin(angle) * 1.4, 1.25), Vector3(0.0, 0.0, rad_to_deg(angle) + 90.0))
-	Paint.part(self, Paint.tube(1.18, 1.18, 0.3, 28), Palette.MUSTARD.darkened(0.12), Vector3(0.0, 1.05, 1.36), Vector3(90.0, 0.0, 0.0))
-	for x: float in [-0.7, -0.35, 0.0, 0.35, 0.7]:
-		Paint.part(self, Paint.box(Vector3(0.04, 2.3 * sqrt(1.0 - x * x * 0.75), 0.05)), Palette.DARK_OAK, Vector3(x, 1.05, 1.51))
-	Props.glow(self, glass, Paint.tube(0.3, 0.3, 0.1, 20), Vector3(0.0, 1.5, 1.52), Vector3(90.0, 0.0, 0.0))
-	Paint.part(self, Paint.ball(0.1), Palette.TIN.darkened(0.2), Vector3(0.78, 1.0, 1.58))
+	# The round cottage door is authored relative to its house. Place the
+	# planks just beyond the turf, with glass behind the raised crossbars.
+	var scale_factor := 1.15
+	var center := Vector3(0.0, 1.05, 1.76)
+	var origin := center - Vector3(0.0, 1.108, 2.963) * scale_factor
+	GardenKit.part(self, ROUND_DOOR, GardenKit.Finish.JOINERY, Color.WHITE, origin,
+		Vector3.ZERO, Vector3.ONE * scale_factor)
+	Props.glow(self, glass, Paint.tube(0.303, 0.303, 0.025, 32),
+		center + Vector3(0.0, 0.45, 0.09) * scale_factor, Vector3(90.0, 0.0, 0.0))
 	Paint.part(self, Paint.rounded(Vector3(2.4, 0.22, 1.0), 0.3), Palette.FIELD_STONE, Vector3(0.0, 0.0, 1.8))
 	_add_sign()
 	Props.add_box(self, Vector3(4.6, 4.0, 4.0), Vector3(0.0, 1.6, -0.6))
 
 
 func _add_sign() -> void:
-	var board := Vector3(2.35, 1.25, 1.7)
-	Paint.part(self, Paint.tube(0.07, 0.06, 1.3, 8), Palette.DARK_OAK, Vector3(board.x, 0.6, board.z - 0.06))
-	Paint.part(self, Paint.box(Vector3(1.5, 0.5, 0.08)), Palette.HONEY_OAK, board, Vector3(0.0, 0.0, -2.0))
+	var post := Vector3(2.45, 0.0, 1.7)
+	GardenKit.part(self, SIGN, GardenKit.Finish.JOINERY, Color.WHITE, post)
 	var words := Label3D.new()
 	words.text = "Mole Road"
 	words.font = CozyTheme.FONT
@@ -55,6 +68,6 @@ func _add_sign() -> void:
 	words.outline_size = 0
 	words.modulate = Palette.CREAM
 	words.shaded = false
-	words.position = board + Vector3(0.0, 0.0, 0.05)
-	words.rotation_degrees.z = -2.0
+	words.position = post + Vector3(0.0, 1.1, 0.154)
+	words.double_sided = false
 	add_child(words)

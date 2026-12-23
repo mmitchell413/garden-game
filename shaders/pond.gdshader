@@ -2,8 +2,9 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque;
 // The still, shallow water of a lily pond.
 #include "noise.gdshaderinc"
-#include "toon_light.gdshaderinc"
 #include "season.gdshaderinc"
+#include "model_light.gdshaderinc"
+#include "toon_light.gdshaderinc"
 
 uniform vec3 water_color : source_color = vec3(0.30, 0.56, 0.58);
 uniform vec3 sky_tint : source_color = vec3(0.65, 0.85, 0.95);
@@ -15,6 +16,7 @@ void vertex() {
 }
 
 void fragment() {
+	garden_position = world_position;
 	vec2 at = world_position.xz;
 	vec2 drift = vec2(TIME * 0.06, TIME * 0.04);
 	float ripple = value_noise(at * 2.2 + drift) + value_noise(at * 3.7 - drift * 1.6);

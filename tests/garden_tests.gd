@@ -35,6 +35,9 @@ func _ready() -> void:
 	_test_shopping()
 	_test_better_tools()
 	_test_costs()
+	_test_stories()
+	_test_first_days()
+	_test_first_week()
 	_test_honey()
 	_test_visitors()
 	_test_woodland_visitors()
@@ -695,6 +698,119 @@ func _test_costs() -> void:
 	var before := garden.market.coins
 	garden.take_back(garden.layout.bed_at(FIRST))
 	_equal(garden.market.coins, before, "the first bed was a gift, so it returns nothing")
+
+
+func _test_first_days() -> void:
+	var garden := Garden.new()
+	var first := garden.first_days
+	var market := garden.market
+	var bramble: Vector2 = Place.here.map().stalls.bramble
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	_check(first.take("pull", 1, Vector2.ZERO, market, false).is_empty(), "no distant radishes")
+	guest.apply_patch(first.take("pull", 1, first.PLANTER, market, false))
+	_equal(guest.market.count_of("radish"), 2, "friends see both inherited radishes")
+	_check(guest.first_days.pulled and first.take("pull", 1, first.PLANTER, market, false).is_empty(), "planter pays once")
+	garden.trade("sell", "radish", 2)
+	_equal(market.coins, Market.START_COINS + 20, "inherited produce can be sold")
+	_check(market.harvested.is_empty() and market.pickings == 0, "no early unlocks")
+	_equal(GuideCard.step_of(garden, 1, Vector3(0, 0, 30)), 0, "finding the planter first preserves the lesson")
+	_check(not first.take("pot", 1, bramble, market, false).is_empty(), "free pot even with an empty basket")
+	_check(first.take("pot", 1, bramble, market, false).is_empty(), "one pot per save")
+	_check(first.take("lift", 1, first.PACKET, market, false).is_empty(), "packet waits for morning")
+	_check(first.take("cut", 2, first.POT, market, true).is_empty(), "let the cress grow")
+	var before: int = market.seeds.get("pansy", 0)
+	guest.apply_patch(first.take("lift", 2, first.PACKET, market, false))
+	_equal(guest.market.seeds.pansy, before + 1, "one pansy even without meeting Clover")
+	_equal(market.clover_days, 0, "packet leaves friendship alone")
+	_check(first.take("cut", 3, first.POT, market, false).is_empty(), "cress needs shears")
+	guest.apply_patch(first.take("cut", 3, first.POT, market, true))
+	_check(guest.first_days.cut and not guest.first_days.shared, "cutting can be kept")
+	garden.current_day = 3
+	var loaded := Garden.from_dictionary(garden.to_dictionary())
+	_check(loaded.first_days.take("cut", 3, first.POT, loaded.market, true).is_empty(), "can't cut again after reload")
+	_check(not loaded.first_days.take("share", 5, bramble, loaded.market, false).is_empty(), "Bramble accepts a late cutting")
+	_check(loaded.market.picnic.is_empty(), "sandwiches leave recipe slots free")
+	_check(loaded.first_days.take("share", 5, bramble, loaded.market, false).is_empty(), "can't share twice")
+	var skipped := Garden.new()
+	_check(skipped.first_days.has_pot(2), "pot delivered if market skipped")
+	_check(not skipped.first_days.take("cut", 3, first.POT, skipped.market, true).is_empty(), "no earlier tasks required")
+	var legacy := garden.to_dictionary()
+	legacy.erase("first_days")
+	legacy.today = 20
+	_check(not Garden.from_dictionary(legacy).first_days.enabled, "no new starter rewards in established gardens")
+
+
+func _test_first_week() -> void:
+	var map := Place.here.map()
+	var garden := Garden.new()
+	var first := garden.first_days
+	var market := garden.market
+	var guest := Garden.new()
+	var stall: Vector2 = map.stalls.bramble
+	_check(first.watch_pond(3, map.rod, map).is_empty(), "wait until spring 4 for the pond")
+	_check(first.watch_pond(4, Vector2.ZERO, map).is_empty(), "the fish waits for a visitor")
+	guest.apply_patch(first.watch_pond(4, map.rod, map))
+	_check(guest.first_days.splash and market.fish_records.is_empty(), "watching is shared but counts as no catch")
+	_check(first.watch_pond(4, map.rod, map).is_empty(), "only one leap")
+	_check(first.clue(5, 1).contains("Mole Road") and not first.clue(5, 1).contains("cottage"), "only unvisited flags")
+	_check(first.clue(5, GardenCalendar.ALL_STOPS).contains("Decor"), "hint for the unlocked bunny")
+	_check(first.take("kit", 5, first.KIT, market, false).is_empty(), "perch project waits until spring 6")
+	_check(first.take("pond", 6, first.SITES.pond, market, false).is_empty(), "need the kit")
+	guest.apply_patch(first.take("kit", 6, first.KIT, market, false))
+	_check(guest.first_days.kit, "group shares Burdock's kit")
+	_check(first.take("pond", 6, first.KIT, market, false).is_empty(), "walk to the stake")
+	guest.apply_patch(first.take("pond", 6, first.SITES.pond, market, false))
+	_equal(guest.first_days.perch, "pond", "pond perch appears")
+	_equal(first.nearby(6, first.SITES.pond, false), "call", "installed perch can call Clover")
+	guest.apply_patch(first.take("cottage", 9, first.SITES.cottage, market, false))
+	_equal(guest.first_days.perch, "cottage", "late relocation")
+	_equal(market.coins, Market.START_COINS, "perch and move cost nothing")
+	_check(first.tea("friends", 6, stall, market, true).is_empty(), "tea waits until spring 7")
+	_check(first.tea("friends", 7, map.rod, market, true).is_empty(), "toast at the stall")
+	market.add_produce("radish", 2, 1.0)
+	market.requests["pip"] = {"species": "radish", "count": 2}
+	_check(first.tea("bring/radish", 7, stall, market, true).is_empty(), "never spend promised produce")
+	market.requests.clear()
+	_check(first.tea("bring/radish", 7, stall, market, false).is_empty(), "respect guest trade limits")
+	guest.apply_patch(first.tea("bring/radish", 7, stall, market, true))
+	_check(first.tea("bring/radish", 7, stall, market, true).is_empty(), "share only once")
+	_equal(guest.market.count_of("radish"), 1, "one crop leaves the basket")
+	guest.apply_patch(first.tea("garden", 7, stall, market, true))
+	_check(first.tea("friends", 7, stall, market, true).is_empty(), "one toast per group")
+	garden.current_day = 7
+	var late := Garden.from_dictionary(garden.to_dictionary())
+	_equal(late.first_days.snapshot(), first.snapshot(), "week survives reload and late join")
+	_check(late.market.picnic.is_empty(), "paid recipe slots stay separate")
+	var skipped := Garden.new()
+	_check(skipped.first_days.memory().contains("moved in"), "Bramble remembers a quiet week")
+	_check(not skipped.first_days.tea("friends", 12, stall, skipped.market, false).is_empty(), "free late tea without earlier tasks")
+
+
+func _test_stories() -> void:
+	const Stories := preload("res://src/garden/neighbor_stories.gd")
+	var map := Place.here.map()
+	var market := Market.new()
+	var guest := Garden.new()
+	for who: String in Stories.TALES:
+		var stall := Vector2(map.stalls[who])
+		var item := Vector2(map.keepsakes[who])
+		_check(Stories.advance(market, who, 1, item, map).is_empty(), "meet the neighbor before searching")
+		_check(Stories.advance(market, who, 0, item, map).is_empty(), "no starting stories from afar")
+		guest.apply_patch(Stories.advance(market, who, 0, stall, map))
+		_equal(guest.market.stories[who], Stories.SEARCH, "a guest gets the clue")
+		_check(Stories.advance(market, who, 1, stall, map).is_empty(), "finds require exploration")
+		guest.apply_patch(Stories.advance(market, who, 1, item, map))
+		_check(Stories.advance(market, who, 1, item, map).is_empty(), "no duplicate finds")
+		market = Market.from_dictionary(market.to_dictionary())
+		_equal(market.stories[who], Stories.RETURN, "return clue survives reload")
+		guest.apply_patch(Stories.advance(market, who, 2, stall, map))
+		_check(Stories.advance(market, who, 3, stall, map).is_empty(), "completed stories do not restart")
+	_equal(Stories.restored(guest.market.stories), 4, "each neighbor restores one part")
+	var saved := guest.market.to_dictionary()
+	saved.stories = {"bramble": 99, "pip": 2, "unknown": 3, "wren": -2}
+	_equal(Market.from_dictionary(saved).stories, {"pip": 2}, "skip invalid story stages")
+	saved.erase("stories")
+	_check(Market.from_dictionary(saved).stories.is_empty(), "older saves start at the opening")
 
 
 func _test_honey() -> void:

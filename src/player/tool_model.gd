@@ -8,6 +8,10 @@ const TROWEL := preload("res://assets/models/trowel.glb")
 const UPPER := preload("res://assets/models/shears_upper.glb")
 const LOWER := preload("res://assets/models/shears_lower.glb")
 const BASKET := preload("res://assets/models/basket.glb")
+# Rear grips and the supporting hand's position along the shaft.
+const CROSSBAR := Vector3(0, 0, 0.294)
+const HOE_END := Vector3(0, 0, 0.19)
+const SUPPORT := Vector3(0, 0, -0.22)
 const PIVOT := Vector3(0, 0, -0.135)
 
 var _upper: MeshInstance3D
@@ -32,6 +36,17 @@ static func create(tool: Garden.Tool) -> ToolModel:
 		Garden.Tool.BASKET:
 			GardenKit.part(model, BASKET, GardenKit.Finish.WICKER, Color.WHITE)
 	return model
+
+
+# The glove's thumb is on +Z. Turn it towards the working end, then roll
+# the wrist around the handle without rolling the blade or the can.
+static func grip_basis(roll: float) -> Basis:
+	return Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, PI)
+
+
+# Ease into contact, linger briefly, then settle before the next use.
+static func stroke(t: float) -> float:
+	return smoothstep(0.0, 0.43, t) * (1.0 - smoothstep(0.52, 1.0, t))
 
 
 func snip(amount: float) -> void:

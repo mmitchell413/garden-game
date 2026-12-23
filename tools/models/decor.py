@@ -44,9 +44,9 @@ def bench():
     for i,c in enumerate((HONEY,'d38e4b','e0aa6a')):
         m.block(0,.431+.007*i,1.39,.103,-.291+i*.198,-.103+i*.198,c,closed=True)
     for i in range(-3,4):
-        h = .92+.15*cos(i*.49)
+        h = .91+.17*cos(i*.49)+.012*sin(i*4)
         x = i*.189
-        m.slab([(x-.092,.45),(x+.092,.45),(x+.091,h-.045),(x+.05,h),(x-.043,h+.005),
+        m.slab([(x-.092,.45),(x+.092,.45),(x+.091,h-.057),(x+.067,h-.017),(x+.028,h),(x-.037,h+.003),(x-.07,h-.013),
                 (x-.092,h-.04)],-.349,-.241,SAGE if i%2 else '759975',.016,closed=True)
         collar(m,(x,.573,-.235),.018,.018,BRASS,Z,8)
     m.block(0,.6,1.29,.118,-.401,-.34,OAK,closed=True)
@@ -86,7 +86,7 @@ def rose(m,x,y,z,r,angle):
         for i in range(n):
             a = angle+2*pi*i/n
             sprig(m,x+r*spread*cos(a),y+r*spread*sin(a),z+depth*r,
-                  a+.83,length*r,width*r,c,.41*r)
+                  a+1.12,length*r,width*r,c,(.30+.06*cos(3*a))*r)
     sprig(m,x,y,z+.81*r,angle,.205*r,.17*r,'ad4146',.16*r)
 
 
@@ -120,8 +120,9 @@ def arch():
     for i in range(22):
         a = pi*i/21
         x,y = .687*cos(a),1.66+.642*sin(a)
-        oval(m,(x,y,.063*sin(i)),(.151,.142,.246),('56783d','648b46','789944')[i%3],9)
+        oval(m,(x,y,.063*sin(i)),(.135,.112+.018*cos(3*i),.228),('56783d','648b46','789944')[i%3],9)
         sprig(m,x,y,.223,a+.52,.127,.071,'8ea951',.048)
+        sprig(m,x+.098*cos(a),y+.098*sin(a),.154,a-.61,.121,.052,'75984b',.036)
         if i in (1,5,8,11,15,19):
             rose(m,x,y+.029*sin(i),.259,.124+.026*cos(i*3),a+.4*i)
         elif i in (2,6,12,16,20):

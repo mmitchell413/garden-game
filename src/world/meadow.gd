@@ -21,6 +21,7 @@ const ROOT_SIZE := MapData.SIZE * 8
 static var _tuft: ArrayMesh
 
 var _grass_material := ShaderMaterial.new()
+var _flower_material := ShaderMaterial.new()
 var _ground: ShaderMaterial
 var _roots: Image
 var _map: MapData
@@ -40,8 +41,7 @@ func build(map: MapData, ground: ShaderMaterial = null) -> void:
 	var clover := GardenKit.mesh(CLOVER)
 	var tuft := _tuft_mesh()
 	var flower := GardenKit.mesh(DAISY)
-	var flower_material := ShaderMaterial.new()
-	flower_material.shader = FLOWER_SHADER
+	_flower_material.shader = FLOWER_SHADER
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -50,7 +50,7 @@ func build(map: MapData, ground: ShaderMaterial = null) -> void:
 		for ix in steps:
 			var corner := Vector2(ix, iz) * PATCH - Vector2.ONE * _map.edge
 			_add_grass(map, corner, tuft, clover, rng)
-			_add_flowers(map, corner, flower, flower_material, rng)
+			_add_flowers(map, corner, flower, _flower_material, rng)
 	if _ground:
 		_roots.generate_mipmaps()
 		_ground.set_shader_parameter("grass_roots", ImageTexture.create_from_image(_roots))
@@ -94,11 +94,15 @@ func set_density(density: float) -> void:
 ## Tells the grass where gnomes are standing so it can lean out of the way.
 func set_gnomes(positions: PackedVector4Array) -> void:
 	_grass_material.set_shader_parameter("gnomes", positions)
+	PieceModel.stone_finish().set_shader_parameter("gnomes", positions)
+	if _ground:
+		_ground.set_shader_parameter("gnomes", positions)
 
 
 ## Where beds and paths keep the grass away.
 func set_built(built: Texture2D) -> void:
 	_grass_material.set_shader_parameter("built", built)
+	_flower_material.set_shader_parameter("built", built)
 
 
 func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: RandomNumberGenerator) -> void:
@@ -115,7 +119,14 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: Ra
 			continue
 		if not _can_grow(point, 1.05):
 			continue
-		var height := rng.randf_range(0.10, 0.17) if is_lawn else rng.randf_range(0.26, 0.55) * float(_map.land.get("meadow_height", 1.0))
+		# Match the ground wash through the fence line. Keep a single random
+		# sample so changes in blade height leave flower and clover positions alone.
+		var lawn := 1.0 - smoothstep(-0.62, 0.89, garden)
+		var growth := rng.randf()
+		var tall := lerpf(0.26, 0.55, growth) * float(_map.land.get("meadow_height", 1.0))
+		# Group long blades in drifts so the lawn has both hollows and ridges.
+		var drift_height := sin(point.x * 3.6 + sin(point.y * 4.8)) * cos(point.y * 2.7 + point.x)
+		var height := lerpf(tall, lerpf(0.112, 0.235, growth) * (1.0 + 0.35 * drift_height), lawn)
 		# Grass thins out and shortens beside paths, water and the cottage.
 		height *= clampf((_map.path_distance(point) - 0.8) * 0.55, 0.3, 1.0)
 		# One texel per tuft. Filtering blends nearby roots into a shared pool of shade.
@@ -129,11 +140,19 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: Ra
 		if is_lawn and roll < 0.09 + 0.075 * sin(point.x * 3.0 + sin(point.y * 4.0)):
 			var size := Vector3(spread, height, spread)
 			leaves.append(Transform3D(Basis(Vector3.UP, angle).scaled(size), map.on_ground(point) - Vector3.UP * 0.02))
-			tints.append(Color(1.0, phase, 0.0))
+			tints.append(Color(lawn, phase, 0.0))
 			continue
 		var basis := Basis(Vector3.UP, angle).scaled(Vector3(spread, height, spread))
 		transforms.append(Transform3D(basis, map.on_ground(point) - Vector3(0.0, 0.02, 0.0)))
-		extras.append(Color(1.0 if is_lawn else 0.0, phase, 0.0))
+		extras.append(Color(lawn, phase, 0.0))
+		# Short shoots grow beside the oldest tufts. Derive them from existing
+		# samples to keep flowers and clover stable as the density changes.
+		if is_lawn and phase < 0.58 + 0.29 * drift_height and _map.path_distance(point) > 1.26:
+			var shoot := point + Vector2.from_angle(angle) * (0.095 + 0.18 * phase)
+			var size := Vector3(spread * 0.72, height * (0.55 + 0.34 * phase), spread * 0.72)
+			var drift := Basis(Vector3.UP, angle + 2.31).scaled(size)
+			transforms.append(Transform3D(drift, map.on_ground(shoot) - Vector3.UP * 0.009))
+			extras.append(Color(lawn, 1.0 - phase, 0.0))
 	var patch := _add_patch(mesh, transforms, extras, _grass_material)
 	if patch:
 		_patches.append(patch)
@@ -153,7 +172,23 @@ func _add_flowers(map: MapData, corner: Vector2, mesh: Mesh, material: Material,
 		var color := FLOWER_COLORS[rng.randi() % FLOWER_COLORS.size()]
 		for j in rng.randi_range(2, 6):
 			var point := middle + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.1, 1.1)
-			if MapData.garden_distance(point) < 0.6 or not _can_grow(point, 1.2):
+			if MapData.garden_distance(point) < 0.6:
+				# Short daisies in the clover. Keep the surrounding meadow's seed sequence.
+				if j < 3 and _can_grow(point, 1.2):
+					var turn := point.x * 17.0 + point.y * 31.0
+					var scale := 0.39 + 0.13 * sin(turn)
+					transforms.append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * scale), map.on_ground(point)))
+					extras.append(Palette.BUTTER if j == 2 else Palette.CREAM)
+					# Small, irregular companions grow beside some established daisies.
+					if j == 0 and sin(turn) > -0.45:
+						for k in 2:
+							var next := point + Vector2.from_angle(turn + 2.27 * k) * (0.13 + 0.09 * k)
+							if _can_grow(next, 1.2):
+								var bud := Basis(Vector3.UP, turn + k).scaled(Vector3.ONE * scale * (0.61 + 0.19 * k))
+								transforms.append(Transform3D(bud, map.on_ground(next)))
+								extras.append(Palette.CREAM if k else Palette.BUTTER)
+				continue
+			if not _can_grow(point, 1.2):
 				continue
 			var size := rng.randf_range(0.75, 1.25)
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size)

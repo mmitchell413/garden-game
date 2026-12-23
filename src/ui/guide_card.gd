@@ -12,7 +12,7 @@ const STEPS: Array[Array] = [
 	["Rake it smooth", "Take the hoe with {right_tool}, which always finds the right tool. Then rake what you dug."],
 	["Plant some seeds", "{right_tool} again for the trowel. Radishes are quick, and don't mind cold nights."],
 	["Water them", "Look at the seeds and take the watering can with {right_tool}. Then give them a drink."],
-	["Sleep until morning", "Plants grow overnight. Go to the round cottage door and press {interact}."],
+	["Through the far gate", "Your seeds can grow while you explore. Look for two radishes beside the market path."],
 ]
 
 var is_done := false
@@ -64,7 +64,7 @@ static func step_of(garden: Garden, day: int, at: Vector3) -> int:
 	if not garden.plants.is_empty():
 		for id in garden.plants:
 			if day > 1 or garden.soil_under(id, "moisture") >= Garden.SEED_DAMP:
-				return STEPS.size() if day > 1 else 5
+				return STEPS.size() if day > 1 or garden.first_days.pulled or not garden.first_days.enabled else 5
 		return 4
 	var grounds := garden.soil.values().map(func(square: Dictionary) -> int: return square["ground"])
 	if grounds.has(Garden.Ground.TILLED):

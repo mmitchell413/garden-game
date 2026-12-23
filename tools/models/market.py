@@ -46,7 +46,7 @@ def canopy(color):
     # share the same seam positions, including where the cloth turns down.
     for stripe in range(7):
         cloth = color if stripe%2==0 else "f7e3ba"
-        drop = .169+.008*sin(2.3*stripe)
+        drop = .177+.019*sin(2.3*stripe)
         for i in range(29):
             u = .5-.5*cos(pi*i/28)
             x = (stripe+u-3.5)*.47
@@ -58,13 +58,13 @@ def canopy(color):
                     (2.743,-1.821,1.07),(2.744,-1.79,1.05)]
             for j in range(1,7):
                 v = j/6
-                sag = (.096+.032*belly+ripple)*sin(pi*v)
+                sag = (.103+.042*belly+ripple)*sin(pi*v)
                 line.append((2.744-.421*v-sag, -1.79+2.59*v, .964+.042*belly))
             for j in range(1,7):
                 t = j*pi/12
                 line.append((2.235+.088*cos(t),.8+.088*sin(t),1+.025*sin(2*t)))
             for v in (.38,.72,1):
-                z = .888+(.034*belly+ripple)*sin(1.69*v)+.006*sin(pi*v)
+                z = .888+(.055*belly+ripple)*sin(1.69*v)+.006*sin(pi*v)
                 line.append((2.235-v*(.077+lip),z,.97-.069*v))
             row = []
             for y,z,shade in line:
@@ -96,13 +96,13 @@ def joinery(wood, trim):
         m.block(0,y,2.85,.095,.412,.469,wood,.024,closed=True)
     for side in (-1,1):
         x = side*1.39
-        for z,h in ((.42,2.267),(-1.6,2.61)):
+        for z,h in ((.42,2.241),(-1.6,2.61)):
             m.profile((x,0,z),[(-.08,.103,.57),(.18,.1,.83),(.28,.084,1),
                                 (h-.36,.069,1),(h-.19,.088,.87),(h,.083,1)],wood,12)
             for y,r,c in ((.12,.12,DARK),(.245,.104,trim),(h-.23,.102,trim),(h-.16,.099,BRASS)):
                 m.profile((x,y,z),[(-.041,r*.87,.64),(-.029,r,1),(.028,r,1.1),(.04,r*.86,1)],c,12)
             m.cord([(x,h-.57,z),(x-side*.49,h-.1,z)],.052,OAK,8,Z)
-        m.cord([(x,2.226,.81),(x,2.294,-.42),(x,2.599,-1.77)],.051,DARK,10,X)
+        m.cord([(x,2.208,.81),(x,2.277,-.42),(x,2.599,-1.77)],.051,DARK,10,X)
         m.cord([(x,1.84,.42),(x,2.285,-.38)],.047,OAK,8,X)
     for z,y in ((.755,2.24),(-1.59,2.59)):
         m.cord([(-1.59,y,z),(1.59,y,z)],.063,DARK,10,Y)
@@ -146,8 +146,8 @@ def produce(m):
     for i in range(3):
         for j in range(4):
             x,y,z = .663+j*.163,.854+.065*i+.024*sin(j*4+i),.2-.155*i
-            oval(m,(x,y,z),(.097,.086,.094),("d94329","ee6b33","c63624")[(i+j)%3])
-            m.plane((x,y+.075,z),X,mul(Z,-1))
+            oval(m,(x,y,z),(.095+.008*sin(j+i),.092+.008*cos(3*j+i),.094),("ce492e","e77b38","bd402b")[(i+j)%3],16)
+            m.plane((x,y+.082,z),X,mul(Z,-1))
             for k in range(5):
                 a=k*tau/5
                 sprig(m,.027*cos(a),.027*sin(a),0,a,.042,.019,SAGE,.017)
