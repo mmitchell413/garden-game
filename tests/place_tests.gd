@@ -247,6 +247,12 @@ func _test_agreeing() -> void:
 
 
 func _check_scenery(world: World, map: MapData) -> void:
+	var pond := world._sky.water_surfaces[0]
+	_equal(pond.get_shader_parameter("radius"), map.pond_radius, "reflections follow the pond radius")
+	var pads: PackedVector3Array = pond.get_shader_parameter("pads")
+	_equal(pads.size(), 6, "all six lily pads cast contact shadows")
+	var bank: Texture2D = pond.get_shader_parameter("bank_profile")
+	_equal(bank.get_height(), 1, "pond reflections use a single strip of bank heights")
 	var landmarks: Array[Mesh] = []
 	for item: MeshInstance3D in world._backdrop.find_children("*", "MeshInstance3D", true, false):
 		landmarks.append(item.mesh)

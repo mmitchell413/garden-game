@@ -15,6 +15,7 @@ var haze := 0.0
 var glow := 0.0
 ## How hard rain, snow or hail is falling now.
 var falling := 0.0
+var rainfall := 0.0
 var breeze := 0.3
 
 var _shown_day := 0
@@ -129,6 +130,7 @@ func _fall(today: DayWeather, look: Dictionary) -> void:
 	var amount := 0.35 if today.kind in [DayWeather.Kind.DRIZZLE, DayWeather.Kind.HAIL] else 0.7
 	if today.kind == DayWeather.Kind.STORM:
 		amount = 1.0
+	rainfall = amount * falling if is_rain else 0.0
 	_blow(_rain, is_rain and falling > 0.05, Vector3.DOWN + slant * 0.35)
 	# Lighter rain is finer, because changing the number of drops would restart them.
 	_rain.scale_amount_min = lerpf(0.45, 1.0, amount * falling)

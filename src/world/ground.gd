@@ -11,6 +11,7 @@ const WALL_CENTER := -4.0
 
 
 var ground_material: ShaderMaterial
+var pond_material: ShaderMaterial
 
 
 func build(map: MapData, field: Texture2D) -> void:
@@ -36,7 +37,9 @@ func build(map: MapData, field: Texture2D) -> void:
 	disc.size = Vector2.ONE * (map.pond_radius + 1.0) * 2.0
 	water.mesh = disc
 	water.position = Vector3(map.pond.x, MapData.WATER_LEVEL, map.pond.y)
-	water.material_override = _make_material(WATER_SHADER, field)
+	pond_material = _make_material(WATER_SHADER, field)
+	pond_material.set_shader_parameter("radius", map.pond_radius)
+	water.material_override = pond_material
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 

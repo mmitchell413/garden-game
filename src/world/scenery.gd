@@ -33,7 +33,7 @@ var _fireflies: CPUParticles3D
 var _pollen: CPUParticles3D
 
 
-func build(map: MapData) -> void:
+func build(map: MapData, water: ShaderMaterial = null) -> void:
 	_map = map
 	_rng.seed = 31
 	# A material of its own, because its glow changes through the day.
@@ -57,7 +57,7 @@ func build(map: MapData) -> void:
 	for spot: Array in map.land["lanterns"]:
 		_add_lantern(MapData.point_of(spot))
 	_add_mushrooms()
-	_add_pond_life()
+	_add_pond_life(water)
 	_add_garden_corner()
 	_add_tiny_life()
 	_add_drift()
@@ -226,10 +226,11 @@ func _add_drift() -> void:
 				else:
 					stones.append(_drift_pose(point, rng))
 	var rushes: Array[Transform3D] = []
-	for i in 135:
-		var point := _map.pond + Vector2.from_angle(rng.randf() * TAU) * (_map.pond_radius + rng.randf_range(-0.86, 0.6))
+	# Extend pebble drifts into the shallows, between the large rim stones.
+	for i in 182:
+		var point := _map.pond + Vector2.from_angle(rng.randf() * TAU) * (_map.pond_radius + rng.randf_range(-1.43, 0.55))
 		stones.append(_drift_pose(point, rng))
-	for i in 19:
+	for i in 24:
 		var angle := rng.randf() * TAU
 		for j in 4:
 			var point := _map.pond + Vector2.from_angle(angle + rng.randf_range(-0.07, 0.07)) * (_map.pond_radius + rng.randf_range(-0.74, 0.1))
@@ -253,11 +254,13 @@ func _draw_drift(scene: PackedScene, poses: Array[Transform3D]) -> void:
 	group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _add_pond_life() -> void:
+func _add_pond_life(water: ShaderMaterial) -> void:
+	var pads := PackedVector3Array()
 	var center := Vector3(_map.pond.x, MapData.WATER_LEVEL + 0.03, _map.pond.y)
 	for spot: Vector3 in [Vector3(1.8, 0.0, 1.3), Vector3(2.7, 0.0, 0.4), Vector3(-2.2, 0.0, -2.0), Vector3(-1.4, 0.0, -3.0),
 			Vector3(0.4, 0.0, 3.2), Vector3(-3.4, 0.0, 1.4)]:
 		var size := _rng.randf_range(0.8, 1.4)
+		pads.append(Vector3(spot.x, spot.z, size * 0.53))
 		GardenKit.part(self, PAD, GardenKit.Finish.WOOL, Color.WHITE, center + spot,
 			Vector3(0.0, rad_to_deg(atan2(spot.z, spot.x)), 0.0), Vector3.ONE * size)
 	for spot: Vector3 in [Vector3(1.8, 0.008, 1.3), Vector3(-2.2, 0.008, -2.0)]:
@@ -290,8 +293,33 @@ func _add_pond_life() -> void:
 			heads.append(Transform3D(lean, foot + lean.y * height))
 	_paint_many(REED, GardenKit.Finish.WOOL, reeds)
 	_paint_many(CATTAIL, GardenKit.Finish.WOOL, heads)
+	if water:
+		water.set_shader_parameter("pads", pads)
+		water.set_shader_parameter("bank_profile", _bank_profile(center, rim, reeds))
 	for boulder: Array in _map.land["boulders"]:
 		_add_boulder(MapData.point_of(boulder), boulder[2])
+
+
+## Unwrap the bank into a narrow strip. Each texel records the stone or reed
+## height above water at that angle, softened by filtering in the pond shader.
+static func _bank_profile(center: Vector3, rim: Array[Transform3D], reeds: Array[Transform3D]) -> ImageTexture:
+	const WIDTH := 1024
+	var strip := Image.create_empty(WIDTH, 1, false, Image.FORMAT_RGF)
+	for stone in rim:
+		var offset := stone.origin - center
+		var x := roundi(atan2(offset.z, offset.x) * WIDTH / TAU)
+		var span := ceili(WIDTH * 0.52 / (offset.length() * TAU))
+		for i in range(-span, span + 1):
+			var top := offset.y + 0.19 * sqrt(1.0 - pow(float(i) / span, 2.0))
+			strip.set_pixel(posmod(x + i, WIDTH), 0, Color(top, 0.0, 0.0))
+	for reed in reeds:
+		var offset := reed.origin - center
+		var x := posmod(roundi(atan2(offset.z, offset.x) * WIDTH / TAU), WIDTH)
+		var top := offset.y + reed.basis.y.y * 0.5
+		var sample := strip.get_pixel(x, 0)
+		sample.g = maxf(top, sample.g)
+		strip.set_pixel(x, 0, sample)
+	return ImageTexture.create_from_image(strip)
 
 
 func _add_boulder(point: Vector2, radius: float) -> void:

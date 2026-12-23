@@ -28,6 +28,8 @@ const SHADOW_REACH := 60.0
 const LIGHT_SHADOW_REACH := 26.0
 const LIGHT_SCALE := 0.8
 
+## Only the current garden's pond and open sea receive sky reflections.
+var water_surfaces: Array[ShaderMaterial] = []
 var _light := DirectionalLight3D.new()
 var _environment := Environment.new()
 var _sky_material := ShaderMaterial.new()
@@ -147,6 +149,13 @@ func show_sky(hour: float, weather: WeatherView) -> void:
 	_sky_material.set_shader_parameter("top_color", top)
 	_sky_material.set_shader_parameter("horizon_color", horizon)
 	_sky_material.set_shader_parameter("sun_color", glow)
+	for surface in water_surfaces:
+		surface.set_shader_parameter("sky_top", top)
+		surface.set_shader_parameter("sky_horizon", horizon)
+		surface.set_shader_parameter("light_direction", toward.normalized())
+		surface.set_shader_parameter("light_tint", glow)
+		surface.set_shader_parameter("light_visibility", (1.0 - veil) * (1.0 - night * 0.76))
+		surface.set_shader_parameter("rainfall", weather.rainfall)
 	_sky_material.set_shader_parameter("sun_direction", sun)
 	_sky_material.set_shader_parameter("moon_direction", moon)
 	_sky_material.set_shader_parameter("star_amount", smoothstep(0.55, 1.0, night) * (1.0 - veil))
