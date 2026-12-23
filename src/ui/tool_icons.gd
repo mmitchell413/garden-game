@@ -74,6 +74,15 @@ static func ribbon(color: String, size := 48) -> Texture2D:
 		<circle cx="16" cy="12" r="2" fill="#fcb333"/>""" % [color, color, color], size)
 
 
+static func fish(index: int) -> Texture2D:
+	var colors := ["81c8b8", "baca60", "ff9eaa", "ffbf40", "e17b47", "96cfea"]
+	return _draw("""
+		<path fill="#%s" d="M23 16Q28 10 31 11L30 16L31 22Q27 22 23 17Q13 30 2 16Q8 7 15 9L18 6L20 11Z"/>
+		<path fill="#ffedbc" d="M3 17Q11 22 23 17Q13 29 3 17"/>
+		<circle cx="8" cy="14" r="2" fill="#392a35"/>
+		<path fill="#fff6cf" d="M13 15L18 14L17 18Z"/>""" % colors[index], 42)
+
+
 static func visitor(habitat: String, size := 44) -> Texture2D:
 	if habitat == "clover":
 		return _draw("""

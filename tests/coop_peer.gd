@@ -83,6 +83,7 @@ func _run_player() -> void:
 
 	await _garden_together(own)
 	await _check_mail(own)
+	await _fish_together(own)
 	if _role == "host":
 		Session.skip_hours(21.0 - Session.clock.hour)
 	else:
@@ -172,6 +173,22 @@ func _garden_together(own: Gnome) -> void:
 	_check(Session.sleepers.is_empty(), "and everyone wakes")
 	for id in Session.garden.plants:
 		_check(Session.garden.stage_of(id) == Garden.Stage.SPROUT, "every radish has sprouted")
+
+
+func _fish_together(own: Gnome) -> void:
+	var map := Place.here.map()
+	if _slot in [1, 2]:
+		own.position = map.on_ground(map.rod) + Vector3(_slot - 1.5, 0.1, 0)
+	await _seconds(0.65)
+	if _slot == 1:
+		Session.fish(map.rod)
+	_check(await _wait_for(func() -> bool: return Session.cork == Session.FloatState.BITE, 6.0),
+		"everyone sees a bite on the guest's line")
+	if _slot == 2:
+		await _seconds(0.35)
+		Session.fish(map.rod)
+	_check(await _wait_for(func() -> bool: return Session.garden.market.fish_records.size() == 1, 4.0),
+		"a friend reels in the catch and everyone gets the journal entry")
 
 
 ## A distant guest cannot collect. Two readers by the box collect just once.

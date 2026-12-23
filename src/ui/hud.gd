@@ -397,6 +397,13 @@ func _on_card_closed() -> void:
 
 ## A small tune for a plant never picked before, and for the first pick of the day.
 func _celebrate(patch: Dictionary) -> void:
+	if patch.has("fish"):
+		var fish: Dictionary = patch.fish
+		var note := "New journal entry!" if fish.first else ("New record!" if fish.best else "Released into the pond.")
+		Sounds.play("cue_discover", -5.0)
+		_show_toast("%s   ·   %d cm\n%s" % [Market.FISH.NAMES[fish.index], fish.cm, note])
+	if patch.has("fish_escaped") and _at_rod():
+		_show_toast("It slipped away! Cast again when you're ready.")
 	if patch.has("firefly"):
 		_hinted_night = Session.garden.market.nights
 		Sounds.play("cue_discover", -4.0)
@@ -538,6 +545,14 @@ func _refresh_trip() -> void:
 		_travel.say(_trip_words.text)
 
 
+func _at_rod() -> bool:
+	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
+		return false
+	var map := Place.here.map()
+	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
+	return feet.distance_to(map.rod) <= MapData.FISH_REACH and _belt._is_facing(map.pond)
+
+
 func _at_rack() -> bool:
 	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
 		return false
@@ -547,6 +562,10 @@ func _at_rack() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and _at_rod():
+		get_viewport().set_input_as_handled()
+		Session.fish(Vector2(_belt.global_position.x, _belt.global_position.z))
+		return
 	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and _at_rack():
 		get_viewport().set_input_as_handled()
 		open_journal(true)
@@ -667,6 +686,7 @@ func _add_next_step(corner: VBoxContainer) -> void:
 func _refresh_target() -> void:
 	if not is_instance_valid(_belt):
 		return
+	_belt.visible = not _at_rod()
 	var target := _belt.target
 	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
 	_hold_bar.visible = progress > 0.0
@@ -697,6 +717,11 @@ func _prompt_text() -> String:
 		return ""
 	if _builder.is_open:
 		return _builder.prompt_text()
+	if _at_rod():
+		match Session.cork:
+			Session.FloatState.WAITING: return "Watch the cork for a bite…"
+			Session.FloatState.BITE: return "{interact}   A bite! Reel in"
+			_: return "{interact}   Cast a line"
 	if _at_rack():
 		return "{interact}   Browse garden ribbons"
 	if _belt.is_at_mailbox:

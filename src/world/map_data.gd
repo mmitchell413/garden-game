@@ -47,6 +47,8 @@ var mooncaps := PackedVector2Array()
 var festival_stops := PackedVector2Array()
 var spawn := Vector2.ZERO
 var pond := Vector2.ZERO
+const FISH_REACH := 2.65
+var rod := Vector2.ZERO
 var pond_radius := 7.0
 ## The market green, at the end of the path from the far gate.
 var market := Vector2.ZERO
@@ -86,6 +88,9 @@ func _init(from_land: Dictionary) -> void:
 	tunnel_stand = point_of(land["tunnel_stand"])
 	for path: Array in land["paths"]:
 		paths.append(PackedVector2Array(path.map(point_of)))
+	# Set the stand just beside the path so the post doesn't obscure the cork.
+	var bank := paths[1][-1]
+	rod = bank + (pond - bank).normalized().orthogonal() * -0.92
 	var approach := (paths[2][-2] - market).normalized()
 	var verge := approach.orthogonal() * signf(approach.x * market.y)
 	ribbon_rack = market + approach * 6.1 - verge * 2.86

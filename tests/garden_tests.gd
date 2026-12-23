@@ -42,6 +42,7 @@ func _ready() -> void:
 	_test_ribbons()
 	_test_picnic()
 	_test_companion()
+	_test_fishing()
 	_test_fireflies()
 	_test_festivals()
 	_test_mail()
@@ -921,6 +922,27 @@ func _test_companion() -> void:
 	legacy.erase("clover_days")
 	legacy.erase("tended_today")
 	_equal(Market.from_dictionary(legacy).bond(), 0, "older gardens can meet Clover")
+
+
+func _test_fishing() -> void:
+	var garden := Garden.new()
+	for season in 4:
+		var day := season * GardenCalendar.DAYS_PER_SEASON + 1
+		for i in Market.FISH.IDS.size():
+			_equal(Market.FISH.available(i, day), i < 2 or i == season + 2, "two residents and a seasonal visitor")
+		for attempt in 8:
+			var before := garden.market.fish_records.duplicate()
+			var fish := Market.FISH.land(garden.market.fish_records, day)
+			var id: String = Market.FISH.IDS[fish.index]
+			_check(Market.FISH.available(fish.index, day), "only fish in season take the bait")
+			_equal(garden.market.fish_records[id], maxi(before.get(id, 0), fish.cm), "keep the longest catch")
+			_equal(fish.first, not before.has(id), "only announce a discovery once")
+	var saved := garden.market.to_dictionary()
+	_equal(Market.from_dictionary(saved).fish_records, garden.market.fish_records, "fish records survive a save")
+	saved.fish_records = {"minnow": 1000, "sun": -2, "mystery": 8, "perch": 18}
+	_equal(Market.from_dictionary(saved).fish_records, {"perch": 18}, "invalid lengths and unknown fish are skipped")
+	saved.erase("fish_records")
+	_check(Market.from_dictionary(saved).fish_records.is_empty(), "old saves start with an empty fish page")
 
 
 func _test_fireflies() -> void:

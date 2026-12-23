@@ -44,7 +44,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 12
+const PROTOCOL := 13
 const HOST_ID := 1
 ## A door_key that lets in friends who come by address, without a code.
 const OPEN_DOOR := -1
@@ -102,6 +102,9 @@ var _wrong_codes := 0
 var _shut_until := 0
 var _save_path := ""
 var _autosave_left := AUTOSAVE_SECONDS
+enum FloatState { IDLE, WAITING, BITE }
+var cork := FloatState.IDLE
+var _fish_left := 0.0
 ## Host only: where each guest was last seen, and when they last used a tool.
 var _places: Dictionary[int, Vector3] = {}
 var _last_use: Dictionary[int, int] = {}
@@ -144,6 +147,7 @@ func _process(delta: float) -> void:
 			_call_off_trip("Not everyone was ready to travel, so you stay for now.")
 	if mode == Mode.SOLO and is_talking:
 		return
+	_tick_fishing(delta)
 	if clock.advance(delta):
 		_start_new_day()
 	_let_it_rain()
@@ -368,6 +372,59 @@ func _check_trails(id: int, at: Vector3) -> void:
 		save_garden()
 
 
+## One rod per pond. A friend can reel in a cast, even if the caster leaves.
+func fish(feet: Vector2) -> void:
+	if is_host():
+		_use_rod(own_id(), feet, cork)
+	elif mode == Mode.GUEST:
+		_request_rod.rpc_id(HOST_ID, cork)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_rod(expected: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
+		_use_rod(id, _flat(id), expected)
+
+
+func _use_rod(id: int, feet: Vector2, expected: int) -> void:
+	if expected != cork or sleepers.has(id) or _curtain_left > 0.0:
+		return
+	if feet.distance_to(Place.here.map().rod) > MapData.FISH_REACH:
+		return
+	if cork == FloatState.IDLE:
+		_set_float(FloatState.WAITING, randf_range(1.8, 4.0))
+	elif cork == FloatState.BITE:
+		_set_float(FloatState.IDLE, 0.0)
+		var caught := Market.FISH.land(garden.market.fish_records, clock.day)
+		_spread_patch({"market": garden.market.to_dictionary(), "fish": caught})
+		save_garden()
+
+
+func _tick_fishing(delta: float) -> void:
+	if cork == FloatState.IDLE:
+		return
+	_fish_left -= delta
+	if _fish_left <= 0.0:
+		if cork == FloatState.WAITING:
+			_set_float(FloatState.BITE, 4.5)
+		else:
+			_set_float(FloatState.IDLE, 0.0)
+			_spread_patch({"fish_escaped": true})
+
+
+func _set_float(state: FloatState, duration: float) -> void:
+	cork = state
+	_fish_left = duration
+	for guest in _guest_ids():
+		_sync_float.rpc_id(guest, state)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _sync_float(state: FloatState) -> void:
+	cork = state
+
+
 func collect_mail(night: int) -> void:
 	if is_host():
 		_collect_mail(own_id(), night)
@@ -479,6 +536,7 @@ static func _finite(value: Variant) -> float:
 
 
 func _reset() -> void:
+	cork = FloatState.IDLE
 	save_garden()
 	_save_path = ""
 	is_talking = false
@@ -531,6 +589,7 @@ func _fail_join(reason: String) -> void:
 
 ## Called once the clock has moved to the new day.
 func _start_new_day() -> void:
+	cork = FloatState.IDLE
 	var yesterday := weather.on(clock.day - 1)
 	var snow := weather.snow_depth(clock.day - 1, DayClock.DAY_END_HOUR)
 	var report := garden.pass_night(yesterday, today(), snow)
@@ -713,6 +772,7 @@ func _travel() -> void:
 
 
 func _settle_in() -> void:
+	cork = FloatState.IDLE
 	trip = {}
 	sleepers.clear()
 	trip_changed.emit()
@@ -837,6 +897,7 @@ func _request_entry(protocol: int, profile: Dictionary, key: int) -> void:
 		return
 	roster[id] = _with_free_hat(GnomeProfile.sanitize(profile))
 	_welcome.rpc_id(id, roster, clock.day, clock.hour, garden.to_dictionary(), sleepers, weather.garden_seed, guests_may_build, guests_may_trade, Place.here.id, visits, trip)
+	_sync_float.rpc_id(id, cork)
 	for guest in _guest_ids():
 		if guest != id:
 			_sync_roster.rpc_id(guest, roster)
@@ -1003,6 +1064,7 @@ func _sync_clock(day: int, hour: float) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _begin_day(day: int, hour: float, raw_garden: Dictionary, notes: Array) -> void:
+	cork = FloatState.IDLE
 	var received := Garden.from_dictionary(raw_garden)
 	if mode != Mode.GUEST or received == null:
 		return

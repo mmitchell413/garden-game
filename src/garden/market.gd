@@ -94,6 +94,8 @@ const FIREFLY_HOUR := 20.0
 const TRAILS := ["cottage", "pond", "market"]
 const ALL_LIGHTS := 0b111
 var fireflies := 0
+const FISH := preload("res://src/garden/pond_fish.gd")
+var fish_records: Dictionary[String, int] = {}
 ## A single bluebird travels with the whole garden party.
 var clover_days := 0
 var tended_today := false
@@ -498,7 +500,8 @@ func to_dictionary() -> Dictionary:
 		"harvested": harvested.duplicate(), "glut": glut.duplicate(), "levels": levels.duplicate(),
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
-		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies, "picnic": picnic.duplicate(),
+		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
+		"fish_records": fish_records.duplicate(), "picnic": picnic.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today,
 	}
 
@@ -561,6 +564,11 @@ static func from_dictionary(raw: Dictionary) -> Market:
 	if raw.get("gardens") is Dictionary:
 		market.gardens.assign(_known(raw["gardens"], TYPE_BOOL, func(id: String) -> bool: return Place.find(id) != null))
 	market.gardens[Place.HOME] = true
+	if raw.get("fish_records") is Dictionary:
+		for i in FISH.IDS.size():
+			var cm: Variant = raw.fish_records.get(FISH.IDS[i])
+			if cm is int and cm >= FISH.MIN_CM[i] and cm <= FISH.MAX_CM[i]:
+				market.fish_records[FISH.IDS[i]] = cm
 	if raw.get("fireflies") is int and raw.fireflies >= 0 and raw.fireflies <= ALL_LIGHTS:
 		market.fireflies = raw.fireflies
 	if raw.get("prizes") is int:

@@ -48,6 +48,11 @@ how to earn it and what is still missing. Your ribbons hang on the wooden rack
 at the entrance to the market green. Face the rack and press **E** to browse
 them there. Earlier harvests and discoveries count too.
 
+Follow the pond path to the bamboo rod. Face the water and press **E** to cast.
+When the cork dips, press **E** again to reel in. Friends can finish each other's
+casts. The fish swim free and **Journal → Fish** keeps your group's longest catch
+of each kind. Two fish stay year-round and four visit in different seasons.
+
 From **8 pm**, walk close to the glowing turquoise mushrooms on the cottage,
 pond and market paths. Each path gives one firefly light. Your group keeps
 the lights across nights and gardens. Find all three to make free **Mooncap**

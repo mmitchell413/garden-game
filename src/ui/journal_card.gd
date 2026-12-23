@@ -6,11 +6,13 @@ extends PanelContainer
 signal closed
 signal chosen(species: Species, saved: bool)
 
-const PAGES: Array[String] = ["Seed box", "Plant now", "Common", "Rare", "Exotic", "Wildlife", "Saved", "Ribbons"]
+const PAGES: Array[String] = ["Seed box", "Plant now", "Common", "Rare", "Exotic", "Wildlife", "Saved", "Ribbons", "Fish"]
 const VISITORS := preload("res://src/world/visitors.gd")
 const WILDLIFE := 5
 const SAVED := 6
 const AWARDS := 7
+const POND := 8
+const FISH := Market.FISH
 const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
 const MARKINGS := {
 	"radish": "Plum shoulders, a pale tip and pink stems.",
@@ -30,6 +32,7 @@ const RECORD_HEIGHT := 48.0
 const TURN_SPEED := 0.5
 
 var _page := 0
+var _fish := 0
 var _award := "first"
 var _habitat := "bee_hotel"
 var _visitor_model: Node3D
@@ -159,7 +162,7 @@ func close() -> void:
 
 
 func _process(delta: float) -> void:
-	if visible and _preview.visible and _page != AWARDS and not Settings.less_motion:
+	if visible and _preview.visible and _page not in [AWARDS, POND] and not Settings.less_motion:
 		_model.rotate_y(TURN_SPEED * delta)
 
 
@@ -185,6 +188,9 @@ func _refresh_list(move_focus: bool) -> void:
 	if _visitor_model:
 		_visitor_model.queue_free()
 		_visitor_model = null
+	if page == POND:
+		_show_fish(move_focus)
+		return
 	if page == AWARDS:
 		_show_ribbons(move_focus)
 		return
@@ -234,6 +240,49 @@ func _refresh_list(move_focus: bool) -> void:
 		_tabs[page].grab_focus()
 	else:
 		_grid.get_child(shown.find(_species)).grab_focus()
+
+
+func _show_fish(move_focus: bool) -> void:
+	var records := Session.garden.market.fish_records
+	_count.text = "%d of %d caught" % [records.size(), FISH.IDS.size()]
+	_empty.hide()
+	_browse.hide()
+	_illustration.hide()
+	_plant.hide()
+	for detail: Control in [_grid, _name, _kind, _preview, _facts, _record]:
+		detail.show()
+	_grid.columns = 2
+	_scroll.custom_minimum_size.x = 570
+	for i in FISH.IDS.size():
+		var cm: int = records.get(FISH.IDS[i], 0)
+		var season := "Year round" if i < 2 else GardenCalendar.SEASON_NAMES[i - 2]
+		var status := "%d cm" % cm if cm else "Not caught"
+		var tile := CozyTheme.button("%s\n%s  ·  %s" % [FISH.NAMES[i], season, status], _select_fish.bind(i))
+		tile.custom_minimum_size = Vector2(270, 118)
+		tile.add_theme_font_size_override("font_size", 18)
+		if cm:
+			tile.icon = ToolIcons.fish(i)
+		else:
+			CozyTheme.secondary(tile)
+		tile.focus_entered.connect(_select_fish.bind(i))
+		_grid.add_child(tile)
+		if move_focus and _fish == i:
+			tile.grab_focus()
+	_select_fish(_fish)
+
+
+func _select_fish(index: int) -> void:
+	_fish = index
+	var cm: int = Session.garden.market.fish_records.get(FISH.IDS[index], 0)
+	_name.text = FISH.NAMES[index]
+	_kind.text = "In the pond today" if FISH.available(index, Session.clock.day) else "Returns in " + GardenCalendar.SEASON_NAMES[index - 2]
+	_facts.text = Controls.fill("Follow the path to the big pond. Face the water beside the bamboo rod and press {interact} to cast. When the cork dips, press {interact} again to reel in.\n\nFriends can reel in each other's casts.")
+	_record.text = "Garden record   ·   %d cm" % cm if cm else "Waiting for a first catch"
+	_model.mesh = GardenKit.mesh(FISH.MODELS[index])
+	_model.rotation.y = -0.23
+	_camera.position = Vector3(0.045, 0.1, 1.06)
+	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
 func _show_ribbons(move_focus: bool) -> void:
