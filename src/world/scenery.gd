@@ -28,6 +28,9 @@ const CAPS := [
 
 var perches: Array[Vector3] = []
 var _snail_spot := Vector3.ZERO
+var _mail_flag: Node3D
+var _letter: Node3D
+var _festival := Node3D.new()
 var _map: MapData
 var _rng := RandomNumberGenerator.new()
 var _lamps: Array[OmniLight3D] = []
@@ -51,6 +54,13 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 	home.rotation.y = map.cottage_turn
 	add_child(home)
 	home.build(map.land["home"], _glass)
+	_add_mailbox()
+	add_child(_festival)
+	Session.garden_replaced.connect(_refresh_festival)
+	Session.garden_changed.connect(func(patch: Dictionary) -> void:
+		if patch.has("festival_stops"):
+			_refresh_festival())
+	_refresh_festival()
 	var road := MoleRoad.new()
 	add_child(road)
 	road.build(map, _glass)
@@ -81,6 +91,49 @@ func set_life(night: float, high: float, falling: float) -> void:
 		lamp.visible = night > 0.01
 	_fireflies.emitting = night > 0.6 and high > 66.0 and falling < 0.1
 	_pollen.emitting = night < 0.2 and high > 50.0 and falling < 0.1
+
+
+func _refresh_festival() -> void:
+	for old in _festival.get_children():
+		old.queue_free()
+	var day := Session.garden.current_day
+	if not GardenCalendar.festival_open(day):
+		return
+	var prize: String = GardenCalendar.PRIZES[GardenCalendar.season_of(day)]
+	for i in _map.festival_stops.size():
+		if Session.garden.festival_stops & (1 << i):
+			continue
+		var display := Node3D.new()
+		_festival.add_child(display)
+		display.position = _map.on_ground(_map.festival_stops[i])
+		var toward := -_map.cottage.sign()
+		display.rotation.y = atan2(toward.x, toward.y)
+		GardenKit.part(display, PieceModel.PRIZE_MODELS[prize], GardenKit.Finish.JOINERY, Color.WHITE)
+		GardenKit.part(display, preload("res://assets/models/structures/festival_flag.glb"),
+			GardenKit.Finish.JOINERY, Color.WHITE, Vector3(0.34, 0, -0.15))
+
+
+func _add_mailbox() -> void:
+	var box := StaticBody3D.new()
+	add_child(box)
+	box.position = _map.on_ground(_map.mailbox)
+	box.rotation.y = _map.cottage_turn
+	Props.add_box(box, Vector3(0.62, 1.22, 0.53), Vector3.UP * 0.61)
+	GardenKit.part(box, preload("res://assets/models/structures/mailbox.glb"), GardenKit.Finish.JOINERY, Color.WHITE)
+	_mail_flag = GardenKit.part(box, preload("res://assets/models/structures/mail_flag.glb"),
+		GardenKit.Finish.JOINERY, Color.WHITE, Vector3(0.315, 0.879, 0))
+	_letter = GardenKit.part(box, preload("res://assets/models/structures/mail_letter.glb"),
+		GardenKit.Finish.JOINERY, Color.WHITE, Vector3(0, 0.991, 0.318), Vector3(-0.22, 0, -0.08))
+	Session.garden_replaced.connect(_refresh_mail)
+	Session.garden_changed.connect(func(patch: Dictionary) -> void:
+		if patch.has("market"):
+			_refresh_mail())
+	_refresh_mail()
+
+
+func _refresh_mail() -> void:
+	_letter.visible = not Session.garden.market.post.pending.is_empty()
+	_mail_flag.rotation.z = -0.23 if _letter.visible else -2.82
 
 
 ## A paling fence around the garden with openings where paths meet it.

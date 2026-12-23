@@ -2,13 +2,13 @@ class_name PieceKind
 extends RefCounted
 ## One kind of thing that can be built on the lawn, read from data/pieces.json.
 
-enum Layer { GROUND, HOSE, SUPPORT, COVER }
+enum Layer { GROUND, HOSE, SUPPORT, COVER, DECOR }
 ## AREA is one piece as big as you drag it, EACH fills an area with single squares, LINE does
 ## the same in a straight row, FIXED has a set size, and BED covers whichever bed it is put on.
 enum Placing { AREA, EACH, LINE, FIXED, BED }
 
 const DATA := preload("res://data/pieces.json")
-const GROUPS: Array[String] = ["beds", "paths", "water", "supports", "covers"]
+const GROUPS: Array[String] = ["beds", "paths", "water", "supports", "covers", "wildlife", "decor"]
 ## Beds warm up faster than the air below this temperature, and overheat above the other.
 const COOL_BELOW := 70.0
 const HOT_ABOVE := 80.0
@@ -134,6 +134,8 @@ func cost_for(squares: int) -> int:
 
 
 func cost_text() -> String:
+	if id in GardenCalendar.PRIZES:
+		return "Festival gift"
 	return "%d coins%s" % [cost, " a square" if is_priced_by_square() else ""]
 
 
@@ -155,6 +157,6 @@ func label() -> String:
 
 
 func with_article() -> String:
-	if placing == Placing.BED or id in ["stones", "hose"]:
+	if placing == Placing.BED or id in ["stones", "hose", "picket_fence"]:
 		return title
 	return "a %s" % title

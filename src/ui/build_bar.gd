@@ -71,7 +71,7 @@ func refresh() -> void:
 	for old in _options.get_children():
 		_options.remove_child(old)
 		old.queue_free()
-	for kind in PieceKind.in_group(PieceKind.GROUPS[_builder.group]):
+	for kind in _builder.options():
 		_options.add_child(_make_option(kind.label(), kind == _builder.kind()))
 	var next := Label.new()
 	next.text = "  %s  next" % Controls.name_of("next_seed")

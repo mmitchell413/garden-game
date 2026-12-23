@@ -17,7 +17,7 @@ var pieces: Dictionary[int, Dictionary] = {}
 var next_id := 1
 
 ## For each layer, square -> piece id. Kept in step by put() and drop().
-var _maps: Array[Dictionary] = [{}, {}, {}, {}]
+var _maps: Array[Dictionary] = [{}, {}, {}, {}, {}]
 
 
 static func squares_in(area: Rect2i) -> Array[Vector2i]:
@@ -136,6 +136,13 @@ func free_squares(kind: PieceKind, area: Rect2i, player := 1) -> Array[Vector2i]
 func _why_not_square(kind: PieceKind, square: Vector2i, moving: int, player: int) -> String:
 	if kind.needs_bed() and not bed_at(square):
 		return "Goes in a bed"
+	# Paths and decorations can be laid in either order and removed independently.
+	if kind.layer == PieceKind.Layer.DECOR:
+		var ground := piece_at(PieceKind.Layer.GROUND, square)
+		if ground and not kind_of(ground).paving:
+			return "Goes on grass or a path"
+	if kind.layer == PieceKind.Layer.GROUND and not kind.paving and piece_at(PieceKind.Layer.DECOR, square):
+		return "Move the decoration first"
 	var there := piece_at(kind.layer, square)
 	if there and there != moving:
 		var other := kind_of(there)
@@ -191,5 +198,7 @@ static func is_piece(raw: Variant) -> bool:
 	for key: String in NEW_PIECE:
 		if typeof(raw[key]) != typeof(NEW_PIECE[key]):
 			return false
+	if raw.has("facing") and (not raw["facing"] is int or raw["facing"] < 0 or raw["facing"] > 3):
+		return false
 	return (PieceKind.find(raw["kind"]) != null and raw["size"].x > 0 and raw["size"].y > 0
 		and LAWN.encloses(Rect2i(raw["at"], raw["size"])))

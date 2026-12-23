@@ -32,6 +32,8 @@ var _today_note := CozyTheme.note()
 var _rows: Array[Dictionary] = []
 var _frost_note := CozyTheme.note()
 var _plant_note := CozyTheme.note()
+var _fair := CozyTheme.heading("", 26)
+var _clue := CozyTheme.note()
 var _shown := ""
 
 
@@ -62,6 +64,20 @@ func _ready() -> void:
 	legend.text = "Frost overnight"
 	key.add_child(legend)
 	left.add_child(key)
+	var festival := HBoxContainer.new()
+	festival.add_theme_constant_override("separation", 10)
+	var flag := Control.new()
+	flag.custom_minimum_size = Vector2(26, 30)
+	flag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	flag.draw.connect(func() -> void:
+		flag.draw_line(Vector2(3, 4), Vector2(3, 28), Color("864f32"), 3, true)
+		flag.draw_colored_polygon(PackedVector2Array([Vector2(4, 5), Vector2(26, 5), Vector2(20, 12), Vector2(26, 19), Vector2(4, 19)]), Color("bc4028"))
+		flag.draw_circle(Vector2(3, 3), 3, Color("cd862a"))
+		flag.draw_circle(Vector2(12, 12), 3, Color("ffe6ae")))
+	festival.add_child(flag)
+	festival.add_child(_fair)
+	left.add_child(festival)
+	left.add_child(_clue)
 
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 400.0
@@ -97,13 +113,26 @@ func _ready() -> void:
 
 
 func show_day(weather: Weather, day: int, days_known: int) -> void:
-	# Nothing here changes during a day.
+	# Friends can find festival prizes while the calendar is open.
 	var key := "%s %d %d %d" % [Place.here.id, weather.garden_seed, day, days_known]
+	key += " %d %d" % [Session.garden.festival_stops, Session.garden.market.prizes]
 	if key == _shown:
 		return
 	_shown = key
 	var season := GardenCalendar.season_of(day)
 	var date := GardenCalendar.day_of_season(day)
+	_fair.text = "%s   ·   %s %d–%d" % [GardenCalendar.FESTIVALS[season], GardenCalendar.SEASON_NAMES[season], GardenCalendar.FESTIVAL_START, GardenCalendar.FESTIVAL_END]
+	var prize: String = GardenCalendar.PRIZES[season]
+	var gift := PieceKind.find(prize).title
+	if Session.garden.festival_stops == GardenCalendar.ALL_STOPS:
+		_clue.text = "All three found! The %s is yours to build in Decor." % gift
+	elif date > GardenCalendar.FESTIVAL_END:
+		_clue.text = "The fair returns next year. Next up is the %s." % GardenCalendar.FESTIVALS[(season + 1) % 4]
+	else:
+		var reward := "three scoops of compost" if Session.garden.market.has_plan(prize) else "a " + gift
+		_clue.text = "Walk up to all three flags for %s." % reward
+		if GardenCalendar.festival_open(day):
+			_clue.text += "\nStill to visit: " + Session.garden.festival_clues()
 	_month.text = "%s, Year %d" % [GardenCalendar.SEASON_NAMES[season], GardenCalendar.year_of(day)]
 	for i in _cells.size():
 		var cell_day := day - date + 1 + i
@@ -193,6 +222,12 @@ func _make_cell(date: int) -> Control:
 	var top := HBoxContainer.new()
 	top.alignment = BoxContainer.ALIGNMENT_CENTER
 	top.add_theme_constant_override("separation", 3)
+	if GardenCalendar.festival_open(date):
+		number.add_theme_color_override("font_color", Color("a33f22"))
+		number.add_theme_font_override("font", CozyTheme.strong_font())
+		number.draw.connect(func() -> void:
+			var y := number.size.y - 1
+			number.draw_line(Vector2(0, y), Vector2(number.size.x, y), Color("a33f22"), 2, true))
 	top.add_child(number)
 	var frost := TextureRect.new()
 	frost.texture = ToolIcons.frost()

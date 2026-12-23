@@ -16,7 +16,7 @@
 	},
 	"pond": {
 		"name": "lily pond", "group": "beds", "layer": "ground", "placing": "area", "most": [6, 4],
-		"cost": 24, "note": "A shallow pond with a muddy floor, for plants that live in water. Fills itself.",
+		"cost": 24, "note": "Fills itself. Grow water plants here and look for frogs above 50°F.",
 		"height": 0.3, "rim": 0.4, "drains": true, "drying": 0, "is_pond": true
 	},
 	"stones": {
@@ -78,6 +78,58 @@
 		"name": "shade cloth", "group": "covers", "layer": "cover", "placing": "bed",
 		"cost": 5, "note": "Keeps a bed up to 10°F cooler on hot days. Take it off when the heat has passed.",
 		"heat_gain": -10, "light": 0.75
+	},
+	"bee_hotel": {
+		"name": "bee hotel", "group": "wildlife", "layer": "ground", "placing": "fixed",
+		"cost": 12, "note": "Bees nest in the reeds. Look on dry, calm days above 55°F."
+	},
+	"butterfly_dish": {
+		"name": "butterfly dish", "group": "wildlife", "layer": "ground", "placing": "fixed",
+		"cost": 16, "note": "Keep a plant in bloom. Look on dry, calm days above 55°F."
+	},
+	"ladybug_logs": {
+		"name": "ladybug logs", "group": "wildlife", "layer": "ground", "placing": "fixed",
+		"cost": 10, "note": "Ladybugs shelter here on dry, calm days above 55°F."
+	},
+	"birdhouse": {
+		"name": "birdhouse", "group": "wildlife", "layer": "ground", "placing": "fixed",
+		"cost": 22, "note": "A perch for the robin in every season. Watch from a few steps away."
+	},
+	"picket_fence": {
+		"name": "pickets", "group": "decor", "layer": "decor", "placing": "line",
+		"cost": 3, "note": "Drag a row. Pickets join around corners and are low enough to hop over."
+	},
+	"bench": {
+		"name": "bench", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 14, "note": "A little oak seat with painted daisies. Hop up for a view of your beds."
+	},
+	"rose_arch": {
+		"name": "rose arch", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 22, "note": "A walk-through arch of woven willow and carved roses."
+	},
+	"glow_post": {
+		"name": "lantern", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 12, "note": "Lights the way at dusk. The morning sun puts it out."
+	},
+	"flower_sign": {
+		"name": "sign", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 6, "note": "A sunflower arrow. Pick it up and turn it to point the way."
+	},
+	"bloom_bunny": {
+		"name": "blossom bunny", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 0, "note": "A little hare carrying the first flowers of spring."
+	},
+	"sun_wheel": {
+		"name": "sun wheel", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 0, "note": "A smiling sun carved for the summer fair."
+	},
+	"pie_pumpkin": {
+		"name": "prize pumpkin", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 0, "note": "A wooden pumpkin from the autumn ramble."
+	},
+	"snow_friend": {
+		"name": "snow friend", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 0, "note": "A winter friend who stays through summer."
 	},
 	"glasshouse": {
 		"name": "heated glasshouse", "group": "covers", "layer": "cover", "placing": "bed",

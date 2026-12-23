@@ -3,6 +3,17 @@ extends RefCounted
 ## The shared purse, basket and seed box, and every deal made with the neighbors. The garden
 ## owns one, and the host runs it like everything else in the garden.
 
+## First visits belong to the whole group, even after moving a shelter or taking the Mole Road.
+const VISITOR_GIFTS := {
+	"bee_hotel": "calendula", "butterfly_dish": "zinnia", "ladybug_logs": "dill",
+	"pond": "pansy", "birdhouse": "sunflower",
+}
+const VISITOR_NAMES := {
+	"bee_hotel": "Bee", "butterfly_dish": "Butterfly", "ladybug_logs": "Ladybug",
+	"pond": "Frog", "birdhouse": "Robin",
+}
+var visits: Dictionary[String, bool] = {}
+
 const START_COINS := 80
 const START_SEEDS := {"radish": 12, "lettuce": 6}
 ## Gardens from before there were coins begin with a little of everything.
@@ -39,7 +50,9 @@ const RESCUE_SEED := "radish"
 var coins := START_COINS
 ## Everything earned so far, which never goes down.
 var earned := 0
-## Species id -> seeds left.
+## Ordinary plants established since the last surprise, shared across gardens.
+var variety_wait: Dictionary[String, int] = {}
+## Packet id -> seeds left. An empty saved packet still records a discovery.
 var seeds: Dictionary[String, int] = {}
 ## Species id -> [count, total quality], waiting in the basket.
 var stores: Dictionary[String, Array] = {}
@@ -65,6 +78,9 @@ var gardens: Dictionary[String, bool] = {Place.HOME: true}
 ## Nights passed in all the gardens together. Neighbors count time by these, because each
 ## garden has its own date.
 var nights := 0
+## One bit per season, shared between gardens.
+var prizes := 0
+var post := preload("res://src/garden/garden_post.gd").new()
 
 
 func _init() -> void:
@@ -269,6 +285,24 @@ func _give(neighbor_id: String) -> String:
 	return words
 
 
+func has_plan(id: String) -> bool:
+	var season := GardenCalendar.PRIZES.find(id)
+	return season < 0 or (prizes & (1 << season)) != 0
+
+
+func collect_mail(expected_night: int) -> bool:
+	if expected_night != nights or post.pending.is_empty():
+		return false
+	for gift in post.pending:
+		var count := post.pending[gift]
+		match gift:
+			"coins": coins += count
+			"compost": compost += count
+			_: seeds[gift] = seeds.get(gift, 0) + count
+	post.pending.clear()
+	return true
+
+
 func _earn(amount: int) -> void:
 	coins += amount
 	earned += amount
@@ -367,13 +401,25 @@ func rescue(has_plants: bool) -> bool:
 
 # --- Sharing and saving ----------------------------------------------------------------
 
+## Roll once when a seedling is too old to dig back up for a refund.
+## The eighth seedling guarantees the first find, then one in sixteen at worst.
+func try_variety(id: String, plant_id: int, slot: Vector2i) -> bool:
+	if not Species.VARIETIES.has(id):
+		return false
+	var count: int = variety_wait.get(id, 0) + 1
+	var limit := 16 if seeds.has(Species.SAVED + id) else 8
+	var found := count >= limit or hash([id, plant_id, slot, nights]) % 16 == 0
+	variety_wait[id] = 0 if found else count
+	return found
+
+
 func to_dictionary() -> Dictionary:
 	return {
 		"coins": coins, "earned": earned, "seeds": seeds.duplicate(), "stores": stores.duplicate(true),
 		"harvested": harvested.duplicate(), "glut": glut.duplicate(), "levels": levels.duplicate(),
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
-		"gardens": gardens.duplicate(), "nights": nights,
+		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes,
 	}
 
 
@@ -387,9 +433,18 @@ static func from_dictionary(raw: Dictionary) -> Market:
 		if not raw.get(key) is Dictionary:
 			return null
 	var market := Market.new()
+	if raw.get("visits") is Dictionary:
+		for habitat: String in VISITOR_GIFTS:
+			if is_same(raw["visits"].get(habitat), true):
+				market.visits[habitat] = true
 	market.coins = raw["coins"]
 	market.earned = raw["earned"]
-	market.seeds.assign(_known(raw["seeds"], TYPE_INT, _is_species))
+	market.seeds.assign(_known(raw["seeds"], TYPE_INT, func(id: String) -> bool: return Species.packet(id) != null))
+	if raw.get("variety_wait") is Dictionary:
+		for id: String in Species.VARIETIES:
+			var wait: Variant = raw["variety_wait"].get(id)
+			if wait is int:
+				market.variety_wait[id] = clampi(wait, 0, 15)
 	market.harvested.assign(_known(raw["harvested"], TYPE_INT, _is_species))
 	market.glut.assign(_known(raw["glut"], TYPE_FLOAT, _is_species))
 	market.levels.assign(_known(raw["levels"], TYPE_INT, func(id: String) -> bool: return Upgrade.find(id) != null))
@@ -426,6 +481,9 @@ static func from_dictionary(raw: Dictionary) -> Market:
 	if raw.get("gardens") is Dictionary:
 		market.gardens.assign(_known(raw["gardens"], TYPE_BOOL, func(id: String) -> bool: return Place.find(id) != null))
 	market.gardens[Place.HOME] = true
+	if raw.get("prizes") is int:
+		market.prizes = clampi(raw.prizes, 0, (1 << GardenCalendar.SEASONS_PER_YEAR) - 1)
+	market.post.restore(raw.get("post"))
 	market.nights = maxi(raw["nights"], 0) if raw.get("nights") is int else 0
 	return market
 

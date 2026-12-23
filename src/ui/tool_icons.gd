@@ -9,7 +9,7 @@ const NEEDS := {
 }
 const BUILDING := {
 	"beds": CozyTheme.Art.BED, "paths": CozyTheme.Art.PATH, "water": CozyTheme.Art.SPRINKLER,
-	"supports": CozyTheme.Art.TRELLIS, "covers": CozyTheme.Art.COVER,
+	"supports": CozyTheme.Art.TRELLIS, "covers": CozyTheme.Art.COVER, "wildlife": CozyTheme.Art.ROBIN,
 }
 ## In the order of DayWeather.Kind.
 const WEATHER: Array[String] = [
@@ -51,7 +51,99 @@ static func tool(which: Garden.Tool, size := 44) -> Texture2D:
 
 
 static func building(group: String, size := 44) -> Texture2D:
+	if group == "decor":
+		return _draw("""
+			<path d="M14 5Q16 1 19 4L17 8" fill="#df9c37"/>
+			<path d="M12 23H20V31H12Z" fill="#a96b43"/>
+			<path d="M7 11L9 24H23L25 11Z" fill="#ffc656" stroke="#75432d" stroke-width="2"/>
+			<path d="M13 12L14 23M19 12L18 23" stroke="#a5673e" stroke-width="1.6"/>
+			<path d="M3 11Q10 9 13 5H19Q22 9 29 11V13H3ZM7 24H25L23 27H9Z" fill="#397568"/>
+			<path d="M5 12H27M10 24H22" stroke="#efbd65" stroke-width="1.3"/>
+			<path d="M17 5Q19 1 25 2Q23 6 17 5" fill="#8ca751"/>""", size)
 	return CozyTheme.art(BUILDING[group], size)
+
+
+## The flower is a gift, so the invitation cards show the guests themselves.
+static func visitor(habitat: String, size := 44) -> Texture2D:
+	if habitat == "birdhouse":
+		return CozyTheme.art(CozyTheme.Art.ROBIN, size)
+	if habitat == "pond":
+		return _draw("""
+			<g fill="#8eb64e"><circle cx="9" cy="12" r="6"/><circle cx="23" cy="12" r="6"/>
+			<ellipse cx="16" cy="19" rx="14" ry="9"/></g>
+			<ellipse cx="16" cy="22" rx="10" ry="5" fill="#e6d688"/>
+			<g fill="#422e32"><circle cx="9" cy="12" r="4"/><circle cx="23" cy="12" r="4"/></g>
+			<g fill="#fff4d4"><circle cx="8" cy="11" r="1.3"/><circle cx="22" cy="11" r="1.3"/></g>
+			<path d="M8 19Q16 24 24 19" stroke="#804932" stroke-width="1.4"/>""", size)
+	if habitat == "ladybug_logs":
+		return _draw("""
+			<g transform="rotate(32 16 16)" fill="#432d33">
+			<path d="M4 11L28 25M4 25L28 11M2 18H30M11 2L21 12M21 2L11 12" stroke="#432d33" stroke-width="1.7"/>
+			<circle cx="16" cy="9" r="6"/><ellipse cx="16" cy="19" rx="11" ry="11" fill="#ed5236"/>
+			<path d="M16 8V30" stroke="#592f2e" stroke-width="1.5"/>
+			<circle cx="10" cy="16" r="2.4"/><circle cx="22" cy="16" r="2.4"/>
+			<circle cx="12" cy="24" r="2"/><circle cx="20" cy="24" r="2"/>
+			<circle cx="13" cy="6" r="1.2" fill="#fff4d4"/><circle cx="19" cy="6" r="1.2" fill="#fff4d4"/></g>""", size)
+	if habitat == "bee_hotel":
+		return _draw("""
+			<g transform="rotate(-19 16 16)">
+			<path d="M16 16C9 1 24 0 20 14C25 3 36 12 21 17" fill="#c3deda" stroke="#f7eacf" stroke-width="1"/>
+			<ellipse cx="18" cy="19" rx="11" ry="7" fill="#e39537"/>
+			<ellipse cx="18" cy="18" rx="10" ry="6" fill="#ffca4a"/>
+			<path d="M16 12Q20 18 15 25L12 24Q16 18 13 13M23 13Q26 18 22 25L19 26Q24 19 20 12" fill="#663a32"/>
+			<path d="M8 15Q7 9 4 9M10 15Q11 9 9 8" stroke="#482c32" stroke-width="1.3" stroke-linecap="round"/>
+			<circle cx="9" cy="18" r="6.2" fill="#754335"/><circle cx="6.5" cy="17" r="2.4" fill="#402933"/>
+			<circle cx="6" cy="16.3" r=".95" fill="#fff5dd"/>
+			</g>""", size)
+	var wings := ""
+	for sign_x: int in [1, -1]:
+		wings += """
+			<g transform="translate(16 0) scale(%d 1)">
+			<path d="M0 17C5 7 16 1 14 11Q13 17 9 19C15 28 3 32 0 20" fill="#63343a"/>
+			<path d="M1 17C6 9 13 7 12 11Q11 18 1 18M1 19C13 16 8 32 1 22" fill="#ed8537"/>
+			<path d="M2 17Q14 6 9 15M2 20Q10 18 6 24" fill="#ffc451"/>
+			<circle cx="12" cy="8" r="1" fill="#ffefc4"/><circle cx="9" cy="10" r=".65" fill="#ffefc4"/>
+			<circle cx="8" cy="25" r=".8" fill="#ffefc4"/>
+			<path d="M0 16Q0 10 4 8" stroke="#422937" stroke-width="1" stroke-linecap="round"/>
+			</g>""" % sign_x
+	return _draw(wings + '<ellipse cx="16" cy="19" rx="1.5" ry="6" fill="#573438"/>', size)
+
+
+## Small packet illustrations echo the shapes and colors of the saved crops.
+static func variety(id: String, size := 54) -> Texture2D:
+	match id:
+		"radish":
+			return _draw("""
+				<path d="M16 14Q3 13 4 4Q14 2 16 14Q10 3 18 1Q23 3 17 13Q21 3 29 6Q27 14 16 14" fill="#9eb950"/>
+				<path d="M9 8L16 15L23 9M16 15L17 6" stroke="#df9c87" stroke-width="1.4"/>
+				<path d="M6 20Q6 13 16 13Q28 13 26 22Q25 26 17 28L14 31L14 28Q6 27 6 20" fill="#ffe0cc"/>
+				<path d="M6 20C6 9 27 9 26 21Q21 28 8 24Z" fill="#b25895"/>
+				<ellipse cx="12" cy="17" rx="3.4" ry="1.9" fill="#e299bc"/>""", size)
+		"lettuce":
+			return _draw("""
+				<path d="M3 21Q0 14 5 13Q2 6 10 8Q12 2 18 6Q25 2 26 10Q32 10 29 20Q17 34 3 21" fill="#bc5261"/>
+				<path d="M9 19Q4 10 13 10Q15 5 20 9Q28 7 24 18L15 24Z" fill="#8fba60"/>
+				<path d="M12 17Q10 8 21 12L17 20" fill="#d2d979"/>
+				<path d="M17 26Q1 31 2 16Q13 13 17 24Q20 13 30 14Q32 28 17 26" fill="#963749"/>
+				<path d="M5 18Q14 20 16 26Q21 21 28 18M16 26L15 17" stroke="#e58571" stroke-width="1.4"/>""", size)
+		"tomato":
+			return _draw("""
+				<path d="M5 21Q6 9 13 10Q22 13 17 25Q10 33 5 21M16 17Q16 6 24 7Q33 13 27 22Q18 29 16 17" fill="#e99827"/>
+				<ellipse cx="11" cy="18" rx="5" ry="7" fill="#ffd44f"/><ellipse cx="22" cy="14" rx="5" ry="7" fill="#ffca3f"/>
+				<path d="M5 11L13 7L17 2L23 6L29 8L23 9L21 12L19 8L15 7L17 14L12 11L9 14L10 10" fill="#91ad4a"/>
+				<path d="M8 17L9 15M19 15L20 13" stroke="#fff1a7" stroke-width="2" stroke-linecap="round"/>""", size)
+		"pea":
+			return _draw("""
+				<path d="M12 6Q17 1 24 5Q31 5 29 11Q25 13 25 9" stroke="#b5cc62" stroke-width="1.6"/>
+				<path d="M13 7Q7 7 4 2Q11 1 13 7M22 7Q18 10 17 4Q22 2 22 7" fill="#a2b94f"/>
+				<path d="M13 6Q23 23 3 29Q10 23 8 16Q7 8 13 6M22 6Q34 21 14 30Q20 24 18 15Q17 8 22 6" fill="#92528e"/>
+				<path d="M12 9Q16 19 8 25M22 9Q27 19 19 26" stroke="#d390bf" stroke-width="1.7"/>""", size)
+	var petals := ""
+	for ring in 2:
+		for i in 10:
+			petals += '<ellipse cx="16" cy="%d" rx="3.8" ry="%d" transform="rotate(%d 16 16)" fill="#%s"/>' % [
+				8 + ring * 3, 7 - ring * 2, i * 36 + ring * 18, "ffe5a0" if ring == 0 else "ffc143"]
+	return _draw(petals + '<circle cx="16" cy="16" r="5" fill="#e48c28"/>', size)
 
 
 static func need(which: String, size := 26) -> Texture2D:

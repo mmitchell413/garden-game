@@ -30,7 +30,7 @@ var _view: BuildView
 var _choices: Array[int] = []
 var _square := NOWHERE
 var _drag_from := NOWHERE
-var _is_turned := false
+var _turns := 0
 var _area := Rect2i()
 var _reason := ""
 ## The kind of single-square piece being cleared, from the first one until the key is let go.
@@ -55,8 +55,15 @@ func setup(gnome: Gnome, belt: ToolBelt, view: BuildView) -> void:
 			close())
 
 
+func options() -> Array[PieceKind]:
+	var kinds := PieceKind.in_group(PieceKind.GROUPS[group])
+	if PieceKind.GROUPS[group] == "decor":
+		return kinds.filter(func(item: PieceKind) -> bool: return Session.garden.market.has_plan(item.id))
+	return kinds
+
+
 func kind() -> PieceKind:
-	return PieceKind.in_group(PieceKind.GROUPS[group])[_choices[group]]
+	return options()[_choices[group]]
 
 
 func close() -> void:
@@ -85,7 +92,7 @@ func _set_open(open: bool) -> void:
 
 func _let_go() -> void:
 	carrying = 0
-	_is_turned = false
+	_turns = 0
 	_drag_from = NOWHERE
 
 
@@ -124,7 +131,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed("next_seed") and carrying:
-		_is_turned = not _is_turned
+		_turns = (_turns + 1) % (4 if Session.garden.layout.kind_of(carrying).group == "decor" else 2)
 	elif event.is_action_pressed("next_seed") or event.is_action_pressed("tool_next"):
 		_step_choice(1)
 	elif event.is_action_pressed("tool_previous"):
@@ -135,6 +142,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif piece and Session.may_change(_gnome.peer_id, piece):
 			_drag_from = NOWHERE
 			carrying = piece
+			_turns = 0
 	elif event.is_action_pressed("use_tool"):
 		if Settings.tap_to_hold and _drag_from != NOWHERE:
 			_release()
@@ -153,7 +161,7 @@ func _step_choice(step: int) -> void:
 	if carrying:
 		return
 	_drag_from = NOWHERE
-	_choices[group] = posmod(_choices[group] + step, PieceKind.in_group(PieceKind.GROUPS[group]).size())
+	_choices[group] = posmod(_choices[group] + step, options().size())
 	chose.emit()
 
 
@@ -163,7 +171,7 @@ func _press() -> void:
 		return
 	if carrying:
 		if _reason == "":
-			Session.move_piece(carrying, _area.position, _is_turned)
+			Session.move_piece(carrying, _area.position, _turns)
 			_let_go()
 	elif not _is_dragged_out():
 		if _reason == "":
@@ -242,7 +250,7 @@ func _aim() -> void:
 		return
 	var shown := garden.layout.kind_of(carrying) if carrying else kind()
 	if carrying:
-		_area = garden.moved_area(carrying, _square, _is_turned)
+		_area = garden.moved_area(carrying, _square, _turns % 2 == 1)
 		_reason = garden.why_not_move(carrying, _area)
 	else:
 		var from := _drag_from if _drag_from != NOWHERE else _square
@@ -252,7 +260,10 @@ func _aim() -> void:
 		# Nothing is wrong: this is something to move or take back.
 		_view.hide_ghost()
 	else:
-		_view.show_ghost(shown, _area, _reason == "")
+		var facing := 0
+		if carrying and shown.group == "decor":
+			facing = (garden.layout.pieces[carrying].get("facing", 0) + _turns) % 4
+		_view.show_ghost(shown, _area, _reason == "", facing, carrying)
 	_view.show_chosen(piece if _drag_from == NOWHERE else 0)
 
 
@@ -282,7 +293,7 @@ func _looked_at() -> Vector2i:
 ## Prefers a piece of the sort being placed, and then whatever is uppermost.
 func _piece_at(square: Vector2i) -> int:
 	var layers: Array[PieceKind.Layer] = [
-		kind().layer, PieceKind.Layer.COVER, PieceKind.Layer.SUPPORT, PieceKind.Layer.HOSE, PieceKind.Layer.GROUND,
+		kind().layer, PieceKind.Layer.DECOR, PieceKind.Layer.COVER, PieceKind.Layer.SUPPORT, PieceKind.Layer.HOSE, PieceKind.Layer.GROUND,
 	]
 	for layer in layers:
 		var id := Session.garden.layout.piece_at(layer, square)
@@ -337,6 +348,8 @@ func prompt_text() -> String:
 
 
 func _price_text(from: Vector2i) -> String:
+	if kind().id in GardenCalendar.PRIZES:
+		return "free"
 	var cost := Session.garden.build_cost(kind(), from, _square, _gnome.peer_id)
 	if cost < 0:
 		return "%d coins back" % -cost

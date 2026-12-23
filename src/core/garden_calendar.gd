@@ -14,6 +14,19 @@ const REAL_DAYS_PER_YEAR := 365.0
 const SEASON_NAMES: Array[String] = ["Spring", "Summer", "Autumn", "Winter"]
 
 
+const FESTIVALS := ["Blossom Hop", "Sunwheel Fair", "Pumpkin Ramble", "Snowfolk Parade"]
+const PRIZES := ["bloom_bunny", "sun_wheel", "pie_pumpkin", "snow_friend"]
+const STOPS := ["cottage path", "Mole Road", "market green"]
+const ALL_STOPS := 0b111
+const FESTIVAL_START := 5
+const FESTIVAL_END := 9
+
+
+static func festival_open(day: int) -> bool:
+	var date := day_of_season(day)
+	return date >= FESTIVAL_START and date <= FESTIVAL_END
+
+
 static func season_of(day: int) -> Season:
 	return (floori((day - 1) / float(DAYS_PER_SEASON)) % SEASONS_PER_YEAR) as Season
 

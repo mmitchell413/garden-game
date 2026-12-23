@@ -418,24 +418,39 @@ func _test_walking(place: Place) -> void:
 	gnome.set_physics_process(false)
 	var map := place.map()
 	_check_seasonal_art(world)
+	Session.garden.current_day = 5
+	Session.clock.day = 5
+	Session.garden_replaced.emit()
 	_check_market_models(world._market, map)
 	_check_scenery(world, map)
 	var side := signf(map.cottage.y)
 	await _walk_to(gnome, Vector2(0.0, side * 14.3))
 	await _walk_to(gnome, map.tunnel_stand)
 	_check(map.is_at_tunnel(_feet(gnome)), "%s: the round door can be reached" % place.id)
+	await _walk_to(gnome, map.festival_stops[1])
+	Session.send_pose({"position": gnome.position})
+	_check((Session.garden.festival_stops & 2) != 0, "festival stop 2 in " + place.id)
 	await _walk_to(gnome, Vector2(0.0, side * 14.3))
 	for i in [2, 1, 0]:
 		await _walk_to(gnome, map.paths[0][i])
 	_check(_feet(gnome).distance_to(map.door) < 1.9, "%s: the front door can be reached" % place.id)
+	await _walk_to(gnome, map.mailbox.lerp(map.door, 0.35))
+	_check(_feet(gnome).distance_to(map.mailbox) < MapData.MAIL_REACH, "%s: the mailbox can be reached" % place.id)
+	await _walk_to(gnome, map.festival_stops[0])
+	Session.send_pose({"position": gnome.position})
+	_check((Session.garden.festival_stops & 1) != 0, "festival stop 1 in " + place.id)
 	for i in [1, 2]:
 		await _walk_to(gnome, map.paths[0][i])
 	await _walk_to(gnome, Vector2(0.0, side * 14.3))
 	await _walk_to(gnome, Vector2.ZERO)
 	_check(_feet(gnome).length() < 0.5, "%s: the garden can be reached" % place.id)
 	await _walk_to(gnome, Vector2(0.0, side * -13.0))
-	for point in map.paths[2].slice(1):
+	for point in map.paths[2].slice(1, -1):
 		await _walk_to(gnome, point)
+	await _walk_to(gnome, map.festival_stops[2])
+	Session.send_pose({"position": gnome.position})
+	_check((Session.garden.festival_stops & 4) != 0, "festival stop 3 in " + place.id)
+	await _walk_to(gnome, map.paths[2][-1])
 	_check(map.market_distance(_feet(gnome)) < 0.0, "%s: the market can be reached" % place.id)
 	if place.id in ["mossy", "lagoon"]:
 		var mark: Array = place.land["landmark"]

@@ -22,6 +22,7 @@ const GRID_HALF := Vector2(Layout.SQUARES) * SQUARE / 2.0
 const REACH := 3.6
 ## From the middle of the cottage to where you stand to go to bed.
 const TO_DOOR := 2.83
+const MAIL_REACH := 1.9
 const MARKET_RADIUS := 6.6
 const TALK_DISTANCE := 2.1
 ## From there to the neighbor behind the counter.
@@ -41,6 +42,8 @@ var cottage := Vector2.ZERO
 var cottage_turn := 0.0
 ## Where to stand to go to bed.
 var door := Vector2.ZERO
+var mailbox := Vector2.ZERO
+var festival_stops := PackedVector2Array()
 var spawn := Vector2.ZERO
 var pond := Vector2.ZERO
 var pond_radius := 7.0
@@ -67,7 +70,9 @@ func _init(from_land: Dictionary) -> void:
 	land = from_land
 	cottage = point_of(land["cottage"])
 	cottage_turn = land["turn"]
-	door = cottage + Vector2(sin(cottage_turn), cos(cottage_turn)) * TO_DOOR
+	var outward := Vector2(sin(cottage_turn), cos(cottage_turn))
+	door = cottage + outward * TO_DOOR
+	mailbox = door + outward * 2.2 + Vector2(outward.y, -outward.x) * 2.13
 	spawn = point_of(land["spawn"])
 	pond = point_of(land["pond"])
 	pond_radius = land["pond_radius"]
@@ -78,6 +83,11 @@ func _init(from_land: Dictionary) -> void:
 	tunnel_stand = point_of(land["tunnel_stand"])
 	for path: Array in land["paths"]:
 		paths.append(PackedVector2Array(path.map(point_of)))
+	# Keep the trail just off the paths, mirrored with the cottage in each garden.
+	var side := cottage.sign()
+	festival_stops.append(paths[0][1] + Vector2(2.38, 0.48) * side)
+	festival_stops.append(tunnel_stand + Vector2(1.68, -0.56) * side)
+	festival_stops.append(market + Vector2(-3.85, 1.4) * side)
 	edge = land.get("shore", EDGE_RADIUS)
 	sea = land.get("sea", -INF)
 	_noise.seed = 4207

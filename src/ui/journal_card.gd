@@ -4,9 +4,19 @@ extends PanelContainer
 ## likes to live. Choosing a packet here puts it in hand with the trowel.
 
 signal closed
-signal chosen(species: Species)
+signal chosen(species: Species, saved: bool)
 
-const PAGES: Array[String] = ["Seed box", "Plant now", "Common", "Rare", "Exotic"]
+const PAGES: Array[String] = ["Seed box", "Plant now", "Common", "Rare", "Exotic", "Wildlife", "Saved"]
+const VISITORS := preload("res://src/world/visitors.gd")
+const WILDLIFE := 5
+const SAVED := 6
+const MARKINGS := {
+	"radish": "Plum shoulders, a pale tip and pink stems.",
+	"lettuce": "Wine-red outer leaves around a pale green heart.",
+	"pea": "Long purple pods tucked among the tendrils.",
+	"tomato": "Slender golden fruit in hanging clusters.",
+	"marigold": "Cream petals around a lemon-yellow heart.",
+}
 const COLUMNS := 5
 const TILE := Vector2(126.0, 104.0)
 const LIST_HEIGHT := 486.0
@@ -18,6 +28,8 @@ const RECORD_HEIGHT := 48.0
 const TURN_SPEED := 0.5
 
 var _page := 0
+var _habitat := "bee_hotel"
+var _visitor_model: Node3D
 var _species: Species
 var _tabs: Array[Button] = []
 var _count := CozyTheme.note()
@@ -46,7 +58,7 @@ func _ready() -> void:
 	top.add_theme_constant_override("separation", 10)
 	column.add_child(top)
 	var title := CozyTheme.heading("Garden journal", 30)
-	title.custom_minimum_size.x = 240.0
+	title.custom_minimum_size.x = 196.0
 	top.add_child(title)
 	for i in PAGES.size():
 		var tab := CozyTheme.tab(PAGES[i], _turn_to.bind(i))
@@ -116,18 +128,21 @@ func _ready() -> void:
 	buttons.add_child(CozyTheme.secondary(CozyTheme.button("Close", close)))
 	side.add_child(buttons)
 	visible = false
+	Session.garden_replaced.connect(func() -> void:
+		if visible:
+			_refresh_list(true))
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
 		if visible and patch.has("market"):
 			var focused := get_viewport().gui_get_focus_owner()
 			_refresh_list(focused != null and (_grid.is_ancestor_of(focused) or focused == _browse or focused == _plant)))
 
 
-func open(species: Species) -> void:
+func open(species: Species, saved := false) -> void:
 	_species = species
 	visible = true
 	CozyTheme.reveal(self)
 	Session.is_talking = true
-	_turn_to(0)
+	_turn_to(SAVED if saved else 0)
 
 
 func close() -> void:
@@ -160,6 +175,16 @@ func _refresh_list(move_focus: bool) -> void:
 	for old in _grid.get_children():
 		_grid.remove_child(old)
 		old.queue_free()
+	_search.visible = page < WILDLIFE
+	if _visitor_model:
+		_visitor_model.queue_free()
+		_visitor_model = null
+	if page == SAVED:
+		_show_saved(move_focus)
+		return
+	if page == WILDLIFE:
+		_show_visitors(move_focus)
+		return
 	var shown: Array[Species] = []
 	for species in Species.all():
 		if _belongs(species, page) and (query.is_empty() or species.title.containsn(query)):
@@ -173,7 +198,7 @@ func _refresh_list(move_focus: bool) -> void:
 	if not query.is_empty():
 		_empty.text = "No matches on this page. Clear the search or try another tab."
 	elif page == 0:
-		_empty.text = "Your seed box is empty. Visit the seed stall at the market to stock up."
+		_empty.text = "Check Saved for special packets, or visit the seed stall for more seeds."
 	else:
 		_empty.text = "Nothing suits the season here just now. Browse the journal to plan ahead."
 	var few := page == 0 and market.seeds.size() <= 4
@@ -200,6 +225,108 @@ func _refresh_list(move_focus: bool) -> void:
 		_tabs[page].grab_focus()
 	else:
 		_grid.get_child(shown.find(_species)).grab_focus()
+
+
+func _show_saved(move_focus: bool) -> void:
+	var packets := Session.garden.market.seeds
+	var found := 0
+	_empty.hide()
+	_browse.hide()
+	_illustration.hide()
+	for detail: Control in [_grid, _name, _kind, _preview, _facts, _record, _plant]:
+		detail.show()
+	_grid.columns = 1
+	_scroll.custom_minimum_size.x = 400
+	if not _species or not Species.VARIETIES.has(_species.id):
+		_species = Species.find("radish")
+	for id: String in Species.VARIETIES:
+		var species := Species.find(id)
+		var packet := Species.SAVED + id
+		var status := "Still looking"
+		if packets.has(packet):
+			found += 1
+			status = species.starts_text(packets[packet])
+		var tile := CozyTheme.button("%s\n%s" % [Species.VARIETIES[id], status], _pick.bind(species))
+		tile.custom_minimum_size = Vector2(378, 76)
+		tile.icon = ToolIcons.variety(id, 54)
+		tile.focus_entered.connect(_pick.bind(species))
+		_grid.add_child(tile)
+		if move_focus and species == _species:
+			tile.grab_focus()
+	_count.text = "%d of %d saved" % [found, Species.VARIETIES.size()]
+	_show_details()
+
+
+func _show_visitors(move_focus: bool) -> void:
+	var visits := Session.garden.market.visits
+	_count.text = "%d of %d visitors" % [visits.size(), Market.VISITOR_GIFTS.size()]
+	_empty.hide()
+	_browse.hide()
+	_illustration.hide()
+	_plant.hide()
+	for detail: Control in [_grid, _name, _kind, _preview, _facts, _record]:
+		detail.show()
+	_grid.columns = 1
+	_scroll.custom_minimum_size.x = 400
+	for habitat: String in Market.VISITOR_GIFTS:
+		var guest: String = Market.VISITOR_NAMES[habitat]
+		var status := "Visited" if visits.has(habitat) else "How to invite"
+		var tile := CozyTheme.button("%s\n%s" % [guest, status], _show_visitor.bind(habitat))
+		tile.custom_minimum_size = Vector2(378, 76)
+		tile.icon = ToolIcons.visitor(habitat, 54)
+		tile.focus_entered.connect(_show_visitor.bind(habitat))
+		_grid.add_child(tile)
+		if move_focus and habitat == _habitat:
+			tile.grab_focus()
+	_show_visitor(_habitat)
+
+
+func _show_visitor(habitat: String) -> void:
+	if _visitor_model and habitat == _habitat:
+		return
+	if _visitor_model:
+		_visitor_model.queue_free()
+	_habitat = habitat
+	var bee := habitat == "bee_hotel"
+	var seen := Session.garden.market.visits.has(habitat)
+	_name.text = Market.VISITOR_NAMES[habitat]
+	_kind.text = "Visited our garden" if seen else "Waiting for a first visit"
+	match habitat:
+		"bee_hotel":
+			_facts.text = "Build a bee hotel. Bees can set one extra fruit on uncovered blooms like cucumbers and strawberries."
+		"butterfly_dish":
+			_facts.text = "Butterflies sip minerals from damp sand. Build a butterfly dish and keep a plant in bloom."
+		"ladybug_logs":
+			_facts.text = "Ladybugs tuck themselves into bark. Build ladybug logs and look for a spotted back on the top log."
+		"pond":
+			_facts.text = "Build a lily pond from the Beds group. Leave it uncovered and look on the stones above 50°F, even in the rain."
+		"birdhouse":
+			_facts.text = "Build a birdhouse. Watch the perch from a few steps away in daylight, even in winter."
+	if habitat in ["bee_hotel", "butterfly_dish", "ladybug_logs"]:
+		_facts.text += "\n\nLook on a dry, calm day above 55°F."
+	else:
+		_facts.text += "\n\nStay in during storms and hail."
+	var gift := Species.find(Market.VISITOR_GIFTS[habitat])
+	_record.text = ("Pip sent %s." if seen else "First visit earns %s.") % gift.starts_text(gift.packet_seeds)
+	_model.mesh = null
+	_model.rotation.y = 2.45
+	match habitat:
+		"birdhouse":
+			_visitor_model = Robin.new()
+			_model.add_child(_visitor_model)
+			_visitor_model.position.y = -0.32
+			_camera.position = Vector3(0, 0.36, 1.26)
+		"pond", "ladybug_logs":
+			var frog := habitat == "pond"
+			_visitor_model = GardenKit.part(_model, VISITORS.FROG if frog else VISITORS.LADYBUG, GardenKit.Finish.FELT, Color.WHITE)
+			_visitor_model.position.y = -0.24 if frog else -0.08
+			_model.rotation.y = -0.5
+			_camera.position = Vector3(0, 0.35, 1.08) if frog else Vector3(0, 0.42, 0.45)
+		_:
+			_visitor_model = VISITORS.flier(_model, bee)
+			_camera.position = Vector3(0, 0.19, 0.39) if bee else Vector3(0, 0.38, 0.43)
+	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
 func _belongs(species: Species, page: int) -> bool:
@@ -290,16 +417,37 @@ func _show_details() -> void:
 		_plant.text = "Not for sale yet"
 		_record.text = GardenWords.unlock_text(market, species)
 	var look := {"size": 1.0, "fruit": 1.0 if species.has_flowers else -1.0, "bare": false}
-	_model.mesh = PlantShapes.mesh_for(species, look, 1)
+	if _page == SAVED:
+		var packet := Species.SAVED + species.id
+		var left: int = market.seeds.get(packet, 0)
+		look["variety"] = true
+		_name.text = Species.VARIETIES[species.id]
+		_kind.text = "A variety of %s" % species.title
+		_facts.text = MARKINGS[species.id] + "\n\nLook among ordinary seedlings. The first harvest of each special plant saves two seeds that grow true."
+		_record.text = GardenWords.planting_fit(species, Session.clock.day)
+		_plant.disabled = left == 0
+		_plant.text = "Equip %s" % Species.VARIETIES[species.id] if left else "No saved seeds"
 	var tall := PlantShapes.height_of(species, look)
 	var reach := maxf(tall * 1.05, PlantShapes.radius_of(species, look) * 1.7) + 0.3
+	if _page == SAVED and species.id in ["pea", "tomato", "marigold"]:
+		_model.mesh = PlantShapes.cutting(species)
+		_model.rotation.y = -0.28
+		tall = 1.0
+		reach = 1.12
+		if species.id == "marigold":
+			_camera.position = Vector3(0, 1.25, 0.76)
+			_camera.rotation.x = -atan2(0.83, 0.76)
+			_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+			return
+	else:
+		_model.mesh = PlantShapes.mesh_for(species, look, 1)
 	_camera.position = Vector3(0.0, tall * 0.5 + reach * 0.42, reach * 1.55)
 	_camera.rotation = Vector3(-atan2(_camera.position.y - tall * 0.48, _camera.position.z), 0.0, 0.0)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
 func _on_plant() -> void:
-	chosen.emit(_species)
+	chosen.emit(_species, _page == SAVED)
 	close()
 
 

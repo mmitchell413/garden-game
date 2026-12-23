@@ -80,6 +80,7 @@ func _run_player() -> void:
 	_check(absf(Session.clock.hour - 15.0) < 1.0, "clocks agree, at %.2f" % Session.clock.hour)
 
 	await _garden_together(own)
+	await _check_mail(own)
 
 	# The host skips past midnight, and every guest wakes to the same day.
 	if _role == "host":
@@ -92,6 +93,16 @@ func _run_player() -> void:
 		Session.skip_hours(Session.today().ends - Session.clock.hour + 0.2)
 	_check(await _wait_for(func() -> bool: return Session.garden.soil[Vector2i(11, 4)]["moisture"] > 0.6, 5.0),
 		"rain waters the bed for everyone, at %.2f" % Session.garden.soil[Vector2i(11, 4)]["moisture"])
+	if _role == "host":
+		await _seconds(0.6)
+		Session.skip_hours(24.0)
+		Session.skip_hours(24.0)
+	_check(await _wait_for(func() -> bool: return Session.clock.day == 5, 5.0), "Blossom Hop begins")
+	if _role == "guest":
+		var map := Place.here.map()
+		own.position = map.on_ground(map.festival_stops[_slot - 1]) + Vector3.UP * 0.1
+	_check(await _wait_for(func() -> bool: return Session.garden.market.has_plan("bloom_bunny"), 6.0),
+		"three guests find a festival prize together")
 	await _go_travelling(own)
 	if _role == "host":
 		_check(await _wait_for(func() -> bool: return Session.roster.size() == 1, 10.0), "leaving guests are noticed")
@@ -149,6 +160,25 @@ func _garden_together(own: Gnome) -> void:
 	_check(Session.sleepers.is_empty(), "and everyone wakes")
 	for id in Session.garden.plants:
 		_check(Session.garden.stage_of(id) == Garden.Stage.SPROUT, "every radish has sprouted")
+
+
+## A distant guest cannot collect. Two readers by the box collect just once.
+func _check_mail(own: Gnome) -> void:
+	var map := Place.here.map()
+	var before := Session.garden.market.seeds.get("calendula", 0) as int
+	var night := Session.garden.market.nights
+	if _slot == 1:
+		Session.collect_mail(night)
+	elif _slot in [2, 3]:
+		own.position = map.on_ground(map.mailbox) + Vector3(_slot - 2.5, 0.1, 1.0)
+	await _seconds(0.6)
+	_check(not Session.garden.market.post.pending.is_empty(), "mail stays put until a guest gets close")
+	await _seconds(0.5)
+	if _slot in [2, 3]:
+		Session.collect_mail(night)
+	_check(await _wait_for(func() -> bool: return Session.garden.market.post.pending.is_empty(), 4.0),
+		"a guest collects for everyone")
+	_check(Session.garden.market.seeds.get("calendula", 0) == before + 3, "one envelope pays out once")
 
 
 ## One guest sells at the stall, and another tries it from the garden. The purse is shared.

@@ -3,6 +3,12 @@ extends RefCounted
 ## What each kind of plant is like, read from data/plants.json. Adding a plant needs a new
 ## entry there and a shape in PlantShapes.
 
+## Saved packets share the parent crop's growing rules and market price.
+const SAVED := "saved:"
+const VARIETIES := {
+	"radish": "Plum Pearl", "lettuce": "Ruby Frill", "pea": "Violet Lantern",
+	"tomato": "Honey Drop", "marigold": "Lemon Lace",
+}
 const DATA := preload("res://data/plants.json")
 ## Soil moisture at which growth stops, and at which it is as good as it gets.
 const WATER_NEEDS := {"low": Vector2(0.0, 0.2), "medium": Vector2(0.05, 0.35), "high": Vector2(0.1, 0.5), "pond": Vector2(0.5, 0.9)}
@@ -106,6 +112,13 @@ static func all() -> Array[Species]:
 
 
 ## Null when there is no such plant.
+static func packet(id: String) -> Species:
+	if not id.begins_with(SAVED):
+		return find(id)
+	var parent := id.trim_prefix(SAVED)
+	return find(parent) if VARIETIES.has(parent) else null
+
+
 static func find(species_id: String) -> Species:
 	_load()
 	return _all.get(species_id)

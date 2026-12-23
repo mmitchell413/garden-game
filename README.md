@@ -28,11 +28,16 @@ Release builds capture by default unless you pass `--free-mouse` after `--`.
 | B | Build: beds, paths, water, supports and covers |
 | J | Journal of all hundred plants, and your seed box |
 | C | Calendar and three-day forecast |
-| E | Go to bed at the cottage door, talk at the market, or take the Mole Road at the round door |
+| E | Check the mailbox, go to bed at the cottage door, talk at the market, or take the Mole Road at the round door |
 | Y and N | Agree to a trip a friend suggests, or not yet |
 | G | Wave |
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Take a break: settings, friends and all keys |
+
+Look for the red flag beside the cottage after your first night. Face the mailbox and
+press **E** to read a letter. Each morning brings another one. The last seven stay
+in the mailbox, and gifts wait until someone collects them for the whole group.
+Your mail follows you along the Mole Road.
 
 Every key can be changed under **Settings**, on the Controls page. That is also where to find
 volume, text size, less motion, one press instead of holding, and lighter drawing for older
@@ -62,7 +67,7 @@ Press B to plan the garden. The view rises, and the lawn shows its grid of squar
 
 | Key while building | Action |
 | --- | --- |
-| 1 to 5 | Beds, paths, water, supports or covers |
+| 1 to 7 | Beds, paths, water, supports, covers, wildlife or decor |
 | R or mouse wheel | Next choice |
 | Click, or click and drag | Place it, or fill an area |
 | F | Move what you are looking at (R turns it, F or Esc leaves it where it was) |
@@ -75,6 +80,40 @@ around its plants. Sprinklers water nearby beds each morning once a hose
 joins them to a tap. Peas need a trellis and tomatoes a stake or cage, or the wind bends them.
 Friends can change only what they built during their visit, and the host can switch off
 building, buying and selling for them in the pause menu.
+
+From the 5th through the 9th of each season, look for three flower flags by the
+cottage path, the Mole Road and the market green. Walk up to each carving to collect
+it. The calendar lists the stops you still need. Friends can split up, and your
+progress waits in each garden. Complete the walk to unlock a free decoration for
+all your gardens. Each season has its own design, and repeat walks earn compost.
+
+Choose **Decor** with **7** while building. Drag a row of pickets, then start a second
+row beside the end to make a corner. Nearby pickets join automatically. Hop over them
+or onto a bench, walk through a rose arch, or follow the sunflower signs and lanterns
+after dusk. Pick up a decoration with **F**, turn it with **R** and click to place it.
+Decorations can stand on grass or a path. Select **Paths** to move the paving underneath,
+or **Decor** to move the object on top.
+
+Look among ordinary radishes, lettuces, peas, tomatoes and marigolds for five special
+varieties. A morning note announces a find. The first harvest from each special plant
+saves two seeds while keeping the whole crop in the basket. Open **J → Saved** to see
+the varieties and equip a packet, or cycle with **R** while holding the trowel. Saved
+seeds grow the same variety. Friends share the packets and keep their records even
+when the last seed has been planted.
+
+Choose **Wildlife** in the build menu for a bee hotel, butterfly dish, ladybug logs or
+birdhouse. The lily pond is under **Beds**. Open the journal's Wildlife page for visiting
+conditions. Pip checks the garden each morning and sends one packet of seeds for each new
+visitor. Friends share discoveries and rewards across all gardens.
+
+- On dry, calm days above 55°F, look for a bee at the reeds and a ladybug on the logs.
+  Butterflies visit the dish when a plant is in bloom.
+- A bee hotel can give uncovered flowering crops one extra fruit per picking. Try cucumbers,
+  zucchini, strawberries, pumpkins, cantaloupes, butternut squash, watermelons, raspberries,
+  blueberries, passionfruit or Meyer lemons. The bonus lasts until you pick the fruit.
+- Look for a frog on the stones of an uncovered lily pond above 50°F, even in rain.
+- Watch the birdhouse from a few steps away in daylight. The robin visits in every season.
+  Storms and hail keep all five visitors away from their shelters.
 
 The market is along the path beyond the far gate. Press E at a stall: Bramble buys crops, Pip
 sells seeds, Burdock makes better tools and Wren watches the weather. Good care earns more, and

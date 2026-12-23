@@ -44,7 +44,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 8
+const PROTOCOL := 11
 const HOST_ID := 1
 ## A door_key that lets in friends who come by address, without a code.
 const OPEN_DOOR := -1
@@ -241,6 +241,8 @@ func leave() -> void:
 
 ## Shares where this player's gnome is. Called often, so lost updates are fine.
 func send_pose(pose: Dictionary) -> void:
+	if is_host() and is_active():
+		_check_festival(own_id(), pose.position)
 	match mode:
 		Mode.HOST:
 			_relay_pose_to_guests(HOST_ID, pose)
@@ -354,6 +356,37 @@ func may_trade(player: int) -> bool:
 	return player == HOST_ID or guests_may_trade
 
 
+func _check_festival(id: int, at: Vector3) -> void:
+	if sleepers.has(id) or _curtain_left > 0.0 or not GardenCalendar.festival_open(garden.current_day):
+		return
+	var patch := garden.visit_festival(Vector2(at.x, at.z), Place.here.map())
+	if not patch.is_empty():
+		_spread_patch(patch)
+		save_garden()
+
+
+func collect_mail(night: int) -> void:
+	if is_host():
+		_collect_mail(own_id(), night)
+	else:
+		_request_mail.rpc_id(HOST_ID, night)
+
+
+func _collect_mail(id: int, night: int) -> void:
+	if not sleepers.has(id) and garden.market.collect_mail(night):
+		_spread_patch({"market": garden.market.to_dictionary()})
+		save_garden()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_mail(night: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode != Mode.HOST or not _places.has(id) or _is_hurrying(id):
+		return
+	if _flat(id).distance_to(Place.here.map().mailbox) < MapData.MAIL_REACH + REACH_ALLOWANCE:
+		_collect_mail(id, night)
+
+
 ## Makes a deal at the market. See Market.trade.
 func trade(deal: String, what: String, count := 1) -> void:
 	if is_host():
@@ -378,11 +411,11 @@ func build(kind_id: String, from: Vector2i, to: Vector2i) -> void:
 		_request_build.rpc_id(HOST_ID, kind_id, from, to)
 
 
-func move_piece(piece: int, corner: Vector2i, is_turned: bool) -> void:
+func move_piece(piece: int, corner: Vector2i, turns: int) -> void:
 	if is_host():
-		_apply_move(own_id(), piece, corner, is_turned)
+		_apply_move(own_id(), piece, corner, turns)
 	elif mode == Mode.GUEST:
-		_request_move.rpc_id(HOST_ID, piece, corner, is_turned)
+		_request_move.rpc_id(HOST_ID, piece, corner, turns)
 
 
 func take_back(piece: int) -> void:
@@ -556,9 +589,11 @@ func _apply_build(id: int, kind_id: String, from: Vector2i, to: Vector2i) -> voi
 		_spread_patch(garden.build(kind_id, from, to, id))
 
 
-func _apply_move(id: int, piece: int, corner: Vector2i, is_turned: bool) -> void:
+func _apply_move(id: int, piece: int, corner: Vector2i, turns: int) -> void:
+	if turns < 0 or turns > 3:
+		return
 	if garden.layout.pieces.has(piece) and may_change(id, piece) and not sleepers.has(id):
-		_spread_patch(garden.move_piece(piece, corner, is_turned))
+		_spread_patch(garden.move_piece(piece, corner, turns % 2 == 1, turns >= 2))
 
 
 func _apply_take_back(id: int, piece: int) -> void:
@@ -809,6 +844,7 @@ func _submit_pose(raw_pose: Dictionary) -> void:
 	if pose.is_empty():
 		return
 	_places[id] = pose["position"]
+	_check_festival(id, pose.position)
 	pose_received.emit(id, pose)
 	_relay_pose_to_guests(id, pose)
 
@@ -853,10 +889,10 @@ func _request_build(kind_id: String, from: Vector2i, to: Vector2i) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_move(piece: int, corner: Vector2i, is_turned: bool) -> void:
+func _request_move(piece: int, corner: Vector2i, turns: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if _can_reach_to_build(id, corner):
-		_apply_move(id, piece, corner, is_turned)
+		_apply_move(id, piece, corner, turns)
 
 
 @rpc("any_peer", "call_remote", "reliable")

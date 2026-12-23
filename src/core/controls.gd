@@ -227,7 +227,7 @@ func fill(text: String) -> String:
 	text = text.replace("{drag}", "%s, move, then %s again" % [name_of("use_tool"), name_of("use_tool").to_lower() if not is_pad else name_of("use_tool")] if Settings.tap_to_hold
 		else "Hold %s and move" % name_of("use_tool") if is_pad else "%s and drag" % name_of("use_tool"))
 	text = text.replace("{tools}", "%s and %s" % [name_of("tool_previous"), name_of("tool_next")] if is_pad else "1 to 6 or wheel")
-	text = text.replace("{groups}", "D-pad left and right" if is_pad else "1 to 5")
+	text = text.replace("{groups}", "D-pad left and right" if is_pad else "1 to 7")
 	for action in InputMap.get_actions():
 		var mark := "{%s}" % action
 		if text.contains(mark):

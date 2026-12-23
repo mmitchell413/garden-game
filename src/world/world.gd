@@ -151,7 +151,7 @@ func _process(delta: float) -> void:
 	for id in _gnomes:
 		gnomes.append(_gnomes[id].position)
 	_market.greet(gnomes, delta)
-	_robin.visit(Session.clock.day, _shown_hour, Session.today(), gnomes, delta)
+	_robin.visit(Session.clock.day, _shown_hour, Session.today(), gnomes, delta, _scenery._visitors.bird_perch)
 	var listener := get_viewport().get_camera_3d().global_position
 	_soundscape.listen(_shown_hour, Session.today(), _weather, _map, listener, delta)
 	Sounds.music.suit(_mood(Vector2(listener.x, listener.z)))

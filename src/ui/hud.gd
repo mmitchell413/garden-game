@@ -37,6 +37,7 @@ var _sky_words := Label.new()
 var _calendar := CalendarCard.new()
 var _stall := StallCard.new()
 var _journal := JournalCard.new()
+var _mail := preload("res://src/ui/mail_card.gd").new()
 var _travel := TravelCard.new()
 ## The question before a journey, or who is still thinking about it.
 var _trip := PanelContainer.new()
@@ -138,10 +139,12 @@ func _ready() -> void:
 	_calendar.visible = false
 	_calendar.closed.connect(_show_calendar.bind(false))
 	middle.add_child(_journal)
+	middle.add_child(_mail)
+	_mail.closed.connect(_on_card_closed)
 	middle.add_child(_travel)
 	_travel.closed.connect(_on_card_closed)
 	_journal.closed.connect(_on_card_closed)
-	_journal.chosen.connect(func(species: Species) -> void: _belt.take_packet(species))
+	_journal.chosen.connect(func(species: Species, saved: bool) -> void: _belt.take_packet(species, saved))
 	add_child(middle)
 	# To the right, so the neighbor stays in view on the left.
 	var side := MarginContainer.new()
@@ -198,6 +201,7 @@ func begin(gnome: Gnome) -> void:
 	_toolbar.use_belt(_belt)
 	_build_bar.use_builder(_builder)
 	_belt.talked.connect(_open_stall)
+	_belt.reached_mailbox.connect(_open_mail)
 	_belt.reached_tunnel.connect(_open_travel)
 	_refresh_trip()
 	_set_closed(0.0)
@@ -304,6 +308,14 @@ func _open_stall(neighbor: String) -> void:
 	card_opened.emit()
 
 
+func _open_mail() -> void:
+	_show_calendar(false)
+	_belt.is_reading = true
+	_mail.open()
+	_match_builder()
+	card_opened.emit()
+
+
 func _open_travel() -> void:
 	_show_calendar(false)
 	_belt.is_reading = true
@@ -314,7 +326,7 @@ func _open_travel() -> void:
 
 
 func is_card_open() -> bool:
-	return _stall.visible or _journal.visible or _travel.visible
+	return _stall.visible or _journal.visible or _travel.visible or _mail.visible
 
 
 func focus_card() -> void:
@@ -322,6 +334,8 @@ func focus_card() -> void:
 		_calendar.close_button.grab_focus()
 	elif _stall.visible:
 		_stall.refresh()
+	elif _mail.visible:
+		_mail.focus_card()
 	elif _travel.visible:
 		_travel.refresh()
 
@@ -331,6 +345,7 @@ func close_cards() -> void:
 	_stall.close()
 	_journal.close()
 	_travel.close()
+	_mail.close()
 
 
 func open_journal() -> void:
@@ -338,7 +353,7 @@ func open_journal() -> void:
 		return
 	_show_calendar(false)
 	_belt.is_reading = true
-	_journal.open(_belt.seed_species())
+	_journal.open(_belt.seed_species(), _belt.saved_packet)
 	Sounds.play("page")
 	_match_builder()
 	card_opened.emit()
@@ -353,6 +368,16 @@ func _on_card_closed() -> void:
 
 ## A small tune for a plant never picked before, and for the first pick of the day.
 func _celebrate(patch: Dictionary) -> void:
+	if patch.has("festival_stops"):
+		Sounds.play("cue_discover", -4.0)
+		if patch.has("repeat_festival"):
+			_show_toast("Festival complete! Three scoops of compost for the garden.")
+		elif patch.has("festival_reward"):
+			_show_toast("%s unlocked! Find it in Build under Decor." % PieceKind.find(patch.festival_reward).label())
+		else:
+			_show_toast("Found one! Still to visit: " + Session.garden.festival_clues())
+		if is_instance_valid(_builder):
+			_build_bar.refresh()
 	if not patch.has("market"):
 		return
 	var kinds := Session.garden.market.harvested.size()
@@ -380,12 +405,16 @@ func _on_told(text: String) -> void:
 func _match_builder() -> void:
 	_refresh_trip.call_deferred()
 	var reading := is_card_open() or _calendar.visible
+	_morning.visible = not reading
 	_status.visible = not reading
 	_dot.visible = not reading
 	_toolbar.visible = not _builder.is_open and not reading
 	_build_bar.visible = _builder.is_open and not reading
 	_hints.visible = _toolbar.visible
 	_prompt.offset_top = -120 if _builder.is_open else 26
+	_toast.offset_top = -205 if _builder.is_open else -120
+	_toast.reset_size()
+	_toast.visible = not reading
 
 
 func is_building() -> bool:
@@ -615,6 +644,8 @@ func _prompt_text() -> String:
 		return ""
 	if _builder.is_open:
 		return _builder.prompt_text()
+	if _belt.is_at_mailbox:
+		return "{interact}   Check mailbox" if Session.garden.market.post.pending.is_empty() else "{interact}   Read new mail"
 	if _belt.is_at_door:
 		return "{interact}   Go to bed" if Session.clock.hour >= 18.0 else "{interact}   Sleep until morning"
 	if _belt.neighbor != "":

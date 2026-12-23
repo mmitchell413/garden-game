@@ -26,6 +26,7 @@ const UNRIPE_LIMIT := 0.62
 static var _material: ShaderMaterial
 static var _cache: Dictionary[String, ArrayMesh] = {}
 
+var _variety := false
 var _mesh := PlantMesh.new()
 var _rng := RandomNumberGenerator.new()
 
@@ -41,7 +42,7 @@ static func look_of(garden: Garden, id: int) -> Dictionary:
 	var regrown := 1.0
 	if has_been_picked:
 		regrown = clampf(1.0 - (species.days - growth) / species.regrow_days, 0.0, 1.0)
-	var look := {"size": share, "fruit": -1.0, "bare": false}
+	var look := {"variety": plant["variety"], "size": share, "fruit": -1.0, "bare": false}
 	var bloom_from := species.days - species.bloom_days()
 	var is_cut_leaf := not species.has_flowers and species.harvest_tool == Garden.Tool.SHEARS and species.regrow_days > 0.0
 	if plant["cropped"] > 0 and not species.is_bulb():
@@ -81,11 +82,47 @@ static func mesh_for(species: Species, look: Dictionary, variant: int) -> ArrayM
 	var size := roundi(look["size"] * SIZE_STEPS)
 	var fruit := roundi(look["fruit"] * FRUIT_STEPS)
 	var key := "%s/%d/%d/%s/%d" % [species.id, size, fruit, look["bare"], variant % VARIANTS]
+	if look.get("variety", false):
+		key += "/saved"
 	if not _cache.has(key):
 		var shapes := PlantShapes.new()
+		shapes._variety = look.get("variety", false)
 		shapes._rng.seed = hash("%s/%d" % [species.id, variant % VARIANTS])
 		_cache[key] = shapes._build(species, float(size) / SIZE_STEPS, float(fruit) / FRUIT_STEPS, look["bare"])
 	return _cache[key]
+
+
+## A ripe cutting in the book keeps small fruit visible on tall vines.
+static func cutting(species: Species) -> ArrayMesh:
+	var key := "cutting/" + species.id
+	if not _cache.has(key):
+		var shapes := PlantShapes.new()
+		shapes._variety = true
+		shapes._rng.seed = 19
+		_cache[key] = shapes._cutting(species.id)
+	return _cache[key]
+
+
+func _cutting(id: String) -> ArrayMesh:
+	if id == "tomato":
+		var stem := Vector3(-0.29, 0.83, 0)
+		_tomato_truss(stem, 0.25, 1.0)
+		_tomato_leaf(stem, 2.95, 0.64)
+		_mesh.stem([stem, stem + Vector3(-0.04, 0.18, 0)], 0.036, 0.03, TOMATO_LEAF)
+	elif id == "marigold":
+		_mesh.foliage("marigold", 1.0)
+		var stem := Vector3(0, 0.35, 0)
+		_mesh.stem([Vector3.ZERO, stem], 0.026, 0.018, MARIGOLD_LEAF)
+		_marigold_leaf(stem * 0.42, 0.3, 0.38)
+		_marigold_leaf(stem * 0.62, 3.4, 0.36)
+		_marigold_bloom(stem, 0.34, 1.0)
+	else:
+		_mesh.foliage("pea", 1.0)
+		var stem := Vector3(0, 0.58, 0)
+		_mesh.stem([stem, stem + Vector3(0, 0.28, 0)], 0.019, 0.015, PEA_LEAF)
+		_pea_node(stem, -2.2, 0.88, 1.0, 5, 10)
+		_pea_node(stem + Vector3.UP * 0.14, 0.74, 0.85, 1.0, 7, 10)
+	return _mesh.finish(material())
 
 
 static func material() -> ShaderMaterial:
@@ -132,7 +169,11 @@ func _radish(size: float, reach: float) -> void:
 	var crown := Vector3(0.0, root * 0.91, 0.0)
 	if root > 0.02:
 		# The shoulder of the root pushes up out of the soil as it fattens.
-		_mesh.crop_part(GardenKit.RADISH, Vector3.UP * root * 0.06, root, Color("c83e45"))
+		if _variety:
+			_mesh.crop_part(GardenKit.RADISH, Vector3.UP * root * 0.06, root, Color("9f4884"),
+				0.0, 0.0, PlantMesh.RIGID, Basis.from_scale(Vector3(1.17, 1, 1.17)), Color("fbe1c6"))
+		else:
+			_mesh.crop_part(GardenKit.RADISH, Vector3.UP * root * 0.06, root, Color("c83e45"))
 	if size < 0.2:
 		_mesh.stem([Vector3.ZERO, Vector3(0.0, 0.1, 0.0)], 0.014, 0.012, Color("cf8d86"))
 		_seed_leaves(Vector3(0.0, 0.1, 0.0), 0.13, 0.11, RADISH_LEAF)
@@ -144,7 +185,7 @@ func _radish(size: float, reach: float) -> void:
 		var rise := lerpf(0.80, 1.50, float(i) / (count - 1)) + _rng.randf_range(-0.08, 0.08)
 		var tilt := Vector3(cos(heading) * cos(rise), sin(rise), sin(heading) * cos(rise))
 		var stalk := length * 0.31
-		_mesh.stem([crown, crown + tilt * stalk], 0.021 * reach + 0.006, 0.015 * reach + 0.004, Color("9eb757"), stalk * 0.2)
+		_mesh.stem([crown, crown + tilt * stalk], 0.021 * reach + 0.006, 0.015 * reach + 0.004, Color("bd647b") if _variety else Color("9eb757"), stalk * 0.2)
 		_mesh.leaf(crown + tilt * stalk * 0.94, heading, rise, rise - 1.54, length * 0.82, length * 0.61,
 			[0.09, 0.38, 0.53, 0.32, 0.71, 0.77, 0.54, 0.92, 1.0, 0.97, 0.88, 0.68, 0.16], RADISH_LEAF.lightened(_rng.randf() * 0.08),
 			{"ruffle": 0.026 * reach, "flop": stalk * 0.25})
@@ -162,6 +203,10 @@ func _lettuce(size: float, reach: float) -> void:
 		var rise := lerpf(0.92, 1.56, inner)
 		var base := Vector3(cos(heading), 0.0, sin(heading)) * 0.05 * reach + Vector3(0.0, 0.02 + inner * 0.05 * reach, 0.0)
 		var color := LETTUCE_LEAF.darkened(0.23 * (1.0 - inner)).lightened(0.10 * inner)
+		if _variety:
+			color = Color("8b3648").lerp(Color("86bb67"), smoothstep(0.56, 0.67, inner))
+			length *= 1.05
+			rise += 0.12 * sin(heading * 3.0)
 		_mesh.blade(base, heading, rise, lerpf(-0.35, 1.84, inner), length, length * 0.94,
 			color, 0.0, color.lightened(0.24), 0.15)
 
@@ -209,10 +254,10 @@ func _pea_node(at: Vector3, heading: float, scale: float, fruit: float, index: i
 		_mesh.ball(hang + Vector3(0.0, 0.03, 0.0), 0.035, Palette.CREAM.darkened(0.06))
 		return
 	var ripe := inverse_lerp(0.45, 1.0, fruit)
-	var pod := lerpf(0.14, 0.4, ripe)
+	var pod := lerpf(0.14, 0.46 if _variety else 0.4, ripe)
 	var radius := pod * (0.13 + ripe * 0.06)
 	_mesh.crop_part(PlantMesh.crop_scene("pea"), hang - Vector3.UP * pod * 0.5, radius,
-		Color("99bf51"), 0.1, 0.2, PlantMesh.RIGID, Basis(Vector3.UP, heading) * Basis.from_scale(Vector3(1, pod * 0.5 / radius, 0.74)))
+		Color("714278") if _variety else Color("99bf51"), 0.1, 0.2, PlantMesh.RIGID, Basis(Vector3.UP, heading) * Basis.from_scale(Vector3(1, pod * 0.5 / radius, 0.74)))
 
 
 func _tomato(size: float, reach: float, fruit: float) -> void:
@@ -282,9 +327,13 @@ func _tomato_truss(base: Vector3, heading: float, ripe: float) -> void:
 		var own := clampf(ripe * 1.25 - i * 0.09, 0.0, 1.0)
 		var radius := lerpf(0.07, 0.19, smoothstep(0.2, 0.75, own))
 		var color := GREEN_FRUIT.lerp(Color("e0913f"), smoothstep(0.72, 0.86, own)).lerp(Palette.BRICK_RED, smoothstep(0.84, 1.0, own))
-		var center := at - Vector3.UP * radius
-		_mesh.crop_part(GardenKit.TOMATO, center, radius, color.darkened(0.06), 0.12, 0.25)
-		_mesh.crop_part(GardenKit.CALYX, center, radius, Color.WHITE, 0.12, 0.25, PlantMesh.LEAFY)
+		var shape := Basis.IDENTITY
+		if _variety:
+			color = GREEN_FRUIT.lerp(Color("ffc442"), smoothstep(0.7, 0.96, own))
+			shape = Basis.from_scale(Vector3(0.86, 1.24, 0.86))
+		var center := at - Vector3.UP * radius * shape.y.y
+		_mesh.crop_part(GardenKit.TOMATO, center, radius, color.darkened(0.06), 0.12, 0.25, PlantMesh.RIGID, shape)
+		_mesh.crop_part(GardenKit.CALYX, center, radius, Color.WHITE, 0.12, 0.25, PlantMesh.LEAFY, shape)
 
 
 func _marigold(size: float, reach: float, fruit: float) -> void:
@@ -325,12 +374,13 @@ func _marigold_bloom(at: Vector3, radius: float, ripe: float) -> void:
 	if ripe < 0.3:
 		return
 	var open := lerpf(0.27, 1.0, smoothstep(0.3, 1.0, ripe))
-	var orange := Color("ec9a2e")
+	var orange := Color("ffe9a1") if _variety else Color("ec9a2e")
+	var heart := Color("f69928") if _variety else Color("d9702a")
 	for ring in 4:
-		var count := 11 - ring * 2
+		var count := (15 if _variety else 11) - ring * 2
 		var length := radius * open * (1.0 - ring * 0.17)
 		for i in count:
 			var heading := TAU * (i + ring * 0.5) / count
 			var rise := lerpf(1.4, 0.15 + ring * 0.36, open)
 			_mesh.leaf(at + Vector3(0.0, 0.12 + ring * 0.02, 0.0), heading, rise, rise - 0.5, length, length * 0.62,
-				[0.26, 0.62, 0.86, 1.0, 0.95, 0.7, 0.25], orange.lerp(Color("d9702a"), 0.25 * ring), {"healthy": PlantMesh.PETAL, "flop": 0.1, "ruffle": 0.007 * open, "vein": orange, "sway": 0.25})
+				[0.26, 0.62, 0.86, 1.0, 0.95, 0.7, 0.25], orange.lerp(heart, ring / 3.0 if _variety else 0.25 * ring), {"healthy": PlantMesh.PETAL, "flop": 0.1, "ruffle": 0.007 * open, "vein": orange, "sway": 0.25})

@@ -16,6 +16,11 @@ const FIRST_SPRAY_SECONDS := 7.0
 ## Beds are drawn by GardenView, so in the grass and ground they only need to be "something".
 const BED_VALUE := 9.0
 
+## Every pane glows. Only the four nearest posts need real lights.
+const MAX_LIGHTS := 4
+var _lanterns: Dictionary[int, Node3D] = {}
+var _lights: Array[OmniLight3D] = []
+var _glass: ShaderMaterial
 var _ground: Ground
 var _meadow: Meadow
 ## Piece id -> its node, and a note of how it was drawn, to spot what needs drawing again.
@@ -38,6 +43,7 @@ var _ghost_look := ""
 
 
 func build() -> void:
+	_glass = Paint.toon(Color("ffd288"), Palette.BUTTER).duplicate()
 	_built_texture = ImageTexture.create_from_image(_built)
 	_add_flat(_grid, GRID_SHADER)
 	_grid.position.y = 0.2
@@ -58,16 +64,53 @@ func lay_on(ground: Ground, meadow: Meadow) -> void:
 
 
 func refresh() -> void:
+	_ghost_look = ""
 	_match_garden(false)
 
 
 func _process(delta: float) -> void:
 	_planning = lerpf(_planning, 1.0 if _grid.visible else 0.0, 1.0 - exp(-FADE_EASE * delta))
 	RenderingServer.global_shader_parameter_set("planning", _planning)
+	if not _lanterns.is_empty() or not _lights.is_empty():
+		_light_posts()
 	var is_morning := Session.is_active() and Session.clock.hour < SPRINKLING_ENDS and not Session.today().is_wet()
 	for id in _sprays:
 		_showing_off[id] = maxf(_showing_off[id] - delta, 0.0)
 		_sprays[id].emitting = id in _running and (is_morning or _showing_off[id] > 0.0)
+
+
+func _add_glass(node: Node3D) -> void:
+	var pane := Paint.part(node, GardenKit.mesh(PieceModel.PANE), Color.WHITE)
+	pane.material_override = _glass
+	pane.set_instance_shader_parameter("thins_out", 1.0)
+
+
+func _light_posts() -> void:
+	var night := SkyRig.darkness(Session.clock.hour)
+	_glass.set_shader_parameter("glow_strength", night * 1.65)
+	var camera := get_viewport().get_camera_3d()
+	var active := mini(MAX_LIGHTS, _lanterns.size()) if night > 0.0 and camera else 0
+	while _lights.size() < active:
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Palette.BUTTER
+		lamp.omni_range = 4.8
+		lamp.omni_attenuation = 1.3
+		add_child(lamp)
+		_lights.append(lamp)
+	if not active:
+		for lamp in _lights:
+			lamp.hide()
+		return
+	var closest := _lanterns.values()
+	if closest.size() > active:
+		var eye := camera.global_position
+		closest.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+			return eye.distance_squared_to(a.global_position) < eye.distance_squared_to(b.global_position))
+	for i in _lights.size():
+		_lights[i].visible = i < active
+		if i < active:
+			_lights[i].position = closest[i].position + Vector3.UP * 1.32
+			_lights[i].light_energy = night * 1.65
 
 
 func show_grid(is_shown: bool) -> void:
@@ -77,7 +120,7 @@ func show_grid(is_shown: bool) -> void:
 
 
 ## Previews a piece where it would go.
-func show_ghost(kind: PieceKind, area: Rect2i, does_fit: bool) -> void:
+func show_ghost(kind: PieceKind, area: Rect2i, does_fit: bool, facing := 0, moving := 0) -> void:
 	var middle := MapData.area_middle(area)
 	var bed := Session.garden.layout.bed_at(area.position)
 	var height := Session.garden.layout.kind_of(bed).height if bed else 0.0
@@ -86,13 +129,22 @@ func show_ghost(kind: PieceKind, area: Rect2i, does_fit: bool) -> void:
 	if _reach.visible:
 		_place_marker(_reach, area.grow(kind.waters).intersection(Layout.LAWN), 0.62, Palette.WASHED_BLUE)
 	var look := "%s %s %s" % [kind.id, area.size, does_fit]
+	if kind.id == "picket_fence":
+		look += str([area.position, moving, facing])
 	if look != _ghost_look:
 		_drop_ghost()
 		_ghost_look = look
-		if does_fit and not kind.paving and kind.placing != PieceKind.Placing.LINE:
+		if does_fit and kind.id == "picket_fence":
+			_ghost = _fence_ghost(kind, area, facing, moving)
+			add_child(_ghost)
+		elif does_fit and not kind.paving and kind.placing != PieceKind.Placing.LINE:
 			_ghost = _make_ghost(kind, area)
+			if kind.id == "glow_post":
+				_add_glass(_ghost)
 			add_child(_ghost)
 	if _ghost:
+		if kind.group == "decor" and kind.id != "picket_fence":
+			_ghost.rotation.y = -facing * PI / 2.0
 		_ghost.position = middle + Vector3.UP * (height if kind.layer == PieceKind.Layer.SUPPORT else 0.0)
 
 
@@ -112,6 +164,21 @@ func hide_ghost() -> void:
 	_outline.visible = false
 	_reach.visible = false
 	_drop_ghost()
+
+
+func _fence_ghost(kind: PieceKind, area: Rect2i, facing: int, moving: int) -> Node3D:
+	var ghost := Node3D.new()
+	var squares := Session.garden.layout.free_squares(kind, area)
+	if moving:
+		squares.assign([area.position])
+	for square in squares:
+		var joins := _fence_joins(square, squares, moving)
+		var part := PieceModel.create(kind, Vector2i.ONE, 0.0, joins)
+		part.position = MapData.area_middle(Rect2i(square, Vector2i.ONE)) - MapData.area_middle(area)
+		if joins.is_empty():
+			part.rotation.y = -facing * PI / 2.0
+		ghost.add_child(part)
+	return ghost
 
 
 func _make_ghost(kind: PieceKind, area: Rect2i) -> Node3D:
@@ -135,6 +202,8 @@ func _drop_ghost() -> void:
 
 func _on_garden_changed(patch: Dictionary) -> void:
 	# Covers rise when something tall is planted under them.
+	if patch.has("pieces"):
+		_ghost_look = ""
 	if patch.has("pieces") or patch.has("plants"):
 		_match_garden(true)
 
@@ -162,13 +231,21 @@ func _match_garden(is_change: bool) -> void:
 		var bed := layout.bed_at(area.position)
 		var height := layout.kind_of(bed).height if bed and kind.layer == PieceKind.Layer.SUPPORT else 0.0
 		var look := "%s %s %s %.1f %s %s" % [kind.id, area, joins, top, height, bed]
+		if kind.group == "decor":
+			look += str(layout.pieces[id].get("facing", 0))
 		if _looks.get(id, "") != look:
 			var is_new := not _shown.has(id)
 			_clear(id)
 			_looks[id] = look
 			_show(id, kind, area, top, joins, height)
 			if is_change and is_new:
-				_settle(_shown[id])
+				# Keep the collider still while the painted part settles.
+				if kind.group == "decor":
+					for part in _shown[id].get_children():
+						if part is MeshInstance3D:
+							_settle(part)
+				else:
+					_settle(_shown[id])
 		if is_change and id in _running and not id in were_running:
 			_showing_off[id] = FIRST_SPRAY_SECONDS
 	_built_texture.update(_built)
@@ -179,13 +256,46 @@ func _show(id: int, kind: PieceKind, area: Rect2i, top: float, joins: Array[Vect
 	node.position = MapData.area_middle(area) + Vector3.UP * height
 	add_child(node)
 	_shown[id] = node
+	if kind.group == "decor":
+		if joins.is_empty():
+			node.rotation.y = -float(Session.garden.layout.pieces[id].get("facing", 0)) * PI / 2.0
+		_solid_parts(node, kind.id, joins)
+		if kind.id == "glow_post":
+			_add_glass(node)
+			_lanterns[id] = node
 	if kind.waters:
 		_sprays[id] = _make_spray()
 		_showing_off[id] = 0.0
 		node.add_child(_sprays[id])
 
 
+## Leave the archway clear and the seat low enough to hop onto.
+func _solid_parts(node: Node3D, kind: String, joins: Array[Vector2i]) -> void:
+	var body := StaticBody3D.new()
+	node.add_child(body)
+	match kind:
+		"bloom_bunny", "sun_wheel", "pie_pumpkin", "snow_friend":
+			Props.add_box(body, Vector3(0.55, 0.8, 0.55), Vector3.UP * 0.4)
+		"bench":
+			Props.add_box(body, Vector3(1.36, 0.49, 0.57), Vector3(0, 0.245, 0))
+			Props.add_box(body, Vector3(1.3, 0.56, 0.13), Vector3(0, 0.74, -0.28))
+		"rose_arch":
+			for side in [-1, 1]:
+				Props.add_box(body, Vector3(0.2, 1.8, 0.54), Vector3(0.644 * side, 0.9, 0))
+			Props.add_box(body, Vector3(1.4, 0.31, 0.5), Vector3(0, 2.14, 0))
+		"picket_fence":
+			for side: Vector2i in (joins if not joins.is_empty() else [Vector2i.LEFT, Vector2i.RIGHT]):
+				var size := Vector3(0.8, 0.68, 0.18) if side.x else Vector3(0.18, 0.68, 0.8)
+				Props.add_box(body, size, Vector3(side.x * 0.4, 0.34, side.y * 0.4))
+		"glow_post":
+			Props.add_box(body, Vector3(0.34, 1.78, 0.34), Vector3(0, 0.89, 0))
+		"flower_sign":
+			Props.add_box(body, Vector3(0.21, 1.32, 0.21), Vector3(0, 0.66, 0))
+			Props.add_box(body, Vector3(1.24, 0.44, 0.25), Vector3(0, 1, 0))
+
+
 func _clear(id: int) -> void:
+	_lanterns.erase(id)
 	if _shown.has(id):
 		_shown[id].queue_free()
 	for notes: Dictionary in [_shown, _looks, _sprays, _showing_off]:
@@ -200,10 +310,22 @@ func _settle(node: Node3D) -> void:
 	tween.tween_property(node, "position:y", rest, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
+func _fence_joins(square: Vector2i, preview: Array[Vector2i] = [], moving := 0) -> Array[Vector2i]:
+	var joins: Array[Vector2i] = []
+	var layout := Session.garden.layout
+	for side in Layout.SIDES:
+		var neighbor := layout.piece_at(PieceKind.Layer.DECOR, square + side)
+		if square + side in preview or (neighbor and neighbor != moving and layout.kind_of(neighbor).id == "picket_fence"):
+			joins.append(side)
+	return joins
+
+
 ## The sides on which a hose, tap or sprinkler meets another hose.
 func _joins_of(id: int) -> Array[Vector2i]:
 	var layout := Session.garden.layout
 	var joins: Array[Vector2i] = []
+	if layout.kind_of(id).id == "picket_fence":
+		return _fence_joins(layout.area_of(id).position)
 	if layout.kind_of(id).group != "water":
 		return joins
 	var is_hose := layout.kind_of(id).layer == PieceKind.Layer.HOSE

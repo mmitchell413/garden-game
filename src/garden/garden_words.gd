@@ -39,7 +39,8 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 	if stage == Garden.Stage.PAST:
 		return species.past
 	if stage == Garden.Stage.RIPE:
-		return "Ready. Use the %s." % Garden.TOOL_NAMES[species.harvest_tool]
+		var bonus := " An extra fruit from the bees!" if plant["pollinated"] else ""
+		return "Ready. Use the %s.%s" % [Garden.TOOL_NAMES[species.harvest_tool], bonus]
 	if scores["warmth"] >= Garden.RESTING_WARMTH and scores["water"] < Garden.THIRSTY:
 		if not garden.wants_water(id, today):
 			return "Thirsty, but enough rain is on its way today."
@@ -416,7 +417,17 @@ static func arrival_notes(place: Place, garden: Garden, today: DayWeather) -> Ar
 ## A few lines for the morning, good news first.
 static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather, snow := 0.0) -> Array[String]:
 	var notes: Array[String] = []
+	for id: String in report.get("varieties", {}):
+		notes.append("A surprise in the %s! Pick %s to save its seeds." % [Species.find(id).title, Species.VARIETIES[id]])
+	for habitat: String in report.get("visitors", []):
+		var who := "A %s found the %s" % [Market.VISITOR_NAMES[habitat].to_lower(), PieceKind.find(habitat).title]
+		var gift := Species.find(Market.VISITOR_GIFTS[habitat])
+		notes.append("%s! Pip sent %s." % [who, gift.starts_text(gift.packet_seeds)])
+	if not report.get("pollinated", {}).is_empty():
+		notes.append("Bees helped set extra fruit on %s." % _list(report["pollinated"]))
 	if not report["sprouted"].is_empty():
+		if today.day == 2 and not garden.market.visits.has("bee_hotel"):
+			notes.append("Try a bee hotel from Wildlife in the build menu. Pip has seeds for your first visitor.")
 		notes.append("New sprouts: %s." % _list(report["sprouted"]))
 	if not report["flowering"].is_empty():
 		notes.append("First flowers: %s." % _list(report["flowering"]))
@@ -471,6 +482,10 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 		notes.append("Hail is due this afternoon. Netting would shelter a bed, and leaves mend by themselves.")
 	if not in_wind.is_empty():
 		notes.append("Windy today. Would like a support: %s." % _list(in_wind))
+	if GardenCalendar.festival_open(today.day) and garden.festival_stops != GardenCalendar.ALL_STOPS:
+		notes.append("%s! Find the red flags near the %s." % [GardenCalendar.FESTIVALS[GardenCalendar.season_of(today.day)], garden.festival_clues()])
+	if report.has("mail"):
+		notes.append("A letter from %s is waiting by the cottage." % report.mail)
 	return notes
 
 

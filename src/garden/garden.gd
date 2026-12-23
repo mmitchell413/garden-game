@@ -78,11 +78,14 @@ const NEARLY_READY := 14
 const WELCOME_MOISTURE := 0.75
 const NEW_SOIL := {"ground": Ground.ROUGH, "moisture": START_MOISTURE, "nutrients": START_NUTRIENTS, "rainy_days": 0}
 
+## A bee can set one extra fruit per picking. Roots, greens and wind-pollinated crops are unaffected.
+const BEE_CROPS := ["cucumber", "zucchini", "strawberry", "pumpkin", "cantaloupe", "butternut",
+	"watermelon", "raspberry", "blueberry", "passionfruit", "meyer_lemon"]
 ## What every plant keeps track of. Saves from older versions get these for anything new.
 const NEW_PLANT := {
-	"species": "", "slot": Vector2i.ZERO, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
+	"species": "", "variety": false, "slot": Vector2i.ZERO, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
 	"ripe_nights": 0, "picked": 0, "by": 1, "frosted": 0, "bruised": 0, "bent": 0, "ended": false,
-	"chill": 0, "cropped": 0, "asleep": false, "pruned": false, "sweet": false,
+	"chill": 0, "cropped": 0, "asleep": false, "pruned": false, "pollinated": false, "sweet": false,
 }
 
 ## Kinds that are nearly ready in gardens nobody is in now. Neighbors wait for those too.
@@ -109,6 +112,8 @@ var rained := 0.0
 var _next_id := 1
 ## The day it is, for yearly plants to count from. Kept up by pass_night and Session.
 var current_day := 1
+## Stops reached in this garden during the current festival.
+var festival_stops := 0
 
 
 ## Slot -> the id of the plant covering it.
@@ -265,7 +270,7 @@ static func advance(species: Species, plant: Dictionary, score: float, day: int)
 static func finish_year(species: Species, plant: Dictionary, day: int) -> void:
 	# A crop that ripened before New Year belongs to the year before.
 	plant["cropped"] = GardenCalendar.year_of(maxi(day - plant["ripe_nights"], 1))
-	plant.merge({"picked": 0, "ripe_nights": 0, "pruned": false, "sweet": false, "chill": 0, "care": 0.0, "nights": 0}, true)
+	plant.merge({"picked": 0, "ripe_nights": 0, "pruned": false, "pollinated": false, "sweet": false, "chill": 0, "care": 0.0, "nights": 0}, true)
 	plant["growth"] = 0.0 if species.is_bulb() else maxf(species.days - species.rest_days, species.sprout_days)
 
 
@@ -373,7 +378,7 @@ func touched_slots(tool: Tool, slot: Vector2i, seed_id := "") -> Rect2i:
 			return own.merge(squares)
 		var is_wide := tool in [Tool.SHEARS, Tool.BASKET] and _tool_width(tool) > 0
 		return own.merge(squares) if is_wide and offer(tool, slot)["can"] else own
-	var species := Species.find(seed_id)
+	var species := Species.packet(seed_id)
 	if tool == Tool.TROWEL and species and (species.size > 1 or _tool_width(tool) == 0):
 		return area(corner_for(species, slot), species)
 	return squares if tool in [Tool.SHOVEL, Tool.HOE, Tool.TROWEL, Tool.CAN] else slots_of(Rect2i(square_of(slot), Vector2i.ONE))
@@ -395,7 +400,7 @@ func quality_of(id: int) -> float:
 ## What one picking gives.
 func yield_of(id: int) -> int:
 	var species := species_of(id)
-	return species.amount + (maxi(1, roundi(species.amount * PRUNED_SHARE)) if plants[id]["pruned"] else 0)
+	return species.amount + int(plants[id]["pollinated"]) + (maxi(1, roundi(species.amount * PRUNED_SHARE)) if plants[id]["pruned"] else 0)
 
 
 func wants_pruning(id: int) -> bool:
@@ -524,7 +529,7 @@ func _suggest(slot: Vector2i, id: int, today: DayWeather) -> Dictionary:
 
 
 func _offer_planting(slot: Vector2i, seed_id: String) -> Dictionary:
-	var species := Species.find(seed_id)
+	var species := Species.packet(seed_id)
 	if species == null:
 		return _refuse("")
 	var is_pond := layout.kind_of(layout.bed_at(square_of(slot))).is_pond
@@ -550,6 +555,11 @@ func _offer_planting(slot: Vector2i, seed_id: String) -> Dictionary:
 	for square in squares_in(slots):
 		if soil[square]["ground"] == Ground.DUG:
 			return _refuse("Rake it smooth", Tool.HOE)
+	if seed_id.begins_with(Species.SAVED):
+		var name: String = Species.VARIETIES[species.id]
+		if market.seeds.get(seed_id, 0) < 1:
+			return _refuse("No %s seeds left. Grow more %s to find another." % [name, species.title])
+		return _allow("Plant %s" % name)
 	if market.seeds.get(seed_id, 0) < 1:
 		return _refuse("No %s left.\n%s sells them at the market" % [species.starts_name(), Neighbor.with_trade(Neighbor.Trade.SEEDS).title])
 	return _allow("Plant %s" % species.named())
@@ -614,7 +624,7 @@ func _work_ground(tool: Tool, slot: Vector2i, from: int, to: int) -> Dictionary:
 
 func _plant(slot: Vector2i, seed_id: String, player: int) -> Dictionary:
 	var spots: Array[Vector2i] = [slot]
-	if Species.find(seed_id).size == 1 and _tool_width(Tool.TROWEL) > 0:
+	if Species.packet(seed_id).size == 1 and _tool_width(Tool.TROWEL) > 0:
 		spots.append_array(Layout.squares_in(slots_of(tool_area(Tool.TROWEL, slot))))
 	var planted := {}
 	for spot in spots:
@@ -623,7 +633,9 @@ func _plant(slot: Vector2i, seed_id: String, player: int) -> Dictionary:
 		var id := _next_id
 		_next_id += 1
 		market.seeds[seed_id] -= 1
-		_put_plant(id, {"species": seed_id, "slot": corner_for(Species.find(seed_id), spot), "by": player}.merged(NEW_PLANT))
+		var species := Species.packet(seed_id)
+		_put_plant(id, {"species": species.id, "variety": seed_id.begins_with(Species.SAVED),
+			"slot": corner_for(species, spot), "by": player}.merged(NEW_PLANT))
 		planted[id] = plants[id].duplicate()
 	return {"plants": planted, "market": market.to_dictionary()}
 
@@ -638,11 +650,12 @@ func _dig_in(id: int) -> Dictionary:
 	for square in squares_under(id):
 		soil[square]["nutrients"] = minf(soil[square]["nutrients"] + COMPOST * bulk, 1.0)
 		changed[square] = soil[square].duplicate()
+	var packet := (Species.SAVED if plants[id]["variety"] else "") + species.id
 	_remove_plant(id)
 	if bulk >= 0.5:
 		market.compost += maxi(species.squares(), 1)
 	if was_seed:
-		market.seeds[species.id] = market.seeds.get(species.id, 0) + 1
+		market.seeds[packet] = market.seeds.get(packet, 0) + 1
 	var words := "The %s goes back in your seed box." if was_seed else "The %s goes into the soil, and will feed the next one."
 	return {"soil": changed, "plants": {id: null}, "market": market.to_dictionary(), "say": words % (species.starts_name(1) if was_seed else species.title)}
 
@@ -661,7 +674,10 @@ func _harvest(tool: Tool, slot: Vector2i) -> Dictionary:
 	var quality := 0.0
 	var patch := {"soil": {}, "plants": {}}
 	var total := 0
+	var saved := 0
 	for id in picked:
+		if plants[id]["variety"] and plants[id]["picked"] == 0:
+			saved += 2
 		total += yield_of(id)
 		quality += quality_of(id) / picked.size()
 		_pick(id, patch)
@@ -671,6 +687,10 @@ func _harvest(tool: Tool, slot: Vector2i) -> Dictionary:
 		patch["say"] = "%s. %s" % [count, species.past]
 	elif quality < 0.55:
 		patch["say"] = "%s, small but sound." % count
+	if saved:
+		var packet := Species.SAVED + species.id
+		market.seeds[packet] = market.seeds.get(packet, 0) + saved
+		patch["say"] += " Saved %d %s seeds." % [saved, Species.VARIETIES[species.id]]
 	patch["market"] = market.to_dictionary()
 	return patch
 
@@ -679,6 +699,7 @@ func _pick(id: int, patch: Dictionary) -> void:
 	var species := species_of(id)
 	var plant := plants[id]
 	market.put_in_basket(species, yield_of(id), quality_of(id))
+	plant["pollinated"] = false
 	plant["picked"] += 1
 	plant["ripe_nights"] = 0
 	if species.is_yearly and (plant["picked"] >= species.picks or species.regrow_days <= 0.0):
@@ -732,6 +753,8 @@ func rebuilt_bed(kind: PieceKind, from: Vector2i, to: Vector2i) -> int:
 
 
 func why_not_build(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -> String:
+	if not market.has_plan(kind.id):
+		return "Earn this at the seasonal festival"
 	var bed := rebuilt_bed(kind, from, to)
 	if bed:
 		if not layout.belongs_to(bed, player):
@@ -899,7 +922,7 @@ func why_not_move(id: int, space: Rect2i) -> String:
 
 
 ## Moves a piece. A bed takes its soil, plants, supports and cover along.
-func move_piece(id: int, corner: Vector2i, is_turned: bool) -> Dictionary:
+func move_piece(id: int, corner: Vector2i, is_turned: bool, half_turn := false) -> Dictionary:
 	if not layout.pieces.has(id) or not Layout.LAWN.has_point(corner):
 		return {}
 	var from := layout.area_of(id)
@@ -915,6 +938,8 @@ func move_piece(id: int, corner: Vector2i, is_turned: bool) -> Dictionary:
 		growing = _plants_in(id)
 	var moving: Dictionary[int, Dictionary] = {}
 	moving[id] = {"at": to.position, "size": to.size}
+	if layout.kind_of(id).group == "decor":
+		moving[id]["facing"] = (layout.pieces[id].get("facing", 0) + int(is_turned) + 2 * int(half_turn)) % 4
 	for fitting in fittings:
 		var old := layout.area_of(fitting)
 		moving[fitting] = {
@@ -1035,14 +1060,21 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	# Going to bed early does not send the rain away.
 	soak(maxf(today.rainfall() - rained, 0.0))
 	rained = 0.0
+	if not GardenCalendar.festival_open(tomorrow.day) or GardenCalendar.day_of_season(tomorrow.day) == GardenCalendar.FESTIVAL_START:
+		festival_stops = 0
 	current_day = tomorrow.day
 	for square in soil:
 		var is_filling := today.rainfall() >= DayWeather.RAINFALL[DayWeather.Kind.RAIN]
 		var bed := layout.kind_of(layout.bed_at(square))
 		soil[square]["rainy_days"] = soil[square]["rainy_days"] + 1 if is_filling and not bed.drains else 0
+	# Bees work during the day just ending. The next morning may be rainy.
+	var bees := insects_fly(today) and layout.pieces.values().any(func(piece: Dictionary) -> bool: return piece["kind"] == "bee_hotel")
+	report["pollinated"] = {}
+	report["varieties"] = {}
 	var is_planted: Dictionary[Vector2i, bool] = {}
 	for id in plants:
 		var before := stage_of(id)
+		var was_small: bool = plants[id]["growth"] < JUST_PLANTED
 		var species := species_of(id)
 		var plant := plants[id]
 		var score := lowest(needs(id, today))
@@ -1068,6 +1100,14 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 		_weather_plant(id, today, snow, report)
 		_turn_season(id, tomorrow)
 		var after := stage_of(id)
+		if was_small and plant["growth"] >= JUST_PLANTED and not plant["variety"] and plant["picked"] == 0 \
+				and after != Stage.SPENT and market.try_variety(species.id, id, plant["slot"]):
+			plant["variety"] = true
+			_count(report["varieties"], species.id)
+		if bees and before == Stage.FLOWERING and not is_idle and not plant["pollinated"] \
+				and species.id in BEE_CROPS and after in [Stage.FLOWERING, Stage.RIPE] and not cover_of(id):
+			plant["pollinated"] = true
+			_count(report["pollinated"], species.id)
 		if before == Stage.SEED and after != Stage.SEED:
 			_count(report["sprouted"], species.id)
 		if after == Stage.FLOWERING and before == Stage.MATURE:
@@ -1096,11 +1136,89 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 				_count(report["cold"], species_of(id).id)
 		elif wants_water(id, tomorrow):
 			_count(report["thirsty"], species_of(id).id)
+	report["visitors"] = []
+	for habitat: String in visitor_spots(tomorrow):
+		if market.visits.has(habitat):
+			continue
+		market.visits[habitat] = true
+		var gift := Species.find(Market.VISITOR_GIFTS[habitat])
+		market.seeds[gift.id] = market.seeds.get(gift.id, 0) + gift.packet_seeds
+		report["visitors"].append(habitat)
 	market.nights += 1
+	report["mail"] = market.post.deliver(tomorrow, Place.here.id, market.nights)
 	report["asking"] = market.pass_night(market.nights, _crops_in_reach(tomorrow.day), growing_elsewhere)
 	report["in_stock"] = market.new_on_the_shelf()
 	report["rescued"] = market.rescue(plants.keys().any(func(id: int) -> bool: return stage_of(id) != Stage.SPENT))
 	return report
+
+
+func visit_festival(feet: Vector2, map: MapData) -> Dictionary:
+	if not GardenCalendar.festival_open(current_day) or festival_stops == GardenCalendar.ALL_STOPS:
+		return {}
+	for i in map.festival_stops.size():
+		if (festival_stops & (1 << i)) or feet.distance_to(map.festival_stops[i]) > 1.22:
+			continue
+		festival_stops |= 1 << i
+		var patch := {"festival_stops": festival_stops}
+		if festival_stops == GardenCalendar.ALL_STOPS:
+			var season := GardenCalendar.season_of(current_day)
+			var prize: String = GardenCalendar.PRIZES[season]
+			if market.has_plan(prize):
+				market.compost += 3
+				patch["repeat_festival"] = true
+			else:
+				market.prizes |= 1 << season
+			patch["market"] = market.to_dictionary()
+			patch["festival_reward"] = prize
+		return patch
+	return {}
+
+
+func festival_clues() -> String:
+	var left: Array[String] = []
+	for i in GardenCalendar.STOPS.size():
+		if not (festival_stops & (1 << i)):
+			left.append(GardenCalendar.STOPS[i])
+	return ", ".join(left)
+
+
+static func insects_fly(weather: DayWeather) -> bool:
+	return weather.high > 55.0 and weather.rainfall() == 0.0 and weather.kind != DayWeather.Kind.WIND
+
+
+## One visitor per kind. A second shelter gives it a different stop each day.
+func visitor_spots(weather: DayWeather) -> Dictionary[String, int]:
+	var stops: Dictionary[String, int] = {}
+	if weather.kind in [DayWeather.Kind.STORM, DayWeather.Kind.HAIL]:
+		return stops
+	var insects := insects_fly(weather)
+	for habitat: String in Market.VISITOR_GIFTS:
+		if habitat == "pond":
+			if weather.high <= 50.0:
+				continue
+		elif habitat != "birdhouse" and not insects:
+			continue
+		var choices: Array[int] = []
+		for id in layout.pieces:
+			if layout.pieces[id]["kind"] != habitat:
+				continue
+			if habitat == "pond" and layout.piece_at(PieceKind.Layer.COVER, layout.area_of(id).position):
+				continue
+			choices.append(id)
+		if choices.is_empty() or (habitat == "butterfly_dish" and not _has_blossoms(weather.day)):
+			continue
+		choices.sort()
+		stops[habitat] = choices[weather.day % choices.size()]
+	return stops
+
+
+func _has_blossoms(day: int) -> bool:
+	for id in plants:
+		var stage := stage_of(id)
+		if stage == Stage.FLOWERING or (stage == Stage.RIPE and species_of(id).picture == "flower"):
+			if not is_resting(id, day):
+				return true
+	return false
 
 
 ## Lets a yearly plant drop what nobody picked, and go to sleep or wake for the new day.
@@ -1202,7 +1320,7 @@ static func _count(tally: Dictionary, key: String) -> void:
 
 func to_dictionary() -> Dictionary:
 	return {"pieces": layout.pieces.duplicate(true), "next_piece": layout.next_id,
-		"resting": _resting.duplicate(), "soil": soil.duplicate(true), "plants": plants.duplicate(true), "market": market.to_dictionary(), "next_id": _next_id, "rained": rained, "today": current_day}
+		"resting": _resting.duplicate(), "soil": soil.duplicate(true), "plants": plants.duplicate(true), "market": market.to_dictionary(), "next_id": _next_id, "rained": rained, "today": current_day, "festival_stops": festival_stops}
 
 
 ## Rebuilds a garden from saved or received data, or returns null if it does not add up.
@@ -1260,6 +1378,8 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 				garden._resting[square] = clampf(resting[square], 0.0, 1.0)
 	garden.current_day = raw["today"] if raw.get("today") is int else 1
 	# Before there were other gardens, neighbors counted by the date.
+	if GardenCalendar.festival_open(garden.current_day) and raw.get("festival_stops") is int:
+		garden.festival_stops = clampi(raw.festival_stops, 0, GardenCalendar.ALL_STOPS)
 	if garden.market.nights == 0:
 		garden.market.nights = garden.current_day
 	garden.rained = raw["rained"] if raw.get("rained") is float else 0.0
@@ -1268,6 +1388,8 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 
 func _can_hold(plant: Dictionary) -> bool:
 	if not _fits(plant, NEW_PLANT) or Species.find(plant["species"]) == null:
+		return false
+	if plant["variety"] and not Species.VARIETIES.has(plant["species"]):
 		return false
 	return Layout.squares_in(area(plant["slot"], Species.find(plant["species"]))).all(
 		func(slot: Vector2i) -> bool: return has_slot(slot) and not _covered.has(slot))
@@ -1315,6 +1437,8 @@ static func _fits(raw: Variant, example: Dictionary) -> bool:
 
 ## Applies a change that the host made.
 func apply_patch(patch: Dictionary) -> void:
+	if patch.has("festival_stops"):
+		festival_stops = patch.festival_stops
 	# Clear what has gone before adding, because pieces and plants may swap places.
 	for id: int in patch.get("pieces", {}):
 		if layout.pieces.has(id):

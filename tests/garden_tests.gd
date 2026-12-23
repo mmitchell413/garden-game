@@ -25,6 +25,7 @@ func _ready() -> void:
 	_test_rain()
 	_test_patches()
 	_test_building()
+	_test_decor()
 	_test_moving()
 	_test_water()
 	_test_beds_and_covers()
@@ -34,6 +35,12 @@ func _ready() -> void:
 	_test_shopping()
 	_test_better_tools()
 	_test_costs()
+	_test_visitors()
+	_test_woodland_visitors()
+	_test_pollination()
+	_test_festivals()
+	_test_mail()
+	_test_saved_seeds()
 	_test_favors()
 	_test_older_purse()
 	_test_saving()
@@ -397,6 +404,41 @@ func _test_building() -> void:
 	_check(small.offer(Garden.Tool.TROWEL, Vector2i.ZERO, "tomato")["text"].contains("too small"), "a tomato needs a bigger bed")
 
 
+func _test_decor() -> void:
+	var garden := Garden.new()
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	var at := Vector2i(7, 7)
+	var decor := PieceKind.Layer.DECOR
+	var ground := PieceKind.Layer.GROUND
+	_check(InputMap.has_action("tool_7") and PieceKind.GROUPS[6] == "decor", "seventh group opens decorations")
+	_check(garden.build("glow_post", FIRST, FIRST).is_empty(), "decorations stay out of beds")
+	guest.apply_patch(garden.build("rose_arch", at, at))
+	guest.apply_patch(garden.build("stones", at, at))
+	var arch := garden.layout.piece_at(decor, at)
+	var path := garden.layout.piece_at(ground, at)
+	_check(arch != 0 and path != 0 and arch != path, "a path passes beneath the arch")
+	_check(garden.build("bench", at, at).is_empty(), "decorations cannot be stacked")
+	guest.apply_patch(garden.take_back(arch))
+	_equal(guest.layout.piece_at(ground, at), path, "lifting the arch leaves the path")
+	guest.apply_patch(garden.build("flower_sign", at, at, 7))
+	var sign := garden.layout.piece_at(decor, at)
+	_check(sign and garden.layout.belongs_to(sign, 7), "a guest can decorate an existing path")
+	guest.apply_patch(garden.move_piece(sign, at, true, true))
+	_equal(guest.layout.pieces[sign]["facing"], 3, "the guest receives three quarter turns")
+	var saved := Garden.from_dictionary(guest.to_dictionary())
+	_equal(saved.layout.pieces[sign]["facing"], 3, "the sign still points the same way after loading")
+	guest.apply_patch(garden.move_piece(sign, at, true))
+	_equal(guest.layout.pieces[sign]["facing"], 0, "turning again completes the circle")
+	guest.apply_patch(garden.take_back(path))
+	_check(garden.build("basic_bed", at, at).is_empty(), "a new bed cannot bury a decoration")
+	guest.apply_patch(garden.take_back(sign))
+	_equal(guest.market.coins, Market.START_COINS, "returning all the pieces refunds every coin")
+	guest.apply_patch(garden.build("picket_fence", at, at + Vector2i(3, 1)))
+	_equal(guest.market.coins, Market.START_COINS - 4 * PieceKind.find("picket_fence").cost, "a drag buys a straight fence")
+	_check(guest.layout.piece_at(decor, at + Vector2i(3, 0)) != 0, "the last picket is on the chosen axis")
+	_equal(garden.layout.pieces, guest.layout.pieces, "all decorations agree after building and turning")
+
+
 ## Moves and turns a bed with everything in it, there and back.
 func _test_moving() -> void:
 	var garden := _prepared_garden()
@@ -645,6 +687,250 @@ func _test_costs() -> void:
 	var before := garden.market.coins
 	garden.take_back(garden.layout.bed_at(FIRST))
 	_equal(garden.market.coins, before, "the first bed was a gift, so it returns nothing")
+
+
+func _test_visitors() -> void:
+	var garden := _prepared_garden()
+	garden.market = Market.new()
+	var spot := Vector2i(8, 6)
+	var mild := DayWeather.usual(MILD_DAY)
+	mild.high = 68.0
+	mild.kind = DayWeather.Kind.SUN
+	var tomorrow := DayWeather.usual(MILD_DAY + 1)
+	tomorrow.high = 68.0
+	tomorrow.kind = DayWeather.Kind.SUN
+	_check(garden.visitor_spots(mild).is_empty(), "no invitations on an empty lawn")
+	garden.build("bee_hotel", spot, spot)
+	garden.build("butterfly_dish", spot + Vector2i.RIGHT, spot + Vector2i.RIGHT)
+	_equal(garden.market.coins, 52, "both shelters fit the starting purse")
+	for weather in [DayWeather.Kind.RAIN, DayWeather.Kind.STORM, DayWeather.Kind.WIND]:
+		tomorrow.kind = weather
+		_check(garden.visitor_spots(tomorrow).is_empty(), "shelters wait for a fine day")
+	tomorrow.kind = DayWeather.Kind.SUN
+	tomorrow.high = 55.0
+	_check(garden.visitor_spots(tomorrow).is_empty(), "too cold to fly")
+	tomorrow.high = 68.0
+	var report := garden.pass_night(mild, tomorrow)
+	_equal(report["visitors"], ["bee_hotel"], "only a bee comes before bloom")
+	_check("calendula" in GardenWords.morning_notes(report, garden, tomorrow)[0], "Pip names the flower gift")
+	var packet := Species.find("calendula").packet_seeds
+	_equal(garden.market.seeds.get("calendula"), packet, "first visitor earns a packet")
+	garden.use(Garden.Tool.TROWEL, BED, "calendula")
+	_equal(garden.market.seeds.get("calendula"), packet - 1, "the gift can be sown before Pip sells it")
+	_check(not garden.visitor_spots(mild).has("butterfly_dish"), "a seed is not a blossom")
+	garden.plants[garden.plant_at(BED)]["growth"] = Species.find("calendula").days
+	var saved := Garden.from_dictionary(garden.to_dictionary())
+	_equal(saved.visitor_spots(mild), garden.visitor_spots(mild), "the same shelters appear on a guest")
+	report = saved.pass_night(mild, tomorrow)
+	_equal(report["visitors"], ["butterfly_dish"], "a blooming calendula attracts a butterfly")
+	_equal(saved.market.seeds.get("zinnia"), Species.find("zinnia").packet_seeds, "butterflies earn zinnia seeds")
+	_equal(saved.market.seeds.get("calendula"), packet - 1, "no repeat gift after loading")
+	_check(saved.pass_night(mild, tomorrow)["visitors"].is_empty(), "both first visits are recorded")
+	var older := saved.market.to_dictionary()
+	older.erase("visits")
+	_check(Market.from_dictionary(older).visits.is_empty(), "older saves start with a blank wildlife page")
+
+
+func _test_woodland_visitors() -> void:
+	var garden := Garden.new()
+	var at := Vector2i(8, 6)
+	for habitat in ["pond", "ladybug_logs", "birdhouse"]:
+		garden.build(habitat, at, at)
+		at.x += 1
+	var day := DayWeather.new()
+	day.high = 68.0
+	var report := garden.pass_night(day, day)
+	_equal(report["visitors"].size(), 3, "the pond, logs and birdhouse all welcome visitors")
+	for seed in ["dill", "pansy", "sunflower"]:
+		_equal(garden.market.seeds.get(seed), Species.find(seed).packet_seeds, "a first visit earns " + seed)
+	day.kind = DayWeather.Kind.RAIN
+	_equal(garden.visitor_spots(day).keys(), ["pond", "birdhouse"], "the frog likes rain")
+	day.high = 50.0
+	_equal(garden.visitor_spots(day).keys(), ["birdhouse"], "the robin stays in cooler weather")
+	day.kind = DayWeather.Kind.HAIL
+	_check(garden.visitor_spots(day).is_empty(), "everyone shelters in hail")
+	day.kind = DayWeather.Kind.SUN
+	day.high = 68.0
+	var logs := garden.visitor_spots(day)["ladybug_logs"]
+	garden.take_back(logs)
+	_check(not garden.visitor_spots(day).has("ladybug_logs"), "taking back the logs removes the stop")
+	_check(garden.market.visits.has("ladybug_logs"), "the journal remembers a departed guest")
+
+
+func _test_pollination() -> void:
+	var garden := _prepared_garden()
+	var at := Vector2i(8, 6)
+	var day := DayWeather.usual(MILD_DAY)
+	day.kind = DayWeather.Kind.SUN
+	day.high = 76
+	day.low = 58
+	var rain := DayWeather.usual(MILD_DAY + 1)
+	rain.kind = DayWeather.Kind.RAIN
+	var crop := Species.find("cucumber")
+	garden.use(Garden.Tool.TROWEL, BED, crop.id)
+	var id := garden.plant_at(BED)
+	garden.plants[id]["growth"] = crop.days - 1.5
+	_equal(garden.stage_of(id), Garden.Stage.FLOWERING, "the cucumber is flowering")
+	var bare := Garden.from_dictionary(garden.to_dictionary())
+	bare.pass_night(day, day)
+	_equal(bare.yield_of(id), crop.amount, "no bee hotel leaves the normal harvest intact")
+	garden.build("bee_hotel", at, at)
+	var covered := Garden.from_dictionary(garden.to_dictionary())
+	covered.build("hail_net", FIRST, FIRST)
+	covered.pass_night(day, day)
+	_equal(covered.yield_of(id), crop.amount, "a net keeps bees out")
+	var wet := Garden.from_dictionary(garden.to_dictionary())
+	wet.pass_night(rain, day)
+	_equal(wet.yield_of(id), crop.amount, "tomorrow's sun cannot pollinate in today's rain")
+	var report := garden.pass_night(day, rain)
+	_equal(report["pollinated"], {"cucumber": 1}, "bees visit before tomorrow's rain")
+	var saved := Garden.from_dictionary(garden.to_dictionary())
+	_equal(saved.yield_of(id), crop.amount + 1, "pollination survives a save")
+	_check(saved.pass_night(day, day)["pollinated"].is_empty(), "no second bonus on the same bloom")
+	saved.plants[id]["growth"] = crop.days
+	saved.use(crop.harvest_tool, BED, crop.id)
+	_equal(saved.market.count_of(crop.id), crop.amount + 1, "the bonus reaches the basket once")
+	_equal(saved.yield_of(id), crop.amount, "regrowth needs another visit")
+
+
+func _test_festivals() -> void:
+	var map := Place.here.map()
+	var stops := map.festival_stops
+	var garden := Garden.new()
+	var at := Vector2i(7, 7)
+	var weather := Weather.new(3)
+	for season in 4:
+		var day := 5 + season * 28
+		var prize: String = GardenCalendar.PRIZES[season]
+		garden.current_day = day - 1
+		_check(garden.visit_festival(stops[0], map).is_empty(), "no early collecting")
+		_check(garden.build(prize, at, at).is_empty(), "the plan is locked before the hunt")
+		garden.pass_night(weather.on(day - 1), weather.on(day))
+		_check(garden.visit_festival(Vector2.ZERO, map).is_empty(), "the lawn is outside the trail")
+		garden.visit_festival(stops[1], map)
+		garden.pass_night(weather.on(day), weather.on(day + 1))
+		garden = Garden.from_dictionary(garden.to_dictionary())
+		_equal(garden.festival_stops, 2, "a find survives the night and a save")
+		_check(garden.visit_festival(stops[1], map).is_empty(), "the same stop cannot count twice")
+		var guest := Garden.from_dictionary(garden.to_dictionary())
+		guest.apply_patch(garden.visit_festival(stops[0], map))
+		_equal(guest.festival_clues(), "market green", "friends share the same remaining clue")
+		guest.apply_patch(garden.visit_festival(stops[2], map))
+		_check(guest.market.has_plan(prize), "everyone learns the pattern")
+		_check(garden.visit_festival(stops[0], map).is_empty(), "a fourth visit earns nothing")
+		garden.pass_night(weather.on(day + 4), weather.on(day + 5))
+		_equal(garden.festival_stops, 0, "the trail closes after the ninth")
+		garden = Garden.from_dictionary(garden.to_dictionary())
+		_check(not garden.build(prize, at, at).is_empty(), "the decoration stays available")
+		var piece := garden.layout.piece_at(PieceKind.Layer.DECOR, at)
+		_equal(garden.refund_of(piece), 0, "the free prize cannot be sold back for coins")
+		garden.take_back(piece)
+	garden.current_day = 117
+	var before := garden.market.compost
+	for stop in stops:
+		garden.visit_festival(stop, map)
+	_equal(garden.market.compost, before + 3, "returning walkers get compost next year")
+
+
+func _test_mail() -> void:
+	var garden := Garden.new()
+	var weather := Weather.new(31)
+	var report := garden.pass_night(weather.on(1), weather.on(2))
+	var market := garden.market
+	_equal(report.mail, "Pip", "the first morning brings a welcome letter")
+	_equal(market.post.pending.get("calendula"), 3, "seeds wait in the mailbox")
+	var old := market.to_dictionary()
+	old.erase("post")
+	_check(Market.from_dictionary(old).post.letters.is_empty(), "older saves start without mail")
+	var rain := weather.on(3)
+	rain.kind = DayWeather.Kind.RAIN
+	garden.pass_night(weather.on(2), rain)
+	_equal(market.post.letters.front().id, "rain", "Wren writes about the morning rain")
+	for day in range(4, 32):
+		var before := market.post.letters.duplicate()
+		garden.pass_night(weather.on(day - 1), weather.on(day))
+		for previous: Dictionary in before:
+			_check(previous.id != market.post.letters.front().id, "no repeats from the last week")
+	_equal(market.post.letters.size(), 7, "just a week of letters in the album")
+	var saved := Market.from_dictionary(market.to_dictionary())
+	_equal(saved.post.letters, market.post.letters, "mail survives a save")
+	_equal(saved.post.pending, market.post.pending, "unclaimed gifts survive a save")
+	_check(not saved.collect_mail(saved.nights - 1), "a stale request cannot take today's mail")
+	_check(saved.collect_mail(saved.nights), "the garden collects the whole bundle")
+	_check(not saved.collect_mail(saved.nights), "two readers cannot collect twice")
+	_equal(saved.seeds.calendula, 3, "even gifts from archived letters are kept")
+	_equal(saved.compost, market.compost + market.post.pending.compost, "compost reaches the heap")
+	_equal(saved.coins, market.coins + market.post.pending.get("coins", 0), "coins reach the purse")
+	garden.apply_patch({"market": saved.to_dictionary()})
+	_check(garden.market.post.pending.is_empty(), "a guest sees the flag go down")
+	_equal(garden.market.post.letters.size(), 7, "the guest can still read the letters")
+	for place in Place.all():
+		var map := place.map()
+		_check(map.mailbox.distance_to(map.door) > MapData.MAIL_REACH, "mail leaves the door clear in " + place.title)
+
+
+func _test_saved_seeds() -> void:
+	var garden := _prepared_garden()
+	var packet := Species.SAVED + "radish"
+	var day := DayWeather.usual(MILD_DAY)
+	_check(garden.use(Garden.Tool.TROWEL, BED, packet).is_empty(), "no borrowing special seeds from a plain packet")
+	_check(garden.use(Garden.Tool.TROWEL, BED, "saved:carrot").is_empty(), "an unknown cultivar cannot be planted")
+	garden.market.variety_wait["radish"] = 7
+	garden.use(Garden.Tool.TROWEL, BED, "radish")
+	var id := garden.plant_at(BED)
+	var older := garden.to_dictionary()
+	older["plants"][id].erase("variety")
+	older["market"].erase("variety_wait")
+	var restored := Garden.from_dictionary(older)
+	_check(not restored.plants[id]["variety"] and restored.market.variety_wait.is_empty(), "older plant records load as ordinary")
+	garden.plants[id]["growth"] = Garden.JUST_PLANTED - 0.1
+	garden = Garden.from_dictionary(garden.to_dictionary())
+	var report := garden.pass_night(day, day)
+	_equal(report["varieties"], {"radish": 1}, "the eighth ordinary seedling guarantees a find")
+	_check("Plum Pearl" in GardenWords.morning_notes(report, garden, day)[0], "the morning note names the find")
+	_check(not garden.market.seeds.has(packet), "the packet waits for the first picking")
+	_check(garden.pass_night(day, day)["varieties"].is_empty(), "a variety is announced once")
+	garden.plants[id]["growth"] = Species.find("radish").days
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	var patch := garden.use(Garden.Tool.BASKET, BED)
+	guest.apply_patch(patch)
+	_equal(guest.market.seeds.get(packet), 2, "harvest shares two saved seeds with guests")
+	_equal(guest.market.count_of("radish"), 1, "the harvest is still available to sell")
+	garden.use(Garden.Tool.HOE, BED)
+	var ordinary: int = garden.market.seeds["radish"]
+	garden.use(Garden.Tool.TROWEL, BED, packet)
+	_check(garden.plants[garden.plant_at(BED)]["variety"], "saved seed grows true")
+	garden.use(Garden.Tool.SHOVEL, BED)
+	_equal(garden.market.seeds[packet], 2, "digging returns the seed to its own packet")
+	_equal(garden.market.seeds["radish"], ordinary, "the ordinary packet stays separate")
+	garden.trade("upgrade", "trowel", 1)
+	garden.trade("upgrade", "basket", 1)
+	garden.use(Garden.Tool.TROWEL, BED, packet)
+	_equal(garden.plants.size(), 2, "a wide trowel stops at the last special seed")
+	garden = Garden.from_dictionary(garden.to_dictionary())
+	_equal(garden.market.seeds.get(packet), 0, "the empty packet records the discovery")
+	for plant in garden.plants.values():
+		plant["growth"] = Species.find("radish").days
+	garden.use(Garden.Tool.BASKET, BED)
+	_equal(garden.market.seeds[packet], 4, "wide harvest saves two per special plant")
+	for parent: String in Species.VARIETIES:
+		var species := Species.find(parent)
+		var saved := Species.SAVED + parent
+		garden = _prepared_garden()
+		garden.market.seeds[saved] = 1
+		garden.use(Garden.Tool.TROWEL, BED, saved)
+		id = garden.plant_at(BED)
+		garden.plants[id]["growth"] = species.days
+		var look := PlantShapes.look_of(garden, id)
+		var special := PlantShapes.mesh_for(species, look, 1)
+		look["variety"] = false
+		_check(special != PlantShapes.mesh_for(species, look, 1), parent + " has its own cached mesh")
+		garden.use(species.harvest_tool, BED)
+		_equal(garden.market.seeds[saved], 2, parent + " keeps its variety")
+		if species.regrow_days > 0:
+			garden.plants[id]["growth"] = species.days
+			garden.use(species.harvest_tool, BED)
+			_equal(garden.market.seeds[saved], 2, "later pickings do not repeat the seed gift")
 
 
 func _test_favors() -> void:

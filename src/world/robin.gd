@@ -22,11 +22,11 @@ const WING := preload("res://assets/models/wildlife/robin_wing.glb")
 var perches: Array[Vector3] = PERCHES:
 	set(value):
 		perches = value
-		_perch = -1
+		_destination = Vector3.INF
 var _body := Node3D.new()
 var _head := Node3D.new()
 var _wings: Array[Node3D] = []
-var _perch := -1
+var _destination := Vector3.INF
 var _from := Vector3.ZERO
 var _flight := 1.0
 var _time := 0.0
@@ -52,26 +52,32 @@ static func is_about(day: int, hour: float, today: DayWeather) -> bool:
 	return is_cold_season and today.climate.has_frost() and hour > 6.5 and hour < 19.5 and today.kind != DayWeather.Kind.STORM
 
 
-func visit(day: int, hour: float, today: DayWeather, gnomes: Array[Vector3], delta: float) -> void:
-	visible = is_about(day, hour, today)
+func visit(day: int, hour: float, today: DayWeather, gnomes: Array[Vector3], delta: float, house := Vector3.INF) -> void:
+	var visiting := house.is_finite() and hour > 6.5 and hour < 19.5
+	visible = visiting or is_about(day, hour, today)
 	if not visible:
-		_perch = -1
+		_destination = Vector3.INF
 		return
 	_time += delta
-	var wanted := absi(hash(Vector2i(day, floori(hour * VISITS_PER_HOUR)))) % perches.size()
-	for i in perches.size():
-		if not _is_crowded(perches[wanted], gnomes):
-			break
-		wanted = (wanted + 1) % perches.size()
-	if _perch < 0:
-		position = perches[wanted]
-		_perch = wanted
+	var target := house
+	if not visiting or _is_crowded(house, gnomes):
+		var wanted := absi(hash(Vector2i(day, floori(hour * VISITS_PER_HOUR)))) % perches.size()
+		for i in perches.size():
+			if not _is_crowded(perches[wanted], gnomes):
+				break
+			wanted = (wanted + 1) % perches.size()
+		target = perches[wanted]
+	if not _destination.is_finite():
+		position = target
+		_destination = target
 		_flight = 1.0
-	elif wanted != _perch and _flight >= 1.0:
+	elif target != _destination and _flight >= 1.0:
 		_from = position
-		_perch = wanted
+		_destination = target
 		_flight = 0.0
 	_move(delta)
+	if _destination == house and _flight >= 1.0:
+		rotation.y = lerp_angle(rotation.y, PI - deg_to_rad(25.0), 1.0 - exp(-8.0 * delta))
 
 
 func _is_crowded(perch: Vector3, gnomes: Array[Vector3]) -> bool:
@@ -83,8 +89,8 @@ func _move(delta: float) -> void:
 	if is_flying:
 		_flight = minf(_flight + delta / FLIGHT_SECONDS, 1.0)
 		var share := smoothstep(0.0, 1.0, _flight)
-		position = _from.lerp(perches[_perch], share) + Vector3.UP * sin(PI * share) * 1.6
-		var toward := perches[_perch] - _from
+		position = _from.lerp(_destination, share) + Vector3.UP * sin(PI * share) * 1.6
+		var toward := _destination - _from
 		rotation.y = atan2(-toward.x, -toward.z)
 	var lift := sin(PI * _flight)
 	var beat := fmod(_time, 5.0)

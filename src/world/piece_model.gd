@@ -3,8 +3,19 @@ extends RefCounted
 ## The look of everything that can be built, except soil and the paths that the ground shader
 ## paints. Models are centered on their area, with their foot at the origin.
 
+const PRIZE_MODELS := {
+	"bloom_bunny": preload("res://assets/models/structures/bloom_bunny.glb"),
+	"sun_wheel": preload("res://assets/models/structures/sun_wheel.glb"),
+	"pie_pumpkin": preload("res://assets/models/structures/pie_pumpkin.glb"),
+	"snow_friend": preload("res://assets/models/structures/snow_friend.glb"),
+}
+const PANE := preload("res://assets/models/structures/glow_pane.glb")
+const POST := preload("res://assets/models/structures/picket_post.glb")
+const PICKETS := preload("res://assets/models/structures/picket_half.glb")
 const BOARD := 0.16
 const CEDAR := Color("a8714a")
+const BEE_HOTEL := preload("res://assets/models/structures/bee_hotel.glb")
+const BUTTERFLY_DISH := preload("res://assets/models/structures/butterfly_dish.glb")
 const TAP := preload("res://assets/models/structures/tap.glb")
 const HOSE := preload("res://assets/models/structures/hose.glb")
 const JOINT := preload("res://assets/models/structures/joint.glb")
@@ -104,6 +115,30 @@ static func _draw(kind: PieceKind, size: Vector2i, top: float, joins: Array[Vect
 			_part(root, FLOWER_NET)
 		"glasshouse":
 			_add_glasshouse(root, half, size, top)
+		"birdhouse":
+			_part(root, preload("res://assets/models/structures/birdhouse.glb"))
+		"ladybug_logs":
+			_part(root, preload("res://assets/models/structures/ladybug_logs.glb"))
+		"picket_fence":
+			_part(root, POST)
+			for side: Vector2i in (joins if not joins.is_empty() else [Vector2i.LEFT, Vector2i.RIGHT]):
+				# Keep the pickets on the same side of both halves of a rail.
+				var offset := Vector3(side.x, 0, side.y) * 0.44
+				_part(root, PICKETS, offset, Vector3(0, 0 if side.x else -90, 0))
+		"bloom_bunny", "sun_wheel", "pie_pumpkin", "snow_friend":
+			_part(root, PRIZE_MODELS[kind.id])
+		"bench":
+			_part(root, preload("res://assets/models/structures/bench.glb"))
+		"rose_arch":
+			_part(root, preload("res://assets/models/structures/rose_arch.glb"))
+		"flower_sign":
+			_part(root, preload("res://assets/models/structures/flower_sign.glb"))
+		"glow_post":
+			_part(root, preload("res://assets/models/structures/glow_post.glb"))
+		"bee_hotel":
+			_part(root, BEE_HOTEL)
+		"butterfly_dish":
+			_part(root, BUTTERFLY_DISH)
 		"tap":
 			_part(root, TAP)
 			_add_hose(root, joins)

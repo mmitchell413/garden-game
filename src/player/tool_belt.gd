@@ -5,6 +5,7 @@ extends Node3D
 
 signal picked_tool
 signal talked(neighbor: String)
+signal reached_mailbox
 signal reached_tunnel
 
 const REPEAT_SECONDS := 0.28
@@ -15,11 +16,13 @@ const HAND_REST := Vector3(0.27, -0.25, -0.5)
 
 var tool := Garden.Tool.SHOVEL
 var seed_index := 0
+var saved_packet := false
 ## From GardenView.look_at_soil: "slot" and "plant", or empty.
 var target := {}
 var offer := {}
 ## 0 to 1 while a hold action is under way.
 var hold_progress := 0.0
+var is_at_mailbox := false
 var is_at_door := false
 var is_at_tunnel := false
 ## The neighbor close enough to talk to, or "".
@@ -56,6 +59,10 @@ func setup(gnome: Gnome, beds: GardenView, coat: Color) -> void:
 	Session.day_started.connect(_on_day_started)
 
 
+func packet_id() -> String:
+	return (Species.SAVED if saved_packet else "") + seed_species().id
+
+
 func seed_species() -> Species:
 	return Species.all()[seed_index]
 
@@ -88,6 +95,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
 		if Session.is_in_bed(_gnome.peer_id):
 			Session.set_in_bed(false)
+		elif is_at_mailbox:
+			reached_mailbox.emit()
 		elif is_at_door:
 			Session.set_in_bed(true)
 		elif neighbor != "":
@@ -117,7 +126,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Puts a packet in hand with the trowel.
-func take_packet(species: Species) -> void:
+func take_packet(species: Species, saved := false) -> void:
+	saved_packet = saved
 	seed_index = Species.all().find(species)
 	choose(Garden.Tool.TROWEL)
 	picked_tool.emit()
@@ -125,10 +135,17 @@ func take_packet(species: Species) -> void:
 
 ## Skips the packets that are empty, unless they all are.
 func _next_packet() -> void:
-	for step in range(1, Species.all().size() + 1):
-		var index := (seed_index + step) % Species.all().size()
-		if Session.garden.market.seeds.get(Species.all()[index].id, 0) > 0:
+	var packets := Session.garden.market.seeds
+	var kinds := Species.all()
+	var start := seed_index * 2 + int(saved_packet)
+	for step in range(1, kinds.size() * 2 + 1):
+		var next := (start + step) % (kinds.size() * 2)
+		var index := next >> 1
+		var saved := next % 2 == 1
+		var packet := (Species.SAVED if saved else "") + kinds[index].id
+		if packets.get(packet, 0) > 0:
 			seed_index = index
+			saved_packet = saved
 			return
 
 
@@ -165,11 +182,13 @@ func _is_facing(point: Vector2) -> bool:
 func _look() -> void:
 	var is_playing := not is_reading and not is_building and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
 	var feet := Vector2(_gnome.position.x, _gnome.position.z)
+	var mailbox := Place.here.map().mailbox
+	is_at_mailbox = is_playing and feet.distance_to(mailbox) < MapData.MAIL_REACH and _is_facing(mailbox)
 	is_at_door = feet.distance_to(Place.here.map().door) < 1.9
 	neighbor = Place.here.map().neighbor_near(feet) if is_playing else ""
 	is_at_tunnel = is_playing and Place.here.map().is_at_tunnel(feet) and _is_facing(Place.here.map().tunnel)
 	target = _beds.look_at_soil(global_position, -global_basis.z) if is_playing else {}
-	offer = Session.garden.offer(tool, target["slot"], seed_species().id, Session.today()) if not target.is_empty() else {}
+	offer = Session.garden.offer(tool, target["slot"], packet_id(), Session.today()) if not target.is_empty() else {}
 	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):
 		offer["can"] = false
 		offer["hold"] = false
@@ -184,7 +203,7 @@ func _look() -> void:
 func _touched_slots() -> Rect2i:
 	if target.is_empty():
 		return Rect2i()
-	return Session.garden.touched_slots(tool, target["slot"], seed_species().id)
+	return Session.garden.touched_slots(tool, target["slot"], packet_id())
 
 
 func _spot() -> String:
@@ -235,7 +254,7 @@ func _use(spot: String) -> void:
 	_last_worked = spot
 	_wait = REPEAT_SECONDS
 	_swing_left = SWING_SECONDS
-	Session.use_tool(tool, target["slot"], seed_species().id)
+	Session.use_tool(tool, target["slot"], packet_id())
 
 
 func _move_hand(delta: float) -> void:
