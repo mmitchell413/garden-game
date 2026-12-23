@@ -240,25 +240,32 @@ def clipping():
 
 
 def meadow():
-    # Extra bend samples on the tallest pair. UV.y stays root-to-tip for wind,
-    # gnome footsteps, the build mask and frost.
-    m,uv = Relief(),[]
+    # Six intervals allow the short blades to roll over at their tips.
+    # UV2 identifies each ribbon even when the GLB importer reorders vertices.
+    m,uv,ribbons = Relief(),[],[]
     for i in range(4):
         a = i*tau/4+.32*sin(4*i)
         out,side = (cos(a),0,sin(a)),(-sin(a),0,cos(a))
-        h = (1,.77,.94,.69)[i]
-        reach = (.11,.186,.13,.17)[i]
-        stops = (0,.35,.7,1) if i%2==0 else (0,.51,1)
-        for j,t in enumerate(stops):
-            mid = add(mul(out,.024+(reach-.024)*t**2.1),mul(side,.052*sin(4*i)*t*t),mul(Y,h*t*(1.36-.36*t)))
+        h = (1,.71,.91,.61)[i]
+        reach = (.104,.184,.144,.154)[i]
+        curl = (.3,.76,.52,.82)[i]
+        for j in range(7):
+            t = j/6
+            arc = t + curl*t*(1-t)
+            mid = add(mul(out,.018+(reach-.018)*t**1.85),
+                      mul(side,.052*sin(4*i)*t*t),mul(Y,h*arc))
+            turn = (.28+.36*sin(i*4.1))*t
+            axis = add(mul(side,cos(turn)),mul(out,sin(turn)))
             row = []
-            for s in (-1,1):
-                row.append(m.point(add(mid,mul(side,(.029+.008*sin(i*4))*s)),paint("ffffff")))
-                uv.append(((1+s)/2,t))
+            for sign in (-1,1):
+                width = (.032+.006*sin(i*4))*sign
+                row.append(m.point(add(mid,mul(axis,width)),paint("ffffff")))
+                uv.append(((1+sign)/2,t))
+                ribbons.append((i/3,t))
             if j:
                 m.faces.extend([(last[0],last[1],row[1]),(row[1],row[0],last[0])])
             last = row
-    save("tuft",m,uv)
+    m.save("scenery/tuft",uv=uv,uv2=ribbons)
     daisy()
     clover()
 
@@ -269,11 +276,11 @@ def clover():
     for i in range(3):
         a = i*tau/3
         out,side = (cos(a),0,sin(a)),(-sin(a),0,cos(a))
-        for j,t in enumerate((0,.25,.48,.8,1)):
-            mid = add(mul(out,.128*max(0,(t-.25)/.75)),mul(Y,(.56+.055*i)*min(1,t*4)+.15*sin(pi*max(0,t-.25))))
+        for j,t in enumerate((0,.25,.38,.52,.67,.81,.93,1)):
+            mid = add(mul(out,.128*max(0,(t-.25)/.75)),mul(Y,(.51+.055*i)*min(1,t*4)+.19*sin(4.2*max(0,t-.25))))
             row = []
             for side_sign in (-1,1):
-                row.append(m.point(add(mid,mul(side,.066*side_sign)),paint("ffffff")))
+                row.append(m.point(add(mid,mul(side,.066*side_sign),mul(Y,.047*t*side_sign*sin(3*t+i))),paint("ffffff")))
                 uv.append((2+(1+side_sign)/2,t))
             if j:
                 m.faces.extend([(last[0],last[1],row[1]),(row[1],row[0],last[0])])

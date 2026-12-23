@@ -69,7 +69,7 @@ func _match_place() -> void:
 		_land.add_child(piece)
 	var field := ImageTexture.create_from_image(_map.field)
 	ground.build(_map, field)
-	_meadow.build(_map)
+	_meadow.build(_map, ground.ground_material)
 	foliage.build(_map)
 	_scenery.build(_map)
 	_backdrop.build(_map, field, ground.ground_material)

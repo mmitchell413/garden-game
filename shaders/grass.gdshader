@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, world_vertex_coords;
+render_mode cull_disabled, world_vertex_coords, alpha_to_coverage;
 // Tufts of blades that sway and lean away from passing gnomes. UV.y runs root to tip.
 #include "meadow.gdshaderinc"
 #include "toon_light.gdshaderinc"
@@ -23,7 +23,11 @@ void vertex() {
 	float height = VERTEX.y - MODEL_MATRIX[3].y;
 
 	float lawn = INSTANCE_CUSTOM.r;
-	brush_phase = INSTANCE_CUSTOM.g;
+	brush_phase = fract(INSTANCE_CUSTOM.g + UV2.x * 1.145);
+	// Alternate young upright leaves and longer arching blades within a tuft.
+	float curl = brush_phase - 0.5;
+	VERTEX.xz += (VERTEX.xz - root) * curl * 0.58 * bend;
+	VERTEX.y -= height * curl * 0.36 * bend;
 	// Short lawn blades stand more upright. Wind and footsteps act afterwards.
 	VERTEX.xz = mix(VERTEX.xz, root, 0.12 * lawn * UV.y);
 	vec2 lean = vec2(0.8, 0.55) * wind_at(root, TIME) * sway;
@@ -56,12 +60,13 @@ void vertex() {
 
 	vec3 base = meadow_color(root, lawn);
 	// Cool root shadows give way to yellow-green sunlit tips.
-	vec3 root_wash = base * vec3(0.63, 0.71, 0.74);
+	vec3 root_wash = base * vec3(0.55, 0.65, 0.69);
 	vec3 tip_wash = base * vec3(1.03, 1.045, 0.94) + vec3(0.049, 0.038, 0.008);
 	blade_color = mix(root_wash, tip_wash, smoothstep(0.0, 1.0, UV.y));
-	blade_color *= 0.74 + INSTANCE_CUSTOM.g * 0.28 + 0.18 * tuft;
+	blade_color *= 0.71 + brush_phase * 0.25 + 0.24 * tuft;
+	blade_color *= mix(vec3(0.86, 0.98, 1.12), vec3(1.08, 1.0, 0.86), brush_phase);
 	// Meet the same ground wash at the foot of the blade.
-	blade_color = mix(base * 0.86, blade_color, smoothstep(0.0, 0.38, UV.y));
+	blade_color = mix(base * 0.8, blade_color, smoothstep(0.0, 0.42, UV.y));
 	if (UV.x > 1.5) {
 		blade_color *= vec3(0.62, 0.87, 0.95);
 	}
@@ -75,9 +80,9 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	// Vary the curve of each brush stroke without moving its root.
 	float rise = UV.y;
-	float across = 2.0 * UV.x - 1.0 + (0.06 + 0.52 * brush_phase) * rise * (1.0 - rise);
-	float width = 0.77 + 0.19 * brush_phase - 0.19 * rise;
-	float edge = width * width * (1.0 - rise * rise) - across * across;
+	float across = 2.0 * UV.x - 1.0 + (brush_phase - 0.5) * 1.03 * rise * (1.0 - rise);
+	float width = 0.49 + 0.16 * brush_phase + 0.22 * sin(3.14 * rise) + 0.07 * rise;
+	float edge = width * width * (1.0 - rise * rise * rise) - across * across;
 	bool clover = UV.x > 1.5;
 	if (clover) {
 		across = 2.0 * UV.x - 5.0;
@@ -86,9 +91,12 @@ void fragment() {
 		edge = max(0.004 - step(0.4, rise) - across * across, 0.89 - y*y - across*across * (1.12 - 0.47*y));
 	}
 	float detail = smoothstep(0.0, 0.36, rise) * (1.0 - smoothstep(0.055, 0.31, length(fwidth(UV))));
-	if (edge < 0.0) {
-		discard;
-	}
+	// Limit coverage feathering to the silhouette so thin blades stay opaque.
+	float feather = clamp(fwidth(edge), 0.016, 0.36);
+	ALPHA = smoothstep(-feather, feather, edge);
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ALPHA_ANTIALIASING_EDGE = 0.4;
+	ALPHA_TEXTURE_COORDINATE = UV * 128.0;
 	float vein = 1.0 - smoothstep(0.0, 0.18, abs(across + 0.04));
 	if (clover) {
 		vein += 2.1 * (1.0 - smoothstep(0.018, 0.09, abs(rise - 0.52 - 0.24 * abs(across))));
@@ -98,8 +106,8 @@ void fragment() {
 	if (detail > 0.0) {
 		streak = detail * (value_noise(vec2(across * 3.4 + brush_phase * 6.0, rise * 2.4)) - 0.5);
 	}
-	vec3 painted = blade_color * (0.982 + 0.053 * across + 0.078 * streak);
-	ALBEDO = mix(painted, blade_color * vec3(1.24, 1.16, 0.97), detail * (0.29 * vein + 0.34 * rim));
+	vec3 painted = blade_color * (0.965 + 0.088 * across + 0.14 * streak);
+	ALBEDO = mix(painted, blade_color * vec3(1.24, 1.16, 0.97), detail * (0.48 * vein + 0.47 * rim));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

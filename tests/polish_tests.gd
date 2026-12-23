@@ -345,6 +345,12 @@ func _test_meadow() -> void:
 	var blade_uv: PackedVector2Array = tuft[Mesh.ARRAY_TEX_UV]
 	var vertices: PackedVector3Array = tuft[Mesh.ARRAY_VERTEX]
 	_equal(blade_uv.size(), vertices.size(), "each grass vertex has bend coordinates")
+	var sections := {}
+	var ribbons: PackedVector2Array = tuft[Mesh.ARRAY_TEX_UV2]
+	for i in blade_uv.size():
+		var row := roundi(ribbons[i].x * 3) * 7 + roundi(blade_uv[i].y * 6)
+		sections[row * 2 + roundi(blade_uv[i].x)] = true
+	_equal(sections.size(), 56, "four grass blades have both edges at every bend")
 	var anchored := true
 	for i in blade_uv.size():
 		if is_zero_approx(vertices[i].y) != is_zero_approx(blade_uv[i].y):

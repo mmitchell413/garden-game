@@ -5,6 +5,8 @@ uniform sampler2D contacts : filter_linear_mipmap, repeat_disable;
 
 // Distances in units: R to a path, G to the garden lawn (negative inside), B to the pond.
 uniform sampler2D field : filter_linear, repeat_disable;
+uniform sampler2D grass_roots : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform float root_strength = 0.0;
 uniform float ground_size = 128.0;
 // Sand lies just above the sea, and bare rock on steep mountain slopes.
 uniform float sea_level = -1000.0;
@@ -105,6 +107,10 @@ void fragment() {
 	float moss = smoothstep(0.55, 0.83, wash * 0.61 + brush * 0.39);
 	color = mix(color, color * vec3(0.68, 0.83, 1.04), moss);
 	color += vec3(0.042, 0.027, 0.004) * smoothstep(0.61, 0.86, brush);
+
+	float roots = texture(grass_roots, at / ground_size + 0.5, 0.6).r;
+	float shade = smoothstep(0.0, 0.92, roots) * root_strength;
+	color *= 1.0 - vec3(0.29, 0.19, 0.08) * shade;
 
 	float crags = smoothstep(0.10, 0.17, steepness + ragged * 0.09) * rockiness;
 	color = mix(color, ROCK * (0.86 + 0.26 * value_noise(at * 0.7)), crags);

@@ -16,17 +16,24 @@ const FLOWER_COLORS: Array[Color] = [
 	Palette.CREAM, Palette.BUTTER, Color("dd8a9a"), Color("9a86c4"), Palette.CREAM,
 ]
 
+const ROOT_SIZE := MapData.SIZE * 8
+
 var _grass_material := ShaderMaterial.new()
+var _ground: ShaderMaterial
+var _roots: Image
 var _map: MapData
 var _patches: Array[MultiMeshInstance3D] = []
 
 
-func build(map: MapData) -> void:
+func build(map: MapData, ground: ShaderMaterial = null) -> void:
+	_ground = ground
+	if _ground:
+		_roots = Image.create_empty(ROOT_SIZE, ROOT_SIZE, false, Image.FORMAT_R8)
 	_map = map
 	_grass_material.shader = GRASS_SHADER
 	_grass_material.set_shader_parameter("fade_distance", DRAW_DISTANCE)
 	var clover := GardenKit.mesh(CLOVER)
-	var tuft := GardenKit.mesh(TUFT)
+	var tuft := _tuft_mesh()
 	var flower := GardenKit.mesh(DAISY)
 	var flower_material := ShaderMaterial.new()
 	flower_material.shader = FLOWER_SHADER
@@ -39,11 +46,40 @@ func build(map: MapData) -> void:
 			var corner := Vector2(ix, iz) * PATCH - Vector2.ONE * _map.edge
 			_add_grass(map, corner, tuft, clover, rng)
 			_add_flowers(map, corner, flower, flower_material, rng)
+	if _ground:
+		_roots.generate_mipmaps()
+		_ground.set_shader_parameter("grass_roots", ImageTexture.create_from_image(_roots))
+		_roots = null
 	set_density(Settings.grass_density)
+
+
+## Reuse the same roots, tips and bend coordinates with fewer cross sections
+## when the extra curvature is smaller than a pixel.
+static func _tuft_mesh() -> ArrayMesh:
+	var arrays := GardenKit.mesh(TUFT).surface_get_arrays(0)
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var ribbons: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var grid := PackedInt32Array()
+	grid.resize(4 * 7 * 2)
+	for i in uv.size():
+		var row := roundi(ribbons[i].x * 3) * 7 + roundi(uv[i].y * 6)
+		grid[row * 2 + roundi(uv[i].x)] = i
+	var coarse := PackedInt32Array()
+	for blade in 4:
+		var first := blade * 14
+		for j in [0, 6]:
+			var a: int = first + j
+			for offset in [0, 1, 7, 7, 6, 0]:
+				coarse.append(grid[a + offset])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {0.009: coarse})
+	return mesh
 
 
 ## Shows a share of the tufts, from 0 to 1.
 func set_density(density: float) -> void:
+	if _ground:
+		_ground.set_shader_parameter("root_strength", density)
 	for patch in _patches:
 		patch.multimesh.visible_instance_count = roundi(patch.multimesh.instance_count * density)
 
@@ -75,6 +111,11 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: Ra
 		var height := rng.randf_range(0.10, 0.17) if is_lawn else rng.randf_range(0.26, 0.55) * float(_map.land.get("meadow_height", 1.0))
 		# Grass thins out and shortens beside paths, water and the cottage.
 		height *= clampf((_map.path_distance(point) - 0.8) * 0.55, 0.3, 1.0)
+		# One texel per tuft. Filtering blends nearby roots into a shared pool of shade.
+		if _roots:
+			var pixel := Vector2i((point / MapData.SIZE + Vector2.ONE * 0.5) * ROOT_SIZE)
+			if pixel.x >= 0 and pixel.y >= 0 and pixel.x < ROOT_SIZE and pixel.y < ROOT_SIZE:
+				_roots.set_pixelv(pixel, Color.WHITE)
 		var spread := rng.randf_range(0.8, 1.25)
 		var angle := rng.randf() * TAU
 		var phase := rng.randf()
