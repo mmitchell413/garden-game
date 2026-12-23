@@ -59,9 +59,12 @@ void vertex() {
 	vec3 root_wash = base * vec3(0.63, 0.71, 0.74);
 	vec3 tip_wash = base * vec3(1.03, 1.045, 0.94) + vec3(0.049, 0.038, 0.008);
 	blade_color = mix(root_wash, tip_wash, smoothstep(0.0, 1.0, UV.y));
-	blade_color *= 0.87 + INSTANCE_CUSTOM.g * 0.22 + 0.065 * tuft;
+	blade_color *= 0.74 + INSTANCE_CUSTOM.g * 0.28 + 0.18 * tuft;
 	// Meet the same ground wash at the foot of the blade.
 	blade_color = mix(base * 0.86, blade_color, smoothstep(0.0, 0.38, UV.y));
+	if (UV.x > 1.5) {
+		blade_color *= vec3(0.62, 0.87, 0.95);
+	}
 	blade_color *= 1.0 - wet_ground * 0.12;
 	blade_color = mix(blade_color, FROST, frost_cover * UV.y * 0.65);
 	blade_color = mix(blade_color, SNOW, snow_on(1.0, INSTANCE_CUSTOM.g * 0.5) * (0.45 + 0.55 * UV.y));
@@ -73,13 +76,23 @@ void fragment() {
 	// Vary the curve of each brush stroke without moving its root.
 	float rise = UV.y;
 	float across = 2.0 * UV.x - 1.0 + (0.06 + 0.52 * brush_phase) * rise * (1.0 - rise);
-	float width = 0.89 - 0.31 * rise * rise;
+	float width = 0.77 + 0.19 * brush_phase - 0.19 * rise;
 	float edge = width * width * (1.0 - rise * rise) - across * across;
+	bool clover = UV.x > 1.5;
+	if (clover) {
+		across = 2.0 * UV.x - 5.0;
+		float y = (rise - 0.62) / 0.38;
+		y += 0.18 * exp(-32.0 * across * across) * max(y, 0.0);
+		edge = max(0.004 - step(0.4, rise) - across * across, 0.89 - y*y - across*across * (1.12 - 0.47*y));
+	}
 	float detail = smoothstep(0.0, 0.36, rise) * (1.0 - smoothstep(0.055, 0.31, length(fwidth(UV))));
 	if (edge < 0.0) {
 		discard;
 	}
 	float vein = 1.0 - smoothstep(0.0, 0.18, abs(across + 0.04));
+	if (clover) {
+		vein += 2.1 * (1.0 - smoothstep(0.018, 0.09, abs(rise - 0.52 - 0.24 * abs(across))));
+	}
 	float rim = 1.0 - smoothstep(0.0, 0.14, edge);
 	float streak = 0.0;
 	if (detail > 0.0) {

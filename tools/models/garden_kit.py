@@ -287,17 +287,22 @@ def beds():
     for post in [False, True]:
         m = Model()
         rows = [(-.5,.9),(-.46,1),(.38,1),(.46,.97),(.5,.76)] if post else [
-            (-.5,.9),(-.49,1),(-.25,.97),(.04,1),(.34,.97),(.49,1),(.5,.92)]
+            (-.5,.9),(-.49,1),(-.34,.99),(-.23,.974),(-.11,.976),(.04,1),(.21,.99),(.34,.97),(.49,1),(.5,.92)]
         for j,(u,scale) in enumerate(rows):
             ring = []
-            for a,b,shade in [(.5,.36,.98),(.38,.5,1.09),(.25,.5,1.05),(-.24,.5,1),(-.36,.5,1),(-.5,.38,.85),
-                              (-.5,-.38,.78),(-.36,-.5,.94),(-.23,-.5,.99),(.23,-.5,1.04),(.38,-.5,1.06),(.5,-.36,1)]:
+            corners = [(.5,.36,.98),(.38,.5,1.09),(.25,.5,1.05),(-.24,.5,1),(-.36,.5,1),(-.5,.38,.85),
+                              (-.5,-.38,.78),(-.36,-.5,.94),(-.23,-.5,.99),(.23,-.5,1.04),(.38,-.5,1.06),(.5,-.36,1)]
+            ring_points = []
+            for start,end in zip(corners,corners[1:]+corners[:1]):
+                for t in (.18,.82):
+                    ring_points.append(tuple(x*(1-t)+y*t for x,y in zip(start,end)))
+            for a,b,shade in ring_points:
                 a,b = a*scale,b*scale
                 if post:
                     p = (a+.025*u,u+.026*a,-b+.04*u)
                 else:
-                    p = (u,a+.035*sin(6*u+.4)+.02*b,b+.084*cos(4.7*u))
-                ring.append(m.point(p, paint("ece0c9",shade*(.967+.032*cos(7*u)))))
+                    p = (u,a+.03*sin(6*u+.4)+.011*sin(14*u)+.02*b,b+.084*cos(4.7*u))
+                ring.append(m.point(p, paint("ece0c9",shade*(.94+.034*cos(7*u)+.19*(u if post else a)))))
             if j:
                 m.strip(last,ring)
             else:
@@ -307,8 +312,8 @@ def beds():
         if post:
             for y in [-.21,.17]:
                 for axis in [X,Z]:
-                    m.profile((0,y,0),[(.43,.09,.59),(.515,.091,.72),(.545,.071,1)],
-                              "aa774a", 8, axis, ref=Y)
+                    m.profile((0,y,0),[(.42,.108,.48),(.506,.105,.55),(.512,.087,.76),(.54,.084,1.19),(.55,.067,.99)],
+                              "95603c", 12, axis, ref=Y)
         m.save("oak_post" if post else "oak_board")
 
 

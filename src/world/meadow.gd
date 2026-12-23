@@ -2,6 +2,7 @@ class_name Meadow
 extends Node3D
 ## Grass and wildflowers, drawn in square patches so distant or hidden ones cost nothing.
 
+const CLOVER := preload("res://assets/models/scenery/clover.glb")
 const TUFT := preload("res://assets/models/scenery/tuft.glb")
 const DAISY := preload("res://assets/models/scenery/daisy.glb")
 const GRASS_SHADER := preload("res://shaders/grass.gdshader")
@@ -24,6 +25,7 @@ func build(map: MapData) -> void:
 	_map = map
 	_grass_material.shader = GRASS_SHADER
 	_grass_material.set_shader_parameter("fade_distance", DRAW_DISTANCE)
+	var clover := GardenKit.mesh(CLOVER)
 	var tuft := GardenKit.mesh(TUFT)
 	var flower := GardenKit.mesh(DAISY)
 	var flower_material := ShaderMaterial.new()
@@ -35,7 +37,7 @@ func build(map: MapData) -> void:
 	for iz in steps:
 		for ix in steps:
 			var corner := Vector2(ix, iz) * PATCH - Vector2.ONE * _map.edge
-			_add_grass(map, corner, tuft, rng)
+			_add_grass(map, corner, tuft, clover, rng)
 			_add_flowers(map, corner, flower, flower_material, rng)
 	set_density(Settings.grass_density)
 
@@ -56,7 +58,9 @@ func set_built(built: Texture2D) -> void:
 	_grass_material.set_shader_parameter("built", built)
 
 
-func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, rng: RandomNumberGenerator) -> void:
+func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: RandomNumberGenerator) -> void:
+	var leaves: Array[Transform3D] = []
+	var tints: Array[Color] = []
 	var transforms: Array[Transform3D] = []
 	var extras: Array[Color] = []
 	for i in roundi(PATCH * PATCH * LAWN_TUFTS):
@@ -72,10 +76,20 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, rng: RandomNumberGene
 		# Grass thins out and shortens beside paths, water and the cottage.
 		height *= clampf((_map.path_distance(point) - 0.8) * 0.55, 0.3, 1.0)
 		var spread := rng.randf_range(0.8, 1.25)
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(spread, height, spread))
+		var angle := rng.randf() * TAU
+		var phase := rng.randf()
+		if is_lawn and roll < 0.09 + 0.075 * sin(point.x * 3.0 + sin(point.y * 4.0)):
+			var size := Vector3(spread, height, spread)
+			leaves.append(Transform3D(Basis(Vector3.UP, angle).scaled(size), map.on_ground(point) - Vector3.UP * 0.02))
+			tints.append(Color(1.0, phase, 0.0))
+			continue
+		var basis := Basis(Vector3.UP, angle).scaled(Vector3(spread, height, spread))
 		transforms.append(Transform3D(basis, map.on_ground(point) - Vector3(0.0, 0.02, 0.0)))
-		extras.append(Color(1.0 if is_lawn else 0.0, rng.randf(), 0.0))
+		extras.append(Color(1.0 if is_lawn else 0.0, phase, 0.0))
 	var patch := _add_patch(mesh, transforms, extras, _grass_material)
+	if patch:
+		_patches.append(patch)
+	patch = _add_patch(clover, leaves, tints, _grass_material)
 	if patch:
 		_patches.append(patch)
 

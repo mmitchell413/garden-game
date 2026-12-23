@@ -14,8 +14,8 @@ const MOMENTS: Array[Array] = [
 	[4.8, "25305f", "5a5184", "a3b0e6", 0.34, "766c9c", 0.46],
 	[6.0, "8fb4d2", "f9c6a0", "ffbe8c", 0.50, "a48fb2", 0.52],
 	[7.5, "86bbd9", "f8dfbe", "ffdcae", 0.72, "a897b8", 0.52],
-	[10.0, "729dd8", "f3e2d3", "ffe4bd", 0.67, "a29dbc", 0.55],
-	[14.0, "709cd9", "eee2dc", "ffe7bf", 0.71, "a39dbc", 0.55],
+	[10.0, "518edb", "f4e0d0", "ffe4c2", 0.73, "ac99bb", 0.49],
+	[14.0, "548fda", "ece1dd", "ffe7c5", 0.76, "a599bd", 0.5],
 	[17.5, "82b0cf", "f6dfb6", "ffd798", 0.80, "a893b6", 0.52],
 	[19.3, "7279a8", "fbb27c", "ffa768", 0.62, "9a80a8", 0.48],
 	[20.5, "414a80", "cf7f84", "f09a84", 0.20, "7d6c9f", 0.46],
@@ -36,6 +36,8 @@ var _sky_material := ShaderMaterial.new()
 ## Shadows are half of all that is drawn, so they do the most for a slow computer.
 func _match_detail() -> void:
 	var is_light := Settings.light_detail
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		RenderingServer.SHADOW_QUALITY_SOFT_LOW if is_light else RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
 	_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if is_light else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_light.directional_shadow_max_distance = LIGHT_SHADOW_REACH if is_light else SHADOW_REACH
 	if DisplayServer.get_name() != "headless":
@@ -47,7 +49,9 @@ func _match_detail() -> void:
 
 func _ready() -> void:
 	_light.shadow_enabled = true
-	_light.shadow_blur = 2.0
+	_light.shadow_blur = 1.85
+	_light.shadow_bias = 0.08
+	_light.shadow_normal_bias = 1.0
 	_light.shadow_opacity = 0.85
 	_light.directional_shadow_split_1 = 0.22
 	_light.directional_shadow_blend_splits = true
@@ -86,7 +90,7 @@ static func darkness(hour: float) -> float:
 static func sun_direction(hour: float) -> Vector3:
 	var angle := (hour - SUNRISE) / (SUNSET - SUNRISE) * PI
 	# Leaning the arc keeps the noon sun off the zenith, so shadows never vanish.
-	return Vector3(cos(angle), sin(angle), 0.0).rotated(Vector3.RIGHT, 0.55)
+	return Vector3(cos(angle), sin(angle), 0.0).rotated(Vector3.RIGHT, 0.71)
 
 
 static func moon_direction(hour: float) -> Vector3:

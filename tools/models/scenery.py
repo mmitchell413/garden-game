@@ -238,19 +238,38 @@ def meadow():
         a = i*tau/4+.32*sin(4*i)
         out,side = (cos(a),0,sin(a)),(-sin(a),0,cos(a))
         h = (1,.77,.94,.69)[i]
-        reach = (.125,.195,.148,.192)[i]
+        reach = (.11,.186,.13,.17)[i]
         stops = (0,.35,.7,1) if i%2==0 else (0,.51,1)
         for j,t in enumerate(stops):
-            mid = add(mul(out,.031+(reach-.031)*t**1.72),mul(side,.052*sin(4*i)*t*t),mul(Y,t*h))
+            mid = add(mul(out,.024+(reach-.024)*t**2.1),mul(side,.052*sin(4*i)*t*t),mul(Y,h*t*(1.36-.36*t)))
             row = []
             for s in (-1,1):
-                row.append(m.point(add(mid,mul(side,(.036+.004*sin(i*4))*s)),paint("ffffff")))
+                row.append(m.point(add(mid,mul(side,(.029+.008*sin(i*4))*s)),paint("ffffff")))
                 uv.append(((1+s)/2,t))
             if j:
                 m.faces.extend([(last[0],last[1],row[1]),(row[1],row[0],last[0])])
             last = row
     save("tuft",m,uv)
     daisy()
+    clover()
+
+
+def clover():
+    # UV.x in [2,3] reserves a round, notched silhouette in the grass shader.
+    m,uv = Relief(),[]
+    for i in range(3):
+        a = i*tau/3
+        out,side = (cos(a),0,sin(a)),(-sin(a),0,cos(a))
+        for j,t in enumerate((0,.25,.48,.8,1)):
+            mid = add(mul(out,.128*max(0,(t-.25)/.75)),mul(Y,(.56+.055*i)*min(1,t*4)+.15*sin(pi*max(0,t-.25))))
+            row = []
+            for side_sign in (-1,1):
+                row.append(m.point(add(mid,mul(side,.066*side_sign)),paint("ffffff")))
+                uv.append((2+(1+side_sign)/2,t))
+            if j:
+                m.faces.extend([(last[0],last[1],row[1]),(row[1],row[0],last[0])])
+            last = row
+    save("clover",m,uv)
 
 
 def daisy():

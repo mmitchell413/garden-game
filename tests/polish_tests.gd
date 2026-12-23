@@ -350,6 +350,13 @@ func _test_meadow() -> void:
 		if is_zero_approx(vertices[i].y) != is_zero_approx(blade_uv[i].y):
 			anchored = false
 	_check(anchored, "only grass roots stay fixed during gusts")
+	var clover := GardenKit.mesh(Meadow.CLOVER).surface_get_arrays(0)
+	var leaflet_uv: PackedVector2Array = clover[Mesh.ARRAY_TEX_UV]
+	var leaflet_vertices: PackedVector3Array = clover[Mesh.ARRAY_VERTEX]
+	_equal(leaflet_uv.size(), leaflet_vertices.size(), "each clover vertex has bend coordinates")
+	for i in leaflet_uv.size():
+		_check(leaflet_uv[i].x > 1.5 and (leaflet_vertices[i].y < 0.001) == (leaflet_uv[i].y < 0.001),
+			"clover uses the rounded leaf mask and bends above the root")
 	var daisy := GardenKit.mesh(Meadow.DAISY).surface_get_arrays(0)
 	var flower_uv: PackedVector2Array = daisy[Mesh.ARRAY_TEX_UV]
 	_equal(flower_uv.size(), daisy[Mesh.ARRAY_VERTEX].size(), "each flower vertex has brush coordinates")
