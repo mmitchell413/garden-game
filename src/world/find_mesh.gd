@@ -1,0 +1,129 @@
+class_name FindMesh
+extends PlantMesh
+## Extends the plant builder with curved limbs, shells and uneven ground, so that a small find can
+## be one smooth mesh that carries its own colors.
+
+
+## A sheet of points, "rows" along and "columns" around or across. "point" takes a row share and
+## a column share and gives a position, and "shade" gives its color.
+func surface(rows: int, columns: int, point: Callable, shade: Callable, wraps := true) -> void:
+	var spots: Array[PackedVector3Array] = []
+	for i in rows + 1:
+		var row := PackedVector3Array()
+		for j in columns + 1:
+			row.append(point.call(float(i) / rows, float(j) / columns))
+		spots.append(row)
+	var first := _vertices.size()
+	for i in rows + 1:
+		for j in columns + 1:
+			var ahead := spots[mini(i + 1, rows)][j] - spots[maxi(i - 1, 0)][j]
+			var before := posmod(j - 1, columns) if wraps else maxi(j - 1, 0)
+			var after := (j + 1) % columns if wraps else mini(j + 1, columns)
+			if wraps and j == columns:
+				after = 1
+			var across := spots[i][after] - spots[i][before]
+			if across.length() < 0.0005:
+				# A pole has no width of its own, so it borrows from the row beside it.
+				var beside := 1 if i == 0 else i - 1
+				across = spots[beside][after] - spots[beside][before]
+			var normal := across.cross(ahead)
+			_vertices.append(spots[i][j])
+			_normals.append(normal.normalized() if normal.length_squared() > 0.0 else Vector3.UP)
+			_colors.append(Color(shade.call(float(i) / rows, float(j) / columns), RIGID))
+			_uvs.append(Vector2.ZERO)
+	_stitch(first, rows, columns, columns + 1)
+
+
+## A limb that bends smoothly through its points and tapers through its thicknesses, with closed
+## ends. "flat" squashes it along "up", as for a strap or a horn.
+func limb(points: Array, thick: Array, color: Color, tip := color, flat := 1.0, up := Vector3.UP, sides := 9, steps := 0) -> void:
+	var rows := steps if steps > 0 else (points.size() - 1) * 4 + 2
+	var spots := PackedVector3Array()
+	var widths := PackedFloat32Array()
+	for i in rows + 1:
+		# The outermost rows sit close to the ends, which rounds them.
+		var share := clampf((i - 1.0) / (rows - 2.0), 0.0, 1.0)
+		spots.append(_bend(points, share))
+		var at := share * (thick.size() - 1)
+		var k := mini(int(at), thick.size() - 2)
+		widths.append(0.0 if i == 0 or i == rows else lerpf(thick[k], thick[k + 1], at - k))
+	spots[0] += spots[1].direction_to(spots[2]) * -widths[1] * 0.35
+	spots[rows] += spots[rows - 2].direction_to(spots[rows - 1]) * widths[rows - 1] * 0.35
+	var point := func(along: float, around: float) -> Vector3:
+		var i := roundi(along * rows)
+		var ahead := (spots[mini(i + 1, rows)] - spots[maxi(i - 1, 0)]).normalized()
+		var side := ahead.cross(up)
+		side = side.normalized() if side.length() > 0.05 else ahead.cross(Vector3(0.93, 0.1, 0.31)).normalized()
+		var over := ahead.cross(side)
+		return spots[i] + (side * cos(TAU * around) + over * sin(TAU * around) * flat) * widths[i]
+	surface(rows, sides, point, func(along: float, _around: float) -> Color: return color.lerp(tip, along))
+
+
+static func _bend(points: Array, share: float) -> Vector3:
+	var at := share * (points.size() - 1)
+	var k := mini(int(at), points.size() - 2)
+	var a: Vector3 = points[k]
+	var b: Vector3 = points[k + 1]
+	var before: Vector3 = points[k - 1] if k > 0 else a * 2.0 - b
+	var after: Vector3 = points[k + 2] if k + 2 < points.size() else b * 2.0 - a
+	return a.cubic_interpolate(b, before, after, at - k)
+
+
+## A straight, pointed spine.
+func spine(foot: Vector3, along: Vector3, thick: float, long: float, color: Color) -> void:
+	var side := along.cross(Vector3(0.93, 0.1, 0.31)).normalized()
+	var over := along.cross(side)
+	surface(1, 4, func(share: float, around: float) -> Vector3:
+		return foot + along * long * share + (side * cos(TAU * around) + over * sin(TAU * around)) * thick * lerpf(1.0, 0.18, share),
+		func(share: float, _around: float) -> Color: return color.darkened(0.2).lerp(color.lightened(0.12), share))
+
+
+## A soft, uneven lump. "rough" is how far its surface wanders, as a share of its size.
+func lump(at: Vector3, size: Vector3, color: Color, tip := color, rough := 0.08, turn := Basis.IDENTITY, detail := 10) -> void:
+	var seeded := at.x * 31.0 + at.z * 17.0 + size.x * 9.0
+	surface(detail, detail + 6, func(down: float, around: float) -> Vector3:
+		var out := Vector3(sin(PI * down) * cos(TAU * around), cos(PI * down), sin(PI * down) * sin(TAU * around))
+		return at + turn * (out * size * (1.0 + rough * _wander(out, seeded))),
+		func(down: float, _around: float) -> Color: return tip.lerp(color, smoothstep(0.0, 0.6, down)))
+
+
+## Slow, smooth wandering between -1 and 1 over the surface of a ball.
+static func _wander(out: Vector3, seeded: float) -> float:
+	return 0.5 * sin(out.x * 3.1 + seeded) * cos(out.z * 2.7 - seeded) + 0.5 * sin(out.y * 4.3 + out.x * 2.3 + seeded * 1.7)
+
+
+## Ground with an uneven edge that runs under the grass. "rise" gives its height at a place, and
+## "shade" its color there.
+func ground(size: Vector2, rise: Callable, shade: Callable, rings := 14, sides := 40, uneven := 0.13) -> void:
+	var place := func(out: float, around: float) -> Vector2:
+		var angle := TAU * around
+		var reach := 1.0 + uneven * (0.6 * sin(angle * 3.0 + 0.7) + 0.4 * sin(angle * 5.0 + 2.1))
+		return Vector2(cos(angle), sin(angle)) * size * reach * out
+	surface(rings, sides, func(out: float, around: float) -> Vector3:
+		var spot: Vector2 = place.call(out, around)
+		return Vector3(spot.x, lerpf(rise.call(spot.x, spot.y), -0.04, smoothstep(0.72, 1.0, out)), spot.y),
+		func(out: float, around: float) -> Color:
+			var spot: Vector2 = place.call(out, around)
+			return shade.call(spot.x, spot.y))
+
+
+## A profile of (radius, height) spun around an axis. "flute" ripples it and "colors" run along it.
+func turned(at: Vector3, turn: Basis, profile: Array, colors: Array, flute := Callable(), sides := 24) -> void:
+	var rows := profile.size() - 1
+	surface(rows, sides, func(along: float, around: float) -> Vector3:
+		var spot: Vector2 = profile[roundi(along * rows)]
+		var ripple: Vector2 = flute.call(along, around) if flute.is_valid() else Vector2(1.0, 0.0)
+		return at + turn * Vector3(cos(TAU * around) * spot.x * ripple.x, spot.y + ripple.y, sin(TAU * around) * spot.x * ripple.x),
+		func(along: float, _around: float) -> Color:
+			return colors[mini(roundi(along * (colors.size() - 1)), colors.size() - 1)])
+
+
+func is_empty() -> bool:
+	return _vertices.is_empty()
+
+
+## Joins the finished shapes to a model.
+func show_in(root: Node3D) -> void:
+	var view := MeshInstance3D.new()
+	view.mesh = finish(PlantShapes.material())
+	root.add_child(view)

@@ -312,7 +312,7 @@ func _check_scenery(world: World, map: MapData) -> void:
 		var sea := world._backdrop.sea_material
 		_equal(world._sky.water_surfaces[1], sea, "coastal water receives sky updates")
 		var heights: Texture2D = sea.get_shader_parameter("heights")
-		_equal(heights.get_size(), Vector2.ONE * (MapData.SIZE + 1), "shoreline follows the full terrain grid")
+		_equal(heights.get_size(), Vector2.ONE * (map.size + 1), "shoreline follows the full terrain grid")
 		_equal(sea.get_shader_parameter("is_island"), map.land["home"] == "hut", "reflection matches the coast")
 		_check(sea.get_shader_parameter("landmark") != Vector2.ZERO, "reflection has a landmark position")
 	var features := {
@@ -355,7 +355,7 @@ func _check_scenery(world: World, map: MapData) -> void:
 	for channel in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_INDEX, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
 		_check(drawn[channel] == source[channel], "lawn preserves tuft channel %d" % channel)
 	_equal(grass.multimesh.mesh, Meadow._tuft_mesh(), "lawn patches share the tuft with distance detail")
-	_equal(meadow._ground.get_shader_parameter("grass_roots").get_width(), Meadow.ROOT_SIZE, "tufts shade the terrain")
+	_equal(meadow._ground.get_shader_parameter("grass_roots").get_width(), map.size * Meadow.ROOTS_EACH, "tufts shade the terrain")
 	_equal(grass.material_override, meadow._grass_material, "wind and build mask reach the patch")
 	meadow.set_density(0.0)
 	_equal(meadow._ground.get_shader_parameter("root_strength"), 0.0, "hiding grass removes its shade")
@@ -582,6 +582,7 @@ func _test_walking(place: Place) -> void:
 		_check(not world._scenery._bugs[i * 3].visible, "fireflies leave after a visit in " + place.id)
 	_check(Session.garden.market.has_plan("moon_lamp"), "all paths reachable in " + place.id)
 	await _walk_to_finds(gnome, place)
+	await _walk_through_gates(gnome, place)
 	if place.id in ["mossy", "lagoon"]:
 		var mark: Array = place.land["landmark"]
 		var at := MapData.point_of(mark)
@@ -621,12 +622,80 @@ func _walk_to_finds(gnome: Gnome, place: Place) -> void:
 					gnome.stand_at(map.on_ground(start) + Vector3.UP * 0.3)
 					if bend:
 						await _walk_to(gnome, spot.rotated(bend) * 0.85, 200)
-					await _walk_to(gnome, spot, 200)
+					await _walk_to(gnome, spot, maxi(200, int(start.distance_to(spot) * 12.0)))
 					if _feet(gnome).distance_to(spot) < Market.LOCAL.REACH:
 						break
 				if _feet(gnome).distance_to(spot) < Market.LOCAL.REACH:
 					break
 			_check(_feet(gnome).distance_to(spot) < Market.LOCAL.REACH, "%s: the find at %s can be reached, %.1f left" % [place.id, spot, _feet(gnome).distance_to(spot)])
+
+
+## While every gate is shut, nobody slips through beside a post. A gnome is 0.56 wide.
+func _check_walls(map: MapData) -> void:
+	await get_tree().physics_frame
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = SphereShape3D.new()
+	query.shape.radius = 0.27
+	var line := PackedVector2Array()
+	for i in 1100:
+		line.append(Vector2.from_angle(deg_to_rad(lerpf(28.0, 302.0, i / 1100.0))) * MapData.EDGE_RADIUS)
+	for angle: float in [28.0, 82.0, 202.0, 302.0]:
+		for i in 130:
+			line.append(Vector2.from_angle(deg_to_rad(angle)) * (MapData.EDGE_RADIUS + i * 0.2))
+	var space := get_viewport().world_3d.direct_space_state
+	var gaps := PackedVector2Array()
+	for at in line:
+		if at.length() > map.reach_towards(at.angle()):
+			continue
+		query.transform.origin = map.on_ground(at) + Vector3.UP * 0.8
+		if space.intersect_shape(query, 1).is_empty():
+			gaps.append(at)
+	_check(gaps.is_empty(), "the closed walls have no gaps: %s" % gaps)
+
+
+## Closed gates stop gnomes. Open ones let them up every walk and across to the ground next door.
+func _walk_through_gates(gnome: Gnome, place: Place) -> void:
+	if not Market.GROUNDS.has(place):
+		return
+	var map := place.map()
+	var market := Session.garden.market
+	await _check_walls(map)
+	for ground: String in place.land["grounds"]:
+		if place.land["grounds"][ground]["cost"] == 0:
+			continue
+		var gate := Market.GROUNDS.gate(place, ground)
+		var walk := map.paths[map.paths.size() - 4 + ["beach", "pools", "olives", "lavender"].find(ground)]
+		for is_open: bool in [false, true]:
+			if is_open:
+				market.grounds[Market.GROUNDS.key(place, ground)] = true
+				Session.garden_changed.emit({"market": market.to_dictionary()})
+				await get_tree().physics_frame
+				await get_tree().physics_frame
+			gnome.stand_at(map.on_ground(gate * 0.93) + Vector3.UP * 0.3)
+			await _walk_to(gnome, gate * 1.08, 120)
+			_equal(_feet(gnome).length() > gate.length() + 1.0, is_open, "%s: the gate to %s is %s" % [place.id, ground, "open" if is_open else "shut"])
+		for point in walk:
+			if point.length() > MapData.EDGE_RADIUS:
+				await _walk_to(gnome, point)
+		_check(_feet(gnome).distance_to(walk[-1]) < 0.6, "%s: the walk to %s can be followed" % [place.id, ground])
+	for id: String in Market.GROUNDS.JOBS:
+		var walk := map.paths[map.paths.size() - (2 if id == "olives" else 1)]
+		gnome.stand_at(map.on_ground(walk[-2]) + Vector3.UP * 0.3)
+		await _walk_to(gnome, Market.GROUNDS.JOBS[id], 200)
+		_check(_feet(gnome).distance_to(Market.GROUNDS.JOBS[id]) < Market.GROUNDS.REACH, "%s: the work on the %s can be reached" % [place.id, id])
+	for pool: Vector2 in Market.GROUNDS.POOLS:
+		gnome.stand_at(map.on_ground(map.paths[map.paths.size() - 3][-1]) + Vector3.UP * 0.3)
+		await _walk_to(gnome, pool, 300)
+		_check(_feet(gnome).distance_to(pool) < Market.GROUNDS.REACH, "%s: the pool at %s can be reached, %.1f left" % [place.id, pool, _feet(gnome).distance_to(pool)])
+	for angle: float in [28.0, 202.0, 302.0]:
+		var out := Vector2.from_angle(deg_to_rad(angle))
+		var middle := out * 56.0
+		for side: float in [-1.0, 1.0]:
+			var over := out.orthogonal() * 3.0 * side
+			gnome.stand_at(map.on_ground(middle + over) + Vector3.UP * 0.3)
+			await _walk_to(gnome, middle - over, 200)
+			_check(_feet(gnome).distance_to(middle - over) < 0.6, "%s: the side gate at %d leads both ways" % [place.id, angle])
+	market.grounds.clear()
 
 
 func _feet(gnome: Gnome) -> Vector2:

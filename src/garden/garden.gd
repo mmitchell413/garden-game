@@ -965,9 +965,10 @@ func offer_node(id: int, tool: Tool) -> Dictionary:
 	if not wilds.standing.has(id):
 		return _refuse("")
 	var kind := RawMaterial.find(wilds.standing[id]["kind"])
+	var called := "driftwood" if wilds.standing[id].has("drift") else kind.node
 	if tool == kind.tool:
-		return _allow("%s the %s" % [kind.verb, kind.node])
-	return _refuse(kind.node[0].to_upper() + kind.node.substr(1), kind.tool)
+		return _allow("%s the %s" % [kind.verb, called])
+	return _refuse(called[0].to_upper() + called.substr(1), kind.tool)
 
 
 ## Takes one piece of material from a node. Returns what changed, or an empty dictionary.
@@ -1828,7 +1829,8 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 		if room[slot] not in FURNISHINGS or not garden.market.has_plan(room[slot]):
 			return null
 		garden.furnishings[slot] = room[slot]
-	if garden.market.nights == 0:
+	# Older saves did not count the nights.
+	if not (raw.get("market") is Dictionary and raw["market"].has("nights")):
 		garden.market.nights = garden.current_day
 	garden.rained = raw["rained"] if raw.get("rained") is float else 0.0
 	return garden

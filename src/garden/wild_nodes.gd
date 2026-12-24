@@ -16,6 +16,8 @@ const FROM_SCENERY := 2.0
 const FROM_PATH := 1.5
 const FROM_EDGE := 5.0
 const STEEPEST := 0.3
+## Above the reach of the highest tide.
+const STRAND_LOW := 0.35
 
 ## Node id -> "kind" (a material), "at" and "left", the number still to be gathered.
 var standing: Dictionary[int, Dictionary] = {}
@@ -24,7 +26,7 @@ var day := 0
 
 
 ## Sets out a new day's nodes. The seed decides where, so one day always looks the same.
-func scatter(map: MapData, today: int, seed_value: int) -> void:
+func scatter(map: MapData, today: int, seed_value: int, drift := 0) -> void:
 	day = today
 	standing.clear()
 	var rng := RandomNumberGenerator.new()
@@ -44,13 +46,32 @@ func scatter(map: MapData, today: int, seed_value: int) -> void:
 		# The day is part of the id, so a late request never hits a node of another day.
 		# It is never 0, which stands for no node at all.
 		standing[today * 100 + standing.size() + 1] = {"kind": kind, "at": at, "left": rng.randi_range(kind_of.least, kind_of.most)}
+	for i in drift:
+		var at := _on_strand(map, landmarks, rng)
+		if at != Vector2.INF:
+			standing[today * 100 + standing.size() + 1] = {"kind": "wood", "at": at, "left": rng.randi_range(1, 2), "drift": true}
+
+
+## Somewhere on the dry sand, where the last high water left things.
+func _on_strand(map: MapData, landmarks: PackedVector2Array, rng: RandomNumberGenerator) -> Vector2:
+	var beach: Dictionary = map.land["grounds"]["beach"]
+	for i in TRIES:
+		var angle := deg_to_rad(rng.randf_range(beach["from"] + 6.0, beach["to"] - 6.0))
+		var at := Vector2.from_angle(angle) * rng.randf_range(MapData.BEACH_TOP + 1.0, MapData.BEACH_TOP + 9.0)
+		var height := map.height_at(at.x, at.y) - map.sea
+		if height < STRAND_LOW or height > MapData.BEACH + 0.1 or map.path_distance(at) < FROM_PATH:
+			continue
+		if Array(landmarks).all(func(spot: Vector2) -> bool: return at.distance_to(spot) >= FROM_LANDMARKS) and standing.values().all(
+				func(other: Dictionary) -> bool: return at.distance_to(other["at"]) > APART):
+			return at
+	return Vector2.INF
 
 
 func _open_spot(map: MapData, landmarks: PackedVector2Array, rng: RandomNumberGenerator) -> Vector2:
 	for i in TRIES:
 		var angle := rng.randf() * TAU
 		# The square root spreads them evenly over the land, not bunched up near the middle.
-		var at := Vector2.from_angle(angle) * sqrt(rng.randf()) * (minf(map.reach_towards(angle), map.edge) - FROM_EDGE)
+		var at := Vector2.from_angle(angle) * sqrt(rng.randf()) * (minf(map.reach_towards(angle), MapData.EDGE_RADIUS if map.land.has("grounds") else map.edge) - FROM_EDGE)
 		if is_open(map, landmarks, at) and standing.values().all(
 				func(other: Dictionary) -> bool: return at.distance_to(other["at"]) > APART):
 			return at
@@ -136,3 +157,5 @@ func restore(raw: Variant) -> void:
 		if (id is int and id > 0 and node is Dictionary and node.get("kind") is String and RawMaterial.find(node["kind"])
 				and node.get("at") is Vector2 and node["at"].is_finite() and node.get("left") is int and node["left"] > 0):
 			standing[id] = {"kind": node["kind"], "at": node["at"], "left": mini(node["left"], RawMaterial.find(node["kind"]).most)}
+			if is_same(node.get("drift"), true):
+				standing[id]["drift"] = true

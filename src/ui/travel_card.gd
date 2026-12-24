@@ -153,6 +153,9 @@ static func make_row(place: Place, market: Market, button: Button = null) -> Con
 	var about := Label.new()
 	var find := find_text(place)
 	about.text = "%s\nGood for %s." % [find, place.suits] if find != "" else "%s Good for %s." % [place.about, place.suits]
+	var grounds: String = Market.GROUNDS.summary(place, market)
+	if grounds != "" and market.gardens.has(place.id):
+		about.text += "\n" + grounds
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.add_theme_font_size_override("font_size", 17)
 	words.add_child(about)

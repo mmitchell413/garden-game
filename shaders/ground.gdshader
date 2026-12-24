@@ -13,6 +13,8 @@ uniform float ground_size = 128.0;
 // Sand lies just above the sea, and bare rock on steep mountain slopes.
 uniform float sea_level = -1000.0;
 uniform float rockiness = 0.0;
+// A shelf of tide-washed rock: its direction, the cosine of half its width, and where it starts.
+uniform vec4 rock_shelf = vec4(1.0, 0.0, 2.0, 0.0);
 const vec3 ROCK = vec3(0.60, 0.59, 0.62);
 uniform vec3 path_color : source_color = vec3(0.74, 0.60, 0.43);
 uniform vec3 sand_color : source_color = vec3(0.78, 0.68, 0.51);
@@ -207,6 +209,19 @@ void fragment() {
 		float ridge = sin(62.0 * tide + 3.0 * brush + 1.5 * speck);
 		sand *= 1.0 + 0.085 * fine * (1.0 - wet) * smoothstep(0.4, 0.75, brush) * ridge;
 		sand += vec3(0.065, 0.05, 0.03) * strand * smoothstep(0.35, 0.77, brush);
+		float ledge = smoothstep(0.0, 0.05, dot(at / max(length(at), 0.01), rock_shelf.xy) - rock_shelf.z + ragged * 0.03);
+		ledge *= smoothstep(0.0, 3.0, length(at) - rock_shelf.w + ragged * 2.0);
+		if (ledge > 0.001) {
+			// Worn slabs, split by cracks that hold dark weed, with pale barnacles between.
+			float slabs = value_noise(at * 0.62 + 3.0 * vec2(wash, brush * 0.12));
+			float crack = 1.0 - smoothstep(0.0, 0.075, abs(slabs - 0.5) + 0.03 * brush);
+			vec3 rock = vec3(0.45, 0.41, 0.375) * (0.76 + 0.26 * wash + 0.17 * brush + 0.12 * speck);
+			rock = mix(rock, vec3(0.31, 0.34, 0.17), 0.62 * smoothstep(0.5, 0.78, value_noise(at * 0.43 + 9.0) + 0.2 * ragged));
+			rock *= 1.0 - 0.3 * crack;
+			rock += vec3(0.13, 0.125, 0.11) * smoothstep(0.78, 0.86, speck) * smoothstep(0.45, 0.7, wash);
+			rock *= mix(vec3(1.0), vec3(0.68, 0.74, 0.82), wet);
+			sand = mix(sand, rock, ledge);
+		}
 		color = mix(color, sand, 1.0 - smoothstep(0.69, 1.17, tide + ragged * 0.5));
 	}
 

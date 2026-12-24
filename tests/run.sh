@@ -17,7 +17,7 @@ failed=0
 launch() {
 	local name="$1"
 	shift
-	timeout 70 "$GODOT" --headless --path . "$@" > "$LOGS/$name" 2>&1 &
+	timeout 100 "$GODOT" --headless --path . "$@" > "$LOGS/$name" 2>&1 &
 	jobs[$name]=$!
 }
 

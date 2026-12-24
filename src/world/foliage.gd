@@ -221,6 +221,12 @@ func _add_rail_fence() -> void:
 	BoundaryKit.batch(self, RAIL, rails, tints)
 
 
+## Tips a stone so that a wall follows the slope it runs along.
+static func lean_along(map: MapData, point: Vector2, along: Vector2) -> Basis:
+	var run := map.on_ground(point + along * 0.6) - map.on_ground(point - along * 0.6)
+	return Basis(Quaternion(Vector3(run.x, 0.0, run.z).normalized(), run.normalized()))
+
+
 ## A low wall of dry stones, where there is no water to stop anyone.
 func _add_stone_wall() -> void:
 	var stones: Array[Transform3D] = []
@@ -231,9 +237,11 @@ func _add_stone_wall() -> void:
 		var reach := _map.reach_towards(angle)
 		if reach < _map.edge - 1.0:
 			continue
-		for row in 3:
+		for row in range(-1 if _map.land.has("grounds") else 0, 3):
 			var point := Vector2.from_angle(angle + row * TAU / COUNT * 0.5) * (reach + _rng.randf_range(-0.08, 0.08))
 			var turn := Basis(Vector3.UP, -angle + _rng.randf_range(-0.12, 0.12))
+			if _map.land.has("grounds"):
+				turn = lean_along(_map, point, Vector2.from_angle(angle).orthogonal()) * turn
 			stones.append(Transform3D(turn.scaled_local(Vector3(_rng.randf_range(0.5, 0.7), 0.42, _rng.randf_range(0.8, 1.05))), _map.on_ground(point) + Vector3.UP * (0.15 + row * 0.36)))
 			tints.append(Color("d8c8a8").lerp(Color("b5a58a"), _rng.randf()))
 	_draw_stone(LIMESTONE, stones, tints)
@@ -276,7 +284,7 @@ func _add_woods(kind: String) -> void:
 				_plant_fir(_map.on_ground(point) - Vector3.UP * 0.5, _rng.randf_range(6.0, 13.0), PINE.lerp(FIR, _rng.randf()), true)
 		"cypress":
 			for i in 90:
-				var point := Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(48.0, 61.0)
+				var point := Vector2.from_angle(_rng.randf() * TAU) * (_rng.randf_range(48.0, 61.0) + _map.edge - MapData.EDGE_RADIUS)
 				if _is_open(point) or not _map.is_dry(point):
 					continue
 				if i % 3 == 0:

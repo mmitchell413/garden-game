@@ -44,7 +44,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 22
+const PROTOCOL := 23
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -336,7 +336,7 @@ func _stand_in(place: Place, left: Dictionary) -> void:
 ## A garden gets new resource nodes on each of its own days, and keeps them while everyone is away.
 func _scatter_nodes() -> void:
 	if garden.wilds.day != clock.day:
-		garden.wilds.scatter(Place.here.map(), clock.day, weather.garden_seed)
+		garden.wilds.scatter(Place.here.map(), clock.day, weather.garden_seed, Market.GROUNDS.drift(Place.here, weather, clock.day))
 
 
 func _select_outing(hollow: Dictionary) -> void:
@@ -487,8 +487,16 @@ func _discover(id: int, action: String, day: int, feet: Vector2, shears: bool) -
 	if day != clock.day or sleepers.has(id) or _curtain_left > 0.0:
 		return
 	if Place.here.id != Place.HOME:
-		var found: Dictionary = Market.LOCAL.look(action, Place.here, day, garden.market, feet)
-		if not found.is_empty():
+		var found: Dictionary
+		if action.begins_with("land/"):
+			found = Market.GROUNDS.act(action, Place.here, day, clock.hour, garden.market, feet, may_trade(id))
+			if found.is_empty() and action.begins_with("land/open/") and not may_trade(id):
+				_say_to(id, "Only the host can spend coins in this garden for now.")
+		else:
+			found = Market.LOCAL.look(action, Place.here, day, garden.market, feet)
+		if found.has("say"):
+			_say_to(id, found["say"])
+		elif not found.is_empty():
 			_spread_patch(found)
 			save_garden()
 		return

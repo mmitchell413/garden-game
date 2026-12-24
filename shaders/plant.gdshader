@@ -15,6 +15,8 @@ instance uniform float bruised : hint_range(0.0, 1.0) = 0.0;
 // How far it has flopped over: 0 is upright.
 instance uniform float lean : hint_range(0.0, 1.0) = 0.0;
 instance uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+// Snow stays off the small finds, as it does in toon.gdshader.
+instance uniform float sheltered = 0.0;
 
 uniform vec3 yellow : source_color = vec3(0.86, 0.74, 0.32);
 // Order matches PlantShapes.SKINS. Fruit uses the unbent position for soil and scars.
@@ -188,7 +190,7 @@ void fragment() {
 		}
 		color += vec3(0.48, 0.52, 0.54) * splash(place, TIME, length(VERTEX)) * max(world_normal.y, 0.0);
 	}
-	ALBEDO = mix(color * (1.0 + wetness * 0.08), SNOW, snow_on(world_normal.y, speckle) * outdoors * 0.8);
+	ALBEDO = mix(color * (1.0 + wetness * 0.08), SNOW, snow_on(world_normal.y, speckle) * outdoors * 0.8 * (1.0 - sheltered));
 	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

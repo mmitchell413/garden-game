@@ -428,6 +428,8 @@ static func arrival_notes(place: Place, garden: Garden, today: DayWeather) -> Ar
 	if today.day == place.first_day and place.welcome != "":
 		notes.append(place.about)
 		notes.append("Good for %s." % place.suits)
+		if Market.GROUNDS.has(place):
+			notes.append("The beach is open to all. Paths lead to three gates in the old stone wall.")
 		var gift := Species.find(place.welcome)
 		notes.append("The moles have dug you a bed and planted %s young %s plants. Your seeds, coins and tools came along." % ["three" if Garden.welcome_count(gift) == 3 else "two", gift.title])
 	else:

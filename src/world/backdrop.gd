@@ -17,6 +17,8 @@ const PUMP := preload("res://assets/models/backdrop/pump.glb")
 const ROTOR := preload("res://assets/models/backdrop/rotor.glb")
 
 var sea_material: ShaderMaterial
+## Rises and falls with the tide in the gardens that have one.
+var sea_view: MeshInstance3D
 var _hills := ShaderMaterial.new()
 var _summit := ShaderMaterial.new()
 
@@ -77,7 +79,7 @@ func _add_sea() -> void:
 	sea.mesh = plane
 	sea.position.y = _map.sea
 	# Use the terrain vertices so the foam meets the same triangle as the beach.
-	var width := MapData.SIZE + 1
+	var width := _map.size + 1
 	var heights := Image.create_from_data(width, width, false, Image.FORMAT_RF, _map.heights.to_byte_array())
 	sea_material = ShaderMaterial.new()
 	sea_material.shader = SEA_SHADER
@@ -85,6 +87,7 @@ func _add_sea() -> void:
 	sea.material_override = sea_material
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
+	sea_view = sea
 
 
 ## Open land as far as the eye can see, in the same colors as the meadow.
@@ -109,7 +112,7 @@ func _add_peaks() -> void:
 		var distance := _rng.randf_range(190.0, 260.0) if is_open else _rng.randf_range(132.0, 176.0)
 		var height := _rng.randf_range(45.0, 75.0) if is_open else _rng.randf_range(43.0, 68.0)
 		var at := Vector2.from_angle(angle) * distance
-		_add_peak(Vector3(at.x, -28.0 if is_open else -8.0, at.y), height, minf(height * _rng.randf_range(0.68, 0.91), (distance - MapData.HALF) / 1.35))
+		_add_peak(Vector3(at.x, -28.0 if is_open else -8.0, at.y), height, minf(height * _rng.randf_range(0.68, 0.91), (distance - _map.half) / 1.35))
 
 
 ## Continuous ridges carry the same crest down through the foothills.
