@@ -113,6 +113,14 @@ static func insect(index: int) -> Texture2D:
 	return butterfly(color, 42)
 
 
+## A magnifying glass for the finds in the journal, with a leaf in it once found.
+static func lens(found: bool) -> Texture2D:
+	return _draw("""
+		<path stroke="#8a5a38" stroke-width="5" stroke-linecap="round" d="M20 20L28 28"/>
+		<circle fill="#d8eef0" stroke="#d99a34" stroke-width="3" cx="13" cy="13" r="9.500"/>%s""" % (
+			'<path fill="#6fa04a" d="M7 17Q7 7 18 8Q19 18 9 18Z"/><path stroke="#fff3d6" stroke-width="1.400" d="M9 17L15 11"/>' if found else ""), 42)
+
+
 static func songbird(color: String) -> Texture2D:
 	return _draw("""
 		<path fill="#814e37" d="M13 25V30H10L11 28V24M19 25V30H16L17 28V24"/>

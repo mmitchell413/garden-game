@@ -912,6 +912,13 @@ func _test_garden_menu() -> void:
 			var shown := menu._views.filter(func(view: Control) -> bool: return view.visible)
 			_equal(shown.size(), 1, page + " is the only page showing")
 			_check(menu._card.get_combined_minimum_size() <= room, "%s fits, at %s" % [page, menu._card.get_combined_minimum_size()])
+			if page != "wildlife":
+				continue
+			for group in menu._journal._groups.get_child_count():
+				menu._journal._wildlife_group(group)
+				for i in 3:
+					await get_tree().process_frame
+				_check(menu._card.get_combined_minimum_size() <= room, "wildlife group %d fits, at %s" % [group, menu._card.get_combined_minimum_size()])
 			var needed := menu._scrolled.get_combined_minimum_size().x
 			_check(needed <= room.x - 56.0 - GardenMenu.RAIL_WIDTH - 22.0, "%s is not cut off at %d wide" % [page, needed])
 	menu.open("today", "overview")

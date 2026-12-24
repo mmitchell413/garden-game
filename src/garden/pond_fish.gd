@@ -1,6 +1,8 @@
 extends RefCounted
-## After the two residents, each group of four follows the season order.
+## After the two that stay all year, each group of four follows the season order. Every
+## garden's pond has its own fish. See wild_homes.gd.
 const GUIDE := preload("res://src/garden/field_guide.gd")
+const HOMES := preload("res://src/garden/wild_homes.gd")
 const COLORS := GUIDE.FISH_COLORS
 const NAMES := GUIDE.FISH_NAMES
 const IDS := GUIDE.FISH_IDS
@@ -13,8 +15,14 @@ static func season(index: int) -> int:
 	return (index - 2) % GardenCalendar.SEASONS_PER_YEAR
 
 
-static func available(index: int, day: int) -> bool:
-	return index < 2 or season(index) == GardenCalendar.season_of(day)
+static func available(index: int, day: int, place_id := Place.here.id) -> bool:
+	return index in HOMES.fish(place_id) and (index < 2 or season(index) == GardenCalendar.season_of(day))
+
+
+## When an uncaught fish can be found, and where if it is not here.
+static func whereabouts(index: int, opened: Dictionary) -> String:
+	var when: String = "Year round" if index < 2 else GardenCalendar.SEASON_NAMES[season(index)]
+	return when if index in HOMES.fish(Place.here.id) else "%s  ·  %s" % [when, HOMES.home_of(NAMES[index], opened)]
 
 
 static func land(records: Dictionary, day: int) -> Dictionary:

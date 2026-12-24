@@ -102,7 +102,7 @@ func _ready() -> void:
 	catalogue.add_child(_search)
 	_filters.add_theme_constant_override("h_separation", 7)
 	catalogue.add_child(_filters)
-	for group in ["Visitors", "Bugs", "Birds"]:
+	for group in ["Visitors", "Bugs", "Birds", "Finds"]:
 		var tab := CozyTheme.tab(group, _wildlife_group.bind(_groups.get_child_count()))
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_groups.add_child(tab)
@@ -280,10 +280,10 @@ func _show_fish(move_focus: bool) -> void:
 	_grid.columns = 2
 	for i in FISH.IDS.size():
 		var cm: int = records.get(FISH.IDS[i], 0)
-		var season := "Year round" if i < 2 else GardenCalendar.SEASON_NAMES[FISH.season(i)]
-		var status := "%d cm" % cm if cm else "Not caught"
-		var tile := CozyTheme.button("%s\n%s  ·  %s" % [FISH.NAMES[i], season, status], _select_fish.bind(i))
-		tile.custom_minimum_size = Vector2(270, 118)
+		var status := "%d cm" % cm if cm else FISH.whereabouts(i, Session.garden.market.gardens)
+		var tile := CozyTheme.button("%s\n%s" % [FISH.NAMES[i], status], _select_fish.bind(i))
+		tile.custom_minimum_size = Vector2(266, 118)
+		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 18)
 		if cm:
@@ -300,8 +300,8 @@ func _select_fish(index: int) -> void:
 	_fish = index
 	var cm: int = Session.garden.market.fish_records.get(FISH.IDS[index], 0)
 	_name.text = FISH.NAMES[index]
-	_kind.text = "In the pond today" if FISH.available(index, Session.clock.day) else "Returns in " + GardenCalendar.SEASON_NAMES[FISH.season(index)]
-	_facts.text = FISH.GUIDE.FISH_SCIENTIFIC[index] + "\n\n" + Controls.fill("Follow the path to the big pond. Face the water beside the bamboo rod and press {interact} to cast. When the cork dips, press {interact} again to reel in. Friends can finish your cast.")
+	_kind.text = "In the pond today" if FISH.available(index, Session.clock.day) else FISH.whereabouts(index, Session.garden.market.gardens)
+	_facts.text = FISH.GUIDE.FISH_SCIENTIFIC[index] + "\n\n" + Controls.fill("Lives in %s. " % FISH.HOMES.homes_of(FISH.NAMES[index]) + "Face the water beside the bamboo rod and press {interact} to cast. When the cork dips, press {interact} again to reel in. Friends can finish your cast.")
 	_record.text = "Garden record   ·   %d cm" % cm if cm else "Waiting for a first catch"
 	_model.mesh = GardenKit.mesh(FISH.MODELS[index])
 	_model.material_override = GardenKit.painted(GardenKit.Finish.WILDLIFE, Color.WHITE)
@@ -390,9 +390,16 @@ func _show_saved(move_focus: bool) -> void:
 
 
 func _wildlife_group(group: int) -> void:
-	_habitat = ["bee_hotel", Market.WINGS.IDS[0], "bird_0"][group]
+	_habitat = ["bee_hotel", Market.WINGS.IDS[0], "bird_0", "find_" + _first_find()][group]
 	_scroll.scroll_vertical = 0
 	_refresh_list(true)
+
+
+## The finds open on today's, or on the first one of this garden.
+func _first_find() -> String:
+	var finds := Market.LOCAL
+	var today := finds.on(Place.here.id, Session.clock.day, Session.garden.market.nights)
+	return today if today != "" else finds.FINDS.keys()[0]
 
 
 func _show_visitors(move_focus: bool) -> void:
@@ -405,9 +412,12 @@ func _show_visitors(move_focus: bool) -> void:
 		detail.show()
 	_grid.columns = 2
 	_grid.add_theme_constant_override("v_separation", 4)
-	var group := 2 if _habitat.begins_with("bird_") else (1 if _habitat in Market.WINGS.IDS else 0)
+	var group := 3 if _habitat.begins_with("find_") else 2 if _habitat.begins_with("bird_") else (1 if _habitat in Market.WINGS.IDS else 0)
 	for i in _groups.get_child_count():
 		_groups.get_child(i).button_pressed = i == group
+	if group == 3:
+		_show_finds(move_focus)
+		return
 	if group != 0:
 		_show_collection(move_focus, group == 2)
 		return
@@ -446,9 +456,10 @@ func _show_collection(move_focus: bool, birds: bool) -> void:
 		var seen := (mask & (1 << i)) != 0
 		var label := "Spotted" if birds else "Released"
 		if not seen:
-			label = Market.WINGS.next_visit(i, Session.clock.day, Session.clock.hour, birds)
+			label = Market.WINGS.next_visit(i, Session.clock.day, Session.clock.hour, birds, market.gardens)
 		var tile := CozyTheme.button("%s\n%s" % [names[i], label], _show_visitor.bind(id))
 		tile.custom_minimum_size = Vector2(266, 65)
+		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
 		if birds:
@@ -461,6 +472,52 @@ func _show_collection(move_focus: bool, birds: bool) -> void:
 		if move_focus and id == _habitat:
 			tile.grab_focus()
 	_show_visitor(_habitat)
+
+
+## What each garden beyond Cottage Hollow has shown so far. See local_finds.gd.
+func _show_finds(move_focus: bool) -> void:
+	var market := Session.garden.market
+	for id: String in Market.LOCAL.FINDS:
+		var find: Dictionary = Market.LOCAL.FINDS[id]
+		var seen := market.finds.has(id)
+		var place := Place.find(find["place"])
+		var tile := CozyTheme.button("%s\n%s  ·  %s" % [find["name"] if seen else "Not found yet", place.title, GardenCalendar.span(find["seasons"])], _show_visitor.bind("find_" + id))
+		tile.custom_minimum_size = Vector2(266, 65)
+		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.add_theme_font_size_override("font_size", 17)
+		tile.icon = ToolIcons.lens(seen)
+		_mark(tile, seen)
+		tile.focus_entered.connect(_show_visitor.bind("find_" + id))
+		_grid.add_child(tile)
+		if move_focus and "find_" + id == _habitat:
+			tile.grab_focus()
+	_show_visitor(_habitat)
+
+
+func _show_find(id: String) -> void:
+	var find: Dictionary = Market.LOCAL.FINDS[id]
+	var place := Place.find(find["place"])
+	var times: int = Session.garden.market.finds.get(id, 0)
+	_name.text = find["name"] if times else "Not found yet"
+	_kind.text = "%s   ·   %s" % [place.title, GardenCalendar.span(find["seasons"])]
+	_facts.text = find["fact"] + ("\n\n" + Market.LOCAL.MORE[id] if times > 1 else "") if times else "%s.\n\nEvery garden beyond Cottage Hollow has one thing to find each morning. Once you have been there, the Mole Road shares its news." % find["clue"]
+	_record.text = "Still to discover" if not times else ("Found once" if times == 1 else "Found %d times" % times)
+	_model.mesh = null
+	_model.rotation.y = 0.0
+	_visitor_model = Node3D.new()
+	_model.add_child(_visitor_model)
+	if times:
+		_visitor_model.add_child(preload("res://src/world/find_model.gd").build(id))
+		_visitor_model.position.y = -0.3
+	else:
+		var lens := Sprite3D.new()
+		lens.texture = ToolIcons.lens(false)
+		lens.pixel_size = 0.011
+		_visitor_model.add_child(lens)
+	_camera.position = Vector3(0, 0.85, 1.95)
+	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
 func _show_clover() -> void:
@@ -484,11 +541,10 @@ func _show_clover() -> void:
 
 
 func _show_butterfly(index: int) -> void:
-	var visit := Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, false)
-	var trail: String = Market.TRAILS[Market.WINGS.trail(index)]
+	var visit := Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, false, Session.garden.market.gardens)
 	_name.text = Market.WINGS.NAMES[index]
 	_kind.text = "%s   ·   7 am to 6 pm" % visit
-	_facts.text = Market.WINGS.GUIDE.BUG_SCIENTIFIC[index] + "\n\n" + Controls.fill("Look for wildflowers on the %s path. Face the insect and press {interact} to sweep your net. First catch unlocks a free sanctuary in Build under Wildlife." % trail)
+	_facts.text = Market.WINGS.GUIDE.BUG_SCIENTIFIC[index] + "\n\n" + Controls.fill("%s Face the insect and press {interact} to sweep your net. First catch unlocks a free sanctuary in Build under Wildlife." % _where_to_look(index, false))
 	_record.text = "Caught and released" if Session.garden.market.butterflies & (1 << index) else "Still to discover"
 	_model.mesh = null
 	_model.rotation.y = 1.32 if Market.WINGS.is_bee(index) else PI
@@ -498,10 +554,18 @@ func _show_butterfly(index: int) -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
+## The gardens an animal lives in, and the path to take when that is this one.
+func _where_to_look(index: int, is_bird: bool) -> String:
+	var title: String = Market.WINGS.GUIDE.BIRD_NAMES[index] if is_bird else Market.WINGS.NAMES[index]
+	var text := "Lives in %s." % Market.WINGS.HOMES.homes_of(title)
+	var visit := Market.WINGS.next_sighting(index, Session.clock.day, Session.clock.hour, is_bird)
+	return text if visit.is_empty() else "%s Look by the %s path flowers." % [text, Market.TRAILS[visit.path]]
+
+
 func _show_bird(index: int) -> void:
 	_name.text = Market.WINGS.GUIDE.BIRD_NAMES[index]
-	_kind.text = "%s   ·   6–7 am or 6–9 pm" % Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, true)
-	_facts.text = Market.WINGS.GUIDE.BIRD_SCIENTIFIC[index] + "\n\n" + Controls.fill("Look for the perch among the %s path flowers. Face the bird and press {interact} to record a sighting. A different bird visits each day." % Market.TRAILS[index % 3])
+	_kind.text = "%s   ·   6–7 am or 6–9 pm" % Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, true, Session.garden.market.gardens)
+	_facts.text = Market.WINGS.GUIDE.BIRD_SCIENTIFIC[index] + "\n\n" + Controls.fill("%s Face the bird and press {interact} to record a sighting." % _where_to_look(index, true))
 	_record.text = "Spotted" if Session.garden.market.birds & (1 << index) else "Still to discover"
 	_model.mesh = null
 	_model.rotation.y = 2.48
@@ -523,6 +587,9 @@ func _show_visitor(habitat: String) -> void:
 	_habitat = habitat
 	if habitat.begins_with("bird_"):
 		_show_bird(habitat.trim_prefix("bird_").to_int())
+		return
+	if habitat.begins_with("find_"):
+		_show_find(habitat.trim_prefix("find_"))
 		return
 	var index := Market.WINGS.IDS.find(habitat)
 	if index >= 0:

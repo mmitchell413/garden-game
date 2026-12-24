@@ -114,9 +114,9 @@ func show_day(weather: Weather, day: int, days_known: int) -> void:
 	# Friends can find festival prizes while the calendar is open.
 	var key := "%s %d %d %d" % [Place.here.id, weather.garden_seed, day, days_known]
 	var invitation := Session.garden.first_days.clue(day, Session.garden.festival_stops) if Place.here.id == Place.HOME else ""
-	if day == 5:
+	if day == 5 and Place.here.id == Place.HOME:
 		invitation = ""
-	elif day >= Session.garden.outing.START:
+	elif day >= Session.garden.outing.START or Place.here.id != Place.HOME:
 		invitation = Session.outing_clue()
 		if Place.here.id == Place.HOME and Session.garden.project.current != "":
 			invitation += "\n" + Session.garden.project.clue(day)

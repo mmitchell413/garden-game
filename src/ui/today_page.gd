@@ -64,7 +64,7 @@ func refresh() -> void:
 		_right.add_child(CozyTheme.heading("Your other gardens", 26))
 		var gardens := MenuParts.slip(_right)
 		for place: Place in others:
-			MenuParts.line(gardens, ToolIcons.plant(Species.find(place.show[0]), 32), place.title, TravelCard.state_text(place, market))
+			MenuParts.line(gardens, ToolIcons.plant(Species.find(place.show[0]), 32), place.title, ("%s. %s" % [TravelCard.state_text(place, market), TravelCard.find_text(place)]).strip_edges())
 
 
 ## A neighbor's wish, and whether the basket can grant it.
@@ -115,5 +115,7 @@ static func _clues() -> Array[String]:
 		clues.append(Session.outing_clue())
 		if garden.project.current != "":
 			clues.append(garden.project.clue(day))
+	else:
+		clues.append(Session.outing_clue())
 	clues.append(Controls.fill(GardenWords.next_step(garden, Session.today())))
 	return clues.filter(func(clue: String) -> bool: return clue != "")

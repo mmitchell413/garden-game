@@ -34,6 +34,9 @@
 #   state               print position, date, time and players
 #   forecast_seed N     use a repeatable forecast on the first solo day
 #   outing              print the current discovery and its progress
+#   coins NUMBER        put this many coins in the purse
+#   travel GARDEN       open and visit prairie, mossy, seaside, alpine, lagoon or hollow
+#   go_to_find          stand in front of today's find, outside Cottage Hollow
 #   --unattended        resume after desktop focus loss during long capture runs
 #
 # The garden is saved in OUTPUT_FOLDER, so a second run there carries on from the first.

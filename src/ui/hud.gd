@@ -26,6 +26,7 @@ var _morning := Label.new()
 var _notes := Label.new()
 var _prompt := Label.new()
 var _toast := Label.new()
+var _toast_is_long := false
 var _hold_bar := ProgressBar.new()
 var _card := InfoCard.new()
 var _toolbar := Toolbar.new()
@@ -258,13 +259,16 @@ func begin(gnome: Gnome) -> void:
 ## Words float over the garden, or sit on paper for those who find that easier to read.
 func _match_words() -> void:
 	for words: Label in [_hints, _toast, _friends]:
-		if Settings.words_on_paper or words == _hints:
+		if Settings.words_on_paper or words == _hints or (words == _toast and _toast_is_long):
 			words.add_theme_stylebox_override("normal", CozyTheme.slip())
 			words.add_theme_color_override("font_color", CozyTheme.INK)
 			words.add_theme_constant_override("outline_size", 0)
 		else:
 			words.remove_theme_stylebox_override("normal")
 			CozyTheme.float_text(words, 26 if words == _toast else 18)
+	# A few sentences sit on paper below the gnome, clear of what they are about.
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _toast_is_long else TextServer.AUTOWRAP_OFF
+	_toast.custom_minimum_size.x = 720.0 if _toast_is_long else 0.0
 	_hints.reset_size()
 	_toolbar.offset_bottom = -24.0 if _hints.modulate.a == 0.0 else -58.0
 	_friends.visible = _friends.text != "" and not menu.visible
@@ -425,12 +429,14 @@ func _celebrate(patch: Dictionary) -> void:
 			_notes.text = Session.garden.project.clue(Session.clock.day) + "\n" + _notes.text
 	if patch.get("find") in ["splash", "kit", "pond", "cottage", "garden", "friends"] and Session.clock.day in [4, 6, 7]:
 		_notes.text = _morning_report
+	if patch.has("local_find"):
+		_notes.text = _morning_report
 	if patch.has("discovery"):
 		if patch.find in ["lift", "cut"] and Session.clock.day in [2, 3]:
 			_notes.text = _morning_report
 		if not patch.has("wind_song"):
 			Sounds.play("songbird" if patch.find == "lift" else "cue_discover", -5.0)
-		_show_toast(patch.discovery)
+		_show_toast(patch.discovery, patch.has("local_find"))
 		if _stall.visible and _stall.neighbor.id == "bramble" and patch.find in ["pot", "share"]:
 			_stall.say(patch.discovery)
 	if patch.has("story"):
@@ -531,7 +537,7 @@ func _match_builder() -> void:
 	_prompt.offset_top = _prompt_top()
 	_hold_bar.offset_top = 118 if _hive else 14
 	_hold_bar.offset_bottom = _hold_bar.offset_top + 10
-	_toast.offset_top = -205 if _builder.is_open else -120
+	_toast.offset_top = -205 if _builder.is_open else (120 if _toast_is_long else -120)
 	_toast.reset_size()
 	_toast.visible = not reading
 
@@ -684,10 +690,12 @@ func _featured_wings(path: int) -> bool:
 
 
 func _first_target() -> String:
-	if Place.here.id != Place.HOME or not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
+	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
 		return ""
 	if _belt.is_at_door or _belt.is_at_mailbox or _belt.is_at_tunnel or Session.is_in_bed(Session.own_id()):
 		return ""
+	if Place.here.id != Place.HOME:
+		return _local_target()
 	var first := Session.garden.first_days
 	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
 	var invite := Session.trail_leader == 0 and Session.garden.market.clover_days > 0
@@ -706,6 +714,15 @@ func _first_target() -> String:
 			return outing.display_token()
 	return action if action != "" and _belt._is_facing(first.spot(action)) else ""
 
+
+func _local_target() -> String:
+	var market := Session.garden.market
+	var id := Market.LOCAL.on(Place.here.id, Session.clock.day, market.nights)
+	if id == "" or Market.LOCAL.is_found(market, Place.here.id):
+		return ""
+	var spot := Market.LOCAL.spot(Place.here, id, market.nights)
+	var is_close := Vector2(_belt.global_position.x, _belt.global_position.z).distance_to(spot) <= Market.LOCAL.REACH
+	return Market.LOCAL.token(id, market.nights) if is_close and _belt._is_facing(spot) else ""
 
 
 func _story_target() -> String:
@@ -914,7 +931,7 @@ func _refresh_target() -> void:
 	_card.visible = not target.is_empty() and not is_reading
 	_next_step_words.text = Controls.fill(GardenWords.next_step(Session.garden, Session.today()))
 	var outing := Session.outing_clue()
-	if outing != "" and not Session.garden.outing.done:
+	if outing != "" and not Session.is_outing_done():
 		_next_step_words.text = outing
 	elif Place.here.id == Place.HOME and Session.garden.project.current != "":
 		_next_step_words.text = Session.garden.project.clue(Session.clock.day)
@@ -949,6 +966,8 @@ func _prompt_text() -> String:
 	if _builder.is_open:
 		return _builder.prompt_text()
 	var first_action := _first_target()
+	if first_action.begins_with("local/"):
+		return "{interact}   " + Market.LOCAL.FINDS[first_action.get_slice("/", 1)]["verb"]
 	if first_action.begins_with("project/"):
 		return "{interact}   " + Session.garden.project.action(Session.clock.day, Session.clock.hour)
 	var project := Session.garden.project
@@ -1031,13 +1050,17 @@ func _prompt_text() -> String:
 	return offer["text"]
 
 
-func _show_toast(text: String) -> void:
+func _show_toast(text: String, is_long := false) -> void:
+	if is_long != _toast_is_long:
+		_toast_is_long = is_long
+		_match_words()
 	_toast.text = Controls.fill(text)
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast.modulate.a = 1.0
 	_toast_tween = create_tween()
-	_toast_tween.tween_interval(3.2)
+	# Longer notes stay long enough to read.
+	_toast_tween.tween_interval(maxf(3.2, text.length() * 0.05))
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.8)
 
 
@@ -1045,7 +1068,7 @@ func _show_notes(notes: Array[String]) -> void:
 	_note_hour = Session.clock.hour
 	_morning_report = Controls.fill("\n".join(notes))
 	_notes.text = _morning_report
-	if Session.outing_clue() != "" and not Session.garden.outing.done:
+	if Session.outing_clue() != "" and not Session.is_outing_done():
 		_notes.text = Session.outing_clue() + "\n" + _morning_report
 	if Place.here.id == Place.HOME and Session.garden.project.current != "":
 		_notes.text = Session.garden.project.clue(Session.clock.day) + "\n" + _notes.text

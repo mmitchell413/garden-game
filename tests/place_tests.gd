@@ -218,7 +218,7 @@ func _test_travel() -> void:
 	Session.clock.hour = 13.0
 	Session.suggest_trip("alpine")
 	_check(Session.trip.is_empty(), "nobody travels to a garden that is not open")
-	Session.garden.market.coins = 20000
+	Session.garden.market.coins = 25000
 	Session.trade("garden", "alpine")
 	Session.trade("garden", "lagoon")
 	Session.suggest_trip("alpine")
@@ -244,12 +244,12 @@ func _test_travel() -> void:
 	Session.suggest_trip(Place.HOME)
 	Session._process(Session.TRIP_CURTAIN + 0.1)
 	_equal(Place.here.id, Place.HOME, "and everyone can go home again")
-	_equal(Session.clock.day, 9, "where no time has passed")
-	_check(absf(Session.clock.hour - 13.0) < 0.1, "not even an hour, at %.2f" % Session.clock.hour)
+	_equal(Session.clock.day, 11, "where the same two nights have passed")
+	_check(absf(Session.clock.hour - DayClock.DAY_START_HOUR) < 0.1, "and it is morning, at %.2f" % Session.clock.hour)
 	_equal(Session.garden.plants.size(), 1, "and the radish is still there")
 	_equal(Session.garden.market.coins, left - 100, "with one purse for every garden")
 	_check(Session.garden.market.gardens.has("lagoon"), "and the way to the others open")
-	_equal(Session.visits["alpine"]["day"], alpine_day, "the mountain garden waits in its turn")
+	_equal(Session.visits["alpine"]["day"], alpine_day, "the mountain garden keeps its own date")
 	Session.leave()
 	_remove_saves()
 
@@ -582,6 +582,7 @@ func _test_walking(place: Place) -> void:
 		world._scenery._update_mooncaps(1.0)
 		_check(not world._scenery._bugs[i * 3].visible, "fireflies leave after a visit in " + place.id)
 	_check(Session.garden.market.has_plan("moon_lamp"), "all paths reachable in " + place.id)
+	await _walk_to_finds(gnome, place)
 	if place.id in ["mossy", "lagoon"]:
 		var mark: Array = place.land["landmark"]
 		var at := MapData.point_of(mark)
@@ -600,6 +601,33 @@ func _test_walking(place: Place) -> void:
 	Session.leave()
 	world.queue_free()
 	await get_tree().process_frame
+
+
+## Straight from a path to every spot where the morning may bring something. The nearest path
+## can have a pond or a house in the way, so the others are tried as well.
+func _walk_to_finds(gnome: Gnome, place: Place) -> void:
+	if place.id == Place.HOME:
+		return
+	var map := place.map()
+	for group: Array in Market.LOCAL._spots_in(place).values():
+		for spot: Vector2 in group:
+			var starts: Array[Vector2] = []
+			for path in map.paths:
+				for i in path.size() - 1:
+					starts.append(Geometry2D.get_closest_point_to_segment(spot, path[i], path[i + 1]))
+			starts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(spot) < b.distance_to(spot))
+			# Straight there first, then around either side.
+			for bend: float in [0.0, 0.3, -0.3]:
+				for start in starts.slice(0, 6):
+					gnome.stand_at(map.on_ground(start) + Vector3.UP * 0.3)
+					if bend:
+						await _walk_to(gnome, spot.rotated(bend) * 0.85, 200)
+					await _walk_to(gnome, spot, 200)
+					if _feet(gnome).distance_to(spot) < Market.LOCAL.REACH:
+						break
+				if _feet(gnome).distance_to(spot) < Market.LOCAL.REACH:
+					break
+			_check(_feet(gnome).distance_to(spot) < Market.LOCAL.REACH, "%s: the find at %s can be reached, %.1f left" % [place.id, spot, _feet(gnome).distance_to(spot)])
 
 
 func _feet(gnome: Gnome) -> Vector2:

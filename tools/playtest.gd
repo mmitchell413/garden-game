@@ -70,6 +70,25 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			var outing := Session.garden.outing
 			print("project ", Session.clock.day, " ", Session.garden.project.snapshot())
 			print("outing ", Session.clock.day, " ", outing.id, " ", outing.variant, " ", outing.stage, " ", outing.done, " ", Session.outing_clue())
+			if Place.here.id != Place.HOME:
+				print("find at ", _find_spot(), "   ", Session.outing_clue())
+		"coins":
+			if not Session.is_host() or rest.to_int() < 1:
+				return false
+			Session.garden.market.coins = rest.to_int()
+			Session.garden_replaced.emit()
+		"travel":
+			if not Session.is_host() or Place.find(rest) == null:
+				return false
+			Session.garden.market.gardens[rest] = true
+			Session.suggest_trip(rest)
+			await _frames(330)
+		"go_to_find":
+			if Place.here.id == Place.HOME or _own() == null:
+				return false
+			var spot := _find_spot()
+			_own().stand_at(Place.here.map().on_ground(spot - spot.normalized() * 2.2) + Vector3.UP * 0.1)
+			await _look_at(Place.here.map().on_ground(spot) + Vector3.UP * 0.35)
 		"nodes":
 			for id in Session.garden.wilds.standing:
 				print("node: ", Session.garden.wilds.standing[id])
@@ -168,6 +187,11 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 		_:
 			return false
 	return true
+
+
+func _find_spot() -> Vector2:
+	var nights := Session.garden.market.nights
+	return Market.LOCAL.spot(Place.here, Market.LOCAL.on(Place.here.id, Session.clock.day, nights), nights)
 
 
 ## Turns to look straight at a planting slot, counted from the corner nearest the gate.

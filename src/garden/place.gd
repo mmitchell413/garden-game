@@ -1,7 +1,7 @@
 class_name Place
 extends RefCounted
 ## One of the gardens a group of gnomes can look after, read from data/gardens.json. Every
-## garden keeps its own beds, date and weather, and waits while nobody is there.
+## garden keeps its own beds, date and weather, and grows gently by itself while nobody is there.
 
 const DATA := preload("res://data/gardens.json")
 const HOME := "hollow"

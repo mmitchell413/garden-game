@@ -70,7 +70,7 @@ func _ready() -> void:
 
 
 func open() -> void:
-	_speech.text = "The moles dug these tunnels long ago. Each garden keeps its own date and waits, just as you left it, until you come back. Coins, seeds and tools come along."
+	_speech.text = "The moles dug these tunnels long ago. When you sleep, every garden wakes to a new morning. Ripe plants wait for you, and gardens you looked after that day grow best."
 	_asked = ""
 	visible = true
 	CozyTheme.reveal(self)
@@ -151,7 +151,8 @@ static func make_row(place: Place, market: Market, button: Button = null) -> Con
 	heading.add_child(state)
 	words.add_child(heading)
 	var about := Label.new()
-	about.text = "%s Good for %s." % [place.about, place.suits]
+	var find := find_text(place)
+	about.text = "%s\nGood for %s." % [find, place.suits] if find != "" else "%s Good for %s." % [place.about, place.suits]
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.add_theme_font_size_override("font_size", 17)
 	words.add_child(about)
@@ -160,6 +161,20 @@ static func make_row(place: Place, market: Market, button: Button = null) -> Con
 	if button:
 		row.add_child(button)
 	return paper
+
+
+## What this morning has brought to a garden the group knows.
+static func find_text(place: Place) -> String:
+	var is_here := place.id == Place.here.id
+	if not is_here and not Session.visits.has(place.id):
+		return ""
+	var news: String = Session.outing_clue() if is_here else str(Session.visits[place.id].get("find", ""))
+	var day: int = Session.clock.day if is_here else Session.visits[place.id]["day"]
+	if news != "" and not news.begins_with("Found today"):
+		news = "This morning: " + news
+	if GardenCalendar.festival_open(day):
+		news = ("%s The %s is on." % [news, GardenCalendar.FESTIVALS[GardenCalendar.season_of(day)]]).strip_edges()
+	return news
 
 
 ## The date there and what is waiting, or how far off it still is.

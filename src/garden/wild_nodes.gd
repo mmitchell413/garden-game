@@ -95,6 +95,10 @@ static func _landmarks(map: MapData) -> PackedVector2Array:
 			spots.append_array(PackedVector2Array(group))
 		for project: Dictionary in preload("res://src/garden/season_projects.gd").PROJECTS.values():
 			spots.append_array([project["start"], project["end"]])
+	else:
+		for place in Place.all():
+			if place.land == map.land:
+				spots.append_array(Market.LOCAL.spots_of(place))
 	return spots
 
 
