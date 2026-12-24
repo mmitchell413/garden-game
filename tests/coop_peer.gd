@@ -455,7 +455,8 @@ func _find_together(own: Gnome) -> void:
 		await _seconds(0.3)
 	var seeds: int = market.seeds.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0)
 	if _slot in [1, 2]:
-		own.stand_at(Place.here.map().on_ground(finds.spot(Place.here, id, market.nights)) + Vector3(_slot - 1.5, 0.1, 0))
+		# Measure the ground on each side, because the beach slopes.
+		own.stand_at(Place.here.map().on_ground(finds.spot(Place.here, id, market.nights) + Vector2(_slot - 1.5, 0)) + Vector3.UP * 0.1)
 		# Slower computers look at the clue first.
 		await _seconds(2.5)
 		Session.discover(token, Vector2.ZERO)
