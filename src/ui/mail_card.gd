@@ -1,4 +1,6 @@
+class_name MailCard
 extends PanelContainer
+## The mailbox: the letters of the week, and the gifts that came with them.
 
 signal closed
 
@@ -13,7 +15,7 @@ var _bundle := CozyTheme.note()
 var _older := CozyTheme.secondary(CozyTheme.button("Older", func() -> void: _turn(1)))
 var _newer := CozyTheme.secondary(CozyTheme.button("Newer", func() -> void: _turn(-1)))
 var _collect := CozyTheme.button("Collect all", func() -> void: Session.collect_mail(_night))
-var _done := CozyTheme.secondary(CozyTheme.button("Close", close))
+var _done := CozyTheme.secondary(CozyTheme.button("Back to the garden", close))
 
 
 func _ready() -> void:
@@ -92,7 +94,7 @@ func _turn(step: int) -> void:
 		(_newer if _older.disabled else _older).grab_focus()
 
 
-func _describe(id: String, count: int) -> String:
+static func describe(id: String, count: int) -> String:
 	match id:
 		"coins": return "%d coins" % count
 		"compost": return "%d scoop%s of compost" % [count, "" if count == 1 else "s"]
@@ -128,10 +130,10 @@ func _refresh() -> void:
 		_body.text += " I saw a blue feather by your mailbox. Have a peek under the leaves on the way to the gate!"
 	_sender.text = "—  " + letter[0]
 	_gift.visible = _index > 0 or post.pending.size() != 1 or post.pending.get(letter[3]) != letter[4]
-	_gift.text = "Enclosed   ·   " + _describe(letter[3], letter[4])
+	_gift.text = "Enclosed   ·   " + describe(letter[3], letter[4])
 	var gifts: Array[String] = []
 	for id in post.pending:
-		gifts.append(_describe(id, post.pending[id]))
+		gifts.append(describe(id, post.pending[id]))
 	_bundle.text = "For the garden   ·   " + ", ".join(gifts) if _collect.visible else "All gifts collected for the garden."
 
 

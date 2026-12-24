@@ -197,7 +197,7 @@ func _on_visit_pressed() -> void:
 		return
 	var address := _address_edit.text.strip_edges()
 	if address == "":
-		show_status("Type the invite code or address your friend sent you. They can find it in their break menu.")
+		show_status("Type the invite code or address your friend sent you. They can find it in their menu, under Friends.")
 		return
 	Settings.last_address = address
 	join_chosen.emit(address)

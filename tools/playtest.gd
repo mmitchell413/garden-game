@@ -22,13 +22,13 @@ func _notification(what: int) -> void:
 	# Long capture runs may lose desktop focus. Never change the real game's
 	# focus behavior or resume an intentional pause in a menu test.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and _unattended and is_instance_valid(_main):
-		if Session.is_active() and not _main._pause.visible:
+		if Session.is_active() and not _main._hud.menu.visible:
 			_resume_capture.call_deferred()
 
 
 func _resume_capture() -> void:
-	if is_instance_valid(_main) and _main._pause.visible:
-		_main._pause.close()
+	if is_instance_valid(_main) and _main._hud.menu.visible:
+		_main._hud.menu.close()
 
 
 func _ready() -> void:

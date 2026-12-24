@@ -41,6 +41,7 @@ func _ready() -> void:
 	_test_no_mark_is_left()
 	_test_guide()
 	_test_journal_ui()
+	await _test_garden_menu()
 	_test_door()
 	_test_opening_to_friends()
 	print("%d checks, %d failed" % [_checks, _failures])
@@ -832,6 +833,53 @@ func _test_journal_ui() -> void:
 	current.id = Place.here.id
 	_equal(TravelCard.state_text(current, Market.new()), "You are here", "travel identifies the current garden by ID")
 	_equal(CozyTheme.REGIONS.size(), CozyTheme.Art.size(), "one region for each painted sprite")
+
+
+## Every page has to open and to fit the smallest screen, at the largest text.
+func _test_garden_menu() -> void:
+	var small := SubViewport.new()
+	small.size = Vector2i(1280, 720)
+	add_child(small)
+	var menu := GardenMenu.new()
+	small.add_child(menu)
+	menu.photos.use(PhotoBook.ALBUM.new(), null)
+	var room := Vector2(small.size) - GardenMenu.MARGIN
+	for section: String in GardenMenu.SECTIONS:
+		for page: String in GardenMenu.SECTIONS[section][2]:
+			menu.open(section, page)
+			for i in 3:
+				await get_tree().process_frame
+			var shown := menu._views.filter(func(view: Control) -> bool: return view.visible)
+			_equal(shown.size(), 1, page + " is the only page showing")
+			_check(menu._card.get_combined_minimum_size() <= room, "%s fits, at %s" % [page, menu._card.get_combined_minimum_size()])
+			var needed := menu._scrolled.get_combined_minimum_size().x
+			_check(needed <= room.x - 56.0 - GardenMenu.RAIL_WIDTH - 22.0, "%s is not cut off at %d wide" % [page, needed])
+	menu.open("today", "overview")
+	_check(Session.is_talking, "time waits behind the menu")
+	menu.open("journal", "fish")
+	menu.open("today")
+	menu.open("journal")
+	_equal(menu.page, "fish", "a section opens on the page it was left on")
+	menu._press_key(_key(KEY_1))
+	_equal(menu.section, "today", "1 opens the first section")
+	menu._press_key(_key(KEY_E))
+	_equal(menu.page, "calendar", "E turns to the next page")
+	menu._step_page(-1)
+	menu._step_page(-1)
+	_equal(menu.page, "letters", "pages go round")
+	menu._press_key(_key(KEY_M))
+	_equal(menu.section, "places", "M goes to Places")
+	menu._press_key(_key(KEY_M))
+	_check(not menu.visible, "the same key closes it")
+	_check(not Session.is_talking, "and time goes on")
+	small.free()
+
+
+func _key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = true
+	return event
 
 
 func _test_guide() -> void:

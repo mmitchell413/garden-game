@@ -11,7 +11,6 @@ var _port := Session.DEFAULT_PORT
 var _menu := MainMenu.new()
 var _hud := Hud.new()
 var _photos := preload("res://src/ui/photo_mode.gd").new()
-var _pause := PauseMenu.new()
 
 
 func _ready() -> void:
@@ -21,7 +20,6 @@ func _ready() -> void:
 	_screen.add_child(_photos)
 	_photos.setup(world, _hud)
 	_screen.add_child(_hud)
-	_screen.add_child(_pause)
 	_screen.add_child(_menu)
 	_hud.visible = false
 	_menu.solo_chosen.connect(_start_solo)
@@ -29,16 +27,13 @@ func _ready() -> void:
 	_menu.join_chosen.connect(_start_join)
 	_menu.join_canceled.connect(_return_to_menu)
 	_menu.start_over_chosen.connect(_start_over)
-	_pause.resumed.connect(func() -> void:
-		if _hud.is_card_open() or _hud.is_calendar_open():
-			_hud.focus_card()
-		else:
-			_capture_mouse())
-	_pause.left.connect(_return_to_menu)
-	_pause.port = _port
+	_hud.menu.left.connect(_return_to_menu)
+	_hud.menu.camera_requested.connect(_photos.start)
+	_hud.menu.friends.port = _port
+	_hud.menu.photos.use(_photos.album, world)
 	_hud.card_opened.connect(func() -> void: Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE)
 	_hud.card_closed.connect(func() -> void:
-		if Session.is_active() and not _pause.visible:
+		if Session.is_active():
 			_capture_mouse())
 	Session.joined.connect(_enter_garden)
 	Session.join_failed.connect(_menu.show_status)
@@ -62,27 +57,36 @@ func _match_settings() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not Session.is_active() or _pause.visible:
+	if not Session.is_active():
 		return
 	if _photos.visible:
 		_photos.handle(event)
 		return
 	if event.is_action_pressed("camera") and not _hud.is_building() and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_photos.start()
-	elif event.is_action_pressed("calendar") or ((event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")) and _hud.is_calendar_open()):
-		_hud.toggle_calendar()
-	elif event.is_action_pressed("journal"):
-		_hud.open_journal()
 	elif event.is_action_pressed("pause") and _hud.is_building():
 		_hud.step_back_from_building()
-	elif event.is_action_pressed("pause"):
-		_pause.open()
+	elif _open_menu(event):
+		return
 	elif Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	elif event.is_action_pressed("wave"):
 		Session.send_wave()
-	elif event.is_action_pressed("pass_hour"):
+	elif event.is_action_pressed("pass_hour") and not (Controls.is_pad and _hud.is_building()):
 		Session.skip_hours(1.0)
+
+
+## Every key that leads into the menu.
+func _open_menu(event: InputEvent) -> bool:
+	if event.is_action_pressed("menu"):
+		_hud.open_menu()
+		return true
+	for action: String in GardenMenu.SHORTCUTS:
+		# While building, the arrows of a controller belong to the pieces.
+		if event.is_action_pressed(action) and not (event is InputEventJoypadButton and action != "pause" and _hud.is_building()):
+			_hud.open_menu(GardenMenu.SHORTCUTS[action])
+			return true
+	return false
 
 
 func _notification(what: int) -> void:
@@ -90,9 +94,9 @@ func _notification(what: int) -> void:
 		Session.save_garden()
 	# Release the mouse when the player switches to another window.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
-		if Session.is_active() and not _pause.visible and DisplayServer.get_name() != "headless":
+		if Session.is_active() and DisplayServer.get_name() != "headless":
 			_photos.close()
-			_pause.open()
+			_hud.open_menu("game")
 
 
 ## Runs before the menu is built, because the menu shows the name.
@@ -184,8 +188,6 @@ func _return_to_menu(message := "") -> void:
 	_hud.close_cards()
 	Session.leave()
 	world.leave()
-	get_tree().paused = false
-	_pause.visible = false
 	_hud.visible = false
 	_menu.visible = true
 	_menu.process_mode = Node.PROCESS_MODE_INHERIT

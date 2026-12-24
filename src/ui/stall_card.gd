@@ -46,7 +46,7 @@ var _shelves := HBoxContainer.new()
 var _rows := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _all := CozyTheme.button("", func() -> void: Session.trade("sell_spare", ""))
-var _bye := CozyTheme.secondary(CozyTheme.button("Goodbye", close))
+var _bye := CozyTheme.secondary(CozyTheme.button("Back to the garden", close))
 
 
 func _ready() -> void:
