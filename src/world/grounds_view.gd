@@ -129,8 +129,8 @@ func _lay_stones(point: Vector2, angle: float, length: float) -> void:
 	# One more row below fills the steps where the wall runs down a slope.
 	for row in range(-1, 3):
 		var at := point + along * (absi(row) % 2 - 0.5) * length * 0.4 + Vector2.from_angle(angle) * _rng.randf_range(-0.07, 0.07)
-		var turn := Basis(Vector3.UP, -angle + _rng.randf_range(-0.1, 0.1))
-		_stones.append(Transform3D(turn.scaled_local(Vector3(_rng.randf_range(0.5, 0.66), 0.43, length * _rng.randf_range(1.0, 1.2))), Vector3(at.x, _map.height_at(point.x, point.y) + 0.14 + row * 0.36, at.y)))
+		var turn := Foliage.lean_along(_map, point, along) * Basis(Vector3.UP, -angle + _rng.randf_range(-0.1, 0.1))
+		_stones.append(Transform3D(turn.scaled_local(Vector3(_rng.randf_range(0.5, 0.66), 0.43, length * _rng.randf_range(1.0, 1.2))), _map.on_ground(at) + Vector3.UP * (0.14 + row * 0.36)))
 		_tints.append(STONE.lerp(OLD_STONE, _rng.randf()))
 	# Taller than it looks, so that nobody hops over from a slope.
 	Props.add_box(_walls, Vector3(0.5, 4.4, length * 1.08), _map.on_ground(point) + Vector3.UP * 1.2, Basis(Vector3.UP, -angle))
