@@ -5,7 +5,7 @@ extends HBoxContainer
 
 signal chosen(species: Species, saved: bool)
 
-const PAGES: Array[String] = ["Seeds", "In season", "Common", "Rare", "Exotic", "Wildlife", "Varieties", "Ribbons", "Fish", "All", "Plant now"]
+const PAGES: Array[String] = ["Seeds", "In season", "Common", "Rare", "Exotic", "Wildlife", "Saved varieties", "Ribbons", "Fish", "All", "Plant now"]
 const VISITORS := preload("res://src/world/visitors.gd")
 const WILDLIFE := 5
 const SEEDS := 0
@@ -32,6 +32,9 @@ const PREVIEW := Vector2i(334, 180)
 const ROOMY := 1040.0
 const PREVIEW_DEPTH := -500.0
 const TURN_SPEED := 0.5
+
+## The details, which can be longer than the page at the largest text.
+var details_scroll := ScrollContainer.new()
 
 var _page := 0
 var _fish := 0
@@ -77,7 +80,12 @@ func _ready() -> void:
 	_illustration.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	_illustration.custom_minimum_size.y = 260.0
 	list.add_child(_illustration)
-	list.add_child(_grid)
+	# Room for the outline around the chosen tile.
+	var edge := MarginContainer.new()
+	edge.add_theme_constant_override("margin_left", 5)
+	edge.add_theme_constant_override("margin_top", 5)
+	edge.add_child(_grid)
+	list.add_child(edge)
 	_scroll.add_child(list)
 	var catalogue := VBoxContainer.new()
 	catalogue.add_theme_constant_override("separation", 10)
@@ -106,7 +114,7 @@ func _ready() -> void:
 	_side.add_theme_constant_override("separation", 10)
 	add_child(_side)
 	# At the largest text size the details may be longer than the page.
-	var reading := ScrollContainer.new()
+	var reading := details_scroll
 	reading.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	reading.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_side.add_child(reading)
@@ -152,7 +160,7 @@ func show_shelf(shelf: String) -> void:
 		_filters.remove_child(old)
 		old.queue_free()
 	for page: int in FILTERS.get(shelf, []):
-		var title := "All" if page == SEEDS else ("Saved varieties" if page == SAVED and shelf == "seeds" else PAGES[page])
+		var title := "All" if page == SEEDS else PAGES[page]
 		var filter := CozyTheme.tab(title, _turn_to.bind(page))
 		filter.set_meta("page", page)
 		filter.add_theme_font_size_override("font_size", 18)
@@ -166,6 +174,13 @@ func show_shelf(shelf: String) -> void:
 			_turn_to(AWARDS)
 		_:
 			_turn_to(_page if _page in FILTERS[shelf] else FILTERS[shelf][0])
+
+
+## Where the focus goes from the list of pages: the open tile, or the first.
+func first_tile() -> Control:
+	if _grid.visible and _grid.get_child_count():
+		return _grid.get_child(0)
+	return _browse if _browse.visible else _search
 
 
 func _process(delta: float) -> void:
@@ -269,6 +284,7 @@ func _show_fish(move_focus: bool) -> void:
 		var status := "%d cm" % cm if cm else "Not caught"
 		var tile := CozyTheme.button("%s\n%s  ·  %s" % [FISH.NAMES[i], season, status], _select_fish.bind(i))
 		tile.custom_minimum_size = Vector2(270, 118)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 18)
 		if cm:
 			tile.icon = ToolIcons.fish(i)
@@ -310,6 +326,7 @@ func _show_ribbons(move_focus: bool) -> void:
 		var status := "Earned" if done else "%d of %d" % [progress[id], goal[1]]
 		var tile := CozyTheme.button("%s\n%s" % [goal[0], status], _show_ribbon.bind(id))
 		tile.custom_minimum_size = Vector2(268, 92)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 19)
 		tile.icon = ToolIcons.ribbon(goal[4] if done else "a08865")
 		_mark(tile, done)
@@ -361,6 +378,7 @@ func _show_saved(move_focus: bool) -> void:
 			status = species.starts_text(packets[packet])
 		var tile := CozyTheme.button("%s\n%s" % [Species.VARIETIES[id], status], _pick.bind(species))
 		tile.custom_minimum_size = Vector2(266, 65)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
 		tile.icon = ToolIcons.variety(id, 54)
 		_mark(tile, packets.has(packet))
@@ -395,6 +413,7 @@ func _show_visitors(move_focus: bool) -> void:
 		return
 	var companion := CozyTheme.button("Clover\nGarden companion", _show_visitor.bind("clover"))
 	companion.custom_minimum_size = Vector2(266, 65)
+	companion.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	companion.add_theme_font_size_override("font_size", 17)
 	companion.icon = ToolIcons.visitor("clover", 42)
 	_mark(companion, Session.garden.market.clover_days > 0)
@@ -407,6 +426,7 @@ func _show_visitors(move_focus: bool) -> void:
 		var status := "Visited" if visits.has(habitat) else "How to invite"
 		var tile := CozyTheme.button("%s\n%s" % [guest, status], _show_visitor.bind(habitat))
 		tile.custom_minimum_size = Vector2(266, 65)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
 		tile.icon = ToolIcons.visitor(habitat, 42)
 		_mark(tile, visits.has(habitat))
@@ -429,6 +449,7 @@ func _show_collection(move_focus: bool, birds: bool) -> void:
 			label = Market.WINGS.next_visit(i, Session.clock.day, Session.clock.hour, birds)
 		var tile := CozyTheme.button("%s\n%s" % [names[i], label], _show_visitor.bind(id))
 		tile.custom_minimum_size = Vector2(266, 65)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
 		if birds:
 			tile.icon = ToolIcons.songbird(Market.WINGS.GUIDE.BIRD_COLORS[i])

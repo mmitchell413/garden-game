@@ -8,7 +8,7 @@ signal card_closed
 
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 9.0
-const HINTS := "{right_tool}  choose tool     {build}  build     {menu}  menu     {inventory}  inventory     {camera}  camera     {toggle_view}  view"
+const HINTS := "{right_tool}  choose tool     {build}  build     {menu}  menu     {inventory}  inventory     {camera}  camera     {toggle_view}  view     {pause}  settings and keys"
 ## Names of buttons are longer, so fewer fit.
 const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {menu}  menu"
 ## How long the eyes stay closed and open again on a new day.
@@ -235,6 +235,7 @@ func begin(gnome: Gnome) -> void:
 	_hinted_night = -1
 	_new_ribbons.clear()
 	_guide.start_over()
+	menu.start_over()
 	_builder.toggled.connect(_match_builder)
 	_hints.modulate.a = 1.0
 	_match_words()
@@ -262,7 +263,7 @@ func _match_words() -> void:
 			CozyTheme.float_text(words, 26 if words == _toast else 18)
 	_hints.reset_size()
 	_toolbar.offset_bottom = -24.0 if _hints.modulate.a == 0.0 else -58.0
-	_friends.visible = _friends.text != ""
+	_friends.visible = _friends.text != "" and not menu.visible
 	if is_instance_valid(_builder):
 		_match_builder()
 
@@ -384,15 +385,10 @@ func close_cards() -> void:
 	_mail.close()
 
 
-## Opens the menu at a section, or where it was last. In bed only the Game section is within
-## reach.
+## Opens the menu at a section, or where it was last.
 func open_menu(section := "", page := "") -> void:
 	if is_card_open() or not is_instance_valid(_belt):
 		return
-	if Session.is_in_bed(Session.own_id()):
-		if section not in ["", "game"]:
-			return
-		section = "game"
 	menu.remember(_belt.seed_species(), _belt.saved_packet)
 	menu.open(section, page)
 
@@ -508,6 +504,8 @@ func _on_told(text: String) -> void:
 		_stall.say(text)
 	elif _travel.visible:
 		_travel.say(text)
+	elif menu.visible:
+		menu.tell(text)
 	else:
 		_show_toast(text)
 
@@ -518,6 +516,7 @@ func _match_builder() -> void:
 	var reading := is_card_open()
 	_morning.visible = not reading
 	_status.visible = not reading
+	_friends.visible = _friends.text != "" and not menu.visible
 	_dot.visible = not reading
 	_toolbar.visible = not _belt.indoors() and not _builder.is_open and not reading and not _net.visible and not _hive and _story_spot == ""
 	_build_bar.visible = _builder.is_open and not reading
@@ -534,6 +533,11 @@ func is_building() -> bool:
 	return is_instance_valid(_builder) and _builder.is_open
 
 
+func stop_building() -> void:
+	if is_building():
+		_builder.close()
+
+
 func step_back_from_building() -> void:
 	_builder.cancel()
 
@@ -544,7 +548,7 @@ func _refresh_friends() -> void:
 		for id in Session.roster:
 			names.append(Session.roster[id]["name"] + (" (in bed)" if Session.is_in_bed(id) else ""))
 	_friends.text = "\n".join(names)
-	_friends.visible = not names.is_empty()
+	_friends.visible = not names.is_empty() and not menu.visible
 
 
 ## Eyes close at midnight and open on the new day.
@@ -1039,10 +1043,11 @@ func _show_notes(notes: Array[String]) -> void:
 
 func _refresh_sleepers() -> void:
 	_refresh_friends()
+	var is_turning_in := not _bedtime.visible and Session.is_in_bed(Session.own_id())
 	if _bedtime.visible != Session.is_in_bed(Session.own_id()):
 		Sounds.play("door", -3.0)
 	_bedtime.visible = Session.is_in_bed(Session.own_id())
-	if _bedtime.visible and not (menu.visible and menu.section == "game"):
+	if is_turning_in:
 		menu.close()
 	if not _bedtime.visible:
 		return

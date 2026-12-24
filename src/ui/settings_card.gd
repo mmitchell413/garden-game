@@ -172,7 +172,7 @@ func _make_comfort() -> Control:
 	_add_switch(page, "One press instead of holding a button down", "tap_to_hold")
 	_add_switch(page, "Press once to skip along", "skip_toggle")
 	_add_switch(page, "Show the first-day guide", "show_guide")
-	page.add_child(CozyTheme.note("There is no hurry in the garden. When you garden alone, time stops while you take a break, read the journal or stand talking."))
+	page.add_child(CozyTheme.note("There is no hurry in the garden. When you garden alone, time stops while the menu is open or you stand talking."))
 	return page
 
 

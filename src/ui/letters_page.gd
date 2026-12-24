@@ -31,6 +31,8 @@ func _ready() -> void:
 func refresh() -> void:
 	var post := Session.garden.market.post
 	_index = clampi(_index, 0, maxi(0, post.letters.size() - 1))
+	var focused := get_viewport().gui_get_focus_owner()
+	var had_focus := focused != null and _list.is_ancestor_of(focused)
 	MenuParts.clear(_list)
 	_list.visible = not post.letters.is_empty()
 	for i in post.letters.size():
@@ -38,12 +40,13 @@ func refresh() -> void:
 		var letter: Array = post.LETTERS[entry.id]
 		var button := CozyTheme.tab("%s\n%s, %s" % [letter[1], letter[0], CalendarCard.short_date(entry.day)], func() -> void:
 			_index = i
-			refresh()
-			_list.get_child(i).grab_focus())
+			refresh())
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.add_theme_font_size_override("font_size", 18)
 		button.set_pressed_no_signal(i == _index)
 		_list.add_child(button)
+		if had_focus and i == _index:
+			button.grab_focus()
 	if post.letters.is_empty():
 		_date.text = "Garden post"
 		_title.text = "No letters yet"
@@ -57,7 +60,9 @@ func refresh() -> void:
 	_title.text = words[1]
 	_body.text = words[2]
 	_sender.text = "—  " + words[0]
+	_gifts.text = "Enclosed   ·   " + MailCard.describe(words[3], words[4])
 	var waiting: Array[String] = []
 	for id: String in post.pending:
 		waiting.append(MailCard.describe(id, post.pending[id]))
-	_gifts.text = "" if waiting.is_empty() else "Waiting in your mailbox: %s." % ", ".join(waiting)
+	if not waiting.is_empty():
+		_gifts.text += "\nStill in your mailbox   ·   " + ", ".join(waiting)

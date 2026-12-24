@@ -331,7 +331,22 @@ func _code_of(event: InputEvent) -> int:
 	return 0
 
 
+## A player may have given Tab, I or M to something else before the menu used them. The menu
+## then takes the key that this left free.
+func _make_room() -> void:
+	for action: String in MENU_KEYS:
+		if Settings.keys.has(action):
+			continue
+		for other: String in Settings.keys:
+			if Settings.keys[other] == MENU_KEYS[action] and _first_events.has(other):
+				var free := _code_of(_first_events[other][0])
+				if not Settings.keys.values().has(free):
+					Settings.keys[action] = free
+				break
+
+
 func _apply_keys() -> void:
+	_make_room()
 	for action in _first_events:
 		var events: Array = _first_events[action].duplicate()
 		var code: Variant = Settings.keys.get(action, 0)

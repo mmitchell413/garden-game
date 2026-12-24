@@ -42,6 +42,7 @@ func _ready() -> void:
 	_test_guide()
 	_test_journal_ui()
 	await _test_garden_menu()
+	_test_older_keys()
 	_test_door()
 	_test_opening_to_friends()
 	print("%d checks, %d failed" % [_checks, _failures])
@@ -872,11 +873,46 @@ func _test_garden_menu() -> void:
 	menu._press_key(_key(KEY_M))
 	_check(not menu.visible, "the same key closes it")
 	_check(not Session.is_talking, "and time goes on")
+	menu.open("game", "leave")
+	menu.close()
+	menu.open("game")
+	_check(menu.page != "leave", "the way out is not where the menu opens")
+	for page: String in ["sound", "comfort", "controls"]:
+		menu.open("game", page)
+		await get_tree().process_frame
+		small.push_input(_key(KEY_RIGHT))
+		var focused := small.gui_get_focus_owner()
+		_check(focused != null and menu._view_of(page).is_ancestor_of(focused), "right goes from the list into " + page)
+	menu.open("places", "gardens")
+	for i in 3:
+		await get_tree().process_frame
+	_check(menu._is_long(), "the gardens are longer than the page at the largest text")
+	small.push_input(_key(KEY_PAGEDOWN))
+	_check(menu._scroll.scroll_vertical > 0, "Page Down shows the rest")
+	menu.say("A trip? {decline}")
+	var no := InputEventAction.new()
+	no.action = "decline"
+	no.pressed = true
+	menu._unhandled_input(no)
+	_check(menu.visible, "answering a friend leaves the menu open")
+	menu.say("")
+	small.push_input(_key(KEY_TAB))
+	_check(not menu.visible, "Tab closes the menu again")
 	small.free()
+
+
+## Keys chosen before the menu had any must go on working.
+func _test_older_keys() -> void:
+	var before := Settings.keys.duplicate()
+	Controls.reset_keys({"wave": KEY_M})
+	_equal(Controls.key_name("wave"), "M", "a chosen key stays")
+	_equal(Controls.key_name("places"), "G", "and the menu takes the one it left")
+	Controls.reset_keys(before)
 
 
 func _key(code: Key) -> InputEventKey:
 	var event := InputEventKey.new()
+	event.keycode = code
 	event.physical_keycode = code
 	event.pressed = true
 	return event

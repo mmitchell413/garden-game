@@ -53,6 +53,7 @@ func show_shortcuts() -> void:
 
 
 func show_leave() -> void:
+	var had_focus := is_instance_valid(_leave) and _leave.has_focus()
 	MenuParts.clear(self)
 	_is_sure = false
 	add_child(CozyTheme.heading("Off for now?", 30))
@@ -62,6 +63,8 @@ func show_leave() -> void:
 	_leave = CozyTheme.button("Close the garden for everyone" if _has_guests() else "Leave the garden", _on_leave_pressed)
 	_leave.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(_leave)
+	if had_focus:
+		_leave.grab_focus()
 
 
 func _has_guests() -> bool:

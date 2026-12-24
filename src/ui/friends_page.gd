@@ -106,6 +106,8 @@ func _refresh() -> void:
 
 ## Everyone else who is here. The host can say goodbye to each.
 func _list_guests() -> void:
+	var focused := get_viewport().gui_get_focus_owner()
+	var friend: int = focused.get_meta("friend", 0) if focused and _guests.is_ancestor_of(focused) else 0
 	MenuParts.clear(_guests)
 	for id: int in Session.roster:
 		if id == Session.own_id():
@@ -119,7 +121,13 @@ func _list_guests() -> void:
 		_guests.add_child(row)
 		if Session.mode != Session.Mode.HOST:
 			continue
-		row.add_child(CozyTheme.secondary(CozyTheme.button("Yes, say goodbye" if id == _asked else "Send home", _on_goodbye_pressed.bind(id))))
+		var goodbye := CozyTheme.secondary(CozyTheme.button("Yes, say goodbye" if id == _asked else "Send home", _on_goodbye_pressed.bind(id)))
+		goodbye.set_meta("friend", id)
+		row.add_child(goodbye)
+		if id == friend:
+			goodbye.grab_focus()
+	if friend and not Session.roster.has(friend):
+		_invite_button.grab_focus()
 
 
 ## A friend leaves only on the second press.
@@ -129,11 +137,6 @@ func _on_goodbye_pressed(id: int) -> void:
 	if is_sure:
 		Session.send_home(id)
 	_refresh()
-	for row in _guests.get_children():
-		if row.get_child_count() > 1 and row.get_child(1).text == "Yes, say goodbye":
-			row.get_child(1).grab_focus()
-			return
-	_invite_button.grab_focus()
 
 
 func _on_open_pressed() -> void:

@@ -28,7 +28,7 @@ func _ready() -> void:
 	_menu.join_canceled.connect(_return_to_menu)
 	_menu.start_over_chosen.connect(_start_over)
 	_hud.menu.left.connect(_return_to_menu)
-	_hud.menu.camera_requested.connect(_photos.start)
+	_hud.menu.camera_requested.connect(_open_camera)
 	_hud.menu.friends.port = _port
 	_hud.menu.photos.use(_photos.album, world)
 	_hud.card_opened.connect(func() -> void: Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE)
@@ -76,6 +76,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		Session.skip_hours(1.0)
 
 
+## From the album in the menu, which can be read while building or in bed.
+func _open_camera() -> void:
+	_hud.stop_building()
+	if not _photos.start():
+		Session.told.emit("The camera is for when you are up and about, with no trip to answer.")
+
+
 ## Every key that leads into the menu.
 func _open_menu(event: InputEvent) -> bool:
 	if event.is_action_pressed("menu"):
@@ -92,6 +99,7 @@ func _open_menu(event: InputEvent) -> bool:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		Session.save_garden()
+		Settings.save()
 	# Release the mouse when the player switches to another window.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
 		if Session.is_active() and DisplayServer.get_name() != "headless":

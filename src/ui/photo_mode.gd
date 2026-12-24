@@ -57,18 +57,20 @@ func setup(world: World, hud: Hud) -> void:
 			close())
 
 
-func start() -> void:
+## False when this is no moment for pictures.
+func start() -> bool:
 	var gnome := _world.own_gnome()
 	if not gnome or gnome.belt.is_reading or gnome.belt.is_building or gnome.belt._waking_left > 0 or gnome.is_waving():
-		return
+		return false
 	if Session.is_in_bed(Session.own_id()) or not Session.trip.is_empty() or _hud.is_card_open():
-		return
+		return false
 	gnome.taking_photo = true
 	gnome.belt.is_reading = true
 	_hud.hide()
 	show()
 	_zoom = false
 	_aim()
+	return true
 
 
 func close() -> void:

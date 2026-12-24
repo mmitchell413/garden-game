@@ -16,6 +16,9 @@ const SHADE := Color("38264466")
 const CARD := Vector2(1340.0, 790.0)
 const MARGIN := Vector2(50.0, 40.0)
 const RAIL_WIDTH := 214.0
+## How fast a stick or a press of Page Down moves a long page.
+const SCROLL_SPEED := 900.0
+const NEWS_SECONDS := 5.0
 const SETTINGS_PAGES: Array[String] = ["sound", "view", "comfort", "controls"]
 ## Section -> its name, its picture, and its pages by id.
 const SECTIONS := {
@@ -46,6 +49,11 @@ var _scrolled := MarginContainer.new()
 var _fixed := MarginContainer.new()
 var _hint := CozyTheme.note()
 var _notice := ""
+## Something that just happened, shown for a moment in place of the hints.
+var _news := ""
+var _news_left := 0.0
+## Whether the hints mention scrolling. A page only has its size a moment after it opens.
+var _says_more := false
 var _back := CozyTheme.secondary(CozyTheme.button("Back to the garden", close))
 ## Section -> the page it was left on.
 var _last_page: Dictionary[String, String] = {}
@@ -105,6 +113,7 @@ func _ready() -> void:
 	Controls.changed.connect(_on_controls_changed)
 	Session.garden_changed.connect(_on_garden_changed)
 	Session.garden_replaced.connect(_on_garden_changed.bind({"market": {}}))
+	Session.roster_changed.connect(_on_roster_changed)
 	visible = false
 
 
@@ -153,7 +162,16 @@ func _make_views() -> void:
 
 
 func _fit() -> void:
-	_card.custom_minimum_size = CARD.min(get_viewport_rect().size - MARGIN)
+	var room := get_viewport_rect().size
+	# A squarer screen has height to spare.
+	_card.custom_minimum_size = Vector2(CARD.x, maxf(CARD.y, room.y * 0.82)).min(room - MARGIN)
+
+
+## Forgets where another visit left off.
+func start_over() -> void:
+	section = "today"
+	page = "overview"
+	_last_page.clear()
 
 
 ## Opens a page, or the one last read when none is named.
@@ -174,7 +192,7 @@ func close() -> void:
 	_settings.leave()
 	Settings.save()
 	visible = false
-	_notice = ""
+	_news = ""
 	Session.is_talking = false
 	Sounds.play("page")
 	closed.emit()
@@ -191,6 +209,13 @@ func say(text: String) -> void:
 	_refresh_hint()
 
 
+## News that would otherwise pass unseen behind the menu.
+func tell(text: String) -> void:
+	_news = text
+	_news_left = NEWS_SECONDS
+	_refresh_hint()
+
+
 func _go_to(to_section: String, to_page := "") -> void:
 	section = to_section
 	var pages: Dictionary = SECTIONS[section][2]
@@ -202,6 +227,10 @@ func _go_to(to_section: String, to_page := "") -> void:
 	for id: String in pages:
 		var button := CozyTheme.tab(pages[id], _turn_to.bind(id))
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.gui_input.connect(func(event: InputEvent) -> void:
+			if event.is_action_pressed("ui_right"):
+				_enter_page()
+				button.accept_event())
 		var count := Label.new()
 		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		count.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
@@ -218,7 +247,9 @@ func _go_to(to_section: String, to_page := "") -> void:
 func _turn_to(to_page: String) -> void:
 	_settings.leave()
 	page = to_page
-	_last_page[section] = page
+	# Nobody wants to meet the way out first thing next time.
+	if page != "leave":
+		_last_page[section] = page
 	Sounds.play("page")
 	for id in _rail_buttons:
 		_rail_buttons[id].set_pressed_no_signal(id == page)
@@ -236,6 +267,34 @@ func _turn_to(to_page: String) -> void:
 		if visible and _view_of(page) == _journal:
 			_journal.show_shelf(page)
 			_rail_buttons[page].grab_focus()
+
+
+## Moves the focus from the list of pages to the first thing on the page, if there is any.
+func _enter_page() -> void:
+	var view := _view_of(page)
+	var first := _journal.first_tile() if view == _journal else _first_control(view)
+	if first:
+		first.grab_focus()
+
+
+static func _first_control(view: Control) -> Control:
+	for control: Control in view.find_children("*", "Control", true, false):
+		if control.focus_mode == Control.FOCUS_ALL and control.is_visible_in_tree() and not control is ScrollBar \
+				and not (control is BaseButton and control.disabled):
+			return control
+	return null
+
+
+## The part of the open page that may be longer than the menu.
+func _long_part() -> ScrollContainer:
+	if _scroll.visible:
+		return _scroll
+	return _journal.details_scroll if _journal.visible else null
+
+
+func _is_long() -> bool:
+	var part := _long_part()
+	return part != null and part.get_child(0).size.y > part.size.y + 1.0
 
 
 func _view_of(which: String) -> Control:
@@ -307,9 +366,9 @@ func _refresh_top() -> void:
 func _count_text(which: String, market: Market) -> String:
 	match which:
 		"letters":
-			return "%d new" % market.post.pending.size() if not market.post.pending.is_empty() else ""
+			return "" if market.post.pending.is_empty() else "gifts"
 		"seeds":
-			return str(market.seeds.values().filter(func(left_over: int) -> bool: return left_over > 0).size())
+			return str(market.seeds.keys().filter(func(id: String) -> bool: return market.seeds[id] > 0 and not id.begins_with(Species.SAVED)).size())
 		"harvest":
 			return str(HarvestPage.total(market))
 		"plants":
@@ -340,12 +399,17 @@ static func _bits(mask: int) -> int:
 
 
 func _refresh_hint() -> void:
-	if _notice != "":
+	if _news != "":
+		_hint.text = Controls.fill(_news)
+	elif _notice != "":
 		_hint.text = Controls.fill(_notice)
 	elif Controls.is_pad:
-		_hint.text = "%s %s  Sections      %s %s  Pages" % [Controls.name_of("tool_previous"), Controls.name_of("tool_next"), Controls.name_of("right_tool"), Controls.name_of("use_tool")]
+		_hint.text = "%s %s  Sections      %s %s  Pages      %s  Close" % ["tool_previous", "tool_next", "right_tool", "use_tool", "take_back"].map(Controls.name_of)
 	else:
-		_hint.text = "1 to %d  Sections      Q E  Pages" % SECTIONS.size()
+		_hint.text = "1 to %d  Sections      Q E  Pages      Esc  Close" % SECTIONS.size()
+	_says_more = _is_long()
+	if _news == "" and _notice == "" and _says_more:
+		_hint.text += "      Right stick  Scroll" if Controls.is_pad else "      Page Down  More"
 
 
 func _on_controls_changed() -> void:
@@ -358,23 +422,59 @@ func _on_controls_changed() -> void:
 
 ## Friends and the night go on behind the menu, so what it shows has to follow.
 func _on_garden_changed(patch: Dictionary) -> void:
-	if not visible or not patch.has("market"):
+	if not visible:
+		return
+	if page == "overview":
+		_fill()
+	if not patch.has("market"):
 		return
 	_refresh_top()
-	if page in ["overview", "harvest", "gardens", "neighbors", "letters"]:
+	if page in ["harvest", "gardens", "neighbors", "letters"]:
 		_fill()
 
 
-func _process(_delta: float) -> void:
+func _on_roster_changed() -> void:
 	if not visible:
 		return
+	_refresh_top()
+	if page == "leave":
+		_fill()
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	var push := Input.get_action_strength("look_down") - Input.get_action_strength("look_up") if Controls.is_pad else 0.0
+	if push and _long_part():
+		_long_part().scroll_vertical += roundi(push * SCROLL_SPEED * delta)
+	if _says_more != _is_long():
+		_refresh_hint()
+	if _news != "":
+		_news_left -= delta
+		if _news_left <= 0.0:
+			_news = ""
+			_refresh_hint()
 	_date.text = "%s  ·  %s" % [GardenCalendar.label(Session.clock.day), Session.clock.time_label()]
 	if page == "calendar":
 		_fill()
 
 
+## Tab would otherwise move the focus and never reach _unhandled_input.
+func _input(event: InputEvent) -> void:
+	if not visible or not event is InputEventKey or not event.is_action_pressed("menu"):
+		return
+	var is_letter: bool = event.unicode >= 32
+	if is_letter and get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	get_viewport().set_input_as_handled()
+	close()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not event.is_pressed() or event.is_echo():
+		return
+	# The same button may answer a friend first. The question names it.
+	if _notice != "" and event.is_action_pressed("decline"):
 		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
 		get_viewport().set_input_as_handled()
@@ -405,6 +505,10 @@ func _press_key(event: InputEventKey) -> void:
 	if event.physical_keycode in [KEY_Q, KEY_E]:
 		get_viewport().set_input_as_handled()
 		_step_page(1 if event.physical_keycode == KEY_E else -1)
+		return
+	if event.physical_keycode in [KEY_PAGEUP, KEY_PAGEDOWN] and _long_part():
+		get_viewport().set_input_as_handled()
+		_long_part().scroll_vertical += roundi(_long_part().size.y * (0.8 if event.physical_keycode == KEY_PAGEDOWN else -0.8))
 		return
 	for action: String in SHORTCUTS:
 		if event.is_action_pressed(action):
