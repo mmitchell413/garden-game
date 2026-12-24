@@ -80,7 +80,18 @@ world, with visit times and fishing seasons set for the game.
 
 The flower patches on the cottage, pond and market
 paths host different visitors each day. Check **Journal → Wildlife** for their
-next visit and the path to take.
+next visit and the path to take. Each garden has animals of its own, and the journal
+says which garden to look in and when.
+
+Every garden has something new each morning. In Cottage Hollow it is an outing, and in the
+other five one of **40 things to find**, from a hermit crab in a rock pool to an antler in the
+moss. The note at the top left says where to look, and **Journal → Wildlife → Finds** keeps
+what you learn. A find you miss costs nothing and comes round again.
+
+One night's sleep brings a new morning to every garden you have opened. Plants grow gently
+where nobody is, and never wilt, freeze or spoil there. In a garden you looked after earlier
+that day they grow as well as if you had stayed. The round door of the Mole Road has the
+morning's news from each garden.
 
 - **36 bugs** visit from **7 am to 6 pm**. Face a butterfly, moth, bee or dragonfly
   and press **E** to catch and release it. Your first catch unlocks a free

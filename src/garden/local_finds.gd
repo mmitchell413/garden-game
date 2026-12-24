@@ -240,7 +240,7 @@ static func clue(place: Place, day: int, market: Market) -> String:
 		return ""
 	if is_found(market, place.id):
 		return "Found today: %s." % FINDS[id]["name"].to_lower()
-	return "%s %s." % [FINDS[id]["clue"], describe(place.map(), spot(place, id, market.nights))]
+	return "%s. Look %s." % [FINDS[id]["clue"], describe(place.map(), spot(place, id, market.nights))]
 
 
 ## A few words for a spot, from what stands nearest to it.
