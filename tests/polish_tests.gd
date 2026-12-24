@@ -989,17 +989,16 @@ func _test_guide() -> void:
 	var far := Vector3(-9.5, 0.0, -15.0)
 	var bed := garden.layout.beds()[0]
 	var near := MapData.area_middle(garden.layout.area_of(bed))
-	var slot := garden.layout.area_of(bed).position * Garden.SLOTS_PER_SQUARE
+	var spot := Vector2(garden.layout.area_of(bed).position) + Vector2.ONE * 0.25
 	_equal(GuideCard.step_of(garden, 1, far), 0, "the guide starts at the gate")
 	_equal(GuideCard.step_of(garden, 1, near), 1, "the bed is found")
-	garden.use(Garden.Tool.SHOVEL, slot, "radish")
-	_equal(GuideCard.step_of(garden, 1, far), 2, "then it is raking")
-	garden.use(Garden.Tool.HOE, slot, "radish")
-	_equal(GuideCard.step_of(garden, 1, far), 3, "then planting")
-	garden.use(Garden.Tool.TROWEL, slot, "radish")
-	_equal(GuideCard.step_of(garden, 1, far), 4, "then watering")
-	garden.use(Garden.Tool.CAN, slot, "radish")
-	_equal(GuideCard.step_of(garden, 1, far), 5, "then explore past the gate")
+	for i in 3:
+		garden.use(Garden.Tool.SHOVEL, spot + Vector2(0.6 * i, 0.0), "radish")
+	_equal(GuideCard.step_of(garden, 1, far), 2, "then planting")
+	garden.use(Garden.Tool.TROWEL, spot, "radish")
+	_equal(GuideCard.step_of(garden, 1, far), 3, "then watering")
+	garden.use(Garden.Tool.CAN, spot, "radish")
+	_equal(GuideCard.step_of(garden, 1, far), 4, "then explore past the gate")
 	garden.first_days.pulled = true
 	_equal(GuideCard.step_of(garden, 1, far), GuideCard.STEPS.size(), "no repeat invitation after finding the planter")
 	_equal(GuideCard.step_of(garden, 2, far), GuideCard.STEPS.size(), "and then the guide is done")

@@ -8,9 +8,8 @@ const NEAR_BED := 4.5
 const WIDTH := 400.0
 const STEPS: Array[Array] = [
 	["Find your garden bed", "Walk with {the_walk} and look around with {the_look}. The bed is through the gate."],
-	["Dig the soil", "Look down at the bed and {press_use} with the shovel."],
-	["Rake it smooth", "Take the hoe with {right_tool}, which always finds the right tool. Then rake what you dug."],
-	["Plant some seeds", "{right_tool} again for the trowel. Radishes are quick, and don't mind cold nights."],
+	["Dig three holes", "Look down at the bed and {press_use} with the shovel, wherever you like. The circles show how much room your seeds want, so keep them from crossing."],
+	["Plant some seeds", "Look at a hole and take the trowel with {right_tool}, which always finds the right tool. Radishes are quick, and don't mind cold nights."],
 	["Water them", "Look at the seeds and take the watering can with {right_tool}. Then give them a drink."],
 	["Through the far gate", "Your seeds can grow while you explore. Look for two radishes beside the market path."],
 ]
@@ -64,12 +63,9 @@ static func step_of(garden: Garden, day: int, at: Vector3) -> int:
 	if not garden.plants.is_empty():
 		for id in garden.plants:
 			if day > 1 or garden.soil_under(id, "moisture") >= Garden.SEED_DAMP:
-				return STEPS.size() if day > 1 or garden.first_days.pulled or not garden.first_days.enabled else 5
-		return 4
-	var grounds := garden.soil.values().map(func(square: Dictionary) -> int: return square["ground"])
-	if grounds.has(Garden.Ground.TILLED):
+				return STEPS.size() if day > 1 or garden.first_days.pulled or not garden.first_days.enabled else 4
 		return 3
-	if grounds.has(Garden.Ground.DUG):
+	if garden.holes.size() >= 3:
 		return 2
 	for bed in garden.layout.beds():
 		var middle := MapData.area_middle(garden.layout.area_of(bed))

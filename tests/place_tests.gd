@@ -66,7 +66,6 @@ func _test_nodes(place: Place) -> void:
 
 func _test_seed_labels() -> void:
 	var view := GardenView.new()
-	view._add_marker()
 	for species in Species.all():
 		var root := Node3D.new()
 		view._add_seed_mound(root, species)
@@ -141,9 +140,9 @@ func _test_what_suits_it(place: Place) -> void:
 		garden.market.seeds[species_id] = 9
 		garden.build("raised_bed", Vector2i(0, 0), Vector2i(2, 2))
 		for square: Vector2i in garden.soil:
-			garden.soil[square]["ground"] = Garden.Ground.TILLED
 			garden.soil[square]["nutrients"] = 1.0
-		garden.use(Garden.Tool.TROWEL, Vector2i(0, 0), species_id)
+		garden.use(Garden.Tool.SHOVEL, Vector2(0.25, 0.25))
+		garden.use(Garden.Tool.TROWEL, Vector2(0.25, 0.25), species_id)
 		if not species.supports.is_empty():
 			garden.build(species.supports[0], Vector2i(0, 0), Vector2i(0, 0))
 		var plant: int = garden.plants.keys()[0]
@@ -166,7 +165,7 @@ func _test_welcome(place: Place) -> void:
 	garden.current_day = place.first_day
 	garden.welcome(Species.find(place.welcome))
 	_equal(garden.plants.size(), Garden.welcome_count(Species.find(place.welcome)), "%s has a welcome waiting" % place.id)
-	_check(garden.offer(Garden.Tool.TROWEL, (Layout.FIRST_BED.position + Vector2i(0, 2)) * Garden.SLOTS_PER_SQUARE, "radish")["can"], "with room to plant more")
+	_check(garden.offer(Garden.Tool.SHOVEL, Vector2(Layout.FIRST_BED.position) + Vector2(0.25, 2.25), "radish")["can"], "with room to plant more")
 	var weather := Weather.new(5, place.climate)
 	for day in range(place.first_day, place.first_day + GardenCalendar.DAYS_PER_YEAR):
 		for square: Vector2i in garden.soil:
@@ -210,9 +209,9 @@ func _test_travel() -> void:
 	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
 	Session.keep_garden_at(SAVE_PATH)
 	var bed := Session.garden.layout.beds()[0]
-	var slot := Garden.slots_of(Session.garden.layout.area_of(bed)).position
-	for tool: Garden.Tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL]:
-		Session.use_tool(tool, slot, "radish")
+	var spot := Vector2(Session.garden.layout.area_of(bed).position) + Vector2.ONE * 0.25
+	for tool: Garden.Tool in [Garden.Tool.SHOVEL, Garden.Tool.TROWEL]:
+		Session.use_tool(tool, spot, "radish")
 	_equal(Session.garden.plants.size(), 1, "a radish grows at home")
 	Session.clock.day = 9
 	Session.clock.hour = 13.0

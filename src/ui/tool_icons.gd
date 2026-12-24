@@ -11,6 +11,8 @@ const BUILDING := {
 	"beds": CozyTheme.Art.BED, "paths": CozyTheme.Art.PATH, "water": CozyTheme.Art.SPRINKLER,
 	"supports": CozyTheme.Art.TRELLIS, "covers": CozyTheme.Art.COVER, "wildlife": CozyTheme.Art.ROBIN,
 }
+## Two sprouts with a gap measured between them.
+const ROOM := '<path d="M6 21V12M26 21V12" stroke="#5f7a3a" stroke-width="2.6" stroke-linecap="round"/><path d="M6 13C1 13 1 7 2 6c4 0 5 3 4 7zM6 13c5 0 5-6 4-7-4 0-5 3-4 7zM26 13c-5 0-5-6-4-7 4 0 5 3 4 7zM26 13c5 0 5-6 4-7-4 0-5 3-4 7z" fill="#7f9a4c"/><path d="M5 27h22M9 23.500l-4 3.500 4 3.500M23 23.500l4 3.500-4 3.500" fill="none" stroke="#8a6a9c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
 ## In the order of DayWeather.Kind.
 const WEATHER: Array[String] = [
 	"", "", # Sun and cloud have painted icons.
@@ -236,7 +238,7 @@ static func variety(id: String, size := 54) -> Texture2D:
 
 
 static func need(which: String, size := 26) -> Texture2D:
-	return CozyTheme.art(NEEDS[which], size)
+	return _draw(ROOM, size) if which == "room" else CozyTheme.art(NEEDS[which], size)
 
 
 static func weather(kind: DayWeather.Kind, size := 34) -> Texture2D:

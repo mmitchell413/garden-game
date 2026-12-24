@@ -14,9 +14,8 @@ const GARDEN_HALF := Vector2(15.0, 11.0)
 const COTTAGE_RADIUS := 5.0
 const WATER_LEVEL := -0.35
 const CANOE_TURN := 0.9
-const SLOT := 0.8
 ## One square of the building grid, which is centered on the flat lawn.
-const SQUARE := SLOT * Garden.SLOTS_PER_SQUARE
+const SQUARE := 1.6
 const GRID_HALF := Vector2(Layout.SQUARES) * SQUARE / 2.0
 ## How far a gnome can use a tool, measured from the eyes.
 const REACH := 3.6
@@ -273,15 +272,15 @@ func on_ground(point: Vector2) -> Vector3:
 	return Vector3(point.x, height_at(point.x, point.y), point.y)
 
 
-## The middle of a planting slot, at this height above the lawn.
-static func slot_position(slot: Vector2i, height := 0.0) -> Vector3:
-	var at := (Vector2(slot) + Vector2.ONE * 0.5) * SLOT - GRID_HALF
+## A spot in the garden, at this height above the lawn.
+static func spot_position(spot: Vector2, height := 0.0) -> Vector3:
+	var at := spot * SQUARE - GRID_HALF
 	return Vector3(at.x, height, at.y)
 
 
-## The slot under a point, which may lie outside the lawn.
-static func slot_at(point: Vector3) -> Vector2i:
-	return Vector2i(((Vector2(point.x, point.z) + GRID_HALF) / SLOT).floor())
+## The spot under a point, which may lie outside the lawn.
+static func spot_at(point: Vector3) -> Vector2:
+	return (Vector2(point.x, point.z) + GRID_HALF) / SQUARE
 
 
 static func square_at(point: Vector3) -> Vector2i:

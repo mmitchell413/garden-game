@@ -3,15 +3,39 @@ extends RefCounted
 ## The garden and the rules for everything that happens in it. Holds no graphics and no
 ## networking: the host changes it, and guests receive the same changes as patches.
 ##
-## The lawn is a grid of squares. Those inside a bed have soil, and each of them has two by
-## two planting slots. Slots are counted across the whole lawn, not from the corner of a bed.
+## Beds are built on the squares of the lawn, and each square of a bed keeps count of its own
+## water and food. Holes and plants can be anywhere in a bed. Where they are is a "spot",
+## counted in squares and parts of squares from the corner of the lawn.
 
-enum Ground { ROUGH, DUG, TILLED }
 enum Tool { SHOVEL, HOE, TROWEL, CAN, SHEARS, BASKET, HATCHET, PICK }
 enum Stage { SEED, SPROUT, YOUNG, MATURE, FLOWERING, RIPE, PAST, SPENT }
 
-const SLOTS_PER_SQUARE := 2
-const SLOTS := Layout.SQUARES * SLOTS_PER_SQUARE
+const OldPlots := preload("res://src/garden/old_plots.gd")
+## Holes and stems are never closer than this, so there is room for the trowel.
+const LEAST_GAP := 0.25
+## Looking this close to a plant or a hole means that one.
+const NEARBY := 0.22
+## Holes stay this far from the sides of a bed.
+const BED_MARGIN := 0.14
+## Plants share the ground without harm until they are closer than this part less than advised.
+const LEEWAY := 0.08
+## Even the most crowded plant gets this share of a good night.
+const LEAST_ROOM := 0.3
+## Below this share of its room a plant shows that it is crowded.
+const CRAMPED := 0.8
+## The part of its own space, as a square, that a plant needs its bed to have.
+const BED_SHARE := 0.4
+## How much of its room a plant takes at each stage. Seedlings can stand close for a while.
+const BULK: Array[float] = [0.0, 0.3, 0.7, 1.0, 1.0, 1.0, 1.0, 0.0]
+## How far the can and the hoe spread around the middle, with each better tool.
+const SPREADS: Array[float] = [0.6, 1.15, 1.6]
+## How far better trowels, shears and baskets reach. The first ones do one plant at a time.
+const REACHES: Array[float] = [0.0, 1.0, 1.7]
+## Holes the shovel can dig in one go, and how far from the middle they can be.
+const HOLES_AT_ONCE: Array[int] = [1, 4, 9]
+const DIG_REACH := 4.0
+## How far from its stem, in squares, a click still puts a stake or cage at a plant.
+const SUPPORT_REACH := 1.3
 const TOOL_NAMES: Array[String] = ["shovel", "hoe", "trowel", "watering can", "shears", "basket", "hatchet", "pick"]
 const STAGE_NAMES: Array[String] = [
 	"Seed", "Sprout", "Young", "Grown", "In flower", "Ready to pick", "Past its best", "All picked",
@@ -76,14 +100,14 @@ const JUST_PLANTED := 3.0
 const NEARLY_READY := 14
 
 const WELCOME_MOISTURE := 0.75
-const NEW_SOIL := {"ground": Ground.ROUGH, "moisture": START_MOISTURE, "nutrients": START_NUTRIENTS, "rainy_days": 0}
+const NEW_SOIL := {"moisture": START_MOISTURE, "nutrients": START_NUTRIENTS, "rainy_days": 0}
 
 ## A bee can set one extra fruit per picking. Roots, greens and wind-pollinated crops are unaffected.
 const BEE_CROPS := ["cucumber", "zucchini", "strawberry", "pumpkin", "cantaloupe", "butternut",
 	"watermelon", "raspberry", "blueberry", "passionfruit", "meyer_lemon"]
 ## What every plant keeps track of. Saves from older versions get these for anything new.
 const NEW_PLANT := {
-	"species": "", "variety": false, "slot": Vector2i.ZERO, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
+	"species": "", "variety": false, "spot": Vector2.ZERO, "settled": false, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
 	"ripe_nights": 0, "waited": 0, "picked": 0, "by": 1, "frosted": 0, "bruised": 0, "bent": 0, "ended": false,
 	"chill": 0, "cropped": 0, "asleep": false, "pruned": false, "pollinated": false, "sweet": false,
 }
@@ -94,7 +118,10 @@ var layout := Layout.new()
 ## Square -> the entries of NEW_SOIL, for every square inside a bed. Moisture and nutrients
 ## run from 0 to 1.
 var soil: Dictionary[Vector2i, Dictionary] = {}
-## Plant id -> the entries of NEW_PLANT. "by" is the player who planted it, "frosted",
+## Hole id -> its spot. Holes wait for something to be planted in them.
+var holes: Dictionary[int, Vector2] = {}
+## Plant id -> the entries of NEW_PLANT. "settled" plants come from older saves and do not
+## crowd each other. "by" is the player who planted it, "frosted",
 ## "bruised" and "bent" count the nights until damage has grown out, and "ended" means a hard
 ## frost finished it. "chill" counts cold nights, "cropped" is the last year a yearly plant
 ## finished its crop, and "asleep" means it is resting for the winter. Add and remove plants with _put_plant and _remove_plant.
@@ -126,8 +153,10 @@ var wilds := WildNodes.new()
 var festival_stops := 0
 
 
-## Slot -> the id of the plant covering it.
-var _covered: Dictionary[Vector2i, int] = {}
+## Bed -> the plants in it, and plant -> its bed and the share of its roots in each square.
+var _by_bed: Dictionary[int, Array] = {}
+var _bed_of: Dictionary[int, int] = {}
+var _roots: Dictionary[int, Dictionary] = {}
 ## Square -> nutrients, for lawn where a bed stood on tired soil. It recovers with time.
 var _resting: Dictionary[Vector2i, float] = {}
 
@@ -139,17 +168,16 @@ func _init() -> void:
 
 
 static func welcome_count(species: Species) -> int:
-	return 3 if species.size <= SLOTS_PER_SQUARE else 2
+	return 3 if species.spacing < 2.0 else 2
 
 
-## Gets the first bed ready for a group that comes to a new garden: dug, raked and moist,
-## with a few half-grown plants in the back.
+## Gets the first bed ready for a group that comes to a new garden: moist, with a few
+## half-grown plants along one side.
 func welcome(species: Species) -> void:
 	for square: Vector2i in soil:
-		soil[square].merge({"ground": Ground.TILLED, "moisture": WELCOME_MOISTURE}, true)
-	var step := maxi(species.size, SLOTS_PER_SQUARE)
+		soil[square]["moisture"] = WELCOME_MOISTURE
 	for i in welcome_count(species):
-		_put_plant(_next_id, {"species": species.id, "slot": Layout.FIRST_BED.position * SLOTS_PER_SQUARE + Vector2i(i * step, 0),
+		_put_plant(_next_id, {"species": species.id, "spot": Vector2(Layout.FIRST_BED.position) + Vector2(0.5 + i * maxf(species.spacing, 1.0), 0.5),
 			"growth": species.days * 0.5, "care": 1.0, "nights": 1}.merged(NEW_PLANT))
 		_next_id += 1
 
@@ -157,44 +185,45 @@ func welcome(species: Species) -> void:
 # --- Looking things up -----------------------------------------------------------------
 
 ## Whether there is soil here to plant in.
-func has_slot(slot: Vector2i) -> bool:
-	return soil.has(square_of(slot)) and slot.x >= 0 and slot.y >= 0
+func has_spot(spot: Vector2) -> bool:
+	return spot.is_finite() and soil.has(square_of(spot))
 
 
-static func square_of(slot: Vector2i) -> Vector2i:
-	return slot / SLOTS_PER_SQUARE
+static func square_of(spot: Vector2) -> Vector2i:
+	return Vector2i(spot.floor())
 
 
-static func slots_of(squares: Rect2i) -> Rect2i:
-	return Rect2i(squares.position * SLOTS_PER_SQUARE, squares.size * SLOTS_PER_SQUARE)
+## The bed a spot is in, or 0.
+func bed_under(spot: Vector2) -> int:
+	return layout.bed_at(square_of(spot))
 
 
-## The corner slot of a plant set down around this slot. Large plants line up with squares,
-## and with a cage or stake that is waiting for them.
-func corner_for(species: Species, slot: Vector2i) -> Vector2i:
-	if species.size == 1:
-		return slot
-	var support := layout.piece_at(PieceKind.Layer.SUPPORT, square_of(slot))
-	if support and layout.pieces[support]["size"] * SLOTS_PER_SQUARE == Vector2i.ONE * species.size:
-		return layout.pieces[support]["at"] * SLOTS_PER_SQUARE
-	var corner := slot - Vector2i.ONE * (species.size / 2 - 1)
-	corner = (corner / SLOTS_PER_SQUARE) * SLOTS_PER_SQUARE
-	var bed := slots_of(layout.area_of(layout.bed_at(square_of(slot))))
-	return corner.clamp(bed.position, (bed.end - Vector2i.ONE * species.size).max(bed.position))
+## The nearest place in the same bed that is clear of its sides.
+func inside_bed(spot: Vector2) -> Vector2:
+	var bed := Rect2(layout.area_of(bed_under(spot))).grow(-BED_MARGIN)
+	return spot.clamp(bed.position, bed.end)
 
 
-static func area(corner: Vector2i, species: Species) -> Rect2i:
-	return Rect2i(corner, Vector2i.ONE * species.size)
+## The id of the plant at a spot, or 0.
+func plant_at(spot: Vector2) -> int:
+	var found := 0
+	var best := NEARBY
+	for id: int in _by_bed.get(bed_under(spot), []):
+		var gap: float = spot.distance_to(plants[id]["spot"])
+		if gap < best:
+			best = gap
+			found = id
+	return found
 
 
-static func squares_in(slots: Rect2i) -> Array[Vector2i]:
-	var first := square_of(slots.position)
-	return Layout.squares_in(Rect2i(first, square_of(slots.end - Vector2i.ONE) - first + Vector2i.ONE))
-
-
-## The id of the plant covering a slot, or 0.
-func plant_at(slot: Vector2i) -> int:
-	return _covered.get(slot, 0)
+## The id of the nearest hole, or 0.
+func hole_at(spot: Vector2, within := NEARBY) -> int:
+	var found := 0
+	for id in holes:
+		if spot.distance_to(holes[id]) < within and bed_under(holes[id]) == bed_under(spot):
+			within = spot.distance_to(holes[id])
+			found = id
+	return found
 
 
 func species_of(id: int) -> Species:
@@ -235,7 +264,82 @@ func needs(id: int, today: DayWeather) -> Dictionary:
 		"warmth": species.warmth_score(high_for(id, today)),
 		"light": species.light_score(light_for(id, today)),
 		"nutrients": 1.0 if feeds_itself else clampf(soil_under(id, "nutrients") / FULL_NUTRIENTS, 0.0, 1.0),
+		"room": room_of(id),
 	}
+
+
+## How much of the room it wants a plant has, from LEAST_ROOM to 1. Close neighbors share
+## light, water and food, more so as they grow.
+func room_of(id: int) -> float:
+	if stage_of(id) in [Stage.SEED, Stage.SPENT]:
+		return 1.0
+	var plant := plants[id]
+	var room := 1.0 / (1.0 + _crowding(plant["spot"], species_of(id), id, plant["settled"]))
+	if not plant["settled"]:
+		room *= _bed_room(species_of(id), _bed_of[id])
+	return clampf(room, LEAST_ROOM, 1.0)
+
+
+## A big plant in a small bed has nowhere to send its roots.
+func _bed_room(species: Species, bed: int) -> float:
+	return minf(layout.area_of(bed).get_area() / (BED_SHARE * species.spacing * species.spacing), 1.0) if bed else 1.0
+
+
+## How far neighbors reach into the space of a plant, all together. "when_grown" counts them
+## at their full size.
+func _crowding(spot: Vector2, species: Species, skipped := 0, is_settled := false, when_grown := false) -> float:
+	var total := 0.0
+	for id: int in _by_bed.get(bed_under(spot), []):
+		if id == skipped or (is_settled and plants[id]["settled"]):
+			continue
+		var overlap := _overlap(spot, species, plants[id]["spot"], species_of(id))
+		if overlap > 0.0:
+			var stage := stage_of(id)
+			total += overlap * (float(stage != Stage.SPENT) if when_grown else BULK[stage])
+	return total
+
+
+## How much closer than advised two plants are, as a part of the advised distance.
+static func _overlap(spot: Vector2, species: Species, other_spot: Vector2, other: Species) -> float:
+	return 1.0 - LEEWAY - spot.distance_to(other_spot) / distance_between(species, other)
+
+
+## Different plants keep the average of what each likes.
+static func distance_between(one: Species, other: Species) -> float:
+	return (one.spacing + other.spacing) / 2.0
+
+
+## The neighbor that crowds a plant the most, or would crowd one planted here, or 0.
+func closest_neighbor(spot: Vector2, species: Species, skipped := 0) -> int:
+	var found := 0
+	var most := 0.0
+	for id: int in _by_bed.get(bed_under(spot), []):
+		if id == skipped or stage_of(id) == Stage.SPENT or (skipped and plants[skipped]["settled"] and plants[id]["settled"]):
+			continue
+		var overlap := _overlap(spot, species, plants[id]["spot"], species_of(id))
+		if overlap > most:
+			most = overlap
+			found = id
+	return found
+
+
+## Whether a plant is short of room, or will be once it and its neighbors have grown.
+func is_crowded(id: int) -> bool:
+	var plant := plants[id]
+	if stage_of(id) == Stage.SPENT:
+		return false
+	return 1.0 / (1.0 + _crowding(plant["spot"], species_of(id), id, plant["settled"], true)) < CRAMPED or room_of(id) < CRAMPED
+
+
+## Whether something planted here would come to want more room.
+func is_cramped(spot: Vector2, species: Species) -> bool:
+	return _crowding(spot, species, 0, false, true) > 0.0 or _bed_room(species, bed_under(spot)) < 1.0
+
+
+## The same for a new hole, which should also keep its distance from holes that are waiting.
+func is_hole_cramped(spot: Vector2, species: Species) -> bool:
+	return is_cramped(spot, species) or holes.values().any(func(hole: Vector2) -> bool:
+		return hole != spot and bed_under(hole) == bed_under(spot) and _overlap(spot, species, hole, species) > 0.0)
 
 
 ## The share of a clear summer day's light that reaches it.
@@ -284,18 +388,40 @@ static func finish_year(species: Species, plant: Dictionary, day: int) -> void:
 	plant["growth"] = 0.0 if species.is_bulb() else maxf(species.days - species.rest_days, species.sprout_days)
 
 
+## The squares its roots reach.
 func squares_under(id: int) -> Array[Vector2i]:
-	return squares_in(area(plants[id]["slot"], species_of(id)))
+	var found: Array[Vector2i] = []
+	found.assign(_roots[id].keys())
+	return found
+
+
+## The share of a plant's roots in each square: a circle as wide as the space it likes.
+func _spread_roots(spot: Vector2, species: Species, bed: int) -> Dictionary:
+	const RINGS := 2
+	const AROUND := 8
+	var shares := {}
+	var points: Array[Vector2] = [spot]
+	for ring in RINGS:
+		for i in AROUND:
+			points.append(spot + Vector2.from_angle(TAU * i / AROUND) * minf(species.spacing / 2.0, 1.5) * (ring + 1.0) / RINGS)
+	var count := 0
+	for point in points:
+		if layout.bed_at(square_of(point)) == bed:
+			shares[square_of(point)] = shares.get(square_of(point), 0.0) + 1.0
+			count += 1
+	for square: Vector2i in shares:
+		shares[square] /= count
+	return shares
 
 
 ## The kind of bed a plant grows in.
 func bed_of(id: int) -> PieceKind:
-	return layout.kind_of(layout.bed_at(square_of(plants[id]["slot"])))
+	return layout.kind_of(layout.bed_at(square_of(plants[id]["spot"])))
 
 
 ## The cover over a plant, or null.
 func cover_of(id: int) -> PieceKind:
-	var cover := layout.piece_at(PieceKind.Layer.COVER, square_of(plants[id]["slot"]))
+	var cover := layout.piece_at(PieceKind.Layer.COVER, square_of(plants[id]["spot"]))
 	return layout.kind_of(cover) if cover else null
 
 
@@ -322,11 +448,8 @@ func lacks_support(id: int) -> bool:
 	var species := species_of(id)
 	if species.supports.is_empty() or stage_of(id) in [Stage.SEED, Stage.SPROUT, Stage.SPENT]:
 		return false
-	for square in squares_under(id):
-		var support := layout.piece_at(PieceKind.Layer.SUPPORT, square)
-		if not support or not layout.pieces[support]["kind"] in species.supports:
-			return true
-	return false
+	var support := layout.piece_at(PieceKind.Layer.SUPPORT, square_of(plants[id]["spot"]))
+	return not support or not layout.pieces[support]["kind"] in species.supports
 
 
 func fears_wind(id: int, today: DayWeather) -> bool:
@@ -340,63 +463,108 @@ func fears_hail(id: int, today: DayWeather) -> bool:
 		and not (cover and cover.stops_hail))
 
 
-## The average moisture or nutrients under a plant.
+## The moisture or nutrients that a plant's roots find.
 func soil_under(id: int, measure: String) -> float:
 	var total := 0.0
-	var squares := squares_under(id)
-	for square in squares:
-		total += soil[square][measure]
-	return total / squares.size()
+	for square: Vector2i in _roots[id]:
+		total += soil[square][measure] * _roots[id][square]
+	return total
 
 
-## The squares a watering can wets: all of a large plant, and more around it with a better can.
-func watered_squares(slot: Vector2i) -> Array[Vector2i]:
-	var found: Array[Vector2i] = []
-	for square in squares_in(touched_slots(Tool.CAN, slot)):
-		if soil.has(square):
+## The squares a watering can wets: all around a plant's roots, and more with a better can.
+func watered_squares(spot: Vector2) -> Array[Vector2i]:
+	var found := _squares_near(Tool.CAN, spot)
+	var id := plant_at(spot)
+	for square in squares_under(id) if id else ([] as Array[Vector2i]):
+		if not square in found:
 			found.append(square)
 	return found
 
 
-## The squares a tool works on at once: more with better tools, but never beyond one bed.
-func tool_area(tool: Tool, slot: Vector2i) -> Rect2i:
-	var square := square_of(slot)
-	var width := maxi(_tool_width(tool), 1)
-	var corner := square - Vector2i.ONE * (width / 2)
-	if width == 2:
-		# Spread towards the half of the square that is looked at.
-		corner = square - Vector2i.ONE + slot % SLOTS_PER_SQUARE
-	# Near an edge it slides inwards, to stay as wide as the bed allows.
-	var bed := layout.area_of(layout.bed_at(square))
-	var size := (Vector2i.ONE * width).min(bed.size)
-	return Rect2i(corner.clamp(bed.position, bed.end - size), size)
+## The squares that a pour or a scoop reaches, but never beyond one bed.
+func _squares_near(tool: Tool, spot: Vector2) -> Array[Vector2i]:
+	var found: Array[Vector2i] = [square_of(spot)]
+	for square in Layout.squares_in(Rect2i(square_of(spot), Vector2i.ONE).grow(2)):
+		if square != found[0] and layout.bed_at(square) == bed_under(spot) and spot.distance_to(Vector2(square) + Vector2.ONE * 0.5) <= reach_of(tool):
+			found.append(square)
+	return found
 
 
-## In squares. Nothing means one plant at a time.
-func _tool_width(tool: Tool) -> int:
-	var level := market.level_of(Upgrade.TOOLS[tool])
-	return level + 1 if tool in [Tool.SHOVEL, Tool.HOE, Tool.CAN] else level
+## How far around the middle a tool works, in squares, or 0 for one spot at a time.
+func reach_of(tool: Tool) -> float:
+	match tool:
+		Tool.CAN, Tool.HOE:
+			return SPREADS[_level(tool)]
+		Tool.TROWEL, Tool.SHEARS, Tool.BASKET:
+			return REACHES[_level(tool)]
+	return 0.0
 
 
-## The slots that using a tool here would touch, for the marker on the ground.
-func touched_slots(tool: Tool, slot: Vector2i, seed_id := "") -> Rect2i:
-	var id := plant_at(slot)
-	var squares := slots_of(tool_area(tool, slot))
-	if id:
-		var own := area(plants[id]["slot"], species_of(id))
-		if tool == Tool.CAN:
-			return own.merge(squares)
-		var is_wide := tool in [Tool.SHEARS, Tool.BASKET] and _tool_width(tool) > 0
-		return own.merge(squares) if is_wide and offer(tool, slot)["can"] else own
+func _level(tool: Tool) -> int:
+	return market.level_of(Upgrade.TOOLS[tool])
+
+
+## The most holes the group's shovel can dig in one go.
+func most_holes() -> int:
+	return HOLES_AT_ONCE[_level(Tool.SHOVEL)]
+
+
+## Where the shovel would dig: one hole, or a block of them spaced for a kind of seed. The
+## block slides to fit in the bed, and leaves out holes that would crowd something.
+func dig_spots(spot: Vector2, seed_id := "", count := 1) -> Array[Vector2]:
+	var found: Array[Vector2] = []
+	if not has_spot(spot) or layout.kind_of(bed_under(spot)).is_pond:
+		return found
+	spot = inside_bed(spot)
 	var species := Species.packet(seed_id)
-	if tool == Tool.TROWEL and species and (species.size > 1 or _tool_width(tool) == 0):
-		return area(corner_for(species, slot), species)
-	return squares if tool in [Tool.SHOVEL, Tool.HOE, Tool.TROWEL, Tool.CAN] else slots_of(Rect2i(square_of(slot), Vector2i.ONE))
+	var side := roundi(sqrt(clampi(count, 1, most_holes())))
+	if species and side > 1:
+		var room := Rect2(layout.area_of(bed_under(spot))).grow(-BED_MARGIN)
+		var step := maxf(species.spacing, LEAST_GAP * 1.01)
+		var across := mini(side, floori(room.size.x / step) + 1)
+		var down := mini(side, floori(room.size.y / step) + 1)
+		var block := Vector2(across - 1, down - 1) * step
+		var corner := (spot - block / 2.0).clamp(room.position, room.end - block)
+		for y in down:
+			for x in across:
+				var place := inside_bed(corner + Vector2(x, y) * step)
+				if place.distance_to(spot) <= DIG_REACH and _is_free(place) and not is_hole_cramped(place, species):
+					found.append(place)
+	if found.is_empty() and _is_free(spot):
+		found.append(spot)
+	return found
 
 
-## Growth follows the scarcest need (Liebig's law of the minimum).
+## Whether there is room for the shovel between the plants and holes.
+func _is_free(spot: Vector2) -> bool:
+	return (not holes.values().any(func(hole: Vector2) -> bool: return spot.distance_to(hole) < LEAST_GAP)
+		and not _by_bed.get(bed_under(spot), []).any(func(id: int) -> bool: return spot.distance_to(plants[id]["spot"]) < LEAST_GAP))
+
+
+## The spots that the trowel would plant, nearest first. Pond plants need no hole.
+func planting_spots(spot: Vector2) -> Array[Vector2]:
+	var found: Array[Vector2] = []
+	if not has_spot(spot):
+		return found
+	if layout.kind_of(bed_under(spot)).is_pond:
+		if _is_free(inside_bed(spot)):
+			found.append(inside_bed(spot))
+		return found
+	var first := hole_at(spot, LEAST_GAP * 1.2)
+	if first:
+		found.append(holes[first])
+	for hole: Vector2 in holes.values():
+		if not hole in found and spot.distance_to(hole) <= reach_of(Tool.TROWEL) and bed_under(hole) == bed_under(spot):
+			found.append(hole)
+	found.sort_custom(func(a: Vector2, b: Vector2) -> bool: return spot.distance_squared_to(a) < spot.distance_squared_to(b))
+	return found
+
+
+## Growth follows the scarcest need (Liebig's law of the minimum), and plants short of room
+## get less of everything.
 static func lowest(scores: Dictionary) -> float:
-	return scores.values().min()
+	var room: float = scores["room"]
+	return minf(minf(scores["water"], scores["warmth"]), minf(scores["light"], scores["nutrients"])) * room
 
 
 ## Average care so far, from 0 to 1.
@@ -427,13 +595,13 @@ func wants_pruning(id: int) -> bool:
 
 
 ## The squares under a plant, or that the hoe would work, with room for compost.
-func hungry_squares(tool: Tool, slot: Vector2i) -> Array[Vector2i]:
-	var id := plant_at(slot)
+func hungry_squares(spot: Vector2) -> Array[Vector2i]:
+	var id := plant_at(spot)
 	var found: Array[Vector2i] = []
-	if id and (species_of(id).nutrients <= 0.0 or stage_of(id) == Stage.SPENT):
+	if layout.kind_of(bed_under(spot)).is_pond or id and (species_of(id).nutrients <= 0.0 or stage_of(id) == Stage.SPENT):
 		return found
-	for square in squares_under(id) if id else Layout.squares_in(tool_area(tool, slot)):
-		if soil[square]["nutrients"] < COMPOST_LIMIT and soil[square]["ground"] == Ground.TILLED:
+	for square in squares_under(id) if id else _squares_near(Tool.HOE, spot):
+		if soil[square]["nutrients"] < COMPOST_LIMIT:
 			found.append(square)
 	return found
 
@@ -441,37 +609,42 @@ func hungry_squares(tool: Tool, slot: Vector2i) -> Array[Vector2i]:
 
 ## What a tool would do here, for the prompt on screen and for the host's check:
 ## "can" (whether it works), "text", "tool" (a better tool, or -1), "advice" (what the better
-## tool would do) and "hold" (needs a steady press, because it cannot be undone).
+## tool would do), "hold" (needs a steady press, because it cannot be undone) and "close" (a new
+## hole here would leave too little room for these seeds).
 ## With "today" given, it only suggests watering plants that need it.
-func offer(tool: Tool, slot: Vector2i, seed_id := "", today: DayWeather = null) -> Dictionary:
-	if not has_slot(slot):
+func offer(tool: Tool, spot: Vector2, seed_id := "", today: DayWeather = null, count := 1) -> Dictionary:
+	if not has_spot(spot):
 		return _refuse("")
-	var id := plant_at(slot)
+	var id := plant_at(spot)
 	match tool:
 		Tool.SHOVEL:
 			if id:
 				if stage_of(id) == Stage.SPENT:
 					return _allow("Dig in the %s" % species_of(id).title, true)
 				var digging := _allow("Dig up the %s" % species_of(id).title, true)
-				var better := _suggest(slot, id, today)
+				var better := _suggest(spot, id, today)
 				digging["tool"] = better["tool"]
 				digging["advice"] = better["text"]
 				return digging
-			if _has_ground(tool, slot, Ground.ROUGH):
-				return _allow("Dig the soil")
+			if not hole_at(spot):
+				var spots := dig_spots(spot, seed_id, count)
+				if not spots.is_empty():
+					return _offer_digging(spots, seed_id)
+				if not layout.kind_of(bed_under(spot)).is_pond:
+					return _refuse("No room for another hole here")
 		Tool.HOE:
-			if not id and _has_ground(tool, slot, Ground.DUG):
-				return _allow("Rake it smooth")
-			if not hungry_squares(tool, slot).is_empty():
+			if not id and hole_at(spot):
+				return _allow("Fill in the hole" if _holes_to_fill(spot).size() == 1 else "Fill in the holes")
+			if not hungry_squares(spot).is_empty():
 				if market.compost > 0:
 					return _allow("Feed with compost, %d left" % market.compost)
 				if not id:
 					return _refuse("No compost left.\n%s sells it, and old plants dug in make more" % Neighbor.with_trade(Neighbor.Trade.SEEDS).title)
 		Tool.TROWEL:
 			if not id:
-				return _offer_planting(slot, seed_id)
+				return _offer_planting(spot, seed_id)
 		Tool.CAN:
-			for wet_square in watered_squares(slot):
+			for wet_square in watered_squares(spot):
 				if soil[wet_square]["moisture"] < FULL_MOISTURE:
 					return _allow("Water")
 			return _refuse("Well watered")
@@ -480,23 +653,33 @@ func offer(tool: Tool, slot: Vector2i, seed_id := "", today: DayWeather = null) 
 				return _allow("%s the %s" % [species_of(id).harvest_verb, _harvest_name(id)])
 			if id and tool == Tool.SHEARS and wants_pruning(id):
 				return _allow("Prune the %s" % species_of(id).title)
-	return _suggest(slot, id, today)
+	return _suggest(spot, id, today)
 
 
-## Whether any soil within the tool's reach is in this state.
-func _has_ground(tool: Tool, slot: Vector2i, ground: int) -> bool:
-	for square in Layout.squares_in(tool_area(tool, slot)):
-		if soil[square]["ground"] == ground:
-			return true
-	return false
+func _offer_digging(spots: Array[Vector2], seed_id: String) -> Dictionary:
+	var words := "Dig a hole" if spots.size() == 1 else "Dig %d holes" % spots.size()
+	var species := Species.packet(seed_id)
+	var is_close := species != null and spots.any(func(place: Vector2) -> bool: return is_hole_cramped(place, species))
+	if is_close:
+		var is_small := spots.all(func(place: Vector2) -> bool: return _crowd_warning(place, species).contains("bigger"))
+		words += "\nA bigger bed would suit %s better" % species.starts_name() if is_small else "\nA little close for %s" % species.starts_name()
+	return _allow(words).merged({"close": is_close}, true)
+
+
+func _holes_to_fill(spot: Vector2) -> Array[int]:
+	var found: Array[int] = [hole_at(spot)]
+	for id in holes:
+		if _level(Tool.HOE) > 0 and id != found[0] and bed_under(holes[id]) == bed_under(spot) and spot.distance_to(holes[id]) <= reach_of(Tool.HOE):
+			found.append(id)
+	return found
 
 
 func _allow(text: String, hold := false) -> Dictionary:
-	return {"can": true, "text": text, "tool": -1, "advice": "", "hold": hold}
+	return {"can": true, "text": text, "tool": -1, "advice": "", "hold": hold, "close": false}
 
 
 func _refuse(text: String, tool := -1) -> Dictionary:
-	return {"can": false, "text": text, "tool": tool, "advice": text, "hold": false}
+	return {"can": false, "text": text, "tool": tool, "advice": text, "hold": false, "close": false}
 
 
 func _harvest_name(id: int) -> String:
@@ -508,14 +691,11 @@ func _harvest_name(id: int) -> String:
 
 
 ## The tool that would help here, when the one in hand does not.
-func _suggest(slot: Vector2i, id: int, today: DayWeather) -> Dictionary:
+func _suggest(spot: Vector2, id: int, today: DayWeather) -> Dictionary:
 	if not id:
-		match soil[square_of(slot)]["ground"]:
-			Ground.ROUGH:
-				return _refuse("Dig the soil", Tool.SHOVEL)
-			Ground.DUG:
-				return _refuse("Rake it smooth", Tool.HOE)
-		return _refuse("Plant something", Tool.TROWEL)
+		if hole_at(spot) or layout.kind_of(bed_under(spot)).is_pond:
+			return _refuse("Plant something", Tool.TROWEL)
+		return _refuse("Dig a hole", Tool.SHOVEL)
 	var species := species_of(id)
 	match stage_of(id):
 		Stage.SPENT:
@@ -535,70 +715,97 @@ func _suggest(slot: Vector2i, id: int, today: DayWeather) -> Dictionary:
 		return _refuse("Prune the %s" % species.title, Tool.SHEARS)
 	if market.compost > 0 and species.nutrients > 0.0 and soil_under(id, "nutrients") < FULL_NUTRIENTS:
 		return _refuse("Feed with compost", Tool.HOE)
+	if is_crowded(id):
+		return _refuse("A little crowded")
 	return _refuse("Growing nicely" if plants[id]["stress"] == 0 else "Getting better")
 
 
-func _offer_planting(slot: Vector2i, seed_id: String) -> Dictionary:
+func _offer_planting(spot: Vector2, seed_id: String) -> Dictionary:
 	var species := Species.packet(seed_id)
 	if species == null:
 		return _refuse("")
-	var is_pond := layout.kind_of(layout.bed_at(square_of(slot))).is_pond
+	var is_pond := layout.kind_of(bed_under(spot)).is_pond
 	if species.is_pond_plant() and not is_pond:
 		return _refuse("%s grows in a pond.\nPress {build} to build one" % species.label())
 	if is_pond and not species.is_pond_plant():
 		return _refuse("%s would not like living in a pond" % species.label())
-	var slots := area(corner_for(species, slot), species)
-	for square in squares_in(slots):
-		if not soil.has(square):
-			return _refuse("This bed is too small for %s" % species.named())
-	for covered in Layout.squares_in(slots):
-		if _covered.has(covered):
-			return _refuse("Not enough room for %s here" % species.named())
-	# Large plants need several squares, which is easy to miss when the nearest one is ready.
-	if species.size > SLOTS_PER_SQUARE and soil[square_of(slot)]["ground"] == Ground.TILLED:
-		for square in squares_in(slots):
-			if soil[square]["ground"] != Ground.TILLED:
-				return _refuse("%s needs %s squares.\nDig and rake the others first" % [species.label(), species.squares_word()])
-	for square in squares_in(slots):
-		if soil[square]["ground"] == Ground.ROUGH:
-			return _refuse("Dig the soil", Tool.SHOVEL)
-	for square in squares_in(slots):
-		if soil[square]["ground"] == Ground.DUG:
-			return _refuse("Rake it smooth", Tool.HOE)
+	var spots := planting_spots(spot)
+	if spots.is_empty():
+		return _refuse("Not enough room here" if is_pond else "Dig a hole first", -1 if is_pond else Tool.SHOVEL)
 	if seed_id.begins_with(Species.SAVED):
 		var name: String = Species.VARIETIES[species.id]
 		if market.seeds.get(seed_id, 0) < 1:
 			return _refuse("No %s seeds left. Grow more %s to find another." % [name, species.title])
-		return _allow("Plant %s" % name)
+		return _allow("Plant %s%s" % [name, _crowd_warnings(spots, species, market.seeds[seed_id])])
 	if market.seeds.get(seed_id, 0) < 1:
 		return _refuse("No %s left.\n%s sells them at the market" % [species.starts_name(), Neighbor.with_trade(Neighbor.Trade.SEEDS).title])
-	return _allow("Plant %s" % species.named())
+	var count := mini(spots.size(), market.seeds[seed_id])
+	var what := species.named() if count == 1 else "%d %s" % [count, species.starts_name()]
+	# A pond has no holes to aim for, so holding the button there keeps its distance too.
+	return _allow("Plant %s%s" % [what, _crowd_warnings(spots, species, count)]).merged({
+		"close": is_pond and is_cramped(spots[0], species)}, true)
+
+
+## The first warning about any of the places the trowel would plant, or "".
+func _crowd_warnings(spots: Array[Vector2], species: Species, count: int) -> String:
+	for spot in spots.slice(0, count):
+		var warning := _crowd_warning(spot, species)
+		if warning != "":
+			return warning
+	return ""
+
+
+## A word before planting something where it will want more room, or "".
+func _crowd_warning(spot: Vector2, species: Species) -> String:
+	var neighbor := closest_neighbor(spot, species)
+	if neighbor:
+		return "\nClose to the %s, so both will grow slowly" % species_of(neighbor).title
+	if _bed_room(species, bed_under(spot)) < 1.0:
+		return "\nA bigger bed would suit it better"
+	return "\nClose to another hole" if is_hole_cramped(spot, species) else ""
 
 
 ## Uses a tool and returns what changed, or an empty dictionary if it could not be used.
 ## "say" is a line for the gnome who did it.
-func use(tool: Tool, slot: Vector2i, seed_id := "", player := 1) -> Dictionary:
-	if not offer(tool, slot, seed_id)["can"]:
+func use(tool: Tool, spot: Vector2, seed_id := "", player := 1, count := 1) -> Dictionary:
+	if not offer(tool, spot, seed_id, null, count)["can"]:
 		return {}
-	var id := plant_at(slot)
+	var id := plant_at(spot)
 	match tool:
 		Tool.SHOVEL:
-			return _dig_in(id) if id else _work_ground(tool, slot, Ground.ROUGH, Ground.DUG)
+			if id:
+				return _dig_in(id)
+			var dug := {"holes": {}}
+			for place in dig_spots(spot, seed_id, count):
+				_open_hole(place, dug)
+			return dug
 		Tool.HOE:
-			if not id and _has_ground(tool, slot, Ground.DUG):
-				return _work_ground(tool, slot, Ground.DUG, Ground.TILLED)
-			return _feed(hungry_squares(tool, slot))
+			if not id and hole_at(spot):
+				var filled := {"holes": {}}
+				for hole in _holes_to_fill(spot):
+					holes.erase(hole)
+					filled["holes"][hole] = null
+				return filled
+			return _feed(hungry_squares(spot))
 		Tool.TROWEL:
-			return _plant(slot, seed_id, player)
+			return _plant(spot, seed_id, player)
 		Tool.CAN:
 			var wetter := {}
-			for wet_square in watered_squares(slot):
+			for wet_square in watered_squares(spot):
 				soil[wet_square]["moisture"] = minf(soil[wet_square]["moisture"] + ONE_POUR, 1.0)
 				wetter[wet_square] = soil[wet_square].duplicate()
 			return {"soil": wetter}
 		Tool.SHEARS, Tool.BASKET:
-			return _harvest(tool, slot) if is_ready(id) and species_of(id).harvest_tool == tool else _prune(id)
+			return _harvest(tool, id) if is_ready(id) and species_of(id).harvest_tool == tool else _prune(id)
 	return {}
+
+
+func _open_hole(spot: Vector2, patch: Dictionary) -> void:
+	if not patch.has("holes"):
+		patch["holes"] = {}
+	holes[_next_id] = spot
+	patch["holes"][_next_id] = spot
+	_next_id += 1
 
 
 func _prune(id: int) -> Dictionary:
@@ -623,31 +830,26 @@ func _feed(squares: Array[Vector2i]) -> Dictionary:
 	return {"soil": changed, "market": market.to_dictionary(), "say": "A good meal for the soil."}
 
 
-func _work_ground(tool: Tool, slot: Vector2i, from: int, to: int) -> Dictionary:
-	var changed := {}
-	for square in Layout.squares_in(tool_area(tool, slot)):
-		if soil[square]["ground"] == from:
-			soil[square]["ground"] = to
-			changed[square] = soil[square].duplicate()
-	return {"soil": changed}
-
-
-func _plant(slot: Vector2i, seed_id: String, player: int) -> Dictionary:
-	var spots: Array[Vector2i] = [slot]
-	if Species.packet(seed_id).size == 1 and _tool_width(Tool.TROWEL) > 0:
-		spots.append_array(Layout.squares_in(slots_of(tool_area(Tool.TROWEL, slot))))
-	var planted := {}
-	for spot in spots:
-		if not _offer_planting(spot, seed_id)["can"]:
-			continue
-		var id := _next_id
-		_next_id += 1
+func _plant(spot: Vector2, seed_id: String, player: int) -> Dictionary:
+	var species := Species.packet(seed_id)
+	var patch := {"plants": {}, "holes": {}}
+	for place in planting_spots(spot):
+		if market.seeds[seed_id] < 1:
+			break
+		# A plant keeps the number of its hole. Ponds have none.
+		var id := hole_at(place)
+		if id:
+			holes.erase(id)
+			patch["holes"][id] = null
+		else:
+			id = _next_id
+			_next_id += 1
 		market.seeds[seed_id] -= 1
-		var species := Species.packet(seed_id)
 		_put_plant(id, {"species": species.id, "variety": seed_id.begins_with(Species.SAVED),
-			"slot": corner_for(species, spot), "by": player}.merged(NEW_PLANT))
-		planted[id] = plants[id].duplicate()
-	return {"plants": planted, "market": market.to_dictionary()}
+			"spot": place, "by": player}.merged(NEW_PLANT))
+		patch["plants"][id] = plants[id].duplicate()
+	patch["market"] = market.to_dictionary()
+	return patch
 
 
 func _dig_in(id: int) -> Dictionary:
@@ -658,28 +860,35 @@ func _dig_in(id: int) -> Dictionary:
 	var was_seed: bool = stage_of(id) == Stage.SEED or plants[id]["growth"] < JUST_PLANTED or is_moved or species.lifts
 	var bulk: float = 0.0 if was_seed and not plants[id]["ended"] else plants[id]["growth"] / species.days
 	for square in squares_under(id):
-		soil[square]["nutrients"] = minf(soil[square]["nutrients"] + COMPOST * bulk, 1.0)
+		soil[square]["nutrients"] = minf(soil[square]["nutrients"] + COMPOST * bulk * _pull(id, square), 1.0)
 		changed[square] = soil[square].duplicate()
 	var packet := (Species.SAVED if plants[id]["variety"] else "") + species.id
+	var spot: Vector2 = plants[id]["spot"]
+	var is_pond := bed_of(id).is_pond
 	_remove_plant(id)
 	if bulk >= 0.5:
-		market.compost += maxi(species.squares(), 1)
+		market.compost += roundi(species.squares())
 	if was_seed:
 		market.seeds[packet] = market.seeds.get(packet, 0) + 1
 	var words := "The %s goes back in your seed box." if was_seed else "The %s goes into the soil, and will feed the next one."
-	return {"soil": changed, "plants": {id: null}, "market": market.to_dictionary(), "say": words % (species.starts_name(1) if was_seed else species.title)}
+	var patch := {"soil": changed, "plants": {id: null}, "market": market.to_dictionary(), "say": words % (species.starts_name(1) if was_seed else species.title)}
+	if not is_pond:
+		_open_hole(spot, patch)
+	return patch
+
+
+## How strongly a plant draws on a square, where 1 is a plant with that square to itself.
+func _pull(id: int, square: Vector2i) -> float:
+	return minf(species_of(id).squares() * _roots[id][square], 1.0)
 
 
 ## Picks the plant here, and with a better tool the ripe ones of its kind around it too.
-func _harvest(tool: Tool, slot: Vector2i) -> Dictionary:
-	var first := plant_at(slot)
+func _harvest(tool: Tool, first: int) -> Dictionary:
 	var species := species_of(first)
 	var picked: Array[int] = [first]
-	if _tool_width(tool) > 0:
-		for near in Layout.squares_in(slots_of(tool_area(tool, slot))):
-			var id := plant_at(near)
-			if id and not id in picked and plants[id]["species"] == species.id and is_ready(id):
-				picked.append(id)
+	for id: int in _by_bed[_bed_of[first]]:
+		if id != first and plants[id]["species"] == species.id and is_ready(id) and plants[id]["spot"].distance_to(plants[first]["spot"]) <= reach_of(tool):
+			picked.append(id)
 	var is_past := stage_of(first) == Stage.PAST
 	var quality := 0.0
 	var patch := {"soil": {}, "plants": {}}
@@ -721,10 +930,11 @@ func _pick(id: int, patch: Dictionary) -> void:
 		plant["growth"] = species.days - species.regrow_days
 		patch["plants"][id] = plant.duplicate()
 		return
-	# Pulling up a root leaves its soil loose, ready to plant again. Its leaves stay behind.
-	var square := square_of(plant["slot"])
+	# Pulling up a root leaves a hole, ready to plant again. Its leaves stay behind.
+	var square := square_of(plant["spot"])
 	soil[square]["nutrients"] = minf(soil[square]["nutrients"] + LEAF_COMPOST, 1.0)
 	_remove_plant(id)
+	_open_hole(plant["spot"], patch)
 	patch["soil"][square] = soil[square].duplicate()
 	patch["plants"][id] = null
 
@@ -732,15 +942,19 @@ func _pick(id: int, patch: Dictionary) -> void:
 func _put_plant(id: int, plant: Dictionary) -> void:
 	if plants.has(id):
 		_remove_plant(id)
+	var bed := bed_under(plant["spot"])
 	plants[id] = plant
-	for slot in Layout.squares_in(area(plant["slot"], species_of(id))):
-		_covered[slot] = id
+	_bed_of[id] = bed
+	if not _by_bed.has(bed):
+		_by_bed[bed] = []
+	_by_bed[bed].append(id)
+	_roots[id] = _spread_roots(plant["spot"], species_of(id), bed)
 
 
 func _remove_plant(id: int) -> void:
-	for slot in Layout.squares_in(area(plants[id]["slot"], species_of(id))):
-		if _covered.get(slot) == id:
-			_covered.erase(slot)
+	_by_bed[_bed_of[id]].erase(id)
+	_bed_of.erase(id)
+	_roots.erase(id)
 	plants.erase(id)
 
 
@@ -784,12 +998,31 @@ func craft(kind_id: String) -> Dictionary:
 ## The squares a new piece would take. A cage or stake settles around the plant it is for.
 func building_area(kind: PieceKind, from: Vector2i, to: Vector2i) -> Rect2i:
 	if kind.layer == PieceKind.Layer.SUPPORT and kind.placing == PieceKind.Placing.FIXED:
-		for slot in Layout.squares_in(slots_of(Rect2i(from, Vector2i.ONE))):
-			var id := plant_at(slot)
-			if id and species_of(id).size == kind.size.x * SLOTS_PER_SQUARE:
-				return Rect2i(square_of(plants[id]["slot"]), kind.size)
+		var middle := Vector2(from) + Vector2.ONE * 0.5
+		var best := SUPPORT_REACH
+		for id: int in _by_bed.get(layout.bed_at(from), []):
+			var square := square_of(plants[id]["spot"])
+			var gap: float = 0.0 if square == from else middle.distance_to(plants[id]["spot"])
+			if gap < best and kind.id in species_of(id).supports and not layout.piece_at(kind.layer, square):
+				best = gap
+				from = square
 	var bed := rebuilt_bed(kind, from, to)
 	return layout.area_of(bed) if bed else layout.area_for(kind, from, to)
+
+
+## Where a cage or stake stands: around a plant in its square that it can hold, or in the middle.
+func propped_spot(space: Rect2i, kind: PieceKind) -> Vector2:
+	var middle := Vector2(space.position) + Vector2(space.size) / 2.0
+	if space.size != Vector2i.ONE or kind.placing != PieceKind.Placing.FIXED:
+		return middle
+	var found := middle
+	var best := INF
+	for id: int in _by_bed.get(layout.bed_at(space.position), []):
+		var spot: Vector2 = plants[id]["spot"]
+		if square_of(spot) == space.position and kind.id in species_of(id).supports and spot.distance_to(middle) < best:
+			best = spot.distance_to(middle)
+			found = spot
+	return found
 
 
 ## The bed that a click with another kind of bed would rebuild in place, or 0.
@@ -809,7 +1042,7 @@ func why_not_build(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -
 	if bed:
 		if not layout.belongs_to(bed, player):
 			return "Only the host can change this bed"
-		if kind.is_pond != layout.kind_of(bed).is_pond and not _plants_in(bed).is_empty():
+		if kind.is_pond != layout.kind_of(bed).is_pond and not plants_in(bed).is_empty():
 			return "Its plants would not like that.\nDig them up first"
 	else:
 		var reason := layout.why_not(kind, building_area(kind, from, to), 0, player)
@@ -875,9 +1108,10 @@ func build(kind_id: String, from: Vector2i, to: Vector2i, player := 1) -> Dictio
 			for square in Layout.squares_in(layout.area_of(bed)):
 				_flood(square)
 				patch["soil"][square] = soil[square].duplicate()
+			_drop_holes(bed, patch)
 		# Its plants stand at a new height.
 		patch["plants"] = {}
-		for id in _plants_in(bed):
+		for id in plants_in(bed):
 			patch["plants"][id] = plants[id].duplicate()
 		return patch
 	if kind.placing in [PieceKind.Placing.EACH, PieceKind.Placing.LINE]:
@@ -926,9 +1160,23 @@ func _put_piece(piece: Dictionary, patch: Dictionary) -> void:
 			patch["soil"][square] = soil[square].duplicate()
 
 
+func _holes_in(bed: int) -> Array[int]:
+	var found: Array[int] = []
+	for id in holes:
+		if bed_under(holes[id]) == bed:
+			found.append(id)
+	return found
+
+
+func _drop_holes(bed: int, patch: Dictionary) -> void:
+	patch["holes"] = {}
+	for id in _holes_in(bed):
+		holes.erase(id)
+		patch["holes"][id] = null
+
+
 ## Pond mud needs no digging and never dries.
 func _flood(square: Vector2i) -> void:
-	soil[square]["ground"] = Ground.TILLED
 	soil[square]["moisture"] = 1.0
 
 
@@ -938,12 +1186,12 @@ func why_keep(id: int) -> String:
 		return "Bottle the honey first, or move the hive instead"
 	if layout.kind_of(id).is_heated():
 		var bed := layout.bed_at(layout.pieces[id]["at"])
-		for plant in _plants_in(bed) if bed else ([] as Array[int]):
+		for plant in plants_in(bed) if bed else ([] as Array[int]):
 			if Climate.here().needs_glass(species_of(plant)) and stage_of(plant) != Stage.SPENT:
 				return "The %s needs this to stay warm.\nMove the whole bed instead" % species_of(plant).title
 	if not layout.kind_of(id).is_bed():
 		return ""
-	for plant in _plants_in(id):
+	for plant in plants_in(id):
 		if stage_of(plant) != Stage.SPENT:
 			return "Something is growing here.\nMove the bed instead, or dig up its plants first"
 	if layout.beds().size() == 1:
@@ -961,7 +1209,8 @@ func take_back(id: int) -> Dictionary:
 		market.store(layout.pieces[id]["kind"], 1)
 	var patch := {"pieces": {id: null}, "soil": {}, "plants": {}, "market": market.to_dictionary()}
 	if layout.kind_of(id).is_bed():
-		for plant in _plants_in(id):
+		_drop_holes(id, patch)
+		for plant in plants_in(id):
 			_remove_plant(plant)
 			patch["plants"][plant] = null
 		for fitting in layout.fittings_of(id):
@@ -981,9 +1230,9 @@ func moved_area(id: int, corner: Vector2i, is_turned: bool) -> Rect2i:
 	var kind := layout.kind_of(id)
 	if kind.placing == PieceKind.Placing.BED:
 		return layout.area_for(kind, corner, corner)
-	if kind.placing == PieceKind.Placing.FIXED and kind.needs_bed():
-		return building_area(kind, corner, corner)
 	var size: Vector2i = layout.pieces[id]["size"]
+	if kind.placing == PieceKind.Placing.FIXED and kind.needs_bed() and size == kind.size:
+		return building_area(kind, corner, corner)
 	size = Vector2i(size.y, size.x) if is_turned else size
 	return Rect2i(corner.clamp(Vector2i.ZERO, (Layout.SQUARES - size).max(Vector2i.ZERO)), size)
 
@@ -1004,9 +1253,11 @@ func move_piece(id: int, corner: Vector2i, is_turned: bool, half_turn := false) 
 	var is_bed := layout.kind_of(id).is_bed()
 	var fittings: Array[int] = []
 	var growing: Array[int] = []
+	var open: Array[int] = []
 	if is_bed:
+		open = _holes_in(id)
 		fittings = layout.fittings_of(id)
-		growing = _plants_in(id)
+		growing = plants_in(id)
 	var moving: Dictionary[int, Dictionary] = {}
 	moving[id] = {"at": to.position, "size": to.size}
 	if layout.kind_of(id).group == "decor":
@@ -1028,6 +1279,10 @@ func move_piece(id: int, corner: Vector2i, is_turned: bool, half_turn := false) 
 	if is_bed:
 		_carry_soil(from, to, is_turned, patch)
 		_carry_plants(growing, from, to, is_turned, patch)
+		patch["holes"] = {}
+		for hole in open:
+			holes[hole] = _carried_spot(holes[hole], from, to, is_turned)
+			patch["holes"][hole] = holes[hole]
 	if layout.kind_of(id).group == "water" or is_bed:
 		patch["soil"].merge(sprinkle(), true)
 	return patch
@@ -1047,10 +1302,8 @@ func _carry_soil(from: Rect2i, to: Rect2i, is_turned: bool, patch: Dictionary) -
 func _carry_plants(growing: Array[int], from: Rect2i, to: Rect2i, is_turned: bool, patch: Dictionary) -> void:
 	var lifted: Dictionary[int, Dictionary] = {}
 	for id in growing:
-		var offset: Vector2i = plants[id]["slot"] - from.position * SLOTS_PER_SQUARE
 		lifted[id] = plants[id].duplicate()
-		lifted[id]["slot"] = to.position * SLOTS_PER_SQUARE + _carried(
-			offset, Vector2i.ONE * species_of(id).size, from.size * SLOTS_PER_SQUARE, is_turned)
+		lifted[id]["spot"] = _carried_spot(plants[id]["spot"], from, to, is_turned)
 		_remove_plant(id)
 	for id in lifted:
 		_put_plant(id, lifted[id])
@@ -1062,12 +1315,19 @@ static func _carried(offset: Vector2i, size: Vector2i, bed_size: Vector2i, is_tu
 	return Vector2i(bed_size.y - offset.y - size.y, offset.x) if is_turned else offset
 
 
-func _plants_in(bed: int) -> Array[int]:
+static func _carried_spot(spot: Vector2, from: Rect2i, to: Rect2i, is_turned: bool) -> Vector2:
+	var offset := spot - Vector2(from.position)
+	if not is_turned:
+		return Vector2(to.position) + offset
+	# On the line between two squares, stay with the one it was in.
+	if offset.y == floorf(offset.y):
+		offset.y += 0.001
+	return Vector2(to.position) + Vector2(from.size.y - offset.y, offset.x)
+
+
+func plants_in(bed: int) -> Array[int]:
 	var found: Array[int] = []
-	for slot in Layout.squares_in(slots_of(layout.area_of(bed))):
-		var id := plant_at(slot)
-		if id and plants[id]["slot"] == slot:
-			found.append(id)
+	found.assign(_by_bed.get(bed, []))
 	return found
 
 
@@ -1150,7 +1410,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 		var species := species_of(id)
 		var plant := plants[id]
 		var score := lowest(needs(id, today))
-		var squares := squares_in(area(plant["slot"], species))
+		var squares := squares_under(id)
 		var is_idle := is_resting(id, today.day)
 		# Cold only makes a plant wait. It is not a sign of poor care.
 		var high := high_for(id, today)
@@ -1168,12 +1428,12 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 		for square in squares:
 			if before not in [Stage.SEED, Stage.SPENT] and not is_idle:
 				is_planted[square] = true
-				soil[square]["nutrients"] = clampf(soil[square]["nutrients"] - species.nutrients * score, LEAST_NUTRIENTS, 1.0)
+				soil[square]["nutrients"] = clampf(soil[square]["nutrients"] - species.nutrients * score * _pull(id, square), LEAST_NUTRIENTS, 1.0)
 		_weather_plant(id, today, snow, report)
 		_turn_season(id, tomorrow)
 		var after := stage_of(id)
 		if was_small and plant["growth"] >= JUST_PLANTED and not plant["variety"] and plant["picked"] == 0 \
-				and after != Stage.SPENT and market.try_variety(species.id, id, plant["slot"]):
+				and after != Stage.SPENT and market.try_variety(species.id, id, square_of(plant["spot"])):
 			plant["variety"] = true
 			_count(report["varieties"], species.id)
 		if bees and before == Stage.FLOWERING and not is_idle and not plant["pollinated"] \
@@ -1487,7 +1747,7 @@ func to_dictionary() -> Dictionary:
 		"outing": outing.snapshot(),
 		"project": project.snapshot(),
 		"wilds": wilds.to_dictionary(),
-		"resting": _resting.duplicate(), "soil": soil.duplicate(true), "plants": plants.duplicate(true), "market": market.to_dictionary(), "next_id": _next_id, "rained": rained, "today": current_day, "festival_stops": festival_stops}
+		"resting": _resting.duplicate(), "soil": soil.duplicate(true), "holes": holes.duplicate(), "plants": plants.duplicate(true), "market": market.to_dictionary(), "next_id": _next_id, "rained": rained, "today": current_day, "festival_stops": festival_stops}
 
 
 ## Rebuilds a garden from saved or received data, or returns null if it does not add up.
@@ -1530,14 +1790,22 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 			if not ground is Dictionary or not _fits(ground.merged(NEW_SOIL), NEW_SOIL):
 				return null
 			garden.soil[square] = ground.merged(NEW_SOIL)
+			garden.soil[square].erase("ground")
 	for id: Variant in raw["plants"]:
 		if not id is int or not raw["plants"][id] is Dictionary:
 			return null
-		var plant: Dictionary = raw["plants"][id].merged(NEW_PLANT)
+		var plant: Dictionary = OldPlots.settle(raw["plants"][id]).merged(NEW_PLANT)
 		if not garden._can_hold(plant):
 			return null
 		garden._put_plant(id, plant)
 	garden._next_id = raw["next_id"]
+	var open: Variant = raw.get("holes", {})
+	if not open is Dictionary:
+		return null
+	for id: Variant in open:
+		if not id is int or not open[id] is Vector2 or not garden.has_spot(open[id]):
+			return null
+		garden.holes[id] = open[id]
 	var resting: Variant = raw.get("resting", {})
 	if resting is Dictionary:
 		for square: Variant in resting:
@@ -1571,12 +1839,11 @@ func _can_hold(plant: Dictionary) -> bool:
 		return false
 	if plant["variety"] and not Species.VARIETIES.has(plant["species"]):
 		return false
-	return Layout.squares_in(area(plant["slot"], Species.find(plant["species"]))).all(
-		func(slot: Vector2i) -> bool: return has_slot(slot) and not _covered.has(slot))
+	return has_spot(plant["spot"])
 
 
-## Saves from before there was building had one bed, with squares and slots counted from its
-## corner, and plants that brought their own supports.
+## Saves from before there was building had one bed, with squares and planting places counted
+## from its corner, and plants that brought their own supports.
 static func _from_one_bed(raw: Dictionary) -> Dictionary:
 	var squares := Layout.squares_in(Layout.FIRST_BED)
 	if raw["soil"].size() != squares.size():
@@ -1592,10 +1859,10 @@ static func _from_one_bed(raw: Dictionary) -> Dictionary:
 		if not plant is Dictionary or not plant.get("slot") is Vector2i or not plant.get("species") is String:
 			return {}
 		moved[id] = plant.duplicate()
-		moved[id]["slot"] += slots_of(Layout.FIRST_BED).position
+		moved[id]["slot"] += Layout.FIRST_BED.position * OldPlots.PLACES
 		var species := Species.find(plant["species"])
 		if species and not species.supports.is_empty():
-			var square := square_of(moved[id]["slot"])
+			var square := square_of(OldPlots.spot_of(species.id, moved[id]["slot"]))
 			garden.build(species.supports[0], square, square)
 	# These were never paid for.
 	for id in garden.layout.pieces:
@@ -1642,6 +1909,11 @@ func apply_patch(patch: Dictionary) -> void:
 			soil.erase(square)
 		else:
 			soil[square] = patch["soil"][square].duplicate()
+	for id: int in patch.get("holes", {}):
+		if patch["holes"][id] == null:
+			holes.erase(id)
+		else:
+			holes[id] = patch["holes"][id]
 	for id: int in patch.get("plants", {}):
 		if patch["plants"][id] != null:
 			_put_plant(id, patch["plants"][id].duplicate())

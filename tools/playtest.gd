@@ -6,7 +6,6 @@ extends Node
 const FRAMES_PER_SECOND := 60.0
 const PIXELS_PER_DEGREE := PI / 180.0 / Gnome.MOUSE_SCALE
 ## Slots are counted from the corner of the first bed.
-const FIRST_SLOT := Layout.FIRST_BED.position * Garden.SLOTS_PER_SQUARE
 const ARRIVE_DISTANCE := 0.35
 ## In the order Godot numbers them.
 const PAD_BUTTONS: Array[String] = ["a", "b", "x", "y", "view", "guide", "menu", "left_stick", "right_stick", "lb", "rb", "up", "down", "left", "right"]
@@ -127,7 +126,9 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 		"aim":
 			if words.size() < 3 or _own() == null:
 				return false
-			await _aim(Vector2i(words[1].to_int(), words[2].to_int()))
+			await _aim(Vector2(words[1].to_float(), words[2].to_float()))
+		"plant":
+			return words.size() == 5 and _plant(words[1], Vector2(words[2].to_float(), words[3].to_float()), words[4].to_float())
 		"square":
 			if words.size() < 3 or _own() == null:
 				return false
@@ -194,10 +195,25 @@ func _find_spot() -> Vector2:
 	return Market.LOCAL.spot(Place.here, Market.LOCAL.on(Place.here.id, Session.clock.day, nights), nights)
 
 
-## Turns to look straight at a planting slot, counted from the corner nearest the gate.
-func _aim(slot: Vector2i) -> void:
-	slot += FIRST_SLOT
-	await _look_at(MapData.slot_position(slot, GardenView.soil_height(slot)))
+## Turns to look straight at a spot, in squares from the corner of the first bed.
+func _aim(spot: Vector2) -> void:
+	spot += Vector2(Layout.FIRST_BED.position)
+	await _look_at(MapData.spot_position(spot, GardenView.soil_height(spot)))
+
+
+## Puts a plant in the first bed, already this share of the way to its harvest.
+func _plant(species_id: String, spot: Vector2, share: float) -> bool:
+	var garden := Session.garden
+	spot += Vector2(Layout.FIRST_BED.position)
+	garden.market.seeds[species_id] = maxi(garden.market.seeds.get(species_id, 0), 1)
+	garden.use(Garden.Tool.SHOVEL, spot)
+	garden.use(Garden.Tool.TROWEL, spot, species_id)
+	var id := garden.plant_at(spot)
+	if not id:
+		return false
+	garden.plants[id]["growth"] = garden.species_of(id).days * share
+	Session.garden_replaced.emit()
+	return true
 
 
 func _look_at(point: Vector3) -> void:
@@ -223,16 +239,16 @@ func _mouse_button(is_down: bool) -> void:
 	await _frames(2)
 
 
-## Walks to each slot and clicks it with the tool in hand: tend X Y X Y ...
+## Walks to each spot and clicks it with the tool in hand: tend X Y X Y ...
 func _tend(words: PackedStringArray) -> bool:
 	for i in range(1, words.size() - 1, 2):
-		var slot := Vector2i(words[i].to_int(), words[i + 1].to_int())
-		if not Session.garden.has_slot(slot + FIRST_SLOT):
+		var spot := Vector2(words[i].to_float(), words[i + 1].to_float())
+		if not Session.garden.has_spot(spot + Vector2(Layout.FIRST_BED.position)):
 			return false
-		var at := MapData.slot_position(slot + FIRST_SLOT)
+		var at := MapData.spot_position(spot + Vector2(Layout.FIRST_BED.position))
 		if Vector2(at.x - _own().position.x, at.z - _own().position.z).length() > 2.2:
 			await _walk_to(Vector2(at.x, at.z + 1.6))
-		await _aim(slot)
+		await _aim(spot)
 		await _use(0.05)
 	return true
 

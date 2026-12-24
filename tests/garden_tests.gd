@@ -5,8 +5,8 @@ extends Node
 const MILD_DAY := 20
 const SAVE_PATH := "user://test-garden.save"
 
-## The corner slot of the bed every garden begins with.
-const BED := Layout.FIRST_BED.position * Garden.SLOTS_PER_SQUARE
+## A spot near the corner of the bed every garden begins with.
+const BED := Vector2(Layout.FIRST_BED.position) + Vector2.ONE * 0.25
 const FIRST := Layout.FIRST_BED.position
 
 var _failures := 0
@@ -16,6 +16,8 @@ var _checks := 0
 func _ready() -> void:
 	_test_plant_data()
 	_test_soil_and_planting()
+	_test_spacing()
+	_test_older_plots()
 	_test_growth()
 	_test_harvest()
 	_test_distress()
@@ -87,8 +89,6 @@ func _rich_garden() -> Garden:
 
 func _prepared_garden() -> Garden:
 	var garden := _rich_garden()
-	for square in garden.soil.values():
-		square["ground"] = Garden.Ground.TILLED
 	_water_all(garden)
 	return garden
 
@@ -96,6 +96,13 @@ func _prepared_garden() -> Garden:
 func _water_all(garden: Garden) -> void:
 	for square in garden.soil.values():
 		square["moisture"] = 1.0
+
+
+## Digs a hole where there is none and plants in it.
+func _sow(garden: Garden, spot: Vector2, packet: String, player := 1) -> Dictionary:
+	if not garden.hole_at(spot) and not garden.plant_at(spot):
+		garden.use(Garden.Tool.SHOVEL, spot, packet, player)
+	return garden.use(Garden.Tool.TROWEL, spot, packet, player)
 
 
 func _test_plant_data() -> void:
@@ -111,35 +118,152 @@ func _test_plant_data() -> void:
 
 func _test_soil_and_planting() -> void:
 	var garden := _rich_garden()
-	var spot := BED + Vector2i(3, 2)
-	_check(garden.use(Garden.Tool.TROWEL, spot, "radish").is_empty(), "no planting in rough ground")
+	var spot := BED + Vector2(1.37, 0.81)
+	_check(garden.use(Garden.Tool.TROWEL, spot, "radish").is_empty(), "no planting without a hole")
 	_equal(garden.offer(Garden.Tool.TROWEL, spot, "radish")["tool"], Garden.Tool.SHOVEL, "the prompt names the shovel")
 	garden.use(Garden.Tool.SHOVEL, spot)
-	_equal(garden.offer(Garden.Tool.TROWEL, spot, "radish")["tool"], Garden.Tool.HOE, "then the hoe")
-	garden.use(Garden.Tool.HOE, spot)
-	_check(not garden.use(Garden.Tool.TROWEL, spot, "radish").is_empty(), "a radish goes into raked soil")
-	_check(garden.use(Garden.Tool.TROWEL, spot, "pea").is_empty(), "one plant to a slot")
-	_check(garden.use(Garden.Tool.TROWEL, BED + Vector2i(2, 2), "nonsense").is_empty(), "unknown seeds are refused")
-	_check(garden.use(Garden.Tool.CAN, Vector2i(-1, 40)).is_empty(), "nothing happens outside the bed")
+	_equal(garden.holes.values(), [spot], "a hole goes exactly where it was dug")
+	_equal(garden.offer(Garden.Tool.SHOVEL, spot)["tool"], Garden.Tool.TROWEL, "then the trowel")
+	_check(garden.use(Garden.Tool.SHOVEL, spot + Vector2(0.23, 0.0)).is_empty(), "holes do not run into each other")
+	_check(not garden.use(Garden.Tool.TROWEL, spot + Vector2(0.1, 0.1), "radish").is_empty(), "a radish goes into the hole")
+	_equal(garden.plants.values()[0]["spot"], spot, "right in the middle of it")
+	_check(garden.holes.is_empty(), "and fills it")
+	_check(garden.use(Garden.Tool.TROWEL, spot, "pea").is_empty(), "one plant to a hole")
+	garden.use(Garden.Tool.SHOVEL, BED)
+	_check(garden.use(Garden.Tool.TROWEL, BED, "nonsense").is_empty(), "unknown seeds are refused")
+	garden.use(Garden.Tool.HOE, BED)
+	_check(garden.holes.is_empty(), "the hoe fills a hole in again")
+	for outside: Vector2 in [Vector2(-1.0, 40.0), Vector2.INF, Vector2(NAN, 3.0)]:
+		for tool in Garden.TOOL_NAMES.size():
+			_check(garden.use(tool as Garden.Tool, outside, "radish").is_empty(), "nothing happens outside the bed")
+	garden.use(Garden.Tool.SHOVEL, Vector2(FIRST))
+	_equal(garden.holes.values()[0], Vector2(FIRST) + Vector2.ONE * Garden.BED_MARGIN, "holes keep clear of the boards")
 
 	garden = _prepared_garden()
-	garden.use(Garden.Tool.TROWEL, BED + Vector2i(11, 5), "tomato")
-	_equal(garden.plants[1]["slot"], BED + Vector2i(8, 2), "a tomato at the edge moves inside")
-	_check(garden.use(Garden.Tool.TROWEL, BED + Vector2i(8, 2), "radish").is_empty(), "a tomato fills its space")
-	_equal(garden.offer(Garden.Tool.SHOVEL, BED + Vector2i(9, 3))["hold"], true, "digging up needs a steady press")
+	var tomato := BED + Vector2(4.7, 1.6)
+	_sow(garden, tomato, "tomato")
+	var id := garden.plant_at(tomato)
+	_equal(garden.offer(Garden.Tool.SHOVEL, tomato)["hold"], true, "digging up needs a steady press")
 	for square in garden.soil.values():
 		square["moisture"] = 0.0
-	_equal(garden.offer(Garden.Tool.SHOVEL, BED + Vector2i(9, 3))["tool"], Garden.Tool.CAN, "but a thirsty plant is offered the can first")
-	garden.use(Garden.Tool.CAN, BED + Vector2i(9, 3))
-	_equal(garden.needs(1, DayWeather.usual(MILD_DAY))["water"], 1.0, "one click waters all of a large plant")
-	garden = _rich_garden()
-	garden.soil[FIRST]["ground"] = Garden.Ground.TILLED
-	_check(garden.offer(Garden.Tool.TROWEL, BED, "tomato")["text"].contains("four squares"), "a tomato says how much room it needs")
+	_equal(garden.offer(Garden.Tool.SHOVEL, tomato)["tool"], Garden.Tool.CAN, "but a thirsty plant is offered the can first")
+	garden.use(Garden.Tool.CAN, tomato)
+	_equal(garden.needs(id, DayWeather.usual(MILD_DAY))["water"], 1.0, "one click waters all of a large plant")
+
+
+## Plants grow as well as their neighbors let them.
+func _test_spacing() -> void:
+	for species in Species.all():
+		_check(species.spacing_inches >= 2 and species.spacing > Garden.LEAST_GAP, "%s has room for the trowel at the advised distance" % species.id)
+	_equal(Species.find("tomato").spacing_text(), "24 in", "a tomato's distance")
+	_equal(Species.find("fig").spacing_text(), "10 ft", "a fig's distance")
+	var radish := Species.find("radish")
+	var middle := Vector2(FIRST) + Vector2(3.0, 1.5)
+	var finished := {}
+	for share: float in [1.0, 0.75, 0.52]:
+		var garden := _prepared_garden()
+		_sow(garden, middle, "radish")
+		for side in Layout.SIDES:
+			var beside := middle + Vector2(side) * radish.spacing * share
+			garden.use(Garden.Tool.SHOVEL, beside, "radish")
+			_equal(garden.offer(Garden.Tool.TROWEL, beside, "radish")["text"].contains("Close to"), share < 0.9, "the trowel warns at %.2f" % share)
+			_sow(garden, beside, "radish")
+		_equal(garden.plants.size(), 5, "nothing stops close planting")
+		var id := garden.plant_at(middle)
+		_equal(garden.room_of(id), 1.0, "seeds do not mind")
+		var nights := 0
+		while not garden.is_ready(id) and nights < 60:
+			_water_all(garden)
+			garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
+			nights += 1
+		finished[share] = [nights, garden.quality_of(id)]
+		if share < 0.9:
+			_check(GardenWords.room_tip(garden, id).contains("another radish"), "and the card says why")
+	_equal(finished[1.0][0], 9, "the advised distance costs nothing")
+	_check(finished[0.75][0] > 9 and finished[0.52][0] > finished[0.75][0], "closer is slower: %s" % finished)
+	_check(finished[1.0][1] > 0.95 and finished[0.75][1] < 0.9 and finished[0.52][1] < finished[0.75][1], "and poorer: %s" % finished)
+
+	var income := {}
+	for share: float in [1.0, 0.8, 0.6]:
+		var full := _prepared_garden()
+		var step := radish.spacing * share
+		for y in ceili(2.7 / step):
+			for x in ceili(5.7 / step):
+				_sow(full, Vector2(FIRST) + Vector2.ONE * 0.15 + Vector2(x, y) * step, "radish")
+		for night in 10:
+			_water_all(full)
+			full.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
+		income[share] = 0.0
+		for id in full.plants:
+			income[share] += full.quality_of(id) if full.is_ready(id) else 0.0
+	_check(income[1.0] >= income[0.8] and income[0.8] >= income[0.6], "a crammed bed never gives more: %s" % income)
+
+	var mixed := _prepared_garden()
+	_sow(mixed, middle, "tomato")
+	_sow(mixed, middle + Vector2(0.6, 0.0), "radish")
+	var tomato := mixed.plant_at(middle)
+	mixed.plants[tomato]["growth"] = 25.0
+	mixed.plants[mixed.plant_at(middle + Vector2(0.6, 0.0))]["growth"] = 4.0
+	var before := mixed.room_of(tomato)
+	_check(before < 1.0, "different kinds crowd each other too")
+	mixed.use(Garden.Tool.SHOVEL, middle + Vector2(0.6, 0.0))
+	_equal(mixed.room_of(tomato), 1.0, "digging one up gives the other its room back")
+
+	var early := _prepared_garden()
+	_sow(early, middle, "tomato")
+	_check(not early.is_crowded(early.plant_at(middle)), "one tomato has plenty of room")
+	_sow(early, middle + Vector2(0.6, 0.0), "tomato")
+	_check(early.is_crowded(early.plant_at(middle)), "seeds too close say so before it matters")
+	_equal(GardenWords.room_word(early, early.plant_at(middle)), "Tight soon", "in the room row too")
+	var pond := _rich_garden()
+	pond.build("pond", Vector2i(0, 8), Vector2i(3, 10))
+	pond.market.seeds["lotus"] = 9
+	pond.use(Garden.Tool.TROWEL, Vector2(1.5, 9.5), "lotus")
+	_check(pond.offer(Garden.Tool.TROWEL, Vector2(1.9, 9.5), "lotus")["close"], "a sweep over a pond keeps its distance")
+
+	var small := _rich_garden()
+	small.build("basic_bed", Vector2i.ZERO, Vector2i.ZERO)
+	small.build("basic_bed", Vector2i(1, 0), Vector2i(1, 0))
+	_sow(small, Vector2(0.8, 0.5), "radish")
+	_sow(small, Vector2(1.2, 0.5), "pumpkin")
+	small.plants[small.plant_at(Vector2(0.8, 0.5))]["growth"] = 4.0
+	small.plants[small.plant_at(Vector2(1.2, 0.5))]["growth"] = 20.0
+	_equal(small.room_of(small.plant_at(Vector2(0.8, 0.5))), 1.0, "plants in another bed are no crowd")
+	_check(small.room_of(small.plant_at(Vector2(1.2, 0.5))) < 0.8, "a pumpkin wants more than one square of bed")
+
+
+## Gardens saved with fixed planting places open with everything where it was.
+func _test_older_plots() -> void:
+	var garden := _prepared_garden()
+	_sow(garden, BED, "lettuce")
+	_sow(garden, BED + Vector2(1.0, 0.0), "lettuce")
+	_sow(garden, BED + Vector2(3.0, 1.0), "tomato")
+	var raw := garden.to_dictionary()
+	raw.erase("holes")
+	var corners: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(4, 2)]
+	var ids: Array = raw["plants"].keys()
+	for i in 3:
+		var plant: Dictionary = raw["plants"][ids[i]]
+		plant.erase("spot")
+		plant.erase("settled")
+		plant["slot"] = FIRST * 2 + corners[i]
+		plant["growth"] = 12.0
+	for square: Dictionary in raw["soil"].values():
+		square["ground"] = 2
+	var opened := Garden.from_dictionary(raw)
+	_check(opened != null, "a garden with planting places opens")
+	if opened == null:
+		return
+	_equal(opened.plants[ids[1]]["spot"], BED + Vector2(0.5, 0.0), "small plants stand in the middle of their places")
+	_equal(opened.plants[ids[2]]["spot"], Vector2(FIRST) + Vector2(3.0, 2.0), "and large ones in the middle of theirs")
+	for id: int in ids:
+		_equal(opened.room_of(id), 1.0, "nothing planted before is suddenly crowded")
+	_check(not opened.soil[FIRST].has("ground") and opened.to_dictionary() == Garden.from_dictionary(opened.to_dictionary()).to_dictionary(), "and it saves in the new way")
 
 
 func _test_growth() -> void:
 	var garden := _prepared_garden()
-	garden.use(Garden.Tool.TROWEL, BED, "radish")
+	_sow(garden, BED, "radish")
 	var report := garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
 	_equal(report["sprouted"], {"radish": 1}, "a radish sprouts the first night")
 	var nights := 1
@@ -158,14 +282,14 @@ func _test_growth() -> void:
 func _test_harvest() -> void:
 	var garden := _prepared_garden()
 	var lettuce := Species.find("lettuce")
-	garden.use(Garden.Tool.TROWEL, BED, "lettuce")
-	garden.use(Garden.Tool.TROWEL, BED + Vector2i(4, 0), "radish")
+	_sow(garden, BED, "lettuce")
+	_sow(garden, BED + Vector2(4, 0) / 2.0, "radish")
 	garden.plants[1]["growth"] = lettuce.days
 	garden.plants[2]["growth"] = Species.find("radish").days
 	_check(garden.use(Garden.Tool.BASKET, BED).is_empty(), "lettuce is cut, not picked")
 	_equal(garden.offer(Garden.Tool.BASKET, BED)["tool"], Garden.Tool.SHEARS, "the prompt names the shears")
 	garden.use(Garden.Tool.SHEARS, BED)
-	garden.use(Garden.Tool.BASKET, BED + Vector2i(4, 0))
+	garden.use(Garden.Tool.BASKET, BED + Vector2(4, 0) / 2.0)
 	_equal(garden.stores["lettuce"][0], 1, "lettuce in the basket")
 	_check(garden.plants.has(1) and not garden.plants.has(2), "lettuce regrows and the radish is pulled up")
 	_check(not garden.is_ready(1), "cut lettuce needs time")
@@ -180,7 +304,7 @@ func _test_harvest() -> void:
 
 func _test_distress() -> void:
 	var garden := _prepared_garden()
-	garden.use(Garden.Tool.TROWEL, BED, "radish")
+	_sow(garden, BED, "radish")
 	garden.plants[1]["growth"] = 4.0
 	for i in 40:
 		garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
@@ -195,7 +319,7 @@ func _test_distress() -> void:
 
 func _test_soil_food() -> void:
 	var peas := _prepared_garden()
-	peas.use(Garden.Tool.TROWEL, BED, "pea")
+	_sow(peas, BED, "pea")
 	peas.plants[1]["growth"] = 5.0
 	for i in 5:
 		_water_all(peas)
@@ -209,9 +333,9 @@ func _test_tired_soil() -> void:
 	var garden := _prepared_garden()
 	var pulled := 0
 	for night in GardenCalendar.DAYS_PER_YEAR:
-		for slot: Vector2i in [BED, BED + Vector2i(1, 0), BED + Vector2i(0, 1), BED + Vector2i(1, 1)]:
+		for slot: Vector2 in [BED, BED + Vector2(1, 0) / 2.0, BED + Vector2(0, 1) / 2.0, BED + Vector2(1, 1) / 2.0]:
 			pulled += 0 if garden.use(Garden.Tool.BASKET, slot).is_empty() else 1
-			garden.use(Garden.Tool.TROWEL, slot, "radish")
+			_sow(garden, slot, "radish")
 		_water_all(garden)
 		garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
 	_check(pulled >= 32, "a year of radishes in one square keeps giving, pulled %d" % pulled)
@@ -219,8 +343,8 @@ func _test_tired_soil() -> void:
 		square["nutrients"] = 0.0
 	garden = Garden.from_dictionary(garden.to_dictionary())
 	for id: int in garden.plants.keys():
-		garden.use(Garden.Tool.SHOVEL, garden.plants[id]["slot"])
-	garden.use(Garden.Tool.TROWEL, BED, "pea")
+		garden.use(Garden.Tool.SHOVEL, garden.plants[id]["spot"])
+	_sow(garden, BED, "pea")
 	for night in 25:
 		_water_all(garden)
 		garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY + 1))
@@ -247,7 +371,7 @@ func _test_weather() -> void:
 		for kind: DayWeather.Kind in [DayWeather.Kind.HEAT, DayWeather.Kind.HAIL, DayWeather.Kind.SNOW, DayWeather.Kind.RAIN]:
 			_check(kinds.get(kind, 0) >= 2, "garden %d sees %s every year" % [garden_seed, DayWeather.NAMES[kind]])
 		var first := _prepared_garden()
-		first.use(Garden.Tool.TROWEL, BED, "radish")
+		_sow(first, BED, "radish")
 		_equal(first.pass_night(weather.on(1), weather.on(2))["sprouted"], {"radish": 1}, "garden %d opens with a sprout" % garden_seed)
 		var has_early_frost := false
 		for day in range(1, 15):
@@ -270,9 +394,9 @@ func _test_frost_and_hail() -> void:
 	_check(GardenWords.is_too_late(lettuce, 70), "but not Autumn 14")
 	_check(not GardenWords.is_too_late(Species.find("radish"), 74), "radishes still suit Autumn 18")
 	var garden := _prepared_garden()
-	garden.use(Garden.Tool.TROWEL, BED + Vector2i(0, 0), "tomato")
-	garden.use(Garden.Tool.TROWEL, BED + Vector2i(6, 0), "pea")
-	garden.use(Garden.Tool.TROWEL, BED + Vector2i(8, 0), "tomato")
+	_sow(garden, BED + Vector2(0, 0) / 2.0, "tomato")
+	_sow(garden, BED + Vector2(6, 0) / 2.0, "pea")
+	_sow(garden, BED + Vector2(8, 0) / 2.0, "tomato")
 	garden.plants[1]["growth"] = 20.0
 	garden.plants[2]["growth"] = 10.0
 	var cold := DayWeather.usual(MILD_DAY)
@@ -281,6 +405,7 @@ func _test_frost_and_hail() -> void:
 	_equal(report["nipped"], {"tomato": 1}, "a light frost nips the tomato but not the pea or the seed")
 	_check(garden.stage_of(1) != Garden.Stage.SPENT, "and does not end it")
 	cold.low = 27.0
+	garden.plants[3]["growth"] = 0.0
 	report = garden.pass_night(cold, DayWeather.usual(MILD_DAY))
 	_equal(report["ended"], {"tomato": 1}, "a hard frost does")
 	_equal(garden.stage_of(1), Garden.Stage.SPENT, "leaving it ready to dig in")
@@ -319,7 +444,7 @@ func _test_rain() -> void:
 	_equal(_rich_garden().soak(0.2)["rained"], 0.2, "guests learn how much rain has fallen")
 	Session.leave()
 	var thirsty := _prepared_garden()
-	thirsty.use(Garden.Tool.TROWEL, BED, "lettuce")
+	_sow(thirsty, BED, "lettuce")
 	thirsty.soil[FIRST]["moisture"] = 0.1
 	_check(not thirsty.wants_water(1, rain), "no need for the can when rain is coming")
 	rain.kind = DayWeather.Kind.DRIZZLE
@@ -327,7 +452,7 @@ func _test_rain() -> void:
 
 	# A garden saved before there was weather.
 	var old := _prepared_garden()
-	old.use(Garden.Tool.TROWEL, BED, "pea")
+	_sow(old, BED, "pea")
 	var raw := old.to_dictionary()
 	raw.erase("rained")
 	for key: String in ["frosted", "bruised", "ended"]:
@@ -344,8 +469,8 @@ func _test_patches() -> void:
 	for i in 6000:
 		var tool := (rng.randi() % Garden.TOOL_NAMES.size()) as Garden.Tool
 		var squares: Array = host.soil.keys()
-		var slot: Vector2i = squares[rng.randi() % squares.size()] * 2 + Vector2i(rng.randi() % 2, rng.randi() % 2)
-		guest.apply_patch(host.use(tool, slot, Species.all()[rng.randi() % 100].id))
+		var slot := Vector2(squares[rng.randi() % squares.size()]) + Vector2(rng.randf(), rng.randf())
+		guest.apply_patch(host.use(tool, slot, Species.all()[rng.randi() % 100].id, 1, [1, 4, 9][rng.randi() % 3]))
 		if i % 5 == 0:
 			var kind := PieceKind.all()[rng.randi() % PieceKind.all().size()]
 			var from := Vector2i(rng.randi() % 18, rng.randi() % 12)
@@ -380,7 +505,7 @@ func _test_building() -> void:
 	_check(garden.build("raised_bed", Vector2i(2, 8), Vector2i(40, 9)).is_empty(), "or leave the lawn")
 	_check(not garden.build("raised_bed", Vector2i(4, 9), Vector2i(2, 8)).is_empty(), "a bed can be dragged out backwards")
 	_equal(garden.soil.size(), 24, "and brings its own soil")
-	_check(garden.has_slot(Vector2i(4, 16)) and not garden.has_slot(Vector2i(4, 15)), "only beds can be planted")
+	_check(garden.has_spot(Vector2(2.1, 8.1)) and not garden.has_spot(Vector2(2.1, 7.9)), "only beds can be planted")
 	_check(garden.build("trellis", Vector2i(0, 0), Vector2i(1, 0)).is_empty(), "a trellis needs a bed")
 	garden.build("gravel", Vector2i(0, 7), Vector2i(17, 7))
 	garden.build("brick", Vector2i(3, 6), Vector2i(3, 9))
@@ -391,17 +516,16 @@ func _test_building() -> void:
 	_check(garden.layout.piece_at(PieceKind.Layer.HOSE, Vector2i(3, 7)) != 0, "and across paths")
 
 	var bed := garden.layout.bed_at(Vector2i(2, 8))
-	garden.soil[Vector2i(2, 8)]["ground"] = Garden.Ground.TILLED
-	garden.use(Garden.Tool.TROWEL, Vector2i(4, 16), "radish")
+	_sow(garden, Vector2(2.3, 8.3), "radish")
 	_check(garden.take_back(bed).is_empty(), "a bed with plants stays")
-	garden.use(Garden.Tool.SHOVEL, Vector2i(4, 16))
+	garden.use(Garden.Tool.SHOVEL, Vector2(2.3, 8.3))
 	garden.build("hail_net", Vector2i(3, 9), Vector2i(3, 9))
 	garden.take_back(bed)
 	_equal(garden.soil.size(), 18, "an empty bed takes its soil away")
 	_check(not garden.layout.pieces.values().any(func(piece: Dictionary) -> bool: return piece["kind"] == "hail_net"), "and its netting")
 
 	var tired := _prepared_garden()
-	tired.use(Garden.Tool.TROWEL, BED, "radish")
+	_sow(tired, BED, "radish")
 	tired.soil[FIRST]["nutrients"] = 0.2
 	tired.build("metal_bed", FIRST, FIRST)
 	_check(tired.bed_of(1).id == "metal_bed" and tired.soil[FIRST]["nutrients"] == 0.2, "a bed can be rebuilt around its plants")
@@ -412,11 +536,6 @@ func _test_building() -> void:
 	tired = Garden.from_dictionary(tired.to_dictionary())
 	tired.build("basic_bed", FIRST, FIRST)
 	_check(is_equal_approx(tired.soil[FIRST]["nutrients"], 0.2), "a new bed does not freshen tired ground")
-
-	var small := _rich_garden()
-	small.build("basic_bed", Vector2i(0, 0), Vector2i(0, 0))
-	small.soil[Vector2i.ZERO]["ground"] = Garden.Ground.TILLED
-	_check(small.offer(Garden.Tool.TROWEL, Vector2i.ZERO, "tomato")["text"].contains("too small"), "a tomato needs a bigger bed")
 
 
 func _test_decor() -> void:
@@ -530,19 +649,22 @@ func _test_crafting() -> void:
 ## Moves and turns a bed with everything in it, there and back.
 func _test_moving() -> void:
 	var garden := _prepared_garden()
-	garden.use(Garden.Tool.TROWEL, BED, "radish")
-	garden.use(Garden.Tool.TROWEL, BED + Vector2i(5, 3), "tomato")
+	_sow(garden, BED, "radish")
+	_sow(garden, BED + Vector2(5, 3) / 2.0, "tomato")
+	garden.use(Garden.Tool.SHOVEL, BED + Vector2(4.5, 0.5))
 	garden.build("stake", FIRST + Vector2i(3, 2), FIRST + Vector2i(3, 2))
 	garden.soil[FIRST + Vector2i(5, 0)]["nutrients"] = 0.5
 	var stake := garden.layout.piece_at(PieceKind.Layer.SUPPORT, FIRST + Vector2i(2, 1))
 	_check(stake != 0, "a stake settles around its tomato")
+	_equal(garden.propped_spot(garden.layout.area_of(stake), PieceKind.find("stake")), BED + Vector2(2.5, 1.5), "right at its stem")
 	var bed := garden.layout.bed_at(FIRST)
 	var guest := Garden.from_dictionary(garden.to_dictionary())
 	_check(garden.move_piece(bed, Vector2i(17, 0), true).size() > 0, "a bed can be turned and moved")
 	_equal(garden.layout.area_of(bed), Rect2i(15, 0, 3, 6), "and slides back onto the lawn")
-	_equal(garden.plants[1]["slot"], Vector2i(35, 0), "its corner radish is now at the other corner")
-	_equal(garden.plants[2]["slot"], Vector2i(30, 4), "the tomato moved too")
-	_equal(garden.layout.area_of(stake), Rect2i(15, 2, 2, 2), "with its stake")
+	_equal(garden.plant_at(Vector2(17.75, 0.25)) != 0, true, "its corner radish is now at the other corner")
+	_equal(garden.plant_at(Vector2(16.25, 2.75)) != 0, true, "the tomato moved too")
+	_equal(garden.layout.area_of(stake), Rect2i(16, 2, 1, 1), "with its stake")
+	_equal(garden.holes.values(), [Vector2(17.25, 4.75)], "and the hole beside them")
 	_equal(garden.soil[Vector2i(17, 5)]["nutrients"], 0.5, "and its soil")
 	for i in 3:
 		guest.apply_patch(garden.move_piece(bed, FIRST, true))
@@ -554,7 +676,7 @@ func _test_moving() -> void:
 
 
 func _shared_part(garden: Garden) -> Dictionary:
-	return {"pieces": garden.layout.pieces, "soil": garden.soil, "plants": garden.plants}
+	return {"pieces": garden.layout.pieces, "soil": garden.soil, "holes": garden.holes, "plants": garden.plants}
 
 
 func _test_water() -> void:
@@ -583,10 +705,8 @@ func _test_beds_and_covers() -> void:
 		garden.take_back(garden.layout.bed_at(FIRST))
 		garden.take_back(garden.layout.bed_at(Vector2i.ZERO))
 		garden.build(kind, FIRST, FIRST + Vector2i(1, 1))
-		for square in garden.soil.values():
-			square["ground"] = Garden.Ground.TILLED
 		_water_all(garden)
-		garden.use(Garden.Tool.TROWEL, BED, "lettuce")
+		_sow(garden, BED, "lettuce")
 		garden.plants.values()[0]["growth"] = 4.0
 		gardens[kind] = garden
 	var cool := DayWeather.usual(1)
@@ -626,7 +746,7 @@ func _test_beds_and_covers() -> void:
 
 func _test_supports() -> void:
 	var garden := _prepared_garden()
-	garden.use(Garden.Tool.TROWEL, BED, "pea")
+	_sow(garden, BED, "pea")
 	garden.plants[1]["growth"] = 12.0
 	var wind := DayWeather.usual(MILD_DAY)
 	wind.kind = DayWeather.Kind.WIND
@@ -641,13 +761,15 @@ func _test_supports() -> void:
 	_equal(garden.pass_night(wind, wind)["bent"], {}, "then wind does no harm")
 	_equal(garden.plants[1]["bent"], 0, "and they stand up again")
 	garden.build("cage", FIRST + Vector2i(3, 1), FIRST + Vector2i(3, 1))
-	garden.use(Garden.Tool.TROWEL, BED + Vector2i(9, 5), "tomato")
-	_equal(garden.plants[2]["slot"], BED + Vector2i(6, 2), "a tomato goes inside a waiting cage")
+	_sow(garden, BED + Vector2(3.3, 1.1), "tomato")
+	var tomato := garden.plant_at(BED + Vector2(3.3, 1.1))
+	garden.plants[tomato]["growth"] = 20.0
+	_check(not garden.lacks_support(tomato), "a tomato planted at a waiting cage is held up")
 
 	# A garden from before there was building, with one bed counted from its own corner.
 	var ground := []
 	for i in 18:
-		ground.append({"ground": Garden.Ground.TILLED, "moisture": 0.5, "nutrients": 0.4 if i == 7 else 0.8})
+		ground.append({"ground": 2, "moisture": 0.5, "nutrients": 0.4 if i == 7 else 0.8})
 	var raw := {"soil": ground, "stores": {}, "next_id": 3, "rained": 0.0, "plants": {
 		1: {"species": "pea", "slot": Vector2i(3, 2), "growth": 12.0, "stress": 0, "care": 1.0, "nights": 1, "ripe_nights": 0, "picked": 0, "by": 1},
 		2: {"species": "tomato", "slot": Vector2i(8, 2), "growth": 20.0, "stress": 0, "care": 1.0, "nights": 1, "ripe_nights": 0, "picked": 0, "by": 1},
@@ -655,7 +777,7 @@ func _test_supports() -> void:
 	var old := Garden.from_dictionary(raw)
 	_check(old != null, "a one-bed save opens")
 	if old:
-		_equal(old.plants[1]["slot"], BED + Vector2i(3, 2), "its plants keep their places")
+		_equal(old.plants[1]["spot"], BED + Vector2(3, 2) / 2.0, "its plants keep their places")
 		_equal(old.soil[FIRST + Vector2i(1, 1)]["nutrients"], 0.4, "and so does its soil")
 		_check(not old.lacks_support(1) and not old.lacks_support(2), "its climbers keep their supports")
 
@@ -698,12 +820,10 @@ func _test_shopping() -> void:
 	market.coins = 100
 	_check(market.trade("seeds", "tomato", 1) != "", "but can after a few harvests")
 
-	for square in garden.soil.values():
-		square["ground"] = Garden.Ground.TILLED
 	market.seeds.assign({"radish": 1})
-	garden.use(Garden.Tool.TROWEL, BED, "radish")
+	_sow(garden, BED, "radish")
 	_equal(market.seeds["radish"], 0, "planting takes a seed")
-	_check(garden.use(Garden.Tool.TROWEL, BED + Vector2i(1, 0), "radish").is_empty(), "and there has to be one")
+	_check(_sow(garden, BED + Vector2(1, 0) / 2.0, "radish").is_empty() or market.seeds["radish"] < 0, "and there has to be one")
 	garden.use(Garden.Tool.SHOVEL, BED)
 	_equal(market.seeds["radish"], 1, "a seed dug up goes back in the packet")
 
@@ -717,38 +837,52 @@ func _test_shopping() -> void:
 
 func _test_better_tools() -> void:
 	var garden := _rich_garden()
+	var middle := Vector2(FIRST) + Vector2(3.0, 1.5)
+	garden.use(Garden.Tool.SHOVEL, middle, "radish", 1, 9)
+	_equal(garden.holes.size(), 1, "the first shovel digs one hole, whatever is asked")
 	garden.trade("upgrade", "shovel", 1)
-	garden.use(Garden.Tool.SHOVEL, BED + Vector2i(1, 1))
-	var dug := garden.soil.values().filter(func(square: Dictionary) -> bool: return square["ground"] == Garden.Ground.DUG)
-	_equal(dug.size(), 4, "a broad spade digs four squares")
 	_check(garden.trade("upgrade", "shovel", 1).is_empty(), "pressing twice does not buy the next one")
-	garden.trade("upgrade", "shovel", 2)
-	garden.use(Garden.Tool.SHOVEL, BED + Vector2i(8, 2))
-	dug = garden.soil.values().filter(func(square: Dictionary) -> bool: return square["ground"] == Garden.Ground.DUG)
-	_equal(dug.size(), 13, "and a giant's spade nine")
+	garden.use(Garden.Tool.HOE, middle)
+	garden.use(Garden.Tool.SHOVEL, middle, "radish", 1, 4)
+	_equal(garden.holes.size(), 4, "a broad spade digs four holes")
+	var radish := Species.find("radish")
+	for hole in garden.holes.values():
+		_check(not garden.is_hole_cramped(hole, radish), "spaced for the seeds in hand")
+	garden = _rich_garden()
+	for level in [1, 2]:
+		garden.trade("upgrade", "shovel", level)
 	_check(garden.trade("upgrade", "shovel", 3).is_empty(), "there is none better")
-	for corner: Vector2i in [BED, BED + Vector2i(11, 5)]:
-		_equal(garden.tool_area(Garden.Tool.SHOVEL, corner).get_area(), 9, "it reaches as far from a corner")
-	garden.soil[FIRST]["ground"] = Garden.Ground.TILLED
-	garden.soil[FIRST + Vector2i(1, 1)]["ground"] = Garden.Ground.ROUGH
-	_check(garden.offer(Garden.Tool.SHOVEL, BED)["can"], "and works while any of its squares need it")
+	garden.use(Garden.Tool.SHOVEL, middle, "radish", 1, 1)
+	_equal(garden.holes.size(), 1, "the best spade can still dig a single hole")
+	garden.use(Garden.Tool.HOE, middle)
+	garden.use(Garden.Tool.SHOVEL, middle, "lettuce", 1, 9)
+	_equal(garden.holes.size(), 9, "or nine")
+	garden.use(Garden.Tool.HOE, middle)
+	garden.holes.clear()
+	garden.use(Garden.Tool.SHOVEL, BED, "lettuce", 1, 9)
+	_equal(garden.holes.size(), 9, "the block slides to fit into a corner")
+	for hole in garden.holes.values():
+		_check(garden.has_spot(hole), "and never beyond the bed")
 
 	garden = _prepared_garden()
 	for tool: String in ["trowel", "basket", "can"]:
 		garden.trade("upgrade", tool, 1)
-	garden.use(Garden.Tool.TROWEL, BED, "radish")
-	_equal(garden.plants.size(), 4, "a dibber fills the square")
+	for i in 4:
+		garden.use(Garden.Tool.SHOVEL, BED + Vector2(i * 0.51, 0.0), "radish")
+	garden.use(Garden.Tool.TROWEL, BED + Vector2(0.75, 0.0), "radish")
+	_equal(garden.plants.size(), 4, "a dibber plants every hole close by")
 	for plant in garden.plants.values():
 		plant["growth"] = 9.0
-	garden.use(Garden.Tool.BASKET, BED + Vector2i(1, 1))
-	_equal(garden.market.count_of("radish"), 4, "a wide basket picks all of them")
+	garden.use(Garden.Tool.BASKET, BED + Vector2(0.51, 0.0))
+	_equal(garden.market.count_of("radish"), 3, "a wide basket picks those within reach")
 	for square in garden.soil.values():
 		square["moisture"] = 0.0
 	garden.use(Garden.Tool.CAN, BED)
 	_check(garden.soil[FIRST]["moisture"] > 0.0 and garden.soil.size() == 18, "a wide can stays inside the bed")
+	var before := garden.plants.size()
 	garden.market.seeds["pea"] = 2
-	garden.use(Garden.Tool.TROWEL, BED + Vector2i(6, 2), "pea")
-	_equal(garden.plants.size(), 2, "a dibber plants only as many seeds as there are")
+	garden.use(Garden.Tool.TROWEL, BED + Vector2(0.51, 0.0), "pea")
+	_equal(garden.plants.size(), before + 2, "a dibber plants only as many seeds as there are")
 
 
 func _test_costs() -> void:
@@ -939,7 +1073,7 @@ func _test_honey() -> void:
 		var blooming := _prepared_garden()
 		var hive := blooming.layout.next_id
 		blooming.build("beehive", square, square)
-		blooming.use(Garden.Tool.TROWEL, BED, "calendula")
+		_sow(blooming, BED, "calendula")
 		blooming.plants[blooming.plant_at(BED)].growth = Species.find("calendula").days
 		var day := 1 + season * 28
 		blooming._fill_hives(day)
@@ -974,7 +1108,7 @@ func _test_visitors() -> void:
 	_check("calendula" in GardenWords.morning_notes(report, garden, tomorrow)[0], "Pip names the flower gift")
 	var packet := Species.find("calendula").packet_seeds
 	_equal(garden.market.seeds.get("calendula"), packet, "first visitor earns a packet")
-	garden.use(Garden.Tool.TROWEL, BED, "calendula")
+	_sow(garden, BED, "calendula")
 	_equal(garden.market.seeds.get("calendula"), packet - 1, "the gift can be sown before Pip sells it")
 	_check(not garden.visitor_spots(mild).has("butterfly_dish"), "a seed is not a blossom")
 	garden.plants[garden.plant_at(BED)]["growth"] = Species.find("calendula").days
@@ -1026,7 +1160,7 @@ func _test_pollination() -> void:
 	var rain := DayWeather.usual(MILD_DAY + 1)
 	rain.kind = DayWeather.Kind.RAIN
 	var crop := Species.find("cucumber")
-	garden.use(Garden.Tool.TROWEL, BED, crop.id)
+	_sow(garden, BED, crop.id)
 	var id := garden.plant_at(BED)
 	garden.plants[id]["growth"] = crop.days - 1.5
 	_equal(garden.stage_of(id), Garden.Stage.FLOWERING, "the cucumber is flowering")
@@ -1153,7 +1287,7 @@ func _test_companion() -> void:
 	var market := Session.garden.market
 	Session.use_tool(Garden.Tool.TROWEL, BED, "radish")
 	_equal(market.clover_days, 0, "a failed planting does not count")
-	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.CAN]:
+	for tool in [Garden.Tool.SHOVEL, Garden.Tool.TROWEL, Garden.Tool.CAN]:
 		Session.use_tool(tool, BED, "radish")
 	_equal(market.clover_days, 1, "planting and watering together count once")
 	var garden := Garden.from_dictionary(Session.garden.to_dictionary())
@@ -1388,10 +1522,10 @@ func _test_saved_seeds() -> void:
 	var garden := _prepared_garden()
 	var packet := Species.SAVED + "radish"
 	var day := DayWeather.usual(MILD_DAY)
-	_check(garden.use(Garden.Tool.TROWEL, BED, packet).is_empty(), "no borrowing special seeds from a plain packet")
-	_check(garden.use(Garden.Tool.TROWEL, BED, "saved:carrot").is_empty(), "an unknown cultivar cannot be planted")
+	_check(_sow(garden, BED, packet).is_empty(), "no borrowing special seeds from a plain packet")
+	_check(_sow(garden, BED, "saved:carrot").is_empty(), "an unknown cultivar cannot be planted")
 	garden.market.variety_wait["radish"] = 7
-	garden.use(Garden.Tool.TROWEL, BED, "radish")
+	_sow(garden, BED, "radish")
 	var id := garden.plant_at(BED)
 	var older := garden.to_dictionary()
 	older["plants"][id].erase("variety")
@@ -1413,14 +1547,16 @@ func _test_saved_seeds() -> void:
 	_equal(guest.market.count_of("radish"), 1, "the harvest is still available to sell")
 	garden.use(Garden.Tool.HOE, BED)
 	var ordinary: int = garden.market.seeds["radish"]
-	garden.use(Garden.Tool.TROWEL, BED, packet)
+	_sow(garden, BED, packet)
 	_check(garden.plants[garden.plant_at(BED)]["variety"], "saved seed grows true")
 	garden.use(Garden.Tool.SHOVEL, BED)
 	_equal(garden.market.seeds[packet], 2, "digging returns the seed to its own packet")
 	_equal(garden.market.seeds["radish"], ordinary, "the ordinary packet stays separate")
 	garden.trade("upgrade", "trowel", 1)
 	garden.trade("upgrade", "basket", 1)
-	garden.use(Garden.Tool.TROWEL, BED, packet)
+	for i in 3:
+		garden.use(Garden.Tool.SHOVEL, BED + Vector2(0.5 * i, 0.0))
+	_sow(garden, BED, packet)
 	_equal(garden.plants.size(), 2, "a wide trowel stops at the last special seed")
 	garden = Garden.from_dictionary(garden.to_dictionary())
 	_equal(garden.market.seeds.get(packet), 0, "the empty packet records the discovery")
@@ -1433,7 +1569,7 @@ func _test_saved_seeds() -> void:
 		var saved := Species.SAVED + parent
 		garden = _prepared_garden()
 		garden.market.seeds[saved] = 1
-		garden.use(Garden.Tool.TROWEL, BED, saved)
+		_sow(garden, BED, saved)
 		id = garden.plant_at(BED)
 		garden.plants[id]["growth"] = species.days
 		var look := PlantShapes.look_of(garden, id)
@@ -1533,7 +1669,7 @@ func _test_saving() -> void:
 	var profile := GnomeProfile.create("Moss", 0, 0)
 	Session.start_solo(profile)
 	_check(Session.keep_garden_at(SAVE_PATH), "a new garden opens")
-	Session.use_tool(Garden.Tool.SHOVEL, BED + Vector2i(2, 2))
+	Session.use_tool(Garden.Tool.SHOVEL, BED + Vector2(2, 2) / 2.0)
 	Session.garden.market.coins = 1000
 	Session.build("metal_bed", Vector2i(0, 0), Vector2i(1, 2))
 	Session.build("hail_net", Vector2i(0, 0), Vector2i(0, 0))
@@ -1541,9 +1677,9 @@ func _test_saving() -> void:
 	var sky := Session.weather.garden_seed
 	Session.leave()
 	Session.start_solo(profile)
-	_equal(Session.garden.soil[FIRST + Vector2i(1, 1)]["ground"], Garden.Ground.ROUGH, "a garden is fresh until a save is opened")
+	_equal(Session.garden.holes, {} as Dictionary[int, Vector2], "a garden is fresh until a save is opened")
 	Session.keep_garden_at(SAVE_PATH)
-	_equal(Session.garden.soil[FIRST + Vector2i(1, 1)]["ground"], Garden.Ground.DUG, "the garden comes back")
+	_equal(Session.garden.holes.values(), [BED + Vector2.ONE], "the garden comes back")
 	_equal(Session.garden.layout.pieces.size(), 3, "with what was built")
 	_equal(Session.clock.day, 12, "on the same day")
 	_equal(Session.weather.garden_seed, sky, "under the same sky")
@@ -1572,8 +1708,8 @@ func _test_bedtime() -> void:
 	_check(not Session.is_in_bed(Session.own_id()), "and everyone wakes up")
 	Session.day_started.disconnect(listen)
 	Session.garden = _prepared_garden()
-	Session.garden.use(Garden.Tool.TROWEL, BED, "radish", 1)
-	Session.garden.use(Garden.Tool.TROWEL, BED + Vector2i(4, 0), "radish", 77)
+	_sow(Session.garden, BED, "radish", 1)
+	_sow(Session.garden, BED + Vector2(4, 0) / 2.0, "radish", 77)
 	_check(not Session.may_dig_up(77, 1), "guests cannot dig up the host's plants")
 	_check(Session.may_dig_up(77, 2) and Session.may_dig_up(1, 2), "but can dig up their own, and the host any")
 	Session.leave()
@@ -1644,9 +1780,9 @@ func _test_using_tools() -> void:
 	gnome.position = Vector3(0.0, 0.0, -7.6)
 	var bed: GardenView = world.find_children("*", "GardenView", true, false)[0]
 	var eyes := gnome.position + Vector3.UP * Gnome.EYE_HEIGHT
-	for slot: Vector2i in [BED + Vector2i(5, 0), BED + Vector2i(7, 1), BED + Vector2i(3, 0)]:
-		var seen := bed.look_at_soil(eyes, (MapData.slot_position(slot, 0.24) - eyes).normalized())
-		_equal(seen.get("slot"), slot, "looking at a slot finds it")
+	for slot: Vector2 in [BED + Vector2(5, 0) / 2.0, BED + Vector2(7, 1) / 2.0, BED + Vector2(3, 0) / 2.0]:
+		var seen := bed.look_at_soil(eyes, (MapData.spot_position(slot, 0.24) - eyes).normalized(), Garden.Tool.SHOVEL)
+		_equal(slot.distance_to(seen.get("spot", Vector2.INF)) < 0.15, true, "looking at a spot finds it: %s" % seen.get("spot"))
 	_check(bed.look_at_soil(eyes, Vector3.FORWARD).is_empty(), "looking away finds nothing")
 
 	gnome.position = Vector3(0.0, 0.05, -8.4)

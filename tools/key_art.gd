@@ -52,7 +52,7 @@ func _ready() -> void:
 	add_child(bed)
 	var kind := PieceKind.find("basic_bed")
 	for square in Session.garden.soil.values():
-		square.merge({"ground": Garden.Ground.DUG, "moisture": 0.47}, true)
+		square.merge({"moisture": 0.47}, true)
 	bed.build(kind, Layout.FIRST_BED)
 	bed.position = Vector3(-12.28, 0, -15.75)
 	for i in 5:
@@ -97,18 +97,19 @@ func _ready() -> void:
 
 func _crop(bed: PlotView, id: String, cell: Vector2i, height: float) -> void:
 	var species := Species.find(id)
-	var slots := Garden.slots_of(bed.area)
+	# "cell" counts half squares from the corner of the bed.
+	var spot := Vector2(bed.area.position) + Garden.OldPlots.spot_of(id, cell)
 	var number := Session.garden.plants.size() + 1
-	var plant := {"species": id, "slot": slots.position + cell, "growth": species.days, "care": 1.0, "nights": 1}
+	var plant := {"species": id, "spot": spot, "growth": species.days, "care": 1.0, "nights": 1}
 	Session.garden._put_plant(number, plant.merged(Garden.NEW_PLANT))
 	var crop := MeshInstance3D.new()
 	crop.mesh = PlantShapes.mesh_for(species, PlantShapes.look_of(Session.garden, number), number)
-	var point := (Vector2(cell) + Vector2.ONE * species.size * 0.5 - Vector2(slots.size) * 0.5) * MapData.SLOT
+	var point := (spot - Rect2(bed.area).get_center()) * MapData.SQUARE
 	crop.position = Vector3(point.x, height + 0.03, point.y)
 	GardenView.pose_crop(crop, id, number, point)
 	bed.add_child(crop)
 	if id == "tomato":
-		var stake := PieceModel.create(PieceKind.find("stake"), Vector2i(2, 2))
+		var stake := PieceModel.create(PieceKind.find("stake"), Vector2i.ONE)
 		stake.position = Vector3(point.x, height, point.y)
 		bed.add_child(stake)
 

@@ -53,12 +53,12 @@
 		"cost": 10, "note": "Twine on a frame, for peas and other climbers."
 	},
 	"stake": {
-		"name": "stake", "group": "supports", "layer": "support", "placing": "fixed", "size": [2, 2],
-		"cost": 15, "note": "One stout pole to tie a tall plant to. Covers four squares."
+		"name": "stake", "group": "supports", "layer": "support", "placing": "fixed", "size": [1, 1],
+		"cost": 15, "note": "One stout pole to tie a tall plant to. Stands beside the plant you look at."
 	},
 	"cage": {
-		"name": "cage", "group": "supports", "layer": "support", "placing": "fixed", "size": [2, 2],
-		"cost": 20, "note": "Wire hoops that hold up a plant on all sides. Covers four squares."
+		"name": "cage", "group": "supports", "layer": "support", "placing": "fixed", "size": [1, 1],
+		"cost": 20, "note": "Wire hoops that hold up a plant on all sides. Settles around the plant you look at."
 	},
 	"flower_net": {
 		"name": "flower netting", "group": "supports", "layer": "support", "placing": "each",

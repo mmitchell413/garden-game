@@ -23,6 +23,8 @@ const CHILL_BELOW := 45.0
 const LIGHT_NEEDS := {"full": 1.0, "part": 0.7, "shade": 0.4}
 const HARSH_LIGHT := 0.92
 const HARSH_SCORE := 0.6
+## Squares for a plant that likes one inch.
+const SPACING_SCALE := 0.357
 const TIERS: Array[String] = ["common", "rare", "exotic"]
 
 static var _all: Dictionary[String, Species] = {}
@@ -50,8 +52,10 @@ var hardy_to := 32.0
 var water := Vector2.ZERO
 ## Soil nutrients used by each good day's growth. Peas give some back.
 var nutrients := 0.0
-## Width of the space it needs, in planting slots.
-var size := 1
+## The advised distance between two of its kind in a real garden, and what that comes to in
+## squares here. Big plants stand closer than life, or a few trees would fill the lawn.
+var spacing_inches := 6
+var spacing := 1.0
 var harvest_tool := Garden.Tool.BASKET
 var harvest_verb := "Pick"
 var has_flowers := false
@@ -149,7 +153,8 @@ func _init(species_id: String, entry: Dictionary) -> void:
 	water_level = entry["water"]
 	water = WATER_NEEDS[water_level]
 	nutrients = entry["nutrients"]
-	size = int(entry["size"])
+	spacing_inches = int(entry["spacing_in"])
+	spacing = SPACING_SCALE * sqrt(spacing_inches)
 	harvest_tool = Garden.Tool.SHEARS if entry["harvest_tool"] == "shears" else Garden.Tool.BASKET
 	harvest_verb = entry["harvest_verb"]
 	has_flowers = entry["flowers"]
@@ -211,13 +216,14 @@ static func capitalized(text: String) -> String:
 	return text[0].to_upper() + text.substr(1)
 
 
-## How many garden squares it fills. Small plants share one.
-func squares() -> int:
-	return maxi(size / Garden.SLOTS_PER_SQUARE, 1) ** 2
+## How many squares of soil it lives on. Small plants count as one.
+func squares() -> float:
+	return clampf(spacing * spacing, 1.0, 9.0)
 
 
-func squares_word() -> String:
-	return {1: "one", 4: "four", 9: "nine"}[squares()]
+## Such as "8 in" or "4 ft".
+func spacing_text() -> String:
+	return "%d in" % spacing_inches if spacing_inches < 48 else "%s ft" % String.num(spacing_inches / 12.0, 1).trim_suffix(".0")
 
 
 ## Such as "a tomato", "an onion" or "spinach".

@@ -14,7 +14,6 @@ const FORECAST_NIGHTS := 4 * GardenCalendar.DAYS_PER_YEAR
 ## A usual end this late means that winter does not stop it.
 const NEVER := 1 << 20
 const GOOD_NOW := "Good to plant now."
-const GROUND_NAMES: Array[String] = ["Rough ground", "Dug over", "Ready to plant"]
 
 
 ## Answers of _nights_until, by what was asked.
@@ -72,6 +71,8 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 			else "Too cool for it outdoors. A heated glasshouse would suit it."
 	if garden.light_for(id, today) > Species.HARSH_LIGHT and species.sun == "shade":
 		return "The sun is strong for it here. Shade cloth would help."
+	if garden.is_crowded(id):
+		return room_tip(garden, id)
 	if scores["nutrients"] < 0.6:
 		return TIRED_SOIL
 	if plant["stress"] > 0:
@@ -85,6 +86,19 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 	if garden.soil_under(id, "moisture") < DRYING_MOISTURE:
 		return "Happy, and would enjoy a drink."
 	return "Happy. Nothing needed today."
+
+
+## Who is standing too close, and what would help.
+static func room_tip(garden: Garden, id: int) -> String:
+	var species := garden.species_of(id)
+	var neighbor := garden.closest_neighbor(garden.plants[id]["spot"], species, id)
+	if not neighbor:
+		return "Its roots have filled this small bed. A bigger one would suit it."
+	var other := garden.species_of(neighbor)
+	var who := "another %s" % other.title if other == species else "the %s" % other.title
+	if garden.room_of(id) >= Garden.CRAMPED:
+		return "Close to %s. It will be crowded when they grow, unless one moves." % who
+	return "Crowded by %s, so growing slowly. Dig one up to give the other room." % who
 
 
 ## Plants from hot countries suffer on nights well above freezing.
@@ -137,6 +151,22 @@ static func mark_text(garden: Garden, id: int) -> String:
 	return "Bruised by hail, and mending." if plant["bruised"] > 0 else ""
 
 
+## How much room a plant has, now and once everything has grown.
+static func room_word(garden: Garden, id: int) -> String:
+	var room := garden.room_of(id)
+	if room >= Garden.CRAMPED:
+		return "Tight soon" if garden.is_crowded(id) else "Plenty"
+	return "Tight" if room >= 0.6 else "Crowded"
+
+
+## Who is too close to a plant, for when its tip is about something else, or "".
+static func crowd_text(garden: Garden, id: int) -> String:
+	if not garden.is_crowded(id):
+		return ""
+	var neighbor := garden.closest_neighbor(garden.plants[id]["spot"], garden.species_of(id), id)
+	return "Close to %s." % ("another %s" if garden.species_of(neighbor) == garden.species_of(id) else "the %s") % garden.species_of(neighbor).title if neighbor else "Short of room in this bed."
+
+
 ## The sky now and what is on its way, for the slip under the clock.
 static func sky_text(today: DayWeather, hour: float) -> String:
 	var text := today.name_text()
@@ -170,7 +200,7 @@ static func usual_end(species: Species) -> int:
 ## Whether something planted today would usually be ready before the cold ends it.
 static func is_too_late(species: Species, day: int) -> bool:
 	var day_of_year := (day - 1) % GardenCalendar.DAYS_PER_YEAR + 1
-	var nights := _nights_until(species, Garden.NEW_PLANT, 1.0, day, PieceKind.find("basic_bed"), null)
+	var nights := _nights_until(species, Garden.NEW_PLANT, 1.0, 1.0, day, PieceKind.find("basic_bed"), null)
 	# Plants that sleep through winter carry on in spring.
 	return day_of_year > Climate.here().last_hard_frost and not species.winters and (nights < 0 or day_of_year + nights > usual_end(species))
 
@@ -210,21 +240,22 @@ static func _stage_name(garden: Garden, id: int) -> String:
 ## Looks ahead through the usual temperatures, assuming the plant is kept watered. Returns
 ## -1 if it will not be ready within the forecast.
 static func _nights_left(garden: Garden, id: int, today: DayWeather) -> int:
-	return _nights_until(garden.species_of(id), garden.plants[id], garden.needs(id, today)["nutrients"], today.day, garden.bed_of(id), garden.cover_of(id))
+	var scores := garden.needs(id, today)
+	return _nights_until(garden.species_of(id), garden.plants[id], scores["nutrients"], scores["room"], today.day, garden.bed_of(id), garden.cover_of(id))
 
 
-static func _nights_until(species: Species, plant: Dictionary, food: float, day: int, bed: PieceKind, cover: PieceKind) -> int:
+static func _nights_until(species: Species, plant: Dictionary, food: float, room: float, day: int, bed: PieceKind, cover: PieceKind) -> int:
 	# Cards ask for the same plant every frame, and years are long to count.
-	var key := [Place.here.id, species.id, plant["growth"], plant["chill"], plant["cropped"], snappedf(food, 0.05), day, bed.id, cover.id if cover else ""]
+	var key := [Place.here.id, species.id, plant["growth"], plant["chill"], plant["cropped"], snappedf(food, 0.05), snappedf(room, 0.05), day, bed.id, cover.id if cover else ""]
 	if _forecasts.has(key):
 		return _forecasts[key]
 	if _forecasts.size() > 500:
 		_forecasts.clear()
-	_forecasts[key] = _count_nights(species, plant.duplicate(), food, day, bed, cover)
+	_forecasts[key] = _count_nights(species, plant.duplicate(), food, room, day, bed, cover)
 	return _forecasts[key]
 
 
-static func _count_nights(species: Species, plant: Dictionary, food: float, day: int, bed: PieceKind, cover: PieceKind) -> int:
+static func _count_nights(species: Species, plant: Dictionary, food: float, room: float, day: int, bed: PieceKind, cover: PieceKind) -> int:
 	for night in range(day, day + FORECAST_NIGHTS):
 		var high := bed.felt_high(Climate.here().daytime_high(night) - Climate.here().cooling)
 		var light := Climate.here().light(night)
@@ -236,7 +267,7 @@ static func _count_nights(species: Species, plant: Dictionary, food: float, day:
 		plant["asleep"] = Garden.sleeps_on(species, night, high)
 		if low < Species.CHILL_BELOW:
 			plant["chill"] += 1
-		Garden.advance(species, plant, minf(food, minf(species.light_score(light), species.warmth_score(high))) * Climate.here().clearness, night)
+		Garden.advance(species, plant, minf(food, minf(species.light_score(light), species.warmth_score(high))) * room * Climate.here().clearness, night)
 		if plant["growth"] > species.days - 0.001:
 			return night - day + 1
 	return -1
@@ -250,8 +281,7 @@ static func score_word(score: float) -> String:
 
 static func seed_note(species: Species, day: int) -> String:
 	var fit := planting_fit(species, day)
-	if species.size > Garden.SLOTS_PER_SQUARE:
-		fit += " Needs %s squares." % species.squares_word()
+	fit += " Plant %s apart." % species.spacing_text()
 	if Climate.here().needs_glass(species):
 		return "Likes %d to %d°F.\n%s" % [species.best_low, species.best_high, fit]
 	return "%s. Likes %d to %d°F.\n%s" % [planting_time(species), species.best_low, species.best_high, fit]
@@ -289,9 +319,8 @@ static func facts(species: Species) -> String:
 	var when := "Grow it under heated glass" if Climate.here().needs_glass(species) else planting_time(species)
 	lines.append("%s. Takes about %s%s." % [when, _long_time(roundi(species.days)), ", then %s every year" % ("blooms" if species.picture == "flower" else "crops") if species.is_yearly else ""])
 	lines.append("Likes %d to %d°F, %s and %s." % [species.best_low, species.best_high, SUN[species.sun], WATER[species.water_level]])
+	lines.append("Plant %s apart. Closer than that, it grows slowly and stays small." % species.spacing_text())
 	var wants: Array[String] = []
-	if species.size > Garden.SLOTS_PER_SQUARE:
-		wants.append("%s squares" % species.squares_word())
 	if not species.supports.is_empty():
 		wants.append(PieceKind.find(species.supports[0]).with_article())
 	if species.chill_nights > 0:
@@ -562,21 +591,16 @@ static func moisture_word(moisture: float) -> String:
 	return "Drying" if moisture >= 0.2 else "Dry"
 
 
-static func soil_tip(square: Dictionary, bed: PieceKind) -> String:
+static func soil_tip(square: Dictionary, bed: PieceKind, has_hole := false) -> String:
 	if bed.is_pond:
 		return "Ready for plants that live in water."
 	if square["rainy_days"] >= Garden.SOGGY_DAYS:
 		return "Soggy after days of rain. It will drain when it stops."
-	match square["ground"]:
-		Garden.Ground.ROUGH:
-			return "Dig it over with the shovel."
-		Garden.Ground.DUG:
-			return "Rake it smooth with the hoe."
 	if square["nutrients"] < Garden.FULL_NUTRIENTS:
 		return TIRED_SOIL
 	if square["moisture"] < 0.2:
 		return "Seeds will want water here."
-	return "Ready for planting."
+	return "Ready for a seed." if has_hole else "Dig a hole anywhere you like."
 
 
 static func stores_text(garden: Garden) -> String:
@@ -607,12 +631,9 @@ static func next_step(garden: Garden, today: DayWeather) -> String:
 			return BUILD_TIP
 		return "Wood, stone and clay turn up around the garden every morning. Gather some, then press {inventory} to craft." if market.materials.is_empty() else ""
 	if garden.plants.is_empty():
-		var grounds := garden.soil.values().map(func(square: Dictionary) -> int: return square["ground"])
-		if grounds.has(Garden.Ground.TILLED):
+		if not garden.holes.is_empty():
 			return "Plant a few seeds with the trowel."
-		if grounds.has(Garden.Ground.DUG):
-			return "Rake the dug soil smooth with the hoe."
-		return "Your garden bed is through the gate. Try digging a little."
+		return "Your garden bed is through the gate. Try digging a few holes."
 	for id in garden.plants:
 		if garden.is_ready(id):
 			return "Something is ready to pick."

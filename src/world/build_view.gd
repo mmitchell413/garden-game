@@ -137,7 +137,7 @@ func show_grid(is_shown: bool) -> void:
 
 ## Previews a piece where it would go.
 func show_ghost(kind: PieceKind, area: Rect2i, does_fit: bool, facing := 0, moving := 0) -> void:
-	var middle := MapData.area_middle(area)
+	var middle := MapData.spot_position(Session.garden.propped_spot(area, kind))
 	var bed := Session.garden.layout.bed_at(area.position)
 	var height := Session.garden.layout.kind_of(bed).height if bed else 0.0
 	_place_marker(_outline, area, maxf(height + 0.14, 0.24), FITS if does_fit else BLOCKED)
@@ -255,7 +255,7 @@ func _match_garden(is_change: bool) -> void:
 		var joins := _joins_of(id)
 		var bed := layout.bed_at(area.position)
 		var height := layout.kind_of(bed).height if bed and kind.layer == PieceKind.Layer.SUPPORT else 0.0
-		var look := "%s %s %s %.1f %s %s" % [kind.id, area, joins, top, height, bed]
+		var look := "%s %s %s %.1f %s %s %s" % [kind.id, area, joins, top, height, bed, Session.garden.propped_spot(area, kind)]
 		if kind.group == "decor":
 			look += str(layout.pieces[id].get("facing", 0))
 		if kind.id == "beehive":
@@ -280,7 +280,7 @@ func _match_garden(is_change: bool) -> void:
 
 func _show(id: int, kind: PieceKind, area: Rect2i, top: float, joins: Array[Vector2i], height: float) -> void:
 	var node := PieceModel.create(kind, area.size, top, joins, area.position)
-	node.position = MapData.area_middle(area) + Vector3.UP * height
+	node.position = MapData.spot_position(Session.garden.propped_spot(area, kind), height)
 	add_child(node)
 	_shown[id] = node
 	if kind.id == "beehive":
@@ -396,11 +396,10 @@ func _joins_of(id: int) -> Array[Vector2i]:
 func _cover_height(area: Rect2i) -> float:
 	var garden := Session.garden
 	var top := PieceModel.LOWEST_COVER
-	for slot in Layout.squares_in(Garden.slots_of(area)):
-		var plant := garden.plant_at(slot)
-		if plant:
-			top = maxf(top, PlantShapes.full_size(garden.plants[plant]["species"]).x + 1.2)
-		var support := garden.layout.piece_at(PieceKind.Layer.SUPPORT, Garden.square_of(slot))
+	for plant in garden.plants_in(garden.layout.bed_at(area.position)):
+		top = maxf(top, PlantShapes.full_size(garden.plants[plant]["species"]).x + 1.2)
+	for square in Layout.squares_in(area):
+		var support := garden.layout.piece_at(PieceKind.Layer.SUPPORT, square)
 		if support:
 			top = maxf(top, PieceModel.SUPPORT_HEIGHTS[garden.layout.pieces[support]["kind"]] + 1.2)
 	return top

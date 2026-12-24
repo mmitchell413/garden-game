@@ -31,6 +31,7 @@ func _ready() -> void:
 	_test_nodes()
 	_test_records()
 	_test_away_growth()
+	_test_crowded_while_away()
 	_test_mornings()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures else 0)
@@ -206,6 +207,24 @@ func _test_visits(weather: Weather) -> void:
 		_check(garden.plants[id]["bruised"] + garden.plants[id]["bent"] + garden.plants[id]["frosted"] == 0, "marks grow out while everyone is away")
 	_equal(grown["visited"], grown["left"], "a visit without care does no harm")
 	_check(grown["watered"] > grown["left"], "care on a visit makes plants grow better")
+
+
+## Plants set too close grow worse while everyone is away too.
+func _test_crowded_while_away() -> void:
+	var radish := Species.find("radish")
+	var middle := Vector2(Layout.FIRST_BED.position) + Vector2(3.0, 1.5)
+	var grown := {}
+	for share: float in [1.0, 0.55]:
+		var garden := Garden.new()
+		garden.market.seeds["radish"] = 9
+		for step in [0.0, 1.0, -1.0]:
+			var spot := middle + Vector2(step * radish.spacing * share, 0.0)
+			garden.use(Garden.Tool.SHOVEL, spot)
+			garden.use(Garden.Tool.TROWEL, spot, "radish")
+			garden.plants[garden.plant_at(spot)]["growth"] = 5.0
+		AWAY.grow(garden, DayWeather.usual(30), DayWeather.usual(31))
+		grown[share] = garden.plants[garden.plant_at(middle)]["growth"]
+	_check(grown[0.55] < grown[1.0] and grown[0.55] > 5.0, "crowding counts while away: %s" % grown)
 
 
 ## A crop that waited over New Year still belongs to the old one, so the next is not lost.

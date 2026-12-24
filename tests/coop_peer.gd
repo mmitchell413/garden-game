@@ -10,8 +10,8 @@ const GATHER_SECONDS := 25.0
 const WALK_SECONDS := 2.0
 const SETTLE_SECONDS := 1.5
 const JOIN_TRIES := 20
-const BED := Layout.FIRST_BED.position * Garden.SLOTS_PER_SQUARE
-const FAR_SLOT := BED + Vector2i(11, 5)
+const BED := Vector2(Layout.FIRST_BED.position) + Vector2.ONE * 0.25
+const FAR_SLOT := BED + Vector2(5.5, 2.5)
 
 var _role := "host"
 var _slot := 0
@@ -151,10 +151,10 @@ func _run_player() -> void:
 func _garden_together(own: Gnome) -> void:
 	# Slower computers may still be checking where everyone stood.
 	await _seconds(1.5)
-	var plot := BED + Vector2i(_slot * 3, 2)
-	own.position = MapData.slot_position(plot, 0.34)
+	var plot := BED + Vector2(_slot * 1.37, 1.13)
+	own.position = MapData.spot_position(plot, 0.34)
 	await _seconds(0.6)
-	for tool: Garden.Tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.CAN]:
+	for tool: Garden.Tool in [Garden.Tool.SHOVEL, Garden.Tool.TROWEL, Garden.Tool.CAN]:
 		Session.use_tool(tool, plot, "radish")
 		await _seconds(0.25)
 	if _slot == 1:
@@ -171,8 +171,8 @@ func _garden_together(own: Gnome) -> void:
 	_check(await _wait_for(func() -> bool: return Session.garden.layout.beds().size() == 5, 5.0),
 		"everyone's bed is built, saw %d" % Session.garden.layout.beds().size())
 	await _seconds(0.5)
-	_check(Session.garden.soil[Garden.square_of(FAR_SLOT)]["ground"] == Garden.Ground.ROUGH,
-		"nobody can dig from across the garden")
+	_check(Session.garden.holes.is_empty(),
+		"nobody can dig from across the garden, saw %s" % Session.garden.holes)
 
 	await _gather_together(own)
 

@@ -26,7 +26,7 @@ static func grow(garden: Garden, today: DayWeather, tomorrow: DayWeather, was_vi
 			continue
 		var was_small: bool = plant["growth"] < Garden.JUST_PLANTED
 		var high := garden.high_for(id, today)
-		var score := minf(species.warmth_score(high), species.light_score(garden.light_for(id, today))) * PACE
+		var score := minf(species.warmth_score(high), species.light_score(garden.light_for(id, today))) * garden.room_of(id) * PACE
 		if was_visited:
 			score = maxf(score, Garden.lowest(garden.needs(id, today)))
 		var is_paused := high < species.best_low and species.warmth_score(high) < Garden.RESTING_WARMTH
@@ -40,5 +40,5 @@ static func grow(garden: Garden, today: DayWeather, tomorrow: DayWeather, was_vi
 			continue
 		garden._turn_season(id, tomorrow)
 		if was_small and plant["growth"] >= Garden.JUST_PLANTED and not plant["variety"] and plant["picked"] == 0 \
-				and garden.market.try_variety(species.id, id, plant["slot"]):
+				and garden.market.try_variety(species.id, id, Garden.square_of(plant["spot"])):
 			plant["variety"] = true
