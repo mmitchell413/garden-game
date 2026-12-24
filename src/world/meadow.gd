@@ -288,6 +288,9 @@ func _can_grow(point: Vector2, path_gap: float) -> bool:
 
 
 func _is_free_ground(point: Vector2) -> bool:
+	for clearing in _map.clearings:
+		if point.distance_squared_to(Vector2(clearing.x, clearing.y)) < clearing.z * clearing.z:
+			return false
 	return (_map.is_dry(point)
 		and point.distance_to(_map.tunnel) > 2.2
 		and _map.pond_distance(point) > 0.9

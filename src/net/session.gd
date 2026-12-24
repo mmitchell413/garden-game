@@ -44,7 +44,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 23
+const PROTOCOL := 24
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -486,7 +486,7 @@ func _request_discovery(action: String, day: int, shears: bool) -> void:
 func _discover(id: int, action: String, day: int, feet: Vector2, shears: bool) -> void:
 	if day != clock.day or sleepers.has(id) or _curtain_left > 0.0:
 		return
-	if Place.here.id != Place.HOME:
+	if Place.here.id != Place.HOME or action.begins_with("land/"):
 		var found: Dictionary
 		if action.begins_with("land/"):
 			found = Market.GROUNDS.act(action, Place.here, day, clock.hour, garden.market, feet, may_trade(id))

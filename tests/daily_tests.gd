@@ -31,6 +31,7 @@ func _ready() -> void:
 	_test_nodes()
 	_test_tides()
 	_test_grounds()
+	_test_prairie()
 	_test_records()
 	_test_away_growth()
 	_test_crowded_while_away()
@@ -133,7 +134,7 @@ func _test_look() -> void:
 
 
 func _test_tides() -> void:
-	var grounds := Market.GROUNDS
+	var grounds := Market.GROUNDS.SEASIDE
 	var before := {}
 	var seen := {}
 	var repeats := 0
@@ -150,9 +151,9 @@ func _test_tides() -> void:
 		var today := {}
 		for span in spans:
 			var living := {}
-			for pool in grounds.POOLS.size():
+			for pool in grounds.POOLS:
 				living[grounds.life(night, (span.x + span.y) / 2.0, pool)] = true
-			_equal(living.size(), grounds.POOLS.size(), "every pool holds something different")
+			_equal(living.size(), grounds.POOLS, "every pool holds something different")
 			var deep := living.keys().filter(func(id: String) -> bool: return id in grounds.DEEP).size()
 			if span.y - span.x > 4.0:
 				_equal(deep, 2 if grounds.is_extra_low(night) else 0, "deeper animals show at extra low water, day %d" % night)
@@ -167,14 +168,16 @@ func _test_tides() -> void:
 	for i in 40:
 		_check(absf(grounds.rise(i / 4, 6.0 * (i % 4))) <= grounds.TIDE + grounds.SPRING_TIDE, "the sea keeps its bounds")
 	_check(not grounds.pools_open(0, 14.7), "high water covers them")
-	_equal(grounds.hour_text(14.1), "2 PM", "hours read as people say them")
-	_equal(grounds.hour_text(11.8), "12 PM", "noon too")
+	_equal(Market.GROUNDS.hour_text(14.1), "2 PM", "hours read as people say them")
+	_equal(Market.GROUNDS.hour_text(11.8), "12 PM", "noon too")
 	for id: String in grounds.LIFE + grounds.DEEP:
 		_check(FINDS.FINDS.has(id) and FINDS.MORE.has(id), "%s is in the journal" % id)
 
 
 func _test_grounds() -> void:
 	var grounds := Market.GROUNDS
+	var seaside := grounds.SEASIDE
+	var at := func(what: String) -> Vector2: return seaside.SPOTS[what][1]
 	var place := Place.find("seaside")
 	var market := Market.new()
 	var gate := grounds.gate(place, "pools")
@@ -185,29 +188,29 @@ func _test_grounds() -> void:
 	_check(grounds.act("land/open/pools", place, 1, 8.5, market, gate, false).is_empty(), "nor by a guest who may not spend")
 	_check(grounds.act("land/open/beach", place, 1, 8.5, market, gate, true).is_empty(), "the beach is free")
 	_check(grounds.act("land/open/moon", place, 1, 8.5, market, gate, true).is_empty(), "nonsense opens nothing")
-	_check(grounds.act("land/pool/0", place, 1, 8.5, market, grounds.POOLS[0], true).is_empty(), "nobody looks past a closed gate")
+	_check(grounds.act("land/do/pool/0", place, 1, 8.5, market, at.call("pool/0"), true).is_empty(), "nobody looks past a closed gate")
 	_check(not grounds.act("land/open/pools", place, 1, 8.5, market, gate, true).is_empty(), "then it opens")
 	_equal(market.coins, 3500, "for its price")
 	_check(grounds.act("land/open/pools", place, 1, 8.5, market, gate, true).is_empty(), "and only once")
-	_check(grounds.act("land/pool/0", place, 1, 14.7, market, grounds.POOLS[0], true).is_empty(), "the sea covers the pools")
+	_check(grounds.act("land/do/pool/0", place, 1, 14.7, market, at.call("pool/0"), true).is_empty(), "the sea covers the pools")
 	var compost := market.compost
 	for i in 6:
-		_check(not grounds.act("land/pool/%d" % i, place, 1, 8.5, market, grounds.POOLS[i], true).is_empty(), "look into pool %d" % i)
-	var again := grounds.act("land/pool/0", place, 1, 8.5, market, grounds.POOLS[0], true)
+		_check(not grounds.act("land/do/pool/%d" % i, place, 1, 8.5, market, at.call("pool/%d" % i), true).is_empty(), "look into pool %d" % i)
+	var again := grounds.act("land/do/pool/0", place, 1, 8.5, market, at.call("pool/0"), true)
 	_check(again.has("say") and not again.has("market"), "a friend can look too, for nothing more than the fact")
 	_equal(market.compost, compost + 1, "seaweed once for each tide")
 	_equal(market.finds.size(), 6, "six animals for the journal")
-	_check(not grounds.act("land/pool/0", place, 1, 20.9, market, grounds.POOLS[0], true).is_empty(), "the next low tide brings others")
+	_check(not grounds.act("land/do/pool/0", place, 1, 20.9, market, at.call("pool/0"), true).is_empty(), "the next low tide brings others")
 	market.grounds["seaside/lavender"] = true
 	market.grounds["seaside/olives"] = true
-	_check(not grounds.act("land/do/lavender", place, 40, 10.0, market, grounds.JOBS["lavender"], true).is_empty(), "lavender in summer")
-	_equal(market.count_of("lavender"), grounds.BUNCHES, "goes in the basket")
+	_check(not grounds.act("land/do/lavender", place, 40, 10.0, market, at.call("lavender"), true).is_empty(), "lavender in summer")
+	_equal(market.count_of("lavender"), seaside.BUNCHES, "goes in the basket")
 	_check(not market.harvested.has("lavender"), "but is no harvest of your own")
-	_check(grounds.act("land/do/lavender", place, 40, 10.0, market, grounds.JOBS["lavender"], true).is_empty(), "one bunch a day")
-	_check(not grounds.act("land/do/olives", place, 40, 10.0, market, grounds.JOBS["olives"], true).is_empty(), "prunings in summer")
-	_equal(market.materials.get("wood", 0), grounds.PRUNINGS, "give wood")
+	_check(grounds.act("land/do/lavender", place, 40, 10.0, market, at.call("lavender"), true).is_empty(), "one bunch a day")
+	_check(not grounds.act("land/do/olives", place, 40, 10.0, market, at.call("olives"), true).is_empty(), "prunings in summer")
+	_equal(market.materials.get("wood", 0), seaside.PRUNINGS, "give wood")
 	market.nights += 1
-	_check(not grounds.act("land/do/olives", place, 70, 10.0, market, grounds.JOBS["olives"], true).is_empty(), "olives in autumn")
+	_check(not grounds.act("land/do/olives", place, 70, 10.0, market, at.call("olives"), true).is_empty(), "olives in autumn")
 	var raw := market.to_dictionary()
 	_equal(Market.from_dictionary(raw).grounds, market.grounds, "open gates are saved")
 	_equal(Market.from_dictionary(raw).jobs, market.jobs, "with what was done")
@@ -220,7 +223,7 @@ func _test_grounds() -> void:
 	_check(Market.from_dictionary(raw).grounds.is_empty(), "older saves have closed gates")
 	# Driftwood lies on the open beach, and never reaches another garden.
 	var map := place.map()
-	for drift: int in [grounds.DRIFT, grounds.STORM_DRIFT]:
+	for drift: int in [seaside.DRIFT, seaside.STORM_DRIFT]:
 		for day in 6:
 			var wilds := WildNodes.new()
 			wilds.scatter(map, day + 1, 77, drift)
@@ -228,8 +231,83 @@ func _test_grounds() -> void:
 			_equal(washed.size(), drift, "driftwood on the beach")
 			for node: Dictionary in wilds.standing.values():
 				_check(map.is_free(node["at"]), "nothing to gather lies behind a gate")
-				_check(map.height_at(node["at"].x, node["at"].y) > map.sea + grounds.TIDE, "or under the sea")
+				_check(map.height_at(node["at"].x, node["at"].y) > map.sea + seaside.TIDE, "or under the sea")
 	_equal(grounds.drift(Place.find("alpine"), Weather.new(3), 100), 0, "no driftwood in the mountains")
+
+
+## The tallgrass patches, the creek and the hill of Prairie Rise.
+func _test_prairie() -> void:
+	var grounds := Market.GROUNDS
+	var prairie: Script = grounds.WORK["prairie"]
+	var place := Place.find("prairie")
+	var market := Market.new()
+	market.nights = 100
+	var at := func(what: String) -> Vector2: return prairie.SPOTS[what][1]
+	var stages := {}
+	for i in prairie.PATCHES:
+		stages[prairie.stage(i, 40, market)] = true
+	_equal(stages.size(), 3, "a first walk shows patches of every age")
+	var compost := market.compost
+	# Whoever lives there comes first, and then the mowing.
+	for step in 2:
+		if prairie.prompt("patch/0", 40, 9.0, market) != "Mow this patch":
+			_check(not grounds.act("land/do/patch/0", place, 40, 9.0, market, at.call("patch/0"), true).is_empty(), "somebody lives in the tall grass")
+	_equal(prairie.prompt("patch/0", 40, 9.0, market), "Mow this patch", "then it can be mown")
+	compost = market.compost
+	_check(not grounds.act("land/do/patch/0", place, 40, 9.0, market, at.call("patch/0"), true).is_empty(), "and is")
+	_equal(market.compost, compost + prairie.HAY, "for hay")
+	_equal(prairie.stage(0, 40, market), prairie.Stage.SHORT, "it comes up short")
+	_check(range(prairie.PATCHES).all(func(i: int) -> bool: return not prairie.can_tend(i, 40, market)), "one patch a day is enough")
+	market.nights += prairie.TO_FLOWERS
+	_equal(prairie.stage(0, 40, market), prairie.Stage.FLOWERS, "flowers follow")
+	market.nights += prairie.TO_TALL - prairie.TO_FLOWERS
+	_equal(prairie.stage(0, 40, market), prairie.Stage.TALL, "and then tall grass again")
+	# Patches that nobody has touched grow up too, once somebody has come.
+	var fresh := Market.new()
+	_check(range(prairie.PATCHES).any(func(i: int) -> bool: return prairie.stage(i, 40, fresh) == prairie.Stage.SHORT), "one patch starts out short")
+	prairie.act("creek/0", 40, 9.0, fresh)
+	fresh.nights += prairie.TO_TALL
+	_check(range(prairie.PATCHES).all(func(i: int) -> bool: return prairie.stage(i, 60, fresh) == prairie.Stage.TALL), "and all of them grow tall in time")
+	# Seed sown in winter waits for spring.
+	fresh.jobs["prairie/mown/1"] = fresh.nights - 6
+	_equal(prairie.stage(1, 90, fresh), prairie.Stage.SHORT, "a mown patch in winter")
+	while prairie.prompt("patch/1", 90, 9.0, fresh) != "Sow wildflowers":
+		prairie.act("patch/1", 90, 9.0, fresh)
+	prairie.act("patch/1", 90, 9.0, fresh)
+	_check(prairie.is_sown(1, fresh), "is sown")
+	fresh.nights += 10
+	_equal(prairie.stage(1, 100, fresh), prairie.Stage.SHORT, "shows seedlings all winter")
+	fresh.nights += 13
+	_equal(prairie.stage(1, 113, fresh), prairie.Stage.FLOWERS, "and flowers in spring")
+	var home: String = prairie.visitor(0, 100, fresh)
+	fresh.jobs["prairie/mown/0"] = fresh.nights
+	_equal(prairie.visitor(0, 100, fresh), home, "nobody moves out before morning")
+	# A year shows everyone, and never the same animal in two patches.
+	var seen := {}
+	for day in range(1, 113):
+		market.nights = 200 + day
+		if day % 4 == 0:
+			market.jobs["prairie/mown/%d" % (day / 4 % 5)] = market.nights
+		var today := []
+		for i in prairie.PATCHES:
+			var id: String = prairie.visitor(i, day, market)
+			if id != "":
+				today.append(id)
+				_check(FINDS.FINDS[id].seasons.is_empty() or GardenCalendar.season_of(day) in FINDS.FINDS[id].seasons, "%s keeps to its season" % id)
+		today.append(prairie.on_hill(day, market))
+		for i in prairie.CREEK:
+			today.append(prairie.by_water(i, day, market))
+		for id: String in today:
+			_equal(today.count(id), 1, "one %s at a time" % id)
+			seen[id] = true
+	_equal(seen.size(), 16, "a year shows everyone")
+	var raw := market.to_dictionary()
+	_equal(Market.from_dictionary(raw).jobs, market.jobs, "the mowing is saved")
+	market.grounds["prairie/windmill"] = true
+	market.nights += 1
+	_check(not grounds.act("land/do/windmill", place, 40, 9.0, market, at.call("windmill"), true).is_empty(), "a sunflower in summer")
+	_equal(market.count_of("sunflower"), 1, "for the basket")
+	_check(grounds.act("land/do/windmill", place, 40, 9.0, market, at.call("windmill"), true).is_empty(), "one a day")
 
 
 func _test_records() -> void:

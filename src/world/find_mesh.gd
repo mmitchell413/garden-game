@@ -37,6 +37,12 @@ func surface(rows: int, columns: int, point: Callable, shade: Callable, wraps :=
 ## A limb that bends smoothly through its points and tapers through its thicknesses, with closed
 ## ends. "flat" squashes it along "up", as for a strap or a horn.
 func limb(points: Array, thick: Array, color: Color, tip := color, flat := 1.0, up := Vector3.UP, sides := 9, steps := 0) -> void:
+	skin(points, thick, func(along: float, _around: float) -> Color: return color.lerp(tip, along), flat, up, sides, steps)
+
+
+## A limb with markings. "shade" takes the share along it and the share around it, where a
+## quarter is the underside and three quarters is the back.
+func skin(points: Array, thick: Array, shade: Callable, flat := 1.0, up := Vector3.UP, sides := 9, steps := 0) -> void:
 	var rows := steps if steps > 0 else (points.size() - 1) * 4 + 2
 	var spots := PackedVector3Array()
 	var widths := PackedFloat32Array()
@@ -56,7 +62,7 @@ func limb(points: Array, thick: Array, color: Color, tip := color, flat := 1.0, 
 		side = side.normalized() if side.length() > 0.05 else ahead.cross(Vector3(0.93, 0.1, 0.31)).normalized()
 		var over := ahead.cross(side)
 		return spots[i] + (side * cos(TAU * around) + over * sin(TAU * around) * flat) * widths[i]
-	surface(rows, sides, point, func(along: float, _around: float) -> Color: return color.lerp(tip, along))
+	surface(rows, sides, point, shade)
 
 
 static func _bend(points: Array, share: float) -> Vector3:
@@ -85,6 +91,13 @@ func lump(at: Vector3, size: Vector3, color: Color, tip := color, rough := 0.08,
 		var out := Vector3(sin(PI * down) * cos(TAU * around), cos(PI * down), sin(PI * down) * sin(TAU * around))
 		return at + turn * (out * size * (1.0 + rough * _wander(out, seeded))),
 		func(down: float, _around: float) -> Color: return tip.lerp(color, smoothstep(0.0, 0.6, down)))
+
+
+## A smooth ball with markings. "shade" takes the direction out from its middle.
+func orb(at: Vector3, size: Vector3, shade: Callable, turn := Basis.IDENTITY, detail := 14) -> void:
+	var way := func(down: float, around: float) -> Vector3: return Vector3(sin(PI * down) * cos(TAU * around), cos(PI * down), sin(PI * down) * sin(TAU * around))
+	surface(detail, detail + 6, func(down: float, around: float) -> Vector3: return at + turn * (way.call(down, around) * size),
+		func(down: float, around: float) -> Color: return shade.call(way.call(down, around)))
 
 
 ## Slow, smooth wandering between -1 and 1 over the surface of a ball.

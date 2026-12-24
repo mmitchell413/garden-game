@@ -18,7 +18,8 @@ var _scenery: Scenery
 var _backdrop: Backdrop
 var _market: MarketGreen
 var _finds: Node3D
-## Walls, gates, pools and the tide of a bigger garden.
+const GROUNDS_VIEW := preload("res://src/world/grounds_view.gd")
+## Walls, gates and what lies behind them in a bigger garden.
 var _grounds: Node3D
 var _beds := GardenView.new()
 var _built := BuildView.new()
@@ -100,6 +101,7 @@ func _match_place() -> void:
 		_sky.water_surfaces.append(_backdrop.sea_material)
 	if ground.brook_material:
 		_sky.water_surfaces.append(ground.brook_material)
+	_sky.water_surfaces.append_array(ground.stream_materials)
 	_market.build(_map)
 	if Place.here.id == Place.HOME:
 		_finds = preload("res://src/world/first_days_view.gd").new()
@@ -110,7 +112,7 @@ func _match_place() -> void:
 		_land.add_child(_finds)
 	_grounds = null
 	if Market.GROUNDS.has(Place.here):
-		_grounds = preload("res://src/world/grounds_view.gd").new()
+		_grounds = load(GROUNDS_VIEW.VIEWS[Place.here.id]).new()
 		_land.add_child(_grounds)
 		_grounds.build(_map, ground.ground_material, _backdrop)
 	_nodes = NodesView.new()

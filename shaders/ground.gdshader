@@ -27,6 +27,8 @@ uniform vec3 gravel_color : source_color = vec3(0.62, 0.53, 0.45);
 uniform vec3 brick_color : source_color = vec3(0.62, 0.35, 0.26);
 uniform vec3 mortar_color : source_color = vec3(0.49, 0.41, 0.34);
 uniform bool pastures = false;
+// Where they begin, a little past the edge of the garden.
+uniform float pasture_start = 48.0;
 uniform vec3 bark_color : source_color = vec3(0.41, 0.262, 0.193);
 
 varying vec3 world_position;
@@ -244,7 +246,7 @@ void fragment() {
 
 	// Patchwork beyond the walkable meadow. A warm strip on the uphill
 	// side of each boundary separates the grass from the hedge below it.
-	if (pastures && dot(at, at) > 2304.0 && world_position.y > 0.0) {
+	if (pastures && dot(at, at) > pasture_start * pasture_start && world_position.y > 0.0) {
 		float drift = value_noise(at * 0.084);
 		float seam = world_position.y * 0.168 + 0.73 * drift + dot(at, vec2(0.058, 0.031));
 		float s = fract(seam + 0.067 * wash);
@@ -254,7 +256,7 @@ void fragment() {
 		vec3 field_tint = mix(vec3(0.84, 0.96, 0.86), vec3(1.15, 1.03, 0.77), drift + 0.28 * hay);
 		field_tint *= 1.0 - bank_edge * (0.05 + 0.21 * wash) * smoothstep(0.34, 0.66, patch);
 		field_tint += vec3(0.10, 0.06, 0.01) * hay * smoothstep(0.41, 0.59, patch);
-		color *= mix(vec3(1.0), field_tint, smoothstep(48.0, 54.0, length(at)));
+		color *= mix(vec3(1.0), field_tint, smoothstep(pasture_start, pasture_start + 6.0, length(at)));
 	}
 	color = with_paving(color, at, distance(at, CAMERA_POSITION_WORLD.xz));
 	color = mix(color, FROST, frost_cover * 0.35 * (0.5 + 0.5 * value_noise(at * 9.0)));

@@ -190,26 +190,26 @@ func _add_tree(at: Vector3, height: float, in_blossom: bool) -> void:
 
 
 func _add_hedge() -> void:
-	const COUNT := 118
-	for i in COUNT:
-		var angle := TAU * i / COUNT
-		var point := Vector2.from_angle(angle) * (_map.edge + _rng.randf_range(-0.3, 0.9))
+	var count := roundi(118 * _map.edge / MapData.EDGE_RADIUS)
+	for i in count:
+		var angle := TAU * i / count
+		var point := Vector2.from_angle(angle) * (_map.edge_at(angle) + _rng.randf_range(-0.3, 0.9))
 		var size := _rng.randf_range(1.47, 2.13) * (1.0 + 0.19 * sin(angle * 13.0) + 0.11 * sin(angle * 7.0))
 		_add_cluster(_map.on_ground(point) + Vector3(0.0, size * 0.55, 0.0), size, HEDGE_GREENS[i % 3], EVERGREEN, HEDGE_MODEL)
 
 
 ## Split rails around the field.
 func _add_rail_fence() -> void:
-	const COUNT := 84
+	var count := roundi(84 * _map.edge / MapData.EDGE_RADIUS)
 	const POST := preload("res://assets/models/boundaries/field_post.glb")
 	const RAIL := preload("res://assets/models/boundaries/field_rail.glb")
 	var posts: Array[Transform3D] = []
 	var rails: Array[Transform3D] = []
 	var tints: Array[Color] = []
-	for i in COUNT:
-		var from := _map.on_ground(Vector2.from_angle(TAU * i / COUNT) * _map.edge)
-		var to := _map.on_ground(Vector2.from_angle(TAU * (i + 1) / COUNT) * _map.edge)
-		var post := Basis(Vector3.UP, -TAU * i / COUNT).scaled_local(Vector3(1.0, 1.5, 1.5))
+	for i in count:
+		var from := _map.on_ground(Vector2.from_angle(TAU * i / count) * _map.edge)
+		var to := _map.on_ground(Vector2.from_angle(TAU * (i + 1) / count) * _map.edge)
+		var post := Basis(Vector3.UP, -TAU * i / count).scaled_local(Vector3(1.0, 1.5, 1.5))
 		posts.append(Transform3D(post, from + Vector3.UP * 0.7))
 		for height: float in [0.55, 1.15]:
 			var span := to - from + Vector3.UP * _rng.randf_range(-0.08, 0.08)
@@ -250,9 +250,10 @@ func _add_stone_wall() -> void:
 func _add_rocks() -> void:
 	var stones: Array[Transform3D] = []
 	var tints: Array[Color] = []
-	for i in 150:
-		var angle := TAU * i / 150.0
-		var point := Vector2.from_angle(angle) * (_map.edge + _rng.randf_range(-0.4, 1.6))
+	var count := roundi(150 * _map.edge / MapData.EDGE_RADIUS)
+	for i in count:
+		var angle := TAU * i / count
+		var point := Vector2.from_angle(angle) * (_map.edge_at(angle) + _rng.randf_range(-0.4, 1.6))
 		var size := _rng.randf_range(1.0, 2.4)
 		var turn := Basis.from_euler(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, _rng.randf_range(-0.3, 0.3)))
 		stones.append(Transform3D(turn.scaled_local(Vector3(1.2, 0.85, 1.0) * size), _map.on_ground(point) + Vector3.UP * size * 0.15))
@@ -271,20 +272,23 @@ func _draw_stone(scene: PackedScene, poses: Array[Transform3D], tints: Array[Col
 
 ## Woods on the hills behind, so the edge of the world never shows.
 func _add_woods(kind: String) -> void:
+	# A bigger garden pushes them out, and needs more of them to close the ring.
+	var out := _map.edge - MapData.EDGE_RADIUS
+	var more := _map.edge / MapData.EDGE_RADIUS
 	match kind:
 		"fir":
-			for i in 230:
-				var point := Vector2.from_angle(TAU * i / 230.0) * _rng.randf_range(48.5, 61.0)
+			for i in roundi(230 * more):
+				var point := Vector2.from_angle(TAU * i / roundi(230 * more)) * (_rng.randf_range(48.5, 61.0) + out)
 				_plant_fir(_map.on_ground(point) - Vector3.UP * 0.5, _rng.randf_range(13.0, 24.0), FIR.lerp(Color("5d8456"), _rng.randf() * 0.6))
 		"pine":
-			for i in 170:
-				var point := Vector2.from_angle(TAU * i / 170.0) * _rng.randf_range(49.0, 62.0)
+			for i in roundi(170 * more):
+				var point := Vector2.from_angle(TAU * i / roundi(170 * more)) * (_rng.randf_range(49.0, 62.0) + out)
 				if _is_open(point):
 					continue
 				_plant_fir(_map.on_ground(point) - Vector3.UP * 0.5, _rng.randf_range(6.0, 13.0), PINE.lerp(FIR, _rng.randf()), true)
 		"cypress":
 			for i in 90:
-				var point := Vector2.from_angle(_rng.randf() * TAU) * (_rng.randf_range(48.0, 61.0) + _map.edge - MapData.EDGE_RADIUS)
+				var point := Vector2.from_angle(_rng.randf() * TAU) * (_rng.randf_range(48.0, 61.0) + out)
 				if _is_open(point) or not _map.is_dry(point):
 					continue
 				if i % 3 == 0:
@@ -293,8 +297,8 @@ func _add_woods(kind: String) -> void:
 					var size := _rng.randf_range(1.6, 3.0)
 					_add_cluster(_map.on_ground(point) + Vector3.UP * size * 0.5, size, OLIVE.lerp(HEDGE_GREENS[0], _rng.randf() * 0.7))
 		"":
-			for i in 90:
-				var point := Vector2.from_angle(TAU * (i + 0.39 * sin(i * 7.97)) / 90.0) * _rng.randf_range(50.0, 60.0)
+			for i in roundi(90 * more):
+				var point := Vector2.from_angle(TAU * (i + 0.39 * sin(i * 7.97)) / roundi(90 * more)) * (_rng.randf_range(50.0, 60.0) + out)
 				# Vary the height in groves, leaving windows onto the distant pasture.
 				var grove := smoothstep(-0.75, 0.85, sin(i * 0.56) + 0.45 * cos(i * 1.19))
 				var size := _rng.randf_range(2.4, 4.0) * lerpf(0.34, 1.13, grove)
@@ -303,7 +307,7 @@ func _add_woods(kind: String) -> void:
 					Color(1.0 if i % 3 else 0.0, _rng.randf(), 0.0, 0.0))
 			# Slim cypresses break up the skyline.
 			for i in 16:
-				var point := Vector2.from_angle(TAU * i / 16.0 + _rng.randf_range(-0.12, 0.12)) * _rng.randf_range(49.0, 56.0)
+				var point := Vector2.from_angle(TAU * i / 16.0 + _rng.randf_range(-0.12, 0.12)) * (_rng.randf_range(49.0, 56.0) + out)
 				_add_cypress(_map.on_ground(point), _rng.randf_range(6.0, 10.0))
 
 

@@ -57,7 +57,7 @@ func _on_strand(map: MapData, landmarks: PackedVector2Array, rng: RandomNumberGe
 	var beach: Dictionary = map.land["grounds"]["beach"]
 	for i in TRIES:
 		var angle := deg_to_rad(rng.randf_range(beach["from"] + 6.0, beach["to"] - 6.0))
-		var at := Vector2.from_angle(angle) * rng.randf_range(MapData.BEACH_TOP + 1.0, MapData.BEACH_TOP + 9.0)
+		var at := Vector2.from_angle(angle) * rng.randf_range(MapData.SHAPE.BEACH_TOP + 1.0, MapData.SHAPE.BEACH_TOP + 9.0)
 		var height := map.height_at(at.x, at.y) - map.sea
 		if height < STRAND_LOW or height > MapData.BEACH + 0.1 or map.path_distance(at) < FROM_PATH:
 			continue
