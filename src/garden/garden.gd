@@ -7,12 +7,12 @@ extends RefCounted
 ## two planting slots. Slots are counted across the whole lawn, not from the corner of a bed.
 
 enum Ground { ROUGH, DUG, TILLED }
-enum Tool { SHOVEL, HOE, TROWEL, CAN, SHEARS, BASKET }
+enum Tool { SHOVEL, HOE, TROWEL, CAN, SHEARS, BASKET, HATCHET, PICK }
 enum Stage { SEED, SPROUT, YOUNG, MATURE, FLOWERING, RIPE, PAST, SPENT }
 
 const SLOTS_PER_SQUARE := 2
 const SLOTS := Layout.SQUARES * SLOTS_PER_SQUARE
-const TOOL_NAMES: Array[String] = ["shovel", "hoe", "trowel", "watering can", "shears", "basket"]
+const TOOL_NAMES: Array[String] = ["shovel", "hoe", "trowel", "watering can", "shears", "basket", "hatchet", "pick"]
 const STAGE_NAMES: Array[String] = [
 	"Seed", "Sprout", "Young", "Grown", "In flower", "Ready to pick", "Past its best", "All picked",
 ]
@@ -120,6 +120,8 @@ var current_day := 1
 var first_days := preload("res://src/garden/first_days.gd").new()
 var outing := preload("res://src/garden/discoveries.gd").new()
 var project := preload("res://src/garden/season_projects.gd").new()
+## The logs, stones and other things to gather around this garden today.
+var wilds := WildNodes.new()
 ## Stops reached in this garden during the current festival.
 var festival_stops := 0
 
@@ -741,6 +743,41 @@ func _remove_plant(id: int) -> void:
 	plants.erase(id)
 
 
+# --- Gathering and crafting ------------------------------------------------------------
+
+## What a tool would do to a resource node, in the same form as offer().
+func offer_node(id: int, tool: Tool) -> Dictionary:
+	if not wilds.standing.has(id):
+		return _refuse("")
+	var kind := RawMaterial.find(wilds.standing[id]["kind"])
+	if tool == kind.tool:
+		return _allow("%s the %s" % [kind.verb, kind.node])
+	return _refuse(kind.node[0].to_upper() + kind.node.substr(1), kind.tool)
+
+
+## Takes one piece of material from a node. Returns what changed, or an empty dictionary.
+func gather(id: int, tool: Tool, feet: Vector2, allowance := 0.0) -> Dictionary:
+	if not offer_node(id, tool)["can"] or feet.distance_to(wilds.standing[id]["at"]) > WildNodes.REACH + allowance:
+		return {}
+	var node := wilds.standing[id]
+	var kind: String = node["kind"]
+	market.materials[kind] = market.materials.get(kind, 0) + 1
+	node["left"] -= 1
+	var is_done: bool = node["left"] <= 0
+	if is_done:
+		wilds.standing.erase(id)
+	return {"nodes": {id: null if is_done else node.duplicate()}, "market": market.to_dictionary(),
+		"gathered": {"kind": kind, "at": node["at"], "tool": tool}}
+
+
+## Makes one decoration out of materials, ready to place.
+func craft(kind_id: String) -> Dictionary:
+	var kind := PieceKind.find(kind_id)
+	if kind == null or not market.make(kind):
+		return {}
+	return {"market": market.to_dictionary(), "crafted": kind_id}
+
+
 # --- Building --------------------------------------------------------------------------
 
 ## The squares a new piece would take. A cage or stake settles around the plant it is for.
@@ -777,6 +814,8 @@ func why_not_build(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -
 		var reason := layout.why_not(kind, building_area(kind, from, to), 0, player)
 		if reason != "":
 			return reason
+	if kind.is_craft_only() and not market.crafted.has(kind.id):
+		return "Craft this in your inventory first"
 	var cost := build_cost(kind, from, to, player)
 	return "That costs %d coins, and you have %d" % [cost, market.coins] if cost > market.coins else ""
 
@@ -790,9 +829,14 @@ func build_cost(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -> i
 		return maxi(difference, -layout.pieces[bed]["paid"])
 	var space := building_area(kind, from, to)
 	if not kind.placing in [PieceKind.Placing.EACH, PieceKind.Placing.LINE]:
-		return kind.cost_for(space.get_area())
+		return 0 if market.crafted.has(kind.id) else kind.cost_for(space.get_area())
 	var cost := 0
+	# Crafted ones go first, and coins pay for the rest.
+	var ready: int = market.crafted.get(kind.id, 0)
 	for square in layout.free_squares(kind, space, player):
+		if ready > 0:
+			ready -= 1
+			continue
 		var old := layout.piece_at(kind.layer, square)
 		cost += kind.cost - (layout.pieces[old]["paid"] if old else 0)
 	return cost
@@ -841,12 +885,22 @@ func build(kind_id: String, from: Vector2i, to: Vector2i, player := 1) -> Dictio
 			if old:
 				layout.drop(old)
 				patch["pieces"][old] = null
-			_put_piece(_new_piece(kind, Rect2i(square, Vector2i.ONE), player), patch)
+			_put_piece(_take_piece(kind, Rect2i(square, Vector2i.ONE), player), patch)
 	else:
-		_put_piece(_new_piece(kind, space, player), patch)
+		_put_piece(_take_piece(kind, space, player), patch)
+	patch["market"] = market.to_dictionary()
 	if kind.group == "water":
 		patch["soil"].merge(sprinkle(), true)
 	return patch
+
+
+## A crafted one from the inventory if there is any, and otherwise a new one for coins.
+func _take_piece(kind: PieceKind, space: Rect2i, player: int) -> Dictionary:
+	var piece := _new_piece(kind, space, player)
+	if market.crafted.has(kind.id):
+		market.store(kind.id, -1)
+		piece.merge({"paid": 0, "made": true}, true)
+	return piece
 
 
 static func _new_piece(kind: PieceKind, space: Rect2i, player: int) -> Dictionary:
@@ -902,6 +956,8 @@ func take_back(id: int) -> Dictionary:
 	if not layout.pieces.has(id) or why_keep(id) != "":
 		return {}
 	market.coins += refund_of(id)
+	if layout.pieces[id].get("made", false):
+		market.store(layout.pieces[id]["kind"], 1)
 	var patch := {"pieces": {id: null}, "soil": {}, "plants": {}, "market": market.to_dictionary()}
 	if layout.kind_of(id).is_bed():
 		for plant in _plants_in(id):
@@ -1429,6 +1485,7 @@ func to_dictionary() -> Dictionary:
 		"first_days": first_days.snapshot(),
 		"outing": outing.snapshot(),
 		"project": project.snapshot(),
+		"wilds": wilds.to_dictionary(),
 		"resting": _resting.duplicate(), "soil": soil.duplicate(true), "plants": plants.duplicate(true), "market": market.to_dictionary(), "next_id": _next_id, "rained": rained, "today": current_day, "festival_stops": festival_stops}
 
 
@@ -1489,6 +1546,7 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 	garden.first_days.restore(raw.get("first_days"), garden.current_day)
 	garden.outing.restore(raw.get("outing"))
 	garden.project.restore(raw.get("project"))
+	garden.wilds.restore(raw.get("wilds"))
 	# Before there were other gardens, neighbors counted by the date.
 	if GardenCalendar.festival_open(garden.current_day) and raw.get("festival_stops") is int:
 		garden.festival_stops = clampi(raw.festival_stops, 0, GardenCalendar.ALL_STOPS)
@@ -1586,6 +1644,11 @@ func apply_patch(patch: Dictionary) -> void:
 	for id: int in patch.get("plants", {}):
 		if patch["plants"][id] != null:
 			_put_plant(id, patch["plants"][id].duplicate())
+	for id: int in patch.get("nodes", {}):
+		if patch["nodes"][id] == null:
+			wilds.standing.erase(id)
+		else:
+			wilds.standing[id] = patch["nodes"][id].duplicate()
 	rained = patch.get("rained", rained)
 	if patch.has("market"):
 		market = Market.from_dictionary(patch["market"])

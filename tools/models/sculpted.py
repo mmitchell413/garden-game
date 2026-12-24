@@ -2,7 +2,7 @@
 
 These need remeshing and baked creases, which garden_kit.py can't do alone. Run it with
     blender --background --python tools/models/sculpted.py
-or paste exec(compile(open(PATH).read(), PATH, "exec"), {"__file__": PATH}) into Blender's
+or paste exec(compile(open(PATH).read(), PATH, "exec"), {"__file__": PATH, "__name__": "__main__"}) into Blender's
 console. The work happens in a scene of its own, which is removed afterwards.
 """
 import sys
@@ -294,17 +294,18 @@ def lily_pad():
     model.save("scenery/pad")
 
 
-rock("scenery/bank", .5, .43, 3, 420)
-rock("scenery/boulder", 1, .9, 8, 900)
-# Coursed blocks of the seaside wall and the crags of the alpine ledge. The scene tints both.
-rock("landmarks/limestone", .53, .5, 5, 360, ("e9e2d6", "fbf6ea", "d6cfd0"), .62, .12)
-rock("landmarks/granite", .56, .5, 11, 420, ("dcdade", "f6f3ee", "c4c2cd"), .86, .3)
-earth("clod", 1, 22, 460, .075)
-earth("chunk", 2, 11, 200, .09)
-earth("crumb", 3, 4, 64, .12)
-pompom()
-rosette()
-florets("florets", 46, 2, 1)
-# A lighter head for the little flowers of alyssum and chives.
-florets("posy", 17, 1, 1.6)
-lily_pad()
+if __name__ == "__main__":
+    rock("scenery/bank", .5, .43, 3, 420)
+    rock("scenery/boulder", 1, .9, 8, 900)
+    # Coursed blocks of the seaside wall and the crags of the alpine ledge. The scene tints both.
+    rock("landmarks/limestone", .53, .5, 5, 360, ("e9e2d6", "fbf6ea", "d6cfd0"), .62, .12)
+    rock("landmarks/granite", .56, .5, 11, 420, ("dcdade", "f6f3ee", "c4c2cd"), .86, .3)
+    earth("clod", 1, 22, 460, .075)
+    earth("chunk", 2, 11, 200, .09)
+    earth("crumb", 3, 4, 64, .12)
+    pompom()
+    rosette()
+    florets("florets", 46, 2, 1)
+    # A lighter head for the little flowers of alyssum and chives.
+    florets("posy", 17, 1, 1.6)
+    lily_pad()

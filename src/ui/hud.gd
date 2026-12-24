@@ -8,7 +8,7 @@ signal card_closed
 
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 9.0
-const HINTS := "{right_tool}  choose tool     {build}  build     {menu}  menu     {inventory}  inventory     {camera}  camera     {toggle_view}  view     {pause}  settings and keys"
+const HINTS := "{right_tool}  right tool     {build}  build     {menu}  menu     {inventory}  inventory     {camera}  camera     {toggle_view}  view     {pause}  settings and keys"
 ## Names of buttons are longer, so fewer fit.
 const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {menu}  menu"
 ## How long the eyes stay closed and open again on a new day.
@@ -186,6 +186,10 @@ func _ready() -> void:
 	# Above the bedtime curtain, so settings stay in reach from bed.
 	menu.opened.connect(_on_menu_opened)
 	menu.closed.connect(_on_card_closed)
+	menu.tool_chosen.connect(func(tool: Garden.Tool) -> void:
+		stop_building()
+		_belt.choose(tool))
+	menu.decoration_chosen.connect(func(kind_id: String) -> void: _builder.open_with(kind_id))
 	menu.packet_chosen.connect(func(species: Species, saved: bool) -> void: _belt.take_packet(species, saved))
 	add_child(menu)
 
@@ -444,6 +448,9 @@ func _celebrate(patch: Dictionary) -> void:
 			_show_toast("Ring the garden bell together!\nA friend has 12 seconds to answer.")
 		else:
 			_show_toast("Grand Botanical Garden   ·   %d of 4 restored\nHear the neighbors' stories at the market." % STORIES.restored(Session.garden.market.stories))
+	if patch.has("gathered") and patch.gathered.get("by") == Session.own_id():
+		var kind: String = patch.gathered.kind
+		_show_toast("%s +1   ·   %d in all" % [RawMaterial.find(kind).title.capitalize(), Session.garden.market.materials[kind]])
 	if patch.has("bottled"):
 		var honey: Dictionary = Market.HONEY[patch.bottled]
 		_show_toast("%s bottled! Bramble pays %d coins a jar." % [honey.name, honey.price])
@@ -521,12 +528,21 @@ func _match_builder() -> void:
 	_toolbar.visible = not _belt.indoors() and not _builder.is_open and not reading and not _net.visible and not _hive and _story_spot == ""
 	_build_bar.visible = _builder.is_open and not reading
 	_hints.visible = _toolbar.visible
-	_prompt.offset_top = -120 if _builder.is_open else (132 if _hive or _story_spot != "" or _belt.indoors() else 26)
+	_prompt.offset_top = _prompt_top()
 	_hold_bar.offset_top = 118 if _hive else 14
 	_hold_bar.offset_bottom = _hold_bar.offset_top + 10
 	_toast.offset_top = -205 if _builder.is_open else -120
 	_toast.reset_size()
 	_toast.visible = not reading
+
+
+## Below the middle, and lower where the words would cover what they are about.
+func _prompt_top() -> float:
+	if _builder.is_open:
+		return -120.0
+	if _hive or _story_spot != "" or _belt.indoors():
+		return 132.0
+	return 104.0 if _belt.node_target else 26.0
 
 
 func is_building() -> bool:
@@ -886,6 +902,7 @@ func _refresh_target() -> void:
 		_story_spot = story_spot
 		_match_builder()
 	_show_net(_wildlife_path())
+	_toolbar.look_at_node(_belt.node_target)
 	var target := _belt.target
 	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
 	if _pour > 0.0:
@@ -911,6 +928,7 @@ func _refresh_target() -> void:
 	_next_step.visible = not _belt.indoors() and target.is_empty() and not _notes.visible and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
 	_prompt.text = "" if is_reading else Controls.fill(_prompt_text())
 	_prompt.visible = _prompt.text != ""
+	_prompt.offset_top = _prompt_top()
 	_prompt.reset_size()
 	_build_bar.visible = _builder.is_open and not is_reading
 	if target.is_empty():
@@ -1004,7 +1022,7 @@ func _prompt_text() -> String:
 			var moisture := Session.garden.soil_under(id, "moisture")
 			if moisture >= Garden.SEED_DAMP and Session.garden.species_of(id).water_score(moisture) >= Garden.THIRSTY:
 				return "Well watered  ·  {use_tool}  Top up"
-		var action := "%s   %s" % ["{hold}" if offer["hold"] else "{use_tool}", offer["text"]]
+		var action := "%s   %s" % ["{hold}" if offer["hold"] or _belt.node_target else "{use_tool}", offer["text"]]
 		if offer["tool"] < 0:
 			return action
 		return "%s\n{right_tool}   Take the %s\n\n%s" % [offer["advice"], Garden.TOOL_NAMES[offer["tool"]], action]

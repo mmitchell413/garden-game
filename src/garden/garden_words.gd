@@ -590,7 +590,9 @@ static func next_step(garden: Garden, today: DayWeather) -> String:
 				else "The market has opened, along the path beyond the far gate."
 		if garden.plants.is_empty() and not market.seeds.values().any(func(left: int) -> bool: return left > 0):
 			return "Out of seeds? %s sells them at the market." % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
-		return BUILD_TIP if is_first_bed_alone and market.coins >= BUILD_TIP_COINS else ""
+		if is_first_bed_alone and market.coins >= BUILD_TIP_COINS:
+			return BUILD_TIP
+		return "Wood, stone and clay turn up around the garden every morning. Gather some, then press {inventory} to craft." if market.materials.is_empty() else ""
 	if garden.plants.is_empty():
 		var grounds := garden.soil.values().map(func(square: Dictionary) -> int: return square["ground"])
 		if grounds.has(Garden.Ground.TILLED):

@@ -7,7 +7,7 @@
 #   click TEXT          press the button with this text (swatches: "Wide blue hat")
 #   buttons             list the buttons on screen
 #   type TEXT           type into the focused text box
-#   key ACTION          tap a key: jump, wave, pass_hour, pause, tool_1 to tool_6, right_tool,
+#   key ACTION          tap a key: jump, wave, pass_hour, pause, tool_1 to tool_8, right_tool,
 #                       next_seed, interact, menu, calendar, inventory, journal, places, build, move_piece, take_back
 #   aim X Y             look at planting slot X (0 to 11), Y (0 to 5) of the first bed
 #   square X Y          look at square X (0 to 17), Y (0 to 11) of the lawn, for building. The
@@ -20,6 +20,10 @@
 #   look RIGHT UP       turn the view by degrees with the mouse
 #   face X Y Z          look directly at a world position
 #   walk_to X Z         walk in a straight line; says so if something is in the way
+#   stand X Z           be at this place at once, without walking there
+#   nodes               print today's resource nodes
+#   node KIND           stand beside today's first node of a kind: wood, stone, clay, willow, pinecone
+#   materials N         put N of each material in the inventory
 #   wait SECONDS        let the game run
 #   hour HOUR           jump forward to this time of day, such as 19.5
 #   day NUMBER          jump to this day, counted from Spring 1 of Year 1 (Summer 1 is 29)

@@ -1,0 +1,22 @@
+{
+	"wood": {
+		"name": "wood", "tool": "hatchet", "verb": "Chop", "node": "fallen log", "nodes": "fallen logs", "least": 2, "most": 4,
+		"note": "Good dry timber from trees that came down by themselves. No standing tree is ever cut."
+	},
+	"stone": {
+		"name": "stone", "tool": "pick", "verb": "Split", "node": "stone pile", "nodes": "stone piles", "least": 2, "most": 4,
+		"note": "Frost pushes loose stones up out of the ground. A tap from the pick splits them to size."
+	},
+	"clay": {
+		"name": "clay", "tool": "shovel", "verb": "Dig", "node": "clay patch", "nodes": "clay patches", "least": 2, "most": 3,
+		"note": "Smooth red earth that holds its shape. It hardens in the sun and lasts for years."
+	},
+	"willow": {
+		"name": "willow", "tool": "shears", "verb": "Cut", "node": "willow clump", "nodes": "willow clumps", "least": 2, "most": 3,
+		"note": "Bendy young shoots for weaving. Willow grows back thicker after every cut."
+	},
+	"pinecone": {
+		"name": "pinecones", "tool": "basket", "verb": "Gather", "node": "pile of pinecones", "nodes": "piles of pinecones", "least": 2, "most": 3,
+		"note": "Dropped by the pines once their seeds have flown. The scales close up before rain."
+	}
+}

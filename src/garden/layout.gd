@@ -207,5 +207,7 @@ static func is_piece(raw: Variant) -> bool:
 			return false
 	if raw.has("facing") and (not raw["facing"] is int or raw["facing"] < 0 or raw["facing"] > 3):
 		return false
+	if raw.has("made") and not raw["made"] is bool:
+		return false
 	return (PieceKind.find(raw["kind"]) != null and raw["size"].x > 0 and raw["size"].y > 0
 		and LAWN.encloses(Rect2i(raw["at"], raw["size"])))
