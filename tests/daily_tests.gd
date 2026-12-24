@@ -29,6 +29,8 @@ func _ready() -> void:
 	_test_spots()
 	_test_look()
 	_test_nodes()
+	_test_tides()
+	_test_grounds()
 	_test_records()
 	_test_away_growth()
 	_test_crowded_while_away()
@@ -128,6 +130,91 @@ func _test_look() -> void:
 	market.nights += 1
 	_check(not FINDS.is_found(market, place.id), "the next morning brings another")
 	_check(not FINDS.is_found(Market.new(), "alpine"), "nothing is found in a new game")
+
+
+func _test_tides() -> void:
+	var grounds := Market.GROUNDS
+	for night in 60:
+		var hours: Array[float] = grounds.low_hours(night)
+		_check(hours.size() in [1, 2], "day %d has a low tide by daylight" % night)
+		for hour in hours:
+			_check(grounds.tide(night, hour) < -0.999 and grounds.pools_open(night, hour), "the pools lie open at low water")
+		var next: Array[float] = grounds.low_hours(night + 1)
+		if hours.size() == next.size() and next[0] > hours[0]:
+			_check(absf(next[0] - hours[0] - 0.84) < 0.01, "it comes 50 minutes later each day")
+		for low in 3:
+			var living := {}
+			for pool in grounds.POOLS.size():
+				living[grounds.life(night, 6.0 + 6.0 * low, pool)] = true
+			_equal(living.size(), grounds.POOLS.size(), "every pool holds something different")
+	_check(not grounds.pools_open(0, 14.7), "high water covers them")
+	_equal(grounds.hour_text(14.1), "2 PM", "hours read as people say them")
+	_equal(grounds.hour_text(11.8), "12 PM", "noon too")
+	var seen := {}
+	for low in 13:
+		for pool in 6:
+			seen[grounds.life(0, 8.5 + low * grounds.BETWEEN_TIDES, pool)] = true
+	_equal(seen.size(), grounds.LIFE.size(), "a week of tides shows everything")
+	for id: String in grounds.LIFE:
+		_check(FINDS.FINDS.has(id) and FINDS.MORE.has(id), "%s is in the journal" % id)
+
+
+func _test_grounds() -> void:
+	var grounds := Market.GROUNDS
+	var place := Place.find("seaside")
+	var market := Market.new()
+	var gate := grounds.gate(place, "pools")
+	market.coins = 1499
+	_check(grounds.act("land/open/pools", place, 1, 8.5, market, gate, true).is_empty(), "a gate waits for the coins")
+	market.coins = 5000
+	_check(grounds.act("land/open/pools", place, 1, 8.5, market, gate * 0.5, true).is_empty(), "not from far away")
+	_check(grounds.act("land/open/pools", place, 1, 8.5, market, gate, false).is_empty(), "nor by a guest who may not spend")
+	_check(grounds.act("land/open/beach", place, 1, 8.5, market, gate, true).is_empty(), "the beach is free")
+	_check(grounds.act("land/open/moon", place, 1, 8.5, market, gate, true).is_empty(), "nonsense opens nothing")
+	_check(grounds.act("land/pool/0", place, 1, 8.5, market, grounds.POOLS[0], true).is_empty(), "nobody looks past a closed gate")
+	_check(not grounds.act("land/open/pools", place, 1, 8.5, market, gate, true).is_empty(), "then it opens")
+	_equal(market.coins, 3500, "for its price")
+	_check(grounds.act("land/open/pools", place, 1, 8.5, market, gate, true).is_empty(), "and only once")
+	_check(grounds.act("land/pool/0", place, 1, 14.7, market, grounds.POOLS[0], true).is_empty(), "the sea covers the pools")
+	var compost := market.compost
+	for i in 6:
+		_check(not grounds.act("land/pool/%d" % i, place, 1, 8.5, market, grounds.POOLS[i], true).is_empty(), "look into pool %d" % i)
+	_check(grounds.act("land/pool/0", place, 1, 8.5, market, grounds.POOLS[0], true).is_empty(), "once for each low tide")
+	_equal(market.compost, compost + 1, "seaweed once for each tide")
+	_equal(market.finds.size(), 6, "six animals for the journal")
+	_check(not grounds.act("land/pool/0", place, 1, 20.9, market, grounds.POOLS[0], true).is_empty(), "the next low tide brings others")
+	market.grounds["seaside/lavender"] = true
+	market.grounds["seaside/olives"] = true
+	var coins := market.coins
+	_check(not grounds.act("land/do/lavender", place, 40, 10.0, market, grounds.JOBS["lavender"], true).is_empty(), "lavender in summer")
+	_equal(market.coins, coins + grounds.LAVENDER_COINS, "sells")
+	_check(grounds.act("land/do/lavender", place, 40, 10.0, market, grounds.JOBS["lavender"], true).is_empty(), "one bunch a day")
+	_check(not grounds.act("land/do/olives", place, 40, 10.0, market, grounds.JOBS["olives"], true).is_empty(), "prunings in summer")
+	_equal(market.materials.get("wood", 0), grounds.PRUNINGS, "give wood")
+	market.nights += 1
+	_check(not grounds.act("land/do/olives", place, 70, 10.0, market, grounds.JOBS["olives"], true).is_empty(), "olives in autumn")
+	var raw := market.to_dictionary()
+	_equal(Market.from_dictionary(raw).grounds, market.grounds, "open gates are saved")
+	_equal(Market.from_dictionary(raw).jobs, market.jobs, "with what was done")
+	raw.grounds = {"seaside/pools": true, "seaside/moon": true, "alpine/pools": true, "seaside/olives": 3}
+	raw.jobs = {"seaside/olives": "yes", "seaside/pool/9": 1, "seaside/pool/2": 4}
+	_equal(Market.from_dictionary(raw).grounds, {"seaside/pools": true}, "what does not add up is left out")
+	_equal(Market.from_dictionary(raw).jobs, {"seaside/pool/2": 4}, "of both")
+	raw.erase("grounds")
+	raw.erase("jobs")
+	_check(Market.from_dictionary(raw).grounds.is_empty(), "older saves have closed gates")
+	# Driftwood lies on the open beach, and never reaches another garden.
+	var map := place.map()
+	for drift: int in [grounds.DRIFT, grounds.STORM_DRIFT]:
+		for day in 6:
+			var wilds := WildNodes.new()
+			wilds.scatter(map, day + 1, 77, drift)
+			var washed := wilds.standing.values().filter(func(node: Dictionary) -> bool: return node.has("drift"))
+			_equal(washed.size(), drift, "driftwood on the beach")
+			for node: Dictionary in wilds.standing.values():
+				_check(map.is_free(node["at"]), "nothing to gather lies behind a gate")
+				_check(map.height_at(node["at"].x, node["at"].y) > map.sea + grounds.TIDE, "or under the sea")
+	_equal(grounds.drift(Place.find("alpine"), Weather.new(3), 100), 0, "no driftwood in the mountains")
 
 
 func _test_records() -> void:

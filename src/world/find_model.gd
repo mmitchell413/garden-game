@@ -2,7 +2,6 @@ extends RefCounted
 ## Builds the models for local_finds.gd, both for the garden and for the journal. Each stands on
 ## the ground at its own origin, is no more than a gnome's height and shows its best side to +Z.
 
-const TUFT := preload("res://assets/models/scenery/tuft.glb")
 const BANK := preload("res://assets/models/scenery/bank.glb")
 const BOULDER := preload("res://assets/models/scenery/boulder.glb")
 const GRANITE := preload("res://assets/models/landmarks/granite.glb")
@@ -109,6 +108,32 @@ static func build(id: String) -> Node3D:
 			_heliconia(m)
 		"jellyfish":
 			_jellyfish(root, m)
+		"shore_crab":
+			_shore_crab(root, m)
+		"blenny":
+			_blenny(root, m)
+		"prawn":
+			_prawn(root, m)
+		"urchin":
+			_urchin(root, m)
+		"brittle_star":
+			_brittle_star(root, m)
+		"sea_slug":
+			_sea_slug(root, m)
+		"cushion_star":
+			_cushion_star(root, m)
+		"chiton":
+			_chiton(root, m)
+		"snakelocks":
+			_snakelocks(root, m)
+		"dog_whelk":
+			_dog_whelk(root, m)
+		"driftwood":
+			_driftwood(m)
+		"lavender_bush":
+			_lavender(m, false)
+		"lavender_flowers":
+			_lavender(m, true)
 	if not m.is_empty():
 		m.show_in(root)
 	return root
@@ -824,6 +849,281 @@ static func _jellyfish(root: Node3D, m: FindMesh) -> void:
 				var at := FindMesh._bend(arm, share)
 				var away := (side * (1.0 if j % 2 else -1.0) + Vector3.UP * (0.5 + 0.5 * sin(j * 1.9)) + out * 0.4).normalized()
 				m.petal(at, away, Vector3.UP.lerp(out, 0.3).normalized(), 0.046 * size, 0.032 * size, [0.4, 1.0, 0.9, 0.35], Color("8c8a52") if j % 3 else Color("a39a62"), -0.5, {"tip": Color("c4b68a"), "sway": 0.0})
+
+
+# --- The rock pools of the Seaside Terrace ----------------------------------------------------
+
+static func _shore_crab(root: Node3D, m: FindMesh) -> void:
+	_pool(root, m)
+	var green := Color("5f7550")
+	var pale := Color("a9a06a")
+	var at := Vector3(0.0, 0.14, 0.02)
+	# Wider at the front, with a scalloped edge.
+	m.surface(12, 30, func(down: float, around: float) -> Vector3:
+		var out := Vector3(sin(PI * down) * cos(TAU * around), cos(PI * down), sin(PI * down) * sin(TAU * around))
+		var wide := 0.2 * (1.0 + 0.24 * out.z) * (1.0 + 0.035 * sin(TAU * around * 11.0) * smoothstep(0.0, 0.4, out.z))
+		return at + Vector3(out.x * wide, out.y * 0.07, out.z * 0.145),
+		func(down: float, around: float) -> Color:
+			return green.lerp(Color("8a9560"), 0.5 + 0.5 * sin(TAU * around * 5.0) * sin(down * 9.0)).lerp(pale, smoothstep(0.55, 0.75, down)))
+	for side: float in [-1.0, 1.0]:
+		for i in 4:
+			var back := 0.07 - 0.06 * i
+			var hip := at + Vector3(side * 0.14, -0.02, back)
+			var knee := hip + Vector3(side * (0.14 - 0.012 * absf(i - 1.5)), 0.075, back * 0.9)
+			m.limb([hip, knee, knee + Vector3(side * 0.09, -0.14, back * 0.7)], [0.026, 0.024, 0.006], green, pale, 1.0, Vector3.BACK, 7)
+		_stalk_eye(m, at + Vector3(side * 0.055, 0.035, 0.135), Vector3(side * 0.2, 1.0, 0.5), 0.045, green)
+		m.limb([at + Vector3(side * 0.15, -0.01, 0.1), at + Vector3(side * 0.25, 0.01, 0.16)], [0.034, 0.036], green, green, 1.0, Vector3.UP, 8)
+		_claw(m, at + Vector3(side * 0.25, 0.0, 0.17), Vector3(-side * 0.55, 0.1, 1.0), Vector3.UP, 0.105 if side > 0.0 else 0.09, green, Color("c98f5c"))
+
+
+static func _blenny(root: Node3D, m: FindMesh) -> void:
+	_pool(root, m)
+	m.lump(Vector3(0.0, 0.05, -0.03), Vector3(0.34, 0.06, 0.16), Color("8d8478"), Color("a89f90"), 0.14)
+	var brown := Color("7a6142")
+	var spine := [Vector3(0.21, 0.165, 0.05), Vector3(0.1, 0.155, 0.06), Vector3(-0.04, 0.135, 0.0), Vector3(-0.17, 0.125, -0.05), Vector3(-0.29, 0.13, 0.01)]
+	m.surface(34, 14, func(along: float, around: float) -> Vector3:
+		var here := FindMesh._bend(spine, along)
+		var ahead := FindMesh._bend(spine, maxf(along - 0.02, 0.0)) - FindMesh._bend(spine, minf(along + 0.02, 1.0))
+		var side := ahead.cross(Vector3.UP).normalized()
+		var thick := 0.072 * pow(sin(PI * minf(along + 0.035, 1.0)), 0.5) * (1.0 - 0.62 * along) * smoothstep(0.0, 0.05, along + 0.004)
+		return here + side * cos(TAU * around) * thick * 0.8 + Vector3.UP * sin(TAU * around) * thick,
+		func(along: float, around: float) -> Color:
+			var belly := smoothstep(-0.2, -0.8, sin(TAU * around))
+			var bands := smoothstep(0.1, 0.6, sin(along * 34.0))
+			return brown.lerp(Color("4f3f30"), 0.7 * bands).lerp(Color("cdbb92"), belly))
+	# One long fin down the back, and a tail.
+	m.surface(20, 3, func(along: float, up: float) -> Vector3:
+		var share := 0.2 + 0.72 * along
+		return FindMesh._bend(spine, share) + Vector3.UP * (0.05 * (1.0 - 0.6 * share) + up * 0.05 * sin(PI * clampf(along, 0.03, 0.97)) * (0.85 + 0.15 * sin(along * 60.0))),
+		func(along: float, up: float) -> Color: return Color("96794f").lerp(Color("c9a56a"), up).darkened(0.12 * float(int(along * 20.0) % 2)), false)
+	for i in 5:
+		var fan := (i - 2) * 0.24
+		m.petal(Vector3(-0.27, 0.13, 0.005), Vector3(-1.0, fan, 0.25).normalized(), Vector3.BACK, 0.085, 0.03, [0.5, 0.9, 1.0, 0.6], Color("a58656"), 0.0, {"sway": 0.0, "flop": 0.0})
+	for side: float in [-1.0, 1.0]:
+		var out := Vector3(-0.1, 0.0, 1.0) * side
+		for i in 4:
+			m.petal(Vector3(0.12, 0.13, 0.055) + out * 0.045, (out + Vector3(-0.6 + 0.35 * i, -0.35, 0.0)).normalized(), Vector3.UP, 0.09, 0.03, [0.5, 1.0, 0.9, 0.4], Color("b08d58"), 0.1, {"sway": 0.0, "flop": 0.0})
+		var eye := Vector3(0.185, 0.215, 0.05) + out * 0.033
+		m.lump(eye, Vector3(0.024, 0.024, 0.022), Color("d9b45a"), Color("d9b45a"), 0.0, Basis.IDENTITY, 8)
+		m.lump(eye + out * 0.012 + Vector3(0.007, 0.003, 0.0), Vector3(0.014, 0.016, 0.013), INK, INK, 0.0, Basis.IDENTITY, 7)
+	m.limb([Vector3(0.262, 0.15, 0.09), Vector3(0.276, 0.146, 0.05), Vector3(0.262, 0.15, 0.01)], [0.006, 0.008, 0.006], Color("5a3c30"), Color("5a3c30"), 1.0, Vector3.UP, 5)
+
+
+static func _prawn(root: Node3D, m: FindMesh) -> void:
+	_pool(root, m)
+	var glass := Color("c9cfb4")
+	var line := Color("9a6a4a")
+	var spine := [Vector3(0.18, 0.15, 0.06), Vector3(0.07, 0.17, 0.05), Vector3(-0.06, 0.18, 0.03), Vector3(-0.17, 0.14, 0.02), Vector3(-0.23, 0.08, 0.04)]
+	m.surface(42, 12, func(along: float, around: float) -> Vector3:
+		var here := FindMesh._bend(spine, along)
+		var ahead := FindMesh._bend(spine, maxf(along - 0.02, 0.0)) - FindMesh._bend(spine, minf(along + 0.02, 1.0))
+		var side := ahead.normalized().cross(Vector3.BACK).normalized()
+		var thick := 0.056 * pow(sin(PI * clampf(along * 0.9 + 0.05, 0.0, 1.0)), 0.45) * (1.0 - 0.5 * along) * (1.0 + 0.07 * sin(along * 48.0) * smoothstep(0.35, 0.45, along))
+		thick *= smoothstep(0.0, 0.04, along) * smoothstep(1.0, 0.97, along)
+		return here + side * cos(TAU * around) * thick + Vector3.BACK * sin(TAU * around) * thick * 0.75,
+		func(along: float, _around: float) -> Color: return glass.lerp(line, 0.75 * smoothstep(0.72, 0.95, sin(along * 44.0))))
+	# A saw-edged beak between the eyes.
+	m.limb([Vector3(0.16, 0.185, 0.06), Vector3(0.24, 0.195, 0.065), Vector3(0.31, 0.225, 0.07)], [0.016, 0.012, 0.003], glass, line, 0.5, Vector3.BACK, 6)
+	for side: float in [-1.0, 1.0]:
+		m.lump(Vector3(0.205, 0.18, 0.06 + side * 0.036), Vector3(0.017, 0.017, 0.017), INK, INK, 0.0, Basis.IDENTITY, 7)
+		m.limb([Vector3(0.2, 0.15, 0.06 + side * 0.02), Vector3(0.32, 0.27, 0.08 + side * 0.09), Vector3(0.2, 0.4, 0.06 + side * 0.17), Vector3(-0.06, 0.42, 0.04 + side * 0.22)], [0.008, 0.005, 0.004, 0.002], line, Color("c98a62"), 1.0, Vector3.UP, 5, 18)
+		for i in 5:
+			var hip := FindMesh._bend(spine, 0.1 + 0.075 * i) + Vector3(0, -0.035, side * 0.02)
+			var knee := hip + Vector3(0.035, -0.045, side * 0.045)
+			m.limb([hip, knee, knee + Vector3(-0.015, -0.055, side * 0.01)], [0.009, 0.007, 0.004], glass, line, 1.0, Vector3.BACK, 5)
+	for i in 5:
+		m.petal(FindMesh._bend(spine, 0.97), Vector3(-1.0, -0.15, (i - 2) * 0.42).normalized(), Vector3(-0.2, 1.0, 0.0).normalized(), 0.1, 0.042, [0.5, 1.0, 1.0, 0.5], glass, 0.2, {"tip": line, "sway": 0.0, "flop": 0.0})
+
+
+static func _urchin(root: Node3D, m: FindMesh) -> void:
+	_pool(root, m)
+	for urchin: Array in [[Vector3(-0.05, 0.13, 0.05), 0.12], [Vector3(0.25, 0.1, -0.14), 0.08]]:
+		var at: Vector3 = urchin[0]
+		var size: float = urchin[1]
+		m.lump(at, Vector3(size, size * 0.72, size), Color("4a3052"), Color("5c3d63"), 0.02)
+		for i in 210:
+			var tall := 1.0 - 1.45 * (i + 0.5) / 210.0
+			var wide := sqrt(maxf(0.0, 1.0 - tall * tall))
+			var out := Vector3(cos(i * 2.39996) * wide, tall, sin(i * 2.39996) * wide)
+			var foot := at + out * Vector3(size, size * 0.72, size) * 0.94
+			var long := size * (0.62 + 0.16 * sin(i * 1.7))
+			if foot.y + out.y * long < 0.045:
+				continue
+			m.spine(foot, out, size * 0.036, long, Color("6d4577").lerp(Color("8a5a90"), 0.5 + 0.5 * sin(i * 2.9)))
+	# A shell and a scrap of weed, worn as a sunshade.
+	m.turned(Vector3(-0.06, 0.255, 0.09), _facing(Vector3(0.1, 0.9, 0.45).normalized()), [Vector2(0.06, 0.0), Vector2(0.05, 0.025), Vector2(0.028, 0.042), Vector2(0.0, 0.05)], [Color("e6d3b4"), Color("c99e7a"), Color("ead9bd"), Color("d9b896")], func(_along: float, around: float) -> Vector2: return Vector2(1.0 + 0.05 * cos(TAU * 11.0 * around), 0.0), 44)
+
+
+static func _brittle_star(root: Node3D, m: FindMesh) -> void:
+	_pool(root, m)
+	var hub := Vector3(0.0, 0.085, 0.04)
+	var red := Color("a8553f")
+	var band := Color("e6c49a")
+	m.lump(hub, Vector3(0.068, 0.034, 0.068), red, Color("c77a52"), 0.03)
+	for i in 5:
+		m.lump(hub + _ring(i, 5, 0.036) + Vector3.UP * 0.026, Vector3(0.017, 0.008, 0.017), band, band, 0.0, Basis.IDENTITY, 5)
+		var out := _ring(i, 5, 1.0)
+		var side := out.cross(Vector3.UP)
+		var points := [hub + out * 0.04]
+		for j in range(1, 7):
+			var bend := 0.05 * sin(j * 1.35 + i * 1.9) * minf(j / 2.0, 1.0)
+			points.append(hub + out * (0.04 + 0.052 * j) + side * bend + Vector3.DOWN * 0.02 * minf(j, 2.0) / 2.0)
+		var place := func(along: float) -> Vector3: return FindMesh._bend(points, along)
+		m.surface(46, 8, func(along: float, around: float) -> Vector3:
+			var ahead: Vector3 = (place.call(minf(along + 0.02, 1.0)) - place.call(maxf(along - 0.02, 0.0))).normalized()
+			var across := ahead.cross(Vector3.UP).normalized()
+			var thick := (0.024 - 0.018 * along) * (1.0 + 0.13 * sin(along * 95.0)) * smoothstep(1.0, 0.98, along)
+			return place.call(along) + across * cos(TAU * around) * thick + Vector3.UP * sin(TAU * around) * thick * 0.75,
+			func(along: float, _around: float) -> Color: return red.lerp(band, smoothstep(0.2, 0.5, sin(along * 30.0))))
+		for j in 15:
+			var along := 0.12 + 0.055 * j
+			var spot: Vector3 = place.call(along)
+			for turn: float in [-1.0, 1.0]:
+				m.spine(spot, (side * turn + out * 0.35 + Vector3.UP * 0.1).normalized(), 0.0045, 0.05 * (1.0 - 0.6 * along), Color("d99a70"))
+
+
+static func _sea_slug(root: Node3D, m: FindMesh) -> void:
+	_pool(root, m)
+	var body := Color("e6dcd0")
+	var spine := [Vector3(0.24, 0.1, 0.1), Vector3(0.12, 0.12, 0.09), Vector3(-0.03, 0.12, 0.02), Vector3(-0.17, 0.095, 0.0), Vector3(-0.29, 0.065, 0.06)]
+	m.limb(spine, [0.05, 0.062, 0.058, 0.036, 0.008], body, Color("f0e8dc"), 0.7, Vector3.UP, 14, 30)
+	# Rows of frills down both sides, with orange tips.
+	for i in 84:
+		var along := 0.17 + 0.66 * (i % 14) / 13.0
+		var side := -1.0 if i % 2 else 1.0
+		var row := (i / 14) / 5.0
+		var ahead := (FindMesh._bend(spine, along - 0.03) - FindMesh._bend(spine, along + 0.03)).normalized()
+		var across := ahead.cross(Vector3.UP).normalized() * side
+		var foot := FindMesh._bend(spine, along) + across * (0.018 + 0.03 * row) + Vector3.UP * (0.036 - 0.02 * row)
+		var way := (across * (0.35 + 0.75 * row) + Vector3.UP * (0.9 - 0.45 * row) - ahead * 0.5).normalized()
+		var long := 0.092 * (1.0 - 0.45 * absf(along - 0.42) * 2.0)
+		m.limb([foot, foot + way * long * 0.55, foot + way * long + Vector3.UP * long * 0.15], [0.011, 0.013, 0.004], Color("7d4a7c"), Color("f0a45a"), 1.0, ahead, 6, 6)
+	for side: float in [-1.0, 1.0]:
+		m.limb([Vector3(0.2, 0.135, 0.095 + side * 0.022), Vector3(0.215, 0.19, 0.1 + side * 0.035), Vector3(0.2, 0.235, 0.1 + side * 0.045)], [0.012, 0.013, 0.005], Color("e9b48a"), Color("f0a45a"), 1.0, Vector3.BACK, 7)
+		m.limb([Vector3(0.265, 0.1, 0.105 + side * 0.03), Vector3(0.33, 0.11, 0.12 + side * 0.07), Vector3(0.365, 0.14, 0.13 + side * 0.09)], [0.013, 0.01, 0.004], body, Color("f0a45a"), 1.0, Vector3.UP, 6)
+
+
+static func _cushion_star(root: Node3D, m: FindMesh) -> void:
+	_pool(root, m)
+	m.lump(Vector3(0.0, 0.05, 0.0), Vector3(0.36, 0.07, 0.3), Color("8d8478"), Color("a89f90"), 0.1)
+	for star: Array in [[Vector3(-0.04, 0.115, 0.07), 0.19, Color("a6a45c"), 0.2], [Vector3(0.24, 0.1, -0.1), 0.11, Color("cf8f52"), 0.9]]:
+		var at: Vector3 = star[0]
+		var size: float = star[1]
+		var tint: Color = star[2]
+		var rim := func(around: float) -> float: return size * (0.8 + 0.2 * pow(absf(cos(PI * 5.0 * around + star[3])), 1.6))
+		m.surface(9, 50, func(out: float, around: float) -> Vector3:
+			var reach: float = rim.call(around) * minf(out * 1.13, 1.0)
+			var high := size * 0.36 * (1.0 - pow(minf(out * 1.13, 1.0), 2.2)) if out < 0.95 else -0.02
+			return at + Vector3(cos(TAU * around) * reach, high, sin(TAU * around) * reach),
+			func(out: float, around: float) -> Color:
+				return tint.lerp(Color("d9c98a"), 0.55 * smoothstep(0.6, 1.0, out)).darkened(0.12 * smoothstep(0.75, 1.0, absf(sin(PI * 5.0 * around + star[3])))))
+		for i in 60:
+			var share := sqrt((i + 0.5) / 60.0) * 0.86
+			var around := fposmod(i * 0.381966, 1.0)
+			var reach: float = rim.call(around) * share
+			m.lump(at + Vector3(cos(TAU * around) * reach, size * 0.36 * (1.0 - pow(share, 2.2)), sin(TAU * around) * reach), Vector3(0.05, 0.036, 0.05) * size, Color("e6b877"), Color("e6b877"), 0.0, Basis.IDENTITY, 4)
+
+
+static func _chiton(root: Node3D, m: FindMesh) -> void:
+	var rock := _boulder(root, 0.46)
+	var plate := Color("7d7a5c")
+	for chiton: Array in [[Vector3(0.05, 0.8, 0.8), 0.26, 0.5], [Vector3(-0.62, 0.55, 0.7), 0.16, -0.7]]:
+		var seat := _on(rock, chiton[0])
+		var turn := _facing(seat[1]) * Basis(Vector3.UP, chiton[2])
+		var size: float = chiton[1]
+		# A leathery belt all the way round.
+		m.surface(8, 40, func(out: float, around: float) -> Vector3:
+			var reach := size * (0.35 + 0.65 * out)
+			return seat[0] + turn * Vector3(cos(TAU * around) * reach, size * 0.17 * sin(PI * minf(out * 0.95 + 0.05, 1.0)) - size * 0.1 * out, sin(TAU * around) * reach * 0.62),
+			func(out: float, around: float) -> Color: return Color("6b5a48").lerp(Color("b39a70"), 0.6 * float(int(around * 40.0) % 4 == 0) * smoothstep(0.4, 0.8, out)))
+		# Eight plates, each lapping over the next.
+		for i in 8:
+			var x := lerpf(0.66, -0.66, i / 7.0)
+			var wide := size * 0.43 * sqrt(maxf(0.12, 1.0 - x * x * 1.35))
+			m.surface(5, 12, func(along: float, across: float) -> Vector3:
+				var side := across * 2.0 - 1.0
+				var lift := size * (0.33 + 0.06 * along) * (1.0 - 0.62 * side * side)
+				return seat[0] + turn * Vector3(size * (x + 0.12 - 0.25 * along), lift - size * 0.02, side * wide),
+				func(along: float, across: float) -> Color:
+					return plate.lerp(Color("4f8a80"), 0.55 * smoothstep(0.55, 0.9, sin(across * 21.0 + i))).lightened(0.16 * smoothstep(0.7, 1.0, along)), false)
+	_strap(m, Vector3(-0.42, 0.0, 0.3), Vector3(-0.3, 0.0, 0.54), 0.07)
+	_strap(m, Vector3(0.44, 0.0, 0.24), Vector3(0.5, 0.0, 0.5), 0.08)
+
+
+static func _snakelocks(root: Node3D, m: FindMesh) -> void:
+	_pool(root, m)
+	for spot: Array in [[Vector3(-0.07, 0.05, 0.06), 1.0], [Vector3(0.25, 0.05, -0.13), 0.66]]:
+		var at: Vector3 = spot[0]
+		var size: float = spot[1]
+		m.lump(at + Vector3.UP * 0.045 * size, Vector3(0.1, 0.075, 0.1) * size, Color("8a7a5a"), Color("9a9468"), 0.05)
+		for i in 58:
+			var share := (i + 0.5) / 58.0
+			var out := Vector3.RIGHT.rotated(Vector3.UP, i * 2.39996)
+			var foot := at + (out * 0.085 * sqrt(share) + Vector3.UP * 0.105) * size
+			var reach := (0.1 + 0.16 * share) * size
+			var side := out.cross(Vector3.UP) * sin(i * 1.9) * 0.065 * size
+			var high := (0.2 - 0.14 * share) * size
+			m.limb([foot, foot + out * reach * 0.45 + Vector3.UP * high * 0.7 + side, foot + out * reach * 0.8 + Vector3.UP * high - side * 0.6, foot + out * reach * 1.1 + Vector3.UP * high * 0.7 + side * 0.4],
+				[0.015 * size, 0.013 * size, 0.011 * size, 0.008 * size], Color("7fae5a"), Color("7fae5a").lerp(Color("8fc06a"), share), 1.0, Vector3.UP, 5, 9)
+			m.lump(foot + out * reach * 1.1 + Vector3.UP * high * 0.7 + side * 0.4, Vector3(0.013, 0.013, 0.013) * size, Color("a55aa8"), Color("b872b8"), 0.0, Basis.IDENTITY, 4)
+
+
+static func _dog_whelk(root: Node3D, m: FindMesh) -> void:
+	var rock := _boulder(root, 0.46)
+	for i in 26:
+		var seat := _on(rock, Vector3(sin(i * 2.4) * 0.8, 0.35 + 0.5 * fposmod(i * 0.37, 1.0), 0.75 + 0.3 * cos(i * 1.7)))
+		var size := 0.026 + 0.01 * (i % 3)
+		m.turned(seat[0], _facing(seat[1]), [Vector2(size, 0.0), Vector2(size * 0.62, size * 0.9), Vector2(size * 0.4, size), Vector2(size * 0.3, size * 0.55), Vector2(0.0, size * 0.5)],
+			[Color("a9a498"), Color("d6d0c2"), Color("e3ddd0"), Color("5a5048"), INK], func(_along: float, around: float) -> Vector2: return Vector2(1.0 + 0.1 * cos(TAU * 6.0 * around), 0.0), 18)
+	for whelk: Array in [[Vector3(-0.1, 0.95, 0.75), 0.13, Color("e3d6bd"), 0.5], [Vector3(0.6, 0.75, 0.55), 0.095, Color("b98f5e"), 2.4]]:
+		var seat := _on(rock, whelk[0])
+		var size: float = whelk[1]
+		var turn := _facing(seat[1]) * Basis(Vector3.UP, whelk[3])
+		var coil := []
+		var thick := []
+		for i in 25:
+			var t := i / 24.0
+			var angle := t * TAU * 2.6
+			var out := size * 0.62 * pow(1.0 - t, 1.15)
+			coil.append(seat[0] + turn * Vector3(-size * 0.55 + size * 2.0 * t, size * 0.62 + cos(angle) * out * 0.8, sin(angle) * out))
+			thick.append(size * 0.66 * pow(1.0 - t, 1.0) + 0.004)
+		m.limb(coil, thick, whelk[2], (whelk[2] as Color).darkened(0.18), 1.0, Vector3.UP, 13, 66)
+		m.lump(seat[0] + turn * Vector3(-size * 0.75, size * 0.18, size * 0.1), Vector3(size * 0.7, size * 0.17, size * 0.45), Color("efe6d2"), Color("efe6d2"), 0.05, turn)
+	_strap(m, Vector3(-0.42, 0.0, 0.3), Vector3(-0.3, 0.0, 0.54), 0.07)
+
+
+# --- Parts of the bigger Seaside Terrace ------------------------------------------------------
+
+static func _driftwood(m: FindMesh) -> void:
+	var pale := Color("8f8272")
+	var worn := Color("aa9d8b")
+	m.limb([Vector3(-0.74, 0.07, 0.06), Vector3(-0.35, 0.12, -0.02), Vector3(0.1, 0.11, 0.05), Vector3(0.46, 0.16, -0.02), Vector3(0.72, 0.3, -0.1)], [0.07, 0.115, 0.1, 0.075, 0.025], pale, worn, 0.85, Vector3.UP, 11, 26)
+	m.limb([Vector3(0.05, 0.13, 0.02), Vector3(0.12, 0.27, -0.1), Vector3(0.06, 0.42, -0.2)], [0.06, 0.042, 0.014], pale, worn, 1.0, Vector3.BACK, 8, 12)
+	m.limb([Vector3(-0.32, 0.12, 0.0), Vector3(-0.45, 0.2, 0.15), Vector3(-0.48, 0.24, 0.3)], [0.05, 0.034, 0.012], pale, worn, 1.0, Vector3.UP, 8, 12)
+	m.limb([Vector3(-0.52, 0.045, 0.34), Vector3(-0.1, 0.06, 0.28), Vector3(0.4, 0.05, 0.36)], [0.03, 0.05, 0.02], worn, pale, 0.8, Vector3.UP, 9, 16)
+	for i in 4:
+		m.limb([Vector3(-0.5 + 0.2 * i, 0.215 - 0.01 * i, 0.03), Vector3(-0.4 + 0.2 * i, 0.223 - 0.012 * i, 0.02)], [0.006, 0.005], Color("6f6254"), Color("6f6254"), 1.0, Vector3.UP, 5)
+
+
+## A round, clipped lavender bush, with or without its flowers.
+static func _lavender(m: FindMesh, in_flower: bool) -> void:
+	var silver := Color("8fa083")
+	m.lump(Vector3(0, 0.08, 0), Vector3(0.23, 0.16, 0.23), silver.darkened(0.35), silver.darkened(0.2), 0.05, Basis.IDENTITY, 6)
+	for i in 64:
+		var share := (i + 0.5) / 64.0
+		var tilt := 1.45 * sqrt(share)
+		var out := Vector3(sin(tilt) * cos(i * 2.39996), cos(tilt), sin(tilt) * sin(i * 2.39996))
+		m.petal(out * Vector3(0.19, 0.14, 0.19) + Vector3.UP * 0.06, (out + 0.3 * Vector3(sin(i * 1.3), 0.4, cos(i * 1.9))).normalized(), (Vector3.UP - out * out.y + Vector3.BACK * 0.05).normalized(), 0.2, 0.030, [0.7, 1.0, 0.8, 0.2], silver.lerp(Color("a9b89c"), 0.33 * (i % 4)), 0.15, {"sway": 0.02})
+	if not in_flower:
+		return
+	for i in 30:
+		var share := (i + 0.5) / 30.0
+		var tilt := 0.95 * sqrt(share)
+		var out := Vector3(sin(tilt) * cos(i * 2.39996 + 0.5), cos(tilt), sin(tilt) * sin(i * 2.39996 + 0.5))
+		var foot := out * 0.26
+		var top := foot + out * (0.24 + 0.05 * sin(i * 2.1)) + Vector3.UP * 0.05
+		m.limb([foot, top], [0.006, 0.005], Color("93a07c"), Color("93a07c"), 1.0, Vector3.BACK, 4, 3)
+		m.limb([top, top + out * 0.075, top + out * 0.15], [0.026, 0.032, 0.009], Color("6f5aa0"), Color("9a83c9"), 1.0, Vector3.BACK, 5, 5)
 
 
 # --- Shared parts --------------------------------------------------------------------------

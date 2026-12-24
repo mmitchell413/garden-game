@@ -147,6 +147,38 @@ const FINDS := {
 	"jellyfish": {"place": "lagoon", "where": "shore", "seasons": [], "name": "Upside-down jellyfish",
 		"clue": "Something frilly is lying on its back in a warm pool", "verb": "Peer into the pool",
 		"fact": "It lies on its back so that the algae living in its arms get sunlight to make food."},
+
+	# These live in the rock pools of the Seaside Terrace, and show at low tide. See grounds.gd.
+	"shore_crab": {"place": "seaside", "where": "pool", "seasons": [], "name": "Shore crab",
+		"clue": "Something scuttles sideways", "verb": "",
+		"fact": "A crab outgrows its shell. It backs out of the old one and hides until the new one is hard."},
+	"blenny": {"place": "seaside", "where": "pool", "seasons": [], "name": "Rock blenny",
+		"clue": "Two eyes watch from a ledge", "verb": "",
+		"fact": "This little fish has no scales, only slippery skin, and can wait out the tide under damp weed."},
+	"prawn": {"place": "seaside", "where": "pool", "seasons": [], "name": "Rockpool prawn",
+		"clue": "Something nearly see-through darts back", "verb": "",
+		"fact": "You can see right through it to its supper. A flick of the tail shoots it backward."},
+	"urchin": {"place": "seaside", "where": "pool", "seasons": [], "name": "Purple sea urchin",
+		"clue": "A purple ball of spines sits in a hollow", "verb": "",
+		"fact": "It scrapes a snug hollow in the rock with its five teeth, and holds a shell or weed as a sunshade."},
+	"brittle_star": {"place": "seaside", "where": "pool", "seasons": [], "name": "Brittle star",
+		"clue": "Five thin arms wriggle under a stone", "verb": "",
+		"fact": "It rows along with its arms. A caught arm breaks off, and a new one grows."},
+	"sea_slug": {"place": "seaside", "where": "pool", "seasons": [], "name": "Sea slug",
+		"clue": "Something frilled and bright is creeping", "verb": "",
+		"fact": "Some sea slugs eat anemones, and keep the stings in their own frills."},
+	"cushion_star": {"place": "seaside", "where": "pool", "seasons": [], "name": "Cushion star",
+		"clue": "A plump little star clings on", "verb": "",
+		"fact": "It is a starfish with very short arms, no wider than a gnome's hat brim."},
+	"chiton": {"place": "seaside", "where": "pool", "seasons": [], "name": "Chiton",
+		"clue": "A small suit of armor is stuck to the rock", "verb": "",
+		"fact": "Eight plates cover its back, so it can bend to fit the rock, or curl up if it falls off."},
+	"snakelocks": {"place": "seaside", "where": "pool", "seasons": [], "name": "Snakelocks anemone",
+		"clue": "Green arms with purple tips are waving", "verb": "",
+		"fact": "Tiny algae in its arms make food from sunlight, so it picks the brightest pools."},
+	"dog_whelk": {"place": "seaside", "where": "pool", "seasons": [], "name": "Dog whelk",
+		"clue": "A thick pointed shell is on the move", "verb": "",
+		"fact": "This snail drills a neat hole through a barnacle or a mussel to reach its meal."},
 }
 
 ## Something else to learn the next time it is found.
@@ -191,6 +223,16 @@ const MORE := {
 	"turtle_trail": "The warmth of the sand decides whether the eggs hatch as males or females.",
 	"heliconia": "Some small bats fold its big leaves into tents to sleep under.",
 	"jellyfish": "It can sting without being touched, by letting tiny stinging grains drift in the water.",
+	"shore_crab": "Turn a crab over and look at the flap underneath. It is narrow on a male and wide on a female.",
+	"blenny": "The father guards the eggs in a crack, and fans them with his fins.",
+	"prawn": "Its long feelers reach farther than its body, and tell it what is close by in the dark.",
+	"urchin": "Between the spines are hundreds of little tube feet, each with a sucker at the end.",
+	"brittle_star": "It has no eyes to speak of, yet its whole skin can tell light from shadow.",
+	"sea_slug": "The two feelers on its head smell the water, and lead it to its next meal.",
+	"cushion_star": "It eats by pushing its stomach out over its food, and pulling it back in afterward.",
+	"chiton": "Its tiny teeth are tipped with iron, hard enough to scrape algae off stone.",
+	"snakelocks": "It can hardly pull its arms in, so it lives where the pool never dries out.",
+	"dog_whelk": "Its eggs are laid in yellow cases like grains of wheat, stuck under a ledge.",
 }
 
 static var _spots: Dictionary[String, Dictionary] = {}
@@ -198,7 +240,7 @@ static var _spots: Dictionary[String, Dictionary] = {}
 
 ## Everything that can turn up in a garden, in the order of the journal.
 static func of(place_id: String) -> Array:
-	return FINDS.keys().filter(func(id: String) -> bool: return FINDS[id]["place"] == place_id)
+	return FINDS.keys().filter(func(id: String) -> bool: return FINDS[id]["place"] == place_id and FINDS[id]["where"] != "pool")
 
 
 ## What there is to find in a garden after this many nights, or "" where there is nothing.
@@ -333,7 +375,8 @@ static func _survey(map: MapData, start: int) -> Dictionary:
 	var wood: Array[Vector2] = []
 	var pond: Array[Vector2] = []
 	var shore: Array[Vector2] = []
-	var steps := int((map.edge + MapData.PADDLING) / GRID)
+	# Past the old wall of a bigger garden only the beach is open to everyone.
+	var steps := int((map.edge + (0.0 if map.land.has("grounds") else MapData.PADDLING)) / GRID)
 	for z in range(-steps, steps + 1):
 		for x in range(-steps, steps + 1):
 			var at := Vector2(x, z) * GRID
@@ -354,7 +397,7 @@ static func _survey(map: MapData, start: int) -> Dictionary:
 
 
 static func _is_clear(map: MapData, at: Vector2, clutter: Array) -> bool:
-	if at.length() > map.reach_towards(at.angle()) - 3.0 or MapData.garden_distance(at) < 3.0 or map.stream_distance(at) < 0.5 or map.height_at(at.x, at.y) < map.sea + WET:
+	if not map.is_free(at) or at.length() > map.reach_towards(at.angle()) - 3.0 or MapData.garden_distance(at) < 3.0 or map.stream_distance(at) < 0.5 or map.height_at(at.x, at.y) < map.sea + WET:
 		return false
 	if map.path_distance(at) < 1.8 or map.market_distance(at) < 2.5 or map.home_distance(at) < 5.5:
 		return false

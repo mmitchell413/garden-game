@@ -459,10 +459,30 @@ func _find_together(own: Gnome) -> void:
 		# Slower computers look at the clue first.
 		await _seconds(2.5)
 		Session.discover(token, Vector2.ZERO)
-	_check(await _wait_for(func() -> bool: return Session.is_outing_done(), 5.0), "a find is shared")
+	# The land is large, and five copies of the game may share one computer.
+	_check(await _wait_for(func() -> bool: return Session.is_outing_done(), 14.0), "a find is shared")
 	market = Session.garden.market
 	_check(market.finds == {id: 1}, "and counts once in everyone's journal")
 	_check(market.seeds.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0) == seeds + 1, "with one seed")
+	await _open_together(own)
+
+
+## Two guests open the same gate at the same moment. It costs once and opens for everybody.
+func _open_together(own: Gnome) -> void:
+	var grounds := Market.GROUNDS
+	var place := Place.here
+	var price: int = place.land["grounds"]["pools"]["cost"]
+	if Session.is_host():
+		Session.garden.market.coins += 2 * price
+	var purse := Session.garden.market.coins
+	if _slot in [1, 2]:
+		own.stand_at(place.map().on_ground(grounds.gate(place, "pools") * 0.95) + Vector3.UP * 0.1)
+		await _seconds(1.0)
+		Session.discover("land/open/pools", Vector2.ZERO)
+	_check(await _wait_for(func() -> bool: return grounds.is_open(place, "pools", Session.garden.market), 12.0), "a gate opens for everyone")
+	await _seconds(0.5)
+	if Session.is_host():
+		_check(Session.garden.market.coins == purse - price, "and is paid for once")
 
 
 func _at_tunnel() -> Vector3:

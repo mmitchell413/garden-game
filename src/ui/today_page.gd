@@ -117,5 +117,6 @@ static func _clues() -> Array[String]:
 			clues.append(garden.project.clue(day))
 	else:
 		clues.append(Session.outing_clue())
+		clues.append(Market.GROUNDS.news(Place.here, garden.market, day, Session.weather))
 	clues.append(Controls.fill(GardenWords.next_step(garden, Session.today())))
 	return clues.filter(func(clue: String) -> bool: return clue != "")

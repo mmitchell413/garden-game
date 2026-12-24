@@ -31,7 +31,7 @@ float garden_sun(vec3 ray_view, mat4 to_world, float time) {
 	float cover = 0.72 * value_noise(p) + 0.28 * value_noise(p * 2.63 + 9.1);
 	float sky = 0.695 + 0.305 * smoothstep(0.19, 0.71, cover);
 	if (garden_position.y > -4.0 && garden_position.y < 5.0) {
-		vec2 uv = garden_position.xz / 128.0 + 0.5;
+		vec2 uv = garden_position.xz / (vec2(textureSize(crown_map, 0)) / 12.0) + 0.5;
 		float crown = textureLod(crown_map, uv, 0.0).g;
 		if (crown > 0.01) {
 			float gap = leaf_breaks(garden_position.xz, time);

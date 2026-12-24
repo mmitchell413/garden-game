@@ -16,6 +16,10 @@ const MORNING_SECONDS := 3.6
 const NOTES_SECONDS := 25.0
 const PURSE_SECONDS := 2.5
 
+## How long the question about a gate waits for its answer.
+const SURE_MSEC := 6000
+var _asked := ""
+var _asked_until := 0
 var _date := CozyTheme.heading("", 30)
 var _status := PanelContainer.new()
 var _dot := Panel.new()
@@ -719,10 +723,31 @@ func _local_target() -> String:
 	var market := Session.garden.market
 	var id := Market.LOCAL.on(Place.here.id, Session.clock.day, market.nights)
 	if id == "" or Market.LOCAL.is_found(market, Place.here.id):
-		return ""
+		return _ground_target()
 	var spot := Market.LOCAL.spot(Place.here, id, market.nights)
 	var is_close := Vector2(_belt.global_position.x, _belt.global_position.z).distance_to(spot) <= Market.LOCAL.REACH
-	return Market.LOCAL.token(id, market.nights) if is_close and _belt._is_facing(spot) else ""
+	return Market.LOCAL.token(id, market.nights) if is_close and _belt._is_facing(spot) else _ground_target()
+
+
+## A gate, a rock pool or a small job beyond the old wall.
+func _ground_target() -> String:
+	var choice: Array = Market.GROUNDS.nearby(Place.here, Session.clock.hour, Session.garden.market, Vector2(_belt.global_position.x, _belt.global_position.z))
+	return choice[0] if not choice.is_empty() and _belt._is_facing(choice[1]) else ""
+
+
+## A gate costs a good many coins, so it asks once more before it takes them.
+func _is_sure(action: String) -> bool:
+	var ground: Dictionary = Place.here.land["grounds"][action.get_slice("/", 2)]
+	if Session.garden.market.coins < ground["cost"]:
+		_show_toast("Not enough coins yet.\nThe gate will wait for you.")
+		return false
+	if _asked == action and Time.get_ticks_msec() < _asked_until:
+		_asked = ""
+		return true
+	_asked = action
+	_asked_until = Time.get_ticks_msec() + SURE_MSEC
+	_show_toast(Controls.fill("Open %s for good?\n{interact}   Yes, spend %s coins" % [ground["name"], Market.GROUNDS._thousands(ground["cost"])]))
+	return false
 
 
 func _story_target() -> String:
@@ -766,6 +791,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var action := _first_target()
 		if action != "":
 			get_viewport().set_input_as_handled()
+			if action.begins_with("land/open/") and not _is_sure(action):
+				return
 			if action == "cut" and _belt.tool != Garden.Tool.SHEARS:
 				_belt.choose(Garden.Tool.SHEARS)
 			else:
@@ -966,6 +993,8 @@ func _prompt_text() -> String:
 	if _builder.is_open:
 		return _builder.prompt_text()
 	var first_action := _first_target()
+	if first_action.begins_with("land/"):
+		return "{interact}   " + Market.GROUNDS.prompt(Place.here, first_action, Session.clock.day, Session.garden.market)
 	if first_action.begins_with("local/"):
 		return "{interact}   " + Market.LOCAL.FINDS[first_action.get_slice("/", 1)]["verb"]
 	if first_action.begins_with("project/"):
@@ -1072,6 +1101,9 @@ func _show_notes(notes: Array[String]) -> void:
 	_notes.text = _morning_report
 	if Session.outing_clue() != "" and not Session.is_outing_done():
 		_notes.text = Session.outing_clue() + "\n" + _morning_report
+	var tides: String = Market.GROUNDS.news(Place.here, Session.garden.market, Session.clock.day, Session.weather)
+	if tides != "":
+		_notes.text = tides + "\n" + _notes.text
 	if Place.here.id == Place.HOME and Session.garden.project.current != "":
 		_notes.text = Session.garden.project.clue(Session.clock.day) + "\n" + _notes.text
 	if Place.here.id == Place.HOME and Session.clock.day in [2, 3, 4, 6, 7] and Session.garden.first_days.enabled:

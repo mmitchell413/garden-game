@@ -18,6 +18,8 @@ var _scenery: Scenery
 var _backdrop: Backdrop
 var _market: MarketGreen
 var _finds: Node3D
+## Walls, gates, pools and the tide of a bigger garden.
+var _grounds: Node3D
 var _beds := GardenView.new()
 var _built := BuildView.new()
 var _nodes: NodesView
@@ -106,6 +108,11 @@ func _match_place() -> void:
 	else:
 		_finds = preload("res://src/world/local_find_view.gd").new()
 		_land.add_child(_finds)
+	_grounds = null
+	if Market.GROUNDS.has(Place.here):
+		_grounds = preload("res://src/world/grounds_view.gd").new()
+		_land.add_child(_grounds)
+		_grounds.build(_map, ground.ground_material, _backdrop)
 	_nodes = NodesView.new()
 	_land.add_child(_nodes)
 	_nodes.build(_map)
@@ -141,6 +148,8 @@ func enter() -> void:
 	_reset_invitation()
 	_match_place()
 	_finds.refresh()
+	if _grounds:
+		_grounds.refresh()
 	_shown_hour = Session.clock.hour
 	_weather.snap()
 	_match_roster()

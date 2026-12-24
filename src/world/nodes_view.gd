@@ -29,6 +29,7 @@ const WOBBLE_SECONDS := 0.28
 const FULL_SIZE := 1.25
 const LEAST_SIZE := 0.9
 
+static var _drift_mesh: Mesh
 var _map: MapData
 var _shown: Dictionary[int, Node3D] = {}
 
@@ -72,10 +73,23 @@ func _show(id: int) -> void:
 	var turn := fposmod(node["at"].x * 2.7 + node["at"].y * 1.9, TAU)
 	body.basis = _slope_at(node["at"]) * Basis(Vector3.UP, turn)
 	add_child(body)
-	_dress(body, NODES[kind]).scale = Vector3.ONE * _size_of(node)
+	if node.has("drift"):
+		var drift := Paint.part(body, _driftwood(), Color.WHITE)
+		drift.material_override = PlantShapes.material()
+		drift.scale = Vector3.ONE * _size_of(node)
+	else:
+		_dress(body, NODES[kind]).scale = Vector3.ONE * _size_of(node)
 	if SOLID.has(kind):
 		Props.add_box(body, SOLID[kind], Vector3.UP * SOLID[kind].y / 2.0)
 	_shown[id] = body
+
+
+static func _driftwood() -> Mesh:
+	if not _drift_mesh:
+		var model: Node3D = preload("res://src/world/find_model.gd").build("driftwood")
+		_drift_mesh = (model.get_child(0) as MeshInstance3D).mesh
+		model.free()
+	return _drift_mesh
 
 
 func _slope_at(point: Vector2) -> Basis:

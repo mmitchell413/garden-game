@@ -69,6 +69,15 @@ static func _bend(points: Array, share: float) -> Vector3:
 	return a.cubic_interpolate(b, before, after, at - k)
 
 
+## A straight, pointed spine.
+func spine(foot: Vector3, along: Vector3, thick: float, long: float, color: Color) -> void:
+	var side := along.cross(Vector3(0.93, 0.1, 0.31)).normalized()
+	var over := along.cross(side)
+	surface(1, 4, func(share: float, around: float) -> Vector3:
+		return foot + along * long * share + (side * cos(TAU * around) + over * sin(TAU * around)) * thick * lerpf(1.0, 0.18, share),
+		func(share: float, _around: float) -> Color: return color.darkened(0.2).lerp(color.lightened(0.12), share))
+
+
 ## A soft, uneven lump. "rough" is how far its surface wanders, as a share of its size.
 func lump(at: Vector3, size: Vector3, color: Color, tip := color, rough := 0.08, turn := Basis.IDENTITY, detail := 10) -> void:
 	var seeded := at.x * 31.0 + at.z * 17.0 + size.x * 9.0

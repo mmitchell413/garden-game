@@ -16,7 +16,7 @@ const FLOWER_COLORS: Array[Color] = [
 	Palette.CREAM, Palette.BUTTER, Color("dd8a9a"), Color("9a86c4"), Palette.CREAM,
 ]
 
-const ROOT_SIZE := MapData.SIZE * 8
+const ROOTS_EACH := 8
 
 static var _tuft: ArrayMesh
 
@@ -31,12 +31,12 @@ var _patches: Array[MultiMeshInstance3D] = []
 func build(map: MapData, ground: ShaderMaterial = null) -> void:
 	_ground = ground
 	if _ground:
-		_roots = Image.create_empty(ROOT_SIZE, ROOT_SIZE, false, Image.FORMAT_R8)
+		_roots = Image.create_empty(map.size * ROOTS_EACH, map.size * ROOTS_EACH, false, Image.FORMAT_R8)
 	_map = map
 	_grass_material.shader = GRASS_SHADER
 	if _ground:
 		_grass_material.set_shader_parameter("contacts", _ground.get_shader_parameter("contacts"))
-		_grass_material.set_shader_parameter("ground_size", float(MapData.SIZE))
+		_grass_material.set_shader_parameter("ground_size", float(map.size))
 	_grass_material.set_shader_parameter("fade_distance", DRAW_DISTANCE)
 	var clover := GardenKit.mesh(CLOVER)
 	var tuft := _tuft_mesh()
@@ -49,6 +49,8 @@ func build(map: MapData, ground: ShaderMaterial = null) -> void:
 	for iz in steps:
 		for ix in steps:
 			var corner := Vector2(ix, iz) * PATCH - Vector2.ONE * _map.edge
+			if _is_out_of_reach(corner):
+				continue
 			_add_grass(map, corner, tuft, clover, rng)
 			_add_flowers(map, corner, flower, _flower_material, rng)
 	if not map.approach_kind.is_empty():
@@ -107,19 +109,41 @@ func set_built(built: Texture2D) -> void:
 	_flower_material.set_shader_parameter("built", built)
 
 
+## Whether a patch of a bigger garden lies past its edge or under the sea.
+func _is_out_of_reach(corner: Vector2) -> bool:
+	if not _map.land.has("grounds"):
+		return false
+	var middle := corner + Vector2.ONE * PATCH / 2.0
+	if middle.length() > _map.edge + PATCH * 0.75:
+		return true
+	for x in 5:
+		for y in 5:
+			if _map.is_dry(corner + Vector2(x, y) * PATCH / 4.0):
+				return false
+	return true
+
+
 func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: RandomNumberGenerator) -> void:
 	var leaves: Array[Transform3D] = []
 	var tints: Array[Color] = []
 	var transforms: Array[Transform3D] = []
 	var extras: Array[Color] = []
-	for i in roundi(PATCH * PATCH * LAWN_TUFTS):
+	# A bigger garden has long stretches without lawn, which need no dice for its extra tufts.
+	var share := 1.0
+	var middle := corner + Vector2.ONE * PATCH / 2.0
+	if map.land.has("grounds") and MapData.garden_distance(middle) > PATCH * 0.75:
+		share = MEADOW_TUFTS / LAWN_TUFTS
+	for i in roundi(PATCH * PATCH * LAWN_TUFTS * share):
 		var point := corner + Vector2(rng.randf(), rng.randf()) * PATCH
-		var roll := rng.randf()
+		var roll := rng.randf() * share
 		var garden := MapData.garden_distance(point)
 		var is_lawn := garden < 0.0
 		if not is_lawn and roll > MEADOW_TUFTS / LAWN_TUFTS:
 			continue
-		if not _can_grow(point, 1.05):
+		if point.length() >= _map.edge:
+			continue
+		var path := _map.path_distance(point)
+		if path <= 1.05 or not _is_free_ground(point):
 			continue
 		# Match the ground wash through the fence line. Keep a single random
 		# sample so changes in blade height leave flower and clover positions alone.
@@ -130,7 +154,6 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: Ra
 		var drift_height := sin(point.x * 3.6 + sin(point.y * 4.8)) * cos(point.y * 2.7 + point.x)
 		var height := lerpf(tall, lerpf(0.112, 0.235, growth) * (1.0 + 0.35 * drift_height), lawn)
 		# Grass thins out and shortens beside paths, water and the cottage.
-		var path := _map.path_distance(point)
 		height *= clampf((path - 0.8) * 0.8, 0.4, 1.0)
 		# Taller banks form in pockets along the path, separated by mown gaps.
 		var verge := (1.0 - smoothstep(1.48, 2.47, path)) * (1.0 - lawn)
@@ -138,8 +161,8 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: Ra
 		height *= 1.0 + 0.57 * verge * bank
 		# One texel per tuft. Filtering blends nearby roots into a shared pool of shade.
 		if _roots:
-			var pixel := Vector2i((point / MapData.SIZE + Vector2.ONE * 0.5) * ROOT_SIZE)
-			if pixel.x >= 0 and pixel.y >= 0 and pixel.x < ROOT_SIZE and pixel.y < ROOT_SIZE:
+			var pixel := Vector2i((point + Vector2.ONE * _map.half) * ROOTS_EACH)
+			if pixel.x >= 0 and pixel.y >= 0 and pixel.x < _roots.get_width() and pixel.y < _roots.get_height():
 				_roots.set_pixelv(pixel, Color.WHITE)
 		var spread := rng.randf_range(0.8, 1.25)
 		var angle := rng.randf() * TAU
@@ -261,9 +284,11 @@ func _verge_flowers(corner: Vector2, transforms: Array[Transform3D], extras: Arr
 
 
 func _can_grow(point: Vector2, path_gap: float) -> bool:
-	return (point.length() < _map.edge
-		and _map.path_distance(point) > path_gap
-		and _map.is_dry(point)
+	return point.length() < _map.edge and _is_free_ground(point) and _map.path_distance(point) > path_gap
+
+
+func _is_free_ground(point: Vector2) -> bool:
+	return (_map.is_dry(point)
 		and point.distance_to(_map.tunnel) > 2.2
 		and _map.pond_distance(point) > 0.9
 		and _map.home_distance(point) > 3.0 and point.distance_to(_map.cottage) > MapData.COTTAGE_RADIUS - 0.4)

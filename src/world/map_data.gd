@@ -5,9 +5,8 @@ extends RefCounted
 ## Built only from fixed numbers and a seeded noise, so every player's computer makes the
 ## same land. One unit is roughly the height of a gnome. The lawn is alike everywhere.
 
-## The ground is a square of SIZE x SIZE units centred on the origin.
-const SIZE := 128
-const HALF := SIZE / 2.0
+## The ground is a square of this many units, centred on the origin. A bigger garden has more.
+const USUAL_SIZE := 128
 ## Players stay inside this circle unless the shore is nearer. The hedge stands on it.
 const EDGE_RADIUS := 46.0
 const GARDEN_HALF := Vector2(15.0, 11.0)
@@ -39,15 +38,27 @@ const MARKET_RADIUS := 6.6
 const TALK_DISTANCE := 2.1
 ## From there to the neighbor behind the counter.
 const TO_NEIGHBOR := 2.15
-const FIELD_RESOLUTION := 256
+## Samples of the distance fields to one unit.
+const FIELD_DETAIL := 2
 const FAR := 16.0
 ## Land this far above the sea is dry enough for grass.
 const BEACH := 1.1
 ## Past the edge there is room to paddle, where the land slips under the sea.
 const PADDLING := 10.0
+## Where the beach of a bigger garden begins, and where the lowest tide leaves it.
+const BEACH_TOP := 47.0
+const LOW_LINE := 65.0
+## How far below the middle of the tides gnomes can walk there.
+const WADING := 0.5
+const TERRACES: Array[float] = [49.0, 56.0, 63.0]
+const TERRACE_RISE := 1.25
+const HILL_RISE := 4.6
+const HILL_RADIUS := 13.0
 
 ## Everything data/gardens.json says about this land.
 var land := {}
+var size := USUAL_SIZE
+var half := USUAL_SIZE / 2.0
 # The crossing is authored in the positive quadrant, then reflected with the garden.
 const CROSSING := Vector2(6.0, 14.22)
 const WELL := Vector2(6.4, 19.6)
@@ -91,6 +102,8 @@ var heights := PackedFloat32Array()
 var field: Image
 
 var _noise := FastNoiseLite.new()
+## The smallest rectangle around each path.
+var _frames: Array[Rect2] = []
 
 
 func _init(from_land: Dictionary) -> void:
@@ -149,16 +162,27 @@ func _init(from_land: Dictionary) -> void:
 	approach_kind = land.get("approach", "")
 	has_brook = approach_kind in ["mill", "brook", "sluice", "lagoon"]
 	_shape_walk(side)
-	edge = land.get("shore", EDGE_RADIUS)
+	size = land.get("size", USUAL_SIZE)
+	half = size / 2.0
+	edge = land.get("shore", land.get("reach", EDGE_RADIUS))
+	for walk: Array in land.get("walks", []):
+		paths.append(PackedVector2Array(walk.map(point_of)))
+	for path in paths:
+		var frame := Rect2(path[0], Vector2.ZERO)
+		for point in path:
+			frame = frame.expand(point)
+		_frames.append(frame)
 	sea = land.get("sea", -INF)
 	_noise.seed = 4207
 	_noise.frequency = 0.022
 	_noise.fractal_octaves = 3
-	var width := SIZE + 1
-	heights.resize(width * width)
-	for z in width:
-		for x in width:
-			heights[z * width + x] = _raw_height(Vector2(x - HALF, z - HALF))
+	var width := size + 1
+	var rows := []
+	rows.resize(width)
+	var task := WorkerThreadPool.add_group_task(func(z: int) -> void: rows[z] = _height_row(z, width), width)
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	for row: PackedFloat32Array in rows:
+		heights.append_array(row)
 	_build_field()
 	if land["home"] in ["stone", "farmhouse"]:
 		_plant_orchards()
@@ -247,13 +271,13 @@ static func point_of(pair: Array) -> Vector2:
 
 ## Height of the ground, matching the triangles that are drawn and walked on.
 func height_at(x: float, z: float) -> float:
-	var gx := clampf(x + HALF, 0.0, SIZE - 0.001)
-	var gz := clampf(z + HALF, 0.0, SIZE - 0.001)
+	var gx := clampf(x + half, 0.0, size - 0.001)
+	var gz := clampf(z + half, 0.0, size - 0.001)
 	var ix := int(gx)
 	var iz := int(gz)
 	var fx := gx - ix
 	var fz := gz - iz
-	var width := SIZE + 1
+	var width := size + 1
 	var a := heights[iz * width + ix]
 	var b := heights[iz * width + ix + 1]
 	var c := heights[(iz + 1) * width + ix]
@@ -295,7 +319,13 @@ static func area_middle(area: Rect2i) -> Vector3:
 
 func path_distance(point: Vector2) -> float:
 	var nearest := FAR
-	for path in paths:
+	for path_index in paths.size():
+		var path := paths[path_index]
+		# A path whose whole frame lies farther away has nothing nearer to offer.
+		if path_index < _frames.size():
+			var frame := _frames[path_index]
+			if point.distance_to(point.clamp(frame.position, frame.end)) >= nearest:
+				continue
 		for i in path.size() - 1:
 			var closest := Geometry2D.get_closest_point_to_segment(point, path[i], path[i + 1])
 			nearest = minf(nearest, point.distance_to(closest))
@@ -389,9 +419,17 @@ func reach_towards(angle: float) -> float:
 	var direction := Vector2.from_angle(angle)
 	var reach := GARDEN_HALF.x
 	var most := edge + PADDLING if land["rim"] < 0.0 else edge
-	while reach < most and height_at(direction.x * reach, direction.y * reach) > sea - 0.2:
+	var lowest := sea - (WADING - 0.05 if land.has("grounds") else 0.2)
+	while reach < most and height_at(direction.x * reach, direction.y * reach) > lowest:
 		reach += 0.5
 	return minf(reach, most)
+
+
+func _height_row(z: int, width: int) -> PackedFloat32Array:
+	var row := PackedFloat32Array()
+	for x in width:
+		row.append(_raw_height(Vector2(x - half, z - half)))
+	return row
 
 
 func _raw_height(point: Vector2) -> float:
@@ -423,14 +461,105 @@ func _raw_height(point: Vector2) -> float:
 	var open: Dictionary = land["open"]
 	var aside := absf(rad_to_deg(angle_difference(point.angle(), deg_to_rad(open["toward"]))))
 	var openness := 1.0 - smoothstep(open["width"] * 0.5 - 14.0, open["width"] * 0.5 + 8.0, aside)
-	openness *= smoothstep(0.5, 7.0, market_distance(point)) * smoothstep(0.5, 7.0, pond_distance(point))
+	openness *= smoothstep(0.5, 15.0 if land.has("grounds") else 7.0, market_distance(point)) * smoothstep(0.5, 7.0, pond_distance(point))
+	if land.has("grounds"):
+		return _shape_grounds(point, height, rise, openness, village)
 	var fall := village * smoothstep(open["start"], EDGE_RADIUS + 12.0, point.length()) * openness
 	return height * (1.0 - fall) + rise * village * (1.0 - openness) - open["drop"] * fall
 
 
+## The land beyond the old wall of a bigger garden. A long slope ends in a wide beach, and each
+## of the other grounds has a shape of its own.
+func _shape_grounds(point: Vector2, inner: float, rise: float, openness: float, village: float) -> float:
+	var away := point.length()
+	# Down to the dry sand, then almost level to the tide line and on under the waves.
+	var down := (sea + BEACH) * smoothstep(19.5, BEACH_TOP, away)
+	var sand := clampf((away - BEACH_TOP) / (LOW_LINE - BEACH_TOP), 0.0, 1.0)
+	var strand := lerpf(0.0, -BEACH - WADING, sand) - 4.0 * smoothstep(LOW_LINE, edge + 14.0, away)
+	var fall := smoothstep(19.5, BEACH_TOP, away)
+	var seaward := inner * (1.0 - fall) + down + strand
+	var height := lerpf(inner + rise * village, seaward, openness * village)
+	# A low shelf of rock, which the tide covers and leaves again.
+	var rocks: Dictionary = land["grounds"]["pools"]
+	var shelf := sea + 0.1 + 0.16 * _noise.get_noise_2dv(point * 5.0) - 2.6 * smoothstep(66.0, edge, away)
+	height = lerpf(height, shelf, _within(point, rocks, 7.0) * smoothstep(EDGE_RADIUS + 1.0, 53.0, away))
+	# An even slope under the path that leads down there.
+	if _within(point, rocks, 1.0) > 0.0 or point.distance_squared_to(market) < 400.0:
+		var along := _along_walk(point, land["walks"][1])
+		height = lerpf(height, lerpf(0.0, sea + 0.15, along.y), 1.0 - smoothstep(1.6, 6.0, along.x))
+	# Three steps up the slope, with a ramp where the path climbs.
+	var olives: Dictionary = land["grounds"]["olives"]
+	var steps := 0.0
+	for i in 3:
+		steps += smoothstep(0.0, 1.3, away - TERRACES[i])
+	var ramp := smoothstep(EDGE_RADIUS + 1.0, TERRACES[2] + 4.0, away) * 3.0
+	var gate := Vector2.from_angle(deg_to_rad(olives["gate"]))
+	var from_ramp := absf(point.dot(gate.orthogonal())) if point.dot(gate) > 0.0 else FAR
+	height += TERRACE_RISE * lerpf(ramp, steps, smoothstep(2.0, 5.0, from_ramp)) * _within(point, olives, 9.0)
+	# One round hill.
+	height += HILL_RISE * (1.0 - smoothstep(0.0, HILL_RADIUS, point.distance_to(point_of(land["grounds"]["lavender"]["top"]))))
+	return height
+
+
+## How far a point is from a walk, and how far along it that is, from 0 to 1.
+static func _along_walk(point: Vector2, walk: Array) -> Vector2:
+	var best := Vector2(FAR, 0.0)
+	var passed := 0.0
+	for i in walk.size() - 1:
+		var a := point_of(walk[i])
+		var b := point_of(walk[i + 1])
+		var closest := Geometry2D.get_closest_point_to_segment(point, a, b)
+		if point.distance_to(closest) < best.x:
+			best = Vector2(point.distance_to(closest), passed + a.distance_to(closest))
+		passed += a.distance_to(b)
+	return Vector2(best.x, best.y / passed)
+
+
+## 1 well inside a ground and 0 outside it, with a margin in degrees.
+static func _within(point: Vector2, ground: Dictionary, margin: float) -> float:
+	var turn := fposmod(rad_to_deg(point.angle()) - ground["from"], 360.0)
+	var width: float = ground["to"] - ground["from"]
+	return smoothstep(0.0, margin, turn) * smoothstep(0.0, margin, width - turn) if turn < width else 0.0
+
+
+## Which of the grounds beyond the old wall this is, or "" for the garden everyone knows.
+func ground_at(point: Vector2) -> String:
+	if not land.has("grounds") or point.length() < EDGE_RADIUS:
+		return ""
+	var turn := rad_to_deg(point.angle())
+	for id: String in land["grounds"]:
+		var ground: Dictionary = land["grounds"][id]
+		if fposmod(turn - ground["from"], 360.0) < ground["to"] - ground["from"]:
+			return id
+	return ""
+
+
+## Whether anyone can walk here without opening a gate first.
+func is_free(point: Vector2) -> bool:
+	var ground := ground_at(point)
+	return ground == "" or land["grounds"][ground]["cost"] == 0
+
+
 func _build_field() -> void:
-	field = Image.create_empty(FIELD_RESOLUTION, FIELD_RESOLUTION, false, Image.FORMAT_RGBAH)
-	for y in FIELD_RESOLUTION:
-		for x in FIELD_RESOLUTION:
-			var point := (Vector2(x, y) + Vector2(0.5, 0.5)) * SIZE / FIELD_RESOLUTION - Vector2(HALF, HALF)
-			field.set_pixel(x, y, Color(path_distance(point), garden_distance(point), pond_distance(point), _raw_height(point)))
+	var resolution := size * FIELD_DETAIL
+	var rows := []
+	rows.resize(resolution)
+	# Each row stands alone, so every core can help.
+	var task := WorkerThreadPool.add_group_task(func(y: int) -> void: rows[y] = _field_row(y, resolution), resolution)
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	var values := PackedFloat32Array()
+	for row: PackedFloat32Array in rows:
+		values.append_array(row)
+	field = Image.create_from_data(resolution, resolution, false, Image.FORMAT_RGBAF, values.to_byte_array())
+	field.convert(Image.FORMAT_RGBAH)
+
+
+func _field_row(y: int, resolution: int) -> PackedFloat32Array:
+	var row := PackedFloat32Array()
+	for x in resolution:
+		var point := (Vector2(x, y) + Vector2(0.5, 0.5)) / FIELD_DETAIL - Vector2(half, half)
+		var to_pond := pond_distance(point)
+		# Only the water asks for the height, so the fine one is kept for the banks.
+		var height := _raw_height(point) if has_brook or to_pond < 3.0 else height_at(point.x, point.y)
+		row.append_array([path_distance(point), garden_distance(point), to_pond, height])
+	return row

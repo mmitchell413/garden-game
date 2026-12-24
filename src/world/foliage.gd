@@ -276,7 +276,7 @@ func _add_woods(kind: String) -> void:
 				_plant_fir(_map.on_ground(point) - Vector3.UP * 0.5, _rng.randf_range(6.0, 13.0), PINE.lerp(FIR, _rng.randf()), true)
 		"cypress":
 			for i in 90:
-				var point := Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(48.0, 61.0)
+				var point := Vector2.from_angle(_rng.randf() * TAU) * (_rng.randf_range(48.0, 61.0) + _map.edge - MapData.EDGE_RADIUS)
 				if _is_open(point) or not _map.is_dry(point):
 					continue
 				if i % 3 == 0:

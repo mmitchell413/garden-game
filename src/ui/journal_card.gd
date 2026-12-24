@@ -501,7 +501,7 @@ func _show_find(id: String) -> void:
 	var times: int = Session.garden.market.finds.get(id, 0)
 	_name.text = find["name"] if times else "Not found yet"
 	_kind.text = "%s   ·   %s" % [place.title, GardenCalendar.span(find["seasons"])]
-	_facts.text = find["fact"] + ("\n\n" + Market.LOCAL.MORE[id] if times > 1 else "") if times else "%s.\n\nEvery garden beyond Cottage Hollow has one thing to find each morning. Once you have been there, the Mole Road shares its news." % find["clue"]
+	_facts.text = find["fact"] + ("\n\n" + Market.LOCAL.MORE[id] if times > 1 else "") if times else ("%s.\n\nLook into the rock pools of the Seaside Terrace while the tide is out." if find["where"] == "pool" else "%s.\n\nEvery garden beyond Cottage Hollow has one thing to find each morning. Once you have been there, the Mole Road shares its news.") % find["clue"]
 	_record.text = "Still to discover" if not times else ("Found once" if times == 1 else "Found %d times" % times)
 	_model.mesh = null
 	_model.rotation.y = 0.0

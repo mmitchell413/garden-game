@@ -26,7 +26,7 @@ func build(map: MapData, field: Texture2D) -> void:
 	hills.mesh = mesh
 	hills.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	hills.position.y = -0.12
-	ground_material = _make_material(GROUND_SHADER, field)
+	ground_material = _make_material(GROUND_SHADER, field, map)
 	var contacts := _contacts(map)
 	ground_material.set_shader_parameter("contacts", contacts)
 	# The active garden owns the texture for as long as the terrain is visible.
@@ -38,6 +38,10 @@ func build(map: MapData, field: Texture2D) -> void:
 	ground_material.set_shader_parameter("barrow", Vector4(barrow[0], barrow[1], along.x, along.y))
 	ground_material.set_shader_parameter("loose_contacts", LOOSE_CONTACTS)
 	ground_material.set_shader_parameter("sea_level", maxf(map.sea, -1000.0))
+	if map.land.has("grounds"):
+		var pools: Dictionary = map.land["grounds"]["pools"]
+		var toward := Vector2.from_angle(deg_to_rad((pools["from"] + pools["to"]) / 2.0))
+		ground_material.set_shader_parameter("rock_shelf", Vector4(toward.x, toward.y, cos(deg_to_rad((pools["to"] - pools["from"]) / 2.0)), 49.0))
 	ground_material.set_shader_parameter("rockiness", 1.0 if map.land.get("rock", false) else 0.0)
 	if map.land.has("path"):
 		ground_material.set_shader_parameter("path_color", Color(map.land["path"]))
@@ -54,7 +58,7 @@ func build(map: MapData, field: Texture2D) -> void:
 	disc.size = Vector2.ONE * (map.pond_radius + 1.0) * 2.0
 	water.mesh = disc
 	water.position = Vector3(map.pond.x, MapData.WATER_LEVEL, map.pond.y)
-	pond_material = _make_material(WATER_SHADER, field)
+	pond_material = _make_material(WATER_SHADER, field, map)
 	pond_material.set_shader_parameter("radius", map.pond_radius)
 	water.material_override = pond_material
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -62,7 +66,7 @@ func build(map: MapData, field: Texture2D) -> void:
 	if map.has_brook:
 		_add_brook(map, field)
 
-	_add_wall_ring(Vector2.ZERO, WALL_SEGMENTS, func(angle: float) -> float: return map.reach_towards(angle) - 1.2)
+	_add_wall_ring(Vector2.ZERO, WALL_SEGMENTS * map.size / MapData.USUAL_SIZE, func(angle: float) -> float: return map.reach_towards(angle) - 1.2)
 	_add_wall_ring(map.pond, 16, func(_angle: float) -> float: return map.pond_radius - 2.2)
 
 
@@ -99,7 +103,7 @@ func _add_brook(map: MapData, field: Texture2D) -> void:
 				spill.add_vertex(Vector3(at.x, 0.751 - 0.93 * fall * fall, at.y))
 		spill.commit(ribbon)
 	surface.mesh = ribbon
-	var finish := _make_material(preload("res://shaders/brook.gdshader"), field)
+	var finish := _make_material(preload("res://shaders/brook.gdshader"), field, map)
 	if map.approach_kind == "lagoon":
 		finish.set_shader_parameter("pool", Color("269b9f"))
 	elif map.approach_kind == "mill":
@@ -120,7 +124,7 @@ func set_built(built: Texture2D) -> void:
 # Bake soft footprints once for stationary props, including in light detail mode.
 func _contacts(map: MapData) -> ImageTexture:
 	const SCALE := 12
-	var marks := Image.create_empty(MapData.SIZE * SCALE, MapData.SIZE * SCALE, false, Image.FORMAT_RG8)
+	var marks := Image.create_empty(map.size * SCALE, map.size * SCALE, false, Image.FORMAT_RG8)
 	var spots := [[map.cottage, 5.2], [map.tunnel, 2.0]]
 	if map.has_brook:
 		spots.append([MapData.CROSSING * map.cottage.sign(), 2.18])
@@ -163,7 +167,7 @@ func _contacts(map: MapData) -> ImageTexture:
 		spots.append([foot, 0.61 * radius])
 		spots.append([foot, 1.51 * radius, true])
 	for spot: Array in spots:
-		var center: Vector2 = (spot[0] + Vector2.ONE * MapData.HALF) * SCALE
+		var center: Vector2 = (spot[0] + Vector2.ONE * map.half) * SCALE
 		var radius: float = spot[1] * SCALE
 		for y in range(maxi(0, floori(center.y - radius)), mini(marks.get_height(), ceili(center.y + radius))):
 			for x in range(maxi(0, floori(center.x - radius)), mini(marks.get_width(), ceili(center.x + radius))):
@@ -179,28 +183,28 @@ func _contacts(map: MapData) -> ImageTexture:
 	return ImageTexture.create_from_image(marks)
 
 
-func _make_material(shader: Shader, field: Texture2D) -> ShaderMaterial:
+func _make_material(shader: Shader, field: Texture2D, map: MapData) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("field", field)
-	material.set_shader_parameter("ground_size", float(MapData.SIZE))
+	material.set_shader_parameter("ground_size", float(map.size))
 	return material
 
 
 func _make_mesh(map: MapData) -> ArrayMesh:
-	var width := MapData.SIZE + 1
+	var width := map.size + 1
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
 	for z in width:
 		for x in width:
-			var point := Vector2(x - MapData.HALF, z - MapData.HALF)
+			var point := Vector2(x - map.half, z - map.half)
 			vertices.append(Vector3(point.x, map.heights[z * width + x], point.y))
 			var slope_x := map.height_at(point.x - 1.0, point.y) - map.height_at(point.x + 1.0, point.y)
 			var slope_z := map.height_at(point.x, point.y - 1.0) - map.height_at(point.x, point.y + 1.0)
 			normals.append(Vector3(slope_x, 2.0, slope_z).normalized())
-	for z in MapData.SIZE:
-		for x in MapData.SIZE:
+	for z in map.size:
+		for x in map.size:
 			var a := z * width + x
 			var b := a + 1
 			var c := a + width
