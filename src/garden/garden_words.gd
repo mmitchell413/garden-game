@@ -423,7 +423,7 @@ static func news_from_elsewhere(visits: Dictionary) -> Array[String]:
 			waiting.append("%d at %s" % [ready, place.title])
 	var news: Array[String] = []
 	if not waiting.is_empty():
-		news.append("Ready to pick elsewhere: %s." % ", ".join(waiting))
+		news.append("Ready to pick elsewhere: %s. They will wait for you." % ", ".join(waiting))
 	return news
 
 

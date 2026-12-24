@@ -43,7 +43,7 @@ static func next_sighting(index: int, day: int, hour: float, is_bird: bool) -> D
 static func next_visit(index: int, day: int, hour: float, is_bird: bool, opened := {}) -> String:
 	var visit := next_sighting(index, day, hour, is_bird)
 	if visit.is_empty():
-		return HOMES.home_of(GUIDE.BIRD_NAMES[index] if is_bird else NAMES[index], opened)
+		return HOMES.home_of(GUIDE.BIRD_NAMES[index] if is_bird else NAMES[index], opened, GardenCalendar.season_of(day))
 	if visit.day == day:
 		return "Today"
 	return "%s %d" % [GardenCalendar.SEASON_NAMES[GardenCalendar.season_of(visit.day)], GardenCalendar.day_of_season(visit.day)]

@@ -8,6 +8,8 @@ const REACH := 2.45
 ## Finds lie by the sea, by the pond, among trees or in the open. Each has this many places.
 const SPOTS_EACH := 6
 const APART := 9.0
+## A landmark points the way when a find lies this close to its line from the garden.
+const IN_LINE := 0.35
 const GRID := 1.5
 ## The far part of the garden, where there is little else.
 const NEAREST := 22.0
@@ -58,6 +60,12 @@ const FINDS := {
 	"vole_run": {"place": "prairie", "where": "wood", "seasons": [], "name": "Vole run",
 		"clue": "Someone small has made a tunnel through the grass", "verb": "Look along the tunnel",
 		"fact": "Prairie voles clip the grass to keep their little roads clear."},
+	"flicker_feather": {"place": "prairie", "where": "wood", "seasons": [], "name": "Flicker feather",
+		"clue": "A feather with a golden shaft has come down", "verb": "Pick up the feather",
+		"fact": "Flickers are woodpeckers that like the ground, where they lick up ants."},
+	"sea_lily": {"place": "prairie", "where": "open", "seasons": [], "name": "Sea lily fossil",
+		"clue": "Little stone rings are poking out of a rock", "verb": "Count the rings",
+		"fact": "The rings are bits of sea lily stem. Long ago a shallow sea lay over the prairie."},
 
 	"wood_anemone": {"place": "mossy", "where": "wood", "seasons": [SPRING], "name": "Wood anemone",
 		"clue": "White stars have opened under the trees", "verb": "Admire the stars",
@@ -80,6 +88,12 @@ const FINDS := {
 	"owl_pellet": {"place": "mossy", "where": "wood", "seasons": [], "name": "Owl pellet",
 		"clue": "An owl has left something fuzzy under a tree", "verb": "Look inside the pellet",
 		"fact": "Owls swallow supper whole, then cough up the bones and fur in a tidy bundle."},
+	"antler": {"place": "mossy", "where": "wood", "seasons": [WINTER, SPRING], "name": "Red deer antler",
+		"clue": "A stag has left something with points behind", "verb": "Count the points",
+		"fact": "Stags drop their antlers at the end of winter, and grow a new pair by autumn."},
+	"yellow_brain": {"place": "mossy", "where": "wood", "seasons": [AUTUMN, WINTER], "name": "Yellow brain",
+		"clue": "Something golden and wobbly is growing on a branch", "verb": "Give it a gentle poke",
+		"fact": "This jelly fungus shrivels when it is dry, and swells up again in the rain."},
 
 	"gentian": {"place": "alpine", "where": "open", "seasons": [SPRING, SUMMER], "name": "Spring gentian",
 		"clue": "A spot of the deepest blue is in the turf", "verb": "Kneel by the blue",
@@ -105,6 +119,12 @@ const FINDS := {
 	"pink_snow": {"place": "alpine", "where": "open", "seasons": [SPRING, SUMMER], "name": "Pink snow",
 		"clue": "A patch of old snow has turned pink", "verb": "Look at the snow",
 		"fact": "Tiny algae live in lasting snow. Their red color works as a sunscreen."},
+	"crystal": {"place": "alpine", "where": "open", "seasons": [], "name": "Rock crystal",
+		"clue": "Something clear is glinting among the stones", "verb": "Look through the crystal",
+		"fact": "It grew very slowly from hot water in a crack, deep inside the mountain."},
+	"ammonite": {"place": "alpine", "where": "open", "seasons": [], "name": "Ammonite",
+		"clue": "A stone has a curled shell inside it", "verb": "Trace the curl",
+		"fact": "This rock was once the floor of a sea. The animal lived in the last room of its shell."},
 
 	"vanilla_flower": {"place": "lagoon", "where": "wood", "seasons": [SPRING], "name": "Vanilla flower",
 		"clue": "A pale flower has opened on a climbing vine", "verb": "Pollinate the flower",
@@ -129,6 +149,50 @@ const FINDS := {
 		"fact": "It lies on its back so that the algae living in its arms get sunlight to make food."},
 }
 
+## Something else to learn the next time it is found.
+const MORE := {
+	"thrift": "Its old name is sea pink. Bees and butterflies come to it for nectar.",
+	"anemone": "Its young grow inside it, and come out of its mouth as tiny anemones.",
+	"hermit_crab": "Hermit crabs may line up by size, so that each can move into the next one's shell.",
+	"starfish": "It has a simple eye at the tip of every arm, just enough to tell light from dark.",
+	"limpet": "A limpet's tiny teeth are among the strongest things that any animal makes.",
+	"mermaids_purse": "The curly strings on some of them hold the egg to seaweed while the young one grows.",
+	"pasqueflower": "Its name comes from an old word for Easter, which is about when it flowers.",
+	"compass_plant": "Its root can reach down 15 feet, and one plant can live for many decades.",
+	"bee_nest": "The first bees of the year are small. Later ones have more sisters to feed them, and grow bigger.",
+	"goldenrod_gall": "Chickadees and woodpeckers peck these open in winter to get at the grub.",
+	"bluestem": "Its fluffy seeds feed small birds all through winter.",
+	"vole_run": "Prairie voles often stay with one partner for life, and raise their young together.",
+	"flicker_feather": "The shafts are yellow on eastern flickers, and red on western ones.",
+	"sea_lily": "Sea lilies are animals, related to starfish. A few kinds still live in the deep sea.",
+	"wood_anemone": "The flowers close up and nod at night, and when it rains.",
+	"elf_cup": "A cup can let go of its spores all at once, with a puff and a faint hiss.",
+	"chanterelle": "Many people think it smells of apricots.",
+	"fly_agaric": "The white spots are scraps of the skin that wrapped it when it was small.",
+	"turkey_tail": "Turn a fan over and the underside is full of tiny holes, where the spores come out.",
+	"red_eft": "The bright color warns birds that its skin is poisonous.",
+	"owl_pellet": "People who study owls sort through pellets to learn what the owls have been eating.",
+	"antler": "Mice and squirrels gnaw old antlers for the minerals in them.",
+	"yellow_brain": "It does not eat the wood. It feeds on another fungus that lives there.",
+	"gentian": "The flower is a long, narrow tube, so it suits butterflies and moths with long tongues.",
+	"edelweiss": "The white star is made of leaves. The real flowers are the small yellow heads in the middle.",
+	"moss_campion": "A cushion grows very slowly, and can live for more than a hundred years.",
+	"haypile": "A pika calls with a sharp squeak to warn its neighbors of danger.",
+	"ptarmigan": "In summer the same bird is speckled brown, to match the stones.",
+	"hare_tracks": "The hare's coat turns white for winter too, all but the tips of its ears.",
+	"map_lichen": "A lichen is a fungus and an alga living together as one.",
+	"pink_snow": "Some people call it watermelon snow, for the color. It is not for eating.",
+	"crystal": "Rock crystal is quartz, which is also what most beach sand is made of.",
+	"ammonite": "Its nearest living relatives are squid, cuttlefish and octopuses.",
+	"vanilla_flower": "The pod takes about nine months to ripen, and only smells of vanilla once it is cured.",
+	"coconut": "The young palm lives on the food inside the nut for its first months.",
+	"mangrove": "Its arching roots shelter young fish, and take the force out of waves.",
+	"fiddler_crab": "A male that loses his big claw can grow a new one.",
+	"turtle_trail": "The warmth of the sand decides whether the eggs hatch as males or females.",
+	"heliconia": "Some small bats fold its big leaves into tents to sleep under.",
+	"jellyfish": "It can sting without being touched, by letting tiny stinging grains drift in the water.",
+}
+
 static var _spots: Dictionary[String, Dictionary] = {}
 
 
@@ -151,7 +215,9 @@ static func is_found(market: Market, place_id: String) -> bool:
 
 static func spot(place: Place, id: String, nights: int) -> Vector2:
 	var choices: Array = _spots_in(place)[FINDS[id]["where"]]
-	return choices[hash([place.id, nights, "find"]) % choices.size()]
+	# One place further each night and two after a full round, so no place comes twice in a row.
+	var step := nights + place.id.length()
+	return choices[(step + step / choices.size()) % choices.size()]
 
 
 static func token(id: String, nights: int) -> String:
@@ -185,14 +251,29 @@ static func describe(map: MapData, at: Vector2) -> String:
 	}
 	for id in map.homes:
 		marks["%s's house" % Neighbor.find(id).title] = map.homes[id]
-	var nearest := "the pond"
+	var gaps := {}
 	for mark: String in marks:
-		if at.distance_to(marks[mark]) < at.distance_to(marks[nearest]):
-			nearest = mark
-	var gap: float = at.distance_to(marks[nearest])
-	if gap < 10.0:
-		return "near " + nearest
-	return "%s %s" % ["out past" if at.length() > marks[nearest].length() + 4.0 else "a short walk from", nearest]
+		gaps[mark] = at.distance_to(marks[mark])
+	var nearest: Array = marks.keys()
+	nearest.sort_custom(func(a: String, b: String) -> bool: return gaps[a] < gaps[b])
+	var beach := "on the beach, " if map.height_at(at.x, at.y) < map.sea + STRAND else ""
+	if gaps[nearest[0]] < 10.0:
+		return beach + "near " + nearest[0]
+	# Straight on from the garden, past a landmark on the same line.
+	for mark: String in nearest:
+		if at.length() > marks[mark].length() + 4.0 and marks[mark].length() > 8.0 and absf(at.angle_to(marks[mark])) < IN_LINE:
+			return "%sout past %s" % [beach, mark]
+	var pair := [nearest[0], nearest[1]]
+	var best := INF
+	for a: String in marks:
+		for b: String in marks:
+			var detour: float = (gaps[a] + gaps[b]) / maxf(marks[a].distance_to(marks[b]), 0.1)
+			if a < b and gaps[a] + gaps[b] < 60.0 and detour < best:
+				best = detour
+				pair = [a, b]
+	if best < 1.25:
+		return "%sbetween %s and %s" % [beach, pair[0], pair[1]]
+	return "%sa short walk from %s, toward %s" % [beach, nearest[0], nearest[1]]
 
 
 ## Checks a request and returns what changed. A seed always comes along on somebody's boots.
@@ -209,7 +290,7 @@ static func look(request: String, place: Place, day: int, market: Market, feet: 
 	market.seeds[gift.id] = market.seeds.get(gift.id, 0) + 1
 	return {
 		"market": market.to_dictionary(), "find": "local", "local_find": id,
-		"discovery": "%s! %s\n%s %s." % [FINDS[id]["name"], FINDS[id]["fact"],
+		"discovery": "%s! %s\n%s %s." % [FINDS[id]["name"], MORE[id] if market.finds[id] % 2 == 0 else FINDS[id]["fact"],
 			"New in your journal. You also found" if is_new else "You also found", gift.starts_text(1).to_lower()],
 	}
 

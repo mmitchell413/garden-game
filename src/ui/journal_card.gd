@@ -282,7 +282,8 @@ func _show_fish(move_focus: bool) -> void:
 		var cm: int = records.get(FISH.IDS[i], 0)
 		var status := "%d cm" % cm if cm else FISH.whereabouts(i, Session.garden.market.gardens)
 		var tile := CozyTheme.button("%s\n%s" % [FISH.NAMES[i], status], _select_fish.bind(i))
-		tile.custom_minimum_size = Vector2(270, 118)
+		tile.custom_minimum_size = Vector2(266, 118)
+		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 18)
 		if cm:
@@ -389,9 +390,16 @@ func _show_saved(move_focus: bool) -> void:
 
 
 func _wildlife_group(group: int) -> void:
-	_habitat = ["bee_hotel", Market.WINGS.IDS[0], "bird_0", "find_" + Market.LOCAL.FINDS.keys()[0]][group]
+	_habitat = ["bee_hotel", Market.WINGS.IDS[0], "bird_0", "find_" + _first_find()][group]
 	_scroll.scroll_vertical = 0
 	_refresh_list(true)
+
+
+## The finds open on today's, or on the first one of this garden.
+func _first_find() -> String:
+	var finds := Market.LOCAL
+	var today := finds.on(Place.here.id, Session.clock.day, Session.garden.market.nights)
+	return today if today != "" else finds.FINDS.keys()[0]
 
 
 func _show_visitors(move_focus: bool) -> void:
@@ -451,6 +459,7 @@ func _show_collection(move_focus: bool, birds: bool) -> void:
 			label = Market.WINGS.next_visit(i, Session.clock.day, Session.clock.hour, birds, market.gardens)
 		var tile := CozyTheme.button("%s\n%s" % [names[i], label], _show_visitor.bind(id))
 		tile.custom_minimum_size = Vector2(266, 65)
+		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
 		if birds:
@@ -472,17 +481,17 @@ func _show_finds(move_focus: bool) -> void:
 		var find: Dictionary = Market.LOCAL.FINDS[id]
 		var seen := market.finds.has(id)
 		var place := Place.find(find["place"])
-		var tile := CozyTheme.button("%s\n%s" % [find["name"] if seen else "Not found yet", place.title], _show_visitor.bind("find_" + id))
+		var tile := CozyTheme.button("%s\n%s  ·  %s" % [find["name"] if seen else "Not found yet", place.title, GardenCalendar.span(find["seasons"])], _show_visitor.bind("find_" + id))
 		tile.custom_minimum_size = Vector2(266, 65)
+		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
 		tile.icon = ToolIcons.lens(seen)
-		if not seen:
-			CozyTheme.secondary(tile)
+		_mark(tile, seen)
 		tile.focus_entered.connect(_show_visitor.bind("find_" + id))
 		_grid.add_child(tile)
 		if move_focus and "find_" + id == _habitat:
 			tile.grab_focus()
-	_count.text = "%d/%d finds" % [market.finds.size(), Market.LOCAL.FINDS.size()]
 	_show_visitor(_habitat)
 
 
@@ -490,10 +499,9 @@ func _show_find(id: String) -> void:
 	var find: Dictionary = Market.LOCAL.FINDS[id]
 	var place := Place.find(find["place"])
 	var times: int = Session.garden.market.finds.get(id, 0)
-	var seasons := PackedStringArray(find["seasons"].map(func(season: int) -> String: return GardenCalendar.SEASON_NAMES[season]))
 	_name.text = find["name"] if times else "Not found yet"
-	_kind.text = "%s   ·   %s" % [place.title, " and ".join(seasons) if not seasons.is_empty() else "All year"]
-	_facts.text = find["fact"] if times else "%s.\n\nEach garden has one thing to find every morning. The Mole Road tells you what is new." % find["clue"]
+	_kind.text = "%s   ·   %s" % [place.title, GardenCalendar.span(find["seasons"])]
+	_facts.text = find["fact"] + ("\n\n" + Market.LOCAL.MORE[id] if times > 1 else "") if times else "%s.\n\nEvery garden beyond Cottage Hollow has one thing to find each morning. Once you have been there, the Mole Road shares its news." % find["clue"]
 	_record.text = "Still to discover" if not times else ("Found once" if times == 1 else "Found %d times" % times)
 	_model.mesh = null
 	_model.rotation.y = 0.0
@@ -501,8 +509,13 @@ func _show_find(id: String) -> void:
 	_model.add_child(_visitor_model)
 	if times:
 		_visitor_model.add_child(preload("res://src/world/find_model.gd").build(id))
-		_visitor_model.position.y = -0.32
-	_camera.position = Vector3(0, 0.75, 1.7)
+		_visitor_model.position.y = -0.3
+	else:
+		var lens := Sprite3D.new()
+		lens.texture = ToolIcons.lens(false)
+		lens.pixel_size = 0.011
+		_visitor_model.add_child(lens)
+	_camera.position = Vector3(0, 0.85, 1.95)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 

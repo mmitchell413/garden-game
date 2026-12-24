@@ -6,7 +6,7 @@ const MODELS := preload("res://src/world/find_model.gd")
 const FINDS := Market.LOCAL
 const MOTE := Color("fff2b8")
 ## Within this many steps the motes show, so that a find is not hard to spot.
-const NOTICE := 16.0
+const NOTICE := 24.0
 
 var _shown := ""
 var _motes: Array[MeshInstance3D] = []

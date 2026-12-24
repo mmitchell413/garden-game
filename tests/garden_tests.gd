@@ -1180,8 +1180,8 @@ func _test_field_guide() -> void:
 	_equal(Market.FISH.IDS.size(), 34, "full pond catalogue")
 	_equal(Market.WINGS.next_visit(0, 1, 20, true), "Today", "birds stay until nine")
 	_equal(Market.WINGS.next_visit(0, 1, 21, true), "Spring 4", "next bird visit after dusk")
-	_equal(Market.WINGS.next_visit(8, 60, 21, true), "Alpine Ledge", "birds that live elsewhere name their garden")
-	_equal(Market.WINGS.next_visit(26, 1, 6, true, {"alpine": true}), "Alpine Ledge", "an open garden is named first")
+	_equal(Market.WINGS.next_visit(8, 60, 21, true), "Autumn and Winter  ·  Alpine Ledge", "birds that live elsewhere name their garden")
+	_equal(Market.WINGS.next_visit(26, 1, 6, true, {"alpine": true}), "Spring to Autumn  ·  Alpine Ledge", "an open garden is named first")
 
 
 func _test_fishing() -> void:

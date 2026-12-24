@@ -355,7 +355,7 @@ func _wake_others() -> void:
 		# The first week in Cottage Hollow waits for you.
 		if id == Place.HOME and left["day"] < left["garden"].outing.START and left["garden"].first_days.enabled:
 			continue
-		AWAY.grow(left["garden"], left["weather"].on(left["day"]), left["weather"].on(left["day"] + 1))
+		AWAY.grow(left["garden"], left["weather"].on(left["day"]), left["weather"].on(left["day"] + 1), garden.market.left_on.get(id, -1) == garden.market.nights - 1)
 		left["day"] += 1
 		left["hour"] = DayClock.DAY_START_HOUR
 		if id == Place.HOME:
@@ -1004,6 +1004,7 @@ func _set_out() -> void:
 func _travel() -> void:
 	var to := Place.find(trip["to"])
 	var market := garden.market
+	market.left_on[Place.here.id] = market.nights
 	_others[Place.here.id] = {"garden": garden, "day": clock.day, "hour": clock.hour, "weather": weather}
 	var left: Dictionary = _others.get(to.id, {})
 	if left.is_empty():

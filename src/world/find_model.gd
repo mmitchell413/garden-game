@@ -239,6 +239,53 @@ static func build(id: String) -> Node3D:
 			_patch(root, Color("8c9a62"), 0.4)
 			_feather(root, Vector3(0.0, 0.2, 0.0), 0.8, Color("ffffff"), Vector3(38, 24, 0))
 			_feather(root, Vector3(0.2, 0.08, 0.16), 0.28, Color("f1f3f5"), Vector3(74, -60, 0))
+		"flicker_feather":
+			_patch(root, Color("a9a35c"), 0.4)
+			_feather(root, Vector3(0.0, 0.2, 0.0), 0.72, Color("5b4a44"), Vector3(38, -24, 0))
+			_limb(root, Vector3(0.17, -0.02, -0.26), Vector3(-0.15, 0.5, 0.27), 0.016, GOLD)
+		"sea_lily":
+			_rock(root, 0.3, Color("cdbf9f"))
+			for stem: Array in [[Vector3(-0.2, 0.2, 0.17), Vector3(0.18, 0.23, 0.16), 9], [Vector3(-0.1, 0.24, -0.02), Vector3(0.12, 0.24, 0.0), 6]]:
+				for i in stem[2]:
+					Paint.part(root, Paint.tube(0.07, 0.07, 0.042, 14), Color("8f7b62").lightened(0.12 * (i % 2)),
+						stem[0].lerp(stem[1], i / float(stem[2] - 1)), Vector3(0, -8, 88))
+			for at: Vector3 in [Vector3(0.42, 0.03, 0.26), Vector3(-0.36, 0.03, 0.34)]:
+				Paint.part(root, Paint.tube(0.08, 0.08, 0.05, 14), Color("9c876b"), at)
+		"antler":
+			_moss(root, 0.36)
+			var beam := [Vector3(-0.42, 0.14, 0.12), Vector3(-0.2, 0.24, -0.02), Vector3(0.06, 0.36, -0.06), Vector3(0.3, 0.54, 0.0), Vector3(0.42, 0.76, 0.1)]
+			for i in 4:
+				_limb(root, beam[i], beam[i + 1], 0.045 - 0.006 * i, Color("a07a55"))
+			Paint.part(root, Paint.ball(0.075), Color("8a6545"), beam[0], Vector3.ZERO, Vector3(0.7, 1.0, 1.0))
+			for i in 4:
+				_limb(root, beam[i], beam[i] + Vector3(-0.12, 0.3, 0.14), 0.03, Color("b8936a"))
+				_limb(root, beam[i] + Vector3(-0.12, 0.3, 0.14), beam[i] + Vector3(-0.09, 0.44, 0.17), 0.019, CREAM)
+		"yellow_brain":
+			_branch(root)
+			for i in 14:
+				var at := Vector3(0.03, 0.18, 0.03) + _ring(i, 14, 0.17 * sqrt(fposmod(i * 0.41, 1.0)))
+				Paint.part(root, Paint.ball(0.085), [Color("ffc02e"), Color("ffd257"), Color("f5a81f")][i % 3], at + Vector3.UP * 0.03 * (i % 3), Vector3(0, i * 47, 20), Vector3(1.2, 0.75, 0.5))
+		"crystal":
+			_rock(root, 0.22, STONE.darkened(0.08))
+			for spike: Array in [[Vector3(0.0, 0.2, 0.0), 0.62, Vector3(4, 0, -6)], [Vector3(-0.15, 0.17, 0.06), 0.42, Vector3(10, 20, 24)],
+					[Vector3(0.17, 0.16, 0.05), 0.46, Vector3(12, 10, -26)], [Vector3(0.04, 0.16, 0.18), 0.3, Vector3(34, 0, -8)]]:
+				var point := Node3D.new()
+				root.add_child(point)
+				point.position = spike[0]
+				point.rotation_degrees = spike[2]
+				var tall: float = spike[1]
+				Paint.part(point, Paint.tube(0.075, 0.075, tall * 0.75, 6), Color("d9eef5"), Vector3.UP * tall * 0.37)
+				Paint.part(point, Paint.tube(0.075, 0.0, tall * 0.25, 6), Color("f4fcff"), Vector3.UP * tall * 0.87)
+		"ammonite":
+			Paint.part(root, Paint.rounded(Vector3(0.95, 0.8, 0.4), 0.5), Color("a7a39c"), Vector3(0.0, 0.3, 0.0), Vector3(-28, 0, 0))
+			var shell := Node3D.new()
+			root.add_child(shell)
+			shell.position = Vector3(0.0, 0.36, 0.19)
+			shell.rotation_degrees.x = -28.0
+			for i in 34:
+				var turn := i * 0.42
+				var out := 0.03 + 0.0062 * i
+				Paint.part(shell, Paint.ball(0.022 + 0.0014 * i), Color("a87f56") if i % 2 else Color("bd9468"), Vector3(cos(turn), sin(turn), 0.0) * out)
 		"hare_tracks":
 			_patch(root, Color("eef4f8"), 0.6, Vector3(0.8, 1.0, 1.35))
 			for step in 2:

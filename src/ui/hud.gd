@@ -26,6 +26,7 @@ var _morning := Label.new()
 var _notes := Label.new()
 var _prompt := Label.new()
 var _toast := Label.new()
+var _toast_is_long := false
 var _hold_bar := ProgressBar.new()
 var _card := InfoCard.new()
 var _toolbar := Toolbar.new()
@@ -254,13 +255,16 @@ func begin(gnome: Gnome) -> void:
 ## Words float over the garden, or sit on paper for those who find that easier to read.
 func _match_words() -> void:
 	for words: Label in [_hints, _toast, _friends]:
-		if Settings.words_on_paper or words == _hints:
+		if Settings.words_on_paper or words == _hints or (words == _toast and _toast_is_long):
 			words.add_theme_stylebox_override("normal", CozyTheme.slip())
 			words.add_theme_color_override("font_color", CozyTheme.INK)
 			words.add_theme_constant_override("outline_size", 0)
 		else:
 			words.remove_theme_stylebox_override("normal")
 			CozyTheme.float_text(words, 26 if words == _toast else 18)
+	# A few sentences sit on paper below the gnome, clear of what they are about.
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _toast_is_long else TextServer.AUTOWRAP_OFF
+	_toast.custom_minimum_size.x = 720.0 if _toast_is_long else 0.0
 	_hints.reset_size()
 	_toolbar.offset_bottom = -24.0 if _hints.modulate.a == 0.0 else -58.0
 	_friends.visible = _friends.text != "" and not menu.visible
@@ -428,7 +432,7 @@ func _celebrate(patch: Dictionary) -> void:
 			_notes.text = _morning_report
 		if not patch.has("wind_song"):
 			Sounds.play("songbird" if patch.find == "lift" else "cue_discover", -5.0)
-		_show_toast(patch.discovery)
+		_show_toast(patch.discovery, patch.has("local_find"))
 		if _stall.visible and _stall.neighbor.id == "bramble" and patch.find in ["pot", "share"]:
 			_stall.say(patch.discovery)
 	if patch.has("story"):
@@ -526,7 +530,7 @@ func _match_builder() -> void:
 	_prompt.offset_top = -120 if _builder.is_open else (132 if _hive or _story_spot != "" or _belt.indoors() else 26)
 	_hold_bar.offset_top = 118 if _hive else 14
 	_hold_bar.offset_bottom = _hold_bar.offset_top + 10
-	_toast.offset_top = -205 if _builder.is_open else -120
+	_toast.offset_top = -205 if _builder.is_open else (120 if _toast_is_long else -120)
 	_toast.reset_size()
 	_toast.visible = not reading
 
@@ -1028,7 +1032,10 @@ func _prompt_text() -> String:
 	return offer["text"]
 
 
-func _show_toast(text: String) -> void:
+func _show_toast(text: String, is_long := false) -> void:
+	if is_long != _toast_is_long:
+		_toast_is_long = is_long
+		_match_words()
 	_toast.text = Controls.fill(text)
 	if _toast_tween:
 		_toast_tween.kill()

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Which wild animals live in which garden. Every bird, insect and fish in the field guide has
-## at least one home, chosen from where it really lives. "seasons" lists when a bird is there,
+## at least one home, chosen to suit the kind of land it likes. "seasons" lists when a bird is there,
 ## counted from spring, for the ones that move with the year.
 const GUIDE := preload("res://src/garden/field_guide.gd")
 const ALL_YEAR := [0, 1, 2, 3]
@@ -15,7 +15,7 @@ const BIRDS := {
 	},
 	"prairie": {
 		"Horned lark": ALL_YEAR, "European starling": ALL_YEAR, "American goldfinch": ALL_YEAR, "House finch": ALL_YEAR,
-		"Orchard oriole": WARM, "Indigo bunting": WARM, "Eurasian hoopoe": WARM, "European bee-eater": WARM, "Snow bunting": [3],
+		"Orchard oriole": WARM, "Indigo bunting": WARM, "Snow bunting": [3],
 	},
 	"mossy": {
 		"Eurasian jay": ALL_YEAR, "Red-breasted nuthatch": ALL_YEAR, "Black-capped chickadee": ALL_YEAR, "Great tit": ALL_YEAR,
@@ -23,7 +23,7 @@ const BIRDS := {
 	},
 	"seaside": {
 		"Common kingfisher": ALL_YEAR, "White wagtail": ALL_YEAR, "European starling": ALL_YEAR, "European greenfinch": ALL_YEAR,
-		"Eurasian hoopoe": [0], "Willow warbler": [0, 2], "Horned lark": COLD, "Snow bunting": [3],
+		"Eurasian hoopoe": WARM, "European bee-eater": WARM, "Willow warbler": [0, 2], "Horned lark": COLD, "Snow bunting": [3],
 	},
 	"alpine": {
 		"White-throated dipper": ALL_YEAR, "Steller's jay": ALL_YEAR, "Red-breasted nuthatch": ALL_YEAR, "White wagtail": [0, 1, 2],
@@ -101,13 +101,22 @@ static func homes_of(title: String) -> String:
 	return "%s and %s" % [", ".join(found.slice(0, -1)), found[-1]]
 
 
-## One of those gardens for a short label, first choosing one the group has opened.
-static func home_of(title: String, opened: Dictionary) -> String:
-	var first := ""
+## One of those gardens for a short label, first choosing one the group has opened where the
+## animal is about now. For a bird that moves with the year it also says when to go.
+static func home_of(title: String, opened: Dictionary, season := -1) -> String:
+	var best: Place = null
+	var most := -1
 	for place in Place.all():
-		if BIRDS[place.id].has(title) or title in BUGS[place.id] or title in FISH[place.id]:
-			if opened.has(place.id):
-				return place.title
-			if first == "":
-				first = place.title
-	return first
+		if not (BIRDS[place.id].has(title) or title in BUGS[place.id] or title in FISH[place.id]):
+			continue
+		var is_about: bool = not BIRDS[place.id].has(title) or season in BIRDS[place.id][title]
+		var worth := (2 if opened.has(place.id) else 0) + (1 if is_about else 0)
+		if worth > most:
+			most = worth
+			best = place
+	if best == null:
+		return ""
+	var seasons: Array = BIRDS[best.id].get(title, ALL_YEAR)
+	if seasons.size() == ALL_YEAR.size():
+		return best.title
+	return "%s  ·  %s" % [GardenCalendar.span(seasons), best.title]

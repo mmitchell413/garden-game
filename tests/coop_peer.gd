@@ -429,7 +429,8 @@ func _find_together(own: Gnome) -> void:
 	var seeds: int = market.seeds.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0)
 	if _slot in [1, 2]:
 		own.stand_at(Place.here.map().on_ground(finds.spot(Place.here, id, market.nights)) + Vector3(_slot - 1.5, 0.1, 0))
-		await _seconds(0.8)
+		# Slower computers look at the clue first.
+		await _seconds(2.5)
 		Session.discover(token, Vector2.ZERO)
 	_check(await _wait_for(func() -> bool: return Session.is_outing_done(), 5.0), "a find is shared")
 	market = Session.garden.market

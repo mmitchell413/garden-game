@@ -160,7 +160,11 @@ func _test_away_growth() -> void:
 	var before := ripe.plants[id].duplicate()
 	for day in range(40, 100):
 		AWAY.grow(ripe, weather.on(day), weather.on(day + 1))
+	_equal(ripe.plants[id]["waited"], 60, "the nights a ripe plant waits are counted")
+	before["waited"] = 60
 	_equal(ripe.plants[id], before, "ripe tomatoes wait to be picked")
+	_test_visits(weather)
+	_test_new_year(weather)
 	# Every plant in the game can spend a year alone.
 	for species in Species.all():
 		var alone := Garden.new()
@@ -170,6 +174,38 @@ func _test_away_growth() -> void:
 			AWAY.grow(alone, weather.on(day), weather.on(day + 1))
 		_check(alone.plants.values().all(func(plant: Dictionary) -> bool: return not plant["ended"]), "%s survives a year alone" % species.id)
 		_check(Garden.from_dictionary(alone.to_dictionary()) != null, "%s can be saved after it" % species.id)
+
+
+## Looking after a garden earlier in the day is worth it.
+func _test_visits(weather: Weather) -> void:
+	var grown := {}
+	for care: String in ["left", "visited", "watered"]:
+		var garden := _planted(10.0)
+		var id: int = garden.plants.keys()[0]
+		for square in garden.soil:
+			garden.soil[square]["moisture"] = 0.75 if care == "watered" else 0.0
+			garden.soil[square]["nutrients"] = 1.0
+		garden.plants[id].merge({"bruised": 3, "bent": 3, "frosted": 3}, true)
+		for day in range(40, 44):
+			AWAY.grow(garden, weather.on(day), weather.on(day + 1), care != "left")
+		grown[care] = garden.plants[id]["growth"]
+		_check(garden.plants[id]["bruised"] + garden.plants[id]["bent"] + garden.plants[id]["frosted"] == 0, "marks grow out while everyone is away")
+	_equal(grown["visited"], grown["left"], "a visit without care does no harm")
+	_check(grown["watered"] > grown["left"], "care on a visit makes plants grow better")
+
+
+## A crop that waited over New Year still belongs to the old one, so the next is not lost.
+func _test_new_year(weather: Weather) -> void:
+	for title: String in ["strawberry", "lavender", "peony"]:
+		var species := Species.find(title)
+		var garden := Garden.new()
+		garden.market.coins = 1 << 20
+		garden.welcome(species)
+		var id: int = garden.plants.keys()[0]
+		garden.plants[id].merge({"growth": float(species.days), "waited": 60}, true)
+		Garden.finish_year(species, garden.plants[id], YEAR + 5)
+		_equal(garden.plants[id]["cropped"], 1, "%s ripened in the first year" % title)
+		_equal(garden.plants[id]["waited"], 0, "%s starts afresh" % title)
 
 
 func _go(to: String) -> void:

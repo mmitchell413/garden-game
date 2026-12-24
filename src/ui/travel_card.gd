@@ -70,7 +70,7 @@ func _ready() -> void:
 
 
 func open() -> void:
-	_speech.text = "The moles dug these tunnels long ago. When you sleep, every garden wakes to a new morning. Plants grow gently while you are away, and ripe ones wait for you."
+	_speech.text = "The moles dug these tunnels long ago. When you sleep, every garden wakes to a new morning. Ripe plants wait for you, and gardens you looked after that day grow best."
 	_asked = ""
 	visible = true
 	CozyTheme.reveal(self)
@@ -165,7 +165,16 @@ static func make_row(place: Place, market: Market, button: Button = null) -> Con
 
 ## What this morning has brought to a garden the group knows.
 static func find_text(place: Place) -> String:
-	return Session.outing_clue() if place.id == Place.here.id else str(Session.visits.get(place.id, {}).get("find", ""))
+	var is_here := place.id == Place.here.id
+	if not is_here and not Session.visits.has(place.id):
+		return ""
+	var news: String = Session.outing_clue() if is_here else str(Session.visits[place.id].get("find", ""))
+	var day: int = Session.clock.day if is_here else Session.visits[place.id]["day"]
+	if news != "" and not news.begins_with("Found today"):
+		news = "This morning: " + news
+	if GardenCalendar.festival_open(day):
+		news = ("%s The %s is on." % [news, GardenCalendar.FESTIVALS[GardenCalendar.season_of(day)]]).strip_edges()
+	return news
 
 
 ## The date there and what is waiting, or how far off it still is.

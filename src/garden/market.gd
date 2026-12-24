@@ -115,6 +115,8 @@ const LOCAL := preload("res://src/garden/local_finds.gd")
 var finds: Dictionary[String, int] = {}
 ## Place id -> the night count when something was last found there.
 var finds_seen: Dictionary[String, int] = {}
+## Garden -> the night count when somebody last left it.
+var left_on: Dictionary[String, int] = {}
 ## A single bluebird travels with the whole garden party.
 var clover_days := 0
 var tended_today := false
@@ -541,7 +543,7 @@ func to_dictionary() -> Dictionary:
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
 		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
 		"stories": stories.duplicate(), "duet_night": duet_night,
-		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "picnic": picnic.duplicate(),
+		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today,
 	}
 
@@ -608,6 +610,8 @@ static func from_dictionary(raw: Dictionary) -> Market:
 		market.finds.assign(_known(raw["finds"], TYPE_INT, func(id: String) -> bool: return LOCAL.FINDS.has(id) and raw["finds"][id] is int and raw["finds"][id] > 0))
 	if raw.get("finds_seen") is Dictionary:
 		market.finds_seen.assign(_known(raw["finds_seen"], TYPE_INT, func(id: String) -> bool: return Place.find(id) != null))
+	if raw.get("left_on") is Dictionary:
+		market.left_on.assign(_known(raw["left_on"], TYPE_INT, func(id: String) -> bool: return Place.find(id) != null))
 	if raw.get("stories") is Dictionary:
 		for neighbor in Neighbor.all():
 			var stage: Variant = raw.stories.get(neighbor.id)
