@@ -763,7 +763,7 @@ func rebuilt_bed(kind: PieceKind, from: Vector2i, to: Vector2i) -> int:
 func why_not_build(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -> String:
 	if not market.has_plan(kind.id):
 		if kind.id == "sanctuary":
-			return "Meet a butterfly at the path flowers first"
+			return "Catch a bug at the path flowers first"
 		if kind.id == "moon_lamp":
 			return "Find fireflies on all three paths after 8 pm"
 		return "Earn this at the seasonal festival"
@@ -1200,6 +1200,18 @@ func bottle_honey(id: int, feet: Vector2) -> Dictionary:
 	hive.erase("comb")
 	market.jars[flavor] = market.jars.get(flavor, 0) + 1
 	return {"market": market.to_dictionary(), "pieces": {id: hive.duplicate()}, "bottled": flavor}
+
+
+func observe_bird(feet: Vector2, path: int, map: MapData, hour: float) -> Dictionary:
+	if not Market.WINGS.perching(hour) or path < 0 or path >= map.nectar.size():
+		return {}
+	if feet.distance_to(map.nectar[path]) > Market.WINGS.REACH:
+		return {}
+	var index := Market.WINGS.bird(path, current_day)
+	if market.birds & (1 << index):
+		return {}
+	market.birds |= 1 << index
+	return {"market": market.to_dictionary(), "bird_seen": index}
 
 
 func net_butterfly(feet: Vector2, path: int, map: MapData, hour: float) -> Dictionary:

@@ -34,6 +34,7 @@ const TURN_SPEED := 0.5
 var _page := 0
 var _fish := 0
 var _award := "first"
+var _groups := HBoxContainer.new()
 var _habitat := "bee_hotel"
 var _visitor_model: Node3D
 var _species: Species
@@ -104,6 +105,11 @@ func _ready() -> void:
 		if _grid.get_child_count():
 			_grid.get_child(0).grab_focus())
 	catalogue.add_child(_search)
+	for group in ["Visitors", "Bugs", "Birds"]:
+		var tab := CozyTheme.tab(group, _wildlife_group.bind(_groups.get_child_count()))
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_groups.add_child(tab)
+	catalogue.add_child(_groups)
 	catalogue.add_child(_scroll)
 	catalogue.add_child(_rack_hint)
 
@@ -176,7 +182,7 @@ func _turn_to(page: int) -> void:
 func _refresh_list(move_focus: bool) -> void:
 	_grid.add_theme_constant_override("v_separation", 8)
 	var page := _page
-	_scroll.custom_minimum_size.y = LIST_HEIGHT if page == WILDLIFE else LIST_HEIGHT - 60.0
+	_scroll.custom_minimum_size.y = LIST_HEIGHT - 60.0
 	var query := _search.text.strip_edges()
 	var market := Session.garden.market
 	_count.text = "%d of %d kinds grown" % [market.kinds_grown(), Species.all().size()]
@@ -186,6 +192,7 @@ func _refresh_list(move_focus: bool) -> void:
 		_grid.remove_child(old)
 		old.queue_free()
 	_search.visible = page < WILDLIFE
+	_groups.visible = page == WILDLIFE
 	_rack_hint.visible = page == AWARDS
 	_model.material_override = null
 	if _visitor_model:
@@ -258,7 +265,7 @@ func _show_fish(move_focus: bool) -> void:
 	_scroll.custom_minimum_size.x = 570
 	for i in FISH.IDS.size():
 		var cm: int = records.get(FISH.IDS[i], 0)
-		var season := "Year round" if i < 2 else GardenCalendar.SEASON_NAMES[i - 2]
+		var season := "Year round" if i < 2 else GardenCalendar.SEASON_NAMES[FISH.season(i)]
 		var status := "%d cm" % cm if cm else "Not caught"
 		var tile := CozyTheme.button("%s\n%s  ·  %s" % [FISH.NAMES[i], season, status], _select_fish.bind(i))
 		tile.custom_minimum_size = Vector2(270, 118)
@@ -278,14 +285,14 @@ func _select_fish(index: int) -> void:
 	_fish = index
 	var cm: int = Session.garden.market.fish_records.get(FISH.IDS[index], 0)
 	_name.text = FISH.NAMES[index]
-	_kind.text = "In the pond today" if FISH.available(index, Session.clock.day) else "Returns in " + GardenCalendar.SEASON_NAMES[index - 2]
-	_facts.text = Controls.fill("Follow the path to the big pond. Face the water beside the bamboo rod and press {interact} to cast. When the cork dips, press {interact} again to reel in.\n\nFriends can reel in each other's casts.")
+	_kind.text = "In the pond today" if FISH.available(index, Session.clock.day) else "Returns in " + GardenCalendar.SEASON_NAMES[FISH.season(index)]
+	_facts.text = FISH.GUIDE.FISH_SCIENTIFIC[index] + "\n\n" + Controls.fill("Follow the path to the big pond. Face the water beside the bamboo rod and press {interact} to cast. When the cork dips, press {interact} again to reel in. Friends can finish your cast.")
 	_record.text = "Garden record   ·   %d cm" % cm if cm else "Waiting for a first catch"
 	_model.mesh = GardenKit.mesh(FISH.MODELS[index])
 	_model.material_override = GardenKit.painted(GardenKit.Finish.WILDLIFE, Color.WHITE)
 	_model.rotation.y = -0.23
-	_camera.position = Vector3(0.045, 0.1, 1.06)
-	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
+	_camera.position = Vector3(0.045, 0.14, 1.18)
+	_camera.rotation.x = -atan2(_camera.position.y - 0.08, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
@@ -374,6 +381,12 @@ func _show_saved(move_focus: bool) -> void:
 	_show_details()
 
 
+func _wildlife_group(group: int) -> void:
+	_habitat = ["bee_hotel", Market.WINGS.IDS[0], "bird_0"][group]
+	_scroll.scroll_vertical = 0
+	_refresh_list(true)
+
+
 func _show_visitors(move_focus: bool) -> void:
 	var visits := Session.garden.market.visits
 	_empty.hide()
@@ -385,6 +398,13 @@ func _show_visitors(move_focus: bool) -> void:
 	_grid.columns = 2
 	_grid.add_theme_constant_override("v_separation", 4)
 	_scroll.custom_minimum_size.x = 558
+	var group := 2 if _habitat.begins_with("bird_") else (1 if _habitat in Market.WINGS.IDS else 0)
+	for i in _groups.get_child_count():
+		_groups.get_child(i).button_pressed = i == group
+	if group != 0:
+		_show_collection(move_focus, group == 2)
+		return
+	_count.text = "%d/%d visitors" % [visits.size(), Market.VISITOR_GIFTS.size()]
 	var companion := CozyTheme.button("Clover\nGarden companion", _show_visitor.bind("clover"))
 	companion.custom_minimum_size = Vector2(266, 65)
 	companion.add_theme_font_size_override("font_size", 17)
@@ -404,24 +424,36 @@ func _show_visitors(move_focus: bool) -> void:
 		_grid.add_child(tile)
 		if move_focus and habitat == _habitat:
 			tile.grab_focus()
-	var mask := Session.garden.market.butterflies
+	_show_visitor(_habitat)
+
+
+func _show_collection(move_focus: bool, birds: bool) -> void:
+	var market := Session.garden.market
+	var mask := market.birds if birds else market.butterflies
+	var names := Market.WINGS.GUIDE.BIRD_NAMES if birds else Market.WINGS.NAMES
 	var found := 0
-	for i in Market.WINGS.IDS.size():
-		var id: String = Market.WINGS.IDS[i]
+	for i in names.size():
+		var id: String = "bird_%d" % i if birds else Market.WINGS.IDS[i]
 		var seen := (mask & (1 << i)) != 0
-		var label := "Released" if seen else "Where to look"
-		var tile := CozyTheme.button("%s\n%s" % [Market.WINGS.NAMES[i], label], _show_visitor.bind(id))
-		tile.custom_minimum_size = Vector2(378, 76)
-		tile.icon = ToolIcons.butterfly(Market.WINGS.COLORS[i], 42)
+		var label := "Spotted" if birds else "Released"
 		if seen:
 			found += 1
 		else:
+			label = Market.WINGS.next_visit(i, Session.clock.day, Session.clock.hour, birds)
+		var tile := CozyTheme.button("%s\n%s" % [names[i], label], _show_visitor.bind(id))
+		tile.custom_minimum_size = Vector2(266, 65)
+		tile.add_theme_font_size_override("font_size", 17)
+		if birds:
+			tile.icon = ToolIcons.songbird(Market.WINGS.GUIDE.BIRD_COLORS[i])
+		else:
+			tile.icon = ToolIcons.insect(i)
+		if not seen:
 			CozyTheme.secondary(tile)
 		tile.focus_entered.connect(_show_visitor.bind(id))
 		_grid.add_child(tile)
 		if move_focus and id == _habitat:
 			tile.grab_focus()
-	_count.text = "%d/%d visitors\n%d/6 butterflies" % [visits.size(), Market.VISITOR_GIFTS.size(), found]
+	_count.text = "%d/%d %s" % [found, names.size(), "birds" if birds else "bugs"]
 	_show_visitor(_habitat)
 
 
@@ -446,16 +478,33 @@ func _show_clover() -> void:
 
 
 func _show_butterfly(index: int) -> void:
-	var season := "All year" if index < 2 else GardenCalendar.SEASON_NAMES[index - 2]
-	var trail := ["pond", "market", "cottage"][mini(index, 2)] as String
+	var visit := Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, false)
+	var trail: String = Market.TRAILS[Market.WINGS.trail(index)]
 	_name.text = Market.WINGS.NAMES[index]
-	_kind.text = "%s   ·   7 am to 6 pm" % season
-	_facts.text = Controls.fill("Look for wildflowers on the %s path. Face the butterfly and press {interact} to sweep your net.\n\nFirst catch unlocks a free sanctuary in Build under Wildlife." % trail)
+	_kind.text = "%s   ·   7 am to 6 pm" % visit
+	_facts.text = Market.WINGS.GUIDE.BUG_SCIENTIFIC[index] + "\n\n" + Controls.fill("Look for wildflowers on the %s path. Face the insect and press {interact} to sweep your net. First catch unlocks a free sanctuary in Build under Wildlife." % trail)
 	_record.text = "Caught and released" if Session.garden.market.butterflies & (1 << index) else "Still to discover"
 	_model.mesh = null
-	_model.rotation.y = PI
+	_model.rotation.y = 1.32 if Market.WINGS.is_bee(index) else PI
 	_visitor_model = preload("res://src/world/butterfly_flight.gd").butterfly(_model, index)
-	_camera.position = Vector3(0, 0.45, 0.25)
+	_camera.position = Vector3(0, 0.21, 0.31) if Market.WINGS.is_bee(index) else Vector3(0, 0.62, 0.40)
+	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
+func _show_bird(index: int) -> void:
+	_name.text = Market.WINGS.GUIDE.BIRD_NAMES[index]
+	_kind.text = "%s   ·   6–7 am or 6–9 pm" % Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, true)
+	_facts.text = Market.WINGS.GUIDE.BIRD_SCIENTIFIC[index] + "\n\n" + Controls.fill("Look for the perch among the %s path flowers. Face the bird and press {interact} to record a sighting. A different bird visits each day." % Market.TRAILS[index % 3])
+	_record.text = "Spotted" if Session.garden.market.birds & (1 << index) else "Still to discover"
+	_model.mesh = null
+	_model.rotation.y = 2.48
+	var bird := Robin.new()
+	bird.species = index
+	_model.add_child(bird)
+	_visitor_model = bird
+	bird.position.y = -0.32
+	_camera.position = Vector3(0, 0.36, 1.26)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
@@ -466,6 +515,9 @@ func _show_visitor(habitat: String) -> void:
 	if _visitor_model:
 		_visitor_model.queue_free()
 	_habitat = habitat
+	if habitat.begins_with("bird_"):
+		_show_bird(habitat.trim_prefix("bird_").to_int())
+		return
 	var index := Market.WINGS.IDS.find(habitat)
 	if index >= 0:
 		_show_butterfly(index)

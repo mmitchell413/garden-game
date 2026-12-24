@@ -39,7 +39,53 @@ def plume(m, start, end, width, color, normal=Y, thickness=.21, distant=False):
     m.sweep(rows, color, 5 if distant else 10, ref=normal, deform=fold, soften=not distant)
 
 
-def robin():
+def robin(name="robin", back="896348", throat=None, tips="69463b", bill_color="59352b", face="", form=""):
+    bib_color = paint(throat) if throat else (.86,.48,.23)
+    cheek_color = paint(throat,1.13) if throat else (1,.57,.24)
+    dark = "302a34"
+    def head_color(y,z):
+        if face == "mask" and z < -.065 and -.09 < y < .066:
+            return dark
+        if face in ("stripe","wax","eater","jay") and abs(y-.032+.07*z)<.027:
+            return dark
+        if face=="stripe":
+            if .047<y<.086:
+                return "fffbea"
+            if y>.016:
+                return dark
+            return CREAM if y>-.048 else throat
+        if face in ("tit","jay"):
+            if face == "jay" and y>.05:
+                return back
+            return dark if y>.02 or (y<-.04 and z<-.07) else "fff6de"
+        if face in ("hood","star"):
+            return dark if face=="hood" else "463852"
+        if face == "snow":
+            return "fffdf1"
+        if face == "dip":
+            return "594039" if y>-.048 else CREAM
+        if face == "brow" and abs(y-.064+.1*z)<.018:
+            return CREAM
+        if face == "king":
+            return back if y>.031 else (CREAM if z>0 or y<-.06 else throat)
+        if face == "eater":
+            return "f8cd34" if y<0 else back
+        if face == "redstart":
+            return dark if y<.05 else (CREAM if z<-.058 else back)
+        if face == "budgie":
+            return "495285" if -.062<y<-.022 and z<-.05 else "ffdf47"
+        if face == "lark":
+            return dark if abs(y-.025)<.018 or y<-.08 else throat
+        if face == "moustache" and z<-.09 and y<0:
+            return dark
+        if face == "red" and (y>.06 or z<-.07):
+            return throat
+        if face == "cap" and y>.045 and z<.02:
+            return dark
+        if face == "wax":
+            return back
+        return None
+
     m = Model()
     # A continuous bib blends out to a cream belly and olive mantle.
     def bib(p, a, i, tint):
@@ -47,39 +93,74 @@ def robin():
         z += (.285-y)*.38
         front = max(0, min(1, (.076-z-abs(x)*.42+.007*cos(a*9+y*19))*10))
         warmth = max(0, min(1, (y-.178+.009*sin(x*142))*12))
-        chest = add(mul((1, .88, .68), 1-warmth), mul((.86, .48, .23), warmth))
+        chest = add(mul((1, .88, .68), 1-warmth), mul(bib_color, warmth))
+        if face=="stripe":
+            chest = bib_color
+            front = min(1,front*1.65)
+        if face=="tit" and abs(x)<.031 and back=="838a42":
+            chest = paint(dark)
+        if face=="hood" and y>.326:
+            chest = paint(dark)
+        if face=="jay" and .315<y<.357:
+            chest = paint(dark)
+        if face=="star" and (i+round(a*6))%5==0:
+            tint = chest = paint(CREAM)
+        if form and throat in ("ed4539","f84a32","4c93df","356bc3","ff9426","84c74e","436963"):
+            chest = bib_color
         return (x, y, z), add(mul(tint, 1-front), mul(chest, front*(.81+.19*sin(i*.24))))
     m.profile((0, .28, 0), [(.198*sin(t), .176*cos(t), .89+.13*sin(t))
-              for t in ((i/18-.5)*3.07 for i in range(19))], "896348", 36, deform=bib)
+              for t in ((i/18-.5)*3.07 for i in range(19))], back, 36, deform=bib)
     for j in range(-2, 3):
-        plume(m, (0, .236, .115), (j*.039, .33-.007*abs(j), .469-.021*abs(j)), .038, "69463b")
+        length = {"wren":.355,"short":.29,"spear":.31,"long":.666,"hook":.59,"crest":.535}.get(form,.469)
+        end = (j*.039,.33+.146*(form=="wren")-.007*abs(j),length-.021*abs(j))
+        plume(m,(0,.236,.115),end,.038,tips)
+        if face == "wax":
+            plume(m,add(end,(0,.008,-.063)),add(end,(0,.005,.014)),.022,"ffdb39")
     for side in (-1, 1):
         x = side*.067
         m.cord([(x,.149,.03), (x,.075,.048), (x,.017,-.004)], .009, "654336")
         for dx, z in ((-.031,-.067), (.031,-.067), (0,.047)):
             m.cord([(x,.017,-.004), (x+dx,.009,z)], .007, "734c3b", ref=Y)
-    save(m, "robin")
+    save(m, name)
     m = Model()
     # A single continuous crown and cheek, with the bib fading into the mantle.
     def cheek(p,a,i,tint):
         x,y,z = p
         blush = max(0,min(1,(-z*.79-y*.82+.014)*9))
+        pigment = head_color(y,z)
+        if pigment:
+            tint, blush = paint(pigment,.93+.07*cos(a)), 0
         shade = .88+.12*cos(a)
         ruff = max(0,-y/.139)**2
-        return (x*(1+.23*ruff),y-.018*ruff,z*1.06-.009+.057*ruff),add(mul(tint,1-blush),mul((1,.57,.24),shade*blush))
+        return (x*(1+.23*ruff),y-.018*ruff,z*1.06-.009+.057*ruff),add(mul(tint,1-blush),mul(cheek_color,shade*blush))
     m.profile(O,[(.139*sin(t),.146*cos(t),.91+.15*sin(t))
-                 for t in ((j/16-.5)*3.08 for j in range(17))],"896442",40,deform=cheek)
+                 for t in ((j/16-.5)*3.08 for j in range(17))],back if form else "896442",40,deform=cheek)
     m.mark("robin_head")
+    if form == "crest":
+        for j in (-1,0,1):
+            plume(m,(j*.024,.105,0),(j*.053,.22-.037*abs(j),.114),.033,
+                  dark if face=="hood" else back, Z, .52)
+    if form=="horns":
+        for sign in (-1,1):
+            plume(m,(sign*.076,.082,0),(sign*.131,.155,.02),.019,dark,Z,.4)
+    if form=="fan":
+        for j in range(6):
+            tip = (0,.234-.022*j,.028+.035*j)
+            plume(m,(0,.09,0),tip,.024,back,X,.5)
+            plume(m,tip,add(tip,(0,.022,.02)),.018,dark,X,.5)
     def bill(p,a,i,tint):
         x,y,z = p
-        return (x,y*.69-.008*((z+.144)/.093)**2,z),mul(tint,1.18 if y>.003 else .81)
+        thick = 1.34 if form in ("finch","hook") or face=="mask" else 1
+        bend = .046 if form=="hook" else (.028 if form=="fan" else .008)
+        length = 1.9 if form in ("spear","fan") else (.85 if form=="finch" else 1)
+        return (x*thick,y*.69*thick-bend*((z+.144)/.093)**2,(z+.144)*length-.144),mul(tint,1.18 if y>.003 else .81)
     m.profile((0,.002,-.144), [(0,.038,.86),(.032,.031,1.1),(.079,.01,.91),(.093,.003,.78)],
-              "59352b",16,axis=(0,0,-1),deform=bill,soften=True)
-    save(m, "robin_head")
+              bill_color,16,axis=(0,0,-1),deform=bill,soften=True)
+    save(m, name+"_head")
     m = Model()
     for i in range(6):
         plume(m, (0,0,-.068), (.014,-.143+i*.028,.143+i*.024), .039,
-              ("68403b","855345","9b6949")[i%3], X, .39)
+              (tips,back,tips)[i%3] if form else ("68403b","855345","9b6949")[i%3], X, .39)
     # A single tapered mantle, with scalloped coverts painted across the fold.
     def mantle(p,a,i,tint):
         x,y,z = p
@@ -87,12 +168,20 @@ def robin():
         row = y-.31*z+.009*cos(119*z+4*y)
         light = max(0,1-abs(row+.037)/.029)
         bar = .5+.5*cos(130*row+.7*sin(117*z))
+        if face in ("jay","moustache","budgie") and z>.02:
+            tint = paint(dark if i%2 else ("679fdc" if face!="budgie" else "dfe853"))
+        if form=="fan" or face=="snow":
+            tint = paint(dark if i%2 else CREAM)
+        if face in ("cap","hood","jay","tit") and abs(row+.024)<.015:
+            tint = paint(CREAM)
+        if face=="wax" and z>.112 and y<0:
+            tint = paint("de352b")
         bevel = bar*max(0,1-abs(row+.024)/.069)
         return (x*(.42+.042*bevel)+.009,y*taper-.01+.21*z,z),mul(tint,.89+.23*light+.11*bevel+.09*cos(a))
     m.profile(O,[(-.119,.007,.87),(-.093,.056,.95),(-.043,.086,1),(-.009,.091,1),(.024,.091,1.04),(.055,.087,1.03),
                  (.086,.077,1),(.132,.056,.98),(.182,.024,.93),(.21,.005,.9)],
-              "8b6143",28,axis=Z,deform=mantle,soften=True)
-    save(m, "robin_wing")
+              (tips if face=="cap" or throat=="f84a32" else back) if form else "8b6143",28,axis=Z,deform=mantle,soften=True)
+    save(m, name+"_wing")
 
 
 def butterfly_wing(m, base, accent, span, pattern):
@@ -117,6 +206,12 @@ def butterfly_wing(m, base, accent, span, pattern):
                 y += (.0029 if fore else .0024)*cos(angle)*width**.5
                 blush = (1-t)**2 if pattern != 3 else 1-t
                 color = add(mul(paint(accent),blush),mul(paint(base),1-blush))
+                if pattern==3:
+                    color = paint(base if fore and t>.55 else accent)
+                if pattern==5 and not fore and t<.72:
+                    color = paint("664339")
+                if pattern==6 and fore and t>.85:
+                    color = paint("514c4c")
                 idx = m.point((x,y,z),mul(color,1 if fore else .91))
                 # Pack span inside region 10. Sign distinguishes the two lobes.
                 m.regions[idx] = (MARKINGS["wing_dots"]+.8*(t-.5),

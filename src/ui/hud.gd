@@ -464,6 +464,9 @@ func _celebrate(patch: Dictionary) -> void:
 		var honey: Dictionary = Market.HONEY[patch.bottled]
 		_show_toast("%s bottled! Bramble pays %d coins a jar." % [honey.name, honey.price])
 		Sounds.play("cue_discover", -5.0)
+	if patch.has("bird_seen"):
+		_show_toast("%s spotted!\nRecorded in Journal under Wildlife." % Market.WINGS.GUIDE.BIRD_NAMES[patch.bird_seen])
+		Sounds.play("cue_discover", -5.0)
 	if patch.has("butterfly"):
 		var name_tag: String = Market.WINGS.NAMES[patch.butterfly]
 		var note := "Sanctuary unlocked in Build under Wildlife!" if patch.sanctuary else "Recorded in Journal under Wildlife."
@@ -661,10 +664,10 @@ func _check_hive(delta: float) -> void:
 		Session.bottle_honey(_hive, Vector2(_belt.global_position.x, _belt.global_position.z))
 
 
-func _butterfly_path() -> int:
+func _wildlife_path() -> int:
 	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
 		return -1
-	if not Market.WINGS.flying(Session.clock.hour) or Session.is_in_bed(Session.own_id()):
+	if not (Market.WINGS.flying(Session.clock.hour) or Market.WINGS.perching(Session.clock.hour)) or Session.is_in_bed(Session.own_id()):
 		return -1
 	var spots := Place.here.map().nectar
 	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
@@ -676,7 +679,7 @@ func _butterfly_path() -> int:
 
 func _show_net(path: int) -> void:
 	var show_net := false
-	if path >= 0:
+	if path >= 0 and Market.WINGS.flying(Session.clock.hour):
 		var index := Market.WINGS.species(path, Session.clock.day)
 		show_net = _swing > 0.0 or not (Session.garden.market.butterflies & (1 << index)) or _featured_wings(path)
 	if _net.visible != show_net:
@@ -774,7 +777,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_pour = 0.001
 			return
-		var path := _butterfly_path()
+		var path := _wildlife_path()
+		if path >= 0 and Market.WINGS.perching(Session.clock.hour):
+			get_viewport().set_input_as_handled()
+			Session.swing_net(Vector2(_belt.global_position.x, _belt.global_position.z), path, true)
+			return
 		if path >= 0 and _net.visible and _swing <= 0.0:
 			get_viewport().set_input_as_handled()
 			_swing = 0.56
@@ -908,7 +915,7 @@ func _refresh_target() -> void:
 	if story_spot != _story_spot:
 		_story_spot = story_spot
 		_match_builder()
-	_show_net(_butterfly_path())
+	_show_net(_wildlife_path())
 	var target := _belt.target
 	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
 	if _pour > 0.0:
@@ -989,12 +996,17 @@ func _prompt_text() -> String:
 			var action := "{interact}" if Settings.tap_to_hold else "Hold {interact}"
 			return "Filling the jar…" if _pour > 0.0 else "%s   Bottle %s" % [action, Market.HONEY[piece.honey].name.to_lower()]
 		return "Honeycomb   %d / %d   ·   Flowers speed it up" % [piece.get("comb", 0), Garden.FULL_COMB]
-	var path := _butterfly_path()
+	var path := _wildlife_path()
 	if path >= 0:
+		if Market.WINGS.perching(Session.clock.hour):
+			var bird := Market.WINGS.bird(path, Session.clock.day)
+			if Session.garden.market.birds & (1 << bird):
+				return "%s   ·   In your journal" % Market.WINGS.GUIDE.BIRD_NAMES[bird]
+			return "{interact}   Watch the bird"
 		var index := Market.WINGS.species(path, Session.clock.day)
 		if Session.garden.market.butterflies & (1 << index) and not _featured_wings(path):
 			return "%s   ·   In your journal" % Market.WINGS.NAMES[index]
-		return "{interact}   Sweep the butterfly net"
+		return "{interact}   Sweep the net"
 	if _at_rod():
 		match Session.cork:
 			Session.FloatState.WAITING: return "Watch the cork for a bite…"

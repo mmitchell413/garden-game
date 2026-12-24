@@ -5,12 +5,11 @@ from cottage import Relief
 from structures import save, collar, oval, O, X, Y, Z, TEAL, OAK, BRASS, ROPE, CREAM, flower
 from wildlife import save as wild, plume, blossom, butterfly_wing
 
-for pattern,(name,base,accent,length) in enumerate([
-    ('blue','59abde','b9edfa',1), ('lemon','f4cd42','fffab1',.91),
-    ('rose','ec7b90','ffdda7',1.12), ('peacock','269d91','e6d657',1.18),
-    ('copper','ec7133','f8ba40',.98), ('snow','c9dffc','7876cb',1.05)], 1):
+from field_species import BUTTERFLIES, rows
+
+for pattern,(_,_,base,accent,name) in enumerate(rows(BUTTERFLIES), 1):
     m = Model()
-    butterfly_wing(m,base,accent,length,pattern)
+    butterfly_wing(m,base,accent,[1,.94,1.02,1.13,.91,1.05][pattern-1],pattern)
     wild(m,'wing_'+name)
 
 m=Relief()

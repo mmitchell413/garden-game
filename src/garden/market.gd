@@ -107,6 +107,7 @@ const ALL_LIGHTS := 0b111
 var fireflies := 0
 const WINGS := preload("res://src/garden/butterflies.gd")
 var butterflies := 0
+var birds := 0
 const FISH := preload("res://src/garden/pond_fish.gd")
 var fish_records: Dictionary[String, int] = {}
 ## A single bluebird travels with the whole garden party.
@@ -535,7 +536,7 @@ func to_dictionary() -> Dictionary:
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
 		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
 		"stories": stories.duplicate(), "duet_night": duet_night,
-		"jars": jars.duplicate(), "butterflies": butterflies, "fish_records": fish_records.duplicate(), "picnic": picnic.duplicate(),
+		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "picnic": picnic.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today,
 	}
 
@@ -610,6 +611,8 @@ static func from_dictionary(raw: Dictionary) -> Market:
 				market.jars[flavor] = amount
 	if raw.get("butterflies") is int and raw.butterflies >= 0 and raw.butterflies < (1 << WINGS.IDS.size()):
 		market.butterflies = raw.butterflies
+	if raw.get("birds") is int and raw.birds >= 0 and raw.birds < (1 << WINGS.GUIDE.BIRD_NAMES.size()):
+		market.birds = raw.birds
 	if raw.get("fish_records") is Dictionary:
 		for i in FISH.IDS.size():
 			var cm: Variant = raw.fish_records.get(FISH.IDS[i])

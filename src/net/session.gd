@@ -529,25 +529,25 @@ func _bottle(id: int, hive: int, feet: Vector2) -> void:
 		save_garden()
 
 
-func swing_net(feet: Vector2, path: int) -> void:
+func swing_net(feet: Vector2, path: int, watching := false) -> void:
 	if is_host():
-		_net(own_id(), feet, path)
+		_net(own_id(), feet, path, watching)
 	elif mode == Mode.GUEST:
-		_request_net.rpc_id(HOST_ID, path)
+		_request_net.rpc_id(HOST_ID, path, watching)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_net(path: int) -> void:
+func _request_net(path: int, watching: bool) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
-		_net(id, _flat(id), path)
+		_net(id, _flat(id), path, watching)
 
 
-func _net(id: int, feet: Vector2, path: int) -> void:
+func _net(id: int, feet: Vector2, path: int, watching: bool) -> void:
 	if sleepers.has(id) or _curtain_left > 0.0:
 		return
-	var patch := garden.net_butterfly(feet, path, Place.here.map(), clock.hour)
-	if Place.here.id == Place.HOME and garden.outing.day == clock.day:
+	var patch := garden.observe_bird(feet, path, Place.here.map(), clock.hour) if watching else garden.net_butterfly(feet, path, Place.here.map(), clock.hour)
+	if not watching and Place.here.id == Place.HOME and garden.outing.day == clock.day:
 		patch.merge(garden.outing.sweep(path, feet, Place.here.map(), clock.hour))
 	if not patch.is_empty():
 		_spread_patch(patch)

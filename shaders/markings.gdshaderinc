@@ -93,11 +93,11 @@ vec3 markings(vec3 base, vec3 pos, vec2 tag) {
 			base = mix(base, gold, dab(eye, vec2(1.19)));
 			base = mix(base, ink, dab(eye, vec2(0.94)));
 			base = mix(base, vec3(0.54,0.87,0.88), dab(eye+vec2(0.17,0.23), vec2(0.44)));
-		} else if (pattern == 3 || pattern == 6) {
+		} else if (pattern == 8) {
 			float band = abs(arc - (front ? 0.69 : 0.53));
-			base = mix(base, pattern == 3 ? ivory : vec3(0.98,0.96,1.0),
+			base = mix(base, ivory,
 				0.78 * fine * (1.0 - smoothstep(0.025, 0.073, band)) * (1.0 - smoothstep(0.5,0.86,abs(s))));
-		} else if (pattern == 5 || pattern == 2) {
+		} else if (pattern == 5 || pattern == 2 || (front && (pattern == 3 || pattern == 6))) {
 			base = mix(base, ink, dab(q-vec2(0.54,-0.27),vec2(0.073,0.13)));
 			if (pattern == 5) base = mix(base, ink, dab(q-vec2(0.68,0.25),vec2(0.052,0.098)));
 		}
@@ -120,14 +120,47 @@ vec3 markings(vec3 base, vec3 pos, vec2 tag) {
 	} else if (id == 13 && pos.z > 0.06) {
 		base = mix(base,vec3(0.98,0.37,0.15),0.59*dab(p-vec2(0.138,-0.048),vec2(0.027,0.011)));
 		base = painted_eye(base,(pos.xy-vec2(side*0.106,0.004))/vec2(0.045,0.059),ivory,0.71);
-	} else if (id == 14 || id == 15 || id == 21) {
-		vec2 q = vec2(pos.x,pos.y/tag.y);
-		base = painted_eye(base,(pos.xy-vec2(-0.252,0.035))/0.053,ivory,0.77);
-		for (int i = 0; i < 3; i++) {
-			vec2 d = q - vec2(-0.078+float(i)*0.091, i == 1 ? 0.07 : 0.026);
-			float pattern = id == 14 ? dab(d,vec2(0.022)) : dab(vec2(d.x+0.12*d.y,(q.y-0.072)*(i == 1 ? 0.86 : 1.09)),vec2(0.025,0.076));
-			base = mix(base,id == 21 ? vec3(0.29,0.436,0.254) : ivory,pattern);
+	} else if (id == 14) {
+		// Integer bands encode species markings, with body depth in the remainder.
+		int pattern = int(floor(tag.y * 0.25));
+		vec2 q = vec2(pos.x, pos.y / max(0.4, mod(tag.y, 4.0)));
+		vec3 ink = vec3(0.21,0.18,0.18);
+		if (pattern <= 1) {
+			float phase = pattern == 0 ? 65.0*q.x + 4.0*q.y : 32.0*(q.x + 0.32*q.y);
+			float width = max(0.12, fwidth(phase)*0.5);
+			float bars = smoothstep(-width,width,cos(phase));
+			if (pattern == 0) {
+				bars *= smoothstep(-0.08,0.08,q.y);
+				ink = vec3(0.26,0.31,0.18);
+			}
+			base = mix(base,ink,bars*(1.0-smoothstep(0.25,0.32,abs(q.x))));
+		} else if (pattern <= 4) {
+			vec3 stripe = pattern == 2 ? ink : (pattern == 3 ? vec3(0.81,0.18,0.2) : vec3(0.97,0.52,0.58));
+			base = mix(base,stripe,1.0-smoothstep(0.013,0.034,abs(q.y)));
+		} else if (pattern == 5) {
+			vec2 d = vec2(mod(q.x+.046,.092)-.046,q.y);
+			base = mix(base,ink,dab(d,vec2(.029,.022)));
+		} else if (pattern == 6 || pattern == 7) {
+			base = mix(base,ink,dab(q-vec2(.255,0.0),vec2(.039)));
+			if (pattern == 7) base = mix(base,ink,dab(q,vec2(.041)));
+		} else if (pattern == 8 || pattern == 9) {
+			base = mix(base,ink,dab(q-vec2(-.15,.045),vec2(.045,.035)));
+			if (pattern == 8) base = mix(base,vec3(.96,.32,.15),dab(q-vec2(-.115,.045),vec2(.014,.021)));
 		}
+		if (pattern == 4 || pattern == 8 || (pattern >= 10 && pattern <= 14)) {
+			// Stagger rounded dabs across the back. Avoid seams at cell boundaries.
+			vec2 cell = q*vec2(11.0,13.0);
+			cell.x += mod(floor(cell.y),2.0)*.5;
+			vec2 d = fract(cell)-.5;
+			float radius = .205+.062*cos(dot(floor(cell),vec2(7.5,3.7)));
+			float spots = (1.0-smoothstep(radius-.05,radius+.05,length(d))) * smoothstep(-.21,-.145,q.x);
+			spots *= smoothstep(pattern==4 ? .02 : -.09,pattern==4 ? .085 : .015,q.y);
+			vec3 pigment = pattern == 11 || pattern == 12 ? ivory : ink;
+			if (pattern == 8) pigment = vec3(1.0,.69,.26);
+			if (pattern == 10) pigment = vec3(.62,.2,.15);
+			base = mix(base,pigment,spots*(pattern==14 ? .28 : .9));
+		}
+		base = painted_eye(base,(pos.xy-vec2(-0.252,0.035))/0.053,ivory,0.77);
 	}
 	return base;
 }

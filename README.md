@@ -11,9 +11,9 @@ Hollow, the Mole Road leads to five more gardens, each with a climate of its own
 ## Play
 
 Open the folder in [Godot 4.8](https://godotengine.org/download/archive/4.8-stable/) and press
-F5. Development runs leave your cursor free, so mouse look stops at the window edge.
-For continuous mouse look, run `godot --path . -- --capture-mouse`.
-Release builds capture by default unless you pass `--free-mouse` after `--`.
+F5. The game captures the mouse during play so you can turn continuously.
+Press Esc to pause and release the cursor. To keep the cursor free during play,
+run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the window edge.
 
 | Key | Action |
 | --- | --- |
@@ -68,16 +68,24 @@ determines the honey. Face the hive and hold **E** to bottle it, or tap once
 with Tap to Hold enabled. Sell jars to **Bramble → Sell produce**. Your Bee
 entry in **Journal → Wildlife** remembers every variety, even after a sale.
 
-Between **7 am and 6 pm**, look for butterflies above the pink, yellow and cream
-flowers on the cottage, pond and market paths. Face a butterfly and press **E**
-to catch and release it. The cottage visitor changes each season. See all six
-in **Journal → Wildlife**. Your first discovery unlocks a free **sanctuary** in
-**Build → Wildlife** where the butterflies your group has found return by day.
+Find **100 real species** together. Each journal entry includes the animal’s
+scientific name. The garden brings together wildlife from different parts of the
+world, with visit times and fishing seasons set for the game.
+
+The flower patches on the cottage, pond and market
+paths host different visitors each day. Check **Journal → Wildlife** for their
+next visit and the path to take.
+
+- **36 bugs** visit from **7 am to 6 pm**. Face a butterfly, moth, bee or dragonfly
+  and press **E** to catch and release it. Your first catch unlocks a free
+  **sanctuary** in **Build → Wildlife**. Up to six discovered bugs return each day.
+- **30 birds** perch among the flowers from **6 to 7 am** and **6 to 9 pm**.
+  Face a bird and press **E** to record a sighting for everyone.
 
 Follow the pond path to the bamboo rod. Face the water and press **E** to cast.
 When the cork dips, press **E** again to reel in. Friends can finish each other's
 casts. The fish swim free and **Journal → Fish** keeps your group's longest catch
-of each kind. Two fish stay year-round and four visit in different seasons.
+of each kind. Of the **34 fish**, two stay year-round and eight visit each season.
 
 From **8 pm**, walk close to the glowing turquoise mushrooms on the cottage,
 pond and market paths. Each path gives one firefly light. Your group keeps

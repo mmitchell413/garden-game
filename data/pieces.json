@@ -101,7 +101,7 @@
 	},
 	"sanctuary": {
 		"name": "sanctuary", "group": "wildlife", "layer": "ground", "placing": "fixed",
-		"cost": 0, "note": "Butterflies from your journal visit these flowers during the day."
+		"cost": 0, "note": "Bugs from your journal visit these flowers in groups of up to six."
 	},
 	"picket_fence": {
 		"name": "pickets", "group": "decor", "layer": "decor", "placing": "line",

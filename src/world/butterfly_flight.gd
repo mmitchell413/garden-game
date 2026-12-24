@@ -10,6 +10,7 @@ const WINGS := [
 	preload("res://assets/models/wildlife/wing_snow.glb"),
 ]
 var path := -1
+var _bird: Robin
 var _flight: Array[MeshInstance3D] = []
 var _day := -1
 var _seen := -1
@@ -18,10 +19,13 @@ var _time := 0.0
 
 
 static func butterfly(parent: Node3D, index: int) -> MeshInstance3D:
-	var body := GardenKit.part(parent, preload("res://assets/models/wildlife/butterfly.glb"), GardenKit.Finish.WILDLIFE, Color.WHITE)
+	var extra := index - SPECIES.ORIGINAL
+	var model: PackedScene = preload("res://assets/models/wildlife/butterfly.glb") if extra < 0 else SPECIES.GUIDE.BUG_BODIES[extra]
+	var wings: PackedScene = WINGS[index] if extra < 0 else SPECIES.GUIDE.BUG_WINGS[extra]
+	var body := GardenKit.part(parent, model, GardenKit.Finish.WILDLIFE, Color.WHITE)
 	for side in [-1, 1]:
-		var wing := GardenKit.part(body, WINGS[index], GardenKit.Finish.WILDLIFE, Color.WHITE)
-		wing.position.y = 0.006
+		var wing := GardenKit.part(body, wings, GardenKit.Finish.WILDLIFE, Color.WHITE)
+		wing.position.y = 0.006 if extra < 10 else (0.028 if extra < 20 else 0.02)
 		wing.scale.x = side
 		wing.rotation.z = side * 0.32
 	return body
@@ -42,18 +46,42 @@ func _refresh() -> void:
 				if other != path and _seen & (1 << guest):
 					_flight.append(butterfly(self, guest))
 	else:
-		for i in SPECIES.IDS.size():
+		# Rotate a full sanctuary through small groups, keeping flight paths clear.
+		for offset in SPECIES.IDS.size():
+			var i := (offset + 5 * (_day - 1)) % SPECIES.IDS.size()
 			if _seen & (1 << i):
 				_flight.append(butterfly(self, i))
+				if _flight.size() == 6:
+					break
 
 
 func _process(delta: float) -> void:
 	if not Session.is_active():
 		return
 	var camera := get_viewport().get_camera_3d()
-	visible = SPECIES.flying(Session.clock.hour) and (not camera or camera.global_position.distance_squared_to(global_position) < 625.0)
+	var watching := path >= 0 and SPECIES.perching(Session.clock.hour)
+	visible = (watching or SPECIES.flying(Session.clock.hour)) and (not camera or camera.global_position.distance_squared_to(global_position) < 625.0)
 	if not visible:
 		return
+	if watching:
+		var index := SPECIES.bird(path, Session.clock.day)
+		if not _bird or _bird.species != index:
+			if _bird:
+				_bird.queue_free()
+			for body in _flight:
+				body.queue_free()
+			_flight.clear()
+			_day = -1
+			_bird = Robin.new()
+			_bird.species = index
+			_bird.position.y = 0.82
+			_bird.rotation.y = PI + path * 2.1
+			add_child(_bird)
+		_bird.perch(delta)
+		return
+	if _bird:
+		_bird.queue_free()
+		_bird = null
 	var outing := Session.garden.outing
 	var gathered := path >= 0 and Place.here.id == Place.HOME and outing.day == Session.clock.day \
 		and outing.id == "wings" and outing.done and outing.variant == path

@@ -73,7 +73,7 @@ var is_pad := false
 
 ## Scripted input needs the same gameplay and menu transitions without moving,
 ## hiding or confining the desktop cursor.
-var simulate_mouse := _use_free_mouse()
+var simulate_mouse := _use_free_mouse(DisplayServer.get_name(), OS.get_cmdline_user_args())
 var mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE:
 	get:
 		return mouse_mode if simulate_mouse else Input.mouse_mode
@@ -89,12 +89,8 @@ var _triggers_down: Dictionary[int, bool] = {}
 var _first_events: Dictionary[String, Array] = {}
 
 
-func _use_free_mouse() -> bool:
-	var args := OS.get_cmdline_user_args()
-	if DisplayServer.get_name() == "headless" or "--free-mouse" in args:
-		return true
-	# Includes F5 and direct godot --path launches, even without a test scene.
-	return OS.is_debug_build() and "--capture-mouse" not in args
+func _use_free_mouse(display: String, args: PackedStringArray) -> bool:
+	return display == "headless" or "--free-mouse" in args
 
 
 func _ready() -> void:

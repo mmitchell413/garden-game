@@ -83,13 +83,39 @@ static func honey(cloth: String) -> Texture2D:
 		<path d="M16 15L20 18V22L16 25L12 22V18Z" fill="#%s"/>""" % [cloth, cloth], 40)
 
 
+static func insect(index: int) -> Texture2D:
+	var color: String = Market.WINGS.COLORS[index]
+	if Market.WINGS.is_bee(index):
+		return _draw("""
+			<path fill="#b9e2ed" d="M16 14C-2 12 5 0 11 4L16 10Q24 -3 27 7Q27 15 16 14"/>
+			<ellipse fill="#%s" cx="16" cy="19" rx="12" ry="9"/>
+			<path stroke="#55343a" stroke-width="4" d="M14 11V27M21 12V26"/>
+			<circle fill="#392733" cx="7" cy="18" r="6"/>
+			<circle fill="#fff5d4" cx="5" cy="17" r="1.6"/>""" % color, 42)
+	if index >= Market.WINGS.ORIGINAL + 20:
+		return _draw("""
+			<path fill="#%s" d="M15 12Q0 -2 1 9Q2 13 13 14Q0 16 2 22Q6 25 14 17L15 31H17L18 17Q26 25 30 22Q32 16 19 14Q30 13 31 9Q32 -2 17 12Z"/>
+			<circle fill="#392733" cx="16" cy="8" r="4"/>
+			<path stroke="#55343a" stroke-width="3" d="M16 10V19"/>""" % color, 42)
+	return butterfly(color, 42)
+
+
+static func songbird(color: String) -> Texture2D:
+	return _draw("""
+		<path fill="#814e37" d="M13 25V30H10L11 28V24M19 25V30H16L17 28V24"/>
+		<path fill="#e39536" d="M9 7L1 11L10 13Z"/>
+		<path fill="#%s" d="M7 13C3 1 21 0 21 11L24 17L31 14L26 23Q10 34 6 20Z"/>
+		<path fill="#fff0cc" d="M7 13Q14 13 20 25Q3 29 7 13"/>
+		<circle fill="#362938" cx="11" cy="9" r="2"/>
+		<path fill="#58353b" opacity=".5" d="M15 15Q19 10 26 21Q14 23 15 15"/>""" % color, 42)
+
+
 static func fish(index: int) -> Texture2D:
-	var colors := ["81c8b8", "baca60", "ff9eaa", "ffbf40", "e17b47", "96cfea"]
 	return _draw("""
 		<path fill="#%s" d="M23 16Q28 10 31 11L30 16L31 22Q27 22 23 17Q13 30 2 16Q8 7 15 9L18 6L20 11Z"/>
 		<path fill="#ffedbc" d="M3 17Q11 22 23 17Q13 29 3 17"/>
 		<circle cx="8" cy="14" r="2" fill="#392a35"/>
-		<path fill="#fff6cf" d="M13 15L18 14L17 18Z"/>""" % colors[index], 42)
+		<path fill="#fff6cf" d="M13 15L18 14L17 18Z"/>""" % Market.FISH.COLORS[index], 42)
 
 
 static func visitor(habitat: String, size := 44) -> Texture2D:

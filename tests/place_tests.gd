@@ -550,6 +550,10 @@ func _test_walking(place: Place) -> void:
 		await _walk_to(gnome, map.nectar[i])
 		Session.swing_net(_feet(gnome), i)
 		_check((Session.garden.market.butterflies & (1 << Market.WINGS.species(i, 5))) != 0, "net reaches the flowers in " + place.id)
+		Session.clock.hour = 18
+		Session.swing_net(_feet(gnome), i, true)
+		_check((Session.garden.market.birds & (1 << Market.WINGS.bird(i, 5))) != 0, "birdwatching in " + place.id)
+		Session.clock.hour = 12
 	Session.clock.hour = 22
 	world._scenery._update_mooncaps(1.0)
 	for i in map.mooncaps.size():

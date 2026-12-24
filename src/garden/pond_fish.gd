@@ -1,21 +1,20 @@
 extends RefCounted
-## The two residents are joined by one seasonal visitor. Lengths are in centimetres.
-const NAMES := ["Mint minnow", "Reed perch", "Petal dace", "Honey sunfish", "Maple carp", "Frost trout"]
-const IDS := ["minnow", "perch", "petal", "sun", "maple", "frost"]
-const MIN_CM := [4, 12, 9, 13, 22, 18]
-const MAX_CM := [12, 31, 19, 27, 54, 46]
-const MODELS := [
-	preload("res://assets/models/structures/fish_minnow.glb"),
-	preload("res://assets/models/structures/fish_perch.glb"),
-	preload("res://assets/models/structures/fish_petal.glb"),
-	preload("res://assets/models/structures/fish_sun.glb"),
-	preload("res://assets/models/structures/fish_maple.glb"),
-	preload("res://assets/models/structures/fish_frost.glb"),
-]
+## After the two residents, each group of four follows the season order.
+const GUIDE := preload("res://src/garden/field_guide.gd")
+const COLORS := GUIDE.FISH_COLORS
+const NAMES := GUIDE.FISH_NAMES
+const IDS := GUIDE.FISH_IDS
+const MIN_CM := GUIDE.MIN_CM
+const MAX_CM := GUIDE.MAX_CM
+const MODELS := GUIDE.FISH_MODELS
+
+
+static func season(index: int) -> int:
+	return (index - 2) % GardenCalendar.SEASONS_PER_YEAR
 
 
 static func available(index: int, day: int) -> bool:
-	return index < 2 or index == 2 + GardenCalendar.season_of(day)
+	return index < 2 or season(index) == GardenCalendar.season_of(day)
 
 
 static func land(records: Dictionary, day: int) -> Dictionary:

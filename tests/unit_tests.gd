@@ -187,11 +187,16 @@ func _test_screens_fill_window() -> void:
 	for screen: Control in main.get_node("Screen").get_children():
 		_equal(screen.size, window, "%s fills the window" % screen.get_script().get_global_name())
 	var previous_mode := Input.mouse_mode
-	_check(Controls.simulate_mouse, "test runs default to a free desktop cursor")
+	_check(not Controls._use_free_mouse("Windows", []), "desktop gameplay captures the mouse by default")
+	_check(Controls._use_free_mouse("Windows", ["--free-mouse"]), "desktop capture can be disabled")
+	_check(Controls._use_free_mouse("headless", []), "headless runs simulate capture")
+	var previous_simulation := Controls.simulate_mouse
+	Controls.simulate_mouse = true
 	main._capture_mouse()
 	_equal(Controls.mouse_mode, Input.MOUSE_MODE_CAPTURED, "playtests enable gameplay input")
 	_equal(Input.mouse_mode, previous_mode, "playtests leave the desktop cursor alone")
 	Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Controls.simulate_mouse = previous_simulation
 	main.queue_free()
 
 

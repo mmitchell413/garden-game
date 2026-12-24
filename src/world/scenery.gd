@@ -94,6 +94,8 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 	for i in map.nectar.size():
 		var spot := map.on_ground(map.nectar[i])
 		Paint.part(self, GardenKit.mesh(preload("res://assets/models/structures/nectar.glb")), Color.WHITE, spot)
+		Paint.part(self, GardenKit.mesh(GardenKit.POST), Color("b98454"),
+			spot + Vector3.UP * 0.39, Vector3.ZERO, Vector3(0.23, 0.86, 0.23))
 		var flight := preload("res://src/world/butterfly_flight.gd").new()
 		flight.position = spot
 		flight.path = i

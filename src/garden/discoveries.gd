@@ -153,7 +153,7 @@ func clue(hour: float, market: Market, site: String) -> String:
 		"bells": return "Paired bells near the Mole Road. Follow the swaying blooms along the pond path."
 		"wings":
 			if hour >= 18.0:
-				return "The butterflies have folded their wings for the evening."
+				return "The insects have folded their wings for the evening."
 			return "From 7 am to 6 pm, look for a %s over the %s flowers." % [Market.WINGS.NAMES[Market.WINGS.species(variant, day)], Market.TRAILS[variant]]
 		"tea": return "Bramble has a story to tell. Ask for a cup at his market stall."
 		"feather":

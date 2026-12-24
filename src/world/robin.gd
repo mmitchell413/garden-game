@@ -23,6 +23,7 @@ var perches: Array[Vector3] = PERCHES:
 	set(value):
 		perches = value
 		_destination = Vector3.INF
+var species := -1
 var _body := Node3D.new()
 var _head := Node3D.new()
 var _wings: Array[Node3D] = []
@@ -33,13 +34,14 @@ var _time := 0.0
 
 
 func _ready() -> void:
+	const Guide := preload("res://src/garden/field_guide.gd")
 	add_child(_body)
-	GardenKit.part(_body, BODY, GardenKit.Finish.WILDLIFE, Color.WHITE)
+	GardenKit.part(_body, BODY if species < 0 else Guide.BIRD_BODIES[species], GardenKit.Finish.WILDLIFE, Color.WHITE)
 	_head.position = Vector3(0.0, 0.457, -0.09)
 	_body.add_child(_head)
-	GardenKit.part(_head, HEAD, GardenKit.Finish.WILDLIFE, Color.WHITE)
+	GardenKit.part(_head, HEAD if species < 0 else Guide.BIRD_HEADS[species], GardenKit.Finish.WILDLIFE, Color.WHITE)
 	for side: float in [-1.0, 1.0]:
-		var wing := GardenKit.part(_body, WING, GardenKit.Finish.WILDLIFE, Color.WHITE)
+		var wing := GardenKit.part(_body, WING if species < 0 else Guide.BIRD_WINGS[species], GardenKit.Finish.WILDLIFE, Color.WHITE)
 		wing.position = Vector3(0.149 * side, 0.321, 0.025)
 		wing.scale.x = side
 		_wings.append(wing)
@@ -82,6 +84,12 @@ func visit(day: int, hour: float, today: DayWeather, gnomes: Array[Vector3], del
 
 func _is_crowded(perch: Vector3, gnomes: Array[Vector3]) -> bool:
 	return gnomes.any(func(at: Vector3) -> bool: return at.distance_to(perch) < SHY_DISTANCE)
+
+
+func perch(delta: float) -> void:
+	if not Settings.less_motion:
+		_time += delta
+	_move(delta)
 
 
 func _move(delta: float) -> void:

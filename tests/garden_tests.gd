@@ -47,6 +47,7 @@ func _ready() -> void:
 	_test_picnic()
 	_test_companion()
 	_test_butterflies()
+	_test_field_guide()
 	_test_fishing()
 	_test_fireflies()
 	_test_festivals()
@@ -1134,12 +1135,55 @@ func _test_butterflies() -> void:
 	_equal(garden.market.coins, coins, "sanctuary is a gift")
 
 
+func _test_field_guide() -> void:
+	const Guide := Market.WINGS.GUIDE
+	var species := {}
+	for group in [Guide.BUG_SCIENTIFIC, Guide.BIRD_SCIENTIFIC, Guide.FISH_SCIENTIFIC]:
+		for scientific: String in group:
+			_equal(scientific.split(" ").size(), 2, "genus and species for " + scientific)
+			species[scientific] = true
+	_equal(species.size(), 100, "every entry represents a distinct species")
+	_equal(Guide.FISH_IDS.slice(0, 6), ["minnow", "perch", "petal", "sun", "maple", "frost"], "original fish record keys")
+	var garden := Garden.new()
+	var guest := Garden.new()
+	var map := Place.here.map()
+	var spot := map.nectar[0]
+	_check(garden.observe_bird(spot, 0, map, 7).is_empty(), "birds leave when bugs arrive")
+	_check(garden.observe_bird(spot, 0, map, 21).is_empty(), "perches empty at night")
+	_check(garden.observe_bird(Vector2.ZERO, 0, map, 6).is_empty(), "no distant sightings")
+	_check(garden.observe_bird(spot, -1, map, 6).is_empty(), "no unknown perches")
+	for day in range(1, GardenCalendar.DAYS_PER_YEAR + 1):
+		garden.current_day = day
+		for path in map.nectar.size():
+			var feet := map.nectar[path]
+			var sighting := garden.observe_bird(feet, path, map, 6 if day % 2 else 18)
+			if not sighting.is_empty():
+				guest.apply_patch(sighting)
+				_check(garden.observe_bird(feet, path, map, 19).is_empty(), "no duplicate sightings")
+			var catch_patch := garden.net_butterfly(feet, path, map, 12)
+			if not catch_patch.is_empty():
+				guest.apply_patch(catch_patch)
+				_equal(Market.WINGS.trail(catch_patch.butterfly), path, "journal identifies the path")
+	var saved := Market.from_dictionary(guest.market.to_dictionary())
+	_equal(saved.butterflies, (1 << 36) - 1, "all bugs can be caught, shared and saved")
+	_equal(saved.birds, (1 << 30) - 1, "all birds can be spotted, shared and saved")
+	var raw := saved.to_dictionary()
+	raw.birds = 1 << 30
+	_equal(Market.from_dictionary(raw).birds, 0, "reject invalid bird mask")
+	raw.erase("birds")
+	_equal(Market.from_dictionary(raw).birds, 0, "old saves start with no sightings")
+	_equal(Market.FISH.IDS.size(), 34, "full pond catalogue")
+	_equal(Market.WINGS.next_visit(0, 1, 20, true), "Today", "birds stay until nine")
+	_equal(Market.WINGS.next_visit(0, 1, 21, true), "Spring 11", "next bird visit after dusk")
+	_equal(Market.WINGS.next_visit(2, 23, 18, false), "Spring 1", "seasonal butterfly returns next year")
+
+
 func _test_fishing() -> void:
 	var garden := Garden.new()
 	for season in 4:
 		var day := season * GardenCalendar.DAYS_PER_SEASON + 1
 		for i in Market.FISH.IDS.size():
-			_equal(Market.FISH.available(i, day), i < 2 or i == season + 2, "two residents and a seasonal visitor")
+			_equal(Market.FISH.available(i, day), i < 2 or (i - 2) % 4 == season, "two residents and seasonal visitors")
 		for attempt in 8:
 			var before := garden.market.fish_records.duplicate()
 			var fish := Market.FISH.land(garden.market.fish_records, day)
