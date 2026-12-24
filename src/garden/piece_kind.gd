@@ -25,6 +25,8 @@ var placing := Placing.EACH
 var note := ""
 ## Coins for the whole piece, or for each square when it can be different sizes.
 var cost := 0
+## Material id -> how many, for what can be crafted. With no cost as well, it can only be crafted.
+var craft: Dictionary[String, int] = {}
 var size := Vector2i.ONE
 ## The largest area that can be dragged out.
 var most := Vector2i.ONE
@@ -87,6 +89,8 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 	placing = Placing[entry["placing"].to_upper()]
 	note = entry["note"]
 	cost = int(entry["cost"])
+	for material_id: String in entry.get("craft", {}):
+		craft[material_id] = int(entry["craft"][material_id])
 	if entry.has("size"):
 		size = Vector2i(int(entry["size"][0]), int(entry["size"][1]))
 	if entry.has("most"):
@@ -129,6 +133,10 @@ func is_priced_by_square() -> bool:
 	return placing != Placing.FIXED
 
 
+func is_craft_only() -> bool:
+	return cost == 0 and not craft.is_empty()
+
+
 func cost_for(squares: int) -> int:
 	return cost * squares if is_priced_by_square() else cost
 
@@ -140,6 +148,8 @@ func cost_text() -> String:
 		return "Firefly gift"
 	if id in GardenCalendar.PRIZES:
 		return "Festival gift"
+	if is_craft_only():
+		return "Crafted"
 	return "%d coins%s" % [cost, " a square" if is_priced_by_square() else ""]
 
 

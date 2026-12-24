@@ -28,6 +28,7 @@ func _ready() -> void:
 	_test_finds()
 	_test_spots()
 	_test_look()
+	_test_nodes()
 	_test_records()
 	_test_away_growth()
 	_test_mornings()
@@ -91,6 +92,19 @@ func _test_spots() -> void:
 			_check(choices.size() >= 3, "%s has places to lie in %s" % [id, place.id])
 			for at: Vector2 in choices:
 				_check(map.height_at(at.x, at.y) > map.sea + 0.2 and map.pond_distance(at) > 1.0 and at.length() < map.reach_towards(at.angle()) - 1.0, "%s can be reached in %s at %s" % [id, place.id, at])
+
+
+## Wood and stone to gather keep clear of the finds.
+func _test_nodes() -> void:
+	for place in Place.all():
+		if place.id == Place.HOME:
+			continue
+		for day in 8:
+			var wilds := WildNodes.new()
+			wilds.scatter(place.map(), day + 1, 77)
+			_check(wilds.standing.size() >= 8, "%s still has enough to gather" % place.id)
+			for node: Dictionary in wilds.standing.values():
+				_check(Array(FINDS.spots_of(place)).all(func(at: Vector2) -> bool: return at.distance_to(node["at"]) >= WildNodes.FROM_LANDMARKS), "gathering keeps clear of the finds in " + place.id)
 
 
 func _test_look() -> void:

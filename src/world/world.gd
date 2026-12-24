@@ -20,6 +20,7 @@ var _market: MarketGreen
 var _finds: Node3D
 var _beds := GardenView.new()
 var _built := BuildView.new()
+var _nodes: NodesView
 var _sky := SkyRig.new()
 var _weather := WeatherView.new()
 var _clover := preload("res://src/world/clover.gd").new()
@@ -54,6 +55,7 @@ func _ready() -> void:
 	Session.day_started.connect(func(_day: int, _notes: Array[String]) -> void: _weather.snap())
 	Session.tool_used.connect(_on_tool_used)
 	Session.garden_changed.connect(_hear_building)
+	Session.garden_changed.connect(_see_gathering)
 	Session.garden_replaced.connect(_reset_invitation)
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
 		if patch.get("find") in ["cottage", "pond", "call"] or (patch.get("find") == "feather" and Session.garden.outing.done):
@@ -104,6 +106,9 @@ func _match_place() -> void:
 	else:
 		_finds = preload("res://src/world/local_find_view.gd").new()
 		_land.add_child(_finds)
+	_nodes = NodesView.new()
+	_land.add_child(_nodes)
+	_nodes.build(_map)
 	_built.lay_on(ground, _meadow)
 	_weather.snap()
 
@@ -141,6 +146,7 @@ func enter() -> void:
 	_match_roster()
 	_beds.refresh()
 	_built.refresh()
+	_nodes.refresh()
 	_show_sleepers()
 
 
@@ -151,6 +157,7 @@ func leave() -> void:
 		_remove_gnome(id)
 	_beds.refresh()
 	_built.refresh()
+	_nodes.refresh()
 	_weather.snap()
 	_backdrop_camera.make_current()
 
@@ -373,6 +380,12 @@ func _on_tool_used(id: int, tool: Garden.Tool, _slot: Vector2i) -> void:
 	if tool in [Garden.Tool.TROWEL, Garden.Tool.CAN, Garden.Tool.SHEARS, Garden.Tool.BASKET]:
 		_gardener = id
 		_clover.greet()
+	if _gnomes.has(id) and not _gnomes[id].is_own:
+		_gnomes[id].swing_tool()
+
+
+func _see_gathering(patch: Dictionary) -> void:
+	var id: int = patch["gathered"].get("by", 0) if patch.has("gathered") else 0
 	if _gnomes.has(id) and not _gnomes[id].is_own:
 		_gnomes[id].swing_tool()
 

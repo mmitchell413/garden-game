@@ -33,6 +33,10 @@ const HONEY := {
 	"spice": {"name": "Spiced honey", "price": 8, "cloth": "608db1"},
 }
 var jars: Dictionary[String, int] = {}
+## Material id -> how many have been gathered and not used yet.
+var materials: Dictionary[String, int] = {}
+## Piece id -> how many have been crafted and are waiting to be placed.
+var crafted: Dictionary[String, int] = {}
 
 const START_COINS := 80
 const START_SEEDS := {"radish": 12, "lettuce": 6}
@@ -363,6 +367,28 @@ func _give(neighbor_id: String) -> String:
 	return words
 
 
+## Whether the materials for one more of this decoration are there.
+func can_craft(kind: PieceKind) -> bool:
+	return not kind.craft.is_empty() and kind.craft.keys().all(
+		func(material_id: String) -> bool: return materials.get(material_id, 0) >= kind.craft[material_id])
+
+
+func make(kind: PieceKind) -> bool:
+	if not can_craft(kind):
+		return false
+	for material_id in kind.craft:
+		materials[material_id] -= kind.craft[material_id]
+	store(kind.id, 1)
+	return true
+
+
+## Puts crafted decorations away, or takes them out for a number below nothing.
+func store(kind_id: String, count: int) -> void:
+	crafted[kind_id] = crafted.get(kind_id, 0) + count
+	if crafted[kind_id] <= 0:
+		crafted.erase(kind_id)
+
+
 func bond() -> int:
 	return mini(clover_days, BOND_NAMES.size() - 1)
 
@@ -543,6 +569,7 @@ func to_dictionary() -> Dictionary:
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
 		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
 		"stories": stories.duplicate(), "duet_night": duet_night,
+		"materials": materials.duplicate(), "crafted": crafted.duplicate(),
 		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today,
 	}
@@ -622,6 +649,16 @@ static func from_dictionary(raw: Dictionary) -> Market:
 			var amount: Variant = raw.jars.get(flavor)
 			if amount is int and amount >= 0 and amount <= 100000000:
 				market.jars[flavor] = amount
+	if raw.get("materials") is Dictionary:
+		for kind in RawMaterial.all():
+			var amount: Variant = raw["materials"].get(kind.id)
+			if amount is int and amount > 0:
+				market.materials[kind.id] = amount
+	if raw.get("crafted") is Dictionary:
+		for kind in PieceKind.all():
+			var amount: Variant = raw["crafted"].get(kind.id)
+			if amount is int and amount > 0 and not kind.craft.is_empty():
+				market.crafted[kind.id] = amount
 	if raw.get("butterflies") is int and raw.butterflies >= 0 and raw.butterflies < (1 << WINGS.IDS.size()):
 		market.butterflies = raw.butterflies
 	if raw.get("birds") is int and raw.birds >= 0 and raw.birds < (1 << WINGS.GUIDE.BIRD_NAMES.size()):

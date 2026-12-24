@@ -220,6 +220,14 @@ static func spot(place: Place, id: String, nights: int) -> Vector2:
 	return choices[(step + step / choices.size()) % choices.size()]
 
 
+## Every place in a garden where something may turn up.
+static func spots_of(place: Place) -> PackedVector2Array:
+	var spots := PackedVector2Array()
+	for where: String in _spots_in(place):
+		spots.append_array(PackedVector2Array(_spots_in(place)[where]))
+	return spots
+
+
 static func token(id: String, nights: int) -> String:
 	return "local/%s/%d" % [id, nights]
 

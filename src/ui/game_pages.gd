@@ -8,7 +8,7 @@ const KEYS := [
 	["{walk}", "walk"], ["{look}", "look"], ["{skip_along}", "skip along"], ["{jump}", "hop"],
 	["{use_tool}", "use tool"], ["{tools}", "change tool"], ["{right_tool}", "right tool"], ["{next_seed}", "next seeds"],
 	["{interact}", "talk, sleep or travel"], ["{build}", "build"], ["{move_piece}", "move a piece"], ["{take_back}", "take a piece back"],
-	["{menu}", "open the menu"], ["{pause}", "friends and settings"], ["{inventory}", "inventory"],
+	["{menu}", "open the menu"], ["{pause}", "friends and settings"], ["{inventory}", "inventory and crafting"],
 	["{camera}", "camera"], ["{toggle_view}", "change view"], ["{wave}", "wave"],
 ]
 ## On a controller these are a page away from the menu button.

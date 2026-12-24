@@ -4,10 +4,14 @@ extends VBoxContainer
 
 const KEYS := "{groups}  change group      {move_piece}  move      {hold_take_back}  take back      {build}  finish building"
 
+## More kinds than this would not fit in one row, so the row moves along with the choice.
+const MOST_OPTIONS := 6
+
 var _builder: Builder
 var _slots: Array[PanelContainer] = []
 var _options := HBoxContainer.new()
 var _cost := Label.new()
+var _coin := TextureRect.new()
 var _note := CozyTheme.note()
 var _keys := Label.new()
 
@@ -29,10 +33,9 @@ func _ready() -> void:
 	words.add_child(_options)
 	var summary := HBoxContainer.new()
 	summary.add_theme_constant_override("separation", 10)
-	var coin := TextureRect.new()
-	coin.texture = ToolIcons.coin(24)
-	coin.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	summary.add_child(coin)
+	_coin.texture = ToolIcons.coin(24)
+	_coin.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	summary.add_child(_coin)
 	_cost.add_theme_color_override("font_color", CozyTheme.LEAF)
 	_cost.add_theme_font_override("font", CozyTheme.strong_font())
 	summary.add_child(_cost)
@@ -71,14 +74,30 @@ func refresh() -> void:
 	for old in _options.get_children():
 		_options.remove_child(old)
 		old.queue_free()
-	for kind in _builder.options():
-		_options.add_child(_make_option(kind.label(), kind == _builder.kind()))
+	var kinds := _builder.options()
+	var chosen := _builder.kind()
+	var first := clampi(kinds.find(chosen) - MOST_OPTIONS / 2, 0, maxi(kinds.size() - MOST_OPTIONS, 0))
+	if first > 0:
+		_options.add_child(_make_more("‹"))
+	for kind in kinds.slice(first, first + MOST_OPTIONS):
+		_options.add_child(_make_option(kind.label(), kind == chosen))
+	if first + MOST_OPTIONS < kinds.size():
+		_options.add_child(_make_more("›"))
 	var next := Label.new()
 	next.text = "  %s  next" % Controls.name_of("next_seed")
 	next.add_theme_color_override("font_color", CozyTheme.FADED_INK)
 	_options.add_child(next)
-	_cost.text = _builder.kind().cost_text()
-	_note.text = _builder.kind().note
+	var ready: int = Session.garden.market.crafted.get(chosen.id, 0)
+	_cost.text = "%d in your inventory" % ready if ready else ("None left" if chosen.is_craft_only() else chosen.cost_text())
+	_coin.visible = not ready and not chosen.is_craft_only()
+	_note.text = Controls.fill("Craft more in the inventory with {inventory}.") if chosen.is_craft_only() and not ready else chosen.note
+
+
+func _make_more(sign: String) -> Label:
+	var more := Label.new()
+	more.text = sign
+	more.add_theme_color_override("font_color", CozyTheme.FADED_INK)
+	return more
 
 
 func _make_option(text: String, is_chosen: bool) -> Control:

@@ -11,6 +11,8 @@ signal closed
 signal left
 signal camera_requested
 signal packet_chosen(species: Species, saved: bool)
+signal tool_chosen(tool: Garden.Tool)
+signal decoration_chosen(kind_id: String)
 
 const SHADE := Color("38264466")
 const CARD := Vector2(1340.0, 790.0)
@@ -23,12 +25,13 @@ const SETTINGS_PAGES: Array[String] = ["sound", "view", "comfort", "controls"]
 ## Section -> its name, its picture, and its pages by id.
 const SECTIONS := {
 	"today": ["Today", CozyTheme.Art.SUN, {"overview": "Overview", "calendar": "Calendar", "letters": "Letters"}],
-	"inventory": ["Inventory", CozyTheme.Art.BASKET, {"seeds": "Seeds", "harvest": "Harvest"}],
+	"inventory": ["Inventory", CozyTheme.Art.BASKET, {"seeds": "Seeds", "harvest": "Harvest", "materials": "Materials", "decorations": "Decorations", "craft": "Craft"}],
 	"journal": ["Journal", CozyTheme.Art.LETTUCE, {"plants": "Plants", "wildlife": "Wildlife", "fish": "Fish", "ribbons": "Ribbons", "photos": "Photos"}],
 	"places": ["Places", CozyTheme.Art.PATH, {"gardens": "Gardens", "neighbors": "Neighbors"}],
 	"game": ["Game", CozyTheme.Art.KNOB, {"friends": "Friends", "sound": "Sound", "view": "View", "comfort": "Comfort", "controls": "Controls", "shortcuts": "Shortcuts", "leave": "Leave"}],
 }
 ## Action -> the section it opens.
+const CRAFT_PAGES: Array[String] = [CraftPage.MATERIALS, CraftPage.DECORATIONS, CraftPage.CRAFT]
 const SHORTCUTS := {"calendar": "today", "inventory": "inventory", "journal": "journal", "places": "places", "pause": "game"}
 const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
 
@@ -62,6 +65,7 @@ var _today := TodayPage.new()
 var _calendar := CalendarCard.new()
 var _letters := LettersPage.new()
 var _harvest := HarvestPage.new()
+var _craft := CraftPage.new()
 var _journal := JournalCard.new()
 var _places := PlacesPage.new()
 var _settings := SettingsCard.new()
@@ -149,12 +153,19 @@ func _make_views() -> void:
 		_scrolled.add_child(view)
 		_views.append(view)
 	_settings.is_inside_menu = true
-	for view: Control in [_journal, _settings, photos]:
+	for view: Control in [_journal, _settings, photos, _craft]:
 		_fixed.add_child(view)
 		_views.append(view)
 	_journal.chosen.connect(func(species: Species, saved: bool) -> void:
 		packet_chosen.emit(species, saved)
 		close())
+	_craft.tool_chosen.connect(func(tool: Garden.Tool) -> void:
+		close()
+		tool_chosen.emit(tool))
+	_craft.decoration_chosen.connect(func(kind_id: String) -> void:
+		close()
+		decoration_chosen.emit(kind_id))
+	_craft.crafting_wanted.connect(func() -> void: _turn_to(CraftPage.CRAFT))
 	photos.camera_requested.connect(func() -> void:
 		close()
 		camera_requested.emit())
@@ -315,6 +326,8 @@ func _view_of(which: String) -> Control:
 			return friends
 		"shortcuts", "leave":
 			return _game
+	if which in CRAFT_PAGES:
+		return _craft
 	return _settings if which in SETTINGS_PAGES else _journal
 
 
@@ -342,6 +355,8 @@ func _fill() -> void:
 		"leave":
 			_game.show_leave()
 		_:
+			if page in CRAFT_PAGES:
+				_craft.show_page(page)
 			if page in SETTINGS_PAGES:
 				_settings.visible = true
 				_settings.show_page(SETTINGS_PAGES.find(page))
@@ -371,6 +386,10 @@ func _count_text(which: String, market: Market) -> String:
 			return str(market.seeds.keys().filter(func(id: String) -> bool: return market.seeds[id] > 0 and not id.begins_with(Species.SAVED)).size())
 		"harvest":
 			return str(HarvestPage.total(market))
+		"materials":
+			return str(CraftPage.total(market.materials))
+		"decorations":
+			return str(CraftPage.total(market.crafted))
 		"plants":
 			return "%d of %d" % [market.harvested.size(), Species.all().size()]
 		"wildlife":
@@ -429,7 +448,7 @@ func _on_garden_changed(patch: Dictionary) -> void:
 	if not patch.has("market"):
 		return
 	_refresh_top()
-	if page in ["harvest", "gardens", "neighbors", "letters"]:
+	if page in ["harvest", "gardens", "neighbors", "letters"] or page in CRAFT_PAGES:
 		_fill()
 
 

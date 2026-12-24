@@ -8,6 +8,10 @@ const TROWEL := preload("res://assets/models/trowel.glb")
 const UPPER := preload("res://assets/models/shears_upper.glb")
 const LOWER := preload("res://assets/models/shears_lower.glb")
 const BASKET := preload("res://assets/models/basket.glb")
+const HATCHET := preload("res://assets/models/hatchet.glb")
+const PICK := preload("res://assets/models/pick.glb")
+## The tools that take both hands.
+const LONG: Array[Garden.Tool] = [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.PICK]
 # Rear grips and the supporting hand's position along the shaft.
 const CROSSBAR := Vector3(0, 0, 0.294)
 const HOE_END := Vector3(0, 0, 0.19)
@@ -35,6 +39,10 @@ static func create(tool: Garden.Tool) -> ToolModel:
 			model.snip(0.0)
 		Garden.Tool.BASKET:
 			GardenKit.part(model, BASKET, GardenKit.Finish.WICKER, Color.WHITE)
+		Garden.Tool.HATCHET:
+			GardenKit.part(model, HATCHET, GardenKit.Finish.TOOL, Color.WHITE)
+		Garden.Tool.PICK:
+			GardenKit.part(model, PICK, GardenKit.Finish.TOOL, Color.WHITE)
 	return model
 
 

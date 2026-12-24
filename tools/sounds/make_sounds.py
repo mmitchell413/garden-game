@@ -165,6 +165,22 @@ def knock(rng):
     return out + band(noise(rng, 0.45), 200, 1800) * swell(0.45, 0.001, 0.02) * 0.5
 
 
+def chop(rng):
+    pitch = rng.uniform(0.92, 1.08)
+    out = np.zeros(int(0.4 * RATE))
+    add(out, band(noise(rng, 0.1), 700, 4200) * swell(0.1, 0.001, 0.014), 0.0, 0.8)
+    add(out, ring(0.35, [(165 * pitch, 1, 1), (392 * pitch, 0.5, 0.5), (760 * pitch, 0.2, 0.3)], 0.05), 0.002, 0.9)
+    return out + crumbs(rng, 0.4, 5, 900, 3200, 0.05, 0.25) * 0.4
+
+
+def crack(rng):
+    pitch = rng.uniform(0.93, 1.07)
+    out = np.zeros(int(0.45 * RATE))
+    add(out, ring(0.3, [(1480 * pitch, 0.5, 0.5), (2310 * pitch, 0.35, 0.3), (640 * pitch, 0.6, 0.6)], 0.035), 0.0, 0.7)
+    add(out, band(noise(rng, 0.12), 900, 5200) * swell(0.12, 0.001, 0.016), 0.0, 0.8)
+    return out + crumbs(rng, 0.45, 9, 700, 2800, 0.06, 0.35) * 0.6
+
+
 # --- Footsteps ---------------------------------------------------------------------------
 
 def step(rng, low, high, heel, crunch):
@@ -651,6 +667,7 @@ SHORT = {
     "page": (page, 0.25), "tap": (tap, 0.22), "dull": (dull, 0.35), "coins": (coins, 0.3), "door": (door, 0.5),
     "robin": (robin, 0.3), "songbird": (songbird, 0.25), "dove": (dove, 0.3), "owl": (owl, 0.3), "gull": (gull, 0.25),
     "bee": (bee, 0.2), "frog": (frog, 0.25), "voice": (voice, 0.4), "thunder": (thunder, 0.6),
+    "chop": (chop, 0.45), "crack": (crack, 0.4),
 }
 CUES = {
     "cue_sprout": ([72, 76], kalimba, 0.16, 0.4),

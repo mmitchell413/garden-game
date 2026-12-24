@@ -47,7 +47,20 @@ static var _cache: Dictionary[String, Texture2D] = {}
 
 
 static func tool(which: Garden.Tool, size := 44) -> Texture2D:
+	if which >= Garden.Tool.HATCHET:
+		return item(Garden.TOOL_NAMES[which], size)
 	return CozyTheme.art((CozyTheme.Art.SHOVEL + which) as CozyTheme.Art, size)
+
+
+## A material, a decoration or one of the gathering tools, from tools/icons/bake_icons.gd.
+static func item(id: String, size := 72) -> Texture2D:
+	var key := "item:%s:%d" % [id, size]
+	if not _cache.has(key):
+		var image: Image = (load("res://assets/ui/items/%s.png" % id) as Texture2D).get_image()
+		image.fix_alpha_edges()
+		image.resize(size, size, Image.INTERPOLATE_LANCZOS)
+		_cache[key] = ImageTexture.create_from_image(image)
+	return _cache[key]
 
 
 static func building(group: String, size := 44) -> Texture2D:
