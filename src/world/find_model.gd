@@ -11,7 +11,7 @@ const LITTER := preload("res://assets/models/landscape/litter.glb")
 const CAP_STEM := preload("res://assets/models/scenery/stem.glb")
 const CAP := preload("res://assets/models/scenery/cap.glb")
 ## The models for the grounds beyond the old edge of each garden, which extend this script.
-const MORE: Array[String] = ["res://src/world/grounds/prairie_models.gd"]
+const MORE: Array[String] = ["res://src/world/grounds/prairie_models.gd", "res://src/world/grounds/mossy_models.gd"]
 const LEAF := Color("6f8f4a")
 const DARK_LEAF := Color("4b7548")
 const GOLD := Color("e0ae45")

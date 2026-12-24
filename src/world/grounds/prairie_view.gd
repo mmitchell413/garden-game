@@ -49,16 +49,6 @@ func _mark_at(what: String) -> Vector2:
 	return _spot(what).move_toward(Vector2.ZERO, OPENING) if what.begins_with("patch/") else _spot(what)
 
 
-func _nearest_walk(at: Vector2) -> Vector2:
-	var best := Vector2.ZERO
-	for walk: Array in [_map.land["grounds"]["creek"]["walk"], _map.land["grounds"]["windmill"]["walk"]]:
-		for i in walk.size() - 1:
-			var closest := Geometry2D.get_closest_point_to_segment(at, MapData.point_of(walk[i]), MapData.point_of(walk[i + 1]))
-			if best == Vector2.ZERO or at.distance_to(closest) < at.distance_to(best):
-				best = closest
-	return best
-
-
 ## Flat stones where the path fords the creek, and the stump a beaver left beside it.
 func _add_crossing() -> void:
 	var creek: MapData.Stream = _map.streams[0]
@@ -113,7 +103,7 @@ func _show(day: int, hour: float, market: Market) -> void:
 		_plant(i, _look(i, day, market))
 	for what in _visitors:
 		var number := int(what.get_slice("/", 1))
-		_welcome(_visitors[what], _work.on_hill(day, market) if what == "hill" else _work.by_water(number, day, market) if what.begins_with("creek/") else _work.visitor(number, day, market))
+		_welcome(_visitors[what], _work.on_hill(day, market) if what == "hill" else _work.by_water(number, day, market) if what.begins_with("creek/") else _work.visitor(number, day, market), VISITOR_SIZE)
 	_sunflowers.visible = _work.has_sunflowers(day)
 	_tumbleweed.visible = not _sunflowers.visible and not _work.is_done("windmill", day, hour, market)
 
@@ -163,17 +153,3 @@ func _plant(patch: int, look: String) -> void:
 		group.reparent(bed, false)
 		group.visibility_range_end = FAR
 		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _welcome(home: Node3D, id: String) -> void:
-	if home.get_meta("life", "") == id:
-		return
-	home.set_meta("life", id)
-	for old in home.get_children():
-		old.queue_free()
-	if id == "":
-		return
-	var model := MODELS.build(id)
-	model.scale = Vector3.ONE * VISITOR_SIZE
-	home.add_child(model)
-	Paint.shelter(model)

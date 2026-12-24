@@ -14,10 +14,9 @@ const MOTE := Color("fff2b8")
 const NOTICE := 26.0
 const GAP := 1.5
 ## How long one stone of a wall or one bay of a fence is.
-const LENGTHS := {"wall": 1.1, "rail": 2.6}
-## Where the side walls between two grounds have a gate, measured from the middle.
-const SIDE_GATE := 56.0
+const LENGTHS := {"wall": 1.1, "rail": 2.6, "hedge": 2.2}
 const VIEWS := {
+	"mossy": "res://src/world/grounds/mossy_view.gd",
 	"prairie": "res://src/world/grounds/prairie_view.gd",
 	"seaside": "res://src/world/grounds/seaside_view.gd",
 }
@@ -32,6 +31,7 @@ var _stones: Array[Transform3D] = []
 var _tints: Array[Color] = []
 var _posts: Array[Transform3D] = []
 var _rails: Array[Transform3D] = []
+var _hedge := PackedVector2Array()
 var _walls := StaticBody3D.new()
 ## Gate -> the grounds that must be open before it opens.
 var _gates: Dictionary[Node3D, Array] = {}
@@ -56,6 +56,10 @@ func build(map: MapData, ground: ShaderMaterial, backdrop: Backdrop) -> void:
 	if not _posts.is_empty():
 		BoundaryKit.batch(self, POST, _posts)
 		BoundaryKit.batch(self, RAIL, _rails)
+	if not _hedge.is_empty():
+		var hedge := Foliage.new()
+		add_child(hedge)
+		hedge.build_hedge(_map, _hedge)
 	for what: String in _work.SPOTS:
 		_add_mark(what, _mark_at(what), _mark_width(what))
 	Session.garden_replaced.connect(refresh)
@@ -68,6 +72,32 @@ func build(map: MapData, ground: ShaderMaterial, backdrop: Backdrop) -> void:
 ## The turn that makes +Z look from one place toward another.
 static func _toward(from: Vector2, to: Vector2) -> float:
 	return atan2(to.x - from.x, to.y - from.y)
+
+
+## The closest point of any path, which is where people come from.
+func _nearest_walk(at: Vector2) -> Vector2:
+	var best := Vector2.INF
+	for walk in _map.paths:
+		for i in walk.size() - 1:
+			var closest := Geometry2D.get_closest_point_to_segment(at, walk[i], walk[i + 1])
+			if at.distance_squared_to(closest) < at.distance_squared_to(best):
+				best = closest
+	return best
+
+
+## Shows a model at a place, in the stead of the one before. "" clears the place.
+func _welcome(home: Node3D, id: String, size: float) -> void:
+	if home.get_meta("life", "") == id:
+		return
+	home.set_meta("life", id)
+	for old in home.get_children():
+		old.queue_free()
+	if id == "":
+		return
+	var model := MODELS.build(id)
+	model.scale = Vector3.ONE * size
+	home.add_child(model)
+	Paint.shelter(model)
 
 
 # --- What each garden adds ------------------------------------------------------------------------
@@ -134,13 +164,13 @@ func _add_side(side: Array) -> void:
 	var angle := deg_to_rad(side[0])
 	var out := Vector2.from_angle(angle)
 	var reach := minf(_map.edge_at(angle - 0.02), _map.edge_at(angle + 0.02)) + 3.0
-	var runs := [Vector2(MapData.EDGE_RADIUS, SIDE_GATE - GAP - 0.1), Vector2(SIDE_GATE + GAP + 0.1, reach)] if side[3] else [Vector2(MapData.EDGE_RADIUS, reach)]
+	var runs := [Vector2(MapData.EDGE_RADIUS, GROUNDS.SIDE_GATE - GAP - 0.1), Vector2(GROUNDS.SIDE_GATE + GAP + 0.1, reach)] if side[3] else [Vector2(MapData.EDGE_RADIUS, reach)]
 	for run: Vector2 in runs:
 		var count := roundi((run.y - run.x) / LENGTHS[_map.land["edge"]])
 		for i in count:
 			_lay_edge(out * lerpf(run.x, run.y, (i + 0.5) / count), angle + PI / 2.0, (run.y - run.x) / count)
 	if side[3]:
-		_add_gate(out * SIDE_GATE, angle + PI / 2.0, [side[1], side[2]])
+		_add_gate(out * GROUNDS.SIDE_GATE, angle + PI / 2.0, [side[1], side[2]])
 
 
 ## One length of the old edge, in the style of the garden. "angle" is the direction it faces.
@@ -151,6 +181,8 @@ func _lay_edge(point: Vector2, angle: float, length: float) -> void:
 			_lay_stones(point, angle, along, length)
 		"rail":
 			_lay_rails(point, angle, along, length)
+		"hedge":
+			_hedge.append(point)
 	# Taller than it looks, so that nobody hops over from a slope.
 	Props.add_box(_walls, Vector3(0.5, 4.4, length * 1.08), _map.on_ground(point) + Vector3.UP * 1.2, Basis(Vector3.UP, -angle))
 

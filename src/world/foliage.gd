@@ -105,7 +105,9 @@ func _trunk(scene: PackedScene, at: Vector3, height: float, turn := 0.0) -> Mesh
 func _add_fir(at: Vector3, height: float, tint: Color, pine: bool) -> void:
 	_add_body(at, height * 0.05, height)
 	_trunk(CONIFER_MODEL, at, height)
-	_plant_fir(at + Vector3.UP * height * 0.1, height * 0.92, tint, pine)
+	# Old trees have lost their lowest branches, so there is room to walk and to look below them.
+	var clear := lerpf(0.1, 0.24, smoothstep(12.0, 20.0, height))
+	_plant_fir(at + Vector3.UP * height * clear, height * (1.02 - clear), tint, pine)
 
 
 func _plant_fir(at: Vector3, height: float, tint: Color, pine := false) -> void:
@@ -196,6 +198,20 @@ func _add_hedge() -> void:
 		var point := Vector2.from_angle(angle) * (_map.edge_at(angle) + _rng.randf_range(-0.3, 0.9))
 		var size := _rng.randf_range(1.47, 2.13) * (1.0 + 0.19 * sin(angle * 13.0) + 0.11 * sin(angle * 7.0))
 		_add_cluster(_map.on_ground(point) + Vector3(0.0, size * 0.55, 0.0), size, HEDGE_GREENS[i % 3], EVERGREEN, HEDGE_MODEL)
+
+
+## One hedge along these points, as for the old edge inside a bigger garden.
+func build_hedge(map: MapData, points: PackedVector2Array) -> void:
+	_map = map
+	_rng.seed = 31
+	for i in points.size():
+		var size := _rng.randf_range(1.35, 1.8)
+		_add_cluster(_map.on_ground(points[i]) + Vector3(0.0, size * 0.5, 0.0), size, HEDGE_GREENS[i % 3], EVERGREEN, HEDGE_MODEL)
+	var leaves := ShaderMaterial.new()
+	leaves.shader = FOLIAGE_SHADER
+	for scene in _groups:
+		_draw(_groups[scene], GardenKit.mesh(scene), leaves)
+	_groups.clear()
 
 
 ## Split rails around the field.

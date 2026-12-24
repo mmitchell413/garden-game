@@ -7,6 +7,8 @@ const BEACH_TOP := 47.0
 const LOW_LINE := 65.0
 const TERRACES: Array[float] = [49.0, 56.0, 63.0]
 const TERRACE_RISE := 1.25
+## Height of the ground around the fallen giant.
+const LOG_FLOOR := 0.6
 const HILL_RISE := 4.6
 const HILL_RADIUS := 13.0
 
@@ -18,9 +20,26 @@ static func grounds(map: MapData, point: Vector2, inner: float, rise: float, ope
 			return _seaside(map, point, inner, rise, openness, village)
 		"farmhouse":
 			height += _hill(point, map.land["grounds"]["windmill"]["top"], 5.6, 17.0)
+		"stump":
+			height = _gully(map, point, height)
+			height = _under_the_log(map, point, height)
 	for stream in map.streams:
 		height = stream.carve(point, height)
 	return height
+
+
+## The banks rise before they drop to the stream.
+static func _gully(map: MapData, point: Vector2, height: float) -> float:
+	var gap := map.streams[0].distance(point)
+	return height + 1.5 * smoothstep(3.5, 8.0, gap) * (1.0 - smoothstep(9.0, 15.0, gap)) * smoothstep(MapData.EDGE_RADIUS - 2.0, 53.0, point.length())
+
+
+## Level ground under the fallen giant, so that it can be walked through.
+static func _under_the_log(map: MapData, point: Vector2, height: float) -> float:
+	var ends: Array = map.land["grounds"]["giant"]["log"]
+	var from := MapData.point_of(ends[0])
+	var to := MapData.point_of(ends[1])
+	return lerpf(LOG_FLOOR, height, smoothstep(6.0, 12.0, point.distance_to(Geometry2D.get_closest_point_to_segment(point, from, to))))
 
 
 ## One round hill, level at the top.

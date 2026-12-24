@@ -60,6 +60,11 @@ static func add_material(market: Market, id: String, count: int) -> void:
 
 # --- What each garden answers for itself ----------------------------------------------------------
 
+## Sets up a ground when its gate opens.
+static func prepare(_ground: String, _market: Market) -> void:
+	pass
+
+
 ## What to say when a gate opens.
 static func opened(_ground: String, _hour: float, _market: Market) -> String:
 	return ""
