@@ -28,6 +28,15 @@ const STRIDE := 1.15
 const DEEP_SNOW := 0.15
 const BEACH_WIDTH := 9.0
 const PATH_HALF := 1.0
+## Where the third-person camera sits from the eyes: right, up and back. High enough to see
+## the gaps between plants.
+const VIEW_ARM := Vector3(1.5, 1.55, 2.68)
+## Rooms are too low and too full for the raised view.
+const ROOM_ARM := Vector3(1.03, 0.49, 2.46)
+## The steepest the raised camera looks down on the eyes, so it never swings over the top.
+const MAX_ARM_ANGLE := 1.22
+## With less room than this behind the eyes, the view goes to first person.
+const CLOSEST_VIEW := 0.7
 
 var peer_id := 1
 var is_own := false
@@ -45,7 +54,6 @@ var _camera: Camera3D
 var _clearance: PhysicsShapeQueryParameters3D
 var _outside := false
 var _arm_fraction := 1.0
-var _tending := 0.0
 var taking_photo := false
 var _name_tag: Label3D
 var _target_position := Vector3.ZERO
@@ -245,29 +253,21 @@ func _place_camera(delta: float) -> void:
 	var outside := Settings.third_person and not taking_photo and belt != null and not belt.is_building and lift < 0.05
 	if outside:
 		# Retract immediately at walls and ease back out once the path is clear.
-		# A lower shoulder keeps the horizon in view. Ease in only when the
-		# eye ray is on soil. Aiming, photo mode and building keep their own lens.
-		var tending := not belt.target.is_empty() and not Settings.less_motion
-		_tending = lerpf(_tending, 1.0 if tending else 0.0, 1.0 - exp(-5.2 * delta))
-		var arm := Vector3(1.03, 0.49, 2.46).lerp(Vector3(1.07, 0.14, 1.86), _tending)
-		# Keep some horizontal separation when looking steeply down into a bed.
-		arm = arm.rotated(Vector3.RIGHT, -minf(pitch, 0.0) * _tending * 0.52)
+		var arm := ROOM_ARM if belt.indoors() else VIEW_ARM
+		arm = arm.rotated(Vector3.RIGHT, maxf(atan2(arm.y, arm.z) - pitch - MAX_ARM_ANGLE, 0.0))
 		_clearance.transform = Transform3D(Basis.IDENTITY, _eyes.global_position)
 		_clearance.motion = _eyes.global_basis * arm
 		var safe := get_world_3d().direct_space_state.cast_motion(_clearance)[0]
 		_arm_fraction = minf(safe, _arm_fraction + delta * 3.0)
-		outside = _arm_fraction > 0.26
+		outside = arm.length() * _arm_fraction > CLOSEST_VIEW
 		if outside:
 			_camera.position = arm * _arm_fraction
 			# Converge on the eye ray at soil level so the selected bed stays centered.
 			var focus := clampf(EYE_HEIGHT / maxf(-sin(pitch), 0.01), 1.0, 3.5)
 			_camera.basis = Basis.looking_at(Vector3.FORWARD * focus - _camera.position)
-	if outside:
-		_camera.fov = Settings.field_of_view * (1.0 - 0.155 * _tending * _arm_fraction)
-	else:
-		_tending = 0.0
-		if not taking_photo:
-			_camera.fov = Settings.field_of_view
+	if not taking_photo:
+		_camera.fov = Settings.field_of_view
+	if not outside:
 		_camera.transform = Transform3D.IDENTITY
 	if outside != _outside:
 		_outside = outside
