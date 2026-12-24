@@ -8,9 +8,9 @@ signal card_closed
 
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 9.0
-const HINTS := "{right_tool}  choose tool     {build}  build     {calendar}  calendar     {journal}  journal     {camera}  camera     {toggle_view}  view     {pause}  all keys"
+const HINTS := "{right_tool}  choose tool     {build}  build     {calendar}  calendar     {journal}  journal     {inventory}  inventory     {camera}  camera     {toggle_view}  view     {pause}  all keys"
 ## Names of buttons are longer, so fewer fit.
-const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {toggle_view}  view     {pause}  all buttons"
+const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {inventory}  inventory      {pause}  all buttons"
 ## How long the eyes stay closed and open again on a new day.
 const MORNING_SECONDS := 3.6
 const NOTES_SECONDS := 25.0
@@ -45,6 +45,7 @@ var _net: MeshInstance3D
 var _swing := 0.0
 var _journal := JournalCard.new()
 var _mail := preload("res://src/ui/mail_card.gd").new()
+var _inventory := InventoryCard.new()
 var _travel := TravelCard.new()
 ## The question before a journey, or who is still thinking about it.
 var _trip := PanelContainer.new()
@@ -153,6 +154,11 @@ func _ready() -> void:
 	middle.add_child(_journal)
 	middle.add_child(_mail)
 	_mail.closed.connect(_on_card_closed)
+	middle.add_child(_inventory)
+	_inventory.closed.connect(_on_card_closed)
+	_inventory.seeds_chosen.connect(func(species: Species, saved: bool) -> void: _belt.take_packet(species, saved))
+	_inventory.tool_chosen.connect(func(tool: Garden.Tool) -> void: _belt.choose(tool))
+	_inventory.decoration_chosen.connect(func(kind_id: String) -> void: _builder.open_with(kind_id))
 	middle.add_child(_travel)
 	_travel.closed.connect(_on_card_closed)
 	_journal.closed.connect(_on_card_closed)
@@ -382,7 +388,7 @@ func _open_travel() -> void:
 
 
 func is_card_open() -> bool:
-	return _stall.visible or _journal.visible or _travel.visible or _mail.visible
+	return _stall.visible or _journal.visible or _travel.visible or _mail.visible or _inventory.visible
 
 
 func focus_card() -> void:
@@ -392,6 +398,8 @@ func focus_card() -> void:
 		_stall.refresh()
 	elif _mail.visible:
 		_mail.focus_card()
+	elif _inventory.visible:
+		_inventory.focus_card()
 	elif _travel.visible:
 		_travel.refresh()
 
@@ -402,6 +410,7 @@ func close_cards() -> void:
 	_journal.close()
 	_travel.close()
 	_mail.close()
+	_inventory.close()
 
 
 func open_journal(ribbons := false) -> void:
@@ -410,6 +419,17 @@ func open_journal(ribbons := false) -> void:
 	_show_calendar(false)
 	_belt.is_reading = true
 	_journal.open(_belt.seed_species(), _belt.saved_packet, ribbons)
+	Sounds.play("page")
+	_match_builder()
+	card_opened.emit()
+
+
+func open_inventory() -> void:
+	if is_card_open() or is_building() or not is_instance_valid(_belt) or Session.is_in_bed(Session.own_id()):
+		return
+	_show_calendar(false)
+	_belt.is_reading = true
+	_inventory.open()
 	Sounds.play("page")
 	_match_builder()
 	card_opened.emit()
@@ -460,6 +480,9 @@ func _celebrate(patch: Dictionary) -> void:
 			_show_toast("Ring the garden bell together!\nA friend has 12 seconds to answer.")
 		else:
 			_show_toast("Grand Botanical Garden   ·   %d of 4 restored\nHear the neighbors' stories at the market." % STORIES.restored(Session.garden.market.stories))
+	if patch.has("gathered") and patch.gathered.get("by") == Session.own_id():
+		var kind: String = patch.gathered.kind
+		_show_toast("+1 %s   ·   %d in all" % [RawMaterial.find(kind).title, Session.garden.market.materials[kind]])
 	if patch.has("bottled"):
 		var honey: Dictionary = Market.HONEY[patch.bottled]
 		_show_toast("%s bottled! Bramble pays %d coins a jar." % [honey.name, honey.price])
@@ -534,12 +557,21 @@ func _match_builder() -> void:
 	_toolbar.visible = not _belt.indoors() and not _builder.is_open and not reading and not _net.visible and not _hive and _story_spot == ""
 	_build_bar.visible = _builder.is_open and not reading
 	_hints.visible = _toolbar.visible
-	_prompt.offset_top = -120 if _builder.is_open else (132 if _hive or _story_spot != "" or _belt.indoors() else 26)
+	_prompt.offset_top = _prompt_top()
 	_hold_bar.offset_top = 118 if _hive else 14
 	_hold_bar.offset_bottom = _hold_bar.offset_top + 10
 	_toast.offset_top = -205 if _builder.is_open else -120
 	_toast.reset_size()
 	_toast.visible = not reading
+
+
+## Below the middle, and lower where the words would cover what they are about.
+func _prompt_top() -> float:
+	if _builder.is_open:
+		return -120.0
+	if _hive or _story_spot != "" or _belt.indoors():
+		return 132.0
+	return 104.0 if _belt.node_target else 26.0
 
 
 func is_building() -> bool:
@@ -941,6 +973,7 @@ func _refresh_target() -> void:
 	_next_step.visible = not _belt.indoors() and target.is_empty() and not _notes.visible and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
 	_prompt.text = "" if is_reading else Controls.fill(_prompt_text())
 	_prompt.visible = _prompt.text != ""
+	_prompt.offset_top = _prompt_top()
 	_prompt.reset_size()
 	_build_bar.visible = _builder.is_open and not _calendar.visible
 	if target.is_empty():

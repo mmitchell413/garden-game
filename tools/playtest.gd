@@ -70,6 +70,22 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			var outing := Session.garden.outing
 			print("project ", Session.clock.day, " ", Session.garden.project.snapshot())
 			print("outing ", Session.clock.day, " ", outing.id, " ", outing.variant, " ", outing.stage, " ", outing.done, " ", Session.outing_clue())
+		"nodes":
+			for id in Session.garden.wilds.standing:
+				print("node: ", Session.garden.wilds.standing[id])
+		"node":
+			if _own() == null or not await _stand_by_node(rest):
+				return false
+		"stand":
+			if words.size() < 3 or _own() == null:
+				return false
+			_own().stand_at(Place.here.map().on_ground(Vector2(words[1].to_float(), words[2].to_float())) + Vector3.UP * 0.05)
+			await _frames(20)
+		"materials":
+			if not Session.is_host():
+				return false
+			for material in RawMaterial.all():
+				Session.garden.market.materials[material.id] = rest.to_int()
 		"click":
 			return await _click(rest)
 		"type":
@@ -358,3 +374,19 @@ func _print_state() -> void:
 		report["position"] = _own().position.snappedf(0.01)
 		report["on_floor"] = _own().is_on_floor()
 	print("state: ", report)
+
+
+## Stands a step from today's first node of a kind, on the side towards the garden.
+func _stand_by_node(kind: String) -> bool:
+	for id in Session.garden.wilds.standing:
+		var node := Session.garden.wilds.standing[id]
+		if node["kind"] != kind:
+			continue
+		var at: Vector2 = node["at"]
+		var map := Place.here.map()
+		_own().stand_at(map.on_ground(at - at.normalized() * 1.9) + Vector3.UP * 0.05)
+		await _frames(20)
+		_look_at(map.on_ground(at) + Vector3.UP * 0.2)
+		await _frames(20)
+		return true
+	return false

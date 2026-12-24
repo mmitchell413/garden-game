@@ -174,14 +174,18 @@ func _garden_together(own: Gnome) -> void:
 	_check(Session.garden.soil[Garden.square_of(FAR_SLOT)]["ground"] == Garden.Ground.ROUGH,
 		"nobody can dig from across the garden")
 
+	await _gather_together(own)
+
 	# Once the host says no, a guest's request changes nothing.
 	if _role == "host":
 		Session.let_guests(false, true)
 	_check(await _wait_for(func() -> bool: return not Session.guests_may_build, 4.0), "everyone hears who may build")
 	if _role == "guest":
 		Session.build("tap", Vector2i(_slot * 4, 11), Vector2i(_slot * 4, 11))
+		Session.craft("log_stool")
 	await _seconds(0.7)
 	_check(Session.garden.layout.pieces.size() == 5, "and guests cannot build after that")
+	_check(not Session.garden.market.crafted.has("log_stool"), "or craft")
 
 	await _go_to_market(own)
 
@@ -197,6 +201,29 @@ func _garden_together(own: Gnome) -> void:
 	_check(Session.sleepers.is_empty(), "and everyone wakes")
 	for id in Session.garden.plants:
 		_check(Session.garden.stage_of(id) == Garden.Stage.SPROUT, "every radish has sprouted")
+
+
+## Everyone works on a node of their own, and what they gather is shared.
+func _gather_together(own: Gnome) -> void:
+	var wilds := Session.garden.wilds
+	_check(wilds.standing.size() == 15, "today's nodes reach everyone, saw %d" % wilds.standing.size())
+	var id: int = wilds.standing.keys()[_slot]
+	var at: Vector2 = wilds.standing[id]["at"]
+	own.position = Place.here.map().on_ground(at) + Vector3(1.3, 0.2, 0.0)
+	await _seconds(0.7)
+	while wilds.standing.has(id):
+		Session.gather(id, RawMaterial.find(wilds.standing[id]["kind"]).tool, Vector2(own.position.x, own.position.z))
+		await _seconds(0.2)
+	_check(await _wait_for(func() -> bool: return wilds.standing.size() == 11, 5.0),
+		"four nodes are gathered, saw %d left" % wilds.standing.size())
+	if _role == "host":
+		Session.garden.market.materials["wood"] = 5
+		Session.garden.market.materials["willow"] = 1
+	await _seconds(0.4)
+	if _slot == 1:
+		Session.craft("bench")
+	_check(await _wait_for(func() -> bool: return Session.garden.market.crafted.get("bench", 0) == 1, 4.0),
+		"a guest crafts a bench for everyone")
 
 
 func _restore_together(own: Gnome) -> void:

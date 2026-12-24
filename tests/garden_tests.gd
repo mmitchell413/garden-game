@@ -26,6 +26,8 @@ func _ready() -> void:
 	_test_patches()
 	_test_building()
 	_test_decor()
+	_test_gathering()
+	_test_crafting()
 	_test_moving()
 	_test_water()
 	_test_beds_and_covers()
@@ -450,6 +452,79 @@ func _test_decor() -> void:
 	_equal(guest.market.coins, Market.START_COINS - 4 * PieceKind.find("picket_fence").cost, "a drag buys a straight fence")
 	_check(guest.layout.piece_at(decor, at + Vector2i(3, 0)) != 0, "the last picket is on the chosen axis")
 	_equal(garden.layout.pieces, guest.layout.pieces, "all decorations agree after building and turning")
+
+
+func _test_gathering() -> void:
+	var map := Place.find(Place.HOME).map()
+	var garden := Garden.new()
+	garden.wilds.scatter(map, 3, 77)
+	for kind in RawMaterial.all():
+		_check(garden.wilds.count_of(kind.id) >= WildNodes.OF_EACH, "every day brings some %s" % kind.title)
+		_check(kind.tool >= 0 and kind.least <= kind.most, "%s has a tool" % kind.title)
+	_equal(garden.wilds.standing.size(), RawMaterial.all().size() * WildNodes.OF_EACH + WildNodes.EXTRA, "there is room for all of them")
+	var other := Garden.new()
+	other.wilds.scatter(map, 4, 77)
+	_check(other.wilds.standing.values()[0]["at"] != garden.wilds.standing.values()[0]["at"], "the next day they stand elsewhere")
+	_check(not other.wilds.standing.keys().any(func(id: int) -> bool: return garden.wilds.standing.has(id)), "and none answers to an old name")
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	_equal(guest.wilds.standing, garden.wilds.standing, "guests see the same ones")
+	_equal(guest.wilds.night, 3, "and know which night they are from")
+	var id: int = garden.wilds.standing.keys()[0]
+	var node := garden.wilds.standing[id].duplicate()
+	var kind := RawMaterial.find(node["kind"])
+	var wrong := Garden.Tool.HOE
+	_check(garden.gather(id, wrong, node["at"]).is_empty(), "the hoe gathers nothing")
+	_equal(garden.offer_node(id, wrong)["tool"], kind.tool, "the prompt names the right tool")
+	_check(garden.gather(id, kind.tool, node["at"] + Vector2(9, 0)).is_empty(), "nobody gathers from afar")
+	for i: int in node["left"]:
+		guest.apply_patch(garden.gather(id, kind.tool, node["at"]))
+	_check(garden.gather(id, kind.tool, node["at"]).is_empty(), "a used up node gives nothing more")
+	_equal(garden.market.materials[kind.id], node["left"], "each use gives one")
+	_equal(guest.market.materials, garden.market.materials, "materials are shared")
+	_equal(guest.wilds.standing, garden.wilds.standing, "and the node is gone for guests too")
+	var saved := Garden.from_dictionary(guest.to_dictionary())
+	_equal(saved.market.materials, garden.market.materials, "materials are saved")
+	var raw := garden.to_dictionary()
+	raw.erase("wilds")
+	raw["market"].erase("materials")
+	raw["market"].erase("crafted")
+	_check(Garden.from_dictionary(raw) != null and Garden.from_dictionary(raw).wilds.night == -1, "older saves open and wait for new nodes")
+	raw["wilds"] = {"night": 1, "standing": {5: {"kind": "gold", "at": Vector2.ZERO, "left": 1}, 6: "log"}}
+	_check(Garden.from_dictionary(raw).wilds.standing.is_empty(), "nonsense nodes are left out")
+
+
+func _test_crafting() -> void:
+	var garden := Garden.new()
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	var at := Vector2i(7, 7)
+	for kind in PieceKind.all():
+		for material_id in kind.craft:
+			_check(RawMaterial.find(material_id) != null and kind.craft[material_id] > 0, "%s is made of real things" % kind.title)
+	_check(garden.craft("log_stool").is_empty(), "nothing is made out of nothing")
+	_check(garden.craft("bloom_bunny").is_empty() and garden.craft("tap").is_empty(), "only recipes can be crafted")
+	_check(garden.build("log_stool", at, at).is_empty(), "a stool has to be crafted first")
+	garden.market.materials = {"wood": 7}
+	guest.apply_patch(garden.craft("log_stool"))
+	_equal([guest.market.materials["wood"], guest.market.crafted], [4, {"log_stool": 1}], "wood becomes a stool")
+	_equal(Garden.from_dictionary(guest.to_dictionary()).market.crafted, {"log_stool": 1}, "and is saved")
+	guest.apply_patch(garden.build("log_stool", at, at))
+	_equal(guest.market.crafted, {}, "placing it takes it out of the inventory")
+	_equal(guest.market.coins, Market.START_COINS, "for no coins")
+	_check(garden.build("log_stool", at + Vector2i(2, 0), at + Vector2i(2, 0)).is_empty(), "there was only one")
+	var stool := garden.layout.piece_at(PieceKind.Layer.DECOR, at)
+	garden = Garden.from_dictionary(garden.to_dictionary())
+	guest.apply_patch(garden.take_back(stool))
+	_equal(guest.market.crafted, {"log_stool": 1}, "taking it back puts it in the inventory, even after loading")
+	# Two crafted pickets and two bought ones.
+	garden.craft("picket_fence")
+	garden.craft("picket_fence")
+	var pickets := PieceKind.find("picket_fence")
+	_equal(garden.build_cost(pickets, at, at + Vector2i(3, 0)), 2 * pickets.cost, "coins pay only for what was not crafted")
+	garden.build("picket_fence", at, at + Vector2i(3, 0))
+	_equal([garden.market.coins, garden.market.crafted], [Market.START_COINS - 2 * pickets.cost, {"log_stool": 1}], "a fence uses crafted pickets first")
+	for i in 4:
+		garden.take_back(garden.layout.piece_at(PieceKind.Layer.DECOR, at + Vector2i(i, 0)))
+	_equal([garden.market.coins, garden.market.crafted["picket_fence"]], [Market.START_COINS, 2], "and each goes back where it came from")
 
 
 ## Moves and turns a bed with everything in it, there and back.

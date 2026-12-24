@@ -20,7 +20,7 @@ const CHANGEABLE: Dictionary[String, String] = {
 	"move_right": "Walk right", "skip_along": "Skip along", "jump": "Hop",
 	"use_tool": "Use tool", "right_tool": "Right tool for the job", "next_seed": "Next seeds, or turn a piece",
 	"interact": "Talk, sleep or travel", "build": "Build", "move_piece": "Move a piece", "take_back": "Take a piece back",
-	"calendar": "Calendar", "journal": "Journal", "camera": "Camera and album", "wave": "Wave", "pass_hour": "Let an hour pass",
+	"calendar": "Calendar", "journal": "Journal", "inventory": "Inventory", "camera": "Camera and album", "wave": "Wave", "pass_hour": "Let an hour pass",
 	"toggle_view": "Switch first and third person",
 	"agree": "Say yes to a trip", "decline": "Say no to a trip",
 }
@@ -30,7 +30,7 @@ const PAD_BUTTONS: Dictionary[String, JoyButton] = {
 	"skip_along": JOY_BUTTON_LEFT_STICK, "wave": JOY_BUTTON_RIGHT_STICK, "build": JOY_BUTTON_DPAD_UP,
 	"group_previous": JOY_BUTTON_DPAD_LEFT, "group_next": JOY_BUTTON_DPAD_RIGHT, "journal": JOY_BUTTON_DPAD_RIGHT,
 	"camera": JOY_BUTTON_DPAD_LEFT, "toggle_view": JOY_BUTTON_B,
-	"calendar": JOY_BUTTON_BACK, "pass_hour": JOY_BUTTON_DPAD_DOWN, "pause": JOY_BUTTON_START,
+	"calendar": JOY_BUTTON_BACK, "inventory": JOY_BUTTON_DPAD_DOWN, "pause": JOY_BUTTON_START,
 	"agree": JOY_BUTTON_Y, "decline": JOY_BUTTON_B,
 }
 ## Action -> axis, and which way along it.
@@ -224,7 +224,7 @@ func fill(text: String) -> String:
 	text = text.replace("{hold_take_back}", _hold_name("take_back"))
 	text = text.replace("{drag}", "%s, move, then %s again" % [name_of("use_tool"), name_of("use_tool").to_lower() if not is_pad else name_of("use_tool")] if Settings.tap_to_hold
 		else "Hold %s and move" % name_of("use_tool") if is_pad else "%s and drag" % name_of("use_tool"))
-	text = text.replace("{tools}", "%s and %s" % [name_of("tool_previous"), name_of("tool_next")] if is_pad else "1 to 6 or wheel")
+	text = text.replace("{tools}", "%s and %s" % [name_of("tool_previous"), name_of("tool_next")] if is_pad else "1 to 8 or wheel")
 	text = text.replace("{groups}", "D-pad left and right" if is_pad else "1 to 7")
 	for action in InputMap.get_actions():
 		var mark := "{%s}" % action

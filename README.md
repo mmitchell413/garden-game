@@ -23,11 +23,12 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | Shift | Skip along |
 | Space | Hop |
 | Click | Use the tool in hand (hold to dig up a plant) |
-| 1 to 6 or mouse wheel | Change tool |
+| 1 to 8 or mouse wheel | Change tool |
 | Q | Take the right tool for what you are looking at |
 | R | Next seed packet, with the trowel in hand |
 | B | Build: beds, paths, water, supports and covers |
 | J | Journal of all hundred plants, and your seed box |
+| I | Inventory: seeds, harvest, materials and decorations, and crafting |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
 | C | Calendar and three-day forecast |
 | E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, or take the Mole Road at the round door |
@@ -46,6 +47,17 @@ and near the center. Keep a picture of each season and each of seven animals to
 fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame at
 cottage** to put a favorite on an easel by the door. Your 24 photos stay on this
 device across gardens and co-op games. A full album waits for you to make room.
+
+Fallen logs, stone piles, clay patches, willow clumps and piles of pinecones turn up in new
+places in every garden each morning. Each has its own tool: the hatchet, the pick, the shovel, the
+shears and the basket. **Q** or LT takes out the right one, and holding the tool button keeps
+working until nothing is left. Whatever is still there at midnight is gone, and a new set arrives.
+
+Press **I** or D-pad down for the inventory, which everyone in the garden shares. Under **Craft**,
+materials become decorations. The log stool, fire ring, birdbath, clay urn, scarecrow and pinecone
+chime can only be crafted. Pickets, benches, rose arches, lanterns and signs can be crafted or
+bought. A finished decoration waits under **Decorations** until you choose **Place it**, and taking
+it back returns it there.
 
 Open **Journal → Ribbons** for eight shared garden goals. Select a rosette to see
 how to earn it and what is still missing. Your ribbons hang on the wooden rack
@@ -137,7 +149,7 @@ an Xbox controller.
 | X | Talk, sleep or travel. Move a piece while building |
 | Y | Next seed packet. Turn a piece while building. Say yes to a trip |
 | B | Close a page. Hold to take a piece back. Say no to a trip |
-| D-pad | Left for the camera, up to build, right for the journal, down to let an hour pass. Left and right change group while building |
+| D-pad | Left for the camera, up to build, right for the journal, down for the inventory. Left and right change group while building |
 | View and Menu | Calendar, and taking a break |
 
 Dig a patch, rake it with the hoe, plant with the trowel and water it. The day ends
@@ -336,6 +348,9 @@ Two Claude Code agents in `.claude/agents` review each stage before it is merged
 bugs.
 
 ## Sounds
+
+`tools/icons/bake_icons.gd` photographs the materials and craftable pieces for the inventory. Run it
+again after changing one of their models. `tools/models/gathering.py` builds those models.
 
 `tools/sounds/make_sounds.py` makes every sound and tune in `assets/sounds` with Python, numpy
 and ffmpeg. To use a recording instead, replace the file and keep its name. A name that ends in

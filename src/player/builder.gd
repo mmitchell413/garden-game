@@ -26,8 +26,9 @@ var hold_progress := 0.0
 var _gnome: Gnome
 var _belt: ToolBelt
 var _view: BuildView
-## The option last chosen in each group.
-var _choices: Array[int] = []
+## The kind last chosen in each group, or "" for the first. The list grows and shrinks with
+## what has been crafted, so a number would not do.
+var _choices: Array[String] = []
 var _square := NOWHERE
 var _drag_from := NOWHERE
 var _turns := 0
@@ -49,7 +50,7 @@ func setup(gnome: Gnome, belt: ToolBelt, view: BuildView) -> void:
 	_choices.resize(PieceKind.GROUPS.size())
 	Session.permissions_changed.connect(_on_permissions_changed)
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
-		if is_open and (patch.get("sanctuary", false) or (patch.has("firefly") and Session.garden.market.has_plan("moon_lamp"))):
+		if is_open and (patch.has("market") or patch.get("sanctuary", false) or (patch.has("firefly") and Session.garden.market.has_plan("moon_lamp"))):
 			chose.emit()
 		_aim())
 	Session.garden_replaced.connect(_aim)
@@ -61,12 +62,31 @@ func setup(gnome: Gnome, belt: ToolBelt, view: BuildView) -> void:
 func options() -> Array[PieceKind]:
 	var kinds := PieceKind.in_group(PieceKind.GROUPS[group])
 	if PieceKind.GROUPS[group] in ["decor", "wildlife"]:
-		return kinds.filter(func(item: PieceKind) -> bool: return Session.garden.market.has_plan(item.id))
+		var market := Session.garden.market
+		return kinds.filter(func(item: PieceKind) -> bool:
+			# The last one placed stays chosen, so the next press never buys something else.
+			var is_there := not item.is_craft_only() or market.crafted.has(item.id) or item.id == _choices[group]
+			return market.has_plan(item.id) and is_there)
 	return kinds
 
 
 func kind() -> PieceKind:
-	return options()[_choices[group]]
+	var kinds := options()
+	for item in kinds:
+		if item.id == _choices[group]:
+			return item
+	return kinds[0]
+
+
+## Opens the plans with one kind of piece chosen.
+func open_with(kind_id: String) -> void:
+	if not Session.may_build(_gnome.peer_id) or _belt.indoors():
+		Session.told.emit("Step outside to place this." if _belt.indoors() else "The host is keeping the building to themselves for now.")
+		return
+	group = PieceKind.GROUPS.find(PieceKind.find(kind_id).group)
+	_choices[group] = kind_id
+	_set_open(true)
+	chose.emit()
 
 
 func close() -> void:
@@ -164,7 +184,8 @@ func _step_choice(step: int) -> void:
 	if carrying:
 		return
 	_drag_from = NOWHERE
-	_choices[group] = posmod(_choices[group] + step, options().size())
+	var kinds := options()
+	_choices[group] = kinds[posmod(kinds.find(kind()) + step, kinds.size())].id
 	chose.emit()
 
 
@@ -354,12 +375,16 @@ func _price_text(from: Vector2i) -> String:
 	if kind().id in ["moon_lamp", "sanctuary"] or kind().id in GardenCalendar.PRIZES:
 		return "free"
 	var cost := Session.garden.build_cost(kind(), from, _square, _gnome.peer_id)
+	if cost == 0 and Session.garden.market.crafted.has(kind().id):
+		return "from your inventory"
 	if cost < 0:
 		return "%d coins back" % -cost
 	return "%d coins" % cost
 
 
 func _refund_text() -> String:
+	if Session.garden.layout.pieces[piece].get("made", false):
+		return ", into your inventory"
 	var refund := Session.garden.refund_of(piece)
 	return ", %d coins back" % refund if refund else ""
 

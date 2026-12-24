@@ -1,6 +1,6 @@
 class_name Toolbar
 extends VBoxContainer
-## The six tools along the bottom, with the seed packet or basket contents above them.
+## The tools along the bottom, with the seed packet or basket contents above them.
 
 var _belt: ToolBelt
 var _slots: Array[PanelContainer] = []
@@ -76,8 +76,20 @@ func refresh() -> void:
 			_detail_title.text = "In the shared basket"
 			_detail_note.text = GardenWords.stores_text(Session.garden)
 			_detail.visible = true
+		Garden.Tool.HATCHET:
+			_show_material("wood")
+		Garden.Tool.PICK:
+			_show_material("stone")
 		_:
 			_detail.visible = false
+
+
+func _show_material(id: String) -> void:
+	var material := RawMaterial.find(id)
+	var today := Session.garden.wilds.count_of(id)
+	_detail_title.text = Controls.fill("%s: %d     {inventory}  inventory") % [material.title.capitalize(), Session.garden.market.materials.get(id, 0)]
+	_detail_note.text = "%s %s in this garden today." % [today if today else "No", material.node if today == 1 else material.nodes]
+	_detail.visible = true
 
 
 ## Numbers only mean something on a keyboard.
@@ -88,7 +100,7 @@ static func slot_name(index: int, title: String) -> String:
 func _make_slot(index: int) -> Control:
 	var slot := PanelContainer.new()
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slot.custom_minimum_size = Vector2(106, 96)
+	slot.custom_minimum_size = Vector2(116, 96)
 	slot.size_flags_vertical = Control.SIZE_SHRINK_END
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER

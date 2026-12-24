@@ -2,7 +2,7 @@ extends Node
 ## Checks of invites, keys, settings, sounds and art. Run with tests/run.sh.
 
 const EVERY_SOUND: Array[String] = [
-	"dig", "till", "plant", "water", "snip", "pick", "pull", "knock", "step_grass", "step_stone",
+	"dig", "till", "chop", "crack", "plant", "water", "snip", "pick", "pull", "knock", "step_grass", "step_stone",
 	"step_wood", "step_snow", "step_sand", "page", "tap", "dull", "coins", "door", "robin", "songbird",
 	"dove", "owl", "gull", "bee", "frog", "voice", "thunder", "cue_sprout", "cue_harvest", "cue_discover",
 	"cue_night", "tune_title", "tune_spring", "tune_summer", "tune_autumn", "tune_winter", "tune_market",
@@ -41,6 +41,8 @@ func _ready() -> void:
 	_test_no_mark_is_left()
 	_test_guide()
 	_test_journal_ui()
+	_test_inventory()
+	_test_nodes_view()
 	_test_door()
 	_test_opening_to_friends()
 	print("%d checks, %d failed" % [_checks, _failures])
@@ -162,7 +164,7 @@ func _test_gnome() -> void:
 	_equal(model._gloves[1].mesh, GardenKit.mesh(GardenKit.WAVE), "raised palm opens")
 	model.animate(GnomeModel.WAVE_SECONDS, 0.0, 0.0)
 	_equal(model._gloves[1].mesh, GardenKit.mesh(GnomeModel.HAND), "relaxed palm returns")
-	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]:
+	for tool in ToolModel.LONG:
 		model.hold_tool(tool)
 		model.wave()
 		model.animate(0.4, 0.0, 0.0)
@@ -627,7 +629,7 @@ func _test_first_person_tools() -> void:
 		belt._show_tool()
 		belt._move_hand(1.0)
 		var rest := belt._hand.transform
-		var two_hands: bool = tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]
+		var two_hands: bool = tool in ToolModel.LONG
 		_equal(belt._support.visible, two_hands, "only long tools need the left glove")
 		belt._swing_left = ToolBelt.SWING_SECONDS
 		for frame in 11:
@@ -658,7 +660,7 @@ func _test_tools() -> void:
 	_equal(shower.multimesh.visible_instance_count, shower.DROPS, "switching tools during a pour is safe")
 	shower._process(0.5)
 	_check(shower.is_queued_for_deletion(), "splash clears after the last drop lands")
-	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.SHEARS, Garden.Tool.BASKET]:
+	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.SHEARS, Garden.Tool.BASKET, Garden.Tool.HATCHET, Garden.Tool.PICK]:
 		var model := ToolModel.create(tool)
 		var shears: bool = tool == Garden.Tool.SHEARS
 		_equal(model.get_child_count(), 2 if shears else 1, "tool has one mesh per moving part")
@@ -783,7 +785,9 @@ func _test_controller() -> void:
 	Controls.is_pad = true
 	_equal(Controls.fill("{walk}, {hold}, {interact}, {build}, {calendar}"), "Left stick, Hold RT, X, D-pad up, View button", "names on a controller")
 	for action: String in Controls.CHANGEABLE:
-		_check(Controls.name_of(action) != "?", "%s has a button" % action)
+		# A controller has no button to spare for letting an hour pass.
+		if action != "pass_hour":
+			_check(Controls.name_of(action) != "?", "%s has a button" % action)
 	Controls.is_pad = false
 	var press := InputEventJoypadButton.new()
 	press.pressed = true
@@ -832,6 +836,72 @@ func _test_journal_ui() -> void:
 	current.id = Place.here.id
 	_equal(TravelCard.state_text(current, Market.new()), "You are here", "travel identifies the current garden by ID")
 	_equal(CozyTheme.REGIONS.size(), CozyTheme.Art.size(), "one region for each painted sprite")
+
+
+func _test_inventory() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0, 0))
+	var market := Session.garden.market
+	market.seeds = {"radish": 3, Species.SAVED + "radish": 2, "pea": 0}
+	market.materials = {"stone": 5, "wood": 3}
+	var card := InventoryCard.new()
+	card.theme = CozyTheme.create()
+	add_child(card)
+	card.open()
+	_check(Session.is_talking, "time waits while a gardener alone looks through the inventory")
+	_equal(card._items().size(), 2, "a packet and a saved variety, and no empty ones")
+	card._sift(InventoryCard.Filter.SAVED)
+	_equal(card._items(), [Species.SAVED + "radish"] as Array[String], "saved varieties on their own")
+	card._turn_to(InventoryCard.Page.HARVEST)
+	_check(card._empty.visible and not card._act.visible, "an empty basket says so")
+	market.put_in_basket(Species.find("radish"), 4, 1.0)
+	card._refresh()
+	_equal(card._items(), ["radish"] as Array[String], "the harvest is in the inventory")
+	card._turn_to(InventoryCard.Page.MATERIALS)
+	_equal(card._grid.get_child_count(), RawMaterial.all().size(), "every material is listed")
+	card._turn_to(InventoryCard.Page.DECORATIONS)
+	_equal(card._act.text, "Go to Craft", "nothing to place leads to crafting")
+	card._on_act()
+	_equal(card._page, InventoryCard.Page.CRAFT, "and opens it")
+	card._look_at("fire_ring")
+	_check(not card._act.disabled, "a fire ring can be made")
+	card._on_act()
+	_equal([market.crafted, market.materials["stone"]], [{"fire_ring": 1}, 0], "crafting uses the materials")
+	_check(card._act.disabled, "there is not enough for another")
+	card._turn_to(InventoryCard.Page.DECORATIONS)
+	var asked: Array[String] = []
+	card.decoration_chosen.connect(func(id: String) -> void: asked.append(id))
+	card._on_act()
+	_equal(asked, ["fire_ring"] as Array[String], "placing it opens the plans")
+	_check(not card.visible and not Session.is_talking, "and closes the inventory")
+	for page: InventoryCard.Page in InventoryCard.Page.values():
+		card._page = page
+		for id in card._items():
+			_check(card._picture_of(id, 32) != null, "there is a picture of %s" % id)
+	card.free()
+	Session.leave()
+
+
+func _test_nodes_view() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0, 0))
+	var view := NodesView.new()
+	add_child(view)
+	view.build(Place.here.map())
+	var wilds := Session.garden.wilds
+	_equal(view._shown.size(), wilds.standing.size(), "every node is in the garden")
+	var id: int = wilds.standing.keys()[0]
+	var kind: String = wilds.standing[id]["kind"]
+	var at: Vector2 = wilds.standing[id]["at"]
+	_equal(wilds.looked_at(at + Vector2(1.5, 0.0), Vector2.LEFT), id, "it can be looked at")
+	_equal(wilds.looked_at(at + Vector2(1.5, 0.0), Vector2.RIGHT), 0, "but not with your back to it")
+	while wilds.standing.has(id):
+		Session.gather(id, RawMaterial.find(kind).tool, at)
+	_check(Session.garden.market.materials[kind] >= RawMaterial.find(kind).least, "it gives materials")
+	_check(not view._shown.has(id), "and then it is gone")
+	Session.skip_hours(24.0)
+	_equal(view._shown.size(), wilds.standing.size(), "the next morning brings a new set")
+	_check(not wilds.standing.has(id), "in other places")
+	view.free()
+	Session.leave()
 
 
 func _test_guide() -> void:

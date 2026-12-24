@@ -26,6 +26,8 @@ var seed_index := 0
 var saved_packet := false
 ## From GardenView.look_at_soil: "slot" and "plant", or empty.
 var target := {}
+## The resource node looked at, or 0. Only when no soil is in view.
+var node_target := 0
 var offer := {}
 ## 0 to 1 while a hold action is under way.
 var hold_progress := 0.0
@@ -110,7 +112,7 @@ func _show_tool() -> void:
 	_repeating = false
 	_held = ToolModel.create(tool)
 	_hand.add_child(_held)
-	if tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]:
+	if tool in ToolModel.LONG:
 		_held.position = -ToolModel.CROSSBAR if tool == Garden.Tool.SHOVEL else -ToolModel.HOE_END
 		_support.position = _held.position + ToolModel.SUPPORT
 	_swap_dip = 1.0
@@ -332,6 +334,7 @@ func _look() -> void:
 		is_at_tunnel = false
 		neighbor = ""
 		target = {}
+		node_target = 0
 		offer = {}
 		var previous := _display
 		_look_around_room()
@@ -360,6 +363,10 @@ func _look() -> void:
 			offer["text"] = "Only the host can dig this one up"
 		else:
 			offer["text"] = offer["advice"]
+	var ahead := Vector2(-global_basis.z.x, -global_basis.z.z).normalized()
+	node_target = Session.garden.wilds.looked_at(feet, ahead) if is_playing and target.is_empty() else 0
+	if node_target:
+		offer = Session.garden.offer_node(node_target, tool)
 	_beds.mark(_touched_slots(), offer.get("can", false))
 
 
@@ -371,6 +378,9 @@ func _touched_slots() -> Rect2i:
 
 
 func _spot() -> String:
+	if node_target:
+		# Every piece taken changes this, so holding the button keeps on working.
+		return "node %d %d" % [node_target, Session.garden.wilds.standing[node_target]["left"]]
 	return "%s %s" % [tool, _touched_slots()]
 
 
@@ -387,7 +397,7 @@ func _work(delta: float) -> void:
 		_hold_spot = ""
 		hold_progress = 0.0
 		return
-	if not offer.get("can", false) and not target.is_empty() and Input.is_action_just_pressed("use_tool"):
+	if not offer.get("can", false) and not offer.is_empty() and Input.is_action_just_pressed("use_tool"):
 		Sounds.play("dull", -6.0)
 	if not offer.get("can", false) or _wait > 0.0:
 		hold_progress = 0.0
@@ -421,14 +431,17 @@ func _use(spot: String) -> void:
 	_recovery = _hand.transform
 	_swing_left = SWING_SECONDS
 	_gnome.swing_tool()
-	Session.use_tool(tool, target["slot"], packet_id())
+	if node_target:
+		Session.gather(node_target, tool, Vector2(_gnome.position.x, _gnome.position.z))
+	else:
+		Session.use_tool(tool, target["slot"], packet_id())
 
 
 func _move_hand(delta: float) -> void:
 	_swing_left = maxf(_swing_left - delta, 0.0)
 	_swap_dip = maxf(_swap_dip - delta * 4.0, 0.0)
 	_hand.visible = not is_building and not is_reading and not Session.is_in_bed(_gnome.peer_id)
-	_support.visible = tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE] and not _gnome.is_waving()
+	_support.visible = tool in ToolModel.LONG and not _gnome.is_waving()
 	# Keep the tools near the camera to clear the ground when looking down.
 	# Compensate for the player's lens without changing the aiming ray.
 	var lens := tan(deg_to_rad(Settings.field_of_view * 0.5)) / tan(deg_to_rad(37.5))
@@ -449,6 +462,12 @@ func _move_hand(delta: float) -> void:
 			_hand.position = Vector3(0.31, -0.26, -0.47) + Vector3(-0.01, 0.018, -0.15) * reach
 			_hand.position += Vector3(0.025, -0.035, 0.13) * pull
 			_hand.rotation = Vector3(0.1 + 0.18 * lift - 0.23 * strike, 0.89 - 0.32 * reach, -0.12)
+		Garden.Tool.PICK:
+			_hand.position = Vector3(0.31, -0.26, -0.47) + Vector3(-0.01, 0.03 * lift - 0.02 * strike, -0.13) * Vector3(reach, 1.0, reach)
+			_hand.rotation = Vector3(0.1 + 0.42 * lift - 0.34 * strike, 0.89 - 0.36 * reach, -0.12)
+		Garden.Tool.HATCHET:
+			_hand.position = Vector3(0.33, -0.235, -0.5) + Vector3(-0.1, 0.05, -0.1) * reach
+			_hand.rotation = Vector3(0.3 + 0.5 * lift - 0.85 * strike, 0.5 - 0.1 * reach, 0.3 - 0.2 * strike)
 		Garden.Tool.CAN:
 			# Tip early so the spout stays down through the shower.
 			var pour := smoothstep(0.0, 0.32, t) * (1.0 - smoothstep(0.57, 1.0, t))
@@ -467,7 +486,7 @@ func _move_hand(delta: float) -> void:
 			_hand.rotation = Vector3(0.26 - 0.11 * reach, 0.61 + 0.09 * reach, 0.48 - 0.22 * strike)
 			_held.snip(smoothstep(0.32, 0.46, t) * (1.0 - smoothstep(0.58, 0.84, t)))
 
-	if tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]:
+	if tool in ToolModel.LONG:
 		_hand.position += Vector3(0.085, -0.141, 0.0) * (1.0 - reach)
 	var dip := smoothstep(0.0, 1.0, _swap_dip)
 	_hand.position.y += 0.04 * lift - 0.56 * dip

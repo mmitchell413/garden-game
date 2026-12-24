@@ -73,6 +73,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_hud.toggle_calendar()
 	elif event.is_action_pressed("journal"):
 		_hud.open_journal()
+	elif event.is_action_pressed("inventory"):
+		_hud.open_inventory()
 	elif event.is_action_pressed("pause") and _hud.is_building():
 		_hud.step_back_from_building()
 	elif event.is_action_pressed("pause"):

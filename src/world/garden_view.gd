@@ -19,7 +19,7 @@ const LOOK_STEP := 0.08
 const SPRAWL := 0.3
 const BENT := 0.8
 ## One for each tool, in the order of Garden.Tool.
-const TOOL_SOUNDS: Array[String] = ["dig", "till", "plant", "water", "snip", "pick"]
+const TOOL_SOUNDS: Array[String] = ["dig", "till", "plant", "water", "snip", "pick", "chop", "crack"]
 
 ## Bed id -> its view.
 var _plots: Dictionary[int, PlotView] = {}
@@ -268,43 +268,44 @@ func _on_tool_used(id: int, tool: Garden.Tool, slot: Vector2i) -> void:
 			add_child(SHOWER.new(gardener.watering_can() if gardener else null, at))
 		Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL:
 			var size := 0.028 if tool == Garden.Tool.TROWEL else 0.052
-			_burst(at, CRUMB, Palette.WET_SOIL.lightened(0.08), 16, size, 2.16)
+			burst(self, at, CRUMB, Palette.WET_SOIL.lightened(0.08), 16, size, 2.16)
 		_:
 			at.y += 0.5
-			_burst(at, CLIPPING, Color.WHITE, 9, 0.079, 1.48)
+			burst(self, at, CLIPPING, Color.WHITE, 9, 0.079, 1.48)
 
 
-func _burst(at: Vector3, scene: PackedScene, color: Color, amount: int, size: float, upward: float) -> void:
-	var burst := CPUParticles3D.new()
-	burst.mesh = GardenKit.mesh(scene)
-	burst.material_override = Paint.toon(color)
-	burst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	burst.amount = amount
-	burst.one_shot = true
-	burst.explosiveness = 0.86
-	burst.lifetime = 0.56
-	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	burst.emission_sphere_radius = 0.19
-	burst.direction = Vector3.UP
-	burst.spread = 39.0
-	burst.initial_velocity_min = upward * 0.62
-	burst.initial_velocity_max = upward * 1.16
-	burst.gravity = Vector3(0.0, -7.0, 0.0)
-	burst.particle_flag_rotate_y = true
-	burst.angle_max = 360.0
-	burst.angular_velocity_min = -490.0
-	burst.angular_velocity_max = 490.0
-	burst.scale_amount_min = size * 0.44
-	burst.scale_amount_max = size
+## A handful of bits thrown up from something that was worked on.
+static func burst(parent: Node3D, at: Vector3, scene: PackedScene, color: Color, amount: int, size: float, upward: float) -> void:
+	var bits := CPUParticles3D.new()
+	bits.mesh = GardenKit.mesh(scene)
+	bits.material_override = Paint.toon(color)
+	bits.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bits.amount = amount
+	bits.one_shot = true
+	bits.explosiveness = 0.86
+	bits.lifetime = 0.56
+	bits.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	bits.emission_sphere_radius = 0.19
+	bits.direction = Vector3.UP
+	bits.spread = 39.0
+	bits.initial_velocity_min = upward * 0.62
+	bits.initial_velocity_max = upward * 1.16
+	bits.gravity = Vector3(0.0, -7.0, 0.0)
+	bits.particle_flag_rotate_y = true
+	bits.angle_max = 360.0
+	bits.angular_velocity_min = -490.0
+	bits.angular_velocity_max = 490.0
+	bits.scale_amount_min = size * 0.44
+	bits.scale_amount_max = size
 	var fade := Curve.new()
 	fade.add_point(Vector2(0, 1))
 	fade.add_point(Vector2(0.65, 1))
 	fade.add_point(Vector2(1, 0))
-	burst.scale_amount_curve = fade
-	burst.position = at
-	burst.finished.connect(burst.queue_free)
-	add_child(burst)
-	burst.emitting = true
+	bits.scale_amount_curve = fade
+	bits.position = at
+	bits.finished.connect(bits.queue_free)
+	parent.add_child(bits)
+	bits.emitting = true
 
 
 func _add_marker() -> void:
