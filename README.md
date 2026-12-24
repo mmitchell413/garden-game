@@ -27,21 +27,27 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | Q | Take the right tool for what you are looking at |
 | R | Next seed packet, with the trowel in hand |
 | B | Build: beds, paths, water, supports and covers |
-| J | Journal of all hundred plants, and your seed box |
+| Tab | Open the menu where you left it |
+| I | Inventory: seeds and harvest |
+| J | Journal of plants, wildlife, fish, ribbons and photos |
+| M | Places: your gardens and the neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
-| C | Calendar and three-day forecast |
+| C | Today: what the garden needs, the calendar and forecast, and letters |
 | E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, or take the Mole Road at the round door |
 | Y and N | Agree to a trip a friend suggests, or not yet |
 | G | Wave |
 | T | Let an hour pass (host only, a preview control) |
-| Esc | Take a break: settings, friends and all keys |
+| Esc | Friends, settings, all keys and the way out. Esc also closes any page |
+
+Inside the menu, **1 to 5** change section and **Q** and **E** turn the pages. On a controller,
+LB and RB change section, and LT and RT turn the pages.
 
 Press **V** or the controller’s **B** button while exploring to switch views. The game remembers
 your choice on this device. You can also change it in Settings under View.
 
 Press **P** or D-pad left to compose a photograph. Use the tool button to take
 the picture and LT or **Q** to zoom. Open the album with
-**J** or D-pad right. The viewfinder shows a name when an animal is close enough
+**J** or the controller's View button, or find it later in the journal under Photos. The viewfinder shows a name when an animal is close enough
 and near the center. Keep a picture of each season and each of seven animals to
 fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame at
 cottage** to put a favorite on an easel by the door. Your 24 photos stay on this
@@ -137,8 +143,8 @@ an Xbox controller.
 | X | Talk, sleep or travel. Move a piece while building |
 | Y | Next seed packet. Turn a piece while building. Say yes to a trip |
 | B | Close a page. Hold to take a piece back. Say no to a trip |
-| D-pad | Left for the camera, up to build, right for the journal, down to let an hour pass. Left and right change group while building |
-| View and Menu | Calendar, and taking a break |
+| D-pad | Left for the camera, up to build, down for the inventory, right to let an hour pass. Left and right change group while building |
+| View and Menu | The menu, and friends and settings |
 
 Dig a patch, rake it with the hoe, plant with the trowel and water it. The day ends
 when everyone is in bed, or at midnight. Check **C** for a clue each day of your
@@ -247,7 +253,7 @@ The garden is saved on the host's computer as `garden.save`, in Godot's user dat
 the game. Starting a new garden keeps the old file beside it with the date added to its name.
 
 To play together, one person chooses **Host up to three friends**, or opens a garden they are
-already in from the break menu (Esc). That menu shows the address friends at home type in.
+already in from the menu (Esc, then Friends). That page shows the address friends at home type in.
 
 For friends anywhere else, the host presses **Invite friends over the internet** there and sends
 them the code. The game asks the home router to let friends in through UDP port 24560, with
