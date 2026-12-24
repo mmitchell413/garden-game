@@ -9,7 +9,6 @@ const GRANITE := preload("res://assets/models/landmarks/granite.glb")
 const LOG := preload("res://assets/models/landmarks/log.glb")
 const SHINGLE := preload("res://assets/models/landscape/shingle.glb")
 const LITTER := preload("res://assets/models/landscape/litter.glb")
-const TWIG := preload("res://assets/models/wildlife/twig.glb")
 const CAP_STEM := preload("res://assets/models/scenery/stem.glb")
 const CAP := preload("res://assets/models/scenery/cap.glb")
 const LEAF := Color("6f8f4a")
@@ -21,7 +20,7 @@ const WEED := Color("6f7a3a")
 const SAND := Color("d8c096")
 const SAND_SHADE := Color("a98f68")
 const OAK := Color("8a5a38")
-const BONE := Color("e4d9c0")
+const BONE := Color("b8ad95")
 const INK := Color("3a2a30")
 const GRANITE_TINT := Color("8a98c8")
 
@@ -47,7 +46,7 @@ static func build(id: String) -> Node3D:
 		"compass_plant":
 			_compass_plant(m)
 		"bee_nest":
-			_bee_nest(root)
+			_bee_nest(root, m)
 		"goldenrod_gall":
 			_goldenrod_gall(m)
 		"bluestem":
@@ -118,10 +117,14 @@ static func build(id: String) -> Node3D:
 # --- Seaside Terrace -----------------------------------------------------------------------
 
 static func _thrift(m: FindMesh) -> void:
-	_cushion(m, DARK_LEAF, 0.38, 54, 0.17, 0.028)
+	m.lump(Vector3(0, -0.03, 0), Vector3(0.3, 0.13, 0.28), DARK_LEAF.darkened(0.15), DARK_LEAF, 0.08)
+	for k in 340:
+		var tilt := 1.5 * sqrt(k / 340.0)
+		var out := Vector3(sin(tilt) * cos(k * 2.4), cos(tilt), sin(tilt) * sin(k * 2.4))
+		m.petal(out * Vector3(0.29, 0.12, 0.27) - Vector3.UP * 0.03, (out * 0.5 + out.cross(Vector3(sin(k * 1.7), 0.3, cos(k * 1.7))).normalized()).normalized(), out, 0.1, 0.016, [0.8, 1.0, 0.8, 0.1], DARK_LEAF.lerp(LEAF, 0.3 * (k % 3)), 0.3, {"healthy": 1.0})
 	for i in 11:
 		var foot := _ring(i, 11, 0.26 * (0.45 + 0.55 * (i % 2)))
-		var top := foot * 1.3 + Vector3.UP * (0.4 + 0.045 * (i * 7 % 4))
+		var top := foot * 1.3 + Vector3.UP * (0.29 + 0.035 * (i * 7 % 4))
 		_stem(m, foot, top, LEAF, 0.012)
 		m.lump(top, Vector3(0.034, 0.022, 0.034), Color("9a6b50"), Color("9a6b50"), 0.0, Basis.IDENTITY, 5)
 		m.crop_part(PlantMesh.FLORETS, top + Vector3.UP * 0.045, 0.082, Color("d98aa8") if i % 3 else Color("e8b0c2"),
@@ -148,25 +151,25 @@ static func _anemone(root: Node3D, m: FindMesh) -> void:
 
 static func _hermit_crab(root: Node3D, m: FindMesh) -> void:
 	_pool(root, m)
-	var home := Vector3(0.05, 0.2, -0.04)
+	var home := Vector3(0.05, 0.235, -0.06)
 	var coil := []
 	var thick := []
 	for i in 27:
 		var t := i / 26.0
-		var turn := PI + t * TAU * 3.4
+		var turn := -t * TAU * 3.4
 		var out := 0.105 * pow(1.0 - t, 1.1)
 		coil.append(home + Basis(Vector3.BACK, -1.05) * Vector3(cos(turn) * out, 0.4 * t, sin(turn) * out))
 		thick.append(0.098 * pow(1.0 - t, 1.05) + 0.006)
 	m.limb(coil, thick, Color("d9b48a"), Color("a8714e"), 1.0, Vector3.UP, 14, 84)
-	var mouth: Vector3 = coil[0]
-	m.lump(mouth + Vector3(0.0, 0.0, 0.03), Vector3(0.088, 0.088, 0.03), INK, INK, 0.0)
+	var mouth: Vector3 = coil[0] + Vector3(0, 0, 0.03)
+	m.lump(mouth + Vector3(0.0, 0.0, -0.03), Vector3(0.08, 0.08, 0.02), INK, INK, 0.0)
 	m.lump(mouth + Vector3(0.0, -0.02, 0.06), Vector3(0.05, 0.045, 0.065), Color("c86a44"), Color("d9835a"), 0.05)
 	for side: float in [-1.0, 1.0]:
 		for i in 2:
 			var hip := mouth + Vector3(side * 0.035, -0.03, 0.07)
 			var knee := hip + Vector3(side * (0.11 + 0.02 * i), 0.035, 0.05 - 0.07 * i)
 			m.limb([hip, knee, knee + Vector3(side * 0.05, -0.12, 0.03 - 0.03 * i)], [0.02, 0.018, 0.006], Color("c86a44"), Color("e2a37c"), 1.0, Vector3.UP, 7)
-		_stalk_eye(m, mouth + Vector3(side * 0.025, 0.02, 0.1), Vector3(side * 0.3, 1.0, 0.35), 0.075, Color("d9835a"))
+		_stalk_eye(m, mouth + Vector3(side * 0.03, 0.02, 0.115), Vector3(side * 0.35, 1.0, 0.5), 0.075, Color("d9835a"))
 		var size := 0.085 if side > 0.0 else 0.055
 		m.limb([mouth + Vector3(side * 0.04, -0.03, 0.09), mouth + Vector3(side * 0.09, -0.015, 0.13)], [0.022, 0.024], Color("c86a44"), Color("c86a44"), 1.0, Vector3.UP, 7)
 		_claw(m, mouth + Vector3(side * 0.1, -0.02, 0.15), Vector3(-side * 0.45, -0.1, 1.0), Vector3.UP, size, Color("c86a44"), Color("eebf9c"))
@@ -190,12 +193,12 @@ static func _starfish(root: Node3D, m: FindMesh) -> void:
 static func _limpet(root: Node3D, m: FindMesh) -> void:
 	var rock := _boulder(root, 0.44)
 	var ribs := func(_along: float, around: float) -> Vector2:
-		return Vector2(1.0 + 0.055 * cos(TAU * 13.0 * around), 0.0)
-	for limpet: Array in [[Vector3(0.05, 0.75, 0.75), 0.15], [Vector3(-0.62, 0.55, 0.62), 0.1], [Vector3(0.62, 0.5, 0.66), 0.085], [Vector3(-0.35, 1.0, 0.1), 0.075]]:
+		return Vector2(1.0 + 0.035 * cos(TAU * 13.0 * around), 0.0)
+	for limpet: Array in [[Vector3(0.05, 0.75, 0.75), 0.15], [Vector3(-0.5, 0.45, 0.85), 0.1], [Vector3(0.62, 0.5, 0.66), 0.085], [Vector3(-0.35, 1.0, 0.1), 0.075]]:
 		var seat := _on(rock, limpet[0])
 		var size: float = limpet[1]
 		m.turned(seat[0] - seat[1] * 0.03, _facing(seat[1]), [Vector2(size * 1.02, 0.0), Vector2(size, 0.02), Vector2(size * 0.72, size * 0.42), Vector2(size * 0.4, size * 0.74), Vector2(size * 0.12, size * 0.92), Vector2(0.0, size * 0.95)],
-			[Color("8f6e50"), Color("b08a66"), Color("cbab84"), Color("d9c09a"), Color("c0a07a"), Color("e4d3b0")], ribs, 52)
+			[Color("5f5a56"), Color("7d7872"), Color("a39d94"), Color("bdb6aa"), Color("8f8a82"), Color("c9c2b4")], ribs, 52)
 	_strap(m, Vector3(-0.42, 0.0, 0.3), Vector3(-0.3, 0.0, 0.52), 0.07)
 	_strap(m, Vector3(0.42, 0.0, 0.26), Vector3(0.5, 0.0, 0.48), 0.08)
 
@@ -204,13 +207,13 @@ static func _mermaids_purse(root: Node3D, m: FindMesh) -> void:
 	_shingle(root, 4, 0.42)
 	var skin := Color("4a3a34")
 	var turn := Basis(Vector3.UP, 0.42) * Basis(Vector3.RIGHT, 0.34)
-	var at := Vector3(0.0, 0.13, 0.03)
+	var at := Vector3(0.0, 0.075, 0.03)
 	m.surface(12, 24, func(down: float, around: float) -> Vector3:
 		var out := Vector3(sin(PI * down) * cos(TAU * around), cos(PI * down), sin(PI * down) * sin(TAU * around))
 		var square := Vector3(signf(out.x) * pow(absf(out.x), 0.55), out.y, signf(out.z) * pow(absf(out.z), 0.6))
 		return at + turn * (square * Vector3(0.19, 0.045, 0.115)),
 		func(down: float, around: float) -> Color:
-			return skin.lightened(0.16 * smoothstep(0.55, 0.0, down) * (0.6 + 0.4 * sin(around * 40.0))))
+			return skin.lightened(0.05 * smoothstep(0.55, 0.0, down)))
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			m.limb([at + turn * Vector3(x * 0.13, 0.0, z * 0.08), at + turn * Vector3(x * 0.22, 0.004, z * 0.115), at + turn * Vector3(x * 0.3, 0.02, z * 0.1), at + turn * Vector3(x * 0.355, 0.05, z * 0.05)],
@@ -233,11 +236,12 @@ static func _pasqueflower(m: FindMesh) -> void:
 		for j in 12:
 			var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * j / 12.0)
 			m.petal(top - Vector3.UP * 0.07 + out * 0.01, (out + Vector3.UP * 0.9).normalized(), (Vector3.UP - out).normalized(), 0.1, 0.012, [0.7, 1.0, 0.7, 0.1], Color("a9ab90"), -0.4)
-		_bloom(m, top, _tipped(foot, 0.45), 6, 0.17, Color("7e68a8"), GOLD, 0.85, 0.44, 0.34)
+		_bloom(m, top, _tipped(foot, 0.45), 6, 0.17, Color("7e68a8"), GOLD, 0.85, 0.6, 0.2)
 
 
 static func _compass_plant(m: FindMesh) -> void:
-	_stem(m, Vector3.ZERO, Vector3(0.03, 0.98, 0.0), LEAF, 0.022)
+	var stalk := [Vector3.ZERO, Vector3(0.0, 0.5, 0.055), Vector3(0.03, 0.98, 0.0)]
+	m.limb(stalk, [0.022, 0.014], LEAF, LEAF, 1.0, Vector3.BACK, 8)
 	# The deeply cut leaves all stand edge on, in one line.
 	var line := Vector3.RIGHT.rotated(Vector3.UP, 0.7)
 	var face := line.cross(Vector3.UP).normalized()
@@ -255,7 +259,7 @@ static func _compass_plant(m: FindMesh) -> void:
 				var out := (along.cross(face) * wing + along * 0.75).normalized()
 				m.petal(at, out, face, 0.17 * sin(PI * clampf(share * 0.85 + 0.12, 0.0, 1.0)) + 0.03, 0.042, [0.8, 1.0, 0.7, 0.1], LEAF.darkened(0.06 * (j % 2)), 0.1)
 	for i in 4:
-		var at := Vector3(0.02 * i / 4.0, 0.56 + 0.14 * i, 0.0)
+		var at := FindMesh._bend(stalk, (0.56 + 0.14 * i) / 0.98)
 		var top := at + Vector3((0.13 if i % 2 else -0.13) * (1.0 - 0.28 * i / 3.0), 0.09, 0.05) if i < 3 else Vector3(0.03, 1.0, 0.03)
 		if i < 3:
 			_stem(m, at, top, LEAF, 0.013)
@@ -265,12 +269,16 @@ static func _compass_plant(m: FindMesh) -> void:
 		m.crop_part(PlantMesh.DISC, top + look * 0.01, 0.045, Color("b98238"), 0.0, 0.0, 0.0, _facing(look))
 
 
-static func _bee_nest(root: Node3D) -> void:
-	Paint.part(root, Paint.ball(0.5), Color("8d6a45"), Vector3(0, -0.12, 0), Vector3.ZERO, Vector3(1.0, 0.72, 0.9))
-	for i in 9:
-		GardenKit.part(root, TUFT, GardenKit.Finish.BOTANICAL, Color("9fc45e"), _ring(i, 9, 0.48), Vector3(0, i * 71, 0), Vector3.ONE * 0.5)
-	Paint.part(root, Paint.ball(0.13), INK, Vector3(0, 0.13, 0.4), Vector3(28, 0, 0), Vector3(1.0, 1.0, 0.35))
-	for spot: Vector3 in [Vector3(0.16, 0.36, 0.5), Vector3(-0.2, 0.5, 0.34)]:
+static func _bee_nest(root: Node3D, m: FindMesh) -> void:
+	var hole := func(x: float, z: float) -> float: return Vector2(x / 0.12, (z - 0.24) / 0.1).length()
+	m.ground(Vector2(0.5, 0.46), func(x: float, z: float) -> float:
+		var far: float = hole.call(x, z)
+		return 0.26 * smoothstep(0.5, 0.0, Vector2(x, z * 1.1).length()) + 0.03 + 0.012 * sin(x * 17.0) * cos(z * 15.0) + 0.03 * smoothstep(0.7, 0.0, absf(far - 1.25)) - 0.13 * smoothstep(1.1, 0.6, far),
+		func(x: float, z: float) -> Color: return Color("8d6a45").lerp(Color("6f7f42"), smoothstep(0.1, 0.5, sin(x * 11.0) * cos(z * 9.0 + 1.0) - 0.2)).lerp(INK, smoothstep(1.05, 0.75, hole.call(x, z))), 40, 72)
+	for i in 13:
+		for k in 6:
+			m.leaf(_ring(i, 14, 0.47).rotated(Vector3.UP, -1.6) + Vector3(0.015 * k, 0, 0.0), i * 1.3 + k * 1.05, 1.35 - 0.12 * (k % 3), 0.5 - 0.4 * (k % 2), 0.26 * (0.8 + 0.1 * (k * 3 % 5)), 0.024, [0.7, 1.0, 0.9, 0.6, 0.08], LEAF.darkened(0.07 * (k % 3)), {"healthy": 1.0, "sway": 0.1})
+	for spot: Vector3 in [Vector3(0.3, 0.42, 0.2), Vector3(-0.24, 0.5, 0.34)]:
 		var bee := preload("res://src/world/visitors.gd").flier(root, true)
 		bee.position = spot
 		bee.rotation.y = 0.9 + spot.x * 4.0
@@ -285,7 +293,10 @@ static func _goldenrod_gall(m: FindMesh) -> void:
 		var wood := Color("a08a58")
 		if i in [0, 3]:
 			# The gall is a swelling of the stem itself, so the stem runs into it.
-			m.limb([foot, middle, top], [0.013, 0.013, 0.013, 0.016, 0.026, 0.056, 0.06, 0.034, 0.016, 0.012, 0.011, 0.01, 0.009, 0.008], Color("a9764c"), wood, 1.0, Vector3.UP, 12, 36)
+			var swell := []
+			for k in 41:
+				swell.append(0.0125 - 0.004 * k / 40.0 + 0.05 * exp(-pow((k / 40.0 - 0.36 - 0.03 * i) / 0.052, 2.0)))
+			m.limb([foot, middle, top], swell, Color("a9764c"), wood, 1.0, Vector3.UP, 12, 42)
 		else:
 			m.limb([foot, middle, top], [0.014, 0.012, 0.008], wood, wood, 1.0, Vector3.UP, 6, 8)
 		for j in 7:
@@ -322,10 +333,12 @@ static func _vole_run(root: Node3D, m: FindMesh) -> void:
 	_ground(m, Vector2(0.21, 0.62), 0.012, Color("a78a5c"))
 	for i in 16:
 		var side := -1.0 if i % 2 else 1.0
-		var z := (i / 2 - 3.5) * 0.17
-		GardenKit.part(root, TUFT, GardenKit.Finish.BOTANICAL, Color("c9b765"), Vector3(side * 0.24, 0, z),
-			Vector3(0, i * 47, side * 24), Vector3.ONE * (0.62 + 0.07 * (i % 3)))
-	_vole(root, Vector3(0.02, 0.1, 0.22))
+		var z := (i / 2 - 4.2) * 0.17
+		if i == 14:
+			continue # Leave a view in at the end of the tunnel.
+		for k in 6:
+			m.leaf(Vector3(side * (0.27 + 0.012 * k), 0, z + 0.02 * (k - 2.5)), i * 1.3 + k * 1.05, 1.35 - 0.12 * (k % 3), 0.5 - 0.4 * (k % 2), 0.44 * (0.8 + 0.1 * (k * 3 % 5)), 0.024, [0.7, 1.0, 0.9, 0.6, 0.08], Color("a8935a").darkened(0.08 * (k % 3)), {"healthy": 0.0, "sway": 0.1})
+	_vole(m, Vector3(0.0, 0.1, 0.3))
 
 
 static func _flicker_feather(root: Node3D, m: FindMesh) -> void:
@@ -343,15 +356,15 @@ static func _flicker_feather(root: Node3D, m: FindMesh) -> void:
 static func _sea_lily(root: Node3D, m: FindMesh) -> void:
 	var rock := _boulder(root, 0.36, Color("e6dcc4"))
 	# Two stems lie half sunk in the face of the stone.
-	for stem: Array in [[Vector3(-0.62, 0.42, 0.72), Vector3(0.55, 0.62, 0.72), 13, 0.05], [Vector3(-0.35, 0.95, 0.35), Vector3(0.5, 0.95, 0.25), 9, 0.036]]:
+	for stem: Array in [[Vector3(-0.42, 0.42, 0.8), Vector3(0.55, 0.62, 0.72), 13, 0.05], [Vector3(-0.35, 0.95, 0.35), Vector3(0.5, 0.95, 0.25), 9, 0.036]]:
 		var count: int = stem[2]
 		for i in count:
 			var share := i / float(count - 1)
 			var seat := _on(rock, stem[0].lerp(stem[1], share) + Vector3.UP * 0.12 * sin(PI * share))
 			var next := _on(rock, stem[0].lerp(stem[1], share + 0.04) + Vector3.UP * 0.12 * sin(PI * (share + 0.04)))
-			_bead(m, seat[0], (next[0] - seat[0]).normalized(), stem[3] * (1.0 - 0.18 * share), 0.03, i)
+			_bead(m, seat[0] - seat[1] * stem[3] * 0.25, (next[0] - seat[0]).normalized(), stem[3] * (1.0 - 0.18 * share), 0.036, i)
 	for loose: Array in [[Vector3(0.42, 0.03, 0.3), 0.075], [Vector3(-0.38, 0.03, 0.36), 0.065], [Vector3(0.24, 0.025, 0.47), 0.05]]:
-		_bead(m, loose[0], Vector3(0.12, 1.0, 0.25).normalized(), loose[1], 0.045, 0)
+		_bead(m, loose[0] - Vector3.UP * 0.012, Vector3(0.12, 1.0, 0.25).normalized(), loose[1] * 0.8, 0.028, 0)
 
 
 # --- Mossy Hollow --------------------------------------------------------------------------
@@ -378,12 +391,12 @@ static func _wood_anemone(m: FindMesh) -> void:
 
 static func _elf_cup(root: Node3D, m: FindMesh) -> void:
 	var branch := _branch(root, m)
-	for cup: Array in [[-0.4, 0.3, 0.085], [-0.29, 0.5, 0.11], [-0.2, 0.15, 0.07], [0.02, 0.55, 0.1], [0.14, 0.25, 0.075], [0.33, 0.45, 0.085]]:
+	for cup: Array in [[-0.4, 0.3, 0.085], [-0.29, 0.5, 0.11], [-0.2, 0.15, 0.07], [0.02, 0.55, 0.1], [0.19, 0.25, 0.075], [0.33, 0.45, 0.085]]:
 		var seat := _on_branch(branch, cup[0], cup[1])
 		var size: float = cup[2] * 0.86
 		var wave := func(along: float, around: float) -> Vector2:
 			var rim := smoothstep(0.25, 0.5, along) * smoothstep(1.0, 0.6, along)
-			return Vector2(1.0 + 0.07 * rim * sin(TAU * around * 2.0 + size * 90.0), 0.012 * rim * sin(TAU * around * 3.0))
+			return Vector2(1.0 + 0.03 * rim * sin(TAU * around * 2.0 + size * 90.0), 0.004 * rim * sin(TAU * around * 3.0))
 		m.turned(seat, _facing(Vector3(cup[0] * 0.5, 1.0, 0.55).normalized()), [Vector2(0.0, -0.02), Vector2(size * 0.22, 0.0), Vector2(size * 0.62, size * 0.32), Vector2(size * 0.94, size * 0.72), Vector2(size, size * 0.98), Vector2(size * 0.9, size * 0.95), Vector2(size * 0.72, size * 0.55), Vector2(size * 0.4, size * 0.3), Vector2(0.0, size * 0.24)],
 			[Color("d9a48e"), Color("d9a48e"), Color("dba994"), Color("e0b39f"), Color("e6bfae"), Color("c8473a"), Color("b8402f"), Color("a83629"), Color("9c3226")], wave)
 
@@ -391,8 +404,8 @@ static func _elf_cup(root: Node3D, m: FindMesh) -> void:
 static func _chanterelle(m: FindMesh) -> void:
 	_moss(m, 0.4)
 	for i in 4:
-		var foot := _ring(i, 4, 0.17) + Vector3.UP * 0.03
-		var size := 0.2 - 0.032 * (i % 3)
+		var foot := _ring(i, 4, 0.22) + Vector3.UP * 0.05
+		var size := 0.165 - 0.026 * (i % 3)
 		var turn := _facing(Vector3(0.2 * cos(i * 2.0), 1.0, -0.22 + 0.1 * sin(i * 2.0)).normalized())
 		var wave := func(along: float, around: float) -> Vector2:
 			var rim := smoothstep(0.35, 0.72, along)
@@ -415,10 +428,10 @@ static func _fly_agaric(root: Node3D, m: FindMesh) -> void:
 		var size: float = mushroom[1]
 		var turn := Vector3(0, 40.0 * size, mushroom[2])
 		GardenKit.part(root, CAP_STEM, GardenKit.Finish.BOTANICAL, Color.WHITE, mushroom[0], turn, Vector3.ONE * size)
-		var cap := GardenKit.part(root, CAP, GardenKit.Finish.BOTANICAL, Color("e09a90"), mushroom[0], turn, Vector3.ONE * size)
+		var cap := GardenKit.part(root, CAP, GardenKit.Finish.BOTANICAL, Color("b06a62"), mushroom[0], turn, Vector3.ONE * size)
 		var ring := 0
-		for tilt: float in [0.16, 0.62, 1.05]:
-			var count: int = [1, 5, 9][ring]
+		for tilt: float in [0.16, 0.62, 1.05, 1.4]:
+			var count: int = [1, 5, 9, 11][ring]
 			for i in count:
 				var wide := TAU * i / count + tilt * 5.0 + 0.2 * sin(i * 2.7)
 				var seat := _on(cap, Vector3(sin(tilt) * cos(wide), cos(tilt), sin(tilt) * sin(wide)))
@@ -430,8 +443,8 @@ static func _fly_agaric(root: Node3D, m: FindMesh) -> void:
 static func _turkey_tail(root: Node3D, m: FindMesh) -> void:
 	var trunk := GardenKit.part(root, LOG, GardenKit.Finish.BARK, Color.WHITE, Vector3.ZERO, Vector3(0, 90, 0), Vector3(0.21, 0.21, 0.23))
 	var box := trunk.mesh.get_aabb()
-	trunk.position.y = -box.position.y * 0.21 - 0.03
-	var bands := [Color("6b4a38"), Color("6b4a38"), Color("a9764c"), Color("a9764c"), Color("7d8585"), Color("6f7678"), Color("8a5f45"), Color("b98a60"), Color("e8dcc0"), Color("efe6d2")]
+	trunk.position.y = -box.position.y * 0.21 - 0.085
+	var bands := [Color("6b4a38"), Color("6b4a38"), Color("a9764c"), Color("a9764c"), Color("7d8585"), Color("6f7678"), Color("8a5f45"), Color("b98a60"), Color("a88a68"), Color("c4b496")]
 	for fan: Array in [[-0.42, 0.62, 0.17], [-0.24, 0.72, 0.23], [-0.33, 0.36, 0.22], [-0.1, 0.44, 0.17], [0.14, 0.3, 0.14], [0.27, 0.66, 0.25], [0.44, 0.42, 0.19], [0.46, 0.76, 0.13]]:
 		var size: float = fan[2]
 		var tall := box.size.y * 0.21
@@ -447,7 +460,7 @@ static func _turkey_tail(root: Node3D, m: FindMesh) -> void:
 
 static func _red_eft(m: FindMesh) -> void:
 	_moss(m, 0.38)
-	var high := 0.135
+	var high := 0.118
 	var orange := Color("d06a38")
 	m.limb([Vector3(-0.36, high + 0.015, 0.11), Vector3(-0.27, high + 0.022, 0.09), Vector3(-0.18, high + 0.01, 0.06), Vector3(-0.02, high, 0.09), Vector3(0.12, high - 0.005, 0.05), Vector3(0.24, high - 0.02, -0.05), Vector3(0.33, high - 0.03, -0.17), Vector3(0.3, high - 0.03, -0.27)],
 		[0.026, 0.05, 0.052, 0.038, 0.05, 0.054, 0.052, 0.04, 0.032, 0.025, 0.018, 0.012, 0.005], orange, Color("c85f33"), 0.82, Vector3.UP, 12, 40)
@@ -462,33 +475,33 @@ static func _red_eft(m: FindMesh) -> void:
 				m.limb([foot, foot + Vector3(leg[1] * 0.3 + (toe - 1) * 0.02, -0.004, side * 0.028)], [0.007, 0.004], orange, orange, 1.0, Vector3.UP, 5)
 		for j in 4:
 			var x := -0.16 + 0.085 * j
-			var at := Vector3(x, high + 0.034, 0.075 + 0.012 * sin(j * 2.0) + side * 0.024)
-			m.lump(at, Vector3(0.0125, 0.005, 0.0125), Color("7d3428"), Color("7d3428"), 0.0, Basis(Vector3.RIGHT, side * 0.5), 6)
-			m.lump(at + Vector3(0, 0.003, side * 0.001), Vector3(0.0075, 0.005, 0.0075), Color("c8473a"), Color("c8473a"), 0.0, Basis(Vector3.RIGHT, side * 0.5), 6)
+			var at := Vector3(x, high + 0.036, 0.075 + 0.012 * sin(j * 2.0) + side * 0.022)
+			m.lump(at, Vector3(0.015, 0.0025, 0.015), Color("7d3428"), Color("7d3428"), 0.0, Basis(Vector3.RIGHT, side * 0.5), 6)
+			m.lump(at + Vector3(0, 0.003, side * 0.001), Vector3(0.009, 0.0025, 0.009), Color("c8473a"), Color("c8473a"), 0.0, Basis(Vector3.RIGHT, side * 0.5), 6)
 
 
 static func _owl_pellet(root: Node3D, m: FindMesh) -> void:
 	_litter(root, 5, 0.36)
 	var turn := Basis(Vector3.UP, 0.3)
 	var at := Vector3(0.0, 0.115, 0.0)
-	var felt := Color("6f675f")
+	var felt := Color("7a6c5c")
 	m.lump(at, Vector3(0.25, 0.115, 0.13), felt.darkened(0.08), felt.lightened(0.1), 0.16, turn, 14)
 	# Tufts of fur break up the outline.
-	for i in 26:
-		var tilt := 0.35 + 1.5 * fposmod(i * 0.37, 1.0)
+	for i in 110:
+		var tilt := 0.05 + 1.5 * fposmod(i * 0.37, 1.0)
 		var out := Vector3(sin(tilt) * cos(i * 2.4), cos(tilt), sin(tilt) * sin(i * 2.4))
 		if out.z > 0.45 and out.y < 0.75:
 			continue
-		m.petal(at + turn * (out * Vector3(0.235, 0.105, 0.12)), turn * (out * 0.35 + Vector3(0.9, 0.0, 0.3)).normalized(), turn * out, 0.05, 0.034, [0.7, 1.0, 0.7, 0.2], felt.lightened(0.1 * (i % 3) - 0.06), -0.3)
+		m.petal(at + turn * (out * Vector3(0.25, 0.116, 0.132)), turn * (out * 0.35 + Vector3(0.9, 0.0, 0.3)).normalized(), turn * out, 0.05, 0.03, [0.6, 1.0, 0.8, 0.3], felt.lightened(0.1 * (i % 3) - 0.06), -0.3)
 	# One side has come open: a hollow with a little skull in it, seen from the side.
 	m.lump(at + turn * Vector3(0.01, 0.02, 0.085), Vector3(0.16, 0.075, 0.05), Color("4c443f"), Color("4c443f"), 0.12, turn)
-	var skull := at + turn * Vector3(-0.05, 0.035, 0.13)
+	var skull := at + turn * Vector3(0.1, 0.03, 0.125)
 	m.limb([skull + turn * Vector3(0.05, 0.01, 0), skull, skull + turn * Vector3(-0.055, -0.012, 0.004), skull + turn * Vector3(-0.1, -0.026, 0.006)], [0.025, 0.046, 0.046, 0.034, 0.022, 0.015], BONE, BONE, 0.9, Vector3.UP, 11, 18)
-	m.lump(skull + turn * Vector3(-0.025, 0.006, 0.037), Vector3(0.015, 0.014, 0.008), INK, INK, 0.0, turn, 7)
+	m.lump(skull + turn * Vector3(-0.025, 0.006, 0.037), Vector3(0.011, 0.009, 0.006), Color("6a5a50"), INK, 0.0, turn, 7)
 	m.lump(skull + turn * Vector3(-0.108, -0.024, 0.014), Vector3(0.006, 0.006, 0.006), INK, INK, 0.0, turn, 5)
 	m.limb([skull + turn * Vector3(-0.1, -0.035, 0.01), skull + turn * Vector3(-0.108, -0.055, 0.01), skull + turn * Vector3(-0.095, -0.066, 0.01)], [0.007, 0.003], Color("d9a45a"), Color("e8c890"), 1.0, Vector3.UP, 5)
-	m.limb([at + turn * Vector3(0.12, -0.02, 0.13), at + turn * Vector3(0.06, -0.045, 0.155), at + turn * Vector3(-0.02, -0.045, 0.155), at + turn * Vector3(-0.045, -0.03, 0.15)], [0.02, 0.012, 0.009, 0.006], BONE, BONE, 0.7, Vector3.UP, 7)
-	for bone: Array in [[Vector3(0.05, 0.07, 0.1), Vector3(0.12, 0.085, 0.13), Vector3(0.2, 0.05, 0.13)], [Vector3(0.05, 0.015, 0.13), Vector3(0.12, 0.03, 0.15), Vector3(0.19, -0.015, 0.14)], [Vector3(0.24, -0.09, 0.2), Vector3(0.16, -0.1, 0.25), Vector3(0.07, -0.095, 0.24)]]:
+	m.limb([at + turn * Vector3(0.16, -0.03, 0.12), at + turn * Vector3(0.1, -0.055, 0.145), at + turn * Vector3(0.02, -0.06, 0.15), at + turn * Vector3(-0.01, -0.05, 0.15)], [0.02, 0.012, 0.009, 0.006], BONE, BONE, 0.7, Vector3.UP, 7)
+	for bone: Array in [[Vector3(-0.03, 0.07, 0.115), Vector3(-0.09, 0.075, 0.13), Vector3(-0.16, 0.04, 0.12)], [Vector3(-0.03, 0.025, 0.14), Vector3(-0.09, 0.02, 0.15), Vector3(-0.17, -0.02, 0.13)], [Vector3(0.24, -0.09, 0.2), Vector3(0.16, -0.1, 0.25), Vector3(0.07, -0.095, 0.24)]]:
 		m.limb([at + turn * bone[0], at + turn * bone[1], at + turn * bone[2]], [0.014, 0.007, 0.007, 0.007, 0.013], BONE, BONE, 1.0, Vector3.UP, 7, 14)
 
 
@@ -511,15 +524,14 @@ static func _antler(m: FindMesh) -> void:
 static func _yellow_brain(root: Node3D, m: FindMesh) -> void:
 	var branch := _branch(root, m)
 	var hub := _on_branch(branch, 0.02, 0.6) + Vector3(0, 0.0, 0.02)
-	m.lump(hub, Vector3(0.14, 0.085, 0.1), Color("b9822f"), Color("b9822f"), 0.1)
-	for i in 7:
-		var share := (i - 3) / 3.0
-		var fold := []
-		for j in 9:
-			var over := PI * (0.06 + 0.88 * j / 8.0)
-			var wide := sqrt(1.0 - 0.72 * share * share)
-			fold.append(hub + Vector3(share * 0.135 + 0.022 * sin(j * 1.9 + i * 1.3), sin(over) * 0.115 * wide - 0.03 + 0.012 * sin(j * 2.6 + i), cos(over) * 0.125 * wide))
-		m.limb(fold, [0.018, 0.031, 0.027, 0.034, 0.028, 0.033, 0.018], Color("e0ae45") if i % 2 else Color("d9a23c"), Color("e8bd5a"), 1.0, Vector3.UP, 9, 34)
+	var crease := func(out: Vector3) -> float:
+		var wave := sin(out.x * 7.0 + 2.2 * sin(out.z * 5.0 + 1.0) + 1.6 * sin(out.y * 6.0 + out.x * 3.0))
+		return sqrt(absf(wave))
+	var way := func(down: float, around: float) -> Vector3: return Vector3(sin(PI * down) * cos(TAU * around), cos(PI * down), sin(PI * down) * sin(TAU * around))
+	m.surface(44, 72, func(down: float, around: float) -> Vector3:
+		var out: Vector3 = way.call(down, around)
+		return hub + out * Vector3(0.175, 0.12, 0.13) * (0.7 + 0.34 * crease.call(out) + 0.12 * sin(out.x * 5.0 + out.z * 4.0)),
+		func(down: float, around: float) -> Color: return Color("9c6a26").lerp(Color("d9a23c"), smoothstep(0.15, 0.7, crease.call(way.call(down, around)))))
 
 
 # --- Alpine Meadow -------------------------------------------------------------------------
@@ -558,29 +570,29 @@ static func _edelweiss(root: Node3D, m: FindMesh) -> void:
 
 static func _moss_campion(m: FindMesh) -> void:
 	m.lump(Vector3(0, -0.02, 0), Vector3(0.45, 0.27, 0.4), DARK_LEAF.darkened(0.12), DARK_LEAF, 0.06, Basis.IDENTITY, 14)
-	for i in 130:
-		var tilt := 0.1 + 1.35 * sqrt(i / 130.0)
+	for i in 420:
+		var tilt := 0.05 + 1.5 * sqrt(i / 420.0)
 		var out := Vector3(sin(tilt) * cos(i * 2.4), cos(tilt), sin(tilt) * sin(i * 2.4))
-		m.petal(out * Vector3(0.44, 0.255, 0.39) - Vector3.UP * 0.02, (out + Vector3(sin(i * 1.7), 0.5, cos(i * 1.7)) * 0.7).normalized(), out, 0.055, 0.016, [0.7, 1.0, 0.7, 0.1], DARK_LEAF.lightened(0.06 * (i % 3)), 0.2, {"healthy": 1.0})
-	for i in 34:
-		var tilt := 0.12 + 1.15 * sqrt(i / 34.0)
+		m.petal(out * Vector3(0.455, 0.275, 0.405) - Vector3.UP * 0.02, (out * 0.35 + out.cross(Vector3(sin(i * 1.7), 0.3, cos(i * 1.7))).normalized()).normalized(), out, 0.06, 0.022, [0.7, 1.0, 0.7, 0.1], DARK_LEAF.lerp(LEAF, 0.35 * (i % 3)), 0.2, {"healthy": 1.0})
+	for i in 60:
+		var tilt := 0.12 + 1.2 * sqrt(i / 60.0)
 		var out := Vector3(sin(tilt) * cos(i * 2.4), cos(tilt), sin(tilt) * sin(i * 2.4))
-		_bloom(m, out * Vector3(0.45, 0.27, 0.41), (out + Vector3.UP * 0.4).normalized(), 5, 0.052, Color("d9749e") if i % 3 else Color("e8a0be"), CREAM, 0.1, 0.62, 0.17)
+		_bloom(m, out * Vector3(0.485, 0.305, 0.435), (out + Vector3.UP * 0.4).normalized(), 5, 0.052, Color("d9749e") if i % 3 else Color("e8a0be"), CREAM, 0.1, 0.62, 0.17)
 
 
 static func _haypile(root: Node3D, m: FindMesh) -> void:
 	_granite(root, 0.34, Vector3(-0.33, 0, -0.24))
 	_granite(root, 0.26, Vector3(0.36, 0, -0.22))
-	m.lump(Vector3(0.0, 0.04, -0.02), Vector3(0.28, 0.17, 0.24), Color("a88c4c"), Color("b99c58"), 0.12)
+	m.lump(Vector3(0.0, 0.04, -0.02), Vector3(0.28, 0.17, 0.24), Color("a88c4c"), Color("b99c58"), 0.03)
 	var dried := [Color("cdb268"), Color("a3a45c"), Color("bd9850"), Color("8f9a58")]
-	for i in 90:
-		var tilt := 1.4 * sqrt(fposmod(i * 0.381, 1.0))
+	for i in 220:
+		var tilt := 1.6 * sqrt(fposmod(i * 0.381, 1.0))
 		var out := Vector3(sin(tilt) * cos(i * 2.4), cos(tilt), sin(tilt) * sin(i * 2.4))
 		var across := out.cross(Vector3(sin(i * 1.9), 0.25, cos(i * 1.9))).normalized()
-		var at := out * Vector3(0.28, 0.18, 0.24) + Vector3(0, 0.04, -0.02)
+		var at := out * Vector3(0.31, 0.2, 0.27) + Vector3(0, 0.04, -0.02)
 		m.petal(at - across * 0.12, (across + out * 0.24).normalized(), out, 0.24, 0.016, [0.5, 1.0, 1.0, 0.8, 0.2], dried[i % 4], 0.55 + 0.25 * sin(i * 1.1))
 	for i in 5:
-		var at := _ring(i, 5, 0.13) + Vector3(0, 0.2, 0.0)
+		var at := _ring(i, 5, 0.13) + Vector3(0, 0.23, 0.0)
 		_bloom(m, at, _tipped(_ring(i, 5, 1.0), 0.6), 6, 0.055, [Color("c98aa6"), Color("8f7cb0"), Color("d9b04e")][i % 3], GOLD, 0.35, 0.46, 0.2)
 	_pika(m, Vector3(0.05, 0.0, 0.33))
 
@@ -588,7 +600,7 @@ static func _haypile(root: Node3D, m: FindMesh) -> void:
 static func _ptarmigan(root: Node3D, m: FindMesh) -> void:
 	_shingle(root, 3, 0.4, Color("f0f2ff"))
 	var white := func(along: float, _across: float) -> Color:
-		return Color("ddd6c6").lerp(Color("f0eadc"), smoothstep(0.1, 0.5, along))
+		return Color("a8a59c").lerp(Color("c4c0b5"), smoothstep(0.1, 0.5, along))
 	_feather(m, Vector3(-0.3, 0.06, 0.2), Vector3(0.62, 0.36, -0.36), Vector3(-0.1, 0.76, 0.64), 0.82, Color("cfc4ae"), white)
 	_feather(m, Vector3(0.02, 0.05, 0.4), Vector3(0.8, 0.12, 0.06), Vector3(0.0, 1.0, 0.35), 0.34, Color("cfc4ae"), white)
 
@@ -604,20 +616,20 @@ static func _crystal(root: Node3D, m: FindMesh) -> void:
 
 static func _ammonite(root: Node3D, m: FindMesh) -> void:
 	var rock := _granite(root, 0.42)
-	var seat := _ray(rock, Vector3(0.0, 0.3, 2.0), Vector3(0, 0, -1))
+	var seat := _ray(rock, Vector3(0.04, 0.33, 2.0), Vector3(0, 0, -1))
 	var face := Vector3(0.0, 0.42, 1.0).normalized()
 	var turn := _facing(face)
 	# The stone has split to show the shell, which lies half sunk in it.
-	m.lump(seat - face * 0.05, Vector3(0.29, 0.07, 0.29), Color("5f6474"), Color("6a7082"), 0.1, turn, 12)
+	m.lump(seat - face * 0.05, Vector3(0.235, 0.06, 0.235), Color("5f6474"), Color("6a7082"), 0.1, turn, 12)
 	var coil := []
 	var thick := []
 	for i in 97:
 		var t := i / 96.0
 		var angle := t * TAU * 3.1
-		var out := 0.018 + 0.192 * pow(t, 1.35)
+		var out := 0.015 + 0.165 * pow(t, 1.35)
 		coil.append(seat + turn * Vector3(cos(angle) * out, 0.03 + 0.012 * (1.0 - t), sin(angle) * out))
 		var rib := 0.5 + 0.5 * sin(angle * 11.0) if t > 0.3 else 0.5
-		thick.append((0.01 + 0.052 * pow(t, 1.25)) * (0.88 + 0.16 * rib))
+		thick.append((0.009 + 0.046 * pow(t, 1.25)) * (0.74 + 0.34 * rib))
 	m.limb(coil, thick, Color("a8835e"), Color("8e6b4c"), 0.85, face, 10, 288)
 
 
@@ -625,7 +637,7 @@ static func _hare_tracks(m: FindMesh) -> void:
 	# Big hind feet land ahead of the small front ones, a leap apart.
 	var prints := []
 	for leap in 2:
-		var z := 0.62 - leap * 0.86
+		var z := 0.48 - leap * 0.74
 		prints.append_array([[Vector2(-0.13, z - 0.2), Vector2(0.062, 0.135)], [Vector2(0.14, z - 0.24), Vector2(0.062, 0.135)], [Vector2(-0.02, z + 0.03), Vector2(0.045, 0.06)], [Vector2(0.05, z + 0.19), Vector2(0.045, 0.06)]])
 	var depth := func(x: float, z: float) -> float:
 		var sunk := 0.0
@@ -633,9 +645,9 @@ static func _hare_tracks(m: FindMesh) -> void:
 			var off: Vector2 = (Vector2(x, z) - print[0]) / print[1]
 			sunk = maxf(sunk, smoothstep(1.25, 0.6, off.length()))
 		return sunk
-	m.ground(Vector2(0.46, 0.92), func(x: float, z: float) -> float:
+	m.ground(Vector2(0.5, 1.06), func(x: float, z: float) -> float:
 		return 0.05 + 0.012 * sin(x * 7.0 + z * 4.0) - 0.034 * depth.call(x, z),
-		func(x: float, z: float) -> Color: return Color("d3dbe6").lerp(Color("8e9db5"), 0.85 * depth.call(x, z)), 44, 88, 0.16)
+		func(x: float, z: float) -> Color: return Color("b7c1cd").lerp(Color("6f7f9a"), 0.85 * depth.call(x, z)), 44, 88, 0.16)
 
 
 static func _map_lichen(root: Node3D, m: FindMesh) -> void:
@@ -643,20 +655,20 @@ static func _map_lichen(root: Node3D, m: FindMesh) -> void:
 	for i in 11:
 		var spot: Vector3 = [Vector3(-0.1, 0.62, 0.8), Vector3(0.28, 0.72, 0.62), Vector3(0.16, 0.34, 0.95), Vector3(-0.42, 0.42, 0.8), Vector3(-0.38, 0.85, 0.42), Vector3(0.52, 0.36, 0.75),
 			Vector3(0.05, 0.98, 0.35), Vector3(0.58, 0.72, 0.3), Vector3(-0.2, 0.18, 0.96), Vector3(-0.7, 0.55, 0.42), Vector3(0.36, 0.1, 0.92)][i]
-		var size := 0.25 - 0.012 * i
+		var size := 0.33 - 0.014 * i
 		var across := spot.cross(Vector3.UP).normalized()
 		var over := across.cross(spot.normalized())
-		var tone := Color("a9ad4a") if i % 2 else Color("b9b65c")
+		var tone := Color("8a9040") if i % 2 else Color("98984e")
 		m.surface(6, 26, func(out: float, around: float) -> Vector3:
 			var angle := TAU * around
 			var reach := size * out * (1.0 + 0.16 * sin(angle * 3.0 + i) + 0.1 * sin(angle * 5.0 + i * 2.0))
 			var seat := _on(rock, spot.normalized() + (across * cos(angle) + over * sin(angle)) * reach)
-			return seat[0] + seat[1] * (0.007 - 0.012 * smoothstep(0.84, 1.0, out) + 0.0006 * (i % 4)),
+			return seat[0] + seat[1] * (0.007 - 0.012 * smoothstep(0.84, 1.0, out) + 0.0015 * (i % 4)),
 			func(out: float, _around: float) -> Color: return Color("3e3230") if out > 0.8 else tone)
-		for j in 6:
+		for j in 14:
 			var angle := j * 2.4 + i
-			var seat := _on(rock, spot.normalized() + (across * cos(angle) + over * sin(angle)) * size * 0.62 * sqrt(j / 6.0))
-			m.lump(seat[0] + seat[1] * 0.006, Vector3(0.011, 0.004, 0.009), Color("3e3230"), Color("3e3230"), 0.1, _facing(seat[1]), 5)
+			var seat := _on(rock, spot.normalized() + (across * cos(angle) + over * sin(angle)) * size * 0.7 * sqrt(j / 14.0))
+			m.lump(seat[0] + seat[1] * 0.006, Vector3(0.006 + 0.002 * (j % 3), 0.003, 0.006), Color("3e3230"), Color("3e3230"), 0.1, _facing(seat[1]), 5)
 
 
 static func _pink_snow(root: Node3D, m: FindMesh) -> void:
@@ -665,7 +677,7 @@ static func _pink_snow(root: Node3D, m: FindMesh) -> void:
 		func(x: float, z: float) -> Color:
 			var wander := 0.09 * sin(x * 13.0 + z * 5.0) + 0.06 * sin(z * 17.0 - x * 6.0)
 			var blush := smoothstep(0.42, 0.1, Vector2((x + 0.04) * 0.85, z * 1.25 - 0.03).length() + wander)
-			return Color("d6dde6").lerp(Color("dd9a9e"), blush), 24, 64, 0.17)
+			return Color("b7c1cd").lerp(Color("c98088"), blush), 24, 64, 0.17)
 	_granite(root, 0.2, Vector3(0.5, 0, 0.2))
 	_granite(root, 0.12, Vector3(-0.52, 0, -0.18))
 
@@ -683,14 +695,14 @@ static func _vanilla_flower(m: FindMesh) -> void:
 	for i in 7:
 		var at: Vector3 = vine[1 + i * 11 / 7]
 		var side := -1.0 if i % 2 else 1.0
-		m.leaf(at, (0.15 if side > 0.0 else PI - 0.15) + 0.3 * sin(i * 2.0), 0.6, -0.5, 0.25, 0.1, leaf_shape, DARK_LEAF if i % 3 else LEAF, {"cup": 0.3, "vein": LEAF.lightened(0.12), "sway": 0.02})
+		m.petal(at, Vector3(side, 0.45 + 0.2 * sin(i * 2.0), 0.25).normalized(), Vector3(0.0, 0.5, 1.0).normalized(), 0.25, 0.1, leaf_shape, DARK_LEAF if i % 3 else LEAF, 0.7, {"cup": 0.3, "healthy": 1.0, "sway": 0.02, "flop": 0.0})
 	var hub := Vector3(0.03, 0.62, 0.15)
 	_stem(m, Vector3(0.02, 0.55, 0.05), hub - Vector3(0, 0, 0.03), LEAF, 0.014)
 	var face := Vector3(0.0, 0.15, 1.0).normalized()
 	_bloom(m, hub, face, 5, 0.19, Color("dde0a8"), Color("dde0a8"), 0.35, 0.27, 0.0)
 	# The lip is a ruffled trumpet.
 	m.turned(hub, _facing(face), [Vector2(0.02, 0.0), Vector2(0.03, 0.05), Vector2(0.042, 0.1), Vector2(0.066, 0.14), Vector2(0.058, 0.138), Vector2(0.036, 0.1), Vector2(0.02, 0.05), Vector2(0.0, 0.03)],
-		[Color("dcd690"), Color("e4d880"), Color("ecd978"), Color("f0e2a0"), Color("e8cf6a"), Color("d9b04e"), Color("c9973e"), Color("b9822f")], func(along: float, around: float) -> Vector2:
+		[Color("dcd690"), Color("e4d880"), Color("ecd978"), Color("e4e0ae"), Color("d9d28c"), Color("c9c070"), Color("b5ad5a"), Color("9c9a48")], func(along: float, around: float) -> Vector2:
 			var rim := smoothstep(0.2, 0.43, along) * smoothstep(0.75, 0.5, along)
 			return Vector2(1.0 + 0.12 * rim * sin(TAU * around * 7.0), 0.01 * rim * cos(TAU * around * 7.0)), 42)
 	# Long green pods hang from a flower that has finished.
@@ -706,14 +718,14 @@ static func _coconut(m: FindMesh) -> void:
 	m.surface(16, 30, func(down: float, around: float) -> Vector3:
 		var out := Vector3(sin(PI * down) * cos(TAU * around), cos(PI * down), sin(PI * down) * sin(TAU * around))
 		var corner := 1.0 + 0.09 * cos(TAU * 3.0 * around)
-		return Vector3(0, 0.17, 0) + turn * (out * Vector3(0.19 * corner, 0.28 - 0.03 * signf(out.y), 0.19 * corner)),
+		return Vector3(0, 0.17, 0) + turn * (out * Vector3(0.215 * corner, 0.255 - 0.03 * signf(out.y), 0.215 * corner)),
 		func(down: float, around: float) -> Color:
 			return husk.lerp(Color("b08a5c"), 0.35 + 0.35 * sin(TAU * around * 15.0 + 2.0 * sin(down * 9.0))).darkened(0.18 * smoothstep(0.25, 0.0, down)))
 	# One shoot, with its leaves still folded together at the foot.
 	var bud := Vector3(-0.2, 0.25, 0.02)
 	m.limb([bud, bud + Vector3(-0.03, 0.1, 0.0), bud + Vector3(-0.02, 0.24, 0.0)], [0.036, 0.03, 0.022], Color("b9b478"), LEAF, 1.0, Vector3.BACK, 9)
 	for blade: Array in [[0.15, 1.35, -0.15, 0.62], [2.6, 1.3, 0.1, 0.52], [1.35, 1.1, -0.35, 0.44]]:
-		m.leaf(bud + Vector3(-0.02, 0.14, 0.0), blade[0], blade[1], blade[2], blade[3], 0.15, [0.16, 0.5, 0.86, 1.0, 0.9, 0.6, 0.1], LEAF.lightened(0.05 * blade[1]), {"cup": 0.4, "vein": Color("a8b878"), "sway": 0.02})
+		m.leaf(bud + Vector3(-0.02, 0.14, 0.0), blade[0], blade[1], blade[2], blade[3], 0.15, [0.16, 0.5, 0.86, 1.0, 0.9, 0.6, 0.1], DARK_LEAF.lerp(LEAF, 0.4), {"cup": 0.4, "vein": LEAF, "sway": 0.02})
 	for i in 6:
 		m.limb([Vector3(-0.2, 0.14, 0.02), Vector3(-0.26, 0.06, 0.02 + 0.03 * (i - 2.5)), Vector3(-0.32 - 0.02 * (i % 2), -0.01, 0.05 * (i - 2.5))], [0.01, 0.005], Color("c9b088"), Color("a88a60"), 1.0, Vector3.BACK, 5)
 	for i in 14:
@@ -732,7 +744,7 @@ static func _mangrove(m: FindMesh) -> void:
 		m.limb([top, top + Vector3(0.0, 0.1, 0.0) * size], [0.018 * size, 0.011 * size], Color("8f7a50"), LEAF, 1.0, Vector3.BACK, 7)
 		for j in 4:
 			var high := 0.05 + 0.05 * (j / 2)
-			m.leaf(top + Vector3.UP * high * size, 0.35 + PI * (j % 2) + 1.35 * (j / 2) + i * 0.7, 0.75, -0.1, (0.24 - 0.04 * (j / 2)) * size, 0.12 * size, [0.25, 0.75, 1.0, 0.95, 0.62, 0.12], Color("55804a") if j % 2 else Color("6a9450"), {"cup": 0.35, "vein": Color("a3b46a"), "sway": 0.02})
+			m.leaf(top + Vector3.UP * high * size, 0.35 + PI * (j % 2) + 1.35 * (j / 2) + i * 0.7, 0.75, -0.1, (0.24 - 0.04 * (j / 2)) * size, 0.12 * size, [0.25, 0.75, 1.0, 0.95, 0.62, 0.12], Color("55804a") if j % 2 else Color("6a9450"), {"cup": 0.35, "vein": Color("6a9450"), "sway": 0.02})
 		m.limb([top + Vector3.UP * 0.1 * size, top + Vector3.UP * 0.19 * size], [0.01 * size, 0.004], Color("86a05e"), Color("a3b46a"), 1.0, Vector3.BACK, 6)
 
 
@@ -774,7 +786,7 @@ static func _turtle_trail(m: FindMesh) -> void:
 	m.ground(Vector2(0.5, 0.98), func(x: float, z: float) -> float:
 		var mound := 0.13 * smoothstep(0.36, 0.0, Vector2(x * 0.85, z + 0.7).length())
 		return 0.055 + mound + 0.006 * sin(x * 19.0 + z * 11.0) - 0.045 * dents.call(x, z),
-		func(x: float, z: float) -> Color: return SAND.lerp(SAND_SHADE, 0.8 * dents.call(x, z)), 46, 84, 0.12)
+		func(x: float, z: float) -> Color: return Color("b9a27c").lerp(Color("7d6648"), dents.call(x, z)), 70, 168, 0.12)
 
 
 static func _heliconia(m: FindMesh) -> void:
@@ -801,17 +813,17 @@ static func _jellyfish(root: Node3D, m: FindMesh) -> void:
 		# It lies on its back, a shallow dish with its arms spread to the sun.
 		m.turned(hub, Basis.IDENTITY, [Vector2(0.0, 0.004), Vector2(0.1, 0.0), Vector2(0.18, 0.008), Vector2(0.215, 0.03), Vector2(0.2, 0.034), Vector2(0.12, 0.026), Vector2(0.0, 0.03)].map(func(spot: Vector2) -> Vector2: return spot * size),
 			[Color("b79b7a"), Color("b79b7a"), Color("c4aa88"), Color("e4d9c0"), Color("d3bf9f"), Color("b79b7a"), Color("a88b6b")], func(along: float, around: float) -> Vector2:
-				return Vector2(1.0 + 0.07 * smoothstep(0.2, 0.5, along) * cos(TAU * 16.0 * around), 0.0), 64)
+				return Vector2(1.0 + 0.03 * smoothstep(0.2, 0.5, along) * cos(TAU * 16.0 * around), 0.0), 128)
 		for i in 8:
 			var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0 + 0.2)
 			var side := out.cross(Vector3.UP)
 			var arm := [hub + Vector3.UP * 0.03 * size + out * 0.02 * size, hub + (out * 0.09 + Vector3.UP * 0.07) * size, hub + (out * 0.17 + side * 0.03 * sin(i * 2.0) + Vector3.UP * 0.055) * size]
-			m.limb(arm, [0.018 * size, 0.014 * size, 0.008 * size], Color("8fa58c"), Color("8fa58c"), 1.0, Vector3.UP, 6)
+			m.limb(arm, [0.018 * size, 0.014 * size, 0.008 * size], Color("8c7a50"), Color("8c7a50"), 1.0, Vector3.UP, 6)
 			for j in 14:
 				var share := 0.12 + 0.88 * j / 13.0
 				var at := FindMesh._bend(arm, share)
 				var away := (side * (1.0 if j % 2 else -1.0) + Vector3.UP * (0.5 + 0.5 * sin(j * 1.9)) + out * 0.4).normalized()
-				m.petal(at, away, Vector3.UP.lerp(out, 0.3).normalized(), 0.046 * size, 0.032 * size, [0.4, 1.0, 0.9, 0.35], Color("8fa58c") if j % 3 else Color("a9b896"), -0.5, {"tip": Color("7f9db0"), "sway": 0.0})
+				m.petal(at, away, Vector3.UP.lerp(out, 0.3).normalized(), 0.046 * size, 0.032 * size, [0.4, 1.0, 0.9, 0.35], Color("8c8a52") if j % 3 else Color("a39a62"), -0.5, {"tip": Color("c4b68a"), "sway": 0.0})
 
 
 # --- Shared parts --------------------------------------------------------------------------
@@ -844,7 +856,7 @@ static func _bloom(m: FindMesh, at: Vector3, face: Vector3, petals: int, size: f
 		m.petal(at + ray * size * 0.04, (ray * cos(cup) + face * sin(cup)).normalized(), (face * cos(cup) - ray * sin(cup)).normalized(), size * (1.0 + 0.05 * sin(i * 3.7)), size * width,
 			[0.3, 0.8, 1.0, 0.86, 0.3], color, 0.25, {"cup": 0.3, "tip": color.lightened(0.14), "sway": 0.0, "flop": 0.0})
 	if middle > 0.0:
-		m.lump(at + face * size * 0.07, Vector3(1.0, 0.7, 1.0) * size * middle, heart, heart, 0.05, turn, 7)
+		m.lump(at + face * size * (0.07 + 0.32 * cup * cup), Vector3(1.0, 0.7, 1.0) * size * middle, heart, heart, 0.05, turn, 7)
 
 
 ## A daisy's narrow rays, without its middle.
@@ -932,7 +944,7 @@ static func _pool(root: Node3D, m: FindMesh) -> void:
 	m.ground(Vector2(0.52, 0.47), func(_x: float, _z: float) -> float: return 0.045,
 		func(x: float, z: float) -> Color:
 			var off := Vector2(x / 0.5, z / 0.45).length()
-			return WATER.lerp(Color("9cc0b4"), smoothstep(0.66, 0.88, off)).lerp(SAND, smoothstep(0.92, 1.0, off)).lightened(0.05 * sin(x * 23.0 + 4.0 * sin(z * 17.0))), 16, 44, 0.06)
+			return WATER.lerp(Color("9cc0b4"), smoothstep(0.5, 0.68, off)).lerp(SAND_SHADE, smoothstep(0.68, 0.74, off)).lightened(0.05 * sin(x * 23.0 + 4.0 * sin(z * 17.0))), 16, 44, 0.06)
 	for i in 9:
 		var size := 0.24 + 0.045 * (i * 5 % 3)
 		var angle := PI * 0.5 + 0.62 + (TAU - 1.24) * i / 8.0
@@ -947,14 +959,18 @@ static func _pool(root: Node3D, m: FindMesh) -> void:
 static func _strap(m: FindMesh, from: Vector3, to: Vector3, rise: float) -> void:
 	for i in 3:
 		var side := from.direction_to(to).cross(Vector3.UP) * 0.05 * (i - 1)
-		m.limb([from + side * 0.4, from.lerp(to, 0.45) + side + Vector3.UP * rise * (0.8 + 0.2 * i), to + side * 1.9 + Vector3.UP * 0.012],
+		m.limb([from + side * 0.4, from.lerp(to, 0.45) + side + Vector3.UP * rise * 0.4 * (0.8 + 0.2 * i), to + side * 1.9 + Vector3.UP * 0.012],
 			[0.012, 0.022, 0.024, 0.008], WEED.darkened(0.12 * (i % 2)), WEED.lightened(0.1), 0.25, Vector3.UP, 7, 11)
 
 
 ## A fallen branch that lies across the find.
 static func _branch(root: Node3D, m: FindMesh) -> MeshInstance3D:
-	var branch := GardenKit.part(root, TWIG, GardenKit.Finish.BARK, Color.WHITE, Vector3.ZERO, Vector3.ZERO, Vector3(1.75, 2.1, 1.75))
-	branch.position.y = -branch.mesh.get_aabb().position.y * 2.1 - 0.02
+	var wood := FindMesh.new()
+	wood.limb([Vector3(-0.62, 0.05, 0.05), Vector3(-0.2, 0.075, -0.01), Vector3(0.2, 0.08, 0.02), Vector3(0.62, 0.075, -0.04)], [0.035, 0.06, 0.068, 0.075], Color("6b4f3a"), Color("7d5f45"), 1.0, Vector3.UP, 12, 24)
+	wood.limb([Vector3(-0.12, 0.09, -0.02), Vector3(-0.24, 0.17, -0.1), Vector3(-0.3, 0.27, -0.13)], [0.035, 0.026, 0.018], Color("6b4f3a"), Color("7d5f45"), 1.0, Vector3.BACK, 9)
+	var branch := MeshInstance3D.new()
+	branch.mesh = wood.finish(PlantShapes.material())
+	root.add_child(branch)
 	_moss(m, 0.17, Vector3(-0.34, 0.0, 0.17))
 	return branch
 
@@ -1041,7 +1057,7 @@ static func _quartz(m: FindMesh, at: Vector3, up: Vector3, tall: float, thick: f
 
 ## A mud chimney round a crab's hole.
 static func _burrow(m: FindMesh, at: Vector3) -> void:
-	m.turned(at, Basis.IDENTITY, [Vector2(0.21, -0.03), Vector2(0.17, 0.02), Vector2(0.125, 0.06), Vector2(0.095, 0.068), Vector2(0.075, 0.045), Vector2(0.06, 0.0), Vector2(0.0, -0.005)],
+	m.turned(at, Basis.IDENTITY, [Vector2(0.21, -0.03), Vector2(0.17, 0.02), Vector2(0.125, 0.06), Vector2(0.095, 0.068), Vector2(0.075, 0.045), Vector2(0.06, 0.02), Vector2(0.0, 0.018)],
 		[SAND_SHADE, SAND, SAND, SAND, SAND_SHADE, INK, INK], func(_along: float, around: float) -> Vector2: return Vector2(1.0 + 0.08 * sin(TAU * around * 5.0), 0.008 * sin(TAU * around * 4.0)), 30)
 	for i in 8:
 		m.lump(at + _ring(i, 8, 0.24 + 0.05 * sin(i * 3.0)) + Vector3.UP * 0.012, Vector3.ONE * (0.022 + 0.006 * (i % 3)), SAND_SHADE, SAND, 0.15, Basis.IDENTITY, 6)
@@ -1053,23 +1069,25 @@ static func _bract(m: FindMesh, at: Vector3, along: Vector3, length: float, colo
 	var over := side.cross(along)
 	m.surface(14, 12, func(share: float, around: float) -> Vector3:
 		var edge := around * 2.0 - 1.0
-		var girth := length * 0.17 * pow(sin(PI * clampf(share * 0.86 + 0.13, 0.0, 1.0)), 0.8)
+		var girth := length * 0.3 * pow(sin(PI * clampf(share * 0.86 + 0.13, 0.0, 1.0)), 0.8)
 		var angle := edge * 1.25
-		return at + along * length * share + side * sin(angle) * girth * 0.62 - over * cos(angle) * girth + over * length * 0.16 * share * share,
+		return at + along * length * share + side * sin(angle) * girth * 0.5 - over * cos(angle) * girth + over * length * 0.16 * share * share,
 		func(share: float, around: float) -> Color:
 			return color.lerp(Color("b9b65c"), smoothstep(0.72, 0.95, absf(around * 2.0 - 1.0))).lerp(Color("9fae58"), smoothstep(0.82, 1.0, share) * 0.7), false)
-	m.lump(at + along * length * 0.3 + over * length * 0.02, Vector3(0.018, 0.026, 0.018), GOLD, Color("e8c46a"), 0.05, Basis.IDENTITY, 6)
+	m.lump(at + along * length * 0.42 - over * length * 0.05, Vector3(0.014, 0.024, 0.014), GOLD, Color("e8c46a"), 0.05, Basis.IDENTITY, 6)
 
 
-static func _vole(root: Node3D, at: Vector3) -> void:
-	var fur := Color("a5774c")
-	Paint.part(root, Paint.ball(0.13), fur, at, Vector3.ZERO, Vector3(0.85, 0.85, 1.25))
-	Paint.part(root, Paint.ball(0.085), fur.lightened(0.06), at + Vector3(0, 0.02, 0.15))
-	Paint.part(root, Paint.ball(0.016), Color("e09a94"), at + Vector3(0, 0.02, 0.235))
+static func _vole(m: FindMesh, at: Vector3) -> void:
+	var fur := Color("8a6644")
+	var pale := Color("b59a78")
+	m.limb([at + Vector3(0, -0.02, -0.2), at + Vector3(0, 0.005, -0.08), at + Vector3(0, 0.01, 0.06), at + Vector3(0, -0.005, 0.17)], [0.05, 0.1, 0.108, 0.1, 0.088, 0.078, 0.045], fur, fur.lightened(0.06), 0.92, Vector3.UP, 14, 24)
+	m.lump(at + Vector3(0, -0.022, 0.165), Vector3(0.042, 0.032, 0.034), pale, fur.lightened(0.08), 0.0)
+	m.lump(at + Vector3(0, -0.012, 0.2), Vector3(0.012, 0.009, 0.008), Color("b9807a"), Color("b9807a"), 0.0, Basis.IDENTITY, 6)
+	m.limb([at + Vector3(0, -0.05, -0.2), at + Vector3(0.05, -0.08, -0.28), at + Vector3(0.09, -0.085, -0.33)], [0.012, 0.004], fur, fur, 1.0, Vector3.UP, 6)
 	for side: float in [-1.0, 1.0]:
-		Paint.part(root, Paint.ball(0.032), fur.darkened(0.12), at + Vector3(side * 0.06, 0.09, 0.12))
-		Paint.part(root, Paint.ball(0.014), INK, at + Vector3(side * 0.045, 0.05, 0.21))
-
+		m.lump(at + Vector3(side * 0.062, 0.068, 0.07), Vector3(0.028, 0.026, 0.012), fur.darkened(0.12), fur.darkened(0.05), 0.0, Basis(Vector3.UP, side * 0.5), 8)
+		m.lump(at + Vector3(side * 0.05, 0.022, 0.148), Vector3.ONE * 0.013, INK, INK, 0.0, Basis.IDENTITY, 7)
+		m.lump(at + Vector3(side * 0.05, -0.085, 0.12), Vector3(0.02, 0.014, 0.034), pale, pale, 0.0, Basis.IDENTITY, 6)
 
 
 static func _pika(m: FindMesh, at: Vector3) -> void:

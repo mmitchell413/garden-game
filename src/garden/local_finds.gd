@@ -142,7 +142,7 @@ const FINDS := {
 		"clue": "Wide tracks lead up from the sea", "verb": "Follow the tracks",
 		"fact": "Sea turtles come back to nest in the same part of the world where they hatched."},
 	"heliconia": {"place": "lagoon", "where": "wood", "seasons": [SUMMER, AUTUMN], "name": "Lobster claw",
-		"clue": "Red claws are hanging among the leaves", "verb": "Look inside a claw",
+		"clue": "Red claws are standing among the leaves", "verb": "Look inside a claw",
 		"fact": "This heliconia keeps its real flowers inside the red claws, where hummingbirds reach them."},
 	"jellyfish": {"place": "lagoon", "where": "shore", "seasons": [], "name": "Upside-down jellyfish",
 		"clue": "Something frilly is lying on its back in a warm pool", "verb": "Peer into the pool",
