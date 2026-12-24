@@ -11,6 +11,7 @@ const OLD_STONE := Color("b5a58a")
 const MOTE := Color("fff2b8")
 const NOTICE := 26.0
 const GAP := 1.5
+const STONE_LENGTH := 1.1
 const BASKET_SIZE := 1.9
 const POOL_SIZE := 2.2
 ## The hour can jump by a whole night, and the sea should not leap along with it.
@@ -93,15 +94,18 @@ func _add_old_wall() -> void:
 	for id: String in _map.land["grounds"]:
 		if _map.land["grounds"][id]["cost"] > 0:
 			gates[id] = deg_to_rad(_map.land["grounds"][id]["gate"])
+	# Whole runs of stones from one gate to the next, so that no gap is left beside a post.
+	var beside := (GAP + 0.1) / MapData.EDGE_RADIUS
 	var from := deg_to_rad(SIDES[0][0])
-	var to := deg_to_rad(SIDES[-1][0])
-	var count := roundi((to - from) * MapData.EDGE_RADIUS / 1.1)
-	var spare := (GAP + 0.55) / MapData.EDGE_RADIUS
-	for i in count:
-		var angle := lerpf(from, to, (i + 0.5) / count)
-		if gates.values().any(func(gate: float) -> bool: return absf(angle_difference(angle, gate)) < spare):
-			continue
-		_lay_stones(Vector2.from_angle(angle) * MapData.EDGE_RADIUS, angle, 1.1)
+	var angles := gates.values()
+	angles.sort()
+	for gate: float in angles + [deg_to_rad(SIDES[-1][0]) + beside]:
+		var to := gate - beside
+		var count := roundi((to - from) * MapData.EDGE_RADIUS / STONE_LENGTH)
+		for i in count:
+			var angle := lerpf(from, to, (i + 0.5) / count)
+			_lay_stones(Vector2.from_angle(angle) * MapData.EDGE_RADIUS, angle, (to - from) * MapData.EDGE_RADIUS / count)
+		from = gate + beside
 	for id: String in gates:
 		_add_gate(Vector2.from_angle(gates[id]) * MapData.EDGE_RADIUS, gates[id], [id])
 
@@ -110,12 +114,11 @@ func _add_side_wall(side: Array) -> void:
 	var angle := deg_to_rad(side[0])
 	var out := Vector2.from_angle(angle)
 	var reach := _map.edge + 3.0
-	var count := roundi((reach - MapData.EDGE_RADIUS) / 1.1)
-	for i in count:
-		var away := MapData.EDGE_RADIUS + (i + 0.5) * 1.1
-		if side[3] and absf(away - SIDE_GATE) < GAP + 0.55:
-			continue
-		_lay_stones(out * away, angle + PI / 2.0, 1.1)
+	var runs := [Vector2(MapData.EDGE_RADIUS, SIDE_GATE - GAP - 0.1), Vector2(SIDE_GATE + GAP + 0.1, reach)] if side[3] else [Vector2(MapData.EDGE_RADIUS, reach)]
+	for run: Vector2 in runs:
+		var count := roundi((run.y - run.x) / STONE_LENGTH)
+		for i in count:
+			_lay_stones(out * lerpf(run.x, run.y, (i + 0.5) / count), angle + PI / 2.0, (run.y - run.x) / count)
 	if side[3]:
 		_add_gate(out * SIDE_GATE, angle + PI / 2.0, [side[1], side[2]])
 
@@ -123,10 +126,11 @@ func _add_side_wall(side: Array) -> void:
 ## One length of dry-stone wall. "angle" is the direction the wall faces.
 func _lay_stones(point: Vector2, angle: float, length: float) -> void:
 	var along := Vector2.from_angle(angle).orthogonal()
-	for row in 3:
-		var at := point + along * (row % 2 - 0.5) * length * 0.4 + Vector2.from_angle(angle) * _rng.randf_range(-0.07, 0.07)
+	# One more row below fills the steps where the wall runs down a slope.
+	for row in range(-1, 3):
+		var at := point + along * (absi(row) % 2 - 0.5) * length * 0.4 + Vector2.from_angle(angle) * _rng.randf_range(-0.07, 0.07)
 		var turn := Basis(Vector3.UP, -angle + _rng.randf_range(-0.1, 0.1))
-		_stones.append(Transform3D(turn.scaled_local(Vector3(_rng.randf_range(0.5, 0.66), 0.43, length * _rng.randf_range(1.0, 1.2))), _map.on_ground(at) + Vector3.UP * (0.14 + row * 0.36)))
+		_stones.append(Transform3D(turn.scaled_local(Vector3(_rng.randf_range(0.5, 0.66), 0.43, length * _rng.randf_range(1.0, 1.2))), Vector3(at.x, _map.height_at(point.x, point.y) + 0.14 + row * 0.36, at.y)))
 		_tints.append(STONE.lerp(OLD_STONE, _rng.randf()))
 	# Taller than it looks, so that nobody hops over from a slope.
 	Props.add_box(_walls, Vector3(0.5, 4.4, length * 1.08), _map.on_ground(point) + Vector3.UP * 1.2, Basis(Vector3.UP, -angle))
@@ -158,6 +162,7 @@ func _add_gate(point: Vector2, angle: float, grounds: Array) -> void:
 		var foot := gate.transform * Vector3(side * GAP, 0, 0)
 		var low := _map.height_at(foot.x, foot.z) - gate.position.y
 		GardenKit.part(gate, GardenKit.POST, GardenKit.Finish.JOINERY, Color("b98454"), Vector3(side * GAP, low + 0.65, 0), Vector3.ZERO, Vector3(0.3, 1.75, 0.3))
+		Props.add_box(_walls, Vector3(0.5, 4.4, 0.5), foot + Vector3.UP * (low + 1.2))
 		var door := AnimatableBody3D.new()
 		door.name = "Left" if side < 0.0 else "Right"
 		door.sync_to_physics = false
@@ -323,7 +328,7 @@ func refresh() -> void:
 	_bushes[1].visible = in_flower
 	_fruit.visible = GROUNDS._in_fruit(Session.clock.day) and GROUNDS.is_done(place, "olives", market)
 	_prunings.visible = not GROUNDS._in_fruit(Session.clock.day) and not GROUNDS.is_done(place, "olives", market)
-	var waiting := GROUNDS._choices(place, hour, market).map(func(choice: Array) -> String: return choice[0].trim_prefix("land/").trim_prefix("do/"))
+	var waiting := GROUNDS._choices(place, hour, market).filter(func(choice: Array) -> bool: return not GROUNDS.is_done(place, choice[0].trim_prefix("land/"), market, hour)).map(func(choice: Array) -> String: return choice[0].trim_prefix("land/").trim_prefix("do/"))
 	for id in _marks:
 		_marks[id].visible = Session.is_active() and id in waiting
 	_shown = _state()
@@ -340,7 +345,7 @@ func _process(delta: float) -> void:
 		return
 	if _state() != _shown:
 		refresh()
-	var rise := GROUNDS.TIDE * GROUNDS.tide(Session.garden.market.nights, Session.clock.hour)
+	var rise := GROUNDS.rise(Session.garden.market.nights, Session.clock.hour)
 	_rise = rise if _rise == INF else lerpf(_rise, rise, 1.0 - exp(-TIDE_SPEED * delta))
 	_backdrop.sea_view.position.y = _map.sea + _rise
 	_ground.set_shader_parameter("sea_level", _map.sea + _rise)

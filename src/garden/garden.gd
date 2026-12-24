@@ -1829,7 +1829,8 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 		if room[slot] not in FURNISHINGS or not garden.market.has_plan(room[slot]):
 			return null
 		garden.furnishings[slot] = room[slot]
-	if garden.market.nights == 0:
+	# Older saves did not count the nights.
+	if not (raw.get("market") is Dictionary and raw["market"].has("nights")):
 		garden.market.nights = garden.current_day
 	garden.rained = raw["rained"] if raw.get("rained") is float else 0.0
 	return garden

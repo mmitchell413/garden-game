@@ -231,7 +231,7 @@ func _add_stone_wall() -> void:
 		var reach := _map.reach_towards(angle)
 		if reach < _map.edge - 1.0:
 			continue
-		for row in 3:
+		for row in range(-1 if _map.land.has("grounds") else 0, 3):
 			var point := Vector2.from_angle(angle + row * TAU / COUNT * 0.5) * (reach + _rng.randf_range(-0.08, 0.08))
 			var turn := Basis(Vector3.UP, -angle + _rng.randf_range(-0.12, 0.12))
 			stones.append(Transform3D(turn.scaled_local(Vector3(_rng.randf_range(0.5, 0.7), 0.42, _rng.randf_range(0.8, 1.05))), _map.on_ground(point) + Vector3.UP * (0.15 + row * 0.36)))

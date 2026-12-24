@@ -11,25 +11,29 @@ const FIRST_LOW := 8.5
 const POOLS_OPEN := 2.2
 ## How far the sea rises and falls on each side of its middle.
 const TIDE := 0.25
+## Twice a month, near the new and the full moon, the sea falls farther than usual.
+const SPRING_TIDE := 0.08
+const MOON := 14.77
+const NEAR_MOON := 0.8
 const REACH := 2.6
 const GATE_REACH := 3.2
 const PRUNINGS := 2
-const OLIVE_COINS := 18
-const LAVENDER_COINS := 12
+const OLIVES := 1
+const BUNCHES := 2
 const CLIPPINGS := 2
 const SEAWEED := 1
 ## Driftwood that lies on the beach on any morning, and after a stormy winter day.
 const DRIFT := 2
 const STORM_DRIFT := 7
 const MORNING := 6.0
-const EVENING := 21.0
+const NIGHT := 23.0
 
 const POOLS: Array[Vector2] = [
 	Vector2(41.0, 38.5), Vector2(46.5, 32.5), Vector2(37.0, 46.0), Vector2(29.5, 48.5), Vector2(43.5, 45.0), Vector2(33.5, 54.0)]
-## What may be living in a pool. The first three also turn up on the shore by themselves.
-const LIFE: Array[String] = [
-	"anemone", "hermit_crab", "starfish", "shore_crab", "blenny", "prawn", "urchin", "brittle_star", "sea_slug",
-	"cushion_star", "chiton", "snakelocks", "dog_whelk"]
+## What may be living in a pool on any day. The first three also turn up on the beach.
+const LIFE: Array[String] = ["anemone", "hermit_crab", "starfish", "shore_crab", "blenny", "prawn", "urchin", "dog_whelk", "chiton"]
+## These live lower on the shore, and only show when the sea falls farther than usual.
+const DEEP: Array[String] = ["brittle_star", "sea_slug", "cushion_star", "snakelocks"]
 const JOBS := {
 	"lavender": Vector2(-23.6, -50.6),
 	"olives": Vector2(-46.0, 41.2),
@@ -55,15 +59,41 @@ static func pools_open(nights: int, hour: float) -> bool:
 	return absf(FIRST_LOW + low_water(nights, hour) * BETWEEN_TIDES - _time(nights, hour)) <= POOLS_OPEN
 
 
-## The hours of low water today while gnomes are up and about.
-static func low_hours(nights: int) -> Array[float]:
-	var hours: Array[float] = []
-	var first := low_water(nights, MORNING)
-	for i in range(first, first + 3):
-		var hour := FIRST_LOW + i * BETWEEN_TIDES - nights * 24.0
-		if hour >= MORNING and hour <= EVENING:
-			hours.append(hour)
-	return hours
+## When the pools lie open today while gnomes are up and about, as [from, to].
+static func openings(nights: int) -> Array[Vector2]:
+	var spans: Array[Vector2] = []
+	var first := low_water(nights, MORNING) - 1
+	for i in range(first, first + 5):
+		var low := FIRST_LOW + i * BETWEEN_TIDES - nights * 24.0
+		var span := Vector2(maxf(low - POOLS_OPEN, MORNING), minf(low + POOLS_OPEN, NIGHT))
+		if span.y - span.x > 0.9:
+			spans.append(span)
+	return spans
+
+
+## "from 7 to 10 AM and from 7 PM", rounded so that nobody comes too early.
+static func openings_text(nights: int) -> String:
+	var parts := PackedStringArray()
+	for span in openings(nights):
+		var from := ceili(span.x - 0.1)
+		var to := floori(span.y + 0.1)
+		if span.y >= NIGHT:
+			parts.append("from %s" % hour_text(from))
+		elif span.x <= MORNING:
+			parts.append("until %s" % hour_text(to))
+		else:
+			parts.append("from %s to %s" % [hour_text(from), hour_text(to)])
+	return " and ".join(parts)
+
+
+## The next time the pools open, as people say it.
+static func next_opening(nights: int, hour: float) -> String:
+	for span in openings(nights):
+		if span.x > hour:
+			return "at %s" % hour_text(ceili(span.x - 0.1))
+	for span in openings(nights + 1):
+		return "at %s tomorrow" % hour_text(ceili(span.x - 0.1))
+	return "tomorrow"
 
 
 static func hour_text(hour: float) -> String:
@@ -87,11 +117,42 @@ static func gate(place: Place, ground: String) -> Vector2:
 	return Vector2.from_angle(deg_to_rad(place.land["grounds"][ground]["gate"])) * MapData.EDGE_RADIUS
 
 
-## What lives in a pool this low water. All six differ.
+## How far the sea stands above its middle.
+static func rise(nights: int, hour: float) -> float:
+	return tide(nights, hour) * (TIDE + SPRING_TIDE * _moon(nights))
+
+
+static func _moon(nights: int) -> float:
+	return cos(TAU * (nights - 5.0) / MOON)
+
+
+## Whether the sea falls far enough today to uncover the deeper pools.
+static func is_extra_low(nights: int) -> bool:
+	return _moon(nights) > NEAR_MOON
+
+
+## What lives in a pool this low water. All six differ, and two of them come from deeper down
+## when the sea falls extra low.
 static func life(nights: int, hour: float, pool: int) -> String:
 	var low := low_water(nights, hour)
-	# Step through the list by a number that shares no factor with its length.
-	return LIFE[posmod(low * 6 + pool, LIFE.size())]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("pools %d" % low)
+	var living := _shuffled(LIFE, rng)
+	# The night can turn between two low waters, so go by the day the water is low on.
+	if is_extra_low(floori((FIRST_LOW + low * BETWEEN_TIDES) / 24.0)):
+		var deep := _shuffled(DEEP, rng)
+		var first := rng.randi() % 3
+		living[first] = deep[0]
+		living[first + 3] = deep[1]
+	return living[pool]
+
+
+static func _shuffled(names: Array[String], rng: RandomNumberGenerator) -> Array[String]:
+	var left := names.duplicate()
+	var mixed: Array[String] = []
+	while not left.is_empty():
+		mixed.append(left.pop_at(rng.randi() % left.size()))
+	return mixed
 
 
 static func is_done(place: Place, what: String, market: Market, hour := 0.0) -> bool:
@@ -109,8 +170,7 @@ static func _choices(place: Place, hour: float, market: Market) -> Array:
 			found.append(["land/open/" + ground, gate(place, ground), GATE_REACH])
 	if is_open(place, "pools", market) and pools_open(market.nights, hour):
 		for i in POOLS.size():
-			if not is_done(place, "pool/%d" % i, market, hour):
-				found.append(["land/pool/%d" % i, POOLS[i], REACH])
+			found.append(["land/pool/%d" % i, POOLS[i], REACH])
 	for job: String in JOBS:
 		if is_open(place, job, market) and not is_done(place, job, market):
 			found.append(["land/do/" + job, JOBS[job], REACH])
@@ -127,16 +187,40 @@ static func nearby(place: Place, hour: float, market: Market, feet: Vector2) -> 
 	return best
 
 
-static func prompt(place: Place, action: String, day: int, market: Market) -> String:
+static func prompt(place: Place, action: String, day: int, hour: float, market: Market) -> String:
 	if action.begins_with("land/open/"):
 		var ground: Dictionary = place.land["grounds"][action.get_slice("/", 2)]
-		var words := "Open %s   ·   %s coins" % [ground["name"], _thousands(ground["cost"])]
-		return words if market.coins >= ground["cost"] else words + ", and you have %s" % _thousands(market.coins)
+		return "Open %s   ·   %s coins" % [ground["name"], _thousands(ground["cost"])]
 	if action.begins_with("land/pool/"):
-		return "Look into the pool"
+		return "Look again" if is_done(place, action.trim_prefix("land/"), market, hour) else "Look into the pool"
 	if action == "land/do/lavender":
 		return "Cut a bunch of lavender" if _in_flower(day) else "Clip a row of lavender"
 	return "Pick some olives" if _in_fruit(day) else "Gather the prunings"
+
+
+## What to say near a pool that the tide has covered, or "".
+static func hint(place: Place, nights: int, hour: float, market: Market, feet: Vector2) -> String:
+	if not has(place) or not is_open(place, "pools", market) or pools_open(nights, hour):
+		return ""
+	if not POOLS.any(func(pool: Vector2) -> bool: return pool.distance_to(feet) < REACH):
+		return ""
+	return "The tide is in. The pools open %s." % next_opening(nights, hour)
+
+
+## The price of what is still closed, for the Places page. "" for a garden without gates.
+static func summary(place: Place, market: Market) -> String:
+	if not has(place):
+		return ""
+	var open := PackedStringArray()
+	var closed := PackedStringArray()
+	for ground: String in place.land["grounds"]:
+		var about: Dictionary = place.land["grounds"][ground]
+		var title: String = about["name"].trim_prefix("the ")
+		if is_open(place, ground, market):
+			open.append(title)
+		else:
+			closed.append("%s %s" % [title, _thousands(about["cost"])])
+	return "Open: %s." % ", ".join(open) + ("" if closed.is_empty() else "  Behind gates: %s." % ", ".join(closed))
 
 
 static func _thousands(coins: int) -> String:
@@ -162,20 +246,20 @@ static func act(action: String, place: Place, day: int, hour: float, market: Mar
 		return {}
 	var what := action.trim_prefix("land/")
 	if what.begins_with("open/"):
-		return _open(place, what.get_slice("/", 1), market) if may_spend else {}
+		return _open(place, what.get_slice("/", 1), hour, market) if may_spend else {}
 	if what.begins_with("pool/"):
 		return _look(place, what, hour, market)
 	return _work(place, what.get_slice("/", 1), day, market)
 
 
-static func _open(place: Place, ground: String, market: Market) -> Dictionary:
+static func _open(place: Place, ground: String, hour: float, market: Market) -> Dictionary:
 	var about: Dictionary = place.land["grounds"][ground]
 	if market.coins < about["cost"]:
 		return {}
 	market.coins -= about["cost"]
 	market.grounds[key(place, ground)] = true
 	var words := {
-		"pools": "Come when the tide is out, and look into the pools.",
+		"pools": "The tide is out now. Go and look into the pools!" if pools_open(market.nights, hour) else "The tide is in now. The pools open %s." % next_opening(market.nights, hour),
 		"lavender": "There is a seat at the top, and a row to tend each day.",
 		"olives": "There is a little work among the trees each day.",
 	}
@@ -185,6 +269,9 @@ static func _open(place: Place, ground: String, market: Market) -> Dictionary:
 
 static func _look(place: Place, what: String, hour: float, market: Market) -> Dictionary:
 	var id := life(market.nights, hour, int(what.get_slice("/", 1)))
+	if is_done(place, what, market, hour):
+		# A friend may have looked first. Anyone can still look, and reads the other fact.
+		return {"say": "%s!\n%s" % [Market.LOCAL.FINDS[id]["name"], Market.LOCAL.FINDS[id]["fact"] if market.finds.get(id, 1) % 2 == 0 else Market.LOCAL.MORE[id]]}
 	var low := low_water(market.nights, hour)
 	var is_first := range(POOLS.size()).all(func(i: int) -> bool: return not is_done(place, "pool/%d" % i, market, hour))
 	market.jobs[key(place, what)] = low
@@ -194,7 +281,7 @@ static func _look(place: Place, what: String, hour: float, market: Market) -> Di
 	var after := "New in your journal." if is_new else "Seen %d times now." % market.finds[id]
 	if is_first:
 		market.compost += SEAWEED
-		after += "\nYou bring back a scoop of seaweed too, which makes good compost."
+		after += " Seaweed for the compost: 1 scoop."
 	return {"market": market.to_dictionary(), "find": "pool", "pool": id,
 		"discovery": "%s!\n%s\n%s" % [find["name"], Market.LOCAL.MORE[id] if market.finds[id] % 2 == 0 else find["fact"], after]}
 
@@ -203,14 +290,14 @@ static func _work(place: Place, job: String, day: int, market: Market) -> Dictio
 	market.jobs[key(place, job)] = market.nights
 	var words := ""
 	if job == "lavender" and _in_flower(day):
-		market.coins += LAVENDER_COINS
-		words = "A bunch of lavender. Bramble pays %d coins for it.\nCut as the lowest flowers open, it keeps its scent for years." % LAVENDER_COINS
+		market.add_produce("lavender", BUNCHES, 1.0)
+		words = "%d bunches of lavender for your basket.\nCut as the lowest flowers open, lavender keeps its scent for years." % BUNCHES
 	elif job == "lavender":
 		market.compost += CLIPPINGS
 		words = "One row clipped, and %d scoops for the compost.\nClipping keeps lavender low and stops it from going woody." % CLIPPINGS
 	elif _in_fruit(day):
-		market.coins += OLIVE_COINS
-		words = "A basket of olives. Bramble pays %d coins for it.\nGreen and black olives are the same fruit, picked early or late." % OLIVE_COINS
+		market.add_produce("olive", OLIVES, 1.0)
+		words = "A handful of olives for your basket.\nGreen and black olives are the same fruit, picked early or late."
 	else:
 		market.materials["wood"] = market.materials.get("wood", 0) + PRUNINGS
 		words = "Prunings, good for %d wood.\nOlive growers open up the middle of each tree, to let in the light." % PRUNINGS
@@ -223,9 +310,9 @@ static func news(place: Place, market: Market, day: int, weather: Weather) -> St
 		return ""
 	var lines := PackedStringArray()
 	if is_open(place, "pools", market):
-		var hours := low_hours(market.nights).map(hour_text)
-		if not hours.is_empty():
-			lines.append("Low tide at %s." % " and ".join(PackedStringArray(hours)))
+		lines.append("The rock pools are open %s." % openings_text(market.nights))
+		if is_extra_low(market.nights):
+			lines.append("The sea falls extra low today, so look for animals from deeper down.")
 	if drift(place, weather, day) > DRIFT:
 		lines.append("Rough seas left driftwood on the beach.")
 	return " ".join(lines)

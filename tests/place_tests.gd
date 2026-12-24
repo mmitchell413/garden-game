@@ -630,12 +630,36 @@ func _walk_to_finds(gnome: Gnome, place: Place) -> void:
 			_check(_feet(gnome).distance_to(spot) < Market.LOCAL.REACH, "%s: the find at %s can be reached, %.1f left" % [place.id, spot, _feet(gnome).distance_to(spot)])
 
 
+## While every gate is shut, nobody slips through beside a post. A gnome is 0.56 wide.
+func _check_walls(map: MapData) -> void:
+	await get_tree().physics_frame
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = SphereShape3D.new()
+	query.shape.radius = 0.27
+	var line := PackedVector2Array()
+	for i in 1100:
+		line.append(Vector2.from_angle(deg_to_rad(lerpf(28.0, 302.0, i / 1100.0))) * MapData.EDGE_RADIUS)
+	for angle: float in [28.0, 82.0, 202.0, 302.0]:
+		for i in 130:
+			line.append(Vector2.from_angle(deg_to_rad(angle)) * (MapData.EDGE_RADIUS + i * 0.2))
+	var space := get_viewport().world_3d.direct_space_state
+	var gaps := PackedVector2Array()
+	for at in line:
+		if at.length() > map.reach_towards(at.angle()):
+			continue
+		query.transform.origin = map.on_ground(at) + Vector3.UP * 0.8
+		if space.intersect_shape(query, 1).is_empty():
+			gaps.append(at)
+	_check(gaps.is_empty(), "the closed walls have no gaps: %s" % gaps)
+
+
 ## Closed gates stop gnomes. Open ones let them up every walk and across to the ground next door.
 func _walk_through_gates(gnome: Gnome, place: Place) -> void:
 	if not Market.GROUNDS.has(place):
 		return
 	var map := place.map()
 	var market := Session.garden.market
+	await _check_walls(map)
 	for ground: String in place.land["grounds"]:
 		if place.land["grounds"][ground]["cost"] == 0:
 			continue

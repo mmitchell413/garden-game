@@ -481,7 +481,7 @@ func _show_finds(move_focus: bool) -> void:
 		var find: Dictionary = Market.LOCAL.FINDS[id]
 		var seen := market.finds.has(id)
 		var place := Place.find(find["place"])
-		var tile := CozyTheme.button("%s\n%s  ·  %s" % [find["name"] if seen else "Not found yet", place.title, GardenCalendar.span(find["seasons"])], _show_visitor.bind("find_" + id))
+		var tile := CozyTheme.button("%s\n%s  ·  %s" % [find["name"] if seen else "Not found yet", place.title, _find_time(id)], _show_visitor.bind("find_" + id))
 		tile.custom_minimum_size = Vector2(266, 65)
 		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -495,12 +495,19 @@ func _show_finds(move_focus: bool) -> void:
 	_show_visitor(_habitat)
 
 
+static func _find_time(id: String) -> String:
+	if id in Market.GROUNDS.DEEP:
+		return "Rock pools, extra low tide"
+	var find: Dictionary = Market.LOCAL.FINDS[id]
+	return "Rock pools, low tide" if find["where"] == "pool" else GardenCalendar.span(find["seasons"])
+
+
 func _show_find(id: String) -> void:
 	var find: Dictionary = Market.LOCAL.FINDS[id]
 	var place := Place.find(find["place"])
 	var times: int = Session.garden.market.finds.get(id, 0)
 	_name.text = find["name"] if times else "Not found yet"
-	_kind.text = "%s   ·   %s" % [place.title, GardenCalendar.span(find["seasons"])]
+	_kind.text = "%s   ·   %s" % [place.title, _find_time(id)]
 	_facts.text = find["fact"] + ("\n\n" + Market.LOCAL.MORE[id] if times > 1 else "") if times else ("%s.\n\nLook into the rock pools of the Seaside Terrace while the tide is out." if find["where"] == "pool" else "%s.\n\nEvery garden beyond Cottage Hollow has one thing to find each morning. Once you have been there, the Mole Road shares its news.") % find["clue"]
 	_record.text = "Still to discover" if not times else ("Found once" if times == 1 else "Found %d times" % times)
 	_model.mesh = null
@@ -515,7 +522,11 @@ func _show_find(id: String) -> void:
 		lens.texture = ToolIcons.lens(false)
 		lens.pixel_size = 0.011
 		_visitor_model.add_child(lens)
-	_camera.position = Vector3(0, 0.85, 1.95)
+	# Pool animals are small beside their pool, so look at them from nearer by.
+	var is_near: bool = times > 0 and id in Market.GROUNDS.LIFE + Market.GROUNDS.DEEP
+	if is_near:
+		_visitor_model.position.y = -0.12
+	_camera.position = Vector3(0, 0.8, 1.2) if is_near else Vector3(0, 0.85, 1.95)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 

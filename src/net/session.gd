@@ -494,7 +494,9 @@ func _discover(id: int, action: String, day: int, feet: Vector2, shears: bool) -
 				_say_to(id, "Only the host can spend coins in this garden for now.")
 		else:
 			found = Market.LOCAL.look(action, Place.here, day, garden.market, feet)
-		if not found.is_empty():
+		if found.has("say"):
+			_say_to(id, found["say"])
+		elif not found.is_empty():
 			_spread_patch(found)
 			save_garden()
 		return

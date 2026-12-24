@@ -440,7 +440,7 @@ func _celebrate(patch: Dictionary) -> void:
 			_notes.text = _morning_report
 		if not patch.has("wind_song"):
 			Sounds.play("songbird" if patch.find == "lift" else "cue_discover", -5.0)
-		_show_toast(patch.discovery, patch.has("local_find"))
+		_show_toast(patch.discovery, patch.has("local_find") or patch.find in ["pool", "job", "ground"])
 		if _stall.visible and _stall.neighbor.id == "bramble" and patch.find in ["pot", "share"]:
 			_stall.say(patch.discovery)
 	if patch.has("story"):
@@ -524,7 +524,7 @@ func _on_told(text: String) -> void:
 	elif menu.visible:
 		menu.tell(text)
 	else:
-		_show_toast(text)
+		_show_toast(text, text.length() > 80)
 
 
 ## The tools make way for the plans.
@@ -735,18 +735,34 @@ func _ground_target() -> String:
 	return choice[0] if not choice.is_empty() and _belt._is_facing(choice[1]) else ""
 
 
-## A gate costs a good many coins, so it asks once more before it takes them.
-func _is_sure(action: String) -> bool:
+func _land_prompt(action: String) -> String:
+	var market := Session.garden.market
+	var words: String = Market.GROUNDS.prompt(Place.here, action, Session.clock.day, Session.clock.hour, market)
+	if not action.begins_with("land/open/"):
+		return "{interact}   " + words
 	var ground: Dictionary = Place.here.land["grounds"][action.get_slice("/", 2)]
-	if Session.garden.market.coins < ground["cost"]:
-		_show_toast("Not enough coins yet.\nThe gate will wait for you.")
+	if not Session.may_trade(Session.own_id()):
+		return "The host can open the way to %s." % ground["name"]
+	if market.coins < ground["cost"]:
+		return "The gate to %s   ·   %s coins\nYou have %s. It will wait for you." % [ground["name"], Market.GROUNDS._thousands(ground["cost"]), Market.GROUNDS._thousands(market.coins)]
+	if _is_asking(action):
+		return "Open %s for good?\n{interact}   Yes, spend %s coins" % [ground["name"], Market.GROUNDS._thousands(ground["cost"])]
+	return "{interact}   " + words
+
+
+func _is_asking(action: String) -> bool:
+	return _asked == action and Time.get_ticks_msec() < _asked_until
+
+
+## A gate costs a good many coins, so its prompt asks once more before it takes them.
+func _is_sure(action: String) -> bool:
+	if not Session.may_trade(Session.own_id()) or Session.garden.market.coins < Place.here.land["grounds"][action.get_slice("/", 2)]["cost"]:
 		return false
-	if _asked == action and Time.get_ticks_msec() < _asked_until:
+	if _is_asking(action):
 		_asked = ""
 		return true
 	_asked = action
 	_asked_until = Time.get_ticks_msec() + SURE_MSEC
-	_show_toast(Controls.fill("Open %s for good?\n{interact}   Yes, spend %s coins" % [ground["name"], Market.GROUNDS._thousands(ground["cost"])]))
 	return false
 
 
@@ -994,7 +1010,10 @@ func _prompt_text() -> String:
 		return _builder.prompt_text()
 	var first_action := _first_target()
 	if first_action.begins_with("land/"):
-		return "{interact}   " + Market.GROUNDS.prompt(Place.here, first_action, Session.clock.day, Session.garden.market)
+		return _land_prompt(first_action)
+	var tide_words: String = Market.GROUNDS.hint(Place.here, Session.garden.market.nights, Session.clock.hour, Session.garden.market, Vector2(_belt.global_position.x, _belt.global_position.z))
+	if tide_words != "":
+		return tide_words
 	if first_action.begins_with("local/"):
 		return "{interact}   " + Market.LOCAL.FINDS[first_action.get_slice("/", 1)]["verb"]
 	if first_action.begins_with("project/"):

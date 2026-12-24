@@ -134,28 +134,42 @@ func _test_look() -> void:
 
 func _test_tides() -> void:
 	var grounds := Market.GROUNDS
-	for night in 60:
-		var hours: Array[float] = grounds.low_hours(night)
-		_check(hours.size() in [1, 2], "day %d has a low tide by daylight" % night)
-		for hour in hours:
-			_check(grounds.tide(night, hour) < -0.999 and grounds.pools_open(night, hour), "the pools lie open at low water")
-		var next: Array[float] = grounds.low_hours(night + 1)
-		if hours.size() == next.size() and next[0] > hours[0]:
-			_check(absf(next[0] - hours[0] - 0.84) < 0.01, "it comes 50 minutes later each day")
-		for low in 3:
+	var before := {}
+	var seen := {}
+	var repeats := 0
+	var extra := 0
+	for night in 112:
+		var spans: Array[Vector2] = grounds.openings(night)
+		_check(spans.size() in [1, 2], "the pools open once or twice on day %d" % night)
+		for span in spans:
+			_check(grounds.pools_open(night, (span.x + span.y) / 2.0), "and lie open for all of it")
+			_check(span.x < 7.0 or not grounds.pools_open(night, span.x - 0.1), "but not before")
+		_check(grounds.openings_text(night).begins_with("from ") or grounds.openings_text(night).begins_with("until "), "said in words")
+		_check(not grounds.next_opening(night, 12.0).is_empty(), "with the next time known")
+		extra += int(grounds.is_extra_low(night))
+		var today := {}
+		for span in spans:
 			var living := {}
 			for pool in grounds.POOLS.size():
-				living[grounds.life(night, 6.0 + 6.0 * low, pool)] = true
+				living[grounds.life(night, (span.x + span.y) / 2.0, pool)] = true
 			_equal(living.size(), grounds.POOLS.size(), "every pool holds something different")
+			var deep := living.keys().filter(func(id: String) -> bool: return id in grounds.DEEP).size()
+			if span.y - span.x > 4.0:
+				_equal(deep, 2 if grounds.is_extra_low(night) else 0, "deeper animals show at extra low water, day %d" % night)
+			seen.merge(living)
+			today = living
+		repeats += today.keys().filter(func(id: String) -> bool: return before.has(id)).size()
+		before = today
+	_check(repeats < 112 * 4.6, "the pools change from day to day, %d the same" % repeats)
+	_check(extra > 18 and extra < 28, "extra low tides come twice a month, %d days a year" % extra)
+	_equal(seen.size(), grounds.LIFE.size() + grounds.DEEP.size(), "a year shows everything")
+	_equal(grounds.openings_text(0), "from 7 AM to 10 AM and from 7 PM", "the first day in words")
+	for i in 40:
+		_check(absf(grounds.rise(i / 4, 6.0 * (i % 4))) <= grounds.TIDE + grounds.SPRING_TIDE, "the sea keeps its bounds")
 	_check(not grounds.pools_open(0, 14.7), "high water covers them")
 	_equal(grounds.hour_text(14.1), "2 PM", "hours read as people say them")
 	_equal(grounds.hour_text(11.8), "12 PM", "noon too")
-	var seen := {}
-	for low in 13:
-		for pool in 6:
-			seen[grounds.life(0, 8.5 + low * grounds.BETWEEN_TIDES, pool)] = true
-	_equal(seen.size(), grounds.LIFE.size(), "a week of tides shows everything")
-	for id: String in grounds.LIFE:
+	for id: String in grounds.LIFE + grounds.DEEP:
 		_check(FINDS.FINDS.has(id) and FINDS.MORE.has(id), "%s is in the journal" % id)
 
 
@@ -179,15 +193,16 @@ func _test_grounds() -> void:
 	var compost := market.compost
 	for i in 6:
 		_check(not grounds.act("land/pool/%d" % i, place, 1, 8.5, market, grounds.POOLS[i], true).is_empty(), "look into pool %d" % i)
-	_check(grounds.act("land/pool/0", place, 1, 8.5, market, grounds.POOLS[0], true).is_empty(), "once for each low tide")
+	var again := grounds.act("land/pool/0", place, 1, 8.5, market, grounds.POOLS[0], true)
+	_check(again.has("say") and not again.has("market"), "a friend can look too, for nothing more than the fact")
 	_equal(market.compost, compost + 1, "seaweed once for each tide")
 	_equal(market.finds.size(), 6, "six animals for the journal")
 	_check(not grounds.act("land/pool/0", place, 1, 20.9, market, grounds.POOLS[0], true).is_empty(), "the next low tide brings others")
 	market.grounds["seaside/lavender"] = true
 	market.grounds["seaside/olives"] = true
-	var coins := market.coins
 	_check(not grounds.act("land/do/lavender", place, 40, 10.0, market, grounds.JOBS["lavender"], true).is_empty(), "lavender in summer")
-	_equal(market.coins, coins + grounds.LAVENDER_COINS, "sells")
+	_equal(market.count_of("lavender"), grounds.BUNCHES, "goes in the basket")
+	_check(not market.harvested.has("lavender"), "but is no harvest of your own")
 	_check(grounds.act("land/do/lavender", place, 40, 10.0, market, grounds.JOBS["lavender"], true).is_empty(), "one bunch a day")
 	_check(not grounds.act("land/do/olives", place, 40, 10.0, market, grounds.JOBS["olives"], true).is_empty(), "prunings in summer")
 	_equal(market.materials.get("wood", 0), grounds.PRUNINGS, "give wood")
