@@ -4,9 +4,12 @@ extends RefCounted
 ## to garden. Nothing is lost by staying away.
 
 const GATE_REACH := 3.2
+## Where the side walls between two grounds have a gate, measured from the middle of the garden.
+const SIDE_GATE := 56.0
 const SEASIDE := preload("res://src/garden/grounds/seaside.gd")
 ## What each garden's own grounds offer. See ground_work.gd.
 const WORK := {
+	"mossy": preload("res://src/garden/grounds/mossy.gd"),
 	"prairie": preload("res://src/garden/grounds/prairie.gd"),
 	"seaside": SEASIDE,
 }
@@ -79,6 +82,11 @@ static func hint(place: Place, day: int, hour: float, market: Market, feet: Vect
 		var spot: Array = WORK[place.id].SPOTS[what]
 		if feet.distance_to(spot[1]) < spot[2] and not WORK[place.id].is_offered(what, day, hour, market):
 			return WORK[place.id].hint(what, day, hour, market)
+	for side: Array in place.land["sides"]:
+		if side[3] and feet.distance_to(Vector2.from_angle(deg_to_rad(side[0])) * SIDE_GATE) < GATE_REACH:
+			for ground: String in [side[1], side[2]]:
+				if not is_open(place, ground, market):
+					return "This opens with the gate to %s." % place.land["grounds"][ground]["name"]
 	return ""
 
 
@@ -118,6 +126,7 @@ static func _open(place: Place, ground: String, hour: float, market: Market) -> 
 		return {}
 	market.coins -= about["cost"]
 	market.grounds[key(place, ground)] = true
+	WORK[place.id].prepare(ground, market)
 	return {"market": market.to_dictionary(), "find": "ground", "ground": ground,
 		"discovery": "%s %s open!\n%s" % [about["name"].replace("the ", "The "), "are" if about["name"].ends_with("s") else "is", WORK[place.id].opened(ground, hour, market)]}
 
@@ -127,7 +136,7 @@ static func news(place: Place, market: Market, day: int, weather: Weather) -> St
 	if not has(place):
 		return ""
 	var open: Array = place.land["grounds"].keys().filter(func(ground: String) -> bool: return is_open(place, ground, market))
-	return " ".join(WORK[place.id].news(open, day, market, weather))
+	return "\n".join(WORK[place.id].news(open, day, market, weather))
 
 
 ## Pieces of driftwood that the sea left this morning.

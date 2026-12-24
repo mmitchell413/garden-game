@@ -32,6 +32,7 @@ func _ready() -> void:
 	_test_tides()
 	_test_grounds()
 	_test_prairie()
+	_test_mossy()
 	_test_records()
 	_test_away_growth()
 	_test_crowded_while_away()
@@ -236,6 +237,60 @@ func _test_grounds() -> void:
 
 
 ## The tallgrass patches, the creek and the hill of Prairie Rise.
+func _test_mossy() -> void:
+	var grounds := Market.GROUNDS
+	var mossy: Script = grounds.WORK["mossy"]
+	var place := Place.find("mossy")
+	var market := Market.new()
+	market.nights = 3
+	market.coins = 5000
+	var at := func(what: String) -> Vector2: return mossy.SPOTS[what][1]
+	var act := func(what: String, day: int) -> Dictionary: return grounds.act("land/do/" + what, place, day, 9.0, market, at.call(what), true)
+	_check(act.call("log/0", 40).is_empty(), "nothing to pick before the glade is open")
+	_check(not grounds.act("land/open/glade", place, 40, 9.0, market, grounds.gate(place, "glade"), true).is_empty(), "the glade opens")
+	_equal(mossy.log_state(0, 40, market), mossy.Log.RIPE, "one log is ready at once")
+	_equal(mossy.log_state(1, 40, market), mossy.Log.GROWING, "and another is on its way")
+	_equal(mossy.log_state(2, 40, market), mossy.Log.NONE, "with room for more")
+	var coins := market.coins
+	_equal(act.call("log/0", 40)["seen"], "oyster_mushroom", "picking fills the journal")
+	_equal(market.coins, coins + mossy.PRICE, "and the purse")
+	_check(act.call("log/0", 40).is_empty(), "a log rests after picking")
+	_check(act.call("log/2", 40).is_empty(), "a new log takes wood")
+	market.materials["wood"] = 5
+	_check(not act.call("log/2", 40).is_empty(), "with wood it can be started")
+	_equal(market.materials["wood"], 5 - mossy.LOG_WOOD, "which uses the wood")
+	_check(act.call("log/3", 40).is_empty(), "one new log a day")
+	market.nights += mossy.SPAWN_RUN - 1
+	_equal(mossy.log_state(2, 60, market), mossy.Log.GROWING, "the spawn takes its time")
+	market.nights += 1
+	_equal(mossy.log_state(2, 60, market), mossy.Log.RIPE, "and then the log bears")
+	_equal(mossy.log_state(2, 100, market), mossy.Log.WAITING, "but not in winter")
+	for flush in mossy.FLUSHES - 1:
+		_check(not act.call("log/0", 60).is_empty(), "flush %d" % (flush + 2))
+		market.nights += mossy.REST
+	_equal(mossy.log_state(0, 60, market), mossy.Log.SPENT, "in the end the wood is used up")
+	var compost := market.compost
+	act.call("log/0", 60)
+	_equal(market.compost, compost + mossy.CRUMBS, "and good for compost")
+	_equal(mossy.log_state(0, 60, market), mossy.Log.NONE, "which makes room again")
+	var copy := Market.new()
+	copy.nights = market.nights
+	copy.jobs.assign(grounds.known_jobs(market.jobs))
+	for log in mossy.LOGS:
+		_equal(mossy.log_state(log, 60, copy), mossy.log_state(log, 60, market), "a saved log is the same log")
+	# A year shows everyone, and nobody is in two places at once.
+	var seen := {}
+	for night in YEAR:
+		market.nights = night
+		for group: Array in [["gully", mossy.GULLY], ["wild", mossy.WILD], ["giant", mossy.NOOKS]]:
+			var today: Array = range(group[1]).map(func(i: int) -> String: return mossy.visitor("%s/%d" % [group[0], i], night + 1, market)).filter(func(id: String) -> bool: return id != "")
+			_check(not today.is_empty(), "somebody is in the %s on night %d" % [group[0], night])
+			for id: String in today:
+				_equal(today.count(id), 1, "%s is in one place" % id)
+				seen[id] = true
+	_equal(seen.size(), mossy.IN_GULLY.size() + mossy.WILD_ONES.size() + mossy.IN_GIANT.size(), "a year in Mossy Wood shows everyone")
+
+
 func _test_prairie() -> void:
 	var grounds := Market.GROUNDS
 	var prairie: Script = grounds.WORK["prairie"]

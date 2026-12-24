@@ -128,7 +128,7 @@ static func is_done(what: String, day: int, _hour: float, market: Market) -> boo
 
 static func prompt(what: String, day: int, _hour: float, market: Market) -> String:
 	if what.begins_with("creek/") or what == "hill":
-		return "Look again" if _is_seen(what, market) else "See who is here"
+		return "Look again" if _is_seen(what, market) else "Take a look"
 	if what == "windmill":
 		return "Pick a sunflower" if has_sunflowers(day) else "Catch the tumbleweed"
 	var patch := int(what.get_slice("/", 1))

@@ -477,7 +477,10 @@ func _show_collection(move_focus: bool, birds: bool) -> void:
 ## What each garden beyond Cottage Hollow has shown so far. See local_finds.gd.
 func _show_finds(move_focus: bool) -> void:
 	var market := Session.garden.market
-	for id: String in Market.LOCAL.FINDS:
+	# This garden's own finds come first.
+	var ids := Market.LOCAL.FINDS.keys()
+	var here := ids.filter(func(id: String) -> bool: return Market.LOCAL.FINDS[id]["place"] == Place.here.id)
+	for id: String in here + ids.filter(func(id: String) -> bool: return not id in here):
 		var find: Dictionary = Market.LOCAL.FINDS[id]
 		var seen := market.finds.has(id)
 		var place := Place.find(find["place"])
