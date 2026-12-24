@@ -25,8 +25,9 @@ const CHIPS := {
 ## Only what a gnome would bump into. The rest is soft or flat enough to walk over.
 const SOLID := {"wood": Vector3(0.62, 0.46, 1.4), "stone": Vector3(1.0, 0.56, 0.8)}
 const WOBBLE_SECONDS := 0.28
-## A node shrinks a little with each use.
-const LEAST_SIZE := 0.72
+## Large enough to spot over the tall grass, and a little smaller with each use.
+const FULL_SIZE := 1.25
+const LEAST_SIZE := 0.9
 
 var _map: MapData
 var _shown: Dictionary[int, Node3D] = {}
@@ -84,7 +85,7 @@ func _slope_at(point: Vector2) -> Basis:
 
 
 func _size_of(node: Dictionary) -> float:
-	return lerpf(LEAST_SIZE, 1.0, (node["left"] - 1.0) / maxf(RawMaterial.find(node["kind"]).most - 1.0, 1.0))
+	return lerpf(LEAST_SIZE, FULL_SIZE, (node["left"] - 1.0) / maxf(RawMaterial.find(node["kind"]).most - 1.0, 1.0))
 
 
 func _on_garden_changed(patch: Dictionary) -> void:

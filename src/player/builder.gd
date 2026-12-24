@@ -12,6 +12,8 @@ const LIFT := 5.5
 const LEAST_PITCH := -0.42
 const LIFT_EASE := 5.0
 const REACH := 22.0
+## Farther than this from the lawn there is nothing to build on in view.
+const FARTHEST := 14.0
 const HOLD_SECONDS := 0.7
 const NOWHERE := Vector2i(-1, -1)
 
@@ -83,6 +85,13 @@ func open_with(kind_id: String) -> void:
 	if not Session.may_build(_gnome.peer_id) or _belt.indoors():
 		Session.told.emit("Step outside to place this." if _belt.indoors() else "The host is keeping the building to themselves for now.")
 		return
+	var feet := Vector2(_gnome.position.x, _gnome.position.z)
+	var from_lawn := (feet.abs() - MapData.GRID_HALF).max(Vector2.ZERO).length()
+	if from_lawn > FARTHEST:
+		Session.told.emit("Walk back to the lawn to place this.")
+		return
+	if from_lawn > 0.0:
+		_gnome.face(atan2(feet.x, feet.y))
 	group = PieceKind.GROUPS.find(PieceKind.find(kind_id).group)
 	_choices[group] = kind_id
 	_set_open(true)

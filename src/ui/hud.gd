@@ -8,7 +8,7 @@ signal card_closed
 
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 9.0
-const HINTS := "{right_tool}  choose tool     {build}  build     {calendar}  calendar     {journal}  journal     {inventory}  inventory     {camera}  camera     {toggle_view}  view     {pause}  all keys"
+const HINTS := "{right_tool}  right tool     {build}  build     {calendar}  calendar     {journal}  journal     {inventory}  inventory     {camera}  camera     {toggle_view}  view     {pause}  all keys"
 ## Names of buttons are longer, so fewer fit.
 const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {inventory}  inventory      {pause}  all buttons"
 ## How long the eyes stay closed and open again on a new day.
@@ -425,8 +425,9 @@ func open_journal(ribbons := false) -> void:
 
 
 func open_inventory() -> void:
-	if is_card_open() or is_building() or not is_instance_valid(_belt) or Session.is_in_bed(Session.own_id()):
+	if is_card_open() or not is_instance_valid(_belt) or Session.is_in_bed(Session.own_id()):
 		return
+	_builder.close()
 	_show_calendar(false)
 	_belt.is_reading = true
 	_inventory.open()
@@ -482,7 +483,7 @@ func _celebrate(patch: Dictionary) -> void:
 			_show_toast("Grand Botanical Garden   ·   %d of 4 restored\nHear the neighbors' stories at the market." % STORIES.restored(Session.garden.market.stories))
 	if patch.has("gathered") and patch.gathered.get("by") == Session.own_id():
 		var kind: String = patch.gathered.kind
-		_show_toast("+1 %s   ·   %d in all" % [RawMaterial.find(kind).title, Session.garden.market.materials[kind]])
+		_show_toast("%s +1   ·   %d in all" % [RawMaterial.find(kind).title.capitalize(), Session.garden.market.materials[kind]])
 	if patch.has("bottled"):
 		var honey: Dictionary = Market.HONEY[patch.bottled]
 		_show_toast("%s bottled! Bramble pays %d coins a jar." % [honey.name, honey.price])
@@ -948,6 +949,7 @@ func _refresh_target() -> void:
 		_story_spot = story_spot
 		_match_builder()
 	_show_net(_wildlife_path())
+	_toolbar.look_at_node(_belt.node_target)
 	var target := _belt.target
 	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
 	if _pour > 0.0:
@@ -1067,7 +1069,7 @@ func _prompt_text() -> String:
 			var moisture := Session.garden.soil_under(id, "moisture")
 			if moisture >= Garden.SEED_DAMP and Session.garden.species_of(id).water_score(moisture) >= Garden.THIRSTY:
 				return "Well watered  ·  {use_tool}  Top up"
-		var action := "%s   %s" % ["{hold}" if offer["hold"] else "{use_tool}", offer["text"]]
+		var action := "%s   %s" % ["{hold}" if offer["hold"] or _belt.node_target else "{use_tool}", offer["text"]]
 		if offer["tool"] < 0:
 			return action
 		return "%s\n{right_tool}   Take the %s\n\n%s" % [offer["advice"], Garden.TOOL_NAMES[offer["tool"]], action]

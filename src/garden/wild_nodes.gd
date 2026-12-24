@@ -19,16 +19,16 @@ const STEEPEST := 0.3
 
 ## Node id -> "kind" (a material), "at" and "left", the number still to be gathered.
 var standing: Dictionary[int, Dictionary] = {}
-## Market.nights when these were scattered, or -1 before the first time.
-var night := -1
+## The day of this garden these were scattered on, or 0 before the first time.
+var day := 0
 
 
-## Sets out a new day's nodes. The seed decides where, so one night always looks the same.
-func scatter(map: MapData, nights: int, seed_value: int) -> void:
-	night = nights
+## Sets out a new day's nodes. The seed decides where, so one day always looks the same.
+func scatter(map: MapData, today: int, seed_value: int) -> void:
+	day = today
 	standing.clear()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([seed_value, nights])
+	rng.seed = hash([seed_value, today])
 	var kinds: Array[String] = []
 	for kind in RawMaterial.all():
 		for i in OF_EACH:
@@ -41,9 +41,9 @@ func scatter(map: MapData, nights: int, seed_value: int) -> void:
 		if at == Vector2.INF:
 			continue
 		var kind_of := RawMaterial.find(kind)
-		# The night is part of the id, so a late request never hits a node of another day.
+		# The day is part of the id, so a late request never hits a node of another day.
 		# It is never 0, which stands for no node at all.
-		standing[nights * 100 + standing.size() + 1] = {"kind": kind, "at": at, "left": rng.randi_range(kind_of.least, kind_of.most)}
+		standing[today * 100 + standing.size() + 1] = {"kind": kind, "at": at, "left": rng.randi_range(kind_of.least, kind_of.most)}
 
 
 func _open_spot(map: MapData, landmarks: PackedVector2Array, rng: RandomNumberGenerator) -> Vector2:
@@ -117,16 +117,16 @@ func count_of(kind: String) -> int:
 
 
 func to_dictionary() -> Dictionary:
-	return {"night": night, "standing": standing.duplicate(true)}
+	return {"day": day, "standing": standing.duplicate(true)}
 
 
 ## Leaves out whatever does not add up, because tomorrow brings a new set anyway.
 func restore(raw: Variant) -> void:
 	standing.clear()
-	night = -1
-	if not raw is Dictionary or not raw.get("night") is int or not raw.get("standing") is Dictionary:
+	day = 0
+	if not raw is Dictionary or not raw.get("day") is int or not raw.get("standing") is Dictionary:
 		return
-	night = raw["night"]
+	day = raw["day"]
 	for id: Variant in raw["standing"]:
 		var node: Variant = raw["standing"][id]
 		if (id is int and id > 0 and node is Dictionary and node.get("kind") is String and RawMaterial.find(node["kind"])

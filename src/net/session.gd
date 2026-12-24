@@ -332,10 +332,10 @@ func _stand_in(place: Place, left: Dictionary) -> void:
 		_scatter_nodes()
 
 
-## A garden gets new resource nodes once for every night that passes anywhere.
+## A garden gets new resource nodes on each of its own days, and keeps them while everyone is away.
 func _scatter_nodes() -> void:
-	if garden.wilds.night != garden.market.nights:
-		garden.wilds.scatter(Place.here.map(), garden.market.nights, weather.garden_seed)
+	if garden.wilds.day != clock.day:
+		garden.wilds.scatter(Place.here.map(), clock.day, weather.garden_seed)
 
 
 func _select_outing() -> void:

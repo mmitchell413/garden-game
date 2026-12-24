@@ -412,7 +412,8 @@ func _work(delta: float) -> void:
 			return
 		_hold_on(spot, delta)
 		return
-	if spot != _last_worked:
+	# The host checks every piece taken from a node, so asking again after a lost answer is safe.
+	if spot != _last_worked or node_target:
 		_use(spot)
 
 

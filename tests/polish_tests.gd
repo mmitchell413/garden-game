@@ -842,7 +842,7 @@ func _test_inventory() -> void:
 	Session.start_solo(GnomeProfile.create("Fern", 0, 0))
 	var market := Session.garden.market
 	market.seeds = {"radish": 3, Species.SAVED + "radish": 2, "pea": 0}
-	market.materials = {"stone": 5, "wood": 3}
+	market.materials = {"stone": 5, "wood": 3, "pinecone": 2}
 	var card := InventoryCard.new()
 	card.theme = CozyTheme.create()
 	add_child(card)
@@ -862,11 +862,14 @@ func _test_inventory() -> void:
 	_equal(card._act.text, "Go to Craft", "nothing to place leads to crafting")
 	card._on_act()
 	_equal(card._page, InventoryCard.Page.CRAFT, "and opens it")
-	card._look_at("fire_ring")
+	card._by_mouse = false
+	card._pick("fire_ring")
+	_check(card._act.has_focus(), "Enter on a recipe goes on to its button")
 	_check(not card._act.disabled, "a fire ring can be made")
 	card._on_act()
 	_equal([market.crafted, market.materials["stone"]], [{"fire_ring": 1}, 0], "crafting uses the materials")
 	_check(card._act.disabled, "there is not enough for another")
+	_check(card._place.visible, "but the one just made can be placed from here")
 	card._turn_to(InventoryCard.Page.DECORATIONS)
 	var asked: Array[String] = []
 	card.decoration_chosen.connect(func(id: String) -> void: asked.append(id))

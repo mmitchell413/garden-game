@@ -3,6 +3,8 @@ extends VBoxContainer
 ## The tools along the bottom, with the seed packet or basket contents above them.
 
 var _belt: ToolBelt
+## The resource node in view, or 0.
+var _node := 0
 var _slots: Array[PanelContainer] = []
 var _icons: Array[TextureRect] = []
 var _labels: Array[Label] = []
@@ -45,6 +47,13 @@ func use_belt(belt: ToolBelt) -> void:
 	refresh()
 
 
+## With the right tool in hand, the words above it turn to what this node gives.
+func look_at_node(node: int) -> void:
+	if node != _node:
+		_node = node
+		refresh()
+
+
 func refresh() -> void:
 	if not is_instance_valid(_belt):
 		return
@@ -60,6 +69,10 @@ func refresh() -> void:
 		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(chosen))
 		_slots[i].custom_minimum_size.y = 114 if chosen else 96
 		_pins[i].visible = chosen
+	var node: Dictionary = Session.garden.wilds.standing.get(_node, {})
+	if not node.is_empty() and RawMaterial.find(node["kind"]).tool == _belt.tool:
+		_show_material(node["kind"])
+		return
 	match _belt.tool:
 		Garden.Tool.TROWEL:
 			var species := _belt.seed_species()

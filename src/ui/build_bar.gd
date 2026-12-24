@@ -90,7 +90,7 @@ func refresh() -> void:
 	var ready: int = Session.garden.market.crafted.get(chosen.id, 0)
 	_cost.text = "%d in your inventory" % ready if ready else ("None left" if chosen.is_craft_only() else chosen.cost_text())
 	_coin.visible = not ready and not chosen.is_craft_only()
-	_note.text = chosen.note
+	_note.text = Controls.fill("Craft more in the inventory with {inventory}.") if chosen.is_craft_only() and not ready else chosen.note
 
 
 func _make_more(sign: String) -> Label:

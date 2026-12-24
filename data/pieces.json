@@ -129,7 +129,7 @@
 	},
 	"fire_ring": {
 		"name": "fire ring", "group": "decor", "layer": "decor", "placing": "fixed",
-		"cost": 0, "craft": {"stone": 5, "wood": 3}, "note": "A ring of warm stones. It lights itself at dusk, and it is only ever cozy."
+		"cost": 0, "craft": {"stone": 5, "wood": 2, "pinecone": 2}, "note": "A ring of warm stones. It lights itself at dusk, and it is only ever cozy."
 	},
 	"stone_bath": {
 		"name": "birdbath", "group": "decor", "layer": "decor", "placing": "fixed",
@@ -145,7 +145,7 @@
 	},
 	"cone_chime": {
 		"name": "pinecone chime", "group": "decor", "layer": "decor", "placing": "fixed",
-		"cost": 0, "craft": {"pinecone": 4, "wood": 1, "willow": 1}, "note": "Pinecones on a bent willow hook. They open for sun and close for rain."
+		"cost": 0, "craft": {"pinecone": 5, "wood": 1, "willow": 1}, "note": "Pinecones on a bent willow hook. They open for sun and close for rain."
 	},
 	"bloom_bunny": {
 		"name": "blossom bunny", "group": "decor", "layer": "decor", "placing": "fixed",

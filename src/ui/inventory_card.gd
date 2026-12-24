@@ -23,8 +23,8 @@ const EMPTY: Array[String] = [
 const COLUMNS := 4
 const TILE := Vector2(140.0, 124.0)
 const GAP := 8.0
-const LIST_HEIGHT := 452.0
-const SIDE_WIDTH := 340.0
+const LIST_HEIGHT := 470.0
+const SIDE_WIDTH := 360.0
 const PICTURE := 132
 const NEED_ICON := 34
 
@@ -44,6 +44,13 @@ var _kind := CozyTheme.note()
 var _facts := Label.new()
 var _needs := VBoxContainer.new()
 var _act := CozyTheme.button("", _on_act)
+## Next to Craft, for whatever is already made.
+var _place := CozyTheme.button("Place it", func() -> void: _place_piece(_chosen[_page]))
+var _done := CozyTheme.secondary(CozyTheme.button("Close", close))
+## A click only looks at an item, while Enter or a controller also goes on to its button.
+var _by_mouse := false
+## The piece crafted last, until another is looked at.
+var _just_made := ""
 
 
 func _ready() -> void:
@@ -114,10 +121,10 @@ func _make_pages() -> Control:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	_act.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.add_child(_act)
-	var done := CozyTheme.secondary(CozyTheme.button("Close", close))
-	done.size_flags_horizontal = Control.SIZE_SHRINK_END
-	buttons.add_child(done)
+	buttons.add_child(_place)
+	buttons.add_child(_done)
 	side.add_child(buttons)
 	return pages
 
@@ -214,8 +221,13 @@ func _refresh() -> void:
 	if not _chosen[_page] in ids:
 		_chosen[_page] = "" if ids.is_empty() else ids[0]
 	_show_details()
-	if was_in_grid or (was_acting and (_act.disabled or not _act.visible)):
+	if was_in_grid:
 		focus_card()
+	elif was_acting and (_act.disabled or not _act.visible):
+		if _place.visible:
+			_place.grab_focus()
+		else:
+			focus_card()
 
 
 func _make_tile(id: String) -> Button:
@@ -236,7 +248,7 @@ func _make_tile(id: String) -> Button:
 	focus.border_color = CozyTheme.INK
 	# Drawn inside the tile, because the list would cut off a wider outline.
 	tile.add_theme_stylebox_override("focus", focus)
-	var is_out := count == 0 if _page == Page.MATERIALS else _page == Page.CRAFT and not _can_craft(id)
+	var is_out := count == 0 if _page == Page.MATERIALS else _page == Page.CRAFT and count == 0 and not _can_craft(id)
 	if is_out:
 		for state: String in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
 			tile.add_theme_color_override(state, Color(1.0, 1.0, 1.0, 0.5))
@@ -259,11 +271,37 @@ func _make_tile(id: String) -> Button:
 
 func _pick(id: String) -> void:
 	_look_at(id)
-	if Controls.is_pad and _act.visible and not _act.disabled:
-		_act.grab_focus()
+	var next := _next_button()
+	if not _by_mouse and next != _done:
+		next.grab_focus()
+
+
+## The first button beside the list that does something.
+func _next_button() -> Button:
+	if _act.visible and not _act.disabled:
+		return _act
+	return _place if _place.visible else _done
+
+
+## Marks the item whose details are shown, and leads from the end of each row to its buttons.
+func _mark_tiles() -> void:
+	var tiles := _grid.get_children()
+	var chosen := _items().find(_chosen[_page])
+	for i in tiles.size():
+		var tile := tiles[i] as Button
+		tile.add_theme_stylebox_override("normal", CozyTheme.painted(CozyTheme.Art.STITCH, 12) if i == chosen
+			else CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 12, Color("f1e1cb")))
+		if i % COLUMNS == COLUMNS - 1 or i == tiles.size() - 1:
+			tile.focus_neighbor_right = tile.get_path_to(_next_button())
+	for button: Button in [_act, _place, _done]:
+		button.focus_neighbor_left = NodePath()
+	if chosen >= 0:
+		_next_button().focus_neighbor_left = _next_button().get_path_to(tiles[chosen])
 
 
 func _look_at(id: String) -> void:
+	if id != _just_made:
+		_just_made = ""
 	_chosen[_page] = id
 	_show_details()
 
@@ -310,12 +348,17 @@ func _can_craft(id: String) -> bool:
 
 
 func _show_details() -> void:
-	var id := _chosen[_page]
+	_describe(_chosen[_page])
+	_mark_tiles()
+
+
+func _describe(id: String) -> void:
 	for part: Control in [_picture, _name, _kind, _facts]:
 		part.visible = id != ""
 	_needs.visible = id != "" and _page == Page.CRAFT
 	_act.visible = id != "" and _page != Page.HARVEST
 	_act.disabled = false
+	_place.visible = _page == Page.CRAFT and _count_of(id) > 0 and Session.may_build(Session.own_id())
 	if id == "":
 		_act.visible = _page == Page.DECORATIONS
 		_act.text = "Go to Craft"
@@ -356,7 +399,7 @@ func _show_material(material: RawMaterial, count: int) -> void:
 
 
 func _show_recipe(kind: PieceKind, count: int) -> void:
-	_kind.text = "%d ready to place" % count if count else "Not made yet"
+	_kind.text = ("%d ready to place" % count if count else "Not made yet") if _just_made != kind.id else "Made! %d ready to place" % count
 	_facts.text = kind.note
 	if not kind.is_craft_only():
 		_facts.text += "\nAlso sold for %s in Build." % kind.cost_text()
@@ -379,7 +422,7 @@ func _show_recipe(kind: PieceKind, count: int) -> void:
 	_act.text = "Craft it"
 	if not Session.garden.market.can_craft(kind):
 		_act.disabled = true
-		_act.text = "Gather more first"
+		_act.text = "Gather more"
 	_ask_the_host("Only the host can craft now")
 
 
@@ -401,11 +444,21 @@ func _on_act() -> void:
 		Page.DECORATIONS when id == "":
 			_turn_to(Page.CRAFT)
 		Page.DECORATIONS:
-			close()
-			decoration_chosen.emit(id)
+			_place_piece(id)
 		Page.CRAFT:
 			Sounds.play("knock", -4.0)
+			_just_made = id
 			Session.craft(id)
+
+
+func _place_piece(id: String) -> void:
+	close()
+	decoration_chosen.emit(id)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton:
+		_by_mouse = event is InputEventMouseButton
 
 
 func _unhandled_input(event: InputEvent) -> void:
