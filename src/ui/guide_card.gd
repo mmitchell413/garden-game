@@ -8,7 +8,7 @@ const NEAR_BED := 4.5
 const WIDTH := 400.0
 const STEPS: Array[Array] = [
 	["Find your garden bed", "Walk with {the_walk} and look around with {the_look}. The bed is through the gate."],
-	["Dig a few holes", "Look down at the bed and {press_use} with the shovel, wherever you like. The circles show how much room your seeds want."],
+	["Dig three holes", "Look down at the bed and {press_use} with the shovel, wherever you like. The circles show how much room your seeds want, so keep them from crossing."],
 	["Plant some seeds", "Look at a hole and take the trowel with {right_tool}, which always finds the right tool. Radishes are quick, and don't mind cold nights."],
 	["Water them", "Look at the seeds and take the watering can with {right_tool}. Then give them a drink."],
 	["Through the far gate", "Your seeds can grow while you explore. Look for two radishes beside the market path."],
@@ -65,7 +65,7 @@ static func step_of(garden: Garden, day: int, at: Vector3) -> int:
 			if day > 1 or garden.soil_under(id, "moisture") >= Garden.SEED_DAMP:
 				return STEPS.size() if day > 1 or garden.first_days.pulled or not garden.first_days.enabled else 4
 		return 3
-	if not garden.holes.is_empty():
+	if garden.holes.size() >= 3:
 		return 2
 	for bed in garden.layout.beds():
 		var middle := MapData.area_middle(garden.layout.area_of(bed))

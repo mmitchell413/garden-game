@@ -24,7 +24,7 @@ var _purse := Label.new()
 var _speech := Label.new()
 var _rows := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
-var _stay := CozyTheme.button("Stay here", close)
+var _stay := CozyTheme.secondary(CozyTheme.button("Back to the garden", close))
 
 
 func _ready() -> void:
@@ -106,7 +106,7 @@ func refresh() -> void:
 		_rows.remove_child(old)
 		old.queue_free()
 	for place in Place.all():
-		_rows.add_child(_make_row(place, market))
+		_rows.add_child(make_row(place, market, null if place.id == Place.here.id else _make_button(place, market)))
 	# Buttons are made anew after every deal, so keep the keyboard where it was.
 	for button: Button in _rows.find_children("*", "Button", true, false):
 		if kept != "" and button.get_meta("deal", "") == kept and not button.disabled:
@@ -116,7 +116,8 @@ func refresh() -> void:
 		_stay.grab_focus()
 
 
-func _make_row(place: Place, market: Market) -> Control:
+## The menu lists the gardens too, without a button, since the way there is through the round door.
+static func make_row(place: Place, market: Market, button: Button = null) -> Control:
 	var paper := PanelContainer.new()
 	paper.add_theme_stylebox_override("panel", CozyTheme.slip(place.id == Place.here.id))
 	var row := HBoxContainer.new()
@@ -156,8 +157,8 @@ func _make_row(place: Place, market: Market) -> Control:
 	words.add_child(about)
 	row.add_child(words)
 	row.add_child(pictures)
-	if place.id != Place.here.id:
-		row.add_child(_make_button(place, market))
+	if button:
+		row.add_child(button)
 	return paper
 
 

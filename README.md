@@ -23,29 +23,46 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | Shift | Skip along |
 | Space | Hop |
 | Click | Use the tool in hand (hold to dig up a plant) |
-| 1 to 6 or mouse wheel | Change tool |
+| 1 to 8 or mouse wheel | Change tool |
 | Q | Take the right tool for what you are looking at. With a better shovel, dig 1, 4 or 9 holes at a time |
 | R | Next seed packet, with the trowel or shovel in hand |
 | B | Build: beds, paths, water, supports and covers |
-| J | Journal of all hundred plants, and your seed box |
+| Tab | Open the menu where you left it |
+| I | Inventory: seeds, harvest, materials and decorations, and crafting |
+| J | Journal of plants, wildlife, fish, ribbons and photos |
+| M | Places: your gardens and the neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
-| C | Calendar and three-day forecast |
+| C | Today: what the garden needs, the calendar and forecast, and letters |
 | E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, or take the Mole Road at the round door |
 | Y and N | Agree to a trip a friend suggests, or not yet |
 | G | Wave |
 | T | Let an hour pass (host only, a preview control) |
-| Esc | Take a break: settings, friends and all keys |
+| Esc | Friends, settings, all keys and the way out. Esc also closes any page |
+
+Inside the menu, **1 to 5** change section and **Q** and **E** turn the pages. On a controller,
+LB and RB change section, and LT and RT turn the pages.
 
 Press **V** or the controller’s **B** button while exploring to switch views. The game remembers
 your choice on this device. You can also change it in Settings under View.
 
 Press **P** or D-pad left to compose a photograph. Use the tool button to take
 the picture and LT or **Q** to zoom. Open the album with
-**J** or D-pad right. The viewfinder shows a name when an animal is close enough
+**J** or the controller's View button, or find it later in the journal under Photos. The viewfinder shows a name when an animal is close enough
 and near the center. Keep a picture of each season and each of seven animals to
 fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame at
 cottage** to put a favorite on an easel by the door. Your 24 photos stay on this
 device across gardens and co-op games. A full album waits for you to make room.
+
+Fallen logs, stone piles, clay patches, willow clumps and piles of pinecones turn up in new
+places in every garden each morning. Each has its own tool: the hatchet, the pick, the shovel, the
+shears and the basket. **Q** or LT takes out the right one, and holding the tool button keeps
+working until nothing is left. Whatever is still there at midnight is gone, and a new set arrives.
+
+Press **I** or D-pad down for the inventory, which everyone in the garden shares. Under **Craft**,
+materials become decorations. The log stool, fire ring, birdbath, clay urn, scarecrow and pinecone
+chime can only be crafted. Pickets, benches, rose arches, lanterns and signs can be crafted or
+bought. A finished decoration waits under **Decorations** until you choose **Place it**, and taking
+it back returns it there.
 
 Open **Journal → Ribbons** for eight shared garden goals. Select a rosette to see
 how to earn it and what is still missing. Your ribbons hang on the wooden rack
@@ -137,8 +154,8 @@ an Xbox controller.
 | X | Talk, sleep or travel. Move a piece while building |
 | Y | Next seed packet. Turn a piece while building. Say yes to a trip |
 | B | Close a page. Hold to take a piece back. Say no to a trip |
-| D-pad | Left for the camera, up to build, right for the journal, down to let an hour pass. Left and right change group while building |
-| View and Menu | Calendar, and taking a break |
+| D-pad | Left for the camera, up to build, down for the inventory, right to let an hour pass. Left and right change group while building |
+| View and Menu | The menu, and friends and settings |
 
 Dig a hole anywhere in a bed, plant in it with the trowel and water it. The circles on
 the soil show how much room the seeds in your hand like, from 2 inches for a radish to
@@ -251,7 +268,7 @@ The garden is saved on the host's computer as `garden.save`, in Godot's user dat
 the game. Starting a new garden keeps the old file beside it with the date added to its name.
 
 To play together, one person chooses **Host up to three friends**, or opens a garden they are
-already in from the break menu (Esc). That menu shows the address friends at home type in.
+already in from the menu (Esc, then Friends). That page shows the address friends at home type in.
 
 For friends anywhere else, the host presses **Invite friends over the internet** there and sends
 them the code. The game asks the home router to let friends in through UDP port 24560, with
@@ -340,6 +357,9 @@ Two Claude Code agents in `.claude/agents` review each stage before it is merged
 bugs.
 
 ## Sounds
+
+`tools/icons/bake_icons.gd` photographs the materials and craftable pieces for the inventory. Run it
+again after changing one of their models. `tools/models/gathering.py` builds those models.
 
 `tools/sounds/make_sounds.py` makes every sound and tune in `assets/sounds` with Python, numpy
 and ffmpeg. To use a recording instead, replace the file and keep its name. A name that ends in

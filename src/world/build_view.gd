@@ -18,9 +18,16 @@ const BED_VALUE := 9.0
 
 ## Every pane glows. Only the four nearest posts need real lights.
 const MAX_LIGHTS := 4
+const POST_LIGHT := 1.32
+const FIRE_LIGHT := 0.62
+## Fires are lit once it is this dark, from 0 to 1.
+const FIRE_LIT := 0.2
 var _lanterns: Dictionary[int, Node3D] = {}
 var _lights: Array[OmniLight3D] = []
 var _glass: ShaderMaterial
+## The flames of the fire rings, which are out by day.
+var _fires: Dictionary[int, Node3D] = {}
+var _flame: ShaderMaterial
 var _ground: Ground
 var _meadow: Meadow
 ## Piece id -> its node, and a note of how it was drawn, to spot what needs drawing again.
@@ -44,6 +51,7 @@ var _ghost_look := ""
 
 func build() -> void:
 	_glass = Paint.toon(Color("ffd288"), Palette.BUTTER).duplicate()
+	_flame = Paint.toon(Color("f77f2a"), Color("ff9a2e")).duplicate()
 	_built_texture = ImageTexture.create_from_image(_built)
 	_add_flat(_grid, GRID_SHADER)
 	_grid.position.y = 0.2
@@ -88,6 +96,13 @@ func _add_glass(node: Node3D) -> void:
 func _light_posts() -> void:
 	var night := SkyRig.darkness(Session.clock.hour)
 	_glass.set_shader_parameter("glow_strength", night * 1.65)
+	_flame.set_shader_parameter("glow_strength", 0.35 + night * 0.4)
+	var time := Time.get_ticks_msec() / 1000.0
+	for id in _fires:
+		_fires[id].visible = night > FIRE_LIT
+		if not Settings.less_motion:
+			_fires[id].scale = Vector3(1.0, 1.0 + 0.1 * sin(time * 7.0 + id) + 0.06 * sin(time * 12.3), 1.0)
+			_fires[id].rotation.y = 0.25 * sin(time * 1.7 + id)
 	var camera := get_viewport().get_camera_3d()
 	var active := mini(MAX_LIGHTS, _lanterns.size()) if night > 0.0 and camera else 0
 	while _lights.size() < active:
@@ -102,6 +117,7 @@ func _light_posts() -> void:
 			lamp.hide()
 		return
 	var closest := _lanterns.values()
+	var fire_rings := _fires.keys().map(func(id: int) -> Node3D: return _lanterns[id])
 	if closest.size() > active:
 		var eye := camera.global_position
 		closest.sort_custom(func(a: Node3D, b: Node3D) -> bool:
@@ -109,7 +125,7 @@ func _light_posts() -> void:
 	for i in _lights.size():
 		_lights[i].visible = i < active
 		if i < active:
-			_lights[i].position = closest[i].position + Vector3.UP * 1.32
+			_lights[i].position = closest[i].position + Vector3.UP * (FIRE_LIGHT if closest[i] in fire_rings else POST_LIGHT)
 			_lights[i].light_energy = night * 1.65
 
 
@@ -283,6 +299,11 @@ func _show(id: int, kind: PieceKind, area: Rect2i, top: float, joins: Array[Vect
 		if kind.id in ["glow_post", "moon_lamp"]:
 			_add_glass(node)
 			_lanterns[id] = node
+		elif kind.id == "fire_ring":
+			_lanterns[id] = node
+			_fires[id] = Paint.part(node, GardenKit.mesh(PieceModel.FLAME), Color.WHITE)
+			(_fires[id] as MeshInstance3D).material_override = _flame
+			_fires[id].visible = SkyRig.darkness(Session.clock.hour) > FIRE_LIT
 	if kind.waters:
 		_sprays[id] = _make_spray()
 		_showing_off[id] = 0.0
@@ -299,6 +320,18 @@ func _solid_parts(node: Node3D, kind: String, joins: Array[Vector2i]) -> void:
 		"bench":
 			Props.add_box(body, Vector3(1.36, 0.49, 0.57), Vector3(0, 0.245, 0))
 			Props.add_box(body, Vector3(1.3, 0.56, 0.13), Vector3(0, 0.74, -0.28))
+		"log_stool":
+			Props.add_box(body, Vector3(0.52, 0.48, 0.52), Vector3.UP * 0.24)
+		"fire_ring":
+			Props.add_box(body, Vector3(0.86, 0.2, 0.86), Vector3.UP * 0.1)
+		"stone_bath":
+			Props.add_box(body, Vector3(0.62, 0.72, 0.62), Vector3.UP * 0.36)
+		"clay_urn":
+			Props.add_box(body, Vector3(0.6, 0.66, 0.6), Vector3.UP * 0.33)
+		"scarecrow":
+			Props.add_box(body, Vector3(0.5, 1.3, 0.5), Vector3.UP * 0.65)
+		"cone_chime":
+			Props.add_box(body, Vector3(0.14, 1.2, 0.14), Vector3.UP * 0.6)
 		"rose_arch":
 			for side in [-1, 1]:
 				Props.add_box(body, Vector3(0.2, 1.8, 0.54), Vector3(0.644 * side, 0.9, 0))
@@ -316,6 +349,7 @@ func _solid_parts(node: Node3D, kind: String, joins: Array[Vector2i]) -> void:
 
 func _clear(id: int) -> void:
 	_lanterns.erase(id)
+	_fires.erase(id)
 	if _shown.has(id):
 		_shown[id].queue_free()
 	for notes: Dictionary in [_shown, _looks, _sprays, _showing_off]:

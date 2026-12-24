@@ -20,17 +20,22 @@ const CHANGEABLE: Dictionary[String, String] = {
 	"move_right": "Walk right", "skip_along": "Skip along", "jump": "Hop",
 	"use_tool": "Use tool", "right_tool": "Right tool for the job", "next_seed": "Next seeds, or turn a piece",
 	"interact": "Talk, sleep or travel", "build": "Build", "move_piece": "Move a piece", "take_back": "Take a piece back",
-	"calendar": "Calendar", "journal": "Journal", "camera": "Camera and album", "wave": "Wave", "pass_hour": "Let an hour pass",
+	"menu": "Open the menu", "calendar": "Today and calendar", "inventory": "Inventory", "journal": "Journal",
+	"places": "Places", "camera": "Camera and album", "wave": "Wave", "pass_hour": "Let an hour pass",
 	"toggle_view": "Switch first and third person",
 	"agree": "Say yes to a trip", "decline": "Say no to a trip",
 }
+## Keys of the actions that open the menu.
+const MENU_KEYS: Dictionary[String, Key] = {"menu": KEY_TAB, "inventory": KEY_I, "places": KEY_M}
+## A controller reaches these through the menu, so they go by the name of its button.
+const MENU_ACTIONS: Array[String] = ["calendar", "journal", "places"]
 const PAD_BUTTONS: Dictionary[String, JoyButton] = {
 	"jump": JOY_BUTTON_A, "interact": JOY_BUTTON_X, "next_seed": JOY_BUTTON_Y, "take_back": JOY_BUTTON_B,
 	"move_piece": JOY_BUTTON_X, "tool_previous": JOY_BUTTON_LEFT_SHOULDER, "tool_next": JOY_BUTTON_RIGHT_SHOULDER,
 	"skip_along": JOY_BUTTON_LEFT_STICK, "wave": JOY_BUTTON_RIGHT_STICK, "build": JOY_BUTTON_DPAD_UP,
-	"group_previous": JOY_BUTTON_DPAD_LEFT, "group_next": JOY_BUTTON_DPAD_RIGHT, "journal": JOY_BUTTON_DPAD_RIGHT,
+	"group_previous": JOY_BUTTON_DPAD_LEFT, "group_next": JOY_BUTTON_DPAD_RIGHT, "inventory": JOY_BUTTON_DPAD_DOWN,
 	"camera": JOY_BUTTON_DPAD_LEFT, "toggle_view": JOY_BUTTON_B,
-	"calendar": JOY_BUTTON_BACK, "pass_hour": JOY_BUTTON_DPAD_DOWN, "pause": JOY_BUTTON_START,
+	"menu": JOY_BUTTON_BACK, "pass_hour": JOY_BUTTON_DPAD_RIGHT, "pause": JOY_BUTTON_START,
 	"agree": JOY_BUTTON_Y, "decline": JOY_BUTTON_B,
 }
 ## Action -> axis, and which way along it.
@@ -95,6 +100,12 @@ func _use_free_mouse(display: String, args: PackedStringArray) -> bool:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for action: String in MENU_KEYS:
+		if not InputMap.has_action(action):
+			var key := InputEventKey.new()
+			key.physical_keycode = MENU_KEYS[action]
+			key.device = -1
+			_add(action, key)
 	for action: String in CHANGEABLE:
 		_first_events[action] = InputMap.action_get_events(action)
 	for action: String in PAD_BUTTONS:
@@ -224,7 +235,7 @@ func fill(text: String) -> String:
 	text = text.replace("{hold_take_back}", _hold_name("take_back"))
 	text = text.replace("{drag}", "%s, move, then %s again" % [name_of("use_tool"), name_of("use_tool").to_lower() if not is_pad else name_of("use_tool")] if Settings.tap_to_hold
 		else "Hold %s and move" % name_of("use_tool") if is_pad else "%s and drag" % name_of("use_tool"))
-	text = text.replace("{tools}", "%s and %s" % [name_of("tool_previous"), name_of("tool_next")] if is_pad else "1 to 6 or wheel")
+	text = text.replace("{tools}", "%s and %s" % [name_of("tool_previous"), name_of("tool_next")] if is_pad else "1 to 8 or wheel")
 	text = text.replace("{groups}", "D-pad left and right" if is_pad else "1 to 7")
 	for action in InputMap.get_actions():
 		var mark := "{%s}" % action
@@ -241,6 +252,8 @@ func _hold_name(action: String) -> String:
 
 
 func name_of(action: String) -> String:
+	if is_pad and action in MENU_ACTIONS:
+		return name_of("menu")
 	if is_pad and PAD_AXES.has(action):
 		return _pad_names["left" if PAD_AXES[action][0] == JOY_AXIS_TRIGGER_LEFT else "right"]
 	for event in InputMap.action_get_events(action):
@@ -318,7 +331,22 @@ func _code_of(event: InputEvent) -> int:
 	return 0
 
 
+## A player may have given Tab, I or M to something else before the menu used them. The menu
+## then takes the key that this left free.
+func _make_room() -> void:
+	for action: String in MENU_KEYS:
+		if Settings.keys.has(action):
+			continue
+		for other: String in Settings.keys:
+			if Settings.keys[other] == MENU_KEYS[action] and _first_events.has(other):
+				var free := _code_of(_first_events[other][0])
+				if not Settings.keys.values().has(free):
+					Settings.keys[action] = free
+				break
+
+
 func _apply_keys() -> void:
+	_make_room()
 	for action in _first_events:
 		var events: Array = _first_events[action].duplicate()
 		var code: Variant = Settings.keys.get(action, 0)

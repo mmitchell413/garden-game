@@ -2,10 +2,6 @@ class_name CalendarCard
 extends PanelContainer
 ## The month at a glance: today's weather, the three days to come, and what to plant now.
 
-signal closed
-
-var close_button := CozyTheme.secondary(CozyTheme.button("Close", func() -> void: closed.emit()))
-
 const WEATHER_WORDS: Array[String] = [
 	"Clear skies. A lovely day to garden.",
 	"Soft gray skies. Soil dries slowly.",
@@ -40,8 +36,9 @@ var _shown := ""
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 32)
+	columns.add_theme_constant_override("separation", 24)
 	add_child(columns)
 
 	var left := VBoxContainer.new()
@@ -76,12 +73,15 @@ func _ready() -> void:
 		flag.draw_circle(Vector2(3, 3), 3, Color("cd862a"))
 		flag.draw_circle(Vector2(12, 12), 3, Color("ffe6ae")))
 	festival.add_child(flag)
+	_fair.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_fair.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	festival.add_child(_fair)
 	left.add_child(festival)
 	left.add_child(_clue)
 
 	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 400.0
+	right.custom_minimum_size.x = 360.0
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 10)
 	columns.add_child(right)
 	right.add_child(CozyTheme.heading("Today", 26))
@@ -107,12 +107,7 @@ func _ready() -> void:
 		right.add_child(_make_row())
 	right.add_child(HSeparator.new())
 	right.add_child(_plant_note)
-	close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	Controls.changed.connect(func() -> void:
-		close_button.text = Controls.fill("{calendar}   Close")
-		_shown = "")
-	close_button.text = Controls.fill("{calendar}   Close")
-	right.add_child(close_button)
+	Controls.changed.connect(func() -> void: _shown = "")
 
 
 func show_day(weather: Weather, day: int, days_known: int) -> void:
@@ -149,7 +144,7 @@ func show_day(weather: Weather, day: int, days_known: int) -> void:
 	_month.text = "%s, Year %d" % [GardenCalendar.SEASON_NAMES[season], GardenCalendar.year_of(day)]
 	for i in _cells.size():
 		var cell_day := day - date + 1 + i
-		_cells[i].add_theme_stylebox_override("panel", CozyTheme.painted(CozyTheme.Art.STITCH, 10, Color("ffce79")) if cell_day == day else CozyTheme.slip())
+		_cells[i].add_theme_stylebox_override("panel", CozyTheme.painted(CozyTheme.Art.STITCH, 7, Color("ffce79")) if cell_day == day else CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 7))
 		_cells[i].modulate.a = 0.55 if cell_day < day else 1.0
 		var is_known := cell_day <= day + days_known
 		_cell_icons[i].texture = ToolIcons.weather(weather.on(cell_day).kind, 30) if is_known else null
@@ -220,7 +215,7 @@ static func planting_text(day: int) -> String:
 		return "Nothing to plant until spring. Prune sleeping bushes, leave them in the ground, and look out for the robin."
 	var text := "Good to plant now: %s." % GardenWords.shorten(names, NAMES_SHOWN)
 	if names.size() > NAMES_SHOWN + 1:
-		text += " {journal} has the full list."
+		text += " The journal has the full list, under In season."
 	return text if later.is_empty() else "%s\nAfter Spring %d: %s." % [text, Climate.here().last_frost, GardenWords.shorten(later, NAMES_SHOWN)]
 
 
@@ -267,6 +262,7 @@ func _make_row() -> Control:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	var words := Label.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var heat := Label.new()
 	for part: Control in [day, icon, words, heat]:
 		row.add_child(part)

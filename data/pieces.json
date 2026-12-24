@@ -105,23 +105,47 @@
 	},
 	"picket_fence": {
 		"name": "pickets", "group": "decor", "layer": "decor", "placing": "line",
-		"cost": 3, "note": "Drag a row. Pickets join around corners and are low enough to hop over."
+		"cost": 3, "craft": {"wood": 1}, "note": "Drag a row. Pickets join around corners and are low enough to hop over."
 	},
 	"bench": {
 		"name": "bench", "group": "decor", "layer": "decor", "placing": "fixed",
-		"cost": 14, "note": "A little oak seat with painted daisies. Hop up for a view of your beds."
+		"cost": 14, "craft": {"wood": 5, "willow": 1}, "note": "A little oak seat with painted daisies. Hop up for a view of your beds."
 	},
 	"rose_arch": {
 		"name": "rose arch", "group": "decor", "layer": "decor", "placing": "fixed",
-		"cost": 22, "note": "A walk-through arch of woven willow and carved roses."
+		"cost": 22, "craft": {"wood": 3, "willow": 5}, "note": "A walk-through arch of woven willow and carved roses."
 	},
 	"glow_post": {
 		"name": "lantern", "group": "decor", "layer": "decor", "placing": "fixed",
-		"cost": 12, "note": "Lights the way at dusk. The morning sun puts it out."
+		"cost": 12, "craft": {"wood": 2, "stone": 2}, "note": "Lights the way at dusk. The morning sun puts it out."
 	},
 	"flower_sign": {
 		"name": "sign", "group": "decor", "layer": "decor", "placing": "fixed",
-		"cost": 6, "note": "A sunflower arrow. Pick it up and turn it to point the way."
+		"cost": 6, "craft": {"wood": 2}, "note": "A sunflower arrow. Pick it up and turn it to point the way."
+	},
+	"log_stool": {
+		"name": "log stool", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 0, "craft": {"wood": 3}, "note": "A round of oak with a mossy cushion. Just the right height for a gnome."
+	},
+	"fire_ring": {
+		"name": "fire ring", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 0, "craft": {"stone": 5, "wood": 2, "pinecone": 2}, "note": "A ring of warm stones. It lights itself at dusk, and it is only ever cozy."
+	},
+	"stone_bath": {
+		"name": "birdbath", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 0, "craft": {"stone": 4, "clay": 2}, "note": "A clay basin on a stack of stones, kept full by the rain."
+	},
+	"clay_urn": {
+		"name": "clay urn", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 0, "craft": {"clay": 4}, "note": "A big red pot, planted up with trailing flowers that look after themselves."
+	},
+	"scarecrow": {
+		"name": "scarecrow", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 0, "craft": {"willow": 4, "wood": 2}, "note": "A woven willow gnome with a felt hat. The birds are fond of him."
+	},
+	"cone_chime": {
+		"name": "pinecone chime", "group": "decor", "layer": "decor", "placing": "fixed",
+		"cost": 0, "craft": {"pinecone": 5, "wood": 1, "willow": 1}, "note": "Pinecones on a bent willow hook. They open for sun and close for rain."
 	},
 	"bloom_bunny": {
 		"name": "blossom bunny", "group": "decor", "layer": "decor", "placing": "fixed",

@@ -2,7 +2,7 @@ extends Node
 ## Checks of invites, keys, settings, sounds and art. Run with tests/run.sh.
 
 const EVERY_SOUND: Array[String] = [
-	"dig", "till", "plant", "water", "snip", "pick", "pull", "knock", "step_grass", "step_stone",
+	"dig", "till", "chop", "crack", "plant", "water", "snip", "pick", "pull", "knock", "step_grass", "step_stone",
 	"step_wood", "step_snow", "step_sand", "page", "tap", "dull", "coins", "door", "robin", "songbird",
 	"dove", "owl", "gull", "bee", "frog", "voice", "thunder", "cue_sprout", "cue_harvest", "cue_discover",
 	"cue_night", "tune_title", "tune_spring", "tune_summer", "tune_autumn", "tune_winter", "tune_market",
@@ -41,6 +41,10 @@ func _ready() -> void:
 	_test_no_mark_is_left()
 	_test_guide()
 	_test_journal_ui()
+	_test_inventory()
+	_test_nodes_view()
+	await _test_garden_menu()
+	_test_older_keys()
 	_test_door()
 	_test_opening_to_friends()
 	print("%d checks, %d failed" % [_checks, _failures])
@@ -162,7 +166,7 @@ func _test_gnome() -> void:
 	_equal(model._gloves[1].mesh, GardenKit.mesh(GardenKit.WAVE), "raised palm opens")
 	model.animate(GnomeModel.WAVE_SECONDS, 0.0, 0.0)
 	_equal(model._gloves[1].mesh, GardenKit.mesh(GnomeModel.HAND), "relaxed palm returns")
-	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]:
+	for tool in ToolModel.LONG:
 		model.hold_tool(tool)
 		model.wave()
 		model.animate(0.4, 0.0, 0.0)
@@ -627,7 +631,7 @@ func _test_first_person_tools() -> void:
 		belt._show_tool()
 		belt._move_hand(1.0)
 		var rest := belt._hand.transform
-		var two_hands: bool = tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]
+		var two_hands: bool = tool in ToolModel.LONG
 		_equal(belt._support.visible, two_hands, "only long tools need the left glove")
 		belt._swing_left = ToolBelt.SWING_SECONDS
 		for frame in 11:
@@ -658,7 +662,7 @@ func _test_tools() -> void:
 	_equal(shower.multimesh.visible_instance_count, shower.DROPS, "switching tools during a pour is safe")
 	shower._process(0.5)
 	_check(shower.is_queued_for_deletion(), "splash clears after the last drop lands")
-	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.SHEARS, Garden.Tool.BASKET]:
+	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.SHEARS, Garden.Tool.BASKET, Garden.Tool.HATCHET, Garden.Tool.PICK]:
 		var model := ToolModel.create(tool)
 		var shears: bool = tool == Garden.Tool.SHEARS
 		_equal(model.get_child_count(), 2 if shears else 1, "tool has one mesh per moving part")
@@ -834,6 +838,145 @@ func _test_journal_ui() -> void:
 	_equal(CozyTheme.REGIONS.size(), CozyTheme.Art.size(), "one region for each painted sprite")
 
 
+func _test_inventory() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0, 0))
+	var market := Session.garden.market
+	market.materials = {"stone": 5, "wood": 3, "pinecone": 2}
+	var menu := GardenMenu.new()
+	add_child(menu)
+	menu.open("inventory", "materials")
+	var craft := menu._craft
+	_equal(craft._grid.get_child_count(), RawMaterial.all().size(), "every material is listed")
+	menu._turn_to("decorations")
+	_equal([craft._act.text, craft._empty.visible], ["Go to Craft", true], "nothing to place leads to crafting")
+	craft._on_act()
+	_equal(menu.page, "craft", "and opens it")
+	craft._by_mouse = false
+	craft._pick("fire_ring")
+	_check(craft._act.has_focus(), "Enter on a recipe goes on to its button")
+	_check(not craft._act.disabled, "a fire ring can be made")
+	craft._on_act()
+	_equal([market.crafted, market.materials["stone"]], [{"fire_ring": 1}, 0], "crafting uses the materials")
+	_check(craft._act.disabled, "there is not enough for another")
+	_check(craft._place.has_focus(), "but the one just made can be placed from here")
+	menu._turn_to("decorations")
+	var asked: Array[String] = []
+	menu.decoration_chosen.connect(func(id: String) -> void: asked.append(id))
+	craft._on_act()
+	_equal(asked, ["fire_ring"] as Array[String], "placing it opens the plans")
+	_check(not menu.visible, "and closes the menu")
+	for kind in PieceKind.all():
+		if not kind.craft.is_empty():
+			_check(ToolIcons.item(kind.id, 32) != null, "there is a picture of a %s" % kind.title)
+	menu.free()
+	Session.leave()
+
+
+func _test_nodes_view() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0, 0))
+	var view := NodesView.new()
+	add_child(view)
+	view.build(Place.here.map())
+	var wilds := Session.garden.wilds
+	_equal(view._shown.size(), wilds.standing.size(), "every node is in the garden")
+	var id: int = wilds.standing.keys()[0]
+	var kind: String = wilds.standing[id]["kind"]
+	var at: Vector2 = wilds.standing[id]["at"]
+	_equal(wilds.looked_at(at + Vector2(1.5, 0.0), Vector2.LEFT), id, "it can be looked at")
+	_equal(wilds.looked_at(at + Vector2(1.5, 0.0), Vector2.RIGHT), 0, "but not with your back to it")
+	while wilds.standing.has(id):
+		Session.gather(id, RawMaterial.find(kind).tool, at)
+	_check(Session.garden.market.materials[kind] >= RawMaterial.find(kind).least, "it gives materials")
+	_check(not view._shown.has(id), "and then it is gone")
+	Session.skip_hours(24.0)
+	_equal(view._shown.size(), wilds.standing.size(), "the next morning brings a new set")
+	_check(not wilds.standing.has(id), "in other places")
+	view.free()
+	Session.leave()
+
+
+## Every page has to open and to fit the smallest screen, at the largest text.
+func _test_garden_menu() -> void:
+	var small := SubViewport.new()
+	small.size = Vector2i(1280, 720)
+	add_child(small)
+	var menu := GardenMenu.new()
+	small.add_child(menu)
+	menu.photos.use(PhotoBook.ALBUM.new(), null)
+	var room := Vector2(small.size) - GardenMenu.MARGIN
+	for section: String in GardenMenu.SECTIONS:
+		for page: String in GardenMenu.SECTIONS[section][2]:
+			menu.open(section, page)
+			for i in 3:
+				await get_tree().process_frame
+			var shown := menu._views.filter(func(view: Control) -> bool: return view.visible)
+			_equal(shown.size(), 1, page + " is the only page showing")
+			_check(menu._card.get_combined_minimum_size() <= room, "%s fits, at %s" % [page, menu._card.get_combined_minimum_size()])
+			var needed := menu._scrolled.get_combined_minimum_size().x
+			_check(needed <= room.x - 56.0 - GardenMenu.RAIL_WIDTH - 22.0, "%s is not cut off at %d wide" % [page, needed])
+	menu.open("today", "overview")
+	_check(Session.is_talking, "time waits behind the menu")
+	menu.open("journal", "fish")
+	menu.open("today")
+	menu.open("journal")
+	_equal(menu.page, "fish", "a section opens on the page it was left on")
+	menu._press_key(_key(KEY_1))
+	_equal(menu.section, "today", "1 opens the first section")
+	menu._press_key(_key(KEY_E))
+	_equal(menu.page, "calendar", "E turns to the next page")
+	menu._step_page(-1)
+	menu._step_page(-1)
+	_equal(menu.page, "letters", "pages go round")
+	menu._press_key(_key(KEY_M))
+	_equal(menu.section, "places", "M goes to Places")
+	menu._press_key(_key(KEY_M))
+	_check(not menu.visible, "the same key closes it")
+	_check(not Session.is_talking, "and time goes on")
+	menu.open("game", "leave")
+	menu.close()
+	menu.open("game")
+	_check(menu.page != "leave", "the way out is not where the menu opens")
+	for page: String in ["sound", "comfort", "controls"]:
+		menu.open("game", page)
+		await get_tree().process_frame
+		small.push_input(_key(KEY_RIGHT))
+		var focused := small.gui_get_focus_owner()
+		_check(focused != null and menu._view_of(page).is_ancestor_of(focused), "right goes from the list into " + page)
+	menu.open("places", "gardens")
+	for i in 3:
+		await get_tree().process_frame
+	_check(menu._is_long(), "the gardens are longer than the page at the largest text")
+	small.push_input(_key(KEY_PAGEDOWN))
+	_check(menu._scroll.scroll_vertical > 0, "Page Down shows the rest")
+	menu.say("A trip? {decline}")
+	var no := InputEventAction.new()
+	no.action = "decline"
+	no.pressed = true
+	menu._unhandled_input(no)
+	_check(menu.visible, "answering a friend leaves the menu open")
+	menu.say("")
+	small.push_input(_key(KEY_TAB))
+	_check(not menu.visible, "Tab closes the menu again")
+	small.free()
+
+
+## Keys chosen before the menu had any must go on working.
+func _test_older_keys() -> void:
+	var before := Settings.keys.duplicate()
+	Controls.reset_keys({"wave": KEY_M})
+	_equal(Controls.key_name("wave"), "M", "a chosen key stays")
+	_equal(Controls.key_name("places"), "G", "and the menu takes the one it left")
+	Controls.reset_keys(before)
+
+
+func _key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = true
+	return event
+
+
 func _test_guide() -> void:
 	var garden := Garden.new()
 	var far := Vector3(-9.5, 0.0, -15.0)
@@ -842,7 +985,8 @@ func _test_guide() -> void:
 	var spot := Vector2(garden.layout.area_of(bed).position) + Vector2.ONE * 0.25
 	_equal(GuideCard.step_of(garden, 1, far), 0, "the guide starts at the gate")
 	_equal(GuideCard.step_of(garden, 1, near), 1, "the bed is found")
-	garden.use(Garden.Tool.SHOVEL, spot, "radish")
+	for i in 3:
+		garden.use(Garden.Tool.SHOVEL, spot + Vector2(0.6 * i, 0.0), "radish")
 	_equal(GuideCard.step_of(garden, 1, far), 2, "then planting")
 	garden.use(Garden.Tool.TROWEL, spot, "radish")
 	_equal(GuideCard.step_of(garden, 1, far), 3, "then watering")

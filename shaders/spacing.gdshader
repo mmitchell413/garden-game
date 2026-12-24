@@ -13,7 +13,7 @@ instance uniform float dashed = 0.0;
 instance uniform vec4 bounds = vec4(-1000.0, -1000.0, 1000.0, 1000.0);
 uniform float line = 0.03;
 // How far to draw the circle in front of the clods it lies on.
-const float LIFT = 0.45;
+const float LIFT = 0.25;
 
 varying vec2 ground;
 

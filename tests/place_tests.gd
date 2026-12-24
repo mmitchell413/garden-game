@@ -25,6 +25,7 @@ func _ready() -> void:
 			_test_weather(place)
 			_test_what_suits_it(place)
 			_test_welcome(place)
+			_test_nodes(place)
 		Place.here = Place.find(Place.HOME)
 		_test_seed_labels()
 		_test_glass()
@@ -45,6 +46,22 @@ func _check(passed: bool, what: String) -> void:
 
 func _equal(actual: Variant, expected: Variant, what: String) -> void:
 	_check(actual == expected, "%s: expected %s, got %s" % [what, expected, actual])
+
+
+## Every garden has room for a full set of resource nodes, day after day.
+func _test_nodes(place: Place) -> void:
+	var map := place.map()
+	var landmarks := WildNodes._landmarks(map)
+	var full := RawMaterial.all().size() * WildNodes.OF_EACH + WildNodes.EXTRA
+	var wilds := WildNodes.new()
+	for night in 40:
+		wilds.scatter(map, night + 1, 99)
+		_equal(wilds.standing.size(), full, "%s has all its nodes on night %d" % [place.title, night])
+		for id in wilds.standing:
+			var at: Vector2 = wilds.standing[id]["at"]
+			if not WildNodes.is_open(map, landmarks, at) or at.length() > map.reach_towards(at.angle()) - WildNodes.FROM_EDGE + 0.6:
+				_check(false, "%s keeps %s clear" % [place.title, at])
+	_check(not wilds.standing.has(0), "0 stands for no node")
 
 
 func _test_seed_labels() -> void:

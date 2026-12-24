@@ -1,0 +1,97 @@
+extends SceneTree
+## Photographs the materials, the gathering tools and everything that can be crafted.
+##
+##     godot --path . --script tools/icons/bake_icons.gd [-- NAME ...]
+##
+## Needs a screen, or Xvfb. Pictures go to assets/ui/items, named after what they show.
+
+const OUT := "res://assets/ui/items/"
+const SIZE := 192
+
+
+func _initialize() -> void:
+	_bake.call_deferred()
+
+
+func _bake() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	var view := SubViewport.new()
+	# Drawn larger and made smaller, for soft edges.
+	view.size = Vector2i.ONE * SIZE * 3
+	view.transparent_bg = true
+	view.own_world_3d = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var surroundings := WorldEnvironment.new()
+	surroundings.environment = Environment.new()
+	surroundings.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	surroundings.environment.ambient_light_color = Color("fff1dc")
+	surroundings.environment.ambient_light_energy = 0.75
+	view.add_child(surroundings)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, 32, 0)
+	sun.light_color = Color("fff0d0")
+	sun.light_energy = 0.9
+	view.add_child(sun)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	view.add_child(camera)
+	var wanted := OS.get_cmdline_user_args()
+	for id in _items():
+		if not wanted.is_empty() and not id in wanted:
+			continue
+		var model := _make(id)
+		view.add_child(model)
+		var box := _bounds(model)
+		var toward := Vector3(0.45, 0.42, 1.0).normalized()
+		camera.look_at_from_position(box.get_center() + toward * 8.0, box.get_center())
+		# Fit all eight corners.
+		var reach := 0.0
+		for i in 8:
+			var corner := camera.global_transform.affine_inverse() * box.get_endpoint(i)
+			reach = maxf(reach, maxf(absf(corner.x), absf(corner.y)))
+		camera.size = reach * 1.9
+		for i in 4:
+			await process_frame
+		var image := view.get_texture().get_image()
+		image.fix_alpha_edges()
+		image.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
+		image.save_png(OUT + id + ".png")
+		model.free()
+	quit()
+
+
+func _items() -> Array[String]:
+	var found: Array[String] = ["hatchet", "pick"]
+	for id: String in load("res://data/materials.json").data:
+		found.append(id)
+	var pieces: Dictionary = load("res://data/pieces.json").data
+	for id: String in pieces:
+		if pieces[id].has("craft"):
+			found.append(id)
+	return found
+
+
+func _make(id: String) -> Node3D:
+	# Loaded late, because these scripts need the autoloads to be ready.
+	var kinds: GDScript = load("res://src/garden/piece_kind.gd")
+	var models: GDScript = load("res://src/world/piece_model.gd")
+	if id in ["hatchet", "pick"]:
+		var tool := Node3D.new()
+		var held: Node3D = load("res://src/player/tool_model.gd").call("create", 6 if id == "hatchet" else 7)
+		# The handle runs along Z, so stand it up at a slant with the head on top.
+		held.basis = Basis(Vector3.BACK, -0.7) * Basis(Vector3.UP, PI / 2) * Basis(Vector3.RIGHT, PI / 2)
+		tool.add_child(held)
+		return tool
+	var kind: Object = kinds.call("find", id)
+	if kind:
+		return models.call("create", kind, kind.get("size"))
+	return load("res://src/world/nodes_view.gd").call("make_material", id)
+
+
+func _bounds(model: Node3D) -> AABB:
+	var box := AABB()
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var own: AABB = part.global_transform * part.get_aabb()
+		box = own if box.size == Vector3.ZERO else box.merge(own)
+	return box

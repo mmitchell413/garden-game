@@ -8,9 +8,9 @@ signal card_closed
 
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 9.0
-const HINTS := "{right_tool}  choose tool     {build}  build     {calendar}  calendar     {journal}  journal     {camera}  camera     {toggle_view}  view     {pause}  all keys"
+const HINTS := "{right_tool}  right tool     {build}  build     {menu}  menu     {inventory}  inventory     {camera}  camera     {toggle_view}  view     {pause}  settings and keys"
 ## Names of buttons are longer, so fewer fit.
-const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {toggle_view}  view     {pause}  all buttons"
+const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {menu}  menu"
 ## How long the eyes stay closed and open again on a new day.
 const MORNING_SECONDS := 3.6
 const NOTES_SECONDS := 25.0
@@ -34,8 +34,8 @@ var _bedtime := ColorRect.new()
 var _bedtime_words := Label.new()
 var _sky_icon := TextureRect.new()
 var _sky_words := Label.new()
-var _calendar := CalendarCard.new()
 var _stall := StallCard.new()
+var menu := GardenMenu.new()
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const POUR_SECONDS := 1.25
 var _story_spot := ""
@@ -43,7 +43,6 @@ var _hive := 0
 var _pour := 0.0
 var _net: MeshInstance3D
 var _swing := 0.0
-var _journal := JournalCard.new()
 var _mail := preload("res://src/ui/mail_card.gd").new()
 var _travel := TravelCard.new()
 ## The question before a journey, or who is still thinking about it.
@@ -147,16 +146,10 @@ func _ready() -> void:
 	var middle := CenterContainer.new()
 	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	middle.add_child(_calendar)
-	_calendar.visible = false
-	_calendar.closed.connect(_show_calendar.bind(false))
-	middle.add_child(_journal)
 	middle.add_child(_mail)
 	_mail.closed.connect(_on_card_closed)
 	middle.add_child(_travel)
 	_travel.closed.connect(_on_card_closed)
-	_journal.closed.connect(_on_card_closed)
-	_journal.chosen.connect(func(species: Species, saved: bool) -> void: _belt.take_packet(species, saved))
 	add_child(middle)
 	# To the right, so the neighbor stays in view on the left.
 	var side := MarginContainer.new()
@@ -190,6 +183,15 @@ func _ready() -> void:
 	_morning.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_morning.modulate.a = 0.0
 	add_child(_morning)
+	# Above the bedtime curtain, so settings stay in reach from bed.
+	menu.opened.connect(_on_menu_opened)
+	menu.closed.connect(_on_card_closed)
+	menu.tool_chosen.connect(func(tool: Garden.Tool) -> void:
+		stop_building()
+		_belt.choose(tool))
+	menu.decoration_chosen.connect(func(kind_id: String) -> void: _builder.open_with(kind_id))
+	menu.packet_chosen.connect(func(species: Species, saved: bool) -> void: _belt.take_packet(species, saved))
+	add_child(menu)
 
 	Session.roster_changed.connect(_refresh_sleepers)
 	Session.roster_changed.connect(_refresh_trip)
@@ -237,12 +239,12 @@ func begin(gnome: Gnome) -> void:
 	_hinted_night = -1
 	_new_ribbons.clear()
 	_guide.start_over()
+	menu.start_over()
 	_builder.toggled.connect(_match_builder)
 	_hints.modulate.a = 1.0
 	_match_words()
 	_notes.text = ""
 	_toast.modulate.a = 0.0
-	_show_calendar(false)
 	_refresh_sleepers()
 	_hints.text = Controls.fill(PAD_HINTS if Controls.is_pad else HINTS)
 	if _hint_tween:
@@ -265,7 +267,7 @@ func _match_words() -> void:
 			CozyTheme.float_text(words, 26 if words == _toast else 18)
 	_hints.reset_size()
 	_toolbar.offset_bottom = -24.0 if _hints.modulate.a == 0.0 else -58.0
-	_friends.visible = _friends.text != ""
+	_friends.visible = _friends.text != "" and not menu.visible
 	if is_instance_valid(_builder):
 		_match_builder()
 
@@ -289,8 +291,6 @@ func _process(delta: float) -> void:
 	var today := Session.today()
 	_sky_icon.texture = ToolIcons.weather(today.kind, 28)
 	_sky_words.text = GardenWords.sky_text(today, Session.clock.hour)
-	if _calendar.visible:
-		_calendar.show_day(Session.weather, Session.clock.day, Session.garden.market.forecast_days())
 	_show_purse()
 	_swing = maxf(0.0, _swing - delta)
 	var was_pouring := _pour > 0.0
@@ -309,7 +309,7 @@ func _process(delta: float) -> void:
 
 
 func _can_announce() -> bool:
-	return (visible and not is_card_open() and not _calendar.visible and not is_building()
+	return (visible and not is_card_open() and not is_building()
 		and _toast.modulate.a <= 0.0 and (_fade_tween == null or not _fade_tween.is_running()))
 
 
@@ -354,7 +354,6 @@ func _show_purse() -> void:
 
 
 func _open_stall(neighbor: String) -> void:
-	_show_calendar(false)
 	_belt.face_neighbor(neighbor)
 	_belt.is_reading = true
 	_stall.open(neighbor)
@@ -365,7 +364,6 @@ func _open_stall(neighbor: String) -> void:
 
 
 func _open_mail() -> void:
-	_show_calendar(false)
 	_belt.is_reading = true
 	_mail.open()
 	_match_builder()
@@ -373,7 +371,6 @@ func _open_mail() -> void:
 
 
 func _open_travel() -> void:
-	_show_calendar(false)
 	_belt.is_reading = true
 	_travel.open()
 	_match_builder()
@@ -382,35 +379,26 @@ func _open_travel() -> void:
 
 
 func is_card_open() -> bool:
-	return _stall.visible or _journal.visible or _travel.visible or _mail.visible
-
-
-func focus_card() -> void:
-	if _calendar.visible:
-		_calendar.close_button.grab_focus()
-	elif _stall.visible:
-		_stall.refresh()
-	elif _mail.visible:
-		_mail.focus_card()
-	elif _travel.visible:
-		_travel.refresh()
+	return menu.visible or _stall.visible or _travel.visible or _mail.visible
 
 
 func close_cards() -> void:
-	_show_calendar(false)
+	menu.close()
 	_stall.close()
-	_journal.close()
 	_travel.close()
 	_mail.close()
 
 
-func open_journal(ribbons := false) -> void:
-	if is_card_open() or is_building() or Session.is_in_bed(Session.own_id()):
+## Opens the menu at a section, or where it was last.
+func open_menu(section := "", page := "") -> void:
+	if is_card_open() or not is_instance_valid(_belt):
 		return
-	_show_calendar(false)
+	menu.remember(_belt.seed_species(), _belt.saved_packet)
+	menu.open(section, page)
+
+
+func _on_menu_opened() -> void:
 	_belt.is_reading = true
-	_journal.open(_belt.seed_species(), _belt.saved_packet, ribbons)
-	Sounds.play("page")
 	_match_builder()
 	card_opened.emit()
 
@@ -460,6 +448,9 @@ func _celebrate(patch: Dictionary) -> void:
 			_show_toast("Ring the garden bell together!\nA friend has 12 seconds to answer.")
 		else:
 			_show_toast("Grand Botanical Garden   ·   %d of 4 restored\nHear the neighbors' stories at the market." % STORIES.restored(Session.garden.market.stories))
+	if patch.has("gathered") and patch.gathered.get("by") == Session.own_id():
+		var kind: String = patch.gathered.kind
+		_show_toast("%s +1   ·   %d in all" % [RawMaterial.find(kind).title.capitalize(), Session.garden.market.materials[kind]])
 	if patch.has("bottled"):
 		var honey: Dictionary = Market.HONEY[patch.bottled]
 		_show_toast("%s bottled! Bramble pays %d coins a jar." % [honey.name, honey.price])
@@ -520,6 +511,8 @@ func _on_told(text: String) -> void:
 		_stall.say(text)
 	elif _travel.visible:
 		_travel.say(text)
+	elif menu.visible:
+		menu.tell(text)
 	else:
 		_show_toast(text)
 
@@ -527,14 +520,15 @@ func _on_told(text: String) -> void:
 ## The tools make way for the plans.
 func _match_builder() -> void:
 	_refresh_trip.call_deferred()
-	var reading := is_card_open() or _calendar.visible
+	var reading := is_card_open()
 	_morning.visible = not reading
 	_status.visible = not reading
+	_friends.visible = _friends.text != "" and not menu.visible
 	_dot.visible = not reading
 	_toolbar.visible = not _belt.indoors() and not _builder.is_open and not reading and not _net.visible and not _hive and _story_spot == ""
 	_build_bar.visible = _builder.is_open and not reading
 	_hints.visible = _toolbar.visible
-	_prompt.offset_top = -120 if _builder.is_open else (132 if _hive or _story_spot != "" or _belt.indoors() else 26)
+	_prompt.offset_top = _prompt_top()
 	_hold_bar.offset_top = 118 if _hive else 14
 	_hold_bar.offset_bottom = _hold_bar.offset_top + 10
 	_toast.offset_top = -205 if _builder.is_open else -120
@@ -542,38 +536,26 @@ func _match_builder() -> void:
 	_toast.visible = not reading
 
 
+## Below the middle, and lower where the words would cover what they are about.
+func _prompt_top() -> float:
+	if _builder.is_open:
+		return -120.0
+	if _hive or _story_spot != "" or _belt.indoors():
+		return 132.0
+	return 104.0 if _belt.node_target else 26.0
+
+
 func is_building() -> bool:
 	return is_instance_valid(_builder) and _builder.is_open
 
 
+func stop_building() -> void:
+	if is_building():
+		_builder.close()
+
+
 func step_back_from_building() -> void:
 	_builder.cancel()
-
-
-func is_calendar_open() -> bool:
-	return _calendar.visible
-
-
-func toggle_calendar() -> void:
-	if is_card_open():
-		return
-	_show_calendar(not _calendar.visible and not Session.is_in_bed(Session.own_id()))
-
-
-func _show_calendar(is_open: bool) -> void:
-	if _calendar.visible == is_open:
-		return
-	Sounds.play("page")
-	_calendar.visible = is_open
-	if is_open:
-		CozyTheme.reveal(_calendar)
-		_calendar.close_button.grab_focus()
-		card_opened.emit()
-	else:
-		card_closed.emit()
-	if is_instance_valid(_belt):
-		_belt.is_reading = is_open
-		_match_builder()
 
 
 func _refresh_friends() -> void:
@@ -582,13 +564,15 @@ func _refresh_friends() -> void:
 		for id in Session.roster:
 			names.append(Session.roster[id]["name"] + (" (in bed)" if Session.is_in_bed(id) else ""))
 	_friends.text = "\n".join(names)
-	_friends.visible = not names.is_empty()
+	_friends.visible = not names.is_empty() and not menu.visible
 
 
 ## Eyes close at midnight and open on the new day.
 func _on_day_started(day: int, notes: Array[String]) -> void:
 	_show_notes(notes)
-	close_cards()
+	# A night with friends should not take the settings away from anyone.
+	if not (menu.visible and menu.section == "game"):
+		close_cards()
 	_toolbar.refresh()
 	Sounds.play("cue_night", -4.0)
 	if is_instance_valid(_belt) and _belt.is_at_door and not _bedtime.visible:
@@ -602,8 +586,9 @@ func _on_day_started(day: int, notes: Array[String]) -> void:
 func _refresh_trip() -> void:
 	var is_asking := not Session.trip.is_empty() and Session.roster.size() > 1 and Session.is_active()
 	# The travel card has a line of its own to say it in.
-	_trip.visible = is_asking and not _travel.visible
+	_trip.visible = is_asking and not _travel.visible and not menu.visible
 	if not is_asking:
+		menu.say("")
 		return
 	var to := Place.find(Session.trip["to"]).title
 	var suggested_by: int = Session.trip["by"]
@@ -618,6 +603,7 @@ func _refresh_trip() -> void:
 	_trip_words.text = Controls.fill(_trip_words.text)
 	_trip.reset_size()
 	_trip.offset_top = 8.0 if is_card_open() else 84.0
+	menu.say(_trip_words.text)
 	if _travel.visible:
 		_travel.say(_trip_words.text)
 
@@ -793,7 +779,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and _at_rack():
 		get_viewport().set_input_as_handled()
-		open_journal(true)
+		open_menu("journal", "ribbons")
 		return
 	if Session.trip.is_empty() or Session.roster.size() < 2:
 		return
@@ -916,13 +902,14 @@ func _refresh_target() -> void:
 		_story_spot = story_spot
 		_match_builder()
 	_show_net(_wildlife_path())
+	_toolbar.look_at_node(_belt.node_target)
 	var target := _belt.target
 	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
 	if _pour > 0.0:
 		progress = _pour / POUR_SECONDS
 	_hold_bar.visible = progress > 0.0
 	_hold_bar.value = progress
-	var is_reading := _calendar.visible or is_card_open()
+	var is_reading := is_card_open()
 	_notes.visible = _notes.text != "" and not is_reading and _notes.modulate.a > 0.0 and Session.clock.hour < _note_hour + 1.0
 	_card.visible = not target.is_empty() and not is_reading
 	_next_step_words.text = Controls.fill(GardenWords.next_step(Session.garden, Session.today()))
@@ -941,8 +928,9 @@ func _refresh_target() -> void:
 	_next_step.visible = not _belt.indoors() and target.is_empty() and not _notes.visible and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
 	_prompt.text = "" if is_reading else Controls.fill(_prompt_text())
 	_prompt.visible = _prompt.text != ""
+	_prompt.offset_top = _prompt_top()
 	_prompt.reset_size()
-	_build_bar.visible = _builder.is_open and not _calendar.visible
+	_build_bar.visible = _builder.is_open and not is_reading
 	if target.is_empty():
 		return
 	if target["plant"]:
@@ -1036,7 +1024,7 @@ func _prompt_text() -> String:
 			var moisture := Session.garden.soil_under(id, "moisture")
 			if moisture >= Garden.SEED_DAMP and Session.garden.species_of(id).water_score(moisture) >= Garden.THIRSTY:
 				return "Well watered  ·  {use_tool}  Top up"
-		var action := "%s   %s" % ["{hold}" if offer["hold"] else "{use_tool}", offer["text"]]
+		var action := "%s   %s" % ["{hold}" if offer["hold"] or _belt.node_target else "{use_tool}", offer["text"]]
 		if offer["tool"] < 0:
 			return action
 		return "%s\n{right_tool}   Take the %s\n\n%s" % [offer["advice"], Garden.TOOL_NAMES[offer["tool"]], action]
@@ -1075,11 +1063,12 @@ func _show_notes(notes: Array[String]) -> void:
 
 func _refresh_sleepers() -> void:
 	_refresh_friends()
+	var is_turning_in := not _bedtime.visible and Session.is_in_bed(Session.own_id())
 	if _bedtime.visible != Session.is_in_bed(Session.own_id()):
 		Sounds.play("door", -3.0)
 	_bedtime.visible = Session.is_in_bed(Session.own_id())
-	if _bedtime.visible:
-		_show_calendar(false)
+	if is_turning_in:
+		menu.close()
 	if not _bedtime.visible:
 		return
 	var awake: Array[String] = []

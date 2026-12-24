@@ -9,6 +9,15 @@ const PRIZE_MODELS := {
 	"pie_pumpkin": preload("res://assets/models/structures/pie_pumpkin.glb"),
 	"snow_friend": preload("res://assets/models/structures/snow_friend.glb"),
 }
+const CRAFTED := {
+	"log_stool": preload("res://assets/models/structures/log_stool.glb"),
+	"fire_ring": preload("res://assets/models/structures/fire_ring.glb"),
+	"stone_bath": preload("res://assets/models/structures/stone_bath.glb"),
+	"clay_urn": preload("res://assets/models/structures/clay_urn.glb"),
+	"scarecrow": preload("res://assets/models/structures/scarecrow.glb"),
+	"cone_chime": preload("res://assets/models/structures/cone_chime.glb"),
+}
+const FLAME := preload("res://assets/models/structures/fire_flame.glb")
 const PANE := preload("res://assets/models/structures/glow_pane.glb")
 const POST := preload("res://assets/models/structures/picket_post.glb")
 const PICKETS := preload("res://assets/models/structures/picket_half.glb")
@@ -87,10 +96,7 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 	if kind.id in ["basic_bed", "raised_bed"]:
 		visual.set_instance_shader_parameter("wood_half", Vector2(size) * MapData.SQUARE * 0.5)
 	else:
-		if not _finish:
-			_finish = ShaderMaterial.new()
-			_finish.shader = PAINTED
-		visual.material_override = _finish
+		visual.material_override = painted_finish()
 	# Tall parts thin out while building, so they never hide the plan.
 	visual.set_instance_shader_parameter("thins_out", 1.0)
 	model.add_child(visual)
@@ -99,10 +105,20 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 	return model
 
 
+## The painted wood, stone and clay that most models here share.
+static func painted_finish() -> ShaderMaterial:
+	if not _finish:
+		_finish = ShaderMaterial.new()
+		_finish.shader = PAINTED
+	return _finish
+
+
 static func _draw(kind: PieceKind, size: Vector2i, top: float, joins: Array[Vector2i]) -> ArrayMesh:
 	# Each prize is already one mesh. Keep the UVs used for its painted face.
 	if PRIZE_MODELS.has(kind.id):
 		return GardenKit.mesh(PRIZE_MODELS[kind.id]) as ArrayMesh
+	if CRAFTED.has(kind.id):
+		return GardenKit.mesh(CRAFTED[kind.id]) as ArrayMesh
 	var root := Node3D.new()
 	var half := Vector2(size) * MapData.SQUARE / 2.0
 	match kind.id:

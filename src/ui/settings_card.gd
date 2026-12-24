@@ -1,7 +1,7 @@
 class_name SettingsCard
 extends PanelContainer
-## Everything a player can set to their liking, on four pages. Opened from the main menu and
-## while taking a break.
+## Everything a player can set to their liking, on four pages. The title screen shows it as a
+## card of its own, and the menu shows one page at a time.
 
 signal closed
 
@@ -20,6 +20,8 @@ var _key_note := CozyTheme.note()
 var _previous_keys: Variant = null
 var _restore := CozyTheme.button("Restore default keys", _restore_keys)
 var _done := CozyTheme.button("Done", close)
+## Set before it enters the tree: the menu has a heading, tabs and a way out already.
+var is_inside_menu := false
 
 
 func _ready() -> void:
@@ -58,6 +60,12 @@ func _ready() -> void:
 	_done.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_done.add_theme_font_size_override("font_size", 24)
 	column.add_child(_done)
+	if is_inside_menu:
+		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		for part: Control in [header, row, _done]:
+			part.visible = false
+		stack.custom_minimum_size.x = 0.0
+		stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var fit := func() -> void:
 		var compact := get_viewport_rect().size.y < 690
 		title.add_theme_font_size_override("font_size", 42 if compact else 62)
@@ -66,6 +74,13 @@ func _ready() -> void:
 	fit.call()
 	Controls.changed.connect(_name_keys)
 	visible = false
+
+
+## One page of the settings, inside the menu.
+func show_page(page: int) -> void:
+	for refresh in _refresh:
+		refresh.call()
+	_turn_to(page)
 
 
 func open() -> void:
@@ -80,12 +95,17 @@ func open() -> void:
 func close() -> void:
 	if not visible:
 		return
-	_stop_asking()
-	_previous_keys = null
-	_restore.text = "Restore default keys"
+	leave()
 	visible = false
 	Settings.save()
 	closed.emit()
+
+
+## Drops a question about a key that nobody answered.
+func leave() -> void:
+	_stop_asking()
+	_previous_keys = null
+	_restore.text = "Restore default keys"
 
 
 func _turn_to(page: int) -> void:
@@ -96,7 +116,7 @@ func _turn_to(page: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not is_visible_in_tree():
 		return
 	if _asking != "":
 		var click := event as InputEventMouseButton
@@ -109,7 +129,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			if event.is_pressed() and not event.is_echo():
 				_take_key(event)
-	elif event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+	elif not is_inside_menu and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
 		get_viewport().set_input_as_handled()
 		close()
 
@@ -152,7 +172,7 @@ func _make_comfort() -> Control:
 	_add_switch(page, "One press instead of holding a button down", "tap_to_hold")
 	_add_switch(page, "Press once to skip along", "skip_toggle")
 	_add_switch(page, "Show the first-day guide", "show_guide")
-	page.add_child(CozyTheme.note("There is no hurry in the garden. When you garden alone, time stops while you take a break, read the journal or stand talking."))
+	page.add_child(CozyTheme.note("There is no hurry in the garden. When you garden alone, time stops while the menu is open or you stand talking."))
 	return page
 
 

@@ -31,7 +31,11 @@ var saved_packet := false
 var dig_count := 1
 ## From GardenView.look_at_soil: "spot" and "plant", or empty.
 var target := {}
+## The resource node looked at, or 0. Only when no soil is in view.
+var node_target := 0
 var offer := {}
+## Whether this press of the button is filling in holes.
+var _is_filling := false
 ## 0 to 1 while a hold action is under way.
 var hold_progress := 0.0
 var is_at_mailbox := false
@@ -115,7 +119,7 @@ func _show_tool() -> void:
 	_repeating = false
 	_held = ToolModel.create(tool)
 	_hand.add_child(_held)
-	if tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]:
+	if tool in ToolModel.LONG:
 		_held.position = -ToolModel.CROSSBAR if tool == Garden.Tool.SHOVEL else -ToolModel.HOE_END
 		_support.position = _held.position + ToolModel.SUPPORT
 	_swap_dip = 1.0
@@ -350,6 +354,7 @@ func _look() -> void:
 		is_at_tunnel = false
 		neighbor = ""
 		target = {}
+		node_target = 0
 		offer = {}
 		var previous := _display
 		_look_around_room()
@@ -378,6 +383,10 @@ func _look() -> void:
 			offer["text"] = "Only the host can dig this one up"
 		else:
 			offer["text"] = offer["advice"]
+	var ahead := Vector2(-global_basis.z.x, -global_basis.z.z).normalized()
+	node_target = Session.garden.wilds.looked_at(feet, ahead) if is_playing and target.is_empty() else 0
+	if node_target:
+		offer = Session.garden.offer_node(node_target, tool)
 	_beds.mark(_circles(), offer.get("can", false))
 
 
@@ -401,8 +410,11 @@ func _circles() -> Array[Array]:
 		return circles
 	var species := seed_species()
 	var places: Array[Vector2] = []
+	var aimed := garden.hole_at(spot)
 	if plant:
 		circles.append([spot, 0.2, GardenView.Ring.TOOL])
+	elif aimed and tool == Garden.Tool.SHOVEL:
+		circles.append([garden.holes[aimed], HOLE_RING * 1.5, GardenView.Ring.TOOL])
 	else:
 		places = garden.dig_spots(spot, packet_id(), dig_count) if tool == Garden.Tool.SHOVEL else garden.planting_spots(spot)
 	for place in places:
@@ -412,15 +424,21 @@ func _circles() -> Array[Array]:
 	for id in garden.plants_in(garden.bed_under(spot)):
 		var other := garden.species_of(id)
 		if garden.stage_of(id) != Garden.Stage.SPENT and spot.distance_to(garden.plants[id]["spot"]) < SHOWN_AROUND + other.spacing / 2.0:
-			circles.append([garden.plants[id]["spot"], other.spacing / 2.0, GardenView.Ring.NEIGHBOR])
+			var is_crossed := places.any(func(place: Vector2) -> bool: return garden.closest_neighbor(place, species) == id)
+			circles.append([garden.plants[id]["spot"], other.spacing / 2.0, GardenView.Ring.CLOSE if is_crossed else GardenView.Ring.NEIGHBOR])
 	for hole: Vector2 in garden.holes.values():
 		if not hole in places and garden.bed_under(hole) == garden.bed_under(spot) and spot.distance_to(hole) < SHOWN_AROUND + species.spacing / 2.0:
 			circles.append([hole, species.spacing / 2.0, GardenView.Ring.NEIGHBOR])
+			if hole != garden.holes.get(aimed):
+				circles.append([hole, HOLE_RING, GardenView.Ring.NEIGHBOR])
 	return circles
 
 
 ## Names what the tool would work on, so holding the button moves on only to something new.
 func _spot() -> String:
+	if node_target:
+		# Every piece taken changes this, so holding the button keeps on working.
+		return "node %d %d" % [node_target, Session.garden.wilds.standing[node_target]["left"]]
 	if target.is_empty():
 		return ""
 	var garden := Session.garden
@@ -446,13 +464,17 @@ func _work(delta: float) -> void:
 	var is_pressed := is_playing and Input.is_action_pressed("use_tool")
 	if not is_pressed:
 		_last_worked = ""
+		_is_filling = false
 		_hold_spot = ""
 		hold_progress = 0.0
 		return
-	if not offer.get("can", false) and not target.is_empty() and Input.is_action_just_pressed("use_tool"):
+	if not offer.get("can", false) and not offer.is_empty() and Input.is_action_just_pressed("use_tool"):
 		Sounds.play("dull", -6.0)
 	if not offer.get("can", false) or _wait > 0.0:
 		hold_progress = 0.0
+		return
+	# A press that began by filling in holes does not go on to spend compost.
+	if _is_filling and (tool != Garden.Tool.HOE or not Session.garden.hole_at(target.get("spot", Vector2.INF))):
 		return
 	var spot := _spot()
 	if offer["hold"]:
@@ -464,8 +486,9 @@ func _work(delta: float) -> void:
 			return
 		_hold_on(spot, delta)
 		return
+	# The host checks every piece taken from a node, so asking again after a lost answer is safe.
 	# Held down, the shovel moves on only to where the next seed has room.
-	if spot != _last_worked and not (_last_worked != "" and offer["close"]):
+	if node_target or (spot != _last_worked and not (_last_worked != "" and offer["close"])):
 		_use(spot)
 
 
@@ -478,20 +501,24 @@ func _hold_on(spot: String, delta: float) -> void:
 
 
 func _use(spot: String) -> void:
+	_is_filling = tool == Garden.Tool.HOE and not node_target and not target["plant"] and Session.garden.hole_at(target["spot"]) != 0
 	_last_worked = spot
 	_wait = REPEAT_SECONDS
 	_repeating = _swing_left > 0.0
 	_recovery = _hand.transform
 	_swing_left = SWING_SECONDS
 	_gnome.swing_tool()
-	Session.use_tool(tool, target["spot"], packet_id(), dig_count)
+	if node_target:
+		Session.gather(node_target, tool, Vector2(_gnome.position.x, _gnome.position.z))
+	else:
+		Session.use_tool(tool, target["spot"], packet_id(), dig_count)
 
 
 func _move_hand(delta: float) -> void:
 	_swing_left = maxf(_swing_left - delta, 0.0)
 	_swap_dip = maxf(_swap_dip - delta * 4.0, 0.0)
 	_hand.visible = not is_building and not is_reading and not Session.is_in_bed(_gnome.peer_id)
-	_support.visible = tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE] and not _gnome.is_waving()
+	_support.visible = tool in ToolModel.LONG and not _gnome.is_waving()
 	# Keep the tools near the camera to clear the ground when looking down.
 	# Compensate for the player's lens without changing the aiming ray.
 	var lens := tan(deg_to_rad(Settings.field_of_view * 0.5)) / tan(deg_to_rad(37.5))
@@ -512,6 +539,12 @@ func _move_hand(delta: float) -> void:
 			_hand.position = Vector3(0.31, -0.26, -0.47) + Vector3(-0.01, 0.018, -0.15) * reach
 			_hand.position += Vector3(0.025, -0.035, 0.13) * pull
 			_hand.rotation = Vector3(0.1 + 0.18 * lift - 0.23 * strike, 0.89 - 0.32 * reach, -0.12)
+		Garden.Tool.PICK:
+			_hand.position = Vector3(0.31, -0.26, -0.47) + Vector3(-0.01, 0.03 * lift - 0.02 * strike, -0.13) * Vector3(reach, 1.0, reach)
+			_hand.rotation = Vector3(0.1 + 0.42 * lift - 0.34 * strike, 0.89 - 0.36 * reach, -0.12)
+		Garden.Tool.HATCHET:
+			_hand.position = Vector3(0.33, -0.235, -0.5) + Vector3(-0.1, 0.05, -0.1) * reach
+			_hand.rotation = Vector3(0.3 + 0.5 * lift - 0.85 * strike, 0.5 - 0.1 * reach, 0.3 - 0.2 * strike)
 		Garden.Tool.CAN:
 			# Tip early so the spout stays down through the shower.
 			var pour := smoothstep(0.0, 0.32, t) * (1.0 - smoothstep(0.57, 1.0, t))
@@ -530,7 +563,7 @@ func _move_hand(delta: float) -> void:
 			_hand.rotation = Vector3(0.26 - 0.11 * reach, 0.61 + 0.09 * reach, 0.48 - 0.22 * strike)
 			_held.snip(smoothstep(0.32, 0.46, t) * (1.0 - smoothstep(0.58, 0.84, t)))
 
-	if tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE]:
+	if tool in ToolModel.LONG:
 		_hand.position += Vector3(0.085, -0.141, 0.0) * (1.0 - reach)
 	var dip := smoothstep(0.0, 1.0, _swap_dip)
 	_hand.position.y += 0.04 * lift - 0.56 * dip

@@ -44,7 +44,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 20
+const PROTOCOL := 21
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const DUET_WINDOW := 12.0
 var _ringer := 0
@@ -199,6 +199,7 @@ func start_solo(profile: Dictionary) -> void:
 	mode = Mode.SOLO
 	weather = Weather.new(Weather.new_seed())
 	roster[HOST_ID] = GnomeProfile.sanitize(profile)
+	_scatter_nodes()
 
 
 func start_host(profile: Dictionary, port := DEFAULT_PORT) -> Error:
@@ -214,6 +215,7 @@ func start_host(profile: Dictionary, port := DEFAULT_PORT) -> Error:
 	guests_may_trade = Settings.guests_may_trade
 	weather = Weather.new(Weather.new_seed())
 	roster[HOST_ID] = GnomeProfile.sanitize(profile)
+	_scatter_nodes()
 	return OK
 
 
@@ -326,6 +328,14 @@ func _stand_in(place: Place, left: Dictionary) -> void:
 	if place != Place.here:
 		Place.here = place
 		place_changed.emit()
+	if is_host():
+		_scatter_nodes()
+
+
+## A garden gets new resource nodes on each of its own days, and keeps them while everyone is away.
+func _scatter_nodes() -> void:
+	if garden.wilds.day != clock.day:
+		garden.wilds.scatter(Place.here.map(), clock.day, weather.garden_seed)
 
 
 func _select_outing() -> void:
@@ -528,6 +538,50 @@ func _bottle(id: int, hive: int, feet: Vector2) -> void:
 	if not patch.is_empty():
 		_spread_patch(patch)
 		save_garden()
+
+
+## Works on a resource node with the tool in hand.
+func gather(node: int, tool: Garden.Tool, feet: Vector2) -> void:
+	if is_host():
+		_gather(own_id(), node, tool, feet)
+	elif mode == Mode.GUEST:
+		_request_gather.rpc_id(HOST_ID, node, tool)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_gather(node: int, tool: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id) and tool >= 0 and tool < Garden.TOOL_NAMES.size():
+		_gather(id, node, tool as Garden.Tool, _flat(id), REACH_ALLOWANCE)
+
+
+func _gather(id: int, node: int, tool: Garden.Tool, feet: Vector2, allowance := 0.0) -> void:
+	if sleepers.has(id) or _curtain_left > 0.0:
+		return
+	var patch := garden.gather(node, tool, feet, allowance)
+	if not patch.is_empty():
+		patch["gathered"]["by"] = id
+		_spread_patch(patch)
+
+
+## Crafting uses what everyone gathered, so it goes with the permission to build.
+func craft(kind_id: String) -> void:
+	if is_host():
+		_craft(own_id(), kind_id)
+	elif mode == Mode.GUEST:
+		_request_craft.rpc_id(HOST_ID, kind_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_craft(kind_id: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
+		_craft(id, kind_id)
+
+
+func _craft(id: int, kind_id: String) -> void:
+	if may_build(id) and not sleepers.has(id) and _curtain_left <= 0.0:
+		_spread_patch(garden.craft(kind_id))
 
 
 func swing_net(feet: Vector2, path: int, watching := false) -> void:
@@ -805,6 +859,7 @@ func _start_new_day() -> void:
 	var report := garden.pass_night(yesterday, today(), snow)
 	if Place.here.id == Place.HOME:
 		_select_outing()
+	_scatter_nodes()
 	var notes := GardenWords.morning_notes(report, garden, today(), snow_tonight())
 	sleepers.clear()
 	_clock_sync_left = CLOCK_SYNC_INTERVAL

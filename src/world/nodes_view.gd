@@ -1,0 +1,116 @@
+class_name NodesView
+extends Node3D
+## Shows today's resource nodes, always matching Session.garden, and answers every use of a
+## tool on them with a sound and a few chips.
+
+const NODES := {
+	"wood": preload("res://assets/models/structures/node_wood.glb"),
+	"stone": preload("res://assets/models/structures/node_stone.glb"),
+	"clay": preload("res://assets/models/structures/node_clay.glb"),
+	"willow": preload("res://assets/models/structures/node_willow.glb"),
+	"pinecone": preload("res://assets/models/structures/node_pinecone.glb"),
+}
+const MATERIALS := {
+	"wood": preload("res://assets/models/structures/material_wood.glb"),
+	"stone": preload("res://assets/models/structures/material_stone.glb"),
+	"clay": preload("res://assets/models/structures/material_clay.glb"),
+	"willow": preload("res://assets/models/structures/material_willow.glb"),
+	"pinecone": preload("res://assets/models/structures/material_pinecone.glb"),
+}
+const SOUNDS := {"wood": "chop", "stone": "crack", "clay": "dig", "willow": "snip", "pinecone": "pick"}
+const CHIPS := {
+	"wood": Color("c08a4e"), "stone": Color("a59a8b"), "clay": Color("b5694a"),
+	"willow": Color("9db558"), "pinecone": Color("8b5a35"),
+}
+## Only what a gnome would bump into. The rest is soft or flat enough to walk over.
+const SOLID := {"wood": Vector3(0.62, 0.46, 1.4), "stone": Vector3(1.0, 0.56, 0.8)}
+const WOBBLE_SECONDS := 0.28
+## Large enough to spot over the tall grass, and a little smaller with each use.
+const FULL_SIZE := 1.25
+const LEAST_SIZE := 0.9
+
+var _map: MapData
+var _shown: Dictionary[int, Node3D] = {}
+
+
+static func make_material(id: String) -> Node3D:
+	var model := Node3D.new()
+	_dress(model, MATERIALS[id])
+	return model
+
+
+static func _dress(parent: Node3D, scene: PackedScene) -> MeshInstance3D:
+	var part := Paint.part(parent, GardenKit.mesh(scene), Color.WHITE)
+	part.material_override = PieceModel.painted_finish()
+	return part
+
+
+func build(map: MapData) -> void:
+	_map = map
+	Session.garden_replaced.connect(refresh)
+	Session.garden_changed.connect(_on_garden_changed)
+	refresh()
+
+
+func refresh() -> void:
+	for id: int in _shown.keys():
+		_shown[id].queue_free()
+	_shown.clear()
+	# While traveling, the garden changes a moment before the land does.
+	if _map != Place.here.map():
+		return
+	for id in Session.garden.wilds.standing:
+		_show(id)
+
+
+func _show(id: int) -> void:
+	var node := Session.garden.wilds.standing[id]
+	var kind: String = node["kind"]
+	var body := StaticBody3D.new()
+	body.position = _map.on_ground(node["at"])
+	# Turn each one its own way, the same for everyone.
+	var turn := fposmod(node["at"].x * 2.7 + node["at"].y * 1.9, TAU)
+	body.basis = _slope_at(node["at"]) * Basis(Vector3.UP, turn)
+	add_child(body)
+	_dress(body, NODES[kind]).scale = Vector3.ONE * _size_of(node)
+	if SOLID.has(kind):
+		Props.add_box(body, SOLID[kind], Vector3.UP * SOLID[kind].y / 2.0)
+	_shown[id] = body
+
+
+func _slope_at(point: Vector2) -> Basis:
+	var across := _map.on_ground(point + Vector2.RIGHT * 0.5) - _map.on_ground(point - Vector2.RIGHT * 0.5)
+	var along := _map.on_ground(point + Vector2.DOWN * 0.5) - _map.on_ground(point - Vector2.DOWN * 0.5)
+	return Basis(Quaternion(Vector3.UP, along.cross(across).normalized()))
+
+
+func _size_of(node: Dictionary) -> float:
+	return lerpf(LEAST_SIZE, FULL_SIZE, (node["left"] - 1.0) / maxf(RawMaterial.find(node["kind"]).most - 1.0, 1.0))
+
+
+func _on_garden_changed(patch: Dictionary) -> void:
+	for id: int in patch.get("nodes", {}):
+		if not _shown.has(id):
+			continue
+		var body := _shown[id]
+		var part := body.get_child(0) as MeshInstance3D
+		if patch["nodes"][id] == null:
+			_shown.erase(id)
+			# Nothing left to bump into while the last of it sinks away.
+			for shape in body.find_children("*", "CollisionShape3D", false, false):
+				shape.queue_free()
+			var sinking := body.create_tween()
+			if not Settings.less_motion:
+				sinking.tween_property(part, "scale", Vector3.ONE * 0.05, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			sinking.tween_callback(body.queue_free)
+		else:
+			var size := Vector3.ONE * _size_of(patch["nodes"][id])
+			part.scale = size
+			if not Settings.less_motion:
+				part.scale = size * Vector3(1.07, 0.88, 1.07)
+				part.create_tween().tween_property(part, "scale", size, WOBBLE_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if patch.has("gathered") and _map == Place.here.map():
+		var kind: String = patch["gathered"]["kind"]
+		var at := _map.on_ground(patch["gathered"]["at"]) + Vector3.UP * 0.35
+		Sounds.play_at(SOUNDS[kind], at)
+		GardenView.burst(self, at, GardenView.CRUMB, CHIPS[kind], 11, 0.045, 2.0)

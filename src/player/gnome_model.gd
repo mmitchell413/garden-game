@@ -175,7 +175,7 @@ func hold_tool(tool: int) -> void:
 	_tool = tool
 	# Only wrap the supporting hand around a shaft on two-handed tools.
 	_gloves[1].mesh = GardenKit.mesh(GardenKit.GRIP)
-	_gloves[0].mesh = GardenKit.mesh(GardenKit.GRIP if tool in [Garden.Tool.HOE, Garden.Tool.SHOVEL] else HAND)
+	_gloves[0].mesh = GardenKit.mesh(GardenKit.GRIP if tool in ToolModel.LONG else HAND)
 	_swing_left = 0.0
 	if _held:
 		_held.queue_free()
@@ -208,7 +208,7 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 	# Shift weight from the hips as the watering can tips. Keep both feet
 	# planted and move the arms, cloth and tool in the same frame.
 	var pour := swing if _tool == Garden.Tool.CAN else 0.0
-	var dig := swing if _tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE] else 0.0
+	var dig := swing if _tool in ToolModel.LONG else 0.0
 	var crouch := 0.043 * dig + 0.024 * pour
 	var hip := Vector3.UP * 0.31
 	_torso.rotation = Vector3(-0.173 * pour - 0.164 * dig, -0.068 * dig, sin(_stride) * 0.05 * _swing + 0.064 * pour)
@@ -234,7 +234,7 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 		hand.position = Vector3(0, -0.312, 0)
 		hand.basis = Basis(Vector3.RIGHT, PI) * Basis.from_scale(Vector3(-1.18 if _held else 1.18, 1.18, 1.18))
 	elif hand.mesh == GardenKit.mesh(GardenKit.WAVE):
-		var support := _tool in [Garden.Tool.HOE, Garden.Tool.SHOVEL]
+		var support := _tool in ToolModel.LONG
 		hand.mesh = GardenKit.mesh(GardenKit.GRIP if support else HAND)
 		if not _held:
 			hand.position = Vector3(-0.010, -0.321, -0.004)
@@ -250,12 +250,16 @@ func _pose_tool(step: float, swing: float, raised := 0.0) -> void:
 	var yaw := 0.12
 	var spread := 0.42
 	match _tool:
-		Garden.Tool.SHOVEL, Garden.Tool.HOE:
+		Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.PICK:
 			_pose_long_tool(step, swing, raised)
 			return
 		Garden.Tool.TROWEL:
 			reach += 0.4 * swing
 			pitch -= 0.79 * swing
+		Garden.Tool.HATCHET:
+			# Up beside the hat, then down.
+			reach += 0.5 * swing
+			pitch = 0.5 - 1.25 * swing
 		Garden.Tool.SHEARS:
 			reach += 0.72 * swing
 			pitch = 0.04 - 0.18 * swing

@@ -81,9 +81,13 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 			var moisture := garden.soil_under(id, "moisture")
 			_set_row(need, moisture, GardenWords.moisture_word(moisture))
 		else:
-			_set_row(need, scores[need], GardenWords.score_word(scores[need]))
+			_set_row(need, scores[need], GardenWords.room_word(garden, id) if need == "room" else GardenWords.score_word(scores[need]))
 		_rows[need].visible = _divider.visible
-	_tip.text = Controls.fill(GardenWords.plant_tip(garden, id, today, snow))
+	var tip := GardenWords.plant_tip(garden, id, today, snow)
+	if _divider.visible and _mark.text == "" and tip != GardenWords.room_tip(garden, id):
+		_mark.text = GardenWords.crowd_text(garden, id)
+		_mark.visible = _mark.text != ""
+	_tip.text = Controls.fill(tip)
 
 
 func show_soil(garden: Garden, spot: Vector2, day: int, guided := false) -> void:

@@ -14,8 +14,6 @@ const FORECAST_NIGHTS := 4 * GardenCalendar.DAYS_PER_YEAR
 ## A usual end this late means that winter does not stop it.
 const NEVER := 1 << 20
 const GOOD_NOW := "Good to plant now."
-## Below this a plant is noticeably held back by its neighbors.
-const CRAMPED := 0.8
 
 
 ## Answers of _nights_until, by what was asked.
@@ -73,7 +71,7 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 			else "Too cool for it outdoors. A heated glasshouse would suit it."
 	if garden.light_for(id, today) > Species.HARSH_LIGHT and species.sun == "shade":
 		return "The sun is strong for it here. Shade cloth would help."
-	if scores["room"] < CRAMPED:
+	if garden.is_crowded(id):
 		return room_tip(garden, id)
 	if scores["nutrients"] < 0.6:
 		return TIRED_SOIL
@@ -98,7 +96,9 @@ static func room_tip(garden: Garden, id: int) -> String:
 		return "Its roots have filled this small bed. A bigger one would suit it."
 	var other := garden.species_of(neighbor)
 	var who := "another %s" % other.title if other == species else "the %s" % other.title
-	return "Crowded by %s, so growing slowly. It likes %s to itself." % [who, species.spacing_text()]
+	if garden.room_of(id) >= Garden.CRAMPED:
+		return "Close to %s. It will be crowded when they grow, unless one moves." % who
+	return "Crowded by %s, so growing slowly. Dig one up to give the other room." % who
 
 
 ## Plants from hot countries suffer on nights well above freezing.
@@ -149,6 +149,22 @@ static func mark_text(garden: Garden, id: int) -> String:
 	if plant["bent"] > 0 and garden.lacks_support(id):
 		return "Bent by the wind."
 	return "Bruised by hail, and mending." if plant["bruised"] > 0 else ""
+
+
+## How much room a plant has, now and once everything has grown.
+static func room_word(garden: Garden, id: int) -> String:
+	var room := garden.room_of(id)
+	if room >= Garden.CRAMPED:
+		return "Tight soon" if garden.is_crowded(id) else "Plenty"
+	return "Tight" if room >= 0.6 else "Crowded"
+
+
+## Who is too close to a plant, for when its tip is about something else, or "".
+static func crowd_text(garden: Garden, id: int) -> String:
+	if not garden.is_crowded(id):
+		return ""
+	var neighbor := garden.closest_neighbor(garden.plants[id]["spot"], garden.species_of(id), id)
+	return "Close to %s." % ("another %s" if garden.species_of(neighbor) == garden.species_of(id) else "the %s") % garden.species_of(neighbor).title if neighbor else "Short of room in this bed."
 
 
 ## The sky now and what is on its way, for the slip under the clock.
@@ -598,7 +614,9 @@ static func next_step(garden: Garden, today: DayWeather) -> String:
 				else "The market has opened, along the path beyond the far gate."
 		if garden.plants.is_empty() and not market.seeds.values().any(func(left: int) -> bool: return left > 0):
 			return "Out of seeds? %s sells them at the market." % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
-		return BUILD_TIP if is_first_bed_alone and market.coins >= BUILD_TIP_COINS else ""
+		if is_first_bed_alone and market.coins >= BUILD_TIP_COINS:
+			return BUILD_TIP
+		return "Wood, stone and clay turn up around the garden every morning. Gather some, then press {inventory} to craft." if market.materials.is_empty() else ""
 	if garden.plants.is_empty():
 		if not garden.holes.is_empty():
 			return "Plant a few seeds with the trowel."

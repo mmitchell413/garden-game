@@ -8,7 +8,7 @@ signal left
 const KEYS := [
 	["{walk}", "walk"], ["{look}", "look"], ["{skip_along}", "skip along"], ["{jump}", "hop"],
 	["{use_tool}", "use tool"], ["{tools}", "change tool"], ["{right_tool}", "right tool"], ["{next_seed}", "next seeds"],
-	["{build}", "build"], ["{calendar}", "calendar"], ["{journal}", "journal and seeds"], ["{interact}", "sleep, talk or travel"],
+	["{build}", "build"], ["{calendar}", "calendar"], ["{journal}", "journal and seeds"], ["{inventory}", "inventory and crafting"], ["{interact}", "sleep, talk or travel"],
 	["{wave}", "wave"],
 ]
 const HOST_KEY := ["{pass_hour}", "let an hour pass"]
@@ -214,6 +214,9 @@ func _list_keys() -> void:
 		_keys.remove_child(old)
 		old.queue_free()
 	for entry: Array in keys:
+		if entry == HOST_KEY and Controls.name_of("pass_hour") == "?":
+			# Controllers have no button to spare for it.
+			continue
 		for i in 2:
 			var words := CozyTheme.note(Controls.fill(entry[i]))
 			words.autowrap_mode = TextServer.AUTOWRAP_OFF
