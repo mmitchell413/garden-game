@@ -187,10 +187,11 @@ void fragment() {
 		base += vec3(0.084, 0.052, 0.008) * stripe;
 		lightness = 0.052;
 	} else if (finish == FELT) {
+		base = mix(base, vec3(dot(base, vec3(0.3, 0.59, 0.11))), 0.1) * 0.95;
 		brush = vec2(local.y + 0.2 * local.x - 0.28 * local.z, local.x - 0.6 * local.z);
 		lightness = 0.105;
 		base += warm * (0.038 + 0.021 * smoothstep(0.18, 0.73, local.y));
-		base *= mix(vec3(0.88, 0.84, 0.88), vec3(0.88, 1.2, 1.14), smoothstep(0.16, 0.78, local.y));
+		base *= mix(vec3(0.88, 0.84, 0.88), vec3(0.86, 1.08, 1.1), smoothstep(0.16, 0.78, local.y));
 		// Worn band and a thin, lighter turn of the rolled hem.
 		base += warm * (0.042 * smoothstep(0.36, 0.83, n.y) + 0.025 * edge);
 	} else if (finish == SKIN) {
@@ -248,7 +249,7 @@ void fragment() {
 		lightness = 0.125;
 	} else if (finish == WOOL) {
 		brush = vec2(p.x + 0.009 * sin(p.y * 36.0), p.y * 0.66);
-		base *= 0.92 + 0.13 * smoothstep(-0.65, 0.6, n.y);
+		base *= 0.85 + 0.13 * smoothstep(-0.65, 0.6, n.y);
 		base += warm * (0.014 * edge + 0.014 * smoothstep(0.15, 0.83, n.y));
 		// Broken diagonal stitches follow the curled lower edge of the coat.
 		if (flutter > 0.5 && flutter < 1.5) {
@@ -281,7 +282,7 @@ void fragment() {
 		}
 		base *= 0.995 + 0.078 * mineral;
 		base += vec3(0.03, 0.024, 0.017) * smoothstep(0.28, 0.59, mineral);
-		base *= mix(vec3(0.83, 0.79, 0.81), vec3(1.03, 1.01, 0.97), smoothstep(-0.65, 0.48, n.y));
+		base *= mix(vec3(0.84, 0.81, 0.78), vec3(1.04, 1.02, 0.96), smoothstep(-0.65, 0.48, n.y));
 		base += warm * 0.031 * smoothstep(0.23, 0.81, n.y);
 		brush = vec2(p.y + p.x * 0.14, p.x) * 0.28;
 		// The centre of each fieldstone sits proud of the lime mortar.
@@ -293,7 +294,7 @@ void fragment() {
 			float fleck = volume_noise(local * 37.0);
 			float lichen = smoothstep(0.59, 0.75, fleck * 0.37 + deposit * 0.63);
 			float joint = smoothstep(0.36, 0.49, mineral_edge);
-			base *= mix(vec3(1.0), vec3(0.86, 0.81, 0.77), joint);
+			base *= mix(vec3(1.09, 1.08, 1.04), vec3(0.92, 0.87, 0.8), joint);
 			base = mix(base, vec3(0.26, 0.29, 0.094), lichen * lip * (0.23 + 0.52 * damp));
 			float grit = smoothstep(0.76, 0.875, fleck) * (1.0 - smoothstep(0.01, 0.04, length(fwidth(local))));
 			base *= 1.0 + 0.064 * mineral + 0.1 * rock.y - 0.135 * lip;

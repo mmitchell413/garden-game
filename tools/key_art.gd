@@ -66,7 +66,7 @@ func _ready() -> void:
 	add_child(gardener)
 	gardener.position = map.on_ground(Vector2(-6.38, -16.45))
 	gardener.rotation.y = 2.07
-	gardener.dress({"hat": 0, "coat": 0, "hat_color": "b73324", "coat_color": "647536"})
+	gardener.dress({"hat": 0, "coat": 0, "hat_color": "b73324", "coat_color": "5f6b45"})
 	gardener.hold_tool(Garden.Tool.CAN)
 	gardener.swing_tool()
 	gardener.animate(GnomeModel.SWING_SECONDS * 0.29, 0.0, -0.18)

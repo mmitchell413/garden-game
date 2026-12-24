@@ -4,7 +4,7 @@ from cottage import Relief
 from market import save, oval, CREAM, HONEY, RED, SAGE
 from boundaries import flower
 from garden_kit import O, Y, Z
-from structures import collar
+from structures import collar, cloth_lid
 from wildlife import plume
 
 TEAL, GOLD = '397b75', 'f4b137'
@@ -46,16 +46,15 @@ oval(m,(.281,.313,-.12),(.031,.027,.024),HONEY)
 save(m,'picnic_soup')
 
 m = Relief()
-m.profile(O,[(0,.089,.66),(.018,.123,.89),(.18,.124,1),(.206,.104,.93),(.24,.106,1)],'9d2942',16)
-collar(m,(0,.116,0),.126,.092,CREAM,n=16)
+m.profile(O,[(0,.089,.66),(.008,.108,.76),(.022,.122,.92),(.1,.126,1.1),(.176,.124,1),(.198,.112,1.25),(.214,.1,1.1),(.24,.1,1)],'9d2942',32)
+collar(m,(0,.116,0),.128,.092,CREAM,n=32)
 for s in [-1,1]:
     oval(m,(0,.111,.126*s),(.031,.035,.009),RED)
     oval(m,(0,.143,.126*s),(.023,.009,.01),SAGE)
-m.profile(O,[(.193,.152,.81),(.247,.126,1),(.274,.122,1.13)],TEAL,16)
-collar(m,(0,.226,0),.143,.014,GOLD,n=16)
+cloth_lid(m,.236,.112,TEAL,GOLD)
 for i in range(8):
     a = tau*i/8
-    oval(m,(.071*sin(a),.274,.071*cos(a)),(.015,.004,.015),CREAM,6)
+    oval(m,(.066*sin(a),.276,.066*cos(a)),(.015,.004,.015),CREAM,6)
 save(m,'picnic_jam')
 
 m = Relief()

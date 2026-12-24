@@ -55,5 +55,5 @@ vec3 stone_tone(vec3 c) {
 	float value = dot(c, vec3(0.3, 0.59, 0.11));
 	float grey = 1.0 - smoothstep(0.34, 0.6, (max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) / max(c.r, 0.0001));
 	float mossy = smoothstep(0.0, 0.06, c.g - c.r);
-	return mix(c, value * vec3(1.18, 1.07, 0.92), 0.68 * grey * (1.0 - mossy));
+	return mix(c, value * vec3(1.21, 1.08, 0.83), 0.68 * grey * (1.0 - mossy));
 }

@@ -106,8 +106,11 @@ def save(name, points, faces, color_at, opened):
     model.save(name)
 
 
-def rock(name, radius, height, seed, triangles):
-    """A river stone: one worn mass, with a few shoulders and planes."""
+RIVER = ("a59a8b", "c7baa4", "9d97a0")
+
+
+def rock(name, radius, height, seed, triangles, tones=RIVER, square=1.0, moss_share=.62):
+    """A river stone: one worn mass, with a few shoulders and planes. Low "square" makes a block."""
     rng = Random(seed)
     balls = [(O, .84, (1, .92, 1))]
     for i in range(6):
@@ -126,21 +129,22 @@ def rock(name, radius, height, seed, triangles):
     for lane, size in ((0, radius), (1, height), (2, radius)):
         widest = max(abs(p[lane]) for p in points)
         for p in points:
-            p[lane] *= size / widest
+            q = p[lane] / widest
+            p[lane] = size * (abs(q) ** square) * (1 if q > 0 else -1)
     opened = creases(points, faces, ways, .5)
 
     def color(p, light, i):
         q = Vector((p.x, p.y, p.z)) / radius
         broad = .5 + .5 * noise.noise(q * 1.9 + Vector((seed, 0, 0)))
         fine = noise.noise(q * 9)
-        tone = mix(paint("a59a8b"), paint("c7baa4"), broad)
-        tone = mix(tone, paint("9d97a0"), .3 * smooth(.1, -.7, q.y))
+        tone = mix(paint(tones[0]), paint(tones[1]), broad)
+        tone = mix(tone, paint(tones[2]), .3 * smooth(.1, -.7, q.y))
         # Moss settles on a shoulder that faces the sky, never all of it.
         n = ways[i]
         moss = smooth(.55, .8, noise.noise(q * 1.5 + Vector((0, 4, seed))) + .5 * n.y + .15 * fine)
-        tone = mix(tone, paint("8f9a45", 1 + .2 * fine), .62 * moss)
+        tone = mix(tone, paint("8f9a45", 1 + .2 * fine), moss_share * moss)
         return mul(tone, (.7 + .3 * light) * (.9 + .14 * smooth(-.8, .7, p.y / height) + .07 * fine))
-    save("scenery/" + name, points, faces, color, opened)
+    save(name, points, faces, color, opened)
 
 
 def earth(name, seed, lumps, triangles, voxel):
@@ -290,8 +294,11 @@ def lily_pad():
     model.save("scenery/pad")
 
 
-rock("bank", .5, .43, 3, 420)
-rock("boulder", 1, .9, 8, 900)
+rock("scenery/bank", .5, .43, 3, 420)
+rock("scenery/boulder", 1, .9, 8, 900)
+# Coursed blocks of the seaside wall and the crags of the alpine ledge. The scene tints both.
+rock("landmarks/limestone", .53, .5, 5, 360, ("e9e2d6", "fbf6ea", "d6cfd0"), .62, .12)
+rock("landmarks/granite", .56, .5, 11, 420, ("dcdade", "f6f3ee", "c4c2cd"), .86, .3)
 earth("clod", 1, 22, 460, .075)
 earth("chunk", 2, 11, 200, .09)
 earth("crumb", 3, 4, 64, .12)

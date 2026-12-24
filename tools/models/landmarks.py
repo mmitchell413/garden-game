@@ -219,23 +219,6 @@ def boat():
     save(m,"pile")
 
 
-def stones():
-    for kind in ("limestone","granite"):
-        m = Relief()
-        wall = kind == "limestone"
-        def worn(p, a, i, tint):
-            x,y,z = p
-            def shoulder(t):
-                return copysign(abs(t)**(.48 if wall else .78),t)
-            r = (.503 if wall else .54)*(1+.037*sin(a*3+y)+.043*sin(6*a+1.3*y))
-            dx,dz = shoulder(cos(a))*r,-shoulder(sin(a))*r
-            return (dx*widths[i]+y*.041, y+.029*sin(3*a+.43),dz*widths[i]),mul(tint,1+.046*sin(a*7+y))
-        widths = (.61,.92,1,.97,.83,.57) if wall else (.65,.99,1,.91,.75,.42)
-        m.profile(O,[(h,.5,s) for h,s in zip((-.51,-.44,-.23,.21,.434,.49),
-                  (.54,.66,.83,.94,1.03,1.12))],"f8f4f1",16,deform=worn)
-        save(m,kind)
-
-
 def seed_packet():
     # Cream folded packet, a scalloped border and a little painted poppy.
     m = Relief()
@@ -257,5 +240,4 @@ if __name__ == "__main__":
     hollow()
     bench()
     boat()
-    stones()
     seed_packet()

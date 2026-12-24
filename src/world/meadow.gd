@@ -131,7 +131,7 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: Ra
 		var height := lerpf(tall, lerpf(0.112, 0.235, growth) * (1.0 + 0.35 * drift_height), lawn)
 		# Grass thins out and shortens beside paths, water and the cottage.
 		var path := _map.path_distance(point)
-		height *= clampf((path - 0.8) * 0.55, 0.3, 1.0)
+		height *= clampf((path - 0.8) * 0.8, 0.4, 1.0)
 		# Taller banks form in pockets along the path, separated by mown gaps.
 		var verge := (1.0 - smoothstep(1.48, 2.47, path)) * (1.0 - lawn)
 		var bank := smoothstep(-0.25, 0.71, sin(point.x * 1.51) + cos(point.y * 1.39))
@@ -155,7 +155,9 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: Ra
 		# Short shoots grow beside the oldest tufts. Derive them from existing
 		# samples to keep flowers and clover stable as the density changes.
 		var companion := is_lawn and phase < 0.58 + 0.29 * drift_height
-		if path > 1.26 and (companion or phase < 0.78 * verge * bank):
+		# Extra shoots close the bare strip where the meadow meets the path.
+		var filler := not is_lawn and path < 3.8 and phase < 0.62
+		if path > 1.16 and (companion or filler or phase < 0.78 * verge * bank):
 			var shoot := point + Vector2.from_angle(angle) * (0.095 + 0.18 * phase)
 			var size := Vector3(spread * 0.72, height * (0.55 + 0.34 * phase), spread * 0.72)
 			var drift := Basis(Vector3.UP, angle + 2.31).scaled(size)

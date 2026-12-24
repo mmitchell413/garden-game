@@ -17,6 +17,25 @@ def save(m, name):
     m.save("structures/"+name,normal_overrides=m.normals)
 
 
+def cloth_lid(m, height, radius, color, band, n=60):
+    """A square of cloth gathered over a jar, with pleats that open towards its hem."""
+    def gather(p, a, i, tint):
+        x, y, z = p
+        loose = (1, .62, .2, .1, .04, 0)[i]
+        fold = sin(15*a+.8*sin(3*a))
+        k = 1+.075*loose*fold+.03*loose*sin(4*a+.5)
+        return (x*k, y-.016*loose*cos(4*a), z*k), mul(tint, 1+.16*loose*fold)
+    m.profile((0, height, 0), [(-.047, radius*1.29, .84), (-.022, radius*1.16, .95), (0, radius*.97, .8),
+                               (.018, radius*1.02, 1.05), (.036, radius*.9, 1.14), (.041, radius*.45, 1.1)],
+              color, n, deform=gather)
+    collar(m, (0, height, 0), radius*1.05, .013, band, n=32)
+    for s in (-1, 1):
+        m.cord([(0, height, radius*1.04), (s*.03, height+.017, radius*1.13), (s*.05, height, radius*1.12),
+                (s*.026, height-.012, radius*1.1), (0, height, radius*1.06)], .0055, band, 6, Z, True)
+        m.cord([(0, height, radius*1.08), (s*.017, height-.026, radius*1.2), (s*.026, height-.055, radius*1.24)],
+               .005, band, 6, Z, True)
+
+
 def collar(m, center, r, h, color, axis=Y, n=10):
     m.profile(center,[(-.5*h,r*.87,.64),(-.32*h,r,1),(.3*h,r,1.12),(.5*h,r*.91,.91)],
               color,n,axis=axis,ref=Y if axis==X else X)

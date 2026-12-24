@@ -6,7 +6,7 @@ from garden_kit import Model, OUT, X, Y, Z, O, add, mul, cross, unit, paint
 
 rng = Random(31)
 rand = rng.uniform
-stone = ("c9a780", "d5bc98", "bd9978", "b69a84", "d2b489", "bfa88d")
+stone = ("d8c3a0", "e2d0b0", "cbb291", "c3ae92", "dcc7a0", "cfbd9c")
 oak = "925334"
 sage = "81906b"
 

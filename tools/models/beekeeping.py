@@ -1,7 +1,7 @@
 """Build the painted beehive, honeycomb frames and seasonal preserve jars."""
 from math import cos, sin, tau
 from cottage import Relief
-from structures import save, oval, O, X, Y, Z, TEAL, OAK, BRASS, CREAM, ROPE, collar
+from structures import save, oval, O, X, Y, Z, TEAL, OAK, BRASS, CREAM, ROPE, collar, cloth_lid
 from boundaries import flower, sprig
 from market import DARK, HONEY
 
@@ -73,12 +73,13 @@ save(m,'comb')
 for name,color,cloth in [('clover','f1ad25','61964e'),('sunflower','ff9b15','e1663e'),
                         ('heather','c75d2e','9b6298'),('spice','a54225','608db1')]:
     m=Relief()
-    m.profile(O,[(0,.098,.64),(.025,.119,.87),(.175,.119,1),(.22,.09,1.12),(.248,.086,.97)],color,16)
-    collar(m,(0,.018,0),.116,.016,'f7ce7b',n=16)
-    m.profile(O,[(.201,.132,.75),(.235,.109,1),(.265,.11,1.14),(.277,.086,1.12)],cloth,14)
-    collar(m,(0,.24,0),.115,.014,ROPE,n=16)
+    # Light gathers low in the honey, under a pale rim of empty glass.
+    m.profile(O,[(0,.088,.6),(.008,.104,.72),(.024,.117,.9),(.06,.121,1.12),(.12,.121,1.04),
+                 (.168,.119,.94),(.176,.118,1.3),(.195,.109,1.36),(.214,.094,1.22),(.236,.088,1)],color,32)
+    collar(m,(0,.013,0),.106,.01,'f7ce7b',n=32)
+    cloth_lid(m,.24,.1,cloth,ROPE)
     for face in [1,-1]:
-        collar(m,(0,.114,.117),.073,.014,CREAM,Z,12)
+        collar(m,(0,.114,.117),.073,.014,CREAM,Z,24)
         flower(m,0,.114,.127,.055,cloth)
         m.plane(O,(-1,0,0),Y)
     save(m,'honey_'+name)
