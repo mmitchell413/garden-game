@@ -496,10 +496,10 @@ func _show_finds(move_focus: bool) -> void:
 
 
 static func _find_time(id: String) -> String:
-	if id in Market.GROUNDS.DEEP:
-		return "Rock pools, extra low tide"
 	var find: Dictionary = Market.LOCAL.FINDS[id]
-	return "Rock pools, low tide" if find["where"] == "pool" else GardenCalendar.span(find["seasons"])
+	if not find.has("when"):
+		return GardenCalendar.span(find["seasons"])
+	return find["when"] + ("" if find["seasons"].is_empty() else ", " + GardenCalendar.span(find["seasons"]).to_lower())
 
 
 func _show_find(id: String) -> void:
@@ -508,7 +508,7 @@ func _show_find(id: String) -> void:
 	var times: int = Session.garden.market.finds.get(id, 0)
 	_name.text = find["name"] if times else "Not found yet"
 	_kind.text = "%s   ·   %s" % [place.title, _find_time(id)]
-	_facts.text = find["fact"] + ("\n\n" + Market.LOCAL.MORE[id] if times > 1 else "") if times else ("%s.\n\nLook into the rock pools of the Seaside Terrace while the tide is out." if find["where"] == "pool" else "%s.\n\nEvery garden beyond Cottage Hollow has one thing to find each morning. Once you have been there, the Mole Road shares its news.") % find["clue"]
+	_facts.text = find["fact"] + ("\n\n" + Market.LOCAL.MORE[id] if times > 1 else "") if times else "%s.\n\n%s" % [find["clue"], find.get("how", "Every garden beyond Cottage Hollow has one thing to find each morning. Once you have been there, the Mole Road shares its news.")]
 	_record.text = "Still to discover" if not times else ("Found once" if times == 1 else "Found %d times" % times)
 	_model.mesh = null
 	_model.rotation.y = 0.0
@@ -523,7 +523,7 @@ func _show_find(id: String) -> void:
 		lens.pixel_size = 0.011
 		_visitor_model.add_child(lens)
 	# Pool animals are small beside their pool, so look at them from nearer by.
-	var is_near: bool = times > 0 and id in Market.GROUNDS.LIFE + Market.GROUNDS.DEEP
+	var is_near: bool = times > 0 and find.get("where") == "pool"
 	if is_near:
 		_visitor_model.position.y = -0.12
 	_camera.position = Vector3(0, 0.8, 1.2) if is_near else Vector3(0, 0.85, 1.95)

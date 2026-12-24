@@ -302,7 +302,7 @@ func _check_scenery(world: World, map: MapData) -> void:
 	_equal(pads.size(), 6, "all six lily pads cast contact shadows")
 	var bank: Texture2D = pond.get_shader_parameter("bank_profile")
 	_equal(bank.get_height(), 1, "pond reflections use a single strip of bank heights")
-	_equal(world._sky.water_surfaces.size(), 1 + int(map.land.has("sea")) + int(map.has_brook), "only local waters follow the sky")
+	_equal(world._sky.water_surfaces.size(), 1 + int(map.land.has("sea")) + int(map.has_brook) + map.streams.size(), "only local waters follow the sky")
 	if map.has_brook:
 		var crossing := MapData.CROSSING * map.cottage.sign()
 		_check(map.on_ground(crossing).y < -0.115, "water below the bridge in " + map.approach_kind)
@@ -336,7 +336,7 @@ func _check_scenery(world: World, map: MapData) -> void:
 			_check(landmarks.has(GardenKit.mesh(Backdrop.PRAIRIE)), "fields beyond the prairie")
 			_equal(landmarks.count(GardenKit.mesh(Backdrop.HAY)), 5, "all five bales share the rolled straw mesh")
 			_check(landmarks.has(GardenKit.mesh(Backdrop.PUMP)), "prairie pump tower")
-			var rotor := world._backdrop._vanes as MeshInstance3D
+			var rotor := world._backdrop._vanes[0] as MeshInstance3D
 			_equal(rotor.mesh, GardenKit.mesh(Backdrop.ROTOR), "pump holds the painted rotor")
 			var hub := rotor.global_position
 			var facing := rotor.basis
@@ -636,12 +636,16 @@ func _check_walls(map: MapData) -> void:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = SphereShape3D.new()
 	query.shape.radius = 0.27
+	var free: Dictionary = {}
+	for ground: Dictionary in map.land["grounds"].values():
+		if ground["cost"] == 0:
+			free = ground
 	var line := PackedVector2Array()
 	for i in 1100:
-		line.append(Vector2.from_angle(deg_to_rad(lerpf(28.0, 302.0, i / 1100.0))) * MapData.EDGE_RADIUS)
-	for angle: float in [28.0, 82.0, 202.0, 302.0]:
+		line.append(Vector2.from_angle(deg_to_rad(lerpf(free["to"], free["from"] + 360.0, i / 1100.0))) * MapData.EDGE_RADIUS)
+	for side: Array in map.land["sides"]:
 		for i in 130:
-			line.append(Vector2.from_angle(deg_to_rad(angle)) * (MapData.EDGE_RADIUS + i * 0.2))
+			line.append(Vector2.from_angle(deg_to_rad(side[0])) * (MapData.EDGE_RADIUS + i * 0.2))
 	var space := get_viewport().world_3d.direct_space_state
 	var gaps := PackedVector2Array()
 	for at in line:
@@ -664,7 +668,7 @@ func _walk_through_gates(gnome: Gnome, place: Place) -> void:
 		if place.land["grounds"][ground]["cost"] == 0:
 			continue
 		var gate := Market.GROUNDS.gate(place, ground)
-		var walk := map.paths[map.paths.size() - 4 + ["beach", "pools", "olives", "lavender"].find(ground)]
+		var walk: PackedVector2Array = map.walks[ground]
 		for is_open: bool in [false, true]:
 			if is_open:
 				market.grounds[Market.GROUNDS.key(place, ground)] = true
@@ -678,23 +682,28 @@ func _walk_through_gates(gnome: Gnome, place: Place) -> void:
 			if point.length() > MapData.EDGE_RADIUS:
 				await _walk_to(gnome, point)
 		_check(_feet(gnome).distance_to(walk[-1]) < 0.6, "%s: the walk to %s can be followed" % [place.id, ground])
-	for id: String in Market.GROUNDS.JOBS:
-		var walk := map.paths[map.paths.size() - (2 if id == "olives" else 1)]
-		gnome.stand_at(map.on_ground(walk[-2]) + Vector3.UP * 0.3)
-		await _walk_to(gnome, Market.GROUNDS.JOBS[id], 200)
-		_check(_feet(gnome).distance_to(Market.GROUNDS.JOBS[id]) < Market.GROUNDS.REACH, "%s: the work on the %s can be reached" % [place.id, id])
-	for pool: Vector2 in Market.GROUNDS.POOLS:
-		gnome.stand_at(map.on_ground(map.paths[map.paths.size() - 3][-1]) + Vector3.UP * 0.3)
-		await _walk_to(gnome, pool, 300)
-		_check(_feet(gnome).distance_to(pool) < Market.GROUNDS.REACH, "%s: the pool at %s can be reached, %.1f left" % [place.id, pool, _feet(gnome).distance_to(pool)])
-	for angle: float in [28.0, 202.0, 302.0]:
-		var out := Vector2.from_angle(deg_to_rad(angle))
+	# From the nearest place on a path to everything there is to do.
+	var spots: Dictionary = Market.GROUNDS.WORK[place.id].SPOTS
+	for what: String in spots:
+		var spot: Vector2 = spots[what][1]
+		var starts: Array[Vector2] = []
+		for path in map.paths:
+			for i in path.size() - 1:
+				starts.append(Geometry2D.get_closest_point_to_segment(spot, path[i], path[i + 1]))
+		starts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(spot) < b.distance_to(spot))
+		gnome.stand_at(map.on_ground(starts[0]) + Vector3.UP * 0.3)
+		await _walk_to(gnome, spot, 300)
+		_check(_feet(gnome).distance_to(spot) < spots[what][2], "%s: %s can be reached, %.1f left" % [place.id, what, _feet(gnome).distance_to(spot)])
+	for side: Array in place.land["sides"]:
+		if not side[3]:
+			continue
+		var out := Vector2.from_angle(deg_to_rad(side[0]))
 		var middle := out * 56.0
-		for side: float in [-1.0, 1.0]:
-			var over := out.orthogonal() * 3.0 * side
+		for way: float in [-1.0, 1.0]:
+			var over := out.orthogonal() * 3.0 * way
 			gnome.stand_at(map.on_ground(middle + over) + Vector3.UP * 0.3)
 			await _walk_to(gnome, middle - over, 200)
-			_check(_feet(gnome).distance_to(middle - over) < 0.6, "%s: the side gate at %d leads both ways" % [place.id, angle])
+			_check(_feet(gnome).distance_to(middle - over) < 0.6, "%s: the side gate at %d leads both ways" % [place.id, side[0]])
 	market.grounds.clear()
 
 

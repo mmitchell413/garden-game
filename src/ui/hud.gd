@@ -440,7 +440,7 @@ func _celebrate(patch: Dictionary) -> void:
 			_notes.text = _morning_report
 		if not patch.has("wind_song"):
 			Sounds.play("songbird" if patch.find == "lift" else "cue_discover", -5.0)
-		_show_toast(patch.discovery, patch.has("local_find") or patch.find in ["pool", "job", "ground"])
+		_show_toast(patch.discovery, patch.has("local_find") or patch.find in ["look", "job", "ground"])
 		if _stall.visible and _stall.neighbor.id == "bramble" and patch.find in ["pot", "share"]:
 			_stall.say(patch.discovery)
 	if patch.has("story"):
@@ -729,9 +729,9 @@ func _local_target() -> String:
 	return Market.LOCAL.token(id, market.nights) if is_close and _belt._is_facing(spot) else _ground_target()
 
 
-## A gate, a rock pool or a small job beyond the old wall.
+## A gate, or something to look at or to do in the grounds beyond the old edge.
 func _ground_target() -> String:
-	var choice: Array = Market.GROUNDS.nearby(Place.here, Session.clock.hour, Session.garden.market, Vector2(_belt.global_position.x, _belt.global_position.z))
+	var choice: Array = Market.GROUNDS.nearby(Place.here, Session.clock.day, Session.clock.hour, Session.garden.market, Vector2(_belt.global_position.x, _belt.global_position.z))
 	return choice[0] if not choice.is_empty() and _belt._is_facing(choice[1]) else ""
 
 
@@ -744,9 +744,9 @@ func _land_prompt(action: String) -> String:
 	if not Session.may_trade(Session.own_id()):
 		return "The host can open the way to %s." % ground["name"]
 	if market.coins < ground["cost"]:
-		return "The gate to %s   ·   %s coins\nYou have %s. It will wait for you." % [ground["name"], Market.GROUNDS._thousands(ground["cost"]), Market.GROUNDS._thousands(market.coins)]
+		return "The gate to %s   ·   %s coins\nYou have %s. It will wait for you." % [ground["name"], Market.GROUNDS.thousands(ground["cost"]), Market.GROUNDS.thousands(market.coins)]
 	if _is_asking(action):
-		return "Open %s for good?\n{interact}   Yes, spend %s coins" % [ground["name"], Market.GROUNDS._thousands(ground["cost"])]
+		return "Open %s for good?\n{interact}   Yes, spend %s coins" % [ground["name"], Market.GROUNDS.thousands(ground["cost"])]
 	return "{interact}   " + words
 
 
@@ -1011,9 +1011,9 @@ func _prompt_text() -> String:
 	var first_action := _first_target()
 	if first_action.begins_with("land/"):
 		return _land_prompt(first_action)
-	var tide_words: String = Market.GROUNDS.hint(Place.here, Session.garden.market.nights, Session.clock.hour, Session.garden.market, Vector2(_belt.global_position.x, _belt.global_position.z))
-	if tide_words != "":
-		return tide_words
+	var wait_words: String = Market.GROUNDS.hint(Place.here, Session.clock.day, Session.clock.hour, Session.garden.market, Vector2(_belt.global_position.x, _belt.global_position.z))
+	if wait_words != "":
+		return wait_words
 	if first_action.begins_with("local/"):
 		return "{interact}   " + Market.LOCAL.FINDS[first_action.get_slice("/", 1)]["verb"]
 	if first_action.begins_with("project/"):
@@ -1120,9 +1120,9 @@ func _show_notes(notes: Array[String]) -> void:
 	_notes.text = _morning_report
 	if Session.outing_clue() != "" and not Session.is_outing_done():
 		_notes.text = Session.outing_clue() + "\n" + _morning_report
-	var tides: String = Market.GROUNDS.news(Place.here, Session.garden.market, Session.clock.day, Session.weather)
-	if tides != "":
-		_notes.text = tides + "\n" + _notes.text
+	var grounds_news: String = Market.GROUNDS.news(Place.here, Session.garden.market, Session.clock.day, Session.weather)
+	if grounds_news != "":
+		_notes.text = grounds_news + "\n" + _notes.text
 	if Place.here.id == Place.HOME and Session.garden.project.current != "":
 		_notes.text = Session.garden.project.clue(Session.clock.day) + "\n" + _notes.text
 	if Place.here.id == Place.HOME and Session.clock.day in [2, 3, 4, 6, 7] and Session.garden.first_days.enabled:

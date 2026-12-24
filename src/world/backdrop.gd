@@ -25,7 +25,7 @@ var _summit := ShaderMaterial.new()
 var _map: MapData
 var _rng := RandomNumberGenerator.new()
 ## Turns with the wind.
-var _vanes: Node3D
+var _vanes: Array[Node3D] = []
 
 
 func build(map: MapData, ground_material: Material) -> void:
@@ -43,7 +43,7 @@ func build(map: MapData, ground_material: Material) -> void:
 			_distant(HOLLOW, Vector3.ZERO)
 		"farmhouse":
 			_distant(PRAIRIE, Vector3.ZERO)
-			_add_wind_pump(map.cottage + Vector2(-9.5, 3.5))
+			add_wind_pump(map.cottage + Vector2(-9.5, 3.5))
 			_add_bales()
 		"villa":
 			_add_lighthouse(Vector3(92.0, map.sea, -34.0))
@@ -57,6 +57,10 @@ func _distant(scene: PackedScene, at: Vector3) -> void:
 	if scene in [HOLLOW, PRAIRIE, ISLAND]:
 		_hills.shader = HILL_SHADER
 		view.material_override = _hills
+		# The far hills begin where the corners of the land end.
+		if scene != ISLAND:
+			var wider := float(_map.size) / MapData.USUAL_SIZE
+			view.scale = Vector3(wider, 1.0, wider)
 		if scene != ISLAND and not _map.orchard.is_empty():
 			var grove := Props.draw_many(self, GardenKit.mesh(ORCHARD), Color.WHITE, _map.orchard, _map.orchard_tints)
 			grove.material_override = _hills
@@ -68,8 +72,8 @@ func _distant(scene: PackedScene, at: Vector3) -> void:
 
 
 func turn_vanes(breeze: float, delta: float) -> void:
-	if _vanes:
-		_vanes.rotate_z(delta * (0.4 + breeze * 3.0))
+	for vanes in _vanes:
+		vanes.rotate_z(delta * (0.4 + breeze * 3.0))
 
 
 func _add_sea() -> void:
@@ -149,14 +153,14 @@ func _add_peak(at: Vector3, height: float, radius: float) -> void:
 	add_child(peak)
 
 
-func _add_wind_pump(spot: Vector2) -> void:
+func add_wind_pump(spot: Vector2) -> void:
 	var tower := StaticBody3D.new()
 	tower.position = _map.on_ground(spot)
 	tower.rotation.y = 0.5
 	add_child(tower)
 	GardenKit.part(tower, PUMP, GardenKit.Finish.TIN, Color.WHITE)
 	Props.add_box(tower, Vector3(2.8, 6.0, 2.8), Vector3(0.0, 3.0, 0.0))
-	_vanes = GardenKit.part(tower, ROTOR, GardenKit.Finish.TIN, Color.WHITE, Vector3(0.0, 9.7, 0.6))
+	_vanes.append(GardenKit.part(tower, ROTOR, GardenKit.Finish.TIN, Color.WHITE, Vector3(0.0, 9.7, 0.6)))
 
 
 func _add_bales() -> void:

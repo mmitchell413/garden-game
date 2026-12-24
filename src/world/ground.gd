@@ -12,6 +12,8 @@ const WALL_CENTER := -4.0
 
 var ground_material: ShaderMaterial
 var pond_material: ShaderMaterial
+## Streams and lakes in the grounds beyond the old edge.
+var stream_materials: Array[ShaderMaterial] = []
 var brook_material: ShaderMaterial
 
 
@@ -33,12 +35,13 @@ func build(map: MapData, field: Texture2D) -> void:
 	RenderingServer.global_shader_parameter_set("crown_map", contacts.get_rid())
 	add_child(preload("res://src/world/orchard_floor.gd").new().build(map))
 	ground_material.set_shader_parameter("pastures", map.land["home"] in ["stone", "farmhouse"])
+	ground_material.set_shader_parameter("pasture_start", map.edge + 2.0)
 	var barrow: Array = map.land.barrow
 	var along := Vector2.RIGHT.rotated(-float(barrow[2]))
 	ground_material.set_shader_parameter("barrow", Vector4(barrow[0], barrow[1], along.x, along.y))
 	ground_material.set_shader_parameter("loose_contacts", LOOSE_CONTACTS)
 	ground_material.set_shader_parameter("sea_level", maxf(map.sea, -1000.0))
-	if map.land.has("grounds"):
+	if map.land.get("grounds", {}).has("pools"):
 		var pools: Dictionary = map.land["grounds"]["pools"]
 		var toward := Vector2.from_angle(deg_to_rad((pools["from"] + pools["to"]) / 2.0))
 		ground_material.set_shader_parameter("rock_shelf", Vector4(toward.x, toward.y, cos(deg_to_rad((pools["to"] - pools["from"]) / 2.0)), 49.0))
@@ -65,6 +68,8 @@ func build(map: MapData, field: Texture2D) -> void:
 	add_child(water)
 	if map.has_brook:
 		_add_brook(map, field)
+	for stream in map.streams:
+		_add_stream(map, stream, field)
 
 	_add_wall_ring(Vector2.ZERO, WALL_SEGMENTS * map.size / MapData.USUAL_SIZE, func(angle: float) -> float: return map.reach_towards(angle) - 1.2)
 	_add_wall_ring(map.pond, 16, func(_angle: float) -> float: return map.pond_radius - 2.2)
@@ -114,6 +119,41 @@ func _add_brook(map: MapData, field: Texture2D) -> void:
 	surface.material_override = finish
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(surface)
+
+
+## Water in the grounds beyond the old edge: a ribbon along a stream, or a disc for a lake.
+func _add_stream(map: MapData, stream: MapData.Stream, field: Texture2D) -> void:
+	var sheet := SurfaceTool.new()
+	var wide := stream.width + 1.0
+	if stream.line.size() == 1:
+		sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 48:
+			for corner: Vector2 in [Vector2.ZERO, Vector2.from_angle(TAU * i / 48.0) * wide, Vector2.from_angle(TAU * (i + 1) / 48.0) * wide]:
+				sheet.set_uv(corner * 0.35)
+				sheet.set_normal(Vector3.UP)
+				sheet.add_vertex(Vector3(stream.line[0].x + corner.x, stream.level, stream.line[0].y + corner.y))
+	else:
+		sheet.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		var curve := Curve2D.new()
+		for point in stream.line:
+			curve.add_point(point)
+		var steps := ceili(curve.get_baked_length() / 0.8)
+		for i in steps + 1:
+			var away := curve.get_baked_length() * i / steps
+			# Wide steps before and after soften the corners of the line.
+			var side := curve.sample_baked(maxf(away - 1.6, 0.0)).direction_to(curve.sample_baked(minf(away + 1.6, curve.get_baked_length()))).orthogonal()
+			for across: float in [-1.0, 1.0]:
+				var at := curve.sample_baked(away) + side * across * wide
+				sheet.set_uv(Vector2(across * wide, away))
+				sheet.set_normal(Vector3.UP)
+				sheet.add_vertex(Vector3(at.x, stream.level, at.y))
+	var water := MeshInstance3D.new()
+	water.mesh = sheet.commit()
+	var finish := _make_material(preload("res://shaders/brook.gdshader"), field, map)
+	water.material_override = finish
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+	stream_materials.append(finish)
 
 
 ## Which path to paint on each square of the lawn, as a picture with one pixel for each.

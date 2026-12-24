@@ -24,6 +24,7 @@ const TO_DOOR := 2.83
 const ROOM := Vector3(0, -25, 34)
 # Separate floors let friends visit different houses at the same time.
 const FLOORS := {"bramble": -35.0, "pip": -45.0, "burdock": -55.0, "wren": -65.0}
+const SHAPE := preload("res://src/world/land_shape.gd")
 const BED := Vector3(-2.95, 0, -1.78)
 const EXIT := Vector3(0, 0, 3.0)
 const DISPLAYS: Array[Vector3] = [
@@ -45,15 +46,46 @@ const FAR := 16.0
 const BEACH := 1.1
 ## Past the edge there is room to paddle, where the land slips under the sea.
 const PADDLING := 10.0
-## Where the beach of a bigger garden begins, and where the lowest tide leaves it.
-const BEACH_TOP := 47.0
-const LOW_LINE := 65.0
 ## How far below the middle of the tides gnomes can walk there.
 const WADING := 0.5
-const TERRACES: Array[float] = [49.0, 56.0, 63.0]
-const TERRACE_RISE := 1.25
-const HILL_RISE := 4.6
-const HILL_RADIUS := 13.0
+
+## Water in the grounds beyond the old edge: a stream that runs along a line, or a lake where the
+## line is a single point.
+class Stream:
+	var line := PackedVector2Array()
+	var width := 1.0
+	var level := 0.0
+	var depth := 0.45
+	var bank := 2.4
+	var _frame := Rect2()
+
+	func _init(from: Dictionary) -> void:
+		line = PackedVector2Array(from["line"].map(MapData.point_of))
+		width = from["width"]
+		level = from.get("level", level)
+		depth = from.get("depth", depth)
+		bank = from.get("bank", bank)
+		_frame = Rect2(line[0], Vector2.ZERO)
+		for point in line:
+			_frame = _frame.expand(point)
+
+	func distance(point: Vector2) -> float:
+		var beside := point.distance_to(point.clamp(_frame.position, _frame.end))
+		if beside > width + MapData.FAR:
+			return MapData.FAR
+		var nearest := point.distance_to(line[0])
+		for i in line.size() - 1:
+			nearest = minf(nearest, point.distance_to(Geometry2D.get_closest_point_to_segment(point, line[i], line[i + 1])))
+		return nearest - width
+
+	## Cuts the bed into the land.
+	func carve(point: Vector2, height: float) -> float:
+		var gap := distance(point)
+		if gap > bank:
+			return height
+		var bed := level - depth * (1.0 - smoothstep(-width, 0.1, gap) * 0.75)
+		return lerpf(bed, height, smoothstep(0.0, bank, gap))
+
 
 ## Everything data/gardens.json says about this land.
 var land := {}
@@ -92,6 +124,12 @@ var tunnel := Vector2.ZERO
 var tunnel_stand := Vector2.ZERO
 ## Each path is a line of points on the ground.
 var paths: Array[PackedVector2Array] = []
+## The path through each of the grounds beyond the old edge.
+var walks: Dictionary[String, PackedVector2Array] = {}
+## Streams and lakes in those grounds.
+var streams: Array[Stream] = []
+## Round places that keep their own plants, with their radius as Z.
+var clearings: Array[Vector3] = []
 ## Height of the sea, or far below the land where there is none.
 var sea := -INF
 
@@ -165,8 +203,15 @@ func _init(from_land: Dictionary) -> void:
 	size = land.get("size", USUAL_SIZE)
 	half = size / 2.0
 	edge = land.get("shore", land.get("reach", EDGE_RADIUS))
-	for walk: Array in land.get("walks", []):
-		paths.append(PackedVector2Array(walk.map(point_of)))
+	for ground: String in land.get("grounds", {}):
+		walks[ground] = PackedVector2Array(land["grounds"][ground]["walk"].map(point_of))
+		paths.append(walks[ground])
+	for trail: Array in land.get("trails", []):
+		paths.append(PackedVector2Array(trail.map(point_of)))
+	for spot: Array in land.get("clearings", []):
+		clearings.append(Vector3(spot[0], spot[1], spot[2]))
+	for stream: Dictionary in land.get("streams", []):
+		streams.append(Stream.new(stream))
 	for path in paths:
 		var frame := Rect2(path[0], Vector2.ZERO)
 		for point in path:
@@ -220,7 +265,15 @@ func stream_center(z: float) -> float:
 		_: return 6.0 + t * 1.62
 
 
+## Negative in running water and in the lakes beyond the old edge.
 func stream_distance(point: Vector2) -> float:
+	var nearest := brook_distance(point)
+	for stream in streams:
+		nearest = minf(nearest, stream.distance(point))
+	return nearest
+
+
+func brook_distance(point: Vector2) -> float:
 	if not has_brook:
 		return FAR
 	var local := point * cottage.sign()
@@ -244,9 +297,10 @@ func _plant_orchards() -> void:
 	# and keep the wind pump and village clear.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 638
-	for i in 24:
-		var angle := TAU * i / 24.0 + rng.randf_range(-0.06, 0.06)
-		var offset := rng.randf_range(54.0, 61.0)
+	var groves := roundi(24 * edge / EDGE_RADIUS)
+	for i in groves:
+		var angle := TAU * i / groves + rng.randf_range(-0.06, 0.06)
+		var offset := rng.randf_range(54.0, 61.0) + edge - EDGE_RADIUS
 		var tilt := rng.randf_range(-0.92, 0.92)
 		for j in range(-2, 3):
 			var a := angle + j * 0.034
@@ -418,7 +472,7 @@ func is_at_tunnel(point: Vector2) -> bool:
 func reach_towards(angle: float) -> float:
 	var direction := Vector2.from_angle(angle)
 	var reach := GARDEN_HALF.x
-	var most := edge + PADDLING if land["rim"] < 0.0 else edge
+	var most := edge + PADDLING if land["rim"] < 0.0 else edge_at(angle)
 	var lowest := sea - (WADING - 0.05 if land.has("grounds") else 0.2)
 	while reach < most and height_at(direction.x * reach, direction.y * reach) > lowest:
 		reach += 0.5
@@ -442,7 +496,7 @@ func _raw_height(point: Vector2) -> float:
 	var village := smoothstep(4.1, 7.0, home_distance(point))
 	var height := hills * flatness * village
 	if has_brook:
-		var bank := stream_distance(point)
+		var bank := brook_distance(point)
 		# Shallow, wadeable banks. Keep the gate and both bridge abutments level.
 		height = lerpf(-0.47 * (1.0 - smoothstep(-0.88, 0.25, bank)), height, smoothstep(0.25, 1.6, bank))
 	elif approach_kind in ["well", "terrace"]:
@@ -456,70 +510,16 @@ func _raw_height(point: Vector2) -> float:
 	var beyond := maxf(point.length() - edge + 3.0, 0.0)
 	var rise: float = land["rim"] * (1.0 - exp(-pow(beyond, 1.4) * 0.012)) * (1.0 + _noise.get_noise_2dv(point * 1.7) * 0.6)
 	if not land.has("open"):
-		return height + rise * village
+		return SHAPE.grounds(self, point, height, rise, 0.0, village) if land.has("grounds") else height + rise * village
 	# One side falls away, and leaves the view open.
 	var open: Dictionary = land["open"]
 	var aside := absf(rad_to_deg(angle_difference(point.angle(), deg_to_rad(open["toward"]))))
 	var openness := 1.0 - smoothstep(open["width"] * 0.5 - 14.0, open["width"] * 0.5 + 8.0, aside)
 	openness *= smoothstep(0.5, 15.0 if land.has("grounds") else 7.0, market_distance(point)) * smoothstep(0.5, 7.0, pond_distance(point))
 	if land.has("grounds"):
-		return _shape_grounds(point, height, rise, openness, village)
+		return SHAPE.grounds(self, point, height, rise, openness, village)
 	var fall := village * smoothstep(open["start"], EDGE_RADIUS + 12.0, point.length()) * openness
 	return height * (1.0 - fall) + rise * village * (1.0 - openness) - open["drop"] * fall
-
-
-## The land beyond the old wall of a bigger garden. A long slope ends in a wide beach, and each
-## of the other grounds has a shape of its own.
-func _shape_grounds(point: Vector2, inner: float, rise: float, openness: float, village: float) -> float:
-	var away := point.length()
-	# Down to the dry sand, then almost level to the tide line and on under the waves.
-	var down := (sea + BEACH) * smoothstep(19.5, BEACH_TOP, away)
-	var sand := clampf((away - BEACH_TOP) / (LOW_LINE - BEACH_TOP), 0.0, 1.0)
-	var strand := lerpf(0.0, -BEACH - WADING, sand) - 4.0 * smoothstep(LOW_LINE, edge + 14.0, away)
-	var fall := smoothstep(19.5, BEACH_TOP, away)
-	var seaward := inner * (1.0 - fall) + down + strand
-	var height := lerpf(inner + rise * village, seaward, openness * village)
-	# A low shelf of rock, which the tide covers and leaves again.
-	var rocks: Dictionary = land["grounds"]["pools"]
-	var shelf := sea + 0.1 + 0.16 * _noise.get_noise_2dv(point * 5.0) - 2.6 * smoothstep(66.0, edge, away)
-	height = lerpf(height, shelf, _within(point, rocks, 7.0) * smoothstep(EDGE_RADIUS + 1.0, 53.0, away))
-	# An even slope under the path that leads down there.
-	if _within(point, rocks, 1.0) > 0.0 or point.distance_squared_to(market) < 400.0:
-		var along := _along_walk(point, land["walks"][1])
-		height = lerpf(height, lerpf(0.0, sea + 0.15, along.y), 1.0 - smoothstep(1.6, 6.0, along.x))
-	# Three steps up the slope, with a ramp where the path climbs.
-	var olives: Dictionary = land["grounds"]["olives"]
-	var steps := 0.0
-	for i in 3:
-		steps += smoothstep(0.0, 1.3, away - TERRACES[i])
-	var ramp := smoothstep(EDGE_RADIUS + 1.0, TERRACES[2] + 4.0, away) * 3.0
-	var gate := Vector2.from_angle(deg_to_rad(olives["gate"]))
-	var from_ramp := absf(point.dot(gate.orthogonal())) if point.dot(gate) > 0.0 else FAR
-	height += TERRACE_RISE * lerpf(ramp, steps, smoothstep(2.0, 5.0, from_ramp)) * _within(point, olives, 9.0)
-	# One round hill.
-	height += HILL_RISE * (1.0 - smoothstep(0.0, HILL_RADIUS, point.distance_to(point_of(land["grounds"]["lavender"]["top"]))))
-	return height
-
-
-## How far a point is from a walk, and how far along it that is, from 0 to 1.
-static func _along_walk(point: Vector2, walk: Array) -> Vector2:
-	var best := Vector2(FAR, 0.0)
-	var passed := 0.0
-	for i in walk.size() - 1:
-		var a := point_of(walk[i])
-		var b := point_of(walk[i + 1])
-		var closest := Geometry2D.get_closest_point_to_segment(point, a, b)
-		if point.distance_to(closest) < best.x:
-			best = Vector2(point.distance_to(closest), passed + a.distance_to(closest))
-		passed += a.distance_to(b)
-	return Vector2(best.x, best.y / passed)
-
-
-## 1 well inside a ground and 0 outside it, with a margin in degrees.
-static func _within(point: Vector2, ground: Dictionary, margin: float) -> float:
-	var turn := fposmod(rad_to_deg(point.angle()) - ground["from"], 360.0)
-	var width: float = ground["to"] - ground["from"]
-	return smoothstep(0.0, margin, turn) * smoothstep(0.0, margin, width - turn) if turn < width else 0.0
 
 
 ## Which of the grounds beyond the old wall this is, or "" for the garden everyone knows.
@@ -532,6 +532,14 @@ func ground_at(point: Vector2) -> String:
 		if fposmod(turn - ground["from"], 360.0) < ground["to"] - ground["from"]:
 			return id
 	return ""
+
+
+## How far the garden reaches this way. A ground with an "edge" of its own ends sooner.
+func edge_at(angle: float) -> float:
+	if land.has("grounds"):
+		var ground := ground_at(Vector2.from_angle(angle) * (EDGE_RADIUS + 1.0))
+		return land["grounds"][ground].get("edge", edge)
+	return edge
 
 
 ## Whether anyone can walk here without opening a gate first.
