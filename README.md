@@ -24,8 +24,8 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | Space | Hop |
 | Click | Use the tool in hand (hold to dig up a plant) |
 | 1 to 6 or mouse wheel | Change tool |
-| Q | Take the right tool for what you are looking at |
-| R | Next seed packet, with the trowel in hand |
+| Q | Take the right tool for what you are looking at. With a better shovel, dig 1, 4 or 9 holes at a time |
+| R | Next seed packet, with the trowel or shovel in hand |
 | B | Build: beds, paths, water, supports and covers |
 | J | Journal of all hundred plants, and your seed box |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
@@ -140,8 +140,12 @@ an Xbox controller.
 | D-pad | Left for the camera, up to build, right for the journal, down to let an hour pass. Left and right change group while building |
 | View and Menu | Calendar, and taking a break |
 
-Dig a patch, rake it with the hoe, plant with the trowel and water it. The day ends
-when everyone is in bed, or at midnight. Check **C** for a clue each day of your
+Dig a hole anywhere in a bed, plant in it with the trowel and water it. The circles on
+the soil show how much room the seeds in your hand like, from 2 inches for a radish to
+several feet for a fruit tree. Plants set closer together grow slower and give a poorer
+crop, so crowding a bed never pays. Hold the button with the shovel to dig a row of
+well-spaced holes. The hoe fills holes in and feeds the soil. The day ends when everyone
+is in bed, or at midnight. Check **C** for a clue each day of your
 first week in Cottage Hollow.
 
 - **Spring 1** — Look for the two pots beyond the far gate. Pull the radishes with
@@ -210,7 +214,7 @@ or **Decor** to move the object on top.
 Look among ordinary radishes, lettuces, peas, tomatoes and marigolds for five special
 varieties. A morning note announces a find. The first harvest from each special plant
 saves two seeds while keeping the whole crop in the basket. Open **J → Saved** to see
-the varieties and equip a packet, or cycle with **R** while holding the trowel. Saved
+the varieties and equip a packet, or cycle with **R** while holding the trowel or shovel. Saved
 seeds grow the same variety. Friends share the packets and keep their records even
 when the last seed has been planted.
 

@@ -67,10 +67,15 @@ func refresh() -> void:
 			_detail_title.text = Controls.fill("%s, %s left     {next_seed}  next     {journal}  choose") % [Species.VARIETIES[species.id] if _belt.saved_packet else Species.capitalized(species.starts_name()), left if left else "none"]
 			_detail_note.text = GardenWords.seed_note(species, Session.clock.day)
 			_detail.visible = true
+		Garden.Tool.SHOVEL:
+			var seed := _belt.seed_species()
+			_detail_title.text = Controls.fill("Spacing for %s     {next_seed}  next     {journal}  choose") % seed.starts_name()
+			_detail_note.text = "Plant %s apart, so the circles do not cross." % seed.spacing_text()
+			_detail.visible = true
 		Garden.Tool.HOE:
 			var scoops := Session.garden.market.compost
 			_detail_title.text = "Compost: %s" % ("none" if scoops == 0 else "1 scoop" if scoops == 1 else "%d scoops" % scoops)
-			_detail_note.text = "Feeds tired soil. Finished plants dug in make more."
+			_detail_note.text = "Feeds tired soil and fills in holes. Finished plants dug in make more."
 			_detail.visible = true
 		Garden.Tool.BASKET:
 			_detail_title.text = "In the shared basket"

@@ -93,10 +93,9 @@ func _find_blossom(garden: Garden) -> Vector3:
 	if not target:
 		return Vector3.INF
 	var species := garden.species_of(target)
-	var slots := Garden.area(garden.plants[target]["slot"], species)
-	var middle := (Vector2(slots.position) + Vector2(slots.size) * 0.5) * MapData.SLOT - MapData.GRID_HALF
+	var middle := MapData.spot_position(garden.plants[target]["spot"])
 	var height := PlantShapes.height_of(species, PlantShapes.look_of(garden, target))
-	return Vector3(middle.x, garden.bed_of(target).height + height + 0.1, middle.y)
+	return Vector3(middle.x, garden.bed_of(target).height + height + 0.1, middle.z)
 
 
 func set_weather(night: float, high: float, falling: float) -> void:

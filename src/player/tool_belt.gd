@@ -20,11 +20,16 @@ const REPEAT_SECONDS := 0.28
 const HOLD_SECONDS := 0.9
 const ASIDE := 0.62
 const SWING_SECONDS := 0.34
+## In squares: the circle around a hole, and how far off the room of others is shown.
+const HOLE_RING := 0.13
+const SHOWN_AROUND := 1.8
 
 var tool := Garden.Tool.SHOVEL
 var seed_index := 0
 var saved_packet := false
-## From GardenView.look_at_soil: "slot" and "plant", or empty.
+## Holes to dig at once with a better shovel.
+var dig_count := 1
+## From GardenView.look_at_soil: "spot" and "plant", or empty.
 var target := {}
 var offer := {}
 ## 0 to 1 while a hold action is under way.
@@ -155,8 +160,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("right_tool"):
 		if offer.get("tool", -1) >= 0:
 			choose(offer["tool"])
+		elif tool == Garden.Tool.SHOVEL and dig_choices().size() > 1:
+			dig_count = next_dig_count()
+			_look()
 	elif event.is_action_pressed("next_seed"):
-		if tool == Garden.Tool.TROWEL:
+		if tool in [Garden.Tool.TROWEL, Garden.Tool.SHOVEL]:
 			_next_packet()
 			_look()
 			picked_tool.emit()
@@ -170,6 +178,16 @@ func take_packet(species: Species, saved := false) -> void:
 	seed_index = Species.all().find(species)
 	choose(Garden.Tool.TROWEL)
 	picked_tool.emit()
+
+
+## How many holes the group's shovel can dig at once.
+func dig_choices() -> Array[int]:
+	return Garden.HOLES_AT_ONCE.filter(func(count: int) -> bool: return count <= Session.garden.most_holes())
+
+
+func next_dig_count() -> int:
+	var choices := dig_choices()
+	return choices[(choices.find(dig_count) + 1) % choices.size()]
 
 
 ## Skips the packets that are empty, unless they all are.
@@ -351,8 +369,8 @@ func _look() -> void:
 			doorstep = id
 	neighbor = Place.here.map().neighbor_near(feet) if is_playing else ""
 	is_at_tunnel = is_playing and Place.here.map().is_at_tunnel(feet) and _is_facing(Place.here.map().tunnel)
-	target = _beds.look_at_soil(global_position, -global_basis.z) if is_playing else {}
-	offer = Session.garden.offer(tool, target["slot"], packet_id(), Session.today()) if not target.is_empty() else {}
+	target = _beds.look_at_soil(global_position, -global_basis.z, tool) if is_playing else {}
+	offer = Session.garden.offer(tool, target["spot"], packet_id(), Session.today(), dig_count) if not target.is_empty() else {}
 	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):
 		offer["can"] = false
 		offer["hold"] = false
@@ -360,18 +378,62 @@ func _look() -> void:
 			offer["text"] = "Only the host can dig this one up"
 		else:
 			offer["text"] = offer["advice"]
-	_beds.mark(_touched_slots(), offer.get("can", false))
+	_beds.mark(_circles(), offer.get("can", false))
 
 
-## The slots the tool would work on.
-func _touched_slots() -> Rect2i:
+## What to draw on the soil: where the tool works, and with the shovel or trowel how much
+## room the seeds in hand and the plants around them like. Circles that only touch are fine.
+func _circles() -> Array[Array]:
+	var circles: Array[Array] = []
 	if target.is_empty():
-		return Rect2i()
-	return Session.garden.touched_slots(tool, target["slot"], packet_id())
+		return circles
+	var garden := Session.garden
+	var spot: Vector2 = target["spot"]
+	var plant: int = target["plant"]
+	if not tool in [Garden.Tool.SHOVEL, Garden.Tool.TROWEL]:
+		var reach := garden.reach_of(tool)
+		if plant:
+			reach = maxf(reach if offer.get("can", false) else 0.0, clampf(garden.species_of(plant).spacing / 2.0, 0.2, 1.2))
+		elif tool == Garden.Tool.HOE and garden.hole_at(spot):
+			reach = maxf(0.2, reach if reach > Garden.SPREADS[0] else 0.0)
+		if reach > 0.0:
+			circles.append([spot, reach, GardenView.Ring.TOOL])
+		return circles
+	var species := seed_species()
+	var places: Array[Vector2] = []
+	if plant:
+		circles.append([spot, 0.2, GardenView.Ring.TOOL])
+	else:
+		places = garden.dig_spots(spot, packet_id(), dig_count) if tool == Garden.Tool.SHOVEL else garden.planting_spots(spot)
+	for place in places:
+		var is_close := garden.is_hole_cramped(place, species)
+		circles.append([place, HOLE_RING, GardenView.Ring.TOOL])
+		circles.append([place, species.spacing / 2.0, GardenView.Ring.CLOSE if is_close else GardenView.Ring.ROOM])
+	for id in garden.plants_in(garden.bed_under(spot)):
+		var other := garden.species_of(id)
+		if garden.stage_of(id) != Garden.Stage.SPENT and spot.distance_to(garden.plants[id]["spot"]) < SHOWN_AROUND + other.spacing / 2.0:
+			circles.append([garden.plants[id]["spot"], other.spacing / 2.0, GardenView.Ring.NEIGHBOR])
+	for hole: Vector2 in garden.holes.values():
+		if not hole in places and garden.bed_under(hole) == garden.bed_under(spot) and spot.distance_to(hole) < SHOWN_AROUND + species.spacing / 2.0:
+			circles.append([hole, species.spacing / 2.0, GardenView.Ring.NEIGHBOR])
+	return circles
 
 
+## Names what the tool would work on, so holding the button moves on only to something new.
 func _spot() -> String:
-	return "%s %s" % [tool, _touched_slots()]
+	if target.is_empty():
+		return ""
+	var garden := Session.garden
+	var spot: Vector2 = target["spot"]
+	if tool == Garden.Tool.CAN:
+		return "%s %s" % [tool, garden.watered_squares(spot)]
+	if target["plant"]:
+		return "%s plant %s" % [tool, target["plant"]]
+	if tool == Garden.Tool.SHOVEL:
+		return "%s %s" % [tool, spot]
+	if tool == Garden.Tool.TROWEL:
+		return "%s %s" % [tool, garden.planting_spots(spot)]
+	return "%s hole %s %s" % [tool, garden.hole_at(spot), garden.hungry_squares(spot)]
 
 
 func _work(delta: float) -> void:
@@ -402,7 +464,8 @@ func _work(delta: float) -> void:
 			return
 		_hold_on(spot, delta)
 		return
-	if spot != _last_worked:
+	# Held down, the shovel moves on only to where the next seed has room.
+	if spot != _last_worked and not (_last_worked != "" and offer["close"]):
 		_use(spot)
 
 
@@ -421,7 +484,7 @@ func _use(spot: String) -> void:
 	_recovery = _hand.transform
 	_swing_left = SWING_SECONDS
 	_gnome.swing_tool()
-	Session.use_tool(tool, target["slot"], packet_id())
+	Session.use_tool(tool, target["spot"], packet_id(), dig_count)
 
 
 func _move_hand(delta: float) -> void:

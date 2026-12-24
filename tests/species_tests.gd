@@ -2,7 +2,7 @@ extends Node
 ## Grows all hundred plants from planting to harvest, and checks the rules that only some of
 ## them follow. Run with tests/run.sh.
 
-const BED := Layout.FIRST_BED.position * Garden.SLOTS_PER_SQUARE
+const BED := Vector2(Layout.FIRST_BED.position) + Vector2.ONE * 0.25
 const YEARS := 7
 ## Winters and cool spells may stretch the days a plant needs by this much.
 const SLOWEST := 1.5
@@ -60,8 +60,6 @@ func _prepared_garden() -> Garden:
 	garden.market.coins = 1 << 20
 	for species in Species.all():
 		garden.market.seeds[species.id] = 1 << 20
-	for square in garden.soil.values():
-		square["ground"] = Garden.Ground.TILLED
 	_tend(garden)
 	return garden
 
@@ -76,7 +74,7 @@ func _tend(garden: Garden) -> void:
 func _planted(species_id: String, growth: float, day := SUMMER) -> Garden:
 	var garden := _prepared_garden()
 	garden.current_day = day
-	garden.use(Garden.Tool.TROWEL, BED, species_id)
+	_sow(garden, BED, species_id)
 	garden.plants[1]["growth"] = growth
 	return garden
 
@@ -100,7 +98,7 @@ func _test_every_plant() -> void:
 		var spot := BED
 		if species.is_pond_plant():
 			garden.build("pond", Vector2i(0, 8), Vector2i(3, 10))
-			spot = Vector2i(0, 16)
+			spot = Vector2(0.3, 8.3)
 		if Climate.here().needs_glass(species):
 			garden.build("glasshouse", Garden.square_of(spot), Garden.square_of(spot))
 		var day := 1
@@ -110,7 +108,7 @@ func _test_every_plant() -> void:
 				break
 		_check(day <= GardenCalendar.DAYS_PER_YEAR, "%s has a day that suits it" % species.id)
 		garden.current_day = day
-		garden.use(Garden.Tool.TROWEL, spot, species.id)
+		_sow(garden, spot, species.id)
 		if not garden.plants.has(1):
 			_check(false, "%s can be planted" % species.id)
 			continue
@@ -219,11 +217,11 @@ func _test_sweetening() -> void:
 
 func _test_places() -> void:
 	var garden := _prepared_garden()
-	_check(garden.use(Garden.Tool.TROWEL, BED, "lotus").is_empty(), "a lotus will not grow in a bed")
+	_check(_sow(garden, BED, "lotus").is_empty(), "a lotus will not grow in a bed")
 	garden.build("pond", Vector2i(0, 8), Vector2i(3, 10))
-	var pond := Vector2i(0, 16)
-	_check(garden.use(Garden.Tool.TROWEL, pond, "radish").is_empty(), "nor a radish in a pond")
-	_check(not garden.use(Garden.Tool.TROWEL, pond, "lotus").is_empty(), "but a lotus will")
+	var pond := Vector2(0.3, 8.3)
+	_check(_sow(garden, pond, "radish").is_empty(), "nor a radish in a pond")
+	_check(not _sow(garden, pond, "lotus").is_empty(), "but a lotus will")
 	garden.pass_night(DayWeather.usual(SUMMER), DayWeather.usual(SUMMER + 1))
 	_equal(garden.soil[Garden.square_of(pond)]["moisture"], 1.0, "a pond never dries")
 
@@ -294,7 +292,7 @@ func _test_real_weather() -> void:
 				_check(Place.here.id != Place.HOME, "%s can be planted at home" % species.id)
 				break
 			garden.current_day = day
-			garden.use(Garden.Tool.TROWEL, BED, species.id)
+			_sow(garden, BED, species.id)
 			_support(garden, species)
 			var planted := day
 			var forecast := GardenWords._nights_left(garden, 1, weather.on(day))
@@ -358,6 +356,13 @@ func _test_glasshouse_stays() -> void:
 		if garden.layout.kind_of(id).is_heated():
 			house = id
 	_equal(garden.why_keep(house), "", "an empty glasshouse can be put away")
-	garden.use(Garden.Tool.TROWEL, BED, "banana" if Species.find("banana") else "vanilla")
+	_sow(garden, BED, "banana" if Species.find("banana") else "vanilla")
 	_check(garden.plants.has(1), "a tropical plant goes in")
 	_check(garden.why_keep(house) != "", "and the glasshouse stays while it grows")
+
+
+## Digs a hole where there is none and plants in it.
+func _sow(garden: Garden, spot: Vector2, packet: String) -> Dictionary:
+	if not garden.hole_at(spot) and not garden.plant_at(spot):
+		garden.use(Garden.Tool.SHOVEL, spot, packet)
+	return garden.use(Garden.Tool.TROWEL, spot, packet)

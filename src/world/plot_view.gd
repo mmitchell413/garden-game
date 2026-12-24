@@ -12,6 +12,10 @@ const FRAGMENTS := [
 	[preload("res://assets/models/soil/chunk.glb"), 6, 0.112, 24.0],
 	[preload("res://assets/models/soil/crumb.glb"), 10, 0.051, 14.0],
 ]
+## Samples along each side of a square, for how plants and holes shape the soil around them.
+const ROOT_DETAIL := 16
+## How far from the middle that reaches, in squares.
+const ROOT_REACH := 0.34
 const POND_SHADER := preload("res://shaders/pond.gdshader")
 ## Seconds for wet soil to darken.
 const SOIL_EASE := 3.0
@@ -23,6 +27,8 @@ var _material := ShaderMaterial.new()
 var _image: Image
 var _texture: ImageTexture
 var _roots: ImageTexture
+## What the roots were last drawn from.
+var _rooted: Array[Vector3] = []
 var _shown: Array[Color] = []
 var _squares: Array[Vector2i] = []
 
@@ -41,26 +47,43 @@ func build(kind: PieceKind, new_area: Rect2i) -> void:
 	_ease_soil(INF)
 
 
-## Each occupied slot points to the same centre, even for multi-square crops.
+## Every sample points to the nearest plant or hole. Blue is how strongly it shapes the soil,
+## and alpha what it is: 0 a plant, 0.5 a hole and 1 a seed under its mound.
 func refresh_roots() -> void:
-	var slots := Garden.slots_of(area)
-	var image := Image.create_empty(slots.size.x, slots.size.y, false, Image.FORMAT_RGBAF)
 	var garden := Session.garden
-	for slot in Layout.squares_in(slots):
-		var id := garden.plant_at(slot)
-		if not id:
-			continue
-		var footprint := Garden.area(garden.plants[id]["slot"], garden.species_of(id))
-		var center := Vector2(footprint.position - slots.position) + Vector2(footprint.size) * 0.5
-		center /= Garden.SLOTS_PER_SQUARE
-		var seed: bool = garden.stage_of(id) == Garden.Stage.SEED or (
+	var rooted: Array[Vector3] = []
+	var bed := garden.layout.bed_at(area.position)
+	for id in garden.plants_in(bed):
+		var is_seed: bool = garden.stage_of(id) == Garden.Stage.SEED or (
 			garden.species_of(id).is_bulb() and garden.plants[id]["growth"] <= 0.0)
-		image.set_pixelv(slot - slots.position, Color(center.x, center.y, 1.0, float(seed)))
+		rooted.append(_root(garden.plants[id]["spot"], 1.0 if is_seed else 0.0))
+	for id in garden.holes:
+		if garden.bed_under(garden.holes[id]) == bed:
+			rooted.append(_root(garden.holes[id], 0.5))
+	if _roots and rooted == _rooted:
+		return
+	_rooted = rooted
+	var size := area.size * ROOT_DETAIL
+	var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBAF)
+	for root in rooted:
+		var middle := Vector2(root.x, root.y)
+		var first := Vector2i(((middle - Vector2.ONE * ROOT_REACH) * ROOT_DETAIL).floor()).clamp(Vector2i.ZERO, size)
+		var last := Vector2i(((middle + Vector2.ONE * ROOT_REACH) * ROOT_DETAIL).ceil()).clamp(Vector2i.ZERO, size)
+		for y in range(first.y, last.y):
+			for x in range(first.x, last.x):
+				var point := (Vector2(x, y) + Vector2.ONE * 0.5) / ROOT_DETAIL
+				var there := image.get_pixel(x, y)
+				if there.b == 0.0 or point.distance_squared_to(middle) < point.distance_squared_to(Vector2(there.r, there.g)):
+					image.set_pixel(x, y, Color(middle.x, middle.y, 1.0, root.z))
 	if _roots == null:
 		_roots = ImageTexture.create_from_image(image)
 		_material.set_shader_parameter("roots", _roots)
 	else:
 		_roots.update(image)
+
+
+func _root(spot: Vector2, sort: float) -> Vector3:
+	return Vector3(spot.x - area.position.x, spot.y - area.position.y, sort)
 
 
 func _process(delta: float) -> void:
@@ -74,7 +97,7 @@ func _ease_soil(delta: float) -> void:
 		if not Session.garden.soil.has(_squares[i]):
 			continue
 		var square := Session.garden.soil[_squares[i]]
-		var target := Color(square["moisture"], square["ground"] / 2.0, square["nutrients"])
+		var target := Color(square["moisture"], 0.0, square["nutrients"])
 		if _shown.size() <= i:
 			_shown.append(target)
 		elif not _shown[i].is_equal_approx(target):

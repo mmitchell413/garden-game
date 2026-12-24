@@ -17,7 +17,7 @@ signal day_started(day: int, notes: Array[String])
 ## The whole garden was replaced, or only the parts in the patch changed.
 signal garden_replaced
 signal garden_changed(patch: Dictionary)
-signal tool_used(id: int, tool: Garden.Tool, slot: Vector2i)
+signal tool_used(id: int, tool: Garden.Tool, spot: Vector2)
 ## A line for this player alone, such as what they just picked.
 signal told(text: String)
 signal sleepers_changed
@@ -44,7 +44,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 19
+const PROTOCOL := 20
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const DUET_WINDOW := 12.0
 var _ringer := 0
@@ -359,11 +359,12 @@ func save_garden() -> void:
 		told.emit("The garden could not be saved. Is the disk full?")
 
 
-func use_tool(tool: Garden.Tool, slot: Vector2i, seed_id := "") -> void:
+## "count" is how many holes to dig at once.
+func use_tool(tool: Garden.Tool, spot: Vector2, seed_id := "", count := 1) -> void:
 	if is_host():
-		_apply_tool(own_id(), tool, slot, seed_id)
+		_apply_tool(own_id(), tool, spot, seed_id, count)
 	elif mode == Mode.GUEST:
-		_request_tool.rpc_id(HOST_ID, tool, slot, seed_id)
+		_request_tool.rpc_id(HOST_ID, tool, spot, seed_id, count)
 
 
 ## Guests can dig up finished plants and the ones they planted this visit. The rest are the
@@ -823,10 +824,10 @@ func _let_it_rain() -> void:
 	_spread_patch(garden.soak(due))
 
 
-func _apply_tool(id: int, tool: Garden.Tool, slot: Vector2i, seed_id: String) -> void:
-	if sleepers.has(id) or (tool == Garden.Tool.SHOVEL and not may_dig_up(id, garden.plant_at(slot))):
+func _apply_tool(id: int, tool: Garden.Tool, spot: Vector2, seed_id: String, count := 1) -> void:
+	if sleepers.has(id) or (tool == Garden.Tool.SHOVEL and not may_dig_up(id, garden.plant_at(spot))):
 		return
-	var patch := garden.use(tool, slot, seed_id, id)
+	var patch := garden.use(tool, spot, seed_id, id, count)
 	if patch.is_empty():
 		return
 	if tool in [Garden.Tool.CAN, Garden.Tool.TROWEL, Garden.Tool.SHEARS, Garden.Tool.BASKET] and not garden.market.tended_today:
@@ -837,9 +838,9 @@ func _apply_tool(id: int, tool: Garden.Tool, slot: Vector2i, seed_id: String) ->
 	if say != "" and patch.get("clover", "") != "":
 		say += "\n" + patch.clover
 	garden_changed.emit(patch)
-	tool_used.emit(id, tool, slot)
+	tool_used.emit(id, tool, spot)
 	for guest in _guest_ids():
-		_change_garden.rpc_id(guest, patch, id, tool, slot)
+		_change_garden.rpc_id(guest, patch, id, tool, spot)
 	_say_to(id, say)
 
 
@@ -1165,14 +1166,14 @@ func _request_wave() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_tool(tool: int, slot: Vector2i, seed_id: String) -> void:
+func _request_tool(tool: int, spot: Vector2, seed_id: String, count: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode != Mode.HOST or not _places.has(id) or tool < 0 or tool >= Garden.TOOL_NAMES.size():
 		return
 	if _is_hurrying(id):
 		return
-	if garden.has_slot(slot) and _places[id].distance_to(MapData.slot_position(slot)) < MapData.REACH + REACH_ALLOWANCE:
-		_apply_tool(id, tool as Garden.Tool, slot, seed_id)
+	if garden.has_spot(spot) and _places[id].distance_to(MapData.spot_position(spot)) < MapData.REACH + REACH_ALLOWANCE:
+		_apply_tool(id, tool as Garden.Tool, spot, seed_id, count)
 
 
 ## Nobody works this fast, so ignore it.
@@ -1344,12 +1345,12 @@ func _arrive(place_id: String, day: int, hour: float, raw_garden: Dictionary, we
 
 
 @rpc("authority", "call_remote", "reliable")
-func _change_garden(patch: Dictionary, id: int, tool: int, slot: Vector2i) -> void:
+func _change_garden(patch: Dictionary, id: int, tool: int, spot: Vector2) -> void:
 	if mode != Mode.GUEST:
 		return
 	garden.apply_patch(patch)
 	garden_changed.emit(patch)
-	tool_used.emit(id, tool as Garden.Tool, slot)
+	tool_used.emit(id, tool as Garden.Tool, spot)
 
 
 @rpc("authority", "call_remote", "reliable")

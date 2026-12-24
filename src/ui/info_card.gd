@@ -2,9 +2,9 @@ class_name InfoCard
 extends PanelContainer
 ## The plant label that appears when you look at a plant or its soil.
 
-const NEEDS := {"water": "Water", "warmth": "Warmth", "light": "Light", "nutrients": "Soil food"}
+const NEEDS := {"water": "Water", "warmth": "Warmth", "light": "Light", "nutrients": "Soil food", "room": "Room"}
 
-const INKS := {"water": Color("478492"), "warmth": Color("b56541"), "light": Color("c48c30"), "nutrients": Color("687b3d")}
+const INKS := {"water": Color("478492"), "warmth": Color("b56541"), "light": Color("c48c30"), "nutrients": Color("687b3d"), "room": Color("8a6a9c")}
 
 var _title := CozyTheme.heading("", 36)
 var _portrait := TextureRect.new()
@@ -86,13 +86,14 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 	_tip.text = Controls.fill(GardenWords.plant_tip(garden, id, today, snow))
 
 
-func show_soil(garden: Garden, slot: Vector2i, day: int, guided := false) -> void:
-	var square := garden.soil[Garden.square_of(slot)]
-	var place := Garden.square_of(slot)
+func show_soil(garden: Garden, spot: Vector2, day: int, guided := false) -> void:
+	var place := Garden.square_of(spot)
+	var square := garden.soil[place]
 	_mark.visible = false
 	_portrait.visible = false
-	var bed := garden.layout.kind_of(garden.layout.bed_at(Garden.square_of(slot)))
-	_title.text = bed.label() if bed.is_pond else GardenWords.GROUND_NAMES[square["ground"]]
+	var bed := garden.layout.kind_of(garden.layout.bed_at(place))
+	var has_hole := garden.hole_at(spot) != 0
+	_title.text = bed.label() if bed.is_pond else "Ready to plant" if has_hole else "Garden soil"
 	var warmth := bed.felt_high(Climate.here().soil(day))
 	var cover := garden.layout.piece_at(PieceKind.Layer.COVER, place)
 	if cover:
@@ -102,9 +103,10 @@ func show_soil(garden: Garden, slot: Vector2i, day: int, guided := false) -> voi
 	_set_row("nutrients", square["nutrients"], GardenWords.score_word(square["nutrients"] / Garden.FULL_NUTRIENTS))
 	_rows["warmth"].visible = false
 	_rows["light"].visible = false
+	_rows["room"].visible = false
 	_rows["water"].visible = true
 	_rows["nutrients"].visible = true
-	_tip.text = "" if guided else GardenWords.soil_tip(square, bed)
+	_tip.text = "" if guided else GardenWords.soil_tip(square, bed, has_hole)
 	_tip.visible = not guided
 	_divider.visible = not guided
 

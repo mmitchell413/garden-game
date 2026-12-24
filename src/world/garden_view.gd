@@ -10,7 +10,16 @@ static var _labels: Dictionary[String, ShaderMaterial] = {}
 const SHOWER := preload("res://src/world/watering.gd")
 const CRUMB := preload("res://assets/models/soil/crumb.glb")
 const CLIPPING := preload("res://assets/models/scenery/clipping.glb")
-const MARKER_SHADER := preload("res://shaders/marker.gdshader")
+const RING_SHADER := preload("res://shaders/spacing.gdshader")
+## What a circle on the soil says: where the tool works, room to spare, too little room, and
+## the room that plants already here like.
+enum Ring { TOOL, ROOM, CLOSE, NEIGHBOR }
+const RING_TINTS: Array[Color] = [Color(0.97, 0.92, 0.83), Color(0.8, 0.93, 0.6), Color(1.0, 0.66, 0.3), Color(0.95, 0.9, 0.8, 0.42)]
+const RING_HEIGHT := 0.04
+## How close to its stem to look with a shovel or trowel, so leaves are not in the way.
+const STEM_REACH := 0.3
+## The size of the most crowded plants, beside one with room to grow.
+const CROWDED_SIZE := 0.7
 ## Seconds for leaves to lift or sink.
 const LEAF_EASE := 1.2
 const SETTLED_PER_FRAME := 40
@@ -35,12 +44,12 @@ var _droop_goals: Dictionary[int, float] = {}
 var _unsettled: Dictionary[int, bool] = {}
 ## Plant id -> (radius, height) of the space it fills, for looking at it.
 var _spaces: Dictionary[int, Vector2] = {}
-var _marker := MeshInstance3D.new()
-var _marker_material := ShaderMaterial.new()
+var _rings: Array[MeshInstance3D] = []
+var _ring_material := ShaderMaterial.new()
 
 
 func build() -> void:
-	_add_marker()
+	_ring_material.shader = RING_SHADER
 	Session.garden_replaced.connect(refresh)
 	Session.garden_changed.connect(_on_garden_changed)
 	Session.tool_used.connect(_on_tool_used)
@@ -66,10 +75,11 @@ func _refresh_roots() -> void:
 		_plots[id].refresh_roots()
 
 
-## The slot and plant that a line of sight meets first, or an empty dictionary.
-func look_at_soil(from: Vector3, direction: Vector3) -> Dictionary:
+## The "spot" and "plant" that a line of sight meets first, or an empty dictionary.
+func look_at_soil(from: Vector3, direction: Vector3, tool := Garden.Tool.CAN) -> Dictionary:
 	var garden := Session.garden
 	var nearby: Array[int] = []
+	var widest := STEM_REACH if tool in [Garden.Tool.SHOVEL, Garden.Tool.TROWEL] else INF
 	for id in _plants:
 		var offset := _plants[id].position - from
 		if Vector2(offset.x, offset.z).length() < MapData.REACH + _spaces[id].x:
@@ -79,35 +89,62 @@ func look_at_soil(from: Vector3, direction: Vector3) -> Dictionary:
 		at += direction * LOOK_STEP
 		for id in nearby:
 			var offset := at - _plants[id].position
-			var is_beside := Vector2(offset.x, offset.z).length() < _spaces[id].x
+			var is_beside := Vector2(offset.x, offset.z).length() < minf(_spaces[id].x, widest)
 			if is_beside and offset.y > 0.0 and offset.y < _spaces[id].y:
-				return {"slot": garden.plants[id]["slot"], "plant": id}
-		var slot := MapData.slot_at(at)
-		if garden.has_slot(slot) and at.y <= soil_height(slot):
-			return {"slot": slot, "plant": garden.plant_at(slot)}
+				return {"spot": garden.plants[id]["spot"], "plant": id}
+		var spot := MapData.spot_at(at)
+		if garden.has_spot(spot) and at.y <= soil_height(spot):
+			spot = garden.inside_bed(spot)
+			var plant := garden.plant_at(spot)
+			return {"spot": garden.plants[plant]["spot"] if plant else spot, "plant": plant}
 		if at.y < 0.0:
 			break
 	return {}
 
 
-## The top of the soil at a slot, or the lawn outside a bed.
-static func soil_height(slot: Vector2i) -> float:
+## The top of the soil at a spot, or the lawn outside a bed.
+static func soil_height(spot: Vector2) -> float:
 	var layout := Session.garden.layout
-	var bed := layout.bed_at(Garden.square_of(slot))
+	var bed := layout.bed_at(Garden.square_of(spot))
 	return layout.kind_of(bed).height if bed else 0.0
 
 
-## Outlines the slots a tool would touch.
-func mark(slots: Rect2i, is_allowed: bool) -> void:
-	_marker.visible = slots.has_area()
-	if not _marker.visible:
-		return
-	var size := Vector2(slots.size) * MapData.SLOT
-	var middle := (Vector2(slots.position) + Vector2(slots.size) / 2.0) * MapData.SLOT - MapData.GRID_HALF
-	_marker.position = Vector3(middle.x, soil_height(slots.position) + 0.13, middle.y)
-	_marker.scale = Vector3(size.x, 1.0, size.y)
-	_marker_material.set_shader_parameter("size", size)
-	_marker_material.set_shader_parameter("strength", 1.0 if is_allowed else 0.35)
+## Draws circles on the soil. Each is [spot, radius in squares, Ring].
+func mark(circles: Array[Array], is_allowed := true) -> void:
+	while _rings.size() < circles.size():
+		_rings.append(_make_ring())
+	for i in _rings.size():
+		_rings[i].visible = i < circles.size()
+		if not _rings[i].visible:
+			continue
+		var spot: Vector2 = circles[i][0]
+		var radius: float = circles[i][1] * MapData.SQUARE
+		var ring: Ring = circles[i][2]
+		var side := radius * 2.0 + 0.2
+		var tint := RING_TINTS[ring]
+		if not is_allowed:
+			tint.a *= 0.5
+		_rings[i].position = MapData.spot_position(spot, soil_height(spot) + RING_HEIGHT + 0.002 * (Ring.NEIGHBOR - ring))
+		_rings[i].scale = Vector3(side, 1.0, side)
+		_rings[i].set_instance_shader_parameter("radius", radius)
+		_rings[i].set_instance_shader_parameter("side", side)
+		_rings[i].set_instance_shader_parameter("tint", tint)
+		_rings[i].set_instance_shader_parameter("dashed", 1.0 if ring in [Ring.ROOM, Ring.NEIGHBOR] else 0.0)
+		var bed := Session.garden.layout.area_of(Session.garden.bed_under(spot))
+		var first := MapData.spot_position(Vector2(bed.position))
+		var last := MapData.spot_position(Vector2(bed.end))
+		_rings[i].set_instance_shader_parameter("bounds", Vector4(first.x, first.z, last.x, last.z))
+
+
+func _make_ring() -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	var tile := PlaneMesh.new()
+	tile.size = Vector2.ONE
+	ring.mesh = tile
+	ring.material_override = _ring_material
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	return ring
 
 
 func _process(delta: float) -> void:
@@ -175,16 +212,17 @@ func _on_garden_changed(patch: Dictionary) -> void:
 		_remove_plant(id)
 		if Session.garden.plants.has(id):
 			_show_plant(id)
-	if patch.has("plants") or patch.has("pieces"):
+	if patch.has("plants") or patch.has("pieces") or patch.has("holes"):
 		_refresh_roots()
 	if patch.has("pieces"):
 		for id in _bodies:
 			_unsettled[id] = true
-	for square: Vector2i in patch.get("soil", {}):
-		for slot in Layout.squares_in(Garden.slots_of(Rect2i(square, Vector2i.ONE))):
-			var plant := Session.garden.plant_at(slot)
-			if plant:
-				_unsettled[plant] = true
+	var soil: Dictionary = patch.get("soil", {})
+	if soil.is_empty():
+		return
+	for id in _bodies:
+		if Session.garden.squares_under(id).any(func(square: Vector2i) -> bool: return soil.has(square)):
+			_unsettled[id] = true
 
 
 func _remove_plant(id: int) -> void:
@@ -210,9 +248,8 @@ func _show_plant(id: int) -> void:
 	var garden := Session.garden
 	var species := garden.species_of(id)
 	var node := Node3D.new()
-	var slots := Garden.area(garden.plants[id]["slot"], species)
-	var middle := (Vector2(slots.position) + Vector2(slots.size) / 2.0) * MapData.SLOT - MapData.GRID_HALF
-	node.position = Vector3(middle.x, soil_height(slots.position) + 0.03, middle.y)
+	var spot: Vector2 = garden.plants[id]["spot"]
+	node.position = MapData.spot_position(spot, soil_height(spot) + 0.03)
 	add_child(node)
 	_plants[id] = node
 	if garden.stage_of(id) == Garden.Stage.SEED or (species.is_bulb() and garden.plants[id]["growth"] <= 0.0):
@@ -222,7 +259,10 @@ func _show_plant(id: int) -> void:
 	var look := PlantShapes.look_of(garden, id)
 	var body := MeshInstance3D.new()
 	body.mesh = PlantShapes.mesh_for(species, look, id)
-	pose_crop(body, species.id, id, middle)
+	pose_crop(body, species.id, id, Vector2(node.position.x, node.position.z))
+	# Crowded plants stay small.
+	var vigor := lerpf(CROWDED_SIZE, 1.0, inverse_lerp(Garden.LEAST_ROOM, 1.0, garden.room_of(id)))
+	body.scale *= vigor
 	node.add_child(body)
 	_bodies[id] = body
 	_droops[id] = _droop_of(id)
@@ -235,7 +275,7 @@ func _show_plant(id: int) -> void:
 		clampf((garden.plants[id]["stress"] - Garden.YELLOWING_STRESS + 1) / 4.0, 0.0, 1.0))
 	for mark: String in ["frosted", "bruised"]:
 		body.set_instance_shader_parameter(mark, garden.plants[id][mark] / float(Garden.MARKED_NIGHTS))
-	_spaces[id] = Vector2(PlantShapes.radius_of(species, look) * 0.7, PlantShapes.height_of(species, look) * body.scale.y)
+	_spaces[id] = Vector2(PlantShapes.radius_of(species, look) * 0.7 * vigor, PlantShapes.height_of(species, look) * body.scale.y)
 
 
 ## PlotView shapes the seed mound. Add a marker with a picture of what is coming.
@@ -258,8 +298,8 @@ func _add_seed_mound(node: Node3D, species: Species) -> void:
 	node.add_child(label)
 
 
-func _on_tool_used(id: int, tool: Garden.Tool, slot: Vector2i) -> void:
-	var at := MapData.slot_position(slot, soil_height(slot))
+func _on_tool_used(id: int, tool: Garden.Tool, spot: Vector2) -> void:
+	var at := MapData.spot_position(spot, soil_height(spot))
 	Sounds.play_at(TOOL_SOUNDS[tool], at)
 	match tool:
 		Garden.Tool.CAN:
@@ -306,13 +346,3 @@ func _burst(at: Vector3, scene: PackedScene, color: Color, amount: int, size: fl
 	add_child(burst)
 	burst.emitting = true
 
-
-func _add_marker() -> void:
-	var tile := PlaneMesh.new()
-	tile.size = Vector2.ONE
-	_marker_material.shader = MARKER_SHADER
-	_marker.mesh = tile
-	_marker.material_override = _marker_material
-	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_marker.visible = false
-	add_child(_marker)
