@@ -68,7 +68,7 @@ void fragment() {
 		float scuff = mix(0.5, value_noise(vec2(along * 6.0, across * 69.0 + warp * 3.0)), detail);
 		float fibre = value_noise(vec2(along * 1.7, across * 15.0 + 0.79 * warp + burl));
 		ALBEDO *= vec3(1.04, 1.11, 1.18) * (0.735 + streak * 0.23 + warp * 0.103 + scuff * 0.06 + fibre * 0.124);
-		ALBEDO = mix(ALBEDO, vec3(0.94, 0.72, 0.49), 0.12);
+		ALBEDO = mix(oak_tone(ALBEDO), vec3(0.94, 0.74, 0.52), 0.14);
 		float phase = across * 218.0 + warp * 11.0 + burl * 15.0 + scuff * 2.7;
 		ALBEDO *= 1.0 + cut_fibre(phase, smoothstep(0.28, 0.64, scuff + 0.37 * (fibre - 0.5)));
 		float worn = smoothstep(0.22, 0.93, world_normal.y + (warp - 0.5) * 0.22);

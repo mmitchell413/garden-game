@@ -235,24 +235,6 @@ def mushroom_cap(name,color):
 
 
 def pond():
-    pad = Relief()
-    for i in range(72):
-        a = .116+(tau-.232)*i/71
-        row = []
-        for r,h,c in ((.012,.012,.72),(.216,.02,.97),(.475,.027,1),(.523,.041,1.12),(.537,.047,1.15),(.543,.038,.94),(.54,.014,.67)):
-            d = r*(1+.027*cos(a*5)+.016*sin(a*7))
-            curl = (r/.54)**5*(.022+.024*cos(3*a-.4)+.018*sin(7*a))
-            row.append(pad.point((d*cos(a),h+curl+.044*r*cos(a*4),-d*sin(a)*.91),
-                                 paint("709c54",c*(.98+.063*cos(9*a)))))
-        if i:
-            for j in range(1,len(row)):
-                pad.faces.extend([(last[j-1],last[j],row[j]),(row[j],row[j-1],last[j-1])])
-        last = row
-    for i in range(9):
-        a = .31+i*.703
-        pad.cord([(.04*cos(a),.018,-.034*sin(a)),(.433*cos(a),.035+.019*cos(a*4)+.008*cos(3*a-.4),-.394*sin(a))],
-                 .0045,"a0ba56",4,Y)
-    save("pad",pad)
     lily = Relief()
     for layer in range(3):
         for i in range(9):
@@ -274,26 +256,9 @@ def pond():
     save("reed",reed)
     head = Relief()
     head.profile(O,[(-.172,.021,.64),(-.15,.061,.88),(-.111,.071,1),
-                    (.098,.068,1),(.145,.054,1.05),(.166,.019,1.13)],"965332",10)
+                    (.098,.068,1),(.145,.054,1.05),(.166,.019,1.13)],"7d5334",10)
     head.cord([(0,.16,0),(0,.232,0)],.012,"d6ac62",6)
     save("cattail",head)
-
-
-def stone(name, radius, height, color):
-    m = Relief()
-
-    def weather(p,a,i,tint):
-        x,y,z = p
-        k = 1+.064*sin(3*a+.6)+.042*cos(5*a)
-        pos = (x*k,y+height*.042*sin(4*a)*x/radius,z*k)
-        if i in (3,4) and sin(4*a)+cos(3*a) > .94:
-            tint = paint("929746",.97+.07*cos(5*a))
-        return pos,tint
-
-    m.profile(O,[(y*height,r*radius,shade) for y,r,shade in
-                 ((-.85,.72,.51),(-.42,.981,.71),(.16,1,.89),(.69,.872,.98),(.925,.634,1.08),(1,.243,1.09))],
-              color,20,deform=weather)
-    save(name,m)
 
 
 def clipping():
@@ -412,7 +377,5 @@ if __name__ == "__main__":
     mushrooms()
     pond()
     steps()
-    stone("bank",.5,.46,"c4a885")
-    stone("boulder",1,.95,"bea183")
     meadow()
     clipping()

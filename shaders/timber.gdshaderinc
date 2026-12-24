@@ -37,3 +37,23 @@ float timber(vec2 board, float seed) {
 	pattern -= knot * (0.18 + 0.105 * cos(ring));
 	return 1.0 + pattern * visible + 0.13 * daubs(board * vec2(19.0, 3.1));
 }
+
+// Settle orange and rosewood pigments into the honey oak of the key art. Reds,
+// greens, creams and polished brass fall outside the range and keep their colour.
+vec3 oak_tone(vec3 c) {
+	float low = min(c.g, c.b);
+	float span = max(c.r - low, 0.0001);
+	float hue = (c.g - c.b) / span;
+	float brown = smoothstep(0.08, 0.18, hue) * (1.0 - smoothstep(0.76, 0.93, hue));
+	brown *= smoothstep(0.22, 0.45, span / max(c.r, 0.0001)) * (1.0 - smoothstep(0.88, 0.97, c.r));
+	float value = dot(c, vec3(0.3, 0.59, 0.11));
+	return mix(c, value * vec3(1.33, 1.02, 0.7) + 0.012, 0.74 * brown);
+}
+
+// Pull pink and lavender rock towards warm limestone, keeping its light and dark.
+vec3 stone_tone(vec3 c) {
+	float value = dot(c, vec3(0.3, 0.59, 0.11));
+	float grey = 1.0 - smoothstep(0.34, 0.6, (max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) / max(c.r, 0.0001));
+	float mossy = smoothstep(0.0, 0.06, c.g - c.r);
+	return mix(c, value * vec3(1.18, 1.07, 0.92), 0.68 * grey * (1.0 - mossy));
+}

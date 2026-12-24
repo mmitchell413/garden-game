@@ -1,7 +1,7 @@
 extends MultiMeshInstance3D
 ## One shower per use. Each drop keeps its launch position even if the player turns.
 
-const JETS := 9
+const JETS := 17
 const DROPS := JETS * 8
 const POUR := 0.19
 const FLIGHT := 0.26
@@ -20,9 +20,9 @@ func _init(can: ToolModel, target: Vector3) -> void:
 	_can = can
 	position = target
 	_starts.resize(DROPS)
-	var drop := Paint.ball(0.012)
-	drop.radial_segments = 10
-	drop.rings = 6
+	var drop := Paint.ball(0.0052)
+	drop.radial_segments = 8
+	drop.rings = 4
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://shaders/watering.gdshader")
 	drop.material = water

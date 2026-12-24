@@ -30,7 +30,7 @@ void fragment() {
 	float stroke = value_noise(paper * vec2(4.5, 28.0) + wash);
 	float grain = pigment_noise(paper * 97.0);
 	float fade = 1.0 - smoothstep(0.007, 0.04, length(fwidth(paper)));
-	vec3 base = COLOR.rgb * (0.93 + 0.14 * wash + fade * (0.062 * (stroke - 0.5) + 0.052 * (grain - 0.5)));
+	vec3 base = oak_tone(COLOR.rgb) * (0.93 + 0.14 * wash + fade * (0.062 * (stroke - 0.5) + 0.052 * (grain - 0.5)));
 	// Map material only to authored surfaces, leaving nails and reliefs clean.
 	if (UV.x > 21.5 && UV.x < 23.5) {
 		vec2 board = UV.x > 22.5 ? local.xy : local.yx;

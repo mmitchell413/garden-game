@@ -214,6 +214,14 @@ func _add_bloom(at: Vector3, axis: Vector3, open: float, scale := 1.0) -> void:
 			_mesh.crop_part(PlantMesh.DISC, at + axis * disc * 0.18, disc, center, 0.1, 0.3, PlantMesh.PETAL,
 				Basis(Quaternion(Vector3.UP, axis)) * Basis.from_scale(Vector3(1, 1.0 + bloom.get("cone", 0.0), 1)))
 		"double":
+			if bloom.has("head"):
+				# Full heads open from a tight, tall bud.
+				var is_ruffled: bool = bloom["head"] == "rosette"
+				var full := size * lerpf(0.55, 0.86, spread)
+				_mesh.crop_part(PlantMesh.ROSETTE if is_ruffled else PlantMesh.POMPOM, at + axis * full * 0.5, full, color, 0.1, 0.25,
+					PlantMesh.PETAL, Basis(Quaternion(Vector3.UP, axis)) * Basis.from_scale(Vector3(1, lerpf(1.25, 0.95, spread), 1)),
+					color.darkened(0.1))
+				return
 			for ring in 5:
 				var count := 11 - ring * 2
 				var length := size * lerpf(0.75, 1.0, spread) * (1.0 - ring * 0.16)
@@ -238,17 +246,19 @@ func _add_bloom(at: Vector3, axis: Vector3, open: float, scale := 1.0) -> void:
 			_add_petals(at, axis, petals, size, size * bloom.get("wide", 0.8), lerpf(1.2, bloom.get("tilt", 0.15), spread), 0.2, color)
 			_mesh.ball(at + axis * size * 0.08, size * 0.24, center, Vector3.ONE, 0.1, 0.3, center, 4, 7)
 		"globe":
-			# Many small flowers in a ball, as on chives and hydrangeas.
+			# Many small flowers in a ball, as on chives and hydrangeas, or the scales of an artichoke.
 			var count: int = bloom.get("count", 26)
 			var budded := _stem_color.lightened(0.2).lerp(color, spread)
+			if count < 30:
+				var head := PlantMesh.FLORETS if bloom.has("petals") else PlantMesh.POSY
+				_mesh.crop_part(head, at, size * lerpf(0.7, 1.05, spread), budded.lightened(0.08), 0.1, 0.3, PlantMesh.PETAL,
+					Basis(Quaternion(Vector3.UP, axis)), budded.darkened(0.12))
+				return
 			_mesh.ball(at, size * 0.8, budded.darkened(0.12), Vector3.ONE, 0.1, 0.3, budded.darkened(0.12), 6, 9)
 			for i in count:
 				var up := 1.0 - 1.7 * (i + 0.5) / count
 				var out := Vector3(cos(i * GOLDEN_TURN) * sqrt(1.0 - up * up), up, sin(i * GOLDEN_TURN) * sqrt(1.0 - up * up))
-				if bloom.get("petals", 0) > 0:
-					_add_petals(at + out * size * 0.8, out, 4, size * 0.3, size * 0.27, 0.3, 0.2, _shade(budded), "ray", i)
-				else:
-					_mesh.petal(at + out * size * 0.7, out, out.cross(Vector3(0.3, 0.9, 0.1)).normalized(), size * 0.42, size * 0.22, _outline("pointed"), _shade(budded), 0.0)
+				_mesh.petal(at + out * size * 0.7, out, out.cross(Vector3(0.3, 0.9, 0.1)).normalized(), size * 0.42, size * 0.22, _outline("pointed"), _shade(budded), 0.0)
 		"umbel":
 			var rays := 7
 			for i in rays:

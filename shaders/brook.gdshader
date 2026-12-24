@@ -8,7 +8,7 @@ render_mode cull_disabled, depth_draw_opaque;
 
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform float ground_size = 128.0;
-uniform vec3 pool : source_color = vec3(0.23, 0.54, 0.53);
+uniform vec3 pool : source_color = vec3(0.17, 0.41, 0.43);
 uniform float impact = -10.0;
 varying vec3 world_position;
 

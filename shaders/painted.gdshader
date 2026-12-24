@@ -65,6 +65,15 @@ void fragment() {
 	if ((finish == WILDLIFE || finish == SKIN) && UV.x > 0.5) {
 		base = markings(base, local, UV);
 	}
+	if (finish == PICKET || finish == BARK || finish == TOOL || (finish == JOINERY && (UV.x < 52.5 || UV.x > 57.5))) {
+		base = oak_tone(base);
+	} else if (finish == MASONRY || (finish == JOINERY && UV.x < 53.5)) {
+		// Log walls share this finish with the stone ones.
+		base = oak_tone(stone_tone(base));
+	} else if (finish == SLATE && (UV.x < 43.0 || UV.x > 45.0)) {
+		// Eaves and ridge boards around the tiles.
+		base = oak_tone(base);
+	}
 	vec3 n = normalize(axis);
 	vec2 p = vec2(local.x + 0.68 * local.z, local.y - 0.42 * local.z);
 	float wash = daubs(p * 12.0);
@@ -181,7 +190,7 @@ void fragment() {
 		brush = vec2(local.y + 0.2 * local.x - 0.28 * local.z, local.x - 0.6 * local.z);
 		lightness = 0.105;
 		base += warm * (0.038 + 0.021 * smoothstep(0.18, 0.73, local.y));
-		base *= mix(vec3(0.9, 0.81, 0.86), vec3(0.87, 1.21, 1.13), smoothstep(0.16, 0.78, local.y));
+		base *= mix(vec3(0.88, 0.84, 0.88), vec3(0.88, 1.2, 1.14), smoothstep(0.16, 0.78, local.y));
 		// Worn band and a thin, lighter turn of the rolled hem.
 		base += warm * (0.042 * smoothstep(0.36, 0.83, n.y) + 0.025 * edge);
 	} else if (finish == SKIN) {
@@ -272,7 +281,7 @@ void fragment() {
 		}
 		base *= 0.995 + 0.078 * mineral;
 		base += vec3(0.03, 0.024, 0.017) * smoothstep(0.28, 0.59, mineral);
-		base *= mix(vec3(0.80, 0.76, 0.83), vec3(0.98, 0.97, 0.96), smoothstep(-0.65, 0.48, n.y));
+		base *= mix(vec3(0.83, 0.79, 0.81), vec3(1.03, 1.01, 0.97), smoothstep(-0.65, 0.48, n.y));
 		base += warm * 0.031 * smoothstep(0.23, 0.81, n.y);
 		brush = vec2(p.y + p.x * 0.14, p.x) * 0.28;
 		// The centre of each fieldstone sits proud of the lime mortar.
@@ -284,7 +293,7 @@ void fragment() {
 			float fleck = volume_noise(local * 37.0);
 			float lichen = smoothstep(0.59, 0.75, fleck * 0.37 + deposit * 0.63);
 			float joint = smoothstep(0.36, 0.49, mineral_edge);
-			base *= mix(vec3(1.0), vec3(0.75, 0.71, 0.78), joint);
+			base *= mix(vec3(1.0), vec3(0.86, 0.81, 0.77), joint);
 			base = mix(base, vec3(0.26, 0.29, 0.094), lichen * lip * (0.23 + 0.52 * damp));
 			float grit = smoothstep(0.76, 0.875, fleck) * (1.0 - smoothstep(0.01, 0.04, length(fwidth(local))));
 			base *= 1.0 + 0.064 * mineral + 0.1 * rock.y - 0.135 * lip;
@@ -403,7 +412,7 @@ void fragment() {
 		// Broken tufts along the nap, with quiet areas between them.
 		float nap = daubs(brush * vec2(238.0, 86.0));
 		float tuft = smoothstep(0.17, 0.33, nap) * smoothstep(-0.18, 0.28, tooth);
-		base *= 0.977 + 0.045 * tooth + 0.11 * tuft;
+		base *= 0.985 + 0.035 * tooth + (finish == FELT ? 0.036 : 0.075) * tuft;
 		base += vec3(0.047, 0.039, 0.026) * edge * (0.78 + tooth * 0.34);
 	}
 	lightness *= grain ? 0.62 : 0.39;

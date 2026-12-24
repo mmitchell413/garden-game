@@ -5,6 +5,10 @@ extends RefCounted
 
 const BUD := preload("res://assets/models/crops/bud.glb")
 const DISC := preload("res://assets/models/crops/disc.glb")
+const POMPOM := preload("res://assets/models/crops/pompom.glb")
+const FLORETS := preload("res://assets/models/crops/florets.glb")
+const ROSETTE := preload("res://assets/models/crops/rosette.glb")
+const POSY := preload("res://assets/models/crops/posy.glb")
 const RIGID := 0.0
 const LEAFY := 1.0
 ## Petals let light through as leaves do, but never yellow.

@@ -3,6 +3,7 @@ shader_type spatial;
 #include "season.gdshaderinc"
 #include "model_light.gdshaderinc"
 #include "toon_light.gdshaderinc"
+#include "timber.gdshaderinc"
 
 varying vec3 world;
 
@@ -18,7 +19,7 @@ void fragment() {
 	float brush = value_noise(p * vec2(13.0, 28.0) + wash);
 	float tooth = pigment_noise(79.0 * p);
 	float moss = smoothstep(0.668, 0.838, wash * 0.62 + brush * 0.21 + up * 0.25 + tooth * 0.08);
-	vec3 pigment = COLOR.rgb * (0.86 + 0.17 * wash + 0.09 * brush + 0.048 * tooth);
+	vec3 pigment = oak_tone(COLOR.rgb) * (0.86 + 0.17 * wash + 0.09 * brush + 0.048 * tooth);
 	// Pale lichen tips only along the high edge of a damp patch.
 	float lip = moss * (1.0 - moss) * smoothstep(0.5, 0.76, tooth);
 	pigment += vec3(0.31, 0.26, 0.08) * lip;

@@ -97,7 +97,7 @@ void fragment() {
 	float sparkle = smoothstep(0.68, 0.89, 0.58 * ripple + 0.42 * fleck);
 	float sun = light_path(ray, ripple);
 	float glint = wave_catch(ripple, fleck);
-	color += vec3(0.14, 0.18, 0.16) * glint * (1.0 - 0.65 * rainfall);
+	color += vec3(0.095, 0.12, 0.112) * glint * (1.0 - 0.65 * rainfall);
 	color *= 0.76 + 0.24 * smoothstep(-0.12, 0.15, gap);
 	color += vec3(0.26, 0.23, 0.16) * (lap + bank_lap) * smoothstep(0.34, 0.76, fleck);
 	color += vec3(0.14, 0.14, 0.11) * sparkle + vec3(0.5) * rain_rings(at, TIME);

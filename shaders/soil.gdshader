@@ -10,8 +10,8 @@ uniform sampler2D roots : filter_nearest, repeat_disable;
 uniform vec2 grid = vec2(6.0, 3.0);
 // Where the bed starts on the lawn, so no two beds have the same crumbs.
 uniform vec2 corner = vec2(0.0);
-uniform vec3 dry : source_color = vec3(0.485, 0.347, 0.28);
-uniform vec3 wet : source_color = vec3(0.315, 0.218, 0.202);
+uniform vec3 dry : source_color = vec3(0.42, 0.312, 0.24);
+uniform vec3 wet : source_color = vec3(0.288, 0.198, 0.158);
 uniform vec3 crust : source_color = vec3(0.545, 0.439, 0.302);
 uniform vec3 weeds : source_color = vec3(0.45, 0.55, 0.30);
 
@@ -103,7 +103,7 @@ void fragment() {
 	float wash = value_noise(paper * 6.5);
 	// Sample through the clods so a patch never stretches down a steep face.
 	float brush = layer > 0.5 ? volume_noise(world * 32.0 + wash)
-		: pigment_noise(paper * vec2(24.0, 39.0) + wash);
+		: pigment_noise(paper * vec2(29.0, 33.0) + wash);
 	float close = 1.0 - smoothstep(0.3, 1.05, length(fwidth(world * 92.0)));
 	float grain = layer > 0.5 ? volume_noise(world * 92.0 + brush)
 		: value_noise(paper * 92.0 + brush);
@@ -115,7 +115,7 @@ void fragment() {
 	vec3 color = mix(bare, garden_pigment(wet) * (1.0 + weeds_here * 0.5), damp);
 	float up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 	if (layer > 0.5) {
-		color *= mix(vec3(0.76, 0.7, 0.71), vec3(1.29, 1.23, 1.19), tint);
+		color *= mix(vec3(0.8, 0.77, 0.75), vec3(1.24, 1.21, 1.17), tint);
 		color *= mix(COLOR.rgb, vec3(COLOR.r), 0.84) * (0.88 + 0.22 * smoothstep(0.1, 1.0, up));
 	} else {
 		vec3 shade = texture(contact, at).rgb;
@@ -129,8 +129,8 @@ void fragment() {
 	color *= mix(1.0, 0.67 + 0.39 * smoothstep(0.0, 0.08, relief), rake);
 	// Round broken clods with a broad ochre shoulder and cool, moist seams.
 	float clump = brush + 0.15 * (fleck - 0.5);
-	float shoulder = smoothstep(0.56, 0.65, clump);
-	float seam = 1.0 - smoothstep(0.28, 0.37, clump);
+	float shoulder = smoothstep(0.46, 0.76, clump);
+	float seam = 1.0 - smoothstep(0.2, 0.46, clump);
 	float broad = 0.715 + 0.19 * wash + 0.26 * brush + 0.09 * fleck;
 	broad += close * (0.086 * shoulder - 0.135 * seam);
 	color *= broad * mix(vec3(0.88, 0.81, 0.85), vec3(1.09, 1.015, 0.95), smoothstep(-0.08, 0.92, up));
@@ -142,7 +142,7 @@ void fragment() {
 	float board = 1.0 - smoothstep(0.0, 0.22, wall + (brush - 0.5) * 0.08);
 	// Warm dry shoulders above plum-coloured pockets. Compost stays in the hollows.
 	float pocket = clamp(seam * (0.36 + 0.45 * damp) + board * 0.27, 0.0, 1.0);
-	color *= mix(vec3(1.0), vec3(0.74, 0.62, 0.79), pocket);
+	color *= mix(vec3(1.0), vec3(0.74, 0.67, 0.66), pocket);
 	color += vec3(0.034, 0.019, 0.007) * shoulder * worked * (1.0 - damp) * max(up, 0.0);
 	if (layer < 0.5) {
 		// A forked root or a short, square-ended piece of straw, aligned to the soil.
@@ -160,7 +160,7 @@ void fragment() {
 		float show = smoothstep(0.77, 0.89, seed) * smoothstep(0.22, 0.49, brush);
 		color = mix(color, vec3(0.42, 0.24, 0.094) * (1.0 - damp * 0.56), fibre * show * close * (0.21 + 0.42 * soil.b));
 	}
-	color *= mix(vec3(1.0), vec3(0.49, 0.45, 0.56), max(board, root.x - root.y));
+	color *= mix(vec3(1.0), vec3(0.5, 0.45, 0.45), max(board, root.x - root.y));
 	color = mix(color, FROST, frost_cover * 0.35 * brush);
 	color += vec3(0.39, 0.42, 0.45) * splash(soil_world, TIME, length(VERTEX)) * max(up, 0.0);
 	ALBEDO = mix(color, SNOW, snow_on(up, 0.6 - 2.0 * relief + 0.24 * (wash - 0.5)));

@@ -312,6 +312,13 @@ when editing the model. The horizontal coordinate selects the arm and the vertic
 coordinate blends the torso, shoulder and wrist poses in `GnomeModel`. The gloves
 remain separate so the character can relax, wave and grip tools.
 
+### Rebuilding the sculpted models
+
+Pond stones, boulders, lily pads, crumbled soil and the full flower heads are sculpted in
+Blender 5.3 by a script. Run `blender --background --python tools/models/sculpted.py` and let
+Godot reimport the meshes. Wood and stone pigments pass through `oak_tone` and `stone_tone` in
+`shaders/timber.gdshaderinc`, which hold them to the honey oak and warm limestone of the key art.
+
 ## Test and review
 
 `tests/run.sh` runs every automated test, including a host, three guests and a fifth visitor

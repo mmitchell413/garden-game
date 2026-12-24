@@ -563,7 +563,7 @@ func _draw_drift(scene: PackedScene, poses: Array[Transform3D]) -> void:
 
 func _add_pond_life(water: ShaderMaterial) -> void:
 	var pads := PackedVector3Array()
-	var center := Vector3(_map.pond.x, MapData.WATER_LEVEL + 0.03, _map.pond.y)
+	var center := Vector3(_map.pond.x, MapData.WATER_LEVEL + 0.045, _map.pond.y)
 	for spot: Vector3 in [Vector3(1.8, 0.0, 1.3), Vector3(2.7, 0.0, 0.4), Vector3(-2.2, 0.0, -2.0), Vector3(-1.4, 0.0, -3.0),
 			Vector3(0.4, 0.0, 3.2), Vector3(-3.4, 0.0, 1.4)]:
 		var size := _rng.randf_range(0.8, 1.4)
@@ -584,7 +584,7 @@ func _add_pond_life(water: ShaderMaterial) -> void:
 			continue
 		var point := _map.pond + Vector2.from_angle(angle) * (_map.pond_radius + 0.55 + _rng.randf_range(-0.12, 0.12))
 		var turn := Basis(Vector3.UP, -angle + _rng.randf_range(-0.2, 0.2))
-		rim.append(Transform3D(turn.scaled_local(Vector3(0.8, 0.42, _rng.randf_range(0.9, 1.2))), _map.on_ground(point)))
+		rim.append(Transform3D(turn.scaled_local(Vector3(_rng.randf_range(0.74, 0.95), _rng.randf_range(0.5, 0.68), _rng.randf_range(0.86, 1.02))), _map.on_ground(point)))
 		rim_tints.append(Color.WHITE.lerp(Color("dac8bb"), _rng.randf()))
 	_paint_many(BANK, GardenKit.Finish.MASONRY, rim, rim_tints)
 	# Reeds around the far shore, and a few boulders.

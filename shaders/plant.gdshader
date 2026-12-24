@@ -76,7 +76,7 @@ void fragment() {
 		if (crop == 1) {
 			// Keep the ripening colour of each truss visible under the golden shoulder.
 			float shoulder = smoothstep(0.48, 0.98, top + blush * 0.37);
-			color = mix(color, color * vec3(0.85, 1.18, 0.78) + vec3(0.025, 0.036, 0.0), shoulder);
+			color = mix(color, color * vec3(0.95, 1.12, 0.85) + vec3(0.012, 0.018, 0.0), shoulder);
 			sheen *= 1.42;
 		} else if (crop == 2 || crop == 5) {
 			float foot = rest.y + (speckle - 0.5) * 0.044 + blush * 0.034;

@@ -26,11 +26,11 @@ void fragment() {
 		// Warm worn faces and lavender shadows below the rolled lip.
 		float edge = smoothstep(0.66, 1.0, UV.x);
 		float face = smoothstep(0.13, 0.93, n.y);
-		pigment = mix(pigment, vec3(0.88, 0.74, 0.61), 0.12 + face * 0.13);
+		pigment = mix(pigment, vec3(0.80, 0.70, 0.565), 0.4 + face * 0.2);
 		// The worn bevel catches a narrow warm highlight above a cooler foot.
 		float rim = smoothstep(0.82, 0.94, UV.x) * (1.0 - smoothstep(0.94, 1.0, UV.x));
 		pigment += vec3(0.064, 0.049, 0.027) * rim * (0.54 + wash);
-		pigment *= mix(vec3(0.81, 0.79, 0.92), vec3(1.0), face);
+		pigment *= mix(vec3(0.82, 0.78, 0.8), vec3(1.0), face);
 		float vein = value_noise(vec2(p.x - p.y * 0.46, p.y) * vec2(5.0, 13.0) + wash);
 		float chalk = smoothstep(0.64, 0.88, vein + (stroke - 0.5) * 0.23);
 		// Expose short seams of chalk along the boundary of a mineral patch.
