@@ -468,7 +468,7 @@ func _test_gathering() -> void:
 	_check(not other.wilds.standing.keys().any(func(id: int) -> bool: return garden.wilds.standing.has(id)), "and none answers to an old name")
 	var guest := Garden.from_dictionary(garden.to_dictionary())
 	_equal(guest.wilds.standing, garden.wilds.standing, "guests see the same ones")
-	_equal(guest.wilds.night, 3, "and know which night they are from")
+	_equal(guest.wilds.day, 3, "and know which day they are from")
 	var id: int = garden.wilds.standing.keys()[0]
 	var node := garden.wilds.standing[id].duplicate()
 	var kind := RawMaterial.find(node["kind"])
@@ -488,8 +488,8 @@ func _test_gathering() -> void:
 	raw.erase("wilds")
 	raw["market"].erase("materials")
 	raw["market"].erase("crafted")
-	_check(Garden.from_dictionary(raw) != null and Garden.from_dictionary(raw).wilds.night == -1, "older saves open and wait for new nodes")
-	raw["wilds"] = {"night": 1, "standing": {5: {"kind": "gold", "at": Vector2.ZERO, "left": 1}, 6: "log"}}
+	_check(Garden.from_dictionary(raw) != null and Garden.from_dictionary(raw).wilds.day == 0, "older saves open and wait for new nodes")
+	raw["wilds"] = {"day": 1, "standing": {5: {"kind": "gold", "at": Vector2.ZERO, "left": 1}, 6: "log"}}
 	_check(Garden.from_dictionary(raw).wilds.standing.is_empty(), "nonsense nodes are left out")
 
 
