@@ -13,10 +13,10 @@ const MOMENTS: Array[Array] = [
 	[0.0, "1b2350", "34396e", "a3b0e6", 0.40, "6c6699", 0.46],
 	[4.8, "25305f", "5a5184", "a3b0e6", 0.34, "766c9c", 0.46],
 	[6.0, "8fb4d2", "f9c6a0", "ffbe8c", 0.50, "a48fb2", 0.52],
-	[7.5, "709fe0", "f8dfbe", "ffdcae", 0.72, "b19aa9", 0.52],
-	[10.0, "488ce5", "c1dafa", "ffe6c9", 0.85, "a0aac9", 0.44],
-	[14.0, "3f81e2", "c6dbfb", "ffe7c7", 0.88, "a2a9c7", 0.44],
-	[17.5, "82b0cf", "f6dfb6", "ffd798", 0.84, "a29ab7", 0.46],
+	[7.5, "5c9ae8", "e6e6dc", "ffdfb4", 0.80, "b8a7ab", 0.54],
+	[10.0, "488ce5", "c1dafa", "ffe8c6", 0.91, "a9b0c4", 0.46],
+	[14.0, "3f81e2", "c6dbfb", "ffe9c5", 0.94, "aab0c3", 0.46],
+	[17.5, "82b0cf", "f6dfb6", "ffda9c", 0.89, "a29ab7", 0.46],
 	[19.3, "7279a8", "fbb27c", "ffa768", 0.62, "9a80a8", 0.48],
 	[20.5, "414a80", "cf7f84", "f09a84", 0.20, "7d6c9f", 0.46],
 	[21.5, "202a5a", "49467a", "a3b0e6", 0.38, "6f689b", 0.46],
@@ -113,6 +113,8 @@ func _ready() -> void:
 		_environment.tonemap_mode = Environment.TONE_MAPPER_REINHARDT
 		_environment.tonemap_exposure = 1.27
 		_environment.tonemap_white = 1.46
+		# The soft tonemapper greys the midday garden. Put back some of its colour.
+		_environment.adjustment_enabled = true
 	_environment.fog_enabled = true
 	_environment.fog_mode = Environment.FOG_MODE_DEPTH
 	_environment.fog_depth_begin = 9.0
@@ -175,8 +177,10 @@ func show_sky(hour: float, weather: WeatherView) -> void:
 	RenderingServer.global_shader_parameter_set("canopy_light", daylight)
 	if _forward:
 		# A gentle daylight shoulder keeps the pale stone and cloud highlights distinct.
-		_environment.tonemap_exposure = 1.27 + 0.042 * daylight
+		_environment.tonemap_exposure = 1.27 + 0.13 * daylight
 		_environment.tonemap_white = 1.46 + 0.12 * daylight
+		_environment.adjustment_contrast = 1.0 + 0.06 * daylight
+		_environment.adjustment_saturation = 1.0 + 0.1 * daylight
 	_light.light_color = glow
 	_light.light_energy = strength * direct * (1.8 if _forward else 1.0)
 	var toward := sun if is_day else moon

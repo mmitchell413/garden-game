@@ -47,6 +47,7 @@ MARKINGS = {
     "fish_spots": 14, "fish_bars": 15, "bunny": 16, "sun": 17, "pumpkin": 18,
     "snowman": 19, "mushroom": 20, "perch_bars": 21,
     "board": 22, "upright": 23, "stipe": 24, "log_bark": 25, "shingle": 26,
+    "plumage": 27, "fuzz": 28,
 }
 
 

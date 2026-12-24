@@ -71,6 +71,7 @@ def insect(i, base, accent):
     body = Model()
     if bee:
         bee_body(body,i,base)
+        body.mark("fuzz")
     else:
         oval(body,O,(.033,.033,.063),"75513b" if i in (21,28,29) else base,18)
         for k in range(7):

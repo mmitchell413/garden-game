@@ -110,6 +110,7 @@ def robin(name="robin", back="896348", throat=None, tips="69463b", bill_color="5
         return (x, y, z), add(mul(tint, 1-front), mul(chest, front*(.81+.19*sin(i*.24))))
     m.profile((0, .28, 0), [(.198*sin(t), .176*cos(t), .89+.13*sin(t))
               for t in ((i/18-.5)*3.07 for i in range(19))], back, 36, deform=bib)
+    m.mark("plumage")
     for j in range(-2, 3):
         length = {"wren":.355,"short":.29,"spear":.31,"long":.666,"hook":.59,"crest":.535}.get(form,.469)
         end = (j*.039,.33+.146*(form=="wren")-.007*abs(j),length-.021*abs(j))
@@ -234,6 +235,7 @@ def visitors():
             m.mark("bee_stripes")
         else:
             oval(m, O, (.018,.019,.091), "684036")
+            m.mark("fuzz")
         r = .036 if bee else .024
         start = len(m.points)
         oval(m, (0,0,-.063), (r,r,r), "603638",20)

@@ -155,6 +155,22 @@ void fragment() {
 			float tips = smoothstep(0.02, 0.29, tuft) * smoothstep(-0.07, 0.05, away);
 			base *= 1.0 + 0.16 * tips - 0.055 * smoothstep(-0.12, 0.28, -tuft);
 		}
+		if (abs(UV.x - 27.0) < 0.5) {
+			// Rows of rounded breast and back feathers, each tip over the row below.
+			float rows = 7.5 * asin(clamp((local.y - 0.28) / 0.2, -1.0, 1.0));
+			float around = atan(local.x, -local.z) * 2.0690;
+			float row = floor(rows);
+			float u = fract(around + 0.5 * mod(row, 2.0)) - 0.5;
+			float tip = rows - row - 1.35 * u * u - 0.16 * daubs(local.xy * 70.0);
+			float near = 1.0 - smoothstep(0.35, 0.9, fwidth(rows));
+			float girth = smoothstep(0.03, 0.1, length(local.xz)) * near * (0.75 + 0.9 * daubs(vec2(around, rows) * 0.8));
+			base *= 1.0 + girth * (0.13 * smoothstep(0.0, 0.12, tip) * (1.0 - smoothstep(0.1, 0.7, tip))
+				- 0.15 * (1.0 - smoothstep(-0.04, 0.08, tip)) * smoothstep(-0.45, -0.02, tip));
+		} else if (abs(UV.x - 28.0) < 0.5) {
+			// Short fur combed back from the head.
+			vec2 lock = vec2(atan(local.x, local.y) * 5.0, local.z * 48.0);
+			base *= 1.0 + 0.2 * daubs(lock * vec2(2.2, 0.8) + 0.4 * wash);
+		}
 		float sky = dot(NORMAL, VIEW_MATRIX[1].xyz);
 		float pigment = smoothstep(0.15, 0.46, max(base.r, max(base.g, base.b)));
 		base *= mix(vec3(0.78, 0.73, 0.83), vec3(1.02, 1.01, 0.97), smoothstep(-0.77, 0.64, sky));

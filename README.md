@@ -319,6 +319,10 @@ Blender 5.3 by a script. Run `blender --background --python tools/models/sculpte
 Godot reimport the meshes. Wood and stone pigments pass through `oak_tone` and `stone_tone` in
 `shaders/timber.gdshaderinc`, which hold them to the honey oak and warm limestone of the key art.
 
+Finish with `blender --background --python tools/models/finish.py` after running any model script.
+It rounds off the plainest models and paints soft shade into their creases. Models that already
+have it are skipped, so it only touches the ones you rebuilt.
+
 ## Test and review
 
 `tests/run.sh` runs every automated test, including a host, three guests and a fifth visitor

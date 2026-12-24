@@ -110,6 +110,12 @@ void fragment() {
 		// Follow the unbent plant so washes stay put during gusts.
 		float wash = value_noise(place * vec2(7.0, 11.0)) - 0.5;
 		color *= 1.0 + wash * 0.052;
+		// Fresh, sunny greens. Petals and yellowed leaves keep their own colour.
+		color *= mix(vec3(1.0), vec3(1.24, 1.2, 1.02),
+			COLOR.a * smoothstep(0.0, 0.08, color.g - color.r) * (1.0 - 0.75 * smoothstep(0.3, 0.6, color.g)));
+		if (crop == 3) {
+			color *= vec3(0.84, 0.92, 0.95);
+		}
 		if (blade_uv.x > 0.0) {
 			// Each side vein curves towards the tip. Let small marks merge
 			// into the wash before they become thinner than a pixel.

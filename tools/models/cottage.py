@@ -134,8 +134,8 @@ def moss_carpet(m, uv, patches):
     """Sample all tufts on one surface so overlaps share colour, height and normals."""
     samples = {}
     # Cover the ridge, gables and eaves with one extra row around the fringe.
-    step = .196
-    columns, bottom, top = 22, -25, 1
+    step = .2156
+    columns, bottom, top = 20, -23, 1
     for i in range(-columns, columns+1):
         for j in range(bottom, top+1):
             x, y = i*step, j*step
@@ -206,7 +206,7 @@ def roof():
                        tilt=.185,closed=border,exposed=None if border else (0,1,2,3,4))
                 m.surface_uv(start,44,x+w/2,y+.345,w,.69)
                 # Moss grows in connected islands and spills past the lower lip.
-                if sin(x*2.1+row*.55)+cos(row*1.32-x*.6)+rand(-.6,.6) > .37 or (row == 0 and sin(2*x) > -.42):
+                if sin(x*2.1+row*.55)+cos(row*1.32-x*.6)+rand(-.6,.6) > -.02 or (row == 0 and sin(2*x) > -.42):
                     for k in range(rng.choice((1,1,2))):
                         size = rand(.26,.44)
                         cx, cy = x+rand(.175,w-.175), y+rand(.1,.39)
