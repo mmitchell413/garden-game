@@ -1323,18 +1323,18 @@ func _test_butterflies() -> void:
 	for bad in [-1, 3]:
 		_check(garden.net_butterfly(spot, bad, map, 10).is_empty(), "reject unknown patches")
 	var guest := Garden.from_dictionary(garden.to_dictionary())
-	for season in 4:
-		garden.current_day = 1 + season * GardenCalendar.DAYS_PER_SEASON
+	for day in range(1, 5):
+		garden.current_day = day
 		var patch := garden.net_butterfly(spot, 0, map, 7)
-		_equal(patch.butterfly, season + 2, "each season brings a new cottage visitor")
-		_equal(patch.sanctuary, season == 0, "only unlock the sanctuary once")
+		_check(patch.butterfly in Market.WINGS.HOMES.bugs(Place.HOME), "a cottage garden visitor")
+		_equal(patch.sanctuary, day == 1, "only unlock the sanctuary once")
 		guest.apply_patch(patch)
 		_check(guest.market.has_plan("sanctuary"), "shared sanctuary plan")
 		_check(garden.net_butterfly(spot, 0, map, 9).is_empty(), "duplicate swings are harmless")
 	for path in [1, 2]:
 		garden.net_butterfly(map.nectar[path], path, map, 17)
 	var saved := garden.market.to_dictionary()
-	_equal(Market.from_dictionary(saved).butterflies, 63, "all six species survive reload")
+	_equal(Market.from_dictionary(saved).butterflies, garden.market.butterflies, "every catch survives a reload")
 	saved.butterflies = -1
 	_equal(Market.from_dictionary(saved).butterflies, 0, "reject malformed collection")
 	saved.erase("butterflies")
@@ -1361,7 +1361,11 @@ func _test_field_guide() -> void:
 	_check(garden.observe_bird(spot, 0, map, 21).is_empty(), "perches empty at night")
 	_check(garden.observe_bird(Vector2.ZERO, 0, map, 6).is_empty(), "no distant sightings")
 	_check(garden.observe_bird(spot, -1, map, 6).is_empty(), "no unknown perches")
-	for day in range(1, GardenCalendar.DAYS_PER_YEAR + 1):
+	# A year in each garden in turn meets everything that lives there.
+	for visit in GardenCalendar.DAYS_PER_YEAR * Place.all().size():
+		var day := visit % GardenCalendar.DAYS_PER_YEAR + 1
+		Place.here = Place.all()[visit / GardenCalendar.DAYS_PER_YEAR]
+		map = Place.here.map()
 		garden.current_day = day
 		for path in map.nectar.size():
 			var feet := map.nectar[path]
@@ -1372,7 +1376,8 @@ func _test_field_guide() -> void:
 			var catch_patch := garden.net_butterfly(feet, path, map, 12)
 			if not catch_patch.is_empty():
 				guest.apply_patch(catch_patch)
-				_equal(Market.WINGS.trail(catch_patch.butterfly), path, "journal identifies the path")
+				_equal(Market.WINGS.next_sighting(catch_patch.butterfly, day, 12, false), {"day": day, "path": path}, "journal identifies the path")
+	Place.here = Place.find(Place.HOME)
 	var saved := Market.from_dictionary(guest.market.to_dictionary())
 	_equal(saved.butterflies, (1 << 36) - 1, "all bugs can be caught, shared and saved")
 	_equal(saved.birds, (1 << 30) - 1, "all birds can be spotted, shared and saved")
@@ -1383,8 +1388,9 @@ func _test_field_guide() -> void:
 	_equal(Market.from_dictionary(raw).birds, 0, "old saves start with no sightings")
 	_equal(Market.FISH.IDS.size(), 34, "full pond catalogue")
 	_equal(Market.WINGS.next_visit(0, 1, 20, true), "Today", "birds stay until nine")
-	_equal(Market.WINGS.next_visit(0, 1, 21, true), "Spring 11", "next bird visit after dusk")
-	_equal(Market.WINGS.next_visit(2, 23, 18, false), "Spring 1", "seasonal butterfly returns next year")
+	_equal(Market.WINGS.next_visit(0, 1, 21, true), "Spring 4", "next bird visit after dusk")
+	_equal(Market.WINGS.next_visit(8, 60, 21, true), "Autumn and Winter  ·  Alpine Ledge", "birds that live elsewhere name their garden")
+	_equal(Market.WINGS.next_visit(26, 1, 6, true, {"alpine": true}), "Spring to Autumn  ·  Alpine Ledge", "an open garden is named first")
 
 
 func _test_fishing() -> void:
@@ -1392,7 +1398,7 @@ func _test_fishing() -> void:
 	for season in 4:
 		var day := season * GardenCalendar.DAYS_PER_SEASON + 1
 		for i in Market.FISH.IDS.size():
-			_equal(Market.FISH.available(i, day), i < 2 or (i - 2) % 4 == season, "two residents and seasonal visitors")
+			_equal(Market.FISH.available(i, day), i in Market.WINGS.HOMES.fish(Place.HOME) and (i < 2 or (i - 2) % 4 == season), "two residents and seasonal visitors")
 		for attempt in 8:
 			var before := garden.market.fish_records.duplicate()
 			var fish := Market.FISH.land(garden.market.fish_records, day)

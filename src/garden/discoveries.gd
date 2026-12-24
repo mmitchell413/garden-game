@@ -116,7 +116,7 @@ func choose(today: DayWeather, seed_value: int, market: Market, has_perch: bool,
 	if id == "wings":
 		for offset in 3:
 			var path := (variant + offset) % 3
-			if not (market.butterflies & (1 << Market.WINGS.species(path, day))):
+			if not (market.butterflies & (1 << Market.WINGS.species(path, day, Place.HOME))):
 				variant = path
 				break
 	if id == "lantern" and not market.has_plan("moon_lamp"):
@@ -154,7 +154,7 @@ func clue(hour: float, market: Market, site: String) -> String:
 		"wings":
 			if hour >= 18.0:
 				return "The insects have folded their wings for the evening."
-			return "From 7 am to 6 pm, look for a %s over the %s flowers." % [Market.WINGS.NAMES[Market.WINGS.species(variant, day)], Market.TRAILS[variant]]
+			return "From 7 am to 6 pm, look for a %s over the %s flowers." % [Market.WINGS.NAMES[Market.WINGS.species(variant, day, Place.HOME)], Market.TRAILS[variant]]
 		"tea": return "Bramble has a story to tell. Ask for a cup at his market stall."
 		"feather":
 			if stage:
@@ -315,5 +315,5 @@ func trail(feet: Vector2, map: MapData, market: Market, hour: float) -> Dictiona
 
 func sweep(path: int, feet: Vector2, map: MapData, hour: float) -> Dictionary:
 	if active("wings") and path == variant and Market.WINGS.flying(hour) and feet.distance_to(map.nectar[path]) <= Market.WINGS.REACH:
-		return _change("The %s flutters free." % Market.WINGS.NAMES[Market.WINGS.species(path, day)])
+		return _change("The %s flutters free." % Market.WINGS.NAMES[Market.WINGS.species(path, day, Place.HOME)])
 	return {}

@@ -35,6 +35,15 @@ static func season_name(day: int) -> String:
 	return SEASON_NAMES[season_of(day)].to_lower()
 
 
+## Some seasons in a few words, such as "Autumn and Winter" or "Spring to Autumn".
+static func span(seasons: Array) -> String:
+	if seasons.is_empty() or seasons.size() == SEASON_NAMES.size():
+		return "All year"
+	if seasons.size() == 3 and seasons == [Season.SPRING, Season.SUMMER, Season.AUTUMN]:
+		return "Spring to Autumn"
+	return " and ".join(PackedStringArray(seasons.map(func(season: int) -> String: return SEASON_NAMES[season])))
+
+
 static func day_of_season(day: int) -> int:
 	return (day - 1) % DAYS_PER_SEASON + 1
 

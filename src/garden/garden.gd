@@ -108,7 +108,7 @@ const BEE_CROPS := ["cucumber", "zucchini", "strawberry", "pumpkin", "cantaloupe
 ## What every plant keeps track of. Saves from older versions get these for anything new.
 const NEW_PLANT := {
 	"species": "", "variety": false, "spot": Vector2.ZERO, "settled": false, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
-	"ripe_nights": 0, "picked": 0, "by": 1, "frosted": 0, "bruised": 0, "bent": 0, "ended": false,
+	"ripe_nights": 0, "waited": 0, "picked": 0, "by": 1, "frosted": 0, "bruised": 0, "bent": 0, "ended": false,
 	"chill": 0, "cropped": 0, "asleep": false, "pruned": false, "pollinated": false, "sweet": false,
 }
 
@@ -383,8 +383,8 @@ static func advance(species: Species, plant: Dictionary, score: float, day: int)
 ## Ends a yearly plant's crop and sets it towards the next.
 static func finish_year(species: Species, plant: Dictionary, day: int) -> void:
 	# A crop that ripened before New Year belongs to the year before.
-	plant["cropped"] = GardenCalendar.year_of(maxi(day - plant["ripe_nights"], 1))
-	plant.merge({"picked": 0, "ripe_nights": 0, "pruned": false, "pollinated": false, "sweet": false, "chill": 0, "care": 0.0, "nights": 0}, true)
+	plant["cropped"] = GardenCalendar.year_of(maxi(day - plant["ripe_nights"] - plant["waited"], 1))
+	plant.merge({"picked": 0, "ripe_nights": 0, "waited": 0, "pruned": false, "pollinated": false, "sweet": false, "chill": 0, "care": 0.0, "nights": 0}, true)
 	plant["growth"] = 0.0 if species.is_bulb() else maxf(species.days - species.rest_days, species.sprout_days)
 
 
@@ -920,11 +920,12 @@ func _pick(id: int, patch: Dictionary) -> void:
 	market.put_in_basket(species, yield_of(id), quality_of(id))
 	plant["pollinated"] = false
 	plant["picked"] += 1
-	plant["ripe_nights"] = 0
 	if species.is_yearly and (plant["picked"] >= species.picks or species.regrow_days <= 0.0):
 		finish_year(species, plant, current_day)
 		patch["plants"][id] = plant.duplicate()
 		return
+	plant["ripe_nights"] = 0
+	plant["waited"] = 0
 	if species.regrow_days > 0.0:
 		plant["growth"] = species.days - species.regrow_days
 		patch["plants"][id] = plant.duplicate()

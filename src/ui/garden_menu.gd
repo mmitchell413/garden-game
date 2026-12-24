@@ -394,8 +394,8 @@ func _count_text(which: String, market: Market) -> String:
 			return "%d of %d" % [market.harvested.size(), Species.all().size()]
 		"wildlife":
 			var wings := Market.WINGS
-			var seen := market.visits.size() + int(market.clover_days > 0) + _bits(market.butterflies) + _bits(market.birds)
-			return "%d of %d" % [seen, Market.VISITOR_GIFTS.size() + 1 + wings.NAMES.size() + wings.GUIDE.BIRD_NAMES.size()]
+			var seen := market.visits.size() + int(market.clover_days > 0) + _bits(market.butterflies) + _bits(market.birds) + market.finds.size()
+			return "%d of %d" % [seen, Market.VISITOR_GIFTS.size() + 1 + wings.NAMES.size() + wings.GUIDE.BIRD_NAMES.size() + Market.LOCAL.FINDS.size()]
 		"fish":
 			return "%d of %d" % [market.fish_records.size(), Market.FISH.IDS.size()]
 		"ribbons":
