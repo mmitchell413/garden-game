@@ -227,7 +227,7 @@ static func news(place: Place, market: Market, day: int, weather: Weather) -> St
 		if not hours.is_empty():
 			lines.append("Low tide at %s." % " and ".join(PackedStringArray(hours)))
 	if drift(place, weather, day) > DRIFT:
-		lines.append("The storm left driftwood on the beach.")
+		lines.append("Rough seas left driftwood on the beach.")
 	return " ".join(lines)
 
 
