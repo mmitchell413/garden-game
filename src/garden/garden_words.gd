@@ -402,7 +402,7 @@ static func arrival_notes(place: Place, garden: Garden, today: DayWeather) -> Ar
 		var gift := Species.find(place.welcome)
 		notes.append("The moles have dug you a bed and planted %s young %s plants. Your seeds, coins and tools came along." % ["three" if Garden.welcome_count(gift) == 3 else "two", gift.title])
 	else:
-		notes.append("Everything is just as you left it.")
+		notes.append("Nothing has wilted or spoiled while you were away.")
 		var ready := {}
 		for id in garden.plants:
 			if garden.is_ready(id):
@@ -412,6 +412,19 @@ static func arrival_notes(place: Place, garden: Garden, today: DayWeather) -> Ar
 	if today.has_frost():
 		notes.append("Expect frost tonight.")
 	return notes
+
+
+## Where a basket would be welcome, from Session.visits.
+static func news_from_elsewhere(visits: Dictionary) -> Array[String]:
+	var waiting := PackedStringArray()
+	for place in Place.all():
+		var ready: int = visits.get(place.id, {}).get("ready", 0)
+		if ready:
+			waiting.append("%d at %s" % [ready, place.title])
+	var news: Array[String] = []
+	if not waiting.is_empty():
+		news.append("Ready to pick elsewhere: %s." % ", ".join(waiting))
+	return news
 
 
 ## A few lines for the morning, good news first.

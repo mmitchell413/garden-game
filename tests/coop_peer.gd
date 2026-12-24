@@ -401,6 +401,7 @@ func _go_travelling(own: Gnome) -> void:
 	_check(Session.garden.market.picnic.has("posy"), "the picnic follows friends through the Mole Road")
 	_check(Session.visits.get("hollow", {}).get("plants") == plants, "while the first one waits")
 	_check(await _wait_for(func() -> bool: return Vector2(own.position.x, own.position.z).distance_to(Place.here.map().tunnel_stand) < 3.0, 4.0), "everyone steps out of the round door")
+	await _find_together(own)
 	await _seconds(0.7)
 	if _role == "host":
 		Session.suggest_trip(Place.HOME)
@@ -413,6 +414,27 @@ func _go_travelling(own: Gnome) -> void:
 	_check(Session.garden.outing.snapshot() == saved_outing, "discovery survives travel without a reroll")
 	_check(Session.garden.project.snapshot() == saved_project, "shared project survives travel")
 	await _seconds(0.5)
+
+
+## Two guests reach for the same find by the sea, and one seed comes of it.
+func _find_together(own: Gnome) -> void:
+	var market := Session.garden.market
+	var finds := Market.LOCAL
+	var id := finds.on("seaside", Session.clock.day, market.nights)
+	var token := finds.token(id, market.nights)
+	_check(Session.outing_clue() != "" and not Session.is_outing_done(), "everyone has something to look for")
+	if _slot == 3:
+		Session.discover(token, Vector2.ZERO)
+		await _seconds(0.3)
+	var seeds: int = market.seeds.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0)
+	if _slot in [1, 2]:
+		own.stand_at(Place.here.map().on_ground(finds.spot(Place.here, id, market.nights)) + Vector3(_slot - 1.5, 0.1, 0))
+		await _seconds(0.8)
+		Session.discover(token, Vector2.ZERO)
+	_check(await _wait_for(func() -> bool: return Session.is_outing_done(), 5.0), "a find is shared")
+	market = Session.garden.market
+	_check(market.finds == {id: 1}, "and counts once in everyone's journal")
+	_check(market.seeds.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0) == seeds + 1, "with one seed")
 
 
 func _at_tunnel() -> Vector3:

@@ -43,9 +43,13 @@ launch unit res://tests/unit_tests.tscn
 launch polish res://tests/polish_tests.tscn
 launch garden res://tests/garden_tests.tscn
 launch discoveries res://tests/discovery_tests.tscn
+launch daily res://tests/daily_tests.tscn
 launch species res://tests/species_tests.tscn
 launch weather res://tests/species_tests.tscn -- weather
 launch places res://tests/place_tests.tscn
+finish
+
+# Four players in real time need the processor to themselves.
 launch coop-host res://tests/coop_peer.tscn -- role=host slot=0
 for slot in 1 2 3; do
 	launch "coop-guest-$slot" res://tests/coop_peer.tscn -- role=guest "slot=$slot"
@@ -54,8 +58,14 @@ launch coop-extra res://tests/coop_peer.tscn -- role=extra
 finish
 
 # These keep a processor busy each, so they wait until the co-op players are done.
-launch walks-1 res://tests/place_tests.tscn -- walk hollow prairie mossy
-launch walks-2 res://tests/place_tests.tscn -- walk seaside alpine lagoon
+for place in hollow prairie mossy; do
+	launch "walk-$place" res://tests/place_tests.tscn -- walk "$place"
+done
+finish
+for place in seaside alpine lagoon; do
+	launch "walk-$place" res://tests/place_tests.tscn -- walk "$place"
+done
+finish
 for place in prairie mossy seaside alpine lagoon; do
 	launch "weather-$place" res://tests/species_tests.tscn -- weather "garden=$place"
 done

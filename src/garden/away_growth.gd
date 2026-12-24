@@ -1,0 +1,36 @@
+extends RefCounted
+## What a night does to a garden nobody is in. Plants get by on their own and grow a little
+## slower than they would with care. Nothing dries out, freezes, bends or spoils, and what is
+## ripe waits to be picked.
+
+## The share of a good night's growth and care that a plant manages by itself.
+const PACE := 0.7
+
+
+static func grow(garden: Garden, today: DayWeather, tomorrow: DayWeather) -> void:
+	garden.rained = 0.0
+	if not GardenCalendar.festival_open(tomorrow.day) or GardenCalendar.day_of_season(tomorrow.day) == GardenCalendar.FESTIVAL_START:
+		garden.festival_stops = 0
+	garden.current_day = tomorrow.day
+	garden._fill_hives(today.day)
+	for id in garden.plants:
+		if garden.stage_of(id) == Garden.Stage.SPENT or garden.is_ready(id):
+			continue
+		var species := garden.species_of(id)
+		var plant := garden.plants[id]
+		var was_small: bool = plant["growth"] < Garden.JUST_PLANTED
+		var high := garden.high_for(id, today)
+		var score := minf(species.warmth_score(high), species.light_score(garden.light_for(id, today))) * PACE
+		var is_paused := high < species.best_low and species.warmth_score(high) < Garden.RESTING_WARMTH
+		if not garden.is_resting(id, today.day) and not is_paused:
+			plant["care"] += score
+			plant["nights"] += 1
+		if garden.low_for(id, today) < Species.CHILL_BELOW:
+			plant["chill"] = mini(plant["chill"] + 1, 999)
+		Garden.advance(species, plant, score, today.day)
+		if garden.is_ready(id):
+			continue
+		garden._turn_season(id, tomorrow)
+		if was_small and plant["growth"] >= Garden.JUST_PLANTED and not plant["variety"] and plant["picked"] == 0 \
+				and garden.market.try_variety(species.id, id, plant["slot"]):
+			plant["variety"] = true

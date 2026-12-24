@@ -70,7 +70,7 @@ func _ready() -> void:
 
 
 func open() -> void:
-	_speech.text = "The moles dug these tunnels long ago. Each garden keeps its own date and waits, just as you left it, until you come back. Coins, seeds and tools come along."
+	_speech.text = "The moles dug these tunnels long ago. When you sleep, every garden wakes to a new morning. Plants grow gently while you are away, and ripe ones wait for you."
 	_asked = ""
 	visible = true
 	CozyTheme.reveal(self)
@@ -150,7 +150,8 @@ func _make_row(place: Place, market: Market) -> Control:
 	heading.add_child(state)
 	words.add_child(heading)
 	var about := Label.new()
-	about.text = "%s Good for %s." % [place.about, place.suits]
+	var find := find_text(place)
+	about.text = "%s\nGood for %s." % [find, place.suits] if find != "" else "%s Good for %s." % [place.about, place.suits]
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.add_theme_font_size_override("font_size", 17)
 	words.add_child(about)
@@ -159,6 +160,11 @@ func _make_row(place: Place, market: Market) -> Control:
 	if place.id != Place.here.id:
 		row.add_child(_make_button(place, market))
 	return paper
+
+
+## What this morning has brought to a garden the group knows.
+static func find_text(place: Place) -> String:
+	return Session.outing_clue() if place.id == Place.here.id else str(Session.visits.get(place.id, {}).get("find", ""))
 
 
 ## The date there and what is waiting, or how far off it still is.

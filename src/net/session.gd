@@ -44,8 +44,9 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 19
+const PROTOCOL := 20
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
+const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
 var _ringer := 0
 var _echo_left := 0.0
@@ -322,21 +323,50 @@ func _stand_in(place: Place, left: Dictionary) -> void:
 	clock.day = left["day"]
 	clock.hour = left["hour"]
 	if is_host() and place.id == Place.HOME:
-		_select_outing()
+		_select_outing(left)
 	if place != Place.here:
 		Place.here = place
 		place_changed.emit()
 
 
-func _select_outing() -> void:
-	garden.project.morning(clock.day)
-	garden.outing.choose(today(), weather.garden_seed, garden.market, garden.first_days.perch != "", clock.hour)
+func _select_outing(hollow: Dictionary) -> void:
+	var its: Garden = hollow["garden"]
+	its.project.morning(hollow["day"])
+	its.outing.choose(hollow["weather"].on(hollow["day"]), hollow["weather"].garden_seed, garden.market, its.first_days.perch != "", hollow["hour"])
 
 
+## What there is to find here today.
 func outing_clue() -> String:
-	if Place.here.id != Place.HOME or clock.day < garden.outing.START or garden.outing.day != clock.day:
+	if Place.here.id != Place.HOME:
+		return Market.LOCAL.clue(Place.here, clock.day, garden.market)
+	if clock.day < garden.outing.START or garden.outing.day != clock.day:
 		return ""
 	return garden.outing.clue(clock.hour, garden.market, garden.first_days.perch)
+
+
+func is_outing_done() -> bool:
+	return garden.outing.done if Place.here.id == Place.HOME else Market.LOCAL.is_found(garden.market, Place.here.id)
+
+
+## One sleep brings a new morning to every garden, each on its own date.
+func _wake_others() -> void:
+	for id in _others:
+		var left: Dictionary = _others[id]
+		# The first week in Cottage Hollow waits for you.
+		if id == Place.HOME and left["day"] < left["garden"].outing.START and left["garden"].first_days.enabled:
+			continue
+		AWAY.grow(left["garden"], left["weather"].on(left["day"]), left["weather"].on(left["day"] + 1))
+		left["day"] += 1
+		left["hour"] = DayClock.DAY_START_HOUR
+		if id == Place.HOME:
+			_select_outing(left)
+
+
+func _find_in(id: String, left: Dictionary) -> String:
+	if id != Place.HOME:
+		return Market.LOCAL.news(Place.find(id), left["day"], garden.market)
+	var hollow: Garden = left["garden"]
+	return hollow.outing.clue(left["hour"], garden.market, hollow.first_days.perch) if hollow.outing.day == left["day"] else ""
 
 
 func _sum_up_others() -> void:
@@ -345,7 +375,7 @@ func _sum_up_others() -> void:
 	for id in _others:
 		var left: Garden = _others[id]["garden"]
 		var ready := left.plants.keys().filter(func(plant: int) -> bool: return left.is_ready(plant))
-		visits[id] = {"day": _others[id]["day"], "plants": left.plants.size(), "ready": ready.size()}
+		visits[id] = {"day": _others[id]["day"], "plants": left.plants.size(), "ready": ready.size(), "find": _find_in(id, _others[id])}
 		garden.growing_elsewhere.append_array(left.nearly_ready())
 
 
@@ -443,7 +473,13 @@ func _request_discovery(action: String, day: int, shears: bool) -> void:
 
 
 func _discover(id: int, action: String, day: int, feet: Vector2, shears: bool) -> void:
-	if Place.here.id != Place.HOME or day != clock.day or sleepers.has(id) or _curtain_left > 0.0:
+	if day != clock.day or sleepers.has(id) or _curtain_left > 0.0:
+		return
+	if Place.here.id != Place.HOME:
+		var found: Dictionary = Market.LOCAL.look(action, Place.here, day, garden.market, feet)
+		if not found.is_empty():
+			_spread_patch(found)
+			save_garden()
 		return
 	var first := garden.first_days
 	if action == "lead":
@@ -803,12 +839,15 @@ func _start_new_day() -> void:
 	var snow := weather.snow_depth(clock.day - 1, DayClock.DAY_END_HOUR)
 	var report := garden.pass_night(yesterday, today(), snow)
 	if Place.here.id == Place.HOME:
-		_select_outing()
+		_select_outing({"garden": garden, "day": clock.day, "hour": clock.hour, "weather": weather})
+	_wake_others()
+	_sum_up_others()
 	var notes := GardenWords.morning_notes(report, garden, today(), snow_tonight())
+	notes.append_array(GardenWords.news_from_elsewhere(visits))
 	sleepers.clear()
 	_clock_sync_left = CLOCK_SYNC_INTERVAL
 	for id in _guest_ids():
-		_begin_day.rpc_id(id, clock.day, clock.hour, garden.to_dictionary(), notes)
+		_begin_day.rpc_id(id, clock.day, clock.hour, garden.to_dictionary(), notes, visits)
 	save_garden()
 	garden_replaced.emit()
 	sleepers_changed.emit()
@@ -1302,13 +1341,14 @@ func _sync_clock(day: int, hour: float) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _begin_day(day: int, hour: float, raw_garden: Dictionary, notes: Array) -> void:
+func _begin_day(day: int, hour: float, raw_garden: Dictionary, notes: Array, other_gardens: Dictionary) -> void:
 	_clear_trail()
 	cork = FloatState.IDLE
 	var received := Garden.from_dictionary(raw_garden)
 	if mode != Mode.GUEST or received == null:
 		return
 	garden = received
+	visits.assign(other_gardens)
 	clock.day = day
 	clock.hour = hour
 	sleepers.clear()

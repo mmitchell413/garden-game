@@ -101,6 +101,9 @@ func _match_place() -> void:
 		_finds = preload("res://src/world/first_days_view.gd").new()
 		_land.add_child(_finds)
 		_finds.build(_map)
+	else:
+		_finds = preload("res://src/world/local_find_view.gd").new()
+		_land.add_child(_finds)
 	_built.lay_on(ground, _meadow)
 	_weather.snap()
 
@@ -132,8 +135,7 @@ func _face_garden(gnome: Gnome) -> void:
 func enter() -> void:
 	_reset_invitation()
 	_match_place()
-	if Place.here.id == Place.HOME:
-		_finds.refresh()
+	_finds.refresh()
 	_shown_hour = Session.clock.hour
 	_weather.snap()
 	_match_roster()
@@ -208,9 +210,15 @@ func _reset_invitation() -> void:
 
 func _guide_perch(gnome: Gnome) -> Vector3:
 	var first := Session.garden.first_days
-	if Place.here.id != Place.HOME:
-		return Vector3.INF
 	var feet := Vector2(gnome.position.x, gnome.position.z)
+	if Place.here.id != Place.HOME:
+		var market := Session.garden.market
+		var id := Market.LOCAL.on(Place.here.id, Session.clock.day, market.nights)
+		if id != "" and not Market.LOCAL.is_found(market, Place.here.id):
+			var find := Market.LOCAL.spot(Place.here, id, market.nights)
+			if feet.distance_to(find) < 9.0:
+				return _map.on_ground(find + feet.direction_to(find).orthogonal() * 1.1)
+		return Vector3.INF
 	if _perch_time > 0.0 and first.perch != "":
 		return _map.on_ground(first.spot("call")) + Vector3.UP * 1.12
 	var outing := Session.garden.outing
