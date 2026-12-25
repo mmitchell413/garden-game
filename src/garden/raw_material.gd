@@ -36,7 +36,13 @@ static func find(material_id: String) -> RawMaterial:
 static func list_text(needs: Dictionary) -> String:
 	var parts := PackedStringArray()
 	for material_id: String in needs:
-		parts.append("%d %s" % [needs[material_id], find(material_id).title])
+		var material := find(material_id)
+		if material:
+			parts.append("%d %s" % [needs[material_id], material.title])
+		elif material_id == PieceKind.ANY_FLOWER:
+			parts.append("%d of any one flower" % needs[material_id])
+		else:
+			parts.append(Species.find(material_id).count_text(needs[material_id]))
 	return ", ".join(parts)
 
 

@@ -17,11 +17,24 @@ const CRAFTED := {
 	"scarecrow": preload("res://assets/models/structures/scarecrow.glb"),
 	"cone_chime": preload("res://assets/models/structures/cone_chime.glb"),
 }
+const MADE := "res://assets/models/structures/%s.glb"
+## Decorations with a model of their own name. Parts that move are separate, in MovingDecor.
+const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", "stone_lantern", "garden_gate", "tumbled_pots",
+	"barrow_planter", "sundial", "bubble_stone", "cone_hedgehog", "whirligig", "little_human", "willow_mat", "bookcase",
+	"rocking_chair", "flower_vase", "cone_garland"]
+## Fences built up along their length: the two lengths that take turns, and how long each is.
+const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8}
 const FLAME := preload("res://assets/models/structures/fire_flame.glb")
-const PANE := preload("res://assets/models/structures/glow_pane.glb")
+## The glass of everything that glows at dusk.
+const PANES: Dictionary[String, PackedScene] = {
+	"glow_post": preload("res://assets/models/structures/glow_pane.glb"),
+	"moon_lamp": preload("res://assets/models/structures/glow_pane.glb"),
+	"stone_lantern": preload("res://assets/models/structures/stone_lantern_pane.glb"),
+}
 const POST := preload("res://assets/models/structures/picket_post.glb")
 const PICKETS := preload("res://assets/models/structures/picket_half.glb")
 const BOARD := 0.16
+const VASE_NECK := 0.3
 const CEDAR := Color("a8714a")
 const BEE_HOTEL := preload("res://assets/models/structures/bee_hotel.glb")
 const BUTTERFLY_DISH := preload("res://assets/models/structures/butterfly_dish.glb")
@@ -100,6 +113,12 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 	# Tall parts thin out while building, so they never hide the plan.
 	visual.set_instance_shader_parameter("thins_out", 1.0)
 	model.add_child(visual)
+	if kind.flower != "":
+		# Drawn by the plants' own shader, so it sways and colors like the ones in the beds.
+		var stems := MeshInstance3D.new()
+		stems.mesh = PlantShapes.posy(Species.find(kind.flower))
+		stems.position.y = VASE_NECK
+		model.add_child(stems)
 	if kind.layer == PieceKind.Layer.COVER:
 		model.add_child(_make_cloth(kind, size, top))
 	return model
@@ -113,7 +132,7 @@ static func create_free(piece: Dictionary) -> Node3D:
 	var length := snappedf(piece["length"], 0.02)
 	var key := "%s %.2f" % [kind.id, length]
 	if not _cache.has(key):
-		_cache[key] = _fence_panel(length)
+		_cache[key] = _fence_run(kind.id, length) if RUNS.has(kind.id) else _fence_panel(length)
 	var model := Node3D.new()
 	var visual := Paint.part(model, _cache[key], Color.WHITE)
 	visual.material_override = painted_finish()
@@ -138,6 +157,21 @@ static func _fence_panel(length: float) -> ArrayMesh:
 	return mesh
 
 
+## Stones or pinecones in a row. Each length stretches a little, so that they fill the panel.
+static func _fence_run(kind_id: String, length: float) -> ArrayMesh:
+	var root := Node3D.new()
+	var count := maxi(roundi(length / RUNS[kind_id]), 1)
+	for i in count:
+		var part := Node3D.new()
+		part.scale.x = length / count / RUNS[kind_id]
+		part.position.x = (i + 0.5) * length / count - length / 2.0
+		root.add_child(part)
+		_part(part, load(MADE % ("%s_%d" % [kind_id, i % 2])))
+	var mesh := Paint.fused(root)
+	root.free()
+	return mesh
+
+
 ## The painted wood, stone and clay that most models here share.
 static func painted_finish() -> ShaderMaterial:
 	if not _finish:
@@ -150,6 +184,10 @@ static func _draw(kind: PieceKind, size: Vector2i, top: float, joins: Array[Vect
 	# Each prize is already one mesh. Keep the UVs used for its painted face.
 	if PRIZE_MODELS.has(kind.id):
 		return GardenKit.mesh(PRIZE_MODELS[kind.id]) as ArrayMesh
+	if RUNS.has(kind.id):
+		return _fence_run(kind.id, DecorSpots.PANEL)
+	if kind.base in PLAIN:
+		return GardenKit.mesh(load(MADE % kind.base)) as ArrayMesh
 	if CRAFTED.has(kind.id):
 		return GardenKit.mesh(CRAFTED[kind.id]) as ArrayMesh
 	var root := Node3D.new()

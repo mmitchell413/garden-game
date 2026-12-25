@@ -36,7 +36,7 @@ static func inventory() -> Array[Dictionary]:
 	for kind in PieceKind.all():
 		var recipe := ""
 		for id in kind.craft:
-			recipe += "\n%d × %s" % [kind.craft[id], RawMaterial.find(id).title]
+			recipe += "\n%d × %s" % [kind.craft[id], _ingredient(id)]
 		var has_picture := ResourceLoader.exists(PICTURES + "items/%s.png" % kind.id)
 		all.append(_tile("Pieces, bought or crafted", kind.label(), "%s\n%s%s" % [kind.id, kind.cost_text(), recipe],
 			ToolIcons.item(kind.id, ICON) if has_picture else ToolIcons.building(kind.group, 56)))
@@ -51,6 +51,12 @@ static func inventory() -> Array[Dictionary]:
 		var goal: Array = RIBBONS.GOALS[id]
 		all.append(_tile("Ribbons", goal[0], "%s\n%s" % [id, goal[2]], ToolIcons.ribbon(goal[4], ICON)))
 	return all
+
+
+static func _ingredient(id: String) -> String:
+	if RawMaterial.find(id):
+		return RawMaterial.find(id).title
+	return Species.find(id).title if Species.find(id) else "any one flower"
 
 
 static func icons() -> Array[Dictionary]:

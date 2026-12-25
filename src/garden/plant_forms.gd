@@ -30,6 +30,8 @@ const GOLDEN_TURN := 2.4
 const COLOR_FROM := 0.72
 const UNPICKED_COLOR := 0.35
 const FRUIT_FROM := 0.4
+const CUT_SIZE := 0.125
+const CUT_SPIKE := 0.34
 
 static var _looks: Dictionary[String, Dictionary] = {}
 
@@ -99,6 +101,45 @@ func draw(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String, size:
 		"arum": _arum()
 		"orchid": _orchid()
 		"cactus": _cactus()
+
+
+## Gets ready to draw single blooms of a plant. Returns the color of its stems.
+func hold(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String) -> Color:
+	_mesh = mesh
+	_rng = rng
+	_species_id = species_id
+	_data = look_for(species_id)
+	_leaf = _data.get("leaf", {})
+	_color = Color(_leaf.get("color", "6f9a52"))
+	_stem_color = Color(_data.get("stem", _color.lightened(0.12).to_html(false)))
+	# Woody stems are cut where they are still green.
+	if _stem_color.r > _stem_color.g:
+		_stem_color = _color.lightened(0.12)
+	return _stem_color
+
+
+## One open bloom on a cut stem, the size of a gnome's fist whatever the plant.
+func add_cut_bloom(at: Vector3, axis: Vector3) -> void:
+	var bloom: Dictionary = _data["bloom"]
+	if bloom["form"] == "orchid":
+		# They look to the side, as they do on the plant.
+		_add_orchid(at, Vector3(axis.x, 0.2, axis.z + 0.25).normalized(), CUT_SIZE)
+		return
+	if bloom["form"] == "spike":
+		# As long as fits above the rim, with flowers to match.
+		var kept := _data
+		_data = _data.duplicate(true)
+		var shrink: float = minf(CUT_SPIKE / bloom["long"], 1.0)
+		# Lavender and other bushes have many small ones.
+		var is_fine: bool = _data["shape"] == "bush"
+		_data["bloom"]["long"] = bloom["long"] * shrink
+		_data["bloom"]["size"] = clampf(bloom["size"] * shrink, 0.055, 0.09) * (0.62 if is_fine else 1.0)
+		_data["bloom"]["count"] = 22 if is_fine else mini(bloom.get("count", 14), 14)
+		_add_bloom(at + Vector3.UP * 0.16, axis, 1.0)
+		_mesh.stem([at, at + Vector3.UP * 0.15], 0.008, 0.005, _stem_color)
+		_data = kept
+		return
+	_add_bloom(at, axis, 1.0, CUT_SIZE / bloom["size"])
 
 
 static func _outline(name: String) -> Array[float]:
@@ -211,7 +252,7 @@ func _add_bloom(at: Vector3, axis: Vector3, open: float, scale := 1.0) -> void:
 			var droop: float = bloom.get("droop", 0.0)
 			var petals: int = bloom.get("petals", 12)
 			for ring: int in bloom.get("rings", 1):
-				_add_petals(at + axis * 0.02 * ring, axis, petals, size * (1.0 - ring * 0.18), size * 5.25 / petals,
+				_add_petals(at + axis * 0.02 * ring * scale, axis, petals, size * (1.0 - ring * 0.18), size * 5.25 / petals,
 					lerpf(1.3, 0.1 + ring * 0.3 - droop, spread), 0.25, color.darkened(ring * 0.05), "ray", ring * 0.3)
 			var disc: float = size * bloom.get("disc", 0.32)
 			_mesh.crop_part(PlantMesh.DISC, at + axis * disc * 0.18, disc, center, 0.1, 0.3, PlantMesh.PETAL,
@@ -221,7 +262,7 @@ func _add_bloom(at: Vector3, axis: Vector3, open: float, scale := 1.0) -> void:
 				# Full heads open from a tight, tall bud.
 				var is_ruffled: bool = bloom["head"] == "rosette"
 				var full := size * lerpf(0.55, 0.86, spread)
-				_mesh.crop_part(PlantMesh.ROSETTE if is_ruffled else PlantMesh.POMPOM, at + axis * full * 0.5, full, color, 0.1, 0.25,
+				_mesh.crop_part(PlantMesh.ROSETTE if is_ruffled else PlantMesh.POMPOM, at + axis * full * (0.5 if scale > 0.8 else 0.38), full, color, 0.1, 0.25,
 					PlantMesh.PETAL, Basis(Quaternion(Vector3.UP, axis)) * Basis.from_scale(Vector3(1, lerpf(1.25, 0.95, spread), 1)),
 					color.darkened(0.1))
 				return
@@ -857,13 +898,18 @@ func _orchid() -> void:
 			if open < 0.4:
 				_mesh.ball(at - Vector3.UP * 0.05, size * 0.25, color.lerp(_stem_color, 0.5), Vector3.ONE, 0.1, 0.3)
 				continue
-			var side := axis.cross(Vector3.UP).normalized()
-			var up := side.cross(axis).normalized()
-			at += axis * 0.06
-			for part: Array in [[PI / 2.0, 0.55], [-PI * 0.22, 0.5], [-PI * 0.78, 0.5], [0.15, 1.15], [PI - 0.15, 1.15]]:
-				var is_wing: bool = part[1] > 1.0
-				_mesh.petal(at + axis * (0.015 if is_wing else 0.0), side * cos(part[0]) + up * sin(part[0]), axis, size, size * part[1], _outline("round" if is_wing else "oval"), color.lightened(0.12), 0.15, {"tip": color, "vein": color.darkened(0.12)})
-			_mesh.petal(at + axis * 0.03, (axis - up * 0.7).normalized(), (up + axis * 0.4).normalized(), size * 0.55, size * 0.4, _outline("lobed"), Color("b83a78"), -0.5, {"tip": Color("e8b84a")})
+			_add_orchid(at + axis * 0.06, axis, size)
+
+
+## Two broad wings, three narrower petals behind them and a small dark lip.
+func _add_orchid(at: Vector3, axis: Vector3, size: float) -> void:
+	var color := Color(_data["bloom"]["color"])
+	var side := axis.cross(Vector3.UP).normalized()
+	var up := side.cross(axis).normalized()
+	for part: Array in [[PI / 2.0, 0.55], [-PI * 0.22, 0.5], [-PI * 0.78, 0.5], [0.15, 1.15], [PI - 0.15, 1.15]]:
+		var is_wing: bool = part[1] > 1.0
+		_mesh.petal(at + axis * size * (0.055 if is_wing else 0.0), side * cos(part[0]) + up * sin(part[0]), axis, size, size * part[1], _outline("round" if is_wing else "oval"), color.lightened(0.12), 0.15, {"tip": color, "vein": color.darkened(0.12)})
+	_mesh.petal(at + axis * size * 0.11, (axis - up * 0.7).normalized(), (up + axis * 0.4).normalized(), size * 0.55, size * 0.4, _outline("lobed"), Color("b83a78"), -0.5, {"tip": Color("e8b84a")})
 
 
 ## Dragon fruit: a post hidden by three-sided stems that spill over the top.

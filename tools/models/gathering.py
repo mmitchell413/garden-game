@@ -67,13 +67,17 @@ def pick():
 
 # --- Shared parts --------------------------------------------------------------------------
 
-def stone(m, at, size, seed, triangles=260, tones=STONES, moss=.5):
-    """One worn stone, "size" being its half-widths, set into a larger model."""
+def stone(m, at, size, seed, triangles=260, tones=STONES, moss=.5, square=0, rough=.13):
+    """One worn stone, "size" being its half-widths, set into a larger model.
+
+    "square" from 0 to 1 is how far it was dressed into a block."""
     balls = [(O, .8, (1, 1, 1))]
     for i in range(5):
         a = i*sculpted.GOLDEN+seed
         balls.append(((.3*cos(a), .2*sin(a*1.7), .3*sin(a)), .58, (1, .95, 1)))
-    points, faces, ways = sculpted.fuse(balls, .09, triangles, .13, seed, 1.5)
+    points, faces, ways = sculpted.fuse(balls, .09, triangles, rough, seed, 1.5)
+    if square:
+        points = [p*(p.length/max(map(abs, p)))**square for p in points]
     widest = [max(abs(p[k]) for p in points) for k in range(3)]
     opened = sculpted.creases(points, faces, ways, .5)
     first = len(m.points)
@@ -134,22 +138,31 @@ def grass(m, spots, height=.2):
                   ("6f9345", "8fae50", "7da04a")[j % 3], normal=(cos(a), .2, sin(a)), distant=True)
 
 
-def pinecone(m, center, size, lean, turn):
-    """Scales overlap in a spiral around a tapering heart. Axis leans away from upright."""
+def pinecone(m, center, size, lean, turn, scales=34, plump=1, pointed=False):
+    """Scales overlap in a spiral around a tapering heart. Axis leans away from upright.
+
+    "pointed" closes the last scales over the tip, for cones that are seen from above."""
     axis = unit((sin(lean)*cos(turn), cos(lean), sin(lean)*sin(turn)))
     side = unit((axis[1], -axis[0], 0) if abs(axis[2]) < .9 else (0, axis[2], -axis[1]))
     over = (axis[1]*side[2]-axis[2]*side[1], axis[2]*side[0]-axis[0]*side[2], axis[0]*side[1]-axis[1]*side[0])
-    m.sweep([(add(center, mul(axis, size*h)), size*r, .62) for h, r in ((-1, .12), (-.7, .4), (0, .42), (.6, .25), (1, .06))],
+    m.sweep([(add(center, mul(axis, size*h)), size*r*plump, .62) for h, r in ((-1, .12), (-.7, .4), (0, .42), (.6, .25), (1, .06))],
             "6b4129", 8, side)
-    for i in range(34):
-        t = (i+.5)/34
+    for i in range(scales):
+        t = (i+.5)/scales
         a = i*sculpted.GOLDEN
         h = -.9+1.75*t
-        r = .56*(1-abs(2*t-.72)**2*.42)
+        r = .56*plump*(1-abs(2*t-.72)**2*.42)
         out = add(mul(side, cos(a)), mul(over, sin(a)))
         root = add(center, mul(axis, size*h), mul(out, size*.2))
         tip = add(center, mul(axis, size*(h+.2)), mul(out, size*r))
-        plume(m, root, tip, size*.21, ("9b6238", "b5774a", "86522f")[i % 3], normal=axis, thickness=.4, distant=True)
+        plume(m, root, tip, size*.21*plump*(34/scales)**.5, ("9b6238", "b5774a", "86522f")[i % 3], normal=axis, thickness=.4, distant=True)
+    if pointed:
+        for i in range(8):
+            a = i*sculpted.GOLDEN+1
+            out = add(mul(side, cos(a)), mul(over, sin(a)))
+            root = add(center, mul(axis, size*.7), mul(out, size*.2))
+            tip = add(center, mul(axis, size*(.98+.03*i)), mul(out, size*(.2-.022*i)))
+            plume(m, root, tip, size*.15*plump, ("9b6238", "b5774a", "86522f")[i % 3], normal=out, thickness=.4, distant=True)
 
 
 # --- Nodes ---------------------------------------------------------------------------------

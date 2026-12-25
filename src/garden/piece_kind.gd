@@ -9,11 +9,20 @@ enum Placing { AREA, EACH, LINE, FIXED, BED }
 
 const DATA := preload("res://data/pieces.json")
 const GROUPS: Array[String] = ["beds", "paths", "water", "supports", "covers", "wildlife", "decor"]
+## The sorts of decoration, in the order the build menu and the Craft page show them.
+const SHELVES: Dictionary[String, String] = {
+	"seats": "Seats and tables", "lights": "Lights and fire", "fences": "Fences and gates", "pots": "Pots and planters",
+	"stone": "Stone and water", "yard": "Yard art", "comforts": "Home comforts", "keepsakes": "Keepsakes",
+	"wildlife": "Wildlife homes",
+}
+## In a recipe, this stands for any one kind of flower. Each makes a variant, "flower_vase/zinnia".
+const ANY_FLOWER := "flower"
 ## Beds warm up faster than the air below this temperature, and overheat above the other.
 const COOL_BELOW := 70.0
 const HOT_ABOVE := 80.0
 
 static var _all: Dictionary[String, PieceKind] = {}
+static var _variants: Dictionary[String, PieceKind] = {}
 
 var id := ""
 var title := ""
@@ -25,7 +34,7 @@ var placing := Placing.EACH
 var note := ""
 ## Coins for the whole piece, or for each square when it can be different sizes.
 var cost := 0
-## Material id -> how many, for what can be crafted. With no cost as well, it can only be crafted.
+## Material or crop -> how many, for what can be crafted. With no cost as well, it can only be crafted.
 var craft: Dictionary[String, int] = {}
 var size := Vector2i.ONE
 ## Pieces that stand free only: how wide and deep they are, in units, whether they can stand in
@@ -33,6 +42,27 @@ var size := Vector2i.ONE
 var foot := Vector2.ONE
 var goes_inside := false
 var leans := false
+## Its sort of decoration, from SHELVES, or "".
+var shelf := ""
+## Places to sit: a point on the seat, with W the way it faces, in radians.
+var seats: Array[Vector4] = []
+## What small things can stand on: how wide, how high up and how deep. Zero when there is nothing.
+var top := Vector3.ZERO
+## Small enough to stand on a table or a wall.
+var is_small := false
+## Hangs on a wall of the cottage instead of standing.
+var hangs := false
+## Lies flat, so that other things can stand on it.
+var is_rug := false
+## Joins on to the ends of other fences.
+var is_fence := false
+## How much height it keeps free of other pieces.
+var tall := 0.9
+## Without "a" in front, such as pickets.
+var is_plural := false
+## The kind it is a variant of, or its own id, and the flower that makes it one.
+var base := ""
+var flower := ""
 ## The largest area that can be dragged out.
 var most := Vector2i.ONE
 ## Beds only: how high the soil and the sides stand, in units.
@@ -67,7 +97,29 @@ static func all() -> Array[PieceKind]:
 ## Null when there is no such piece.
 static func find(kind_id: String) -> PieceKind:
 	_load()
-	return _all.get(kind_id)
+	if not _all.has(kind_id) and kind_id.contains("/"):
+		var plain: PieceKind = _all.get(kind_id.get_slice("/", 0))
+		var species := Species.find(kind_id.get_slice("/", 1))
+		if plain == null or not plain.takes_flower() or species == null or species.picture != "flower" or kind_id != "%s/%s" % [plain.id, species.id]:
+			return null
+		_variants.get_or_add(kind_id, plain._filled_with(species))
+	return _variants.get(kind_id, _all.get(kind_id))
+
+
+## The recipe asks for a flower that has not been chosen yet.
+func takes_flower() -> bool:
+	return craft.has(ANY_FLOWER)
+
+
+func _filled_with(species: Species) -> PieceKind:
+	var variant := PieceKind.new(id, DATA.data[id])
+	variant.id = "%s/%s" % [id, species.id]
+	variant.flower = species.id
+	variant.title = "vase of %s" % species.plural
+	variant.note = "Three %s that never wilt." % species.plural
+	variant.craft[species.id] = craft[ANY_FLOWER]
+	variant.craft.erase(ANY_FLOWER)
+	return variant
 
 
 static func in_group(which: String) -> Array[PieceKind]:
@@ -87,6 +139,7 @@ static func _load() -> void:
 
 func _init(kind_id: String, entry: Dictionary) -> void:
 	id = kind_id
+	base = kind_id
 	title = entry["name"]
 	group = entry["group"]
 	tread = entry.get("tread", "grass")
@@ -102,6 +155,17 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 		foot = Vector2(entry["foot"][0], entry["foot"][1])
 		goes_inside = not entry.get("outdoors", false)
 		leans = entry.get("leans", false)
+	shelf = entry.get("shelf", "wildlife" if group == "wildlife" else "")
+	for seat: Array in entry.get("seats", []):
+		seats.append(Vector4(seat[0], seat[1], seat[2], deg_to_rad(seat[3])))
+	if entry.has("top"):
+		top = Vector3(entry["top"][0], entry["top"][1], entry["top"][2])
+	is_small = entry.get("small", is_small)
+	hangs = entry.get("hangs", hangs)
+	is_rug = entry.get("rug", is_rug)
+	is_fence = entry.get("fence", is_fence)
+	tall = entry.get("tall", tall)
+	is_plural = entry.get("plural", is_plural)
 	if entry.has("most"):
 		most = Vector2i(int(entry["most"][0]), int(entry["most"][1]))
 	height = entry.get("height", height)
@@ -190,6 +254,6 @@ func label() -> String:
 
 
 func with_article() -> String:
-	if placing == Placing.BED or id in ["stones", "hose", "picket_fence"]:
+	if placing == Placing.BED or is_plural:
 		return title
 	return "a %s" % title

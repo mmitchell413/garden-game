@@ -65,6 +65,9 @@ func _ready() -> void:
 	_test_saving()
 	_test_bedtime()
 	_test_furnishings()
+	_test_ingredients()
+	_test_tops_and_walls()
+	_test_gates()
 	await _test_using_tools()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -761,7 +764,7 @@ func _test_crafting() -> void:
 	var at := Vector2i(7, 7)
 	for kind in PieceKind.all():
 		for material_id in kind.craft:
-			_check(RawMaterial.find(material_id) != null and kind.craft[material_id] > 0, "%s is made of real things" % kind.title)
+			_check((RawMaterial.find(material_id) or Species.find(material_id) or material_id == PieceKind.ANY_FLOWER) and kind.craft[material_id] > 0, "%s is made of real things" % kind.title)
 	_check(garden.craft("log_stool").is_empty(), "nothing is made out of nothing")
 	_check(garden.craft("bloom_bunny").is_empty() and garden.craft("tap").is_empty(), "only recipes can be crafted")
 	_check(garden.build("log_stool", at, at).is_empty(), "a stool has to be crafted first")
@@ -1939,6 +1942,153 @@ func _test_furnishings() -> void:
 	_check(Garden.from_dictionary(saved) == null, "invalid furniture rejected")
 
 
+## Crops and flowers as ingredients, and vases that remember their flower.
+func _test_ingredients() -> void:
+	var garden := Garden.new()
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	garden.market.materials = {"wood": 5, "stone": 1, "willow": 1, "clay": 4}
+	_check(garden.craft("barrow_planter").is_empty(), "a barrow needs marigolds")
+	garden.market.add_produce("marigold", 5, 1.0)
+	guest.apply_patch(garden.craft("barrow_planter"))
+	_equal([guest.market.crafted, guest.market.count_of("marigold")], [{"barrow_planter": 1}, 2], "they come out of the basket, for guests too")
+	_check(garden.craft("flower_vase").is_empty() and garden.craft("flower_vase/tomato").is_empty(), "a vase has to be for a flower")
+	_check(garden.craft("flower_vase/marigold").is_empty(), "and takes three of them")
+	garden.market.add_produce("marigold", 1, 1.0)
+	guest.apply_patch(garden.craft("flower_vase/marigold"))
+	var spot := Vector3(1.2, 0, 0.6)
+	guest.apply_patch(garden.decorate("flower_vase/marigold", spot, spot, 0.0, true))
+	var saved := Garden.from_dictionary(guest.to_dictionary())
+	var vase := saved.layout.free_at(spot, true)
+	_equal([saved.layout.pieces.get(vase, {}).get("kind"), saved.market.crafted], ["flower_vase/marigold", {"barrow_planter": 1}], "it keeps its flower after loading")
+	saved.take_back(vase)
+	_equal(saved.market.crafted.get("flower_vase/marigold"), 1, "and in the inventory")
+	for kind in PieceKind.all():
+		if kind.is_free():
+			_check(PieceKind.SHELVES.has(kind.shelf), "%s has its place among the sorts" % kind.id)
+			_check(kind.cost > 0 or not kind.craft.is_empty() or kind.shelf in ["keepsakes", "wildlife"], "%s can be had somehow" % kind.id)
+	# What cannot be bought is limited to what was made.
+	garden.market.materials = {"stone": 6}
+	garden.craft("stone_wall")
+	garden.craft("stone_wall")
+	var from := MapData.area_middle(Rect2i(7, 7, 1, 1))
+	garden.decorate("stone_wall", from, from + Vector3(6.4, 0, 0), 0.0, false)
+	var walls := garden.layout.pieces.values().filter(func(piece: Dictionary) -> bool: return piece["kind"] == "stone_wall").size()
+	_equal([walls, garden.market.crafted.has("stone_wall")], [2, false], "a drag puts down only the walls there are")
+
+
+func _test_tops_and_walls() -> void:
+	var garden := Garden.new()
+	garden.market.crafted = {"picnic_table": 1, "cone_hedgehog": 2, "log_stool": 1, "flower_vase/tulip": 1, "willow_mat": 1, "cone_garland": 2, "bookcase": 1}
+	var spot := MapData.area_middle(Rect2i(8, 8, 1, 1))
+	garden.decorate("picnic_table", spot, spot, 0.5, false)
+	var table := garden.layout.free_at(spot)
+	var top := spot + Vector3.UP * PieceKind.find("picnic_table").top.y
+	_check(not garden.decorate("flower_vase/tulip", top, top, 0.0, false).is_empty(), "a vase stands on the table")
+	_check(garden.decorate("cone_hedgehog", top, top, 0.0, false).is_empty(), "not two things in one spot")
+	_check(garden.decorate("cone_hedgehog", spot, spot, 0.0, false).is_empty(), "or inside the table")
+	_check(garden.decorate("log_stool", top + Vector3(0.4, 0, -0.2), top, 0.0, false).is_empty(), "a stool is too big to go on it")
+	var riders := DecorSpots.riders(garden.layout, table)
+	_equal(riders.size(), 1, "the table knows what is on it")
+	_check(garden.why_keep(table) != "" and garden.take_back(table).is_empty(), "and stays until it is cleared: " + garden.why_keep(table))
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	guest.apply_patch(garden.arrange(table, spot + Vector3(1.0, 0, 0.4), 1.5))
+	_equal(DecorSpots.riders(guest.layout, table), riders, "moving the table takes the vase along")
+	_check(garden.layout.pieces[riders[0]]["stand"].distance_to(top + Vector3(1.0, 0, 0.4)) < 0.05, "in its own place")
+	garden.take_back(riders[0])
+	_check(not garden.take_back(table).is_empty(), "an empty table can go")
+	_test_top_on_a_slope()
+	# In the cottage, things go on rugs and on the walls.
+	_check(garden.decorate("cone_hedgehog", Vector3(1.0, 0.8, 0.2), Vector3(1.0, 0.8, 0.2), 0.0, true).is_empty(), "nothing floats in the air")
+	var middle := Vector3(1.0, 0, 0.2)
+	garden.decorate("willow_mat", middle, middle, 0.0, true)
+	_check(not garden.decorate("log_stool", middle, middle, 0.0, true).is_empty(), "a stool stands on the mat")
+	var high := Vector3(3.9, 1.9, -1.9)
+	_check(garden.decorate("cone_garland", spot, spot, 0.0, false).is_empty(), "a garland needs a wall")
+	_check(garden.decorate("cone_garland", Vector3(3.9, 1.6, 0.1), high, -PI / 2, true).is_empty(), "that has no window in it")
+	_check(garden.decorate("cone_garland", Vector3(3.9, 0.2, -1.9), high, -PI / 2, true).is_empty(), "and not down by the floor")
+	guest = Garden.from_dictionary(garden.to_dictionary())
+	guest.apply_patch(garden.decorate("cone_garland", high, high, -1.4, true))
+	var hung := guest.layout.pieces.values().filter(func(piece: Dictionary) -> bool: return piece["kind"] == "cone_garland")
+	_check(hung.size() == 1 and absf(hung[0]["stand"].x - 3.92) < 0.01 and is_equal_approx(hung[0]["turn"], -PI / 2), "it lies flat against the wall: %s" % [hung])
+	var below := Vector3(3.5, 0, -1.9)
+	_check(not garden.decorate("bookcase", below, below, -PI / 2, true).is_empty() or garden.why_not_decorate([DecorSpots.create(PieceKind.find("bookcase"), below, -PI / 2, true)]) == "", "with room for furniture beneath")
+	_equal(Garden.from_dictionary(garden.to_dictionary()).layout.pieces, garden.layout.pieces, "all of it survives saving")
+
+
+## A wall climbs with the ground, and so does its top.
+func _test_top_on_a_slope() -> void:
+	var garden := Garden.new()
+	garden.market.crafted = {"stone_wall": 1, "cone_hedgehog": 1}
+	var map := Place.here.map()
+	var steepest := 0.0
+	var wall := {}
+	for x in range(-21, 22):
+		for z in range(-21, 22):
+			var spot := map.on_ground(Vector2(x, z))
+			var piece := DecorSpots.create(PieceKind.find("stone_wall"), spot, 0.0, false)
+			var climb := absf(BuildView.pose_of(piece).basis.x.y)
+			if climb > steepest and garden.why_not_decorate([piece]) == "":
+				steepest = climb
+				wall = piece
+	_check(steepest > 0.08, "there is a slope to build on: %.2f" % steepest)
+	garden.decorate("stone_wall", wall["stand"], wall["stand"], 0.0, false)
+	var id := garden.layout.free_at(wall["stand"])
+	var on_top := Vector3(0.6, PieceKind.find("stone_wall").top.y, 0)
+	var stand := BuildView.pose_of(garden.layout.pieces[id]) * on_top
+	_check(not garden.decorate("cone_hedgehog", stand, stand, 0.0, false).is_empty(), "a hedgehog stands at the high end of a sloped wall")
+	var riders := DecorSpots.riders(garden.layout, id)
+	_equal(riders.size(), 1, "and the wall knows about it")
+	if riders.is_empty():
+		return
+	garden.arrange(id, wall["stand"], PI)
+	var carried: Vector3 = BuildView.pose_of(garden.layout.pieces[id]).affine_inverse() * garden.layout.pieces[riders[0]]["stand"]
+	_check(carried.distance_to(on_top) < 0.01, "turned around, it is still on its end: %s" % carried)
+
+
+func _test_gates() -> void:
+	var garden := Garden.new()
+	garden.market.crafted = {"stone_wall": 2, "garden_gate": 1, "picket_fence": 2}
+	var from := MapData.area_middle(Rect2i(7, 7, 1, 1))
+	garden.decorate("stone_wall", from, from + Vector3(1.6, 0, 0), 0.0, false)
+	var gate := DecorSpots.create(PieceKind.find("garden_gate"), from + Vector3(2.6, 0, 0.3), 0.3, false)
+	gate = DecorSpots.gate_joined(garden, gate)
+	_check(gate["stand"].distance_to(from + Vector3(2.4, 0, 0)) < 0.1 and absf(gate["turn"]) < 0.01, "a gate lines up with the end of a wall: %s" % [gate])
+	_check(not garden.decorate("garden_gate", gate["stand"], gate["stand"], gate["turn"], false).is_empty(), "and stands there")
+	var join := DecorSpots.joined(garden, from + Vector3(3.3, 0, 0.1), false)
+	_check(join[1].x > 0.99, "the next fence leads on from the gate")
+	_check(not garden.decorate("picket_fence", join[0], join[0] + Vector3(1.6, 0, 0), 0.0, false).is_empty(), "of any kind")
+
+
+## Sits down on a bench in the cottage and gets up again.
+func _sit_down(gnome: Gnome, press: InputEventAction) -> void:
+	var spot := Vector3(1.2, 0, -0.4)
+	Session.decorate("bench", spot, spot, 0.0, true)
+	var bench := Session.garden.layout.free_at(spot, true)
+	gnome.stand_at(MapData.ROOM + spot + Vector3(0.3, 0, 1.0))
+	gnome.face(0.0)
+	gnome.belt._look()
+	_check(gnome.belt.seat_target.x == bench, "a bench can be sat on: %s" % gnome.belt.seat_target)
+	press.action = "interact"
+	gnome.belt._unhandled_input(press)
+	_equal(Session.seated, {Session.own_id(): Vector2i(bench, gnome.belt.seat_target.y if gnome.belt.seat_target.x else 1)} as Dictionary[int, Vector2i], "E takes the seat")
+	for i in 60:
+		gnome._physics_process(1.0 / 60)
+	_check(gnome.is_sitting and gnome.position.distance_to(MapData.ROOM + spot) < 0.75, "the gnome is on it, at %s" % (gnome.position - MapData.ROOM - spot))
+	_check((-gnome.global_basis.z).dot(Vector3.BACK) > 0.99, "with its back against the back of the bench")
+	Session.seated[99] = Vector2i(bench, 0)
+	Session.take_back(bench)
+	Session.seated.erase(99)
+	_check(Session.garden.layout.pieces.has(bench), "nobody pulls it out from under a gnome")
+	Input.action_press("move_forward")
+	gnome._physics_process(1.0 / 60)
+	Input.action_release("move_forward")
+	gnome._physics_process(1.0 / 60)
+	_check(not gnome.is_sitting and Session.seated.is_empty(), "walking off gets up")
+	_check(gnome.position.distance_to(MapData.ROOM + spot + Vector3(0.3, 0, 1.0)) < 0.3, "back where the gnome stood")
+	Session.take_back(bench)
+	_check(not Session.garden.layout.pieces.has(bench), "and then the bench can go")
+
+
 func _test_using_tools() -> void:
 	var world := World.new()
 	add_child(world)
@@ -1959,6 +2109,7 @@ func _test_using_tools() -> void:
 		await get_tree().physics_frame
 		gnome.walk(Vector2.ZERO, false, 1.0 / 60)
 	_check(gnome.is_on_floor(), "room floor supports the player")
+	await _sit_down(gnome, press)
 	await _decorate_room(gnome, press)
 	gnome.stand_at(MapData.ROOM + Vector3(-2.95, 0, -0.1))
 	gnome.belt._look()
