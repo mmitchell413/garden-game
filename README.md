@@ -266,9 +266,14 @@ visitor. Friends share discoveries and rewards across all gardens.
 
 - On dry, calm days above 55°F, look for a bee at the reeds and a ladybug on the logs.
   Butterflies visit the dish when a plant is in bloom.
-- A bee hotel can give uncovered flowering crops one extra fruit per picking. Try cucumbers,
-  zucchini, strawberries, pumpkins, cantaloupes, butternut squash, watermelons, raspberries,
-  blueberries, passionfruit or Meyer lemons. The bonus lasts until you pick the fruit.
+- A bee hotel or beehive gives uncovered crops in bloom one extra fruit per picking. Try
+  cucumbers, squash, melons, berries, passionfruit or Meyer lemons. With two kinds of flower in
+  bloom within four squares, or a second blueberry or passionfruit, fruit can grow bigger too.
+- Tomatoes, peppers, eggplants, okra, coffee and papayas set fruit by themselves, and bees make
+  it bigger. Olives like another olive close by.
+- Wind carries corn pollen. A block of four plants gives an extra ear on each, and three rows of
+  five can grow bigger ears. What pollination adds lasts until you pick, and a crop without it
+  still gives its usual harvest.
 - Look for a frog on the stones of an uncovered lily pond above 50°F, even in rain.
 - Watch the birdhouse from a few steps away in daylight. The robin visits in every season.
   Storms and hail keep all five visitors away from their shelters.

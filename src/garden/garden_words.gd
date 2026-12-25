@@ -14,6 +14,14 @@ const FORECAST_NIGHTS := 4 * GardenCalendar.DAYS_PER_YEAR
 ## A usual end this late means that winter does not stop it.
 const NEVER := 1 << 20
 const GOOD_NOW := "Good to plant now."
+## How each kind of flower sets fruit, for the journal. See pollination.gd.
+const POLLEN_FACTS := {
+	"bees": "Bees give it an extra fruit. With two kinds of flower in bloom close by, fruit can grow bigger too.",
+	"partner": "Bees give it an extra fruit. With another of its kind in bloom close by, fruit can grow bigger too.",
+	"block": "A block of four gives an extra ear on each plant. Three rows of five can grow bigger ears too.",
+	"helped": "Sets fruit by itself. Visits from bees can make it bigger.",
+	"wind": "Sets fruit by itself. Pollen on the wind from another close by can make it bigger.",
+}
 
 
 ## Answers of _nights_until, by what was asked.
@@ -38,7 +46,7 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 	if stage == Garden.Stage.PAST:
 		return species.past
 	if stage == Garden.Stage.RIPE:
-		var bonus := " An extra fruit from the bees!" if plant["pollinated"] else ""
+		var bonus := " Well pollinated, so there is one extra!" if garden.has_extra_fruit(id) else ""
 		match garden.size_tier(id):
 			CropSize.Tier.SILVER:
 				bonus += " This one looks big."
@@ -154,6 +162,47 @@ static func mark_text(garden: Garden, id: int) -> String:
 	if plant["bent"] > 0 and garden.lacks_support(id):
 		return "Bent by the wind."
 	return "Bruised by hail, and mending." if plant["bruised"] > 0 else ""
+
+
+## How the flowers of a crop are doing, and what would help, or "" when there is nothing to say.
+static func pollen_text(garden: Garden, id: int, today: DayWeather) -> String:
+	const POLLEN := Garden.Pollination
+	if garden.stage_of(id) != Garden.Stage.FLOWERING or garden.is_resting(id, today.day):
+		return ""
+	var species := garden.species_of(id)
+	var level := POLLEN.level_of(garden.plants[id])
+	if level == POLLEN.Level.FULL:
+		return "Its flowers are set for bigger fruit." if species.pollination in POLLEN.SIZE_ONLY \
+			else "Fully pollinated. Expect one extra, and maybe a giant."
+	var open := POLLEN.blooms(garden, today.day)
+	var has_bees := POLLEN.has_bees(garden)
+	var is_better := POLLEN.level_for(garden, id, open, has_bees and Garden.insects_fly(today)) > level
+	var is_well := level == POLLEN.Level.WELL
+	match species.pollination:
+		"block":
+			if is_better:
+				return "Standing in a good block. The wind does the rest tonight."
+			return "Its pollen fell well. Three rows of five do even better." if is_well \
+				else "Wind carries its pollen. In a block, it fills more ears."
+		"wind":
+			return "Another %s is close by. The wind does the rest tonight." % species.title if is_better \
+				else "Another %s in bloom close by would mean bigger fruit." % species.title
+		"bees", "partner", "helped":
+			if garden.cover_of(id) and not is_well:
+				return "Bees can't reach it under the %s." % garden.cover_of(id).title
+			if is_better:
+				return "Bees will be back today, with more flowers close by." if is_well else "Bees are out, and will find it today."
+			if not is_well:
+				return "Waiting for bees on a dry, calm day." if has_bees else "A bee hotel or beehive would bring it visitors."
+			if species.pollination == "partner":
+				return "Bees have found it. Another %s in bloom close by would help more." % species.title
+			match POLLEN.flowers_near(garden, id, open):
+				0:
+					return "Bees have found it. Two kinds of flower close by would help more."
+				1:
+					return "Bees have found it. One more kind of flower close by would help more."
+			return "Bees have found it, and more may come on a fine day."
+	return ""
 
 
 ## How much room a plant has, now and once everything has grown.
@@ -332,6 +381,8 @@ static func facts(species: Species) -> String:
 		wants.append("a cold winter")
 	if not wants.is_empty():
 		lines.append("Needs %s." % " and ".join(wants))
+	if POLLEN_FACTS.has(species.pollination):
+		lines.append(POLLEN_FACTS[species.pollination])
 	if species.wants_glass:
 		var outdoors: Array[String] = []
 		for place in Place.all():
@@ -479,8 +530,13 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 		var who := "A %s found the %s" % [Market.VISITOR_NAMES[habitat].to_lower(), PieceKind.find(habitat).title]
 		var gift := Species.find(Market.VISITOR_GIFTS[habitat])
 		notes.append("%s! Pip sent %s." % [who, gift.starts_text(gift.packet_seeds)])
+	var pollen: Array[String] = []
 	if not report.get("pollinated", {}).is_empty():
-		notes.append("Bees helped set extra fruit on %s." % _list(report["pollinated"]))
+		pollen.append("Well pollinated, so expect one extra: %s." % _list(report["pollinated"]))
+	if not report.get("well_set", {}).is_empty():
+		pollen.append("%s: %s." % ["Some may grow big" if pollen else "Well pollinated, so some may grow big", _list(report["well_set"])])
+	if not pollen.is_empty():
+		notes.append(" ".join(pollen))
 	if not report["sprouted"].is_empty():
 		if today.day == 2 and Place.here.id != Place.HOME and not garden.market.visits.has("bee_hotel"):
 			notes.append("Try a bee hotel from Wildlife in the build menu. Pip has seeds for your first visitor.")

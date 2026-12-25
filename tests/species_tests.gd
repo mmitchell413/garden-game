@@ -284,7 +284,8 @@ func _test_real_weather() -> void:
 		for weather_seed: int in [11, 42]:
 			var weather := Weather.new(weather_seed)
 			var garden := _prepared_garden()
-			var day := 1
+			# Hard frost ends even hardy crops. Only a new game at home opens too gently for one.
+			var day := 1 if Place.here.id == Place.HOME else Climate.here().last_hard_frost + 1
 			while not GardenWords.is_good_to_plant(species, day) and day < GardenCalendar.DAYS_PER_YEAR:
 				day += 1
 			if day == GardenCalendar.DAYS_PER_YEAR:

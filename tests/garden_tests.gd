@@ -49,6 +49,9 @@ func _ready() -> void:
 	_test_visitors()
 	_test_woodland_visitors()
 	_test_pollination()
+	_test_full_pollination()
+	_test_corn_blocks()
+	_test_pollination_elsewhere()
 	_test_photos()
 	_test_ribbons()
 	_test_picnic()
@@ -1331,6 +1334,130 @@ func _test_pollination() -> void:
 	saved.use(crop.harvest_tool, BED, crop.id)
 	_equal(saved.market.count_of(crop.id), crop.amount + 1, "the bonus reaches the basket once")
 	_equal(saved.yield_of(id), crop.amount, "regrowth needs another visit")
+
+
+## A fine day in the middle of the warm months.
+func _fine_day() -> DayWeather:
+	var day := DayWeather.usual(MILD_DAY)
+	day.kind = DayWeather.Kind.SUN
+	day.high = 76
+	day.low = 58
+	return day
+
+
+## Puts a plant in the ground at once, this many days from its harvest.
+func _put_flowering(garden: Garden, id: int, species_id: String, spot: Vector2, left := 2.5) -> void:
+	garden._put_plant(id, {"species": species_id, "spot": spot,
+		"growth": Species.find(species_id).days - left, "luck": 0.0}.merged(Garden.NEW_PLANT))
+	garden._next_id = maxi(garden._next_id, id + 1)
+
+
+func _level(garden: Garden, id: int, visited := true) -> int:
+	return Garden.Pollination.level_for(garden, id, Garden.Pollination.blooms(garden, garden.current_day), visited)
+
+
+func _test_full_pollination() -> void:
+	const LEVEL := Garden.Pollination.Level
+	var day := _fine_day()
+	var hive := Vector2i(8, 6)
+	var garden := _prepared_garden()
+	garden.current_day = MILD_DAY
+	_put_flowering(garden, 1, "cucumber", BED)
+	_equal(_level(garden, 1, false), LEVEL.NONE, "nothing visits by itself")
+	_equal(_level(garden, 1), LEVEL.WELL, "bees alone pollinate well")
+	_put_flowering(garden, 2, "zinnia", BED + Vector2(1.5, 0), 1.0)
+	_put_flowering(garden, 3, "zinnia", BED + Vector2(3, 0), 1.0)
+	_equal(_level(garden, 1), LEVEL.WELL, "one kind of flower is not enough")
+	_put_flowering(garden, 4, "cosmos", BED + Vector2(1.5, 1.5), 0.0)
+	_equal(_level(garden, 1), LEVEL.FULL, "two kinds are, and ripe flowers still stand")
+	garden.plants[4]["growth"] = 5.0
+	_equal(_level(garden, 1), LEVEL.WELL, "a cut flower feeds nobody")
+	garden.plants[4]["growth"] = Species.find("cosmos").days
+	garden.build("beehive", hive, hive)
+	var report := garden.pass_night(day, day)
+	_equal(report["well_set"], {"cucumber": 1}, "a beehive pollinates too")
+	_equal(report["pollinated"], {"cucumber": 1}, "and the news tells of the extra fruit")
+	_equal(garden.yield_of(1), Species.find("cucumber").amount + 1, "still one extra fruit")
+	_check(garden.plants[1]["luck"] > 0.0, "with another chance at a big one")
+	_check("cucumber" in "\n".join(GardenWords.morning_notes(report, garden, day)), "the morning note names it")
+	garden.plants[1]["growth"] = Species.find("cucumber").days
+	garden.use(Species.find("cucumber").harvest_tool, BED, "cucumber")
+	_check(not garden.plants[1]["well_set"], "the next picking starts over")
+
+	for pair: Array in [["blueberry", LEVEL.WELL], ["tomato", LEVEL.FULL], ["olive", LEVEL.NONE], ["vanilla", LEVEL.NONE], ["lettuce", LEVEL.NONE]]:
+		var alone := _prepared_garden()
+		alone.current_day = MILD_DAY
+		_put_flowering(alone, 1, pair[0], BED, 1.0)
+		_equal(_level(alone, 1), pair[1], "%s alone, with bees" % pair[0])
+	for species_id: String in ["blueberry", "olive"]:
+		var pair := _prepared_garden()
+		pair.current_day = MILD_DAY
+		_put_flowering(pair, 1, species_id, BED, 1.0)
+		_put_flowering(pair, 2, species_id, BED + Vector2(minf(Species.find(species_id).spacing, 5.0), 0), 1.0)
+		_equal(_level(pair, 1), LEVEL.FULL, "%s with a partner" % species_id)
+		pair.build("shade_cloth", Garden.square_of(BED + Vector2(4, 0)), Garden.square_of(BED + Vector2(4, 0)))
+		_check(pair.cover_of(1) != null, "the cloth covers the whole bed")
+		_equal(_level(pair, 1), LEVEL.FULL if species_id == "olive" else LEVEL.NONE, "wind blows under a cover, bees do not")
+	var vine := _prepared_garden()
+	_put_flowering(vine, 1, "tomato", BED)
+	Garden.Pollination.raise(vine.plants[1], LEVEL.FULL)
+	_equal(vine.yield_of(1), Species.find("tomato").amount, "bees make tomatoes bigger, not more")
+	_check(not Garden.Pollination.raise(vine.plants[1], LEVEL.WELL), "a plant never loses what it has")
+
+	var older := garden.to_dictionary()
+	older["plants"][1].erase("well_set")
+	older["plants"][1]["pollinated"] = true
+	_equal(Garden.from_dictionary(older).yield_of(1), Species.find("cucumber").amount + 1, "older saves keep the bees' work")
+	for species in Species.all():
+		_check(species.pollination in Garden.Pollination.KINDS, "%s has a known pollination" % species.id)
+		_check(species.pollination == "" or species.has_flowers and species.has_size(), "%s can use it" % species.id)
+
+
+func _corn(columns: int, rows: int, jitter := 0.0) -> Garden:
+	var garden := _rich_garden()
+	garden.build("basic_bed", Vector2i(6, 6), Vector2i(13, 9))
+	garden.current_day = MILD_DAY
+	var step := Species.find("corn").spacing
+	for i in columns * rows:
+		var wobble := Vector2(sin(i * 2.4), cos(i * 3.7)) * jitter
+		_put_flowering(garden, i + 1, "corn", Vector2(6.2, 6.2) + Vector2(i % columns, i / columns) * step + wobble)
+	return garden
+
+
+func _test_corn_blocks() -> void:
+	const LEVEL := Garden.Pollination.Level
+	for case: Array in [[1, 1, LEVEL.NONE], [6, 1, LEVEL.NONE], [2, 1, LEVEL.NONE], [2, 2, LEVEL.WELL], [6, 2, LEVEL.WELL], [4, 3, LEVEL.WELL], [5, 3, LEVEL.FULL], [6, 3, LEVEL.FULL], [4, 4, LEVEL.FULL], [5, 4, LEVEL.FULL]]:
+		for jitter: float in [0.0, 0.08]:
+			var garden := _corn(case[0], case[1], jitter)
+			for id in garden.plants:
+				_equal(_level(garden, id, false), case[2], "corn %d by %d, plant %d" % [case[0], case[1], id])
+	_equal(_level(_corn(2, 2, 0.15), 1, false), LEVEL.WELL, "a loose block counts")
+	var fresh := _corn(2, 2)
+	_check("tonight" in GardenWords.pollen_text(fresh, 1, _fine_day()), "the label sees a good layout at once")
+	fresh.pass_night(_fine_day(), _fine_day())
+	_check("Three rows" in GardenWords.pollen_text(fresh, 1, _fine_day()), "and then says how to do better")
+	var field := _corn(7, 4)
+	var start := Time.get_ticks_msec()
+	field.pass_night(_fine_day(), _fine_day())
+	_check(Time.get_ticks_msec() - start < 500, "a full bed of corn does not hold up the night")
+	_check(field.plants.values().all(func(plant: Dictionary) -> bool: return plant["well_set"]), "and all of it is fully pollinated")
+	var block := _corn(2, 2)
+	block.plants[4]["growth"] = 5.0
+	_equal(_level(block, 1), LEVEL.NONE, "a young plant has no pollen to give")
+	var garden := _prepared_garden()
+	garden.current_day = MILD_DAY
+	garden.use(Garden.Tool.SHOVEL, BED, "corn")
+	_check("block" in garden.offer(Garden.Tool.TROWEL, BED, "corn")["text"], "the trowel suggests a block")
+
+
+func _test_pollination_elsewhere() -> void:
+	var garden := _prepared_garden()
+	garden.current_day = MILD_DAY
+	_put_flowering(garden, 1, "cucumber", BED)
+	var hotel := Vector2i(8, 6)
+	garden.build("bee_hotel", hotel, hotel)
+	preload("res://src/garden/away_growth.gd").grow(garden, _fine_day(), _fine_day())
+	_check(garden.plants[1]["pollinated"], "bees work in gardens nobody is in")
 
 
 func _test_photos() -> void:

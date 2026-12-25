@@ -11,6 +11,7 @@ enum Tool { SHOVEL, HOE, TROWEL, CAN, SHEARS, BASKET, HATCHET, PICK }
 enum Stage { SEED, SPROUT, YOUNG, MATURE, FLOWERING, RIPE, PAST, SPENT }
 
 const OldPlots := preload("res://src/garden/old_plots.gd")
+const Pollination := preload("res://src/garden/pollination.gd")
 ## Holes and stems are never closer than this, so there is room for the trowel.
 const LEAST_GAP := 0.25
 ## Looking this close to a plant or a hole means that one.
@@ -102,14 +103,11 @@ const NEARLY_READY := 14
 const WELCOME_MOISTURE := 0.75
 const NEW_SOIL := {"moisture": START_MOISTURE, "nutrients": START_NUTRIENTS, "rainy_days": 0}
 
-## A bee can set one extra fruit per picking. Roots, greens and wind-pollinated crops are unaffected.
-const BEE_CROPS := ["cucumber", "zucchini", "strawberry", "pumpkin", "cantaloupe", "butternut",
-	"watermelon", "raspberry", "blueberry", "passionfruit", "meyer_lemon"]
 ## What every plant keeps track of. Saves from older versions get these for anything new.
 const NEW_PLANT := {
 	"species": "", "variety": false, "spot": Vector2.ZERO, "settled": false, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
 	"ripe_nights": 0, "waited": 0, "picked": 0, "by": 1, "frosted": 0, "bruised": 0, "bent": 0, "ended": false,
-	"chill": 0, "cropped": 0, "asleep": false, "pruned": false, "pollinated": false, "sweet": false, "luck": 0.5,
+	"chill": 0, "cropped": 0, "asleep": false, "pruned": false, "pollinated": false, "well_set": false, "sweet": false, "luck": 0.5,
 }
 
 ## Kinds that are nearly ready in gardens nobody is in now. Neighbors wait for those too.
@@ -125,7 +123,8 @@ var holes: Dictionary[int, Vector2] = {}
 ## "bruised" and "bent" count the nights until damage has grown out, and "ended" means a hard
 ## frost finished it. "chill" counts cold nights, "cropped" is the last year a yearly plant
 ## finished its crop, and "asleep" means it is resting for the winter. "luck" is
-## how lucky the next picking is in size, from 0 to 1. Add and remove plants with _put_plant and _remove_plant.
+## how lucky the next picking is in size, from 0 to 1. "pollinated" and "well_set" are the two
+## steps of pollination.gd, and last until the next picking. Add and remove plants with _put_plant and _remove_plant.
 var plants: Dictionary[int, Dictionary] = {}
 ## The shared purse, seeds, basket and tools.
 var market := Market.new()
@@ -382,7 +381,7 @@ static func advance(species: Species, plant: Dictionary, score: float, day: int)
 static func finish_year(species: Species, plant: Dictionary, day: int) -> void:
 	# A crop that ripened before New Year belongs to the year before.
 	plant["cropped"] = GardenCalendar.year_of(maxi(day - plant["ripe_nights"] - plant["waited"], 1))
-	plant.merge({"picked": 0, "ripe_nights": 0, "waited": 0, "pruned": false, "pollinated": false, "sweet": false, "chill": 0, "care": 0.0, "nights": 0}, true)
+	plant.merge({"picked": 0, "ripe_nights": 0, "waited": 0, "pruned": false, "pollinated": false, "well_set": false, "sweet": false, "chill": 0, "care": 0.0, "nights": 0}, true)
 	plant["growth"] = 0.0 if species.is_bulb() else maxf(species.days - species.rest_days, species.sprout_days)
 
 
@@ -588,10 +587,15 @@ func size_tier(id: int) -> CropSize.Tier:
 	return CropSize.tier_of(species_of(id), size_of(id))
 
 
+## Whether good pollination has set one more fruit for the next picking.
+func has_extra_fruit(id: int) -> bool:
+	return plants[id]["pollinated"] and not species_of(id).pollination in Pollination.SIZE_ONLY
+
+
 ## What one picking gives.
 func yield_of(id: int) -> int:
 	var species := species_of(id)
-	return species.amount + int(plants[id]["pollinated"]) + (maxi(1, roundi(species.amount * PRUNED_SHARE)) if plants[id]["pruned"] else 0)
+	return species.amount + int(has_extra_fruit(id)) + (maxi(1, roundi(species.amount * PRUNED_SHARE)) if plants[id]["pruned"] else 0)
 
 
 func wants_pruning(id: int) -> bool:
@@ -755,7 +759,10 @@ func _offer_planting(spot: Vector2, seed_id: String) -> Dictionary:
 	var count := mini(spots.size(), market.seeds[seed_id])
 	var what := species.named() if count == 1 else "%d %s" % [count, species.starts_name()]
 	# A pond has no holes to aim for, so holding the button there keeps its distance too.
-	return _allow("Plant %s%s" % [what, _crowd_warnings(spots, species, count)]).merged({
+	var words := _crowd_warnings(spots, species, count)
+	if words == "" and Pollination.wants_block(self, spots[0], species, count):
+		words = "\nFour or more in a block fill more ears"
+	return _allow("Plant %s%s" % [what, words]).merged({
 		"close": is_pond and is_cramped(spots[0], species)}, true)
 
 
@@ -939,6 +946,7 @@ func _pick(id: int, patch: Dictionary) -> void:
 	var plant := plants[id]
 	market.put_in_basket(species, yield_of(id), quality_of(id))
 	plant["pollinated"] = false
+	plant["well_set"] = false
 	plant["luck"] = randf()
 	plant["picked"] += 1
 	if species.is_yearly and (plant["picked"] >= species.picks or species.regrow_days <= 0.0):
@@ -1499,8 +1507,10 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 		soil[square]["rainy_days"] = soil[square]["rainy_days"] + 1 if is_filling and not bed.drains else 0
 	report["honey"] = _fill_hives(today.day)
 	# Bees work during the day just ending. The next morning may be rainy.
-	var bees := insects_fly(today) and layout.pieces.values().any(func(piece: Dictionary) -> bool: return piece["kind"] == "bee_hotel")
+	var bees := insects_fly(today) and Pollination.has_bees(self)
+	var pollen := Pollination.survey(self, today.day, bees)
 	report["pollinated"] = {}
+	report["well_set"] = {}
 	report["varieties"] = {}
 	var is_planted: Dictionary[Vector2i, bool] = {}
 	for id in plants:
@@ -1535,10 +1545,14 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 				and after != Stage.SPENT and market.try_variety(species.id, id, square_of(plant["spot"])):
 			plant["variety"] = true
 			_count(report["varieties"], species.id)
-		if bees and before == Stage.FLOWERING and not is_idle and not plant["pollinated"] \
-				and species.id in BEE_CROPS and after in [Stage.FLOWERING, Stage.RIPE] and not cover_of(id):
-			plant["pollinated"] = true
-			_count(report["pollinated"], species.id)
+		if pollen.has(id) and after in [Stage.FLOWERING, Stage.RIPE]:
+			var had_extra := has_extra_fruit(id)
+			# Crops that are picked again and again make the news only once.
+			if Pollination.raise(plant, pollen[id]) and plant["picked"] == 0:
+				if has_extra_fruit(id) and not had_extra:
+					_count(report["pollinated"], species.id)
+				if plant["well_set"]:
+					_count(report["well_set"], species.id)
 		if before == Stage.SEED and after != Stage.SEED:
 			_count(report["sprouted"], species.id)
 		if after == Stage.FLOWERING and before == Stage.MATURE:
