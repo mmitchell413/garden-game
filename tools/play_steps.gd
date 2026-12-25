@@ -91,6 +91,13 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			builder._choices[builder.group] = kind.id
 			builder.chose.emit()
 			await _frames(4)
+		"luck":
+			if not Session.is_host():
+				return false
+			for id in Session.garden.plants:
+				Session.garden.plants[id]["luck"] = clampf(rest.to_float(), 0.0, 1.0)
+			Session.garden_replaced.emit()
+			await _frames(4)
 		"materials":
 			if not Session.is_host():
 				return false
