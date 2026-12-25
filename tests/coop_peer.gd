@@ -536,7 +536,7 @@ func _go_travelling(own: Gnome) -> void:
 	if _slot != 1:
 		Session.answer_trip(true)
 	_check(await _wait_for(func() -> bool: return Place.here.id == "seaside", 8.0), "then everyone travels together")
-	_check(Session.garden.plants.size() == 3 and Session.clock.day == 1, "to a garden with a date of its own")
+	_check(Session.garden.plants.size() == 3 and Session.clock.day == day, "to a new garden on the same day")
 	_check(Session.garden.first_days.toast == "" and not Session.garden.first_days.kit, "week stays home")
 	_check(Session.garden.market.picnic.has("posy"), "the picnic follows friends through the Mole Road")
 	_check(Session.visits.get("hollow", {}).get("plants") == plants, "while the first one waits")

@@ -32,6 +32,7 @@ func _ready() -> void:
 		_test_buying()
 		_test_travel()
 		_test_older_save()
+		_test_separate_dates()
 		_test_agreeing()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -111,7 +112,7 @@ func _test_weather(place: Place) -> void:
 	var kinds := {}
 	for weather_seed: int in [3, 8, 21]:
 		var weather := Weather.new(weather_seed, climate)
-		for day in range(place.first_day, YEARS * GardenCalendar.DAYS_PER_YEAR + 1):
+		for day in range(1, YEARS * GardenCalendar.DAYS_PER_YEAR + 1):
 			var today := weather.on(day)
 			var day_of_year := (day - 1) % GardenCalendar.DAYS_PER_YEAR + 1
 			kinds[today.kind] = kinds.get(today.kind, 0) + 1
@@ -119,8 +120,8 @@ func _test_weather(place: Place) -> void:
 				_check(false, "%s has no frost on day %d" % [place.id, day_of_year])
 			if today.has_hard_frost() and day_of_year > climate.last_hard_frost and day_of_year < climate.first_frost:
 				_check(false, "%s has no hard frost on day %d" % [place.id, day_of_year])
-		_check(weather.on(place.first_day).kind == DayWeather.Kind.SUN, "%s begins gently" % place.id)
-		_equal(weather.on(place.first_day + 2).kind, DayWeather.Kind.RAIN, "%s soon shows what rain is for" % place.id)
+		_check(weather.on(1).kind == DayWeather.Kind.SUN, "%s begins gently" % place.id)
+		_equal(weather.on(3).kind, DayWeather.Kind.RAIN, "%s soon shows what rain is for" % place.id)
 	_check(kinds.has(DayWeather.Kind.SNOW) == (climate.has_frost()), "%s has snow only where it freezes" % place.id)
 	_check(kinds.has(DayWeather.Kind.HAIL) == (not climate.hail.is_empty()), "%s has hail as planned" % place.id)
 
@@ -130,8 +131,8 @@ func _test_what_suits_it(place: Place) -> void:
 	for species_id in place.show:
 		var species := Species.find(species_id)
 		_check(not place.climate.needs_glass(species), "%s lives outdoors at %s" % [species_id, place.id])
-		var day := place.first_day
-		while not GardenWords.is_good_to_plant(species, day) and day < place.first_day + GardenCalendar.DAYS_PER_YEAR:
+		var day := 1
+		while not GardenWords.is_good_to_plant(species, day) and day < 1 + GardenCalendar.DAYS_PER_YEAR:
 			day += 1
 		_check(GardenWords.is_good_to_plant(species, day), "%s has a good time to plant %s" % [place.id, species_id])
 		var garden := Garden.new()
@@ -161,18 +162,23 @@ func _test_what_suits_it(place: Place) -> void:
 func _test_welcome(place: Place) -> void:
 	if place.welcome == "":
 		return
+	# The group can arrive at any time of the year.
+	for arrival in range(8, 8 + GardenCalendar.DAYS_PER_YEAR, 7):
+		_test_welcome_on(place, arrival)
+
+
+func _test_welcome_on(place: Place, arrival: int) -> void:
 	var garden := Garden.new()
-	garden.current_day = place.first_day
-	garden.welcome(Species.find(place.welcome))
+	var weather := Weather.new(5, place.climate)
+	garden.welcome(Species.find(place.welcome), weather.on(arrival))
 	_equal(garden.plants.size(), Garden.welcome_count(Species.find(place.welcome)), "%s has a welcome waiting" % place.id)
 	_check(garden.offer(Garden.Tool.SHOVEL, Vector2(Layout.FIRST_BED.position) + Vector2(0.25, 2.25), "radish")["can"], "with room to plant more")
-	var weather := Weather.new(5, place.climate)
-	for day in range(place.first_day, place.first_day + GardenCalendar.DAYS_PER_YEAR):
+	for day in range(arrival, arrival + GardenCalendar.DAYS_PER_YEAR):
 		for square: Vector2i in garden.soil:
 			garden.soil[square]["moisture"] = maxf(garden.soil[square]["moisture"], 0.7)
 		garden.pass_night(weather.on(day), weather.on(day + 1))
-	_equal(garden.plants.size(), Garden.welcome_count(Species.find(place.welcome)), "%s keeps its welcome plants all year" % place.id)
-	_check(garden.plants.keys().all(func(id: int) -> bool: return garden.stage_of(id) != Garden.Stage.SPENT), "and they are well")
+	_equal(garden.plants.size(), Garden.welcome_count(Species.find(place.welcome)), "%s keeps its welcome plants for a year from day %d" % [place.id, arrival])
+	_check(garden.plants.keys().all(func(id: int) -> bool: return garden.stage_of(id) != Garden.Stage.SPENT), "%s: and they are well, from day %d" % [place.id, arrival])
 
 
 func _test_glass() -> void:
@@ -224,7 +230,8 @@ func _test_travel() -> void:
 	Session._process(Session.TRIP_CURTAIN + 0.1)
 	var left := Session.garden.market.coins
 	_equal(Place.here.id, "alpine", "alone, one word is enough to travel")
-	_equal(Session.clock.day, Place.find("alpine").first_day, "a new garden begins in its own spring")
+	_check(Session.clock.day == 9 and absf(Session.clock.hour - 13.0) < 0.1, "a new garden shares the date and time")
+	_check(GardenWords.arrival_notes(Place.here, Session.garden, Session.today())[0].begins_with("The moles"), "and introduces itself")
 	_check(Session.garden.plants.size() == 3 and Session.garden.layout.beds().size() == 1, "with one bed, and three young plants in it")
 	_equal(Session.weather.climate, Place.find("alpine").climate, "under its own sky")
 	_equal(Session.visits["hollow"]["plants"], 1, "the radish at home is not forgotten")
@@ -232,7 +239,7 @@ func _test_travel() -> void:
 	Session.skip_hours(20.0)
 	Session.skip_hours(20.0)
 	var alpine_day := Session.clock.day
-	_equal(alpine_day, Place.find("alpine").first_day + 2, "days pass here")
+	_equal(alpine_day, 11, "days pass here")
 	Session.leave()
 	_equal(Place.here.id, Place.HOME, "leaving forgets where everyone was")
 
@@ -248,8 +255,49 @@ func _test_travel() -> void:
 	_equal(Session.garden.plants.size(), 1, "and the radish is still there")
 	_equal(Session.garden.market.coins, left - 100, "with one purse for every garden")
 	_check(Session.garden.market.gardens.has("lagoon"), "and the way to the others open")
-	_equal(Session.visits["alpine"]["day"], alpine_day, "the mountain garden keeps its own date")
+	Session.skip_hours(5.0)
+	Session.suggest_trip("alpine")
+	Session._process(Session.TRIP_CURTAIN + 0.1)
+	_check(Session.clock.day == 11 and absf(Session.clock.hour - DayClock.DAY_START_HOUR - 5.0) < 0.1, "travel does not turn back the clock, at %.2f" % Session.clock.hour)
+	_check(GardenWords.arrival_notes(Place.here, Session.garden, Session.today())[0].begins_with("Nothing has wilted"), "and a garden introduces itself once")
 	Session.leave()
+	_remove_saves()
+
+
+## Gardens saved when each had a date of its own catch up with the furthest.
+func _test_separate_dates() -> void:
+	for inside: String in ["hollow", "alpine"]:
+		_remove_saves()
+		var gardens := {}
+		for id: String in ["hollow", "alpine"]:
+			var garden := Garden.new()
+			garden.welcome(Species.find("radish"), DayWeather.usual(40 if id == "hollow" else 25))
+			gardens[id] = {"garden": garden.to_dictionary(), "day": garden.current_day, "hour": 9.0 if id == inside else 20.0, "weather": 77}
+		var away := "alpine" if inside == "hollow" else "hollow"
+		gardens[away]["garden"].erase("market")
+		gardens[inside]["garden"]["market"].erase("left_on")
+		gardens[inside]["garden"]["market"]["gardens"] = {"hollow": true, "alpine": true}
+		var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+		file.store_var(gardens[inside].merged({"version": 3, "place": inside, "others": {away: gardens[away]}}))
+		file.close()
+		Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+		_check(Session.keep_garden_at(SAVE_PATH), "a save with two dates opens")
+		_equal(Place.here.id, inside, "where it was left")
+		_check(Session.clock.day == 40 and is_equal_approx(Session.clock.hour, 9.0), "on the later date, at the hour of the garden it was left in")
+		_check(inside == "hollow" or Session._others["hollow"]["garden"].outing.day == 40, "Cottage Hollow has something to find")
+		var before := Session.garden
+		Session.suggest_trip(away)
+		Session._process(Session.TRIP_CURTAIN + 0.1)
+		_equal(Session.clock.day, 40, "and the other garden has the same date")
+		var alpine := Session.garden if inside == "hollow" else before
+		var home := before if inside == "hollow" else Session.garden
+		_check(alpine.plants.values().all(func(plant: Dictionary) -> bool: return plant["growth"] >= Species.find("radish").days), "radishes ripen in the nights that are caught up")
+		_check(home.plants.values().all(func(plant: Dictionary) -> bool: return plant["growth"] == Species.find("radish").days * 0.5), "and the furthest garden is as it was")
+		_check(GardenWords.arrival_notes(Place.here, Session.garden, Session.today())[0].begins_with("Nothing has wilted"), "a garden from before does not introduce itself again")
+		Session.save_garden()
+		var again := GardenStore.open(SAVE_PATH)
+		_check(again["day"] == 40 and not again["caught_up"] and again["others"].has(inside), "and it saves again")
+		Session.leave()
 	_remove_saves()
 
 

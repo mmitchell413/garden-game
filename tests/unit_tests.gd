@@ -55,6 +55,10 @@ func _test_clock() -> void:
 	clock.hour = DayClock.DAY_START_HOUR
 	_check(not clock.advance(DayClock.REAL_SECONDS_PER_DAY - 1.0), "the day lasts until its end")
 	_check(clock.advance(2.0), "the day ends after 15 minutes")
+	clock = DayClock.new()
+	clock.hour = DayClock.DAY_START_HOUR
+	_equal(DayClock.day_length(6), 30.0 * 60.0, "with six gardens a day is half an hour")
+	_check(not clock.advance(30.0 * 60.0 - 1.0, 6) and clock.advance(2.0, 6), "and lasts exactly that long")
 	_equal(clock.day, 2, "day after midnight")
 	_equal(clock.hour, DayClock.DAY_START_HOUR, "morning hour")
 	clock.hour = 12.0

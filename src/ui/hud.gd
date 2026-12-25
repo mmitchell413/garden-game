@@ -35,6 +35,8 @@ var _friends := Label.new()
 var _hints := Label.new()
 var _morning := Label.new()
 var _news := NewsCard.new()
+## Until the first night in a garden the group has just come to.
+var _is_new_here := false
 var _prompt := Label.new()
 var _toast := Label.new()
 var _toast_is_long := false
@@ -643,6 +645,7 @@ func _refresh_friends() -> void:
 
 ## Eyes close at midnight and open on the new day.
 func _on_day_started(day: int, notes: Array[String]) -> void:
+	_is_new_here = false
 	_show_notes(notes)
 	# A night with friends should not take the settings away from anyone.
 	if not (menu.visible and menu.section == "game"):
@@ -938,8 +941,9 @@ func _on_arrived(place: Place) -> void:
 	if is_instance_valid(_belt):
 		_belt.is_reading = false
 	_toolbar.refresh()
+	_is_new_here = GardenWords.is_new(place, Session.garden)
 	_show_notes(GardenWords.arrival_notes(place, Session.garden, Session.today()))
-	_open_eyes("%s\n%s" % [place.title, GardenCalendar.label(Session.clock.day)])
+	_open_eyes("%s\n%s, %s" % [place.title, GardenCalendar.label(Session.clock.day), Session.clock.time_label()])
 
 
 func _restart_fade() -> void:
@@ -1214,7 +1218,7 @@ func _show_notes(notes: Array[String]) -> void:
 
 
 func _news_title() -> String:
-	if Session.clock.day == Place.here.first_day and Place.here.welcome != "":
+	if _is_new_here:
 		return "Welcome to %s" % Place.here.title
 	return "Today’s news"
 

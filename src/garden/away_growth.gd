@@ -9,6 +9,9 @@ const PACE := 0.7
 
 
 static func grow(garden: Garden, today: DayWeather, tomorrow: DayWeather, was_visited := false) -> void:
+	# Whoever was there earlier counted on the rest of the day's rain.
+	if was_visited:
+		garden.soak(garden.rain_to_come(today))
 	garden.rained = 0.0
 	if not GardenCalendar.festival_open(tomorrow.day) or GardenCalendar.day_of_season(tomorrow.day) == GardenCalendar.FESTIVAL_START:
 		garden.festival_stops = 0

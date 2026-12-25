@@ -81,7 +81,7 @@ In co-op, the first player to accept leads the outing with Clover. Another garde
 
 ### 1. Playable Spring 1–3
 
-- [x] Save [opening outcomes](../src/garden/first_days.gd) with each garden and shared inventory in [Market](../src/garden/market.gd). The saved local date identifies each authored invitation. Random selections and recent history belong to phase 3.
+- [x] Save [opening outcomes](../src/garden/first_days.gd) with each garden and shared inventory in [Market](../src/garden/market.gd). The saved date identifies each authored invitation. Random selections and recent history belong to phase 3.
 - [x] Validate claims in [Session](../src/net/session.gd), send one patch for the outcome and inventory, and save. Reject stale or simultaneous duplicate claims.
 - [x] Add [three opening scenes](../src/world/first_days_view.gd), the guide handoff and a calendar clue. Reuse Pip's existing welcome letter and gift.
 - [x] Lead the group from the mailbox to the packet in [World](../src/world/world.gd) and [Clover](../src/world/clover.gd). Share the leader and waypoints while animating locally.
