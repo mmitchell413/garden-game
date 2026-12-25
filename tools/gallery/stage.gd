@@ -175,7 +175,7 @@ func _place(exhibit: Exhibit) -> void:
 		_end_row()
 	# Rows grow away from the visitor, so the back of one never covers the front of the next.
 	# Tall things stand further forward for the same reason.
-	back += maxf(0.0, box.size.y * growth - SHORT) * 0.8
+	back += maxf(0.0, box.size.y * growth - SHORT) * 0.35
 	var place := Vector3(_at.x + width / 2.0, 0.0, _at.y + back)
 	# What hangs below its origin, such as a tool, is lifted onto the floor.
 	holder.position = place + Vector3.UP * maxf(0.0, -box.position.y * growth - 0.12)
