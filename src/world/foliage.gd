@@ -8,14 +8,22 @@ const FOLIAGE_SHADER := preload("res://shaders/foliage.gdshader")
 const OAK_MODEL := preload("res://assets/models/woodland/oak.glb")
 const OLIVE_MODEL := preload("res://assets/models/woodland/olive.glb")
 const PALM_MODEL := preload("res://assets/models/woodland/palm.glb")
-const CONIFER_MODEL := preload("res://assets/models/woodland/conifer.glb")
 const CROWN_MODEL := preload("res://assets/models/woodland/crown.glb")
 const SILVER_MODEL := preload("res://assets/models/woodland/silver.glb")
 const SHRUB_MODEL := preload("res://assets/models/woodland/shrub.glb")
 const HEDGE_MODEL := preload("res://assets/models/woodland/hedge.glb")
-const FIR_MODEL := preload("res://assets/models/woodland/fir.glb")
-const PINE_MODEL := preload("res://assets/models/woodland/pine.glb")
-const CYPRESS_MODEL := preload("res://assets/models/woodland/cypress.glb")
+const FIR_MODELS: Array[PackedScene] = [preload("res://assets/models/woodland/fir_full.glb"),
+	preload("res://assets/models/woodland/fir_slim.glb"), preload("res://assets/models/woodland/fir_old.glb")]
+const FIR_TRUNK := preload("res://assets/models/woodland/fir_trunk.glb")
+const PINE_MODELS: Array[PackedScene] = [preload("res://assets/models/woodland/pine_full.glb"),
+	preload("res://assets/models/woodland/pine_wide.glb"), preload("res://assets/models/woodland/pine_old.glb")]
+const PINE_TRUNK := preload("res://assets/models/woodland/pine_trunk.glb")
+const CYPRESS_MODELS: Array[PackedScene] = [preload("res://assets/models/woodland/cypress_slim.glb"),
+	preload("res://assets/models/woodland/cypress_full.glb")]
+## Lighter shapes for the woods that nobody walks up to.
+const FAR_FIRS: Array[PackedScene] = [preload("res://assets/models/woodland/fir_far.glb"), preload("res://assets/models/woodland/fir_far_slim.glb")]
+const FAR_PINES: Array[PackedScene] = [preload("res://assets/models/woodland/pine_far.glb"), preload("res://assets/models/woodland/pine_far_wide.glb")]
+const FAR_CYPRESSES: Array[PackedScene] = [preload("res://assets/models/woodland/cypress_far.glb")]
 const FROND_MODEL := preload("res://assets/models/woodland/frond.glb")
 const MODELS := preload("res://src/world/find_model.gd")
 const MANGROVE_GREENS: Array[Color] = [Color("6f8f4a"), Color("7f9a4c"), Color("658550")]
@@ -26,8 +34,8 @@ const HEDGE_GREENS: Array[Color] = [Color("527f4b"), Color("648d4e"), Color("496
 const CYPRESS := Color("435f4c")
 
 const BARK := Color("8d6b50")
-const FIR := Color("41694c")
-const PINE := Color("55794f")
+const FIR := Color("3f6a54")
+const PINE := Color("547552")
 const OLIVE := Color("849d84")
 const PALM := Color("619656")
 
@@ -41,6 +49,7 @@ var _map: MapData
 var _groups: Dictionary[PackedScene, Cluster] = {}
 var _low_leaves := Cluster.new()
 var _rng := RandomNumberGenerator.new()
+static var _leaves: Dictionary[bool, ShaderMaterial] = {}
 
 
 func build(map: MapData) -> void:
@@ -54,7 +63,7 @@ func build(map: MapData) -> void:
 		var kind := str(tree[4]) if tree.size() > 4 else str(map.land.get("tree", ""))
 		match kind:
 			"fir", "pine":
-				_add_fir(at, tree[2], FIR if kind == "fir" else PINE, kind == "pine")
+				_add_conifer(at, tree[2], kind == "pine")
 			"olive":
 				_add_olive(at, tree[2])
 			"cypress":
@@ -78,14 +87,25 @@ func build(map: MapData) -> void:
 			_add_rocks()
 	_add_woods(map.land.get("woods", ""))
 	_add_bushes(map)
-	var leaves := ShaderMaterial.new()
-	leaves.shader = FOLIAGE_SHADER
 	for scene in _groups:
-		_draw(_groups[scene], GardenKit.mesh(scene), leaves)
+		_draw(_groups[scene], GardenKit.mesh(scene), leaves_for(scene))
 	_groups.clear()
 	if not _low_leaves.places.is_empty():
 		_draw(_low_leaves, _shade_plant(), PlantShapes.material())
 		_low_leaves = Cluster.new()
+
+
+## The paint for the leaves or needles of this model.
+static func leaves_for(scene: PackedScene) -> ShaderMaterial:
+	var has_needles := false
+	for models: Array[PackedScene] in [FIR_MODELS, PINE_MODELS, CYPRESS_MODELS, FAR_FIRS, FAR_PINES, FAR_CYPRESSES]:
+		has_needles = has_needles or scene in models
+	if not _leaves.has(has_needles):
+		var leaves := ShaderMaterial.new()
+		leaves.shader = FOLIAGE_SHADER
+		leaves.set_shader_parameter("needle", float(has_needles))
+		_leaves[has_needles] = leaves
+	return _leaves[has_needles]
 
 
 func _place(scene: PackedScene, pose: Transform3D, tint: Color, habit := EVERGREEN) -> void:
@@ -105,19 +125,39 @@ func _trunk(scene: PackedScene, at: Vector3, height: float, turn := 0.0) -> Mesh
 	return wood
 
 
-## Tiers of drooping branches around a straight trunk.
-func _add_fir(at: Vector3, height: float, tint: Color, pine: bool) -> void:
+## Tiers of drooping boughs around a straight trunk. A pine is wider and bushier than a fir.
+func _add_conifer(at: Vector3, height: float, is_pine: bool) -> void:
 	_add_body(at, height * 0.05, height)
-	_trunk(CONIFER_MODEL, at, height)
+	var spin := _rng.randf()
+	var basis := _conifer_pose(spin, height, 0.025)
+	var tint := _needle_tint(PINE if is_pine else FIR, spin)
+	var shape := floori(spin * 97.0) % 3
+	var wood := _trunk(PINE_TRUNK if is_pine else FIR_TRUNK, at, height)
+	wood.basis = basis
+	# The boughs catch most of the snow before it reaches the bark.
+	wood.set_instance_shader_parameter("sheltered", 0.6)
 	# Old trees have lost their lowest branches, so there is room to walk and to look below them.
-	var clear := lerpf(0.1, 0.24, smoothstep(12.0, 20.0, height))
-	_plant_fir(at + Vector3.UP * height * clear, height * (1.02 - clear), tint, pine)
+	var clear := lerpf(0.14 if is_pine else 0.1, 0.24, smoothstep(12.0, 20.0, height))
+	_place((PINE_MODELS if is_pine else FIR_MODELS)[shape], Transform3D(basis.scaled_local(Vector3(1.0, 1.02 - clear, 1.0)), at + basis.y * clear), tint)
 
 
-func _plant_fir(at: Vector3, height: float, tint: Color, pine := false) -> void:
-	var width := height * _rng.randf_range(0.92, 1.12)
-	var turn := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(width, height, width))
-	_place(PINE_MODEL if pine else FIR_MODEL, Transform3D(turn, at), tint.lightened(_rng.randf_range(0.0, 0.12)))
+## One of the many in the woods behind.
+func _add_far_conifer(at: Vector3, height: float, tint: Color, is_pine := false) -> void:
+	var spin := _rng.randf()
+	var models := FAR_PINES if is_pine else FAR_FIRS
+	_place(models[floori(spin * 97.0) % models.size()], Transform3D(_conifer_pose(spin, height, 0.04), at), _needle_tint(tint, spin))
+
+
+## Turned, leaning a little, and wider or slimmer than its neighbors.
+func _conifer_pose(spin: float, height: float, lean: float) -> Basis:
+	var width := height * _rng.randf_range(0.84, 1.16)
+	return Basis(Vector3.RIGHT.rotated(Vector3.UP, spin * 41.0), lean * sin(spin * 57.0)) \
+		* Basis(Vector3.UP, spin * TAU).scaled_local(Vector3(width, height, width))
+
+
+func _needle_tint(tint: Color, spin: float) -> Color:
+	var warm := tint.lerp(Color("6c7f4a") if spin > 0.5 else Color("40685f"), absf(spin - 0.5) * 0.5)
+	return warm.lightened(_rng.randf_range(0.0, 0.1))
 
 
 ## A short, twisted trunk under a silvery crown.
@@ -228,10 +268,8 @@ func build_hedge(map: MapData, points: PackedVector2Array) -> void:
 	for i in points.size():
 		var size := _rng.randf_range(1.35, 1.8)
 		_add_cluster(_map.on_ground(points[i]) + Vector3(0.0, size * 0.5, 0.0), size, HEDGE_GREENS[i % 3], EVERGREEN, HEDGE_MODEL)
-	var leaves := ShaderMaterial.new()
-	leaves.shader = FOLIAGE_SHADER
 	for scene in _groups:
-		_draw(_groups[scene], GardenKit.mesh(scene), leaves)
+		_draw(_groups[scene], GardenKit.mesh(scene), leaves_for(scene))
 	_groups.clear()
 
 
@@ -243,10 +281,8 @@ func build_crowns(crowns: Array, scene := CROWN_MODEL, tall := 1.0) -> void:
 		_add_cluster(crown[0], crown[1], crown[2], crown[3], scene)
 		var last := _groups[scene].places.size() - 1
 		_groups[scene].places[last].basis = Basis.from_scale(Vector3(1.0, tall, 1.0)) * _groups[scene].places[last].basis
-	var leaves := ShaderMaterial.new()
-	leaves.shader = FOLIAGE_SHADER
 	for group in _groups:
-		_draw(_groups[group], GardenKit.mesh(group), leaves)
+		_draw(_groups[group], GardenKit.mesh(group), leaves_for(group))
 	_groups.clear()
 
 
@@ -345,20 +381,22 @@ func _add_woods(kind: String) -> void:
 		"fir":
 			for i in roundi(230 * more):
 				var point := Vector2.from_angle(TAU * i / roundi(230 * more)) * (_rng.randf_range(48.5, 61.0) + out)
-				_plant_fir(_map.on_ground(point) - Vector3.UP * 0.5, _rng.randf_range(13.0, 24.0), FIR.lerp(Color("5d8456"), _rng.randf() * 0.6))
+				# Groves rise and dip, so the skyline is no row of teeth.
+				var grove := 0.86 + 0.2 * sin(i * 0.23) + 0.1 * sin(i * 0.61 + 2.0)
+				_add_far_conifer(_map.on_ground(point) - Vector3.UP * 0.5, _rng.randf_range(14.0, 24.0) * grove, FIR.lerp(Color("5d8456"), _rng.randf() * 0.6))
 		"pine":
 			for i in roundi(170 * more):
 				var point := Vector2.from_angle(TAU * i / roundi(170 * more)) * (_rng.randf_range(49.0, 62.0) + out)
 				if _is_open(point):
 					continue
-				_plant_fir(_map.on_ground(point) - Vector3.UP * 0.5, _rng.randf_range(6.0, 13.0), PINE.lerp(FIR, _rng.randf()), true)
+				_add_far_conifer(_map.on_ground(point) - Vector3.UP * 0.5, _rng.randf_range(6.0, 13.0), PINE.lerp(FIR, _rng.randf()), true)
 		"cypress":
 			for i in 90:
 				var point := Vector2.from_angle(_rng.randf() * TAU) * (_rng.randf_range(48.0, 61.0) + out)
 				if _is_open(point) or not _map.is_dry(point):
 					continue
 				if i % 3 == 0:
-					_add_cypress(_map.on_ground(point), _rng.randf_range(6.0, 11.0))
+					_add_cypress(_map.on_ground(point), _rng.randf_range(6.0, 11.0), FAR_CYPRESSES)
 				else:
 					var size := _rng.randf_range(1.6, 3.0)
 					_add_cluster(_map.on_ground(point) + Vector3.UP * size * 0.5, size, OLIVE.lerp(HEDGE_GREENS[0], _rng.randf() * 0.7))
@@ -374,7 +412,7 @@ func _add_woods(kind: String) -> void:
 			# Slim cypresses break up the skyline.
 			for i in 16:
 				var point := Vector2.from_angle(TAU * i / 16.0 + _rng.randf_range(-0.12, 0.12)) * (_rng.randf_range(49.0, 56.0) + out)
-				_add_cypress(_map.on_ground(point), _rng.randf_range(6.0, 10.0))
+				_add_cypress(_map.on_ground(point), _rng.randf_range(6.0, 10.0), FAR_CYPRESSES)
 
 
 ## Whether something tall here would block the view.
@@ -385,12 +423,13 @@ func _is_open(point: Vector2) -> bool:
 	return absf(angle_difference(point.angle(), deg_to_rad(open["toward"]))) < deg_to_rad(open["width"] * 0.5 + 6.0)
 
 
-func _add_cypress(at: Vector3, height: float) -> void:
+func _add_cypress(at: Vector3, height: float, models := CYPRESS_MODELS) -> void:
 	var turn := at.x * 1.17 + at.z * 0.81
-	var width := height * (0.91 + 0.18 * sin(turn))
-	var basis := Basis(Vector3.UP, turn) * Basis(Vector3.BACK, 0.053 * cos(turn))
-	_place(CYPRESS_MODEL, Transform3D(basis.scaled_local(Vector3(width, height, width)),
-		at - Vector3.UP * height * 0.06), CYPRESS)
+	var width := height * (1.0 + 0.15 * sin(turn))
+	var basis := Basis(Vector3.UP, turn) * Basis(Vector3.BACK, 0.045 * cos(turn))
+	var tint := CYPRESS.lerp(Color("4f6b45"), 0.25 + 0.25 * sin(turn * 2.7))
+	_place(models[absi(floori(turn * 97.0)) % models.size()], Transform3D(basis.scaled_local(Vector3(width, height, width)),
+		at - Vector3.UP * height * 0.012), tint)
 
 
 func _add_bushes(map: MapData) -> void:
