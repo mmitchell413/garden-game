@@ -9,6 +9,7 @@ const MOST_OPTIONS := 6
 
 var _builder: Builder
 var _slots: Array[PanelContainer] = []
+var _shelves := HBoxContainer.new()
 var _options := HBoxContainer.new()
 var _cost := Label.new()
 var _coin := TextureRect.new()
@@ -28,6 +29,9 @@ func _ready() -> void:
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 6)
 	detail.add_child(words)
+	_shelves.alignment = BoxContainer.ALIGNMENT_CENTER
+	_shelves.add_theme_constant_override("separation", 18)
+	words.add_child(_shelves)
 	_options.alignment = BoxContainer.ALIGNMENT_CENTER
 	_options.add_theme_constant_override("separation", 6)
 	words.add_child(_options)
@@ -79,11 +83,12 @@ func refresh() -> void:
 		_slots[i].visible = _builder.is_offered(i)
 		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _builder.group))
 		_slots[i].custom_minimum_size.y = 114 if i == _builder.group else 96
-	for old in _options.get_children():
-		_options.remove_child(old)
-		old.queue_free()
+	MenuParts.clear(_options)
 	var kinds := _builder.options()
 	var chosen := _builder.kind()
+	_show_shelves(chosen)
+	if _shelves.visible:
+		kinds = kinds.filter(func(kind: PieceKind) -> bool: return kind.shelf == chosen.shelf)
 	var first := clampi(kinds.find(chosen) - MOST_OPTIONS / 2, 0, maxi(kinds.size() - MOST_OPTIONS, 0))
 	if first > 0:
 		_options.add_child(_make_more("‹"))
@@ -102,6 +107,28 @@ func refresh() -> void:
 		_note.text = "Only for show in here. Visitors come to the ones outdoors."
 		return
 	_note.text = Controls.fill("Craft more in the inventory with {inventory}.") if chosen.is_craft_only() and not ready else chosen.note
+
+
+## The sorts of decoration there are pieces of, with the chosen one marked.
+func _show_shelves(chosen: PieceKind) -> void:
+	MenuParts.clear(_shelves)
+	var all := _builder.shelves()
+	_shelves.visible = all.size() > 1
+	if not _shelves.visible:
+		return
+	for shelf in all:
+		var label := Label.new()
+		label.text = PieceKind.SHELVES[shelf]
+		label.add_theme_font_size_override("font_size", 18)
+		label.add_theme_color_override("font_color", CozyTheme.LEAF if shelf == chosen.shelf else CozyTheme.FADED_INK)
+		if shelf == chosen.shelf:
+			label.add_theme_font_override("font", CozyTheme.strong_font())
+		_shelves.add_child(label)
+	var next := Label.new()
+	next.text = "%s  next sort" % Controls.name_of("group_next" if Controls.is_pad else "tool_%d" % (_builder.group + 1))
+	next.add_theme_font_size_override("font_size", 18)
+	next.add_theme_color_override("font_color", CozyTheme.INK)
+	_shelves.add_child(next)
 
 
 func _make_more(sign: String) -> Label:

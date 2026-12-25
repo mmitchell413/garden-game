@@ -194,6 +194,21 @@ func wave() -> void:
 	_wave_left = WAVE_SECONDS
 
 
+## On a seat: legs out in front, hands in the lap, and only the head follows the view.
+func sit(delta: float, look_pitch: float, look_yaw: float) -> void:
+	if _legs.is_empty():
+		return
+	animate(delta, 0.0, look_pitch)
+	for side in 2:
+		_legs[side].rotation = Vector3(1.36, 0.0, 0.0)
+	_head.rotation.y = clampf(look_yaw, -1.1, 1.1)
+	if _wave_left <= 0.0:
+		for side in 2:
+			_arms[side].basis = Basis.from_euler(Vector3(0.72, 0.0, 0.2 * (-1.0 if side == 0 else 1.0)))
+			_gloves[side].mesh = GardenKit.mesh(HAND)
+		_pose_coat()
+
+
 func animate(delta: float, speed: float, look_pitch: float) -> void:
 	if _legs.is_empty():
 		return
@@ -213,7 +228,10 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 	var hip := Vector3.UP * 0.31
 	_torso.rotation = Vector3(-0.173 * pour - 0.164 * dig, -0.068 * dig, sin(_stride) * 0.05 * _swing + 0.064 * pour)
 	_torso.position = hip - _torso.basis * hip - Vector3.UP * crouch + Vector3.UP * absf(cos(_stride)) * 0.035 * _swing
+	_head.rotation.y = 0.0
 	_head.rotation.z = 0.0
+	for leg in _legs:
+		leg.rotation.y = 0.0
 	_head.rotation.x = clampf(look_pitch, -0.6, 0.6) * 0.7
 	_wave_left = maxf(_wave_left - delta, 0.0)
 	var raised := smoothstep(0.0, 0.25, _wave_left) * smoothstep(0.0, 0.25, WAVE_SECONDS - _wave_left)

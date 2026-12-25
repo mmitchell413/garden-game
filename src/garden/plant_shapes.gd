@@ -105,6 +105,33 @@ static func cutting(species: Species) -> ArrayMesh:
 	return _cache[key]
 
 
+## Three cut stems for a vase, scaled so that any flower fits. Its neck is at the origin.
+static func posy(species: Species) -> ArrayMesh:
+	var key := "posy/" + species.id
+	if not _cache.has(key):
+		var shapes := PlantShapes.new()
+		shapes._rng.seed = 7
+		_cache[key] = shapes._posy(species.id)
+	return _cache[key]
+
+
+func _posy(id: String) -> ArrayMesh:
+	const STEMS: Array[Vector3] = [Vector3(0.02, 0.4, 0.03), Vector3(-0.13, 0.31, -0.02), Vector3(0.13, 0.28, 0.06)]
+	var forms := PlantForms.new()
+	var green := forms.hold(_mesh, _rng, id) if id != "marigold" else MARIGOLD_LEAF
+	_mesh.foliage(id if id == "marigold" else "pea", 1.0)
+	for i in STEMS.size():
+		var top := STEMS[i]
+		var out := Vector3(top.x, 0.34, top.z).normalized()
+		_mesh.stem([Vector3(-top.x * 0.2, -0.2, -top.z * 0.2), Vector3(top.x * 0.3, top.y * 0.45, top.z * 0.3), top], 0.011, 0.008, green)
+		_mesh.leaf(Vector3(top.x * 0.25, 0.04, top.z * 0.25), i * 2.1 + 0.5, 0.9, -0.2, 0.2, 0.07, PlantForms._outline("lance"), green)
+		if id == "marigold":
+			_marigold_bloom(top, 0.12, 1.0)
+		else:
+			forms.add_cut_bloom(top, out)
+	return _mesh.finish(material(id))
+
+
 func _cutting(id: String) -> ArrayMesh:
 	if id == "tomato":
 		var stem := Vector3(-0.29, 0.83, 0)

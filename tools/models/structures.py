@@ -38,7 +38,7 @@ def cloth_lid(m, height, radius, color, band, n=60):
 
 def collar(m, center, r, h, color, axis=Y, n=10):
     m.profile(center,[(-.5*h,r*.87,.64),(-.32*h,r,1),(.3*h,r,1.12),(.5*h,r*.91,.91)],
-              color,n,axis=axis,ref=Y if axis==X else X)
+              color,n,axis=axis,ref=Y if abs(axis[0])>.9 else X)
 
 
 def plumbing():

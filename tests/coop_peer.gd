@@ -176,6 +176,7 @@ func _garden_together(own: Gnome) -> void:
 
 	await _gather_together(own)
 	await _decorate_together(own)
+	await _sit_together(own)
 
 	# Once the host says no, a guest's request changes nothing.
 	if _role == "host":
@@ -244,6 +245,48 @@ func _decorate_together(own: Gnome) -> void:
 	_check(await _wait_for(func() -> bool: return Session.garden.layout.pieces.size() == before, 5.0), "and all of them go back")
 	await _seconds(0.3)
 	_check(Session.garden.market.coins == coins, "for their full price")
+	own.position = _corner(_slot) + Vector3.UP * 0.1
+	await _seconds(0.7)
+
+
+## All four sit down at one table. Two of them ask for the same seat, and one has to look for another.
+func _sit_together(own: Gnome) -> void:
+	var map := Place.here.map()
+	var angle := 0.0
+	var spot := map.on_ground(Vector2.from_angle(angle) * 21.0)
+	Session.garden.market.store("picnic_table", 1)
+	while Session.garden.why_not_decorate([DecorSpots.create(PieceKind.find("picnic_table"), spot, 0.0, false)]) != "":
+		angle += 0.05
+		spot = map.on_ground(Vector2.from_angle(angle) * 21.0)
+	if _role == "host":
+		own.position = spot + Vector3(1.6, 0.3, 0.3)
+		await _seconds(0.5)
+		Session.decorate("picnic_table", spot, spot, 0.0, false)
+	_check(await _wait_for(func() -> bool: return Session.garden.layout.free_at(spot) != 0, 5.0), "there is a table for four")
+	var table := Session.garden.layout.free_at(spot)
+	own.position = spot + Vector3(1.6 if _slot % 2 else -1.6, 0.3, 0.3)
+	await _seconds(0.7)
+	Session.sit(table, 0 if _slot < 2 else _slot)
+	await _seconds(0.6)
+	if not Session.seated.has(Session.own_id()):
+		Session.sit(table, 1)
+	_check(await _wait_for(func() -> bool: return Session.seated.size() == 4, 5.0), "four gnomes sit at it, saw %s" % Session.seated)
+	await _seconds(0.7)
+	for id in Session.seated:
+		var gnome := _world.gnome(id)
+		var seat := DecorSpots.seat_of(PieceKind.find("picnic_table"), Session.seated[id].y).origin
+		_check(gnome.is_sitting and gnome.position.distance_to(spot + seat) < 0.5, "everyone sees them there, off by %.2f" % gnome.position.distance_to(spot + seat))
+	if _role == "guest":
+		Session.take_back(table)
+	await _seconds(0.7)
+	_check(Session.garden.layout.pieces.has(table), "and the table stays while it is in use")
+	Session.stand_up()
+	_check(await _wait_for(func() -> bool: return Session.seated.is_empty(), 5.0), "then everyone gets up")
+	await _seconds(0.5)
+	if _role == "host":
+		Session.take_back(table)
+	_check(await _wait_for(func() -> bool: return not Session.garden.layout.pieces.has(table), 5.0), "and it goes away again")
+	Session.garden.market.crafted.erase("picnic_table")
 	own.position = _corner(_slot) + Vector3.UP * 0.1
 	await _seconds(0.7)
 

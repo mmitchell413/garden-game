@@ -803,6 +803,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().call_group("honey_taps", "pour", _hive, 0.0)
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("interact") and Session.seated.has(Session.own_id()):
+		# Getting up comes before anything else within reach.
+		return
 	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var action := _first_target()
 		if action != "":
@@ -1006,6 +1009,8 @@ func _prompt_text() -> String:
 		return ""
 	if _builder.is_open:
 		return _builder.prompt_text()
+	if Session.seated.has(Session.own_id()):
+		return "{interact}   Get up"
 	if _belt.indoors():
 		return _belt.room_prompt()
 	var first_action := _first_target()
@@ -1079,6 +1084,8 @@ func _prompt_text() -> String:
 		return "{interact}   Talk to %s" % Neighbor.find(_belt.neighbor).title
 	if _belt.is_at_tunnel:
 		return "{interact}   Take the Mole Road to another garden"
+	if _belt.seat_target != Session.NO_SEAT:
+		return "{interact}   Sit down"
 	var offer := _belt.offer
 	if offer.is_empty() or offer["text"] == "":
 		return ""

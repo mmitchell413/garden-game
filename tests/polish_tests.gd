@@ -846,7 +846,7 @@ func _test_inventory() -> void:
 	add_child(menu)
 	menu.open("inventory", "materials")
 	var craft := menu._craft
-	_equal(craft._grid.get_child_count(), RawMaterial.all().size(), "every material is listed")
+	_equal(craft._tiles.size(), RawMaterial.all().size(), "every material is listed")
 	menu._turn_to("decorations")
 	_equal([craft._act.text, craft._empty.visible], ["Go to Craft", true], "nothing to place leads to crafting")
 	craft._on_act()
@@ -868,6 +868,27 @@ func _test_inventory() -> void:
 	for kind in PieceKind.all():
 		if not kind.craft.is_empty():
 			_check(ToolIcons.item(kind.id, 32) != null, "there is a picture of a %s" % kind.title)
+	# Decorations stand under a heading for each sort, and a vase asks which flower it is for.
+	menu.open("inventory", "craft")
+	_equal(craft._tiles.size(), PieceKind.all().filter(func(kind: PieceKind) -> bool: return not kind.craft.is_empty()).size(), "every recipe is listed")
+	_check(craft._list.get_child_count() > 12, "in sorts, each with a heading")
+	market.materials = {"clay": 2}
+	market.stores = {}
+	menu.open("inventory", "craft")
+	craft._pick("flower_vase")
+	_equal([craft._act.disabled, craft._act.text, craft._flower_row.visible], [true, "Harvest more", false], "a vase needs flowers")
+	market.add_produce("marigold", 4, 1.0)
+	market.add_produce("tulip", 3, 1.0)
+	market.requests = {Neighbor.all()[0].id: {"species": "tulip", "count": 3}}
+	menu.open("inventory", "craft")
+	craft._pick("flower_vase")
+	_equal([craft._flower_name.text, craft._act.disabled], ["Marigolds", false], "it takes the flowers nobody asked for first")
+	craft._step_flower(1)
+	_equal(craft._flower_name.text, "Tulips", "but offers all of them")
+	_check(craft._needs.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text.contains("asked for")), "and says who hopes for them")
+	craft._step_flower(1)
+	craft._on_act()
+	_equal([market.crafted.get("flower_vase/marigold"), market.count_of("marigold")], [1, 1], "the flowers go into the vase")
 	menu.free()
 	Session.leave()
 

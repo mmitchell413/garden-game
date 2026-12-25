@@ -984,7 +984,7 @@ func gather(id: int, tool: Tool, feet: Vector2, allowance := 0.0) -> Dictionary:
 ## Makes one decoration out of materials, ready to place.
 func craft(kind_id: String) -> Dictionary:
 	var kind := PieceKind.find(kind_id)
-	if kind == null or not market.make(kind):
+	if kind == null or kind.takes_flower() or not market.make(kind):
 		return {}
 	return {"market": market.to_dictionary(), "crafted": kind_id}
 
@@ -1130,7 +1130,10 @@ func build(kind_id: String, from: Vector2i, to: Vector2i, player := 1) -> Dictio
 ## What of a planned decoration, or row of fence, has room where it would stand.
 func with_room(planned: Array[Dictionary]) -> Array[Dictionary]:
 	var map := Place.here.map()
-	return planned.filter(func(piece: Dictionary) -> bool: return DecorSpots.why_not(self, piece, map, market) == "")
+	var fitting := planned.filter(func(piece: Dictionary) -> bool: return DecorSpots.why_not(self, piece, map, market) == "")
+	# Coins cannot make up for panels that nobody has crafted.
+	var kind := PieceKind.find(planned[0]["kind"])
+	return fitting.slice(0, market.crafted.get(kind.id, 0)) if kind.is_craft_only() else fitting
 
 
 ## Why none of what is planned can be put down, or "" when at least some of it can. "fitting" is
@@ -1141,9 +1144,8 @@ func why_not_decorate(planned: Array[Dictionary], fitting := with_room(planned))
 	if no_plan != "":
 		return no_plan
 	if fitting.is_empty():
-		return DecorSpots.why_not(self, planned[0], Place.here.map(), market)
-	if kind.is_craft_only() and not market.crafted.has(kind.id):
-		return "Craft this in your inventory first"
+		var reason := DecorSpots.why_not(self, planned[0], Place.here.map(), market)
+		return reason if reason != "" else "Craft this in your inventory first"
 	var cost := decor_cost(kind, fitting.size())
 	return "That costs %d coins, and you have %d" % [cost, market.coins] if cost > market.coins else ""
 
@@ -1157,7 +1159,7 @@ func decor_cost(kind: PieceKind, count: int) -> int:
 ## In the cottage, points count from the middle of the floor.
 func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool, player := 1) -> Dictionary:
 	var kind := PieceKind.find(kind_id)
-	if kind == null or not kind.is_free() or not from.is_finite() or not to.is_finite() or not is_finite(turn):
+	if kind == null or not kind.is_free() or kind.takes_flower() or not from.is_finite() or not to.is_finite() or not is_finite(turn):
 		return {}
 	var planned := DecorSpots.plan(kind, from, to, turn, inside, Place.here.map())
 	var fitting := with_room(planned)
@@ -1179,22 +1181,33 @@ func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: 
 
 ## The same piece somewhere else, before it is moved there.
 func moved_decor(id: int, stand: Vector3, turn: float) -> Dictionary:
-	return layout.pieces[id].merged({"stand": stand, "turn": wrapf(turn, -PI, PI)}, true)
+	var moved := layout.pieces[id].merged({"stand": stand, "turn": wrapf(turn, -PI, PI)}, true)
+	return DecorSpots.hung(moved) if layout.kind_of(id).hangs else moved
 
 
 func why_not_arrange(id: int, stand: Vector3, turn: float) -> String:
 	return DecorSpots.why_not(self, moved_decor(id, stand, turn), Place.here.map(), market, id)
 
 
-## Moves and turns a piece that stands free. It stays indoors or outdoors.
+## Moves and turns a piece that stands free, along with what stands on it. It stays indoors or
+## outdoors.
 func arrange(id: int, stand: Vector3, turn: float) -> Dictionary:
 	if not layout.pieces.has(id) or not layout.kind_of(id).is_free() or not stand.is_finite() or not is_finite(turn):
 		return {}
 	if why_not_arrange(id, stand, turn) != "":
 		return {}
+	var old := layout.pieces[id]
 	var moved := moved_decor(id, stand, turn)
+	var patch := {"pieces": {}}
+	for rider in DecorSpots.riders(layout, id):
+		var carried := layout.pieces[rider]
+		var offset: Vector3 = (carried["stand"] - old["stand"]).rotated(Vector3.UP, moved["turn"] - old["turn"])
+		carried = carried.merged({"stand": moved["stand"] + offset, "turn": wrapf(carried["turn"] + moved["turn"] - old["turn"], -PI, PI)}, true)
+		layout.put(rider, carried)
+		patch["pieces"][rider] = carried.duplicate()
 	layout.put(id, moved)
-	return {"pieces": {id: moved.duplicate()}}
+	patch["pieces"][id] = moved.duplicate()
+	return patch
 
 
 static func _new_piece(kind: PieceKind, space: Rect2i, player: int) -> Dictionary:
@@ -1243,6 +1256,8 @@ func _flood(square: Vector2i) -> void:
 func why_keep(id: int) -> String:
 	if layout.pieces[id].has("honey"):
 		return "Bottle the honey first, or move the hive instead"
+	if not DecorSpots.riders(layout, id).is_empty():
+		return "Clear what stands on it first, or move it all together"
 	if layout.kind_of(id).is_heated():
 		var bed := layout.bed_at(layout.pieces[id]["at"])
 		for plant in plants_in(bed) if bed else ([] as Array[int]):

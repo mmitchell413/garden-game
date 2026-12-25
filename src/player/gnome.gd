@@ -18,9 +18,12 @@ const POSES_PER_SECOND := 15.0
 const IDLE_POSE_SECONDS := 1.0
 const TELEPORT_DISTANCE := 6.0
 const WORLD_LAYER := 1
-## Anything in this group sends a gnome who lands on it back into the air.
+## From the seat down to where the feet would be if it stood.
+const SEAT_DROP := 0.3
+const SETTLE_SPEED := 9.0
 ## How far the camera sees: the sea and the mountains are a long way off.
 const SIGHT := 520.0
+## Anything in this group sends a gnome who lands on it back into the air.
 const BOUNCY := &"bouncy"
 const BOUNCE_SPEED := 6.4
 ## How far a gnome goes between footfalls.
@@ -46,6 +49,8 @@ var pitch := 0.0
 ## Only your own gnome has one.
 var belt: ToolBelt
 var builder: Builder
+## Whether this gnome is on a seat, and where its feet were before that.
+var is_sitting := false
 ## How far the view is raised while building.
 var lift := 0.0
 
@@ -68,12 +73,14 @@ var _own_hand: Node3D
 var _wave_left := 0.0
 var _since_step := 0.0
 var _skips_on := false
+var _stood_at := Vector3.ZERO
 
 
 func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
 	peer_id = id
 	is_own = own
 	name = "Gnome%d" % id
+	add_to_group(&"gnomes")
 	position = at
 	_target_position = at
 	# Gnomes walk through each other, so nobody can block a doorway.
@@ -143,6 +150,7 @@ func stand_at(at: Vector3) -> void:
 	velocity = Vector3.ZERO
 	pitch = 0.0
 	_target_position = at
+	_stood_at = at
 
 
 func face(yaw: float) -> void:
@@ -164,7 +172,7 @@ func follow_pose(pose: Dictionary) -> void:
 	_target_position = pose["position"]
 	_target_yaw = pose["yaw"]
 	pitch = pose["pitch"]
-	_model.hold_tool(pose["tool"])
+	_model.show_tool(pose["tool"], not is_sitting)
 	if position.distance_to(_target_position) > TELEPORT_DISTANCE:
 		position = _target_position
 
@@ -208,11 +216,70 @@ func _is_skipping(wish: Vector2) -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if is_own:
+	_match_seat()
+	if is_sitting:
+		_sit_still(delta)
+	elif is_own:
 		_steer(delta)
 		_share_pose(delta)
 	else:
 		_glide(delta)
+
+
+## Session decides who sits where, for everybody at once.
+func _match_seat() -> void:
+	var place: Vector2i = Session.seated.get(peer_id, Session.NO_SEAT)
+	var sits := place != Session.NO_SEAT and Session.garden.layout.pieces.has(place.x)
+	if sits == is_sitting:
+		return
+	is_sitting = sits
+	_model.rotation.y = 0.0
+	_model.position = Vector3.ZERO
+	if is_sitting:
+		_stood_at = position
+		velocity = Vector3.ZERO
+		if is_own:
+			rotation.y = _seat().basis.get_euler().y
+			pitch = clampf(pitch, -0.35, 0.2)
+			Sounds.play("step_wood", -8.0)
+	elif is_own:
+		position = _stood_at
+
+
+## The seat in the world, without any rocking.
+func _seat() -> Transform3D:
+	var place: Vector2i = Session.seated[peer_id]
+	var piece := Session.garden.layout.pieces[place.x]
+	return BuildView.pose_of(piece) * DecorSpots.seat_of(PieceKind.find(piece["kind"]), place.y)
+
+
+## Stays on the seat. The head and the view can turn, while the rest faces the way the seat does.
+func _sit_still(delta: float) -> void:
+	var seat := _seat()
+	var follow := 1.0 - exp(-SETTLE_SPEED * delta)
+	position = position.lerp(seat.origin + Vector3.DOWN * SEAT_DROP, follow)
+	_target_position = position
+	if not is_own:
+		rotation.y = lerp_angle(rotation.y, _target_yaw, follow)
+	var facing := seat.basis.get_euler().y
+	var turned := angle_difference(facing, rotation.y)
+	_model.sit(delta, pitch, turned)
+	_model.transform = Transform3D(Basis(Vector3.UP, -turned), Vector3.ZERO)
+	var sway := MovingDecor.sway_of(Session.seated[peer_id].x)
+	if sway != 0.0:
+		var pose := BuildView.pose_of(Session.garden.layout.pieces[Session.seated[peer_id].x])
+		_model.transform = transform.affine_inverse() * pose * MovingDecor.rocked(sway) * pose.affine_inverse() * transform * _model.transform
+	if not is_own:
+		return
+	_eyes.position.y = EYE_HEIGHT
+	_eyes.rotation.x = pitch
+	_place_camera(delta)
+	_move_own_hand(delta)
+	_share_pose(delta)
+	if Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED or (belt and belt.is_reading):
+		return
+	if Input.is_action_just_pressed("jump") or Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.5:
+		Session.stand_up()
 
 
 func _steer(delta: float) -> void:
@@ -276,7 +343,7 @@ func _place_camera(delta: float) -> void:
 		_model.set_shadow_only(not outside)
 		belt.show_first_person_hands(not outside)
 	if outside:
-		_model.show_tool(belt.tool, belt.visible)
+		_model.show_tool(belt.tool, belt.visible and not is_sitting)
 
 
 ## Follow the same footfalls as the camera, with the arms lagging a little.
@@ -290,6 +357,9 @@ func _bounce() -> void:
 		var hit := get_slide_collision(i)
 		if hit.get_normal().y > 0.5 and (hit.get_collider() as Node).is_in_group(BOUNCY):
 			velocity.y = BOUNCE_SPEED
+			for part in (hit.get_collider() as Node).get_parent().get_children():
+				if part is MovingDecor:
+					part.spring()
 			return
 
 

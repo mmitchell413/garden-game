@@ -30,6 +30,8 @@ const GOLDEN_TURN := 2.4
 const COLOR_FROM := 0.72
 const UNPICKED_COLOR := 0.35
 const FRUIT_FROM := 0.4
+const CUT_SIZE := 0.125
+const CUT_SPIKE := 0.34
 
 static var _looks: Dictionary[String, Dictionary] = {}
 
@@ -96,6 +98,36 @@ func draw(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String, size:
 		"arum": _arum()
 		"orchid": _orchid()
 		"cactus": _cactus()
+
+
+## Gets ready to draw single blooms of a plant. Returns the color of its stems.
+func hold(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String) -> Color:
+	_mesh = mesh
+	_rng = rng
+	_species_id = species_id
+	_data = look_for(species_id)
+	_leaf = _data.get("leaf", {})
+	_color = Color(_leaf.get("color", "6f9a52"))
+	_stem_color = Color(_data.get("stem", _color.lightened(0.12).to_html(false)))
+	return _stem_color
+
+
+## One open bloom on a cut stem, the size of a gnome's fist whatever the plant.
+func add_cut_bloom(at: Vector3, axis: Vector3) -> void:
+	var bloom: Dictionary = _data["bloom"]
+	if bloom["form"] == "spike":
+		# As long as fits above the rim, with flowers to match.
+		var kept := _data
+		_data = _data.duplicate(true)
+		var shrink: float = minf(CUT_SPIKE / bloom["long"], 1.0)
+		_data["bloom"]["long"] = bloom["long"] * shrink
+		_data["bloom"]["size"] = clampf(bloom["size"] * shrink, 0.055, 0.09)
+		_data["bloom"]["count"] = mini(bloom.get("count", 14), 14)
+		_add_bloom(at + Vector3.UP * 0.16, axis, 1.0)
+		_mesh.stem([at, at + Vector3.UP * 0.15], 0.008, 0.005, _stem_color)
+		_data = kept
+		return
+	_add_bloom(at, axis, 1.0, CUT_SIZE / bloom["size"])
 
 
 static func _outline(name: String) -> Array[float]:

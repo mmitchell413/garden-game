@@ -130,7 +130,7 @@ static func _piece(kind: PieceKind) -> Exhibit:
 		view._settle(root.get_child(0))
 		view.free()
 		Sounds.play("knock"))
-	if kind.id in ["glow_post", "moon_lamp", "fire_ring"]:
+	if PieceModel.PANES.has(kind.id) or kind.id == "fire_ring":
 		made.moves(func(root: Node3D, _delta: float) -> void: _light(root, kind.id == "fire_ring"))
 	if kind.waters:
 		made.pick("Water", ["Off", "On"], 0, func(root: Node3D, index: int) -> void:
@@ -165,8 +165,8 @@ static func _build(kind: PieceKind, top: float) -> Node3D:
 		var view := BuildView.new()
 		root.add_child(view._make_spray())
 		view.free()
-	elif kind.id in ["glow_post", "moon_lamp"]:
-		var pane := Paint.part(root, GardenKit.mesh(PieceModel.PANE), Color.WHITE)
+	elif PieceModel.PANES.has(kind.id):
+		var pane := Paint.part(root, GardenKit.mesh(PieceModel.PANES[kind.id]), Color.WHITE)
 		pane.material_override = lamp_glass()
 		_add_light(root, BuildView.POST_LIGHT)
 	elif kind.id == "fire_ring":

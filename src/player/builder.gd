@@ -93,13 +93,46 @@ func options() -> Array[PieceKind]:
 	var kinds := PieceKind.in_group(PieceKind.GROUPS[group])
 	if _belt.in_own_home():
 		kinds = kinds.filter(func(item: PieceKind) -> bool: return item.goes_inside)
-	if PieceKind.GROUPS[group] in ["decor", "wildlife"]:
-		var market := Session.garden.market
-		return kinds.filter(func(item: PieceKind) -> bool:
-			# The last one placed stays chosen, so the next press never buys something else.
-			var is_there := not item.is_craft_only() or market.crafted.has(item.id) or item.id == _choices[group]
-			return market.has_plan(item.id) and is_there)
-	return kinds
+	if not PieceKind.GROUPS[group] in ["decor", "wildlife"]:
+		return kinds
+	var market := Session.garden.market
+	var ready: Array[PieceKind] = []
+	for item in kinds:
+		if item.takes_flower():
+			for made: String in market.crafted.keys() + [_choices[group]]:
+				var variant := PieceKind.find(made)
+				if variant and variant.base == item.id and not variant in ready:
+					ready.append(variant)
+		# The last one placed stays chosen, so the next press never buys something else.
+		elif market.has_plan(item.id) and (not item.is_craft_only() or market.crafted.has(item.id) or item.id == _choices[group]):
+			ready.append(item)
+	# Sorts of decoration stay together, in the order of their tabs.
+	var sorted: Array[PieceKind] = []
+	for shelf in PieceKind.SHELVES:
+		sorted.append_array(ready.filter(func(item: PieceKind) -> bool: return item.shelf == shelf))
+	return sorted
+
+
+## The sorts of decoration with something to place, while the group has more than one.
+func shelves() -> Array[String]:
+	var found: Array[String] = []
+	for item in options():
+		if item.shelf != "" and not item.shelf in found:
+			found.append(item.shelf)
+	return found
+
+
+## Goes to the first piece of another sort. False past the last one.
+func _step_shelf(step: int, wraps := true) -> bool:
+	var all := shelves()
+	var next := all.find(kind().shelf) + step
+	if all.size() < 2 or (not wraps and (next < 0 or next >= all.size())):
+		return false
+	_let_go()
+	var wanted := all[posmod(next, all.size())]
+	_choices[group] = options().filter(func(item: PieceKind) -> bool: return item.shelf == wanted)[0].id
+	chose.emit()
+	return true
 
 
 func kind() -> PieceKind:
@@ -117,7 +150,12 @@ func is_offered(which: int) -> bool:
 
 ## Whether what is chosen or carried stands free of the squares.
 func is_free() -> bool:
-	return Session.garden.layout.kind_of(carrying).is_free() if carrying else kind().is_free()
+	return _in_hand().is_free()
+
+
+## The kind that is chosen or carried.
+func _in_hand() -> PieceKind:
+	return Session.garden.layout.kind_of(carrying) if carrying else kind()
 
 
 func _is_dragging() -> bool:
@@ -149,6 +187,7 @@ func open_with(kind_id: String) -> void:
 			_gnome.face(atan2(_gnome.position.x, _gnome.position.z))
 	group = PieceKind.GROUPS.find(wanted.group)
 	_choices[group] = kind_id
+	Session.stand_up()
 	_set_open(true)
 	chose.emit()
 
@@ -206,6 +245,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if (_belt.indoors() and not _belt.in_own_home()) or Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED or _belt.is_reading or Session.is_in_bed(_gnome.peer_id):
 		return
 	if event.is_action_pressed("build"):
+		Session.stand_up()
 		if is_open:
 			close()
 		elif Session.may_build(_gnome.peer_id):
@@ -223,13 +263,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not is_offered(i):
 				continue
 			if i == group and not carrying:
-				_step_choice(1)
+				if not _step_shelf(1):
+					_step_choice(1)
 			else:
 				_let_go()
 				group = i
 				chose.emit()
 	for step: int in [-1, 1]:
 		if event.is_action_pressed("group_next" if step > 0 else "group_previous") and not carrying:
+			if _step_shelf(step, false):
+				get_viewport().set_input_as_handled()
+				return
 			_let_go()
 			group = posmod(group + step, PieceKind.GROUPS.size())
 			while not is_offered(group):
@@ -431,26 +475,31 @@ func _aim_free() -> void:
 	var inside := _belt.in_own_home()
 	_square = NOWHERE
 	_onward = Vector3.ZERO
-	_stand = _ground_looked_at()
+	var held := _in_hand()
+	_stand = _wall_looked_at() if held.hangs else _ground_looked_at()
 	var reach := ROOM_REACH if inside else REACH
 	if _stand != UNSEEN:
 		reach = global_position.distance_to(_stand + _origin()) + 0.5
 	piece = 0 if carrying or _is_dragging() else _view.looked_at(global_position, -global_basis.z, reach)
 	if _stand == UNSEEN:
 		_reason = "Look at the floor" if inside else "Look at the ground"
+		if held.hangs:
+			_reason = "Look at a wall" if inside else "This hangs on a wall in the cottage"
 		_view.hide_ghost()
 		_view.show_chosen(piece)
 		return
-	if inside:
+	if inside and not held.hangs:
 		var sample := garden.moved_decor(carrying, _stand, _turn) if carrying else DecorSpots.create(kind(), _stand, _turn, true)
 		if not carrying and kind().placing == PieceKind.Placing.LINE:
 			sample["length"] = DecorSpots.PANEL_DEPTH
 		_stand = DecorSpots.slid_in(sample)
+	if held.is_fence and held.placing == PieceKind.Placing.FIXED:
+		_onward = _join_gate()
 	if carrying:
 		_planned = [garden.moved_decor(carrying, _stand, _turn)]
 		_reason = garden.why_not_arrange(carrying, _stand, _turn)
 	else:
-		if kind().placing == PieceKind.Placing.LINE:
+		if held.placing == PieceKind.Placing.LINE:
 			var join := DecorSpots.joined(garden, _stand, inside)
 			_stand = join[0]
 			if not _is_dragging():
@@ -464,9 +513,14 @@ func _aim_free() -> void:
 			_reason = "Drag to where the fence should end"
 	if _reason == "":
 		_reason = _why_no_space()
-	if piece and _onward == Vector3.ZERO:
+	var below: Dictionary = garden.layout.pieces.get(piece, {})
+	if piece and (garden.layout.kind_of(piece).is_rug and not held.is_rug or DecorSpots.is_free(below) and DecorSpots.is_on(_planned[0], below)):
+		# Things stand on mats and tables, and those can still be moved when nothing fits here.
+		if _reason == "":
+			piece = 0
+	elif piece and _onward == Vector3.ZERO:
 		_reason = "There is already %s here" % garden.layout.kind_of(piece).with_article()
-	elif not piece and not carrying and not inside and _reason != "":
+	if not piece and not carrying and not inside and _reason != "":
 		# A bed or a tap that is in the way can be moved from here too.
 		piece = _piece_at(MapData.square_at(_stand))
 		if piece and garden.layout.kind_of(piece).paving:
@@ -498,6 +552,28 @@ func _is_short() -> bool:
 	return _stand_from != UNSEEN and DecorSpots.flat(_stand).distance_to(DecorSpots.flat(_stand_from)) < DecorSpots.SHORTEST_PANEL
 
 
+## Turns a gate into line with the fence it is held beside. Returns the way the fence leads on.
+func _join_gate() -> Vector3:
+	var gate := DecorSpots.create(_in_hand(), _stand, _turn, _belt.in_own_home())
+	var joined := DecorSpots.gate_joined(Session.garden, gate, carrying)
+	if joined["stand"] == gate["stand"]:
+		return Vector3.ZERO
+	_stand = joined["stand"]
+	_turn = joined["turn"]
+	return Vector3.RIGHT.rotated(Vector3.UP, _turn)
+
+
+## The point on a wall of the cottage that a piece would hang from, facing into the room.
+func _wall_looked_at() -> Vector3:
+	if not _belt.in_own_home():
+		return UNSEEN
+	var hit := _cast(global_position, global_position - global_basis.z * ROOM_REACH)
+	if hit.is_empty() or absf(hit["normal"].y) > 0.3:
+		return UNSEEN
+	_turn = atan2(hit["normal"].x, hit["normal"].z)
+	return hit["position"] - _origin() + Vector3.DOWN * _in_hand().tall / 2.0
+
+
 func _origin() -> Vector3:
 	return MapData.ROOM if _belt.in_own_home() else Vector3.ZERO
 
@@ -517,9 +593,10 @@ func _ground_looked_at() -> Vector3:
 	return hit["position"] - _origin()
 
 
-## What a line meets first, looking past everything that stands free.
+## What a line meets first, looking past everything that stands free, apart from tables while
+## something small is in hand.
 func _cast(from: Vector3, to: Vector3) -> Dictionary:
-	var ray := PhysicsRayQueryParameters3D.create(from, to, Gnome.WORLD_LAYER, _view.free_bodies())
+	var ray := PhysicsRayQueryParameters3D.create(from, to, Gnome.WORLD_LAYER, _view.free_bodies(is_open and _in_hand().is_small))
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty():
 		# A line can slip through exactly where two triangles of the ground meet.
@@ -534,7 +611,7 @@ func _why_no_space() -> String:
 	for one in _planned:
 		if DecorSpots.is_over(one, _gnome.position):
 			return "Step aside first"
-	if _planned[0].has("length"):
+	if _planned[0].has("length") or _in_hand().hangs:
 		return ""
 	var foot := DecorSpots.foot_of(_planned[0])
 	_box.size = Vector3(foot.half.x * 1.5, 0.5, foot.half.y * 1.5)
@@ -628,15 +705,16 @@ func prompt_text() -> String:
 func _free_prompt() -> String:
 	if carrying:
 		var put := _reason if _reason != "" else "{use_tool}   Put it down here"
-		return "%s\n{right_tool}   Turn it        {move_piece}   Leave it where it was" % put
+		return "%s\n%s{move_piece}   Leave it where it was" % [put, "" if _in_hand().hangs else "{right_tool}   Turn it        "]
 	if _is_dragging():
 		if _reason != "":
 			return _reason
-		return "%s   %d %s, %s" % ["{use_tool} again to build" if Settings.tap_to_hold else "Let go to build",
-			_fitting.size(), "panel" if _fitting.size() == 1 else "panels", _free_price()]
+		var short := " (you have %d)" % _fitting.size() if kind().is_craft_only() and _fitting.size() == Session.garden.market.crafted.get(kind().id, 0) and _planned.size() > _fitting.size() else ""
+		return "%s   %d %s%s, %s" % ["{use_tool} again to build" if Settings.tap_to_hold else "Let go to build",
+			_fitting.size(), "panel" if _fitting.size() == 1 else "panels", short, _free_price()]
 	var lines: Array[String] = []
 	if _reason == "":
-		var turn := "        {right_tool}   Turn it" if _onward == Vector3.ZERO else ""
+		var turn := "        {right_tool}   Turn it" if _onward == Vector3.ZERO and not kind().hangs else ""
 		lines.append("%s   Place %s, %s%s" % ["{drag}" if _is_dragged_out() else "{use_tool}", kind().with_article(), _free_price(), turn])
 	elif not piece or not Session.garden.layout.kind_of(piece).is_free():
 		lines.append(_reason)

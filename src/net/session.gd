@@ -21,6 +21,7 @@ signal tool_used(id: int, tool: Garden.Tool, spot: Vector2)
 ## A line for this player alone, such as what they just picked.
 signal told(text: String)
 signal sleepers_changed
+signal seats_changed
 signal permissions_changed
 ## Someone suggested a trip to another garden, someone answered, or it was called off.
 signal trip_changed
@@ -44,7 +45,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 29
+const PROTOCOL := 30
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -57,6 +58,9 @@ var _host_feet := Vector2.INF
 var _host_stand := Vector3.INF
 var _departure_pending := false
 const HOST_ID := 1
+const NO_SEAT := Vector2i.ZERO
+## How far a gnome can be from the seat it asks for.
+const SEAT_REACH := 2.4
 ## A door_key that lets in friends who come by address, without a code.
 const OPEN_DOOR := -1
 const JOIN_TIMEOUT := 8.0
@@ -88,6 +92,8 @@ var garden := Garden.new()
 var weather := Weather.new()
 ## Players who have gone to bed. The night starts once everyone has.
 var sleepers: Dictionary[int, bool] = {}
+## Player -> the piece and which of its seats they sit on.
+var seated: Dictionary[int, Vector2i] = {}
 ## Whether friends may place, move and take back what is built. The host decides.
 var guests_may_build := true
 ## Whether friends may buy, sell and hand things over at the market.
@@ -823,6 +829,31 @@ func is_in_bed(id: int) -> bool:
 	return sleepers.has(id)
 
 
+## Sits down on a seat of a piece, if nobody else got there first.
+func sit(piece: int, seat: int) -> void:
+	if is_host():
+		_apply_seat(own_id(), Vector2i(piece, seat))
+	elif mode == Mode.GUEST:
+		_request_seat.rpc_id(HOST_ID, piece, seat)
+
+
+func stand_up() -> void:
+	if not seated.has(own_id()):
+		return
+	if is_host():
+		_apply_seat(own_id(), NO_SEAT)
+	elif mode == Mode.GUEST:
+		# Your own gnome gets up at once, and the host hears about it.
+		seated.erase(own_id())
+		seats_changed.emit()
+		_request_seat.rpc_id(HOST_ID, NO_SEAT.x, NO_SEAT.y)
+
+
+## Whether anybody else sits on this piece.
+func is_sat_on(piece: int, besides := 0) -> bool:
+	return seated.keys().any(func(id: int) -> bool: return id != besides and seated[id].x == piece)
+
+
 static func sanitize_pose(raw: Dictionary) -> Dictionary:
 	if not raw.get("position") is Vector3:
 		return {}
@@ -865,6 +896,7 @@ func _reset() -> void:
 	garden = Garden.new()
 	weather = Weather.new()
 	sleepers.clear()
+	seated.clear()
 	_places.clear()
 	_last_use.clear()
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
@@ -996,6 +1028,9 @@ func _apply_decor(id: int, kind_id: String, from: Vector3, to: Vector3, turn: fl
 func _apply_arrange(id: int, piece: int, stand: Vector3, turn: float) -> void:
 	if not garden.layout.pieces.has(piece) or not may_change(id, piece) or sleepers.has(id) or not garden.layout.kind_of(piece).is_free():
 		return
+	if is_sat_on(piece, id):
+		_say_to(id, "Somebody is sitting there.")
+		return
 	if _is_on_somebody(garden.moved_decor(piece, stand, turn), id):
 		_say_to(id, "Somebody is standing there.")
 		return
@@ -1010,8 +1045,35 @@ func _is_on_somebody(piece: Dictionary, asked_by: int) -> bool:
 
 
 func _apply_take_back(id: int, piece: int) -> void:
-	if garden.layout.pieces.has(piece) and may_change(id, piece) and not sleepers.has(id):
-		_spread_patch(garden.take_back(piece))
+	if not garden.layout.pieces.has(piece) or not may_change(id, piece) or sleepers.has(id):
+		return
+	if is_sat_on(piece, id):
+		_say_to(id, "Somebody is sitting there.")
+		return
+	_spread_patch(garden.take_back(piece))
+	if seated.get(id, NO_SEAT).x == piece and not garden.layout.pieces.has(piece):
+		_apply_seat(id, NO_SEAT)
+
+
+## No seat means getting up.
+func _apply_seat(id: int, place: Vector2i) -> void:
+	if place == NO_SEAT:
+		if seated.erase(id):
+			_share_seats()
+		return
+	if sleepers.has(id) or _curtain_left > 0.0 or seated.values().has(place) or not garden.layout.pieces.has(place.x):
+		return
+	var kind := garden.layout.kind_of(place.x)
+	if place.y < 0 or place.y >= kind.seats.size():
+		return
+	seated[id] = place
+	_share_seats()
+
+
+func _share_seats() -> void:
+	seats_changed.emit()
+	for id in _guest_ids():
+		_sync_seats.rpc_id(id, seated)
 
 
 ## Shares a change that no tool caused.
@@ -1027,6 +1089,7 @@ func _put_to_bed(id: int, in_bed: bool) -> void:
 	if in_bed == sleepers.has(id):
 		return
 	if in_bed:
+		_apply_seat(id, NO_SEAT)
 		sleepers[id] = true
 		if trail_leader == id:
 			_move_trail(0, 0)
@@ -1124,9 +1187,11 @@ func _settle_in() -> void:
 	cork = FloatState.IDLE
 	trip = {}
 	sleepers.clear()
+	seated.clear()
 	trip_changed.emit()
 	garden_replaced.emit()
 	sleepers_changed.emit()
+	seats_changed.emit()
 	arrived.emit(Place.here)
 
 
@@ -1179,6 +1244,7 @@ func _on_peer_disconnected(id: int) -> void:
 	_places.erase(id)
 	_last_use.erase(id)
 	sleepers.erase(id)
+	seated.erase(id)
 	if not trip.is_empty():
 		trip["agreed"].erase(id)
 	roster_changed.emit()
@@ -1201,6 +1267,7 @@ func _share_departures() -> void:
 			_call_off_trip("The trip is off, so you stay for now.")
 		else:
 			_share_trip()
+	_share_seats()
 	# The last one awake may have been the one who left.
 	_share_sleepers()
 
@@ -1273,6 +1340,7 @@ func _request_entry(protocol: int, profile: Dictionary, key: int) -> void:
 	if trail_leader:
 		_receive_trail.rpc_id(id, trail_leader, trail_step)
 	_sync_float.rpc_id(id, cork)
+	_sync_seats.rpc_id(id, seated)
 	for guest in _guest_ids():
 		if guest != id:
 			_sync_roster.rpc_id(guest, roster)
@@ -1337,6 +1405,18 @@ func _request_decor(kind_id: String, from: Vector3, to: Vector3, turn: float, in
 	var origin := MapData.ROOM if inside else Vector3.ZERO
 	if from.is_finite() and _can_reach_place(id, origin + from):
 		_apply_decor(id, kind_id, from, to, turn, inside)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_seat(piece: int, seat: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode != Mode.HOST or not _places.has(id):
+		return
+	var place := Vector2i(piece, seat)
+	if place == NO_SEAT:
+		_apply_seat(id, place)
+	elif garden.layout.pieces.has(piece) and _places[id].distance_to(garden.layout.place_of(piece)) < SEAT_REACH + REACH_ALLOWANCE:
+		_apply_seat(id, place)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -1537,6 +1617,13 @@ func _sync_sleepers(in_bed: Dictionary) -> void:
 	if mode == Mode.GUEST:
 		sleepers.assign(in_bed)
 		sleepers_changed.emit()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _sync_seats(taken: Dictionary) -> void:
+	if mode == Mode.GUEST:
+		seated.assign(taken)
+		seats_changed.emit()
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", POSE_CHANNEL)

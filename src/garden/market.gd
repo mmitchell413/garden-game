@@ -375,14 +375,22 @@ func _give(neighbor_id: String) -> String:
 ## Whether the materials for one more of this decoration are there.
 func can_craft(kind: PieceKind) -> bool:
 	return not kind.craft.is_empty() and kind.craft.keys().all(
-		func(material_id: String) -> bool: return materials.get(material_id, 0) >= kind.craft[material_id])
+		func(material_id: String) -> bool: return count_to_craft(material_id) >= kind.craft[material_id])
+
+
+## How much there is of a material, or of a crop in the basket.
+func count_to_craft(ingredient: String) -> int:
+	return materials.get(ingredient, 0) if RawMaterial.find(ingredient) else count_of(ingredient)
 
 
 func make(kind: PieceKind) -> bool:
 	if not can_craft(kind):
 		return false
 	for material_id in kind.craft:
-		materials[material_id] -= kind.craft[material_id]
+		if RawMaterial.find(material_id):
+			materials[material_id] -= kind.craft[material_id]
+		else:
+			_take_from_basket(material_id, kind.craft[material_id])
 	store(kind.id, 1)
 	return true
 
@@ -664,9 +672,10 @@ static func from_dictionary(raw: Dictionary) -> Market:
 			if amount is int and amount > 0:
 				market.materials[kind.id] = amount
 	if raw.get("crafted") is Dictionary:
-		for kind in PieceKind.all():
-			var amount: Variant = raw["crafted"].get(kind.id)
-			if amount is int and amount > 0 and not kind.craft.is_empty():
+		for kind_id: Variant in raw["crafted"]:
+			var kind: PieceKind = PieceKind.find(kind_id) if kind_id is String else null
+			var amount: Variant = raw["crafted"][kind_id]
+			if amount is int and amount > 0 and kind and not kind.craft.is_empty() and not kind.takes_flower():
 				market.crafted[kind.id] = amount
 	if raw.get("butterflies") is int and raw.butterflies >= 0 and raw.butterflies < (1 << WINGS.IDS.size()):
 		market.butterflies = raw.butterflies

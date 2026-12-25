@@ -85,7 +85,18 @@ func _make(id: String) -> Node3D:
 		return tool
 	var kind: Object = kinds.call("find", id)
 	if kind:
-		return models.call("create", kind, kind.get("size"))
+		var model: Node3D = models.call("create", kind, kind.get("size"))
+		if models.PANES.has(id):
+			var pane := MeshInstance3D.new()
+			pane.mesh = load("res://src/world/garden_kit.gd").mesh(models.PANES[id])
+			pane.material_override = load("res://tools/gallery/plants_and_places.gd").lamp_glass()
+			model.add_child(pane)
+		var moving: GDScript = load("res://src/world/moving_decor.gd")
+		if moving.moves(kind):
+			var parts: Node3D = moving.new()
+			model.add_child(parts)
+			parts.call("setup", 0, {"kind": id, "stand": Vector3.ZERO, "turn": 0.0})
+		return model
 	return load("res://src/world/nodes_view.gd").call("make_material", id)
 
 
