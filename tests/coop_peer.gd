@@ -492,7 +492,8 @@ func _at_tunnel() -> Vector3:
 
 ## Arrives once the garden is full and expects a friendly refusal.
 func _run_extra() -> void:
-	await _seconds(6.0)
+	# The four who belong here build their garden first, which takes them a while.
+	await _seconds(20.0)
 	Session.join(ADDRESS, GnomeProfile.create("Fifth", 0, 0), PORT)
 	await _wait_for(func() -> bool: return _refusal != "" or Session.is_active(), 10.0)
 	_check(_refusal.contains("four gnomes"), "a fifth player is told the garden is full: '%s'" % _refusal)
