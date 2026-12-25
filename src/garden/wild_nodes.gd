@@ -6,6 +6,8 @@ extends RefCounted
 ## Every material turns up this often each day, and then so many more at random.
 const OF_EACH := 2
 const EXTRA := 5
+## What only this garden has turns up this often as well.
+const LOCAL := 3
 const TRIES := 60
 ## How far from a node's middle a gnome can work on it.
 const REACH := 2.7
@@ -33,15 +35,23 @@ func scatter(map: MapData, today: int, seed_value: int, drift := 0, taken := Pac
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed_value, today])
 	var kinds: Array[String] = []
-	for kind in RawMaterial.all():
+	var common := RawMaterial.found_in("")
+	for kind in common:
 		for i in OF_EACH:
 			kinds.append(kind.id)
 	for i in EXTRA:
-		kinds.append(RawMaterial.all()[rng.randi() % RawMaterial.all().size()].id)
+		kinds.append(common[rng.randi() % common.size()].id)
+	for kind in RawMaterial.found_in(_garden_of(map)):
+		if kind.garden != "":
+			for i in LOCAL:
+				kinds.append(kind.id)
 	var landmarks := landmarks_of(map)
 	landmarks.append_array(taken)
 	for kind in kinds:
-		var at := _open_spot(map, landmarks, rng)
+		# Shells lie where the sea left them.
+		var at := _on_strand(map, landmarks, rng) if kind == "shells" else Vector2.INF
+		if at == Vector2.INF:
+			at = _open_spot(map, landmarks, rng)
 		if at == Vector2.INF:
 			continue
 		var kind_of := RawMaterial.find(kind)
@@ -52,6 +62,13 @@ func scatter(map: MapData, today: int, seed_value: int, drift := 0, taken := Pac
 		var at := _on_strand(map, landmarks, rng)
 		if at != Vector2.INF:
 			standing[today * 100 + standing.size() + 1] = {"kind": "wood", "at": at, "left": rng.randi_range(1, 2), "drift": true}
+
+
+static func _garden_of(map: MapData) -> String:
+	for place in Place.all():
+		if is_same(place.land, map.land):
+			return place.id
+	return ""
 
 
 ## Somewhere on the dry sand, where the last high water left things.
@@ -122,6 +139,8 @@ static func landmarks_of(map: MapData) -> PackedVector2Array:
 		for place in Place.all():
 			if place.land == map.land:
 				spots.append_array(Market.LOCAL.spots_of(place))
+				if place.id == "prairie":
+					spots.append_array(PackedVector2Array(MapData.BALES))
 	return spots
 
 
@@ -156,7 +175,7 @@ func restore(raw: Variant) -> void:
 	day = raw["day"]
 	for id: Variant in raw["standing"]:
 		var node: Variant = raw["standing"][id]
-		if (id is int and id > 0 and node is Dictionary and node.get("kind") is String and RawMaterial.find(node["kind"])
+		if (id is int and id > 0 and node is Dictionary and node.get("kind") is String and RawMaterial.find(node["kind"]) and not RawMaterial.find(node["kind"]).is_from_hive
 				and node.get("at") is Vector2 and node["at"].is_finite() and node.get("left") is int and node["left"] > 0):
 			standing[id] = {"kind": node["kind"], "at": node["at"], "left": mini(node["left"], RawMaterial.find(node["kind"]).most)}
 			if is_same(node.get("drift"), true):

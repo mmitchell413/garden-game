@@ -86,6 +86,8 @@ var _belt: ToolBelt
 var _builder: Builder
 var _hint_tween: Tween
 var _toast_tween: Tween
+var _recipe_news := ""
+var _recipe_news_until := 0
 var _fade_material := ShaderMaterial.new()
 var _fade_tween: Tween
 
@@ -501,9 +503,18 @@ func _celebrate(patch: Dictionary) -> void:
 			_show_toast("Ring the garden bell together!\nA friend has 12 seconds to answer.")
 		else:
 			_show_toast("Grand Botanical Garden   ·   %d of 4 restored\nHear the neighbors' stories at the market." % STORIES.restored(Session.garden.market.stories))
-	if patch.has("gathered") and patch.gathered.get("by") == Session.own_id():
+	if patch.has("gathered"):
 		var kind: String = patch.gathered.kind
-		_show_toast("%s +1   ·   %d in all" % [RawMaterial.find(kind).title.capitalize(), Session.garden.market.materials[kind]])
+		var recipes: Array[String] = []
+		if patch.gathered.get("first") and RawMaterial.find(kind).is_special():
+			recipes = Session.garden.market.recipes_brought_by(kind)
+			CraftPage.announce(recipes)
+		if patch.gathered.get("by") == Session.own_id():
+			_show_toast(("%s +1   ·   %d in all" % [RawMaterial.find(kind).title.capitalize(), Session.garden.market.materials[kind]])
+					+ _kept_news(_news_of(recipes)))
+		elif not recipes.is_empty():
+			var finder: Dictionary = Session.roster.get(patch.gathered.get("by"), {})
+			_show_toast("%s found the first %s!" % [finder.get("name", "A friend"), RawMaterial.find(kind).title] + _news_of(recipes))
 	if patch.has("record"):
 		var record: Dictionary = patch.record
 		var is_own: bool = record.by == Session.own_id()
@@ -522,7 +533,11 @@ func _celebrate(patch: Dictionary) -> void:
 				CropSize.TIER_NAMES[record.tier].to_lower(), crop.size_of, CropSize.text(crop, record.size)])
 	if patch.has("bottled"):
 		var honey: Dictionary = Market.HONEY[patch.bottled]
-		_show_toast("%s bottled! Bramble pays %d coins a jar." % [honey.name, honey.price])
+		var recipes: Array[String] = []
+		if patch.get("first_wax"):
+			recipes = Session.garden.market.recipes_brought_by("beeswax")
+			CraftPage.announce(recipes)
+		_show_toast("%s bottled, with some beeswax! Bramble pays %d coins a jar." % [honey.name, honey.price] + _news_of(recipes))
 		Sounds.play("cue_discover", -5.0)
 	if patch.has("bird_seen"):
 		_show_toast("%s spotted!\nRecorded in Journal under Wildlife." % Market.WINGS.GUIDE.BIRD_NAMES[patch.bird_seen])
@@ -1203,6 +1218,19 @@ func _offer_prompt() -> String:
 	return offer["text"]
 
 
+## For the first find of a material that brings recipes with it.
+static func _news_of(recipes: Array[String]) -> String:
+	return "" if recipes.is_empty() else "\n%s in Craft." % ("1 new recipe" if recipes.size() == 1 else "%d new recipes" % recipes.size())
+
+
+## Gathering goes on for a few more snips, so the news stays under the count that they bring.
+func _kept_news(news: String) -> String:
+	if news != "":
+		_recipe_news = news
+		_recipe_news_until = Time.get_ticks_msec() + 5000
+	return _recipe_news if Time.get_ticks_msec() < _recipe_news_until else ""
+
+
 func _show_toast(text: String, is_long := false) -> void:
 	if is_long != _toast_is_long:
 		_toast_is_long = is_long
@@ -1246,6 +1274,10 @@ func _news_lines() -> Array[String]:
 	var grounds_news: String = Market.GROUNDS.news(Place.here, Session.garden.market, Session.clock.day, Session.weather)
 	if grounds_news != "":
 		lines.push_front(grounds_news)
+	for material in RawMaterial.all():
+		if material.garden == Place.here.id and not Session.garden.market.materials.has(material.id):
+			lines.append("Look for %s. In all the gardens, %s turns up only here." % [material.nodes, material.title] if not material.title.ends_with("s") or material.title == "moss"
+				else "Look for %s. In all the gardens, %s turn up only here." % [material.nodes, material.title])
 	if Place.here.id == Place.HOME and Session.garden.project.current != "":
 		lines.push_front(Session.garden.project.clue(Session.clock.day))
 	if Place.here.id == Place.HOME and Session.clock.day in [2, 3, 4, 6, 7] and Session.garden.first_days.enabled:
