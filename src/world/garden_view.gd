@@ -12,6 +12,8 @@ const POLLEN := preload("res://src/world/pollen.gd")
 const BRUSH_HEIGHT := 0.85
 const BRUSH_REACH := 0.62
 const BRUSH_SIDE := 0.2
+## Closer than this, the gnome's own eyes are watching.
+const OWN_EYES := 1.2
 const CRUMB := preload("res://assets/models/soil/crumb.glb")
 const CLIPPING := preload("res://assets/models/scenery/clipping.glb")
 const RING_SHADER := preload("res://shaders/spacing.gdshader")
@@ -238,7 +240,9 @@ func _on_garden_changed(patch: Dictionary) -> void:
 		if gardener:
 			var away := (at - gardener.position) * Vector3(1.0, 0.0, 1.0)
 			at -= away - away.limit_length(BRUSH_REACH)
-			at += away.normalized().cross(Vector3.UP) * BRUSH_SIDE
+			var camera := get_viewport().get_camera_3d()
+			if camera and camera.global_position.distance_to(at) > OWN_EYES:
+				at += away.normalized().cross(Vector3.UP) * BRUSH_SIDE
 		Sounds.play_at("brush", at)
 		POLLEN.puff(self, at)
 	if patch.has("plants") or patch.has("pieces") or patch.has("holes"):

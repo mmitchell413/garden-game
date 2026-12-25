@@ -39,6 +39,7 @@ var _stride := 0.0
 var _swing := 0.0
 var _wave_left := 0.0
 var _brush_left := 0.0
+var _wanted := -1
 var _tool := -1
 var _held: ToolModel
 var _swing_left := 0.0
@@ -166,6 +167,10 @@ func set_shadow_only(only: bool) -> void:
 
 
 func show_tool(tool: int, shown: bool) -> void:
+	if tool != _wanted:
+		# Taking another tool puts the brush away.
+		_wanted = tool
+		_brush_left = 0.0
 	hold_tool(ToolModel.BRUSH if _brush_left > 0.0 else tool)
 	_held.visible = shown
 

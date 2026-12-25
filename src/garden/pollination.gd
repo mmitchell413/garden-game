@@ -20,6 +20,10 @@ const BY_BRUSH: Array[String] = ["bees", "partner", "helped", "hand", "night", "
 const NOON := 12.0
 const DUSK := 19.0
 const FADED := 8.0
+## How far along its fruit is, from 0 to 1, when the last flowers fall.
+const LAST_FLOWERS := 0.4
+## In squares: one round with the brush does others of the same kind this close by too.
+const BRUSH_AROUND := 2.6
 const BEE_HOMES: Array[String] = ["bee_hotel", "beehive"]
 
 ## How far away flowers and partners count, in squares. Very big plants reach a little further.
@@ -101,9 +105,7 @@ static func level_for(garden: Garden, id: int, open: Dictionary[int, bool], visi
 ## covers, and carries pollen from a partner under one.
 static func level_by_brush(garden: Garden, id: int, hour: float) -> Level:
 	var species := garden.species_of(id)
-	if not species.pollination in BY_BRUSH or garden.stage_of(id) != Garden.Stage.FLOWERING or garden.is_resting(id, garden.current_day):
-		return Level.NONE
-	if not is_open(species, hour):
+	if not species.pollination in BY_BRUSH or not is_open(species, hour) or not shows_flowers(garden, id) or garden.is_resting(id, garden.current_day):
 		return Level.NONE
 	match species.pollination:
 		"partner", "night":
@@ -111,6 +113,11 @@ static func level_by_brush(garden: Garden, id: int, hour: float) -> Level:
 		"helped", "midge":
 			return Level.FULL
 	return Level.WELL
+
+
+## Whether a plant that is setting fruit still has flowers on it.
+static func shows_flowers(garden: Garden, id: int) -> bool:
+	return garden.stage_of(id) == Garden.Stage.FLOWERING and PlantShapes.look_of(garden, id)["fruit"] <= LAST_FLOWERS
 
 
 ## Whether its flowers are open at this hour. Most stay open all day.

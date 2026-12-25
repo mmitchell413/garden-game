@@ -50,6 +50,8 @@ var seat_target := Vector2i.ZERO
 var neighbor := ""
 ## The plant in view whose flowers a brush would help now, or 0.
 var brush_target := 0
+## How many plants one round with the brush would help.
+var brush_count := 0
 ## True while the calendar, journal or a stall covers the view, so nothing is worked unseen.
 var is_reading := false
 ## True while the plans are out, when the same keys choose what to build.
@@ -108,7 +110,9 @@ func choose(new_tool: Garden.Tool) -> void:
 	if new_tool == tool:
 		return
 	tool = new_tool
-	_brush_left = 0.0
+	if is_brushing():
+		_brush_left = 0.0
+		_wait = 0.0
 	_show_tool()
 	_look()
 	picked_tool.emit()
@@ -163,6 +167,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			reached_tunnel.emit()
 		elif brush_target:
 			_brush()
+		elif is_brushing():
+			# A second press is meant for the flowers too, not for the bench behind them.
+			pass
 		elif seat_target != Session.NO_SEAT:
 			Session.sit(seat_target.x, seat_target.y)
 		return
@@ -385,7 +392,11 @@ func _look() -> void:
 	neighbor = Place.here.map().neighbor_near(feet) if is_playing else ""
 	is_at_tunnel = is_playing and Place.here.map().is_at_tunnel(feet) and _is_facing(Place.here.map().tunnel)
 	target = _beds.look_at_soil(global_position, -global_basis.z, tool) if is_playing else {}
-	brush_target = target.get("plant", 0) if _brush_left <= 0.0 and Session.garden.can_brush(target.get("plant", 0), Session.clock.hour) else 0
+	var brushed: Array[int] = []
+	if not is_brushing():
+		brushed = Session.garden.brush_round(target.get("plant", 0), Session.clock.hour)
+	brush_target = brushed[0] if brushed else 0
+	brush_count = brushed.size()
 	offer = Session.garden.offer(tool, target["spot"], packet_id(), Session.today(), dig_count) if not target.is_empty() else {}
 	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):
 		offer["can"] = false

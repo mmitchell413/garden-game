@@ -153,7 +153,7 @@ func _run_player() -> void:
 func _brush_together(own: Gnome) -> void:
 	var spot := BED + Vector2(3, 1)
 	if _role == "host":
-		Session.garden._put_plant(900, {"species": "blueberry", "spot": spot, "growth": Species.find("blueberry").days - 1.0, "luck": 0.0}.merged(Garden.NEW_PLANT))
+		Session.garden._put_plant(900, {"species": "blueberry", "spot": spot, "growth": Species.find("blueberry").days * 0.9, "luck": 0.0}.merged(Garden.NEW_PLANT))
 		Session._spread_patch({"plants": {900: Session.garden.plants[900].duplicate()}})
 	var is_flowering := await _wait_for(func() -> bool: return Session.garden.plants.has(900), 4.0)
 	_check(is_flowering, "everyone sees the flowers")

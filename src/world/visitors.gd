@@ -16,6 +16,9 @@ var _frog: MeshInstance3D
 var _ladybug: MeshInstance3D
 ## The bee flies to these in turn.
 var _blossoms: Array[Vector3] = []
+## The one it is on its way to or from. It picks the next one at home.
+var _blossom := Vector3.INF
+var _round := -1
 var _log := Vector3.INF
 var _fliers: Array[Node3D] = []
 var _centers: Array[Vector3] = []
@@ -99,6 +102,8 @@ func _find_blossoms(garden: Garden) -> Array[Vector3]:
 	for id in garden.plants:
 		if garden.stage_of(id) != Garden.Stage.FLOWERING or garden.cover_of(id) or garden.is_resting(id, garden.current_day):
 			continue
+		if garden.species_of(id).pollination in ["hand", "night", "midge"]:
+			continue
 		if garden.species_of(id).pollination in Garden.Pollination.FOR_BEES and not garden.plants[id]["pollinated"]:
 			waiting.append(GardenView.top_of(garden, id))
 		elif others.size() < BLOSSOMS and not garden.species_of(id).id in Garden.Pollination.NOT_FOR_BEES:
@@ -149,9 +154,12 @@ func _process(delta: float) -> void:
 		else:
 			body.position = _centers[i] + Vector3(0.54 * sin(arc), lift, 0.44 * sin(2.0 * arc))
 		var blossom := Vector3.INF
-		if i == 2 and not _blossoms.is_empty():
-			# It picks the next one while it is at home.
-			blossom = _blossoms[int(_time * 0.57 / TAU) % _blossoms.size()]
+		if i == 2 and _stops.has(i):
+			var trips := int(_time * 0.57 / TAU)
+			if trips != _round:
+				_round = trips
+				_blossom = _blossoms[trips % _blossoms.size()] if _blossoms else Vector3.INF
+			blossom = _blossom
 		if blossom.is_finite() and not Settings.less_motion:
 			# Linger at both ends and rise over the beds in between.
 			var trip := smoothstep(-0.75, 0.75, -cos(_time * 0.57))

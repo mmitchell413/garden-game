@@ -88,8 +88,11 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 	var tip := GardenWords.plant_tip(garden, id, today, snow)
 	if _divider.visible and _mark.text == "" and tip != GardenWords.room_tip(garden, id):
 		_mark.text = GardenWords.crowd_text(garden, id)
+		# Some flowers open for a few hours only, so that is worth a second line.
 		if _mark.text == "":
 			_mark.text = _pollen(garden, id, today)
+		elif species.pollination in ["hand", "night", "midge"]:
+			_mark.text = ("%s\n%s" % [_mark.text, _pollen(garden, id, today)]).strip_edges()
 	_mark.visible = _mark.text != ""
 	_tip.text = Controls.fill(tip)
 

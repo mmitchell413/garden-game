@@ -3,6 +3,7 @@ extends CPUParticles3D
 
 const GOLD := Color("f0a818")
 const PALE := Color("ffd65c")
+const CLEARNESS := 0.85
 ## Below this much wind the dust stays where it is.
 const LEAST_BREEZE := 0.3
 ## Fewer specks on an ordinary day than on a windy one.
@@ -79,7 +80,7 @@ static func puff(parent: Node3D, at: Vector3) -> void:
 	var dust := CPUParticles3D.new()
 	# Fine dust before the eyes, and still visible from behind the gnome.
 	var camera := parent.get_viewport().get_camera_3d() if parent.is_inside_tree() else null
-	dust.mesh = _speck(clampf(at.distance_to(camera.global_position) * 0.007, 0.006, 0.026) if camera else 0.015)
+	dust.mesh = _speck(clampf(at.distance_to(camera.global_position) * 0.0065, 0.004, 0.026) if camera else 0.015)
 	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	dust.amount = 14 if Settings.less_motion else 44
 	dust.one_shot = true
@@ -114,6 +115,8 @@ static func _speck(radius: float) -> SphereMesh:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.vertex_color_use_as_albedo = true
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.albedo_color.a = CLEARNESS
 	ball.material = paint
 	return ball
 
