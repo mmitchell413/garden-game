@@ -1376,7 +1376,7 @@ func _test_full_pollination() -> void:
 	garden.build("beehive", hive, hive)
 	var report := garden.pass_night(day, day)
 	_equal(report["well_set"], {"cucumber": 1}, "a beehive pollinates too")
-	_check(report["pollinated"].is_empty(), "and the news comes once")
+	_equal(report["pollinated"], {"cucumber": 1}, "and the news tells of the extra fruit")
 	_equal(garden.yield_of(1), Species.find("cucumber").amount + 1, "still one extra fruit")
 	_check(garden.plants[1]["luck"] > 0.0, "with another chance at a big one")
 	_check("cucumber" in "\n".join(GardenWords.morning_notes(report, garden, day)), "the morning note names it")
@@ -1395,6 +1395,9 @@ func _test_full_pollination() -> void:
 		_put_flowering(pair, 1, species_id, BED, 1.0)
 		_put_flowering(pair, 2, species_id, BED + Vector2(minf(Species.find(species_id).spacing, 5.0), 0), 1.0)
 		_equal(_level(pair, 1), LEVEL.FULL, "%s with a partner" % species_id)
+		pair.build("shade_cloth", Garden.square_of(BED + Vector2(4, 0)), Garden.square_of(BED + Vector2(4, 0)))
+		_check(pair.cover_of(1) != null, "the cloth covers the whole bed")
+		_equal(_level(pair, 1), LEVEL.FULL if species_id == "olive" else LEVEL.NONE, "wind blows under a cover, bees do not")
 	var vine := _prepared_garden()
 	_put_flowering(vine, 1, "tomato", BED)
 	Garden.Pollination.raise(vine.plants[1], LEVEL.FULL)
@@ -1423,11 +1426,21 @@ func _corn(columns: int, rows: int, jitter := 0.0) -> Garden:
 
 func _test_corn_blocks() -> void:
 	const LEVEL := Garden.Pollination.Level
-	for case: Array in [[1, 1, LEVEL.NONE], [6, 1, LEVEL.NONE], [2, 1, LEVEL.NONE], [2, 2, LEVEL.WELL], [6, 2, LEVEL.WELL], [6, 3, LEVEL.WELL], [4, 4, LEVEL.FULL], [5, 4, LEVEL.FULL]]:
+	for case: Array in [[1, 1, LEVEL.NONE], [6, 1, LEVEL.NONE], [2, 1, LEVEL.NONE], [2, 2, LEVEL.WELL], [6, 2, LEVEL.WELL], [4, 3, LEVEL.WELL], [5, 3, LEVEL.FULL], [6, 3, LEVEL.FULL], [4, 4, LEVEL.FULL], [5, 4, LEVEL.FULL]]:
 		for jitter: float in [0.0, 0.08]:
 			var garden := _corn(case[0], case[1], jitter)
 			for id in garden.plants:
 				_equal(_level(garden, id, false), case[2], "corn %d by %d, plant %d" % [case[0], case[1], id])
+	_equal(_level(_corn(2, 2, 0.15), 1, false), LEVEL.WELL, "a loose block counts")
+	var fresh := _corn(2, 2)
+	_check("tonight" in GardenWords.pollen_text(fresh, 1, _fine_day()), "the label sees a good layout at once")
+	fresh.pass_night(_fine_day(), _fine_day())
+	_check("Three rows" in GardenWords.pollen_text(fresh, 1, _fine_day()), "and then says how to do better")
+	var field := _corn(7, 4)
+	var start := Time.get_ticks_msec()
+	field.pass_night(_fine_day(), _fine_day())
+	_check(Time.get_ticks_msec() - start < 500, "a full bed of corn does not hold up the night")
+	_check(field.plants.values().all(func(plant: Dictionary) -> bool: return plant["well_set"]), "and all of it is fully pollinated")
 	var block := _corn(2, 2)
 	block.plants[4]["growth"] = 5.0
 	_equal(_level(block, 1), LEVEL.NONE, "a young plant has no pollen to give")

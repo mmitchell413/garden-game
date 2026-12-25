@@ -258,7 +258,7 @@
 		"price": 17, "packet_seeds": 4, "packet_price": 30, "color": "f0cf56", "picture": "pod",
 		"size_range": [5, 12], "size_unit": "in",
 		"taste": "sweet as summer", "past": "A little starchy now. Good for chowder.",
-		"note": "Wind carries its pollen, so plant it in blocks."
+		"note": "Each silk on an ear leads to one kernel."
 	},
 	"parsley": {
 		"name": "bunch of parsley", "plural": "bunches of parsley", "plant_name": "parsley", "is_mass": true, "start": "seed", "tier": "common", "unlock_after": 49,

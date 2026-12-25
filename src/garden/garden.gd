@@ -1506,7 +1506,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	report["honey"] = _fill_hives(today.day)
 	# Bees work during the day just ending. The next morning may be rainy.
 	var bees := insects_fly(today) and Pollination.has_bees(self)
-	var open := Pollination.blooms(self, today.day)
+	var pollen := Pollination.survey(self, today.day, bees)
 	report["pollinated"] = {}
 	report["well_set"] = {}
 	report["varieties"] = {}
@@ -1543,9 +1543,14 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 				and after != Stage.SPENT and market.try_variety(species.id, id, square_of(plant["spot"])):
 			plant["variety"] = true
 			_count(report["varieties"], species.id)
-		if before == Stage.FLOWERING and not is_idle and after in [Stage.FLOWERING, Stage.RIPE] \
-				and Pollination.raise(plant, Pollination.level_for(self, id, open, bees)):
-			_count(report["well_set" if plant["well_set"] else "pollinated"], species.id)
+		if pollen.has(id) and after in [Stage.FLOWERING, Stage.RIPE]:
+			var had_extra := has_extra_fruit(id)
+			# Crops that are picked again and again make the news only once.
+			if Pollination.raise(plant, pollen[id]) and plant["picked"] == 0:
+				if has_extra_fruit(id) and not had_extra:
+					_count(report["pollinated"], species.id)
+				if plant["well_set"]:
+					_count(report["well_set"], species.id)
 		if before == Stage.SEED and after != Stage.SEED:
 			_count(report["sprouted"], species.id)
 		if after == Stage.FLOWERING and before == Stage.MATURE:

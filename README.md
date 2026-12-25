@@ -269,8 +269,8 @@ visitor. Friends share discoveries and rewards across all gardens.
   bloom within four squares, or a second blueberry or passionfruit, fruit can grow bigger too.
 - Tomatoes, peppers, eggplants, okra, coffee and papayas set fruit by themselves, and bees make
   it bigger. Olives like another olive close by.
-- Wind carries corn pollen. A block of four plants gives an extra ear on each, and four rows of
-  four can grow bigger ears. What pollination adds lasts until you pick, and a crop without it
+- Wind carries corn pollen. A block of four plants gives an extra ear on each, and three rows of
+  five can grow bigger ears. What pollination adds lasts until you pick, and a crop without it
   still gives its usual harvest.
 - Look for a frog on the stones of an uncovered lily pond above 50°F, even in rain.
 - Watch the birdhouse from a few steps away in daylight. The robin visits in every season.

@@ -13,6 +13,9 @@ var _subtitle := CozyTheme.note()
 var _mark := CozyTheme.note()
 var _tip := Label.new()
 var _divider := HSeparator.new()
+var _pollen_of := 0
+var _pollen_until := 0
+var _pollen_text := ""
 var _rows: Dictionary[String, Control] = {}
 var _bars: Dictionary[String, ProgressBar] = {}
 var _words: Dictionary[String, Label] = {}
@@ -85,10 +88,20 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 	var tip := GardenWords.plant_tip(garden, id, today, snow)
 	if _divider.visible and _mark.text == "" and tip != GardenWords.room_tip(garden, id):
 		_mark.text = GardenWords.crowd_text(garden, id)
-	if _divider.visible and _mark.text == "":
-		_mark.text = GardenWords.pollen_text(garden, id, today.day)
+		if _mark.text == "":
+			_mark.text = _pollen(garden, id, today)
 	_mark.visible = _mark.text != ""
 	_tip.text = Controls.fill(tip)
+
+
+## The card is drawn every frame, and a big cornfield takes a moment to look over.
+func _pollen(garden: Garden, id: int, today: DayWeather) -> String:
+	var now := Time.get_ticks_msec()
+	if id != _pollen_of or now > _pollen_until:
+		_pollen_of = id
+		_pollen_until = now + 500
+		_pollen_text = GardenWords.pollen_text(garden, id, today)
+	return _pollen_text
 
 
 func show_soil(garden: Garden, spot: Vector2, day: int, guided := false) -> void:

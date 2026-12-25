@@ -706,7 +706,7 @@ func _show_visitor(habitat: String) -> void:
 		for flavor: String in Market.HONEY:
 			if jars.has(flavor):
 				varieties.append(Market.HONEY[flavor].name.trim_suffix(" honey"))
-		_facts.text += "\n\nBuild a beehive for seasonal honey."
+		_facts.text += "\n\nA beehive's bees help crops too, and make seasonal honey."
 		if not varieties.is_empty():
 			_record.text = "Bottled %d/4   ·   %s" % [varieties.size(), ", ".join(varieties)]
 	match habitat:

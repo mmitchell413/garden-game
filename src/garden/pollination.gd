@@ -23,14 +23,15 @@ const FLOWER_KINDS := 2
 ## These flowers are for flies, or for one kind of insect far away.
 const NOT_FOR_BEES: Array[String] = ["titan_arum", "black_bat_flower", "moth_orchid"]
 
-## How far corn pollen falls, in spacings: to the next plants and the diagonal ones.
-const BLOCK_REACH := 1.7
+## How far corn pollen falls, in spacings: which allows for a block with some air in it.
+const BLOCK_REACH := 2.1
 const BLOCK_NEIGHBORS := 3
 ## How far out of line, in spacings, one of them must stand for a block instead of a row.
 const OUT_OF_LINE := 0.6
-## Four rows of four.
-const FULL_BLOCK := 16
-const FULL_WIDTH := 2.6
+## Three rows of five, which fit the first bed. Real corn likes four rows, but distances here
+## are shorter than in life.
+const FULL_BLOCK := 15
+const FULL_WIDTH := 1.8
 
 enum Level { NONE, WELL, FULL }
 
@@ -50,6 +51,24 @@ static func has_bees(garden: Garden) -> bool:
 		return piece["kind"] in BEE_HOMES and not piece.get("inside", false))
 
 
+## How well every plant that can still gain is pollinated today.
+static func survey(garden: Garden, day: int, visited: bool) -> Dictionary[int, Level]:
+	var open := blooms(garden, day)
+	var levels: Dictionary[int, Level] = {}
+	var blocks := {}
+	for id in open:
+		var species := garden.species_of(id)
+		if species.pollination == "" or garden.stage_of(id) != Garden.Stage.FLOWERING or level_of(garden.plants[id]) == Level.FULL:
+			continue
+		if species.pollination == "block":
+			if not blocks.has(species.id):
+				blocks[species.id] = block_levels(garden, species, open)
+			levels[id] = blocks[species.id].get(id, Level.NONE)
+		else:
+			levels[id] = level_for(garden, id, open, visited)
+	return levels
+
+
 ## How well a plant in flower is pollinated today. "visited" means that bees are out.
 static func level_for(garden: Garden, id: int, open: Dictionary[int, bool], visited: bool) -> Level:
 	var species := garden.species_of(id)
@@ -66,7 +85,7 @@ static func level_for(garden: Garden, id: int, open: Dictionary[int, bool], visi
 		"wind":
 			return Level.FULL if has_partner(garden, id, open) else Level.NONE
 		"block":
-			return block_level(garden, id, open)
+			return block_levels(garden, species, open).get(id, Level.NONE)
 	return Level.NONE
 
 
@@ -101,18 +120,15 @@ static func flowers_near(garden: Garden, id: int, open: Dictionary[int, bool]) -
 	return kinds.size()
 
 
+## Bees cannot carry pollen from a covered partner, but wind can.
 static func has_partner(garden: Garden, id: int, open: Dictionary[int, bool]) -> bool:
-	return not _same_near(garden, id, open, _reach(garden.species_of(id))).is_empty()
-
-
-## The others of its kind in bloom within this many squares.
-static func _same_near(garden: Garden, id: int, open: Dictionary[int, bool], reach: float) -> Array[int]:
-	var found: Array[int] = []
-	var plant := garden.plants[id]
+	var species := garden.species_of(id)
+	var spot: Vector2 = garden.plants[id]["spot"]
 	for other in open:
-		if other != id and garden.plants[other]["species"] == plant["species"] and plant["spot"].distance_to(garden.plants[other]["spot"]) <= reach:
-			found.append(other)
-	return found
+		if other != id and garden.plants[other]["species"] == species.id and spot.distance_to(garden.plants[other]["spot"]) <= _reach(species) \
+				and (species.pollination == "wind" or not garden.cover_of(other)):
+			return true
+	return false
 
 
 ## Whether corn planted here would still stand too much alone for the wind.
@@ -126,32 +142,50 @@ static func wants_block(garden: Garden, spot: Vector2, species: Species, count: 
 	return company < BLOCK_NEIGHBORS
 
 
-static func block_level(garden: Garden, id: int, open: Dictionary[int, bool]) -> Level:
-	if not _is_in_block(garden, id, open):
-		return Level.NONE
-	var spacing := garden.species_of(id).spacing
-	var group: Array[int] = [id]
-	var space := Rect2(garden.plants[id]["spot"], Vector2.ZERO)
-	# The list grows as neighbors of neighbors join it.
-	var next := 0
-	while next < group.size():
-		for other in _same_near(garden, group[next], open, spacing * BLOCK_REACH):
-			if not other in group and _is_in_block(garden, other, open):
-				group.append(other)
-				space = space.expand(garden.plants[other]["spot"])
-		next += 1
-	var is_wide := minf(space.size.x, space.size.y) >= spacing * FULL_WIDTH
-	return Level.FULL if group.size() >= FULL_BLOCK and is_wide else Level.WELL
+## How well each corn plant in a block does. Looks at them all together, because a whole block
+## shares one answer.
+static func block_levels(garden: Garden, species: Species, open: Dictionary[int, bool]) -> Dictionary[int, Level]:
+	var near: Dictionary[int, Array] = {}
+	for id in open:
+		if garden.plants[id]["species"] == species.id:
+			near[id] = []
+	var ids := near.keys()
+	for i in ids.size():
+		var spot: Vector2 = garden.plants[ids[i]]["spot"]
+		for j in range(i + 1, ids.size()):
+			if spot.distance_to(garden.plants[ids[j]]["spot"]) <= species.spacing * BLOCK_REACH:
+				near[ids[i]].append(ids[j])
+				near[ids[j]].append(ids[i])
+	var waiting: Dictionary[int, bool] = {}
+	for id in near:
+		if _is_in_block(garden, id, near[id], species):
+			waiting[id] = true
+	var levels: Dictionary[int, Level] = {}
+	while not waiting.is_empty():
+		# The list grows as neighbors of neighbors join it.
+		var group: Array[int] = [waiting.keys()[0]]
+		waiting.erase(group[0])
+		var space := Rect2(garden.plants[group[0]]["spot"], Vector2.ZERO)
+		var next := 0
+		while next < group.size():
+			space = space.expand(garden.plants[group[next]]["spot"])
+			for other: int in near[group[next]]:
+				if waiting.erase(other):
+					group.append(other)
+			next += 1
+		var is_deep := minf(space.size.x, space.size.y) >= species.spacing * FULL_WIDTH
+		for id in group:
+			levels[id] = Level.FULL if group.size() >= FULL_BLOCK and is_deep else Level.WELL
+	return levels
 
 
-static func _is_in_block(garden: Garden, id: int, open: Dictionary[int, bool]) -> bool:
-	var species := garden.species_of(id)
-	var spot: Vector2 = garden.plants[id]["spot"]
-	var near := _same_near(garden, id, open, species.spacing * BLOCK_REACH)
+## Whether its neighbors stand around it, and not only along one row.
+static func _is_in_block(garden: Garden, id: int, near: Array, species: Species) -> bool:
 	if near.size() < BLOCK_NEIGHBORS:
 		return false
+	var spot: Vector2 = garden.plants[id]["spot"]
 	var farthest := Vector2.ZERO
-	for other in near:
+	for other: int in near:
 		var way: Vector2 = garden.plants[other]["spot"] - spot
 		if way.length() > farthest.length():
 			farthest = way
