@@ -33,7 +33,7 @@ const LOOKS := [
 	["structures/photo_easel", F.JOINERY], ["structures/honey", "plain"], ["structures/comb", "plain"], ["structures/mooncap", "plain"],
 	["structures/glowbug", "plain"], ["structures/nectar", "plain"], ["structures/willow_net", "plain"], ["structures/", "piece"],
 	["crops/", "crop"], ["soil/", F.MASONRY],
-	["woodland/oak", F.BARK], ["woodland/olive", F.BARK], ["woodland/palm", F.BARK], ["woodland/conifer", F.BARK], ["woodland/", "leaves"],
+	["woodland/oak", F.BARK], ["woodland/olive", F.BARK], ["woodland/palm", F.BARK], ["woodland/fir_trunk", F.BARK], ["woodland/pine_trunk", F.BARK], ["woodland/", "leaves"],
 	["gnome_beard", F.HAIR], ["gnome_braids", F.HAIR], ["gnome_bun", F.HAIR], ["gnome_hair", F.HAIR], ["gnome_face", F.SKIN],
 	["gnome_hat", F.FELT], ["gnome_belt", F.LEATHER], ["gnome_hand", F.LEATHER], ["gnome_leg", F.LEATHER], ["gnome_", F.WOOL],
 	["grip", F.LEATHER], ["wave", F.LEATHER], ["sleeve", F.WOOL], ["basket", F.WICKER], ["watering_can", F.TIN],
@@ -77,7 +77,7 @@ static func _look_of(name: String) -> Variant:
 static func _leaves(scene: PackedScene) -> Node3D:
 	var foliage := Foliage.new()
 	foliage._place(scene, Transform3D.IDENTITY, Foliage.TREE_GREENS[0])
-	foliage._draw(foliage._groups[scene], GardenKit.mesh(scene), _shaded(Foliage.FOLIAGE_SHADER))
+	foliage._draw(foliage._groups[scene], GardenKit.mesh(scene), Foliage.leaves_for(scene))
 	return foliage
 
 

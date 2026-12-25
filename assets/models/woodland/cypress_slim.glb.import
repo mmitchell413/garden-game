@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bo5wh7knxfayl"
-path="res://.godot/imported/cypress.glb-46a129a914e5a575d2ebb7da0c7999ea.scn"
+uid="uid://3hmk1vgoplf2"
+path="res://.godot/imported/cypress_slim.glb-ecbe734a3c159f812e3f39970481025b.scn"
 
 [deps]
 
-source_file="res://assets/models/woodland/cypress.glb"
-dest_files=["res://.godot/imported/cypress.glb-46a129a914e5a575d2ebb7da0c7999ea.scn"]
+source_file="res://assets/models/woodland/cypress_slim.glb"
+dest_files=["res://.godot/imported/cypress_slim.glb-ecbe734a3c159f812e3f39970481025b.scn"]
 
 [params]
 
@@ -25,7 +25,7 @@ nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
 meshes/ensure_tangents=true
-meshes/generate_lods=true
+meshes/generate_lods=false
 meshes/create_shadow_meshes=true
 meshes/light_baking=1
 meshes/lightmap_texel_size=0.2

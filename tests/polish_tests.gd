@@ -535,13 +535,17 @@ func _check_surface_tags(scene: PackedScene, expected: Array) -> void:
 
 
 func _test_woodland() -> void:
-	for scene in [Foliage.CROWN_MODEL, Foliage.SILVER_MODEL, Foliage.SHRUB_MODEL, Foliage.HEDGE_MODEL,
-			Foliage.FIR_MODEL, Foliage.PINE_MODEL, Foliage.CYPRESS_MODEL, Foliage.FROND_MODEL]:
+	var conifers: Array[PackedScene] = []
+	for models: Array[PackedScene] in [Foliage.FIR_MODELS, Foliage.PINE_MODELS, Foliage.CYPRESS_MODELS, Foliage.FAR_FIRS, Foliage.FAR_PINES, Foliage.FAR_CYPRESSES]:
+		conifers.append_array(models)
+	_check(Foliage.leaves_for(conifers[0]).get_shader_parameter("needle") == 1.0, "conifers have needles")
+	_check(Foliage.leaves_for(Foliage.CROWN_MODEL).get_shader_parameter("needle") == 0.0, "oaks have leaves")
+	for scene: PackedScene in [Foliage.CROWN_MODEL, Foliage.SILVER_MODEL, Foliage.SHRUB_MODEL, Foliage.HEDGE_MODEL, Foliage.FROND_MODEL] + conifers:
 		var arrays := GardenKit.mesh(scene).surface_get_arrays(0)
 		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
 		_equal(arrays[Mesh.ARRAY_COLOR].size(), count, scene.resource_path + " has painted shading")
 		_equal(arrays[Mesh.ARRAY_TEX_UV].size(), count, scene.resource_path + " has seasonal and wind data")
-		if scene in [Foliage.CROWN_MODEL, Foliage.SILVER_MODEL, Foliage.SHRUB_MODEL, Foliage.HEDGE_MODEL]:
+		if scene != Foliage.FROND_MODEL:
 			var paint_uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 			_equal(paint_uv.size(), count, scene.resource_path + " maps the brushwork over the leaves")
 			var bounds := Rect2()

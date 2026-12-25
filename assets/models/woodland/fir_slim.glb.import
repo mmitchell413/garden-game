@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://chf1bivi7sme3"
-path="res://.godot/imported/pine.glb-d7af4cadbc3a34f6d1a7d9e54684fa9f.scn"
+uid="uid://4qr26kh1h7ci"
+path="res://.godot/imported/fir_slim.glb-8c1ee6ecb65433d89811f5ac5fd44f75.scn"
 
 [deps]
 
-source_file="res://assets/models/woodland/pine.glb"
-dest_files=["res://.godot/imported/pine.glb-d7af4cadbc3a34f6d1a7d9e54684fa9f.scn"]
+source_file="res://assets/models/woodland/fir_slim.glb"
+dest_files=["res://.godot/imported/fir_slim.glb-8c1ee6ecb65433d89811f5ac5fd44f75.scn"]
 
 [params]
 
@@ -25,7 +25,7 @@ nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
 meshes/ensure_tangents=true
-meshes/generate_lods=true
+meshes/generate_lods=false
 meshes/create_shadow_meshes=true
 meshes/light_baking=1
 meshes/lightmap_texel_size=0.2
