@@ -1,5 +1,5 @@
 extends PanelContainer
-## The morning's news in the corner: a title, the first two things in short, and the key that
+## The day's news in the corner: a title, the first two things in short, and the key that
 ## opens the rest on the Today page. After a while it folds down to that one line, and it stays
 ## there until the news has been read.
 
@@ -27,7 +27,8 @@ func _init() -> void:
 	column.add_child(_title)
 	_items.add_theme_constant_override("separation", 6)
 	column.add_child(_items)
-	_footer.add_theme_font_size_override("font_size", 16)
+	_footer.add_theme_font_override("font", CozyTheme.strong_font())
+	_footer.add_theme_font_size_override("font_size", 17)
 	_footer.add_theme_color_override("font_color", CozyTheme.FADED_INK)
 	column.add_child(_footer)
 	visible = false
@@ -49,10 +50,10 @@ func set_lines(news: Array[String]) -> void:
 		old.queue_free()
 	for line in lines.slice(0, ITEMS_SHOWN):
 		var item := Label.new()
-		item.text = line
+		item.text = Controls.fill(line)
 		item.custom_minimum_size.x = WIDTH
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		item.max_lines_visible = 2
+		item.max_lines_visible = 3
 		item.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
 		item.add_theme_font_size_override("font_size", 17)
 		_items.add_child(item)

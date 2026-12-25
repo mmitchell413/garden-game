@@ -271,13 +271,13 @@ func begin(gnome: Gnome) -> void:
 ## Words float over the garden, or sit on paper for those who find that easier to read.
 func _match_words() -> void:
 	for words: Label in [_hints, _toast, _friends]:
-		if Settings.words_on_paper or words == _hints or (words == _toast and _toast_is_long):
+		if Settings.words_on_paper or words == _hints or words == _toast:
 			words.add_theme_stylebox_override("normal", CozyTheme.slip())
 			words.add_theme_color_override("font_color", CozyTheme.INK)
 			words.add_theme_constant_override("outline_size", 0)
 		else:
 			words.remove_theme_stylebox_override("normal")
-			CozyTheme.float_text(words, TOAST_SIZE if words == _toast else 18)
+			CozyTheme.float_text(words, 18)
 	# Notes sit on paper at the top, clear of the gnome and what they are about.
 	_toast.add_theme_font_size_override("font_size", TOAST_SIZE)
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _toast_is_long else TextServer.AUTOWRAP_OFF
@@ -295,6 +295,8 @@ func _rename_keys() -> void:
 	_toolbar.refresh()
 	_refresh_trip()
 	_refresh_sleepers()
+	if not _news.lines.is_empty():
+		_tell_news()
 
 
 func _process(delta: float) -> void:
@@ -468,7 +470,7 @@ func _celebrate(patch: Dictionary) -> void:
 	if (patch.has("project") or patch.has("local_find") or (patch.has("outing") and patch.find != "display")
 			or (patch.get("find") in ["splash", "kit", "pond", "cottage", "garden", "friends"] and Session.clock.day in [4, 6, 7])
 			or (patch.get("find") in ["lift", "cut"] and Session.clock.day in [2, 3])):
-		_news.set_lines(_news_lines())
+		_tell_news()
 	if patch.has("discovery"):
 		if not patch.has("wind_song"):
 			Sounds.play("songbird" if patch.find == "lift" else "cue_discover", -5.0)
@@ -1047,7 +1049,7 @@ func _refresh_target() -> void:
 			_next_step_words.text = Session.garden.first_days.clue(Session.clock.day, Session.garden.festival_stops)
 	_guide.follow(Session.garden, Session.clock.day, _belt.global_position)
 	_guide.visible = not _belt.indoors() and not _guide.is_done and Settings.show_guide and not is_reading and not _builder.is_open
-	_next_step.visible = not _belt.indoors() and target.is_empty() and not (_news.visible and _news.is_open()) and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
+	_next_step.visible = not _belt.indoors() and target.is_empty() and not _news.is_unread() and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
 	_prompt.text = "" if is_reading else Controls.fill(_prompt_text())
 	_prompt.visible = _prompt.text != ""
 	_prompt.offset_top = _prompt_top()
@@ -1178,15 +1180,26 @@ func _show_toast(text: String, is_long := false) -> void:
 
 
 func _show_notes(notes: Array[String]) -> void:
-	_morning_report.assign(notes.map(func(note: String) -> String: return Controls.fill(note)))
-	var title := "This morning"
+	_morning_report.assign(notes)
+	var lines := _news_lines()
+	menu.set_morning(_news_title(), lines)
+	_news.show_news(_news_title(), lines)
+
+
+func _news_title() -> String:
 	if Session.clock.day == Place.here.first_day and Place.here.welcome != "":
-		title = "Welcome to %s" % Place.here.title
-	menu.set_morning(title, _morning_report)
-	_news.show_news(title, _news_lines())
+		return "Welcome to %s" % Place.here.title
+	return "Today’s news"
 
 
-## The report, led by whatever there is to look for today.
+## Something in the news changed, or what the keys are called.
+func _tell_news() -> void:
+	var lines := _news_lines()
+	menu.set_morning(_news_title(), lines)
+	_news.set_lines(lines)
+
+
+## The report, led by whatever there is to look for today. Key names are filled in when shown.
 func _news_lines() -> Array[String]:
 	var lines: Array[String] = _morning_report.duplicate()
 	if Session.outing_clue() != "" and not Session.is_outing_done():
@@ -1199,7 +1212,6 @@ func _news_lines() -> Array[String]:
 	if Place.here.id == Place.HOME and Session.clock.day in [2, 3, 4, 6, 7] and Session.garden.first_days.enabled:
 		lines = _morning_report.duplicate()
 		lines.push_front(Session.garden.first_days.clue(Session.clock.day))
-	lines.assign(lines.map(func(line: String) -> String: return Controls.fill(line)))
 	return lines
 
 
