@@ -15,6 +15,8 @@ const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change 
 ## How long the eyes stay closed and open again on a new day.
 const MORNING_SECONDS := 3.6
 const PURSE_SECONDS := 2.5
+## How far past the fence the words about a tool still show.
+const GARDEN_EDGE := 2.0
 ## Notes that come and go: their letters, how wide a long one is, and how far down they start.
 const TOAST_SIZE := 19
 const TOAST_WIDTH := 500.0
@@ -1018,6 +1020,8 @@ func _refresh_target() -> void:
 		_match_builder()
 	_show_net(_wildlife_path())
 	_toolbar.look_at_node(_belt.node_target)
+	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
+	_toolbar.set_away(_belt.target.is_empty() and MapData.garden_distance(feet) > GARDEN_EDGE)
 	var target := _belt.target
 	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
 	if _pour > 0.0:
