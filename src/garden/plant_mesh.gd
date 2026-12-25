@@ -19,6 +19,7 @@ const LEAFY := 1.0
 const PETAL := 0.1
 
 static var _parts: Dictionary[PackedScene, Array] = {}
+static var _seeded: Dictionary[PackedScene, PackedByteArray] = {}
 
 var _blade: Array
 var _growth: float
@@ -315,6 +316,7 @@ func crop_part(scene: PackedScene, center: Vector3, radius: float, tint: Color,
 	var normal_basis := shape.inverse().transposed()
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var is_seed := _seeds(scene) if pattern.has("seeds") else PackedByteArray()
 	var first := _vertices.size()
 	for i in points.size():
 		var p := points[i]
@@ -324,12 +326,73 @@ func crop_part(scene: PackedScene, center: Vector3, radius: float, tint: Color,
 		var around := atan2(p.z, p.x) / TAU
 		if pattern.has("stripes"):
 			paint = paint.lerp(pattern["stripes"], smoothstep(-0.25, 0.25, sin(around * TAU * STRIPES)))
-		elif pattern.has("specks") and hash(Vector2i(roundi(around * KERNELS.x), roundi(p.y * KERNELS.y))) % 100 < SPECKLED:
-			paint = pattern["specks"]
+		elif pattern.has("seeds") and is_seed[i]:
+			paint = pattern["seeds"]
+		elif pattern.has("specks"):
+			var chance := hash(Vector2i(roundi(around * KERNELS.x), roundi(p.y * KERNELS.y)))
+			if chance % 100 < pattern["speckled"]:
+				paint = pattern["specks"][chance / 100 % pattern["specks"].size()]
 		_colors.append(Color(colors[i] * paint, healthy))
 		_uvs.append(Vector2(flop, sway))
 	for index: int in arrays[Mesh.ARRAY_INDEX]:
 		_indices.append(first + index)
+
+
+## Which points of a berry belong to the seeds on its skin: all that do not touch its flesh.
+static func _seeds(scene: PackedScene) -> PackedByteArray:
+	if _seeded.has(scene):
+		return _seeded[scene]
+	var arrays := part_arrays(scene)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	# Points in one place count as one, because the surface is split where its normals are.
+	var spots: Dictionary[Vector3, int] = {}
+	var group := PackedInt32Array()
+	for p in points:
+		group.append(spots.get_or_add(p.snappedf(0.0005), group.size()))
+	var is_settled := false
+	while not is_settled:
+		is_settled = true
+		for i in range(0, indices.size(), 3):
+			var lowest := mini(group[indices[i]], mini(group[indices[i + 1]], group[indices[i + 2]]))
+			for j in 3:
+				var root := group[indices[i + j]]
+				if root != lowest:
+					group[root] = mini(group[root], lowest)
+					group[indices[i + j]] = lowest
+					is_settled = false
+		for i in group.size():
+			group[i] = group[group[i]]
+	var sizes: Dictionary[int, int] = {}
+	for root in group:
+		sizes[root] = sizes.get(root, 0) + 1
+	var flesh: int = sizes.values().max()
+	var result := PackedByteArray()
+	for root in group:
+		result.append(int(sizes[root] < flesh))
+	_seeded[scene] = result
+	return result
+
+
+## Small spots and one large one on the skin of a fruit, for a melon like a night sky.
+func stars(scene: PackedScene, center: Vector3, radius: float, shape: Basis, color: Color) -> void:
+	const COUNT := 44
+	const MOON := 0.17
+	var points: PackedVector3Array = part_arrays(scene)[Mesh.ARRAY_VERTEX]
+	for i in COUNT:
+		# Spread all around, but not in rows. None go on the underside.
+		var up := lerpf(0.85, -0.55, fposmod(i * 0.618, 1.0))
+		var way := Vector3(cos(i * 1.7) * sqrt(1.0 - up * up), up, sin(i * 1.7) * sqrt(1.0 - up * up))
+		var size := radius * (0.028 + 0.011 * (i * 3 % 4))
+		if i == 0:
+			way = Vector3(0.35, 0.5, 0.8).normalized()
+			size = radius * MOON
+		var spot := points[0]
+		for p in points:
+			if p.normalized().dot(way) > spot.normalized().dot(way):
+				spot = p
+		var skin := shape * spot * radius
+		ball(center + skin - skin.normalized() * size * 0.6, size, color, Vector3.ONE, 0.0, 0.0, color, 5, 8)
 
 
 ## Fruit, buds and roots. Stretch squashes or lengthens the ball.
@@ -363,7 +426,7 @@ func _stitch(first: int, rows: int, columns: int, stride: int) -> void:
 func petal(base: Vector3, along: Vector3, face: Vector3, length: float, width: float, widths: Array[float],
 		color: Color, bend := 0.3, options := {}) -> void:
 	var side := along.cross(face).normalized()
-	var edges := [-1.0, -0.46, 0.0, 0.46, 1.0] if width > 0.09 else [-1.0, 0.0, 1.0]
+	var edges := [-1.0, -0.46, 0.0, 0.46, 1.0] if width > 0.09 or options.get("streaks", Color.TRANSPARENT).a > 0.0 else [-1.0, 0.0, 1.0]
 	var flop: float = options.get("flop", 0.1)
 	var sway: float = options.get("sway", 0.3)
 	var cup: float = options.get("cup", 0.12)
@@ -372,6 +435,8 @@ func petal(base: Vector3, along: Vector3, face: Vector3, length: float, width: f
 	# A streak up the middle that fades before the tip. A clear color draws none.
 	var rim_color: Color = options.get("rim", Color.TRANSPARENT)
 	var flame: Color = options.get("flame", Color.TRANSPARENT)
+	# Fine lines from the foot to near the tip, up the middle and along both edges.
+	var streaks: Color = options.get("streaks", Color.TRANSPARENT)
 	var healthy: float = options.get("healthy", PETAL)
 	var steps := widths.size() - 1
 	var first := _vertices.size()
@@ -394,6 +459,8 @@ func petal(base: Vector3, along: Vector3, face: Vector3, length: float, width: f
 				shade = shade.lerp(rim_color, rim * rim * lerpf(0.3, 0.85, share))
 			if flame.a > 0.0 and rim < 0.5:
 				shade = shade.lerp(flame, (1.0 - rim) * (1.0 - smoothstep(0.65, 1.0, share)))
+			if streaks.a > 0.0 and absf(edge) != 0.46:
+				shade = shade.lerp(streaks, 1.0 - smoothstep(0.6, 1.0, share))
 			_colors.append(Color(shade * (0.69 + 0.28 * share + 0.07 * rim), healthy))
 			_uvs.append(Vector2(flop, sway))
 	_stitch(first, steps, edges.size() - 1, edges.size())

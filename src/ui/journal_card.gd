@@ -613,7 +613,7 @@ func _show_variety() -> void:
 		_model.mesh = PlantShapes.cutting(species)
 		_look_at_model(1.0, 1.12)
 	# The outline of a root alone could be anything.
-	elif _variety.looks.is_empty() or (_variety.looks.has("root") and not is_seen):
+	elif _variety.looks.is_empty() or (_variety.looks.has("root") and not is_seen) or not (_variety.looks.has("bloom") or _variety.looks.has("fruit") or _variety.looks.has("root")):
 		var look := {"variety": _variety.id, "size": 1.0, "fruit": -1.0, "bare": false}
 		_model.mesh = PlantShapes.mesh_for(species, look, 1)
 		_look_at_plant(species, look)

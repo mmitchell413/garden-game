@@ -2123,7 +2123,7 @@ func _test_several_varieties() -> void:
 		_check(tries <= variety.sure_by, variety.title + " is found in time")
 		_check(ToolIcons.variety(variety.id) != ToolIcons.plant(variety.species), variety.title + " has its own picture")
 		_check(not variety.marks.is_empty(), variety.title + " can be told from the ordinary plant")
-	_check(Market.new().try_variety("kale", 1, Vector2i.ZERO) == "", "a plant without varieties is always ordinary")
+	_check(Market.new().try_variety("spinach", 1, Vector2i.ZERO) == "", "a plant without varieties is always ordinary")
 	var garden := _prepared_garden()
 	garden.market.seeds["tulip"] = 1
 	_sow(garden, BED, "tulip")
