@@ -299,7 +299,7 @@ static func _rim(bloom: Dictionary) -> Dictionary:
 
 
 static func _flame(bloom: Dictionary) -> Color:
-	return Color(bloom["flame"]) if bloom.has("flame") else Color.TRANSPARENT
+	return Color(bloom["flame"]) if bloom.has("flame") else Color(bloom["heart"]) if bloom.has("heart") else Color.TRANSPARENT
 
 
 ## "open" runs from a tight bud (0) to full bloom (1).
@@ -327,19 +327,20 @@ func _add_bloom(at: Vector3, axis: Vector3, open: float, scale := 1.0) -> void:
 			_mesh.crop_part(PlantMesh.DISC, at + axis * disc * 0.18, disc, center, 0.1, 0.3, PlantMesh.PETAL,
 				Basis(Quaternion(Vector3.UP, axis)) * Basis.from_scale(Vector3(1, 1.0 + bloom.get("cone", 0.0), 1)))
 		"double":
-			if bloom.has("head"):
+			var heart := Color(bloom["heart"]) if bloom.has("heart") else color
+			if bloom.get("head", "") != "":
 				# Full heads open from a tight, tall bud.
 				var is_ruffled: bool = bloom["head"] == "rosette"
 				var full := size * lerpf(0.55, 0.86, spread)
 				_mesh.crop_part(PlantMesh.ROSETTE if is_ruffled else PlantMesh.POMPOM, at + axis * full * (0.5 if scale > 0.8 else 0.38), full, color, 0.1, 0.25,
 					PlantMesh.PETAL, Basis(Quaternion(Vector3.UP, axis)) * Basis.from_scale(Vector3(1, lerpf(1.25, 0.95, spread), 1)),
-					color.darkened(0.1))
+					color.darkened(0.1), {"core": heart} if bloom.has("heart") else {})
 				return
 			for ring in 5:
 				var count := 11 - ring * 2
 				var length := size * lerpf(0.75, 1.0, spread) * (1.0 - ring * 0.16)
 				_add_petals(at + axis * size * 0.05 * ring, axis, count, length, length * bloom.get("wide", 0.62),
-					lerpf(1.35, 0.12 + ring * 0.32, spread), lerpf(-0.5, bloom.get("bend", 0.2), spread), color.darkened(0.05 * ring), "petal", ring * 0.5)
+					lerpf(1.35, 0.12 + ring * 0.32, spread), lerpf(-0.5, bloom.get("bend", 0.2), spread), color.lerp(heart, ring / 4.0).darkened(0.05 * ring), "petal", ring * 0.5)
 		"cup":
 			for ring in 2:
 				_add_petals(at, axis, 3, size, size * bloom.get("wide", 0.62), lerpf(1.3, bloom.get("tilt", 0.95), spread) + ring * 0.08,
@@ -357,7 +358,7 @@ func _add_bloom(at: Vector3, axis: Vector3, open: float, scale := 1.0) -> void:
 				_mesh.ball(stamen, size * 0.045, center, Vector3.ONE, 0.1, 0.3, center, 3, 5)
 		"star":
 			var petals: int = bloom.get("petals", 5)
-			_add_petals(at, axis, petals, size, size * bloom.get("wide", 0.8), lerpf(1.2, bloom.get("tilt", 0.15), spread), 0.2, color)
+			_add_petals(at, axis, petals, size, size * bloom.get("wide", 0.8), lerpf(1.2, bloom.get("tilt", 0.15), spread), 0.2, color, "petal", 0.0, color.lightened(0.1), _flame(bloom))
 			_mesh.ball(at + axis * size * 0.08, size * 0.24, center, Vector3.ONE, 0.1, 0.3, center, 4, 7)
 		"globe":
 			# Many small flowers in a ball, as on chives and hydrangeas, or the scales of an artichoke.

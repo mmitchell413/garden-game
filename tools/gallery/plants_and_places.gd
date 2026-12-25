@@ -21,6 +21,12 @@ static func plants() -> Array[Exhibit]:
 				all.append(_plant("%s plants" % tier.capitalize(), species.label(), species, {}))
 	for variety in Variety.all():
 		all.append(_plant("Varieties", variety.title, variety.species, {"variety": variety.id}))
+	for kind: String in OwnBloom.SHAPES:
+		for shape: String in OwnBloom.SHAPES[kind]:
+			var hidden: Array = OwnBloom.HIDDEN[kind]
+			var turn: int = OwnBloom.SHAPES[kind].keys().find(shape)
+			var bred := OwnBloom.write(kind, Color(hidden[turn * 2]), Color(hidden[turn * 2 + 1]), shape)
+			all.append(_plant("Bred by players", "%s, %s" % [Species.find(kind).label(), shape], Species.find(kind), {"variety": bred}))
 	for id: String in ["tomato", "pea", "marigold"]:
 		all.append(Exhibit.of("Journal cuttings", Species.find(id).label(), "PlantShapes.cutting(%s)" % id, func() -> Node3D:
 			return _leafy(PlantShapes.cutting(Species.find(id)))))

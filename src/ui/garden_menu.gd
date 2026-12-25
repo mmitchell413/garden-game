@@ -11,6 +11,7 @@ signal closed
 signal left
 signal camera_requested
 signal packet_chosen(packet: String)
+signal naming_wanted(variety: String)
 signal tool_chosen(tool: Garden.Tool)
 signal decoration_chosen(kind_id: String)
 
@@ -159,6 +160,9 @@ func _make_views() -> void:
 	_journal.chosen.connect(func(packet: String) -> void:
 		packet_chosen.emit(packet)
 		close())
+	_journal.naming_wanted.connect(func(variety: String) -> void:
+		close()
+		naming_wanted.emit(variety))
 	_craft.tool_chosen.connect(func(tool: Garden.Tool) -> void:
 		close()
 		tool_chosen.emit(tool))
@@ -212,6 +216,12 @@ func close() -> void:
 ## Which packet the trowel holds, so the seeds open on it.
 func remember(packet: String) -> void:
 	_journal.remember(packet)
+
+
+## Opens the journal on a flower that was bred here.
+func show_variety(variety: Variety) -> void:
+	open("journal", "plants")
+	_journal.show_own(variety)
 
 
 ## A question that cannot wait, such as a friend suggesting a trip. "" takes it away.

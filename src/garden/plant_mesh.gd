@@ -306,7 +306,7 @@ func stem(points: PackedVector3Array, thick: float, thin: float, color: Color, f
 
 ## Fold authored parts into the same surface as the leaves. The calyx and
 ## the tomato have identical motion coordinates, even as the vine wilts.
-## "pattern" can hold a color for the "middle" of a head, for "stripes" along the fruit or for
+## "pattern" can hold a color for the "middle" of a head, for the "core" that shows from above, for "stripes" along the fruit or for
 ## "specks", such as odd kernels.
 func crop_part(scene: PackedScene, center: Vector3, radius: float, tint: Color,
 		flop := 0.0, sway := 0.0, healthy := RIGID, shape := Basis.IDENTITY, tip := tint, pattern := {}) -> void:
@@ -327,6 +327,9 @@ func crop_part(scene: PackedScene, center: Vector3, radius: float, tint: Color,
 		var around := atan2(p.z, p.x) / TAU
 		if pattern.has("middle"):
 			paint = paint.lerp(pattern["middle"], 1.0 - smoothstep(0.45, 0.9, Vector2(p.x, p.z).length()))
+		elif pattern.has("core"):
+			# Only as deep as one sees into the flower. Its sides keep the outer color.
+			paint = paint.lerp(pattern["core"], (1.0 - smoothstep(0.25, 0.6, Vector2(p.x, p.z).length())) * smoothstep(-0.1, 0.3, p.y))
 		elif pattern.has("stripes"):
 			paint = paint.lerp(pattern["stripes"], smoothstep(-0.25, 0.25, sin(around * TAU * STRIPES)))
 		elif pattern.has("seeds") and is_seed[i]:

@@ -20,13 +20,20 @@ const WINDY_NIGHTS := 3
 const OPEN := 0.4
 
 static var _all: Dictionary[String, Cross] = {}
+## Pairs of dahlias or roses, which have no entry because any two will do. See own_bloom.gd.
+static var _own: Dictionary[String, Cross] = {}
 
 var parents: Array[String] = []
 ## How often each variety comes up, by its id.
 var gives: Dictionary[String, int] = {}
 var species: Species
 var packet := ""
-var title := ""
+## The names of both parents. The players can change those of their own flowers.
+var title := "":
+	get:
+		return " × ".join(parents.map(func(parent: String) -> String: return Species.capitalized(parent_title(parent))))
+## Whether every seedling is one of a kind.
+var is_own := false
 ## Corn pollen colors the kernels it lands on, so the ear itself changes and needs no bees.
 var by_wind := false
 
@@ -39,7 +46,11 @@ static func all() -> Array[Cross]:
 ## Null for anything but mystery seeds.
 static func in_packet(packet_id: String) -> Cross:
 	_load()
-	return _all.get(packet_id)
+	if _all.has(packet_id):
+		return _all[packet_id]
+	var pair := packet_id.trim_prefix(MARK).split("+")
+	var cross := _pair(pair[0], pair[1]) if packet_id.begins_with(MARK) and pair.size() == 2 else null
+	return cross if cross and cross.packet == packet_id else null
 
 
 ## Null when these two do not cross.
@@ -51,7 +62,22 @@ static func between(one: String, other: String) -> Cross:
 		for i in 2:
 			if _counts_as(one, cross.parents[i]) and _counts_as(other, cross.parents[1 - i]):
 				return cross
-	return null
+	return _pair(one, other)
+
+
+## Any two dahlias, or any two roses, or null for other plants.
+static func _pair(one: String, other: String) -> Cross:
+	if one.begins_with(MARK) or other.begins_with(MARK):
+		return null
+	var kind := Species.packet(one)
+	if not OwnBloom.can_cross(kind) or Species.packet(other) != kind:
+		return null
+	var pair := [one, other]
+	pair.sort()
+	var key := MARK + "+".join(pair)
+	if not _own.has(key):
+		_own[key] = Cross.new({"parents": pair, "gives": {}})
+	return _own[key]
 
 
 ## A cabbage of any color is still a cabbage to the kale beside it. Where a cross is about
@@ -78,8 +104,15 @@ static func of(packet_id: String) -> Array[Cross]:
 		return cross.parents.any(func(parent: String) -> bool: return _counts_as(packet_id, parent)))
 
 
+## Whether there is anything at all that this packet's plants can be crossed with.
+static func can_be_parent(packet_id: String) -> bool:
+	return packet_id != "" and (OwnBloom.can_cross(Species.packet(packet_id)) or not of(packet_id).is_empty())
+
+
 static func parent_title(packet_id: String) -> String:
 	var variety := Variety.in_packet(packet_id)
+	if variety and not variety.has_name():
+		return variety.title.to_lower()
 	return variety.title if variety else Species.find(packet_id).title
 
 
@@ -94,10 +127,15 @@ func _init(entry: Dictionary) -> void:
 	parents.assign(entry["parents"])
 	for id: String in entry["gives"]:
 		gives[id] = int(entry["gives"][id])
-	species = Variety.find(gives.keys()[0]).species
+	is_own = gives.is_empty()
+	species = Species.packet(parents[0]) if is_own else Variety.find(gives.keys()[0]).species
 	by_wind = species.pollination == "block"
 	packet = MARK + "+".join(parents)
-	title = " × ".join(parents.map(func(parent: String) -> String: return Species.capitalized(parent_title(parent))))
+
+
+## Dahlias and roses are crossed by seed, though they are planted as tubers and bushes.
+func starts_noun(count: int) -> String:
+	return ("seed" if count == 1 else "seeds") if is_own else species.starts_noun(count)
 
 
 func other_parent(packet_id: String) -> String:
@@ -108,6 +146,8 @@ func other_parent(packet_id: String) -> String:
 
 ## What a mystery seed turns out to be. "roll" runs from 0 to 1.
 func grow(roll: float) -> String:
+	if is_own:
+		return OwnBloom.seedling(species, parents, roll)
 	var left: float = roll * gives.values().reduce(func(sum: int, share: int) -> int: return sum + share, 0)
 	for id in gives:
 		left -= gives[id]
@@ -172,7 +212,7 @@ static func possible(garden: Garden, from: int, to: int) -> Cross:
 ## The plants close by that this one could be crossed with now, nearest first. Corn leaves it to the wind.
 static func partners(garden: Garden, id: int) -> Array[int]:
 	var found: Array[int] = []
-	if not garden.plants.has(id) or garden.plants[id]["crossed"] != "" or of(parent_of(garden.plants[id])).is_empty():
+	if not garden.plants.has(id) or garden.plants[id]["crossed"] != "" or not can_be_parent(parent_of(garden.plants[id])):
 		return found
 	for other in garden.plants:
 		var cross := possible(garden, id, other)
@@ -181,7 +221,8 @@ static func partners(garden: Garden, id: int) -> Array[int]:
 	var spot: Vector2 = garden.plants[id]["spot"]
 	# Those that would give something new come first, and then the closest.
 	var is_new := func(other: int) -> bool:
-		return possible(garden, id, other).gives.keys().any(func(made: String) -> bool: return not Variety.find(made).is_known(garden.market))
+		var cross := possible(garden, id, other)
+		return cross.is_own or cross.gives.keys().any(func(made: String) -> bool: return not Variety.find(made).is_known(garden.market))
 	found.sort_custom(func(a: int, b: int) -> bool:
 		if is_new.call(a) != is_new.call(b):
 			return is_new.call(a)
