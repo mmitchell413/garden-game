@@ -16,5 +16,10 @@
 	{"parents": ["raspberry", "saved:amber_thimble"], "gives": {"peach_thimble": 1}},
 	{"parents": ["grape", "saved:green_glass"], "gives": {"rose_glass": 1}},
 	{"parents": ["pansy", "saved:midnight_face"], "gives": {"painted_face": 1}},
-	{"parents": ["hollyhock", "saved:midnight_tower"], "gives": {"mulberry_tower": 1}}
+	{"parents": ["hollyhock", "saved:midnight_tower"], "gives": {"mulberry_tower": 1}},
+	{"parents": ["brussels", "kale"], "gives": {"frilly_buttons": 1}},
+	{"parents": ["broccoli", "cauliflower"], "gives": {"lime_cloud": 1}},
+	{"parents": ["saved:lime_cloud", "saved:violet_cloud"], "gives": {"storm_cloud": 1}},
+	{"parents": ["onion", "green_onion"], "gives": {"walking_onion": 1}},
+	{"parents": ["cabbage", "kale"], "gives": {"curly_globe": 1}}
 ]

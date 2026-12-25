@@ -46,7 +46,11 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 	if garden.is_resting(id, today.day):
 		return _resting_tip(garden, id)
 	if stage in [Garden.Stage.RIPE, Garden.Stage.PAST] and fears_frost:
+		if species.bolts() and frost_cloth_saves(garden, id, today):
+			return "%s tonight. Pick it today, or press {build} to cover it with frost cloth." % _threat(today)
 		return "%s tonight. Pick what is ready today." % _threat(today)
+	if garden.has_bolted(id):
+		return _flower_tip(garden, id, today)
 	if stage == Garden.Stage.PAST:
 		return species.past
 	if stage == Garden.Stage.RIPE:
@@ -56,6 +60,8 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 				bonus += " This one looks big."
 			CropSize.Tier.GOLD:
 				bonus += " What a giant!"
+		if species.bolts():
+			bonus += " Left alone, it flowers in about %s." % _days(_nights_to_age(garden, id, today, species.bolts_after))
 		return "Ready. Use the %s.%s" % [Garden.TOOL_NAMES[species.harvest_tool], bonus]
 	if scores["warmth"] >= Garden.RESTING_WARMTH and scores["water"] < Garden.THIRSTY:
 		if not garden.wants_water(id, today):
@@ -103,6 +109,20 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 	if garden.soil_under(id, "moisture") < DRYING_MOISTURE:
 		return "Happy, and would enjoy a drink."
 	return "Happy. Nothing needed today."
+
+
+## For a cabbage or an onion that flowers because nobody picked it.
+static func _flower_tip(garden: Garden, id: int, today: DayWeather) -> String:
+	var cover := garden.cover_of(id)
+	var bees := "Bees love its flowers." if cover == null else "In flower, but bees can't reach it under the %s." % cover.title
+	if garden.stage_of(id) == Garden.Stage.PAST:
+		return bees + " It is past its best, and sells for less."
+	return "%s Still at its best for about %s." % [bees, _days(_nights_to_age(garden, id, today, garden.species_of(id).keeps_days + 1))]
+
+
+## How many nights a ripe plant takes to reach this age, if the weather stays like today's.
+static func _nights_to_age(garden: Garden, id: int, today: DayWeather, age: int) -> int:
+	return ceili((age - garden.plants[id]["ripe_nights"]) / (2.0 if garden.ages_fast(id, today) else 1.0))
 
 
 ## Who is standing too close, and what would help.
@@ -319,6 +339,8 @@ static func _stage_name(garden: Garden, id: int) -> String:
 	var stage := garden.stage_of(id)
 	if garden.plants[id]["ended"]:
 		return "Finished by frost"
+	if garden.has_bolted(id):
+		return Garden.STAGE_NAMES[Garden.Stage.FLOWERING]
 	if stage == Garden.Stage.FLOWERING and not Garden.Pollination.shows_flowers(garden, id):
 		return "Setting fruit" if garden.species_of(id).harvest_tool == Garden.Tool.BASKET or garden.species_of(id).pollination != "" else "In bud"
 	return Garden.STAGE_NAMES[stage]
@@ -416,6 +438,8 @@ static func facts(species: Species) -> String:
 		lines.append("Needs %s." % " and ".join(wants))
 	if POLLEN_FACTS.has(species.pollination):
 		lines.append(POLLEN_FACTS[species.pollination])
+	if species.bolts():
+		lines.append("Left unpicked, it flowers about %s after it is ready, and bees love that." % _days(species.bolts_after))
 	if crossing_fact(species) != "":
 		lines.append(crossing_fact(species))
 	if species.wants_glass:
@@ -555,7 +579,7 @@ static func packet_title(packet: String, count := 2) -> String:
 static func cross_text(garden: Garden, id: int) -> String:
 	var plant := garden.plants[id]
 	if plant["mystery"] != "":
-		return "From %s. It shows what it is when it flowers." % Cross.in_packet(plant["mystery"]).title
+		return "From %s. It shows what it is when it %s." % [Cross.in_packet(plant["mystery"]).title, "is ready" if garden.species_of(id).bolts() else "flowers"]
 	if plant["crossed"] != "":
 		return "Crossed with %s. Its next harvest holds %d mystery seeds." % [Cross.parent_title(Cross.in_packet(plant["crossed"]).other_parent(Cross.parent_of(plant))), Cross.SEEDS]
 	var partners := Cross.partners(garden, id)

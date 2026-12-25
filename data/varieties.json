@@ -113,5 +113,15 @@
 	"painted_face": {"plant": "pansy", "name": "Painted Face", "marks": "Dark petals, each with a gold edge.", "cross": true,
 		"looks": {"bloom": {"color": "4a2450", "colors": ["4a2450"], "face": "4a2450", "rim": "f6c23a"}}},
 	"mulberry_tower": {"plant": "hollyhock", "name": "Mulberry Tower", "marks": "Mulberry flowers with pale centers.", "cross": true,
-		"looks": {"bloom": {"color": "8a2a5a", "colors": ["8a2a5a"], "eye": "f6dce0"}}}
+		"looks": {"bloom": {"color": "8a2a5a", "colors": ["8a2a5a"], "eye": "f6dce0"}}},
+	"frilly_buttons": {"plant": "brussels", "name": "Frilly Buttons", "marks": "Small, frilly sprouts in green and purple.", "cross": true,
+		"looks": {"sprouts": "8fbf6a", "frills": "8a4a7e", "leaf": {"form": "lobed", "color": "6d8f78", "vein": "b58ab0"}, "stem": "8f6a90"}},
+	"lime_cloud": {"plant": "cauliflower", "name": "Lime Cloud", "marks": "A bright lime-green head.", "cross": true,
+		"looks": {"heart": {"color": "bfe04a"}}},
+	"storm_cloud": {"plant": "cauliflower", "name": "Storm Cloud", "marks": "A green head flushed with purple.", "cross": true,
+		"looks": {"heart": {"color": "c2dc62", "middle": "9a5cc0"}}},
+	"walking_onion": {"plant": "green_onion", "name": "Walking Onion", "marks": "Tiny onions at the top of every stalk.", "cross": true,
+		"looks": {"topset": {"stalks": 3, "color": "b5566e", "size": 0.1}}},
+	"curly_globe": {"plant": "cabbage", "name": "Curly Globe", "marks": "A loose head with frilly edges.", "cross": true,
+		"looks": {"leaf": {"form": "lobed", "color": "6f9f78"}, "heart": {"color": "9cc878", "frills": "5f9a6a"}}}
 }

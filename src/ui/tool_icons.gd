@@ -57,6 +57,7 @@ const VARIETY_IDS := [
 	"peach_trumpet", "pinstripe", "snow_cone", "white_mist", "apricot_tower", "midnight_tower",
 	"rainbow_ear", "moonstripe", "two_tone", "zebra_egg", "blushberry", "peach_thimble",
 	"rose_glass", "painted_face", "mulberry_tower",
+	"frilly_buttons", "lime_cloud", "storm_cloud", "walking_onion", "curly_globe",
 ]
 static var _plants: Image
 static var _varieties: Image

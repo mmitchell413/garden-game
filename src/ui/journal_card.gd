@@ -613,7 +613,8 @@ func _show_variety() -> void:
 		_plant.text = "No %s yet" % species.starts_noun(2)
 	elif cross:
 		_facts.text = "This one is bred, not found. Cross %s." % _cross_hint(cross)
-		_record.text = "Plant them near each other and let the wind do it." if cross.by_wind else "Grow them within a few steps, and brush both when they flower. Bees from a bee hotel may do it too."
+		_record.text = "Plant them near each other and let the wind do it." if cross.by_wind \
+			else "%s, and brush both when they flower. Bees from a bee hotel may do it too." % ("Leave both unpicked for about %d days once they are ready, a few steps apart" % species.bolts_after if species.bolts() else "Grow them within a few steps")
 		_plant.text = "No %s yet" % species.starts_noun(2)
 	else:
 		_facts.text = "Look among the young plants you grow from ordinary %s. Every one has a small chance to be special." % species.starts_noun(2)
@@ -638,6 +639,9 @@ func _show_variety() -> void:
 		var look := {"variety": _variety.id, "size": 1.0, "fruit": -1.0, "bare": false}
 		_model.mesh = PlantShapes.mesh_for(species, look, 1)
 		_look_at_plant(species, look)
+		if _variety.looks.has("topset"):
+			var tall := _model.mesh.get_aabb().end.y
+			_look_at_model(tall, tall * 1.05 + 0.3)
 	else:
 		_model.mesh = PlantShapes.posy(species, _variety.id) if species.picture == "flower" else PlantShapes.sample(species, _variety.id)
 		# Close up, whatever its size.
@@ -670,7 +674,7 @@ func _parent_hint(packet: String) -> String:
 	var variety := Variety.in_packet(packet)
 	if variety == null or variety.is_known(Session.garden.market):
 		return Cross.parent_title(packet)
-	return ("a %s cross you have yet to breed" if variety.is_cross else "a special %s you have yet to find") % variety.species.title
+	return ("a %s you have yet to breed" if variety.is_cross else "a special %s you have yet to find") % variety.species.title
 
 
 ## The same in a few words, to tell the crosses of one plant apart.
