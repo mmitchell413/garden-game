@@ -439,7 +439,7 @@ static func is_piece(raw: Dictionary) -> bool:
 		if typeof(raw.get(key)) != typeof(NEW_PIECE[key]):
 			return false
 	var kind := PieceKind.find(raw["kind"])
-	if kind == null or not kind.is_free() or kind.takes_flower() or not raw["stand"].is_finite() or not is_finite(raw["turn"]) or (raw["inside"] and not kind.goes_inside):
+	if kind == null or not kind.is_free() or kind.has_choice() or not raw["stand"].is_finite() or not is_finite(raw["turn"]) or (raw["inside"] and not kind.goes_inside):
 		return false
 	if raw.has("length") and (not raw["length"] is float or not (raw["length"] >= SHORTEST_PANEL * 0.5 and raw["length"] <= LONGEST_PANEL)):
 		return false

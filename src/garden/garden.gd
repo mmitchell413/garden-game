@@ -1018,7 +1018,7 @@ func gather(id: int, tool: Tool, feet: Vector2, allowance := 0.0) -> Dictionary:
 ## Makes one decoration out of materials, ready to place.
 func craft(kind_id: String) -> Dictionary:
 	var kind := PieceKind.find(kind_id)
-	if kind == null or kind.takes_flower() or not market.make(kind):
+	if kind == null or kind.has_choice() or not market.make(kind):
 		return {}
 	return {"market": market.to_dictionary(), "crafted": kind_id}
 
@@ -1193,7 +1193,7 @@ func decor_cost(kind: PieceKind, count: int) -> int:
 ## In the cottage, points count from the middle of the floor.
 func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool, player := 1) -> Dictionary:
 	var kind := PieceKind.find(kind_id)
-	if kind == null or not kind.is_free() or kind.takes_flower() or not from.is_finite() or not to.is_finite() or not is_finite(turn):
+	if kind == null or not kind.is_free() or kind.has_choice() or not from.is_finite() or not to.is_finite() or not is_finite(turn):
 		return {}
 	var planned := DecorSpots.plan(kind, from, to, turn, inside, Place.here.map())
 	var fitting := with_room(planned)

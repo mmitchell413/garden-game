@@ -241,11 +241,111 @@
 		"cost": 0, "craft": {"wood": 5, "willow": 2}, "note": "Rocks while you sit, and a little while after you hop off."
 	},
 	"flower_vase": {
-		"name": "flower vase", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "small": true, "foot": [0.3, 0.3],
+		"name": "flower vase", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "small": true, "filled": {"name": "vase of %s", "note": "Three %s that never wilt."}, "foot": [0.3, 0.3],
 		"cost": 0, "craft": {"clay": 2, "flower": 3}, "note": "Holds three of whichever flower you choose. They never wilt."
 	},
 	"cone_garland": {
 		"name": "pinecone garland", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "hangs": true, "tall": 0.5, "foot": [1.2, 0.16],
 		"cost": 0, "craft": {"pinecone": 6, "willow": 2}, "note": "Hangs on a wall of the cottage."
+	},
+	"tea_table": {
+		"name": "tea table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "foot": [0.85, 0.85],
+		"cost": 0, "craft": {"wood": 4, "stone": 1}, "note": "A stump laid for two. The tea never goes cold."
+	},
+	"slab_bench": {
+		"name": "slab bench", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "leans": true, "seats": [[-0.34, 0.5, 0.02, 0], [0.34, 0.5, 0.02, 0]], "foot": [1.4, 0.6],
+		"cost": 0, "craft": {"stone": 6}, "note": "Low and mossy, with thyme in the cracks. Room for two."
+	},
+	"swing_seat": {
+		"name": "swing seat", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "outdoors": true, "tall": 1.7, "seats": [[-0.2, 0.47, 0.02, 0], [0.32, 0.47, 0.02, 0]], "foot": [1.95, 1.05],
+		"cost": 0, "craft": {"wood": 6, "willow": 4}, "note": "Sways a little in the wind, and a little more with somebody on it. Room for two."
+	},
+	"cone_torch": {
+		"name": "pinecone torch", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.3, "foot": [0.5, 0.5],
+		"cost": 0, "craft": {"wood": 2, "pinecone": 3}, "note": "A dish of pinecones on a post. It burns bright from dusk on."
+	},
+	"clay_stove": {
+		"name": "clay chimney stove", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.2, "taught": "bramble", "foot": [0.85, 0.85],
+		"cost": 0, "craft": {"clay": 8, "stone": 3, "pinecone": 2}, "note": "Glows and puffs a little smoke at dusk. Good for cold toes."
+	},
+	"willow_hurdle": {
+		"name": "willow hurdle", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.16],
+		"cost": 0, "craft": {"willow": 2, "wood": 1}, "note": "A tall woven fence, for a quiet corner."
+	},
+	"willow_tunnel": {
+		"name": "willow tunnel", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "outdoors": true, "tall": 2.1, "taught": "pip", "foot": [1.7, 1.75],
+		"cost": 0, "craft": {"willow": 10, "wood": 2}, "note": "Living willow to walk through. Leafs out in spring, turns gold in autumn and is bare in winter."
+	},
+	"moon_gate": {
+		"name": "moon gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "outdoors": true, "fence": true, "tall": 2.3, "taught": "burdock", "foot": [2.7, 0.46],
+		"cost": 0, "craft": {"stone": 14, "clay": 3}, "note": "A full circle of stone to walk through. It joins on to the end of a fence."
+	},
+	"clay_boot": {
+		"name": "clay boot", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "small": true, "foot": [0.4, 0.62],
+		"cost": 0, "craft": {"clay": 3, "pansy": 2}, "note": "Somebody's old boot, in clay. Full of pansies now."
+	},
+	"hanging_basket": {
+		"name": "hanging basket", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "tall": 1.6, "foot": [1.0, 0.44],
+		"cost": 0, "craft": {"willow": 3, "wood": 2, "nasturtium": 2}, "note": "Nasturtiums in a woven basket, swaying on a post of their own."
+	},
+	"strawberry_pot": {
+		"name": "strawberry pot", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "foot": [0.8, 0.8],
+		"cost": 0, "craft": {"clay": 5, "strawberry": 3}, "note": "A tall pot with a pocket for every plant. The berries are for looking at."
+	},
+	"herb_spiral": {
+		"name": "herb spiral", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "outdoors": true, "leans": true, "foot": [1.4, 1.4],
+		"cost": 0, "craft": {"stone": 9, "thyme": 1, "chives": 1, "parsley": 1}, "note": "Thyme up where it is dry, parsley down where it is damp, and chives in between."
+	},
+	"stacked_stones": {
+		"name": "stacked stones", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "small": true, "foot": [0.55, 0.5],
+		"cost": 0, "craft": {"stone": 4}, "note": "Five smooth stones, one on top of the other. Mind how you breathe."
+	},
+	"pebble_mosaic": {
+		"name": "pebble mosaic", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "leans": true, "rug": true, "foot": [1.2, 1.2],
+		"cost": 0, "craft": {"stone": 4, "clay": 1}, "note": "A flower of pebbles, set flat in the ground to walk over."
+	},
+	"frog_spout": {
+		"name": "frog spout", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "leans": true, "foot": [1.0, 1.05],
+		"cost": 0, "craft": {"clay": 4, "stone": 2}, "note": "A clay frog that spits into a bowl, all day long, and never misses."
+	},
+	"wishing_well": {
+		"name": "wishing well", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.95, "taught": "wren", "foot": [1.45, 1.3],
+		"cost": 0, "craft": {"stone": 10, "wood": 5, "willow": 2}, "note": "A tiled roof, a bucket and a deep echo. Stand close and listen."
+	},
+	"mouse_door": {
+		"name": "mouse door", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "yard", "small": true, "backed": true, "foot": [0.6, 0.34],
+		"cost": 0, "craft": {"wood": 2, "stone": 1}, "note": "A round door for the foot of a tree or a wall. Nobody ever answers."
+	},
+	"clay_snail": {
+		"name": "clay snail", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "yard", "small": true, "foot": [0.5, 0.5],
+		"cost": 0, "craft": {"clay": 3, "stone": 1}, "note": "Its painted shell goes round and round. It has not moved since you made it. Probably."
+	},
+	"wind_bells": {
+		"name": "wind bells", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "yard", "plural": true, "tall": 1.5, "foot": [1.0, 0.36],
+		"cost": 0, "craft": {"clay": 3, "wood": 1, "willow": 1}, "note": "Four clay bells on a branch. They clink softly when it blows."
+	},
+	"cone_owl": {
+		"name": "pinecone owl", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "yard", "tall": 1.25, "foot": [0.4, 0.4],
+		"cost": 0, "craft": {"pinecone": 6, "wood": 1}, "note": "Two acorn cups for eyes. It keeps watch over the beds, and blinks when you look away."
+	},
+	"drying_rack": {
+		"name": "drying rack", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "tall": 1.1, "filled": {"name": "rack of %s", "note": "Bunches of %s, hung up to dry."}, "foot": [1.2, 0.62],
+		"cost": 0, "craft": {"wood": 3, "willow": 1, "herb": 3}, "note": "Hangs up bunches of whichever herb you choose. The whole room smells of it."
+	},
+	"log_basket": {
+		"name": "log basket", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "foot": [0.72, 0.66],
+		"cost": 0, "craft": {"wood": 3, "willow": 2, "pinecone": 1}, "note": "Split logs and a few pinecones, ready for the fire."
+	},
+	"tea_dresser": {
+		"name": "tea dresser", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "tall": 1.8, "foot": [1.3, 0.5],
+		"cost": 0, "craft": {"wood": 6, "clay": 3}, "note": "Shelves of plates and cups, and not one of them chipped."
+	},
+	"flower_screen": {
+		"name": "flower screen", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "tall": 1.4, "foot": [1.3, 0.32],
+		"cost": 0, "craft": {"wood": 4, "willow": 2, "pansy": 4}, "note": "A folding screen with pansies pressed between its panes."
+	},
+	"cone_tree": {
+		"name": "pinecone tree", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "small": true, "foot": [0.5, 0.5],
+		"cost": 0, "craft": {"pinecone": 8, "wood": 1}, "note": "A little tree made of pinecones, with a star on top."
 	}
 }

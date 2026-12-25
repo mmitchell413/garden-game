@@ -70,6 +70,7 @@ func _ready() -> void:
 	_test_bedtime()
 	_test_furnishings()
 	_test_ingredients()
+	_test_showpieces()
 	_test_tops_and_walls()
 	_test_gates()
 	await _test_using_tools()
@@ -768,7 +769,7 @@ func _test_crafting() -> void:
 	var at := Vector2i(7, 7)
 	for kind in PieceKind.all():
 		for material_id in kind.craft:
-			_check((RawMaterial.find(material_id) or Species.find(material_id) or material_id == PieceKind.ANY_FLOWER) and kind.craft[material_id] > 0, "%s is made of real things" % kind.title)
+			_check((RawMaterial.find(material_id) or Species.find(material_id) or material_id in [PieceKind.ANY_FLOWER, PieceKind.ANY_HERB]) and kind.craft[material_id] > 0, "%s is made of real things" % kind.title)
 	_check(garden.craft("log_stool").is_empty(), "nothing is made out of nothing")
 	_check(garden.craft("bloom_bunny").is_empty() and garden.craft("tap").is_empty(), "only recipes can be crafted")
 	_check(garden.build("log_stool", at, at).is_empty(), "a stool has to be crafted first")
@@ -2133,6 +2134,33 @@ func _test_furnishings() -> void:
 	_check(Garden.from_dictionary(saved) == null, "invalid furniture rejected")
 
 
+## Each neighbor shows one showpiece to a friend.
+func _test_showpieces() -> void:
+	var garden := Garden.new()
+	var market := garden.market
+	var taught: Dictionary[String, PieceKind] = {}
+	for kind in PieceKind.all():
+		if kind.teacher != "":
+			taught[kind.teacher] = kind
+	_equal(taught.size(), Neighbor.all().size(), "every neighbor has something to teach")
+	for neighbor in Neighbor.all():
+		var kind := taught[neighbor.id]
+		market.materials = kind.craft.duplicate()
+		market.favors[neighbor.id] = Neighbor.FRIEND_AFTER - 1
+		_check(garden.craft(kind.id).is_empty() and not market.can_craft(kind), "a %s has to be learned" % kind.title)
+		_equal(market.materials, kind.craft, "and nothing is used up")
+		market.add_produce("radish", 2, 1.0)
+		market.requests[neighbor.id] = {"species": "radish", "count": 2, "coins": 5, "gift": ""}
+		var words := market._give(neighbor.id)
+		_check(words.contains(kind.title), "%s shows it to a friend" % neighbor.title)
+		var guest := Garden.from_dictionary(garden.to_dictionary())
+		guest.apply_patch(garden.craft(kind.id))
+		_equal(guest.market.crafted.get(kind.id), 1, "and then anybody can make a %s" % kind.title)
+		market.add_produce("radish", 2, 1.0)
+		market.requests[neighbor.id] = {"species": "radish", "count": 2, "coins": 5, "gift": ""}
+		_check(not market._give(neighbor.id).contains(kind.title), "it is only shown once")
+
+
 ## Crops and flowers as ingredients, and vases that remember their flower.
 func _test_ingredients() -> void:
 	var garden := Garden.new()
@@ -2153,6 +2181,17 @@ func _test_ingredients() -> void:
 	_equal([saved.layout.pieces.get(vase, {}).get("kind"), saved.market.crafted], ["flower_vase/marigold", {"barrow_planter": 1}], "it keeps its flower after loading")
 	saved.take_back(vase)
 	_equal(saved.market.crafted.get("flower_vase/marigold"), 1, "and in the inventory")
+	# A drying rack takes any herb, and only herbs.
+	garden.market.materials = {"wood": 3, "willow": 1}
+	garden.market.add_produce("thyme", 3, 1.0)
+	garden.market.add_produce("marigold", 3, 1.0)
+	_check(garden.craft("drying_rack").is_empty() and garden.craft("drying_rack/marigold").is_empty(), "marigolds are no herb")
+	_check(PieceKind.find("flower_vase/thyme") == null and PieceKind.find("cone_owl/thyme") == null, "and herbs only go where they belong")
+	guest.apply_patch(garden.craft("drying_rack/thyme"))
+	_equal([guest.market.crafted.get("drying_rack/thyme"), guest.market.count_of("thyme")], [1, 0], "three bunches of thyme hang up")
+	_equal(PieceKind.find("drying_rack/thyme").title, "rack of thyme", "and it is called that")
+	for herb in PieceKind.HERBS:
+		_check(Species.find(herb) != null and PlantShapes.bunch(Species.find(herb)).get_surface_count() > 0, "%s can be hung up" % herb)
 	for kind in PieceKind.all():
 		if kind.is_free():
 			_check(PieceKind.SHELVES.has(kind.shelf), "%s has its place among the sorts" % kind.id)

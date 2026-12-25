@@ -15,8 +15,12 @@ const SHELVES: Dictionary[String, String] = {
 	"stone": "Stone and water", "yard": "Yard art", "comforts": "Home comforts", "keepsakes": "Keepsakes",
 	"wildlife": "Wildlife homes",
 }
-## In a recipe, this stands for any one kind of flower. Each makes a variant, "flower_vase/zinnia".
+## In a recipe, these stand for any one kind of flower or herb. Each kind makes a variant, such
+## as "flower_vase/zinnia".
 const ANY_FLOWER := "flower"
+const ANY_HERB := "herb"
+## What can be hung up to dry.
+const HERBS: Array[String] = ["basil", "chamomile", "chives", "cilantro", "dill", "lavender", "lemongrass", "mint", "parsley", "rosemary", "thyme"]
 ## Beds warm up faster than the air below this temperature, and overheat above the other.
 const COOL_BELOW := 70.0
 const HOT_ABOVE := 80.0
@@ -50,6 +54,8 @@ var seats: Array[Vector4] = []
 var top := Vector3.ZERO
 ## Small enough to stand on a table or a wall.
 var is_small := false
+## Goes with its back right up to a wall or a trunk that you look at.
+var is_backed := false
 ## Hangs on a wall of the cottage instead of standing.
 var hangs := false
 ## Lies flat, so that other things can stand on it.
@@ -60,9 +66,13 @@ var is_fence := false
 var tall := 0.9
 ## Without "a" in front, such as pickets.
 var is_plural := false
-## The kind it is a variant of, or its own id, and the flower that makes it one.
+## The kind it is a variant of, or its own id, and the flower or herb that makes it one.
 var base := ""
-var flower := ""
+var filling := ""
+## Its name and note once it is filled, with a place for the flower or herb.
+var filled := {}
+## The neighbor who has to show you how it is made, or "".
+var teacher := ""
 ## The largest area that can be dragged out.
 var most := Vector2i.ONE
 ## Beds only: how high the soil and the sides stand, in units.
@@ -100,25 +110,32 @@ static func find(kind_id: String) -> PieceKind:
 	if not _all.has(kind_id) and kind_id.contains("/"):
 		var plain: PieceKind = _all.get(kind_id.get_slice("/", 0))
 		var species := Species.find(kind_id.get_slice("/", 1))
-		if plain == null or not plain.takes_flower() or species == null or species.picture != "flower" or kind_id != "%s/%s" % [plain.id, species.id]:
+		if plain == null or species == null or not plain.takes(species) or kind_id != "%s/%s" % [plain.id, species.id]:
 			return null
 		_variants.get_or_add(kind_id, plain._filled_with(species))
 	return _variants.get(kind_id, _all.get(kind_id))
 
 
-## The recipe asks for a flower that has not been chosen yet.
-func takes_flower() -> bool:
-	return craft.has(ANY_FLOWER)
+## The recipe asks for a flower or herb that has not been chosen yet.
+func has_choice() -> bool:
+	return craft.has(ANY_FLOWER) or craft.has(ANY_HERB)
+
+
+## Whether this flower or herb can be chosen for it.
+func takes(species: Species) -> bool:
+	return (craft.has(ANY_FLOWER) and species.picture == "flower") or (craft.has(ANY_HERB) and species.id in HERBS)
 
 
 func _filled_with(species: Species) -> PieceKind:
 	var variant := PieceKind.new(id, DATA.data[id])
 	variant.id = "%s/%s" % [id, species.id]
-	variant.flower = species.id
-	variant.title = "vase of %s" % species.plural
-	variant.note = "Three %s that never wilt." % species.plural
-	variant.craft[species.id] = craft[ANY_FLOWER]
-	variant.craft.erase(ANY_FLOWER)
+	variant.filling = species.id
+	var any := ANY_FLOWER if craft.has(ANY_FLOWER) else ANY_HERB
+	var words := species.plural if any == ANY_FLOWER else species.title
+	variant.title = filled["name"] % words
+	variant.note = filled["note"] % words
+	variant.craft[species.id] = craft[any]
+	variant.craft.erase(any)
 	return variant
 
 
@@ -160,7 +177,10 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 		seats.append(Vector4(seat[0], seat[1], seat[2], deg_to_rad(seat[3])))
 	if entry.has("top"):
 		top = Vector3(entry["top"][0], entry["top"][1], entry["top"][2])
+	filled = entry.get("filled", filled)
+	teacher = entry.get("taught", teacher)
 	is_small = entry.get("small", is_small)
+	is_backed = entry.get("backed", is_backed)
 	hangs = entry.get("hangs", hangs)
 	is_rug = entry.get("rug", is_rug)
 	is_fence = entry.get("fence", is_fence)
