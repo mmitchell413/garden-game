@@ -114,6 +114,7 @@ func _match_place() -> void:
 	if Market.GROUNDS.has(Place.here):
 		_grounds = load(GROUNDS_VIEW.VIEWS[Place.here.id]).new()
 		_land.add_child(_grounds)
+		_grounds.waters = ground.stream_materials
 		_grounds.build(_map, ground.ground_material, _backdrop)
 	_nodes = NodesView.new()
 	_land.add_child(_nodes)

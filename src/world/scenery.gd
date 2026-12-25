@@ -27,6 +27,7 @@ const CAPS := [
 	preload("res://assets/models/scenery/chestnut.glb"),
 ]
 
+static var _granite_finish: ShaderMaterial
 var perches: Array[Vector3] = []
 var _snail_spot := Vector3.ZERO
 var _easel: StaticBody3D
@@ -630,12 +631,25 @@ static func _bank_profile(center: Vector3, rim: Array[Transform3D], reeds: Array
 	return ImageTexture.create_from_image(strip)
 
 
+static func _granite() -> ShaderMaterial:
+	if _granite_finish == null:
+		_granite_finish = ShaderMaterial.new()
+		_granite_finish.shader = preload("res://shaders/boundary.gdshader")
+	return _granite_finish
+
+
 func _add_boulder(point: Vector2, radius: float) -> void:
 	var body := StaticBody3D.new()
 	body.position = _map.on_ground(point)
 	add_child(body)
-	GardenKit.part(body, BOULDER, GardenKit.Finish.MASONRY, Color.WHITE, Vector3(0.0, radius * 0.2, 0.0),
-		Vector3(10.0, _rng.randf() * 360.0, 6.0), Vector3(1.2, 0.72, 0.95) * radius)
+	# In the mountains they are of the same gray rock as the slopes.
+	var is_granite: bool = _map.land.get("rock", false)
+	var turn := Vector3(10.0, _rng.randf() * 360.0, 6.0)
+	if is_granite:
+		var pose := Transform3D(Basis.from_euler(turn * PI / 180.0).scaled_local(Vector3(1.3, 0.85, 1.05) * radius), Vector3(0.0, radius * 0.2, 0.0))
+		Props.draw_many(body, GardenKit.mesh(Foliage.GRANITE), Color.WHITE, [pose] as Array[Transform3D], [Color("a7a5ad").lerp(Color("85868f"), fposmod(point.x * 0.7, 1.0))] as Array[Color]).material_override = _granite()
+	else:
+		GardenKit.part(body, BOULDER, GardenKit.Finish.MASONRY, Color.WHITE, Vector3(0.0, radius * 0.2, 0.0), turn, Vector3(1.2, 0.72, 0.95) * radius)
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = radius * 0.95

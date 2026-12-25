@@ -10,6 +10,8 @@ uniform sampler2D field : filter_linear, repeat_disable;
 uniform float ground_size = 128.0;
 uniform vec3 pool : source_color = vec3(0.17, 0.41, 0.43);
 uniform float impact = -10.0;
+// 0 or 1 for a lake that freezes on days of its own, and below zero to go by the snow.
+uniform float iced = -1.0;
 varying vec3 world_position;
 
 void vertex() {
@@ -20,7 +22,7 @@ void fragment() {
 	garden_position = world_position;
 	vec2 at = world_position.xz;
 	float depth = world_position.y - texture(field, at / ground_size + 0.5).a;
-	float frost = smoothstep(0.05, 0.65, snow_cover);
+	float frost = iced < 0.0 ? smoothstep(0.05, 0.65, snow_cover) : iced;
 	vec2 flow = UV + vec2(0.0, TIME * 0.48);
 	float wash = value_noise(flow * vec2(2.8, 1.6));
 	float eddy = value_noise(flow * vec2(8.0, 4.5) + 1.7 * wash);

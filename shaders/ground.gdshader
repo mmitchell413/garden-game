@@ -13,6 +13,8 @@ uniform float ground_size = 128.0;
 // Sand lies just above the sea, and bare rock on steep mountain slopes.
 uniform float sea_level = -1000.0;
 uniform float rockiness = 0.0;
+// Loose stones on a mountain side: its direction, the cosine of half its width, and where it starts.
+uniform vec4 loose_slope = vec4(1.0, 0.0, 2.0, 0.0);
 // A shelf of tide-washed rock: its direction, the cosine of half its width, and where it starts.
 uniform vec4 rock_shelf = vec4(1.0, 0.0, 2.0, 0.0);
 const vec3 ROCK = vec3(0.60, 0.59, 0.62);
@@ -199,6 +201,15 @@ void fragment() {
 	color *= 1.0 - vec3(0.245, 0.209, 0.135) * shade;
 
 	float crags = smoothstep(0.10, 0.17, steepness + ragged * 0.09) * rockiness;
+	if (loose_slope.z < 1.0) {
+		// Grey tongues run downhill between strips of grass. MapData.stoniness knows the same shape.
+		float away = length(at);
+		float turn = atan(at.y, at.x);
+		float tongues = sin(turn * 41.0 + away * 0.35) + 0.6 * sin(turn * 97.0 - away * 0.2);
+		float slope = smoothstep(0.0, 0.03, dot(at / max(away, 0.01), loose_slope.xy) - loose_slope.z);
+		slope *= smoothstep(0.0, 3.0, away - loose_slope.w) * smoothstep(-0.75, -0.35, tongues + ragged * 0.5);
+		crags = max(crags, slope);
+	}
 	color = mix(color, ROCK * (0.86 + 0.26 * value_noise(at * 0.7)), crags);
 	float dry = world_position.y - sea_level;
 	if (dry < 1.5) {

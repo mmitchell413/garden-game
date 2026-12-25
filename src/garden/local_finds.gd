@@ -378,7 +378,7 @@ static func _survey(map: MapData, start: int) -> Dictionary:
 
 
 static func _is_clear(map: MapData, at: Vector2, clutter: Array) -> bool:
-	if not map.is_free(at) or at.length() > map.reach_towards(at.angle()) - 3.0 or MapData.garden_distance(at) < 3.0 or map.stream_distance(at) < 0.5 or map.height_at(at.x, at.y) < map.sea + WET:
+	if not map.is_free(at) or at.length() > map.reach_towards(at.angle()) - 3.0 or MapData.garden_distance(at) < 3.0 or map.stream_distance(at) < 0.5 or map.side_distance(at) < 2.6 or map.height_at(at.x, at.y) < map.sea + WET:
 		return false
 	if map.path_distance(at) < 1.8 or map.market_distance(at) < 2.5 or map.home_distance(at) < 5.5:
 		return false

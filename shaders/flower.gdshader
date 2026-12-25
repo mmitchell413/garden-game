@@ -41,6 +41,7 @@ void vertex() {
 	if (square == clamp(square, 0.0, 1.0) && textureLod(built, square, 0.0).r > 0.5) {
 		is_out = 0.0;
 	}
+	is_out *= 1.0 - under_snowfield(root);
 	VERTEX = mix(vec3(0.0, -0.1, 0.0), VERTEX, is_out);
 	petal_color = INSTANCE_CUSTOM.rgb;
 }

@@ -45,6 +45,10 @@ func build(map: MapData, field: Texture2D) -> void:
 		var pools: Dictionary = map.land["grounds"]["pools"]
 		var toward := Vector2.from_angle(deg_to_rad((pools["from"] + pools["to"]) / 2.0))
 		ground_material.set_shader_parameter("rock_shelf", Vector4(toward.x, toward.y, cos(deg_to_rad((pools["to"] - pools["from"]) / 2.0)), 49.0))
+	if map.land.get("grounds", {}).has("scree"):
+		var scree: Dictionary = map.land["grounds"]["scree"]
+		var uphill := Vector2.from_angle(deg_to_rad((scree["from"] + scree["to"]) / 2.0))
+		ground_material.set_shader_parameter("loose_slope", Vector4(uphill.x, uphill.y, cos(deg_to_rad((scree["to"] - scree["from"]) / 2.0)), MapData.EDGE_RADIUS))
 	ground_material.set_shader_parameter("rockiness", 1.0 if map.land.get("rock", false) else 0.0)
 	if map.land.has("path"):
 		ground_material.set_shader_parameter("path_color", Color(map.land["path"]))

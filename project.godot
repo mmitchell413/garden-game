@@ -850,6 +850,10 @@ snow_cover={
 "type": "float",
 "value": 0.0
 }
+snowfield={
+"type": "vec4",
+"value": Vector4(1, 0, 2, 0)
+}
 crown_map={
 "type": "sampler2D",
 "value": ""

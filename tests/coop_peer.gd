@@ -439,7 +439,7 @@ func _go_travelling(own: Gnome) -> void:
 	_check(Session.garden.plants.size() == plants and Session.clock.day == day, "where nothing has changed")
 	_check(Session.garden.first_days.snapshot() == saved_week, "perch and toast survive the trip")
 	_check(Session.garden.outing.snapshot() == saved_outing, "discovery survives travel without a reroll")
-	_check(Session.garden.project.snapshot() == saved_project, "shared project survives travel")
+	_check(Session.garden.project.snapshot() == saved_project, "shared project survives travel: %s, was %s" % [Session.garden.project.snapshot(), saved_project])
 	await _seconds(0.5)
 
 

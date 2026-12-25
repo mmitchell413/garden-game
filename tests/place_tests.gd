@@ -370,6 +370,8 @@ func _check_scenery(world: World, map: MapData) -> void:
 			bouncy += 1
 		if node is StaticBody3D:
 			for part in node.get_children():
+				if part is MultiMeshInstance3D:
+					props.append(part.multimesh.mesh)
 				if part is MeshInstance3D:
 					props.append(part.mesh)
 					if part.mesh == GardenKit.mesh(Scenery.BARREL):
@@ -379,7 +381,7 @@ func _check_scenery(world: World, map: MapData) -> void:
 	for scene in [Scenery.BARREL, Scenery.RAINWATER, Scenery.WHEELBARROW, Scenery.SOIL]:
 		_check(props.has(GardenKit.mesh(scene)), "garden corner includes " + scene.resource_path)
 	_equal(props.count(GardenKit.mesh(Scenery.STEM)), bouncy, "each mushroom retains its bounce body")
-	_equal(props.count(GardenKit.mesh(Scenery.BOULDER)), map.land["boulders"].size(), "all rocks retain their bodies")
+	_equal(props.count(GardenKit.mesh(Foliage.GRANITE if map.land.get("rock", false) else Scenery.BOULDER)), map.land["boulders"].size(), "all rocks retain their bodies")
 
 
 func _check_market_models(green: MarketGreen, map: MapData) -> void:
@@ -614,7 +616,10 @@ func _walk_to_finds(gnome: Gnome, place: Place) -> void:
 			var starts: Array[Vector2] = []
 			for path in map.paths:
 				for i in path.size() - 1:
-					starts.append(Geometry2D.get_closest_point_to_segment(spot, path[i], path[i + 1]))
+					var start := Geometry2D.get_closest_point_to_segment(spot, path[i], path[i + 1])
+					# Not from behind a gate that is still shut.
+					if map.is_free(start):
+						starts.append(start)
 			starts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(spot) < b.distance_to(spot))
 			# Straight there first, then around either side.
 			for bend: float in [0.0, 0.3, -0.3]:
@@ -673,11 +678,12 @@ func _walk_through_gates(gnome: Gnome, place: Place) -> void:
 			if is_open:
 				market.grounds[Market.GROUNDS.key(place, ground)] = true
 				Session.garden_changed.emit({"market": market.to_dictionary()})
-				await get_tree().physics_frame
-				await get_tree().physics_frame
+				# The doors take a second to swing out of the way.
+				for frame in 90:
+					await get_tree().physics_frame
 			gnome.stand_at(map.on_ground(gate * 0.93) + Vector3.UP * 0.3)
 			await _walk_to(gnome, gate * 1.08, 120)
-			_equal(_feet(gnome).length() > gate.length() + 1.0, is_open, "%s: the gate to %s is %s" % [place.id, ground, "open" if is_open else "shut"])
+			_equal(_feet(gnome).length() > gate.length() + 1.0, is_open, "%s: the gate to %s is %s, at %.1f" % [place.id, ground, "open" if is_open else "shut", _feet(gnome).length()])
 		for point in walk:
 			if point.length() > MapData.EDGE_RADIUS:
 				await _walk_to(gnome, point)

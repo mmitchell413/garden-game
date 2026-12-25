@@ -277,6 +277,20 @@ func _add_rocks() -> void:
 	_draw_stone(GRANITE, stones, tints)
 
 
+## A row of boulders along these points, as for the old edge inside a bigger garden.
+func build_rocks(map: MapData, points: PackedVector2Array) -> void:
+	_map = map
+	_rng.seed = 23
+	var stones: Array[Transform3D] = []
+	var tints: Array[Color] = []
+	for point in points:
+		var size := _rng.randf_range(1.15, 1.75)
+		var turn := Basis.from_euler(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, _rng.randf_range(-0.3, 0.3)))
+		stones.append(Transform3D(turn.scaled_local(Vector3(1.2, 0.85, 1.0) * size), _map.on_ground(point) + Vector3.UP * size * 0.15))
+		tints.append(Color("a7a5ad").lerp(Color("85868f"), _rng.randf()))
+	_draw_stone(GRANITE, stones, tints)
+
+
 func _draw_stone(scene: PackedScene, poses: Array[Transform3D], tints: Array[Color]) -> void:
 	if poses.is_empty():
 		return

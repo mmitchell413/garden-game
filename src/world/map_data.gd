@@ -534,12 +534,30 @@ func ground_at(point: Vector2) -> String:
 	return ""
 
 
-## How far the garden reaches this way. A ground with an "edge" of its own ends sooner.
+## How far the garden reaches this way. "ledge" says between which angles it ends sooner, and where.
 func edge_at(angle: float) -> float:
-	if land.has("grounds"):
-		var ground := ground_at(Vector2.from_angle(angle) * (EDGE_RADIUS + 1.0))
-		return land["grounds"][ground].get("edge", edge)
+	if land.has("ledge"):
+		var ledge: Array = land["ledge"]
+		if fposmod(rad_to_deg(angle) - ledge[0], 360.0) < ledge[1] - ledge[0]:
+			return ledge[2]
 	return edge
+
+
+## Above zero among the loose stones of a scree slope, as in ground.gdshader.
+func stoniness(point: Vector2) -> float:
+	if ground_at(point) != "scree":
+		return 0.0
+	var away := point.length()
+	return sin(point.angle() * 41.0 + away * 0.35) + 0.6 * sin(point.angle() * 97.0 - away * 0.2) + 0.5
+
+
+## How far it is to the nearest fence or row of rocks between two grounds.
+func side_distance(point: Vector2) -> float:
+	var nearest := INF
+	for side: Array in land.get("sides", []):
+		var way := Vector2.from_angle(deg_to_rad(side[0]))
+		nearest = minf(nearest, point.distance_to(Geometry2D.get_closest_point_to_segment(point, way * EDGE_RADIUS, way * float(land["reach"]))))
+	return nearest
 
 
 ## Whether anyone can walk here without opening a gate first.
