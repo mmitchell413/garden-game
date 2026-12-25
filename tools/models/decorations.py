@@ -500,7 +500,8 @@ def bubble_stone():
             t = step/last
             rise = 1.12-2.02*t
             b = a+.12*sin(step*.45+2*i)
-            half = (.052-.028*smooth(0, .4, t)+.024*smooth(.75, 1, t))*(1+.25*sin(3*i))
+            # Wide enough at the top to run together.
+            half = .085-.06*smooth(.02, .42, t)+(.024*smooth(.75, 1, t)+.008*smooth(.2, .5, t)*sin(3*i))
             row = []
             for k, lift, shade in ((-1, -.003, .86), (-.55, .004, .98), (0, .0075, 1.1), (.55, .004, .98), (1, -.003, .86)):
                 turn = b+k*half/(.12+.16*smooth(1.1, .6, rise))
