@@ -10,7 +10,6 @@ var accent := TEAL
 var trim := RUST
 var plaster := Color("f2dfbd")
 var _pane: ShaderMaterial
-var _plants := preload("res://src/world/cottage_plants.gd").new()
 var _ribbons: Dictionary[String, MeshInstance3D] = {}
 
 
@@ -19,7 +18,6 @@ func _ready() -> void:
 	_shell()
 	_bed()
 	_ribbon_board()
-	_plants.draw(self)
 	_ground_furniture()
 	Paint.shelter(self)
 	Session.garden_replaced.connect(_refresh)
@@ -59,6 +57,23 @@ func _ground_furniture() -> void:
 	var contacts := ImageTexture.create_from_image(marks)
 	for material: ShaderMaterial in _finishes.values():
 		material.set_shader_parameter("contacts", contacts)
+
+
+## Sculpted decorations from tools/models/interiors.py, painted with the shared finishes.
+func _art(model: String, finish: GardenKit.Finish, at := Vector3.ZERO, scale_by := 1.0,
+		parent: Node3D = self) -> MeshInstance3D:
+	return GardenKit.part(parent, load("res://assets/models/interior/%s.glb" % model), finish,
+		Color.WHITE, at, Vector3.ZERO, Vector3.ONE * scale_by)
+
+
+## A potted plant: one of the flower colors, or "taro" for broad leaves. Turned by where it
+## stands, so neighbors never match.
+func _pot(at: Vector3, radius: float, bloom: String) -> void:
+	var turn := at.x * 137.0 + at.z * 71.0
+	_art("pot", GardenKit.Finish.CLAY, at, radius).rotation_degrees.y = turn
+	var taro := bloom == "taro"
+	_art("taro" if taro else "bloom_" + bloom, GardenKit.Finish.BOTANICAL, at,
+		radius / 0.29 if taro else radius).rotation_degrees.y = 0.0 if taro else turn
 
 
 func _finish(part: MeshInstance3D, tint: Color, finish: Finish, size := Vector3.ONE) -> void:
@@ -138,11 +153,8 @@ func _shell() -> void:
 				GardenKit.part(frame, Home.WINDOW, GardenKit.Finish.JOINERY, Color.WHITE)
 				Props.glow(frame, _pane, GardenKit.mesh(Home.PANE), Vector3.ZERO)
 		else:
-			Paint.part(frame, Paint.tube(0.64, 0.62, 0.13, 36), WOOD, Vector3.ZERO, Vector3(90, 0, 0))
+			_art("porthole", GardenKit.Finish.JOINERY, Vector3.ZERO, 1.0, frame)
 			Props.glow(frame, _pane, Paint.tube(0.53, 0.53, 0.04, 36), Vector3(0, 0, 0.07), Vector3(90, 0, 0))
-			for turn: int in [0, 90]:
-				Paint.part(frame, Paint.rounded(Vector3(1.08, 0.052, 0.06)), HONEY, Vector3(0, 0, 0.1), Vector3(0, 0, turn))
-			Paint.part(frame, Paint.rounded(Vector3(1.5, 0.12, 0.3)), WOOD, Vector3(0, -0.65, 0.09))
 	_joinery()
 	_door()
 	_rug()
@@ -150,17 +162,8 @@ func _shell() -> void:
 
 
 func _coastal_window(frame: Node3D) -> void:
-	var blue := Color("578297")
 	Props.glow(frame, _pane, Paint.box(Vector3(1.31, 1.32, 0.06)), Vector3.ZERO)
-	for i in [-1, 0, 1]:
-		Paint.part(frame, Paint.rounded(Vector3(1.5, 0.079, 0.13)), CREAM, Vector3(0, i * 0.66, 0.077))
-		Paint.part(frame, Paint.rounded(Vector3(0.079, 1.4, 0.13)), CREAM, Vector3(i * 0.66, 0, 0.081))
-		if i != 0:
-			Paint.part(frame, Paint.rounded(Vector3(0.42, 1.41, 0.094)), blue, Vector3(i * 0.936, 0, 0.07))
-			for slat in 11:
-				Paint.part(frame, Paint.rounded(Vector3(0.36, 0.093, 0.046)), blue.lightened(0.11),
-					Vector3(i * 0.936, (slat - 5) * 0.113, 0.134), Vector3(-19, 0, 0))
-	Paint.part(frame, Paint.rounded(Vector3(1.65, 0.118, 0.29)), HONEY, Vector3(0, -0.74, 0.105))
+	_art("shutter_window", GardenKit.Finish.JOINERY, Vector3.ZERO, 1.0, frame)
 
 
 func _door_style() -> String:
@@ -183,18 +186,13 @@ func _door() -> void:
 	Props.glow(self, _pane, Paint.tube(0.254, 0.254, 0.009, 32), pane, Vector3(90, 0, 0))
 
 
+func _rug_name() -> String:
+	return "home"
+
+
 func _rug() -> void:
-	for i in 4:
-		var radius := 1.4 - i * 0.09
-		var fabric: Color = [accent, CREAM, trim, accent][i]
-		var layer := Paint.part(self, Paint.tube(radius, radius, 0.012, 64), fabric,
-			Vector3.UP * (0.009 + 0.006 * i), Vector3.ZERO, Vector3(1.33, 1, 1))
-		_finish(layer, fabric, Finish.WOOL)
-	for i in 8:
-		var a := i * TAU / 8
-		Paint.part(self, Paint.ball(0.17), CREAM, Vector3(sin(a), 0, cos(a)) * 0.42 + Vector3.UP * 0.034,
-			Vector3(0, rad_to_deg(a), 0), Vector3(0.6, 0.04, 1.32))
-	Paint.part(self, Paint.tube(0.26, 0.26, 0.012), HONEY, Vector3.UP * 0.034)
+	var rug := _art("rug_" + _rug_name(), GardenKit.Finish.WOOL)
+	_finish(rug, Color.WHITE, Finish.WOOL)
 
 
 func _lamps() -> void:
@@ -220,16 +218,9 @@ func _lamps() -> void:
 		light.omni_attenuation = 0.78
 		add_child(light)
 		_pendants.append(light)
-		var iron := Color("59453b")
-		Paint.part(self, Paint.tube(0.025, 0.025, 0.51), iron, Vector3(x, 2.98, 0))
-		Paint.part(self, Paint.tube(0.29, 0.075, 0.155, 8), iron, Vector3(x, 2.72, 0))
-		Paint.part(self, Paint.tube(0.14, 0.21, 0.36, 8), CREAM, Vector3(x, 2.47, 0)).material_override = Paint.toon(CREAM, CREAM, 1.25)
-		Paint.part(self, Paint.tube(0.105, 0.18, 0.076, 8), iron, Vector3(x, 2.28, 0))
-		for i in 4:
-			var a := PI * (i + 0.5) / 2
-			var rail := Paint.part(self, Paint.tube(0.019, 0.019, 0.39), iron, Vector3(x, 2.465, 0) + Vector3(sin(a), 0, cos(a)) * 0.185)
-			rail.rotation = Vector3(0, a, 0)
-			rail.rotate_object_local(Vector3.RIGHT, 0.17)
+		var at := Vector3(x, 0, 0)
+		_art("lantern", GardenKit.Finish.JOINERY, at)
+		_art("lantern_glass", GardenKit.Finish.JOINERY, at).material_override = Paint.toon(CREAM, CREAM, 1.25)
 	set_night(SkyRig.darkness(Session.clock.hour))
 
 
@@ -241,31 +232,25 @@ func _joinery() -> void:
 			var at := Vector3(side * 3.51, 2.72, end * 2.77)
 			var brace := Paint.part(self, Paint.rounded(Vector3(0.19, 1.23, 0.18), 0.12), WOOD, at, Vector3(0, 0, side * 43))
 			_finish(brace, WOOD, Finish.TIMBER, Vector3(0.19, 1.23, 0.18))
-			for direction: int in [-1, 1]:
-				_plants.oval(at + Vector3(-side * direction * 0.254, direction * 0.27, -end * 0.094), Vector3.ONE * 0.043, HONEY)
-		var trailing := Color("ffefe3") if side < 0 else Color("ffa39b")
 		if style == "chalet":
 			_board(Vector3(side * 1.22, 1.58, -2.91), Vector3(0.15, 3.14, 0.14), WOOD)
-		else:
-			_plants.trail(Vector3(0, 2.89, -2.7), Vector3(1.14 * side, 2.78, -2.71), trailing, 0.052)
-			_plants.trail(Vector3(1.14 * side, 2.78, -2.71), Vector3(side * 1.04, 2.22 if side < 0 else 1.82, -2.66), trailing, 0.07)
 		# Small pots set on the round window ledges.
-		_plants.pot(self, Vector3(side * 3.82, 1.24, side * 0.38), 0.132, Color("ffe5a8"), style == "hut")
+		_pot(Vector3(side * 3.82, 1.22, side * 0.38), 0.1, "cream")
+	_art("pegs", GardenKit.Finish.JOINERY)
+	if style != "chalet":
+		_art("garland_window", GardenKit.Finish.BOTANICAL)
+	_art("garland_door", GardenKit.Finish.BOTANICAL)
 	if style == "chalet":
 		var box := Vector3(2.68, 1.88, -2.78)
 		_board(box, Vector3(1.71, 0.12, 0.39), WOOD)
 		for i in 3:
-			_plants.pot(self, box + Vector3((i - 1) * 0.52, 0.06, 0), 0.167, Color("ee5141"))
+			_pot(box + Vector3((i - 1) * 0.52, 0.06, 0), 0.167, "red")
 	if position == MapData.ROOM and style != "chalet":
 		for x: float in [1.82, 3.16]:
 			_board(Vector3(x, 1.662, -2.82), Vector3(0.105, 0.25, 0.22), WOOD)
 		_board(Vector3(2.49, 1.82, -2.77), Vector3(1.94, 0.12, 0.45), WOOD)
 		for i in 3:
-			_plants.pot(self, Vector3(1.88 + i * 0.6, 1.88, -2.72), 0.156 if i != 1 else 0.2, [Color("cb8ece"), CREAM, Color("ed895c")][i])
-	for sign_x: int in [-1, 1]:
-		var at := Vector3(sign_x * 1.28, 2.83, 2.68)
-		_plants.trail(at, at + Vector3(-1.28 * sign_x, 0.025, 0), CREAM, 0.085)
-		_plants.trail(at, at + Vector3(0.14 * sign_x, -0.95, 0), Color("f1aa89"), 0.02)
+			_pot(Vector3(1.88 + i * 0.6, 1.88, -2.72), 0.156 if i != 1 else 0.2, ["lilac", "cream", "orange"][i])
 
 
 func _bed(at := MapData.BED) -> void:
