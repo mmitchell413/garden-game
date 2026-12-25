@@ -9,6 +9,10 @@ signal join_canceled
 signal start_over_chosen
 
 const MODEL_SPIN := 0.5
+const LOGO := preload("res://assets/ui/brand/logo.png")
+## The widest the logo is drawn, and the space kept around it.
+const LOGO_WIDTH := 680.0
+const LOGO_MARGIN := 32.0
 ## The height that has room for everything.
 const FULL_HEIGHT := 880.0
 
@@ -27,7 +31,7 @@ var _model := GnomeModel.new()
 var _settings := SettingsCard.new()
 var _panel: Control
 var _shade := ColorRect.new()
-var _title: Label
+var _logo := TextureRect.new()
 var _portrait: Control
 var _profile := BoxContainer.new()
 
@@ -35,12 +39,13 @@ var _profile := BoxContainer.new()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = CozyTheme.create()
-	var title := CozyTheme.heading("Garden Gnomes", 62)
-	title.add_theme_color_override("font_outline_color", CozyTheme.PAPER)
-	title.add_theme_constant_override("outline_size", 7)
-	title.position = Vector2(64.0, 40.0)
-	_title = title
-	add_child(title)
+	_logo.texture = LOGO
+	_logo.accessibility_name = "Garden Gnomes"
+	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_logo)
 
 	var panel := PanelContainer.new()
 	panel.position = Vector2(64.0, 160.0)
@@ -103,14 +108,14 @@ func _ready() -> void:
 	add_child(middle)
 	_settings.closed.connect(func() -> void:
 		_panel.visible = true
-		_title.visible = true
+		_logo.visible = true
 		_shade.visible = false
 		focus_first())
 
 
 func _open_settings() -> void:
 	_panel.visible = false
-	_title.visible = false
+	_logo.visible = false
 	_shade.visible = true
 	_settings.open()
 
@@ -129,8 +134,12 @@ func _fit() -> void:
 	_portrait.custom_minimum_size = Vector2(0, 150) if stacked else Vector2(130, 150)
 	_panel.reset_size()
 	_panel.position.y = clampf(size.y - _panel.size.y - 12.0, 8.0, 160.0)
-	var above := _panel.position.y >= _title.size.y + 12
-	_title.position = Vector2(64, minf(40, _panel.position.y - _title.size.y - 6)) if above else Vector2(_panel.position.x + _panel.size.x + 32, 40)
+	# The logo hangs in the middle of the open garden to the right of the panel.
+	var left := _panel.position.x + _panel.size.x + LOGO_MARGIN
+	var room := size.x - left - LOGO_MARGIN
+	var width := clampf(room, 0.0, LOGO_WIDTH)
+	_logo.size = Vector2(width, width * LOGO.get_height() / LOGO.get_width())
+	_logo.position = Vector2(left + (room - width) / 2.0, LOGO_MARGIN)
 
 
 func show_status(text := "", busy := false) -> void:

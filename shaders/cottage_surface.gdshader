@@ -22,7 +22,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 tone = pigment;
+	// Braided rugs carry their colors on the mesh.
+	vec3 tone = pigment * COLOR.rgb;
 	vec3 norm = normalize(n);
 	float across = abs(norm.x) > 0.6 ? room.z : room.x;
 	vec2 wall = vec2(across, room.y);
@@ -85,14 +86,6 @@ void fragment() {
 	if (room.y < .08 && norm.y > .5) {
 		float shade = texture(contacts, room.xz / vec2(8.,6.) + .5).r;
 		tone *= mix(vec3(1.), vec3(.49,.43,.43), shade);
-		// A staggered line of blanket stitches around the round wool rugs.
-		if (finish == 2 && panel_size == vec3(1.)) {
-			float edge = length(local.xz);
-			float angle = atan(local.z,local.x);
-			float stitch = smoothstep(.15,.56,cos(angle * 104. + edge * 34.));
-			float band = 1. - smoothstep(.006,.011,abs(edge - 1.048));
-			tone = mix(tone,vec3(.86,.63,.31),band * stitch * .66);
-		}
 	}
 	ALBEDO = tone * mix(vec3(1.), vec3(.78,.67,.61),night);
 	ROUGHNESS = 1.;

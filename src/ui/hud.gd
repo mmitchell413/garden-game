@@ -8,14 +8,20 @@ signal card_closed
 
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 9.0
+const NewsCard := preload("res://src/ui/news_card.gd")
 const HINTS := "{right_tool}  right tool     {build}  build     {menu}  menu     {inventory}  inventory     {camera}  camera     {toggle_view}  view     {pause}  settings and keys"
 ## Names of buttons are longer, so fewer fit.
 const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {menu}  menu"
 ## How long the eyes stay closed and open again on a new day.
 const MORNING_SECONDS := 3.6
 const REST_SECONDS := 4.0
-const NOTES_SECONDS := 25.0
 const PURSE_SECONDS := 2.5
+## How far past the fence the words about a tool still show.
+const GARDEN_EDGE := 2.0
+## Notes that come and go: their letters, how wide a long one is, and how far down they start.
+const TOAST_SIZE := 19
+const TOAST_WIDTH := 500.0
+const TOAST_TOP := 32.0
 
 ## How long the question about a gate waits for its answer.
 const SURE_MSEC := 6000
@@ -28,7 +34,7 @@ var _time := Label.new()
 var _friends := Label.new()
 var _hints := Label.new()
 var _morning := Label.new()
-var _notes := Label.new()
+var _news := NewsCard.new()
 var _prompt := Label.new()
 var _toast := Label.new()
 var _toast_is_long := false
@@ -58,8 +64,7 @@ var _trip := PanelContainer.new()
 var _trip_words := Label.new()
 var _purse := Label.new()
 var _purse_change := Label.new()
-var _note_hour := 0.0
-var _morning_report := ""
+var _morning_report: Array[String] = []
 var _coins_shown := -1
 var _kinds_shown := 0
 var _picked_shown := 0
@@ -79,7 +84,6 @@ var _belt: ToolBelt
 var _builder: Builder
 var _hint_tween: Tween
 var _toast_tween: Tween
-var _notes_tween: Tween
 var _fade_material := ShaderMaterial.new()
 var _fade_tween: Tween
 
@@ -92,12 +96,9 @@ func _ready() -> void:
 	CozyTheme.float_text(_friends, 18)
 	CozyTheme.float_text(_hints, 18)
 	CozyTheme.float_text(_morning, 44)
-	_notes.add_theme_stylebox_override("normal", CozyTheme.slip())
-	_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_notes.custom_minimum_size.x = 400.0
 	_prompt.add_theme_stylebox_override("normal", CozyTheme.slip())
 	_prompt.add_theme_font_override("font", CozyTheme.strong_font())
-	CozyTheme.float_text(_toast, 26)
+	CozyTheme.float_text(_toast, TOAST_SIZE)
 	CozyTheme.float_text(_bedtime_words, 34)
 	var corner := VBoxContainer.new()
 	corner.position = Vector2(20, 16)
@@ -130,7 +131,7 @@ func _ready() -> void:
 	_friends.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_friends)
 
-	corner.add_child(_notes)
+	corner.add_child(_news)
 	corner.add_child(_guide)
 	_add_next_step(corner)
 	_add_garden_parts()
@@ -259,7 +260,9 @@ func begin(gnome: Gnome) -> void:
 	_builder.toggled.connect(_match_builder)
 	_hints.modulate.a = 1.0
 	_match_words()
-	_notes.text = ""
+	_news.clear()
+	_morning_report = []
+	menu.set_morning("", [] as Array[String])
 	_toast.modulate.a = 0.0
 	_refresh_sleepers()
 	_hints.text = Controls.fill(PAD_HINTS if Controls.is_pad else HINTS)
@@ -274,16 +277,17 @@ func begin(gnome: Gnome) -> void:
 ## Words float over the garden, or sit on paper for those who find that easier to read.
 func _match_words() -> void:
 	for words: Label in [_hints, _toast, _friends]:
-		if Settings.words_on_paper or words == _hints or (words == _toast and _toast_is_long):
+		if Settings.words_on_paper or words == _hints or words == _toast:
 			words.add_theme_stylebox_override("normal", CozyTheme.slip())
 			words.add_theme_color_override("font_color", CozyTheme.INK)
 			words.add_theme_constant_override("outline_size", 0)
 		else:
 			words.remove_theme_stylebox_override("normal")
-			CozyTheme.float_text(words, 26 if words == _toast else 18)
-	# A few sentences sit on paper below the gnome, clear of what they are about.
+			CozyTheme.float_text(words, 18)
+	# Notes sit on paper at the top, clear of the gnome and what they are about.
+	_toast.add_theme_font_size_override("font_size", TOAST_SIZE)
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _toast_is_long else TextServer.AUTOWRAP_OFF
-	_toast.custom_minimum_size.x = 720.0 if _toast_is_long else 0.0
+	_toast.custom_minimum_size.x = TOAST_WIDTH if _toast_is_long else 0.0
 	_hints.reset_size()
 	_toolbar.offset_bottom = -24.0 if _hints.modulate.a == 0.0 else -58.0
 	_friends.visible = _friends.text != "" and not menu.visible
@@ -297,6 +301,8 @@ func _rename_keys() -> void:
 	_toolbar.refresh()
 	_refresh_trip()
 	_refresh_sleepers()
+	if not _news.lines.is_empty():
+		_tell_news()
 
 
 func _process(delta: float) -> void:
@@ -312,6 +318,7 @@ func _process(delta: float) -> void:
 	_sky_words.text = GardenWords.sky_text(today, Session.clock.hour)
 	_show_purse()
 	_show_medals()
+	_place_toast()
 	_swing = maxf(0.0, _swing - delta)
 	_rested = _rested + delta if Session.seated.has(Session.own_id()) else 0.0
 	var was_pouring := _pour > 0.0
@@ -327,6 +334,18 @@ func _process(delta: float) -> void:
 		_show_toast("Ribbon earned! %s\n{journal}   Journal   ·   Ribbons" % ", ".join(_new_ribbons))
 		_new_ribbons.clear()
 		Sounds.play("cue_discover", -5.0)
+
+
+## Under whatever else holds the top of the screen.
+func _place_toast() -> void:
+	var top := TOAST_TOP
+	if _trip.visible:
+		top = _trip.offset_top + _trip.size.y + 8.0
+	if _medal_card.visible:
+		top = _medal_card.offset_top + _medal_card.size.y + 8.0
+	if not is_equal_approx(_toast.offset_top, top):
+		_toast.offset_top = top
+		_toast.reset_size()
 
 
 ## After any open card, and one at a time.
@@ -424,6 +443,10 @@ func open_menu(section := "", page := "") -> void:
 	if is_card_open() or not is_instance_valid(_belt):
 		return
 	menu.remember(_belt.seed_species(), _belt.saved_packet)
+	# Unread news is what the menu opens on.
+	if section == "" and _news.is_unread():
+		section = "today"
+		page = "overview"
 	if section == "journal" and page == "" and _medal_card.visible:
 		page = "records"
 		menu.remember(Species.find(_medal_card.record.species), false)
@@ -450,19 +473,12 @@ func _celebrate(patch: Dictionary) -> void:
 		for note in ([0.72, 0.6] if patch.wind_song else [1.1, 1.3, 1.5]):
 			song.tween_callback(Sounds.play_at.bind("cue_discover", Place.here.map().on_ground(patch.instrument), -4.0, "Effects", note))
 			song.tween_interval(0.37)
-	if patch.has("project") or (patch.has("outing") and patch.find != "display"):
-		_notes.text = _morning_report
-		if patch.has("project") and not Session.garden.outing.done:
-			_notes.text = Session.outing_clue() + "\n" + _notes.text
-		if Session.garden.project.current != "":
-			_notes.text = Session.garden.project.clue(Session.clock.day) + "\n" + _notes.text
-	if patch.get("find") in ["splash", "kit", "pond", "cottage", "garden", "friends"] and Session.clock.day in [4, 6, 7]:
-		_notes.text = _morning_report
-	if patch.has("local_find"):
-		_notes.text = _morning_report
+	# The corner's news names what to look for, which some finds change.
+	if (patch.has("project") or patch.has("local_find") or (patch.has("outing") and patch.find != "display")
+			or (patch.get("find") in ["splash", "kit", "pond", "cottage", "garden", "friends"] and Session.clock.day in [4, 6, 7])
+			or (patch.get("find") in ["lift", "cut"] and Session.clock.day in [2, 3])):
+		_tell_news()
 	if patch.has("discovery"):
-		if patch.find in ["lift", "cut"] and Session.clock.day in [2, 3]:
-			_notes.text = _morning_report
 		if not patch.has("wind_song"):
 			Sounds.play("songbird" if patch.find == "lift" else "cue_discover", -5.0)
 		_show_toast(patch.discovery, patch.has("local_find") or patch.find in ["look", "job", "ground"])
@@ -582,7 +598,6 @@ func _match_builder() -> void:
 	_prompt.offset_top = _prompt_top()
 	_hold_bar.offset_top = 118 if _hive else 14
 	_hold_bar.offset_bottom = _hold_bar.offset_top + 10
-	_toast.offset_top = -205 if _builder.is_open else (120 if _toast_is_long else -120)
 	_toast.reset_size()
 	_toast.visible = not reading
 	if (reading or _builder.is_open) and _medal_card.visible:
@@ -993,9 +1008,9 @@ func _add_garden_parts() -> void:
 	_trip.z_index = 1
 	add_child(_trip)
 
-	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_toast.offset_top = -120.0
+	_toast.offset_top = TOAST_TOP
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.modulate.a = 0.0
 	add_child(_toast)
@@ -1007,7 +1022,8 @@ func _add_garden_parts() -> void:
 
 
 func _add_next_step(corner: VBoxContainer) -> void:
-	_next_step.custom_minimum_size.x = 380
+	_next_step.custom_minimum_size.x = 340
+	_next_step_words.add_theme_font_size_override("font_size", 17)
 	_next_step.add_theme_stylebox_override("panel", CozyTheme.slip())
 	_next_step_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_next_step.add_child(_next_step_words)
@@ -1024,6 +1040,8 @@ func _refresh_target() -> void:
 		_match_builder()
 	_show_net(_wildlife_path())
 	_toolbar.look_at_node(_belt.node_target)
+	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
+	_toolbar.set_away(_belt.target.is_empty() and MapData.garden_distance(feet) > GARDEN_EDGE)
 	var target := _belt.target
 	var progress := _builder.hold_progress if _builder.is_open else _belt.hold_progress
 	if _pour > 0.0:
@@ -1031,7 +1049,10 @@ func _refresh_target() -> void:
 	_hold_bar.visible = progress > 0.0
 	_hold_bar.value = progress
 	var is_reading := is_card_open()
-	_notes.visible = _notes.text != "" and not is_reading and _notes.modulate.a > 0.0 and Session.clock.hour < _note_hour + 1.0
+	if menu.visible and menu.section == "today" and menu.page == "overview":
+		_news.mark_read()
+	_news.visible = _news.is_unread() and not is_reading and not _builder.is_open
+	_news.pass_time(get_process_delta_time())
 	_card.visible = not target.is_empty() and not is_reading
 	_next_step_words.text = Controls.fill(GardenWords.next_step(Session.garden, Session.today()))
 	var outing := Session.outing_clue()
@@ -1046,7 +1067,7 @@ func _refresh_target() -> void:
 			_next_step_words.text = Session.garden.first_days.clue(Session.clock.day, Session.garden.festival_stops)
 	_guide.follow(Session.garden, Session.clock.day, _belt.global_position)
 	_guide.visible = not _belt.indoors() and not _guide.is_done and Settings.show_guide and not is_reading and not _builder.is_open
-	_next_step.visible = not _belt.indoors() and target.is_empty() and not _notes.visible and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
+	_next_step.visible = not _belt.indoors() and target.is_empty() and not _news.is_unread() and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
 	_prompt.text = "" if is_reading else Controls.fill(_prompt_text())
 	_prompt.visible = _prompt.text != ""
 	_prompt.offset_top = _prompt_top()
@@ -1186,24 +1207,39 @@ func _show_toast(text: String, is_long := false) -> void:
 
 
 func _show_notes(notes: Array[String]) -> void:
-	_note_hour = Session.clock.hour
-	_morning_report = Controls.fill("\n".join(notes))
-	_notes.text = _morning_report
+	_morning_report.assign(notes)
+	var lines := _news_lines()
+	menu.set_morning(_news_title(), lines)
+	_news.show_news(_news_title(), lines)
+
+
+func _news_title() -> String:
+	if Session.clock.day == Place.here.first_day and Place.here.welcome != "":
+		return "Welcome to %s" % Place.here.title
+	return "Today’s news"
+
+
+## Something in the news changed, or what the keys are called.
+func _tell_news() -> void:
+	var lines := _news_lines()
+	menu.set_morning(_news_title(), lines)
+	_news.set_lines(lines)
+
+
+## The report, led by whatever there is to look for today. Key names are filled in when shown.
+func _news_lines() -> Array[String]:
+	var lines: Array[String] = _morning_report.duplicate()
 	if Session.outing_clue() != "" and not Session.is_outing_done():
-		_notes.text = Session.outing_clue() + "\n" + _morning_report
+		lines.push_front(Session.outing_clue())
 	var grounds_news: String = Market.GROUNDS.news(Place.here, Session.garden.market, Session.clock.day, Session.weather)
 	if grounds_news != "":
-		_notes.text = grounds_news + "\n" + _notes.text
+		lines.push_front(grounds_news)
 	if Place.here.id == Place.HOME and Session.garden.project.current != "":
-		_notes.text = Session.garden.project.clue(Session.clock.day) + "\n" + _notes.text
+		lines.push_front(Session.garden.project.clue(Session.clock.day))
 	if Place.here.id == Place.HOME and Session.clock.day in [2, 3, 4, 6, 7] and Session.garden.first_days.enabled:
-		_notes.text = Session.garden.first_days.clue(Session.clock.day) + "\n" + _morning_report
-	if _notes_tween:
-		_notes_tween.kill()
-	_notes.modulate.a = 1.0
-	_notes_tween = create_tween()
-	_notes_tween.tween_interval(NOTES_SECONDS)
-	_notes_tween.tween_property(_notes, "modulate:a", 0.0, 1.5)
+		lines = _morning_report.duplicate()
+		lines.push_front(Session.garden.first_days.clue(Session.clock.day))
+	return lines
 
 
 func _refresh_sleepers() -> void:

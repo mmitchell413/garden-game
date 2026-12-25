@@ -220,6 +220,14 @@ func say(text: String) -> void:
 	_refresh_hint()
 
 
+## The morning's news, which the Today page keeps in full.
+func set_morning(title: String, lines: Array[String]) -> void:
+	_today.morning_title = title
+	_today.morning = lines
+	if visible and section == "today" and page == "overview":
+		_today.refresh()
+
+
 ## News that would otherwise pass unseen behind the menu.
 func tell(text: String) -> void:
 	_news = text

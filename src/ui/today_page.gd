@@ -5,6 +5,9 @@ extends HBoxContainer
 
 const KINDS_SHOWN := 3
 
+## The day's news as the corner card has it, one thing to a line.
+var morning_title := ""
+var morning: Array[String] = []
 var _left: VBoxContainer
 var _right: VBoxContainer
 
@@ -29,6 +32,13 @@ func refresh() -> void:
 		"%s, %d°F by day and %d°F tonight" % [today.name_text(), roundi(today.high), roundi(today.low)],
 		CalendarCard.WEATHER_WORDS[today.kind] + frost)
 
+	# What the corner card shows comes first, so it is found where the card points.
+	if not morning.is_empty():
+		_left.add_child(CozyTheme.heading(morning_title, 26))
+		var report := MenuParts.slip(_left)
+		for note in morning:
+			MenuParts.line(report, null, Controls.fill(note))
+
 	_left.add_child(CozyTheme.heading("In your garden", 26))
 	var needs := MenuParts.slip(_left)
 	var is_quiet := true
@@ -38,7 +48,8 @@ func refresh() -> void:
 	if is_quiet:
 		MenuParts.line(needs, null, "All is well. Nothing needs you just now." if not garden.plants.is_empty() else "Nothing is planted yet.")
 
-	var clues := _clues()
+	var told := morning.map(func(note: String) -> String: return Controls.fill(note))
+	var clues := _clues().filter(func(clue: String) -> bool: return Controls.fill(clue) not in told)
 	if not clues.is_empty():
 		_left.add_child(CozyTheme.heading("Something to find", 26))
 		var finds := MenuParts.slip(_left)
