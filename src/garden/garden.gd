@@ -258,7 +258,13 @@ func is_ready(id: int) -> bool:
 
 ## Whether it was left unpicked for so long that it flowers.
 func has_bolted(id: int) -> bool:
-	return species_of(id).bolts and stage_of(id) == Stage.PAST
+	var species := species_of(id)
+	return species.bolts() and plants[id]["ripe_nights"] >= species.bolts_after and is_ready(id)
+
+
+## Heat ages what is ripe twice as fast.
+func ages_fast(id: int, today: DayWeather) -> bool:
+	return high_for(id, today) > species_of(id).best_high + HEAT_BOLT_MARGIN
 
 
 ## How well each need is met right now, from 0 to 1.
@@ -960,7 +966,10 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 	var species := species_of(first)
 	var picked: Array[int] = [first]
 	for id: int in _by_bed[_bed_of[first]]:
-		# Anyone who keeps a cabbage for its flowers can still pick the ones around it.
+		# Anyone who keeps a cabbage for its flowers can still pick the ones around it, and the
+		# other way round. Two kinds in flower may be there to be crossed.
+		if has_bolted(first) and plants[id]["variety"] != plants[first]["variety"]:
+			continue
 		if id != first and plants[id]["species"] == species.id and is_ready(id) and has_bolted(id) == has_bolted(first) and plants[id]["spot"].distance_to(plants[first]["spot"]) <= reach_of(tool):
 			picked.append(id)
 	var is_past := stage_of(first) == Stage.PAST
@@ -1581,6 +1590,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	var is_planted: Dictionary[Vector2i, bool] = {}
 	for id in plants:
 		var before := stage_of(id)
+		var had_bolted := has_bolted(id)
 		var was_small: bool = plants[id]["growth"] < JUST_PLANTED
 		var species := species_of(id)
 		var plant := plants[id]
@@ -1597,7 +1607,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 		if low_for(id, today) < Species.CHILL_BELOW:
 			plant["chill"] = mini(plant["chill"] + 1, 999)
 		if plant["growth"] >= species.days:
-			plant["ripe_nights"] += 2 if high_for(id, today) > species.best_high + HEAT_BOLT_MARGIN else 1
+			plant["ripe_nights"] += 2 if ages_fast(id, today) else 1
 		elif before != Stage.SPENT:
 			advance(species, plant, score, today.day)
 		for square in squares:
@@ -1626,7 +1636,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 					_count(report["well_set"], species.id)
 		if before == Stage.SEED and after != Stage.SEED:
 			_count(report["sprouted"], species.id)
-		if (after == Stage.FLOWERING and before == Stage.MATURE) or (before == Stage.RIPE and has_bolted(id)):
+		if (after == Stage.FLOWERING and before == Stage.MATURE) or (has_bolted(id) and not had_bolted):
 			_count(report["flowering"], species.id)
 		if after == Stage.RIPE and before != Stage.RIPE:
 			_count(report["ready"], species.id)

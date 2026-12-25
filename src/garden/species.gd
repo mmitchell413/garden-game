@@ -55,9 +55,9 @@ var spacing := 1.0
 var harvest_tool := Garden.Tool.BASKET
 var harvest_verb := "Pick"
 var has_flowers := false
-## Whether it flowers once it is past its best, like a cabbage that nobody cut. In life most of
-## these wait for a winter first.
-var bolts := false
+## Nights after it is ripe until it flowers, like a cabbage that nobody cut, or 0 if it never
+## does. In life most of these wait for a winter first.
+var bolts_after := 0
 ## What helps its flowers set fruit, one of the KINDS in pollination.gd. Empty when nothing would.
 var pollination := ""
 ## Ids of the pieces that can hold it up, best first. Empty for plants that stand alone.
@@ -174,7 +174,7 @@ func _init(species_id: String, entry: Dictionary) -> void:
 	harvest_tool = Garden.Tool.SHEARS if entry["harvest_tool"] == "shears" else Garden.Tool.BASKET
 	harvest_verb = entry["harvest_verb"]
 	has_flowers = entry["flowers"]
-	bolts = entry.get("bolts", false)
+	bolts_after = int(entry.get("bolts_after", 0))
 	pollination = entry.get("pollination", "")
 	supports = entry.get("supports", [])
 	price = int(entry["price"])
@@ -214,6 +214,10 @@ func _init(species_id: String, entry: Dictionary) -> void:
 ## Whether it is a fruit or vegetable that is measured when picked. See crop_size.gd.
 func has_size() -> bool:
 	return biggest > 0.0
+
+
+func bolts() -> bool:
+	return bolts_after > 0
 
 
 func is_bulb() -> bool:

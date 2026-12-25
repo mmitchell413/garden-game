@@ -47,7 +47,20 @@ static func between(one: String, other: String) -> Cross:
 	for cross in all():
 		if cross.parents == [one, other] or cross.parents == [other, one]:
 			return cross
+	for cross in all():
+		for i in 2:
+			if _counts_as(one, cross.parents[i]) and _counts_as(other, cross.parents[1 - i]):
+				return cross
 	return null
+
+
+## A cabbage of any color is still a cabbage to the kale beside it. Where a cross is about
+## colors, only the right ones will do.
+static func _counts_as(packet_id: String, parent: String) -> bool:
+	if packet_id == parent:
+		return true
+	var variety := Variety.in_packet(packet_id)
+	return variety != null and not variety.is_cross and variety.species.bolts() and variety.species.id == parent
 
 
 ## The cross that a variety first comes from, or null for a lucky find.
@@ -61,7 +74,8 @@ static func that_makes(variety: Variety) -> Cross:
 
 ## The crosses that a packet's plants can be a parent of.
 static func of(packet_id: String) -> Array[Cross]:
-	return all().filter(func(cross: Cross) -> bool: return packet_id in cross.parents)
+	return all().filter(func(cross: Cross) -> bool: 
+		return cross.parents.any(func(parent: String) -> bool: return _counts_as(packet_id, parent)))
 
 
 static func parent_title(packet_id: String) -> String:
@@ -87,7 +101,9 @@ func _init(entry: Dictionary) -> void:
 
 
 func other_parent(packet_id: String) -> String:
-	return parents[1] if parents[0] == packet_id else parents[0]
+	if packet_id in parents:
+		return parents[1] if parents[0] == packet_id else parents[0]
+	return parents[1] if _counts_as(packet_id, parents[0]) else parents[0]
 
 
 ## What a mystery seed turns out to be. "roll" runs from 0 to 1.

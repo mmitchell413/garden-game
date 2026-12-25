@@ -1987,9 +1987,9 @@ func _put_pair(one: String, other: String) -> Garden:
 		_put_blooming(garden, i + 1, Species.packet(parent).id, BED + Vector2(i * 2.0, 0))
 		if garden.species_of(i + 1).picture == "flower":
 			garden.plants[i + 1]["growth"] = garden.species_of(i + 1).days - 0.1
-		if garden.species_of(i + 1).bolts:
+		if garden.species_of(i + 1).bolts():
 			garden.plants[i + 1]["growth"] = garden.species_of(i + 1).days
-			garden.plants[i + 1]["ripe_nights"] = garden.species_of(i + 1).keeps_days + 1
+			garden.plants[i + 1]["ripe_nights"] = garden.species_of(i + 1).bolts_after
 		garden.plants[i + 1]["variety"] = parent.trim_prefix(Species.SAVED) if parent.begins_with(Species.SAVED) else ""
 	return garden
 
@@ -2087,8 +2087,8 @@ func _test_left_to_flower() -> void:
 		garden.current_day = MILD_DAY
 		_put_blooming(garden, 1, id, BED)
 		garden.plants[1]["growth"] = species.days
-		garden.plants[1]["ripe_nights"] = species.keeps_days
-		_check(not garden.has_bolted(1) and not Cross.is_in_bloom(garden, 1) and not garden._has_blossoms(MILD_DAY), "%s has no flowers while it is at its best" % id)
+		garden.plants[1]["ripe_nights"] = species.bolts_after - 1
+		_check(not garden.has_bolted(1) and not Cross.is_in_bloom(garden, 1) and not garden._has_blossoms(MILD_DAY), "%s has no flowers when it is just ripe" % id)
 		_check("flowers in about 1 day" in GardenWords.plant_tip(garden, 1, day), "%s says when it will flower" % id)
 		var ripe := PlantShapes.look_of(garden, 1)
 		var report := garden.pass_night(day, day)
@@ -2100,6 +2100,10 @@ func _test_left_to_flower() -> void:
 		_check(PlantShapes.mesh_for(species, look, 1) != PlantShapes.mesh_for(species, ripe, 1), "%s looks different in flower" % id)
 		_check(PlantShapes.height_of(species, look) > PlantShapes.height_of(species, ripe), "and stands taller")
 		_equal(Garden.Pollination.flowers_near(garden, 1, {1: true} as Dictionary[int, bool]), 1, "it counts as a kind of flower")
+		garden.plants[1]["ripe_nights"] = species.bolts_after
+		_check(garden.stage_of(1) == Garden.Stage.RIPE and "at its best" in GardenWords.plant_tip(garden, 1, day), "%s flowers before it loses quality" % id)
+		garden.plants[1]["ripe_nights"] = species.keeps_days + 1
+		_check(garden.has_bolted(1) and "sells for less" in GardenWords.plant_tip(garden, 1, day), "and goes on flowering after that")
 		var usual := garden.yield_of(1)
 		garden.use(species.harvest_tool, BED)
 		_equal(garden.market.count_of(id), usual, "%s still gives its whole harvest" % id)
@@ -2112,6 +2116,17 @@ func _test_left_to_flower() -> void:
 	patch.plants[2]["ripe_nights"] = Species.find("onion").keeps_days + 1
 	patch.use(Garden.Tool.BASKET, BED)
 	_equal(patch.plants.keys(), [2], "a wide basket leaves the one in flower")
+	patch = _put_pair("saved:lime_cloud", "saved:violet_cloud")
+	patch.plants[2]["spot"] = BED + Vector2(0.5, 0)
+	patch.market.levels["shears"] = 2
+	patch.use(Garden.Tool.SHEARS, BED)
+	_equal(patch.plants.keys(), [2], "and two kinds in flower are picked one at a time")
+	for case: Array in [["saved:ruby_lamp", "green_onion", "walking_onion"], ["saved:purple_plume", "saved:garnet_globe", "curly_globe"],
+			["broccoli", "saved:violet_cloud", "lime_cloud"], ["saved:lime_cloud", "saved:violet_cloud", "storm_cloud"]]:
+		var cross := Cross.between(case[0], case[1])
+		_check(cross != null and cross.gives.has(case[2]), "%s and %s give %s" % case)
+		_check(cross.other_parent(case[0]) != cross.other_parent(case[1]) and cross in Cross.of(case[0]), "and each knows its partner")
+	_check(Cross.between("saved:lime_cloud", "broccoli") == null and Cross.between("zucchini", "saved:milk_moon") == null, "but not every relative will do")
 	var radish := _prepared_garden()
 	_put_blooming(radish, 1, "radish", BED)
 	radish.plants[1].merge({"growth": Species.find("radish").days, "ripe_nights": 90}, true)

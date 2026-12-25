@@ -727,7 +727,8 @@ func _cover_height(area: Rect2i) -> float:
 	var garden := Session.garden
 	var top := PieceModel.LOWEST_COVER
 	for plant in garden.plants_in(garden.layout.bed_at(area.position)):
-		top = maxf(top, PlantShapes.full_size(garden.plants[plant]["species"]).x + 1.2)
+		var look := {"size": 1.0, "bolted": garden.has_bolted(plant)}
+		top = maxf(top, PlantShapes.height_of(garden.species_of(plant), look) + 1.2)
 	for square in Layout.squares_in(area):
 		var support := garden.layout.piece_at(PieceKind.Layer.SUPPORT, square)
 		if support:

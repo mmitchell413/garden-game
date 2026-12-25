@@ -267,10 +267,11 @@ seeds as well, which show what they are when they flower. Corn is crossed by the
 shows it on the same ears.
 
 Kale, cabbages, Brussels sprouts, broccoli, cauliflowers, onions and green onions flower when they
-are left unpicked past their best. The label counts down to it. Their flowers feed the bees and
-can be crossed, and the plant can still be picked, at the lower quality of anything past its
-best. A wide basket or shears leave flowering ones alone when you pick the rest. In life most of
-these need a winter first, so the game shortens that. `data/crosses.json` and `src/garden/cross.gd` have the pairs.
+are left unpicked, four or five days after they are ready. The label counts down to it, and to the
+day when the harvest loses quality, which comes later. Their flowers feed the bees and can be
+crossed. A wide basket or shears leave flowering ones alone when you pick the rest. In life most
+of these need a winter first, so the game shortens that. Finds such as Garnet Globe cross like
+any other cabbage here. `data/crosses.json` and `src/garden/cross.gd` have the pairs.
 To add a variety, see `data/varieties.json`,
 `src/garden/variety.gd` and `tools/icons/recolor_varieties.py`.
 

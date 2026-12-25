@@ -93,7 +93,7 @@ SECOND = {
 }
 KERNELS = ("3f4a86", "c23a4a", "f3e6cc", "8a4a9a", "ea8a3a", "f0cf56")
 # Pictures with wavy edges: how far they wander and how long a wave is, in pixels.
-WAVES = {"frilly_buttons": (1.3, 9.0), "curly_globe": (1.7, 12.0)}
+WAVES = {"frilly_buttons": (0.9, 9.0), "curly_globe": (1.7, 12.0)}
 # Red flames up the middle of each petal: foot, tip and width of every one.
 FLAMES = [((62, 88), (60, 22), 17), ((37, 80), (39, 27), 9), ((87, 80), (86, 27), 9)]
 
