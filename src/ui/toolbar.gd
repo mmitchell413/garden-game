@@ -85,13 +85,16 @@ func refresh() -> void:
 	match _belt.tool:
 		Garden.Tool.TROWEL:
 			var species := _belt.seed_species()
-			var left: int = Session.garden.market.seeds.get(_belt.packet_id(), 0)
-			_detail_title.text = Controls.fill("%s, %s left     {next_seed}  next     {inventory}  choose") % [Species.VARIETIES[species.id] if _belt.saved_packet else Species.capitalized(species.starts_name()), left if left else "none"]
+			var variety := Variety.in_packet(_belt.packet)
+			var left: int = Session.garden.market.seeds.get(_belt.packet, 0)
+			_detail_title.text = Controls.fill("%s, %s left     {next_seed}  next     {inventory}  choose") % [variety.title if variety else Species.capitalized(species.starts_name()), left if left else "none"]
 			_detail_note.text = GardenWords.seed_note(species, Session.clock.day)
 			_detail.visible = true
 		Garden.Tool.SHOVEL:
 			var seed := _belt.seed_species()
-			_detail_title.text = Controls.fill("Spacing for %s     {next_seed}  next     {inventory}  choose") % seed.starts_name()
+			var held := Variety.in_packet(_belt.packet)
+			_detail_title.text = Controls.fill("Spacing for %s     {next_seed}  next     {inventory}  choose") % (
+				"%s %s" % [held.title, seed.starts_noun()] if held else seed.starts_name())
 			_detail_note.text = "Keep the circles from crossing. In a real garden, %s apart." % seed.spacing_text()
 			if _belt.dig_choices().size() > 1:
 				_detail_note.text += " Digging %s." % ("one at a time" if _belt.dig_count == 1 else "up to %d at once" % _belt.dig_count)

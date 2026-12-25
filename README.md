@@ -252,12 +252,15 @@ Decorations can stand on slopes, grass or a path. They keep clear of water, beds
 gates, bridges and stalls. Select **Paths** to move the paving underneath,
 or **Decor** to move the object on top.
 
-Look among ordinary radishes, lettuces, peas, tomatoes and marigolds for five special
-varieties. A morning note announces a find. The first harvest from each special plant
-saves two seeds while keeping the whole crop in the basket. Open **J → Saved** to see
-the varieties and equip a packet, or cycle with **R** while holding the trowel or shovel. Saved
-seeds grow the same variety. Friends share the packets and keep their records even
-when the last seed has been planted.
+Fourteen plants have special varieties, fifteen in all, to find among ordinary seedlings.
+About one in sixteen is special, and the first of a kind is sure by the eighth plant. A
+morning note announces a find. The first harvest from each special plant saves two seeds
+while keeping the whole crop in the basket. Open **J → Varieties** to see them, with a
+shadow for each one still to find, and equip a packet, or cycle with **R** while holding the
+trowel or shovel. Saved seeds grow the same variety, and Pip sells more of any you have
+grown at twice the ordinary price. Friends share the packets and keep their records even
+when the last seed has been planted. To add a variety, see `data/varieties.json`,
+`src/garden/variety.gd` and `tools/icons/recolor_varieties.py`.
 
 Choose **Wildlife** in the build menu for a bee hotel, butterfly dish, ladybug logs or
 birdhouse. The lily pond is under **Beds**. Open the journal's Wildlife page for visiting

@@ -54,11 +54,21 @@ var _height := 1.0
 var _spread := 1.0
 
 
-static func look_for(species_id: String) -> Dictionary:
+## The entry of a plant, with the changes that make it one of its varieties.
+static func look_for(species_id: String, variety := "") -> Dictionary:
 	if _looks.is_empty():
 		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LOOKS_PATH))
 		_looks.assign(raw)
-	return _looks.get(species_id, {})
+	var usual: Dictionary = _looks.get(species_id, {})
+	if variety == "" or usual.is_empty():
+		return usual
+	var key := "%s/%s" % [species_id, variety]
+	if not _looks.has(key):
+		var changed := usual.duplicate(true)
+		for part: String in Variety.find(variety).looks:
+			changed[part].merge(Variety.find(variety).looks[part], true)
+		_looks[key] = changed
+	return _looks[key]
 
 
 static func full_size(species_id: String) -> Vector2:
@@ -66,12 +76,12 @@ static func full_size(species_id: String) -> Vector2:
 	return Vector2(data["height"], data["spread"])
 
 
-func draw(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String, size: float, reach: float, fruit: float, is_bare: bool, girth := 1.0) -> void:
+func draw(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String, size: float, reach: float, fruit: float, is_bare: bool, girth := 1.0, variety := "") -> void:
 	_mesh = mesh
 	_girth = girth
 	_rng = rng
 	_species_id = species_id
-	_data = look_for(species_id)
+	_data = look_for(species_id, variety)
 	_leaf = _data.get("leaf", {})
 	if _data["shape"] != "cactus":
 		_mesh.foliage(species_id, size)
@@ -104,11 +114,11 @@ func draw(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String, size:
 
 
 ## Gets ready to draw single blooms of a plant. Returns the color of its stems.
-func hold(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String) -> Color:
+func hold(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String, variety := "") -> Color:
 	_mesh = mesh
 	_rng = rng
 	_species_id = species_id
-	_data = look_for(species_id)
+	_data = look_for(species_id, variety)
 	_leaf = _data.get("leaf", {})
 	_color = Color(_leaf.get("color", "6f9a52"))
 	_stem_color = Color(_data.get("stem", _color.lightened(0.12).to_html(false)))
@@ -116,6 +126,18 @@ func hold(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String) -> Co
 	if _stem_color.r > _stem_color.g:
 		_stem_color = _color.lightened(0.12)
 	return _stem_color
+
+
+## One ripe fruit or root, whatever its plant grows. Call hold first.
+func add_sample() -> void:
+	_produce = PlantMesh.crop_scene(_species_id)
+	_fruit = 1.0
+	if _data.has("root"):
+		var root: Dictionary = _data["root"]
+		_mesh.crop_part(_produce, Vector3.UP * 0.1, root["size"], Color(root["color"]), 0, 0, PlantMesh.RIGID,
+			Basis.from_scale(Vector3(1, root.get("tall", 0.95), 1)), Color(root.get("tip", root["color"])))
+	else:
+		_add_fruit(Vector3.UP * 0.2, 1.0)
 
 
 ## One open bloom on a cut stem, the size of a gnome's fist whatever the plant.
@@ -255,14 +277,14 @@ func _add_stalked(at: Vector3, heading: float, rise: float, stalk: float, length
 
 ## Petals in a ring around an axis. Tilt is how far they close up, from flat (0) to shut.
 func _add_petals(at: Vector3, axis: Vector3, count: int, length: float, width: float, tilt: float, bend: float,
-		color: Color, form := "petal", turn := 0.0, tip := color.lightened(0.1)) -> void:
+		color: Color, form := "petal", turn := 0.0, tip := color.lightened(0.1), flame := Color.TRANSPARENT) -> void:
 	var across: Vector3 = axis.cross(Vector3(0.31, 0.2, 0.93)).normalized()
 	for i in count:
 		var radial := across.rotated(axis, turn + TAU * i / count)
 		var along := (radial * cos(tilt) + axis * sin(tilt)).normalized()
 		var face := (axis * cos(tilt) - radial * sin(tilt)).normalized()
 		var reach := length * (1.0 + 0.045 * sin(2.4 * i + turn))
-		_mesh.petal(at, along, face, reach, width, _outline(form), color, bend, {"tip": tip})
+		_mesh.petal(at, along, face, reach, width, _outline(form), color, bend, {"tip": tip, "flame": flame})
 
 
 ## "open" runs from a tight bud (0) to full bloom (1).
@@ -306,7 +328,8 @@ func _add_bloom(at: Vector3, axis: Vector3, open: float, scale := 1.0) -> void:
 		"cup":
 			for ring in 2:
 				_add_petals(at, axis, 3, size, size * bloom.get("wide", 0.62), lerpf(1.3, bloom.get("tilt", 0.95), spread) + ring * 0.08,
-					lerpf(-0.6, bloom.get("bend", -0.5), spread), color.darkened(ring * 0.06), "petal", ring * PI / 3.0, Color(bloom.get("tip", color.lightened(0.12).to_html(false))))
+					lerpf(-0.6, bloom.get("bend", -0.5), spread), color.darkened(ring * 0.06), "petal", ring * PI / 3.0, Color(bloom.get("tip", color.lightened(0.12).to_html(false))),
+					Color(bloom["flame"]) if bloom.has("flame") else Color.TRANSPARENT)
 			_mesh.ball(at + axis * size * 0.3, size * 0.1, center, Vector3.ONE + axis.abs() * 1.4, 0.1, 0.3, center, 4, 6)
 		"trumpet":
 			_add_petals(at, axis, 6, size, size * 0.42, lerpf(1.3, 0.25, spread), 0.25, color, "pointed")

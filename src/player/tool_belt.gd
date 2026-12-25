@@ -25,8 +25,8 @@ const HOLE_RING := 0.13
 const SHOWN_AROUND := 1.8
 
 var tool := Garden.Tool.SHOVEL
-var seed_index := 0
-var saved_packet := false
+## The seeds in hand, as Market.seeds names them.
+var packet := Species.all()[0].id
 ## Holes to dig at once with a better shovel.
 var dig_count := 1
 ## From GardenView.look_at_soil: "spot" and "plant", or empty.
@@ -98,12 +98,8 @@ func setup(gnome: Gnome, beds: GardenView, coat: Color) -> void:
 	Session.day_started.connect(_on_day_started)
 
 
-func packet_id() -> String:
-	return (Species.SAVED if saved_packet else "") + seed_species().id
-
-
 func seed_species() -> Species:
-	return Species.all()[seed_index]
+	return Species.packet(packet)
 
 
 func choose(new_tool: Garden.Tool) -> void:
@@ -198,9 +194,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Puts a packet in hand with the trowel.
-func take_packet(species: Species, saved := false) -> void:
-	saved_packet = saved
-	seed_index = Species.all().find(species)
+func take_packet(packet_id: String) -> void:
+	packet = packet_id
 	choose(Garden.Tool.TROWEL)
 	picked_tool.emit()
 
@@ -225,16 +220,16 @@ func next_dig_count() -> int:
 ## Skips the packets that are empty, unless they all are.
 func _next_packet() -> void:
 	var packets := Session.garden.market.seeds
-	var kinds := Species.all()
-	var start := seed_index * 2 + int(saved_packet)
-	for step in range(1, kinds.size() * 2 + 1):
-		var next := (start + step) % (kinds.size() * 2)
-		var index := next >> 1
-		var saved := next % 2 == 1
-		var packet := (Species.SAVED if saved else "") + kinds[index].id
-		if packets.get(packet, 0) > 0:
-			seed_index = index
-			saved_packet = saved
+	var all: Array[String] = []
+	for species in Species.all():
+		all.append(species.id)
+		for variety in Variety.of(species):
+			all.append(variety.packet)
+	var start := all.find(packet)
+	for step in range(1, all.size() + 1):
+		var next := all[(start + step) % all.size()]
+		if packets.get(next, 0) > 0:
+			packet = next
 			return
 
 
@@ -397,7 +392,7 @@ func _look() -> void:
 		brushed = Session.garden.brush_round(target.get("plant", 0), Session.clock.hour)
 	brush_target = brushed[0] if brushed else 0
 	brush_count = brushed.size()
-	offer = Session.garden.offer(tool, target["spot"], packet_id(), Session.today(), dig_count) if not target.is_empty() else {}
+	offer = Session.garden.offer(tool, target["spot"], packet, Session.today(), dig_count) if not target.is_empty() else {}
 	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):
 		offer["can"] = false
 		offer["hold"] = false
@@ -439,7 +434,7 @@ func _circles() -> Array[Array]:
 	elif aimed and tool == Garden.Tool.SHOVEL:
 		circles.append([garden.holes[aimed], HOLE_RING * 1.5, GardenView.Ring.TOOL])
 	else:
-		places = garden.dig_spots(spot, packet_id(), dig_count) if tool == Garden.Tool.SHOVEL else garden.planting_spots(spot)
+		places = garden.dig_spots(spot, packet, dig_count) if tool == Garden.Tool.SHOVEL else garden.planting_spots(spot)
 	for place in places:
 		var is_close := garden.is_hole_cramped(place, species)
 		circles.append([place, HOLE_RING, GardenView.Ring.TOOL])
@@ -534,7 +529,7 @@ func _use(spot: String) -> void:
 	if node_target:
 		Session.gather(node_target, tool, Vector2(_gnome.position.x, _gnome.position.z))
 	else:
-		Session.use_tool(tool, target["spot"], packet_id(), dig_count)
+		Session.use_tool(tool, target["spot"], packet, dig_count)
 
 
 func is_brushing() -> bool:

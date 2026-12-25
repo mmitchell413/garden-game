@@ -19,8 +19,8 @@ static func plants() -> Array[Exhibit]:
 		for species in Species.all():
 			if species.tier == tier:
 				all.append(_plant("%s plants" % tier.capitalize(), species.label(), species, {}))
-	for id: String in Species.VARIETIES:
-		all.append(_plant("Saved varieties", Species.VARIETIES[id], Species.find(id), {"variety": true}))
+	for variety in Variety.all():
+		all.append(_plant("Varieties", variety.title, variety.species, {"variety": variety.id}))
 	for id: String in ["tomato", "pea", "marigold"]:
 		all.append(Exhibit.of("Journal cuttings", Species.find(id).label(), "PlantShapes.cutting(%s)" % id, func() -> Node3D:
 			return _leafy(PlantShapes.cutting(Species.find(id)))))
@@ -37,7 +37,7 @@ static func plants() -> Array[Exhibit]:
 
 
 static func _plant(group: String, title: String, species: Species, start: Dictionary) -> Exhibit:
-	var look := {"variety": false, "size": 1.0, "fruit": 1.0 if species.has_flowers else -1.0, "bare": false}
+	var look := {"variety": "", "size": 1.0, "fruit": 1.0 if species.has_flowers else -1.0, "bare": false}
 	look.merge({"droop": 0.0, "lean": 0.0, "yellowing": 0.0, "frosted": 0.0, "bruised": 0.0, "variant": 0, "grows": -1.0})
 	look.merge(start, true)
 	var show := func(body: MeshInstance3D) -> void:
@@ -68,9 +68,11 @@ static func _plant(group: String, title: String, species: Species, start: Dictio
 		made.pick("Leaves", ["In leaf", "Bare"], int(look.bare), func(body: MeshInstance3D, index: int) -> void:
 			look.bare = index == 1
 			show.call(body))
-	if Species.VARIETIES.has(species.id):
-		made.pick("Kind", ["Usual", Species.VARIETIES[species.id]], int(look.variety), func(body: MeshInstance3D, index: int) -> void:
-			look.variety = index == 1
+	var varieties := Variety.of(species)
+	if not varieties.is_empty():
+		var ids := [""] + varieties.map(func(variety: Variety) -> String: return variety.id)
+		made.pick("Kind", ["Usual"] + varieties.map(func(variety: Variety) -> String: return variety.title), ids.find(look.variety), func(body: MeshInstance3D, index: int) -> void:
+			look.variety = ids[index]
 			show.call(body))
 	return made.moves(func(body: MeshInstance3D, delta: float) -> void:
 		if look.grows < 0.0:

@@ -46,6 +46,5 @@ static func grow(garden: Garden, today: DayWeather, tomorrow: DayWeather, was_vi
 		if garden.is_ready(id):
 			continue
 		garden._turn_season(id, tomorrow)
-		if was_small and plant["growth"] >= Garden.JUST_PLANTED and not plant["variety"] and plant["picked"] == 0 \
-				and garden.market.try_variety(species.id, id, Garden.square_of(plant["spot"])):
-			plant["variety"] = true
+		if was_small and plant["growth"] >= Garden.JUST_PLANTED and plant["variety"] == "" and Garden.is_first_crop(plant):
+			plant["variety"] = garden.market.try_variety(species.id, id, Garden.square_of(plant["spot"]), garden.growing_varieties())

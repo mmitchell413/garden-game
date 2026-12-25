@@ -102,8 +102,8 @@ static func player(tree: SceneTree) -> Dictionary:
 		"tool": Garden.TOOL_NAMES[belt.tool],
 		"prompt": str(belt.offer.get("text", "")),
 	}
-	if belt.packet_id() != "":
-		found["packet"] = belt.packet_id()
+	if belt.packet != "":
+		found["packet"] = belt.packet
 	if belt.visiting != "":
 		found["inside"] = belt.visiting
 	if gnome.builder.is_open:

@@ -5,10 +5,6 @@ extends RefCounted
 
 ## Saved packets share the parent crop's growing rules and market price.
 const SAVED := "saved:"
-const VARIETIES := {
-	"radish": "Plum Pearl", "lettuce": "Ruby Frill", "pea": "Violet Lantern",
-	"tomato": "Honey Drop", "marigold": "Lemon Lace",
-}
 const DATA := preload("res://data/plants.json")
 ## Soil moisture at which growth stops, and at which it is as good as it gets.
 const WATER_NEEDS := {"low": Vector2(0.0, 0.2), "medium": Vector2(0.05, 0.35), "high": Vector2(0.1, 0.5), "pond": Vector2(0.5, 0.9)}
@@ -133,8 +129,8 @@ static func measured() -> Array[Species]:
 static func packet(id: String) -> Species:
 	if not id.begins_with(SAVED):
 		return find(id)
-	var parent := id.trim_prefix(SAVED)
-	return find(parent) if VARIETIES.has(parent) else null
+	var variety := Variety.in_packet(id)
+	return variety.species if variety else null
 
 
 static func find(species_id: String) -> Species:

@@ -44,7 +44,14 @@ const PLANT_IDS := [
 	"moth_orchid", "bird_of_paradise", "pineapple", "papaya", "passionfruit", "banana", "fig",
 	"dragon_fruit", "meyer_lemon", "coffee", "vanilla", "olive", "cacao", "titan_arum",
 ]
+const VARIETIES := preload("res://assets/ui/varieties.png")
+## In the order of assets/ui/varieties.png, which tools/icons/recolor_varieties.py paints.
+const VARIETY_IDS := [
+	"red_velvet", "snow_dragon", "midnight_ear", "violet_taper", "milk_moon", "rusty_crown", "candle_flame",
+	"amber_thimble", "cocoa_bell", "white_ribbon",
+]
 static var _plants: Image
+static var _varieties: Image
 static var _cache: Dictionary[String, Texture2D] = {}
 
 
@@ -232,8 +239,12 @@ static func butterfly(color: String, size := 46) -> Texture2D:
 	return _draw(wings.replace("ed8537", color) + '<ellipse cx="16" cy="19" rx="1.5" ry="6" fill="#573438"/>', size)
 
 
-## Small packet illustrations echo the shapes and colors of the saved crops.
+## The first five have small drawings, and the others a painted picture.
 static func variety(id: String, size := 54) -> Texture2D:
+	if id in VARIETY_IDS:
+		if _varieties == null:
+			_varieties = VARIETIES.get_image()
+		return _cell("variety:" + id, _varieties, VARIETY_IDS.find(id), size)
 	match id:
 		"radish":
 			return _draw("""
@@ -287,14 +298,30 @@ static func plant(species: Species, size := 44) -> Texture2D:
 		return CozyTheme.art(CozyTheme.Art.RADISH, size)
 	if species.id == "lettuce":
 		return CozyTheme.art(CozyTheme.Art.LETTUCE, size)
-	var key := "plant:%s:%d" % [species.id, size]
+	if _plants == null:
+		_plants = PLANTS.get_image()
+	var index := PLANT_IDS.find(species.id)
+	assert(index >= 0, "Missing plant icon for " + species.id)
+	return _cell("plant:" + species.id, _plants, index, size)
+
+
+## Only the outline of a variety, for one that has not been found.
+static func shadow(id: String, color: Color, size := 54) -> Texture2D:
+	var key := "shadow:%s:%s:%d" % [id, color.to_html(), size]
 	if not _cache.has(key):
-		if _plants == null:
-			_plants = PLANTS.get_image()
-		var index := PLANT_IDS.find(species.id)
-		assert(index >= 0, "Missing plant icon for " + species.id)
-		var cell := Vector2i(index % 7, index / 7)
-		var image := _plants.get_region(Rect2i(cell * 128, Vector2i(128, 128)))
+		var image := variety(id, size).get_image()
+		for y in image.get_height():
+			for x in image.get_width():
+				image.set_pixel(x, y, Color(color, image.get_pixel(x, y).a))
+		_cache[key] = ImageTexture.create_from_image(image)
+	return _cache[key]
+
+
+## One picture of a sheet with seven in a row.
+static func _cell(name: String, sheet: Image, index: int, size: int) -> Texture2D:
+	var key := "%s:%d" % [name, size]
+	if not _cache.has(key):
+		var image := sheet.get_region(Rect2i(Vector2i(index % 7, index / 7) * 128, Vector2i(128, 128)))
 		if size != 128:
 			image.fix_alpha_edges()
 			image.resize(size, size, Image.INTERPOLATE_LANCZOS)

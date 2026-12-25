@@ -12,7 +12,8 @@
 #   aim X Y             look at a spot in the first bed, X from 0 to 6 and Y from 0 to 3, such as
 #                       2.35 1.6
 #   plant SPECIES X Y SHARE  put a plant in the first bed for a picture, this share of the way to
-#                       its harvest, such as "plant tomato 3 1.5 0.6"
+#                       its harvest, such as "plant tomato 3 1.5 0.6". A variety goes by its
+#                       packet, such as "plant saved:red_velvet 3 1.5 1"
 #   square X Y          look at square X (0 to 17), Y (0 to 11) of the lawn, for building. The
 #                       first bed covers squares 6 to 11 across and 2 to 4 down. After "key
 #                       build", wait a second for the view to rise.

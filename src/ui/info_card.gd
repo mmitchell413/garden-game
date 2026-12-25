@@ -68,13 +68,15 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 	_portrait.visible = true
 	_divider.visible = garden.stage_of(id) != Garden.Stage.SPENT and not garden.is_resting(id, today.day)
 	_tip.visible = true
-	var special: bool = garden.plants[id]["variety"]
-	var packet := (Species.SAVED if special else "") + species.id
+	var variety := Variety.find(garden.plants[id]["variety"])
+	var packet := variety.packet if variety else species.id
 	if _shown != packet:
-		_portrait.texture = ToolIcons.variety(species.id, 64) if special else ToolIcons.plant(species, 64)
+		_portrait.texture = ToolIcons.variety(variety.id, 64) if variety else ToolIcons.plant(species, 64)
 		_shown = packet
-	_title.text = "%s · %s" % [Species.VARIETIES[species.id], species.label()] if special else species.label()
+	_title.text = variety.title if variety else species.label()
 	_subtitle.text = GardenWords.ready_text(garden, id, today)
+	if variety:
+		_subtitle.text = "%s · %s" % [species.label(), _subtitle.text]
 	_mark.text = GardenWords.mark_text(garden, id)
 	var scores := garden.needs(id, today)
 	for need: String in NEEDS:

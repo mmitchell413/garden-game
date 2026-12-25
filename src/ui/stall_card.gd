@@ -472,6 +472,9 @@ func _list_seeds(market: Market) -> void:
 			coming[species.tier] = coming.get(species.tier, 0) + 1
 			if _shelf == Shelf.SOON and coming[species.tier] <= SOON_SHOWN:
 				_add_row(ToolIcons.plant(species, 34), species.label(), "%s. %s" % [species.tier.capitalize(), GardenWords.unlock_text(market, species)], 0.6)
+			# A gift or an old letter can bring a plant that the stall does not stock yet.
+			if _shelf == _shelf_of(species, day):
+				_list_varieties(market, species, day)
 			continue
 		if _shelf != _shelf_of(species, day):
 			continue
@@ -480,8 +483,20 @@ func _list_seeds(market: Market) -> void:
 		var row := _add_row(ToolIcons.plant(species, 34), "%s, %d in your box" % [species.label(), market.seeds.get(species.id, 0)], note)
 		_add_deal(row, "%d %s for %d" % [species.packet_seeds, species.starts_noun(species.packet_seeds), species.packet_price], "seeds", species.id, 1,
 			market.coins >= species.packet_price)
+		_list_varieties(market, species, day)
 	if _rows.get_child_count() == 0:
 		_rows.add_child(CozyTheme.note(EMPTY_SHELVES[_shelf]))
+
+
+## The seed seller keeps some of every variety that was grown here before.
+func _list_varieties(market: Market, species: Species, day: int) -> void:
+	for variety in Variety.of(species):
+		if not variety.is_known(market):
+			continue
+		var note := "A kind of %s. %s%s" % [species.title, GardenWords.seed_note(species, day).get_slice("\n", 1), _shortfall(market, variety.packet_price)]
+		var row := _add_row(ToolIcons.variety(variety.id, 34), "%s, %d in your box" % [variety.title, market.seeds[variety.packet]], note)
+		_add_deal(row, "%d %s for %d" % [species.packet_seeds, species.starts_noun(species.packet_seeds), variety.packet_price], "seeds", variety.packet, 1,
+			market.coins >= variety.packet_price)
 
 
 static func _shelf_of(species: Species, day: int) -> Shelf:

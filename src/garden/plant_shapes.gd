@@ -32,6 +32,7 @@ const SKINS := ["", "tomato", "radish", "lettuce", "cabbage", "carrot", "strawbe
 static var _materials: Dictionary[int, ShaderMaterial] = {}
 static var _cache: Dictionary[String, ArrayMesh] = {}
 
+## Whether to draw the variety of one of the first five plants.
 var _variety := false
 var _girth := 1.0
 var _mesh := PlantMesh.new()
@@ -105,18 +106,19 @@ static func mesh_for(species: Species, look: Dictionary, variant: int) -> ArrayM
 	var size := roundi(look["size"] * SIZE_STEPS)
 	var fruit := roundi(look["fruit"] * FRUIT_STEPS)
 	var key := "%s/%d/%d/%s/%d" % [species.id, size, fruit, look["bare"], variant % VARIANTS]
-	if look.get("variety", false):
-		key += "/saved"
+	var variety: String = look.get("variety", "")
+	if variety != "":
+		key += "/" + variety
 	# Buds and bare stems look the same whatever comes of them.
 	var tier: int = look.get("tier", CropSize.Tier.BRONZE) if look["fruit"] >= 0.0 else CropSize.Tier.BRONZE
 	if tier != CropSize.Tier.BRONZE:
 		key += "/tier%d" % tier
 	if not _cache.has(key):
 		var shapes := PlantShapes.new()
-		shapes._variety = look.get("variety", false)
+		shapes._variety = variety != ""
 		shapes._girth = FRUIT_GIRTH[tier]
 		shapes._rng.seed = hash("%s/%d" % [species.id, variant % VARIANTS])
-		_cache[key] = shapes._build(species, float(size) / SIZE_STEPS, float(fruit) / FRUIT_STEPS, look["bare"])
+		_cache[key] = shapes._build(species, float(size) / SIZE_STEPS, float(fruit) / FRUIT_STEPS, look["bare"], variety)
 	return _cache[key]
 
 
@@ -132,19 +134,32 @@ static func cutting(species: Species) -> ArrayMesh:
 
 
 ## Three cut stems for a vase, scaled so that any flower fits. Its neck is at the origin.
-static func posy(species: Species) -> ArrayMesh:
-	var key := "posy/" + species.id
+static func posy(species: Species, variety := "") -> ArrayMesh:
+	var key := "posy/%s/%s" % [species.id, variety]
 	if not _cache.has(key):
 		var shapes := PlantShapes.new()
 		shapes._rng.seed = 7
-		_cache[key] = shapes._posy(species.id)
+		_cache[key] = shapes._posy(species.id, variety)
 	return _cache[key]
 
 
-func _posy(id: String) -> ArrayMesh:
+## One ripe fruit or root on its own, with its middle about a hand above the origin.
+static func sample(species: Species, variety := "") -> ArrayMesh:
+	var key := "sample/%s/%s" % [species.id, variety]
+	if not _cache.has(key):
+		var shapes := PlantShapes.new()
+		shapes._rng.seed = 7
+		var forms := PlantForms.new()
+		forms.hold(shapes._mesh, shapes._rng, species.id, variety)
+		forms.add_sample()
+		_cache[key] = shapes._mesh.finish(material(species.id))
+	return _cache[key]
+
+
+func _posy(id: String, variety := "") -> ArrayMesh:
 	const STEMS: Array[Vector3] = [Vector3(0.02, 0.4, 0.03), Vector3(-0.13, 0.31, -0.02), Vector3(0.13, 0.28, 0.06)]
 	var forms := PlantForms.new()
-	var green := forms.hold(_mesh, _rng, id) if id != "marigold" else MARIGOLD_LEAF
+	var green := forms.hold(_mesh, _rng, id, variety) if id != "marigold" else MARIGOLD_LEAF
 	_mesh.foliage(id if id == "marigold" else "pea", 1.0)
 	for i in STEMS.size():
 		var top := STEMS[i]
@@ -225,7 +240,7 @@ static func _reach(size: float) -> float:
 	return lerpf(0.13, 1.0, size * size * (1.8 - 0.8 * size))
 
 
-func _build(species: Species, size: float, fruit: float, is_bare: bool) -> ArrayMesh:
+func _build(species: Species, size: float, fruit: float, is_bare: bool, variety := "") -> ArrayMesh:
 	var reach := _reach(size)
 	if species.id in ["lettuce", "pea", "marigold"]:
 		_mesh.foliage(species.id, size)
@@ -241,7 +256,7 @@ func _build(species: Species, size: float, fruit: float, is_bare: bool) -> Array
 		"marigold":
 			_marigold(size, reach, fruit)
 		_:
-			PlantForms.new().draw(_mesh, _rng, species.id, size, reach, fruit, is_bare, _girth)
+			PlantForms.new().draw(_mesh, _rng, species.id, size, reach, fruit, is_bare, _girth, variety)
 	return _mesh.finish(material(species.id))
 
 

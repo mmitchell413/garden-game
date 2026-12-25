@@ -107,7 +107,7 @@ const NEW_SOIL := {"moisture": START_MOISTURE, "nutrients": START_NUTRIENTS, "ra
 
 ## What every plant keeps track of. Saves from older versions get these for anything new.
 const NEW_PLANT := {
-	"species": "", "variety": false, "spot": Vector2.ZERO, "settled": false, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
+	"species": "", "variety": "", "spot": Vector2.ZERO, "settled": false, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
 	"ripe_nights": 0, "waited": 0, "picked": 0, "by": 1, "frosted": 0, "bruised": 0, "bent": 0, "ended": false,
 	"chill": 0, "cropped": 0, "asleep": false, "pruned": false, "pollinated": false, "well_set": false, "sweet": false, "luck": 0.5,
 }
@@ -385,6 +385,20 @@ static func finish_year(species: Species, plant: Dictionary, day: int) -> void:
 	plant["cropped"] = GardenCalendar.year_of(maxi(day - plant["ripe_nights"] - plant["waited"], 1))
 	plant.merge({"picked": 0, "ripe_nights": 0, "waited": 0, "pruned": false, "pollinated": false, "well_set": false, "sweet": false, "chill": 0, "care": 0.0, "nights": 0}, true)
 	plant["growth"] = 0.0 if species.is_bulb() else maxf(species.days - species.rest_days, species.sprout_days)
+
+
+## Whether nothing has been picked from this plant yet, in this year or an earlier one.
+static func is_first_crop(plant: Dictionary) -> bool:
+	return plant["picked"] == 0 and plant["cropped"] == 0
+
+
+## The ids of the varieties in the beds, whether or not their seeds were saved before.
+func growing_varieties() -> Array[String]:
+	var found: Array[String] = []
+	for plant in plants.values():
+		if plant["variety"] != "" and not plant["variety"] in found:
+			found.append(plant["variety"])
+	return found
 
 
 ## The squares its roots reach.
@@ -751,15 +765,16 @@ func _offer_planting(spot: Vector2, seed_id: String) -> Dictionary:
 	var spots := planting_spots(spot)
 	if spots.is_empty():
 		return _refuse("Not enough room here" if is_pond else "Dig a hole first", -1 if is_pond else Tool.SHOVEL)
-	if seed_id.begins_with(Species.SAVED):
-		var name: String = Species.VARIETIES[species.id]
-		if market.seeds.get(seed_id, 0) < 1:
-			return _refuse("No %s seeds left. Grow more %s to find another." % [name, species.title])
-		return _allow("Plant %s%s" % [name, _crowd_warnings(spots, species, market.seeds[seed_id])])
+	var variety := Variety.in_packet(seed_id)
+	if variety and market.seeds.get(seed_id, 0) < 1:
+		return _refuse("No %s left.\n%s" % [variety.title, "%s sells more at the market" % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
+			if variety.is_known(market) else "Grow more %s to find one" % species.plural])
 	if market.seeds.get(seed_id, 0) < 1:
 		return _refuse("No %s left.\n%s sells them at the market" % [species.starts_name(), Neighbor.with_trade(Neighbor.Trade.SEEDS).title])
 	var count := mini(spots.size(), market.seeds[seed_id])
 	var what := species.named() if count == 1 else "%d %s" % [count, species.starts_name()]
+	if variety:
+		what = variety.title if count == 1 else "%d %s %s" % [count, variety.title, species.starts_noun(count)]
 	# A pond has no holes to aim for, so holding the button there keeps its distance too.
 	var words := _crowd_warnings(spots, species, count)
 	if words == "" and Pollination.wants_block(self, spots[0], species, count):
@@ -867,7 +882,7 @@ func _plant(spot: Vector2, seed_id: String, player: int) -> Dictionary:
 			id = _next_id
 			_next_id += 1
 		market.seeds[seed_id] -= 1
-		_put_plant(id, {"species": species.id, "variety": seed_id.begins_with(Species.SAVED),
+		_put_plant(id, {"species": species.id, "variety": seed_id.trim_prefix(Species.SAVED) if seed_id.begins_with(Species.SAVED) else "",
 			"spot": place, "by": player, "luck": randf()}.merged(NEW_PLANT))
 		patch["plants"][id] = plants[id].duplicate()
 	patch["market"] = market.to_dictionary()
@@ -884,7 +899,7 @@ func _dig_in(id: int) -> Dictionary:
 	for square in squares_under(id):
 		soil[square]["nutrients"] = minf(soil[square]["nutrients"] + COMPOST * bulk * _pull(id, square), 1.0)
 		changed[square] = soil[square].duplicate()
-	var packet := (Species.SAVED if plants[id]["variety"] else "") + species.id
+	var packet: String = Species.SAVED + plants[id]["variety"] if plants[id]["variety"] != "" else species.id
 	var spot: Vector2 = plants[id]["spot"]
 	var is_pond := bed_of(id).is_pond
 	_remove_plant(id)
@@ -892,8 +907,10 @@ func _dig_in(id: int) -> Dictionary:
 		market.compost += roundi(species.squares())
 	if was_seed:
 		market.seeds[packet] = market.seeds.get(packet, 0) + 1
+	var variety := Variety.in_packet(packet)
+	var seed_name := "%s %s" % [variety.title, species.starts_noun(1)] if variety else species.starts_name(1)
 	var words := "The %s goes back in your seed box." if was_seed else "The %s goes into the soil, and will feed the next one."
-	var patch := {"soil": changed, "plants": {id: null}, "market": market.to_dictionary(), "say": words % (species.starts_name(1) if was_seed else species.title)}
+	var patch := {"soil": changed, "plants": {id: null}, "market": market.to_dictionary(), "say": words % (seed_name if was_seed else species.title)}
 	if not is_pond:
 		_open_hole(spot, patch)
 	return patch
@@ -915,11 +932,11 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 	var quality := 0.0
 	var patch := {"soil": {}, "plants": {}}
 	var total := 0
-	var saved := 0
+	var saved: Dictionary[String, int] = {}
 	var biggest := 0.0
 	for id in picked:
-		if plants[id]["variety"] and plants[id]["picked"] == 0:
-			saved += 2
+		if plants[id]["variety"] != "" and is_first_crop(plants[id]):
+			saved[plants[id]["variety"]] = saved.get(plants[id]["variety"], 0) + 2
 		total += yield_of(id)
 		quality += quality_of(id) / picked.size()
 		biggest = maxf(biggest, size_of(id))
@@ -930,10 +947,10 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 		patch["say"] = "%s. %s" % [count, species.past]
 	elif quality < 0.55:
 		patch["say"] = "%s, plain but sound." % count
-	if saved:
-		var packet := Species.SAVED + species.id
-		market.seeds[packet] = market.seeds.get(packet, 0) + saved
-		patch["say"] += " Saved %d %s seeds." % [saved, Species.VARIETIES[species.id]]
+	for id in saved:
+		var variety := Variety.find(id)
+		market.seeds[variety.packet] = market.seeds.get(variety.packet, 0) + saved[id]
+		patch["say"] += " Saved %d %s %s." % [saved[id], variety.title, species.starts_noun(saved[id])]
 	if biggest > 0.0:
 		var measured := market.measure(species, biggest)
 		patch["say"] += "\n" + GardenWords.size_text(species, measured, total)
@@ -1545,10 +1562,10 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 		_weather_plant(id, today, snow, report)
 		_turn_season(id, tomorrow)
 		var after := stage_of(id)
-		if was_small and plant["growth"] >= JUST_PLANTED and not plant["variety"] and plant["picked"] == 0 \
-				and after != Stage.SPENT and market.try_variety(species.id, id, square_of(plant["spot"])):
-			plant["variety"] = true
-			_count(report["varieties"], species.id)
+		if was_small and plant["growth"] >= JUST_PLANTED and plant["variety"] == "" and is_first_crop(plant) and after != Stage.SPENT:
+			plant["variety"] = market.try_variety(species.id, id, square_of(plant["spot"]), growing_varieties())
+			if plant["variety"] != "":
+				_count(report["varieties"], plant["variety"])
 		if pollen.has(id) and after in [Stage.FLOWERING, Stage.RIPE]:
 			var had_extra := has_extra_fruit(id)
 			# Crops that are picked again and again make the news only once.
@@ -1928,6 +1945,9 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 		# Plants from before there were sizes get their luck now.
 		if not raw["plants"][id].has("luck"):
 			plant["luck"] = randf()
+		# When every plant had one variety at most, saves only said whether it was that.
+		if plant["variety"] is bool:
+			plant["variety"] = plant["species"] if plant["variety"] else ""
 		if not garden._can_hold(plant):
 			return null
 		garden._put_plant(id, plant)
@@ -1962,7 +1982,7 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 func _can_hold(plant: Dictionary) -> bool:
 	if not _fits(plant, NEW_PLANT) or Species.find(plant["species"]) == null:
 		return false
-	if plant["variety"] and not Species.VARIETIES.has(plant["species"]):
+	if plant["variety"] != "" and (Variety.find(plant["variety"]) == null or Variety.find(plant["variety"]).species.id != plant["species"]):
 		return false
 	return has_spot(plant["spot"])
 

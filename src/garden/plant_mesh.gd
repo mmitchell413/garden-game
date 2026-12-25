@@ -358,6 +358,8 @@ func petal(base: Vector3, along: Vector3, face: Vector3, length: float, width: f
 	var cup: float = options.get("cup", 0.12)
 	var tip: Color = options.get("tip", color.lightened(0.08))
 	var vein: Color = options.get("vein", color)
+	# A streak up the middle that fades before the tip. A clear color draws none.
+	var flame: Color = options.get("flame", Color.TRANSPARENT)
 	var healthy: float = options.get("healthy", PETAL)
 	var steps := widths.size() - 1
 	var first := _vertices.size()
@@ -376,6 +378,8 @@ func petal(base: Vector3, along: Vector3, face: Vector3, length: float, width: f
 			_vertices.append(at + side * edge * half + normal * lift * half - direction * rim * half * 0.12)
 			_normals.append((normal - side * edge * curl * 2.0).normalized())
 			var shade := (vein if edge == 0.0 else color).lerp(tip, share)
+			if flame.a > 0.0 and rim < 0.5:
+				shade = shade.lerp(flame, (1.0 - rim) * (1.0 - smoothstep(0.65, 1.0, share)))
 			_colors.append(Color(shade * (0.69 + 0.28 * share + 0.07 * rim), healthy))
 			_uvs.append(Vector2(flop, sway))
 	_stitch(first, steps, edges.size() - 1, edges.size())

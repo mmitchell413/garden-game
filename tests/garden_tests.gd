@@ -65,6 +65,7 @@ func _ready() -> void:
 	_test_festivals()
 	_test_mail()
 	_test_saved_seeds()
+	_test_several_varieties()
 	_test_favors()
 	_test_older_purse()
 	_test_saving()
@@ -1907,10 +1908,17 @@ func _test_saved_seeds() -> void:
 	_sow(garden, BED, "radish")
 	var id := garden.plant_at(BED)
 	var older := garden.to_dictionary()
-	older["plants"][id].erase("variety")
+	older["plants"][id]["variety"] = false
 	older["market"].erase("variety_wait")
 	var restored := Garden.from_dictionary(older)
-	_check(not restored.plants[id]["variety"] and restored.market.variety_wait.is_empty(), "older plant records load as ordinary")
+	_check(restored.plants[id]["variety"] == "" and restored.market.variety_wait.is_empty(), "older plant records load as ordinary")
+	older["plants"][id]["variety"] = true
+	_equal(Garden.from_dictionary(older).plants[id]["variety"], "radish", "a special plant from an older save keeps its variety")
+	older["plants"][id].erase("variety")
+	_equal(Garden.from_dictionary(older).plants[id]["variety"], "", "the oldest plants are ordinary")
+	for wrong: Variant in ["lettuce", "nonsense"]:
+		older["plants"][id]["variety"] = wrong
+		_check(Garden.from_dictionary(older) == null, "a radish cannot be a variety of something else")
 	garden.plants[id]["growth"] = Garden.JUST_PLANTED - 0.1
 	garden = Garden.from_dictionary(garden.to_dictionary())
 	var report := garden.pass_night(day, day)
@@ -1927,7 +1935,7 @@ func _test_saved_seeds() -> void:
 	garden.use(Garden.Tool.HOE, BED)
 	var ordinary: int = garden.market.seeds["radish"]
 	_sow(garden, BED, packet)
-	_check(garden.plants[garden.plant_at(BED)]["variety"], "saved seed grows true")
+	_equal(garden.plants[garden.plant_at(BED)]["variety"], "radish", "saved seed grows true")
 	garden.use(Garden.Tool.SHOVEL, BED)
 	_equal(garden.market.seeds[packet], 2, "digging returns the seed to its own packet")
 	_equal(garden.market.seeds["radish"], ordinary, "the ordinary packet stays separate")
@@ -1943,9 +1951,9 @@ func _test_saved_seeds() -> void:
 		plant["growth"] = Species.find("radish").days
 	garden.use(Garden.Tool.BASKET, BED)
 	_equal(garden.market.seeds[packet], 4, "wide harvest saves two per special plant")
-	for parent: String in Species.VARIETIES:
-		var species := Species.find(parent)
-		var saved := Species.SAVED + parent
+	for variety in Variety.all():
+		var species := variety.species
+		var saved := variety.packet
 		garden = _prepared_garden()
 		garden.market.seeds[saved] = 1
 		_sow(garden, BED, saved)
@@ -1953,14 +1961,64 @@ func _test_saved_seeds() -> void:
 		garden.plants[id]["growth"] = species.days
 		var look := PlantShapes.look_of(garden, id)
 		var special := PlantShapes.mesh_for(species, look, 1)
-		look["variety"] = false
-		_check(special != PlantShapes.mesh_for(species, look, 1), parent + " has its own cached mesh")
+		look["variety"] = ""
+		_check(special != PlantShapes.mesh_for(species, look, 1), variety.title + " has its own cached mesh")
 		garden.use(species.harvest_tool, BED)
-		_equal(garden.market.seeds[saved], 2, parent + " keeps its variety")
+		_equal(garden.market.seeds[saved], 2, variety.title + " keeps its variety")
 		if species.regrow_days > 0:
 			garden.plants[id]["growth"] = species.days
 			garden.use(species.harvest_tool, BED)
 			_equal(garden.market.seeds[saved], 2, "later pickings do not repeat the seed gift")
+
+
+func _test_several_varieties() -> void:
+	var market := Market.new()
+	var found: Array[String] = []
+	for i in Variety.SURE_BY * 2:
+		var variety := market.try_variety("snapdragon", i, Vector2i(i, 0))
+		if variety != "":
+			_check(not variety in found, "the varieties not seen yet come first")
+			found.append(variety)
+			market.seeds[Species.SAVED + variety] = 0
+		if found.size() == 2:
+			break
+	for i in 200:
+		_check(Market.new().try_variety("snapdragon", i, Vector2i(i, 0), ["red_velvet"] as Array[String]) != "red_velvet", "one still growing does not come up again")
+	found.sort()
+	_equal(found, ["red_velvet", "snow_dragon"] as Array[String], "both snapdragons turn up within sixteen plants")
+	for variety in Variety.all():
+		market = Market.new()
+		var tries := 1
+		while market.try_variety(variety.species.id, 500 + tries, Vector2i.ZERO) == "" and tries < 50:
+			tries += 1
+		_check(tries <= variety.sure_by, variety.title + " is found in time")
+		_check(ToolIcons.variety(variety.id) != ToolIcons.plant(variety.species), variety.title + " has its own picture")
+		_check(not variety.marks.is_empty(), variety.title + " can be told from the ordinary plant")
+	_check(Market.new().try_variety("kale", 1, Vector2i.ZERO) == "", "a plant without varieties is always ordinary")
+	var garden := _prepared_garden()
+	garden.market.seeds["tulip"] = 1
+	_sow(garden, BED, "tulip")
+	var tulip: Dictionary = garden.plants[garden.plant_at(BED)]
+	Garden.finish_year(Species.find("tulip"), tulip, 100)
+	tulip["growth"] = Garden.JUST_PLANTED - 0.1
+	garden.market.variety_wait["tulip"] = Variety.SURE_BY - 1
+	garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY))
+	_equal([tulip["variety"], garden.market.variety_wait["tulip"]], ["", Variety.SURE_BY - 1], "a bulb that has bloomed stays as it is")
+	tulip["variety"] = "candle_flame"
+	tulip["growth"] = Species.find("tulip").days
+	garden.use(Species.find("tulip").harvest_tool, BED)
+	_check(not garden.market.seeds.has("saved:candle_flame"), "only its first crop saves seeds")
+	market = Market.new()
+	market.coins = 1000
+	var before := market.to_dictionary()
+	market.trade("seeds", "saved:honey", 1)
+	market.trade("seeds", "saved:tomato", 1)
+	_equal(market.to_dictionary(), before, "Pip has no seeds of a variety nobody has grown")
+	var honey_drop := Variety.find("tomato")
+	market.seeds[honey_drop.packet] = 0
+	market.trade("seeds", honey_drop.packet, 1)
+	_equal(market.seeds[honey_drop.packet], honey_drop.species.packet_seeds, "Pip sells a variety that was grown before")
+	_equal(market.coins, 1000 - honey_drop.species.packet_price * 2, "for twice the ordinary price")
 
 
 func _test_favors() -> void:
