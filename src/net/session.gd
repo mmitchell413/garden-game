@@ -44,7 +44,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 28
+const PROTOCOL := 29
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -336,7 +336,7 @@ func _stand_in(place: Place, left: Dictionary) -> void:
 ## A garden gets new resource nodes on each of its own days, and keeps them while everyone is away.
 func _scatter_nodes() -> void:
 	if garden.wilds.day != clock.day:
-		garden.wilds.scatter(Place.here.map(), clock.day, weather.garden_seed, Market.GROUNDS.drift(Place.here, weather, clock.day))
+		garden.wilds.scatter(Place.here.map(), clock.day, weather.garden_seed, Market.GROUNDS.drift(Place.here, weather, clock.day), garden.layout.decorated())
 
 
 func _select_outing(hollow: Dictionary) -> void:
@@ -755,25 +755,19 @@ func build(kind_id: String, from: Vector2i, to: Vector2i) -> void:
 		_request_build.rpc_id(HOST_ID, kind_id, from, to)
 
 
-func furnish(slot: int, item: String) -> void:
+## Puts a decoration down anywhere, or a fence from one point to another. See Garden.decorate.
+func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool) -> void:
 	if is_host():
-		_apply_furnishing(own_id(), slot, item)
+		_apply_decor(own_id(), kind_id, from, to, turn, inside)
 	elif mode == Mode.GUEST:
-		_request_furnishing.rpc_id(HOST_ID, slot, item)
+		_request_decor.rpc_id(HOST_ID, kind_id, from, to, turn, inside)
 
 
-func _apply_furnishing(id: int, slot: int, item: String) -> void:
-	if may_build(id) and not sleepers.has(id):
-		_spread_patch(garden.furnish(slot, item))
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func _request_furnishing(slot: int, item: String) -> void:
-	var id := multiplayer.get_remote_sender_id()
-	if mode != Mode.HOST or not _places.has(id) or _is_hurrying(id):
-		return
-	if slot >= 0 and slot < Garden.DISPLAY_COUNT and _places[id].distance_to(MapData.ROOM + MapData.DISPLAYS[slot]) < 3.0:
-		_apply_furnishing(id, slot, item)
+func arrange(piece: int, stand: Vector3, turn: float) -> void:
+	if is_host():
+		_apply_arrange(own_id(), piece, stand, turn)
+	elif mode == Mode.GUEST:
+		_request_arrange.rpc_id(HOST_ID, piece, stand, turn)
 
 
 func move_piece(piece: int, corner: Vector2i, turns: int) -> void:
@@ -974,10 +968,34 @@ func _apply_build(id: int, kind_id: String, from: Vector2i, to: Vector2i) -> voi
 
 
 func _apply_move(id: int, piece: int, corner: Vector2i, turns: int) -> void:
-	if turns < 0 or turns > 3:
+	if turns < 0 or turns > 1:
 		return
 	if garden.layout.pieces.has(piece) and may_change(id, piece) and not sleepers.has(id):
-		_spread_patch(garden.move_piece(piece, corner, turns % 2 == 1, turns >= 2))
+		_spread_patch(garden.move_piece(piece, corner, turns == 1))
+
+
+func _apply_decor(id: int, kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool) -> void:
+	var kind := PieceKind.find(kind_id)
+	if not may_build(id) or sleepers.has(id) or kind == null or not kind.is_free() or not to.is_finite() or not is_finite(turn):
+		return
+	if DecorSpots.plan(kind, from, to, turn, inside, Place.here.map()).any(_is_on_somebody):
+		_say_to(id, "Somebody is standing there.")
+		return
+	_spread_patch(garden.decorate(kind_id, from, to, turn, inside, id))
+
+
+func _apply_arrange(id: int, piece: int, stand: Vector3, turn: float) -> void:
+	if not garden.layout.pieces.has(piece) or not may_change(id, piece) or sleepers.has(id) or not garden.layout.kind_of(piece).is_free():
+		return
+	if _is_on_somebody(garden.moved_decor(piece, stand, turn)):
+		_say_to(id, "Somebody is standing there.")
+		return
+	_spread_patch(garden.arrange(piece, stand, turn))
+
+
+## Friends only. Your own gnome is checked while you aim.
+func _is_on_somebody(piece: Dictionary) -> bool:
+	return _places.keys().any(func(id: int) -> bool: return DecorSpots.is_over(piece, _places[id]))
 
 
 func _apply_take_back(id: int, piece: int) -> void:
@@ -1292,8 +1310,31 @@ func _is_hurrying(id: int) -> bool:
 
 
 func _can_reach_to_build(id: int, square: Vector2i) -> bool:
-	return (mode == Mode.HOST and _places.has(id) and Layout.LAWN.has_point(square) and not _is_hurrying(id)
-		and _places[id].distance_to(MapData.area_middle(Rect2i(square, Vector2i.ONE))) < BUILD_REACH + REACH_ALLOWANCE)
+	return Layout.LAWN.has_point(square) and _can_reach_place(id, MapData.area_middle(Rect2i(square, Vector2i.ONE)))
+
+
+## The cottage is far below the garden, so nobody reaches from one into the other.
+func _can_reach_place(id: int, place: Vector3) -> bool:
+	if mode != Mode.HOST or not _places.has(id) or _is_hurrying(id) or (_places[id].y < -20.0) != (place.y < -20.0):
+		return false
+	return _places[id].distance_to(place) < BUILD_REACH + REACH_ALLOWANCE and (place.y > -20.0 or MapData.resident_at(_places[id].y) == "")
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_decor(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	var origin := MapData.ROOM if inside else Vector3.ZERO
+	if from.is_finite() and _can_reach_place(id, origin + from):
+		_apply_decor(id, kind_id, from, to, turn, inside)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_arrange(piece: int, stand: Vector3, turn: float) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if garden.layout.pieces.has(piece) and stand.is_finite():
+		var origin := MapData.ROOM if garden.layout.pieces[piece].get("inside", false) else Vector3.ZERO
+		if _can_reach_place(id, origin + stand):
+			_apply_arrange(id, piece, stand, turn)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -1313,7 +1354,7 @@ func _request_move(piece: int, corner: Vector2i, turns: int) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _request_take_back(piece: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if garden.layout.pieces.has(piece) and _can_reach_to_build(id, garden.layout.pieces[piece]["at"]):
+	if garden.layout.pieces.has(piece) and _can_reach_place(id, garden.layout.place_of(piece)):
 		_apply_take_back(id, piece)
 
 

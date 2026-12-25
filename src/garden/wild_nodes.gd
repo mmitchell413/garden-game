@@ -26,7 +26,8 @@ var day := 0
 
 
 ## Sets out a new day's nodes. The seed decides where, so one day always looks the same.
-func scatter(map: MapData, today: int, seed_value: int, drift := 0) -> void:
+## They keep clear of "taken", where decorations stand.
+func scatter(map: MapData, today: int, seed_value: int, drift := 0, taken := PackedVector2Array()) -> void:
 	day = today
 	standing.clear()
 	var rng := RandomNumberGenerator.new()
@@ -38,6 +39,7 @@ func scatter(map: MapData, today: int, seed_value: int, drift := 0) -> void:
 	for i in EXTRA:
 		kinds.append(RawMaterial.all()[rng.randi() % RawMaterial.all().size()].id)
 	var landmarks := _landmarks(map)
+	landmarks.append_array(taken)
 	for kind in kinds:
 		var at := _open_spot(map, landmarks, rng)
 		if at == Vector2.INF:

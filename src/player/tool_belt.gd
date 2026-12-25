@@ -9,8 +9,6 @@ signal reached_mailbox
 signal reached_tunnel
 signal room_changed
 
-var _display := -1
-var _selection := 0
 var _at_bed := false
 var _at_exit := false
 var _was_inside := false
@@ -251,6 +249,11 @@ func indoors() -> bool:
 	return _gnome.position.y < -20.0
 
 
+## In the cottage, which everyone in the garden can decorate, and not at a neighbor's.
+func in_own_home() -> bool:
+	return indoors() and MapData.resident_at(_gnome.position.y) == ""
+
+
 func _room_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
 		if _at_exit:
@@ -267,22 +270,6 @@ func _room_input(event: InputEvent) -> void:
 		elif _at_bed:
 			Session.set_in_bed(true)
 		return
-	if visiting != "" or _display < 0 or not Session.may_build(_gnome.peer_id):
-		return
-	if event.is_action_pressed("tool_next") or event.is_action_pressed("tool_previous") or event.is_action_pressed("next_seed"):
-		var step := -1 if event.is_action_pressed("tool_previous") else 1
-		for i in Garden.FURNISHINGS.size():
-			_selection = posmod(_selection + step, Garden.FURNISHINGS.size())
-			if Session.garden.market.has_plan(Garden.FURNISHINGS[_selection]):
-				break
-	elif event.is_action_pressed("build"):
-		var item: String = Garden.FURNISHINGS[_selection]
-		if Session.garden.furnishing_cost(_display, item) > Session.garden.market.coins:
-			Session.told.emit("A few more coins will cover this one.")
-		else:
-			Session.furnish(_display, item)
-	elif event.is_action_pressed("take_back"):
-		Session.furnish(_display, "")
 
 
 const HOUSE_NOTES := {
@@ -306,20 +293,8 @@ func _look_around_room() -> void:
 	ahead = ahead.normalized()
 	_at_exit = at.distance_to(MapData.EXIT) < 1.85 and ahead.z > 0.5
 	_at_bed = visiting == "" and at.distance_to(MapData.BED) < 2.12 and ahead.dot(at.direction_to(MapData.BED)) > 0.5
-	_display = -1
 	if _note_open and (visiting == "" or not _near_desk()):
 		_note_open = false
-	if visiting != "" or _at_bed or _at_exit:
-		return
-	var best := 0.53
-	for i in MapData.DISPLAYS.size():
-		var spot := MapData.DISPLAYS[i]
-		var score := ahead.dot(at.direction_to(spot))
-		if at.distance_to(spot) < 2.25 and score > best:
-			best = score
-			_display = i
-	if not Session.garden.market.has_plan(Garden.FURNISHINGS[_selection]):
-		_selection = 0
 
 
 func room_prompt() -> String:
@@ -332,21 +307,7 @@ func room_prompt() -> String:
 		return "{interact}   Read %s’s note" % owner.title if _near_desk() else ""
 	if _at_bed:
 		return "{interact}   Sleep until morning"
-	if not Session.may_build(_gnome.peer_id):
-		return "The host is furnishing the cottage"
-	if _display < 0:
-		return "Face a round mat to decorate  ·  Sleep by the quilt"
-	var garden := Session.garden
-	var item: String = Garden.FURNISHINGS[_selection]
-	var cost := garden.furnishing_cost(_display, item)
-	var current: String = garden.furnishings.get(_display, "")
-	var price := "%d coins" % cost if cost > 0 else ("%d coins back" % -cost if cost < 0 else "free")
-	var words := "{next_seed}   Choose   ·   " + PieceKind.find(item).title.capitalize()
-	if current != item:
-		words += "   ·   {build}   Place (%s)" % price
-	if current != "":
-		words += "\n{take_back}   Return " + PieceKind.find(current).title
-	return words
+	return "{build}   Decorate the cottage" if Session.may_build(_gnome.peer_id) else ""
 
 
 func _look() -> void:
@@ -363,12 +324,8 @@ func _look() -> void:
 		target = {}
 		node_target = 0
 		offer = {}
-		var previous := _display
 		_look_around_room()
-		if _display != previous:
-			get_tree().call_group("cottage_mats", "highlight", _display)
 		return
-	_display = -1
 	_note_open = false
 	var is_playing := not is_reading and not is_building and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
 	var feet := Vector2(_gnome.position.x, _gnome.position.z)

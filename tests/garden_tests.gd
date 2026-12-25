@@ -28,6 +28,8 @@ func _ready() -> void:
 	_test_patches()
 	_test_building()
 	_test_decor()
+	_test_decor_anywhere()
+	_test_old_decorations()
 	_test_gathering()
 	_test_crafting()
 	_test_moving()
@@ -542,35 +544,108 @@ func _test_decor() -> void:
 	var garden := Garden.new()
 	var guest := Garden.from_dictionary(garden.to_dictionary())
 	var at := Vector2i(7, 7)
-	var decor := PieceKind.Layer.DECOR
-	var ground := PieceKind.Layer.GROUND
+	var spot := MapData.area_middle(Rect2i(at, Vector2i.ONE)) + Vector3(0.37, 0, -0.21)
 	_check(InputMap.has_action("tool_7") and PieceKind.GROUPS[6] == "decor", "seventh group opens decorations")
 	_check(garden.build("glow_post", FIRST, FIRST).is_empty(), "decorations stay out of beds")
-	guest.apply_patch(garden.build("rose_arch", at, at))
+	guest.apply_patch(garden.decorate("rose_arch", spot, spot, 0.4, false))
 	guest.apply_patch(garden.build("stones", at, at))
-	var arch := garden.layout.piece_at(decor, at)
-	var path := garden.layout.piece_at(ground, at)
+	var arch := garden.layout.free_at(spot)
+	var path := garden.layout.piece_at(PieceKind.Layer.GROUND, at)
 	_check(arch != 0 and path != 0 and arch != path, "a path passes beneath the arch")
-	_check(garden.build("bench", at, at).is_empty(), "decorations cannot be stacked")
+	_equal([garden.layout.pieces[arch]["stand"], garden.layout.pieces[arch]["turn"]], [spot, 0.4], "it stands exactly where it was put, at any angle")
+	_check(garden.decorate("bench", spot + Vector3(0.3, 0, 0), spot, 0.0, false).is_empty(), "decorations cannot be stacked")
 	guest.apply_patch(garden.take_back(arch))
-	_equal(guest.layout.piece_at(ground, at), path, "lifting the arch leaves the path")
-	guest.apply_patch(garden.build("flower_sign", at, at, 7))
-	var sign := garden.layout.piece_at(decor, at)
+	_equal(guest.layout.piece_at(PieceKind.Layer.GROUND, at), path, "lifting the arch leaves the path")
+	guest.apply_patch(garden.decorate("flower_sign", spot, spot, 0.0, false, 7))
+	var sign := garden.layout.free_at(spot)
 	_check(sign and garden.layout.belongs_to(sign, 7), "a guest can decorate an existing path")
-	guest.apply_patch(garden.move_piece(sign, at, true, true))
-	_equal(guest.layout.pieces[sign]["facing"], 3, "the guest receives three quarter turns")
+	guest.apply_patch(garden.arrange(sign, spot + Vector3(0.1, 0, 0.1), 1.23))
+	_equal(guest.layout.pieces[sign]["turn"], 1.23, "the guest sees it turned")
 	var saved := Garden.from_dictionary(guest.to_dictionary())
-	_equal(saved.layout.pieces[sign]["facing"], 3, "the sign still points the same way after loading")
-	guest.apply_patch(garden.move_piece(sign, at, true))
-	_equal(guest.layout.pieces[sign]["facing"], 0, "turning again completes the circle")
+	_equal(saved.layout.pieces[sign], garden.layout.pieces[sign], "the sign still points the same way after loading")
 	guest.apply_patch(garden.take_back(path))
 	_check(garden.build("basic_bed", at, at).is_empty(), "a new bed cannot bury a decoration")
 	guest.apply_patch(garden.take_back(sign))
 	_equal(guest.market.coins, Market.START_COINS, "returning all the pieces refunds every coin")
-	guest.apply_patch(garden.build("picket_fence", at, at + Vector2i(3, 1)))
-	_equal(guest.market.coins, Market.START_COINS - 4 * PieceKind.find("picket_fence").cost, "a drag buys a straight fence")
-	_check(guest.layout.piece_at(decor, at + Vector2i(3, 0)) != 0, "the last picket is on the chosen axis")
-	_equal(garden.layout.pieces, guest.layout.pieces, "all decorations agree after building and turning")
+	# A fence can run in any direction, and ends where the drag does.
+	var end := spot + Vector3(3.9, 0, 2.6)
+	guest.apply_patch(garden.decorate("picket_fence", spot, end, 0.0, false))
+	_equal(guest.market.coins, Market.START_COINS - 3 * PieceKind.find("picket_fence").cost, "a drag buys a straight fence")
+	var ends: Array[Vector3] = []
+	for piece: Dictionary in guest.layout.pieces.values():
+		if piece["kind"] == "picket_fence":
+			ends.append_array(Array(DecorSpots.ends_of(piece)))
+	_check(ends.any(func(point: Vector3) -> bool: return point.distance_to(spot) < 0.01) and ends.any(
+		func(point: Vector3) -> bool: return point.distance_to(end) < 0.01), "it reaches from one end of the drag to the other")
+	var join := DecorSpots.joined(garden, end + Vector3(0.2, 0, 0.2), false)
+	_check(join[0].distance_to(end) < 0.01 and join[1].dot((end - spot).normalized()) > 0.99, "a second row joins the first and leads on")
+	_check(not garden.decorate("picket_fence", end, end + Vector3(-1.0, 0, 1.3), 0.0, false).is_empty(), "fences turn corners at any angle")
+	_check(garden.decorate("picket_fence", spot, end, 0.0, false).is_empty(), "but never lie on top of each other")
+
+
+func _test_decor_anywhere() -> void:
+	for place in Place.all():
+		var before := Place.here
+		Place.here = place
+		var map := place.map()
+		var garden := Garden.new()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		var stood := 0
+		var beyond := 0
+		for i in 300:
+			var angle := rng.randf() * TAU
+			var at := map.on_ground(Vector2.from_angle(angle) * sqrt(rng.randf()) * map.reach_towards(angle))
+			garden.market.coins = 1000
+			if not garden.decorate("glow_post", at, at, rng.randf() * TAU, false).is_empty():
+				stood += 1
+				if MapData.garden_distance(Vector2(at.x, at.z)) > 2.0:
+					beyond += 1
+		_check(stood > 120 and beyond > 90, "%s can be decorated all over: %d of 300, %d beyond the lawn" % [place.id, stood, beyond])
+		_equal(Garden.from_dictionary(garden.to_dictionary()).layout.pieces, garden.layout.pieces, "and it is all saved in " + place.id)
+		for clear in DecorSpots.ways_through(map):
+			var way := map.on_ground(Vector2(clear.x, clear.y))
+			_check(garden.decorate("bench", way, way, 0.0, false).is_empty(), "nothing blocks a way through in " + place.id)
+		var pond := map.on_ground(map.pond)
+		_check(garden.decorate("bench", pond, pond, 0.0, false).is_empty(), "nothing floats on the pond of " + place.id)
+		var outside := map.on_ground(Vector2.from_angle(1.0) * (map.outer + 3.0))
+		_check(garden.decorate("bench", outside, outside, 0.0, false).is_empty(), "nothing is out of reach in " + place.id)
+		Place.here = before
+	var garden := Garden.new()
+	var spot := Vector3(4.3, 0, 7.7)
+	for bad: Array in [[Vector3.INF, spot, 0.0], [spot, Vector3(NAN, 0, 0), 0.0], [spot, spot, NAN], [spot + Vector3.UP * 9.0, spot, 0.0]]:
+		_check(garden.decorate("bench", bad[0], bad[1], bad[2], false).is_empty(), "nonsense places are refused: %s" % [bad])
+	_check(garden.decorate("tap", spot, spot, 0.0, false).is_empty(), "taps still follow the grid")
+	garden.wilds.standing[7] = {"kind": "stone", "at": Vector2(4.3, 7.7), "left": 1}
+	_check(garden.decorate("bench", spot, spot, 0.0, false).is_empty(), "nothing buries a stone pile")
+	garden.wilds.standing.clear()
+	garden.decorate("bench", spot, spot, 0.0, false)
+	_check(garden.build("tap", MapData.square_at(spot), MapData.square_at(spot)).is_empty(), "a tap does not go through a bench")
+
+
+## Decorations stood on squares, and on six mats in the cottage.
+func _test_old_decorations() -> void:
+	var raw := Garden.new().to_dictionary()
+	var at := Vector2i(7, 7)
+	raw["pieces"][20] = {"kind": "flower_sign", "at": at, "size": Vector2i.ONE, "by": 1, "paid": 6, "facing": 3}
+	raw["pieces"][21] = {"kind": "bee_hotel", "at": at + Vector2i(0, 2), "size": Vector2i.ONE, "by": 1, "paid": 12}
+	for i in 3:
+		raw["pieces"][22 + i] = {"kind": "picket_fence", "at": at + Vector2i(2 + mini(i, 1), 1 + i / 2), "size": Vector2i.ONE, "by": 1, "paid": 3}
+	raw["next_piece"] = 30
+	raw["furnishings"] = {0: "bench", 3: "glow_post"}
+	var garden := Garden.from_dictionary(raw)
+	_check(garden != null, "older saves open")
+	var sign := garden.layout.pieces[20]
+	_check(sign["stand"].is_equal_approx(MapData.area_middle(Rect2i(at, Vector2i.ONE))), "a sign stays where it was")
+	_check(absf(angle_difference(sign["turn"], -3.0 * PI / 2.0)) < 0.001, "and points the same way")
+	_equal([DecorSpots.sides_of(garden.layout.pieces[22]), DecorSpots.sides_of(garden.layout.pieces[23])],
+		[[Vector2i.RIGHT] as Array[Vector2i], [Vector2i.DOWN, Vector2i.LEFT] as Array[Vector2i]], "fences keep their corners")
+	var inside := garden.layout.pieces.values().filter(func(piece: Dictionary) -> bool: return piece.get("inside", false))
+	_equal(inside.map(func(piece: Dictionary) -> String: return piece["kind"]), ["bench", "glow_post"], "what was on the mats is still in the cottage")
+	var coins := garden.market.coins
+	garden.take_back(garden.layout.pieces.find_key(inside[0]))
+	_equal(garden.market.coins, coins + PieceKind.find("bench").cost, "and gives its full price back")
+	_equal(Garden.from_dictionary(garden.to_dictionary()).layout.pieces, garden.layout.pieces, "and nothing is moved twice")
 
 
 func _test_gathering() -> void:
@@ -630,7 +705,7 @@ func _test_crafting() -> void:
 	_equal(guest.market.crafted, {}, "placing it takes it out of the inventory")
 	_equal(guest.market.coins, Market.START_COINS, "for no coins")
 	_check(garden.build("log_stool", at + Vector2i(2, 0), at + Vector2i(2, 0)).is_empty(), "there was only one")
-	var stool := garden.layout.piece_at(PieceKind.Layer.DECOR, at)
+	var stool := garden.layout.free_at(MapData.area_middle(Rect2i(at, Vector2i.ONE)))
 	garden = Garden.from_dictionary(garden.to_dictionary())
 	guest.apply_patch(garden.take_back(stool))
 	_equal(guest.market.crafted, {"log_stool": 1}, "taking it back puts it in the inventory, even after loading")
@@ -638,11 +713,12 @@ func _test_crafting() -> void:
 	garden.craft("picket_fence")
 	garden.craft("picket_fence")
 	var pickets := PieceKind.find("picket_fence")
-	_equal(garden.build_cost(pickets, at, at + Vector2i(3, 0)), 2 * pickets.cost, "coins pay only for what was not crafted")
-	garden.build("picket_fence", at, at + Vector2i(3, 0))
+	var from := MapData.area_middle(Rect2i(at, Vector2i.ONE))
+	_equal(garden.decor_cost(pickets, 4), 2 * pickets.cost, "coins pay only for what was not crafted")
+	var fence := garden.decorate("picket_fence", from, from + Vector3(6.4, 0, 0), 0.0, false)
 	_equal([garden.market.coins, garden.market.crafted], [Market.START_COINS - 2 * pickets.cost, {"log_stool": 1}], "a fence uses crafted pickets first")
-	for i in 4:
-		garden.take_back(garden.layout.piece_at(PieceKind.Layer.DECOR, at + Vector2i(i, 0)))
+	for id: int in fence["pieces"]:
+		garden.take_back(id)
 	_equal([garden.market.coins, garden.market.crafted["picket_fence"]], [Market.START_COINS, 2], "and each goes back where it came from")
 
 
@@ -1041,7 +1117,7 @@ func _test_honey() -> void:
 	_equal(garden._fill_hives(29), 0, "full hives wait for bottling")
 	_check(garden.take_back(id).is_empty(), "taking back a full hive cannot discard its crop")
 	square += Vector2i.RIGHT * 2
-	garden.move_piece(id, square, false)
+	garden.arrange(id, MapData.area_middle(Rect2i(square, Vector2i.ONE)), 0.0)
 	_equal(garden.layout.pieces[id].honey, "clover", "moving a hive preserves spring honey into summer")
 	_check(garden.bottle_honey(id, Vector2(feet.x, feet.z)).is_empty(), "cannot bottle from the old square")
 	feet = MapData.area_middle(Rect2i(square, Vector2i.ONE))
@@ -1471,7 +1547,7 @@ func _test_festivals() -> void:
 		_equal(garden.festival_stops, 0, "the trail closes after the ninth")
 		garden = Garden.from_dictionary(garden.to_dictionary())
 		_check(not garden.build(prize, at, at).is_empty(), "the decoration stays available")
-		var piece := garden.layout.piece_at(PieceKind.Layer.DECOR, at)
+		var piece := garden.layout.free_at(MapData.area_middle(Rect2i(at, Vector2i.ONE)))
 		_equal(garden.refund_of(piece), 0, "the free prize cannot be sold back for coins")
 		garden.take_back(piece)
 	garden.current_day = 117
@@ -1715,30 +1791,65 @@ func _test_bedtime() -> void:
 	Session.leave()
 
 
+## Opens the plans in the cottage and puts a bench down off the grid, turned and against a wall.
+func _decorate_room(gnome: Gnome, press: InputEventAction) -> void:
+	gnome.stand_at(MapData.ROOM + Vector3(1.1, 0, 0.4))
+	gnome.face(0.3)
+	gnome.pitch = -0.6
+	gnome.walk(Vector2.ZERO, false, 1.0 / 60)
+	gnome.belt._look()
+	await get_tree().physics_frame
+	var builder := gnome.builder
+	press.action = "build"
+	builder._unhandled_input(press)
+	_check(builder.is_open and builder.group == 6, "the plans open indoors, with decorations")
+	_check(builder.options().all(func(kind: PieceKind) -> bool: return kind.goes_inside), "and only what suits a room")
+	_check(not builder.is_offered(0) and builder.is_offered(5), "no beds in the cottage")
+	builder._choices[6] = "bench"
+	var turn := builder._turn
+	press.action = "right_tool"
+	builder._unhandled_input(press)
+	_check(absf(angle_difference(builder._turn, turn + DecorSpots.TURN_STEP)) < 0.001, "the turn key turns it before it is placed")
+	_equal(builder._reason, "", "there is room in front")
+	press.action = "use_tool"
+	builder._unhandled_input(press)
+	var found := Session.garden.layout.pieces.values().filter(func(piece: Dictionary) -> bool: return piece.get("inside", false))
+	_equal(found.size(), 1, "a press puts it down")
+	if found.size() == 1:
+		_check(found[0]["stand"].distance_to(builder._stand) < 0.01 and absf(found[0]["stand"].y) < 0.05, "right where the view points, on the floor")
+	builder._aim()
+	_check(builder.piece != 0 and builder.prompt_text().contains("Move the bench"), "looking at it offers to move it: " + builder.prompt_text())
+	builder.close()
+
+
 ## Points at the bed and walks onto it the way a player does.
 func _test_furnishings() -> void:
 	var garden := Garden.new()
-	var old := garden.to_dictionary()
-	old.erase("furnishings")
-	_check(Garden.from_dictionary(old).furnishings.is_empty(), "old cottages open empty")
-	_check(garden.furnish(-1, "bench").is_empty() and garden.furnish(0, "tap").is_empty(), "only display pieces fit")
-	_check(garden.furnish(0, "moon_lamp").is_empty(), "the mooncap waits for fireflies")
+	var spot := Vector3(1.37, 0, 0.62)
+	_check(garden.decorate("beehive", spot, spot, 0.0, true).is_empty() and garden.decorate("tap", spot, spot, 0.0, true).is_empty(), "only decorations go in the cottage")
+	_check(garden.decorate("moon_lamp", spot, spot, 0.0, true).is_empty(), "the mooncap waits for fireflies")
 	garden.market.coins = 14
-	var patch := garden.furnish(0, "bench")
+	var patch := garden.decorate("bench", spot, spot, 2.1, true)
 	_equal(garden.market.coins, 0, "bench paid for once")
-	_check(garden.furnish(1, "bench").is_empty(), "no overdrafts")
+	_check(garden.decorate("bench", -spot, -spot, 0.0, true).is_empty(), "no overdrafts")
 	var guest := Garden.new()
 	guest.apply_patch(patch)
-	_equal(guest.furnishings, garden.furnishings, "guest sees the bench")
+	var bench := guest.layout.free_at(spot, true)
+	_check(bench and not guest.layout.free_at(spot), "guest sees the bench indoors, and only there")
+	_equal(guest.layout.place_of(bench), MapData.ROOM + spot, "it stands in the room")
 	garden.market.fireflies = Market.ALL_LIGHTS
-	garden.furnish(0, "moon_lamp")
-	_equal(garden.market.coins, 14, "replacing the bench returns its price")
+	_check(garden.decorate("moon_lamp", Vector3(3.8, 0, 0), Vector3.ZERO, 0.0, true).is_empty(), "nothing goes into the wall")
+	_check(garden.decorate("moon_lamp", MapData.BED, MapData.BED, 0.0, true).is_empty(), "or on the bed")
+	_check(garden.decorate("moon_lamp", Vector3(0, 0, 2.2), Vector3.ZERO, 0.0, true).is_empty(), "or in the way in")
+	_check(garden.arrange(bench, Vector3(9, 0, 9), 0.0).is_empty(), "or out of the room")
+	_check(not garden.arrange(bench, Vector3(-1.2, 0, -2.3), 0.0).is_empty(), "furniture can be moved around")
+	_check(not garden.decorate("moon_lamp", spot, spot, 0.0, true).is_empty(), "and leaves room for something else")
+	_equal(Garden.from_dictionary(garden.to_dictionary()).layout.pieces, garden.layout.pieces, "the room survives saving")
+	garden.take_back(bench)
+	_equal(garden.market.coins, 14, "returning the bench returns its price")
 	var saved := garden.to_dictionary()
-	_equal(Garden.from_dictionary(saved).furnishings.get(0), "moon_lamp", "earned decoration survives saving")
-	saved.furnishings[0] = "tap"
-	_check(Garden.from_dictionary(saved) == null, "invalid furnishings rejected")
-	garden.furnish(0, "")
-	_check(garden.furnishings.is_empty(), "returning a piece clears its mat")
+	saved["pieces"][99] = {"kind": "beehive", "stand": spot, "turn": 0.0, "inside": true, "by": 1, "paid": 0}
+	_check(Garden.from_dictionary(saved) == null, "invalid furniture rejected")
 
 
 func _test_using_tools() -> void:
@@ -1761,11 +1872,7 @@ func _test_using_tools() -> void:
 		await get_tree().physics_frame
 		gnome.walk(Vector2.ZERO, false, 1.0 / 60)
 	_check(gnome.is_on_floor(), "room floor supports the player")
-	gnome.stand_at(MapData.ROOM + Vector3(-0.92, 0, -0.6))
-	gnome.belt._look()
-	press.action = "build"
-	gnome.belt._unhandled_input(press)
-	_equal(Session.garden.furnishings.get(2), "flower_sign", "build decorates the mat in front")
+	await _decorate_room(gnome, press)
 	gnome.stand_at(MapData.ROOM + Vector3(-2.95, 0, -0.1))
 	gnome.belt._look()
 	_check(gnome.belt._at_bed, "sleep by the quilt")

@@ -2,7 +2,7 @@ class_name BuildBar
 extends VBoxContainer
 ## What can be built, along the bottom of the screen while the plans are out.
 
-const KEYS := "{groups}  change group      {move_piece}  move      {hold_take_back}  take back      {build}  finish building"
+const KEYS := "{groups}  change group      %s{move_piece}  move      {hold_take_back}  take back      {build}  finish building"
 
 ## More kinds than this would not fit in one row, so the row moves along with the choice.
 const MOST_OPTIONS := 6
@@ -52,9 +52,8 @@ func _ready() -> void:
 	_keys.add_theme_font_size_override("font_size", 18)
 	_keys.add_theme_stylebox_override("normal", CozyTheme.slip())
 	_keys.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_keys.text = Controls.fill(KEYS)
+	_keys.text = Controls.fill(KEYS % "")
 	Controls.changed.connect(func() -> void:
-		_keys.text = Controls.fill(KEYS)
 		if is_instance_valid(_builder):
 			refresh())
 	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -64,11 +63,19 @@ func _ready() -> void:
 func use_builder(builder: Builder) -> void:
 	_builder = builder
 	builder.chose.connect(refresh)
+	builder.toggled.connect(refresh)
 	refresh()
 
 
+## Where the words about the chosen piece begin, on the screen.
+func panel_top() -> float:
+	return (get_child(0) as Control).global_position.y
+
+
 func refresh() -> void:
+	_keys.text = Controls.fill(KEYS % ("{right_tool}  turn      " if _builder.kind().is_free() else ""))
 	for i in _slots.size():
+		_slots[i].visible = _builder.is_offered(i)
 		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _builder.group))
 		_slots[i].custom_minimum_size.y = 114 if i == _builder.group else 96
 	for old in _options.get_children():

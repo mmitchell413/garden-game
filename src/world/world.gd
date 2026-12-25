@@ -406,11 +406,9 @@ func _see_gathering(patch: Dictionary) -> void:
 
 ## A knock of wood wherever something was built or moved.
 func _hear_building(patch: Dictionary) -> void:
-	if patch.has("furnishings") and own_gnome() and own_gnome().belt.indoors():
-		Sounds.play("knock", -4.0)
 	for id: int in patch.get("pieces", {}):
 		if Session.garden.layout.pieces.has(id):
-			Sounds.play_at("knock", MapData.area_middle(Session.garden.layout.area_of(id)))
+			Sounds.play_at("knock", Session.garden.layout.place_of(id))
 			return
 		if own_gnome() and own_gnome().builder.is_open:
 			Sounds.play("pull", -4.0)

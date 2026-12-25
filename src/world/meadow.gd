@@ -36,14 +36,15 @@ func build(map: MapData, ground: ShaderMaterial = null) -> void:
 	_map = map
 	_has_scree = map.land.get("grounds", {}).has("scree")
 	_grass_material.shader = GRASS_SHADER
+	_grass_material.set_shader_parameter("ground_size", float(map.size))
 	if _ground:
 		_grass_material.set_shader_parameter("contacts", _ground.get_shader_parameter("contacts"))
-		_grass_material.set_shader_parameter("ground_size", float(map.size))
 	_grass_material.set_shader_parameter("fade_distance", DRAW_DISTANCE)
 	var clover := GardenKit.mesh(CLOVER)
 	var tuft := _tuft_mesh()
 	var flower := GardenKit.mesh(DAISY)
 	_flower_material.shader = FLOWER_SHADER
+	_flower_material.set_shader_parameter("ground_size", float(map.size))
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -109,6 +110,12 @@ func set_gnomes(positions: PackedVector4Array) -> void:
 func set_built(built: Texture2D) -> void:
 	_grass_material.set_shader_parameter("built", built)
 	_flower_material.set_shader_parameter("built", built)
+
+
+## Where decorations stand, as a picture of the whole land.
+func set_stood(stood: Texture2D) -> void:
+	for material: ShaderMaterial in [_grass_material, _flower_material]:
+		material.set_shader_parameter("stood", stood)
 
 
 ## Whether a patch of a bigger garden lies past its edge or under the sea.

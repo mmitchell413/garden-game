@@ -470,7 +470,7 @@ func _visit_houses(gnome: Gnome, map: MapData) -> void:
 		_check(gnome.belt.room_prompt().contains("note"), "read the note from " + id)
 		gnome.belt._unhandled_input(press)
 		_check(gnome.belt.room_prompt().contains(ToolBelt.HOUSE_NOTES[id]), "the letter belongs to " + id)
-		_check(gnome.belt._display == -1 and not gnome.belt._at_bed, "respect the furniture of " + id)
+		_check(not gnome.belt.in_own_home() and not gnome.belt._at_bed, "respect the furniture of " + id)
 		await _walk_to(gnome, Vector2(MapData.ROOM.x, MapData.ROOM.z + 2.0), 55)
 		gnome.belt._look()
 		gnome.belt._unhandled_input(press)
