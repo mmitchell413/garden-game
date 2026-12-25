@@ -57,7 +57,7 @@
 	"purple_velvet": {"plant": "basil", "name": "Purple Velvet", "marks": "Dark purple leaves from the first pair up.",
 		"looks": {"leaf": {"color": "6b3a63"}, "stem": "8a5078"}},
 	"gold_bar": {"plant": "zucchini", "name": "Gold Bar", "marks": "Sunny yellow fruit under the big leaves.",
-		"looks": {"fruit": {"color": "f4c02e", "unripe": "dcd070", "tip": "f4c02e"}}},
+		"looks": {"fruit": {"color": "f4c02e", "unripe": "dcd070"}}},
 	"purple_quill": {"plant": "bush_bean", "name": "Purple Quill", "marks": "Deep purple pods, easy to see among the leaves.",
 		"looks": {"fruit": {"color": "65357e", "unripe": "8f6a98"}, "bloom": {"color": "cfa0dc"}}},
 	"ivory_egg": {"plant": "eggplant", "name": "Ivory Egg", "marks": "Smooth white fruit under the leaves.",

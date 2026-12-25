@@ -145,7 +145,7 @@ def patterned(name, cell, mask, rgb):
     elif name == "harlequin_squash":
         keep = smooth(-0.2, 0.3, np.sin((x * 0.72 + y * 0.69) / 3.6))
     elif name == "lilac_ribbon":
-        inside = Image.fromarray((mask[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))
+        inside = Image.fromarray((mask[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(6))
         keep = 1 - smooth(0.62, 0.92, np.asarray(inside, float) / 255)
     elif name == "zebra_egg":
         keep = smooth(-0.1, 0.35, np.sin((x * 0.75 + y * 0.66) / 2.5))
@@ -171,8 +171,8 @@ def patterned(name, cell, mask, rgb):
         return rgb * (1 - share) + np.clip(pink, 0, 255) * share
     elif name == "painted_face":
         # Gold where the dark of a petal ends.
-        inside = cell.getchannel("A").filter(ImageFilter.GaussianBlur(3))
-        edge = (1 - smooth(0.72, 0.95, np.asarray(inside, float) / 255))[..., None] * mask
+        inside = cell.getchannel("A").filter(ImageFilter.GaussianBlur(6))
+        edge = (1 - smooth(0.78, 0.97, np.asarray(inside, float) / 255))[..., None] * mask
         light = old.mean(-1, keepdims=True) / 255
         return rgb * (1 - edge) + np.clip(hexed("f6c23a") * (0.55 + light * 0.8), 0, 255) * edge
     elif name == "night_sky":

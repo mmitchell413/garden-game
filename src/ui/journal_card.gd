@@ -5,6 +5,7 @@ extends HBoxContainer
 
 signal chosen(packet: String)
 
+const KINDS: Array[String] = ["All", "Known", "To find", "To breed"]
 const PAGES: Array[String] = ["Seeds", "In season", "Common", "Rare", "Exotic", "Wildlife", "Varieties", "Ribbons", "Fish", "All", "Plant now", "Records"]
 const VISITORS := preload("res://src/world/visitors.gd")
 const WILDLIFE := 5
@@ -38,6 +39,9 @@ var _page := 0
 var _fish := 0
 var _award := "first"
 var _groups := HBoxContainer.new()
+## Which part of the Varieties page to show, one of KINDS.
+var _kinds := HBoxContainer.new()
+var _shown_kind := 0
 var _habitat := "bee_hotel"
 var _visitor_model: Node3D
 var _species: Species
@@ -110,6 +114,11 @@ func _ready() -> void:
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_groups.add_child(tab)
 	catalogue.add_child(_groups)
+	for i in KINDS.size():
+		var tab := CozyTheme.tab(KINDS[i], _show_kind.bind(i))
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_kinds.add_child(tab)
+	catalogue.add_child(_kinds)
 	catalogue.add_child(_scroll)
 	catalogue.add_child(_rack_hint)
 
@@ -160,6 +169,7 @@ func remember(packet: String) -> void:
 	_page = SEEDS
 	if Variety.in_packet(packet):
 		_variety = Variety.in_packet(packet)
+		_shown_kind = 0
 		_page = SAVED
 	_mystery = Cross.in_packet(packet)
 	if _mystery:
@@ -224,6 +234,7 @@ func _refresh_list(move_focus: bool) -> void:
 	_search.visible = _shelf in FILTERS or page == RECORDS
 	_medals.visible = page == RECORDS
 	_groups.visible = page == WILDLIFE
+	_kinds.visible = page == SAVED and _shelf == "plants"
 	_rack_hint.visible = page == AWARDS
 	_model.material_override = null
 	if _visitor_model:
@@ -449,6 +460,14 @@ func _show_varieties(move_focus: bool, query: String) -> void:
 	var growing := Session.garden.growing_varieties()
 	# The seed box holds only packets, and the journal has everything there is to find.
 	var here := Variety.all().filter(func(variety: Variety) -> bool: return _shelf == "plants" or variety.is_known(market))
+	if _kinds.visible:
+		var sorted: Array[Array] = [here, [], [], []]
+		for variety: Variety in here:
+			sorted[1 if variety.is_known(market) or variety.id in growing else 3 if variety.is_cross else 2].append(variety)
+		for i in KINDS.size():
+			_kinds.get_child(i).text = "%s  %d" % [KINDS[i], sorted[i].size()]
+			_kinds.get_child(i).set_pressed_no_signal(i == _shown_kind)
+		here = sorted[_shown_kind]
 	var shown := here.filter(func(variety: Variety) -> bool:
 		return query.is_empty() or variety.species.title.containsn(query) or ((variety.is_known(market) or variety.id in growing) and variety.title.containsn(query)))
 	shown.sort_custom(func(one: Variety, other: Variety) -> bool:
@@ -461,6 +480,8 @@ func _show_varieties(move_focus: bool, query: String) -> void:
 		return
 	_empty.visible = shown.is_empty()
 	_empty.text = "No matches here. Clear the search or try another filter." if here else "No special seeds yet. Journal, Plants, Varieties shows what there is to find."
+	if _kinds.visible and here.is_empty():
+		_empty.text = "None yet. Look closely at your young plants." if _shown_kind == 1 else "None left. You know them all!"
 	_browse.hide()
 	_illustration.visible = shown.is_empty()
 	for detail: Control in [_grid, _name, _kind, _preview, _facts, _record, _plant]:
@@ -477,7 +498,7 @@ func _show_varieties(move_focus: bool, query: String) -> void:
 		var is_known := variety.is_known(market)
 		var plant := Species.capitalized(variety.species.title)
 		var is_seen := is_known or variety.id in growing
-		var words := ("%s\nA cross, not bred yet" if variety.is_cross else "%s\nNot found yet") % plant
+		var words := "%s\n%s" % [plant, _short_hint(Cross.that_makes(variety)) if variety.is_cross else "Not found yet"]
 		if is_seen:
 			words = "%s\n%s  ·  %s" % [variety.title, plant, _seeds_text(variety, market) if is_known else "growing"]
 		var tile := _wide_tile(words, ToolIcons.variety(variety.id, 54) if is_seen else ToolIcons.shadow(variety.id, SHADOW, 54), _pick_variety.bind(variety))
@@ -585,7 +606,7 @@ func _show_variety() -> void:
 		_record.text = GardenWords.planting_fit(species, Session.clock.day)
 		_plant.text = "Equip %s" % _variety.title if left else "At the seed stall, %d coins" % _variety.packet_price
 		if cross:
-			_facts.text += "\n\nFrom %s." % cross.title
+			_facts.text += "\n\nFrom %s." % ("two plants of " + Cross.parent_title(cross.parents[0]) if cross.parents[0] == cross.parents[1] else cross.title)
 	elif is_seen:
 		_facts.text = _variety.marks + "\n\nGrowing in the garden now. Pick it to save its %s." % species.starts_noun(2)
 		_record.text = GardenWords.planting_fit(species, Session.clock.day)
@@ -628,20 +649,38 @@ func _show_variety() -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
-## Names both parents once the group has grown them, and otherwise only as much as it knows.
+func _show_kind(kind: int) -> void:
+	_shown_kind = kind
+	_scroll.scroll_vertical = 0
+	_refresh_list(false)
+
+
+## What to do for a cross. A variety the group does not have yet is not named.
 func _cross_hint(cross: Cross) -> String:
-	var market := Session.garden.market
-	var names: Array[String] = []
-	var unknown := 0
-	for parent in cross.parents:
-		var variety := Variety.in_packet(parent)
-		if variety == null or variety.is_known(market):
-			names.append(Cross.parent_title(parent))
-		else:
-			unknown += 1
-	if unknown == 2:
+	var one := _parent_hint(cross.parents[0])
+	var other := _parent_hint(cross.parents[1])
+	if cross.parents[0] == cross.parents[1]:
+		return "two plants of %s" % one
+	if one == other:
 		return "two special kinds of %s" % cross.species.title
-	return "%s with %s" % [names[0], names[1] if unknown == 0 else "a special %s you have yet to find" % cross.species.title]
+	return "%s with %s" % [one, other]
+
+
+func _parent_hint(packet: String) -> String:
+	var variety := Variety.in_packet(packet)
+	if variety == null or variety.is_known(Session.garden.market):
+		return Cross.parent_title(packet)
+	return ("a %s cross you have yet to breed" if variety.is_cross else "a special %s you have yet to find") % variety.species.title
+
+
+## The same in a few words, to tell the crosses of one plant apart.
+func _short_hint(cross: Cross) -> String:
+	if cross.parents[0] == cross.parents[1]:
+		return "Cross two alike"
+	var special := cross.parents.filter(func(parent: String) -> bool: return Variety.in_packet(parent) != null)
+	if special.size() == 2:
+		return "Cross two special ones"
+	return "Cross with %s" % ("a special one" if special else Cross.parent_title(cross.other_parent(cross.species.id)))
 
 
 func _shadow_paint() -> StandardMaterial3D:

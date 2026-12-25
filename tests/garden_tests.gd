@@ -67,6 +67,7 @@ func _ready() -> void:
 	_test_saved_seeds()
 	_test_several_varieties()
 	_test_crossing()
+	_test_crossing_new_first()
 	_test_crossing_overnight()
 	_test_favors()
 	_test_older_purse()
@@ -2059,6 +2060,16 @@ func _test_crossing() -> void:
 
 func _count_one(counts: Dictionary, key: String) -> void:
 	counts[key] = counts.get(key, 0) + 1
+
+
+## With several matches close by, the one that gives something new comes first.
+func _test_crossing_new_first() -> void:
+	var garden := _put_pair("zucchini", "pumpkin")
+	_put_blooming(garden, 3, "zucchini", BED + Vector2(0, 2.4))
+	garden.plants[3]["variety"] = "gold_bar"
+	_equal(Cross.partners(garden, 1), [2, 3] as Array[int], "the closest match comes first")
+	garden.market.seeds["saved:harlequin_squash"] = 0
+	_equal(Cross.partners(garden, 1), [3, 2] as Array[int], "unless its cross is known")
 
 
 func _test_crossing_overnight() -> void:
