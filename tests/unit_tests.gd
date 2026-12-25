@@ -89,6 +89,7 @@ func _test_land() -> void:
 	_check(map.path_distance(Vector2(-10.0, -15.0)) < 0.01, "the path passes the cottage")
 	_check(map.path_distance(Vector2.ZERO) > 5.0, "no path crosses the garden")
 	_equal(MapData.new(Place.here.land).heights, map.heights, "every build makes the same land")
+	_check(Place.here == Place.find(Place.HOME), "joining or loading at home finds the land that is already built")
 
 
 func _test_sky() -> void:

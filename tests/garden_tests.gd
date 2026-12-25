@@ -1785,6 +1785,23 @@ func _test_using_tools() -> void:
 		_equal(slot.distance_to(seen.get("spot", Vector2.INF)) < 0.15, true, "looking at a spot finds it: %s" % seen.get("spot"))
 	_check(bed.look_at_soil(eyes, Vector3.FORWARD).is_empty(), "looking away finds nothing")
 
+	# Clay is dug with the shovel, but there is no soil in view then.
+	var hud := Hud.new()
+	hud.visible = false
+	hud._belt = gnome.belt
+	hud._builder = gnome.builder
+	Session.garden.wilds.standing[9001] = {"kind": "clay", "at": Vector2.ZERO, "left": 2}
+	gnome.belt._look()
+	gnome.belt.target = {}
+	gnome.belt.node_target = 9001
+	for tool in Garden.TOOL_NAMES.size():
+		gnome.belt.tool = tool as Garden.Tool
+		gnome.belt.offer = Session.garden.offer_node(9001, gnome.belt.tool)
+		_check(str(hud._prompt_text()).contains("lay patch"), "a clay patch has a prompt with the %s: %s" % [Garden.TOOL_NAMES[tool], hud._prompt_text()])
+		_check(not gnome.belt.picks_dig_count(), "and no choice of holes")
+	hud.free()
+	Session.garden.wilds.standing.erase(9001)
+
 	gnome.position = Vector3(0.0, 0.05, -8.4)
 	gnome.face(PI)
 	for step in 90:
