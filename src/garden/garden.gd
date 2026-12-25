@@ -1133,13 +1133,13 @@ func with_room(planned: Array[Dictionary]) -> Array[Dictionary]:
 	return planned.filter(func(piece: Dictionary) -> bool: return DecorSpots.why_not(self, piece, map, market) == "")
 
 
-## Why none of what is planned can be put down, or "" when at least some of it can.
-func why_not_decorate(planned: Array[Dictionary]) -> String:
+## Why none of what is planned can be put down, or "" when at least some of it can. "fitting" is
+## the part of it with room.
+func why_not_decorate(planned: Array[Dictionary], fitting := with_room(planned)) -> String:
 	var kind := PieceKind.find(planned[0]["kind"])
 	var no_plan := why_no_plan(kind)
 	if no_plan != "":
 		return no_plan
-	var fitting := with_room(planned)
 	if fitting.is_empty():
 		return DecorSpots.why_not(self, planned[0], Place.here.map(), market)
 	if kind.is_craft_only() and not market.crafted.has(kind.id):
@@ -1160,10 +1160,11 @@ func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: 
 	if kind == null or not kind.is_free() or not from.is_finite() or not to.is_finite() or not is_finite(turn):
 		return {}
 	var planned := DecorSpots.plan(kind, from, to, turn, inside, Place.here.map())
-	if why_not_decorate(planned) != "":
+	var fitting := with_room(planned)
+	if why_not_decorate(planned, fitting) != "":
 		return {}
 	var patch := {"pieces": {}}
-	for piece in with_room(planned):
+	for piece in fitting:
 		piece["by"] = player
 		if market.crafted.has(kind.id):
 			market.store(kind.id, -1)

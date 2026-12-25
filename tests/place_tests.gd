@@ -51,7 +51,7 @@ func _equal(actual: Variant, expected: Variant, what: String) -> void:
 ## Every garden has room for a full set of resource nodes, day after day.
 func _test_nodes(place: Place) -> void:
 	var map := place.map()
-	var landmarks := WildNodes._landmarks(map)
+	var landmarks := WildNodes.landmarks_of(map)
 	var full := RawMaterial.all().size() * WildNodes.OF_EACH + WildNodes.EXTRA
 	var wilds := WildNodes.new()
 	for night in 40:
@@ -481,6 +481,8 @@ func _visit_houses(gnome: Gnome, map: MapData) -> void:
 func _test_walking(place: Place) -> void:
 	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
 	Place.here = place
+	# The garden began at home, and logs and stones set out for that map could block a lane here.
+	Session.garden.wilds.scatter(place.map(), 1, 1)
 	var world := World.new()
 	add_child(world)
 	world.enter()

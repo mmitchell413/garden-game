@@ -145,6 +145,8 @@ func _test_walking() -> void:
 	var world := World.new()
 	add_child(world)
 	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	# A log somewhere in the grass would stop the walk to the hedge on some days.
+	Session.garden.wilds.standing.clear()
 	world.enter()
 	var gnome := world.own_gnome()
 	gnome.set_physics_process(false)

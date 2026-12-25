@@ -23,15 +23,20 @@ const JOIN_REACH := 0.5
 const LEEWAY := 0.05
 ## Pieces this far apart in height are not in each other's way.
 const STOREY := 0.9
+## No two pieces this far apart can touch.
+const FAR_APART := 4.0
 ## How far above or below the ground a floor to stand on can be, such as a bridge.
 const HIGHEST := 3.2
 const LOWEST := -0.5
-## Something this far above the ground stands on boards or a rock, so water below is no matter.
+## Something this far above the ground stands on boards or a rock.
 const RAISED := 0.2
 ## Above the reach of the tide.
 const STRAND := 0.35
 const FROM_EDGE := 0.4
 const FROM_NODE := 0.75
+## Room for a gnome to pass through a gate, and to see and use what turns up around the garden.
+const GATE_ROOM := 1.5
+const LANDMARK_ROOM := 0.35
 ## Half of the floor inside the cottage, and the parts of it that have to stay clear: the way
 ## in, and the bed. Middle and size.
 const ROOM_HALF := Vector2(3.88, 2.88)
@@ -140,6 +145,13 @@ static func plan(kind: PieceKind, from: Vector3, to: Vector3, turn: float, insid
 	return panels
 
 
+## Slides a piece away from the walls of the cottage until it fits.
+static func slid_in(piece: Dictionary) -> Vector3:
+	var foot := foot_of(piece)
+	var room := ROOM_HALF - Vector2(foot._reach_along(Vector2.RIGHT), foot._reach_along(Vector2.DOWN))
+	return Vector3(clampf(piece["stand"].x, -room.x, room.x), piece["stand"].y, clampf(piece["stand"].z, -room.y, room.y))
+
+
 ## The two ends of a panel, or the ends of an older fence piece.
 static func ends_of(piece: Dictionary) -> PackedVector3Array:
 	var basis := Basis(Vector3.UP, piece["turn"])
@@ -160,19 +172,28 @@ static func sides_of(piece: Dictionary) -> Array[Vector2i]:
 	return sides
 
 
-## The end of a fence close to a point, and which way it leads on from there. The point itself
-## and no direction when there is none.
+## The end of a fence close to a point, and which way it leads on from there, or no direction
+## when more panels meet there already. The point itself when there is no fence.
 static func joined(garden: Garden, stand: Vector3, inside: bool) -> PackedVector3Array:
 	var best := PackedVector3Array([stand, Vector3.ZERO])
 	var nearest := JOIN_REACH
+	var map := Place.here.map()
 	for id in garden.layout.pieces:
 		var piece := garden.layout.pieces[id]
 		if piece["kind"] != "picket_fence" or piece["inside"] != inside:
 			continue
+		if piece["stand"].distance_to(stand) > LONGEST_PANEL + JOIN_REACH:
+			continue
+		var is_on_ground: bool = not inside and absf(piece["stand"].y - map.height_at(piece["stand"].x, piece["stand"].z)) < RAISED
 		for end in ends_of(piece):
-			if end.distance_to(stand) < nearest:
+			var onward: Vector3 = piece["stand"].direction_to(end)
+			if is_on_ground:
+				end.y = map.height_at(end.x, end.z)
+			if end.distance_to(best[0]) < LEEWAY and nearest < JOIN_REACH:
+				best[1] = Vector3.ZERO
+			elif end.distance_to(stand) < nearest:
 				nearest = end.distance_to(stand)
-				best = PackedVector3Array([end, piece["stand"].direction_to(end)])
+				best = PackedVector3Array([end, onward])
 	return best
 
 
@@ -186,6 +207,8 @@ static func why_not(garden: Garden, piece: Dictionary, map: MapData, market: Mar
 	for id in garden.layout.pieces:
 		var other := garden.layout.pieces[id]
 		if id == moving or not is_free(other) or other["inside"] != piece["inside"] or absf(other["stand"].y - piece["stand"].y) > STOREY:
+			continue
+		if absf(other["stand"].x - foot.middle.x) > FAR_APART or absf(other["stand"].z - foot.middle.y) > FAR_APART:
 			continue
 		if not foot.grown(-LEEWAY).overlaps(foot_of(other).grown(-LEEWAY)):
 			continue
@@ -222,13 +245,15 @@ static func _why_not_on_land(garden: Garden, piece: Dictionary, foot: Foot, map:
 	var above := stand.y - map.height_at(at.x, at.y)
 	if above < LOWEST or above > HIGHEST:
 		return "Out of reach"
-	if above < RAISED:
-		for point: Vector2 in Array(foot.grown(-LEEWAY).corners()) + [at]:
-			if map.pond_distance(point) < 0.0 or map.stream_distance(point) < 0.0 or map.height_at(point.x, point.y) < map.sea + STRAND:
-				return "Too wet here"
+	for point: Vector2 in Array(foot.grown(-LEEWAY).corners()) + [at]:
+		# Bridges and boardwalks are narrow, and some places have no other way across.
+		if map.is_on_boards(point):
+			return "Keep the crossing free"
+		if map.pond_distance(point) < 0.0 or map.stream_distance(point) < 0.0 or map.height_at(point.x, point.y) < map.sea + STRAND:
+			return "Too wet here" if above < RAISED else "Keep the crossing free"
 	for clear in ways_through(map):
 		if foot.distance_to(Vector2(clear.x, clear.y)) < clear.z:
-			return "Leave room here to come and go"
+			return "Leave this spot free"
 	for id in garden.layout.pieces:
 		var other := garden.layout.pieces[id]
 		if is_free(other):
@@ -253,6 +278,12 @@ static func fixture_foot(area: Rect2i) -> Foot:
 ## Places where gnomes appear, or stand to use something. X and Y are the point, Z how much
 ## room it needs.
 static func ways_through(map: MapData) -> PackedVector3Array:
+	if map.kept_clear.is_empty():
+		map.kept_clear = _find_ways_through(map)
+	return map.kept_clear
+
+
+static func _find_ways_through(map: MapData) -> PackedVector3Array:
 	var clear := PackedVector3Array()
 	var step := map.cottage.direction_to(map.door)
 	var out := (map.tunnel_stand - map.tunnel).normalized()
@@ -264,6 +295,17 @@ static func ways_through(map: MapData) -> PackedVector3Array:
 		clear.append(Vector3(map.porch(id).x, map.porch(id).y, 0.7))
 	for id in map.stalls:
 		clear.append(Vector3(map.stalls[id].x, map.stalls[id].y, 0.7))
+	for ground: Dictionary in map.land["grounds"].values():
+		if not ground.has("gate"):
+			continue
+		var gate := Vector2.from_angle(deg_to_rad(ground["gate"])) * MapData.EDGE_RADIUS
+		clear.append(Vector3(gate.x, gate.y, GATE_ROOM))
+	for side: Array in map.land["sides"]:
+		if side[3]:
+			var gate := Vector2.from_angle(deg_to_rad(side[0])) * Market.GROUNDS.SIDE_GATE
+			clear.append(Vector3(gate.x, gate.y, GATE_ROOM))
+	for spot in WildNodes.landmarks_of(map):
+		clear.append(Vector3(spot.x, spot.y, LANDMARK_ROOM))
 	return clear
 
 

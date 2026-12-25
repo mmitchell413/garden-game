@@ -142,6 +142,8 @@ var heights := PackedFloat32Array()
 ## Distance fields for the shaders: R path, G garden lawn, B pond. A is the height.
 var field: Image
 
+## Spots that decorations keep clear, found the first time they are needed.
+var kept_clear := PackedVector3Array()
 var _noise := FastNoiseLite.new()
 ## For each tile of the land, the ends of every stretch of path that can be the nearest one to a
 ## point in it, and the clearings that reach into it.

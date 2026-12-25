@@ -550,7 +550,7 @@ func _match_builder() -> void:
 func _prompt_top() -> float:
 	if _builder.is_open and _builder.is_free():
 		# Whatever is about to be placed stands in the middle, so the words go under it.
-		return maxf(_build_bar.panel_top() - size.y / 2.0 - _prompt.get_combined_minimum_size().y - 10.0, 26.0)
+		return _build_bar.panel_top() - size.y / 2.0 - _prompt.get_combined_minimum_size().y - 10.0
 	if _builder.is_open:
 		return -120.0
 	if _hive or _story_spot != "" or _belt.indoors():

@@ -56,6 +56,9 @@ var _turn := 0.0
 var _turn_left := 0.0
 ## The way a fence leads on from the end it joins, or zero.
 var _onward := Vector3.ZERO
+## The same from when the button went down, and whether a single click there builds nothing.
+var _lead := Vector3.ZERO
+var _was_refused := false
 var _planned: Array[Dictionary] = []
 var _fitting: Array[Dictionary] = []
 var _box := BoxShape3D.new()
@@ -185,7 +188,9 @@ func kind_fits_here() -> bool:
 
 
 func _let_go() -> void:
-	carrying = 0
+	if carrying:
+		carrying = 0
+		chose.emit()
 	_stand_from = UNSEEN
 	_turns = 0
 	_drag_from = NOWHERE
@@ -204,6 +209,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_open:
 			close()
 		elif Session.may_build(_gnome.peer_id):
+			# Away from the lawn there is only decorating to do.
+			if _from_lawn() > LOW_LIFT_FROM and is_offered(group) and not kind().is_free():
+				group = PieceKind.GROUPS.find("decor")
 			_set_open(true)
 		else:
 			Session.told.emit("The host is keeping the building to themselves for now.")
@@ -251,6 +259,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			carrying = piece
 			if is_free():
 				_turn = Session.garden.layout.pieces[piece]["turn"]
+			chose.emit()
 	elif event.is_action_pressed("use_tool"):
 		if Settings.tap_to_hold and _is_dragging():
 			_release()
@@ -299,6 +308,8 @@ func _press() -> void:
 func _press_free() -> void:
 	if not carrying and _is_dragged_out():
 		_stand_from = _stand
+		_lead = _onward
+		_was_refused = _reason != ""
 	elif _reason == "" and carrying:
 		Session.arrange(carrying, _stand, _turn)
 		_let_go()
@@ -430,6 +441,11 @@ func _aim_free() -> void:
 		_view.hide_ghost()
 		_view.show_chosen(piece)
 		return
+	if inside:
+		var sample := garden.moved_decor(carrying, _stand, _turn) if carrying else DecorSpots.create(kind(), _stand, _turn, true)
+		if not carrying and kind().placing == PieceKind.Placing.LINE:
+			sample["length"] = DecorSpots.PANEL_DEPTH
+		_stand = DecorSpots.slid_in(sample)
 	if carrying:
 		_planned = [garden.moved_decor(carrying, _stand, _turn)]
 		_reason = garden.why_not_arrange(carrying, _stand, _turn)
@@ -439,8 +455,13 @@ func _aim_free() -> void:
 			_stand = join[0]
 			if not _is_dragging():
 				_onward = join[1]
+			elif _is_short():
+				_onward = _lead
 		_planned = DecorSpots.plan(kind(), _stand_from if _is_dragging() else _stand, _drag_end(), _turn, inside, Place.here.map())
-		_reason = garden.why_not_decorate(_planned)
+		_fitting = garden.with_room(_planned)
+		_reason = garden.why_not_decorate(_planned, _fitting)
+		if _is_short() and _was_refused:
+			_reason = "Drag to where the fence should end"
 	if _reason == "":
 		_reason = _why_no_space()
 	if piece and _onward == Vector3.ZERO:
@@ -453,7 +474,8 @@ func _aim_free() -> void:
 	if piece and _reason != "":
 		_view.hide_ghost()
 	else:
-		_fitting = _planned if carrying else garden.with_room(_planned)
+		if carrying:
+			_fitting = _planned
 		if _reason != "":
 			_fitting = []
 		_view.show_free_ghost(_planned, _fitting)
@@ -462,7 +484,18 @@ func _aim_free() -> void:
 
 ## Where a fence would end. One press without a drag leads on from the fence it joins.
 func _drag_end() -> Vector3:
-	return _stand + _onward * DecorSpots.PANEL
+	if _onward == Vector3.ZERO:
+		return _stand
+	var end := (_stand_from if _is_dragging() else _stand) + _onward * DecorSpots.PANEL
+	var map := Place.here.map()
+	if not _belt.in_own_home() and absf(_stand.y - map.height_at(_stand.x, _stand.z)) < DecorSpots.RAISED:
+		end.y = map.height_at(end.x, end.z)
+	return end
+
+
+## Whether a drag has gone nowhere yet, so letting go counts as a click.
+func _is_short() -> bool:
+	return _stand_from != UNSEEN and DecorSpots.flat(_stand).distance_to(DecorSpots.flat(_stand_from)) < DecorSpots.SHORTEST_PANEL
 
 
 func _origin() -> Vector3:
@@ -487,7 +520,13 @@ func _ground_looked_at() -> Vector3:
 ## What a line meets first, looking past everything that stands free.
 func _cast(from: Vector3, to: Vector3) -> Dictionary:
 	var ray := PhysicsRayQueryParameters3D.create(from, to, Gnome.WORLD_LAYER, _view.free_bodies())
-	return get_world_3d().direct_space_state.intersect_ray(ray)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		# A line can slip through exactly where two triangles of the ground meet.
+		ray.from += Vector3(0.004, 0.0, 0.0027)
+		ray.to += Vector3(0.004, 0.0, 0.0027)
+		hit = get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit
 
 
 ## Why a wall, a tree or the player is in the way, or "". Fences may run right up to things.
@@ -559,7 +598,7 @@ func prompt_text() -> String:
 	if is_free():
 		return _free_prompt()
 	if _square == NOWHERE:
-		return "Look at the lawn to build"
+		return "Look at the lawn to build" if _from_lawn() <= 0.0 else "Look at the lawn to build, or choose Decor to decorate here"
 	if carrying:
 		var put := "{use_tool}   Put it down here" if _reason == "" else _reason
 		return "%s\n{next_seed}   Turn it        {move_piece}   Leave it where it was" % put
@@ -597,8 +636,9 @@ func _free_prompt() -> String:
 			_fitting.size(), "panel" if _fitting.size() == 1 else "panels", _free_price()]
 	var lines: Array[String] = []
 	if _reason == "":
-		lines.append("%s   Place %s, %s\n{right_tool}   Turn it" % ["{drag}" if _is_dragged_out() else "{use_tool}", kind().with_article(), _free_price()])
-	elif not piece:
+		var turn := "        {right_tool}   Turn it" if _onward == Vector3.ZERO else ""
+		lines.append("%s   Place %s, %s%s" % ["{drag}" if _is_dragged_out() else "{use_tool}", kind().with_article(), _free_price(), turn])
+	elif not piece or not Session.garden.layout.kind_of(piece).is_free():
 		lines.append(_reason)
 	if piece:
 		lines.append_array(_piece_lines())
@@ -615,7 +655,7 @@ func _piece_lines() -> Array[String]:
 	if keep == "":
 		var is_single := looked.placing in [PieceKind.Placing.EACH, PieceKind.Placing.LINE]
 		lines.append("{hold_take_back}%s   Take back the %s%s" % [" and sweep" if is_single and not Settings.tap_to_hold else "", looked.title, _refund_text()])
-	elif _reason != "":
+	elif _reason != "" and looked.is_free() == is_free():
 		# Not worth saying while something else can be built here.
 		lines.append(keep)
 	return lines

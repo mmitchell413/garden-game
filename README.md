@@ -218,8 +218,8 @@ whole garden and in your cottage.
 | R or mouse wheel | Next choice |
 | Q | Turn a decoration a little. Hold it to keep turning |
 | Click, or click and drag | Place it, or fill an area |
-| F | Move what you are looking at (R turns it, F or Esc leaves it where it was) |
-| Hold X | Take it back (keep holding and sweep to clear a path or hose) |
+| F | Move what you are looking at (Q turns a decoration, R turns a bed, F or Esc leaves it where it was) |
+| Hold X | Take it back (keep holding and sweep to clear a path, hose or fence) |
 | B or Esc | Finish |
 
 Pieces cost coins from the shared purse, moving them is free, and taking one back returns all
@@ -240,8 +240,8 @@ Choose **Decor** with **7** while building. Point anywhere you can walk, turn th
 starts or ends near another joins it, so corners can have any angle. Hop over pickets
 or onto a bench, walk through a rose arch, or follow the sunflower signs and lanterns
 after dusk. Pick up a decoration with **F** and click to place it.
-Decorations can stand on slopes, bridges, grass or a path. They keep clear of water, beds, doors
-and stalls. Select **Paths** to move the paving underneath,
+Decorations can stand on slopes, grass or a path. They keep clear of water, beds, doors,
+gates, bridges and stalls. Select **Paths** to move the paving underneath,
 or **Decor** to move the object on top.
 
 Look among ordinary radishes, lettuces, peas, tomatoes and marigolds for five special

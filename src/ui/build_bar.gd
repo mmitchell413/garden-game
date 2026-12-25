@@ -73,7 +73,8 @@ func panel_top() -> float:
 
 
 func refresh() -> void:
-	_keys.text = Controls.fill(KEYS % ("{right_tool}  turn      " if _builder.kind().is_free() else ""))
+	var keys := KEYS if _builder.is_offered(0) or Controls.is_pad else KEYS.replace("{groups}", "{tool_6} and {tool_7}")
+	_keys.text = Controls.fill(keys % ("{right_tool}  turn      " if _builder.is_free() else ""))
 	for i in _slots.size():
 		_slots[i].visible = _builder.is_offered(i)
 		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _builder.group))
@@ -97,6 +98,9 @@ func refresh() -> void:
 	var ready: int = Session.garden.market.crafted.get(chosen.id, 0)
 	_cost.text = "%d in your inventory" % ready if ready else ("None left" if chosen.is_craft_only() else chosen.cost_text())
 	_coin.visible = not ready and not chosen.is_craft_only()
+	if not _builder.is_offered(0) and chosen.group == "wildlife":
+		_note.text = "Only for show in here. Visitors come to the ones outdoors."
+		return
 	_note.text = Controls.fill("Craft more in the inventory with {inventory}.") if chosen.is_craft_only() and not ready else chosen.note
 
 

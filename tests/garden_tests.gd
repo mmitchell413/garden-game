@@ -581,6 +581,7 @@ func _test_decor() -> void:
 	_check(join[0].distance_to(end) < 0.01 and join[1].dot((end - spot).normalized()) > 0.99, "a second row joins the first and leads on")
 	_check(not garden.decorate("picket_fence", end, end + Vector3(-1.0, 0, 1.3), 0.0, false).is_empty(), "fences turn corners at any angle")
 	_check(garden.decorate("picket_fence", spot, end, 0.0, false).is_empty(), "but never lie on top of each other")
+	_equal(DecorSpots.joined(garden, end, false)[1], Vector3.ZERO, "a corner leads nowhere on its own")
 
 
 func _test_decor_anywhere() -> void:
@@ -606,8 +607,14 @@ func _test_decor_anywhere() -> void:
 		for clear in DecorSpots.ways_through(map):
 			var way := map.on_ground(Vector2(clear.x, clear.y))
 			_check(garden.decorate("bench", way, way, 0.0, false).is_empty(), "nothing blocks a way through in " + place.id)
+		for ground: String in place.land["grounds"]:
+			if not place.land["grounds"][ground].has("gate"):
+				continue
+			var gate := map.on_ground(Market.GROUNDS.gate(place, ground) * 1.01)
+			_check(garden.decorate("beehive", gate, gate, 0.0, false).is_empty(), "nothing blocks the gate to %s in %s" % [ground, place.id])
 		var pond := map.on_ground(map.pond)
 		_check(garden.decorate("bench", pond, pond, 0.0, false).is_empty(), "nothing floats on the pond of " + place.id)
+		_check(garden.decorate("bench", pond + Vector3.UP * 2.0, pond, 0.0, false).is_empty(), "or above it")
 		var outside := map.on_ground(Vector2.from_angle(1.0) * (map.outer + 3.0))
 		_check(garden.decorate("bench", outside, outside, 0.0, false).is_empty(), "nothing is out of reach in " + place.id)
 		Place.here = before
@@ -1819,6 +1826,25 @@ func _decorate_room(gnome: Gnome, press: InputEventAction) -> void:
 		_check(found[0]["stand"].distance_to(builder._stand) < 0.01 and absf(found[0]["stand"].y) < 0.05, "right where the view points, on the floor")
 	builder._aim()
 	_check(builder.piece != 0 and builder.prompt_text().contains("Move the bench"), "looking at it offers to move it: " + builder.prompt_text())
+	Session.take_back(Session.garden.layout.pieces.find_key(found[0]))
+	builder._choices[6] = "picket_fence"
+	builder._aim()
+	var end := builder._stand
+	Session.decorate("picket_fence", end + Vector3(DecorSpots.PANEL, 0, 0), end, 0.0, true)
+	builder._aim()
+	_check(builder._reason == "" and builder._fitting.size() == 1 and not builder.prompt_text().contains("Turn"), "the end of a fence offers the next panel: " + builder.prompt_text())
+	var shown: Dictionary = builder._fitting[0].duplicate() if builder._fitting else {}
+	builder._unhandled_input(press)
+	var release := InputEventAction.new()
+	release.action = "use_tool"
+	builder._unhandled_input(release)
+	var added := Session.garden.layout.pieces[Session.garden.layout.next_id - 1]
+	_check(shown and added["stand"].distance_to(shown["stand"]) < 0.01 and absf(added["stand"].x - (end.x - DecorSpots.PANEL / 2.0)) < 0.01, "and one click puts down just what was shown")
+	var count := Session.garden.layout.pieces.size()
+	builder._aim()
+	builder._unhandled_input(press)
+	builder._unhandled_input(release)
+	_equal(Session.garden.layout.pieces.size(), count, "a click where two panels meet buys nothing")
 	builder.close()
 
 

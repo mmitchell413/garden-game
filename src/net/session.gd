@@ -54,6 +54,7 @@ var _echo_left := 0.0
 var trail_leader := 0
 var trail_step := 0
 var _host_feet := Vector2.INF
+var _host_stand := Vector3.INF
 var _departure_pending := false
 const HOST_ID := 1
 ## A door_key that lets in friends who come by address, without a code.
@@ -259,6 +260,7 @@ func leave() -> void:
 ## Shares where this player's gnome is. Called often, so lost updates are fine.
 func send_pose(pose: Dictionary) -> void:
 	if is_host() and is_active():
+		_host_stand = pose.position
 		_host_feet = Vector2(pose.position.x, pose.position.z)
 		_check_trails(own_id(), pose.position)
 	match mode:
@@ -319,6 +321,7 @@ func show_saved(saved: Dictionary) -> void:
 func _stand_in(place: Place, left: Dictionary) -> void:
 	_clear_trail()
 	_host_feet = Vector2.INF
+	_host_stand = Vector3.INF
 	_echo_left = 0.0
 	garden = left["garden"]
 	weather = left["weather"]
@@ -836,6 +839,7 @@ static func _finite(value: Variant) -> float:
 
 func _reset() -> void:
 	_host_feet = Vector2.INF
+	_host_stand = Vector3.INF
 	_departure_pending = false
 	_clear_trail()
 	_echo_left = 0.0
@@ -978,7 +982,7 @@ func _apply_decor(id: int, kind_id: String, from: Vector3, to: Vector3, turn: fl
 	var kind := PieceKind.find(kind_id)
 	if not may_build(id) or sleepers.has(id) or kind == null or not kind.is_free() or not to.is_finite() or not is_finite(turn):
 		return
-	if DecorSpots.plan(kind, from, to, turn, inside, Place.here.map()).any(_is_on_somebody):
+	if DecorSpots.plan(kind, from, to, turn, inside, Place.here.map()).any(_is_on_somebody.bind(id)):
 		_say_to(id, "Somebody is standing there.")
 		return
 	_spread_patch(garden.decorate(kind_id, from, to, turn, inside, id))
@@ -987,15 +991,17 @@ func _apply_decor(id: int, kind_id: String, from: Vector3, to: Vector3, turn: fl
 func _apply_arrange(id: int, piece: int, stand: Vector3, turn: float) -> void:
 	if not garden.layout.pieces.has(piece) or not may_change(id, piece) or sleepers.has(id) or not garden.layout.kind_of(piece).is_free():
 		return
-	if _is_on_somebody(garden.moved_decor(piece, stand, turn)):
+	if _is_on_somebody(garden.moved_decor(piece, stand, turn), id):
 		_say_to(id, "Somebody is standing there.")
 		return
 	_spread_patch(garden.arrange(piece, stand, turn))
 
 
-## Friends only. Your own gnome is checked while you aim.
-func _is_on_somebody(piece: Dictionary) -> bool:
-	return _places.keys().any(func(id: int) -> bool: return DecorSpots.is_over(piece, _places[id]))
+## Anybody but the player who asks, whose own computer checks that while aiming.
+func _is_on_somebody(piece: Dictionary, asked_by: int) -> bool:
+	if asked_by != HOST_ID and _host_stand.is_finite() and DecorSpots.is_over(piece, _host_stand):
+		return true
+	return _places.keys().any(func(id: int) -> bool: return id != asked_by and DecorSpots.is_over(piece, _places[id]))
 
 
 func _apply_take_back(id: int, piece: int) -> void:
