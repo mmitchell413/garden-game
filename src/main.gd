@@ -8,6 +8,8 @@ extends Node
 const GALLERY := "res://tools/gallery/gallery.tscn"
 ## Notes to the developers with F1. Only in the project as well. See docs/DEV_NOTES.md.
 const DEV_NOTES := "res://tools/devnotes/devnotes.gd"
+## Cheats for testing, with the ` key. Only in the project too. See docs/DEV_CONSOLE.md.
+const DEV_CONSOLE := "res://tools/devconsole/devconsole.gd"
 
 @onready var world: World = $World
 @onready var _screen: CanvasLayer = $Screen
@@ -30,8 +32,10 @@ func _ready() -> void:
 	if OS.is_debug_build() and ResourceLoader.exists(GALLERY):
 		_add_gallery_button()
 	# Not when a test or a playtest runs the game inside a scene of its own.
-	if get_parent() == get_tree().root and ResourceLoader.exists(DEV_NOTES):
-		load(DEV_NOTES).attach(get_tree())
+	if get_parent() == get_tree().root:
+		for tool: String in [DEV_NOTES, DEV_CONSOLE]:
+			if ResourceLoader.exists(tool):
+				load(tool).attach(get_tree())
 	_menu.solo_chosen.connect(_start_solo)
 	_menu.host_chosen.connect(_start_host)
 	_menu.join_chosen.connect(_start_join)
