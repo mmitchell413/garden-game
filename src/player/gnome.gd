@@ -271,9 +271,9 @@ func _sit_still(delta: float) -> void:
 	_model.sit(delta, pitch, turned)
 	_model.transform = Transform3D(Basis(Vector3.UP, -turned), Vector3.ZERO)
 	var sway := MovingDecor.sway_of(Session.seated[peer_id].x)
-	if sway != 0.0:
+	if sway != Transform3D.IDENTITY:
 		var pose := BuildView.pose_of(Session.garden.layout.pieces[Session.seated[peer_id].x])
-		_model.transform = transform.affine_inverse() * pose * MovingDecor.rocked(sway) * pose.affine_inverse() * transform * _model.transform
+		_model.transform = transform.affine_inverse() * pose * sway * pose.affine_inverse() * transform * _model.transform
 	if not is_own:
 		return
 	_eyes.position.y = EYE_HEIGHT
@@ -331,6 +331,7 @@ func _place_camera(delta: float) -> void:
 		arm = arm.rotated(Vector3.RIGHT, maxf(atan2(arm.y, arm.z) - pitch - MAX_ARM_ANGLE, 0.0))
 		_clearance.transform = Transform3D(Basis.IDENTITY, _eyes.global_position)
 		_clearance.motion = _eyes.global_basis * arm
+		_clearance.exclude = _seat_bodies()
 		var safe := get_world_3d().direct_space_state.cast_motion(_clearance)[0]
 		_arm_fraction = minf(safe, _arm_fraction + delta * 3.0)
 		outside = arm.length() * _arm_fraction > CLOSEST_VIEW
@@ -349,6 +350,18 @@ func _place_camera(delta: float) -> void:
 		belt.show_first_person_hands(not outside)
 	if outside:
 		_model.show_tool(belt.tool, belt.visible and not is_sitting)
+
+
+## The seat this gnome sits on, which would otherwise keep the camera from backing away.
+func _seat_bodies() -> Array[RID]:
+	var found: Array[RID] = []
+	if is_sitting and Session.seated.has(peer_id):
+		for seat in get_tree().get_nodes_in_group(&"seats"):
+			if seat.get_meta(&"piece") == Session.seated[peer_id].x:
+				for part in seat.get_children():
+					if part is StaticBody3D:
+						found.append((part as StaticBody3D).get_rid())
+	return found
 
 
 ## Follow the same footfalls as the camera, with the arms lagging a little.

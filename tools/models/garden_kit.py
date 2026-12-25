@@ -48,6 +48,8 @@ MARKINGS = {
     "snowman": 19, "mushroom": 20, "perch_bars": 21,
     "board": 22, "upright": 23, "stipe": 24, "log_bark": 25, "shingle": 26,
     "plumage": 27, "fuzz": 28,
+    # Grass that stays out of the cottage, and places that snow never reaches.
+    "tuft": -1, "sheltered": -2,
 }
 
 

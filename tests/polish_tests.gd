@@ -911,10 +911,10 @@ func _test_inventory() -> void:
 	menu.open("inventory", "craft")
 	craft._pick("flower_vase")
 	_equal([craft._flower_name.text, craft._act.disabled], ["Marigolds", false], "it takes the flowers nobody asked for first")
-	craft._step_flower(1)
+	craft._step_filling(1)
 	_equal(craft._flower_name.text, "Tulips", "but offers all of them")
 	_check(craft._needs.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text.contains("asked for")), "and says who hopes for them")
-	craft._step_flower(1)
+	craft._step_filling(1)
 	craft._on_act()
 	_equal([market.crafted.get("flower_vase/marigold"), market.count_of("marigold")], [1, 1], "the flowers go into the vase")
 	menu.free()
@@ -953,19 +953,34 @@ func _test_craft_card(menu: GardenMenu, small: SubViewport, room: Vector2) -> vo
 	market.crafted["flower_vase/tulip"] = 1
 	market.requests = {"bramble": {"species": "tulip", "count": 4}, "pip": {"species": "marigold", "count": 3}}
 	menu.open("inventory", "craft")
-	for id: String in ["barrow_planter", "flower_vase"]:
+	market.stores["rosemary"] = [4, 4.0]
+	for id: String in ["barrow_planter", "flower_vase", "herb_spiral", "drying_rack", "willow_tunnel", "wishing_well"]:
 		menu._craft._look_at(id)
 		for i in 3:
 			await get_tree().process_frame
 		_check(menu._card.get_combined_minimum_size() <= room, "%s fits, at %s" % [id, menu._card.get_combined_minimum_size()])
+	_equal([menu._craft._act.text, menu._craft._act.disabled], ["Not learned yet", true], "a showpiece says that it has to be learned")
+	_check(menu._craft._facts.text.contains("Wren"), "and from whom")
+	var ways := menu._craft
+	var ids := ways._items()
+	ways._tiles[ids.find("cone_garland")].grab_focus()
+	for next: String in ["drying_rack", "log_basket"]:
+		small.push_input(_key(KEY_RIGHT))
+		_equal(ways._chosen[ways._page], next, "the arrow keys go past the drying rack")
+	ways._tiles[0].grab_focus()
+	small.push_input(_key(KEY_PAGEDOWN))
+	_equal(PieceKind.find(ways._chosen[ways._page]).shelf, "lights", "Page Down goes to the next sort")
+	small.push_input(_key(KEY_PAGEUP))
+	_equal(ways._chosen[ways._page], ids[0], "and Page Up back")
+	menu._craft._look_at("flower_vase")
 	menu._craft._focus_chosen()
 	for step: Array in [[KEY_RIGHT, 0], [KEY_RIGHT, 1], [KEY_LEFT, 0]]:
 		small.push_input(_key(step[0]))
 		_equal(small.gui_get_focus_owner(), menu._craft._turns[step[1]], "the arrow keys reach the flower arrows")
-	menu._craft._flower = "marigold"
+	menu._craft._filling["flower_vase"] = "marigold"
 	menu._craft._show_details()
 	_check(not menu._craft._place.visible, "only what is shown can be placed")
-	menu._craft._flower = "tulip"
+	menu._craft._filling["flower_vase"] = "tulip"
 	menu._craft._show_details()
 	_check(menu._craft._place.visible, "and the vase of tulips is ready")
 	small.push_input(_key(KEY_DOWN))

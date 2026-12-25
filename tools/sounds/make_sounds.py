@@ -238,6 +238,26 @@ def coins(rng):
     return out
 
 
+def clink(rng):
+    """Two or three small clay bells that touch in the wind."""
+    out = np.zeros(int(1.3 * RATE))
+    notes = rng.permutation([1046, 1318, 1568, 1976])[: rng.integers(2, 4)]
+    for i, pitch in enumerate(notes):
+        add(out, ring(1.0, [(pitch, 1, 1), (pitch * 2.76, 0.28, 0.4), (pitch * 4.1, 0.1, 0.2)], 0.17), 0.01 + i * rng.uniform(0.09, 0.2), rng.uniform(0.4, 0.9))
+    return room(out, rng, 0.12, 0.5)
+
+
+def drip(rng):
+    """One drop, a long way down a well, and its echo."""
+    out = np.zeros(int(2.4 * RATE))
+    pitch = rng.uniform(520, 760)
+    s = seconds(0.11)
+    drop = np.sin(2 * np.pi * (pitch * s + pitch * 4.2 * s * s)) * np.exp(-s / 0.03) * np.minimum(s / 0.003, 1.0)
+    for i in range(6):
+        add(out, band(drop, 200, 3200 * 0.72 ** i), 0.02 + i * 0.21, 0.52 ** i)
+    return room(out, rng, 0.45, 1.2)
+
+
 def door(rng):
     out = np.zeros(int(1.5 * RATE))
     t = seconds(0.9)
@@ -667,7 +687,7 @@ SHORT = {
     "page": (page, 0.25), "tap": (tap, 0.22), "dull": (dull, 0.35), "coins": (coins, 0.3), "door": (door, 0.5),
     "robin": (robin, 0.3), "songbird": (songbird, 0.25), "dove": (dove, 0.3), "owl": (owl, 0.3), "gull": (gull, 0.25),
     "bee": (bee, 0.2), "frog": (frog, 0.25), "voice": (voice, 0.4), "thunder": (thunder, 0.6),
-    "chop": (chop, 0.45), "crack": (crack, 0.4),
+    "chop": (chop, 0.45), "crack": (crack, 0.4), "clink": (clink, 0.25), "drip": (drip, 0.3),
 }
 CUES = {
     "cue_sprout": ([72, 76], kalimba, 0.16, 0.4),
