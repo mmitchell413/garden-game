@@ -283,7 +283,7 @@ func _blink_and_flick(delta: float, closed: float, calm: bool) -> void:
 		var out := -1.0 if side == "_l" else 1.0
 		var yaw := Basis(Vector3.UP, -out * 0.34)
 		# The lid turns about the eye's own level.
-		var lid := yaw * Basis(Vector3.RIGHT, -deg_to_rad(98.0) * shut) * yaw.inverse()
+		var lid := yaw * Basis(Vector3.RIGHT, -deg_to_rad(105.0) * shut) * yaw.inverse()
 		_rig.set_bone_pose_rotation(_index["lid" + side], lid.get_rotation_quaternion())
 		var ear := Basis(Vector3.UP, out * (twitch if side == "_l" else 0.0)) * Basis(Vector3.BACK, -out * 0.18 * _joy)
 		_rig.set_bone_pose_rotation(_index["ear" + side], ear.get_rotation_quaternion())

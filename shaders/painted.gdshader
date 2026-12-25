@@ -180,12 +180,12 @@ void fragment() {
 		if (abs(UV.x - 60.0) < 0.5 || abs(UV.x - 62.0) < 0.5) {
 			float lid = step(61.0, UV.x);
 			// Once a lid is down its rim lies under the eye, and draws a smile there.
-			float rim = lid * smoothstep(0.80, 0.88, UV.y) * smoothstep(0.15, -0.25, sky);
+			float rim = lid * smoothstep(0.73, 0.80, UV.y) * smoothstep(0.15, -0.25, sky);
 			// A lid is shaded as part of the brow above it, not as a ball of its own.
 			NORMAL = normalize(NORMAL + lid * (0.9 * VIEW_MATRIX[1].xyz + 0.5 * VIEW));
 			sky = dot(NORMAL, VIEW_MATRIX[1].xyz);
 			// A soft sheen lets the shape of a black coat show.
-			base += vec3(0.088, 0.086, 0.112) * (1.1 * edge * (1.0 - lid) + 0.6 * smoothstep(-0.1, 0.95, sky));
+			base += vec3(0.088, 0.086, 0.112) * (1.1 * edge * (1.0 - lid) + 0.6 * smoothstep(-0.1, 0.95, sky) + 0.15 * lid);
 			base = mix(base, vec3(0.66, 0.58, 0.63), rim);
 			// Shade never swallows him whole.
 			EMISSION = vec3(0.0050, 0.0036, 0.0068) * (1.0 - step(0.0, UV.y) * (1.0 - lid));
