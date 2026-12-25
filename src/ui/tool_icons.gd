@@ -96,6 +96,31 @@ static func ribbon(color: String, size := 48) -> Texture2D:
 		<circle cx="16" cy="12" r="2" fill="#fcb333"/>""" % [color, color, color], size)
 
 
+## A bronze, silver or gold medal. The stars count the tier, so it does not rest on color alone.
+static func medal(tier: CropSize.Tier, size := 48) -> Texture2D:
+	const METALS := {
+		CropSize.Tier.BRONZE: ["b9713c", "e0a06a", "7a4524"],
+		CropSize.Tier.SILVER: ["a9b4bd", "e6ecef", "5f6d78"],
+		CropSize.Tier.GOLD: ["e9a92b", "ffdf7c", "94611c"],
+	}
+	const STAR := "M0 -4L1.2 -1.4L4 -1.1L1.900 .8L2.500 3.600L0 2.100L-2.500 3.600L-1.900 .8L-4 -1.1L-1.2 -1.4Z"
+	const PLACES := {
+		CropSize.Tier.BRONZE: [[16, 20, 1.35]],
+		CropSize.Tier.SILVER: [[11.7, 20, 1.0], [20.3, 20, 1.0]],
+		CropSize.Tier.GOLD: [[16, 15.8, 0.95], [11.6, 22.6, 0.95], [20.4, 22.6, 0.95]],
+	}
+	if tier == CropSize.Tier.NONE:
+		return _draw('<circle cx="16" cy="20" r="10.500" stroke="#a08865" stroke-width="1.600" stroke-dasharray="3 2.500"/>', size)
+	var metal: Array = METALS[tier]
+	var stars := ""
+	for place: Array in PLACES[tier]:
+		stars += '<path transform="translate(%s %s) scale(%s)" d="%s" fill="#%s"/>' % (place + [STAR, metal[2]])
+	return _draw("""
+		<path d="M7 1H14L18 11L12 13Z" fill="#5d763e"/><path d="M25 1H18L14 11L20 13Z" fill="#7f9a4c"/>
+		<circle cx="16" cy="20" r="11" fill="#%s" stroke="#%s" stroke-width="1.4"/>
+		<circle cx="16" cy="20" r="8.600" fill="#%s"/>%s""" % [metal[0], metal[2], metal[1], stars], size)
+
+
 static func honey(cloth: String) -> Texture2D:
 	return _draw("""
 		<rect x="6" y="6" width="20" height="24" rx="5" fill="#e28d26" stroke="#97572c"/>

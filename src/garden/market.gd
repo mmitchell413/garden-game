@@ -94,6 +94,8 @@ var favors: Dictionary[String, int] = {}
 var stocked: Dictionary[String, bool] = {}
 ## Species id -> the best quality ever harvested, from 0 to 1.
 var best: Dictionary[String, float] = {}
+## Species id -> the biggest one ever picked, in the unit of its species. See crop_size.gd.
+var sizes: Dictionary[String, float] = {}
 var compost := START_COMPOST
 ## How many times a plant has been picked, whatever it gave. New common plants wait for this.
 var pickings := 0
@@ -486,6 +488,23 @@ func put_in_basket(species: Species, count: int, quality: float) -> void:
 	best[species.id] = maxf(best.get(species.id, 0.0), quality)
 
 
+## Compares a fruit or vegetable with the biggest so far and keeps the bigger one. "is_new_tier"
+## means that it earned a medal the garden did not have yet.
+func measure(species: Species, size: float) -> Dictionary:
+	var before: float = sizes.get(species.id, 0.0)
+	var tier := CropSize.tier_of(species, size)
+	var is_record := size > before
+	if is_record:
+		sizes[species.id] = size
+	return {"species": species.id, "size": size, "tier": tier, "is_record": is_record, "before": before,
+		"is_new_tier": is_record and tier > CropSize.tier_of(species, before)}
+
+
+## The medal a crop has earned so far.
+func size_tier(species: Species) -> CropSize.Tier:
+	return CropSize.tier_of(species, sizes.get(species.id, 0.0))
+
+
 # --- Overnight -------------------------------------------------------------------------
 
 ## Prices recover, and neighbors who are not waiting for anything think of something. The
@@ -579,7 +598,7 @@ func to_dictionary() -> Dictionary:
 		"coins": coins, "earned": earned, "seeds": seeds.duplicate(), "stores": stores.duplicate(true),
 		"harvested": harvested.duplicate(), "glut": glut.duplicate(), "levels": levels.duplicate(),
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
-		"stocked": stocked.duplicate(), "best": best.duplicate(), "compost": compost, "pickings": pickings,
+		"stocked": stocked.duplicate(), "best": best.duplicate(), "sizes": sizes.duplicate(), "compost": compost, "pickings": pickings,
 		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
 		"stories": stories.duplicate(), "duet_night": duet_night,
 		"materials": materials.duplicate(), "crafted": crafted.duplicate(),
@@ -626,6 +645,12 @@ static func from_dictionary(raw: Dictionary) -> Market:
 		market.stocked.assign(_known(raw["stocked"], TYPE_BOOL, _is_species))
 	if raw.get("best") is Dictionary:
 		market.best.assign(_known(raw["best"], TYPE_FLOAT, _is_species))
+	if raw.get("sizes") is Dictionary:
+		var sizes_known := _known(raw["sizes"], TYPE_FLOAT, func(id: String) -> bool: return _is_species(id) and Species.find(id).has_size())
+		for id: String in sizes_known:
+			var species := Species.find(id)
+			if sizes_known[id] >= species.smallest - 0.05 and sizes_known[id] <= species.biggest + 0.05:
+				market.sizes[id] = sizes_known[id]
 	market.compost = maxi(raw["compost"], 0) if raw.get("compost") is int else START_COMPOST
 	market.favors.assign(_known(raw["favors"], TYPE_INT, func(id: String) -> bool: return Neighbor.find(id) != null))
 	var tallies := _known(raw["stores"], TYPE_ARRAY, _is_species)

@@ -33,6 +33,7 @@
 #                       the cottage. Says so if it cannot stand there.
 #   nodes               print today's resource nodes
 #   node KIND           stand beside today's first node of a kind: wood, stone, clay, willow, pinecone
+#   luck SHARE          how lucky the next picking of every plant is in size, from 0 to 1
 #   materials N         put N of each material in the inventory
 #   wait SECONDS        let the game run
 #   hour HOUR           jump forward to this time of day, such as 19.5

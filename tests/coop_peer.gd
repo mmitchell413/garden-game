@@ -86,6 +86,7 @@ func _run_player() -> void:
 	await _check_mail(own)
 	await _follow_clover(own)
 	await _fish_together(own)
+	await _measure_together(own)
 	if _role == "host":
 		Session.build("beehive", Vector2i(7, 6), Vector2i(7, 6))
 		Session.skip_hours(10.0 - Session.clock.hour)
@@ -366,6 +367,30 @@ func _fish_together(own: Gnome) -> void:
 		Session.fish(map.rod)
 	_check(await _wait_for(func() -> bool: return Session.garden.market.fish_records.size() == 1, 4.0),
 		"a friend reels in the catch and everyone gets the journal entry")
+
+
+## A guest picks a giant carrot, and everyone hears who did and gets the record.
+func _measure_together(own: Gnome) -> void:
+	var spot := BED + Vector2(3.0, 1.0)
+	var heard: Array[Dictionary] = []
+	var listen := func(patch: Dictionary) -> void:
+		if patch.has("record"):
+			heard.append(patch["record"])
+	Session.garden_changed.connect(listen)
+	if _role == "host":
+		var carrot := {"species": "carrot", "spot": spot, "growth": Species.find("carrot").days, "care": 9.0, "nights": 10, "luck": 1.0}
+		Session.garden._put_plant(7001, carrot.merged(Garden.NEW_PLANT))
+		Session._spread_patch({"plants": {7001: Session.garden.plants[7001].duplicate()}})
+	if _slot == 1:
+		own.position = MapData.spot_position(spot) + Vector3(0.0, 0.3, 1.2)
+	_check(await _wait_for(func() -> bool: return Session.garden.plants.has(7001), 4.0), "the carrot reaches everyone")
+	_check(Session.garden.size_tier(7001) == CropSize.Tier.GOLD, "and is just as big for everyone")
+	await _seconds(0.7)
+	if _slot == 1:
+		Session.use_tool(Garden.Tool.BASKET, spot)
+	_check(await _wait_for(func() -> bool: return Session.garden.market.sizes.has("carrot"), 4.0), "the record reaches everyone's journal")
+	_check(heard.size() == 1 and heard[0]["is_new_tier"] and Session.roster[heard[0]["by"]]["name"] == "Gnome 1", "with the name of who picked it: %s" % [heard])
+	Session.garden_changed.disconnect(listen)
 
 
 ## A distant guest cannot collect. Two readers by the box collect just once.

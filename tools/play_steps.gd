@@ -110,6 +110,13 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				Session.garden.market.store(kind.id, -1)
 				return true
 			Session.decorate(kind.id, stand, stand, turn, is_inside)
+		"luck":
+			if not Session.is_host():
+				return false
+			for id in Session.garden.plants:
+				Session.garden.plants[id]["luck"] = clampf(rest.to_float(), 0.0, 1.0)
+			Session.garden_replaced.emit()
+			await _frames(4)
 		"materials":
 			if not Session.is_host():
 				return false

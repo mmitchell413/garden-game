@@ -39,6 +39,11 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 		return species.past
 	if stage == Garden.Stage.RIPE:
 		var bonus := " An extra fruit from the bees!" if plant["pollinated"] else ""
+		match garden.size_tier(id):
+			CropSize.Tier.SILVER:
+				bonus += " This one looks big."
+			CropSize.Tier.GOLD:
+				bonus += " What a giant!"
 		return "Ready. Use the %s.%s" % [Garden.TOOL_NAMES[species.harvest_tool], bonus]
 	if scores["warmth"] >= Garden.RESTING_WARMTH and scores["water"] < Garden.THIRSTY:
 		if not garden.wants_water(id, today):
@@ -559,7 +564,19 @@ static func quality_word(quality: float) -> String:
 		return "beautifully grown"
 	if quality >= 0.55:
 		return "well grown"
-	return "small but sound"
+	return "plain but sound"
+
+
+## How big the picking was, such as "Biggest tomato: 1.24 lb  ·  Silver  ·  New record, up from 1.1 lb!".
+static func size_text(species: Species, measured: Dictionary, count: int) -> String:
+	var parts: Array[String] = ["%s: %s" % ["Size" if count == 1 and species.size_of == species.item else "Biggest " + species.size_of,
+		CropSize.text(species, measured["size"])]]
+	if measured["tier"] != CropSize.Tier.NONE:
+		parts.append(CropSize.TIER_NAMES[measured["tier"]])
+	# A new medal gets a card of its own.
+	if measured["is_record"] and not measured["is_new_tier"]:
+		parts.append("New record, up from %s!" % CropSize.text(species, measured["before"]) if measured["before"] > 0.0 else "First in the journal")
+	return "  ·  ".join(parts)
 
 
 static func _list(tally: Dictionary) -> String:

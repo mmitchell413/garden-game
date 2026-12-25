@@ -7,6 +7,10 @@ const SHADER := preload("res://shaders/plant.gdshader")
 const SIZE_STEPS := 14
 const FRUIT_STEPS := 5
 const VARIANTS := 3
+## How much bigger or smaller fruit looks, by its CropSize.Tier.
+const FRUIT_GIRTH: Array[float] = [0.88, 1.0, 1.16, 1.36]
+## The same for roots and heads, where the whole plant grows with what is picked.
+const BODY_GIRTH: Array[float] = [0.92, 1.0, 1.1, 1.22]
 ## Full-grown height and how far leaves reach from the stem, in units, for the plants drawn
 ## here. The rest are drawn by PlantForms.
 const FULL_SIZE: Dictionary[String, Vector2] = {
@@ -29,6 +33,7 @@ static var _materials: Dictionary[int, ShaderMaterial] = {}
 static var _cache: Dictionary[String, ArrayMesh] = {}
 
 var _variety := false
+var _girth := 1.0
 var _mesh := PlantMesh.new()
 var _rng := RandomNumberGenerator.new()
 
@@ -49,6 +54,8 @@ static func look_of(garden: Garden, id: int) -> Dictionary:
 	var is_cut_leaf := not species.has_flowers and species.harvest_tool == Garden.Tool.SHEARS and species.regrow_days > 0.0
 	if plant["cropped"] > 0 and not species.is_bulb():
 		look["size"] = 1.0
+	if species.has_size() and _shows_fruit(species):
+		look["tier"] = garden.size_tier(id)
 	if garden.stage_of(id) == Garden.Stage.SPENT:
 		look["size"] = 0.3 if is_cut_leaf else 1.0
 	elif plant["asleep"] and species.is_evergreen:
@@ -66,6 +73,20 @@ static func look_of(garden: Garden, id: int) -> Dictionary:
 	elif species.has_flowers and growth > bloom_from:
 		look["fruit"] = inverse_lerp(bloom_from, species.days, growth)
 	return look
+
+
+## Whether what is picked hangs on the plant, instead of being the plant itself.
+static func _shows_fruit(species: Species) -> bool:
+	return species.id in ["pea", "tomato"] or (not FULL_SIZE.has(species.id) and PlantForms.look_for(species.id).has("fruit"))
+
+
+## How much bigger the whole plant is for a big root or head. It comes with age.
+static func girth_of(garden: Garden, id: int) -> float:
+	var species := garden.species_of(id)
+	if not species.has_size() or _shows_fruit(species) or garden.stage_of(id) == Garden.Stage.SPENT:
+		return 1.0
+	var age := clampf(inverse_lerp(species.sprout_days, species.days, garden.plants[id]["growth"]), 0.0, 1.0)
+	return lerpf(1.0, BODY_GIRTH[garden.size_tier(id)], age)
 
 
 static func full_size(species_id: String) -> Vector2:
@@ -86,9 +107,14 @@ static func mesh_for(species: Species, look: Dictionary, variant: int) -> ArrayM
 	var key := "%s/%d/%d/%s/%d" % [species.id, size, fruit, look["bare"], variant % VARIANTS]
 	if look.get("variety", false):
 		key += "/saved"
+	# Buds and bare stems look the same whatever comes of them.
+	var tier: int = look.get("tier", CropSize.Tier.BRONZE) if look["fruit"] >= 0.0 else CropSize.Tier.BRONZE
+	if tier != CropSize.Tier.BRONZE:
+		key += "/tier%d" % tier
 	if not _cache.has(key):
 		var shapes := PlantShapes.new()
 		shapes._variety = look.get("variety", false)
+		shapes._girth = FRUIT_GIRTH[tier]
 		shapes._rng.seed = hash("%s/%d" % [species.id, variant % VARIANTS])
 		_cache[key] = shapes._build(species, float(size) / SIZE_STEPS, float(fruit) / FRUIT_STEPS, look["bare"])
 	return _cache[key]
@@ -185,7 +211,7 @@ func _build(species: Species, size: float, fruit: float, is_bare: bool) -> Array
 		"marigold":
 			_marigold(size, reach, fruit)
 		_:
-			PlantForms.new().draw(_mesh, _rng, species.id, size, reach, fruit, is_bare)
+			PlantForms.new().draw(_mesh, _rng, species.id, size, reach, fruit, is_bare, _girth)
 	return _mesh.finish(material(species.id))
 
 
@@ -307,7 +333,7 @@ func _pea_node(at: Vector3, heading: float, scale: float, fruit: float, index: i
 		_mesh.ball(hang + Vector3(0.0, 0.03, 0.0), 0.035, Palette.CREAM.darkened(0.06))
 		return
 	var ripe := inverse_lerp(0.45, 1.0, fruit)
-	var pod := lerpf(0.14, 0.46 if _variety else 0.4, ripe)
+	var pod := lerpf(0.14, 0.46 if _variety else 0.4, ripe) * _girth
 	var radius := pod * (0.13 + ripe * 0.06)
 	_mesh.crop_part(PlantMesh.crop_scene("pea"), hang - Vector3.UP * pod * 0.5, radius,
 		Color("714278") if _variety else Color("99bf51"), 0.1, 0.2, PlantMesh.RIGID, Basis(Vector3.UP, heading) * Basis.from_scale(Vector3(1, pod * 0.5 / radius, 0.74)))
@@ -401,7 +427,7 @@ func _tomato_truss(base: Vector3, heading: float, ripe: float) -> void:
 			continue
 		# Fruit nearest the stem colors first.
 		var own := clampf(ripe * 1.25 - i * 0.09, 0.0, 1.0)
-		var radius := lerpf(0.07, 0.196, smoothstep(0.2, 0.75, own)) * (1.0 + 0.081 * sin(heading - i * 1.7))
+		var radius := lerpf(0.07, 0.196, smoothstep(0.2, 0.75, own)) * (1.0 + 0.081 * sin(heading - i * 1.7)) * _girth
 		var color := GREEN_FRUIT.lerp(Color("e8a03c"), smoothstep(0.7, 0.86, own))
 		color = color.lerp(Color("d03325"), smoothstep(0.84, 1.0, own))
 		var shape := Basis.IDENTITY

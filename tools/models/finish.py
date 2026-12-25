@@ -27,7 +27,10 @@ NOTE = "painted finish"
 SKIP_FOLDERS = ("backdrop", "landscape", "soil")
 SKIP = {"glass", "pane", "moss", "vines", "clover", "tuft", "reed", "rainwater", "daisy", "lily", "clipping",
         "bank", "boulder", "pad", "limestone", "granite", "pompom", "rosette", "florets", "posy",
-        "glow_pane", "stone_lantern_pane", "bubble_water", "bubble_ripple", "sundial_shadow", "crown", "silver", "shrub", "hedge", "fir", "pine", "cypress", "frond",
+        "stone_lantern_pane", "bubble_water", "bubble_ripple", "sundial_shadow",
+        "glow_pane", "crown", "silver", "shrub", "hedge", "frond", "fir_full", "fir_slim",
+        "fir_old", "fir_far", "fir_far_slim", "pine_full", "pine_wide", "pine_old", "pine_far",
+        "pine_far_wide", "cypress_slim", "cypress_full", "cypress_far",
         "mail_letter", "roll", "comb"}
 # Too few sides for how close the player gets.
 ROUND = {

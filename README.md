@@ -29,7 +29,7 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | B | Build: beds, paths, water, supports and covers |
 | Tab | Open the menu where you left it |
 | I | Inventory: seeds, harvest, materials and decorations, and crafting |
-| J | Journal of plants, wildlife, fish, ribbons and photos |
+| J | Journal of plants, record sizes, wildlife, fish, ribbons and photos |
 | M | Places: your gardens and the neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
 | C | Today: what the garden needs, the calendar and forecast, and letters |
@@ -109,6 +109,12 @@ morning's news from each garden.
   **sanctuary** in **Build → Wildlife**. Up to six discovered bugs return each day.
 - **30 birds** perch among the flowers from **6 to 7 am** and **6 to 9 pm**.
   Face a bird and press **E** to record a sighting for everyone.
+
+Every fruit and vegetable you pick is measured. Good care, room to grow and a little luck
+make bigger ones, and the plants show it: look for the largest fruit. **Journal → Records**
+keeps the biggest of each of the **56 kinds** and shows the sizes that earn a bronze, silver
+or gold medal. The first time you reach a medal, a card congratulates you. Friends share the
+records. The size ranges are in `data/plants.json`, and the rules in `src/garden/crop_size.gd`.
 
 Follow the pond path to the bamboo rod. Face the water and press **E** to cast.
 When the cork dips, press **E** again to reel in. Friends can finish each other's

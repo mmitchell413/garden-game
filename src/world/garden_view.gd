@@ -265,7 +265,7 @@ func _show_plant(id: int) -> void:
 	pose_crop(body, species.id, id, Vector2(node.position.x, node.position.z))
 	# Crowded plants stay small.
 	var vigor := lerpf(CROWDED_SIZE, 1.0, inverse_lerp(Garden.LEAST_ROOM, 1.0, garden.room_of(id)))
-	body.scale *= vigor
+	body.scale *= vigor * PlantShapes.girth_of(garden, id)
 	node.add_child(body)
 	_bodies[id] = body
 	_droops[id] = _droop_of(id)

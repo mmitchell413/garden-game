@@ -109,7 +109,7 @@ const BEE_CROPS := ["cucumber", "zucchini", "strawberry", "pumpkin", "cantaloupe
 const NEW_PLANT := {
 	"species": "", "variety": false, "spot": Vector2.ZERO, "settled": false, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
 	"ripe_nights": 0, "waited": 0, "picked": 0, "by": 1, "frosted": 0, "bruised": 0, "bent": 0, "ended": false,
-	"chill": 0, "cropped": 0, "asleep": false, "pruned": false, "pollinated": false, "sweet": false,
+	"chill": 0, "cropped": 0, "asleep": false, "pruned": false, "pollinated": false, "sweet": false, "luck": 0.5,
 }
 
 ## Kinds that are nearly ready in gardens nobody is in now. Neighbors wait for those too.
@@ -124,7 +124,8 @@ var holes: Dictionary[int, Vector2] = {}
 ## crowd each other. "by" is the player who planted it, "frosted",
 ## "bruised" and "bent" count the nights until damage has grown out, and "ended" means a hard
 ## frost finished it. "chill" counts cold nights, "cropped" is the last year a yearly plant
-## finished its crop, and "asleep" means it is resting for the winter. Add and remove plants with _put_plant and _remove_plant.
+## finished its crop, and "asleep" means it is resting for the winter. "luck" is
+## how lucky the next picking is in size, from 0 to 1. Add and remove plants with _put_plant and _remove_plant.
 var plants: Dictionary[int, Dictionary] = {}
 ## The shared purse, seeds, basket and tools.
 var market := Market.new()
@@ -570,6 +571,21 @@ func quality_of(id: int) -> float:
 	return minf(quality + (FROST_SWEETNESS if plant["sweet"] else 0.0), 1.0)
 
 
+## How big its next picking is, in the unit of its species, or 0 for flowers and herbs. Age and
+## frost change the taste but not the size.
+func size_of(id: int) -> float:
+	var species := species_of(id)
+	if not species.has_size():
+		return 0.0
+	var plant := plants[id]
+	var care: float = plant["care"] / plant["nights"] if plant["nights"] > 0 else 1.0
+	return CropSize.at(species, CropSize.share_for(care * (SPRAWLING if lacks_support(id) else 1.0), plant["luck"]))
+
+
+func size_tier(id: int) -> CropSize.Tier:
+	return CropSize.tier_of(species_of(id), size_of(id))
+
+
 ## What one picking gives.
 func yield_of(id: int) -> int:
 	var species := species_of(id)
@@ -791,7 +807,7 @@ func use(tool: Tool, spot: Vector2, seed_id := "", player := 1, count := 1) -> D
 				wetter[wet_square] = soil[wet_square].duplicate()
 			return {"soil": wetter}
 		Tool.SHEARS, Tool.BASKET:
-			return _harvest(tool, id) if is_ready(id) and species_of(id).harvest_tool == tool else _prune(id)
+			return _harvest(tool, id, player) if is_ready(id) and species_of(id).harvest_tool == tool else _prune(id)
 	return {}
 
 
@@ -841,7 +857,7 @@ func _plant(spot: Vector2, seed_id: String, player: int) -> Dictionary:
 			_next_id += 1
 		market.seeds[seed_id] -= 1
 		_put_plant(id, {"species": species.id, "variety": seed_id.begins_with(Species.SAVED),
-			"spot": place, "by": player}.merged(NEW_PLANT))
+			"spot": place, "by": player, "luck": randf()}.merged(NEW_PLANT))
 		patch["plants"][id] = plants[id].duplicate()
 	patch["market"] = market.to_dictionary()
 	return patch
@@ -878,7 +894,7 @@ func _pull(id: int, square: Vector2i) -> float:
 
 
 ## Picks the plant here, and with a better tool the ripe ones of its kind around it too.
-func _harvest(tool: Tool, first: int) -> Dictionary:
+func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 	var species := species_of(first)
 	var picked: Array[int] = [first]
 	for id: int in _by_bed[_bed_of[first]]:
@@ -889,22 +905,29 @@ func _harvest(tool: Tool, first: int) -> Dictionary:
 	var patch := {"soil": {}, "plants": {}}
 	var total := 0
 	var saved := 0
+	var biggest := 0.0
 	for id in picked:
 		if plants[id]["variety"] and plants[id]["picked"] == 0:
 			saved += 2
 		total += yield_of(id)
 		quality += quality_of(id) / picked.size()
+		biggest = maxf(biggest, size_of(id))
 		_pick(id, patch)
 	var count := species.count_text(total)
 	patch["say"] = "%s, %s." % [count, species.taste]
 	if is_past:
 		patch["say"] = "%s. %s" % [count, species.past]
 	elif quality < 0.55:
-		patch["say"] = "%s, small but sound." % count
+		patch["say"] = "%s, plain but sound." % count
 	if saved:
 		var packet := Species.SAVED + species.id
 		market.seeds[packet] = market.seeds.get(packet, 0) + saved
 		patch["say"] += " Saved %d %s seeds." % [saved, Species.VARIETIES[species.id]]
+	if biggest > 0.0:
+		var measured := market.measure(species, biggest)
+		patch["say"] += "\n" + GardenWords.size_text(species, measured, total)
+		if measured["is_record"]:
+			patch["record"] = measured.merged({"by": player})
 	patch["market"] = market.to_dictionary()
 	return patch
 
@@ -914,6 +937,7 @@ func _pick(id: int, patch: Dictionary) -> void:
 	var plant := plants[id]
 	market.put_in_basket(species, yield_of(id), quality_of(id))
 	plant["pollinated"] = false
+	plant["luck"] = randf()
 	plant["picked"] += 1
 	if species.is_yearly and (plant["picked"] >= species.picks or species.regrow_days <= 0.0):
 		finish_year(species, plant, current_day)
@@ -1849,6 +1873,9 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 		if not id is int or not raw["plants"][id] is Dictionary:
 			return null
 		var plant: Dictionary = OldPlots.settle(raw["plants"][id]).merged(NEW_PLANT)
+		# Plants from before there were sizes get their luck now.
+		if not raw["plants"][id].has("luck"):
+			plant["luck"] = randf()
 		if not garden._can_hold(plant):
 			return null
 		garden._put_plant(id, plant)

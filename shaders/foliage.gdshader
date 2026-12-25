@@ -6,6 +6,8 @@ render_mode cull_disabled, world_vertex_coords, alpha_to_coverage;
 #include "meadow.gdshaderinc"
 
 uniform float sway = 0.10;
+/// 1 for firs, pines and cypresses: feathered needle sprays instead of round leaves.
+uniform float needle = 0.0;
 
 global uniform float autumn;
 global uniform float bare;
@@ -40,7 +42,7 @@ void vertex() {
 	// Bend the free tips while the petioles follow the branch.
 	float tip = blade * smoothstep(0.18, 1.0, UV2.x);
 	float flutter = sin(TIME * 4.6 + UV.x * 31.0 + VERTEX.x);
-	VERTEX += (vec3(0.8, 0.15, 0.55) + round_normal * tip * flutter * 0.36) * gust * sway * UV.y;
+	VERTEX += (vec3(0.8, 0.15, 0.55) + round_normal * tip * flutter * mix(0.36, 0.12, needle)) * gust * sway * UV.y;
 	VERTEX = mix(VERTEX, MODEL_MATRIX[3].xyz, has_dropped);
 }
 
@@ -96,26 +98,42 @@ void fragment() {
 	float taper = 1.02 + p.x * (0.14 + 0.42 * grain);
 	float scallop = 0.064 * cos(12.0 * p.x + 2.0 * grain + p.y);
 	float contour = p.x * p.x + shoulder * shoulder * (taper + scallop) + 0.07 * daub;
+	float comb = 0.5;
+	if (needle > 0.5) {
+		// A pointed spray. Its needles sweep toward the tip, in fewer and broader tufts where
+		// single needles would be too fine to draw, and closed far away.
+		float along = (UV2.x - 0.12) / 0.86;
+		float across = abs(p.y);
+		float row = (along - across * 0.25) * 12.0 + grain * 3.0;
+		float fine = fwidth(row);
+		float tuft = 1.0 - abs(fract(row * 0.4) * 2.0 - 1.0);
+		comb = mix(mix(0.1, 1.0, tuft), 0.5, smoothstep(0.5, 1.2, fine));
+		comb = mix(1.0 - abs(fract(row) * 2.0 - 1.0), comb, smoothstep(0.16, 0.42, fine));
+		float reach = smoothstep(-0.3, 0.3, along) * (1.0 - pow(clamp(along, 0.0, 1.0), 2.8));
+		reach *= mix(0.42, 1.1, smoothstep(0.08, 0.72, comb));
+		contour = 0.83 * across / max(reach, 0.02);
+	}
 	float feather = clamp(fwidth(contour), 0.014, 0.18 + 0.21 * distance_fade);
 	ALPHA = 1.0 - blade * smoothstep(0.83 - feather, 0.83 + feather, contour);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ALPHA_ANTIALIASING_EDGE = 0.29;
 	ALPHA_TEXTURE_COORDINATE = UV2 * 128.0;
-	float edge = smoothstep(0.665, 0.84, contour);
+	float edge = smoothstep(0.665, 0.84, contour) * (1.0 - 0.75 * needle);
 	float midrib = (1.0 - smoothstep(0.0, 0.051, abs(p.y + 0.028 * sin(p.x * 4.0))))
 		* (1.0 - smoothstep(0.24, 0.9, abs(p.x)));
 	// Taper the secondary veins as they sweep from the midrib to the rim.
 	float vein = p.x - 0.55 * abs(p.y) - 0.18 * p.y * p.y + 0.053 * daub;
 	float width = mix(0.048, 0.014, smoothstep(0.0, 0.78, abs(p.y)));
 	float fork = 1.0 - smoothstep(0.004, width, abs(fract(vein * 2.35 + 0.5) - 0.5) / 2.35);
-	fork *= (1.0 - edge) * (1.0 - smoothstep(0.05, 0.72, abs(p.y)));
+	fork *= (1.0 - needle) * (1.0 - edge) * (1.0 - smoothstep(0.05, 0.72, abs(p.y)));
 	color *= 1.0 + detail * (0.14 * daub + 0.16 * p.x - 0.055 * p.y);
-	color += detail * vec3(0.086, 0.072, 0.022) * (edge * 0.91 + midrib * 1.28 + fork * 0.88 + 0.18 * daub);
+	color += detail * vec3(0.086, 0.072, 0.022) * (edge * 0.91 + midrib * mix(1.28, 0.32, needle) + fork * 0.88 + 0.18 * daub);
+	color *= 1.0 + needle * blade * (0.34 * comb - 0.17) * (1.0 - distance_fade);
 	// Let distant leaf clusters read as a single warm, shaded crown.
 	// Follow the resting branches so patches of light stay with the foliage in wind.
 	float bough = value_noise(cross_brush * 0.84 + brush * 0.37 + wash * 0.13);
 	float glow = smoothstep(0.24, 0.87, bough * 0.64 + from_sky * 0.52);
-	vec3 hue = mix(vec3(0.89, 0.93, 1.03), vec3(1.19, 1.06, 0.79), glow);
+	vec3 hue = mix(vec3(0.89, 0.93, 1.03), mix(vec3(1.19, 1.06, 0.79), vec3(1.08, 1.04, 0.90), needle), glow);
 	// Pull the outer sprays toward the shadow colour of their parent bough.
 	color *= mix(vec3(1.0), hue, 0.27 + 0.62 * distance_fade);
 	color *= 1.0 - blade * (0.05 + 0.08 * distance_fade) * (1.0 - glow);
@@ -127,7 +145,9 @@ void fragment() {
 	color += vec3(0.092, 0.063, 0.009) * sun_tip * canopy_light;
 	float rime = from_sky * (0.19 + 0.39 * sun_tip + 0.26 * smoothstep(0.48, 0.72, grain));
 	color = mix(color, FROST, frost_cover * rime);
-	ALBEDO = mix(color, SNOW, snow_on(round_normal.y, grain * 0.8));
+	// Green tips poke out of the snow on each spray.
+	float needle_snow = 1.0 - needle * blade * max(0.5 * (1.0 - comb), 0.85 * smoothstep(0.5, 0.85, UV2.x + 0.18 * abs(p.y)));
+	ALBEDO = mix(color, SNOW, snow_on(round_normal.y - 0.16 * needle, grain * mix(0.8, 0.25, needle)) * needle_snow);
 	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

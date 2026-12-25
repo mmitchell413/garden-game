@@ -48,6 +48,8 @@ var _reach := 1.0
 ## From bud (0) to ripe (1), or -1 when there is nothing.
 var _fruit := -1.0
 var _is_bare := false
+## How much bigger than usual the fruit is.
+var _girth := 1.0
 var _height := 1.0
 var _spread := 1.0
 
@@ -64,8 +66,9 @@ static func full_size(species_id: String) -> Vector2:
 	return Vector2(data["height"], data["spread"])
 
 
-func draw(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String, size: float, reach: float, fruit: float, is_bare: bool) -> void:
+func draw(mesh: PlantMesh, rng: RandomNumberGenerator, species_id: String, size: float, reach: float, fruit: float, is_bare: bool, girth := 1.0) -> void:
 	_mesh = mesh
+	_girth = girth
 	_rng = rng
 	_species_id = species_id
 	_data = look_for(species_id)
@@ -375,7 +378,7 @@ func _add_spike(top: Vector3, size: float, open: float, bloom: Dictionary, color
 func _add_fruit(at: Vector3, ripe: float, heading := 0.0) -> void:
 	var fruit: Dictionary = _data["fruit"]
 	var full: Array = fruit["size"]
-	var grown := lerpf(0.25, 1.0, smoothstep(0.0, 0.8, ripe))
+	var grown := lerpf(0.25, 1.0, smoothstep(0.0, 0.8, ripe)) * _girth
 	var wide: float = full[0] * grown
 	var high: float = full[1] * grown
 	var green := Color(fruit.get("unripe", "a3bb62"))

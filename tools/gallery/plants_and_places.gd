@@ -282,17 +282,16 @@ static func _grow_tree(kind: String, height: float, seeded: int) -> Foliage:
 		"Oak", "Tree in blossom":
 			foliage._add_tree(at, height, kind != "Oak")
 		"Fir", "Pine":
-			foliage._add_fir(at, height, Foliage.FIR if kind == "Fir" else Foliage.PINE, kind == "Pine")
+			foliage._add_conifer(at, height, kind == "Pine")
 		"Olive":
 			foliage._add_olive(at, height)
 		"Cypress":
-			foliage._add_cypress(at, height)
+			# Its place decides its shape, so each one stands a hair to the side.
+			foliage._add_cypress(Vector3.RIGHT * (seeded - 23) * 0.004, height)
 		"Palm":
 			foliage._add_palm(at, height)
 		"Mangrove":
 			foliage._add_mangrove(at, height)
-	var leaves := ShaderMaterial.new()
-	leaves.shader = Foliage.FOLIAGE_SHADER
 	for scene in foliage._groups:
-		foliage._draw(foliage._groups[scene], GardenKit.mesh(scene), leaves)
+		foliage._draw(foliage._groups[scene], GardenKit.mesh(scene), Foliage.leaves_for(scene))
 	return foliage
