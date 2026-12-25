@@ -5,6 +5,9 @@ extends HBoxContainer
 
 const KINDS_SHOWN := 3
 
+## The last morning report, one thing to a line.
+var morning_title := ""
+var morning: Array[String] = []
 var _left: VBoxContainer
 var _right: VBoxContainer
 
@@ -28,6 +31,12 @@ func refresh() -> void:
 	MenuParts.line(MenuParts.slip(_left, true), ToolIcons.weather(today.kind, 38),
 		"%s, %d°F by day and %d°F tonight" % [today.name_text(), roundi(today.high), roundi(today.low)],
 		CalendarCard.WEATHER_WORDS[today.kind] + frost)
+
+	if not morning.is_empty():
+		_left.add_child(CozyTheme.heading(morning_title, 26))
+		var report := MenuParts.slip(_left)
+		for note in morning:
+			MenuParts.line(report, null, note)
 
 	_left.add_child(CozyTheme.heading("In your garden", 26))
 	var needs := MenuParts.slip(_left)

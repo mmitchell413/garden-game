@@ -40,6 +40,7 @@ func _ready() -> void:
 	_test_controller()
 	_test_no_mark_is_left()
 	_test_guide()
+	_test_news_card()
 	_test_journal_ui()
 	_test_inventory()
 	_test_nodes_view()
@@ -820,6 +821,20 @@ func _test_no_mark_is_left() -> void:
 			if file.ends_with(".gd"):
 				for found in mark.search_all(FileAccess.get_file_as_string("res://src/%s/%s" % [folder, file])):
 					_check(not Controls.fill(found.get_string()).contains("{"), "%s in %s is filled in" % [found.get_string(), file])
+
+
+## The morning's news must not slip away before it has been read.
+func _test_news_card() -> void:
+	var card := preload("res://src/ui/news_card.gd").new()
+	add_child(card)
+	card.show_news("This morning", ["One.", "Two.", "Three."] as Array[String])
+	card.visible = true
+	_check(card.is_open() and card.is_unread(), "fresh news shows open")
+	card.pass_time(card.OPEN_SECONDS + 1.0)
+	_check(card.is_unread() and not card.is_open(), "it folds down and waits")
+	card.mark_read()
+	_check(not card.is_unread(), "reading it puts it away")
+	card.queue_free()
 
 
 func _test_journal_ui() -> void:
