@@ -73,7 +73,6 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 	_title.text = "%s · %s" % [Species.VARIETIES[species.id], species.label()] if special else species.label()
 	_subtitle.text = GardenWords.ready_text(garden, id, today)
 	_mark.text = GardenWords.mark_text(garden, id)
-	_mark.visible = _mark.text != ""
 	var scores := garden.needs(id, today)
 	for need: String in NEEDS:
 		if need == "water":
@@ -86,7 +85,9 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 	var tip := GardenWords.plant_tip(garden, id, today, snow)
 	if _divider.visible and _mark.text == "" and tip != GardenWords.room_tip(garden, id):
 		_mark.text = GardenWords.crowd_text(garden, id)
-		_mark.visible = _mark.text != ""
+	if _divider.visible and _mark.text == "":
+		_mark.text = GardenWords.pollen_text(garden, id, today.day)
+	_mark.visible = _mark.text != ""
 	_tip.text = Controls.fill(tip)
 
 

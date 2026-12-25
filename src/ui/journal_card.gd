@@ -683,7 +683,7 @@ func _show_visitor(habitat: String) -> void:
 	_kind.text = "Visited our garden" if seen else "Waiting for a first visit"
 	match habitat:
 		"bee_hotel":
-			_facts.text = "Build a bee hotel. Bees can set one extra fruit on uncovered blooms like cucumbers and strawberries."
+			_facts.text = "Build a bee hotel. Bees set one extra fruit on uncovered crops like cucumbers. With two kinds of flower in bloom close by, fruit can grow bigger too."
 		"butterfly_dish":
 			_facts.text = "Butterflies sip minerals from damp sand. Build a butterfly dish and keep a plant in bloom."
 		"ladybug_logs":

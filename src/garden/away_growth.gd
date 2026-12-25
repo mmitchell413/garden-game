@@ -2,7 +2,7 @@ extends RefCounted
 ## What a night does to a garden nobody is in. Plants get by on their own and grow a little
 ## slower than they would with care. In a garden somebody looked after earlier that day they grow
 ## as well as their care allows. Nothing dries out, freezes, bends or spoils, and what is ripe
-## waits to be picked.
+## waits to be picked. Bees and wind pollinate as usual.
 
 ## The share of a good night's growth and care that a plant manages by itself.
 const PACE := 0.7
@@ -14,6 +14,8 @@ static func grow(garden: Garden, today: DayWeather, tomorrow: DayWeather, was_vi
 		garden.festival_stops = 0
 	garden.current_day = tomorrow.day
 	garden._fill_hives(today.day)
+	var bees := Garden.insects_fly(today) and Garden.Pollination.has_bees(garden)
+	var open := Garden.Pollination.blooms(garden, today.day)
 	for id in garden.plants:
 		var species := garden.species_of(id)
 		var plant := garden.plants[id]
@@ -24,6 +26,7 @@ static func grow(garden: Garden, today: DayWeather, tomorrow: DayWeather, was_vi
 			continue
 		if garden.stage_of(id) == Garden.Stage.SPENT:
 			continue
+		var in_flower := garden.stage_of(id) == Garden.Stage.FLOWERING and open.has(id)
 		var was_small: bool = plant["growth"] < Garden.JUST_PLANTED
 		var high := garden.high_for(id, today)
 		var score := minf(species.warmth_score(high), species.light_score(garden.light_for(id, today))) * garden.room_of(id) * PACE
@@ -35,6 +38,8 @@ static func grow(garden: Garden, today: DayWeather, tomorrow: DayWeather, was_vi
 			plant["nights"] += 1
 		if garden.low_for(id, today) < Species.CHILL_BELOW:
 			plant["chill"] = mini(plant["chill"] + 1, 999)
+		if in_flower:
+			Garden.Pollination.raise(plant, Garden.Pollination.level_for(garden, id, open, bees))
 		Garden.advance(species, plant, score, today.day)
 		if garden.is_ready(id):
 			continue
