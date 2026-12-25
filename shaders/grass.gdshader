@@ -12,6 +12,8 @@ uniform float fade_distance = 46.0;
 // What is built on each square of the lawn: 0 nothing, 1 stepping stones, more for the rest.
 uniform sampler2D built : filter_nearest, repeat_disable;
 uniform vec2 built_half = vec2(14.4, 9.6);
+// Where decorations keep the grass down, over the whole land.
+uniform sampler2D stood : hint_default_black, filter_linear, repeat_disable;
 
 varying vec3 blade_color;
 varying float brush_phase;
@@ -61,6 +63,8 @@ void vertex() {
 		float under = 1.0 - smoothstep(0.31, 0.48, length(tile));
 		VERTEX.y -= (there > 1.5 ? 1.2 : there * (0.26 + 0.74 * under)) * height;
 	}
+
+	VERTEX.y -= textureLod(stood, root / ground_size + 0.5, 0.0).r * (height + 0.05);
 
 	vec3 base = meadow_color(root, lawn);
 	// Cool root shadows give way to yellow-green sunlit tips.

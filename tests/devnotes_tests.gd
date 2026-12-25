@@ -137,6 +137,15 @@ func _test_probe() -> void:
 	_equal(found["garden"]["coins"], Session.garden.market.coins, "coins")
 	_equal(found["player"]["tool"], "shovel", "tool")
 	_check(found["things"].any(func(thing: Dictionary) -> bool: return thing["kind"] == "piece"), "the first bed is there")
+	var layout := Session.garden.layout
+	var bench := layout.next_id
+	layout.put(bench, DecorSpots.create(PieceKind.find("bench"), Vector3(1.0, 0.0, 0.5), PI / 2.0, true))
+	var benches := Probe.things(get_tree(), 1000).filter(func(thing: Dictionary) -> bool: return thing["name"] == "bench")
+	layout.drop(bench)
+	_equal(benches.size(), 1, "a decoration that stands on no square")
+	if benches.size() == 1:
+		_equal(benches[0]["at"], Pick.numbers(MapData.ROOM + Vector3(1.0, 0.0, 0.5)), "and where it is in the cottage")
+		_equal([benches[0]["turn"], benches[0]["inside"]], [90, true], "and how it stands")
 	_check(not JSON.stringify(found["settings"]).contains("address"), "no addresses in a note")
 	_check(JSON.parse_string(JSON.stringify(found)) is Dictionary, "all of it fits in a file")
 	_equal(Probe.windows(get_tree()), [] as Array[String], "nothing open")

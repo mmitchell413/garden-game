@@ -80,91 +80,91 @@
 		"heat_gain": -10, "light": 0.75
 	},
 	"bee_hotel": {
-		"name": "bee hotel", "group": "wildlife", "layer": "ground", "placing": "fixed",
+		"name": "bee hotel", "group": "wildlife", "layer": "decor", "placing": "fixed", "foot": [1.1, 0.7], "outdoors": true,
 		"cost": 12, "note": "Bees nest in the reeds. Look on dry, calm days above 55°F."
 	},
 	"butterfly_dish": {
-		"name": "butterfly dish", "group": "wildlife", "layer": "ground", "placing": "fixed",
+		"name": "butterfly dish", "group": "wildlife", "layer": "decor", "placing": "fixed", "foot": [1.0, 1.0], "leans": true,
 		"cost": 16, "note": "Keep a plant in bloom. Look on dry, calm days above 55°F."
 	},
 	"ladybug_logs": {
-		"name": "ladybug logs", "group": "wildlife", "layer": "ground", "placing": "fixed",
+		"name": "ladybug logs", "group": "wildlife", "layer": "decor", "placing": "fixed", "foot": [1.0, 0.7], "outdoors": true, "leans": true,
 		"cost": 10, "note": "Ladybugs shelter here on dry, calm days above 55°F."
 	},
 	"birdhouse": {
-		"name": "birdhouse", "group": "wildlife", "layer": "ground", "placing": "fixed",
+		"name": "birdhouse", "group": "wildlife", "layer": "decor", "placing": "fixed", "foot": [0.7, 0.7], "outdoors": true,
 		"cost": 22, "note": "A perch for the robin in every season. Watch from a few steps away."
 	},
 	"beehive": {
-		"name": "beehive", "group": "wildlife", "layer": "ground", "placing": "fixed",
+		"name": "beehive", "group": "wildlife", "layer": "decor", "placing": "fixed", "foot": [1.05, 0.95], "outdoors": true,
 		"cost": 24, "note": "Bottle seasonal honey after three days, or two with flowers in bloom. Sell jars to Bramble."
 	},
 	"sanctuary": {
-		"name": "sanctuary", "group": "wildlife", "layer": "ground", "placing": "fixed",
+		"name": "sanctuary", "group": "wildlife", "layer": "decor", "placing": "fixed", "foot": [1.2, 1.2],
 		"cost": 0, "note": "Bugs from your journal visit these flowers in groups of up to six."
 	},
 	"picket_fence": {
-		"name": "pickets", "group": "decor", "layer": "decor", "placing": "line",
+		"name": "pickets", "group": "decor", "layer": "decor", "placing": "line", "foot": [1.6, 0.2],
 		"cost": 3, "craft": {"wood": 1}, "note": "Drag a row. Pickets join around corners and are low enough to hop over."
 	},
 	"bench": {
-		"name": "bench", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "bench", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [1.36, 0.65], "leans": true,
 		"cost": 14, "craft": {"wood": 5, "willow": 1}, "note": "A little oak seat with painted daisies. Hop up for a view of your beds."
 	},
 	"rose_arch": {
-		"name": "rose arch", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "rose arch", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [1.65, 0.6],
 		"cost": 22, "craft": {"wood": 3, "willow": 5}, "note": "A walk-through arch of woven willow and carved roses."
 	},
 	"glow_post": {
-		"name": "lantern", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "lantern", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [0.45, 0.45],
 		"cost": 12, "craft": {"wood": 2, "stone": 2}, "note": "Lights the way at dusk. The morning sun puts it out."
 	},
 	"flower_sign": {
-		"name": "sign", "group": "decor", "layer": "decor", "placing": "fixed",
-		"cost": 6, "craft": {"wood": 2}, "note": "A sunflower arrow. Pick it up and turn it to point the way."
+		"name": "sign", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [1.2, 0.3],
+		"cost": 6, "craft": {"wood": 2}, "note": "A sunflower arrow. Turn it to point the way."
 	},
 	"log_stool": {
-		"name": "log stool", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "log stool", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [0.7, 0.6], "leans": true,
 		"cost": 0, "craft": {"wood": 3}, "note": "A round of oak with a mossy cushion. Just the right height for a gnome."
 	},
 	"fire_ring": {
-		"name": "fire ring", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "fire ring", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [1.05, 1.05], "leans": true,
 		"cost": 0, "craft": {"stone": 5, "wood": 2, "pinecone": 2}, "note": "A ring of warm stones. It lights itself at dusk, and it is only ever cozy."
 	},
 	"stone_bath": {
-		"name": "birdbath", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "birdbath", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [0.8, 0.8],
 		"cost": 0, "craft": {"stone": 4, "clay": 2}, "note": "A clay basin on a stack of stones, kept full by the rain."
 	},
 	"clay_urn": {
-		"name": "clay urn", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "clay urn", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [0.8, 0.65], "leans": true,
 		"cost": 0, "craft": {"clay": 4}, "note": "A big red pot, planted up with trailing flowers that look after themselves."
 	},
 	"scarecrow": {
-		"name": "scarecrow", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "scarecrow", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [0.7, 0.5],
 		"cost": 0, "craft": {"willow": 4, "wood": 2}, "note": "A woven willow gnome with a felt hat. The birds are fond of him."
 	},
 	"cone_chime": {
-		"name": "pinecone chime", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "pinecone chime", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [0.45, 0.3],
 		"cost": 0, "craft": {"pinecone": 5, "wood": 1, "willow": 1}, "note": "Pinecones on a bent willow hook. They open for sun and close for rain."
 	},
 	"bloom_bunny": {
-		"name": "blossom bunny", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "blossom bunny", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [0.6, 0.6],
 		"cost": 0, "note": "A little hare carrying the first flowers of spring."
 	},
 	"sun_wheel": {
-		"name": "sun wheel", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "sun wheel", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [0.8, 0.5],
 		"cost": 0, "note": "A smiling sun carved for the summer fair."
 	},
 	"pie_pumpkin": {
-		"name": "prize pumpkin", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "prize pumpkin", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [0.75, 0.75],
 		"cost": 0, "note": "A wooden pumpkin from the autumn ramble."
 	},
 	"snow_friend": {
-		"name": "snow friend", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "snow friend", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [0.6, 0.6],
 		"cost": 0, "note": "A winter friend who stays through summer."
 	},
 	"moon_lamp": {
-		"name": "mooncap", "group": "decor", "layer": "decor", "placing": "fixed",
+		"name": "mooncap", "group": "decor", "layer": "decor", "placing": "fixed", "foot": [0.5, 0.5],
 		"cost": 0, "note": "A lantern made with three firefly lights. Glows at dusk."
 	},
 	"glasshouse": {

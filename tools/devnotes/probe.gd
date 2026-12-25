@@ -265,8 +265,13 @@ static func things(tree: SceneTree, most := MOST_THINGS) -> Array:
 		})
 	for id in here.layout.pieces:
 		var piece := here.layout.pieces[id]
-		var area := here.layout.area_of(id)
-		_add(found, "piece", id, piece["kind"], MapData.area_middle(area), {"square": [area.position.x, area.position.y], "size": [area.size.x, area.size.y]})
+		var more := {}
+		if DecorSpots.is_free(piece):
+			more = {"turn": roundi(rad_to_deg(piece["turn"])), "inside": piece["inside"]}
+		else:
+			var area := here.layout.area_of(id)
+			more = {"square": [area.position.x, area.position.y], "size": [area.size.x, area.size.y]}
+		_add(found, "piece", id, piece["kind"], here.layout.place_of(id), more)
 	for id in here.wilds.standing:
 		var node := here.wilds.standing[id]
 		_add(found, "node", id, node["kind"], map.on_ground(node["at"]), {"left": node["left"]})

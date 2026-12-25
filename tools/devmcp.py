@@ -267,7 +267,7 @@ TOOLS = [
         "{load:path} {pause:bool}. "
         "do takes the steps listed at the top of tools/playtest.sh: walk_to X Z, stand X Z, face X Y Z, look RIGHT UP, "
         "aim X Y (first bed), use SECONDS, tend X Y.., plant SPECIES X Y SHARE, square X Y, key ACTION, hour H, day N, "
-        "find WEATHER, coins N, materials N, node KIND, travel GARDEN, pad BUTTON... "
+        "ground X Z, room X Z (in the cottage), choose PIECE and fence X Z X Z (while building), find WEATHER, coins N, materials N, node KIND, travel GARDEN, pad BUTTON... "
         "check: {text}|{no_text}|{window}|{log}|{no_errors:true}|{path:'garden.coins',op,value}. "
         "Actions are in project.godot and src/core/controls.gd (move_forward, use_tool, interact, build, menu, pause...)."),
      "inputSchema": {"type": "object", "properties": {"steps": {"type": "array", "items": {"type": "object"}}},

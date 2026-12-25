@@ -1,0 +1,387 @@
+class_name DecorSpots
+extends RefCounted
+## Where decorations and wildlife homes can stand: anywhere that is dry, free and within reach,
+## turned any way, in the garden or in the cottage. They follow no grid.
+##
+## Such a piece has a "stand" instead of a square: a point in the world, or in the cottage when
+## it is "inside", counted from the middle of the floor. "turn" is in radians. A fence panel
+## also has a "length", or the "sides" it had when fences still followed the grid.
+
+const Plot := preload("res://src/garden/layout.gd")
+const NEW_PIECE := {"kind": "", "stand": Vector3.ZERO, "turn": 0.0, "inside": false, "by": 1, "paid": 0}
+## A piece turns this much with each press.
+const TURN_STEP := PI / 12.0
+## Panels of a fence are about this long, and stretch a little to end where the drag does.
+const PANEL := 1.6
+const PANEL_DEPTH := 0.2
+const SHORTEST_PANEL := 0.6
+const LONGEST_PANEL := 2.6
+const MOST_PANELS := 14
+## A fence begun or ended this close to another one joins it.
+const JOIN_REACH := 0.5
+## Pieces can touch, and even overlap by this much on each side.
+const LEEWAY := 0.05
+## Pieces this far apart in height are not in each other's way.
+const STOREY := 0.9
+## No two pieces this far apart can touch.
+const FAR_APART := 4.0
+## How far above or below the ground a floor to stand on can be, such as a bridge.
+const HIGHEST := 3.2
+const LOWEST := -0.5
+## Something this far above the ground stands on boards or a rock.
+const RAISED := 0.2
+## Above the reach of the tide.
+const STRAND := 0.35
+const FROM_EDGE := 0.4
+const FROM_NODE := 0.75
+## Room for a gnome to pass through a gate, and to see and use what turns up around the garden.
+const GATE_ROOM := 1.5
+const LANDMARK_ROOM := 0.35
+## Half of the floor inside the cottage, and the parts of it that have to stay clear: the way
+## in, and the bed. Middle and size.
+const ROOM_HALF := Vector2(3.88, 2.88)
+const ROOM_HEIGHT := 2.4
+const ROOM_WAY_IN := Rect2(-0.55, 1.4, 1.1, 1.6)
+const ROOM_BED := Rect2(-3.72, -2.9, 1.54, 2.24)
+
+
+## A turned rectangle on the ground.
+class Foot:
+	var middle: Vector2
+	var half: Vector2
+	var turn: float
+
+	func _init(at: Vector2, size: Vector2, turned := 0.0) -> void:
+		middle = at
+		half = size / 2.0
+		turn = turned
+
+	func right() -> Vector2:
+		return Vector2(cos(turn), -sin(turn))
+
+	func back() -> Vector2:
+		return Vector2(sin(turn), cos(turn))
+
+	func corners() -> PackedVector2Array:
+		var across := right() * half.x
+		var along := back() * half.y
+		return PackedVector2Array([middle + across + along, middle + across - along, middle - across - along, middle - across + along])
+
+	func grown(by: float) -> Foot:
+		return Foot.new(middle, (half + Vector2.ONE * by).max(Vector2.ONE * 0.02) * 2.0, turn)
+
+	func overlaps(other: Foot) -> bool:
+		var between := other.middle - middle
+		for axis: Vector2 in [right(), back(), other.right(), other.back()]:
+			if absf(between.dot(axis)) >= _reach_along(axis) + other._reach_along(axis):
+				return false
+		return true
+
+	func has_point(point: Vector2) -> bool:
+		var offset := point - middle
+		return absf(offset.dot(right())) <= half.x and absf(offset.dot(back())) <= half.y
+
+	func distance_to(point: Vector2) -> float:
+		var offset := point - middle
+		return (Vector2(absf(offset.dot(right())), absf(offset.dot(back()))) - half).max(Vector2.ZERO).length()
+
+	func _reach_along(axis: Vector2) -> float:
+		return absf(axis.dot(right())) * half.x + absf(axis.dot(back())) * half.y
+
+
+static func is_free(piece: Dictionary) -> bool:
+	return piece.has("stand")
+
+
+static func flat(stand: Vector3) -> Vector2:
+	return Vector2(stand.x, stand.z)
+
+
+static func foot_of(piece: Dictionary) -> Foot:
+	var size := PieceKind.find(piece["kind"]).foot
+	if piece.has("length"):
+		size = Vector2(piece["length"], PANEL_DEPTH)
+	elif piece.has("sides"):
+		size = Vector2.ONE * PANEL * 0.6
+	return Foot.new(flat(piece["stand"]), size, piece["turn"])
+
+
+static func foot_of_area(area: Rect2i) -> Foot:
+	var middle := MapData.area_middle(area)
+	return Foot.new(Vector2(middle.x, middle.z), Vector2(area.size) * MapData.SQUARE)
+
+
+## Where it is in the world.
+static func place_of(piece: Dictionary) -> Vector3:
+	return piece["stand"] + (MapData.ROOM if piece["inside"] else Vector3.ZERO)
+
+
+static func create(kind: PieceKind, stand: Vector3, turn: float, inside: bool) -> Dictionary:
+	var piece := NEW_PIECE.duplicate()
+	piece.merge({"kind": kind.id, "stand": stand, "turn": wrapf(turn, -PI, PI), "inside": inside}, true)
+	if kind.placing == PieceKind.Placing.LINE:
+		piece["length"] = PANEL
+	return piece
+
+
+## What a press here, or a drag from one point to another, would put down.
+static func plan(kind: PieceKind, from: Vector3, to: Vector3, turn: float, inside: bool, map: MapData) -> Array[Dictionary]:
+	var line := flat(to) - flat(from)
+	if kind.placing != PieceKind.Placing.LINE or line.length() < SHORTEST_PANEL:
+		return [create(kind, from, turn, inside)]
+	line = line.limit_length(MOST_PANELS * PANEL)
+	var count := maxi(roundi(line.length() / PANEL), 1)
+	var panels: Array[Dictionary] = []
+	for i in count:
+		var share := (i + 0.5) / count
+		var at := flat(from) + line * share
+		var height := lerpf(from.y, to.y, share)
+		# Follow the ground between the two ends, unless they stand on something.
+		if not inside and absf(from.y - map.height_at(from.x, from.z)) < RAISED and absf(to.y - map.height_at(to.x, to.z)) < RAISED:
+			height = map.height_at(at.x, at.y)
+		var panel := create(kind, Vector3(at.x, height, at.y), atan2(-line.y, line.x), inside)
+		panel["length"] = line.length() / count
+		panels.append(panel)
+	return panels
+
+
+## Slides a piece away from the walls of the cottage until it fits.
+static func slid_in(piece: Dictionary) -> Vector3:
+	var foot := foot_of(piece)
+	var room := ROOM_HALF - Vector2(foot._reach_along(Vector2.RIGHT), foot._reach_along(Vector2.DOWN))
+	return Vector3(clampf(piece["stand"].x, -room.x, room.x), piece["stand"].y, clampf(piece["stand"].z, -room.y, room.y))
+
+
+## The two ends of a panel, or the ends of an older fence piece.
+static func ends_of(piece: Dictionary) -> PackedVector3Array:
+	var basis := Basis(Vector3.UP, piece["turn"])
+	if piece.has("sides"):
+		var ends := PackedVector3Array()
+		for side in sides_of(piece):
+			ends.append(piece["stand"] + basis * Vector3(side.x, 0, side.y) * PANEL / 2.0)
+		return ends
+	var reach: Vector3 = basis.x * float(piece.get("length", PANEL)) / 2.0
+	return PackedVector3Array([piece["stand"] - reach, piece["stand"] + reach])
+
+
+static func sides_of(piece: Dictionary) -> Array[Vector2i]:
+	var sides: Array[Vector2i] = []
+	for i in Plot.SIDES.size():
+		if piece.get("sides", 0) & (1 << i):
+			sides.append(Plot.SIDES[i])
+	return sides
+
+
+## The end of a fence close to a point, and which way it leads on from there, or no direction
+## when more panels meet there already. The point itself when there is no fence.
+static func joined(garden: Garden, stand: Vector3, inside: bool) -> PackedVector3Array:
+	var best := PackedVector3Array([stand, Vector3.ZERO])
+	var nearest := JOIN_REACH
+	var map := Place.here.map()
+	for id in garden.layout.pieces:
+		var piece := garden.layout.pieces[id]
+		if piece["kind"] != "picket_fence" or piece["inside"] != inside:
+			continue
+		if piece["stand"].distance_to(stand) > LONGEST_PANEL + JOIN_REACH:
+			continue
+		var is_on_ground: bool = not inside and absf(piece["stand"].y - map.height_at(piece["stand"].x, piece["stand"].z)) < RAISED
+		for end in ends_of(piece):
+			var onward: Vector3 = piece["stand"].direction_to(end)
+			if is_on_ground:
+				end.y = map.height_at(end.x, end.z)
+			if end.distance_to(best[0]) < LEEWAY and nearest < JOIN_REACH:
+				best[1] = Vector3.ZERO
+			elif end.distance_to(stand) < nearest:
+				nearest = end.distance_to(stand)
+				best = PackedVector3Array([end, onward])
+	return best
+
+
+## Why this cannot stand here, or "" when it can. "moving" is left out of the count.
+static func why_not(garden: Garden, piece: Dictionary, map: MapData, market: Market, moving := 0) -> String:
+	var kind := PieceKind.find(piece["kind"])
+	var foot := foot_of(piece)
+	var reason := _why_not_in_room(kind, piece, foot) if piece["inside"] else _why_not_on_land(garden, piece, foot, map, market)
+	if reason != "":
+		return reason
+	for id in garden.layout.pieces:
+		var other := garden.layout.pieces[id]
+		if id == moving or not is_free(other) or other["inside"] != piece["inside"] or absf(other["stand"].y - piece["stand"].y) > STOREY:
+			continue
+		if absf(other["stand"].x - foot.middle.x) > FAR_APART or absf(other["stand"].z - foot.middle.y) > FAR_APART:
+			continue
+		if not foot.grown(-LEEWAY).overlaps(foot_of(other).grown(-LEEWAY)):
+			continue
+		# Panels meet and cross at any angle, but never lie on top of each other.
+		if kind.placing == PieceKind.Placing.LINE and other["kind"] == kind.id and flat(other["stand"]).distance_to(foot.middle) > PANEL * 0.3:
+			continue
+		return "There is already %s here" % garden.layout.kind_of(id).with_article()
+	return ""
+
+
+static func _why_not_in_room(kind: PieceKind, piece: Dictionary, foot: Foot) -> String:
+	if not kind.goes_inside:
+		return "This one belongs outdoors"
+	for corner in foot.grown(-LEEWAY).corners():
+		if absf(corner.x) > ROOM_HALF.x or absf(corner.y) > ROOM_HALF.y:
+			return "Too close to the wall"
+	if piece["stand"].y < -0.1 or piece["stand"].y > ROOM_HEIGHT:
+		return "Out of reach"
+	for clear: Array in [[ROOM_WAY_IN, "Leave the way in free"], [ROOM_BED, "The bed is for sleeping"]]:
+		var space: Rect2 = clear[0]
+		if foot.overlaps(Foot.new(space.get_center(), space.size)):
+			return clear[1]
+	return ""
+
+
+static func _why_not_on_land(garden: Garden, piece: Dictionary, foot: Foot, map: MapData, market: Market) -> String:
+	var at := foot.middle
+	var stand: Vector3 = piece["stand"]
+	if at.length() > map.reach_towards(at.angle()) - FROM_EDGE:
+		return "Keep it inside the garden"
+	var ground := map.ground_at(at)
+	if ground != "" and not Market.GROUNDS.is_open(Place.here, ground, market):
+		return "Open the gate to this part first"
+	var above := stand.y - map.height_at(at.x, at.y)
+	if above < LOWEST or above > HIGHEST:
+		return "Out of reach"
+	for point: Vector2 in Array(foot.grown(-LEEWAY).corners()) + [at]:
+		# Bridges and boardwalks are narrow, and some places have no other way across.
+		if map.is_on_boards(point):
+			return "Keep the crossing free"
+		if map.pond_distance(point) < 0.0 or map.stream_distance(point) < 0.0 or map.height_at(point.x, point.y) < map.sea + STRAND:
+			return "Too wet here" if above < RAISED else "Keep the crossing free"
+	for clear in ways_through(map):
+		if foot.distance_to(Vector2(clear.x, clear.y)) < clear.z:
+			return "Leave this spot free"
+	for id in garden.layout.pieces:
+		var other := garden.layout.pieces[id]
+		if is_free(other):
+			continue
+		var there := garden.layout.kind_of(id)
+		if there.is_bed() and foot.grown(-LEEWAY).overlaps(foot_of_area(garden.layout.area_of(id))):
+			return "Goes beside a bed, not in it"
+		if there.is_fixture() and foot.overlaps(fixture_foot(garden.layout.area_of(id))):
+			return "There is already %s here" % there.with_article()
+	for id in garden.wilds.standing:
+		if foot.distance_to(garden.wilds.standing[id]["at"]) < FROM_NODE:
+			return "Gather the %s here first" % RawMaterial.find(garden.wilds.standing[id]["kind"]).title
+	return ""
+
+
+## A tap or sprinkler is much smaller than its square.
+static func fixture_foot(area: Rect2i) -> Foot:
+	var foot := foot_of_area(area)
+	return Foot.new(foot.middle, Vector2.ONE * 0.5)
+
+
+## Places where gnomes appear, or stand to use something. X and Y are the point, Z how much
+## room it needs.
+static func ways_through(map: MapData) -> PackedVector3Array:
+	if map.kept_clear.is_empty():
+		map.kept_clear = _find_ways_through(map)
+	return map.kept_clear
+
+
+static func _find_ways_through(map: MapData) -> PackedVector3Array:
+	var clear := PackedVector3Array()
+	var step := map.cottage.direction_to(map.door)
+	var out := (map.tunnel_stand - map.tunnel).normalized()
+	for spot: Array in [[map.door, 0.7], [map.door + step * 0.95, 0.7], [map.spawn, 1.7], [map.mailbox, 0.5],
+			[map.tunnel_stand, 0.9], [map.tunnel_stand + out * 0.6 + out.orthogonal() * 0.9, 0.9],
+			[map.tunnel_stand + out * 0.6 - out.orthogonal() * 0.9, 0.9], [map.rod, 0.7]]:
+		clear.append(Vector3(spot[0].x, spot[0].y, spot[1]))
+	for id in map.homes:
+		clear.append(Vector3(map.porch(id).x, map.porch(id).y, 0.7))
+	for id in map.stalls:
+		clear.append(Vector3(map.stalls[id].x, map.stalls[id].y, 0.7))
+	for ground: Dictionary in map.land["grounds"].values():
+		if not ground.has("gate"):
+			continue
+		var gate := Vector2.from_angle(deg_to_rad(ground["gate"])) * MapData.EDGE_RADIUS
+		clear.append(Vector3(gate.x, gate.y, GATE_ROOM))
+	for side: Array in map.land["sides"]:
+		if side[3]:
+			var gate := Vector2.from_angle(deg_to_rad(side[0])) * Market.GROUNDS.SIDE_GATE
+			clear.append(Vector3(gate.x, gate.y, GATE_ROOM))
+	for spot in WildNodes.landmarks_of(map):
+		clear.append(Vector3(spot.x, spot.y, LANDMARK_ROOM))
+	return clear
+
+
+## Whether anything that stands free is in the way of a new bed, tap or sprinkler here.
+static func is_in_way(garden_layout: Layout, kind: PieceKind, area: Rect2i) -> bool:
+	var space := foot_of_area(area) if kind.is_bed() else fixture_foot(area)
+	return garden_layout.pieces.values().any(func(piece: Dictionary) -> bool:
+		return is_free(piece) and not piece["inside"] and space.overlaps(foot_of(piece).grown(-LEEWAY)))
+
+
+## Whether a gnome with its feet here would be stuck in it.
+static func is_over(piece: Dictionary, feet: Vector3) -> bool:
+	var offset := feet - place_of(piece)
+	return absf(offset.y) < 1.2 and foot_of(piece).distance_to(flat(feet) - flat(place_of(piece)) + flat(piece["stand"])) < 0.25
+
+
+static func is_piece(raw: Dictionary) -> bool:
+	for key: String in NEW_PIECE:
+		if typeof(raw.get(key)) != typeof(NEW_PIECE[key]):
+			return false
+	var kind := PieceKind.find(raw["kind"])
+	if kind == null or not kind.is_free() or not raw["stand"].is_finite() or not is_finite(raw["turn"]) or (raw["inside"] and not kind.goes_inside):
+		return false
+	if raw.has("length") and (not raw["length"] is float or not (raw["length"] >= SHORTEST_PANEL * 0.5 and raw["length"] <= LONGEST_PANEL)):
+		return false
+	return not raw.has("sides") or (raw["sides"] is int and raw["sides"] > 0 and raw["sides"] < 16)
+
+
+## Gives the pieces of an older save a place of their own: decorations and wildlife homes that
+## stood on squares, and what was on the six mats in the cottage.
+static func settle(raw: Dictionary) -> Dictionary:
+	var pieces: Dictionary = raw["pieces"].duplicate()
+	var next: int = raw["next_piece"]
+	var fences := {}
+	for id: Variant in pieces:
+		if pieces[id] is Dictionary and pieces[id].get("kind") is String and pieces[id]["kind"] == "picket_fence" and pieces[id].get("at") is Vector2i:
+			fences[pieces[id]["at"]] = true
+	for id: Variant in pieces:
+		var old: Variant = pieces[id]
+		if not old is Dictionary or is_free(old) or not old.get("kind") is String or not old.get("at") is Vector2i:
+			continue
+		var kind := PieceKind.find(old["kind"])
+		if kind == null or not kind.is_free():
+			continue
+		var piece: Dictionary = old.duplicate()
+		var facing: int = old["facing"] if old.get("facing") is int else 0
+		piece.erase("at")
+		piece.erase("size")
+		piece.erase("facing")
+		piece.merge({"stand": MapData.area_middle(Rect2i(old["at"], Vector2i.ONE)), "turn": wrapf(-facing * PI / 2.0, -PI, PI), "inside": false})
+		if kind.placing == PieceKind.Placing.LINE:
+			var sides := 0
+			for i in Plot.SIDES.size():
+				if fences.has(old["at"] + Plot.SIDES[i]):
+					sides |= 1 << i
+			if sides:
+				piece["sides"] = sides
+				piece["turn"] = 0.0
+			else:
+				piece["length"] = PANEL
+		pieces[id] = piece.merged(NEW_PIECE)
+	var room: Variant = raw.get("furnishings")
+	if room is Dictionary:
+		for slot: Variant in room:
+			var kind: PieceKind = PieceKind.find(room[slot]) if room[slot] is String else null
+			if not slot is int or slot < 0 or slot >= OLD_MATS.size() or kind == null or not kind.goes_inside:
+				continue
+			var spot := OLD_MATS[slot]
+			var piece := create(kind, spot, atan2(-spot.x, -spot.z), true)
+			piece["paid"] = kind.cost
+			pieces[next] = piece
+			next += 1
+	return raw.merged({"pieces": pieces, "next_piece": next}, true)
+
+
+const OLD_MATS: Array[Vector3] = [
+	Vector3(-3.0, 0, 0.52), Vector3(-2.36, 0, 2.05),
+	Vector3(-0.92, 0, -2.2), Vector3(1.05, 0, -2.2),
+	Vector3(3.1, 0, -1.56), Vector3(3.1, 0, 1.44)]

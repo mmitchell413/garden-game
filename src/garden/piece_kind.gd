@@ -28,6 +28,11 @@ var cost := 0
 ## Material id -> how many, for what can be crafted. With no cost as well, it can only be crafted.
 var craft: Dictionary[String, int] = {}
 var size := Vector2i.ONE
+## Pieces that stand free only: how wide and deep they are, in units, whether they can stand in
+## the cottage too, and whether they lean with a slope or stay upright.
+var foot := Vector2.ONE
+var goes_inside := false
+var leans := false
 ## The largest area that can be dragged out.
 var most := Vector2i.ONE
 ## Beds only: how high the soil and the sides stand, in units.
@@ -93,6 +98,10 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 		craft[material_id] = int(entry["craft"][material_id])
 	if entry.has("size"):
 		size = Vector2i(int(entry["size"][0]), int(entry["size"][1]))
+	if entry.has("foot"):
+		foot = Vector2(entry["foot"][0], entry["foot"][1])
+		goes_inside = not entry.get("outdoors", false)
+		leans = entry.get("leans", false)
 	if entry.has("most"):
 		most = Vector2i(int(entry["most"][0]), int(entry["most"][1]))
 	height = entry.get("height", height)
@@ -114,6 +123,16 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 
 func is_bed() -> bool:
 	return group == "beds"
+
+
+## Decorations and wildlife homes stand anywhere, turned any way. The rest follows the squares.
+func is_free() -> bool:
+	return layer == Layer.DECOR
+
+
+## Small things that stand in the middle of their square.
+func is_fixture() -> bool:
+	return group == "water" and layer == Layer.GROUND
 
 
 func is_heated() -> bool:
@@ -150,7 +169,7 @@ func cost_text() -> String:
 		return "Festival gift"
 	if is_craft_only():
 		return "Crafted"
-	return "%d coins%s" % [cost, " a square" if is_priced_by_square() else ""]
+	return "%d coins%s" % [cost, (" a panel" if is_free() else " a square") if is_priced_by_square() else ""]
 
 
 ## How warm a day feels to plants in or under this.

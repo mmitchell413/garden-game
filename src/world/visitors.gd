@@ -64,20 +64,22 @@ func _find_stops() -> void:
 	var garden := Session.garden
 	var spots := garden.visitor_spots(Session.today())
 	for habitat: String in spots:
-		var center := MapData.area_middle(garden.layout.area_of(spots[habitat]))
+		var piece := garden.layout.pieces[spots[habitat]]
+		# Shelters can stand anywhere and face any way.
+		var pose := BuildView.pose_of(piece) if DecorSpots.is_free(piece) else Transform3D(Basis.IDENTITY, garden.layout.place_of(spots[habitat]))
 		match habitat:
 			"bee_hotel":
-				_stops[2] = center + Vector3(0, 0.85, 0.54)
+				_stops[2] = pose * Vector3(0, 0.85, 0.54)
 				_blossom = _find_blossom(garden)
 			"butterfly_dish":
-				_stops[3] = center + Vector3.UP * 0.69
+				_stops[3] = pose * (Vector3.UP * 0.69)
 			"birdhouse":
-				bird_perch = center + Vector3(0, 1.073, 0.645)
+				bird_perch = pose * Vector3(0, 1.073, 0.645)
 			"ladybug_logs":
-				_log = center + Vector3(0.16, 0.652, 0.1)
+				_log = pose * Vector3(0.16, 0.652, 0.1)
 			"pond":
 				var half := Vector2(garden.layout.area_of(spots[habitat]).size) * MapData.SQUARE * 0.5
-				_frog.position = center + Vector3(half.x + 0.12, 0.42, half.y + 0.12)
+				_frog.position = pose * Vector3(half.x + 0.12, 0.42, half.y + 0.12)
 				_frog.show()
 
 

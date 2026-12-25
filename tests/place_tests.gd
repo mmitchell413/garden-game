@@ -51,7 +51,7 @@ func _equal(actual: Variant, expected: Variant, what: String) -> void:
 ## Every garden has room for a full set of resource nodes, day after day.
 func _test_nodes(place: Place) -> void:
 	var map := place.map()
-	var landmarks := WildNodes._landmarks(map)
+	var landmarks := WildNodes.landmarks_of(map)
 	var full := RawMaterial.all().size() * WildNodes.OF_EACH + WildNodes.EXTRA
 	var wilds := WildNodes.new()
 	for night in 40:
@@ -470,7 +470,7 @@ func _visit_houses(gnome: Gnome, map: MapData) -> void:
 		_check(gnome.belt.room_prompt().contains("note"), "read the note from " + id)
 		gnome.belt._unhandled_input(press)
 		_check(gnome.belt.room_prompt().contains(ToolBelt.HOUSE_NOTES[id]), "the letter belongs to " + id)
-		_check(gnome.belt._display == -1 and not gnome.belt._at_bed, "respect the furniture of " + id)
+		_check(not gnome.belt.in_own_home() and not gnome.belt._at_bed, "respect the furniture of " + id)
 		await _walk_to(gnome, Vector2(MapData.ROOM.x, MapData.ROOM.z + 2.0), 55)
 		gnome.belt._look()
 		gnome.belt._unhandled_input(press)
@@ -481,6 +481,8 @@ func _visit_houses(gnome: Gnome, map: MapData) -> void:
 func _test_walking(place: Place) -> void:
 	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
 	Place.here = place
+	# The garden began at home, and logs and stones set out for that map could block a lane here.
+	Session.garden.wilds.scatter(place.map(), 1, 1)
 	var world := World.new()
 	add_child(world)
 	world.enter()

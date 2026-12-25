@@ -1,7 +1,8 @@
 class_name Layout
 extends RefCounted
-## Where everything built on the lawn stands. The lawn is a grid of squares, and each square
-## can hold one piece in each layer, such as a bed with a trellis in it and a net above.
+## Where everything built stands. The lawn is a grid of squares, and each square can hold one
+## piece in each layer, such as a bed with a trellis in it and a net above. Decorations and
+## wildlife homes are here too, but stand free of the grid: see DecorSpots.
 ## Knows nothing about plants or soil, which are the garden's business.
 
 const SQUARES := Vector2i(18, 12)
@@ -12,12 +13,13 @@ const NEW_PIECE := {"kind": "", "at": Vector2i.ZERO, "size": Vector2i.ONE, "by":
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 
 ## Piece id -> the entries of NEW_PIECE. "at" is its first square, "by" who placed
-## it, and "paid" the coins that taking it back returns.
+## it, and "paid" the coins that taking it back returns. Free pieces have the entries of
+## DecorSpots.NEW_PIECE.
 var pieces: Dictionary[int, Dictionary] = {}
 var next_id := 1
 
 ## For each layer, square -> piece id. Kept in step by put() and drop().
-var _maps: Array[Dictionary] = [{}, {}, {}, {}, {}]
+var _maps: Array[Dictionary] = [{}, {}, {}, {}]
 
 
 static func squares_in(area: Rect2i) -> Array[Vector2i]:
@@ -32,6 +34,30 @@ func kind_of(id: int) -> PieceKind:
 	return PieceKind.find(pieces[id]["kind"])
 
 
+## Where a piece is in the world, on the ground.
+func place_of(id: int) -> Vector3:
+	return DecorSpots.place_of(pieces[id]) if DecorSpots.is_free(pieces[id]) else MapData.area_middle(area_of(id))
+
+
+## The free piece that covers this point of the lawn, or 0.
+func free_at(point: Vector3, inside := false) -> int:
+	for id in pieces:
+		var piece := pieces[id]
+		if DecorSpots.is_free(piece) and piece["inside"] == inside and DecorSpots.foot_of(piece).has_point(DecorSpots.flat(point)):
+			return id
+	return 0
+
+
+## Where decorations stand in the garden.
+func decorated() -> PackedVector2Array:
+	var spots := PackedVector2Array()
+	for piece: Dictionary in pieces.values():
+		if DecorSpots.is_free(piece) and not piece["inside"]:
+			spots.append(DecorSpots.flat(piece["stand"]))
+	return spots
+
+
+## Only for pieces on the squares of the lawn.
 func area_of(id: int) -> Rect2i:
 	return Rect2i(pieces[id]["at"], pieces[id]["size"])
 
@@ -72,11 +98,16 @@ func put(id: int, piece: Dictionary) -> void:
 	if pieces.has(id):
 		drop(id)
 	pieces[id] = piece
+	if DecorSpots.is_free(piece):
+		return
 	for square in squares_in(area_of(id)):
 		_maps[kind_of(id).layer][square] = id
 
 
 func drop(id: int) -> void:
+	if DecorSpots.is_free(pieces[id]):
+		pieces.erase(id)
+		return
 	var map := _maps[kind_of(id).layer]
 	for square in squares_in(area_of(id)):
 		if map.get(square) == id:
@@ -119,6 +150,8 @@ func why_not(kind: PieceKind, area: Rect2i, moving := 0, player := 1) -> String:
 		var reason := _why_not_square(kind, square, moving, player)
 		if reason != "":
 			return reason
+	if kind.layer == PieceKind.Layer.GROUND and not kind.paving and DecorSpots.is_in_way(self, kind, area):
+		return "Move the decoration first"
 	if kind.needs_bed() and not area_of(bed_at(area.position)).encloses(area):
 		return "It has to fit inside one bed"
 	return ""
@@ -136,13 +169,6 @@ func free_squares(kind: PieceKind, area: Rect2i, player := 1) -> Array[Vector2i]
 func _why_not_square(kind: PieceKind, square: Vector2i, moving: int, player: int) -> String:
 	if kind.needs_bed() and not bed_at(square):
 		return "Goes in a bed"
-	# Paths and decorations can be laid in either order and removed independently.
-	if kind.layer == PieceKind.Layer.DECOR:
-		var ground := piece_at(PieceKind.Layer.GROUND, square)
-		if ground and not kind_of(ground).paving:
-			return "Goes on grass or a path"
-	if kind.layer == PieceKind.Layer.GROUND and not kind.paving and piece_at(PieceKind.Layer.DECOR, square):
-		return "Move the decoration first"
 	var there := piece_at(kind.layer, square)
 	if there and there != moving:
 		var other := kind_of(there)
@@ -193,11 +219,15 @@ func watered_by(sprinkler: int) -> Array[Vector2i]:
 
 
 static func is_piece(raw: Variant) -> bool:
-	if not raw is Dictionary or not raw.has_all(NEW_PIECE.keys()):
+	if not raw is Dictionary:
 		return false
-	for key: String in NEW_PIECE:
-		if typeof(raw[key]) != typeof(NEW_PIECE[key]):
-			return false
+	var is_free := DecorSpots.is_free(raw)
+	if is_free and not DecorSpots.is_piece(raw):
+		return false
+	if not is_free:
+		for key: String in NEW_PIECE:
+			if typeof(raw.get(key)) != typeof(NEW_PIECE[key]):
+				return false
 	if raw.has("comb") or raw.has("honey"):
 		if raw.kind != "beehive" or not raw.get("comb") is int or raw.comb < 0 or raw.comb > Garden.FULL_COMB:
 			return false
@@ -205,9 +235,10 @@ static func is_piece(raw: Variant) -> bool:
 			return false
 		if raw.has("honey") and (not raw.honey is String or not Market.HONEY.has(raw.honey)):
 			return false
-	if raw.has("facing") and (not raw["facing"] is int or raw["facing"] < 0 or raw["facing"] > 3):
-		return false
 	if raw.has("made") and not raw["made"] is bool:
 		return false
-	return (PieceKind.find(raw["kind"]) != null and raw["size"].x > 0 and raw["size"].y > 0
+	if is_free:
+		return true
+	var kind := PieceKind.find(raw["kind"])
+	return (kind != null and not kind.is_free() and raw["size"].x > 0 and raw["size"].y > 0
 		and LAWN.encloses(Rect2i(raw["at"], raw["size"])))
