@@ -39,7 +39,7 @@ static func next_sighting(index: int, day: int, hour: float, is_bird: bool) -> D
 	return {}
 
 
-## "Today", a date here, or the garden to look in.
+## "Today", a date, or the garden to look in.
 static func next_visit(index: int, day: int, hour: float, is_bird: bool, opened := {}) -> String:
 	var visit := next_sighting(index, day, hour, is_bird)
 	if visit.is_empty():

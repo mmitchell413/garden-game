@@ -99,7 +99,9 @@ other five one of **40 things to find**, from a hermit crab in a rock pool to an
 moss. The note at the top left says where to look, and **Journal → Wildlife → Finds** keeps
 what you learn. A find you miss costs nothing and comes round again.
 
-One night's sleep brings a new morning to every garden you have opened. Plants grow gently
+All your gardens share one clock and calendar. Travel takes no time, and one night's sleep
+brings the next morning to every garden. A day lasts 15 minutes with one garden and 3 minutes
+longer for each one you open, up to half an hour with all six. Plants grow gently
 where nobody is, and never wilt, freeze or spoil there. In a garden you looked after earlier
 that day they grow as well as if you had stayed. The round door of the Mole Road has the
 morning's news from each garden.
@@ -237,8 +239,8 @@ building, buying and selling for them in the pause menu.
 
 From the 5th through the 9th of each season, look for three flower flags by the
 cottage path, the Mole Road and the market green. Walk up to each carving to collect
-it. The calendar lists the stops you still need. Friends can split up, and your
-progress waits in each garden. Complete the walk to unlock a free decoration for
+it. The calendar lists the stops you still need. Friends can split up, and each
+garden has a walk of its own during the same five days. Complete the walk to unlock a free decoration for
 all your gardens. Each season has its own design, and repeat walks earn compost.
 
 Choose **Decor** with **7** while building. Point anywhere you can walk, turn the piece with
@@ -264,9 +266,14 @@ visitor. Friends share discoveries and rewards across all gardens.
 
 - On dry, calm days above 55°F, look for a bee at the reeds and a ladybug on the logs.
   Butterflies visit the dish when a plant is in bloom.
-- A bee hotel can give uncovered flowering crops one extra fruit per picking. Try cucumbers,
-  zucchini, strawberries, pumpkins, cantaloupes, butternut squash, watermelons, raspberries,
-  blueberries, passionfruit or Meyer lemons. The bonus lasts until you pick the fruit.
+- A bee hotel or beehive gives uncovered crops in bloom one extra fruit per picking. Try
+  cucumbers, squash, melons, berries, passionfruit or Meyer lemons. With two kinds of flower in
+  bloom within four squares, or a second blueberry or passionfruit, fruit can grow bigger too.
+- Tomatoes, peppers, eggplants, okra, coffee and papayas set fruit by themselves, and bees make
+  it bigger. Olives like another olive close by.
+- Wind carries corn pollen. A block of four plants gives an extra ear on each, and three rows of
+  five can grow bigger ears. What pollination adds lasts until you pick, and a crop without it
+  still gives its usual harvest.
 - Look for a frog on the stones of an uncovered lily pond above 50°F, even in rain.
 - Watch the birdhouse from a few steps away in daylight. The robin visits in every season.
   Storms and hail keep all five visitors away from their shelters.

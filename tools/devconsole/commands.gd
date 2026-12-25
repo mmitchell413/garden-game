@@ -433,7 +433,7 @@ static func _jump_to(day: int) -> void:
 	garden.rained = 0.0
 	garden.festival_stops = 0
 	if Place.here.id == Place.HOME:
-		Session._select_outing({"garden": garden, "day": day, "hour": Session.clock.hour, "weather": Session.weather})
+		Session._select_outing(garden, Session.weather)
 	Session._scatter_nodes()
 	Session.sleepers.clear()
 	var notes: Array[String] = []

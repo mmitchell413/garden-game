@@ -83,14 +83,14 @@ func _find_stops() -> void:
 				_frog.show()
 
 
-## Choose a crop in bloom, preferring those which benefit from a bee.
+## Choose a crop in bloom, preferring those that still wait for a bee.
 func _find_blossom(garden: Garden) -> Vector3:
 	var target := 0
 	for id in garden.plants:
 		if garden.stage_of(id) != Garden.Stage.FLOWERING or garden.cover_of(id) or garden.is_resting(id, garden.current_day):
 			continue
 		target = id
-		if garden.species_of(id).id in Garden.BEE_CROPS:
+		if garden.species_of(id).pollination in Garden.Pollination.FOR_BEES and not garden.plants[id]["pollinated"]:
 			break
 	if not target:
 		return Vector3.INF

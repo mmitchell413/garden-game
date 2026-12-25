@@ -70,7 +70,9 @@ func _ready() -> void:
 
 
 func open() -> void:
-	_speech.text = "The moles dug these tunnels long ago. When you sleep, every garden wakes to a new morning. Ripe plants wait for you, and gardens you looked after that day grow best."
+	_speech.text = "The moles dug these tunnels long ago. It is the same day and hour in every garden, and one sleep brings the morning to them all. Ripe plants wait for you, and gardens you looked after that day grow best."
+	if GardenCalendar.festival_open(Session.clock.day):
+		_speech.text += " The %s is on in every garden." % GardenCalendar.FESTIVALS[GardenCalendar.season_of(Session.clock.day)]
 	_asked = ""
 	visible = true
 	CozyTheme.reveal(self)
@@ -166,30 +168,26 @@ static func make_row(place: Place, market: Market, button: Button = null) -> Con
 	return paper
 
 
-## What this morning has brought to a garden the group knows.
+## What today has brought to a garden the group knows.
 static func find_text(place: Place) -> String:
 	var is_here := place.id == Place.here.id
 	if not is_here and not Session.visits.has(place.id):
 		return ""
 	var news: String = Session.outing_clue() if is_here else str(Session.visits[place.id].get("find", ""))
-	var day: int = Session.clock.day if is_here else Session.visits[place.id]["day"]
 	if news != "" and not news.begins_with("Found today"):
-		news = "This morning: " + news
-	if GardenCalendar.festival_open(day):
-		news = ("%s The %s is on." % [news, GardenCalendar.FESTIVALS[GardenCalendar.season_of(day)]]).strip_edges()
+		news = "Today: " + news
 	return news
 
 
-## The date there and what is waiting, or how far off it still is.
+## What is waiting there, or how far off it still is.
 static func state_text(place: Place, market: Market) -> String:
 	if place.id == Place.here.id:
 		return "You are here"
 	if Session.visits.has(place.id):
 		var visit: Dictionary = Session.visits[place.id]
-		var text := GardenCalendar.label(visit["day"])
 		if visit["ready"]:
-			return "%s, %d ready to pick" % [text, visit["ready"]]
-		return "%s, %d plant%s waiting" % [text, visit["plants"], "" if visit["plants"] == 1 else "s"] if visit["plants"] else "%s, nothing planted" % text
+			return "%d ready to pick" % visit["ready"]
+		return "%d plant%s growing" % [visit["plants"], "" if visit["plants"] == 1 else "s"] if visit["plants"] else "Nothing planted"
 	if market.gardens.has(place.id):
 		return "Open, and not visited yet"
 	return "%s coins to go" % grouped(place.cost - market.coins) if market.coins < place.cost else ""
