@@ -164,7 +164,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("right_tool"):
 		if offer.get("tool", -1) >= 0:
 			choose(offer["tool"])
-		elif tool == Garden.Tool.SHOVEL and dig_choices().size() > 1:
+		elif picks_dig_count():
 			dig_count = next_dig_count()
 			_look()
 	elif event.is_action_pressed("next_seed"):
@@ -187,6 +187,13 @@ func take_packet(species: Species, saved := false) -> void:
 ## How many holes the group's shovel can dig at once.
 func dig_choices() -> Array[int]:
 	return Garden.HOLES_AT_ONCE.filter(func(count: int) -> bool: return count <= Session.garden.most_holes())
+
+
+## Whether the shovel is over open soil and can dig more than one hole at once. Clay patches
+## are dug with it too, but have no soil to look at.
+func picks_dig_count() -> bool:
+	return (tool == Garden.Tool.SHOVEL and not target.is_empty() and not target["plant"]
+		and offer.get("tool", -1) < 0 and dig_choices().size() > 1)
 
 
 func next_dig_count() -> int:

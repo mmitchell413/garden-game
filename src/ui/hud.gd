@@ -1083,7 +1083,7 @@ func _prompt_text() -> String:
 	if offer.is_empty() or offer["text"] == "":
 		return ""
 	if offer["can"]:
-		if _belt.tool == Garden.Tool.SHOVEL and offer["tool"] < 0 and not _belt.target["plant"] and _belt.dig_choices().size() > 1:
+		if _belt.picks_dig_count():
 			return "{use_tool}   %s\n{right_tool}   Dig %s at once" % [offer["text"], _belt.next_dig_count()]
 		# A moist square may still have room for an optional top-up.
 		if _belt.tool == Garden.Tool.CAN and _belt.target.get("plant", 0):
