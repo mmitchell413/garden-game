@@ -523,6 +523,13 @@ static func reveal_note(variety: Variety) -> String:
 	return "The mystery %s is %s! Pick it to save its %s." % [variety.species.title, variety.title, variety.species.starts_noun(2)]
 
 
+## The morning news of a cross made by wind or bees.
+static func cross_note(cross: Cross) -> String:
+	if cross.by_wind:
+		return "Blue pollen blew into the %s! Pick %s to save its %s." % [cross.species.title, Variety.find(cross.gives.keys()[0]).title, cross.species.starts_noun(2)]
+	return "Bees crossed %s! The next harvest will hold mystery seeds." % cross.title
+
+
 ## What a crop can be crossed with, for the journal, or "".
 static func crossing_fact(species: Species) -> String:
 	var others: Array[String] = []
@@ -536,12 +543,12 @@ static func crossing_fact(species: Species) -> String:
 	return ""
 
 
-## What a packet is called, such as "radish seeds", "Plum Pearl seeds" or "Red Velvet × Snow Dragon seeds".
+## What a packet is called, such as "radish seeds", "Plum Pearl seeds" or "mystery snapdragon seeds".
 static func packet_title(packet: String, count := 2) -> String:
 	var species := Species.packet(packet)
 	var cross := Cross.in_packet(packet)
 	var variety := Variety.in_packet(packet)
-	return "%s %s" % [cross.title if cross else variety.title if variety else species.title, species.starts_noun(count)]
+	return "%s %s" % ["mystery " + species.title if cross else variety.title if variety else species.title, species.starts_noun(count)]
 
 
 ## What there is to say about crossing a plant, or "".
@@ -582,6 +589,9 @@ static func arrival_notes(place: Place, garden: Garden, today: DayWeather) -> Ar
 		for id in garden.plants:
 			if garden.is_ready(id):
 				ready[garden.species_of(id).id] = ready.get(garden.species_of(id).id, 0) + 1
+		for id in garden.growing_varieties():
+			if not Variety.find(id).is_known(garden.market):
+				notes.push_front("%s is growing here now! Pick it to save its %s." % [Variety.find(id).title, Variety.find(id).species.starts_noun(2)])
 		if not ready.is_empty():
 			notes.append("Ready to pick: %s." % _list(ready))
 		if today.has_frost():
@@ -612,11 +622,7 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 	for id: String in report.get("revealed", {}):
 		notes.append(reveal_note(Variety.find(id)))
 	for packet: String in report.get("crossed", {}):
-		var cross := Cross.in_packet(packet)
-		if cross.by_wind:
-			notes.append("Blue pollen blew into the %s! Pick %s to save its %s." % [cross.species.title, Variety.find(cross.gives.keys()[0]).title, cross.species.starts_noun(2)])
-		else:
-			notes.append("Bees crossed %s. The next harvest will hold mystery seeds." % cross.title)
+		notes.append(cross_note(Cross.in_packet(packet)))
 	for habitat: String in report.get("visitors", []):
 		var who := "A %s found the %s" % [Market.VISITOR_NAMES[habitat].to_lower(), PieceKind.find(habitat).title]
 		var gift := Species.find(Market.VISITOR_GIFTS[habitat])

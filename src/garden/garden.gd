@@ -393,7 +393,7 @@ static func finish_year(species: Species, plant: Dictionary, day: int) -> void:
 ## A mystery plant shows what it is once it flowers. Returns whether it just did.
 func reveal(id: int) -> bool:
 	var plant := plants[id]
-	if plant["mystery"] == "" or not stage_of(id) in [Stage.FLOWERING, Stage.RIPE, Stage.PAST]:
+	if plant["mystery"] == "" or not Cross.has_opened(self, id):
 		return false
 	plant["variety"] = Cross.in_packet(plant["mystery"]).grow(randf())
 	plant["mystery"] = ""

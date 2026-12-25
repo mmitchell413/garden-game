@@ -1980,6 +1980,8 @@ func _put_pair(one: String, other: String) -> Garden:
 	for i in 2:
 		var parent: String = [one, other][i]
 		_put_blooming(garden, i + 1, Species.packet(parent).id, BED + Vector2(i * 2.0, 0))
+		if garden.species_of(i + 1).picture == "flower":
+			garden.plants[i + 1]["growth"] = garden.species_of(i + 1).days - 0.1
 		garden.plants[i + 1]["variety"] = parent.trim_prefix(Species.SAVED) if parent.begins_with(Species.SAVED) else ""
 	return garden
 
@@ -2082,6 +2084,17 @@ func _test_crossing_overnight() -> void:
 		if not report["crossed"].is_empty():
 			break
 	_equal([corn.plants[1]["variety"], corn.plants[2]["variety"]], ["starlit_ear", "midnight_ear"], "the wind speckles the yellow ears")
+	_check(GardenWords.cross_note(Cross.between("corn", "saved:midnight_ear")) in GardenWords.morning_notes(report, corn, _fine_day()), "corn makes the news")
+	_check("Starlit Ear is growing" in "\n".join(GardenWords.arrival_notes(Place.here, corn, _fine_day())), "and is pointed out on coming back")
+	var still := _put_pair("corn", "saved:midnight_ear")
+	var nights := 0
+	for night in 30:
+		still.market.nights = night
+		nights += Cross.overnight(still, night, false).size()
+	_equal(nights, 10, "the wind never takes more than three nights")
+	var bud := _put_pair("saved:red_velvet", "saved:snow_dragon")
+	bud.plants[1]["growth"] = bud.species_of(1).days - bud.species_of(1).bloom_days() + 0.1
+	_check(Cross.possible(bud, 1, 2) == null, "green buds have no pollen yet")
 	_check("Starlit Ear" in "\n".join(GardenWords.morning_notes(report, corn, _fine_day())), "and the morning note says so")
 
 

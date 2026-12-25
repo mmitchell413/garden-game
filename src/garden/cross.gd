@@ -12,8 +12,12 @@ const Pollination := preload("res://src/garden/pollination.gd")
 ## Mystery seeds in Market.seeds are this and the packets of both parents.
 const MARK := "cross:"
 const SEEDS := 2
-## Bees and wind manage each cross once in this many fine days.
+## Bees manage each cross once in this many fine days. Wind never needs more nights than its own number,
+## because corn flowers for a week and no brush can help it.
 const CHANCE := 4
+const WINDY_NIGHTS := 3
+## How far open flowers are, from 0 to 1, once they show their colors.
+const OPEN := 0.4
 
 static var _all: Dictionary[String, Cross] = {}
 
@@ -116,11 +120,19 @@ static func parent_of(plant: Dictionary) -> String:
 	return Species.SAVED + plant["variety"] if plant["variety"] != "" else plant["species"]
 
 
+## Whether its flowers have opened far enough to show their colors. Buds do not count.
+static func has_opened(garden: Garden, id: int) -> bool:
+	if garden.stage_of(id) in [Garden.Stage.RIPE, Garden.Stage.PAST]:
+		return true
+	return garden.stage_of(id) == Garden.Stage.FLOWERING \
+		and (garden.species_of(id).picture != "flower" or PlantShapes.look_of(garden, id)["fruit"] >= OPEN)
+
+
 ## Flowers that are picked, and crops that go on flowering, still have pollen when they are ripe.
 static func is_in_bloom(garden: Garden, id: int) -> bool:
 	var species := garden.species_of(id)
 	var stage := garden.stage_of(id)
-	return (stage == Garden.Stage.FLOWERING or (stage == Garden.Stage.RIPE and (species.picture == "flower" or species.regrow_days > 0.0))) \
+	return ((stage == Garden.Stage.FLOWERING and has_opened(garden, id)) or (stage == Garden.Stage.RIPE and (species.picture == "flower" or species.regrow_days > 0.0))) \
 		and not garden.is_resting(id, garden.current_day)
 
 
@@ -162,7 +174,7 @@ static func overnight(garden: Garden, day: int, bees: bool) -> Dictionary[int, S
 	if open.size() < 2:
 		return made
 	for cross in all():
-		if not (bees or cross.by_wind) or hash([cross.packet, day, garden.market.nights]) % CHANCE != 0 or not cross.is_wanted(garden):
+		if not (bees or cross.by_wind) or not cross.is_wanted(garden):
 			continue
 		for to: int in open:
 			# Yellow kernels take the color, and bees get under no cover.
@@ -170,6 +182,8 @@ static func overnight(garden: Garden, day: int, bees: bool) -> Dictionary[int, S
 				continue
 			if open.any(func(from: int) -> bool:
 					return possible(garden, from, to) == cross and (cross.by_wind or not garden.cover_of(from))):
-				made[to] = cross.packet
+				# The plant's own number keeps gardens from sharing their lucky days.
+				if (garden.market.nights + to) % WINDY_NIGHTS == 0 if cross.by_wind else hash([cross.packet, day, garden.market.nights, to]) % CHANCE == 0:
+					made[to] = cross.packet
 				break
 	return made

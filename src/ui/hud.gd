@@ -1193,11 +1193,15 @@ func _prompt_text() -> String:
 			action = "Cross it with %s" % _parent_title(_belt.pollen_from)
 		elif not _belt.brush_count:
 			action = "Take pollen for %s" % _parent_title(_belt.cross_partner)
+		elif _belt.cross_partner:
+			action += ", and take pollen for %s" % _parent_title(_belt.cross_partner)
 		return ("{interact}   %s\n%s" % [action, _offer_prompt().replace("\n\n", "\n")]).strip_edges()
 	if _belt.cross_partner and _belt.pollen_from:
 		return ("Pollen on the brush. Now brush %s\n%s" % [_parent_title(_belt.cross_partner), _offer_prompt().replace("\n\n", "\n")]).strip_edges()
 	if _belt.seat_target != Session.NO_SEAT:
 		return ("%s\n{interact}   Sit down" % _offer_prompt()).strip_edges()
+	if _offer_prompt() == "" and Session.garden.plants.has(_belt.pollen_from):
+		return "%s pollen on the brush" % Species.capitalized(Cross.parent_title(Cross.parent_of(Session.garden.plants[_belt.pollen_from])))
 	return _offer_prompt()
 
 
@@ -1294,11 +1298,15 @@ func _news_lines() -> Array[String]:
 		lines = _morning_report.duplicate()
 		lines.push_front(Session.garden.first_days.clue(Session.clock.day))
 	# The card has room for two, and a find is the rarest news of all.
+	var rare: Array[String] = []
 	for variety in Variety.all():
-		for find: String in [GardenWords.find_note(variety), GardenWords.reveal_note(variety)]:
-			if find in lines:
-				lines.erase(find)
-				lines.push_front(find)
+		rare.append_array([GardenWords.find_note(variety), GardenWords.reveal_note(variety)])
+	for cross in Cross.all():
+		rare.append(GardenWords.cross_note(cross))
+	for note in rare:
+		if note in lines:
+			lines.erase(note)
+			lines.push_front(note)
 	return lines
 
 

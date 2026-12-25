@@ -391,7 +391,7 @@ func petal(base: Vector3, along: Vector3, face: Vector3, length: float, width: f
 			_normals.append((normal - side * edge * curl * 2.0).normalized())
 			var shade := (vein if edge == 0.0 else color).lerp(tip, share)
 			if rim_color.a > 0.0:
-				shade = shade.lerp(rim_color, rim * rim * lerpf(0.4, 0.95, share))
+				shade = shade.lerp(rim_color, rim * rim * lerpf(0.3, 0.85, share))
 			if flame.a > 0.0 and rim < 0.5:
 				shade = shade.lerp(flame, (1.0 - rim) * (1.0 - smoothstep(0.65, 1.0, share)))
 			_colors.append(Color(shade * (0.69 + 0.28 * share + 0.07 * rim), healthy))
