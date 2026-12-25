@@ -330,6 +330,7 @@ func _press_pad(words: PackedStringArray) -> bool:
 		for is_down: bool in [true, false]:
 			var press := InputEventJoypadButton.new()
 			press.button_index = button as JoyButton
+			press.device = Controls.SCRIPTED_PAD
 			press.pressed = is_down
 			Input.parse_input_event(press)
 			await _frames(roundi(words[2].to_float() * FRAMES_PER_SECOND) if is_down and words.size() > 2 else 4)
