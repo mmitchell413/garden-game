@@ -427,10 +427,15 @@ static func next_season(species: Species, day: int) -> String:
 	return species.seasons[0]
 
 
+## Whether this is the first visit, which lasts until the group leaves.
+static func is_new(place: Place, garden: Garden) -> bool:
+	return place.welcome != "" and not garden.market.left_on.has(place.id)
+
+
 ## What to know on coming to a garden.
 static func arrival_notes(place: Place, garden: Garden, today: DayWeather) -> Array[String]:
 	var notes: Array[String] = []
-	if place.welcome != "" and not garden.market.left_on.has(place.id):
+	if is_new(place, garden):
 		var gift := Species.find(place.welcome)
 		var is_asleep := garden.plants.values().any(func(plant: Dictionary) -> bool: return plant["asleep"])
 		notes.append("The moles have dug you a bed and planted %s young %s plants%s. Your seeds, coins and tools came along." % [
