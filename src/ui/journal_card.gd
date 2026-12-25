@@ -879,15 +879,27 @@ func _on_plant() -> void:
 	chosen.emit(_species, _page == SAVED)
 
 
+func _match_screen() -> void:
+	var scale := maxf(get_viewport().get_final_transform().get_scale().x, 1.0)
+	var pixels := Vector2i((Vector2(PREVIEW) * scale).round())
+	if _viewport.size != pixels:
+		_viewport.size = pixels
+
+
 func _make_preview() -> Control:
-	var frame := SubViewportContainer.new()
+	var frame := TextureRect.new()
 	frame.custom_minimum_size = Vector2(PREVIEW)
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_viewport.size = PREVIEW
+	# The page is drawn larger on big screens, so the picture is drawn with as many pixels.
+	frame.draw.connect(_match_screen)
+	get_viewport().size_changed.connect(_match_screen)
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = true
 	_viewport.msaa_3d = Viewport.MSAA_4X
 	frame.add_child(_viewport)
+	frame.texture = _viewport.get_texture()
 	# Far below the garden, where the plant shader lets no snow settle.
 	var stand := Node3D.new()
 	stand.position.y = PREVIEW_DEPTH
