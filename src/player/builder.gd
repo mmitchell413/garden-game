@@ -30,6 +30,8 @@ const EYE_ROOM := 0.15
 ## Anything flatter than this can be stood on. Beside a wall or a trunk, a piece goes at its foot.
 const FLAT_ENOUGH := 0.6
 const FROM_WALL := 0.4
+## The same for what has its back to it, such as a mouse door.
+const FROM_TRUNK := 0.11
 ## Holding the key turns a piece again and again after a moment.
 const TURN_WAIT := 0.35
 const TURN_REPEAT := 0.08
@@ -38,6 +40,8 @@ const NOWHERE := Vector2i(-1, -1)
 
 var is_open := false
 var group := 0
+## What is in hand stands with its back to a wall or a trunk.
+var _is_backed := false
 ## The piece looked at, or 0, and the one being moved, or 0.
 var piece := 0
 var carrying := 0
@@ -103,7 +107,7 @@ func options() -> Array[PieceKind]:
 	var market := Session.garden.market
 	var ready: Array[PieceKind] = []
 	for item in kinds:
-		if item.takes_flower():
+		if item.has_choice():
 			for made: String in market.crafted.keys() + [_choices[group]]:
 				var variant := PieceKind.find(made)
 				if variant and variant.base == item.id and not variant in ready:
@@ -619,13 +623,18 @@ func _top_looked_at() -> Vector3:
 
 
 func _ground_looked_at() -> Vector3:
+	_is_backed = false
 	var from := global_position
 	var hit := _cast(from, from - global_basis.z * (ROOM_REACH if _belt.indoors() else REACH))
 	if hit.is_empty():
 		return UNSEEN
 	var normal: Vector3 = hit["normal"]
 	if normal.y < FLAT_ENOUGH:
-		var beside: Vector3 = hit["position"] + Vector3(normal.x, 0.0, normal.z).normalized() * FROM_WALL
+		var away := Vector3(normal.x, 0.0, normal.z).normalized()
+		_is_backed = _in_hand().is_backed
+		if _is_backed:
+			_turn = atan2(away.x, away.z)
+		var beside: Vector3 = hit["position"] + away * (FROM_TRUNK if _is_backed else FROM_WALL)
 		hit = _cast(beside, beside + Vector3.DOWN * 8.0)
 		if hit.is_empty() or hit["normal"].y < FLAT_ENOUGH:
 			return UNSEEN
@@ -650,7 +659,7 @@ func _why_no_space() -> String:
 	for one in _planned:
 		if DecorSpots.is_over(one, _gnome.position):
 			return "Step aside first"
-	if _planned[0].has("length") or _in_hand().hangs:
+	if _planned[0].has("length") or _in_hand().hangs or _is_backed:
 		return ""
 	var foot := DecorSpots.foot_of(_planned[0])
 	_box.size = Vector3(foot.half.x * 1.5, 0.5, foot.half.y * 1.5)

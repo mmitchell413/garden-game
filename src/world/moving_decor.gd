@@ -1,12 +1,14 @@
 class_name MovingDecor
 extends Node3D
 ## The parts of a decoration that move: a gate that opens for gnomes, blades that turn in the
-## wind, the shadow on a sundial, water that wells up, a chair that rocks and a cap that springs.
+## wind, the shadow on a sundial, water that wells up, a chair that rocks, a cap that springs,
+## bells and baskets that sway, smoke from a stove and leaves that come and go with the seasons.
 ##
 ## Everybody sees these for themselves, worked out from where the gnomes are and the weather.
 
 const PART := "res://assets/models/structures/%s.glb"
-const MOVES: Array[String] = ["garden_gate", "whirligig", "sundial", "bubble_stone", "rocking_chair", "toadstool_seat"]
+const MOVES: Array[String] = ["garden_gate", "whirligig", "sundial", "bubble_stone", "rocking_chair", "toadstool_seat",
+	"swing_seat", "hanging_basket", "wind_bells", "frog_spout", "clay_stove", "willow_tunnel", "wishing_well"]
 ## How close a gnome comes before the gate opens, and how far it swings.
 const GATE_REACH := 1.5
 const GATE_ANGLE := 1.62
@@ -27,9 +29,29 @@ const ROCK_FADE := 4.5
 const RIPPLES := 3
 const RIPPLE_SECONDS := 2.6
 const WATER_TOP := 0.665
+## The beam a swing hangs from, and how far it swings: a little in the wind, more with a gnome.
+const BEAM := Vector3(0.0, 1.5, 0.0)
+const BREEZE_ANGLE := 0.022
+const SWING_ANGLE := 0.1
+const SWING_SPEED := 1.9
+const HOOK := Vector3(0.33, 1.42, 0.0)
+const BELLS: Array[Vector3] = [Vector3(-0.24, 1.23, 0.0), Vector3(-0.075, 1.23, 0.0), Vector3(0.09, 1.23, 0.0), Vector3(0.24, 1.23, 0.0)]
+## Seconds between clinks when the air is nearly still. Wind makes them come sooner.
+const CLINK_SECONDS := 9.0
+const CLINK_REACH := 9.0
+const MOUTH := Vector3(0.0, 0.497, 0.025)
+const SPLASH := Vector3(0.0, 0.124, 0.215)
+const CHIMNEY := Vector3(0.0, 1.16, 0.0)
+## Smoke rises once it is this dark, as fires are lit.
+const SMOKY := 0.2
+## Season -> the leaves of a willow tunnel. It is bare in winter.
+const LEAVES: Dictionary[int, String] = {0: "spring", 1: "summer", 2: "autumn"}
+const DRIP_SECONDS := 11.0
+const DRIP_REACH := 3.6
 
-## Piece id -> how far a chair leans at the moment, for the gnome on it.
-static var _sways: Dictionary[int, float] = {}
+## Piece id -> how a seat has moved from where it rests, for the gnome on it.
+static var _sways: Dictionary[int, Transform3D] = {}
+static var _leaf_paint: ShaderMaterial
 
 var _id := 0
 var _kind: PieceKind
@@ -38,6 +60,10 @@ var _open := 0.0
 var _swing := 0.0
 var _time := 0.0
 var _ripples: Array[MeshInstance3D] = []
+var _bells: Array[MeshInstance3D] = []
+var _until_sound := 3.0
+var _leaves_of := -1
+var _smoke: CPUParticles3D
 var _drops: CPUParticles3D
 
 
@@ -45,14 +71,19 @@ static func moves(kind: PieceKind) -> bool:
 	return kind.id in MOVES
 
 
-static func sway_of(piece: int) -> float:
-	return _sways.get(piece, 0.0)
+static func sway_of(piece: int) -> Transform3D:
+	return _sways.get(piece, Transform3D.IDENTITY)
 
 
 ## A chair that has rolled along the floor on its rockers.
 static func rocked(angle: float) -> Transform3D:
 	var middle := Vector3.UP * ROCKER
 	return Transform3D(Basis(Vector3.RIGHT, angle), middle + Vector3.BACK * ROCKER * angle) * Transform3D(Basis.IDENTITY, -middle)
+
+
+## A seat that swings from a beam above it.
+static func swung(angle: float) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, BEAM) * Transform3D(Basis(Vector3.RIGHT, angle), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -BEAM)
 
 
 ## Previews have no id, and keep still.
@@ -76,6 +107,17 @@ func setup(id: int, piece: Dictionary) -> void:
 			_part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"bubble_stone":
 			_make_water()
+		"swing_seat":
+			_part = _add("swing_seat_bench", BEAM)
+		"hanging_basket":
+			_part = _add("hanging_basket_pot", HOOK)
+		"wind_bells":
+			for i in BELLS.size():
+				_bells.append(_add("wind_bell_%d" % i, BELLS[i]))
+		"frog_spout":
+			_make_spout()
+		"clay_stove":
+			_make_smoke()
 	set_process(id != 0)
 	_process(0.0)
 
@@ -106,6 +148,20 @@ func _process(delta: float) -> void:
 			_move_water()
 		"rocking_chair":
 			_rock(delta)
+		"swing_seat":
+			_swing_seat(delta)
+		"hanging_basket":
+			_part.rotation = _swayed(_time, 0.0) if _id else Vector3.ZERO
+		"wind_bells":
+			_ring_bells(delta)
+		"frog_spout":
+			_move_spout()
+		"clay_stove":
+			_smoke.emitting = _id != 0 and not Settings.less_motion and SkyRig.darkness(Session.clock.hour) > SMOKY
+		"willow_tunnel":
+			_dress_tunnel()
+		"wishing_well":
+			_drip(delta)
 
 
 ## Away from whoever comes, so it never swings in their face.
@@ -145,8 +201,60 @@ func _rock(delta: float) -> void:
 	_swing = move_toward(_swing, 1.0, delta) if is_taken else move_toward(_swing, 0.0, delta / ROCK_FADE)
 	var angle := 0.0 if Settings.less_motion else sin(_time * ROCK_SPEED) * ROCK_ANGLE * _swing * _swing
 	if _id:
-		_sways[_id] = angle
+		_sways[_id] = rocked(angle)
 	(get_parent().get_child(0) as Node3D).transform = rocked(angle)
+
+
+## Barely moves in still air, and swings slowly back and forth under a gnome.
+func _swing_seat(delta: float) -> void:
+	if _id == 0:
+		return
+	var is_taken := Session.is_sat_on(_id)
+	_swing = move_toward(_swing, 1.0, delta * 0.5) if is_taken else move_toward(_swing, 0.0, delta / ROCK_FADE)
+	var angle := 0.0
+	if not Settings.less_motion:
+		angle = sin(_time * SWING_SPEED) * (BREEZE_ANGLE * _air() + SWING_ANGLE * _swing * _swing)
+	_sways[_id] = swung(angle)
+	_part.rotation.x = angle
+
+
+## How much hanging things feel of the wind, which does not blow in the cottage.
+func _air() -> float:
+	return _wind() if is_inside_tree() and global_position.y > -20.0 else 0.15
+
+
+## Two slow swings that never quite match.
+func _swayed(time: float, offset: float) -> Vector3:
+	if Settings.less_motion:
+		return Vector3.ZERO
+	var strength := 0.045 * _air()
+	return Vector3(sin(time * 1.7 + offset), 0.35 * sin(time * 0.6 + offset), 0.8 * sin(time * 2.3 + offset * 1.6)) * strength
+
+
+func _ring_bells(delta: float) -> void:
+	if _id == 0:
+		return
+	for i in _bells.size():
+		_bells[i].rotation = _swayed(_time * (1.2 + 0.1 * i), i * 1.9) * 1.5
+	_until_sound -= delta * _air()
+	if _until_sound <= 0.0:
+		_until_sound = CLINK_SECONDS * randf_range(0.5, 1.5)
+		if _is_heard(CLINK_REACH):
+			Sounds.play_at("clink", global_position + Vector3.UP, -9.0, "Nature")
+
+
+## Now and then a drop falls in the well, a long way down.
+func _drip(delta: float) -> void:
+	_until_sound -= delta
+	if _id and _until_sound <= 0.0:
+		_until_sound = DRIP_SECONDS * randf_range(0.6, 1.4)
+		if _is_heard(DRIP_REACH):
+			Sounds.play_at("drip", global_position + Vector3.UP * 0.4, -5.0, "Nature")
+
+
+func _is_heard(reach: float) -> bool:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	return camera != null and camera.global_position.distance_to(global_position) < reach + 4.0
 
 
 ## The cap gives under whoever lands on it.
@@ -164,23 +272,101 @@ func _make_water() -> void:
 	for i in RIPPLES:
 		var ripple := _add("bubble_ripple", Vector3.UP * WATER_TOP)
 		_ripples.append(ripple)
+	_add_drops(Vector3.UP * (WATER_TOP + 0.06), 14, 0.016, 0.95)
+
+
+## Little drops that hop up and fall back.
+func _add_drops(at: Vector3, count: int, size: float, speed: float) -> void:
 	_drops = CPUParticles3D.new()
-	var drop := Paint.ball(0.016)
+	var drop := Paint.ball(size)
 	drop.radial_segments = 6
 	drop.rings = 3
 	drop.material = Paint.toon(Color("cfe9ec"))
 	_drops.mesh = drop
-	_drops.amount = 14
-	_drops.lifetime = 0.7
-	_drops.position.y = WATER_TOP + 0.06
+	_drops.amount = count
+	_drops.lifetime = 0.7 * speed / 0.95
+	_drops.position = at
 	_drops.direction = Vector3.UP
 	_drops.spread = 34.0
-	_drops.initial_velocity_min = 0.5
-	_drops.initial_velocity_max = 0.95
+	_drops.initial_velocity_min = speed * 0.53
+	_drops.initial_velocity_max = speed
 	_drops.gravity = Vector3.DOWN * 4.2
 	_drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_drops)
 	_drops.emitting = _id != 0
+
+
+func _make_spout() -> void:
+	_add("frog_spout_water", Vector3.ZERO)
+	_part = _add("frog_spout_jet", MOUTH)
+	for i in RIPPLES:
+		_ripples.append(_add("bubble_ripple", SPLASH))
+	_add_drops(SPLASH, 8, 0.011, 0.6)
+
+
+func _move_spout() -> void:
+	var is_still := Settings.less_motion or _id == 0
+	_drops.emitting = not is_still
+	# The jet pulses a little, as if the frog had to catch its breath.
+	_part.scale = Vector3(1.0, 1.0, 1.0 if is_still else 1.0 + 0.035 * sin(_time * 5.1) + 0.02 * sin(_time * 8.3))
+	for i in _ripples.size():
+		var share := fposmod(_time / RIPPLE_SECONDS + float(i) / RIPPLES, 1.0) if not is_still else (i + 0.5) / RIPPLES
+		_ripples[i].scale = Vector3(lerpf(0.2, 1.05, share), 0.8 * (1.0 - share) + 0.05, lerpf(0.2, 1.05, share))
+
+
+## A thin plume, as over a chimney far away.
+func _make_smoke() -> void:
+	_smoke = CPUParticles3D.new()
+	_smoke.position = CHIMNEY
+	_smoke.amount = 14
+	_smoke.lifetime = 3.4
+	var puff := QuadMesh.new()
+	puff.size = Vector2.ONE * 0.34
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/chimney.gdshader")
+	puff.material = paint
+	_smoke.mesh = puff
+	# The age of each puff reaches the shader through its alpha.
+	_smoke.color_ramp = Gradient.new()
+	_smoke.color_ramp.colors = PackedColorArray([Color.WHITE, Color.TRANSPARENT])
+	_smoke.direction = Vector3(0.2, 1.0, 0.1)
+	_smoke.spread = 7.0
+	_smoke.gravity = Vector3(0.05, 0.03, 0.0)
+	_smoke.initial_velocity_min = 0.24
+	_smoke.initial_velocity_max = 0.36
+	var growth := Curve.new()
+	growth.add_point(Vector2(0.0, 0.3))
+	growth.add_point(Vector2(0.4, 0.9))
+	growth.add_point(Vector2(1.0, 1.7))
+	_smoke.scale_amount_curve = growth
+	_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_smoke)
+
+
+## The willow is alive, so its leaves change with the season.
+func _dress_tunnel() -> void:
+	var season := GardenCalendar.season_of(Session.clock.day)
+	if season == _leaves_of:
+		return
+	_leaves_of = season
+	if _part:
+		_part.queue_free()
+		_part = null
+	if LEAVES.has(season):
+		_part = _add("willow_tunnel_" + LEAVES[season], Vector3.ZERO)
+		_part.material_override = _leaf_finish()
+
+
+## The painted finish, but seen from both sides, because gnomes walk below these leaves.
+static func _leaf_finish() -> ShaderMaterial:
+	if not _leaf_paint:
+		var shader := Shader.new()
+		# Code without a file needs the full path of what it includes.
+		var paint := PieceModel.PAINTED.code.replace("#include \"", "#include \"res://shaders/")
+		shader.code = paint.replace("shader_type spatial;", "shader_type spatial;\nrender_mode cull_disabled;")
+		_leaf_paint = ShaderMaterial.new()
+		_leaf_paint.shader = shader
+	return _leaf_paint
 
 
 func _move_water() -> void:

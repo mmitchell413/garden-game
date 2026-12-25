@@ -45,7 +45,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 33
+const PROTOCOL := 34
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0

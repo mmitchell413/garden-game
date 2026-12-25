@@ -130,8 +130,8 @@ static func _piece(kind: PieceKind) -> Exhibit:
 		view._settle(root.get_child(0))
 		view.free()
 		Sounds.play("knock"))
-	if PieceModel.PANES.has(kind.id) or kind.id == "fire_ring":
-		made.moves(func(root: Node3D, _delta: float) -> void: _light(root, kind.id == "fire_ring"))
+	if PieceModel.PANES.has(kind.id) or PieceModel.FIRES.has(kind.id):
+		made.moves(func(root: Node3D, _delta: float) -> void: _light(root, PieceModel.FIRES.has(kind.id)))
 	if kind.waters:
 		made.pick("Water", ["Off", "On"], 0, func(root: Node3D, index: int) -> void:
 			(root.get_child(1) as CPUParticles3D).emitting = index == 1)
@@ -169,10 +169,9 @@ static func _build(kind: PieceKind, top: float) -> Node3D:
 		var pane := Paint.part(root, GardenKit.mesh(PieceModel.PANES[kind.id]), Color.WHITE)
 		pane.material_override = lamp_glass()
 		_add_light(root, BuildView.POST_LIGHT)
-	elif kind.id == "fire_ring":
-		var flame := Paint.part(root, GardenKit.mesh(PieceModel.FLAME), Color.WHITE)
-		flame.material_override = _fire()
-		_add_light(root, BuildView.FIRE_LIGHT)
+	elif PieceModel.FIRES.has(kind.id):
+		PieceModel.add_flame(root, kind.id).material_override = _fire()
+		_add_light(root, BuildView.LIGHT_HEIGHTS[kind.id])
 	elif kind.id == "beehive":
 		var hive: Node3D = preload("res://src/world/hive_view.gd").new()
 		root.add_child(hive)
@@ -197,7 +196,7 @@ static func _light(root: Node3D, is_fire: bool) -> void:
 	(root.get_child(2) as OmniLight3D).light_energy = night * 1.65
 	if is_fire:
 		var time := Time.get_ticks_msec() / 1000.0
-		root.get_child(1).scale = Vector3(1.0, 1.0 + 0.1 * sin(time * 7.0) + 0.06 * sin(time * 12.3), 1.0)
+		root.get_child(1).scale = Vector3(1.0, 1.0 + 0.1 * sin(time * 7.0) + 0.06 * sin(time * 12.3), 1.0) * float(root.get_child(1).get_meta(&"size"))
 		root.get_child(1).rotation.y = 0.25 * sin(time * 1.7)
 
 

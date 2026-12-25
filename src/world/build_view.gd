@@ -30,13 +30,13 @@ const FIRE_LIGHT := 0.62
 const ROOM_RUG := Vector2(1.87, 1.4)
 const OVER_ROOM_RUG := 0.034
 ## How high up the light of each kind shines, where it is not on a post.
-const LIGHT_HEIGHTS: Dictionary[String, float] = {"fire_ring": FIRE_LIGHT, "stone_lantern": 0.66}
+const LIGHT_HEIGHTS: Dictionary[String, float] = {"fire_ring": FIRE_LIGHT, "stone_lantern": 0.66, "cone_torch": 1.6, "clay_stove": 0.5}
 ## Fires are lit once it is this dark, from 0 to 1.
 const FIRE_LIT := 0.2
 var _lanterns: Dictionary[int, Node3D] = {}
 var _lights: Array[OmniLight3D] = []
 var _glass: ShaderMaterial
-## The flames of the fire rings, which are out by day.
+## The flames of fire rings, torches and stoves, which are out by day.
 var _fires: Dictionary[int, Node3D] = {}
 var _flame: ShaderMaterial
 var _ground: Ground
@@ -118,7 +118,7 @@ func _light_posts() -> void:
 	for id in _fires:
 		_fires[id].visible = night > FIRE_LIT
 		if not Settings.less_motion:
-			_fires[id].scale = Vector3(1.0, 1.0 + 0.1 * sin(time * 7.0 + id) + 0.06 * sin(time * 12.3), 1.0)
+			_fires[id].scale = Vector3(1.0, 1.0 + 0.1 * sin(time * 7.0 + id) + 0.06 * sin(time * 12.3), 1.0) * float(_fires[id].get_meta(&"size"))
 			_fires[id].rotation.y = 0.25 * sin(time * 1.7 + id)
 	var camera := get_viewport().get_camera_3d()
 	var active := mini(MAX_LIGHTS, _lanterns.size()) if night > 0.0 and camera else 0
@@ -295,6 +295,9 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 	add_child(node)
 	_shown[id] = node
 	_solid_parts(node, piece)
+	node.set_meta(&"piece", id)
+	if not kind.seats.is_empty():
+		node.add_to_group(&"seats")
 	if kind.id == "beehive":
 		var hive := preload("res://src/world/hive_view.gd").new()
 		node.add_child(hive)
@@ -304,9 +307,9 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 	elif PieceModel.PANES.has(kind.id):
 		_add_glass(node, kind.id)
 		_lanterns[id] = node
-	elif kind.id == "fire_ring":
+	elif PieceModel.FIRES.has(kind.id):
 		_lanterns[id] = node
-		_fires[id] = Paint.part(node, GardenKit.mesh(PieceModel.FLAME), Color.WHITE)
+		_fires[id] = PieceModel.add_flame(node, kind.id)
 		(_fires[id] as MeshInstance3D).material_override = _flame
 		_fires[id].visible = SkyRig.darkness(Session.clock.hour) > FIRE_LIT
 	if LIGHT_HEIGHTS.has(kind.id):
@@ -493,8 +496,78 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			Props.add_box(body, Vector3(0.14, 1.2, 0.14), Vector3.UP * 0.6)
 		"little_human":
 			Props.add_box(body, Vector3(0.28, 0.6, 0.5), Vector3.UP * 0.3)
-		"willow_mat", "cone_garland":
+		"willow_mat", "cone_garland", "pebble_mosaic":
 			pass
+		"tea_table":
+			Props.add_box(body, Vector3(0.7, 0.44, 0.7), Vector3.UP * 0.22)
+			Props.add_box(body, Vector3(0.4, 0.16, 0.36), Vector3.UP * 0.52)
+		"slab_bench":
+			Props.add_box(body, Vector3(1.32, 0.49, 0.5), Vector3.UP * 0.245)
+		"swing_seat":
+			# Room to walk up from the front. The seat is only solid where it hangs at rest.
+			Props.add_box(body, Vector3(1.2, 0.47, 0.46), Vector3(0, 0.235, 0))
+			Props.add_box(body, Vector3(1.2, 0.4, 0.12), Vector3(0, 0.66, -0.25))
+			for side in [-1, 1]:
+				Props.add_box(body, Vector3(0.12, 1.4, 0.8), Vector3(0.81 * side, 0.7, 0))
+			Props.add_box(body, Vector3(1.9, 0.1, 0.1), Vector3.UP * 1.54)
+		"cone_torch":
+			Props.add_box(body, Vector3(0.16, 1.2, 0.16), Vector3.UP * 0.6)
+		"clay_stove":
+			Props.add_box(body, Vector3(0.6, 0.56, 0.6), Vector3.UP * 0.28)
+			Props.add_box(body, Vector3(0.24, 0.6, 0.24), Vector3.UP * 0.84)
+		"willow_hurdle":
+			Props.add_box(body, Vector3(piece["length"], 1.2, 0.14), Vector3.UP * 0.6)
+		"willow_tunnel":
+			for side in [-1, 1]:
+				Props.add_box(body, Vector3(0.14, 1.5, 1.66), Vector3(0.74 * side, 0.75, 0))
+			Props.add_box(body, Vector3(1.0, 0.14, 1.66), Vector3.UP * 2.06)
+		"moon_gate":
+			for side in [-1, 1]:
+				Props.add_box(body, Vector3(0.5, 0.5, 0.42), Vector3(1.1 * side, 0.25, 0))
+				Props.add_box(body, Vector3(0.36, 1.2, 0.4), Vector3(1.14 * side, 1.1, 0))
+				Props.add_box(body, Vector3(0.5, 0.4, 0.38), Vector3(0.82 * side, 1.86, 0))
+			Props.add_box(body, Vector3(1.3, 0.4, 0.38), Vector3.UP * 2.12)
+			_add_sill(body)
+		"clay_boot":
+			Props.add_box(body, Vector3(0.3, 0.6, 0.34), Vector3(0, 0.3, -0.09))
+			Props.add_box(body, Vector3(0.26, 0.28, 0.26), Vector3(0, 0.14, 0.2))
+		"hanging_basket":
+			Props.add_box(body, Vector3(0.14, 1.5, 0.14), Vector3(-0.12, 0.75, 0))
+		"strawberry_pot":
+			Props.add_box(body, Vector3(0.5, 0.62, 0.5), Vector3.UP * 0.31)
+		"herb_spiral":
+			Props.add_box(body, Vector3(1.1, 0.24, 1.1), Vector3.UP * 0.12)
+			Props.add_box(body, Vector3(0.6, 0.44, 0.6), Vector3.UP * 0.22)
+		"stacked_stones":
+			Props.add_box(body, Vector3(0.38, 0.66, 0.34), Vector3.UP * 0.33)
+		"frog_spout":
+			Props.add_box(body, Vector3(0.72, 0.16, 0.72), Vector3(0, 0.08, 0.17))
+			Props.add_box(body, Vector3(0.36, 0.6, 0.32), Vector3(0, 0.3, -0.2))
+		"wishing_well":
+			Props.add_box(body, Vector3(1.1, 0.64, 1.1), Vector3.UP * 0.32)
+			for side in [-1, 1]:
+				Props.add_box(body, Vector3(0.12, 0.9, 0.12), Vector3(0.5 * side, 1.05, 0))
+			Props.add_box(body, Vector3(1.4, 0.36, 1.0), Vector3.UP * 1.64)
+		"mouse_door":
+			Props.add_box(body, Vector3(0.46, 0.42, 0.14), Vector3(0, 0.21, -0.02))
+		"clay_snail":
+			Props.add_box(body, Vector3(0.26, 0.34, 0.44), Vector3.UP * 0.17)
+		"wind_bells":
+			Props.add_box(body, Vector3(0.12, 1.4, 0.12), Vector3(-0.41, 0.7, 0))
+		"cone_owl":
+			Props.add_box(body, Vector3(0.16, 0.66, 0.16), Vector3.UP * 0.33)
+			Props.add_box(body, Vector3(0.34, 0.52, 0.3), Vector3.UP * 0.92)
+		"drying_rack":
+			Props.add_box(body, Vector3(1.1, 1.02, 0.36), Vector3.UP * 0.51)
+		"log_basket":
+			Props.add_box(body, Vector3(0.62, 0.46, 0.5), Vector3.UP * 0.23)
+		"tea_dresser":
+			Props.add_box(body, Vector3(1.2, 0.78, 0.44), Vector3.UP * 0.39)
+			Props.add_box(body, Vector3(1.2, 0.86, 0.26), Vector3(0, 1.2, -0.09))
+		"flower_screen":
+			Props.add_box(body, Vector3(1.24, 1.32, 0.2), Vector3.UP * 0.66)
+		"cone_tree":
+			Props.add_box(body, Vector3(0.32, 0.62, 0.32), Vector3.UP * 0.31)
 		"bookcase":
 			Props.add_box(body, Vector3(1.08, kind.top.y, 0.38), Vector3.UP * kind.top.y / 2.0)
 		"rocking_chair":
@@ -536,6 +609,19 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 		"flower_sign":
 			Props.add_box(body, Vector3(0.21, 1.32, 0.21), Vector3(0, 0.66, 0))
 			Props.add_box(body, Vector3(1.24, 0.44, 0.25), Vector3(0, 1, 0))
+
+
+## The stones at the foot of a round gate, with a gentle slope up on both sides.
+func _add_sill(body: StaticBody3D) -> void:
+	var slope := ConvexPolygonShape3D.new()
+	var points := PackedVector3Array()
+	for side: float in [-1.0, 1.0]:
+		for end: float in [-0.8, 0.8]:
+			points.append_array([Vector3(end, 0.0, side * 0.6), Vector3(end, 0.12, side * 0.17), Vector3(end, -0.1, side * 0.6)])
+	slope.points = points
+	var shape := CollisionShape3D.new()
+	shape.shape = slope
+	body.add_child(shape)
 
 
 func _clear(id: int) -> void:

@@ -41,6 +41,8 @@ static func list_text(needs: Dictionary) -> String:
 			parts.append("%d %s" % [needs[material_id], material.title])
 		elif material_id == PieceKind.ANY_FLOWER:
 			parts.append("%d of any one flower" % needs[material_id])
+		elif material_id == PieceKind.ANY_HERB:
+			parts.append("%d of any one herb" % needs[material_id])
 		else:
 			parts.append(Species.find(material_id).count_text(needs[material_id]))
 	return ", ".join(parts)

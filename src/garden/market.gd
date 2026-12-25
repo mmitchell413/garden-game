@@ -366,6 +366,10 @@ func _give(neighbor_id: String) -> String:
 	favors[neighbor_id] = favors.get(neighbor_id, 0) + 1
 	requests.erase(neighbor_id)
 	var words := Neighbor.find(neighbor_id).thanks
+	if favors[neighbor_id] == Neighbor.FRIEND_AFTER:
+		for kind in PieceKind.all():
+			if kind.teacher == neighbor_id:
+				words += "\n\nNow, let me show you how I make a %s! You'll find it under Inventory, on the Craft page." % kind.title
 	if request["gift"] != "":
 		var gift := Species.find(request["gift"])
 		seeds[gift.id] = seeds.get(gift.id, 0) + gift.packet_seeds
@@ -373,9 +377,14 @@ func _give(neighbor_id: String) -> String:
 	return words
 
 
-## Whether the materials for one more of this decoration are there.
+## The showpieces have to be learned from a neighbor, who shows them to friends.
+func knows(kind: PieceKind) -> bool:
+	return kind.teacher == "" or favors.get(kind.teacher, 0) >= Neighbor.FRIEND_AFTER
+
+
+## Whether it is known how to make this decoration, and the materials for one more are there.
 func can_craft(kind: PieceKind) -> bool:
-	return not kind.craft.is_empty() and kind.craft.keys().all(
+	return not kind.craft.is_empty() and knows(kind) and kind.craft.keys().all(
 		func(material_id: String) -> bool: return count_to_craft(material_id) >= kind.craft[material_id])
 
 
@@ -699,7 +708,7 @@ static func from_dictionary(raw: Dictionary) -> Market:
 		for kind_id: Variant in raw["crafted"]:
 			var kind: PieceKind = PieceKind.find(kind_id) if kind_id is String else null
 			var amount: Variant = raw["crafted"][kind_id]
-			if amount is int and amount > 0 and kind and not kind.craft.is_empty() and not kind.takes_flower():
+			if amount is int and amount > 0 and kind and not kind.craft.is_empty() and not kind.has_choice():
 				market.crafted[kind.id] = amount
 	if raw.get("butterflies") is int and raw.butterflies >= 0 and raw.butterflies < (1 << WINGS.IDS.size()):
 		market.butterflies = raw.butterflies

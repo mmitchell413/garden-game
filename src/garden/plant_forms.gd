@@ -142,6 +142,38 @@ func add_cut_bloom(at: Vector3, axis: Vector3) -> void:
 	_add_bloom(at, axis, 1.0, CUT_SIZE / bloom["size"])
 
 
+## The leaves on one stem of a bunch that hangs upside down, and its flowers at the tip.
+func add_hung_leaves(from: Vector3, to: Vector3, heading: float) -> void:
+	const PAIRS := 4
+	const SPIKE := 0.1
+	var form: String = _leaf.get("form", "oval")
+	var is_spike: bool = _data.has("bloom") and _data["bloom"]["form"] == "spike" and _species_id != "rosemary"
+	if is_spike:
+		to -= (to - from).normalized() * SPIKE
+	if form in ["tube", "strap"]:
+		for i in 3:
+			_mesh.blade(from, heading + i * 2.1, -1.3, -1.52, from.distance_to(to) * (1.0 - 0.13 * i), 0.016 if form == "strap" else 0.011, _shade(_color))
+	else:
+		# Small leaves stay small, but no leaf is larger than a gnome's thumb.
+		var length := clampf(_leaf.get("length", 0.5) * 0.17, 0.05, 0.1) * (1.35 if form == "feather" else 1.0)
+		for i in PAIRS:
+			var at := from.lerp(to, 0.32 + 0.68 * i / (PAIRS - 1))
+			for side in 2:
+				_add_leaf(at, heading + i * 1.57 + side * PI, -0.35, -1.15, length * (1.0 - 0.12 * i))
+	if _data.has("bloom") and _species_id != "rosemary":
+		var bloom: Dictionary = _data["bloom"]
+		var kept := _data
+		_data = _data.duplicate(true)
+		if is_spike:
+			_data["bloom"]["long"] = SPIKE
+			_data["bloom"]["size"] = 0.04
+			_data["bloom"]["count"] = 14
+			_add_bloom(to + (to - from).normalized() * SPIKE, (to - from).normalized(), 1.0)
+		else:
+			_add_bloom(to, (to - from + Vector3(cos(heading), 0.0, sin(heading)) * 0.2).normalized(), 1.0, 0.062 / bloom["size"])
+		_data = kept
+
+
 static func _outline(name: String) -> Array[float]:
 	var widths: Array[float] = []
 	widths.assign(OUTLINES[name])

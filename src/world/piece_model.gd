@@ -21,10 +21,17 @@ const MADE := "res://assets/models/structures/%s.glb"
 ## Decorations with a model of their own name. Parts that move are separate, in MovingDecor.
 const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", "stone_lantern", "garden_gate", "tumbled_pots",
 	"barrow_planter", "sundial", "bubble_stone", "cone_hedgehog", "whirligig", "little_human", "willow_mat", "bookcase",
-	"rocking_chair", "flower_vase", "cone_garland"]
+	"rocking_chair", "flower_vase", "cone_garland", "tea_table", "slab_bench", "swing_seat", "cone_torch", "clay_stove",
+	"willow_tunnel", "moon_gate", "clay_boot", "hanging_basket", "strawberry_pot", "herb_spiral", "stacked_stones",
+	"pebble_mosaic", "frog_spout", "wishing_well", "mouse_door", "clay_snail", "wind_bells", "cone_owl", "drying_rack",
+	"log_basket", "tea_dresser", "flower_screen", "cone_tree"]
 ## Fences built up along their length: the two lengths that take turns, and how long each is.
-const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8}
+const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8}
 const FLAME := preload("res://assets/models/structures/fire_flame.glb")
+## What burns at dusk: where the flame stands, and with W its size.
+const FIRES: Dictionary[String, Vector4] = {
+	"fire_ring": Vector4(0.0, 0.0, 0.0, 1.0), "cone_torch": Vector4(0.0, 1.12, 0.0, 1.05), "clay_stove": Vector4(0.0, 0.2, 0.1, 0.42),
+}
 ## The glass of everything that glows at dusk.
 const PANES: Dictionary[String, PackedScene] = {
 	"glow_post": preload("res://assets/models/structures/glow_pane.glb"),
@@ -35,6 +42,9 @@ const POST := preload("res://assets/models/structures/picket_post.glb")
 const PICKETS := preload("res://assets/models/structures/picket_half.glb")
 const BOARD := 0.16
 const VASE_NECK := 0.3
+## Where the bunches hang on a drying rack: on the top rail, and lower down at the front and back.
+const HOOKS: Array[Vector3] = [Vector3(-0.38, 1.0, 0.0), Vector3(-0.13, 1.0, 0.0), Vector3(0.13, 1.0, 0.0), Vector3(0.38, 1.0, 0.0),
+	Vector3(-0.26, 0.62, 0.135), Vector3(0.02, 0.62, 0.135), Vector3(0.28, 0.62, 0.135), Vector3(-0.14, 0.62, -0.135), Vector3(0.16, 0.62, -0.135)]
 const CEDAR := Color("a8714a")
 const BEE_HOTEL := preload("res://assets/models/structures/bee_hotel.glb")
 const BUTTERFLY_DISH := preload("res://assets/models/structures/butterfly_dish.glb")
@@ -113,10 +123,18 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 	# Tall parts thin out while building, so they never hide the plan.
 	visual.set_instance_shader_parameter("thins_out", 1.0)
 	model.add_child(visual)
-	if kind.flower != "":
-		# Drawn by the plants' own shader, so it sways and colors like the ones in the beds.
+	# Drawn by the plants' own shader, so they sway and color like the ones in the beds.
+	if kind.base == "drying_rack" and kind.filling != "":
+		for i in HOOKS.size():
+			var bunch := MeshInstance3D.new()
+			bunch.mesh = PlantShapes.bunch(Species.find(kind.filling))
+			bunch.position = HOOKS[i]
+			bunch.rotation.y = i * 2.4
+			bunch.scale = Vector3.ONE * (1.0 if HOOKS[i].y > 0.9 else 0.88)
+			model.add_child(bunch)
+	elif kind.filling != "":
 		var stems := MeshInstance3D.new()
-		stems.mesh = PlantShapes.posy(Species.find(kind.flower))
+		stems.mesh = PlantShapes.posy(Species.find(kind.filling))
 		stems.position.y = VASE_NECK
 		model.add_child(stems)
 	if kind.layer == PieceKind.Layer.COVER:
@@ -138,6 +156,15 @@ static func create_free(piece: Dictionary) -> Node3D:
 	visual.material_override = painted_finish()
 	visual.set_instance_shader_parameter("thins_out", 1.0)
 	return model
+
+
+## The flame of something in FIRES. Its size stays with it, because flames flicker.
+static func add_flame(node: Node3D, kind_id: String) -> MeshInstance3D:
+	var at := FIRES[kind_id]
+	var flame := Paint.part(node, GardenKit.mesh(FLAME), Color.WHITE, Vector3(at.x, at.y, at.z))
+	flame.scale = Vector3.ONE * at.w
+	flame.set_meta(&"size", at.w)
+	return flame
 
 
 ## Posts at both ends and in the middle, so panels meet in a post at any angle.

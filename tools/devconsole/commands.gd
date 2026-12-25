@@ -154,9 +154,11 @@ static func decorations() -> Dictionary:
 	return found
 
 
-## A vase comes with flowers in it.
+## A vase comes with flowers in it, and a drying rack with herbs.
 static func _filled(id: String) -> String:
-	return id + "/marigold" if PieceKind.find(id).takes_flower() else id
+	if not PieceKind.find(id).has_choice():
+		return id
+	return id + ("/marigold" if PieceKind.find(id + "/marigold") else "/thyme")
 
 
 static func kinds_of_weather() -> Dictionary:

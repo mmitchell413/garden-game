@@ -131,11 +131,13 @@ def moss(m, center, reach, count, size=.05):
 
 
 def grass(m, spots, height=.2):
+    first = len(m.points)
     for i, (x, z) in enumerate(spots):
         for j in range(5):
             a = i*1.9+j*tau/5
             plume(m, (x, -.02, z), (x+.09*cos(a), height*(.7+.3*sin(3*a+i)), z+.09*sin(a)), .017,
                   ("6f9345", "8fae50", "7da04a")[j % 3], normal=(cos(a), .2, sin(a)), distant=True)
+    m.mark("tuft", first)
 
 
 def pinecone(m, center, size, lean, turn, scales=34, plump=1, pointed=False):

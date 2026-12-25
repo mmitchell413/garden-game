@@ -158,6 +158,36 @@ func _posy(id: String) -> ArrayMesh:
 	return _mesh.finish(material(id))
 
 
+## Herbs tied together and hung upside down from the origin.
+static func bunch(species: Species) -> ArrayMesh:
+	var key := "bunch/" + species.id
+	if not _cache.has(key):
+		var shapes := PlantShapes.new()
+		shapes._rng.seed = 11
+		_cache[key] = shapes._bunch(species.id)
+	return _cache[key]
+
+
+func _bunch(id: String) -> ArrayMesh:
+	const STEMS := 8
+	const LONG := 0.33
+	var forms := PlantForms.new()
+	var green := forms.hold(_mesh, _rng, id)
+	_mesh.foliage("pea", 1.0)
+	for i in STEMS:
+		var way := i * 2.4
+		var out := 0.03 + 0.07 * fmod(i * 0.618, 1.0)
+		var tip := Vector3(cos(way) * out, -LONG * (0.85 + 0.15 * fmod(i * 0.38, 1.0)), sin(way) * out)
+		var tie := Vector3(cos(way) * 0.012, -0.05, sin(way) * 0.012)
+		_mesh.stem([Vector3(-tie.x * 1.6, 0.045, -tie.z * 1.6), tie, tip], 0.006, 0.004, green, 0.0, 0.02)
+		forms.add_hung_leaves(tie, tip, way)
+	const TWINE := Color("d8b98a")
+	for y: float in [-0.056, -0.047, -0.038]:
+		_mesh.stem([Vector3(0.0, y - 0.005, 0.0), Vector3(0.0, y + 0.005, 0.0)], 0.023, 0.023, TWINE, 0.0, 0.0, 0.0)
+	_mesh.stem([Vector3(0.0, -0.05, 0.016), Vector3(0.0, 0.0, 0.026), Vector3(0.0, 0.024, 0.0), Vector3(0.0, 0.0, -0.026), Vector3(0.0, -0.05, -0.016)], 0.005, 0.005, TWINE, 0.0, 0.0, 0.0)
+	return _mesh.finish(material(id))
+
+
 func _cutting(id: String) -> ArrayMesh:
 	if id == "tomato":
 		var stem := Vector3(-0.29, 0.83, 0)
