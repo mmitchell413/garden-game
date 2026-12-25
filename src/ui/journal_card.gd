@@ -470,7 +470,7 @@ func _show_varieties(move_focus: bool, query: String) -> void:
 		var is_known := variety.is_known(market)
 		var plant := Species.capitalized(variety.species.title)
 		var is_seen := is_known or variety.id in growing
-		var words := "%s\nNot found yet" % plant
+		var words := ("%s\nA cross, not bred yet" if variety.is_cross else "%s\nNot found yet") % plant
 		if is_seen:
 			words = "%s\n%s  ·  %s" % [variety.title, plant, _seeds_text(variety, market) if is_known else "growing"]
 		var tile := _wide_tile(words, ToolIcons.variety(variety.id, 54) if is_seen else ToolIcons.shadow(variety.id, SHADOW, 54), _pick_variety.bind(variety))
@@ -556,7 +556,7 @@ func _show_variety() -> void:
 	var growing := Session.garden.growing_varieties()
 	var is_seen := is_known or _variety.id in growing
 	var cross := Cross.that_makes(_variety)
-	_name.text = _variety.title if is_seen else "Not found yet"
+	_name.text = _variety.title if is_seen else "Not bred yet" if cross else "Not found yet"
 	_kind.text = "A variety of %s" % species.title
 	_plant.disabled = left == 0
 	if is_known:
