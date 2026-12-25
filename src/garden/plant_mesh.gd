@@ -3,6 +3,10 @@ extends RefCounted
 ## Collects leaves, stems, fruit and petals into one mesh for shaders/plant.gdshader, which
 ## explains what the color alpha and UVs mean.
 
+## Stripes around a fruit, the grid of kernels around and up an ear, and the share of odd ones in 100.
+const STRIPES := 5
+const KERNELS := Vector2(14.0, 9.0)
+const SPECKLED := 42
 const BUD := preload("res://assets/models/crops/bud.glb")
 const DISC := preload("res://assets/models/crops/disc.glb")
 const POMPOM := preload("res://assets/models/crops/pompom.glb")
@@ -301,8 +305,9 @@ func stem(points: PackedVector3Array, thick: float, thin: float, color: Color, f
 
 ## Fold authored parts into the same surface as the leaves. The calyx and
 ## the tomato have identical motion coordinates, even as the vine wilts.
+## "pattern" can hold a color for "stripes" along the fruit or for "specks", such as odd kernels.
 func crop_part(scene: PackedScene, center: Vector3, radius: float, tint: Color,
-		flop := 0.0, sway := 0.0, healthy := RIGID, shape := Basis.IDENTITY, tip := tint) -> void:
+		flop := 0.0, sway := 0.0, healthy := RIGID, shape := Basis.IDENTITY, tip := tint, pattern := {}) -> void:
 	if radius <= 0.0:
 		return
 	var arrays := part_arrays(scene)
@@ -315,7 +320,13 @@ func crop_part(scene: PackedScene, center: Vector3, radius: float, tint: Color,
 		var p := points[i]
 		_vertices.append(center + shape * p * radius)
 		_normals.append((normal_basis * normals[i]).normalized())
-		_colors.append(Color(colors[i] * tint.lerp(tip, smoothstep(-0.25, 0.35, -p.y)), healthy))
+		var paint := tint.lerp(tip, smoothstep(-0.25, 0.35, -p.y))
+		var around := atan2(p.z, p.x) / TAU
+		if pattern.has("stripes"):
+			paint = paint.lerp(pattern["stripes"], smoothstep(-0.25, 0.25, sin(around * TAU * STRIPES)))
+		elif pattern.has("specks") and hash(Vector2i(roundi(around * KERNELS.x), roundi(p.y * KERNELS.y))) % 100 < SPECKLED:
+			paint = pattern["specks"]
+		_colors.append(Color(colors[i] * paint, healthy))
 		_uvs.append(Vector2(flop, sway))
 	for index: int in arrays[Mesh.ARRAY_INDEX]:
 		_indices.append(first + index)
@@ -359,6 +370,7 @@ func petal(base: Vector3, along: Vector3, face: Vector3, length: float, width: f
 	var tip: Color = options.get("tip", color.lightened(0.08))
 	var vein: Color = options.get("vein", color)
 	# A streak up the middle that fades before the tip. A clear color draws none.
+	var rim_color: Color = options.get("rim", Color.TRANSPARENT)
 	var flame: Color = options.get("flame", Color.TRANSPARENT)
 	var healthy: float = options.get("healthy", PETAL)
 	var steps := widths.size() - 1
@@ -378,6 +390,8 @@ func petal(base: Vector3, along: Vector3, face: Vector3, length: float, width: f
 			_vertices.append(at + side * edge * half + normal * lift * half - direction * rim * half * 0.12)
 			_normals.append((normal - side * edge * curl * 2.0).normalized())
 			var shade := (vein if edge == 0.0 else color).lerp(tip, share)
+			if rim_color.a > 0.0:
+				shade = shade.lerp(rim_color, rim * rim * lerpf(0.3, 0.85, share))
 			if flame.a > 0.0 and rim < 0.5:
 				shade = shade.lerp(flame, (1.0 - rim) * (1.0 - smoothstep(0.65, 1.0, share)))
 			_colors.append(Color(shade * (0.69 + 0.28 * share + 0.07 * rim), healthy))

@@ -2,7 +2,7 @@ extends RefCounted
 ## What a night does to a garden nobody is in. Plants get by on their own and grow a little
 ## slower than they would with care. In a garden somebody looked after earlier that day they grow
 ## as well as their care allows. Nothing dries out, freezes, bends or spoils, and what is ripe
-## waits to be picked. Bees and wind pollinate as usual.
+## waits to be picked. Bees and wind pollinate as usual, but plants only cross while somebody visits.
 
 ## The share of a good night's growth and care that a plant manages by itself.
 const PACE := 0.7
@@ -44,7 +44,9 @@ static func grow(garden: Garden, today: DayWeather, tomorrow: DayWeather, was_vi
 			Garden.Pollination.raise(plant, pollen[id])
 		Garden.advance(species, plant, score, today.day)
 		if garden.is_ready(id):
+			garden.reveal(id)
 			continue
 		garden._turn_season(id, tomorrow)
-		if was_small and plant["growth"] >= Garden.JUST_PLANTED and plant["variety"] == "" and Garden.is_first_crop(plant):
+		garden.reveal(id)
+		if was_small and plant["growth"] >= Garden.JUST_PLANTED and plant["variety"] == "" and plant["mystery"] == "" and Garden.is_first_crop(plant):
 			plant["variety"] = garden.market.try_variety(species.id, id, Garden.square_of(plant["spot"]), garden.growing_varieties())

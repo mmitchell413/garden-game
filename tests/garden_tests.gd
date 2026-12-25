@@ -66,6 +66,8 @@ func _ready() -> void:
 	_test_mail()
 	_test_saved_seeds()
 	_test_several_varieties()
+	_test_crossing()
+	_test_crossing_overnight()
 	_test_favors()
 	_test_older_purse()
 	_test_saving()
@@ -1971,6 +1973,131 @@ func _test_saved_seeds() -> void:
 			_equal(garden.market.seeds[saved], 2, "later pickings do not repeat the seed gift")
 
 
+## Two plants in flower, a step apart.
+func _put_pair(one: String, other: String) -> Garden:
+	var garden := _prepared_garden()
+	garden.current_day = MILD_DAY
+	for i in 2:
+		var parent: String = [one, other][i]
+		_put_blooming(garden, i + 1, Species.packet(parent).id, BED + Vector2(i * 2.0, 0))
+		if garden.species_of(i + 1).picture == "flower":
+			garden.plants[i + 1]["growth"] = garden.species_of(i + 1).days - 0.1
+		garden.plants[i + 1]["variety"] = parent.trim_prefix(Species.SAVED) if parent.begins_with(Species.SAVED) else ""
+	return garden
+
+
+func _test_crossing() -> void:
+	for variety in Variety.all():
+		_equal(Cross.that_makes(variety) != null, variety.is_cross, variety.title + " is either found or bred")
+	for cross in Cross.all():
+		for id in cross.gives:
+			_equal(Variety.find(id).species, cross.species, "everything from one cross grows alike")
+		_check(Species.packet(cross.packet) == cross.species, cross.title + " has a packet")
+		var garden := _put_pair(cross.parents[0], cross.parents[1])
+		_equal(Cross.possible(garden, 1, 2), cross, cross.title + " can be crossed")
+		_equal(Cross.possible(garden, 2, 1), cross, "either way round")
+		if cross.by_wind:
+			_check(garden.brush(2, 10.0, 1).is_empty() and Cross.partners(garden, 1).is_empty(), "corn leaves it to the wind")
+			continue
+		var patch := garden.brush(1, 10.0)
+		_check(not patch.is_empty() and garden.plants[1]["crossed"] == "", "taking pollen crosses nothing yet")
+		_check("crossed with" in GardenWords.cross_text(garden, 2), "the label says there is a match")
+		garden.brush(2, 10.0, 1)
+		_equal([garden.plants[1]["crossed"], garden.plants[2]["crossed"]], ["", cross.packet], "the second one carries the seeds")
+		_check(Cross.possible(garden, 2, 1) == null, "once is enough")
+		garden = Garden.from_dictionary(garden.to_dictionary())
+		var species := garden.species_of(2)
+		garden.plants[2]["growth"] = species.days
+		var usual := garden.yield_of(2)
+		garden.use(species.harvest_tool, garden.plants[2]["spot"])
+		_equal(garden.market.seeds.get(cross.packet), Cross.SEEDS, cross.title + " gives mystery seeds")
+		_equal(garden.market.count_of(species.id), usual, "on top of the whole harvest")
+	var apart := _put_pair("zucchini", "pumpkin")
+	apart.plants[2]["growth"] = 4.0
+	_check(apart.brush(2, 10.0, 1).is_empty(), "both have to be in flower")
+	apart = _put_pair("zucchini", "butternut")
+	_check(Cross.possible(apart, 1, 2) == null, "butternut is another species")
+	apart = _put_pair("sunflower", "saved:rusty_crown")
+	apart.plants[2]["spot"] = BED + Vector2(5.4, 2.4)
+	_check(Cross.possible(apart, 1, 2) == null or BED.distance_to(apart.plants[2]["spot"]) <= Garden.Pollination.reach_of(Species.find("sunflower")), "pollen does not go far")
+	# From the seed to the bloom.
+	var packet := Cross.between("saved:red_velvet", "saved:snow_dragon").packet
+	var garden := _prepared_garden()
+	garden.current_day = MILD_DAY
+	garden.market.seeds[packet] = 2
+	garden.market.coins = 500
+	garden.market.trade("seeds", packet, 1)
+	_equal(garden.market.seeds[packet], 2, "Pip does not sell mystery seeds")
+	_sow(garden, BED, packet)
+	var id := garden.plant_at(BED)
+	_equal([garden.plants[id]["mystery"], garden.plants[id]["variety"]], [packet, ""], "nobody knows what it is")
+	garden.use(Garden.Tool.SHOVEL, BED)
+	_equal(garden.market.seeds[packet], 2, "digging it up returns the mystery seed")
+	_sow(garden, BED, packet)
+	id = garden.plant_at(BED)
+	garden = Garden.from_dictionary(garden.to_dictionary())
+	_check(garden.plants[id]["mystery"] == packet and garden.market.seeds[packet] == 1, "mystery plants and seeds are saved")
+	garden.market.variety_wait["snapdragon"] = 7
+	garden.plants[id]["growth"] = Garden.JUST_PLANTED - 0.1
+	_check(garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY))["varieties"].is_empty(), "it is never a lucky find as well")
+	garden.plants[id]["growth"] = Species.find("snapdragon").days - 0.5
+	var report := garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY))
+	_equal(report["revealed"], {"dragon_blush": 1}, "it shows itself when it flowers")
+	_check(GardenWords.reveal_note(Variety.find("dragon_blush")) in GardenWords.morning_notes(report, garden, DayWeather.usual(MILD_DAY)), "and makes the news")
+	var older := garden.to_dictionary()
+	for key: String in ["mystery", "crossed"]:
+		older["plants"][id].erase(key)
+	_check(Garden.from_dictionary(older) != null, "gardens from before crossing still load")
+	older["plants"][id]["crossed"] = "cross:nonsense"
+	_check(Garden.from_dictionary(older) == null, "an unknown cross is refused")
+	var counts := {}
+	var again := Cross.between("saved:dragon_blush", "saved:dragon_blush")
+	for i in 400:
+		_count_one(counts, again.grow((i + 0.5) / 400.0))
+	_equal(counts, {"red_velvet": 100, "dragon_blush": 200, "snow_dragon": 100}, "two pinks give one, two and one in four")
+
+
+func _count_one(counts: Dictionary, key: String) -> void:
+	counts[key] = counts.get(key, 0) + 1
+
+
+func _test_crossing_overnight() -> void:
+	var bees := _put_pair("zucchini", "pumpkin")
+	var packet := Cross.between("zucchini", "pumpkin").packet
+	var days := 0
+	for day in 400:
+		_check(Cross.overnight(bees, day, false).is_empty(), "no bees, no cross")
+		days += Cross.overnight(bees, day, true).size()
+	_check(days > 60 and days < 140, "bees manage it one day in four, and did %d of 400" % days)
+	bees.market.seeds[packet] = 1
+	_check(range(40).all(func(day: int) -> bool: return Cross.overnight(bees, day, true).is_empty()), "but not while there are seeds to try")
+	bees.market.seeds[packet] = 0
+	bees.market.seeds["saved:harlequin_squash"] = 0
+	_check(range(40).all(func(day: int) -> bool: return Cross.overnight(bees, day, true).is_empty()), "or once it is known")
+	_check(Cross.possible(bees, 1, 2) != null, "a brush still can")
+	var corn := _put_pair("corn", "saved:midnight_ear")
+	var report := {}
+	for night in 60:
+		for id: int in corn.plants:
+			corn.plants[id]["growth"] = Species.find("corn").days - 1.5
+		report = corn.pass_night(_fine_day(), _fine_day())
+		if not report["crossed"].is_empty():
+			break
+	_equal([corn.plants[1]["variety"], corn.plants[2]["variety"]], ["starlit_ear", "midnight_ear"], "the wind speckles the yellow ears")
+	_check(GardenWords.cross_note(Cross.between("corn", "saved:midnight_ear")) in GardenWords.morning_notes(report, corn, _fine_day()), "corn makes the news")
+	_check("Starlit Ear is growing" in "\n".join(GardenWords.arrival_notes(Place.here, corn, _fine_day())), "and is pointed out on coming back")
+	var still := _put_pair("corn", "saved:midnight_ear")
+	var nights := 0
+	for night in 30:
+		still.market.nights = night
+		nights += Cross.overnight(still, night, false).size()
+	_equal(nights, 10, "the wind never takes more than three nights")
+	var bud := _put_pair("saved:red_velvet", "saved:snow_dragon")
+	bud.plants[1]["growth"] = bud.species_of(1).days - bud.species_of(1).bloom_days() + 0.1
+	_check(Cross.possible(bud, 1, 2) == null, "green buds have no pollen yet")
+	_check("Starlit Ear" in "\n".join(GardenWords.morning_notes(report, corn, _fine_day())), "and the morning note says so")
+
+
 func _test_several_varieties() -> void:
 	var market := Market.new()
 	var found: Array[String] = []
@@ -1987,6 +2114,8 @@ func _test_several_varieties() -> void:
 	found.sort()
 	_equal(found, ["red_velvet", "snow_dragon"] as Array[String], "both snapdragons turn up within sixteen plants")
 	for variety in Variety.all():
+		if variety.is_cross:
+			continue
 		market = Market.new()
 		var tries := 1
 		while market.try_variety(variety.species.id, 500 + tries, Vector2i.ZERO) == "" and tries < 50:

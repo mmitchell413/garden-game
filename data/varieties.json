@@ -23,5 +23,17 @@
 	"cocoa_bell": {"plant": "bell_pepper", "name": "Cocoa Bell", "marks": "Glossy peppers the color of dark chocolate.",
 		"looks": {"fruit": {"color": "6f3a28", "unripe": "5a4a2a"}}},
 	"white_ribbon": {"plant": "sweet_pea", "name": "White Ribbon", "marks": "All-white flowers on every stem.",
-		"looks": {"bloom": {"color": "fbfaf6", "colors": ["fbfaf6"]}}}
+		"looks": {"bloom": {"color": "fbfaf6", "colors": ["fbfaf6"]}}},
+	"dragon_blush": {"plant": "snapdragon", "name": "Dragon Blush", "marks": "Soft pink flowers, halfway between crimson and white.", "cross": true,
+		"looks": {"bloom": {"color": "f08fae", "colors": ["f08fae", "f39ab5"]}}},
+	"starlit_ear": {"plant": "corn", "name": "Starlit Ear", "marks": "Yellow and blue kernels, mixed on every ear.", "cross": true,
+		"looks": {"fruit": {"color": "f0cf56", "tip": "c89a5a", "specks": "3f4a86"}}},
+	"harlequin_squash": {"plant": "zucchini", "name": "Harlequin Squash", "marks": "Long, plump fruit striped in green and orange.", "cross": true,
+		"looks": {"fruit": {"color": "e8892e", "stripes": "2f6a32", "size": [0.23, 0.62]}}},
+	"warm_ember": {"plant": "bell_pepper", "name": "Warm Ember", "marks": "Small, pointed orange peppers with a mild heat.", "cross": true,
+		"looks": {"fruit": {"color": "f08a2a", "size": [0.12, 0.3], "count": 6, "produce": "hot_chili"}}},
+	"halo_crown": {"plant": "sunflower", "name": "Halo Crown", "marks": "Gold petals with a rust-red ring around the heart.", "cross": true,
+		"looks": {"bloom": {"color": "f8bf34", "flame": "8e2a16", "center": "4a2e26"}}},
+	"lilac_ribbon": {"plant": "sweet_pea", "name": "Lilac Ribbon", "marks": "White flowers with lilac edges.", "cross": true,
+		"looks": {"bloom": {"color": "fbfaf6", "colors": ["fbfaf6"], "rim": "a673d6"}}}
 }

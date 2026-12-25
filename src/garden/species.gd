@@ -127,6 +127,9 @@ static func measured() -> Array[Species]:
 
 ## Null when there is no such plant.
 static func packet(id: String) -> Species:
+	if id.begins_with(Cross.MARK):
+		var cross := Cross.in_packet(id)
+		return cross.species if cross else null
 	if not id.begins_with(SAVED):
 		return find(id)
 	var variety := Variety.in_packet(id)

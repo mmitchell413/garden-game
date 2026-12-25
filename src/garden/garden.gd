@@ -110,6 +110,7 @@ const NEW_PLANT := {
 	"species": "", "variety": "", "spot": Vector2.ZERO, "settled": false, "growth": 0.0, "stress": 0, "care": 0.0, "nights": 0,
 	"ripe_nights": 0, "waited": 0, "picked": 0, "by": 1, "frosted": 0, "bruised": 0, "bent": 0, "ended": false,
 	"chill": 0, "cropped": 0, "asleep": false, "pruned": false, "pollinated": false, "well_set": false, "sweet": false, "luck": 0.5,
+	"mystery": "", "crossed": "",
 }
 
 ## Kinds that are nearly ready in gardens nobody is in now. Neighbors wait for those too.
@@ -126,7 +127,9 @@ var holes: Dictionary[int, Vector2] = {}
 ## frost finished it. "chill" counts cold nights, "cropped" is the last year a yearly plant
 ## finished its crop, and "asleep" means it is resting for the winter. "luck" is
 ## how lucky the next picking is in size, from 0 to 1. "pollinated" and "well_set" are the two
-## steps of pollination.gd, and last until the next picking. Add and remove plants with _put_plant and _remove_plant.
+## steps of pollination.gd, and last until the next picking. "mystery" is the
+## packet it grew from while nobody knows its variety, and "crossed" the packet of mystery seeds in its
+## next picking, both from cross.gd. Add and remove plants with _put_plant and _remove_plant.
 var plants: Dictionary[int, Dictionary] = {}
 ## The shared purse, seeds, basket and tools.
 var market := Market.new()
@@ -385,6 +388,24 @@ static func finish_year(species: Species, plant: Dictionary, day: int) -> void:
 	plant["cropped"] = GardenCalendar.year_of(maxi(day - plant["ripe_nights"] - plant["waited"], 1))
 	plant.merge({"picked": 0, "ripe_nights": 0, "waited": 0, "pruned": false, "pollinated": false, "well_set": false, "sweet": false, "chill": 0, "care": 0.0, "nights": 0}, true)
 	plant["growth"] = 0.0 if species.is_bulb() else maxf(species.days - species.rest_days, species.sprout_days)
+
+
+## A mystery plant shows what it is once it flowers. Returns whether it just did.
+func reveal(id: int) -> bool:
+	var plant := plants[id]
+	if plant["mystery"] == "" or not Cross.has_opened(self, id):
+		return false
+	plant["variety"] = Cross.in_packet(plant["mystery"]).grow(randf())
+	plant["mystery"] = ""
+	return true
+
+
+## The plant keeps its own looks and puts the surprise in its seeds, except for corn.
+func accept_pollen(id: int, cross: Cross) -> void:
+	if cross.by_wind:
+		plants[id]["variety"] = cross.gives.keys()[0]
+	else:
+		plants[id]["crossed"] = cross.packet
 
 
 ## Whether nothing has been picked from this plant yet, in this year or an earlier one.
@@ -766,6 +787,9 @@ func _offer_planting(spot: Vector2, seed_id: String) -> Dictionary:
 	if spots.is_empty():
 		return _refuse("Not enough room here" if is_pond else "Dig a hole first", -1 if is_pond else Tool.SHOVEL)
 	var variety := Variety.in_packet(seed_id)
+	var cross := Cross.in_packet(seed_id)
+	if cross and market.seeds.get(seed_id, 0) < 1:
+		return _refuse("No mystery seeds left.\nCross those two again for more")
 	if variety and market.seeds.get(seed_id, 0) < 1:
 		return _refuse("No %s left.\n%s" % [variety.title, "%s sells more at the market" % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
 			if variety.is_known(market) else "Grow more %s to find one" % species.plural])
@@ -775,6 +799,8 @@ func _offer_planting(spot: Vector2, seed_id: String) -> Dictionary:
 	var what := species.named() if count == 1 else "%d %s" % [count, species.starts_name()]
 	if variety:
 		what = variety.title if count == 1 else "%d %s %s" % [count, variety.title, species.starts_noun(count)]
+	if cross:
+		what = "a mystery %s" % species.starts_noun(1) if count == 1 else "%d mystery %s" % [count, species.starts_noun(count)]
 	# A pond has no holes to aim for, so holding the button there keeps its distance too.
 	var words := _crowd_warnings(spots, species, count)
 	if words == "" and Pollination.wants_block(self, spots[0], species, count):
@@ -883,6 +909,7 @@ func _plant(spot: Vector2, seed_id: String, player: int) -> Dictionary:
 			_next_id += 1
 		market.seeds[seed_id] -= 1
 		_put_plant(id, {"species": species.id, "variety": seed_id.trim_prefix(Species.SAVED) if seed_id.begins_with(Species.SAVED) else "",
+			"mystery": seed_id if seed_id.begins_with(Cross.MARK) else "",
 			"spot": place, "by": player, "luck": randf()}.merged(NEW_PLANT))
 		patch["plants"][id] = plants[id].duplicate()
 	patch["market"] = market.to_dictionary()
@@ -899,7 +926,7 @@ func _dig_in(id: int) -> Dictionary:
 	for square in squares_under(id):
 		soil[square]["nutrients"] = minf(soil[square]["nutrients"] + COMPOST * bulk * _pull(id, square), 1.0)
 		changed[square] = soil[square].duplicate()
-	var packet: String = Species.SAVED + plants[id]["variety"] if plants[id]["variety"] != "" else species.id
+	var packet: String = plants[id]["mystery"] if plants[id]["mystery"] != "" else Cross.parent_of(plants[id])
 	var spot: Vector2 = plants[id]["spot"]
 	var is_pond := bed_of(id).is_pond
 	_remove_plant(id)
@@ -909,6 +936,8 @@ func _dig_in(id: int) -> Dictionary:
 		market.seeds[packet] = market.seeds.get(packet, 0) + 1
 	var variety := Variety.in_packet(packet)
 	var seed_name := "%s %s" % [variety.title, species.starts_noun(1)] if variety else species.starts_name(1)
+	if packet.begins_with(Cross.MARK):
+		seed_name = "mystery " + species.starts_noun(1)
 	var words := "The %s goes back in your seed box." if was_seed else "The %s goes into the soil, and will feed the next one."
 	var patch := {"soil": changed, "plants": {id: null}, "market": market.to_dictionary(), "say": words % (seed_name if was_seed else species.title)}
 	if not is_pond:
@@ -933,10 +962,14 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 	var patch := {"soil": {}, "plants": {}}
 	var total := 0
 	var saved: Dictionary[String, int] = {}
+	var mysteries := 0
 	var biggest := 0.0
 	for id in picked:
 		if plants[id]["variety"] != "" and is_first_crop(plants[id]):
 			saved[plants[id]["variety"]] = saved.get(plants[id]["variety"], 0) + 2
+		if plants[id]["crossed"] != "":
+			market.seeds[plants[id]["crossed"]] = market.seeds.get(plants[id]["crossed"], 0) + Cross.SEEDS
+			mysteries += Cross.SEEDS
 		total += yield_of(id)
 		quality += quality_of(id) / picked.size()
 		biggest = maxf(biggest, size_of(id))
@@ -951,6 +984,8 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 		var variety := Variety.find(id)
 		market.seeds[variety.packet] = market.seeds.get(variety.packet, 0) + saved[id]
 		patch["say"] += " Saved %d %s %s." % [saved[id], variety.title, species.starts_noun(saved[id])]
+	if mysteries:
+		patch["say"] += " Saved %d mystery seeds. Plant them to see what they are!" % mysteries
 	if biggest > 0.0:
 		var measured := market.measure(species, biggest)
 		patch["say"] += "\n" + GardenWords.size_text(species, measured, total)
@@ -966,6 +1001,7 @@ func _pick(id: int, patch: Dictionary) -> void:
 	market.put_in_basket(species, yield_of(id), quality_of(id))
 	plant["pollinated"] = false
 	plant["well_set"] = false
+	plant["crossed"] = ""
 	plant["luck"] = randf()
 	plant["picked"] += 1
 	if species.is_yearly and (plant["picked"] >= species.picks or species.regrow_days <= 0.0):
@@ -1533,6 +1569,9 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	report["pollinated"] = {}
 	report["well_set"] = {}
 	report["varieties"] = {}
+	report["revealed"] = {}
+	report["crossed"] = {}
+	var crossed := Cross.overnight(self, today.day, bees)
 	var is_planted: Dictionary[Vector2i, bool] = {}
 	for id in plants:
 		var before := stage_of(id)
@@ -1562,10 +1601,15 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 		_weather_plant(id, today, snow, report)
 		_turn_season(id, tomorrow)
 		var after := stage_of(id)
-		if was_small and plant["growth"] >= JUST_PLANTED and plant["variety"] == "" and is_first_crop(plant) and after != Stage.SPENT:
+		if was_small and plant["growth"] >= JUST_PLANTED and plant["variety"] == "" and plant["mystery"] == "" and is_first_crop(plant) and after != Stage.SPENT:
 			plant["variety"] = market.try_variety(species.id, id, square_of(plant["spot"]), growing_varieties())
 			if plant["variety"] != "":
 				_count(report["varieties"], plant["variety"])
+		if reveal(id):
+			_count(report["revealed"], plant["variety"])
+		if crossed.has(id) and after != Stage.SPENT:
+			accept_pollen(id, Cross.in_packet(crossed[id]))
+			_count(report["crossed"], crossed[id])
 		if pollen.has(id) and after in [Stage.FLOWERING, Stage.RIPE]:
 			var had_extra := has_extra_fruit(id)
 			# Crops that are picked again and again make the news only once.
@@ -1659,14 +1703,26 @@ func brush_round(id: int, hour: float) -> Array[int]:
 	return ids
 
 
-## Carries pollen by hand between the flowers of a plant and its kin close by. Does nothing if that would not help, such
-## as when a friend was just ahead.
-func brush(id: int, hour: float) -> Dictionary:
+## Carries pollen by hand between the flowers of a plant and its kin close by, and crosses it with the plant that the brush
+## took pollen "from". Does nothing if that would not help, such as when a friend was just ahead.
+func brush(id: int, hour: float, from := 0) -> Dictionary:
 	var changed := {}
+	var brushed := {"plant": id}
+	var cross := Cross.possible(self, from, id)
+	if cross and not cross.by_wind:
+		accept_pollen(id, cross)
+		changed[id] = plants[id].duplicate()
+		brushed["crossed"] = true
 	for each in brush_round(id, hour):
 		Pollination.raise(plants[each], Pollination.level_by_brush(self, each, hour))
 		changed[each] = plants[each].duplicate()
-	return {"plants": changed, "brushed": {"plant": id}} if changed else {}
+	# Taking pollen changes nothing yet, but friends see it done.
+	if changed.is_empty() and Cross.partners(self, id).is_empty():
+		return {}
+	var patch := {"plants": changed, "brushed": brushed}
+	if cross:
+		patch["say"] = "Crossed with %s!\nIts next harvest will hold %d mystery seeds." % [Cross.parent_title(cross.other_parent(Cross.parent_of(plants[id]))), Cross.SEEDS]
+	return patch
 
 
 func bottle_honey(id: int, feet: Vector2) -> Dictionary:
@@ -1983,6 +2039,11 @@ func _can_hold(plant: Dictionary) -> bool:
 	if not _fits(plant, NEW_PLANT) or Species.find(plant["species"]) == null:
 		return false
 	if plant["variety"] != "" and (Variety.find(plant["variety"]) == null or Variety.find(plant["variety"]).species.id != plant["species"]):
+		return false
+	for key: String in ["mystery", "crossed"]:
+		if plant[key] != "" and Cross.in_packet(plant[key]) == null:
+			return false
+	if plant["mystery"] != "" and (plant["variety"] != "" or Cross.in_packet(plant["mystery"]).species.id != plant["species"]):
 		return false
 	return has_spot(plant["spot"])
 
