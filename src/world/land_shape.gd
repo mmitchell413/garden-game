@@ -21,6 +21,8 @@ const POOL_DEPTH := 0.68
 const BOARDWALK := 0.24
 const CAY := 0.85
 const GROVE_TOP := 1.7
+## Height of the grass that the stream can be let over in Cottage Hollow.
+const MEADOW_FLOOR := 0.15
 
 
 static func grounds(map: MapData, point: Vector2, inner: float, rise: float, openness: float, village: float) -> float:
@@ -34,6 +36,11 @@ static func grounds(map: MapData, point: Vector2, inner: float, rise: float, ope
 			return _lagoon(map, point, height)
 		"farmhouse":
 			height += _hill(point, map.land["grounds"]["windmill"]["top"], 5.6, 17.0)
+		"stone":
+			var meadow: Dictionary = map.land["grounds"]["meadow"]
+			var away := point.length()
+			var level := _between(point, meadow["from"], meadow["to"], 7.0) * smoothstep(43.0, 49.0, away) * (1.0 - smoothstep(69.0, 76.0, away))
+			height = lerpf(height, MEADOW_FLOOR, 0.96 * level * village)
 		"stump":
 			height = _gully(map, point, height)
 			height = _under_the_log(map, point, height)

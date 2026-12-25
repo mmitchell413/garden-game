@@ -716,7 +716,7 @@ func _first_target() -> String:
 	if outing.displayed >= 0 and outing.next_scene() >= 0 and feet.distance_to(outing.FRAME) <= outing.REACH:
 		if _belt._is_facing(outing.FRAME) and (action == "" or feet.distance_to(outing.FRAME) < feet.distance_to(first.spot(action))):
 			return outing.display_token()
-	return action if action != "" and _belt._is_facing(first.spot(action)) else ""
+	return action if action != "" and _belt._is_facing(first.spot(action)) else _ground_target()
 
 
 func _local_target() -> String:
