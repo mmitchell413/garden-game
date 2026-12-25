@@ -42,7 +42,7 @@ func _ready() -> void:
 	_test_guide()
 	_test_news_card()
 	_test_journal_ui()
-	_test_inventory()
+	await _test_inventory()
 	_test_nodes_view()
 	await _test_garden_menu()
 	_test_older_keys()
@@ -875,6 +875,34 @@ func _test_inventory() -> void:
 	menu.open("inventory", "materials")
 	var craft := menu._craft
 	_equal(craft._tiles.size(), RawMaterial.all().size(), "every material is listed")
+	craft._look_at("wool")
+	_equal([craft._act.disabled, craft._facts.text.contains("Alpine Ledge")], [true, true], "with where to find what is not here")
+	craft._look_at("beeswax")
+	_equal(craft._act.text, "Comes with honey", "and wax comes from the bees")
+	# A first find marks its recipes, and Craft starts at them, one after the other.
+	market.materials["straw"] = 1
+	CraftPage.unseen.clear()
+	CraftPage.announce(market.recipes_brought_by("straw"))
+	CraftPage.announce(market.recipes_brought_by("straw"))
+	_equal(CraftPage.unseen.size(), 3, "three recipes are new, each once")
+	menu._turn_to("craft")
+	for i in 3:
+		await get_tree().process_frame
+	_equal([craft._chosen["craft"], craft._act.text], ["straw_bale", "Gather more"], "the first of them is looked at")
+	_equal(craft._tiles.filter(func(tile: Button) -> bool: return tile.has_node("New")).size(), 3, "all three have a ribbon")
+	_check(craft._needs.get_children().any(func(line: Node) -> bool: return line is Label and line.text == "Found at Prairie Rise"), "a missing ingredient says where it is found")
+	craft._look_at("bench")
+	for i in 2:
+		await get_tree().process_frame
+	_equal(craft._tiles.filter(func(tile: Button) -> bool: return tile.has_node("New")).size(), 2, "one that was looked at is no longer new")
+	menu._turn_to("materials")
+	menu._turn_to("craft")
+	_check(craft._chosen["craft"] in ["corn_dolly", "straw_skep"], "and the next visit starts at another")
+	CraftPage.unseen.clear()
+	market.materials.erase("straw")
+	menu._turn_to("materials")
+	craft._look_at("wood")
+	_check(not craft._act.disabled, "the hatchet can be taken for wood")
 	menu._turn_to("decorations")
 	_equal([craft._act.text, craft._empty.visible], ["Go to Craft", true], "nothing to place leads to crafting")
 	craft._on_act()
@@ -898,7 +926,13 @@ func _test_inventory() -> void:
 			_check(ToolIcons.item(kind.id, 32) != null, "there is a picture of a %s" % kind.title)
 	# Decorations stand under a heading for each sort, and a vase asks which flower it is for.
 	menu.open("inventory", "craft")
-	_equal(craft._tiles.size(), PieceKind.all().filter(func(kind: PieceKind) -> bool: return not kind.craft.is_empty()).size(), "every recipe is listed")
+	var recipes := PieceKind.all().filter(func(kind: PieceKind) -> bool: return not kind.craft.is_empty())
+	_equal(craft._tiles.size(), recipes.filter(market.is_discovered).size(), "recipes are listed")
+	_check(not "wool_rug" in craft._items(), "but not those with something nobody has found yet")
+	for kind in RawMaterial.all():
+		market.materials[kind.id] = market.materials.get(kind.id, 0)
+	menu.open("inventory", "craft")
+	_equal(craft._tiles.size(), recipes.size(), "every recipe is listed once all materials are known")
 	_check(craft._list.get_child_count() > 12, "in sorts, each with a heading")
 	market.materials = {"clay": 2}
 	market.stores = {}

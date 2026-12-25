@@ -32,7 +32,7 @@ static func inventory() -> Array[Dictionary]:
 	for variety in Variety.all():
 		all.append(_tile("Varieties", variety.title, "%s\nPacket %d coins" % [variety.packet, variety.packet_price], ToolIcons.variety(variety.id, ICON)))
 	for material in RawMaterial.all():
-		all.append(_tile("Materials", Species.capitalized(material.title), "%s\nFrom %s, with the %s" % [material.id, material.nodes, Garden.TOOL_NAMES[material.tool]], ToolIcons.item(material.id, ICON)))
+		all.append(_tile("Materials", Species.capitalized(material.title), material.id + "\n" + ("Comes with honey" if material.is_from_hive else "From %s, with the %s" % [material.nodes, Garden.TOOL_NAMES[material.tool]]), ToolIcons.item(material.id, ICON)))
 	for kind in PieceKind.all():
 		var recipe := ""
 		for id in kind.craft:

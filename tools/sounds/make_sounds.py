@@ -256,6 +256,28 @@ def clink(rng):
     return room(out, rng, 0.12, 0.5)
 
 
+def rattle(rng):
+    """A handful of dry shells that knock against each other."""
+    out = np.zeros(int(1.1 * RATE))
+    at = 0.01
+    for i in range(int(rng.integers(5, 9))):
+        pitch = rng.uniform(1500, 2900)
+        add(out, ring(0.12, [(pitch, 1, 1), (pitch * 1.83, 0.45, 0.6), (pitch * 3.1, 0.2, 0.4)], 0.014), at, rng.uniform(0.3, 0.9))
+        add(out, band(noise(rng, 0.03), 2500, 7000) * swell(0.03, 0.001, 0.006), at, 0.25)
+        at += rng.uniform(0.03, 0.16)
+    return room(out, rng, 0.1, 0.4)
+
+
+def tock(rng):
+    """Hollow bamboo that comes down on a stone."""
+    out = np.zeros(int(0.9 * RATE))
+    pitch = 330 * rng.uniform(0.98, 1.02)
+    add(out, ring(0.5, [(pitch, 1, 1), (pitch * 2.42, 0.5, 0.55), (pitch * 4.3, 0.16, 0.3)], 0.055), 0.01)
+    add(out, band(noise(rng, 0.05), 700, 2600) * swell(0.05, 0.001, 0.008), 0.01, 0.35)
+    add(out, ring(0.3, [(pitch * 1.01, 1, 1), (pitch * 2.42, 0.4, 0.5)], 0.04), 0.15, 0.18)
+    return room(out, rng, 0.25, 0.7)
+
+
 def drip(rng):
     """One drop, a long way down a well, and its echo."""
     out = np.zeros(int(2.4 * RATE))
@@ -697,7 +719,7 @@ SHORT = {
     "robin": (robin, 0.3), "songbird": (songbird, 0.25), "dove": (dove, 0.3), "owl": (owl, 0.3), "gull": (gull, 0.25),
     "bee": (bee, 0.2), "frog": (frog, 0.25), "voice": (voice, 0.4), "thunder": (thunder, 0.6),
     "chop": (chop, 0.45), "crack": (crack, 0.4), "brush": (brush, 0.22), "clink": (clink, 0.25),
-    "drip": (drip, 0.3),
+    "drip": (drip, 0.3), "rattle": (rattle, 0.22), "tock": (tock, 0.4),
 }
 CUES = {
     "cue_sprout": ([72, 76], kalimba, 0.16, 0.4),

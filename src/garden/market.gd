@@ -389,6 +389,24 @@ func knows(kind: PieceKind) -> bool:
 	return kind.teacher == "" or favors.get(kind.teacher, 0) >= Neighbor.FRIEND_AFTER
 
 
+## Recipes with something from another garden or a hive turn up with the first of it.
+func is_discovered(kind: PieceKind) -> bool:
+	var special := kind.craft.keys().filter(func(id: String) -> bool: return RawMaterial.find(id) and RawMaterial.find(id).is_special())
+	return special.is_empty() or special.any(func(id: String) -> bool: return materials.has(id))
+
+
+## The recipes that the first of this material has just brought.
+func recipes_brought_by(material_id: String) -> Array[String]:
+	var before := Market.new()
+	before.materials = materials.duplicate()
+	before.materials.erase(material_id)
+	var brought: Array[String] = []
+	for kind in PieceKind.all():
+		if kind.craft.has(material_id) and is_discovered(kind) and not before.is_discovered(kind):
+			brought.append(kind.id)
+	return brought
+
+
 ## Whether it is known how to make this decoration, and the materials for one more are there.
 func can_craft(kind: PieceKind) -> bool:
 	return not kind.craft.is_empty() and knows(kind) and kind.craft.keys().all(
@@ -717,7 +735,8 @@ static func from_dictionary(raw: Dictionary) -> Market:
 	if raw.get("materials") is Dictionary:
 		for kind in RawMaterial.all():
 			var amount: Variant = raw["materials"].get(kind.id)
-			if amount is int and amount > 0:
+			# None left still means that it has been found before.
+			if amount is int and amount >= 0:
 				market.materials[kind.id] = amount
 	if raw.get("crafted") is Dictionary:
 		for kind_id: Variant in raw["crafted"]:

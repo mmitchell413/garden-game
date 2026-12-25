@@ -18,6 +18,9 @@ const SIDE_WIDTH := 300.0
 const PICTURE := 132
 const NEED_ICON := 34
 
+## Recipes that turned up since this player last looked at them.
+static var unseen: Array[String] = []
+
 var _page := MATERIALS
 ## The item looked at on each page.
 var _chosen: Dictionary[String, String] = {}
@@ -115,12 +118,33 @@ func _ready() -> void:
 			refresh())
 
 
+## Marks these recipes as new until they are looked at.
+static func announce(recipes: Array[String]) -> void:
+	for id in recipes:
+		if not id in unseen:
+			unseen.append(id)
+
+
 func show_page(page: String) -> void:
 	if page != _page:
 		_page = page
 		_just_made = ""
 		_scroll.scroll_vertical = 0
+	var fresh := unseen.filter(func(id: String) -> bool: return id in _items()) if _page == CRAFT else []
+	if fresh.is_empty():
+		refresh()
+		return
+	# Start at the first of the new ones, in the order of the shelves.
+	fresh.sort_custom(func(a: String, b: String) -> bool: return _items().find(a) < _items().find(b))
+	_chosen[CRAFT] = fresh[0]
 	refresh()
+	# Its ribbon stays for now, and the next visit starts at another.
+	unseen.erase(fresh[0])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var at := _items().find(fresh[0])
+	if _page == CRAFT and at >= 0 and at < _tiles.size():
+		_scroll.ensure_control_visible(_tiles[at])
 
 
 ## How many materials or decorations there are, for the list of pages.
@@ -147,7 +171,7 @@ func _items() -> Array[String]:
 func _on_shelf(shelf: String) -> Array[String]:
 	var ids: Array[String] = []
 	for kind in PieceKind.all():
-		if kind.shelf == shelf and _page == CRAFT and not kind.craft.is_empty():
+		if kind.shelf == shelf and _page == CRAFT and not kind.craft.is_empty() and Session.garden.market.is_discovered(kind):
 			ids.append(kind.id)
 	if _page == DECORATIONS:
 		var crafted := Session.garden.market.crafted
@@ -298,6 +322,22 @@ func _make_tile(id: String) -> Button:
 		lesson.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		lesson.offset_bottom = -4.0
 		tile.add_child(lesson)
+	if _page == CRAFT and id in unseen:
+		var ribbon := Label.new()
+		ribbon.name = "New"
+		ribbon.text = "New"
+		ribbon.add_theme_font_override("font", CozyTheme.strong_font())
+		ribbon.add_theme_font_size_override("font_size", 16)
+		ribbon.add_theme_color_override("font_color", Palette.CREAM)
+		var cloth := StyleBoxFlat.new()
+		cloth.bg_color = CozyTheme.LEAF
+		cloth.set_corner_radius_all(7)
+		cloth.content_margin_left = 7.0
+		cloth.content_margin_right = 7.0
+		ribbon.add_theme_stylebox_override("normal", cloth)
+		ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ribbon.position = Vector2(7.0, 7.0)
+		tile.add_child(ribbon)
 	# Arrow keys look through the items without using any.
 	tile.focus_entered.connect(_look_at.bind(id))
 	tile.focus_entered.connect(_show_heading.bind(tile))
@@ -364,8 +404,18 @@ func _show_heading(tile: Button) -> void:
 func _look_at(id: String) -> void:
 	if id != _just_made:
 		_just_made = ""
+	# What was looked at until now is no longer new.
+	if _page == CRAFT and _chosen.get(CRAFT, "") != id:
+		_mark_seen(_chosen.get(CRAFT, ""))
 	_chosen[_page] = id
 	_show_details()
+
+
+func _mark_seen(id: String) -> void:
+	unseen.erase(id)
+	var at := _items().find(id)
+	if at >= 0 and at < _tiles.size() and _tiles[at].has_node("New"):
+		_tiles[at].get_node("New").queue_free()
 
 
 func _title_of(id: String) -> String:
@@ -428,6 +478,16 @@ func _describe(id: String) -> void:
 
 func _show_material(material: RawMaterial, count: int) -> void:
 	_kind.text = "%d gathered" % count
+	if material.is_from_hive:
+		_facts.text = "%s\n\nPlace a beehive near flowers, and bottle the honey when it is ready." % material.note
+		_act.text = "Comes with honey"
+		_act.disabled = true
+		return
+	if material.garden not in ["", Place.here.id]:
+		_facts.text = "%s\n\nFound only at %s. Bring the %s." % [material.note, Place.find(material.garden).title, Garden.TOOL_NAMES[material.tool]]
+		_act.text = "Not in this garden"
+		_act.disabled = true
+		return
 	var today := Session.garden.wilds.count_of(material.id)
 	var found := "All of today's are gathered. More turn up tomorrow morning." if today == 0 else \
 		"%d %s in this garden today." % [today, material.node if today == 1 else material.nodes]
@@ -479,13 +539,19 @@ func _show_recipe(kind: PieceKind, count: int) -> void:
 		line.add_theme_color_override("font_color", CozyTheme.LEAF if have >= need else CozyTheme.INK)
 		row.add_child(line)
 		_needs.add_child(row)
+		var origin := RawMaterial.find(material_id).origin() if RawMaterial.find(material_id) else ""
+		if have < need and origin != "":
+			var way := CozyTheme.note(origin)
+			way.add_theme_font_size_override("font_size", 16)
+			_needs.add_child(way)
 	if asked_for != "":
 		_needs.add_child(CozyTheme.note(asked_for))
 	_act.text = "Craft it"
 	if not market.can_craft(kind):
 		_act.disabled = true
 		var lacks_crop := kind.craft.keys().any(func(item: String) -> bool: return not RawMaterial.find(item) and market.count_to_craft(item) < kind.craft[item])
-		_act.text = "Harvest more" if lacks_crop else "Gather more"
+		var lacks_wax := kind.craft.has("beeswax") and market.count_to_craft("beeswax") < kind.craft["beeswax"]
+		_act.text = "Harvest more" if lacks_crop else "Bottle honey first" if lacks_wax else "Gather more"
 	if not market.knows(kind):
 		var teacher := Neighbor.find(kind.teacher)
 		var done: int = market.favors.get(teacher.id, 0)

@@ -9,6 +9,8 @@ extends RefCounted
 const USUAL_SIZE := 128
 ## Players stay inside this circle unless the shore is nearer. The hedge stands on it.
 const EDGE_RADIUS := 46.0
+## Round hay bales in the fields of Prairie Rise.
+const BALES: Array[Vector2] = [Vector2(25.0, -19.0), Vector2(27.4, -18.2), Vector2(-24.0, 19.0), Vector2(33.0, 9.0), Vector2(-9.0, 26.0)]
 const GARDEN_HALF := Vector2(15.0, 11.0)
 const COTTAGE_RADIUS := 5.0
 const WATER_LEVEL := -0.35

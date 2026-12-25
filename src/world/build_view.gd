@@ -24,19 +24,27 @@ const BED_VALUE := 9.0
 
 ## Every pane glows. Only the four nearest posts need real lights.
 const MAX_LIGHTS := 4
+## So many of those can be on strings of lanterns, this far apart, while other lamps are waiting.
+const STRUNG_LIGHTS := 2
+const STRUNG_APART := 3.0
 const POST_LIGHT := 1.32
 const FIRE_LIGHT := 0.62
 ## Half the size of the cottage's own rug, and how thick it is. Another one lies on top.
 const ROOM_RUG := Vector2(1.87, 1.4)
 const OVER_ROOM_RUG := 0.034
 ## How high up the light of each kind shines, where it is not on a post.
-const LIGHT_HEIGHTS: Dictionary[String, float] = {"fire_ring": FIRE_LIGHT, "stone_lantern": 0.66, "cone_torch": 1.6, "clay_stove": 0.5}
+const LIGHT_HEIGHTS: Dictionary[String, float] = {"fire_ring": FIRE_LIGHT, "stone_lantern": 0.66, "cone_torch": 1.6, "clay_stove": 0.5,
+	"bamboo_torch": 1.9, "candle_cluster": 0.75, "carved_pumpkin": 0.65, "shell_lamp": 0.75, "lantern_line": 1.15}
+## Tall poles with something hung between them.
+const STRUNG: Array[String] = ["lantern_line", "wool_bunting", "bunting"]
+## Lights with something right beside them. They fade slowly from a gentle start, because one that
+## fades as fast as a lamp post's is far too bright up close.
+const SMALL_LIGHTS: Array[String] = ["candle_cluster", "carved_pumpkin", "shell_lamp", "lantern_line", "bamboo_torch"]
 ## Fires are lit once it is this dark, from 0 to 1.
 const FIRE_LIT := 0.2
 var _lanterns: Dictionary[int, Node3D] = {}
 var _lights: Array[OmniLight3D] = []
-var _glass: ShaderMaterial
-## The flames of fire rings, torches and stoves, which are out by day.
+## The flames of fire rings, torches, candles and stoves, which are out by day.
 var _fires: Dictionary[int, Node3D] = {}
 var _flame: ShaderMaterial
 var _ground: Ground
@@ -62,7 +70,6 @@ var _ghost_look := ""
 
 
 func build() -> void:
-	_glass = Paint.toon(Color("ffd288"), Palette.BUTTER).duplicate()
 	_flame = Paint.toon(Color("f77f2a"), Color("ff9a2e")).duplicate()
 	_built_texture = ImageTexture.create_from_image(_built)
 	_add_flat(_grid, GRID_SHADER)
@@ -104,22 +111,19 @@ func _process(delta: float) -> void:
 		_sprays[id].emitting = id in _running and (is_morning or _showing_off[id] > 0.0)
 
 
-func _add_glass(node: Node3D, kind_id: String) -> void:
-	var pane := Paint.part(node, GardenKit.mesh(PieceModel.PANES[kind_id]), Color.WHITE)
-	pane.material_override = _glass
-	pane.set_instance_shader_parameter("thins_out", 1.0)
+func _add_glass(node: Node3D, piece: Dictionary) -> void:
+	PieceModel.add_glass(node, piece).set_instance_shader_parameter("thins_out", 1.0)
 
 
 func _light_posts() -> void:
 	var night := SkyRig.darkness(Session.clock.hour)
-	_glass.set_shader_parameter("glow_strength", night * 1.65)
+	PieceModel.light_glass(night)
 	_flame.set_shader_parameter("glow_strength", 0.35 + night * 0.4)
 	var time := Time.get_ticks_msec() / 1000.0
 	for id in _fires:
 		_fires[id].visible = night > FIRE_LIT
 		if not Settings.less_motion:
-			_fires[id].scale = Vector3(1.0, 1.0 + 0.1 * sin(time * 7.0 + id) + 0.06 * sin(time * 12.3), 1.0) * float(_fires[id].get_meta(&"size"))
-			_fires[id].rotation.y = 0.25 * sin(time * 1.7 + id)
+			PieceModel.flicker(_fires[id], time + id * 0.37)
 	var camera := get_viewport().get_camera_3d()
 	var active := mini(MAX_LIGHTS, _lanterns.size()) if night > 0.0 and camera else 0
 	while _lights.size() < active:
@@ -138,11 +142,35 @@ func _light_posts() -> void:
 		var eye := camera.global_position
 		closest.sort_custom(func(a: Node3D, b: Node3D) -> bool:
 			return eye.distance_squared_to(a.global_position) < eye.distance_squared_to(b.global_position))
+		_spare_lights(closest, active)
 	for i in _lights.size():
 		_lights[i].visible = i < active
 		if i < active:
 			_lights[i].position = closest[i].position + Vector3.UP * float(closest[i].get_meta(&"light", POST_LIGHT))
-			_lights[i].light_energy = night * 1.65
+			var is_small: bool = closest[i].get_meta(&"small_light", false)
+			_lights[i].omni_attenuation = 0.4 if is_small else 1.3
+			_lights[i].omni_range = 3.4 if is_small else 4.8
+			_lights[i].light_energy = night * (1.9 if is_small else 1.65)
+
+
+## Panels of one string of lanterns stand so close that every other one is enough. The rest go to
+## the back, so that they don't put out the lamps beside them.
+static func _spare_lights(closest: Array[Node3D], active: int) -> void:
+	var strung := PackedVector3Array()
+	var i := 0
+	for turn in closest.size():
+		if i >= active:
+			return
+		var lamp := closest[i]
+		if lamp.has_meta(&"strung"):
+			var is_near := strung.size() >= STRUNG_LIGHTS
+			for other in strung:
+				is_near = is_near or other.distance_to(lamp.position) < STRUNG_APART
+			if is_near:
+				closest.append(closest.pop_at(i))
+				continue
+			strung.append(lamp.position)
+		i += 1
 
 
 func show_grid(is_shown: bool) -> void:
@@ -305,15 +333,17 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 	elif kind.id == "sanctuary":
 		node.add_child(preload("res://src/world/butterfly_flight.gd").new())
 	elif PieceModel.PANES.has(kind.id):
-		_add_glass(node, kind.id)
+		_add_glass(node, piece)
 		_lanterns[id] = node
 	elif PieceModel.FIRES.has(kind.id):
 		_lanterns[id] = node
-		_fires[id] = PieceModel.add_flame(node, kind.id)
-		(_fires[id] as MeshInstance3D).material_override = _flame
+		_fires[id] = PieceModel.add_flames(node, kind.id, _flame)
 		_fires[id].visible = SkyRig.darkness(Session.clock.hour) > FIRE_LIT
 	if LIGHT_HEIGHTS.has(kind.id):
 		node.set_meta(&"light", LIGHT_HEIGHTS[kind.id])
+		node.set_meta(&"small_light", kind.id in SMALL_LIGHTS)
+	if kind.id == "lantern_line":
+		node.set_meta(&"strung", true)
 	if MovingDecor.moves(kind):
 		var motion := MovingDecor.new()
 		node.add_child(motion)
@@ -344,7 +374,8 @@ static func pose_of(piece: Dictionary) -> Transform3D:
 	var foot := DecorSpots.foot_of(piece)
 	var across := _rise(map, foot.middle, foot.right() * foot.half.x)
 	if piece.has("length"):
-		return Transform3D(turned * Basis(Vector3.BACK, atan(across)), stand)
+		# Poles stay upright and only what is strung between them follows the slope.
+		return Transform3D(turned * (Basis(Vector3(1.0, across, 0.0), Vector3.UP, Vector3.BACK) if kind.id in STRUNG else Basis(Vector3.BACK, atan(across))), stand)
 	var along := _rise(map, foot.middle, foot.back() * foot.half.y)
 	var normal := (turned * Vector3(-across, 1.0, -along)).normalized()
 	return Transform3D(Basis(Quaternion(Vector3.UP, normal)) * turned, stand)
@@ -376,7 +407,7 @@ func show_free_ghost(planned: Array[Dictionary], fitting: Array[Dictionary]) -> 
 		for piece in fitting:
 			var part := PieceModel.create_free(piece)
 			if PieceModel.PANES.has(piece["kind"]):
-				_add_glass(part, piece["kind"])
+				_add_glass(part, piece)
 			if MovingDecor.moves(PieceKind.find(piece["kind"])):
 				var still := MovingDecor.new()
 				part.add_child(still)
@@ -455,6 +486,9 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 	var body := StaticBody3D.new()
 	node.add_child(body)
 	var kind := PieceKind.find(piece["kind"])
+	if kind.id in STRUNG:
+		# Colliders can't be slanted.
+		body.basis = node.basis.inverse() * Basis(Vector3.UP, piece["turn"])
 	match kind.base:
 		"toadstool_seat":
 			Props.add_box(body, Vector3(0.24, 0.3, 0.24), Vector3.UP * 0.15)
@@ -472,7 +506,7 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 				Props.add_box(body, Vector3(1.62, 0.4, 0.28), Vector3(0, 0.2, 0.65 * side))
 		"stone_lantern":
 			Props.add_box(body, Vector3(0.5, 1.14, 0.5), Vector3.UP * 0.57)
-		"cone_edging":
+		"cone_edging", "shell_edging":
 			# Low enough to walk over.
 			pass
 		"stone_wall":
@@ -496,7 +530,7 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			Props.add_box(body, Vector3(0.14, 1.2, 0.14), Vector3.UP * 0.6)
 		"little_human":
 			Props.add_box(body, Vector3(0.28, 0.6, 0.5), Vector3.UP * 0.3)
-		"willow_mat", "cone_garland", "pebble_mosaic":
+		"willow_mat", "cone_garland", "pebble_mosaic", "wool_rug", "corn_dolly":
 			pass
 		"tea_table":
 			Props.add_box(body, Vector3(0.7, 0.44, 0.7), Vector3.UP * 0.22)
@@ -566,6 +600,37 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			Props.add_box(body, Vector3(1.2, 0.86, 0.26), Vector3(0, 1.2, -0.09))
 		"flower_screen":
 			Props.add_box(body, Vector3(1.24, 1.32, 0.2), Vector3.UP * 0.66)
+		"straw_bale":
+			Props.add_box(body, Vector3(0.9, 0.42, 0.54), Vector3.UP * 0.21)
+		"moss_cushion":
+			Props.add_box(body, Vector3(0.56, 0.19, 0.56), Vector3.UP * 0.095)
+		"woolly_footstool":
+			Props.add_box(body, Vector3(0.5, 0.36, 0.4), Vector3.UP * 0.18)
+		"candle_cluster":
+			Props.add_box(body, Vector3(0.3, 0.2, 0.3), Vector3.UP * 0.1)
+		"carved_pumpkin":
+			Props.add_box(body, Vector3(0.42, 0.36, 0.42), Vector3.UP * 0.18)
+		"shell_lamp":
+			Props.add_box(body, Vector3(0.3, 0.36, 0.3), Vector3.UP * 0.18)
+		"lantern_line", "wool_bunting":
+			# Only the poles, so that everybody can walk below.
+			for side in [-1, 1]:
+				Props.add_box(body, Vector3(0.09, 1.4, 0.09), Vector3(piece["length"] / 2.0 * side, 0.7, 0))
+		"bamboo_torch":
+			Props.add_box(body, Vector3(0.14, 1.36, 0.14), Vector3.UP * 0.68)
+		"bamboo_screen":
+			Props.add_box(body, Vector3(piece["length"], 1.22, 0.14), Vector3.UP * 0.61)
+		"moss_ball":
+			Props.add_box(body, Vector3(0.28, 0.32, 0.28), Vector3.UP * 0.16)
+		"bamboo_tipper":
+			Props.add_box(body, Vector3(0.62, 0.14, 0.62), Vector3(0.24, 0.07, 0))
+			Props.add_box(body, Vector3(0.56, 0.62, 0.3), Vector3(-0.26, 0.31, 0))
+		"straw_skep":
+			Props.add_box(body, Vector3(0.52, 0.66, 0.52), Vector3.UP * 0.33)
+		"moss_hare":
+			Props.add_box(body, Vector3(0.36, 0.6, 0.5), Vector3.UP * 0.3)
+		"shell_chime":
+			Props.add_box(body, Vector3(0.12, 1.2, 0.12), Vector3(-0.18, 0.6, 0))
 		"cone_tree":
 			Props.add_box(body, Vector3(0.32, 0.62, 0.32), Vector3.UP * 0.31)
 		"bookcase":

@@ -12,6 +12,8 @@ enum Stage { SEED, SPROUT, YOUNG, MATURE, FLOWERING, RIPE, PAST, SPENT }
 
 const OldPlots := preload("res://src/garden/old_plots.gd")
 const Pollination := preload("res://src/garden/pollination.gd")
+## Lumps of beeswax that come with a jar of honey.
+const WAX_PER_JAR := 2
 ## Holes and stems are never closer than this, so there is room for the trowel.
 const LEAST_GAP := 0.25
 ## Looking this close to a plant or a hole means that one.
@@ -1011,9 +1013,10 @@ func offer_node(id: int, tool: Tool) -> Dictionary:
 	if not wilds.standing.has(id):
 		return _refuse("")
 	var kind := RawMaterial.find(wilds.standing[id]["kind"])
-	var called := "driftwood" if wilds.standing[id].has("drift") else kind.node
+	var is_drift: bool = wilds.standing[id].has("drift")
+	var called := "driftwood" if is_drift else kind.node
 	if tool == kind.tool:
-		return _allow("%s the %s" % [kind.verb, called])
+		return _allow("%s the driftwood" % kind.verb if is_drift else kind.doing)
 	return _refuse(called[0].to_upper() + called.substr(1), kind.tool)
 
 
@@ -1023,13 +1026,14 @@ func gather(id: int, tool: Tool, feet: Vector2, allowance := 0.0) -> Dictionary:
 		return {}
 	var node := wilds.standing[id]
 	var kind: String = node["kind"]
+	var is_first := not market.materials.has(kind)
 	market.materials[kind] = market.materials.get(kind, 0) + 1
 	node["left"] -= 1
 	var is_done: bool = node["left"] <= 0
 	if is_done:
 		wilds.standing.erase(id)
 	return {"nodes": {id: null if is_done else node.duplicate()}, "market": market.to_dictionary(),
-		"gathered": {"kind": kind, "at": node["at"], "tool": tool}}
+		"gathered": {"kind": kind, "at": node["at"], "tool": tool, "first": is_first}}
 
 
 ## Makes one decoration out of materials, ready to place.
@@ -1676,7 +1680,9 @@ func bottle_honey(id: int, feet: Vector2) -> Dictionary:
 	hive.erase("honey")
 	hive.erase("comb")
 	market.jars[flavor] = market.jars.get(flavor, 0) + 1
-	return {"market": market.to_dictionary(), "pieces": {id: hive.duplicate()}, "bottled": flavor}
+	var is_first := not market.materials.has("beeswax")
+	market.materials["beeswax"] = market.materials.get("beeswax", 0) + WAX_PER_JAR
+	return {"market": market.to_dictionary(), "pieces": {id: hive.duplicate()}, "bottled": flavor, "first_wax": is_first}
 
 
 func observe_bird(feet: Vector2, path: int, map: MapData, hour: float) -> Dictionary:

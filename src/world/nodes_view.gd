@@ -9,6 +9,11 @@ const NODES := {
 	"clay": preload("res://assets/models/structures/node_clay.glb"),
 	"willow": preload("res://assets/models/structures/node_willow.glb"),
 	"pinecone": preload("res://assets/models/structures/node_pinecone.glb"),
+	"straw": preload("res://assets/models/structures/node_straw.glb"),
+	"moss": preload("res://assets/models/structures/node_moss.glb"),
+	"shells": preload("res://assets/models/structures/node_shells.glb"),
+	"wool": preload("res://assets/models/structures/node_wool.glb"),
+	"bamboo": preload("res://assets/models/structures/node_bamboo.glb"),
 }
 const MATERIALS := {
 	"wood": preload("res://assets/models/structures/material_wood.glb"),
@@ -16,14 +21,22 @@ const MATERIALS := {
 	"clay": preload("res://assets/models/structures/material_clay.glb"),
 	"willow": preload("res://assets/models/structures/material_willow.glb"),
 	"pinecone": preload("res://assets/models/structures/material_pinecone.glb"),
+	"straw": preload("res://assets/models/structures/material_straw.glb"),
+	"moss": preload("res://assets/models/structures/material_moss.glb"),
+	"shells": preload("res://assets/models/structures/material_shells.glb"),
+	"wool": preload("res://assets/models/structures/material_wool.glb"),
+	"bamboo": preload("res://assets/models/structures/material_bamboo.glb"),
+	"beeswax": preload("res://assets/models/structures/material_beeswax.glb"),
 }
-const SOUNDS := {"wood": "chop", "stone": "crack", "clay": "dig", "willow": "snip", "pinecone": "pick"}
+const SOUNDS := {"wood": "chop", "stone": "crack", "clay": "dig", "willow": "snip", "pinecone": "pick",
+	"straw": "snip", "moss": "pick", "shells": "clink", "wool": "pick", "bamboo": "chop"}
 const CHIPS := {
 	"wood": Color("c08a4e"), "stone": Color("a59a8b"), "clay": Color("b5694a"),
-	"willow": Color("9db558"), "pinecone": Color("8b5a35"),
+	"willow": Color("9db558"), "pinecone": Color("8b5a35"), "straw": Color("dcb25c"),
+	"moss": Color("779643"), "shells": Color("f0d2b8"), "wool": Color("f3e8d0"), "bamboo": Color("9fae5c"),
 }
 ## Only what a gnome would bump into. The rest is soft or flat enough to walk over.
-const SOLID := {"wood": Vector3(0.62, 0.46, 1.4), "stone": Vector3(1.0, 0.56, 0.8)}
+const SOLID := {"wood": Vector3(0.62, 0.46, 1.4), "stone": Vector3(1.0, 0.56, 0.8), "moss": Vector3(0.5, 0.42, 1.3), "bamboo": Vector3(0.5, 1.4, 0.4)}
 const WOBBLE_SECONDS := 0.28
 ## Large enough to spot over the tall grass, and a little smaller with each use.
 const FULL_SIZE := 1.25
