@@ -399,6 +399,9 @@ func _on_tool_used(id: int, tool: Garden.Tool, _slot: Vector2i) -> void:
 
 
 func _see_gathering(patch: Dictionary) -> void:
+	var brusher: int = patch["brushed"].get("by", 0) if patch.has("brushed") else 0
+	if _gnomes.has(brusher) and not _gnomes[brusher].is_own:
+		_gnomes[brusher].brush()
 	var id: int = patch["gathered"].get("by", 0) if patch.has("gathered") else 0
 	if _gnomes.has(id) and not _gnomes[id].is_own:
 		_gnomes[id].swing_tool()

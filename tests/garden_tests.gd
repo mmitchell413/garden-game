@@ -52,6 +52,7 @@ func _ready() -> void:
 	_test_full_pollination()
 	_test_corn_blocks()
 	_test_pollination_elsewhere()
+	_test_brushing()
 	_test_photos()
 	_test_ribbons()
 	_test_picnic()
@@ -1458,6 +1459,50 @@ func _test_pollination_elsewhere() -> void:
 	garden.build("bee_hotel", hotel, hotel)
 	preload("res://src/garden/away_growth.gd").grow(garden, _fine_day(), _fine_day())
 	_check(garden.plants[1]["pollinated"], "bees work in gardens nobody is in")
+
+
+func _test_brushing() -> void:
+	const LEVEL := Garden.Pollination.Level
+	for case: Array in [["cucumber", 10.0, LEVEL.WELL], ["blueberry", 10.0, LEVEL.WELL], ["tomato", 10.0, LEVEL.FULL], ["cacao", 22.0, LEVEL.FULL],
+			["vanilla", 6.0, LEVEL.WELL], ["vanilla", 11.9, LEVEL.WELL], ["vanilla", 12.0, LEVEL.NONE], ["dragon_fruit", 18.9, LEVEL.NONE],
+			["dragon_fruit", 19.0, LEVEL.WELL], ["dragon_fruit", 7.0, LEVEL.WELL], ["dragon_fruit", 8.0, LEVEL.NONE],
+			["corn", 10.0, LEVEL.NONE], ["olive", 10.0, LEVEL.NONE], ["zinnia", 10.0, LEVEL.NONE]]:
+		var garden := _prepared_garden()
+		garden.current_day = MILD_DAY
+		_put_flowering(garden, 1, case[0], BED, 1.0)
+		var patch := garden.brush(1, case[1])
+		_equal(patch.is_empty(), case[2] == LEVEL.NONE, "%s brushed at %.1f" % [case[0], case[1]])
+		_equal(Garden.Pollination.level_of(garden.plants[1]), case[2], "how well %s took it at %.1f" % [case[0], case[1]])
+		if case[2] != LEVEL.NONE:
+			_equal(patch["brushed"]["plant"], 1, "the patch names the plant")
+			_check(garden.brush(1, case[1]).is_empty(), "%s gains nothing from a second friend's brush" % case[0])
+			_check(GardenWords.pollen_text(garden, 1, _fine_day(), case[1]) != "", "%s says how it went" % case[0])
+	_equal(_prepared_garden().brush(7, 10.0), {}, "no such plant")
+	for species_id: String in ["blueberry", "dragon_fruit"]:
+		var pair := _prepared_garden()
+		pair.current_day = MILD_DAY
+		_put_flowering(pair, 1, species_id, BED, 1.0)
+		pair.brush(1, 6.5)
+		_put_flowering(pair, 2, species_id, BED + Vector2(minf(Species.find(species_id).spacing, 5.0), 0), 1.0)
+		pair.build("shade_cloth", Garden.square_of(BED + Vector2(4, 0)), Garden.square_of(BED + Vector2(4, 0)))
+		_check("more" in GardenWords.pollen_text(pair, 1, _fine_day(), 6.5), "the label offers %s another go" % species_id)
+		pair.brush(1, 6.5)
+		_equal(Garden.Pollination.level_of(pair.plants[1]), LEVEL.FULL, "a brush carries pollen between two %s under a cover" % species_id)
+	var young := _prepared_garden()
+	young.current_day = MILD_DAY
+	_put_flowering(young, 1, "cucumber", BED, 1.0)
+	young.plants[1]["growth"] = 4.0
+	_check(not young.can_brush(1, 10.0), "nothing to brush before it flowers")
+	young.plants[1]["growth"] = Species.find("cucumber").days
+	_check(not young.can_brush(1, 10.0), "or once it is ripe")
+	var vanilla := _prepared_garden()
+	vanilla.current_day = MILD_DAY
+	_put_flowering(vanilla, 1, "vanilla", BED, 1.0)
+	_check("Open until noon" in GardenWords.pollen_text(vanilla, 1, _fine_day(), 8.0), "vanilla in the morning")
+	_check("Closed" in GardenWords.pollen_text(vanilla, 1, _fine_day(), 13.0), "vanilla after noon")
+	var usual := vanilla.yield_of(1)
+	vanilla.brush(1, 8.0)
+	_equal(vanilla.yield_of(1), usual + 1, "a brushed vanilla gives one extra")
 
 
 func _test_photos() -> void:

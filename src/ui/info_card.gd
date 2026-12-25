@@ -100,7 +100,7 @@ func _pollen(garden: Garden, id: int, today: DayWeather) -> String:
 	if id != _pollen_of or now > _pollen_until:
 		_pollen_of = id
 		_pollen_until = now + 500
-		_pollen_text = GardenWords.pollen_text(garden, id, today)
+		_pollen_text = GardenWords.pollen_text(garden, id, today, Session.clock.hour)
 	return _pollen_text
 
 

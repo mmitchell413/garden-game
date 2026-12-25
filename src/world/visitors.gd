@@ -7,12 +7,15 @@ const BUTTERFLY := preload("res://assets/models/wildlife/butterfly.glb")
 const BUTTERFLY_WING := preload("res://assets/models/wildlife/butterfly_wing.glb")
 const FROG := preload("res://assets/models/wildlife/frog.glb")
 const LADYBUG := preload("res://assets/models/wildlife/ladybug.glb")
+## How many plants the bee goes round.
+const BLOSSOMS := 5
 const SNAIL := preload("res://assets/models/wildlife/snail.glb")
 
 var bird_perch := Vector3.INF
 var _frog: MeshInstance3D
 var _ladybug: MeshInstance3D
-var _blossom := Vector3.INF
+## The bee flies to these in turn.
+var _blossoms: Array[Vector3] = []
 var _log := Vector3.INF
 var _fliers: Array[Node3D] = []
 var _centers: Array[Vector3] = []
@@ -57,7 +60,7 @@ func build(map: MapData, stone: Vector3) -> void:
 
 func _find_stops() -> void:
 	_stops.clear()
-	_blossom = Vector3.INF
+	_blossoms.clear()
 	bird_perch = Vector3.INF
 	_log = Vector3.INF
 	_frog.hide()
@@ -70,7 +73,7 @@ func _find_stops() -> void:
 		match habitat:
 			"bee_hotel":
 				_stops[2] = pose * Vector3(0, 0.85, 0.54)
-				_blossom = _find_blossom(garden)
+				_blossoms = _find_blossoms(garden)
 			"butterfly_dish":
 				_stops[3] = pose * (Vector3.UP * 0.69)
 			"birdhouse":
@@ -81,23 +84,29 @@ func _find_stops() -> void:
 				var half := Vector2(garden.layout.area_of(spots[habitat]).size) * MapData.SQUARE * 0.5
 				_frog.position = pose * Vector3(half.x + 0.12, 0.42, half.y + 0.12)
 				_frog.show()
+	if not _stops.has(2) and Garden.insects_fly(Session.today()):
+		for id in garden.layout.pieces:
+			if garden.layout.pieces[id]["kind"] == "beehive" and not garden.layout.pieces[id].get("inside", false):
+				_stops[2] = garden.layout.place_of(id) + Vector3.UP * 1.1
+				_blossoms = _find_blossoms(garden)
+				break
 
 
-## Choose a crop in bloom, preferring those that still wait for a bee.
-func _find_blossom(garden: Garden) -> Vector3:
-	var target := 0
+## A few crops in bloom, first those that still wait for a bee.
+func _find_blossoms(garden: Garden) -> Array[Vector3]:
+	var waiting: Array[Vector3] = []
+	var others: Array[Vector3] = []
 	for id in garden.plants:
 		if garden.stage_of(id) != Garden.Stage.FLOWERING or garden.cover_of(id) or garden.is_resting(id, garden.current_day):
 			continue
-		target = id
 		if garden.species_of(id).pollination in Garden.Pollination.FOR_BEES and not garden.plants[id]["pollinated"]:
+			waiting.append(GardenView.top_of(garden, id))
+		elif others.size() < BLOSSOMS and not garden.species_of(id).id in Garden.Pollination.NOT_FOR_BEES:
+			others.append(GardenView.top_of(garden, id))
+		if waiting.size() == BLOSSOMS:
 			break
-	if not target:
-		return Vector3.INF
-	var species := garden.species_of(target)
-	var middle := MapData.spot_position(garden.plants[target]["spot"])
-	var height := PlantShapes.height_of(species, PlantShapes.look_of(garden, target))
-	return Vector3(middle.x, garden.bed_of(target).height + height + 0.1, middle.z)
+	waiting.append_array(others)
+	return waiting.slice(0, BLOSSOMS)
 
 
 func set_weather(night: float, high: float, falling: float) -> void:
@@ -139,14 +148,18 @@ func _process(delta: float) -> void:
 			body.position = _stops[i] + Vector3(0.31 * sin(arc), lift, 0.12 * sin(2.0 * arc))
 		else:
 			body.position = _centers[i] + Vector3(0.54 * sin(arc), lift, 0.44 * sin(2.0 * arc))
-		if i == 2 and _blossom.is_finite() and not Settings.less_motion:
+		var blossom := Vector3.INF
+		if i == 2 and not _blossoms.is_empty():
+			# It picks the next one while it is at home.
+			blossom = _blossoms[int(_time * 0.57 / TAU) % _blossoms.size()]
+		if blossom.is_finite() and not Settings.less_motion:
 			# Linger at both ends and rise over the beds in between.
 			var trip := smoothstep(-0.75, 0.75, -cos(_time * 0.57))
 			var hover := Vector3(0.12 * sin(arc), lift * 0.4, 0.1 * cos(arc))
-			body.position = body.position.lerp(_blossom + hover, trip) + Vector3.UP * sin(PI * trip) * 1.35
+			body.position = body.position.lerp(blossom + hover, trip) + Vector3.UP * sin(PI * trip) * 1.35
 		body.rotation.y = atan2(-0.54 * cos(arc), -0.88 * cos(2.0 * arc))
-		if i == 2 and _blossom.is_finite() and absf(cos(_time * 0.57)) < 0.75:
-			var direction := (_blossom - _stops[2]) * signf(sin(_time * 0.57))
+		if blossom.is_finite() and absf(cos(_time * 0.57)) < 0.75:
+			var direction := (blossom - _stops[2]) * signf(sin(_time * 0.57))
 			body.rotation.y = atan2(-direction.x, -direction.z)
 		body.rotation.z = 0.15 * sin(arc)
 		for j in 2:

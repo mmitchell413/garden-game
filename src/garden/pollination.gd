@@ -14,6 +14,12 @@ const KINDS: Array[String] = ["", "bees", "partner", "block", "helped", "wind", 
 const FOR_BEES: Array[String] = ["bees", "partner", "helped"]
 ## The kinds that gain size, but no extra fruit.
 const SIZE_ONLY: Array[String] = ["helped", "wind", "midge"]
+## The kinds a soft brush can do something for.
+const BY_BRUSH: Array[String] = ["bees", "partner", "helped", "hand", "night", "midge"]
+## Vanilla flowers open for one morning, and dragon fruit flowers from dusk until early morning.
+const NOON := 12.0
+const DUSK := 19.0
+const FADED := 8.0
 const BEE_HOMES: Array[String] = ["bee_hotel", "beehive"]
 
 ## How far away flowers and partners count, in squares. Very big plants reach a little further.
@@ -37,10 +43,12 @@ enum Level { NONE, WELL, FULL }
 
 
 ## The plants with open flowers. Ripe ones count, because they have only just finished, or
-## are flowers themselves.
-static func blooms(garden: Garden, day: int) -> Dictionary[int, bool]:
+## are flowers themselves. "only" looks for a single species.
+static func blooms(garden: Garden, day: int, only := "") -> Dictionary[int, bool]:
 	var found: Dictionary[int, bool] = {}
 	for id in garden.plants:
+		if only != "" and garden.plants[id]["species"] != only:
+			continue
 		if garden.stage_of(id) in [Garden.Stage.FLOWERING, Garden.Stage.RIPE] and not garden.is_resting(id, day):
 			found[id] = true
 	return found
@@ -89,6 +97,32 @@ static func level_for(garden: Garden, id: int, open: Dictionary[int, bool], visi
 	return Level.NONE
 
 
+## How well brushing a plant's flowers at this hour would pollinate it. A brush reaches under
+## covers, and carries pollen from a partner under one.
+static func level_by_brush(garden: Garden, id: int, hour: float) -> Level:
+	var species := garden.species_of(id)
+	if not species.pollination in BY_BRUSH or garden.stage_of(id) != Garden.Stage.FLOWERING or garden.is_resting(id, garden.current_day):
+		return Level.NONE
+	if not is_open(species, hour):
+		return Level.NONE
+	match species.pollination:
+		"partner", "night":
+			return Level.FULL if has_partner(garden, id, blooms(garden, garden.current_day, species.id), true) else Level.WELL
+		"helped", "midge":
+			return Level.FULL
+	return Level.WELL
+
+
+## Whether its flowers are open at this hour. Most stay open all day.
+static func is_open(species: Species, hour: float) -> bool:
+	match species.pollination:
+		"hand":
+			return hour < NOON
+		"night":
+			return hour >= DUSK or hour < FADED
+	return true
+
+
 static func level_of(plant: Dictionary) -> Level:
 	return Level.FULL if plant["well_set"] else Level.WELL if plant["pollinated"] else Level.NONE
 
@@ -120,13 +154,13 @@ static func flowers_near(garden: Garden, id: int, open: Dictionary[int, bool]) -
 	return kinds.size()
 
 
-## Bees cannot carry pollen from a covered partner, but wind can.
-static func has_partner(garden: Garden, id: int, open: Dictionary[int, bool]) -> bool:
+## Bees cannot carry pollen from a covered partner, but wind and a brush can.
+static func has_partner(garden: Garden, id: int, open: Dictionary[int, bool], by_brush := false) -> bool:
 	var species := garden.species_of(id)
 	var spot: Vector2 = garden.plants[id]["spot"]
 	for other in open:
 		if other != id and garden.plants[other]["species"] == species.id and spot.distance_to(garden.plants[other]["spot"]) <= _reach(species) \
-				and (species.pollination == "wind" or not garden.cover_of(other)):
+				and (by_brush or species.pollination == "wind" or not garden.cover_of(other)):
 			return true
 	return false
 

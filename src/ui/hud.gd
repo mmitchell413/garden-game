@@ -1167,6 +1167,10 @@ func _prompt_text() -> String:
 		return "{interact}   Talk to %s" % Neighbor.find(_belt.neighbor).title
 	if _belt.is_at_tunnel:
 		return "{interact}   Take the Mole Road to another garden"
+	if _belt.is_brushing():
+		return ""
+	if _belt.brush_target:
+		return ("{interact}   Brush the flowers\n%s" % _offer_prompt()).strip_edges()
 	if _belt.seat_target != Session.NO_SEAT:
 		return ("%s\n{interact}   Sit down" % _offer_prompt()).strip_edges()
 	return _offer_prompt()

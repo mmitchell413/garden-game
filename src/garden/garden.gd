@@ -1618,6 +1618,20 @@ func _fill_hives(day: int) -> int:
 	return filled
 
 
+## Whether brushing a plant's flowers now would do it good.
+func can_brush(id: int, hour: float) -> bool:
+	return plants.has(id) and Pollination.level_by_brush(self, id, hour) > Pollination.level_of(plants[id])
+
+
+## Carries pollen between a plant's flowers by hand. Does nothing if that would not help, such
+## as when a friend was just ahead.
+func brush(id: int, hour: float) -> Dictionary:
+	if not can_brush(id, hour):
+		return {}
+	Pollination.raise(plants[id], Pollination.level_by_brush(self, id, hour))
+	return {"plants": {id: plants[id].duplicate()}, "brushed": {"plant": id}}
+
+
 func bottle_honey(id: int, feet: Vector2) -> Dictionary:
 	var hive: Dictionary = layout.pieces.get(id, {})
 	if hive.get("kind") != "beehive" or not hive.has("honey"):

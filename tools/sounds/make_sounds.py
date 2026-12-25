@@ -130,6 +130,15 @@ def snip(rng):
     return out
 
 
+def brush(rng):
+    """Soft bristles over petals, three light dabs."""
+    out = np.zeros(int(0.9 * RATE))
+    for at in (0.1, 0.36, 0.62):
+        out_dab = band(noise(rng, 0.24), 1300 * rng.uniform(0.9, 1.1), 5200) * np.sin(np.pi * seconds(0.24) / 0.24) ** 2
+        add(out, out_dab * (0.7 + 0.3 * slow_wave(rng, 0.24, 30)), at + rng.uniform(-0.02, 0.02), rng.uniform(0.7, 1.0))
+    return out
+
+
 def rustle(rng, length=0.55):
     out = band(noise(rng, length), 1300, 7000) * (slow_wave(rng, length, 28) ** 2)
     return out * np.sin(np.pi * seconds(length) / length) ** 0.8
@@ -667,7 +676,7 @@ SHORT = {
     "page": (page, 0.25), "tap": (tap, 0.22), "dull": (dull, 0.35), "coins": (coins, 0.3), "door": (door, 0.5),
     "robin": (robin, 0.3), "songbird": (songbird, 0.25), "dove": (dove, 0.3), "owl": (owl, 0.3), "gull": (gull, 0.25),
     "bee": (bee, 0.2), "frog": (frog, 0.25), "voice": (voice, 0.4), "thunder": (thunder, 0.6),
-    "chop": (chop, 0.45), "crack": (crack, 0.4),
+    "chop": (chop, 0.45), "crack": (crack, 0.4), "brush": (brush, 0.22),
 }
 CUES = {
     "cue_sprout": ([72, 76], kalimba, 0.16, 0.4),

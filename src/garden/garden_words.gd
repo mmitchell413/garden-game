@@ -21,6 +21,9 @@ const POLLEN_FACTS := {
 	"block": "A block of four gives an extra ear on each plant. Three rows of five can grow bigger ears too.",
 	"helped": "Sets fruit by itself. Visits from bees can make it bigger.",
 	"wind": "Sets fruit by itself. Pollen on the wind from another close by can make it bigger.",
+	"hand": "Opens for one morning, and nothing here visits it. Brush its flowers before noon for an extra pod.",
+	"night": "Opens at dusk. Brush its flowers from 7 PM until 8 AM for an extra fruit. With another of its kind in bloom close by, fruit can grow bigger too.",
+	"midge": "Tiny midges pollinate it in the wild. Brush its flowers here for bigger fruit.",
 }
 
 
@@ -165,7 +168,7 @@ static func mark_text(garden: Garden, id: int) -> String:
 
 
 ## How the flowers of a crop are doing, and what would help, or "" when there is nothing to say.
-static func pollen_text(garden: Garden, id: int, today: DayWeather) -> String:
+static func pollen_text(garden: Garden, id: int, today: DayWeather, hour := 12.0) -> String:
 	const POLLEN := Garden.Pollination
 	if garden.stage_of(id) != Garden.Stage.FLOWERING or garden.is_resting(id, today.day):
 		return ""
@@ -189,19 +192,37 @@ static func pollen_text(garden: Garden, id: int, today: DayWeather) -> String:
 				else "Another %s in bloom close by would mean bigger fruit." % species.title
 		"bees", "partner", "helped":
 			if garden.cover_of(id) and not is_well:
-				return "Bees can't reach it under the %s." % garden.cover_of(id).title
+				return "Bees can't reach it under the %s, but a brush can." % garden.cover_of(id).title
 			if is_better:
-				return "Bees will be back today, with more flowers close by." if is_well else "Bees are out, and will find it today."
+				return "Bees are out today, and will do even better." if is_well else "Bees are out, and will find it today."
 			if not is_well:
 				return "Waiting for bees on a dry, calm day." if has_bees else "A bee hotel or beehive would bring it visitors."
+			if garden.cover_of(id) and species.pollination == "bees":
+				return "Well pollinated. Expect one extra."
 			if species.pollination == "partner":
-				return "Bees have found it. Another %s in bloom close by would help more." % species.title
+				return "Well pollinated. Brush it once more for bigger fruit." if POLLEN.has_partner(garden, id, open, true) \
+					else "Well pollinated. Another %s in bloom close by would help more." % species.title
 			match POLLEN.flowers_near(garden, id, open):
 				0:
-					return "Bees have found it. Two kinds of flower close by would help more."
+					return "Well pollinated. Two kinds of flower close by would help more."
 				1:
-					return "Bees have found it. One more kind of flower close by would help more."
-			return "Bees have found it, and more may come on a fine day."
+					return "Well pollinated. One more kind of flower close by would help more."
+			return "Well pollinated. Bees may do even better on a fine day." if has_bees \
+				else "Well pollinated. Bees could do even better."
+		"hand":
+			if is_well:
+				return "Well pollinated. Expect one extra."
+			return "Open until noon today. Brush its flowers." if POLLEN.is_open(species, hour) \
+				else "Closed for today. Brush its flowers before noon."
+		"night":
+			if is_well:
+				return "Well pollinated. Another %s in bloom close by would help more." % species.title \
+					if not POLLEN.has_partner(garden, id, open, true) else "Well pollinated. Brush it once more for bigger fruit." \
+					if POLLEN.is_open(species, hour) else "Well pollinated. Brush it again after 7 PM for bigger fruit."
+			return "Open tonight. Brush its flowers." if POLLEN.is_open(species, hour) \
+				else "Opens at dusk. Brush its flowers after 7 PM."
+		"midge":
+			return "Brush its flowers for bigger fruit."
 	return ""
 
 

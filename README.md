@@ -170,7 +170,7 @@ an Xbox controller.
 | LT | Right tool for what you are looking at. Turn a decoration while building |
 | LB and RB | Change tool |
 | A | Hop |
-| X | Talk, sleep or travel. Move a piece while building |
+| X | Talk, sleep, travel or brush flowers. Move a piece while building |
 | Y | Next seed packet. Turn a piece while building. Say yes to a trip |
 | B | Close a page. Hold to take a piece back. Say no to a trip |
 | D-pad | Left for the camera, up to build, down for the inventory, right to let an hour pass. Left and right change group while building |
@@ -274,6 +274,9 @@ visitor. Friends share discoveries and rewards across all gardens.
 - Wind carries corn pollen. A block of four plants gives an extra ear on each, and three rows of
   five can grow bigger ears. What pollination adds lasts until you pick, and a crop without it
   still gives its usual harvest.
+- No bees yet, or a crop under glass? Look at a fruiting crop in flower and press **E** to brush
+  its flowers by hand. The offer shows only when it would help. Vanilla (before noon) and dragon
+  fruit (7 PM to 8 AM) are pollinated only this way, and cacao grows bigger pods from it.
 - Look for a frog on the stones of an uncovered lily pond above 50°F, even in rain.
 - Watch the birdhouse from a few steps away in daylight. The robin visits in every season.
   Storms and hail keep all five visitors away from their shelters.
