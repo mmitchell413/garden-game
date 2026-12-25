@@ -100,7 +100,7 @@ func _find_blossoms(garden: Garden) -> Array[Vector3]:
 	var waiting: Array[Vector3] = []
 	var others: Array[Vector3] = []
 	for id in garden.plants:
-		if garden.stage_of(id) != Garden.Stage.FLOWERING or garden.cover_of(id) or garden.is_resting(id, garden.current_day):
+		if (garden.stage_of(id) != Garden.Stage.FLOWERING and not garden.has_bolted(id)) or garden.cover_of(id) or garden.is_resting(id, garden.current_day):
 			continue
 		if garden.species_of(id).pollination in ["hand", "night", "midge"]:
 			continue

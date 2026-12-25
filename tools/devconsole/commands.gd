@@ -143,6 +143,8 @@ static func varieties() -> Dictionary:
 	var found := {}
 	for variety in Variety.all():
 		found[variety.packet] = variety.title
+	for variety in Variety.own_in(Session.garden.market):
+		found[variety.packet] = variety.title
 	return found
 
 

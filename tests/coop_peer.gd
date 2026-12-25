@@ -192,6 +192,24 @@ func _brush_together(own: Gnome) -> void:
 	_check(brushed.size() == 1, "two brushes at once count once, saw %d" % brushed.size())
 	_check(brushed.all(func(id: int) -> bool: return Session.roster[id]["coat"] in [1, 2]), "nobody can brush from across the garden")
 	Session.garden_changed.disconnect(note)
+	await _name_together()
+
+
+## Everyone has a name for the same new flower, and the first one counts.
+func _name_together() -> void:
+	const FLOWER := "own.dahlia.f4c93e.d0302f.cactus"
+	if Session.is_host():
+		Session.garden._put_plant(901, {"species": "dahlia", "variety": FLOWER, "spot": BED + Vector2(4.6, 1.0), "growth": 1.0}.merged(Garden.NEW_PLANT))
+		Session._spread_patch({"plants": {901: Session.garden.plants[901].duplicate()}})
+	_check(await _wait_for(func() -> bool: return Session.garden.plants.has(901), 4.0), "everyone sees the new dahlia")
+	await _seconds(0.5)
+	Session.name_flower(FLOWER, "Dahlia of %d" % _slot)
+	Session.name_flower("own.rose.f4d163.f4d163.open", "Never Seen")
+	_check(await _wait_for(func() -> bool: return Session.garden.market.names.has(FLOWER), 4.0), "it gets a name")
+	await _seconds(0.8)
+	var market := Session.garden.market
+	_check(market.names.size() == 1 and market.seeds.get("saved:" + FLOWER) == OwnBloom.STARTS, "one name and one pair of tubers, not one for each friend")
+	_check(Variety.find(FLOWER).title.begins_with("Dahlia of "), "and everyone reads that name")
 
 
 ## Everyone plants a square of their own at the same time, then turns in one after another.

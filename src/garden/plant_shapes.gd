@@ -73,6 +73,8 @@ static func look_of(garden: Garden, id: int) -> Dictionary:
 		look["fruit"] = regrown if species.has_flowers else -1.0
 	elif species.has_flowers and growth > bloom_from:
 		look["fruit"] = inverse_lerp(bloom_from, species.days, growth)
+	if garden.has_bolted(id):
+		look["bolted"] = true
 	return look
 
 
@@ -95,7 +97,8 @@ static func full_size(species_id: String) -> Vector2:
 
 
 static func height_of(species: Species, look: Dictionary) -> float:
-	return maxf(full_size(species.id).y * 0.3, full_size(species.id).x * _reach(look["size"]))
+	var bolt: float = PlantForms.look_for(species.id)["bolt"]["high"] if look.get("bolted", false) else 0.0
+	return bolt + maxf(full_size(species.id).y * 0.3, full_size(species.id).x * _reach(look["size"]))
 
 
 static func radius_of(species: Species, look: Dictionary) -> float:
@@ -109,6 +112,9 @@ static func mesh_for(species: Species, look: Dictionary, variant: int) -> ArrayM
 	var variety: String = look.get("variety", "")
 	if variety != "":
 		key += "/" + variety
+	var is_bolted: bool = look.get("bolted", false)
+	if is_bolted:
+		key += "/bolted"
 	# Buds and bare stems look the same whatever comes of them.
 	var tier: int = look.get("tier", CropSize.Tier.BRONZE) if look["fruit"] >= 0.0 else CropSize.Tier.BRONZE
 	if tier != CropSize.Tier.BRONZE:
@@ -118,7 +124,7 @@ static func mesh_for(species: Species, look: Dictionary, variant: int) -> ArrayM
 		shapes._variety = variety != ""
 		shapes._girth = FRUIT_GIRTH[tier]
 		shapes._rng.seed = hash("%s/%d" % [species.id, variant % VARIANTS])
-		_cache[key] = shapes._build(species, float(size) / SIZE_STEPS, float(fruit) / FRUIT_STEPS, look["bare"], variety)
+		_cache[key] = shapes._build(species, float(size) / SIZE_STEPS, float(fruit) / FRUIT_STEPS, look["bare"], variety, is_bolted)
 	return _cache[key]
 
 
@@ -240,7 +246,7 @@ static func _reach(size: float) -> float:
 	return lerpf(0.13, 1.0, size * size * (1.8 - 0.8 * size))
 
 
-func _build(species: Species, size: float, fruit: float, is_bare: bool, variety := "") -> ArrayMesh:
+func _build(species: Species, size: float, fruit: float, is_bare: bool, variety := "", is_bolted := false) -> ArrayMesh:
 	var reach := _reach(size)
 	if species.id in ["lettuce", "pea", "marigold"]:
 		_mesh.foliage(species.id, size)
@@ -256,7 +262,7 @@ func _build(species: Species, size: float, fruit: float, is_bare: bool, variety 
 		"marigold":
 			_marigold(size, reach, fruit)
 		_:
-			PlantForms.new().draw(_mesh, _rng, species.id, size, reach, fruit, is_bare, _girth, variety)
+			PlantForms.new().draw(_mesh, _rng, species.id, size, reach, fruit, is_bare, _girth, variety, is_bolted)
 	return _mesh.finish(material(species.id))
 
 

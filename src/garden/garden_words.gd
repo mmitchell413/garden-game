@@ -46,7 +46,11 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 	if garden.is_resting(id, today.day):
 		return _resting_tip(garden, id)
 	if stage in [Garden.Stage.RIPE, Garden.Stage.PAST] and fears_frost:
+		if species.bolts() and frost_cloth_saves(garden, id, today):
+			return "%s tonight. Pick it today, or press {build} to cover it with frost cloth." % _threat(today)
 		return "%s tonight. Pick what is ready today." % _threat(today)
+	if garden.has_bolted(id):
+		return _flower_tip(garden, id, today)
 	if stage == Garden.Stage.PAST:
 		return species.past
 	if stage == Garden.Stage.RIPE:
@@ -56,6 +60,8 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 				bonus += " This one looks big."
 			CropSize.Tier.GOLD:
 				bonus += " What a giant!"
+		if species.bolts():
+			bonus += " Left alone, it flowers in about %s." % _days(_nights_to_age(garden, id, today, species.bolts_after))
 		return "Ready. Use the %s.%s" % [Garden.TOOL_NAMES[species.harvest_tool], bonus]
 	if scores["warmth"] >= Garden.RESTING_WARMTH and scores["water"] < Garden.THIRSTY:
 		if not garden.wants_water(id, today):
@@ -103,6 +109,20 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 	if garden.soil_under(id, "moisture") < DRYING_MOISTURE:
 		return "Happy, and would enjoy a drink."
 	return "Happy. Nothing needed today."
+
+
+## For a cabbage or an onion that flowers because nobody picked it.
+static func _flower_tip(garden: Garden, id: int, today: DayWeather) -> String:
+	var cover := garden.cover_of(id)
+	var bees := "Bees love its flowers." if cover == null else "In flower, but bees can't reach it under the %s." % cover.title
+	if garden.stage_of(id) == Garden.Stage.PAST:
+		return bees + " It is past its best, and sells for less."
+	return "%s Still at its best for about %s." % [bees, _days(_nights_to_age(garden, id, today, garden.species_of(id).keeps_days + 1))]
+
+
+## How many nights a ripe plant takes to reach this age, if the weather stays like today's.
+static func _nights_to_age(garden: Garden, id: int, today: DayWeather, age: int) -> int:
+	return ceili((age - garden.plants[id]["ripe_nights"]) / (2.0 if garden.ages_fast(id, today) else 1.0))
 
 
 ## Who is standing too close, and what would help.
@@ -319,6 +339,8 @@ static func _stage_name(garden: Garden, id: int) -> String:
 	var stage := garden.stage_of(id)
 	if garden.plants[id]["ended"]:
 		return "Finished by frost"
+	if garden.has_bolted(id):
+		return Garden.STAGE_NAMES[Garden.Stage.FLOWERING]
 	if stage == Garden.Stage.FLOWERING and not Garden.Pollination.shows_flowers(garden, id):
 		return "Setting fruit" if garden.species_of(id).harvest_tool == Garden.Tool.BASKET or garden.species_of(id).pollination != "" else "In bud"
 	return Garden.STAGE_NAMES[stage]
@@ -416,6 +438,8 @@ static func facts(species: Species) -> String:
 		lines.append("Needs %s." % " and ".join(wants))
 	if POLLEN_FACTS.has(species.pollination):
 		lines.append(POLLEN_FACTS[species.pollination])
+	if species.bolts():
+		lines.append("Left unpicked, it flowers about %s after it is ready, and bees love that." % _days(species.bolts_after))
 	if crossing_fact(species) != "":
 		lines.append(crossing_fact(species))
 	if species.wants_glass:
@@ -513,6 +537,10 @@ static func next_season(species: Species, day: int) -> String:
 	return species.seasons[0]
 
 
+## How the news of a flower that nobody has seen before begins.
+const NEW_BLOOM := "A new %s has opened"
+
+
 ## The morning news of a special plant.
 static func find_note(variety: Variety) -> String:
 	return "A surprise in the %s! Pick %s to save its %s." % [variety.species.title, variety.title, variety.species.starts_noun(2)]
@@ -520,6 +548,8 @@ static func find_note(variety: Variety) -> String:
 
 ## The morning news of a mystery plant that has shown what it is.
 static func reveal_note(variety: Variety) -> String:
+	if variety.is_own:
+		return "%s: %s Look at it to name it." % [NEW_BLOOM % variety.species.title, variety.marks]
 	return "The mystery %s is %s! Pick it to save its %s." % [variety.species.title, variety.title, variety.species.starts_noun(2)]
 
 
@@ -536,6 +566,8 @@ static func crossing_fact(species: Species) -> String:
 	for cross in Cross.of(species.id):
 		var other := cross.other_parent(species.id)
 		others.append("a special " + species.title if Variety.in_packet(other) else Cross.parent_title(other))
+	if OwnBloom.can_cross(species):
+		return "Cross any two %s to breed one of your own." % species.plural
 	if others:
 		return "Can be crossed with %s." % " or ".join(others)
 	if Cross.all().any(func(cross: Cross) -> bool: return cross.species == species):
@@ -548,24 +580,27 @@ static func packet_title(packet: String, count := 2) -> String:
 	var species := Species.packet(packet)
 	var cross := Cross.in_packet(packet)
 	var variety := Variety.in_packet(packet)
-	return "%s %s" % ["mystery " + species.title if cross else variety.title if variety else species.title, species.starts_noun(count)]
+	return "%s %s" % ["mystery " + species.title if cross else variety.title if variety else species.title,
+		cross.starts_noun(count) if cross else variety.starts_noun(count) if variety else species.starts_noun(count)]
 
 
 ## What there is to say about crossing a plant, or "".
 static func cross_text(garden: Garden, id: int) -> String:
 	var plant := garden.plants[id]
 	if plant["mystery"] != "":
-		return "From %s. It shows what it is when it flowers." % Cross.in_packet(plant["mystery"]).title
+		return "From %s. It shows what it is when it %s." % [Cross.in_packet(plant["mystery"]).title, "is ready" if garden.species_of(id).bolts() else "flowers"]
+	var variety := Variety.find(plant["variety"])
+	var unnamed := "One of a kind. Name it here or in the journal, under Yours. " if variety and variety.is_own and not variety.is_known(garden.market) else ""
 	if plant["crossed"] != "":
-		return "Crossed with %s. Its next harvest holds %d mystery seeds." % [Cross.parent_title(Cross.in_packet(plant["crossed"]).other_parent(Cross.parent_of(plant))), Cross.SEEDS]
+		return unnamed + "Crossed with %s. Its next harvest holds %d mystery seeds." % [Cross.parent_title(Cross.in_packet(plant["crossed"]).other_parent(Cross.parent_of(plant))), Cross.SEEDS]
 	var partners := Cross.partners(garden, id)
 	if partners:
-		return "It can be crossed with the %s close by." % Cross.parent_title(Cross.parent_of(garden.plants[partners[0]]))
+		return unnamed + "It can be crossed with the %s close by." % Cross.parent_title(Cross.parent_of(garden.plants[partners[0]]))
 	for other in garden.plants:
 		var cross := Cross.possible(garden, id, other)
 		if cross and cross.by_wind and cross.is_wanted(garden):
 			return "The wind may cross it with the %s close by." % Cross.parent_title(Cross.parent_of(garden.plants[other]))
-	return ""
+	return unnamed.strip_edges()
 
 
 ## Whether this is the first visit, which lasts until the group leaves.
@@ -590,7 +625,10 @@ static func arrival_notes(place: Place, garden: Garden, today: DayWeather) -> Ar
 			if garden.is_ready(id):
 				ready[garden.species_of(id).id] = ready.get(garden.species_of(id).id, 0) + 1
 		for id in garden.growing_varieties():
-			if not Variety.find(id).is_known(garden.market):
+			if Variety.find(id).is_own:
+				if not Variety.find(id).is_known(garden.market):
+					notes.push_front("A %s without a name is growing here. Name it to keep it." % Variety.find(id).species.title)
+			elif not Variety.find(id).is_known(garden.market):
 				notes.push_front("%s is growing here now! Pick it to save its %s." % [Variety.find(id).title, Variety.find(id).species.starts_noun(2)])
 		if not ready.is_empty():
 			notes.append("Ready to pick: %s." % _list(ready))

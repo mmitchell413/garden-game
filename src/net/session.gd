@@ -48,7 +48,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 40
+const PROTOCOL := 42
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -143,6 +143,7 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.peer_connected.connect(_expect_entry)
 	add_child(doorway)
+	Variety.names = func() -> Dictionary: return garden.market.names
 	# Guests talk only to the host.
 	(multiplayer as SceneMultiplayer).server_relay = false
 
@@ -662,6 +663,45 @@ func _brush(id: int, plant: int, from: int) -> void:
 		patch.erase("say")
 		_say_to(id, say)
 		_spread_patch(patch)
+
+
+## Gives a flower that was bred here a name. "was" is the name that the player saw, so that two
+## friends who name one at the same time do not overwrite each other.
+func name_flower(variety: String, text: String, was := "") -> void:
+	if is_host():
+		_name_flower(own_id(), variety, text, was)
+	elif mode == Mode.GUEST:
+		_request_name_flower.rpc_id(HOST_ID, variety, text, was)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_name_flower(variety: String, text: String, was: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
+		_name_flower(id, variety, text, was)
+
+
+func _name_flower(id: int, variety: String, text: String, was: String) -> void:
+	if OwnBloom.read(variety).is_empty() or sleepers.has(id) or _curtain_left > 0.0:
+		return
+	var market := garden.market
+	if not market.names.has(variety) and not variety in garden.growing_varieties() and market.seeds.get(Species.SAVED + variety, 0) < 1:
+		return
+	if market.names.get(variety, "") != was:
+		_say_to(id, "Somebody just named it %s." % market.names.get(variety, ""))
+		return
+	# Everyone reads the names, so changing one goes with the say over the shared purse.
+	if was != "" and not may_trade(id):
+		_say_to(id, "Only the host changes names here.")
+		return
+	var problem := market.name_problem(variety, text)
+	if problem != "":
+		_say_to(id, problem)
+		return
+	var say := market.give_name(variety, text)
+	_spread_patch({"market": market.to_dictionary(), "named": {"by": id, "was": was, "name": market.names[variety]}})
+	_say_to(id, say)
+	save_garden()
 
 
 ## Works on a resource node with the tool in hand.

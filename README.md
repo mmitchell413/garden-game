@@ -264,11 +264,27 @@ while keeping the whole crop in the basket. Open **J → Varieties** to see them
 shadow for each one still to find, and equip a packet, or cycle with **R** while holding the
 trowel or shovel. Saved seeds grow the same variety, and Pip sells more of any you have
 grown at twice the ordinary price. Friends share the packets and keep their records even
-when the last seed has been planted. Another fifteen are bred instead. When two relatives flower within a few steps of each other,
+when the last seed has been planted. Another twenty are bred instead. When two relatives flower within a few steps of each other,
 brush one with **E** to take its pollen and then the other, or leave it to the bees, which
 manage it one fine day in four. The next harvest from the second plant holds two mystery
 seeds as well, which show what they are when they flower. Corn is crossed by the wind, and
-shows it on the same ears. `data/crosses.json` and `src/garden/cross.gd` have the pairs.
+shows it on the same ears.
+
+Kale, cabbages, Brussels sprouts, broccoli, cauliflowers, onions and green onions flower when they
+are left unpicked, four or five days after they are ready. The label counts down to it, and to the
+day when the harvest loses quality, which comes later. Their flowers feed the bees and can be
+crossed. A wide basket or shears leave flowering ones alone when you pick the rest. In life most
+of these need a winter first, so the game shortens that. Finds such as Garnet Globe cross like
+any other cabbage here. `data/crosses.json` and `src/garden/cross.gd` have the pairs.
+
+Dahlias and roses have no list. In life their seedlings are all different, and only a tuber or a
+cutting copies a plant, so any two dahlias or any two roses can be crossed with the brush. Every
+mystery seed grows into a flower of its own, with a mix of its parents' colors and shapes and now
+and then something neither shows. Press **E** on a new one to name it. The name puts it in
+**Journal → Plants → Varieties → Yours**, brings two tubers or cuttings that grow exactly like it,
+and lets Pip sell more. `src/garden/own_bloom.gd` has the colors, shapes and rules. A flower's id
+holds all of its looks, and `Market.names` its name.
+
 To add a variety, see `data/varieties.json`,
 `src/garden/variety.gd` and `tools/icons/recolor_varieties.py`.
 

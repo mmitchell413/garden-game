@@ -78,6 +78,8 @@ var earned := 0
 var variety_wait: Dictionary[String, int] = {}
 ## Packet id -> seeds left. An empty saved packet still records a discovery.
 var seeds: Dictionary[String, int] = {}
+## Variety id -> the name of a flower that the players bred. See own_bloom.gd.
+var names: Dictionary[String, String] = {}
 ## Species id -> [count, total quality], waiting in the basket.
 var stores: Dictionary[String, Array] = {}
 ## Species id -> how many have ever been harvested.
@@ -331,7 +333,7 @@ func _buy_seeds(packet: String) -> String:
 	coins -= price
 	seeds[packet] = seeds.get(packet, 0) + species.packet_seeds
 	if variety:
-		return "%s, %s. I kept some back for you." % [variety.title, species.starts_text(species.packet_seeds)]
+		return "%s, %d %s. I kept some back for you." % [variety.title, species.packet_seeds, variety.starts_noun(species.packet_seeds)]
 	return "%s, and good luck to you." % species.starts_text(species.packet_seeds)
 
 
@@ -612,6 +614,49 @@ func rescue(has_plants: bool) -> bool:
 	return true
 
 
+# --- Flowers of our own ----------------------------------------------------------------
+
+## Why a flower cannot have this name, or "" if it can.
+func name_problem(id: String, text: String) -> String:
+	var title := OwnBloom.tidy(text)
+	if title == "":
+		return "It needs a name first."
+	if not names.has(id) and names.size() >= OwnBloom.MOST_NAMES:
+		return "The journal has no room for more names."
+	for other in names:
+		if other != id and names[other].nocasecmp_to(title) == 0:
+			return "Another flower has that name."
+	for variety in Variety.all():
+		if variety.title.nocasecmp_to(title) == 0:
+			return "Another variety has that name."
+	for species in Species.all():
+		if title.to_lower() in [species.title.to_lower(), species.plural.to_lower()]:
+			return "That would be easy to mix up with the ordinary kind."
+	return ""
+
+
+## Names a flower, or changes its name. The first name comes with something to grow it from.
+func give_name(id: String, text: String) -> String:
+	var variety := Variety.find(id)
+	var is_first := not names.has(id)
+	names[id] = OwnBloom.tidy(text)
+	if not is_first:
+		return "It is called %s now." % names[id]
+	seeds[variety.packet] = seeds.get(variety.packet, 0) + OwnBloom.STARTS
+	return "%s is in the journal!\nYou took %d %s to grow more." % [names[id], OwnBloom.STARTS, variety.starts_noun(OwnBloom.STARTS)]
+
+
+## Mystery seeds of two flowers, and flowers without a name, leave no empty packets behind.
+func drop_empty() -> void:
+	for id: String in seeds.keys():
+		if seeds[id] > 0:
+			continue
+		var variety := Variety.in_packet(id)
+		var cross := Cross.in_packet(id)
+		if (cross and cross.is_own) or (variety and variety.is_own and not variety.is_known(self)):
+			seeds.erase(id)
+
+
 # --- Sharing and saving ----------------------------------------------------------------
 
 ## Roll once when a seedling is too old to dig back up for a refund. Returns the id of the
@@ -640,7 +685,7 @@ func to_dictionary() -> Dictionary:
 		"harvested": harvested.duplicate(), "glut": glut.duplicate(), "levels": levels.duplicate(),
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "sizes": sizes.duplicate(), "compost": compost, "pickings": pickings,
-		"variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
+		"names": names.duplicate(), "variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
 		"stories": stories.duplicate(), "duet_night": duet_night,
 		"materials": materials.duplicate(), "crafted": crafted.duplicate(),
 		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "grounds": grounds.duplicate(), "jobs": jobs.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
@@ -665,6 +710,11 @@ static func from_dictionary(raw: Dictionary) -> Market:
 	market.coins = raw["coins"]
 	market.earned = raw["earned"]
 	market.seeds.assign(_known(raw["seeds"], TYPE_INT, func(id: String) -> bool: return Species.packet(id) != null))
+	if raw.get("names") is Dictionary:
+		for id: String in _known(raw["names"], TYPE_STRING, func(id: String) -> bool: return not OwnBloom.read(id).is_empty()):
+			if market.names.size() < OwnBloom.MOST_NAMES and OwnBloom.tidy(raw["names"][id]) != "":
+				market.names[id] = OwnBloom.tidy(raw["names"][id])
+	market.drop_empty()
 	if raw.get("variety_wait") is Dictionary:
 		for id: String in Variety.all().map(func(variety: Variety) -> String: return variety.species.id):
 			var wait: Variant = raw["variety_wait"].get(id)
