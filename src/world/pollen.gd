@@ -24,7 +24,8 @@ func _ready() -> void:
 	randomness = 0.6
 	emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 	spread = 18.0
-	gravity = Vector3(0.0, -0.035, 0.0)
+	# Heavy for pollen, so it sinks past the leaves to the silks below.
+	gravity = Vector3(0.0, -0.11, 0.0)
 	scale_amount_min = 0.55
 	scale_amount_max = 1.2
 	scale_amount_curve = _come_and_go()
