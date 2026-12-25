@@ -101,8 +101,7 @@ var compost := START_COMPOST
 var pickings := 0
 ## Place id -> true for every garden the group may visit.
 var gardens: Dictionary[String, bool] = {Place.HOME: true}
-## Nights passed in all the gardens together. Neighbors count time by these, because each
-## garden has its own date.
+## Nights passed in all the gardens together. Neighbors count time by these.
 var nights := 0
 ## One bit per season, shared between gardens.
 var prizes := 0
@@ -353,7 +352,7 @@ func _buy_garden(place_id: String) -> String:
 		return ""
 	coins -= place.cost
 	gardens[place_id] = true
-	return "The way to %s is open, and a first bed is waiting there." % place.title
+	return "The way to %s is open, and a first bed is waiting there. Days last a little longer now, so there is time for every garden." % place.title
 
 
 func _give(neighbor_id: String) -> String:

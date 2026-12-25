@@ -430,13 +430,13 @@ static func next_season(species: Species, day: int) -> String:
 ## What to know on coming to a garden.
 static func arrival_notes(place: Place, garden: Garden, today: DayWeather) -> Array[String]:
 	var notes: Array[String] = []
-	if today.day == place.first_day and place.welcome != "":
-		notes.append(place.about)
-		notes.append("Good for %s." % place.suits)
+	if place.welcome != "" and not garden.market.left_on.has(place.id):
+		var gift := Species.find(place.welcome)
+		var is_asleep := garden.plants.values().any(func(plant: Dictionary) -> bool: return plant["asleep"])
+		notes.append("The moles have dug you a bed and planted %s young %s plants%s. Your seeds, coins and tools came along." % [
+			"three" if Garden.welcome_count(gift) == 3 else "two", gift.title, ", asleep until spring" if is_asleep else ""])
 		if Market.GROUNDS.has(place):
 			notes.append(place.land["arrival"])
-		var gift := Species.find(place.welcome)
-		notes.append("The moles have dug you a bed and planted %s young %s plants. Your seeds, coins and tools came along." % ["three" if Garden.welcome_count(gift) == 3 else "two", gift.title])
 	else:
 		notes.append("Nothing has wilted or spoiled while you were away.")
 		var ready := {}
@@ -445,8 +445,8 @@ static func arrival_notes(place: Place, garden: Garden, today: DayWeather) -> Ar
 				ready[garden.species_of(id).id] = ready.get(garden.species_of(id).id, 0) + 1
 		if not ready.is_empty():
 			notes.append("Ready to pick: %s." % _list(ready))
-	if today.has_frost():
-		notes.append("Expect frost tonight.")
+		if today.has_frost():
+			notes.append("Expect frost tonight.")
 	return notes
 
 

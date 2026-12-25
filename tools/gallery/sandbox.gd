@@ -59,7 +59,7 @@ func travel(place: Place) -> void:
 	var garden := Garden.new()
 	garden.market = Session.garden.market
 	fill_lawn(garden)
-	Session._stand_in(place, {"garden": garden, "weather": weather, "day": Session.clock.day, "hour": Session.clock.hour})
+	Session._stand_in(place, garden, weather)
 	Session.garden_replaced.emit()
 
 

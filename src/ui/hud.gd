@@ -924,7 +924,7 @@ func _on_arrived(place: Place) -> void:
 		_belt.is_reading = false
 	_toolbar.refresh()
 	_show_notes(GardenWords.arrival_notes(place, Session.garden, Session.today()))
-	_open_eyes("%s\n%s" % [place.title, GardenCalendar.label(Session.clock.day)])
+	_open_eyes("%s\n%s, %s" % [place.title, GardenCalendar.label(Session.clock.day), Session.clock.time_label()])
 
 
 func _restart_fade() -> void:

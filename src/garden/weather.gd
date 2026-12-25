@@ -18,7 +18,7 @@ const HEATWAVE_DAYS := 3
 const HEATWAVE_EXTRA := 12.0
 ## The coldest that a light frost gets.
 const LIGHT_FROST := 30.0
-## A new garden opens with mild days, so the first radish sprouts on the first night.
+## A new game opens with mild days, so the first radish sprouts on the first night.
 const GENTLE_DAYS := 2
 const GENTLE_HIGH := 52.0
 ## Snow left on the ground is worked out from this many days before.
@@ -101,7 +101,7 @@ func _make_day(day: int) -> DayWeather:
 		weather.low = maxf(weather.low, DayWeather.FREEZING + 2.0)
 	elif day_of_year > climate.last_hard_frost and day_of_year <= climate.last_frost:
 		weather.low = maxf(weather.low, LIGHT_FROST)
-	if _day_here(day) <= GENTLE_DAYS:
+	if day <= GENTLE_DAYS:
 		weather.high = maxf(weather.high, GENTLE_HIGH)
 	# Whole degrees, so what the forecast shows is exactly what the plants feel.
 	weather.high = roundf(weather.high)
@@ -123,9 +123,9 @@ func _spell(day: int) -> float:
 
 func _pick_kind(day: int, day_of_year: int, dice: RandomNumberGenerator) -> DayWeather.Kind:
 	# The very first days are gentle, and the first rain shows what rain is for.
-	if _day_here(day) <= GENTLE_DAYS:
+	if day <= GENTLE_DAYS:
 		return DayWeather.Kind.SUN
-	if _day_here(day) == GENTLE_DAYS + 1:
+	if day == GENTLE_DAYS + 1:
 		return DayWeather.Kind.RAIN
 	if day_of_year in _hail_days(day):
 		return DayWeather.Kind.HAIL
@@ -147,11 +147,6 @@ func _pick_kind(day: int, day_of_year: int, dice: RandomNumberGenerator) -> DayW
 				return DayWeather.Kind.DRIZZLE
 			return kind
 	return DayWeather.Kind.SUN
-
-
-## Counts from the day this garden began.
-func _day_here(day: int) -> int:
-	return day - climate.first_day + 1
 
 
 # Every year has its hailstorms, heatwaves and snowy spells, so no year feels plain.

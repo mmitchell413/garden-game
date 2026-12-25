@@ -284,7 +284,7 @@ func _test_real_weather() -> void:
 		for weather_seed: int in [11, 42]:
 			var weather := Weather.new(weather_seed)
 			var garden := _prepared_garden()
-			var day := Place.here.first_day
+			var day := 1
 			while not GardenWords.is_good_to_plant(species, day) and day < GardenCalendar.DAYS_PER_YEAR:
 				day += 1
 			if day == GardenCalendar.DAYS_PER_YEAR:

@@ -168,13 +168,15 @@ static func welcome_count(species: Species) -> int:
 
 
 ## Gets the first bed ready for a group that comes to a new garden: moist, with a few
-## half-grown plants along one side.
-func welcome(species: Species) -> void:
+## half-grown plants along one side. In winter they are asleep.
+func welcome(species: Species, today := DayWeather.usual(1)) -> void:
+	current_day = today.day
 	for square: Vector2i in soil:
 		soil[square]["moisture"] = WELCOME_MOISTURE
 	for i in welcome_count(species):
 		_put_plant(_next_id, {"species": species.id, "spot": Vector2(Layout.FIRST_BED.position) + Vector2(0.5 + i * maxf(species.spacing, 1.0), 0.5),
 			"growth": species.days * 0.5, "care": 1.0, "nights": 1}.merged(NEW_PLANT))
+		plants[_next_id]["asleep"] = sleeps_on(species, today.day, high_for(_next_id, today))
 		_next_id += 1
 
 
