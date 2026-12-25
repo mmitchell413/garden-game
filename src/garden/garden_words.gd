@@ -48,7 +48,7 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 	if stage in [Garden.Stage.RIPE, Garden.Stage.PAST] and fears_frost:
 		return "%s tonight. Pick what is ready today." % _threat(today)
 	if stage == Garden.Stage.PAST:
-		return species.past
+		return "Bees love its flowers. " + species.past if garden.has_bolted(id) else species.past
 	if stage == Garden.Stage.RIPE:
 		var bonus := " Well pollinated, so there is one extra!" if garden.has_extra_fruit(id) else ""
 		match garden.size_tier(id):
@@ -56,6 +56,8 @@ static func plant_tip(garden: Garden, id: int, today: DayWeather, snow := 0.0) -
 				bonus += " This one looks big."
 			CropSize.Tier.GOLD:
 				bonus += " What a giant!"
+		if species.bolts:
+			bonus += " Left alone, it flowers in about %s." % _days(species.keeps_days + 1 - plant["ripe_nights"])
 		return "Ready. Use the %s.%s" % [Garden.TOOL_NAMES[species.harvest_tool], bonus]
 	if scores["warmth"] >= Garden.RESTING_WARMTH and scores["water"] < Garden.THIRSTY:
 		if not garden.wants_water(id, today):
@@ -319,6 +321,8 @@ static func _stage_name(garden: Garden, id: int) -> String:
 	var stage := garden.stage_of(id)
 	if garden.plants[id]["ended"]:
 		return "Finished by frost"
+	if garden.has_bolted(id):
+		return Garden.STAGE_NAMES[Garden.Stage.FLOWERING]
 	if stage == Garden.Stage.FLOWERING and not Garden.Pollination.shows_flowers(garden, id):
 		return "Setting fruit" if garden.species_of(id).harvest_tool == Garden.Tool.BASKET or garden.species_of(id).pollination != "" else "In bud"
 	return Garden.STAGE_NAMES[stage]
@@ -416,6 +420,8 @@ static func facts(species: Species) -> String:
 		lines.append("Needs %s." % " and ".join(wants))
 	if POLLEN_FACTS.has(species.pollination):
 		lines.append(POLLEN_FACTS[species.pollination])
+	if species.bolts:
+		lines.append("Leave one unpicked past its best, and it flowers for the bees.")
 	if crossing_fact(species) != "":
 		lines.append(crossing_fact(species))
 	if species.wants_glass:
@@ -555,7 +561,7 @@ static func packet_title(packet: String, count := 2) -> String:
 static func cross_text(garden: Garden, id: int) -> String:
 	var plant := garden.plants[id]
 	if plant["mystery"] != "":
-		return "From %s. It shows what it is when it flowers." % Cross.in_packet(plant["mystery"]).title
+		return "From %s. It shows what it is when it %s." % [Cross.in_packet(plant["mystery"]).title, "is ready" if garden.species_of(id).bolts else "flowers"]
 	if plant["crossed"] != "":
 		return "Crossed with %s. Its next harvest holds %d mystery seeds." % [Cross.parent_title(Cross.in_packet(plant["crossed"]).other_parent(Cross.parent_of(plant))), Cross.SEEDS]
 	var partners := Cross.partners(garden, id)

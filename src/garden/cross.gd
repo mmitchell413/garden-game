@@ -129,10 +129,12 @@ static func has_opened(garden: Garden, id: int) -> bool:
 
 
 ## Flowers that are picked, and crops that go on flowering, still have pollen when they are ripe.
+## Cabbages, onions and their kin only have some when they are left unpicked.
 static func is_in_bloom(garden: Garden, id: int) -> bool:
 	var species := garden.species_of(id)
 	var stage := garden.stage_of(id)
-	return ((stage == Garden.Stage.FLOWERING and has_opened(garden, id)) or (stage == Garden.Stage.RIPE and (species.picture == "flower" or species.regrow_days > 0.0))) \
+	return ((stage == Garden.Stage.FLOWERING and has_opened(garden, id)) or (stage == Garden.Stage.RIPE and species.has_flowers and (species.picture == "flower" or species.regrow_days > 0.0)) \
+			or garden.has_bolted(id)) \
 		and not garden.is_resting(id, garden.current_day)
 
 

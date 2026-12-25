@@ -613,7 +613,8 @@ func _show_variety() -> void:
 		_plant.text = "No %s yet" % species.starts_noun(2)
 	elif cross:
 		_facts.text = "This one is bred, not found. Cross %s." % _cross_hint(cross)
-		_record.text = "Plant them near each other and let the wind do it." if cross.by_wind else "Grow them within a few steps, and brush both when they flower. Bees from a bee hotel may do it too."
+		_record.text = "Plant them near each other and let the wind do it." if cross.by_wind \
+			else "%s, and brush both when they flower. Bees from a bee hotel may do it too." % ("Leave both unpicked, a few steps apart" if species.bolts else "Grow them within a few steps")
 		_plant.text = "No %s yet" % species.starts_noun(2)
 	else:
 		_facts.text = "Look among the young plants you grow from ordinary %s. Every one has a small chance to be special." % species.starts_noun(2)

@@ -256,6 +256,11 @@ func is_ready(id: int) -> bool:
 	return stage_of(id) in [Stage.RIPE, Stage.PAST]
 
 
+## Whether it was left unpicked for so long that it flowers.
+func has_bolted(id: int) -> bool:
+	return species_of(id).bolts and stage_of(id) == Stage.PAST
+
+
 ## How well each need is met right now, from 0 to 1.
 func needs(id: int, today: DayWeather) -> Dictionary:
 	var species := species_of(id)
@@ -955,7 +960,8 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 	var species := species_of(first)
 	var picked: Array[int] = [first]
 	for id: int in _by_bed[_bed_of[first]]:
-		if id != first and plants[id]["species"] == species.id and is_ready(id) and plants[id]["spot"].distance_to(plants[first]["spot"]) <= reach_of(tool):
+		# Anyone who keeps a cabbage for its flowers can still pick the ones around it.
+		if id != first and plants[id]["species"] == species.id and is_ready(id) and has_bolted(id) == has_bolted(first) and plants[id]["spot"].distance_to(plants[first]["spot"]) <= reach_of(tool):
 			picked.append(id)
 	var is_past := stage_of(first) == Stage.PAST
 	var quality := 0.0
@@ -1620,7 +1626,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 					_count(report["well_set"], species.id)
 		if before == Stage.SEED and after != Stage.SEED:
 			_count(report["sprouted"], species.id)
-		if after == Stage.FLOWERING and before == Stage.MATURE:
+		if (after == Stage.FLOWERING and before == Stage.MATURE) or (before == Stage.RIPE and has_bolted(id)):
 			_count(report["flowering"], species.id)
 		if after == Stage.RIPE and before != Stage.RIPE:
 			_count(report["ready"], species.id)
@@ -1839,7 +1845,7 @@ func visitor_spots(weather: DayWeather) -> Dictionary[String, int]:
 func _has_blossoms(day: int) -> bool:
 	for id in plants:
 		var stage := stage_of(id)
-		if stage == Stage.FLOWERING or (stage == Stage.RIPE and species_of(id).picture == "flower"):
+		if stage == Stage.FLOWERING or (stage == Stage.RIPE and species_of(id).picture == "flower") or has_bolted(id):
 			if not is_resting(id, day):
 				return true
 	return false

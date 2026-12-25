@@ -78,13 +78,22 @@ PAINTS |= {
     "rose_glass": ("grape", (270, 345), 0.12, 0.1, ("7a1c34", "cf5a70", "f8bcc2")),
     "painted_face": ("pansy", (235, 305), 0.12, 0.05, ("22092a", "54285e", "a074a8")),
     "mulberry_tower": ("hollyhock", (325, 18), 0.12, 0.3, ("4a0f2e", "963a68", "dc9cba")),
+    "frilly_buttons": ("brussels", (45, 125), 0.12, 0.05, ("3a1638", "8c4a84", "dca8d2")),
+    "lime_cloud": ("cauliflower", (25, 57), 0.05, 0.62, ("5f8a14", "b6da48", "eefaa2")),
+    "storm_cloud": ("cauliflower", (25, 57), 0.05, 0.62, ("5b2c80", "a670cc", "e6ccf6")),
+    "walking_onion": ("green_onion", (20, 58), 0.02, 0.4, ("6a1a34", "bd5a74", "f6c0c8")),
+    "curly_globe": ("cabbage", (45, 110), 0.12, 0.1, ("1f4a26", "74a85a", "d6ee9c")),
 }
+# The sprouts on their stalk: middle and size.
+SPROUTS = [(56, 47, 13), (40, 69, 14), (22, 95, 12), (54, 94, 15), (71, 64, 15), (69, 86, 10), (84, 57, 9), (48, 114, 11)]
 # A second part of the same plant with a color of its own.
 SECOND = {
     "peach_trumpet": ((15, 42), 0.35, 0.4, ("c8603c", "f8a880", "ffdcc4")),
     "snowberry": ((36, 54), 0.4, 0.5, ("a81e2c", "d8353f", "ee6a6a")),
 }
 KERNELS = ("3f4a86", "c23a4a", "f3e6cc", "8a4a9a", "ea8a3a", "f0cf56")
+# Pictures with wavy edges: how far they wander and how long a wave is, in pixels.
+WAVES = {"frilly_buttons": (1.3, 9.0), "curly_globe": (1.7, 12.0)}
 # Red flames up the middle of each petal: foot, tip and width of every one.
 FLAMES = [((62, 88), (60, 22), 17), ((37, 80), (39, 27), 9), ((87, 80), (86, 27), 9)]
 
@@ -131,6 +140,21 @@ def flames(cell, mask, rgb):
     return rgb * (1 - shape) + np.asarray(cell.convert("RGB"), float) * shape
 
 
+def ruffled(cell, far, long):
+    y, x = np.mgrid[0:CELL, 0:CELL]
+    turn = 2 * np.pi / long
+    left = np.clip(x + far * np.sin(y * turn) + far * 0.5 * np.sin(y * turn * 0.6 + x * 0.1), 0, CELL - 1)
+    top = np.clip(y + far * np.sin(x * turn) + far * 0.5 * np.sin(x * turn * 0.6 + y * 0.1), 0, CELL - 1)
+    old = np.asarray(cell, float)
+    old = np.concatenate([old[..., :3] * old[..., 3:] / 255, old[..., 3:]], -1)
+    a, b = np.floor(left).astype(int), np.floor(top).astype(int)
+    c, d = np.minimum(a + 1, CELL - 1), np.minimum(b + 1, CELL - 1)
+    across, down = (left - a)[..., None], (top - b)[..., None]
+    new = (old[b, a] * (1 - across) + old[b, c] * across) * (1 - down) + (old[d, a] * (1 - across) + old[d, c] * across) * down
+    new[..., :3] = new[..., :3] * 255 / np.maximum(new[..., 3:], 1)
+    return Image.fromarray(np.clip(new, 0, 255).astype(np.uint8), "RGBA")
+
+
 def patterned(name, cell, mask, rgb):
     """Lets some of the plant's own colors through again."""
     y, x = np.mgrid[0:CELL, 0:CELL]
@@ -147,6 +171,15 @@ def patterned(name, cell, mask, rgb):
     elif name == "lilac_ribbon":
         inside = Image.fromarray((mask[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(6))
         keep = 1 - smooth(0.62, 0.92, np.asarray(inside, float) / 255)
+    elif name == "frilly_buttons":
+        # Purple in the heart of each sprout, and green leaves.
+        keep = np.ones((CELL, CELL))
+        for left, top, size in SPROUTS:
+            keep = np.minimum(keep, smooth(0.35, 0.85, np.hypot(x - left, y - top) / size))
+    elif name == "storm_cloud":
+        lime = repaint(cell, *PAINTS["lime_cloud"][1:])[1]
+        share = smooth(20, 44, np.hypot(x - 60, y - 48))[..., None] * mask
+        return rgb * (1 - share) + lime * share
     elif name == "zebra_egg":
         keep = smooth(-0.1, 0.35, np.sin((x * 0.75 + y * 0.66) / 2.5))
     elif name == "moonstripe":
@@ -204,6 +237,11 @@ def main():
         place = plants.index(plant)
         x, y = place % ACROSS * CELL, place // ACROSS * CELL
         cell = sheet.crop((x, y, x + CELL, y + CELL))
+        if name == "walking_onion":
+            # Upside down, its bulbs are at the top and their roots become shoots.
+            cell = cell.rotate(180)
+        if name in WAVES:
+            cell = ruffled(cell, *WAVES[name])
         mask, rgb = repaint(cell, *paint)
         if name in SECOND:
             other, painted = repaint(cell, *SECOND[name])

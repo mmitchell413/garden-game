@@ -47,13 +47,13 @@ enum Level { NONE, WELL, FULL }
 
 
 ## The plants with open flowers. Ripe ones count, because they have only just finished, or
-## are flowers themselves. "only" looks for a single species.
+## are flowers themselves, and so do cabbages and onions that nobody picked. "only" looks for a single species.
 static func blooms(garden: Garden, day: int, only := "") -> Dictionary[int, bool]:
 	var found: Dictionary[int, bool] = {}
 	for id in garden.plants:
 		if only != "" and garden.plants[id]["species"] != only:
 			continue
-		if garden.stage_of(id) in [Garden.Stage.FLOWERING, Garden.Stage.RIPE] and not garden.is_resting(id, day):
+		if (garden.stage_of(id) in [Garden.Stage.FLOWERING, Garden.Stage.RIPE] or garden.has_bolted(id)) and not garden.is_resting(id, day):
 			found[id] = true
 	return found
 
@@ -156,7 +156,7 @@ static func flowers_near(garden: Garden, id: int, open: Dictionary[int, bool]) -
 	var spot: Vector2 = garden.plants[id]["spot"]
 	for other in open:
 		var species := garden.species_of(other)
-		if species.picture == "flower" and not species.id in NOT_FOR_BEES and not garden.cover_of(other) \
+		if (species.picture == "flower" or garden.has_bolted(other)) and not species.id in NOT_FOR_BEES and not garden.cover_of(other) \
 				and spot.distance_to(garden.plants[other]["spot"]) <= reach_of(garden.species_of(id)):
 			kinds[species.id] = true
 	return kinds.size()

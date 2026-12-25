@@ -223,7 +223,8 @@ func _aim(spot: Vector2) -> void:
 	await _look_at(MapData.spot_position(spot, GardenView.soil_height(spot)))
 
 
-## Puts a plant in the first bed, already this share of the way to its harvest.
+## Puts a plant in the first bed, already this share of the way to its harvest, or past its best
+## for a share above 1.
 func _plant(species_id: String, spot: Vector2, share: float) -> bool:
 	var garden := Session.garden
 	spot += Vector2(Layout.FIRST_BED.position)
@@ -233,7 +234,9 @@ func _plant(species_id: String, spot: Vector2, share: float) -> bool:
 	var id := garden.plant_at(spot)
 	if not id:
 		return false
-	garden.plants[id]["growth"] = garden.species_of(id).days * share
+	garden.plants[id]["growth"] = garden.species_of(id).days * minf(share, 1.0)
+	if share > 1.0:
+		garden.plants[id]["ripe_nights"] = garden.species_of(id).keeps_days + 1
 	Session.garden_replaced.emit()
 	return true
 
