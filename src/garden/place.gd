@@ -6,10 +6,12 @@ extends RefCounted
 const DATA := preload("res://data/gardens.json")
 const HOME := "hollow"
 
+# Has to stand above "here", which fills it. Below, it would be emptied again afterwards, and
+# "here" would be a second copy of the home garden that no one else can find.
+static var _all: Dictionary[String, Place] = {}
+
 ## The garden everyone is in now. Session changes it, and every player's computer agrees.
 static var here: Place = find(HOME)
-
-static var _all: Dictionary[String, Place] = {}
 
 var id := ""
 var title := ""
