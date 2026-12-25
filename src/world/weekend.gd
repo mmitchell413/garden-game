@@ -1,6 +1,15 @@
 extends Node3D
 ## The two possible views for Clover, and Bramble's tea things.
 const DAYS := preload("res://src/garden/first_days.gd")
+const RUNNER := preload("res://assets/models/market/tea_runner.glb")
+const CLOTH := preload("res://assets/models/market/tea_blanket.glb")
+const LANTERN := preload("res://assets/models/market/tea_lantern.glb")
+const BOW := preload("res://assets/models/market/tea_bow.glb")
+const DAISY := preload("res://assets/models/market/tea_daisy.glb")
+const CUPS := {
+	-1: preload("res://assets/models/market/tea_cup_blue.glb"),
+	1: preload("res://assets/models/market/tea_cup_cream.glb"),
+}
 const WOOD := Color("995434")
 const GOLD := Color("efab42")
 const BLUE := Color("308acc")
@@ -48,28 +57,21 @@ func build(map: MapData) -> void:
 		for side in [-1, 1]:
 			Paint.part(rail, Paint.tube(0.04, 0.04, 0.48), GOLD, Vector3(side * 0.16, 0.82, 0), Vector3(0, 0, -43 * side))
 			Paint.part(rail, Paint.ball(0.105), GOLD, Vector3(side * 0.52, 1.05, 0))
-	_checked(_blanket, 8, 6, 0.23)
+	GardenKit.part(_blanket, CLOTH, GardenKit.Finish.WOOL, Color.WHITE)
 	_runner.position = map.on_ground(map.market + Vector2(0.4, 0)) + Vector3.UP * 0.447
-	_checked(_runner, 6, 6, 0.15)
+	GardenKit.part(_runner, RUNNER, GardenKit.Finish.WOOL, Color.WHITE)
 	for token in [_bow, _daisy]:
 		_runner.add_child(token)
-		token.position = Vector3(0, -0.17, -0.76)
+		token.position = Vector3(0, -0.14, -0.68)
+	GardenKit.part(_bow, BOW, GardenKit.Finish.WOOL, Color.WHITE)
+	GardenKit.part(_daisy, DAISY, GardenKit.Finish.BOTANICAL, Color.WHITE)
 	for side in [-1, 1]:
-		Paint.part(_bow, Paint.ball(0.14), BLUE, Vector3(side * 0.13, 0, 0), Vector3.ZERO, Vector3(1, 0.75, 0.47))
-		Paint.part(_bow, Paint.rounded(Vector3(0.08, 0.19, 0.04)), BLUE, Vector3(side * 0.06, -0.11, 0), Vector3(0, 0, side * 23))
-	Paint.part(_bow, Paint.ball(0.075), GOLD, Vector3(0, 0, -0.06))
-	for i in 8:
-		Paint.part(_daisy, Paint.ball(0.075), IVORY, Vector3(cos(i * PI / 4), sin(i * PI / 4), 0) * 0.12)
-	Paint.part(_daisy, Paint.ball(0.096), GOLD, Vector3(0, 0, -0.045))
-	for side in [-1, 1]:
-		var at := Vector3(0.31 * side, 0.03, 0.15)
-		Paint.part(_blanket, Paint.tube(0.16, 0.19, 0.04), BLUE, at)
-		Paint.part(_blanket, Paint.tube(0.08, 0.12, 0.16), IVORY, at + Vector3.UP * 0.09)
-		Paint.part(_blanket, Paint.tube(0.104, 0.104, 0.012), WOOD, at + Vector3.UP * 0.17)
+		# Each handle turns outward.
+		GardenKit.part(_blanket, CUPS[side], GardenKit.Finish.BOTANICAL, Color.WHITE,
+			Vector3(0.31 * side, 0.03, 0.15), Vector3(0, 0 if side > 0 else 180, 0))
 	var lamp := Vector3(0.64, 0.26, -0.37)
-	Paint.part(_blanket, Paint.tube(0.13, 0.13, 0.34, 8), GOLD, lamp).material_override = Paint.toon(GOLD, GOLD, 1.5)
-	for side in [-1, 1]:
-		Paint.part(_blanket, Paint.tube(0.17, 0.13, 0.1, 8), WOOD, lamp + Vector3.UP * side * 0.19)
+	GardenKit.part(_blanket, LANTERN, GardenKit.Finish.JOINERY, Color.WHITE, lamp)
+	Paint.part(_blanket, Paint.tube(0.1, 0.11, 0.3, 8), GOLD, lamp).material_override = Paint.toon(GOLD, GOLD, 1.5)
 	_blanket.add_child(_light)
 	_light.position = lamp + Vector3.UP * 0.3
 	_light.light_color = GOLD
@@ -85,14 +87,8 @@ func build(map: MapData) -> void:
 		tray.add_child(cup)
 		_cups.append(cup)
 		cup.position.x = side * 0.16
-		var china := BLUE if side == -1 else IVORY
-		Paint.part(cup, Paint.tube(0.06, 0.086, 0.13), china, Vector3.UP * 0.065)
-		Paint.part(cup, Paint.tube(0.09, 0.09, 0.014), GOLD, Vector3.UP * 0.132)
-		Paint.part(cup, Paint.tube(0.078, 0.078, 0.01), WOOD, Vector3.UP * 0.137)
-		var handle := TorusMesh.new()
-		handle.inner_radius = 0.026
-		handle.outer_radius = 0.041
-		Paint.part(cup, handle, china, Vector3(side * 0.085, 0.071, 0), Vector3(90, 0, 0))
+		GardenKit.part(cup, CUPS[side], GardenKit.Finish.BOTANICAL, Color.WHITE, Vector3.ZERO,
+			Vector3(0, 0 if side > 0 else 180, 0))
 	Session.garden_changed.connect(_raise_cups)
 
 
@@ -106,19 +102,6 @@ func _raise_cups(patch: Dictionary) -> void:
 		motion.tween_property(cup, "position", raised, 0.55)
 		motion.tween_interval(0.8)
 		motion.tween_property(cup, "position", start, 0.65)
-
-
-func _checked(parent: Node3D, width: int, depth: int, step: float) -> void:
-	var square := Paint.box(Vector3(step, 0.012, step))
-	var patches := Node3D.new()
-	for x in width:
-		for z in depth:
-			Paint.part(patches, square, [IVORY, Color("ef9280"), RED][x % 2 + z % 2],
-				Vector3(x - width * 0.5 + 0.5, 0, z - depth * 0.5 + 0.5) * step)
-	var cloth := MeshInstance3D.new()
-	cloth.mesh = Paint.fused(patches)
-	patches.free()
-	parent.add_child(cloth)
 
 
 func refresh(map: MapData) -> void:
@@ -135,7 +118,7 @@ func refresh(map: MapData) -> void:
 	if _blanket.visible:
 		var sheltered := Session.today().is_wet() or Session.today().kind in [DayWeather.Kind.HAIL, DayWeather.Kind.SNOW]
 		var spot: Vector2 = map.stalls.bramble + Vector2(0.98, 0.0) if sheltered else map.market + Vector2(2.15, -0.35)
-		_blanket.position = map.on_ground(spot) + Vector3.UP * 0.025
+		_blanket.position = map.on_ground(spot) + Vector3.UP * 0.042
 	_bow.visible = first.toast == "friends"
 	_daisy.visible = first.toast == "garden"
 

@@ -1,6 +1,8 @@
 extends Node3D
 ## Small landmarks outside the building grid in Cottage Hollow.
 const DAYS := preload("res://src/garden/first_days.gd")
+const BREAD := preload("res://assets/models/market/tea_bread.glb")
+const SPRIG := preload("res://assets/models/market/tea_sprig.glb")
 const CLAY := Color("c45636")
 const CREAM := Color("ffdfa0")
 const STEM := Color("88b340")
@@ -63,13 +65,10 @@ func build(map: MapData) -> void:
 	for side in [-1, 1]:
 		Paint.part(_leaves, Paint.ball(0.29), Color("3da6ed") if side == 1 else Color("2567ae"),
 			Vector3(0.22 + side * 0.05, 0.58, 0), Vector3(0, 0, -24), Vector3(0.23, 1, 0.18))
-	_bread.position = map.on_ground(map.market + Vector2(0.4, -0.49)) + Vector3.UP * 0.47
+	_bread.position = map.on_ground(map.market + Vector2(0.4, -0.38)) + Vector3.UP * 0.47
 	_bread.add_child(_sprig)
-	Paint.part(_bread, Paint.tube(0.15, 0.19, 0.04), Color("9adeda"))
-	for i in 2:
-		Paint.part(_bread, Paint.rounded(Vector3(0.26, 0.055, 0.19)), CREAM, Vector3(0, 0.05 + i * 0.06, 0))
-	for side in [-1, 1]:
-		_leaf(_sprig, Vector3(side * 0.05, 0.15, 0), Vector3.RIGHT * side, 0.08)
+	GardenKit.part(_bread, BREAD, GardenKit.Finish.BOTANICAL, Color.WHITE)
+	GardenKit.part(_sprig, SPRIG, GardenKit.Finish.BOTANICAL, Color.WHITE)
 	Paint.shelter(self)
 	Session.garden_replaced.connect(refresh)
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
