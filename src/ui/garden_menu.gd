@@ -26,7 +26,7 @@ const SETTINGS_PAGES: Array[String] = ["sound", "view", "comfort", "controls"]
 const SECTIONS := {
 	"today": ["Today", CozyTheme.Art.SUN, {"overview": "Overview", "calendar": "Calendar", "letters": "Letters"}],
 	"inventory": ["Inventory", CozyTheme.Art.BASKET, {"seeds": "Seeds", "harvest": "Harvest", "materials": "Materials", "decorations": "Decorations", "craft": "Craft"}],
-	"journal": ["Journal", CozyTheme.Art.LETTUCE, {"plants": "Plants", "wildlife": "Wildlife", "fish": "Fish", "ribbons": "Ribbons", "photos": "Photos"}],
+	"journal": ["Journal", CozyTheme.Art.LETTUCE, {"plants": "Plants", "records": "Records", "wildlife": "Wildlife", "fish": "Fish", "ribbons": "Ribbons", "photos": "Photos"}],
 	"places": ["Places", CozyTheme.Art.PATH, {"gardens": "Gardens", "neighbors": "Neighbors"}],
 	"game": ["Game", CozyTheme.Art.KNOB, {"friends": "Friends", "sound": "Sound", "view": "View", "comfort": "Comfort", "controls": "Controls", "shortcuts": "Shortcuts", "leave": "Leave"}],
 }
@@ -392,6 +392,8 @@ func _count_text(which: String, market: Market) -> String:
 			return str(CraftPage.total(market.crafted))
 		"plants":
 			return "%d of %d" % [market.harvested.size(), Species.all().size()]
+		"records":
+			return "%d of %d" % [market.sizes.size(), Species.measured().size()]
 		"wildlife":
 			var wings := Market.WINGS
 			var seen := market.visits.size() + int(market.clover_days > 0) + _bits(market.butterflies) + _bits(market.birds) + market.finds.size()

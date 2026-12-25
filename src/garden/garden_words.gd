@@ -562,6 +562,17 @@ static func quality_word(quality: float) -> String:
 	return "small but sound"
 
 
+## How big the picking was, such as "Biggest tomato: 1.24 lb  ·  Silver  ·  New record!".
+static func size_text(species: Species, measured: Dictionary, count: int) -> String:
+	var parts: Array[String] = ["%s: %s" % ["Size" if count == 1 and species.size_of == species.item else "Biggest " + species.size_of,
+		CropSize.text(species, measured["size"])]]
+	if measured["tier"] != CropSize.Tier.NONE:
+		parts.append(CropSize.TIER_NAMES[measured["tier"]])
+	if measured["is_record"]:
+		parts.append("First in the journal" if measured["is_first"] else "New record!")
+	return "  ·  ".join(parts)
+
+
 static func _list(tally: Dictionary) -> String:
 	var names: Array[String] = []
 	for species_id: String in tally:

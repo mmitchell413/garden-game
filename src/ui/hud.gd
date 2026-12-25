@@ -69,6 +69,9 @@ var _purse_tween: Tween
 var _next_step := PanelContainer.new()
 var _next_step_words := Label.new()
 var _guide := GuideCard.new()
+var _medal_card := MedalCard.new()
+## New medals that wait to be shown, as Market.measure() describes them.
+var _medals: Array[Dictionary] = []
 var _belt: ToolBelt
 var _builder: Builder
 var _hint_tween: Tween
@@ -243,6 +246,8 @@ func begin(gnome: Gnome) -> void:
 	_earned = RIBBONS.earned(Session.garden.market)
 	_hinted_night = -1
 	_new_ribbons.clear()
+	_medals.clear()
+	_medal_card.put_away()
 	_guide.start_over()
 	menu.start_over()
 	_builder.toggled.connect(_match_builder)
@@ -300,6 +305,7 @@ func _process(delta: float) -> void:
 	_sky_icon.texture = ToolIcons.weather(today.kind, 28)
 	_sky_words.text = GardenWords.sky_text(today, Session.clock.hour)
 	_show_purse()
+	_show_medals()
 	_swing = maxf(0.0, _swing - delta)
 	var was_pouring := _pour > 0.0
 	_check_hive(delta)
@@ -314,6 +320,15 @@ func _process(delta: float) -> void:
 		_show_toast("Ribbon earned! %s\n{journal}   Journal   ·   Ribbons" % ", ".join(_new_ribbons))
 		_new_ribbons.clear()
 		Sounds.play("cue_discover", -5.0)
+
+
+## After any open card, and one at a time.
+func _show_medals() -> void:
+	_medal_card.offset_top = 210.0 if _trip.visible else 84.0
+	if _medals.is_empty() or _medal_card.visible or not visible or is_card_open() or (_fade_tween and _fade_tween.is_running()):
+		return
+	_medal_card.celebrate(_medals.pop_front(), Session.roster[Session.own_id()]["name"])
+	Sounds.play("cue_discover", -4.0)
 
 
 func _can_announce() -> bool:
@@ -461,6 +476,14 @@ func _celebrate(patch: Dictionary) -> void:
 	if patch.has("gathered") and patch.gathered.get("by") == Session.own_id():
 		var kind: String = patch.gathered.kind
 		_show_toast("%s +1   ·   %d in all" % [RawMaterial.find(kind).title.capitalize(), Session.garden.market.materials[kind]])
+	if patch.has("record") and patch.record.is_new_tier:
+		var record: Dictionary = patch.record
+		if record.by == Session.own_id():
+			_medals.append(record)
+		else:
+			var crop := Species.find(record.species)
+			_show_toast("%s picked a %s %s!   ·   %s" % [Session.roster.get(record.by, {"name": "A friend"})["name"],
+				CropSize.TIER_NAMES[record.tier].to_lower(), crop.title, CropSize.text(crop, record.size)])
 	if patch.has("bottled"):
 		var honey: Dictionary = Market.HONEY[patch.bottled]
 		_show_toast("%s bottled! Bramble pays %d coins a jar." % [honey.name, honey.price])
@@ -544,6 +567,8 @@ func _match_builder() -> void:
 	_toast.offset_top = -205 if _builder.is_open else (120 if _toast_is_long else -120)
 	_toast.reset_size()
 	_toast.visible = not reading
+	if reading:
+		_medal_card.put_away()
 
 
 ## Below the middle, and lower where the words would cover what they are about.
@@ -943,6 +968,11 @@ func _add_garden_parts() -> void:
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.modulate.a = 0.0
 	add_child(_toast)
+
+	_medal_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_medal_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_medal_card.offset_top = 84.0
+	add_child(_medal_card)
 
 
 func _add_next_step(corner: VBoxContainer) -> void:

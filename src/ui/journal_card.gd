@@ -1,11 +1,11 @@
 class_name JournalCard
 extends HBoxContainer
 ## The lists of the menu that have a picture and details beside them: seeds, plants, wildlife,
-## fish and ribbons. Choosing a packet here puts it in hand with the trowel.
+## fish, ribbons and record sizes. Choosing a packet here puts it in hand with the trowel.
 
 signal chosen(species: Species, saved: bool)
 
-const PAGES: Array[String] = ["Seeds", "In season", "Common", "Rare", "Exotic", "Wildlife", "Saved varieties", "Ribbons", "Fish", "All", "Plant now"]
+const PAGES: Array[String] = ["Seeds", "In season", "Common", "Rare", "Exotic", "Wildlife", "Saved varieties", "Ribbons", "Fish", "All", "Plant now", "Records"]
 const VISITORS := preload("res://src/world/visitors.gd")
 const WILDLIFE := 5
 const SEEDS := 0
@@ -14,6 +14,7 @@ const AWARDS := 7
 const POND := 8
 const ALL := 9
 const READY := 10
+const RECORDS := 11
 ## Page of the menu -> the filters on it, by their number in PAGES.
 const FILTERS := {"seeds": [SEEDS, READY, SAVED], "plants": [ALL, 1, 2, 3, 4, SAVED]}
 const FISH := Market.FISH
@@ -43,7 +44,7 @@ var _groups := HBoxContainer.new()
 var _habitat := "bee_hotel"
 var _visitor_model: Node3D
 var _species: Species
-## Which page of the menu this is for: seeds, plants, wildlife, fish or ribbons.
+## Which page of the menu this is for: seeds, plants, wildlife, fish, ribbons or records.
 var _shelf := "seeds"
 var _filters := HFlowContainer.new()
 var _side := VBoxContainer.new()
@@ -59,6 +60,8 @@ var _name := CozyTheme.heading("", 28)
 var _kind := CozyTheme.note()
 var _facts := Label.new()
 var _record := CozyTheme.note()
+## The three medals of a crop and the size that earns each.
+var _medals := HBoxContainer.new()
 var _plant := CozyTheme.button("", _on_plant)
 var _viewport := SubViewport.new()
 var _model := MeshInstance3D.new()
@@ -129,6 +132,9 @@ func _ready() -> void:
 	_preview = _make_preview()
 	_preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	details.add_child(_preview)
+	_medals.alignment = BoxContainer.ALIGNMENT_CENTER
+	_medals.add_theme_constant_override("separation", 18)
+	details.add_child(_medals)
 	_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_facts.add_theme_font_size_override("font_size", 18)
 	details.add_child(_facts)
@@ -172,6 +178,8 @@ func show_shelf(shelf: String) -> void:
 			_turn_to(POND)
 		"ribbons":
 			_turn_to(AWARDS)
+		"records":
+			_turn_to(RECORDS)
 		_:
 			_turn_to(_page if _page in FILTERS[shelf] else FILTERS[shelf][0])
 
@@ -207,13 +215,17 @@ func _refresh_list(move_focus: bool) -> void:
 	for old in _grid.get_children():
 		_grid.remove_child(old)
 		old.queue_free()
-	_search.visible = _shelf in FILTERS and page != SAVED
+	_search.visible = _shelf in FILTERS and page != SAVED or page == RECORDS
+	_medals.visible = page == RECORDS
 	_groups.visible = page == WILDLIFE
 	_rack_hint.visible = page == AWARDS
 	_model.material_override = null
 	if _visitor_model:
 		_visitor_model.queue_free()
 		_visitor_model = null
+	if page == RECORDS:
+		_show_records(move_focus, query, columns)
+		return
 	if page == POND:
 		_show_fish(move_focus)
 		return
@@ -267,6 +279,59 @@ func _refresh_list(move_focus: bool) -> void:
 		_browse.grab_focus() if _browse.visible else _search.grab_focus()
 	else:
 		_grid.get_child(shown.find(_species)).grab_focus()
+
+
+## The biggest of every fruit and vegetable, and its medal.
+func _show_records(move_focus: bool, query: String, columns: int) -> void:
+	var shown := Species.measured().filter(func(species: Species) -> bool: return query.is_empty() or species.title.containsn(query))
+	_empty.visible = shown.is_empty()
+	_empty.text = "No matches here. Clear the search."
+	_browse.hide()
+	_illustration.visible = shown.is_empty()
+	_plant.hide()
+	for detail: Control in [_grid, _name, _kind, _preview, _medals, _facts, _record]:
+		detail.visible = not shown.is_empty()
+	if shown.is_empty():
+		if move_focus:
+			_search.grab_focus()
+		return
+	if not _species in shown:
+		_species = shown[0]
+	_grid.columns = columns
+	for species: Species in shown:
+		_grid.add_child(_make_tile(species))
+	_show_details()
+	if move_focus:
+		_scroll.scroll_vertical = 0
+		_grid.get_child(shown.find(_species)).grab_focus()
+
+
+func _show_record_details(species: Species) -> void:
+	var market := Session.garden.market
+	var tier := market.size_tier(species)
+	_facts.text = "Good care, room to grow and a little luck make big ones."
+	for old in _medals.get_children():
+		_medals.remove_child(old)
+		old.queue_free()
+	for step: CropSize.Tier in [CropSize.Tier.BRONZE, CropSize.Tier.SILVER, CropSize.Tier.GOLD]:
+		var column := VBoxContainer.new()
+		var medal := TextureRect.new()
+		medal.texture = ToolIcons.medal(step if tier >= step else CropSize.Tier.NONE, 52)
+		medal.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		column.add_child(medal)
+		var words := CozyTheme.note("%s\n%s" % [CropSize.TIER_NAMES[step], CropSize.text(species, CropSize.least(species, step))])
+		words.autowrap_mode = TextServer.AUTOWRAP_OFF
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		words.add_theme_font_size_override("font_size", 17)
+		column.add_child(words)
+		_medals.add_child(column)
+	if not market.sizes.has(species.id):
+		_kind.text = "Not measured yet"
+		_record.text = "Pick one to start its record."
+		return
+	_kind.text = "Biggest %s   ·   %s" % [species.size_of, CropSize.text(species, market.sizes[species.id])]
+	_record.text = "The top medal is ours!" if tier == CropSize.Tier.GOLD else "Next medal: %s, from %s." % [
+		CropSize.TIER_NAMES[tier + 1].to_lower(), CropSize.text(species, CropSize.least(species, (tier + 1) as CropSize.Tier))]
 
 
 func _show_fish(move_focus: bool) -> void:
@@ -701,7 +766,16 @@ func _make_tile(species: Species) -> Button:
 		tile.add_theme_color_override(state, CozyTheme.INK)
 	var seeds: int = market.seeds.get(species.id, 0)
 	tile.text = Species.capitalized(species.title)
-	if not market.is_unlocked(species) and seeds == 0:
+	var tier := market.size_tier(species)
+	if _page == RECORDS:
+		tile.text += "\n" + (CropSize.text(species, market.sizes[species.id]) if market.sizes.has(species.id) else "–")
+	if tier != CropSize.Tier.NONE and _shelf != "seeds":
+		var medal := TextureRect.new()
+		medal.texture = ToolIcons.medal(tier, 30)
+		_put_in_corner(tile, medal)
+	elif _page == RECORDS:
+		pass
+	elif not market.is_unlocked(species) and seeds == 0:
 		for state: String in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
 			tile.add_theme_color_override(state, Color(1.0, 1.0, 1.0, 0.6))
 		var lock := TextureRect.new()
@@ -755,6 +829,8 @@ func _show_details() -> void:
 	_facts.text = GardenWords.facts(species)
 	var grown: int = market.harvested.get(species.id, 0)
 	_record.text = "Not grown yet." if grown == 0 else "%d harvested so far. Your best was %s." % [grown, GardenWords.quality_word(market.best.get(species.id, 0.5))]
+	if market.sizes.has(species.id):
+		_record.text += " The biggest %s: %s." % [species.size_of, CropSize.text(species, market.sizes[species.id])]
 	var seeds: int = market.seeds.get(species.id, 0)
 	if _page in [1, READY] or _shelf == "seeds":
 		_kind.text = GardenWords.planting_fit(species, Session.clock.day)
@@ -767,6 +843,8 @@ func _show_details() -> void:
 	else:
 		_plant.text = "Not for sale yet"
 		_record.text = GardenWords.unlock_text(market, species)
+	if _page == RECORDS:
+		_show_record_details(species)
 	var look := {"size": 1.0, "fruit": 1.0 if species.has_flowers else -1.0, "bare": false}
 	if _page == SAVED:
 		var packet := Species.SAVED + species.id
