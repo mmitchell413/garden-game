@@ -326,7 +326,7 @@ def stone_lantern():
     # Four thin bars in front of the light.
     for i in range(4):
         a = i*pi/2
-        m.cord([(.142*cos(a), .47, .142*sin(a)), (.142*cos(a), .79, .142*sin(a))], .0085, "4a3b36", 7)
+        m.cord([(.142*cos(a), .47, .142*sin(a)), (.142*cos(a), .79, .142*sin(a))], .012, "6b4a38", 8)
     pinecone(m, (.01, 1.085, 0), .115, .08, 1, 36, 1.25, True)
     moss(m, (-.12, .93, .13), .13, 14, .03)
     moss(m, (.22, .14, .2), .1, 12, .03)
@@ -376,10 +376,10 @@ def stone_wall():
     for part in range(2):
         m = Relief()
         # Rubble in the heart of the wall, dark behind the joints.
-        m.block(.0, .24, .66, .44, -.06, .06, "5f5b5a", .02, closed=True)
+        m.block(.0, .24, .66, .44, -.06, .06, "8a827c", .02, closed=True)
         for i in range(7):
             x, y = -.36+.12*i, (.18, .35, .19, .34, .36, .185, .35)[i]
-            stone(m, (x, y, 0), (.075, .05, .118), 200+part*10+i, 90, moss=0, square=.5, rough=.06)
+            stone(m, (x, y, 0), (.078, .06, .112), 200+part*10+i, 90, moss=0, square=.5, rough=.06)
         for i in range(6):
             # The gaps at the ends show when a wall stops there.
             stone(m, (.345*(-1)**i, (.18, .345, .47)[i//2], 0), (.05, .06, .125), 230+part*10+i, 90, moss=0, square=.5, rough=.06)
@@ -494,7 +494,7 @@ def bubble_stone():
     for i in range(6):
         # A thin film from the dish over the shoulder and down, a little outside of the stone.
         a = i*tau/6+.3+.3*sin(4*i)
-        rows = []
+        path = []
         last = 17
         for step in range(last+1):
             t = step/last
@@ -506,10 +506,13 @@ def bubble_stone():
                 turn = b+k*half/(.12+.16*smooth(1.1, .6, rise))
                 way = (cos(rise)*cos(turn), sin(rise), cos(rise)*sin(turn))
                 at, normal, _, _ = skin.ray_cast(heart, way)
-                p = add(tuple(at), mul(way, lift))
-                tint = mix(paint("93b5b7", shade), paint("d4eaea"), smooth(.85, 1, t)*.7)
-                row.append(m.point((p[0], max(p[1], .096), p[2]), tint))
-            rows.append(row)
+                row.append((add(tuple(at), mul(way, lift+.002)), mix(paint("93b5b7", shade), paint("d4eaea"), smooth(.85, 1, t)*.7)))
+            path.append(row)
+        # Water rounds the corners of the stone.
+        for _ in range(2):
+            path = [path[0]]+[[(add(mul(p, .5), mul(add(a, b), .25)), tint) for (a, _), (p, tint), (b, _) in zip(*path[n-1:n+2])]
+                              for n in range(1, last)]+[path[-1]]
+        rows = [[m.point((p[0], max(p[1], .096), p[2]), tint) for p, tint in row] for row in path]
         for low, high in zip(rows, rows[1:]):
             for k in range(4):
                 m.faces.extend([(low[k], low[k+1], high[k+1]), (high[k+1], high[k], low[k])])
@@ -943,7 +946,7 @@ def bookcase():
         m.mark("upright", first, .4+.2*s)
     m.plane()
     for i in range(6):
-        board(m, -.42+.168*i, .71, .172, 1.28, -.2, -.175, ("9a5f3a", "8f5735")[i % 2], .15*i+.05, "upright", .01)
+        board(m, -.42+.168*i, .71, .172, 1.28, -.2, -.175, ("b5764a", "a96d44")[i % 2], .15*i+.05, "upright", .01)
     levels = (.1, .5, .91)
     for y in levels:
         board(m, 0, y, wide-.09, .045, -.175, .185, HONEY, .3+y)

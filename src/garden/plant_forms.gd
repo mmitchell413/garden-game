@@ -127,9 +127,11 @@ func add_cut_bloom(at: Vector3, axis: Vector3) -> void:
 		var kept := _data
 		_data = _data.duplicate(true)
 		var shrink: float = minf(CUT_SPIKE / bloom["long"], 1.0)
+		# Lavender and other bushes have many small ones.
+		var is_fine: bool = _data["shape"] == "bush"
 		_data["bloom"]["long"] = bloom["long"] * shrink
-		_data["bloom"]["size"] = clampf(bloom["size"] * shrink, 0.055, 0.09)
-		_data["bloom"]["count"] = mini(bloom.get("count", 14), 14)
+		_data["bloom"]["size"] = clampf(bloom["size"] * shrink, 0.055, 0.09) * (0.62 if is_fine else 1.0)
+		_data["bloom"]["count"] = 22 if is_fine else mini(bloom.get("count", 14), 14)
 		_add_bloom(at + Vector3.UP * 0.16, axis, 1.0)
 		_mesh.stem([at, at + Vector3.UP * 0.15], 0.008, 0.005, _stem_color)
 		_data = kept
