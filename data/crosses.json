@@ -7,5 +7,14 @@
 	{"parents": ["zucchini", "pumpkin"], "gives": {"harlequin_squash": 1}},
 	{"parents": ["bell_pepper", "hot_chili"], "gives": {"warm_ember": 1}},
 	{"parents": ["sunflower", "saved:rusty_crown"], "gives": {"halo_crown": 1}},
-	{"parents": ["sweet_pea", "saved:white_ribbon"], "gives": {"lilac_ribbon": 1}}
+	{"parents": ["sweet_pea", "saved:white_ribbon"], "gives": {"lilac_ribbon": 1}},
+	{"parents": ["saved:starlit_ear", "saved:starlit_ear"], "gives": {"rainbow_ear": 1}},
+	{"parents": ["saved:harlequin_squash", "saved:milk_moon"], "gives": {"moonstripe": 1}},
+	{"parents": ["zucchini", "saved:gold_bar"], "gives": {"two_tone": 1}},
+	{"parents": ["eggplant", "saved:ivory_egg"], "gives": {"zebra_egg": 1}},
+	{"parents": ["strawberry", "saved:snowberry"], "gives": {"blushberry": 1}},
+	{"parents": ["raspberry", "saved:amber_thimble"], "gives": {"peach_thimble": 1}},
+	{"parents": ["grape", "saved:green_glass"], "gives": {"rose_glass": 1}},
+	{"parents": ["pansy", "saved:midnight_face"], "gives": {"painted_face": 1}},
+	{"parents": ["hollyhock", "saved:midnight_tower"], "gives": {"mulberry_tower": 1}}
 ]

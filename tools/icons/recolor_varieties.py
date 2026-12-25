@@ -37,6 +37,54 @@ PAINTS = {
     "halo_crown": ("sunflower", (38, 56), 0.5, 0.62, ("5c1c12", "ac4425", "e58a55")),
     "lilac_ribbon": ("sweet_pea", (255, 325), 0.12, 0.35, ("a5a2b4", "f3f1f7", "ffffff")),
 }
+W = ("b3a792", "f3ead8", "fffdf6")
+PAINTS |= {
+    "sun_beet": ("beet", (325, 25), 0.3, 0.12, ("8a4a0c", "e8a22c", "ffe08a")),
+    "rosy_globe": ("turnip", (290, 48), 0.08, 0.35, ("7a1230", "d2405f", "f7a6b2")),
+    "blue_nugget": ("potato", (15, 65), 0.2, 0.2, ("20204f", "4b4d94", "a5a8dc")),
+    "ruby_lamp": ("onion", (5, 65), 0.2, 0.2, ("4d0f30", "9c3763", "e0a0bd")),
+    "stained_glass": ("chard", (335, 25), 0.35, 0.3, ("b0650a", "f4b52c", "fff0a0")),
+    "purple_plume": ("kale", (50, 160), 0.08, 0.05, ("2c1433", "6f4577", "c9a3cc")),
+    "garnet_globe": ("cabbage", (45, 110), 0.12, 0.1, ("3c1238", "8f4a7e", "e6bcd6")),
+    "violet_cloud": ("cauliflower", (25, 57), 0.05, 0.62, ("5b2c80", "a670cc", "e6ccf6")),
+    "plum_bud": ("broccoli", (45, 125), 0.12, 0.05, ("2f1440", "7a4a8c", "c9a2d6")),
+    "purple_velvet": ("basil", (45, 110), 0.12, 0.05, ("2a0f2c", "6d3a68", "bf93b8")),
+    "gold_bar": ("zucchini", (50, 150), 0.12, 0.08, ("a5690c", "f2bb2c", "ffeca0")),
+    "purple_quill": ("bush_bean", (45, 110), 0.12, 0.1, ("321248", "71418c", "c5a0da")),
+    "ivory_egg": ("eggplant", (270, 335), 0.1, 0.08, W),
+    "scarlet_spire": ("okra", (38, 110), 0.12, 0.1, ("5c0f1c", "b83540", "ee9c94")),
+    "little_sun": ("hot_chili", (335, 22), 0.4, 0.2, ("b07608", "fbd030", "fff4ac")),
+    "night_sky": ("watermelon", (42, 110), 0.12, 0.08, ("10281a", "234d2e", "5d8f5e")),
+    "snowberry": ("strawberry", (340, 26), 0.35, 0.3, ("c9a99c", "f8ebe0", "fffdf8")),
+    "green_glass": ("grape", (270, 345), 0.12, 0.1, ("6f8a34", "bfd67a", "f2facc")),
+    "pink_pearl": ("blueberry", (190, 260), 0.1, 0.1, ("9c3454", "ee8aa6", "ffdbe2")),
+    "red_moon": ("banana", (24, 66), 0.3, 0.3, ("5c1a18", "b04a3c", "eda68c")),
+    "apricot_cream": ("calendula", (5, 52), 0.35, 0.4, ("c4753c", "fbc48e", "fff0d8")),
+    "black_cherry": ("nasturtium", (350, 52), 0.35, 0.3, ("2c060e", "701a2a", "c06a6c")),
+    "midnight_face": ("pansy", (235, 305), 0.12, 0.05, ("120c1c", "3b2c50", "8d7ea6")),
+    "burgundy_button": ("bachelors_button", (205, 275), 0.12, 0.08, ("3c0a20", "932c50", "e298ac")),
+    "peach_trumpet": ("daffodil", (43, 72), 0.2, 0.5, W),
+    "pinstripe": ("crocus", (245, 315), 0.1, 0.15, ("b0a6bc", "f3eff5", "ffffff")),
+    "snow_cone": ("echinacea", (325, 9), 0.12, 0.35, W),
+    "white_mist": ("lavender", (240, 310), 0.1, 0.15, ("a9a5ae", "efecea", "ffffff")),
+    "apricot_tower": ("foxglove", (300, 12), 0.12, 0.2, ("bd6440", "f8b48e", "fff0e0")),
+    "midnight_tower": ("hollyhock", (325, 18), 0.12, 0.3, ("1e0a16", "4c2038", "a07c90")),
+    "rainbow_ear": ("corn", (28, 51), 0.45, 0.45, ("1d2350", "44519a", "a3b0e4")),
+    "moonstripe": ("zucchini", (50, 150), 0.12, 0.08, W),
+    "two_tone": ("zucchini", (50, 150), 0.12, 0.08, ("a5690c", "f2bb2c", "ffeca0")),
+    "zebra_egg": ("eggplant", (270, 335), 0.1, 0.08, W),
+    "blushberry": ("strawberry", (340, 26), 0.35, 0.3, ("cc7468", "f9b0a8", "ffeae4")),
+    "peach_thimble": ("raspberry", (335, 22), 0.4, 0.25, ("bd5f3c", "f9a883", "ffe4d0")),
+    "rose_glass": ("grape", (270, 345), 0.12, 0.1, ("7a1c34", "cf5a70", "f8bcc2")),
+    "painted_face": ("pansy", (235, 305), 0.12, 0.05, ("22092a", "54285e", "a074a8")),
+    "mulberry_tower": ("hollyhock", (325, 18), 0.12, 0.3, ("4a0f2e", "963a68", "dc9cba")),
+}
+# A second part of the same plant with a color of its own.
+SECOND = {
+    "peach_trumpet": ((15, 42), 0.35, 0.4, ("c8603c", "f8a880", "ffdcc4")),
+    "snowberry": ((36, 54), 0.4, 0.5, ("a81e2c", "d8353f", "ee6a6a")),
+}
+KERNELS = ("3f4a86", "c23a4a", "f3e6cc", "8a4a9a", "ea8a3a", "f0cf56")
 # Red flames up the middle of each petal: foot, tip and width of every one.
 FLAMES = [((62, 88), (60, 22), 17), ((37, 80), (39, 27), 9), ((87, 80), (86, 27), 9)]
 
@@ -97,8 +145,48 @@ def patterned(name, cell, mask, rgb):
     elif name == "harlequin_squash":
         keep = smooth(-0.2, 0.3, np.sin((x * 0.72 + y * 0.69) / 3.6))
     elif name == "lilac_ribbon":
-        inside = Image.fromarray((mask[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))
+        inside = Image.fromarray((mask[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(6))
         keep = 1 - smooth(0.62, 0.92, np.asarray(inside, float) / 255)
+    elif name == "zebra_egg":
+        keep = smooth(-0.1, 0.35, np.sin((x * 0.75 + y * 0.66) / 2.5))
+    elif name == "moonstripe":
+        keep = smooth(0.0, 0.4, np.sin((x * 0.72 + y * 0.69) / 2.2))
+    elif name == "two_tone":
+        keep = smooth(-9, 9, x - y)
+    elif name == "plum_bud":
+        keep = smooth(68, 80, y)
+    elif name == "pinstripe":
+        keep = 0.85 * smooth(0.45, 0.85, np.sin(np.arctan2(x - 62, 118 - y) * 34))
+    elif name == "rainbow_ear":
+        along, across = (x * 0.55 - y * 0.83), (x * 0.83 + y * 0.55)
+        kinds = np.random.default_rng(9).integers(0, len(KERNELS), (64, 64))
+        kind = kinds[(along // 7).astype(int) % 64, (across // 8).astype(int) % 64]
+        light = old.mean(-1, keepdims=True)
+        flat = Image.fromarray(np.array([hexed(color) for color in KERNELS])[kind].astype(np.uint8))
+        paint = np.asarray(flat.filter(ImageFilter.GaussianBlur(1.1)), float) * (0.45 + light / 255 * 0.85)
+        return rgb * (1 - mask) + np.clip(paint, 0, 255) * mask
+    elif name == "stained_glass":
+        pink = rgb * (1.0, 0.62, 2.4)
+        share = (1 - smooth(48, 80, y))[..., None] * mask
+        return rgb * (1 - share) + np.clip(pink, 0, 255) * share
+    elif name == "painted_face":
+        # Gold where the dark of a petal ends.
+        inside = cell.getchannel("A").filter(ImageFilter.GaussianBlur(6))
+        edge = (1 - smooth(0.78, 0.97, np.asarray(inside, float) / 255))[..., None] * mask
+        light = old.mean(-1, keepdims=True) / 255
+        return rgb * (1 - edge) + np.clip(hexed("f6c23a") * (0.55 + light * 0.8), 0, 255) * edge
+    elif name == "night_sky":
+        drawn = Image.new("L", (CELL * 4, CELL * 4))
+        pen = ImageDraw.Draw(drawn)
+        random = np.random.default_rng(3)
+        for i in range(46):
+            left, top = random.uniform(6, 118, 2)
+            size = 8 if i == 0 else random.uniform(1.1, 2.4)
+            if i == 0:
+                left, top = 46, 40
+            pen.ellipse([(left - size) * 4, (top - size) * 4, (left + size) * 4, (top + size) * 4], fill=255)
+        spots = np.asarray(drawn.resize((CELL, CELL), Image.LANCZOS), float)[..., None] / 255 * mask
+        return rgb * (1 - spots) + hexed("f9dc55") * spots
     else:
         return rgb
     keep = keep[..., None] * mask
@@ -117,6 +205,9 @@ def main():
         x, y = place % ACROSS * CELL, place // ACROSS * CELL
         cell = sheet.crop((x, y, x + CELL, y + CELL))
         mask, rgb = repaint(cell, *paint)
+        if name in SECOND:
+            other, painted = repaint(cell, *SECOND[name])
+            rgb = rgb * (1 - other) + painted * other
         if name == "candle_flame":
             rgb = flames(cell, mask, rgb)
         rgb = patterned(name, cell, mask, rgb)

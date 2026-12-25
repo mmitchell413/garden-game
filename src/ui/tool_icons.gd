@@ -50,6 +50,13 @@ const VARIETY_IDS := [
 	"red_velvet", "snow_dragon", "midnight_ear", "violet_taper", "milk_moon", "rusty_crown", "candle_flame",
 	"amber_thimble", "cocoa_bell", "white_ribbon", "dragon_blush", "starlit_ear", "harlequin_squash", "warm_ember",
 	"halo_crown", "lilac_ribbon",
+	"sun_beet", "rosy_globe", "blue_nugget", "ruby_lamp", "stained_glass", "purple_plume",
+	"garnet_globe", "violet_cloud", "plum_bud", "purple_velvet", "gold_bar", "purple_quill",
+	"ivory_egg", "scarlet_spire", "little_sun", "night_sky", "snowberry", "green_glass",
+	"pink_pearl", "red_moon", "apricot_cream", "black_cherry", "midnight_face", "burgundy_button",
+	"peach_trumpet", "pinstripe", "snow_cone", "white_mist", "apricot_tower", "midnight_tower",
+	"rainbow_ear", "moonstripe", "two_tone", "zebra_egg", "blushberry", "peach_thimble",
+	"rose_glass", "painted_face", "mulberry_tower",
 ]
 static var _plants: Image
 static var _varieties: Image

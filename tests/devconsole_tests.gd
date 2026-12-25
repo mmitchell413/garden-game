@@ -104,7 +104,7 @@ func _test_giving() -> void:
 	_check(Species.all().all(func(species: Species) -> bool: return market.seeds.get(species.id, 0) >= 2), "seeds of everything")
 	Commands.run("give materials 5")
 	_equal(market.materials.get("wood"), 12, "every material")
-	_check(Commands.run("give gold").contains("no gift"), "an unknown gift")
+	_check(Commands.run("give moonbeams").contains("no gift"), "an unknown gift")
 	_check(Commands.run("give lettuc_ 1").contains("lettuce"), "suggests what was meant")
 
 

@@ -161,7 +161,12 @@ static func partners(garden: Garden, id: int) -> Array[int]:
 		if cross and not cross.by_wind:
 			found.append(other)
 	var spot: Vector2 = garden.plants[id]["spot"]
+	# Those that would give something new come first, and then the closest.
+	var is_new := func(other: int) -> bool:
+		return possible(garden, id, other).gives.keys().any(func(made: String) -> bool: return not Variety.find(made).is_known(garden.market))
 	found.sort_custom(func(a: int, b: int) -> bool:
+		if is_new.call(a) != is_new.call(b):
+			return is_new.call(a)
 		return spot.distance_squared_to(garden.plants[a]["spot"]) < spot.distance_squared_to(garden.plants[b]["spot"]))
 	return found
 
