@@ -1,7 +1,8 @@
 class_name BuildView
 extends Node3D
 ## Shows everything built on the lawn apart from the beds: paths, hoses, sprinklers, supports
-## and covers. While you build, it also shows the grid and a preview of the next piece.
+## and covers. Decorations are here too, wherever they stand, and those in the cottage. While you
+## build, it also shows the grid and a preview of the next piece.
 
 const GRID_SHADER := preload("res://shaders/build_grid.gdshader")
 const MARKER_SHADER := preload("res://shaders/marker.gdshader")
@@ -13,6 +14,11 @@ const FADE_EASE := 5.0
 ## Morning sprinklers run until this hour, and new ones for a moment to show they work.
 const SPRINKLING_ENDS := 8.0
 const FIRST_SPRAY_SECONDS := 7.0
+## Pixels to a unit in the picture of where decorations keep the grass down.
+const STOOD_DETAIL := 4
+## Outlines float above the grass, or just above the floor.
+const OVER_GRASS := 0.26
+const OVER_FLOOR := 0.04
 ## Beds are drawn by GardenView, so in the grass and ground they only need to be "something".
 const BED_VALUE := 9.0
 
@@ -40,6 +46,7 @@ var _running: Array[int] = []
 # R is the surface id. G turns the painted contact mask with its mesh.
 var _built := Image.create_empty(Layout.SQUARES.x, Layout.SQUARES.y, false, Image.FORMAT_RGF)
 var _built_texture: ImageTexture
+var _meadow_map: MapData
 var _grid := MeshInstance3D.new()
 var _outline := MeshInstance3D.new()
 var _reach := MeshInstance3D.new()
@@ -69,11 +76,16 @@ func build() -> void:
 func lay_on(ground: Ground, meadow: Meadow) -> void:
 	ground.set_built(_built_texture)
 	meadow.set_built(_built_texture)
+	_meadow = meadow
+	_meadow_map = Place.here.map()
+	_match_garden(false)
+	_keep_grass_down()
 
 
 func refresh() -> void:
 	_ghost_look = ""
 	_match_garden(false)
+	_keep_grass_down()
 
 
 func _process(delta: float) -> void:
@@ -136,7 +148,7 @@ func show_grid(is_shown: bool) -> void:
 
 
 ## Previews a piece where it would go.
-func show_ghost(kind: PieceKind, area: Rect2i, does_fit: bool, facing := 0, moving := 0) -> void:
+func show_ghost(kind: PieceKind, area: Rect2i, does_fit: bool) -> void:
 	var middle := MapData.spot_position(Session.garden.propped_spot(area, kind))
 	var bed := Session.garden.layout.bed_at(area.position)
 	var height := Session.garden.layout.kind_of(bed).height if bed else 0.0
@@ -145,22 +157,13 @@ func show_ghost(kind: PieceKind, area: Rect2i, does_fit: bool, facing := 0, movi
 	if _reach.visible:
 		_place_marker(_reach, area.grow(kind.waters).intersection(Layout.LAWN), 0.62, Palette.WASHED_BLUE)
 	var look := "%s %s %s" % [kind.id, area.size, does_fit]
-	if kind.id == "picket_fence":
-		look += str([area.position, moving, facing])
 	if look != _ghost_look:
 		_drop_ghost()
 		_ghost_look = look
-		if does_fit and kind.id == "picket_fence":
-			_ghost = _fence_ghost(kind, area, facing, moving)
-			add_child(_ghost)
-		elif does_fit and not kind.paving and kind.placing != PieceKind.Placing.LINE:
+		if does_fit and not kind.paving and kind.placing != PieceKind.Placing.LINE:
 			_ghost = _make_ghost(kind, area)
-			if kind.id in ["glow_post", "moon_lamp"]:
-				_add_glass(_ghost)
 			add_child(_ghost)
 	if _ghost:
-		if kind.group == "decor" and kind.id != "picket_fence":
-			_ghost.rotation.y = -facing * PI / 2.0
 		_ghost.position = middle + Vector3.UP * (height if kind.layer == PieceKind.Layer.SUPPORT else 0.0)
 
 
@@ -170,6 +173,9 @@ func show_chosen(piece: int) -> void:
 	if not piece:
 		return
 	var layout := Session.garden.layout
+	if layout.kind_of(piece).is_free():
+		_place_free_marker(_chosen, layout.pieces[piece], DecorSpots.foot_of(layout.pieces[piece]).half * 2.0, CHOSEN)
+		return
 	var area := layout.area_of(piece)
 	var bed := layout.bed_at(area.position)
 	_place_marker(_chosen, area, maxf(layout.kind_of(bed).rim + 0.06 if bed else 0.0, 0.26), CHOSEN)
@@ -180,21 +186,6 @@ func hide_ghost() -> void:
 	_outline.visible = false
 	_reach.visible = false
 	_drop_ghost()
-
-
-func _fence_ghost(kind: PieceKind, area: Rect2i, facing: int, moving: int) -> Node3D:
-	var ghost := Node3D.new()
-	var squares := Session.garden.layout.free_squares(kind, area)
-	if moving:
-		squares.assign([area.position])
-	for square in squares:
-		var joins := _fence_joins(square, squares, moving)
-		var part := PieceModel.create(kind, Vector2i.ONE, 0.0, joins)
-		part.position = MapData.area_middle(Rect2i(square, Vector2i.ONE)) - MapData.area_middle(area)
-		if joins.is_empty():
-			part.rotation.y = -facing * PI / 2.0
-		ghost.add_child(part)
-	return ghost
 
 
 func _make_ghost(kind: PieceKind, area: Rect2i) -> Node3D:
@@ -219,11 +210,12 @@ func _drop_ghost() -> void:
 func _on_garden_changed(patch: Dictionary) -> void:
 	if patch.has("bottled"):
 		var id: int = patch.pieces.keys()[0]
-		var at := MapData.area_middle(Session.garden.layout.area_of(id)) + Vector3(0, 0.437, 0.608)
+		var pose := pose_of(Session.garden.layout.pieces[id])
+		var at := pose * Vector3(0, 0.437, 0.608)
 		var jar := Paint.part(self, GardenKit.mesh(preload("res://src/world/hive_view.gd").JARS[patch.bottled]), Color.WHITE, at)
 		var reveal := jar.create_tween()
 		if not Settings.less_motion:
-			reveal.tween_property(jar, "position", at + Vector3(0, 0.18, 0.16), 0.35).set_trans(Tween.TRANS_SINE)
+			reveal.tween_property(jar, "position", pose * Vector3(0, 0.617, 0.768), 0.35).set_trans(Tween.TRANS_SINE)
 		reveal.tween_interval(0.65)
 		reveal.tween_callback(jar.queue_free)
 	# Covers rise when something tall is planted under them.
@@ -231,6 +223,8 @@ func _on_garden_changed(patch: Dictionary) -> void:
 		_ghost_look = ""
 	if patch.has("pieces") or patch.has("plants"):
 		_match_garden(true)
+	if patch.has("pieces"):
+		_keep_grass_down()
 
 
 ## Draws whatever is new or different, and clears what has gone.
@@ -244,6 +238,9 @@ func _match_garden(is_change: bool) -> void:
 	_built.fill(Color.BLACK)
 	for id in layout.pieces:
 		var kind := layout.kind_of(id)
+		if kind.is_free():
+			_match_free(id, kind, is_change)
+			continue
 		var area := layout.area_of(id)
 		if kind.paving or kind.is_bed():
 			for square in Layout.squares_in(area):
@@ -256,23 +253,13 @@ func _match_garden(is_change: bool) -> void:
 		var bed := layout.bed_at(area.position)
 		var height := layout.kind_of(bed).height if bed and kind.layer == PieceKind.Layer.SUPPORT else 0.0
 		var look := "%s %s %s %.1f %s %s %s" % [kind.id, area, joins, top, height, bed, Session.garden.propped_spot(area, kind)]
-		if kind.group == "decor":
-			look += str(layout.pieces[id].get("facing", 0))
-		if kind.id == "beehive":
-			look += layout.pieces[id].get("honey", "")
 		if _looks.get(id, "") != look:
 			var is_new := not _shown.has(id)
 			_clear(id)
 			_looks[id] = look
 			_show(id, kind, area, top, joins, height)
 			if is_change and is_new:
-				# Keep the collider still while the painted part settles.
-				if kind.group == "decor":
-					for part in _shown[id].get_children():
-						if part is MeshInstance3D:
-							_settle(part)
-				else:
-					_settle(_shown[id])
+				_settle(_shown[id])
 		if is_change and id in _running and not id in were_running:
 			_showing_off[id] = FIRST_SPRAY_SECONDS
 	_built_texture.update(_built)
@@ -283,38 +270,164 @@ func _show(id: int, kind: PieceKind, area: Rect2i, top: float, joins: Array[Vect
 	node.position = MapData.spot_position(Session.garden.propped_spot(area, kind), height)
 	add_child(node)
 	_shown[id] = node
-	if kind.id == "beehive":
-		var hive := preload("res://src/world/hive_view.gd").new()
-		node.add_child(hive)
-		hive.dress(id, Session.garden.layout.pieces[id])
-		var body := StaticBody3D.new()
-		node.add_child(body)
-		Props.add_box(body, Vector3(0.94, 1.41, 0.8), Vector3.UP * 0.705)
-	if kind.id == "sanctuary":
-		node.add_child(preload("res://src/world/butterfly_flight.gd").new())
-	if kind.group == "decor":
-		if joins.is_empty():
-			node.rotation.y = -float(Session.garden.layout.pieces[id].get("facing", 0)) * PI / 2.0
-		_solid_parts(node, kind.id, joins)
-		if kind.id in ["glow_post", "moon_lamp"]:
-			_add_glass(node)
-			_lanterns[id] = node
-		elif kind.id == "fire_ring":
-			_lanterns[id] = node
-			_fires[id] = Paint.part(node, GardenKit.mesh(PieceModel.FLAME), Color.WHITE)
-			(_fires[id] as MeshInstance3D).material_override = _flame
-			_fires[id].visible = SkyRig.darkness(Session.clock.hour) > FIRE_LIT
 	if kind.waters:
 		_sprays[id] = _make_spray()
 		_showing_off[id] = 0.0
 		node.add_child(_sprays[id])
 
 
+## Draws a decoration or a wildlife home where it stands.
+func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
+	var piece := Session.garden.layout.pieces[id]
+	# A slope is only known once the land is there.
+	var look := str([piece, piece["inside"] or _meadow_map == Place.here.map()])
+	if _looks.get(id, "") == look:
+		return
+	var is_new := not _shown.has(id)
+	_clear(id)
+	_looks[id] = look
+	var node := PieceModel.create_free(piece)
+	node.transform = pose_of(piece)
+	add_child(node)
+	_shown[id] = node
+	_solid_parts(node, piece)
+	if kind.id == "beehive":
+		var hive := preload("res://src/world/hive_view.gd").new()
+		node.add_child(hive)
+		hive.dress(id, piece)
+	elif kind.id == "sanctuary":
+		node.add_child(preload("res://src/world/butterfly_flight.gd").new())
+	elif kind.id in ["glow_post", "moon_lamp"]:
+		_add_glass(node)
+		_lanterns[id] = node
+	elif kind.id == "fire_ring":
+		_lanterns[id] = node
+		_fires[id] = Paint.part(node, GardenKit.mesh(PieceModel.FLAME), Color.WHITE)
+		(_fires[id] as MeshInstance3D).material_override = _flame
+		_fires[id].visible = SkyRig.darkness(Session.clock.hour) > FIRE_LIT
+	if piece["inside"]:
+		Paint.shelter(node)
+	if is_change and is_new:
+		# Keep the collider still while the painted part settles.
+		for part in node.get_children():
+			if part is MeshInstance3D:
+				_settle(part)
+
+
+## Where a free piece stands in the world. Low and wide ones lean with a slope, a fence climbs
+## it, and tall ones stay upright.
+static func pose_of(piece: Dictionary) -> Transform3D:
+	var kind := PieceKind.find(piece["kind"])
+	var stand: Vector3 = piece["stand"]
+	var turned := Basis(Vector3.UP, piece["turn"])
+	if piece["inside"] or not (kind.leans or piece.has("length")):
+		return Transform3D(turned, DecorSpots.place_of(piece))
+	var map := Place.here.map()
+	if absf(stand.y - map.height_at(stand.x, stand.z)) > DecorSpots.RAISED:
+		return Transform3D(turned, stand)
+	var foot := DecorSpots.foot_of(piece)
+	var across := _rise(map, foot.middle, foot.right() * foot.half.x)
+	if piece.has("length"):
+		return Transform3D(turned * Basis(Vector3.BACK, atan(across)), stand)
+	var along := _rise(map, foot.middle, foot.back() * foot.half.y)
+	var normal := (turned * Vector3(-across, 1.0, -along)).normalized()
+	return Transform3D(Basis(Quaternion(Vector3.UP, normal)) * turned, stand)
+
+
+## How steeply the ground climbs in this direction.
+static func _rise(map: MapData, middle: Vector2, reach: Vector2) -> float:
+	var there := middle + reach
+	var back := middle - reach
+	return (map.height_at(there.x, there.y) - map.height_at(back.x, back.y)) / (2.0 * reach.length())
+
+
+## Previews decorations. "planned" is all that a press would put down, and "fitting" what of it
+## has room.
+func show_free_ghost(planned: Array[Dictionary], fitting: Array[Dictionary]) -> void:
+	_reach.visible = false
+	var first := planned[0]
+	var line := first.duplicate()
+	var size := DecorSpots.foot_of(first).half * 2.0
+	if planned.size() > 1:
+		line["stand"] = (first["stand"] + planned[-1]["stand"]) / 2.0
+		size.x *= planned.size()
+	_place_free_marker(_outline, line, size, BLOCKED if fitting.is_empty() else FITS)
+	var look := str(fitting.map(func(piece: Dictionary) -> Array: return [piece["kind"], piece.get("length"), piece.get("sides")]))
+	if look != _ghost_look:
+		_drop_ghost()
+		_ghost_look = look
+		_ghost = Node3D.new()
+		for piece in fitting:
+			var part := PieceModel.create_free(piece)
+			if piece["kind"] in ["glow_post", "moon_lamp"]:
+				_add_glass(part)
+			_ghost.add_child(part)
+		add_child(_ghost)
+	for i in fitting.size():
+		(_ghost.get_child(i) as Node3D).transform = pose_of(fitting[i])
+
+
+func _place_free_marker(marker: MeshInstance3D, piece: Dictionary, size: Vector2, color: Color) -> void:
+	size += Vector2.ONE * 0.14
+	_dress_marker(marker, size, color)
+	marker.transform = pose_of(piece).translated_local(Vector3.UP * (OVER_FLOOR if piece["inside"] else OVER_GRASS)).scaled_local(Vector3(size.x, 1.0, size.y))
+
+
+## The free piece that a look along this line meets first, or 0.
+func looked_at(from: Vector3, direction: Vector3, reach: float) -> int:
+	var found := 0
+	for id in _shown:
+		var layout := Session.garden.layout
+		if not layout.pieces.has(id) or not layout.kind_of(id).is_free():
+			continue
+		var pose := _shown[id].transform.affine_inverse()
+		var bounds := (_shown[id].get_child(0) as MeshInstance3D).get_aabb()
+		var hit: Variant = bounds.intersects_ray(pose * from, pose.basis * direction)
+		if hit != null and (_shown[id].transform * (hit as Vector3)).distance_to(from) < reach:
+			reach = (_shown[id].transform * (hit as Vector3)).distance_to(from)
+			found = id
+	return found
+
+
+## The colliders of everything that stands free, for looking past it.
+func free_bodies() -> Array[RID]:
+	var found: Array[RID] = []
+	for id in _shown:
+		if Session.garden.layout.pieces.has(id) and Session.garden.layout.kind_of(id).is_free():
+			for part in _shown[id].get_children():
+				if part is StaticBody3D:
+					found.append((part as StaticBody3D).get_rid())
+	return found
+
+
+## Grass and flowers would grow through anything low, so they stay down where it stands.
+func _keep_grass_down() -> void:
+	if not is_instance_valid(_meadow) or _meadow_map != Place.here.map():
+		return
+	var width := _meadow_map.size * STOOD_DETAIL
+	var stood := Image.create_empty(width, width, false, Image.FORMAT_R8)
+	for piece: Dictionary in Session.garden.layout.pieces.values():
+		if not DecorSpots.is_free(piece) or piece["inside"]:
+			continue
+		var foot := DecorSpots.foot_of(piece).grown(0.1)
+		var middle := (foot.middle + Vector2.ONE * _meadow_map.half) * STOOD_DETAIL
+		var reach := ceili((foot.half.length() + 0.3) * STOOD_DETAIL)
+		for y in range(maxi(int(middle.y) - reach, 0), mini(int(middle.y) + reach + 1, width)):
+			for x in range(maxi(int(middle.x) - reach, 0), mini(int(middle.x) + reach + 1, width)):
+				var gap := foot.distance_to((Vector2(x, y) + Vector2.ONE * 0.5) / STOOD_DETAIL - Vector2.ONE * _meadow_map.half)
+				var down := 1.0 - smoothstep(0.0, 0.3, gap)
+				if down > stood.get_pixel(x, y).r:
+					stood.set_pixel(x, y, Color(down, 0.0, 0.0))
+	_meadow.set_stood(ImageTexture.create_from_image(stood))
+
+
 ## Leave the archway clear and the seat low enough to hop onto.
-func _solid_parts(node: Node3D, kind: String, joins: Array[Vector2i]) -> void:
+func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 	var body := StaticBody3D.new()
 	node.add_child(body)
-	match kind:
+	match piece["kind"]:
+		"beehive":
+			Props.add_box(body, Vector3(0.94, 1.41, 0.8), Vector3.UP * 0.705)
 		"bloom_bunny", "sun_wheel", "pie_pumpkin", "snow_friend":
 			Props.add_box(body, Vector3(0.55, 0.8, 0.55), Vector3.UP * 0.4)
 		"bench":
@@ -337,7 +450,9 @@ func _solid_parts(node: Node3D, kind: String, joins: Array[Vector2i]) -> void:
 				Props.add_box(body, Vector3(0.2, 1.8, 0.54), Vector3(0.644 * side, 0.9, 0))
 			Props.add_box(body, Vector3(1.4, 0.31, 0.5), Vector3(0, 2.14, 0))
 		"picket_fence":
-			for side: Vector2i in (joins if not joins.is_empty() else [Vector2i.LEFT, Vector2i.RIGHT]):
+			if piece.has("length"):
+				Props.add_box(body, Vector3(piece["length"], 0.68, 0.18), Vector3.UP * 0.34)
+			for side in DecorSpots.sides_of(piece):
 				var size := Vector3(0.8, 0.68, 0.18) if side.x else Vector3(0.18, 0.68, 0.8)
 				Props.add_box(body, size, Vector3(side.x * 0.4, 0.34, side.y * 0.4))
 		"glow_post", "moon_lamp":
@@ -364,22 +479,10 @@ func _settle(node: Node3D) -> void:
 	tween.tween_property(node, "position:y", rest, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
-func _fence_joins(square: Vector2i, preview: Array[Vector2i] = [], moving := 0) -> Array[Vector2i]:
-	var joins: Array[Vector2i] = []
-	var layout := Session.garden.layout
-	for side in Layout.SIDES:
-		var neighbor := layout.piece_at(PieceKind.Layer.DECOR, square + side)
-		if square + side in preview or (neighbor and neighbor != moving and layout.kind_of(neighbor).id == "picket_fence"):
-			joins.append(side)
-	return joins
-
-
 ## The sides on which a hose, tap or sprinkler meets another hose.
 func _joins_of(id: int) -> Array[Vector2i]:
 	var layout := Session.garden.layout
 	var joins: Array[Vector2i] = []
-	if layout.kind_of(id).id == "picket_fence":
-		return _fence_joins(layout.area_of(id).position)
 	if layout.kind_of(id).group != "water":
 		return joins
 	var is_hose := layout.kind_of(id).layer == PieceKind.Layer.HOSE
@@ -439,9 +542,12 @@ func _add_flat(flat: MeshInstance3D, shader: Shader) -> void:
 
 func _place_marker(marker: MeshInstance3D, area: Rect2i, height: float, color: Color) -> void:
 	var size := Vector2(area.size) * MapData.SQUARE
+	_dress_marker(marker, size, color)
+	marker.transform = Transform3D(Basis.from_scale(Vector3(size.x, 1.0, size.y)), MapData.area_middle(area) + Vector3.UP * height)
+
+
+func _dress_marker(marker: MeshInstance3D, size: Vector2, color: Color) -> void:
 	marker.visible = true
-	marker.position = MapData.area_middle(area) + Vector3.UP * height
-	marker.scale = Vector3(size.x, 1.0, size.y)
 	var material := marker.material_override as ShaderMaterial
 	material.set_shader_parameter("size", size)
 	material.set_shader_parameter("color", color)

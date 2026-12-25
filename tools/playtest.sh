@@ -22,8 +22,12 @@
 #   hold ACTION SECONDS hold a key: move_forward, move_back, move_left, move_right, skip_along
 #   look RIGHT UP       turn the view by degrees with the mouse
 #   face X Y Z          look directly at a world position
+#   ground X Z          look at the ground at this place
 #   walk_to X Z         walk in a straight line; says so if something is in the way
 #   stand X Z           be at this place at once, without walking there
+#   room X Z            be in the cottage, this far from the middle of its floor
+#   choose PIECE        while building, take up this kind of piece, such as "choose bench"
+#   fence X Z X Z       while building, press at one place, look to another and let go
 #   nodes               print today's resource nodes
 #   node KIND           stand beside today's first node of a kind: wood, stone, clay, willow, pinecone
 #   materials N         put N of each material in the inventory

@@ -7,6 +7,8 @@ render_mode cull_disabled, alpha_to_coverage;
 global uniform float bloom;
 uniform sampler2D built : hint_default_black, filter_nearest, repeat_disable;
 uniform vec2 built_half = vec2(14.4, 9.6);
+uniform float ground_size = 128.0;
+uniform sampler2D stood : hint_default_black, filter_linear, repeat_disable;
 
 varying vec3 petal_color;
 varying vec2 brush_uv;
@@ -42,6 +44,7 @@ void vertex() {
 		is_out = 0.0;
 	}
 	is_out *= 1.0 - under_snowfield(root);
+	is_out *= 1.0 - step(0.3, textureLod(stood, root / ground_size + 0.5, 0.0).r);
 	VERTEX = mix(vec3(0.0, -0.1, 0.0), VERTEX, is_out);
 	petal_color = INSTANCE_CUSTOM.rgb;
 }

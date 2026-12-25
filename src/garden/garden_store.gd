@@ -4,7 +4,7 @@ extends RefCounted
 ## good copy, so a power cut never costs more than the most recent changes.
 
 const DEFAULT_PATH := "user://garden.save"
-const VERSION := 2
+const VERSION := 3
 ## From when there was only Cottage Hollow.
 const OLDEST_VERSION := 1
 

@@ -2,7 +2,7 @@ class_name BuildBar
 extends VBoxContainer
 ## What can be built, along the bottom of the screen while the plans are out.
 
-const KEYS := "{groups}  change group      {move_piece}  move      {hold_take_back}  take back      {build}  finish building"
+const KEYS := "{groups}  change group      %s{move_piece}  move      {hold_take_back}  take back      {build}  finish building"
 
 ## More kinds than this would not fit in one row, so the row moves along with the choice.
 const MOST_OPTIONS := 6
@@ -52,9 +52,8 @@ func _ready() -> void:
 	_keys.add_theme_font_size_override("font_size", 18)
 	_keys.add_theme_stylebox_override("normal", CozyTheme.slip())
 	_keys.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_keys.text = Controls.fill(KEYS)
+	_keys.text = Controls.fill(KEYS % "")
 	Controls.changed.connect(func() -> void:
-		_keys.text = Controls.fill(KEYS)
 		if is_instance_valid(_builder):
 			refresh())
 	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -64,11 +63,20 @@ func _ready() -> void:
 func use_builder(builder: Builder) -> void:
 	_builder = builder
 	builder.chose.connect(refresh)
+	builder.toggled.connect(refresh)
 	refresh()
 
 
+## Where the words about the chosen piece begin, on the screen.
+func panel_top() -> float:
+	return (get_child(0) as Control).global_position.y
+
+
 func refresh() -> void:
+	var keys := KEYS if _builder.is_offered(0) or Controls.is_pad else KEYS.replace("{groups}", "{tool_6} and {tool_7}")
+	_keys.text = Controls.fill(keys % ("{right_tool}  turn      " if _builder.is_free() else ""))
 	for i in _slots.size():
+		_slots[i].visible = _builder.is_offered(i)
 		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _builder.group))
 		_slots[i].custom_minimum_size.y = 114 if i == _builder.group else 96
 	for old in _options.get_children():
@@ -90,6 +98,9 @@ func refresh() -> void:
 	var ready: int = Session.garden.market.crafted.get(chosen.id, 0)
 	_cost.text = "%d in your inventory" % ready if ready else ("None left" if chosen.is_craft_only() else chosen.cost_text())
 	_coin.visible = not ready and not chosen.is_craft_only()
+	if not _builder.is_offered(0) and chosen.group == "wildlife":
+		_note.text = "Only for show in here. Visitors come to the ones outdoors."
+		return
 	_note.text = Controls.fill("Craft more in the inventory with {inventory}.") if chosen.is_craft_only() and not ready else chosen.note
 
 

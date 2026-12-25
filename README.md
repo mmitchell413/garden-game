@@ -135,10 +135,10 @@ press **E** to read a letter. Each morning brings another one. The last seven st
 in the mailbox, and gifts wait until someone collects them for the whole group.
 Your mail follows you along the Mole Road.
 
-**Inside the cottage**  Face one of the six small round mats. Use R or the wheel to
-choose a decoration, B to place it and X to return it for its full price. Festival
-prizes, the butterfly sanctuary and the mooncap become available as you earn them.
-Each garden remembers its own room. Friends with building permission can decorate too.
+**Inside the cottage**  Press **B** to decorate, exactly as you would outdoors. Any decoration but
+a hive, birdhouse, bee hotel or ladybug logs can stand anywhere on the floor, at any angle.
+Only the way in and the bed stay clear. Festival prizes, the butterfly sanctuary and the
+mooncap become available as you earn them. Each garden remembers its own room. Friends with building permission can decorate too.
 
 **Visiting neighbors**  Take the fork on the cottage path for Pip or the turn before
 the Mole Road for Burdock. From the far garden gate, the first branch toward the
@@ -159,7 +159,7 @@ an Xbox controller.
 | Left stick, press it | Walk, skip along |
 | Right stick, press it | Look, wave |
 | RT | Use the tool in hand |
-| LT | Right tool for what you are looking at |
+| LT | Right tool for what you are looking at. Turn a decoration while building |
 | LB and RB | Change tool |
 | A | Hop |
 | X | Talk, sleep or travel. Move a piece while building |
@@ -208,15 +208,18 @@ first week in Cottage Hollow.
   8 pm. Once you've collected all three lights and all three miniatures,
   lantern walks lead between two groups of glowing mushrooms.
 
-Press B to plan the garden. The view rises, and the lawn shows its grid of squares.
+Press B to plan the garden. The view rises. Beds, paths, water, supports and covers
+go on the lawn's grid of squares. Wildlife homes and decorations go wherever you point, in the
+whole garden and in your cottage.
 
 | Key while building | Action |
 | --- | --- |
 | 1 to 7 | Beds, paths, water, supports, covers, wildlife or decor |
 | R or mouse wheel | Next choice |
+| Q | Turn a decoration a little. Hold it to keep turning |
 | Click, or click and drag | Place it, or fill an area |
-| F | Move what you are looking at (R turns it, F or Esc leaves it where it was) |
-| Hold X | Take it back (keep holding and sweep to clear a path or hose) |
+| F | Move what you are looking at (Q turns a decoration, R turns a bed, F or Esc leaves it where it was) |
+| Hold X | Take it back (keep holding and sweep to clear a path, hose or fence) |
 | B or Esc | Finish |
 
 Pieces cost coins from the shared purse, moving them is free, and taking one back returns all
@@ -232,11 +235,13 @@ it. The calendar lists the stops you still need. Friends can split up, and your
 progress waits in each garden. Complete the walk to unlock a free decoration for
 all your gardens. Each season has its own design, and repeat walks earn compost.
 
-Choose **Decor** with **7** while building. Drag a row of pickets, then start a second
-row beside the end to make a corner. Nearby pickets join automatically. Hop over them
+Choose **Decor** with **7** while building. Point anywhere you can walk, turn the piece with
+**Q** and click. Drag from one place to another for a fence in any direction. A fence that
+starts or ends near another joins it, so corners can have any angle. Hop over pickets
 or onto a bench, walk through a rose arch, or follow the sunflower signs and lanterns
-after dusk. Pick up a decoration with **F**, turn it with **R** and click to place it.
-Decorations can stand on grass or a path. Select **Paths** to move the paving underneath,
+after dusk. Pick up a decoration with **F** and click to place it.
+Decorations can stand on slopes, grass or a path. They keep clear of water, beds, doors,
+gates, bridges and stalls. Select **Paths** to move the paving underneath,
 or **Decor** to move the object on top.
 
 Look among ordinary radishes, lettuces, peas, tomatoes and marigolds for five special

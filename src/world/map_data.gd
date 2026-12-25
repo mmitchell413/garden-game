@@ -27,10 +27,6 @@ const FLOORS := {"bramble": -35.0, "pip": -45.0, "burdock": -55.0, "wren": -65.0
 const SHAPE := preload("res://src/world/land_shape.gd")
 const BED := Vector3(-2.95, 0, -1.78)
 const EXIT := Vector3(0, 0, 3.0)
-const DISPLAYS: Array[Vector3] = [
-	Vector3(-3.24, 0, 0.52), Vector3(-2.36, 0, 2.21),
-	Vector3(-0.92, 0, -2.25), Vector3(1.05, 0, -2.25),
-	Vector3(3.16, 0, -1.56), Vector3(3.16, 0, 1.44)]
 var homes: Dictionary[String, Vector2] = {}
 ## Each lane runs from the doorstep to a junction on a main path.
 var lanes: Dictionary[String, PackedVector2Array] = {}
@@ -146,6 +142,8 @@ var heights := PackedFloat32Array()
 ## Distance fields for the shaders: R path, G garden lawn, B pond. A is the height.
 var field: Image
 
+## Spots that decorations keep clear, found the first time they are needed.
+var kept_clear := PackedVector3Array()
 var _noise := FastNoiseLite.new()
 ## For each tile of the land, the ends of every stretch of path that can be the nearest one to a
 ## point in it, and the clearings that reach into it.

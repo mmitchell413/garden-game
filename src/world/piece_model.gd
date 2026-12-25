@@ -105,6 +105,39 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 	return model
 
 
+## A decoration or wildlife home as DecorSpots describes it, with its foot at the origin.
+static func create_free(piece: Dictionary) -> Node3D:
+	var kind := PieceKind.find(piece["kind"])
+	if not piece.has("length"):
+		return create(kind, kind.size, LOWEST_COVER, DecorSpots.sides_of(piece))
+	var length := snappedf(piece["length"], 0.02)
+	var key := "%s %.2f" % [kind.id, length]
+	if not _cache.has(key):
+		_cache[key] = _fence_panel(length)
+	var model := Node3D.new()
+	var visual := Paint.part(model, _cache[key], Color.WHITE)
+	visual.material_override = painted_finish()
+	visual.set_instance_shader_parameter("thins_out", 1.0)
+	return model
+
+
+## Posts at both ends and in the middle, so panels meet in a post at any angle.
+static func _fence_panel(length: float) -> ArrayMesh:
+	var root := Node3D.new()
+	for i in 3:
+		_part(root, POST, Vector3.RIGHT * (i - 1) * length / 2.0)
+	var stretch := length / DecorSpots.PANEL
+	for side: float in [-1.0, 1.0]:
+		var half := Node3D.new()
+		half.scale.x = stretch
+		half.position.x = side * length / 4.0
+		root.add_child(half)
+		_part(half, PICKETS)
+	var mesh := Paint.fused(root)
+	root.free()
+	return mesh
+
+
 ## The painted wood, stone and clay that most models here share.
 static func painted_finish() -> ShaderMaterial:
 	if not _finish:

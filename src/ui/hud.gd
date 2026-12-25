@@ -548,6 +548,9 @@ func _match_builder() -> void:
 
 ## Below the middle, and lower where the words would cover what they are about.
 func _prompt_top() -> float:
+	if _builder.is_open and _builder.is_free():
+		# Whatever is about to be placed stands in the middle, so the words go under it.
+		return _build_bar.panel_top() - size.y / 2.0 - _prompt.get_combined_minimum_size().y - 10.0
 	if _builder.is_open:
 		return -120.0
 	if _hive or _story_spot != "" or _belt.indoors():
@@ -624,21 +627,18 @@ func _facing_hive() -> int:
 	if Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED or Session.is_in_bed(Session.own_id()):
 		return 0
 	var eye := _belt.global_position
-	var square := MapData.square_at(eye)
 	var layout := Session.garden.layout
 	var best := 0
 	var score := 0.0
-	for x in range(square.x - 1, square.x + 2):
-		for y in range(square.y - 1, square.y + 2):
-			var id := layout.piece_at(PieceKind.Layer.GROUND, Vector2i(x, y))
-			if not id or layout.pieces[id].kind != "beehive":
-				continue
-			var center := MapData.area_middle(layout.area_of(id)) + Vector3.UP * 0.8
-			var distance := maxf(0.01, Vector2(center.x - eye.x, center.z - eye.z).length())
-			var alignment := -_belt.global_basis.z.dot(eye.direction_to(center))
-			if distance <= Garden.HIVE_REACH and alignment > 0.77 and alignment / distance > score:
-				best = id
-				score = alignment / distance
+	for id in layout.pieces:
+		if layout.pieces[id].kind != "beehive":
+			continue
+		var center := layout.place_of(id) + Vector3.UP * 0.8
+		var distance := maxf(0.01, Vector2(center.x - eye.x, center.z - eye.z).length())
+		var alignment := -_belt.global_basis.z.dot(eye.direction_to(center))
+		if distance <= Garden.HIVE_REACH and alignment > 0.77 and alignment / distance > score:
+			best = id
+			score = alignment / distance
 	return best
 
 
@@ -1004,10 +1004,10 @@ func _refresh_target() -> void:
 func _prompt_text() -> String:
 	if Session.is_in_bed(Session.own_id()):
 		return ""
-	if _belt.indoors():
-		return _belt.room_prompt()
 	if _builder.is_open:
 		return _builder.prompt_text()
+	if _belt.indoors():
+		return _belt.room_prompt()
 	var first_action := _first_target()
 	if first_action.begins_with("land/"):
 		return _land_prompt(first_action)

@@ -11,34 +11,20 @@ var trim := RUST
 var plaster := Color("f2dfbd")
 var _pane: ShaderMaterial
 var _plants := preload("res://src/world/cottage_plants.gd").new()
-var _pieces := Node3D.new()
 var _ribbons: Dictionary[String, MeshInstance3D] = {}
-var _rims: Array[MeshInstance3D] = []
-
-
-func highlight(slot: int) -> void:
-	for i in _rims.size():
-		_rims[i].material_override = Paint.toon(CREAM, HONEY, 0.6) if slot == i else Paint.toon(HONEY)
 
 
 func _ready() -> void:
 	position = MapData.ROOM
-	add_to_group("cottage_mats")
 	_shell()
 	_bed()
 	_ribbon_board()
-	add_child(_pieces)
-	for spot in MapData.DISPLAYS:
-		_rims.append(Paint.part(self, Paint.tube(0.66, 0.65, 0.024, 32), HONEY, spot + Vector3.UP * 0.012))
-		Paint.part(self, Paint.tube(0.58, 0.58, 0.012, 32), WOOD, spot + Vector3.UP * 0.026)
 	_plants.draw(self)
 	_ground_furniture()
 	Paint.shelter(self)
 	Session.garden_replaced.connect(_refresh)
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
-		if patch.has("furnishings"):
-			_refresh()
-		elif patch.has("market"):
+		if patch.has("market"):
 			_show_ribbons())
 	_refresh()
 
@@ -325,22 +311,5 @@ func _show_ribbons() -> void:
 
 
 func _refresh() -> void:
-	for old in _pieces.get_children():
-		old.queue_free()
-	if not Session.garden:
-		return
-	_show_ribbons()
-	for slot in Session.garden.furnishings:
-		var kind := PieceKind.find(Session.garden.furnishings[slot])
-		var model := PieceModel.create(kind, kind.size)
-		var bounds := (model.get_child(0) as MeshInstance3D).get_aabb()
-		var factor := minf(1.0, 1.38 / bounds.get_longest_axis_size())
-		model.scale = Vector3.ONE * factor
-		var spot := MapData.DISPLAYS[slot]
-		model.position = spot + Vector3.UP * (0.032 - bounds.position.y * factor)
-		model.rotation.y = atan2(-spot.x, -spot.z)
-		_pieces.add_child(model)
-		var body := StaticBody3D.new()
-		model.add_child(body)
-		Props.add_box(body, bounds.size * Vector3(0.8, 1.0, 0.8), bounds.get_center())
-	Paint.shelter(_pieces)
+	if Session.garden:
+		_show_ribbons()

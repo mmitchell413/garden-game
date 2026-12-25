@@ -128,11 +128,6 @@ var holes: Dictionary[int, Vector2] = {}
 var plants: Dictionary[int, Dictionary] = {}
 ## The shared purse, seeds, basket and tools.
 var market := Market.new()
-# A display is bought at placement and returned at full price, like garden pieces.
-const FURNISHINGS := ["flower_sign", "bench", "glow_post", "butterfly_dish", "sanctuary",
-	"moon_lamp", "bloom_bunny", "sun_wheel", "pie_pumpkin", "snow_friend"]
-const DISPLAY_COUNT := 6
-var furnishings: Dictionary[int, String] = {}
 ## Species id -> [count, total quality], shared by everyone.
 var stores: Dictionary[String, Array]:
 	get:
@@ -1032,13 +1027,21 @@ func rebuilt_bed(kind: PieceKind, from: Vector2i, to: Vector2i) -> int:
 	return bed if bed and layout.kind_of(bed) != kind else 0
 
 
+## Why the group cannot make this kind yet, or "".
+func why_no_plan(kind: PieceKind) -> String:
+	if market.has_plan(kind.id):
+		return ""
+	if kind.id == "sanctuary":
+		return "Catch a bug at the path flowers first"
+	if kind.id == "moon_lamp":
+		return "Find fireflies on all three paths after 8 pm"
+	return "Earn this at the seasonal festival"
+
+
 func why_not_build(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -> String:
-	if not market.has_plan(kind.id):
-		if kind.id == "sanctuary":
-			return "Catch a bug at the path flowers first"
-		if kind.id == "moon_lamp":
-			return "Find fireflies on all three paths after 8 pm"
-		return "Earn this at the seasonal festival"
+	var no_plan := why_no_plan(kind)
+	if no_plan != "":
+		return no_plan
 	var bed := rebuilt_bed(kind, from, to)
 	if bed:
 		if not layout.belongs_to(bed, player):
@@ -1049,8 +1052,6 @@ func why_not_build(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -
 		var reason := layout.why_not(kind, building_area(kind, from, to), 0, player)
 		if reason != "":
 			return reason
-	if kind.is_craft_only() and not market.crafted.has(kind.id):
-		return "Craft this in your inventory first"
 	var cost := build_cost(kind, from, to, player)
 	return "That costs %d coins, and you have %d" % [cost, market.coins] if cost > market.coins else ""
 
@@ -1064,14 +1065,9 @@ func build_cost(kind: PieceKind, from: Vector2i, to: Vector2i, player := 1) -> i
 		return maxi(difference, -layout.pieces[bed]["paid"])
 	var space := building_area(kind, from, to)
 	if not kind.placing in [PieceKind.Placing.EACH, PieceKind.Placing.LINE]:
-		return 0 if market.crafted.has(kind.id) else kind.cost_for(space.get_area())
+		return kind.cost_for(space.get_area())
 	var cost := 0
-	# Crafted ones go first, and coins pay for the rest.
-	var ready: int = market.crafted.get(kind.id, 0)
 	for square in layout.free_squares(kind, space, player):
-		if ready > 0:
-			ready -= 1
-			continue
 		var old := layout.piece_at(kind.layer, square)
 		cost += kind.cost - (layout.pieces[old]["paid"] if old else 0)
 	return cost
@@ -1087,11 +1083,13 @@ func refund_of(id: int) -> int:
 
 
 ## Places a piece, or fills an area with single squares of it. Returns what changed, or an
-## empty dictionary if it does not fit.
+## empty dictionary if it does not fit. What stands free goes in the middle of the square.
 func build(kind_id: String, from: Vector2i, to: Vector2i, player := 1) -> Dictionary:
 	var kind := PieceKind.find(kind_id)
 	if kind == null or not Layout.LAWN.has_point(from) or not Layout.LAWN.has_point(to):
 		return {}
+	if kind.is_free():
+		return decorate(kind_id, MapData.area_middle(Rect2i(from, Vector2i.ONE)), MapData.area_middle(Rect2i(to, Vector2i.ONE)), 0.0, false, player)
 	var space := building_area(kind, from, to)
 	if why_not_build(kind, from, to, player) != "":
 		return {}
@@ -1121,22 +1119,82 @@ func build(kind_id: String, from: Vector2i, to: Vector2i, player := 1) -> Dictio
 			if old:
 				layout.drop(old)
 				patch["pieces"][old] = null
-			_put_piece(_take_piece(kind, Rect2i(square, Vector2i.ONE), player), patch)
+			_put_piece(_new_piece(kind, Rect2i(square, Vector2i.ONE), player), patch)
 	else:
-		_put_piece(_take_piece(kind, space, player), patch)
-	patch["market"] = market.to_dictionary()
+		_put_piece(_new_piece(kind, space, player), patch)
 	if kind.group == "water":
 		patch["soil"].merge(sprinkle(), true)
 	return patch
 
 
-## A crafted one from the inventory if there is any, and otherwise a new one for coins.
-func _take_piece(kind: PieceKind, space: Rect2i, player: int) -> Dictionary:
-	var piece := _new_piece(kind, space, player)
-	if market.crafted.has(kind.id):
-		market.store(kind.id, -1)
-		piece.merge({"paid": 0, "made": true}, true)
-	return piece
+## What of a planned decoration, or row of fence, has room where it would stand.
+func with_room(planned: Array[Dictionary]) -> Array[Dictionary]:
+	var map := Place.here.map()
+	return planned.filter(func(piece: Dictionary) -> bool: return DecorSpots.why_not(self, piece, map, market) == "")
+
+
+## Why none of what is planned can be put down, or "" when at least some of it can. "fitting" is
+## the part of it with room.
+func why_not_decorate(planned: Array[Dictionary], fitting := with_room(planned)) -> String:
+	var kind := PieceKind.find(planned[0]["kind"])
+	var no_plan := why_no_plan(kind)
+	if no_plan != "":
+		return no_plan
+	if fitting.is_empty():
+		return DecorSpots.why_not(self, planned[0], Place.here.map(), market)
+	if kind.is_craft_only() and not market.crafted.has(kind.id):
+		return "Craft this in your inventory first"
+	var cost := decor_cost(kind, fitting.size())
+	return "That costs %d coins, and you have %d" % [cost, market.coins] if cost > market.coins else ""
+
+
+## Crafted ones go first, and coins pay for the rest.
+func decor_cost(kind: PieceKind, count: int) -> int:
+	return maxi(count - int(market.crafted.get(kind.id, 0)), 0) * kind.cost
+
+
+## Puts a decoration or a wildlife home down at a point, or a fence from one point to another.
+## In the cottage, points count from the middle of the floor.
+func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool, player := 1) -> Dictionary:
+	var kind := PieceKind.find(kind_id)
+	if kind == null or not kind.is_free() or not from.is_finite() or not to.is_finite() or not is_finite(turn):
+		return {}
+	var planned := DecorSpots.plan(kind, from, to, turn, inside, Place.here.map())
+	var fitting := with_room(planned)
+	if why_not_decorate(planned, fitting) != "":
+		return {}
+	var patch := {"pieces": {}}
+	for piece in fitting:
+		piece["by"] = player
+		if market.crafted.has(kind.id):
+			market.store(kind.id, -1)
+			piece["made"] = true
+		else:
+			market.coins -= kind.cost
+			piece["paid"] = kind.cost
+		_put_piece(piece, patch)
+	patch["market"] = market.to_dictionary()
+	return patch
+
+
+## The same piece somewhere else, before it is moved there.
+func moved_decor(id: int, stand: Vector3, turn: float) -> Dictionary:
+	return layout.pieces[id].merged({"stand": stand, "turn": wrapf(turn, -PI, PI)}, true)
+
+
+func why_not_arrange(id: int, stand: Vector3, turn: float) -> String:
+	return DecorSpots.why_not(self, moved_decor(id, stand, turn), Place.here.map(), market, id)
+
+
+## Moves and turns a piece that stands free. It stays indoors or outdoors.
+func arrange(id: int, stand: Vector3, turn: float) -> Dictionary:
+	if not layout.pieces.has(id) or not layout.kind_of(id).is_free() or not stand.is_finite() or not is_finite(turn):
+		return {}
+	if why_not_arrange(id, stand, turn) != "":
+		return {}
+	var moved := moved_decor(id, stand, turn)
+	layout.put(id, moved)
+	return {"pieces": {id: moved.duplicate()}}
 
 
 static func _new_piece(kind: PieceKind, space: Rect2i, player: int) -> Dictionary:
@@ -1243,8 +1301,8 @@ func why_not_move(id: int, space: Rect2i) -> String:
 
 
 ## Moves a piece. A bed takes its soil, plants, supports and cover along.
-func move_piece(id: int, corner: Vector2i, is_turned: bool, half_turn := false) -> Dictionary:
-	if not layout.pieces.has(id) or not Layout.LAWN.has_point(corner):
+func move_piece(id: int, corner: Vector2i, is_turned: bool) -> Dictionary:
+	if not layout.pieces.has(id) or not Layout.LAWN.has_point(corner) or layout.kind_of(id).is_free():
 		return {}
 	var from := layout.area_of(id)
 	var to := moved_area(id, corner, is_turned)
@@ -1261,8 +1319,6 @@ func move_piece(id: int, corner: Vector2i, is_turned: bool, half_turn := false) 
 		growing = plants_in(id)
 	var moving: Dictionary[int, Dictionary] = {}
 	moving[id] = {"at": to.position, "size": to.size}
-	if layout.kind_of(id).group == "decor":
-		moving[id]["facing"] = (layout.pieces[id].get("facing", 0) + int(is_turned) + 2 * int(half_turn)) % 4
 	for fitting in fittings:
 		var old := layout.area_of(fitting)
 		moving[fitting] = {
@@ -1510,7 +1566,7 @@ func bottle_honey(id: int, feet: Vector2) -> Dictionary:
 	var hive: Dictionary = layout.pieces.get(id, {})
 	if hive.get("kind") != "beehive" or not hive.has("honey"):
 		return {}
-	var at := MapData.area_middle(layout.area_of(id))
+	var at := layout.place_of(id)
 	if feet.distance_to(Vector2(at.x, at.z)) > HIVE_REACH:
 		return {}
 	var flavor: String = hive.honey
@@ -1603,7 +1659,7 @@ func visitor_spots(weather: DayWeather) -> Dictionary[String, int]:
 			continue
 		var choices: Array[int] = []
 		for id in layout.pieces:
-			if layout.pieces[id]["kind"] != habitat:
+			if layout.pieces[id]["kind"] != habitat or layout.pieces[id].get("inside", false):
 				continue
 			if habitat == "pond" and layout.piece_at(PieceKind.Layer.COVER, layout.area_of(id).position):
 				continue
@@ -1721,29 +1777,8 @@ static func _count(tally: Dictionary, key: String) -> void:
 
 # --- Sharing and saving ----------------------------------------------------------------
 
-func furnish(slot: int, item: String) -> Dictionary:
-	if slot < 0 or slot >= DISPLAY_COUNT or item == furnishings.get(slot, ""):
-		return {}
-	if item != "" and (item not in FURNISHINGS or not market.has_plan(item)):
-		return {}
-	var cost := furnishing_cost(slot, item)
-	if cost > market.coins:
-		return {}
-	market.coins -= cost
-	if item == "":
-		furnishings.erase(slot)
-	else:
-		furnishings[slot] = item
-	return {"furnishings": furnishings.duplicate(), "market": market.to_dictionary()}
-
-
-func furnishing_cost(slot: int, item: String) -> int:
-	var credit := PieceKind.find(furnishings[slot]).cost if furnishings.has(slot) else 0
-	return (PieceKind.find(item).cost if item != "" else 0) - credit
-
-
 func to_dictionary() -> Dictionary:
-	return {"furnishings": furnishings.duplicate(), "pieces": layout.pieces.duplicate(true), "next_piece": layout.next_id,
+	return {"pieces": layout.pieces.duplicate(true), "next_piece": layout.next_id,
 		"first_days": first_days.snapshot(),
 		"outing": outing.snapshot(),
 		"project": project.snapshot(),
@@ -1759,6 +1794,7 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 		raw = _from_one_bed(raw)
 	if not raw.get("soil") is Dictionary or not raw.get("pieces") is Dictionary or not raw.get("next_piece") is int:
 		return null
+	raw = DecorSpots.settle(raw)
 	var garden := Garden.new()
 	if raw.get("market") is Dictionary:
 		garden.market = Market.from_dictionary(raw["market"])
@@ -1771,18 +1807,19 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 	garden.soil.clear()
 	garden.layout = Layout.new()
 	garden.layout.next_id = raw["next_piece"]
-	# Beds first, because supports and covers stand on them.
-	for beds_only: bool in [true, false]:
+	# Beds first, because supports and covers stand on them. What stands free comes last, so an
+	# older save never loses a bed to a decoration that is wider than its square.
+	for round in 3:
 		for id: Variant in raw["pieces"]:
 			var piece: Variant = raw["pieces"][id]
-			if piece is Dictionary:
+			if piece is Dictionary and not DecorSpots.is_free(piece):
 				piece = piece.merged(Layout.NEW_PIECE)
 			if not id is int or not Layout.is_piece(piece):
 				return null
 			var kind := PieceKind.find(piece["kind"])
-			if kind.is_bed() != beds_only:
+			if round != (0 if kind.is_bed() else (2 if kind.is_free() else 1)):
 				continue
-			if garden.layout.why_not(kind, Rect2i(piece["at"], piece["size"]), id) != "":
+			if not kind.is_free() and garden.layout.why_not(kind, Rect2i(piece["at"], piece["size"]), id) != "":
 				return null
 			garden.layout.put(id, piece.duplicate())
 	for bed in garden.layout.beds():
@@ -1820,15 +1857,6 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 	# Before there were other gardens, neighbors counted by the date.
 	if GardenCalendar.festival_open(garden.current_day) and raw.get("festival_stops") is int:
 		garden.festival_stops = clampi(raw.festival_stops, 0, GardenCalendar.ALL_STOPS)
-	var room: Variant = raw.get("furnishings", {})
-	if not room is Dictionary:
-		return null
-	for slot: Variant in room:
-		if not slot is int or slot < 0 or slot >= DISPLAY_COUNT or not room[slot] is String:
-			return null
-		if room[slot] not in FURNISHINGS or not garden.market.has_plan(room[slot]):
-			return null
-		garden.furnishings[slot] = room[slot]
 	# Older saves did not count the nights.
 	if not (raw.get("market") is Dictionary and raw["market"].has("nights")):
 		garden.market.nights = garden.current_day
@@ -1886,8 +1914,6 @@ static func _fits(raw: Variant, example: Dictionary) -> bool:
 
 ## Applies a change that the host made.
 func apply_patch(patch: Dictionary) -> void:
-	if patch.has("furnishings"):
-		furnishings.assign(patch.furnishings)
 	if patch.has("outing"):
 		outing.restore(patch.outing)
 	if patch.has("project"):

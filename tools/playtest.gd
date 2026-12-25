@@ -99,6 +99,29 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				return false
 			_own().stand_at(Place.here.map().on_ground(Vector2(words[1].to_float(), words[2].to_float())) + Vector3.UP * 0.05)
 			await _frames(20)
+		"room":
+			if words.size() < 3 or _own() == null:
+				return false
+			_own().stand_at(MapData.ROOM + Vector3(words[1].to_float(), 0.05, words[2].to_float()))
+			await _frames(20)
+		"fence":
+			if words.size() < 5 or _own() == null:
+				return false
+			var map := Place.here.map()
+			await _look_at(map.on_ground(Vector2(words[1].to_float(), words[2].to_float())))
+			await _mouse_button(true)
+			await _look_at(map.on_ground(Vector2(words[3].to_float(), words[4].to_float())))
+			await _frames(3)
+			await _mouse_button(false)
+		"choose":
+			var builder := _own().builder if _own() else null
+			var kind := PieceKind.find(rest)
+			if not builder or not builder.is_open or not kind:
+				return false
+			builder.group = PieceKind.GROUPS.find(kind.group)
+			builder._choices[builder.group] = kind.id
+			builder.chose.emit()
+			await _frames(4)
 		"materials":
 			if not Session.is_host():
 				return false
@@ -155,6 +178,10 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			if words.size() < 4 or _own() == null:
 				return false
 			await _look_at(Vector3(words[1].to_float(), words[2].to_float(), words[3].to_float()))
+		"ground":
+			if words.size() < 3 or _own() == null:
+				return false
+			await _look_at(Place.here.map().on_ground(Vector2(words[1].to_float(), words[2].to_float())))
 		"walk_to":
 			if words.size() < 3 or _own() == null:
 				return false
@@ -406,7 +433,7 @@ func _print_state() -> void:
 	report["basket"] = Session.garden.stores
 	report["plants"] = Session.garden.plants.size()
 	report["built"] = Session.garden.layout.pieces.values().map(
-		func(piece: Dictionary) -> String: return "%s %s %s" % [piece["kind"], piece["at"], piece["size"]])
+		func(piece: Dictionary) -> String: return "%s %s %s" % [piece["kind"], piece.get("at", piece.get("stand")), piece.get("size", "indoors" if piece.get("inside") else "free")])
 	report["sprinklers_running"] = Session.garden.layout.running_sprinklers().size()
 	if _own():
 		report["tool"] = Garden.TOOL_NAMES[_own().belt.tool]

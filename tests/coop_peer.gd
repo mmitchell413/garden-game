@@ -120,7 +120,7 @@ func _run_player() -> void:
 		Session.skip_hours(24.0)
 		Session.skip_hours(24.0)
 	_check(await _wait_for(func() -> bool: return Session.clock.day == 5, 5.0), "Blossom Hop begins")
-	var hive := Session.garden.layout.piece_at(PieceKind.Layer.GROUND, Vector2i(7, 6))
+	var hive := Session.garden.layout.free_at(MapData.area_middle(Rect2i(7, 6, 1, 1)))
 	if _slot in [1, 2]:
 		own.position = MapData.area_middle(Rect2i(7, 6, 1, 1)) + Vector3(_slot - 1.5, 0.1, 1.2)
 	await _seconds(0.6)
@@ -175,6 +175,7 @@ func _garden_together(own: Gnome) -> void:
 		"nobody can dig from across the garden, saw %s" % Session.garden.holes)
 
 	await _gather_together(own)
+	await _decorate_together(own)
 
 	# Once the host says no, a guest's request changes nothing.
 	if _role == "host":
@@ -201,6 +202,50 @@ func _garden_together(own: Gnome) -> void:
 	_check(Session.sleepers.is_empty(), "and everyone wakes")
 	for id in Session.garden.plants:
 		_check(Session.garden.stage_of(id) == Garden.Stage.SPROUT, "every radish has sprouted")
+
+
+## Each guest puts a lantern down beyond the lawn and a bench in the cottage, and takes them back.
+func _decorate_together(own: Gnome) -> void:
+	var map := Place.here.map()
+	var before := Session.garden.layout.pieces.size()
+	var coins := Session.garden.market.coins
+	var angle := 0.4 + _slot * 1.1
+	var spot := map.on_ground(Vector2.from_angle(angle) * 23.0)
+	while Session.garden.why_not_decorate([DecorSpots.create(PieceKind.find("glow_post"), spot, 0.7, false)]) != "":
+		angle += 0.05
+		spot = map.on_ground(Vector2.from_angle(angle) * 23.0)
+	var inside := Vector3(-2.4 + _slot * 1.4, 0, -1.0)
+	var elsewhere := map.on_ground(Vector2(-spot.x, -spot.z) * 1.25) + Vector3.UP * 0.3
+	own.position = elsewhere
+	await _seconds(0.7)
+	if _role == "guest":
+		Session.decorate("glow_post", spot, spot, 0.7, false)
+		await _seconds(0.6)
+		_check(Session.garden.layout.free_at(spot) == 0, "nobody decorates from across the garden")
+		own.position = spot + Vector3(1.4, 0.3, 0.0)
+		await _seconds(0.7)
+		Session.decorate("glow_post", spot, spot, 0.7, false)
+		await _seconds(0.7)
+		var lantern := Session.garden.layout.free_at(spot)
+		_check(lantern != 0, "a guest's lantern stands beyond the lawn")
+		Session.arrange(lantern, spot, 1.9)
+		own.position = MapData.ROOM + inside + Vector3(0, 0.1, 1.2)
+		await _seconds(0.8)
+		_check(lantern and is_equal_approx(Session.garden.layout.pieces[lantern]["turn"], 1.9), "and can be turned")
+		Session.decorate("flower_sign", inside, inside, 0.3, true)
+	_check(await _wait_for(func() -> bool: return Session.garden.layout.pieces.size() == before + 6, 8.0),
+		"everyone sees three lanterns and three signs, saw %d" % (Session.garden.layout.pieces.size() - before))
+	await _seconds(0.7)
+	if _role == "guest":
+		Session.take_back(Session.garden.layout.free_at(inside, true))
+		own.position = spot + Vector3(1.4, 0.3, 0.0)
+		await _seconds(0.7)
+		Session.take_back(Session.garden.layout.free_at(spot))
+	_check(await _wait_for(func() -> bool: return Session.garden.layout.pieces.size() == before, 5.0), "and all of them go back")
+	await _seconds(0.3)
+	_check(Session.garden.market.coins == coins, "for their full price")
+	own.position = _corner(_slot) + Vector3.UP * 0.1
+	await _seconds(0.7)
 
 
 ## Everyone works on a node of their own, and what they gather is shared.
