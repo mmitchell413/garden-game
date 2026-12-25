@@ -20,6 +20,7 @@ func _ready() -> void:
 	_test_older_plots()
 	_test_growth()
 	_test_harvest()
+	_test_sizes()
 	_test_distress()
 	_test_soil_food()
 	_test_weather()
@@ -302,6 +303,66 @@ func _test_harvest() -> void:
 	var before: float = garden.soil[FIRST]["nutrients"]
 	garden.use(Garden.Tool.SHOVEL, BED)
 	_check(garden.soil[FIRST]["nutrients"] > before and garden.plants.is_empty(), "digging it in feeds the soil")
+
+
+func _test_sizes() -> void:
+	for species in Species.measured():
+		var steps: Array[float] = [CropSize.at(species, 0.0)]
+		for tier: CropSize.Tier in [CropSize.Tier.BRONZE, CropSize.Tier.SILVER, CropSize.Tier.GOLD]:
+			steps.append(CropSize.least(species, tier))
+			_equal(CropSize.tier_of(species, steps[-1]), tier, "%s earns %s at the size the journal gives" % [species.id, CropSize.TIER_NAMES[tier]])
+			_check(steps[-1] > steps[-2], "%s has a step up to %s" % [species.id, CropSize.TIER_NAMES[tier]])
+		_check(species.biggest > steps[-1], "%s can go beyond gold" % species.id)
+		_check(species.size_unit in ["in", "lb"], "%s has a unit" % species.id)
+	for id: String in ["marigold", "rose", "mint", "saffron"]:
+		_check(not Species.find(id).has_size(), "%s is not measured" % id)
+	_check(CropSize.share_for(0.9, 1.0) > CropSize.share_for(0.4, 1.0), "care makes bigger ones")
+	_check(CropSize.share_for(0.9, 0.9) > CropSize.share_for(0.9, 0.2), "and so does luck")
+	_check(CropSize.share_for(0.4, 1.0) < CropSize.TIER_SHARES[CropSize.Tier.GOLD], "luck alone earns no gold")
+	var counts: Array[int] = [0, 0, 0, 0]
+	var carrot := Species.find("carrot")
+	for i in 1000:
+		counts[CropSize.tier_of(carrot, CropSize.at(carrot, CropSize.share_for(0.85, i / 999.0)))] += 1
+	_check(counts[1] + counts[2] + counts[3] > 450 and counts[2] + counts[3] > 200, "good care often earns a medal: %s" % [counts])
+	_check(counts[3] > 60 and counts[3] < 160, "and gold about one time in ten: %s" % [counts])
+
+	var garden := _prepared_garden()
+	garden.market.levels["basket"] = 0
+	var picks: Array[Dictionary] = []
+	for luck: float in [0.0, 0.9, 0.5, 0.92, 1.0]:
+		_sow(garden, BED, "carrot")
+		var id := garden.plant_at(BED)
+		garden.plants[id].merge({"growth": carrot.days, "care": 9.0, "nights": 10, "luck": luck}, true)
+		picks.append(garden.use(Garden.Tool.BASKET, BED, "", 7))
+	_check(picks[0]["record"]["before"] == 0.0 and picks[0]["record"]["by"] == 7, "the first carrot starts the record, for whoever picked it")
+	_check(not picks[0]["record"]["is_new_tier"], "a small one earns no medal")
+	_check(picks[1]["record"]["is_new_tier"], "a big one does")
+	_equal(picks[1]["record"]["tier"], CropSize.Tier.GOLD, "gold can come before bronze")
+	_check(not picks[2].has("record") and picks[2]["say"].contains(" in"), "a smaller one is measured but is no record")
+	_check(picks[3].has("record") and not picks[3]["record"]["is_new_tier"], "a bigger gold is a record without a new medal")
+	_check(picks[4]["say"].contains("New record, up from"), "and says so: %s" % picks[4]["say"])
+	_equal(garden.market.sizes["carrot"], 14.0, "the biggest is kept")
+	_sow(garden, BED, "marigold")
+	garden.plants[garden.plant_at(BED)]["growth"] = Species.find("marigold").days
+	_check(not garden.use(Garden.Tool.SHEARS, BED).get("say", "").contains("\n"), "flowers have no size")
+
+	# What everyone sees on the plant is what is picked, on every computer and after a save.
+	_sow(garden, BED + Vector2(2, 0), "tomato")
+	var vine := garden.plant_at(BED + Vector2(2, 0))
+	garden.plants[vine].merge({"growth": Species.find("tomato").days, "care": 9.0, "nights": 10}, true)
+	var opened := Garden.from_dictionary(garden.to_dictionary())
+	_equal(opened.size_of(vine), garden.size_of(vine), "the size on the plant survives a save")
+	_equal(opened.market.sizes, garden.market.sizes, "and so do the records")
+	var luck: float = garden.plants[vine]["luck"]
+	garden.use(Garden.Tool.BASKET, BED + Vector2(2, 0))
+	_check(garden.plants[vine]["luck"] != luck, "every picking has its own luck")
+	var older := garden.to_dictionary()
+	older["market"].erase("sizes")
+	older["plants"][vine].erase("luck")
+	opened = Garden.from_dictionary(older)
+	_check(opened != null and opened.market.sizes.is_empty(), "older saves open with no records")
+	older["market"]["sizes"] = {"carrot": 900.0, "marigold": 2.0, "dodo": 3.0, "beet": NAN, "radish": 2.0}
+	_equal(Garden.from_dictionary(older).market.sizes, {"radish": 2.0}, "sizes that cannot be are left out")
 
 
 func _test_distress() -> void:

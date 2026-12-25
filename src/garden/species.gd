@@ -105,6 +105,13 @@ var note := ""
 var picture := "leaf"
 ## A key of WATER_NEEDS.
 var water_level := "medium"
+## From a small one to a giant, for fruits and vegetables. Flowers and herbs have none.
+var smallest := 0.0
+var biggest := 0.0
+## "in" across or along, or "lb".
+var size_unit := ""
+## The one thing that is measured, such as "blueberry" from a handful of them.
+var size_of := ""
 var taste := ""
 var past := ""
 var color := Color.WHITE
@@ -113,6 +120,11 @@ var color := Color.WHITE
 static func all() -> Array[Species]:
 	_load()
 	return _all.values()
+
+
+## The fruits and vegetables that are measured when picked.
+static func measured() -> Array[Species]:
+	return all().filter(func(species: Species) -> bool: return species.has_size())
 
 
 ## Null when there is no such plant.
@@ -183,9 +195,19 @@ func _init(species_id: String, entry: Dictionary) -> void:
 	wants_glass = entry.get("wants_glass", false)
 	note = entry["note"]
 	picture = entry["picture"]
+	if entry.has("size_range"):
+		smallest = entry["size_range"][0]
+		biggest = entry["size_range"][1]
+		size_unit = entry["size_unit"]
+	size_of = entry.get("size_of", item)
 	taste = entry["taste"]
 	past = entry["past"]
 	color = Color(entry["color"])
+
+
+## Whether it is a fruit or vegetable that is measured when picked. See crop_size.gd.
+func has_size() -> bool:
+	return biggest > 0.0
 
 
 func is_bulb() -> bool:
