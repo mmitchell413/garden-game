@@ -5,6 +5,8 @@ extends VBoxContainer
 var _belt: ToolBelt
 ## The resource node in view, or 0.
 var _node := 0
+## Out past the garden, where there is nothing to plant, water or feed.
+var _is_away := false
 var _slots: Array[PanelContainer] = []
 var _icons: Array[TextureRect] = []
 var _labels: Array[Label] = []
@@ -51,6 +53,13 @@ func use_belt(belt: ToolBelt) -> void:
 func look_at_node(node: int) -> void:
 	if node != _node:
 		_node = node
+		refresh()
+
+
+## The words above the tools are about the beds, so they stay behind when the gnome walks off.
+func set_away(is_away: bool) -> void:
+	if is_away != _is_away:
+		_is_away = is_away
 		refresh()
 
 
@@ -102,6 +111,8 @@ func refresh() -> void:
 			_show_material("stone")
 		_:
 			_detail.visible = false
+	if _is_away:
+		_detail.visible = false
 
 
 func _show_material(id: String) -> void:

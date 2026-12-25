@@ -99,7 +99,9 @@ other five one of **40 things to find**, from a hermit crab in a rock pool to an
 moss. The note at the top left says where to look, and **Journal → Wildlife → Finds** keeps
 what you learn. A find you miss costs nothing and comes round again.
 
-One night's sleep brings a new morning to every garden you have opened. Plants grow gently
+All your gardens share one clock and calendar. Travel takes no time, and one night's sleep
+brings the next morning to every garden. A day lasts 15 minutes with one garden and 3 minutes
+longer for each one you open, up to half an hour with all six. Plants grow gently
 where nobody is, and never wilt, freeze or spoil there. In a garden you looked after earlier
 that day they grow as well as if you had stayed. The round door of the Mole Road has the
 morning's news from each garden.
@@ -237,8 +239,8 @@ building, buying and selling for them in the pause menu.
 
 From the 5th through the 9th of each season, look for three flower flags by the
 cottage path, the Mole Road and the market green. Walk up to each carving to collect
-it. The calendar lists the stops you still need. Friends can split up, and your
-progress waits in each garden. Complete the walk to unlock a free decoration for
+it. The calendar lists the stops you still need. Friends can split up, and each
+garden has a walk of its own during the same five days. Complete the walk to unlock a free decoration for
 all your gardens. Each season has its own design, and repeat walks earn compost.
 
 Choose **Decor** with **7** while building. Point anywhere you can walk, turn the piece with

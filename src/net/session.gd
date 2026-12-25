@@ -100,8 +100,7 @@ var guests_may_build := true
 var guests_may_trade := true
 ## Time waits while a gnome who is alone stands talking at a stall.
 var is_talking := false
-## The other gardens the group has been to, each with "day", "plants" and "ready". They wait
-## exactly as they were left.
+## The other gardens the group has been to, each with "plants", "ready" and "find".
 var visits: Dictionary[String, Dictionary] = {}
 ## The trip being talked over: "to", "by" and "agreed" (player -> true). Empty when there is none.
 var trip := {}
@@ -125,7 +124,7 @@ var _fish_left := 0.0
 ## Host only: where each guest was last seen, and when they last used a tool.
 var _places: Dictionary[int, Vector3] = {}
 var _last_use: Dictionary[int, int] = {}
-## Host only: place id -> the "garden", "day", "hour" and "weather" left there.
+## Host only: place id -> the "garden" and "weather" there. The clock is the same everywhere.
 var _others: Dictionary[String, Dictionary] = {}
 var _trip_left := 0.0
 var _curtain_left := 0.0
@@ -151,7 +150,7 @@ func _process(delta: float) -> void:
 		return
 	if not is_host():
 		# Guests keep time between updates but wait for the host to start a new day.
-		clock.hour = minf(clock.hour + delta * DayClock.HOURS_PER_SECOND, DayClock.DAY_END_HOUR)
+		clock.hour = minf(clock.hour + DayClock.hours_in(delta, garden.market.gardens.size()), DayClock.DAY_END_HOUR)
 		return
 	_echo_left = maxf(0.0, _echo_left - delta)
 	if _curtain_left > 0.0:
@@ -166,7 +165,7 @@ func _process(delta: float) -> void:
 	if mode == Mode.SOLO and is_talking:
 		return
 	_tick_fishing(delta)
-	if clock.advance(delta):
+	if clock.advance(delta, garden.market.gardens.size()):
 		_start_new_day()
 	_let_it_rain()
 	_autosave_left -= delta
@@ -304,6 +303,8 @@ func keep_garden_at(path: String) -> bool:
 			GardenStore.set_aside(path)
 		return not was_unreadable
 	show_saved(saved)
+	if saved["caught_up"]:
+		told.emit.call_deferred("All your gardens now share one calendar, so it is %s everywhere. If it is colder than you remember, tender plants may need a cover." % GardenCalendar.label(clock.day))
 	return true
 
 
@@ -317,24 +318,26 @@ func show_saved(saved: Dictionary) -> void:
 			kept.layout.pieces[id]["by"] = HOST_ID
 		for id in kept.plants:
 			kept.plants[id]["by"] = HOST_ID
-		kept.current_day = left["day"]
-	_stand_in(saved["place"], saved)
+		kept.current_day = saved["day"]
+	clock.day = saved["day"]
+	clock.hour = saved["hour"]
+	_stand_in(saved["place"], saved["garden"], saved["weather"])
+	if _others.has(Place.HOME):
+		_select_outing(_others[Place.HOME]["garden"], _others[Place.HOME]["weather"])
 	_sum_up_others()
 	garden_replaced.emit()
 
 
 ## Makes this the garden everyone is in.
-func _stand_in(place: Place, left: Dictionary) -> void:
+func _stand_in(place: Place, its_garden: Garden, its_weather: Weather) -> void:
 	_clear_trail()
 	_host_feet = Vector2.INF
 	_host_stand = Vector3.INF
 	_echo_left = 0.0
-	garden = left["garden"]
-	weather = left["weather"]
-	clock.day = left["day"]
-	clock.hour = left["hour"]
+	garden = its_garden
+	weather = its_weather
 	if is_host() and place.id == Place.HOME:
-		_select_outing(left)
+		_select_outing(garden, weather)
 	if place != Place.here:
 		Place.here = place
 		place_changed.emit()
@@ -342,16 +345,15 @@ func _stand_in(place: Place, left: Dictionary) -> void:
 		_scatter_nodes()
 
 
-## A garden gets new resource nodes on each of its own days, and keeps them while everyone is away.
+## A garden gets new resource nodes on each day somebody comes, and keeps them while everyone is away.
 func _scatter_nodes() -> void:
 	if garden.wilds.day != clock.day:
 		garden.wilds.scatter(Place.here.map(), clock.day, weather.garden_seed, Market.GROUNDS.drift(Place.here, weather, clock.day), garden.layout.decorated())
 
 
-func _select_outing(hollow: Dictionary) -> void:
-	var its: Garden = hollow["garden"]
-	its.project.morning(hollow["day"])
-	its.outing.choose(hollow["weather"].on(hollow["day"]), hollow["weather"].garden_seed, garden.market, its.first_days.perch != "", hollow["hour"])
+func _select_outing(hollow: Garden, its_weather: Weather) -> void:
+	hollow.project.morning(clock.day)
+	hollow.outing.choose(its_weather.on(clock.day), its_weather.garden_seed, garden.market, hollow.first_days.perch != "", clock.hour)
 
 
 ## What there is to find here today.
@@ -367,25 +369,19 @@ func is_outing_done() -> bool:
 	return garden.outing.done if Place.here.id == Place.HOME else Market.LOCAL.is_found(garden.market, Place.here.id)
 
 
-## One sleep brings a new morning to every garden, each on its own date.
+## One sleep brings the new morning to every garden.
 func _wake_others() -> void:
 	for id in _others:
 		var left: Dictionary = _others[id]
-		# The first week in Cottage Hollow waits for you.
-		if id == Place.HOME and left["day"] < left["garden"].outing.START and left["garden"].first_days.enabled:
-			continue
-		AWAY.grow(left["garden"], left["weather"].on(left["day"]), left["weather"].on(left["day"] + 1), garden.market.left_on.get(id, -1) == garden.market.nights - 1)
-		left["day"] += 1
-		left["hour"] = DayClock.DAY_START_HOUR
+		AWAY.grow(left["garden"], left["weather"].on(clock.day - 1), left["weather"].on(clock.day), garden.market.left_on.get(id, -1) == garden.market.nights - 1)
 		if id == Place.HOME:
-			_select_outing(left)
+			_select_outing(left["garden"], left["weather"])
 
 
-func _find_in(id: String, left: Dictionary) -> String:
+func _find_in(id: String, its_garden: Garden) -> String:
 	if id != Place.HOME:
-		return Market.LOCAL.news(Place.find(id), left["day"], garden.market)
-	var hollow: Garden = left["garden"]
-	return hollow.outing.clue(left["hour"], garden.market, hollow.first_days.perch) if hollow.outing.day == left["day"] else ""
+		return Market.LOCAL.news(Place.find(id), clock.day, garden.market)
+	return its_garden.outing.clue(clock.hour, garden.market, its_garden.first_days.perch) if its_garden.outing.day == clock.day else ""
 
 
 func _sum_up_others() -> void:
@@ -394,7 +390,7 @@ func _sum_up_others() -> void:
 	for id in _others:
 		var left: Garden = _others[id]["garden"]
 		var ready := left.plants.keys().filter(func(plant: int) -> bool: return left.is_ready(plant))
-		visits[id] = {"day": _others[id]["day"], "plants": left.plants.size(), "ready": ready.size(), "find": _find_in(id, _others[id])}
+		visits[id] = {"plants": left.plants.size(), "ready": ready.size(), "find": _find_in(id, left)}
 		garden.growing_elsewhere.append_array(left.nearly_ready())
 
 
@@ -940,7 +936,7 @@ func _start_new_day() -> void:
 	var snow := weather.snow_depth(clock.day - 1, DayClock.DAY_END_HOUR)
 	var report := garden.pass_night(yesterday, today(), snow)
 	if Place.here.id == Place.HOME:
-		_select_outing({"garden": garden, "day": clock.day, "hour": clock.hour, "weather": weather})
+		_select_outing(garden, weather)
 	_wake_others()
 	_sum_up_others()
 	_scatter_nodes()
@@ -1159,22 +1155,22 @@ func _set_out() -> void:
 		_see_off.rpc_id(id, trip["to"])
 
 
-## Leaves this garden as it is and picks up the other where it was left.
+## Leaves this garden and goes to the other, at the same time of the same day.
 func _travel() -> void:
 	var to := Place.find(trip["to"])
 	var market := garden.market
 	market.left_on[Place.here.id] = market.nights
-	_others[Place.here.id] = {"garden": garden, "day": clock.day, "hour": clock.hour, "weather": weather}
+	_others[Place.here.id] = {"garden": garden, "weather": weather}
 	var left: Dictionary = _others.get(to.id, {})
 	if left.is_empty():
-		left = {"garden": Garden.new(), "day": to.first_day, "hour": DayClock.new().hour, "weather": Weather.new(Weather.new_seed(), to.climate)}
+		left = {"garden": Garden.new(), "weather": Weather.new(Weather.new_seed(), to.climate)}
 		if to.welcome != "":
-			left["garden"].welcome(Species.find(to.welcome))
+			left["garden"].welcome(Species.find(to.welcome), left["weather"].on(clock.day))
 	_others.erase(to.id)
 	# One purse, basket and seed box come along everywhere.
 	left["garden"].market = market
-	left["garden"].current_day = left["day"]
-	_stand_in(to, left)
+	left["garden"].current_day = clock.day
+	_stand_in(to, left["garden"], left["weather"])
 	_sum_up_others()
 	_places.clear()
 	for id in _guest_ids():
@@ -1197,6 +1193,12 @@ func _settle_in() -> void:
 
 func _send_clock() -> void:
 	_clock_sync_left = CLOCK_SYNC_INTERVAL
+	# Some finds are only there by day.
+	var before := visits.duplicate(true)
+	_sum_up_others()
+	if visits != before:
+		for id in _guest_ids():
+			_sync_visits.rpc_id(id, visits)
 	for id in _guest_ids():
 		_sync_clock.rpc_id(id, clock.day, clock.hour)
 
@@ -1500,7 +1502,9 @@ func _welcome(players: Dictionary, day: int, hour: float, raw_garden: Dictionary
 	if received == null or Place.find(place_id) == null:
 		_fail_join("The garden did not arrive in one piece. Please try again.")
 		return
-	_stand_in(Place.find(place_id), {"garden": received, "day": day, "hour": hour, "weather": Weather.new(weather_seed, Place.find(place_id).climate)})
+	clock.day = day
+	clock.hour = hour
+	_stand_in(Place.find(place_id), received, Weather.new(weather_seed, Place.find(place_id).climate))
 	visits.assign(other_gardens)
 	trip = trip_now
 	guests_may_build = may_guests_build
@@ -1541,6 +1545,12 @@ func _sync_clock(day: int, hour: float) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
+func _sync_visits(other_gardens: Dictionary) -> void:
+	if mode == Mode.GUEST:
+		visits.assign(other_gardens)
+
+
+@rpc("authority", "call_remote", "reliable")
 func _begin_day(day: int, hour: float, raw_garden: Dictionary, notes: Array, other_gardens: Dictionary) -> void:
 	_clear_trail()
 	cork = FloatState.IDLE
@@ -1578,7 +1588,9 @@ func _arrive(place_id: String, day: int, hour: float, raw_garden: Dictionary, we
 	var place := Place.find(place_id)
 	if mode != Mode.GUEST or received == null or place == null:
 		return
-	_stand_in(place, {"garden": received, "day": day, "hour": hour, "weather": Weather.new(weather_seed, place.climate)})
+	clock.day = day
+	clock.hour = hour
+	_stand_in(place, received, Weather.new(weather_seed, place.climate))
 	visits.assign(other_gardens)
 	_settle_in()
 

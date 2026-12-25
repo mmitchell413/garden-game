@@ -1,7 +1,7 @@
 class_name Place
 extends RefCounted
 ## One of the gardens a group of gnomes can look after, read from data/gardens.json. Every
-## garden keeps its own beds, date and weather, and grows gently by itself while nobody is there.
+## garden keeps its own beds and weather, shares the date and time with the others, and grows gently by itself while nobody is there.
 
 const DATA := preload("res://data/gardens.json")
 const HOME := "hollow"
@@ -17,8 +17,6 @@ var id := ""
 var title := ""
 ## Coins to open the way there.
 var cost := 0
-## The day a new garden begins, which is later where spring is.
-var first_day := 1
 var about := ""
 var suits := ""
 ## Plants that show what it is good for.
@@ -52,12 +50,11 @@ static func _load() -> void:
 		place.id = place_id
 		place.title = entry["name"]
 		place.cost = int(entry["cost"])
-		place.first_day = int(entry["first_day"])
 		place.about = entry["about"]
 		place.suits = entry["suits"]
 		place.show.assign(entry["show"])
 		place.welcome = entry.get("welcome", "")
-		place.climate = Climate.new(entry["climate"], place.first_day)
+		place.climate = Climate.new(entry["climate"])
 		place.land = entry["land"]
 		_all[place_id] = place
 

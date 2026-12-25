@@ -3,6 +3,7 @@ extends RefCounted
 ## Keeps the garden on the host's computer. Writes to a spare file first and keeps the last
 ## good copy, so a power cut never costs more than the most recent changes.
 
+const AWAY := preload("res://src/garden/away_growth.gd")
 const DEFAULT_PATH := "user://garden.save"
 const VERSION := 3
 ## From when there was only Cottage Hollow.
@@ -21,7 +22,7 @@ static func save(path: String, garden: Garden, clock: DayClock, weather: Weather
 		return FileAccess.get_open_error()
 	var waiting := {}
 	for id: String in others:
-		waiting[id] = _pack(others[id]["garden"], others[id]["day"], others[id]["hour"], others[id]["weather"])
+		waiting[id] = _pack(others[id]["garden"], clock.day, clock.hour, others[id]["weather"])
 		# Everyone shares one purse, which the garden they are in looks after.
 		waiting[id]["garden"].erase("market")
 	file.store_var(_pack(garden, clock.day, clock.hour, weather).merged({"version": VERSION, "place": place.id, "others": waiting}))
@@ -34,7 +35,8 @@ static func save(path: String, garden: Garden, clock: DayClock, weather: Weather
 	return DirAccess.rename_absolute(spare, path)
 
 
-## Returns "garden", "day", "hour", "weather", "place" and "others", or an empty dictionary if nothing readable is there.
+## Returns "garden", "day", "hour", "weather", "place", "others" and whether any garden
+## "caught_up" with the date of another, or an empty dictionary if nothing readable is there.
 static func open(path := DEFAULT_PATH) -> Dictionary:
 	for candidate: String in [path, _backup(path)]:
 		var found := _read(candidate)
@@ -84,7 +86,26 @@ static func _read(path: String) -> Dictionary:
 			return {}
 		waiting["garden"].market = found["garden"].market
 		found["others"][other.id] = waiting
+	_share_date(found)
 	return found
+
+
+## Gardens used to keep dates of their own. Those that are behind catch up with the furthest,
+## as if everyone had been away for the nights between, so nothing is lost.
+static func _share_date(found: Dictionary) -> void:
+	var market: Market = found["garden"].market
+	var latest: int = found["others"].values().reduce(func(most: int, left: Dictionary) -> int: return maxi(most, left["day"]), found["day"])
+	for left: Dictionary in found["others"].values() + [found]:
+		for day in range(left["day"], latest):
+			AWAY.grow(left["garden"], left["weather"].on(day), left["weather"].on(day + 1))
+		found["caught_up"] = found.get("caught_up", false) or left["day"] < latest
+	found["day"] = latest
+	for id: String in found["others"]:
+		found["others"][id].erase("day")
+		found["others"][id].erase("hour")
+		# From before the market kept count of visits.
+		if not market.left_on.has(id):
+			market.left_on[id] = -1
 
 
 static func _pack(garden: Garden, day: int, hour: float, weather: Weather) -> Dictionary:

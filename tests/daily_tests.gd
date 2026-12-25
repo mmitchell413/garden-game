@@ -757,6 +757,16 @@ func _test_visits(weather: Weather) -> void:
 			AWAY.grow(garden, weather.on(day), weather.on(day + 1), care != "left")
 		grown[care] = garden.plants[id]["growth"]
 		_check(garden.plants[id]["bruised"] + garden.plants[id]["bent"] + garden.plants[id]["frosted"] == 0, "marks grow out while everyone is away")
+	var soaked := {}
+	for was_visited: bool in [false, true]:
+		var garden := _planted(10.0)
+		for square in garden.soil:
+			garden.soil[square]["moisture"] = 0.1
+		var rainy := DayWeather.usual(40)
+		rainy.kind = DayWeather.Kind.RAIN
+		AWAY.grow(garden, rainy, DayWeather.usual(41), was_visited)
+		soaked[was_visited] = garden.soil[garden.soil.keys()[0]]["moisture"]
+	_check(soaked[true] > 0.5 and is_equal_approx(soaked[false], 0.1), "rain still to come reaches a garden visited that day: %s" % soaked)
 	_equal(grown["visited"], grown["left"], "a visit without care does no harm")
 	_check(grown["watered"] > grown["left"], "care on a visit makes plants grow better")
 
@@ -810,18 +820,16 @@ func _test_mornings() -> void:
 	Session.garden.current_day = 3
 	_go("seaside")
 	Session.skip_hours(20.0)
-	_equal(Session.visits["hollow"]["day"], 3, "the first week at home waits")
 	_go(Place.HOME)
+	_equal(Session.clock.day, 4, "the first week moves on with everyone")
 	Session.clock.day = 12
 	Session.garden.current_day = 12
 	_go("seaside")
-	var seaside_day := Session.clock.day
 	_go("mossy")
 	var nights := Session.garden.market.nights
 	Session.skip_hours(20.0)
 	_equal(Session.garden.market.nights, nights + 1, "one night")
-	_equal(Session.visits["hollow"]["day"], 13, "one sleep moves Cottage Hollow on")
-	_equal(Session.visits["seaside"]["day"], seaside_day + 1, "and the seaside")
+	_equal(Session.clock.day, 13, "and one date for every garden")
 	for id: String in ["hollow", "seaside"]:
 		_check(TravelCard.find_text(Place.find(id)) != "", "the Mole Road has news of " + id)
 	_check(Session.outing_clue() != "" and not Session.is_outing_done(), "and there is something here")
@@ -830,8 +838,10 @@ func _test_mornings() -> void:
 	var id := FINDS.on("mossy", Session.clock.day, market.nights)
 	Session.discover(FINDS.token(id, market.nights), FINDS.spot(Place.here, id, market.nights))
 	_check(Session.is_outing_done() and market.finds.get(id) == 1, "found")
+	Session.skip_hours(2.0)
+	var hour := Session.clock.hour
 	_go("seaside")
-	_equal(Session.clock.hour, DayClock.DAY_START_HOUR, "every garden starts its morning")
+	_check(absf(Session.clock.hour - hour) < 0.1, "the clock goes on, at %.2f" % Session.clock.hour)
 	_check(Session.visits["mossy"]["find"].begins_with("Found today"), "the wood remembers")
 	_check(not Session.is_outing_done(), "the seaside still has its own")
 	Session.leave()

@@ -28,8 +28,6 @@ var drying := 1.0
 var clearness := 0.9
 ## How much cloud and rain usually take off a day's warmth, beyond what clearness allows for.
 var cooling := 0.0
-## The first day of a new garden, whose weather is kept gentle.
-var first_day := 1
 ## The days of the year between which each year's hailstorms, heatwaves and snowy spells begin.
 var hail: Array = []
 var heatwaves: Array = []
@@ -49,8 +47,7 @@ static func here() -> Climate:
 	return Place.here.climate
 
 
-func _init(entry: Dictionary, begins_on: int) -> void:
-	first_day = begins_on
+func _init(entry: Dictionary) -> void:
 	_day_average = entry["high"][0]
 	_day_swing = entry["high"][1]
 	_night_average = entry["night"][0]
