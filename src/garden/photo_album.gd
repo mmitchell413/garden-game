@@ -1,7 +1,7 @@
 extends RefCounted
 ## Personal photographs stay on this device, separate from shared garden saves.
 const LIMIT := 24
-const ANIMALS := ["Clover", "Robin", "Bee", "Butterfly", "Ladybug", "Frog", "Snail"]
+const ANIMALS := ["Clover", "Robin", "Bee", "Butterfly", "Ladybug", "Frog", "Snail", "Zen"]
 const SIZE := Vector2i(960, 640)
 
 var pictures: Array[Dictionary] = []

@@ -8,6 +8,9 @@ const SPAWN_SPREAD := 1.3
 ## The menu shows a slow stroll around the garden at this hour.
 const BACKDROP_HOUR := 9.2
 const MARKET_EARSHOT := 3.0
+## How often a second friends hear about a cat on the move, and the longest wait otherwise.
+const CAT_REPORTS := 12.0
+const CAT_REMINDER := 1.0
 
 var _favorite: Texture2D
 var _map: MapData
@@ -32,6 +35,9 @@ var _invited := false
 var _celebrating := 0.0
 var _perch_time := 0.0
 var _robin := Robin.new()
+var _zen := Zen.new()
+var _cat_wait := 0.0
+var _cat_told := {}
 var _soundscape := Soundscape.new()
 var _backdrop_camera := Camera3D.new()
 var _gnomes: Dictionary[int, Gnome] = {}
@@ -40,7 +46,7 @@ var _backdrop_time := 0.0
 
 
 func _ready() -> void:
-	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _clover, _backdrop_camera]:
+	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _clover, _zen, _backdrop_camera]:
 		add_child(piece)
 	_clover.rest()
 	add_child(_soundscape)
@@ -55,6 +61,8 @@ func _ready() -> void:
 	Session.roster_changed.connect(_match_roster)
 	Session.pose_received.connect(_on_pose_received)
 	Session.wave_received.connect(_on_wave_received)
+	Session.cat_moved.connect(_zen.follow_state)
+	Session.cat_petted.connect(_on_cat_petted)
 	Session.day_started.connect(func(_day: int, _notes: Array[String]) -> void: _weather.snap())
 	Session.tool_used.connect(_on_tool_used)
 	Session.garden_changed.connect(_hear_building)
@@ -125,6 +133,7 @@ func _match_place() -> void:
 
 ## Everyone comes out of the round door together.
 func _step_out() -> void:
+	_zen.rest()
 	_match_place()
 	_shown_hour = Session.clock.hour
 	_weather.snap()
@@ -164,6 +173,7 @@ func enter() -> void:
 
 func leave() -> void:
 	_clover.rest()
+	_zen.rest()
 	_gardener = Session.HOST_ID
 	for id: int in _gnomes.keys():
 		_remove_gnome(id)
@@ -183,7 +193,7 @@ func frame_photo(image: Texture2D) -> void:
 func portrait_subject(camera: Camera3D, crop: Rect2) -> String:
 	var visitors := _scenery._visitors
 	var candidates := {
-		_clover: ["Clover", 0.31, 0.64], _robin: ["Robin", 0.32, 0.57],
+		_clover: ["Clover", 0.31, 0.64], _robin: ["Robin", 0.32, 0.57], _zen: ["Zen", 0.6, 1.2],
 		visitors._snail: ["Snail", 0.08, 0.17], visitors._frog: ["Frog", 0.09, 0.2],
 		visitors._ladybug: ["Ladybug", 0.045, 0.1],
 	}
@@ -278,7 +288,27 @@ func _guide_perch(gnome: Gnome) -> Vector3:
 
 
 
+## The host's cat makes up his own mind, and everybody else's follows.
+func _mind_cat(delta: float) -> void:
+	if _gnomes.is_empty():
+		return
+	if not Session.is_host():
+		_zen.shadow(_gnomes, delta)
+		return
+	_zen.live(_gnomes, _map, delta)
+	_cat_wait -= delta
+	if not _zen.visible or _cat_wait > 0.0:
+		return
+	var state := _zen.state()
+	# Say it again now and then, for whoever has just joined.
+	if state != _cat_told or _cat_wait < 1.0 / CAT_REPORTS - CAT_REMINDER:
+		_cat_wait = 1.0 / CAT_REPORTS
+		_cat_told = state
+		Session.share_cat(state)
+
+
 func _physics_process(delta: float) -> void:
+	_mind_cat(delta)
 	if not Session.is_active() or (Session.garden.market.clover_days == 0 and _perch_time <= 0.0):
 		_clover.rest()
 		return
@@ -382,8 +412,25 @@ func _on_pose_received(id: int, pose: Dictionary) -> void:
 		_gnomes[id].follow_pose(pose)
 
 
+func _on_cat_petted(by: int) -> void:
+	_zen.stroke(by)
+	if _gnomes.has(by):
+		_gnomes[by].stroke()
+
+
+## Close enough to stroke, and in front of the player at this computer.
+func can_pet() -> bool:
+	var gnome := own_gnome()
+	if not gnome or not _zen.visible or _zen.is_petted() or absf(_zen.position.y - gnome.position.y) > 1.2:
+		return false
+	var toward := _zen.position - gnome.position
+	toward.y = 0.0
+	return toward.length() < Zen.REACH and (-gnome.global_basis.z).dot(toward.normalized()) > 0.8
+
+
 func _on_wave_received(id: int) -> void:
 	if _gnomes.has(id):
+		_zen.call_over(id)
 		_gnomes[id].wave()
 		if Session.clock.day == 2 and not Session.trail_leader:
 			_invited = false

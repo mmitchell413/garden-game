@@ -24,6 +24,7 @@
 #   look RIGHT UP       turn the view by degrees with the mouse
 #   face X Y Z          look directly at a world position
 #   ground X Z          look at the ground at this place
+#   zen [POSE]          look at Zen the cat, first in this pose: stand, sit, lie, sleep, stretch or groom
 #   walk_to X Z         walk in a straight line; says so if something is in the way
 #   stand X Z           be at this place at once, without walking there
 #   room X Z            be in the cottage, this far from the middle of its floor

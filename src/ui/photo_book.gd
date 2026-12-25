@@ -69,6 +69,10 @@ func _ready() -> void:
 	spread.add_child(right)
 	for group in ["Four seasons", "Wildlife portraits"]:
 		right.add_child(CozyTheme.heading(group, 26))
+		var list := GridContainer.new()
+		list.columns = 1 if group == "Four seasons" else 2
+		list.add_theme_constant_override("v_separation", 1)
+		right.add_child(list)
 		var names: Array = GardenCalendar.SEASON_NAMES if group == "Four seasons" else album.ANIMALS
 		for item: String in names:
 			var stamp := Button.new()
@@ -88,7 +92,8 @@ func _ready() -> void:
 			stamp.draw.connect(_stamp_art.bind(stamp))
 			stamp.set_meta("subject", item)
 			_stamps.append(stamp)
-			right.add_child(stamp)
+			stamp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			list.add_child(stamp)
 	var guide := CozyTheme.note("Choose a flower to see its photo.")
 	guide.add_theme_font_size_override("font_size", 17)
 	right.add_child(guide)
@@ -104,7 +109,7 @@ func _ready() -> void:
 func _stamp_art(stamp: Button) -> void:
 	var at := Vector2(14, stamp.size.y / 2)
 	if stamp.has_focus() or stamp.is_hovered() and not stamp.disabled:
-		stamp.draw_line(Vector2(32, stamp.size.y - 1), Vector2(200, stamp.size.y - 1), CozyTheme.LEAF, 2)
+		stamp.draw_line(Vector2(32, stamp.size.y - 1), Vector2(minf(200.0, stamp.size.x - 8.0), stamp.size.y - 1), CozyTheme.LEAF, 2)
 	if stamp.disabled:
 		stamp.draw_arc(at, 7, 0, TAU, 20, Color("ae9066"), 1.5, true)
 		return

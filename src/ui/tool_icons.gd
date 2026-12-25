@@ -192,6 +192,15 @@ static func visitor(habitat: String, size := 44) -> Texture2D:
 			<path d="M12 20Q16 14 20 20L16 23Z" fill="#ef992a"/>
 			<path d="M4 5L11 11M4 11L11 5M3 8H12" stroke="#fff5d8" stroke-width="2.3"/>
 			<circle cx="7.5" cy="8" r="1.8" fill="#ffbb36"/>""", size)
+	if habitat == "zen":
+		return _draw("""
+			<path fill="#2b2632" d="M4 3Q10 5 13 9H19Q22 5 28 3Q30 11 29 17Q28 27 16 27Q4 27 3 17Q2 11 4 3"/>
+			<path fill="#5d4653" d="M6.5 6.5Q10 8 11 10L7 13ZM25.5 6.5Q22 8 21 10L25 13Z"/>
+			<path fill="#f3ebdc" d="M9 26Q16 29 23 26Q21 31 16 31Q11 31 9 26"/>
+			<g fill="#7fcf52"><ellipse cx="10" cy="17" rx="3.6" ry="4"/><ellipse cx="22" cy="17" rx="3.6" ry="4"/></g>
+			<g fill="#1a161f"><ellipse cx="10.4" cy="17" rx="1.5" ry="3"/><ellipse cx="21.6" cy="17" rx="1.5" ry="3"/></g>
+			<g fill="#fff6dc"><circle cx="9.3" cy="15.4" r="1.1"/><circle cx="20.7" cy="15.4" r="1.1"/></g>
+			<path fill="#6b5260" d="M14.4 20.5H17.6L16 22.4Z"/>""", size)
 	if habitat == "birdhouse":
 		return CozyTheme.art(CozyTheme.Art.ROBIN, size)
 	if habitat == "pond":

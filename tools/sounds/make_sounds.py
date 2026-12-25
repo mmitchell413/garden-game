@@ -382,6 +382,32 @@ def frog(rng):
     return far(out, rng, 0.3)
 
 
+def meow(rng):
+    """A small, round question: up from a murmur, open in the middle and closed again."""
+    length = rng.uniform(0.42, 0.62)
+    t = seconds(length)
+    x = t / length
+    pitch = rng.uniform(430, 500) * np.interp(x, [0, 0.35, 0.7, 1], [0.86, 1.18, 1.1, 0.88])
+    phase = 2 * np.pi * np.cumsum(pitch * (1 + 0.008 * np.sin(2 * np.pi * 6 * t))) / RATE
+    mouth = np.interp(x, [0, 0.3, 0.65, 1], [500, 1250, 1100, 480])
+    out = np.zeros(len(t))
+    for k in range(1, 9):
+        out += (np.exp(-((k * pitch - mouth) / 420) ** 2) + 0.12 / k) * np.sin(k * phase)
+    out += 0.02 * band(noise(rng, length)[: len(t)], 900, 3500)
+    return far(out * np.sin(np.pi * x) ** 0.7, rng, 0.12, 0.25)
+
+
+def purr(rng):
+    """Breath in, breath out, with the soft flutter of a cat close by."""
+    length = 3.0
+    t = seconds(length)
+    beat = 25 * (1 + 0.04 * slow_wave(rng, length, 3))
+    flutter = np.maximum(np.sin(2 * np.pi * np.cumsum(beat) / RATE), 0) ** 2
+    breath = 0.35 + 0.65 * np.abs(np.sin(2 * np.pi * t / 2.0 + 0.3)) ** 0.7
+    body = band(noise(rng, length), 60, 420) + 0.35 * band(noise(rng, length), 420, 1100)
+    return body * flutter * breath * np.sin(np.pi * t / length) ** 0.5
+
+
 def voice(rng):
     """A wordless gnome murmur of a few soft syllables."""
     vowels = [(420, 1000, 2300), (330, 850, 2250), (560, 1150, 2400), (380, 1750, 2500)]
@@ -720,6 +746,7 @@ SHORT = {
     "bee": (bee, 0.2), "frog": (frog, 0.25), "voice": (voice, 0.4), "thunder": (thunder, 0.6),
     "chop": (chop, 0.45), "crack": (crack, 0.4), "brush": (brush, 0.22), "clink": (clink, 0.25),
     "drip": (drip, 0.3), "rattle": (rattle, 0.22), "tock": (tock, 0.4),
+    "meow": (meow, 0.22), "purr": (purr, 0.35),
 }
 CUES = {
     "cue_sprout": ([72, 76], kalimba, 0.16, 0.4),

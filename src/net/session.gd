@@ -12,6 +12,9 @@ signal ended(reason: String)
 signal roster_changed
 signal pose_received(id: int, pose: Dictionary)
 signal wave_received(id: int)
+## Where the cat is and what he does, from the host.
+signal cat_moved(state: Dictionary)
+signal cat_petted(by: int)
 ## A new morning, after the night's growth.
 signal day_started(day: int, notes: Array[String])
 ## The whole garden was replaced, or only the parts in the patch changed.
@@ -45,7 +48,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 38
+const PROTOCOL := 39
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -68,6 +71,7 @@ const CLOCK_SYNC_INTERVAL := 1.0
 ## Clock differences larger than this (in game hours) snap instead of easing.
 const CLOCK_SNAP_HOURS := 0.25
 const POSE_CHANNEL := 1
+const CAT_CHANNEL := 2
 const WORLD_LIMIT := 80.0
 const AUTOSAVE_SECONDS := 60.0
 ## The host allows guests this much further than their own reach, because their last known
@@ -92,6 +96,8 @@ var garden := Garden.new()
 var weather := Weather.new()
 ## Players who have gone to bed. The night starts once everyone has.
 var sleepers: Dictionary[int, bool] = {}
+## Zen the cat, as Zen.state() describes him. Empty before he has shown up.
+var cat := {}
 ## Player -> the piece and which of its seats they sit on.
 var seated: Dictionary[int, Vector2i] = {}
 ## Whether friends may place, move and take back what is built. The host decides.
@@ -280,6 +286,38 @@ func send_wave() -> void:
 		_spread_wave(own_id())
 	elif mode == Mode.GUEST:
 		_request_wave.rpc_id(HOST_ID)
+
+
+## Host only: passes on where the cat is. A cat who stays put is mentioned less often.
+func share_cat(state: Dictionary) -> void:
+	cat = state
+	if mode == Mode.HOST:
+		for id in _guest_ids():
+			_receive_cat.rpc_id(id, state)
+
+
+func pet_cat() -> void:
+	if is_host():
+		_pet_cat(own_id())
+	elif mode == Mode.GUEST:
+		_request_pet.rpc_id(HOST_ID)
+
+
+func _pet_cat(by: int) -> void:
+	if cat.is_empty() or sleepers.has(by) or _curtain_left > 0.0:
+		return
+	cat_petted.emit(by)
+	for id in _guest_ids():
+		_receive_pet.rpc_id(id, by)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_pet() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode != Mode.HOST or not _places.has(id) or _is_hurrying(id) or cat.is_empty():
+		return
+	if _places[id].distance_to(cat.position) < Zen.REACH + REACH_ALLOWANCE:
+		_pet_cat(id)
 
 
 ## Preview control for looking at the light. Only the host can move time.
@@ -921,6 +959,7 @@ func _reset() -> void:
 	garden = Garden.new()
 	weather = Weather.new()
 	sleepers.clear()
+	cat = {}
 	seated.clear()
 	_places.clear()
 	_last_use.clear()
@@ -1212,6 +1251,7 @@ func _settle_in() -> void:
 	cork = FloatState.IDLE
 	trip = {}
 	sleepers.clear()
+	cat = {}
 	seated.clear()
 	trip_changed.emit()
 	garden_replaced.emit()
@@ -1671,6 +1711,19 @@ func _sync_seats(taken: Dictionary) -> void:
 func _receive_pose(id: int, pose: Dictionary) -> void:
 	if mode == Mode.GUEST and roster.has(id):
 		pose_received.emit(id, pose)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", CAT_CHANNEL)
+func _receive_cat(state: Dictionary) -> void:
+	if mode == Mode.GUEST:
+		cat = state
+		cat_moved.emit(state)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_pet(by: int) -> void:
+	if mode == Mode.GUEST and roster.has(by):
+		cat_petted.emit(by)
 
 
 @rpc("authority", "call_remote", "reliable")

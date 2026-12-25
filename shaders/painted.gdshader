@@ -62,7 +62,9 @@ void fragment() {
 	garden_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	metal = 0.0;
 	vec3 base = COLOR.rgb * garden_pigment(tint);
-	if ((finish == WILDLIFE || finish == SKIN) && UV.x > 0.5) {
+	if (finish == WILDLIFE && UV.x > 59.5) {
+		base = tuxedo(COLOR.rgb, UV, UV2);
+	} else if ((finish == WILDLIFE || finish == SKIN) && UV.x > 0.5) {
 		base = markings(base, local, UV);
 	}
 	if (finish == PICKET || finish == BARK || finish == TOOL || (finish == JOINERY && (UV.x < 52.5 || UV.x > 57.5))) {
@@ -175,6 +177,19 @@ void fragment() {
 		float pigment = smoothstep(0.15, 0.46, max(base.r, max(base.g, base.b)));
 		base *= mix(vec3(0.78, 0.73, 0.83), vec3(1.02, 1.01, 0.97), smoothstep(-0.77, 0.64, sky));
 		base += warm * pigment * (0.025 * edge + 0.019 * smoothstep(0.45, 0.92, sky));
+		if (abs(UV.x - 60.0) < 0.5 || abs(UV.x - 62.0) < 0.5) {
+			float lid = step(61.0, UV.x);
+			// Once a lid is down its rim lies under the eye, and draws a smile there.
+			float rim = lid * smoothstep(0.80, 0.88, UV.y) * smoothstep(0.15, -0.25, sky);
+			// A lid is shaded as part of the brow above it, not as a ball of its own.
+			NORMAL = normalize(NORMAL + lid * (0.9 * VIEW_MATRIX[1].xyz + 0.5 * VIEW));
+			sky = dot(NORMAL, VIEW_MATRIX[1].xyz);
+			// A soft sheen lets the shape of a black coat show.
+			base += vec3(0.088, 0.086, 0.112) * (1.1 * edge * (1.0 - lid) + 0.6 * smoothstep(-0.1, 0.95, sky));
+			base = mix(base, vec3(0.66, 0.58, 0.63), rim);
+			// Shade never swallows him whole.
+			EMISSION = vec3(0.0050, 0.0036, 0.0068) * (1.0 - step(0.0, UV.y) * (1.0 - lid));
+		}
 		lightness = 0.03;
 	} else if (finish == HAIR) {
 		// Let adjacent locks share a rounded mass. Pull the strokes down
@@ -444,10 +459,13 @@ void fragment() {
 	SPECULAR = 0.0;
 }
 
+// Direct light on Zen, who would turn grey in a bright room.
+const float BLACK_COAT = 0.78;
+
 void light() {
 	float sunlight = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * model_light(NORMAL, LIGHT, VIEW, VIEW_MATRIX[1].xyz,
-		sunlight, LIGHT_IS_DIRECTIONAL, 0.36);
+		sunlight, LIGHT_IS_DIRECTIONAL, 0.36) * (finish == WILDLIFE && UV.x > 59.5 && (UV.y < 0.0 || UV.x > 61.5) ? BLACK_COAT : 1.0);
 	if (finish == BOTANICAL || (finish == JOINERY && metal < 0.01) || finish == PICKET || finish == MASONRY || finish == SLATE) {
 		float face = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 		float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);

@@ -13,6 +13,7 @@ var _at_bed := false
 var _at_exit := false
 var _was_inside := false
 
+const PET := "{interact}   Pet Zen"
 const WRIST := Vector3(0.046, -0.033, -0.024)
 const REPEAT_SECONDS := 0.28
 const HOLD_SECONDS := 0.9
@@ -46,6 +47,8 @@ var _note_open := false
 var is_at_tunnel := false
 ## A free seat close by, as Session keeps them, or no seat.
 var seat_target := Vector2i.ZERO
+## Whether Zen is within arm's reach.
+var is_by_cat := false
 ## The neighbor close enough to talk to, or "".
 var neighbor := ""
 ## The plant in view whose flowers a brush would help now, or 0.
@@ -174,6 +177,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			pass
 		elif seat_target != Session.NO_SEAT:
 			Session.sit(seat_target.x, seat_target.y)
+		elif is_by_cat:
+			Session.pet_cat()
 		return
 	if Session.is_in_bed(_gnome.peer_id):
 		return
@@ -295,10 +300,14 @@ func _room_input(event: InputEvent) -> void:
 		elif visiting != "":
 			if _near_desk():
 				_note_open = not _note_open
+			elif is_by_cat:
+				Session.pet_cat()
 		elif _at_bed:
 			Session.set_in_bed(true)
 		elif seat_target != Session.NO_SEAT:
 			Session.sit(seat_target.x, seat_target.y)
+		elif is_by_cat:
+			Session.pet_cat()
 		return
 
 
@@ -334,10 +343,12 @@ func room_prompt() -> String:
 		if _note_open:
 			return HOUSE_NOTES[visiting] + "\n{interact}   Put the note back"
 		var owner := Neighbor.find(visiting)
-		return "{interact}   Read %s’s note" % owner.title if _near_desk() else ""
+		if _near_desk():
+			return "{interact}   Read %s’s note" % owner.title
+		return PET if is_by_cat else ""
 	if _at_bed:
 		return "{interact}   Sleep until morning"
-	var sit := "{interact}   Sit down\n" if seat_target != Session.NO_SEAT else ""
+	var sit := "{interact}   Sit down\n" if seat_target != Session.NO_SEAT else PET + "\n" if is_by_cat else ""
 	return (sit + ("{build}   Decorate the cottage" if Session.may_build(_gnome.peer_id) else "")).strip_edges()
 
 
@@ -365,7 +376,15 @@ func _find_seat() -> Vector2i:
 	return best
 
 
+func _is_by_cat() -> bool:
+	var world := _gnome.get_parent() as World
+	if not world or is_reading or is_building or _gnome.is_sitting or Session.is_in_bed(_gnome.peer_id):
+		return false
+	return Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and world.can_pet()
+
+
 func _look() -> void:
+	is_by_cat = _is_by_cat()
 	seat_target = Session.NO_SEAT
 	visiting = MapData.resident_at(_gnome.position.y) if indoors() else ""
 	doorstep = ""

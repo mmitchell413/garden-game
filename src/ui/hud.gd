@@ -631,6 +631,9 @@ func _prompt_top() -> float:
 		return maxf(_build_bar.panel_top() - size.y / 2.0 - _prompt.get_combined_minimum_size().y - 10.0, 20.0)
 	if _builder.is_open:
 		return -120.0
+	if _belt.is_by_cat:
+		# He may be lying at the gnome's feet.
+		return 176.0
 	if _hive or _story_spot != "" or _belt.indoors():
 		return 132.0
 	return 104.0 if _belt.node_target else 26.0
@@ -1200,6 +1203,8 @@ func _prompt_text() -> String:
 		return ("Pollen on the brush. Now brush %s\n%s" % [_parent_title(_belt.cross_partner), _offer_prompt().replace("\n\n", "\n")]).strip_edges()
 	if _belt.seat_target != Session.NO_SEAT:
 		return ("%s\n{interact}   Sit down" % _offer_prompt()).strip_edges()
+	if _belt.is_by_cat:
+		return ("%s\n%s" % [_offer_prompt(), ToolBelt.PET]).strip_edges()
 	if _offer_prompt() == "" and Session.garden.plants.has(_belt.pollen_from):
 		return "%s pollen on the brush" % Species.capitalized(Cross.parent_title(Cross.parent_of(Session.garden.plants[_belt.pollen_from])))
 	return _offer_prompt()

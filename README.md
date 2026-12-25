@@ -33,9 +33,9 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | M | Places: your gardens and the neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
 | C | Today: what the garden needs, the calendar and forecast, and letters |
-| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, or brush the flowers of a crop |
+| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, brush the flowers of a crop, or pet Zen |
 | Y and N | Agree to a trip a friend suggests, or not yet |
-| G | Wave |
+| G | Wave, which also calls Zen over |
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Friends, settings, all keys and the way out. Esc also closes any page |
 
@@ -48,7 +48,7 @@ your choice on this device. You can also change it in Settings under View.
 Press **P** or D-pad left to compose a photograph. Use the tool button to take
 the picture and LT or **Q** to zoom. Open the album with
 **J** or the controller's View button, or find it later in the journal under Photos. The viewfinder shows a name when an animal is close enough
-and near the center. Keep a picture of each season and each of seven animals to
+and near the center. Keep a picture of each season and each of eight animals to
 fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame at
 cottage** to put a favorite on an easel by the door. Your 24 photos stay on this
 device across gardens and co-op games. A full album waits for you to make room.
@@ -137,6 +137,10 @@ Plant, water, prune or harvest to meet **Clover**, a bluebird who follows the la
 gardener to tend a bed. Each day you garden together counts once for the whole
 group. She finds seeds every third gardening day and brings an extra seed once
 you become best friends. Check Wildlife in the journal to see your progress.
+
+**Zen**, a black tuxedo cat with green eyes, lives in every garden from the first day. He follows
+the gnome who last called or petted him, naps when you stay in one place, and slips indoors
+behind you. Wave to call him over, and press **E** beside him to pet him.
 
 Look for the red flag beside the cottage after your first night. Face the mailbox and
 press **E** to read a letter. Each morning brings another one. The last seven stay
