@@ -115,6 +115,8 @@ static func _clues() -> Array[String]:
 		clues.append(Session.outing_clue())
 		if garden.project.current != "":
 			clues.append(garden.project.clue(day))
+		if day >= garden.outing.START or not garden.first_days.enabled:
+			clues.append(Market.GROUNDS.news(Place.here, garden.market, day, Session.weather))
 	else:
 		clues.append(Session.outing_clue())
 		clues.append(Market.GROUNDS.news(Place.here, garden.market, day, Session.weather))

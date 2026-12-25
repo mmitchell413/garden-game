@@ -153,6 +153,9 @@ void fragment() {
 			color += vec3(0.131, 0.127, 0.055) * (rim * 0.42 + fine * max(0.87 * stem, 0.62 * branch * (1.0 - across * across)));
 		}
 	}
+	// The turf that a small find stands on runs into the meadow around it (see FindMesh.overgrow).
+	float turf = COLOR.a < 0.05 && UV2.x > 3.5 ? step(-50.0, world_position.y) * clamp(0.3 + 0.7 * (UV2.x - 4.0), 0.0, 1.0) : 0.0;
+	color = mix(color, meadow_color(world_position.xz, 0.0), turf);
 	// Hail leaves small brown nicks, and frost a pale blue edge.
 	color = mix(color, vec3(0.52, 0.42, 0.28), bruised * smoothstep(0.70, 0.78, speckle) * 0.8 * COLOR.a);
 	// The plants pictured in the journal stand far below the garden, out of the weather.
@@ -190,7 +193,7 @@ void fragment() {
 		}
 		color += vec3(0.48, 0.52, 0.54) * splash(place, TIME, length(VERTEX)) * max(world_normal.y, 0.0);
 	}
-	ALBEDO = mix(color * (1.0 + wetness * 0.08), SNOW, snow_on(world_normal.y, speckle) * outdoors * 0.8 * (1.0 - sheltered));
+	ALBEDO = mix(color * (1.0 + wetness * 0.08), SNOW, snow_on(world_normal.y, speckle) * outdoors * mix(0.8 * (1.0 - sheltered), 1.0, turf));
 	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

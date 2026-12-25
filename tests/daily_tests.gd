@@ -35,6 +35,7 @@ func _ready() -> void:
 	_test_mossy()
 	_test_alpine()
 	_test_lagoon()
+	_test_hollow()
 	_test_records()
 	_test_away_growth()
 	_test_crowded_while_away()
@@ -450,6 +451,126 @@ func _test_alpine() -> void:
 			seen[alpine.visitor("melt/%d" % station, night + 1, market)] = true
 	seen.erase("")
 	_equal(seen.size(), alpine.ON_SCREE.size() + alpine.AT_LAKE.size() + alpine.ON_ICE.size() + alpine.ON_LEDGE.size() + alpine.WALKERS.size() * 2 + alpine.FLOWERS.size() - 1, "a year on Alpine Ledge shows everyone")
+
+
+func _test_hollow() -> void:
+	var grounds := Market.GROUNDS
+	var hollow: Script = grounds.WORK["hollow"]
+	var place := Place.find("hollow")
+	var market := Market.new()
+	market.nights = 3
+	market.coins = 9000
+	var act := func(what: String, day: int) -> Dictionary:
+		return grounds.act("land/do/" + what, place, day, 9.0, market, hollow.SPOTS[what][1], true)
+	_check(not act.call("windfall", 70).is_empty(), "the orchard is free")
+	_check(act.call("windfall", 70).is_empty(), "once a day")
+	_check(act.call("sticks", 70).is_empty(), "no hazel wood before its gate opens")
+	_check(act.call("clay", 70).is_empty(), "and no meadow")
+	for ground: String in ["wood", "meadow"]:
+		_check(not grounds.act("land/open/" + ground, place, 40, 9.0, market, grounds.gate(place, ground), true).is_empty(), ground + " opens")
+	# Every fruit tree bears once a year and is pruned at its own time, never both at once.
+	for tree: int in hollow.TREES:
+		var bears := 0
+		var pruned := 0
+		for day in range(1, 113):
+			bears += int(hollow.has_fruit(tree, day, market))
+			pruned += int(hollow.wants_pruning(tree, day, market))
+			_check(not (hollow.has_fruit(tree, day, market) and hollow.wants_pruning(tree, day, market)), "fruit or shears, tree %d on day %d" % [tree, day])
+			_check(grounds.act("land/do/tree/%d" % tree, place, day, 9.0, Market.new(), hollow.SPOTS["tree/%d" % tree][1], true).is_empty() != (hollow.has_fruit(tree, day, market) or hollow.wants_pruning(tree, day, market)), "tree %d answers on day %d" % [tree, day])
+		_check(bears >= 12 and pruned >= 8, "tree %d has time enough for both" % tree)
+	for kind: String in ["cherry", "plum"]:
+		_check(hollow.PRUNED[kind].y < 85, kind + " is never cut in winter")
+	var coins := market.coins
+	_check(not act.call("tree/0", 70).is_empty(), "apples")
+	_check(act.call("tree/0", 70).is_empty(), "then a rest")
+	_equal(market.coins - coins, hollow.PRICES["apple"], "from a wild tree")
+	_check(hollow.hint("tree/0", 70, 9.0, market).contains("4 nights"), "it says when to come back")
+	_check(hollow.hint("tree/0", 84, 9.0, market).contains("last"), "but promises no fruit after the season")
+	market.nights += 20
+	var wood: int = market.materials.get("wood", 0)
+	_check(not act.call("tree/0", 90).is_empty(), "pruned in winter")
+	_equal(market.materials["wood"], wood + 1, "with wood to keep")
+	_check(act.call("tree/0", 91).is_empty(), "once a winter")
+	market.nights += 86
+	coins = market.coins
+	_check(not act.call("tree/0", 64).is_empty(), "apples again")
+	_equal(market.coins - coins, hollow.PRICES["apple"] + hollow.WELL_KEPT, "and better ones")
+	# Hazel: some stools are ready for the first winter, and each needs more than a year to grow back.
+	market = Market.new()
+	market.nights = 3
+	market.coins = 9000
+	act = func(what: String, day: int) -> Dictionary:
+		return grounds.act("land/do/" + what, place, day, 9.0, market, hollow.SPOTS[what][1], true)
+	for ground: String in ["wood", "meadow"]:
+		grounds.act("land/open/" + ground, place, 40, 9.0, market, grounds.gate(place, ground), true)
+	var cut := []
+	for winter in 4:
+		market.nights += 112 if winter else 50
+		cut.append(0)
+		for stool: int in hollow.STOOLS:
+			_check(act.call("stool/%d" % stool, 40).is_empty(), "nobody cuts hazel in leaf")
+			if not act.call("stool/%d" % stool, 95).is_empty():
+				cut[winter] += 1
+				_equal(hollow.stool_age(stool, market), 0, "cut to the stump")
+				_check(act.call("stool/%d" % stool, 95).is_empty(), "once")
+	market.nights = market.jobs["hollow/coppiced/0"] + 95
+	_check(hollow.hint("stool/0", 95, 9.0, market).contains("next winter"), "hazel is only ever ready in winter")
+	market.nights = market.jobs["hollow/coppiced/0"] + 160
+	_check(hollow.hint("stool/0", 90, 9.0, market).contains("10 nights"), "and says how long within one")
+	market.nights = 3 + 50 + 3 * 112
+	_check(cut.all(func(count: int) -> bool: return count > 0 and count < 6), "some hazel to cut every winter: %s" % str(cut))
+	market.nights += hollow.TALL
+	coins = market.coins
+	var nuts := 0
+	for stool: int in hollow.STOOLS:
+		nuts += int(not act.call("stool/%d" % stool, 60).is_empty())
+	_check(nuts > 0, "nuts in autumn")
+	_equal(market.coins, coins + nuts * hollow.NUT_PRICE, "sold")
+	# Hay: mown, dried, brought in and grown again, and thicker after a winter under water.
+	_check(act.call("hay/0", 20).is_empty(), "too early to mow")
+	_check(not act.call("hay/0", 50).is_empty(), "mown")
+	_check(act.call("hay/0", 50).is_empty(), "still wet")
+	_check(grounds.hint(place, 50, 9.0, market, hollow.SPOTS["hay/0"][1]).contains("2 nights"), "it says how long")
+	market.nights += hollow.DRYING
+	coins = market.coins
+	_check(not act.call("hay/0", 90).is_empty(), "dry hay waits, even into winter")
+	_equal(market.coins, coins + hollow.HAY_PRICE, "plain hay")
+	_check(act.call("hay/0", 70).is_empty(), "short grass")
+	_check(act.call("sluice", 50).is_empty(), "no water over the hay in summer")
+	for night in 7:
+		_check(not act.call("sluice", 90 + night).is_empty(), "water over the grass")
+		_check(act.call("sluice", 90 + night).is_empty(), "once a day")
+		_check(hollow.is_under_water(90 + night, market), "it shows")
+		market.nights += 1
+	_equal(hollow.soaks(market), hollow.MOST_SOAKS, "enough is enough")
+	market.nights += 70
+	_check(not act.call("hay/0", 48).is_empty(), "the next year's grass")
+	market.nights += hollow.DRYING
+	coins = market.coins
+	act.call("hay/0", 50)
+	_equal(market.coins, coins + hollow.HAY_PRICE + hollow.SOAK_PRICE * hollow.MOST_SOAKS, "thick hay")
+	market.nights += 42
+	_check(not act.call("sluice", 90).is_empty(), "another winter")
+	_equal(hollow.soaks(market), 1, "counts from the start")
+	_check(not act.call("willow/0", 95).is_empty(), "rods in winter")
+	_check(act.call("willow/0", 96).is_empty(), "once")
+	_equal(market.materials["willow"], hollow.WITHIES, "willow to weave")
+	_check(act.call("willow/1", 50).is_empty(), "not in leaf")
+	# Somebody is about on every day of the year in all three places, and every find has its day.
+	var met := {}
+	for day in range(1, 113):
+		market.nights = 400 + day
+		for ground: String in ["orchard", "wood", "meadow"]:
+			var here := []
+			for spot: int in hollow.PLACES:
+				var id: String = hollow.visitor("%s/%d" % [ground, spot], day, market)
+				if id != "":
+					_check(id not in here, "nobody is in two places")
+					here.append(id)
+					met[id] = true
+			_check(here.size() >= 2, "somebody is about in the %s on day %d" % [ground, day])
+		_check(not hollow.news(["orchard", "wood", "meadow"], day, market, null).is_empty(), "news on day %d" % day)
+	_equal(met.size(), hollow.IN_ORCHARD.size() + hollow.IN_WOOD.size() + hollow.IN_MEADOW.size(), "all of them come by")
 
 
 func _test_lagoon() -> void:

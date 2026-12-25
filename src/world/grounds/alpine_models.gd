@@ -87,7 +87,7 @@ static func add(id: String, root: Node3D, m: FindMesh) -> bool:
 
 static func _turf(m: FindMesh, size: Vector2, green := 0.75) -> void:
 	m.ground(size, func(x: float, z: float) -> float: return 0.05 + 0.013 * sin(x * 10.0) * cos(z * 9.0),
-		func(x: float, z: float) -> Color: return EARTH.lerp(TURF, green * smoothstep(-0.5, 0.4, sin(x * 8.0 + 2.0 * sin(z * 7.0)) + 0.4 * sin(z * 16.0))).darkened(0.05 * sin(x * 29.0 + z * 25.0)), 16, 44)
+		func(x: float, z: float) -> Color: return EARTH.lerp(TURF, green * smoothstep(-0.5, 0.4, sin(x * 8.0 + 2.0 * sin(z * 7.0)) + 0.4 * sin(z * 16.0))).darkened(0.05 * sin(x * 29.0 + z * 25.0)), 16, 44, 0.13, true)
 
 
 ## Snow that lies over the turf, and is gone where "bare" answers 1.

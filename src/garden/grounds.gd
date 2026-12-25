@@ -10,6 +10,7 @@ const SEASIDE := preload("res://src/garden/grounds/seaside.gd")
 ## What each garden's own grounds offer. See ground_work.gd.
 const WORK := {
 	"alpine": preload("res://src/garden/grounds/alpine.gd"),
+	"hollow": preload("res://src/garden/grounds/hollow.gd"),
 	"lagoon": preload("res://src/garden/grounds/lagoon.gd"),
 	"mossy": preload("res://src/garden/grounds/mossy.gd"),
 	"prairie": preload("res://src/garden/grounds/prairie.gd"),

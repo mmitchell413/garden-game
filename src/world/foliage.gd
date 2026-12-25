@@ -235,6 +235,21 @@ func build_hedge(map: MapData, points: PackedVector2Array) -> void:
 	_groups.clear()
 
 
+## Leaves on wood that is drawn elsewhere, as [middle, radius, tint, habit]. "tall" draws them out
+## upward.
+func build_crowns(crowns: Array, scene := CROWN_MODEL, tall := 1.0) -> void:
+	_rng.seed = 7
+	for crown: Array in crowns:
+		_add_cluster(crown[0], crown[1], crown[2], crown[3], scene)
+		var last := _groups[scene].places.size() - 1
+		_groups[scene].places[last].basis = Basis.from_scale(Vector3(1.0, tall, 1.0)) * _groups[scene].places[last].basis
+	var leaves := ShaderMaterial.new()
+	leaves.shader = FOLIAGE_SHADER
+	for group in _groups:
+		_draw(_groups[group], GardenKit.mesh(group), leaves)
+	_groups.clear()
+
+
 ## Split rails around the field.
 func _add_rail_fence() -> void:
 	var count := roundi(84 * _map.edge / MapData.EDGE_RADIUS)

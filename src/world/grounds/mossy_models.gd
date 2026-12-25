@@ -176,7 +176,7 @@ static func _fern(m: FindMesh, at: Vector3, fronds: int, long: float, color: Col
 
 static func _forest_floor(m: FindMesh, size: Vector2, moss := 0.6) -> void:
 	m.ground(size, func(x: float, z: float) -> float: return 0.05 + 0.014 * sin(x * 11.0) * cos(z * 9.0),
-		func(x: float, z: float) -> Color: return Color("77614a").lerp(MOSS, moss * smoothstep(-0.4, 0.5, sin(x * 9.0 + 2.0 * sin(z * 7.0)) + 0.4 * sin(z * 15.0))).darkened(0.06 * sin(x * 31.0 + z * 27.0)), 16, 44)
+		func(x: float, z: float) -> Color: return Color("77614a").lerp(MOSS, moss * smoothstep(-0.4, 0.5, sin(x * 9.0 + 2.0 * sin(z * 7.0)) + 0.4 * sin(z * 15.0))).darkened(0.06 * sin(x * 31.0 + z * 27.0)), 16, 44, 0.13, true)
 
 
 static func _fallen_leaves(m: FindMesh, count: int, radius: float, high: float) -> void:

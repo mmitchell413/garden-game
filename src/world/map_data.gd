@@ -114,6 +114,8 @@ var mooncaps := PackedVector2Array()
 var festival_stops := PackedVector2Array()
 var spawn := Vector2.ZERO
 var pond := Vector2.ZERO
+## Width of a tile, for finding what is near a point.
+const TILE := 8.0
 const FISH_REACH := 2.65
 var rod := Vector2.ZERO
 var pond_radius := 7.0
@@ -145,8 +147,12 @@ var heights := PackedFloat32Array()
 var field: Image
 
 var _noise := FastNoiseLite.new()
-## The smallest rectangle around each path.
-var _frames: Array[Rect2] = []
+## For each tile of the land, the ends of every stretch of path that can be the nearest one to a
+## point in it, and the clearings that reach into it.
+var _stretches: Array[PackedVector2Array] = []
+var _open_spots: Array[PackedVector3Array] = []
+## Tiles that no running water comes near.
+var _is_waterless: Array[bool] = []
 
 
 func _init(from_land: Dictionary) -> void:
@@ -220,11 +226,7 @@ func _init(from_land: Dictionary) -> void:
 		clearings.append(Vector3(spot[0], spot[1], spot[2]))
 	for stream: Dictionary in land.get("streams", []):
 		streams.append(Stream.new(stream))
-	for path in paths:
-		var frame := Rect2(path[0], Vector2.ZERO)
-		for point in path:
-			frame = frame.expand(point)
-		_frames.append(frame)
+	_sort_into_tiles()
 	sea = land.get("sea", -INF)
 	_noise.seed = 4207
 	_noise.frequency = 0.022
@@ -383,18 +385,54 @@ static func area_middle(area: Rect2i) -> Vector3:
 
 func path_distance(point: Vector2) -> float:
 	var nearest := FAR
-	for path_index in paths.size():
-		var path := paths[path_index]
-		# A path whose whole frame lies farther away has nothing nearer to offer.
-		if path_index < _frames.size():
-			var frame := _frames[path_index]
-			if point.distance_to(point.clamp(frame.position, frame.end)) >= nearest:
-				continue
-		for i in path.size() - 1:
-			var closest := Geometry2D.get_closest_point_to_segment(point, path[i], path[i + 1])
-			nearest = minf(nearest, point.distance_to(closest))
+	var ends := _stretches[_tile_at(point)]
+	for i in range(0, ends.size(), 2):
+		nearest = minf(nearest, point.distance_to(Geometry2D.get_closest_point_to_segment(point, ends[i], ends[i + 1])))
 	# The market is trodden bare, like a path.
 	return minf(nearest, maxf(market_distance(point) + 2.4, 0.0))
+
+
+func is_in_clearing(point: Vector2) -> bool:
+	for spot in _open_spots[_tile_at(point)]:
+		if point.distance_squared_to(Vector2(spot.x, spot.y)) < spot.z * spot.z:
+			return true
+	return false
+
+
+## The last tile stands for everything past the edge of the map.
+func _tile_at(point: Vector2) -> int:
+	var tiles := ceili(size / TILE)
+	var tile := Vector2i(((point + Vector2.ONE * half) / TILE).floor())
+	return tile.y * tiles + tile.x if tile.x >= 0 and tile.y >= 0 and tile.x < tiles and tile.y < tiles else tiles * tiles
+
+
+func _sort_into_tiles() -> void:
+	var all := PackedVector2Array()
+	for path in paths:
+		for i in path.size() - 1:
+			all.append(path[i])
+			all.append(path[i + 1])
+	var tiles := ceili(size / TILE)
+	var corner := TILE * sqrt(0.5)
+	for z in tiles:
+		for x in tiles:
+			var middle := (Vector2(x, z) + Vector2.ONE * 0.5) * TILE - Vector2.ONE * half
+			var gaps := PackedFloat32Array()
+			var nearest := INF
+			for i in range(0, all.size(), 2):
+				gaps.append(middle.distance_to(Geometry2D.get_closest_point_to_segment(middle, all[i], all[i + 1])))
+				nearest = minf(nearest, gaps[-1])
+			var near := PackedVector2Array()
+			for i in gaps.size():
+				if gaps[i] <= nearest + 2.0 * corner + 0.01:
+					near.append(all[i * 2])
+					near.append(all[i * 2 + 1])
+			_stretches.append(near)
+			_open_spots.append(PackedVector3Array(clearings.filter(func(spot: Vector3) -> bool: return middle.distance_to(Vector2(spot.x, spot.y)) < spot.z + corner + 0.01)))
+			_is_waterless.append(stream_distance(middle) > 2.0 * corner + 0.1)
+	_stretches.append(all)
+	_is_waterless.append(false)
+	_open_spots.append(PackedVector3Array(clearings))
 
 
 ## Negative on the market green.
@@ -470,7 +508,7 @@ func pond_distance(point: Vector2) -> float:
 
 ## Whether grass and trees can stand here.
 func is_dry(point: Vector2) -> bool:
-	return height_at(point.x, point.y) > sea + BEACH and stream_distance(point) > 0.08
+	return height_at(point.x, point.y) > sea + BEACH and (_is_waterless[_tile_at(point)] or stream_distance(point) > 0.08)
 
 
 ## Close enough to the round door to use it.
@@ -607,6 +645,6 @@ func _field_row(y: int, resolution: int) -> PackedFloat32Array:
 		var point := (Vector2(x, y) + Vector2(0.5, 0.5)) / FIELD_DETAIL - Vector2(half, half)
 		var to_pond := pond_distance(point)
 		# Only the water asks for the height, so the fine one is kept for the banks.
-		var height := _raw_height(point) if has_brook or to_pond < 3.0 else height_at(point.x, point.y)
+		var height := _raw_height(point) if to_pond < 3.0 or brook_distance(point) < 3.0 else height_at(point.x, point.y)
 		row.append_array([path_distance(point), garden_distance(point), to_pond, height])
 	return row

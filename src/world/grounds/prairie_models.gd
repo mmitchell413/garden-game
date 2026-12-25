@@ -92,11 +92,13 @@ static func _bird(m: FindMesh, at: Vector3, turn: Basis, size: float, back: Call
 
 ## A shallow edge of the creek: clear water over gravel, with stones and a sedge behind it.
 static func _shallows(root: Node3D, m: FindMesh) -> void:
+	var first := m.count()
 	m.ground(Vector2(0.54, 0.48), func(x: float, z: float) -> float: return 0.045 + 0.02 * smoothstep(0.66, 0.8, Vector2(x / 0.54, z / 0.48).length()),
 		func(x: float, z: float) -> Color:
 			var off := Vector2(x / 0.5, z / 0.45).length() + 0.05 * sin(x * 13.0 + z * 9.0)
 			var water := Color("5f8478").lerp(Color("88a08a"), smoothstep(0.4, 0.66, off)).lightened(0.05 * sin(x * 23.0 + 4.0 * sin(z * 17.0)))
 			return water.lerp(MUD, smoothstep(0.68, 0.75, off)), 16, 44, 0.08)
+	m.overgrow(first, func(at: Vector3) -> float: return lerpf(FindMesh.BARE, 1.0, smoothstep(0.78, 0.98, Vector2(at.x / 0.54, at.z / 0.48).length())))
 	for i in 6:
 		var angle: float = [2.55, 3.2, 3.95, 4.7, 5.5, 6.1][i]
 		var size: float = [0.17, 0.11, 0.2, 0.13, 0.18, 0.11][i]

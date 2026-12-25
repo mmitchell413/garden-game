@@ -20,6 +20,7 @@ const GAP := 1.5
 const LENGTHS := {"wall": 1.1, "rail": 2.6, "hedge": 2.2, "rocks": 1.5, "none": 2.4}
 const VIEWS := {
 	"alpine": "res://src/world/grounds/alpine_view.gd",
+	"hollow": "res://src/world/grounds/hollow_view.gd",
 	"lagoon": "res://src/world/grounds/lagoon_view.gd",
 	"mossy": "res://src/world/grounds/mossy_view.gd",
 	"prairie": "res://src/world/grounds/prairie_view.gd",

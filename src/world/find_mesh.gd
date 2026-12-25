@@ -3,6 +3,11 @@ extends PlantMesh
 ## Extends the plant builder with curved limbs, shells and uneven ground, so that a small find can
 ## be one smooth mesh that carries its own colors.
 
+## Marks turf in the leaf coordinates, which rigid parts don't need. See shaders/plant.gdshader.
+const TURF := 4.0
+## A cover that leaves a surface as it is (see overgrow).
+const BARE := -0.43
+
 
 ## A sheet of points, "rows" along and "columns" around or across. "point" takes a row share and
 ## a column share and gives a position, and "shade" gives its color.
@@ -14,7 +19,11 @@ func surface(rows: int, columns: int, point: Callable, shade: Callable, wraps :=
 			row.append(point.call(float(i) / rows, float(j) / columns))
 		spots.append(row)
 	var first := _vertices.size()
+	var outward := 0.0
 	for i in rows + 1:
+		var middle := Vector3.ZERO
+		for j in columns:
+			middle += spots[i][j] / columns
 		for j in columns + 1:
 			var ahead := spots[mini(i + 1, rows)][j] - spots[maxi(i - 1, 0)][j]
 			var before := posmod(j - 1, columns) if wraps else maxi(j - 1, 0)
@@ -31,7 +40,17 @@ func surface(rows: int, columns: int, point: Callable, shade: Callable, wraps :=
 			_normals.append(normal.normalized() if normal.length_squared() > 0.0 else Vector3.UP)
 			_colors.append(Color(shade.call(float(i) / rows, float(j) / columns), RIGID))
 			_uvs.append(Vector2.ZERO)
+			outward += _normals[-1].dot(spots[i][j] - middle)
+	var corner := _indices.size()
 	_stitch(first, rows, columns, columns + 1)
+	if wraps and outward < 0.0:
+		# It was drawn from the other end, so its inside faces out. Turn it round.
+		for i in range(first, _vertices.size()):
+			_normals[i] = -_normals[i]
+		for i in range(corner, _indices.size(), 3):
+			var swapped := _indices[i + 1]
+			_indices[i + 1] = _indices[i + 2]
+			_indices[i + 2] = swapped
 
 
 ## A limb that bends smoothly through its points and tapers through its thicknesses, with closed
@@ -107,17 +126,32 @@ static func _wander(out: Vector3, seeded: float) -> float:
 
 ## Ground with an uneven edge that runs under the grass. "rise" gives its height at a place, and
 ## "shade" its color there.
-func ground(size: Vector2, rise: Callable, shade: Callable, rings := 14, sides := 40, uneven := 0.13) -> void:
+func ground(size: Vector2, rise: Callable, shade: Callable, rings := 14, sides := 40, uneven := 0.13, is_turf := false) -> void:
 	var place := func(out: float, around: float) -> Vector2:
 		var angle := TAU * around
 		var reach := 1.0 + uneven * (0.6 * sin(angle * 3.0 + 0.7) + 0.4 * sin(angle * 5.0 + 2.1))
 		return Vector2(cos(angle), sin(angle)) * size * reach * out
+	var first := _vertices.size()
 	surface(rings, sides, func(out: float, around: float) -> Vector3:
 		var spot: Vector2 = place.call(out, around)
 		return Vector3(spot.x, lerpf(rise.call(spot.x, spot.y), -0.04, smoothstep(0.72, 1.0, out)), spot.y),
 		func(out: float, around: float) -> Color:
 			var spot: Vector2 = place.call(out, around)
 			return shade.call(spot.x, spot.y))
+	if is_turf:
+		overgrow(first, func(at: Vector3) -> float: return smoothstep(0.45, 0.85, Vector2(at.x / size.x, at.z / size.y).length()))
+
+
+## Lets the meadow around it grow over everything drawn since vertex "first", so that it takes on
+## the color of the season and the snow. "cover" gives the share of it at a place.
+func overgrow(first: int, cover: Callable) -> void:
+	_veins.resize(_vertices.size())
+	for i in range(first, _vertices.size()):
+		_veins[i] = Vector2(TURF + cover.call(_vertices[i]), 0.0)
+
+
+func count() -> int:
+	return _vertices.size()
 
 
 ## A profile of (radius, height) spun around an axis. "flute" ripples it and "colors" run along it.
