@@ -918,7 +918,7 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 	if is_past:
 		patch["say"] = "%s. %s" % [count, species.past]
 	elif quality < 0.55:
-		patch["say"] = "%s, small but sound." % count
+		patch["say"] = "%s, plain but sound." % count
 	if saved:
 		var packet := Species.SAVED + species.id
 		market.seeds[packet] = market.seeds.get(packet, 0) + saved

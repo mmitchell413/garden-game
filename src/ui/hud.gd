@@ -325,7 +325,7 @@ func _process(delta: float) -> void:
 ## After any open card, and one at a time.
 func _show_medals() -> void:
 	_medal_card.offset_top = 210.0 if _trip.visible else 84.0
-	if _medals.is_empty() or _medal_card.visible or not visible or is_card_open() or (_fade_tween and _fade_tween.is_running()):
+	if _medals.is_empty() or _medal_card.visible or not visible or is_card_open() or is_building() or (_fade_tween and _fade_tween.is_running()):
 		return
 	_medal_card.celebrate(_medals.pop_front(), Session.roster[Session.own_id()]["name"])
 	Sounds.play("cue_discover", -4.0)
@@ -417,6 +417,9 @@ func open_menu(section := "", page := "") -> void:
 	if is_card_open() or not is_instance_valid(_belt):
 		return
 	menu.remember(_belt.seed_species(), _belt.saved_packet)
+	if section == "journal" and page == "" and _medal_card.visible:
+		page = "records"
+		menu.remember(Species.find(_medal_card.record.species), false)
 	menu.open(section, page)
 
 
@@ -476,14 +479,22 @@ func _celebrate(patch: Dictionary) -> void:
 	if patch.has("gathered") and patch.gathered.get("by") == Session.own_id():
 		var kind: String = patch.gathered.kind
 		_show_toast("%s +1   ·   %d in all" % [RawMaterial.find(kind).title.capitalize(), Session.garden.market.materials[kind]])
-	if patch.has("record") and patch.record.is_new_tier:
+	if patch.has("record"):
 		var record: Dictionary = patch.record
-		if record.by == Session.own_id():
-			_medals.append(record)
-		else:
+		var is_own: bool = record.by == Session.own_id()
+		var is_on_card: bool = _medal_card.visible and _medal_card.record.species == record.species
+		if is_own and (record.is_new_tier or is_on_card):
+			# A better one of the same kind takes the place of the last.
+			_medals.assign(_medals.filter(func(other: Dictionary) -> bool: return other.species != record.species))
+			_medals.push_front(record)
+			if is_on_card:
+				_medal_card.put_away()
+		elif is_own and record.before > 0.0:
+			Sounds.play("cue_harvest", -5.0)
+		elif record.is_new_tier:
 			var crop := Species.find(record.species)
 			_show_toast("%s picked a %s %s!   ·   %s" % [Session.roster.get(record.by, {"name": "A friend"})["name"],
-				CropSize.TIER_NAMES[record.tier].to_lower(), crop.title, CropSize.text(crop, record.size)])
+				CropSize.TIER_NAMES[record.tier].to_lower(), crop.size_of, CropSize.text(crop, record.size)])
 	if patch.has("bottled"):
 		var honey: Dictionary = Market.HONEY[patch.bottled]
 		_show_toast("%s bottled! Bramble pays %d coins a jar." % [honey.name, honey.price])
@@ -567,7 +578,9 @@ func _match_builder() -> void:
 	_toast.offset_top = -205 if _builder.is_open else (120 if _toast_is_long else -120)
 	_toast.reset_size()
 	_toast.visible = not reading
-	if reading:
+	if (reading or _builder.is_open) and _medal_card.visible:
+		if _medal_card.was_brief() and not (menu.visible and menu.page == "records"):
+			_medals.push_front(_medal_card.record)
 		_medal_card.put_away()
 
 
@@ -1135,6 +1148,7 @@ func _show_toast(text: String, is_long := false) -> void:
 		_toast_is_long = is_long
 		_match_words()
 	_toast.text = Controls.fill(text)
+	_toast.reset_size.call_deferred()
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast.modulate.a = 1.0

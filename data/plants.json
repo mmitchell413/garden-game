@@ -6,7 +6,7 @@
 		"water": "medium", "sun": "full", "nutrients": 0.003, "spacing_in": 2,
 		"harvest_tool": "basket", "harvest_verb": "Pull", "flowers": false,
 		"price": 10, "packet_seeds": 10, "packet_price": 20, "color": "c8473a", "picture": "root",
-		"size_range": [0.8, 3.2], "size_unit": "in",
+		"size_range": [0.6, 2.7], "size_unit": "in",
 		"taste": "crisp and peppery", "past": "It has turned a little woody, but still makes good soup.",
 		"note": "Bolts in heat, so sow in cool weather."
 	},

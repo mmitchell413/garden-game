@@ -842,7 +842,7 @@ func _show_details() -> void:
 		_plant.text = "At the seed stall, %d coins" % species.packet_price
 	else:
 		_plant.text = "Not for sale yet"
-		_record.text = GardenWords.unlock_text(market, species)
+		_record.text = GardenWords.unlock_text(market, species) + (" " + _record.text if grown else "")
 	if _page == RECORDS:
 		_show_record_details(species)
 	var look := {"size": 1.0, "fruit": 1.0 if species.has_flowers else -1.0, "bare": false}

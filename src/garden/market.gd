@@ -488,7 +488,7 @@ func measure(species: Species, size: float) -> Dictionary:
 	var is_record := size > before
 	if is_record:
 		sizes[species.id] = size
-	return {"species": species.id, "size": size, "tier": tier, "is_record": is_record, "is_first": before == 0.0,
+	return {"species": species.id, "size": size, "tier": tier, "is_record": is_record, "before": before,
 		"is_new_tier": is_record and tier > CropSize.tier_of(species, before)}
 
 

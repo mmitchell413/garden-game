@@ -4,6 +4,8 @@ extends PanelContainer
 ## It needs no click: it stays for a while and never takes the mouse or the keys.
 
 const SECONDS := 7.0
+## Less than this is not long enough to read it.
+const GLANCE_SECONDS := 3.0
 const WORDS_WIDTH := 290.0
 
 var _medal := TextureRect.new()
@@ -12,6 +14,10 @@ var _title := CozyTheme.heading("", 32)
 var _words := Label.new()
 var _where := CozyTheme.note()
 var _tween: Tween
+var _shown_for := 0.0
+
+## What it shows, as Market.measure() describes it.
+var record := {}
 
 
 func _ready() -> void:
@@ -39,7 +45,13 @@ func _ready() -> void:
 	visible = false
 
 
-func celebrate(record: Dictionary, gnome_name: String) -> void:
+func _process(delta: float) -> void:
+	_shown_for += delta
+
+
+func celebrate(new_record: Dictionary, gnome_name: String) -> void:
+	record = new_record
+	_shown_for = 0.0
 	var species := Species.find(record["species"])
 	var tier: CropSize.Tier = record["tier"]
 	_medal.texture = ToolIcons.medal(tier, 84)
@@ -60,6 +72,14 @@ func celebrate(record: Dictionary, gnome_name: String) -> void:
 	_tween.tween_interval(SECONDS)
 	_tween.tween_property(self, "modulate:a", 0.0, 0.8)
 	_tween.tween_callback(hide)
+	# The words only know how many lines they need after a frame.
+	await get_tree().process_frame
+	reset_size()
+
+
+## Whether it was put away too soon to be read.
+func was_brief() -> bool:
+	return _shown_for < GLANCE_SECONDS
 
 
 func put_away() -> void:
