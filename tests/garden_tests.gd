@@ -68,6 +68,8 @@ func _ready() -> void:
 	_test_several_varieties()
 	_test_crossing()
 	_test_crossing_new_first()
+	_test_own_blooms()
+	_test_own_names()
 	_test_left_to_flower()
 	_test_crossing_overnight()
 	_test_favors()
@@ -2070,6 +2072,87 @@ func _count_one(counts: Dictionary, key: String) -> void:
 
 
 ## With several matches close by, the one that gives something new comes first.
+## Any two dahlias or roses cross, and every seedling is a flower that a later visit still knows.
+func _test_own_blooms() -> void:
+	for kind: String in OwnBloom.SHAPES:
+		var species := Species.find(kind)
+		var first := Cross.between(kind, kind)
+		_check(first != null and first.is_own and Cross.in_packet(first.packet) == first, "two %s cross" % species.plural)
+		_check(Species.packet(first.packet) == species, "and their seeds have a packet")
+		var seen := {}
+		var shapes := {}
+		var known: Array[String] = [kind]
+		for i in 120:
+			var cross := Cross.between(known[i % known.size()], known[(i * 7) % known.size()])
+			var id := cross.grow(i / 120.0)
+			var genes := OwnBloom.read(id)
+			_check(not genes.is_empty() and Variety.find(id) != null and Variety.find(id).species == species, id + " can be grown")
+			_equal(OwnBloom.write(genes["species"], genes["outer"], genes["heart"], genes["shape"]), id, "and copied")
+			_check(PlantShapes.posy(species, id) != null and ToolIcons.variety(id) != null, "and drawn")
+			for part: String in ["outer", "heart"]:
+				var color: Color = genes[part]
+				_check(color.ok_hsl_s < 0.15 or color.ok_hsl_h <= OwnBloom.NEVER[0] + 0.01 or color.ok_hsl_h >= OwnBloom.NEVER[1] - 0.01, "%s is no blue or green" % id)
+			seen[id] = true
+			shapes[genes["shape"]] = true
+			known.append("saved:" + id)
+		_check(seen.size() > 100, "hardly any two are alike: %d" % seen.size())
+		_equal(shapes.size(), OwnBloom.SHAPES[kind].size(), "every shape turns up")
+	_check(Cross.between("dahlia", "rose") == null, "a dahlia does not cross with a rose")
+	_equal(Variety.all().size(), Variety.DATA.data.size(), "flowers of our own are not on the list of things to find")
+	for wrong: String in ["own.dahlia", "own.tulip.c8385a.c8385a.cup", "own.dahlia.c8385a.c8385a.wild", "own.dahlia.C8385A.c8385a.single", "own.dahlia.xyzxyz.c8385a.single", "own.dahlia.c8385a.c8385a.single.x", "own.rose.c8385.c8385a.full"]:
+		_check(Variety.find(wrong) == null and Species.packet("saved:" + wrong) == null, wrong + " is refused")
+	for wrong: String in ["cross:dahlia", "cross:dahlia+rose", "cross:dahlia+", "cross:dahlia+dahlia+dahlia", "cross:cross:dahlia+dahlia", "cross:saved:own.dahlia.c8385a.c8385a.single+dahlia"]:
+		_check(Cross.in_packet(wrong) == null, wrong + " is refused")
+
+
+## From two plain dahlias to a named flower with tubers to share.
+func _test_own_names() -> void:
+	var garden := _put_pair("dahlia", "dahlia")
+	_check(not garden.brush(2, 10.0, 1).is_empty(), "a brush crosses two dahlias")
+	var packet: String = garden.plants[2]["crossed"]
+	_equal(packet, "cross:dahlia+dahlia", "and the second holds the seeds")
+	_check(Cross.overnight(_put_pair("dahlia", "dahlia"), 3, true).is_empty(), "bees leave them alone")
+	garden.market.seeds[packet] = 1
+	garden.plants[1].merge({"mystery": packet, "crossed": "", "variety": ""}, true)
+	_check(Garden.from_dictionary(garden.to_dictionary()) != null, "a garden with both is saved")
+	_check(garden.reveal(1), "a seedling shows its flower")
+	var id: String = garden.plants[1]["variety"]
+	var variety := Variety.find(id)
+	_check(variety.is_own and not variety.is_known(garden.market), "which has no name yet")
+	var news := GardenWords.reveal_note(variety)
+	_check(news.begins_with(GardenWords.NEW_BLOOM % "dahlia") and variety.marks in news, "the morning news describes it")
+	_check("without a name" in GardenWords.cross_text(garden, 1), "and the label says so")
+	garden.plants[1]["crossed"] = ""
+	var before: Dictionary = garden.market.seeds.duplicate()
+	var patch := garden._harvest(Garden.Tool.SHEARS, 1, 1)
+	_check(not garden.market.seeds.has(variety.packet) and "name" in patch["say"], "picking it saves nothing until it has a name")
+	_check(before.size() <= garden.market.seeds.size(), "nothing else is lost")
+	var market := garden.market
+	_check(market.name_problem(id, "  ") != "" and market.name_problem(id, "honey drop") != "", "empty and taken names are refused")
+	_equal(market.name_problem(id, "Evening {Glow}%s"), "", "others are fine")
+	market.give_name(id, "  Evening   {Glow}%")
+	_equal(market.names[id], "Evening Glow", "and tidied")
+	_equal(market.seeds[variety.packet], OwnBloom.STARTS, "the name brings tubers")
+	market.give_name(id, "Dusk")
+	_equal([market.names[id], market.seeds[variety.packet]], ["Dusk", OwnBloom.STARTS], "a new name does not")
+	_check(market.name_problem("own.dahlia.c8385a.c8385a.single", "dusk") != "", "no two have one name")
+	_check(OwnBloom.tidy("a" + char(0x202e) + "b" + char(10) + "c") == "abc" and OwnBloom.tidy("x".repeat(90)).length() == OwnBloom.MOST_LETTERS, "names hold no tricks")
+	market.seeds[variety.packet] = 0
+	market.seeds["cross:dahlia+dahlia"] = 0
+	market.seeds["saved:own.dahlia.c8385a.c8385a.single"] = 0
+	var again := Market.from_dictionary(market.to_dictionary())
+	_equal(again.names, market.names, "names are kept")
+	_check(again.seeds.has(variety.packet) and not again.seeds.has("cross:dahlia+dahlia") and not again.seeds.has("saved:own.dahlia.c8385a.c8385a.single"), "and only named flowers leave an empty packet")
+	again.coins = 1000
+	_check(again.trade("seeds", variety.packet, 1) != "" and again.seeds[variety.packet] == variety.species.packet_seeds, "Pip sells more of a named one")
+	_equal(again.trade("seeds", "saved:own.dahlia.c8385a.c8385a.single", 1), "", "but none that he never saw")
+	var older := market.to_dictionary()
+	older.erase("names")
+	_check(Market.from_dictionary(older).names.is_empty(), "saves from before still load")
+	older["names"] = {"own.nonsense": "A", id: 5}
+	_check(Market.from_dictionary(older).names.is_empty(), "and odd names are left out")
+
+
 func _test_crossing_new_first() -> void:
 	var garden := _put_pair("zucchini", "pumpkin")
 	_put_blooming(garden, 3, "zucchini", BED + Vector2(0, 2.4))

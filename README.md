@@ -272,6 +272,15 @@ day when the harvest loses quality, which comes later. Their flowers feed the be
 crossed. A wide basket or shears leave flowering ones alone when you pick the rest. In life most
 of these need a winter first, so the game shortens that. Finds such as Garnet Globe cross like
 any other cabbage here. `data/crosses.json` and `src/garden/cross.gd` have the pairs.
+
+Dahlias and roses have no list. In life their seedlings are all different, and only a tuber or a
+cutting copies a plant, so any two dahlias or any two roses can be crossed with the brush. Every
+mystery seed grows into a flower of its own, with a mix of its parents' colors and shapes and now
+and then something neither shows. Press **E** on a new one to name it. The name puts it in
+**Journal → Plants → Varieties → Yours**, brings two tubers or cuttings that grow exactly like it,
+and lets Pip sell more. `src/garden/own_bloom.gd` has the colors, shapes and rules. A flower's id
+holds all of its looks, and `Market.names` its name.
+
 To add a variety, see `data/varieties.json`,
 `src/garden/variety.gd` and `tools/icons/recolor_varieties.py`.
 

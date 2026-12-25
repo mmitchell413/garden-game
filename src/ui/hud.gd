@@ -60,6 +60,9 @@ var _net: MeshInstance3D
 var _rested := 0.0
 var _swing := 0.0
 var _mail := preload("res://src/ui/mail_card.gd").new()
+var _naming := NameCard.new()
+## Whether the journal asked for the name, and opens again afterwards.
+var _is_from_journal := false
 var _travel := TravelCard.new()
 ## The question before a journey, or who is still thinking about it.
 var _trip := PanelContainer.new()
@@ -164,6 +167,8 @@ func _ready() -> void:
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	middle.add_child(_mail)
 	_mail.closed.connect(_on_card_closed)
+	middle.add_child(_naming)
+	_naming.closed.connect(_on_named)
 	middle.add_child(_travel)
 	_travel.closed.connect(_on_card_closed)
 	add_child(middle)
@@ -206,6 +211,9 @@ func _ready() -> void:
 		stop_building()
 		_belt.choose(tool))
 	menu.decoration_chosen.connect(func(kind_id: String) -> void: _builder.open_with(kind_id))
+	menu.naming_wanted.connect(func(variety: String) -> void:
+		_open_naming(variety)
+		_is_from_journal = true)
 	menu.packet_chosen.connect(func(packet: String) -> void: _belt.take_packet(packet))
 	add_child(menu)
 
@@ -247,6 +255,7 @@ func begin(gnome: Gnome) -> void:
 	_belt.talked.connect(_open_stall)
 	_belt.room_changed.connect(_match_builder)
 	_belt.reached_mailbox.connect(_open_mail)
+	_belt.found_unnamed.connect(_open_naming)
 	_belt.reached_tunnel.connect(_open_travel)
 	_refresh_trip()
 	_set_closed(0.0)
@@ -423,6 +432,23 @@ func _open_mail() -> void:
 	card_opened.emit()
 
 
+func _open_naming(variety: String) -> void:
+	_is_from_journal = false
+	_belt.is_reading = true
+	_naming.open(Variety.find(variety))
+	_match_builder()
+	card_opened.emit()
+
+
+func _on_named() -> void:
+	var variety := _naming.shown()
+	if not variety.is_known(Session.garden.market):
+		_belt.put_off[variety.id] = true
+	_on_card_closed()
+	if _is_from_journal:
+		menu.show_variety(variety)
+
+
 func _open_travel() -> void:
 	_belt.is_reading = true
 	_travel.open()
@@ -432,7 +458,7 @@ func _open_travel() -> void:
 
 
 func is_card_open() -> bool:
-	return menu.visible or _stall.visible or _travel.visible or _mail.visible
+	return menu.visible or _stall.visible or _travel.visible or _mail.visible or _naming.visible
 
 
 func close_cards() -> void:
@@ -440,6 +466,8 @@ func close_cards() -> void:
 	_stall.close()
 	_travel.close()
 	_mail.close()
+	_is_from_journal = false
+	_naming.close()
 
 
 ## Opens the menu at a section, or where it was last.
@@ -1187,6 +1215,8 @@ func _prompt_text() -> String:
 		return "{interact}   Take the Mole Road to another garden"
 	if _belt.is_brushing():
 		return ""
+	if _belt.unnamed_target:
+		return ("{interact}   Name this %s\n%s" % [Session.garden.species_of(_belt.unnamed_target).title, _offer_prompt().replace("\n\n", "\n")]).strip_edges()
 	if _belt.brush_target:
 		var action := "Brush the flowers%s" % (" of %d plants" % _belt.brush_count if _belt.brush_count > 1 else "")
 		if _belt.cross_target:
@@ -1303,6 +1333,10 @@ func _news_lines() -> Array[String]:
 		rare.append_array([GardenWords.find_note(variety), GardenWords.reveal_note(variety)])
 	for cross in Cross.all():
 		rare.append(GardenWords.cross_note(cross))
+	for note in lines:
+		for species: String in OwnBloom.SHAPES:
+			if note.begins_with(GardenWords.NEW_BLOOM % species):
+				rare.append(note)
 	for note in rare:
 		if note in lines:
 			lines.erase(note)

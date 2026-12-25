@@ -44,6 +44,8 @@ const PLANT_IDS := [
 	"moth_orchid", "bird_of_paradise", "pineapple", "papaya", "passionfruit", "banana", "fig",
 	"dragon_fruit", "meyer_lemon", "coffee", "vanilla", "olive", "cacao", "titan_arum",
 ]
+## The main color of the painted flowers that stand in for those bred by the players.
+const PETALS := {"marigold": "f29b1c", "dahlia": "c8324f", "cosmos": "ec7fae", "zinnia": "ee5f8c", "rose": "c8283a", "blue_poppy": "66b0e6", "ranunculus": "f6a47f"}
 const VARIETIES := preload("res://assets/ui/varieties.png")
 ## In the order of assets/ui/varieties.png, which tools/icons/recolor_varieties.py paints.
 const VARIETY_IDS := [
@@ -259,6 +261,8 @@ static func mystery(size := 54) -> Texture2D:
 
 ## The first five have small drawings, and the others a painted picture.
 static func variety(id: String, size := 54) -> Texture2D:
+	if OwnBloom.is_own(id):
+		return _own_bloom(id, size)
 	if id in VARIETY_IDS:
 		if _varieties == null:
 			_varieties = VARIETIES.get_image()
@@ -296,6 +300,31 @@ static func variety(id: String, size := 54) -> Texture2D:
 			petals += '<ellipse cx="16" cy="%d" rx="3.8" ry="%d" transform="rotate(%d 16 16)" fill="#%s"/>' % [
 				8 + ring * 3, 7 - ring * 2, i * 36 + ring * 18, "ffe5a0" if ring == 0 else "ffc143"]
 	return _draw(petals + '<circle cx="16" cy="16" r="5" fill="#e48c28"/>', size)
+
+
+## The painted flower that is closest in shape, in the colors of one that was bred here.
+static func _own_bloom(id: String, size: int) -> Texture2D:
+	const LIKE := {"pompom": "marigold", "cactus": "dahlia", "single": "cosmos", "dinner-plate": "zinnia", "full": "rose", "wild": "blue_poppy", "open": "ranunculus"}
+	var key := "own:%s:%d" % [id, size]
+	if not _cache.has(key):
+		var genes := OwnBloom.read(id)
+		var like := Species.find(LIKE[genes["shape"]])
+		var image := plant(like, size).get_image()
+		var usual := Color(PETALS[like.id])
+		for y in size:
+			for x in size:
+				var pixel := image.get_pixel(x, y)
+				# Leaves and golden middles keep their own color.
+				var away := absf(wrapf(pixel.h - usual.h, -0.5, 0.5))
+				if pixel.a == 0.0 or away > 0.09:
+					continue
+				var from_middle := Vector2(x - size * 0.5, y - size * 0.44).length() / size
+				var paint: Color = genes["heart"].lerp(genes["outer"], smoothstep(0.12, 0.3, from_middle))
+				var light := pixel.get_luminance() / usual.get_luminance()
+				var made := paint * light if light < 1.0 else paint.lerp(Color.WHITE, minf(light - 1.0, 1.0) * 0.5)
+				image.set_pixel(x, y, Color(made, pixel.a))
+		_cache[key] = ImageTexture.create_from_image(image)
+	return _cache[key]
 
 
 static func need(which: String, size := 26) -> Texture2D:

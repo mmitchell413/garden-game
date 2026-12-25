@@ -6,6 +6,7 @@ extends Node3D
 signal picked_tool
 signal talked(neighbor: String)
 signal reached_mailbox
+signal found_unnamed(variety: String)
 signal reached_tunnel
 signal room_changed
 
@@ -38,6 +39,8 @@ var offer := {}
 var _is_filling := false
 ## 0 to 1 while a hold action is under way.
 var hold_progress := 0.0
+## Varieties that nobody wanted to name just now.
+var put_off: Dictionary[String, bool] = {}
 var is_at_mailbox := false
 var is_at_door := false
 var doorstep := ""
@@ -56,6 +59,8 @@ var brush_count := 0
 var pollen_from := 0
 ## How brushing would cross that one with the plant in view, or null.
 var cross_target: Cross
+## A plant in view with a flower of our own that has no name yet, or 0.
+var unnamed_target := 0
 ## A plant that the one in view could be crossed with, or 0.
 var cross_partner := 0
 ## True while the calendar, journal or a stall covers the view, so nothing is worked unseen.
@@ -167,6 +172,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			talked.emit(neighbor)
 		elif is_at_tunnel:
 			reached_tunnel.emit()
+		elif unnamed_target:
+			found_unnamed.emit(Session.garden.plants[unnamed_target]["variety"])
 		elif brush_target:
 			_brush()
 		elif is_brushing():
@@ -227,6 +234,7 @@ func next_dig_count() -> int:
 func _next_packet() -> void:
 	var packets := Session.garden.market.seeds
 	var all: Array[String] = []
+	var own := Variety.own_in(Session.garden.market)
 	for species in Species.all():
 		all.append(species.id)
 		for variety in Variety.of(species):
@@ -234,6 +242,13 @@ func _next_packet() -> void:
 		for cross in Cross.all():
 			if cross.species == species:
 				all.append(cross.packet)
+		for variety in own:
+			if variety.species == species:
+				all.append(variety.packet)
+		for id: String in packets:
+			var cross := Cross.in_packet(id)
+			if cross and cross.is_own and cross.species == species:
+				all.append(id)
 	var start := all.find(packet)
 	for step in range(1, all.size() + 1):
 		var next := all[(start + step) % all.size()]
@@ -381,6 +396,7 @@ func _look() -> void:
 		brush_target = 0
 		cross_target = null
 		cross_partner = 0
+		unnamed_target = 0
 		node_target = 0
 		offer = {}
 		_look_around_room()
@@ -406,6 +422,7 @@ func _look() -> void:
 	var is_new_pollen: bool = cross_partner != 0 and pollen_from != target.get("plant", 0)
 	brush_target = brushed[0] if brushed else target["plant"] if cross_target or is_new_pollen else 0
 	brush_count = brushed.size()
+	unnamed_target = target.get("plant", 0) if _is_unnamed(target.get("plant", 0)) and not cross_target else 0
 	offer = Session.garden.offer(tool, target["spot"], packet, Session.today(), dig_count) if not target.is_empty() else {}
 	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):
 		offer["can"] = false
@@ -544,6 +561,15 @@ func _use(spot: String) -> void:
 		Session.gather(node_target, tool, Vector2(_gnome.position.x, _gnome.position.z))
 	else:
 		Session.use_tool(tool, target["spot"], packet, dig_count)
+
+
+## Whether to ask for a name. Once put off, the question waits in the journal and leaves the
+## button to the brush.
+func _is_unnamed(plant: int) -> bool:
+	if not plant or is_brushing():
+		return false
+	var variety := Variety.find(Session.garden.plants[plant]["variety"])
+	return variety != null and variety.is_own and not variety.is_known(Session.garden.market) and not put_off.has(variety.id) and Cross.has_opened(Session.garden, plant)
 
 
 func _find_cross(plant: int) -> void:

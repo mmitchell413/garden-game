@@ -803,15 +803,15 @@ func _offer_planting(spot: Vector2, seed_id: String) -> Dictionary:
 		return _refuse("No mystery seeds left.\nCross those two again for more")
 	if variety and market.seeds.get(seed_id, 0) < 1:
 		return _refuse("No %s left.\n%s" % [variety.title, "%s sells more at the market" % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
-			if variety.is_known(market) else "Grow more %s to find one" % species.plural])
+			if variety.is_known(market) else "Name it to take %s from it" % variety.starts_noun(2) if variety.is_own else "Grow more %s to find one" % species.plural])
 	if market.seeds.get(seed_id, 0) < 1:
 		return _refuse("No %s left.\n%s sells them at the market" % [species.starts_name(), Neighbor.with_trade(Neighbor.Trade.SEEDS).title])
 	var count := mini(spots.size(), market.seeds[seed_id])
 	var what := species.named() if count == 1 else "%d %s" % [count, species.starts_name()]
 	if variety:
-		what = variety.title if count == 1 else "%d %s %s" % [count, variety.title, species.starts_noun(count)]
+		what = variety.title if count == 1 else "%d %s %s" % [count, variety.title, variety.starts_noun(count)]
 	if cross:
-		what = "a mystery %s" % species.starts_noun(1) if count == 1 else "%d mystery %s" % [count, species.starts_noun(count)]
+		what = "a mystery %s" % cross.starts_noun(1) if count == 1 else "%d mystery %s" % [count, cross.starts_noun(count)]
 	# A pond has no holes to aim for, so holding the button there keeps its distance too.
 	var words := _crowd_warnings(spots, species, count)
 	if words == "" and Pollination.wants_block(self, spots[0], species, count):
@@ -923,6 +923,7 @@ func _plant(spot: Vector2, seed_id: String, player: int) -> Dictionary:
 			"mystery": seed_id if seed_id.begins_with(Cross.MARK) else "",
 			"spot": place, "by": player, "luck": randf()}.merged(NEW_PLANT))
 		patch["plants"][id] = plants[id].duplicate()
+	market.drop_empty()
 	patch["market"] = market.to_dictionary()
 	return patch
 
@@ -946,9 +947,9 @@ func _dig_in(id: int) -> Dictionary:
 	if was_seed:
 		market.seeds[packet] = market.seeds.get(packet, 0) + 1
 	var variety := Variety.in_packet(packet)
-	var seed_name := "%s %s" % [variety.title, species.starts_noun(1)] if variety else species.starts_name(1)
+	var seed_name := "%s %s" % [variety.title, variety.starts_noun(1)] if variety else species.starts_name(1)
 	if packet.begins_with(Cross.MARK):
-		seed_name = "mystery " + species.starts_noun(1)
+		seed_name = "mystery " + Cross.in_packet(packet).starts_noun(1)
 	var words := "The %s goes back in your seed box." if was_seed else "The %s goes into the soil, and will feed the next one."
 	var patch := {"soil": changed, "plants": {id: null}, "market": market.to_dictionary(), "say": words % (seed_name if was_seed else species.title)}
 	if not is_pond:
@@ -977,11 +978,17 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 	var patch := {"soil": {}, "plants": {}}
 	var total := 0
 	var saved: Dictionary[String, int] = {}
+	var has_unnamed := false
 	var mysteries := 0
 	var biggest := 0.0
 	for id in picked:
 		if plants[id]["variety"] != "" and is_first_crop(plants[id]):
-			saved[plants[id]["variety"]] = saved.get(plants[id]["variety"], 0) + 2
+			# A new flower is only kept once somebody likes it enough to name it.
+			var kind := Variety.find(plants[id]["variety"])
+			if kind.is_own and not kind.is_known(market):
+				has_unnamed = true
+			else:
+				saved[kind.id] = saved.get(kind.id, 0) + 2
 		if plants[id]["crossed"] != "":
 			market.seeds[plants[id]["crossed"]] = market.seeds.get(plants[id]["crossed"], 0) + Cross.SEEDS
 			mysteries += Cross.SEEDS
@@ -998,7 +1005,9 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 	for id in saved:
 		var variety := Variety.find(id)
 		market.seeds[variety.packet] = market.seeds.get(variety.packet, 0) + saved[id]
-		patch["say"] += " Saved %d %s %s." % [saved[id], variety.title, species.starts_noun(saved[id])]
+		patch["say"] += " Saved %d %s %s." % [saved[id], variety.title, variety.starts_noun(saved[id])]
+	if has_unnamed:
+		patch["say"] += " There is no other like it. Give it a name to keep it."
 	if mysteries:
 		patch["say"] += " Saved %d mystery seeds. Plant them to see what they are!" % mysteries
 	if biggest > 0.0:
@@ -1737,7 +1746,7 @@ func brush(id: int, hour: float, from := 0) -> Dictionary:
 		return {}
 	var patch := {"plants": changed, "brushed": brushed}
 	if cross:
-		patch["say"] = "Crossed with %s!\nIts next harvest will hold %d mystery seeds." % [Cross.parent_title(cross.other_parent(Cross.parent_of(plants[id]))), Cross.SEEDS]
+		patch["say"] = "Crossed with %s!\nIts next harvest will hold %d mystery seeds." % [("another " if cross.parents[0] == cross.parents[1] else "") + Cross.parent_title(cross.other_parent(Cross.parent_of(plants[id]))), Cross.SEEDS]
 	return patch
 
 

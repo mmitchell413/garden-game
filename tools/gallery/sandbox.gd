@@ -77,6 +77,8 @@ static func fill_purse(market: Market) -> void:
 		market.best[species.id] = 1.0
 	for variety in Variety.all():
 		market.seeds[variety.packet] = 12
+	market.give_name("own.dahlia.f4c93e.d0302f.cactus", "Lantern Fox")
+	market.give_name("own.rose.f0a3b4.7d1733.open", "Velvet Blush")
 	for material in RawMaterial.all():
 		market.materials[material.id] = PLENTY
 	for kind in PieceKind.all():
