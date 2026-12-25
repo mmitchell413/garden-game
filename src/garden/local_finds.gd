@@ -357,7 +357,7 @@ static func _survey(map: MapData, start: int) -> Dictionary:
 	var pond: Array[Vector2] = []
 	var shore: Array[Vector2] = []
 	# Past the old wall of a bigger garden only the beach is open to everyone.
-	var steps := int((map.edge + (0.0 if map.land.has("grounds") else MapData.PADDLING)) / GRID)
+	var steps := int((float(map.land["reach"]) if map.land.has("grounds") else map.edge + MapData.PADDLING) / GRID)
 	for z in range(-steps, steps + 1):
 		for x in range(-steps, steps + 1):
 			var at := Vector2(x, z) * GRID

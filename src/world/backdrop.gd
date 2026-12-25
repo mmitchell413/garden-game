@@ -88,6 +88,8 @@ func _add_sea() -> void:
 	sea_material = ShaderMaterial.new()
 	sea_material.shader = SEA_SHADER
 	sea_material.set_shader_parameter("heights", ImageTexture.create_from_image(heights))
+	if _map.land["home"] == "hut":
+		sea_material.set_shader_parameter("clearness", 0.42)
 	sea.material_override = sea_material
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)

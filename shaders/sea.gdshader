@@ -7,6 +7,8 @@ render_mode depth_draw_opaque;
 uniform sampler2D heights : filter_nearest, repeat_disable;
 uniform vec2 landmark;
 uniform bool is_island;
+// 1 where the shallows are as clear as glass, so that a reef shows through.
+uniform float clearness = 0.0;
 varying vec3 world_position;
 
 void vertex() {
@@ -88,12 +90,13 @@ void fragment() {
 	float broken = mix(swell, mix(stroke, fine, 0.32 * detail), clarity);
 	float sparkle = smoothstep(0.69, 0.9, broken + ripple * 0.13) * (0.37 + 0.63 * clarity);
 	sparkle += 0.58 * wave_catch(stroke, fine) * detail * (1.0 - foam);
+	sparkle *= 1.0 - 0.55 * clearness * (1.0 - smoothstep(0.8, 1.7, depth));
 	float sun = light_path(ray, swell);
 	water += vec3(0.24, 0.23, 0.175) * sparkle * (1.0 - distance_wash);
 	water += vec3(0.38) * detail * rain_rings(at, TIME);
 	ALBEDO = garden_albedo(water);
 	EMISSION = light_tint * sun * (0.15 + 0.86 * sparkle) * (1.0 - 0.68 * distance_wash);
-	ALPHA = mix(0.36, 0.99, smoothstep(0.0, 1.42, depth)) + foam * 0.41;
+	ALPHA = mix(0.36 - 0.2 * clearness, 0.99, smoothstep(0.0, 1.42 + 1.5 * clearness, depth)) + foam * 0.41;
 	ALPHA = min(ALPHA, 1.0) * smoothstep(0.0, 0.055, depth);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

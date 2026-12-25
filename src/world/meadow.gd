@@ -47,10 +47,10 @@ func build(map: MapData, ground: ShaderMaterial = null) -> void:
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var steps := ceili(_map.edge * 2.0 / PATCH)
+	var steps := ceili(_map.outer * 2.0 / PATCH)
 	for iz in steps:
 		for ix in steps:
-			var corner := Vector2(ix, iz) * PATCH - Vector2.ONE * _map.edge
+			var corner := Vector2(ix, iz) * PATCH - Vector2.ONE * _map.outer
 			if _is_out_of_reach(corner):
 				continue
 			_add_grass(map, corner, tuft, clover, rng)
@@ -116,7 +116,7 @@ func _is_out_of_reach(corner: Vector2) -> bool:
 	if not _map.land.has("grounds"):
 		return false
 	var middle := corner + Vector2.ONE * PATCH / 2.0
-	if middle.length() > _map.edge + PATCH * 0.75:
+	if middle.length() > _map.outer + PATCH * 0.75:
 		return true
 	for x in 5:
 		for y in 5:
@@ -142,7 +142,7 @@ func _add_grass(map: MapData, corner: Vector2, mesh: Mesh, clover: Mesh, rng: Ra
 		var is_lawn := garden < 0.0
 		if not is_lawn and roll > MEADOW_TUFTS / LAWN_TUFTS:
 			continue
-		if point.length() >= _map.edge:
+		if point.length() >= _map.outer:
 			continue
 		var path := _map.path_distance(point)
 		if path <= 1.05 or not _is_free_ground(point):
@@ -264,7 +264,7 @@ func _verge_flowers(corner: Vector2, transforms: Array[Transform3D], extras: Arr
 	rng.seed = hash(Vector3i(int(corner.x), 173, int(corner.y)))
 	for sample in 24:
 		var center := corner + Vector2(rng.randf(), rng.randf()) * PATCH
-		if MapData.garden_distance(center) < 0.94 or center.length() >= _map.edge:
+		if MapData.garden_distance(center) < 0.94 or center.length() >= _map.outer:
 			continue
 		var path := _map.path_distance(center)
 		var bank := _map.pond_distance(center)
@@ -286,7 +286,7 @@ func _verge_flowers(corner: Vector2, transforms: Array[Transform3D], extras: Arr
 
 
 func _can_grow(point: Vector2, path_gap: float) -> bool:
-	return point.length() < _map.edge and _is_free_ground(point) and _map.path_distance(point) > path_gap
+	return point.length() < _map.outer and _is_free_ground(point) and _map.path_distance(point) > path_gap
 
 
 func _is_free_ground(point: Vector2) -> bool:

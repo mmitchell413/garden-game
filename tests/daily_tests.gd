@@ -34,6 +34,7 @@ func _ready() -> void:
 	_test_prairie()
 	_test_mossy()
 	_test_alpine()
+	_test_lagoon()
 	_test_records()
 	_test_away_growth()
 	_test_crowded_while_away()
@@ -449,6 +450,115 @@ func _test_alpine() -> void:
 			seen[alpine.visitor("melt/%d" % station, night + 1, market)] = true
 	seen.erase("")
 	_equal(seen.size(), alpine.ON_SCREE.size() + alpine.AT_LAKE.size() + alpine.ON_ICE.size() + alpine.ON_LEDGE.size() + alpine.WALKERS.size() * 2 + alpine.FLOWERS.size() - 1, "a year on Alpine Ledge shows everyone")
+
+
+func _test_lagoon() -> void:
+	var grounds := Market.GROUNDS
+	var lagoon: Script = grounds.WORK["lagoon"]
+	var place := Place.find("lagoon")
+	var market := Market.new()
+	market.nights = 3
+	market.coins = 9000
+	var act := func(what: String, day: int, hour: float) -> Dictionary:
+		return grounds.act("land/do/" + what, place, day, hour, market, lagoon.SPOTS[what][1], true)
+	_check(not act.call("frame", 40, 9.0).is_empty(), "the reef is free")
+	_check(act.call("bank", 40, 9.0).is_empty(), "no mangroves before the boardwalk is open")
+	_check(act.call("vine/1", 40, 9.0).is_empty(), "and no vanilla")
+	for ground: String in ["mangroves", "vanilla"]:
+		_check(not grounds.act("land/open/" + ground, place, 40, 9.0, market, grounds.gate(place, ground), true).is_empty(), ground + " opens")
+	# Corals hang on the frame first, two at a time, and then go out onto the bare patches.
+	_check(act.call("frame", 40, 9.0).is_empty(), "the frame is full")
+	_check(grounds.hint(place, 40, 9.0, market, lagoon.SPOTS["bed/0"][1]).contains("bare patch"), "a patch speaks for itself beside the frame")
+	market.nights += lagoon.HANGING - 1
+	_check(act.call("bed/0", 40, 9.0).is_empty(), "they hang a while")
+	market.nights += 1
+	var coins := market.coins
+	for bed: int in lagoon.BEDS:
+		if not lagoon.is_hanging(market):
+			_check(not act.call("frame", 40, 9.0).is_empty(), "the frame is hung again for patch %d" % bed)
+			market.nights += lagoon.HANGING
+		_equal(lagoon.coral(bed, market), lagoon.Coral.BARE, "patch %d is bare" % bed)
+		_check(not act.call("bed/%d" % bed, 40, 9.0).is_empty(), "patch %d gets its coral" % bed)
+		_check(act.call("bed/%d" % bed, 40, 9.0).is_empty(), "only once")
+		_equal(lagoon.coral(bed, market), lagoon.Coral.YOUNG, "a young one")
+	_equal(market.coins, coins + lagoon.REEF_THANKS, "a whole reef is thanked for once")
+	_check(act.call("frame", 40, 9.0).is_empty(), "and the frame can rest")
+	market.nights += lagoon.SETTLING
+	for bed: int in lagoon.BEDS:
+		_equal(lagoon.coral(bed, market), lagoon.Coral.GROWN, "patch %d is grown" % bed)
+	# The drift line has something every day, by turns.
+	for day in 2:
+		coins = market.coins
+		var wood: int = market.materials.get("wood", 0)
+		_check(not act.call("drift", 40, 9.0).is_empty(), "the tide brings something")
+		_check(act.call("drift", 40, 9.0).is_empty(), "once a day")
+		_equal([market.coins - coins, market.materials.get("wood", 0) - wood],
+			[lagoon.DRIFT_COINS, 0] if market.nights % 2 == 0 else [0, lagoon.DRIFT_WOOD], "glass or wood")
+		market.nights += 1
+	# One mangrove seedling a day, ten in all, and they grow into trees.
+	coins = market.coins
+	for seedling: int in lagoon.SEEDLINGS:
+		_equal(lagoon.mangrove(seedling, market), 0, "no seedling %d yet" % seedling)
+		_check(not act.call("bank", 40, 9.0).is_empty(), "seedling %d" % seedling)
+		_check(act.call("bank", 40, 9.0).is_empty(), "one a day")
+		_equal(lagoon.mangrove(seedling, market), 1, "it stands")
+		market.nights += 1
+	_equal(market.coins, coins + lagoon.BANK_THANKS, "a full bank is thanked for once")
+	_check(act.call("bank", 40, 9.0).is_empty(), "ten are enough")
+	market.nights += lagoon.YOUNG_TREE
+	_equal(lagoon.mangrove(0, market), 3, "the first is a tree")
+	# The water glows after dark, as often as anyone likes.
+	_check(act.call("glow", 40, 12.0).is_empty(), "no glow by day")
+	_check(not act.call("glow", 40, 21.0).is_empty(), "the water glows")
+	_check(act.call("glow", 40, 21.0).has("say"), "and again, for whoever stirs it")
+	_equal(market.finds.get("sea_sparkle", 0), 1, "it counts once a night")
+	# Vanilla: the pods of the start are ripe by now, and a year of mornings follows.
+	coins = market.coins
+	_check(lagoon.is_ripe(1, market), "the pods of the start are ripe")
+	_check(not act.call("vine/1", 80, 15.0).is_empty(), "they can be picked at any hour")
+	_equal(market.coins, coins + 3 * lagoon.POD_PRICE, "three pods, three prices")
+	_equal(lagoon.pods(1, market), 0, "the vine is empty")
+	market = Market.new()
+	market.coins = 9000
+	act = func(what: String, day: int, hour: float) -> Dictionary:
+		return grounds.act("land/do/" + what, place, day, hour, market, lagoon.SPOTS[what][1], true)
+	grounds.act("land/open/vanilla", place, 1, 9.0, market, grounds.gate(place, "vanilla"), true)
+	var picked := 0
+	for day in range(1, 3 * YEAR + 1):
+		market.nights = day - 1
+		for vine: int in lagoon.VINES:
+			var what := "vine/%d" % vine
+			var before: int = lagoon.pods(vine, market)
+			var ripe: bool = lagoon.is_ripe(vine, market)
+			if not ripe:
+				_check(act.call(what, day, 12.5).is_empty(), "no flower after noon on day %d" % day)
+			if not act.call(what, day, 8.0).is_empty():
+				if ripe:
+					picked += 1
+					_equal(lagoon.pods(vine, market), 0, "picked on day %d" % day)
+				else:
+					_check(lagoon.in_flower(day), "day %d is in the flowering season" % day)
+					_equal(lagoon.pods(vine, market), before + 1, "one pod for one flower")
+					_check(act.call(what, day, 8.0).is_empty(), "one flower a day")
+			_check(lagoon.pods(vine, market) <= lagoon.MOST_PODS, "never too many pods")
+	_check(picked >= 3 * lagoon.VINES, "every vine bears each year (%d harvests)" % picked)
+	var copy := Market.new()
+	copy.nights = market.nights
+	copy.jobs.assign(grounds.known_jobs(market.jobs))
+	_equal(copy.jobs, market.jobs, "a saved lagoon is the same lagoon")
+	# A year shows everyone, and nobody is in two places at once.
+	var seen := {}
+	for night in YEAR:
+		market.nights = night
+		for group: String in lagoon.PLACES:
+			var today: Array = range(lagoon.PLACES[group]).map(func(i: int) -> String: return lagoon.visitor("%s/%d" % [group, i], night + 1, market)).filter(func(id: String) -> bool: return id != "")
+			_check(not today.is_empty(), "somebody is at the %s on night %d" % [group, night])
+			for id: String in today:
+				_equal(today.count(id), 1, "%s is in one place" % id)
+				seen[id] = true
+		seen[lagoon.visitor("deep", night + 1, market)] = true
+	seen.erase("")
+	_equal(seen.size(), lagoon.ON_REEF.size() + lagoon.IN_ROOTS.size() + lagoon.IN_GROVE.size() + 1, "a year on Lagoon Isle shows everyone")
 
 
 func _test_records() -> void:

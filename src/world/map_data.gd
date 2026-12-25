@@ -42,6 +42,8 @@ const TO_NEIGHBOR := 2.15
 ## Samples of the distance fields to one unit.
 const FIELD_DETAIL := 2
 const FAR := 16.0
+## Half as wide as a boardwalk.
+const BOARDS_HALF := 1.1
 ## Land this far above the sea is dry enough for grass.
 const BEACH := 1.1
 ## Past the edge there is room to paddle, where the land slips under the sea.
@@ -97,6 +99,8 @@ const WELL := Vector2(6.4, 19.6)
 var approach_kind := ""
 var has_brook := false
 var edge := EDGE_RADIUS
+## How far out there is any land, which is more than "edge" where shallows reach out from a beach.
+var outer := EDGE_RADIUS
 var cottage := Vector2.ZERO
 ## Which way the cottage faces, in radians.
 var cottage_turn := 0.0
@@ -130,6 +134,7 @@ var walks: Dictionary[String, PackedVector2Array] = {}
 var streams: Array[Stream] = []
 ## Round places that keep their own plants, with their radius as Z.
 var clearings: Array[Vector3] = []
+var _boards: Array[PackedVector2Array] = []
 ## Height of the sea, or far below the land where there is none.
 var sea := -INF
 
@@ -203,11 +208,14 @@ func _init(from_land: Dictionary) -> void:
 	size = land.get("size", USUAL_SIZE)
 	half = size / 2.0
 	edge = land.get("shore", land.get("reach", EDGE_RADIUS))
+	outer = maxf(edge, land.get("reach", 0.0))
 	for ground: String in land.get("grounds", {}):
 		walks[ground] = PackedVector2Array(land["grounds"][ground]["walk"].map(point_of))
 		paths.append(walks[ground])
 	for trail: Array in land.get("trails", []):
 		paths.append(PackedVector2Array(trail.map(point_of)))
+	for line: Array in land.get("boards", []):
+		_boards.append(PackedVector2Array(line.map(point_of)))
 	for spot: Array in land.get("clearings", []):
 		clearings.append(Vector3(spot[0], spot[1], spot[2]))
 	for stream: Dictionary in land.get("streams", []):
@@ -343,6 +351,8 @@ func height_at(x: float, z: float) -> float:
 
 
 func canoe_spot() -> Vector2:
+	if land.has("canoe"):
+		return point_of(land["canoe"])
 	return Vector2.from_angle(0.35) * (reach_towards(0.35) - 3.5)
 
 
@@ -472,8 +482,8 @@ func is_at_tunnel(point: Vector2) -> bool:
 func reach_towards(angle: float) -> float:
 	var direction := Vector2.from_angle(angle)
 	var reach := GARDEN_HALF.x
-	var most := edge + PADDLING if land["rim"] < 0.0 else edge_at(angle)
-	var lowest := sea - (WADING - 0.05 if land.has("grounds") else 0.2)
+	var most := float(land.get("reach", edge + PADDLING)) if land["rim"] < 0.0 else edge_at(angle)
+	var lowest := sea - (float(land.get("wading", WADING)) - 0.05 if land.has("grounds") else 0.2)
 	while reach < most and height_at(direction.x * reach, direction.y * reach) > lowest:
 		reach += 0.5
 	return minf(reach, most)
@@ -558,6 +568,17 @@ func side_distance(point: Vector2) -> float:
 		var way := Vector2.from_angle(deg_to_rad(side[0]))
 		nearest = minf(nearest, point.distance_to(Geometry2D.get_closest_point_to_segment(point, way * EDGE_RADIUS, way * float(land["reach"]))))
 	return nearest
+
+
+## Whether this is on a boardwalk.
+func is_on_boards(point: Vector2) -> bool:
+	if not land.has("boards") or point.length() < EDGE_RADIUS - 10.0:
+		return false
+	for line in _boards:
+		for i in line.size() - 1:
+			if point.distance_to(Geometry2D.get_closest_point_to_segment(point, line[i], line[i + 1])) < BOARDS_HALF:
+				return true
+	return false
 
 
 ## Whether anyone can walk here without opening a gate first.

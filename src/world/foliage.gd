@@ -17,6 +17,8 @@ const FIR_MODEL := preload("res://assets/models/woodland/fir.glb")
 const PINE_MODEL := preload("res://assets/models/woodland/pine.glb")
 const CYPRESS_MODEL := preload("res://assets/models/woodland/cypress.glb")
 const FROND_MODEL := preload("res://assets/models/woodland/frond.glb")
+const MODELS := preload("res://src/world/find_model.gd")
+const MANGROVE_GREENS: Array[Color] = [Color("6f8f4a"), Color("7f9a4c"), Color("658550")]
 const EVERGREEN := Color(0, 0, 0, 0)
 const AREA := 16.0
 const TREE_GREENS: Array[Color] = [Color("79964a"), Color("93a950"), Color("738d46"), Color("a5af52")]
@@ -60,6 +62,8 @@ func build(map: MapData) -> void:
 				_add_cypress(at, tree[2] * 1.25)
 			"palm":
 				_add_palm(at, tree[2])
+			"mangrove":
+				_add_mangrove(at, tree[2])
 			_:
 				_add_tree(at, tree[2], in_blossom)
 		_understory(map, Vector2(at.x, at.z), tree[2])
@@ -138,6 +142,23 @@ func _add_palm(at: Vector3, height: float) -> void:
 		var size := height * _rng.randf_range(0.42, 0.52)
 		var pose := Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, tilt)
 		_place(FROND_MODEL, Transform3D(pose.scaled(Vector3.ONE * size), from), PALM.lightened(_rng.randf_range(0.0, 0.14)))
+
+
+## A spreading crown on a trunk that stands clear of the mud on arched roots.
+func _add_mangrove(at: Vector3, height: float) -> void:
+	_add_body(at, height * 0.05, height)
+	var wood: Node3D = MODELS.build("mangrove_trunk")
+	wood.position = at
+	wood.rotation.y = _rng.randf() * TAU
+	wood.scale = Vector3.ONE * height
+	add_child(wood)
+	var tint: Color = MANGROVE_GREENS[_rng.randi() % MANGROVE_GREENS.size()]
+	var crown := at + Vector3.UP * height * 0.8
+	_add_cluster(crown + Vector3.UP * height * 0.07, height * 0.2, tint.lightened(0.05))
+	for i in 7:
+		var angle := TAU * i / 7.0 + _rng.randf_range(-0.25, 0.25)
+		var out := Vector3(cos(angle), 0.0, sin(angle)) * height * _rng.randf_range(0.2, 0.33)
+		_add_cluster(crown + out + Vector3.UP * height * _rng.randf_range(-0.12, 0.03), height * _rng.randf_range(0.12, 0.18), tint.darkened(0.05 * (i % 3)))
 
 
 func _add_body(at: Vector3, radius: float, height: float) -> void:
