@@ -379,7 +379,7 @@ func _add_stones() -> void:
 				var point := path[i].lerp(path[i + 1], float(j) / count)
 				point += Vector2(_rng.randf_range(-0.14, 0.14), _rng.randf_range(-0.14, 0.14))
 				var size := _rng.randf_range(0.73, 0.96)
-				if _map.stream_distance(point) < 0.68:
+				if _map.stream_distance(point) < 0.68 or _map.is_on_boards(point) or _map.height_at(point.x, point.y) < _map.sea:
 					continue
 				var turn := Basis(Vector3.UP, _rng.randf() * TAU)
 				# The hut landing replaces the stone directly under its door.

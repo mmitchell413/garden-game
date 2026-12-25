@@ -347,6 +347,8 @@ func _part_grass() -> void:
 		positions.append(Vector4(at.x, at.y, at.z, 1.0))
 	positions.resize(Session.MAX_PLAYERS)
 	_meadow.set_gnomes(positions)
+	if _grounds:
+		_grounds.walkers = positions
 
 
 func _match_roster() -> void:

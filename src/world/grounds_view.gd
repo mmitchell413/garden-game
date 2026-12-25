@@ -10,13 +10,17 @@ const POST := preload("res://assets/models/boundaries/field_post.glb")
 const RAIL := preload("res://assets/models/boundaries/field_rail.glb")
 const STONE := Color("d8c8a8")
 const OLD_STONE := Color("b5a58a")
+const DRIFTWOOD := Color("9c8468")
+const ROPE := Color("c9b48a")
+const FLOATS: Array[Color] = [Color("c4704f"), Color("5f8f93"), Color("d6b25e")]
 const MOTE := Color("fff2b8")
 const NOTICE := 26.0
 const GAP := 1.5
 ## How long one stone of a wall or one bay of a fence is.
-const LENGTHS := {"wall": 1.1, "rail": 2.6, "hedge": 2.2, "rocks": 1.5}
+const LENGTHS := {"wall": 1.1, "rail": 2.6, "hedge": 2.2, "rocks": 1.5, "none": 2.4}
 const VIEWS := {
 	"alpine": "res://src/world/grounds/alpine_view.gd",
+	"lagoon": "res://src/world/grounds/lagoon_view.gd",
 	"mossy": "res://src/world/grounds/mossy_view.gd",
 	"prairie": "res://src/world/grounds/prairie_view.gd",
 	"seaside": "res://src/world/grounds/seaside_view.gd",
@@ -34,9 +38,12 @@ var _posts: Array[Transform3D] = []
 var _rails: Array[Transform3D] = []
 var _hedge := PackedVector2Array()
 var _rocks := PackedVector2Array()
+var _rope: FindMesh
 var _walls := StaticBody3D.new()
 ## The water of the streams and lakes beyond the old edge.
 var waters: Array[ShaderMaterial] = []
+## Where the gnomes stand, with 1 as the last number, or 0 where there is nobody.
+var walkers := PackedVector4Array()
 ## Gate -> the grounds that must be open before it opens.
 var _gates: Dictionary[Node3D, Array] = {}
 var _marks: Dictionary[String, Node3D] = {}
@@ -60,6 +67,8 @@ func build(map: MapData, ground: ShaderMaterial, backdrop: Backdrop) -> void:
 	if not _posts.is_empty():
 		BoundaryKit.batch(self, POST, _posts)
 		BoundaryKit.batch(self, RAIL, _rails)
+	if _rope:
+		_rope.show_in(self)
 	if not _hedge.is_empty():
 		var hedge := Foliage.new()
 		add_child(hedge)
@@ -153,15 +162,25 @@ func _add_old_edge() -> void:
 	var gates := {}
 	var free: Dictionary = {}
 	for id: String in _map.land["grounds"]:
-		if _map.land["grounds"][id]["cost"] > 0:
-			gates[id] = deg_to_rad(_map.land["grounds"][id]["gate"])
-		else:
-			free = _map.land["grounds"][id]
-	# Whole runs of stones from one gate to the next, so that no gap is left beside a post.
+		var ground: Dictionary = _map.land["grounds"][id]
+		if ground["cost"] == 0:
+			free = ground
+			continue
+		gates[id] = deg_to_rad(ground["gate"])
+		if _map.land["edge"] == "none":
+			# Deep water parts the grounds, so each has a fence of its own.
+			_add_run(deg_to_rad(ground["from"]), deg_to_rad(ground["to"]), [gates[id]])
+	if _map.land["edge"] != "none":
+		_add_run(deg_to_rad(free["to"]), deg_to_rad(free["from"] + 360.0), gates.values())
+	for id: String in gates:
+		_add_gate(Vector2.from_angle(gates[id]) * MapData.EDGE_RADIUS, gates[id], [id])
+
+
+## The old edge between two angles. Whole runs from one gate to the next, so that no gap is left
+## beside a post.
+func _add_run(from: float, end: float, gates: Array) -> void:
 	var beside := (GAP + 0.1) / MapData.EDGE_RADIUS
-	var from := deg_to_rad(free["to"])
-	var end := deg_to_rad(free["from"] + 360.0)
-	var angles := gates.values().map(func(gate: float) -> float: return from + fposmod(gate - from, TAU))
+	var angles := gates.map(func(gate: float) -> float: return from + fposmod(gate - from, TAU))
 	angles.sort()
 	for gate: float in angles + [end + beside]:
 		var to := gate - beside
@@ -170,8 +189,6 @@ func _add_old_edge() -> void:
 			var angle := lerpf(from, to, (i + 0.5) / count)
 			_lay_edge(Vector2.from_angle(angle) * MapData.EDGE_RADIUS, angle, (to - from) * MapData.EDGE_RADIUS / count)
 		from = gate + beside
-	for id: String in gates:
-		_add_gate(Vector2.from_angle(gates[id]) * MapData.EDGE_RADIUS, gates[id], [id])
 
 
 func _add_side(side: Array) -> void:
@@ -199,6 +216,8 @@ func _lay_edge(point: Vector2, angle: float, length: float) -> void:
 			_hedge.append(point)
 		"rocks":
 			_rocks.append(point)
+		"none":
+			_lay_rope(point, along, length)
 	# Taller than it looks, so that nobody hops over from a slope.
 	Props.add_box(_walls, Vector3(0.5, 4.4, length * 1.08), _map.on_ground(point) + Vector3.UP * 1.2, Basis(Vector3.UP, -angle))
 
@@ -219,6 +238,22 @@ func _lay_rails(point: Vector2, angle: float, along: Vector2, length: float) -> 
 	for height: float in [0.55, 1.15]:
 		var span := to - from + Vector3.UP * _rng.randf_range(-0.05, 0.05)
 		_rails.append(Transform3D(Basis(Quaternion(Vector3.RIGHT, span.normalized())).scaled_local(Vector3(span.length(), 1.0, 1.0)), from + Vector3.UP * height + span * 0.5))
+
+
+## A net rope with floats between two posts, for a fence that stands in the water.
+func _lay_rope(point: Vector2, along: Vector2, length: float) -> void:
+	if not _rope:
+		_rope = FindMesh.new()
+	var from := _map.on_ground(point - along * length / 2.0)
+	var to := _map.on_ground(point + along * length / 2.0)
+	for foot: Vector3 in [from, to]:
+		var lean := Vector3(_rng.randf_range(-0.05, 0.05), 0.0, _rng.randf_range(-0.05, 0.05))
+		_rope.limb([foot + Vector3.DOWN * 0.4, foot + Vector3.UP * 0.7, foot + Vector3.UP * 1.5 + lean], [0.1, 0.09, 0.085], DRIFTWOOD, DRIFTWOOD.lightened(0.1), 1.0, Vector3.RIGHT, 10)
+	for height: float in [0.62, 1.22]:
+		var middle := (from + to) / 2.0 + Vector3.UP * (height - 0.16)
+		_rope.limb([from + Vector3.UP * height, middle, to + Vector3.UP * height], [0.028, 0.028], ROPE, ROPE, 1.0, Vector3.UP, 8, 14)
+		if height > 1.0:
+			_rope.lump(middle, Vector3(0.12, 0.14, 0.12), FLOATS[_rng.randi() % FLOATS.size()], Color("e8dcc0"), 0.03)
 
 
 ## Grouped by direction, so that the walls behind your back are not drawn.

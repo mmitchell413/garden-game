@@ -12,6 +12,8 @@ uniform float root_strength = 0.0;
 uniform float ground_size = 128.0;
 // Sand lies just above the sea, and bare rock on steep mountain slopes.
 uniform float sea_level = -1000.0;
+// 1 where white coral sand covers the shallows on the east side.
+uniform float coral_sand = 0.0;
 uniform float rockiness = 0.0;
 // Loose stones on a mountain side: its direction, the cosine of half its width, and where it starts.
 uniform vec4 loose_slope = vec4(1.0, 0.0, 2.0, 0.0);
@@ -218,6 +220,7 @@ void fragment() {
 		float strand = 1.0 - smoothstep(0.014, 0.065, abs(tide - 0.24));
 		vec3 sand = garden_pigment(sand_color) * (0.78 + 0.21 * wash + 0.13 * brush + 0.074 * speck);
 		sand *= mix(vec3(1.0), vec3(0.66, 0.73, 0.82), wet);
+		sand = mix(sand, vec3(0.6, 0.84, 0.75) * (0.8 + 0.16 * wash + 0.12 * brush), coral_sand * smoothstep(30.0, 42.0, at.x) * smoothstep(-0.02, -0.3, dry));
 		// Short windrows of pale sand collect above the tide.
 		float ridge = sin(62.0 * tide + 3.0 * brush + 1.5 * speck);
 		sand *= 1.0 + 0.085 * fine * (1.0 - wet) * smoothstep(0.4, 0.75, brush) * ridge;

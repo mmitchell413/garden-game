@@ -27,6 +27,8 @@ const BOUNCE_SPEED := 6.4
 const STRIDE := 1.15
 const DEEP_SNOW := 0.15
 const BEACH_WIDTH := 9.0
+## Sand reaches this far above the sea, and grass begins higher up.
+const SANDY := 1.4
 const PATH_HALF := 1.0
 ## Where the third-person camera sits from the eyes: right, up and back. High enough to see
 ## the gaps between plants.
@@ -354,6 +356,8 @@ func _underfoot() -> String:
 	if piece:
 		return layout.kind_of(piece).tread
 	var at := Vector2(position.x, position.z)
-	if map.land.has("shore") and at.length() > float(map.land["shore"]) - BEACH_WIDTH:
+	if map.is_on_boards(at):
+		return "wood"
+	if map.land.has("shore") and at.length() > float(map.land["shore"]) - BEACH_WIDTH and position.y < map.sea + SANDY:
 		return "sand"
 	return "stone" if map.path_distance(at) < PATH_HALF else "grass"

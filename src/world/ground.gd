@@ -41,6 +41,7 @@ func build(map: MapData, field: Texture2D) -> void:
 	ground_material.set_shader_parameter("barrow", Vector4(barrow[0], barrow[1], along.x, along.y))
 	ground_material.set_shader_parameter("loose_contacts", LOOSE_CONTACTS)
 	ground_material.set_shader_parameter("sea_level", maxf(map.sea, -1000.0))
+	ground_material.set_shader_parameter("coral_sand", 1.0 if map.land["home"] == "hut" else 0.0)
 	if map.land.get("grounds", {}).has("pools"):
 		var pools: Dictionary = map.land["grounds"]["pools"]
 		var toward := Vector2.from_angle(deg_to_rad((pools["from"] + pools["to"]) / 2.0))

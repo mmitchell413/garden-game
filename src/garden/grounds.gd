@@ -10,6 +10,7 @@ const SEASIDE := preload("res://src/garden/grounds/seaside.gd")
 ## What each garden's own grounds offer. See ground_work.gd.
 const WORK := {
 	"alpine": preload("res://src/garden/grounds/alpine.gd"),
+	"lagoon": preload("res://src/garden/grounds/lagoon.gd"),
 	"mossy": preload("res://src/garden/grounds/mossy.gd"),
 	"prairie": preload("res://src/garden/grounds/prairie.gd"),
 	"seaside": SEASIDE,
@@ -79,10 +80,16 @@ static func prompt(place: Place, action: String, day: int, hour: float, market: 
 static func hint(place: Place, day: int, hour: float, market: Market, feet: Vector2) -> String:
 	if not has(place):
 		return ""
+	var nearest := ""
+	var gap := INF
 	for what: String in open_spots(place, market):
 		var spot: Array = WORK[place.id].SPOTS[what]
-		if feet.distance_to(spot[1]) < spot[2] and not WORK[place.id].is_offered(what, day, hour, market):
-			return WORK[place.id].hint(what, day, hour, market)
+		var far := feet.distance_to(spot[1])
+		if far < minf(spot[2], gap) and not WORK[place.id].is_offered(what, day, hour, market):
+			nearest = what
+			gap = far
+	if nearest != "":
+		return WORK[place.id].hint(nearest, day, hour, market)
 	for side: Array in place.land["sides"]:
 		if side[3] and feet.distance_to(Vector2.from_angle(deg_to_rad(side[0])) * SIDE_GATE) < GATE_REACH:
 			for ground: String in [side[1], side[2]]:

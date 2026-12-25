@@ -646,7 +646,15 @@ func _check_walls(map: MapData) -> void:
 		if ground["cost"] == 0:
 			free = ground
 	var line := PackedVector2Array()
-	for i in 1100:
+	if map.land["edge"] == "none":
+		# On an island each closed place has a fence of its own, and deep water at both ends of it.
+		for ground: Dictionary in map.land["grounds"].values():
+			for i in (500 if ground["cost"] > 0 else 0):
+				line.append(Vector2.from_angle(deg_to_rad(lerpf(ground["from"], ground["to"], i / 499.0))) * MapData.EDGE_RADIUS)
+			for end: float in ([ground["from"], ground["to"]] if ground["cost"] > 0 else []):
+				for i in 130:
+					line.append(Vector2.from_angle(deg_to_rad(end)) * (MapData.EDGE_RADIUS + i * 0.2))
+	for i in (1100 if map.land["edge"] != "none" else 0):
 		line.append(Vector2.from_angle(deg_to_rad(lerpf(free["to"], free["from"] + 360.0, i / 1100.0))) * MapData.EDGE_RADIUS)
 	for side: Array in map.land["sides"]:
 		for i in 130:

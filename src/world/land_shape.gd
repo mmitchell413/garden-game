@@ -14,6 +14,13 @@ const MEADOW_RISE := 7.0
 const SCREE_RISE := 8.5
 const HILL_RISE := 4.6
 const HILL_RADIUS := 13.0
+## How far below the sea the flats beside Lagoon Isle lie, and how high its boardwalk stands.
+const REEF_FLAT := 0.66
+const MUD_FLAT := 0.3
+const POOL_DEPTH := 0.68
+const BOARDWALK := 0.24
+const CAY := 0.85
+const GROVE_TOP := 1.7
 
 
 static func grounds(map: MapData, point: Vector2, inner: float, rise: float, openness: float, village: float) -> float:
@@ -23,6 +30,8 @@ static func grounds(map: MapData, point: Vector2, inner: float, rise: float, ope
 			return _seaside(map, point, inner, rise, openness, village)
 		"chalet":
 			return _alpine(map, point, inner, rise, openness, village)
+		"hut":
+			return _lagoon(map, point, height)
 		"farmhouse":
 			height += _hill(point, map.land["grounds"]["windmill"]["top"], 5.6, 17.0)
 		"stump":
@@ -128,3 +137,36 @@ static func _within(point: Vector2, ground: Dictionary, margin: float) -> float:
 	var turn := fposmod(rad_to_deg(point.angle()) - ground["from"], 360.0)
 	var width: float = ground["to"] - ground["from"]
 	return smoothstep(0.0, margin, turn) * smoothstep(0.0, margin, width - turn) if turn < width else 0.0
+
+
+## Three shallow places reach out from the beach, with deep water between them. "lobes" are the
+## round ends of each, as [x, z, radius].
+static func _lagoon(map: MapData, point: Vector2, height: float) -> float:
+	var lands: Dictionary = map.land["grounds"]
+	var waver := map._noise.get_noise_2dv(point * 3.0)
+	var reef := _beyond_lobes(point, lands["reef"]["lobes"]) + waver * 2.4
+	var flat := map.sea - REEF_FLAT + 0.07 * waver
+	for cay: Array in lands["reef"]["cays"]:
+		flat += (CAY + REEF_FLAT) * (1.0 - smoothstep(0.1, 1.0, point.distance_to(MapData.point_of(cay)) / float(cay[2]) + waver * 0.25))
+	var mangroves := _beyond_lobes(point, lands["mangroves"]["lobes"]) + waver * 2.4
+	var mud := map.sea - MUD_FLAT + 0.3 * waver
+	var beside := MapData.FAR
+	for boards: Array in map.land["boards"]:
+		beside = minf(beside, _along_walk(point, boards).x)
+	for pool: Array in lands["mangroves"]["pools"]:
+		mud = lerpf(map.sea - POOL_DEPTH, mud, smoothstep(0.8, 2.6, point.distance_to(MapData.point_of(pool))))
+	mud = lerpf(map.sea + BOARDWALK, mud, smoothstep(0.9, 2.3, beside))
+	var grove := _beyond_lobes(point, lands["vanilla"]["lobes"]) + waver * 2.0
+	var knoll := lerpf(map.sea - REEF_FLAT, GROVE_TOP + 0.5 * waver, smoothstep(0.0, 10.0, -grove))
+	for lobe: Vector2 in [Vector2(reef, flat), Vector2(mangroves, mud), Vector2(grove, knoll)]:
+		height = maxf(height, lerpf(height, lobe.y, (1.0 - smoothstep(-0.5, 5.0, lobe.x)) * smoothstep(37.0, 45.0, point.length())))
+	return height
+
+
+## How far it is to the nearest of some round ends that are joined to the middle of the island.
+static func _beyond_lobes(point: Vector2, lobes: Array) -> float:
+	var nearest := INF
+	for lobe: Array in lobes:
+		var end := MapData.point_of(lobe)
+		nearest = minf(nearest, point.distance_to(Geometry2D.get_closest_point_to_segment(point, end * 0.5, end)) - float(lobe[2]))
+	return nearest
