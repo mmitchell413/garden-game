@@ -45,7 +45,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 34
+const PROTOCOL := 35
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -595,6 +595,32 @@ func _bottle(id: int, hive: int, feet: Vector2) -> void:
 	if not patch.is_empty():
 		_spread_patch(patch)
 		save_garden()
+
+
+## Brushes the flowers of a plant, to pollinate it by hand.
+func brush(plant: int) -> void:
+	if is_host():
+		_brush(own_id(), plant)
+	elif mode == Mode.GUEST:
+		_request_brush.rpc_id(HOST_ID, plant)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_brush(plant: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode != Mode.HOST or not _places.has(id) or _is_hurrying(id) or not garden.plants.has(plant):
+		return
+	if _places[id].distance_to(MapData.spot_position(garden.plants[plant]["spot"])) < MapData.REACH + REACH_ALLOWANCE:
+		_brush(id, plant)
+
+
+func _brush(id: int, plant: int) -> void:
+	if sleepers.has(id) or _curtain_left > 0.0:
+		return
+	var patch := garden.brush(plant, clock.hour)
+	if not patch.is_empty():
+		patch["brushed"]["by"] = id
+		_spread_patch(patch)
 
 
 ## Works on a resource node with the tool in hand.

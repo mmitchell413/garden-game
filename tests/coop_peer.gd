@@ -129,6 +129,7 @@ func _run_player() -> void:
 		Session.bottle_honey(hive, Vector2.ZERO)
 	_check(await _wait_for(func() -> bool: return Session.garden.market.jars.get("clover", 0) == 1, 4.0),
 		"two guests at the same tap share one jar")
+	await _brush_together(own)
 	if _role == "guest":
 		var map := Place.here.map()
 		own.position = map.on_ground(map.festival_stops[_slot - 1]) + Vector3.UP * 0.1
@@ -146,6 +147,38 @@ func _run_player() -> void:
 	else:
 		await _seconds(1.0)
 	Session.leave()
+
+
+## Two guests brush the same flowers at once, and a third is too far away.
+func _brush_together(own: Gnome) -> void:
+	var spot := BED + Vector2(3, 1)
+	if _role == "host":
+		Session.garden._put_plant(900, {"species": "blueberry", "spot": spot, "growth": Species.find("blueberry").days - Species.find("blueberry").bloom_days() * 0.9, "luck": 0.0}.merged(Garden.NEW_PLANT))
+		Session._spread_patch({"plants": {900: Session.garden.plants[900].duplicate()}})
+	var is_flowering := await _wait_for(func() -> bool: return Session.garden.plants.has(900), 4.0)
+	_check(is_flowering, "everyone sees the flowers")
+	if not is_flowering:
+		return
+	if _slot == 3:
+		own.position = Vector3(0.0, 0.3, 9.0)
+	elif _role == "guest":
+		own.position = MapData.spot_position(spot, 0.34) + Vector3(_slot - 1.5, 0.0, 0.8)
+	var brushed: Array[int] = []
+	var note := func(patch: Dictionary) -> void:
+		if patch.has("brushed"):
+			brushed.append(patch["brushed"]["by"])
+	Session.garden_changed.connect(note)
+	await _seconds(0.8)
+	if _slot == 3:
+		Session.brush(900)
+	elif _role == "guest":
+		await _seconds(0.3)
+		Session.brush(900)
+	_check(await _wait_for(func() -> bool: return Session.garden.plants[900]["pollinated"], 4.0), "everyone sees the brushed flowers")
+	await _seconds(0.5)
+	_check(brushed.size() == 1, "two brushes at once count once, saw %d" % brushed.size())
+	_check(brushed.all(func(id: int) -> bool: return Session.roster[id]["coat"] in [1, 2]), "nobody can brush from across the garden")
+	Session.garden_changed.disconnect(note)
 
 
 ## Everyone plants a square of their own at the same time, then turns in one after another.

@@ -1618,6 +1618,36 @@ func _fill_hives(day: int) -> int:
 	return filled
 
 
+## Whether brushing a plant's flowers now would do it good.
+func can_brush(id: int, hour: float) -> bool:
+	if not plants.has(id) or plants[id]["well_set"]:
+		return false
+	return Pollination.level_by_brush(self, id, hour) > Pollination.level_of(plants[id])
+
+
+## The plants that brushing this one would help: itself, and others of its kind close by.
+func brush_round(id: int, hour: float) -> Array[int]:
+	var ids: Array[int] = []
+	if not can_brush(id, hour):
+		return ids
+	ids.append(id)
+	for other in plants:
+		if other != id and plants[other]["species"] == plants[id]["species"] \
+				and plants[other]["spot"].distance_to(plants[id]["spot"]) <= Pollination.BRUSH_AROUND and can_brush(other, hour):
+			ids.append(other)
+	return ids
+
+
+## Carries pollen by hand between the flowers of a plant and its kin close by. Does nothing if that would not help, such
+## as when a friend was just ahead.
+func brush(id: int, hour: float) -> Dictionary:
+	var changed := {}
+	for each in brush_round(id, hour):
+		Pollination.raise(plants[each], Pollination.level_by_brush(self, each, hour))
+		changed[each] = plants[each].duplicate()
+	return {"plants": changed, "brushed": {"plant": id}} if changed else {}
+
+
 func bottle_honey(id: int, feet: Vector2) -> Dictionary:
 	var hive: Dictionary = layout.pieces.get(id, {})
 	if hive.get("kind") != "beehive" or not hive.has("honey"):

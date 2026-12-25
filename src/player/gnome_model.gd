@@ -38,6 +38,8 @@ var _head: Node3D
 var _stride := 0.0
 var _swing := 0.0
 var _wave_left := 0.0
+var _brush_left := 0.0
+var _wanted := -1
 var _tool := -1
 var _held: ToolModel
 var _swing_left := 0.0
@@ -165,7 +167,11 @@ func set_shadow_only(only: bool) -> void:
 
 
 func show_tool(tool: int, shown: bool) -> void:
-	hold_tool(tool)
+	if tool != _wanted:
+		# Taking another tool puts the brush away.
+		_wanted = tool
+		_brush_left = 0.0
+	hold_tool(ToolModel.BRUSH if _brush_left > 0.0 else tool)
 	_held.visible = shown
 
 
@@ -179,7 +185,7 @@ func hold_tool(tool: int) -> void:
 	_swing_left = 0.0
 	if _held:
 		_held.queue_free()
-	_held = ToolModel.create(tool as Garden.Tool)
+	_held = ToolModel.create(tool)
 	_arms[1].add_child(_held)
 	_pose_tool(0.0, 0.0)
 	_pose_coat()
@@ -188,6 +194,11 @@ func hold_tool(tool: int) -> void:
 
 func swing_tool() -> void:
 	_swing_left = SWING_SECONDS
+
+
+## The brush comes out at once and goes away by itself.
+func brush() -> void:
+	_brush_left = ToolModel.BRUSH_SECONDS
 
 
 func wave() -> void:
@@ -219,6 +230,7 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 	_legs[1].rotation.x = -step * 0.8
 	_arms[0].basis = Basis.from_euler(Vector3(-step * 0.7, 0, -REST_SPREAD))
 	_swing_left = maxf(_swing_left - delta, 0.0)
+	_brush_left = maxf(_brush_left - delta, 0.0)
 	var swing := ToolModel.stroke(1.0 - _swing_left / SWING_SECONDS)
 	# Shift weight from the hips as the watering can tips. Keep both feet
 	# planted and move the arms, cloth and tool in the same frame.
@@ -282,6 +294,12 @@ func _pose_tool(step: float, swing: float, raised := 0.0) -> void:
 			reach += 0.72 * swing
 			pitch = 0.04 - 0.18 * swing
 			_held.snip(smoothstep(0.56, 1.0, swing))
+		ToolModel.BRUSH:
+			var t := 1.0 - _brush_left / ToolModel.BRUSH_SECONDS
+			var dab := ToolModel.brush_dab(t)
+			reach += 0.95 * ToolModel.brush_reach(t) + 0.07 * dab
+			pitch = 0.1 + 0.34 * dab
+			yaw += 0.24 * dab
 		Garden.Tool.CAN, Garden.Tool.BASKET:
 			spread = 0.72
 			reach += 0.18 + 0.42 * swing

@@ -33,7 +33,7 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | M | Places: your gardens and the neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
 | C | Today: what the garden needs, the calendar and forecast, and letters |
-| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, or take the Mole Road at the round door |
+| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, or brush the flowers of a crop |
 | Y and N | Agree to a trip a friend suggests, or not yet |
 | G | Wave |
 | T | Let an hour pass (host only, a preview control) |
@@ -170,7 +170,7 @@ an Xbox controller.
 | LT | Right tool for what you are looking at. Turn a decoration while building |
 | LB and RB | Change tool |
 | A | Hop |
-| X | Talk, sleep or travel. Move a piece while building |
+| X | Talk, sleep, travel or brush flowers. Move a piece while building |
 | Y | Next seed packet. Turn a piece while building. Say yes to a trip |
 | B | Close a page. Hold to take a piece back. Say no to a trip |
 | D-pad | Left for the camera, up to build, down for the inventory, right to let an hour pass. Left and right change group while building |
@@ -274,6 +274,10 @@ visitor. Friends share discoveries and rewards across all gardens.
 - Wind carries corn pollen. A block of four plants gives an extra ear on each, and three rows of
   five can grow bigger ears. What pollination adds lasts until you pick, and a crop without it
   still gives its usual harvest.
+- No bees yet, or a crop under glass? Look at a fruiting crop in flower and press **E** to brush
+  its flowers by hand, along with others of its kind close by. The offer shows only while it is in
+  flower and brushing would help. Vanilla (before noon) and dragon
+  fruit (7 PM to 8 AM) are pollinated only this way, and cacao grows bigger pods from it.
 - Look for a frog on the stones of an uncovered lily pond above 50°F, even in rain.
 - Watch the birdhouse from a few steps away in daylight. The robin visits in every season.
   Storms and hail keep all five visitors away from their shelters.

@@ -48,6 +48,10 @@ var is_at_tunnel := false
 var seat_target := Vector2i.ZERO
 ## The neighbor close enough to talk to, or "".
 var neighbor := ""
+## The plant in view whose flowers a brush would help now, or 0.
+var brush_target := 0
+## How many plants one round with the brush would help.
+var brush_count := 0
 ## True while the calendar, journal or a stall covers the view, so nothing is worked unseen.
 var is_reading := false
 ## True while the plans are out, when the same keys choose what to build.
@@ -65,6 +69,7 @@ var _held: ToolModel
 var _wait := 0.0
 var _swing_left := 0.0
 var _swap_dip := 0.0
+var _brush_left := 0.0
 var _recovery := Transform3D.IDENTITY
 var _repeating := false
 ## The plant or square last worked, so holding the button never repeats on the same spot.
@@ -105,6 +110,9 @@ func choose(new_tool: Garden.Tool) -> void:
 	if new_tool == tool:
 		return
 	tool = new_tool
+	if is_brushing():
+		_brush_left = 0.0
+		_wait = 0.0
 	_show_tool()
 	_look()
 	picked_tool.emit()
@@ -119,9 +127,9 @@ func _show_tool() -> void:
 		_held.queue_free()
 	_swing_left = 0.0
 	_repeating = false
-	_held = ToolModel.create(tool)
+	_held = ToolModel.create(ToolModel.BRUSH if _brush_left > 0.0 else tool)
 	_hand.add_child(_held)
-	if tool in ToolModel.LONG:
+	if tool in ToolModel.LONG and _brush_left <= 0.0:
 		_held.position = -ToolModel.CROSSBAR if tool == Garden.Tool.SHOVEL else -ToolModel.HOE_END
 		_support.position = _held.position + ToolModel.SUPPORT
 	_swap_dip = 1.0
@@ -157,6 +165,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			talked.emit(neighbor)
 		elif is_at_tunnel:
 			reached_tunnel.emit()
+		elif brush_target:
+			_brush()
+		elif is_brushing():
+			# A second press is meant for the flowers too, not for the bench behind them.
+			pass
 		elif seat_target != Session.NO_SEAT:
 			Session.sit(seat_target.x, seat_target.y)
 		return
@@ -360,6 +373,7 @@ func _look() -> void:
 		is_at_tunnel = false
 		neighbor = ""
 		target = {}
+		brush_target = 0
 		node_target = 0
 		offer = {}
 		_look_around_room()
@@ -378,6 +392,11 @@ func _look() -> void:
 	neighbor = Place.here.map().neighbor_near(feet) if is_playing else ""
 	is_at_tunnel = is_playing and Place.here.map().is_at_tunnel(feet) and _is_facing(Place.here.map().tunnel)
 	target = _beds.look_at_soil(global_position, -global_basis.z, tool) if is_playing else {}
+	var brushed: Array[int] = []
+	if not is_brushing():
+		brushed = Session.garden.brush_round(target.get("plant", 0), Session.clock.hour)
+	brush_target = brushed[0] if brushed else 0
+	brush_count = brushed.size()
 	offer = Session.garden.offer(tool, target["spot"], packet_id(), Session.today(), dig_count) if not target.is_empty() else {}
 	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):
 		offer["can"] = false
@@ -518,11 +537,30 @@ func _use(spot: String) -> void:
 		Session.use_tool(tool, target["spot"], packet_id(), dig_count)
 
 
+func is_brushing() -> bool:
+	return _brush_left > 0.0
+
+
+## The gnome swaps the tool in hand for a soft brush for a moment.
+func _brush() -> void:
+	Session.brush(brush_target)
+	_brush_left = ToolModel.BRUSH_SECONDS
+	_wait = ToolModel.BRUSH_SECONDS
+	brush_target = 0
+	_gnome.brush()
+	_show_tool()
+	_swap_dip = 0.6
+
+
 func _move_hand(delta: float) -> void:
+	if _brush_left > 0.0:
+		_brush_left = maxf(_brush_left - delta, 0.0)
+		if _brush_left <= 0.0:
+			_show_tool()
 	_swing_left = maxf(_swing_left - delta, 0.0)
 	_swap_dip = maxf(_swap_dip - delta * 4.0, 0.0)
 	_hand.visible = not is_building and not is_reading and not _gnome.is_sitting and not Session.is_in_bed(_gnome.peer_id)
-	_support.visible = tool in ToolModel.LONG and not _gnome.is_waving()
+	_support.visible = tool in ToolModel.LONG and _brush_left <= 0.0 and not _gnome.is_waving()
 	# Keep the tools near the camera to clear the ground when looking down.
 	# Compensate for the player's lens without changing the aiming ray.
 	var lens := tan(deg_to_rad(Settings.field_of_view * 0.5)) / tan(deg_to_rad(37.5))
@@ -534,7 +572,15 @@ func _move_hand(delta: float) -> void:
 	var strike := smoothstep(0.16, 0.49, t) * (1.0 - smoothstep(0.57, 0.94, t))
 	var lift := reach * (1.0 - strike)
 	var roll := -1.35
-	match tool:
+	match ToolModel.BRUSH if _brush_left > 0.0 else int(tool):
+		ToolModel.BRUSH:
+			t = 1.0 - _brush_left / ToolModel.BRUSH_SECONDS
+			reach = ToolModel.brush_reach(t)
+			lift = 0.0
+			var dab := ToolModel.brush_dab(t)
+			_hand.position = Vector3(0.29, -0.22, -0.49) + Vector3(-0.17, 0.19, -0.17) * reach + Vector3(0.03, 0.016, 0.0) * dab
+			_hand.rotation = Vector3(0.2 + 0.16 * reach + 0.13 * dab, 0.5 + 0.2 * dab, 0.2)
+			roll = -0.9
 		Garden.Tool.SHOVEL:
 			_hand.position = Vector3(0.32, -0.253, -0.48) + Vector3(0.005, 0.012, -0.09) * reach
 			_hand.rotation = Vector3(0.06 + 0.12 * lift - 0.30 * strike, 0.86 - 0.32 * reach, 0.46 - 0.83 * strike)
@@ -567,7 +613,7 @@ func _move_hand(delta: float) -> void:
 			_hand.rotation = Vector3(0.26 - 0.11 * reach, 0.61 + 0.09 * reach, 0.48 - 0.22 * strike)
 			_held.snip(smoothstep(0.32, 0.46, t) * (1.0 - smoothstep(0.58, 0.84, t)))
 
-	if tool in ToolModel.LONG:
+	if tool in ToolModel.LONG and _brush_left <= 0.0:
 		_hand.position += Vector3(0.085, -0.141, 0.0) * (1.0 - reach)
 	var dip := smoothstep(0.0, 1.0, _swap_dip)
 	_hand.position.y += 0.04 * lift - 0.56 * dip
@@ -577,11 +623,13 @@ func _move_hand(delta: float) -> void:
 	if _repeating and t < 0.26:
 		_hand.transform = _recovery.interpolate_with(_hand.transform, smoothstep(0.0, 0.26, t))
 	_glove.basis = ToolModel.grip_basis(roll)
-	if tool == Garden.Tool.SHOVEL:
+	if tool == Garden.Tool.SHOVEL and _brush_left <= 0.0:
 		_glove.basis = Basis(Vector3.UP, PI / 2) * ToolModel.grip_basis(-2.65)
 	_sleeve.position = _glove.basis * WRIST
 	var elbow := Vector3(0.62, -0.56, -0.16)
-	if tool == Garden.Tool.CAN:
+	if _brush_left > 0.0:
+		pass
+	elif tool == Garden.Tool.CAN:
 		elbow = Vector3(1.04, -0.4 + 0.11 * reach, -0.39)
 	elif tool == Garden.Tool.BASKET:
 		elbow = Vector3(0.85, -0.47, -0.28)

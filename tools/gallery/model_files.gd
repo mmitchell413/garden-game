@@ -37,7 +37,7 @@ const LOOKS := [
 	["gnome_beard", F.HAIR], ["gnome_braids", F.HAIR], ["gnome_bun", F.HAIR], ["gnome_hair", F.HAIR], ["gnome_face", F.SKIN],
 	["gnome_hat", F.FELT], ["gnome_belt", F.LEATHER], ["gnome_hand", F.LEATHER], ["gnome_leg", F.LEATHER], ["gnome_", F.WOOL],
 	["grip", F.LEATHER], ["wave", F.LEATHER], ["sleeve", F.WOOL], ["basket", F.WICKER], ["watering_can", F.TIN],
-	["calyx", "crop"], ["radish", "crop"], ["tomato", "crop"], ["oak_", F.JOINERY], ["", F.TOOL],
+	["calyx", "crop"], ["soft_brush", F.JOINERY], ["radish", "crop"], ["tomato", "crop"], ["oak_", F.JOINERY], ["", F.TOOL],
 ]
 
 

@@ -19,7 +19,7 @@ const CHANGEABLE: Dictionary[String, String] = {
 	"move_forward": "Walk forward", "move_back": "Walk back", "move_left": "Walk left",
 	"move_right": "Walk right", "skip_along": "Skip along", "jump": "Hop",
 	"use_tool": "Use tool", "right_tool": "Right tool, or turn a decoration", "next_seed": "Next seeds, or turn a piece",
-	"interact": "Talk, sleep or travel", "build": "Build", "move_piece": "Move a piece", "take_back": "Take a piece back",
+	"interact": "Talk, sleep, travel or brush flowers", "build": "Build", "move_piece": "Move a piece", "take_back": "Take a piece back",
 	"menu": "Open the menu", "calendar": "Today and calendar", "inventory": "Inventory", "journal": "Journal",
 	"places": "Places", "camera": "Camera and album", "wave": "Wave", "pass_hour": "Let an hour pass",
 	"toggle_view": "Switch first and third person",

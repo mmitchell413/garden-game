@@ -140,6 +140,10 @@ func watering_can() -> ToolModel:
 	return belt.watering_can() if is_own and belt and not _outside else _model.watering_can()
 
 
+func brush() -> void:
+	_model.brush()
+
+
 func swing_tool() -> void:
 	_model.swing_tool()
 

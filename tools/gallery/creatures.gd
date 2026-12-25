@@ -27,6 +27,7 @@ static func gnomes() -> Array[Exhibit]:
 	all.append(_gnome("Movements", "Skipping", plain, -1, Gnome.SKIP_SPEED))
 	all.append(_gnome("Movements", "Waving", plain, -1, 0.0, "wave"))
 	all.append(_gnome("Movements", "Waving with a tool", plain, Garden.Tool.SHOVEL, 0.0, "wave"))
+	all.append(_gnome("Movements", "Brushing flowers", plain, Garden.Tool.TROWEL, 0.0, "brush"))
 	for tool in Garden.TOOL_NAMES.size():
 		all.append(_gnome("Using each tool", Species.capitalized(Garden.TOOL_NAMES[tool]), {"hat": tool % 4, "coat": tool % 6}, tool, 0.0, "use"))
 	for tool in Garden.TOOL_NAMES.size():
@@ -55,13 +56,14 @@ static func _gnome(group: String, title: String, look: Dictionary, tool := -1, s
 		gnome.rotation.y = PI + (0.5 if now.tool >= 0 else 0.25)
 		return gnome)
 	made.can("Wave", func(gnome: GnomeModel) -> void: gnome.wave())
+	made.can("Brush flowers", func(gnome: GnomeModel) -> void: gnome.brush())
 	made.can("Use the tool", func(gnome: GnomeModel) -> void:
 		if now.tool >= 0:
 			use.call(gnome))
 	made.slide("Speed", 0.0, Gnome.SKIP_SPEED, speed, func(_who: GnomeModel, value: float) -> void: now.speed = value)
 	made.slide("Looks up or down", -0.6, 0.6, 0.0, func(_who: GnomeModel, value: float) -> void: now.look = value)
-	made.pick("Repeats", ["Nothing", "Wave", "Use the tool"], ["", "wave", "use"].find(repeats),
-		func(_who: GnomeModel, index: int) -> void: now.repeats = ["", "wave", "use"][index])
+	made.pick("Repeats", ["Nothing", "Wave", "Use the tool", "Brush flowers"], ["", "wave", "use", "brush"].find(repeats),
+		func(_who: GnomeModel, index: int) -> void: now.repeats = ["", "wave", "use", "brush"][index])
 	made.pick("Holds", ["Nothing"] + Garden.TOOL_NAMES, tool + 1, func(gnome: GnomeModel, index: int) -> void:
 		now.tool = index - 1
 		dress.call(gnome))
@@ -82,8 +84,12 @@ static func _gnome(group: String, title: String, look: Dictionary, tool := -1, s
 			now.again = AGAIN
 			if now.repeats == "wave":
 				gnome.wave()
+			elif now.repeats == "brush":
+				gnome.brush()
 			elif now.tool >= 0:
 				use.call(gnome)
+		if now.tool >= 0:
+			gnome.show_tool(now.tool, true)
 		gnome.animate(delta, now.speed, now.look), 0.62)
 
 
