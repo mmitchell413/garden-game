@@ -28,6 +28,8 @@ const MARKINGS := {
 }
 const COLUMNS := 5
 const TILE := Vector2(126.0, 104.0)
+## Above the picture on a tile, as much room as there is under the name.
+const ICON_TOP := 18.0
 const PREVIEW := Vector2i(334, 180)
 ## Narrower than this, the list has a column less.
 const ROOMY := 1040.0
@@ -752,14 +754,23 @@ func _make_tile(species: Species) -> Button:
 	focus.border_color = CozyTheme.INK
 	tile.add_theme_stylebox_override("focus", focus)
 	tile.custom_minimum_size = TILE
-	tile.icon = ToolIcons.plant(species)
-	tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	var picture := TextureRect.new()
+	picture.texture = ToolIcons.plant(species)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	picture.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	# Records have a second line under the name, so their pictures sit higher.
+	picture.offset_top = 6.0 if _page == RECORDS else ICON_TOP
+	tile.add_child(picture)
 	tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tile.add_theme_font_size_override("font_size", 16)
 	tile.add_theme_constant_override("line_spacing", -4)
 	var paper := CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 6, Color("f4e9d7"))
-	tile.add_theme_stylebox_override("hover", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 6))
+	var lit := CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 6)
+	# The name keeps to the room under the picture.
+	for box: StyleBoxTexture in [paper, lit]:
+		box.content_margin_top = 49.0
+	tile.add_theme_stylebox_override("hover", lit)
 	for state: String in ["normal", "pressed"]:
 		tile.add_theme_stylebox_override(state, paper)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -776,8 +787,7 @@ func _make_tile(species: Species) -> Button:
 	elif _page == RECORDS:
 		pass
 	elif not market.is_unlocked(species) and seeds == 0:
-		for state: String in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
-			tile.add_theme_color_override(state, Color(1.0, 1.0, 1.0, 0.6))
+		picture.modulate.a = 0.6
 		var lock := TextureRect.new()
 		lock.texture = ToolIcons.lock()
 		_put_in_corner(tile, lock)
