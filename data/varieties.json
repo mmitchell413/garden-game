@@ -21,7 +21,7 @@
 	"amber_thimble": {"plant": "raspberry", "name": "Amber Thimble", "marks": "Golden berries, softer and paler than the red ones.", "sure_by": 3,
 		"looks": {"fruit": {"color": "f0ab3c", "unripe": "e4e4b8"}}},
 	"cocoa_bell": {"plant": "bell_pepper", "name": "Cocoa Bell", "marks": "Glossy peppers the color of dark chocolate.",
-		"looks": {"fruit": {"color": "64352a"}}},
+		"looks": {"fruit": {"color": "6f3a28", "unripe": "5a4a2a"}}},
 	"white_ribbon": {"plant": "sweet_pea", "name": "White Ribbon", "marks": "All-white flowers on every stem.",
 		"looks": {"bloom": {"color": "fbfaf6", "colors": ["fbfaf6"]}}}
 }

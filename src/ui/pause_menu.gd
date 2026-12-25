@@ -8,7 +8,7 @@ signal left
 const KEYS := [
 	["{walk}", "walk"], ["{look}", "look"], ["{skip_along}", "skip along"], ["{jump}", "hop"],
 	["{use_tool}", "use tool"], ["{tools}", "change tool"], ["{right_tool}", "right tool"], ["{next_seed}", "next seeds"],
-	["{build}", "build"], ["{calendar}", "calendar"], ["{journal}", "journal and seeds"], ["{inventory}", "inventory and crafting"], ["{interact}", "sleep, talk or travel"],
+	["{build}", "build"], ["{calendar}", "calendar"], ["{journal}", "journal and seeds"], ["{inventory}", "inventory and crafting"], ["{interact}", "sleep, talk, travel or brush flowers"],
 	["{wave}", "wave"],
 ]
 const HOST_KEY := ["{pass_hour}", "let an hour pass"]

@@ -429,14 +429,17 @@ func _show_ribbon(id: String) -> void:
 ## Every variety there is. Those not found yet are only shadows, with the plant to look among.
 func _show_varieties(move_focus: bool, query: String) -> void:
 	var market := Session.garden.market
-	var shown := Variety.all().filter(func(variety: Variety) -> bool:
-		return query.is_empty() or variety.species.title.containsn(query) or (variety.is_known(market) and variety.title.containsn(query)))
+	var growing := Session.garden.growing_varieties()
+	# The seed box holds only packets, and the journal has everything there is to find.
+	var here := Variety.all().filter(func(variety: Variety) -> bool: return _shelf == "plants" or variety.is_known(market))
+	var shown := here.filter(func(variety: Variety) -> bool:
+		return query.is_empty() or variety.species.title.containsn(query) or ((variety.is_known(market) or variety.id in growing) and variety.title.containsn(query)))
 	shown.sort_custom(func(one: Variety, other: Variety) -> bool:
 		if one.species == other.species:
 			return Variety.all().find(one) < Variety.all().find(other)
 		return Species.all().find(one.species) < Species.all().find(other.species))
 	_empty.visible = shown.is_empty()
-	_empty.text = "No matches here. Clear the search or try another filter."
+	_empty.text = "No matches here. Clear the search or try another filter." if here else "No special seeds yet. Journal, Plants, Varieties shows what there is to find."
 	_browse.hide()
 	_illustration.visible = shown.is_empty()
 	for detail: Control in [_grid, _name, _kind, _preview, _facts, _record, _plant]:
@@ -451,12 +454,15 @@ func _show_varieties(move_focus: bool, query: String) -> void:
 	for variety: Variety in shown:
 		var is_known := variety.is_known(market)
 		var plant := Species.capitalized(variety.species.title)
-		var words := "%s\n%s  ·  %s" % [variety.title, plant, _seeds_text(variety, market)] if is_known else "%s\nNot found yet" % plant
+		var is_seen := is_known or variety.id in growing
+		var words := "%s\nNot found yet" % plant
+		if is_seen:
+			words = "%s\n%s  ·  %s" % [variety.title, plant, _seeds_text(variety, market) if is_known else "growing"]
 		var tile := CozyTheme.button(words, _pick_variety.bind(variety))
 		tile.custom_minimum_size = Vector2(266, 65)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
-		tile.icon = ToolIcons.variety(variety.id, 54) if is_known else ToolIcons.shadow(variety.id, SHADOW, 54)
+		tile.icon = ToolIcons.variety(variety.id, 54) if is_seen else ToolIcons.shadow(variety.id, SHADOW, 54)
 		_mark(tile, is_known)
 		tile.focus_entered.connect(_pick_variety.bind(variety))
 		_grid.add_child(tile)
@@ -481,18 +487,29 @@ func _show_variety() -> void:
 	var species := _variety.species
 	var left: int = market.seeds.get(_variety.packet, 0)
 	var is_known := _variety.is_known(market)
-	_name.text = _variety.title if is_known else "Not found yet"
+	var growing := Session.garden.growing_varieties()
+	var is_seen := is_known or _variety.id in growing
+	_name.text = _variety.title if is_seen else "Not found yet"
 	_kind.text = "A variety of %s" % species.title
 	_plant.disabled = left == 0
 	if is_known:
 		_facts.text = _variety.marks + "\n\nThe first harvest of each plant saves two %s that grow true." % species.starts_noun(2)
 		_record.text = GardenWords.planting_fit(species, Session.clock.day)
 		_plant.text = "Equip %s" % _variety.title if left else "At the seed stall, %d coins" % _variety.packet_price
-	else:
-		_facts.text = "Look among young %s you grow from ordinary %s. Every one has a small chance to be special." % [species.plural, species.starts_noun(2)]
-		_record.text = "The first is sure to turn up by your %s plant." % {3: "third", 8: "eighth"}[_variety.sure_by]
+	elif is_seen:
+		_facts.text = _variety.marks + "\n\nGrowing in the garden now. Pick it to save its %s." % species.starts_noun(2)
+		_record.text = GardenWords.planting_fit(species, Session.clock.day)
 		_plant.text = "No %s yet" % species.starts_noun(2)
-	_model.material_override = null if is_known else _shadow_paint()
+	else:
+		_facts.text = "Look among the young plants you grow from ordinary %s. Every one has a small chance to be special." % species.starts_noun(2)
+		var has_other := Variety.of(species).any(func(other: Variety) -> bool: return other.is_known(market) or other.id in growing)
+		var raised: int = market.variety_wait.get(species.id, 0)
+		var number: String = {3: "third", 8: "eighth"}[_variety.sure_by]
+		_record.text = "%s is sure to turn up by the %s plant%s." % ["Another" if has_other else "The first", number, " after the last find" if has_other else ""]
+		if raised:
+			_record.text += " You have raised %d so far." % raised
+		_plant.text = "No %s yet" % species.starts_noun(2)
+	_model.material_override = null if is_seen else _shadow_paint()
 	_model.rotation.y = -0.28
 	if _variety.id == "marigold":
 		_model.mesh = PlantShapes.cutting(species)
@@ -501,7 +518,8 @@ func _show_variety() -> void:
 	elif _variety.id in ["pea", "tomato"]:
 		_model.mesh = PlantShapes.cutting(species)
 		_look_at_model(1.0, 1.12)
-	elif _variety.looks.is_empty():
+	# The outline of a root alone could be anything.
+	elif _variety.looks.is_empty() or (_variety.looks.has("root") and not is_seen):
 		var look := {"variety": _variety.id, "size": 1.0, "fruit": -1.0, "bare": false}
 		_model.mesh = PlantShapes.mesh_for(species, look, 1)
 		_look_at_plant(species, look)

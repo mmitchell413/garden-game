@@ -52,6 +52,7 @@ func _ready() -> void:
 	_test_full_pollination()
 	_test_corn_blocks()
 	_test_pollination_elsewhere()
+	_test_brushing()
 	_test_photos()
 	_test_ribbons()
 	_test_picnic()
@@ -1462,6 +1463,69 @@ func _test_pollination_elsewhere() -> void:
 	_check(garden.plants[1]["pollinated"], "bees work in gardens nobody is in")
 
 
+## Like _put_flowering, but with its first flowers open.
+func _put_blooming(garden: Garden, id: int, species_id: String, spot: Vector2) -> void:
+	_put_flowering(garden, id, species_id, spot, 0.0)
+	while garden.stage_of(id) != Garden.Stage.FLOWERING or PlantShapes.look_of(garden, id)["fruit"] > 0.2:
+		garden.plants[id]["growth"] -= 0.05
+
+
+func _test_brushing() -> void:
+	const LEVEL := Garden.Pollination.Level
+	for case: Array in [["cucumber", 10.0, LEVEL.WELL], ["blueberry", 10.0, LEVEL.WELL], ["tomato", 10.0, LEVEL.FULL], ["cacao", 22.0, LEVEL.FULL],
+			["vanilla", 6.0, LEVEL.WELL], ["vanilla", 11.9, LEVEL.WELL], ["vanilla", 12.0, LEVEL.NONE], ["dragon_fruit", 18.9, LEVEL.NONE],
+			["dragon_fruit", 19.0, LEVEL.WELL], ["dragon_fruit", 7.0, LEVEL.WELL], ["dragon_fruit", 8.0, LEVEL.NONE],
+			["corn", 10.0, LEVEL.NONE], ["olive", 10.0, LEVEL.NONE], ["zinnia", 10.0, LEVEL.NONE]]:
+		var garden := _prepared_garden()
+		garden.current_day = MILD_DAY
+		_put_blooming(garden, 1, case[0], BED)
+		var patch := garden.brush(1, case[1])
+		_equal(patch.is_empty(), case[2] == LEVEL.NONE, "%s brushed at %.1f" % [case[0], case[1]])
+		_equal(Garden.Pollination.level_of(garden.plants[1]), case[2], "how well %s took it at %.1f" % [case[0], case[1]])
+		if case[2] != LEVEL.NONE:
+			_equal(patch["brushed"]["plant"], 1, "the patch names the plant")
+			_check(garden.brush(1, case[1]).is_empty(), "%s gains nothing from a second friend's brush" % case[0])
+			_check(GardenWords.pollen_text(garden, 1, _fine_day(), case[1]) != "", "%s says how it went" % case[0])
+	_equal(_prepared_garden().brush(7, 10.0), {}, "no such plant")
+	for species_id: String in ["blueberry", "dragon_fruit"]:
+		var pair := _prepared_garden()
+		pair.current_day = MILD_DAY
+		_put_blooming(pair, 1, species_id, BED)
+		pair.brush(1, 6.5)
+		_put_blooming(pair, 2, species_id, BED + Vector2(minf(Species.find(species_id).spacing, 5.0), 0))
+		pair.build("shade_cloth", Garden.square_of(BED + Vector2(4, 0)), Garden.square_of(BED + Vector2(4, 0)))
+		_check("again" in GardenWords.pollen_text(pair, 1, _fine_day(), 6.5), "the label offers %s another go" % species_id)
+		pair.brush(1, 6.5)
+		_equal(Garden.Pollination.level_of(pair.plants[1]), LEVEL.FULL, "a brush carries pollen between two %s under a cover" % species_id)
+	var young := _prepared_garden()
+	young.current_day = MILD_DAY
+	_put_blooming(young, 1, "cucumber", BED)
+	young.plants[1]["growth"] = 4.0
+	_check(not young.can_brush(1, 10.0), "nothing to brush before it flowers")
+	young.plants[1]["growth"] = Species.find("cucumber").days
+	_check(not young.can_brush(1, 10.0), "or once it is ripe")
+	young.plants[1]["growth"] -= 0.4
+	_check(not young.can_brush(1, 10.0), "or once its flowers have fallen")
+	_check("Setting fruit" in GardenWords.ready_text(young, 1, _fine_day()), "which the label shows")
+	var row := _prepared_garden()
+	row.current_day = MILD_DAY
+	for i in 5:
+		_put_blooming(row, i + 1, "cucumber", BED + Vector2(i * 1.2, 0))
+	_put_blooming(row, 9, "tomato", BED + Vector2(0, 1.2))
+	_equal(row.brush_round(1, 10.0), [1, 2, 3], "one round does its own kind close by")
+	_equal(row.brush(1, 10.0)["plants"].keys(), [1, 2, 3], "and the patch has them all")
+	_equal(row.brush_round(3, 10.0), [], "nothing left to do there")
+	_equal(row.brush_round(5, 10.0), [5, 4], "the rest still wait")
+	var vanilla := _prepared_garden()
+	vanilla.current_day = MILD_DAY
+	_put_blooming(vanilla, 1, "vanilla", BED)
+	_check("Open until noon" in GardenWords.pollen_text(vanilla, 1, _fine_day(), 8.0), "vanilla in the morning")
+	_check("Closed" in GardenWords.pollen_text(vanilla, 1, _fine_day(), 13.0), "vanilla after noon")
+	var usual := vanilla.yield_of(1)
+	vanilla.brush(1, 8.0)
+	_equal(vanilla.yield_of(1), usual + 1, "a brushed vanilla gives one extra")
+
+
 func _test_photos() -> void:
 	var album := preload("res://src/garden/photo_album.gd").new()
 	album.path = "user://test-garden-photos.dat"
@@ -1878,6 +1942,8 @@ func _test_several_varieties() -> void:
 			market.seeds[Species.SAVED + variety] = 0
 		if found.size() == 2:
 			break
+	for i in 200:
+		_check(Market.new().try_variety("snapdragon", i, Vector2i(i, 0), ["red_velvet"] as Array[String]) != "red_velvet", "one still growing does not come up again")
 	found.sort()
 	_equal(found, ["red_velvet", "snow_dragon"] as Array[String], "both snapdragons turn up within sixteen plants")
 	for variety in Variety.all():
@@ -1889,6 +1955,19 @@ func _test_several_varieties() -> void:
 		_check(ToolIcons.variety(variety.id) != ToolIcons.plant(variety.species), variety.title + " has its own picture")
 		_check(not variety.marks.is_empty(), variety.title + " can be told from the ordinary plant")
 	_check(Market.new().try_variety("kale", 1, Vector2i.ZERO) == "", "a plant without varieties is always ordinary")
+	var garden := _prepared_garden()
+	garden.market.seeds["tulip"] = 1
+	_sow(garden, BED, "tulip")
+	var tulip: Dictionary = garden.plants[garden.plant_at(BED)]
+	Garden.finish_year(Species.find("tulip"), tulip, 100)
+	tulip["growth"] = Garden.JUST_PLANTED - 0.1
+	garden.market.variety_wait["tulip"] = Variety.SURE_BY - 1
+	garden.pass_night(DayWeather.usual(MILD_DAY), DayWeather.usual(MILD_DAY))
+	_equal([tulip["variety"], garden.market.variety_wait["tulip"]], ["", Variety.SURE_BY - 1], "a bulb that has bloomed stays as it is")
+	tulip["variety"] = "candle_flame"
+	tulip["growth"] = Species.find("tulip").days
+	garden.use(Species.find("tulip").harvest_tool, BED)
+	_check(not garden.market.seeds.has("saved:candle_flame"), "only its first crop saves seeds")
 	market = Market.new()
 	market.coins = 1000
 	var before := market.to_dictionary()

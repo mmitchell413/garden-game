@@ -26,6 +26,7 @@ static func all() -> Array[Exhibit]:
 	made.append(_repeating("Bursts", "Digging", "GardenView.burst", _burst.bind(GardenView.CRUMB, soil, 16, 0.052, 2.16)))
 	made.append(_repeating("Bursts", "Trowel", "GardenView.burst", _burst.bind(GardenView.CRUMB, soil, 16, 0.028, 2.16)))
 	made.append(_repeating("Bursts", "Clippings", "GardenView.burst", _burst.bind(GardenView.CLIPPING, Color.WHITE, 9, 0.079, 1.48)))
+	made.append(_repeating("Bursts", "Brushed flowers", "src/world/pollen.gd", func(node: Node3D) -> void: GardenView.POLLEN.puff(node, Vector3.UP * 0.3)))
 	for material in RawMaterial.all():
 		made.append(_repeating("Bursts", "Gathering %s" % material.title, "NodesView.CHIPS", _burst.bind(GardenView.CRUMB, NodesView.CHIPS[material.id], 11, 0.045, 2.0)))
 	made.append(_watering())

@@ -73,8 +73,10 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 	if _shown != packet:
 		_portrait.texture = ToolIcons.variety(variety.id, 64) if variety else ToolIcons.plant(species, 64)
 		_shown = packet
-	_title.text = "%s · %s" % [variety.title, species.label()] if variety else species.label()
+	_title.text = variety.title if variety else species.label()
 	_subtitle.text = GardenWords.ready_text(garden, id, today)
+	if variety:
+		_subtitle.text = "%s · %s" % [species.label(), _subtitle.text]
 	_mark.text = GardenWords.mark_text(garden, id)
 	var scores := garden.needs(id, today)
 	for need: String in NEEDS:
@@ -88,8 +90,11 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 	var tip := GardenWords.plant_tip(garden, id, today, snow)
 	if _divider.visible and _mark.text == "" and tip != GardenWords.room_tip(garden, id):
 		_mark.text = GardenWords.crowd_text(garden, id)
+		# Some flowers open for a few hours only, so that is worth a second line.
 		if _mark.text == "":
 			_mark.text = _pollen(garden, id, today)
+		elif species.pollination in ["hand", "night", "midge"]:
+			_mark.text = ("%s\n%s" % [_mark.text, _pollen(garden, id, today)]).strip_edges()
 	_mark.visible = _mark.text != ""
 	_tip.text = Controls.fill(tip)
 
@@ -100,7 +105,7 @@ func _pollen(garden: Garden, id: int, today: DayWeather) -> String:
 	if id != _pollen_of or now > _pollen_until:
 		_pollen_of = id
 		_pollen_until = now + 500
-		_pollen_text = GardenWords.pollen_text(garden, id, today)
+		_pollen_text = GardenWords.pollen_text(garden, id, today, Session.clock.hour)
 	return _pollen_text
 
 

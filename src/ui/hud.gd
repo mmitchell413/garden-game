@@ -1138,7 +1138,8 @@ func _prompt_text() -> String:
 		if piece.has("honey"):
 			var action := "{interact}" if Settings.tap_to_hold else "Hold {interact}"
 			return "Filling the jar…" if _pour > 0.0 else "%s   Bottle %s" % [action, Market.HONEY[piece.honey].name.to_lower()]
-		return "Honeycomb   %d / %d   ·   Flowers speed it up" % [piece.get("comb", 0), Garden.FULL_COMB]
+		if not _belt.brush_target and not _belt.is_brushing():
+			return "Honeycomb   %d / %d   ·   Flowers speed it up" % [piece.get("comb", 0), Garden.FULL_COMB]
 	var path := _wildlife_path()
 	if path >= 0:
 		if Market.WINGS.perching(Session.clock.hour):
@@ -1148,8 +1149,10 @@ func _prompt_text() -> String:
 			return "{interact}   Watch the bird"
 		var index := Market.WINGS.species(path, Session.clock.day)
 		if Session.garden.market.butterflies & (1 << index) and not _featured_wings(path):
-			return "%s   ·   In your journal" % Market.WINGS.NAMES[index]
-		return "{interact}   Sweep the net"
+			if not _belt.brush_target and not _belt.is_brushing():
+				return "%s   ·   In your journal" % Market.WINGS.NAMES[index]
+		else:
+			return "{interact}   Sweep the net"
 	if _at_rod():
 		match Session.cork:
 			Session.FloatState.WAITING: return "Watch the cork for a bite…"
@@ -1167,6 +1170,11 @@ func _prompt_text() -> String:
 		return "{interact}   Talk to %s" % Neighbor.find(_belt.neighbor).title
 	if _belt.is_at_tunnel:
 		return "{interact}   Take the Mole Road to another garden"
+	if _belt.is_brushing():
+		return ""
+	if _belt.brush_target:
+		return ("{interact}   Brush the flowers%s\n%s" % [
+			" of %d plants" % _belt.brush_count if _belt.brush_count > 1 else "", _offer_prompt().replace("\n\n", "\n")]).strip_edges()
 	if _belt.seat_target != Session.NO_SEAT:
 		return ("%s\n{interact}   Sit down" % _offer_prompt()).strip_edges()
 	return _offer_prompt()
@@ -1243,6 +1251,12 @@ func _news_lines() -> Array[String]:
 	if Place.here.id == Place.HOME and Session.clock.day in [2, 3, 4, 6, 7] and Session.garden.first_days.enabled:
 		lines = _morning_report.duplicate()
 		lines.push_front(Session.garden.first_days.clue(Session.clock.day))
+	# The card has room for two, and a find is the rarest news of all.
+	for variety in Variety.all():
+		var find := GardenWords.find_note(variety)
+		if find in lines:
+			lines.erase(find)
+			lines.push_front(find)
 	return lines
 
 

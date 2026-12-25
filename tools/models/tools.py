@@ -121,6 +121,28 @@ def trowel():
     m.save("trowel")
 
 
+def soft_brush():
+    """A painter's mop: slim handle, brass collar, and a full head with pollen on its tip."""
+    m = Model()
+    m.profile(O,[(-.128,.017,.8),(-.09,.021,1),(-.03,.024,1.05),(.035,.021,1),
+                 (.11,.014,.97),(.168,.012,1.04),(.18,.007,.86)],"be4431",14,Z,soften=True)
+    band(m,.13,.016,"f1dfb7",.03)
+    m.profile(O,[(-.186,.027,1.1),(-.176,.029,1),(-.134,.022,.92),(-.118,.02,.76)],BRASS,16,Z)
+    band(m,-.166,.03,BRASS,.01)
+    band(m,-.142,.025,BRASS,.008)
+
+    def lock(pos, t, i, tint):
+        # Shallow furrows gather the hair into locks towards the tip.
+        wave = 1+.07*cos(6*t+i*.35)*min(i,4)/4
+        shade = .93+.09*cos(6*t+i*.35)
+        return (pos[0]*wave,pos[1]*wave,pos[2]),mul(tint,shade)
+    m.profile(O,[(-.18,.025,.72),(-.2,.034,.9),(-.232,.043,1),(-.262,.043,1.03),(-.287,.034,1.05)],
+              "d9b98a",24,Z,deform=lock)
+    m.profile(O,[(-.284,.0355,.94),(-.3,.0285,1),(-.316,.018,1.06),(-.328,.005,1.12)],
+              "e89a12",24,Z,deform=lock)
+    m.save("soft_brush")
+
+
 def shears():
     for side in [-1,1]:
         m = Model()
@@ -193,5 +215,6 @@ if __name__ == "__main__":
     shovel()
     hoe()
     trowel()
+    soft_brush()
     shears()
     basket()

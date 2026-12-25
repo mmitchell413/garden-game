@@ -92,7 +92,9 @@ func refresh() -> void:
 			_detail.visible = true
 		Garden.Tool.SHOVEL:
 			var seed := _belt.seed_species()
-			_detail_title.text = Controls.fill("Spacing for %s     {next_seed}  next     {inventory}  choose") % seed.starts_name()
+			var held := Variety.in_packet(_belt.packet)
+			_detail_title.text = Controls.fill("Spacing for %s     {next_seed}  next     {inventory}  choose") % (
+				"%s %s" % [held.title, seed.starts_noun()] if held else seed.starts_name())
 			_detail_note.text = "Keep the circles from crossing. In a real garden, %s apart." % seed.spacing_text()
 			if _belt.dig_choices().size() > 1:
 				_detail_note.text += " Digging %s." % ("one at a time" if _belt.dig_count == 1 else "up to %d at once" % _belt.dig_count)

@@ -385,6 +385,20 @@ static func finish_year(species: Species, plant: Dictionary, day: int) -> void:
 	plant["growth"] = 0.0 if species.is_bulb() else maxf(species.days - species.rest_days, species.sprout_days)
 
 
+## Whether nothing has been picked from this plant yet, in this year or an earlier one.
+static func is_first_crop(plant: Dictionary) -> bool:
+	return plant["picked"] == 0 and plant["cropped"] == 0
+
+
+## The ids of the varieties in the beds, whether or not their seeds were saved before.
+func growing_varieties() -> Array[String]:
+	var found: Array[String] = []
+	for plant in plants.values():
+		if plant["variety"] != "" and not plant["variety"] in found:
+			found.append(plant["variety"])
+	return found
+
+
 ## The squares its roots reach.
 func squares_under(id: int) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
@@ -750,16 +764,15 @@ func _offer_planting(spot: Vector2, seed_id: String) -> Dictionary:
 	if spots.is_empty():
 		return _refuse("Not enough room here" if is_pond else "Dig a hole first", -1 if is_pond else Tool.SHOVEL)
 	var variety := Variety.in_packet(seed_id)
-	if variety:
-		var name := variety.title
-		if market.seeds.get(seed_id, 0) < 1:
-			return _refuse("No %s left.\n%s" % [name, "%s sells more at the market" % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
-				if variety.is_known(market) else "Grow more %s to find one" % species.title])
-		return _allow("Plant %s%s" % [name, _crowd_warnings(spots, species, market.seeds[seed_id])])
+	if variety and market.seeds.get(seed_id, 0) < 1:
+		return _refuse("No %s left.\n%s" % [variety.title, "%s sells more at the market" % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
+			if variety.is_known(market) else "Grow more %s to find one" % species.plural])
 	if market.seeds.get(seed_id, 0) < 1:
 		return _refuse("No %s left.\n%s sells them at the market" % [species.starts_name(), Neighbor.with_trade(Neighbor.Trade.SEEDS).title])
 	var count := mini(spots.size(), market.seeds[seed_id])
 	var what := species.named() if count == 1 else "%d %s" % [count, species.starts_name()]
+	if variety:
+		what = variety.title if count == 1 else "%d %s %s" % [count, variety.title, species.starts_noun(count)]
 	# A pond has no holes to aim for, so holding the button there keeps its distance too.
 	var words := _crowd_warnings(spots, species, count)
 	if words == "" and Pollination.wants_block(self, spots[0], species, count):
@@ -892,8 +905,10 @@ func _dig_in(id: int) -> Dictionary:
 		market.compost += roundi(species.squares())
 	if was_seed:
 		market.seeds[packet] = market.seeds.get(packet, 0) + 1
+	var variety := Variety.in_packet(packet)
+	var seed_name := "%s %s" % [variety.title, species.starts_noun(1)] if variety else species.starts_name(1)
 	var words := "The %s goes back in your seed box." if was_seed else "The %s goes into the soil, and will feed the next one."
-	var patch := {"soil": changed, "plants": {id: null}, "market": market.to_dictionary(), "say": words % (species.starts_name(1) if was_seed else species.title)}
+	var patch := {"soil": changed, "plants": {id: null}, "market": market.to_dictionary(), "say": words % (seed_name if was_seed else species.title)}
 	if not is_pond:
 		_open_hole(spot, patch)
 	return patch
@@ -918,7 +933,7 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 	var saved: Dictionary[String, int] = {}
 	var biggest := 0.0
 	for id in picked:
-		if plants[id]["variety"] != "" and plants[id]["picked"] == 0:
+		if plants[id]["variety"] != "" and is_first_crop(plants[id]):
 			saved[plants[id]["variety"]] = saved.get(plants[id]["variety"], 0) + 2
 		total += yield_of(id)
 		quality += quality_of(id) / picked.size()
@@ -1543,8 +1558,8 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 		_weather_plant(id, today, snow, report)
 		_turn_season(id, tomorrow)
 		var after := stage_of(id)
-		if was_small and plant["growth"] >= JUST_PLANTED and plant["variety"] == "" and plant["picked"] == 0 and after != Stage.SPENT:
-			plant["variety"] = market.try_variety(species.id, id, square_of(plant["spot"]))
+		if was_small and plant["growth"] >= JUST_PLANTED and plant["variety"] == "" and is_first_crop(plant) and after != Stage.SPENT:
+			plant["variety"] = market.try_variety(species.id, id, square_of(plant["spot"]), growing_varieties())
 			if plant["variety"] != "":
 				_count(report["varieties"], plant["variety"])
 		if pollen.has(id) and after in [Stage.FLOWERING, Stage.RIPE]:
@@ -1618,6 +1633,36 @@ func _fill_hives(day: int) -> int:
 			piece.honey = Market.HONEY.keys()[GardenCalendar.season_of(day)]
 			filled += 1
 	return filled
+
+
+## Whether brushing a plant's flowers now would do it good.
+func can_brush(id: int, hour: float) -> bool:
+	if not plants.has(id) or plants[id]["well_set"]:
+		return false
+	return Pollination.level_by_brush(self, id, hour) > Pollination.level_of(plants[id])
+
+
+## The plants that brushing this one would help: itself, and others of its kind close by.
+func brush_round(id: int, hour: float) -> Array[int]:
+	var ids: Array[int] = []
+	if not can_brush(id, hour):
+		return ids
+	ids.append(id)
+	for other in plants:
+		if other != id and plants[other]["species"] == plants[id]["species"] \
+				and plants[other]["spot"].distance_to(plants[id]["spot"]) <= Pollination.BRUSH_AROUND and can_brush(other, hour):
+			ids.append(other)
+	return ids
+
+
+## Carries pollen by hand between the flowers of a plant and its kin close by. Does nothing if that would not help, such
+## as when a friend was just ahead.
+func brush(id: int, hour: float) -> Dictionary:
+	var changed := {}
+	for each in brush_round(id, hour):
+		Pollination.raise(plants[each], Pollination.level_by_brush(self, each, hour))
+		changed[each] = plants[each].duplicate()
+	return {"plants": changed, "brushed": {"plant": id}} if changed else {}
 
 
 func bottle_honey(id: int, feet: Vector2) -> Dictionary:

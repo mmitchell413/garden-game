@@ -8,6 +8,12 @@ const LABEL_SHADER := preload("res://shaders/seed_label.gdshader")
 static var _labels: Dictionary[String, ShaderMaterial] = {}
 
 const SHOWER := preload("res://src/world/watering.gd")
+const POLLEN := preload("res://src/world/pollen.gd")
+const BRUSH_HEIGHT := 0.85
+const BRUSH_REACH := 0.62
+const BRUSH_SIDE := 0.2
+## Closer than this, the gnome's own eyes are watching.
+const OWN_EYES := 1.2
 const CRUMB := preload("res://assets/models/soil/crumb.glb")
 const CLIPPING := preload("res://assets/models/scenery/clipping.glb")
 const RING_SHADER := preload("res://shaders/spacing.gdshader")
@@ -53,6 +59,7 @@ func build() -> void:
 	Session.garden_replaced.connect(refresh)
 	Session.garden_changed.connect(_on_garden_changed)
 	Session.tool_used.connect(_on_tool_used)
+	add_child(POLLEN.new())
 	refresh()
 
 
@@ -205,6 +212,13 @@ func _remove_plot(id: int) -> void:
 	_plots.erase(id)
 
 
+## Just above the highest flowers of a plant.
+static func top_of(garden: Garden, id: int) -> Vector3:
+	var middle := MapData.spot_position(garden.plants[id]["spot"])
+	var height := PlantShapes.height_of(garden.species_of(id), PlantShapes.look_of(garden, id))
+	return Vector3(middle.x, garden.bed_of(id).height + height + 0.1, middle.z)
+
+
 func _on_garden_changed(patch: Dictionary) -> void:
 	for id: int in patch.get("pieces", {}):
 		if _plots.has(id):
@@ -215,6 +229,22 @@ func _on_garden_changed(patch: Dictionary) -> void:
 		_remove_plant(id)
 		if Session.garden.plants.has(id):
 			_show_plant(id)
+	if patch.has("brushed") and Session.garden.plants.has(patch["brushed"]["plant"]):
+		# As high up as a gnome can reach.
+		var at := top_of(Session.garden, patch["brushed"]["plant"])
+		var soil := soil_height(Session.garden.plants[patch["brushed"]["plant"]]["spot"])
+		at.y = minf(at.y, soil + BRUSH_HEIGHT)
+		# On the gnome's side of the leaves, by the right hand with the brush.
+		var world := get_parent() as World
+		var gardener := world.gnome(patch["brushed"].get("by", 0)) if world else null
+		if gardener:
+			var away := (at - gardener.position) * Vector3(1.0, 0.0, 1.0)
+			at -= away - away.limit_length(BRUSH_REACH)
+			var camera := get_viewport().get_camera_3d()
+			if camera and camera.global_position.distance_to(at) > OWN_EYES:
+				at += away.normalized().cross(Vector3.UP) * BRUSH_SIDE
+		Sounds.play_at("brush", at)
+		POLLEN.puff(self, at)
 	if patch.has("plants") or patch.has("pieces") or patch.has("holes"):
 		_refresh_roots()
 	if patch.has("pieces"):

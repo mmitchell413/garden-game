@@ -597,12 +597,13 @@ func rescue(has_plants: bool) -> bool:
 # --- Sharing and saving ----------------------------------------------------------------
 
 ## Roll once when a seedling is too old to dig back up for a refund. Returns the id of the
-## variety it turns out to be, or "" for an ordinary plant. Those not known yet come first.
-func try_variety(id: String, plant_id: int, slot: Vector2i) -> String:
+## variety it turns out to be, or "" for an ordinary plant. Those not known yet
+## and not among the ones "growing" now come first.
+func try_variety(id: String, plant_id: int, slot: Vector2i, growing: Array[String] = []) -> String:
 	var choices := Variety.of(Species.find(id))
 	if choices.is_empty():
 		return ""
-	var new_ones := choices.filter(func(variety: Variety) -> bool: return not variety.is_known(self))
+	var new_ones := choices.filter(func(variety: Variety) -> bool: return not variety.is_known(self) and not variety.id in growing)
 	if not new_ones.is_empty():
 		choices = new_ones
 	var count: int = variety_wait.get(id, 0) + 1
