@@ -2099,7 +2099,7 @@ func _test_own_blooms() -> void:
 		_equal(shapes.size(), OwnBloom.SHAPES[kind].size(), "every shape turns up")
 	_check(Cross.between("dahlia", "rose") == null, "a dahlia does not cross with a rose")
 	_equal(Variety.all().size(), Variety.DATA.data.size(), "flowers of our own are not on the list of things to find")
-	for wrong: String in ["own.dahlia", "own.tulip.c8385a.c8385a.cup", "own.dahlia.c8385a.c8385a.wild", "own.dahlia.C8385A.c8385a.single", "own.dahlia.xyzxyz.c8385a.single", "own.dahlia.c8385a.c8385a.single.x", "own.rose.c8385.c8385a.full"]:
+	for wrong: String in ["own.dahlia", "own.tulip.c8385a.c8385a.cup", "own.dahlia.c8385a.c8385a.wild", "own.dahlia.C8385A.c8385a.single", "own.dahlia.xyzxyz.c8385a.single", "own.dahlia.+f3fa0.c8385a.single", "own.dahlia.c8385a.c8385a.single.x", "own.rose.c8385.c8385a.full"]:
 		_check(Variety.find(wrong) == null and Species.packet("saved:" + wrong) == null, wrong + " is refused")
 	for wrong: String in ["cross:dahlia", "cross:dahlia+rose", "cross:dahlia+", "cross:dahlia+dahlia+dahlia", "cross:cross:dahlia+dahlia", "cross:saved:own.dahlia.c8385a.c8385a.single+dahlia"]:
 		_check(Cross.in_packet(wrong) == null, wrong + " is refused")
@@ -2121,15 +2121,16 @@ func _test_own_names() -> void:
 	_check(variety.is_own and not variety.is_known(garden.market), "which has no name yet")
 	var news := GardenWords.reveal_note(variety)
 	_check(news.begins_with(GardenWords.NEW_BLOOM % "dahlia") and variety.marks in news, "the morning news describes it")
-	_check("without a name" in GardenWords.cross_text(garden, 1), "and the label says so")
+	_check("Name it" in GardenWords.cross_text(garden, 1), "and the label says so")
 	garden.plants[1]["crossed"] = ""
 	var before: Dictionary = garden.market.seeds.duplicate()
 	var patch := garden._harvest(Garden.Tool.SHEARS, 1, 1)
-	_check(not garden.market.seeds.has(variety.packet) and "name" in patch["say"], "picking it saves nothing until it has a name")
+	_check(not garden.market.seeds.has(variety.packet) and "Name the plant" in patch["say"], "picking it saves nothing until it has a name")
 	_check(before.size() <= garden.market.seeds.size(), "nothing else is lost")
 	var market := garden.market
 	_check(market.name_problem(id, "  ") != "" and market.name_problem(id, "honey drop") != "", "empty and taken names are refused")
 	_equal(market.name_problem(id, "Evening {Glow}%s"), "", "others are fine")
+	_check(market.name_problem(id, "Rose") != "" and market.name_problem(id, "dahlias") != "" and market.name_problem(id, char(0x3164) + char(0xad)) != "", "names that mislead or cannot be seen are refused")
 	market.give_name(id, "  Evening   {Glow}%")
 	_equal(market.names[id], "Evening Glow", "and tidied")
 	_equal(market.seeds[variety.packet], OwnBloom.STARTS, "the name brings tubers")

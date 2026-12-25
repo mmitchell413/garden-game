@@ -16,6 +16,8 @@ const STARTS := 2
 ## How often a seedling has a color or a shape that neither parent shows.
 const NEW_COLOR := 0.35
 const NEW_SHAPE := 0.3
+## Parents that look alike hide more, so the first seedlings are already a surprise.
+const HIDES_MORE := 0.2
 const TWO_COLORS := 0.5
 ## Greens and blues, which neither flower has. In turns of the color wheel of Color.ok_hsl_h.
 const NEVER := [0.32, 0.79]
@@ -65,7 +67,7 @@ static func read(variety_id: String) -> Dictionary:
 	if parts.size() != 5 or parts[0] + "." != MARK or not SHAPES.has(parts[1]) or not SHAPES[parts[1]].has(parts[4]):
 		return {}
 	for color in [parts[2], parts[3]]:
-		if color.length() != 6 or not color.is_valid_hex_number() or color != color.to_lower():
+		if color.length() != 6 or not color.is_valid_hex_number() or color != Color(color).to_html(false):
 			return {}
 	return {"species": parts[1], "outer": Color(parts[2]), "heart": Color(parts[3]), "shape": parts[4]}
 
@@ -115,13 +117,14 @@ static func seedling(species: Species, parents: Array[String], roll: float) -> S
 	rng.seed = hash([parents, roll])
 	var one := _genes_of(parents[0], species, rng)
 	var other := _genes_of(parents[1], species, rng)
-	var outer := _hidden(species, rng) if rng.randf() < NEW_COLOR else mix(one["outer"], other["outer"], rng.randf_range(0.2, 0.8))
+	var is_plain := not parents.any(func(parent: String) -> bool: return parent.begins_with(Species.SAVED))
+	var outer := _hidden(species, rng) if rng.randf() < NEW_COLOR + (HIDES_MORE if is_plain else 0.0) else mix(one["outer"], other["outer"], rng.randf_range(0.2, 0.8))
 	var heart := outer
 	if rng.randf() < TWO_COLORS:
 		heart = [one["heart"], other["heart"], one["outer"], other["outer"], _hidden(species, rng), _hidden(species, rng)][rng.randi() % 6]
 	var shapes: Array = SHAPES[species.id].keys()
 	var shape: String = [one, other][rng.randi() % 2]["shape"]
-	if rng.randf() < NEW_SHAPE:
+	if rng.randf() < NEW_SHAPE + (HIDES_MORE if one["shape"] == other["shape"] else 0.0):
 		shapes = shapes.filter(func(each: String) -> bool: return each != one["shape"] and each != other["shape"])
 		shape = shapes[rng.randi() % shapes.size()]
 	return write(species.id, outer, heart, shape)
@@ -153,6 +156,10 @@ static func mix(one: Color, other: Color, share: float) -> Color:
 
 # --- Names ---------------------------------------------------------------------------------
 
+## Characters that look like nothing at all.
+const BLANKS := [0xad, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180e, 0x2800, 0x3000, 0x3164, 0xfeff, 0xffa0]
+
+
 ## A name with nothing in it that could upset a label or a line of chat.
 static func tidy(text: String) -> String:
 	var clean := ""
@@ -160,7 +167,7 @@ static func tidy(text: String) -> String:
 		var code := letter.unicode_at(0)
 		# Letters of any language, but no marks that turn the writing around or hide.
 		if code < 32 or (code >= 127 and code < 161) or (code >= 0x200b and code <= 0x200f) or (code >= 0x2028 and code <= 0x202e) \
-				or (code >= 0x2060 and code <= 0x206f) or code == 0xfeff or letter in "{}[]<>%\\\"":
+				or (code >= 0x2060 and code <= 0x206f) or (code >= 0xfe00 and code <= 0xfe0f) or (code >= 0xfff0 and code <= 0xffff) or code in BLANKS or letter in "{}[]<>%\\\"":
 			continue
 		if letter != " " or not clean.ends_with(" "):
 			clean += letter

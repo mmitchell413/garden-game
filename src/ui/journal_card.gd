@@ -140,6 +140,8 @@ func _ready() -> void:
 	reading.add_child(details)
 	details.add_child(_empty)
 	details.add_child(_browse)
+	_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_plant.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	details.add_child(_name)
 	details.add_child(_kind)
 	_preview = _make_preview()
@@ -526,6 +528,8 @@ func _show_varieties(move_focus: bool, query: String) -> void:
 		if is_seen:
 			words = "%s\n%s  ·  %s" % [variety.title, plant, _seeds_text(variety, market) if is_known or market.seeds.get(variety.packet, 0) > 0 else "growing"]
 		var tile := _wide_tile(words, ToolIcons.variety(variety.id, 54) if is_seen else ToolIcons.shadow(variety.id, SHADOW, 54), _pick_variety.bind(variety))
+		if variety.is_own:
+			tile.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_mark(tile, is_known)
 		_grid.add_child(tile)
 	if move_focus:
@@ -635,7 +639,7 @@ func _show_variety() -> void:
 	_rename.visible = _variety.is_own
 	if _variety.is_own:
 		_name.text = _variety.title
-		_kind.text = "A %s of our own" % species.title
+		_kind.text = "A %s of your own" % species.title
 		_rename.text = "Change its name" if is_known else "Give it a name"
 		_facts.text = _variety.marks + "\n\n" + ("Every %s grows into the same flower. The first harvest of each plant saves two more." % _variety.starts_noun(1) if is_known
 			else "There is no other like it. Name it to take two %s and keep it for good." % _variety.starts_noun(2))

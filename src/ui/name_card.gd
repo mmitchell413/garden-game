@@ -4,7 +4,12 @@ extends PanelContainer
 
 signal closed
 
+## Whether the player chose "Not now". Nightfall or a trip can also close the card.
+var is_put_off := false
+
 var _variety: Variety
+## Names being typed when something else closed the card, by variety.
+var _drafts: Dictionary[String, String] = {}
 var _was := ""
 var _ideas := 0
 var _title := CozyTheme.heading("", 34)
@@ -14,7 +19,7 @@ var _edit := LineEdit.new()
 var _problem := CozyTheme.note()
 var _keep := CozyTheme.button("", _on_keep)
 var _idea := CozyTheme.secondary(CozyTheme.button("Another idea", _suggest))
-var _later := CozyTheme.secondary(CozyTheme.button("Not now", close))
+var _later := CozyTheme.secondary(CozyTheme.button("Not now", _put_off))
 
 
 func _ready() -> void:
@@ -55,6 +60,8 @@ func _ready() -> void:
 	page.add_child(bottom)
 	bottom.add_child(_later)
 	bottom.add_child(_keep)
+	_edit.focus_neighbor_bottom = _edit.get_path_to(_keep)
+	_idea.focus_neighbor_bottom = _idea.get_path_to(_keep)
 	# A friend may name it first.
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
 		if visible and patch.has("market"):
@@ -62,20 +69,23 @@ func _ready() -> void:
 				close()
 			else:
 				_check())
-	Session.garden_replaced.connect(close)
+	Session.garden_replaced.connect(func() -> void:
+		if visible:
+			_check())
 
 
 func open(variety: Variety) -> void:
 	_variety = variety
 	_was = Session.garden.market.names.get(variety.id, "")
 	_ideas = 0
+	is_put_off = false
 	Session.is_talking = true
 	_picture.texture = ToolIcons.variety(variety.id, 96)
 	_title.text = "A new name" if _was else "A flower of your own"
 	_about.text = variety.marks if _was else variety.marks + " Nobody has grown this one before."
 	_keep.text = "Rename it" if _was else "Name it"
 	_later.text = "Keep the old name" if _was else "Not now"
-	_edit.text = _was if _was else _fresh_idea()
+	_edit.text = _drafts[variety.id] if _drafts.has(variety.id) else _was if _was else _fresh_idea()
 	show()
 	_check()
 	CozyTheme.reveal(self)
@@ -93,9 +103,16 @@ func focus_card() -> void:
 
 func close() -> void:
 	if visible:
+		_drafts[_variety.id] = _edit.text
 		hide()
 		Session.is_talking = false
 		closed.emit()
+
+
+func _put_off() -> void:
+	is_put_off = true
+	close()
+	_drafts.erase(_variety.id)
 
 
 func _suggest() -> void:
@@ -128,10 +145,11 @@ func _on_keep() -> void:
 	if OwnBloom.tidy(_edit.text) != _was:
 		Session.name_flower(_variety.id, _edit.text, _was)
 	close()
+	_drafts.erase(_variety.id)
 
 
 ## Before the text field, which would take the first press of Escape for itself.
 func _input(event: InputEvent) -> void:
 	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
 		get_viewport().set_input_as_handled()
-		close()
+		_put_off()

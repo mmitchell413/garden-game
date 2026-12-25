@@ -569,7 +569,7 @@ func _is_unnamed(plant: int) -> bool:
 	if not plant or is_brushing():
 		return false
 	var variety := Variety.find(Session.garden.plants[plant]["variety"])
-	return variety != null and variety.is_own and not variety.is_known(Session.garden.market) and not put_off.has(variety.id) and Cross.has_opened(Session.garden, plant)
+	return variety != null and variety.is_own and not variety.is_known(Session.garden.market) and not put_off.has(variety.id)
 
 
 func _find_cross(plant: int) -> void:

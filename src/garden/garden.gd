@@ -1007,7 +1007,7 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 		market.seeds[variety.packet] = market.seeds.get(variety.packet, 0) + saved[id]
 		patch["say"] += " Saved %d %s %s." % [saved[id], variety.title, variety.starts_noun(saved[id])]
 	if has_unnamed:
-		patch["say"] += " There is no other like it. Give it a name to keep it."
+		patch["say"] += " There is no other like it. Name the plant to keep it."
 	if mysteries:
 		patch["say"] += " Saved %d mystery seeds. Plant them to see what they are!" % mysteries
 	if biggest > 0.0:

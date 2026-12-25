@@ -590,7 +590,7 @@ static func cross_text(garden: Garden, id: int) -> String:
 	if plant["mystery"] != "":
 		return "From %s. It shows what it is when it %s." % [Cross.in_packet(plant["mystery"]).title, "is ready" if garden.species_of(id).bolts() else "flowers"]
 	var variety := Variety.find(plant["variety"])
-	var unnamed := "One of a kind, and still without a name. " if variety and variety.is_own and not variety.is_known(garden.market) else ""
+	var unnamed := "One of a kind. Name it here or in the journal, under Yours. " if variety and variety.is_own and not variety.is_known(garden.market) else ""
 	if plant["crossed"] != "":
 		return unnamed + "Crossed with %s. Its next harvest holds %d mystery seeds." % [Cross.parent_title(Cross.in_packet(plant["crossed"]).other_parent(Cross.parent_of(plant))), Cross.SEEDS]
 	var partners := Cross.partners(garden, id)
@@ -627,7 +627,7 @@ static func arrival_notes(place: Place, garden: Garden, today: DayWeather) -> Ar
 		for id in garden.growing_varieties():
 			if Variety.find(id).is_own:
 				if not Variety.find(id).is_known(garden.market):
-					notes.push_front("A %s without a name is growing here. Name it when it is in flower, to keep it." % Variety.find(id).species.title)
+					notes.push_front("A %s without a name is growing here. Name it to keep it." % Variety.find(id).species.title)
 			elif not Variety.find(id).is_known(garden.market):
 				notes.push_front("%s is growing here now! Pick it to save its %s." % [Variety.find(id).title, Variety.find(id).species.starts_noun(2)])
 		if not ready.is_empty():

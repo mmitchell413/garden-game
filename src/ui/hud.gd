@@ -442,7 +442,7 @@ func _open_naming(variety: String) -> void:
 
 func _on_named() -> void:
 	var variety := _naming.shown()
-	if not variety.is_known(Session.garden.market):
+	if _naming.is_put_off:
 		_belt.put_off[variety.id] = true
 	_on_card_closed()
 	if _is_from_journal:
@@ -500,6 +500,8 @@ func _on_card_closed() -> void:
 
 ## A small tune for a plant never picked before, and for the first pick of the day.
 func _celebrate(patch: Dictionary) -> void:
+	if patch.has("named") and patch["named"]["by"] != Session.own_id():
+		_on_told("%s %s %s." % [Session.roster[patch["named"]["by"]]["name"], "named a new flower" if patch["named"]["was"] == "" else "now calls %s" % patch["named"]["was"], patch["named"]["name"]])
 	if patch.has("wind_song"):
 		var song := create_tween()
 		for note in ([0.72, 0.6] if patch.wind_song else [1.1, 1.3, 1.5]):

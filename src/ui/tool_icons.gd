@@ -316,9 +316,11 @@ static func _own_bloom(id: String, size: int) -> Texture2D:
 				var pixel := image.get_pixel(x, y)
 				# Leaves and golden middles keep their own color.
 				var away := absf(wrapf(pixel.h - usual.h, -0.5, 0.5))
-				if pixel.a == 0.0 or away > 0.09:
-					continue
 				var from_middle := Vector2(x - size * 0.5, y - size * 0.44).length() / size
+				# Only single flowers show their golden middle.
+				var is_gold: bool = genes["shape"] in ["cactus", "dinner-plate"] and from_middle < 0.24 and pixel.h < 0.18
+				if pixel.a == 0.0 or (away > 0.09 and not is_gold):
+					continue
 				var paint: Color = genes["heart"].lerp(genes["outer"], smoothstep(0.12, 0.3, from_middle))
 				var light := pixel.get_luminance() / usual.get_luminance()
 				var made := paint * light if light < 1.0 else paint.lerp(Color.WHITE, minf(light - 1.0, 1.0) * 0.5)

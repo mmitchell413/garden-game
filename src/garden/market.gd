@@ -629,6 +629,9 @@ func name_problem(id: String, text: String) -> String:
 	for variety in Variety.all():
 		if variety.title.nocasecmp_to(title) == 0:
 			return "Another variety has that name."
+	for species in Species.all():
+		if title.to_lower() in [species.title.to_lower(), species.plural.to_lower()]:
+			return "That would be easy to mix up with the ordinary kind."
 	return ""
 
 

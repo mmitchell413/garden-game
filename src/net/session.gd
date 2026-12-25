@@ -652,12 +652,16 @@ func _name_flower(id: int, variety: String, text: String, was: String) -> void:
 	if market.names.get(variety, "") != was:
 		_say_to(id, "Somebody just named it %s." % market.names.get(variety, ""))
 		return
+	# Everyone reads the names, so changing one goes with the say over the shared purse.
+	if was != "" and not may_trade(id):
+		_say_to(id, "Only the host changes names here.")
+		return
 	var problem := market.name_problem(variety, text)
 	if problem != "":
 		_say_to(id, problem)
 		return
 	var say := market.give_name(variety, text)
-	_spread_patch({"market": market.to_dictionary(), "named": variety})
+	_spread_patch({"market": market.to_dictionary(), "named": {"by": id, "was": was, "name": market.names[variety]}})
 	_say_to(id, say)
 	save_garden()
 
