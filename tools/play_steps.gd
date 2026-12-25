@@ -181,6 +181,19 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			if words.size() < 3 or _own() == null:
 				return false
 			await _walk_to(Vector2(words[1].to_float(), words[2].to_float()))
+		"zen":
+			# Keeps him in one pose, turned towards the gnome, and looks at him.
+			var cat: Zen = main.world._zen
+			if not cat or not cat.visible:
+				return false
+			var pose := ["stand", "sit", "lie", "sleep", "stretch", "groom"].find(rest)
+			if pose >= 0:
+				cat._settle(pose as ZenModel.Pose, 600.0)
+				cat._turn_to = NAN
+				cat.rotation.y = cat._towards(_own()) + 0.5
+				await _frames(FRAMES_PER_SECOND)
+			_look_at(cat.global_position + Vector3.UP * 0.6)
+			await _frames(5)
 		"wait":
 			await _frames(roundi(rest.to_float() * FRAMES_PER_SECOND))
 		"hour":

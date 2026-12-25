@@ -71,6 +71,7 @@ var _last_pose := {}
 var _bob := 0.0
 var _own_hand: Node3D
 var _wave_left := 0.0
+var _stroke_left := 0.0
 var _since_step := 0.0
 var _skips_on := false
 var _stood_at := Vector3.ZERO
@@ -165,6 +166,12 @@ func stand_at(at: Vector3) -> void:
 func face(yaw: float) -> void:
 	rotation.y = yaw
 	_target_yaw = yaw
+
+
+## Reaches out to stroke the cat.
+func stroke() -> void:
+	_model.stroke()
+	_stroke_left = GnomeModel.STROKE_SECONDS
 
 
 func is_waving() -> bool:
@@ -400,7 +407,14 @@ func _move_own_hand(delta: float) -> void:
 	var raised := smoothstep(0.0, 0.3, _wave_left) * smoothstep(0.0, 0.3, GnomeModel.WAVE_SECONDS - _wave_left)
 	_own_hand.position = Vector3(-0.2, lerpf(-0.5, -0.09, raised), -0.42)
 	_own_hand.scale.x = -1.0
-	_own_hand.rotation.z = 0.15 + sin(_wave_left * 12.0) * 0.28
+	_own_hand.rotation = Vector3(0.0, 0.0, 0.15 + sin(_wave_left * 12.0) * 0.28)
+	_stroke_left = maxf(_stroke_left - delta, 0.0)
+	if _stroke_left > 0.0 and not is_waving():
+		# Palm down, forward and back over his head.
+		var out := smoothstep(0.0, 0.35, _stroke_left) * smoothstep(0.0, 0.35, GnomeModel.STROKE_SECONDS - _stroke_left)
+		_own_hand.visible = not _outside
+		_own_hand.position = Vector3(-0.13, lerpf(-0.55, -0.2, out), -0.46 - 0.09 * sin(_stroke_left * 5.5))
+		_own_hand.rotation = Vector3(-1.05, 0.0, -0.2)
 
 
 func _share_pose(delta: float) -> void:

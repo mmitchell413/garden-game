@@ -781,6 +781,16 @@ func _show_visitors(move_focus: bool) -> void:
 	_grid.add_child(companion)
 	if move_focus and _habitat == "clover":
 		companion.grab_focus()
+	var cat := CozyTheme.button("Zen\nGarden cat", _show_visitor.bind("zen"))
+	cat.custom_minimum_size = companion.custom_minimum_size
+	cat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cat.add_theme_font_size_override("font_size", 17)
+	cat.icon = ToolIcons.visitor("zen", 42)
+	_mark(cat, true)
+	cat.focus_entered.connect(_show_visitor.bind("zen"))
+	_grid.add_child(cat)
+	if move_focus and _habitat == "zen":
+		cat.grab_focus()
 	for habitat: String in Market.VISITOR_GIFTS:
 		var guest: String = Market.VISITOR_NAMES[habitat]
 		var status := "Visited" if visits.has(habitat) else "How to invite"
@@ -904,6 +914,24 @@ func _show_clover() -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
+func _show_zen() -> void:
+	_name.text = "Zen"
+	_kind.text = "Tuxedo cat   ·   Garden cat"
+	_facts.text = Controls.fill("Zen keeps gardeners company, indoors and out. Wave with {wave} to call him over. Stand beside him and press {interact} to pet him.")
+	_record.text = "He goes with whoever called or petted him last."
+	_model.mesh = null
+	_model.rotation.y = PI - 0.42
+	_visitor_model = ZenModel.new()
+	_visitor_model.pose = ZenModel.Pose.SIT
+	_model.add_child(_visitor_model)
+	_visitor_model.snap()
+	_visitor_model.scale = Vector3.ONE * 0.46
+	_visitor_model.position.y = -0.32
+	_camera.position = Vector3(0, 0.29, 1.35)
+	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
 func _show_butterfly(index: int) -> void:
 	var visit := Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, false, Session.garden.market.gardens)
 	_name.text = Market.WINGS.NAMES[index]
@@ -961,6 +989,9 @@ func _show_visitor(habitat: String) -> void:
 		return
 	if habitat == "clover":
 		_show_clover()
+		return
+	if habitat == "zen":
+		_show_zen()
 		return
 	var bee := habitat == "bee_hotel"
 	var seen := Session.garden.market.visits.has(habitat)

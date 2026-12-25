@@ -173,6 +173,7 @@ static func _node(material: RawMaterial) -> Exhibit:
 static func wildlife() -> Array[Exhibit]:
 	var all: Array[Exhibit] = []
 	all.append(_clover())
+	all.append_array(_zen())
 	all.append(_bird("Companions", "Robin", "src/world/robin.gd", -1))
 	for which: Array in [["Bee", 0], ["Butterfly", 1], ["Frog", 2], ["Ladybug", 3], ["Snail", 4]]:
 		all.append(_visitor(which[0], which[1]))
@@ -222,6 +223,35 @@ static func _clover() -> Exhibit:
 	).can("Fly", func(_root: Node3D) -> void: now.perch = 1 - int(now.perch)
 	).moves(func(root: Node3D, delta: float) -> void:
 		root.get_child(0).follow(root.get_child(1), null, 3, delta, PERCHES[now.perch]))
+
+
+## Zen in each of his poses and at each of his paces.
+static func _zen() -> Array[Exhibit]:
+	var all: Array[Exhibit] = []
+	for which: Array in [["Zen", ZenModel.Pose.SIT, 0.0], ["Zen walking", ZenModel.Pose.STAND, 1.3], ["Zen running", ZenModel.Pose.STAND, 6.6], ["Zen asleep", ZenModel.Pose.SLEEP, 0.0]]:
+		var now := {"pose": which[1], "speed": which[2]}
+		all.append(Exhibit.of("Companions", which[0], "src/world/zen_model.gd", func() -> Node3D:
+			var root := Node3D.new()
+			var cat := ZenModel.new()
+			cat.pose = now.pose
+			cat.speed = now.speed
+			cat.rotation.y = PI - 0.6
+			root.add_child(cat)
+			return root
+		).pick("Pose", ["Stands", "Sits", "Lies", "Sleeps", "Stretches", "Washes"], now.pose, func(_root: Node3D, index: int) -> void: now.pose = index
+		).slide("Speed", 0.0, 7.0, now.speed, func(_root: Node3D, value: float) -> void: now.speed = value
+		).can("Pet", func(root: Node3D) -> void:
+			var cat: ZenModel = root.get_child(0)
+			cat.bliss = 1.0
+			Sounds.play("purr")
+			cat.create_tween().tween_property(cat, "bliss", 0.0, 0.1).set_delay(Zen.PET_SECONDS)
+		).can("Meow", func(_root: Node3D) -> void: Sounds.play("meow")
+		).moves(func(root: Node3D, delta: float) -> void:
+			var cat: ZenModel = root.get_child(0)
+			cat.pose = now.pose
+			cat.speed = now.speed
+			cat.animate(delta), 0.9))
+	return all
 
 
 ## One of the animals around the cottage, moved by the same code as in the garden.

@@ -79,6 +79,21 @@ func _run_player() -> void:
 		var gap := _world.gnome(id).position.distance_to(_corner(slot))
 		_check(gap < 0.4, "gnome %d stands where they walked, off by %.2f" % [slot, gap])
 	_check(await _wait_for(func() -> bool: return _waves.size() == Session.MAX_PLAYERS, 3.0), "everyone's wave arrives, saw %d" % _waves.size())
+
+	# The host's cat is everybody's cat, and a guest can stroke him.
+	var zen := _world._zen
+	_check(await _wait_for(func() -> bool: return zen.visible and not Session.cat.is_empty(), 3.0), "everyone sees Zen")
+	if _role == "guest" and _slot == 1:
+		# A slower friend may still be checking where this gnome stands.
+		await _seconds(2.5)
+		own.position = zen.position + Vector3(0.9, 0.1, 0.0)
+		await _seconds(0.4)
+		Session.pet_cat()
+	_check(await _wait_for(func() -> bool: return zen.is_petted(), 9.0), "everyone sees him being petted")
+	_check(await _wait_for(func() -> bool: return zen.position.distance_to(Session.cat.position) < 0.4, 3.0), "Zen is where the host has him")
+	if _role == "guest" and _slot == 1:
+		own.position = _corner(_slot) + Vector3.UP * 0.1
+	await _seconds(SETTLE_SECONDS)
 	_check(Session.weather.garden_seed > 0, "the garden's weather arrives")
 	_check(absf(Session.clock.hour - 15.0) < 1.0, "clocks agree, at %.2f" % Session.clock.hour)
 

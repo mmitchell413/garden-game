@@ -21,6 +21,7 @@ const HATS: Array[PackedScene] = [
 	preload("res://assets/models/gnome_hat_3.glb"),
 ]
 const WAVE_SECONDS := 1.8
+const STROKE_SECONDS := 2.6
 const STRIDE := 5.2
 const SWING_SECONDS := 0.4
 
@@ -39,6 +40,7 @@ var _stride := 0.0
 var _swing := 0.0
 var _wave_left := 0.0
 var _brush_left := 0.0
+var _stroke_left := 0.0
 var _wanted := -1
 var _tool := -1
 var _held: ToolModel
@@ -201,6 +203,11 @@ func brush() -> void:
 	_brush_left = ToolModel.BRUSH_SECONDS
 
 
+## Strokes the cat with the free hand.
+func stroke() -> void:
+	_stroke_left = STROKE_SECONDS
+
+
 func wave() -> void:
 	_wave_left = WAVE_SECONDS
 
@@ -256,6 +263,10 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 		_pose_tool(step, swing, raised)
 	else:
 		_arms[1].basis = Basis.from_euler(Vector3(step * 0.7, 0, wave_angle))
+	_stroke_left = maxf(_stroke_left - delta, 0.0)
+	if _stroke_left > 0.0 and raised <= 0.0:
+		var out := smoothstep(0.0, 0.3, _stroke_left) * smoothstep(0.0, 0.3, STROKE_SECONDS - _stroke_left)
+		_reach(_arms[0], Vector3(-0.1, 0.86 + 0.03 * sin(_stroke_left * 11.0), -0.37 - 0.05 * sin(_stroke_left * 5.5)), out)
 	# Turn an open palm out at the top of the wave. A two-handed tool
 	# regains its support grip as the arm returns to the shaft.
 	var hand := _gloves[0 if _held else 1]

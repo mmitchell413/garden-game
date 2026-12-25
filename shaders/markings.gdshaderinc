@@ -164,3 +164,30 @@ vec3 markings(vec3 base, vec3 pos, vec2 tag) {
 	}
 	return base;
 }
+
+// Zen, whose coat follows the unposed cat through every turn. The tag holds how far a point
+// lies inside the white, and "spot" is where it was before he moved.
+vec3 tuxedo(vec3 shade, vec2 tag, vec2 spot) {
+	if (tag.x > 62.5) {
+		return shade;
+	}
+	const vec3 BLACK = vec3(0.152, 0.134, 0.170);
+	if (tag.x > 61.5) {
+		return BLACK;
+	}
+	if (tag.x > 60.5) {
+		float d = length(spot);
+		vec3 iris = mix(vec3(0.30, 0.62, 0.24), vec3(0.66, 0.86, 0.36), smoothstep(0.45, -0.75, spot.y));
+		iris *= 1.0 - 0.5 * smoothstep(0.66, 0.93, d);
+		iris = mix(iris, vec3(0.05, 0.045, 0.06), dab(spot, vec2(0.36, 0.60)));
+		iris = mix(iris, vec3(1.0, 0.98, 0.9), dab(spot - vec2(-0.27, 0.36), vec2(0.19)));
+		iris += vec3(0.25, 0.3, 0.22) * dab(spot - vec2(0.28, -0.34), vec2(0.10));
+		return iris;
+	}
+	float tuft = daubs(spot * vec2(26.0, 38.0));
+	float blur = max(0.006, fwidth(tag.y));
+	float snowy = smoothstep(-blur, blur, tag.y + mix(0.005, 0.018, smoothstep(0.26, 0.42, spot.y)) * tuft);
+	float lock = daubs(spot * vec2(13.0, 47.0) + 0.4 * tuft);
+	vec3 coat = mix(BLACK * (1.0 + 0.22 * lock), vec3(0.95, 0.92, 0.86) * (1.0 + 0.05 * lock), snowy);
+	return coat * shade;
+}
