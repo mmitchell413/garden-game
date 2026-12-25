@@ -13,7 +13,6 @@ const ROSETTES := {
 	"seasons": preload("res://assets/models/market/ribbon_seasons.glb"),
 	"road": preload("res://assets/models/market/ribbon_road.glb"),
 }
-const WOOD := Palette.HONEY_OAK
 const DARK_WOOD := Palette.DARK_OAK
 const COUNTER := Vector3(2.7, 0.56, 0.8)
 ## What the neighbors stand on, so the counter does not hide them.
@@ -43,6 +42,13 @@ const STALLS := {
 		"canvas": preload("res://assets/models/market/wren_canvas.glb"),
 	},
 }
+const STUMP := preload("res://assets/models/market/stump.glb")
+const STUMP_POSY := preload("res://assets/models/market/stump_posy.glb")
+const POT := preload("res://assets/models/interior/pot.glb")
+## The pot is modelled with a radius of one.
+const POT_SIZE := 0.12
+const PRODUCE := preload("res://assets/models/market/bramble_goods.glb")
+const BOOKS := preload("res://assets/models/interior/books_stack.glb")
 const PENNANT := preload("res://assets/models/market/pennant.glb")
 const ARROW := preload("res://assets/models/market/market_arrow.glb")
 const SIGNS := {"bramble": "Fruit & Flowers", "pip": "Seeds", "burdock": "Tools", "wren": "Weather"}
@@ -163,12 +169,14 @@ func _add_stall(neighbor: Neighbor) -> void:
 	_add_lamp(stall, Vector3(COUNTER.x / 2.0 - 0.14, ROOF - 0.42, -0.55))
 	if neighbor.trade == Neighbor.Trade.TOOLS:
 		_add_tools(stall)
+	_add_goods(stall, neighbor.id)
 
 	var model := GnomeModel.new()
 	stall.add_child(model)
 	model.dress(neighbor.look)
 	model.position = Vector3(0.0, STEP, TO_NEIGHBOR)
-	Paint.part(stall, Paint.box(Vector3(1.3, STEP, 0.7)), DARK_WOOD, Vector3(0.0, STEP / 2.0, TO_NEIGHBOR))
+	GardenKit.part(stall, GardenKit.BOARD, GardenKit.Finish.JOINERY, DARK_WOOD,
+		Vector3(0.0, STEP / 2.0, TO_NEIGHBOR), Vector3.ZERO, Vector3(1.3, STEP, 0.7))
 	_neighbors[neighbor.id] = model
 
 	var pennant := GardenKit.part(stall, PENNANT, GardenKit.Finish.WOOL, Color.WHITE,
@@ -204,6 +212,17 @@ func _add_lamp(stall: Node3D, at: Vector3) -> void:
 	_lamps.append(lamp)
 
 
+## What lies on the counter and is not part of the stall's own joinery.
+func _add_goods(stall: Node3D, id: String) -> void:
+	if id == "bramble":
+		# Fruit and petals keep their own colors, which the joinery finish would turn to oak.
+		GardenKit.part(stall, PRODUCE, GardenKit.Finish.BOTANICAL, Color.WHITE, Vector3.ZERO, Vector3(0.0, 180.0, 0.0))
+	elif id == "wren":
+		# Spines to the customer.
+		GardenKit.part(stall, BOOKS, GardenKit.Finish.JOINERY, Color.WHITE,
+			Vector3(1.03, 0.65, -0.04), Vector3(0.0, -90.0, 0.0), Vector3.ONE * 0.66)
+
+
 func _add_tools(stall: Node3D) -> void:
 	for i in 3:
 		var tool := ToolModel.create([Garden.Tool.TROWEL, Garden.Tool.SHEARS, Garden.Tool.CAN][i])
@@ -229,14 +248,12 @@ func _add_middle() -> void:
 	cylinder.height = 1.0
 	shape.shape = cylinder
 	stump.add_child(shape)
-	Paint.part(stump, Paint.lathe([Vector2(0.85, -0.05), Vector2(0.66, 0.12), Vector2(0.62, 0.42), Vector2(0.0, 0.42)], 18), Foliage.BARK)
-	for i in 3:
-		Paint.part(stump, Paint.tube(0.56 - 0.17 * i, 0.56 - 0.17 * i, 0.02, 20), WOOD.lightened(0.1 + 0.08 * (i % 2)), Vector3(0.0, 0.43 + 0.004 * i, 0.0))
+	GardenKit.part(stump, STUMP, GardenKit.Finish.JOINERY, Color.WHITE)
 	stump.add_child(_flowers)
-	Paint.part(_flowers, Paint.tube(0.12, 0.14, 0.2, 14), Palette.TERRACOTTA, Vector3(0.1, 0.54, 0.1))
-	for i in 7:
-		var out := Vector3(cos(i * 2.4), 0.0, sin(i * 2.4)) * 0.1 * sqrt(i / 2.0)
-		Paint.part(_flowers, Paint.ball(0.075), [Palette.BUTTER, Palette.CREAM, Palette.BLOSSOM][i % 3], Vector3(0.1, 0.74, 0.1) + out)
+	var pot := Vector3(0.1, 0.44, 0.1)
+	GardenKit.part(_flowers, POT, GardenKit.Finish.CLAY, Color.WHITE, pot, Vector3.ZERO, Vector3.ONE * POT_SIZE)
+	GardenKit.part(_flowers, STUMP_POSY, GardenKit.Finish.BOTANICAL, Color.WHITE, pot, Vector3.ZERO,
+		Vector3.ONE * POT_SIZE)
 
 	var table := Node3D.new()
 	stump.add_child(table)

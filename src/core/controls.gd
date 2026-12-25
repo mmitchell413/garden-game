@@ -29,6 +29,8 @@ const CHANGEABLE: Dictionary[String, String] = {
 const MENU_KEYS: Dictionary[String, Key] = {"menu": KEY_TAB, "inventory": KEY_I, "places": KEY_M}
 ## A controller reaches these through the menu, so they go by the name of its button.
 const MENU_ACTIONS: Array[String] = ["calendar", "journal", "places"]
+## A device number no real controller takes, for presses that a script or a test makes.
+const SCRIPTED_PAD := 99
 const PAD_BUTTONS: Dictionary[String, JoyButton] = {
 	"jump": JOY_BUTTON_A, "interact": JOY_BUTTON_X, "next_seed": JOY_BUTTON_Y, "take_back": JOY_BUTTON_B,
 	"move_piece": JOY_BUTTON_X, "tool_previous": JOY_BUTTON_LEFT_SHOULDER, "tool_next": JOY_BUTTON_RIGHT_SHOULDER,
@@ -112,32 +114,39 @@ func _ready() -> void:
 			_add(action, key)
 	for action: String in CHANGEABLE:
 		_first_events[action] = InputMap.action_get_events(action)
-	for action: String in PAD_BUTTONS:
-		var button := InputEventJoypadButton.new()
-		button.button_index = PAD_BUTTONS[action]
-		button.device = -1
-		_add(action, button)
 	for action: String in PAD_AXES:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
 		InputMap.action_set_deadzone(action, STICK_REST if action in STICKS else AXIS_PRESS)
+	# Scripted presses come from a pad of their own, which also gives every action a button to name.
+	_bind_buttons(SCRIPTED_PAD, true)
 	Input.joy_connection_changed.connect(_joy_changed)
 	for device in Input.get_connected_joypads():
 		_joy_changed(device, true)
-	# Godot only gives these keys of the keyboard.
-	for action: String in ["ui_accept", "ui_cancel"]:
-		var button := InputEventJoypadButton.new()
-		button.button_index = JOY_BUTTON_A if action == "ui_accept" else JOY_BUTTON_B
-		button.device = -1
-		_add(action, button)
 	_apply_keys()
 
 
-## Flight sticks and pedals can rest at -1 on what would be a gamepad stick.
+## Flight sticks, pedals and shifters can rest at -1 on what would be a gamepad stick, or hold
+## what would be a button down for as long as they are plugged in. Only gamepads are listened to.
 func _joy_changed(device: int, connected: bool) -> void:
 	if connected and not Input.is_joy_known(device):
 		return
 	_bind_axes(device, connected)
+	_bind_buttons(device, connected)
+
+
+func _bind_buttons(device: int, connected: bool) -> void:
+	var buttons := PAD_BUTTONS.duplicate()
+	# Godot only gives these keys of the keyboard.
+	buttons.merge({"ui_accept": JOY_BUTTON_A, "ui_cancel": JOY_BUTTON_B})
+	for action: String in buttons:
+		var button := InputEventJoypadButton.new()
+		button.button_index = buttons[action]
+		button.device = device
+		if connected:
+			_add(action, button)
+		elif InputMap.has_action(action):
+			InputMap.action_erase_event(action, button)
 
 
 func _bind_axes(device: int, connected: bool) -> void:
@@ -159,7 +168,8 @@ func _add(action: String, event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadMotion and not Input.is_joy_known(event.device):
+	if ((event is InputEventJoypadButton or event is InputEventJoypadMotion) and event.device != SCRIPTED_PAD
+			and not Input.is_joy_known(event.device)):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:

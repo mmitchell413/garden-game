@@ -796,6 +796,7 @@ func _test_controller() -> void:
 	Controls.is_pad = false
 	var press := InputEventJoypadButton.new()
 	press.pressed = true
+	press.device = Controls.SCRIPTED_PAD
 	press.button_index = JOY_BUTTON_A
 	_check(press.is_action_pressed("ui_accept"), "A presses a menu button")
 	press.button_index = JOY_BUTTON_B
@@ -811,6 +812,14 @@ func _test_controller() -> void:
 	Controls._bind_axes(100, false)
 	motion.device = 100
 	_check(not motion.is_action("look_left"), "a disconnected gamepad frees its device number")
+	# A sim shifter or throttle holds buttons down all day.
+	press.button_index = JOY_BUTTON_B
+	press.device = 101
+	_check(not press.is_action("take_back"), "an unrelated device cannot take pieces back")
+	Controls._bind_buttons(101, true)
+	_check(press.is_action("take_back"), "a mapped gamepad can take pieces back")
+	Controls._bind_buttons(101, false)
+	_check(not press.is_action("take_back"), "a disconnected gamepad lets go of its buttons")
 
 
 ## Every key named in the game's text is one that exists.

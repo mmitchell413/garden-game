@@ -158,23 +158,9 @@ def box_tray(m,x,front,base,trim):
 
 
 def produce(m):
+    """Bramble's two trays. What lies in them is bramble_goods, from market_center.py."""
     for x in (-.91,.91):
         box_tray(m,x,.323,.65,"985238")
-    for i in range(3):
-        for j in range(4):
-            x,y,z = .663+j*.163,.854+.065*i+.024*sin(j*4+i),.2-.155*i
-            oval(m,(x,y,z),(.095+.008*sin(j+i),.092+.008*cos(3*j+i),.094),("ce492e","e77b38","bd402b")[(i+j)%3],16)
-            m.plane((x,y+.082,z),X,mul(Z,-1))
-            for k in range(5):
-                a=k*tau/5
-                sprig(m,.027*cos(a),.027*sin(a),0,a,.042,.019,SAGE,.017)
-            m.plane()
-    for i in range(7):
-        x,y,z = -.91+.188*(i%3-1),.928+.064*(i//3)+.037*sin(i*7),.2-.134*(i//3)
-        m.cord([(x,.74,z),(x,y,z)],.012,SAGE,6)
-        for side in (-1,1):
-            sprig(m,x+.061*side,y-.038,z+.052,.66*side,.104,.051,SAGE,.031)
-        flower(m,x,y,z+.083,.112,("ffad30","ff8037","ffda51")[i%3])
 
 
 def seeds(m):
@@ -224,10 +210,6 @@ def weather(m):
         sprig(m,.94+.149*cos(t),1.094+.149*sin(t),.118,t,.019,.007,IRON,.005)
     m.cord([(.916,1.048,.132),(1.042,1.203,.132)],.012,RED,7,Z)
     disc(m,.94,1.094,.125,.027,BRASS)
-    for i,c in enumerate(("744365","537897","658852")):
-        x = -1.034+.027*sin(i*4)
-        m.block(x,.69+.085*i,.44,.079,-.16,.207,c,.02,closed=True)
-        m.block(x,.69+.085*i,.388,.043,.202,.21,CREAM,.011)
     m.profile((-.651,.65,0),[(0,.127,.64),(.034,.131,1),(.36,.111,1.11),
               (.375,.136,.89),(.405,.137,1.1),(.403,.104,.75),(.32,.084,.6)],"77bbbe",18)
     for i in range(6):
