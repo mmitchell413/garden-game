@@ -367,6 +367,19 @@ Two Claude Code agents in `.claude/agents` review each stage before it is merged
 `ux-reviewer` looks at screens, words and controls, and `player-tester` looks at fun, feel and
 bugs.
 
+### Developer gallery
+
+The **Developer gallery** button on the main menu shows everything the game is made of: gnomes and
+their movements, tools, plants at every stage, wildlife, finds, building pieces, homes, effects,
+every model file, the inventory, icons, sounds, the six gardens and each screen. You can also run
+`tools/gallery/gallery.tscn` directly. Time, season and weather are on the right, along with the
+controls of whatever you click. Nothing in it touches your saved garden or settings.
+
+The button only appears when the game runs from the project. `tools/` is left out of exported
+games. Exhibits are built by the game's own code, listed by section in `SECTIONS` in
+`tools/gallery/gallery.gd`. Plants, pieces, finds, model files, icons and sounds appear there by
+themselves. A new effect or movement needs a line in `effects.gd` or `creatures.gd`.
+
 ## Sounds
 
 `tools/icons/bake_icons.gd` photographs the materials and craftable pieces for the inventory. Run it

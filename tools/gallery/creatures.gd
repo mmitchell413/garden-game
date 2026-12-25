@@ -1,0 +1,303 @@
+extends RefCounted
+## Gnomes, their tools, and everything that flies, hops or swims.
+
+const Exhibit := preload("res://tools/gallery/exhibit.gd")
+const FLIGHT := preload("res://src/world/butterfly_flight.gd")
+const VISITORS := preload("res://src/world/visitors.gd")
+const CLOVER := preload("res://src/world/clover.gd")
+const GUIDE := preload("res://src/garden/field_guide.gd")
+const HIVE := preload("res://src/world/hive_view.gd")
+const HAIR: Array[String] = ["beard", "braids", "bun"]
+## Seconds between one demonstration of a movement and the next.
+const AGAIN := 2.2
+
+
+static func gnomes() -> Array[Exhibit]:
+	var all: Array[Exhibit] = []
+	for hat in GnomeProfile.HAT_NAMES.size():
+		all.append(_gnome("Players", GnomeProfile.HAT_NAMES[hat], {"hat": hat, "coat": hat, "hair": HAIR[hat % 3]}))
+	for neighbor in Neighbor.all():
+		var look := neighbor.look.duplicate()
+		all.append(_gnome("Neighbors", "%s, %s" % [neighbor.title, neighbor.role], look, -1, 0.0, "", "data/neighbors.json"))
+	for coat in GnomeProfile.COAT_NAMES.size():
+		all.append(_gnome("Coats", GnomeProfile.COAT_NAMES[coat], {"hat": coat % 4, "coat": coat, "hair": HAIR[coat % 3]}))
+	var plain := {"hat": 0, "coat": 0}
+	all.append(_gnome("Movements", "Standing", plain))
+	all.append(_gnome("Movements", "Walking", plain, -1, Gnome.WALK_SPEED))
+	all.append(_gnome("Movements", "Skipping", plain, -1, Gnome.SKIP_SPEED))
+	all.append(_gnome("Movements", "Waving", plain, -1, 0.0, "wave"))
+	all.append(_gnome("Movements", "Waving with a tool", plain, Garden.Tool.SHOVEL, 0.0, "wave"))
+	for tool in Garden.TOOL_NAMES.size():
+		all.append(_gnome("Using each tool", Species.capitalized(Garden.TOOL_NAMES[tool]), {"hat": tool % 4, "coat": tool % 6}, tool, 0.0, "use"))
+	for tool in Garden.TOOL_NAMES.size():
+		all.append(_gnome("Walking with each tool", Species.capitalized(Garden.TOOL_NAMES[tool]), {"hat": tool % 4, "coat": tool % 6}, tool, Gnome.WALK_SPEED))
+	return all
+
+
+static func _gnome(group: String, title: String, look: Dictionary, tool := -1, speed := 0.0, repeats := "",
+		note := "src/player/gnome_model.gd") -> Exhibit:
+	var profile := look.merged({"hat": 0, "coat": 0, "hair": "beard"})
+	var now := {"tool": tool, "speed": speed, "look": 0.0, "again": 0.4, "repeats": repeats}
+	var dress := func(gnome: GnomeModel) -> void:
+		gnome.dress(profile)
+		if now.tool >= 0:
+			gnome.hold_tool(now.tool)
+	var use := func(gnome: GnomeModel) -> void:
+		gnome.swing_tool()
+		if now.tool == Garden.Tool.CAN and gnome.is_inside_tree():
+			# As GardenView does when somebody waters.
+			gnome.add_child(GardenView.SHOWER.new(gnome.watering_can(), Vector3(0.0, 0.0, -1.1)))
+	var hats: Array = GnomeProfile.HAT_NAMES
+	var made := Exhibit.of(group, title, note, func() -> Node3D:
+		var gnome := GnomeModel.new()
+		dress.call(gnome)
+		# Everyone faces the visitor.
+		gnome.rotation.y = PI + (0.5 if now.tool >= 0 else 0.25)
+		return gnome)
+	made.can("Wave", func(gnome: GnomeModel) -> void: gnome.wave())
+	made.can("Use the tool", func(gnome: GnomeModel) -> void:
+		if now.tool >= 0:
+			use.call(gnome))
+	made.slide("Speed", 0.0, Gnome.SKIP_SPEED, speed, func(_who: GnomeModel, value: float) -> void: now.speed = value)
+	made.slide("Looks up or down", -0.6, 0.6, 0.0, func(_who: GnomeModel, value: float) -> void: now.look = value)
+	made.pick("Repeats", ["Nothing", "Wave", "Use the tool"], ["", "wave", "use"].find(repeats),
+		func(_who: GnomeModel, index: int) -> void: now.repeats = ["", "wave", "use"][index])
+	made.pick("Holds", ["Nothing"] + Garden.TOOL_NAMES, tool + 1, func(gnome: GnomeModel, index: int) -> void:
+		now.tool = index - 1
+		dress.call(gnome))
+	made.pick("Hat", hats, profile.hat, func(gnome: GnomeModel, index: int) -> void:
+		profile.hat = index
+		profile.erase("hat_color")
+		dress.call(gnome))
+	made.pick("Coat", GnomeProfile.COAT_NAMES, profile.coat, func(gnome: GnomeModel, index: int) -> void:
+		profile.coat = index
+		profile.erase("coat_color")
+		dress.call(gnome))
+	made.pick("Hair", HAIR, HAIR.find(profile.hair), func(gnome: GnomeModel, index: int) -> void:
+		profile.hair = HAIR[index]
+		dress.call(gnome))
+	return made.moves(func(gnome: GnomeModel, delta: float) -> void:
+		now.again -= delta
+		if now.repeats != "" and now.again <= 0.0:
+			now.again = AGAIN
+			if now.repeats == "wave":
+				gnome.wave()
+			elif now.tool >= 0:
+				use.call(gnome)
+		gnome.animate(delta, now.speed, now.look), 0.62)
+
+
+static func tools() -> Array[Exhibit]:
+	var all: Array[Exhibit] = []
+	for tool in Garden.TOOL_NAMES.size():
+		var made := Exhibit.of("Tools", Species.capitalized(Garden.TOOL_NAMES[tool]), "src/player/tool_model.gd", func() -> Node3D:
+			var root := _turned(ToolModel.create(tool as Garden.Tool), 0.0)
+			# Long tools stand on their heads' ends, the others stay the way they are held.
+			if not tool in [Garden.Tool.CAN, Garden.Tool.BASKET]:
+				root.get_child(0).rotation = Vector3(-PI / 2.0, 0.0, 0.0)
+			else:
+				root.get_child(0).rotation.y = 1.1
+			return root).sized(0.9)
+		if tool == Garden.Tool.SHEARS:
+			made.slide("Closed", 0.0, 1.0, 0.0, func(root: Node3D, value: float) -> void: (root.get_child(0) as ToolModel).snip(value))
+			made.can("Snip", func(root: Node3D) -> void:
+				root.create_tween().tween_method((root.get_child(0) as ToolModel).snip, 1.0, 0.0, 0.5))
+		all.append(made)
+	for hand: Array in [["Open hand", GnomeModel.HAND], ["Grip", GardenKit.GRIP], ["Wave", GardenKit.WAVE]]:
+		all.append(Exhibit.of("Gloves", hand[0], hand[1].resource_path, func() -> Node3D:
+			var root := Node3D.new()
+			GardenKit.part(root, hand[1], GardenKit.Finish.LEATHER, Color.WHITE)
+			return root))
+	all.append(Exhibit.of("Gloves", "First-person wave", "GardenKit.dress_wave", func() -> Node3D:
+		var root := Node3D.new()
+		GardenKit.dress_wave(root, GnomeProfile.COAT_COLORS[0])
+		return root))
+	for material in RawMaterial.all():
+		all.append(Exhibit.of("Gathered materials", Species.capitalized(material.title), "data/materials.json: " + material.id,
+			func() -> Node3D: return NodesView.make_material(material.id)))
+	for material in RawMaterial.all():
+		all.append(_node(material))
+	for id: String in Market.HONEY:
+		all.append(Exhibit.of("Honey", Market.HONEY[id].name, HIVE.JARS[id].resource_path, func() -> Node3D:
+			var root := Node3D.new()
+			Paint.part(root, GardenKit.mesh(HIVE.JARS[id]), Color.WHITE)
+			return root))
+	for id: String in Market.RECIPES:
+		var path := "res://assets/models/market/picnic_%s.glb" % id
+		all.append(Exhibit.of("Picnic dishes", Market.RECIPES[id].title, path, func() -> Node3D:
+			var root := Node3D.new()
+			GardenKit.part(root, load(path), GardenKit.Finish.CLAY, Color.WHITE)
+			return root))
+	return all
+
+
+static func _turned(model: Node3D, by: float) -> Node3D:
+	var root := Node3D.new()
+	root.add_child(model)
+	model.rotation.y = by
+	return root
+
+
+## A resource node, which wobbles with every use and sinks away after the last.
+static func _node(material: RawMaterial) -> Exhibit:
+	var size := {"now": NodesView.FULL_SIZE}
+	return Exhibit.of("Resource nodes", Species.capitalized(material.node), "src/world/nodes_view.gd: " + material.id, func() -> Node3D:
+		var root := Node3D.new()
+		NodesView._dress(root, NodesView.NODES[material.id]).scale = Vector3.ONE * size.now
+		return root
+	).slide("Uses left", NodesView.LEAST_SIZE, NodesView.FULL_SIZE, NodesView.FULL_SIZE, func(root: Node3D, value: float) -> void:
+		size.now = value
+		root.get_child(0).scale = Vector3.ONE * value
+	).can(material.verb, func(root: Node3D) -> void:
+		var part: Node3D = root.get_child(0)
+		var full := Vector3.ONE * float(size.now)
+		part.scale = full * Vector3(1.07, 0.88, 1.07)
+		part.create_tween().tween_property(part, "scale", full, NodesView.WOBBLE_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		Sounds.play(NodesView.SOUNDS[material.id])
+		GardenView.burst(root, Vector3.UP * 0.35, GardenView.CRUMB, NodesView.CHIPS[material.id], 11, 0.045, 2.0)
+	).can("Use it up", func(root: Node3D) -> void:
+		var part: Node3D = root.get_child(0)
+		var sinking := part.create_tween()
+		sinking.tween_property(part, "scale", Vector3.ONE * 0.05, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		sinking.tween_interval(0.8)
+		sinking.tween_property(part, "scale", Vector3.ONE * float(size.now), 0.2))
+
+
+static func wildlife() -> Array[Exhibit]:
+	var all: Array[Exhibit] = []
+	all.append(_clover())
+	all.append(_bird("Companions", "Robin", "src/world/robin.gd", -1))
+	for which: Array in [["Bee", 0], ["Butterfly", 1], ["Frog", 2], ["Ladybug", 3], ["Snail", 4]]:
+		all.append(_visitor(which[0], which[1]))
+	for i in GUIDE.BIRD_NAMES.size():
+		all.append(_bird("Birds", GUIDE.BIRD_NAMES[i], GUIDE.BIRD_BODIES[i].resource_path, i))
+	for i in Market.WINGS.NAMES.size():
+		all.append(_bug(i))
+	for i in Market.FISH.NAMES.size():
+		all.append(Exhibit.of("Fish", Market.FISH.NAMES[i], "%s  ·  %d to %d cm" % [Market.FISH.MODELS[i].resource_path, Market.FISH.MIN_CM[i], Market.FISH.MAX_CM[i]], func() -> Node3D:
+			var root := Node3D.new()
+			GardenKit.part(root, Market.FISH.MODELS[i], GardenKit.Finish.WILDLIFE, Color.WHITE)
+			return root).sized(0.6))
+	return all
+
+
+static func _bird(group: String, title: String, note: String, species: int) -> Exhibit:
+	return Exhibit.of(group, title, note, func() -> Node3D:
+		var root := Node3D.new()
+		var bird := Robin.new()
+		bird.species = species
+		root.add_child(bird)
+		bird._destination = Vector3.ZERO
+		bird.rotation.y = PI - 0.6
+		return root
+	).can("Fly", func(root: Node3D) -> void:
+		var bird: Robin = root.get_child(0)
+		if bird._flight >= 1.0:
+			bird._from = bird.position
+			bird._destination = Vector3(1.6, 0.0, 0.0) if bird.position.x < 0.8 else Vector3.ZERO
+			bird._flight = 0.0
+	).moves(func(root: Node3D, delta: float) -> void: (root.get_child(0) as Robin).perch(delta))
+
+
+## Clover follows somebody, so an unseen gnome stands by.
+static func _clover() -> Exhibit:
+	const PERCHES: Array[Vector3] = [Vector3.ZERO, Vector3(1.5, 0.0, 0.3)]
+	var now := {"perch": 0}
+	return Exhibit.of("Companions", "Clover", "src/world/clover.gd", func() -> Node3D:
+		var root := Node3D.new()
+		root.add_child(CLOVER.new())
+		var gnome := Gnome.new()
+		gnome.position = Vector3(0.0, 0.0, 2.2)
+		gnome.process_mode = Node.PROCESS_MODE_DISABLED
+		root.add_child(gnome)
+		return root
+	).can("Greet", func(root: Node3D) -> void: root.get_child(0).greet()
+	).can("Fly", func(_root: Node3D) -> void: now.perch = 1 - int(now.perch)
+	).moves(func(root: Node3D, delta: float) -> void:
+		root.get_child(0).follow(root.get_child(1), null, 3, delta, PERCHES[now.perch]))
+
+
+## One of the animals around the cottage, moved by the same code as in the garden.
+static func _visitor(title: String, which: int) -> Exhibit:
+	return Exhibit.of("Companions", title, "src/world/visitors.gd", func() -> Node3D:
+		var root := VISITORS.new()
+		root._fliers.append_array([VISITORS.flier(root, true), VISITORS.flier(root, false)])
+		root._centers.append_array([Vector3.UP * 0.4, Vector3.UP * 0.4])
+		root._frog = GardenKit.part(root, VISITORS.FROG, GardenKit.Finish.WILDLIFE, Color.WHITE)
+		root._ladybug = GardenKit.part(root, VISITORS.LADYBUG, GardenKit.Finish.WILDLIFE, Color.WHITE)
+		root._snail = GardenKit.part(root, VISITORS.SNAIL, GardenKit.Finish.WILDLIFE, Color.WHITE)
+		root._log = Vector3.UP * 0.02
+		var animals: Array[Node3D] = [root._fliers[0], root._fliers[1], root._frog, root._ladybug, root._snail]
+		for i in animals.size():
+			animals[i].visible = i == which
+		return root).moves(func(_root: Node3D, _delta: float) -> void: pass, 0.6 if which < 2 else 0.0)
+
+
+static func _bug(index: int) -> Exhibit:
+	var wings := Market.WINGS
+	var kind := "Butterflies and moths"
+	if wings.is_bee(index):
+		kind = "Bees"
+	elif index >= wings.ORIGINAL + 20:
+		kind = "Dragonflies and other insects"
+	var now := {"time": index * 0.37, "flies": 0}
+	return Exhibit.of(kind, wings.NAMES[index], "Insect %d: %s" % [index, wings.IDS[index]], func() -> Node3D:
+		var root := Node3D.new()
+		FLIGHT.butterfly(root, index)
+		return root
+	).pick("Does", ["Beat its wings", "Fly in circles", "Rest"], 0, func(_root: Node3D, choice: int) -> void: now.flies = choice
+	).moves(func(root: Node3D, delta: float) -> void:
+		now.time += delta
+		var body: Node3D = root.get_child(0)
+		# The path and the wing beat of ButterflyFlight.
+		var angle: float = now.time * 0.89
+		var is_flying: bool = now.flies == 1
+		body.position = Vector3(0.37 * cos(angle), 0.4 + 0.14 * sin(angle * 2.5), 0.37 * sin(angle)) if is_flying else Vector3.UP * 0.05
+		body.rotation.y = PI - angle if is_flying else PI - 0.5
+		body.rotation.x = -0.26 if is_flying else 0.0
+		var beat := 0.32 if now.flies == 2 else 0.44 + 0.56 * sin(now.time * 13.0)
+		body.get_child(0).rotation.z = -beat
+		body.get_child(1).rotation.z = beat)
+
+
+## Everything there is to find on the ground, read from the scripts that model it.
+static func finds() -> Array[Exhibit]:
+	var all: Array[Exhibit] = []
+	var facts: Dictionary = Market.LOCAL.FINDS
+	const FIND_MODELS := "res://src/world/find_model.gd"
+	var models: Script = load(FIND_MODELS)
+	for path: String in [FIND_MODELS] + models.MORE:
+		var land := path.get_file().get_basename()
+		var group := "Morning finds and landscape" if path == FIND_MODELS else "%s grounds" % land.trim_suffix("_models").capitalize()
+		for id in ids_in(path):
+			var name: String = facts[id]["name"] if facts.has(id) else Species.capitalized(id.replace("_", " "))
+			var note := "%s: %s" % [path.get_file(), id]
+			if facts.has(id):
+				note += "\n" + str(facts[id].get("fact", ""))
+			all.append(Exhibit.of(group, name, note, func() -> Node3D: return models.build(id)).sized(0.5))
+		if land == "alpine_models":
+			all.append(_cairn(load(path)))
+	return all
+
+
+static func _cairn(models: Script) -> Exhibit:
+	var most: int = models.cairn_stones().size()
+	return Exhibit.of("Alpine grounds", "Cairn", "alpine_models.gd: cairn(count)", func() -> Node3D:
+		return _turned(models.cairn(most), 0.0)
+	).slide("Stones", 0.0, most, most, func(root: Node3D, value: float) -> void:
+		root.get_child(0).free()
+		root.add_child(models.cairn(roundi(value))))
+
+
+## The ids a script of models knows, from the cases of its "match id:".
+static func ids_in(path: String) -> Array[String]:
+	var code: String = (load(path) as GDScript).source_code
+	var from := code.find("match id:")
+	var cases := code.substr(from, code.find("\n\n\n", from) - from)
+	var line := RegEx.create_from_string("(?m)^\\t\\t(\"[a-z0-9_\", ]+\"):")
+	var word := RegEx.create_from_string("[a-z0-9_]+")
+	var ids: Array[String] = []
+	for found in line.search_all(cases):
+		for id in word.search_all(found.get_string(1)):
+			ids.append(id.get_string())
+	return ids

@@ -4,6 +4,9 @@ extends Node
 ## Handy when testing co-op on one computer (after "--" on the command line):
 ##   --solo, --host, or --join=ADDRESS, each with an optional --name=NAME and --port=PORT
 
+## Every model, movement, effect and icon in one place. It is only in the project, never in a release.
+const GALLERY := "res://tools/gallery/gallery.tscn"
+
 @onready var world: World = $World
 @onready var _screen: CanvasLayer = $Screen
 
@@ -22,6 +25,8 @@ func _ready() -> void:
 	_screen.add_child(_hud)
 	_screen.add_child(_menu)
 	_hud.visible = false
+	if OS.is_debug_build() and ResourceLoader.exists(GALLERY):
+		_add_gallery_button()
 	_menu.solo_chosen.connect(_start_solo)
 	_menu.host_chosen.connect(_start_host)
 	_menu.join_chosen.connect(_start_join)
@@ -41,6 +46,17 @@ func _ready() -> void:
 	_refresh_saved_garden()
 	_menu.focus_first()
 	_follow_command_line()
+
+
+## Tucked in a corner of the main menu, behind everything a player would use.
+func _add_gallery_button() -> void:
+	var button := CozyTheme.secondary(CozyTheme.button("Developer gallery", func() -> void: get_tree().change_scene_to_file(GALLERY)))
+	_menu.add_child(button)
+	_menu.move_child(button, 0)
+	button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	button.position -= Vector2(24.0, 24.0)
 
 
 ## The expanding canvas keeps at least 1280 × 720 logical pixels at Largest.
