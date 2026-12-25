@@ -1,0 +1,429 @@
+extends Node
+## The steps that tools/playtest.sh lists, done with the same keys, mouse and buttons a person
+## would use. The playtest and the dev bridge (tools/devnotes) share them.
+##
+## Times are counted in frames of a sixtieth of a second, so run Godot with --fixed-fps 60.
+
+const FRAMES_PER_SECOND := 60.0
+const PIXELS_PER_DEGREE := PI / 180.0 / Gnome.MOUSE_SCALE
+## Slots are counted from the corner of the first bed.
+const ARRIVE_DISTANCE := 0.35
+## In the order Godot numbers them.
+const PAD_BUTTONS: Array[String] = ["a", "b", "x", "y", "view", "guide", "menu", "left_stick", "right_stick", "lb", "rb", "up", "down", "left", "right"]
+const PAD_AXES: Array[String] = ["left_x", "left_y", "right_x", "right_y", "lt", "rt"]
+
+## The game's main scene, already in the tree.
+var main: Node
+## Where "shot" saves its pictures.
+var folder := ""
+## Whether losing the desktop focus should leave the game running.
+var unattended := false
+
+
+## Does one step, such as "walk_to 0 -11". False if there is no such step or it cannot be done now.
+func run(step: String) -> bool:
+	var words := step.split(" ", false)
+	return not words.is_empty() and await _run(words[0], step.substr(words[0].length()).strip_edges(), words)
+
+
+func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
+	match verb:
+		"forecast_seed":
+			if Session.mode != Session.Mode.SOLO or Session.clock.day != 1 or rest.to_int() < 1:
+				return false
+			Session.weather = Weather.new(rest.to_int(), Place.here.climate)
+			Session.garden_replaced.emit()
+			await _frames(4)
+		"outing":
+			var outing := Session.garden.outing
+			print("project ", Session.clock.day, " ", Session.garden.project.snapshot())
+			print("outing ", Session.clock.day, " ", outing.id, " ", outing.variant, " ", outing.stage, " ", outing.done, " ", Session.outing_clue())
+			if Place.here.id != Place.HOME:
+				print("find at ", _find_spot(), "   ", Session.outing_clue())
+		"coins":
+			if not Session.is_host() or rest.to_int() < 1:
+				return false
+			Session.garden.market.coins = rest.to_int()
+			Session.garden_replaced.emit()
+		"travel":
+			if not Session.is_host() or Place.find(rest) == null:
+				return false
+			Session.garden.market.gardens[rest] = true
+			Session.suggest_trip(rest)
+			await _frames(330)
+		"go_to_find":
+			if Place.here.id == Place.HOME or _own() == null:
+				return false
+			var spot := _find_spot()
+			_own().stand_at(Place.here.map().on_ground(spot - spot.normalized() * 2.2) + Vector3.UP * 0.1)
+			await _look_at(Place.here.map().on_ground(spot) + Vector3.UP * 0.35)
+		"nodes":
+			for id in Session.garden.wilds.standing:
+				print("node: ", Session.garden.wilds.standing[id])
+		"node":
+			if _own() == null or not await _stand_by_node(rest):
+				return false
+		"stand":
+			if words.size() < 3 or _own() == null:
+				return false
+			_own().stand_at(Place.here.map().on_ground(Vector2(words[1].to_float(), words[2].to_float())) + Vector3.UP * 0.05)
+			await _frames(20)
+		"room":
+			if words.size() < 3 or _own() == null:
+				return false
+			_own().stand_at(MapData.ROOM + Vector3(words[1].to_float(), 0.05, words[2].to_float()))
+			await _frames(20)
+		"fence":
+			if words.size() < 5 or _own() == null:
+				return false
+			var map := Place.here.map()
+			await _look_at(map.on_ground(Vector2(words[1].to_float(), words[2].to_float())))
+			await _mouse_button(true)
+			await _look_at(map.on_ground(Vector2(words[3].to_float(), words[4].to_float())))
+			await _frames(3)
+			await _mouse_button(false)
+		"choose":
+			var builder := _own().builder if _own() else null
+			var kind := PieceKind.find(rest)
+			if not builder or not builder.is_open or not kind:
+				return false
+			builder.group = PieceKind.GROUPS.find(kind.group)
+			builder._choices[builder.group] = kind.id
+			builder.chose.emit()
+			await _frames(4)
+		"materials":
+			if not Session.is_host():
+				return false
+			for material in RawMaterial.all():
+				Session.garden.market.materials[material.id] = rest.to_int()
+		"click":
+			return await _click(rest)
+		"type":
+			for letter in rest:
+				var event := InputEventKey.new()
+				event.unicode = letter.unicode_at(0)
+				await _press(event)
+		"key":
+			return await _tap(rest)
+		"hold":
+			if words.size() < 3 or not InputMap.has_action(words[1]):
+				return false
+			Input.action_press(words[1])
+			await _frames(roundi(words[2].to_float() * FRAMES_PER_SECOND))
+			Input.action_release(words[1])
+		"pad":
+			return await _press_pad(words)
+		"use":
+			await _use(maxf(rest.to_float(), 0.05))
+		"aim":
+			if words.size() < 3 or _own() == null:
+				return false
+			await _aim(Vector2(words[1].to_float(), words[2].to_float()))
+		"plant":
+			return words.size() == 5 and _plant(words[1], Vector2(words[2].to_float(), words[3].to_float()), words[4].to_float())
+		"square":
+			if words.size() < 3 or _own() == null:
+				return false
+			await _look_at(MapData.area_middle(Rect2i(words[1].to_int(), words[2].to_int(), 1, 1)))
+		"drag":
+			if words.size() < 5 or _own() == null:
+				return false
+			await _look_at(MapData.area_middle(Rect2i(words[1].to_int(), words[2].to_int(), 1, 1)))
+			await _mouse_button(true)
+			await _look_at(MapData.area_middle(Rect2i(words[3].to_int(), words[4].to_int(), 1, 1)))
+			await _mouse_button(false)
+		"tend":
+			if words.size() < 2 or _own() == null or not await _tend(words):
+				return false
+		"look":
+			if words.size() < 3:
+				return false
+			var event := InputEventMouseMotion.new()
+			event.screen_relative = Vector2(words[1].to_float(), -words[2].to_float()) * PIXELS_PER_DEGREE
+			event.relative = event.screen_relative
+			Input.parse_input_event(event)
+			await _frames(2)
+		"face":
+			if words.size() < 4 or _own() == null:
+				return false
+			await _look_at(Vector3(words[1].to_float(), words[2].to_float(), words[3].to_float()))
+		"ground":
+			if words.size() < 3 or _own() == null:
+				return false
+			await _look_at(Place.here.map().on_ground(Vector2(words[1].to_float(), words[2].to_float())))
+		"walk_to":
+			if words.size() < 3 or _own() == null:
+				return false
+			await _walk_to(Vector2(words[1].to_float(), words[2].to_float()))
+		"wait":
+			await _frames(roundi(rest.to_float() * FRAMES_PER_SECOND))
+		"hour":
+			if not Session.is_host():
+				return false
+			Session.skip_hours(maxf(rest.to_float() - Session.clock.hour, 0.0))
+			await _frames(150)
+		"day":
+			if not Session.is_host() or rest.to_int() < 1:
+				return false
+			_go_to_day(rest.to_int(), 8.0)
+			await _frames(260)
+		"find":
+			if not Session.is_host() or not await _find_weather(rest):
+				return false
+		"shot":
+			await _shoot(rest)
+		"switch_away":
+			unattended = false
+			get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+			await _frames(10)
+		"state":
+			_print_state()
+		"buttons":
+			for button in _visible_buttons():
+				print("button: \"%s\"%s" % [_button_name(button), " (disabled)" if button.disabled else ""])
+		_:
+			return false
+	return true
+
+
+func _find_spot() -> Vector2:
+	var nights := Session.garden.market.nights
+	return Market.LOCAL.spot(Place.here, Market.LOCAL.on(Place.here.id, Session.clock.day, nights), nights)
+
+
+## Turns to look straight at a spot, in squares from the corner of the first bed.
+func _aim(spot: Vector2) -> void:
+	spot += Vector2(Layout.FIRST_BED.position)
+	await _look_at(MapData.spot_position(spot, GardenView.soil_height(spot)))
+
+
+## Puts a plant in the first bed, already this share of the way to its harvest.
+func _plant(species_id: String, spot: Vector2, share: float) -> bool:
+	var garden := Session.garden
+	spot += Vector2(Layout.FIRST_BED.position)
+	garden.market.seeds[species_id] = maxi(garden.market.seeds.get(species_id, 0), 1)
+	garden.use(Garden.Tool.SHOVEL, spot)
+	garden.use(Garden.Tool.TROWEL, spot, species_id)
+	var id := garden.plant_at(spot)
+	if not id:
+		return false
+	garden.plants[id]["growth"] = garden.species_of(id).days * share
+	Session.garden_replaced.emit()
+	return true
+
+
+func _look_at(point: Vector3) -> void:
+	var eyes := _own().belt.global_position
+	var offset := point - eyes
+	_own().face(atan2(-offset.x, -offset.z))
+	_own().pitch = atan2(offset.y, Vector2(offset.x, offset.z).length())
+	await _frames(4)
+
+
+func _use(seconds: float) -> void:
+	await _mouse_button(true)
+	await _frames(roundi(seconds * FRAMES_PER_SECOND))
+	await _mouse_button(false)
+	await _frames(18)
+
+
+func _mouse_button(is_down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = is_down
+	Input.parse_input_event(event)
+	await _frames(2)
+
+
+## Walks to each spot and clicks it with the tool in hand: tend X Y X Y ...
+func _tend(words: PackedStringArray) -> bool:
+	for i in range(1, words.size() - 1, 2):
+		var spot := Vector2(words[i].to_float(), words[i + 1].to_float())
+		if not Session.garden.has_spot(spot + Vector2(Layout.FIRST_BED.position)):
+			return false
+		var at := MapData.spot_position(spot + Vector2(Layout.FIRST_BED.position))
+		if Vector2(at.x - _own().position.x, at.z - _own().position.z).length() > 2.2:
+			await _walk_to(Vector2(at.x, at.z + 1.6))
+		await _aim(spot)
+		await _use(0.05)
+	return true
+
+
+## Jumps to a date without playing the days between.
+func _go_to_day(day: int, hour: float) -> void:
+	Session.clock.day = day
+	Session.clock.hour = hour
+	Session.garden.rained = 0.0
+	Session.garden_replaced.emit()
+	Session.day_started.emit(day, [] as Array[String])
+
+
+func _find_weather(text: String) -> bool:
+	for day in range(Session.clock.day, Session.clock.day + GardenCalendar.DAYS_PER_YEAR):
+		var weather := Session.weather.on(day)
+		if weather.name_text().to_lower() == text.to_lower():
+			_go_to_day(day, (weather.starts + weather.ends) / 2.0 if weather.ends > 0.0 else 12.0)
+			await _frames(260)
+			return true
+	return false
+
+
+func _own() -> Gnome:
+	return main.world.own_gnome() if Session.is_active() else null
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
+
+
+func _press(event: InputEvent) -> void:
+	for down: bool in [true, false]:
+		var half := event.duplicate()
+		half.pressed = down
+		Input.parse_input_event(half)
+		await _frames(2)
+
+
+func _tap(action: String) -> bool:
+	if not InputMap.has_action(action):
+		return false
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey:
+			await _press(event)
+			return true
+	return false
+
+
+## "pad a" presses a button, and "pad left_y -1 2" pushes a stick or trigger for two seconds.
+func _press_pad(words: PackedStringArray) -> bool:
+	if words.size() < 2:
+		return false
+	var button := PAD_BUTTONS.find(words[1])
+	if button >= 0:
+		for is_down: bool in [true, false]:
+			var press := InputEventJoypadButton.new()
+			press.button_index = button as JoyButton
+			press.pressed = is_down
+			Input.parse_input_event(press)
+			await _frames(roundi(words[2].to_float() * FRAMES_PER_SECOND) if is_down and words.size() > 2 else 4)
+		return true
+	var axis := PAD_AXES.find(words[1])
+	if axis < 0 or words.size() < 4:
+		return false
+	for value: float in [words[2].to_float(), 0.0]:
+		var push := InputEventJoypadMotion.new()
+		push.axis = axis as JoyAxis
+		push.axis_value = value
+		Input.parse_input_event(push)
+		await _frames(roundi(words[3].to_float() * FRAMES_PER_SECOND) if value else 2)
+	return true
+
+
+func _click(text: String) -> bool:
+	for button in _visible_buttons():
+		if _button_name(button) == text and not button.disabled:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.position = button.get_global_transform_with_canvas() * (button.size / 2.0)
+			event.global_position = event.position
+			var at := InputEventMouseMotion.new()
+			at.position = event.position
+			at.global_position = event.position
+			get_viewport().push_input(at, true)
+			for down: bool in [true, false]:
+				var half: InputEventMouseButton = event.duplicate()
+				half.pressed = down
+				get_viewport().push_input(half, true)
+				await _frames(3)
+			return true
+	return false
+
+
+func _visible_buttons() -> Array[BaseButton]:
+	var found: Array[BaseButton] = []
+	for node in main.find_children("*", "BaseButton", true, false):
+		if node.is_visible_in_tree():
+			found.append(node)
+	return found
+
+
+func _button_name(button: BaseButton) -> String:
+	var text: String = button.get("text")
+	return text if text != "" else button.tooltip_text
+
+
+func _walk_to(target: Vector2) -> void:
+	var own := _own()
+	Input.action_press("move_forward")
+	var best := INF
+	var stuck_frames := 0
+	while stuck_frames < 60:
+		var offset := target - Vector2(own.position.x, own.position.z)
+		if offset.length() < ARRIVE_DISTANCE:
+			break
+		own.face(atan2(-offset.x, -offset.y))
+		stuck_frames = 0 if offset.length() < best - 0.005 else stuck_frames + 1
+		best = minf(best, offset.length())
+		await _frames(1)
+	Input.action_release("move_forward")
+	await _frames(20)
+	if stuck_frames >= 60:
+		print("stuck %.1f units from (%.1f, %.1f)" % [best, target.x, target.y])
+
+
+func _shoot(shot_name: String) -> void:
+	var was_drawing := RenderingServer.render_loop_enabled
+	RenderingServer.render_loop_enabled = true
+	await _frames(1)
+	await RenderingServer.frame_post_draw
+	var path := folder.path_join("%s.jpg" % shot_name.validate_filename())
+	var error := get_viewport().get_texture().get_image().save_jpg(path, 0.9)
+	RenderingServer.render_loop_enabled = was_drawing
+	print("shot: %s" % (path if error == OK else error_string(error)))
+
+
+func _print_state() -> void:
+	var report := {
+		"mode": Session.Mode.keys()[Session.mode],
+		"date": GardenCalendar.label(Session.clock.day),
+		"time": Session.clock.time_label(),
+		"weather": "%s, high %d, low %d, snow %.2f" % [Session.today().name_text(), Session.today().high, Session.today().low, Session.snow_depth()],
+		"players": Session.roster.values().map(func(player: Dictionary) -> String: return player["name"]),
+		"paused": get_tree().paused,
+		"mouse_captured": Input.mouse_mode == Input.MOUSE_MODE_CAPTURED,
+		"gameplay_input": Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED,
+	}
+	var market := Session.garden.market
+	report["coins"] = market.coins
+	report["first_days"] = Session.garden.first_days.snapshot()
+	report["trail"] = [Session.trail_leader, Session.trail_step]
+	report["seeds"] = market.seeds
+	report["asked_for"] = market.requests
+	report["basket"] = Session.garden.stores
+	report["plants"] = Session.garden.plants.size()
+	report["built"] = Session.garden.layout.pieces.values().map(
+		func(piece: Dictionary) -> String: return "%s %s %s" % [piece["kind"], piece.get("at", piece.get("stand")), piece.get("size", "indoors" if piece.get("inside") else "free")])
+	report["sprinklers_running"] = Session.garden.layout.running_sprinklers().size()
+	if _own():
+		report["tool"] = Garden.TOOL_NAMES[_own().belt.tool]
+		report["prompt"] = _own().belt.offer.get("text", "")
+		report["position"] = _own().position.snappedf(0.01)
+		report["on_floor"] = _own().is_on_floor()
+	print("state: ", report)
+
+
+## Stands a step from today's first node of a kind, on the side towards the garden.
+func _stand_by_node(kind: String) -> bool:
+	for id in Session.garden.wilds.standing:
+		var node := Session.garden.wilds.standing[id]
+		if node["kind"] != kind:
+			continue
+		var at: Vector2 = node["at"]
+		var map := Place.here.map()
+		_own().stand_at(map.on_ground(at - at.normalized() * 1.9) + Vector3.UP * 0.05)
+		await _frames(20)
+		_look_at(map.on_ground(at) + Vector3.UP * 0.2)
+		await _frames(20)
+		return true
+	return false

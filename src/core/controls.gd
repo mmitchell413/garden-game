@@ -88,6 +88,10 @@ var mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE:
 		else:
 			Input.mouse_mode = value
 
+## Set in a copy of the game that a tool plays, so the menu does not open when its window is
+## not in front.
+var ignores_focus := false
+
 var _pad_names := XBOX_NAMES
 var _triggers_down: Dictionary[int, bool] = {}
 ## Action -> the keyboard and mouse events it came with.

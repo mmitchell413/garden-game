@@ -6,6 +6,8 @@ extends Node
 
 ## Every model, movement, effect and icon in one place. It is only in the project, never in a release.
 const GALLERY := "res://tools/gallery/gallery.tscn"
+## Notes to the developers with F1. Only in the project as well. See docs/DEV_NOTES.md.
+const DEV_NOTES := "res://tools/devnotes/devnotes.gd"
 
 @onready var world: World = $World
 @onready var _screen: CanvasLayer = $Screen
@@ -27,6 +29,9 @@ func _ready() -> void:
 	_hud.visible = false
 	if OS.is_debug_build() and ResourceLoader.exists(GALLERY):
 		_add_gallery_button()
+	# Not when a test or a playtest runs the game inside a scene of its own.
+	if get_parent() == get_tree().root and ResourceLoader.exists(DEV_NOTES):
+		load(DEV_NOTES).attach(get_tree())
 	_menu.solo_chosen.connect(_start_solo)
 	_menu.host_chosen.connect(_start_host)
 	_menu.join_chosen.connect(_start_join)
@@ -118,7 +123,7 @@ func _notification(what: int) -> void:
 		Settings.save()
 	# Release the mouse when the player switches to another window.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
-		if Session.is_active() and DisplayServer.get_name() != "headless":
+		if Session.is_active() and DisplayServer.get_name() != "headless" and not Controls.ignores_focus:
 			_photos.close()
 			_hud.open_menu("game")
 
