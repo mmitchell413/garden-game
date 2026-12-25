@@ -75,8 +75,8 @@ static func fill_purse(market: Market) -> void:
 		market.add_produce(species.id, 7, 0.95)
 		market.harvested[species.id] = 40
 		market.best[species.id] = 1.0
-	for id: String in Species.VARIETIES:
-		market.seeds[Species.SAVED + id] = 12
+	for variety in Variety.all():
+		market.seeds[variety.packet] = 12
 	for material in RawMaterial.all():
 		market.materials[material.id] = PLENTY
 	for kind in PieceKind.all():

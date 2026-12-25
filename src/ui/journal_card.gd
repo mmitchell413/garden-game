@@ -3,9 +3,9 @@ extends HBoxContainer
 ## The lists of the menu that have a picture and details beside them: seeds, plants, wildlife,
 ## fish, ribbons and record sizes. Choosing a packet here puts it in hand with the trowel.
 
-signal chosen(species: Species, saved: bool)
+signal chosen(packet: String)
 
-const PAGES: Array[String] = ["Seeds", "In season", "Common", "Rare", "Exotic", "Wildlife", "Saved varieties", "Ribbons", "Fish", "All", "Plant now", "Records"]
+const PAGES: Array[String] = ["Seeds", "In season", "Common", "Rare", "Exotic", "Wildlife", "Varieties", "Ribbons", "Fish", "All", "Plant now", "Records"]
 const VISITORS := preload("res://src/world/visitors.gd")
 const WILDLIFE := 5
 const SEEDS := 0
@@ -19,13 +19,8 @@ const RECORDS := 11
 const FILTERS := {"seeds": [SEEDS, READY, SAVED], "plants": [ALL, 1, 2, 3, 4, SAVED]}
 const FISH := Market.FISH
 const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
-const MARKINGS := {
-	"radish": "Plum shoulders, a pale tip and pink stems.",
-	"lettuce": "Wine-red outer leaves around a pale green heart.",
-	"pea": "Long purple pods tucked among the tendrils.",
-	"tomato": "Slender golden fruit in hanging clusters.",
-	"marigold": "Cream petals around a lemon-yellow heart.",
-}
+## What has not been found is drawn in this.
+const SHADOW := Color("7d6a5e")
 const COLUMNS := 5
 const TILE := Vector2(126.0, 104.0)
 ## Above the picture on a tile, as much room as there is under the name.
@@ -46,6 +41,7 @@ var _groups := HBoxContainer.new()
 var _habitat := "bee_hotel"
 var _visitor_model: Node3D
 var _species: Species
+var _variety: Variety = Variety.all()[0]
 ## Which page of the menu this is for: seeds, plants, wildlife, fish, ribbons or records.
 var _shelf := "seeds"
 var _filters := HFlowContainer.new()
@@ -157,9 +153,12 @@ func _ready() -> void:
 
 
 ## What the trowel holds, so that packet is picked out first.
-func remember(species: Species, saved: bool) -> void:
-	_species = species
-	_page = SAVED if saved else SEEDS
+func remember(packet: String) -> void:
+	_species = Species.packet(packet)
+	_page = SEEDS
+	if Variety.in_packet(packet):
+		_variety = Variety.in_packet(packet)
+		_page = SAVED
 
 
 func show_shelf(shelf: String) -> void:
@@ -201,7 +200,7 @@ func _process(delta: float) -> void:
 func _turn_to(page: int) -> void:
 	_page = page
 	_search.text = ""
-	_search.placeholder_text = "Search %s" % ("saved varieties" if page == SAVED else _shelf)
+	_search.placeholder_text = "Search %s" % ("varieties" if page == SAVED else _shelf)
 	_refresh_list(true)
 
 
@@ -217,7 +216,7 @@ func _refresh_list(move_focus: bool) -> void:
 	for old in _grid.get_children():
 		_grid.remove_child(old)
 		old.queue_free()
-	_search.visible = _shelf in FILTERS and page != SAVED or page == RECORDS
+	_search.visible = _shelf in FILTERS or page == RECORDS
 	_medals.visible = page == RECORDS
 	_groups.visible = page == WILDLIFE
 	_rack_hint.visible = page == AWARDS
@@ -235,7 +234,7 @@ func _refresh_list(move_focus: bool) -> void:
 		_show_ribbons(move_focus)
 		return
 	if page == SAVED:
-		_show_saved(move_focus)
+		_show_varieties(move_focus, query)
 		return
 	if page == WILDLIFE:
 		_show_visitors(move_focus)
@@ -253,7 +252,7 @@ func _refresh_list(move_focus: bool) -> void:
 	if not query.is_empty():
 		_empty.text = "No matches here. Clear the search or try another filter."
 	elif page == SEEDS:
-		_empty.text = "Look under Saved varieties for special packets, or visit the seed stall for more seeds."
+		_empty.text = "Look under Varieties for special packets, or visit the seed stall for more seeds."
 	elif page == READY:
 		_empty.text = "None of your seeds suit the season just now. The seed stall may have some that do."
 	else:
@@ -427,33 +426,102 @@ func _show_ribbon(id: String) -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
-func _show_saved(move_focus: bool) -> void:
-	var packets := Session.garden.market.seeds
-	_empty.hide()
+## Every variety there is. Those not found yet are only shadows, with the plant to look among.
+func _show_varieties(move_focus: bool, query: String) -> void:
+	var market := Session.garden.market
+	var shown := Variety.all().filter(func(variety: Variety) -> bool:
+		return query.is_empty() or variety.species.title.containsn(query) or (variety.is_known(market) and variety.title.containsn(query)))
+	shown.sort_custom(func(one: Variety, other: Variety) -> bool:
+		if one.species == other.species:
+			return Variety.all().find(one) < Variety.all().find(other)
+		return Species.all().find(one.species) < Species.all().find(other.species))
+	_empty.visible = shown.is_empty()
+	_empty.text = "No matches here. Clear the search or try another filter."
 	_browse.hide()
-	_illustration.hide()
+	_illustration.visible = shown.is_empty()
 	for detail: Control in [_grid, _name, _kind, _preview, _facts, _record, _plant]:
-		detail.show()
-	_grid.columns = 1
-	if not _species or not Species.VARIETIES.has(_species.id):
-		_species = Species.find("radish")
-	for id: String in Species.VARIETIES:
-		var species := Species.find(id)
-		var packet := Species.SAVED + id
-		var status := "Still looking"
-		if packets.has(packet):
-			status = species.starts_text(packets[packet])
-		var tile := CozyTheme.button("%s\n%s" % [Species.VARIETIES[id], status], _pick.bind(species))
+		detail.visible = not shown.is_empty()
+	if shown.is_empty():
+		if move_focus:
+			_search.grab_focus()
+		return
+	if not _variety in shown:
+		_variety = shown[0]
+	_grid.columns = 2
+	for variety: Variety in shown:
+		var is_known := variety.is_known(market)
+		var plant := Species.capitalized(variety.species.title)
+		var words := "%s\n%s  ·  %s" % [variety.title, plant, _seeds_text(variety, market)] if is_known else "%s\nNot found yet" % plant
+		var tile := CozyTheme.button(words, _pick_variety.bind(variety))
 		tile.custom_minimum_size = Vector2(266, 65)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
-		tile.icon = ToolIcons.variety(id, 54)
-		_mark(tile, packets.has(packet))
-		tile.focus_entered.connect(_pick.bind(species))
+		tile.icon = ToolIcons.variety(variety.id, 54) if is_known else ToolIcons.shadow(variety.id, SHADOW, 54)
+		_mark(tile, is_known)
+		tile.focus_entered.connect(_pick_variety.bind(variety))
 		_grid.add_child(tile)
-		if move_focus and species == _species:
-			tile.grab_focus()
-	_show_details()
+	if move_focus:
+		_scroll.scroll_vertical = 0
+		_grid.get_child(shown.find(_variety)).grab_focus()
+	_show_variety()
+
+
+static func _seeds_text(variety: Variety, market: Market) -> String:
+	var left: int = market.seeds.get(variety.packet, 0)
+	return "%d %s" % [left, variety.species.starts_noun(left)] if left else "none left"
+
+
+func _pick_variety(variety: Variety) -> void:
+	_variety = variety
+	_show_variety()
+
+
+func _show_variety() -> void:
+	var market := Session.garden.market
+	var species := _variety.species
+	var left: int = market.seeds.get(_variety.packet, 0)
+	var is_known := _variety.is_known(market)
+	_name.text = _variety.title if is_known else "Not found yet"
+	_kind.text = "A variety of %s" % species.title
+	_plant.disabled = left == 0
+	if is_known:
+		_facts.text = _variety.marks + "\n\nThe first harvest of each plant saves two %s that grow true." % species.starts_noun(2)
+		_record.text = GardenWords.planting_fit(species, Session.clock.day)
+		_plant.text = "Equip %s" % _variety.title if left else "At the seed stall, %d coins" % _variety.packet_price
+	else:
+		_facts.text = "Look among young %s you grow from ordinary %s. Every one has a small chance to be special." % [species.plural, species.starts_noun(2)]
+		_record.text = "The first is sure to turn up by your %s plant." % {3: "third", 8: "eighth"}[_variety.sure_by]
+		_plant.text = "No %s yet" % species.starts_noun(2)
+	_model.material_override = null if is_known else _shadow_paint()
+	_model.rotation.y = -0.28
+	if _variety.id == "marigold":
+		_model.mesh = PlantShapes.cutting(species)
+		_camera.position = Vector3(0, 1.25, 0.76)
+		_camera.rotation.x = -atan2(0.83, 0.76)
+	elif _variety.id in ["pea", "tomato"]:
+		_model.mesh = PlantShapes.cutting(species)
+		_look_at_model(1.0, 1.12)
+	elif _variety.looks.is_empty():
+		var look := {"variety": _variety.id, "size": 1.0, "fruit": -1.0, "bare": false}
+		_model.mesh = PlantShapes.mesh_for(species, look, 1)
+		_look_at_plant(species, look)
+	else:
+		_model.mesh = PlantShapes.posy(species, _variety.id) if species.picture == "flower" else PlantShapes.sample(species, _variety.id)
+		# Close up, whatever its size.
+		var box := _model.mesh.get_aabb()
+		var middle := box.get_center()
+		var away := maxf(box.size.y, box.size.x * 0.6) * 1.75
+		_camera.position = middle + Vector3(0.0, away * 0.32, away)
+		_camera.rotation = Vector3(-atan2(0.32, 1.0), 0.0, 0.0)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
+func _shadow_paint() -> StandardMaterial3D:
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.albedo_color = SHADOW
+	return paint
 
 
 func _wildlife_group(group: int) -> void:
@@ -856,37 +924,23 @@ func _show_details() -> void:
 	if _page == RECORDS:
 		_show_record_details(species)
 	var look := {"size": 1.0, "fruit": 1.0 if species.has_flowers else -1.0, "bare": false}
-	if _page == SAVED:
-		var packet := Species.SAVED + species.id
-		var left: int = market.seeds.get(packet, 0)
-		look["variety"] = true
-		_name.text = Species.VARIETIES[species.id]
-		_kind.text = "A variety of %s" % species.title
-		_facts.text = MARKINGS[species.id] + "\n\nLook among ordinary seedlings. The first harvest of each special plant saves two seeds that grow true."
-		_record.text = GardenWords.planting_fit(species, Session.clock.day)
-		_plant.disabled = left == 0
-		_plant.text = "Equip %s" % Species.VARIETIES[species.id] if left else "No saved seeds"
-	var tall := PlantShapes.height_of(species, look)
-	var reach := maxf(tall * 1.05, PlantShapes.radius_of(species, look) * 1.7) + 0.3
-	if _page == SAVED and species.id in ["pea", "tomato", "marigold"]:
-		_model.mesh = PlantShapes.cutting(species)
-		_model.rotation.y = -0.28
-		tall = 1.0
-		reach = 1.12
-		if species.id == "marigold":
-			_camera.position = Vector3(0, 1.25, 0.76)
-			_camera.rotation.x = -atan2(0.83, 0.76)
-			_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-			return
-	else:
-		_model.mesh = PlantShapes.mesh_for(species, look, 1)
-	_camera.position = Vector3(0.0, tall * 0.5 + reach * 0.42, reach * 1.55)
-	_camera.rotation = Vector3(-atan2(_camera.position.y - tall * 0.48, _camera.position.z), 0.0, 0.0)
+	_model.mesh = PlantShapes.mesh_for(species, look, 1)
+	_look_at_plant(species, look)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
+func _look_at_plant(species: Species, look: Dictionary) -> void:
+	var tall := PlantShapes.height_of(species, look)
+	_look_at_model(tall, maxf(tall * 1.05, PlantShapes.radius_of(species, look) * 1.7) + 0.3)
+
+
+func _look_at_model(tall: float, reach: float) -> void:
+	_camera.position = Vector3(0.0, tall * 0.5 + reach * 0.42, reach * 1.55)
+	_camera.rotation = Vector3(-atan2(_camera.position.y - tall * 0.48, _camera.position.z), 0.0, 0.0)
+
+
 func _on_plant() -> void:
-	chosen.emit(_species, _page == SAVED)
+	chosen.emit(_variety.packet if _page == SAVED else _species.id)
 
 
 func _match_screen() -> void:

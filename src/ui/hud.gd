@@ -204,7 +204,7 @@ func _ready() -> void:
 		stop_building()
 		_belt.choose(tool))
 	menu.decoration_chosen.connect(func(kind_id: String) -> void: _builder.open_with(kind_id))
-	menu.packet_chosen.connect(func(species: Species, saved: bool) -> void: _belt.take_packet(species, saved))
+	menu.packet_chosen.connect(func(packet: String) -> void: _belt.take_packet(packet))
 	add_child(menu)
 
 	Session.roster_changed.connect(_refresh_sleepers)
@@ -444,14 +444,14 @@ func close_cards() -> void:
 func open_menu(section := "", page := "") -> void:
 	if is_card_open() or not is_instance_valid(_belt):
 		return
-	menu.remember(_belt.seed_species(), _belt.saved_packet)
+	menu.remember(_belt.packet)
 	# Unread news is what the menu opens on.
 	if section == "" and _news.is_unread():
 		section = "today"
 		page = "overview"
 	if section == "journal" and page == "" and _medal_card.visible:
 		page = "records"
-		menu.remember(Species.find(_medal_card.record.species), false)
+		menu.remember(_medal_card.record.species)
 	menu.open(section, page)
 
 

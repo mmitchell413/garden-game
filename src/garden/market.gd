@@ -319,12 +319,19 @@ func _sell_spare() -> String:
 	return "That comes to %d coins. A pleasure, as always." % (coins - before) if coins > before else ""
 
 
-func _buy_seeds(species_id: String) -> String:
-	var species := Species.find(species_id)
-	if species == null or not is_unlocked(species) or coins < species.packet_price:
+## Seeds of a plant, or of a variety that has been grown before.
+func _buy_seeds(packet: String) -> String:
+	var species := Species.packet(packet)
+	var variety := Variety.in_packet(packet)
+	if species == null or not (variety.is_known(self) if variety else is_unlocked(species)):
 		return ""
-	coins -= species.packet_price
-	seeds[species_id] = seeds.get(species_id, 0) + species.packet_seeds
+	var price := variety.packet_price if variety else species.packet_price
+	if coins < price:
+		return ""
+	coins -= price
+	seeds[packet] = seeds.get(packet, 0) + species.packet_seeds
+	if variety:
+		return "%s, %s. I kept some back for you." % [variety.title, species.starts_text(species.packet_seeds)]
 	return "%s, and good luck to you." % species.starts_text(species.packet_seeds)
 
 
@@ -589,16 +596,23 @@ func rescue(has_plants: bool) -> bool:
 
 # --- Sharing and saving ----------------------------------------------------------------
 
-## Roll once when a seedling is too old to dig back up for a refund.
-## The eighth seedling guarantees the first find, then one in sixteen at worst.
-func try_variety(id: String, plant_id: int, slot: Vector2i) -> bool:
-	if not Species.VARIETIES.has(id):
-		return false
+## Roll once when a seedling is too old to dig back up for a refund. Returns the id of the
+## variety it turns out to be, or "" for an ordinary plant. Those not known yet come first.
+func try_variety(id: String, plant_id: int, slot: Vector2i) -> String:
+	var choices := Variety.of(Species.find(id))
+	if choices.is_empty():
+		return ""
+	var new_ones := choices.filter(func(variety: Variety) -> bool: return not variety.is_known(self))
+	if not new_ones.is_empty():
+		choices = new_ones
 	var count: int = variety_wait.get(id, 0) + 1
-	var limit := 16 if seeds.has(Species.SAVED + id) else 8
-	var found := count >= limit or hash([id, plant_id, slot, nights]) % 16 == 0
-	variety_wait[id] = 0 if found else count
-	return found
+	var limit := Variety.LUCK if new_ones.is_empty() else choices[0].sure_by
+	var chance := hash([id, plant_id, slot, nights])
+	if count < limit and chance % Variety.LUCK != 0:
+		variety_wait[id] = count
+		return ""
+	variety_wait[id] = 0
+	return choices[(chance / Variety.LUCK) % choices.size()].id
 
 
 func to_dictionary() -> Dictionary:
@@ -633,10 +647,10 @@ static func from_dictionary(raw: Dictionary) -> Market:
 	market.earned = raw["earned"]
 	market.seeds.assign(_known(raw["seeds"], TYPE_INT, func(id: String) -> bool: return Species.packet(id) != null))
 	if raw.get("variety_wait") is Dictionary:
-		for id: String in Species.VARIETIES:
+		for id: String in Variety.all().map(func(variety: Variety) -> String: return variety.species.id):
 			var wait: Variant = raw["variety_wait"].get(id)
 			if wait is int:
-				market.variety_wait[id] = clampi(wait, 0, 15)
+				market.variety_wait[id] = clampi(wait, 0, Variety.LUCK - 1)
 	market.harvested.assign(_known(raw["harvested"], TYPE_INT, _is_species))
 	market.glut.assign(_known(raw["glut"], TYPE_FLOAT, _is_species))
 	market.levels.assign(_known(raw["levels"], TYPE_INT, func(id: String) -> bool: return Upgrade.find(id) != null))

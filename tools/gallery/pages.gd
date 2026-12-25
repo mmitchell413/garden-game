@@ -29,8 +29,8 @@ static func inventory() -> Array[Dictionary]:
 			all.append(_tile("Other upgrades", Species.capitalized(step["name"]), "%s, %d coins\n%s" % [upgrade.id, step["cost"], step["note"]], ToolIcons.coin(48)))
 	for species in Species.all():
 		all.append(_tile("Seeds and harvest", species.label(), "%s\nPacket %d, crop %d coins\n%s" % [species.id, species.packet_price, species.price, species.tier.capitalize()], ToolIcons.plant(species, ICON)))
-	for id: String in Species.VARIETIES:
-		all.append(_tile("Saved seeds", Species.VARIETIES[id], Species.SAVED + id, ToolIcons.variety(id, ICON)))
+	for variety in Variety.all():
+		all.append(_tile("Varieties", variety.title, "%s\nPacket %d coins" % [variety.packet, variety.packet_price], ToolIcons.variety(variety.id, ICON)))
 	for material in RawMaterial.all():
 		all.append(_tile("Materials", Species.capitalized(material.title), "%s\nFrom %s, with the %s" % [material.id, material.nodes, Garden.TOOL_NAMES[material.tool]], ToolIcons.item(material.id, ICON)))
 	for kind in PieceKind.all():

@@ -10,7 +10,7 @@ signal closed
 ## The player chose to leave the garden.
 signal left
 signal camera_requested
-signal packet_chosen(species: Species, saved: bool)
+signal packet_chosen(packet: String)
 signal tool_chosen(tool: Garden.Tool)
 signal decoration_chosen(kind_id: String)
 
@@ -156,8 +156,8 @@ func _make_views() -> void:
 	for view: Control in [_journal, _settings, photos, _craft]:
 		_fixed.add_child(view)
 		_views.append(view)
-	_journal.chosen.connect(func(species: Species, saved: bool) -> void:
-		packet_chosen.emit(species, saved)
+	_journal.chosen.connect(func(packet: String) -> void:
+		packet_chosen.emit(packet)
 		close())
 	_craft.tool_chosen.connect(func(tool: Garden.Tool) -> void:
 		close()
@@ -210,8 +210,8 @@ func close() -> void:
 
 
 ## Which packet the trowel holds, so the seeds open on it.
-func remember(species: Species, saved: bool) -> void:
-	_journal.remember(species, saved)
+func remember(packet: String) -> void:
+	_journal.remember(packet)
 
 
 ## A question that cannot wait, such as a friend suggesting a trip. "" takes it away.

@@ -480,6 +480,12 @@ func _list_seeds(market: Market) -> void:
 		var row := _add_row(ToolIcons.plant(species, 34), "%s, %d in your box" % [species.label(), market.seeds.get(species.id, 0)], note)
 		_add_deal(row, "%d %s for %d" % [species.packet_seeds, species.starts_noun(species.packet_seeds), species.packet_price], "seeds", species.id, 1,
 			market.coins >= species.packet_price)
+		for variety in Variety.of(species):
+			if variety.is_known(market):
+				var its_note := "A variety of %s that you have grown.%s" % [species.title, _shortfall(market, variety.packet_price)]
+				var its_row := _add_row(ToolIcons.variety(variety.id, 34), "%s, %d in your box" % [variety.title, market.seeds[variety.packet]], its_note)
+				_add_deal(its_row, "%d %s for %d" % [species.packet_seeds, species.starts_noun(species.packet_seeds), variety.packet_price], "seeds", variety.packet, 1,
+					market.coins >= variety.packet_price)
 	if _rows.get_child_count() == 0:
 		_rows.add_child(CozyTheme.note(EMPTY_SHELVES[_shelf]))
 

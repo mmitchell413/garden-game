@@ -5,7 +5,7 @@ extends RefCounted
 ## Changes go through Session, so friends see them and they are saved like everything else.
 
 const HELP: Dictionary[String, Array] = {
-	"give": ["give <what> [how many]", "coins, compost, a material, a plant (its seeds) or a crafted decoration. Also: give crop <plant>, give seeds, give materials, give decorations. Less than 0 takes away."],
+	"give": ["give <what> [how many]", "coins, compost, a material, a plant or variety (its seeds) or a crafted decoration. Also: give crop <plant>, give seeds, give materials, give decorations. Less than 0 takes away."],
 	"unlock": ["unlock <what>", "all, regions, a garden (prairie), a gate (prairie/creek), plants, tools or plans."],
 	"go": ["go <garden>", "Travels there now, and unlocks it if need be."],
 	"sleep": ["sleep [nights]", "Passes nights, with growth, weather and mail."],
@@ -89,7 +89,7 @@ static func endings(line: String) -> Array[String]:
 	elif words.size() == 2:
 		match words[0]:
 			"give":
-				choices = GIFTS + materials().keys() + decorations().keys() + plants().keys()
+				choices = GIFTS + materials().keys() + decorations().keys() + plants().keys() + varieties().values().map(_plain)
 			"unlock":
 				choices = UNLOCKS + gardens().keys() + gates().keys()
 			"go":
@@ -135,6 +135,14 @@ static func plants() -> Dictionary:
 	var found := {}
 	for species in Species.all():
 		found[species.id] = species.title
+	return found
+
+
+## Packet -> name, for the special kinds such as "honey drop".
+static func varieties() -> Dictionary:
+	var found := {}
+	for variety in Variety.all():
+		found[variety.packet] = variety.title
 	return found
 
 
@@ -272,8 +280,12 @@ static func _give(words: PackedStringArray) -> String:
 		var species := Species.find(pick(plants(), what))
 		_add(market.seeds, species.id, count)
 		answer = "%s %s, so you have %d." % [_signed(count), species.starts_name(), market.seeds[species.id]]
+	elif pick(varieties(), what) != "":
+		var variety := Variety.in_packet(pick(varieties(), what))
+		_add(market.seeds, variety.packet, count)
+		answer = "%s %s seeds, so you have %d." % [_signed(count), variety.title, market.seeds[variety.packet]]
 	else:
-		return _unknown("gift", what, GIFTS + materials().keys() + decorations().keys() + plants().keys())
+		return _unknown("gift", what, GIFTS + materials().keys() + decorations().keys() + plants().keys() + varieties().values().map(_plain))
 	_share_market()
 	return answer
 

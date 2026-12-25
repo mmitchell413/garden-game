@@ -525,7 +525,7 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 	if report.get("honey", 0) > 0:
 		notes.append("Honey is ready! Look for a jar under the brass tap.")
 	for id: String in report.get("varieties", {}):
-		notes.append("A surprise in the %s! Pick %s to save its seeds." % [Species.find(id).title, Species.VARIETIES[id]])
+		notes.append("A surprise in the %s! Pick %s to save its seeds." % [Variety.find(id).species.title, Variety.find(id).title])
 	for habitat: String in report.get("visitors", []):
 		var who := "A %s found the %s" % [Market.VISITOR_NAMES[habitat].to_lower(), PieceKind.find(habitat).title]
 		var gift := Species.find(Market.VISITOR_GIFTS[habitat])
