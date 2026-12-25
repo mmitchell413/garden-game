@@ -18,6 +18,8 @@ const REPEAT_SECONDS := 0.28
 const HOLD_SECONDS := 0.9
 const ASIDE := 0.62
 const SWING_SECONDS := 0.34
+## How near a seat has to be to sit down on it.
+const SEAT_DISTANCE := 1.4
 ## In squares: the circle around a hole, and how far off the room of others is shown.
 const HOLE_RING := 0.13
 const SHOWN_AROUND := 1.8
@@ -42,6 +44,8 @@ var doorstep := ""
 var visiting := ""
 var _note_open := false
 var is_at_tunnel := false
+## A free seat close by, as Session keeps them, or no seat.
+var seat_target := Vector2i.ZERO
 ## The neighbor close enough to talk to, or "".
 var neighbor := ""
 ## True while the calendar, journal or a stall covers the view, so nothing is worked unseen.
@@ -131,6 +135,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _waking_left > 0.0 or is_reading or is_building:
 		return
+	if _gnome.is_sitting:
+		if event.is_action_pressed("interact"):
+			Session.stand_up()
+		return
 	if indoors() and not Session.is_in_bed(_gnome.peer_id):
 		_room_input(event)
 		return
@@ -149,6 +157,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			talked.emit(neighbor)
 		elif is_at_tunnel:
 			reached_tunnel.emit()
+		elif seat_target != Session.NO_SEAT:
+			Session.sit(seat_target.x, seat_target.y)
 		return
 	if Session.is_in_bed(_gnome.peer_id):
 		return
@@ -269,6 +279,8 @@ func _room_input(event: InputEvent) -> void:
 				_note_open = not _note_open
 		elif _at_bed:
 			Session.set_in_bed(true)
+		elif seat_target != Session.NO_SEAT:
+			Session.sit(seat_target.x, seat_target.y)
 		return
 
 
@@ -307,10 +319,36 @@ func room_prompt() -> String:
 		return "{interact}   Read %s’s note" % owner.title if _near_desk() else ""
 	if _at_bed:
 		return "{interact}   Sleep until morning"
-	return "{build}   Decorate the cottage" if Session.may_build(_gnome.peer_id) else ""
+	var sit := "{interact}   Sit down\n" if seat_target != Session.NO_SEAT else ""
+	return (sit + ("{build}   Decorate the cottage" if Session.may_build(_gnome.peer_id) else "")).strip_edges()
+
+
+## The free seat that is closest to where the gnome looks.
+func _find_seat() -> Vector2i:
+	if is_reading or is_building or _gnome.is_sitting or visiting != "" or Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED or Session.is_in_bed(_gnome.peer_id):
+		return Session.NO_SEAT
+	var best := Session.NO_SEAT
+	var nearest := SEAT_DISTANCE
+	var ahead := -global_basis.z
+	var pieces := Session.garden.layout.pieces
+	for id in pieces:
+		if not DecorSpots.is_free(pieces[id]) or DecorSpots.place_of(pieces[id]).distance_to(_gnome.position) > SEAT_DISTANCE + 1.0:
+			continue
+		var kind := PieceKind.find(pieces[id]["kind"])
+		for i in kind.seats.size():
+			var place := Vector2i(id, i)
+			var at := (BuildView.pose_of(pieces[id]) * DecorSpots.seat_of(kind, i)).origin
+			var offset := Vector2(at.x - _gnome.position.x, at.z - _gnome.position.z)
+			# Standing on it counts too, whichever way the gnome looks.
+			var faces := offset.length() < 0.4 or Vector2(ahead.x, ahead.z).normalized().dot(offset.normalized()) > 0.6
+			if faces and offset.length() < nearest and absf(at.y - _gnome.position.y) < 1.0 and not Session.seated.values().has(place):
+				nearest = offset.length()
+				best = place
+	return best
 
 
 func _look() -> void:
+	seat_target = Session.NO_SEAT
 	visiting = MapData.resident_at(_gnome.position.y) if indoors() else ""
 	doorstep = ""
 	if indoors() != _was_inside:
@@ -325,9 +363,10 @@ func _look() -> void:
 		node_target = 0
 		offer = {}
 		_look_around_room()
+		seat_target = _find_seat()
 		return
 	_note_open = false
-	var is_playing := not is_reading and not is_building and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
+	var is_playing := not is_reading and not is_building and not _gnome.is_sitting and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
 	var feet := Vector2(_gnome.position.x, _gnome.position.z)
 	var mailbox := Place.here.map().mailbox
 	is_at_mailbox = is_playing and feet.distance_to(mailbox) < MapData.MAIL_REACH and _is_facing(mailbox)
@@ -348,6 +387,7 @@ func _look() -> void:
 		else:
 			offer["text"] = offer["advice"]
 	var ahead := Vector2(-global_basis.z.x, -global_basis.z.z).normalized()
+	seat_target = _find_seat()
 	node_target = Session.garden.wilds.looked_at(feet, ahead) if is_playing and target.is_empty() else 0
 	if node_target:
 		offer = Session.garden.offer_node(node_target, tool)
@@ -481,7 +521,7 @@ func _use(spot: String) -> void:
 func _move_hand(delta: float) -> void:
 	_swing_left = maxf(_swing_left - delta, 0.0)
 	_swap_dip = maxf(_swap_dip - delta * 4.0, 0.0)
-	_hand.visible = not is_building and not is_reading and not Session.is_in_bed(_gnome.peer_id)
+	_hand.visible = not is_building and not is_reading and not _gnome.is_sitting and not Session.is_in_bed(_gnome.peer_id)
 	_support.visible = tool in ToolModel.LONG and not _gnome.is_waving()
 	# Keep the tools near the camera to clear the ground when looking down.
 	# Compensate for the player's lens without changing the aiming ray.

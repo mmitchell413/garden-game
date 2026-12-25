@@ -28,6 +28,9 @@
 #   room X Z            be in the cottage, this far from the middle of its floor
 #   choose PIECE        while building, take up this kind of piece, such as "choose bench"
 #   fence X Z X Z       while building, press at one place, look to another and let go
+#   decorate PIECE X Z TURN UP  put a decoration down at once, turned by degrees and raised, such as
+#                       "decorate flower_vase/tulip 3 14 0 0.7" on a table. "furnish" does it in
+#                       the cottage. Says so if it cannot stand there.
 #   nodes               print today's resource nodes
 #   node KIND           stand beside today's first node of a kind: wood, stone, clay, willow, pinecone
 #   luck SHARE          how lucky the next picking of every plant is in size, from 0 to 1

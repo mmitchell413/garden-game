@@ -865,7 +865,7 @@ func _test_inventory() -> void:
 	add_child(menu)
 	menu.open("inventory", "materials")
 	var craft := menu._craft
-	_equal(craft._grid.get_child_count(), RawMaterial.all().size(), "every material is listed")
+	_equal(craft._tiles.size(), RawMaterial.all().size(), "every material is listed")
 	menu._turn_to("decorations")
 	_equal([craft._act.text, craft._empty.visible], ["Go to Craft", true], "nothing to place leads to crafting")
 	craft._on_act()
@@ -887,6 +887,27 @@ func _test_inventory() -> void:
 	for kind in PieceKind.all():
 		if not kind.craft.is_empty():
 			_check(ToolIcons.item(kind.id, 32) != null, "there is a picture of a %s" % kind.title)
+	# Decorations stand under a heading for each sort, and a vase asks which flower it is for.
+	menu.open("inventory", "craft")
+	_equal(craft._tiles.size(), PieceKind.all().filter(func(kind: PieceKind) -> bool: return not kind.craft.is_empty()).size(), "every recipe is listed")
+	_check(craft._list.get_child_count() > 12, "in sorts, each with a heading")
+	market.materials = {"clay": 2}
+	market.stores = {}
+	menu.open("inventory", "craft")
+	craft._pick("flower_vase")
+	_equal([craft._act.disabled, craft._act.text, craft._flower_row.visible], [true, "Harvest more", false], "a vase needs flowers")
+	market.add_produce("marigold", 4, 1.0)
+	market.add_produce("tulip", 3, 1.0)
+	market.requests = {Neighbor.all()[0].id: {"species": "tulip", "count": 3}}
+	menu.open("inventory", "craft")
+	craft._pick("flower_vase")
+	_equal([craft._flower_name.text, craft._act.disabled], ["Marigolds", false], "it takes the flowers nobody asked for first")
+	craft._step_flower(1)
+	_equal(craft._flower_name.text, "Tulips", "but offers all of them")
+	_check(craft._needs.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text.contains("asked for")), "and says who hopes for them")
+	craft._step_flower(1)
+	craft._on_act()
+	_equal([market.crafted.get("flower_vase/marigold"), market.count_of("marigold")], [1, 1], "the flowers go into the vase")
 	menu.free()
 	Session.leave()
 
@@ -912,6 +933,37 @@ func _test_nodes_view() -> void:
 	_check(not wilds.standing.has(id), "in other places")
 	view.free()
 	Session.leave()
+
+
+## The longest recipes fit too, and the keys reach the arrows that choose a flower.
+func _test_craft_card(menu: GardenMenu, small: SubViewport, room: Vector2) -> void:
+	var market := Session.garden.market
+	var kept := [market.stores.duplicate(true), market.crafted.duplicate(), market.requests.duplicate(true)]
+	for flower: String in ["marigold", "tulip"]:
+		market.stores[flower] = [4, 4.0]
+	market.crafted["flower_vase/tulip"] = 1
+	market.requests = {"bramble": {"species": "tulip", "count": 4}, "pip": {"species": "marigold", "count": 3}}
+	menu.open("inventory", "craft")
+	for id: String in ["barrow_planter", "flower_vase"]:
+		menu._craft._look_at(id)
+		for i in 3:
+			await get_tree().process_frame
+		_check(menu._card.get_combined_minimum_size() <= room, "%s fits, at %s" % [id, menu._card.get_combined_minimum_size()])
+	menu._craft._focus_chosen()
+	for step: Array in [[KEY_RIGHT, 0], [KEY_RIGHT, 1], [KEY_LEFT, 0]]:
+		small.push_input(_key(step[0]))
+		_equal(small.gui_get_focus_owner(), menu._craft._turns[step[1]], "the arrow keys reach the flower arrows")
+	menu._craft._flower = "marigold"
+	menu._craft._show_details()
+	_check(not menu._craft._place.visible, "only what is shown can be placed")
+	menu._craft._flower = "tulip"
+	menu._craft._show_details()
+	_check(menu._craft._place.visible, "and the vase of tulips is ready")
+	small.push_input(_key(KEY_DOWN))
+	_check(small.gui_get_focus_owner() in [menu._craft._act, menu._craft._place], "down goes on to the buttons: %s" % small.gui_get_focus_owner())
+	market.stores = kept[0]
+	market.crafted = kept[1]
+	market.requests = kept[2]
 
 
 ## Every page has to open and to fit the smallest screen, at the largest text.
@@ -940,6 +992,7 @@ func _test_garden_menu() -> void:
 				_check(menu._card.get_combined_minimum_size() <= room, "wildlife group %d fits, at %s" % [group, menu._card.get_combined_minimum_size()])
 			var needed := menu._scrolled.get_combined_minimum_size().x
 			_check(needed <= room.x - 56.0 - GardenMenu.RAIL_WIDTH - 22.0, "%s is not cut off at %d wide" % [page, needed])
+	await _test_craft_card(menu, small, room)
 	menu.open("today", "overview")
 	_check(Session.is_talking, "time waits behind the menu")
 	menu.open("journal", "fish")

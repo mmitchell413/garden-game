@@ -58,7 +58,14 @@ static func tool(which: Garden.Tool, size := 44) -> Texture2D:
 static func item(id: String, size := 72) -> Texture2D:
 	var key := "item:%s:%d" % [id, size]
 	if not _cache.has(key):
-		var image: Image = (load("res://assets/ui/items/%s.png" % id) as Texture2D).get_image()
+		var image: Image = (load("res://assets/ui/items/%s.png" % id.get_slice("/", 0)) as Texture2D).get_image()
+		if id.contains("/"):
+			# A variant wears its flower in the corner.
+			var badge := plant(Species.find(id.get_slice("/", 1)), 92).get_image()
+			image = image.duplicate()
+			image.convert(Image.FORMAT_RGBA8)
+			badge.convert(Image.FORMAT_RGBA8)
+			image.blend_rect(badge, Rect2i(Vector2i.ZERO, badge.get_size()), image.get_size() - badge.get_size())
 		image.fix_alpha_edges()
 		image.resize(size, size, Image.INTERPOLATE_LANCZOS)
 		_cache[key] = ImageTexture.create_from_image(image)

@@ -131,6 +131,33 @@ static func cutting(species: Species) -> ArrayMesh:
 	return _cache[key]
 
 
+## Three cut stems for a vase, scaled so that any flower fits. Its neck is at the origin.
+static func posy(species: Species) -> ArrayMesh:
+	var key := "posy/" + species.id
+	if not _cache.has(key):
+		var shapes := PlantShapes.new()
+		shapes._rng.seed = 7
+		_cache[key] = shapes._posy(species.id)
+	return _cache[key]
+
+
+func _posy(id: String) -> ArrayMesh:
+	const STEMS: Array[Vector3] = [Vector3(0.02, 0.4, 0.03), Vector3(-0.13, 0.31, -0.02), Vector3(0.13, 0.28, 0.06)]
+	var forms := PlantForms.new()
+	var green := forms.hold(_mesh, _rng, id) if id != "marigold" else MARIGOLD_LEAF
+	_mesh.foliage(id if id == "marigold" else "pea", 1.0)
+	for i in STEMS.size():
+		var top := STEMS[i]
+		var out := Vector3(top.x, 0.34, top.z).normalized()
+		_mesh.stem([Vector3(-top.x * 0.2, -0.2, -top.z * 0.2), Vector3(top.x * 0.3, top.y * 0.45, top.z * 0.3), top], 0.011, 0.008, green)
+		_mesh.leaf(Vector3(top.x * 0.25, 0.04, top.z * 0.25), i * 2.1 + 0.5, 0.9, -0.2, 0.2, 0.07, PlantForms._outline("lance"), green)
+		if id == "marigold":
+			_marigold_bloom(top, 0.12, 1.0)
+		else:
+			forms.add_cut_bloom(top, out)
+	return _mesh.finish(material(id))
+
+
 func _cutting(id: String) -> ArrayMesh:
 	if id == "tomato":
 		var stem := Vector3(-0.29, 0.83, 0)
@@ -445,7 +472,8 @@ func _marigold_leaf(base: Vector3, heading: float, length: float) -> void:
 
 
 func _marigold_bloom(at: Vector3, radius: float, ripe: float) -> void:
-	_mesh.crop_part(PlantMesh.BUD, at + Vector3.UP * 0.035, 0.056, MARIGOLD_LEAF.lightened(0.12),
+	var share := minf(radius / 0.34, 1.0)
+	_mesh.crop_part(PlantMesh.BUD, at + Vector3.UP * 0.035 * share, 0.056 * share, MARIGOLD_LEAF.lightened(0.12),
 		0.1, 0.25, PlantMesh.PETAL, Basis.from_scale(Vector3(1, 1.4, 1)))
 	if ripe < 0.3:
 		return
@@ -454,5 +482,5 @@ func _marigold_bloom(at: Vector3, radius: float, ripe: float) -> void:
 	var skirt := Color("f7b548") if _variety else Color("e58a22")
 	# A narrow tuft at first, spreading into a full, frilled dome.
 	var shape := Basis.from_scale(Vector3(open, lerpf(0.62, 0.9, open), open))
-	_mesh.crop_part(PlantMesh.POMPOM, at + Vector3.UP * (0.085 + radius * 0.27 * open), radius * 0.95, gold,
+	_mesh.crop_part(PlantMesh.POMPOM, at + Vector3.UP * (0.085 * share + radius * 0.27 * open), radius * 0.95, gold,
 		0.1, 0.25, PlantMesh.PETAL, shape, skirt)

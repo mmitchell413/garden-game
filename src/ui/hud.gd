@@ -14,6 +14,7 @@ const HINTS := "{right_tool}  right tool     {build}  build     {menu}  menu    
 const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {menu}  menu"
 ## How long the eyes stay closed and open again on a new day.
 const MORNING_SECONDS := 3.6
+const REST_SECONDS := 4.0
 const PURSE_SECONDS := 2.5
 ## How far past the fence the words about a tool still show.
 const GARDEN_EDGE := 2.0
@@ -53,6 +54,8 @@ var _story_spot := ""
 var _hive := 0
 var _pour := 0.0
 var _net: MeshInstance3D
+## Seconds since anything was pressed while sitting.
+var _rested := 0.0
 var _swing := 0.0
 var _mail := preload("res://src/ui/mail_card.gd").new()
 var _travel := TravelCard.new()
@@ -204,6 +207,9 @@ func _ready() -> void:
 
 	Session.roster_changed.connect(_refresh_sleepers)
 	Session.roster_changed.connect(_refresh_trip)
+	Session.seats_changed.connect(func() -> void:
+		if is_instance_valid(_belt):
+			_match_builder())
 	Session.day_started.connect(_on_day_started)
 	Session.told.connect(_on_told)
 	Session.sleepers_changed.connect(_refresh_sleepers)
@@ -314,6 +320,7 @@ func _process(delta: float) -> void:
 	_show_medals()
 	_place_toast()
 	_swing = maxf(0.0, _swing - delta)
+	_rested = _rested + delta if Session.seated.has(Session.own_id()) else 0.0
 	var was_pouring := _pour > 0.0
 	_check_hive(delta)
 	if was_pouring:
@@ -585,7 +592,7 @@ func _match_builder() -> void:
 	_status.visible = not reading
 	_friends.visible = _friends.text != "" and not menu.visible
 	_dot.visible = not reading
-	_toolbar.visible = not _belt.indoors() and not _builder.is_open and not reading and not _net.visible and not _hive and _story_spot == ""
+	_toolbar.visible = not Session.seated.has(Session.own_id()) and not _belt.indoors() and not _builder.is_open and not reading and not _net.visible and not _hive and _story_spot == ""
 	_build_bar.visible = _builder.is_open and not reading
 	_hints.visible = _toolbar.visible
 	_prompt.offset_top = _prompt_top()
@@ -603,7 +610,8 @@ func _match_builder() -> void:
 func _prompt_top() -> float:
 	if _builder.is_open and _builder.is_free():
 		# Whatever is about to be placed stands in the middle, so the words go under it.
-		return _build_bar.panel_top() - size.y / 2.0 - _prompt.get_combined_minimum_size().y - 10.0
+		# Never over the dot in the middle, even with the largest text.
+		return maxf(_build_bar.panel_top() - size.y / 2.0 - _prompt.get_combined_minimum_size().y - 10.0, 20.0)
 	if _builder.is_open:
 		return -120.0
 	if _hive or _story_spot != "" or _belt.indoors():
@@ -850,11 +858,21 @@ func _at_rack() -> bool:
 	return _belt.doorstep == "" and feet.distance_to(spot) < 2.2 and _belt._is_facing(spot)
 
 
+## Words that have faded come back with any key or a look around.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and event.relative.length() < 2.0 or event is InputEventJoypadMotion and absf(event.axis_value) < 0.3:
+		return
+	_rested = 0.0
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _pour > 0.0 and event.is_action_released("interact") and not Settings.tap_to_hold:
 		_pour = 0.0
 		get_tree().call_group("honey_taps", "pour", _hive, 0.0)
 		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("interact") and Session.seated.has(Session.own_id()):
+		# Getting up comes before anything else within reach.
 		return
 	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var action := _first_target()
@@ -1070,6 +1088,8 @@ func _prompt_text() -> String:
 		return ""
 	if _builder.is_open:
 		return _builder.prompt_text()
+	if Session.seated.has(Session.own_id()):
+		return "{interact}   Get up" if _rested < REST_SECONDS else ""
 	if _belt.indoors():
 		return _belt.room_prompt()
 	var first_action := _first_target()
@@ -1143,6 +1163,13 @@ func _prompt_text() -> String:
 		return "{interact}   Talk to %s" % Neighbor.find(_belt.neighbor).title
 	if _belt.is_at_tunnel:
 		return "{interact}   Take the Mole Road to another garden"
+	if _belt.seat_target != Session.NO_SEAT:
+		return ("%s\n{interact}   Sit down" % _offer_prompt()).strip_edges()
+	return _offer_prompt()
+
+
+## What the tool in hand would do here.
+func _offer_prompt() -> String:
 	var offer := _belt.offer
 	if offer.is_empty() or offer["text"] == "":
 		return ""

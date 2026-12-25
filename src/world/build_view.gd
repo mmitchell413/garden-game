@@ -26,6 +26,11 @@ const BED_VALUE := 9.0
 const MAX_LIGHTS := 4
 const POST_LIGHT := 1.32
 const FIRE_LIGHT := 0.62
+## Half the size of the cottage's own rug, and how thick it is. Another one lies on top.
+const ROOM_RUG := Vector2(1.87, 1.4)
+const OVER_ROOM_RUG := 0.034
+## How high up the light of each kind shines, where it is not on a post.
+const LIGHT_HEIGHTS: Dictionary[String, float] = {"fire_ring": FIRE_LIGHT, "stone_lantern": 0.66}
 ## Fires are lit once it is this dark, from 0 to 1.
 const FIRE_LIT := 0.2
 var _lanterns: Dictionary[int, Node3D] = {}
@@ -99,8 +104,8 @@ func _process(delta: float) -> void:
 		_sprays[id].emitting = id in _running and (is_morning or _showing_off[id] > 0.0)
 
 
-func _add_glass(node: Node3D) -> void:
-	var pane := Paint.part(node, GardenKit.mesh(PieceModel.PANE), Color.WHITE)
+func _add_glass(node: Node3D, kind_id: String) -> void:
+	var pane := Paint.part(node, GardenKit.mesh(PieceModel.PANES[kind_id]), Color.WHITE)
 	pane.material_override = _glass
 	pane.set_instance_shader_parameter("thins_out", 1.0)
 
@@ -129,7 +134,6 @@ func _light_posts() -> void:
 			lamp.hide()
 		return
 	var closest := _lanterns.values()
-	var fire_rings := _fires.keys().map(func(id: int) -> Node3D: return _lanterns[id])
 	if closest.size() > active:
 		var eye := camera.global_position
 		closest.sort_custom(func(a: Node3D, b: Node3D) -> bool:
@@ -137,7 +141,7 @@ func _light_posts() -> void:
 	for i in _lights.size():
 		_lights[i].visible = i < active
 		if i < active:
-			_lights[i].position = closest[i].position + Vector3.UP * (FIRE_LIGHT if closest[i] in fire_rings else POST_LIGHT)
+			_lights[i].position = closest[i].position + Vector3.UP * float(closest[i].get_meta(&"light", POST_LIGHT))
 			_lights[i].light_energy = night * 1.65
 
 
@@ -297,20 +301,26 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 		hive.dress(id, piece)
 	elif kind.id == "sanctuary":
 		node.add_child(preload("res://src/world/butterfly_flight.gd").new())
-	elif kind.id in ["glow_post", "moon_lamp"]:
-		_add_glass(node)
+	elif PieceModel.PANES.has(kind.id):
+		_add_glass(node, kind.id)
 		_lanterns[id] = node
 	elif kind.id == "fire_ring":
 		_lanterns[id] = node
 		_fires[id] = Paint.part(node, GardenKit.mesh(PieceModel.FLAME), Color.WHITE)
 		(_fires[id] as MeshInstance3D).material_override = _flame
 		_fires[id].visible = SkyRig.darkness(Session.clock.hour) > FIRE_LIT
+	if LIGHT_HEIGHTS.has(kind.id):
+		node.set_meta(&"light", LIGHT_HEIGHTS[kind.id])
+	if MovingDecor.moves(kind):
+		var motion := MovingDecor.new()
+		node.add_child(motion)
+		motion.setup(id, piece)
 	if piece["inside"]:
 		Paint.shelter(node)
 	if is_change and is_new:
 		# Keep the collider still while the painted part settles.
 		for part in node.get_children():
-			if part is MeshInstance3D:
+			if part is MeshInstance3D or part is MovingDecor:
 				_settle(part)
 
 
@@ -321,7 +331,10 @@ static func pose_of(piece: Dictionary) -> Transform3D:
 	var stand: Vector3 = piece["stand"]
 	var turned := Basis(Vector3.UP, piece["turn"])
 	if piece["inside"] or not (kind.leans or piece.has("length")):
-		return Transform3D(turned, DecorSpots.place_of(piece))
+		var place := DecorSpots.place_of(piece)
+		if kind.is_rug and piece["inside"] and (DecorSpots.flat(stand) / (ROOM_RUG + kind.foot / 2.0)).length() < 1.0:
+			place.y += OVER_ROOM_RUG
+		return Transform3D(turned, place)
 	var map := Place.here.map()
 	if absf(stand.y - map.height_at(stand.x, stand.z)) > DecorSpots.RAISED:
 		return Transform3D(turned, stand)
@@ -359,8 +372,12 @@ func show_free_ghost(planned: Array[Dictionary], fitting: Array[Dictionary]) -> 
 		_ghost = Node3D.new()
 		for piece in fitting:
 			var part := PieceModel.create_free(piece)
-			if piece["kind"] in ["glow_post", "moon_lamp"]:
-				_add_glass(part)
+			if PieceModel.PANES.has(piece["kind"]):
+				_add_glass(part, piece["kind"])
+			if MovingDecor.moves(PieceKind.find(piece["kind"])):
+				var still := MovingDecor.new()
+				part.add_child(still)
+				still.setup(0, piece)
 			_ghost.add_child(part)
 		add_child(_ghost)
 	for i in fitting.size():
@@ -370,7 +387,15 @@ func show_free_ghost(planned: Array[Dictionary], fitting: Array[Dictionary]) -> 
 func _place_free_marker(marker: MeshInstance3D, piece: Dictionary, size: Vector2, color: Color) -> void:
 	size += Vector2.ONE * 0.14
 	_dress_marker(marker, size, color)
-	marker.transform = pose_of(piece).translated_local(Vector3.UP * (OVER_FLOOR if piece["inside"] else OVER_GRASS)).scaled_local(Vector3(size.x, 1.0, size.y))
+	var kind := PieceKind.find(piece["kind"])
+	var stand: Vector3 = piece["stand"]
+	var is_up: bool = not piece["inside"] and absf(stand.y - Place.here.map().height_at(stand.x, stand.z)) > DecorSpots.RAISED
+	marker.transform = pose_of(piece).translated_local(Vector3.UP * (OVER_FLOOR if piece["inside"] or is_up else OVER_GRASS)).scaled_local(Vector3(size.x, 1.0, size.y))
+	if kind.hangs:
+		# Upright, around what hangs on the wall.
+		size = Vector2(kind.foot.x, kind.tall) + Vector2.ONE * 0.14
+		_dress_marker(marker, size, color)
+		marker.transform = pose_of(piece) * Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0.0, kind.tall / 2.0, 0.02)).scaled_local(Vector3(size.x, 1.0, size.y))
 
 
 ## The free piece that a look along this line meets first, or 0.
@@ -389,11 +414,12 @@ func looked_at(from: Vector3, direction: Vector3, reach: float) -> int:
 	return found
 
 
-## The colliders of everything that stands free, for looking past it.
-func free_bodies() -> Array[RID]:
+## The colliders of everything that stands free, for looking past it. Those with a top to put
+## things on can be left out.
+func free_bodies(but_tables := false) -> Array[RID]:
 	var found: Array[RID] = []
 	for id in _shown:
-		if Session.garden.layout.pieces.has(id) and Session.garden.layout.kind_of(id).is_free():
+		if Session.garden.layout.pieces.has(id) and Session.garden.layout.kind_of(id).is_free() and not (but_tables and Session.garden.layout.kind_of(id).top != Vector3.ZERO):
 			for part in _shown[id].get_children():
 				if part is StaticBody3D:
 					found.append((part as StaticBody3D).get_rid())
@@ -425,7 +451,57 @@ func _keep_grass_down() -> void:
 func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 	var body := StaticBody3D.new()
 	node.add_child(body)
-	match piece["kind"]:
+	var kind := PieceKind.find(piece["kind"])
+	match kind.base:
+		"toadstool_seat":
+			Props.add_box(body, Vector3(0.24, 0.3, 0.24), Vector3.UP * 0.15)
+			Props.add_box(body, Vector3(0.62, 0.24, 0.62), Vector3.UP * 0.38)
+			body.add_to_group(Gnome.BOUNCY)
+		"willow_chair":
+			Props.add_box(body, Vector3(0.74, 0.42, 0.62), Vector3(0, 0.21, 0.05))
+			Props.add_box(body, Vector3(0.8, 0.62, 0.16), Vector3(0, 0.68, -0.3))
+			for side in [-1, 1]:
+				Props.add_box(body, Vector3(0.13, 0.26, 0.5), Vector3(0.38 * side, 0.5, 0.02))
+		"picnic_table":
+			Props.add_box(body, Vector3(kind.top.x, 0.1, kind.top.z), Vector3.UP * (kind.top.y - 0.05))
+			Props.add_box(body, Vector3(1.2, 0.6, 0.2), Vector3.UP * 0.3)
+			for side in [-1, 1]:
+				Props.add_box(body, Vector3(1.62, 0.4, 0.28), Vector3(0, 0.2, 0.65 * side))
+		"stone_lantern":
+			Props.add_box(body, Vector3(0.5, 1.14, 0.5), Vector3.UP * 0.57)
+		"cone_edging":
+			# Low enough to walk over.
+			pass
+		"stone_wall":
+			Props.add_box(body, Vector3(piece["length"], kind.top.y, 0.3), Vector3.UP * kind.top.y / 2.0)
+		"garden_gate":
+			# Only the posts, because the gate opens for everybody.
+			for side in [-1, 1]:
+				Props.add_box(body, Vector3(0.18, 1.1, 0.18), Vector3(0.71 * side, 0.55, 0))
+		"tumbled_pots":
+			Props.add_box(body, Vector3(0.95, 0.42, 0.5), Vector3(0, 0.21, -0.1))
+		"barrow_planter":
+			Props.add_box(body, Vector3(0.7, 0.6, 0.95), Vector3(0, 0.3, 0.05))
+		"sundial":
+			Props.add_box(body, Vector3(0.5, 0.74, 0.5), Vector3.UP * 0.37)
+		"bubble_stone":
+			Props.add_box(body, Vector3(0.6, 0.66, 0.6), Vector3.UP * 0.33)
+			Props.add_box(body, Vector3(0.96, 0.14, 0.96), Vector3.UP * 0.07)
+		"cone_hedgehog":
+			Props.add_box(body, Vector3(0.34, 0.3, 0.44), Vector3.UP * 0.15)
+		"whirligig":
+			Props.add_box(body, Vector3(0.14, 1.2, 0.14), Vector3.UP * 0.6)
+		"little_human":
+			Props.add_box(body, Vector3(0.28, 0.6, 0.5), Vector3.UP * 0.3)
+		"willow_mat", "cone_garland":
+			pass
+		"bookcase":
+			Props.add_box(body, Vector3(1.08, kind.top.y, 0.38), Vector3.UP * kind.top.y / 2.0)
+		"rocking_chair":
+			Props.add_box(body, Vector3(0.6, 0.43, 0.56), Vector3(0, 0.215, 0.05))
+			Props.add_box(body, Vector3(0.6, 0.66, 0.14), Vector3(0, 0.74, -0.28))
+		"flower_vase":
+			Props.add_box(body, Vector3(0.18, 0.34, 0.18), Vector3.UP * 0.17)
 		"beehive":
 			Props.add_box(body, Vector3(0.94, 1.41, 0.8), Vector3.UP * 0.705)
 		"bloom_bunny", "sun_wheel", "pie_pumpkin", "snow_friend":

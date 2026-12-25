@@ -91,6 +91,25 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			builder._choices[builder.group] = kind.id
 			builder.chose.emit()
 			await _frames(4)
+		"decorate", "furnish":
+			# Whether or not anybody made it, for a picture.
+			var kind := PieceKind.find(words[1]) if words.size() > 3 else null
+			if not kind or not Session.is_host():
+				return false
+			var is_inside := words[0] == "furnish"
+			var spot := Vector2(words[2].to_float(), words[3].to_float())
+			var stand := Vector3(spot.x, 0.0, spot.y) if is_inside else Place.here.map().on_ground(spot)
+			if words.size() > 5:
+				stand.y += words[5].to_float()
+			var turn := deg_to_rad(words[4].to_float()) if words.size() > 4 else 0.0
+			var piece := DecorSpots.create(kind, stand, turn, is_inside)
+			Session.garden.market.store(kind.id, 1)
+			var problem := Session.garden.why_not_decorate([piece])
+			if problem != "":
+				print("%s: %s" % [rest, problem])
+				Session.garden.market.store(kind.id, -1)
+				return true
+			Session.decorate(kind.id, stand, stand, turn, is_inside)
 		"luck":
 			if not Session.is_host():
 				return false
