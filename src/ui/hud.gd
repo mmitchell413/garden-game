@@ -1188,11 +1188,21 @@ func _prompt_text() -> String:
 	if _belt.is_brushing():
 		return ""
 	if _belt.brush_target:
-		return ("{interact}   Brush the flowers%s\n%s" % [
-			" of %d plants" % _belt.brush_count if _belt.brush_count > 1 else "", _offer_prompt().replace("\n\n", "\n")]).strip_edges()
+		var action := "Brush the flowers%s" % (" of %d plants" % _belt.brush_count if _belt.brush_count > 1 else "")
+		if _belt.cross_target:
+			action = "Cross it with %s" % _parent_title(_belt.pollen_from)
+		elif not _belt.brush_count:
+			action = "Take pollen for %s" % _parent_title(_belt.cross_partner)
+		return ("{interact}   %s\n%s" % [action, _offer_prompt().replace("\n\n", "\n")]).strip_edges()
+	if _belt.cross_partner and _belt.pollen_from:
+		return ("Pollen on the brush. Now brush %s\n%s" % [_parent_title(_belt.cross_partner), _offer_prompt().replace("\n\n", "\n")]).strip_edges()
 	if _belt.seat_target != Session.NO_SEAT:
 		return ("%s\n{interact}   Sit down" % _offer_prompt()).strip_edges()
 	return _offer_prompt()
+
+
+func _parent_title(plant: int) -> String:
+	return "the " + Cross.parent_title(Cross.parent_of(Session.garden.plants[plant]))
 
 
 ## What the tool in hand would do here.
@@ -1285,10 +1295,10 @@ func _news_lines() -> Array[String]:
 		lines.push_front(Session.garden.first_days.clue(Session.clock.day))
 	# The card has room for two, and a find is the rarest news of all.
 	for variety in Variety.all():
-		var find := GardenWords.find_note(variety)
-		if find in lines:
-			lines.erase(find)
-			lines.push_front(find)
+		for find: String in [GardenWords.find_note(variety), GardenWords.reveal_note(variety)]:
+			if find in lines:
+				lines.erase(find)
+				lines.push_front(find)
 	return lines
 
 

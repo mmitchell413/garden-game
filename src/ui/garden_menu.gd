@@ -391,7 +391,7 @@ func _count_text(which: String, market: Market) -> String:
 		"letters":
 			return "" if market.post.pending.is_empty() else "gifts"
 		"seeds":
-			return str(market.seeds.keys().filter(func(id: String) -> bool: return market.seeds[id] > 0 and not id.begins_with(Species.SAVED)).size())
+			return str(market.seeds.keys().filter(func(id: String) -> bool: return market.seeds[id] > 0 and not id.begins_with(Species.SAVED) and not id.begins_with(Cross.MARK)).size())
 		"harvest":
 			return str(HarvestPage.total(market))
 		"materials":

@@ -48,7 +48,8 @@ const VARIETIES := preload("res://assets/ui/varieties.png")
 ## In the order of assets/ui/varieties.png, which tools/icons/recolor_varieties.py paints.
 const VARIETY_IDS := [
 	"red_velvet", "snow_dragon", "midnight_ear", "violet_taper", "milk_moon", "rusty_crown", "candle_flame",
-	"amber_thimble", "cocoa_bell", "white_ribbon",
+	"amber_thimble", "cocoa_bell", "white_ribbon", "dragon_blush", "starlit_ear", "harlequin_squash", "warm_ember",
+	"halo_crown", "lilac_ribbon",
 ]
 static var _plants: Image
 static var _varieties: Image
@@ -237,6 +238,15 @@ static func butterfly(color: String, size := 46) -> Texture2D:
 			<path d="M0 16Q0 10 4 8" stroke="#422937" stroke-width="1" stroke-linecap="round"/>
 			</g>""" % sign_x
 	return _draw(wings.replace("ed8537", color) + '<ellipse cx="16" cy="19" rx="1.5" ry="6" fill="#573438"/>', size)
+
+
+## A seed packet with a question mark, for seeds from a cross.
+static func mystery(size := 54) -> Texture2D:
+	return _draw("""
+		<path d="M7 5L10 3L13 5L16 3L19 5L22 3L25 5V29H7Z" fill="#f4e6c6" stroke="#8a6240" stroke-width="1.400"/>
+		<path d="M7 5L10 3L13 5L16 3L19 5L22 3L25 5V9H7Z" fill="#b48ad0"/>
+		<path d="M12.500 15.500C12.500 12.500 19.500 12.200 19.500 16C19.500 18.500 16 18.600 16 21.500" stroke="#7a4f96" stroke-width="2.400" stroke-linecap="round"/>
+		<circle cx="16" cy="25" r="1.600" fill="#7a4f96"/>""", size)
 
 
 ## The first five have small drawings, and the others a painted picture.

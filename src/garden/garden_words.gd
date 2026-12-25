@@ -416,6 +416,8 @@ static func facts(species: Species) -> String:
 		lines.append("Needs %s." % " and ".join(wants))
 	if POLLEN_FACTS.has(species.pollination):
 		lines.append(POLLEN_FACTS[species.pollination])
+	if crossing_fact(species) != "":
+		lines.append(crossing_fact(species))
 	if species.wants_glass:
 		var outdoors: Array[String] = []
 		for place in Place.all():
@@ -516,6 +518,49 @@ static func find_note(variety: Variety) -> String:
 	return "A surprise in the %s! Pick %s to save its %s." % [variety.species.title, variety.title, variety.species.starts_noun(2)]
 
 
+## The morning news of a mystery plant that has shown what it is.
+static func reveal_note(variety: Variety) -> String:
+	return "The mystery %s is %s! Pick it to save its %s." % [variety.species.title, variety.title, variety.species.starts_noun(2)]
+
+
+## What a crop can be crossed with, for the journal, or "".
+static func crossing_fact(species: Species) -> String:
+	var others: Array[String] = []
+	for cross in Cross.of(species.id):
+		var other := cross.other_parent(species.id)
+		others.append("a special " + species.title if Variety.in_packet(other) else Cross.parent_title(other))
+	if others:
+		return "Can be crossed with %s." % " or ".join(others)
+	if Cross.all().any(func(cross: Cross) -> bool: return cross.species == species):
+		return "Two special ones can be crossed."
+	return ""
+
+
+## What a packet is called, such as "radish seeds", "Plum Pearl seeds" or "Red Velvet × Snow Dragon seeds".
+static func packet_title(packet: String, count := 2) -> String:
+	var species := Species.packet(packet)
+	var cross := Cross.in_packet(packet)
+	var variety := Variety.in_packet(packet)
+	return "%s %s" % [cross.title if cross else variety.title if variety else species.title, species.starts_noun(count)]
+
+
+## What there is to say about crossing a plant, or "".
+static func cross_text(garden: Garden, id: int) -> String:
+	var plant := garden.plants[id]
+	if plant["mystery"] != "":
+		return "From %s. It shows what it is when it flowers." % Cross.in_packet(plant["mystery"]).title
+	if plant["crossed"] != "":
+		return "Crossed with %s. Its next harvest holds %d mystery seeds." % [Cross.parent_title(Cross.in_packet(plant["crossed"]).other_parent(Cross.parent_of(plant))), Cross.SEEDS]
+	var partners := Cross.partners(garden, id)
+	if partners:
+		return "It can be crossed with the %s close by." % Cross.parent_title(Cross.parent_of(garden.plants[partners[0]]))
+	for other in garden.plants:
+		var cross := Cross.possible(garden, id, other)
+		if cross and cross.by_wind and cross.is_wanted(garden):
+			return "The wind may cross it with the %s close by." % Cross.parent_title(Cross.parent_of(garden.plants[other]))
+	return ""
+
+
 ## Whether this is the first visit, which lasts until the group leaves.
 static func is_new(place: Place, garden: Garden) -> bool:
 	return place.welcome != "" and not garden.market.left_on.has(place.id)
@@ -564,6 +609,14 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 		notes.append("Honey is ready! Look for a jar under the brass tap.")
 	for id: String in report.get("varieties", {}):
 		notes.append(find_note(Variety.find(id)))
+	for id: String in report.get("revealed", {}):
+		notes.append(reveal_note(Variety.find(id)))
+	for packet: String in report.get("crossed", {}):
+		var cross := Cross.in_packet(packet)
+		if cross.by_wind:
+			notes.append("Blue pollen blew into the %s! Pick %s to save its %s." % [cross.species.title, Variety.find(cross.gives.keys()[0]).title, cross.species.starts_noun(2)])
+		else:
+			notes.append("Bees crossed %s. The next harvest will hold mystery seeds." % cross.title)
 	for habitat: String in report.get("visitors", []):
 		var who := "A %s found the %s" % [Market.VISITOR_NAMES[habitat].to_lower(), PieceKind.find(habitat).title]
 		var gift := Species.find(Market.VISITOR_GIFTS[habitat])

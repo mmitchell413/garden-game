@@ -21,6 +21,8 @@ var species: Species
 ## How to tell it from the ordinary plant.
 var marks := ""
 var sure_by := SURE_BY
+## Whether it only comes from crossing two plants. The others are lucky finds.
+var is_cross := false
 ## Changes to the entry of its plant in data/plant_looks.json.
 var looks := {}
 ## Its seeds in Market.seeds. Once this is there, even with none left, the variety is known.
@@ -60,6 +62,7 @@ func _init(variety_id: String, entry: Dictionary) -> void:
 	species = Species.find(entry["plant"])
 	marks = entry["marks"]
 	sure_by = int(entry.get("sure_by", SURE_BY))
+	is_cross = entry.get("cross", false)
 	looks = entry.get("looks", {})
 	packet = Species.SAVED + id
 	packet_price = species.packet_price * PRICE

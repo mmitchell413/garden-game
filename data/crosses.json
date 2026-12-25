@@ -1,0 +1,11 @@
+[
+	{"parents": ["saved:red_velvet", "saved:snow_dragon"], "gives": {"dragon_blush": 1}},
+	{"parents": ["saved:dragon_blush", "saved:dragon_blush"], "gives": {"red_velvet": 1, "dragon_blush": 2, "snow_dragon": 1}},
+	{"parents": ["saved:dragon_blush", "saved:red_velvet"], "gives": {"dragon_blush": 1, "red_velvet": 1}},
+	{"parents": ["saved:dragon_blush", "saved:snow_dragon"], "gives": {"dragon_blush": 1, "snow_dragon": 1}},
+	{"parents": ["corn", "saved:midnight_ear"], "gives": {"starlit_ear": 1}},
+	{"parents": ["zucchini", "pumpkin"], "gives": {"harlequin_squash": 1}},
+	{"parents": ["bell_pepper", "hot_chili"], "gives": {"warm_ember": 1}},
+	{"parents": ["sunflower", "saved:rusty_crown"], "gives": {"halo_crown": 1}},
+	{"parents": ["sweet_pea", "saved:white_ribbon"], "gives": {"lilac_ribbon": 1}}
+]

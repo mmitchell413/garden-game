@@ -145,7 +145,8 @@ static func raise(plant: Dictionary, level: Level) -> bool:
 	return true
 
 
-static func _reach(species: Species) -> float:
+## How far away flowers and partners of a plant count, in squares.
+static func reach_of(species: Species) -> float:
 	return maxf(NEAR, species.spacing * NEAR_IN_SPACINGS)
 
 
@@ -156,7 +157,7 @@ static func flowers_near(garden: Garden, id: int, open: Dictionary[int, bool]) -
 	for other in open:
 		var species := garden.species_of(other)
 		if species.picture == "flower" and not species.id in NOT_FOR_BEES and not garden.cover_of(other) \
-				and spot.distance_to(garden.plants[other]["spot"]) <= _reach(garden.species_of(id)):
+				and spot.distance_to(garden.plants[other]["spot"]) <= reach_of(garden.species_of(id)):
 			kinds[species.id] = true
 	return kinds.size()
 
@@ -166,7 +167,7 @@ static func has_partner(garden: Garden, id: int, open: Dictionary[int, bool], by
 	var species := garden.species_of(id)
 	var spot: Vector2 = garden.plants[id]["spot"]
 	for other in open:
-		if other != id and garden.plants[other]["species"] == species.id and spot.distance_to(garden.plants[other]["spot"]) <= _reach(species) \
+		if other != id and garden.plants[other]["species"] == species.id and spot.distance_to(garden.plants[other]["spot"]) <= reach_of(species) \
 				and (by_brush or species.pollination == "wind" or not garden.cover_of(other)):
 			return true
 	return false

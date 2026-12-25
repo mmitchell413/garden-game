@@ -52,6 +52,12 @@ var neighbor := ""
 var brush_target := 0
 ## How many plants one round with the brush would help.
 var brush_count := 0
+## The plant whose pollen is on the brush, for crossing it with another, or 0.
+var pollen_from := 0
+## How brushing would cross that one with the plant in view, or null.
+var cross_target: Cross
+## A plant that the one in view could be crossed with, or 0.
+var cross_partner := 0
 ## True while the calendar, journal or a stall covers the view, so nothing is worked unseen.
 var is_reading := false
 ## True while the plans are out, when the same keys choose what to build.
@@ -225,6 +231,9 @@ func _next_packet() -> void:
 		all.append(species.id)
 		for variety in Variety.of(species):
 			all.append(variety.packet)
+		for cross in Cross.all():
+			if cross.species == species:
+				all.append(cross.packet)
 	var start := all.find(packet)
 	for step in range(1, all.size() + 1):
 		var next := all[(start + step) % all.size()]
@@ -243,6 +252,7 @@ func face_neighbor(id: String) -> void:
 
 func _on_day_started(_day: int, _notes: Array[String]) -> void:
 	_waking_left = Hud.MORNING_SECONDS
+	pollen_from = 0
 	if is_at_door:
 		# Step out facing the garden.
 		var toward := -Vector2(_gnome.position.x, _gnome.position.z)
@@ -369,6 +379,8 @@ func _look() -> void:
 		neighbor = ""
 		target = {}
 		brush_target = 0
+		cross_target = null
+		cross_partner = 0
 		node_target = 0
 		offer = {}
 		_look_around_room()
@@ -390,7 +402,9 @@ func _look() -> void:
 	var brushed: Array[int] = []
 	if not is_brushing():
 		brushed = Session.garden.brush_round(target.get("plant", 0), Session.clock.hour)
-	brush_target = brushed[0] if brushed else 0
+	_find_cross(target.get("plant", 0))
+	var is_new_pollen: bool = cross_partner != 0 and pollen_from != target.get("plant", 0)
+	brush_target = brushed[0] if brushed else target["plant"] if cross_target or is_new_pollen else 0
 	brush_count = brushed.size()
 	offer = Session.garden.offer(tool, target["spot"], packet, Session.today(), dig_count) if not target.is_empty() else {}
 	if target.get("plant", 0) and tool == Garden.Tool.SHOVEL and not Session.may_dig_up(_gnome.peer_id, target["plant"]):
@@ -532,13 +546,31 @@ func _use(spot: String) -> void:
 		Session.use_tool(tool, target["spot"], packet, dig_count)
 
 
+func _find_cross(plant: int) -> void:
+	cross_target = null
+	cross_partner = 0
+	if not plant or is_brushing():
+		return
+	var cross := Cross.possible(Session.garden, pollen_from, plant)
+	if cross and not cross.by_wind:
+		cross_target = cross
+		cross_partner = pollen_from
+		return
+	var near := Cross.partners(Session.garden, plant)
+	if near:
+		cross_partner = near[0]
+
+
 func is_brushing() -> bool:
 	return _brush_left > 0.0
 
 
 ## The gnome swaps the tool in hand for a soft brush for a moment.
 func _brush() -> void:
-	Session.brush(brush_target)
+	Session.brush(brush_target, pollen_from)
+	pollen_from = 0 if cross_target else brush_target if cross_partner else 0
+	cross_target = null
+	cross_partner = 0
 	_brush_left = ToolModel.BRUSH_SECONDS
 	_wait = ToolModel.BRUSH_SECONDS
 	brush_target = 0

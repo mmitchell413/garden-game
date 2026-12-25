@@ -323,7 +323,7 @@ func _sell_spare() -> String:
 func _buy_seeds(packet: String) -> String:
 	var species := Species.packet(packet)
 	var variety := Variety.in_packet(packet)
-	if species == null or not (variety.is_known(self) if variety else is_unlocked(species)):
+	if species == null or packet.begins_with(Cross.MARK) or not (variety.is_known(self) if variety else is_unlocked(species)):
 		return ""
 	var price := variety.packet_price if variety else species.packet_price
 	if coins < price:
@@ -618,14 +618,14 @@ func rescue(has_plants: bool) -> bool:
 ## variety it turns out to be, or "" for an ordinary plant. Those not known yet
 ## and not among the ones "growing" now come first.
 func try_variety(id: String, plant_id: int, slot: Vector2i, growing: Array[String] = []) -> String:
-	var choices := Variety.of(Species.find(id))
+	var choices := Variety.of(Species.find(id)).filter(func(variety: Variety) -> bool: return not variety.is_cross)
 	if choices.is_empty():
 		return ""
 	var new_ones := choices.filter(func(variety: Variety) -> bool: return not variety.is_known(self) and not variety.id in growing)
 	if not new_ones.is_empty():
 		choices = new_ones
 	var count: int = variety_wait.get(id, 0) + 1
-	var limit := Variety.LUCK if new_ones.is_empty() else choices[0].sure_by
+	var limit: int = Variety.LUCK if new_ones.is_empty() else choices[0].sure_by
 	var chance := hash([id, plant_id, slot, nights])
 	if count < limit and chance % Variety.LUCK != 0:
 		variety_wait[id] = count

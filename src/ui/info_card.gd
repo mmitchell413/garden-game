@@ -16,6 +16,9 @@ var _divider := HSeparator.new()
 var _pollen_of := 0
 var _pollen_until := 0
 var _pollen_text := ""
+var _cross_of := 0
+var _cross_until := 0
+var _cross_text := ""
 var _rows: Dictionary[String, Control] = {}
 var _bars: Dictionary[String, ProgressBar] = {}
 var _words: Dictionary[String, Label] = {}
@@ -69,11 +72,12 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 	_divider.visible = garden.stage_of(id) != Garden.Stage.SPENT and not garden.is_resting(id, today.day)
 	_tip.visible = true
 	var variety := Variety.find(garden.plants[id]["variety"])
-	var packet := variety.packet if variety else species.id
+	var is_mystery: bool = garden.plants[id]["mystery"] != ""
+	var packet := variety.packet if variety else "mystery" if is_mystery else species.id
 	if _shown != packet:
-		_portrait.texture = ToolIcons.variety(variety.id, 64) if variety else ToolIcons.plant(species, 64)
+		_portrait.texture = ToolIcons.variety(variety.id, 64) if variety else ToolIcons.mystery(64) if is_mystery else ToolIcons.plant(species, 64)
 		_shown = packet
-	_title.text = variety.title if variety else species.label()
+	_title.text = variety.title if variety else "Mystery " + species.title if is_mystery else species.label()
 	_subtitle.text = GardenWords.ready_text(garden, id, today)
 	if variety:
 		_subtitle.text = "%s · %s" % [species.label(), _subtitle.text]
@@ -95,6 +99,8 @@ func show_plant(garden: Garden, id: int, today: DayWeather, snow: float) -> void
 			_mark.text = _pollen(garden, id, today)
 		elif species.pollination in ["hand", "night", "midge"]:
 			_mark.text = ("%s\n%s" % [_mark.text, _pollen(garden, id, today)]).strip_edges()
+	if _divider.visible and _crossing(garden, id) != "":
+		_mark.text = ("%s\n%s" % [_crossing(garden, id), _mark.text]).strip_edges()
 	_mark.visible = _mark.text != ""
 	_tip.text = Controls.fill(tip)
 
@@ -107,6 +113,15 @@ func _pollen(garden: Garden, id: int, today: DayWeather) -> String:
 		_pollen_until = now + 500
 		_pollen_text = GardenWords.pollen_text(garden, id, today, Session.clock.hour)
 	return _pollen_text
+
+
+func _crossing(garden: Garden, id: int) -> String:
+	var now := Time.get_ticks_msec()
+	if id != _cross_of or now > _cross_until:
+		_cross_of = id
+		_cross_until = now + 250
+		_cross_text = GardenWords.cross_text(garden, id)
+	return _cross_text
 
 
 func show_soil(garden: Garden, spot: Vector2, day: int, guided := false) -> void:

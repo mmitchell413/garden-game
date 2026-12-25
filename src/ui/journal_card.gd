@@ -42,6 +42,8 @@ var _habitat := "bee_hotel"
 var _visitor_model: Node3D
 var _species: Species
 var _variety: Variety = Variety.all()[0]
+## The mystery seeds picked out on the Varieties page, or null.
+var _mystery: Cross
 ## Which page of the menu this is for: seeds, plants, wildlife, fish, ribbons or records.
 var _shelf := "seeds"
 var _filters := HFlowContainer.new()
@@ -158,6 +160,9 @@ func remember(packet: String) -> void:
 	_page = SEEDS
 	if Variety.in_packet(packet):
 		_variety = Variety.in_packet(packet)
+		_page = SAVED
+	_mystery = Cross.in_packet(packet)
+	if _mystery:
 		_page = SAVED
 
 
@@ -438,6 +443,15 @@ func _show_varieties(move_focus: bool, query: String) -> void:
 		if one.species == other.species:
 			return Variety.all().find(one) < Variety.all().find(other)
 		return Species.all().find(one.species) < Species.all().find(other.species))
+	var mysteries: Array[Cross] = []
+	if _shelf == "seeds":
+		mysteries = Cross.all().filter(func(cross: Cross) -> bool:
+			return market.seeds.get(cross.packet, 0) > 0 and (query.is_empty() or cross.title.containsn(query) or cross.species.title.containsn(query)))
+	if not _mystery in mysteries:
+		_mystery = null
+	if shown.is_empty() and mysteries:
+		_show_mysteries(mysteries, move_focus)
+		return
 	_empty.visible = shown.is_empty()
 	_empty.text = "No matches here. Clear the search or try another filter." if here else "No special seeds yet. Journal, Plants, Varieties shows what there is to find."
 	_browse.hide()
@@ -451,6 +465,7 @@ func _show_varieties(move_focus: bool, query: String) -> void:
 	if not _variety in shown:
 		_variety = shown[0]
 	_grid.columns = 2
+	_add_mystery_tiles(mysteries)
 	for variety: Variety in shown:
 		var is_known := variety.is_known(market)
 		var plant := Species.capitalized(variety.species.title)
@@ -458,18 +473,68 @@ func _show_varieties(move_focus: bool, query: String) -> void:
 		var words := "%s\nNot found yet" % plant
 		if is_seen:
 			words = "%s\n%s  ·  %s" % [variety.title, plant, _seeds_text(variety, market) if is_known else "growing"]
-		var tile := CozyTheme.button(words, _pick_variety.bind(variety))
-		tile.custom_minimum_size = Vector2(266, 65)
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.add_theme_font_size_override("font_size", 17)
-		tile.icon = ToolIcons.variety(variety.id, 54) if is_seen else ToolIcons.shadow(variety.id, SHADOW, 54)
+		var tile := _wide_tile(words, ToolIcons.variety(variety.id, 54) if is_seen else ToolIcons.shadow(variety.id, SHADOW, 54), _pick_variety.bind(variety))
 		_mark(tile, is_known)
-		tile.focus_entered.connect(_pick_variety.bind(variety))
 		_grid.add_child(tile)
 	if move_focus:
 		_scroll.scroll_vertical = 0
-		_grid.get_child(shown.find(_variety)).grab_focus()
-	_show_variety()
+		_grid.get_child(mysteries.find(_mystery) if _mystery else mysteries.size() + shown.find(_variety)).grab_focus()
+	if _mystery:
+		_show_mystery()
+	else:
+		_show_variety()
+
+
+func _show_mysteries(mysteries: Array[Cross], move_focus: bool) -> void:
+	for hidden: Control in [_empty, _browse, _illustration]:
+		hidden.hide()
+	for detail: Control in [_grid, _name, _kind, _preview, _facts, _record, _plant]:
+		detail.show()
+	_grid.columns = 2
+	_add_mystery_tiles(mysteries)
+	if _mystery == null:
+		_mystery = mysteries[0]
+	if move_focus:
+		_grid.get_child(mysteries.find(_mystery)).grab_focus()
+	_show_mystery()
+
+
+func _add_mystery_tiles(mysteries: Array[Cross]) -> void:
+	for cross in mysteries:
+		var left: int = Session.garden.market.seeds[cross.packet]
+		var tile := _wide_tile("%s\nMystery  ·  %d %s" % [cross.title, left, cross.species.starts_noun(left)], ToolIcons.mystery(54), _pick_mystery.bind(cross))
+		_grid.add_child(tile)
+
+
+func _pick_mystery(cross: Cross) -> void:
+	_mystery = cross
+	_show_mystery()
+
+
+func _show_mystery() -> void:
+	var species := _mystery.species
+	_name.text = "Mystery %s" % species.starts_noun(2)
+	_kind.text = _mystery.title
+	_facts.text = "Grows like any %s, and shows what it is when it flowers." % species.title
+	_record.text = GardenWords.planting_fit(species, Session.clock.day)
+	_plant.disabled = false
+	_plant.text = "Equip mystery %s" % species.starts_noun(2)
+	var look := {"size": 0.45, "fruit": -1.0, "bare": false}
+	_model.material_override = _shadow_paint()
+	_model.rotation.y = -0.28
+	_model.mesh = PlantShapes.mesh_for(species, look, 1)
+	_look_at_plant(species, look)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
+func _wide_tile(words: String, picture: Texture2D, on_pick: Callable) -> Button:
+	var tile := CozyTheme.button(words, on_pick)
+	tile.custom_minimum_size = Vector2(266, 65)
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.add_theme_font_size_override("font_size", 17)
+	tile.icon = picture
+	tile.focus_entered.connect(on_pick)
+	return tile
 
 
 static func _seeds_text(variety: Variety, market: Market) -> String:
@@ -479,6 +544,7 @@ static func _seeds_text(variety: Variety, market: Market) -> String:
 
 func _pick_variety(variety: Variety) -> void:
 	_variety = variety
+	_mystery = null
 	_show_variety()
 
 
@@ -489,6 +555,7 @@ func _show_variety() -> void:
 	var is_known := _variety.is_known(market)
 	var growing := Session.garden.growing_varieties()
 	var is_seen := is_known or _variety.id in growing
+	var cross := Cross.that_makes(_variety)
 	_name.text = _variety.title if is_seen else "Not found yet"
 	_kind.text = "A variety of %s" % species.title
 	_plant.disabled = left == 0
@@ -496,13 +563,19 @@ func _show_variety() -> void:
 		_facts.text = _variety.marks + "\n\nThe first harvest of each plant saves two %s that grow true." % species.starts_noun(2)
 		_record.text = GardenWords.planting_fit(species, Session.clock.day)
 		_plant.text = "Equip %s" % _variety.title if left else "At the seed stall, %d coins" % _variety.packet_price
+		if cross:
+			_facts.text += "\n\nFrom %s." % cross.title
 	elif is_seen:
 		_facts.text = _variety.marks + "\n\nGrowing in the garden now. Pick it to save its %s." % species.starts_noun(2)
 		_record.text = GardenWords.planting_fit(species, Session.clock.day)
 		_plant.text = "No %s yet" % species.starts_noun(2)
+	elif cross:
+		_facts.text = "This one is bred, not found. Cross %s." % _cross_hint(cross)
+		_record.text = "Plant them near each other and let the wind do it." if cross.by_wind else "Grow them within a few steps, and brush both when they flower. Bees may do it too."
+		_plant.text = "No %s yet" % species.starts_noun(2)
 	else:
 		_facts.text = "Look among the young plants you grow from ordinary %s. Every one has a small chance to be special." % species.starts_noun(2)
-		var has_other := Variety.of(species).any(func(other: Variety) -> bool: return other.is_known(market) or other.id in growing)
+		var has_other := Variety.of(species).any(func(other: Variety) -> bool: return not other.is_cross and (other.is_known(market) or other.id in growing))
 		var raised: int = market.variety_wait.get(species.id, 0)
 		var number: String = {3: "third", 8: "eighth"}[_variety.sure_by]
 		_record.text = "%s is sure to turn up by the %s plant%s." % ["Another" if has_other else "The first", number, " after the last find" if has_other else ""]
@@ -532,6 +605,22 @@ func _show_variety() -> void:
 		_camera.position = middle + Vector3(0.0, away * 0.32, away)
 		_camera.rotation = Vector3(-atan2(0.32, 1.0), 0.0, 0.0)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
+## Names both parents once the group has grown them, and otherwise only as much as it knows.
+func _cross_hint(cross: Cross) -> String:
+	var market := Session.garden.market
+	var names: Array[String] = []
+	var unknown := 0
+	for parent in cross.parents:
+		var variety := Variety.in_packet(parent)
+		if variety == null or variety.is_known(market):
+			names.append(Cross.parent_title(parent))
+		else:
+			unknown += 1
+	if unknown == 2:
+		return "two special kinds of %s" % cross.species.title
+	return "%s with %s" % [names[0], names[1] if unknown == 0 else "a special %s you have yet to find" % cross.species.title]
 
 
 func _shadow_paint() -> StandardMaterial3D:
@@ -958,7 +1047,7 @@ func _look_at_model(tall: float, reach: float) -> void:
 
 
 func _on_plant() -> void:
-	chosen.emit(_variety.packet if _page == SAVED else _species.id)
+	chosen.emit(_mystery.packet if _page == SAVED and _mystery else _variety.packet if _page == SAVED else _species.id)
 
 
 func _match_screen() -> void:

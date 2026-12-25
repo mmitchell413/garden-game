@@ -252,14 +252,19 @@ Decorations can stand on slopes, grass or a path. They keep clear of water, beds
 gates, bridges and stalls. Select **Paths** to move the paving underneath,
 or **Decor** to move the object on top.
 
-Fourteen plants have special varieties, fifteen in all, to find among ordinary seedlings.
+Fourteen plants have special varieties to find among ordinary seedlings, fifteen in all.
 About one in sixteen is special, and the first of a kind is sure by the eighth plant. A
 morning note announces a find. The first harvest from each special plant saves two seeds
 while keeping the whole crop in the basket. Open **J → Varieties** to see them, with a
 shadow for each one still to find, and equip a packet, or cycle with **R** while holding the
 trowel or shovel. Saved seeds grow the same variety, and Pip sells more of any you have
 grown at twice the ordinary price. Friends share the packets and keep their records even
-when the last seed has been planted. To add a variety, see `data/varieties.json`,
+when the last seed has been planted. Some varieties are bred instead. When two relatives flower within a few steps of each other,
+brush one with **E** to take its pollen and then the other, or leave it to the bees, which
+manage it one fine day in four. The next harvest from the second plant holds two mystery
+seeds as well, which show what they are when they flower. Corn is crossed by the wind, and
+shows it on the same ears. `data/crosses.json` and `src/garden/cross.gd` have the pairs.
+To add a variety, see `data/varieties.json`,
 `src/garden/variety.gd` and `tools/icons/recolor_varieties.py`.
 
 Choose **Wildlife** in the build menu for a bee hotel, butterfly dish, ladybug logs or

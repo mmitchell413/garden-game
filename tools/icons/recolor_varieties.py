@@ -30,6 +30,12 @@ PAINTS = {
     "amber_thimble": ("raspberry", (335, 22), 0.4, 0.25, ("9a5312", "eda535", "ffe19a")),
     "cocoa_bell": ("bell_pepper", (335, 22), 0.4, 0.2, ("25100e", "68382c", "c08a72")),
     "white_ribbon": ("sweet_pea", (255, 325), 0.12, 0.35, ("a5a2b4", "efedf3", "ffffff")),
+    "dragon_blush": ("snapdragon", (320, 30), 0.13, 0.35, ("c97f93", "f7bccb", "fff0f3")),
+    "starlit_ear": ("corn", (28, 51), 0.45, 0.45, ("1d2350", "44519a", "a3b0e4")),
+    "harlequin_squash": ("zucchini", (60, 150), 0.12, 0.1, ("a5520f", "ee9434", "ffd08a")),
+    "warm_ember": ("hot_chili", (335, 22), 0.4, 0.2, ("9a4708", "f08c2c", "ffd08e")),
+    "halo_crown": ("sunflower", (38, 56), 0.5, 0.62, ("5c1c12", "ac4425", "e58a55")),
+    "lilac_ribbon": ("sweet_pea", (255, 325), 0.12, 0.35, ("a5a2b4", "f3f1f7", "ffffff")),
 }
 # Red flames up the middle of each petal: foot, tip and width of every one.
 FLAMES = [((62, 88), (60, 22), 17), ((37, 80), (39, 27), 9), ((87, 80), (86, 27), 9)]
@@ -77,6 +83,28 @@ def flames(cell, mask, rgb):
     return rgb * (1 - shape) + np.asarray(cell.convert("RGB"), float) * shape
 
 
+def patterned(name, cell, mask, rgb):
+    """Lets some of the plant's own colors through again."""
+    y, x = np.mgrid[0:CELL, 0:CELL]
+    old = np.asarray(cell.convert("RGB"), float)
+    if name == "starlit_ear":
+        # Kernels lie in rows along the ear, which leans to the right.
+        along, across = (x * 0.55 - y * 0.83), (x * 0.83 + y * 0.55)
+        spots = np.random.default_rng(5).random((64, 64)) < 0.55
+        keep = spots[(along // 7).astype(int) % 64, (across // 8).astype(int) % 64].astype(float)
+    elif name == "halo_crown":
+        keep = smooth(33, 42, np.hypot(x - 64, y - 54))
+    elif name == "harlequin_squash":
+        keep = smooth(-0.2, 0.3, np.sin((x * 0.72 + y * 0.69) / 3.6))
+    elif name == "lilac_ribbon":
+        inside = Image.fromarray((mask[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))
+        keep = 1 - smooth(0.62, 0.92, np.asarray(inside, float) / 255)
+    else:
+        return rgb
+    keep = keep[..., None] * mask
+    return rgb * (1 - keep) + old * keep
+
+
 def main():
     source = (ROOT / "src/ui/tool_icons.gd").read_text()
     plants = re.findall(r'"(\w+)"', re.search(r"PLANT_IDS := \[(.*?)\]", source, re.S)[1])
@@ -91,6 +119,7 @@ def main():
         mask, rgb = repaint(cell, *paint)
         if name == "candle_flame":
             rgb = flames(cell, mask, rgb)
+        rgb = patterned(name, cell, mask, rgb)
         alpha = np.asarray(cell)[..., 3:]
         rgb = np.where(alpha > 0, rgb, 0)
         picture = Image.fromarray(np.concatenate([np.clip(rgb, 0, 255), alpha], -1).astype(np.uint8), "RGBA")
