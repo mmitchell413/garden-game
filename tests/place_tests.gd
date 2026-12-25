@@ -53,15 +53,23 @@ func _equal(actual: Variant, expected: Variant, what: String) -> void:
 func _test_nodes(place: Place) -> void:
 	var map := place.map()
 	var landmarks := WildNodes.landmarks_of(map)
-	var full := RawMaterial.all().size() * WildNodes.OF_EACH + WildNodes.EXTRA
+	var full := RawMaterial.found_in("").size() * WildNodes.OF_EACH + WildNodes.EXTRA + (0 if place.id == Place.HOME else WildNodes.LOCAL)
 	var wilds := WildNodes.new()
+	var on_beach := 0
 	for night in 40:
 		wilds.scatter(map, night + 1, 99)
 		_equal(wilds.standing.size(), full, "%s has all its nodes on night %d" % [place.title, night])
 		for id in wilds.standing:
 			var at: Vector2 = wilds.standing[id]["at"]
+			var height := map.height_at(at.x, at.y) - map.sea
+			if wilds.standing[id]["kind"] == "shells" and at.length() < map.reach_towards(at.angle()) - 1.0 and height >= WildNodes.STRAND_LOW and height <= MapData.BEACH + 0.1:
+				# On the beach, above the highest tide.
+				on_beach += 1
+				continue
 			if not WildNodes.is_open(map, landmarks, at) or at.length() > map.reach_towards(at.angle()) - WildNodes.FROM_EDGE + 0.6:
 				_check(false, "%s keeps %s clear" % [place.title, at])
+	if place.id == "seaside":
+		_check(on_beach >= 100, "nearly all the shells lie on the beach, %d of 120" % on_beach)
 	_check(not wilds.standing.has(0), "0 stands for no node")
 
 

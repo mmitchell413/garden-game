@@ -122,7 +122,8 @@ static func tools() -> Array[Exhibit]:
 		all.append(Exhibit.of("Gathered materials", Species.capitalized(material.title), "data/materials.json: " + material.id,
 			func() -> Node3D: return NodesView.make_material(material.id)))
 	for material in RawMaterial.all():
-		all.append(_node(material))
+		if not material.is_from_hive:
+			all.append(_node(material))
 	for id: String in Market.HONEY:
 		all.append(Exhibit.of("Honey", Market.HONEY[id].name, HIVE.JARS[id].resource_path, func() -> Node3D:
 			var root := Node3D.new()

@@ -18,5 +18,29 @@
 	"pinecone": {
 		"name": "pinecones", "tool": "basket", "verb": "Gather", "node": "pile of pinecones", "nodes": "piles of pinecones", "least": 2, "most": 3,
 		"note": "Dropped by the pines once their seeds have flown. The scales close up before rain."
+	},
+	"straw": {
+		"name": "straw", "garden": "prairie", "tool": "shears", "verb": "Cut", "node": "tussock of dry grass", "nodes": "tussocks of dry grass", "least": 3, "most": 4,
+		"note": "Wild rye from last summer, dried gold by the wind. The new blades come up through the stubble."
+	},
+	"moss": {
+		"name": "moss", "garden": "mossy", "tool": "basket", "verb": "Gather", "node": "mossy log", "nodes": "mossy logs", "doing": "Gather moss from the log", "least": 2, "most": 3,
+		"note": "Has no roots, so it lifts off in cushions. Leave some on every log, and it grows back."
+	},
+	"shells": {
+		"name": "shells", "garden": "seaside", "tool": "basket", "verb": "Gather", "node": "drift of shells", "nodes": "drifts of shells", "least": 2, "most": 3,
+		"note": "Chipped ones only. Hermit crabs need the whole ones to live in."
+	},
+	"wool": {
+		"name": "wool", "garden": "alpine", "tool": "basket", "verb": "Gather", "node": "woolly thorn bush", "nodes": "woolly thorn bushes", "doing": "Gather wool from the thorn bush", "least": 2, "most": 3,
+		"note": "Mountain goats shed their winter coats on the bushes. It needs a wash, but it is very warm."
+	},
+	"bamboo": {
+		"name": "bamboo", "garden": "lagoon", "tool": "hatchet", "verb": "Cut", "node": "clump of bamboo", "nodes": "clumps of bamboo", "least": 3, "most": 4,
+		"note": "A giant grass. It grows back from the root, and some kinds do it by the height of a gnome each day."
+	},
+	"beeswax": {
+		"name": "beeswax", "from_hive": true,
+		"note": "Bees make it to build their combs. Two lumps come with every jar of honey you bottle."
 	}
 }

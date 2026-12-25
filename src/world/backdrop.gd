@@ -166,7 +166,7 @@ func add_wind_pump(spot: Vector2) -> void:
 
 
 func _add_bales() -> void:
-	for spot: Vector2 in [Vector2(25.0, -19.0), Vector2(27.4, -18.2), Vector2(-24.0, 19.0), Vector2(33.0, 9.0), Vector2(-9.0, 26.0)]:
+	for spot: Vector2 in MapData.BALES:
 		var bale := StaticBody3D.new()
 		bale.position = _map.on_ground(spot)
 		bale.rotation.y = _rng.randf() * TAU

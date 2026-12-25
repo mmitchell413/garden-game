@@ -76,12 +76,13 @@ def beam(m, a, b, width, depth, color, seed, grain="upright", face=Z):
         m.mark(grain, first, seed % 1)
 
 
-def hoop(m, path, color, n=7):
-    """A rope or rod that closes on itself without a seam. Rows are (centre, radius, shade)."""
+def hoop(m, path, color, n=7, ref=Y):
+    """A rope or rod that closes on itself without a seam. Rows are (centre, radius, shade).
+    "ref" is roughly the axis it goes around."""
     rings = []
     for i, (p, r, shade) in enumerate(path):
         along = unit(sub(path[(i+1) % len(path)][0], path[i-1][0]))
-        side = unit(cross(along, Y))
+        side = unit(cross(along, ref))
         up = cross(side, along)
         rings.append([m.point(add(p, mul(up, r*cos(k*tau/n)), mul(side, r*sin(k*tau/n))), paint(color, shade)) for k in range(n)])
     for i in range(len(rings)):

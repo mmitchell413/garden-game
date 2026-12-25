@@ -32,6 +32,7 @@ func _ready() -> void:
 	_test_decor_anywhere()
 	_test_old_decorations()
 	_test_gathering()
+	_test_special_materials()
 	_test_crafting()
 	_test_moving()
 	_test_water()
@@ -728,10 +729,11 @@ func _test_gathering() -> void:
 	var map := Place.find(Place.HOME).map()
 	var garden := Garden.new()
 	garden.wilds.scatter(map, 3, 77)
-	for kind in RawMaterial.all():
+	for kind in RawMaterial.found_in(Place.HOME):
 		_check(garden.wilds.count_of(kind.id) >= WildNodes.OF_EACH, "every day brings some %s" % kind.title)
-		_check(kind.tool >= 0 and kind.least <= kind.most, "%s has a tool" % kind.title)
-	_equal(garden.wilds.standing.size(), RawMaterial.all().size() * WildNodes.OF_EACH + WildNodes.EXTRA, "there is room for all of them")
+	for kind in RawMaterial.all():
+		_check(kind.is_from_hive or (kind.tool >= 0 and kind.least <= kind.most), "%s has a tool" % kind.title)
+	_equal(garden.wilds.standing.size(), RawMaterial.found_in(Place.HOME).size() * WildNodes.OF_EACH + WildNodes.EXTRA, "there is room for all of them")
 	var other := Garden.new()
 	other.wilds.scatter(map, 4, 77)
 	_check(other.wilds.standing.values()[0]["at"] != garden.wilds.standing.values()[0]["at"], "the next day they stand elsewhere")
@@ -761,6 +763,43 @@ func _test_gathering() -> void:
 	_check(Garden.from_dictionary(raw) != null and Garden.from_dictionary(raw).wilds.day == 0, "older saves open and wait for new nodes")
 	raw["wilds"] = {"day": 1, "standing": {5: {"kind": "gold", "at": Vector2.ZERO, "left": 1}, 6: "log"}}
 	_check(Garden.from_dictionary(raw).wilds.standing.is_empty(), "nonsense nodes are left out")
+
+
+## What only one garden has, and the recipes that come with it.
+func _test_special_materials() -> void:
+	var special := RawMaterial.all().filter(func(kind: RawMaterial) -> bool: return kind.is_special())
+	_equal(special.size(), 6, "six materials are not to be had everywhere")
+	for kind: RawMaterial in special:
+		_check(kind.is_from_hive or Place.find(kind.garden) != null, "%s comes from somewhere" % kind.title)
+		var market := Market.new()
+		var hidden := PieceKind.all().filter(func(piece: PieceKind) -> bool: return piece.craft.has(kind.id))
+		_check(hidden.size() >= 2, "%s is good for a few things" % kind.title)
+		_check(not hidden.any(market.is_discovered), "nobody knows what to make of %s before finding any" % kind.title)
+		market.materials[kind.id] = 1
+		_check(hidden.all(market.is_discovered), "the first %s brings its recipes" % kind.title)
+		_equal(market.recipes_brought_by(kind.id).size(), hidden.size(), "and says which")
+		market.materials[kind.id] = 0
+		var opened := Market.from_dictionary(market.to_dictionary())
+		_check(hidden.all(opened.is_discovered), "they stay known when the %s is used up and the garden saved" % kind.title)
+	var both := Market.new()
+	both.materials = {"shells": 4, "beeswax": 1}
+	_equal(both.recipes_brought_by("beeswax").size(), 4, "a shell lamp that is known already is not new")
+	for place in Place.all():
+		var wilds := WildNodes.new()
+		wilds.scatter(place.map(), 5, 31)
+		for kind: RawMaterial in special:
+			_equal(wilds.count_of(kind.id), WildNodes.LOCAL if kind.garden == place.id else 0, "%s in %s" % [kind.title, place.title])
+	var garden := Garden.new()
+	garden.wilds.scatter(Place.find("alpine").map(), 5, 31)
+	for id in garden.wilds.standing:
+		var node := garden.wilds.standing[id]
+		if node["kind"] == "wool":
+			_check(garden.gather(id, Garden.Tool.BASKET, node["at"])["gathered"]["first"], "the first wool is news")
+			_check(not garden.gather(id, Garden.Tool.BASKET, node["at"])["gathered"]["first"], "the second is not")
+			break
+	var raw := {"day": 1, "standing": {7: {"kind": "beeswax", "at": Vector2.ZERO, "left": 1}}}
+	garden.wilds.restore(raw)
+	_check(garden.wilds.standing.is_empty(), "wax never lies around in the grass")
 
 
 func _test_crafting() -> void:
@@ -1199,6 +1238,7 @@ func _test_honey() -> void:
 	feet = MapData.area_middle(Rect2i(square, Vector2i.ONE))
 	var guest := Garden.from_dictionary(garden.to_dictionary())
 	var patch := garden.bottle_honey(id, Vector2(feet.x, feet.z))
+	_equal([garden.market.materials.get("beeswax"), patch["first_wax"]], [2, true], "a little wax comes with the honey")
 	guest.apply_patch(patch)
 	_equal(guest.market.jars, {"clover": 1}, "shared jar")
 	_check(not guest.layout.pieces[id].has("comb"), "guest sees an empty comb")

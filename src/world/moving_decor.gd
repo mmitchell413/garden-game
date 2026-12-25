@@ -8,7 +8,8 @@ extends Node3D
 
 const PART := "res://assets/models/structures/%s.glb"
 const MOVES: Array[String] = ["garden_gate", "whirligig", "sundial", "bubble_stone", "rocking_chair", "toadstool_seat",
-	"swing_seat", "hanging_basket", "wind_bells", "frog_spout", "clay_stove", "willow_tunnel", "wishing_well"]
+	"swing_seat", "hanging_basket", "wind_bells", "frog_spout", "clay_stove", "willow_tunnel", "wishing_well",
+	"shell_chime", "bamboo_tipper"]
 ## How close a gnome comes before the gate opens, and how far it swings.
 const GATE_REACH := 1.5
 const GATE_ANGLE := 1.62
@@ -49,6 +50,22 @@ const LEAVES: Dictionary[int, String] = {0: "spring", 1: "summer", 2: "autumn"}
 const DRIP_SECONDS := 11.0
 const DRIP_REACH := 3.6
 
+const CROOK := Vector3(0.275, 1.24, 0.0)
+const RATTLE_SECONDS := 7.0
+## The axle of a bamboo tipper, the spout that fills it, its pool, and how it is tilted while it
+## fills and while it pours.
+const AXLE := Vector3(-0.02, 0.4, 0.0)
+const SPOUT := Vector3(0.155, 0.735, 0.0)
+const POOL := 0.086
+const FILLING := 0.5
+const POURING := -0.62
+const TIPPER_SECONDS := 9.0
+## Shares of that time at which it tips over, is empty, and is back on its stone.
+const TIPS := 0.74
+const EMPTIES := 0.9
+const KNOCKS := 0.95
+const KNOCK_REACH := 8.0
+
 ## Piece id -> how a seat has moved from where it rests, for the gnome on it.
 static var _sways: Dictionary[int, Transform3D] = {}
 static var _leaf_paint: ShaderMaterial
@@ -62,6 +79,8 @@ var _time := 0.0
 var _ripples: Array[MeshInstance3D] = []
 var _bells: Array[MeshInstance3D] = []
 var _until_sound := 3.0
+var _pour: MeshInstance3D
+var _has_knocked := true
 var _leaves_of := -1
 var _smoke: CPUParticles3D
 var _drops: CPUParticles3D
@@ -114,6 +133,10 @@ func setup(id: int, piece: Dictionary) -> void:
 		"wind_bells":
 			for i in BELLS.size():
 				_bells.append(_add("wind_bell_%d" % i, BELLS[i]))
+		"shell_chime":
+			_part = _add("shell_chime_strings", CROOK)
+		"bamboo_tipper":
+			_make_tipper()
 		"frog_spout":
 			_make_spout()
 		"clay_stove":
@@ -154,6 +177,10 @@ func _process(delta: float) -> void:
 			_part.rotation = _swayed(_time, 0.0) if _id else Vector3.ZERO
 		"wind_bells":
 			_ring_bells(delta)
+		"shell_chime":
+			_rattle(delta)
+		"bamboo_tipper":
+			_tip(delta)
 		"frog_spout":
 			_move_spout()
 		"clay_stove":
@@ -241,6 +268,53 @@ func _ring_bells(delta: float) -> void:
 		_until_sound = CLINK_SECONDS * randf_range(0.5, 1.5)
 		if _is_heard(CLINK_REACH):
 			Sounds.play_at("clink", global_position + Vector3.UP, -9.0, "Nature")
+
+
+func _rattle(delta: float) -> void:
+	if _id == 0:
+		return
+	_part.rotation = _swayed(_time * 1.1, 0.0) * 1.6
+	_until_sound -= delta * _air()
+	if _until_sound <= 0.0:
+		_until_sound = RATTLE_SECONDS * randf_range(0.6, 1.5)
+		if _is_heard(CLINK_REACH):
+			Sounds.play_at("rattle", global_position + Vector3.UP, -8.0, "Nature")
+
+
+func _make_tipper() -> void:
+	_add("bamboo_tipper_pool", Vector3.ZERO)
+	_part = _add("bamboo_tipper_arm", AXLE)
+	for at: Vector3 in [SPOUT, AXLE]:
+		var jet := _add("bamboo_tipper_jet", at)
+		jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if _pour:
+			_ripples.append(_pour)
+		_pour = jet
+	_ripples.append(_add("bubble_ripple", Vector3(0.27, POOL, 0.0)))
+
+
+## Fills slowly, tips over, and comes back down on its stone with a knock.
+func _tip(delta: float) -> void:
+	var share := fposmod(_time / TIPPER_SECONDS, 1.0) if _id and not Settings.less_motion else 0.3
+	var over := smoothstep(TIPS, TIPS + 0.045, share) * (1.0 - smoothstep(EMPTIES, KNOCKS, share) ** 2)
+	# It sinks a little as it fills, and bounces once on the stone.
+	var bounce := 0.05 * sin(PI * clampf((share - KNOCKS) / 0.03, 0.0, 1.0))
+	_part.rotation.z = lerpf(FILLING - 0.05 * smoothstep(0.4, TIPS, share), POURING, over) - bounce
+	# The water from the spout lands in the open end while that is below it, or in the pool.
+	_ripples[0].scale.y = SPOUT.y - (0.5 if over < 0.3 else POOL)
+	var mouth := AXLE + Vector3(0.31, -0.03, 0.0).rotated(Vector3.BACK, _part.rotation.z)
+	_pour.visible = over > 0.6 and share < EMPTIES
+	_pour.position = mouth
+	_pour.scale = Vector3(1.0, maxf(mouth.y - POOL, 0.05), 1.0)
+	var spread := fposmod(_time * 1.6, 1.0)
+	_ripples[1].visible = over > 0.3
+	_ripples[1].scale = Vector3(lerpf(0.2, 0.8, spread), 0.8 * (1.0 - spread) + 0.05, lerpf(0.2, 0.8, spread))
+	if share < TIPS:
+		_has_knocked = false
+	elif share >= KNOCKS and not _has_knocked:
+		_has_knocked = true
+		if delta > 0.0 and _is_heard(KNOCK_REACH):
+			Sounds.play_at("tock", global_position + Vector3.UP * 0.2, -4.0, "Nature")
 
 
 ## Now and then a drop falls in the well, a long way down.

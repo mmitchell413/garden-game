@@ -166,11 +166,10 @@ static func _build(kind: PieceKind, top: float) -> Node3D:
 		root.add_child(view._make_spray())
 		view.free()
 	elif PieceModel.PANES.has(kind.id):
-		var pane := Paint.part(root, GardenKit.mesh(PieceModel.PANES[kind.id]), Color.WHITE)
-		pane.material_override = lamp_glass()
-		_add_light(root, BuildView.POST_LIGHT)
+		PieceModel.add_glass(root, {"kind": kind.id})
+		_add_light(root, BuildView.LIGHT_HEIGHTS.get(kind.id, BuildView.POST_LIGHT))
 	elif PieceModel.FIRES.has(kind.id):
-		PieceModel.add_flame(root, kind.id).material_override = _fire()
+		PieceModel.add_flames(root, kind.id, _fire())
 		_add_light(root, BuildView.LIGHT_HEIGHTS[kind.id])
 	elif kind.id == "beehive":
 		var hive: Node3D = preload("res://src/world/hive_view.gd").new()
@@ -192,12 +191,11 @@ static func _add_light(root: Node3D, height: float) -> void:
 static func _light(root: Node3D, is_fire: bool) -> void:
 	var night := SkyRig.darkness(Session.clock.hour)
 	lamp_glass().set_shader_parameter("glow_strength", night * 1.65)
+	PieceModel.light_glass(night)
 	_fire().set_shader_parameter("glow_strength", 0.35 + night * 0.4)
 	(root.get_child(2) as OmniLight3D).light_energy = night * 1.65
 	if is_fire:
-		var time := Time.get_ticks_msec() / 1000.0
-		root.get_child(1).scale = Vector3(1.0, 1.0 + 0.1 * sin(time * 7.0) + 0.06 * sin(time * 12.3), 1.0) * float(root.get_child(1).get_meta(&"size"))
-		root.get_child(1).rotation.y = 0.25 * sin(time * 1.7)
+		PieceModel.flicker(root.get_child(1), Time.get_ticks_msec() / 1000.0)
 
 
 static func lamp_glass() -> ShaderMaterial:

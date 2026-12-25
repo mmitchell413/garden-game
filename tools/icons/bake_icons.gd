@@ -54,6 +54,13 @@ func _bake() -> void:
 		for i in 4:
 			await process_frame
 		var image := view.get_texture().get_image()
+		# Wide, flat things can reach the edge.
+		var used := image.get_used_rect()
+		if used.position.x <= 0 or used.position.y <= 0 or used.end.x >= image.get_width() or used.end.y >= image.get_height():
+			camera.size = reach * 2.12
+			for i in 4:
+				await process_frame
+			image = view.get_texture().get_image()
 		image.fix_alpha_edges()
 		image.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
 		image.save_png(OUT + id + ".png")
@@ -87,10 +94,9 @@ func _make(id: String) -> Node3D:
 	if kind:
 		var model: Node3D = models.call("create", kind, kind.get("size"))
 		if models.PANES.has(id):
-			var pane := MeshInstance3D.new()
-			pane.mesh = load("res://src/world/garden_kit.gd").mesh(models.PANES[id])
-			pane.material_override = load("res://tools/gallery/plants_and_places.gd").lamp_glass()
-			model.add_child(pane)
+			models.call("add_glass", model, {"kind": id})
+		if id == "bamboo_torch":
+			models.call("add_flames", model, id, load("res://src/world/paint.gd").call("toon", Color("f77f2a"), Color("ff9a2e"), 0.4))
 		var moving: GDScript = load("res://src/world/moving_decor.gd")
 		if moving.moves(kind):
 			var parts: Node3D = moving.new()

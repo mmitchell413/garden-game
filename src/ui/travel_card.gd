@@ -155,6 +155,9 @@ static func make_row(place: Place, market: Market, button: Button = null) -> Con
 	var about := Label.new()
 	var find := find_text(place)
 	about.text = "%s\nGood for %s." % [find, place.suits] if find != "" else "%s Good for %s." % [place.about, place.suits]
+	for material in RawMaterial.all():
+		if material.garden == place.id:
+			about.text += " Only here: %s." % material.title
 	var grounds: String = Market.GROUNDS.summary(place, market)
 	if grounds != "" and market.gardens.has(place.id):
 		about.text += "\n" + grounds

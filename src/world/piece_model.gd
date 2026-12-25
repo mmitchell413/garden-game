@@ -24,19 +24,31 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"rocking_chair", "flower_vase", "cone_garland", "tea_table", "slab_bench", "swing_seat", "cone_torch", "clay_stove",
 	"willow_tunnel", "moon_gate", "clay_boot", "hanging_basket", "strawberry_pot", "herb_spiral", "stacked_stones",
 	"pebble_mosaic", "frog_spout", "wishing_well", "mouse_door", "clay_snail", "wind_bells", "cone_owl", "drying_rack",
-	"log_basket", "tea_dresser", "flower_screen", "cone_tree"]
-## Fences built up along their length: the two lengths that take turns, and how long each is.
-const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8}
+	"log_basket", "tea_dresser", "flower_screen", "cone_tree", "straw_bale", "moss_cushion", "candle_cluster", "carved_pumpkin",
+	"shell_lamp", "bamboo_torch", "moss_ball", "bamboo_tipper", "corn_dolly", "straw_skep", "moss_hare", "shell_chime",
+	"wool_rug", "woolly_footstool"]
+## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
+## except where one fills a whole panel.
+const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
+	"bamboo_screen": 0.8, "lantern_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL}
 const FLAME := preload("res://assets/models/structures/fire_flame.glb")
-## What burns at dusk: where the flame stands, and with W its size.
-const FIRES: Dictionary[String, Vector4] = {
-	"fire_ring": Vector4(0.0, 0.0, 0.0, 1.0), "cone_torch": Vector4(0.0, 1.12, 0.0, 1.05), "clay_stove": Vector4(0.0, 0.2, 0.1, 0.42),
+## What burns at dusk: where each flame stands, and with W its size.
+const FIRES: Dictionary[String, Array] = {
+	"fire_ring": [Vector4(0.0, 0.0, 0.0, 1.0)], "cone_torch": [Vector4(0.0, 1.12, 0.0, 1.05)], "clay_stove": [Vector4(0.0, 0.2, 0.1, 0.42)],
+	"bamboo_torch": [Vector4(0.0, 1.27, 0.0, 0.8)],
+	"candle_cluster": [Vector4(-0.049, 0.222, -0.03, 0.16), Vector4(0.076, 0.157, -0.035, 0.15), Vector4(0.011, 0.107, 0.075, 0.15)],
 }
 ## The glass of everything that glows at dusk.
+const GLASS_COLORS: Dictionary[String, Color] = {"carved_pumpkin": Color("6b3513"), "shell_lamp": Color("fbe8cb"), "lantern_line": Color("f6cf8c")}
+## Those that would burn out to white at the full strength of a lamp post.
+const GLASS_GLOW: Dictionary[String, float] = {"shell_lamp": 0.8, "lantern_line": 0.95}
 const PANES: Dictionary[String, PackedScene] = {
 	"glow_post": preload("res://assets/models/structures/glow_pane.glb"),
 	"moon_lamp": preload("res://assets/models/structures/glow_pane.glb"),
 	"stone_lantern": preload("res://assets/models/structures/stone_lantern_pane.glb"),
+	"lantern_line": preload("res://assets/models/structures/lantern_line_pane.glb"),
+	"carved_pumpkin": preload("res://assets/models/structures/carved_pumpkin_pane.glb"),
+	"shell_lamp": preload("res://assets/models/structures/shell_lamp_pane.glb"),
 }
 const POST := preload("res://assets/models/structures/picket_post.glb")
 const PICKETS := preload("res://assets/models/structures/picket_half.glb")
@@ -102,6 +114,8 @@ const CLOTH_SHADER := preload("res://shaders/cloth.gdshader")
 
 static var _cache: Dictionary[String, ArrayMesh] = {}
 
+static var _glasses: Dictionary[String, ShaderMaterial] = {}
+
 
 ## "top" is how high a cover stands above the lawn. "joins" lists the sides a hose runs on to.
 static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
@@ -158,13 +172,44 @@ static func create_free(piece: Dictionary) -> Node3D:
 	return model
 
 
-## The flame of something in FIRES. Its size stays with it, because flames flicker.
-static func add_flame(node: Node3D, kind_id: String) -> MeshInstance3D:
-	var at := FIRES[kind_id]
-	var flame := Paint.part(node, GardenKit.mesh(FLAME), Color.WHITE, Vector3(at.x, at.y, at.z))
-	flame.scale = Vector3.ONE * at.w
-	flame.set_meta(&"size", at.w)
-	return flame
+## The flames of something in FIRES. Their sizes stay with them, because flames flicker.
+static func add_flames(node: Node3D, kind_id: String, finish: Material) -> Node3D:
+	var fire := Node3D.new()
+	node.add_child(fire)
+	for at: Vector4 in FIRES[kind_id]:
+		var flame := Paint.part(fire, GardenKit.mesh(FLAME), Color.WHITE, Vector3(at.x, at.y, at.z))
+		flame.scale = Vector3.ONE * at.w
+		flame.set_meta(&"size", at.w)
+		flame.material_override = finish
+	return fire
+
+
+static func flicker(fire: Node3D, time: float) -> void:
+	for flame: Node3D in fire.get_children():
+		var beat := time + 1.3 * flame.get_index()
+		flame.scale = Vector3(1.0, 1.0 + 0.1 * sin(beat * 7.0) + 0.06 * sin(beat * 12.3), 1.0) * float(flame.get_meta(&"size"))
+		flame.rotation.y = 0.25 * sin(beat * 1.7)
+
+
+## What shines in a piece from PANES. Every kind has one finish for all of its pieces.
+static func glass_of(kind_id: String) -> ShaderMaterial:
+	if not _glasses.has(kind_id):
+		_glasses[kind_id] = Paint.toon(GLASS_COLORS.get(kind_id, Color("ffd288")), Palette.BUTTER).duplicate()
+	return _glasses[kind_id]
+
+
+## Lights all of them, from 0 by day to 1 at night.
+static func light_glass(night: float) -> void:
+	for kind_id in PANES:
+		glass_of(kind_id).set_shader_parameter("glow_strength", night * GLASS_GLOW.get(kind_id, 1.65))
+
+
+## The glowing glass or wax of something in PANES, as long as its panel.
+static func add_glass(node: Node3D, piece: Dictionary) -> MeshInstance3D:
+	var pane := Paint.part(node, GardenKit.mesh(PANES[piece["kind"]]), Color.WHITE)
+	pane.scale.x = piece.get("length", DecorSpots.PANEL) / DecorSpots.PANEL
+	pane.material_override = glass_of(piece["kind"])
+	return pane
 
 
 ## Posts at both ends and in the middle, so panels meet in a post at any angle.
