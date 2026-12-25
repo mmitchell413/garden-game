@@ -44,7 +44,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 25
+const PROTOCOL := 26
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -495,7 +495,10 @@ func _discover(id: int, action: String, day: int, feet: Vector2, shears: bool) -
 		else:
 			found = Market.LOCAL.look(action, Place.here, day, garden.market, feet)
 		if found.has("say"):
+			# Words for one player alone, sometimes with a small change for everyone.
 			_say_to(id, found["say"])
+			found.erase("say")
+			_spread_patch(found)
 		elif not found.is_empty():
 			_spread_patch(found)
 			save_garden()

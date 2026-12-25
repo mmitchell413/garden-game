@@ -49,6 +49,7 @@ void vertex() {
 	VERTEX.y -= ((1.0 - tuft) * 0.31 + lawn * (0.24 - 0.18 * tuft)) * height;
 	float buried = smoothstep(0.1, 1.0, snow_cover) * 0.6;
 	VERTEX.y -= buried * height;
+	VERTEX.y -= under_snowfield(root) * (height + 0.05);
 
 	// No grass grows under beds and paths, and it is short between stepping stones.
 	vec2 square = root / (built_half * 2.0) + 0.5;

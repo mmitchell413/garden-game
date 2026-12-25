@@ -24,6 +24,7 @@ var _grass_material := ShaderMaterial.new()
 var _flower_material := ShaderMaterial.new()
 var _ground: ShaderMaterial
 var _roots: Image
+var _has_scree := false
 var _map: MapData
 var _patches: Array[MultiMeshInstance3D] = []
 
@@ -33,6 +34,7 @@ func build(map: MapData, ground: ShaderMaterial = null) -> void:
 	if _ground:
 		_roots = Image.create_empty(map.size * ROOTS_EACH, map.size * ROOTS_EACH, false, Image.FORMAT_R8)
 	_map = map
+	_has_scree = map.land.get("grounds", {}).has("scree")
 	_grass_material.shader = GRASS_SHADER
 	if _ground:
 		_grass_material.set_shader_parameter("contacts", _ground.get_shader_parameter("contacts"))
@@ -294,7 +296,8 @@ func _is_free_ground(point: Vector2) -> bool:
 	return (_map.is_dry(point)
 		and point.distance_to(_map.tunnel) > 2.2
 		and _map.pond_distance(point) > 0.9
-		and _map.home_distance(point) > 3.0 and point.distance_to(_map.cottage) > MapData.COTTAGE_RADIUS - 0.4)
+		and _map.home_distance(point) > 3.0 and point.distance_to(_map.cottage) > MapData.COTTAGE_RADIUS - 0.4
+		and (not _has_scree or _map.stoniness(point) <= 0.0))
 
 
 func _add_patch(mesh: Mesh, transforms: Array[Transform3D], extras: Array[Color], material: Material) -> MultiMeshInstance3D:

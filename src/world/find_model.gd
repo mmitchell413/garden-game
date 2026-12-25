@@ -11,7 +11,8 @@ const LITTER := preload("res://assets/models/landscape/litter.glb")
 const CAP_STEM := preload("res://assets/models/scenery/stem.glb")
 const CAP := preload("res://assets/models/scenery/cap.glb")
 ## The models for the grounds beyond the old edge of each garden, which extend this script.
-const MORE: Array[String] = ["res://src/world/grounds/prairie_models.gd", "res://src/world/grounds/mossy_models.gd"]
+const MORE: Array[String] = ["res://src/world/grounds/prairie_models.gd", "res://src/world/grounds/mossy_models.gd",
+	"res://src/world/grounds/alpine_models.gd"]
 const LEAF := Color("6f8f4a")
 const DARK_LEAF := Color("4b7548")
 const GOLD := Color("e0ae45")
@@ -678,7 +679,7 @@ static func _hare_tracks(m: FindMesh) -> void:
 		return sunk
 	m.ground(Vector2(0.5, 1.06), func(x: float, z: float) -> float:
 		return 0.05 + 0.012 * sin(x * 7.0 + z * 4.0) - 0.034 * depth.call(x, z),
-		func(x: float, z: float) -> Color: return Color("b7c1cd").lerp(Color("6f7f9a"), 0.85 * depth.call(x, z)), 44, 88, 0.16)
+		func(x: float, z: float) -> Color: return Color("c8bfc8").lerp(Color("8a8aa8"), 0.85 * depth.call(x, z)), 44, 88, 0.16)
 
 
 static func _map_lichen(root: Node3D, m: FindMesh) -> void:

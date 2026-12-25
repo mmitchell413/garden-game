@@ -9,6 +9,9 @@ const TERRACES: Array[float] = [49.0, 56.0, 63.0]
 const TERRACE_RISE := 1.25
 ## Height of the ground around the fallen giant.
 const LOG_FLOOR := 0.6
+## How far the meadow and the scree of Alpine Ledge climb.
+const MEADOW_RISE := 7.0
+const SCREE_RISE := 8.5
 const HILL_RISE := 4.6
 const HILL_RADIUS := 13.0
 
@@ -18,6 +21,8 @@ static func grounds(map: MapData, point: Vector2, inner: float, rise: float, ope
 	match map.land["home"]:
 		"villa":
 			return _seaside(map, point, inner, rise, openness, village)
+		"chalet":
+			return _alpine(map, point, inner, rise, openness, village)
 		"farmhouse":
 			height += _hill(point, map.land["grounds"]["windmill"]["top"], 5.6, 17.0)
 		"stump":
@@ -32,6 +37,31 @@ static func grounds(map: MapData, point: Vector2, inner: float, rise: float, ope
 static func _gully(map: MapData, point: Vector2, height: float) -> float:
 	var gap := map.streams[0].distance(point)
 	return height + 1.5 * smoothstep(3.5, 8.0, gap) * (1.0 - smoothstep(9.0, 15.0, gap)) * smoothstep(MapData.EDGE_RADIUS - 2.0, 53.0, point.length())
+
+
+## The meadow and the scree climb toward the peaks, and the lake lies in a hollow between them.
+## One side is still the open ledge.
+static func _alpine(map: MapData, point: Vector2, inner: float, rise: float, openness: float, village: float) -> float:
+	var away := point.length()
+	var climb := clampf((away - MapData.EDGE_RADIUS + 3.0) / 29.0, 0.0, 1.0)
+	climb = lerpf(climb, climb * climb, 0.4)
+	var lands: Dictionary = map.land["grounds"]
+	var height := inner + rise * village * (1.0 - openness)
+	height += MEADOW_RISE * climb * _between(point, map.land["ledge"][1], lands["meadow"]["to"], 14.0) + SCREE_RISE * climb * _between(point, lands["scree"]["from"], lands["scree"]["to"], 14.0)
+	height += map.streams[0].level * smoothstep(40.0, 50.0, away) * _between(point, lands["lake"]["from"], lands["lake"]["to"], 10.0)
+	# Level shores.
+	var shore := point.distance_to(map.streams[0].line[0]) - map.streams[0].width
+	height = lerpf(map.streams[0].level + 0.45, height, smoothstep(2.5, 7.5, shore))
+	height = map.streams[0].carve(point, height)
+	var fall := village * smoothstep(map.land["open"]["start"], MapData.EDGE_RADIUS + 12.0, away) * openness
+	return height * (1.0 - fall) - map.land["open"]["drop"] * fall
+
+
+## 1 between two angles in degrees and 0 outside, half way down on the line itself.
+static func _between(point: Vector2, from: float, to: float, margin: float) -> float:
+	var middle := (from + to) / 2.0
+	var aside := absf(rad_to_deg(angle_difference(point.angle(), deg_to_rad(middle))))
+	return 1.0 - smoothstep(-margin, margin, aside - (to - from) / 2.0)
 
 
 ## Level ground under the fallen giant, so that it can be walked through.

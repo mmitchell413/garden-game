@@ -33,6 +33,7 @@ func _ready() -> void:
 	_test_grounds()
 	_test_prairie()
 	_test_mossy()
+	_test_alpine()
 	_test_records()
 	_test_away_growth()
 	_test_crowded_while_away()
@@ -363,6 +364,91 @@ func _test_prairie() -> void:
 	_check(not grounds.act("land/do/windmill", place, 40, 9.0, market, at.call("windmill"), true).is_empty(), "a sunflower in summer")
 	_equal(market.count_of("sunflower"), 1, "for the basket")
 	_check(grounds.act("land/do/windmill", place, 40, 9.0, market, at.call("windmill"), true).is_empty(), "one a day")
+
+
+func _test_alpine() -> void:
+	var grounds := Market.GROUNDS
+	var alpine: Script = grounds.WORK["alpine"]
+	var place := Place.find("alpine")
+	var market := Market.new()
+	market.nights = 3
+	market.coins = 9000
+	var at := func(what: String) -> Vector2: return alpine.SPOTS[what][1]
+	var act := func(what: String, day: int) -> Dictionary: return grounds.act("land/do/" + what, place, day, 9.0, market, at.call(what), true)
+	_check(act.call("cairn", 40).is_empty(), "no cairn before the slope is open")
+	_check(act.call("skip", 40).is_empty(), "and no lake")
+	for ground: String in ["scree", "lake"]:
+		_check(not grounds.act("land/open/" + ground, place, 40, 9.0, market, grounds.gate(place, ground), true).is_empty(), ground + " opens")
+	# The snow goes from the bottom to the top, and every place flowers in the same order.
+	for station: int in alpine.STATIONS:
+		var before: int = alpine.Melt.SNOW
+		for day in range(1, alpine.FIRST_SNOW + 1):
+			var state: int = alpine.melt_state(station, day)
+			_check(state == before or state == before + 1, "station %d goes on step by step on day %d" % [station, day])
+			before = state
+		_check(before >= alpine.Melt.BLOOM, "station %d flowers before the snow comes back" % station)
+		_equal(alpine.melt_state(station, alpine.DEEP_SNOW), alpine.Melt.SNOW, "station %d is snowed in" % station)
+	_check(alpine.melts_on(4) > alpine.melts_on(0) + 14, "the top flowers weeks after the bottom")
+	_check(alpine.snow_line(YEAR + 20) == alpine.snow_line(20), "every year is alike")
+	# Ice is for the frozen lake alone.
+	for day in range(1, YEAR + 1):
+		market.nights = day
+		for spot in 3:
+			var guest: String = alpine.visitor("lake/%d" % spot, day, market)
+			_check(guest == "" or (guest in alpine.ON_ICE) == alpine.is_frozen(day), "%s fits the water on day %d" % [guest, day])
+	# Tracks lead to whoever made them.
+	_check(alpine.is_deep(100) and not alpine.is_deep(40), "deep snow is for winter")
+	for night in 12:
+		market.nights = night
+		var walker: String = alpine.walker(market)
+		_equal(alpine.visitor("melt/4", 100, market), walker, "the walker is uphill")
+		for station in 3:
+			_equal(alpine.visitor("melt/%d" % station, 100, market), alpine.WALKERS[walker], "and the tracks fit")
+	# One stone a day, three cairns, and a thank-you for each.
+	market.nights = 20
+	var coins := market.coins
+	_check(not act.call("cairn", 40).is_empty(), "the first stone")
+	_check(act.call("cairn", 40).is_empty(), "one stone a day")
+	for stone in alpine.CAIRN * alpine.CAIRNS - 1:
+		market.nights += 1
+		_check(not act.call("cairn", 40).is_empty(), "stone %d" % (stone + 2))
+	_equal(market.coins, coins + alpine.THANKS * alpine.CAIRNS, "every cairn is thanked for once")
+	market.nights += 1
+	_check(act.call("cairn", 40).is_empty(), "three cairns are enough")
+	# The frost opens the cleft again after some nights.
+	coins = market.coins
+	_check(not act.call("cleft", 40).is_empty(), "a crystal at once")
+	_equal(market.coins, coins + alpine.QUARTZ_PRICE, "and its price")
+	market.nights += alpine.FROST - 1
+	_check(act.call("cleft", 40).is_empty(), "the frost takes its time")
+	market.nights += 1
+	_check(not act.call("cleft", 40).is_empty(), "and opens the rock again")
+	# Stones skip as often as anyone likes, and only the best is kept.
+	var best := 0
+	for throw in 20:
+		_check(not act.call("skip", 40).is_empty(), "throw %d" % (throw + 1))
+		best = maxi(best, alpine.hops_of(throw + 1))
+		_equal(market.jobs["alpine/best"], best, "the best throw is kept")
+	_check(act.call("skip", 100)["say"].contains("ice"), "in winter the ice sings")
+	_equal(market.jobs["alpine/best"], best, "which is no record")
+	var copy := Market.new()
+	copy.nights = market.nights
+	copy.jobs.assign(grounds.known_jobs(market.jobs))
+	_equal(copy.jobs, market.jobs, "a saved mountain is the same mountain")
+	# A year shows everyone, and nobody is in two places at once.
+	var seen := {}
+	for night in YEAR:
+		market.nights = night
+		for group: String in alpine.PLACES:
+			var today: Array = range(alpine.PLACES[group]).map(func(i: int) -> String: return alpine.visitor("%s/%d" % [group, i], night + 1, market)).filter(func(id: String) -> bool: return id != "")
+			_check(not today.is_empty(), "somebody is at the %s on night %d" % [group, night])
+			for id: String in today:
+				_equal(today.count(id), 1, "%s is in one place" % id)
+				seen[id] = true
+		for station: int in alpine.STATIONS:
+			seen[alpine.visitor("melt/%d" % station, night + 1, market)] = true
+	seen.erase("")
+	_equal(seen.size(), alpine.ON_SCREE.size() + alpine.AT_LAKE.size() + alpine.ON_ICE.size() + alpine.ON_LEDGE.size() + alpine.WALKERS.size() * 2 + alpine.FLOWERS.size() - 1, "a year on Alpine Ledge shows everyone")
 
 
 func _test_records() -> void:

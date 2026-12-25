@@ -14,8 +14,9 @@ const MOTE := Color("fff2b8")
 const NOTICE := 26.0
 const GAP := 1.5
 ## How long one stone of a wall or one bay of a fence is.
-const LENGTHS := {"wall": 1.1, "rail": 2.6, "hedge": 2.2}
+const LENGTHS := {"wall": 1.1, "rail": 2.6, "hedge": 2.2, "rocks": 1.5}
 const VIEWS := {
+	"alpine": "res://src/world/grounds/alpine_view.gd",
 	"mossy": "res://src/world/grounds/mossy_view.gd",
 	"prairie": "res://src/world/grounds/prairie_view.gd",
 	"seaside": "res://src/world/grounds/seaside_view.gd",
@@ -32,7 +33,10 @@ var _tints: Array[Color] = []
 var _posts: Array[Transform3D] = []
 var _rails: Array[Transform3D] = []
 var _hedge := PackedVector2Array()
+var _rocks := PackedVector2Array()
 var _walls := StaticBody3D.new()
+## The water of the streams and lakes beyond the old edge.
+var waters: Array[ShaderMaterial] = []
 ## Gate -> the grounds that must be open before it opens.
 var _gates: Dictionary[Node3D, Array] = {}
 var _marks: Dictionary[String, Node3D] = {}
@@ -60,6 +64,10 @@ func build(map: MapData, ground: ShaderMaterial, backdrop: Backdrop) -> void:
 		var hedge := Foliage.new()
 		add_child(hedge)
 		hedge.build_hedge(_map, _hedge)
+	if not _rocks.is_empty():
+		var rocks := Foliage.new()
+		add_child(rocks)
+		rocks.build_rocks(_map, _rocks)
 	for what: String in _work.SPOTS:
 		_add_mark(what, _mark_at(what), _mark_width(what))
 	Session.garden_replaced.connect(refresh)
@@ -98,6 +106,12 @@ func _welcome(home: Node3D, id: String, size: float) -> void:
 	model.scale = Vector3.ONE * size
 	home.add_child(model)
 	Paint.shelter(model)
+
+
+## Freezes the water of the grounds with 1, and thaws it with 0.
+func _set_ice(share: float) -> void:
+	for finish in waters:
+		finish.set_shader_parameter("iced", share)
 
 
 # --- What each garden adds ------------------------------------------------------------------------
@@ -163,7 +177,7 @@ func _add_old_edge() -> void:
 func _add_side(side: Array) -> void:
 	var angle := deg_to_rad(side[0])
 	var out := Vector2.from_angle(angle)
-	var reach := minf(_map.edge_at(angle - 0.02), _map.edge_at(angle + 0.02)) + 3.0
+	var reach := maxf(_map.edge_at(angle - 0.02), _map.edge_at(angle + 0.02)) + 3.0
 	var runs := [Vector2(MapData.EDGE_RADIUS, GROUNDS.SIDE_GATE - GAP - 0.1), Vector2(GROUNDS.SIDE_GATE + GAP + 0.1, reach)] if side[3] else [Vector2(MapData.EDGE_RADIUS, reach)]
 	for run: Vector2 in runs:
 		var count := roundi((run.y - run.x) / LENGTHS[_map.land["edge"]])
@@ -183,6 +197,8 @@ func _lay_edge(point: Vector2, angle: float, length: float) -> void:
 			_lay_rails(point, angle, along, length)
 		"hedge":
 			_hedge.append(point)
+		"rocks":
+			_rocks.append(point)
 	# Taller than it looks, so that nobody hops over from a slope.
 	Props.add_box(_walls, Vector3(0.5, 4.4, length * 1.08), _map.on_ground(point) + Vector3.UP * 1.2, Basis(Vector3.UP, -angle))
 

@@ -21,6 +21,14 @@ vec3 boot_shade(vec3 world) {
 	return vec3(1.0) - vec3(0.5, 0.46, 0.35) * contact;
 }
 
+// A snowfield on a slope: its direction, the cosine of half its width, and where it starts.
+global uniform vec4 snowfield;
+
+float under_snowfield(vec2 at) {
+	float away = length(at);
+	return step(snowfield.z, dot(at / max(away, 0.01), snowfield.xy)) * smoothstep(0.0, 3.0, away - snowfield.w);
+}
+
 global uniform vec3 meadow_dark;
 global uniform vec3 meadow_light;
 global uniform vec3 lawn_color;

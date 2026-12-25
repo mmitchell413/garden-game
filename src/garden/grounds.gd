@@ -9,6 +9,7 @@ const SIDE_GATE := 56.0
 const SEASIDE := preload("res://src/garden/grounds/seaside.gd")
 ## What each garden's own grounds offer. See ground_work.gd.
 const WORK := {
+	"alpine": preload("res://src/garden/grounds/alpine.gd"),
 	"mossy": preload("res://src/garden/grounds/mossy.gd"),
 	"prairie": preload("res://src/garden/grounds/prairie.gd"),
 	"seaside": SEASIDE,
