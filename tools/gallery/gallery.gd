@@ -18,6 +18,7 @@ const Places := preload("res://tools/gallery/plants_and_places.gd")
 const Effects := preload("res://tools/gallery/effects.gd")
 const ModelFiles := preload("res://tools/gallery/model_files.gd")
 const Pages := preload("res://tools/gallery/pages.gd")
+const DevNotes := preload("res://tools/devnotes/devnotes.gd")
 
 enum Kind { HALL, PAGE, PARTS, LIVE, SCREENS }
 ## Name -> what kind of section it is, where its contents come from, and what it is for.
@@ -107,6 +108,8 @@ func _ready() -> void:
 	eye.make_current()
 	Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	open(FIRST)
+	if get_parent() == get_tree().root:
+		DevNotes.attach(get_tree())
 
 
 func _exit_tree() -> void:

@@ -312,6 +312,7 @@ Add `--port=NUMBER` to both to use another port.
 | `src/world` | The map, grass, trees, sky, seasons and weather effects |
 | `src/player` | Gnome movement and model, tools, aiming and building |
 | `src/ui` | Menus and on-screen text |
+| `tools/devnotes` | Developer notes, the live log and the bridge that Claude plays through |
 | `shaders` | Cartoon lighting, grass, water, sky, plants, soil |
 
 The host owns the garden. Guests send requests, the host checks them, and everyone sees the
@@ -379,6 +380,14 @@ The button only appears when the game runs from the project. `tools/` is left ou
 games. Exhibits are built by the game's own code, listed by section in `SECTIONS` in
 `tools/gallery/gallery.gd`. Plants, pieces, finds, model files, icons and sounds appear there by
 themselves. A new effect or movement needs a line in `effects.gd` or `creatures.gd`.
+
+### Developer notes
+
+Press **F1** anywhere in the game or the gallery to note something that is wrong or should change.
+The note keeps the picture, what you draw on it, and the garden as it is at that moment. It works
+only when the game runs from the project. Notes stay in `.devnotes/` on your computer, and the
+`devnotes` skill of Claude Code works through them. [docs/DEV_NOTES.md](docs/DEV_NOTES.md) explains
+the notes and the tools that let Claude look at the running game and play a copy of its own.
 
 ## Sounds
 

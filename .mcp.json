@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "devbridge": {
+      "command": "python",
+      "args": ["tools/devmcp.py"]
+    }
+  }
+}

@@ -4,3 +4,7 @@
 
 # Builds
 /build/
+
+# Developer notes, logs and the sandbox stay on the computer they were made on
+.devnotes/
+__pycache__/

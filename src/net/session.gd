@@ -393,10 +393,15 @@ func save_garden() -> void:
 	_autosave_left = AUTOSAVE_SECONDS
 	if _save_path == "" or not is_host():
 		return
-	var error := GardenStore.save(_save_path, garden, clock, weather, Place.here, _others)
+	var error := save_copy(_save_path)
 	if error != OK:
 		push_warning("Could not save the garden: %s" % error_string(error))
 		told.emit("The garden could not be saved. Is the disk full?")
+
+
+## Writes the garden as it is now to any file. A guest's copy has only the garden they are in.
+func save_copy(path: String) -> Error:
+	return GardenStore.save(path, garden, clock, weather, Place.here, _others)
 
 
 ## "count" is how many holes to dig at once.

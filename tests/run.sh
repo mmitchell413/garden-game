@@ -48,6 +48,7 @@ launch species res://tests/species_tests.tscn
 launch weather res://tests/species_tests.tscn -- weather
 launch places res://tests/place_tests.tscn
 launch gallery res://tests/gallery_tests.tscn
+launch devnotes res://tests/devnotes_tests.tscn
 finish
 
 # Four players in real time need the processor to themselves.
