@@ -1981,6 +1981,7 @@ func _sit_down(gnome: Gnome, press: InputEventAction) -> void:
 	for i in 60:
 		gnome._physics_process(1.0 / 60)
 	_check(gnome.is_sitting and gnome.position.distance_to(MapData.ROOM + spot) < 0.75, "the gnome is on it, at %s" % (gnome.position - MapData.ROOM - spot))
+	_check((-gnome.global_basis.z).dot(Vector3.BACK) > 0.99, "with its back against the back of the bench")
 	Session.seated[99] = Vector2i(bench, 0)
 	Session.take_back(bench)
 	Session.seated.erase(99)

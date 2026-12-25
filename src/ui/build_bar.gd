@@ -125,7 +125,7 @@ func _show_shelves(chosen: PieceKind) -> void:
 			label.add_theme_font_override("font", CozyTheme.strong_font())
 		_shelves.add_child(label)
 	var next := Label.new()
-	next.text = "%s  next sort" % Controls.name_of("group_next" if Controls.is_pad else "tool_%d" % (_builder.group + 1))
+	next.text = "%s  next" % Controls.name_of("group_next" if Controls.is_pad else "tool_%d" % (_builder.group + 1))
 	next.add_theme_font_size_override("font_size", 18)
 	next.add_theme_color_override("font_color", CozyTheme.INK)
 	_shelves.add_child(next)

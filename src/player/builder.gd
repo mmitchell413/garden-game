@@ -22,6 +22,11 @@ const HOLD_SECONDS := 0.7
 const LOW_LIFT := 1.3
 const LOW_LIFT_FROM := 4.0
 const ROOM_REACH := 9.0
+## How far beside a table top the view can be and still mean the top, and how far from its edge
+## things stand. Tops less than this below the eyes are pointed at from the front.
+const EDGE_REACH := 0.16
+const EDGE_ROOM := 0.06
+const EYE_ROOM := 0.15
 ## Anything flatter than this can be stood on. Beside a wall or a trunk, a piece goes at its foot.
 const FLAT_ENOUGH := 0.6
 const FROM_WALL := 0.4
@@ -476,7 +481,9 @@ func _aim_free() -> void:
 	_square = NOWHERE
 	_onward = Vector3.ZERO
 	var held := _in_hand()
-	_stand = _wall_looked_at() if held.hangs else _ground_looked_at()
+	_stand = _wall_looked_at() if held.hangs else _top_looked_at() if held.is_small else UNSEEN
+	if _stand == UNSEEN and not held.hangs:
+		_stand = _ground_looked_at()
 	var reach := ROOM_REACH if inside else REACH
 	if _stand != UNSEEN:
 		reach = global_position.distance_to(_stand + _origin()) + 0.5
@@ -579,6 +586,38 @@ func _origin() -> Vector3:
 
 
 ## The ground, boards or floor in the middle of the view, or UNSEEN.
+## Something small goes on top of a table, also when the view only meets its edge.
+func _top_looked_at() -> Vector3:
+	var best := UNSEEN
+	var nearest := ROOM_REACH if _belt.in_own_home() else REACH
+	for id in Session.garden.layout.pieces:
+		var below := Session.garden.layout.pieces[id]
+		if id == carrying or not DecorSpots.is_free(below) or below["inside"] != _belt.in_own_home():
+			continue
+		var top := PieceKind.find(below["kind"]).top
+		if top == Vector3.ZERO:
+			continue
+		var pose := BuildView.pose_of(below)
+		var from := pose.affine_inverse() * global_position
+		var way := pose.basis.inverse() * -global_basis.z
+		var half := Vector2(below.get("length", top.x), top.z) / 2.0
+		var share := (top.y - from.y) / way.y if way.y < -0.02 else -1.0
+		var at := from + way * share
+		if from.y < top.y + EYE_ROOM:
+			# Too high up to see onto, such as a bookcase: look at its upper edge.
+			share = -from.z / way.z if absf(way.z) > 0.02 else -1.0
+			at = from + way * share
+			if at.y < top.y - 0.45 or at.y > top.y + 0.35:
+				continue
+		if share < 0.0:
+			continue
+		if share < nearest and absf(at.x) < half.x + EDGE_REACH and absf(at.z) < half.y + EDGE_REACH:
+			nearest = share
+			at = Vector3(clampf(at.x, -half.x + EDGE_ROOM, half.x - EDGE_ROOM), top.y, clampf(at.z, -half.y + EDGE_ROOM, half.y - EDGE_ROOM))
+			best = pose * at - _origin()
+	return best
+
+
 func _ground_looked_at() -> Vector3:
 	var from := global_position
 	var hit := _cast(from, from - global_basis.z * (ROOM_REACH if _belt.indoors() else REACH))

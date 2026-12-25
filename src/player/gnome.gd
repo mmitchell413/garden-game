@@ -146,6 +146,11 @@ func swing_tool() -> void:
 
 ## Goes there at once, as after a journey.
 func stand_at(at: Vector3) -> void:
+	if is_sitting:
+		# Up first, or the seat keeps hold.
+		Session.stand_up()
+		is_sitting = false
+		_model.transform = Transform3D.IDENTITY
 	position = at
 	velocity = Vector3.ZERO
 	pitch = 0.0

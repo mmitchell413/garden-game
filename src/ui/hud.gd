@@ -200,6 +200,9 @@ func _ready() -> void:
 
 	Session.roster_changed.connect(_refresh_sleepers)
 	Session.roster_changed.connect(_refresh_trip)
+	Session.seats_changed.connect(func() -> void:
+		if is_instance_valid(_belt):
+			_match_builder())
 	Session.day_started.connect(_on_day_started)
 	Session.told.connect(_on_told)
 	Session.sleepers_changed.connect(_refresh_sleepers)
@@ -535,7 +538,7 @@ func _match_builder() -> void:
 	_status.visible = not reading
 	_friends.visible = _friends.text != "" and not menu.visible
 	_dot.visible = not reading
-	_toolbar.visible = not _belt.indoors() and not _builder.is_open and not reading and not _net.visible and not _hive and _story_spot == ""
+	_toolbar.visible = not Session.seated.has(Session.own_id()) and not _belt.indoors() and not _builder.is_open and not reading and not _net.visible and not _hive and _story_spot == ""
 	_build_bar.visible = _builder.is_open and not reading
 	_hints.visible = _toolbar.visible
 	_prompt.offset_top = _prompt_top()

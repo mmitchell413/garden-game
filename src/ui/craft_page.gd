@@ -329,7 +329,7 @@ func _describe(id: String) -> void:
 	if id == "":
 		_act.text = "Go to Craft"
 		return
-	_picture.texture = ToolIcons.item(id, PICTURE)
+	_picture.texture = ToolIcons.item(_to_craft(id) if _page == CRAFT else id, PICTURE)
 	_name.text = _title_of(id)
 	var count := _count_of(id)
 	match _page:

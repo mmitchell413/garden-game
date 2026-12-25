@@ -149,10 +149,10 @@ static func hung(piece: Dictionary) -> Dictionary:
 	return piece.merged({"stand": stand, "turn": turn}, true)
 
 
-## Where a gnome sits, in the space of the piece.
+## Where a gnome sits, in the space of the piece. Pieces face +Z and gnomes -Z.
 static func seat_of(kind: PieceKind, seat: int) -> Transform3D:
 	var at := kind.seats[seat]
-	return Transform3D(Basis(Vector3.UP, at.w), Vector3(at.x, at.y, at.z))
+	return Transform3D(Basis(Vector3.UP, at.w + PI), Vector3(at.x, at.y, at.z))
 
 
 ## Whether something small stands on this piece.

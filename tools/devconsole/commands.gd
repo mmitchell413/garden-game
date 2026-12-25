@@ -154,6 +154,11 @@ static func decorations() -> Dictionary:
 	return found
 
 
+## A vase comes with flowers in it.
+static func _filled(id: String) -> String:
+	return id + "/marigold" if PieceKind.find(id).takes_flower() else id
+
+
 static func kinds_of_weather() -> Dictionary:
 	var found := {}
 	for kind in DayWeather.NAMES:
@@ -249,7 +254,7 @@ static func _give(words: PackedStringArray) -> String:
 		answer = "%s of every material." % _signed(count)
 	elif what == "decorations":
 		for id: String in decorations():
-			market.store(id, count)
+			market.store(_filled(id), count)
 		answer = "%s of every decoration that can be crafted." % _signed(count)
 	elif what == "crop" or what.begins_with("crop_"):
 		return _give_crop(what.trim_prefix("crop").trim_prefix("_"), count)
@@ -259,8 +264,8 @@ static func _give(words: PackedStringArray) -> String:
 		answer = "%s %s, so you have %d." % [_signed(count), materials()[id], market.materials[id]]
 	elif pick(decorations(), what) != "":
 		var id := pick(decorations(), what)
-		market.store(id, count)
-		answer = "%s %s, so you have %d." % [_signed(count), decorations()[id], market.crafted.get(id, 0)]
+		market.store(_filled(id), count)
+		answer = "%s %s, so you have %d." % [_signed(count), decorations()[id], market.crafted.get(_filled(id), 0)]
 	elif pick(plants(), what) != "":
 		var species := Species.find(pick(plants(), what))
 		_add(market.seeds, species.id, count)

@@ -26,6 +26,9 @@ const BED_VALUE := 9.0
 const MAX_LIGHTS := 4
 const POST_LIGHT := 1.32
 const FIRE_LIGHT := 0.62
+## Half the size of the cottage's own rug, and how thick it is. Another one lies on top.
+const ROOM_RUG := Vector2(1.87, 1.4)
+const OVER_ROOM_RUG := 0.034
 ## How high up the light of each kind shines, where it is not on a post.
 const LIGHT_HEIGHTS: Dictionary[String, float] = {"fire_ring": FIRE_LIGHT, "stone_lantern": 0.66}
 ## Fires are lit once it is this dark, from 0 to 1.
@@ -328,7 +331,10 @@ static func pose_of(piece: Dictionary) -> Transform3D:
 	var stand: Vector3 = piece["stand"]
 	var turned := Basis(Vector3.UP, piece["turn"])
 	if piece["inside"] or not (kind.leans or piece.has("length")):
-		return Transform3D(turned, DecorSpots.place_of(piece))
+		var place := DecorSpots.place_of(piece)
+		if kind.is_rug and piece["inside"] and (DecorSpots.flat(stand) / (ROOM_RUG + kind.foot / 2.0)).length() < 1.0:
+			place.y += OVER_ROOM_RUG
+		return Transform3D(turned, place)
 	var map := Place.here.map()
 	if absf(stand.y - map.height_at(stand.x, stand.z)) > DecorSpots.RAISED:
 		return Transform3D(turned, stand)
