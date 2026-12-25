@@ -1935,7 +1935,9 @@ func _test_tops_and_walls() -> void:
 	_check(garden.layout.pieces[riders[0]]["stand"].distance_to(top + Vector3(1.0, 0, 0.4)) < 0.05, "in its own place")
 	garden.take_back(riders[0])
 	_check(not garden.take_back(table).is_empty(), "an empty table can go")
+	_test_top_on_a_slope()
 	# In the cottage, things go on rugs and on the walls.
+	_check(garden.decorate("cone_hedgehog", Vector3(1.0, 0.8, 0.2), Vector3(1.0, 0.8, 0.2), 0.0, true).is_empty(), "nothing floats in the air")
 	var middle := Vector3(1.0, 0, 0.2)
 	garden.decorate("willow_mat", middle, middle, 0.0, true)
 	_check(not garden.decorate("log_stool", middle, middle, 0.0, true).is_empty(), "a stool stands on the mat")
@@ -1950,6 +1952,36 @@ func _test_tops_and_walls() -> void:
 	var below := Vector3(3.5, 0, -1.9)
 	_check(not garden.decorate("bookcase", below, below, -PI / 2, true).is_empty() or garden.why_not_decorate([DecorSpots.create(PieceKind.find("bookcase"), below, -PI / 2, true)]) == "", "with room for furniture beneath")
 	_equal(Garden.from_dictionary(garden.to_dictionary()).layout.pieces, garden.layout.pieces, "all of it survives saving")
+
+
+## A wall climbs with the ground, and so does its top.
+func _test_top_on_a_slope() -> void:
+	var garden := Garden.new()
+	garden.market.crafted = {"stone_wall": 1, "cone_hedgehog": 1}
+	var map := Place.here.map()
+	var steepest := 0.0
+	var wall := {}
+	for x in range(-21, 22):
+		for z in range(-21, 22):
+			var spot := map.on_ground(Vector2(x, z))
+			var piece := DecorSpots.create(PieceKind.find("stone_wall"), spot, 0.0, false)
+			var climb := absf(BuildView.pose_of(piece).basis.x.y)
+			if climb > steepest and garden.why_not_decorate([piece]) == "":
+				steepest = climb
+				wall = piece
+	_check(steepest > 0.08, "there is a slope to build on: %.2f" % steepest)
+	garden.decorate("stone_wall", wall["stand"], wall["stand"], 0.0, false)
+	var id := garden.layout.free_at(wall["stand"])
+	var on_top := Vector3(0.6, PieceKind.find("stone_wall").top.y, 0)
+	var stand := BuildView.pose_of(garden.layout.pieces[id]) * on_top
+	_check(not garden.decorate("cone_hedgehog", stand, stand, 0.0, false).is_empty(), "a hedgehog stands at the high end of a sloped wall")
+	var riders := DecorSpots.riders(garden.layout, id)
+	_equal(riders.size(), 1, "and the wall knows about it")
+	if riders.is_empty():
+		return
+	garden.arrange(id, wall["stand"], PI)
+	var carried: Vector3 = BuildView.pose_of(garden.layout.pieces[id]).affine_inverse() * garden.layout.pieces[riders[0]]["stand"]
+	_check(carried.distance_to(on_top) < 0.01, "turned around, it is still on its end: %s" % carried)
 
 
 func _test_gates() -> void:

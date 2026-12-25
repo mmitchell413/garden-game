@@ -46,7 +46,7 @@ const WALLS := Vector2(4.0, 3.0)
 const HANG_LOW := 0.97
 const HANG_HIGH := 2.85
 const HUNG_ALREADY: Array[Array] = [
-	[Rect2(-1.0, 0.9, 2.0, 1.9), Rect2(-3.75, 1.38, 2.05, 1.27), Rect2(1.35, 1.45, 2.4, 1.1)],
+	[Rect2(-1.0, 0.9, 2.0, 1.9), Rect2(-3.75, 1.38, 2.05, 1.27), Rect2(1.35, 1.48, 2.4, 1.07)],
 	[Rect2(-0.85, 1.05, 1.7, 1.6)],
 	[Rect2(-1.35, 0.0, 2.7, 3.0)],
 	[Rect2(-0.85, 1.05, 1.7, 1.6)],
@@ -160,9 +160,10 @@ static func is_on(piece: Dictionary, below: Dictionary) -> bool:
 	var kind := PieceKind.find(below["kind"])
 	if kind.top == Vector3.ZERO or not PieceKind.find(piece["kind"]).is_small or piece["inside"] != below["inside"]:
 		return false
-	if absf(piece["stand"].y - below["stand"].y - kind.top.y) > ON_TOP:
-		return false
-	return Foot.new(flat(below["stand"]), Vector2(below.get("length", kind.top.x), kind.top.z), below["turn"]).has_point(flat(piece["stand"]))
+	# In the space of the piece below, because a wall on a slope climbs with it.
+	var at := BuildView.pose_of(below).affine_inverse() * place_of(piece)
+	return (absf(at.y - kind.top.y) <= ON_TOP and absf(at.x) <= below.get("length", kind.top.x) / 2.0 + 0.01
+			and absf(at.z) <= kind.top.z / 2.0 + 0.01)
 
 
 ## Everything that stands on a piece, and so moves along with it.
@@ -275,7 +276,7 @@ static func gate_joined(garden: Garden, piece: Dictionary, moving := 0) -> Dicti
 static func why_not(garden: Garden, piece: Dictionary, map: MapData, market: Market, moving := 0) -> String:
 	var kind := PieceKind.find(piece["kind"])
 	var foot := foot_of(piece)
-	var reason := _why_not_in_room(kind, piece, foot) if piece["inside"] else _why_not_on_land(garden, piece, foot, map, market)
+	var reason := _why_not_in_room(garden, kind, piece, foot) if piece["inside"] else _why_not_on_land(garden, piece, foot, map, market)
 	if reason != "":
 		return reason
 	for id in garden.layout.pieces:
@@ -295,13 +296,13 @@ static func why_not(garden: Garden, piece: Dictionary, map: MapData, market: Mar
 			var are_panels := kind.placing == PieceKind.Placing.LINE and there.placing == kind.placing
 			if flat(other["stand"]).distance_to(foot.middle) > PANEL * (0.3 if are_panels else 0.6):
 				continue
-		if kind.is_small and there.top != Vector3.ZERO and absf(gap + there.top.y) < ON_TOP or (moving and is_on(other, garden.layout.pieces[moving])):
+		if is_on(piece, other) or (moving and is_on(other, garden.layout.pieces[moving])):
 			continue
 		return "There is already %s here" % there.with_article()
 	return ""
 
 
-static func _why_not_in_room(kind: PieceKind, piece: Dictionary, foot: Foot) -> String:
+static func _why_not_in_room(garden: Garden, kind: PieceKind, piece: Dictionary, foot: Foot) -> String:
 	if not kind.goes_inside:
 		return "This one belongs outdoors"
 	if kind.hangs:
@@ -311,6 +312,8 @@ static func _why_not_in_room(kind: PieceKind, piece: Dictionary, foot: Foot) -> 
 			return "Too close to the wall"
 	if piece["stand"].y < -0.1 or piece["stand"].y > ROOM_HEIGHT:
 		return "Out of reach"
+	if piece["stand"].y > RAISED and not garden.layout.pieces.values().any(func(below: Dictionary) -> bool: return is_free(below) and is_on(piece, below)):
+		return "There is nothing here to stand on"
 	for clear: Array in [[ROOM_WAY_IN, "Leave the way in free"], [ROOM_BED, "The bed is for sleeping"]]:
 		var space: Rect2 = clear[0]
 		if foot.overlaps(Foot.new(space.get_center(), space.size)):
@@ -334,7 +337,7 @@ static func _why_not_on_wall(kind: PieceKind, piece: Dictionary) -> String:
 	var space := Rect2(along - kind.foot.x / 2.0, stand.y, kind.foot.x, kind.tall)
 	for taken: Rect2 in HUNG_ALREADY[quarter]:
 		if space.intersects(taken):
-			return "Something hangs or opens here already"
+			return "There is something on this wall already"
 	return ""
 
 

@@ -1199,10 +1199,11 @@ func arrange(id: int, stand: Vector3, turn: float) -> Dictionary:
 	var old := layout.pieces[id]
 	var moved := moved_decor(id, stand, turn)
 	var patch := {"pieces": {}}
+	var shift := BuildView.pose_of(moved) * BuildView.pose_of(old).affine_inverse()
 	for rider in DecorSpots.riders(layout, id):
 		var carried := layout.pieces[rider]
-		var offset: Vector3 = (carried["stand"] - old["stand"]).rotated(Vector3.UP, moved["turn"] - old["turn"])
-		carried = carried.merged({"stand": moved["stand"] + offset, "turn": wrapf(carried["turn"] + moved["turn"] - old["turn"], -PI, PI)}, true)
+		var there: Vector3 = carried["stand"] + shift * DecorSpots.place_of(carried) - DecorSpots.place_of(carried)
+		carried = carried.merged({"stand": there, "turn": wrapf(carried["turn"] + moved["turn"] - old["turn"], -PI, PI)}, true)
 		layout.put(rider, carried)
 		patch["pieces"][rider] = carried.duplicate()
 	layout.put(id, moved)
@@ -1257,7 +1258,7 @@ func why_keep(id: int) -> String:
 	if layout.pieces[id].has("honey"):
 		return "Bottle the honey first, or move the hive instead"
 	if not DecorSpots.riders(layout, id).is_empty():
-		return "Clear what stands on it first, or move it all together"
+		return "To take it back, clear the top first"
 	if layout.kind_of(id).is_heated():
 		var bed := layout.bed_at(layout.pieces[id]["at"])
 		for plant in plants_in(bed) if bed else ([] as Array[int]):

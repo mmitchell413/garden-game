@@ -387,7 +387,7 @@ func _look() -> void:
 		else:
 			offer["text"] = offer["advice"]
 	var ahead := Vector2(-global_basis.z.x, -global_basis.z.z).normalized()
-	seat_target = _find_seat() if target.is_empty() else Session.NO_SEAT
+	seat_target = _find_seat()
 	node_target = Session.garden.wilds.looked_at(feet, ahead) if is_playing and target.is_empty() else 0
 	if node_target:
 		offer = Session.garden.offer_node(node_target, tool)

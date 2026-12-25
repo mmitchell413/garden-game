@@ -116,6 +116,7 @@ func _filled_with(species: Species) -> PieceKind:
 	variant.id = "%s/%s" % [id, species.id]
 	variant.flower = species.id
 	variant.title = "vase of %s" % species.plural
+	variant.note = "Three %s that never wilt." % species.plural
 	variant.craft[species.id] = craft[ANY_FLOWER]
 	variant.craft.erase(ANY_FLOWER)
 	return variant

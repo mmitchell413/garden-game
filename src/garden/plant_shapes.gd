@@ -446,7 +446,8 @@ func _marigold_leaf(base: Vector3, heading: float, length: float) -> void:
 
 
 func _marigold_bloom(at: Vector3, radius: float, ripe: float) -> void:
-	_mesh.crop_part(PlantMesh.BUD, at + Vector3.UP * 0.035, 0.056, MARIGOLD_LEAF.lightened(0.12),
+	var share := minf(radius / 0.34, 1.0)
+	_mesh.crop_part(PlantMesh.BUD, at + Vector3.UP * 0.035 * share, 0.056 * share, MARIGOLD_LEAF.lightened(0.12),
 		0.1, 0.25, PlantMesh.PETAL, Basis.from_scale(Vector3(1, 1.4, 1)))
 	if ripe < 0.3:
 		return
@@ -455,5 +456,5 @@ func _marigold_bloom(at: Vector3, radius: float, ripe: float) -> void:
 	var skirt := Color("f7b548") if _variety else Color("e58a22")
 	# A narrow tuft at first, spreading into a full, frilled dome.
 	var shape := Basis.from_scale(Vector3(open, lerpf(0.62, 0.9, open), open))
-	_mesh.crop_part(PlantMesh.POMPOM, at + Vector3.UP * (0.085 + radius * 0.27 * open), radius * 0.95, gold,
+	_mesh.crop_part(PlantMesh.POMPOM, at + Vector3.UP * (0.085 * share + radius * 0.27 * open), radius * 0.95, gold,
 		0.1, 0.25, PlantMesh.PETAL, shape, skirt)

@@ -138,8 +138,10 @@ def grass(m, spots, height=.2):
                   ("6f9345", "8fae50", "7da04a")[j % 3], normal=(cos(a), .2, sin(a)), distant=True)
 
 
-def pinecone(m, center, size, lean, turn, scales=34, plump=1):
-    """Scales overlap in a spiral around a tapering heart. Axis leans away from upright."""
+def pinecone(m, center, size, lean, turn, scales=34, plump=1, pointed=False):
+    """Scales overlap in a spiral around a tapering heart. Axis leans away from upright.
+
+    "pointed" closes the last scales over the tip, for cones that are seen from above."""
     axis = unit((sin(lean)*cos(turn), cos(lean), sin(lean)*sin(turn)))
     side = unit((axis[1], -axis[0], 0) if abs(axis[2]) < .9 else (0, axis[2], -axis[1]))
     over = (axis[1]*side[2]-axis[2]*side[1], axis[2]*side[0]-axis[0]*side[2], axis[0]*side[1]-axis[1]*side[0])
@@ -154,6 +156,13 @@ def pinecone(m, center, size, lean, turn, scales=34, plump=1):
         root = add(center, mul(axis, size*h), mul(out, size*.2))
         tip = add(center, mul(axis, size*(h+.2)), mul(out, size*r))
         plume(m, root, tip, size*.21*plump*(34/scales)**.5, ("9b6238", "b5774a", "86522f")[i % 3], normal=axis, thickness=.4, distant=True)
+    if pointed:
+        for i in range(8):
+            a = i*sculpted.GOLDEN+1
+            out = add(mul(side, cos(a)), mul(over, sin(a)))
+            root = add(center, mul(axis, size*.7), mul(out, size*.2))
+            tip = add(center, mul(axis, size*(.98+.03*i)), mul(out, size*(.2-.022*i)))
+            plume(m, root, tip, size*.15*plump, ("9b6238", "b5774a", "86522f")[i % 3], normal=out, thickness=.4, distant=True)
 
 
 # --- Nodes ---------------------------------------------------------------------------------

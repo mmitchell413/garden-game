@@ -30,6 +30,8 @@ var _picture := TextureRect.new()
 var _name := CozyTheme.heading("", 28)
 var _kind := CozyTheme.note()
 var _facts := Label.new()
+var _about := VBoxContainer.new()
+var _turns: Array[Button] = []
 var _needs := VBoxContainer.new()
 var _flower_row := HBoxContainer.new()
 var _flower_name := Label.new()
@@ -38,7 +40,7 @@ var _flower_picture := TextureRect.new()
 var _flower := ""
 var _act := CozyTheme.button("", _on_act)
 ## Next to Craft, for whatever is already made.
-var _place := CozyTheme.button("Place it", func() -> void: decoration_chosen.emit(_ready_one(_chosen[_page])))
+var _place := CozyTheme.button("Place it", func() -> void: decoration_chosen.emit(_to_craft(_chosen[_page])))
 ## A click only looks at an item, while Enter or a controller also goes on to its button.
 var _by_mouse := false
 ## The piece crafted last, until another is looked at.
@@ -69,23 +71,33 @@ func _ready() -> void:
 	side.add_child(_kind)
 	_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_facts.add_theme_font_size_override("font_size", 18)
-	side.add_child(_facts)
+	_facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_about.add_theme_constant_override("separation", 6)
+	_about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_about.add_child(_facts)
 	_flower_row.add_theme_constant_override("separation", 8)
 	for step: int in [-1, 1]:
 		var turn := CozyTheme.secondary(CozyTheme.button("‹" if step < 0 else "›", _step_flower.bind(step)))
 		turn.accessibility_name = "Another flower"
 		turn.custom_minimum_size.x = 44.0
 		_flower_row.add_child(turn)
+		_turns.append(turn)
 	_flower_row.add_child(_flower_picture)
 	_flower_row.move_child(_flower_picture, 1)
 	_flower_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_flower_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_flower_row.add_child(_flower_name)
 	_flower_row.move_child(_flower_name, 2)
-	side.add_child(_flower_row)
+	_about.add_child(_flower_row)
 	_needs.add_theme_constant_override("separation", 2)
-	side.add_child(_needs)
-	side.add_spacer(false)
+	_about.add_child(_needs)
+	# Long lists scroll at the largest text, and the buttons below stay in view.
+	var reading := ScrollContainer.new()
+	reading.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	reading.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	reading.follow_focus = true
+	reading.add_child(_about)
+	side.add_child(reading)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	for button: Button in [_act, _place]:
@@ -132,13 +144,20 @@ func _on_shelf(shelf: String) -> Array[String]:
 		if kind.shelf == shelf and _page == CRAFT and not kind.craft.is_empty():
 			ids.append(kind.id)
 	if _page == DECORATIONS:
-		for made: String in Session.garden.market.crafted:
-			if PieceKind.find(made).shelf == shelf:
-				ids.append(made)
+		var crafted := Session.garden.market.crafted
+		for kind in PieceKind.all():
+			if kind.shelf != shelf:
+				continue
+			if crafted.has(kind.id):
+				ids.append(kind.id)
+			var variants := crafted.keys().filter(func(made: String) -> bool: return made != kind.id and PieceKind.find(made).base == kind.id)
+			variants.sort()
+			ids.append_array(variants)
 	return ids
 
 
-## The flowers in the basket, with those that nobody has asked for first.
+## The flowers in the basket, with those that nobody has asked for first, and then those that
+## fill something already made.
 static func flowers() -> Array[String]:
 	var market := Session.garden.market
 	var found: Array[String] = []
@@ -147,6 +166,10 @@ static func flowers() -> Array[String]:
 			found.append(species_id)
 	found.sort_custom(func(a: String, b: String) -> bool:
 		return market.spare(a) > market.spare(b) if market.spare(a) != market.spare(b) else a < b)
+	for made: String in market.crafted:
+		var flower := PieceKind.find(made).flower
+		if flower != "" and not flower in found:
+			found.append(flower)
 	return found
 
 
@@ -252,6 +275,7 @@ func _make_tile(id: String) -> Button:
 		tile.add_child(corner)
 	# Arrow keys look through the items without using any.
 	tile.focus_entered.connect(_look_at.bind(id))
+	tile.focus_entered.connect(_show_heading.bind(tile))
 	return tile
 
 
@@ -281,10 +305,32 @@ func _mark_tiles() -> void:
 		var place := tile.get_index()
 		if place % COLUMNS == COLUMNS - 1 or place == tile.get_parent().get_child_count() - 1:
 			tile.focus_neighbor_right = tile.get_path_to(next if next else tile)
+	for button: Button in [_act, _place] + _turns:
+		for side: String in ["left", "right", "top", "bottom"]:
+			button.set("focus_neighbor_" + side, NodePath())
+	if chosen < 0:
+		return
+	var tile := tiles[chosen]
+	if next:
+		next.focus_neighbor_left = next.get_path_to(tile)
+	if not _flower_row.visible:
+		return
+	# The arrows that choose a flower lie between the list and the buttons.
+	tile.focus_neighbor_right = tile.get_path_to(_turns[0])
+	_turns[0].focus_neighbor_left = _turns[0].get_path_to(tile)
+	_turns[0].focus_neighbor_right = _turns[0].get_path_to(_turns[1])
+	_turns[1].focus_neighbor_left = _turns[1].get_path_to(_turns[0])
+	for turn in _turns:
+		turn.focus_neighbor_bottom = turn.get_path_to(next if next else turn)
 	for button: Button in [_act, _place]:
-		button.focus_neighbor_left = NodePath()
-	if next and chosen >= 0:
-		next.focus_neighbor_left = next.get_path_to(tiles[chosen])
+		button.focus_neighbor_top = button.get_path_to(_turns[0])
+
+
+## The name of the shelf comes into view along with its first row.
+func _show_heading(tile: Button) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(tile) and tile.has_focus() and tile.get_index() < COLUMNS and tile.get_parent().get_index() > 0:
+		_scroll.ensure_control_visible(_list.get_child(tile.get_parent().get_index() - 1))
 
 
 func _look_at(id: String) -> void:
@@ -310,6 +356,13 @@ func _count_of(id: String) -> int:
 	return count
 
 
+## How many there are of exactly what is shown, so of a vase with the chosen flower.
+func _ready_count(id: String) -> int:
+	if _page == CRAFT and _to_craft(id) != id:
+		return Session.garden.market.crafted.get(_to_craft(id), 0)
+	return _count_of(id)
+
+
 func _can_craft(id: String) -> bool:
 	return Session.garden.market.can_craft(PieceKind.find(_to_craft(id)))
 
@@ -323,15 +376,16 @@ func _describe(id: String) -> void:
 	for part: Control in [_picture, _name, _kind, _facts]:
 		part.visible = id != ""
 	_needs.visible = _page == CRAFT
-	_flower_row.visible = false
+	# Hiding it even for a moment would take the focus off its arrows.
+	_flower_row.visible = _page == CRAFT and id != "" and _to_craft(id) != id
 	_act.disabled = false
-	_place.visible = _page == CRAFT and _count_of(id) > 0 and Session.may_build(Session.own_id())
+	_place.visible = _page == CRAFT and _ready_count(id) > 0 and Session.may_build(Session.own_id())
 	if id == "":
 		_act.text = "Go to Craft"
 		return
 	_picture.texture = ToolIcons.item(_to_craft(id) if _page == CRAFT else id, PICTURE)
 	_name.text = _title_of(id)
-	var count := _count_of(id)
+	var count := _ready_count(id)
 	match _page:
 		MATERIALS:
 			_show_material(RawMaterial.find(id), count)
@@ -365,7 +419,6 @@ func _show_recipe(kind: PieceKind, count: int) -> void:
 	var asked_for := ""
 	if kind.takes_flower() and _flower != "":
 		kind = PieceKind.find(_to_craft(kind.id))
-		_flower_row.visible = true
 		_flower_name.text = Species.find(_flower).plural.capitalize()
 		_flower_picture.texture = ToolIcons.plant(Species.find(_flower), NEED_ICON)
 	for material_id in kind.craft:
@@ -382,18 +435,19 @@ func _show_recipe(kind: PieceKind, count: int) -> void:
 		else:
 			icon.texture = CozyTheme.art(CozyTheme.Art.BASKET, NEED_ICON)
 		row.add_child(icon)
-		var words := Label.new()
-		var title := "Any one flower"
+		var line := Label.new()
+		var title := "Flowers of one kind"
 		if RawMaterial.find(material_id):
 			title = RawMaterial.find(material_id).title.capitalize()
 		elif crop:
 			title = crop.plural.capitalize()
 			var wanted := market.wanted(material_id)
 			if wanted and have >= need and have - need < wanted:
-				asked_for = "%s asked for %s. You have %d in the basket." % [_who_wants(material_id), crop.count_text(wanted), have]
-		words.text = "%s   %d of %d" % [title, mini(have, need), need]
-		words.add_theme_color_override("font_color", CozyTheme.LEAF if have >= need else CozyTheme.INK)
-		row.add_child(words)
+				var words := crop.count_text(wanted)
+				asked_for = "%s asked for %s. This leaves you %d." % [_who_wants(material_id), words[0].to_lower() + words.substr(1), have - need]
+		line.text = "%s   %d of %d" % [title, mini(have, need), need]
+		line.add_theme_color_override("font_color", CozyTheme.LEAF if have >= need else CozyTheme.INK)
+		row.add_child(line)
 		_needs.add_child(row)
 	if asked_for != "":
 		_needs.add_child(CozyTheme.note(asked_for))
@@ -412,19 +466,6 @@ static func _who_wants(species_id: String) -> String:
 		if Session.garden.market.requests[neighbor]["species"] == species_id:
 			names.append(Neighbor.find(neighbor).title)
 	return " and ".join(names)
-
-
-## The piece to place for a tile. A vase stands for every flower there is one of.
-func _ready_one(id: String) -> String:
-	if not PieceKind.find(id).takes_flower():
-		return id
-	var crafted := Session.garden.market.crafted
-	if crafted.has(_to_craft(id)):
-		return _to_craft(id)
-	for made: String in crafted:
-		if PieceKind.find(made).base == id:
-			return made
-	return id
 
 
 func _ask_the_host(words: String) -> void:

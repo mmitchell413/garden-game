@@ -238,8 +238,8 @@ func _match_seat() -> void:
 	if sits == is_sitting:
 		return
 	is_sitting = sits
-	_model.rotation.y = 0.0
-	_model.position = Vector3.ZERO
+	# Upright again, after a rocking chair too.
+	_model.transform = Transform3D.IDENTITY
 	if is_sitting:
 		_stood_at = position
 		velocity = Vector3.ZERO

@@ -523,7 +523,7 @@ func _aim_free() -> void:
 	var below: Dictionary = garden.layout.pieces.get(piece, {})
 	if piece and (garden.layout.kind_of(piece).is_rug and not held.is_rug or DecorSpots.is_free(below) and DecorSpots.is_on(_planned[0], below)):
 		# Things stand on mats and tables, and those can still be moved when nothing fits here.
-		if _reason == "":
+		if _reason == "" and not DecorSpots.is_on(_planned[0], below):
 			piece = 0
 	elif piece and _onward == Vector3.ZERO:
 		_reason = "There is already %s here" % garden.layout.kind_of(piece).with_article()
@@ -755,7 +755,7 @@ func _free_prompt() -> String:
 	if _reason == "":
 		var turn := "        {right_tool}   Turn it" if _onward == Vector3.ZERO and not kind().hangs else ""
 		lines.append("%s   Place %s, %s%s" % ["{drag}" if _is_dragged_out() else "{use_tool}", kind().with_article(), _free_price(), turn])
-	elif not piece or not Session.garden.layout.kind_of(piece).is_free():
+	elif not piece or not Session.garden.layout.kind_of(piece).is_free() or (kind().is_small and Session.garden.layout.kind_of(piece).top != Vector3.ZERO):
 		lines.append(_reason)
 	if piece:
 		lines.append_array(_piece_lines())

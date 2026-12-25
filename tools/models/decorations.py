@@ -12,6 +12,7 @@ from pathlib import Path
 
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 from mathutils import noise
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from boundaries import flower, sprig  # noqa: E402
@@ -75,13 +76,50 @@ def beam(m, a, b, width, depth, color, seed, grain="upright", face=Z):
         m.mark(grain, first, seed % 1)
 
 
-def weaver(m, points, r, color, phase=0, wave=.012, n=5, way=None):
-    """One willow rod that goes over and under the ribs. "way" is where over is at each point."""
+def hoop(m, path, color, n=7):
+    """A rope or rod that closes on itself without a seam. Rows are (centre, radius, shade)."""
+    rings = []
+    for i, (p, r, shade) in enumerate(path):
+        along = unit(sub(path[(i+1) % len(path)][0], path[i-1][0]))
+        side = unit(cross(along, Y))
+        up = cross(side, along)
+        rings.append([m.point(add(p, mul(up, r*cos(k*tau/n)), mul(side, r*sin(k*tau/n))), paint(color, shade)) for k in range(n)])
+    for i in range(len(rings)):
+        m.strip(rings[i-1], rings[i])
+
+
+def weaver(m, points, r, color, phase=0, wave=.012, n=7, way=None, closed=False):
+    """One willow rod that goes over and under the ribs. "way" is where over is at each point.
+
+    A closed one goes all around, and needs an even number of points."""
     path = []
+    count = len(points)
     for i, p in enumerate(points):
         over = way(p) if way else Y
-        path.append((add(p, mul(over, wave*(-1)**(i+phase))), r, .92+.14*((i+phase) % 2)))
-    m.sweep(path, color, n, Y if not way else X, caps=False)
+        side = (-1)**(i+phase)
+        path.append((add(p, mul(over, wave*side)), r, .99+.07*side))
+        if i == count-1 and not closed:
+            break
+        # Between two ribs the rod passes the middle, on a curve through its neighbors.
+        a, b, c = (points[i-1], points[(i+1) % count], points[(i+2) % count]) if closed else (points[max(i-1, 0)], points[i+1], points[min(i+2, count-1)])
+        path.append((tuple((9*(u+v)-s-t)/16 for s, u, v, t in zip(a, p, b, c)), r, .96))
+    if closed:
+        hoop(m, path, color, n)
+    else:
+        m.sweep(path, color, n, Y if not way else X)
+
+
+def patch(m, rings, color, shades, out):
+    """A round patch from its middle outwards. "out" is roughly the way it faces."""
+    rows = [[m.point(p, paint(color, shade)) for p in ring] for ring, shade in zip(rings, shades)]
+    faces = []
+    for low, high in zip(rows, rows[1:]):
+        for i in range(len(low)):
+            faces += [(low[i-1], low[i], high[i]), (high[i], high[i-1], low[i-1])]
+    faces += [(rows[0][0], rows[0][i], rows[0][i-1]) for i in range(2, len(rows[0]))]
+    q = rings[-1][0]
+    is_out = sum(u*v for u, v in zip(cross(sub(rings[-2][0], rings[-2][-1]), sub(q, rings[-2][-1])), out)) > 0
+    m.faces.extend(faces if is_out else [face[::-1] for face in faces])
 
 
 def bloom(m, at, facing, r, color, sunflower=False):
@@ -113,6 +151,9 @@ def pot(m, at, axis, r, height, color=CLAY, trim=None, earth=True):
     m.profile(at, [(0, r*.55, .6), (.012, r*.62, .85), (height*.3, r*.75, .95), (height*.72, r*.9, 1), (height*.75, r*1.02, .84),
                    (height*.79, r*1.08, 1.05), (height*.95, r*1.1, 1.1), (height, r*1.04, 1.14), (height*.985, r*.92, .86), (height*.8, r*.86, .5)],
               color, 26, axis=axis, ref=ref, caps=False)
+    # Closed below, with a hole for the water.
+    m.profile(at, [(.0005, r*.56, .7), (.003, r*.5, .7)], color, 26, axis=axis, ref=ref)
+    m.profile(at, [(-.001, r*.13, .35), (.002, r*.13, .35)], EARTH, 12, axis=axis, ref=ref)
     m.profile(at, [(height*.8, r*.87, .8), (height*.84, r*.5, 1), (height*.85, r*.02, 1.05)] if earth else [(.02, r*.6, .5), (.022, r*.02, .5)],
               EARTH, 18, axis=axis, ref=ref)
     if trim:
@@ -129,32 +170,43 @@ def toadstool_seat():
         return (p[0]*k, p[1], p[2]*k), mul(tint, 1+.05*sin(9*a+row))
     m.profile(O, [(-.03, .2, .62), (.03, .195, .85), (.1, .15, .96), (.2, .125, 1), (.3, .13, .92), (.37, .16, .74)], "ead9b4", 28, deform=foot)
 
-    # The spots are painted into one smooth glazed cap.
-    spots = [(0, .12, .2)]+[(i*tau/6+.3, .6+.09*(-1)**i, .17+.03*sin(4*i)) for i in range(6)]+[(i*tau/9, 1.08+.04*sin(3*i), .11+.025*sin(5*i)) for i in range(9)]
-
-    def glaze(p, a, row, tint):
-        x, y, z = p
+    def wavy(p, a, row=0, tint=None):
         k = 1+.022*sin(3*a+.6)+.012*sin(7*a)
-        if row < 5:
-            return (x*k, y, z*k), mul(tint, 1+.11*sin(34*a))
-        # How far down from the top along the skin, so spots by the rim stay round.
-        t = 1.27*(1-(row-7)/36)
-        near = min((t*cos(a)-r*cos(b))**2+(t*sin(a)-r*sin(b))**2-size*size for b, r, size in spots)
-        return (x*k, y, z*k), mix(tint, mul(paint("f7ead0"), tint[0]/paint("c24a38")[0]), smooth(.006, -.006, near))
-    under = [(.335, .13, .72), (.33, .2, .84), (.318, .28, .9), (.305, .34, .95), (.298, .368, .9)]
-    m.profile(O, under, "e2cfa8", 68, deform=glaze, caps=False)
-    dome = [(.298, .368, .72), (.303, .383, .84), (.318, .392, .94)]
-    for i in range(1, 37):
-        t = i/36*pi/2
-        # Flattened where a gnome sits.
-        dome.append((.318+.202*sin(t)**.86, .392*cos(t)**.8 if i < 36 else .004, .95+.13*sin(t)))
+        return (p[0]*k, p[1], p[2]*k), tint
 
-    def painted(p, a, row, tint):
-        return glaze(p, a, row+5, tint)
-    m.profile(O, dome, "c24a38", 90, deform=painted, caps=False)
-    # A willow band holds the cap to its foot, and two small ones grow at its side.
-    for y, r in ((.255, .134), (.28, .137)):
-        weaver(m, [(r*cos(i*tau/22), y, r*sin(i*tau/22)) for i in range(23)], .014, WILLOW, wave=.006)
+    def gills(p, a, row, tint):
+        return wavy(p, a, row, mul(tint, 1+.11*sin(34*a)))
+    under = [(.335, .13, .72), (.33, .2, .84), (.318, .28, .9), (.305, .34, .95), (.298, .368, .9)]
+    m.profile(O, under, "e2cfa8", 68, deform=gills, caps=False)
+
+    def skin(t):
+        """Height and radius from the rim at 0 to the crown at 1, flattened where a gnome sits."""
+        return .318+.202*sin(t*pi/2)**.86, .392*max(0, cos(t*pi/2))**.8
+    dome = [(.298, .368, .72), (.303, .383, .84), (.318, .392, .94)]
+    dome += [(*skin(i/28), .95+.13*sin(i/28*pi/2)) for i in range(1, 28)]+[(.5201, .003, 1.08)]
+    m.profile(O, dome, "c24a38", 72, deform=wavy, caps=False)
+    # Raised spots, each a patch of its own that follows the cap.
+    spots = [(0, .0, .2)]+[(i*tau/6+.3, .6+.07*(-1)**i, .16+.03*sin(4*i)) for i in range(6)]+[(i*tau/9, 1.06+.03*sin(3*i), .1+.022*sin(5*i)) for i in range(9)]
+    for k, (b, away, size) in enumerate(spots):
+        rings = []
+        for q in (.05, .4, .75, .93, 1.02):
+            ring = []
+            for i in range(24):
+                c = i*tau/24
+                reach = q*size*(1+.07*sin(2*c+k)+.04*sin(3*c+2*k))
+                u, v = away*cos(b)+reach*cos(c), away*sin(b)+reach*sin(c)
+                h, r = skin(1-min(sqrt(u*u+v*v)/1.27, .985))
+                a = atan2(v, u)
+                lift = .0075*(1-q**5)-.0012
+                p = wavy((r*cos(a), h, -r*sin(a)), a)[0]
+                ring.append(add(p, mul(unit((p[0], .28, p[2])), lift)))
+            rings.append(ring)
+        patch(m, rings, "f7ead0", (1.06, 1.05, 1.02, .97, .86), (cos(b)*away, .4, -sin(b)*away))
+    # A soft skirt below the cap, and two small ones at its side.
+    def frill(p, a, row, tint):
+        k = 1+(.05*sin(9*a) if row in (1, 2, 3) else 0)
+        return (p[0]*k, p[1]-(.006*sin(9*a+1) if row in (1, 2, 3) else 0), p[2]*k), tint
+    m.profile(O, [(.292, .12, .9), (.268, .165, .96), (.246, .188, 1.08), (.24, .182, .8), (.262, .15, .7), (.27, .12, .6)], "f0e3c2", 54, deform=frill, caps=False)
     for x, z, h, r in ((.27, .17, .15, .08), (.33, .04, .1, .058)):
         m.sweep([((x*.96, -.02, z), r*.4, .75), ((x, h*.5, z), r*.27, .95), ((x, h*.85, z), r*.3, .9)], "ead9b4", 10, X)
         m.profile((x, h*.72, z), [(0, r*.4, .7), (.0, r*.97, .82), (.012, r, .95), (r*.45, r*.82, 1.02), (r*.72, r*.45, 1.08), (r*.8, r*.03, 1.12)],
@@ -188,14 +240,14 @@ def willow_chair():
     for row in range(9):
         y = .1+row*.037
         k = .93+.07*row/8
-        weaver(m, [(p[0]*k, y, p[2]*k) for p in (around(i*tau/30, .2) for i in range(31))], .021,
-               WILLOW_DARK if row in (0, 4) else (WILLOW if row % 2 else "c49c58"), row, .011, way=outward)
+        weaver(m, [(p[0]*k, y, p[2]*k) for p in (around(i*tau/30, .2) for i in range(30))], .021,
+               WILLOW_DARK if row in (0, 4) else (WILLOW if row % 2 else "c49c58"), row, .011, way=outward, closed=True)
     # The seat itself, woven round and round.
     m.profile(O, [(.385, .33, .5), (.39, .32, .5)], WILLOW_DARK, 24)
     for ring in range(8):
         k = 1-ring*.125
-        weaver(m, [(p[0]*k, .412-.01*(1-k), p[2]*k) for p in (around(i*tau/24, .4) for i in range(25))], .026,
-               ("c49c58", WILLOW)[ring % 2] if ring != 3 else WILLOW_DARK, ring, .007)
+        weaver(m, [(p[0]*k, .412-.01*(1-k), p[2]*k) for p in (around(i*tau/24, .4) for i in range(24))], .026,
+               ("c49c58", WILLOW)[ring % 2] if ring != 3 else WILLOW_DARK, ring, .007, closed=True)
     # The sides and back, row upon row, each as long as the rim allows.
     ribs = 26
     for i in range(1, ribs):
@@ -238,13 +290,14 @@ def picnic_table():
     for sx in (-1, 1):
         x = .56*sx
         # Crossed legs, and the bearer that carries both benches.
-        beam(m, (x-.03, -.03, .5), (x-.03, .645, -.2), .1, .06, OAK, .2+.3*sx, face=X)
-        beam(m, (x+.03, -.03, -.5), (x+.03, .645, .2), .1, .06, "a5673f", .7+.2*sx, face=X)
+        beam(m, (x-.03, -.08, .551), (x-.03, .645, -.2), .1, .06, OAK, 0, None, X)
+        beam(m, (x+.03, -.08, -.551), (x+.03, .645, .2), .1, .06, "a5673f", 0, None, X)
         beam(m, (x+.085*sx, .31, -.75), (x+.085*sx, .31, .75), .1, .055, OAK, .4, None, X)
         beam(m, (x, .625, -.29), (x, .625, .29), .06, .1, DARK, .4, None, X)
-        for z in (-.31, .31):
-            for k in range(3):
-                collar(m, (x+.02*sx, .3+.021*(k-1), z), .062, .02, ROPE, unit((0, .7, -.72 if z > 0 else .72)), 10)
+        # Pegs hold the bearer to the legs.
+        for z in (-.215, .215):
+            for u in (-.016, .016):
+                collar(m, (x+.116*sx, .31+u, z+u*(1 if z > 0 else -1)), .014, .016, HONEY, mul(X, sx), 9)
         for z in (-.62, .62):
             collar(m, (x+.118*sx, .31, z), .017, .014, BRASS, mul(X, sx), 8)
         m.plane((x+.12*sx, 0, 0), (0, 0, -sx), Y)
@@ -270,14 +323,18 @@ def stone_lantern():
         stone(m, (x, .63, z), (.062, .165, .06), 70+i, 150, moss=0, square=.6, rough=.05)
     stone(m, (0, .85, 0), (.35, .085, .34), 64, 420, moss=.75, square=.35, rough=.05)
     stone(m, (.01, .945, 0), (.21, .08, .2), 65, 300, moss=.85, square=.2, rough=.05)
-    pinecone(m, (.01, 1.085, 0), .115, .08, 1, 30, 1.25)
+    # Four thin bars in front of the light.
+    for i in range(4):
+        a = i*pi/2
+        m.cord([(.142*cos(a), .47, .142*sin(a)), (.142*cos(a), .79, .142*sin(a))], .0085, "4a3b36", 7)
+    pinecone(m, (.01, 1.085, 0), .115, .08, 1, 36, 1.25, True)
     moss(m, (-.12, .93, .13), .13, 14, .03)
     moss(m, (.22, .14, .2), .1, 12, .03)
     grass(m, ((-.3, .14), (.24, -.24), (.3, .12)), .16)
     save(m, "stone_lantern")
     # The light inside, in the glowing finish of the other lanterns.
     m = Relief()
-    m.profile(O, [(.49, .105, .8), (.51, .12, .95), (.63, .128, 1.1), (.75, .12, .95), (.775, .1, .8)], "ffd98a", 20)
+    m.profile(O, [(.49, .105, .8), (.51, .12, .95), (.63, .128, 1.1), (.75, .12, .95), (.775, .1, .8)], "fff0cf", 24)
     save(m, "stone_lantern_pane")
 
 
@@ -295,9 +352,13 @@ def cone_edging():
         for a, b in zip(rows, rows[1:]):
             for i in range(6):
                 m.faces.extend([(a[i], a[i+1], b[i+1]), (b[i+1], b[i], a[i])])
+        # Closed at both ends, for where the edging stops.
+        for row, x, is_end in ((rows[0], -.2, False), (rows[-1], .2, True)):
+            ring = row+[m.point((x, -.06, z), paint("6a4c36", .7)) for z in (.115, -.115)]
+            m.cap(ring if is_end else ring[::-1])
         for i in range(2):
             k = part*2+i
-            pinecone(m, (-.1+.2*i, .115+.008*sin(5*k), .012*(-1)**k), .118+.008*cos(3*k), .1+.05*sin(4*k), 1.3*k, 24, 1.4)
+            pinecone(m, (-.1+.2*i, .115+.008*sin(5*k), .012*(-1)**k), .118+.008*cos(3*k), .1+.05*sin(4*k), 1.3*k, 36, 1.4, True)
         for i in range(12):
             x = -.18+.033*i
             z = .085*(-1)**(i//3+part)
@@ -315,15 +376,20 @@ def stone_wall():
     for part in range(2):
         m = Relief()
         # Rubble in the heart of the wall, dark behind the joints.
-        m.block(0, .24, .78, .48, -.09, .09, "857867", .02, closed=True)
+        m.block(.0, .24, .66, .44, -.06, .06, "5f5b5a", .02, closed=True)
+        for i in range(7):
+            x, y = -.36+.12*i, (.18, .35, .19, .34, .36, .185, .35)[i]
+            stone(m, (x, y, 0), (.075, .05, .118), 200+part*10+i, 90, moss=0, square=.5, rough=.06)
+        for i in range(6):
+            # The gaps at the ends show when a wall stops there.
+            stone(m, (.345*(-1)**i, (.18, .345, .47)[i//2], 0), (.05, .06, .125), 230+part*10+i, 90, moss=0, square=.5, rough=.06)
         for level, course in enumerate(courses[part]):
             for i, (x, y, w, h) in enumerate(course):
                 seed = 80+part*20+level*4+i
+                # Every other course sits a little to the side, so that no joint runs through.
+                x += .07*(level % 2)
                 stone(m, (x, y, .012*sin(seed*2.3)), (w*1.07, h*1.16, .165-.012*level+.008*sin(seed)), seed, 150, moss=.45 if level == 3 else .06, square=.78, rough=.06)
-        for i in range(5):
-            x = -.32+.16*i
-            z = .16*(-1)**(i+part)
-            plume(m, (x, -.02, z*.9), (x+.05*sin(5*i+part), .1+.03*sin(3*i), z*1.2), .022, LEAF[(i+part) % 3], distant=True)
+        grass(m, ((-.27+.1*part, .17), (.2, -.17), (.31-.3*part, .175)), .13)
         if part:
             # A stonecrop has settled in one of the joints.
             for i in range(9):
@@ -350,8 +416,10 @@ def sundial():
     grass(m, ((-.3, .16), (.3, -.16), (-.05, -.33)), .19)
     for s, h, c in ((-1, .3, "d98d86"), (1, .24, CREAM)):
         x = -.24+.05*s
-        m.cord([(x, 0, .2), (x-.01, h*.6, .22), (x+.01, h, .23)], .008, LEAF[0], 5)
-        bloom(m, (x+.01, h, .235), (0, .8, .7), .05, c)
+        m.cord([(x, -.02, .31), (x-.01, h*.6, .335), (x+.01, h, .345)], .008, LEAF[0], 5)
+        for k in (-1, 1):
+            plume(m, (x, .02, .31), (x+.07*k, h*.5, .34), .022, LEAF[1], distant=True)
+        bloom(m, (x+.01, h, .35), (0, .8, .7), .05, c)
     save(m, "sundial")
     m = Relief()
 
@@ -367,7 +435,6 @@ def sundial():
         w = .0075 if is_main else .0045
         ring = [m.point(add(mul(way, r), mul(side, w*s), (0, .0085, 0)), paint("6a4334")) for r, s in ((start, -1), (end, -1), (end, 1), (start, 1))]
         m.cap(ring)
-        m.cap(ring[::-1])
     flat(m, .007)
     flower(m, 0, -.13, 0, .042, CREAM)
     # The pointer leans towards the north, as it should.
@@ -381,6 +448,11 @@ def sundial():
     save(m, "sundial_shadow")
 
 
+def worn(p):
+    """The top of the bubbling stone is a worn dish around the hole."""
+    return p[0], min(p[1], .632+.05*smooth(.1, .2, sqrt(p[0]**2+p[2]**2))), p[2]
+
+
 def bubble_stone():
     m = Relief()
     # A clay basin let into the ground, and pebbles all around it.
@@ -389,15 +461,14 @@ def bubble_stone():
     stone(m, (0, .33, 0), (.29, .335, .28), 121, 900, moss=.12, square=.3)
     for i in range(first, len(m.points)):
         x, y, z = m.points[i]
-        r = sqrt(x*x+z*z)
-        # A worn dish around the hole.
-        m.points[i] = (x, min(y, .632+.05*smooth(.1, .2, r)), z)
+        m.points[i] = worn((x, y, z))
         wet = smooth(.35, .65, y)*(.5+.5*noise.noise((x*7, 3, z*7)))
         m.colors[i] = mix(m.colors[i], mul(m.colors[i], .72), wet)
     for i in range(17):
         a = i*tau/17
-        s = .056+.02*sin(5*i)
-        stone(m, (.485*cos(a), .08+.012*sin(3*i), .485*sin(a)), (s*1.15, s*.8, s), 130+i, 90, moss=.12)
+        s = .058+.024*sin(5*i)
+        r = .525+.025*sin(7*i)
+        stone(m, (r*cos(a+.05*sin(4*i)), .028, r*sin(a+.05*sin(4*i))), (s*1.15, s*.85, s), 130+i, 90, moss=.12)
     for i in range(3):
         a = i*2.1+.4
         s = .06+.01*i
@@ -414,33 +485,37 @@ def bubble_stone():
 
     m = Relief()
     # Water in the dish, over the edge and in the basin.
-    m.profile(O, [(.628, .165, .9), (.655, .15, 1.02), (.665, .09, 1.1), (.682, .035, 1.22), (.686, .003, 1.26)], WATER, 26, caps=False)
+    m.profile(O, [(.625, .108, .9), (.65, .104, 1.02), (.664, .075, 1.1), (.682, .035, 1.22), (.686, .003, 1.26)], WATER, 26, caps=False)
     m.profile(O, [(.098, .455, .95), (.1, .3, 1.02), (.1, .1, 1)], WATER, 34, caps=False)
-    points = []
     source = Relief()
     stone(source, (0, .33, 0), (.29, .335, .28), 121, 900, moss=0, square=.3)
-    for i in range(5):
-        # Follow the skin of the stone down, a little outside of it.
-        a = i*tau/5+.3+.35*sin(4*i)
-        path = []
-        for step in range(9):
-            y = .635-step*.065
-            b = a+.1*sin(step*.8+2*i)
-            r = max((sqrt(p[0]**2+p[2]**2) for p in source.points
-                     if abs(p[1]-y) < .05 and cos(atan2(p[2], p[0])-b) > .96), default=.15)
-            path.append((r-.004 if step else .13, y+(.02 if step == 0 else 0), b))
+    skin = BVHTree.FromPolygons([worn(p) for p in source.points], source.faces)
+    heart = (0, .42, 0)
+    for i in range(6):
+        # A thin film from the dish over the shoulder and down, a little outside of the stone.
+        a = i*tau/6+.3+.3*sin(4*i)
         rows = []
-        for step, (r, y, b) in enumerate(path):
-            w = (.085, .06, .042, .032, .028, .03, .036, .048, .07)[step]*(1+.25*sin(3*i))
-            out, side = (cos(b), .0, sin(b)), (-sin(b), 0, cos(b))
-            rows.append([m.point(add(mul(out, r+lift), mul(side, k*w), (0, y+(lift if step == 0 else 0), 0)), mix(paint("93b5b7", shade), paint("d4eaea"), smooth(6.5, 8, step)*.7))
-                         for k, lift, shade in ((-1, -.012, .82), (-.5, .003, .95), (0, .007, 1.1), (.5, .003, .95), (1, -.012, .82))])
+        last = 17
+        for step in range(last+1):
+            t = step/last
+            rise = 1.12-2.02*t
+            b = a+.12*sin(step*.45+2*i)
+            half = (.052-.028*smooth(0, .4, t)+.024*smooth(.75, 1, t))*(1+.25*sin(3*i))
+            row = []
+            for k, lift, shade in ((-1, -.003, .86), (-.55, .004, .98), (0, .0075, 1.1), (.55, .004, .98), (1, -.003, .86)):
+                turn = b+k*half/(.12+.16*smooth(1.1, .6, rise))
+                way = (cos(rise)*cos(turn), sin(rise), cos(rise)*sin(turn))
+                at, normal, _, _ = skin.ray_cast(heart, way)
+                p = add(tuple(at), mul(way, lift))
+                tint = mix(paint("93b5b7", shade), paint("d4eaea"), smooth(.85, 1, t)*.7)
+                row.append(m.point((p[0], max(p[1], .096), p[2]), tint))
+            rows.append(row)
         for low, high in zip(rows, rows[1:]):
             for k in range(4):
                 m.faces.extend([(low[k], low[k+1], high[k+1]), (high[k+1], high[k], low[k])])
     save(m, "bubble_water")
     m = Relief()
-    m.profile(O, [(.0, .13, .98), (.008, .14, 1.14), (.009, .147, 1.2), (.0, .158, 1.02)], "c3e2e4", 28, caps=False)
+    m.profile(O, [(.0, .078, .98), (.007, .085, 1.14), (.008, .091, 1.2), (.0, .1, 1.02)], "c3e2e4", 28, caps=False)
     save(m, "bubble_ripple")
 
 
@@ -486,7 +561,7 @@ def garden_gate():
     for y in (.27, .57):
         m.slab([(-.01, y-.017), (.26, y-.01), (.3, y-.022), (.33, y), (.3, y+.022), (.26, y+.01), (-.01, y+.017)], .04, .053, "55555c", .004, closed=True)
         collar(m, (0, y, .03), .024, .07, "55555c", Y, 10)
-    m.cord([(1.15, .44, .045), (1.15, .45, .085), (1.15, .52, .09), (1.15, .53, .045)], .012, WILLOW, 7, X, True)
+    m.cord([(1.15, .44, .045), (1.15, .45, .085), (1.15, .52, .09), (1.15, .53, .045)], .017, WILLOW_DARK, 8, X, True)
     c = (wide/2, .43)
     for k in range(2):
         m.sweep([((c[0]+(.115+.008*cos(i*pi/2+k*pi))*cos(i*tau/24), c[1]+(.115+.008*cos(i*pi/2+k*pi))*sin(i*tau/24), .062+.008*sin(i*pi/2+k*pi)), .012, 1)
@@ -527,8 +602,8 @@ def tumbled_pots():
                 m.faces.extend([(a[i], a[i+1], b[i+1]), (b[i+1], b[i], a[i])])
         count = (24, 17, 12)[k]
         for i in range(count):
-            t = ((i*.618) % 1)
-            u = ((i*.381) % 1)*2-1
+            t = (i*.7549) % 1
+            u = ((i*.5698) % 1)*2-1
             p = add(mouth, mul(way, reach*(.02+.92*t)), mul(side, r*(.7+.6*t)*u))
             ground = max(0, (mouth[1]+r*.3)*(1-t)**1.6*(1-.6*u*u))
             root = (p[0], ground, p[2])
@@ -553,7 +628,7 @@ def barrow_planter():
         m.mark("log_bark", first)
         for k in range(5):
             collar(m, (s*(.35-.002*k), .418-.011*k, -.68+.024*k), .036, .022, ROPE, unit((-.1*s, -.2, 1)), 10)
-        beam(m, (s*.3, .33, -.3), (s*.33, -.03, -.36), .075, .06, DARK, .3+.2*s)
+        beam(m, (s*.3, .33, -.3), (s*.33, -.03, -.36), .075, .06, OAK, 0, None)
     # The wheel is a slice of log with a stone hub.
     wheel = (0, .195, .58)
 
@@ -580,14 +655,21 @@ def barrow_planter():
             wide = sqrt(sum(c*c for c in sub(quad[1], quad[0])))
             tall = sqrt(sum(c*c for c in sub(quad[3], quad[0])))
             first = len(m.points)
-            m.slab([(-.01, 0), (wide+.01, 0), (wide+.016, tall), (-.016, tall)], -.035, .008, (SAGE, "8aa07c", "758b6a")[(row+wall) % 3], .008, closed=True)
+            # Enough sections for the shade at the posts to stay there.
+            rows = []
+            for share in (0, .1, .22, .5, .78, .9, 1):
+                rows.append([m.point(m.pos(wide*share, v, w), paint((SAGE, "8aa07c", "758b6a")[(row+wall) % 3], s))
+                             for v, w, s in ((0, -.035, .7), (0, .001, .78), (.009, .008, .96), (tall-.009, .008, 1.05), (tall, .001, 1), (tall, -.035, .8))])
+            for p, q in zip(rows, rows[1:]):
+                m.strip(p[::-1], q[::-1])
+            # The grain only runs straight on boards that lie across.
             if wall % 2 == 0:
                 m.mark("board", first, (.2+.3*row+.1*wall) % 1)
     m.plane()
     for sx in (-1, 1):
         for sz in (-1, 1):
-            a, b = corner(sx, sz, -.05), corner(sx, sz, 1.06)
-            beam(m, add(a, (sx*.008, 0, sz*.008)), add(b, (sx*.008, 0, sz*.008)), .055, .055, OAK, .5+.2*sx+.1*sz)
+            a, b = corner(sx, sz, -.05), corner(sx, sz, 1.03)
+            beam(m, add(a, (sx*.02, 0, sz*.02)), add(b, (sx*.02, 0, sz*.02)), .07, .07, "c08a55", 0, None)
     for z in (.426, -.381):
         s = 1 if z > 0 else -1
         for x in (-.14, 0, .14):
@@ -644,22 +726,38 @@ def cone_hedgehog():
         ball(m, (x*s, y, z), (.014, .016, .014), "33262b", 14)
         ball(m, (x*s*1.12, y+.008, z+.01), (.004, .004, .004), CREAM, 14)
         x, y, z = skin_at(.115, .85, .01)
-        ball(m, (x*s, y, z), (.034, .036, .015), "c08e66", 16)
-        ball(m, (x*s, y-.002, z+.009), (.023, .025, .01), "dba98a", 16)
+        # Cupped ears that grow out of the brow.
+        ear = Relief()
+        ear.profile(O, [(-.03, .016, .82), (-.012, .027, .95), (.006, .034, 1.04), (.011, .031, 1.08), (.006, .026, .95), (-.006, .012, .78), (-.008, .001, .74)],
+                    "c9976f", 18, axis=unit((.55*s, .35, .8)), ref=Y)
+        ear.points = [add((x*s*.96, y+.004, z+.008), p) for p in ear.points]
+        shift = len(m.points)
+        for p, tint in zip(ear.points, ear.colors):
+            m.point(p, tint)
+        m.faces.extend(tuple(shift+k for k in face) for face in ear.faces)
         for z in (.09, -.1):
-            ball(m, (.075*s, .018, z+.015), (.032, .02, .044), "b98a62", 14)
+            m.sweep([((.062*s, .085, z), .03, .85), ((.063*s, .045, z), .026, .9), ((.063*s, .02, z+.004), .024, .95)], "b98a62", 12, X)
+            ball(m, (.063*s, .018, z+.018), (.027, .021, .038), "b98a62", 14)
         m.cord([(.012*s, .045, .252), (.028*s, .043, .235)], .003, "7a5240", 5)
     # Scales of a pinecone, laid like spines from the brow to the tail.
-    for ring in range(10):
-        z = .095-.032*ring
+    for ring in range(12):
+        z = .095-.032*ring if ring < 7 else -.097-.021*(ring-6)
         r = skin_at(z, 0)[0]/1.05
         count = max(7, round(17*r/.14))
-        wrap = .28+.09*max(0, ring-4)
+        wrap = .28+.09*max(0, min(ring, 9)-4)
+        long = .055+.004*max(0, ring-6)
         for i in range(count):
             a = -wrap+(pi+2*wrap)*(i+.5*(ring % 2))/(count-.5)
             out = unit((cos(a)*1.05, sin(a), -.25-.12*ring))
-            tip = add(skin_at(z, a), mul(out, .055), (0, 0, -.045))
-            plume(m, skin_at(z, a, -.03), tip, .028, ("9b6238", "b5774a", "86522f")[(i+ring) % 3], normal=unit((cos(a), sin(a), .5)), thickness=.4, distant=True)
+            tip = add(skin_at(z, a), mul(out, long), (0, 0, -.045))
+            plume(m, skin_at(z, a, -.03 if ring < 9 else -.015), tip, .028, ("9b6238", "b5774a", "86522f")[(i+ring) % 3], normal=unit((cos(a), sin(a), .5)), thickness=.4, distant=True)
+    # The last ones close over the rump.
+    for i in range(13):
+        a = i*GOLDEN
+        r = .012+.004*i
+        root = (r*cos(a), .137+r*sin(a), -.19)
+        out = (cos(a), sin(a), 0)
+        plume(m, root, add(root, mul(out, .012+.003*i), (0, .004, -.078+.0018*i)), .027, ("9b6238", "b5774a", "86522f")[i % 3], normal=out, thickness=.4, distant=True)
     # A leaf and a daisy caught in its spines.
     plume(m, (.03, .29, -.02), (.1, .315, -.07), .034, LEAF[1], distant=True)
     bloom(m, (.035, .305, .0), (.2, 1, .4), .034, CREAM)
@@ -683,7 +781,8 @@ def whirligig():
     y = 1.25
     m.sweep([((0, y+.03, -.17), .02, .85), ((0, y+.02, -.13), .046, .9), ((0, y, -.06), .072, .95), ((0, y-.005, .01), .078, 1), ((0, y+.01, .055), .06, 1.04),
              ((0, y, .085), .03, .95), ((0, y, .11), .018, .8)], body, 20, X, soften=True)
-    ball(m, (0, y+.095, .02), (.056, .054, .058), body, 20)
+    m.sweep([((0, y+.01, -.02), .06, .98), ((0, y+.05, .005), .054, 1), ((0, y+.09, .018), .052, 1.02)], body, 20, X, soften=True)
+    ball(m, (0, y+.1, .022), (.055, .053, .058), body, 20)
     m.sweep([((0, y+.09, .066), .017, .95), ((0, y+.084, .105), .003, 1.05)], GOLD, 8, X)
     for s in (-1, 1):
         ball(m, (.034*s, y+.108, .057), (.009, .01, .009), "33262b", 14)
@@ -700,7 +799,7 @@ def whirligig():
         # Turned out of the plane, so the wind has something to push.
         tilt = add(mul(side, cos(.5)), mul(Z, sin(.5)))
         m.plane(O, way, tilt)
-        m.slab([(.02, -.012), (.1, -.03), (.19, -.05), (.24, -.04), (.255, 0), (.24, .034), (.19, .04), (.1, .024), (.02, .012)],
+        m.slab([(.016, -.011), (.08, -.026), (.145, -.042), (.18, -.041), (.203, -.027), (.212, -.004), (.204, .019), (.182, .033), (.145, .036), (.08, .022), (.016, .011)],
                -.007, .007, (BRICK, "f0dfb6", GOLD)[i % 3], .006, closed=True)
     m.plane()
     m.profile(O, [(-.02, .03, .7), (.0, .034, .95), (.02, .03, 1.05), (.034, .014, 1.12), (.036, .002, 1.14)], BRASS, 18, Z)
@@ -762,27 +861,29 @@ def little_human():
     ball(m, add(head, (0, -.008, .064)), (.016, .015, .017), "dc9478", 16)
     for s in (-1, 1):
         ball(m, add(head, (.062*s, -.004, 0)), (.012, .017, .012), "d99c7c", 14)
-        ball(m, add(head, (.023*s, .014, .056)), (.0065, .008, .006), "33262b", 14)
+        ball(m, add(head, (.023*s, .004, .058)), (.0065, .008, .006), "33262b", 14)
         plume(m, add(head, (.002*s, -.022, .066)), add(head, (.043*s, -.036, .05)), .014, "8a5a38", normal=(0, .3, 1), thickness=.6)
-        plume(m, add(head, (.012*s, .03, .058)), add(head, (.036*s, .03, .05)), .006, "8a5a38", normal=(0, .3, 1), thickness=.6)
+        m.sweep([(add(head, (.013*s, .021, .0585)), .003, .95), (add(head, (.024*s, .025, .056)), .005, 1), (add(head, (.036*s, .02, .05)), .003, .95)], "8a5a38", 7, Y)
         for k in range(4):
             plume(m, add(head, (.055*s, .02, -.012*k)), add(head, (.06*s, -.03, -.008-.014*k)), .014, "8a5a38", normal=(s, 0, -.3), distant=True)
-    m.profile((0, head[1], head[2]-.004), [(.022, .066, .78), (.03, .07, .95), (.055, .067, 1), (.078, .05, 1.06), (.09, .025, 1.1), (.093, .002, 1.12)], BRICK, 24)
+    # Hair around the back, down to the nape.
+    ball(m, add(head, (0, .002, -.012)), (.0645, .062, .0585), "8a5a38", 22)
+    m.profile((0, head[1]+.012, head[2]-.004), [(.018, .06, .7), (.022, .066, .78), (.03, .07, .95), (.055, .067, 1), (.078, .05, 1.06), (.09, .025, 1.1), (.093, .002, 1.12)], BRICK, 24)
     brim = []
     for i in range(9):
         a = pi*(.14+.72*i/8)
-        brim.append((.069*cos(a), head[1]+.029, head[2]+.058*sin(a)))
+        brim.append((.069*cos(a), head[1]+.041, head[2]+.056*sin(a)))
     outer = [(p[0]*1.02, p[1]-.007-.004*sin(pi*i/8), p[2]+.05*sin(pi*i/8)) for i, p in enumerate(brim)]
-    for lift, flip, shade in ((.004, False, 1.02), (-.003, True, .7)):
-        inner_row = [m.point(add(p, (0, lift, 0)), paint(BRICK, shade)) for p in brim]
-        outer_row = [m.point(add(p, (0, lift*.4, 0)), paint(BRICK, shade*1.03)) for p in outer]
-        for i in range(8):
-            quad = [(inner_row[i], outer_row[i], outer_row[i+1]), (outer_row[i+1], inner_row[i+1], inner_row[i])]
-            m.faces.extend(f[::-1] if flip else f for f in quad)
+    rows = []
+    for near, far in zip(brim, outer):
+        rows.append([m.point(add(p, (0, lift, 0)), paint(BRICK, shade)) for p, lift, shade in
+                     ((near, .004, .95), (add(mul(near, .2), mul(far, .8)), .0045, 1.03), (far, .001, 1.08), (far, -.003, .85), (add(mul(near, .2), mul(far, .8)), -.004, .72), (near, -.004, .66))])
+    for a, b in zip(rows, rows[1:]):
+        m.strip(a, b)
     # The mower, and both hands on its bar.
     grip_y, grip_z = .33, z0+.15
     for s in (-1, 1):
-        m.sweep([((.066*s, .435, z0), .031, .95), ((.082*s, .4, z0+.03), .034, 1), ((.085*s, .375, z0+.055), .034, .9)], shirt, 14, X)
+        m.sweep([((.043*s, .438, z0), .03, .95), ((.066*s, .43, z0+.006), .033, .98), ((.082*s, .4, z0+.03), .034, 1), ((.085*s, .375, z0+.055), .034, .9)], shirt, 14, X)
         m.sweep([((.085*s, .385, z0+.045), .021, .85), ((.08*s, .345, z0+.09), .02, 1), ((.062*s, grip_y+.004, grip_z-.012), .018, 1)], skin, 12, X)
         ball(m, (.058*s, grip_y, grip_z), (.022, .021, .023), skin, 16)
         m.cord([(.04*s, .12, .13), (.058*s, .22, .06), (.06*s, grip_y, grip_z)], .0065, "6b6a6e", 7, X)
@@ -803,12 +904,13 @@ def little_human():
 
 def flat_coil(m, r, y, color, phase, width=.03, count=None):
     """One round of a flat weave, that dips under every other spoke."""
-    count = count or max(12, 2*round(r*30))
+    spokes = count or max(6, 2*round(r*30))
+    count = max(28, spokes*4)
     rings = []
     for i in range(count):
         a = i*tau/count
-        lift = .006*(-1)**(i+phase)
-        rings.append([m.point(((r+width*u)*cos(a), max(.001, y+lift+v), (r+width*u)*sin(a)), paint(color, (.72 if v < .001 else 1.02)+.09*(-1)**(i+phase)))
+        over = cos(pi*i*spokes/count+pi*phase)
+        rings.append([m.point(((r+width*u)*cos(a), max(.001, y+.006*over+v), (r+width*u)*sin(a)), paint(color, (.72 if v < .001 else 1.02)+.09*over))
                       for u, v in ((-1, 0), (-.55, .013), (.1, .017), (.65, .012), (1, 0))])
     for i in range(count):
         a, b = rings[i-1], rings[i]
@@ -825,8 +927,8 @@ def willow_mat():
         color = WILLOW_DARK if i in (4, 11) else (SAGE if i in (12, 5) else (WILLOW, "c49c58", "cda766")[i % 3])
         flat_coil(m, r, .009, color, i)
     for strand in range(2):
-        m.sweep([(((.772+.012*cos(i*pi/2+strand*pi))*cos(i*tau/96), .016+.008*sin(i*pi/2+strand*pi), (.772+.012*cos(i*pi/2+strand*pi))*sin(i*tau/96)), .016, .95+.1*(i % 2))
-                 for i in range(97)], "c49c58" if strand else WILLOW, 6, Y, caps=False)
+        hoop(m, [(((.772+.012*cos(i*pi/2+strand*pi))*cos(i*tau/96), .016+.008*sin(i*pi/2+strand*pi), (.772+.012*cos(i*pi/2+strand*pi))*sin(i*tau/96)), .016, .95+.1*(i % 2))
+                 for i in range(96)], "c49c58" if strand else WILLOW)
     save(m, "willow_mat")
 
 
@@ -841,7 +943,7 @@ def bookcase():
         m.mark("upright", first, .4+.2*s)
     m.plane()
     for i in range(6):
-        board(m, -.42+.168*i, .71, .164, 1.28, -.2, -.175, ("9a5f3a", "8f5735")[i % 2], .15*i+.05, "upright", .01)
+        board(m, -.42+.168*i, .71, .172, 1.28, -.2, -.175, ("9a5f3a", "8f5735")[i % 2], .15*i+.05, "upright", .01)
     levels = (.1, .5, .91)
     for y in levels:
         board(m, 0, y, wide-.09, .045, -.175, .185, HONEY, .3+y)
@@ -870,7 +972,10 @@ def bookcase():
         page = [m.point(m.pos(u, h-.004, z), paint("f1e3c4", .97)) for u, z in ((.004, front-.008), (w-.004, front-.008), (w-.004, front-d), (.004, front-d))]
         m.cap(page)
         for v in (.16, .84):
-            m.slab([(.001, h*v-.006), (w-.001, h*v-.006), (w-.001, h*v+.006), (.001, h*v+.006)], front-.004, front+.0085, GOLD, .002, closed=True)
+            band = [[m.point(m.pos(u, h*v+edge, z+.003), paint(GOLD, shade)) for edge, shade in ((-.007, .85), (.007, 1.05))]
+                    for u, z in ((-.001, front-.02), (-.001, front-.012), (w*.2, front), (w*.5, front+.005), (w*.8, front), (w+.001, front-.012), (w+.001, front-.02))]
+            for a, b in zip(band, band[1:]):
+                m.faces.extend([(a[0], b[0], b[1]), (b[1], a[1], a[0])])
         if k % 3 == 0:
             flower(m, w*.5, h*.6, front+.005, min(.02, w*.42), CREAM)
         m.plane()
@@ -946,8 +1051,8 @@ def rocking_chair():
         for y in (.17, .27):
             m.cord([(x, y, -.225), (x, y, .245)], .015, DARK, 8, X)
         # A broad arm with a rolled end.
-        m.sweep([((x*1.02, .63, -.27), .03, .85), ((x*1.05, .637, -.1), .035, 1), ((x*1.08, .64, .14), .042, 1.04), ((x*1.08, .635, .27), .045, 1.05), ((x*1.08, .615, .315), .034, .95)],
-                HONEY, 14, X, deform=lambda p, a, i, tint: ((p[0], .635+(p[1]-.635)*.55, p[2]), tint), soften=True)
+        m.sweep([((x*1.02, .63, -.27), .03, .85), ((x*1.05, .637, -.1), .035, 1), ((x*1.08, .64, .14), .042, 1.04), ((x*1.08, .635, .27), .045, 1.05), ((x*1.08, .622, .312), .038, 1), ((x*1.08, .614, .332), .022, .95), ((x*1.08, .61, .338), .006, .9)],
+                HONEY, 14, X, deform=lambda p, a, i, tint: ((p[0], .635+(p[1]-.635)*.75, p[2]), tint), soften=True)
     for z, y in ((.245, .17), (-.225, .17), (.24, .27)):
         m.cord([(-.27, y, z), (.27, y, z)], .016, DARK, 8, Y)
     # A seat of woven willow on a frame.
@@ -959,14 +1064,16 @@ def rocking_chair():
         m.cord([(.27*s, .4, -.24), (.27*s, .4, .25)], .027, OAK, 10, X)
     for i in range(13):
         z = -.215+.0365*i
-        points = [(-.27+.045*j, .413-.012*sin(pi*j/12), z) for j in range(13)]
+        points = [(-.27+.045*j, .436-.018*sin(pi*j/12)**.6, z) for j in range(13)]
+        # Around the rails at both ends.
+        points = [(-.292, .39, z), (-.298, .417, z)]+points+[(.298, .417, z), (.292, .39, z)]
         weaver(m, points, .021, ("c49c58", WILLOW, "cda766")[i % 3], i, .006)
     # Spindles between a low rail and a carved crest.
     m.cord([(-.27, .5, -.25), (.27, .5, -.25)], .018, DARK, 8, Y)
     for i in range(5):
         x = (i-2)*.095
         first = len(m.points)
-        m.sweep([((x, .5, -.25), .013, .85), ((x, .62, -.272), .02, 1), ((x, .72, -.294), .013, .96), ((x*1.04, .9, -.342), .014, 1)], ("d39a62", "cf8e54")[i % 2], 9, X, soften=True)
+        m.sweep([((x, .5, -.25), .013, .85), ((x, .62, -.272), .02, 1), ((x, .72, -.294), .013, .96), ((x*1.04, .91, -.357), .014, 1)], ("d39a62", "cf8e54")[i % 2], 9, X, soften=True)
     m.plane((0, .5, -.25), X, unit((0, 1, -.27)))
     first = len(m.points)
     m.slab([(-.285, .4), (-.16, .385), (0, .38), (.16, .385), (.285, .4), (.285, .5), (.17, .54), (.06, .575), (0, .582), (-.06, .575), (-.17, .54), (-.285, .5)],
@@ -1024,7 +1131,12 @@ def cone_garland():
         t = -.84+.28*i
         p = swag(t)
         size = .068+.012*(i % 2 == 0)
-        pinecone(m, add(p, (0, -.03-size*.7, .045)), size, pi-.12*sin(4*i), .4*i, 26)
+        pinecone(m, add(p, (0, -.03-size*.7, .045)), size, pi-.12*sin(4*i), .4*i, 40, 1, True)
+        # A cap of willow leaves where it hangs.
+        top = add(p, (0, -.03+size*.12, .045))
+        for k in range(5):
+            a = k*tau/5+i
+            plume(m, top, add(top, (.045*cos(a), -.022, .045*sin(a))), .018, greens[k % 3], normal=unit((cos(a), 1.2, sin(a))), distant=True)
         for k in range(3):
             a = 2.1*k+i
             ball(m, add(p, (.05+.017*cos(a), .012+.017*sin(a), .045+.004*k)), (.0125, .0125, .0125), BRICK, 0)
