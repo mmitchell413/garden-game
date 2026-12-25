@@ -153,7 +153,7 @@ func _run_player() -> void:
 func _brush_together(own: Gnome) -> void:
 	var spot := BED + Vector2(3, 1)
 	if _role == "host":
-		Session.garden._put_plant(900, {"species": "blueberry", "spot": spot, "growth": Species.find("blueberry").days * 0.9, "luck": 0.0}.merged(Garden.NEW_PLANT))
+		Session.garden._put_plant(900, {"species": "blueberry", "spot": spot, "growth": Species.find("blueberry").days - Species.find("blueberry").bloom_days() * 0.9, "luck": 0.0}.merged(Garden.NEW_PLANT))
 		Session._spread_patch({"plants": {900: Session.garden.plants[900].duplicate()}})
 	var is_flowering := await _wait_for(func() -> bool: return Session.garden.plants.has(900), 4.0)
 	_check(is_flowering, "everyone sees the flowers")
@@ -171,13 +171,13 @@ func _brush_together(own: Gnome) -> void:
 	await _seconds(0.8)
 	if _slot == 3:
 		Session.brush(900)
-	await _seconds(0.5)
-	_check(brushed.is_empty(), "nobody can brush from across the garden")
-	if _slot in [1, 2]:
+	elif _role == "guest":
+		await _seconds(0.3)
 		Session.brush(900)
 	_check(await _wait_for(func() -> bool: return Session.garden.plants[900]["pollinated"], 4.0), "everyone sees the brushed flowers")
 	await _seconds(0.5)
 	_check(brushed.size() == 1, "two brushes at once count once, saw %d" % brushed.size())
+	_check(brushed.all(func(id: int) -> bool: return Session.roster[id]["coat"] in [1, 2]), "nobody can brush from across the garden")
 	Session.garden_changed.disconnect(note)
 
 
