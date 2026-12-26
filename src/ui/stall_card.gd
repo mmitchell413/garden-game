@@ -422,7 +422,7 @@ func _list_crops(market: Market) -> void:
 			continue
 		has_honey = true
 		var honey: Dictionary = Market.HONEY[flavor]
-		var row := _add_row(ToolIcons.honey(honey.cloth), honey.name, "%d in the basket" % jars)
+		var row := _add_row(ToolIcons.honey(honey.cloth), honey.name, "%d in the basket · %d coins a jar" % [jars, honey.price])
 		_add_deal(row, "Sell one for %d" % honey.price, "honey", flavor, 1, true)
 		if jars > 1:
 			_add_deal(row, "All %d for %d" % [jars, jars * honey.price], "honey", flavor, jars, true)
@@ -439,7 +439,8 @@ func _list_crops(market: Market) -> void:
 			note += ". Plenty about, so cheaper"
 		var wanted := market.wanted(species.id)
 		if wanted:
-			note += ". Neighbors want %d" % wanted
+			note += "\n" + HarvestPage.wishes(species.id, market)
+			note += "\n" + HarvestPage.spare_text(species.id, market)
 		var row := _add_row(ToolIcons.plant(species, 34), species.count_text(count), note + ".")
 		_add_deal(row, "Sell one for %d" % market.quote(species.id, 1), "sell", species.id, 1, true)
 		var spare := market.spare(species.id)
@@ -570,9 +571,31 @@ func _add_row(icon: Texture2D, heading: String, note: String, opacity := 1.0) ->
 
 
 func _add_deal(row: HBoxContainer, text: String, deal: String, what: String, count: int, can_afford: bool) -> void:
-	var button := CozyTheme.button(text, func() -> void:
-		if deal != "upgrade" or Time.get_ticks_msec() - _upgraded_at > PAUSE_AFTER_UPGRADE_MS:
-			Session.trade(deal, what, count))
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(func() -> void:
+		if deal == "upgrade" and Time.get_ticks_msec() - _upgraded_at <= PAUSE_AFTER_UPGRADE_MS:
+			return
+		var market := Session.garden.market
+		var reserved := deal == "sell" and count > market.spare(what)
+		if reserved and not button.get_meta("confirmed", false):
+			button.set_meta("confirmed", true)
+			button.set_meta("before", _speech.text)
+			button.text = "Sell anyway"
+			button.accessibility_name = button.text
+			say("%s. Selling leaves %d. Press again to sell anyway." % [HarvestPage.wishes(what, market), market.count_of(what) - count])
+			button.set_meta("warning", _speech.text)
+			return
+		button.set_meta("confirmed", false)
+		button.text = text
+		Session.trade(deal, what, count, reserved))
+	if deal == "sell":
+		button.focus_exited.connect(func() -> void:
+			if button.get_meta("confirmed", false) and _speech.text == button.get_meta("warning", ""):
+				say(button.get_meta("before", ""))
+			button.set_meta("confirmed", false)
+			button.text = text
+			button.accessibility_name = text + " coins")
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if deal != "recipe" or can_afford:
 		CozyTheme.price(button)

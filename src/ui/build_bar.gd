@@ -97,16 +97,23 @@ func refresh() -> void:
 	if first + MOST_OPTIONS < kinds.size():
 		_options.add_child(_make_more("›"))
 	var next := Label.new()
-	next.text = "  %s  next" % Controls.name_of("next_seed")
+	next.text = "  %s  Next piece" % Controls.name_of("next_seed")
 	next.add_theme_color_override("font_color", CozyTheme.FADED_INK)
 	_options.add_child(next)
 	var ready: int = Session.garden.market.crafted.get(chosen.id, 0)
-	_cost.text = "%d in your inventory" % ready if ready else ("None left" if chosen.is_craft_only() else chosen.cost_text())
+	_cost.text = "None left" if chosen.is_craft_only() else chosen.cost_text()
+	if ready:
+		_cost.text = "Place owned · %d left" % ready
+		if not chosen.is_craft_only():
+			_cost.text += "   ·   Then %s" % chosen.cost_text()
 	_coin.visible = not ready and not chosen.is_craft_only()
+	if _builder.needs_recipe():
+		_note.text = "%s  Open recipe" % Controls.name_of("menu" if Controls.is_pad else "inventory")
+		return
 	if not _builder.is_offered(0) and chosen.group == "wildlife":
 		_note.text = "Only for show in here. Visitors come to the ones outdoors."
 		return
-	_note.text = Controls.fill("Craft more in the inventory with {inventory}.") if chosen.is_craft_only() and not ready else chosen.note
+	_note.text = chosen.note
 
 
 ## The sorts of decoration there are pieces of, with the chosen one marked.
@@ -116,7 +123,11 @@ func _show_shelves(chosen: PieceKind) -> void:
 	_shelves.visible = all.size() > 1
 	if not _shelves.visible:
 		return
-	for shelf in all:
+	# Keep long lists of shelves within the same width as the row of pieces.
+	var first := clampi(all.find(chosen.shelf) - 2, 0, maxi(0, all.size() - 5))
+	if first > 0:
+		_shelves.add_child(_make_more("‹"))
+	for shelf in all.slice(first, first + 5):
 		var label := Label.new()
 		label.text = PieceKind.SHELVES[shelf]
 		label.add_theme_font_size_override("font_size", 18)
@@ -124,11 +135,13 @@ func _show_shelves(chosen: PieceKind) -> void:
 		if shelf == chosen.shelf:
 			label.add_theme_font_override("font", CozyTheme.strong_font())
 		_shelves.add_child(label)
+	if first + 5 < all.size():
+		_shelves.add_child(_make_more("›"))
 	# Past the last shelf the controller button goes on to another group.
 	if Controls.is_pad and all.find(chosen.shelf) == all.size() - 1:
 		return
 	var next := Label.new()
-	next.text = "%s  next" % Controls.name_of("group_next" if Controls.is_pad else "tool_%d" % (_builder.group + 1))
+	next.text = "%s  Change shelf" % Controls.name_of("group_next" if Controls.is_pad else "tool_%d" % (_builder.group + 1))
 	next.add_theme_font_size_override("font_size", 18)
 	next.add_theme_color_override("font_color", CozyTheme.INK)
 	_shelves.add_child(next)

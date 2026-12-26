@@ -26,7 +26,10 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"pebble_mosaic", "frog_spout", "wishing_well", "mouse_door", "clay_snail", "wind_bells", "cone_owl", "drying_rack",
 	"log_basket", "tea_dresser", "flower_screen", "cone_tree", "straw_bale", "moss_cushion", "candle_cluster", "carved_pumpkin",
 	"shell_lamp", "bamboo_torch", "moss_ball", "bamboo_tipper", "corn_dolly", "straw_skep", "moss_hare", "shell_chime",
-	"wool_rug", "woolly_footstool"]
+	"wool_rug", "woolly_footstool", "hopping_round", "balance_branch", "photo_board", "peapod_seesaw",
+	"checked_blanket", "lidded_hamper", "mug_tray", "pinecone_skittles", "boot_bench", "hat_pegs", "footprint_mat", "pressed_bloom",
+	"bark_slide", "willow_lookout", "ring_toss", "seed_pairs", "bee_and_snail", "pie_safe", "jam_crocks", "bread_board",
+	"copper_pans", "dough_trough", "pie_stand", "umbrella_crock"]
 ## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
 ## except where one fills a whole panel.
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
@@ -146,6 +149,14 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 			bunch.rotation.y = i * 2.4
 			bunch.scale = Vector3.ONE * (1.0 if HOOKS[i].y > 0.9 else 0.88)
 			model.add_child(bunch)
+	elif kind.base == "pressed_bloom":
+		var flower := MeshInstance3D.new()
+		flower.mesh = PlantShapes.pressed(kind.filling if kind.filling != "" else "pansy")
+		var bounds := flower.mesh.get_aabb()
+		var fit := 0.38 / maxf(bounds.size.x, bounds.size.y)
+		flower.scale = Vector3(fit, fit, 0.024 / maxf(bounds.size.z, 0.01))
+		flower.position = Vector3(0, 0.486, 0.041) - bounds.get_center() * flower.scale
+		model.add_child(flower)
 	elif kind.filling != "":
 		var stems := MeshInstance3D.new()
 		stems.mesh = PlantShapes.posy(Species.find(kind.filling))

@@ -34,7 +34,7 @@ func _ready() -> void:
 	add_child(_open_button)
 	_hosting.add_theme_constant_override("separation", 10)
 	add_child(_hosting)
-	_add_switch("Friends may build with your coins", "guests_may_build", _build_switch)
+	_add_switch("Friends may craft and build", "guests_may_build", _build_switch)
 	_add_switch("Friends may buy and sell", "guests_may_trade", _trade_switch)
 	_hosting.add_child(HSeparator.new())
 	_hosting.add_child(CozyTheme.heading("Invite someone", 26))

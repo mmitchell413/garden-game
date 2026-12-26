@@ -9,7 +9,7 @@ signal card_closed
 const FADE_SHADER := preload("res://shaders/fade.gdshader")
 const HINT_SECONDS := 9.0
 const NewsCard := preload("res://src/ui/news_card.gd")
-const HINTS := "{right_tool}  right tool     {build}  build     {menu}  menu     {inventory}  inventory     {camera}  camera     {toggle_view}  view     {pause}  settings and keys"
+const HINTS := "{right_tool}  right tool     {build}  build     {menu}  menu     {inventory}  inventory     {pause}  settings"
 ## Names of buttons are longer, so fewer fit.
 const PAD_HINTS := "{walk}  walk      {use_tool}  use tool      {tools}  change tool      {right_tool}  right tool      {build}  build      {menu}  menu"
 ## How long the eyes stay closed and open again on a new day.
@@ -250,6 +250,7 @@ func begin(gnome: Gnome) -> void:
 	_net.hide()
 	_swing = 0.0
 	_builder = gnome.builder
+	menu.follow_gnome(_builder, _guide)
 	_toolbar.use_belt(_belt)
 	_build_bar.use_builder(_builder)
 	_belt.talked.connect(_open_stall)
@@ -474,14 +475,19 @@ func close_cards() -> void:
 func open_menu(section := "", page := "") -> void:
 	if is_card_open() or not is_instance_valid(_belt):
 		return
-	menu.remember(_belt.packet)
+	menu.remember_packet(_belt.packet)
+	if page == "" and _builder.needs_recipe() and (section == "inventory" or (section == "" and Controls.is_pad)):
+		menu.open_recipe(_builder.kind().id)
+		return
+	if section == "inventory" and page == "" and not _builder.is_open:
+		page = menu.inventory_for(_belt.tool, _belt.packet)
 	# Unread news is what the menu opens on.
 	if section == "" and _news.is_unread():
 		section = "today"
 		page = "overview"
 	if section == "journal" and page == "" and _medal_card.visible:
-		page = "records"
-		menu.remember(_medal_card.record.species)
+		menu.open_record(_medal_card.record.species)
+		return
 	menu.open(section, page)
 
 
@@ -923,7 +929,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("interact") and Session.seated.has(Session.own_id()):
-		# Getting up comes before anything else within reach.
+		# The tool belt handles playing at a table and getting up.
 		return
 	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var action := _first_target()
@@ -1141,6 +1147,8 @@ func _prompt_text() -> String:
 	if _builder.is_open:
 		return _builder.prompt_text()
 	if Session.seated.has(Session.own_id()):
+		if Session.aiming.x:
+			return _belt.game_prompt()
 		return "{interact}   Get up" if _rested < REST_SECONDS else ""
 	if _belt.indoors():
 		return _belt.room_prompt()
@@ -1218,6 +1226,8 @@ func _prompt_text() -> String:
 		return "{interact}   Talk to %s" % Neighbor.find(_belt.neighbor).title
 	if _belt.is_at_tunnel:
 		return "{interact}   Take the Mole Road to another garden"
+	if Session.aiming.x:
+		return _belt.game_prompt()
 	if _belt.is_brushing():
 		return ""
 	if _belt.unnamed_target:

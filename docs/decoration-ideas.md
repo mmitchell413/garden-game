@@ -1,0 +1,74 @@
+# A little room to play
+
+The [first dozen](#first-dozen-to-try) and [second dozen](#second-dozen) are in the game. See the [game guide](../README.md#play)
+for controls and crafting. The other pieces below are ideas for future sets.
+
+Imagine coming home through a willow tunnel, hopping along a trail a friend laid out, and finding them one pinecone short of clearing the skittles. Inside, four muddy pairs of boots sit under a row of pegs. A snail has taken up residence in the smallest one.
+
+**Start with places players can make.** A good set has one piece you can spot from across the garden, something you can do when you get there, and a small detail worth a closer look. A gnome is only 30 cm tall. A split branch makes a slide, a thimble makes a fine flowerpot, and a mouse has a garden of its own.
+
+## Ten decorating themes
+
+### Out in the garden
+
+| Theme | Pieces to make | What happens there |
+| --- | --- | --- |
+| **Playground** | Log hopping rounds, balance branch, peapod seesaw, curled bark slide, willow lookout | Build a route through the existing willow tunnel and past the springy toadstool. A big carved pea balances a solo rider on the seesaw. It slides to the middle when a friend sits down. |
+| **Garden games** | Pinecone skittles, willow ring toss, seed packet pairs, bee and snail tic-tac-toe | Roll a ball down a little bark lane, or put a pocket game on the picnic table. Leave a puzzle half finished for the next gardener. |
+| **Make-believe** | Snail puppet theatre, play market stall, wooden weighing scales, carrot and radish cutouts with face holes | One gnome can put on a show from behind the curtain. Friends can take a cast photo as a slightly bewildered bunch of vegetables. |
+| **Picnics and parties** | Checked picnic blanket, lidded hamper, pie stand, four mismatched mugs, flower crown pegs | Spread a blanket under the lantern line. Let a finished picnic recipe inspire a little display pie or bouquet for the table at home. |
+| **Tiny neighbors** | Thimble planter, twig washing line, matchbox cart, mouse-sized garden gate, walnut-shell porch | Make a second, much smaller garden beside the existing mouse door. After rain, little footprints lead from the washing line to the door. Nobody ever answers. |
+
+### In and around the cottage
+
+| Theme | Pieces to make | What happens there |
+| --- | --- | --- |
+| **Boots and coats** | Boot bench, crooked hat pegs, muddy footprint mat, umbrella crock, boot scraper | Sit down just inside the door. The bench has a cubby for each gardener and room for a small ornament at one end. |
+| **Kitchen and pantry** | Pie safe with pierced doors, jam crock trio, bread board, hanging copper pans, dough trough | Build a kitchen corner around the existing tea dresser and drying rack. Through the little holes in the pie safe you can just see the crust. |
+| **Bed and bath** | Patchwork wall quilt, bedside crate, jug and basin, slipper pair, folded towel stool | Give the fixed sleeping quilt a room of its own with the existing flower screen. A tiny painted moon inside the basin only shows from above. |
+| **Hobbies and handiwork** | Flower press, framed pressed bloom, seed drawers, mending basket, half-built model cottage | Frame a flower you grew. Hang a row of different blooms, or make a little study with the bookcase and rocking chair. |
+| **Pet corners** | Zen's willow basket, scratching log, dangling felt moth, sunny perch, Clover's landing rail | Give Zen a favorite place to nap when he settles nearby. Clover can perch outside the window. Both companions keep their usual routines if you never build a thing. |
+
+## First dozen to try
+
+These three sets each make a complete scene with pieces already in the garden. The carrot and radish cutouts share one harvest photo board.
+
+| Build this place | Three simple pieces | One feature to try | Pair with existing decor |
+| --- | --- | --- | --- |
+| **The long way home** | Hopping round, low balance branch, carrot and radish photo board | Peapod seesaw | Willow tunnel, toadstool seat, swing seat |
+| **Saturday on the green** | Checked blanket, lidded hamper, four mugs on a tray | Pinecone skittles | Picnic table, wool bunting, lantern line |
+| **Just inside the door** | Boot bench, crooked hat pegs, footprint mat | Framed pressed bloom | Flower vase, bookcase, rocking chair |
+
+Make the rounds cheap enough to lay a winding trail. Give the branch a broad, flat walking surface and let players walk around the whole route. Keep both openings in the photo board at gnome eye level, with the tops open for tall hats.
+
+**Try the cottage first.** The boot bench seats two and has room for a vase at the end. The footprint mat can go under it like a rug, with the pegs and pressed flower hanging above.
+
+**First playable game — pinecone skittles.** Six pinecones stand at the far end of a shallow wooden lane. Aim left or right and roll a wooden ball with one press. The ball comes back along a gutter, and fallen cones stay down. Anyone can take the next roll. When the last cone falls, a little carved hedgehog pops up to collect them. Use the reset lever to stand the cones back up whenever you like.
+
+The ball and pins stay inside the lane. Friends who arrive mid-round see the same pins. Moving or packing the lane, starting a new day or leaving the garden resets the game.
+
+## Second dozen
+
+| Place | New pieces | What to try |
+| --- | --- | --- |
+| Playground | Curled bark slide, willow lookout | Hop up the stumps to the lookout, then take the stairs at the back of the slide. Leave space to land. |
+| Games on the green | Willow ring toss, seed packet pairs, bee and snail board | Toss a ring over each peg. Set both boards on picnic tables so friends can sit down to play. |
+| Cottage kitchen | Pie safe, jam crock trio, bread board, hanging copper pans, dough trough, pie stand | Arrange jars on the safe, hang the pans above and peek through the lattice for the pies. |
+| Boots and coats | Umbrella crock | Stand a pair of furled umbrellas beside the boot bench. |
+
+Anyone can take the next turn. A visitor can finish a pair someone else started or play either side of a three-in-a-row game. Four distinct plant silhouettes help players match the tiles without relying on color. The games reset when packed, moved or left behind at the end of the day or visit.
+
+## Finding and making things
+
+- **In Cottage Hollow**, try 1 wood for a hopping round, 3 wood for a balance branch, 4 wood and 2 willow for the boot bench, and 5 wood and 6 pinecones for the skittles lane. These are starting prices for playtesting.
+- **From the garden**, use 2 wood and 1 flower for a pressed bloom. Borrow the flower choice from the vase recipe so a gardener can frame their first pansy or make a whole wall of sunflowers.
+- **From friends**, Burdock teaches the seesaw, Pip the seed game, Bramble the pie safe and Wren the umbrella crock. The basic play trail and skittles are available from the start.
+- **Along the Mole Road**, let local materials suggest variations. Try straw dolls from Prairie Rise, a moss-lined basket from Mossy Wood, a chipped-shell mosaic tray from Seaside Terrace, a wool quilt from Alpine Ledge and a bamboo puppet theatre from Lagoon Isle.
+
+## Where things go in the menu
+
+The [catalog](../data/pieces.json) now has 102 decorations on ten [Decor shelves](../src/garden/piece_kind.gd). The build bar shows up to five shelf names at a time, following the current choice.
+
+**Play and games** holds the trail, playground and four games. **Kitchen and pantry** holds the six cooking and serving pieces. The boot bench is under **Seats and tables**. Look under **Home comforts** for the blanket, mugs, hamper, pegs, mat, umbrella crock and picture frame.
+
+Before widening the catalog, check that a controller player can find the new shelf at large text size, a solo gnome can use every play piece, and four friends can finish a round without waiting for a particular player. In the cottage, try the whole entry set with the door, bed and ribbon board still easy to reach.

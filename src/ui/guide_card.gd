@@ -56,6 +56,10 @@ func follow(garden: Garden, day: int, at: Vector3) -> void:
 	_hint.text = Controls.fill(STEPS[step][1])
 
 
+func active_step() -> int:
+	return _shown if Settings.show_guide and not is_done else -1
+
+
 ## The number of steps behind the player. All of them, once this is no new garden.
 static func step_of(garden: Garden, day: int, at: Vector3) -> int:
 	if day > LAST_DAY or not garden.market.harvested.is_empty() or Place.here.id != Place.HOME:

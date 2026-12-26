@@ -45,6 +45,7 @@ func _ready() -> void:
 	_test_journal_ui()
 	_test_wardrobe()
 	await _test_inventory()
+	await _test_shared_stock()
 	_test_nodes_view()
 	await _test_garden_menu()
 	_test_older_keys()
@@ -292,7 +293,7 @@ func _test_wardrobe() -> void:
 	Session.roster[77] = GnomeProfile.create("Bram", 1)
 	var menu := GardenMenu.new()
 	add_child(menu)
-	menu.open("inventory", "wardrobe")
+	menu.open("game", "wardrobe")
 	var wardrobe := menu._wardrobe
 	_check(wardrobe._choices["hat"][1].disabled, "a friend's hat cannot be taken")
 	wardrobe._choices["gender"]["woman"].pressed.emit()
@@ -1087,7 +1088,7 @@ func _test_inventory() -> void:
 	menu.open("inventory", "craft")
 	var recipes := PieceKind.all().filter(func(kind: PieceKind) -> bool: return not kind.craft.is_empty())
 	_equal(craft._tiles.size(), recipes.filter(market.is_discovered).size(), "recipes are listed")
-	_check(not "wool_rug" in craft._items(), "but not those with something nobody has found yet")
+	_check(not "wool_rug" in craft._ids, "but not those with something nobody has found yet")
 	for kind in RawMaterial.all():
 		market.materials[kind.id] = market.materials.get(kind.id, 0)
 	menu.open("inventory", "craft")
@@ -1106,11 +1107,127 @@ func _test_inventory() -> void:
 	_equal([craft._flower_name.text, craft._act.disabled], ["Marigolds", false], "it takes the flowers nobody asked for first")
 	craft._step_filling(1)
 	_equal(craft._flower_name.text, "Tulips", "but offers all of them")
-	_check(craft._needs.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text.contains("asked for")), "and says who hopes for them")
+	_check(craft._facts.text.contains("wants"), "and says who hopes for them")
 	craft._step_filling(1)
 	craft._on_act()
 	_equal([market.crafted.get("flower_vase/marigold"), market.count_of("marigold")], [1, 1], "the flowers go into the vase")
 	menu.free()
+	Session.leave()
+
+
+## A visit across the stores with a request, a special packet and a second player using stock.
+func _test_shared_stock() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var market := Session.garden.market
+	var menu := GardenMenu.new()
+	add_child(menu)
+	var stock := menu._craft
+	var red := "saved:red_velvet"
+	var mystery := Cross.all()[0].packet
+	market.seeds.clear()
+	market.seeds[red] = 4
+	market.seeds["lettuce"] = 0
+	market.seeds[mystery] = 2
+	menu.open("game", "wardrobe")
+	menu.close()
+	menu.remember_packet(red)
+	menu.open("inventory", menu.inventory_for(Garden.Tool.TROWEL, red))
+	_equal([menu.page, stock._chosen.seeds, menu._count_text("seeds", market)], ["seeds", red, "6"], "the trowel opens its saved packet and counts each seed")
+	_equal(stock._ids, [red, mystery], "All includes both varieties and mysteries, without empty packets")
+	var homebred := "own.dahlia.c8385a.f4e0a0.cactus"
+	market.names[homebred] = "Birthday cake"
+	market.seeds[Species.SAVED + homebred] = 2
+	stock.refresh()
+	stock.catalog._choose("Varieties")
+	_check(Species.SAVED + homebred in stock._ids and stock.catalog.title(Species.SAVED + homebred) == "Birthday cake", "homebred packets are included under their own names")
+	stock._by_mouse = false
+	stock._pick(red)
+	_check(stock._act.has_focus(), "accepting a packet leads to Equip")
+	stock._more.pressed.emit()
+	for i in 3:
+		await get_tree().process_frame
+	_equal([menu.section, menu.page, menu._journal._variety.packet], ["journal", "plants", red], "the growing guide really opens the matching journal entry")
+	market.stores.clear()
+	market.jars["clover"] = 2
+	menu.open("inventory", menu.inventory_for(Garden.Tool.BASKET, red))
+	_equal([menu.page, menu._count_text("harvest", market)], ["harvest", "2"], "a basket with just honey is not empty")
+	_check(GardenWords.stores_text(Session.garden).contains("2 jars") and stock._kind.text.contains("a jar"), "basket and Harvest both include honey")
+	market.stores["radish"] = [6, 5.1]
+	market.requests = {"pip": {"species": "radish", "count": 2, "coins": 21, "gift": ""}}
+	menu._find_crop("radish")
+	_check(stock._facts.text.contains("Pip wants 2") and stock._facts.text.contains("4 spare · %d coins" % market.quote("radish", 4)), "only spares are quoted at today's declining prices")
+	stock.catalog._choose("Requested")
+	_equal(stock._ids, ["radish"], "the request filter excludes honey")
+	stock._on_act()
+	_equal([menu.page, menu._places.selected], ["neighbors", "pip"], "the basket links to the right neighbor")
+	menu.open("inventory", "materials")
+	stock._look_at("wood")
+	stock._more.pressed.emit()
+	_check(not stock._ids.is_empty() and stock._ids.all(func(id: String) -> bool: return PieceKind.find(id).craft.has("wood")), "material links filter by ingredient")
+	menu.open_recipe("bench")
+	_check(not stock._sources.is_empty(), "a missing ingredient has a direct link")
+	if not stock._sources.is_empty():
+		stock._sources[0].pressed.emit()
+		_check(menu.page == "materials" and PieceKind.find("bench").craft.has(stock._chosen.materials), "Find opens the exact ingredient")
+	market.stores["tulip"] = [3, 2.7]
+	market.requests["wren"] = {"species": "tulip", "count": 2, "coins": 12, "gift": ""}
+	market.materials["clay"] = 3
+	menu.open_recipe("flower_vase/tulip")
+	stock._on_act()
+	_equal(market.count_of("tulip"), 3, "the first press leaves requested flowers alone")
+	_check(stock.confirming(), "confirmation belongs to the recipe")
+	menu._turn_to("harvest")
+	_check(not stock.confirming() and not menu._hint.text.contains("Press again"), "the warning is gone when leaving the recipe")
+	menu._turn_to("craft")
+	stock._on_act()
+	Session.craft("flower_vase/tulip")
+	_equal(market.count_of("tulip"), 3, "an unconfirmed craft cannot spend a newly reserved ingredient")
+	stock._on_act()
+	_equal(market.crafted.get("flower_vase/tulip", 0), 1, "a deliberate second press makes the chosen filling")
+	market.crafted["hopping_round"] = 2
+	market.crafted["bench"] = 1
+	market.crafted["pressed_bloom/tulip"] = 1
+	var player := Gnome.new()
+	player.setup(Session.own_id(), Session.roster[Session.own_id()], true, Vector3.ZERO)
+	add_child(player)
+	player.take_tools(null, null, {})
+	player.belt.is_reading = true
+	stock.catalog.placement_check = player.builder.placement_problem
+	player.position = MapData.ROOM
+	menu._turn_to("decorations")
+	_equal(stock._list.get_child_count(), 1, "finished pieces share a single grid")
+	stock._look_at("hopping_round")
+	_check(stock._act.disabled and stock._act.text == "Outdoors only", "outdoor pieces stay in the inventory while inside")
+	stock._more.pressed.emit()
+	_check(stock._place.visible and stock._place.disabled, "the same restriction applies beside Craft")
+	menu._turn_to("decorations")
+	stock.catalog._choose("Fits here")
+	_check("hopping_round" not in stock._ids and "pressed_bloom/tulip" in stock._ids, "the indoor shelf includes hanging pieces")
+	stock._look_at("pressed_bloom/tulip")
+	stock._focus_chosen()
+	var at := stock._ids.find("pressed_bloom/tulip")
+	market.crafted.erase("pressed_bloom/tulip")
+	Session.garden_changed.emit({"market": {}})
+	_check(stock._tiles[mini(at, stock._tiles.size() - 1)].has_focus() and menu._news.contains("no longer"), "using the last shared decoration preserves nearby focus and explains the change")
+	player.position = Vector3.ZERO
+	_check(player.builder.placement_problem(PieceKind.find("pressed_bloom/tulip")).contains("wall"), "wall decorations cannot be opened outdoors")
+	player.free()
+	menu.close()
+	menu.free()
+	market.stores["radish"] = [2, 1.7]
+	Session.trade("sell", "radish", 1)
+	_equal(market.count_of("radish"), 2, "a stale sale cannot use the last requested radishes")
+	var stall := StallCard.new()
+	add_child(stall)
+	stall.open("bramble")
+	var deals := stall._rows.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.get_meta("deal", "") == "sell radish one")
+	_check(deals.size() == 1, "Bramble offers a single sale")
+	if deals:
+		deals[0].pressed.emit()
+		_check(stall._speech.text.contains("Pip") and market.count_of("radish") == 2, "Bramble names the request before selling the last two")
+		deals[0].pressed.emit()
+		_equal(market.count_of("radish"), 1, "a second press explicitly sells one")
+	stall.free()
 	Session.leave()
 
 
@@ -1147,15 +1264,43 @@ func _test_craft_card(menu: GardenMenu, small: SubViewport, room: Vector2) -> vo
 	market.requests = {"bramble": {"species": "tulip", "count": 4}, "pip": {"species": "marigold", "count": 3}}
 	menu.open("inventory", "craft")
 	market.stores["rosemary"] = [4, 4.0]
-	for id: String in ["barrow_planter", "flower_vase", "herb_spiral", "drying_rack", "willow_tunnel", "wishing_well"]:
+	for id: String in ["barrow_planter", "flower_vase", "herb_spiral", "drying_rack", "willow_tunnel",
+			"photo_board", "peapod_seesaw", "pinecone_skittles", "pressed_bloom", "bark_slide", "willow_lookout", "ring_toss",
+			"bee_and_snail", "seed_pairs", "pie_safe", "copper_pans", "jam_crocks", "bread_board", "dough_trough",
+			"pie_stand", "umbrella_crock", "wishing_well"]:
 		menu._craft._look_at(id)
 		for i in 3:
 			await get_tree().process_frame
 		_check(menu._card.get_combined_minimum_size() <= room, "%s fits, at %s" % [id, menu._card.get_combined_minimum_size()])
-	_equal([menu._craft._act.text, menu._craft._act.disabled], ["Not learned yet", true], "a showpiece says that it has to be learned")
-	_check(menu._craft._facts.text.contains("Wren"), "and from whom")
+	_equal([menu._craft._act.text, menu._craft._act.disabled], ["See Wren", false], "a showpiece says that it has to be learned")
+	_check(menu._craft._kind.text.contains("Wren"), "and from whom")
 	var ways := menu._craft
-	var ids := ways._items()
+	menu.open_recipe("pressed_bloom/tulip")
+	for i in 4:
+		await get_tree().process_frame
+	menu._turn_to("materials")
+	menu._turn_to("craft")
+	for i in 4:
+		await get_tree().process_frame
+	var picked := ways._tiles[ways._ids.find("pressed_bloom")]
+	_check(ways._scroll.get_global_rect().encloses(picked.get_global_rect()), "returning to Craft reveals the selected recipe")
+	menu._enter_page()
+	_check(picked.has_focus() and ways._to_craft("pressed_bloom") == "pressed_bloom/tulip", "entering the list preserves recipe and filling")
+	var shelves := ways.catalog.shelves
+	for i in shelves.item_count:
+		if shelves.get_item_metadata(i) == "play":
+			shelves.select(i)
+			shelves.item_selected.emit(i)
+	_check("peapod_seesaw" in ways._ids and "bench" not in ways._ids, "the shelf picker reaches Play without typing")
+	ways.catalog._choose("Can make")
+	_check("peapod_seesaw" not in ways._ids, "unlearned recipes do not appear in Can make")
+	ways.catalog.search.text = "no matching recipe"
+	ways.catalog.search.text_changed.emit(ways.catalog.search.text)
+	_check(ways._empty.visible and not ways._place.visible, "empty searches have no stale actions")
+	ways._on_act()
+	for i in 4:
+		await get_tree().process_frame
+	var ids := ways._ids.duplicate()
 	ways._tiles[ids.find("cone_garland")].grab_focus()
 	for next: String in ["drying_rack", "log_basket"]:
 		small.push_input(_key(KEY_RIGHT))

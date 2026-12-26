@@ -179,19 +179,34 @@ func _from_lawn() -> float:
 	return (Vector2(_gnome.position.x, _gnome.position.z).abs() - MapData.GRID_HALF).max(Vector2.ZERO).length()
 
 
+## A plan must fit the player's location before leaving the inventory. The actual
+## spot, clearance and cost are still checked when the piece is put down.
+func placement_problem(wanted: PieceKind) -> String:
+	if not Session.may_build(_gnome.peer_id):
+		return "Only the host can build"
+	if wanted.hangs and not _belt.in_own_home():
+		return "Cottage wall only"
+	if _belt.indoors() and not wanted.goes_inside:
+		return "Outdoors only"
+	if _belt.indoors() and not _belt.in_own_home():
+		return "Leave your neighbor’s home first"
+	if not wanted.is_free() and _from_lawn() > FARTHEST:
+		return "Walk back to the lawn"
+	return ""
+
+
+func needs_recipe() -> bool:
+	return is_open and not carrying and kind().is_craft_only() and not Session.garden.market.crafted.has(kind().id)
+
+
 ## Opens the plans with one kind of piece chosen.
 func open_with(kind_id: String) -> void:
 	var wanted := PieceKind.find(kind_id)
-	if not Session.may_build(_gnome.peer_id):
-		Session.told.emit("The host is keeping the building to themselves for now.")
-		return
-	if _belt.indoors() and not (_belt.in_own_home() and wanted.goes_inside):
-		Session.told.emit("Step outside to place this.")
+	var problem := placement_problem(wanted)
+	if problem != "":
+		Session.told.emit(problem)
 		return
 	if not wanted.is_free():
-		if _from_lawn() > FARTHEST:
-			Session.told.emit("Walk back to the lawn to place this.")
-			return
 		if _from_lawn() > 0.0:
 			_gnome.face(atan2(_gnome.position.x, _gnome.position.z))
 	group = PieceKind.GROUPS.find(wanted.group)

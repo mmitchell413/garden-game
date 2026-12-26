@@ -46,7 +46,7 @@ MARKINGS = {
     "wing_dots": 10, "whorl": 11, "eye_stalk": 12, "clover_head": 13,
     "fish_spots": 14, "fish_bars": 15, "bunny": 16, "sun": 17, "pumpkin": 18,
     "snowman": 19, "mushroom": 20, "perch_bars": 21,
-    "board": 22, "upright": 23, "stipe": 24, "log_bark": 25, "shingle": 26,
+    "lengthwise": 2, "board": 22, "upright": 23, "stipe": 24, "log_bark": 25, "shingle": 26,
     "plumage": 27, "fuzz": 28, "bare_skin": 29,
     # Grass that stays out of the cottage, and places that snow never reaches.
     "tuft": -1, "sheltered": -2,

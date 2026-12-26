@@ -33,6 +33,7 @@ var _panel: Control
 var _shade := ColorRect.new()
 var _logo := TextureRect.new()
 var _portrait := GnomePortrait.new()
+var _saved := CozyTheme.note()
 var _wardrobe := Wardrobe.new()
 var _wardrobe_card := PanelContainer.new()
 var _dress_button: Button
@@ -70,11 +71,14 @@ func _ready() -> void:
 	_name_edit.max_length = GnomeProfile.MAX_NAME_LENGTH
 	_name_edit.placeholder_text = "Your gnome's name"
 	outfit.add_child(_name_edit)
-	_dress_button = _add_button(outfit, "Change how you look", _open_wardrobe)
+	_dress_button = _add_button(outfit, "Wardrobe", _open_wardrobe)
 	column.add_child(HSeparator.new())
 
 	_start_buttons.append(_add_button(column, "Garden alone", func() -> void: solo_chosen.emit()))
 	_start_buttons[0].add_theme_font_size_override("font_size", 24)
+	_saved.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_saved.add_theme_font_size_override("font_size", 17)
+	column.add_child(_saved)
 	# A gnome on the way to a friend is already dressed.
 	_start_buttons.append(_dress_button)
 	column.add_child(HSeparator.new())
@@ -132,7 +136,11 @@ func _make_wardrobe_card(parent: Control) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	_wardrobe_card.add_child(column)
-	column.add_child(CozyTheme.heading("Wardrobe", 36))
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	header.add_child(CozyTheme.heading("Wardrobe", 36))
+	header.add_spacer(false)
+	header.add_child(CozyTheme.heading("Changes save as you go.", 20))
 	column.add_child(_wardrobe)
 	var done := CozyTheme.button("Done", _close_wardrobe)
 	column.add_child(done)
@@ -209,7 +217,10 @@ func take_profile() -> Dictionary:
 
 ## Tells the menu which garden is waiting, such as "Spring 5, Year 1", or "" for none.
 func set_saved_garden(date: String) -> void:
-	_start_buttons[0].text = "Garden alone" if date == "" else "Garden alone (%s)" % date
+	_start_buttons[0].text = "Garden alone" if date == "" else "Continue alone"
+	_saved.visible = date != ""
+	_saved.text = date
+	_start_buttons[2].text = "Host this garden for friends" if date != "" else "Host up to three friends"
 	_start_over_button.visible = date != ""
 	_saved_date = date
 	_ask_to_start_over(false)

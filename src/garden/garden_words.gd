@@ -819,14 +819,20 @@ static func soil_tip(square: Dictionary, bed: PieceKind, has_hole := false) -> S
 
 
 static func stores_text(garden: Garden) -> String:
-	if garden.stores.is_empty():
-		return "Empty for now. Ripe crops land here."
+	var crops := 0
+	var jars := 0
+	for id in garden.stores:
+		crops += garden.market.count_of(id)
+	for id in garden.market.jars:
+		jars += garden.market.jars[id]
+	if not crops and not jars:
+		return "Empty for now. Ripe crops and honey land here."
 	var parts: Array[String] = []
-	for species_id in garden.stores:
-		var species := Species.find(species_id)
-		var count: int = garden.stores[species_id][0]
-		parts.append("%d %s" % [count, species.item if count == 1 else species.plural])
-	return shorten(parts)
+	if crops:
+		parts.append("%d %s" % [crops, "crop" if crops == 1 else "crops"])
+	if jars:
+		parts.append("%d %s of honey" % [jars, "jar" if jars == 1 else "jars"])
+	return " · ".join(parts)
 
 
 ## One gentle pointer at a time, until the first harvest.

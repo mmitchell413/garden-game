@@ -12,7 +12,8 @@ const GROUPS: Array[String] = ["beds", "paths", "water", "supports", "covers", "
 ## The sorts of decoration, in the order the build menu and the Craft page show them.
 const SHELVES: Dictionary[String, String] = {
 	"seats": "Seats and tables", "lights": "Lights and fire", "fences": "Fences and gates", "pots": "Pots and planters",
-	"stone": "Stone and water", "yard": "Yard art", "comforts": "Home comforts", "keepsakes": "Keepsakes",
+	"stone": "Stone and water", "yard": "Yard art", "play": "Play and games", "comforts": "Home comforts",
+	"pantry": "Kitchen and pantry", "keepsakes": "Keepsakes",
 	"wildlife": "Wildlife homes",
 }
 ## In a recipe, these stand for any one kind of flower or herb. Each kind makes a variant, such
@@ -131,7 +132,7 @@ func _filled_with(species: Species) -> PieceKind:
 	variant.id = "%s/%s" % [id, species.id]
 	variant.filling = species.id
 	var any := ANY_FLOWER if craft.has(ANY_FLOWER) else ANY_HERB
-	var words := species.plural if any == ANY_FLOWER else species.title
+	var words := species.plural if any == ANY_FLOWER and craft[any] > 1 else species.title
 	variant.title = filled["name"] % words
 	variant.note = filled["note"] % words
 	variant.craft[species.id] = craft[any]

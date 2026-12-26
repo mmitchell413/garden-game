@@ -48,7 +48,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 43
+const PROTOCOL := 46
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -100,6 +100,11 @@ var sleepers: Dictionary[int, bool] = {}
 var cat := {}
 ## Player -> the piece and which of its seats they sit on.
 var seated: Dictionary[int, Vector2i] = {}
+## Like occupied seats, games in progress belong to this visit.
+var lanes: Dictionary[int, Skittles] = {}
+var games: Dictionary[int, Minigame] = {}
+## The local player's aim, for game previews. Never sent as a pose.
+var aiming := Vector2i.ZERO
 ## Whether friends may place, move and take back what is built. The host decides.
 var guests_may_build := true
 ## Whether friends may buy, sell and hand things over at the market.
@@ -137,6 +142,10 @@ var _curtain_left := 0.0
 
 
 func _ready() -> void:
+	garden_replaced.connect(func() -> void:
+		aiming = Vector2i.ZERO
+		lanes.clear()
+		games.clear())
 	multiplayer.connected_to_server.connect(_on_connected_to_host)
 	multiplayer.connection_failed.connect(_fail_join.bind(NO_ANSWER))
 	multiplayer.server_disconnected.connect(_on_host_left)
@@ -743,22 +752,29 @@ func _gather(id: int, node: int, tool: Garden.Tool, feet: Vector2, allowance := 
 
 
 ## Crafting uses what everyone gathered, so it goes with the permission to build.
-func craft(kind_id: String) -> void:
+func craft(kind_id: String, use_requested := false) -> void:
 	if is_host():
-		_craft(own_id(), kind_id)
+		_craft(own_id(), kind_id, use_requested)
 	elif mode == Mode.GUEST:
-		_request_craft.rpc_id(HOST_ID, kind_id)
+		_request_craft.rpc_id(HOST_ID, kind_id, use_requested)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_craft(kind_id: String) -> void:
+func _request_craft(kind_id: String, use_requested := false) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
-		_craft(id, kind_id)
+		_craft(id, kind_id, use_requested)
 
 
-func _craft(id: int, kind_id: String) -> void:
+func _craft(id: int, kind_id: String, use_requested := false) -> void:
 	if may_build(id) and not sleepers.has(id) and _curtain_left <= 0.0:
+		# The last spare may have been taken between a guest's preview and the press.
+		var kind := PieceKind.find(kind_id)
+		if not use_requested and kind:
+			for crop in kind.craft:
+				if Species.find(crop) and garden.market.wanted(crop) and kind.craft[crop] > garden.market.spare(crop):
+					_say_to(id, "A neighbor wants that crop. Check the recipe again.")
+					return
 		_spread_patch(garden.craft(kind_id))
 
 
@@ -863,11 +879,11 @@ func _request_mail(night: int) -> void:
 
 
 ## Makes a deal at the market. See Market.trade.
-func trade(deal: String, what: String, count := 1) -> void:
+func trade(deal: String, what: String, count := 1, use_requested := false) -> void:
 	if is_host():
-		_apply_trade(own_id(), deal, what, count)
+		_apply_trade(own_id(), deal, what, count, use_requested)
 	elif mode == Mode.GUEST:
-		_request_trade.rpc_id(HOST_ID, deal, what, count)
+		_request_trade.rpc_id(HOST_ID, deal, what, count, use_requested)
 
 
 func may_build(player: int) -> bool:
@@ -946,6 +962,69 @@ func is_in_bed(id: int) -> bool:
 	return sleepers.has(id)
 
 
+func play_skittles(piece: int, aim: int, feet: Vector3) -> void:
+	if is_host():
+		_apply_skittles(own_id(), piece, aim, feet)
+	elif mode == Mode.GUEST:
+		_request_skittles.rpc_id(HOST_ID, piece, aim)
+
+
+func _apply_skittles(id: int, piece: int, aim: int, feet: Vector3) -> void:
+	if aim < Skittles.RESET or aim >= Skittles.NONE or not garden.layout.pieces.has(piece):
+		return
+	var lane := garden.layout.pieces[piece]
+	if lane.kind != "pinecone_skittles" or sleepers.has(id) or seated.has(id) or _curtain_left > 0.0:
+		return
+	var local := BuildView.pose_of(lane).affine_inverse() * feet
+	if not Skittles.in_reach(local, REACH_ALLOWANCE):
+		return
+	var game: Skittles = lanes.get_or_add(piece, Skittles.new())
+	if not game.can_play(aim):
+		return
+	game.begin(game.pins, aim)
+	for guest in _guest_ids():
+		_sync_lane.rpc_id(guest, piece, game.before, aim, 0.0)
+
+
+func play_game(piece: int, aim: int, feet: Vector3) -> void:
+	if not garden.layout.pieces.has(piece):
+		return
+	if garden.layout.kind_of(piece).id == "pinecone_skittles":
+		play_skittles(piece, aim, feet)
+		return
+	var turn := games[piece].serial if games.has(piece) else 0
+	if is_host():
+		_apply_game(own_id(), piece, turn, aim, feet)
+	elif mode == Mode.GUEST:
+		_request_game.rpc_id(HOST_ID, piece, turn, aim)
+
+
+func _apply_game(id: int, piece: int, turn: int, aim: int, feet: Vector3) -> void:
+	if not garden.layout.pieces.has(piece) or sleepers.has(id) or _curtain_left > 0.0:
+		return
+	var board := garden.layout.pieces[piece]
+	if board.kind not in Minigame.KINDS or (seated.has(id) and board.kind == "ring_toss"):
+		return
+	var local := BuildView.pose_of(board).affine_inverse() * feet
+	if not Minigame.in_reach(board.kind, local, 0.0 if id == own_id() else REACH_ALLOWANCE):
+		return
+	var game := games[piece] if games.has(piece) else Minigame.new(board.kind)
+	if game.serial != turn or not game.play(aim):
+		return
+	games[piece] = game
+	for guest in _guest_ids():
+		_sync_game.rpc_id(guest, piece, game.snapshot())
+
+
+func _clear_game(piece: int) -> void:
+	if games.erase(piece):
+		for guest in _guest_ids():
+			_sync_game.rpc_id(guest, piece, {})
+	if lanes.erase(piece):
+		for guest in _guest_ids():
+			_sync_lane.rpc_id(guest, piece, Skittles.ALL, Skittles.NONE, 0.0)
+
+
 ## Sits down on a seat of a piece, if nobody else got there first.
 func sit(piece: int, seat: int) -> void:
 	if is_host():
@@ -1015,6 +1094,9 @@ func _reset() -> void:
 	sleepers.clear()
 	cat = {}
 	seated.clear()
+	lanes.clear()
+	games.clear()
+	aiming = Vector2i.ZERO
 	_places.clear()
 	_last_use.clear()
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
@@ -1043,8 +1125,9 @@ func _apply_look(id: int, changes: Dictionary) -> void:
 	if roster.keys().any(func(other: int) -> bool: return other != id and roster[other]["hat"] == profile["hat"]):
 		profile["hat"] = roster[id]["hat"]
 	roster[id] = profile
-	for guest in _guest_ids():
-		_sync_roster.rpc_id(guest, roster)
+	if mode == Mode.HOST:
+		for guest in _guest_ids():
+			_sync_roster.rpc_id(guest, roster)
 	roster_changed.emit()
 
 
@@ -1123,8 +1206,11 @@ func _say_to(id: int, say: String) -> void:
 		_tell.rpc_id(id, say)
 
 
-func _apply_trade(id: int, deal: String, what: String, count: int) -> void:
+func _apply_trade(id: int, deal: String, what: String, count: int, use_requested := false) -> void:
 	if not may_trade(id) or sleepers.has(id):
+		return
+	if deal == "sell" and not use_requested and garden.market.wanted(what) and count > garden.market.spare(what):
+		_say_to(id, "A neighbor wants that crop. Check the basket again.")
 		return
 	var patch := garden.trade(deal, what, count)
 	var say: String = patch.get("say", "")
@@ -1164,7 +1250,10 @@ func _apply_arrange(id: int, piece: int, stand: Vector3, turn: float) -> void:
 	if _is_on_somebody(garden.moved_decor(piece, stand, turn), id):
 		_say_to(id, "Somebody is standing there.")
 		return
-	_spread_patch(garden.arrange(piece, stand, turn))
+	var patch := garden.arrange(piece, stand, turn)
+	if not patch.is_empty():
+		_clear_game(piece)
+	_spread_patch(patch)
 
 
 ## Anybody but the player who asks, whose own computer checks that while aiming.
@@ -1181,6 +1270,8 @@ func _apply_take_back(id: int, piece: int) -> void:
 		_say_to(id, "Somebody is sitting there.")
 		return
 	_spread_patch(garden.take_back(piece))
+	if not garden.layout.pieces.has(piece):
+		_clear_game(piece)
 	if seated.get(id, NO_SEAT).x == piece and not garden.layout.pieces.has(piece):
 		_apply_seat(id, NO_SEAT)
 
@@ -1478,6 +1569,11 @@ func _request_entry(protocol: int, profile: Dictionary, key: int) -> void:
 		_receive_trail.rpc_id(id, trail_leader, trail_step)
 	_sync_float.rpc_id(id, cork)
 	_sync_seats.rpc_id(id, seated)
+	for piece in lanes:
+		var game := lanes[piece]
+		_sync_lane.rpc_id(id, piece, game.before, game.aim, game.seconds())
+	for piece in games:
+		_sync_game.rpc_id(id, piece, games[piece].snapshot())
 	for guest in _guest_ids():
 		if guest != id:
 			_sync_roster.rpc_id(guest, roster)
@@ -1552,6 +1648,42 @@ func _request_decor(kind_id: String, from: Vector3, to: Vector3, turn: float, in
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func _request_game(piece: int, turn: int, aim: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
+		_apply_game(id, piece, turn, aim, _places[id])
+
+
+@rpc("authority", "call_remote", "reliable")
+func _sync_game(piece: int, state: Dictionary) -> void:
+	if mode != Mode.GUEST:
+		return
+	if state.is_empty():
+		games.erase(piece)
+	else:
+		games[piece] = Minigame.from_host(state)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_skittles(piece: int, aim: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
+		_apply_skittles(id, piece, aim, _places[id])
+
+
+@rpc("authority", "call_remote", "reliable")
+func _sync_lane(piece: int, before: int, aim: int, elapsed: float) -> void:
+	if mode != Mode.GUEST:
+		return
+	if aim == Skittles.NONE:
+		lanes.erase(piece)
+	else:
+		var game := Skittles.new()
+		game.begin(before, aim, elapsed)
+		lanes[piece] = game
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func _request_seat(piece: int, seat: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode != Mode.HOST or not _places.has(id):
@@ -1594,7 +1726,7 @@ func _request_take_back(piece: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_trade(deal: String, what: String, count: int) -> void:
+func _request_trade(deal: String, what: String, count: int, use_requested := false) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	var dealer := Market.dealer(deal, what)
 	if mode != Mode.HOST or not _places.has(id) or _is_hurrying(id):
@@ -1602,9 +1734,9 @@ func _request_trade(deal: String, what: String, count: int) -> void:
 	var map := Place.here.map()
 	if deal == "garden":
 		if _is_at_tunnel(id):
-			_apply_trade(id, deal, what, count)
+			_apply_trade(id, deal, what, count, use_requested)
 	elif map.stalls.has(dealer) and _flat(id).distance_to(map.stalls[dealer]) < MapData.TALK_DISTANCE + REACH_ALLOWANCE:
-		_apply_trade(id, deal, what, count)
+		_apply_trade(id, deal, what, count, use_requested)
 
 
 func _flat(id: int) -> Vector2:

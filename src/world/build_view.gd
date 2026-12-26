@@ -441,6 +441,13 @@ func looked_at(from: Vector3, direction: Vector3, reach: float) -> int:
 			continue
 		var pose := _shown[id].transform.affine_inverse()
 		var bounds := (_shown[id].get_child(0) as MeshInstance3D).get_aabb()
+		# The moving parts of play equipment reach beyond the fixed base.
+		if layout.kind_of(id).id in ["peapod_seesaw", "pinecone_skittles"] or layout.kind_of(id).id in Minigame.KINDS:
+			for child in _shown[id].get_children():
+				if child is MovingDecor:
+					for part in child.get_children():
+						if part is MeshInstance3D and part.visible:
+							bounds = bounds.merge(part.transform * part.get_aabb())
 		var hit: Variant = bounds.intersects_ray(pose * from, pose.basis * direction)
 		if hit != null and (_shown[id].transform * (hit as Vector3)).distance_to(from) < reach:
 			reach = (_shown[id].transform * (hit as Vector3)).distance_to(from)
@@ -490,6 +497,63 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 		# Colliders can't be slanted.
 		body.basis = node.basis.inverse() * Basis(Vector3.UP, piece["turn"])
 	match kind.base:
+		"hopping_round":
+			var round_top := CylinderShape3D.new()
+			round_top.radius = 0.38
+			round_top.height = 0.28
+			var shape := CollisionShape3D.new()
+			shape.shape = round_top
+			shape.position.y = 0.14
+			body.add_child(shape)
+		"balance_branch":
+			Props.add_box(body, Vector3(2.39, 0.36, 0.42), Vector3.UP * 0.18)
+		"photo_board":
+			Props.add_box(body, Vector3(2.08, 0.71, 0.13), Vector3.UP * 0.355)
+			for x in [-0.91, 0.0, 0.91]:
+				Props.add_box(body, Vector3(0.2, 0.52, 0.15), Vector3(x, 0.96, 0))
+		"peapod_seesaw":
+			Props.add_box(body, Vector3(2.63, 0.5, 0.43), Vector3.UP * 0.25)
+		"pinecone_skittles":
+			Props.add_box(body, Vector3(1.69, 0.33, 3.34), Vector3(0.115, 0.165, 0))
+		"bark_slide":
+			body.add_to_group(Gnome.SLIDES)
+			for i in 3:
+				var height := (i + 1) * 0.4
+				var z := -1.53 + 0.55 * i
+				Props.add_box(body, Vector3(1.02, height, 0.55), Vector3(0, height * 0.5, z))
+				for x in [-0.46, 0.46]:
+					Props.add_box(body, Vector3(0.09, 0.4, 0.55), Vector3(x, height + 0.2, z))
+			# Follow the curve of the split branch all the way out to its flat lip.
+			var previous := Vector3(0, 1.2, -0.155)
+			for point: Vector3 in [Vector3(0, 1.08, 0.09), Vector3(0, 0.75, 0.55), Vector3(0, 0.419, 1.03),
+					Vector3(0, 0.22, 1.39), Vector3(0, 0.145, 1.66), Vector3(0, 0.145, 1.81)]:
+				var turn := Basis(Vector3.RIGHT, atan2(previous.y - point.y, point.z - previous.z))
+				var size := Vector3(1.02, 0.12, point.distance_to(previous) + 0.008)
+				Props.add_box(body, size, (point + previous) * 0.5 - turn.y * 0.06, turn)
+				previous = point
+		"willow_lookout":
+			Props.add_box(body, Vector3(1.65, 1.19, 1.58), Vector3(0.32, 0.595, -0.18))
+			for z in [-0.86, 0.5]:
+				Props.add_box(body, Vector3(1.56, 0.58, 0.12), Vector3(0.31, 1.48, z))
+			Props.add_box(body, Vector3(0.12, 0.58, 1.45), Vector3(1.04, 1.48, -0.18))
+			for i in 2:
+				var step_height := 0.395 + 0.4 * i
+				Props.add_box(body, Vector3(0.62, step_height, 0.62), Vector3(-0.92, step_height / 2.0, 0.71 - i * 0.79))
+		"ring_toss":
+			Props.add_box(body, Vector3(1.91, 0.12, 0.8), Vector3(0, 0.06, Minigame.PEG_Z))
+			for i in 3:
+				var h := 1.06 if i == 1 else 0.85
+				Props.add_box(body, Vector3(0.13, h, 0.13), Vector3((i - 1) * Minigame.PEG_GAP, h * 0.5, Minigame.PEG_Z))
+		"umbrella_crock":
+			Props.add_box(body, Vector3(0.4, 0.97, 0.4), Vector3.UP * 0.485)
+		"dough_trough":
+			Props.add_box(body, Vector3(0.97, 0.62, 0.56), Vector3.UP * 0.31)
+		"boot_bench", "pie_safe":
+			Props.add_box(body, Vector3(kind.top.x, kind.top.y, kind.top.z), Vector3.UP * kind.top.y / 2.0)
+		"mug_tray", "lidded_hamper", "jam_crocks", "bread_board", "pie_stand", "seed_pairs", "bee_and_snail":
+			Props.add_box(body, Vector3(kind.foot.x, kind.tall * 0.7, kind.foot.y), Vector3.UP * kind.tall * 0.35)
+		"checked_blanket", "footprint_mat", "hat_pegs", "pressed_bloom", "copper_pans":
+			pass
 		"toadstool_seat":
 			Props.add_box(body, Vector3(0.24, 0.3, 0.24), Vector3.UP * 0.15)
 			Props.add_box(body, Vector3(0.62, 0.24, 0.62), Vector3.UP * 0.38)

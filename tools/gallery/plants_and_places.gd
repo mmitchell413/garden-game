@@ -169,6 +169,10 @@ static func _build(kind: PieceKind, top: float) -> Node3D:
 				Paint.part(path, Paint.box(Vector3(MapData.SQUARE, 0.01, MapData.SQUARE)), UNDER_PATHS[kind.id], one.position)
 		return root
 	root.add_child(PieceModel.create(kind, size, top))
+	if kind.id in ["peapod_seesaw", "pinecone_skittles"] or kind.id in Minigame.KINDS:
+		var still := MovingDecor.new()
+		root.get_child(0).add_child(still)
+		still.setup(0, {"kind": kind.id})
 	if kind.waters:
 		var view := BuildView.new()
 		root.add_child(view._make_spray())

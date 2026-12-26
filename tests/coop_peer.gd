@@ -262,6 +262,7 @@ func _garden_together(own: Gnome) -> void:
 	await _gather_together(own)
 	await _decorate_together(own)
 	await _sit_together(own)
+	await _play_together(own)
 
 	# Once the host says no, a guest's request changes nothing.
 	if _role == "host":
@@ -374,6 +375,63 @@ func _sit_together(own: Gnome) -> void:
 	Session.garden.market.crafted.erase("picnic_table")
 	own.position = _corner(_slot) + Vector3.UP * 0.1
 	await _seconds(0.7)
+
+
+## Two players try for one ball. Everybody sees the same pins and a third player can reset them.
+func _play_together(own: Gnome) -> void:
+	var spot := MapData.area_middle(Rect2i(15, 5, 1, 1))
+	if _role == "host":
+		Session.garden.market.store("pinecone_skittles", 1)
+		Session.decorate("pinecone_skittles", spot, spot, 0.0, false)
+	if not await _wait_for(func() -> bool: return Session.garden.layout.free_at(spot) != 0, 5.0):
+		_check(false, "skittles appear on the lawn")
+		return
+	var lane := Session.garden.layout.free_at(spot)
+	own.stand_at(spot + Vector3(0.2 * _slot, 0.1, 2.35))
+	await _seconds(0.7)
+	if _slot in [1, 2]:
+		Session.play_skittles(lane, _slot - 1, own.position)
+	if not await _wait_for(func() -> bool: return Session.lanes.has(lane), 4.0):
+		_check(false, "a guest rolled the ball")
+		return
+	await _seconds(0.48)
+	_check(Session.lanes[lane].pins in [46, 59], "only one ball rolls at a time")
+	await _seconds(2.5)
+	if _slot == 3:
+		Session.play_skittles(lane, Skittles.RESET, own.position)
+	_check(await _wait_for(func() -> bool: return Session.lanes[lane].pins == Skittles.ALL, 4.0), "another friend resets the lane")
+	await _seconds(0.7)
+	if _role == "host":
+		Session.take_back(lane)
+	_check(await _wait_for(func() -> bool: return not Session.garden.layout.pieces.has(lane) and not Session.lanes.has(lane), 4.0),
+		"packing the lane clears the game for everyone")
+	Session.garden.market.crafted.erase("pinecone_skittles")
+	if _role == "host":
+		Session.garden.market.store("bee_and_snail", 1)
+		Session.decorate("bee_and_snail", spot, spot, 0.0, false)
+	if not await _wait_for(func() -> bool: return Session.garden.layout.free_at(spot) != 0, 5.0):
+		_check(false, "the shared board appears")
+		return
+	var board := Session.garden.layout.free_at(spot)
+	own.stand_at(spot + Vector3(0.2 * _slot, 0.1, 1.15))
+	await _seconds(0.55)
+	if _slot == 1:
+		Session.play_game(board, 4, own.position)
+	_check(await _wait_for(func() -> bool: return Session.games.has(board) and Session.games[board].marks == 16, 4.0),
+		"one friend places the first bee")
+	await _seconds(0.55)
+	if _slot == 2:
+		Session.play_game(board, 7, own.position)
+	_check(await _wait_for(func() -> bool: return Session.games.has(board) and Session.games[board].snails == 128, 4.0),
+		"everyone sees the second friend's snail")
+	await _seconds(0.55)
+	if _role == "host":
+		Session.take_back(board)
+	_check(await _wait_for(func() -> bool: return not Session.garden.layout.pieces.has(board) and not Session.games.has(board), 4.0),
+		"packing the board puts away the counters for everyone")
+	Session.garden.market.crafted.erase("bee_and_snail")
+	own.stand_at(_corner(_slot) + Vector3.UP * 0.1)
+	await _seconds(0.5)
 
 
 ## Everyone works on a node of their own, and what they gather is shared.

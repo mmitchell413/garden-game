@@ -26,13 +26,13 @@ const SETTINGS_PAGES: Array[String] = ["sound", "view", "comfort", "controls"]
 ## Section -> its name, its picture, and its pages by id.
 const SECTIONS := {
 	"today": ["Today", CozyTheme.Art.SUN, {"overview": "Overview", "calendar": "Calendar", "letters": "Letters"}],
-	"inventory": ["Inventory", CozyTheme.Art.BASKET, {"seeds": "Seeds", "harvest": "Harvest", "materials": "Materials", "decorations": "Decorations", "craft": "Craft", "wardrobe": "Wardrobe"}],
+	"inventory": ["Inventory", CozyTheme.Art.BASKET, {"seeds": "Seeds", "harvest": "Harvest", "materials": "Materials", "decorations": "Decorations", "craft": "Craft"}],
 	"journal": ["Journal", CozyTheme.Art.LETTUCE, {"plants": "Plants", "records": "Records", "wildlife": "Wildlife", "fish": "Fish", "ribbons": "Ribbons", "photos": "Photos"}],
 	"places": ["Places", CozyTheme.Art.PATH, {"gardens": "Gardens", "neighbors": "Neighbors"}],
-	"game": ["Game", CozyTheme.Art.KNOB, {"friends": "Friends", "sound": "Sound", "view": "View", "comfort": "Comfort", "controls": "Controls", "shortcuts": "Shortcuts", "leave": "Leave"}],
+	"game": ["Game", CozyTheme.Art.KNOB, {"friends": "Friends", "wardrobe": "My gnome", "sound": "Sound", "view": "View", "comfort": "Comfort", "controls": "Controls", "shortcuts": "Key guide", "leave": "Leave"}],
 }
+const CRAFT_PAGES: Array[String] = [CraftPage.SEEDS, CraftPage.HARVEST, CraftPage.MATERIALS, CraftPage.DECORATIONS, CraftPage.CRAFT]
 ## Action -> the section it opens.
-const CRAFT_PAGES: Array[String] = [CraftPage.MATERIALS, CraftPage.DECORATIONS, CraftPage.CRAFT]
 const SHORTCUTS := {"calendar": "today", "inventory": "inventory", "journal": "journal", "places": "places", "pause": "game"}
 const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
 
@@ -65,7 +65,9 @@ var _views: Array[Control] = []
 var _today := TodayPage.new()
 var _calendar := CalendarCard.new()
 var _letters := LettersPage.new()
-var _harvest := HarvestPage.new()
+var _last_stock := "seeds"
+var _time := CozyTheme.heading("", 17)
+var _focus_hint := ""
 var _craft := CraftPage.new()
 var _wardrobe := Wardrobe.new()
 var _journal := JournalCard.new()
@@ -144,13 +146,15 @@ func _make_top() -> Control:
 	var coin := TextureRect.new()
 	coin.texture = ToolIcons.coin(22)
 	coin.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	_time.add_theme_color_override("font_color", CozyTheme.FADED_INK)
+	purse.add_child(_time)
 	purse.add_child(coin)
 	purse.add_child(_coins)
 	return top
 
 
 func _make_views() -> void:
-	for view: Control in [_today, _letters, _harvest, _places, friends, _game, _calendar]:
+	for view: Control in [_today, _letters, _places, friends, _game, _calendar]:
 		view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_scrolled.add_child(view)
 		_views.append(view)
@@ -158,9 +162,12 @@ func _make_views() -> void:
 	for view: Control in [_journal, _settings, photos, _craft, _wardrobe]:
 		_fixed.add_child(view)
 		_views.append(view)
-	_journal.chosen.connect(func(packet: String) -> void:
-		packet_chosen.emit(packet)
-		close())
+	_journal.chosen.connect(_equip)
+	_craft.packet_chosen.connect(_equip)
+	_craft.notice.connect(tell)
+	_craft.link.connect(_follow)
+	_today.crop_wanted.connect(_find_crop)
+	_places.crop_wanted.connect(_find_crop)
 	_journal.naming_wanted.connect(func(variety: String) -> void:
 		close()
 		naming_wanted.emit(variety))
@@ -170,7 +177,6 @@ func _make_views() -> void:
 	_craft.decoration_chosen.connect(func(kind_id: String) -> void:
 		close()
 		decoration_chosen.emit(kind_id))
-	_craft.crafting_wanted.connect(func() -> void: _turn_to(CraftPage.CRAFT))
 	photos.camera_requested.connect(func() -> void:
 		close()
 		camera_requested.emit())
@@ -188,6 +194,8 @@ func start_over() -> void:
 	section = "today"
 	page = "overview"
 	_last_page.clear()
+	_last_stock = "seeds"
+	_craft.reset()
 
 
 ## Opens a page, or the one last read when none is named.
@@ -214,9 +222,70 @@ func close() -> void:
 	closed.emit()
 
 
-## Which packet the trowel holds, so the seeds open on it.
-func remember(packet: String) -> void:
-	_journal.remember(packet)
+func _equip(packet: String) -> void:
+	packet_chosen.emit(packet)
+	close()
+
+
+func follow_gnome(builder: Builder, guide: GuideCard) -> void:
+	_craft.catalog.placement_check = builder.placement_problem
+	_today.guide = guide
+
+
+func remember_packet(packet: String) -> void:
+	_craft.catalog.packet = packet
+
+
+func open_record(species: String) -> void:
+	_journal.remember(species, true)
+	open("journal", "records")
+
+
+func inventory_for(tool: Garden.Tool, packet: String) -> String:
+	match tool:
+		Garden.Tool.TROWEL, Garden.Tool.SHOVEL:
+			_craft.target("seeds", packet)
+			return "seeds"
+		Garden.Tool.BASKET:
+			return "harvest"
+		Garden.Tool.HATCHET, Garden.Tool.PICK:
+			_craft.target("materials", "wood" if tool == Garden.Tool.HATCHET else "stone")
+			return "materials"
+	return _last_stock
+
+
+func open_recipe(id: String) -> void:
+	_craft.target("craft", id)
+	open("inventory", "craft")
+
+
+func _find_crop(id: String) -> void:
+	var market := Session.garden.market
+	if market.count_of(id):
+		_follow("harvest", id, "")
+		return
+	for packet in market.seeds:
+		if market.seeds[packet] > 0 and Species.packet(packet).id == id:
+			_follow("seeds", packet, "")
+			return
+	_follow("plants", id, "")
+
+
+func _follow(to_page: String, id: String, query: String) -> void:
+	if to_page == "plants":
+		_journal.remember(id)
+		_go_to("journal", "plants")
+	elif to_page == "neighbors":
+		_places.selected = id
+		_go_to("places", "neighbors")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if page == "neighbors" and _places.entries.has(id):
+			_scroll.ensure_control_visible(_places.entries[id])
+	else:
+		if id != "" or query != "":
+			_craft.target(to_page, id, query)
+		_go_to("inventory", to_page)
 
 
 ## Opens the journal on a flower that was bred here.
@@ -255,6 +324,8 @@ func _go_to(to_section: String, to_page := "") -> void:
 	MenuParts.clear(_rail)
 	_rail_buttons.clear()
 	for id: String in pages:
+		if id == "craft":
+			_rail.add_child(HSeparator.new())
 		var button := CozyTheme.tab(pages[id], _turn_to.bind(id))
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.gui_input.connect(func(event: InputEvent) -> void:
@@ -277,6 +348,8 @@ func _go_to(to_section: String, to_page := "") -> void:
 func _turn_to(to_page: String) -> void:
 	_settings.leave()
 	page = to_page
+	if page in CRAFT_PAGES and page != "craft":
+		_last_stock = page
 	# Nobody wants to meet the way out first thing next time.
 	if page != "leave":
 		_last_page[section] = page
@@ -301,6 +374,9 @@ func _turn_to(to_page: String) -> void:
 
 ## Moves the focus from the list of pages to the first thing on the page, if there is any.
 func _enter_page() -> void:
+	if page in CRAFT_PAGES:
+		_craft._focus_chosen()
+		return
 	if page == "wardrobe":
 		_wardrobe.focus_first()
 		return
@@ -324,6 +400,8 @@ func _long_part() -> ScrollContainer:
 		return _scroll
 	if _wardrobe.visible:
 		return _wardrobe.scroll
+	if _craft.visible:
+		return _craft.details_scroll
 	return _journal.details_scroll if _journal.visible else null
 
 
@@ -340,8 +418,6 @@ func _view_of(which: String) -> Control:
 			return _calendar
 		"letters":
 			return _letters
-		"harvest":
-			return _harvest
 		"photos":
 			return photos
 		"wardrobe":
@@ -366,8 +442,6 @@ func _fill() -> void:
 			_calendar.show_day(Session.weather, Session.clock.day, Session.garden.market.forecast_days())
 		"letters":
 			_letters.refresh()
-		"harvest":
-			_harvest.refresh()
 		"photos":
 			photos.open()
 		"wardrobe":
@@ -401,6 +475,9 @@ func _refresh_top() -> void:
 	var market := Session.garden.market
 	_date.text = "%s  ·  %s" % [GardenCalendar.label(Session.clock.day), Session.clock.time_label()]
 	_coins.text = TravelCard.grouped(market.coins)
+	_time.text = "Time paused   " if Session.mode == Session.Mode.SOLO else "Garden time continues   "
+	if _rail_buttons.has("shortcuts"):
+		_rail_buttons.shortcuts.text = "Button guide" if Controls.is_pad else "Key guide"
 	for id in _rail_buttons:
 		var count: Label = _rail_buttons[id].get_child(0)
 		count.text = _count_text(id, market)
@@ -412,7 +489,7 @@ func _count_text(which: String, market: Market) -> String:
 		"letters":
 			return "" if market.post.pending.is_empty() else "gifts"
 		"seeds":
-			return str(market.seeds.keys().filter(func(id: String) -> bool: return market.seeds[id] > 0 and not id.begins_with(Species.SAVED)).size())
+			return str(CraftPage.total(market.seeds))
 		"harvest":
 			return str(HarvestPage.total(market))
 		"materials":
@@ -423,10 +500,6 @@ func _count_text(which: String, market: Market) -> String:
 			return "%d of %d" % [market.harvested.size(), Species.all().size()]
 		"records":
 			return "%d of %d" % [market.sizes.size(), Species.measured().size()]
-		"wildlife":
-			var wings := Market.WINGS
-			var seen := market.visits.size() + int(market.clover_days > 0) + _bits(market.butterflies) + _bits(market.birds) + market.finds.size()
-			return "%d of %d" % [seen, Market.VISITOR_GIFTS.size() + 1 + wings.NAMES.size() + wings.GUIDE.BIRD_NAMES.size() + Market.LOCAL.FINDS.size()]
 		"fish":
 			return "%d of %d" % [market.fish_records.size(), Market.FISH.IDS.size()]
 		"ribbons":
@@ -440,12 +513,19 @@ func _count_text(which: String, market: Market) -> String:
 	return ""
 
 
-static func _bits(mask: int) -> int:
-	var count := 0
-	while mask:
-		count += mask & 1
-		mask >>= 1
-	return count
+func _inventory_hint() -> String:
+	if not _craft.visible:
+		return ""
+	if _craft.confirming():
+		return "Press again to use the requested crops, or choose a different item."
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit:
+		return "Enter  Show results"
+	if focus in _craft._tiles:
+		return "Choose action"
+	if focus is Button and _craft.is_ancestor_of(focus):
+		return focus.accessibility_name if focus in _craft._sources else focus.text
+	return "Browse"
 
 
 func _refresh_hint() -> void:
@@ -458,14 +538,31 @@ func _refresh_hint() -> void:
 	else:
 		_hint.text = "1 to %d  Sections      Q E  Pages      Esc  Close" % SECTIONS.size()
 	_says_more = _is_long()
-	if _news == "" and _notice == "" and _says_more:
-		_hint.text += "      Right stick  Scroll" if Controls.is_pad else "      Page Down  More"
+	if _news != "" or _notice != "":
+		return
+	_focus_hint = _inventory_hint()
+	if page == "wardrobe":
+		_hint.text = "Wardrobe · Just your gnome. Changes save as you go."
+	elif _focus_hint != "":
+		if _focus_hint == "Browse":
+			_hint.text += "     →  Browse"
+		elif _craft.confirming() or get_viewport().gui_get_focus_owner() is LineEdit:
+			_hint.text = _focus_hint
+		else:
+			_hint.text += "     %s  %s" % [Controls.name_of("ui_accept") if Controls.is_pad else "Enter", _focus_hint]
+	if _craft.visible and _craft.confirming():
+		return
+	if page == "craft" and not Controls.is_pad and not _craft.catalog.filtered():
+		_hint.text += "     PgUp / PgDn  Shelves"
+	if _says_more:
+		_hint.text += "     Right stick  Scroll" if Controls.is_pad else "     Shift+PgDn  More" if page == "craft" else "     Page Down  More"
 
 
 func _on_controls_changed() -> void:
 	if not visible:
 		return
 	_refresh_hint()
+	_refresh_top()
 	if page == "shortcuts":
 		_game.show_shortcuts()
 
@@ -479,7 +576,9 @@ func _on_garden_changed(patch: Dictionary) -> void:
 	if not patch.has("market"):
 		return
 	_refresh_top()
-	if page in ["harvest", "gardens", "neighbors", "letters"] or page in CRAFT_PAGES:
+	if page in CRAFT_PAGES:
+		_craft.refresh()
+	elif page in ["gardens", "neighbors", "letters"]:
 		_fill()
 
 
@@ -497,7 +596,7 @@ func _process(delta: float) -> void:
 	var push := Input.get_action_strength("look_down") - Input.get_action_strength("look_up") if Controls.is_pad else 0.0
 	if push and _long_part():
 		_long_part().scroll_vertical += roundi(push * SCROLL_SPEED * delta)
-	if _says_more != _is_long():
+	if _says_more != _is_long() or (_news == "" and _notice == "" and _focus_hint != _inventory_hint()):
 		_refresh_hint()
 	if _news != "":
 		_news_left -= delta
@@ -556,7 +655,7 @@ func _press_key(event: InputEventKey) -> void:
 		get_viewport().set_input_as_handled()
 		_step_page(1 if event.physical_keycode == KEY_E else -1)
 		return
-	if event.physical_keycode in [KEY_PAGEUP, KEY_PAGEDOWN] and _long_part():
+	if event.physical_keycode in [KEY_PAGEUP, KEY_PAGEDOWN] and (page != "craft" or event.shift_pressed) and _long_part():
 		get_viewport().set_input_as_handled()
 		_long_part().scroll_vertical += roundi(_long_part().size.y * (0.8 if event.physical_keycode == KEY_PAGEDOWN else -0.8))
 		return

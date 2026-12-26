@@ -172,7 +172,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _gnome.is_sitting:
 		if event.is_action_pressed("interact"):
-			Session.stand_up()
+			if Session.aiming.x:
+				Session.play_game(Session.aiming.x, Session.aiming.y, _gnome.position)
+			else:
+				Session.stand_up()
 		return
 	if indoors() and not Session.is_in_bed(_gnome.peer_id):
 		_room_input(event)
@@ -192,6 +195,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			talked.emit(neighbor)
 		elif is_at_tunnel:
 			reached_tunnel.emit()
+		elif Session.aiming.x:
+			Session.play_game(Session.aiming.x, Session.aiming.y, _gnome.position)
 		elif unnamed_target:
 			found_unnamed.emit(Session.garden.plants[unnamed_target]["variety"])
 		elif brush_target:
@@ -336,6 +341,8 @@ func _room_input(event: InputEvent) -> void:
 				Session.pet_cat()
 		elif _at_bed:
 			Session.set_in_bed(true)
+		elif Session.aiming.x:
+			Session.play_game(Session.aiming.x, Session.aiming.y, _gnome.position)
 		elif seat_target != Session.NO_SEAT:
 			Session.sit(seat_target.x, seat_target.y)
 		elif is_by_cat:
@@ -380,8 +387,50 @@ func room_prompt() -> String:
 		return PET if is_by_cat else ""
 	if _at_bed:
 		return "{interact}   Sleep until morning"
+	if Session.aiming.x:
+		return game_prompt()
 	var sit := "{interact}   Sit down\n" if seat_target != Session.NO_SEAT else PET + "\n" if is_by_cat else ""
 	return (sit + ("{build}   Decorate the cottage" if Session.may_build(_gnome.peer_id) else "")).strip_edges()
+
+
+## Look along a lane or down at a square. The same eye ray works at every table height.
+func _find_game() -> void:
+	for id in Session.garden.layout.pieces:
+		var piece := Session.garden.layout.pieces[id]
+		if _gnome.is_sitting and piece.kind not in ["seed_pairs", "bee_and_snail"]:
+			continue
+		if piece.kind in Minigame.KINDS:
+			var pose := BuildView.pose_of(piece).affine_inverse()
+			var index := Minigame.target(piece.kind, pose * global_position, pose.basis * -global_basis.z, pose * _gnome.position)
+			if index != Minigame.NO_TARGET:
+				Session.aiming = Vector2i(id, index)
+				return
+		if piece.kind != "pinecone_skittles":
+			continue
+		var local := BuildView.pose_of(piece).affine_inverse()
+		var groove := Skittles.target(local * _gnome.position, local.basis * -global_basis.z)
+		if groove != Skittles.NONE:
+			Session.aiming = Vector2i(id, groove)
+			return
+
+
+func game_prompt() -> String:
+	var id := Session.aiming.x
+	if not Session.garden.layout.pieces.has(id):
+		return ""
+	var kind := Session.garden.layout.kind_of(id).id
+	if kind in Minigame.KINDS:
+		var round_now := Session.games[id] if Session.games.has(id) else Minigame.new(kind)
+		return round_now.prompt(Session.aiming.y)
+	var game: Skittles = Session.lanes.get(Session.aiming.x)
+	if Session.aiming.y == Skittles.RESET and (not game or game.can_play(Skittles.RESET)):
+		return "{interact}   Stand the cones up"
+	if game and game.busy():
+		return "Standing the cones up…" if game.aim == Skittles.RESET else "Here comes the ball…"
+	if game and not game.pins:
+		return "All six down! Look at the red handle to play again."
+	var aim: String = ["Far left", "Left", "Middle", "Right", "Far right"][Session.aiming.y + 2]
+	return "{interact}   Roll   ·   %s\nLook left or right to aim" % aim
 
 
 ## The free seat that is closest to where the gnome looks.
@@ -416,6 +465,7 @@ func _is_by_cat() -> bool:
 
 
 func _look() -> void:
+	Session.aiming = Vector2i.ZERO
 	is_by_cat = _is_by_cat()
 	seat_target = Session.NO_SEAT
 	visiting = MapData.resident_at(_gnome.position.y) if indoors() else ""
@@ -423,6 +473,10 @@ func _look() -> void:
 	if indoors() != _was_inside:
 		_was_inside = indoors()
 		room_changed.emit()
+	var free_to_look := not is_reading and not is_building and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
+	var is_playing := free_to_look and not _gnome.is_sitting
+	if free_to_look and visiting == "":
+		_find_game()
 	if indoors():
 		is_at_door = false
 		is_at_mailbox = false
@@ -439,7 +493,6 @@ func _look() -> void:
 		seat_target = _find_seat()
 		return
 	_note_open = false
-	var is_playing := not is_reading and not is_building and not _gnome.is_sitting and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Session.is_in_bed(_gnome.peer_id)
 	var feet := Vector2(_gnome.position.x, _gnome.position.z)
 	var mailbox := Place.here.map().mailbox
 	is_at_mailbox = is_playing and feet.distance_to(mailbox) < MapData.MAIL_REACH and _is_facing(mailbox)

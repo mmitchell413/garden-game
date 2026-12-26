@@ -1,38 +1,36 @@
 class_name HarvestPage
-extends VBoxContainer
-## Everything picked and bottled that has not been sold or given away yet.
+extends RefCounted
+## Shared basket wording for Harvest, the request cards, recipes and Bramble's stall.
+## Prefix jars because a flower and its honey can have the same name.
+const JAR := "honey/"
 
 
-func _ready() -> void:
-	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 9)
+static func requests_for(id: String, market: Market) -> Array[String]:
+	var names: Array[String] = []
+	for who in market.requests:
+		if market.requests[who].species == id:
+			names.append(who)
+	return names
 
 
-func refresh() -> void:
-	MenuParts.clear(self)
-	var market := Session.garden.market
-	var crops := market.stores.keys().filter(func(id: String) -> bool: return market.count_of(id) > 0)
-	var honeys := market.jars.keys().filter(func(id: String) -> bool: return market.jars[id] > 0)
-	if crops.is_empty() and honeys.is_empty():
-		add_child(CozyTheme.heading("Your basket is empty", 30))
-		add_child(CozyTheme.note("Ripe crops go in here when you pick them. Sell them at the market, or keep some for a neighbor who asks."))
-		return
-	add_child(CozyTheme.note("Sell these at the market, or keep some for a neighbor who asks."))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 9)
-	add_child(grid)
-	for id: String in crops:
-		var species := Species.find(id)
-		var count := market.count_of(id)
-		var note := "%s   ·   sells for %d coins" % [Species.capitalized(GardenWords.quality_word(market.quality_of(id))), market.quote(id, count)]
-		if market.wanted(id):
-			note += "\nA neighbor would like %d" % market.wanted(id)
-		MenuParts.line(MenuParts.slip(grid), ToolIcons.plant(species, 40), species.label(), note, "× %d" % count)
-	for id: String in honeys:
-		var honey: Dictionary = Market.HONEY[id]
-		MenuParts.line(MenuParts.slip(grid), ToolIcons.honey(honey.cloth), honey.name, "%d coins a jar" % honey.price, "× %d" % market.jars[id])
+static func wishes(id: String, market: Market) -> String:
+	var words: Array[String] = []
+	for who in requests_for(id, market):
+		words.append("%s wants %d" % [Neighbor.find(who).title, market.requests[who].count])
+	return ", ".join(words)
+
+
+static func spare_text(id: String, market: Market) -> String:
+	var spare := market.spare(id)
+	return "%d spare · %d coins at Bramble" % [spare, market.quote(id, spare)] if spare else "None to spare"
+
+
+static func picnic_uses(id: String) -> String:
+	var uses: Array[String] = []
+	for recipe: Dictionary in Market.RECIPES.values():
+		if recipe.needs.has(id):
+			uses.append(recipe.title)
+	return "At Bramble’s picnic table · " + ", ".join(uses) if uses else ""
 
 
 ## Fruit, flowers and jars waiting in the basket.

@@ -1,6 +1,6 @@
 class_name JournalCard
 extends HBoxContainer
-## The lists of the menu that have a picture and details beside them: seeds, plants, wildlife,
+## The lists of the menu that have a picture and details beside them: plants, wildlife,
 ## fish, ribbons and record sizes. Choosing a packet here puts it in hand with the trowel.
 
 signal chosen(packet: String)
@@ -12,15 +12,13 @@ const OWN := 4
 const PAGES: Array[String] = ["Seeds", "In season", "Common", "Rare", "Exotic", "Wildlife", "Varieties", "Ribbons", "Fish", "All", "Plant now", "Records"]
 const VISITORS := preload("res://src/world/visitors.gd")
 const WILDLIFE := 5
-const SEEDS := 0
 const SAVED := 6
 const AWARDS := 7
 const POND := 8
 const ALL := 9
-const READY := 10
 const RECORDS := 11
 ## Page of the menu -> the filters on it, by their number in PAGES.
-const FILTERS := {"seeds": [SEEDS, READY, SAVED], "plants": [ALL, 1, 2, 3, 4, SAVED]}
+const FILTERS := {"plants": [ALL, 1, 2, 3, 4, SAVED]}
 const FISH := Market.FISH
 const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
 ## What has not been found is drawn in this.
@@ -49,10 +47,10 @@ var _habitat := "bee_hotel"
 var _visitor_model: Node3D
 var _species: Species
 var _variety: Variety = Variety.all()[0]
-## The mystery seeds picked out on the Varieties page, or null.
-var _mystery: Cross
-## Which page of the menu this is for: seeds, plants, wildlife, fish, ribbons or records.
-var _shelf := "seeds"
+var _shelf := "plants"
+var _queries: Dictionary[int, String] = {}
+var _plant_page := ALL
+var _selected_tile: Control
 var _filters := HFlowContainer.new()
 var _side := VBoxContainer.new()
 var _grid := GridContainer.new()
@@ -62,7 +60,7 @@ var _rack_hint := CozyTheme.note("Find your ribbons at the entrance to the marke
 var _illustration := TextureRect.new()
 var _empty := CozyTheme.note()
 var _preview: Control
-var _browse := CozyTheme.button("Browse all plants", func() -> void: show_shelf("plants"))
+var _browse := CozyTheme.button("Browse all plants", _turn_to.bind(ALL))
 var _name := CozyTheme.heading("", 28)
 var _kind := CozyTheme.note()
 var _facts := Label.new()
@@ -104,7 +102,8 @@ func _ready() -> void:
 	add_child(catalogue)
 	_search.clear_button_enabled = true
 	_search.accessibility_name = "Filter plants on this page"
-	_search.text_changed.connect(func(_text: String) -> void:
+	_search.text_changed.connect(func(words: String) -> void:
+		_queries[_page] = words
 		_scroll.scroll_vertical = 0
 		_refresh_list(false))
 	_search.text_submitted.connect(func(_text: String) -> void:
@@ -116,6 +115,7 @@ func _ready() -> void:
 	for group in ["Visitors", "Bugs", "Birds", "Finds"]:
 		var tab := CozyTheme.tab(group, _wildlife_group.bind(_groups.get_child_count()))
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.add_theme_font_size_override("font_size", 17)
 		_groups.add_child(tab)
 	catalogue.add_child(_groups)
 	for i in KINDS.size():
@@ -170,22 +170,23 @@ func _ready() -> void:
 			_refresh_list(focused != null and (_grid.is_ancestor_of(focused) or focused == _browse or focused == _plant)))
 
 
-## What the trowel holds, so that packet is picked out first.
-func remember(packet: String) -> void:
-	_species = Species.packet(packet)
-	_page = SEEDS
+## Follow an explicit link without changing the player's other journal filters.
+func remember(packet: String, record := false) -> void:
+	_species = Species.packet(packet) if packet != "" else null
+	if record:
+		_queries.erase(RECORDS)
+		return
+	_plant_page = ALL
 	if Variety.in_packet(packet):
 		_variety = Variety.in_packet(packet)
 		_shown_kind = OWN if _variety.is_own else 0
-		_page = SAVED
-	_mystery = Cross.in_packet(packet)
-	if _mystery:
-		_page = SAVED
+		_plant_page = SAVED
+	_queries.erase(_plant_page)
 
 
 func show_own(variety: Variety) -> void:
+	_queries.erase(SAVED)
 	_variety = variety
-	_mystery = null
 	_shown_kind = OWN
 	_turn_to(SAVED)
 
@@ -196,7 +197,7 @@ func show_shelf(shelf: String) -> void:
 		_filters.remove_child(old)
 		old.queue_free()
 	for page: int in FILTERS.get(shelf, []):
-		var title := "All" if page == SEEDS else PAGES[page]
+		var title := PAGES[page]
 		var filter := CozyTheme.tab(title, _turn_to.bind(page))
 		filter.set_meta("page", page)
 		filter.add_theme_font_size_override("font_size", 18)
@@ -211,13 +212,13 @@ func show_shelf(shelf: String) -> void:
 		"records":
 			_turn_to(RECORDS)
 		_:
-			_turn_to(_page if _page in FILTERS[shelf] else FILTERS[shelf][0])
+			_turn_to(_plant_page)
 
 
 ## Where the focus goes from the list of pages: the open tile, or the first.
 func first_tile() -> Control:
 	if _grid.visible and _grid.get_child_count():
-		return _grid.get_child(0)
+		return _selected_tile if is_instance_valid(_selected_tile) and _selected_tile.get_parent() == _grid else _grid.get_child(0)
 	return _browse if _browse.visible else _search
 
 
@@ -228,7 +229,9 @@ func _process(delta: float) -> void:
 
 func _turn_to(page: int) -> void:
 	_page = page
-	_search.text = ""
+	if page in FILTERS.plants:
+		_plant_page = page
+	_search.text = _queries.get(page, "")
 	_search.placeholder_text = "Search %s" % ("varieties" if page == SAVED else _shelf)
 	_refresh_list(true)
 
@@ -274,12 +277,7 @@ func _refresh_list(move_focus: bool) -> void:
 	for species in Species.all():
 		if _belongs(species, page) and (query.is_empty() or species.title.containsn(query)):
 			shown.append(species)
-	var mysteries: Array[Cross] = []
-	if page == SEEDS:
-		mysteries = _find_mysteries(query)
-	else:
-		_mystery = null
-	var is_bare := shown.is_empty() and mysteries.is_empty()
+	var is_bare := shown.is_empty()
 	_empty.visible = is_bare
 	_browse.visible = is_bare and query.is_empty()
 	_illustration.visible = is_bare
@@ -288,33 +286,14 @@ func _refresh_list(move_focus: bool) -> void:
 		detail.visible = not is_bare
 	if not query.is_empty():
 		_empty.text = "No matches here. Clear the search or try another filter."
-	elif page == SEEDS:
-		_empty.text = "Look under Varieties for special packets, or visit the seed stall for more seeds."
-	elif page == READY:
-		_empty.text = "None of your seeds suit the season just now. The seed stall may have some that do."
 	else:
 		_empty.text = "Nothing suits the season here just now. Browse the journal to plan ahead."
-	var few := page in [SEEDS, READY] and market.seeds.size() <= 4
-	_grid.columns = 2 if few else columns
-	for thing: RefCounted in mysteries + shown:
-		var cross := thing as Cross
-		var species := cross.species if cross else thing as Species
-		var tile := _make_tile(species, cross)
-		if few:
-			tile.custom_minimum_size = Vector2(180, 214)
-			tile.icon = ToolIcons.mystery(128) if cross else ToolIcons.plant(species, 128)
-			tile.add_theme_font_size_override("font_size", 22)
-			tile.add_theme_stylebox_override("normal", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 20, Color("f4e9d7")))
-			tile.add_theme_stylebox_override("hover", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 20))
-			tile.add_theme_stylebox_override("pressed", CozyTheme.painted(CozyTheme.Art.STITCH, 20))
-		_grid.add_child(tile)
-	if not _species in shown and not shown.is_empty():
-		_species = shown[0]
-	if _mystery == null and shown.is_empty() and mysteries:
-		_mystery = mysteries[0]
-	if _mystery:
-		_show_mystery()
-	elif not shown.is_empty():
+	_grid.columns = columns
+	for species in shown:
+		_grid.add_child(_make_tile(species))
+	if not shown.is_empty():
+		if not _species in shown:
+			_species = shown[0]
 		_show_details()
 	if not move_focus:
 		return
@@ -322,7 +301,7 @@ func _refresh_list(move_focus: bool) -> void:
 	if is_bare:
 		_browse.grab_focus() if _browse.visible else _search.grab_focus()
 	else:
-		_grid.get_child(mysteries.find(_mystery) if _mystery else mysteries.size() + shown.find(_species)).grab_focus()
+		_grid.get_child(shown.find(_species)).grab_focus()
 
 
 ## The biggest of every fruit and vegetable, and its medal.
@@ -473,14 +452,11 @@ func _show_ribbon(id: String) -> void:
 func _show_varieties(move_focus: bool, query: String) -> void:
 	var market := Session.garden.market
 	var growing := Session.garden.growing_varieties()
-	# The seed box holds only packets, and the journal has everything there is to find.
-	var here := Variety.all().filter(func(variety: Variety) -> bool: return _shelf == "plants" or variety.is_known(market))
+	var here := Variety.all()
 	var own := Variety.own_in(market)
 	for id in growing:
 		if OwnBloom.is_own(id) and not Variety.find(id) in own:
 			own.append(Variety.find(id))
-	if _shelf == "seeds":
-		here.append_array(own.filter(func(variety: Variety) -> bool: return variety.is_known(market) or market.seeds.get(variety.packet, 0) > 0))
 	if _kinds.visible:
 		var sorted: Array[Array] = [here, [], [], [], own]
 		for variety: Variety in here:
@@ -499,10 +475,6 @@ func _show_varieties(move_focus: bool, query: String) -> void:
 		if one.species == other.species:
 			return Variety.all().find(one) < Variety.all().find(other)
 		return Species.all().find(one.species) < Species.all().find(other.species))
-	var mysteries := _find_mysteries(query)
-	if shown.is_empty() and mysteries:
-		_show_mysteries(mysteries, move_focus)
-		return
 	_empty.visible = shown.is_empty()
 	_empty.text = "No matches here. Clear the search or try another filter." if here else "No special seeds yet. Journal, Plants, Varieties shows what there is to find."
 	if _kinds.visible and here.is_empty():
@@ -519,7 +491,6 @@ func _show_varieties(move_focus: bool, query: String) -> void:
 	if not _variety in shown:
 		_variety = shown[0]
 	_grid.columns = 2
-	_add_mystery_tiles(mysteries)
 	for variety: Variety in shown:
 		var is_known := variety.is_known(market)
 		var plant := Species.capitalized(variety.species.title)
@@ -534,74 +505,8 @@ func _show_varieties(move_focus: bool, query: String) -> void:
 		_grid.add_child(tile)
 	if move_focus:
 		_scroll.scroll_vertical = 0
-		_grid.get_child(mysteries.find(_mystery) if _mystery else mysteries.size() + shown.find(_variety)).grab_focus()
-	if _mystery:
-		_show_mystery()
-	else:
-		_show_variety()
-
-
-## The mystery seeds in the seed box. The journal has none, because it is about plants.
-func _find_mysteries(query: String) -> Array[Cross]:
-	var found: Array[Cross] = []
-	if _shelf == "seeds":
-		var own: Array[Cross] = []
-		for packet in Session.garden.market.seeds:
-			var pair := Cross.in_packet(packet)
-			if pair and pair.is_own:
-				own.append(pair)
-		for cross: Cross in Cross.all() + own:
-			if Session.garden.market.seeds.get(cross.packet, 0) > 0 and (query.is_empty() or cross.title.containsn(query) or cross.species.title.containsn(query)):
-				found.append(cross)
-	if not _mystery in found:
-		_mystery = null
-	return found
-
-
-func _show_mysteries(mysteries: Array[Cross], move_focus: bool) -> void:
-	for hidden: Control in [_empty, _browse, _illustration]:
-		hidden.hide()
-	for detail: Control in [_grid, _name, _kind, _preview, _facts, _record, _plant]:
-		detail.show()
-	_grid.columns = 2
-	_add_mystery_tiles(mysteries)
-	if _mystery == null:
-		_mystery = mysteries[0]
-	if move_focus:
-		_grid.get_child(mysteries.find(_mystery)).grab_focus()
-	_show_mystery()
-
-
-func _add_mystery_tiles(mysteries: Array[Cross]) -> void:
-	for cross in mysteries:
-		var left: int = Session.garden.market.seeds[cross.packet]
-		var tile := _wide_tile("%s\nMystery %s  ·  %d %s" % [cross.title, cross.species.title, left, cross.starts_noun(left)], ToolIcons.mystery(54), _pick_mystery.bind(cross))
-		_mark(tile, false)
-		_grid.add_child(tile)
-
-
-func _pick_mystery(cross: Cross) -> void:
-	_mystery = cross
-	_show_mystery()
-
-
-func _show_mystery() -> void:
-	var species := _mystery.species
-	_name.text = Species.capitalized(GardenWords.packet_title(_mystery.packet))
-	_kind.text = _mystery.title
-	_facts.text = "Grows like any %s, and shows what it is when it flowers." % species.title
-	if _mystery.is_own:
-		_facts.text += " Every one will be different."
-	_record.text = GardenWords.planting_fit(species, Session.clock.day)
-	_plant.disabled = false
-	_plant.text = "Equip mystery %s" % _mystery.starts_noun(2)
-	var look := {"size": 0.45, "fruit": -1.0, "bare": false}
-	_model.material_override = _shadow_paint()
-	_plant.show()
-	_model.rotation.y = -0.28
-	_model.mesh = PlantShapes.mesh_for(species, look, 1)
-	_look_at_plant(species, look)
-	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+		_grid.get_child(shown.find(_variety)).grab_focus()
+	_show_variety()
 
 
 func _wide_tile(words: String, picture: Texture2D, on_pick: Callable) -> Button:
@@ -620,8 +525,8 @@ static func _seeds_text(variety: Variety, market: Market) -> String:
 
 
 func _pick_variety(variety: Variety) -> void:
+	_selected_tile = get_viewport().gui_get_focus_owner()
 	_variety = variety
-	_mystery = null
 	_show_variety()
 
 
@@ -752,6 +657,14 @@ func _first_find() -> String:
 	return today if today != "" else finds.FINDS.keys()[0]
 
 
+static func _bits(mask: int) -> int:
+	var count := 0
+	while mask:
+		count += mask & 1
+		mask >>= 1
+	return count
+
+
 func _show_visitors(move_focus: bool) -> void:
 	var visits := Session.garden.market.visits
 	_empty.hide()
@@ -763,8 +676,13 @@ func _show_visitors(move_focus: bool) -> void:
 	_grid.columns = 2
 	_grid.add_theme_constant_override("v_separation", 4)
 	var group := 3 if _habitat.begins_with("find_") else 2 if _habitat.begins_with("bird_") else (1 if _habitat in Market.WINGS.IDS else 0)
+	var market := Session.garden.market
+	var counts := [visits.size(), _bits(market.butterflies), _bits(market.birds), market.finds.size()]
+	var totals := [Market.VISITOR_GIFTS.size(), Market.WINGS.NAMES.size(), Market.WINGS.GUIDE.BIRD_NAMES.size(), Market.LOCAL.FINDS.size()]
 	for i in _groups.get_child_count():
-		_groups.get_child(i).button_pressed = i == group
+		var button: Button = _groups.get_child(i)
+		button.text = "%s\n%d / %d" % [["Visitors", "Bugs", "Birds", "Finds"][i], counts[i], totals[i]]
+		button.set_pressed_no_signal(i == group)
 	if group == 3:
 		_show_finds(move_focus)
 		return
@@ -781,7 +699,7 @@ func _show_visitors(move_focus: bool) -> void:
 	_grid.add_child(companion)
 	if move_focus and _habitat == "clover":
 		companion.grab_focus()
-	var cat := CozyTheme.button("Zen\nGarden cat", _show_visitor.bind("zen"))
+	var cat := CozyTheme.button("Zen\nGarden companion", _show_visitor.bind("zen"))
 	cat.custom_minimum_size = companion.custom_minimum_size
 	cat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cat.add_theme_font_size_override("font_size", 17)
@@ -1047,20 +965,16 @@ func _show_visitor(habitat: String) -> void:
 func _belongs(species: Species, page: int) -> bool:
 	var market := Session.garden.market
 	match page:
-		SEEDS:
-			return market.seeds.get(species.id, 0) > 0
 		ALL:
 			return true
-		READY:
-			return market.seeds.get(species.id, 0) > 0 and not Climate.here().needs_glass(species) and GardenWords.is_worth_planting(species, Session.clock.day)
 		1:
 			return market.is_unlocked(species) and not Climate.here().needs_glass(species) and GardenWords.is_worth_planting(species, Session.clock.day)
 	return species.tier == Species.TIERS[page - 2]
 
 
-func _make_tile(species: Species, cross: Cross = null) -> Button:
+func _make_tile(species: Species) -> Button:
 	var market := Session.garden.market
-	var tile := CozyTheme.button("", _pick_mystery.bind(cross) if cross else _pick.bind(species))
+	var tile := CozyTheme.button("", _pick.bind(species))
 	var focus := StyleBoxFlat.new()
 	focus.draw_center = false
 	focus.set_corner_radius_all(13)
@@ -1089,22 +1003,12 @@ func _make_tile(species: Species, cross: Cross = null) -> Button:
 		tile.add_theme_stylebox_override(state, paper)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		tile.add_theme_color_override(state, CozyTheme.INK)
-	if cross:
-		var count := Label.new()
-		count.text = str(market.seeds[cross.packet])
-		count.add_theme_font_size_override("font_size", 16)
-		count.add_theme_color_override("font_color", CozyTheme.LEAF)
-		_put_in_corner(tile, count)
-		picture.texture = ToolIcons.mystery(44)
-		tile.text = "Mystery " + species.title
-		tile.focus_entered.connect(_pick_mystery.bind(cross))
-		return tile
 	var seeds: int = market.seeds.get(species.id, 0)
 	tile.text = Species.capitalized(species.title)
 	var tier := market.size_tier(species)
 	if _page == RECORDS:
 		tile.text += "\n" + (CropSize.text(species, market.sizes[species.id]) if market.sizes.has(species.id) else "–")
-	if tier != CropSize.Tier.NONE and _shelf != "seeds":
+	if tier != CropSize.Tier.NONE:
 		var medal := TextureRect.new()
 		medal.texture = ToolIcons.medal(tier, 30)
 		_put_in_corner(tile, medal)
@@ -1115,9 +1019,9 @@ func _make_tile(species: Species, cross: Cross = null) -> Button:
 		var lock := TextureRect.new()
 		lock.texture = ToolIcons.lock()
 		_put_in_corner(tile, lock)
-	elif _shelf == "seeds" or market.harvested.get(species.id, 0) > 0:
+	elif market.harvested.get(species.id, 0) > 0:
 		var corner := Label.new()
-		corner.text = str(seeds) if _shelf == "seeds" else "✓"
+		corner.text = "✓"
 		corner.add_theme_font_size_override("font_size", 16)
 		corner.add_theme_color_override("font_color", CozyTheme.LEAF)
 		_put_in_corner(tile, corner)
@@ -1149,7 +1053,7 @@ static func _put_in_corner(tile: Button, mark: Control) -> void:
 
 
 func _pick(species: Species) -> void:
-	_mystery = null
+	_selected_tile = get_viewport().gui_get_focus_owner()
 	_species = species
 	_show_details()
 
@@ -1165,7 +1069,7 @@ func _show_details() -> void:
 	if market.sizes.has(species.id):
 		_record.text += " The biggest %s: %s." % [species.size_of, CropSize.text(species, market.sizes[species.id])]
 	var seeds: int = market.seeds.get(species.id, 0)
-	if _page in [1, READY] or _shelf == "seeds":
+	if _page == 1:
 		_kind.text = GardenWords.planting_fit(species, Session.clock.day)
 	_plant.disabled = seeds == 0
 	if seeds > 0:
@@ -1195,7 +1099,7 @@ func _look_at_model(tall: float, reach: float) -> void:
 
 
 func _on_plant() -> void:
-	chosen.emit(_mystery.packet if _mystery else _variety.packet if _page == SAVED else _species.id)
+	chosen.emit(_variety.packet if _page == SAVED else _species.id)
 
 
 func _match_screen() -> void:

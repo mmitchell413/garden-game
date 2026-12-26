@@ -154,19 +154,19 @@ func _make_sound() -> Control:
 
 func _make_view() -> Control:
 	var page := _make_page()
-	_add_choice(page, "Text size", "text_size", TEXT_SIZES)
 	_add_switch(page, "Third-person view", "third_person")
 	_add_slider(page, "Field of view", "field_of_view", 55.0, 100.0)
 	_add_slider(page, "Grass density", "grass_density", 0.1, 1.0)
 	_add_switch(page, "Lighter drawing, for older computers", "light_detail")
 	page.add_child(CozyTheme.note("If the garden feels slow, try this first and then less grass."))
 	_add_switch(page, "Fill the whole screen", "full_screen")
-	_add_switch(page, "Words on paper, easier to read", "words_on_paper")
 	return page
 
 
 func _make_comfort() -> Control:
 	var page := _make_page()
+	_add_choice(page, "Text size", "text_size", TEXT_SIZES)
+	_add_switch(page, "Words on paper, easier to read", "words_on_paper")
 	_add_switch(page, "Walking bob", "head_bob")
 	_add_switch(page, "Less motion for plants, view and weather", "less_motion")
 	_add_switch(page, "One press instead of holding a button down", "tap_to_hold")

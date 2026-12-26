@@ -25,6 +25,7 @@ const SETTLE_SPEED := 9.0
 const SIGHT := 520.0
 ## Anything in this group sends a gnome who lands on it back into the air.
 const BOUNCY := &"bouncy"
+const SLIDES := &"bark_slides"
 const BOUNCE_SPEED := 6.4
 ## How far a gnome goes between footfalls.
 const STRIDE := 1.15
@@ -330,6 +331,10 @@ func _steer(delta: float) -> void:
 func walk(wish: Vector2, skipping: bool, delta: float) -> void:
 	var direction := basis * Vector3(wish.x, 0.0, wish.y)
 	var target := direction * (SKIP_SPEED if skipping else WALK_SPEED)
+	if is_on_floor() and velocity.y <= 0.0:
+		var downhill := _slide_direction()
+		if downhill != Vector3.ZERO:
+			target = downhill * SKIP_SPEED + direction * WALK_SPEED * 0.4
 	var ease_in := 1.0 - exp(-ACCELERATION * delta)
 	velocity.x = lerpf(velocity.x, target.x, ease_in)
 	velocity.z = lerpf(velocity.z, target.z, ease_in)
@@ -350,6 +355,21 @@ func walk(wish: Vector2, skipping: bool, delta: float) -> void:
 		_eyes.rotation.x = pitch
 		_place_camera(delta)
 		_move_own_hand(delta)
+
+
+## Only the chute carries a gnome along. Leave both the steps and the landing clear.
+func _slide_direction() -> Vector3:
+	if get_floor_normal().y > 0.999 or not get_tree().has_group(SLIDES):
+		return Vector3.ZERO
+	# Snapping down a slope doesn't always leave a slide collision. Check underfoot.
+	var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.18, global_position + Vector3.DOWN * 0.25, WORLD_LAYER)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty() and hit.collider.is_in_group(SLIDES):
+		var slide: StaticBody3D = hit.collider
+		var local := slide.to_local(global_position)
+		if local.z > -0.14 and local.z < 1.69 and absf(local.x) < 0.54:
+			return slide.global_basis.z
+	return Vector3.ZERO
 
 
 func _place_camera(delta: float) -> void:

@@ -28,7 +28,7 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | R | Next seed packet, with the trowel or shovel in hand |
 | B | Build: beds, paths, water, supports and covers |
 | Tab | Open the menu where you left it |
-| I | Inventory: seeds, harvest, materials and decorations, crafting, and the wardrobe |
+| I | Inventory for the tool in hand, with four shared stores and Craft |
 | J | Journal of plants, record sizes, wildlife, fish, ribbons and photos |
 | M | Places: your gardens and the neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
@@ -53,7 +53,7 @@ fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame 
 cottage** to put a favorite on an easel by the door. Your 24 photos stay on this
 device across gardens and co-op games. A full album waits for you to make room.
 
-Choose **Change how you look** on the title screen, or **Inventory → Wardrobe** in the garden, to
+Choose **Wardrobe** on the title screen, or **Game → My gnome** in the garden, to
 set your gnome's gender, hair, beard, hat and clothes. Tops, bottoms and shoes go together in any
 combination, each in a color of its own, and friends see the change at once. Every gender can wear
 everything. Two friends in the same garden never wear the same hat, so you can tell each other apart.
@@ -63,11 +63,56 @@ places in every garden each morning. Each has its own tool: the hatchet, the pic
 shears and the basket. **Q** or LT takes out the right one, and holding the tool button keeps
 working until nothing is left. Whatever is still there at midnight is gone, and a new set arrives.
 
-Press **I** or D-pad down for the inventory, which everyone in the garden shares. Under **Craft**,
-materials become decorations. The log stool, fire ring, birdbath, clay urn, scarecrow and pinecone
+Press **I** or D-pad down for the inventory, which everyone in the garden shares. The shovel and
+trowel open **Seeds** at the packet in hand. The basket opens **Harvest**, where you can see who
+wants each crop and how much the spares would sell for. The hatchet and pick open **Materials**.
+**Tab** returns to your last page, or the morning news if you haven't read it yet.
+Use the arrows to look around. Press **Enter** or the controller’s accept button to move from
+a tile to its action, then press again to use it.
+
+Under **Craft**, choose a shelf, search by ingredient, or select **Can make**. **Page Up** and
+**Page Down** jump between shelves. If the last crafted piece runs out while building, press
+**I** or the controller’s View button to open its recipe. The **Fits here** filter under
+**Decorations** helps you furnish the cottage. You can still browse everything outside that filter.
+
+Materials become decorations. The log stool, fire ring, birdbath, clay urn, scarecrow and pinecone
 chime can only be crafted. Pickets, benches, rose arches, lanterns and signs can be crafted or
 bought. A finished decoration waits under **Decorations** until you choose **Place it**, and taking
 it back returns it there.
+
+**Play and games** is a shelf in **Inventory → Craft** and **Build → Decor**. Lay out
+hopping rounds and balance branches, or stand behind the harvest photo board while a friend
+takes a picture. Once you're friends with Burdock he'll teach you the peapod seesaw.
+Press **E** near one end to sit down. The pea balances you until another gnome joins in.
+Hop up the stump steps to the willow lookout, or climb the back steps of the curled
+bark slide and walk onto the chute. Leave a little landing space at the bottom.
+
+Craft **pinecone skittles** with five wood and six pinecones. Stand at the end with
+the ball, look left or right to choose a line, then press **E** or the controller's **X**
+to roll. Anyone can take the next turn once the ball comes back. Watch for a little
+hedgehog when the last cone falls. Look at the red handle and press the same button
+to reset the lane. Moving or packing the lane, a new day or a new visit also resets it.
+
+Three more games use **E** or **X**. You can play every turn yourself or share
+the game with friends. Look at the game and press again after a win or draw to replay.
+Like skittles, these rounds last until the piece moves, the day ends or you leave the garden.
+
+- **Willow ring toss**. Stand behind the flowered stripe and aim at a peg. Land one ring on each.
+- **Seed packet pairs**. Pip teaches this game to friends. Turn over two tiles at a time.
+  Find the pairs of radishes, carrots, peas and daisies. A friend can turn the second tile.
+- **Bee and snail board**. Look at an empty square to place the next counter. Take turns
+  until one side gets three in a row or the board fills up.
+
+Both boards fit on a picnic table, indoors or out. You can sit to play. Look away
+from the board and press **E** or **X** to get up, or just walk away.
+
+Find the checked blanket, lidded hamper and four mugs under **Home comforts**.
+The boot bench is under **Seats and tables**. Put a footprint mat under it and hang
+crooked hat pegs above. To make a picture, choose **Framed pressed bloom** in Craft,
+pick a flower from your harvest and hang the frame on a cottage wall.
+Wren teaches friends to make the umbrella crock. Under **Kitchen and pantry**, try
+Bramble's pie safe with jam crocks on top and copper pans on the wall above.
+Put the dough trough nearby and set the bread board and pie stand on a table.
 
 Open **Journal → Ribbons** for eight shared garden goals. Select a rosette to see
 how to earn it and what is still missing. Your ribbons hang on the wooden rack
@@ -152,9 +197,9 @@ press **E** to read a letter. Each morning brings another one. The last seven st
 in the mailbox, and gifts wait until someone collects them for the whole group.
 Your mail follows you along the Mole Road.
 
-**Inside the cottage**  Press **B** to decorate, exactly as you would outdoors. Any decoration but
-a hive, birdhouse, bee hotel or ladybug logs can stand anywhere on the floor, at any angle.
-Only the way in and the bed stay clear. Festival prizes, the butterfly sanctuary and the
+**Inside the cottage**  Press **B** to decorate. The build bar shows pieces that fit indoors.
+Point at a clear wall for hangings, at a tabletop for small decorations, or at the floor
+for furniture. Leave room for the way in and the bed. Festival prizes, the butterfly sanctuary and the
 mooncap become available as you earn them. Each garden remembers its own room. Friends with building permission can decorate too.
 
 **Visiting neighbors**  Take the fork on the cottage path for Pip or the turn before
@@ -164,8 +209,9 @@ Press E to go inside, read the sealed note on the table or step back out.
 Bramble, Pip, Burdock and Wren still trade at their stalls. Their furniture stays
 in place, and your own quilt is where you sleep.
 
-Every key can be changed under **Settings**, on the Controls page. That is also where to find
-volume, text size, less motion, one press instead of holding, and lighter drawing for older
+Change keys under **Controls**. **Game → Key guide** (or **Button guide**) lists the shortcuts.
+Choose **Comfort** to change text size, put words on paper, reduce motion or use one press
+instead of holding. **View** includes lighter drawing for older
 computers. A new garden starts with a short guide to the first day, which can be switched off.
 
 A controller works too, and the words on screen change to its buttons. These are the names on
@@ -334,7 +380,7 @@ in early spring and from mid autumn. A hard frost ends them. The forecast is alw
 The garden is saved on the host's computer as `garden.save`, in Godot's user data folder for
 the game. Starting a new garden keeps the old file beside it with the date added to its name.
 
-To play together, one person chooses **Host up to three friends**, or opens a garden they are
+To play together, one person chooses **Host up to three friends** (**Host this garden for friends** with a save), or opens a garden they are
 already in from the menu (Esc, then Friends). That page shows the address friends at home type in.
 
 For friends anywhere else, the host presses **Invite friends over the internet** there and sends
@@ -424,6 +470,14 @@ Godot reimport the meshes. Wood and stone pigments pass through `oak_tone` and `
 Finish with `blender --background --python tools/models/finish.py` after running any model script.
 It rounds off the plainest models and paints soft shade into their creases. Models that already
 have it are skipped, so it only touches the ones you rebuilt.
+
+Run `blender --background --python tools/models/play.py` to build the play trail, picnic
+and cottage entry pieces. Run `blender --background --python tools/models/pantry.py`
+for the slide, lookout, three games, umbrella crock and kitchen pieces. Both scripts
+accept a selection after `--`. For instance, `-- seed_pairs` builds the board and
+all four kinds of tile. Run the finish step above, then let Godot import the results.
+The icons for these two sets are the 192 px renders from `tools/icons/bake_icons.gd`,
+copied from `.godot/item_renders/` into `assets/ui/items/` by matching name.
 
 ## Test and review
 

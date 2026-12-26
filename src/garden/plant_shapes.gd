@@ -139,6 +139,24 @@ static func cutting(species: Species) -> ArrayMesh:
 	return _cache[key]
 
 
+## A single bloom pressed flat against the paper, with the same petals as the crop.
+static func pressed(id: String) -> ArrayMesh:
+	var key := "pressed/" + id
+	if not _cache.has(key):
+		var shapes := PlantShapes.new()
+		shapes._rng.seed = 7
+		if id == "marigold":
+			shapes._marigold_bloom(Vector3.ZERO, 0.12, 1.0)
+		else:
+			var forms := PlantForms.new()
+			forms.hold(shapes._mesh, shapes._rng, id, "")
+			forms.add_cut_bloom(Vector3.ZERO, Vector3.BACK)
+		var still := material(id).duplicate() as ShaderMaterial
+		still.set_shader_parameter("sway", 0.0)
+		_cache[key] = shapes._mesh.finish(still)
+	return _cache[key]
+
+
 ## Three cut stems for a vase, scaled so that any flower fits. Its neck is at the origin.
 static func posy(species: Species, variety := "") -> ArrayMesh:
 	var key := "posy/%s/%s" % [species.id, variety]

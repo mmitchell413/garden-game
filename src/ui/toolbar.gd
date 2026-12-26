@@ -102,7 +102,7 @@ func refresh() -> void:
 			_detail_note.text = "Feeds tired soil and fills in holes. Finished plants dug in make more."
 			_detail.visible = true
 		Garden.Tool.BASKET:
-			_detail_title.text = "In the shared basket"
+			_detail_title.text = Controls.fill("Shared basket     {inventory}  harvest")
 			_detail_note.text = GardenWords.stores_text(Session.garden)
 			_detail.visible = true
 		Garden.Tool.HATCHET:

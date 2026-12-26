@@ -376,9 +376,12 @@ func _give(neighbor_id: String) -> String:
 	requests.erase(neighbor_id)
 	var words := Neighbor.find(neighbor_id).thanks
 	if favors[neighbor_id] == Neighbor.FRIEND_AFTER:
+		var lessons := PackedStringArray()
 		for kind in PieceKind.all():
 			if kind.teacher == neighbor_id:
-				words += "\n\nNow, let me show you how I make a %s! You'll find it under Inventory, on the Craft page." % kind.title
+				lessons.append(kind.with_article())
+		if not lessons.is_empty():
+			words += "\n\nLet me show you how I make %s! Look under Inventory, on the Craft page." % " and ".join(lessons)
 	if request["gift"] != "":
 		var gift := Species.find(request["gift"])
 		seeds[gift.id] = seeds.get(gift.id, 0) + gift.packet_seeds

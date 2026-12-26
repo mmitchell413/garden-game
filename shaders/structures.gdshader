@@ -36,7 +36,10 @@ void fragment() {
 	float fade = 1.0 - smoothstep(0.007, 0.04, length(fwidth(paper)));
 	vec3 base = oak_tone(COLOR.rgb) * (0.93 + 0.14 * wash + fade * (0.062 * (stroke - 0.5) + 0.052 * (grain - 0.5)));
 	// Map material only to authored surfaces, leaving nails and reliefs clean.
-	if (UV.x > 21.5 && UV.x < 23.5) {
+	if (UV.x > 1.5 && UV.x < 2.5) {
+		// Planks that run away from the player, along Z.
+		base *= timber(vec2(local.x + 0.39 * local.y, local.z), UV.y);
+	} else if (UV.x > 21.5 && UV.x < 23.5) {
 		vec2 board = UV.x > 22.5 ? local.xy : local.yx;
 		board.x += 0.39 * local.z;
 		base *= timber(board, UV.y);

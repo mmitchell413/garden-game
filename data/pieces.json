@@ -416,6 +416,102 @@
 		"name": "wool rug", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "leans": true, "rug": true, "foot": [1.6, 1.6],
 		"cost": 0, "craft": {"wool": 6}, "note": "Thick, round and undyed. Best with bare feet."
 	},
+	"hopping_round": {
+		"name": "hopping round", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "outdoors": true, "leans": true, "tall": 0.28, "foot": [0.9, 0.9],
+		"cost": 0, "craft": {"wood": 1}, "note": "A slice of oak. Make a trail and hop from ring to ring."
+	},
+	"balance_branch": {
+		"name": "balance branch", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "outdoors": true, "leans": true, "tall": 0.38, "foot": [2.43, 0.61],
+		"cost": 0, "craft": {"wood": 3}, "note": "Flat on top,  with a little bark left for the beetles."
+	},
+	"photo_board": {
+		"name": "harvest photo board", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "outdoors": true, "tall": 1.45, "foot": [2.17, 0.68],
+		"cost": 0, "craft": {"wood": 5, "clay": 2}, "note": "Stand behind the carrot or radish while a friend takes a photo."
+	},
+	"peapod_seesaw": {
+		"name": "peapod seesaw", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "outdoors": true, "taught": "burdock", "seats": [[-0.99, 0.556, 0, 90], [0.99, 0.556, 0, -90]], "tall": 0.96, "foot": [2.91, 0.86],
+		"cost": 0, "craft": {"wood": 6, "willow": 3}, "note": "Sit at either end. A wooden pea balances you until a friend joins in."
+	},
+	"checked_blanket": {
+		"name": "checked picnic blanket", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "leans": true, "rug": true, "tall": 0.04, "foot": [2.6, 1.99],
+		"cost": 0, "craft": {"willow": 5, "clay": 1}, "note": "A soft place for a picnic. Spread it out and set the hamper on top."
+	},
+	"lidded_hamper": {
+		"name": "lidded hamper", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "tall": 0.75, "foot": [0.92, 0.62],
+		"cost": 0, "craft": {"willow": 5, "wood": 1}, "note": "Woven willow with a good strong clasp. Keeps the crumbs in."
+	},
+	"mug_tray": {
+		"name": "four mugs on a tray", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "small": true, "plural": true, "tall": 0.15, "foot": [0.63, 0.39],
+		"cost": 0, "craft": {"wood": 1, "clay": 4}, "note": "Four cups of tea in four hat colors. Small enough for a table."
+	},
+	"pinecone_skittles": {
+		"name": "pinecone skittles", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "outdoors": true, "plural": true, "tall": 0.69, "foot": [1.94, 3.38],
+		"cost": 0, "craft": {"wood": 5, "pinecone": 6}, "note": "Aim from the ball end and roll. Look at the red handle to reset the pins."
+	},
+	"boot_bench": {
+		"name": "boot bench", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[-0.56, 0.5, 0.045, 0], [0.03, 0.5, 0.045, 0]], "top": [1.8, 0.495, 0.54], "tall": 0.5, "foot": [1.85, 0.58],
+		"cost": 0, "craft": {"wood": 4, "willow": 2}, "note": "Sit over four pairs of boots. Someone tiny has moved into the first pair."
+	},
+	"hat_pegs": {
+		"name": "crooked hat pegs", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "hangs": true, "plural": true, "tall": 0.4, "foot": [1.5, 0.33],
+		"cost": 0, "craft": {"wood": 2, "clay": 1}, "note": "Four painted pegs for the cottage wall. Almost in a straight line."
+	},
+	"footprint_mat": {
+		"name": "footprint mat", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "rug": true, "leans": true, "tall": 0.05, "foot": [1.76, 0.97],
+		"cost": 0, "craft": {"willow": 3, "clay": 1}, "note": "The muddy footprints are woven in. We checked."
+	},
+	"pressed_bloom": {
+		"name": "framed pressed bloom", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "hangs": true, "filled": {"name": "framed %s", "note": "One %s pressed on cream paper. Hangs on a cottage wall."}, "tall": 0.82, "foot": [0.7, 0.15],
+		"cost": 0, "craft": {"wood": 2, "flower": 1}, "note": "Choose a flower to press and hang on the cottage wall."
+	},
+	"bark_slide": {
+		"name": "curled bark slide", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "outdoors": true, "tall": 1.72, "foot": [1.14, 3.68],
+		"cost": 0, "craft": {"wood": 6, "willow": 2}, "note": "Hop up the steps and walk onto the smooth bark for a ride down."
+	},
+	"willow_lookout": {
+		"name": "willow lookout", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "outdoors": true, "tall": 2.65, "foot": [2.65, 2.24],
+		"cost": 0, "craft": {"wood": 7, "willow": 5}, "note": "Two stump steps lead up to the best view in the garden."
+	},
+	"ring_toss": {
+		"name": "willow ring toss", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "outdoors": true, "tall": 1.08, "foot": [1.94, 2.12],
+		"cost": 0, "craft": {"wood": 3, "willow": 3}, "note": "Stand behind the flowered stripe. Look left or right and toss a ring over each peg."
+	},
+	"seed_pairs": {
+		"name": "seed packet pairs", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "small": true, "plural": true, "taught": "pip", "tall": 0.15, "foot": [1.04, 0.59],
+		"cost": 0, "craft": {"wood": 3, "clay": 1}, "note": "Turn over two tiles at a time. Find the four matching pairs."
+	},
+	"bee_and_snail": {
+		"name": "bee and snail board", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "small": true, "tall": 0.16, "foot": [0.67, 0.61],
+		"cost": 0, "craft": {"wood": 2, "clay": 2}, "note": "Take turns placing bees and snails. Three in a row wins."
+	},
+	"pie_safe": {
+		"name": "pie safe", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pantry", "top": [1.23, 1.157, 0.63], "taught": "bramble", "tall": 1.16, "foot": [1.25, 0.65],
+		"cost": 0, "craft": {"wood": 6, "clay": 2}, "note": "A cool place for a pie. Peek through the little holes in the doors."
+	},
+	"jam_crocks": {
+		"name": "jam crock trio", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pantry", "small": true, "tall": 0.27, "foot": [0.7, 0.39],
+		"cost": 0, "craft": {"clay": 3, "willow": 1}, "note": "Three little crocks with cloth caps tied snug against ants."
+	},
+	"bread_board": {
+		"name": "bread board", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pantry", "small": true, "tall": 0.22, "foot": [0.71, 0.36],
+		"cost": 0, "craft": {"wood": 2, "clay": 1}, "note": "A crusty loaf for the table. Someone has had the first slice."
+	},
+	"copper_pans": {
+		"name": "hanging copper pans", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pantry", "hangs": true, "plural": true, "tall": 0.86, "foot": [1.42, 0.26],
+		"cost": 0, "craft": {"wood": 2, "clay": 3}, "note": "A row of rosy pans to catch the morning sun on a cottage wall."
+	},
+	"dough_trough": {
+		"name": "dough trough", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pantry", "tall": 0.74, "foot": [0.99, 0.87],
+		"cost": 0, "craft": {"wood": 4, "willow": 1}, "note": "A standing trough with a batch of dough tucked in to rise."
+	},
+	"pie_stand": {
+		"name": "pie stand", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pantry", "small": true, "tall": 0.4, "foot": [0.52, 0.52],
+		"cost": 0, "craft": {"clay": 3, "wood": 1}, "note": "A little lattice pie on a pedestal. Put it in the middle of a picnic."
+	},
+	"umbrella_crock": {
+		"name": "umbrella crock", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "taught": "wren", "tall": 1.2, "foot": [0.67, 0.48],
+		"cost": 0, "craft": {"clay": 3, "willow": 2}, "note": "A dry spot by the door for a pair of dripping umbrellas."
+	},
 	"woolly_footstool": {
 		"name": "woolly footstool", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "seats": [[0, 0.37, 0, 0]], "foot": [0.66, 0.56],
 		"cost": 0, "craft": {"wool": 4, "wood": 2}, "note": "Three parts goat, one part stool."

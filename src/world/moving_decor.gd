@@ -9,7 +9,8 @@ extends Node3D
 const PART := "res://assets/models/structures/%s.glb"
 const MOVES: Array[String] = ["garden_gate", "whirligig", "sundial", "bubble_stone", "rocking_chair", "toadstool_seat",
 	"swing_seat", "hanging_basket", "wind_bells", "frog_spout", "clay_stove", "willow_tunnel", "wishing_well",
-	"shell_chime", "bamboo_tipper"]
+	"shell_chime", "bamboo_tipper", "peapod_seesaw", "pinecone_skittles"]
+const AXLE_HEIGHT := Vector3(0, 0.42, 0)
 ## How close a gnome comes before the gate opens, and how far it swings.
 const GATE_REACH := 1.5
 const GATE_ANGLE := 1.62
@@ -84,10 +85,16 @@ var _has_knocked := true
 var _leaves_of := -1
 var _smoke: CPUParticles3D
 var _drops: CPUParticles3D
+var _pea: MeshInstance3D
+var _pins: Array[MeshInstance3D] = []
+var _handle: MeshInstance3D
+var _hedgehog: MeshInstance3D
+var _game: GamePieces
+static var _idle_lane := Skittles.new()
 
 
 static func moves(kind: PieceKind) -> bool:
-	return kind.id in MOVES
+	return kind.id in MOVES or kind.id in Minigame.KINDS
 
 
 static func sway_of(piece: int) -> Transform3D:
@@ -110,7 +117,19 @@ func setup(id: int, piece: Dictionary) -> void:
 	_id = id
 	_kind = PieceKind.find(piece["kind"])
 	_time = id * 1.7
+	if _kind.id in Minigame.KINDS:
+		_game = GamePieces.new(self, id, _kind.id)
 	match _kind.id:
+		"peapod_seesaw":
+			_part = _add("seesaw_plank", AXLE_HEIGHT)
+			_pea = _add("seesaw_pea", Vector3.UP * 0.237, _part)
+		"pinecone_skittles":
+			_part = _add("skittles_ball", Skittles.ball_at(0, 0))
+			_handle = _add("skittles_handle", Vector3(-0.686, 0.35, 1.32))
+			_hedgehog = _add("cone_hedgehog", Vector3(0, 0.22, -1.28))
+			_hedgehog.scale = Vector3.ONE * 0.78
+			for i in Skittles.GROOVES.size():
+				_pins.append(_add("skittles_pin", Skittles.pin_at(i)))
 		"garden_gate":
 			_part = _add("garden_gate_leaf", HINGE)
 		"whirligig":
@@ -157,8 +176,15 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if _game:
+		_game.update(delta)
+		return
 	_time += delta
 	match _kind.id:
+		"peapod_seesaw":
+			_seesaw(delta)
+		"pinecone_skittles":
+			_skittles()
 		"garden_gate":
 			_open = lerpf(_open, _wanted_opening() if _id else 0.0, 1.0 - exp(-GATE_EASE * delta))
 			_part.rotation.y = _open * GATE_ANGLE
@@ -189,6 +215,47 @@ func _process(delta: float) -> void:
 			_dress_tunnel()
 		"wishing_well":
 			_drip(delta)
+
+
+## Both riders follow the same pivot. A little pea rolls over to the vacant seat.
+func _seesaw(delta: float) -> void:
+	if not _id:
+		return
+	var left := Session.seated.values().has(Vector2i(_id, 0))
+	var right := Session.seated.values().has(Vector2i(_id, 1))
+	var side := float(int(left) - int(right))
+	_pea.position.x = move_toward(_pea.position.x, side, 2.0 * delta)
+	_pea.position.y = 0.237 + 0.06 * smoothstep(0.42, 0.73, absf(_pea.position.x))
+	_swing = move_toward(_swing, 1.0 if left or right else 0.0, delta * 1.6)
+	var angle := 0.0 if Settings.less_motion else _swing * (0.184 * sin(_time * 2.25) + side * 0.025)
+	_part.rotation.z = angle
+	_sways[_id] = Transform3D(_part.basis, AXLE_HEIGHT - _part.basis * AXLE_HEIGHT)
+
+
+func _skittles() -> void:
+	var game: Skittles = Session.lanes.get(_id, _idle_lane)
+	var t := game.seconds() if not Settings.less_motion else Skittles.RETURN
+	var rolling := game.aim != Skittles.NONE and game.aim != Skittles.RESET and t < Skittles.RETURN
+	var targeting := _id != 0 and Session.aiming.x == _id and game.can_play(Session.aiming.y)
+	var groove := Session.aiming.y if targeting and Session.aiming.y != Skittles.RESET else 0
+	_part.position = Skittles.ball_at(game.aim, t) if rolling else Skittles.ball_at(groove, 0)
+	_part.rotation.x = (_part.position.z - Skittles.START) / 0.113
+	_handle.rotation.x = 0.24 if targeting and Session.aiming.y == Skittles.RESET else 0.0
+	if game.aim == Skittles.RESET and t < 0.48:
+		_handle.rotation.x = 0.72 * sin(t * PI / 0.48)
+	_hedgehog.visible = game.pins == 0 and t > 1.55
+	if _hedgehog.visible:
+		# The hedgehog hops over the back rail, gathering each row on its way.
+		var along := smoothstep(1.55, Skittles.RETURN, t)
+		_hedgehog.position.y = 0.22 + 0.28 * sin(PI * smoothstep(1.55, 2.1, t))
+		_hedgehog.position.z = lerpf(-1.33, -0.28, along)
+	for i in _pins.size():
+		var fall := game.fall(i, t)
+		if _id and is_inside_tree() and _pins[i].rotation.x > -0.1 and fall > 0.065 and game.before & (1 << i) and game.busy():
+			Sounds.play_at("knock", _pins[i].global_position, -9.0, "Effects", 1.17)
+		_pins[i].rotation.x = -PI * 0.5 * fall
+		_pins[i].position.y = 0.22 + 0.078 * fall
+		_pins[i].visible = not _hedgehog.visible or _pins[i].position.z > _hedgehog.position.z + 0.1
 
 
 ## Away from whoever comes, so it never swings in their face.

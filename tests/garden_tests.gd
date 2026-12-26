@@ -79,6 +79,8 @@ func _ready() -> void:
 	_test_furnishings()
 	_test_ingredients()
 	_test_showpieces()
+	_test_play_pieces()
+	_test_minigames()
 	_test_tops_and_walls()
 	_test_gates()
 	await _test_using_tools()
@@ -2517,17 +2519,16 @@ func _test_furnishings() -> void:
 	_check(Garden.from_dictionary(saved) == null, "invalid furniture rejected")
 
 
-## Each neighbor shows one showpiece to a friend.
+## A neighbor may teach several recipes on the same visit.
 func _test_showpieces() -> void:
-	var garden := Garden.new()
-	var market := garden.market
-	var taught: Dictionary[String, PieceKind] = {}
-	for kind in PieceKind.all():
-		if kind.teacher != "":
-			taught[kind.teacher] = kind
-	_equal(taught.size(), Neighbor.all().size(), "every neighbor has something to teach")
 	for neighbor in Neighbor.all():
-		var kind := taught[neighbor.id]
+		_check(PieceKind.all().any(func(kind: PieceKind) -> bool: return kind.teacher == neighbor.id), "every neighbor has something to teach")
+	for kind in PieceKind.all():
+		if kind.teacher == "":
+			continue
+		var neighbor := Neighbor.find(kind.teacher)
+		var garden := Garden.new()
+		var market := garden.market
 		market.materials = kind.craft.duplicate()
 		market.favors[neighbor.id] = Neighbor.FRIEND_AFTER - 1
 		_check(garden.craft(kind.id).is_empty() and not market.can_craft(kind), "a %s has to be learned" % kind.title)
@@ -2542,6 +2543,104 @@ func _test_showpieces() -> void:
 		market.add_produce("radish", 2, 1.0)
 		market.requests[neighbor.id] = {"species": "radish", "count": 2, "coins": 5, "gift": ""}
 		_check(not market._give(neighbor.id).contains(kind.title), "it is only shown once")
+
+
+func _test_play_pieces() -> void:
+	var garden := Garden.new()
+	garden.market.materials = {"wood": 100, "willow": 60, "clay": 60, "pinecone": 6}
+	for friend in ["burdock", "pip", "bramble", "wren"]:
+		garden.market.favors[friend] = Neighbor.FRIEND_AFTER
+	garden.market.add_produce("pansy", 1, 1.0)
+	for id: String in ["hopping_round", "balance_branch", "photo_board", "peapod_seesaw", "pinecone_skittles",
+			"checked_blanket", "lidded_hamper", "mug_tray", "boot_bench", "hat_pegs", "footprint_mat", "pressed_bloom/pansy",
+			"bark_slide", "willow_lookout", "ring_toss", "seed_pairs", "bee_and_snail", "pie_safe", "jam_crocks", "bread_board",
+			"copper_pans", "dough_trough", "pie_stand", "umbrella_crock"]:
+		_check(not garden.craft(id).is_empty(), "can make " + id)
+		var kind := PieceKind.find(id)
+		var model := PieceModel.create(kind, kind.size)
+		_check((model.get_child(0) as MeshInstance3D).mesh.get_aabb().size.length() > 0.1, "model for " + id)
+		model.free()
+	var high := Vector3(3.9, 1.55, -1.9)
+	_check(not garden.decorate("pressed_bloom/pansy", high, high, -PI / 2, true).is_empty(), "pressed flower hangs on the wall")
+	_check(Garden.from_dictionary(garden.to_dictionary()).layout.pieces.values().any(
+		func(piece: Dictionary) -> bool: return piece.kind == "pressed_bloom/pansy"), "frame remembers its one flower")
+	for species in Species.all():
+		if species.picture == "flower":
+			_check(PlantShapes.pressed(species.id).get_aabb().size.length() > 0.01, "press a " + species.title)
+	var bench := Vector3(1.2, 0, -0.4)
+	_check(not garden.decorate("footprint_mat", bench, bench, 0, true).is_empty(), "mat goes on the floor")
+	_check(not garden.decorate("boot_bench", bench, bench, 0, true).is_empty(), "bench sits over mat")
+	var top := bench + Vector3(0.59, 0.495, 0)
+	_check(not garden.decorate("mug_tray", top, top, 0, true).is_empty(), "tray sits at the end of the bench")
+	var safe := Vector3(3.56, 0, 1.84)
+	_check(not garden.decorate("pie_safe", safe, safe, -PI / 2, true).is_empty(), "pie safe in the cottage")
+	var jars := safe + Vector3.UP * 1.157
+	_check(not garden.decorate("jam_crocks", jars, jars, -PI / 2, true).is_empty(), "crocks on the pie safe")
+	var pans := Vector3(3.86, 1.66, 1.84)
+	_check(not garden.decorate("copper_pans", pans, pans, -PI / 2, true).is_empty(), "pans hang above the jam")
+	var lane := Skittles.new()
+	var feet := Vector3(0, 0, 2.2)
+	_equal(Skittles.target(feet, Vector3(-0.686, 0.5, 1.32) - feet), Skittles.RESET, "look at the reset handle")
+	_equal(Skittles.target(Vector3.ZERO, Vector3.FORWARD), Skittles.NONE, "only from the front")
+	for groove in range(-2, 3):
+		var forward := Vector3(Skittles.CENTER + groove * Skittles.STEP, 0, -0.75) - feet
+		_equal(Skittles.target(feet, forward), groove, "can aim for groove %d" % groove)
+		lane.begin(lane.pins, groove)
+		_check(lane.busy() and lane.before != lane.pins, "only one ball, hit the chosen pins")
+		_check(Skittles.ball_at(groove, Skittles.RETURN).is_equal_approx(Skittles.ball_at(0, 0)), "ball returns to the start")
+	_equal(lane.pins, 0, "all six down")
+	var late := Skittles.new()
+	late.begin(lane.before, lane.aim, 1.7)
+	_check(late.pins == 0 and late.busy() and late.can_play(Skittles.RESET), "a late joiner sees the same final roll")
+	var corner := Vector3(-0.9, 0, 2.2)
+	_equal(Skittles.target(corner, Vector3(-0.05, -0.6, -0.75) - corner), 0, "can aim past the handle from the left")
+	lane.begin(lane.pins, Skittles.RESET)
+	_equal(lane.pins, Skittles.ALL, "all six up")
+
+
+func _test_minigames() -> void:
+	var eyes := Vector3(0.3, 1.0, 1.6)
+	var feet := eyes - Vector3.UP
+	for kind: String in ["seed_pairs", "bee_and_snail"]:
+		for i in (8 if kind == "seed_pairs" else 9):
+			_equal(Minigame.target(kind, eyes, eyes.direction_to(Minigame.cell(kind, i)), feet), i, "can aim at each square of " + kind)
+	var pairs := Minigame.new("seed_pairs")
+	_check(pairs.play(0) and not pairs.play(1), "wait until the tile is turned")
+	pairs.started -= 2000
+	_check(not pairs.play(0), "a tile cannot match itself")
+	var other := (pairs.deck[0] + 1) % 4
+	_check(pairs.play(pairs.deck.find(other)), "another plant")
+	var visitor := Minigame.from_host(pairs.snapshot())
+	_check(visitor.deck == pairs.deck and visitor.face_up(0) and visitor.busy(), "a visitor sees the mismatch")
+	visitor.started -= 2000
+	_check(not visitor.face_up(0), "mismatch turns back over")
+	for seed in 4:
+		_check(visitor.play(visitor.deck.find(seed)), "turn up a seed")
+		visitor.started -= 2000
+		_check(visitor.play(visitor.deck.rfind(seed)), "turn up its match")
+		visitor.started -= 2000
+	_check(visitor.complete() and visitor.play(0) and visitor.deck.is_empty(), "clear the completed set for a fresh deal")
+	var board := Minigame.new("bee_and_snail")
+	for move in [0, 1, 4, 2, 8]:
+		_check(board.play(move), "take turns on empty squares")
+		board.started -= 500
+	_check(board.complete() and board.line() == 273 and board.prompt(0).contains("Bees win"), "a diagonal wins")
+	_check(board.play(4) and board.marks == 0 and board.snails == 0, "start again")
+	for move in [4, 0, 2, 6, 3, 5, 1, 7, 8]:
+		_check(board.play(move), "fill the board")
+		board.started -= 500
+	_check(board.complete() and not board.line(), "draw with nine counters")
+	var rings := Minigame.new("ring_toss")
+	_check(not rings.play(25) and rings.play(8) and rings.marks == 0, "a toss between pegs misses")
+	for i in 3:
+		var peg := Vector3((i - 1) * Minigame.PEG_GAP, 0.7, Minigame.PEG_Z)
+		var aim := Minigame.target("ring_toss", eyes, eyes.direction_to(peg), feet)
+		rings.started -= 2000
+		_check(rings.play(aim) and Minigame.peg(aim) == i, "land a ring on peg %d" % i)
+		if i < 2:
+			rings.started -= 2000
+			_check(not rings.play(aim), "leave landed rings in place")
+	_check(rings.complete() and not rings.play(4), "wait for the last ring to land")
 
 
 ## Crops and flowers as ingredients, and vases that remember their flower.
@@ -2702,6 +2801,129 @@ func _sit_down(gnome: Gnome, press: InputEventAction) -> void:
 	_check(not Session.garden.layout.pieces.has(bench), "and then the bench can go")
 
 
+func _play_outdoors(gnome: Gnome, press: InputEventAction) -> void:
+	var spot := MapData.area_middle(Rect2i(8, 8, 1, 1))
+	var feet := spot + Vector3(0, 0, 2.24)
+	gnome.stand_at(feet)
+	gnome.face(0.0)
+	Session.garden.market.store("pinecone_skittles", 1)
+	Session.decorate("pinecone_skittles", spot, spot, 0.0, false)
+	var lane := Session.garden.layout.free_at(spot)
+	_check(lane != 0, "skittles fit the lawn")
+	if not lane:
+		return
+	Session.play_skittles(lane, 2, feet + Vector3.BACK * 20)
+	_check(Session.lanes.is_empty(), "a faraway player cannot take a turn")
+	gnome.belt._look()
+	_equal(Session.aiming, Vector2i(lane, 0), "looking along the lane aims at the middle")
+	gnome.belt._unhandled_input(press)
+	if not Session.lanes.has(lane):
+		_check(false, "interact rolls the ball")
+		return
+	var game := Session.lanes[lane]
+	_equal(game.pins, 46, "both middle cones fall")
+	Session.play_skittles(lane, 2, feet)
+	_equal(game.pins, 46, "the ball has to come back first")
+	game.started -= 3000
+	Session.play_skittles(lane, 2, feet)
+	_equal(game.pins, 14, "the next roll leaves the first cones down")
+	Session.play_skittles(lane, Skittles.RESET, feet)
+	_equal(game.pins, Skittles.ALL, "the lever can reset a roll in progress")
+	_check(gnome.belt.game_prompt().contains("Standing"), "the player can see the reset in progress")
+	Session.arrange(lane, spot, PI)
+	_check(not Session.lanes.has(lane), "turning the lane starts fresh")
+	Session.take_back(lane)
+	Session.garden.market.store("peapod_seesaw", 1)
+	Session.decorate("peapod_seesaw", spot, spot, 0.0, false)
+	var seesaw := Session.garden.layout.free_at(spot)
+	var motion := MovingDecor.new()
+	add_child(motion)
+	motion.setup(seesaw, {"kind": "peapod_seesaw"})
+	Session.sit(seesaw, 0)
+	motion._process(0.6)
+	_check(motion._pea.position.x > 0.95, "the pea balances one rider")
+	Session._apply_seat(2, Vector2i(seesaw, 1))
+	motion._process(0.6)
+	_check(is_zero_approx(motion._pea.position.x), "the pea makes room for a second rider")
+	Session._apply_seat(2, Session.NO_SEAT)
+	Session.stand_up()
+	Session.take_back(seesaw)
+	motion.free()
+
+
+func _ride_slide(gnome: Gnome) -> void:
+	var spot := MapData.area_middle(Rect2i(8, 8, 1, 1))
+	Session.garden.market.store("bark_slide", 1)
+	Session.decorate("bark_slide", spot, spot, PI / 2, false)
+	var slide := Session.garden.layout.free_at(spot)
+	_check(slide != 0, "room for the slide")
+	if not slide:
+		return
+	gnome.stand_at(spot + Vector3(0.24, 1.22, 0))
+	for i in 55:
+		await get_tree().physics_frame
+		gnome.walk(Vector2.ZERO, false, 1.0 / 60)
+	_check(gnome.position.x > spot.x + 1.7 and gnome.position.y < spot.y + 0.25,
+		"slide carries a gnome down the turned chute, reached %s" % (gnome.position - spot))
+	Session.take_back(slide)
+
+
+func _play_inside(gnome: Gnome, press: InputEventAction) -> void:
+	var spot := Vector3(1.1, 0, -0.7)
+	var top := spot + Vector3.UP * 0.7
+	Session.garden.market.store("picnic_table", 1)
+	Session.decorate("picnic_table", spot, spot, 0, true)
+	var table := Session.garden.layout.free_at(spot, true)
+	Session.garden.market.store("seed_pairs", 1)
+	Session.decorate("seed_pairs", top, top, PI, true)
+	var board := 0
+	for id in Session.garden.layout.pieces:
+		if Session.garden.layout.kind_of(id).id == "seed_pairs":
+			board = id
+	_check(table != 0 and board != 0, "a board on the cottage table")
+	if not board or not table:
+		return
+	Session.play_game(board, 2, spot)
+	_check(not Session.games.has(board), "a player outside cannot turn a tile inside")
+	gnome.stand_at(MapData.ROOM + spot + Vector3(0, 0, 1.2))
+	Session.sit(table, 0)
+	for i in 45:
+		gnome._physics_process(1.0 / 60)
+	var target := BuildView.pose_of(Session.garden.layout.pieces[board]) * Minigame.cell("seed_pairs", 2)
+	var look := gnome.belt.global_position.direction_to(target)
+	gnome.face(atan2(-look.x, -look.z))
+	gnome.pitch = asin(look.y)
+	gnome._physics_process(1.0 / 60)
+	gnome.belt._look()
+	_equal(Session.aiming, Vector2i(board, 2), "can aim at the turned board while sitting")
+	_check(gnome.belt.room_prompt().contains("tile"), "prompt for the game")
+	gnome.belt._unhandled_input(press)
+	_check(Session.games.has(board) and Session.games[board].first == 2, "interact turns over a tile")
+	if Session.games.has(board):
+		var motion := MovingDecor.new()
+		motion.setup(board, {"kind": "seed_pairs"})
+		var tile := motion.get_child(2) as MeshInstance3D
+		_check(tile.basis.y.y < -0.99, "visitors see the turned tile picture up")
+		Session.games[board].started -= 1000
+		Session._apply_game(Session.own_id(), board, 0, 3, gnome.position)
+		_equal(Session.games[board].serial, 1, "a late press for the same turn is ignored")
+		var deck := Session.games[board].deck
+		Session.play_game(board, deck.find((deck[2] + 1) % 4), gnome.position)
+		Session.games[board].started -= 2000
+		for i in 20:
+			motion._process(1.0 / 60)
+		_check(tile.basis.y.y > 0.99, "an unmatched tile turns picture down again")
+		motion.free()
+	Session.stand_up()
+	gnome._physics_process(1.0 / 60)
+	Session.take_back(board)
+	_check(not Session.games.has(board), "putting the game away clears the deal")
+	Session.take_back(table)
+	gnome.pitch = 0.0
+	gnome._eyes.rotation.x = 0.0
+	gnome.face(0.0)
+
+
 func _test_using_tools() -> void:
 	var world := World.new()
 	add_child(world)
@@ -2714,6 +2936,8 @@ func _test_using_tools() -> void:
 	var press := InputEventAction.new()
 	press.pressed = true
 	press.action = "interact"
+	_play_outdoors(gnome, press)
+	await _ride_slide(gnome)
 	gnome.stand_at(Place.here.map().on_ground(Place.here.map().door))
 	gnome.belt._look()
 	gnome.belt._unhandled_input(press)
@@ -2722,6 +2946,7 @@ func _test_using_tools() -> void:
 		await get_tree().physics_frame
 		gnome.walk(Vector2.ZERO, false, 1.0 / 60)
 	_check(gnome.is_on_floor(), "room floor supports the player")
+	_play_inside(gnome, press)
 	await _sit_down(gnome, press)
 	await _decorate_room(gnome, press)
 	gnome.stand_at(MapData.ROOM + Vector3(-2.95, 0, -0.1))
