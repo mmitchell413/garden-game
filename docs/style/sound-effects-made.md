@@ -12,6 +12,8 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
   the highs afterwards.
 - "Bamboo water fountain" gives running water. Ask for the bamboo tube alone.
 - Asking for "then silence" does not give a clean end. Cut it instead.
+- "Warm, mellow, not sharp" turned chopping into a soft thud nobody noticed. A tool needs its bite: ask
+  for the blade and the splitting wood, and level it with the other tools.
 - Check the notes of every chime, and move them to one key.
 
 ## Prompts
@@ -29,7 +31,8 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 | `basket` | 0.6 | One potato dropped gently into a basket, soft low round thump. Close-up, dry recording, warm. |
 | `basket` (under it) | 0.8 | Small vegetable set down in a woven wicker basket, one soft knock and a faint wicker creak. Close-up, dry recording, warm. |
 | `knock` | 0.6 | Small wooden board set down on soil, one warm hollow wooden knock. Close-up, dry recording, soft and rounded. |
-| `chop` | 0.6 | Small hatchet tapping into a dry log once, warm woody chop, mellow. Close-up, dry recording, not sharp. |
+| `chop` | 0.8 | One axe blow chopping into a firewood log, solid woody thock as the blade bites, with a short dry crackle of splitting wood fibers. Close-up, dry recording outdoors, satisfying, warm. |
+| `chop` (under it) | 0.8 | Hatchet chopping wood, one single hit: crisp chop into a dry log, hollow wooden knock and a few small wood chips falling. Close-up, dry recording, pleasant, not metallic. |
 | `crack` | 0.6 | One dull low thunk of a rock knocked against a big boulder, muffled, earthy, deep. Close-up, dry recording. |
 | `crack` (under it) | 0.8 | Small stone chipped once with a little hammer, soft stony clack and a few pebbles falling. Close-up, dry recording, mellow, not ringing. |
 | `brush` | 0.9 | Soft bristle brush sweeping lightly over paper, two short airy strokes. Close-up, dry recording. |

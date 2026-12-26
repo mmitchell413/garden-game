@@ -27,7 +27,7 @@ PEAK = 0.7
 # How loud the loudest tenth of a second is, in decibels, as an ear would weigh it.
 LOUDNESS = {
     "dig": -22, "till": -21, "plant": -26, "water": -20, "snip": -26, "pick": -25, "pull": -24,
-    "basket": -25, "knock": -24, "chop": -28, "crack": -27, "brush": -24, "step_grass": -27, "step_stone": -26,
+    "basket": -25, "knock": -24, "chop": -21, "crack": -27, "brush": -24, "step_grass": -27, "step_stone": -26,
     "step_wood": -30, "step_snow": -24, "step_sand": -26, "page": -24, "tap": -29, "dull": -32, "coins": -23,
     "clink": -22, "rattle": -29, "tock": -24, "drip": -21, "door": -26, "robin": -20, "songbird": -22,
     "dove": -20, "owl": -23, "gull": -22, "bee": -27, "frog": -25, "meow": -20, "purr": -30,
@@ -54,7 +54,7 @@ RECIPES = {
     "pull": dict(top=5000, speed=0.92, begin=-12),
     "basket": dict(takes="basketb", top=5000, main=True, longest=0.45, under=("basket", 0.8, 3500, 0.3)),
     "knock": dict(top=6000, main=True),
-    "chop": dict(top=5000, main=True),
+    "chop": dict(takes=["chopb_1", "chopb_3", "chopb_4", ("chopb_3", 0.86)], top=6500, main=True, longest=0.5, under=("chopc", 0.92, 4000, 0.8)),
     "crack": dict(takes="crackb", top=5000, main=True, longest=0.45, under=("crack", 0.6, 3500, 0.35)),
     "brush": dict(takes="brushb", top=5500, low=300),
     "step_grass": dict(low=120, top=5000, main=True, longest=0.32, under=("step_grassb", 0.85, 4500, 0.7)),
