@@ -82,6 +82,11 @@ func _test_garden_kit() -> void:
 			_check(extra.x > 0.0 and extra.y > 0.0 and extra.x < 0.65 and extra.y < 0.65,
 				"%s rails fit the footprint %s" % [kind, size])
 			model.free()
+	for texture: Texture2D in [ToolIcons.songbird(0), ToolIcons.item("flower_vase/marigold", 42),
+			ToolIcons.ribbon("c84130", 42), ToolIcons.shadow("pea", Color.BLACK, 42), ToolIcons.weather(DayWeather.Kind.SUN, 42)]:
+		_equal(texture.get_size(), Vector2(42, 42), "the icon fits its logical slot")
+		var source := texture.get_image()
+		_check(source.get_width() >= 128 and source.has_mipmaps(), "the icon retains high-resolution pixels")
 	var wildlife := {}
 	for group in [[Market.WINGS.GUIDE.BIRD_NAMES, ToolIcons.songbird],
 			[Market.WINGS.NAMES, ToolIcons.insect], [Market.FISH.NAMES, ToolIcons.fish]]:
@@ -93,8 +98,10 @@ func _test_garden_kit() -> void:
 			wildlife[pixels] = true
 	var icons := {}
 	for species in Species.all():
-		var icon := ToolIcons.plant(species, 34).get_image()
-		_equal(icon.get_size(), Vector2i(34, 34), species.id + " fits the stall row")
+		var texture := ToolIcons.plant(species, 34)
+		_equal(texture.get_size(), Vector2(34, 34), species.id + " fits the stall row")
+		var icon := texture.get_image()
+		_check(icon.get_width() >= 128 and icon.has_mipmaps(), species.id + " keeps its painted detail")
 		_check(icon.get_used_rect().has_area(), species.id + " has a visible icon")
 		var fingerprint := hash(icon.get_data())
 		_check(not icons.has(fingerprint), species.id + " has a distinct icon")

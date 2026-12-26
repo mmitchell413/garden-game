@@ -87,17 +87,17 @@ static func item(id: String, size := 72) -> Texture2D:
 		return CozyTheme.art(PIECES[id], size)
 	var key := "item:%s:%d" % [id, size]
 	if not _cache.has(key):
-		var image: Image = (load("res://assets/ui/items/%s.png" % id.get_slice("/", 0)) as Texture2D).get_image()
+		var image: Image = (load("res://assets/ui/items/%s.png" % id.get_slice("/", 0)) as Texture2D).get_image().duplicate()
 		if id.contains("/"):
 			# A variant wears its flower in the corner.
-			var badge := plant(Species.find(id.get_slice("/", 1)), 92).get_image()
-			image = image.duplicate()
+			var badge_size := roundi(image.get_width() * 92.0 / 192.0)
+			var badge: Image = plant(Species.find(id.get_slice("/", 1)), badge_size).get_image().duplicate()
+			badge.clear_mipmaps()
+			badge.resize(badge_size, badge_size, Image.INTERPOLATE_LANCZOS)
 			image.convert(Image.FORMAT_RGBA8)
 			badge.convert(Image.FORMAT_RGBA8)
 			image.blend_rect(badge, Rect2i(Vector2i.ZERO, badge.get_size()), image.get_size() - badge.get_size())
-		image.fix_alpha_edges()
-		image.resize(size, size, Image.INTERPOLATE_LANCZOS)
-		_cache[key] = ImageTexture.create_from_image(image)
+		_cache[key] = CozyTheme.icon_texture(image, size)
 	return _cache[key]
 
 
@@ -189,12 +189,13 @@ static func _own_bloom(id: String, size: int) -> Texture2D:
 		var like := Species.find(LIKE[genes["shape"]])
 		var image: Image = plant(like, size).get_image().duplicate()
 		var usual := Color(PETALS[like.id])
-		for y in size:
-			for x in size:
+		var width := image.get_width()
+		for y in image.get_height():
+			for x in image.get_width():
 				var pixel := image.get_pixel(x, y)
 				# Leaves and golden middles keep their own color.
 				var away := absf(wrapf(pixel.h - usual.h, -0.5, 0.5))
-				var from_middle := Vector2(x - size * 0.5, y - size * 0.44).length() / size
+				var from_middle := Vector2(x - width * 0.5, y - width * 0.44).length() / width
 				# Only single flowers show their golden middle.
 				var is_gold: bool = genes["shape"] in ["cactus", "dinner-plate"] and from_middle < 0.24 and pixel.h < 0.18
 				if pixel.a == 0.0 or (away > 0.09 and not is_gold):
@@ -203,7 +204,7 @@ static func _own_bloom(id: String, size: int) -> Texture2D:
 				var light := pixel.get_luminance() / usual.get_luminance()
 				var made := paint * light if light < 1.0 else paint.lerp(Color.WHITE, minf(light - 1.0, 1.0) * 0.5)
 				image.set_pixel(x, y, Color(made, pixel.a))
-		_cache[key] = ImageTexture.create_from_image(image)
+		_cache[key] = CozyTheme.icon_texture(image, size)
 	return _cache[key]
 
 
@@ -240,7 +241,7 @@ static func shadow(id: String, color: Color, size := 54) -> Texture2D:
 		for y in image.get_height():
 			for x in image.get_width():
 				image.set_pixel(x, y, Color(color, image.get_pixel(x, y).a))
-		_cache[key] = ImageTexture.create_from_image(image)
+		_cache[key] = CozyTheme.icon_texture(image, size)
 	return _cache[key]
 
 
@@ -250,10 +251,7 @@ static func _cell(name: String, sheet: Image, index: int, size: int) -> Texture2
 	if not _cache.has(key):
 		var columns := sheet.get_width() / 128
 		var image := sheet.get_region(Rect2i(Vector2i(index % columns, index / columns) * 128, Vector2i(128, 128)))
-		if size != 128:
-			image.fix_alpha_edges()
-			image.resize(size, size, Image.INTERPOLATE_LANCZOS)
-		_cache[key] = ImageTexture.create_from_image(image)
+		_cache[key] = CozyTheme.icon_texture(image, size)
 	return _cache[key]
 
 
@@ -281,13 +279,13 @@ static func _detail(index: int, size: int, dye := "") -> Texture2D:
 		var image: Image = _cell(id, _details, index, size).get_image().duplicate()
 		var paint := Color(dye)
 		# Dye the blue paint, keeping stripes, eyes and highlights.
-		for y in size:
-			for x in size:
+		for y in image.get_height():
+			for x in image.get_width():
 				var pixel := image.get_pixel(x, y)
 				if pixel.a == 0 or absf(pixel.h - 0.60) > 0.095 or pixel.s < 0.12:
 					continue
 				var shade := pixel.v / 0.80
 				var tinted := Color.from_hsv(paint.h, paint.s, minf(paint.v * shade, 1.0), pixel.a)
 				image.set_pixel(x, y, pixel.lerp(tinted, smoothstep(0.12, 0.42, pixel.s)))
-		_cache[key] = ImageTexture.create_from_image(image)
+		_cache[key] = CozyTheme.icon_texture(image, size)
 	return _cache[key]

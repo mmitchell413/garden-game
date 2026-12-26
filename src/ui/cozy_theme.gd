@@ -91,10 +91,25 @@ static func art(part: Art, width: int) -> Texture2D:
 			_sheets[sheet] = sheet.get_image()
 		var region: Rect2i = REGIONS[part]
 		var image: Image = _sheets[sheet].get_region(region)
-		image.fix_alpha_edges()
-		image.resize(width, roundi(width * float(region.size.y) / region.size.x), Image.INTERPOLATE_LANCZOS)
-		_textures[key] = ImageTexture.create_from_image(image)
+		if part in [Art.BOOK, Art.PAPER_SLIP, Art.GREEN, Art.STITCH]:
+			# Nine-patch margins are measured in source pixels.
+			image.fix_alpha_edges()
+			image.resize(width, roundi(width * float(region.size.y) / region.size.x), Image.INTERPOLATE_LANCZOS)
+			_textures[key] = ImageTexture.create_from_image(image)
+		else:
+			_textures[key] = icon_texture(image, width)
 	return _textures[key]
+
+
+## Keep the original pixels for larger windows. Only the layout uses logical units.
+## Mipmaps let the canvas sample a smaller image when the icon is drawn small.
+static func icon_texture(image: Image, width: int) -> ImageTexture:
+	image.fix_alpha_edges()
+	image.generate_mipmaps()
+	var texture := ImageTexture.create_from_image(image)
+	var height := roundi(width * float(image.get_height()) / image.get_width())
+	texture.set_size_override(Vector2i(width, height))
+	return texture
 
 
 static func painted(part: Art, padding: int, tint := Color.WHITE) -> StyleBoxTexture:
