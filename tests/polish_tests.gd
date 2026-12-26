@@ -20,6 +20,7 @@ func _ready() -> void:
 	_test_soil_models()
 	_test_stepping_stones()
 	_test_gnome()
+	_test_tool_strokes()
 	_test_painted_materials()
 	_test_tools()
 	_test_first_person_tools()
@@ -206,6 +207,54 @@ func _test_gnome() -> void:
 	for arm in model._arms:
 		_check(arm.scale.is_equal_approx(Vector3.ONE), "sleeves return to resting length")
 	model.free()
+
+
+## Check the working ends in the gnome's frame, including the shift of weight at the hips.
+func _edge(model: GnomeModel) -> Vector3:
+	var wrist := model._torso.transform * model._arms[1].transform
+	return wrist * model._gloves[1].position + wrist.basis * model._held.basis * ToolModel.EDGES[model._tool]
+
+
+func _test_tool_strokes() -> void:
+	var model := GnomeModel.new()
+	model.dress(GnomeProfile.create("Pip", 0))
+	var saved := Settings.less_motion
+	Settings.less_motion = false
+	for tool in [Garden.Tool.PICK, Garden.Tool.HATCHET]:
+		model.hold_tool(tool)
+		var rest := _edge(model)
+		model.swing_tool(Vector3(0, 0.41, -1.2))
+		model.animate(ToolModel.HIT_SECONDS * 0.5, 0.0, -0.4)
+		var high := _edge(model)
+		model.animate(ToolModel.HIT_SECONDS * 0.5, 0.0, -0.4)
+		var hit := _edge(model)
+		_check(high.y > rest.y + 0.45 and hit.y < high.y - 0.55, "the head swings down from above the shoulder")
+		_check(hit.z < high.z - 0.25, "the edge moves forward on the downswing")
+		model.animate(0.04, 0.0, -0.4)
+		_check(_edge(model).y > hit.y, "the edge rebounds on impact")
+		model.animate(ToolBelt.REPEAT_SECONDS - ToolModel.HIT_SECONDS - 0.04, 0.0, -0.4)
+		var before := _edge(model)
+		model.swing_tool(Vector3(0, 0.41, -1.2))
+		model.animate(0.0, 0.0, -0.4)
+		_check(_edge(model).is_equal_approx(before), "a repeated swing continues from the last pose")
+		model.animate(ToolModel.SWING_SECONDS, 0.0, -0.4)
+		_check(_edge(model).is_equal_approx(rest), "the edge settles back to rest")
+	model.hold_tool(Garden.Tool.SHOVEL)
+	for height: float in [0.0, 0.24, 0.5]:
+		model.swing_tool(Vector3(0, height, -1.3))
+		model.animate(ToolModel.HIT_SECONDS, 0.0, -0.6)
+		_check(_edge(model).y < height - 0.12, "the shovel digs into the soil at each bed height")
+		model.animate(0.13, 0.0, -0.6)
+		_check(_edge(model).y > height + 0.1, "the scoop clears the bed on the way out")
+		model.animate(ToolModel.SWING_SECONDS, 0.0, -0.6)
+	model.hold_tool(Garden.Tool.HOE)
+	model.swing_tool(Vector3(0, 0.24, -1.2))
+	model.animate(ToolModel.HIT_SECONDS, 0.0, -0.5)
+	var furthest := _edge(model)
+	model.animate(0.13, 0.0, -0.5)
+	_check(_edge(model).z > furthest.z + 0.15, "the hoe rakes back towards the gnome")
+	model.free()
+	Settings.less_motion = saved
 
 
 ## Every piece goes with every other, and bare skin shows only where nothing covers it.
@@ -726,6 +775,31 @@ func _test_first_person_tools() -> void:
 				var support := belt._held.transform * ToolModel.SUPPORT
 				_check(belt._support.position.is_equal_approx(support), "left glove stays on the shaft")
 		_check(belt._hand.transform.is_equal_approx(rest), "tool returns to rest")
+	var saved := Settings.less_motion
+	Settings.less_motion = false
+	belt.tool = Garden.Tool.PICK
+	belt._show_tool()
+	belt._move_hand(1.0)
+	belt._swing_left = ToolBelt.SWING_SECONDS
+	belt._move_hand(ToolModel.HIT_SECONDS * 0.5)
+	var high := belt._hand.rotation.x
+	belt._move_hand(ToolModel.HIT_SECONDS * 0.5)
+	_check(high > belt._hand.rotation.x + 0.45, "pick swings down from the right")
+	Settings.less_motion = true
+	belt._swing_left = ToolBelt.SWING_SECONDS
+	belt._move_hand(ToolModel.HIT_SECONDS * 0.5)
+	_check(belt._hand.rotation.x < high * 0.6, "less motion softens the windup")
+	Settings.less_motion = saved
+	belt.tool = Garden.Tool.SHOVEL
+	belt._show_tool()
+	belt._move_hand(1.0)
+	for distance: float in [1.1, 1.8, 3.4]:
+		belt._work_distance = distance
+		belt._swing_left = ToolBelt.SWING_SECONDS
+		belt._move_hand(ToolModel.HIT_SECONDS)
+		var tip: Vector3 = belt._rig.transform * belt._hand.transform * ToolModel.EDGES[Garden.Tool.SHOVEL]
+		_check(-tip.z > distance and tip.y < 0.0 and absf(tip.x) < 0.06, "the blade plunges through the mark")
+		belt._move_hand(ToolBelt.SWING_SECONDS)
 	player.free()
 
 

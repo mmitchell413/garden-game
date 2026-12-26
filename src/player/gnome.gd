@@ -162,8 +162,9 @@ func brush() -> void:
 	_model.brush()
 
 
-func swing_tool() -> void:
-	_model.swing_tool()
+func swing_tool(tool: int, at: Vector3) -> void:
+	_model.show_tool(tool, not is_sitting and (not is_own or _outside))
+	_model.swing_tool(to_local(at))
 
 
 ## Goes there at once, as after a journey.

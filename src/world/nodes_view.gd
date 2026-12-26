@@ -115,7 +115,16 @@ func _size_of(node: Dictionary) -> float:
 	return lerpf(LEAST_SIZE, FULL_SIZE, (node["left"] - 1.0) / maxf(RawMaterial.find(node["kind"]).most - 1.0, 1.0))
 
 
+static func work_point(map: MapData, node: Dictionary) -> Vector3:
+	var height := 0.35
+	match node["kind"]:
+		"stone": height = 0.48
+		"clay": height = 0.08
+	return map.on_ground(node["at"]) + Vector3.UP * height
+
+
 func _on_garden_changed(patch: Dictionary) -> void:
+	var delay := ToolModel.HIT_SECONDS if patch.has("gathered") else 0.0
 	for id: int in patch.get("nodes", {}):
 		if not _shown.has(id):
 			continue
@@ -127,17 +136,24 @@ func _on_garden_changed(patch: Dictionary) -> void:
 			for shape in body.find_children("*", "CollisionShape3D", false, false):
 				shape.queue_free()
 			var sinking := body.create_tween()
+			sinking.tween_interval(delay)
 			if not Settings.less_motion:
 				sinking.tween_property(part, "scale", Vector3.ONE * 0.05, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 			sinking.tween_callback(body.queue_free)
 		else:
 			var size := Vector3.ONE * _size_of(patch["nodes"][id])
-			part.scale = size
-			if not Settings.less_motion:
-				part.scale = size * Vector3(1.07, 0.88, 1.07)
-				part.create_tween().tween_property(part, "scale", size, WOBBLE_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			var hit := part.create_tween()
+			hit.tween_interval(delay)
+			if Settings.less_motion:
+				hit.tween_property(part, "scale", size, 0.0)
+			else:
+				hit.tween_property(part, "scale", size * Vector3(1.07, 0.88, 1.07), 0.035)
+				hit.tween_property(part, "scale", size, WOBBLE_SECONDS - 0.035).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if patch.has("gathered") and _map == Place.here.map():
-		var kind: String = patch["gathered"]["kind"]
-		var at := _map.on_ground(patch["gathered"]["at"]) + Vector3.UP * 0.35
-		Sounds.play_at(SOUNDS[kind], at)
-		GardenView.burst(self, at, GardenView.CRUMB, CHIPS[kind], 11, 0.045, 2.0)
+		var gathered: Dictionary = patch["gathered"]
+		create_tween().tween_callback(_impact.bind(gathered["kind"], work_point(_map, gathered))).set_delay(delay)
+
+
+func _impact(kind: String, at: Vector3) -> void:
+	Sounds.play_at(SOUNDS[kind], at)
+	GardenView.burst(self, at, GardenView.CRUMB, CHIPS[kind], 11, 0.045, 2.0)
