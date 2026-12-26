@@ -59,6 +59,8 @@ var _net: MeshInstance3D
 ## Seconds since anything was pressed while sitting.
 var _rested := 0.0
 var _swing := 0.0
+## Everybody who has been here since the last change of the roster.
+var _known: Array[int] = []
 var _mail := preload("res://src/ui/mail_card.gd").new()
 var _naming := NameCard.new()
 ## Whether the journal asked for the name, and opens again afterwards.
@@ -219,6 +221,7 @@ func _ready() -> void:
 
 	Session.roster_changed.connect(_refresh_sleepers)
 	Session.roster_changed.connect(_refresh_trip)
+	Session.roster_changed.connect(_greet_friends)
 	Session.seats_changed.connect(func() -> void:
 		if is_instance_valid(_belt):
 			_match_builder())
@@ -246,6 +249,7 @@ func begin(gnome: Gnome) -> void:
 	_hive = 0
 	_pour = 0.0
 	_belt = gnome.belt
+	_known.assign(Session.roster.keys())
 	_net = Paint.part(_belt.get_parent(), GardenKit.mesh(preload("res://assets/models/structures/willow_net.glb")), Color.WHITE)
 	_net.hide()
 	_swing = 0.0
@@ -427,6 +431,7 @@ func _open_stall(neighbor: String) -> void:
 
 func _open_mail() -> void:
 	_belt.is_reading = true
+	Sounds.play("mailbox", -3.0)
 	_mail.open()
 	_match_builder()
 	card_opened.emit()
@@ -680,6 +685,13 @@ func stop_building() -> void:
 
 func step_back_from_building() -> void:
 	_builder.cancel()
+
+
+## A small hello when a friend arrives.
+func _greet_friends() -> void:
+	if is_instance_valid(_belt) and Session.roster.keys().any(func(id: int) -> bool: return id not in _known):
+		Sounds.play("cue_friend", -4.0)
+	_known.assign(Session.roster.keys())
 
 
 func _refresh_friends() -> void:
@@ -944,6 +956,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _hive and _hive == _facing_hive() and Session.garden.layout.pieces[_hive].has("honey"):
 			get_viewport().set_input_as_handled()
 			_pour = 0.001
+			Sounds.play("honey", -3.0)
 			return
 		var path := _wildlife_path()
 		if path >= 0 and Market.WINGS.perching(Session.clock.hour):
@@ -953,6 +966,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if path >= 0 and _net.visible and _swing <= 0.0:
 			get_viewport().set_input_as_handled()
 			_swing = 0.56
+			Sounds.play("net", -3.0)
 			Session.swing_net(Vector2(_belt.global_position.x, _belt.global_position.z), path)
 			return
 	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and _at_rod():

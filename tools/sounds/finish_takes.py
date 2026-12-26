@@ -32,6 +32,9 @@ LOUDNESS = {
     "clink": -22, "rattle": -29, "tock": -24, "drip": -21, "door": -26, "robin": -20, "songbird": -22,
     "dove": -20, "owl": -23, "gull": -22, "bee": -27, "frog": -25, "meow": -20, "purr": -30,
     "voice": -18, "thunder": -30, "cue_sprout": -17, "cue_harvest": -17, "cue_discover": -19, "cue_night": -18, "loop_breeze": -31,
+    "cast": -27, "plop": -24, "bite": -22, "splash": -24, "bounce": -23, "hop": -31, "shells": -26,
+    "wool": -29, "moss": -27, "shutter": -26, "compost": -24, "net": -27, "honey": -26, "gate": -28, "creak": -31, "rope": -32,
+    "mailbox": -26, "cue_friend": -19, "loop_brook": -28, "loop_pond": -33, "loop_trickle": -31, "loop_fire": -31, "loop_hive": -34,
     "loop_wind": -26, "loop_rain": -27, "loop_hail": -29, "loop_crickets": -33, "loop_sea": -28,
 }
 
@@ -43,6 +46,7 @@ LOUDNESS = {
 #   longest seconds that are kept
 #   begin   how quiet, below the loudest moment, the start may be. -24 when it is left out
 #   gentle  seconds it takes to come in and to go out
+#   again   the sound comes a second time, this many seconds later and at this speed
 #   under   a second set of takes laid quietly under the first, with its speed, top and share
 RECIPES = {
     "dig": dict(top=6000, begin=-9),
@@ -82,11 +86,34 @@ RECIPES = {
     "purr": dict(top=4000, gentle=(0.25, 0.6)),
     "voice": dict(takes=[("voice_1", 1.0, 0.82), ("voice_2", 1.0, 0.94), ("voice_3", 1.0, 0.98), ("voice_4", 1.0, 0.95)], top=6000, low=100),
     "thunder": dict(top=3000, gentle=(0.25, 0.6)),
+    # A cast is a small net swish, quicker and higher.
+    "cast": dict(takes=["net_1", "net_2", "net_3", "net_4"], speed=1.4, top=6000, low=300, gentle=(0.02, 0.12)),
+    "plop": dict(takes=["plop_1", "plop_2", ("plop_1", 0.86), ("plop_2", 1.15)], top=4500, low=150, main=True, longest=0.3),
+    # Two dips of the cork, the second a little higher.
+    "bite": dict(takes=["plop_2", "plop_1", ("plop_2", 0.9), ("plop_1", 1.12)], speed=1.25, top=4500, low=150, main=True,
+        longest=0.16, again=(0.17, 1.18)),
+    "splash": dict(top=5000, low=150, begin=-10),
+    "bounce": dict(takes=[("bounceb_1", 3.0), ("bounceb_2", 2.9), ("bounceb_3", 2.2), ("bounceb_4", 3.6)], top=4000, low=120),
+    "hop": dict(top=4500, low=200, main=True, longest=0.3),
+    "shells": dict(speed=0.5, top=4500, low=300, begin=-12, longest=0.7),
+    "wool": dict(top=3500, low=200, longest=0.32, gentle=(0.02, 0.2)),
+    "moss": dict(takes=["moss_1", "moss_2", "moss_4", ("moss_1", 0.8)], speed=0.85, top=4500, low=150, begin=-16, longest=0.5),
+    "shutter": dict(top=5000, low=150, begin=-14, longest=0.45),
+    "compost": dict(top=5000, low=150, begin=-12),
+    "net": dict(top=5000, low=200, gentle=(0.03, 0.15)),
+    "honey": dict(takes=[("honey_2", 0.62), ("honey_3", 0.5), ("honey_4", 0.5), ("honey_2", 0.52)], top=2500, begin=-12,
+        longest=1.3, gentle=(0.02, 0.3)),
+    "gate": dict(speed=0.65, top=4000, low=120, main=True, longest=0.7, gentle=(0.02, 0.2)),
+    "creak": dict(top=3500, low=150, main=True, longest=0.45, gentle=(0.02, 0.15)),
+    "rope": dict(top=3000, low=150, gentle=(0.05, 0.25)),
+    "mailbox": dict(takes=["mailbox_2", "mailbox_4", ("mailbox_2", 0.9), ("mailbox_4", 1.1)], top=5000, low=150, begin=-14),
     # The chimes share the notes of C major, so two at once still agree.
     "cue_sprout": dict(takes=["cue_sprout_1"], top=6000),
     "cue_harvest": dict(takes=[("cue_harvest_1", 1.189)], top=6000),
     "cue_discover": dict(takes=["cue_discover_3"], top=6000),
     "cue_night": dict(takes=["cue_night_3"], top=6000),
+    # One clean C, struck as G and then as C.
+    "cue_friend": dict(takes=[("cue_friend_4", 0.749, 0.32)], top=5000, again=(0.2, 1.335)),
 }
 LOOPS = {
     "loop_breeze": dict(low=140, top=6000),
@@ -95,6 +122,11 @@ LOOPS = {
     "loop_hail": dict(low=120, top=5500),
     "loop_crickets": dict(low=250, top=6000),
     "loop_sea": dict(low=60, top=6000),
+    "loop_brook": dict(take="loop_brook_1", low=120, top=5500),
+    "loop_pond": dict(take="loop_pond_2", low=120, top=4500),
+    "loop_trickle": dict(take="loop_trickle_1", low=150, top=5000),
+    "loop_fire": dict(take="loop_fire_1", low=120, top=5000),
+    "loop_hive": dict(take="loop_hive_1", low=100, top=2500),
 }
 
 
@@ -190,6 +222,14 @@ def main():
             speed = how.get("speed", 1.0) * (entry[1] if len(entry) > 1 else 1.0)
             sound = tone(at_speed(sound, speed), how.get("low", 40), how["top"])
             sound = cut(sound, **{key: how[key] for key in ("main", "longest", "begin", "gentle") if key in how})
+            if "again" in how:
+                delay, speed = how["again"]
+                second = at_speed(sound, speed)
+                late = int(delay * RATE)
+                both = np.zeros(max(len(sound), late + len(second)))
+                both[: len(sound)] += sound
+                both[late : late + len(second)] += second
+                sound = both
             if "under" in how:
                 other, speed, top, share = how["under"]
                 extra = tone(at_speed(take(f"{other}_{number}"), speed), 200, top)
@@ -204,7 +244,7 @@ def main():
         if wanted and name not in wanted:
             continue
         # The filter wraps around, so it leaves the seam alone. The end is folded over the start.
-        sound = tone(take(name), how["low"], how["top"])
+        sound = tone(take(how.get("take", name)), how["low"], how["top"])
         extra = RATE
         fade = np.sqrt(np.linspace(0, 1, extra))
         body = sound[:-extra].copy()

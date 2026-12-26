@@ -26,6 +26,8 @@ const SIGHT := 520.0
 ## Anything in this group sends a gnome who lands on it back into the air.
 const BOUNCY := &"bouncy"
 const BOUNCE_SPEED := 6.4
+## Coming down faster than this can be heard.
+const LANDING_SPEED := 2.5
 ## How far a gnome goes between footfalls.
 const STRIDE := 1.15
 const DEEP_SNOW := 0.15
@@ -324,6 +326,7 @@ func _steer(delta: float) -> void:
 	walk(wish, is_playing and _is_skipping(wish), delta)
 	if is_playing and is_on_floor() and Input.is_action_just_pressed("jump"):
 		velocity.y = JUMP_SPEED
+		Sounds.play_at("hop", position, -4.0)
 
 
 ## Moves this gnome on foot. The input is relative to where it faces: x right, y back.
@@ -337,8 +340,9 @@ func walk(wish: Vector2, skipping: bool, delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	var falling := velocity.y
 	move_and_slide()
-	if falling < -1.0:
-		_bounce()
+	if falling < -1.0 and not _bounce() and falling < -LANDING_SPEED and is_on_floor():
+		_since_step = 0.0
+		Sounds.play_at("step_" + _underfoot(), position, -3.0)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	_model.animate(delta, speed, pitch)
 	if is_on_floor():
@@ -399,7 +403,8 @@ func step_offset() -> Vector3:
 	return Vector3(0.014 * sin(_bob), -0.009 * sin(2.0 * _bob - 0.5), 0.0) * pace
 
 
-func _bounce() -> void:
+## True when there was something springy underfoot.
+func _bounce() -> bool:
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
 		if hit.get_normal().y > 0.5 and (hit.get_collider() as Node).is_in_group(BOUNCY):
@@ -407,7 +412,9 @@ func _bounce() -> void:
 			for part in (hit.get_collider() as Node).get_parent().get_children():
 				if part is MovingDecor:
 					part.spring()
-			return
+			Sounds.play_at("bounce", position, -3.0)
+			return true
+	return false
 
 
 ## A sleeve and a work glove, raised into view when you wave.

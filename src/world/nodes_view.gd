@@ -29,7 +29,7 @@ const MATERIALS := {
 	"beeswax": preload("res://assets/models/structures/material_beeswax.glb"),
 }
 const SOUNDS := {"wood": "chop", "stone": "crack", "clay": "dig", "willow": "snip", "pinecone": "pick",
-	"straw": "snip", "moss": "pick", "shells": "clink", "wool": "pick", "bamboo": "chop"}
+	"straw": "snip", "moss": "moss", "shells": "shells", "wool": "wool", "bamboo": "chop"}
 const CHIPS := {
 	"wood": Color("c08a4e"), "stone": Color("a59a8b"), "clay": Color("b5694a"),
 	"willow": Color("9db558"), "pinecone": Color("8b5a35"), "straw": Color("dcb25c"),

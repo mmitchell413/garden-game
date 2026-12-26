@@ -14,7 +14,11 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 - Asking for "then silence" does not give a clean end. Cut it instead.
 - "Warm, mellow, not sharp" turned chopping into a soft thud nobody noticed. A tool needs its bite: ask
   for the blade and the splitting wood, and level it with the other tools.
-- Check the notes of every chime, and move them to one key.
+- Check the notes of every chime, and move them to one key. For "G then C" every take had wrong notes, so
+  `cue_friend` is one clean C played twice, once lower.
+- A bouncy "boing" comes out far too low unless the prompt says that the pitch rises.
+- Very quiet actions fail: "rod cast" and "a nibble at the float" gave almost nothing. The cast is the net's
+  swish, faster, and the bite is two small plops.
 
 ## Prompts
 
@@ -72,3 +76,24 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 | `loop_hail` | 22 | Seamless ambience, small soft hail pattering on leaves and netting, light and even, cozy, no thunder. |
 | `loop_crickets` | 22 | Seamless ambience, slow soft crickets on a warm summer night, distant and mellow, not shrill, even volume. |
 | `loop_sea` | 22 | Seamless ambience, small calm sea waves washing slowly on a sandy shore, soft and even, no gulls. |
+| `plop` | 0.7 | One small cork float dropping into a still pond, single round soft plop. Close-up, dry recording. |
+| `splash` | 1 | Small fish leaping out of a quiet pond, one light splash with a few droplets falling back. Close-up, soft, not harsh. |
+| `cast`, `net` | 0.6 | Light cloth butterfly net swept once through the air, one soft airy swish. Close-up, dry recording, gentle. |
+| `bounce` | 0.7 | Soft bouncy boing, a rubbery spring sound that rises in pitch, like a gnome hopping off a toadstool in a storybook game. Mid pitched, short, mellow and cute. |
+| `hop` | 0.5 | Small light hop, one quick soft rustle of wool clothes and a gentle push off from grass. Close-up, dry recording, very quiet, no voice. |
+| `shells` | 0.7 | Picking up a few small seashells from dry sand, two or three soft hollow shell clicks. Close-up, dry recording, gentle, not ringing. |
+| `wool` | 0.6 | Tuft of fluffy sheep wool gently pulled free from a twig, one soft fuzzy tug. Close-up, dry recording, quiet and warm. |
+| `moss` | 0.7 | Clump of damp moss peeled off a log by hand, one soft moist tearing sound. Close-up, dry recording, gentle and low. |
+| `shutter` | 0.6 | Old wooden box camera shutter released once, soft mechanical click-clack. Close-up, dry recording, warm, quiet, not digital. |
+| `compost` | 0.9 | Handful of loose crumbly compost scattered onto garden soil, soft pattering crumbs. Close-up, dry recording, earthy and gentle. |
+| `honey` | 1.4 | Thick honey pouring slowly into a glass jar, low smooth gooey glug, soft and warm. Close-up, dry recording. |
+| `gate` | 1 | Small wooden garden gate swinging open once, soft low wooden creak of an old hinge. Close-up, dry recording, gentle, not squeaky. |
+| `creak` | 0.8 | Old wooden rocking chair tipping once on floorboards, one soft low woody creak. Close-up, dry recording, cozy, quiet. |
+| `rope` | 0.9 | Rope of a garden swing straining gently on a wooden beam, one slow soft rope creak. Close-up, dry recording, low and quiet. |
+| `mailbox` | 0.9 | Lid of a small wooden mailbox lifted and paper letter slid out, soft wooden clack then a papery rustle. Close-up, dry recording, warm. |
+| `cue_friend` | 1.4 | Two soft kalimba notes rising, G then C in C major, a warm friendly hello chime, mellow and short with a gentle fade. No other instruments. |
+| `loop_brook` | 22 | Small shallow garden brook babbling gently over pebbles, soft rounded gurgles, calm and steady. Close by, no birds, no wind. |
+| `loop_pond` | 22 | Still garden pond at the water's edge, tiny slow ripples lapping softly against a grassy bank, very quiet and peaceful. No birds, no wind. |
+| `loop_trickle` | 22 | Small stone garden fountain, a thin trickle of water falling into a shallow bowl, soft and steady, soothing. Close-up, dry recording, not splashy. |
+| `loop_fire` | 22 | Small cozy campfire burning low, soft warm crackle and gentle flutter of flames, a few quiet pops, steady. Close-up, no loud snaps. |
+| `loop_hive` | 22 | Low soft hum of a contented honeybee hive, many small bees murmuring together, warm and steady, far from alarming. |

@@ -6,7 +6,8 @@ const EVERY_SOUND: Array[String] = [
 	"step_wood", "step_snow", "step_sand", "page", "tap", "dull", "coins", "door", "robin", "songbird",
 	"dove", "owl", "gull", "bee", "frog", "voice", "thunder", "cue_sprout", "cue_harvest", "cue_discover",
 	"cue_night", "tune_title", "tune_spring", "tune_summer", "tune_autumn", "tune_winter", "tune_market",
-	"tune_night",
+	"tune_night", "cast", "plop", "bite", "splash", "bounce", "hop", "shells", "wool", "moss", "shutter", "compost",
+	"basket", "net", "honey", "gate", "creak", "rope", "mailbox", "cue_friend", "meow", "purr", "clink", "rattle", "tock", "drip",
 ]
 
 var _failures := 0
@@ -912,6 +913,30 @@ func _test_soundscape() -> void:
 				var who := Soundscape.caller(hour, today, view, map)
 				_check(who == "" or Sounds.find(who) != null, "%s can be heard" % who)
 	view.free()
+	_test_water_and_fires()
+
+
+func _test_water_and_fires() -> void:
+	var view := WeatherView.new()
+	var today := DayWeather.new()
+	today.kind = DayWeather.Kind.SUN
+	today.high = 72.0
+	for place in Place.all():
+		var map := place.map()
+		var beside := Soundscape.levels_for(13.0, today, view, map, map.pond + Vector2.RIGHT * map.pond_radius)
+		_check(beside["pond"] > 0.3, "the pond laps in %s" % place.title)
+		if map.has_brook:
+			_check(map.water_distance(map.pond, false) < 0.0, "a pond is still water")
+	view.free()
+	var layout := Layout.new()
+	layout.pieces[1] = DecorSpots.create(PieceKind.find("fire_ring"), Vector3(5, 0, 5), 0.0, false)
+	layout.pieces[2] = DecorSpots.create(PieceKind.find("frog_spout"), Vector3(5, 0, 5), 0.0, false)
+	var here := Vector3(5, 1, 6)
+	var night := Soundscape.near_levels(22.0, today, layout, here)
+	var noon := Soundscape.near_levels(12.0, today, layout, here)
+	_check(night["fire"] > 0.3 and noon["fire"] == 0.0, "a fire crackles only while it burns")
+	_check(noon["trickle"] > 0.3 and noon["hive"] == 0.0, "only what stands there can be heard")
+	_check(Soundscape.near_levels(22.0, today, layout, here + Vector3.RIGHT * 40.0)["fire"] == 0.0, "a fire far away is silent")
 
 
 func _test_key_names() -> void:
