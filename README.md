@@ -463,9 +463,12 @@ the notes and the tools that let Claude look at the running game and play a copy
 `tools/icons/bake_icons.gd` photographs the materials and craftable pieces for the inventory. Run it
 again after changing one of their models. `tools/models/gathering.py` builds those models.
 
-`tools/sounds/make_sounds.py` makes every sound and tune in `assets/sounds` with Python, numpy
-and ffmpeg. To use a recording instead, replace the file and keep its name. A name that ends in
-`_1` to `_4` is one of four versions, picked at random.
+The effects, animals, chimes and weather loops in `assets/sounds` were generated with ElevenLabs.
+`tools/sounds/finish_takes.py` cut, softened and leveled them, and
+[docs/style/sound-effects-made.md](docs/style/sound-effects-made.md) has the prompt behind each
+one. `tools/sounds/make_sounds.py` makes the tunes with Python, numpy and ffmpeg. To change a
+sound, replace the file and keep its name. A name that ends in `_1` to `_4` is one of four
+versions, picked at random.
 
 ## Credits
 

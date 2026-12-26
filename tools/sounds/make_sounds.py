@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Makes every sound and tune in the game from plain math. Needs numpy and ffmpeg.
+"""Makes sounds and tunes from plain math. Needs numpy and ffmpeg.
 
     python3 tools/sounds/make_sounds.py [NAME ...]
 
-With names, only the files that begin with one of them are made. Short sounds go to
-assets/sounds as WAV, long loops and tunes as OGG. The same numbers come out every time.
-A recorded sound can take the place of any file, as long as it keeps the name.
+Without names, only the tunes are made. The other sounds in the game now come from ElevenLabs
+(see finish_takes.py), and naming one here puts the old computer-made version back. Short sounds
+go to assets/sounds as WAV, long loops and tunes as OGG. The same numbers come out every time.
 """
 import subprocess
 import sys
@@ -778,11 +778,11 @@ def save(name, sound, as_ogg=False):
 
 
 def main():
-    wanted = sys.argv[1:]
+    wanted = sys.argv[1:] or ["tune_"]
     OUT.mkdir(parents=True, exist_ok=True)
 
     def is_wanted(name):
-        return not wanted or any(name.startswith(w) for w in wanted)
+        return any(name.startswith(w) for w in wanted)
 
     for number, (name, (make, peak)) in enumerate(SHORT.items()):
         for version in range(1, VERSIONS + 1):
