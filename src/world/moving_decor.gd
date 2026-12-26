@@ -27,6 +27,8 @@ const ROCK_ANGLE := 0.075
 const ROCK_SPEED := 2.3
 ## Seconds in which an empty chair comes to rest.
 const ROCK_FADE := 4.5
+## A seat that moves less than this share of its full swing makes no sound.
+const CREAKS := 0.45
 const RIPPLES := 3
 const RIPPLE_SECONDS := 2.6
 const WATER_TOP := 0.665
@@ -74,6 +76,8 @@ var _id := 0
 var _kind: PieceKind
 var _part: MeshInstance3D
 var _open := 0.0
+var _is_opening := false
+var _turns := 0
 var _swing := 0.0
 var _time := 0.0
 var _ripples: Array[MeshInstance3D] = []
@@ -160,7 +164,11 @@ func _process(delta: float) -> void:
 	_time += delta
 	match _kind.id:
 		"garden_gate":
-			_open = lerpf(_open, _wanted_opening() if _id else 0.0, 1.0 - exp(-GATE_EASE * delta))
+			var wanted := _wanted_opening() if _id else 0.0
+			if wanted != 0.0 and not _is_opening and delta > 0.0:
+				Sounds.play_at("gate", global_position + Vector3.UP * 0.6, -3.0)
+			_is_opening = wanted != 0.0
+			_open = lerpf(_open, wanted, 1.0 - exp(-GATE_EASE * delta))
 			_part.rotation.y = _open * GATE_ANGLE
 		"whirligig":
 			if _id and is_inside_tree() and not global_position.y < -20.0:
@@ -230,6 +238,7 @@ func _rock(delta: float) -> void:
 	if _id:
 		_sways[_id] = rocked(angle)
 	(get_parent().get_child(0) as Node3D).transform = rocked(angle)
+	_creak("creak", ROCK_SPEED, delta)
 
 
 ## Barely moves in still air, and swings slowly back and forth under a gnome.
@@ -243,6 +252,15 @@ func _swing_seat(delta: float) -> void:
 		angle = sin(_time * SWING_SPEED) * (BREEZE_ANGLE * _air() + SWING_ANGLE * _swing * _swing)
 	_sways[_id] = swung(angle)
 	_part.rotation.x = angle
+	_creak("rope", SWING_SPEED, delta)
+
+
+## Old wood and rope can be heard once each time a seat has gone forward and back.
+func _creak(sound: String, speed: float, delta: float) -> void:
+	var turns := floori(_time * speed / TAU)
+	if turns != _turns and _id and delta > 0.0 and _swing > CREAKS and not Settings.less_motion and _is_heard(CLINK_REACH):
+		Sounds.play_at(sound, global_position + Vector3.UP * 0.5, -5.0, "Nature")
+	_turns = turns
 
 
 ## How much hanging things feel of the wind, which does not blow in the cottage.
