@@ -7,7 +7,12 @@ const VISITORS := preload("res://src/world/visitors.gd")
 const CLOVER := preload("res://src/world/clover.gd")
 const GUIDE := preload("res://src/garden/field_guide.gd")
 const HIVE := preload("res://src/world/hive_view.gd")
-const HAIR: Array[String] = ["beard", "braids", "bun"]
+## A bearded, a braided and a bunned gnome take turns showing things off.
+const HEADS: Array[Dictionary] = [
+	{"gender": "man", "hair": "short", "beard": true}, {"gender": "woman", "hair": "braids", "beard": false},
+	{"gender": "nonbinary", "hair": "bun", "beard": false},
+]
+const SUMMER := {"top": "t_shirt", "top_dye": "brick", "bottom": "shorts", "bottom_dye": "blue", "shoes": "sandals", "shoes_dye": "tan"}
 ## Seconds between one demonstration of a movement and the next.
 const AGAIN := 2.2
 
@@ -15,13 +20,16 @@ const AGAIN := 2.2
 static func gnomes() -> Array[Exhibit]:
 	var all: Array[Exhibit] = []
 	for hat in GnomeProfile.HAT_NAMES.size():
-		all.append(_gnome("Players", GnomeProfile.HAT_NAMES[hat], {"hat": hat, "coat": hat, "hair": HAIR[hat % 3]}))
+		all.append(_gnome("Players", GnomeProfile.HAT_NAMES[hat], {"hat": hat, "top_dye": Garment.dyes("top").keys()[hat]}.merged(HEADS[hat % 3])))
 	for neighbor in Neighbor.all():
 		var look := neighbor.look.duplicate()
 		all.append(_gnome("Neighbors", "%s, %s" % [neighbor.title, neighbor.role], look, -1, 0.0, "", "data/neighbors.json"))
-	for coat in GnomeProfile.COAT_NAMES.size():
-		all.append(_gnome("Coats", GnomeProfile.COAT_NAMES[coat], {"hat": coat % 4, "coat": coat, "hair": HAIR[coat % 3]}))
-	var plain := {"hat": 0, "coat": 0}
+	for piece in Garment.all():
+		all.append(_gnome("Clothes", piece.title, {piece.slot: piece.id}.merged(HEADS[all.size() % 3]), -1, 0.0, "", "data/clothes.json"))
+	all.append(_gnome("Clothes", "Summer clothes", SUMMER.merged(HEADS[1]), -1, 0.0, "", "data/clothes.json"))
+	for dye: String in Garment.dyes("top"):
+		all.append(_gnome("Dyes", Garment.dyes("top")[dye][0], {"top": "t_shirt", "top_dye": dye}.merged(HEADS[all.size() % 3]), -1, 0.0, "", "data/clothes.json"))
+	var plain := {"hat": 0}
 	all.append(_gnome("Movements", "Standing", plain))
 	all.append(_gnome("Movements", "Walking", plain, -1, Gnome.WALK_SPEED))
 	all.append(_gnome("Movements", "Skipping", plain, -1, Gnome.SKIP_SPEED))
@@ -29,15 +37,15 @@ static func gnomes() -> Array[Exhibit]:
 	all.append(_gnome("Movements", "Waving with a tool", plain, Garden.Tool.SHOVEL, 0.0, "wave"))
 	all.append(_gnome("Movements", "Brushing flowers", plain, Garden.Tool.TROWEL, 0.0, "brush"))
 	for tool in Garden.TOOL_NAMES.size():
-		all.append(_gnome("Using each tool", Species.capitalized(Garden.TOOL_NAMES[tool]), {"hat": tool % 4, "coat": tool % 6}, tool, 0.0, "use"))
+		all.append(_gnome("Using each tool", Species.capitalized(Garden.TOOL_NAMES[tool]), {"hat": tool % 4}.merged(SUMMER if tool % 2 else {}), tool, 0.0, "use"))
 	for tool in Garden.TOOL_NAMES.size():
-		all.append(_gnome("Walking with each tool", Species.capitalized(Garden.TOOL_NAMES[tool]), {"hat": tool % 4, "coat": tool % 6}, tool, Gnome.WALK_SPEED))
+		all.append(_gnome("Walking with each tool", Species.capitalized(Garden.TOOL_NAMES[tool]), {"hat": tool % 4}, tool, Gnome.WALK_SPEED))
 	return all
 
 
 static func _gnome(group: String, title: String, look: Dictionary, tool := -1, speed := 0.0, repeats := "",
 		note := "src/player/gnome_model.gd") -> Exhibit:
-	var profile := look.merged({"hat": 0, "coat": 0, "hair": "beard"})
+	var profile := look.merged({"hat": 0, "gender": "man", "hair": "short", "beard": true})
 	var now := {"tool": tool, "speed": speed, "look": 0.0, "again": 0.4, "repeats": repeats}
 	var dress := func(gnome: GnomeModel) -> void:
 		gnome.dress(profile)
@@ -71,13 +79,24 @@ static func _gnome(group: String, title: String, look: Dictionary, tool := -1, s
 		profile.hat = index
 		profile.erase("hat_color")
 		dress.call(gnome))
-	made.pick("Coat", GnomeProfile.COAT_NAMES, profile.coat, func(gnome: GnomeModel, index: int) -> void:
-		profile.coat = index
-		profile.erase("coat_color")
-		dress.call(gnome))
-	made.pick("Hair", HAIR, HAIR.find(profile.hair), func(gnome: GnomeModel, index: int) -> void:
-		profile.hair = HAIR[index]
-		dress.call(gnome))
+	for slot: String in Garment.slots:
+		var pieces := Garment.all(slot)
+		made.pick(Garment.slots[slot]["name"], pieces.map(func(piece: Garment) -> String: return piece.title), pieces.find(Garment.worn(profile, slot)),
+			func(gnome: GnomeModel, index: int) -> void:
+				profile[slot] = pieces[index].id
+				dress.call(gnome))
+		var dyes := Garment.dyes(slot)
+		var dye: String = profile.get(slot + "_dye", Garment.slots[slot]["dye"])
+		made.pick("Color", dyes.values().map(func(entry: Array) -> String: return entry[0]), dyes.keys().find(dye),
+			func(gnome: GnomeModel, index: int) -> void:
+				profile[slot + "_dye"] = dyes.keys()[index]
+				profile.erase("coat_color")
+				dress.call(gnome))
+	for choice: Array in [["Gender", "gender", GnomeProfile.GENDERS], ["Hair", "hair", GnomeProfile.HAIRS], ["Beard", "beard", {true: "Beard", false: "No beard"}]]:
+		var values: Array = choice[2].keys()
+		made.pick(choice[0], choice[2].values(), values.find(profile[choice[1]]), func(gnome: GnomeModel, index: int) -> void:
+			profile[choice[1]] = values[index]
+			dress.call(gnome))
 	return made.moves(func(gnome: GnomeModel, delta: float) -> void:
 		now.again -= delta
 		if now.repeats != "" and now.again <= 0.0:
@@ -116,7 +135,7 @@ static func tools() -> Array[Exhibit]:
 			return root))
 	all.append(Exhibit.of("Gloves", "First-person wave", "GardenKit.dress_wave", func() -> Node3D:
 		var root := Node3D.new()
-		GardenKit.dress_wave(root, GnomeProfile.COAT_COLORS[0])
+		GardenKit.dress_wave(root, {})
 		return root))
 	for material in RawMaterial.all():
 		all.append(Exhibit.of("Gathered materials", Species.capitalized(material.title), "data/materials.json: " + material.id,

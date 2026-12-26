@@ -70,6 +70,7 @@ var _since_pose := 0.0
 var _last_pose := {}
 var _bob := 0.0
 var _own_hand: Node3D
+var _profile := {}
 var _wave_left := 0.0
 var _stroke_left := 0.0
 var _since_step := 0.0
@@ -89,6 +90,7 @@ func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
 	collision_mask = WORLD_LAYER
 	floor_snap_length = 0.3
 	add_child(_model)
+	_profile = profile
 	_model.dress(profile)
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -131,10 +133,25 @@ func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
 func take_tools(beds: GardenView, built: BuildView, profile: Dictionary) -> void:
 	belt = ToolBelt.new()
 	_eyes.add_child(belt)
-	belt.setup(self, beds, GnomeProfile.COAT_COLORS[profile["coat"]])
+	belt.setup(self, beds, profile)
 	builder = Builder.new()
 	_eyes.add_child(builder)
 	builder.setup(self, belt, built)
+
+
+## Changes clothes on the spot, if this look is a new one.
+func wear(profile: Dictionary) -> void:
+	if profile == _profile:
+		return
+	_profile = profile
+	_model.dress(profile)
+	if not is_own:
+		return
+	_model.set_shadow_only(not _outside)
+	_own_hand.free()
+	_add_own_hand(profile)
+	if belt:
+		belt.wear(profile)
 
 
 func watering_can() -> ToolModel:
@@ -392,13 +409,12 @@ func _bounce() -> void:
 			return
 
 
-## A knitted cuff and a work glove, raised into view when you wave.
+## A sleeve and a work glove, raised into view when you wave.
 func _add_own_hand(profile: Dictionary) -> void:
 	_own_hand = Node3D.new()
 	_own_hand.visible = false
 	_camera.add_child(_own_hand)
-	var coat: Color = GnomeProfile.COAT_COLORS[profile["coat"]]
-	GardenKit.dress_wave(_own_hand, coat)
+	GardenKit.dress_wave(_own_hand, profile)
 
 
 func _move_own_hand(delta: float) -> void:

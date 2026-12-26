@@ -4,7 +4,7 @@
 #   tools/playtest.sh OUTPUT_FOLDER "step" "step" ...
 #
 # Steps:
-#   click TEXT          press the button with this text (swatches: "Wide blue hat")
+#   click TEXT          press the button with this text (swatches in the wardrobe: "Wide blue hat", "Sky top")
 #   buttons             list the buttons on screen
 #   type TEXT           type into the focused text box
 #   key ACTION          tap a key: jump, wave, pass_hour, pause, tool_1 to tool_8, right_tool,

@@ -68,11 +68,18 @@ func _test_clock() -> void:
 
 
 func _test_profile_sanitizing() -> void:
-	var profile := GnomeProfile.sanitize({"name": "  " + "x".repeat(5000), "hat": 99, "coat": -4})
+	var profile := GnomeProfile.sanitize({"name": "  " + "x".repeat(5000), "hat": 99, "top": "crown", "bottom": "boots", "top_dye": 7, "hair": []})
 	_equal(profile["name"].length(), GnomeProfile.MAX_NAME_LENGTH, "long name is cut")
 	_equal(profile["hat"], GnomeProfile.HAT_COLORS.size() - 1, "hat stays in range")
-	_equal(profile["coat"], 0, "coat stays in range")
-	_equal(GnomeProfile.sanitize({"name": 7, "hat": "red"}), {"name": "Gnome", "hat": 0, "coat": 0}, "wrong types")
+	_equal([profile["top"], profile["bottom"], profile["top_dye"], profile["hair"]], ["wool_coat", "trousers", "olive", "short"], "only clothes that exist, each in its own slot")
+	var dressed := GnomeProfile.create("Moss", 1, {"gender": "woman", "top": "t_shirt", "top_dye": "sky", "shoes": "sandals"})
+	_equal(GnomeProfile.sanitize(dressed), dressed, "a finished look passes unchanged")
+	_equal(GnomeProfile.sanitize({"name": 7, "hat": "red", "beard": "long"}), GnomeProfile.create("Gnome", 0), "wrong types")
+	var woman := GnomeProfile.with_gender(GnomeProfile.create("Moss", 0), "woman")
+	_equal([woman["gender"], woman["hair"], woman["beard"]], ["woman", "braids", false], "hair follows a change of gender")
+	woman["hair"] = "bun"
+	var man := GnomeProfile.with_gender(woman, "man")
+	_equal([man["gender"], man["hair"], man["beard"]], ["man", "bun", false], "but not once it was picked")
 	_equal(GnomeProfile.sanitize({"name": "\n\t "})["name"], "Gnome", "blank name")
 
 
@@ -134,7 +141,7 @@ func _test_lighting_detail() -> void:
 
 
 func _test_solo_session() -> void:
-	Session.start_solo(GnomeProfile.create("Moss", 1, 2))
+	Session.start_solo(GnomeProfile.create("Moss", 1))
 	_check(Session.is_host(), "a solo player hosts their own garden")
 	_equal(Session.roster.size(), 1, "solo roster")
 	Session.clock.hour = 23.5
@@ -148,7 +155,7 @@ func _test_solo_session() -> void:
 func _test_walking() -> void:
 	var world := World.new()
 	add_child(world)
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.start_solo(GnomeProfile.create("Moss", 0))
 	# A log somewhere in the grass would stop the walk to the hedge on some days.
 	Session.garden.wilds.standing.clear()
 	world.enter()
@@ -169,7 +176,7 @@ func _test_walking() -> void:
 func _test_bouncing() -> void:
 	var world := World.new()
 	add_child(world)
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.start_solo(GnomeProfile.create("Moss", 0))
 	world.enter()
 	var gnome := world.own_gnome()
 	gnome.set_physics_process(false)

@@ -48,7 +48,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 42
+const PROTOCOL := 43
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -280,6 +280,20 @@ func send_pose(pose: Dictionary) -> void:
 			_relay_pose_to_guests(HOST_ID, pose)
 		Mode.GUEST:
 			_submit_pose.rpc_id(HOST_ID, pose)
+
+
+## Changes how this player looks, for everyone. Takes only the parts of the profile that change,
+## so quick choices on a slow connection never undo each other. The name stays.
+func change_look(changes: Dictionary) -> void:
+	if is_host():
+		_apply_look(own_id(), changes)
+	elif mode == Mode.GUEST:
+		_request_look.rpc_id(HOST_ID, changes)
+
+
+## Whether a friend has this hat on.
+func is_hat_taken(hat: int) -> bool:
+	return roster.keys().any(func(id: int) -> bool: return id != own_id() and roster[id]["hat"] == hat)
 
 
 func send_wave() -> void:
@@ -1022,6 +1036,18 @@ func _with_free_hat(profile: Dictionary) -> Dictionary:
 	return profile
 
 
+## Host only. A hat that a friend has on already stays theirs.
+func _apply_look(id: int, changes: Dictionary) -> void:
+	var profile := GnomeProfile.sanitize(roster[id].merged(changes, true))
+	profile["name"] = roster[id]["name"]
+	if roster.keys().any(func(other: int) -> bool: return other != id and roster[other]["hat"] == profile["hat"]):
+		profile["hat"] = roster[id]["hat"]
+	roster[id] = profile
+	for guest in _guest_ids():
+		_sync_roster.rpc_id(guest, roster)
+	roster_changed.emit()
+
+
 func _guest_ids() -> Array[int]:
 	var ids: Array[int] = []
 	for id in roster:
@@ -1477,6 +1503,13 @@ func _request_wave() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode == Mode.HOST and roster.has(id):
 		_spread_wave(id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_look(changes: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and roster.has(id):
+		_apply_look(id, changes)
 
 
 @rpc("any_peer", "call_remote", "reliable")

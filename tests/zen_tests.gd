@@ -112,7 +112,7 @@ func _gap() -> float:
 
 
 func _test_company() -> void:
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.start_solo(GnomeProfile.create("Moss", 0))
 	_world = World.new()
 	add_child(_world)
 	_world.enter()

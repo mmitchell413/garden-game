@@ -220,7 +220,7 @@ func _test_buying() -> void:
 
 func _test_travel() -> void:
 	_remove_saves()
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.start_solo(GnomeProfile.create("Moss", 0))
 	Session.keep_garden_at(SAVE_PATH)
 	var bed := Session.garden.layout.beds()[0]
 	var spot := Vector2(Session.garden.layout.area_of(bed).position) + Vector2.ONE * 0.25
@@ -251,7 +251,7 @@ func _test_travel() -> void:
 	Session.leave()
 	_equal(Place.here.id, Place.HOME, "leaving forgets where everyone was")
 
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.start_solo(GnomeProfile.create("Moss", 0))
 	Session.keep_garden_at(SAVE_PATH)
 	_equal(Place.here.id, "alpine", "a saved game opens where it was left")
 	_equal(Session.clock.day, alpine_day, "on the same day")
@@ -288,7 +288,7 @@ func _test_separate_dates() -> void:
 		var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 		file.store_var(gardens[inside].merged({"version": 3, "place": inside, "others": {away: gardens[away]}}))
 		file.close()
-		Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+		Session.start_solo(GnomeProfile.create("Moss", 0))
 		_check(Session.keep_garden_at(SAVE_PATH), "a save with two dates opens")
 		_equal(Place.here.id, inside, "where it was left")
 		_check(Session.clock.day == 40 and is_equal_approx(Session.clock.hour, 9.0), "on the later date, at the hour of the garden it was left in")
@@ -328,8 +328,8 @@ func _test_older_save() -> void:
 
 ## With friends about, everyone has to say yes.
 func _test_agreeing() -> void:
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
-	Session.roster[77] = GnomeProfile.create("Bram", 1, 1)
+	Session.start_solo(GnomeProfile.create("Moss", 0))
+	Session.roster[77] = GnomeProfile.create("Bram", 1)
 	Session.garden.market.gardens["mossy"] = true
 	# Bram is not really connected, so only look at what the host decides.
 	Session.trip = {"to": "mossy", "by": 1, "agreed": {1: true}}
@@ -535,7 +535,7 @@ func _visit_houses(gnome: Gnome, map: MapData) -> void:
 
 
 func _test_walking(place: Place) -> void:
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.start_solo(GnomeProfile.create("Moss", 0))
 	Place.here = place
 	# The garden began at home, and logs and stones set out for that map could block a lane here.
 	Session.garden.wilds.scatter(place.map(), 1, 1)

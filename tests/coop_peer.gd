@@ -37,10 +37,14 @@ func _ready() -> void:
 	get_tree().quit(1 if _failures > 0 else 0)
 
 
+func _slot_of(id: int) -> int:
+	return String(Session.roster[id]["name"]).trim_prefix("Gnome ").to_int()
+
+
 func _run_player() -> void:
 	_world = World.new()
 	add_child(_world)
-	var profile := GnomeProfile.create("Gnome %d" % _slot, 0, _slot)
+	var profile := GnomeProfile.create("Gnome %d" % _slot, 0)
 	if _role == "host":
 		_check(Session.start_host(profile, PORT) == OK, "host opens the garden")
 		Session.weather = Weather.new(1)
@@ -64,6 +68,20 @@ func _run_player() -> void:
 		hats[player["hat"]] = true
 	_check(hats.size() == Session.MAX_PLAYERS, "everyone wears a different hat")
 
+	# A guest changes clothes and asks for the host's hat, which stays where it is.
+	if _slot == 1:
+		var look: Dictionary = Session.roster[Session.own_id()].merged({"name": "Sneaky", "hat": Session.roster[Session.HOST_ID]["hat"], "gender": "woman", "top": "t_shirt", "shoes": "sandals"}, true)
+		Session.change_look(look)
+	var changed := func() -> bool: return Session.roster.values().any(func(player: Dictionary) -> bool:
+		return player["name"] == "Gnome 1" and player["top"] == "t_shirt" and player["shoes"] == "sandals" and player["gender"] == "woman")
+	_check(await _wait_for(changed, 5.0), "everyone sees the new clothes")
+	var worn := {}
+	for player: Dictionary in Session.roster.values():
+		worn[player["hat"]] = true
+	_check(worn.size() == Session.MAX_PLAYERS, "and nobody lost a hat")
+	for id in Session.roster:
+		_check(_world.gnome(id)._profile == Session.roster[id], "gnome %d is dressed as the roster says" % _slot_of(id))
+
 	# Everyone heads to their own corner of the lawn, then waves.
 	await _seconds(1.0)
 	var own := _world.own_gnome()
@@ -75,7 +93,7 @@ func _run_player() -> void:
 	Session.send_wave()
 	await _seconds(SETTLE_SECONDS)
 	for id in Session.roster:
-		var slot: int = Session.roster[id]["coat"]
+		var slot := _slot_of(id)
 		var gap := _world.gnome(id).position.distance_to(_corner(slot))
 		_check(gap < 0.4, "gnome %d stands where they walked, off by %.2f" % [slot, gap])
 	_check(await _wait_for(func() -> bool: return _waves.size() == Session.MAX_PLAYERS, 3.0), "everyone's wave arrives, saw %d" % _waves.size())
@@ -192,7 +210,7 @@ func _brush_together(own: Gnome) -> void:
 	_check(await _wait_for(func() -> bool: return Session.garden.plants[900]["pollinated"], 4.0), "everyone sees the brushed flowers")
 	await _seconds(0.5)
 	_check(brushed.size() == 1, "two brushes at once count once, saw %d" % brushed.size())
-	_check(brushed.all(func(id: int) -> bool: return Session.roster[id]["coat"] in [1, 2]), "nobody can brush from across the garden")
+	_check(brushed.all(func(id: int) -> bool: return _slot_of(id) in [1, 2]), "nobody can brush from across the garden")
 	Session.garden_changed.disconnect(note)
 	await _name_together()
 
@@ -673,7 +691,7 @@ func _at_tunnel() -> Vector3:
 func _run_extra() -> void:
 	# The four who belong here build their garden first, which takes them a while.
 	await _seconds(20.0)
-	Session.join(ADDRESS, GnomeProfile.create("Fifth", 0, 0), PORT)
+	Session.join(ADDRESS, GnomeProfile.create("Fifth", 0), PORT)
 	await _wait_for(func() -> bool: return _refusal != "" or Session.is_active(), 10.0)
 	_check(_refusal.contains("four gnomes"), "a fifth player is told the garden is full: '%s'" % _refusal)
 

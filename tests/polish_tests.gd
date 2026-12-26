@@ -42,6 +42,7 @@ func _ready() -> void:
 	_test_guide()
 	_test_news_card()
 	_test_journal_ui()
+	_test_wardrobe()
 	await _test_inventory()
 	_test_nodes_view()
 	await _test_garden_menu()
@@ -135,7 +136,7 @@ func _test_gnome() -> void:
 	var model := GnomeModel.new()
 	var profiles: Array[Dictionary] = []
 	for i in GnomeProfile.HAT_COLORS.size():
-		profiles.append(GnomeProfile.create("Gnome", i, i))
+		profiles.append(GnomeProfile.create("Gnome", i))
 	for neighbor in Neighbor.all():
 		profiles.append(neighbor.look)
 	for profile in profiles:
@@ -143,13 +144,14 @@ func _test_gnome() -> void:
 		var parts := model.find_children("*", "MeshInstance3D", true, false)
 		var meshes := parts.map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
 		_check(GardenKit.mesh(GnomeModel.HATS[profile["hat"]]) in meshes, "hat follows profile")
-		_equal(GardenKit.mesh(GnomeModel.BEARD) in meshes, profile.get("hair", "beard") == "beard", "beard follows profile")
+		_equal(GardenKit.mesh(GnomeModel.BEARD) in meshes, profile["beard"], "beard follows profile")
 		_equal(GardenKit.mesh(GnomeModel.BRAIDS) in meshes, profile.get("hair") == "braids", "braids follow profile")
 		_equal(GardenKit.mesh(GnomeModel.RIBBONS) in meshes, profile.get("hair") == "braids", "ties follow braids")
 		_equal(GardenKit.mesh(GnomeModel.BUN) in meshes, profile.get("hair") == "bun", "bun follows profile")
 		_equal(GardenKit.mesh(GnomeModel.TASSEL) in meshes, profile["hat"] == 1, "tassel follows floppy hat")
 	_equal(model._rig.get_bone_count(), 5, "coat binds torso and both sleeves")
-	var coat := GnomeModel._skinned_coat().surface_get_arrays(0)
+	_test_clothes(model)
+	var coat := GnomeModel._skinned(Garment.model_of(Garment.find("wool_coat").parts[0])).surface_get_arrays(0)
 	var weights: PackedFloat32Array = coat[Mesh.ARRAY_WEIGHTS]
 	var bones: PackedInt32Array = coat[Mesh.ARRAY_BONES]
 	var active := {}
@@ -197,11 +199,79 @@ func _test_gnome() -> void:
 	model.free()
 
 
+## Every piece goes with every other, and bare skin shows only where nothing covers it.
+func _test_clothes(model: GnomeModel) -> void:
+	for slot: String in Garment.slots:
+		_equal(Garment.worn({}, slot).slot, slot, "there is something to start with")
+		_check(Garment.dyes(slot).has(Garment.slots[slot]["dye"]), "in a dye that exists")
+	for piece in Garment.all():
+		for part: Dictionary in piece.parts:
+			_check(Garment.model_of(part) != null, "%s has its models" % piece.title)
+			if part["on"] == "body":
+				var arrays := GnomeModel._skinned(Garment.model_of(part)).surface_get_arrays(0)
+				_equal(Array(arrays[Mesh.ARRAY_BONES] as PackedInt32Array).max(), 4, "both sleeves of the %s bend" % piece.title)
+	for top in Garment.all("top"):
+		for bottom in Garment.all("bottom"):
+			for shoes in Garment.all("shoes"):
+				model.dress(GnomeProfile.create("Gnome", 0, {"top": top.id, "bottom": bottom.id, "shoes": shoes.id}))
+				var meshes := model.find_children("*", "MeshInstance3D", true, false).map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
+				_equal(GardenKit.mesh(GnomeModel.ARM) in meshes, top.id == "t_shirt", "arms are bare in a T-shirt")
+				_equal(GardenKit.mesh(GnomeModel.FOOT) in meshes, shoes.id == "sandals", "feet are bare in sandals")
+				_equal(GardenKit.mesh(GnomeModel.LEG) in meshes, bottom.id == "shorts" or shoes.id == "sandals", "legs show below shorts and above sandals")
+
+
+func _test_wardrobe() -> void:
+	var before := [Settings.look, Settings.hat]
+	Settings.look = {}
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	Session.roster[77] = GnomeProfile.create("Bram", 1)
+	var menu := GardenMenu.new()
+	add_child(menu)
+	menu.open("inventory", "wardrobe")
+	var wardrobe := menu._wardrobe
+	_check(wardrobe._choices["hat"][1].disabled, "a friend's hat cannot be taken")
+	wardrobe._choices["gender"]["woman"].pressed.emit()
+	wardrobe._choices["top"]["sweater"].pressed.emit()
+	wardrobe._choices["top_dye"]["rose"].pressed.emit()
+	wardrobe._choices["hat"][2].pressed.emit()
+	var own: Dictionary = Session.roster[Session.own_id()]
+	_equal([own["name"], own["gender"], own["hair"], own["top"], own["top_dye"], own["hat"]], ["Fern", "woman", "braids", "sweater", "rose", 2], "every choice reaches the garden")
+	_equal(Settings.profile()["top"], "sweater", "and is kept for next time")
+	_check(wardrobe._choices["top"]["sweater"].button_pressed and not wardrobe._choices["top"]["wool_coat"].button_pressed, "only the piece that is worn is marked")
+	Session.change_look(own.merged({"hat": 1}, true))
+	_equal(Session.roster[Session.own_id()]["hat"], 2, "a taken hat leaves the old one on")
+	_equal(Settings.hat, 2, "a hat that is on is the favorite")
+	# On a slow connection the host's answers trail behind what a guest picks.
+	Session.change_look({"bottom": "shorts"})
+	Session.change_look({"shoes": "sandals"})
+	own = Session.roster[Session.own_id()]
+	_equal([own["top"], own["bottom"], own["shoes"]], ["sweater", "shorts", "sandals"], "a change leaves everything else alone")
+	_check(wardrobe._hat_note.visible, "faded hats are explained")
+	var genders: Array = wardrobe._choices["gender"].values()
+	_equal(genders[0].get_node(genders[0].focus_neighbor_left), menu._rail_buttons["wardrobe"], "left of a row is the list of pages")
+	_equal(menu._back.get_node(menu._back.focus_neighbor_top), wardrobe._choices["shoes_dye"].values()[0], "up from the way out is the last row")
+	menu._enter_page()
+	_check(wardrobe._choices["gender"]["woman"].has_focus(), "the page starts at the first row")
+	var gnome := GnomeModel.new()
+	add_child(gnome)
+	gnome.dress(own)
+	gnome.show_tool(Garden.Tool.CAN, true)
+	gnome.dress(own.merged({"top": "t_shirt"}, true))
+	_check(gnome._held != null and gnome._held.visible, "a tool stays in hand while changing")
+	gnome.free()
+	menu.close()
+	menu.free()
+	Session.leave()
+	Settings.look = before[0]
+	Settings.hat = before[1]
+	Settings.save()
+
+
 func _test_painted_materials() -> void:
 	var root := Node3D.new()
-	var coat := GnomeProfile.COAT_COLORS[0]
+	var coat := Color("5f6b45")
 	var sleeve := GardenKit.part(root, GardenKit.SLEEVE, GardenKit.Finish.WOOL, coat)
-	var second := GardenKit.part(root, GnomeModel.COAT, GardenKit.Finish.WOOL, coat)
+	var second := GardenKit.part(root, Garment.model_of(Garment.find("wool_coat").parts[0]), GardenKit.Finish.WOOL, coat)
 	var felt := GardenKit.part(root, GnomeModel.HATS[0], GardenKit.Finish.FELT, coat)
 	_check(sleeve.material_override == second.material_override, "matching wool shares a material")
 	_check(sleeve.material_override != felt.material_override, "felt keeps its own brushwork")
@@ -583,11 +653,11 @@ func _test_camera_views() -> void:
 	var saved := Settings.third_person
 	Settings.third_person = true
 	var player := Gnome.new()
-	player.setup(1, GnomeProfile.create("Pip", 0, 0), true, Vector3.ZERO)
+	player.setup(1, GnomeProfile.create("Pip", 0), true, Vector3.ZERO)
 	add_child(player)
 	player.belt = ToolBelt.new()
 	player._eyes.add_child(player.belt)
-	player.belt.setup(player, null, Color.WHITE)
+	player.belt.setup(player, null, {})
 	player.belt.tool = Garden.Tool.CAN
 	player._place_camera(1.0)
 	_check(player._camera.position.z > 2.0, "third person follows behind the gnome")
@@ -627,10 +697,10 @@ func _test_camera_views() -> void:
 
 func _test_first_person_tools() -> void:
 	var player := Gnome.new()
-	player.setup(1, GnomeProfile.create("Pip", 0, 0), true, Vector3.ZERO)
+	player.setup(1, GnomeProfile.create("Pip", 0), true, Vector3.ZERO)
 	var belt := ToolBelt.new()
 	player._camera.add_child(belt)
-	belt.setup(player, null, Color.WHITE)
+	belt.setup(player, null, {})
 	for tool in Garden.Tool.values():
 		belt.tool = tool
 		belt._show_tool()
@@ -867,7 +937,7 @@ func _test_journal_ui() -> void:
 
 
 func _test_inventory() -> void:
-	Session.start_solo(GnomeProfile.create("Fern", 0, 0))
+	Session.start_solo(GnomeProfile.create("Fern", 0))
 	var market := Session.garden.market
 	market.materials = {"stone": 5, "wood": 3, "pinecone": 2}
 	var menu := GardenMenu.new()
@@ -956,7 +1026,7 @@ func _test_inventory() -> void:
 
 
 func _test_nodes_view() -> void:
-	Session.start_solo(GnomeProfile.create("Fern", 0, 0))
+	Session.start_solo(GnomeProfile.create("Fern", 0))
 	var view := NodesView.new()
 	add_child(view)
 	view.build(Place.here.map())
@@ -1136,7 +1206,7 @@ func _test_guide() -> void:
 
 
 func _test_opening_to_friends() -> void:
-	Session.start_solo(GnomeProfile.create("Fern", 0, 0))
+	Session.start_solo(GnomeProfile.create("Fern", 0))
 	Session.skip_hours(2.0)
 	var hour := Session.clock.hour
 	_equal(Session.open_to_friends(24777), OK, "a garden can be opened while you play")

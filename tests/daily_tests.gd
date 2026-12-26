@@ -811,7 +811,7 @@ func _go(to: String) -> void:
 
 func _test_mornings() -> void:
 	_forget()
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.start_solo(GnomeProfile.create("Moss", 0))
 	Session.keep_garden_at(SAVE_PATH)
 	Session.garden.market.coins = 30000
 	for id: String in ["seaside", "mossy"]:
@@ -845,7 +845,7 @@ func _test_mornings() -> void:
 	_check(Session.visits["mossy"]["find"].begins_with("Found today"), "the wood remembers")
 	_check(not Session.is_outing_done(), "the seaside still has its own")
 	Session.leave()
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.start_solo(GnomeProfile.create("Moss", 0))
 	Session.keep_garden_at(SAVE_PATH)
 	_equal(Place.here.id, "seaside", "opens where it was left")
 	_equal(Session.garden.market.finds.get(id), 1, "with the find in the journal")

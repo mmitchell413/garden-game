@@ -1,7 +1,7 @@
 {
 	"bramble": {
 		"name": "Bramble", "role": "market keeper", "trade": "crops",
-		"look": {"hat": 2, "hat_color": "a8553c", "coat_color": "6d7a45", "hair": "beard", "hair_color": "c98a4b"},
+		"look": {"hat": 2, "hat_color": "a8553c", "coat_color": "6d7a45", "hair": "short", "beard": true, "hair_color": "c98a4b"},
 		"greetings": [
 			"Welcome, welcome! Bring me whatever you grow, and I'll pay a fair price.",
 			"Good soil under those nails. What have you brought?",
@@ -19,7 +19,7 @@
 	},
 	"pip": {
 		"name": "Pip", "role": "seed seller", "trade": "seeds",
-		"look": {"hat": 1, "hat_color": "7f9f5a", "coat_color": "b0724f", "hair": "braids", "hair_color": "7a4e36"},
+		"look": {"hat": 1, "hat_color": "7f9f5a", "coat_color": "b0724f", "hair": "braids", "beard": false, "hair_color": "7a4e36"},
 		"greetings": [
 			"Hello! Seeds, seeds, seeds. Every one of them is a surprise waiting.",
 			"The more you harvest, the more kinds I can order in.",
@@ -37,7 +37,7 @@
 	},
 	"burdock": {
 		"name": "Burdock", "role": "builder and toolmaker", "trade": "tools",
-		"look": {"hat": 0, "hat_color": "8a6242", "coat_color": "4f6877", "hair": "beard", "hair_color": "8f8a84"},
+		"look": {"hat": 0, "hat_color": "8a6242", "coat_color": "4f6877", "hair": "short", "beard": true, "hair_color": "8f8a84"},
 		"greetings": [
 			"Hello. Better tools, less bending. That's my whole speech.",
 			"A wide can saves a deal of walking.",
@@ -55,7 +55,7 @@
 	},
 	"wren": {
 		"name": "Wren", "role": "weather-watcher", "trade": "weather",
-		"look": {"hat": 3, "hat_color": "5f7f9e", "coat_color": "80566a", "hair": "bun", "hair_color": "e6e0d6"},
+		"look": {"hat": 3, "hat_color": "5f7f9e", "coat_color": "80566a", "hair": "bun", "beard": false, "hair_color": "e6e0d6"},
 		"greetings": [
 			"Hello there. Stand still a moment and tell me what the wind is doing.",
 			"The swallows know first. Then me. Then everyone else.",

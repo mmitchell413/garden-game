@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://sy4j4y718vqb"
-path="res://.godot/imported/gnome_leg.glb-8bb91f9d6f545882fe506b1933a926db.scn"
+uid="uid://8o0wnp0dhikn"
+path="res://.godot/imported/forearm_cuff.glb-19e129ae3899b2e97d0c334444c539ba.scn"
 
 [deps]
 
-source_file="res://assets/models/gnome_leg.glb"
-dest_files=["res://.godot/imported/gnome_leg.glb-8bb91f9d6f545882fe506b1933a926db.scn"]
+source_file="res://assets/models/clothes/forearm_cuff.glb"
+dest_files=["res://.godot/imported/forearm_cuff.glb-19e129ae3899b2e97d0c334444c539ba.scn"]
 
 [params]
 

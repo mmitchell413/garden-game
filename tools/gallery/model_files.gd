@@ -34,8 +34,11 @@ const LOOKS := [
 	["structures/glowbug", "plain"], ["structures/nectar", "plain"], ["structures/willow_net", "plain"], ["structures/", "piece"],
 	["crops/", "crop"], ["soil/", F.MASONRY],
 	["woodland/oak", F.BARK], ["woodland/olive", F.BARK], ["woodland/palm", F.BARK], ["woodland/fir_trunk", F.BARK], ["woodland/pine_trunk", F.BARK], ["woodland/", "leaves"],
+	["clothes/arm", F.SKIN], ["clothes/forearm_cuff", F.LEATHER], ["clothes/forearm", F.SKIN], ["clothes/leg", F.SKIN], ["clothes/foot", F.SKIN],
+	["clothes/t_shirt", F.COTTON], ["clothes/shorts", F.COTTON], ["clothes/hips", F.COTTON], ["clothes/sweater", F.WOOL], ["clothes/lashes", F.HAIR],
+	["clothes/", F.LEATHER],
 	["gnome_beard", F.HAIR], ["gnome_braids", F.HAIR], ["gnome_bun", F.HAIR], ["gnome_hair", F.HAIR], ["gnome_face", F.SKIN],
-	["gnome_hat", F.FELT], ["gnome_belt", F.LEATHER], ["gnome_hand", F.LEATHER], ["gnome_leg", F.LEATHER], ["gnome_", F.WOOL],
+	["gnome_hat", F.FELT], ["gnome_belt", F.LEATHER], ["gnome_hand", F.LEATHER], ["gnome_", F.WOOL],
 	["grip", F.LEATHER], ["wave", F.LEATHER], ["sleeve", F.WOOL], ["basket", F.WICKER], ["watering_can", F.TIN],
 	["calyx", "crop"], ["soft_brush", F.JOINERY], ["radish", "crop"], ["tomato", "crop"], ["oak_", F.JOINERY], ["", F.TOOL],
 ]

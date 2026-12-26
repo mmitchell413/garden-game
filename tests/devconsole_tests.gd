@@ -17,7 +17,7 @@ func _ready() -> void:
 	_main = MAIN_SCENE.instantiate()
 	add_child(_main)
 	# Not Main's own start, which would open the garden saved on this computer.
-	Session.start_solo(GnomeProfile.create("Tester", 1, 1))
+	Session.start_solo(GnomeProfile.create("Tester", 1))
 	_main._enter_garden()
 	await _frames(5)
 	_check(not get_tree().root.has_node(Console.NODE_NAME), "a game inside a test has no console of its own")

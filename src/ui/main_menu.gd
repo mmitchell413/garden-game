@@ -15,6 +15,7 @@ const LOGO_WIDTH := 680.0
 const LOGO_MARGIN := 32.0
 ## The height that has room for everything.
 const FULL_HEIGHT := 880.0
+const WARDROBE_SIZE := Vector2(1080.0, 760.0)
 
 var _name_edit := LineEdit.new()
 var _address_edit := LineEdit.new()
@@ -27,12 +28,14 @@ var _last_row: HBoxContainer
 var _sure_row: HBoxContainer
 var _saved_date := ""
 var _is_busy := false
-var _model := GnomeModel.new()
 var _settings := SettingsCard.new()
 var _panel: Control
 var _shade := ColorRect.new()
 var _logo := TextureRect.new()
-var _portrait: Control
+var _portrait := GnomePortrait.new()
+var _wardrobe := Wardrobe.new()
+var _wardrobe_card := PanelContainer.new()
+var _dress_button: Button
 var _profile := BoxContainer.new()
 
 
@@ -57,7 +60,6 @@ func _ready() -> void:
 
 	_profile.add_theme_constant_override("separation", 14)
 	column.add_child(_profile)
-	_portrait = _make_portrait()
 	_profile.add_child(_portrait)
 	var outfit := VBoxContainer.new()
 	outfit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -68,12 +70,13 @@ func _ready() -> void:
 	_name_edit.max_length = GnomeProfile.MAX_NAME_LENGTH
 	_name_edit.placeholder_text = "Your gnome's name"
 	outfit.add_child(_name_edit)
-	outfit.add_child(_make_swatches("Hat", GnomeProfile.HAT_COLORS, GnomeProfile.HAT_NAMES, "hat"))
-	outfit.add_child(_make_swatches("Coat", GnomeProfile.COAT_COLORS, GnomeProfile.COAT_NAMES, "coat"))
+	_dress_button = _add_button(outfit, "Change how you look", _open_wardrobe)
 	column.add_child(HSeparator.new())
 
 	_start_buttons.append(_add_button(column, "Garden alone", func() -> void: solo_chosen.emit()))
 	_start_buttons[0].add_theme_font_size_override("font_size", 24)
+	# A gnome on the way to a friend is already dressed.
+	_start_buttons.append(_dress_button)
 	column.add_child(HSeparator.new())
 	_start_buttons.append(_add_button(column, "Host up to three friends", func() -> void: host_chosen.emit()))
 	var visit := HBoxContainer.new()
@@ -96,6 +99,8 @@ func _ready() -> void:
 	_status.visible = false
 	_start_over_button.visible = false
 	_refresh_model()
+	# Clothes may have changed in the garden.
+	visibility_changed.connect(_refresh_model)
 	_panel = panel
 	_shade.color = Color("38264466")
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -111,6 +116,7 @@ func _ready() -> void:
 		_logo.visible = true
 		_shade.visible = false
 		focus_first())
+	_make_wardrobe_card(middle)
 
 
 func _open_settings() -> void:
@@ -120,10 +126,51 @@ func _open_settings() -> void:
 	_settings.open()
 
 
+func _make_wardrobe_card(parent: Control) -> void:
+	_wardrobe_card.visible = false
+	parent.add_child(_wardrobe_card)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	_wardrobe_card.add_child(column)
+	column.add_child(CozyTheme.heading("Wardrobe", 36))
+	column.add_child(_wardrobe)
+	var done := CozyTheme.button("Done", _close_wardrobe)
+	column.add_child(done)
+	_wardrobe.connect_focus(null, done)
+	# Nothing behind the card can take the focus.
+	for side: Side in [SIDE_LEFT, SIDE_RIGHT, SIDE_BOTTOM]:
+		done.set_focus_neighbor(side, done.get_path_to(done))
+
+
+func _open_wardrobe() -> void:
+	_ask_to_start_over(false)
+	_panel.visible = false
+	_logo.visible = false
+	_shade.visible = true
+	_wardrobe_card.custom_minimum_size = WARDROBE_SIZE.min(size - Vector2(40.0, 40.0))
+	_wardrobe_card.visible = true
+	_wardrobe.refresh()
+	_wardrobe.focus_first()
+
+
+func _close_wardrobe() -> void:
+	_wardrobe_card.visible = false
+	_panel.visible = true
+	_logo.visible = true
+	_shade.visible = false
+	_refresh_model()
+	_dress_button.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _wardrobe_card.visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
+		get_viewport().set_input_as_handled()
+		_close_wardrobe()
+
+
 func _process(delta: float) -> void:
 	if not Settings.less_motion:
-		_model.rotation.y += delta * MODEL_SPIN
-	_model.animate(delta, 0.0, 0.0)
+		_portrait.model.rotation.y += delta * MODEL_SPIN
 	_fit()
 
 
@@ -212,80 +259,5 @@ func _on_visit_pressed() -> void:
 	join_chosen.emit(address)
 
 
-func _make_portrait() -> Control:
-	var frame := SubViewportContainer.new()
-	frame.custom_minimum_size = Vector2(0.0, 150.0)
-	frame.stretch = true
-	var viewport := SubViewport.new()
-	viewport.own_world_3d = true
-	viewport.transparent_bg = true
-	viewport.msaa_3d = Viewport.MSAA_4X
-	frame.add_child(viewport)
-	var camera := Camera3D.new()
-	camera.fov = 32.0
-	camera.position = Vector3(0.0, 0.95, -3.1)
-	camera.rotation_degrees = Vector3(-4.0, 180.0, 0.0)
-	viewport.add_child(camera)
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-35.0, 150.0, 0.0)
-	light.light_color = Color("fff0d8")
-	viewport.add_child(light)
-	var surroundings := WorldEnvironment.new()
-	surroundings.environment = Environment.new()
-	surroundings.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	surroundings.environment.ambient_light_color = Color("a798b9")
-	surroundings.environment.ambient_light_energy = 0.8
-	viewport.add_child(surroundings)
-	viewport.add_child(_model)
-	return frame
-
-
-func _make_swatches(label_text: String, colors: Array[Color], names: Array[String], setting: String) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	var label := Label.new()
-	label.text = label_text
-	label.custom_minimum_size.x = 60.0
-	row.add_child(label)
-	var group := ButtonGroup.new()
-	for i in colors.size():
-		var swatch := Button.new()
-		swatch.toggle_mode = true
-		swatch.button_group = group
-		swatch.custom_minimum_size = Vector2(44.0, 36.0)
-		swatch.tooltip_text = names[i]
-		swatch.accessibility_name = names[i]
-		swatch.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var shapes := ["M3 26L16 2L29 26Z", "M2 26Q5 -3 30 10L25 16L19 12L27 26Z",
-			"M1 26L3 21L7 20L15 7L24 20L30 21L31 26Z", "M3 26Q13 -8 27 7Q30 17 18 12Q27 9 20 7L29 26Z"]
-		if setting == "hat":
-			swatch.icon = CozyTheme.svg('<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32"><path d="%s" fill="#%s"/></svg>' % [shapes[i], colors[i].to_html(false)])
-		else:
-			var tick := CozyTheme.svg('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="M5 12L10 18L20 6" stroke="#fff6df" stroke-width="4" fill="none"/></svg>')
-			swatch.toggled.connect(func(on: bool) -> void: swatch.icon = tick if on else null)
-		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
-			var box := StyleBoxFlat.new()
-			box.bg_color = colors[i].lightened(0.1) if state == "hover" else colors[i]
-			if setting == "hat":
-				box.bg_color = CozyTheme.PAPER if state == "hover" else CozyTheme.PAPER_EDGE
-			box.set_content_margin_all(2)
-			box.set_corner_radius_all(12)
-			box.set_border_width_all(4 if state.contains("pressed") else 0)
-			box.border_color = CozyTheme.INK
-			swatch.add_theme_stylebox_override(state, box)
-		swatch.button_pressed = Settings.get(setting) == i
-		swatch.pressed.connect(_on_swatch_pressed.bind(setting, i))
-		row.add_child(swatch)
-	return row
-
-
-func _on_swatch_pressed(setting: String, index: int) -> void:
-	Settings.set(setting, index)
-	_ask_to_start_over(false)
-	_refresh_model()
-
-
 func _refresh_model() -> void:
-	_model.dress(Settings.profile())
-	if _model.rotation.y == 0.0:
-		_model.rotation.y = 0.4
+	_portrait.model.dress(Settings.profile())

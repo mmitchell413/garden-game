@@ -14,7 +14,7 @@ const SECTIONS: Array[String] = ["game", "player", "garden", "windows", "setting
 ## What changes how the game looks or plays. Never names, addresses or keys.
 const LOOKS: Array[String] = [
 	"third_person", "field_of_view", "text_size", "light_detail", "grass_density", "less_motion", "head_bob",
-	"words_on_paper", "tap_to_hold", "skip_toggle", "invert_look", "show_guide", "hat", "coat",
+	"words_on_paper", "tap_to_hold", "skip_toggle", "invert_look", "show_guide", "hat", "look",
 ]
 
 
