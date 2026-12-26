@@ -35,6 +35,8 @@ const SPRAWL := 0.3
 const BENT := 0.8
 ## One for each tool, in the order of Garden.Tool.
 const TOOL_SOUNDS: Array[String] = ["dig", "till", "plant", "water", "snip", "pick", "chop", "crack"]
+## From the snap of a stem to the thump in the basket.
+const BASKET_SECONDS := 0.24
 
 ## Bed id -> its view.
 var _plots: Dictionary[int, PlotView] = {}
@@ -44,6 +46,8 @@ var _plants: Dictionary[int, Node3D] = {}
 ## should droop.
 var _bodies: Dictionary[int, MeshInstance3D] = {}
 var _droops: Dictionary[int, float] = {}
+## Whether the last change came from a scoop of compost.
+var _has_fed := false
 var _droop_goals: Dictionary[int, float] = {}
 ## Plants whose posture may be out of date. A few are seen to each frame, because a shower
 ## touches every plant at once.
@@ -224,6 +228,7 @@ static func top_of(garden: Garden, id: int) -> Vector3:
 
 
 func _on_garden_changed(patch: Dictionary) -> void:
+	_has_fed = patch.has("fed")
 	for id: int in patch.get("pieces", {}):
 		if _plots.has(id):
 			_remove_plot(id)
@@ -341,11 +346,16 @@ func _add_seed_mound(node: Node3D, species: Species) -> void:
 
 func _on_tool_used(id: int, tool: Garden.Tool, spot: Vector2) -> void:
 	var delay := 0.09 if tool == Garden.Tool.CAN else ToolModel.HIT_SECONDS
-	create_tween().tween_callback(_impact.bind(id, tool, work_point(spot))).set_delay(delay)
+	var sound := "compost" if _has_fed and tool == Garden.Tool.HOE else TOOL_SOUNDS[tool]
+	var at := work_point(spot)
+	create_tween().tween_callback(_impact.bind(id, tool, at, sound)).set_delay(delay)
+	if tool == Garden.Tool.BASKET:
+		# What was picked lands in the basket.
+		create_tween().tween_callback(Sounds.play_at.bind("basket", at, -5.0)).set_delay(delay + BASKET_SECONDS)
 
 
-func _impact(id: int, tool: Garden.Tool, at: Vector3) -> void:
-	Sounds.play_at(TOOL_SOUNDS[tool], at)
+func _impact(id: int, tool: Garden.Tool, at: Vector3, sound: String) -> void:
+	Sounds.play_at(sound, at)
 	var world := get_parent() as World
 	var gardener := world.gnome(id) if world else null
 	match tool:

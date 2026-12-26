@@ -1,6 +1,8 @@
 extends Node3D
 ## The rod points along local +Z, out over the water.
 const TIP := Vector3(0, 1.375, 2.48)
+## Casts a second.
+const CAST_SPEED := 2.5
 var _cork: MeshInstance3D
 var _line: MeshInstance3D
 var _surface := 0.0
@@ -12,6 +14,9 @@ var _ripples: Array[MeshInstance3D] = []
 var _leap_delay := 0.0
 var _visitor := 2
 var _drops: Array[MeshInstance3D] = []
+var _heard := Session.FloatState.IDLE
+## Seconds until the cork meets the water.
+var _until_plop := 0.0
 
 
 func build(map: MapData) -> void:
@@ -43,6 +48,7 @@ func build(map: MapData) -> void:
 	_fish.hide()
 	Session.garden_changed.connect(_on_catch)
 	Session.garden_replaced.connect(func() -> void: _leap_delay = 0.0)
+	_heard = Session.cork
 	_process(0.0)
 
 
@@ -55,13 +61,34 @@ func _on_catch(patch: Dictionary) -> void:
 		_fish.mesh = GardenKit.mesh(Market.FISH.MODELS[patch.fish.index])
 		_fish.show()
 		_jump = 0.0
+		Sounds.play_at("splash", _cork.global_position)
+	if patch.has("fish_escaped"):
+		Sounds.play_at("plop", _cork.global_position, -2.0)
+
+
+## The swish of the rod, the cork on the water, and a nibble.
+func _hear_cork(delta: float) -> void:
+	if _until_plop > 0.0:
+		_until_plop -= delta
+		if _until_plop <= 0.0:
+			Sounds.play_at("plop", _cork.global_position)
+	if _heard == Session.cork:
+		return
+	_heard = Session.cork
+	match _heard:
+		Session.FloatState.WAITING:
+			Sounds.play_at("cast", global_position + Vector3.UP)
+			_until_plop = 1.0 / CAST_SPEED
+		Session.FloatState.BITE:
+			Sounds.play_at("bite", _cork.global_position, 2.0)
 
 
 func _process(delta: float) -> void:
+	_hear_cork(delta)
 	var still := Settings.less_motion
 	var bite := Session.cork == Session.FloatState.BITE
 	var idle := Session.cork == Session.FloatState.IDLE
-	_cast = 0.0 if idle else minf(1.0, _cast + delta * 2.5)
+	_cast = 0.0 if idle else minf(1.0, _cast + delta * CAST_SPEED)
 	var t := 0.0 if still else Time.get_ticks_msec() * 0.001
 	var opening := Place.here.id == Place.HOME and Session.clock.day == 4 and Session.garden.first_days.enabled
 	for i in _ripples.size():
@@ -78,6 +105,7 @@ func _process(delta: float) -> void:
 			_fish.show()
 			_jump = 0.0
 			Sounds.play_at("cue_discover", global_position, -5.0)
+			Sounds.play_at("splash", _cork.global_position)
 	_ring.visible = bite
 	if bite:
 		_ring.scale = Vector3.ONE * (0.86 + 0.24 * sin(t * 6.0))

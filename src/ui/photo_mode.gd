@@ -166,6 +166,7 @@ func _take() -> void:
 		_open_book("Album full. Delete a photo to make room." if album.readable else "Album could not be read.")
 		return
 	_busy = true
+	Sounds.play("shutter")
 	_finder.hide()
 	var day := Session.clock.day
 	var place := Place.here.id
@@ -178,7 +179,6 @@ func _take() -> void:
 	var image := screen.get_region(Rect2i(_crop(screen.get_size())))
 	image.resize(album.SIZE.x, album.SIZE.y, Image.INTERPOLATE_LANCZOS)
 	if album.keep(image, day, place, subject):
-		Sounds.play("page")
 		_open_book()
 	else:
 		_open_book("Could not save the photo.")

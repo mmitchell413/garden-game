@@ -901,7 +901,7 @@ func _feed(squares: Array[Vector2i]) -> Dictionary:
 		market.compost -= 1
 		soil[square]["nutrients"] = minf(soil[square]["nutrients"] + COMPOST_SCOOP, 1.0)
 		changed[square] = soil[square].duplicate()
-	return {"soil": changed, "market": market.to_dictionary(), "say": "A good meal for the soil."}
+	return {"soil": changed, "market": market.to_dictionary(), "fed": true, "say": "A good meal for the soil."}
 
 
 func _plant(spot: Vector2, seed_id: String, player: int) -> Dictionary:

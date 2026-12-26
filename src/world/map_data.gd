@@ -283,6 +283,17 @@ func stream_distance(point: Vector2) -> float:
 	return nearest
 
 
+## How far off the nearest water is that runs, or that lies still: ponds, lakes and the lagoon.
+func water_distance(point: Vector2, runs: bool) -> float:
+	var nearest := FAR if runs else pond_distance(point)
+	if has_brook and runs == (approach_kind != "lagoon"):
+		nearest = minf(nearest, brook_distance(point))
+	for stream in streams:
+		if runs == (stream.line.size() > 1):
+			nearest = minf(nearest, stream.distance(point))
+	return nearest
+
+
 func brook_distance(point: Vector2) -> float:
 	if not has_brook:
 		return FAR
