@@ -25,7 +25,7 @@ const HATS: Array[PackedScene] = [
 const WAVE_SECONDS := 1.8
 const STROKE_SECONDS := 2.6
 const STRIDE := 5.2
-const SWING_SECONDS := 0.4
+const SWING_SECONDS := ToolModel.SWING_SECONDS
 
 # Let the cuffs clear the belt when the arms hang at rest.
 const REST_SPREAD := 0.49
@@ -49,6 +49,9 @@ var _wanted := -1
 var _tool := -1
 var _held: ToolModel
 var _swing_left := 0.0
+var _stroke := ToolModel.Stroke.new()
+var _strike_grip := Vector3.ZERO
+var _strike_angles := Vector3.ZERO
 
 
 ## Takes a profile from GnomeProfile, or as much of one as is known. Neighbors bring colors of
@@ -232,16 +235,20 @@ func hold_tool(tool: int) -> void:
 	_gloves[1].mesh = GardenKit.mesh(GardenKit.GRIP)
 	_gloves[0].mesh = GardenKit.mesh(GardenKit.GRIP if tool in ToolModel.LONG else HAND)
 	_swing_left = 0.0
+	_stroke = ToolModel.Stroke.new()
 	if _held:
 		_held.queue_free()
 	_held = ToolModel.create(tool)
 	_arms[1].add_child(_held)
-	_pose_tool(0.0, 0.0)
+	_pose_tool(0.0)
 	_pose_coat()
 	Paint.shelter(_held)
 
 
-func swing_tool() -> void:
+func swing_tool(at := Vector3(0, 0, -1.2)) -> void:
+	if ToolModel.EDGES.has(_tool):
+		_aim_edge(at)
+	_stroke = ToolModel.Stroke.new(_stroke if _swing_left > 0.0 else null)
 	_swing_left = SWING_SECONDS
 
 
@@ -283,22 +290,27 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 	_legs[0].rotation.x = step * 0.8
 	_legs[1].rotation.x = -step * 0.8
 	_arms[0].basis = Basis.from_euler(Vector3(-step * 0.7, 0, -REST_SPREAD))
-	_swing_left = maxf(_swing_left - delta, 0.0)
+	if _swing_left > 0.0:
+		_swing_left = maxf(_swing_left - delta, 0.0)
+		_stroke.sample(_tool, 1.0 - _swing_left / SWING_SECONDS)
 	_brush_left = maxf(_brush_left - delta, 0.0)
-	var swing := ToolModel.stroke(1.0 - _swing_left / SWING_SECONDS)
-	# Shift weight from the hips as the watering can tips. Keep both feet
-	# planted and move the arms, cloth and tool in the same frame.
-	var pour := swing if _tool == Garden.Tool.CAN else 0.0
-	var dig := swing if _tool in ToolModel.LONG else 0.0
-	var crouch := 0.043 * dig + 0.024 * pour
+	# Coil at the waist, then carry the shoulder over the tool. Keep the
+	# feet planted and counter-turn the head to watch the work.
+	var pour := _stroke.pour if _tool == Garden.Tool.CAN else 0.0
+	var chop := _tool == Garden.Tool.PICK or _tool == Garden.Tool.HATCHET
+	var load := _stroke.windup if chop else 0.0
+	var lean := _stroke.contact + 0.48 * _stroke.follow if ToolModel.EDGES.has(_tool) else 0.0
+	var crouch := 0.065 * lean + 0.024 * pour
 	var hip := Vector3.UP * 0.31
-	_torso.rotation = Vector3(-0.173 * pour - 0.164 * dig, -0.068 * dig, sin(_stride) * 0.05 * _swing + 0.064 * pour)
+	var turn := -0.32 if _tool in ToolModel.LONG else 0.25
+	_torso.rotation = Vector3(-0.173 * pour - 0.30 * lean + 0.14 * load, turn * lean - 0.2 * load,
+		step * 0.05 + 0.064 * pour + 0.085 * load - 0.03 * lean)
 	_torso.position = hip - _torso.basis * hip - Vector3.UP * crouch + Vector3.UP * absf(cos(_stride)) * 0.035 * _swing
-	_head.rotation.y = 0.0
+	_head.rotation.y = -0.78 * _torso.rotation.y
 	_head.rotation.z = 0.0
 	for leg in _legs:
 		leg.rotation.y = 0.0
-	_head.rotation.x = clampf(look_pitch, -0.6, 0.6) * 0.7
+	_head.rotation.x = clampf(look_pitch, -0.6, 0.6) * 0.7 + 0.15 * lean - 0.14 * load
 	_wave_left = maxf(_wave_left - delta, 0.0)
 	var raised := smoothstep(0.0, 0.25, _wave_left) * smoothstep(0.0, 0.25, WAVE_SECONDS - _wave_left)
 	if _wave_left <= 0.0:
@@ -307,7 +319,7 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 	if _held:
 		# Wave with the free hand, keeping the tool away from the face.
 		_arms[0].basis = Basis.from_euler(Vector3(-step * 0.7, 0, -wave_angle))
-		_pose_tool(step, swing, raised)
+		_pose_tool(step, raised)
 	else:
 		_arms[1].basis = Basis.from_euler(Vector3(step * 0.7, 0, wave_angle))
 	_stroke_left = maxf(_stroke_left - delta, 0.0)
@@ -330,28 +342,25 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 	_pose_coat()
 
 
-func _pose_tool(step: float, swing: float, raised := 0.0) -> void:
+func _pose_tool(step: float, raised := 0.0) -> void:
 	var right := _arms[1]
 	var left := _arms[0]
+	var swing := _stroke.reach
 	var reach := 0.78 + step * 0.2
 	var pitch := -0.17
 	var yaw := 0.12
 	var spread := 0.42
+	if not _tool in ToolModel.LONG:
+		_gloves[0].position = Vector3(0.010, -0.321, -0.004)
+		_gloves[0].basis = Basis.from_scale(Vector3(-1.3, 1.3, 1.3))
+	if ToolModel.EDGES.has(_tool):
+		_pose_blade(step, raised)
+		return
 	match _tool:
-		Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.PICK:
-			_pose_long_tool(step, swing, raised)
-			return
-		Garden.Tool.TROWEL:
-			reach += 0.4 * swing
-			pitch -= 0.79 * swing
-		Garden.Tool.HATCHET:
-			# Up beside the hat, then down.
-			reach += 0.5 * swing
-			pitch = 0.5 - 1.25 * swing
 		Garden.Tool.SHEARS:
 			reach += 0.72 * swing
 			pitch = 0.04 - 0.18 * swing
-			_held.snip(smoothstep(0.56, 1.0, swing))
+			_held.snip(_stroke.snip)
 		ToolModel.BRUSH:
 			var t := 1.0 - _brush_left / ToolModel.BRUSH_SECONDS
 			var dab := ToolModel.brush_dab(t)
@@ -361,18 +370,22 @@ func _pose_tool(step: float, swing: float, raised := 0.0) -> void:
 		Garden.Tool.CAN, Garden.Tool.BASKET:
 			spread = 0.72
 			reach += 0.18 + 0.42 * swing
-			pitch = 0.0
+			pitch = 0.15 * _stroke.follow
 			yaw = 0.0
 	right.basis = Basis.from_euler(Vector3(reach, 0, spread))
-	if _tool == Garden.Tool.CAN:
-		pitch = -0.67 * swing
+	if _tool == Garden.Tool.SHEARS:
+		_reach(right, Vector3(0.16, 0.62, -0.47), swing)
+	elif _tool == Garden.Tool.BASKET:
+		var gather := Vector3(0.2, 0.67 - 0.12 * _stroke.contact, -0.43 + 0.1 * _stroke.follow)
+		_reach(right, gather, swing)
+	elif _tool == Garden.Tool.CAN:
+		pitch = -0.67 * _stroke.pour
 		var grip := Vector3(0.115, 0.68, -0.448)
 		_reach(right, grip, swing)
 		_reach(_arms[0], grip + Basis(Vector3.RIGHT, pitch) * Vector3(-0.164, -0.17, -0.064), swing)
 		_head.rotation.x = lerpf(_head.rotation.x, -0.163, swing)
 		_head.rotation.z = 0.217 * swing
-	_gloves[0].position = Vector3(0.010, -0.321, -0.004)
-	_gloves[0].basis = Basis.from_scale(Vector3(-1.3, 1.3 / left.scale.y, 1.3))
+		_gloves[0].basis = Basis.from_scale(Vector3(-1.3, 1.3 / left.scale.y, 1.3))
 	# Cancel the sleeve's rotation and stretch at the wrist.
 	_held.position = Vector3(0, -0.32, 0)
 	_held.basis = right.basis.inverse() * Basis.from_euler(Vector3(pitch, yaw, 0))
@@ -380,27 +393,101 @@ func _pose_tool(step: float, swing: float, raised := 0.0) -> void:
 	_gloves[1].basis = _held.basis * ToolModel.grip_basis(0.55) * 1.3
 
 
-func _pose_long_tool(step: float, swing: float, raised: float) -> void:
+## The cutting edge swings on a sphere around the rear glove. Solve its
+## height first, then turn towards the mark and reach as far as the arms allow.
+func _aim_edge(at: Vector3) -> void:
+	var grip := Vector3(0.275, 0.63, 0)
+	var bite := 0.035
+	match _tool:
+		Garden.Tool.SHOVEL:
+			grip = Vector3(0.31, 0.74, 0)
+			bite = 0.19
+		Garden.Tool.HATCHET:
+			grip = Vector3(0.22, 0.55, 0)
+		Garden.Tool.TROWEL:
+			grip = Vector3(0.19, clampf(at.y + 0.24, 0.28, 0.54), 0)
+			bite = 0.085
+	var edge: Vector3 = ToolModel.EDGES[_tool]
+	var drop := clampf(at.y - bite - grip.y, -0.91 * edge.length(), 0.16)
+	var span := sqrt(edge.length_squared() - drop * drop)
+	var across := clampf(grip.x - at.x, -0.56 * span, 0.56 * span)
+	var depth := at.z + sqrt(span * span - across * across)
+	grip.z = clampf(depth, -0.34, -0.29) if _tool in ToolModel.LONG else clampf(depth, -0.56, -0.3)
+	var pitch := asin(drop / edge.length()) - atan2(edge.y, -edge.z)
+	_strike_grip = grip
+	_strike_angles = Vector3(pitch, asin(across / span), 0)
+
+
+func _pose_blade(step: float, raised: float) -> void:
 	var shovel := _tool == Garden.Tool.SHOVEL
-	var rear := ToolModel.CROSSBAR if shovel else ToolModel.HOE_END
-	var grip := Vector3(0.29, 0.54 + 0.035 * step, -0.26)
-	grip += Vector3(-0.09, 0.075 * sin(PI * swing), -0.085) * swing
-	var pitch := -0.12 - (0.36 if shovel else 0.24) * swing
-	var shaft := Basis.from_euler(Vector3(pitch, 1.22 - 0.33 * swing, 0))
+	var long := _tool in ToolModel.LONG
+	var rear := ToolModel.CROSSBAR if shovel else ToolModel.HOE_END if long else Vector3.ZERO
+	var rest := Vector3(0.29, 0.54 + 0.035 * step, -0.26)
+	var idle := Vector3(-0.12, 1.22, 0)
+	if not long:
+		rest = Vector3(0.31, 0.44 + 0.04 * step, -0.235)
+		idle = Vector3(0.5 if _tool == Garden.Tool.HATCHET else -0.17, 0.12, 0)
+	var grip := rest
+	var shaft := Basis.from_euler(idle)
+	if _swing_left > 0.0:
+		var hit := _strike_grip
+		var aim := _strike_angles
+		var ready: Vector3
+		var raised_tool: Vector3
+		var finish: Vector3
+		var lifted_tool: Vector3
+		match _tool:
+			Garden.Tool.PICK:
+				ready = Vector3(0.26, 0.73, -0.28)
+				raised_tool = Vector3(1.09, 0.89, -0.28)
+				finish = Vector3(0.24, 0.55, -0.27)
+				lifted_tool = aim + Vector3(0.29, 0.26, -0.18)
+				aim.x += 0.15 * _stroke.rebound
+			Garden.Tool.SHOVEL:
+				ready = Vector3(0.33, 0.83, -0.25)
+				raised_tool = aim + Vector3(0.21, 0.33, 0.14)
+				finish = Vector3(0.24, 0.52, -0.26)
+				lifted_tool = Vector3(0.13, 0.76, 0.97)
+				hit.y -= 0.15 * _stroke.pry
+				aim.x += 0.13 * _stroke.pry
+			Garden.Tool.HOE:
+				ready = Vector3(0.23, 0.71, -0.27)
+				raised_tool = Vector3(0.46, 0.67, -0.11)
+				finish = Vector3(0.28, 0.52, -0.13)
+				lifted_tool = aim + Vector3(0.14, 0.29, 0)
+			Garden.Tool.HATCHET:
+				ready = Vector3(0.47, 0.93, -0.21)
+				raised_tool = Vector3(1.17, 0.09, -0.46)
+				finish = Vector3(0.16, 0.47, -0.39)
+				lifted_tool = aim + Vector3(0.17, 0.26, 0.14)
+				aim.x += 0.105 * _stroke.rebound
+			Garden.Tool.TROWEL:
+				ready = Vector3(0.33, 0.63, -0.31)
+				raised_tool = Vector3(-0.23, 0.23, 0.3)
+				finish = Vector3(0.25, 0.48, -0.4)
+				lifted_tool = Vector3(0.12, 0.44, -0.46)
+				aim.z -= 0.42 * _stroke.pry
+		# The arms turn with the coat. Keep the stroke in the gnome's frame
+		# so stooping doesn't drive the blade through the ground a second time.
+		grip = _torso.transform.inverse() * _stroke.pose(_torso.transform * rest, ready, hit, finish)
+		var angles := _stroke.pose((_torso.basis * shaft).get_euler(), raised_tool, aim, lifted_tool)
+		shaft = _torso.basis.inverse() * Basis.from_euler(angles)
 	var right := _arms[1]
 	var left := _arms[0]
 	_reach(right, grip, 1.0)
-	_reach(left, grip + shaft * (ToolModel.SUPPORT - rear), 1.0 - raised)
 	_held.basis = right.basis.inverse() * shaft
 	_held.position = Vector3(0, -0.32, 0) - _held.basis * rear
 	var wrist := Basis(Vector3.UP, PI / 2) if shovel else Basis.IDENTITY
 	_gloves[1].basis = _held.basis * wrist * ToolModel.grip_basis(0.55) * 1.3
+	_gloves[1].position = Vector3(0, -0.32, 0)
+	if not long:
+		return
+	_reach(left, grip + shaft * (ToolModel.SUPPORT - rear), 1.0 - raised)
 	var mirror := Basis.from_scale(Vector3(-1, 1, 1))
 	var palm := shaft * mirror * ToolModel.grip_basis(0.55) * mirror
 	var turn := palm.slerp(left.basis.orthonormalized(), raised)
 	_gloves[0].basis = left.basis.inverse() * turn * mirror * 1.3
-	for glove in _gloves:
-		glove.position = Vector3(0, -0.32, 0)
+	_gloves[0].position = Vector3(0, -0.32, 0)
 
 
 func _reach(arm: Node3D, target: Vector3, weight: float) -> void:

@@ -19,7 +19,7 @@ const WRIST := Vector3(0.046, -0.033, -0.024)
 const REPEAT_SECONDS := 0.28
 const HOLD_SECONDS := 0.9
 const ASIDE := 0.62
-const SWING_SECONDS := 0.34
+const SWING_SECONDS := ToolModel.SWING_SECONDS
 ## How near a seat has to be to sit down on it.
 const SEAT_DISTANCE := 1.4
 ## In squares: the circle around a hole, and how far off the room of others is shown.
@@ -85,8 +85,8 @@ var _wait := 0.0
 var _swing_left := 0.0
 var _swap_dip := 0.0
 var _brush_left := 0.0
-var _recovery := Transform3D.IDENTITY
-var _repeating := false
+var _stroke := ToolModel.Stroke.new()
+var _work_distance := 0.0
 ## The plant or square last worked, so holding the button never repeats on the same spot.
 var _last_worked := ""
 var _hold_spot := ""
@@ -147,7 +147,8 @@ func _show_tool() -> void:
 	if _held:
 		_held.queue_free()
 	_swing_left = 0.0
-	_repeating = false
+	_stroke = ToolModel.Stroke.new()
+	_work_distance = 0.0
 	_held = ToolModel.create(ToolModel.BRUSH if _brush_left > 0.0 else tool)
 	_hand.add_child(_held)
 	if tool in ToolModel.LONG and _brush_left <= 0.0:
@@ -588,10 +589,15 @@ func _use(spot: String) -> void:
 	_is_filling = tool == Garden.Tool.HOE and not node_target and not target["plant"] and Session.garden.hole_at(target["spot"]) != 0
 	_last_worked = spot
 	_wait = REPEAT_SECONDS
-	_repeating = _swing_left > 0.0
-	_recovery = _hand.transform
+	_stroke = ToolModel.Stroke.new(_stroke if _swing_left > 0.0 else null)
 	_swing_left = SWING_SECONDS
-	_gnome.swing_tool()
+	var at := NodesView.work_point(Place.here.map(), Session.garden.wilds.standing[node_target]) \
+		if node_target else GardenView.work_point(target["spot"])
+	_work_distance = global_position.distance_to(at)
+	# The pick meets the near face of the pile, short of its centre.
+	if tool == Garden.Tool.PICK:
+		_work_distance = maxf(0.5, _work_distance - 0.3)
+	_gnome.swing_tool(tool, at)
 	if node_target:
 		Session.gather(node_target, tool, Vector2(_gnome.position.x, _gnome.position.z))
 	else:
@@ -645,71 +651,84 @@ func _move_hand(delta: float) -> void:
 		_brush_left = maxf(_brush_left - delta, 0.0)
 		if _brush_left <= 0.0:
 			_show_tool()
-	_swing_left = maxf(_swing_left - delta, 0.0)
+	if _swing_left > 0.0:
+		_swing_left = maxf(_swing_left - delta, 0.0)
+		_stroke.sample(tool, 1.0 - _swing_left / SWING_SECONDS)
 	_swap_dip = maxf(_swap_dip - delta * 4.0, 0.0)
 	_hand.visible = not is_building and not is_reading and not _gnome.is_sitting and not Session.is_in_bed(_gnome.peer_id)
 	_support.visible = tool in ToolModel.LONG and _brush_left <= 0.0 and not _gnome.is_waving()
-	# Keep the tools near the camera to clear the ground when looking down.
-	# Compensate for the player's lens without changing the aiming ray.
-	var lens := tan(deg_to_rad(Settings.field_of_view * 0.5)) / tan(deg_to_rad(37.5))
-	_rig.scale = Vector3(lens, lens, 1.0) * 0.46
-	var t := 1.0 - _swing_left / SWING_SECONDS
-	# Reach first, then turn the wrist. On recovery the edge clears the
-	# ground before the grip comes back toward the body.
-	var reach := smoothstep(0.0, 0.41, t) * (1.0 - smoothstep(0.51, 1.0, t))
-	var strike := smoothstep(0.16, 0.49, t) * (1.0 - smoothstep(0.57, 0.94, t))
-	var lift := reach * (1.0 - strike)
+	# Choreograph the view model in eye space, independently of the aim ray.
+	var reach := _stroke.reach
 	var roll := -1.35
-	match ToolModel.BRUSH if _brush_left > 0.0 else int(tool):
+	var active := ToolModel.BRUSH if _brush_left > 0.0 else int(tool)
+	match active:
 		ToolModel.BRUSH:
-			t = 1.0 - _brush_left / ToolModel.BRUSH_SECONDS
+			var t := 1.0 - _brush_left / ToolModel.BRUSH_SECONDS
 			reach = ToolModel.brush_reach(t)
-			lift = 0.0
 			var dab := ToolModel.brush_dab(t)
 			_hand.position = Vector3(0.29, -0.22, -0.49) + Vector3(-0.17, 0.19, -0.17) * reach + Vector3(0.03, 0.016, 0.0) * dab
 			_hand.rotation = Vector3(0.2 + 0.16 * reach + 0.13 * dab, 0.5 + 0.2 * dab, 0.2)
 			roll = -0.9
 		Garden.Tool.SHOVEL:
-			_hand.position = Vector3(0.32, -0.253, -0.48) + Vector3(0.005, 0.012, -0.09) * reach
-			_hand.rotation = Vector3(0.06 + 0.12 * lift - 0.30 * strike, 0.86 - 0.32 * reach, 0.46 - 0.83 * strike)
+			# Drive the blade in, lever the crossbar down and turn the scoop out.
+			_hand.position = _stroke.pose(Vector3(0.405, -0.394, -0.48), Vector3(0.41, -0.14, -0.4),
+				Vector3(0.41, -0.13, -0.75), Vector3(0.27, -0.29, -0.56))
+			_hand.rotation = _stroke.pose(Vector3(0.06, 0.86, 0.46), Vector3(0.36, 0.44, 0.14),
+				Vector3(-0.032, 0.34, 0.03), Vector3(0.45, 0.68, 1.04))
+			_hand.position += Vector3(0.02, -0.125, -0.04) * _stroke.pry
+			_hand.rotation.x += 0.095 * _stroke.pry
 		Garden.Tool.HOE:
-			var pull := smoothstep(0.46, 0.72, t) * (1.0 - smoothstep(0.72, 1.0, t))
-			_hand.position = Vector3(0.31, -0.26, -0.47) + Vector3(-0.01, 0.018, -0.15) * reach
-			_hand.position += Vector3(0.025, -0.035, 0.13) * pull
-			_hand.rotation = Vector3(0.1 + 0.18 * lift - 0.23 * strike, 0.89 - 0.32 * reach, -0.12)
+			# Set the edge beyond the mark and rake back towards the feet.
+			_hand.position = _stroke.pose(Vector3(0.395, -0.401, -0.47), Vector3(0.39, -0.2, -0.6),
+				Vector3(0.28, -0.16, -0.85), Vector3(0.36, -0.36, -0.4))
+			_hand.rotation = _stroke.pose(Vector3(0.1, 0.89, -0.12), Vector3(0.74, 0.51, -0.23),
+				Vector3(0.44, 0.31, -0.05), Vector3(0.27, 0.46, -0.14))
 		Garden.Tool.PICK:
-			_hand.position = Vector3(0.31, -0.26, -0.47) + Vector3(-0.01, 0.03 * lift - 0.02 * strike, -0.13) * Vector3(reach, 1.0, reach)
-			_hand.rotation = Vector3(0.1 + 0.42 * lift - 0.34 * strike, 0.89 - 0.36 * reach, -0.12)
+			_hand.position = _stroke.pose(Vector3(0.395, -0.401, -0.47), Vector3(0.475, -0.205, -0.47),
+				Vector3(0.36, -0.115, -0.73), Vector3(0.33, -0.26, -0.57))
+			_hand.rotation = _stroke.pose(Vector3(0.1, 0.89, -0.12), Vector3(1.01, 0.17, -0.48),
+				Vector3(0.46, 0.4, -0.04), Vector3(0.51, 0.56, -0.12))
+			_hand.rotation.x += 0.13 * _stroke.rebound
 		Garden.Tool.HATCHET:
-			_hand.position = Vector3(0.33, -0.235, -0.5) + Vector3(-0.1, 0.05, -0.1) * reach
-			_hand.rotation = Vector3(0.3 + 0.5 * lift - 0.85 * strike, 0.5 - 0.1 * reach, 0.3 - 0.2 * strike)
-		Garden.Tool.CAN:
-			# Tip early so the spout stays down through the shower.
-			var pour := smoothstep(0.0, 0.32, t) * (1.0 - smoothstep(0.57, 1.0, t))
-			_hand.position = Vector3(0.485, -0.14, -0.705) + Vector3(-0.12, 0.074, -0.09) * reach
-			_hand.rotation = Vector3(-0.78 * pour, 0.75 - 0.24 * reach, -0.06 * reach)
-			roll = -0.24 + 0.3 * pour
-		Garden.Tool.BASKET:
-			_hand.position = Vector3(0.45, -0.14, -0.68) + Vector3(-0.2, 0.045, -0.14) * reach
-			_hand.rotation = Vector3(0.12 * (reach - strike), 0.68 - 0.27 * reach, -0.14 * strike)
-			roll = -0.55
+			_hand.position = _stroke.pose(Vector3(0.33, -0.235, -0.5), Vector3(0.44, -0.08, -0.41),
+				Vector3(0.185, -0.1, -0.72), Vector3(0.17, -0.22, -0.57))
+			_hand.rotation = _stroke.pose(Vector3(0.3, 0.5, 0.3), Vector3(1.34, 0.04, -0.63),
+				Vector3(0.66, 0.43, -0.12), Vector3(0.47, 0.75, 0.15))
+			_hand.rotation.x += 0.095 * _stroke.rebound
 		Garden.Tool.TROWEL:
-			_hand.position = Vector3(0.285, -0.228, -0.49) + Vector3(-0.085, 0.03, -0.13) * reach
-			_hand.rotation = Vector3(0.34 + 0.13 * lift - 0.61 * strike, 0.66 + 0.12 * strike, 0.42 - 0.24 * strike)
+			_hand.position = _stroke.pose(Vector3(0.285, -0.228, -0.49), Vector3(0.245, -0.096, -0.54),
+				Vector3(0.15, -0.125, -0.8), Vector3(0.21, -0.18, -0.57))
+			_hand.rotation = _stroke.pose(Vector3(0.34, 0.66, 0.42), Vector3(0.51, 0.45, 0.28),
+				Vector3(0.09, 0.37, 0.07), Vector3(0.57, 0.77, -0.52))
+			_hand.rotation.z -= 0.46 * _stroke.pry
+		Garden.Tool.CAN:
+			_hand.position = Vector3(0.485, -0.14, -0.705) + Vector3(-0.12, 0.074, -0.09) * reach
+			_hand.rotation = Vector3(-0.78 * _stroke.pour, 0.75 - 0.24 * reach, -0.06 * reach)
+			roll = -0.24 + 0.3 * _stroke.pour
+		Garden.Tool.BASKET:
+			_hand.position = Vector3(0.45, -0.14, -0.68) + Vector3(-0.24, 0.11, -0.22) * reach
+			_hand.position += Vector3(0.025, -0.09, 0.04) * _stroke.contact
+			_hand.rotation = Vector3(0.18 * _stroke.follow, 0.68 - 0.27 * reach, -0.19 * _stroke.contact)
+			roll = -0.55
 		Garden.Tool.SHEARS:
-			_hand.position = Vector3(0.32, -0.23, -0.45) + Vector3(-0.12, 0.07, -0.14) * reach
-			_hand.rotation = Vector3(0.26 - 0.11 * reach, 0.61 + 0.09 * reach, 0.48 - 0.22 * strike)
-			_held.snip(smoothstep(0.32, 0.46, t) * (1.0 - smoothstep(0.58, 0.84, t)))
+			_hand.position = Vector3(0.32, -0.23, -0.45) + Vector3(-0.16, 0.135, -0.21) * reach
+			_hand.rotation = Vector3(0.26 + 0.04 * reach, 0.61 - 0.12 * reach, 0.48 - 0.28 * reach)
+			_held.snip(_stroke.snip)
 
-	if tool in ToolModel.LONG and _brush_left <= 0.0:
-		_hand.position += Vector3(0.085, -0.141, 0.0) * (1.0 - reach)
-	var dip := smoothstep(0.0, 1.0, _swap_dip)
-	_hand.position.y += 0.04 * lift - 0.56 * dip
+	var dip := smoothstep(0.0, 1.0, _swap_dip) * (1.0 - reach)
+	_hand.position.y -= 0.56 * dip
 	_hand.rotation.x -= 0.55 * dip
 	if Settings.head_bob and not Settings.less_motion:
 		_hand.position += _gnome.step_offset() * (1.0 - reach)
-	if _repeating and t < 0.26:
-		_hand.transform = _recovery.interpolate_with(_hand.transform, smoothstep(0.0, 0.26, t))
+	# Move along the view ray without changing the projected size. At full
+	# extension the cutting edge can pass through the soil, even at a distance.
+	var depth := 0.46
+	if _stroke.contact > 0.0 and _work_distance > 0.0 and ToolModel.EDGES.has(active):
+		var edge: Vector3 = _hand.transform * ToolModel.EDGES[active]
+		var bite := 0.18 if active == Garden.Tool.SHOVEL else 0.035
+		depth = lerpf(depth, (_work_distance + bite) / -edge.z, _stroke.contact)
+	var lens := tan(deg_to_rad(Settings.field_of_view * 0.5)) / tan(deg_to_rad(37.5))
+	_rig.scale = Vector3(lens, lens, 1.0) * depth
 	_glove.basis = ToolModel.grip_basis(roll)
 	if tool == Garden.Tool.SHOVEL and _brush_left <= 0.0:
 		_glove.basis = Basis(Vector3.UP, PI / 2) * ToolModel.grip_basis(-2.65)

@@ -119,6 +119,10 @@ static func soil_height(spot: Vector2) -> float:
 	return layout.kind_of(bed).height if bed else 0.0
 
 
+static func work_point(spot: Vector2) -> Vector3:
+	return MapData.spot_position(spot, soil_height(spot))
+
+
 ## Draws circles on the soil. Each is [spot, radius in squares, Ring].
 func mark(circles: Array[Array], is_allowed := true) -> void:
 	while _rings.size() < circles.size():
@@ -245,8 +249,12 @@ func _on_garden_changed(patch: Dictionary) -> void:
 				at += away.normalized().cross(Vector3.UP) * BRUSH_SIDE
 		Sounds.play_at("brush", at)
 		POLLEN.puff(self, at)
-	if patch.has("plants") or patch.has("pieces") or patch.has("holes"):
+	if patch.has("plants") or patch.has("pieces"):
 		_refresh_roots()
+	elif patch.has("holes"):
+		# The garden accepts the click immediately. Open or fill the visible
+		# hole when the blade lands, using the latest state of the bed.
+		create_tween().tween_callback(_refresh_roots).set_delay(ToolModel.HIT_SECONDS)
 	if patch.has("pieces"):
 		for id in _bodies:
 			_unsettled[id] = true
@@ -332,23 +340,34 @@ func _add_seed_mound(node: Node3D, species: Species) -> void:
 
 
 func _on_tool_used(id: int, tool: Garden.Tool, spot: Vector2) -> void:
-	var at := MapData.spot_position(spot, soil_height(spot))
+	var delay := 0.09 if tool == Garden.Tool.CAN else ToolModel.HIT_SECONDS
+	create_tween().tween_callback(_impact.bind(id, tool, work_point(spot))).set_delay(delay)
+
+
+func _impact(id: int, tool: Garden.Tool, at: Vector3) -> void:
 	Sounds.play_at(TOOL_SOUNDS[tool], at)
+	var world := get_parent() as World
+	var gardener := world.gnome(id) if world else null
 	match tool:
 		Garden.Tool.CAN:
-			var world := get_parent() as World
-			var gardener := world.gnome(id) if world else null
 			add_child(SHOWER.new(gardener.watering_can() if gardener else null, at))
 		Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL:
 			var size := 0.028 if tool == Garden.Tool.TROWEL else 0.052
-			burst(self, at, CRUMB, Palette.WET_SOIL.lightened(0.08), 16, size, 2.16)
+			# The shovel casts soil to the left. The hoe draws it towards the boots.
+			var direction := Vector3.UP
+			if gardener and tool == Garden.Tool.SHOVEL:
+				direction -= gardener.basis.x * 0.64
+			elif gardener and tool == Garden.Tool.HOE:
+				direction += gardener.basis.z * 0.55
+			burst(self, at, CRUMB, Palette.WET_SOIL.lightened(0.08), 16, size, 2.16, direction.normalized())
 		_:
 			at.y += 0.5
 			burst(self, at, CLIPPING, Color.WHITE, 9, 0.079, 1.48)
 
 
 ## A handful of bits thrown up from something that was worked on.
-static func burst(parent: Node3D, at: Vector3, scene: PackedScene, color: Color, amount: int, size: float, upward: float) -> void:
+static func burst(parent: Node3D, at: Vector3, scene: PackedScene, color: Color, amount: int,
+		size: float, upward: float, direction := Vector3.UP) -> void:
 	var bits := CPUParticles3D.new()
 	bits.mesh = GardenKit.mesh(scene)
 	bits.material_override = Paint.toon(color)
@@ -359,7 +378,7 @@ static func burst(parent: Node3D, at: Vector3, scene: PackedScene, color: Color,
 	bits.lifetime = 0.56
 	bits.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	bits.emission_sphere_radius = 0.19
-	bits.direction = Vector3.UP
+	bits.direction = direction
 	bits.spread = 39.0
 	bits.initial_velocity_min = upward * 0.62
 	bits.initial_velocity_max = upward * 1.16

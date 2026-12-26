@@ -438,12 +438,12 @@ func _on_wave_received(id: int) -> void:
 			_gardener = id
 
 
-func _on_tool_used(id: int, tool: Garden.Tool, _slot: Vector2i) -> void:
+func _on_tool_used(id: int, tool: Garden.Tool, spot: Vector2) -> void:
 	if tool in [Garden.Tool.TROWEL, Garden.Tool.CAN, Garden.Tool.SHEARS, Garden.Tool.BASKET]:
 		_gardener = id
 		_clover.greet()
 	if _gnomes.has(id) and not _gnomes[id].is_own:
-		_gnomes[id].swing_tool()
+		_gnomes[id].swing_tool(tool, GardenView.work_point(spot))
 
 
 func _see_gathering(patch: Dictionary) -> void:
@@ -452,7 +452,7 @@ func _see_gathering(patch: Dictionary) -> void:
 		_gnomes[brusher].brush()
 	var id: int = patch["gathered"].get("by", 0) if patch.has("gathered") else 0
 	if _gnomes.has(id) and not _gnomes[id].is_own:
-		_gnomes[id].swing_tool()
+		_gnomes[id].swing_tool(patch["gathered"]["tool"], NodesView.work_point(_map, patch["gathered"]))
 
 
 ## A knock of wood wherever something was built or moved.
