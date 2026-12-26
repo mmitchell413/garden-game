@@ -28,7 +28,7 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | R | Next seed packet, with the trowel or shovel in hand |
 | B | Build: beds, paths, water, supports and covers |
 | Tab | Open the menu where you left it |
-| I | Inventory: seeds, harvest, materials and decorations, and crafting |
+| I | Inventory: seeds, harvest, materials and decorations, crafting, and the wardrobe |
 | J | Journal of plants, record sizes, wildlife, fish, ribbons and photos |
 | M | Places: your gardens and the neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
@@ -52,6 +52,11 @@ and near the center. Keep a picture of each season and each of eight animals to
 fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame at
 cottage** to put a favorite on an easel by the door. Your 24 photos stay on this
 device across gardens and co-op games. A full album waits for you to make room.
+
+Choose **Change how you look** on the title screen, or **Inventory → Wardrobe** in the garden, to
+set your gnome's gender, hair, beard, hat and clothes. Tops, bottoms and shoes go together in any
+combination, each in a color of its own, and friends see the change at once. Every gender can wear
+everything. Two friends in the same garden never wear the same hat, so you can tell each other apart.
 
 Fallen logs, stone piles, clay patches, willow clumps and piles of pinecones turn up in new
 places in every garden each morning. Each has its own tool: the hatchet, the pick, the shovel, the
@@ -390,11 +395,24 @@ Use `garden_pigment` on source-color inputs before mixing them into that palette
 
 ### Rebuilding the gnome
 
-Run `python tools/models/gnome.py` and let Godot reimport the generated meshes.
+Run `python tools/models/gnome.py` and let Godot reimport the generated meshes. It makes the head,
+hats, hands and wool coat.
 The coat and sleeves form a continuous surface. Keep its first UV channel intact
 when editing the model. The horizontal coordinate selects the arm and the vertical
 coordinate blends the torso, shoulder and wrist poses in `GnomeModel`. The gloves
 remain separate so the character can relax, wave and grip tools.
+
+### Adding clothes
+
+Everything a gnome can wear is listed in `data/clothes.json`: the slots, the dyes and the pieces.
+A new piece needs an entry there and models in `assets/models/clothes`, and then shows up in the
+wardrobe, in the gallery and for friends. `src/player/garment.gd` explains the parts.
+
+`tools/models/clothing.py` builds the models. `top()` makes a shirt or sweater with sleeves of any
+length that bend with the arms, and a piece says which skin it `bares`. Paint cloth white so that
+dyes color it. Values above a half in the second UV channel take the trim color of the piece. Run
+the script and then `finish.py`, below, with `-- clothes`. Raise `PROTOCOL` in
+`src/net/session.gd` when you add pieces, because older versions would not know them.
 
 ### Rebuilding the sculpted models
 

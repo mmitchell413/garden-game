@@ -1,0 +1,60 @@
+{
+	"slots": {
+		"top": {"name": "Top", "dyes": "cloth", "piece": "wool_coat", "dye": "olive"},
+		"bottom": {"name": "Bottoms", "dyes": "cloth", "piece": "trousers", "dye": "chestnut"},
+		"shoes": {"name": "Shoes", "dyes": "leather", "piece": "boots", "dye": "oak"}
+	},
+	"dyes": {
+		"cloth": {
+			"olive": ["Olive", "5f6b45"], "brown": ["Brown", "7a5a46"], "blue": ["Blue", "4f6877"], "berry": ["Berry", "80566a"],
+			"ochre": ["Ochre", "a37a3f"], "teal": ["Teal", "54756b"], "chestnut": ["Chestnut", "945335"], "brick": ["Brick", "a34b3a"],
+			"rose": ["Rose", "c08585"], "sky": ["Sky", "86a5b3"], "linen": ["Linen", "e2d3b4"], "charcoal": ["Charcoal", "4b4549"]
+		},
+		"leather": {
+			"oak": ["Oak brown", "684534"], "tan": ["Tan", "a9774a"], "dark": ["Dark brown", "45332d"],
+			"moss": ["Moss", "59633f"], "plum": ["Plum", "70444f"]
+		}
+	},
+	"pieces": {
+		"wool_coat": {
+			"name": "Wool coat", "slot": "top", "bares": [],
+			"parts": [
+				{"model": "gnome_coat", "on": "body", "finish": "wool"},
+				{"model": "gnome_belt", "on": "torso", "finish": "leather", "dyed": false}
+			]
+		},
+		"sweater": {
+			"name": "Knit sweater", "slot": "top", "bares": [],
+			"parts": [{"model": "clothes/sweater", "on": "body", "finish": "wool", "trim": "efe0c0"}]
+		},
+		"t_shirt": {
+			"name": "T-shirt", "slot": "top", "bares": ["arms"],
+			"parts": [{"model": "clothes/t_shirt", "on": "body", "finish": "cotton", "trim": "efe0c0"}]
+		},
+		"trousers": {
+			"name": "Trousers", "slot": "bottom", "bares": [],
+			"parts": [
+				{"model": "clothes/hips", "on": "torso", "finish": "leather"},
+				{"model": "clothes/trousers_leg", "on": "legs", "finish": "leather"}
+			]
+		},
+		"shorts": {
+			"name": "Shorts", "slot": "bottom", "bares": ["legs"],
+			"parts": [
+				{"model": "clothes/hips", "on": "torso", "finish": "cotton"},
+				{"model": "clothes/shorts_leg", "on": "legs", "finish": "cotton"}
+			]
+		},
+		"boots": {
+			"name": "Boots", "slot": "shoes", "bares": [],
+			"parts": [{"model": "clothes/boot", "on": "legs", "finish": "leather"}]
+		},
+		"sandals": {
+			"name": "Sandals", "slot": "shoes", "bares": ["feet"],
+			"parts": [
+				{"model": "clothes/sandal", "on": "legs", "finish": "leather"},
+				{"model": "clothes/sandal_buckle", "on": "legs", "finish": "leather", "dyed": false}
+			]
+		}
+	}
+}

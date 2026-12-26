@@ -26,7 +26,7 @@ const SETTINGS_PAGES: Array[String] = ["sound", "view", "comfort", "controls"]
 ## Section -> its name, its picture, and its pages by id.
 const SECTIONS := {
 	"today": ["Today", CozyTheme.Art.SUN, {"overview": "Overview", "calendar": "Calendar", "letters": "Letters"}],
-	"inventory": ["Inventory", CozyTheme.Art.BASKET, {"seeds": "Seeds", "harvest": "Harvest", "materials": "Materials", "decorations": "Decorations", "craft": "Craft"}],
+	"inventory": ["Inventory", CozyTheme.Art.BASKET, {"seeds": "Seeds", "harvest": "Harvest", "materials": "Materials", "decorations": "Decorations", "craft": "Craft", "wardrobe": "Wardrobe"}],
 	"journal": ["Journal", CozyTheme.Art.LETTUCE, {"plants": "Plants", "records": "Records", "wildlife": "Wildlife", "fish": "Fish", "ribbons": "Ribbons", "photos": "Photos"}],
 	"places": ["Places", CozyTheme.Art.PATH, {"gardens": "Gardens", "neighbors": "Neighbors"}],
 	"game": ["Game", CozyTheme.Art.KNOB, {"friends": "Friends", "sound": "Sound", "view": "View", "comfort": "Comfort", "controls": "Controls", "shortcuts": "Shortcuts", "leave": "Leave"}],
@@ -67,6 +67,7 @@ var _calendar := CalendarCard.new()
 var _letters := LettersPage.new()
 var _harvest := HarvestPage.new()
 var _craft := CraftPage.new()
+var _wardrobe := Wardrobe.new()
 var _journal := JournalCard.new()
 var _places := PlacesPage.new()
 var _settings := SettingsCard.new()
@@ -154,7 +155,7 @@ func _make_views() -> void:
 		_scrolled.add_child(view)
 		_views.append(view)
 	_settings.is_inside_menu = true
-	for view: Control in [_journal, _settings, photos, _craft]:
+	for view: Control in [_journal, _settings, photos, _craft, _wardrobe]:
 		_fixed.add_child(view)
 		_views.append(view)
 	_journal.chosen.connect(func(packet: String) -> void:
@@ -318,6 +319,8 @@ static func _first_control(view: Control) -> Control:
 func _long_part() -> ScrollContainer:
 	if _scroll.visible:
 		return _scroll
+	if _wardrobe.visible:
+		return _wardrobe.scroll
 	return _journal.details_scroll if _journal.visible else null
 
 
@@ -338,6 +341,8 @@ func _view_of(which: String) -> Control:
 			return _harvest
 		"photos":
 			return photos
+		"wardrobe":
+			return _wardrobe
 		"gardens", "neighbors":
 			return _places
 		"friends":
@@ -362,6 +367,8 @@ func _fill() -> void:
 			_harvest.refresh()
 		"photos":
 			photos.open()
+		"wardrobe":
+			_wardrobe.refresh()
 		"gardens":
 			_places.show_gardens()
 		"neighbors":

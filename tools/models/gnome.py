@@ -1,4 +1,5 @@
-"""Build the modular gnome meshes alongside the garden kit. Run with Python 3.10+."""
+"""Build the modular gnome meshes alongside the garden kit. Run with Python 3.10+.
+The other clothes, and the arms and legs under them, are in clothing.py."""
 from math import cos, sin, pi, exp, sqrt
 from garden_kit import Model, X, Y, Z, O, add, mul, paint
 
@@ -340,22 +341,6 @@ def clothes():
     for y,z in [(.511,-.25),(.574,-.236),(.319,-.265)]:
         oval(m,(.018,y,z),(.013,.013,.009),"c0854c",8,4)
     m.save("gnome_belt")
-
-    m = Model()
-    m.profile(O,[(-.173,.065,.69),(-.127,.077,.86),(-.109,.094,.96),
-                 (-.069,.107,1),(-.043,.1,.86),(.018,.113,1),(.066,.089,.78)],
-              "945335",24,soften=True)
-    def foot(p,t,i,tint):
-        x,y,z = p
-        toe = max(0,-z/.108)
-        # Broad instep tapering into a slightly upturned toe.
-        return (x*(1+.16*toe),y+.012*toe**3,z*(1.62 if z<0 else 1.04)-.011),tint
-    m.profile(O,[(-.30,.091,.58),(-.296,.101,.69),(-.289,.105,.81),(-.275,.107,.9),(-.27,.108,.92),(-.265,.102,.66),
-                 (-.25,.103,1),(-.212,.097,1.08),(-.19,.074,1),(-.18,.047,.83)],
-              "684534",28,deform=foot,soften=True)
-    m.profile(O,[(-.247,.088,.84),(-.199,.084,.94),(-.184,.078,.86),(-.176,.086,.99),(-.158,.082,1),
-                 (-.154,.093,.8),(-.123,.096,1.04),(-.118,.079,.86)],"64402b",24,soften=True)
-    m.save("gnome_leg")
 
 
 if __name__ == "__main__":

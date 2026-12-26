@@ -513,7 +513,7 @@ func _test_rain() -> void:
 		garden.pass_night(rain, DayWeather.usual(MILD_DAY))
 	_check(is_equal_approx(early.soil[FIRST]["moisture"], late.soil[FIRST]["moisture"]), "sleeping early does not lose the rain")
 	_check(early.soil[FIRST]["moisture"] > Garden.START_MOISTURE, "rain leaves the bed wetter")
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.start_solo(GnomeProfile.create("Moss", 0))
 	Session.clock.day = 3
 	Session.clock.hour = Session.today().starts - 0.1
 	var before: float = Session.garden.soil[FIRST + Vector2i(4, 0)]["moisture"]
@@ -2364,7 +2364,7 @@ func _test_older_purse() -> void:
 
 
 func _test_permissions() -> void:
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.start_solo(GnomeProfile.create("Moss", 0))
 	Session.guests_may_build = true
 	Session.garden.market.coins = 5000
 	var bed := Session.garden.layout.bed_at(FIRST)
@@ -2388,7 +2388,7 @@ func _test_permissions() -> void:
 
 func _test_saving() -> void:
 	_remove_saves()
-	var profile := GnomeProfile.create("Moss", 0, 0)
+	var profile := GnomeProfile.create("Moss", 0)
 	Session.start_solo(profile)
 	_check(Session.keep_garden_at(SAVE_PATH), "a new garden opens")
 	Session.use_tool(Garden.Tool.SHOVEL, BED + Vector2(2, 2) / 2.0)
@@ -2421,7 +2421,7 @@ func _remove_saves() -> void:
 
 
 func _test_bedtime() -> void:
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.start_solo(GnomeProfile.create("Moss", 0))
 	var mornings: Array[int] = []
 	var listen := func(day: int, _notes: Array[String]) -> void: mornings.append(day)
 	Session.day_started.connect(listen)
@@ -2705,7 +2705,7 @@ func _sit_down(gnome: Gnome, press: InputEventAction) -> void:
 func _test_using_tools() -> void:
 	var world := World.new()
 	add_child(world)
-	Session.start_solo(GnomeProfile.create("Moss", 0, 0))
+	Session.start_solo(GnomeProfile.create("Moss", 0))
 	world.enter()
 	var gnome := world.own_gnome()
 	gnome.set_physics_process(false)

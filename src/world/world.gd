@@ -388,6 +388,7 @@ func _match_roster() -> void:
 	for id in Session.roster:
 		if not _gnomes.has(id):
 			_add_gnome(id)
+		_gnomes[id].wear(Session.roster[id])
 
 
 func _add_gnome(id: int) -> void:

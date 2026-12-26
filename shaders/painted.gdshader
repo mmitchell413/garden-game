@@ -5,7 +5,9 @@ shader_type spatial;
 #include "season.gdshaderinc"
 
 uniform vec3 tint : source_color = vec3(1.0);
-uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker", "Bark", "Masonry", "Slate", "Joinery", "Gourd", "Wildlife", "Botanical", "Picket", "Clay") = 0;
+// Cloth takes this color wherever UV2.x is above a half.
+uniform vec3 trim : source_color = vec3(1.0);
+uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker", "Bark", "Masonry", "Slate", "Joinery", "Gourd", "Wildlife", "Botanical", "Picket", "Clay", "Cotton") = 0;
 global uniform float bloom;
 // 1 coat hem, 2 pennant, 3 high branches, 4 woodland flowers. Keep seams and roots fixed.
 instance uniform float flutter = 0.0;
@@ -30,6 +32,7 @@ const int WILDLIFE = 13;
 const int BOTANICAL = 14;
 const int PICKET = 15;
 const int CLAY = 16;
+const int COTTON = 17;
 varying vec3 local;
 varying vec3 axis;
 varying float metal;
@@ -61,7 +64,12 @@ void vertex() {
 void fragment() {
 	garden_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	metal = 0.0;
-	vec3 base = COLOR.rgb * garden_pigment(tint);
+	vec3 dye = tint;
+	if (finish == WOOL || finish == COTTON) {
+		float soft = max(fwidth(UV2.x), 0.02);
+		dye = mix(tint, trim, smoothstep(0.5 - soft, 0.5 + soft, UV2.x));
+	}
+	vec3 base = COLOR.rgb * garden_pigment(dye);
 	if (finish == WILDLIFE && UV.x > 59.5) {
 		base = tuxedo(COLOR.rgb, UV, UV2);
 	} else if ((finish == WILDLIFE || finish == SKIN) && UV.x > 0.5) {
@@ -229,10 +237,12 @@ void fragment() {
 		lightness = 0.032;
 		base *= vec3(0.96, 0.95, 0.91);
 		// Under the brim and around the bulb of the nose.
+		// Bare arms and legs have neither.
+		float is_face = 1.0 - step(28.5, UV.x);
 		float brim = smoothstep(0.004, 0.145, local.y + 0.15 * local.x - 0.24 * local.x * local.x);
-		base *= mix(vec3(1.0), vec3(0.76, 0.69, 0.74), brim);
+		base *= mix(vec3(0.94, 0.87, 0.86), mix(vec3(1.0), vec3(0.76, 0.69, 0.74), brim), is_face);
 		base *= 0.91 + 0.14 * smoothstep(-0.6, 0.7, n.y);
-		base += warm * 0.065 * smoothstep(0.22, 0.86, n.y) * (1.0 - smoothstep(-0.26, -0.225, local.z));
+		base += warm * 0.065 * is_face * smoothstep(0.22, 0.86, n.y) * (1.0 - smoothstep(-0.26, -0.225, local.z));
 	} else if (finish == LEATHER) {
 		base = mix(base, vec3(0.61, 0.42, 0.29), 0.10);
 		base *= 0.86 + 0.19 * smoothstep(-0.49, 0.66, n.y);
@@ -290,6 +300,14 @@ void fragment() {
 			base += warm * 0.16 * thread * close * (1.0 - smoothstep(0.004, 0.013, hem));
 		}
 		lightness = 0.115;
+	} else if (finish == COTTON) {
+		// Smooth jersey: soft folds, a faint slub and none of the nap of wool.
+		brush = vec2(p.x, p.y * 0.5);
+		base *= 0.88 + 0.13 * smoothstep(-0.65, 0.6, n.y);
+		base += warm * (0.012 * edge + 0.016 * smoothstep(0.15, 0.83, n.y));
+		float close = 1.0 - smoothstep(0.002, 0.007, length(fwidth(local)));
+		base *= 1.0 + 0.045 * close * daubs(p * vec2(60.0, 310.0));
+		lightness = 0.082;
 	} else if (finish == CLAY) {
 		float wheel = local.y * 198.0 + 1.4 * wash;
 		float pores = smoothstep(0.24, 0.41, daubs(p * 86.0));
@@ -472,7 +490,7 @@ void light() {
 		float soft = max(dot(reflect(-LIGHT, NORMAL), VIEW), 0.0);
 		float sheen = finish == BOTANICAL ? 0.105 * rim * rim : 0.046 * pow(soft, 4.0);
 		SPECULAR_LIGHT += LIGHT_COLOR / PI * vec3(1.0, 0.83, 0.59) * (sheen * face * sunlight);
-	} else if (finish == LEATHER || finish == WOOL || finish == FELT) {
+	} else if (finish == LEATHER || finish == WOOL || finish == FELT || finish == COTTON) {
 		// A broad reflection on worn leather, grazing light on the nap of cloth.
 		float facing = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 		float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);

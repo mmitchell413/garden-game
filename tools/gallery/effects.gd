@@ -68,7 +68,7 @@ static func _watering() -> Exhibit:
 	return _repeating("Water", "Watering can", "src/world/watering.gd", func(node: Node3D) -> void:
 		if node.get_child_count() == 0:
 			var gnome := GnomeModel.new()
-			gnome.dress({"hat": 2, "coat": 1, "hair": "bun"})
+			gnome.dress({"hat": 2, "hair": "bun", "beard": false})
 			gnome.hold_tool(Garden.Tool.CAN)
 			gnome.rotation.y = PI / 2.0
 			node.add_child(gnome)

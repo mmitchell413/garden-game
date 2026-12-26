@@ -79,6 +79,7 @@ var _glove: MeshInstance3D
 var _sleeve: MeshInstance3D
 var _support := Node3D.new()
 var _left_sleeve: MeshInstance3D
+var _left_wrist := Vector3.ZERO
 var _held: ToolModel
 var _wait := 0.0
 var _swing_left := 0.0
@@ -93,23 +94,34 @@ var _hold_spot := ""
 var _waking_left := 0.0
 
 
-func setup(gnome: Gnome, beds: GardenView, coat: Color) -> void:
+func setup(gnome: Gnome, beds: GardenView, look: Dictionary) -> void:
 	_gnome = gnome
 	_beds = beds
 	add_child(_rig)
 	_rig.add_child(_hand)
 	_glove = GardenKit.part(_hand, GardenKit.GRIP, GardenKit.Finish.LEATHER, Color.WHITE)
-	_sleeve = GardenKit.part(_hand, GardenKit.SLEEVE, GardenKit.Finish.WOOL, coat.lightened(0.1))
 	_hand.add_child(_support)
 	var left := GardenKit.part(_support, GardenKit.GRIP, GardenKit.Finish.LEATHER, Color.WHITE)
 	left.basis = Basis.from_scale(Vector3(-1, 1, 1)) * ToolModel.grip_basis(-1.25)
-	_left_sleeve = GardenKit.part(_support, GardenKit.SLEEVE, GardenKit.Finish.WOOL, coat.lightened(0.1))
-	_left_sleeve.position = left.basis * WRIST
+	_left_wrist = left.basis * WRIST
+	wear(look)
 	_show_tool()
 	# A plant may vanish between frames, so never keep pointing at one that is gone.
 	Session.garden_changed.connect(func(_patch: Dictionary) -> void: _look())
 	Session.garden_replaced.connect(_look)
 	Session.day_started.connect(_on_day_started)
+
+
+## Sleeves to match the clothes, or bare arms.
+func wear(look: Dictionary) -> void:
+	if _sleeve:
+		_sleeve.free()
+		_left_sleeve.free()
+	_sleeve = GardenKit.forearm(_hand, look)
+	_left_sleeve = GardenKit.forearm(_support, look)
+	_left_sleeve.position = _left_wrist
+	Paint.shelter(_sleeve)
+	Paint.shelter(_left_sleeve)
 
 
 func seed_species() -> Species:

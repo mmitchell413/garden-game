@@ -27,7 +27,7 @@ func _ready() -> void:
 	_main = MAIN_SCENE.instantiate()
 	add_child(_main)
 	# Not Main's own start, which would open the garden saved on this computer.
-	Session.start_solo(GnomeProfile.create("Tester", 1, 1))
+	Session.start_solo(GnomeProfile.create("Tester", 1))
 	_main._enter_garden()
 	for i in 5:
 		await get_tree().process_frame
