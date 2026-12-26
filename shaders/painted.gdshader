@@ -241,7 +241,7 @@ void fragment() {
 		float is_face = 1.0 - step(28.5, UV.x);
 		float brim = smoothstep(0.004, 0.145, local.y + 0.15 * local.x - 0.24 * local.x * local.x);
 		base *= mix(vec3(0.94, 0.87, 0.86), mix(vec3(1.0), vec3(0.76, 0.69, 0.74), brim), is_face);
-		base *= 0.91 + 0.14 * smoothstep(-0.6, 0.7, n.y);
+		base *= mix(0.95, 0.91, is_face) + mix(0.07, 0.14, is_face) * smoothstep(-0.6, 0.7, n.y);
 		base += warm * 0.065 * is_face * smoothstep(0.22, 0.86, n.y) * (1.0 - smoothstep(-0.26, -0.225, local.z));
 	} else if (finish == LEATHER) {
 		base = mix(base, vec3(0.61, 0.42, 0.29), 0.10);
@@ -306,7 +306,7 @@ void fragment() {
 		base *= 0.88 + 0.13 * smoothstep(-0.65, 0.6, n.y);
 		base += warm * (0.012 * edge + 0.016 * smoothstep(0.15, 0.83, n.y));
 		float close = 1.0 - smoothstep(0.002, 0.007, length(fwidth(local)));
-		base *= 1.0 + 0.045 * close * daubs(p * vec2(60.0, 310.0));
+		base *= 1.0 + 0.025 * close * daubs(p * vec2(110.0, 190.0));
 		lightness = 0.082;
 	} else if (finish == CLAY) {
 		float wheel = local.y * 198.0 + 1.4 * wash;

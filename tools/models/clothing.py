@@ -146,13 +146,13 @@ def patch(m, center, wide, tall, surface, thick=.0065):
 def t_shirt():
     def fold(t, y):
         low = max(0, min(1, (.52 - y) / .16))
-        drape = .013 * sin(5 * t + .8 + 5 * y) + .009 * sin(8 * t - 9 * y)
+        drape = .022 * sin(5 * t + .8 + 5 * y) + .013 * sin(8 * t - 9 * y)
         # Two soft pulls run from the armpits.
-        pull = .012 * sin(22 * y + 3.2 * cos(t) ** 2) * exp(-((y - .5) / .06) ** 2) * abs(cos(t))
-        return drape * (.25 + low) + pull, .007 * sin(2 * t + .6) * low
+        pull = .012 * sin(22 * y + 3.2 * cos(t) ** 2) * exp(-((y - .5) / .06) ** 2) * (.25 + .75 * abs(cos(t)))
+        return drape * (.45 + low) + pull, .007 * sin(2 * t + .6) * low
 
     body = [(.352, .286, .98), (.375, .287, 1), (.44, .279, .99), (.52, .268, 1), (.60, .256, 1),
-            (.655, .245, 1), (.70, .219, .99), (.735, .178, .97), (.748, .164, .92)]
+            (.655, .245, 1), (.70, .219, .99), (.735, .176, .92)]
 
     def surface(x, y):
         r = blend(body, y)[0]
@@ -160,11 +160,11 @@ def t_shirt():
 
     top("t_shirt",
         [(.372, .225, .45), (.358, .268, .55), (.346, .279, .74), (.343, .285, .95)], body,
-        [(.749, .1655, .8), (.755, .169, 1.02), (.764, .167, 1.06), (.771, .160, 1), (.773, .150, .86), (.766, .142, .6), (.752, .134, .5)],
+        [(.738, .180, 1), (.755, .172, 1.02), (.764, .167, 1.06), (.771, .160, 1), (.773, .150, .86), (.766, .142, .6), (.752, .134, .5)],
         [(.074, .099, .16, .98), (.092, .102, .34, 1), (.110, .105, .6, 1), (.126, .107, .8, 1), (.140, .108, .94, 1),
          (.144, .1075, .96, .84), (.147, .110, 1, 1.02), (.156, .111, 1, 1.05), (.166, .111, 1, 1), (.170, .107, 1, .9),
          (.167, .099, 1, .62), (.150, .092, 1, .5), (.135, .088, 1, .45)],
-        fold, lambda i, y: float(y > .7485), lambda d: float(d > .1455),
+        fold, lambda i, y: float(y > .736), lambda d: float(d > .1455),
         lambda m: patch(m, (-.102, .553), .047, .049, surface))
 
 
@@ -178,15 +178,13 @@ def sweater():
         slouch = max(0, min(1, (.56 - y) / .16))
         return .014 * sin(4 * t + .9 + 6 * y) * slouch + .009 * sin(7 * t - 11 * y), .012 * sin(2 * t + .4) * slouch
 
-    # A row of peaks, a row of dots and a row of peaks turned over, between two bands.
+    # A row of diamonds between two bands.
     def trim(i, y):
         wave = abs((i % 4) - 2) / 2
-        if .433 < y < .447 or .545 < y < .547:
+        if .433 < y < .437 or .533 < y < .538:
             return 1.0
-        if .447 <= y < .4895:
-            return .5 + 1.6 * (wave * .036 - (y - .4495)) / .036
-        if .4895 <= y < .536:
-            return .5 + 1.6 * (wave * .036 - (.533 - y)) / .036
+        if .437 <= y <= .533:
+            return .5 + 1.2 * (abs(y - .4851) / .042 + .95 * wave - .80)
         return 0.0
 
     top("sweater",
@@ -206,8 +204,8 @@ def hips():
     """What every pair of trousers and shorts shares, below the hem of a short top."""
     m = Garment()
     rings = []
-    for y, r, deep, shade in [(.47, .10, .86, .6), (.462, .225, .86, .8), (.45, .24, .87, 1), (.415, .246, .86, 1), (.38, .243, .82, 1), (.345, .234, .75, 1),
-                              (.312, .218, .66, .98), (.287, .190, .58, .92), (.266, .145, .54, .8), (.256, .08, .5, .7)]:
+    for y, r, deep, shade in [(.47, .10, .86, .6), (.462, .225, .86, .8), (.45, .24, .87, 1), (.415, .246, .86, 1), (.38, .243, .70, 1), (.345, .234, .48, 1),
+                              (.312, .218, .42, .98), (.287, .190, .40, .92), (.266, .145, .38, .8), (.256, .08, .5, .7)]:
         spots = []
         for i in range(48):
             t = tau * i / 48
@@ -243,9 +241,9 @@ def bottoms():
                           (-.069, .104, 1), (-.043, .101, .9), (.0, .108, .97), (.03, .109, 1), (.066, .089, .8)],
              folds=.016).save_worn("trousers_leg")
     # Turned up once at the hem.
-    leg_tube("shorts", [(-.090, .084, .42), (-.118, .098, .5), (-.134, .106, .7), (-.138, .113, .92), (-.134, .1185, 1.04), (-.12, .1195, 1.05),
-                        (-.106, .1185, 1.02), (-.1015, .1145, .8), (-.097, .1115, .74), (-.088, .112, .93), (-.055, .112, 1),
-                        (-.015, .111, 1), (.03, .108, 1), (.07, .088, .85)], folds=.012).save_worn("shorts_leg")
+    leg_tube("shorts", [(-.090, .080, .42), (-.118, .092, .5), (-.134, .0985, .7), (-.138, .102, .92), (-.134, .1065, 1.04), (-.12, .1075, 1.05),
+                        (-.106, .1065, 1.02), (-.1015, .103, .8), (-.097, .1005, .74), (-.088, .101, .93), (-.055, .102, 1),
+                        (-.015, .104, 1), (.03, .106, 1), (.07, .088, .85)], folds=.012).save_worn("shorts_leg")
 
 
 # --- Bare arms and legs ----------------------------------------------------------------------
@@ -257,7 +255,7 @@ def arm():
         # A round forearm that narrows to the wrist, with a crease at the elbow.
         return (x, y, z), mul(tint, .97 + .03 * cos(t))
     m.profile(O, [(-.292, .040, .86), (-.27, .046, .94), (-.245, .050, .98), (-.215, .056, 1), (-.185, .060, 1), (-.16, .0595, .97),
-                  (-.148, .058, .94), (-.135, .060, .98), (-.10, .064, 1), (-.06, .062, .95)], SKIN, 32, deform=form, soften=True)
+                  (-.148, .058, .94), (-.135, .058, .96), (-.122, .050, .9)], SKIN, 32, deform=form, soften=True)
     m.mark("bare_skin")
     m.save("clothes/arm")
 
@@ -278,7 +276,7 @@ def arm():
     m.mark("bare_skin")
     m.save("clothes/forearm")
     m = Model()
-    m.profile(O, [(-.002, .040, .7), (.004, .053, .94), (.012, .055, .98), (.017, .051, .74), (.022, .055, 1), (.032, .062, 1.07),
+    m.profile(O, [(-.034, .040, .7), (-.022, .048, .86), (-.008, .052, .94), (.004, .053, .94), (.012, .055, .98), (.017, .051, .74), (.022, .055, 1), (.032, .062, 1.07),
                   (.040, .066, 1.1), (.043, .063, 1), (.041, .056, .6), (.032, .05, .45)], "b77e49", 44, Z,
               deform=lambda p, t, i, c: ((p[0] * (1 + .018 * cos(11 * t)), p[1] * (1 + .018 * cos(11 * t)), p[2]), mul(c, .96 + .05 * cos(11 * t))), soften=True)
     m.save("clothes/forearm_cuff")
@@ -303,13 +301,14 @@ def leg():
     def sole(p, t, i, tint):
         x, y, z = p
         ahead = max(0, -z / .075)
-        instep = max(0, -z) * .5
         x *= 1 + .20 * min(1.2, ahead)
         # Lower toward the toes, and hollow on the inside of the arch.
-        high = max(0, (y + .284) / .085)
-        return (x - .004 * ahead, y - .042 * high * min(1, ahead) ** 1.4, z * (1.62 if z < 0 else 1.0)), tint
+        high = max(0, min(1, (y + .284) / .085))
+        # Long at the ground and as round as the leg at the ankle.
+        long = max(0, min(1, (-.19 - y) / .055))
+        return (x - .004 * ahead, y - .042 * high * min(1, ahead) ** 1.4, z * (1 + .62 * long if z < 0 else 1)), tint
     m.profile(O, [(-.285, .058, .8), (-.281, .068, .9), (-.27, .0745, .97), (-.255, .075, 1), (-.238, .069, 1), (-.22, .060, 1),
-                  (-.205, .053, 1), (-.19, .047, .98)], SKIN, 40, deform=sole, soften=True)
+                  (-.205, .054, 1), (-.19, .052, .99), (-.176, .048, .99)], SKIN, 40, deform=sole, soften=True)
     for i, (x, z, r, long) in enumerate([(-.045, -.109, .0215, 1.75), (-.013, -.117, .0175, 2.0), (.0165, -.115, .0165, 2.0),
                                          (.042, -.106, .0155, 1.9), (.062, -.092, .0143, 1.8)]):
         rows = []
@@ -374,7 +373,7 @@ def over(z0, high, half, lean, count=17):
     return path
 
 
-STRAPS = [(over(-.080, -.2275, .0765, .008), (0, -.35, -1), .021), (over(-.028, -.196, .078, -.004), (0, -.75, -1), .0145)]
+STRAPS = [(over(-.080, -.2275, .0735, .008), (0, -.12, -1), .021), (over(-.028, -.196, .078, -.004), (0, -.75, -1), .0145)]
 
 
 def sandals():
@@ -384,7 +383,7 @@ def sandals():
         x, y, z = p
         ahead = max(0, -z / .085)
         lip = .004 * max(0, ahead - .5)
-        return (x * (1 + .10 * min(1.2, ahead)) + .002, y + lip, z * (1.80 if z < 0 else 1.08) - .004), tint
+        return (x * (1 + .14 * min(1.2, ahead)) + .002, y + lip, z * (1.92 if z < 0 else 1.08) - .004), tint
     m.profile(O, [(-.300, .077, .5), (-.2985, .083, .62), (-.2925, .0855, .74), (-.289, .084, .55), (-.2875, .0835, .95), (-.282, .0845, 1.08),
                   (-.2785, .083, 1.12), (-.277, .078, 1.02), (-.2775, .06, .9)], WHITE, 44, deform=outline, soften=True)
 
@@ -402,13 +401,17 @@ def sandals():
     m = Model()
     # A brass buckle on the outer side of each strap, lying on the leather.
     for path, along, wide in STRAPS:
-        spot, out = path[4]
+        spot = path[4][0]
         up = unit(sub(path[5][0], path[3][0]))
+        way = unit(along)
+        out = unit(cross(up, way))
+        if out[0] * spot[0] < 0:
+            out = mul(out, -1)
         way = unit(cross(up, out))
-        tall = wide * .92
+        tall = wide * .75
 
         def at(u, v):
-            return add(spot, mul(out, .0066), mul(up, u), mul(way, v))
+            return add(spot, mul(out, .0048), mul(up, u), mul(way, v))
         corners = [at(.0095, -tall), at(.0095, tall), at(-.0095, tall), at(-.0095, -tall)]
         for a, b in zip(corners, corners[1:] + corners[:1]):
             m.cord([a, b], .0027, "d9a552", 8, out)

@@ -282,12 +282,13 @@ func send_pose(pose: Dictionary) -> void:
 			_submit_pose.rpc_id(HOST_ID, pose)
 
 
-## Changes how this player looks, for everyone. The name stays.
-func change_look(profile: Dictionary) -> void:
+## Changes how this player looks, for everyone. Takes only the parts of the profile that change,
+## so quick choices on a slow connection never undo each other. The name stays.
+func change_look(changes: Dictionary) -> void:
 	if is_host():
-		_apply_look(own_id(), profile)
+		_apply_look(own_id(), changes)
 	elif mode == Mode.GUEST:
-		_request_look.rpc_id(HOST_ID, profile)
+		_request_look.rpc_id(HOST_ID, changes)
 
 
 ## Whether a friend has this hat on.
@@ -1036,8 +1037,8 @@ func _with_free_hat(profile: Dictionary) -> Dictionary:
 
 
 ## Host only. A hat that a friend has on already stays theirs.
-func _apply_look(id: int, raw: Dictionary) -> void:
-	var profile := GnomeProfile.sanitize(raw)
+func _apply_look(id: int, changes: Dictionary) -> void:
+	var profile := GnomeProfile.sanitize(roster[id].merged(changes, true))
 	profile["name"] = roster[id]["name"]
 	if roster.keys().any(func(other: int) -> bool: return other != id and roster[other]["hat"] == profile["hat"]):
 		profile["hat"] = roster[id]["hat"]
@@ -1505,10 +1506,10 @@ func _request_wave() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_look(profile: Dictionary) -> void:
+func _request_look(changes: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode == Mode.HOST and roster.has(id):
-		_apply_look(id, profile)
+		_apply_look(id, changes)
 
 
 @rpc("any_peer", "call_remote", "reliable")

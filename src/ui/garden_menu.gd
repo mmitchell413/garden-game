@@ -301,6 +301,9 @@ func _turn_to(to_page: String) -> void:
 
 ## Moves the focus from the list of pages to the first thing on the page, if there is any.
 func _enter_page() -> void:
+	if page == "wardrobe":
+		_wardrobe.focus_first()
+		return
 	var view := _view_of(page)
 	var first := _journal.first_tile() if view == _journal else _first_control(view)
 	if first:
@@ -369,6 +372,7 @@ func _fill() -> void:
 			photos.open()
 		"wardrobe":
 			_wardrobe.refresh()
+			_wardrobe.connect_focus(_rail_buttons[page], _back)
 		"gardens":
 			_places.show_gardens()
 		"neighbors":

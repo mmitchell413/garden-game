@@ -54,6 +54,8 @@ var _swing_left := 0.0
 ## Takes a profile from GnomeProfile, or as much of one as is known. Neighbors bring colors of
 ## their own for the hat, coat and hair.
 func dress(profile: Dictionary) -> void:
+	var held := _tool
+	var is_shown := _held != null and _held.visible
 	for child in get_children():
 		child.free()
 	_legs.clear()
@@ -106,6 +108,10 @@ func dress(profile: Dictionary) -> void:
 	elif hat_shape == 2:
 		Paint.part(_head, Paint.tube(0.24, 0.226, 0.047, 24), Palette.LINEN, Vector3(0, 0.268, 0))
 	Paint.shelter(self)
+	# Whatever was in hand stays there.
+	if held >= 0:
+		hold_tool(held)
+		_held.visible = is_shown
 
 
 func _put_on_clothes(profile: Dictionary) -> void:

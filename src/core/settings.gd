@@ -70,10 +70,10 @@ func profile() -> Dictionary:
 	return GnomeProfile.create(gnome_name, hat, look)
 
 
-## Keeps how a gnome looks for next time. The hat is kept apart, because a host may lend a
-## visitor another one.
-func remember_look(profile: Dictionary) -> void:
-	look = profile.duplicate()
+## Keeps what changed about how a gnome looks for next time. The hat is kept apart, because a
+## host may lend a visitor another one.
+func remember_look(changes: Dictionary) -> void:
+	look.merge(changes, true)
 	look.erase("name")
 	look.erase("hat")
 	save()

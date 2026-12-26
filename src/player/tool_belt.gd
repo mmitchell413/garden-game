@@ -120,8 +120,7 @@ func wear(look: Dictionary) -> void:
 	_sleeve = GardenKit.forearm(_hand, look)
 	_left_sleeve = GardenKit.forearm(_support, look)
 	_left_sleeve.position = _left_wrist
-	Paint.shelter(_sleeve)
-	Paint.shelter(_left_sleeve)
+	_shelter_hands()
 
 
 func seed_species() -> Species:
@@ -155,6 +154,11 @@ func _show_tool() -> void:
 		_held.position = -ToolModel.CROSSBAR if tool == Garden.Tool.SHOVEL else -ToolModel.HOE_END
 		_support.position = _held.position + ToolModel.SUPPORT
 	_swap_dip = 1.0
+	_shelter_hands()
+
+
+## Own hands feel no wind and cast no shadow in first person.
+func _shelter_hands() -> void:
 	Paint.shelter(_hand)
 	for part: GeometryInstance3D in _hand.find_children("*", "GeometryInstance3D", true, false):
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

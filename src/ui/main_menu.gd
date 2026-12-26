@@ -75,6 +75,8 @@ func _ready() -> void:
 
 	_start_buttons.append(_add_button(column, "Garden alone", func() -> void: solo_chosen.emit()))
 	_start_buttons[0].add_theme_font_size_override("font_size", 24)
+	# A gnome on the way to a friend is already dressed.
+	_start_buttons.append(_dress_button)
 	column.add_child(HSeparator.new())
 	_start_buttons.append(_add_button(column, "Host up to three friends", func() -> void: host_chosen.emit()))
 	var visit := HBoxContainer.new()
@@ -97,6 +99,8 @@ func _ready() -> void:
 	_status.visible = false
 	_start_over_button.visible = false
 	_refresh_model()
+	# Clothes may have changed in the garden.
+	visibility_changed.connect(_refresh_model)
 	_panel = panel
 	_shade.color = Color("38264466")
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -130,7 +134,12 @@ func _make_wardrobe_card(parent: Control) -> void:
 	_wardrobe_card.add_child(column)
 	column.add_child(CozyTheme.heading("Wardrobe", 36))
 	column.add_child(_wardrobe)
-	column.add_child(CozyTheme.button("Done", _close_wardrobe))
+	var done := CozyTheme.button("Done", _close_wardrobe)
+	column.add_child(done)
+	_wardrobe.connect_focus(null, done)
+	# Nothing behind the card can take the focus.
+	for side: Side in [SIDE_LEFT, SIDE_RIGHT, SIDE_BOTTOM]:
+		done.set_focus_neighbor(side, done.get_path_to(done))
 
 
 func _open_wardrobe() -> void:
