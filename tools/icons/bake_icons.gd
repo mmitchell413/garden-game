@@ -3,9 +3,9 @@ extends SceneTree
 ##
 ##     godot --path . --script tools/icons/bake_icons.gd [-- NAME ...]
 ##
-## Needs a screen, or Xvfb. Pictures go to assets/ui/items, named after what they show.
+## Needs a screen, or Xvfb. Keep reference renders separate from the painted UI icons.
 
-const OUT := "res://assets/ui/items/"
+const OUT := "res://.godot/item_renders/"
 const SIZE := 192
 
 

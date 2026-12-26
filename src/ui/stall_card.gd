@@ -403,7 +403,7 @@ func _list_recipes(market: Market) -> void:
 		var title: String = recipe.title
 		if market.picnic.has(id):
 			title += "   ·   On the table"
-		var row := _add_row(ToolIcons.plant(Species.find(recipe.needs.keys()[0]), 42), title, "    ".join(parts))
+		var row := _add_row(ToolIcons.item(id, 42), title, "    ".join(parts))
 		var price := market.recipe_price(id)
 		_add_deal(row, "Make & sell for %d" % price if price else "Need crops", "recipe", id, 1, price > 0)
 
@@ -527,7 +527,7 @@ func _add_shelves() -> void:
 
 func _list_upgrade(market: Market, upgrade: Upgrade) -> void:
 	var tool := Upgrade.TOOLS.find(upgrade.id)
-	var icon := ToolIcons.tool(tool as Garden.Tool, 34) if tool >= 0 else CozyTheme.art(CozyTheme.Art.CLOUD, 34)
+	var icon := ToolIcons.tool(tool as Garden.Tool, 34) if tool >= 0 else ToolIcons.item(upgrade.id, 34)
 	var level := market.level_of(upgrade.id)
 	var now: String = upgrade.title if level == 0 else upgrade.steps[level - 1]["name"]
 	now = now[0].to_upper() + now.substr(1)

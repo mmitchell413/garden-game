@@ -12,8 +12,6 @@ const PORTRAIT := Vector2(330.0, 360.0)
 const CHOICES_WIDTH := 700.0
 const LEAST_PORTRAIT := 190.0
 const TURN := PI / 4.0
-const HAT_SHAPES: Array[String] = ["M3 26L16 2L29 26Z", "M2 26Q5 -3 30 10L25 16L19 12L27 26Z",
-	"M1 26L3 21L7 20L15 7L24 20L30 21L31 26Z", "M3 26Q13 -8 27 7Q30 17 18 12Q27 9 20 7L29 26Z"]
 
 ## Everything there is to choose, which may be longer than the page.
 var scroll := ScrollContainer.new()
@@ -77,7 +75,7 @@ func _ready() -> void:
 		var hat := _swatch(CozyTheme.PAPER_EDGE, GnomeProfile.HAT_NAMES[i], func() -> void:
 			_asked_hat = i
 			_change({"hat": i}))
-		hat.icon = CozyTheme.svg('<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 32 32"><path d="%s" fill="#%s"/></svg>' % [HAT_SHAPES[i], GnomeProfile.HAT_COLORS[i].to_html(false)])
+		hat.icon = ToolIcons.hat(i)
 		hats.add_child(hat)
 		_choices["hat"][i] = hat
 	_hat_note.text = "Friends are wearing the faded ones."

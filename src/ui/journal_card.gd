@@ -823,7 +823,7 @@ func _show_collection(move_focus: bool, birds: bool) -> void:
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
 		if birds:
-			tile.icon = ToolIcons.songbird(Market.WINGS.GUIDE.BIRD_COLORS[i])
+			tile.icon = ToolIcons.songbird(i)
 		else:
 			tile.icon = ToolIcons.insect(i)
 		_mark(tile, seen)

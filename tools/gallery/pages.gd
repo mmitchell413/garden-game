@@ -26,7 +26,7 @@ static func inventory() -> Array[Dictionary]:
 		if upgrade.id in Upgrade.TOOLS:
 			continue
 		for step: Dictionary in upgrade.steps:
-			all.append(_tile("Other upgrades", Species.capitalized(step["name"]), "%s, %d coins\n%s" % [upgrade.id, step["cost"], step["note"]], ToolIcons.coin(48)))
+			all.append(_tile("Other upgrades", Species.capitalized(step["name"]), "%s, %d coins\n%s" % [upgrade.id, step["cost"], step["note"]], ToolIcons.item(upgrade.id, 48)))
 	for species in Species.all():
 		all.append(_tile("Seeds and harvest", species.label(), "%s\nPacket %d, crop %d coins\n%s" % [species.id, species.packet_price, species.price, species.tier.capitalize()], ToolIcons.plant(species, ICON)))
 	for variety in Variety.all():
@@ -37,16 +37,15 @@ static func inventory() -> Array[Dictionary]:
 		var recipe := ""
 		for id in kind.craft:
 			recipe += "\n%d × %s" % [kind.craft[id], _ingredient(id)]
-		var has_picture := ResourceLoader.exists(PICTURES + "items/%s.png" % kind.id)
 		all.append(_tile("Pieces, bought or crafted", kind.label(), "%s\n%s%s" % [kind.id, kind.cost_text(), recipe],
-			ToolIcons.item(kind.id, ICON) if has_picture else ToolIcons.building(kind.group, 56)))
+			ToolIcons.item(kind.id, ICON)))
 	for id: String in Market.HONEY:
 		all.append(_tile("Honey", Market.HONEY[id].name, "%s\n%d coins a jar" % [id, Market.HONEY[id].price], ToolIcons.honey(Market.HONEY[id].cloth)))
 	for id: String in Market.RECIPES:
 		var needs := ""
 		for crop: String in Market.RECIPES[id].needs:
 			needs += "\n%d × %s" % [Market.RECIPES[id].needs[crop], Species.find(crop).title]
-		all.append(_tile("Picnic recipes", Market.RECIPES[id].title, id + needs, ToolIcons.plant(Species.find(Market.RECIPES[id].needs.keys()[0]), ICON)))
+		all.append(_tile("Picnic recipes", Market.RECIPES[id].title, id + needs, ToolIcons.item(id, ICON)))
 	for id: String in RIBBONS.GOALS:
 		var goal: Array = RIBBONS.GOALS[id]
 		all.append(_tile("Ribbons", goal[0], "%s\n%s" % [id, goal[2]], ToolIcons.ribbon(goal[4], ICON)))
@@ -78,7 +77,7 @@ static func icons() -> Array[Dictionary]:
 		all.append(_tile("Garden visitors", Market.VISITOR_NAMES.get(id, "Clover"), "ToolIcons.visitor: " + id, ToolIcons.visitor(id, ICON)))
 	var guide := Market.WINGS.GUIDE
 	for i in guide.BIRD_NAMES.size():
-		all.append(_tile("Birds in the journal", guide.BIRD_NAMES[i], guide.BIRD_SCIENTIFIC[i], ToolIcons.songbird(guide.BIRD_COLORS[i])))
+		all.append(_tile("Birds in the journal", guide.BIRD_NAMES[i], guide.BIRD_SCIENTIFIC[i], ToolIcons.songbird(i)))
 	for i in Market.WINGS.NAMES.size():
 		all.append(_tile("Insects in the journal", guide.BUG_NAMES[i], guide.BUG_SCIENTIFIC[i], ToolIcons.insect(i)))
 	for i in Market.FISH.NAMES.size():

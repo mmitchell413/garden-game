@@ -81,6 +81,15 @@ func _test_garden_kit() -> void:
 			_check(extra.x > 0.0 and extra.y > 0.0 and extra.x < 0.65 and extra.y < 0.65,
 				"%s rails fit the footprint %s" % [kind, size])
 			model.free()
+	var wildlife := {}
+	for group in [[Market.WINGS.GUIDE.BIRD_NAMES, ToolIcons.songbird],
+			[Market.WINGS.NAMES, ToolIcons.insect], [Market.FISH.NAMES, ToolIcons.fish]]:
+		for i in group[0].size():
+			var animal: Image = group[1].call(i).get_image()
+			var pixels := hash(animal.get_data())
+			_check(animal.get_used_rect().has_area(), "%s has a visible icon" % group[0][i])
+			_check(not wildlife.has(pixels), "%s has a unique icon" % group[0][i])
+			wildlife[pixels] = true
 	var icons := {}
 	for species in Species.all():
 		var icon := ToolIcons.plant(species, 34).get_image()
@@ -992,8 +1001,7 @@ func _test_inventory() -> void:
 	_equal(asked, ["fire_ring"] as Array[String], "placing it opens the plans")
 	_check(not menu.visible, "and closes the menu")
 	for kind in PieceKind.all():
-		if not kind.craft.is_empty():
-			_check(ToolIcons.item(kind.id, 32) != null, "there is a picture of a %s" % kind.title)
+		_check(ToolIcons.item(kind.id, 32) != null, "there is a picture of a %s" % kind.title)
 	# Decorations stand under a heading for each sort, and a vase asks which flower it is for.
 	menu.open("inventory", "craft")
 	var recipes := PieceKind.all().filter(func(kind: PieceKind) -> bool: return not kind.craft.is_empty())
