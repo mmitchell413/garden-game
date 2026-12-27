@@ -69,6 +69,9 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 | `sniff` | 1.6 | Dog sniffing the grass curiously, a few quick soft nose sniffs in and out. Close-up, dry recording, quiet and gentle. |
 | `shake` | 1.4 | Fluffy long-haired dog shaking its whole body once, soft fast flapping of ears and fur, then stopping. Close-up, dry recording, gentle, no collar, no barking. |
 | `sigh` | 1.8 | Large sleepy dog lying down and letting out one long contented sigh through its nose, soft low warm breath out. Close-up, dry recording, quiet and cozy. |
+| `chirr` | 0.8 | Small friendly turtle making one short soft low chirr, a tiny round creaky hum, warm and content. Close-up, dry recording, quiet, cute, not a frog. |
+| `huff` | 0.8 | Small box turtle pulling into its shell, one soft short breath of air puffed out, then a tiny hollow wooden tap as the shell closes. Close-up, dry recording, gentle, quiet, not a snake hiss. |
+| `munch` | 1.4 | Small turtle slowly nibbling a crisp lettuce leaf, three soft gentle crunchy bites. Close-up, dry recording, quiet and cozy, no slurping, no wet mouth sounds. |
 | `voice` | 1.3 | Small friendly storybook gnome mumbling a short cheerful wordless greeting, warm gentle murmur, no real words. Close-up, dry recording. |
 | `thunder` | 5 | Soft low thunder rolling far away behind hills, slow and cozy, no crack. |
 | `cue_sprout` | 1.6 | Two soft rising kalimba notes, warm and simple, short game chime. |
@@ -102,3 +105,5 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 | `loop_trickle` | 22 | Small stone garden fountain, a thin trickle of water falling into a shallow bowl, soft and steady, soothing. Close-up, dry recording, not splashy. |
 | `loop_fire` | 22 | Small cozy campfire burning low, soft warm crackle and gentle flutter of flames, a few quiet pops, steady. Close-up, no loud snaps. |
 | `loop_hive` | 22 | Low soft hum of a contented honeybee hive, many small bees murmuring together, warm and steady, far from alarming. |
+
+`chirr`, `huff` and `munch` (Pebble) are still the computer-made stand-ins of `tools/sounds/make_sounds.py`. Their prompts above have not been run yet.

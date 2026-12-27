@@ -32,7 +32,7 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"copper_pans", "dough_trough", "pie_stand", "umbrella_crock", "snail_theatre", "play_stall", "wooden_scales",
 	"crown_pegs", "thimble_planter", "twig_washline", "matchbox_cart", "mouse_gate", "walnut_porch", "boot_scraper",
 	"patchwork_quilt", "bedside_crate", "willow_basket", "dog_cushion", "landing_rail", "zen_portrait", "junior_portrait",
-	"clover_portrait"]
+	"clover_portrait", "flowerpot_hide", "pebble_portrait"]
 ## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
 ## except where one fills a whole panel.
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
@@ -62,7 +62,7 @@ const BOARD := 0.16
 const VASE_NECK := 0.3
 const PORTRAITS: Dictionary[String, Texture2D] = {
 	"zen_portrait": preload("res://assets/ui/portraits/zen.png"), "junior_portrait": preload("res://assets/ui/portraits/junior.png"),
-	"clover_portrait": preload("res://assets/ui/portraits/clover.png"),
+	"clover_portrait": preload("res://assets/ui/portraits/clover.png"), "pebble_portrait": preload("res://assets/ui/portraits/pebble.png"),
 }
 ## Where the bunches hang on a drying rack: on the top rail, and lower down at the front and back.
 const HOOKS: Array[Vector3] = [Vector3(-0.38, 1.0, 0.0), Vector3(-0.13, 1.0, 0.0), Vector3(0.13, 1.0, 0.0), Vector3(0.38, 1.0, 0.0),

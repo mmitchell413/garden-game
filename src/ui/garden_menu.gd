@@ -165,7 +165,9 @@ func _make_views() -> void:
 		_fixed.add_child(view)
 		_views.append(view)
 	_journal.chosen.connect(_equip)
-	_journal.companions_wanted.connect(_turn_to.bind("companions"))
+	_journal.companions_wanted.connect(func(id: String) -> void:
+		_turn_to("companions")
+		_companions.show_friend(id))
 	_craft.packet_chosen.connect(_equip)
 	_craft.notice.connect(tell)
 	_craft.link.connect(_follow)

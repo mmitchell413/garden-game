@@ -5,7 +5,7 @@ extends HBoxContainer
 
 signal chosen(packet: String)
 signal naming_wanted(variety: String)
-signal companions_wanted
+signal companions_wanted(id: String)
 
 ## The four-legged companions, and how large they stand on the page.
 const PETS := {
@@ -16,6 +16,12 @@ const PETS := {
 	"junior": {
 		"name": "Junior", "kind": "Golden retriever   ·   Garden dog", "scale": 0.41,
 		"facts": "When Junior is following, wave with {wave} and he comes running. Press {interact} beside him to pet him. Pet him again for a belly rub.",
+		"clue": "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later.",
+	},
+	"pebble": {
+		"name": "Pebble", "kind": "Ornate box turtle   ·   Garden turtle", "scale": 0.92,
+		"facts": "Pebble keeps her own pace, but she always turns up. Wave with {wave} to call her when she's following. Press {interact} beside her to pet her.",
+		"clue": "Pick five plants in Prairie Rise, then look for a big oak leaf by the garden gate.",
 	},
 }
 
@@ -90,7 +96,7 @@ var _record := CozyTheme.note()
 ## The three medals of a crop and the size that earns each.
 var _medals := HBoxContainer.new()
 var _plant := CozyTheme.button("", _on_plant)
-var _companions := CozyTheme.button("Manage companions", func() -> void: companions_wanted.emit())
+var _companions := CozyTheme.button("Manage companions", func() -> void: companions_wanted.emit(_habitat))
 var _rename := CozyTheme.secondary(CozyTheme.button("", func() -> void: naming_wanted.emit(_variety.id)))
 var _viewport := SubViewport.new()
 var _model := MeshInstance3D.new()
@@ -971,11 +977,11 @@ func _show_pet(id: String) -> void:
 	var step := Session.garden.market.bond(id)
 	_record.text = "%s   ·   Friendship %d of %d" % [Market.BOND_NAMES[step], step, Market.BEST]
 	if not Session.garden.market.has_companion(id):
-		_facts.text = "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later."
+		_facts.text = pet.clue
 		_record.text = "Still to meet"
 	_model.mesh = null
 	_model.rotation.y = PI - 0.42
-	var animal: PetModel = JuniorModel.new() if id == "junior" else ZenModel.new()
+	var animal: PetModel = JuniorModel.new() if id == "junior" else TurtleModel.new() if id == "pebble" else ZenModel.new()
 	_visitor_model = animal
 	animal.pose = PetModel.Pose.SIT
 	_model.add_child(animal)

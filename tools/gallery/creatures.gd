@@ -282,20 +282,22 @@ static func _clover() -> Exhibit:
 		root.get_child(0).follow(root.get_child(1), null, 3, delta, PERCHES[now.perch]))
 
 
-## Zen and Junior in each of their poses and at each of their paces.
+## Zen, Junior and Pebble in each of their poses and at each of their paces.
 static func _pets() -> Array[Exhibit]:
 	var all: Array[Exhibit] = []
 	for which: Array in [
 		["Zen", PetModel.Pose.SIT, 0.0], ["Zen walking", PetModel.Pose.STAND, 1.3], ["Zen running", PetModel.Pose.STAND, 6.6], ["Zen asleep", PetModel.Pose.SLEEP, 0.0],
 		["Junior", PetModel.Pose.SIT, 0.0], ["Junior walking", PetModel.Pose.STAND, 1.3], ["Junior running", PetModel.Pose.STAND, 6.6],
 		["Junior asks to play", PetModel.Pose.BOW, 0.0], ["Junior on his back", PetModel.Pose.BELLY, 0.0], ["Junior asleep", PetModel.Pose.SLEEP, 0.0],
+		["Pebble", PetModel.Pose.SIT, 0.0], ["Pebble walking", PetModel.Pose.STAND, 0.55], ["Pebble in her shell", PetModel.Pose.TUCK, 0.0], ["Pebble asleep", PetModel.Pose.SLEEP, 0.0],
 	]:
-		var is_dog: bool = which[0].begins_with("Junior")
-		var poses: Dictionary = JuniorModel.POSES if is_dog else ZenModel.POSES
+		var who: String = which[0].get_slice(" ", 0).to_lower()
+		var breed: GDScript = {"zen": ZenModel, "junior": JuniorModel, "pebble": TurtleModel}[who]
+		var poses: Dictionary = breed.POSES
 		var now := {"pose": which[1], "speed": which[2]}
-		var exhibit := Exhibit.of("Companions", which[0], "src/world/%s_model.gd" % ("junior" if is_dog else "zen"), func() -> Node3D:
+		var exhibit := Exhibit.of("Companions", which[0], breed.resource_path.trim_prefix("res://"), func() -> Node3D:
 			var root := Node3D.new()
-			var pet: PetModel = JuniorModel.new() if is_dog else ZenModel.new()
+			var pet: PetModel = breed.new()
 			pet.pose = now.pose
 			pet.speed = now.speed
 			pet.rotation.y = PI - 0.6
@@ -307,14 +309,14 @@ static func _pets() -> Array[Exhibit]:
 		).can("Pet", func(root: Node3D) -> void:
 			var pet: PetModel = root.get_child(0)
 			pet.bliss = 1.0
-			Sounds.play("pant" if is_dog else "purr")
+			Sounds.play({"zen": "purr", "junior": "pant", "pebble": "chirr"}[who])
 			pet.create_tween().tween_property(pet, "bliss", 0.0, 0.1).set_delay(Pet.PET_SECONDS)
 		).moves(func(root: Node3D, delta: float) -> void:
 			var pet: PetModel = root.get_child(0)
 			pet.pose = now.pose
 			pet.speed = now.speed
-			pet.animate(delta), 1.2 if is_dog else 0.9)
-		for sound: String in ["woof", "sniff", "shake", "sigh"] if is_dog else ["meow"]:
+			pet.animate(delta), {"zen": 0.9, "junior": 1.2, "pebble": 0.5}[who])
+		for sound: String in {"zen": ["meow"], "junior": ["woof", "sniff", "shake", "sigh"], "pebble": ["huff", "munch"]}[who]:
 			exhibit.can(sound.capitalize(), func(_root: Node3D) -> void: Sounds.play(sound))
 		all.append(exhibit)
 	return all
