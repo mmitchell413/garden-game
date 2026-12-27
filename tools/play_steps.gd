@@ -181,6 +181,34 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			if words.size() < 3 or _own() == null:
 				return false
 			await _walk_to(Vector2(words[1].to_float(), words[2].to_float()))
+		"roamers":
+			# Everybody who wanders here today, and where they are now.
+			for index in main.world.wildlife.roamers:
+				var roamer: Roamer = main.world.wildlife.roamers[index]
+				print("roamer %s %d: %s" % [roamer.id, roamer.number, "%.1v" % roamer.body.global_position if roamer.is_here else "away"])
+		"roamer":
+			# Stands near one of them and looks at it. "roamer rabbit 4" keeps 4 steps away.
+			if _own() == null or not Fauna.KINDS.has(words[1]):
+				return false
+			var roamer := _roamer(words[1])
+			if roamer == null or not roamer.is_here:
+				return false
+			var far := words[2].to_float() if words.size() > 2 else Fauna.photo_range(words[1]) * 0.6
+			var center := roamer.center()
+			var best := Vector3.INF
+			for i in 24:
+				var side := Vector2.from_angle(i * TAU / 24.0 + 0.7) * far
+				var stand: Vector3 = Place.here.map().on_ground(Vector2(center.x, center.z) + side)
+				if Place.here.map().is_dry(Vector2(stand.x, stand.z)) and main.world.wildlife.clear_view(stand + Vector3.UP * Gnome.EYE_HEIGHT, center):
+					# Facing it, if that can be.
+					if best == Vector3.INF or -roamer.body.global_basis.z.dot(center.direction_to(stand)) > -roamer.body.global_basis.z.dot(center.direction_to(best)):
+						best = stand
+			if best == Vector3.INF:
+				return false
+			_own().stand_at(best + Vector3.UP * 0.05)
+			await _look_at(center)
+			_look_at(roamer.center())
+			await _frames(4)
 		"zen":
 			# Keeps him in one pose, turned towards the gnome, and looks at him.
 			var cat: Zen = main.world._zen
@@ -223,6 +251,13 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 		_:
 			return false
 	return true
+
+
+func _roamer(id: String) -> Roamer:
+	for roamer: Roamer in main.world.wildlife.roamers.values():
+		if roamer.id == id and roamer.is_here:
+			return roamer
+	return null
 
 
 func _find_spot() -> Vector2:

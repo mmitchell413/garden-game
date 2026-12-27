@@ -22,6 +22,8 @@ const BIRD_START := 0
 const INSECT_START := 30
 const FISH_START := 66
 static var _wildlife: Image
+const FAUNA := preload("res://assets/ui/fauna.png")
+static var _fauna: Image
 
 const DETAILS := preload("res://assets/ui/details.png")
 ## Seven columns, in sheet order. Weather after CLOUD follows DayWeather.Kind.
@@ -131,6 +133,13 @@ static func _species(index: int) -> Texture2D:
 
 static func insect(index: int) -> Texture2D:
 	return _species(INSECT_START + index)
+
+
+## See tools/icons/bake_fauna.gd.
+static func fauna(id: String) -> Texture2D:
+	if _fauna == null:
+		_fauna = FAUNA.get_image()
+	return _cell("fauna:" + id, _fauna, Fauna.KINDS.keys().find(id), 42)
 
 
 static func lens(found: bool) -> Texture2D:

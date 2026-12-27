@@ -587,6 +587,10 @@ func _celebrate(patch: Dictionary) -> void:
 	if patch.has("portrait"):
 		_show_toast("%s photographed!\nRecorded in Journal under Wildlife." % Market.VISITOR_NAMES[patch.portrait])
 		Sounds.play("cue_discover", -5.0)
+	if patch.has("wild"):
+		var times: int = Session.garden.market.finds[patch.wild]
+		_show_toast("%s photographed!\n%s" % [Fauna.KINDS[patch.wild]["name"], "%s. New in Journal under Wildlife." % Fauna.rarity(patch.wild) if times == 1 else "Met on %d days now." % times])
+		Sounds.play("cue_discover", -5.0)
 	if patch.has("bird_seen"):
 		_show_toast("%s photographed!\nRecorded in Journal under Wildlife." % Market.WINGS.GUIDE.BIRD_NAMES[patch.bird_seen])
 		Sounds.play("cue_discover", -5.0)

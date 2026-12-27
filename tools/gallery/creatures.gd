@@ -200,12 +200,48 @@ static func wildlife() -> Array[Exhibit]:
 		all.append(_bird("Birds", GUIDE.BIRD_NAMES[i], GUIDE.BIRD_BODIES[i].resource_path, i))
 	for i in Market.WINGS.NAMES.size():
 		all.append(_bug(i))
+	for id: String in Fauna.KINDS:
+		all.append(_roamer(id))
 	for i in Market.FISH.NAMES.size():
 		all.append(Exhibit.of("Fish", Market.FISH.NAMES[i], "%s  ·  %d to %d cm" % [Market.FISH.MODELS[i].resource_path, Market.FISH.MIN_CM[i], Market.FISH.MAX_CM[i]], func() -> Node3D:
 			var root := Node3D.new()
 			GardenKit.part(root, Market.FISH.MODELS[i], GardenKit.Finish.WILDLIFE, Color.WHITE)
 			return root).sized(0.6))
 	return all
+
+
+## One of the animals that wander, posed by the same code as in the garden.
+static func _roamer(id: String) -> Exhibit:
+	var kind: Dictionary = Fauna.KINDS[id]
+	var acts: Array[StringName] = [&"look"]
+	for act: StringName in kind.get("acts", []):
+		if not act in acts:
+			acts.append(act)
+	acts.append(&"walk")
+	if kind["group"] != Fauna.MAMMAL:
+		acts.append(&"fly")
+	var now := {"act": &"look", "time": 0.0, "since": 0.0}
+	var pace: float = kind.get("pace", 0.4)
+	return Exhibit.of("Roaming %ss" % kind["group"], kind["name"], "src/world/fauna_model.gd: %s, %s" % [id, Fauna.rarity(id).to_lower()], func() -> Node3D:
+		var root := Node3D.new()
+		var animal := FaunaModel.of(id)
+		animal.rotation.y = PI - 0.7
+		root.add_child(animal)
+		return root
+	).pick("Does", acts.map(func(act: StringName) -> String: return String(act).capitalize()), 0, func(_root: Node3D, choice: int) -> void:
+		now.act = acts[choice]
+		now.since = 0.0
+	).moves(func(root: Node3D, delta: float) -> void:
+		var animal: FaunaModel = root.get_child(0)
+		now.time += delta
+		now.since += delta
+		animal.time = now.time
+		animal.since = now.since
+		animal.flying = 1.0 if now.act == &"fly" else 0.0
+		animal.speed = pace if now.act in [&"walk", &"swim"] else 0.0
+		animal.act = &"look" if now.act == &"fly" else now.act
+		animal.position.y = float(kind["tall"]) * 0.5 * animal.flying
+		animal.animate(delta), float(kind["tall"]) * 1.2)
 
 
 static func _bird(group: String, title: String, note: String, species: int) -> Exhibit:

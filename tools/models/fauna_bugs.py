@@ -73,7 +73,7 @@ class Bug:
                     y = low + cos(turn) * full * ((high - low) if cos(turn) > 0 else (high - low) * belly)
                     ring.append((Vector((x, y, z)), color(u, abs(1 - abs(1 - 2 * j / around)))))
             rings.append(ring)
-        self.model.surface(rings, bone, flip=split >= 0, capped=False)
+        self.model.surface(rings, bone, capped=False)
 
     def membranes(self, long, wide, tint="cdb98f", vein="8f7a5c"):
         """Clear wings do not suit the paint, so these are pale parchment with veins."""
@@ -227,7 +227,7 @@ def meadow_grasshopper():
             top = on(z) + .0285 - .007 * t
             out = .0235 * (1 - .55 * t)
             rings.append([(Vector((s * (.004 + out * smooth(0, 1, .5 - .5 * c) + .0014 * sin(a)), top - tall * 1.7 * (.5 - .5 * c), z)), blend(brown, blend(green, dark, .3), .5 + .4 * sin((.5 - .5 * c) * 16 + t * 5))) for a, c in ((tau * j / 14, cos(tau * j / 14)) for j in range(14))])
-        m.surface(rings, "body", flip=s < 0)
+        m.surface(rings, "body")
     b.eye(.0165, .020, -.012, (.0070, .0105, .0085), "5a3d2e")
     b.legs(green, brown, thigh=1.25, hind=2.5, spines=3)
     b.feelers(((-.002, .014, .002), (.012, .060, -.030), (.034, .074, -.085)), (.0024, .0019, .0012), brown)
@@ -245,14 +245,14 @@ class Flier:
         middle = Vector((0, clear, 0))
         joints = {"body": (None, middle), "head": ("body", middle + Vector((0, thick * .2, -L * .30))), "tail": ("body", middle + Vector((0, 0, L * .10)))}
         for side, s in SIDES:
-            joints["feeler_" + side] = ("head", middle + Vector((s * thick * .3, thick * .6, -L * .40)))
+            joints["feeler_" + side] = ("head", middle + Vector((s * thick * .3, thick * .62, -L * .30 - thick * .95)))
             for k, w in enumerate(wings):
                 joints["%s_%s" % (("fore", "hind")[k], side)] = ("body", middle + Vector((s * thick * .35, thick * .55, w[0])))
         self.model = m = Creature(name, joints)
         for i in range(24):
             t = i / 23
             z = -L * .28 + L * .78 * t
-            waist = 1 - .32 * (1 - smooth(.0, .07, abs(t - .36)))
+            waist = 1 - (.32 if tail <= 1 else .46) * (1 - smooth(.0, .09, abs(t - .36)))
             r = thick * (1.0 - (1 - .62 * tail) * smooth(.28, .5, t)) * waist * (1 - .6 * smooth(.88, 1, t))
             m.ball("body" if t < .42 else "tail", (0, clear - thick * .1 * t, z), r)
         m.ball("head", m.at("head") + Vector((0, 0, -thick * .55)), thick * .74 * head)
@@ -265,8 +265,8 @@ class Flier:
                 way = Vector((s * cos(turn), 0, -sin(turn)))
                 back = Vector((s * sin(turn), 0, cos(turn)))
                 rings = []
-                for i in range(33):
-                    t = i / 32
+                for i in range(57):
+                    t = i / 56
                     ahead, behind = outline(t)
                     ring = []
                     for j in range(40):
@@ -276,7 +276,7 @@ class Flier:
                         lift = long * .0045 * (1.4 - t) * sin(a) + long * .02 * sin(pi * t)
                         ring.append((root + way * (long * t) + back * across + Vector((0, lift, 0)), (top if sin(a) >= 0 else under)(t, v)))
                     rings.append(ring)
-                m.surface(rings, "%s_%s" % (("fore", "hind")[k], side), flip=s > 0)
+                m.surface(rings, "%s_%s" % (("fore", "hind")[k], side))
         self.thick, self.length = thick, L
 
     def legs(self, color, r):
@@ -335,7 +335,7 @@ def mason_bee():
         c = blend(c, dark, (1 - smooth(.10, .16, abs(t - .36))) * .5)
         return blend(c, dark, smooth(.55, .85, sin(t * 34)) * smooth(.45, .55, t))
     clear = lambda t, v: blend("e4dccb", "a08b74", .75 * smooth(.86, .98, abs(sin(v * 4 + t * 2.6))) + .3 * smooth(.9, 1, abs(v)))
-    b = Flier("mason_bee", length=.150, thick=.0310, clear=.050, body=body, tail=1.35, head=1.05, eye=.8, wings=[
+    b = Flier("mason_bee", length=.128, thick=.0320, clear=.050, body=body, tail=1.30, head=1.12, eye=.8, wings=[
         (-.030, .115, -.10, lambda t: leaf(t, .10, .22, .6, .2), clear, clear), (-.004, .080, -.42, lambda t: leaf(t, .12, .22, .55, .2), clear, clear)])
     b.legs("4a3a36", .0030)
     b.feelers(.048, .0024, "3f3230", spread=.8)

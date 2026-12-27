@@ -156,7 +156,7 @@ class Bird:
                     scallop = 1 - .02 * sin(t * 60)
                     ring.append((line + Vector((x * scallop, 0, 0)) + self.back * over, color(t, .5 - .5 * c) if sin(a) > -.2 else tone("6d5f57")))
                 rings.append(ring)
-            self.model.surface(rings, "fold_" + side, flip=s > 0)
+            self.model.surface(rings, "fold_" + side)
 
     def open(self, top, under, sweep=.10):
         """The spread wing. Both paints get how far out and how far back a point is."""
@@ -189,7 +189,7 @@ class Bird:
                     p = root + Vector((s * x, camber + (thick if upper else -thick * .5) * abs(sin(a)) ** .5, front + (back - front) * c))
                     ring.append((p, (top if upper else under)(t * palm / span, c)))
                 rings.append(ring)
-            m.surface(rings, bone, flip=s < 0)
+            m.surface(rings, bone)
             for i in range(fingers):
                 u = i / (fingers - 1)
                 angle = -.20 + 1.32 * u ** 1.15

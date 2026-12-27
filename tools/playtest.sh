@@ -34,6 +34,8 @@
 #   decorate PIECE X Z TURN UP  put a decoration down at once, turned by degrees and raised, such as
 #                       "decorate flower_vase/tulip 3 14 0 0.7" on a table. "furnish" does it in
 #                       the cottage. Says so if it cannot stand there.
+#   roamers             print the animals that wander here today, and where they are
+#   roamer KIND STEPS   stand near one of them, such as "roamer rabbit 4", and look at it
 #   nodes               print today's resource nodes
 #   node KIND           stand beside today's first node of a kind: wood, stone, clay, willow, pinecone
 #   luck SHARE          how lucky the next picking of every plant is in size, from 0 to 1

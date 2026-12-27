@@ -46,6 +46,8 @@ class Cluster:
 
 
 var branches: Array[Vector3] = []
+## The wood of every tree near enough to climb, for woodpeckers and squirrels.
+var trunks: Array[MeshInstance3D] = []
 var _map: MapData
 var _groups: Dictionary[PackedScene, Cluster] = {}
 var _low_leaves := Cluster.new()
@@ -160,6 +162,7 @@ func _add_conifer(at: Vector3, height: float, is_pine: bool) -> void:
 	var shape := floori(spin * 97.0) % 3
 	var wood := _trunk(PINE_TRUNK if is_pine else FIR_TRUNK, at, height)
 	wood.basis = basis
+	trunks.append(wood)
 	# The boughs catch most of the snow before it reaches the bark.
 	wood.set_instance_shader_parameter("sheltered", 0.6)
 	# Old trees have lost their lowest branches, so there is room to walk and to look below them.
@@ -248,7 +251,9 @@ func _add_tree(at: Vector3, height: float, in_blossom: bool) -> void:
 	add_child(trunk)
 	var girth := height * 0.065
 	var trunk_height := height * 0.55
-	GardenKit.part(trunk, OAK_MODEL, GardenKit.Finish.BARK, Color.WHITE).scale = Vector3.ONE * height
+	var wood := GardenKit.part(trunk, OAK_MODEL, GardenKit.Finish.BARK, Color.WHITE)
+	wood.scale = Vector3.ONE * height
+	trunks.append(wood)
 	var shape := CollisionShape3D.new()
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = girth * 1.2

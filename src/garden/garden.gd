@@ -1792,6 +1792,17 @@ func photograph(index: int, is_bird: bool, hour: float, distance: float) -> Dict
 	return patch
 
 
+## One of the animals that wander, see fauna.gd. It counts once a day.
+func photograph_wild(id: String, hour: float, distance: float, is_stormy := false) -> Dictionary:
+	if not is_finite(distance) or distance <= 0.0 or distance > Fauna.photo_range(id) or not Fauna.is_out(id, hour):
+		return {}
+	if not id in Fauna.roster(Place.here.id, current_day, market.grounds, is_stormy) or market.met_on.get(id, -1) == market.nights:
+		return {}
+	market.met_on[id] = market.nights
+	market.finds[id] = market.finds.get(id, 0) + 1
+	return {"market": market.to_dictionary(), "wild": id}
+
+
 func photograph_visitor(habitat: String, distance: float) -> Dictionary:
 	if not Market.VISITOR_NAMES.has(habitat) or market.portraits.has(habitat):
 		return {}

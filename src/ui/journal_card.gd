@@ -7,6 +7,7 @@ signal chosen(packet: String)
 signal naming_wanted(variety: String)
 signal companions_wanted
 
+const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Roaming", "Finds"]
 const KINDS: Array[String] = ["All", "Known", "To find", "To breed", "Yours"]
 ## The last of these, for the dahlias and roses that were bred here.
 const OWN := 4
@@ -114,7 +115,7 @@ func _ready() -> void:
 	catalogue.add_child(_search)
 	_filters.add_theme_constant_override("h_separation", 7)
 	catalogue.add_child(_filters)
-	for group in ["Visitors", "Bugs", "Birds", "Finds"]:
+	for group in GROUPS:
 		var tab := CozyTheme.tab(group, _wildlife_group.bind(_groups.get_child_count()))
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.add_theme_font_size_override("font_size", 17)
@@ -649,7 +650,7 @@ func _shadow_paint() -> StandardMaterial3D:
 
 
 func _wildlife_group(group: int) -> void:
-	_habitat = ["bee_hotel", Market.WINGS.IDS[0], "bird_0", "find_" + _first_find()][group]
+	_habitat = ["bee_hotel", Market.WINGS.IDS[0], "bird_0", "wild_" + _first_wild(), "find_" + _first_find()][group]
 	_scroll.scroll_vertical = 0
 	_refresh_list(true)
 
@@ -679,15 +680,19 @@ func _show_visitors(move_focus: bool) -> void:
 		detail.show()
 	_grid.columns = 2
 	_grid.add_theme_constant_override("v_separation", 4)
-	var group := 3 if _habitat.begins_with("find_") else 2 if _habitat.begins_with("bird_") else (1 if _habitat in Market.WINGS.IDS else 0)
+	var group := 4 if _habitat.begins_with("find_") else 3 if _habitat.begins_with("wild_") else 2 if _habitat.begins_with("bird_") else (1 if _habitat in Market.WINGS.IDS else 0)
 	var market := Session.garden.market
-	var counts := [portraits.size(), _bits(market.butterflies), _bits(market.birds), market.finds.size()]
-	var totals := [Market.VISITOR_GIFTS.size(), Market.WINGS.NAMES.size(), Market.WINGS.GUIDE.BIRD_NAMES.size(), Market.LOCAL.FINDS.size()]
+	var counts := [portraits.size(), _bits(market.butterflies), _bits(market.birds), Fauna.KINDS.keys().filter(func(id: String) -> bool: return market.finds.has(id)).size(),
+		Market.LOCAL.FINDS.keys().filter(func(id: String) -> bool: return market.finds.has(id)).size()]
+	var totals := [Market.VISITOR_GIFTS.size(), Market.WINGS.NAMES.size(), Market.WINGS.GUIDE.BIRD_NAMES.size(), Fauna.KINDS.size(), Market.LOCAL.FINDS.size()]
 	for i in _groups.get_child_count():
 		var button: Button = _groups.get_child(i)
-		button.text = "%s\n%d / %d" % [["Visitors", "Bugs", "Birds", "Finds"][i], counts[i], totals[i]]
+		button.text = "%s\n%d / %d" % [GROUPS[i], counts[i], totals[i]]
 		button.set_pressed_no_signal(i == group)
 	if group == 3:
+		_show_roaming(move_focus)
+		return
+	if group == 4:
 		_show_finds(move_focus)
 		return
 	if group != 0:
@@ -754,6 +759,76 @@ func _show_collection(move_focus: bool, birds: bool) -> void:
 		if move_focus and id == _habitat:
 			tile.grab_focus()
 	_show_visitor(_habitat)
+
+
+## Whoever is about in this garden today, or the first of all.
+func _first_wild() -> String:
+	var today := _wild_today()
+	return today[0] if not today.is_empty() else Fauna.KINDS.keys()[0]
+
+
+static func _wild_today() -> Array[String]:
+	return Fauna.roster(Place.here.id, Session.clock.day, Session.garden.market.grounds, Session.today().kind == DayWeather.Kind.STORM)
+
+
+## The animals that wander, with those of this garden first. See fauna.gd.
+func _show_roaming(move_focus: bool) -> void:
+	var market := Session.garden.market
+	var ids := Fauna.KINDS.keys()
+	var here := ids.filter(func(id: String) -> bool: return Place.here.id in Fauna.places(id))
+	for id: String in here + ids.filter(func(id: String) -> bool: return not id in here):
+		var seen := market.finds.has(id)
+		var tile := CozyTheme.button("%s\n%s  ·  %s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), Fauna.hours_text(id)], _show_visitor.bind("wild_" + id))
+		tile.custom_minimum_size = Vector2(266, 65)
+		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.add_theme_font_size_override("font_size", 17)
+		tile.icon = ToolIcons.fauna(id) if seen else ToolIcons.lens(false)
+		_mark(tile, seen)
+		tile.focus_entered.connect(_show_visitor.bind("wild_" + id))
+		_grid.add_child(tile)
+		if move_focus and "wild_" + id == _habitat:
+			tile.grab_focus()
+	_show_visitor(_habitat)
+
+
+func _show_wild(id: String) -> void:
+	var kind: Dictionary = Fauna.KINDS[id]
+	var times: int = Session.garden.market.finds.get(id, 0)
+	var homes := " and ".join(Fauna.places(id).map(func(place_id: String) -> String: return Place.find(place_id).title))
+	_name.text = kind["name"] if times else "Not photographed yet"
+	_kind.text = "%s   ·   %s" % [Fauna.rarity(id), homes]
+	var seasons := Fauna.seasons_text(id)
+	var when := "%s, %s." % [seasons, Fauna.hours_text(id)]
+	if times:
+		_facts.text = "%s\n\n%s%s\n\n%s. %s" % [kind["latin"], kind["fact"], " " + kind["more"] if times > 1 else "", kind["where"], when]
+	else:
+		_facts.text = Controls.fill("%s.\n\n%s. %s\n\nUse {camera} and center it within %d m. Press {use_tool} to take a photo." % [kind["clue"], kind["where"], when, roundi(Fauna.photo_range(id))])
+	var is_near := id in _wild_today()
+	_record.text = ("Still to photograph" if not times else "Met on 1 day" if times == 1 else "Met on %d days" % times) + ("   ·   About today" if is_near else "")
+	_model.mesh = null
+	_model.rotation.y = 0.0
+	_visitor_model = Node3D.new()
+	_model.add_child(_visitor_model)
+	if not times:
+		var lens := Sprite3D.new()
+		lens.texture = ToolIcons.lens(false)
+		lens.pixel_size = 0.011
+		_visitor_model.add_child(lens)
+		_camera.position = Vector3(0, 0.85, 1.95)
+	else:
+		var animal := FaunaModel.of(id)
+		animal.act = &"look"
+		_visitor_model.add_child(animal)
+		animal.snap()
+		var box := animal.bounds()
+		var size := 1.0 / maxf(box.size.y, maxf(box.size.x, box.size.z) * 0.75)
+		animal.scale = Vector3.ONE * size
+		animal.rotation.y = PI - 0.7
+		animal.position = -(Basis(Vector3.UP, PI - 0.7) * box.get_center()) * size
+		_camera.position = Vector3(0, 0.6, 1.75)
+	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
 ## What each garden beyond Cottage Hollow has shown so far. See local_finds.gd.
@@ -901,6 +976,9 @@ func _show_visitor(habitat: String) -> void:
 	_companions.visible = habitat in Market.COMPANIONS
 	if habitat.begins_with("bird_"):
 		_show_bird(habitat.trim_prefix("bird_").to_int())
+		return
+	if habitat.begins_with("wild_"):
+		_show_wild(habitat.trim_prefix("wild_"))
 		return
 	if habitat.begins_with("find_"):
 		_show_find(habitat.trim_prefix("find_"))

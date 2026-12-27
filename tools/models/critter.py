@@ -124,7 +124,7 @@ class Creature:
             weights = eased
         return weights
 
-    def surface(self, rings, bone, closed=True, flip=False, capped=True):
+    def surface(self, rings, bone, closed=True, capped=True):
         """Joins rings of (point, color). "bone" is a name, or gives the weights of a point."""
         base, last = [], None
         first = len(self.faces)
@@ -141,7 +141,14 @@ class Creature:
             for ring, turned in ((base[:count], False), (base[-count:], True)):
                 for i in range(1, count - 1):
                     self.faces.append((ring[0], ring[i], ring[i + 1]) if not turned else (ring[0], ring[i + 1], ring[i]))
-        if flip:
+        # The outside is whichever side makes the space within positive.
+        places = self.rows["POSITION"]
+        middle = Vector(places[base[0]])
+        volume = 0.0
+        for f in self.faces[first:]:
+            a, b, c = (Vector(places[i]) - middle for i in f)
+            volume += a.dot(b.cross(c))
+        if volume < 0:
             self.faces[first:] = [(a, c, b) for a, b, c in self.faces[first:]]
         self._smooth(base, first)
 
@@ -191,7 +198,7 @@ class Creature:
                 p = Vector((out.x * radii[0], out.y * radii[1], out.z * radii[2]))
                 ring.append((Vector(middle) + (turn @ p if turn else p), color(out) if callable(color) else color))
             rings.append(ring)
-        self.surface(rings, bone, flip=True, capped=False)
+        self.surface(rings, bone, capped=False)
 
     def eye(self, bone, middle, look, radius, iris, pupil=.62, rim="2b2226", n=26):
         """Seated in the face, with one highlight up and to the left of whoever looks at it."""

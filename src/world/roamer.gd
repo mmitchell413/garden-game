@@ -1,0 +1,1081 @@
+class_name Roamer
+extends Wildlife.Guest
+## One wandering animal and its whole day, planned in the morning: every walk, flight and rest
+## from when it comes until it leaves. Where it is follows from the clock alone, so a friend who
+## joins late sees it in the same place, and the host can look up where it was when a picture
+## was taken.
+
+enum Go { REST, WALK, FLY, HOP, CLIMB }
+
+## One stretch of the day, in seconds since the morning.
+class Leg:
+	var go := Go.REST
+	var from := 0.0
+	var to := 0.0
+	var line := PackedVector3Array()
+	## How far along the line each point is.
+	var marks := PackedFloat32Array()
+	## Away from the bark, for each point of a climb.
+	var outs := PackedVector3Array()
+	var act := FaunaModel.STILL
+	## Which way it faces when it starts, and while it rests.
+	var before := Basis.IDENTITY
+	var face := Basis.IDENTITY
+	var size := Vector2.ONE
+	var glides := false
+
+	func length() -> float:
+		return marks[-1] if not marks.is_empty() else 0.0
+
+
+const TURN_TIME := 0.7
+## Birds come from beyond the trees.
+const FAR := 52.0
+const SKY := 15.0
+const ENTER := 0.9
+
+var id := ""
+var kind := {}
+## Which one of several of its kind.
+var number := 0
+var model: FaunaModel
+var legs: Array[Leg] = []
+## Whether it is in the garden at the moment, and not in its den or beyond the trees.
+var is_here := false
+var _haunts: Haunts
+var _homes: Array[String] = []
+var _rng := RandomNumberGenerator.new()
+var _now := 0.0
+var _at := Vector3.ZERO
+var _facing := Basis.IDENTITY
+var _end := 0.0
+var _grid: AStarGrid2D
+var _ground := ""
+var _seconds := 50.0
+var _last := 0
+var _den: Node3D
+var _shown: VisibleOnScreenNotifier3D
+
+
+func title() -> String:
+	return kind["name"]
+
+
+func recorded() -> bool:
+	return Session.garden.market.finds.has(id)
+
+
+func reach() -> float:
+	return Fauna.photo_range(id)
+
+
+func center() -> Vector3:
+	return body.global_position + body.global_basis.y.normalized() * height * 0.5
+
+
+func center_at(hour: float) -> Vector3:
+	var spot := _pose_at((hour - DayClock.DAY_START_HOUR) * _seconds)
+	return Vector3.INF if spot.is_empty() else spot["at"] + (spot["basis"] as Basis).y * height * 0.5
+
+
+# --- Planning -------------------------------------------------------------------------------------
+
+func plan(animal: String, which: int, haunts: Haunts, homes: Array[String], day: int, seconds_per_hour: float, parent: Node3D) -> void:
+	id = animal
+	number = which
+	kind = Fauna.KINDS[id]
+	bird = kind["group"] == Fauna.BIRD
+	height = kind["tall"]
+	_haunts = haunts
+	_homes = homes
+	_seconds = seconds_per_hour
+	model = FaunaModel.of(id)
+	model.mood = number * 2.1 + day * 0.7
+	body = model
+	parent.add_child(model)
+	body.hide()
+	_shown = VisibleOnScreenNotifier3D.new()
+	_shown.aabb = AABB(Vector3(-1, -0.5, -1) * height * 1.6, Vector3(2, 2, 2) * height * 1.6)
+	model.add_child(_shown)
+	for i in (kind["hours"] as Array).size():
+		_rng.seed = hash("%s %d %d %s %d" % [id, number, day, haunts.place_id, i])
+		var span: Array = kind["hours"][i]
+		_now = (span[0] - DayClock.DAY_START_HOUR) * _seconds
+		_end = (span[1] - DayClock.DAY_START_HOUR) * _seconds
+		# They do not all come and go on the hour.
+		if span[0] > DayClock.DAY_START_HOUR:
+			_now += _rng.randf() * minf((_end - _now) * 0.12, 30.0)
+		if span[1] < DayClock.DAY_END_HOUR:
+			_end -= _rng.randf() * minf((_end - _now) * 0.12, 30.0)
+		var first := legs.size()
+		call("_plan_" + kind["way"])
+		_fit(first)
+
+
+## Cuts off what runs past the end of the last stretch.
+func _fit(first: int) -> void:
+	while legs.size() > first and legs[-1].from > _end + 90.0:
+		legs.pop_back()
+
+
+func _is_time_left() -> bool:
+	return _now < _end and legs.size() < 900
+
+
+func _pick(list: Array) -> Variant:
+	return list[_rng.randi() % list.size()]
+
+
+func _rest_time() -> float:
+	return float(kind.get("rest", 10.0)) * _rng.randf_range(0.6, 1.5)
+
+
+func _act() -> StringName:
+	return _pick(kind.get("acts", [&"look", &"look", &"preen"]))
+
+
+func _leg(go: Go, seconds: float) -> Leg:
+	var leg := Leg.new()
+	leg.go = go
+	leg.from = _now
+	leg.to = _now + seconds
+	leg.before = _facing
+	leg.face = _facing
+	_now = leg.to
+	legs.append(leg)
+	return leg
+
+
+static func _measure(leg: Leg) -> void:
+	leg.marks.clear()
+	var along := 0.0
+	for i in leg.line.size():
+		if i:
+			along += leg.line[i].distance_to(leg.line[i - 1])
+		leg.marks.append(along)
+
+
+static func _toward(way: Vector3, up := Vector3.UP) -> Basis:
+	var ahead := way - up * way.dot(up)
+	return Basis.looking_at(ahead, up) if ahead.length() > 0.001 else Basis.IDENTITY
+
+
+## Stays where it is and does something for a while.
+func _stay(seconds: float, act: StringName, face := Basis()) -> Leg:
+	var leg := _leg(Go.REST, seconds)
+	leg.line = PackedVector3Array([_at])
+	leg.act = act
+	if face != Basis():
+		leg.face = face
+		_facing = face
+	return leg
+
+
+func _follow(line: PackedVector3Array, pace: float, go := Go.WALK) -> Leg:
+	var far := 0.0
+	for i in line.size() - 1:
+		far += line[i].distance_to(line[i + 1])
+	var leg := _leg(go, maxf(far / pace, 0.15))
+	leg.line = line
+	_measure(leg)
+	_at = line[-1]
+	var way := line[-1] - line[maxi(line.size() - 3, 0)]
+	if way.length() > 0.001:
+		_facing = _toward(way, Vector3.UP if bird else _haunts.slope(_at))
+	leg.face = _facing
+	return leg
+
+
+## Walks there if there is a way.
+func _go_to(point: Vector2) -> bool:
+	var line := _haunts.walk(_grid, Haunts.flat(_at), point)
+	if line.size() < 2:
+		return false
+	var leg := _follow(line, float(kind["pace"]) * _rng.randf_range(0.85, 1.15))
+	return leg != null
+
+
+## A short jump with an arc.
+func _jump(to: Vector3, rise: float, seconds: float, face: Basis) -> Leg:
+	var line := PackedVector3Array()
+	for i in 13:
+		var t := i / 12.0
+		line.append(_at.lerp(to, t) + Vector3.UP * rise * 4.0 * t * (1.0 - t))
+	var leg := _leg(Go.HOP, seconds)
+	leg.line = line
+	_measure(leg)
+	leg.face = face
+	_at = to
+	_facing = face
+	return leg
+
+
+## Flies there, and lands facing "face" or the way it came.
+func _fly(to: Vector3, face := Basis(), arc := -1.0) -> Leg:
+	var far := _at.distance_to(to)
+	var speed: float = kind["speed"]
+	if arc < 0.0:
+		arc = clampf(far * 0.13, 0.25 if bird else 0.18, 3.2)
+	var side := (to - _at).cross(Vector3.UP).normalized() * _rng.randf_range(-0.14, 0.14) * minf(far, 22.0)
+	var line := PackedVector3Array()
+	var steps := clampi(ceili(far * 1.4), 12, 60)
+	for i in steps + 1:
+		var t := float(i) / steps
+		var lift := sin(PI * t)
+		var point := _at.lerp(to, t) + Vector3.UP * arc * lift + side * lift
+		if kind.get("bounding", false) and far > 7.0:
+			point.y += 0.30 * sin(far * t * 1.1) * lift
+		# Over a rise in the ground, not through it.
+		var clear := _haunts.map.height_at(point.x, point.z) + minf(0.5, minf(t, 1.0 - t) * far * 0.35)
+		if t > 0.0 and t < 1.0:
+			point.y = maxf(point.y, clear)
+		line.append(point)
+	return _air(line, face, 1.0 + far / speed)
+
+
+func _air(line: PackedVector3Array, face := Basis(), seconds := -1.0) -> Leg:
+	var leg := _leg(Go.FLY, 1.0)
+	leg.line = line
+	_measure(leg)
+	leg.to = leg.from + (seconds if seconds > 0.0 else leg.length() / float(kind["speed"]))
+	_now = leg.to
+	_at = line[-1]
+	var way := line[-1] - line[-3]
+	_facing = face if face != Basis() else _toward(Vector3(way.x, 0, way.z))
+	leg.face = _facing
+	return leg
+
+
+## Looks into the garden from a perch, where the light and the gnomes are.
+func _look_in(at: Vector3) -> Basis:
+	return Basis(Vector3.UP, atan2(at.x, at.z) + _rng.randf_range(-0.9, 0.9))
+
+
+func _beyond(near: Vector3) -> Vector3:
+	var way := Vector3(near.x, 0, near.z).normalized().rotated(Vector3.UP, _rng.randf_range(-0.6, 0.6))
+	return near + way * FAR + Vector3.UP * SKY
+
+
+## Sets it down at the first place of its day, flying in unless it has been here since dawn.
+func _arrive(at: Vector3, face: Basis) -> void:
+	if _now <= 0.5:
+		_at = at
+		_facing = face
+	else:
+		_at = _beyond(at)
+		_facing = _toward(at - _at)
+		_fly(at, face, 0.0)
+
+
+func _depart() -> void:
+	if _end < 18.0 * _seconds - 1.0:
+		_fly(_beyond(_at), Basis(), 1.0)
+
+
+## The nearest few of a list, so that an animal does not cross the whole garden each time.
+func _near(list: Array, count: int, least := 1.0) -> Array:
+	var sorted := list.filter(func(point: Vector3) -> bool: return point.distance_to(_at) > least)
+	sorted.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(_at) < b.distance_squared_to(_at))
+	return sorted.slice(0, count)
+
+
+## One it can fly to in the open.
+func _next_perch(list: Array, count := 7) -> Vector3:
+	var near := _near(list, count)
+	for i in 6:
+		if near.is_empty():
+			break
+		var perch: Vector3 = _pick(near)
+		var middle := _at.lerp(perch, 0.5) + Vector3.UP * clampf(_at.distance_to(perch) * 0.13, 0.25, 3.2)
+		if _haunts.sees(_at + Vector3.UP * 0.4, middle) and _haunts.sees(middle, perch + Vector3.UP * 0.4):
+			return perch
+		near.erase(perch)
+	return _pick(list)
+
+
+# --- Ways to spend the day: birds -----------------------------------------------------------------
+
+func _perches() -> Array:
+	var found: Array[Vector3] = []
+	for haunt in _homes:
+		found.append_array(_haunts.landings(haunt))
+	return found
+
+
+## Sits, looks about, and moves on to the next bough or post.
+func _plan_perch() -> void:
+	var list := _perches()
+	if list.is_empty():
+		return
+	var first: Vector3 = _pick(list)
+	_arrive(first, _look_in(first))
+	while _is_time_left():
+		for i in _rng.randi_range(1, 3):
+			_stay(_rest_time() * 0.6, _act(), _look_in(_at) if i else _facing)
+		var next := _next_perch(list)
+		_fly(next, _look_in(next))
+	_depart()
+
+
+## Rides the warm air in wide circles, then rests on a bough.
+func _plan_soar() -> void:
+	var list := _perches()
+	if list.is_empty():
+		return
+	var middle := Vector3.ZERO
+	_at = _beyond(_pick(list))
+	_facing = _toward(-_at)
+	while _is_time_left():
+		var turn := Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(6.0, 20.0)
+		middle = Vector3(turn.x, 0, turn.y)
+		var wide := _rng.randf_range(12.0, 17.0)
+		var high := _rng.randf_range(13.0, 19.0)
+		var way := 1.0 if _rng.randf() < 0.5 else -1.0
+		var start := atan2(_at.z - middle.z, _at.x - middle.x)
+		var rounds := _rng.randf_range(2.6, 4.4)
+		var line := PackedVector3Array()
+		var enter := middle + Vector3(cos(start), 0, sin(start)) * wide + Vector3.UP * high * 0.72
+		var steps := roundi(rounds * 28)
+		# Meet the circle at a slant, not at a corner.
+		var ahead := Vector3(-sin(start), 0, cos(start)) * way
+		for i in 24:
+			var t := i / 24.0
+			line.append(_at.bezier_interpolate(_at.lerp(enter, 0.5), enter - ahead * minf(wide, _at.distance_to(enter) * 0.5), enter, t))
+		for i in steps:
+			var t := float(i) / steps
+			var a := start + way * t * rounds * TAU
+			line.append(middle + Vector3(cos(a), 0, sin(a)) * wide * (1.0 - 0.12 * sin(t * 9.0)) + Vector3.UP * high * lerpf(0.72, 1.0, t))
+		_air(line).glides = true
+		if not _is_time_left():
+			break
+		var perch: Vector3 = _pick(_near(list, 6))
+		var over := line[-1] - line[-2]
+		var slope_down := PackedVector3Array()
+		for i in 41:
+			var t := i / 40.0
+			slope_down.append(_at.bezier_interpolate(_at + over.normalized() * 12.0, perch + Vector3.UP * 2.0 + (_at - perch).normalized() * 6.0, perch, t))
+		_air(slope_down, _look_in(perch)).glides = true
+		_stay(_rng.randf_range(16.0, 30.0), &"look", _facing)
+		_stay(_rng.randf_range(4.0, 8.0), &"preen")
+	_depart()
+
+
+## Floats low over the long grass, turning at the end of each beat, and rests on a post.
+func _plan_quarter() -> void:
+	var list := _perches()
+	if list.is_empty():
+		return
+	var ground := Haunts.ground_of(_homes[0])
+	var first: Vector3 = _pick(list)
+	_arrive(first, _look_in(first))
+	while _is_time_left():
+		_stay(_rest_time(), &"look", _facing)
+		var stops := [_at]
+		for i in _rng.randi_range(4, 6):
+			var spot := _haunts.open_ground(_homes[0], _rng)
+			if spot.is_finite() and spot.distance_to(Haunts.flat(stops[-1])) > 6.0:
+				stops.append(_haunts.map.on_ground(spot) + Vector3.UP * _rng.randf_range(1.3, 2.1))
+		var next: Vector3 = _pick(list.filter(func(at: Vector3) -> bool: return at.distance_to(_at) > 1.0))
+		stops.append(next)
+		var line := PackedVector3Array()
+		for i in stops.size() - 1:
+			var a: Vector3 = stops[maxi(i - 1, 0)]
+			var b: Vector3 = stops[i]
+			var c: Vector3 = stops[i + 1]
+			var d: Vector3 = stops[mini(i + 2, stops.size() - 1)]
+			for k in 14:
+				var point := b.cubic_interpolate(c, a, d, k / 14.0)
+				# Never through a rise in the ground.
+				point.y = maxf(point.y, _haunts.map.height_at(point.x, point.z) + (1.0 if i > 0 or k > 6 else 0.4))
+				if _haunts.map.ground_at(Haunts.flat(point)) != ground:
+					point.y = maxf(point.y, 4.0)
+				line.append(point)
+		line.append(next)
+		_air(line, _look_in(next))
+	_depart()
+
+
+## Lands on the ground, walks or hops about to feed, and flies on.
+func _plan_ground() -> void:
+	var haunt := _homes[0]
+	var trunks: Array = []
+	for other in _homes:
+		if other == "trunks":
+			trunks = _haunts.trunks_in(other)
+	var spot := _haunts.open_ground(haunt, _rng)
+	if not spot.is_finite():
+		return
+	# A small flock keeps together.
+	if number > 0:
+		var together := RandomNumberGenerator.new()
+		together.seed = hash("%s %d" % [id, floori(model.mood)])
+	_arrive(_haunts.map.on_ground(spot), Basis(Vector3.UP, _rng.randf() * TAU))
+	while _is_time_left():
+		_grid = _haunts.paths_around(Haunts.flat(_at), 5.0, _haunts.map.ground_at(Haunts.flat(_at)))
+		for i in _rng.randi_range(4, 8):
+			_stay(_rng.randf_range(2.5, 6.0), _act())
+			var near := Haunts.flat(_at) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.7, 2.4)
+			if near.distance_to(_grid.offset) < 4.5:
+				_go_to(near)
+		if not trunks.is_empty() and _rng.randf() < 0.55:
+			_visit_trunk(_pick(trunks), 2)
+		var next := _haunts.open_ground(haunt, _rng)
+		if next.is_finite():
+			_fly(_haunts.map.on_ground(next), Basis(), 1.6)
+	_depart()
+
+
+## Stands in the shallows, and moves on a few slow steps at a time.
+func _plan_wade() -> void:
+	var in_pond := "pond" in _homes
+	var ground := Haunts.ground_of(_homes[0])
+	var spot := _haunts.pond_edge(_rng) if in_pond else _haunts.on_bank(ground, _rng, 0.2)
+	if not spot.is_finite():
+		return
+	_arrive(_haunts.map.on_ground(spot), Basis(Vector3.UP, _rng.randf() * TAU))
+	while _is_time_left():
+		var water := _haunts.map.pond if in_pond else Haunts.flat(_at)
+		for i in _rng.randi_range(2, 4):
+			var over := Vector3(water.x - _at.x, 0, water.y - _at.z)
+			var face := _toward(over).rotated(Vector3.UP, _rng.randf_range(-0.7, 0.7)) if over.length() > 0.5 else _facing
+			# Whole rounds of waiting and striking.
+			_stay(8.0 * _rng.randi_range(2, 4), &"fish", face)
+			_stay(_rng.randf_range(3.0, 7.0), _pick([&"look", &"preen"]))
+			if in_pond:
+				var next := _haunts.pond_edge(_rng, Haunts.flat(_at))
+				if next.is_finite():
+					var line := PackedVector3Array()
+					for k in 9:
+						# Along the bank, not across the deep water.
+						var way := (Haunts.flat(_at) - water).normalized().slerp((next - water).normalized(), k / 8.0)
+						line.append(_haunts.map.on_ground(water + way * (_haunts.map.pond_radius - 0.35)))
+					_follow(line, kind["pace"])
+		var far := _haunts.pond_edge(_rng) if in_pond else _haunts.on_bank(ground, _rng, 0.2)
+		if far.is_finite():
+			_fly(_haunts.map.on_ground(far), Basis(), 2.6)
+	_depart()
+
+
+## Where a bird holds on to a trunk, or nothing where a limb is in the way.
+func _hold(wood: MeshInstance3D, height_up: float, turn: float) -> Dictionary:
+	var spot := Haunts.bark(wood, height_up, turn)
+	if spot.is_empty() or (spot["at"] as Vector3 - wood.global_position).slide(Vector3.UP).length() > 1.4:
+		return {}
+	return spot
+
+
+func _facing_bark(out: Vector3) -> Basis:
+	return Basis.looking_at(-out, Vector3.UP)
+
+
+func _visit_trunk(wood: MeshInstance3D, hops: int) -> void:
+	var turn := atan2(-wood.global_position.z, -wood.global_position.x) + _rng.randf_range(-1.7, 1.7)
+	var up := _rng.randf_range(0.7, 1.3)
+	var spot := _hold(wood, up, turn)
+	if spot.is_empty():
+		return
+	_fly(spot["at"], _facing_bark(spot["out"]))
+	var highest := minf(4.4, wood.mesh.get_aabb().end.y * wood.global_basis.get_scale().y * 0.42)
+	for i in hops:
+		var rest := _stay(_rest_time() * 0.7, _act())
+		rest.outs = PackedVector3Array([spot["out"]])
+		# A few hops up and around.
+		var line := PackedVector3Array()
+		var outs := PackedVector3Array()
+		var goal := up + _rng.randf_range(0.35, 0.9)
+		var round_by := _rng.randf_range(0.5, 1.1) if kind.get("spirals", false) else _rng.randf_range(-0.35, 0.35)
+		if goal > highest:
+			break
+		for k in 9:
+			var next := _hold(wood, lerpf(up, goal, k / 8.0), turn + round_by * k / 8.0)
+			if next.is_empty():
+				break
+			line.append(next["at"])
+			outs.append(next["out"])
+		if line.size() < 9:
+			break
+		_climb(line, outs, 0.32)
+		spot = {"at": line[-1], "out": outs[-1]}
+		up = goal
+		turn += round_by
+	var last := _stay(_rest_time() * 0.6, _act())
+	last.outs = PackedVector3Array([spot["out"]])
+
+
+func _climb(line: PackedVector3Array, outs: PackedVector3Array, pace: float) -> Leg:
+	var leg := _follow(line, pace, Go.CLIMB)
+	leg.outs = outs
+	_facing = _facing_bark(outs[-1]) if bird else _on_bark(line[-1] - line[-2], outs[-1])
+	leg.face = _facing
+	return leg
+
+
+## Up one trunk, then over to the next.
+func _plan_trunks() -> void:
+	var list: Array = []
+	for haunt in _homes:
+		list.append_array(_haunts.trunks_in(haunt))
+	if list.is_empty():
+		return
+	var wood: MeshInstance3D = _pick(list)
+	_at = _beyond(wood.global_position) if _now > 0.5 else wood.global_position + Vector3(9, 5, 0)
+	_facing = _toward(wood.global_position - _at)
+	while _is_time_left():
+		_visit_trunk(wood, _rng.randi_range(3, 6) if kind.get("spirals", false) else _rng.randi_range(2, 4))
+		var near := list.filter(func(other: MeshInstance3D) -> bool: return other != wood)
+		near.sort_custom(func(a: MeshInstance3D, b: MeshInstance3D) -> bool: return a.global_position.distance_squared_to(_at) < b.global_position.distance_squared_to(_at))
+		if near.is_empty():
+			break
+		wood = _pick(near.slice(0, 5))
+	_depart()
+
+
+# --- Ways to spend the day: mammals ---------------------------------------------------------------
+
+## Digs out a home at the first spot, and says whether there was room for one.
+func _settle(haunt: String, reach_out: float) -> bool:
+	_ground = Haunts.ground_of(haunt)
+	var home_rng := RandomNumberGenerator.new()
+	# A family shares one home, and keeps it all season.
+	home_rng.seed = hash("%s %s %d" % [id, haunt, GardenCalendar.season_of(Session.clock.day)])
+	var spot := _haunts.open_ground(haunt, home_rng)
+	if not spot.is_finite():
+		return false
+	_grid = _haunts.paths_around(spot, reach_out, _ground)
+	_at = _haunts.map.on_ground(spot)
+	return true
+
+
+func _add_den(size: float) -> void:
+	if _den or number > 0 or not kind.has("den"):
+		return
+	_den = Dens.build(kind["den"], size)
+	model.get_parent().add_child(_den)
+	_den.position = _at
+	_den.basis = Basis(Quaternion(Vector3.UP, _haunts.slope(_at, 0.8))) * _den_facing()
+
+
+func _den_facing() -> Basis:
+	return Basis(Vector3.UP, atan2(_at.x, _at.z))
+
+
+## In or out of the den: it grows out of the dark of the entrance.
+func _pass_door(out: bool) -> void:
+	var hole := _at
+	var mouth := _haunts.map.on_ground(Haunts.flat(_at + _den_facing() * Vector3(0, 0, -1) * (0.7 + height * 0.7)))
+	var line := PackedVector3Array([hole + Vector3.DOWN * height * 0.25, mouth])
+	if not out:
+		line = PackedVector3Array([_at, _home + Vector3.DOWN * height * 0.25])
+	var leg := _follow(line, maxf(float(kind["pace"]) * 0.6, 0.3))
+	leg.size = Vector2(0.15, 1.0) if out else Vector2(1.0, 0.1)
+
+
+var _home := Vector3.ZERO
+
+
+func _pick_haunt() -> String:
+	return _homes[(hash(id) + Session.clock.day) % _homes.size()]
+
+
+## Comes out, wanders from one bite to the next, and goes home.
+func _plan_graze() -> void:
+	var reach_out: float = kind["range"]
+	if not _settle(_pick_haunt(), reach_out):
+		return
+	_home = _at
+	_add_den(height)
+	_now += number * 4.0 + _rng.randf() * 3.0
+	_facing = _den_facing()
+	_pass_door(true)
+	var door := _at
+	while _is_time_left():
+		for i in _rng.randi_range(1, 2):
+			_stay(_rest_time() * 0.6, _act())
+		for i in 8:
+			var point := Haunts.flat(_home) + Vector2.from_angle(_rng.randf() * TAU) * reach_out * sqrt(_rng.randf_range(0.08, 0.85))
+			if point.distance_to(Haunts.flat(_at)) > 1.0 and _go_to(point):
+				break
+	if _end < 18.0 * _seconds - 1.0:
+		_go_to(Haunts.flat(door))
+		_pass_door(false)
+
+
+## Pushes up one molehill after another.
+func _plan_burrow() -> void:
+	var reach_out: float = kind["range"]
+	if not _settle(_pick_haunt(), 6.0):
+		return
+	var first := _at
+	var hills: Array[Vector3] = [first]
+	for i in 30:
+		var point := Haunts.flat(first) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(2.2, 5.0)
+		if hills.size() < 4 and _haunts.is_walkable(point, _ground) and hills.all(func(hill: Vector3) -> bool: return Haunts.flat(hill).distance_to(point) > 1.8):
+			hills.append(_haunts.map.on_ground(point))
+	if not _den:
+		_den = Node3D.new()
+		model.get_parent().add_child(_den)
+		for hill in hills:
+			var heap := Dens.build("molehill", 0.8 + 0.35 * fposmod(hill.x, 1.0))
+			_den.add_child(heap)
+			heap.position = hill
+			heap.basis = Basis(Quaternion(Vector3.UP, _haunts.slope(hill))) * Basis(Vector3.UP, hill.z)
+	while _is_time_left():
+		_at = _pick(hills)
+		var turn := _rng.randf() * TAU
+		_facing = Basis(Vector3.UP, turn)
+		var way := _facing * Vector3(0, 0, -1)
+		var top := _at + Vector3.UP * 0.20
+		var rise := _follow(PackedVector3Array([_at + Vector3.DOWN * 0.45, top]), 0.22, Go.HOP)
+		_facing = Basis(Vector3.UP, turn)
+		rise.face = _facing
+		rise.before = _facing
+		rise.act = &"dig"
+		_stay(_rng.randf_range(4.0, 8.0), &"dig")
+		_stay(_rng.randf_range(2.0, 4.0), &"sniff")
+		var hill := _at
+		var out := _haunts.map.on_ground(Haunts.flat(_at + way * 0.75))
+		_follow(PackedVector3Array([_at, out]), 0.25)
+		for i in _rng.randi_range(1, 3):
+			_stay(_rest_time() * 0.5, _act())
+			_go_to(Haunts.flat(hill) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.8, reach_out))
+		_go_to(Haunts.flat(hill + way * 0.75))
+		_follow(PackedVector3Array([_at, hill]), 0.25)
+		var down := _follow(PackedVector3Array([hill, _at + Vector3.DOWN * 0.7]), 0.3, Go.HOP)
+		_facing = down.before
+		down.face = down.before
+		down.act = &"dig"
+		# Under the ground for a while.
+		_now += _rng.randf_range(5.0, 12.0)
+
+
+## Along the hedge from one end of its round to the other.
+func _plan_patrol() -> void:
+	var reach_out: float = kind["range"]
+	if not _settle(_pick_haunt(), reach_out):
+		return
+	var middle := Haunts.flat(_at)
+	var turn := middle.angle()
+	var side := 1.0 if _rng.randf() < 0.5 else -1.0
+	var gate := func(way: float) -> Vector2: return Vector2.from_angle(turn + way * (reach_out - 3.0) / middle.length()) * 42.5
+	var start: Vector2 = gate.call(side)
+	var inside := _haunts.walk(_grid, start, middle)
+	if inside.is_empty():
+		return
+	_at = _haunts.map.on_ground(start.normalized() * 45.0)
+	_follow(PackedVector3Array([_at, inside[0]]), 1.4).size = Vector2(0.2, 1.0)
+	while _is_time_left():
+		var next := Vector2.from_angle(turn + _rng.randf_range(-1.0, 1.0) * (reach_out - 4.0) / middle.length()) * _rng.randf_range(33.0, 43.0)
+		if next.distance_to(Haunts.flat(_at)) > 6.0 and _go_to(next):
+			_stay(_rest_time(), _act())
+		else:
+			_now += 0.05
+	if _end < 18.0 * _seconds - 1.0 and _go_to(gate.call(-side)):
+		_follow(PackedVector3Array([_at, _haunts.map.on_ground(Haunts.flat(_at).normalized() * 45.0)]), 1.4).size = Vector2(1.0, 0.2)
+
+
+func _on_bark(along: Vector3, out: Vector3) -> Basis:
+	return _toward(along, out)
+
+
+## A line on the bark from one height to another.
+func _bark_line(wood: MeshInstance3D, from: float, to: float, turn: float, twist: float) -> Array:
+	var line := PackedVector3Array()
+	var outs := PackedVector3Array()
+	for k in 13:
+		var spot := _hold(wood, lerpf(from, to, k / 12.0), turn + twist * k / 12.0)
+		if spot.is_empty():
+			return []
+		line.append(spot["at"])
+		outs.append(spot["out"])
+	return [line, outs]
+
+
+## Up and down the trunks, and over the ground between them.
+func _plan_climb() -> void:
+	var haunt := _pick_haunt()
+	_ground = Haunts.ground_of(haunt)
+	var list := _haunts.trunks_in(haunt)
+	if list.is_empty():
+		return
+	var stays_up: bool = kind.get("stays_up", false)
+	var pace: float = kind["pace"]
+	var low := 0.35 if not stays_up else 1.1
+	var wood: MeshInstance3D
+	var turn := 0.0
+	var high := 0.0
+	var way: Array = []
+	# A tree with a trunk to climb. It comes down out of the leaves.
+	for i in 12:
+		wood = _pick(list)
+		turn = atan2(-wood.global_position.z, -wood.global_position.x) + _rng.randf_range(-1.4, 1.4)
+		high = minf(wood.mesh.get_aabb().end.y * wood.global_basis.get_scale().y * 0.5, 4.6)
+		while high > 1.7 and way.is_empty():
+			high -= 0.3
+			way = _bark_line(wood, high, low, turn, 0.5)
+		if not way.is_empty():
+			break
+	if way.is_empty():
+		return
+	_grid = _haunts.paths_around(Haunts.flat(wood.global_position), float(kind["range"]) + 3.0, _ground)
+	var top := high
+	_climb(way[0], way[1], pace * 0.6).size = Vector2(0.3, 1.0)
+	turn += 0.5
+	var up := low
+	while _is_time_left():
+		var out := Vector3(cos(turn), 0, sin(turn))
+		if not stays_up:
+			# Off the trunk and over the ground.
+			var foot := _haunts.map.on_ground(Haunts.flat(wood.global_position + out * 1.35))
+			_jump(foot, 0.12, 0.4, _toward(out, _haunts.slope(foot)))
+			for i in _rng.randi_range(2, 4):
+				_stay(_rest_time(), _act())
+				_go_to(Haunts.flat(wood.global_position) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(1.6, float(kind["range"])))
+			turn = atan2(_at.z - wood.global_position.z, _at.x - wood.global_position.x)
+			_go_to(Haunts.flat(wood.global_position + Vector3(cos(turn), 0, sin(turn)) * 1.3))
+			var grip := _hold(wood, low, turn)
+			if grip.is_empty():
+				continue
+			_jump(grip["at"], 0.1, 0.35, _on_bark(Vector3.UP, grip["out"]))
+		var goal := _rng.randf_range(1.5, maxf(top - 0.4, 1.6))
+		var twist := _rng.randf_range(-1.3, 1.3)
+		way = _bark_line(wood, up, goal, turn, twist)
+		if way.is_empty():
+			_stay(3.0, &"look")
+			continue
+		_climb(way[0], way[1], pace * 0.7)
+		_stay(_rest_time() * 0.7, _pick([&"look", &"sniff"])).outs = PackedVector3Array([way[1][-1]])
+		var down := _bark_line(wood, goal, low, turn + twist, -twist * 0.4)
+		if down.is_empty():
+			# Back the way it came.
+			way[0].reverse()
+			way[1].reverse()
+			twist = 0.0
+		else:
+			way = down
+		_climb(way[0], way[1], pace * 0.7)
+		if stays_up:
+			_stay(_rest_time(), _pick([&"look", &"sniff"])).outs = PackedVector3Array([way[1][-1]])
+		turn += twist * 0.6
+	if _end < 18.0 * _seconds - 1.0:
+		way = _bark_line(wood, low, top, turn, 0.4)
+		if not way.is_empty():
+			_climb(way[0], way[1], pace * 0.7).size = Vector2(1.0, 0.3)
+
+
+## Drifts down the stream with its head out, and climbs onto the bank now and then.
+func _plan_swim() -> void:
+	_ground = Haunts.ground_of(_homes[0])
+	var share := _rng.randf()
+	var level: float = _haunts.map.streams[0].level - height * 0.42
+	var at_share := func(where: float) -> Vector3:
+		var point := _haunts.along_stream(_ground, clampf(where, 0.0, 0.999))
+		return Vector3(point.x, level, point.y)
+	_at = at_share.call(share)
+	if not _at.is_finite():
+		return
+	var is_first := true
+	while _is_time_left():
+		var next := clampf(share + _rng.randf_range(0.12, 0.4) * (1.0 if _rng.randf() < 0.5 else -1.0), 0.02, 0.98)
+		var points := PackedVector2Array()
+		for i in 25:
+			points.append(Haunts.flat(at_share.call(lerpf(share, next, i / 24.0))))
+		points = Haunts._round_off(points)
+		var line := PackedVector3Array()
+		for point in points:
+			line.append(Vector3(point.x, level, point.y))
+		var swim := _follow(line, 1.3)
+		swim.act = &"swim"
+		if is_first and _now > 5.0:
+			swim.size = Vector2(0.1, 1.0)
+		is_first = false
+		share = next
+		var bank := Vector2.INF
+		for i in 12:
+			var way := Vector2.from_angle(_rng.randf() * TAU)
+			var point := Haunts.flat(_at) + way * _rng.randf_range(3.0, 4.2)
+			if _haunts.map.streams[0].distance(point) > 0.9 and _haunts.is_walkable(point, _ground):
+				bank = point
+				break
+		if not bank.is_finite():
+			continue
+		var water := _at
+		_follow(_onto_bank(water, bank), 1.1)
+		_grid = _haunts.paths_around(bank, 5.0, _ground)
+		for i in _rng.randi_range(2, 4):
+			_stay(_rest_time(), _act())
+			_go_to(bank + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(1.0, 4.0))
+		_go_to(bank)
+		var back := _onto_bank(water, bank)
+		back.reverse()
+		_follow(back, 1.4)
+	if _end < 18.0 * _seconds - 1.0:
+		_follow(PackedVector3Array([_at, _at + Vector3(0.6, -0.8, 0.6)]), 0.8).size = Vector2(1.0, 0.1)
+
+
+func _onto_bank(water: Vector3, bank: Vector2) -> PackedVector3Array:
+	var line := PackedVector3Array()
+	for i in 13:
+		var point := Haunts.flat(water).lerp(bank, i / 12.0)
+		line.append(Vector3(point.x, maxf(_haunts.map.height_at(point.x, point.y), water.y), point.y))
+	return line
+
+
+# --- Ways to spend the day: bugs ------------------------------------------------------------------
+
+## From bloom to bloom. Some walk about on one before they open their wings again.
+func _plan_flowers() -> void:
+	var list: Array[Vector3] = []
+	for haunt in _homes:
+		var found := _haunts.landings(haunt)
+		if haunt.ends_with("_ground"):
+			found.clear()
+			for i in 5:
+				var spot := _haunts.open_ground(haunt, _rng)
+				if spot.is_finite():
+					found.append(_haunts.map.on_ground(spot) + Vector3.UP * 0.02)
+		if not found.is_empty():
+			list = found
+			if _rng.randf() < 0.6:
+				break
+	if list.is_empty():
+		return
+	var first: Vector3 = _pick(list)
+	_arrive_low(first)
+	while _is_time_left():
+		for i in _rng.randi_range(1, 3):
+			var act := _act()
+			if act == &"walk":
+				var middle := _at
+				var line := PackedVector3Array()
+				var from := _rng.randf() * TAU
+				var wide := height * 0.65
+				for k in 13:
+					var a := from + k * 0.42
+					line.append(middle + Vector3(cos(a), 0, sin(a)) * wide - Vector3(cos(from), 0, sin(from)) * wide)
+				_follow(line, kind["pace"])
+			else:
+				_stay(_rest_time() * 0.7, act, Basis(Vector3.UP, _rng.randf() * TAU) if i else _facing)
+		var next := _near(list, 6, 0.3)
+		if next.is_empty():
+			break
+		_fly(_pick(next))
+	if _end < 18.0 * _seconds - 1.0:
+		_fly(_at + Vector3(_rng.randf_range(-1, 1), 0.9, _rng.randf_range(-1, 1)).normalized() * 13.0).size = Vector2(1.0, 0.05)
+
+
+func _arrive_low(at: Vector3) -> void:
+	_at = at + Vector3(_rng.randf_range(-1, 1), 0.7, _rng.randf_range(-1, 1)).normalized() * 11.0
+	_facing = _toward(at - _at)
+	_fly(at, Basis(), 0.3).size = Vector2(0.05, 1.0)
+
+
+## Sings in one spot, then springs to the next.
+func _plan_leap() -> void:
+	var haunt: String = _homes[number % _homes.size()]
+	_ground = Haunts.ground_of(haunt)
+	var home := _haunts.open_ground(haunt, _rng)
+	if not home.is_finite():
+		return
+	_at = _haunts.map.on_ground(home)
+	_facing = Basis(Vector3.UP, _rng.randf() * TAU)
+	_stay(2.0, &"look").size = Vector2(0.05, 1.0)
+	while _is_time_left():
+		_stay(_rest_time(), &"look")
+		for i in _rng.randi_range(1, 3):
+			var point := Haunts.flat(_at) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.6, 1.5)
+			if point.distance_to(home) > float(kind["range"]) or not _haunts.is_walkable(point, _ground):
+				continue
+			var to := _haunts.map.on_ground(point)
+			var far := _at.distance_to(to)
+			_stay(0.6, &"look", _toward(to - _at, _haunts.slope(_at)))
+			var spring := _jump(to, far * 0.42, 0.28 + far * 0.18, _toward(to - _at, _haunts.slope(to)))
+			spring.go = Go.FLY
+	_stay(2.0, &"look").size = Vector2(1.0, 0.05)
+
+
+## On the bark of old trees, a little at a time.
+func _plan_bark() -> void:
+	var list: Array = []
+	for haunt in _homes:
+		list.append_array(_haunts.trunks_in(haunt))
+		if not list.is_empty():
+			break
+	if list.is_empty():
+		return
+	var wood: MeshInstance3D = _pick(list)
+	_at = wood.global_position + Vector3(-wood.global_position.x, 0, -wood.global_position.z).normalized() * 9.0 + Vector3.UP * 5.0
+	_facing = _toward(wood.global_position - _at)
+	var is_first := true
+	while _is_time_left():
+		var turn := atan2(-wood.global_position.z, -wood.global_position.x) + _rng.randf_range(-1.2, 1.2)
+		var up := _rng.randf_range(0.4, 0.8)
+		var spot := _hold(wood, up, turn)
+		if spot.is_empty():
+			_now += 0.5
+			continue
+		var flight := _fly(spot["at"], _on_bark(Vector3.UP, spot["out"]), 0.4)
+		if is_first:
+			flight.size = Vector2(0.05, 1.0)
+		is_first = false
+		for i in _rng.randi_range(4, 7):
+			_stay(_rest_time(), _act()).outs = PackedVector3Array([spot["out"]])
+			var twist := _rng.randf_range(-0.5, 0.5)
+			var way := _bark_line(wood, up, minf(up + _rng.randf_range(0.12, 0.4), 2.1), turn, twist)
+			if way.is_empty():
+				break
+			_climb(way[0], way[1], kind["pace"])
+			up = way[0][-1].y - wood.global_position.y
+			turn += twist
+			spot = {"at": way[0][-1], "out": way[1][-1]}
+		wood = _pick(list.filter(func(other: MeshInstance3D) -> bool: return other.global_position.distance_to(_at) < 26.0))
+	if _end < 18.0 * _seconds - 1.0:
+		_fly(_at + Vector3(-_at.x, 0, -_at.z).normalized() * 9.0 + Vector3.UP * 6.0).size = Vector2(1.0, 0.05)
+
+
+# --- Where it is ----------------------------------------------------------------------------------
+
+func at(hour: float, delta := -1.0) -> Vector3:
+	var seconds := (hour - DayClock.DAY_START_HOUR) * _seconds
+	var spot := _pose_at(seconds)
+	if delta < 0.0:
+		return Vector3.INF if spot.is_empty() else spot["at"]
+	is_here = not spot.is_empty()
+	body.visible = is_here
+	if not is_here:
+		return Vector3.INF
+	body.transform = Transform3D((spot["basis"] as Basis).scaled_local(Vector3.ONE * float(spot["size"])), spot["at"])
+	var leg: Leg = spot["leg"]
+	model.act = leg.act
+	model.time = seconds
+	model.since = seconds - leg.from
+	model.speed = spot["speed"]
+	model.flying = 1.0 if leg.go == Go.FLY else 0.0
+	model.beating = spot.get("beating", 1.0)
+	model.pitch = spot.get("pitch", 0.0)
+	model.is_climbing = not leg.outs.is_empty()
+	return spot["at"]
+
+
+## Bends the skeleton. Only worth it for one that somebody can see.
+func move(delta: float, eyes: Vector3) -> void:
+	if not is_here or not _shown.is_on_screen():
+		return
+	model.gaze = _watch(eyes)
+	model.animate(delta)
+
+
+## It keeps an eye on whoever comes close.
+func _watch(eyes: Vector3) -> Vector2:
+	if not eyes.is_finite() or model.speed > 0.05 or model.flying > 0.5 or kind["group"] == Fauna.BUG:
+		return Vector2.ZERO
+	var local := body.global_transform.affine_inverse() * eyes - Vector3.UP * height * 0.8
+	var far := local.length()
+	if far > 7.0 or (model.act in [&"eat", &"dig", &"probe", &"drum", &"fish"] and far > 3.5):
+		return Vector2.ZERO
+	var most := 1.9 if bird else 0.8
+	var yaw := atan2(-local.x, -local.z)
+	return Vector2(clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.5, 0.5), yaw) if absf(yaw) < most else Vector2.ZERO
+
+
+func _find_leg(seconds: float) -> Leg:
+	if legs.is_empty() or seconds < legs[0].from or seconds > legs[-1].to:
+		return null
+	if _last < legs.size() and legs[_last].from <= seconds and seconds <= legs[_last].to:
+		return legs[_last]
+	var low := 0
+	var high := legs.size() - 1
+	while low < high:
+		var middle := (low + high + 1) / 2
+		if legs[middle].from <= seconds:
+			low = middle
+		else:
+			high = middle - 1
+	_last = low
+	# Between two legs it is under the ground.
+	return legs[low] if seconds <= legs[low].to + 0.001 else null
+
+
+func _pose_at(seconds: float) -> Dictionary:
+	var leg := _find_leg(seconds)
+	if leg == null:
+		return {}
+	var since := seconds - leg.from
+	var share := clampf(since / maxf(leg.to - leg.from, 0.001), 0.0, 1.0)
+	var size := lerpf(leg.size.x, leg.size.y, smoothstep(0.0, 1.0, share if leg.to - leg.from < 4.0 else (minf(since, 2.0) if leg.size.x < 1.0 else maxf(since - (leg.to - leg.from) + 2.0, 0.0)) / 2.0))
+	if leg.go == Go.REST:
+		var turned := smoothstep(0.0, 1.0, minf(since / TURN_TIME, 1.0))
+		return {"at": leg.line[0], "basis": _ease(leg.before, leg.face, turned), "leg": leg, "size": size, "speed": 0.35 if turned > 0.05 and turned < 0.95 and leg.before.z.dot(leg.face.z) < 0.9 and not leg.outs else 0.0}
+	if leg.go == Go.FLY and bird:
+		return _in_flight(leg, since, share, size)
+	# Soft starts and stops.
+	var eased := lerpf(share, smoothstep(0.0, 1.0, share), 0.35)
+	var along := eased * leg.length()
+	var spot := _point(leg, along)
+	var ahead := _point(leg, along + 0.18) - _point(leg, along - 0.18)
+	var facing := leg.face
+	if leg.go == Go.WALK or (leg.go == Go.FLY and not bird):
+		facing = _toward(ahead, Vector3.UP if bird or leg.go == Go.FLY or leg.act == &"swim" else _haunts.slope(spot))
+	elif leg.go == Go.CLIMB:
+		var out := _out(leg, along)
+		facing = _facing_bark(out) if bird else _on_bark(ahead, out)
+	facing = _ease(leg.before, facing, smoothstep(0.0, 1.0, since / 0.35))
+	if leg.go == Go.FLY:
+		facing = _ease(facing, leg.face, smoothstep(0.85, 1.0, share))
+	return {"at": spot, "basis": facing, "leg": leg, "size": size, "speed": leg.length() / maxf(leg.to - leg.from, 0.01), "pitch": 0.0, "beating": 1.0}
+
+
+func _in_flight(leg: Leg, since: float, share: float, size: float) -> Dictionary:
+	# Slow off the perch and slow onto the next.
+	var whole := leg.to - leg.from
+	var lead := minf(1.2 / whole, 0.35)
+	var gone := (share * share / (2.0 * lead) if share < lead else share - lead / 2.0 if share < 1.0 - lead else 1.0 - lead - (1.0 - share) * (1.0 - share) / (2.0 * lead)) / (1.0 - lead)
+	var along := gone * leg.length()
+	var spot := _point(leg, along)
+	var way := (_point(leg, along + 0.5) - _point(leg, along - 0.5)).normalized()
+	var next := _point(leg, along + 2.5) - _point(leg, along + 1.5)
+	var level := Vector3(way.x, 0, way.z)
+	if level.length() < 0.05:
+		level = -leg.face.z
+	var bank := 0.0
+	if along + 2.5 < leg.length() and Vector2(next.x, next.z).length() > 0.05:
+		bank = clampf(-level.signed_angle_to(Vector3(next.x, 0, next.z), Vector3.UP) * (3.2 if not leg.glides else 4.0), -0.65, 0.65)
+	var facing := _toward(level) * Basis(Vector3.BACK, -bank)
+	facing = _ease(leg.before, facing, smoothstep(0.0, 1.0, since / 0.5))
+	facing = _ease(facing, leg.face, smoothstep(whole - 0.55, whole, since))
+	var pitch := asin(clampf(way.y, -1.0, 1.0)) * 0.7
+	# Rear up to brake.
+	pitch += 0.55 * smoothstep(whole - 1.0, whole - 0.2, since)
+	var effort := maxf(1.0 - smoothstep(1.0, 2.2, since), smoothstep(whole - 1.2, whole - 0.7, since))
+	effort = maxf(effort, smoothstep(0.06, 0.22, way.y) if not leg.glides else 0.0)
+	var easy := 0.0
+	if not leg.glides:
+		easy = smoothstep(-0.3, 0.3, sin(since * (5.0 if kind.get("bounding", false) else 1.7) + 1.0)) if bool(kind.get("bounding", false)) or bool(kind.get("is_large", false)) else 1.0
+		if kind.get("trails", false):
+			easy = 0.9
+	return {"at": spot, "basis": facing, "leg": leg, "size": size, "speed": 0.0, "pitch": pitch, "beating": maxf(effort, easy)}
+
+
+static func _ease(a: Basis, b: Basis, share: float) -> Basis:
+	return Basis(a.get_rotation_quaternion().slerp(b.get_rotation_quaternion(), clampf(share, 0.0, 1.0)))
+
+
+static func _spot_on(leg: Leg, along: float) -> Vector2:
+	var i := clampi(leg.marks.bsearch(along) - 1, 0, maxi(leg.marks.size() - 2, 0))
+	var gap := leg.marks[i + 1] - leg.marks[i]
+	return Vector2(i, clampf((along - leg.marks[i]) / gap, 0.0, 1.0) if gap > 0.0 else 0.0)
+
+
+static func _point(leg: Leg, along: float) -> Vector3:
+	var on := _spot_on(leg, along)
+	return leg.line[int(on.x)].lerp(leg.line[int(on.x) + 1], on.y)
+
+
+static func _out(leg: Leg, along: float) -> Vector3:
+	var on := _spot_on(leg, along)
+	return leg.outs[int(on.x)].slerp(leg.outs[int(on.x) + 1], on.y).normalized()
+
+
+func leave() -> void:
+	body.queue_free()
+	if _den:
+		_den.queue_free()

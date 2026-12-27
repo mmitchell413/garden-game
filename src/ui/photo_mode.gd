@@ -204,9 +204,9 @@ func _keep(image: Image, day: int, place: String) -> String:
 	if not album.keep(image, day, place, animal):
 		return "Could not save the photo."
 	if focus.has("guest"):
-		Session.wildlife_photo(focus.guest, day, place, _world.wildlife.hour, camera.global_position, -camera.global_basis.z)
+		Session.wildlife_photo(focus.guest, day, place, Session.clock.hour, camera.global_position, -camera.global_basis.z)
 		if not focus.known:
-			var visitor := _world.wildlife.subjects[focus.guest]
+			var visitor := _world.wildlife.subject(focus.guest)
 			if visitor.recorded():
 				return "%s   ·   Added to Wildlife" % animal
 			if not Session.is_host():

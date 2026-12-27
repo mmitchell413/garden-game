@@ -35,7 +35,7 @@ const STOOLS := 6
 const STRIPS := 4
 const WILLOWS := 3
 const PLACES := 4
-## Places with somebody at home on any day, in each of the grounds.
+## Places with something in flower on any day, in each of the grounds.
 const AT_HOME := 3
 ## The night a tree was last pruned, a stool last cut and a strip's hay brought in, and how many
 ## nights the stream ran over the meadow since autumn.
@@ -73,9 +73,10 @@ const WATER_FROM := 78
 const WATER_TO := 12
 const WITHIES := 2
 enum Strip { GROWING, RIPE, MOWN, DRY, SHORT }
-const IN_ORCHARD: Array[String] = ["mistletoe", "fieldfare", "hedgehog", "red_admiral", "bullfinch", "mason_bee", "little_owl"]
-const IN_WOOD: Array[String] = ["bluebells", "primroses", "hazel_catkins", "dormouse", "nightingale", "stag_beetle", "badger", "treecreeper"]
-const IN_MEADOW: Array[String] = ["otter", "water_vole", "snakes_head", "marsh_marigold", "demoiselle", "snipe", "barn_owl"]
+## The animals come and go by themselves, see fauna.gd.
+const IN_ORCHARD: Array[String] = ["mistletoe"]
+const IN_WOOD: Array[String] = ["bluebells", "primroses", "hazel_catkins"]
+const IN_MEADOW: Array[String] = ["snakes_head", "marsh_marigold"]
 
 
 ## The hazel was cut a few stools at a time, so it stands at every height when the gate opens.
@@ -163,7 +164,7 @@ static func soaks(market: Market) -> int:
 	return clampi(mark(GARDEN, "soaks", market), 0, MOST_SOAKS) if _since("sluice", market) < GardenCalendar.DAYS_PER_YEAR else 0
 
 
-## Who or what is at a spot today, or "".
+## What is in flower at a spot today, or "".
 static func visitor(what: String, day: int, market: Market) -> String:
 	var group := what.get_slice("/", 0)
 	var pool: Array[String] = {"orchard": IN_ORCHARD, "wood": IN_WOOD, "meadow": IN_MEADOW}[group]
@@ -239,7 +240,7 @@ static func _has_windfalls(day: int) -> bool:
 
 static func hint(what: String, day: int, _hour: float, market: Market) -> String:
 	if _is_visit(what):
-		return "Nobody is here today."
+		return ""
 	var number := _number(what)
 	match what.get_slice("/", 0):
 		"tree":
@@ -388,7 +389,7 @@ static func _on_strip(strip: int, day: int, market: Market) -> Dictionary:
 
 # --- News -----------------------------------------------------------------------------------------
 
-static func news(open: Array, day: int, market: Market, _weather: Weather) -> PackedStringArray:
+static func news(open: Array, day: int, market: Market, weather: Weather) -> PackedStringArray:
 	var lines := PackedStringArray()
 	for tree in TREES:
 		if has_fruit(tree, day, market):
@@ -409,11 +410,7 @@ static func news(open: Array, day: int, market: Market, _weather: Weather) -> Pa
 			lines.append("The water meadow is ready to mow.")
 		elif is_watering_time(day) and soaks(market) < MOST_SOAKS and not _is_seen("sluice", market):
 			lines.append("Cold nights ahead. The meadow would like some water.")
-	if lines.is_empty():
-		for spot in PLACES:
-			var id := visitor("orchard/%d" % spot, day, market)
-			if id != "":
-				var clue: String = Market.LOCAL.FINDS[id]["clue"]
-				lines.append("In the old orchard: %s." % (clue[0].to_lower() + clue.substr(1)))
-				break
+	var clue := Fauna.news(GARDEN, day, market.grounds, weather.on(day).kind == DayWeather.Kind.STORM if weather else false, lines.is_empty())
+	if clue != "":
+		lines.append(clue)
 	return lines

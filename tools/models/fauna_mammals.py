@@ -135,7 +135,7 @@ class Mammal:
                         p = root + out * (tall * (t * (.93 if hollow else 1) - .08)) + side * (c * w) + face * depth
                         ring.append((p, blend(inner, color, smooth(.75, 1, t) * .4) if hollow else tone(color)))
                     rings.append(ring)
-                m.surface(rings, bone, flip=True)
+                m.surface(rings, bone)
 
     def eyes(self, yaw, pitch, radius, iris="2b1d1a", pupil=.8, depth=.75, z=0.0):
         for s in (-1, 1):
@@ -234,7 +234,7 @@ def mole():
             t = i / 8
             w = .058 * sin(pi * (.12 + .74 * t)) ** .6
             rings.append([(palm + way * (.095 * (t - .3)) + turn * (w * cos(a)) + over * (.017 * sin(a)), pink) for a in (tau * j / 14 for j in range(14))])
-        m.model.surface(rings, "wrist_" + side, flip=True)
+        m.model.surface(rings, "wrist_" + side)
         for k in range(5):
             u = (k - 2) / 2
             a = palm + way * (.060 - .012 * u * u) + turn * (u * .046)

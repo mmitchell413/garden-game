@@ -1,0 +1,317 @@
+class_name Fauna
+extends RefCounted
+## The animals that wander through the gardens on their own business. Nobody can pick them up or
+## press a button on them: you watch, and a good photograph puts them in the journal.
+##
+## Who comes follows from the garden, the day and the chance of each animal, so every player's
+## computer agrees and one morning is the same for all friends. Where they go is up to
+## src/world/roamer.gd, and how they move to src/world/fauna_model.gd.
+
+const SPRING := GardenCalendar.Season.SPRING
+const SUMMER := GardenCalendar.Season.SUMMER
+const AUTUMN := GardenCalendar.Season.AUTUMN
+const WINTER := GardenCalendar.Season.WINTER
+
+enum Rarity { COMMON, UNCOMMON, RARE, VERY_RARE }
+const RARITIES: Array[String] = ["Common", "Uncommon", "Rare", "Very rare"]
+## The chance that an animal comes on a day in its season.
+const CHANCES: Array[float] = [0.60, 0.25, 0.08, 0.025]
+## There is always somebody about.
+const FEWEST := 3
+const BIRD := "bird"
+const MAMMAL := "mammal"
+const BUG := "bug"
+## How near a photographer has to be, in metres as the camera shows them.
+const RANGES := {BIRD: 8.0, MAMMAL: 7.0, BUG: 3.0}
+const LARGE_RANGE := 12.0
+
+## For each animal:
+##   homes    garden -> the kinds of places it keeps to there, see haunts.gd. A place with the
+##            name of a part of the garden that has a gate waits until the gate is open
+##   seasons  empty for all year
+##   hours    pairs of hours between which it is about
+##   way      how it spends its time, see roamer.gd
+##   tall     how high it stands, and "long" how long it is, for the camera
+##   where    said in the journal, and "clue" before anybody has photographed it
+## The rest is how it moves, see fauna_model.gd.
+const KINDS := {
+	# --- Birds ---
+	"buzzard": {"name": "Common buzzard", "latin": "Buteo buteo", "group": BIRD, "rarity": Rarity.UNCOMMON,
+		"homes": {"hollow": ["branches"]}, "seasons": [], "hours": [[9.0, 17.5]], "way": "soar",
+		"tall": 1.5, "is_large": true, "speed": 5.5, "beat": 2.4, "sweep": 30.0, "dihedral": 13.0, "turns": 80.0, "stride": 0.5,
+		"where": "High over the garden, and on tall branches", "clue": "Wide wings turn slowly under the clouds",
+		"fact": "It finds a column of warm air and rides it up in circles, hardly moving a wing.",
+		"more": "It looks grand, but earthworms are a good part of its dinner."},
+	"tawny_owl": {"name": "Tawny owl", "latin": "Strix aluco", "group": BIRD, "rarity": Rarity.UNCOMMON,
+		"homes": {"hollow": ["wood", "branches"]}, "seasons": [], "hours": [[18.5, 24.0]], "way": "perch",
+		"tall": 1.25, "is_large": true, "speed": 4.0, "beat": 1.9, "sweep": 34.0, "turns": 130.0, "tilts": true, "stride": 0.4, "rest": 24.0,
+		"where": "In the trees after dark", "clue": "Two dark eyes watch from a bough at dusk",
+		"fact": "Twit twoo is two owls. One calls ke-wick, and the other answers with a long hoot.",
+		"more": "It learns every perch in its own patch of wood, and stays there all its life."},
+	"barn_owl": {"name": "Barn owl", "latin": "Tyto alba", "group": BIRD, "rarity": Rarity.RARE,
+		"homes": {"hollow": ["meadow"]}, "seasons": [], "hours": [[17.0, 22.5]], "way": "quarter",
+		"tall": 1.2, "is_large": true, "speed": 2.9, "beat": 2.0, "sweep": 36.0, "turns": 120.0, "tilts": true, "stride": 0.4, "rest": 14.0,
+		"where": "Low over the water meadow at dusk", "clue": "A pale shape floats over the long grass",
+		"fact": "Its face is a dish that gathers sound. It can catch a vole in the dark by ear.",
+		"more": "Soft fringes on its feathers make it almost silent, but they soak through in the rain."},
+	"little_owl": {"name": "Little owl", "latin": "Athene noctua", "group": BIRD, "rarity": Rarity.UNCOMMON,
+		"homes": {"hollow": ["orchard"]}, "seasons": [], "hours": [[7.0, 10.0], [16.0, 22.0]], "way": "perch",
+		"tall": 0.74, "speed": 4.6, "beat": 4.2, "sweep": 42.0, "turns": 110.0, "bob": 9.0, "tilts": true, "stride": 0.3, "rest": 16.0,
+		"where": "On posts and boughs in the old orchard", "clue": "Yellow eyes look down from an old branch",
+		"fact": "It hunts beetles and worms, often by day, and nests in holes in old fruit trees.",
+		"more": "It bobs up and down when something puzzles it."},
+	"grey_heron": {"name": "Grey heron", "latin": "Ardea cinerea", "group": BIRD, "rarity": Rarity.RARE,
+		"homes": {"hollow": ["pond", "meadow_stream"]}, "seasons": [], "hours": [[6.0, 11.0], [15.5, 20.0]], "way": "wade",
+		"tall": 2.7, "is_large": true, "speed": 4.2, "beat": 1.5, "sweep": 32.0, "trails": true, "stride": 0.95, "pace": 0.42, "stoop": 8.0, "bow": 10.0, "acts": [&"fish", &"look", &"fish"],
+		"where": "At the edge of the pond", "clue": "Something tall and gray stands very still by the water",
+		"fact": "It waits like a post until a fish forgets about it. Then the folded neck shoots out.",
+		"more": "It flies with its neck tucked in and its legs trailing, which tells it from a crane."},
+	"great_spotted_woodpecker": {"name": "Great spotted woodpecker", "latin": "Dendrocopos major", "group": BIRD, "rarity": Rarity.COMMON,
+		"homes": {"hollow": ["trunks"]}, "seasons": [], "hours": [[6.5, 18.5]], "way": "trunks",
+		"tall": 0.72, "speed": 5.0, "beat": 5.5, "sweep": 46.0, "bounding": true, "reach": 62.0, "stride": 0.18, "hops": true, "acts": [&"drum", &"peck", &"look", &"peck"],
+		"where": "Up and down the trunks of big trees", "clue": "Something is knocking on wood",
+		"fact": "It drums to be heard, not to eat: ten or more blows in less than a second.",
+		"more": "Two toes point forward and two back, and stiff tail feathers prop it up like a stool."},
+	"green_woodpecker": {"name": "European green woodpecker", "latin": "Picus viridis", "group": BIRD, "rarity": Rarity.UNCOMMON,
+		"homes": {"hollow": ["grass", "trunks"]}, "seasons": [], "hours": [[7.0, 17.5]], "way": "ground",
+		"tall": 0.97, "speed": 5.2, "beat": 4.6, "sweep": 44.0, "bounding": true, "reach": 62.0, "stride": 0.32, "pace": 0.55, "hops": true, "stoop": 26.0, "acts": [&"probe", &"look", &"probe"],
+		"where": "On short grass near the lawn, then on a trunk", "clue": "Somebody laughs out loud and flies off in bounces",
+		"fact": "It would rather eat ants than knock on wood. Its sticky tongue reaches far down into a nest.",
+		"more": "When its long tongue is not out, it lies curled right around the back of the skull."},
+	"fieldfare": {"name": "Fieldfare", "latin": "Turdus pilaris", "group": BIRD, "rarity": Rarity.COMMON,
+		"homes": {"hollow": ["orchard"]}, "seasons": [AUTUMN, WINTER], "hours": [[7.0, 17.0]], "way": "ground", "count": 3,
+		"tall": 0.9, "speed": 5.0, "beat": 5.0, "sweep": 44.0, "stride": 0.3, "pace": 0.8, "hops": true, "stoop": 24.0, "acts": [&"eat", &"look", &"eat"],
+		"where": "Under the trees of the old orchard", "clue": "A gray-headed thrush guards the last apples",
+		"fact": "It comes from the far north for the winter, and loves a fallen apple.",
+		"more": "A flock of them can drive off a hawk, all chattering at once."},
+	"bullfinch": {"name": "Eurasian bullfinch", "latin": "Pyrrhula pyrrhula", "group": BIRD, "rarity": Rarity.UNCOMMON,
+		"homes": {"hollow": ["orchard"]}, "seasons": [WINTER, SPRING], "hours": [[7.5, 17.0]], "way": "perch", "count": 2,
+		"tall": 0.7, "speed": 4.4, "beat": 7.0, "sweep": 46.0, "bounding": true, "stride": 0.2, "rest": 9.0, "acts": [&"look", &"eat", &"preen"], "stoop": 12.0,
+		"where": "On the boughs of the old orchard", "clue": "A rosy bird nibbles at the buds",
+		"fact": "It eats fruit buds one after another, and still leaves the tree enough to bear.",
+		"more": "A pair stays together all year, and calls softly to keep in touch."},
+	"nightingale": {"name": "Common nightingale", "latin": "Luscinia megarhynchos", "group": BIRD, "rarity": Rarity.UNCOMMON,
+		"homes": {"hollow": ["wood"]}, "seasons": [SPRING, SUMMER], "hours": [[6.0, 10.0], [18.0, 24.0]], "way": "perch",
+		"tall": 0.69, "speed": 4.4, "beat": 7.0, "sweep": 46.0, "stride": 0.2, "rest": 15.0, "wags": 1.0, "acts": [&"sing", &"sing", &"look"],
+		"where": "Low in the hazel wood", "clue": "A plain brown bird sings as if nobody were listening",
+		"fact": "It knows well over a hundred phrases, and sings them by night as well as by day.",
+		"more": "It winters in Africa, and comes back to thick, freshly grown hazel."},
+	"treecreeper": {"name": "Eurasian treecreeper", "latin": "Certhia familiaris", "group": BIRD, "rarity": Rarity.COMMON,
+		"homes": {"hollow": ["wood", "trunks"]}, "seasons": [AUTUMN, WINTER], "hours": [[7.0, 17.0]], "way": "trunks",
+		"tall": 0.6, "speed": 4.0, "beat": 7.5, "sweep": 46.0, "reach": 60.0, "stride": 0.12, "hops": true, "spirals": true, "acts": [&"peck", &"look"], "rest": 2.6,
+		"where": "On trunks, from the foot to the crown", "clue": "A small brown bird goes round and round a trunk",
+		"fact": "It climbs one trunk to the top, flies to the foot of the next, and starts again.",
+		"more": "On cold nights several huddle in one crack in the bark, tails out."},
+	"snipe": {"name": "Common snipe", "latin": "Gallinago gallinago", "group": BIRD, "rarity": Rarity.UNCOMMON,
+		"homes": {"hollow": ["meadow_stream"]}, "seasons": [AUTUMN, WINTER], "hours": [[6.0, 11.0], [15.0, 20.0]], "way": "ground",
+		"tall": 0.82, "speed": 6.0, "beat": 7.0, "sweep": 44.0, "stride": 0.26, "pace": 0.35, "stoop": 22.0, "bow": 42.0, "acts": [&"probe", &"probe", &"look"],
+		"where": "In the wet grass by the stream", "clue": "A striped bird is hiding in plain sight",
+		"fact": "The tip of its long bill can feel a worm in the mud, and open to take it while the rest stays shut.",
+		"more": "In spring it dives with its tail spread, and the outer feathers hum."},
+	# --- Mammals ---
+	"rabbit": {"name": "European rabbit", "latin": "Oryctolagus cuniculus", "group": MAMMAL, "rarity": Rarity.COMMON,
+		"homes": {"hollow": ["grass"]}, "seasons": [], "hours": [[6.0, 10.5], [16.5, 23.0]], "way": "graze", "count": 3, "den": "burrow",
+		"tall": 1.15, "bounds": true, "stride": 1.15, "pace": 1.9, "range": 9.0, "rest": 9.0, "acts": [&"eat", &"eat", &"sit", &"groom", &"look"], "tail": Vector2(-20, 0), "sits": 40.0,
+		"where": "Grazing beyond the lawn, early and late", "clue": "Long ears stand up out of the grass",
+		"fact": "It thumps the ground with a hind foot to warn the whole warren.",
+		"more": "A happy rabbit leaps and twists in the air. Its keepers call that a binky."},
+	"wood_mouse": {"name": "Wood mouse", "latin": "Apodemus sylvaticus", "group": MAMMAL, "rarity": Rarity.COMMON,
+		"homes": {"hollow": ["grass", "wood"]}, "seasons": [], "hours": [[18.5, 24.0]], "way": "graze", "count": 2, "den": "hole",
+		"tall": 0.32, "bounds": true, "stride": 0.42, "pace": 1.5, "range": 6.0, "rest": 5.0, "acts": [&"nibble", &"sniff", &"sit", &"groom", &"sniff"], "tail": Vector2(-3, 2.5), "sits": 44.0,
+		"where": "On the ground after dusk", "clue": "Something tiny scurries off with a seed",
+		"fact": "It sets up leaves and twigs as signposts, so that it finds its way back to a good spot.",
+		"more": "In autumn it hides nuts and seeds by the hundred, and forgets enough of them to plant a wood."},
+	"mole": {"name": "European mole", "latin": "Talpa europaea", "group": MAMMAL, "rarity": Rarity.UNCOMMON,
+		"homes": {"hollow": ["grass"]}, "seasons": [], "hours": [[7.0, 11.0], [15.0, 21.0]], "way": "burrow", "den": "molehill",
+		"tall": 0.32, "stride": 0.22, "pace": 0.17, "range": 1.7, "rest": 7.0, "waddle": 1.8, "acts": [&"dig", &"sniff", &"sniff"], "tail": Vector2(-30, -8), "hands": 0.0, "bow": 16.0,
+		"where": "Where a fresh molehill stands in the grass", "clue": "A heap of loose earth is moving",
+		"fact": "Its velvet coat lies flat both ways, so it can run backward through a tunnel.",
+		"more": "One mole can dig about 20 meters of tunnel in a day, with hands like spades."},
+	"red_squirrel": {"name": "Red squirrel", "latin": "Sciurus vulgaris", "group": MAMMAL, "rarity": Rarity.UNCOMMON,
+		"homes": {"hollow": ["trunks", "wood"]}, "seasons": [], "hours": [[6.5, 17.5]], "way": "climb",
+		"tall": 0.6, "bounds": true, "stride": 0.85, "pace": 2.5, "range": 7.0, "rest": 6.0, "acts": [&"nibble", &"sit", &"dig", &"look", &"nibble"], "tail": Vector2(-14, 5), "tail_up": Vector2(-104, 15), "flags": 0.75, "sits": 52.0,
+		"where": "On trunks, and on the ground between trees", "clue": "A red tail flicks round the far side of a trunk",
+		"fact": "It can turn its hind feet right round, and run down a trunk head first.",
+		"more": "It hangs mushrooms in the branches to dry, and eats them in winter."},
+	"hedgehog": {"name": "Hedgehog", "latin": "Erinaceus europaeus", "group": MAMMAL, "rarity": Rarity.UNCOMMON,
+		"homes": {"hollow": ["orchard", "grass"]}, "seasons": [SPRING, SUMMER, AUTUMN], "hours": [[18.5, 24.0]], "way": "graze", "den": "nest",
+		"tall": 0.6, "stride": 0.36, "pace": 0.55, "range": 9.0, "rest": 5.0, "waddle": 1.7, "acts": [&"sniff", &"eat", &"sniff"], "hands": 0.0, "bow": 26.0,
+		"where": "Snuffling through the grass at night", "clue": "Something snuffles in the leaves",
+		"fact": "It wears about 5,000 spines, and rolls up into a ball of them when it is worried.",
+		"more": "It sleeps through the winter in a nest of leaves, with its heart beating slowly."},
+	"dormouse": {"name": "Hazel dormouse", "latin": "Muscardinus avellanarius", "group": MAMMAL, "rarity": Rarity.RARE,
+		"homes": {"hollow": ["wood"]}, "seasons": [SUMMER, AUTUMN], "hours": [[19.0, 24.0]], "way": "climb",
+		"tall": 0.26, "bounds": true, "stride": 0.34, "pace": 0.75, "range": 2.0, "rest": 8.0, "acts": [&"nibble", &"sniff", &"nibble", &"groom"], "tail": Vector2(-8, 3), "sits": 48.0, "stays_up": true,
+		"where": "In the branches of the hazel wood at night", "clue": "Something golden is out on a hazel branch",
+		"fact": "It sleeps by day in a woven nest, and may spend half of its life asleep.",
+		"more": "It opens a nut with one smooth round hole. A squirrel cracks it in two."},
+	"red_fox": {"name": "Red fox", "latin": "Vulpes vulpes", "group": MAMMAL, "rarity": Rarity.VERY_RARE,
+		"homes": {"hollow": ["rim"]}, "seasons": [], "hours": [[6.0, 8.5], [20.0, 24.0]], "way": "patrol",
+		"tall": 1.85, "is_large": true, "stride": 1.7, "pace": 1.5, "range": 20.0, "rest": 6.0, "acts": [&"look", &"sniff", &"sit", &"look"], "tail": Vector2(8, -4), "tail_up": Vector2(24, -9), "sits": 40.0, "bow": 30.0, "hands": 0.0,
+		"where": "Along the hedge, at first light and late", "clue": "A white tail tip slips past the hedge at dawn",
+		"fact": "It hears a vole under deep snow, then leaps high and dives in nose first.",
+		"more": "It sets its hind feet in the prints of its front feet, so its trail looks like a string of beads."},
+	"badger": {"name": "European badger", "latin": "Meles meles", "group": MAMMAL, "rarity": Rarity.VERY_RARE,
+		"homes": {"hollow": ["wood"]}, "seasons": [], "hours": [[20.0, 24.0]], "way": "graze", "den": "sett",
+		"tall": 1.15, "is_large": true, "stride": 1.0, "pace": 0.85, "range": 11.0, "rest": 7.0, "waddle": 1.9, "acts": [&"sniff", &"dig", &"eat", &"sniff"], "tail": Vector2(4, 0), "hands": 0.0, "bow": 22.0,
+		"where": "Near its sett in the hazel wood, late at night", "clue": "A striped face looks out of a hole",
+		"fact": "A family digs the same home for generations, with many rooms and doors.",
+		"more": "It changes its bedding, and airs dry grass and leaves outside in the morning."},
+	"otter": {"name": "Eurasian otter", "latin": "Lutra lutra", "group": MAMMAL, "rarity": Rarity.RARE,
+		"homes": {"hollow": ["meadow_stream"]}, "seasons": [], "hours": [[6.0, 9.5], [17.5, 24.0]], "way": "swim",
+		"tall": 0.74, "is_large": true, "bounds": true, "stride": 1.25, "pace": 1.5, "range": 9.0, "rest": 7.0, "acts": [&"sit", &"sniff", &"groom", &"eat"], "tail": Vector2(6, 2), "sits": 40.0,
+		"where": "In and beside the stream of the water meadow", "clue": "Something sleek slips off the bank",
+		"fact": "It closes its ears and nose under water, and feels for fish with its whiskers.",
+		"more": "It has two coats, and the thick inner one keeps its skin dry."},
+	"water_vole": {"name": "Water vole", "latin": "Arvicola amphibius", "group": MAMMAL, "rarity": Rarity.UNCOMMON,
+		"homes": {"hollow": ["meadow_stream"]}, "seasons": [SPRING, SUMMER, AUTUMN], "hours": [[7.0, 20.0]], "way": "graze", "den": "hole",
+		"tall": 0.34, "stride": 0.34, "pace": 0.8, "range": 5.0, "rest": 9.0, "acts": [&"nibble", &"eat", &"nibble", &"groom"], "tail": Vector2(6, 2), "sits": 30.0,
+		"where": "On the bank of the stream", "clue": "Plop! Somebody was sitting on the bank",
+		"fact": "It eats most of its own weight in grass every day, and leaves neat little piles of cut stems.",
+		"more": "Look for a round face, small ears and a furry tail."},
+	# --- Bugs ---
+	"seven_spot_ladybug": {"name": "Seven-spot ladybug", "latin": "Coccinella septempunctata", "group": BUG, "rarity": Rarity.COMMON,
+		"homes": {"hollow": ["flowers"]}, "seasons": [SPRING, SUMMER, AUTUMN], "hours": [[8.0, 18.0]], "way": "flowers", "count": 4,
+		"tall": 0.08, "speed": 1.5, "stride": 0.07, "pace": 0.05, "rest": 12.0, "acts": [&"look", &"walk", &"walk"],
+		"where": "On flowers and leaves", "clue": "A red dot is climbing a flower",
+		"fact": "It can eat thousands of aphids in its life, and that makes it a gardener's friend.",
+		"more": "The bright red is a warning. When it is worried, bitter drops ooze from its knees."},
+	"meadow_grasshopper": {"name": "Meadow grasshopper", "latin": "Pseudochorthippus parallelus", "group": BUG, "rarity": Rarity.COMMON,
+		"homes": {"hollow": ["grass", "meadow"]}, "seasons": [SUMMER], "hours": [[9.0, 19.0]], "way": "leap", "count": 4,
+		"tall": 0.17, "speed": 2.2, "stride": 0.12, "pace": 0.06, "leaps": true, "range": 5.0, "rest": 8.0, "acts": [&"look"],
+		"where": "In sunny grass", "clue": "The grass is chirping, and then it jumps",
+		"fact": "It sings by rubbing its hind legs over its wings, like a bow on a fiddle.",
+		"more": "Its ears are not on its head. They sit on its sides, just behind the last legs."},
+	"rose_chafer": {"name": "Rose chafer", "latin": "Cetonia aurata", "group": BUG, "rarity": Rarity.UNCOMMON,
+		"homes": {"hollow": ["flowers"]}, "seasons": [SUMMER], "hours": [[9.0, 18.0]], "way": "flowers", "count": 2,
+		"tall": 0.1, "speed": 1.7, "stride": 0.09, "pace": 0.04, "rest": 16.0, "acts": [&"look", &"walk", &"look"],
+		"where": "Deep in open flowers", "clue": "A flower wears a green jewel",
+		"fact": "It flies with its wing cases shut, and slips its wings out through a gap at the side.",
+		"more": "The green is not paint. The way its shell is layered bends the light."},
+	"stag_beetle": {"name": "Stag beetle", "latin": "Lucanus cervus", "group": BUG, "rarity": Rarity.RARE,
+		"homes": {"hollow": ["wood", "trunks"]}, "seasons": [SUMMER], "hours": [[17.0, 23.0]], "way": "bark",
+		"tall": 0.14, "speed": 1.6, "stride": 0.16, "pace": 0.07, "rest": 7.0, "acts": [&"display", &"look"],
+		"where": "On old trunks on warm evenings", "clue": "A big dark beetle lifts its antlers",
+		"fact": "The antlers are jaws, too weak to bite, and made for wrestling.",
+		"more": "It spends years as a grub in rotting wood, and only one summer with wings."},
+	"red_admiral": {"name": "Red admiral", "latin": "Vanessa atalanta", "group": BUG, "rarity": Rarity.COMMON,
+		"homes": {"hollow": ["orchard_ground", "flowers"]}, "seasons": [SUMMER, AUTUMN], "hours": [[9.0, 17.5]], "way": "flowers", "count": 2,
+		"tall": 0.08, "speed": 1.9, "beat": 5.0, "sweep": 58.0, "wings": Vector2(4.0, 64.0), "rest": 11.0, "acts": [&"look"],
+		"where": "On windfalls and flowers", "clue": "Red and black wings open on a soft pear",
+		"fact": "It drinks from windfalls before it flies south or settles down for the winter.",
+		"more": "It lays its eggs on nettles, one at a time, and each caterpillar folds a leaf into a tent."},
+	"mason_bee": {"name": "Red mason bee", "latin": "Osmia bicornis", "group": BUG, "rarity": Rarity.COMMON,
+		"homes": {"hollow": ["flowers", "orchard_ground"]}, "seasons": [SPRING], "hours": [[8.5, 17.0]], "way": "flowers", "count": 3,
+		"tall": 0.09, "speed": 2.0, "beat": 15.0, "sweep": 40.0, "wings": Vector2(4.0, 9.0), "back": 48.0, "hang": 4.0, "heave": 0.15, "rest": 6.0, "acts": [&"look"],
+		"where": "Among spring flowers", "clue": "A furry bee is carrying mud",
+		"fact": "She lives alone, and walls up each egg in a hollow stem with a door of mud.",
+		"more": "She carries pollen dry on her belly and spills a lot of it, which is good news for apple trees."},
+	"demoiselle": {"name": "Banded demoiselle", "latin": "Calopteryx splendens", "group": BUG, "rarity": Rarity.COMMON,
+		"homes": {"hollow": ["meadow_reeds"]}, "seasons": [SUMMER], "hours": [[9.0, 18.0]], "way": "flowers", "count": 3,
+		"tall": 0.1, "speed": 1.8, "beat": 6.5, "sweep": 50.0, "lag": 1.9, "wings": Vector2(70.0, 80.0), "back": 32.0, "rest": 8.0, "acts": [&"look"],
+		"where": "Over the stream in the water meadow", "clue": "A ribbon of blue flutters over the stream",
+		"fact": "The male has a dark blue band across each wing, and flutters it to impress.",
+		"more": "Its young live under water for about two years."},
+}
+
+## Kinds of places that belong to a part of the garden with a gate.
+const GATED := {"orchard": "orchard", "orchard_ground": "orchard", "wood": "wood", "meadow": "meadow", "meadow_stream": "meadow", "meadow_reeds": "meadow"}
+
+
+## Where an animal can be in this garden while these gates are open, see Market.grounds.
+static func haunts(id: String, place_id: String, open: Dictionary) -> Array[String]:
+	var found: Array[String] = []
+	for haunt: String in KINDS[id]["homes"].get(place_id, []):
+		var ground: String = GATED.get(haunt, "")
+		if ground == "" or Place.find(place_id).land["grounds"][ground]["cost"] == 0 or open.has("%s/%s" % [place_id, ground]):
+			found.append(haunt)
+	return found
+
+
+static func is_in_season(id: String, day: int) -> bool:
+	var seasons: Array = KINDS[id]["seasons"]
+	return seasons.is_empty() or GardenCalendar.season_of(day) in seasons
+
+
+## Who is about in a garden today, in the order of the journal. Nobody flies in a storm.
+static func roster(place_id: String, day: int, open: Dictionary, is_stormy := false) -> Array[String]:
+	var able: Array[String] = []
+	var here: Array[String] = []
+	for id: String in KINDS:
+		if not is_in_season(id, day) or haunts(id, place_id, open).is_empty() or (is_stormy and KINDS[id]["group"] != MAMMAL):
+			continue
+		able.append(id)
+		if luck(id, place_id, day) < CHANCES[KINDS[id]["rarity"]]:
+			here.append(id)
+	# A quiet day still brings the most likely ones.
+	able.sort_custom(func(a: String, b: String) -> bool: return luck(a, place_id, day) / CHANCES[KINDS[a]["rarity"]] < luck(b, place_id, day) / CHANCES[KINDS[b]["rarity"]])
+	for id in able:
+		if here.size() >= FEWEST:
+			break
+		if not id in here:
+			here.append(id)
+	return here
+
+
+## A word about the rarest animal of the day, or "". An ordinary one is only news on a quiet day.
+static func news(place_id: String, day: int, open: Dictionary, is_stormy: bool, is_quiet: bool) -> String:
+	var rarest := ""
+	for id in roster(place_id, day, open, is_stormy):
+		if rarest == "" or KINDS[id]["rarity"] > KINDS[rarest]["rarity"]:
+			rarest = id
+	if rarest == "" or (KINDS[rarest]["rarity"] < Rarity.RARE and not is_quiet):
+		return ""
+	return "%s.\nLook around from %s." % [KINDS[rarest]["clue"], hours_text(rarest)]
+
+
+## The same number between 0 and 1 for everybody.
+static func luck(id: String, place_id: String, day: int) -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("wild %s %s %d" % [id, place_id, day])
+	return rng.randf()
+
+
+static func rarity(id: String) -> String:
+	return RARITIES[KINDS[id]["rarity"]]
+
+
+static func photo_range(id: String) -> float:
+	return LARGE_RANGE if KINDS[id].get("is_large", false) else RANGES[KINDS[id]["group"]]
+
+
+static func named(title: String) -> String:
+	for id: String in KINDS:
+		if KINDS[id]["name"] == title:
+			return id
+	return ""
+
+
+## The gardens an animal lives in, the first of them its page in the journal.
+static func places(id: String) -> Array:
+	return KINDS[id]["homes"].keys()
+
+
+static func is_out(id: String, hour: float) -> bool:
+	return KINDS[id]["hours"].any(func(span: Array) -> bool: return hour >= span[0] and hour < span[1])
+
+
+## "6 to 9 am, 5 pm to midnight"
+static func hours_text(id: String) -> String:
+	var spans := PackedStringArray()
+	for span: Array in KINDS[id]["hours"]:
+		var from := _clock(span[0])
+		var to := _clock(span[1])
+		spans.append("%s to %s" % [from.trim_suffix(from.right(3)) if from.right(3) == to.right(3) and to != "midnight" else from, to])
+	return " and ".join(spans)
+
+
+static func _clock(hour: float) -> String:
+	if hour >= 24.0:
+		return "midnight"
+	var minutes := roundi(fposmod(hour, 1.0) * 60.0)
+	var twelve := floori(hour) % 12
+	return "%d%s %s" % [twelve if twelve else 12, ":%02d" % minutes if minutes else "", "am" if hour < 12.0 else "pm"]
+
+
+static func seasons_text(id: String) -> String:
+	return GardenCalendar.span(KINDS[id]["seasons"])

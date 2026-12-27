@@ -39,7 +39,7 @@ func _valid(entry: Variant) -> bool:
 	if not entry.get("day") is int or entry.day <= 0 or not entry.get("place") is String or not Place.find(entry.place):
 		return false
 	var animal: Variant = entry.get("animal")
-	return animal is String and (animal == "" or animal in ANIMALS or animal in Market.WINGS.NAMES or animal in Market.WINGS.GUIDE.BIRD_NAMES)
+	return animal is String and (animal == "" or animal in ANIMALS or animal in Market.WINGS.NAMES or animal in Market.WINGS.GUIDE.BIRD_NAMES or Fauna.named(animal) != "")
 
 
 func texture(index: int) -> ImageTexture:

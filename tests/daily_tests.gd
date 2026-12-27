@@ -556,7 +556,7 @@ func _test_hollow() -> void:
 	_check(act.call("willow/0", 96).is_empty(), "once")
 	_equal(market.materials["willow"], hollow.WITHIES, "willow to weave")
 	_check(act.call("willow/1", 50).is_empty(), "not in leaf")
-	# Somebody is about on every day of the year in all three places, and every find has its day.
+	# Every plant has its day. The animals come and go by themselves, see fauna_tests.gd.
 	var met := {}
 	for day in range(1, 113):
 		market.nights = 400 + day
@@ -568,7 +568,6 @@ func _test_hollow() -> void:
 					_check(id not in here, "nobody is in two places")
 					here.append(id)
 					met[id] = true
-			_check(here.size() >= 2, "somebody is about in the %s on day %d" % [ground, day])
 		_check(not hollow.news(["orchard", "wood", "meadow"], day, market, null).is_empty(), "news on day %d" % day)
 	_equal(met.size(), hollow.IN_ORCHARD.size() + hollow.IN_WOOD.size() + hollow.IN_MEADOW.size(), "all of them come by")
 
