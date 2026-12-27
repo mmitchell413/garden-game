@@ -5,7 +5,7 @@ extends Node3D
 ## and out of the beds, and picks a dry spot close by to rest. Zen and Junior each have habits of
 ## their own.
 
-enum Mode { REST, STROLL, TRAIL }
+enum Mode { REST, STROLL, TRAIL, LEAD }
 
 const NEAR := 2.1
 ## Farther off than this, or through a door, it has found a way of its own.
@@ -39,6 +39,8 @@ var too_close := 0.62
 var others: Array[Pet] = []
 ## The player it keeps company: whoever last waved to it or stroked it.
 var friend := Session.HOST_ID
+## Something it looks at instead of its gnome, or infinity.
+var stare_at := Vector3.INF
 
 var _mode := Mode.REST
 var _is_here := false
@@ -88,6 +90,16 @@ func _arrive(gnome: Gnome, map: MapData) -> void:
 	_stroll(gnome, map)
 
 
+## A chance to help while it rests beside its gnome. Returns whether it has something to do.
+func _notice(_gnome: Gnome, _map: MapData, _delta: float) -> bool:
+	return false
+
+
+## One step of showing its gnome the way.
+func _lead(gnome: Gnome, map: MapData, _away: float, _delta: float) -> void:
+	_set_off(gnome, map)
+
+
 ## Poses that end once somebody strokes it.
 func _is_busy() -> bool:
 	return model.pose in [PetModel.Pose.STAND, PetModel.Pose.GROOM, PetModel.Pose.STRETCH, PetModel.Pose.SNIFF, PetModel.Pose.BOW, PetModel.Pose.SHAKE]
@@ -110,6 +122,7 @@ func rest() -> void:
 	_pet_left = 0.0
 	_calm = 0.0
 	_turn_to = NAN
+	stare_at = Vector3.INF
 
 
 ## Somebody waved, so it comes over.
@@ -141,7 +154,7 @@ func is_petted() -> bool:
 
 ## What the host passes on.
 func state() -> Dictionary:
-	return {"position": position, "yaw": rotation.y, "pose": model.pose, "speed": _speed}
+	return {"position": position, "yaw": rotation.y, "pose": model.pose, "speed": _speed, "stare": stare_at}
 
 
 ## Guests follow the host's animal.
@@ -164,6 +177,7 @@ func shadow(gnomes: Dictionary[int, Gnome], delta: float) -> void:
 	position = position.lerp(to, follow)
 	rotation.y = lerp_angle(rotation.y, _state.yaw, follow)
 	_speed = _state.speed
+	stare_at = _state.get("stare", Vector3.INF)
 	model.pose = _state.pose
 	_finish(gnomes, delta)
 
@@ -214,6 +228,8 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 				_set_off(gnome, map)
 			else:
 				_walk(delta, 1.35)
+		Mode.LEAD:
+			_lead(gnome, map, away, delta)
 		Mode.TRAIL when _follows != gnome.peer_id:
 			# The old way leads to somebody else.
 			_set_off(gnome, map)
@@ -295,6 +311,8 @@ func _stay(gnome: Gnome, map: MapData, away: float, is_moving: bool, delta: floa
 		_stroll(gnome, map)
 		return
 	_turn(delta)
+	if _pet_left <= 0.0 and _notice(gnome, map, delta):
+		return
 	if _left > 0.0:
 		return
 	var night := SkyRig.darkness(Session.clock.hour) > 0.5
@@ -434,15 +452,30 @@ func _finish(gnomes: Dictionary[int, Gnome], delta: float) -> void:
 	model.bliss = 1.0 if _pet_left > 0.0 else 0.0
 	model.speed = _speed / size
 	model.gaze = Vector2.ZERO
+	if stare_at.is_finite() and _pet_left <= 0.0:
+		_gaze_at(stare_at, 60.0)
+		_express(delta)
+		_animate(delta)
+		return
 	var who: Gnome = gnomes.get(_petter if _pet_left > 0.0 else friend)
 	if who and who.visible and (_glance > 0.0 or _pet_left > 0.0 or _speed < 0.2):
-		var face := to_local(who.global_position + Vector3.UP * 1.0) - Vector3(0.0, 0.95, -0.4)
-		var yaw := atan2(-face.x, -face.z)
+		var yaw := _gaze_at(who.global_position + Vector3.UP * 1.0, 7.0)
 		if _pet_left > 0.0 and is_nan(_turn_to) and absf(yaw) > 0.9:
 			_turn_to = wrapf(rotation.y + yaw, -PI, PI)
-		if absf(yaw) < 2.0 and face.length() < 7.0:
-			model.gaze = Vector2(clampf(atan2(face.y, Vector2(face.x, face.z).length()), -0.35, 0.5), clampf(yaw, -1.05, 1.05))
 	_express(delta)
+	_animate(delta)
+
+
+## Turns its head towards a point, unless that is behind it or too far off. Returns how far round it is.
+func _gaze_at(point: Vector3, reach: float) -> float:
+	var face := to_local(point) - Vector3(0.0, 0.95, -0.4)
+	var yaw := atan2(-face.x, -face.z)
+	if absf(yaw) < 2.0 and face.length() < reach:
+		model.gaze = Vector2(clampf(atan2(face.y, Vector2(face.x, face.z).length()), -0.35, 0.5), clampf(yaw, -1.05, 1.05))
+	return yaw
+
+
+func _animate(delta: float) -> void:
 	model.animate(delta)
 	var camera := get_viewport().get_camera_3d()
 	model.visible = not camera or camera.global_position.distance_to(global_position + Vector3.UP * 0.55) > too_close

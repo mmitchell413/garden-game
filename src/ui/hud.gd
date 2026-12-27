@@ -616,7 +616,7 @@ func _celebrate(patch: Dictionary) -> void:
 			_show_toast("Firefly light from the %s path!\nStill to find: %s" % [patch.firefly, ", ".join(left)])
 	if patch.get("clover", "") != "":
 		Sounds.play("cue_discover", -6.0)
-		_show_toast(patch.clover)
+		_show_toast(patch.clover, patch.clover.length() > 80)
 	if patch.has("festival_stops"):
 		Sounds.play("cue_discover", -4.0)
 		if patch.has("repeat_festival"):

@@ -221,6 +221,10 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			await _frames(4)
 		"zen", "junior":
 			# Keeps him in one pose, turned towards the gnome, and looks at him.
+			var market := Session.garden.market
+			if not market.has_companion(words[0]):
+				market.befriend(words[0])
+				await _frames(FRAMES_PER_SECOND)
 			var pet: Pet = main.world._pet(words[0])
 			if not pet or not pet.visible:
 				return false
@@ -233,6 +237,11 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				pet.rotation.y = pet._towards(_own()) + 0.5
 				await _frames(FRAMES_PER_SECOND)
 			_look_at(pet.global_position + Vector3.UP * 0.6)
+			await _frames(5)
+		"friends":
+			# How well Zen and Junior know everybody, from 1 to 5.
+			for id: String in Market.NEW_STEPS:
+				Session.garden.market.bonds[id] = rest.to_int()
 			await _frames(5)
 		"wait":
 			await _frames(roundi(rest.to_float() * FRAMES_PER_SECOND))

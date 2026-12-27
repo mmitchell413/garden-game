@@ -15,6 +15,7 @@ var _at_exit := false
 var _was_inside := false
 
 const PET := "{interact}   Pet %s"
+const SAY_HELLO := "{interact}   Say hello to the golden dog"
 const RUB_BELLY := "{interact}   Rub %s’s belly"
 const WRIST := Vector3(0.046, -0.033, -0.024)
 const REPEAT_SECONDS := 0.28
@@ -464,6 +465,8 @@ func _find_seat() -> Vector2i:
 func pet_prompt() -> String:
 	if pet_target == "":
 		return ""
+	if not Session.garden.market.has_companion(pet_target):
+		return SAY_HELLO
 	return (RUB_BELLY if (_gnome.get_parent() as World).wants_belly_rub(pet_target) else PET) % Market.COMPANIONS[pet_target]
 
 

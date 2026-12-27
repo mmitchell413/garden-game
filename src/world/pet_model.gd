@@ -35,6 +35,8 @@ var speed := 0.0
 var gaze := Vector2.ZERO
 ## From 0 to 1 while somebody strokes it.
 var bliss := 0.0
+## From 0 to 1: how far the lids are down for a slow blink.
+var drowse := 0.0
 
 var _rig: Skeleton3D
 var _rest: Dictionary[String, Vector3] = {}
@@ -90,7 +92,7 @@ func animate(delta: float) -> void:
 		_step(now, delta, calm)
 	_breathe(now, calm)
 	_solve(now)
-	_blink_eyes(delta, now.lids)
+	_blink_eyes(delta, maxf(now.lids, drowse))
 	_make_faces(delta, calm)
 
 
