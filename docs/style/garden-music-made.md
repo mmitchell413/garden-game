@@ -1,12 +1,12 @@
-# The music of the gardens
+# The music of the game
 
 Made on December 27, 2026 with ElevenLabs Music (`eleven_music_v2_5`), 90 seconds each, set to
 instrumental, then finished by `tools/sounds/finish_tunes.py`. One take costs 675 credits.
 
 Each garden has three tunes in one family of instruments, so that a place can be told by ear. By
-day they take turns, with two to four minutes of garden sound between them. Night, the market and
-the title keep tunes of their own. The old season tunes, `tune_spring` to `tune_winter`, are no
-longer played.
+day they take turns, with two to four minutes of garden sound between them. The market and the
+night have three tunes each, and the title has one. The old season tunes, `tune_spring` to
+`tune_winter`, are no longer played.
 
 ## What we learned
 
@@ -20,9 +20,11 @@ longer played.
 ## Prompts
 
 Every prompt ends with: "Begins softly, stays calm throughout, and ends with a slow natural fade on
-a gentle chord. No vocals, no drums, no synths, no big build." Some also rule out one more thing:
-heroic brass (`alpine_2`), yodeling (`alpine_3`), fast tremolo and flamenco (`seaside_2`), tango
-(`seaside_3`). `lagoon_1` and `lagoon_3` rule out a drum kit instead of all drums.
+a gentle chord. No vocals, no drums, no synths, no big build." The title, market and night tunes
+also say "No minor key", end on "a major chord", and stay "easygoing" (market) or "quiet" (night).
+Some also rule out one more thing: heroic brass (`alpine_2`), yodeling (`alpine_3`), fast tremolo
+and flamenco (`seaside_2`), tango (`seaside_3`), polka (`market_1`). `lagoon_1` and `lagoon_3` rule
+out a drum kit instead of all drums.
 
 | Tune | Prompt |
 | --- | --- |
@@ -44,3 +46,10 @@ heroic brass (`alpine_2`), yodeling (`alpine_3`), fast tremolo and flamenco (`se
 | `lagoon_1` | Instrumental mellow tropical island acoustic music, 74 BPM, F major. A soft wooden marimba plays a simple, lazy melody over gently strummed ukulele and warm slack-key guitar, with a very light shaker. Warm, drowsy, sweet and relaxed, space between phrases, small dynamic range, close intimate recording. |
 | `lagoon_2` | Instrumental Hawaiian slack-key guitar music, 66 BPM, G major. A solo slack-key acoustic guitar plays a slow, flowing melody with soft ringing open strings, with quiet kalimba notes and a gentle ukulele behind it. Balmy, tender, sleepy and peaceful, space between phrases, small dynamic range, close intimate recording. |
 | `lagoon_3` | Instrumental soft Caribbean lullaby, 70 BPM, C major. A very mellow steel pan, played quietly with soft mallets, carries a simple, dreamy melody over warm nylon guitar and low wooden marimba, with barely audible hand percussion. Warm, floating, relaxed and sweet, never bright or loud, space between phrases, small dynamic range. |
+| `title` | Instrumental storybook chamber folk theme in a bright major key, F major throughout, 68 BPM (120 seconds). A warm clarinet plays a memorable, singable, welcoming melody over fingerpicked nylon guitar, joined halfway by soft felt piano, a gentle cello and a few kalimba notes. Tender, hopeful, cozy, unhurried, space between phrases, small dynamic range, close intimate recording. |
+| `market_1` | Instrumental cheerful village folk in a bright major key, C major throughout, 84 BPM. A mellow accordion plays a light, friendly, bouncing melody over strummed acoustic guitar and plucked upright bass, with very soft hand percussion. Neighborly, relaxed, smiling, never hurried or loud, small dynamic range, close intimate recording. |
+| `market_2` | Instrumental light-hearted village folk in a bright major key, G major throughout, 88 BPM. A soft wooden tin-whistle-like recorder and pizzicato strings trade a playful, simple melody over gently picked ukulele and plucked upright bass. Sunny, curious, easygoing, never shrill, small dynamic range, close intimate recording. |
+| `market_3` | Instrumental warm gypsy-jazz-tinged village cafe folk in a bright major key, F major throughout, 80 BPM with a lazy swing. A mellow clarinet plays a relaxed, friendly melody over softly strummed acoustic guitar and plucked upright bass, with a few quiet mandolin answers. Charming, neighborly, unhurried, small dynamic range, close intimate recording. |
+| `night_1` | Instrumental night-time lullaby in a gentle major key, F major throughout, 56 BPM. A soft kalimba plays a slow, simple melody over low, muted felt piano chords. Hushed, sleepy, safe and warm, very few notes, long pauses between phrases, very small dynamic range, close intimate recording. |
+| `night_2` | Instrumental quiet nocturne in a gentle major key, D-flat major throughout, 54 BPM. A muted felt piano plays a slow, tender melody in the middle register over long, very soft low strings. Moonlit, still, comforting and drowsy, very few notes, long pauses between phrases, very small dynamic range, close intimate recording. |
+| `night_3` | Instrumental night-time lullaby in a gentle major key, G major throughout, 58 BPM in slow three-four time. A softly plucked nylon guitar plays a simple cradle-song melody, with a few quiet celesta notes like distant bells and a low warm cello beneath. Hushed, sleepy, tender and safe, long pauses between phrases, very small dynamic range, close intimate recording. |
