@@ -4,13 +4,13 @@ extends VBoxContainer
 ## What each companion does while following, staying and put away.
 const NOTES := {
 	"zen": {
-		"follow": "Wave with {wave} to call Zen over. Press {interact} beside him to pet him.",
-		"stay": "Zen can nap here. You can still pet him while he waits.",
+		"follow": "{wave} calls him, {interact} pets him.",
+		"stay": "Zen naps here, even when you travel. You can still pet him.",
 		"away": "Call Zen out to have him follow you again.",
 	},
 	"junior": {
-		"follow": "Wave with {wave} to call Junior over. Press {interact} to pet him, and again for a belly rub.",
-		"stay": "Junior will wait right here. You can still pet him.",
+		"follow": "{wave} calls him, {interact} pets him.",
+		"stay": "Junior waits here, even when you travel. You can still pet him.",
 		"away": "Call Junior out to have him follow you again.",
 	},
 	"clover": {
@@ -21,9 +21,51 @@ const NOTES := {
 }
 
 
+## What each one does for the garden, and a clue for those still to be met.
+const TALENTS := {
+	"zen": ["Night eyes", "After dusk he stares at animals that your journal is missing.", "He stares at animals that your journal is missing, day and night."],
+	"junior": ["The nose", "Outside the garden fence he leads you to things to find.", "He leads you to things to find, and brings you a gift once a day."],
+	"clover": ["Seed finder", "She finds seeds every third gardening day.", "She finds seeds every third gardening day, and one extra."],
+}
+const CLUES := {
+	"junior": "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later.",
+	"clover": "Plant, water, prune or pick a crop to meet this little bluebird.",
+}
+
+
+## Five leaves that fill in as a friendship grows.
+class Steps extends Control:
+	const GAP := 24.0
+	var reached := 0:
+		set(value):
+			reached = value
+			queue_redraw()
+
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(GAP * Market.BEST, 20)
+		size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+
+	func _draw() -> void:
+		for i in Market.BEST:
+			var middle := Vector2(GAP * (i + 0.5), size.y / 2.0)
+			var leaf := PackedVector2Array()
+			for j in 17:
+				var t := TAU * j / 16.0
+				leaf.append(middle + Vector2(cos(t) * 9.0, sin(t) * 5.5 * absf(sin(t * 0.5)) ** 0.5).rotated(-0.7))
+			if i < reached:
+				draw_colored_polygon(leaf, CozyTheme.LEAF)
+			draw_polyline(leaf, CozyTheme.LEAF if i < reached else Color(CozyTheme.FADED_INK, 0.55), 1.5, true)
+
+
 class CompanionCard extends PanelContainer:
 	var id: String
 	var status := CozyTheme.heading("", 22)
+	var steps := Steps.new()
+	var bond := CozyTheme.note()
+	var talent := CozyTheme.note()
+	var help := CozyTheme.secondary(CozyTheme.button("", _choose))
 	var note := CozyTheme.note()
 	var command := CozyTheme.button("", _command)
 	var away := CozyTheme.secondary(CozyTheme.button("Put away", _put_away))
@@ -34,17 +76,21 @@ class CompanionCard extends PanelContainer:
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		add_theme_stylebox_override("panel", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 24))
 		var column := MenuParts.column(self)
-		column.add_theme_constant_override("separation", 7)
+		column.add_theme_constant_override("separation", 4)
 		var portrait := TextureRect.new()
-		portrait.texture = ToolIcons.visitor(id, 116)
+		portrait.texture = ToolIcons.visitor(id, 80)
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		column.add_child(portrait)
 		var title := CozyTheme.heading(Market.COMPANIONS[id], 34)
-		for label: Label in [title, status, note]:
+		for label: Label in [title, bond, talent, status, note]:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			column.add_child(label)
+			if label == title:
+				column.add_child(steps)
+		talent.add_theme_color_override("font_color", CozyTheme.INK)
+		talent.custom_minimum_size.y = 66.0
 		note.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		note.custom_minimum_size.y = 62.0
+		column.add_child(help)
 		var actions := HBoxContainer.new()
 		actions.add_theme_constant_override("separation", 12)
 		column.add_child(actions)
@@ -62,10 +108,23 @@ class CompanionCard extends PanelContainer:
 		command.visible = met
 		away.visible = met and mode != "away"
 		status.add_theme_color_override("font_color", CozyTheme.LEAF if met and mode != "away" else CozyTheme.FADED_INK)
+		var step := market.bond(id)
+		steps.reached = step
+		steps.visible = met
+		bond.visible = met
+		talent.visible = met
+		help.visible = met and step >= Market.HELPS
 		if not met:
 			status.text = "Waiting to meet you"
-			note.text = "Plant, water, prune or pick a crop to meet this little bluebird."
+			note.text = CLUES[id]
 			return
+		bond.text = "%s   ·   %d of %d" % [Market.BOND_NAMES[step], step, Market.BEST]
+		var words: Array = TALENTS[id]
+		if id == "clover" or step >= Market.HELPS:
+			talent.text = "%s. %s" % [words[0], words[2 if step >= Market.BEST else 1]]
+		else:
+			talent.text = "%s, once he trusts you. Spend another day with him." % words[0]
+		_match_help(market, mode)
 		note.text = Controls.fill(NOTES[id][mode])
 		match mode:
 			"follow":
@@ -80,6 +139,27 @@ class CompanionCard extends PanelContainer:
 		command.accessibility_name = "%s, %s" % [Market.COMPANIONS[id], command.text]
 		if move_focus:
 			command.grab_focus()
+
+
+	## One of them helps each day, and Clover on top.
+	func _match_help(market: Market, mode: String) -> void:
+		var now := market.helper()
+		help.disabled = true
+		if id == "clover":
+			help.text = "Always helping"
+		elif now == id:
+			help.text = "Helping today"
+		elif mode != "follow":
+			help.text = "Can’t help from here" if mode == "stay" else "Resting today"
+		elif market.helped != "":
+			help.text = "%s is helping today" % Market.COMPANIONS[market.helped]
+		else:
+			help.text = "Let %s help" % Market.COMPANIONS[id]
+			help.disabled = false
+
+
+	func _choose() -> void:
+		Session.command_companion(id, "help")
 
 
 	func _command() -> void:
@@ -108,8 +188,8 @@ func _ready() -> void:
 
 
 func refresh() -> void:
-	_hint.text = "Choose who comes along. With “Stay here”, they wait in their spot even when you travel."
+	_hint.text = "Pet them or garden with them, and friendship grows a step a day. Zen and Junior take turns helping."
 	if Session.mode in [Session.Mode.HOST, Session.Mode.GUEST]:
-		_hint.text = "Everyone shares these choices. With “Stay here”, companions wait even when you travel."
+		_hint.text = "Everyone shares these friends. Pet them or garden with them, and friendship grows a step a day. Zen and Junior take turns helping."
 	for card in _cards:
 		card.refresh()

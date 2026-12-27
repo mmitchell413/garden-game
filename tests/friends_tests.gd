@@ -1,0 +1,220 @@
+extends Node
+## How friendships with the companions grow, who helps today, Junior's arrival at the gate, Zen's stare and
+## Junior's nose. Run with tests/run.sh, at a fixed frame rate.
+
+const FPS := 60
+
+var _checks := 0
+var _failures := 0
+var _world: World
+
+
+func _check(ok: bool, what: String) -> void:
+	_checks += 1
+	if not ok:
+		_failures += 1
+		printerr("FAILED: ", what)
+
+
+func _ready() -> void:
+	_test_friendship()
+	_test_saves()
+	await _test_arrival()
+	await _test_nose()
+	await _test_gift()
+	await _test_stare()
+	print("%d checks, %d failed" % [_checks, _failures])
+	get_tree().quit(1 if _failures else 0)
+
+
+func _test_friendship() -> void:
+	var market := Market.new()
+	_check(market.has_companion("zen") and not market.has_companion("junior"), "Zen is there from the start and Junior is not")
+	_check(market.bond("zen") == 1 and market.bond("junior") == 0, "one is curious and one a stranger")
+	_check(market.befriend("junior") != "" and market.bond("junior") == 1, "the first hello is a step")
+	_check(market.befriend("junior") == "" and market.bonds.junior == 1, "a day counts once")
+	market.befriend("zen")
+	for day in 6:
+		market.new_day_with_friends()
+		market.befriend("zen")
+		_check(market.bond("zen") == mini(day + 2, 5), "step %d after day %d" % [market.bond("zen"), day + 2])
+	_check(market.helper() == "zen", "whoever trusts everybody helps")
+	_check(not market.choose_helper("junior"), "a new friend cannot help yet")
+	market.bonds.junior = 3
+	_check(market.choose_helper("junior") and market.helper() == "junior", "the choice counts")
+	market.companions["junior"] = {"mode": "away"}
+	_check(market.helper() == "zen", "somebody put away cannot help")
+	market.companions.clear()
+	market.helped = "junior"
+	_check(not market.choose_helper("zen"), "after helping, it is his day")
+	market.new_day_with_friends()
+	_check(market.choose_helper("zen") and market.helper() == "zen", "a new morning brings a new choice")
+	var before := market.materials.duplicate()
+	var gift := market.bring_material("alpine")
+	_check(market.materials[gift.kind] == before.get(gift.kind, 0) + 2, "a gift goes into the basket")
+
+
+func _test_saves() -> void:
+	var market := Market.new()
+	market.bonds = {"zen": 4, "junior": 2}
+	market.greeted["zen"] = true
+	market.chosen_helper = "zen"
+	market.helped = "zen"
+	var again := Market.from_dictionary(market.to_dictionary())
+	_check(again.bonds == market.bonds and again.greeted.has("zen") and again.chosen_helper == "zen" and again.helped == "zen", "friendship is saved")
+	var fresh := Market.from_dictionary(Market.new().to_dictionary())
+	_check(not fresh.has_companion("junior"), "saving does not bring Junior early")
+	var older := market.to_dictionary()
+	older.erase("friends")
+	older["companions"] = {"junior": {"mode": "away"}}
+	var kept := Market.from_dictionary(older)
+	_check(kept.has_companion("junior") and kept.companion_mode("junior") == "away", "an older garden keeps Junior and his orders")
+	older["friends"] = {"bonds": {"zen": 99, "junior": "much", "wolf": 3}, "chosen": 7, "helped": "wolf"}
+	var odd := Market.from_dictionary(older)
+	_check(odd.bonds == ({"zen": 5} as Dictionary[String, int]) and odd.chosen_helper == "" and odd.helped == "", "nonsense is left out")
+
+
+func _begin(bonds: Dictionary[String, int]) -> void:
+	Session.start_solo(GnomeProfile.create("Moss", 0))
+	Session.garden.market.bonds = bonds
+	_world = World.new()
+	add_child(_world)
+	_world.enter()
+	await get_tree().physics_frame
+
+
+func _end() -> void:
+	_world.leave()
+	_world.queue_free()
+	Session.leave()
+	await get_tree().physics_frame
+
+
+func _run(seconds: float, until := Callable()) -> void:
+	for i in roundi(seconds * FPS):
+		await get_tree().physics_frame
+		if until.is_valid() and until.call():
+			return
+
+
+func _put(at: Vector2) -> void:
+	_world.own_gnome().stand_at(Place.here.map().on_ground(at) + Vector3.UP * 0.05)
+
+
+func _test_arrival() -> void:
+	await _begin({"zen": 0})
+	var dog := _world._junior
+	await _run(0.5)
+	_check(not dog.visible and _world._zen.visible, "nobody waits on the first day")
+	Session.clock.day = Market.JUNIOR_DAY
+	await _run(0.5)
+	_check(dog.visible and Pet._flat(dog.position, Place.here.map().on_ground(Market.JUNIOR_SPOT)) < 0.1, "he waits by the gate on day 3")
+	Session.command_companion("junior", "away")
+	_check(dog.visible, "a stranger takes no orders")
+	_put(Market.JUNIOR_SPOT + Vector2(-1.2, -1.0))
+	await _run(0.3)
+	Session.stroke_pet("junior")
+	await _run(5.0)
+	_check(Session.garden.market.bond("junior") == 1 and dog.visible, "hello, and he is a friend")
+	_put(Market.JUNIOR_SPOT + Vector2(-5.0, -3.0))
+	await _run(6.0)
+	_check(Pet._flat(dog.position, _world.own_gnome().position) < dog.leash + 0.6, "and he follows")
+	await _end()
+
+
+func _test_nose() -> void:
+	for start: Vector2 in [Vector2(-6, -16), Vector2(8, 16), Vector2(20, 0)]:
+		await _begin({"zen": 1, "junior": 3})
+		var dog := _world._junior
+		var gnome := _world.own_gnome()
+		_put(start)
+		await _run(0.5)
+		dog._scent_wait = 0.0
+		await _run(8.0, func() -> bool: return dog._mode == Pet.Mode.LEAD)
+		_check(dog._mode == Pet.Mode.LEAD, "he picks up a scent from %s" % start)
+		_check(Session.garden.market.helped == "junior", "and that makes it his day")
+		var goal := dog._goal
+		# A gnome who dawdles is waited for.
+		await _run(5.0)
+		_check(dog._mode == Pet.Mode.LEAD and dog._is_waiting or not dog._goal.is_finite(), "he waits for a slow friend")
+		await _run(40.0, func() -> bool:
+			# Close behind him, around whatever he goes around.
+			if Pet._flat(dog.position, gnome.position) > 4.0:
+				gnome.stand_at(dog.position + dog.basis.z * 1.6 + Vector3.UP * 0.1)
+			return dog._mode != Pet.Mode.LEAD)
+		_check(Pet._flat(dog.position, goal) < Junior.FOUND + 0.5 and dog.model.pose == PetModel.Pose.BOW, "he stops beside it, %.1f away, pose %d" % [Pet._flat(dog.position, goal), dog.model.pose])
+		await _end()
+	# A new friend has not learned that yet, and nobody leads inside the fence.
+	for case: Array in [[Vector2(20, 0), 2], [Vector2(3, 6), 3]]:
+		await _begin({"zen": 1, "junior": case[1]})
+		var dog := _world._junior
+		_put(case[0])
+		await _run(0.5)
+		dog._scent_wait = 0.0
+		var led := [false]
+		await _run(14.0, func() -> bool:
+			led[0] = led[0] or dog._mode == Pet.Mode.LEAD
+			return led[0])
+		_check(not led[0], "he stays put at %s with step %d" % case)
+		await _end()
+
+
+func _test_gift() -> void:
+	await _begin({"zen": 1, "junior": 5})
+	var dog := _world._junior
+	var total := func() -> int:
+		var sum := 0
+		for id in Session.garden.market.materials:
+			sum += Session.garden.market.materials[id]
+		return sum
+	var before: int = total.call()
+	dog._scent_wait = 0.0
+	await _run(20.0, func() -> bool: return total.call() > before)
+	_check(total.call() == before + 2, "a best friend brings something")
+	dog._scent_wait = 0.0
+	await _run(12.0)
+	_check(total.call() == before + 2, "once a day")
+	await _end()
+
+
+func _test_stare() -> void:
+	await _begin({"zen": 3, "junior": 1})
+	var zen := _world._zen
+	Session.clock.hour = 21.0
+	await _run(2.0)
+	_check(not _world.wildlife.roamers.is_empty(), "there are animals about")
+	# Bring one close, in the open, so that the wait for a real one is not part of the test.
+	var watched: Roamer = null
+	for hour: float in [21.0, 21.5, 22.0, 20.5, 22.5]:
+		Session.clock.hour = hour
+		await _run(0.5)
+		for roamer: Roamer in _world.wildlife.roamers.values():
+			if not roamer.is_here:
+				continue
+			var at := roamer.center()
+			var map := Place.here.map()
+			for way: Vector2 in [Vector2(9, 0), Vector2(-9, 0), Vector2(0, 9), Vector2(0, -9)]:
+				var spot := Vector2(at.x, at.z) + way
+				if watched == null and map.is_dry(spot) and spot.length() < 40.0 and _world.wildlife.clear_view(map.on_ground(spot) + Vector3.UP * 0.9, at, roamer.slack()):
+					watched = roamer
+					_put(spot)
+		if watched:
+			break
+	_check(watched != null, "one of them can be seen")
+	await _run(1.0)
+	zen._look_wait = 0.0
+	await _run(14.0, func() -> bool: return zen._watched != null)
+	_check(zen._watched != null and zen.stare_at.is_finite(), "Zen notices an animal")
+	_check(Session.garden.market.helped == "zen", "and that makes it his day")
+	await _run(2.0)
+	if zen._watched:
+		_check(absf(angle_difference(zen.rotation.y, zen._yaw_to(zen._watched.center()))) < 0.9, "he faces it")
+		Session.garden.market.finds[zen._watched.id] = 1
+	await _run(12.0)
+	_check(zen._watched == null and not zen.stare_at.is_finite(), "after a while he looks away")
+	Session.clock.hour = 13.0
+	zen._look_wait = 0.0
+	zen._seen.clear()
+	await _run(10.0)
+	_check(zen._watched == null, "by day he rests his eyes")
+	await _end()

@@ -49,7 +49,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 53
+const PROTOCOL := 54
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -349,6 +349,12 @@ func _command_companion(by: int, id: String, order: String) -> void:
 			market.companions[id] = {"mode": "stay", "place": Place.here.id, "spot": spot}
 		"away":
 			market.companions[id] = {"mode": "away"}
+		"help":
+			if not market.choose_helper(id):
+				return
+			_spread_patch({"market": market.to_dictionary(), "companion": id, "by": by})
+			save_garden()
+			return
 		_:
 			return
 	if id == "clover" and trail_leader:
@@ -382,6 +388,33 @@ func _stroke_pet(id: String, by: int) -> void:
 	pet_stroked.emit(id, by)
 	for guest in _guest_ids():
 		_receive_stroke.rpc_id(guest, id, by)
+	var market := garden.market
+	if market.greeted.has(id) and market.last_petted == id:
+		return
+	market.last_petted = id
+	var news := market.befriend(id)
+	_spread_patch({"market": market.to_dictionary()})
+	_say_to(by, news)
+	save_garden()
+
+
+## Whether Junior sits at the garden gate, still a stranger.
+func is_junior_waiting() -> bool:
+	return not garden.market.has_companion("junior") and Place.here.id == Place.HOME and clock.day >= Market.JUNIOR_DAY
+
+
+## The host's animals found something for whoever they are with. This makes it their day.
+func pet_helped(id: String, friend: int, words: String, gift := false) -> void:
+	var market := garden.market
+	if not is_host() or market.helper() != id:
+		return
+	market.helped = id
+	if gift:
+		var brought := market.bring_material(Place.here.id)
+		words = words % [brought.count, RawMaterial.find(brought.kind).title]
+	_spread_patch({"market": market.to_dictionary()})
+	_say_to(friend, words)
+	save_garden()
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -1264,6 +1297,8 @@ func _start_new_day() -> void:
 	_scatter_nodes()
 	var notes := GardenWords.morning_notes(report, garden, today(), snow_tonight())
 	notes.append_array(GardenWords.news_from_elsewhere(visits))
+	if clock.day == Market.JUNIOR_DAY and not garden.market.has_companion("junior"):
+		notes.push_front("A golden dog is sitting by the garden gate in Cottage Hollow. He seems to be waiting for somebody.")
 	sleepers.clear()
 	_clock_sync_left = CLOCK_SYNC_INTERVAL
 	for id in _guest_ids():
@@ -1290,6 +1325,10 @@ func _apply_tool(id: int, tool: Garden.Tool, spot: Vector2, seed_id: String, cou
 		return
 	if tool in [Garden.Tool.CAN, Garden.Tool.TROWEL, Garden.Tool.SHEARS, Garden.Tool.BASKET] and not garden.market.tended_today:
 		patch["clover"] = garden.market.tend_with_clover()
+		for pet: String in Market.NEW_STEPS:
+			if garden.market.has_companion(pet) and garden.market.companion_mode(pet) == "follow":
+				var news := garden.market.befriend(pet)
+				patch["clover"] += ("\n" if patch["clover"] != "" and news != "" else "") + news
 		patch["market"] = garden.market.to_dictionary()
 	var say: String = patch.get("say", "")
 	patch.erase("say")

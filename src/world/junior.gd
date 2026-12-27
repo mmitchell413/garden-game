@@ -1,6 +1,7 @@
 class_name Junior
 extends Pet
-## Junior, the golden retriever: always glad, always sniffing at something, and rarely far away.
+## Junior, the golden retriever: always glad, always sniffing at something, and rarely far away. Once he
+## trusts somebody he follows his nose to things worth finding, and waits for them to catch up.
 
 ## A second stroke within this many seconds turns him onto his back.
 const BELLY_WAIT := 9.0
@@ -12,6 +13,31 @@ const LONG_RUN := 4.0
 const PANT_WAIT := 50.0
 const SHAKE_WAIT := 80.0
 
+## How far he smells something, and how close to it he stops.
+const SCENT := 34.0
+const FOUND := 1.7
+## He looks back once his gnome is this far behind, and gives up on one who stays there.
+const TOO_FAR := 6.5
+const CAUGHT_UP := 4.2
+const PATIENCE := 12.0
+const SCENT_WAIT := 70.0
+const MOST_LEADS := 3
+## A stranger calls out to whoever comes this close.
+const HAIL := 13.0
+const HAIL_WAIT := 14.0
+
+## What the world knows about where an animal can walk.
+var haunts: Haunts
+var _goal := Vector3.INF
+var _goal_key := ""
+var _waited := 0.0
+var _is_waiting := false
+var _scent_wait := 12.0
+## Where he has been today, by the night before.
+var _led: Dictionary[String, int] = {}
+var _leads := 0
+var _led_on := -1
+var _hail_wait := 0.0
 var _dog := JuniorModel.new()
 var _glad := 0.0
 var _last_stroke := INF
@@ -38,6 +64,7 @@ func rest() -> void:
 	super()
 	_glad = 0.0
 	_last_stroke = INF
+	_goal = Vector3.INF
 
 
 func call_over(who: int) -> void:
@@ -62,7 +89,7 @@ func stroke(who: int) -> void:
 
 ## Every computer keeps count, so everybody reads the same words.
 func wants_belly_rub() -> bool:
-	return _last_stroke < BELLY_WAIT and model.pose != PetModel.Pose.SLEEP
+	return Session.garden.market.bond(id) >= 2 and _last_stroke < BELLY_WAIT and model.pose != PetModel.Pose.SLEEP
 
 
 func _enjoy() -> void:
@@ -102,11 +129,156 @@ func _turn_up(gnome: Gnome, map: MapData) -> void:
 		_settle(PetModel.Pose.SHAKE, SHAKE_SECONDS)
 
 
+func _notice(gnome: Gnome, map: MapData, delta: float) -> bool:
+	_scent_wait -= delta
+	var market := Session.garden.market
+	if _scent_wait > 0.0 or market.helper() != id or model.pose in [PetModel.Pose.SLEEP, PetModel.Pose.BELLY, PetModel.Pose.SHAKE]:
+		return false
+	_scent_wait = 5.0
+	if market.bond(id) >= Market.BEST and market.gift_night != market.nights and _calm > 2.0 and not _is_indoors(position):
+		_scent_wait = SCENT_WAIT * 0.5
+		_glad = 4.0
+		_settle(PetModel.Pose.BOW, BOW_SECONDS)
+		_turn_to = _towards(gnome)
+		Session.pet_helped(id, gnome.peer_id, "Junior found something for you: %d %s!", true)
+		return true
+	return _pick_up_scent(gnome, map)
+
+
+## Looks for a way to the day's find, or else to something to gather.
+func _pick_up_scent(gnome: Gnome, map: MapData) -> bool:
+	var nights := Session.garden.market.nights
+	if _led_on != nights:
+		_led_on = nights
+		_leads = 0
+	var here := Vector2(position.x, position.z)
+	# Inside the fence there is gardening to do.
+	if not haunts or haunts.map != map or _is_indoors(position) or _leads >= MOST_LEADS or MapData.garden_distance(here) < 1.0:
+		return false
+	var smells := _smells(here, map)
+	if smells.is_empty():
+		return false
+	var grid := haunts.paths_around(here, SCENT + 2.0, map.ground_at(here))
+	for smell: Array in smells.slice(0, 4):
+		var line := haunts.walk(grid, here, smell[1])
+		if line.is_empty() or Vector2(line[-1].x, line[-1].z).distance_to(smell[1]) > 3.2 or not _is_open(line, map):
+			continue
+		_led[smell[0]] = nights
+		_leads += 1
+		_goal_key = smell[0]
+		_goal = map.on_ground(smell[1])
+		_path.assign(line)
+		_mode = Mode.LEAD
+		_waited = 0.0
+		_is_waiting = false
+		_stuck = 0.0
+		_glad = 3.0
+		Sounds.play_at("sniff", global_position + Vector3.UP * 0.3, -6.0)
+		Session.pet_helped(id, gnome.peer_id, "Junior has picked up a scent. Follow him!")
+		return true
+	_scent_wait = SCENT_WAIT * 0.5
+	return false
+
+
+func _is_open(line: PackedVector3Array, map: MapData) -> bool:
+	var from := position
+	for point in line:
+		if _flat(from, point) > 0.05 and not can_walk(from, point, map):
+			return false
+		from = point
+	return true
+
+
+## What there is to smell from here, the best first: a name and a place for each.
+func _smells(here: Vector2, map: MapData) -> Array:
+	var garden := Session.garden
+	var nights := garden.market.nights
+	var found: Array = []
+	var find := _todays_find(map)
+	if find.is_finite() and _led.get("find", -1) != nights and here.distance_to(find) < SCENT and here.distance_to(find) > 4.0:
+		found.append(["find", find])
+	var nodes: Array = []
+	for node: int in garden.wilds.standing:
+		var at: Vector2 = garden.wilds.standing[node]["at"]
+		var key := "node %d" % node
+		if _led.get(key, -1) != nights and here.distance_to(at) < SCENT and here.distance_to(at) > 5.0:
+			nodes.append([key, at])
+	nodes.sort_custom(func(a: Array, b: Array) -> bool: return here.distance_to(a[1]) < here.distance_to(b[1]))
+	found.append_array(nodes)
+	return found
+
+
+## Where today's discovery waits, while it can be made.
+static func _todays_find(map: MapData) -> Vector2:
+	var market := Session.garden.market
+	if Session.is_outing_done():
+		return Vector2.INF
+	if Place.here.id != Place.HOME:
+		var local := Market.LOCAL.on(Place.here.id, Session.clock.day, market.nights)
+		return Market.LOCAL.spot(Place.here, local, market.nights) if local != "" else Vector2.INF
+	var outing := Session.garden.outing
+	if outing.day != Session.clock.day or outing.action(Session.clock.hour, market) == "":
+		return Vector2.INF
+	return outing.point(map, Session.garden.first_days, market)
+
+
+func _lead(gnome: Gnome, map: MapData, away: float, delta: float) -> void:
+	if away > SCENT * 0.45 or (_goal_key == "find" and Session.is_outing_done()):
+		_stop_leading()
+		_set_off(gnome, map)
+		return
+	if _flat(position, _goal) < FOUND or (_path.size() <= 1 and (_path.is_empty() or _flat(position, _path[0]) < 0.4)):
+		_stop_leading()
+		_glad = 5.0
+		_settle(PetModel.Pose.BOW, 5.0)
+		_turn_to = _towards(gnome)
+		Sounds.play_at("woof", global_position + Vector3.UP, -7.0)
+		return
+	if away > (CAUGHT_UP if _is_waiting else TOO_FAR):
+		if not _is_waiting:
+			_is_waiting = true
+			_waited = 0.0
+		_waited += delta
+		_speed = move_toward(_speed, 0.0, 9.0 * delta)
+		model.pose = PetModel.Pose.STAND
+		rotation.y = rotate_toward(rotation.y, _towards(gnome), 2.4 * delta)
+		if _waited > PATIENCE:
+			_stop_leading()
+			_set_off(gnome, map)
+		return
+	_is_waiting = false
+	_walk(delta, 3.0)
+	if _mode != Mode.LEAD:
+		# He met something that was not there before.
+		_stop_leading()
+
+
+func _stop_leading() -> void:
+	_goal = Vector3.INF
+	_goal_key = ""
+	_scent_wait = SCENT_WAIT
+
+
 static func _is_raining() -> bool:
 	return Session.today().is_wet() and Session.today().strength_at(Session.clock.hour) > 0.0
 
 
+## A stranger at the gate, hoping to be noticed.
+func _hail(delta: float) -> void:
+	_hail_wait = maxf(_hail_wait - delta, 0.0)
+	_calm = 0.0
+	var gnome := (get_parent() as World).own_gnome()
+	if not gnome or gnome.position.distance_to(position) > HAIL:
+		return
+	_glad = maxf(_glad, 0.5)
+	if _hail_wait <= 0.0:
+		_hail_wait = HAIL_WAIT
+		Sounds.play_at("woof", global_position + Vector3.UP, -7.0)
+
+
 func _express(delta: float) -> void:
+	if not Session.garden.market.has_companion(id):
+		_hail(delta)
 	_glad = maxf(_glad - delta, 0.0)
 	_last_stroke += delta
 	_dog.delight = 1.0 if _glad > 0.0 else 0.35 if _speed > 2.0 else 0.0

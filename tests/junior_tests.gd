@@ -76,6 +76,7 @@ func _run(seconds: float, every := Callable()) -> void:
 
 func _test_company() -> void:
 	Session.start_solo(GnomeProfile.create("Moss", 0))
+	Session.garden.market.bonds = {"zen": 2, "junior": 2}
 	_world = World.new()
 	add_child(_world)
 	_world.enter()
