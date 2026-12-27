@@ -8,9 +8,9 @@ const SPAWN_SPREAD := 1.3
 ## The menu shows a slow stroll around the garden at this hour.
 const BACKDROP_HOUR := 9.2
 const MARKET_EARSHOT := 3.0
-## How often a second friends hear about a cat on the move, and the longest wait otherwise.
-const CAT_REPORTS := 12.0
-const CAT_REMINDER := 1.0
+## How often a second friends hear about an animal on the move, and the longest wait otherwise.
+const PET_REPORTS := 12.0
+const PET_REMINDER := 1.0
 
 var _favorite: Texture2D
 var _map: MapData
@@ -38,8 +38,10 @@ var _celebrating := 0.0
 var _perch_time := 0.0
 var _robin := Robin.new()
 var _zen := Zen.new()
-var _cat_wait := 0.0
-var _cat_told := {}
+var _junior := Junior.new()
+var _pets: Array[Pet] = [_junior, _zen]
+var _pet_wait: Dictionary[String, float] = {}
+var _pet_told: Dictionary[String, Dictionary] = {}
 var _soundscape := Soundscape.new()
 var _backdrop_camera := Camera3D.new()
 var _gnomes: Dictionary[int, Gnome] = {}
@@ -48,8 +50,10 @@ var _backdrop_time := 0.0
 
 
 func _ready() -> void:
-	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _clover, _zen, _backdrop_camera]:
+	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _clover, _junior, _zen, _backdrop_camera]:
 		add_child(piece)
+	for pet in _pets:
+		pet.others = _pets.filter(func(other: Pet) -> bool: return other != pet)
 	_clover.rest()
 	add_child(_soundscape)
 	_beds.build()
@@ -66,8 +70,10 @@ func _ready() -> void:
 		if _gnomes.has(id):
 			_gnomes[id].cast_line())
 	Session.wave_received.connect(_on_wave_received)
-	Session.cat_moved.connect(_zen.follow_state)
-	Session.cat_petted.connect(_on_cat_petted)
+	Session.pet_moved.connect(func(id: String, state: Dictionary) -> void:
+		if _pet(id):
+			_pet(id).follow_state(state))
+	Session.pet_stroked.connect(_on_pet_stroked)
 	Session.day_started.connect(func(_day: int, _notes: Array[String]) -> void: _weather.snap())
 	Session.tool_used.connect(_on_tool_used)
 	Session.garden_changed.connect(_hear_building)
@@ -218,6 +224,7 @@ func photo_focus(camera: Camera3D, crop: Rect2) -> Dictionary:
 func portrait_subject(camera: Camera3D, crop: Rect2) -> String:
 	var candidates := {
 		_clover: ["Clover", 0.31, 0.64], _zen: ["Zen", 0.6, 1.2],
+		_junior: ["Junior", 0.85, 1.7],
 		_scenery._visitors._snail: ["Snail", 0.08, 0.17],
 	}
 	var best := ""
@@ -315,14 +322,15 @@ func _guide_perch(gnome: Gnome) -> Vector3:
 
 func _reset_companions() -> void:
 	_clover.rest()
-	_zen.rest()
-	_cat_told = {}
-	_cat_wait = 0.0
+	for pet in _pets:
+		pet.rest()
+	_pet_told.clear()
+	_pet_wait.clear()
 
 
 func _companion_spot(id: String) -> Vector3:
-	if id == "zen" and _zen.visible:
-		return _zen.position
+	if _pet(id) and _pet(id).visible:
+		return _pet(id).position
 	if id == "clover" and _clover.visible:
 		return _clover.landing()
 	return Vector3.INF
@@ -332,14 +340,15 @@ func _on_companion_command(patch: Dictionary) -> void:
 	if not patch.has("companion"):
 		return
 	var market := Session.garden.market
-	if patch.companion == "zen":
-		_cat_told = {}
-		_cat_wait = 0.0
-		if not market.companion_here("zen"):
-			_zen.rest()
-			Session.cat = {}
-		elif market.companion_mode("zen") == "follow":
-			_zen.call_over(patch.by)
+	var pet := _pet(patch.companion)
+	if pet:
+		_pet_told.erase(pet.id)
+		_pet_wait.erase(pet.id)
+		if not market.companion_here(pet.id):
+			pet.rest()
+			Session.pets.erase(pet.id)
+		elif market.companion_mode(pet.id) == "follow":
+			pet.call_over(patch.by)
 	else:
 		_reset_invitation()
 		if not market.companion_here("clover"):
@@ -349,32 +358,41 @@ func _on_companion_command(patch: Dictionary) -> void:
 			_clover.greet()
 
 
-## The host's cat makes up his own mind, and everybody else's follows.
-func _mind_cat(delta: float) -> void:
+func _pet(id: String) -> Pet:
+	for pet in _pets:
+		if pet.id == id:
+			return pet
+	return null
+
+
+## The host's animals make up their own minds, and everybody else's follow.
+func _mind_pet(pet: Pet, delta: float) -> void:
 	if _gnomes.is_empty():
 		return
 	var market := Session.garden.market
-	if not market.companion_here("zen"):
-		if _zen.visible:
-			_zen.rest()
+	if not market.companion_here(pet.id):
+		if pet.visible:
+			pet.rest()
 		return
 	if not Session.is_host():
-		_zen.shadow(_gnomes, delta)
+		pet.shadow(_gnomes, delta)
 		return
-	_zen.live(_gnomes, _map, delta, market.stay_spot("zen"))
-	_cat_wait -= delta
-	if not _zen.visible or _cat_wait > 0.0:
+	pet.live(_gnomes, _map, delta, market.stay_spot(pet.id))
+	var wait: float = _pet_wait.get(pet.id, 0.0) - delta
+	_pet_wait[pet.id] = wait
+	if not pet.visible or wait > 0.0:
 		return
-	var state := _zen.state()
+	var state := pet.state()
 	# Say it again now and then, for whoever has just joined.
-	if state != _cat_told or _cat_wait < 1.0 / CAT_REPORTS - CAT_REMINDER:
-		_cat_wait = 1.0 / CAT_REPORTS
-		_cat_told = state
-		Session.share_cat(state)
+	if state != _pet_told.get(pet.id, {}) or wait < 1.0 / PET_REPORTS - PET_REMINDER:
+		_pet_wait[pet.id] = 1.0 / PET_REPORTS
+		_pet_told[pet.id] = state
+		Session.share_pet(pet.id, state)
 
 
 func _physics_process(delta: float) -> void:
-	_mind_cat(delta)
+	for pet in _pets:
+		_mind_pet(pet, delta)
 	var market := Session.garden.market
 	if not Session.is_active() or not market.companion_here("clover") or (market.clover_days == 0 and _perch_time <= 0.0):
 		_clover.rest()
@@ -484,26 +502,41 @@ func _on_pose_received(id: int, pose: Dictionary) -> void:
 		_gnomes[id].follow_pose(pose)
 
 
-func _on_cat_petted(by: int) -> void:
-	_zen.stroke(by)
+func _on_pet_stroked(id: String, by: int) -> void:
+	if _pet(id):
+		_pet(id).stroke(by)
 	if _gnomes.has(by):
 		_gnomes[by].stroke()
 
 
-## Close enough to stroke, and in front of the player at this computer.
-func can_pet() -> bool:
+## The animal close enough to stroke, and most squarely in front of the player at this computer, or "".
+func pet_in_reach() -> String:
 	var gnome := own_gnome()
-	if not gnome or not _zen.visible or _zen.is_petted() or absf(_zen.position.y - gnome.position.y) > 1.2:
-		return false
-	var toward := _zen.position - gnome.position
-	toward.y = 0.0
-	return toward.length() < Zen.REACH and (-gnome.global_basis.z).dot(toward.normalized()) > 0.8
+	var best := ""
+	var most := 0.8
+	if not gnome:
+		return best
+	for pet in _pets:
+		if not pet.visible or pet.is_petted() or absf(pet.position.y - gnome.position.y) > 1.2:
+			continue
+		var toward := pet.position - gnome.position
+		toward.y = 0.0
+		var facing := (-gnome.global_basis.z).dot(toward.normalized())
+		if toward.length() < Pet.REACH and facing > most:
+			most = facing
+			best = pet.id
+	return best
+
+
+func wants_belly_rub(id: String) -> bool:
+	return id == _junior.id and _junior.wants_belly_rub()
 
 
 func _on_wave_received(id: int) -> void:
 	if _gnomes.has(id):
-		if Session.garden.market.companion_mode("zen") == "follow":
-			_zen.call_over(id)
+		for pet in _pets:
+			if Session.garden.market.companion_mode(pet.id) == "follow":
+				pet.call_over(id)
 		_gnomes[id].wave()
 		if Session.clock.day == 2 and not Session.trail_leader:
 			_invited = false

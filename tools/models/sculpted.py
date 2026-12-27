@@ -36,13 +36,16 @@ def fuse(balls, voxel, triangles, relief, seed, detail=3.0):
     Balls are (centre, radius, stretch) in Godot's Y-up frame.
     """
     bm = bmesh.new()
-    for (x, y, z), radius, (sx, sy, sz) in balls:
-        made = bmesh.ops.create_icosphere(bm, subdivisions=3, radius=radius)
-        for v in made["verts"]:
-            v.co = Vector((v.co.x * sx + x, v.co.y * sz - z, v.co.z * sy + y))
-    mesh = bpy.data.meshes.new("sculpt")
-    bm.to_mesh(mesh)
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1)
+    ball = [v.co.copy() for v in bm.verts]
+    sides = [[v.index for v in f.verts] for f in bm.faces]
     bm.free()
+    corners, joined = [], []
+    for (x, y, z), radius, (sx, sy, sz) in balls:
+        joined += [[i + len(corners) for i in side] for side in sides]
+        corners += [(v.x * radius * sx + x, v.y * radius * sz - z, v.z * radius * sy + y) for v in ball]
+    mesh = bpy.data.meshes.new("sculpt")
+    mesh.from_pydata(corners, [], joined)
     shape = bpy.data.objects.new("sculpt", mesh)
     scene = bpy.data.scenes.new("sculpt")
     scene.collection.objects.link(shape)

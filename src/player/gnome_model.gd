@@ -257,7 +257,7 @@ func brush() -> void:
 	_brush_left = ToolModel.BRUSH_SECONDS
 
 
-## Strokes the cat with the free hand.
+## Strokes a companion with the free hand.
 func stroke() -> void:
 	_stroke_left = STROKE_SECONDS
 

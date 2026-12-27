@@ -43,6 +43,11 @@ func _ready() -> void:
 	Session.garden_replaced.connect(refresh)
 
 
+## Where it begins on the screen, with what it says about the tool in hand.
+func top() -> float:
+	return _detail.global_position.y if _detail.visible else _slots[0].global_position.y
+
+
 func use_belt(belt: ToolBelt) -> void:
 	_belt = belt
 	belt.picked_tool.connect(refresh)
