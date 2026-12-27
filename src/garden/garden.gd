@@ -1097,6 +1097,8 @@ func gather(id: int, tool: Tool, feet: Vector2, allowance := 0.0) -> Dictionary:
 	var is_done: bool = node["left"] <= 0
 	if is_done:
 		wilds.standing.erase(id)
+	if kind == "pinecone":
+		market.note_pinecones()
 	return {"nodes": {id: null if is_done else node.duplicate()}, "market": market.to_dictionary(),
 		"gathered": {"kind": kind, "at": node["at"], "tool": tool, "first": is_first}}
 
@@ -1688,6 +1690,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	market.tended_today = false
 	market.new_day_with_friends()
 	report["mail"] = market.post.deliver(tomorrow, Place.here.id, market.nights)
+	ForgottenStash.come_up(self, tomorrow, report)
 	report["asking"] = market.pass_night(market.nights, _crops_in_reach(tomorrow.day), growing_elsewhere)
 	report["in_stock"] = market.new_on_the_shelf()
 	report["rescued"] = market.rescue(plants.keys().any(func(id: int) -> bool: return stage_of(id) != Stage.SPENT))

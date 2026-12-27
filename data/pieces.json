@@ -603,5 +603,15 @@
 		"name": "portrait of Pebble", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["pebble", 5],
 		"hangs": true, "tall": 0.82, "foot": [0.7, 0.15], "cost": 0, "craft": {"wood": 2, "clay": 1},
 		"note": "She held still for three days. Hangs on a cottage wall."
+	},
+	"hollow_stump": {
+		"name": "hollow stump nest", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["hazel", 4],
+		"tall": 0.72, "foot": [1.2, 1.2], "cost": 0, "craft": {"wood": 3, "moss": 2, "pinecone": 2},
+		"note": "Hazel curls up in here when you are close by. She did the stocking herself."
+	},
+	"hazel_portrait": {
+		"name": "portrait of Hazel", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["hazel", 5],
+		"hangs": true, "tall": 0.82, "foot": [0.7, 0.15], "cost": 0, "craft": {"wood": 2, "clay": 1},
+		"note": "She sat still for exactly one pinecone. Hangs on a cottage wall."
 	}
 }

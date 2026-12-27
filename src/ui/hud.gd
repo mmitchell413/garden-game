@@ -839,6 +839,9 @@ func _first_target() -> String:
 
 func _local_target() -> String:
 	var market := Session.garden.market
+	if Place.here.id == Market.HAZEL_PLACE and market.is_stump_bare() and _belt._is_facing(Market.HAZEL_SPOT):
+		if Vector2(_belt.global_position.x, _belt.global_position.z).distance_to(Market.HAZEL_SPOT) <= OldStump.REACH:
+			return "stump"
 	var id := Market.LOCAL.on(Place.here.id, Session.clock.day, market.nights)
 	if id == "" or Market.LOCAL.is_found(market, Place.here.id):
 		return _ground_target()
@@ -1137,6 +1140,9 @@ func _prompt_text() -> String:
 	var wait_words: String = Market.GROUNDS.hint(Place.here, Session.clock.day, Session.clock.hour, Session.garden.market, Vector2(_belt.global_position.x, _belt.global_position.z))
 	if wait_words != "":
 		return wait_words
+	if first_action == "stump":
+		var cones: int = Session.garden.market.materials.get("pinecone", 0)
+		return "{interact}   Leave %d pinecones" % Market.HAZEL_CONES if cones >= Market.HAZEL_CONES else "Bring %d pinecones for the stump   ·   You have %d" % [Market.HAZEL_CONES, cones]
 	if first_action.begins_with("local/"):
 		return "{interact}   " + Market.LOCAL.FINDS[first_action.get_slice("/", 1)]["verb"]
 	if first_action.begins_with("project/"):

@@ -55,6 +55,8 @@ static func worked(market: Market, words: String) -> Dictionary:
 
 
 static func add_material(market: Market, id: String, count: int) -> void:
+	if id == "pinecone":
+		market.note_pinecones()
 	market.materials[id] = market.materials.get(id, 0) + count
 
 

@@ -1,5 +1,5 @@
-"""The companions' own places: Zen's basket, Junior's cushion, Clover's rail, Pebble's flowerpot and
-their portraits.
+"""The companions' own places: Zen's basket, Junior's cushion, Clover's rail, Pebble's flowerpot,
+Hazel's hollow stump and the old one where she is met, and their portraits.
 Run with Blender --background --python tools/models/cozy.py, or plain python with bpy installed.
 Optional -- NAME ... selects pieces. Follow with finish.py.
 """
@@ -13,7 +13,7 @@ from mathutils import Vector, noise
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cottage import Relief
 from decorations import BRICK, GOLD, LEAF, SAGE, ball, beam, bloom, board, flat, hoop, weaver
-from decorations_more import BARK, put, spin, tuft
+from decorations_more import BARK, pinecone, put, spin, tuft
 from decorations_finds import FLEECE, moss_pad, smooth
 from garden_kit import O, X, Y, Z, add, mul, paint, sub, unit
 from gathering import WILLOW, WILLOW_DARK, stone
@@ -365,7 +365,147 @@ def clover_portrait():
     frame("clover_portrait", "d9c7a2", SKY, feather)
 
 
-ALL = (willow_basket, dog_cushion, landing_rail, zen_portrait, junior_portrait, clover_portrait, flowerpot_hide, pebble_portrait)
+def trunk(m, high, seed, inner=None, floor=0, turns=12, roots=7, grown=.5):
+    """What is left of a fir: bark that flares into roots, with moss on it. "high" gives the height of the
+    broken edge at an angle, +Z being pi/2. With "inner" it is a hollow of that radius down to "floor"."""
+    n = 132
+
+    def bark(a, k):
+        # Deep furrows that run up the trunk and wander a little.
+        b = a+.10*sin(k*4+seed)
+        return .5-1.6*abs(noise.noise(Vector((cos(b)*6, sin(b)*6, seed+k*.8))))+.35*noise.noise(Vector((cos(b)*15, sin(b)*15, seed+k*3)))
+
+    def row(k, r, shade, inside=False):
+        out = []
+        for i in range(n):
+            a = i*tau/n
+            top = high(a)
+            y = (floor+(top-floor)*k) if inside else -.06+(top+.06)*k
+            q = r
+            if not inside:
+                low = max(0, 1-y/.24)
+                q *= 1+.24*low*low*(.5+.5*cos(roots*a+seed))**2+.09*low+.055*bark(a, k)
+            else:
+                q *= 1+.05*noise.noise(Vector((cos(a)*3, sin(a)*3, y*5+seed)))
+            tone = paint("6b4b38", shade*(1+.42*bark(a, k)))
+            if inside:
+                tone = paint("b58350", shade*(1+.35*noise.noise(Vector((cos(a)*9, sin(a)*9, y*2)))))
+            green = 0 if inside else smooth(.05, .5, noise.noise(Vector((cos(a)*1.8+seed, sin(a)*1.8, y*3)))+grown*.7)*smooth(.02, .16, y)
+            tone = tuple(c*(1-.7*green)+d*.7*green for c, d in zip(tone, paint("6f8a3c", shade)))
+            out.append(m.point((q*cos(a), y, q*sin(a)), tone))
+        return out
+    rows = [row(k/turns, .47-.05*k/turns, .6+.45*smooth(0, .5, k/turns)) for k in range(turns)]+[row(1, .41, 1.12)]
+    if inner:
+        rows += [row(1, inner+.03, 1.15, True), row(.9, inner, .98, True), row(.5, inner-.005, .72, True), row(0, inner-.02, .5, True)]
+    for a, b in zip(rows, rows[1:]):
+        m.strip(b, a)
+    return rows[-1]
+
+
+def shelf_fungus(m, a, r, y, w):
+    """A bracket of turkey tail, in bands."""
+    way = (cos(a), 0, sin(a))
+    side = (-sin(a), 0, cos(a))
+    last = None
+    for k, tone in ((.05, "7a5a44"), (.35, "a9764a"), (.55, "6d5145"), (.78, "c79a5e"), (1, "f1dfb5"), (.97, "e8d3a6"), (.2, "cbb48a")):
+        under = k in (.97, .2)
+        ring = []
+        for i in range(15):
+            t = pi*i/14
+            q = w*k*(1+.05*sin(5*t))
+            ring.append(m.point(add(mul(way, r-.012+q*.8*sin(t)), mul(side, q*cos(t)), (0, y+.012*(1-k)-(.012 if under else 0)+.010*sin(t)*k, 0)), paint(tone)))
+        if last:
+            for i in range(14):
+                m.faces.extend([(last[i], ring[i], ring[i+1]), (last[i], ring[i+1], last[i+1])])
+        last = ring
+
+
+def old_stump():
+    """Cut long ago, low enough to hop onto. The top is at 0.3 and has rings and a rim of moss."""
+    m = Relief()
+    rim = [m.points[k] for k in trunk(m, lambda a: .30, 3, turns=5)]
+    n = len(rim)
+    last = None
+    for j in range(15):
+        k = 1-j/15
+        ring = []
+        for i in range(n):
+            a = i*tau/n
+            q = k*sqrt(rim[i][0]**2+rim[i][2]**2)
+            line = .5+.5*sin(k*58+.5*sin(3*a))
+            tone = paint("d9a968", .80+.24*line-.16*smooth(.8, 1, k))
+            crack = smooth(.10, .02, abs(sin((a-.6)*1.5)))*smooth(.15, .6, k)
+            grey = .35*smooth(-.1, .5, noise.noise(Vector((q*cos(a)*4, q*sin(a)*4, 2))))
+            tone = tuple((c*(1-grey)+d*grey)*(1-.4*crack) for c, d in zip(tone, paint("a99b84")))
+            ring.append(m.point((q*cos(a), .301+.004*line*k-.006*crack, q*sin(a)), tone))
+        if last:
+            m.strip(ring, last)
+        last = ring
+    m.faces.extend((last[0], last[i+1], last[i]) for i in range(1, n-1))
+    moss_pad(m, (-.27, .285, -.20), (.17, .035, .15), 110, 5)
+    moss_pad(m, (-.36, .10, .16), (.13, .10, .13), 90, 8)
+    moss_pad(m, (.38, .04, -.22), (.15, .07, .13), 90, 9)
+    for a, y, w in ((.55, .15, .085), (.82, .19, .06), (.40, .21, .05), (2.75, .13, .07)):
+        shelf_fungus(m, a, .43, y, w)
+    tuft(m, (-.50, 0, -.30), .20, .34, 13, .034, start=.4)
+    tuft(m, (.52, 0, .12), .13, .22, 9, .028, start=1.6)
+    for x, z, h in ((-.52, .26, .10), (-.58, .19, .07), (-.46, .33, .06)):
+        m.sweep([((x, -.01, z), .012, .8), ((x+.004, h, z), .009, 1)], "f0e2c4", 10, X)
+        ball(m, (x+.004, h+.004, z), (.030, .020, .030), "c98a4a", 18)
+    save(m, "old_stump")
+
+
+def stump_cones():
+    """What Hazel is offered: three pinecones, at the height of the stump."""
+    m = Relief()
+    for i, (x, z, a) in enumerate(((.24, .12, .4), (.12, .27, 2.0), (.28, -.07, 3.6))):
+        pinecone(m, (x, .335, z), .085, pi/2, a, 40, 1.1)
+    save(m, "stump_cones")
+
+
+def hollow_stump():
+    """A hollow stump with a high back and a low doorstep towards +Z. Hazel lies on the moss at 0.16."""
+    m = Relief()
+
+    def high(a):
+        s = sin(a)
+        jag = .035*sin(5*a+1)+.022*sin(11*a)
+        return .23+.42*smooth(.55, -.75, s)+jag*smooth(.8, -.2, s)
+    trunk(m, high, 6, inner=.365, floor=.10, grown=.35)
+    moss_pad(m, (0, .055, 0), (.36, .10, .36), 330, 5)
+    # Dry leaves she has carried in.
+    for i in range(16):
+        a = i*2.4
+        r = .13+.17*((i*.618) % 1)
+        root = (r*cos(a), .155, r*sin(a))
+        plume(m, root, add(root, (.10*cos(a+1.1), .02, .10*sin(a+1.1))), .032, ("c98a3e", "b5643a", "d9ab56")[i % 3], normal=Y, thickness=.2)
+    moss_pad(m, (-.33, .56, -.24), (.13, .035, .11), 80, 4)
+    moss_pad(m, (.40, .05, .14), (.13, .08, .13), 90, 8)
+    for a, y, w in ((3.35, .28, .095), (3.6, .37, .07), (3.15, .20, .06), (-.35, .34, .08), (-.15, .26, .06)):
+        shelf_fungus(m, a, .43, y, w)
+    # The winter store by the door.
+    for i, (x, y, z, a) in enumerate(((.40, .05, .40, .5), (.52, .05, .30, 2.4), (.47, .13, .36, 1.4), (-.42, .05, .42, 4.0))):
+        pinecone(m, (x, y, z), .080, pi/2, a, 36, 1.1)
+    for x, z in ((-.52, .32), (-.33, .52), (.33, .54)):
+        ball(m, (x, .028, z), (.028, .034, .028), "b9793e", 16)
+        ball(m, (x, .054, z), (.031, .016, .031), "7a5638", 16)
+    tuft(m, (-.52, 0, -.20), .17, .36, 12, .032, start=.7)
+    save(m, "hollow_stump")
+
+
+def acorn(m, at, tone):
+    x, y, z = at
+    ball(m, (x, y-.010, z), (.021, .027, .012), tone, 20)
+    ball(m, (x, y+.012, z+.001), (.026, .014, .014), "6b4a32", 20)
+    m.sweep([((x, y+.022, z), .004, 1), ((x+.006, y+.038, z), .003, 1)], "6b4a32", 6, Z)
+
+
+def hazel_portrait():
+    frame("hazel_portrait", "7d4a2e", "7fa35c", acorn, "d49a4e", flowers="d9793f")
+
+
+ALL = (willow_basket, dog_cushion, landing_rail, zen_portrait, junior_portrait, clover_portrait, flowerpot_hide, pebble_portrait,
+       old_stump, stump_cones, hollow_stump, hazel_portrait)
 
 if __name__ == "__main__":
     wanted = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []

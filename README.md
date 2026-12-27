@@ -33,9 +33,9 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | M | Places, with maps, gardens and neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
 | C | Today: what the garden needs, the calendar and forecast, and letters |
-| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, brush the flowers of a crop, or pet Zen, Junior or Pebble |
+| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, brush the flowers of a crop, or pet Zen, Junior, Pebble or Hazel |
 | Y and N | Agree to a trip a friend suggests, or not yet |
-| G | Wave, which also calls Zen, Junior and Pebble over while they're following |
+| G | Wave, which also calls Zen, Junior, Pebble and Hazel over while they're following |
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Friends, settings, all keys and the way out. Esc also closes any page |
 
@@ -247,20 +247,26 @@ beside him to pet him. Once he feels at home, pet him again for a belly rub.
 picked five plants there. Say hello with **E**. She never hurries, but whoever stops to work soon finds
 her coming up behind. While she is new she tucks into her shell when you pet her.
 
+**Hazel**, an American red squirrel, watches the old stump by the gate of Mossy Wood. Gather pinecones on five
+different days in any garden, then leave three on the stump with **E**, and she comes out of the trees for them.
+Say hello with **E**. She is never still for long, and once she feels at home she sits beside you with a pinecone.
+
 Friendship grows a step on every day that you pet them or garden with them, up to five steps, and
-never drops. At step 3 each one starts to help, and one of Zen, Junior and Pebble helps each day. Pick who on the
+never drops. At step 3 each one starts to help, and one of Zen, Junior, Pebble and Hazel helps each day. Pick who on the
 Companions page. After dusk **Zen** stares at animals that your journal is missing. **Junior** sniffs
 out the day's find or something to gather outside the garden fence and leads you there, up to three
 times a day. **Pebble** goes to rest beside the plant that will need you soonest, whether for water or for
-picking. As your best friend, Zen keeps watch by day too, Junior brings you two of the
-garden's materials once a day, and Pebble tells you what the plant needs and when.
+picking. **Hazel** buries a seed at the edge of a bed every few days and forgets it, so a surprise seedling comes up
+there the next morning. When the bed has filled up by then, the seed goes in your seed box. As your best friend, Zen keeps watch by day too, Junior brings you two of the
+garden's materials once a day, Pebble tells you what the plant needs and when, and Hazel buries seeds
+every other day instead of every third, some of them rare.
 
 A devoted companion, at step 4, deserves a place of its own. Craft Zen's willow basket, Junior's big
-cushion, Pebble's flowerpot hideaway and Clover's landing rail under **Inventory → Craft**, and place them like any decoration. Zen,
-Junior and Pebble nap in theirs when you are close by, in the garden or in the cottage, and Clover lands on her
+cushion, Pebble's flowerpot hideaway, Hazel's hollow stump and Clover's landing rail under **Inventory → Craft**, and place them like any decoration. Zen,
+Junior, Pebble and Hazel nap in theirs when you are close by, in the garden or in the cottage, and Clover lands on her
 rail while you work near it. At step 5 you can frame a portrait of each for the cottage wall.
 
-Open **Journal → Companions** with **J** to choose who comes along: Zen, Junior, Clover and Pebble, together or not at all.
+Open **Journal → Companions** with **J** to choose who comes along: Zen, Junior, Clover, Pebble and Hazel, together or not at all.
 Choose **Stay here** to keep an animal in their current spot. Clover finishes landing
 and the others can still be petted. They wait there even if you travel or reload the garden.
 Choose **Follow me** to bring them back, **Put away** to take them out of view,

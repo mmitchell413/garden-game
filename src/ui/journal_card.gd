@@ -23,6 +23,11 @@ const PETS := {
 		"facts": "Pebble keeps her own pace, but she always turns up. Wave with {wave} to call her when she's following. Press {interact} beside her to pet her.",
 		"clue": "Pick five plants in Prairie Rise, then look for a big oak leaf just outside the garden gate.",
 	},
+	"hazel": {
+		"name": "Hazel", "kind": "American red squirrel   ·   Garden squirrel", "scale": 0.58,
+		"facts": "Hazel is never still for long. Wave with {wave} to call her when she's following. Press {interact} beside her to pet her.",
+		"clue": "Gather pinecones on five different days, then leave three on the old stump by the gate of Mossy Wood.",
+	},
 }
 
 const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Mammals", "Frogs & snakes", "Water life", "Finds"]
@@ -981,7 +986,7 @@ func _show_pet(id: String) -> void:
 		_record.text = "Still to meet"
 	_model.mesh = null
 	_model.rotation.y = PI - 0.42
-	var animal: PetModel = JuniorModel.new() if id == "junior" else TurtleModel.new() if id == "pebble" else ZenModel.new()
+	var animal: PetModel = JuniorModel.new() if id == "junior" else TurtleModel.new() if id == "pebble" else HazelModel.new() if id == "hazel" else ZenModel.new()
 	_visitor_model = animal
 	animal.pose = PetModel.Pose.SIT
 	_model.add_child(animal)

@@ -72,6 +72,9 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 | `chirr` | 0.8 | Small friendly turtle making one short soft low chirr, a tiny round creaky hum, warm and content. Close-up, dry recording, quiet, cute, not a frog. |
 | `huff` | 0.8 | Small box turtle pulling into its shell, one soft short breath of air puffed out, then a tiny hollow wooden tap as the shell closes. Close-up, dry recording, gentle, quiet, not a snake hiss. |
 | `munch` | 1.4 | Small turtle slowly nibbling a crisp lettuce leaf, three soft gentle crunchy bites. Close-up, dry recording, quiet and cozy, no slurping, no wet mouth sounds. |
+| `chatter` | 0.9 | Small friendly red squirrel greeting, five or six quick soft round chirps in a row, low in pitch for a squirrel. Close-up, dry recording, quiet and cute, not shrill, not angry. |
+| `nibble` | 1.3 | Squirrel nibbling a dry pinecone with tiny teeth, light quick crisp nibbles with small pauses. Close-up, dry recording, very quiet and cozy, no mouth sounds. |
+| `scratch` | 1.2 | Small paws digging quickly in loose garden soil, soft light scratching and a few crumbs of earth. Close-up, dry recording, gentle. |
 | `voice` | 1.3 | Small friendly storybook gnome mumbling a short cheerful wordless greeting, warm gentle murmur, no real words. Close-up, dry recording. |
 | `thunder` | 5 | Soft low thunder rolling far away behind hills, slow and cozy, no crack. |
 | `cue_sprout` | 1.6 | Two soft rising kalimba notes, warm and simple, short game chime. |
@@ -106,4 +109,4 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 | `loop_fire` | 22 | Small cozy campfire burning low, soft warm crackle and gentle flutter of flames, a few quiet pops, steady. Close-up, no loud snaps. |
 | `loop_hive` | 22 | Low soft hum of a contented honeybee hive, many small bees murmuring together, warm and steady, far from alarming. |
 
-`chirr`, `huff` and `munch` (Pebble) are still the computer-made stand-ins of `tools/sounds/make_sounds.py`. Their prompts above have not been run yet.
+`chirr`, `huff` and `munch` (Pebble) and `chatter`, `nibble` and `scratch` (Hazel) are still the computer-made stand-ins of `tools/sounds/make_sounds.py`. Their prompts above have not been run yet.

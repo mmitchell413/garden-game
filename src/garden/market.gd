@@ -134,7 +134,7 @@ var jobs: Dictionary[String, int] = {}
 ## Garden -> the night count when somebody last left it.
 var left_on: Dictionary[String, int] = {}
 ## Companions follow by default. A stay belongs to one garden, even after a trip.
-const COMPANIONS := {"zen": "Zen", "junior": "Junior", "clover": "Clover", "pebble": "Pebble"}
+const COMPANIONS := {"zen": "Zen", "junior": "Junior", "clover": "Clover", "pebble": "Pebble", "hazel": "Hazel"}
 var companions: Dictionary[String, Dictionary] = {}
 ## A single bluebird travels with the whole garden party.
 var clover_days := 0
@@ -159,6 +159,21 @@ const PEBBLE_PLACE := "prairie"
 const PEBBLE_PICKS := 5
 const PEBBLE_SPOT := Vector2(-4.2, 12.9)
 var prairie_picks := 0
+## Hazel watches an old stump in Mossy Wood once pinecones have been gathered on this many days, and
+## comes for the ones that somebody leaves there.
+const HAZEL_PLACE := "mossy"
+const HAZEL_SPOT := Vector2(6.4, 13.2)
+const HAZEL_DAYS := 5
+const HAZEL_CONES := 3
+var cone_days := 0
+var cone_night := -1
+var cones_left := false
+## Something everybody should hear about soon. The host's game passes it on.
+var unheard := ""
+## Place id -> what Hazel has buried there: "species", "spot" and "night". See forgotten_stash.gd.
+var stashes: Dictionary[String, Dictionary] = {}
+## The night before she last buried something.
+var stash_night := -99
 ## The steps of friendship at which a companion begins to help, and helps even more.
 const HELPS := 3
 const BEST := 5
@@ -182,6 +197,13 @@ const NEW_STEPS := {
 		3: "Pebble trusts you! She'll go and rest beside the plant that needs you next.",
 		4: "Pebble is devoted to you! A flowerpot hideaway is new in Craft.",
 		5: "Pebble is your best friend! She'll let you know what a plant needs and when, and her portrait is new in Craft.",
+	},
+	"hazel": {
+		1: "Hazel is coming along with you! Find her in Journal → Companions.",
+		2: "Hazel feels at home with you. She'll sit beside you now and nibble a pinecone.",
+		3: "Hazel trusts you! Now and then she'll bury a seed in a bed, and forget where.",
+		4: "Hazel is devoted to you! A hollow stump nest is new in Craft.",
+		5: "Hazel is your best friend! She buries seeds more often, and rarer ones too, and her portrait is new in Craft.",
 	},
 }
 const CLOVER_FINDS := ["pansy", "dill", "sunflower", "zinnia", "calendula"]
@@ -559,6 +581,29 @@ func pick_near_pebble(place_id: String, count: int) -> String:
 	return "A big oak leaf just outside the garden gate moved. Is somebody under it?" if prairie_picks >= PEBBLE_PICKS else ""
 
 
+## Counts the days with pinecones until Hazel shows herself.
+func note_pinecones() -> void:
+	if has_companion("hazel") or cone_days >= HAZEL_DAYS or cone_night == nights:
+		return
+	cone_night = nights
+	cone_days += 1
+	if cone_days >= HAZEL_DAYS:
+		unheard = "Somebody small and red has been counting your pinecones. She might like a few on the old stump by the gate of Mossy Wood."
+
+
+## Whether the old stump waits for a few pinecones.
+func is_stump_bare() -> bool:
+	return cone_days >= HAZEL_DAYS and not cones_left and not has_companion("hazel")
+
+
+func leave_cones() -> bool:
+	if not is_stump_bare() or materials.get("pinecone", 0) < HAZEL_CONES:
+		return false
+	materials["pinecone"] -= HAZEL_CONES
+	cones_left = true
+	return true
+
+
 ## Whoever's talent counts today, or "". Clover always finds her seeds.
 func helper() -> String:
 	if helped != "":
@@ -612,6 +657,17 @@ func restore_friends(raw: Variant) -> void:
 	gift_night = raw.gift_night if raw.get("gift_night") is int else -1
 	prairie_picks = maxi(raw.prairie_picks, 0) if raw.get("prairie_picks") is int else 0
 	helped = raw.helped if raw.get("helped") in NEW_STEPS else ""
+	cone_days = clampi(raw.cone_days, 0, HAZEL_DAYS) if raw.get("cone_days") is int else 0
+	cone_night = raw.cone_night if raw.get("cone_night") is int else -1
+	cones_left = is_same(raw.get("cones_left"), true)
+	stash_night = raw.stash_night if raw.get("stash_night") is int else -99
+	stashes.clear()
+	if raw.get("stashes") is Dictionary:
+		for place_id: Variant in raw.stashes:
+			var stash: Variant = raw.stashes[place_id]
+			if place_id is String and Place.find(place_id) and stash is Dictionary and stash.get("species") is String and Species.find(stash.species) \
+					and stash.get("spot") is Vector2 and stash.spot.is_finite() and stash.get("night") is int:
+				stashes[place_id] = {"species": stash.species, "spot": stash.spot, "night": stash.night}
 
 
 func tend_with_clover() -> String:
@@ -863,7 +919,8 @@ func to_dictionary() -> Dictionary:
 		"materials": materials.duplicate(), "crafted": crafted.duplicate(),
 		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "met_on": met_on.duplicate(), "grounds": grounds.duplicate(), "jobs": jobs.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today, "companions": companions.duplicate(true),
-		"friends": {"bonds": bonds.duplicate(), "greeted": greeted.duplicate(), "chosen": chosen_helper, "petted": last_petted, "helped": helped, "gift_night": gift_night, "prairie_picks": prairie_picks},
+		"friends": {"bonds": bonds.duplicate(), "greeted": greeted.duplicate(), "chosen": chosen_helper, "petted": last_petted, "helped": helped, "gift_night": gift_night, "prairie_picks": prairie_picks,
+			"cone_days": cone_days, "cone_night": cone_night, "cones_left": cones_left, "stashes": stashes.duplicate(true), "stash_night": stash_night},
 	}
 
 

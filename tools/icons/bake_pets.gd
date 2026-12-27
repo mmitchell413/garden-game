@@ -1,5 +1,5 @@
 extends Node
-## Takes Junior's and Pebble's portraits for the last cells of details.png, beside Zen's painted one. Run it
+## Takes Junior's, Pebble's and Hazel's portraits for the last cells of details.png, beside Zen's painted one. Run it
 ## again after changing a model. Needs a screen, or Xvfb.
 ##
 ##     godot --path . tools/icons/bake_pets.tscn
@@ -48,6 +48,15 @@ func _ready() -> void:
 	middle = Vector3(0.0, 0.25, -0.07)
 	camera.look_at_from_position(middle + Vector3(-0.75, 0.28, -1.0) * 5.0, middle)
 	await _take(view, turtle, ToolIcons.Detail.PEBBLE, false)
+	turtle.free()
+	var squirrel := HazelModel.new()
+	squirrel.pose = PetModel.Pose.GROOM
+	view.add_child(squirrel)
+	squirrel.snap()
+	camera.size = 1.4
+	middle = Vector3(0.0, 0.52, -0.05)
+	camera.look_at_from_position(middle + Vector3(-0.8, 0.12, -1.0) * 5.0, middle)
+	await _take(view, squirrel, ToolIcons.Detail.HAZEL, false)
 	get_tree().quit()
 
 
