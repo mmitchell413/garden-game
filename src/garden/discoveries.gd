@@ -147,8 +147,8 @@ func clue(hour: float, market: Market, site: String) -> String:
 		"bath": return "Fill the dry birdbath by the cottage flowers for the thirsty birds."
 		"moths": return "After 8 pm, wave by the moonflowers %s." % ["past Mole Road", "on the path to market", "at the bend before the pond"][variant]
 		"packet": return "Something rustled under the leaves %s." % ["by the cottage barrel", "beside the garden gate", "between the cottage mushrooms and the fence"][variant]
-		"rings": return "Three rings on the pond. Watch the water beside the bamboo rod."
-		"frog": return "A frog is singing just past the rod. Wave beside its lily pad to answer."
+		"rings": return "Three rings on the pond. Watch the water at the end of the path."
+		"frog": return "A frog is singing along the pond bank. Wave beside its lily pad to answer."
 		"ribbon": return "Bring the ribbon to Pip's seed stall." if stage else "Pip lost a ribbon. Follow the red scraps beyond the far gate to the market sign."
 		"bells": return "Paired bells near the Mole Road. Follow the swaying blooms along the pond path."
 		"wings":
@@ -195,7 +195,7 @@ func point(map: MapData, first, market: Market) -> Vector2:
 		"bath": return BATH
 		"moths": return MOTHS[variant]
 		"packet": return LEAVES[variant]
-		"rings": return map.rod
+		"rings": return map.fishing_bank
 		"frog": return FROG
 		"ribbon": return map.stalls.pip if stage else RIBBON
 		"bells": return BELLS
@@ -303,8 +303,8 @@ func trail(feet: Vector2, map: MapData, market: Market, hour: float) -> Dictiona
 			if stage == 0:
 				return _change("The fireflies drift toward the %s mushrooms." % Market.TRAILS[(variant + 1) % 3], false)
 			return _change("The fireflies gather for a midnight dance.")
-	if active("rings") and feet.distance_to(map.rod) <= MapData.FISH_REACH:
-		var patch := _change("A %s leapt by the reeds. Try the rod or let it swim." % Market.FISH.NAMES[fish_index()])
+	if active("rings") and feet.distance_to(map.fishing_bank) <= MapData.FISH_REACH:
+		var patch := _change("A %s leapt by the reeds. Look for bubbles when you want to fish." % Market.FISH.NAMES[fish_index()])
 		patch.leap = fish_index()
 		return patch
 	if active("lantern") and hour >= Market.FIREFLY_HOUR and not market.has_plan("moon_lamp") and feet.distance_to(map.mooncaps[variant]) <= 2.25:

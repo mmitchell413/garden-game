@@ -3,7 +3,7 @@ Optional -- NAME ... selects pieces (moving parts are built with their parent).
 Follow with finish.py including the separate pea, plank, ball, handle and pin.
 """
 import sys
-from math import copysign, cos, pi, sin, tau
+from math import copysign, cos, pi, sin, sqrt, tau
 from pathlib import Path
 
 import bpy
@@ -27,6 +27,20 @@ def pin(m, x, y, z, r=.018):
     collar(m, (x, y, z), r, .015, BRASS, Z, 12)
 
 
+def boot_print(m, x, y, z, turn, tone, tread, size=1):
+    """A sole and a heel pressed flat, toe towards -Z before turning."""
+    part = Relief()
+    flat(part)
+    sole = [(.054*cos(i*tau/20)*(1+.08*sin(i*tau/20)), .035+.07*sin(i*tau/20)) for i in range(20)]
+    heel = [(.042*cos(i*tau/16), -.075+.034*sin(i*tau/16)) for i in range(16)]
+    for outline in (sole, heel):
+        part.slab(outline, 0, .007, tone, .003, closed=True)
+    part.plane()
+    for v, half in ((.072, .03), (.042, .043), (.012, .042), (-.075, .03)):
+        part.cord([(-half, .008, -v+.008), (0, .008, -v-.008), (half, .008, -v+.008)], .005, tread, 5, Y)
+    put(m, part, (x, y, z), spin(Y, turn), size=size)
+
+
 def hopping_round():
     m = Relief()
     bark_round(m, .385, .28, seed=2)
@@ -35,9 +49,8 @@ def hopping_round():
         moss(m, p, .076, 7, .043)
         if i == 0:
             bloom(m, add(p, (.01, .052, .01)), (.7, 1, .6), .05, CREAM)
-    # A child's carved trail mark beside the growth rings.
-    for sign in (-1, 1):
-        m.cord([(sign*.09, .28, .09), (0, .28, -.04)], .011, RUSSET, 7, Y)
+    # A child's carved footprint: hop here.
+    boot_print(m, 0, .277, 0, .25, "9a5a34", "e2ac70", 1.35)
     save(m, "hopping_round")
 
 
@@ -71,10 +84,24 @@ def cutout(m, outline, back, front, color):
     rows = []
     for z, shade in ((back, .82), (front, 1)):
         rows.append([m.point((x, y, z), paint(color, shade+.055*sin(8*x+5*y))) for x, y in outline])
-    for tri in faces:
-        m.faces.append(tuple(rows[1][i] for i in tri))
-        m.faces.append(tuple(rows[0][i] for i in tri[::-1]))
-    m.strip(*rows)
+    for z, shade, row, way in ((back, .82, rows[0], -1), (front, 1, rows[1], 1)):
+        middles = {}
+        def middle(a, b):
+            if (a, b) not in middles:
+                p = mul(add(m.points[a], m.points[b]), .5)
+                middles[a, b] = middles[b, a] = m.point(p, paint(color, shade+.055*sin(8*p[0]+5*p[1])))
+            return middles[a, b]
+        def split(a, b, c, depth):
+            if not depth:
+                m.faces.append((a, b, c)[::way])
+                return
+            d, e, f = middle(a, b), middle(b, c), middle(c, a)
+            for tri in ((a, d, f), (d, b, e), (f, e, c), (d, e, f)):
+                split(*tri, depth-1)
+        for tri in faces:
+            split(*(row[i] for i in tri), 3)
+    # The sides get their own corners, so the faces stay flat and bright.
+    m.strip(*([m.point(m.points[i], m.colors[i]) for i in row] for row in rows))
     hoop(m, [((x, y, front), .014, 1.04) for x, y in outline], color, 7, Z)
 
 
@@ -84,30 +111,48 @@ def photo_board():
         beam(m, (x, -.03, -.095), (x+.012*sin(i), 1.14, -.095), .11, .11, OAK, .23*i)
         board(m, x, .047, .146, .12, -.34, .34, BARK, .42)
     board(m, 0, .35, 2.16, .19, -.055, .01, "ad7a50", .65)
+    # Open from above, with room for the tallest hat.
+    notch = [(.31*cos(pi+j*pi/18), 1.02+.32*sin(pi+j*pi/18)) for j in range(19)]
+    carrot = [(-.44, 1.16), (-.475, 1.04), (-.44, .86), (-.35, .66), (-.25, .47), (-.15, .29),
+              (-.05, .14), (.04, .04), (.11, .02), (.12, .08), (.19, .25), (.29, .46), (.38, .68),
+              (.455, .9), (.475, 1.05), (.44, 1.16)]
+    radish = [(-.42, 1.16), (-.485, 1.0), (-.49, .8), (-.445, .6), (-.33, .43), (-.18, .33),
+              (-.07, .28), (-.025, .19), (.03, .09), (.14, .035), (.15, .07), (.075, .13),
+              (.05, .21), (.075, .28), (.19, .33), (.34, .43), (.45, .6), (.49, .8), (.485, 1.0), (.42, 1.16)]
     for i, x in enumerate((-.51, .51)):
-        # Open from above, with room for the tallest hat.
-        rim = [(.31*cos(pi+j*pi/18), 1.02+.32*sin(pi+j*pi/18)) for j in range(19)]
+        outline = [(x+u, y) for u, y in (radish if i else carrot)+[(.32, 1.15)]+notch[::-1]+[(-.32, 1.15)]]
+        cutout(m, outline, .01, .095, "e0446a" if i else "ff9a30")
         if i:
-            outside = [(-.46, 1.17), (-.49, .91), (-.47, .63), (-.4, .46), (-.25, .32), (-.09, .26),
-                       (.0, .13), (.1, .065), (.07, .22), (.28, .34), (.42, .48), (.49, .72), (.48, 1.08), (.44, 1.17)]
+            # The white tip of a breakfast radish.
+            tip = [(-.3, .415), (-.18, .33), (-.07, .28), (-.025, .19), (.03, .09), (.14, .035),
+                   (.15, .07), (.075, .13), (.05, .21), (.075, .28), (.19, .33), (.3, .41),
+                   (.15, .47), (0, .445), (-.15, .475)]
+            cutout(m, [(x+u, y) for u, y in tip], .09, .104, "fff4e4")
         else:
-            outside = [(-.43, 1.17), (-.49, 1.03), (-.46, .83), (-.33, .53), (-.08, .13), (.02, .06),
-                       (.19, .29), (.37, .62), (.49, .98), (.46, 1.15)]
-        outline = [(x+u, y) for u, y in outside+[(.32, 1.15)]+rim[::-1]+[(-.32, 1.15)]]
-        cutout(m, outline, .01, .095, "bf4f55" if i else "dc853b")
+            for j, (u, y, w) in enumerate(((-.3, .7, .17), (.17, .56, .2), (-.12, .4, .15),
+                                           (.03, .25, .11), (.29, .82, .14))):
+                m.cord([(x+u-w*.5, y+.012, .097), (x+u, y-.012, .103), (x+u+w*.5, y+.016, .097)],
+                       .011, "c4621f", 7, Z, True)
         for s in (-1, 1):
-            for k in range(3):
-                root = (x+s*.39, 1.1, .056)
-                plume(m, root, add(root, (s*(k-1)*.1, .22+.1*(k == 1), .02*k)), .072,
-                      ("658941", "87a951", "5b803d")[k], normal=Z, thickness=.34)
-            bloom(m, (x+s*.39, 1.11, .116), Z, .063, LINEN)
-        if not i:
-            for j in range(4):
-                a = .075*(-1)**j
-                m.cord([(x+a-.078, .295+j*.095, .095), (x+a+.044, .305+j*.095, .097)], .011, RUSSET, 7, Z)
-        else:
-            for j in range(3):
-                ball(m, (x-.22+j*.066, .49-.028*j, .095), (.023, .023, .01), "f6b397", 10)
+            root = (x+s*.39, 1.11, .045)
+            if i:
+                # Two broad radish leaves to each shoulder, with pale ribs.
+                for k, (du, dy) in enumerate(((s*.17, .27), (-s*.01, .4))):
+                    end = add(root, (du, dy, .01*k))
+                    plume(m, root, end, .165, ("5b8a3a", "79a646")[k], normal=Z, thickness=.08)
+                    m.cord([add(root, (0, 0, .032)), add(root, (du*.6, dy*.6, .05))], .007, "c3d88a", 6, Z)
+            else:
+                # Feathery carrot fronds.
+                for k, (du, dy) in enumerate(((s*.2, .24), (s*.08, .46), (-s*.05, .36))):
+                    end = add(root, (du, dy, -.01))
+                    tone = ("5f8f3c", "86b04c", "6f9e43")[k]
+                    m.cord([root, add(root, (du*.55, dy*.55, .006)), end], .011, tone, 6, Z, True)
+                    for t in (.38, .58, .78):
+                        at = add(root, (du*t, dy*t, .006))
+                        for side in (-1, 1):
+                            way = (du*.2-side*dy*.22, dy*.2+side*du*.22, 0)
+                            plume(m, at, add(at, way), .032, tone, normal=Z, thickness=.3, distant=True)
+            bloom(m, (x+s*.39, 1.09, .116), Z, .055, LINEN)
     for x in (-.985, 0, .985):
         pin(m, x, .36, .014)
     save(m, "photo_board")
@@ -126,13 +171,29 @@ def peapod_seesaw():
     collar(base, (0, .42, 0), .07, .71, DARK, Z)
     save(base, "peapod_seesaw")
     m = Relief()
-    board(m, 0, 0, 2.57, .15, -.195, .195, "7e9b46", .63, r=.07)
+    # Half an open pod: rounded underneath, with curled tips and a rolled lip.
+    hull = [(-1.47, .25, .012), (-1.38, .15, .075), (-1.22, .065, .15), (-.95, .04, .205),
+            (-.5, .03, .232), (0, .025, .24), (.5, .03, .232), (.95, .04, .205),
+            (1.22, .065, .15), (1.38, .15, .075), (1.47, .25, .012)]
+    def scoop(p, a, i, tint):
+        x, y, r = hull[i]
+        below = min(0, p[1]-y)
+        inside = p[1] > y
+        return (p[0], y+below*.72, p[2]), mul(tint, .74 if inside else 1+.05*sin(a*3))
+    m.sweep([((x, y, 0), r, 1) for x, y, r in hull], "93bd45", 22, Z, scoop)
+    for side in (-1, 1):
+        m.cord([(x, y+.008, side*r) for x, y, r in hull], .022, "b4d65e", 8, Z, True)
+    m.cord([(x, y-.72*r, 0) for x, y, r in hull[1:-1]], .014, "6f9638", 7, Z, True)
+    # Calyx and a curled stalk at one end.
+    for k in range(5):
+        a = k*tau/5
+        plume(m, (-1.45, .235, 0), (-1.27, .15+.075*cos(a), .11*sin(a)), .045, "5d8332", normal=Y)
+    m.cord([(-1.46-.006*i*.55-.04*sin(i*.42)*(i/16), .25+.012*i-.00045*i*i+.045*(1-cos(i*.42))*(i/16), 0)
+            for i in range(17)], .015, "5d8332", 8, Z, True)
+    # Peas still in their places.
+    for x in (-.5, -.31, .31, .5):
+        ball(m, (x, .045, 0), (.098, .082, .125), "c3de68", 18)
     for s in (-1, 1):
-        for z in (-.2, .2):
-            m.sweep([((s*x, y, z*f), r, k) for x, y, r, k, f in
-                     ((0, -.04, .049, .8, 1), (.52, -.028, .066, .9, 1), (1.14, .008, .065, 1, 1),
-                      (1.3, .09, .068, 1.05, .76), (1.4, .2, .045, 1, .36), (1.445, .27, .009, .95, .02))],
-                    "618442", 12, Z, soften=True)
         board(m, s*.985, .092, .49, .09, -.255, .255, HONEY, .43*s, r=.044)
         for z in (-.15, .15):
             beam(m, (s*.68, .052, z), (s*.71, .41, z), .06, .065, OAK, .4)
@@ -141,24 +202,35 @@ def peapod_seesaw():
             collar(m, (s*.71, .4, z), .049, .05, RUSSET, Z, 14)
     save(m, "seesaw_plank")
     pea = Relief()
-    ball(pea, O, (.164, .16, .16), "a7bb58", 24)
+    ball(pea, O, (.164, .16, .16), "c3de68", 24)
     for x in (-.052, .052):
         ball(pea, (x, .02, .149), (.012, .018, .009), DARK, 12)
-    plume(pea, (0, .136, 0), (.145, .212, -.01), .06, JADE, normal=Z)
+    pea.cord([(-.032, -.036, .155), (0, -.052, .154), (.032, -.036, .155)], .007, DARK, 6, Z, True)
+    for x in (-.092, .092):
+        ball(pea, (x, -.028, .132), (.022, .013, .008), "e89a7c", 10)
     save(pea, "seesaw_pea")
 
 
-def fabric(m, width, depth, cols, rows, shades, trim):
-    """Gingham or rushes, with continuous ripples across the changes in thread color."""
+def fabric(m, width, depth, cols, rows, shades, trim, fold=None):
+    """Gingham or rushes, with continuous ripples across the changes in thread color.
+    "fold" turns back the corner where column plus row is greater than it."""
     def hem(u, v):
+        lift = 0
+        if fold and u+v > fold:
+            lift = .016+.012*min(1, (u+v-fold))
+            u, v = fold-v, fold-u
         x, z = (u/cols-.5)*width, (v/rows-.5)*depth
         p = noise.noise(Vector((x*3, .23, z*3)))
-        return x+.009*sin(z*8), .021+.009*p, z+.01*sin(x*5)
+        return x+.009*sin(z*8), .021+.009*p+lift, z+.01*sin(x*5)
     for i in range(cols):
         for j in range(rows):
             tone = shades[i % 2+j % 2]
-            corners = [hem(i+a, j+b) for a, b in ((0, 0), (0, 1), (1, 1), (1, 0))]
-            m.cap([m.point(p, paint(tone, .97+.04*sin(i*3+j*7)+2*(p[1]-.02))) for p in corners])
+            halves = [((0, 0), (0, 1), (1, 0)), ((0, 1), (1, 1), (1, 0))]
+            for half in halves:
+                over = fold and sum(i+a+j+b for a, b in half)/3 > fold
+                corners = [hem(i+a, j+b) for a, b in half]
+                ring = [m.point(p, paint(tone, (1.12 if over else .97)+.04*sin(i*3+j*7))) for p in corners]
+                m.cap(ring[::-1] if over else ring)
     edge = ([hem(i, 0) for i in range(cols)] + [hem(cols, i) for i in range(rows)]
             + [hem(cols-i, rows) for i in range(cols)] + [hem(0, rows-i) for i in range(rows)])
     hoop(m, [(p, .016, .97+.08*sin(k)) for k, p in enumerate(edge)], trim)
@@ -171,10 +243,12 @@ def fabric(m, width, depth, cols, rows, shades, trim):
 
 def checked_blanket():
     m = Relief()
-    fabric(m, 2.45, 1.95, 15, 12, (LINEN, "dc9882", "b65744"), RUSSET)
+    fabric(m, 2.45, 1.95, 15, 12, (LINEN, "d9695c", "a8322c"), RUSSET, fold=22)
     for s in (-1, 1):
         for j in range(29):
             z = (j-14)*.066
+            if s > 0 and z > .15:
+                continue
             m.cord([(s*1.22, .02, z), (s*1.255, .022, z-.004), (s*(1.293+.012*sin(j)), .006, z+.01*sin(j))],
                    .011, (LINEN, "d89678")[j % 2], 6, Y)
     save(m, "checked_blanket")
@@ -279,7 +353,7 @@ def boot_bench():
         board(m, x, .208, .062, .43, -.24, .24, OAK, .17*i, "upright")
         pin(m, x, .39, .243, .013)
     board(m, 0, .073, 1.69, .061, -.245, .244, "99613c", .26)
-    board(m, 0, .442, 1.83, .105, -.28, .28, HONEY, .7, r=.05)
+    board(m, 0, .442, 1.83, .105, -.28, .2, HONEY, .7, r=.05)
     board(m, 0, .252, 1.66, .32, -.257, -.221, DARK, .42)
     for i in range(4):
         for s in (-1, 1):
@@ -291,24 +365,52 @@ def boot_bench():
             boot.profile((0, 0, -.037), [(.023, .066, .69), (.095, .069, .89), (.174, .066, 1),
                                         (.197, .074, 1.06), (.212, .08, .87), (.214, .061, .68), (.18, .056, .3)], color, 14)
             collar(boot, (0, .185, -.037), .074, .019, "dcaf75", n=16)
-            put(m, boot, ((i-1.5)*.408+s*.087, .103, .046), spin(Y, .12*s+.057*i), size=.88+.035*i)
+            slump = (spin(Z, .42),) if i == 2 and s > 0 else ()
+            put(m, boot, ((i-1.5)*.408+s*.087, .103+(.018 if slump else 0), .128), *slump,
+                spin(Y, .12*s+.057*i), size=.88+.035*i)
     # A tenant on the toe of the smallest boot.
-    m.cord([(-.74, .212, .159), (-.665, .213, .168), (-.646, .238, .165)], .014, SAGE, 7, Z)
-    ball(m, (-.697, .24, .164), (.032, .029, .022), "ce8844", 12)
+    m.cord([(-.775, .178, .262), (-.69, .18, .27), (-.625, .19, .272), (-.602, .236, .272)],
+           .025, "a8c46a", 10, Z, True)
+    ball(m, (-.7, .238, .266), (.064, .06, .046), "e89a44", 20)
+    m.cord([(-.7+.0028*i*cos(i*.42), .238+.0028*i*sin(i*.42), .266+.047*sqrt(max(0, 1-(.0028*i/.062)**2)))
+            for i in range(20)], .0075, "8a4a24", 6, Z, True)
     for s in (-1, 1):
-        m.cord([(-.646, .235, .165), (-.637+s*.012, .267, .172)], .004, SAGE, 5, Z)
+        eye = (-.598+s*.024, .29, .276)
+        m.cord([(-.604, .236, .274), eye], .007, "a8c46a", 6, Z)
+        ball(m, eye, (.013,)*3, "302a34", 10)
     save(m, "boot_bench")
 
 
 def hat_pegs():
     m = Relief()
     board(m, 0, .214, 1.48, .206, -.154, -.052, HONEY, .133, r=.08)
-    for i, color in enumerate(HATS):
-        x, y = (i-1.5)*.333, .2+.031*sin(i*4)
-        end = (x+.043*cos(i*5), y+.076, .105)
-        m.cord([(x, y, -.07), (x, y+.023, .044), end], .037, OAK, 10, X, True)
-        ball(m, end, (.061, .068, .054), color, 16)
-        bloom(m, add(end, (0, .006, .053)), Z, .032, CREAM)
+    ends = []
+    for i, (reach, rise) in enumerate(((.15, .13), (.19, .1), (.14, .15), (.18, .12))):
+        x, y = (i-1.5)*.333, .17+.031*sin(i*4)
+        lean = .03*cos(i*5)
+        end = (x+lean, y+rise, reach-.05)
+        m.sweep([((x, y, -.07), .045, .8), ((x+lean*.2, y+.01, .02), .032, .95),
+                 ((x+lean*.6, y+rise*.45, reach-.08), .028, 1), (end, .042, 1.08),
+                 (add(end, (lean*.12, .03, .004)), .03, 1.1), (add(end, (lean*.2, .048, .006)), .006, 1.1)],
+                OAK, 14, X, soften=True)
+        collar(m, (x, y, -.048), .058, .016, HATS[i], Z, 18)
+        ends.append(end)
+    # Somebody's straw sun hat, hung up by its brim.
+    hat = Relief()
+    def wave(p, a, i, tint):
+        return (p[0], p[1], p[2]+(.012*sin(3*a) if i in (1, 2) else 0)), mul(tint, 1+.05*sin(22*a))
+    hat.profile(O, [(-.008, .05, .8), (-.006, .15, .9), (.012, .147, 1.1), (.018, .07, .95)],
+                "e8c06a", 40, Z, deform=wave)
+    hat.profile(O, [(.01, .079, .85), (.045, .076, 1), (.075, .06, 1.08), (.09, .033, 1.12), (.094, .003, 1.1)],
+                "e8c06a", 28, Z)
+    for r, z in ((.128, .016), (.103, .019)):
+        hoop(hat, [((r*cos(i*tau/40), r*sin(i*tau/40), z), .0045, 1) for i in range(40)], "c8964a", 6, Z)
+    hoop(hat, [((.078*cos(i*tau/30), .078*sin(i*tau/30), .032), .014, 1) for i in range(30)], HATS[0], 8, Z)
+    for du in (-.022, .024):
+        plume(hat, (.052, -.058, .045), (.075+du, -.165, .035), .022, HATS[0], normal=Z)
+    bloom(hat, (.052, -.058, .062), Z, .036, LINEN)
+    x, y, z = ends[2]
+    put(m, hat, (x, y-.11, z+.022), spin(Z, -.14), spin(X, .1))
     for s in (-1, 1):
         pin(m, s*.65, .216, -.046)
     save(m, "hat_pegs")
@@ -317,13 +419,9 @@ def hat_pegs():
 def footprint_mat():
     m = Relief()
     fabric(m, 1.71, .93, 21, 14, ("c8945a", "d0a366", "d8b37b"), TEAL)
+    # Left, right, left: someone walked straight in with muddy boots.
     for i in range(5):
-        foot = Relief()
-        ball(foot, (0, 0, -.042), (.069, .009, .081), "855838", 14)
-        ball(foot, (0, 0, .064), (.053, .009, .038), "986540", 12)
-        for k in range(4):
-            ball(foot, (.087*sin(k*2), 0, .115+.033*cos(k)), (.012, .006, .012), BARK, 0)
-        put(m, foot, ((i-2)*.243, .029, .11*(-1)**i), spin(Y, .22*sin(i)-1.28))
+        boot_print(m, (i-2)*.245, .029, .105*(-1)**i, -pi/2+.14*(-1)**i, "6e4026", "b98a5c", 1.15)
     for i in (-1, 1):
         bloom(m, (i*.715, .036, i*.315), Y, .078, CREAM)
     save(m, "footprint_mat")
@@ -333,6 +431,11 @@ def pressed_bloom():
     m = Relief()
     board(m, 0, .405, .674, .796, -.069, .012, OAK, .73)
     board(m, 0, .405, .606, .738, .011, .023, LINEN, 0, None)
+    sheet = [[m.point((-.29+.58*i/8, .045+.72*j/10, .026), paint("fff1d4", .99+.015*sin(i*2+j*3)))
+              for i in range(9)] for j in range(11)]
+    for low, high in zip(sheet, sheet[1:]):
+        for i in range(8):
+            m.faces.extend([(low[i], low[i+1], high[i+1]), (low[i], high[i+1], high[i])])
     for i in (-1, 1):
         board(m, .313*i, .405, .061, .796, -.016, .071, HONEY, .31*i, "upright", .018)
         board(m, 0, .405+i*.37, .588, .065, .014, .072, OAK, .44*i, r=.016)

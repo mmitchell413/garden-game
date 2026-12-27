@@ -161,6 +161,23 @@ func watering_can() -> ToolModel:
 	return belt.watering_can() if is_own and belt and not _outside else _model.watering_can()
 
 
+func fishing_rod() -> ToolModel:
+	return belt.fishing_rod() if is_own and belt and not _outside else _model.fishing_rod()
+
+
+func use_rod() -> void:
+	# A quick cast can follow a tool swap before the next regular pose update.
+	_pose_wait = 0.0
+	_share_pose(0.0)
+	Session.fish()
+
+
+func cast_line() -> void:
+	if is_own and belt:
+		belt.cast_line()
+	swing_tool(Garden.Tool.ROD, Vector3.ZERO)
+
+
 func brush() -> void:
 	_model.brush()
 

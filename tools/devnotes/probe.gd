@@ -277,7 +277,7 @@ static func things(tree: SceneTree, most := MOST_THINGS) -> Array:
 		_add(found, "node", id, node["kind"], map.on_ground(node["at"]), {"left": node["left"]})
 	for who: String in map.stalls:
 		_add(found, "stall", 0, who, map.on_ground(map.stalls[who]))
-	for spot: Array in [["mailbox", map.mailbox], ["cottage door", map.door], ["Mole Road", map.tunnel], ["fishing rod", map.rod], ["ribbon rack", map.ribbon_rack]]:
+	for spot: Array in [["mailbox", map.mailbox], ["cottage door", map.door], ["Mole Road", map.tunnel], ["fishing bank", map.fishing_bank], ["ribbon rack", map.ribbon_rack]]:
 		_add(found, "place", 0, spot[0], map.on_ground(spot[1]))
 	for id in Session.roster:
 		var gnome := main(tree).world.gnome(id)

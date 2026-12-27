@@ -11,6 +11,11 @@ const MAX_CM := GUIDE.MAX_CM
 const MODELS := GUIDE.FISH_MODELS
 
 
+## Use half the 32-bit hash range. Revisits, reloads and guests get the same daily roll.
+static func spawns(place_id: String, day: int, garden_seed: int) -> bool:
+	return hash(["fishing", garden_seed, place_id, day]) < 0x80000000
+
+
 static func season(index: int) -> int:
 	return (index - 2) % GardenCalendar.SEASONS_PER_YEAR
 

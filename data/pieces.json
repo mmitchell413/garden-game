@@ -422,7 +422,7 @@
 	},
 	"balance_branch": {
 		"name": "balance branch", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "outdoors": true, "leans": true, "tall": 0.38, "foot": [2.43, 0.61],
-		"cost": 0, "craft": {"wood": 3}, "note": "Flat on top,  with a little bark left for the beetles."
+		"cost": 0, "craft": {"wood": 3}, "note": "Flat on top, with a little bark left for the beetles."
 	},
 	"photo_board": {
 		"name": "harvest photo board", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "outdoors": true, "tall": 1.45, "foot": [2.17, 0.68],
@@ -446,7 +446,7 @@
 	},
 	"pinecone_skittles": {
 		"name": "pinecone skittles", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "outdoors": true, "plural": true, "tall": 0.69, "foot": [1.94, 3.38],
-		"cost": 0, "craft": {"wood": 5, "pinecone": 6}, "note": "Aim from the ball end and roll. Look at the red handle to reset the pins."
+		"cost": 0, "craft": {"wood": 5, "pinecone": 6}, "note": "Aim from the ball end and roll. Pull the red handle to stand the cones up."
 	},
 	"boot_bench": {
 		"name": "boot bench", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[-0.56, 0.5, 0.045, 0], [0.03, 0.5, 0.045, 0]], "top": [1.8, 0.495, 0.54], "tall": 0.5, "foot": [1.85, 0.58],
@@ -514,11 +514,11 @@
 	},
 	"snail_theatre": {
 		"name": "snail puppet theatre", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "tall": 2.09, "foot": [2.17, 0.82],
-		"cost": 0, "craft": {"wood": 7, "willow": 3, "clay": 2}, "note": "Look left or right to work a puppet. Look in the middle for the curtains."
+		"cost": 0, "craft": {"wood": 7, "willow": 3, "clay": 2}, "note": "A snail, a bee and a pair of red curtains, ready for a show."
 	},
 	"play_stall": {
 		"name": "play market stall", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "top": [1.01, 0.75, 0.66], "top_offset": 0.52, "tall": 2.2, "foot": [2.64, 1.2],
-		"cost": 0, "craft": {"wood": 8, "willow": 4}, "note": "Change the pretend produce on the left. There’s room for scales on the right."
+		"cost": 0, "craft": {"wood": 8, "willow": 4}, "note": "Pretend produce to sell, and a bit of counter left for the scales."
 	},
 	"wooden_scales": {
 		"name": "wooden weighing scales", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "small": true, "plural": true, "tall": 0.7, "foot": [1.1, 0.43],
@@ -529,12 +529,12 @@
 		"cost": 0, "craft": {"wood": 2, "willow": 2, "pansy": 1}, "note": "Two woven crowns on a forked branch. One for you and one for a friend."
 	},
 	"thimble_planter": {
-		"name": "thimble planter", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tiny", "small": true, "filled": {"name": "thimble of %s", "note": "A little %s posy in a dimpled sewing thimble."}, "tall": 0.61, "foot": [0.37, 0.37],
+		"name": "thimble planter", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tiny", "small": true, "filled": {"name": "thimble of %s", "note": "A little %s posy in a dimpled sewing thimble."}, "tall": 0.68, "foot": [0.37, 0.37],
 		"cost": 0, "craft": {"clay": 1, "flower": 1}, "note": "Choose a flower to tuck into a sewing thimble."
 	},
 	"twig_washline": {
 		"name": "twig washing line", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tiny", "outdoors": true, "tall": 0.57, "foot": [1.14, 0.28],
-		"cost": 0, "craft": {"wood": 1, "willow": 2}, "note": "Tiny trousers and a pair of socks. Look for tracks to a nearby mouse door after rain."
+		"cost": 0, "craft": {"wood": 1, "willow": 2}, "note": "Tiny trousers and socks. Put the round mouse door close by, and watch for prints after rain."
 	},
 	"matchbox_cart": {
 		"name": "matchbox cart", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tiny", "small": true, "tall": 0.62, "foot": [1.28, 0.4],

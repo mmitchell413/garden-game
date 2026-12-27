@@ -16,7 +16,7 @@ from decorations_more import BARK, bark_round, put, spin, strawberry
 from garden_kit import O, X, Y, Z, add, mul, paint, unit
 from gathering import WILLOW, WILLOW_DARK, moss
 from market import CREAM, DARK, HONEY, OAK
-from play import LINEN, JADE, SKY, pin
+from play import LINEN, JADE, SKY, boot_print, pin
 from structures import BRASS, ROPE, TEAL, cloth_lid, collar, save
 from wildlife import plume
 
@@ -124,7 +124,7 @@ def willow_lookout():
     m.slab([(1.06, 2.23), (1.59, 2.45), (1.32, 2.46), (1.05, 2.56)], -.89, -.82, BRICK, .01, closed=True)
     bloom(m, (1.204, 2.408, -.807), Z, .075, LINEN)
     at = (.632, 1.795, .52)
-    axis = unit((.28, .23, 1))
+    axis = unit((1, .22, .48))
     collar(m, at, .087, .52, TEAL, axis, 22)
     for off, r in ((-.247, .099), (-.05, .092), (.18, .111), (.261, .132)):
         collar(m, add(at, mul(axis, off)), r, .049, BRASS, axis, 22)
@@ -149,7 +149,7 @@ def ring_toss():
     for x in (-.37, .37):
         bloom(m, (x, .043, 1.57), Y, .066, CREAM)
     for side in (-1, 1):
-        m.cord([(0, .045, 1.519), (side*.101, .045, 1.611)], .014, GOLD, 6, Y)
+        boot_print(m, side*.11, .041, 1.57, -.12*side, GOLD, "9a5a34", .72)
     m.points = [add(p, (0, 0, -.64)) for p in m.points]
     save(m, "ring_toss")
     ring = Relief()
@@ -200,7 +200,12 @@ def seed_pairs():
             for i in (-1, 0, 1):
                 ball(front, (i*.038, .036-.003*abs(i), -i*.036), (.023, .012, .023), "c7dc5c", 16)
         else:
-            bloom(front, (0, .017, 0), Y, .08, GOLD, True)
+            ball(front, (0, .017, 0), (.092, .006, .092), "a9c47a", 24)
+            for i in range(11):
+                a = i*tau/11
+                plume(front, (.012*cos(a), .027, .012*sin(a)), (.084*cos(a), .027, .084*sin(a)), .019,
+                      "ffffff", normal=Y, thickness=.2)
+            ball(front, (0, .03, 0), (.027, .012, .027), "f6c334", 16)
         put(tile, front, O, spin(X, pi))
         save(tile, "seed_"+shape)
 
@@ -326,41 +331,73 @@ def bread_board():
     plank(m, (.254, .04, 0), .193, .124, .032, OAK, .71)
     collar(m, (.308, .041, 0), .018, .005, DARK)
     loaf = Relief()
-    loaf.profile(O, [(0, .087, .61), (.014, .114, .86), (.075, .118, 1), (.116, .098, 1.13),
-                     (.16, .058, 1.03), (.17, .022, .87)], "c8823e", 28,
-                 deform=lambda p, a, j, c: ((p[0]*1.56, p[1], p[2]), mul(c, 1+.047*sin(a*9+j))))
-    # The three floury cuts follow the curved crust out to the shoulders.
-    for i in (-1, 0, 1):
+    shape = [(0, .087), (.014, .114), (.075, .118), (.116, .098), (.16, .058), (.17, .022)]
+    end = .085
+    loaf.profile(O, [(h, r, k) for (h, r), k in zip(shape, (.61, .86, 1, 1.13, 1.03, .87))], "c8823e", 28,
+                 deform=lambda p, a, j, c: ((min(p[0]*1.56, end), p[1], p[2]), mul(c, 1+.047*sin(a*9+j))))
+    # The crumb shows where it has been cut.
+    half = [(h, sqrt(max(0, r*r-(end/1.56)**2))) for h, r in shape]
+    face = [(w, h) for h, w in half if w] + [(0, .171)]
+    face = face + [(-w, h) for w, h in face[-2::-1]]
+    def crumb(part, scale, back, front, tone):
+        part.slab([(w*scale, .08+(h-.08)*scale) for w, h in face], back, front, tone, .004, closed=True)
+    loaf.plane((end, 0, 0), (0, 0, -1), Y)
+    crumb(loaf, 1, -.004, .004, "c8823e")
+    crumb(loaf, .86, .004, .008, "fbe6b4")
+    for w, h in ((-.04, .05), (.035, .09), (-.01, .12), (.05, .045)):
+        ball(loaf, (w, h, .009), (.008, .006, .002), "e6c184", 8)
+    loaf.plane()
+    # Three floury cuts, pressed into the crust.
+    for k in range(3):
         score = []
         for j in range(-5, 6):
             t = j/5
-            x, z = i*.084+.023*t, .088*t
+            x, z = -.115+k*.07+.022*t, .08*t
             r = sqrt((x/1.56)**2 + z*z)
-            y = min(.17, .176-.28*(r-.022), .163-1.1*(r-.058), .119-2.05*(r-.098))
-            score.append(((x, y, z), .016-.013*t*t, 1))
+            y = min(.166, .172-.28*(r-.022), .159-1.1*(r-.058), .115-2.05*(r-.098))
+            score.append(((x, y, z), .012-.01*t*t, 1))
         loaf.sweep(score, "f9d391", 10)
-    put(m, loaf, (-.098, .044, .003), spin(Y, -.19))
+    put(m, loaf, (-.13, .044, -.018), spin(Y, -.48))
+    piece = Relief()
+    piece.plane((0, 0, 0), (0, 0, -1), (-1, 0, 0))
+    crumb(piece, 1, 0, .024, "c8823e")
+    crumb(piece, .85, .024, .03, "fbe6b4")
+    for w, h in ((-.035, .06), (.04, .08), (0, .12)):
+        ball(piece, (w, h, .031), (.008, .006, .002), "e6c184", 8)
+    piece.plane()
+    put(m, piece, (.175, .046, .012), spin(Y, .2))
     for i in range(7):
-        ball(m, (.112+.071*cos(i*4), .051, .113*sin(i*2)), (.011, .009, .01), CRUST, 0)
+        ball(m, (.02+.05*cos(i*4), .049, .1+.04*sin(i*2)), (.01, .007, .009), CRUST, 0)
     save(m, "bread_board")
 
 
 def copper_pans():
     m = Relief()
     board(m, 0, .797, 1.41, .11, -.121, -.04, HONEY, .59)
-    for i, radius in enumerate((.177, .249, .159)):
+    for i, radius in enumerate((.172, .236, .15)):
         x = (i-1)*.457
-        y = (.358, .26, .424)[i]
-        beam(m, (x, y, -.019), (x, .801, -.019), .062, .036, DARK, i*.21)
-        pin(m, x, .803, -.019, .027)
+        y = (.345, .275, .375)[i]
+        deep = i == 2
+        front = .115 if deep else .06
         pan = (x, y, 0)
-        m.profile(pan, [(-.082, radius, .86), (-.066, radius*1.02, 1), (-.042, radius*.99, .9),
-                        (.044, radius*.93, 1.08), (.075, radius*.83, .97), (.08, .023, .9)], "bc6a41", 28, Z)
-        for k in range(2):
-            hoop(m, [((x+radius*(.68-.16*k)*cos(j*tau/32), y+radius*(.68-.16*k)*sin(j*tau/32), .079),
-                      .005, 1) for j in range(32)], "ebac72", 6, Z)
+        flare = .97 if deep else .84
+        m.profile(pan, [(-.075, radius*1.02, 1), (-.052, radius*.98, .92),
+                        (front-.028, radius*flare, 1.04), (front-.006, radius*flare*.93, 1.12),
+                        (front, .02, .96)], "b9502f", 32, Z)
+        # Rolled lip, bright edge and a gleam.
+        for z, r, tone, wire in ((-.07, radius*1.05, "f0a878", .013), (front-.012, radius*flare*.95, "e0875a", .007)):
+            hoop(m, [((x+r*cos(j*tau/36), y+r*sin(j*tau/36), z), wire, 1) for j in range(36)], tone, 8, Z)
+        m.cord([(x+radius*flare*.66*cos(a), y+radius*flare*.66*sin(a), front+.001)
+                for a in (1.9+.14*j for j in range(9))], .009, "ffc9a0", 7, Z, True)
+        top = y+radius*.93
+        beam(m, (x, top, -.028), (x, .748, -.022), .052, .026, "b9502f", i*.21)
+        hoop(m, [((x+.03*cos(j*tau/20), .774+.034*sin(j*tau/20), -.018), .012, 1) for j in range(20)],
+             "d9744a", 8, Z)
+        for dy in (-.004, .045):
+            pin(m, x, top+dy, -.008, .011)
+        pin(m, x, .8, -.014, .022)
         if i == 1:
-            bloom(m, add(pan, (0, 0, .084)), Z, .072, "e6ac68")
+            bloom(m, add(pan, (0, 0, front+.008)), Z, .066, "f4bd8c")
     save(m, "copper_pans")
 
 
@@ -376,6 +413,26 @@ def dough_trough():
     ball(m, (-.041, .51, 0), (.35, .132, .207), "f7deb0", 24)
     for x in (-.115, -.06, .02):
         ball(m, (x, .624, .072*cos(x*36)), (.049, .021, .036), "f9dfb4", 10)
+    # Linen drawn half over it, hanging off the front.
+    def cloth_at(u, v):
+        x, z = -.37+.33*u, -.19+.52*v
+        d = 1-((x+.041)/.35)**2-(z/.207)**2
+        y = max(.596, .51+.132*sqrt(max(0, d))+.012)+.006*sin(u*9+v*4)
+        if z > .265:
+            y -= (z-.265)*2.6
+            z = .3+(z-.265)*.25
+        return x+.008*sin(v*11), y, z
+    across, along = 12, 20
+    for side, lift in ((1, .012), (-1, 0)):
+        rows = []
+        for j in range(along+1):
+            tone = "5f9a92" if j in (3, 16) else "f4e7cd"
+            rows.append([m.point(add(cloth_at(i/across, j/along), (0, lift, 0)),
+                                 paint(tone, .97+.04*sin(i+j*.7))) for i in range(across+1)])
+        for low, high in zip(rows, rows[1:]):
+            for i in range(across):
+                for tri in ((low[i], high[i+1], low[i+1]), (low[i], high[i], high[i+1])):
+                    m.faces.append(tri[::side])
     # A beech rolling pin resting across the rim.
     axis = unit((.29, .01, 1))
     collar(m, (.302, .646, 0), .032, .825, OAK, axis, 14)

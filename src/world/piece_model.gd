@@ -162,7 +162,7 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 	elif kind.base == "thimble_planter":
 		var tiny := MeshInstance3D.new()
 		tiny.mesh = PlantShapes.posy(Species.find(kind.filling if kind.filling != "" else "pansy"))
-		tiny.position.y = 0.252
+		tiny.position.y = 0.32
 		tiny.scale = Vector3.ONE * 0.56
 		model.add_child(tiny)
 	elif kind.filling != "":

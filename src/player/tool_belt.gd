@@ -48,6 +48,7 @@ var doorstep := ""
 var visiting := ""
 var _note_open := false
 var is_at_tunnel := false
+var at_fish_point := false
 ## A free seat close by, as Session keeps them, or no seat.
 var seat_target := Vector2i.ZERO
 ## Whether Zen is within arm's reach.
@@ -219,7 +220,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("tool_previous"):
 		choose((tool + Garden.TOOL_NAMES.size() - 1) % Garden.TOOL_NAMES.size() as Garden.Tool)
 	elif event.is_action_pressed("right_tool"):
-		if offer.get("tool", -1) >= 0:
+		if at_fish_point and Session.has_fish_point():
+			choose(Garden.Tool.ROD)
+		elif offer.get("tool", -1) >= 0:
 			choose(offer["tool"])
 		elif picks_dig_count():
 			dig_count = next_dig_count()
@@ -466,6 +469,7 @@ func _is_by_cat() -> bool:
 
 func _look() -> void:
 	Session.aiming = Vector2i.ZERO
+	at_fish_point = false
 	is_by_cat = _is_by_cat()
 	seat_target = Session.NO_SEAT
 	visiting = MapData.resident_at(_gnome.position.y) if indoors() else ""
@@ -521,6 +525,7 @@ func _look() -> void:
 		else:
 			offer["text"] = offer["advice"]
 	var ahead := Vector2(-global_basis.z.x, -global_basis.z.z).normalized()
+	at_fish_point = is_playing and Place.here.map().facing_fish_point(feet, ahead)
 	seat_target = _find_seat()
 	node_target = Session.garden.wilds.looked_at(feet, ahead) if is_playing and target.is_empty() else 0
 	if node_target:
@@ -605,6 +610,11 @@ func _work(delta: float) -> void:
 		_is_filling = false
 		_hold_spot = ""
 		hold_progress = 0.0
+		return
+	if tool == Garden.Tool.ROD and at_fish_point:
+		# Holding through a bite must not reel automatically.
+		if Input.is_action_just_pressed("use_tool") and Session.has_fish_point() and Session.cork != Session.FloatState.WAITING:
+			_gnome.use_rod()
 		return
 	if not offer.get("can", false) and not offer.is_empty() and Input.is_action_just_pressed("use_tool"):
 		Sounds.play("dull", -6.0)
@@ -748,6 +758,9 @@ func _move_hand(delta: float) -> void:
 			_hand.rotation = _stroke.pose(Vector3(0.3, 0.5, 0.3), Vector3(1.34, 0.04, -0.63),
 				Vector3(0.66, 0.43, -0.12), Vector3(0.47, 0.75, 0.15))
 			_hand.rotation.x += 0.095 * _stroke.rebound
+		Garden.Tool.ROD:
+			_hand.position = Vector3(0.32, -0.235, -0.51) + Vector3(-0.08, 0.09, -0.17) * reach
+			_hand.rotation = Vector3(0.38 + _held.reel_lift + 0.58 * _stroke.windup - 0.33 * _stroke.contact - 0.1 * _stroke.follow, -0.05, 0.14)
 		Garden.Tool.TROWEL:
 			_hand.position = _stroke.pose(Vector3(0.285, -0.228, -0.49), Vector3(0.245, -0.096, -0.54),
 				Vector3(0.15, -0.125, -0.8), Vector3(0.21, -0.18, -0.57))
@@ -808,3 +821,12 @@ func _aim_sleeve(sleeve: Node3D, elbow: Vector3, grip := Vector3.ZERO) -> void:
 
 func watering_can() -> ToolModel:
 	return _held if tool == Garden.Tool.CAN else null
+
+
+func fishing_rod() -> ToolModel:
+	return _held if tool == Garden.Tool.ROD and not is_brushing() else null
+
+
+func cast_line() -> void:
+	_stroke = ToolModel.Stroke.new()
+	_swing_left = SWING_SECONDS

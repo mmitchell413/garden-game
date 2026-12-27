@@ -1,10 +1,7 @@
 extends Node3D
 ## Clover faces +Z. The journal reuses the resting model without a flight target.
 
-var _head: Node3D
-var _wings: Array[Node3D] = []
-var _time := 0.0
-var _wing_time := 0.0
+var model := preload("res://src/world/songbird.gd").new()
 var _start := Vector3.ZERO
 var _landing := Vector3.INF
 var _progress := 1.0
@@ -13,18 +10,10 @@ var _look := 0.0
 
 
 func _ready() -> void:
-	GardenKit.part(self, preload("res://assets/models/wildlife/clover.glb"), GardenKit.Finish.WILDLIFE, Color.WHITE)
-	_head = GardenKit.part(self, preload("res://assets/models/wildlife/clover_head.glb"),
-		GardenKit.Finish.WILDLIFE, Color.WHITE, Vector3(0, 0.45, 0.06))
-	for side in [-1, 1]:
-		var shoulder := Node3D.new()
-		add_child(shoulder)
-		shoulder.position = Vector3(side * 0.156, 0.292, -0.012)
-		var wing := GardenKit.part(shoulder, preload("res://assets/models/wildlife/clover_wing.glb"),
-			GardenKit.Finish.WILDLIFE, Color.WHITE)
-		wing.scale.x = side
-		_wings.append(shoulder)
-	Paint.shelter(self)
+	add_child(model)
+	model.build(preload("res://assets/models/wildlife/clover.glb"),
+			preload("res://assets/models/wildlife/clover_head.glb"),
+			preload("res://assets/models/wildlife/clover_wing.glb"), 1.9, true)
 
 
 func rest() -> void:
@@ -62,7 +51,6 @@ func _perch(gnome: Gnome, map: MapData, bond: int) -> Vector3:
 
 
 func follow(gnome: Gnome, map: MapData, bond: int, delta: float, perch := Vector3.INF, staying := false) -> void:
-	_time += delta
 	_look = maxf(0.0, _look - delta)
 	var distance := position.distance_to(gnome.position)
 	var guiding := perch.is_finite()
@@ -83,7 +71,6 @@ func follow(gnome: Gnome, map: MapData, bond: int, delta: float, perch := Vector
 				_duration *= 1.35
 			_progress = 0.0
 	var toward := gnome.position - position
-	var flap := 0.0
 	if _progress < 1.0:
 		_progress = minf(_progress + delta / _duration, 1.0)
 		var arc := sin(PI * _progress)
@@ -91,12 +78,6 @@ func follow(gnome: Gnome, map: MapData, bond: int, delta: float, perch := Vector
 		position.y += arc * (0.22 if Settings.less_motion else minf(1.5, 0.35 + _duration))
 		if _progress < 0.72:
 			toward = _landing - _start
-		_wing_time += delta * (17.0 if Settings.less_motion else 36.0)
-		flap = (1.25 + 0.76 * sin(_wing_time)) * minf(1.0, arc * 3.0)
-	rotation.y = lerp_angle(rotation.y, atan2(toward.x, toward.z), 1.0 - exp(-9.0 * delta))
-	_wings[0].rotation.z = -flap
-	_wings[1].rotation.z = flap
-	if not Settings.less_motion:
-		_head.rotation.y = 0.24 * sin(_time * 2.1)
-		_head.rotation.z = 0.13 * sin(_time * 3.0) + 0.25 * minf(_look, 1.0)
-		_head.rotation.x = 0.32 * pow(maxf(sin(_time * 2.3), 0.0), 10.0)
+	var turn := angle_difference(rotation.y, atan2(toward.x, toward.z))
+	rotation.y += turn * (1.0 - exp(-9.0 * delta))
+	model.pose(delta, _progress, -clampf(turn, -0.45, 0.45), smoothstep(0.0, 1.0, _look))

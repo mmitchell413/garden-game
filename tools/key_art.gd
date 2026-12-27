@@ -23,7 +23,6 @@ func _ready() -> void:
 	land.sign = [2.5, -17.0, 1.32]
 	land.tunnel = [16.0, -20.0]
 	var map := MapData.new(land)
-	map.rod = Vector2(-14.0, -21.0)
 	# Leave quest props out of the close-up along the water's edge.
 	map.mooncaps.clear()
 	var sky := SkyRig.new()

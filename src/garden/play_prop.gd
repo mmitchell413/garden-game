@@ -95,7 +95,7 @@ func prompt(cue: int) -> String:
 			return "{interact}   Put out the %s" % PRODUCE[(step + 1) % PRODUCE.size()]
 		"wooden_scales":
 			if balanced():
-				return "Balanced!\n{interact}   Weigh the %s" % FRUIT[(fruit() + 1) % FRUIT.size()]
+				return "Just level.\n{interact}   Weigh the %s" % FRUIT[(fruit() + 1) % FRUIT.size()]
 			return "{interact}   Add an apple to balance the %s" % FRUIT[fruit()]
 		"mouse_gate":
 			return "{interact}   Close the mouse gate" if step else "{interact}   Open the mouse gate"

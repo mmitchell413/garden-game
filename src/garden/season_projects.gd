@@ -26,7 +26,7 @@ const PROJECTS := {
 		"memory": ["A swallow tucked a bit of your moss into her nest. Clever little builder.", "My brother polished your copper roof. I caught him checking his whiskers in it."]},
 	"lights": {
 		"from": 29, "who": "bramble", "kind": "light",
-		"start": Vector2(19, -1.8), "item": "empty glow jar", "where": "by the last bend before the fishing rod",
+		"start": Vector2(19, -1.8), "item": "empty glow jar", "where": "by the last bend before the pond",
 		"end": Vector2(-11, 22), "site": "beside the path just before market",
 		"ask": "Mum lit the walk home after midsummer supper. I'm ready to do it myself this year. Will you choose the glass?",
 		"options": ["Amber globes", "Blue stars"],
@@ -48,7 +48,7 @@ const PROJECTS := {
 	"sail": {
 		"from": 50, "who": "burdock", "kind": "kite",
 		"start": Vector2(2, -15), "item": "scrap of sailcloth", "where": "between the garden gate and Mole Road",
-		"end": Vector2(18, 5), "site": "on the bank past the rod",
+		"end": Vector2(18, 5), "site": "on the pond bank just past the path",
 		"ask": "My brother can't come sailing this year. Could we send him a signal he can see from the hill?",
 		"options": ["A scarlet fish", "A sky blue diamond"],
 		"memory": ["He sent a drawing of your fish. Look close and you'll see two hats riding it.", "He hung a blue diamond in his window. I see it every morning."]},

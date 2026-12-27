@@ -24,6 +24,7 @@ class Guest:
 	var offset: float
 	var spacing: float
 	var companion := Vector3.ZERO
+	var pose_time := 0.0
 
 	func title() -> String:
 		if habitat != "":
@@ -61,36 +62,48 @@ class Guest:
 		var end := route[(i + 1) % route.size()]
 		var toward := end - start
 		var span := toward.length()
-		var duration := clampf(span / (42.0 if bird else 24.0), 0.19, 0.5)
-		var progress := smoothstep(1.0 - duration, 1.0, fmod(step, 1.0))
-		var lift := sin(PI * progress)
-		var arc := minf(span * 0.19, 3.5) + (1.1 if bird else 0.53)
+		var kind := FLIGHT.kind_of(species) if not bird else -1
+		var dart := not bird and kind == FLIGHT.Kind.DRAGONFLY
+		var duration := clampf(span / (52.0 if bird else 24.0), 0.13 if bird else 0.19, 0.5)
+		var flight := 1.0 - (1.0 - fmod(step, 1.0)) / duration
+		var t := maxf(flight, 0.0)
+		var progress := smoothstep(0.0, 1.0, t)
+		if dart:
+			# A short hover after takeoff and a quick dash between flowers.
+			progress = lerpf(progress, smoothstep(0.21, 0.83, t), 0.72)
+		var lift := 4.0 * t * (1.0 - t)
+		var arc := minf(span * 0.19, 3.5) + (0.83 if bird else 0.53)
 		var side := toward.cross(Vector3.UP).normalized()
 		var bend := sin(i * 2.4 + offset) * minf(span * 0.17, 1.6)
-		var pos := start.lerp(end, progress) + (Vector3.UP * arc + side * bend) * lift
+		var pos := start.lerp(end, progress) + side * (4.0 * progress * (1.0 - progress) * bend)
+		pos.y += arc * lift
+		var tangent := toward + side * (4.0 * (1.0 - 2.0 * progress) * bend)
 		if not bird:
-			pos.y += 0.088 if WINGS.is_bee(species) else 0.038
+			var bee := kind == FLIGHT.Kind.BEE
+			if not bee and not dart:
+				# Scallop the path with small turns. Both offsets vanish on
+				# the blossom, including when the host samples a past photo.
+				var sway := progress * TAU * 1.5 + i + offset
+				var reach := minf(0.27, span * 0.065)
+				pos += side * (reach * lift * sin(sway))
+				pos.y += 0.11 * lift * sin(1.7 * sway)
+				tangent += side * (reach * lift * TAU * 1.5 * cos(sway))
+			pos.y += 0.092 if bee or dart else 0.054
 			pos += companion
 		if delta >= 0.0:
 			body.position = pos
-			var heading := toward + side * (PI * bend * cos(PI * progress))
-			# Look across the clearing while resting, then turn into the flight.
+			# Look into the next arc before leaving the perch. Ease back to
+			# facing the clearing after touchdown, when the next leg starts.
 			var rest := atan2(start.x, start.z) + (0.76 if i % 2 else -0.76)
-			var yaw := lerp_angle(rest, atan2(-heading.x, -heading.z), smoothstep(0.0, 0.12, progress))
-			body.rotation.y = lerp_angle(body.rotation.y, yaw, 1.0 - exp(-delta * 7.0))
+			var yaw := lerp_angle(rest, atan2(-tangent.x, -tangent.z), smoothstep(-0.2, -0.015, flight))
+			body.rotation.y = lerp_angle(body.rotation.y, yaw, 1.0 - exp(-delta * 10.0))
+			var bank := clampf(3.2 * bend / maxf(span, 0.5), -0.42, 0.42) * lift
 			if bird:
-				(body as Robin).animate_flight(delta, lift)
+				(body as Robin).model.pose(delta, flight, bank)
 			else:
-				var motion := 0.0 if Settings.less_motion else 1.0
-				var flying := 1.0 if companion != Vector3.ZERO else smoothstep(0.0, 0.3, lift)
-				var bee := WINGS.is_bee(species)
-				var beat := sin(step * (306.0 if bee else 125.0)) * motion
-				var fold := 0.16 if bee else 0.93 + 0.14 * sin(step * 8.0) * motion
-				var spread := lerpf(fold, 0.5 + 0.6 * beat, flying)
-				body.rotation.x = -0.21 * flying + 0.12 * (1.0 - flying)
-				body.rotation.z = -0.2 * bend * lift * motion
-				body.get_child(0).rotation.z = -spread
-				body.get_child(1).rotation.z = spread
+				pose_time += delta
+				var flying := 1.0 if companion != Vector3.ZERO else smoothstep(0.0, 0.19, lift)
+				FLIGHT.pose(body, kind, pose_time, flying, bank, 0.23 * (1.0 - 2.0 * t) * lift)
 		return pos
 
 
@@ -219,12 +232,14 @@ func _arrive() -> void:
 		var guest := Guest.new()
 		guest.species = species[i % species.size()]
 		guest.bird = birds
+		guest.pose_time = fposmod(2.17 * i + day * 0.71, 7.3)
 		# Stagger takeoffs. Keep spacing relative to the current route so a
 		# new arrival sees the same flock after someone moves a decoration.
 		guest.offset = day + fmod(i * 0.37, 0.85)
 		if birds:
 			var bird := Robin.new()
 			bird.species = guest.species
+			bird.phase = guest.pose_time
 			add_child(bird)
 			guest.body = bird
 			guest.height = 0.57

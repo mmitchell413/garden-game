@@ -7,7 +7,7 @@ extends RefCounted
 ## water and food. Holes and plants can be anywhere in a bed. Where they are is a "spot",
 ## counted in squares and parts of squares from the corner of the lawn.
 
-enum Tool { SHOVEL, HOE, TROWEL, CAN, SHEARS, BASKET, HATCHET, PICK }
+enum Tool { SHOVEL, HOE, TROWEL, CAN, SHEARS, BASKET, HATCHET, PICK, ROD }
 enum Stage { SEED, SPROUT, YOUNG, MATURE, FLOWERING, RIPE, PAST, SPENT }
 
 const OldPlots := preload("res://src/garden/old_plots.gd")
@@ -39,7 +39,7 @@ const HOLES_AT_ONCE: Array[int] = [1, 4, 9]
 const DIG_REACH := 4.0
 ## How far from its stem, in squares, a click still puts a stake or cage at a plant.
 const SUPPORT_REACH := 1.3
-const TOOL_NAMES: Array[String] = ["shovel", "hoe", "trowel", "watering can", "shears", "basket", "hatchet", "pick"]
+const TOOL_NAMES: Array[String] = ["shovel", "hoe", "trowel", "watering can", "shears", "basket", "hatchet", "pick", "fishing rod"]
 const STAGE_NAMES: Array[String] = [
 	"Seed", "Sprout", "Young", "Grown", "In flower", "Ready to pick", "Past its best", "All picked",
 ]
@@ -149,6 +149,8 @@ var outing := preload("res://src/garden/discoveries.gd").new()
 var project := preload("res://src/garden/season_projects.gd").new()
 ## The logs, stones and other things to gather around this garden today.
 var wilds := WildNodes.new()
+## A catch uses up just this pond's spot. The journal travels with the players.
+var fished_on := 0
 ## Stops reached in this garden during the current festival.
 var festival_stops := 0
 
@@ -1994,6 +1996,7 @@ func to_dictionary() -> Dictionary:
 		"outing": outing.snapshot(),
 		"project": project.snapshot(),
 		"wilds": wilds.to_dictionary(),
+		"fished_on": fished_on,
 		"resting": _resting.duplicate(), "soil": soil.duplicate(true), "holes": holes.duplicate(), "plants": plants.duplicate(true), "market": market.to_dictionary(), "next_id": _next_id, "rained": rained, "today": current_day, "festival_stops": festival_stops}
 
 
@@ -2071,6 +2074,8 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 	garden.outing.restore(raw.get("outing"))
 	garden.project.restore(raw.get("project"))
 	garden.wilds.restore(raw.get("wilds"))
+	if raw.get("fished_on") is int and raw.fished_on > 0 and raw.fished_on <= garden.current_day:
+		garden.fished_on = raw.fished_on
 	# Before there were other gardens, neighbors counted by the date.
 	if GardenCalendar.festival_open(garden.current_day) and raw.get("festival_stops") is int:
 		garden.festival_stops = clampi(raw.festival_stops, 0, GardenCalendar.ALL_STOPS)
@@ -2136,6 +2141,8 @@ static func _fits(raw: Variant, example: Dictionary) -> bool:
 
 ## Applies a change that the host made.
 func apply_patch(patch: Dictionary) -> void:
+	if patch.has("fished_on"):
+		fished_on = patch.fished_on
 	if patch.has("companions"):
 		market.restore_companions(patch.companions)
 	if patch.has("outing"):

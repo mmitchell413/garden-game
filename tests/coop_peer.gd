@@ -586,17 +586,23 @@ func _meet_an_animal(own: Gnome) -> void:
 func _fish_together(own: Gnome) -> void:
 	var map := Place.here.map()
 	if _slot in [1, 2]:
-		own.position = map.on_ground(map.rod) + Vector3(_slot - 1.5, 0.1, 0)
+		own.position = map.on_ground(map.fishing_bank) + Vector3(_slot - 1.5, 0.1, 0)
+		var out := map.fish_point - Vector2(own.position.x, own.position.z)
+		own.face(atan2(-out.x, -out.y))
+		own.belt.choose(Garden.Tool.ROD)
 	await _seconds(0.65)
+	_check(Session.has_fish_point(), "everyone sees the same day's bubbles")
 	if _slot == 1:
-		Session.fish(map.rod)
+		Session.fish()
 	_check(await _wait_for(func() -> bool: return Session.cork == Session.FloatState.BITE, 6.0),
 		"everyone sees a bite on the guest's line")
+	_check(Session.angler != 0 and _slot_of(Session.angler) == 1, "the line follows the guest who cast")
 	if _slot == 2:
 		await _seconds(0.35)
-		Session.fish(map.rod)
+		Session.fish()
 	_check(await _wait_for(func() -> bool: return Session.garden.market.fish_records.size() == 1, 4.0),
 		"a friend reels in the catch and everyone gets the journal entry")
+	_check(not Session.has_fish_point(), "one catch clears the spot for everyone")
 
 
 ## A guest picks a giant carrot, and everyone hears who did and gets the record.

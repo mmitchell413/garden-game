@@ -78,6 +78,11 @@ static var _cache: Dictionary[String, Texture2D] = {}
 
 
 static func tool(which: Garden.Tool, size := 44) -> Texture2D:
+	if which == Garden.Tool.ROD:
+		var key := "rod:%d" % size
+		if not _cache.has(key):
+			_cache[key] = CozyTheme.icon_texture(preload("res://assets/ui/items/fishing_rod.svg").get_image(), size)
+		return _cache[key]
 	if which >= Garden.Tool.HATCHET:
 		return item(Garden.TOOL_NAMES[which], size)
 	return CozyTheme.art((CozyTheme.Art.SHOVEL + which) as CozyTheme.Art, size)

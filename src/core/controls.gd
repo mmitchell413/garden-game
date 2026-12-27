@@ -138,6 +138,7 @@ func _ready() -> void:
 		InputMap.action_set_deadzone(action, STICK_REST if action in STICKS else AXIS_PRESS)
 	# Scripted presses come from a pad of their own, which also gives every action a button to name.
 	_bind_buttons(SCRIPTED_PAD, true)
+	_bind_axes(SCRIPTED_PAD, true)
 	Input.joy_connection_changed.connect(_joy_changed)
 	for device in Input.get_connected_joypads():
 		_joy_changed(device, true)
@@ -276,7 +277,7 @@ func fill(text: String) -> String:
 		else "Hold %s and move" % use if is_pad else "%s and drag" % use)
 	if text.contains("{tools}"):
 		var tools := "%s and %s" % [button_for("tool_previous"), button_for("tool_next")] if is_pad \
-			else "%s to %s or %s" % [keycap(KEY_1), keycap(KEY_8), mouse_icon(MOUSE_BUTTON_MIDDLE)]
+			else "%s to %s or %s" % [keycap(KEY_1), keycap(KEY_9), mouse_icon(MOUSE_BUTTON_MIDDLE)]
 		text = text.replace("{tools}", tools)
 	if text.contains("{groups}"):
 		var groups := "%s and %s" % [button_for("group_previous"), button_for("group_next")] if is_pad \

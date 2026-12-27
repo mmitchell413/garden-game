@@ -15,7 +15,7 @@ const TALES := {
 	"pip": {
 		"title": "A thimbleful of spring",
 		"opening": "My first garden fit inside a thimble. Gran said that was plenty of room for the beginning of a meadow.",
-		"clue": "Follow the pond path. Look among the grass a few steps before the fishing rod for Gran's brass thimble.",
+		"clue": "Follow the pond path. Look among the grass a few steps before the water for Gran's brass thimble.",
 		"item": "brass thimble", "action": "Shake out the seeds",
 		"find_text": "Six striped seeds tumble into your palm.",
 		"returning": "Those stripes! Gran's lost border flowers. I was going to keep the last seeds in a drawer. What if we sow them all?",

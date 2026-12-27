@@ -109,6 +109,10 @@ func refresh() -> void:
 			_show_material("wood")
 		Garden.Tool.PICK:
 			_show_material("stone")
+		Garden.Tool.ROD:
+			_detail_title.text = "Fishing rod"
+			_detail_note.text = "Follow the pond path and look for bubbles inside a ripple ring."
+			_detail.visible = true
 		_:
 			_detail.visible = false
 	if _is_away:
@@ -142,7 +146,7 @@ func _make_slot(index: int) -> Control:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	column.add_child(icon)
 	var label := Label.new()
-	var title := Garden.TOOL_NAMES[index].trim_prefix("watering ")
+	var title := Garden.TOOL_NAMES[index].trim_prefix("watering ").trim_prefix("fishing ")
 	label.text = slot_name(index, title)
 	Controls.changed.connect(func() -> void: label.text = slot_name(index, title))
 	label.add_theme_font_size_override("font_size", 19)

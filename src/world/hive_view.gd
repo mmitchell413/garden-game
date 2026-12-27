@@ -7,6 +7,7 @@ const JARS := {
 	"spice": preload("res://assets/models/structures/honey_spice.glb"),
 }
 const VISITORS := preload("res://src/world/visitors.gd")
+const FLIGHT := preload("res://src/world/butterfly_flight.gd")
 var _bees: Array[MeshInstance3D] = []
 var _time := 0.0
 
@@ -63,9 +64,10 @@ func _process(delta: float) -> void:
 		if not flying:
 			continue
 		var t := 0.0 if Settings.less_motion else _time
-		var a := t * 1.8 + i * PI
-		bee.position = Vector3((1.0 if i else -1.0) * (0.58 + 0.19 * cos(a)), 0.98 + 0.24 * sin(2.0 * a + i), 0.43 + 0.34 * sin(a))
-		bee.rotation.y = atan2(sin(a) * 0.59, -cos(a) * 0.22)
-		var beat := 0.42 + 0.58 * sin(t * 39 + i)
-		bee.get_child(0).rotation.z = -beat
-		bee.get_child(1).rotation.z = beat
+		var side := 1.0 if i else -1.0
+		var phase := t * (1.58 + i * 0.21) + i * PI + global_position.x
+		var a := phase + 0.41 * sin(2.0 * phase)
+		var height := 0.98 + 0.21 * sin(2.0 * a + i) + 0.035 * sin(6.1 * phase)
+		bee.position = Vector3(side * (0.86 + 0.19 * cos(a)), height, 0.43 + 0.34 * sin(a))
+		bee.rotation.y = atan2(side * sin(a) * 0.19, -cos(a) * 0.34)
+		FLIGHT.pose(bee, FLIGHT.Kind.BEE, t + i + global_position.z, 1.0, -0.29 * side, 0.19 * cos(2.0 * a + i))

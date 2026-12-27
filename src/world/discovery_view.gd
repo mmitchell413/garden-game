@@ -1,6 +1,8 @@
 extends Node3D
 ## Visual clues are derived from the saved outing. No timers grant progress.
 const DAYS := preload("res://src/garden/discoveries.gd")
+const FLIGHT := preload("res://src/world/butterfly_flight.gd")
+const VISITORS := preload("res://src/world/visitors.gd")
 const BLOSSOM := preload("res://assets/models/wildlife/blossom.glb")
 const FROG := preload("res://assets/models/wildlife/frog.glb")
 const GUESTS := [preload("res://assets/models/wildlife/snail.glb"), preload("res://assets/models/wildlife/ladybug.glb"), FROG]
@@ -14,7 +16,7 @@ var _frog: MeshInstance3D
 var _at_night := false
 var _cooldown := 0.0
 var _time := 0.0
-var _moths: Array[Node3D] = []
+var _moths: Array[MeshInstance3D] = []
 
 
 func _place(map: MapData, point: Vector2) -> Node3D:
@@ -77,14 +79,11 @@ func refresh(map: MapData) -> void:
 				if _at_night:
 					bloom.material_override = Paint.toon(Color("ac91d4"), Color("aba2ee"), 0.42)
 					if outing.done:
-						var moth := Node3D.new()
-						patch.add_child(moth)
+						# White ermine moths, with a little lamplight on each wing.
+						var moth := FLIGHT.butterfly(patch, Market.WINGS.ORIGINAL + 3)
 						_moths.append(moth)
-						Paint.part(moth, Paint.ball(0.034), OAK, Vector3.ZERO, Vector3.ZERO, Vector3(1, 1, 2))
-						for side in [-1, 1]:
-							var wing := Paint.part(moth, Paint.ball(0.085), Color.WHITE, Vector3(side * 0.076, 0, 0), Vector3(0, 0, side * 38), Vector3(1.23, 0.48, 0.72))
+						for wing: MeshInstance3D in moth.get_children():
 							wing.material_override = Paint.toon(Color("a7bdd5"), Color("d9e9ff"), 0.46)
-							Paint.part(moth, Paint.ball(0.021), GOLD, Vector3(side * 0.105, 0.062, 0))
 		"frog":
 			var pad := _place(map, DAYS.FROG)
 			pad.position.y = maxf(MapData.WATER_LEVEL, pad.position.y) + 0.085
@@ -174,9 +173,7 @@ func _process(delta: float) -> void:
 		if not Settings.less_motion:
 			_time += delta
 		for i in _moths.size():
-			var angle := i * 2.4 + _time
-			_moths[i].position = Vector3(cos(angle) * 0.62, 1.32 + sin(angle * 3) * 0.21, sin(angle) * 0.62)
-			_moths[i].rotation.z = sin(angle * 8) * 0.4
+			FLIGHT.circle(_moths[i], FLIGHT.Kind.MOTH, _time, i * TAU / _moths.size(), 0.62, 1.32)
 	if not _frog and _blooms.is_empty():
 		return
 	_time += delta
@@ -185,11 +182,20 @@ func _process(delta: float) -> void:
 	if not eye:
 		return
 	if _frog:
-		if outing.done and not Settings.less_motion:
-			_frog.position.y = 0.04 + 0.34 * sin(PI * minf(_time / 0.8, 1.0))
+		var notes: int = [2, 1, 3][outing.variant] if outing.done else 1
 		if _cooldown <= 0 and eye.global_position.distance_to(_frog.global_position) < 11.0:
 			_cooldown = 5.0
-			_song(_frog.global_position, "frog", [2, 1, 3][outing.variant] if outing.done else 1)
+			_song(_frog.global_position, "frog", notes)
+		var elapsed := 5.0 - _cooldown
+		var call := sin(PI * fmod(elapsed, 0.37) / 0.37) if elapsed < notes * 0.37 else 0.0
+		var t := clampf((_time - 0.14) / 0.49, 0.0, 1.0) if outing.done and not Settings.less_motion else 0.0
+		var jump := 4.0 * t * (1.0 - t)
+		var crouch := sin(PI * minf(_time / 0.15, 1.0)) if outing.done else 0.0
+		if outing.done and _time > 0.63:
+			crouch = sin(PI * minf((_time - 0.63) / 0.17, 1.0))
+		_frog.position.y = 0.04 + 0.34 * jump
+		_frog.rotation.x = 0.4 * jump * (2.0 * t - 1.0)
+		VISITORS.frog_pose(_frog, _time, call, jump, crouch)
 	for stems in _blooms:
 		if not Settings.less_motion:
 			stems.rotation.z = sin(_time * 2.2) * 0.14

@@ -398,7 +398,7 @@ static func _find_ways_through(map: MapData) -> PackedVector3Array:
 	var out := (map.tunnel_stand - map.tunnel).normalized()
 	for spot: Array in [[map.door, 0.7], [map.door + step * 0.95, 0.7], [map.spawn, 1.7], [map.mailbox, 0.5],
 			[map.tunnel_stand, 0.9], [map.tunnel_stand + out * 0.6 + out.orthogonal() * 0.9, 0.9],
-			[map.tunnel_stand + out * 0.6 - out.orthogonal() * 0.9, 0.9], [map.rod, 0.7]]:
+			[map.tunnel_stand + out * 0.6 - out.orthogonal() * 0.9, 0.9], [map.fishing_bank, 0.7]]:
 		clear.append(Vector3(spot[0].x, spot[0].y, spot[1]))
 	for id in map.homes:
 		clear.append(Vector3(map.porch(id).x, map.porch(id).y, 0.7))

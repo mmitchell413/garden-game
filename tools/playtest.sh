@@ -7,7 +7,7 @@
 #   click TEXT          press the button with this text (swatches in the wardrobe: "Wide blue hat", "Sky top")
 #   buttons             list the buttons on screen
 #   type TEXT           type into the focused text box
-#   key ACTION          tap a key: jump, wave, pass_hour, pause, tool_1 to tool_8, right_tool,
+#   key ACTION          tap a key: jump, wave, pass_hour, pause, tool_1 to tool_9, right_tool,
 #                       next_seed, interact, menu, calendar, inventory, journal, places, build, move_piece, take_back
 #   aim X Y             look at a spot in the first bed, X from 0 to 6 and Y from 0 to 3, such as
 #                       2.35 1.6
