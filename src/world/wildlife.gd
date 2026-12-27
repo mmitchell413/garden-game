@@ -276,9 +276,10 @@ func land() -> Haunts:
 	return _haunts
 
 
-## Learns the land once everything stands on it. "trunks" are the trees of the grounds.
-func settle(trunks: Array[MeshInstance3D]) -> void:
-	_haunts.build(_wild, Place.here.map(), Place.here.id, _foliage, _scenery, trunks)
+## Learns the land once everything stands on it. "trunks" are the trees of the grounds, and
+## "thickets" the plants there that would hide an animal.
+func settle(trunks: Array[MeshInstance3D], thickets: Array) -> void:
+	_haunts.build(_wild, Place.here.map(), Place.here.id, _foliage, _scenery, trunks, thickets)
 	_roster_key = ""
 
 

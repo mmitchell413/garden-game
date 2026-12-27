@@ -84,7 +84,7 @@ func _test_rarity(place_id: String) -> void:
 	for id in Fauna.roster(place_id, 40, {}):
 		_check(Fauna.haunts(id, place_id, {}).all(func(haunt: String) -> bool: return not Fauna.GATED.has(haunt) or Place.find(place_id).land["grounds"][Fauna.GATED[haunt]]["cost"] == 0), "nobody waits behind a shut gate")
 	for day in range(1, 60):
-		_check(Fauna.roster(place_id, day, open, true).all(func(id: String) -> bool: return Fauna.KINDS[id]["group"] == Fauna.MAMMAL), "nothing flies in a storm")
+		_check(Fauna.roster(place_id, day, open, true).all(func(id: String) -> bool: return not Fauna.KINDS[id]["group"] in [Fauna.BIRD, Fauna.BUG]), "nothing flies in a storm")
 
 
 func _test_models() -> void:
@@ -196,7 +196,7 @@ func _walk_day(wildlife: Wildlife, map: MapData, id: String, kind: Dictionary, d
 		var flat := Vector2(at.x, at.z)
 		if leg.go == Roamer.Go.WALK and leg.act != &"swim" and kind["group"] != Fauna.BUG and leg.size == Vector2.ONE:
 			off_ground = maxf(off_ground, absf(gap))
-			wet += int(not map.is_dry(flat) and kind["way"] not in ["wade", "swim", "shallows"])
+			wet += int(not map.is_dry(flat) and kind["way"] not in ["wade", "swim", "shallows", "run"])
 			on_lawn += int(MapData.garden_distance(flat) < 0.5)
 		elif leg.go == Roamer.Go.FLY:
 			_check(gap > -0.25, "%s flies over the ground, not through it: %.2f" % [id, gap])

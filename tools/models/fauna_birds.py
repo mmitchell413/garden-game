@@ -126,12 +126,13 @@ class Bird:
             tip = self.rump + way * (length * (1 - .10 * share * share + inside * abs(share))) + Vector((share * width * .5, 0, 0)) + over * (-.012 * abs(k))
             self.plume("tail", root, tip, width / count * 2.3, lambda t, u, k=abs(k): color(k, t, u), over)
 
-    def folded(self, color, reach=1.0, broad=1.0):
+    def folded(self, color, reach=1.0, broad=1.0, tuck=(-.56, .34)):
         """The closed wing: a long leaf that hugs the side, from the shoulder to the crossed tips.
+        "tuck" says where on the body the tips end.
         "color" gets how far down it is and how far from its front edge, both from 0 to 1."""
         for side, s in (("l", -1), ("r", 1)):
             top = self.on(.40, .02)
-            end = self.on(-.56, .34) - self.axis * (self.tail[0] * .30 * reach)
+            end = self.on(*tuck) - self.axis * (self.tail[0] * .30 * reach)
             rings = []
             steps, around = 52, 36
             for i in range(steps + 1):
@@ -618,7 +619,7 @@ def grey_heron():
 # --- Songbirds and a snipe ------------------------------------------------------------------------
 
 def songbird(name, k, coat, wing, tail, top, under, bill, deep, iris="2a1d1c", bill_color="5b5355", claws="7b6a62", tilt=46, girth=.150,
-             head=(.510, -.180), skull=(.115, .110, .122), fan=(.30, .15, 5), legs=.062, hook=0.0, eye=.025, eye_yaw=.92, climbs=False, wing_size=(.66, .32, 5, .22), drop=0.0):
+             head=(.510, -.180), skull=(.115, .110, .122), fan=(.30, .15, 5), legs=.062, hook=0.0, eye=.025, eye_yaw=.92, climbs=False, wing_size=(.66, .32, 5, .22), drop=0.0, tuck=(-.56, .34), droop=0.0):
     """Small birds of one build. The paints get colors in the same way as in Bird."""
     b = Bird(name, height=.6 * k, tilt=tilt, length=.50 * k, girth=girth * k, head=(head[0] * k, head[1] * k), skull=tuple(r * k for r in skull),
              tail=(fan[0] * k, fan[1] * k, fan[2]), wing=(wing_size[0] * k, wing_size[1] * k, wing_size[2], wing_size[3] * k), legs=legs * k, grip=.015 * k, voxel=.0118 * k, triangles=8000, thighs=.25, flank=0 if climbs else .52)
@@ -629,8 +630,8 @@ def songbird(name, k, coat, wing, tail, top, under, bill, deep, iris="2a1d1c", b
         head = smooth(.25, .6, own.get("head", 0) + .55 * own.get("neck", 0))
         return coat((p - b.head) / k, u, a, across, head)
     b.cover(color)
-    b.folded(wing, .85, 1.0)
-    b.fan(tail, inside=-.10 if climbs else .03)
+    b.folded(wing, .85, 1.0, tuck)
+    b.fan(tail, droop, inside=-.10 if climbs else .03)
     b.open(top, under)
     b.eyes(eye_yaw, .016 * k, eye * k, iris, .74, depth=.78, z=-.022 * k)
     b.bill(bill * k, deep * k, bill_color, hook=hook * k, y=(-.010 - drop) * k, wide=.86)
