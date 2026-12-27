@@ -352,13 +352,12 @@ func _test_prairie() -> void:
 			if id != "":
 				today.append(id)
 				_check(FINDS.FINDS[id].seasons.is_empty() or GardenCalendar.season_of(day) in FINDS.FINDS[id].seasons, "%s keeps to its season" % id)
-		today.append(prairie.on_hill(day, market))
 		for i in prairie.CREEK:
 			today.append(prairie.by_water(i, day, market))
 		for id: String in today:
 			_equal(today.count(id), 1, "one %s at a time" % id)
 			seen[id] = true
-	_equal(seen.size(), 16, "a year shows everyone")
+	_equal(seen.size(), 12, "a year shows everyone")
 	var raw := market.to_dictionary()
 	_equal(Market.from_dictionary(raw).jobs, market.jobs, "the mowing is saved")
 	market.grounds["prairie/windmill"] = true

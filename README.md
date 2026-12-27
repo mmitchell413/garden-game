@@ -176,8 +176,10 @@ hedgehogs, squirrels, an otter, a stag beetle and more. Each has its own hours, 
 haunts. They walk and climb, or fly from perch to perch, and everyone in the garden sees the
 same animal in the same place. Common ones come on six days in ten, uncommon ones on one in
 four, rare ones on one in twelve, and very rare ones about one day in forty. There is no button
-to press on them. Watch, keep a clear view and take a photo. **Journal → Wildlife → Roaming**
-says when and where to look, and keeps count of the days you met each one.
+to press on them. Watch, keep a clear view and take a photo. **Journal → Wildlife** has them
+under Bugs, Birds and Mammals. It says when and where to look, and keeps count of the days you
+met each one. **19 more wander Prairie Rise**, from a burrowing owl at its front door to a
+tumblebug with its ball.
 
 Every garden has something new each morning. In Cottage Hollow it is an outing, and in the
 other five one of **40 things to find**, from a hermit crab in a rock pool to an antler in the
