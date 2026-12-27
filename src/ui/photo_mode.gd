@@ -177,8 +177,8 @@ func handle(event: InputEvent) -> void:
 
 
 func _take() -> void:
-	if not album.readable or album.pictures.size() >= album.LIMIT:
-		_open_book("Album full. Delete a photo to make room. Your journal keeps its animals." if album.readable else "Album could not be read.")
+	if not album.readable:
+		_open_book()
 		return
 	_busy = true
 	Sounds.play("shutter")
@@ -192,7 +192,9 @@ func _take() -> void:
 	var screen := get_viewport().get_texture().get_image()
 	var image := screen.get_region(Rect2i(_crop(screen.get_size())))
 	image.resize(album.SIZE.x, album.SIZE.y, Image.INTERPOLATE_LANCZOS)
-	_open_book(_keep(image, day, place))
+	var before := album.pictures.size()
+	var message := _keep(image, day, place)
+	_open_book(message, album.pictures.size() > before)
 
 
 func _keep(image: Image, day: int, place: String) -> String:
@@ -202,7 +204,7 @@ func _keep(image: Image, day: int, place: String) -> String:
 	var focus := _world.photo_focus(camera, _crop(size))
 	var animal: String = focus.get("animal", "")
 	if not album.keep(image, day, place, animal):
-		return "Could not save the photo."
+		return "Could not save the photo. The disk may be full."
 	if focus.has("guest"):
 		Session.wildlife_photo(focus.guest, day, place, Session.clock.hour, camera.global_position, -camera.global_basis.z)
 		if not focus.known:
@@ -218,9 +220,12 @@ func _keep(image: Image, day: int, place: String) -> String:
 	return ""
 
 
-func _open_book(message := "") -> void:
+func _open_book(message := "", is_new := false) -> void:
 	_finder.hide()
 	_book.show()
 	Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Session.is_talking = true
-	_pages.open(message)
+	if is_new:
+		_pages.open_newest(message)
+	else:
+		_pages.open(message)

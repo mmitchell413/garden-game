@@ -1,23 +1,40 @@
 class_name PhotoBook
 extends VBoxContainer
-## The photograph album: a page of the menu, and what the camera shows after a picture.
+## The photograph album: a page of the menu, and what the camera shows after a picture. Its pages
+## of small prints lead to one photograph at a time.
 
 signal camera_requested
+## Another photograph or page is open.
+signal turned
 
 const ALBUM := preload("res://src/garden/photo_album.gd")
-const PRINT := Vector2(540.0, 360.0)
+const PRINT := Vector2(645.0, 430.0)
+const TILE := Vector2(180.0, 120.0)
 ## The largest text leaves less room.
-const SMALL_PRINT := Vector2(438.0, 292.0)
+const SMALL_PRINT := Vector2(477.0, 318.0)
+const SMALL_TILE := Vector2(129.0, 86.0)
 const ROOMY := 760.0
+const COLUMNS := 4
+const PER_PAGE := COLUMNS * 3
 
 var album: ALBUM
 var _world: World
 var _print := TextureRect.new()
 var _caption := Label.new()
 var _number := Label.new()
+var _prints := VBoxContainer.new()
+var _sheet := HBoxContainer.new()
+var _grid := GridContainer.new()
+var _tiles: Array[Button] = []
+var _photo := VBoxContainer.new()
 var _stamps: Array[Button] = []
+## Which photograph is open, or was last. The page of small prints is the one that holds it.
 var _page := 0
+var _is_sheet := true
+## Whether the photograph was opened from the small prints, which going back then returns to.
+var _from_sheet := false
 var _confirm := false
+var _all := CozyTheme.secondary(CozyTheme.button("All photos", show_sheet))
 var _previous := CozyTheme.secondary(CozyTheme.button("Newer", _turn.bind(-1)))
 var _next := CozyTheme.secondary(CozyTheme.button("Older", _turn.bind(1)))
 var _pin := CozyTheme.secondary(CozyTheme.button("Frame at cottage", _frame))
@@ -30,17 +47,52 @@ func use(new_album: ALBUM, world: World) -> void:
 	_world = world
 
 
+## Opens on the newest small prints.
 func open(message := "") -> void:
 	_page = 0
+	_is_sheet = true
+	_refresh()
+	if message != "":
+		_caption.text = message
+	_focus_sheet()
+
+
+## Shows the photograph that was just taken.
+func open_newest(message := "") -> void:
+	_page = 0
+	_is_sheet = false
+	_from_sheet = false
 	_refresh()
 	if message != "":
 		_caption.text = message
 	_back.grab_focus()
 
 
+## Back to the small prints, on the page with the open photograph.
+func show_sheet() -> void:
+	_is_sheet = true
+	_refresh()
+	_focus_sheet()
+
+
+func _show_photo(index: int) -> void:
+	_page = index
+	_is_sheet = false
+	_from_sheet = true
+	_refresh()
+	_all.grab_focus()
+
+
+func _focus_sheet() -> void:
+	if album.pictures.is_empty():
+		_back.grab_focus()
+	else:
+		_tiles[_page % PER_PAGE].grab_focus()
+
+
 ## A guest may already be looking at the print when the host confirms it.
 func confirm_portrait(animal: String) -> void:
-	if _page == 0 and not _confirm and not album.pictures.is_empty() and album.pictures[0].animal == animal:
+	if _page == 0 and not _is_sheet and not _confirm and not album.pictures.is_empty() and album.pictures[0].animal == animal:
 		_caption.text = "%s   ·   Added to Wildlife" % animal
 
 
@@ -51,35 +103,42 @@ func _ready() -> void:
 	title.add_child(CozyTheme.heading("Garden photographs", 34))
 	title.add_spacer(false)
 	title.add_child(_number)
-	var spread := HBoxContainer.new()
-	spread.add_theme_constant_override("separation", 28)
-	add_child(spread)
-	var left := VBoxContainer.new()
-	spread.add_child(left)
+	add_child(_prints)
+	_prints.add_child(_sheet)
+	_sheet.add_theme_constant_override("separation", 28)
+	_grid.columns = COLUMNS
+	_grid.add_theme_constant_override("h_separation", 6)
+	_grid.add_theme_constant_override("v_separation", 6)
+	_grid.gui_input.connect(_on_wheel)
+	_sheet.add_child(_grid)
+	for i in PER_PAGE:
+		_grid.add_child(_make_tile(i))
+	_prints.add_child(_photo)
 	var mat := PanelContainer.new()
 	mat.add_theme_stylebox_override("panel", CozyTheme.slip())
-	left.add_child(mat)
-	var fit := func() -> void:
-		_print.custom_minimum_size = PRINT if get_viewport_rect().size.y >= ROOMY else SMALL_PRINT
-	get_viewport().size_changed.connect(fit)
-	fit.call()
+	mat.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mat.gui_input.connect(_on_wheel)
+	_photo.add_child(mat)
 	_print.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_print.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_print.mouse_filter = Control.MOUSE_FILTER_PASS
 	mat.add_child(_print)
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	left.add_child(_caption)
+	add_child(_caption)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 285
 	right.add_theme_constant_override("separation", 1)
-	spread.add_child(right)
+	_sheet.add_child(right)
 	for group in ["Four seasons", "Wildlife portraits"]:
 		right.add_child(CozyTheme.heading(group, 26))
 		var list := GridContainer.new()
 		list.columns = 1 if group == "Four seasons" else 2
 		list.add_theme_constant_override("v_separation", 1)
 		right.add_child(list)
-		var names: Array = GardenCalendar.SEASON_NAMES if group == "Four seasons" else album.ANIMALS
+		var names: Array = GardenCalendar.SEASON_NAMES if group == "Four seasons" else ALBUM.ANIMALS
 		for item: String in names:
 			var stamp := Button.new()
 			stamp.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -93,8 +152,7 @@ func _ready() -> void:
 			stamp.add_theme_color_override("font_color", CozyTheme.LEAF)
 			stamp.add_theme_color_override("font_pressed_color", CozyTheme.LEAF)
 			stamp.pressed.connect(func() -> void:
-				_page = stamp.get_meta("page")
-				_refresh())
+				_show_photo(stamp.get_meta("page")))
 			stamp.draw.connect(_stamp_art.bind(stamp))
 			stamp.set_meta("subject", item)
 			_stamps.append(stamp)
@@ -106,10 +164,71 @@ func _ready() -> void:
 	var actions := HBoxContainer.new()
 	add_child(actions)
 	actions.add_theme_constant_override("separation", 10)
-	for button in [_previous, _next, _pin, _delete]:
+	for button in [_all, _previous, _next, _pin, _delete]:
 		actions.add_child(button)
 	actions.add_spacer(false)
 	actions.add_child(_back)
+
+
+func _fit() -> void:
+	var is_roomy := get_viewport_rect().size.y >= ROOMY
+	_print.custom_minimum_size = PRINT if is_roomy else SMALL_PRINT
+	for tile in _tiles:
+		tile.custom_minimum_size = (TILE if is_roomy else SMALL_TILE) + Vector2.ONE * 12.0
+
+
+func _make_tile(place: int) -> Button:
+	var tile := Button.new()
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		tile.add_theme_stylebox_override(state, CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 6,
+			Color("f1e1cb") if state == "normal" else Color.WHITE))
+	var image := TextureRect.new()
+	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(image)
+	var pin := TextureRect.new()
+	pin.texture = CozyTheme.art(CozyTheme.Art.PIN, 26)
+	pin.position = Vector2(8, 4)
+	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(pin)
+	tile.pressed.connect(func() -> void: _show_photo(_first() + place))
+	tile.focus_entered.connect(func() -> void: _point_at(_first() + place))
+	tile.mouse_entered.connect(func() -> void: _caption.text = _describe(_first() + place))
+	tile.mouse_exited.connect(func() -> void: _caption.text = _describe(_page))
+	tile.gui_input.connect(_on_wheel)
+	_tiles.append(tile)
+	return tile
+
+
+func _point_at(index: int) -> void:
+	_page = index
+	_caption.text = _describe(index)
+
+
+## The first photograph on the open page of small prints.
+func _first() -> int:
+	return _page - _page % PER_PAGE
+
+
+func _on_wheel(event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button and button.pressed and button.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_turn(1 if button.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+		accept_event()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	if event.is_action_pressed("ui_page_down", true) or event.is_action_pressed("ui_page_up", true):
+		_turn(1 if event.is_action_pressed("ui_page_down", true) else -1)
+	elif event.is_action_pressed("ui_cancel") and has_way_back():
+		show_sheet()
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 func _stamp_art(stamp: Button) -> void:
@@ -124,27 +243,80 @@ func _stamp_art(stamp: Button) -> void:
 	stamp.draw_circle(at, 4, Palette.MUSTARD, true, -1, true)
 
 
+## One photograph further, or one page of small prints.
 func _turn(step: int) -> void:
-	_page = clampi(_page + step, 0, maxi(0, album.pictures.size() - 1))
+	var last := maxi(0, album.pictures.size() - 1)
+	var had_focus := _tiles.any(func(tile: Button) -> bool: return tile.has_focus())
+	if not _is_sheet:
+		_page = clampi(_page + step, 0, last)
+	elif _first() + step * PER_PAGE >= 0 and _first() + step * PER_PAGE <= last:
+		_page = _first() + step * PER_PAGE
+	else:
+		return
 	_refresh()
-	if _previous.disabled or _next.disabled:
-		(_next if _previous.disabled else _previous).grab_focus()
+	if had_focus:
+		_focus_sheet()
+	elif _previous.disabled and _previous.has_focus():
+		_next.grab_focus()
+	elif _next.disabled and _next.has_focus():
+		_previous.grab_focus()
+
+
+## Whether leaving goes back to the small prints first.
+func has_way_back() -> bool:
+	return not _is_sheet and _from_sheet
 
 
 func _refresh() -> void:
 	_confirm = false
+	turned.emit()
 	_delete.text = "Delete"
 	var count := album.pictures.size()
-	_number.text = "%d of %d   ·   %d spaces left" % [_page + 1, count, album.LIMIT - count] if count else "Room for %d photos" % album.LIMIT
+	_sheet.visible = _is_sheet
+	_photo.visible = not _is_sheet
+	for button in [_all, _pin, _delete]:
+		button.visible = not _is_sheet
+	_caption.text = _describe(_page)
+	if _is_sheet:
+		_refresh_sheet(count)
+		return
+	_number.text = "%d of %d" % [_page + 1, count] if count else ""
 	_previous.disabled = _page == 0
 	_next.disabled = _page >= count - 1
 	_pin.disabled = count == 0 or not album.readable
 	_delete.disabled = _pin.disabled
-	_pin.text = "Unframe" if _page == album.favorite else "Frame at cottage"
-	_print.texture = album.texture(_page) if count else CozyTheme.art(CozyTheme.Art.ROBIN, 180)
-	_caption.text = "Photograph each season and center wildlife in the frame."
+	_pin.text = "Unframe" if count and _page == album.favorite else "Frame at cottage"
+	_print.texture = album.texture(_page)
+
+
+func _refresh_sheet(count: int) -> void:
+	var pages := maxi(1, ceili(float(count) / PER_PAGE))
+	var open_page := _page / PER_PAGE
+	_number.text = "" if count == 0 else "1 photo" if count == 1 else "%d photos" % count
+	if pages > 1:
+		_number.text += "   ·   Page %d of %d" % [open_page + 1, pages]
+	_previous.visible = pages > 1
+	_next.visible = pages > 1
+	_previous.disabled = open_page == 0
+	_next.disabled = open_page >= pages - 1
+	for i in PER_PAGE:
+		var tile := _tiles[i]
+		var index := _first() + i
+		var is_taken := index < count
+		# An empty place keeps its room, so that the page never changes size.
+		tile.disabled = not is_taken
+		tile.focus_mode = Control.FOCUS_ALL if is_taken else Control.FOCUS_NONE
+		tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if is_taken else Control.CURSOR_ARROW
+		tile.self_modulate.a = 1.0 if is_taken else 0.35
+		tile.get_child(0).texture = album.thumbnail(index)
+		tile.get_child(1).visible = is_taken and index == album.favorite
+		tile.accessibility_name = _describe(index) if is_taken else ""
+	_refresh_stamps()
+
+
+func _refresh_stamps() -> void:
 	var earned := {}
-	for i in range(count - 1, -1, -1):
+	for i in range(album.pictures.size() - 1, -1, -1):
 		var entry := album.pictures[i]
 		earned[GardenCalendar.SEASON_NAMES[GardenCalendar.season_of(entry.day)]] = i
 		earned[ALBUM.stamp(entry.animal)] = i
@@ -159,10 +331,16 @@ func _refresh() -> void:
 			stamp.add_theme_font_override("font", CozyTheme.strong_font())
 		else:
 			stamp.remove_theme_font_override("font")
-	if count:
-		var photo := album.pictures[_page]
-		var subject: String = photo.animal + "   ·   " if photo.animal != "" else ""
-		_caption.text = "%s%s   ·   %s" % [subject, Place.find(photo.place).title, GardenCalendar.label(photo.day)]
+
+
+func _describe(index: int) -> String:
+	if not album.readable:
+		return "Album could not be read."
+	if index >= album.pictures.size():
+		return "Photograph each season and center wildlife in the frame."
+	var photo := album.pictures[index]
+	var subject: String = photo.animal + "   ·   " if photo.animal != "" else ""
+	return "%s%s   ·   %s" % [subject, Place.find(photo.place).title, GardenCalendar.label(photo.day)]
 
 
 func _frame() -> void:
@@ -183,7 +361,10 @@ func _remove() -> void:
 	if album.remove(_page):
 		_page = mini(_page, maxi(0, album.pictures.size() - 1))
 		_world.frame_photo(album.texture(album.favorite))
+		if album.pictures.is_empty():
+			show_sheet()
+			return
 		_refresh()
-		_back.grab_focus()
+		_delete.grab_focus()
 	else:
 		_caption.text = "Could not delete the photo."

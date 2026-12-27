@@ -180,6 +180,7 @@ func _make_views() -> void:
 	_craft.decoration_chosen.connect(func(kind_id: String) -> void:
 		close()
 		decoration_chosen.emit(kind_id))
+	photos.turned.connect(_refresh_hint)
 	photos.camera_requested.connect(func() -> void:
 		close()
 		camera_requested.emit())
@@ -550,6 +551,8 @@ func _refresh_hint() -> void:
 		_hint.text = "%s to %s  Sections      %s %s  Pages      %s  Close" % [
 			Controls.keycap(KEY_1), Controls.keycap((KEY_0 + SECTIONS.size()) as Key),
 			Controls.keycap(KEY_Q), Controls.keycap(KEY_E), Controls.keycap(KEY_ESCAPE)]
+	if page == "photos" and photos.has_way_back() and _news == "" and _notice == "":
+		_hint.text = _hint.text.trim_suffix("Close") + "All photos"
 	_says_more = _is_long()
 	if _news != "" or _notice != "":
 		return
