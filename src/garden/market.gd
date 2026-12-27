@@ -124,6 +124,8 @@ const LOCAL := preload("res://src/garden/local_finds.gd")
 var finds: Dictionary[String, int] = {}
 ## Place id -> the night count when something was last found there.
 var finds_seen: Dictionary[String, int] = {}
+## The night on which each wandering animal was last photographed, see fauna.gd.
+var met_on: Dictionary[String, int] = {}
 const GROUNDS := preload("res://src/garden/grounds.gd")
 ## Parts of bigger gardens that have been opened. See grounds.gd.
 var grounds: Dictionary[String, bool] = {}
@@ -728,7 +730,7 @@ func to_dictionary() -> Dictionary:
 		"names": names.duplicate(), "variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "portraits": portraits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
 		"stories": stories.duplicate(), "duet_night": duet_night,
 		"materials": materials.duplicate(), "crafted": crafted.duplicate(),
-		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "grounds": grounds.duplicate(), "jobs": jobs.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
+		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "met_on": met_on.duplicate(), "grounds": grounds.duplicate(), "jobs": jobs.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today, "companions": companions.duplicate(true),
 	}
 
@@ -809,9 +811,11 @@ static func from_dictionary(raw: Dictionary) -> Market:
 		market.gardens.assign(_known(raw["gardens"], TYPE_BOOL, func(id: String) -> bool: return Place.find(id) != null))
 	market.gardens[Place.HOME] = true
 	if raw.get("finds") is Dictionary:
-		market.finds.assign(_known(raw["finds"], TYPE_INT, func(id: String) -> bool: return LOCAL.FINDS.has(id) and raw["finds"][id] is int and raw["finds"][id] > 0))
+		market.finds.assign(_known(raw["finds"], TYPE_INT, func(id: String) -> bool: return (LOCAL.FINDS.has(id) or Fauna.KINDS.has(id)) and raw["finds"][id] is int and raw["finds"][id] > 0))
 	if raw.get("finds_seen") is Dictionary:
 		market.finds_seen.assign(_known(raw["finds_seen"], TYPE_INT, func(id: String) -> bool: return Place.find(id) != null))
+	if raw.get("met_on") is Dictionary:
+		market.met_on.assign(_known(raw["met_on"], TYPE_INT, func(id: String) -> bool: return Fauna.KINDS.has(id)))
 	if raw.get("grounds") is Dictionary:
 		market.grounds.assign(GROUNDS.known_grounds(raw["grounds"]))
 	if raw.get("jobs") is Dictionary:

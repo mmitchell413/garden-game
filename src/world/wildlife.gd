@@ -8,6 +8,10 @@ const VISITORS := preload("res://src/world/visitors.gd")
 const GROUP := &"roaming_wildlife"
 const BIRD_CENTER := Vector3.UP * 0.32
 const MEADOW_STOPS := 20
+const SLACK := 0.055
+## Roamers keep the same number however many come: the kind, and which one of the family.
+const ROAMERS := 1000
+const FAMILY := 10
 
 class Guest:
 	var body: Node3D
@@ -35,6 +39,18 @@ class Guest:
 
 	func center() -> Vector3:
 		return body.global_position + (BIRD_CENTER if bird else Vector3.UP * rise)
+
+	## Where its middle was at this hour, for a picture that was taken a moment ago.
+	func center_at(hour: float) -> Vector3:
+		return at(hour) + (BIRD_CENTER if bird else Vector3.ZERO)
+
+	## How near a photographer has to be.
+	func reach() -> float:
+		return WINGS.photo_range(bird)
+
+	## See clear_view().
+	func slack() -> float:
+		return SLACK
 
 	## Each leg includes a long rest. Rise and bank on departure, fold the
 	## wings on landing. A negative delta samples the shutter time without
@@ -103,6 +119,14 @@ var _beds: Array[Vector3] = []
 var _daisies: Array[Vector3] = []
 var _meadow: Array[Vector3] = []
 var _dirty := true
+## The animals that wander on their own business, by number. See fauna.gd and roamer.gd.
+var roamers: Dictionary[int, Roamer] = {}
+var _wild := Node3D.new()
+var _haunts := Haunts.new()
+var _scenery: Scenery
+var _foliage: Foliage
+var _waiting: Array[int] = []
+var _roster_key := ""
 
 
 func _resident(habitat: String, body: Node3D, height: float, rise := 0.0) -> void:
@@ -131,6 +155,10 @@ func build(foliage: Foliage, scenery: Scenery, meadow: Meadow, robin: Robin) -> 
 	_border.assign(scenery.flower_tips)
 	_border.sort_custom(_around)
 	_daisies = meadow.daisies
+	# Roamers are also out while the songbirds and butterflies sleep.
+	get_parent().add_child(_wild)
+	_scenery = scenery
+	_foliage = foliage
 	Session.garden_replaced.connect(func() -> void: day = -1)
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
 		if patch.has("pieces") or patch.has("plants"):
@@ -243,7 +271,62 @@ func _gather() -> void:
 			guest.companion = Vector3(0.48 * cos(i * 2.4), 0.34, 0.48 * sin(i * 2.4))
 
 
+## Learns the land once everything stands on it. "trunks" are the trees of the grounds.
+func settle(trunks: Array[MeshInstance3D]) -> void:
+	_haunts.build(_wild, Place.here.map(), Place.here.id, _foliage, _scenery, trunks)
+	_roster_key = ""
+
+
+## Calls in the animals of the day. Each plans its whole day at once, so only one does so in a frame.
+func _call_roamers(at_once := false) -> void:
+	var market := Session.garden.market
+	var stormy := Session.today().kind == DayWeather.Kind.STORM
+	var key := "%s %d %s %d %s" % [Place.here.id, Session.clock.day, market.grounds.keys(), market.gardens.size(), stormy]
+	if key != _roster_key:
+		_roster_key = key
+		for roamer: Roamer in roamers.values():
+			roamer.leave()
+		roamers.clear()
+		_waiting.clear()
+		for id in Fauna.roster(Place.here.id, Session.clock.day, market.grounds, stormy):
+			for i: int in Fauna.KINDS[id].get("count", 1):
+				_waiting.append(ROAMERS + Fauna.KINDS.keys().find(id) * FAMILY + i)
+	while not _waiting.is_empty():
+		_call(_waiting.pop_front())
+		if not at_once:
+			break
+
+
+func _call(index: int) -> void:
+	var market := Session.garden.market
+	var id: String = Fauna.KINDS.keys()[(index - ROAMERS) / FAMILY]
+	var roamer := Roamer.new()
+	var seconds := DayClock.day_length(market.gardens.size()) / (DayClock.DAY_END_HOUR - DayClock.DAY_START_HOUR)
+	roamer.plan(id, (index - ROAMERS) % FAMILY, _haunts, Fauna.haunts(id, Place.here.id, market.grounds), Session.clock.day, seconds, _wild)
+	roamers[index] = roamer
+
+
+func _move_roamers(delta: float) -> void:
+	_wild.visible = Session.is_active()
+	if not _wild.visible or _haunts.map != Place.here.map():
+		return
+	_call_roamers()
+	var camera := get_viewport().get_camera_3d()
+	var eyes := camera.global_position if camera else Vector3.INF
+	for roamer: Roamer in roamers.values():
+		roamer.at(Session.clock.hour, delta)
+		roamer.move(delta, eyes)
+
+
+## Everybody who can be in a picture, by number.
+func subject(index: int) -> Guest:
+	if index >= ROAMERS:
+		return roamers.get(index)
+	return subjects[index] if index >= 0 and index < subjects.size() else null
+
+
 func _process(delta: float) -> void:
+	_move_roamers(delta)
 	hour = Session.clock.hour
 	visible = Session.is_active() and (WINGS.perching(hour) or WINGS.flying(hour))
 	if not visible:
@@ -267,7 +350,8 @@ func nearest(species: int, feet: Vector2) -> Vector2:
 	return best
 
 
-func clear_view(eyes: Vector3, center: Vector3) -> bool:
+## "slack" is how near its middle something solid may be, such as the trunk that it clings to.
+func clear_view(eyes: Vector3, center: Vector3, slack := SLACK) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(eyes, center, Gnome.WORLD_LAYER)
 	var space := get_world_3d().direct_space_state
 	var hit := space.intersect_ray(ray)
@@ -275,7 +359,7 @@ func clear_view(eyes: Vector3, center: Vector3) -> bool:
 	if not hit.is_empty() and hit.collider.is_in_group(&"garden_fence") and hit.position.y > 1.1:
 		ray.exclude = [hit.rid]
 		hit = space.intersect_ray(ray)
-	return hit.is_empty() or hit.position.distance_to(center) <= 0.055
+	return hit.is_empty() or hit.position.distance_to(center) <= slack
 
 
 ## Pick one subject from the saved crop. A hint without an animal name is
@@ -286,18 +370,18 @@ func focus(camera: Camera3D, crop: Rect2) -> Dictionary:
 	var best := {}
 	var score := INF
 	var eyes := camera.global_position
-	for i in subjects.size():
-		var guest := subjects[i]
-		if guest.habitat == "" and day != Session.clock.day:
+	for i: int in range(subjects.size()) + roamers.keys():
+		var guest := subject(i)
+		if guest.habitat == "" and i < ROAMERS and day != Session.clock.day:
 			continue
-		var reach := WINGS.photo_range(guest.bird)
+		var reach := guest.reach()
 		var center := guest.center()
 		var distance := center.distance_to(eyes)
 		if distance > reach * 2.5 or not guest.body.is_visible_in_tree() or not camera.is_position_in_frustum(center):
 			continue
 		var point := camera.unproject_position(center)
 		var offset := ((point - crop.get_center()) / crop.size).abs()
-		if offset.x > 0.32 or offset.y > 0.32 or not clear_view(eyes, center):
+		if offset.x > 0.32 or offset.y > 0.32 or not clear_view(eyes, center, guest.slack()):
 			continue
 		var height := point.distance_to(camera.unproject_position(center + camera.global_basis.y * guest.height)) / crop.size.y
 		var hint := ""
@@ -316,5 +400,5 @@ func focus(camera: Camera3D, crop: Rect2) -> Dictionary:
 		if hint != "":
 			best = {"hint": hint}
 		else:
-			best = {"animal": guest.title(), "guest": i, "known": guest.recorded()}
+			best = {"animal": guest.title(), "guest": i, "known": guest.recorded(), "again": guest is Roamer and guest.recorded() and (guest as Roamer).is_due()}
 	return best

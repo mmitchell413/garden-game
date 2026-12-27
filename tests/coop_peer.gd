@@ -146,6 +146,9 @@ func _run_player() -> void:
 			DirAccess.remove_absolute(mode.album.path)
 			mode.queue_free()
 			own.taking_photo = false
+		await _meet_an_animal(own)
+	_check(await _wait_for(func() -> bool: return Session.garden.market.finds.keys().any(func(id: String) -> bool: return Fauna.KINDS.has(id)), 12.0),
+		"a guest's picture of a wandering animal is in everyone's journal")
 	_check(await _wait_for(func() -> bool: return Session.garden.market.has_plan("sanctuary"), 4.0),
 		"a guest unlocks the sanctuary for everyone")
 	if _role == "host":
@@ -559,6 +562,27 @@ func _follow_clover(own: Gnome) -> void:
 		"two guests share one packet and Clover returns")
 
 
+## Walks up to the wandering animals until the host agrees that one is well in view.
+func _meet_an_animal(own: Gnome) -> void:
+	var wild := _world.wildlife
+	for number: int in wild.roamers:
+		var roamer: Roamer = wild.roamers[number]
+		for turn in 8:
+			if not roamer.is_here or roamer.model.speed > 0.1 or roamer.model.flying > 0.1:
+				break
+			var center := roamer.center()
+			var spot := Vector2(center.x, center.z) + Vector2.from_angle(turn * TAU / 8.0) * 2.0
+			var feet := Place.here.map().on_ground(spot) + Vector3.UP * 0.1
+			if not wild.clear_view(feet + Vector3.UP * Gnome.EYE_HEIGHT, center, roamer.slack()):
+				continue
+			own.stand_at(feet)
+			await _seconds(0.55)
+			var eyes := own.position + Vector3.UP * Gnome.EYE_HEIGHT
+			Session.wildlife_photo(number, Session.clock.day, Place.here.id, Session.clock.hour, eyes, eyes.direction_to(roamer.center()))
+			if await _wait_for(func() -> bool: return Session.garden.market.finds.has(roamer.id), 0.6):
+				return
+
+
 func _fish_together(own: Gnome) -> void:
 	var map := Place.here.map()
 	if _slot in [1, 2]:
@@ -788,7 +812,7 @@ func _find_together(own: Gnome) -> void:
 	# The land is large, and five copies of the game may share one computer.
 	_check(await _wait_for(func() -> bool: return Session.is_outing_done(), 14.0), "a find is shared")
 	market = Session.garden.market
-	_check(market.finds == {id: 1}, "and counts once in everyone's journal")
+	_check(market.finds.get(id, 0) == 1, "and counts once in everyone's journal")
 	_check(market.seeds.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0) == seeds + 1, "with one seed")
 	await _open_together(own)
 

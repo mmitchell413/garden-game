@@ -39,7 +39,7 @@ func _valid(entry: Variant) -> bool:
 	if not entry.get("day") is int or entry.day <= 0 or not entry.get("place") is String or not Place.find(entry.place):
 		return false
 	var animal: Variant = entry.get("animal")
-	return animal is String and (animal == "" or animal in ANIMALS or animal in Market.WINGS.NAMES or animal in Market.WINGS.GUIDE.BIRD_NAMES)
+	return animal is String and (animal == "" or animal in ANIMALS or animal in Market.WINGS.NAMES or animal in Market.WINGS.GUIDE.BIRD_NAMES or Fauna.named(animal) != "")
 
 
 func texture(index: int) -> ImageTexture:
@@ -68,10 +68,16 @@ func frame(index: int) -> bool:
 	return _save(pictures, index)
 
 
+## The wandering animals that fill one too.
+const STAMPS := {"seven_spot_ladybug": "Ladybug", "mason_bee": "Bee", "red_admiral": "Butterfly"}
+
+
 ## A named portrait still fills the corresponding original album stamp.
 static func stamp(animal: String) -> String:
 	if animal in ANIMALS:
 		return animal
+	if STAMPS.has(Fauna.named(animal)):
+		return STAMPS[Fauna.named(animal)]
 	var insect := Market.WINGS.NAMES.find(animal)
 	if Market.WINGS.is_bee(insect):
 		return "Bee"

@@ -587,6 +587,10 @@ func _celebrate(patch: Dictionary) -> void:
 	if patch.has("portrait"):
 		_show_toast("%s photographed!\nRecorded in Journal under Wildlife." % Market.VISITOR_NAMES[patch.portrait])
 		Sounds.play("cue_discover", -5.0)
+	if patch.has("wild"):
+		var times: int = Session.garden.market.finds[patch.wild]
+		_show_toast("%s photographed!\n%s" % [Fauna.KINDS[patch.wild]["name"], "%s. New in Journal under Wildlife." % Fauna.rarity(patch.wild) if times == 1 else "Met on %d days now." % times])
+		Sounds.play("cue_discover", -5.0)
 	if patch.has("bird_seen"):
 		_show_toast("%s photographed!\nRecorded in Journal under Wildlife." % Market.WINGS.GUIDE.BIRD_NAMES[patch.bird_seen])
 		Sounds.play("cue_discover", -5.0)
@@ -1194,7 +1198,8 @@ func _prompt_text() -> String:
 		var camera := get_viewport().get_camera_3d()
 		var focus := _world.wildlife.focus(camera, get_viewport_rect())
 		if focus.has("guest") and (not focus.known or outing.active("wings")):
-			return "{camera}   Photograph the %s" % focus.animal
+			var is_new_roamer: bool = _world.wildlife.subject(focus.guest) is Roamer and not focus.known
+			return "{camera}   Photograph it for the journal" if is_new_roamer else "{camera}   Photograph the %s" % focus.animal
 		if focus.has("hint") and _belt.target.is_empty():
 			return "{camera}   Wildlife photo"
 	if _belt.is_brushing():

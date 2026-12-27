@@ -53,7 +53,7 @@ func set_lines(news: Array[String]) -> void:
 		item.text = Controls.fill(line)
 		item.custom_minimum_size.x = WIDTH
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		item.max_lines_visible = 3
+		item.max_lines_visible = 5
 		item.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
 		item.add_theme_font_size_override("font_size", 17)
 		_items.add_child(item)

@@ -90,6 +90,8 @@ func _check_contents(gallery: GALLERY) -> void:
 		_expect(kind.label() in titles["Pieces"], kind.id + " is among the pieces")
 	for id: String in Market.LOCAL.FINDS:
 		_expect(Market.LOCAL.FINDS[id]["name"] in titles["Finds"], id + " is among the finds")
+	for id: String in Fauna.KINDS:
+		_expect(Fauna.KINDS[id]["name"] in titles["Wildlife"], id + " is among the wildlife")
 	_expect(titles["Model files"].size() == MODEL_FILES.paths().size(), "every model file is there")
 
 

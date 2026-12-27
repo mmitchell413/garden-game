@@ -112,6 +112,15 @@ func _add_tree(home: Node3D) -> void:
 		_model(part, home, size).name = "Shoots" if part == "water_shoots" else "Fruit"
 
 
+func trunks() -> Array[MeshInstance3D]:
+	var wood: Array[MeshInstance3D] = []
+	for tree in _trees + _willows:
+		for part in tree.get_children():
+			if part is MeshInstance3D and part.mesh in [_mesh("fruit_trunk"), _mesh("willow_trunk")]:
+				wood.append(part)
+	return wood
+
+
 func _add_leaves(home: Node3D, crowns: Array, scene := Foliage.CROWN_MODEL, tall := 1.0) -> void:
 	var leaves := Foliage.new()
 	leaves.name = "Leaves"

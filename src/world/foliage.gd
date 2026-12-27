@@ -46,6 +46,10 @@ class Cluster:
 
 
 var branches: Array[Vector3] = []
+## The wood of every tree near enough to climb, for woodpeckers and squirrels.
+var trunks: Array[MeshInstance3D] = []
+## Where each clump of leaves is, as the pose of a ball of radius 1.
+var clumps: Array[Transform3D] = []
 var _map: MapData
 var _groups: Dictionary[PackedScene, Cluster] = {}
 var _low_leaves := Cluster.new()
@@ -108,17 +112,21 @@ func build(map: MapData) -> void:
 ## the bird in view even on the tallest evergreens. Keep the foliage seed intact.
 func _add_bough(mesh: FindMesh, foot: Vector3, height: float, kind: String, lean: Vector3) -> void:
 	var out := Vector3(-foot.x, 0, -foot.z).normalized().rotated(Vector3.UP, 0.46 * sin(foot.x))
-	var side := out.cross(Vector3.UP)
 	var length := clampf(0.24 * height, 1.45, 2.65)
 	var rise := clampf(height * 0.29, 1.65, 2.45)
 	var root := foot + (Vector3.UP + lean) * (rise - 0.55)
+	branches.append(fork(mesh, root, out, length, Color("876044") if kind != "olive" else Color("938066")))
+
+
+## A bare forked limb that starts inside a trunk. Returns where a bird sits on it.
+static func fork(mesh: FindMesh, root: Vector3, out: Vector3, length: float, bark: Color) -> Vector3:
+	var side := out.cross(Vector3.UP)
 	var elbow := root + out * length * 0.52 + Vector3.UP * 0.44 + side * 0.09
 	var rest := root + out * length + Vector3.UP * 0.55
-	var bark := Color("876044") if kind != "olive" else Color("938066")
 	mesh.limb([root, elbow, rest, rest + out * 0.32 + Vector3.UP * 0.09], [0.16, 0.107, 0.052, 0.02], bark, bark.lightened(0.14))
 	mesh.limb([elbow, elbow + out * 0.28 + side * 0.26, elbow + out * 0.42 + side * 0.48 + Vector3.UP * 0.22],
 		[0.075, 0.046, 0.012], bark, bark.lightened(0.18))
-	branches.append(rest + Vector3.UP * 0.05)
+	return rest + Vector3.UP * 0.05
 
 
 ## The paint for the leaves or needles of this model.
@@ -135,6 +143,7 @@ static func leaves_for(scene: PackedScene) -> ShaderMaterial:
 
 
 func _place(scene: PackedScene, pose: Transform3D, tint: Color, habit := EVERGREEN) -> void:
+	clumps.append(pose)
 	if not _groups.has(scene):
 		_groups[scene] = Cluster.new()
 	var group := _groups[scene]
@@ -160,6 +169,7 @@ func _add_conifer(at: Vector3, height: float, is_pine: bool) -> void:
 	var shape := floori(spin * 97.0) % 3
 	var wood := _trunk(PINE_TRUNK if is_pine else FIR_TRUNK, at, height)
 	wood.basis = basis
+	trunks.append(wood)
 	# The boughs catch most of the snow before it reaches the bark.
 	wood.set_instance_shader_parameter("sheltered", 0.6)
 	# Old trees have lost their lowest branches, so there is room to walk and to look below them.
@@ -248,7 +258,9 @@ func _add_tree(at: Vector3, height: float, in_blossom: bool) -> void:
 	add_child(trunk)
 	var girth := height * 0.065
 	var trunk_height := height * 0.55
-	GardenKit.part(trunk, OAK_MODEL, GardenKit.Finish.BARK, Color.WHITE).scale = Vector3.ONE * height
+	var wood := GardenKit.part(trunk, OAK_MODEL, GardenKit.Finish.BARK, Color.WHITE)
+	wood.scale = Vector3.ONE * height
+	trunks.append(wood)
 	var shape := CollisionShape3D.new()
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = girth * 1.2
