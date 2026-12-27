@@ -7,6 +7,7 @@ const VISITORS := preload("res://src/world/visitors.gd")
 const CLOVER := preload("res://src/world/clover.gd")
 const GUIDE := preload("res://src/garden/field_guide.gd")
 const HIVE := preload("res://src/world/hive_view.gd")
+const ROD := preload("res://src/world/fishing_rod.gd")
 ## A bearded, a braided and a bunned gnome take turns showing things off.
 const HEADS: Array[Dictionary] = [
 	{"gender": "man", "hair": "short", "beard": true}, {"gender": "woman", "hair": "braids", "beard": false},
@@ -201,10 +202,13 @@ static func wildlife() -> Array[Exhibit]:
 	for i in Market.WINGS.NAMES.size():
 		all.append(_bug(i))
 	for i in Market.FISH.NAMES.size():
+		var swim := {"phase": i * 2.4}
 		all.append(Exhibit.of("Fish", Market.FISH.NAMES[i], "%s  ·  %d to %d cm" % [Market.FISH.MODELS[i].resource_path, Market.FISH.MIN_CM[i], Market.FISH.MAX_CM[i]], func() -> Node3D:
 			var root := Node3D.new()
 			GardenKit.part(root, Market.FISH.MODELS[i], GardenKit.Finish.WILDLIFE, Color.WHITE)
-			return root).sized(0.6))
+			return root).sized(0.6).moves(func(root: Node3D, delta: float) -> void:
+				swim.phase += delta * (7.1 + 0.4 * (i % 4))
+				ROD.tail_beat(root.get_child(0), swim.phase, 0.55)))
 	return all
 
 
@@ -214,16 +218,14 @@ static func _bird(group: String, title: String, note: String, species: int) -> E
 		var bird := Robin.new()
 		bird.species = species
 		root.add_child(bird)
-		bird._destination = Vector3.ZERO
+		bird.phase = fposmod(species * 2.17, 7.3)
 		bird.rotation.y = PI - 0.6
 		return root
 	).can("Fly", func(root: Node3D) -> void:
 		var bird: Robin = root.get_child(0)
 		if bird._flight >= 1.0:
-			bird._from = bird.position
-			bird._destination = Vector3(1.6, 0.0, 0.0) if bird.position.x < 0.8 else Vector3.ZERO
-			bird._flight = 0.0
-	).moves(func(root: Node3D, delta: float) -> void: (root.get_child(0) as Robin).perch(delta))
+			bird.fly_to(Vector3(1.6, 0.0, 0.0) if bird.position.x < 0.8 else Vector3.ZERO)
+	).moves(func(root: Node3D, delta: float) -> void: (root.get_child(0) as Robin)._move(delta))
 
 
 ## Clover follows somebody, so an unseen gnome stands by.
@@ -305,15 +307,12 @@ static func _bug(index: int) -> Exhibit:
 	).moves(func(root: Node3D, delta: float) -> void:
 		now.time += delta
 		var body: Node3D = root.get_child(0)
-		# The path and the wing beat of ButterflyFlight.
-		var angle: float = now.time * 0.89
-		var is_flying: bool = now.flies == 1
-		body.position = Vector3(0.37 * cos(angle), 0.4 + 0.14 * sin(angle * 2.5), 0.37 * sin(angle)) if is_flying else Vector3.UP * 0.05
-		body.rotation.y = PI - angle if is_flying else PI - 0.5
-		body.rotation.x = -0.26 if is_flying else 0.0
-		var beat := 0.32 if now.flies == 2 else 0.44 + 0.56 * sin(now.time * 13.0)
-		body.get_child(0).rotation.z = -beat
-		body.get_child(1).rotation.z = beat)
+		if now.flies == 1:
+			FLIGHT.circle(body, FLIGHT.kind_of(index), now.time, 0.0, 0.37, 0.4)
+		else:
+			body.position = Vector3.UP * 0.07
+			body.rotation.y = PI - 0.5
+			FLIGHT.pose(body, FLIGHT.kind_of(index), now.time, 0.0 if now.flies == 2 else 1.0))
 
 
 ## Everything there is to find on the ground, read from the scripts that model it.

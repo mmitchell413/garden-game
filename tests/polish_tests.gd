@@ -30,6 +30,7 @@ func _ready() -> void:
 	_test_environment_surfaces()
 	_test_meadow()
 	_test_butterfly_wings()
+	_test_wildlife_motion()
 	_test_cottage()
 	_test_regional_homes()
 	_test_boundaries()
@@ -610,6 +611,51 @@ func _test_butterfly_wings() -> void:
 			valid = valid and roundi(uv.x) == 10 and roundi(absf(uv.y) / 4.0) == pattern + 1
 			lobes[signi(roundi(uv.y))] = true
 		_check(valid and lobes.has_all([-1, 1]), "forewing and hindwing share pattern %d" % pattern)
+
+
+func _test_wildlife_motion() -> void:
+	const Flight := preload("res://src/world/butterfly_flight.gd")
+	var saved := Settings.less_motion
+	Settings.less_motion = false
+	var bird := Robin.new()
+	add_child(bird)
+	var landing := Vector3(2, 0.3, -1)
+	bird.fly_to(landing)
+	bird._move(0.29)
+	var wings := bird.model._wings
+	_check(bird.position.y > landing.y and wings[1].basis != Basis.IDENTITY, "the robin opens its wings above the perch")
+	_check(wings[0].basis.is_equal_approx(wings[1].basis.scaled(Vector3(-1, 1, 1))), "both wings stroke together")
+	bird._move(1.0)
+	_check(bird.position.is_equal_approx(landing) and wings[1].basis.is_equal_approx(Basis.IDENTITY), "wings close at touchdown")
+	Settings.less_motion = true
+	bird._move(0.5)
+	_check(bird.model.transform.is_equal_approx(Transform3D.IDENTITY) and bird.model._head.rotation.is_zero_approx(),
+			"reduced motion clears idle and landing poses")
+	bird.free()
+	for index in [0, Market.WINGS.ORIGINAL, Market.WINGS.ORIGINAL + 10, Market.WINGS.ORIGINAL + 20]:
+		Settings.less_motion = false
+		var guest := Wildlife.Guest.new()
+		guest.species = index
+		guest.route = [Vector3.ZERO, Vector3(2, 0.1, -1)]
+		var patch := Node3D.new()
+		guest.body = Flight.butterfly(patch, index)
+		var hour := 0.9 / 5.7
+		var at := guest.at(hour, 0.02)
+		var wing: Node3D = guest.body.get_child(1)
+		var stroke := wing.basis
+		guest.at(hour, 0.04)
+		_check(not wing.basis.is_equal_approx(stroke), "wingbeat advances independently of the day clock")
+		var now := guest.body.transform
+		stroke = wing.basis
+		guest.at(hour + 0.3)
+		_check(guest.body.transform == now and wing.basis == stroke, "sampling a past photo does not move the live insect")
+		Settings.less_motion = true
+		guest.at(hour, 0.05)
+		stroke = wing.basis
+		guest.at(hour, 0.3)
+		_check(wing.basis == stroke and guest.body.position.is_equal_approx(at), "less motion keeps the shared flight path and still wings")
+		patch.free()
+	Settings.less_motion = saved
 
 
 func _test_environment_surfaces() -> void:

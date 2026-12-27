@@ -37,9 +37,14 @@ varying vec3 local;
 varying vec3 axis;
 varying float metal;
 
+#include "wildlife_motion.gdshaderinc"
+
 void vertex() {
 	local = VERTEX;
 	axis = NORMAL;
+	if (finish == WILDLIFE) {
+		pose_animal(VERTEX, NORMAL, UV.x);
+	}
 	if (flutter > 0.5) {
 		float gust = wind_at(MODEL_MATRIX[3].xz, TIME);
 		if (flutter > 3.5) {

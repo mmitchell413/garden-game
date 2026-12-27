@@ -12,6 +12,9 @@ const KINDS: Array[String] = ["All", "Known", "To find", "To breed", "Yours"]
 const OWN := 4
 const PAGES: Array[String] = ["Seeds", "In season", "Common", "Rare", "Exotic", "Wildlife", "Varieties", "Ribbons", "Fish", "All", "Plant now", "Records"]
 const VISITORS := preload("res://src/world/visitors.gd")
+const FLIGHT := preload("res://src/world/butterfly_flight.gd")
+const CLOVER := preload("res://src/world/clover.gd")
+const ROD := preload("res://src/world/fishing_rod.gd")
 const WILDLIFE := 5
 const SAVED := 6
 const AWARDS := 7
@@ -46,6 +49,8 @@ var _kinds := HBoxContainer.new()
 var _shown_kind := 0
 var _habitat := "bee_hotel"
 var _visitor_model: Node3D
+var _insect_kind := FLIGHT.Kind.BUTTERFLY
+var _preview_time := 0.0
 var _species: Species
 var _variety: Variety = Variety.all()[0]
 var _shelf := "plants"
@@ -226,8 +231,27 @@ func first_tile() -> Control:
 
 
 func _process(delta: float) -> void:
-	if _preview.is_visible_in_tree() and _page not in [AWARDS, POND] and not Settings.less_motion:
+	if not _preview.is_visible_in_tree() or _page == AWARDS:
+		return
+	if not Settings.less_motion:
+		_preview_time += delta
+	if _page == POND:
+		ROD.tail_beat(_model, _preview_time * 7.1, 0.55)
+		return
+	if not Settings.less_motion:
 		_model.rotate_y(TURN_SPEED * delta)
+	if _page != WILDLIFE or not _visitor_model:
+		return
+	if _visitor_model is Robin or _visitor_model is CLOVER:
+		_visitor_model.model.pose(delta)
+	elif _habitat == "pond":
+		VISITORS.frog_pose(_visitor_model, _preview_time, 0.0)
+	elif _habitat == "ladybug_logs":
+		VISITORS.walk_ladybug(_visitor_model, _preview_time * 8.0, 0.5)
+	elif _habitat in ["bee_hotel", "butterfly_dish"] or _habitat in Market.WINGS.IDS:
+		# Hold the wings open long enough to see the field markings.
+		var flutter := smoothstep(0.65, 0.96, sin(_preview_time * 1.75))
+		FLIGHT.pose(_visitor_model, _insect_kind, _preview_time, flutter)
 
 
 func _turn_to(page: int) -> void:
@@ -259,6 +283,7 @@ func _refresh_list(move_focus: bool) -> void:
 	_companions.hide()
 	_rack_hint.visible = page == AWARDS
 	_model.material_override = null
+	_model.set_instance_shader_parameter("fish_tail", Vector2.ZERO)
 	if _visitor_model:
 		_visitor_model.queue_free()
 		_visitor_model = null
@@ -828,7 +853,7 @@ func _show_clover() -> void:
 		days, "day" if days == 1 else "days", next, "day" if next == 1 else "days"]
 	_model.mesh = null
 	_model.rotation.y = -0.48
-	_visitor_model = preload("res://src/world/clover.gd").new()
+	_visitor_model = CLOVER.new()
 	_model.add_child(_visitor_model)
 	_visitor_model.position.y = -0.32
 	_camera.position = Vector3(0, 0.29, 1.05)
@@ -862,7 +887,8 @@ func _show_butterfly(index: int) -> void:
 	_record.text = "In your journal" if Session.garden.market.butterflies & (1 << index) else "Still to discover"
 	_model.mesh = null
 	_model.rotation.y = 1.32 if Market.WINGS.is_bee(index) else PI
-	_visitor_model = preload("res://src/world/butterfly_flight.gd").butterfly(_model, index)
+	_insect_kind = FLIGHT.kind_of(index)
+	_visitor_model = FLIGHT.butterfly(_model, index)
 	_camera.position = Vector3(0, 0.21, 0.31) if Market.WINGS.is_bee(index) else Vector3(0, 0.62, 0.40)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
@@ -960,6 +986,7 @@ func _show_visitor(habitat: String) -> void:
 			_model.rotation.y = -0.5
 			_camera.position = Vector3(0, 0.35, 1.08) if frog else Vector3(0, 0.42, 0.45)
 		_:
+			_insect_kind = FLIGHT.Kind.BEE if bee else FLIGHT.Kind.BUTTERFLY
 			_visitor_model = VISITORS.flier(_model, bee)
 			_camera.position = Vector3(0, 0.19, 0.39) if bee else Vector3(0, 0.38, 0.43)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)

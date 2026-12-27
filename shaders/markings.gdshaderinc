@@ -7,12 +7,14 @@ float dab(vec2 point, vec2 radii) {
 }
 
 vec3 painted_eye(vec3 base, vec2 p, vec3 rim, float pupil) {
+	// Close the lids to a fine curved line, hiding the glints first.
+	p.y = (p.y + blink * (0.16 - 0.19 * p.x * p.x)) / (1.0 - 0.88 * blink);
 	float d = length(p);
 	vec3 ink = mix(vec3(0.165, 0.082, 0.105), vec3(0.31, 0.165, 0.135), smoothstep(0.1, 1.0, -p.y));
 	vec3 iris = mix(rim * (0.79 - 0.21 * p.y), ink, dab(p, vec2(pupil)));
 	iris = mix(iris, vec3(1.0, 0.94, 0.78), dab(p - vec2(-0.26, 0.38), vec2(0.185)));
 	iris += vec3(0.38, 0.42, 0.47) * dab(p - vec2(0.33, -0.28), vec2(0.086));
-	return mix(base, iris, dab(p, vec2(1.0)));
+	return mix(base, mix(iris, ink, smoothstep(0.4, 0.88, blink)), dab(p, vec2(1.0)));
 }
 
 vec3 markings(vec3 base, vec3 pos, vec2 tag) {

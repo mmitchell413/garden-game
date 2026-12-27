@@ -19,6 +19,12 @@ var _heard := Session.FloatState.IDLE
 var _until_plop := 0.0
 
 
+## Let the fin follow the body's bend a fraction of a beat later.
+static func tail_beat(fish: MeshInstance3D, phase: float, strength: float) -> void:
+	var bend := Vector2(0.19 * sin(phase), 0.34 * sin(phase - 1.17))
+	fish.set_instance_shader_parameter("fish_tail", Vector2.ZERO if Settings.less_motion else bend * strength)
+
+
 func build(map: MapData) -> void:
 	position = map.on_ground(map.rod)
 	var out := map.pond - map.rod
@@ -125,6 +131,10 @@ func _process(delta: float) -> void:
 		var u := 0.5 if still else _jump
 		_fish.position = Vector3(1.05 - 2.1 * u, _surface - 0.31 + 5.6 * u * (1.0 - u), 3.58)
 		_fish.rotation.z = atan2(5.6 * (2.0 * u - 1.0), 2.1)
+		# Kick hardest on the way out, coast across the apex, then flick
+		# the tail as the nose turns down to meet the water.
+		tail_beat(_fish, u * TAU * 3.3, 1.0 - 0.61 * sin(PI * u))
+		_fish.rotation.x = 0.0 if still else 0.36 * sin(TAU * u)
 		_fish.visible = _jump < 1.0
 		# A short burst at either end of the fish's arc.
 		var splash := u / 0.29 if u < 0.5 else (u - 0.73) / 0.27

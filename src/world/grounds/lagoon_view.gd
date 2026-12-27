@@ -214,17 +214,23 @@ func _animate(delta: float) -> void:
 		_follow_walkers()
 
 
-## Each fish keeps to a ring of its own, and to its own pace.
+## A burst of strokes and a glide. Follow the tangent of each oval so the
+## fish turn with the current, rising and dipping as they pass the coral.
 func _swim() -> void:
 	for i in _shoal.multimesh.instance_count:
 		var home := _homes[i / FISH]
 		var pace := (0.32 + 0.06 * (i % 5)) * (1.0 if i % 2 else -1.0)
-		var angle := _swum * pace + i * 1.9
+		var surge := _swum * 1.8 + 1.7 * i
+		var angle := (_swum + 0.34 * sin(surge)) * pace + i * 1.9
 		var wide := 0.75 + 0.16 * (i % 4)
-		var at := Vector3(cos(angle) * wide, 0.0, sin(angle) * wide)
-		var ahead := Vector3(-sin(angle), 0.0, cos(angle)) * signf(pace)
-		var turn := Basis(ahead, Vector3.UP, ahead.cross(Vector3.UP)).rotated(Vector3.UP, 0.18 * sin(_swum * 5.0 + i))
-		_shoal.multimesh.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * (0.95 + 0.1 * (i % 3))), Vector3(home.x, _map.sea - 0.2 + 0.05 * sin(_swum * 0.7 + i), home.z) + at))
+		var deep := wide * 0.81
+		var at := Vector3(cos(angle) * wide, 0.07 * sin(2.0 * angle + i), sin(angle) * deep)
+		var ahead := Vector3(-sin(angle) * wide, 0.14 * cos(2.0 * angle + i), cos(angle) * deep).normalized() * signf(pace)
+		var side := ahead.cross(Vector3.UP).normalized()
+		var stroke := 0.14 * sin(_swum * 9.0 + i) * (0.6 + 0.4 * cos(surge))
+		var turn := Basis(ahead, side.cross(ahead), side).rotated(Vector3.UP, stroke)
+		var center := Vector3(home.x, _map.sea - 0.2, home.z)
+		_shoal.multimesh.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * (0.95 + 0.1 * (i % 3))), center + at))
 
 
 # --- Glowing water --------------------------------------------------------------------------------
