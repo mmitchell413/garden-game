@@ -556,7 +556,7 @@ func pick_near_pebble(place_id: String, count: int) -> String:
 	if place_id != PEBBLE_PLACE or has_companion("pebble") or prairie_picks >= PEBBLE_PICKS:
 		return ""
 	prairie_picks += count
-	return "A big oak leaf by the garden path just moved. Is somebody under it?" if prairie_picks >= PEBBLE_PICKS else ""
+	return "A big oak leaf just outside the garden gate moved. Is somebody under it?" if prairie_picks >= PEBBLE_PICKS else ""
 
 
 ## Whoever's talent counts today, or "". Clover always finds her seeds.

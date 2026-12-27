@@ -262,7 +262,7 @@ def flowerpot_hide():
         return row
     outer = [ring(*r) for r in ((-.47, .02, .7), (-.47, .36, .8), (-.455, .395, .95), (-.30, .425, 1), (0, .475, 1), (.20, .505, .98), (.215, .52, .78),
                                 (.235, .555, 1), (.28, .567, 1.06), (.39, .575, 1.08), (.425, .568, 1.12), (.44, .545, 1.1), (.435, .525, .95),
-                                (.36, .508, .72), (.15, .492, .55), (-.15, .455, .42), (-.40, .40, .32), (-.42, .02, .3))]
+                                (.36, .508, .72), (.15, .470, .55), (-.15, .418, .42), (-.40, .368, .32), (-.42, .02, .3))]
     for a, b in zip(outer, outer[1:]):
         for i in range(n):
             m.faces.extend([(b[i], a[i], a[i+1]), (b[i], a[i+1], b[i+1])])
@@ -272,17 +272,19 @@ def flowerpot_hide():
         c, s_ = cos(a), sin(a)
 
         def on_pot(u, v):
-            r = .505+.075*(v > .2)
+            r = .475+.050*v/.30 if v < 0 else .475+.030*v/.20
             ang = pi/2-u/.5
-            return ((r+.004)*cos(ang), low+(r+.004)*sin(ang), v)
+            r = r*(1+.010*sin(3*ang+4*v))-.004
+            return (r*cos(ang), low+r*sin(ang), v)
         path = [on_pot(q*c, -.06+q*s_) for q in (.065, .095, .125, .15)]
-        m.sweep([(add(p, (0, -.028, 0)), w, 1) for p, w in zip(path, (.010, .013, .014, .006))], GOLD, 6, X)
-    ball(m, (0, low+.480, -.06), (.043, .009, .043), GOLD, 18)
+        m.sweep([(p, w, 1) for p, w in zip(path, (.009, .012, .012, .006))], GOLD, 6, X)
+    ball(m, (0, low+.459, -.06), (.043, .011, .043), GOLD, 18)
     # The hole at the bottom is stopped with earth.
     ball(m, (0, low, -.446), (.05, .05, .012), "4a3428", 14)
     # Moss to lie on, spilling out over the doorstep.
     moss_pad(m, (0, -.035, -.02), (.44, .085, .40), 240, 5)
-    moss_pad(m, (.03, -.040, .46), (.42, .075, .22), 150, 9)
+    moss_pad(m, (0, -.035, .24), (.43, .080, .20), 200, 7)
+    moss_pad(m, (.03, -.040, .46), (.42, .075, .22), 190, 9)
     # A few pebbles by the door, a fern behind and thyme on the roof.
     for i, (x, z, r) in enumerate(((-.50, .53, .075), (-.38, .63, .052), (.52, .50, .066), (.60, .40, .046), (-.61, .42, .050))):
         stone(m, (x, r*.42, z), (r, r*.72, r*.86), 70+i, 120, moss=.15, rough=.05)

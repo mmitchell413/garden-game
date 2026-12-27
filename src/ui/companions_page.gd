@@ -33,7 +33,7 @@ const TALENTS := {
 	"zen": ["Night eyes", "After dusk he stares at animals your journal lacks. Best friends: by day too.", "He stares at animals that your journal is missing, day and night."],
 	"junior": ["The nose", "Outside the fence he leads you to things to find. Best friends: a daily gift.", "He leads you to things to find, and brings you a gift once a day."],
 	"clover": ["Seed finder", "She finds seeds every third gardening day.", "She finds seeds every third gardening day, and one extra."],
-	"pebble": ["Slow and steady", "She rests beside the plant that will need you soonest. Best friends: she says what it needs, and when.", "She rests beside the plant that will need you soonest, and tells you what it needs and when."],
+	"pebble": ["Slow and steady", "She rests beside the plant that needs you soonest. Best friends: she says what it needs, and when.", "She rests beside the plant that will need you soonest, and tells you what it needs and when."],
 }
 ## What there is to make for each, in a few words.
 const OWN := {
@@ -44,7 +44,7 @@ const OWN := {
 const CLUES := {
 	"junior": "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later.",
 	"clover": "Plant, water, prune or pick a crop to meet this little bluebird.",
-	"pebble": "Pick five plants in Prairie Rise, then look for a big oak leaf by the garden gate.",
+	"pebble": "Pick five plants in Prairie Rise, then look for a big oak leaf just outside the garden gate.",
 }
 
 
@@ -77,6 +77,8 @@ class Steps extends Control:
 class CompanionCard extends PanelContainer:
 	signal wanted(piece: String)
 	var id: String
+	## The tile that opens this card.
+	var tile: Button
 	## A piece of its own that can be made now and nobody has yet.
 	var piece := ""
 	var make := CozyTheme.secondary(CozyTheme.button("", func() -> void: wanted.emit(piece)))
@@ -135,7 +137,10 @@ class CompanionCard extends PanelContainer:
 		var market := Session.garden.market
 		var met := market.has_companion(id)
 		var mode := market.companion_mode(id)
-		var move_focus := mode == "away" and away.has_focus()
+		var focused: Button = null
+		for button: Button in [help, make, command, away]:
+			if button.has_focus():
+				focused = button
 		command.visible = met
 		away.visible = met and mode != "away"
 		status.add_theme_color_override("font_color", CozyTheme.LEAF if met and mode != "away" else CozyTheme.FADED_INK)
@@ -149,7 +154,9 @@ class CompanionCard extends PanelContainer:
 		if not met:
 			status.text = "Waiting to meet you"
 			note.text = CLUES[id]
-			if id == "pebble" and market.prairie_picks > 0 and market.prairie_picks < Market.PEBBLE_PICKS:
+			if id == "pebble" and market.prairie_picks >= Market.PEBBLE_PICKS:
+				note.text = "Something stirred in Prairie Rise. Look for a big oak leaf just outside the garden gate."
+			elif id == "pebble" and market.prairie_picks > 0:
 				note.text += "\nPicked so far: %d of %d." % [market.prairie_picks, Market.PEBBLE_PICKS]
 			return
 		bond.text = "%s   ·   %d of %d" % [Market.BOND_NAMES[step], step, Market.BEST]
@@ -173,13 +180,29 @@ class CompanionCard extends PanelContainer:
 				status.text = "Put away"
 				command.text = "Call out"
 		command.accessibility_name = "%s, %s" % [Market.COMPANIONS[id], command.text]
-		if move_focus:
+		_lead_focus()
+		if focused and not focused.visible:
 			command.grab_focus()
+
+
+	## Up and back lead to the friend's own tile, and never open somebody else's card.
+	func _lead_focus() -> void:
+		var shown := [help, make, command, away].filter(func(button: Button) -> bool: return button.visible)
+		tile.focus_next = tile.get_path_to(shown[0]) if shown else NodePath()
+		tile.focus_neighbor_bottom = tile.focus_next
+		for button: Button in shown:
+			button.focus_previous = NodePath()
+			button.focus_neighbor_top = NodePath()
+		var top: Button = shown[0] if shown else null
+		for button: Button in shown:
+			if button == top or button.get_parent() == top.get_parent():
+				button.focus_neighbor_top = button.get_path_to(tile)
+		if top:
+			top.focus_previous = top.get_path_to(tile)
 
 
 	## One of them helps each day, and Clover on top.
 	func _match_help(market: Market, mode: String) -> void:
-		var focused := help.has_focus()
 		if id == "clover":
 			helping = "always helping"
 		elif market.helped == id:
@@ -193,8 +216,6 @@ class CompanionCard extends PanelContainer:
 		var can_choose := id != "clover" and market.bond(id) >= Market.HELPS and mode == "follow"
 		help.visible = can_choose and (market.chosen_helper != id if market.helped != "" else market.helper() != id)
 		help.text = "Let %s help %s" % [Market.COMPANIONS[id], "tomorrow" if market.helped != "" else "today"]
-		if focused and not help.visible:
-			command.grab_focus()
 
 
 	## Leads to the recipe of its own place, and later of its portrait.
@@ -231,14 +252,16 @@ class CompanionCard extends PanelContainer:
 var _cards: Array[CompanionCard] = []
 var _hint := CozyTheme.note()
 ## A tile for each friend, above the open card.
-var _friends := HBoxContainer.new()
+var _friends := GridContainer.new()
 
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 12)
 	add_child(CozyTheme.heading("Garden companions"))
 	add_child(_hint)
-	_friends.add_theme_constant_override("separation", 10)
+	_friends.columns = 4
+	for way: String in ["h_separation", "v_separation"]:
+		_friends.add_theme_constant_override(way, 10)
 	add_child(_friends)
 	for id: String in Market.COMPANIONS:
 		var card := CompanionCard.new(id)
@@ -248,9 +271,18 @@ func _ready() -> void:
 		tile.icon = ToolIcons.visitor(id, 44)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.focus_entered.connect(show_friend.bind(id))
+		card.tile = tile
 		_friends.add_child(tile)
 		add_child(card)
 	show_friend("zen")
+
+
+## The open friend's tile, for whoever comes in from the list of pages.
+func first_tile() -> Button:
+	for card in _cards:
+		if card.visible:
+			return card.tile
+	return null
 
 
 ## Opens one friend's card, and leaves the others closed.
@@ -261,7 +293,7 @@ func show_friend(id: String) -> void:
 
 
 func refresh() -> void:
-	_hint.text = "Pet them or garden with them, and friendship grows a step a day. One friend helps each day, and Clover on top."
+	_hint.text = "Pet them or garden with them, and friendship grows a step a day. Each day, Clover and one other friend help."
 	if Session.mode in [Session.Mode.HOST, Session.Mode.GUEST]:
 		_hint.text = "Everyone shares these friends. " + _hint.text
 	for i in _cards.size():

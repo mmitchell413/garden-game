@@ -21,7 +21,7 @@ const PETS := {
 	"pebble": {
 		"name": "Pebble", "kind": "Ornate box turtle   ·   Garden turtle", "scale": 0.92,
 		"facts": "Pebble keeps her own pace, but she always turns up. Wave with {wave} to call her when she's following. Press {interact} beside her to pet her.",
-		"clue": "Pick five plants in Prairie Rise, then look for a big oak leaf by the garden gate.",
+		"clue": "Pick five plants in Prairie Rise, then look for a big oak leaf just outside the garden gate.",
 	},
 }
 

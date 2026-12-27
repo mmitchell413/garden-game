@@ -20,17 +20,25 @@ static func soonest(garden: Garden, today: DayWeather, from: Vector2, suits: Cal
 			continue
 		var place := MapData.spot_position(garden.plants[id]["spot"])
 		# Distance only decides between plants that need somebody on the same day.
-		var score: float = need.nights * 1000.0 + from.distance_to(Vector2(place.x, place.z))
+		var score := pressing(need) * 1000.0 + from.distance_to(Vector2(place.x, place.z))
 		if score < least:
 			least = score
 			best = need
 	return best
 
 
+## Lower is more pressing. On the same day a drink comes before a harvest, since a ripe crop can wait.
+static func pressing(need: Dictionary) -> int:
+	return need.nights * 2 + int(need.kind == Kind.PICK)
+
+
 static func of(garden: Garden, id: int, today: DayWeather) -> Dictionary:
 	if garden.is_ready(id):
-		# Kept for its flowers, or left on purpose.
-		return {} if garden.has_bolted(id) else {"id": id, "kind": Kind.PICK, "nights": 0}
+		if garden.wants_water(id, today):
+			return {"id": id, "kind": Kind.WATER, "nights": 0}
+		# Flowers that stood for a night are there to be looked at.
+		var is_kept: bool = garden.has_bolted(id) or (garden.species_of(id).picture == "flower" and garden.plants[id]["ripe_nights"] > 0)
+		return {} if is_kept else {"id": id, "kind": Kind.PICK, "nights": 0}
 	var dry := _nights_until_dry(garden, id, today)
 	var ripe := GardenWords._nights_left(garden, id, today)
 	if dry < 0 and (ripe < 0 or ripe > NIGHTS_AHEAD):
@@ -40,17 +48,23 @@ static func of(garden: Garden, id: int, today: DayWeather) -> Dictionary:
 	return {"id": id, "kind": Kind.PICK, "nights": ripe}
 
 
-## If the weather stays like today's. -1 when it is a long way off.
+## With the weather that is coming. -1 when it is a long way off, or a sprinkler sees to it.
 static func _nights_until_dry(garden: Garden, id: int, today: DayWeather) -> int:
 	if garden.wants_water(id, today):
 		return 0
 	var species := garden.species_of(id)
 	if garden.is_resting(id, today.day) or species.warmth_score(garden.high_for(id, today)) < Garden.RESTING_WARMTH:
 		return -1
+	var square := Vector2i((garden.plants[id]["spot"] as Vector2).floor())
+	if garden.layout.running_sprinklers().any(func(sprinkler: int) -> bool: return square in garden.layout.watered_by(sprinkler)):
+		return -1
 	var moisture := garden.soil_under(id, "moisture") + garden.rain_to_come(today)
-	var loss := Garden._drying(today) * garden.bed_of(id).drying
+	var weather := today
 	for night in range(1, NIGHTS_AHEAD + 1):
-		if species.water_score(maxf(moisture - night * loss, 0.0)) < Garden.THIRSTY:
+		moisture = maxf(minf(moisture, 1.0) - Garden._drying(weather) * garden.bed_of(id).drying, 0.0)
+		weather = Session.weather.on(today.day + night)
+		moisture += weather.rainfall()
+		if species.water_score(moisture) < Garden.THIRSTY:
 			return night
 	return -1
 

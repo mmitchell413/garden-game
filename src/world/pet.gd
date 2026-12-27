@@ -52,6 +52,8 @@ var nest_kind := ""
 var nest_spot := Vector3.ZERO
 ## How close it comes to a turn on its way before it goes on to the next one.
 var cuts_corners := 0.35
+## Farther off than this it simply turns up beside its gnome.
+var lost_at := LOST
 ## How high above the ground it needs an open way.
 var needs_open: Array[float] = [0.42, 0.95]
 ## How far in front of its nest it goes in and out, or 0 where every side is open.
@@ -167,7 +169,7 @@ func call_over(id: int) -> void:
 	if _mode == Mode.REST:
 		_calm = 0.0
 		_left = 0.0
-	if nest_door > 0.0 and _is_in_nest():
+	if _is_shut_in():
 		# It has to find its way out first.
 		_settle(PetModel.Pose.STRETCH, STRETCH_SECONDS)
 	else:
@@ -234,8 +236,8 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 		_calm += delta
 		_left -= delta
 		var pose := PetModel.Pose.SLEEP if _calm >= sleep_after else PetModel.Pose.LIE if _calm >= lie_after else PetModel.Pose.SIT
-		if model.pose == PetModel.Pose.BELLY and _left > 0.0:
-			pose = PetModel.Pose.BELLY
+		if model.pose in [PetModel.Pose.BELLY, PetModel.Pose.TUCK] and _left > 0.0:
+			pose = model.pose
 		if _mode != Mode.REST or model.pose != pose:
 			_settle(pose, 6.0)
 		_turn(delta)
@@ -257,7 +259,7 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 	var is_moving := before.distance_to(gnome.position) > 0.6 * delta
 	_calm = 0.0 if is_moving else _calm + delta
 	var away := _flat(position, gnome.position)
-	if not _is_here or away > LOST or absf(position.y - gnome.position.y) > 5.0:
+	if not _is_here or away > lost_at or absf(position.y - gnome.position.y) > 5.0:
 		_turn_up(gnome, map)
 		away = _flat(position, gnome.position)
 	match _mode:
@@ -393,6 +395,22 @@ func _nest_is_there() -> bool:
 	return piece.get("kind") == nest_kind and _flat(_lying_on(piece), _nest_at) < 0.05 and absf(angle_difference(piece["turn"] + PI, _nest_yaw)) < 0.05
 
 
+## Whether it lies in a nest with only one way out. It can also have been told to stay there earlier.
+func _is_shut_in() -> bool:
+	if nest_door <= 0.0:
+		return false
+	if _is_in_nest():
+		return _nest_is_there()
+	for piece_id in Session.garden.layout.pieces:
+		var piece := Session.garden.layout.pieces[piece_id]
+		if piece["kind"] == nest_kind and _flat(position, _lying_on(piece)) < 0.3 and absf(position.y - _lying_on(piece).y) < 1.0:
+			_nest_id = piece_id
+			_nest_at = _lying_on(piece)
+			_nest_yaw = piece["turn"] + PI
+			return true
+	return false
+
+
 func _lying_on(piece: Dictionary) -> Vector3:
 	return DecorSpots.place_of(piece) + Basis(Vector3.UP, piece["turn"]) * nest_spot
 
@@ -489,7 +507,7 @@ func _stroll(gnome: Gnome, map: MapData) -> void:
 
 ## Finds the way to its gnome: straight on if it is open, or else along the gnome's own steps.
 func _set_off(gnome: Gnome, map: MapData) -> void:
-	if nest_door > 0.0 and _is_in_nest() and _nest_is_there():
+	if _is_shut_in():
 		# Out through the front before anything else.
 		var door := _door_of(_nest_at, _nest_yaw)
 		if door.is_finite() and can_walk(position, door, map):

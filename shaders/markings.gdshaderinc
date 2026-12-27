@@ -204,7 +204,7 @@ vec3 starry_shell(vec3 shade, vec2 tag, vec2 spot) {
 	float brush = daubs(spot * vec2(46.0, 46.0) + tag.y * 9.0);
 	vec3 base;
 	if (tag.x > 74.5) {
-		float side = abs(spot.x + 0.16 * (tag.y - 0.5) + 0.05 * brush);
+		float side = abs(spot.x + 0.05 * brush);
 		float blur = max(0.03, fwidth(spot.x));
 		float wide = 0.17 + 0.13 * tag.y;
 		ray = 1.0 - smoothstep(wide - blur, wide + blur, side);
@@ -221,7 +221,7 @@ vec3 starry_shell(vec3 shade, vec2 tag, vec2 spot) {
 		ray = max(ray, smoothstep(0.078, 0.058, away + 0.010 * brush));
 		base = mix(DARK, WARM, 0.75 * smoothstep(0.32, 0.04, away) + 0.12 * brush);
 	}
-	vec3 color = mix(base, RAY * (1.0 + 0.10 * brush), 0.94 * ray * smoothstep(0.62, 0.82, shade.r));
+	vec3 color = mix(base, RAY * (1.0 + 0.10 * brush), 0.94 * ray * smoothstep(0.68, 0.88, shade.r));
 	return color * shade;
 }
 

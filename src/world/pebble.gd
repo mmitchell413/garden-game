@@ -37,6 +37,7 @@ var _is_posted := false
 var _shut: Dictionary[int, float] = {}
 var _told: Dictionary[int, int] = {}
 var _munch_wait := 8.0
+var _everybody: Dictionary[int, Gnome] = {}
 
 
 func _init() -> void:
@@ -55,6 +56,8 @@ func _init() -> void:
 	nest_spot = Vector3(0.0, 0.03, 0.02)
 	nest_door = 1.25
 	cuts_corners = 0.12
+	# She never does that in plain view.
+	lost_at = INF
 	needs_open = [0.28, 0.55]
 
 
@@ -85,12 +88,17 @@ func _answer() -> void:
 func stroke(who: int) -> void:
 	super(who)
 	var step := Session.garden.market.bond(id)
-	if step == 1:
+	if step == 1 and Session.garden.market.greeted.has(id):
 		_pet_left = 0.0
 		if Session.is_host() and model.pose != PetModel.Pose.TUCK:
 			_settle(PetModel.Pose.TUCK, TUCK_SECONDS)
 	elif step == 0 and Session.is_host():
 		_settle(PetModel.Pose.STRETCH, PEEK_SECONDS)
+	elif _is_posted and Session.is_host():
+		# Whoever asks is told again.
+		_speak_wait = 0.0
+		_told.erase(_plant)
+		_tell(who)
 
 
 func _enjoy() -> void:
@@ -100,22 +108,23 @@ func _enjoy() -> void:
 
 func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at := Vector3.INF) -> void:
 	_speak_wait = maxf(_speak_wait - delta, 0.0)
+	_everybody = gnomes
 	# Under her leaf she sleeps until somebody finds her.
 	sleep_after = 0.0 if wait_at.is_finite() and not Session.garden.market.has_companion(id) else 48.0
 	if _is_here and not wait_at.is_finite() and _mode != Mode.NEST and not _is_in_nest():
 		var gnome := _companion(gnomes)
-		if gnome and _flat(position, gnome.position) > (POST_LEASH if _plant else LEFT_BEHIND) and not _is_watched(gnomes):
+		if gnome and _flat(position, gnome.position) > (POST_LEASH if _plant else LEFT_BEHIND) and not _is_watched(position):
 			_turn_up(gnome, map)
 	super(gnomes, map, delta, wait_at)
 
 
-## Whether somebody might be looking at her. Only she knows how she gets around.
-func _is_watched(gnomes: Dictionary[int, Gnome]) -> bool:
-	for gnome: Gnome in gnomes.values():
-		if absf(gnome.position.y - position.y) > 5.0:
+## Whether somebody might be looking at a place. Only she knows how she gets around.
+func _is_watched(at: Vector3) -> bool:
+	for gnome: Gnome in _everybody.values():
+		if absf(gnome.position.y - at.y) > 5.0:
 			continue
-		var gap := _flat(position, gnome.position)
-		if gap < 4.5 or (gap < 30.0 and (-gnome.global_basis.z).dot(gnome.position.direction_to(position)) > 0.25):
+		var gap := _flat(at, gnome.position)
+		if gap < 4.5 or (gap < 30.0 and (-gnome.global_basis.z).dot(gnome.position.direction_to(at)) > 0.25):
 			return true
 	return false
 
@@ -130,7 +139,7 @@ func _turn_up(gnome: Gnome, map: MapData) -> void:
 		for angle: float in [180.0, 155.0, -155.0, 130.0, -130.0]:
 			var way := gnome.basis * Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(angle + _dice.randf_range(-8.0, 8.0)))
 			var spot := _ground(gnome.position + way * reach, gnome.position.y)
-			if spot.is_finite() and _is_comfortable(spot, map) and can_walk(spot, gnome.position, map):
+			if spot.is_finite() and not _is_watched(spot) and _is_comfortable(spot, map) and can_walk(spot, gnome.position, map):
 				position = spot
 				rotation.y = _towards(gnome)
 				_nest_at = Vector3.INF
@@ -139,12 +148,15 @@ func _turn_up(gnome: Gnome, map: MapData) -> void:
 				_settle(PetModel.Pose.STAND, 0.3)
 				model.snap()
 				return
+	if absf(position.y - gnome.position.y) > 5.0:
+		# Through a door she comes along like the others.
+		super(gnome, map)
 
 
 ## Where another animal would appear out of nowhere, she waits until nobody is looking.
 func _set_off(gnome: Gnome, map: MapData) -> void:
 	_leave_plant()
-	if _is_in_nest() or can_walk(position, gnome.position, map) or _knows_the_trail(gnome, map):
+	if _is_shut_in() or can_walk(position, gnome.position, map) or _knows_the_trail(gnome, map):
 		super(gnome, map)
 	else:
 		_settle(PetModel.Pose.SIT, 3.0)
@@ -174,6 +186,7 @@ func _find_something(gnome: Gnome, map: MapData) -> void:
 		_settle(PetModel.Pose.SIT, PEEK_SECONDS)
 		_turn_to = _towards(gnome)
 	elif _is_posted:
+		_tell(friend)
 		_settle(PetModel.Pose.LIE if luck < 0.7 else PetModel.Pose.SIT, _dice.randf_range(6.0, 11.0))
 	elif luck < 0.3:
 		_settle(PetModel.Pose.SIT, _dice.randf_range(5.0, 10.0))
@@ -207,7 +220,7 @@ func _notice(gnome: Gnome, map: MapData, delta: float) -> bool:
 	if _is_posted and garden.plants.has(_plant):
 		# She only gets up again for something that is more pressing.
 		var old := NextNeed.of(garden, _plant, Session.today())
-		if not old.is_empty() and old.nights <= need.nights:
+		if not old.is_empty() and NextNeed.pressing(old) <= NextNeed.pressing(need):
 			return false
 	var line := _way_to_plant(MapData.spot_position(garden.plants[need.id]["spot"]), map)
 	if line.is_empty():
@@ -244,10 +257,10 @@ func _lead(gnome: Gnome, map: MapData, away: float, delta: float) -> void:
 	_settle(PetModel.Pose.SIT, 7.0)
 	_turn_to = _yaw_to(_plant_at) + 0.5
 	stare_at = _plant_at + Vector3.UP * 0.3
-	_tell(gnome)
+	_tell(gnome.peer_id)
 
 
-func _tell(gnome: Gnome) -> void:
+func _tell(who: int) -> void:
 	var market := Session.garden.market
 	if _speak_wait > 0.0 or _told.get(_plant, -1) == market.nights:
 		return
@@ -257,8 +270,8 @@ func _tell(gnome: Gnome) -> void:
 	_speak_wait = HUSH_BETWEEN
 	_told[_plant] = market.nights
 	var title := Session.garden.species_of(_plant).title.to_lower()
-	var tip := NextNeed.words(need) if market.bond(id) >= Market.BEST else "It will need you next."
-	Session.pet_helped(id, gnome.peer_id, "Pebble has settled down beside the %s. %s" % [title, tip])
+	var tip := NextNeed.words(need) if market.bond(id) >= Market.BEST else "It could use you today." if need.nights == 0 else "It will need you next."
+	Session.pet_helped(id, who, "Pebble has settled down beside the %s. %s" % [title, tip])
 
 
 func _leave_plant() -> void:

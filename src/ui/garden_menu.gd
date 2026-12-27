@@ -393,7 +393,7 @@ func _enter_page() -> void:
 		_wardrobe.focus_first()
 		return
 	var view := _view_of(page)
-	var first := _journal.first_tile() if view == _journal else _first_control(view)
+	var first := _journal.first_tile() if view == _journal else _companions.first_tile() if view == _companions else _first_control(view)
 	if first:
 		first.grab_focus()
 

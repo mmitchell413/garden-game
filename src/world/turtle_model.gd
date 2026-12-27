@@ -13,7 +13,7 @@ const POSES: Dictionary[Pose, Dictionary] = {
 	Pose.SLEEP: {"lift": -0.062, "tilt": 0.0, "out": 0.52, "neck": -22.0, "head": 10.0, "limbs": 0.25, "shut": 0.25, "lids": 1.0},
 	Pose.STRETCH: {"lift": 0.028, "tilt": 9.0, "out": 1.22, "neck": 34.0, "head": 4.0, "limbs": 1.0, "shut": 0.0, "lids": 0.0},
 	Pose.SNIFF: {"lift": -0.008, "tilt": -5.0, "out": 1.10, "neck": -38.0, "head": -14.0, "limbs": 1.0, "shut": 0.0, "lids": 0.0},
-	Pose.TUCK: {"lift": -0.064, "tilt": 0.0, "out": 0.0, "neck": 0.0, "head": 0.0, "limbs": 0.0, "shut": 1.0, "lids": 1.0},
+	Pose.TUCK: {"lift": -0.082, "tilt": 0.0, "out": 0.0, "neck": 0.0, "head": 0.0, "limbs": 0.0, "shut": 1.0, "lids": 1.0},
 }
 ## Ground covered by a full round of steps.
 const STRIDE := 0.30
@@ -71,7 +71,8 @@ func _solve(now: Dictionary) -> void:
 	_rig.set_bone_pose_scale(_index.head, shrink)
 	_turn("tail", shell * _basis_of(Vector3(0, 9.0 * sin(beat) * moving, 0)))
 	_slide("tail", Vector3(0, 0.03, -0.11) * (1.0 - float(now.limbs)))
-	_turn("front", shell * _basis_of(Vector3(19.0 * now.shut, 0, 0)))
+	_rig.set_bone_pose_scale(_index.tail, Vector3.ONE * lerpf(1.0, 0.4, smoothstep(0.6, 1.0, 1.0 - float(now.limbs))))
+	_turn("front", shell * _basis_of(Vector3(15.0 * now.shut, 0, 0)))
 	_turn("back", shell * _basis_of(Vector3(-10.5 * now.shut, 0, 0)))
 	for limb: String in LIMBS:
 		_move_limb(limb, fposmod(_stride + LIMBS[limb], 1.0), now, shell, moving)
@@ -101,7 +102,7 @@ func _move_limb(limb: String, share: float, now: Dictionary, shell: Basis, movin
 	_slide(limb, Vector3(-out * 0.085, 0.012, 0.075 if is_arm else -0.075) * tucked)
 	var turn := Basis(Vector3.UP, out * swing * 0.42) * Basis(Vector3.BACK, out * (lift * 0.42 + tucked * 0.55))
 	_turn(limb, shell * turn)
-	_rig.set_bone_pose_scale(_index[limb], Vector3.ONE * lerpf(1.0, 0.72, smoothstep(0.5, 1.0, tucked)))
+	_rig.set_bone_pose_scale(_index[limb], Vector3.ONE * lerpf(1.0, 0.5, smoothstep(0.6, 1.0, tucked)))
 	# The sole stays level while it carries her.
 	_turn(foot, Basis(Vector3.UP, out * swing * 0.42) * Basis(Vector3.RIGHT, -lift * 0.7))
 

@@ -29,6 +29,7 @@ func _ready() -> void:
 	await _test_pebble_pace()
 	await _test_pebble_post()
 	await _test_pebble_nest()
+	_test_next_need()
 	await _test_rail()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures else 0)
@@ -407,6 +408,9 @@ func _test_pebble_post() -> void:
 	_check(not garden.layout.bed_at(MapData.square_at(pebble.position)), "outside the bed")
 	_check(garden.market.helped == "pebble", "and it is her day")
 	_check(said.any(func(words: String) -> bool: return words.contains("ready to pick") or words.contains("thirsty")), "a best friend says what it needs: %s" % [said])
+	said.clear()
+	Session.stroke_pet("pebble")
+	_check(said.size() == 1 and said[0].contains("radish"), "a stroke beside the plant repeats it: %s" % [said])
 	Session.send_wave()
 	await _run(1.0)
 	_check(not pebble._is_posted, "a wave calls her away")
@@ -433,8 +437,43 @@ func _test_pebble_nest() -> void:
 		await get_tree().physics_frame
 		nearest = minf(nearest, Pet._flat(pebble.position, door))
 	_check(not pebble._is_in_nest() and nearest < 0.4, "she leaves by the front when called")
+	# Told to stay in there, she still knows the way out after a visit to another garden.
+	pebble.position = nest
+	pebble._mode = Pet.Mode.REST
+	Session.command_companion("pebble", "stay")
+	await _run(1.0)
+	pebble.rest()
+	await _run(1.0)
+	Session.command_companion("pebble", "follow")
+	_put(Vector2(5.5, 15))
+	await _run(20.0)
+	_check(Pet._flat(pebble.position, nest) > 1.0, "she comes out after an order to stay")
 	Session.garden.layout.pieces.erase(hide)
 	await _end()
+
+
+func _test_next_need() -> void:
+	Session.start_solo(GnomeProfile.create("Moss", 0))
+	Session.weather = Weather.new(1)
+	var garden := Session.garden
+	for plant: int in garden.plants.keys():
+		garden._remove_plant(plant)
+	var corner := Vector2(Layout.FIRST_BED.position)
+	garden._put_plant(1, {"species": "marigold", "spot": corner + Vector2(0.5, 0.5), "growth": 99.0}.merged(Garden.NEW_PLANT))
+	garden._put_plant(2, {"species": "radish", "spot": corner + Vector2(2.5, 0.5), "growth": 1.0}.merged(Garden.NEW_PLANT))
+	var anybody := func(_plant: int) -> bool: return true
+	for square: Vector2i in garden.soil:
+		garden.soil[square]["moisture"] = 0.8
+	_check(NextNeed.soonest(garden, Session.today(), corner, anybody).get("id") == 1, "a new flower is worth a look")
+	garden.plants[1]["ripe_nights"] = 1
+	_check(NextNeed.of(garden, 1, Session.today()).get("kind") != NextNeed.Kind.PICK, "a flower that was left standing is not")
+	garden.plants[1]["ripe_nights"] = 0
+	for square: Vector2i in garden.soil:
+		garden.soil[square]["moisture"] = 0.0
+	Session.garden.rained = 9.0
+	var need := NextNeed.soonest(garden, Session.today(), corner, anybody)
+	_check(need.kind == NextNeed.Kind.WATER and need.nights == 0, "thirst comes before a harvest")
+	Session.leave()
 
 
 func _test_rail() -> void:

@@ -34,7 +34,7 @@ JOINTS = {
 }
 for side, s in (("l", -1), ("r", 1)):
     JOINTS.update({
-        "arm_" + side: ("shell", (s * .165, .150, -.185)),
+        "arm_" + side: ("shell", (s * .150, .125, -.185)),
         "hand_" + side: ("arm_" + side, (s * .238, .062, -.262)),
         "leg_" + side: ("shell", (s * .160, .145, .165)),
         "foot_" + side: ("leg_" + side, (s * .222, .056, .235)),
@@ -63,7 +63,7 @@ def plate(u, v):
     if q > .86:
         step = (turn / tau * EDGES) % 1
         away = min(step, 1 - step) * tau / EDGES * q
-        return min(away, (q - .86)), (q - .80) * .9, (step - .5) * 2.4, 100 + int(turn / tau * EDGES + EDGES)
+        return min(away, (q - .86)), (q - .80) * .9, abs(step - .5) * 2.4, 100 + int(turn / tau * EDGES + EDGES)
     gaps = sorted((hypot((u - a) * 1.02, v - b), i) for i, (a, b) in enumerate(PLATES))
     seam = min((gaps[1][0] - gaps[0][0]) * .5, .86 - q)
     a, b = PLATES[gaps[0][1]]
@@ -116,8 +116,8 @@ def shell(skin):
                 ring.append((p, shade, (75, sin(which * 5.1) * .5 + .5), (turn, away)))
         rings.append(ring[::-1])
     # The rim rolls under, and the inside is dark.
-    for shrink, up, tone in ((.985, -.012, 1.1), (.93, -.004, .75), (.80, .05, .45), (.45, .20, .3), (.02, .235, .3)):
-        rings.append([(Vector((p.x * shrink, min(p.y, .19) + up, (p.z - .012) * shrink + .012)), tuple(c * tone for c in WARM), PLAIN, spot) for p, _, _, spot in rings[rows]])
+    for shrink, up, tone in ((.985, -.012, .60), (.93, -.004, .48), (.80, .05, .32), (.45, .20, .2), (.02, .235, .2)):
+        rings.append([(Vector((p.x * shrink, min(p.y, .19) + up, (p.z - .012) * shrink + .012)), tone, tag, spot) for p, _, tag, spot in rings[rows]])
     skin.surface(rings, "shell")
     # The same dome without its grooves, for a leaf to lie on.
     return BVHTree.FromPolygons(smoothed, [
@@ -130,11 +130,11 @@ def belly(skin):
         hinge = at(bone).z
         reach = .318 if way < 0 else .335
         rings = []
-        for i in range(13):
-            a = pi * i / 12
+        for i in range(29):
+            a = pi * i / 28
             ring = []
-            for j in range(44):
-                t = tau * j / 44
+            for j in range(96):
+                t = tau * j / 96
                 # Half an oval, flat along the hinge.
                 e = sin(a) ** .5
                 x = cos(t) * e
@@ -143,7 +143,10 @@ def belly(skin):
                 wide = .222 * (1 - .52 * z ** 3.2)
                 p = Vector((x * wide, .080 + .016 * cos(a) + .012 * z * z, hinge + way * z * reach))
                 seam = min(abs(p.x), abs(z - .52) * .3 + .004 * abs(x))
-                color = mix((.50, .34, .18), (.88, .69, .38), smooth(.0, .012, seam) * (.68 + .32 * sin(p.x * 95 + p.z * 70 * way)))
+                # Dark, with yellow lines that spread from the middle of each plate, as on her back.
+                row = .26 if z < .52 else .74
+                rays = sin(atan2(abs(p.x) - .085, (z - row) * reach) * 7 + row * 5)
+                color = mix((.21, .135, .090), (.90, .70, .33), smooth(.0, .012, seam) * smooth(.15, .65, rays))
                 ring.append((p, color, PLAIN, (p.z, p.x)))
             rings.append(ring if way > 0 else ring[::-1])
         skin.surface(rings, bone)
@@ -172,12 +175,12 @@ def flesh():
     limb("tail", (0, .128, .245), (0, .062, .392), .036, .011, steps=8)
     for side, s in (("l", -1), ("r", 1)):
         arm, hand = at("arm_" + side), at("hand_" + side)
-        limb("arm_" + side, arm + Vector((-s * .03, .01, .02)), arm.lerp(hand, .55), .070, .062)
-        limb("arm_" + side, arm.lerp(hand, .5), hand, .062, .050)
+        limb("arm_" + side, arm + Vector((-s * .03, .01, .02)), arm.lerp(hand, .55), .064, .052)
+        limb("arm_" + side, arm.lerp(hand, .5), hand, .052, .049)
         limb("hand_" + side, hand, (s * .246, .036, -.285), .050, .043, (1.05, .84, 1.1), 4)
-        for k in range(4):
-            u = (k - 1.5) / 1.5
-            ball("hand_" + side, (s * (.246 + .030 * u * -1), .024, -.318 + .012 * u * u), .0165, (.9, .95, 1.25))
+        for k in range(5):
+            u = (k - 2) / 2
+            ball("hand_" + side, (s * (.246 + .036 * u * -1), .024, -.318 + .016 * u * u), .0150, (.9, .95, 1.25))
         leg, foot = at("leg_" + side), at("foot_" + side)
         limb("leg_" + side, leg + Vector((-s * .03, .01, -.02)), leg.lerp(foot, .55), .078, .066)
         limb("leg_" + side, leg.lerp(foot, .5), foot, .066, .053)
@@ -234,31 +237,36 @@ def eyes(skin):
             rings.append(ring[::-1])
         skin.surface(rings, "head")
         rings = []
-        for i in range(8):
-            a = .5 * pi * i / 7
-            r = EYE_RADIUS * 1.07
+        for i in range(20):
+            a = .5 * pi * i / 19
+            r = EYE_RADIUS * 1.045
             ring = []
-            for j in range(24):
-                t = tau * j / 24
+            for j in range(48):
+                t = tau * j / 48
                 x, y, z = r * sin(a) * cos(t), r * cos(a), -r * sin(a) * sin(t)
                 # The outer corner sits lower, for a gentle look.
                 p = (x * cos(.30) + s * y * sin(.30), y * cos(.30) - s * x * sin(.30), z)
-                ring.append((turned(p, middle, yaw, 1.0), mix(HIDE, (.30, .26, .17), smooth(.72, 1, i / 7)), PLAIN, (0, 0)))
+                here = turned(p, middle, yaw, 1.0)
+                # The same skin as around it, with a dark line of lashes where it closes.
+                gap, number = scales(here, .017, 5.0)
+                tone = mix(tuple(c * .86 for c in HIDE), SPOT, .8 * (number < .42) * smooth(.05, .22, gap))
+                ring.append((here, mix(tone, (.17, .13, .09), smooth(.86, .93, i / 19)), PLAIN, (0, 0)))
             rings.append(ring)
         skin.surface(rings, "lid_" + side)
 
 
 def claws(skin):
     for side, s in (("l", -1), ("r", 1)):
-        for bone, x, z, away in (("hand_", .246, -.332, -1), ("foot_", .232, .166, -1)):
-            for k in range(4):
-                u = (k - 1.5) / 1.5
-                root = Vector((s * (x + .030 * u), .021, z + .012 * u * u))
+        # Five in front and four behind.
+        for bone, x, z, count, broad in (("hand_", .246, -.332, 5, .036), ("foot_", .232, .166, 4, .030)):
+            for k in range(count):
+                u = k / (count - 1) * 2 - 1
+                root = Vector((s * (x + broad * u), .021, z + .012 * u * u))
                 rings = []
                 for i in range(5):
                     t = i / 4
                     r = .0085 * (1 - t) ** .7 + .0008
-                    rings.append([(root + Vector((r * cos(tau * j / 8), .75 * r * sin(tau * j / 8) - .010 * t * t, away * .030 * t)), mix((.62, .50, .32), (.30, .22, .16), t), PLAIN, (0, 0)) for j in range(8)][::-1])
+                    rings.append([(root + Vector((r * cos(tau * j / 8), .75 * r * sin(tau * j / 8) - .010 * t * t, -.030 * t)), mix((.62, .50, .32), (.30, .22, .16), t), PLAIN, (0, 0)) for j in range(8)][::-1])
                 skin.surface(rings, bone + side)
 
 
