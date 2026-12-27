@@ -31,6 +31,7 @@ LOUDNESS = {
     "step_wood": -30, "step_snow": -24, "step_sand": -26, "page": -24, "tap": -29, "dull": -32, "coins": -23,
     "clink": -22, "rattle": -29, "tock": -24, "drip": -21, "door": -26, "robin": -20, "songbird": -22,
     "dove": -20, "owl": -23, "gull": -22, "bee": -27, "frog": -25, "meow": -20, "purr": -30,
+    "woof": -20, "pant": -29, "sniff": -29, "shake": -26, "sigh": -30,
     "voice": -18, "thunder": -30, "cue_sprout": -17, "cue_harvest": -17, "cue_discover": -19, "cue_night": -18, "loop_breeze": -31,
     "cast": -27, "plop": -24, "bite": -22, "splash": -24, "bounce": -23, "hop": -31, "shells": -26,
     "wool": -29, "moss": -27, "shutter": -26, "compost": -24, "net": -27, "honey": -26, "gate": -28, "creak": -31, "rope": -32,
@@ -84,6 +85,12 @@ RECIPES = {
     "frog": dict(top=5000, low=250, gentle=(0.04, 0.4)),
     "meow": dict(takes=["meow_1", ("meow_2", 1.0, 0.86), ("meow_3", 1.0, 0.95), "meow_4"], top=6000, low=200),
     "purr": dict(top=4000, gentle=(0.25, 0.6)),
+    # Junior. His takes are in a file of their own.
+    "woof": dict(top=4000, low=80, main=True, longest=0.45, gentle=(0.008, 0.2)),
+    "pant": dict(top=4000, low=150, gentle=(0.06, 0.3)),
+    "sniff": dict(top=4500, low=200, gentle=(0.02, 0.15)),
+    "shake": dict(top=3800, low=120, gentle=(0.05, 0.25)),
+    "sigh": dict(top=3000, low=120, gentle=(0.15, 0.6)),
     "voice": dict(takes=[("voice_1", 1.0, 0.82), ("voice_2", 1.0, 0.94), ("voice_3", 1.0, 0.98), ("voice_4", 1.0, 0.95)], top=6000, low=100),
     "thunder": dict(top=3000, gentle=(0.25, 0.6)),
     # A cast is a small net swish, quicker and higher.

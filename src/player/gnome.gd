@@ -206,7 +206,7 @@ func face(yaw: float) -> void:
 	_target_yaw = yaw
 
 
-## Reaches out to stroke the cat.
+## Reaches out to stroke a companion.
 func stroke() -> void:
 	_model.stroke()
 	_stroke_left = GnomeModel.STROKE_SECONDS

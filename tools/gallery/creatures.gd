@@ -193,7 +193,7 @@ static func _node(material: RawMaterial) -> Exhibit:
 static func wildlife() -> Array[Exhibit]:
 	var all: Array[Exhibit] = []
 	all.append(_clover())
-	all.append_array(_zen())
+	all.append_array(_pets())
 	all.append(_bird("Companions", "Robin", "src/world/robin.gd", -1))
 	for which: Array in [["Bee", 0], ["Butterfly", 1], ["Frog", 2], ["Ladybug", 3], ["Snail", 4]]:
 		all.append(_visitor(which[0], which[1]))
@@ -282,32 +282,41 @@ static func _clover() -> Exhibit:
 		root.get_child(0).follow(root.get_child(1), null, 3, delta, PERCHES[now.perch]))
 
 
-## Zen in each of his poses and at each of his paces.
-static func _zen() -> Array[Exhibit]:
+## Zen and Junior in each of their poses and at each of their paces.
+static func _pets() -> Array[Exhibit]:
 	var all: Array[Exhibit] = []
-	for which: Array in [["Zen", ZenModel.Pose.SIT, 0.0], ["Zen walking", ZenModel.Pose.STAND, 1.3], ["Zen running", ZenModel.Pose.STAND, 6.6], ["Zen asleep", ZenModel.Pose.SLEEP, 0.0]]:
+	for which: Array in [
+		["Zen", PetModel.Pose.SIT, 0.0], ["Zen walking", PetModel.Pose.STAND, 1.3], ["Zen running", PetModel.Pose.STAND, 6.6], ["Zen asleep", PetModel.Pose.SLEEP, 0.0],
+		["Junior", PetModel.Pose.SIT, 0.0], ["Junior walking", PetModel.Pose.STAND, 1.3], ["Junior running", PetModel.Pose.STAND, 6.6],
+		["Junior asks to play", PetModel.Pose.BOW, 0.0], ["Junior on his back", PetModel.Pose.BELLY, 0.0], ["Junior asleep", PetModel.Pose.SLEEP, 0.0],
+	]:
+		var is_dog: bool = which[0].begins_with("Junior")
+		var poses: Dictionary = JuniorModel.POSES if is_dog else ZenModel.POSES
 		var now := {"pose": which[1], "speed": which[2]}
-		all.append(Exhibit.of("Companions", which[0], "src/world/zen_model.gd", func() -> Node3D:
+		var exhibit := Exhibit.of("Companions", which[0], "src/world/%s_model.gd" % ("junior" if is_dog else "zen"), func() -> Node3D:
 			var root := Node3D.new()
-			var cat := ZenModel.new()
-			cat.pose = now.pose
-			cat.speed = now.speed
-			cat.rotation.y = PI - 0.6
-			root.add_child(cat)
+			var pet: PetModel = JuniorModel.new() if is_dog else ZenModel.new()
+			pet.pose = now.pose
+			pet.speed = now.speed
+			pet.rotation.y = PI - 0.6
+			root.add_child(pet)
 			return root
-		).pick("Pose", ["Stands", "Sits", "Lies", "Sleeps", "Stretches", "Washes"], now.pose, func(_root: Node3D, index: int) -> void: now.pose = index
+		).pick("Pose", poses.keys().map(func(pose: PetModel.Pose) -> String: return String(PetModel.Pose.find_key(pose)).capitalize()), poses.keys().find(now.pose),
+			func(_root: Node3D, index: int) -> void: now.pose = poses.keys()[index]
 		).slide("Speed", 0.0, 7.0, now.speed, func(_root: Node3D, value: float) -> void: now.speed = value
 		).can("Pet", func(root: Node3D) -> void:
-			var cat: ZenModel = root.get_child(0)
-			cat.bliss = 1.0
-			Sounds.play("purr")
-			cat.create_tween().tween_property(cat, "bliss", 0.0, 0.1).set_delay(Zen.PET_SECONDS)
-		).can("Meow", func(_root: Node3D) -> void: Sounds.play("meow")
+			var pet: PetModel = root.get_child(0)
+			pet.bliss = 1.0
+			Sounds.play("pant" if is_dog else "purr")
+			pet.create_tween().tween_property(pet, "bliss", 0.0, 0.1).set_delay(Pet.PET_SECONDS)
 		).moves(func(root: Node3D, delta: float) -> void:
-			var cat: ZenModel = root.get_child(0)
-			cat.pose = now.pose
-			cat.speed = now.speed
-			cat.animate(delta), 0.9))
+			var pet: PetModel = root.get_child(0)
+			pet.pose = now.pose
+			pet.speed = now.speed
+			pet.animate(delta), 1.2 if is_dog else 0.9)
+		for sound: String in ["woof", "sniff", "shake", "sigh"] if is_dog else ["meow"]:
+			exhibit.can(sound.capitalize(), func(_root: Node3D) -> void: Sounds.play(sound))
+		all.append(exhibit)
 	return all
 
 

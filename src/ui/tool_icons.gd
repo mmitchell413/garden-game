@@ -33,7 +33,7 @@ enum Detail {
 	LANTERN, LOCK, FROST, MYSTERY, LENS, FOUND, COIN,
 	BRONZE, SILVER, GOLD, EMPTY, RIBBON, HONEY, BEE,
 	DRAGONFLY, BUTTERFLY, SONGBIRD, FISH, CLOVER, ZEN, FROG,
-	LADYBUG, SOLITARY_BEE, TALL, FLOPPY, WIDE, CURLED,
+	LADYBUG, SOLITARY_BEE, TALL, FLOPPY, WIDE, CURLED, JUNIOR,
 }
 static var _details: Image
 
@@ -161,7 +161,7 @@ static func fish(index: int) -> Texture2D:
 
 static func visitor(habitat: String, size := 44) -> Texture2D:
 	const VISITORS := {
-		"clover": Detail.CLOVER, "zen": Detail.ZEN, "pond": Detail.FROG,
+		"clover": Detail.CLOVER, "zen": Detail.ZEN, "junior": Detail.JUNIOR, "pond": Detail.FROG,
 		"ladybug_logs": Detail.LADYBUG, "bee_hotel": Detail.SOLITARY_BEE,
 	}
 	if habitat == "birdhouse":

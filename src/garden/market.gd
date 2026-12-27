@@ -134,7 +134,7 @@ var jobs: Dictionary[String, int] = {}
 ## Garden -> the night count when somebody last left it.
 var left_on: Dictionary[String, int] = {}
 ## Companions follow by default. A stay belongs to one garden, even after a trip.
-const COMPANIONS := {"zen": "Zen", "clover": "Clover"}
+const COMPANIONS := {"zen": "Zen", "junior": "Junior", "clover": "Clover"}
 var companions: Dictionary[String, Dictionary] = {}
 ## A single bluebird travels with the whole garden party.
 var clover_days := 0
@@ -450,7 +450,7 @@ func store(kind_id: String, count: int) -> void:
 
 
 func has_companion(id: String) -> bool:
-	return id == "zen" or (id == "clover" and clover_days > 0)
+	return id in ["zen", "junior"] or (id == "clover" and clover_days > 0)
 
 
 func companion_mode(id: String) -> String:

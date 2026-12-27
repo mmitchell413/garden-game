@@ -1,5 +1,5 @@
 extends Node
-## Zen the cat: his markings, every pose and pace, and how he keeps up with a gnome in the
+## Zen the cat and what he shares with Junior: his markings, every pose and pace, and how he keeps up with a gnome in the
 ## garden, through doors and around the beds. Run with tests/run.sh, at a fixed frame rate.
 
 const FPS := 60
@@ -19,8 +19,9 @@ func _check(ok: bool, what: String) -> void:
 
 func _ready() -> void:
 	_test_coat()
-	_test_poses()
-	_test_paces()
+	for kind: GDScript in [ZenModel, JuniorModel]:
+		_test_poses(kind.new())
+		_test_paces(kind.new())
 	await _test_company()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures else 0)
@@ -51,7 +52,7 @@ func _test_coat() -> void:
 	_check(stray == 0, "no other white, saw %d points" % stray)
 
 
-func _lowest(cat: ZenModel, bones: Array) -> float:
+func _lowest(cat: PetModel, bones: Array) -> float:
 	var least := INF
 	for bone: String in bones:
 		for side: String in ["_l", "_r"]:
@@ -59,23 +60,22 @@ func _lowest(cat: ZenModel, bones: Array) -> float:
 	return least
 
 
-func _test_poses() -> void:
-	var cat := ZenModel.new()
+func _test_poses(cat: PetModel) -> void:
 	add_child(cat)
-	for from in ZenModel.POSES.size():
-		for to in ZenModel.POSES.size():
-			cat.pose = from as ZenModel.Pose
+	for from: PetModel.Pose in cat.poses:
+		for to: PetModel.Pose in cat.poses:
+			cat.pose = from
 			cat.snap()
-			cat.pose = to as ZenModel.Pose
+			cat.pose = to
 			for i in FPS:
 				cat.animate(DELTA)
 				for bone in cat._places:
 					var at: Vector3 = cat._places[bone]
-					if not at.is_finite() or at.y < 0.03 or at.length() > 2.6:
+					if not at.is_finite() or at.y < 0.03 or at.length() > 2.8:
 						_check(false, "%s stays put from pose %d to %d: %s" % [bone, from, to, at])
 						break
-	for pose in ZenModel.POSES.size():
-		cat.pose = pose as ZenModel.Pose
+	for pose: PetModel.Pose in cat.poses:
+		cat.pose = pose
 		cat.snap()
 		for limb: String in ["arm", "foot"]:
 			for side: String in ["_l", "_r"]:
@@ -85,8 +85,7 @@ func _test_poses() -> void:
 	cat.free()
 
 
-func _test_paces() -> void:
-	var cat := ZenModel.new()
+func _test_paces(cat: PetModel) -> void:
 	add_child(cat)
 	for speed: float in [0.5, 1.3, 2.5, 3.9, 5.0, 7.5]:
 		cat.speed = speed
@@ -147,20 +146,20 @@ func _test_company() -> void:
 		_check(_gap() < 7.0, "he keeps up around the bed, %.1f behind" % _gap())
 	await _run(8.0, watch)
 	_check(in_bed[0] == 0, "he keeps out of the bed, in it for %d frames" % in_bed[0])
-	_check(_gap() < Zen.LEASH + 0.5, "he rests close by, %.1f away" % _gap())
+	_check(_gap() < zen.leash + 0.5, "he rests close by, %.1f away" % _gap())
 	_check(absf(zen.position.y - _world._map.height_at(zen.position.x, zen.position.z)) < 0.25, "his paws are on the ground")
 
 	# He settles down when nothing happens.
 	await _run(95.0)
-	_check(zen.model.pose == ZenModel.Pose.SLEEP, "he falls asleep beside a gnome who stays, pose %d" % zen.model.pose)
+	_check(zen.model.pose == PetModel.Pose.SLEEP, "he falls asleep beside a gnome who stays, pose %d" % zen.model.pose)
 	var slept_at := zen.position
 	await _run(8.0)
 	_check(zen.position.distance_to(slept_at) < 0.02, "and sleeps in one place")
 
-	Session.pet_cat()
+	Session.stroke_pet("zen")
 	await _run(1.0)
-	_check(zen.model.pose == ZenModel.Pose.SLEEP and zen.model.bliss == 1.0, "petting does not wake him")
-	_check(not _world.can_pet(), "one stroke at a time")
+	_check(zen.model.pose == PetModel.Pose.SLEEP and zen.model.bliss == 1.0, "petting does not wake him")
+	_check(not (_world.pet_in_reach() == "zen"), "one stroke at a time")
 	await _run(4.0)
 	_check(zen.model.bliss == 0.0, "a stroke ends")
 
@@ -201,7 +200,7 @@ func _test_orders(gnome: Gnome, zen: Zen) -> void:
 	menu._journal._companions.pressed.emit()
 	menu._enter_page()
 	var cat := menu._companions._cards[0]
-	var clover := menu._companions._cards[1]
+	var clover := menu._companions._cards[2]
 	_check(menu.page == "companions" and cat.command.has_focus(), "the first command is reachable from the rail")
 	_check(not clover.command.visible and not clover.away.visible, "meet Clover before giving her orders")
 	Session.command_companion("clover", "away")
@@ -234,8 +233,8 @@ func _test_orders(gnome: Gnome, zen: Zen) -> void:
 	gnome.stand_at(zen.position + Vector3.BACK)
 	gnome.face(0.0)
 	await _run(0.1)
-	_check(_world.can_pet(), "a waiting cat can still be petted")
-	Session.pet_cat()
+	_check((_world.pet_in_reach() == "zen"), "a waiting cat can still be petted")
+	Session.stroke_pet("zen")
 	await _run(0.2)
 	_check(zen.is_petted() and cat.command.text == "Follow me", "petting keeps the stay order")
 
@@ -254,7 +253,7 @@ func _test_orders(gnome: Gnome, zen: Zen) -> void:
 		Session._process(Session.TRIP_CURTAIN + 0.1)
 		await _run(0.5)
 		if destination == "prairie":
-			_check(not bird.visible and not zen.visible and Session.cat.is_empty(), "neither animal follows along the Mole Road")
+			_check(not bird.visible and not zen.visible and not Session.pets.has("zen"), "neither animal follows along the Mole Road")
 	_check(zen.visible and Zen._flat(zen.position, wait_at) < 0.01 and bird.visible and bird.position.is_equal_approx(perch),
 		"both wait in the original garden")
 	gnome.stand_at(MapData.ROOM + Vector3(0, 0.05, 1.4))
@@ -265,7 +264,7 @@ func _test_orders(gnome: Gnome, zen: Zen) -> void:
 	cat.away.grab_focus()
 	cat.away.pressed.emit()
 	await _run(0.2)
-	_check(cat.command.has_focus() and not zen.visible and not _world.can_pet() and Session.cat.is_empty() and bird.visible,
+	_check(cat.command.has_focus() and not zen.visible and not (_world.pet_in_reach() == "zen") and not Session.pets.has("zen") and bird.visible,
 		"put away just Zen, with focus on Call out")
 	var path := "user://companions-%d.save" % OS.get_process_id()
 	_check(Session.save_copy(path) == OK, "save both companion orders")

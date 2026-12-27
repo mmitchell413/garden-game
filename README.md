@@ -33,9 +33,9 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | M | Places, with maps, gardens and neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
 | C | Today: what the garden needs, the calendar and forecast, and letters |
-| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, brush the flowers of a crop, or pet Zen |
+| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, brush the flowers of a crop, or pet Zen or Junior |
 | Y and N | Agree to a trip a friend suggests, or not yet |
-| G | Wave, which also calls Zen over while he's following |
+| G | Wave, which also calls Zen and Junior over while they're following |
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Friends, settings, all keys and the way out. Esc also closes any page |
 
@@ -232,9 +232,13 @@ you become best friends. Check Wildlife in the journal to see your progress.
 the gnome who last called or petted him, naps when you stay in one place, and slips indoors
 behind you. Wave to call him over, and press **E** beside him to pet him.
 
-Open **Journal → Companions** with **J** to bring along Zen, Clover, both or neither.
+**Junior**, a golden retriever, is there from the first day too. He runs up when you wave, sniffs
+around while you work, and shakes himself dry when he comes in from the rain. Press **E**
+beside him to pet him, and again for a belly rub.
+
+Open **Journal → Companions** with **J** to choose who comes along: Zen, Junior and Clover, together or not at all.
 Choose **Stay here** to keep an animal in their current spot. Clover finishes landing
-and Zen can still be petted. They wait there even if you travel or reload the garden.
+and Zen and Junior can still be petted. They wait there even if you travel or reload the garden.
 Choose **Follow me** to bring them back, **Put away** to take them out of view,
 or **Call out** to have them join you again. Everyone in co-op shares these choices.
 Clover keeps finding seeds while she waits or is away.
