@@ -1797,7 +1797,7 @@ func photograph(index: int, is_bird: bool, hour: float, distance: float) -> Dict
 
 ## One of the animals that wander, see fauna.gd. It counts once a day.
 func photograph_wild(id: String, hour: float, distance: float, is_stormy := false) -> Dictionary:
-	if not is_finite(distance) or distance <= 0.0 or distance > Fauna.photo_range(id) or not Fauna.is_out(id, hour):
+	if not is_finite(distance) or distance <= 0.0 or distance > Fauna.photo_range(id) or not (Fauna.is_out(id, hour) or Fauna.is_called(id, Place.here.id, current_day, market)):
 		return {}
 	if not id in Fauna.today(Place.here.id, current_day, market, is_stormy) or market.met_on.get(id, -1) == market.nights:
 		return {}

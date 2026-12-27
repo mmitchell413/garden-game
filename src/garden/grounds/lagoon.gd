@@ -333,8 +333,6 @@ static func news(open: Array, day: int, market: Market, weather: Weather) -> Pac
 		lines.append("The corals on the frame are ready to set out on the reef.")
 	else:
 		lines.append("On the reef: %s." % _lower(Fauna.KINDS[guests(day, market)[0]]["clue"]))
-	if "mangroves" in open and is_manatee_day(market):
-		lines.append("Something big is breathing on the far side of the boardwalk.")
 	if "vanilla" in open:
 		var ripe := range(VINES).filter(func(number: int) -> bool: return is_ripe(number, market)).size()
 		var flowers := range(VINES).filter(func(number: int) -> bool: return has_flower(number, day, 6.0, market)).size()

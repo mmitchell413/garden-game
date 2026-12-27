@@ -80,6 +80,8 @@ var _streams: Dictionary[String, PackedVector2Array] = {}
 var _gates: Array[Vector2] = []
 ## Patches of grass and ferns taller than most animals, as [middle, radius].
 var _thickets: Array = []
+## Which birds sit where and when today: for every perch a list of [from, to] in seconds.
+var booked: Dictionary[Vector3i, Array] = {}
 ## Square metre -> the stones of the paths that touch it.
 var _flagstones: Dictionary[Vector2i, Array] = {}
 var _leaves: Array[Transform3D] = []
@@ -746,6 +748,23 @@ func landings(haunt: String) -> Array[Vector3]:
 				for wood in trunks_in(haunt):
 					found.append_array(boughs(wood))
 	return found
+
+
+static func _key(perch: Vector3) -> Vector3i:
+	return Vector3i((perch * 4.0).round())
+
+
+func book(perch: Vector3, from: float, to: float) -> void:
+	booked.get_or_add(_key(perch), []).append([from, to])
+
+
+## The seconds from now until somebody else comes to a perch: 0 while it is taken.
+func free_for(perch: Vector3, now: float) -> float:
+	var free := INF
+	for stay: Array in booked.get(_key(perch), []):
+		if stay[1] > now:
+			free = minf(free, maxf(stay[0] - now, 0.0))
+	return free
 
 
 ## Whether nothing solid stands between two places in the air.

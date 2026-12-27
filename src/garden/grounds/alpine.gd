@@ -111,6 +111,11 @@ static func walker(market: Market) -> String:
 	return WALKERS.keys()[posmod(hash("walker %d" % market.nights), WALKERS.size())]
 
 
+## Where the last prints lead.
+static func trail_end() -> Vector2:
+	return SPOTS["melt/%d" % TRAIL[-1]][1]
+
+
 static func is_frozen(day: int) -> bool:
 	var today := today_of(day)
 	return today >= ICE_FROM or today < ICE_UNTIL
@@ -196,7 +201,7 @@ static func hint(what: String, day: int, _hour: float, market: Market) -> String
 	if what.begins_with("melt/"):
 		if is_deep(day):
 			if _number(what) == TRAIL[-1]:
-				return "The tracks end here. Whoever left them is out in the meadow somewhere."
+				return "The tracks end here. Whoever left them is close by. Look around slowly."
 			return "No prints here. They cross the meadow lower down."
 		var left := melts_on(_number(what)) - today_of(day)
 		return "Still under the snow. It should melt here in %s." % _days(left) if left > 0 else "Under the first snow. The flowers sleep below it."
@@ -209,7 +214,7 @@ static func hint(what: String, day: int, _hour: float, market: Market) -> String
 		"scree":
 			return "A few dry stems lie here. A pika is saving hay."
 		"lake":
-			return "Smooth ice, without a mark." if is_frozen(day) else "A ring runs out over the water. Whoever it was has gone."
+			return "Smooth ice, without a mark." if is_frozen(day) else "Only the rushes stir here today."
 	return ""
 
 

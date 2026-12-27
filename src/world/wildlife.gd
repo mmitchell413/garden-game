@@ -295,6 +295,7 @@ func _call_roamers(at_once := false) -> void:
 			roamer.leave()
 		roamers.clear()
 		_waiting.clear()
+		_haunts.booked.clear()
 		for id in Fauna.roster(Place.here.id, Session.clock.day, market.grounds, stormy, called):
 			for i: int in Fauna.KINDS[id].get("count", 1):
 				_waiting.append(ROAMERS + Fauna.KINDS.keys().find(id) * FAMILY + i)
@@ -362,9 +363,13 @@ func clear_view(eyes: Vector3, center: Vector3, slack := SLACK) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(eyes, center, Gnome.WORLD_LAYER)
 	var space := get_world_3d().direct_space_state
 	var hit := space.intersect_ray(ray)
+	# The walls at the edge stop feet, not eyes.
+	while not hit.is_empty() and hit.collider.is_in_group(&"unseen"):
+		ray.exclude = ray.exclude + [hit.rid]
+		hit = space.intersect_ray(ray)
 	# A robin on a picket is above the wood but inside the walking obstacle.
 	if not hit.is_empty() and hit.collider.is_in_group(&"garden_fence") and hit.position.y > 1.1:
-		ray.exclude = [hit.rid]
+		ray.exclude = ray.exclude + [hit.rid]
 		hit = space.intersect_ray(ray)
 	return hit.is_empty() or hit.position.distance_to(center) <= slack
 

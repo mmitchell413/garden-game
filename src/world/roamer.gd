@@ -52,6 +52,10 @@ const ENTER := 0.9
 const POOL := {"wide": 0.78, "floor": 0.07, "water": 0.42}
 ## Rings on the water for this long after a splash, and how many there can be at once.
 const SPLASH := 1.8
+## A perch counts as free when nobody else comes for this many seconds.
+const LONG_STAY := 50.0
+## How far from the end of its tracks an animal goes.
+const TRAIL := 7.0
 const RINGS := 5
 
 var id := ""
@@ -80,6 +84,7 @@ var _ridge: Array[Node3D] = []
 var _raised := PackedFloat32Array()
 ## Where it hits the water, as [second, place, size].
 var _splashes: Array = []
+var _booking: Array = []
 var _rings: Array[MeshInstance3D] = []
 ## The rock pool that it is in for this stretch of the day.
 var _pool := 0
@@ -149,12 +154,31 @@ func plan(animal: String, which: int, haunts: Haunts, homes: Array[String], day:
 			_end -= _rng.randf() * minf((_end - _now) * 0.12, 30.0)
 		var first := legs.size()
 		call("_plan_" + kind["way"])
+		_book()
 		_fit(first)
 
 
 ## The hours between which it is about. Rock pools go by the tide.
 func _spans() -> Array:
+	if _is_called():
+		return [Fauna.CALLED]
 	return kind["hours"] if kind["way"] != "pool" else Market.GROUNDS.SEASIDE.pool_hours(id, Session.garden.market.nights)
+
+
+## Whether tracks in the snow lead to it today. Then it stays near the end of them all day.
+func _is_called() -> bool:
+	return Fauna.is_called(id, _haunts.place_id, Session.clock.day, Session.garden.market)
+
+
+## A place to be in one of its haunts.
+func _open_ground(haunt: String, rng: RandomNumberGenerator) -> Vector2:
+	if _is_called():
+		var end: Vector2 = Market.GROUNDS.WORK["alpine"].trail_end()
+		for i in 60:
+			var spot := end + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(2.0, TRAIL)
+			if _haunts.fits(spot, haunt):
+				return spot
+	return _haunts.open_ground(haunt, rng)
 
 
 ## Cuts off what runs past the end of the last stretch.
@@ -207,6 +231,13 @@ static func _toward(way: Vector3, up := Vector3.UP) -> Basis:
 
 ## Stays where it is and does something for a while.
 func _stay(seconds: float, act: StringName, face := Basis()) -> Leg:
+	if bird:
+		# It makes room before the next one lands.
+		seconds = clampf(_haunts.free_for(_at, _now) - 1.0, minf(seconds, 0.4), seconds)
+		if _booking.is_empty() or _booking[0] != _at or _booking[2] < _now - 0.1:
+			_book()
+			_booking = [_at, _now, _now]
+		_booking[2] = _now + seconds
 	var leg := _leg(Go.REST, seconds)
 	leg.line = PackedVector3Array([_at])
 	leg.act = act
@@ -214,6 +245,17 @@ func _stay(seconds: float, act: StringName, face := Basis()) -> Leg:
 		leg.face = face
 		_facing = face
 	return leg
+
+
+## Tells the others when it sat where. Its own stays do not count while it is still there.
+func _book() -> void:
+	if not _booking.is_empty():
+		_haunts.book(_booking[0], _booking[1], _booking[2])
+	_booking = []
+
+
+func _is_free(perch: Vector3) -> bool:
+	return not bird or _haunts.free_for(perch, _now) > LONG_STAY
 
 
 func _follow(line: PackedVector3Array, pace: float, go := Go.WALK) -> Leg:
@@ -338,7 +380,7 @@ func _depart() -> void:
 
 ## The nearest few of a list, so that an animal does not cross the whole garden each time.
 func _near(list: Array, count: int, least := 1.0) -> Array:
-	var sorted := list.filter(func(point: Vector3) -> bool: return point.distance_to(_at) > least)
+	var sorted := list.filter(func(point: Vector3) -> bool: return point.distance_to(_at) > least and _is_free(point))
 	sorted.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(_at) < b.distance_squared_to(_at))
 	return sorted.slice(0, count)
 
@@ -354,7 +396,12 @@ func _next_perch(list: Array, count := 7) -> Vector3:
 		if _haunts.sees(_at + Vector3.UP * 0.4, middle) and _haunts.sees(middle, perch + Vector3.UP * 0.4):
 			return perch
 		near.erase(perch)
-	return _pick(list)
+	return _pick_free(list)
+
+
+func _pick_free(list: Array) -> Vector3:
+	var free := list.filter(_is_free)
+	return _pick(free if not free.is_empty() else list)
 
 
 # --- Ways to spend the day: birds -----------------------------------------------------------------
@@ -378,7 +425,7 @@ func _plan_perch() -> void:
 		for i in range(number, list.size(), family):
 			own.append(list[i])
 		list = own
-	var first: Vector3 = _pick(list)
+	var first := _pick_free(list)
 	_arrive(first, _look_in(first))
 	while _is_time_left():
 		for i in _rng.randi_range(1, 3):
@@ -419,7 +466,8 @@ func _plan_soar() -> void:
 		_air(line).glides = true
 		if not _is_time_left():
 			break
-		var perch: Vector3 = _pick(_near(list, 6))
+		var near := _near(list, 6)
+		var perch := _pick_free(near if not near.is_empty() else list)
 		var over := line[-1] - line[-2]
 		var slope_down := PackedVector3Array()
 		for i in 41:
@@ -437,7 +485,7 @@ func _plan_quarter() -> void:
 	if list.is_empty():
 		return
 	var ground := Haunts.ground_of(_homes[0])
-	var first: Vector3 = _pick(list)
+	var first := _pick_free(list)
 	_arrive(first, _look_in(first))
 	while _is_time_left():
 		_stay(_rest_time(), &"look", _facing)
@@ -446,7 +494,7 @@ func _plan_quarter() -> void:
 			var spot := _haunts.open_ground(_homes[0], _rng)
 			if spot.is_finite() and spot.distance_to(Haunts.flat(stops[-1])) > 6.0:
 				stops.append(_haunts.map.on_ground(spot) + Vector3.UP * _rng.randf_range(1.3, 2.1))
-		var next: Vector3 = _pick(list.filter(func(at: Vector3) -> bool: return at.distance_to(_at) > 1.0))
+		var next := _pick_free(list.filter(func(at: Vector3) -> bool: return at.distance_to(_at) > 1.0))
 		stops.append(next)
 		var line := PackedVector3Array()
 		for i in stops.size() - 1:
@@ -473,7 +521,7 @@ func _plan_ground() -> void:
 	for other in _homes:
 		if other == "trunks":
 			trunks = _haunts.trunks_in(other)
-	var spot := _haunts.open_ground(haunt, _rng)
+	var spot := _open_ground(haunt, _rng)
 	if not spot.is_finite():
 		return
 	var gathers: bool = kind.get("gathers", false)
@@ -482,7 +530,7 @@ func _plan_ground() -> void:
 		# All of them come to the same spot, each to its own side of it.
 		var together := RandomNumberGenerator.new()
 		together.seed = hash("%s %s" % [id, haunt])
-		var middle := _haunts.open_ground(haunt, together)
+		var middle := _open_ground(haunt, together)
 		for i in 20:
 			var beside := middle + Vector2.from_angle(number * 2.4 + _rng.randf()) * _rng.randf_range(1.8, 3.4)
 			if _haunts.is_walkable(beside, Haunts.ground_of(haunt)):
@@ -505,7 +553,7 @@ func _plan_ground() -> void:
 			_fly(post, _look_in(post))
 			for i in _rng.randi_range(1, 3):
 				_stay(_rest_time(), _pick([&"look", &"look", &"preen"]), _look_in(_at) if i else _facing)
-		var next := _haunts.open_ground(haunt, _rng)
+		var next := _open_ground(haunt, _rng)
 		if next.is_finite():
 			_fly(_haunts.map.on_ground(next), Basis(), 1.6)
 	_depart()
@@ -646,19 +694,27 @@ func _wade_in_sea() -> void:
 	var deepest := minf(height * 0.24, 0.62)
 	var together := RandomNumberGenerator.new()
 	together.seed = hash("%s %s %f" % [id, haunt, _end - _now])
-	var spot := func(near: Vector2, reach_out: float) -> Vector2: return _haunts.in_water(haunt, _rng, 0.16, deepest, near, reach_out)
+	var family: int = kind.get("count", 1)
 	var middle := _haunts.in_water(haunt, together, 0.16, deepest)
+	# Each has a side of its own, so that nobody stands in anybody else.
+	var spot := func(around: Vector2, near: Vector2, reach_out: float) -> Vector2:
+		for i in 12:
+			var point := _haunts.in_water(haunt, _rng, 0.16, deepest, near, reach_out)
+			var out := point - around
+			if point.is_finite() and (family == 1 or (out.length() > height * 0.6 and absf(out.angle_to(Vector2.from_angle(number * TAU / family))) < PI / family * 0.75)):
+				return point
+		return Vector2.INF
 	if not middle.is_finite():
 		return
-	var first: Vector2 = spot.call(middle, 2.5)
+	var first: Vector2 = spot.call(middle, middle, 3.0)
 	if not first.is_finite():
-		first = middle
+		first = middle + Vector2.from_angle(number * TAU / family) * height * 0.4
 	_arrive(_haunts.map.on_ground(first), Basis(Vector3.UP, _rng.randf() * TAU))
 	while _is_time_left():
 		for i in _rng.randi_range(3, 6):
 			for k in _rng.randi_range(1, 3):
 				_stay(_rest_time(), _act())
-			var next: Vector2 = spot.call(Haunts.flat(_at), 3.0)
+			var next: Vector2 = spot.call(middle, Haunts.flat(_at), 3.0)
 			if not next.is_finite() or next.distance_to(Haunts.flat(_at)) < 0.8 or next.distance_to(middle) > 7.0:
 				continue
 			var line := PackedVector3Array()
@@ -671,7 +727,7 @@ func _wade_in_sea() -> void:
 				_follow(line, kind["pace"])
 		# Both take off at about the same time, and come down side by side.
 		middle = _haunts.in_water(haunt, together, 0.16, deepest)
-		var far: Vector2 = spot.call(middle, 2.5) if middle.is_finite() else Vector2.INF
+		var far: Vector2 = spot.call(middle, middle, 3.0) if middle.is_finite() else Vector2.INF
 		if far.is_finite():
 			_fly(_haunts.map.on_ground(far), Basis(), 2.6)
 	_depart()
@@ -687,7 +743,7 @@ func _plan_dive() -> void:
 		for i in range(number, list.size(), int(kind.get("count", 1))):
 			own.append(list[i])
 		list = own
-	var first: Vector3 = _pick(list)
+	var first := _pick_free(list)
 	_arrive(first, _look_in(first))
 	var floats: float = kind.get("floats", 0.0)
 	while _is_time_left():
@@ -827,12 +883,12 @@ func _settle(haunt: String, reach_out: float) -> bool:
 	var home_rng := RandomNumberGenerator.new()
 	# A family shares one home, and keeps it all season.
 	home_rng.seed = hash("%s %s %d" % [id, haunt, GardenCalendar.season_of(Session.clock.day)])
-	var spot := _haunts.open_ground(haunt, home_rng)
+	var spot := _open_ground(haunt, home_rng)
 	# A den needs a dry doorstep.
 	for i in 12:
 		if not kind.has("den") or not spot.is_finite() or _haunts.is_walkable(_doorstep(_haunts.map.on_ground(spot)), _ground):
 			break
-		spot = _haunts.open_ground(haunt, home_rng)
+		spot = _open_ground(haunt, home_rng)
 	if not spot.is_finite():
 		return false
 	_grid = _haunts.paths_around(spot, reach_out, _ground)
@@ -2034,7 +2090,9 @@ func _ripple(seconds: float) -> void:
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_rings.append(ring)
 	var shown := 0
-	for splash: Array in _splashes:
+	# The newest first.
+	for i in range(_splashes.size() - 1, -1, -1):
+		var splash: Array = _splashes[i]
 		var since := seconds - float(splash[0])
 		if since < 0.0 or since > SPLASH or shown >= RINGS:
 			continue

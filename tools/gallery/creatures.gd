@@ -226,7 +226,7 @@ static func _roamer(id: String) -> Exhibit:
 		acts.append(&"fly")
 	var now := {"act": &"look", "time": 0.0, "since": 0.0}
 	var pace: float = kind.get("pace", 0.4)
-	return Exhibit.of({Fauna.REPTILE: "Frogs and snakes", Fauna.SWIMMER: "Water life"}.get(kind["group"], "%ss" % (kind["group"] as String).capitalize()), kind["name"], "src/world/fauna_model.gd: %s, %s" % [id, Fauna.rarity(id).to_lower()], func() -> Node3D:
+	return Exhibit.of({Fauna.REPTILE: "Frogs and reptiles", Fauna.SWIMMER: "Water life"}.get(kind["group"], "%ss" % (kind["group"] as String).capitalize()), kind["name"], "src/world/fauna_model.gd: %s, %s" % [id, Fauna.rarity(id).to_lower()], func() -> Node3D:
 		var root := Node3D.new()
 		var animal := FaunaModel.of(id)
 		animal.rotation.y = PI - 0.7

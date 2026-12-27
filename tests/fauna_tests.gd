@@ -43,7 +43,7 @@ func _test_catalog() -> void:
 		_check(kind.get("count", 1) <= Wildlife.FAMILY, id + " fits in its numbers")
 		for place_id: String in kind["homes"]:
 			_check(Place.find(place_id) != null, "%s lives somewhere real" % id)
-	_check(Fauna.hours_text("rabbit") == "6 to 10:30 am and 4:30 to 11 pm", "hours read well: " + Fauna.hours_text("rabbit"))
+	_check(Fauna.hours_text("rabbit") == "6 to 10:30 AM and 4:30 to 11 PM", "hours read well: " + Fauna.hours_text("rabbit"))
 
 
 ## Every garden that has animals of its own by now.
@@ -111,7 +111,7 @@ func _test_models() -> void:
 func _test_days(place_id: String) -> void:
 	var chosen := OS.get_cmdline_user_args()
 	var ids := Fauna.KINDS.keys().filter(func(id: String) -> bool: return Fauna.places(id).front() == place_id and (chosen.is_empty() or id in chosen))
-	if ids.is_empty():
+	if ids.is_empty() and not "together" in chosen:
 		return
 	Place.here = Place.find(place_id)
 	Session.garden.market.grounds.merge(_all_open(place_id), true)
@@ -135,11 +135,42 @@ func _test_days(place_id: String) -> void:
 				while Market.GROUNDS.SEASIDE.pool_hours(id, Session.garden.market.nights).is_empty():
 					Session.garden.market.nights += 1
 			_walk_day(wildlife, map, id, kind, day + round_of)
+	if chosen.is_empty() or "together" in chosen:
+		_test_together(wildlife)
 	if place_id == Place.HOME:
 		_test_perches(wildlife)
 		_test_photograph(wildlife)
 	_world.queue_free()
 	await get_tree().process_frame
+
+
+## On a whole day in a garden no bird sits inside another.
+func _test_together(wildlife: Wildlife) -> void:
+	var inside := {}
+	var pairs := 0
+	for day: int in [12, 40, 68, 96]:
+		Session.clock.day = day
+		Session.garden.market.nights = day
+		wildlife._call_roamers(true)
+		var birds := wildlife.roamers.values().filter(func(roamer: Roamer) -> bool: return roamer.bird)
+		for step in 170:
+			var sitting: Array[Roamer] = []
+			for roamer: Roamer in birds:
+				roamer.at(6.0 + step * 0.1, 0.1)
+				if roamer.body.visible and roamer._find_leg(step * 0.1 * roamer._seconds).go == Roamer.Go.REST:
+					sitting.append(roamer)
+			for i in sitting.size():
+				for k in i:
+					pairs += 1
+					var room := minf(sitting[i].height, sitting[k].height) * 0.35
+					if sitting[i].body.position.distance_to(sitting[k].body.position) < room:
+						var names := "%s and %s on day %d" % [sitting[i].id, sitting[k].id, day]
+						inside[names] = inside.get(names, 0) + 1
+	# Two that meet for a moment on the ground are no harm.
+	for names: String in inside.keys():
+		if inside[names] <= 1:
+			inside.erase(names)
+	_check(inside.is_empty(), "every bird in %s has a perch of its own: %s of %d" % [Place.here.id, inside, pairs])
 
 
 ## Nothing of the tree itself where a bird sits, and nobody in the sluice.
@@ -159,9 +190,11 @@ func _walk_day(wildlife: Wildlife, map: MapData, id: String, kind: Dictionary, d
 	var homes := Fauna.haunts(id, Place.here.id, Session.garden.market.grounds)
 	var started := Time.get_ticks_usec()
 	var one := Roamer.new()
+	wildlife._haunts.booked.clear()
 	one.plan(id, 0, wildlife._haunts, homes, day, 50.0, wildlife._wild)
 	var took := (Time.get_ticks_usec() - started) / 1000.0
 	var twin := Roamer.new()
+	wildlife._haunts.booked.clear()
 	twin.plan(id, 0, wildlife._haunts, homes, day, 50.0, wildlife._wild)
 	_check(not one.legs.is_empty(), "%s has a day, on day %d" % [id, day])
 	if one.legs.is_empty():
