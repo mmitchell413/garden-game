@@ -167,8 +167,8 @@ scientific name. The garden brings together wildlife from different parts of the
 world, with visit times and fishing seasons set for the game.
 
 Check **Journal → Wildlife** for the gardens and dates where each species visits.
-Open the camera with **P** or D-pad left. Get within **3 m of a bug or frog** or **6 m of
-a bird** and center it with a clear view. When the finder says **Ready for journal**,
+Open the camera with **P** or D-pad left. Get within **3 m of a bug**, or **5 to 12 m
+of a bigger animal**, and center it with a clear view. When the finder says **Ready for journal**,
 take the photo. Zoom helps you frame the animal, but you still need to walk close.
 A saved portrait records the species for everyone. You can delete the print later
 without losing the journal entry.
@@ -179,14 +179,17 @@ haunts. They walk and climb, or fly from perch to perch, and everyone in the gar
 same animal in the same place. Common ones come on six days in ten, uncommon ones on one in
 four, rare ones on one in twelve, and very rare ones about one day in forty. There is no button
 to press on them. Watch, keep a clear view and take a photo. **Journal → Wildlife** has them
-under Bugs, Birds, Mammals, Frogs & snakes and Water life. It says when and where to look, and keeps count of the days you
+under Bugs, Birds, Mammals, Frogs & reptiles and Water life. It says when and where to look, and keeps count of the days you
 met each one. **More wander Prairie Rise**, from a burrowing owl at its front door to a
 tumblebug with its ball and a painted turtle by the pond, and **more still in Mossy Wood**:
 bald eagles, a flying squirrel that glides from fir to fir, salmon in the creek, salamanders on
-damp ground and slugs after rain.
+damp ground and slugs after rain. **Seaside Terrace** has flamingos, a dormouse in the olives and
+rock pools where crabs, starfish and prawns go about their day at low tide. **Alpine Ledge** has
+marmots, a pika that carries hay, and an eagle above the peaks. On **Lagoon Isle** pelicans dive,
+a kinkajou hangs by its tail, leafcutter ants march, and the reef fills up as your corals grow.
 
 Every garden has something new each morning. In Cottage Hollow it is an outing, and in the
-other five one of **39 things to find**, from a hermit crab in a rock pool to an antler in the
+other five one of **36 things to find**, from a scallop shell on the beach to an antler in the
 moss. The note at the top left says where to look, and **Journal → Wildlife → Finds** keeps
 what you learn. A find you miss costs nothing and comes round again.
 

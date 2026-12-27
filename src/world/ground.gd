@@ -268,6 +268,10 @@ func _make_mesh(map: MapData) -> ArrayMesh:
 ## Unseen walls: the hedge line or the shallows, and the deep part of the pond. "reach" gives
 ## how far out the ring is in each direction.
 func _add_wall_ring(center: Vector2, segments: int, reach: Callable) -> void:
+	# On a body of its own, because a camera looks right through it.
+	var ring := StaticBody3D.new()
+	ring.add_to_group(&"unseen")
+	add_child(ring)
 	for i in segments:
 		var from := center + Vector2.from_angle(TAU * i / segments) * float(reach.call(TAU * i / segments))
 		var to := center + Vector2.from_angle(TAU * (i + 1) / segments) * float(reach.call(TAU * (i + 1) / segments))
@@ -277,4 +281,4 @@ func _add_wall_ring(center: Vector2, segments: int, reach: Callable) -> void:
 		wall.shape = box
 		wall.position = Vector3((from.x + to.x) / 2.0, WALL_CENTER, (from.y + to.y) / 2.0)
 		wall.rotation.y = -(to - from).angle()
-		add_child(wall)
+		ring.add_child(wall)

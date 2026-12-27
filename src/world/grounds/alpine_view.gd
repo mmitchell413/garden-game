@@ -19,6 +19,8 @@ const SNOW_TRODDEN := 0.2
 const HOP := 0.85
 const HOP_TIME := 0.17
 const RINGS := 14
+## Dead pines, for woodpeckers, owls and beetles.
+const SNAGS: Array[Vector2] = [Vector2(-56.0, 8.6), Vector2(-48.6, -17.6), Vector2(-60.4, -12.2), Vector2(-49.6, 29.4), Vector2(-58.6, 24.8), Vector2(-45.6, 6.0), Vector2(46.6, -14.4), Vector2(-25.0, -49.8)]
 
 var _visitors: Dictionary[String, Node3D] = {}
 var _heaps: Dictionary[String, Node3D] = {}
@@ -33,6 +35,8 @@ var _flight: Tween
 var _cleft := Node3D.new()
 var _ice := StaticBody3D.new()
 var _prints := MeshInstance3D.new()
+var _snags: Array[MeshInstance3D] = []
+var _seats: Array[Vector3] = []
 
 
 func _furnish() -> void:
@@ -70,6 +74,7 @@ func _furnish() -> void:
 		_cairns.append(home)
 		_add_block(home, Vector3(1.4, 2.4, 1.4))
 	_add_pebbles()
+	_add_snags()
 	_add_ice()
 	_add_throw()
 
@@ -78,6 +83,53 @@ func _add_block(home: Node3D, size: Vector3) -> void:
 	var body := StaticBody3D.new()
 	home.add_child(body)
 	Props.add_box(body, size, Vector3.UP * size.y * 0.4)
+
+
+## Trunks that a storm broke off long ago, gray and bare, with a few stubs of branches.
+func _add_snags() -> void:
+	var arms := FindMesh.new()
+	for i in SNAGS.size():
+		var foot := _map.on_ground(SNAGS[i])
+		var tall := 4.3 + 0.9 * sin(i * 2.3)
+		var lean := Vector3(sin(i * 1.7), 0.0, cos(i * 2.9)) * 0.22
+		var m := FindMesh.new()
+		m.skin([Vector3(0, -0.3, 0), lean * 0.1 + Vector3.UP * 0.35, lean * 0.4 + Vector3.UP * tall * 0.5, lean + Vector3.UP * tall, lean * 1.02 + Vector3.UP * (tall + 0.10)], [0.52, 0.33, 0.27, 0.20, 0.17],
+			func(along: float, around: float) -> Color:
+				var grain := smoothstep(0.1, 0.9, sin(around * TAU * 9.0 + 2.5 * sin(along * 7.0 + i)))
+				var bark := smoothstep(0.25, 0.5, sin(around * TAU + i * 2.0) + 0.6 * sin(along * 9.0 + i) - 0.4)
+				return Color("a59b8c").lerp(Color("7d7468"), 0.7 * grain).lerp(Color("6b5545").darkened(0.15 * grain), bark), 1.0, Vector3.BACK, 24, 60)
+		# Long splinters stand where the wind tore the crown off, highest on one side.
+		for k in 9:
+			var turn := TAU * k / 9.0 + 0.3 * sin(k * 2.7 + i)
+			var out := Vector3(cos(turn), 0, sin(turn))
+			var high := 0.05 + 0.40 * pow(0.5 + 0.5 * cos(turn - i * 1.9), 3.0) + 0.20 * pow(absf(sin(k * 3.7 + i * 1.3)), 2.0)
+			var root := lean + Vector3.UP * (tall - 0.12) + out * 0.13
+			m.limb([root, root + Vector3.UP * (0.12 + high * 0.55) + out * 0.015, root + Vector3.UP * (0.14 + high) + out * 0.03 * sin(k * 1.7)], [0.105, 0.075 - 0.03 * absf(sin(k * 1.9)), 0.006], Color("8b8072"), Color("c2ab8a"), 0.8, out, 6, 6)
+		var body := StaticBody3D.new()
+		body.position = foot
+		add_child(body)
+		var wood := MeshInstance3D.new()
+		wood.mesh = m.finish(GardenKit.painted(GardenKit.Finish.BARK, Color.WHITE))
+		body.add_child(wood)
+		_snags.append(wood)
+		Props.add_box(body, Vector3(0.6, tall, 0.6), Vector3.UP * tall * 0.5)
+		for k in 3:
+			# One stub looks into the garden, the others go to the sides.
+			var way := Vector3(-foot.x, 0, -foot.z).normalized().rotated(Vector3.UP, [0.7, -1.2, 2.6][k] + 0.3 * sin(i * 3.1))
+			var up: float = [0.42, 0.60, 0.76][k] * tall
+			_seats.append(Foliage.fork(arms, foot + lean * up / tall + Vector3.UP * up, way, [1.25, 1.0, 0.8][k], Color("93897b")))
+	var part := MeshInstance3D.new()
+	part.mesh = arms.finish(GardenKit.painted(GardenKit.Finish.BARK, Color.WHITE))
+	add_child(part)
+
+
+func trunks() -> Array[MeshInstance3D]:
+	return _snags
+
+
+## Where a bird can sit on them.
+func seats() -> Array[Vector3]:
+	return _seats
 
 
 ## A floor on the frozen lake.

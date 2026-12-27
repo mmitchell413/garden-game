@@ -31,7 +31,10 @@ const CAPS := [
 static var _granite_finish: ShaderMaterial
 var perches: Array[Vector3] = []
 var flower_tips: Array[Vector3] = []
+## The feet of the tall spikes of flowers in the borders.
+var spires: Array[Vector3] = []
 var rocks: Array[Vector3] = []
+var crags: Array[MeshInstance3D] = []
 var _snail_spot := Vector3.ZERO
 var _easel: StaticBody3D
 var _print: Sprite3D
@@ -310,6 +313,7 @@ func _add_flower_borders() -> void:
 		clump.basis = Basis(Vector3.UP, turn).scaled(clump.basis.get_scale())
 		clumps[i] = clump
 		flower_tips.append(clump * tip)
+	spires.assign(spikes.map(func(plant: Transform3D) -> Vector3: return plant.origin))
 	_scatter(NECTAR, clumps)
 	_scatter(SPIKES, spikes)
 	_scatter(SORREL, sorrel)
@@ -677,6 +681,15 @@ func _add_boulder(point: Vector2, radius: float) -> void:
 		if surface.y > top.y:
 			top = surface
 	rocks.append(body.position + top)
+	if is_granite and radius > Haunts.CRAG:
+		# Not drawn: the shape of the rock, for whoever climbs it.
+		var crag := MeshInstance3D.new()
+		crag.mesh = mesh
+		crag.visible = false
+		crag.set_meta(&"crag", true)
+		body.add_child(crag)
+		crag.transform = pose
+		crags.append(crag)
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = radius * 0.95

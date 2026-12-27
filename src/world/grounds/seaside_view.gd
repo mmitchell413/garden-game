@@ -6,11 +6,12 @@ const TIDES := GROUNDS.SEASIDE
 const SHAPE := MapData.SHAPE
 const WICKER := preload("res://assets/models/basket.glb")
 const BASKET_SIZE := 1.9
-const POOL_SIZE := 2.2
+## Light catches the edge of the water, and the middle is clear.
+const POOL_WATER := Color(0.48, 0.77, 0.78, 0.30)
+
 ## The hour can jump by a whole night, and the sea should not leap along with it.
 const TIDE_SPEED := 1.5
 
-var _pools: Array[Node3D] = []
 var _bushes: Array[MultiMeshInstance3D] = []
 var _fruit: Node3D
 var _prunings: Node3D
@@ -27,7 +28,11 @@ func _furnish() -> void:
 		pool.position = _map.on_ground(at)
 		pool.rotation.y = _toward(at, Vector2.ZERO)
 		add_child(pool)
-		_pools.append(pool)
+		pool.add_child(MODELS.rock_pool(Roamer.POOL, i))
+		var surface := Paint.part(pool, Paint.tube(1.06, 1.06, 0.004, 40), Color.WHITE, Vector3.UP * float(Roamer.POOL.water))
+		surface.scale.z = 0.92
+		surface.material_override = _pool_water()
+		surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var basket := GardenKit.part(self, WICKER, GardenKit.Finish.WICKER, Color.WHITE, _map.on_ground(_spot("olives")) + Vector3.UP * 0.32 * BASKET_SIZE)
 	basket.scale = Vector3.ONE * BASKET_SIZE
 	_fruit = Node3D.new()
@@ -39,6 +44,15 @@ func _furnish() -> void:
 	_prunings.position = _map.on_ground(_spot("olives") + Vector2(0.9, 0.3))
 	_prunings.scale = Vector3.ONE * 1.6
 	add_child(_prunings)
+
+
+static func _pool_water() -> StandardMaterial3D:
+	var clear := StandardMaterial3D.new()
+	clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	clear.albedo_color = POOL_WATER
+	clear.roughness = 0.08
+	clear.metallic_specular = 0.6
+	return clear
 
 
 func _mark_width(what: String) -> float:
@@ -135,16 +149,6 @@ func _add_lavender() -> void:
 # --- What changes ---------------------------------------------------------------------------------
 
 func _show(day: int, hour: float, market: Market) -> void:
-	for i in _pools.size():
-		var id := TIDES.life(market.nights, hour, i)
-		if _pools[i].get_meta("life", "") != id:
-			_pools[i].set_meta("life", id)
-			for old in _pools[i].get_children():
-				old.queue_free()
-			var model := MODELS.build(id)
-			model.scale = Vector3.ONE * POOL_SIZE
-			_pools[i].add_child(model)
-			Paint.shelter(model)
 	var in_flower: bool = TIDES.in_flower(day)
 	_bushes[0].visible = not in_flower
 	_bushes[1].visible = in_flower

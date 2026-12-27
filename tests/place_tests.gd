@@ -500,7 +500,7 @@ func _check_scenery(world: World, map: MapData) -> void:
 			for part in node.get_children():
 				if part is MultiMeshInstance3D:
 					props.append(part.multimesh.mesh)
-				if part is MeshInstance3D:
+				if part is MeshInstance3D and part.visible:
 					props.append(part.mesh)
 					if part.mesh == GardenKit.mesh(Scenery.BARREL):
 						var toward := map.spawn - MapData.point_of(map.land["barrel"])

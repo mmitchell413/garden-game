@@ -8,7 +8,7 @@ from critter import (Creature, Vector, blend, cos, dabs, pi, sin, smooth, sqrt, 
 
 class Mammal:
     def __init__(self, name, *, hips, chest, rump, belly, ribs, head, skull, muzzle, legs, tail, voxel, triangles=9500,
-                 neck=.9, waist=0.0, cheeks=.0, arms=None, feet=(1.0, 1.0), stance=.62, brow=.3, hands=True, fine=False):
+                 neck=.9, waist=0.0, cheeks=.0, arms=None, feet=(1.0, 1.0), stance=.62, brow=.3, hands=True, fine=False, grip=24.0):
         """In gnome heights. "hips" and "chest" are [height, z] of the spine's ends, "head" the middle
         of the skull. "rump", "belly" and "ribs" are radii, "skull" is [wide, tall, long]. "muzzle" is
         [length, wide, tall, drop]. "legs" is [thigh, shin, paw] radii. "tail" is [links, length,
@@ -38,7 +38,7 @@ class Mammal:
             joints["hock_" + side] = ("knee_" + side, (hx, hy * .24, hips.z + hy * .22))
             joints["foot_" + side] = ("hock_" + side, (hx, legs[2] * .75, hips.z + hy * .02))
         self.model = m = Creature(name, joints)
-        self.voxel, self.triangles, self.fine = voxel, triangles, fine
+        self.voxel, self.triangles, self.grip, self.fine = voxel, triangles, grip, fine
         # One long body, thick enough that no ball shows.
         steps = 15
         for i in range(steps):
@@ -92,7 +92,7 @@ class Mammal:
             return coat(p, n, own, t)
         # A small one bends closer to its joints. Four bones at most move one point, and a wide
         # blend would drop a fifth in steps.
-        self.model.flesh(self.voxel, self.triangles, color, shape, grip=24.0 * max(1.0, .40 / self.hips.y) if self.fine else 24.0)
+        self.model.flesh(self.voxel, self.triangles, color, shape, grip=24.0 * max(1.0, .40 / self.hips.y) if self.fine else self.grip)
 
     def under(self, p, n, own):
         """From 0 on the back to 1 on the belly, softly."""
