@@ -477,7 +477,7 @@ func _plan_doorstep() -> void:
 		_facing = _den_facing()
 		_pass_door(true)
 	else:
-		_at = _haunts.map.on_ground(Haunts.flat(_at + _den_facing() * Vector3(0, 0, -1) * (0.7 + height * 0.7)))
+		_at = _haunts.map.on_ground(_doorstep(_at))
 		_facing = _den_facing()
 	var door := _at
 	var posts := _perches().filter(func(at: Vector3) -> bool: return at.distance_to(door) < 26.0)
@@ -613,7 +613,7 @@ func _visit_trunk(wood: MeshInstance3D, hops: int) -> void:
 		return
 	_fly(spot["at"], _facing_bark(spot["out"]))
 	var highest := minf(4.4, wood.mesh.get_aabb().end.y * wood.global_basis.get_scale().y * 0.42)
-	highest = minf(highest, _haunts.bare_height(wood))
+	highest = minf(highest, _haunts.bare_height(wood) + 0.4 - height)
 	for i in hops:
 		var rest := _stay(_rest_time() * 0.7, _act())
 		rest.outs = PackedVector3Array([spot["out"]])
@@ -653,6 +653,10 @@ func _plan_trunks() -> void:
 	var list: Array = []
 	for haunt in _homes:
 		list.append_array(_haunts.trunks_in(haunt))
+	# A big woodpecker needs more bare trunk to be seen under the boughs.
+	var tall := list.filter(func(wood: MeshInstance3D) -> bool: return _haunts.bare_height(wood) > 1.4 + height)
+	if not tall.is_empty():
+		list = tall
 	if list.is_empty():
 		return
 	var wood: MeshInstance3D = _pick(list)
@@ -682,6 +686,11 @@ func _settle(haunt: String, reach_out: float) -> bool:
 	# A family shares one home, and keeps it all season.
 	home_rng.seed = hash("%s %s %d" % [id, haunt, GardenCalendar.season_of(Session.clock.day)])
 	var spot := _haunts.open_ground(haunt, home_rng)
+	# A den needs a dry doorstep.
+	for i in 12:
+		if not kind.has("den") or not spot.is_finite() or _haunts.is_walkable(_doorstep(_haunts.map.on_ground(spot)), _ground):
+			break
+		spot = _haunts.open_ground(haunt, home_rng)
 	if not spot.is_finite():
 		return false
 	_grid = _haunts.paths_around(spot, reach_out, _ground)
@@ -702,10 +711,15 @@ func _den_facing() -> Basis:
 	return Basis(Vector3.UP, atan2(_at.x, _at.z))
 
 
+## Where somebody stands who has just come out of a den at "hole". It looks toward the garden.
+func _doorstep(hole: Vector3) -> Vector2:
+	return Haunts.flat(hole) - Haunts.flat(hole).normalized() * (0.7 + height * 0.7)
+
+
 ## In or out of the den: it grows out of the dark of the entrance.
 func _pass_door(out: bool) -> void:
 	var hole := _at
-	var mouth := _haunts.map.on_ground(Haunts.flat(_at + _den_facing() * Vector3(0, 0, -1) * (0.7 + height * 0.7)))
+	var mouth := _haunts.map.on_ground(_doorstep(_at))
 	var line := PackedVector3Array([hole + Vector3.DOWN * height * 0.25, mouth])
 	if not out:
 		line = PackedVector3Array([_at, _home + Vector3.DOWN * height * 0.25])
@@ -1072,13 +1086,7 @@ func _plan_glide() -> void:
 		_climb(up[0], up[1], pace)
 		_stay(1.2, &"look").outs = PackedVector3Array([up[1][-1]])
 		var to: Dictionary = flight["to"]
-		var line := PackedVector3Array()
-		for k in 25:
-			var t := k / 24.0
-			# It drops first, then flattens out, and swings upward to land on its feet.
-			var fall := lerpf(t, smoothstep(0.0, 0.92, t), 0.75) + 0.22 * smoothstep(0.55, 0.9, t) * (1.0 - smoothstep(0.9, 1.0, t))
-			line.append(Vector3(lerpf(_at.x, to["at"].x, t), lerpf(_at.y, to["at"].y, fall), lerpf(_at.z, to["at"].z, t)))
-		var sail := _follow(line, 4.2, Go.FLY)
+		var sail := _follow(_glide_line(_at, to["at"]), 4.2, Go.FLY)
 		sail.face = _on_bark(Vector3.UP, to["out"])
 		_facing = sail.face
 		wood = flight["wood"]
@@ -1096,7 +1104,7 @@ func _glide_from(wood: MeshInstance3D, list: Array) -> Dictionary:
 	var near := list.filter(func(other: MeshInstance3D) -> bool:
 		var far := other.global_position.distance_to(from)
 		return far > 4.0 and far < 16.0)
-	for i in 8:
+	for i in near.size():
 		if near.is_empty():
 			break
 		var next: MeshInstance3D = _pick(near)
@@ -1106,13 +1114,23 @@ func _glide_from(wood: MeshInstance3D, list: Array) -> Dictionary:
 		var end := _hold(next, _rng.randf_range(1.2, 1.7), off + PI)
 		if start.is_empty() or end.is_empty() or end["at"].y > start["at"].y - 1.0:
 			continue
-		if _haunts.sees(start["at"] + start["out"] * 0.5, end["at"] + end["out"] * 0.5):
+		if _haunts.sees(start["at"] + start["out"], end["at"] + end["out"]) and _haunts.is_open_air(_glide_line(start["at"], end["at"])):
 			return {"off": off, "wood": next, "turn": off + PI, "to": end}
 	return {}
 
 
+## It dives first, then flattens out, and swings upward to land on its feet.
+static func _glide_line(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var line := PackedVector3Array()
+	for k in 25:
+		var t := k / 24.0
+		var fall := 1.0 - (1.0 - t) * (1.0 - t) + 0.2 * sin(PI * t)
+		line.append(Vector3(lerpf(from.x, to.x, t), lerpf(from.y, to.y, fall), lerpf(from.z, to.z, t)))
+	return line
+
+
 func _glide_top(wood: MeshInstance3D) -> float:
-	return minf(GLIDE_TOP, _haunts.bare_height(wood) + 0.4)
+	return minf(GLIDE_TOP, _haunts.bare_height(wood) - 0.4)
 
 
 ## Drifts down the stream with its head out, and climbs onto the bank now and then.

@@ -32,6 +32,10 @@ const TRIES := 60
 const CLUMP := 1.7
 ## How wide the skirt of a fir spreads and how far it hangs down there, for a fir of size 1.
 const SKIRT := Vector2(0.33, 0.40)
+## How much of a glide may brush through boughs.
+const MOST_HIDDEN := 0.13
+## Boughs this low hide whoever stands under them.
+const LOW_BOUGH := 0.9
 ## A trunk is worth climbing when this much of it is bare.
 const BARE_TRUNK := 1.9
 ## How much room the largest bird needs to each side and upward.
@@ -50,7 +54,7 @@ var perches: Dictionary[String, Array] = {}
 var _root: Node3D
 var _streams: Dictionary[String, PackedVector2Array] = {}
 var _gates: Array[Vector2] = []
-## Patches of grass taller than most animals, as [middle, radius].
+## Patches of grass and ferns taller than most animals, as [middle, radius].
 var _thickets: Array = []
 ## Square metre -> the stones of the paths that touch it.
 var _flagstones: Dictionary[Vector2i, Array] = {}
@@ -60,7 +64,7 @@ var _boughs: Dictionary[MeshInstance3D, Array] = {}
 static var _shapes: Dictionary[Mesh, TriangleMesh] = {}
 
 
-func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery: Scenery, extra_trunks: Array[MeshInstance3D]) -> void:
+func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery: Scenery, extra_trunks: Array[MeshInstance3D], thickets: Array) -> void:
 	_root = root
 	map = from
 	place_id = place
@@ -71,7 +75,7 @@ func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery
 	trunks.append_array(extra_trunks)
 	_boughs.clear()
 	_streams.clear()
-	_thickets.clear()
+	_thickets = thickets.duplicate()
 	_flagstones.clear()
 	_add_flagstones(scenery.flagstones)
 	_leaves = foliage.clumps.duplicate()
@@ -240,7 +244,7 @@ func is_walkable(point: Vector2, ground: String) -> bool:
 		return false
 	if absf(point.length() - MapData.EDGE_RADIUS) < 2.0 and map.land.has("grounds"):
 		return false
-	if map.pond_distance(point) < 0.5 or map.stream_distance(point) < 0.45 or MapData.garden_distance(point) < 1.8 or map.side_distance(point) < 1.6:
+	if map.pond_distance(point) < 0.5 or map.stream_distance(point) < 0.6 or MapData.garden_distance(point) < 1.8 or map.side_distance(point) < 1.6:
 		return false
 	if point.distance_to(map.cottage) < 5.0 or map.home_distance(point) < 4.2 or map.market_distance(point) < 0.6:
 		return false
@@ -284,9 +288,9 @@ func fits(point: Vector2, haunt: String) -> bool:
 	return (far > VERGE.x and far < VERGE.y if haunt in BARE else far > 1.4) and is_walkable(point, ground_of(haunt))
 
 
-## Whether tall grass would hide whoever stands here.
+## Whether tall grass, ferns or the lowest boughs of a fir would hide whoever stands here.
 func is_thick(point: Vector2) -> bool:
-	return _thickets.any(func(thicket: Array) -> bool: return point.distance_to(thicket[0]) < thicket[1])
+	return _is_in_needles(map.on_ground(point) + Vector3.UP * LOW_BOUGH) or _thickets.any(func(thicket: Array) -> bool: return point.distance_to(thicket[0]) < thicket[1])
 
 
 ## A spot beside running water in one of the grounds.
@@ -494,6 +498,16 @@ func bare_height(wood: MeshInstance3D) -> float:
 	if not _needles.has(wood):
 		return INF
 	return (_needles[wood].affine_inverse() * Vector3.ZERO).y - wood.global_position.y - 0.7
+
+
+## Whether a glide stays under the boughs of the firs and clear of the ground.
+func is_open_air(line: PackedVector3Array) -> bool:
+	var hidden := 0
+	for point in line:
+		if point.y < map.height_at(point.x, point.z) + 0.5:
+			return false
+		hidden += int(_is_in_needles(point))
+	return hidden <= line.size() * MOST_HIDDEN
 
 
 func _is_in_needles(at: Vector3) -> bool:

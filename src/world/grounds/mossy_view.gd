@@ -7,6 +7,8 @@ const LOG_SIZE := 2.1
 const GLADE := Vector2(-57.0, 8.0)
 const FERNS := 150
 const FERNS_FAR := 60.0
+## How far the fronds of a fern of size 1 hide what is under them.
+const FERN_REACH := 0.55
 ## A strip beside the water stays free for frogs and dippers, measured from the middle of the stream.
 const BANK := 3.3
 ## The giant is this thick at its broken tip and at its roots.
@@ -21,6 +23,7 @@ const MOSS := Color("73864a")
 const ROOTS := 19
 
 var _visitors: Dictionary[String, Node3D] = {}
+var _ferns: Array = []
 var _logs: Dictionary[String, Node3D] = {}
 var _heaps: Dictionary[String, Node3D] = {}
 var _tip := Vector3.ZERO
@@ -90,7 +93,13 @@ func _add_ferns() -> void:
 		poses.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.2, 2.1)), _map.on_ground(at)))
 		tints.append(Color.WHITE.darkened(rng.randf() * 0.2))
 	var ferns := _draw_plants(_mesh_of("sword_fern"), poses, tints)
+	for pose in poses:
+		_ferns.append([Vector2(pose.origin.x, pose.origin.z), FERN_REACH * pose.basis.get_scale().x])
 	ferns.visibility_range_end = FERNS_FAR
+
+
+func thickets() -> Array:
+	return _ferns
 
 
 func _is_clear(at: Vector2, margin: float) -> bool:
