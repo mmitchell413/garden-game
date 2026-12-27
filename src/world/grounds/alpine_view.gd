@@ -102,9 +102,9 @@ func _add_snags() -> void:
 		for k in 9:
 			var turn := TAU * k / 9.0 + 0.3 * sin(k * 2.7 + i)
 			var out := Vector3(cos(turn), 0, sin(turn))
-			var high := 0.16 + 0.42 * pow(0.5 + 0.5 * cos(turn - i * 1.9), 2.0) + 0.12 * absf(sin(k * 3.1 + i))
+			var high := 0.05 + 0.40 * pow(0.5 + 0.5 * cos(turn - i * 1.9), 3.0) + 0.20 * pow(absf(sin(k * 3.7 + i * 1.3)), 2.0)
 			var root := lean + Vector3.UP * (tall - 0.12) + out * 0.13
-			m.limb([root, root + Vector3.UP * (0.12 + high * 0.55) + out * 0.015, root + Vector3.UP * (0.14 + high) + out * 0.03 * sin(k * 1.7)], [0.085, 0.055, 0.004], Color("8b8072"), Color("c2ab8a"), 0.8, out, 6, 6)
+			m.limb([root, root + Vector3.UP * (0.12 + high * 0.55) + out * 0.015, root + Vector3.UP * (0.14 + high) + out * 0.03 * sin(k * 1.7)], [0.105, 0.075 - 0.03 * absf(sin(k * 1.9)), 0.006], Color("8b8072"), Color("c2ab8a"), 0.8, out, 6, 6)
 		var body := StaticBody3D.new()
 		body.position = foot
 		add_child(body)

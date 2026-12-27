@@ -97,6 +97,10 @@ func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery
 	branches = foliage.branches
 	rocks.assign(scenery.rocks.filter(func(rock: Vector3) -> bool: return flat(rock).length() < MapData.EDGE_RADIUS))
 	flowers.assign(scenery.flower_tips.filter(func(tip: Vector3) -> bool: return flat(tip).length() < MapData.EDGE_RADIUS - 2.0))
+	# Among the tall spikes nobody would see a ladybug.
+	var open := flowers.filter(func(tip: Vector3) -> bool: return not scenery.spires.any(func(foot: Vector3) -> bool: return flat(foot).distance_to(flat(tip)) < 0.85))
+	if open.size() >= 8:
+		flowers.assign(open)
 	trunks.assign(foliage.trunks.filter(func(wood: MeshInstance3D) -> bool: return is_inside(flat(wood.global_position))))
 	trunks.append_array(extra_trunks)
 	crags.assign(scenery.crags)

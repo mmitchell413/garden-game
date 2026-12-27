@@ -469,8 +469,8 @@ def kinkajou():
 
 
 def sloth():
-    m = Mammal("sloth", hips=(.420, .310), chest=(.480, -.170), rump=.230, belly=.242, ribs=.222, head=(.610, -.390), skull=(.142, .134, .125),
-               muzzle=(.034, .060, .050, .006), legs=(.105, .076, .068), arms=(.100, .082, .068), tail=(1, .06, .060, .040, -.2), voxel=.0205, triangles=11000, neck=.90, waist=.010, cheeks=.040, feet=(1.0, 1.0), brow=.08, hands=False)
+    m = Mammal("sloth", hips=(.420, .310), chest=(.480, -.170), rump=.230, belly=.242, ribs=.205, head=(.640, -.475), skull=(.142, .134, .125),
+               muzzle=(.034, .060, .050, .006), legs=(.105, .076, .068), arms=(.100, .082, .068), tail=(1, .06, .060, .040, -.2), voxel=.0205, triangles=11000, neck=.90, waist=.010, cheeks=.040, feet=(1.0, 1.0), brow=.08, hands=False, grip=75.0)
     gray, dark, green, face, black = "a0917d", "74675b", "8c9b68", "e3d6bd", "4a3a34"
 
     def coat(p, n, own, t):

@@ -31,6 +31,8 @@ const CAPS := [
 static var _granite_finish: ShaderMaterial
 var perches: Array[Vector3] = []
 var flower_tips: Array[Vector3] = []
+## The feet of the tall spikes of flowers in the borders.
+var spires: Array[Vector3] = []
 var rocks: Array[Vector3] = []
 var crags: Array[MeshInstance3D] = []
 var _snail_spot := Vector3.ZERO
@@ -311,6 +313,7 @@ func _add_flower_borders() -> void:
 		clump.basis = Basis(Vector3.UP, turn).scaled(clump.basis.get_scale())
 		clumps[i] = clump
 		flower_tips.append(clump * tip)
+	spires.assign(spikes.map(func(plant: Transform3D) -> Vector3: return plant.origin))
 	_scatter(NECTAR, clumps)
 	_scatter(SPIKES, spikes)
 	_scatter(SORREL, sorrel)

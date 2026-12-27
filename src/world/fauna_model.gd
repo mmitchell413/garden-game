@@ -413,8 +413,12 @@ func _pose_mammal_head(moving: float, sit: float, eat: float, dig: float, step: 
 	var down: float = kind.get("bow", 38.0)
 	_turn("neck", _turns.chest * _euler(-down * eat * 1.1 - 20.0 * dig - 8.0 * sit + 3.0 * sin(step * 2.0) * moving, turn.y * 0.35))
 	if is_climbing and kind.has("hugs"):
-		# Upright on its trunk it looks ahead and past it, not at the sky.
-		turn += Vector2(-66.0, 26.0 * signf(sin(mood * 9.0)))
+		# A sloth can turn its head most of the way round. It looks over one shoulder for a while,
+		# and then, without any hurry, over the other.
+		var over := clampf(2.2 * sin(time * 0.16 + mood * 5.0), -1.0, 1.0)
+		_turn("neck", _turns.chest * Basis(Vector3.BACK, deg_to_rad(48.0 * over)))
+		_turn("head", Basis(Vector3.BACK, deg_to_rad(108.0 * over)) * _euler(-70.0 + turn.x * 0.4, 0.0))
+		return
 	var chew := sin(time * 9.0) * (_of(&"eat") + _of(&"nibble")) * 2.6 * calm
 	var wash := _of(&"groom") * still
 	_turn("head", _euler(turn.x + sniffing * 3.0 - down * 0.62 * eat - 26.0 * dig + chew - (24.0 + 12.0 * sin(time * 4.2)) * wash - 14.0 * _of(&"nibble") * still, turn.y + 10.0 * sin(time * 1.1) * wash, 4.0 * sin(time * 1.4 + mood) * eat))
