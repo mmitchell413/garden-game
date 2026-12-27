@@ -7,7 +7,10 @@ signal chosen(packet: String)
 signal naming_wanted(variety: String)
 signal companions_wanted
 
-const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Roaming", "Finds"]
+const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Mammals", "Finds"]
+enum Group { VISITORS, BUGS, BIRDS, MAMMALS, FINDS }
+## Where the animals of fauna.gd belong.
+const FAUNA_GROUPS := {Fauna.BUG: Group.BUGS, Fauna.BIRD: Group.BIRDS, Fauna.MAMMAL: Group.MAMMALS}
 const KINDS: Array[String] = ["All", "Known", "To find", "To breed", "Yours"]
 ## The last of these, for the dahlias and roses that were bred here.
 const OWN := 4
@@ -675,7 +678,13 @@ func _shadow_paint() -> StandardMaterial3D:
 
 
 func _wildlife_group(group: int) -> void:
-	_habitat = ["bee_hotel", Market.WINGS.IDS[0], "bird_0", "wild_" + _first_wild(), "find_" + _first_find()][group]
+	match group:
+		Group.VISITORS:
+			_habitat = "bee_hotel"
+		Group.FINDS:
+			_habitat = "find_" + _first_find()
+		_:
+			_habitat = _animals(group)[0]
 	_scroll.scroll_vertical = 0
 	_refresh_list(true)
 
@@ -705,23 +714,22 @@ func _show_visitors(move_focus: bool) -> void:
 		detail.show()
 	_grid.columns = 2
 	_grid.add_theme_constant_override("v_separation", 4)
-	var group := 4 if _habitat.begins_with("find_") else 3 if _habitat.begins_with("wild_") else 2 if _habitat.begins_with("bird_") else (1 if _habitat in Market.WINGS.IDS else 0)
+	var group := _group_of(_habitat)
 	var market := Session.garden.market
-	var counts := [portraits.size(), _bits(market.butterflies), _bits(market.birds), Fauna.KINDS.keys().filter(func(id: String) -> bool: return market.finds.has(id)).size(),
-		Market.LOCAL.FINDS.keys().filter(func(id: String) -> bool: return market.finds.has(id)).size()]
-	var totals := [Market.VISITOR_GIFTS.size(), Market.WINGS.NAMES.size(), Market.WINGS.GUIDE.BIRD_NAMES.size(), Fauna.KINDS.size(), Market.LOCAL.FINDS.size()]
+	var counts: Array[int] = [portraits.size(), _bits(market.butterflies), _bits(market.birds), 0, Market.LOCAL.FINDS.keys().filter(func(id: String) -> bool: return market.finds.has(id)).size()]
+	var totals: Array[int] = [Market.VISITOR_GIFTS.size(), Market.WINGS.NAMES.size(), Market.WINGS.GUIDE.BIRD_NAMES.size(), 0, Market.LOCAL.FINDS.size()]
+	for id: String in Fauna.KINDS:
+		totals[FAUNA_GROUPS[Fauna.KINDS[id]["group"]]] += 1
+		counts[FAUNA_GROUPS[Fauna.KINDS[id]["group"]]] += int(market.finds.has(id))
 	for i in _groups.get_child_count():
 		var button: Button = _groups.get_child(i)
 		button.text = "%s\n%d / %d" % [GROUPS[i], counts[i], totals[i]]
 		button.set_pressed_no_signal(i == group)
-	if group == 3:
-		_show_roaming(move_focus)
-		return
-	if group == 4:
+	if group == Group.FINDS:
 		_show_finds(move_focus)
 		return
-	if group != 0:
-		_show_collection(move_focus, group == 2)
+	if group != Group.VISITORS:
+		_show_animals(move_focus, group)
 		return
 	var companion := CozyTheme.button("Clover\nGarden companion", _show_visitor.bind("clover"))
 	companion.custom_minimum_size = Vector2(266, 65)
@@ -759,65 +767,66 @@ func _show_visitors(move_focus: bool) -> void:
 	_show_visitor(_habitat)
 
 
-func _show_collection(move_focus: bool, birds: bool) -> void:
-	var market := Session.garden.market
-	var mask := market.birds if birds else market.butterflies
-	var names := Market.WINGS.GUIDE.BIRD_NAMES if birds else Market.WINGS.NAMES
-	for i in names.size():
-		var id: String = "bird_%d" % i if birds else Market.WINGS.IDS[i]
-		var seen := (mask & (1 << i)) != 0
-		var label := "Recorded"
-		if not seen:
-			label = Market.WINGS.next_visit(i, Session.clock.day, Session.clock.hour, birds, market.gardens)
-		var tile := CozyTheme.button("%s\n%s" % [names[i], label], _show_visitor.bind(id))
-		tile.custom_minimum_size = Vector2(266, 65)
-		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.add_theme_font_size_override("font_size", 17)
-		if birds:
-			tile.icon = ToolIcons.songbird(i)
-		else:
-			tile.icon = ToolIcons.insect(i)
-		_mark(tile, seen)
-		tile.focus_entered.connect(_show_visitor.bind(id))
-		_grid.add_child(tile)
-		if move_focus and id == _habitat:
-			tile.grab_focus()
-	_show_visitor(_habitat)
+static func _group_of(habitat: String) -> Group:
+	if habitat.begins_with("find_"):
+		return Group.FINDS
+	if habitat.begins_with("wild_"):
+		return FAUNA_GROUPS[Fauna.KINDS[habitat.trim_prefix("wild_")]["group"]]
+	if habitat.begins_with("bird_"):
+		return Group.BIRDS
+	return Group.BUGS if habitat in Market.WINGS.IDS else Group.VISITORS
 
 
-## Whoever is about in this garden today, or the first of all.
-func _first_wild() -> String:
+## All the animals of a group. First come those that wander about here today, then the songbirds
+## or the butterflies and bees, then the others of this garden and those of other gardens.
+static func _animals(group: Group) -> Array[String]:
+	var listed: Array[String] = []
+	var ids := Fauna.KINDS.keys().filter(func(id: String) -> bool: return FAUNA_GROUPS[Fauna.KINDS[id]["group"]] == group)
+	var here := ids.filter(func(id: String) -> bool: return Place.here.id in Fauna.places(id))
 	var today := _wild_today()
-	return today[0] if not today.is_empty() else Fauna.KINDS.keys()[0]
+	for id: String in here:
+		if id in today:
+			listed.append("wild_" + id)
+	if group == Group.BIRDS:
+		for i in Market.WINGS.GUIDE.BIRD_NAMES.size():
+			listed.append("bird_%d" % i)
+	elif group == Group.BUGS:
+		listed.append_array(Market.WINGS.IDS)
+	for rest: Array in [here, ids]:
+		for id: String in rest:
+			if not "wild_" + id in listed:
+				listed.append("wild_" + id)
+	return listed
 
 
 static func _wild_today() -> Array[String]:
 	return Fauna.roster(Place.here.id, Session.clock.day, Session.garden.market.grounds, Session.today().kind == DayWeather.Kind.STORM)
 
 
-## The animals that wander, with those of this garden first. See fauna.gd.
-func _show_roaming(move_focus: bool) -> void:
+func _show_animals(move_focus: bool, group: Group) -> void:
 	var market := Session.garden.market
-	var ids := Fauna.KINDS.keys()
-	var here := ids.filter(func(id: String) -> bool: return Place.here.id in Fauna.places(id))
 	var today := _wild_today()
-	var listed := here.filter(func(id: String) -> bool: return id in today)
-	for rest: Array in [here, ids]:
-		listed.append_array(rest.filter(func(id: String) -> bool: return not id in listed))
-	for id: String in listed:
-		var seen := market.finds.has(id)
-		var tile := CozyTheme.button("%s\n%s%s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), "  ·  About today" if id in today else ""], _show_visitor.bind("wild_" + id))
-		tile.custom_minimum_size = Vector2(266, 65)
+	for habitat in _animals(group):
+		var words := ""
+		var picture: Texture2D
+		var seen := false
+		if habitat.begins_with("wild_"):
+			var id := habitat.trim_prefix("wild_")
+			seen = market.finds.has(id)
+			words = "%s\n%s%s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), "  ·  About today" if id in today else ""]
+			# Only the outline of a new one, as a hint of what to look for.
+			picture = ToolIcons.fauna(id) if seen else ToolIcons.fauna_shadow(id, SHADOW)
+		else:
+			var birds := group == Group.BIRDS
+			var i := int(habitat.trim_prefix("bird_")) if birds else Market.WINGS.IDS.find(habitat)
+			seen = ((market.birds if birds else market.butterflies) & (1 << i)) != 0
+			words = "%s\n%s" % [(Market.WINGS.GUIDE.BIRD_NAMES if birds else Market.WINGS.NAMES)[i], "Recorded" if seen else Market.WINGS.next_visit(i, Session.clock.day, Session.clock.hour, birds, market.gardens)]
+			picture = ToolIcons.songbird(i) if birds else ToolIcons.insect(i)
+		var tile := _wide_tile(words, picture, _show_visitor.bind(habitat))
 		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.add_theme_font_size_override("font_size", 17)
-		# Only the outline of a new one, as a hint of what to look for.
-		tile.icon = ToolIcons.fauna(id) if seen else ToolIcons.fauna_shadow(id, SHADOW)
 		_mark(tile, seen)
-		tile.focus_entered.connect(_show_visitor.bind("wild_" + id))
 		_grid.add_child(tile)
-		if move_focus and "wild_" + id == _habitat:
+		if move_focus and habitat == _habitat:
 			tile.grab_focus()
 	_show_visitor(_habitat)
 

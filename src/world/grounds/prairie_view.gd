@@ -103,7 +103,7 @@ func _show(day: int, hour: float, market: Market) -> void:
 		_plant(i, _look(i, day, market))
 	for what in _visitors:
 		var number := int(what.get_slice("/", 1))
-		_welcome(_visitors[what], _work.on_hill(day, market) if what == "hill" else _work.by_water(number, day, market) if what.begins_with("creek/") else _work.visitor(number, day, market), VISITOR_SIZE)
+		_welcome(_visitors[what], _work.by_water(number, day, market) if what.begins_with("creek/") else _work.visitor(number, day, market), VISITOR_SIZE)
 	_sunflowers.visible = _work.has_sunflowers(day)
 	_tumbleweed.visible = not _sunflowers.visible and not _work.is_done("windmill", day, hour, market)
 

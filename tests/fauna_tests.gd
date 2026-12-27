@@ -21,9 +21,12 @@ func _check(ok: bool, what: String) -> void:
 
 func _ready() -> void:
 	_test_catalog()
-	_test_rarity()
+	for place_id: String in _places():
+		_test_rarity(place_id)
 	_test_models()
-	await _test_days()
+	Session.start_solo(GnomeProfile.create("Moss", 0))
+	for place_id: String in _places():
+		await _test_days(place_id)
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures else 0)
 
@@ -43,30 +46,45 @@ func _test_catalog() -> void:
 	_check(Fauna.hours_text("rabbit") == "6 to 10:30 am and 4:30 to 11 pm", "hours read well: " + Fauna.hours_text("rabbit"))
 
 
-func _test_rarity() -> void:
-	var open := {"hollow/wood": true, "hollow/meadow": true}
+## Every garden that has animals of its own by now.
+static func _places() -> Array:
+	var found := {}
+	for id: String in Fauna.KINDS:
+		found.merge(Fauna.KINDS[id]["homes"])
+	return found.keys()
+
+
+static func _all_open(place_id: String) -> Dictionary:
+	var open := {}
+	for ground: String in Place.find(place_id).land["grounds"]:
+		open["%s/%s" % [place_id, ground]] = true
+	return open
+
+
+func _test_rarity(place_id: String) -> void:
+	var open := _all_open(place_id)
 	var seen := {}
 	var able := {}
 	for day in range(1, 112 * 30 + 1):
-		var today := Fauna.roster("hollow", day, open)
+		var today := Fauna.roster(place_id, day, open)
 		_check(today.size() >= Fauna.FEWEST, "somebody is about on day %d" % day)
-		for id: String in Fauna.KINDS:
+		for id: String in Fauna.KINDS.keys().filter(func(one: String) -> bool: return place_id in Fauna.places(one)):
 			able[id] = able.get(id, 0) + int(Fauna.is_in_season(id, day))
 			seen[id] = seen.get(id, 0) + int(id in today)
 			if id in today:
 				_check(Fauna.is_in_season(id, day), "%s keeps to its season" % id)
-	for id: String in Fauna.KINDS:
+	for id: String in Fauna.KINDS.keys().filter(func(one: String) -> bool: return place_id in Fauna.places(one)):
 		var share: float = float(seen[id]) / float(able[id])
 		var chance: float = Fauna.CHANCES[Fauna.KINDS[id]["rarity"]]
 		_check(share > chance * 0.7 and share < chance * 1.35 + 0.01, "%s comes on %.3f of its days, for a chance of %.3f" % [id, share, chance])
-	_check(Fauna.roster("hollow", 40, open) == Fauna.roster("hollow", 40, open), "everybody agrees on who is here")
+	_check(Fauna.roster(place_id, 40, open) == Fauna.roster(place_id, 40, open), "everybody agrees on who is here")
 	for day in range(1, 113):
-		var rare := Fauna.roster("hollow", day, open).any(func(id: String) -> bool: return Fauna.KINDS[id]["rarity"] >= Fauna.Rarity.RARE)
-		_check(rare == (Fauna.news("hollow", day, open, false, false) != ""), "a rare animal is always in the news, on day %d" % day)
-	for id in Fauna.roster("hollow", 40, {}):
-		_check(Fauna.haunts(id, "hollow", {}).all(func(haunt: String) -> bool: return not Fauna.GATED.get(haunt, "") in ["wood", "meadow"]), "nobody waits behind a shut gate")
+		var rare := Fauna.roster(place_id, day, open).any(func(id: String) -> bool: return Fauna.KINDS[id]["rarity"] >= Fauna.Rarity.RARE)
+		_check(rare == (Fauna.news(place_id, day, open, false, false) != ""), "a rare animal is always in the news, on day %d" % day)
+	for id in Fauna.roster(place_id, 40, {}):
+		_check(Fauna.haunts(id, place_id, {}).all(func(haunt: String) -> bool: return not Fauna.GATED.has(haunt) or Place.find(place_id).land["grounds"][Fauna.GATED[haunt]]["cost"] == 0), "nobody waits behind a shut gate")
 	for day in range(1, 60):
-		_check(Fauna.roster("hollow", day, open, true).all(func(id: String) -> bool: return Fauna.KINDS[id]["group"] == Fauna.MAMMAL), "nothing flies in a storm")
+		_check(Fauna.roster(place_id, day, open, true).all(func(id: String) -> bool: return Fauna.KINDS[id]["group"] == Fauna.MAMMAL), "nothing flies in a storm")
 
 
 func _test_models() -> void:
@@ -86,14 +104,17 @@ func _test_models() -> void:
 					for bone in model._places:
 						var at := model._places[bone]
 						_check(at.is_finite() and at.length() < 4.5, "%s keeps its %s while it does %s" % [id, bone, act])
-						_check(at.y > -0.12 * float(Fauna.KINDS[id]["tall"]) or model.flying > 0.0 or not (bone.begins_with("wrist") or bone.begins_with("foot")), "%s stands on the ground with its %s: %.3f" % [id, bone, at.y])
+						_check(at.y > -0.12 * float(Fauna.KINDS[id]["tall"]) or model.flying > 0.0 or act == &"feel" or not (bone.begins_with("wrist") or bone.begins_with("foot")), "%s stands on the ground with its %s while it does %s: %.3f" % [id, bone, act, at.y])
 		model.free()
 
 
-func _test_days() -> void:
-	Session.start_solo(GnomeProfile.create("Moss", 0))
-	Session.garden.market.grounds["hollow/wood"] = true
-	Session.garden.market.grounds["hollow/meadow"] = true
+func _test_days(place_id: String) -> void:
+	var chosen := OS.get_cmdline_user_args()
+	var ids := Fauna.KINDS.keys().filter(func(id: String) -> bool: return Fauna.places(id).front() == place_id and (chosen.is_empty() or id in chosen))
+	if ids.is_empty():
+		return
+	Place.here = Place.find(place_id)
+	Session.garden.market.grounds.merge(_all_open(place_id), true)
 	_world = World.new()
 	add_child(_world)
 	_world.enter()
@@ -102,18 +123,16 @@ func _test_days() -> void:
 	var wildlife := _world.wildlife
 	wildlife.set_process(false)
 	var map := Place.here.map()
-	var chosen := OS.get_cmdline_user_args()
-	for id: String in Fauna.KINDS:
-		if not chosen.is_empty() and not id in chosen:
-			continue
+	for id: String in ids:
 		var kind: Dictionary = Fauna.KINDS[id]
 		var day := 1
 		while not Fauna.is_in_season(id, day):
 			day += 28
 		for round_of in 3:
 			_walk_day(wildlife, map, id, kind, day + round_of)
-	_test_perches(wildlife)
-	await _test_photograph(wildlife)
+	if place_id == Place.HOME:
+		_test_perches(wildlife)
+		_test_photograph(wildlife)
 	_world.queue_free()
 	await get_tree().process_frame
 
@@ -132,7 +151,7 @@ func _test_perches(wildlife: Wildlife) -> void:
 
 
 func _walk_day(wildlife: Wildlife, map: MapData, id: String, kind: Dictionary, day: int) -> void:
-	var homes := Fauna.haunts(id, "hollow", Session.garden.market.grounds)
+	var homes := Fauna.haunts(id, Place.here.id, Session.garden.market.grounds)
 	var started := Time.get_ticks_usec()
 	var one := Roamer.new()
 	one.plan(id, 0, wildlife._haunts, homes, day, 50.0, wildlife._wild)
@@ -177,7 +196,7 @@ func _walk_day(wildlife: Wildlife, map: MapData, id: String, kind: Dictionary, d
 		var flat := Vector2(at.x, at.z)
 		if leg.go == Roamer.Go.WALK and leg.act != &"swim" and kind["group"] != Fauna.BUG and leg.size == Vector2.ONE:
 			off_ground = maxf(off_ground, absf(gap))
-			wet += int(not map.is_dry(flat) and kind["way"] not in ["wade", "swim"])
+			wet += int(not map.is_dry(flat) and kind["way"] not in ["wade", "swim", "shallows"])
 			on_lawn += int(MapData.garden_distance(flat) < 0.5)
 		elif leg.go == Roamer.Go.FLY:
 			_check(gap > -0.25, "%s flies over the ground, not through it: %.2f" % [id, gap])

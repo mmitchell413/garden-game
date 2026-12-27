@@ -379,6 +379,10 @@ func _add_fence() -> void:
 		gate.add_child(garland)
 
 
+## Where each stone of the paths lies, with the box round its mesh.
+var flagstones: Array[Array] = []
+
+
 func _add_stones() -> void:
 	var stones: Array[Array] = []
 	for scene in PieceModel.STEPS:
@@ -407,6 +411,7 @@ func _add_stones() -> void:
 					var top := GardenKit.mesh(PieceModel.STEPS[index]).get_aabb().end.y
 					_snail_spot = pose * (Vector3.UP * (top - 0.008))
 				stones[index].append(pose)
+				flagstones.append([pose, GardenKit.mesh(PieceModel.STEPS[index]).get_aabb()])
 				index = (index + 1) % stones.size()
 	for i in stones.size():
 		if not stones[i].is_empty():

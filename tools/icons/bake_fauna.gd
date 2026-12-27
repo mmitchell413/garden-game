@@ -8,8 +8,8 @@ const OUT := "res://assets/ui/fauna.png"
 const CELL := 128
 const COLUMNS := 10
 ## These show their best side from above or in the act of something.
-const ACTS := {"red_squirrel": &"sit", "dormouse": &"sit", "red_admiral": &"look"}
-const FROM_ABOVE := ["seven_spot_ladybug", "rose_chafer", "stag_beetle", "red_admiral", "mason_bee", "demoiselle", "meadow_grasshopper"]
+const ACTS := {"red_squirrel": &"sit", "dormouse": &"sit", "ground_squirrel": &"stand", "prairie_chicken": &"boom"}
+const FROM_ABOVE := ["seven_spot_ladybug", "rose_chafer", "stag_beetle", "red_admiral", "mason_bee", "demoiselle", "meadow_grasshopper", "convergent_ladybug", "differential_grasshopper", "dung_beetle", "rainbow_scarab"]
 
 
 func _ready() -> void:
@@ -38,6 +38,7 @@ func _ready() -> void:
 	for i in ids.size():
 		var animal := FaunaModel.of(ids[i])
 		animal.act = ACTS.get(ids[i], &"look")
+		animal.since = 1.5
 		view.add_child(animal)
 		animal.snap()
 		# Facing right, a little towards the reader, like the painted birds.
