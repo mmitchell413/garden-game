@@ -174,5 +174,49 @@ func _walk_day(wildlife: Wildlife, map: MapData, id: String, kind: Dictionary, d
 	twin.leave()
 
 
-func _test_photograph(_wildlife: Wildlife) -> void:
-	pass
+## A picture counts once a day, of an animal that is close, in view and out at this hour.
+func _test_photograph(wildlife: Wildlife) -> void:
+	var market := Session.garden.market
+	var day := 1
+	while not "rabbit" in Fauna.roster("hollow", day, market.grounds) or Session.weather.on(day).kind == DayWeather.Kind.STORM:
+		day += 1
+	Session.garden.current_day = day
+	Session.clock.day = day
+	wildlife._call_roamers(true)
+	var number: int = wildlife.roamers.find_key(wildlife.roamers.values().filter(func(one: Roamer) -> bool: return one.id == "rabbit")[0])
+	var rabbit: Roamer = wildlife.roamers[number]
+	# Look for a moment when it sits in the open, and for a place with a clear view of it.
+	var shot := {}
+	for i in 200:
+		var hour := 6.2 + i * 0.02
+		rabbit.at(hour, STEP)
+		if not rabbit.is_here:
+			continue
+		var center := rabbit.center_at(hour)
+		for turn in 8:
+			var spot := Vector2(center.x, center.z) + Vector2.from_angle(turn * TAU / 8.0) * 3.0
+			var eyes := Place.here.map().on_ground(spot) + Vector3.UP * Gnome.EYE_HEIGHT
+			if wildlife.clear_view(eyes, center, rabbit.slack()):
+				shot = {"hour": hour, "eyes": eyes, "way": eyes.direction_to(center)}
+				break
+		if not shot.is_empty():
+			break
+	_check(not shot.is_empty(), "the rabbit shows itself in the morning")
+	if shot.is_empty():
+		return
+	rabbit.body.visible = true
+	Session.clock.hour = shot["hour"]
+	Session._host_stand = shot["eyes"] - Vector3.UP * Gnome.EYE_HEIGHT
+	var shoot := func(way: Vector3) -> int:
+		Session.wildlife_photo(number, day, "hollow", shot["hour"], shot["eyes"], way)
+		return market.finds.get("rabbit", 0)
+	_check(shoot.call(-shot["way"]) == 0, "a picture of something else does not count")
+	_check(shoot.call(shot["way"]) == 1, "a clear picture puts the rabbit in the journal")
+	_check(shoot.call(shot["way"]) == 1, "a second picture on the same day changes nothing")
+	market.nights += 1
+	_check(shoot.call(shot["way"]) == 2, "it counts again the next day")
+	var saved := Market.from_dictionary(market.to_dictionary())
+	_check(saved.finds.get("rabbit", 0) == 2, "the journal is saved")
+	market.nights += 1
+	_check(Session.garden.photograph_wild("rabbit", shot["hour"], Fauna.photo_range("rabbit") + 0.5).is_empty(), "too far away is too far")
+	_check(Session.garden.photograph_wild("rabbit", 13.0, 2.0).is_empty(), "nobody meets a rabbit at noon")

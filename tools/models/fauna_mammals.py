@@ -158,6 +158,7 @@ class Mammal:
         for s in (-1, 1):
             for k in range(rows):
                 a = base + Vector((s * self.muzzle[1] * .42, -self.muzzle[2] * .14 * k + self.muzzle[2] * .1, .004 * k))
+                a = self.model.on_skin(a, (s * .7, 0, -.7), -.002) or a
                 b = a + Vector((s * length, length * (.28 - .28 * k), length * spread))
                 self.model.tube("head", [a, a.lerp(b, .5) + Vector((0, length * .06, 0)), b], [thick, thick * .8, thick * .2], color, 5)
 
@@ -216,14 +217,14 @@ def wood_mouse():
 
 def mole():
     m = Mammal("mole", hips=(.150, .165), chest=(.150, -.080), rump=.135, belly=.150, ribs=.150, head=(.150, -.215), skull=(.098, .090, .105),
-               muzzle=(.095, .044, .036, .012), legs=(.042, .026, .028), arms=(.070, .055, .046), tail=(2, .085, .017, .009, .55), voxel=.0085, neck=1.05, feet=(1.0, 1.4), stance=.86, brow=0, hands=False)
+               muzzle=(.095, .044, .036, .012), legs=(.042, .026, .028), arms=(.070, .050, .026), tail=(2, .085, .017, .009, .55), voxel=.0085, neck=1.05, feet=(1.0, 1.4), stance=.86, brow=0, hands=False)
     velvet, sheen, pink = "4d4650", "7b7080", "e2a196"
 
     def coat(p, n, own, t):
         c = blend(velvet, sheen, .55 * smooth(.35, 1, n.y) * (.6 + .4 * sin(p.z * 26 + p.x * 9)) + fur(p, .16, .16))
         q = p - m.head
         c = blend(c, pink, smooth(-.145, -.180, q.z))
-        return blend(c, pink, max(smooth(.35, .8, m.share(own, "wrist")), smooth(.4, .9, m.share(own, "foot"))))
+        return blend(c, pink, max(smooth(.12, .35, m.share(own, "wrist")), smooth(.4, .9, m.share(own, "foot"))))
     m.cover(coat)
     # Broad spades with five claws, turned out.
     for side, s in (("l", -1), ("r", 1)):
@@ -248,7 +249,6 @@ def mole():
         m.model.orb("head", at + Vector((s * .009, .001, -.0145)), (.0045, .0045, .003), "a5645f", n=8)
     m.eyes(.92, .42, .0085, "1f171b", .95)
     m.whiskers(.06, "b9aeb4", spread=.35, thick=.0013)
-    m.smile("8c5a58", .7, .5)
     m.model.save()
 
 
@@ -271,7 +271,6 @@ def rabbit():
     m.eyes(1.18, .20, .043, "4a2f22", .82, z=-.045)
     m.nose((.020, .014, .012), "c98e84", .28)
     m.whiskers(.15, "c9bdae", spread=.5, thick=.0024)
-    m.smile("8a6a5a", .55, .45)
     m.model.save()
 
 
@@ -303,7 +302,6 @@ def red_squirrel():
     m.eyes(1.02, .24, .029, "2a1a18", .92, z=-.03)
     m.nose((.013, .010, .009), "5b3a34", .3)
     m.whiskers(.11, "6d5147", spread=.45, thick=.0016)
-    m.smile("7a4a36", .6, .5)
     m.claws(("wrist_", "foot_"), .026, "4b3631", long=.8)
     m.model.save()
 
@@ -326,7 +324,6 @@ def dormouse():
     m.eyes(.98, .20, .0225, "1f1416", .97, z=-.015)
     m.nose((.0085, .007, .007), "d98f80", .3)
     m.whiskers(.10, "6b4e3f", spread=.4, thick=.0012)
-    m.smile("9a6438", .6, .5)
     m.model.save()
 
 
@@ -395,7 +392,7 @@ def red_fox():
     for s in (-1, 1):
         at, look = m.model.seat((s * sin(.62), .17, -cos(.62)), m.head + Vector((0, 0, -.05)), 0)
         across = Vector((0, 1, 0)).cross(look).normalized() * -s
-        for over, thick, paint_ in ((.040, .019, "8f4a2a"), (-.044, .014, "e9d3b4")):
+        for over, thick, paint_ in ((.040, .019, "a95a30"), (-.044, .012, "c08a5e")):
             m.model.tube("head", [at + across * .060 + Vector((0, over * .1 - .002, 0)) - look * .012, at + across * .022 + Vector((0, over, 0)) + look * .012, at - across * .026 + Vector((0, over * .95 - .002, 0)) + look * .010, at - across * .064 + Vector((0, over * .1 - .008, 0)) - look * .004],
                          [thick * .4, thick, thick, thick * .4], paint_, 8)
     m.nose((.048, .037, .036), "38292e", .35)
@@ -466,7 +463,6 @@ def water_vole():
     m.eyes(.92, .26, .0165, "1f1517", .95, z=-.03)
     m.nose((.015, .011, .010), "8a5f56", .3)
     m.whiskers(.105, "d8c8b4", rows=4, spread=.22, thick=.0022)
-    m.smile("5f4032", .6, .5)
     m.model.save()
 
 

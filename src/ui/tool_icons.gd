@@ -246,12 +246,23 @@ static func plant(species: Species, size := 44) -> Texture2D:
 static func shadow(id: String, color: Color, size := 54) -> Texture2D:
 	var key := "shadow:%s:%s:%d" % [id, color.to_html(), size]
 	if not _cache.has(key):
-		var image: Image = variety(id, size).get_image().duplicate()
-		for y in image.get_height():
-			for x in image.get_width():
-				image.set_pixel(x, y, Color(color, image.get_pixel(x, y).a))
-		_cache[key] = CozyTheme.icon_texture(image, size)
+		_cache[key] = _outline(variety(id, size), color, size)
 	return _cache[key]
+
+
+static func fauna_shadow(id: String, color: Color) -> Texture2D:
+	var key := "fauna_shadow:%s:%s" % [id, color.to_html()]
+	if not _cache.has(key):
+		_cache[key] = _outline(fauna(id), color, 42)
+	return _cache[key]
+
+
+static func _outline(icon: Texture2D, color: Color, size: int) -> Texture2D:
+	var image: Image = icon.get_image().duplicate()
+	for y in image.get_height():
+		for x in image.get_width():
+			image.set_pixel(x, y, Color(color, image.get_pixel(x, y).a))
+	return CozyTheme.icon_texture(image, size)
 
 
 ## All icon sheets use 128-pixel square cells.

@@ -8,7 +8,7 @@ from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth,
 
 class Bird:
     def __init__(self, name, *, height, tilt, length, girth, head, skull, tail, wing, hip=.0, legs=.12, grip=.035,
-                 depth=1.0, voxel=.02, triangles=9000, long_neck=None, slim=.05, thighs=.40):
+                 depth=1.0, voxel=.02, triangles=9000, long_neck=None, slim=.05, thighs=.40, flank=.0):
         """All in gnome heights. "tilt" is how upright it sits, in degrees. "head" is [y, z] of the
         middle of the skull, "skull" its radii. "tail" is [length, width, feathers], "wing" is
         [half span, breadth, fingers, finger length]. "long_neck" lists [y, z] of the bends of a
@@ -45,6 +45,7 @@ class Bird:
             joints["foot_" + side] = ("leg_" + side, Vector((leg.x, grip, leg.z - .01)))
         self.model = Creature(name, joints)
         self.voxel, self.triangles, self.legs, self.grip, self.thighs = voxel, triangles, legs, grip, thighs
+        self.flank = flank
         self._flesh()
 
     def on(self, along, over, x=0.0):
@@ -73,6 +74,9 @@ class Bird:
             t = i / 4
             m.ball("neck", self.on(.36, .02).lerp(self.head, t * .8), g * .76 * (1 - t) + min(self.skull[0], self.skull[1]) * .96 * t)
         m.ball("head", self.head, 1.0, self.skull)
+        if self.flank:
+            # Loose belly feathers that hang over the thighs.
+            m.ball("body", self.middle - Vector((0, g * self.flank, g * .10)), g * .84, (1.02, 1, 1.15))
         for s, side in ((-1, "l"), (1, "r")):
             hip = m.at("leg_" + side)
             m.limb("leg_" + side, hip + Vector((0, g * .12, 0)), (hip.x, self.legs * .62 + self.grip, hip.z), g * self.thighs, g * self.thighs * .42 if not self.bends else self.slim * .62, steps=5 if not self.bends else 22)
@@ -201,7 +205,7 @@ class Bird:
                 for j in range(around):
                     a = tau * j / around
                     c = .5 - .5 * cos(a)
-                    thick = breadth * .080 * (1 - .5 * t) * (sin(pi * min(1, c ** .6)) * .9 + .06)
+                    thick = breadth * .055 * (1 - .5 * t) * (sin(pi * min(1, c ** .6)) * .9 + .06)
                     upper = sin(a) > 0
                     p = root + Vector((s * palm * t, breadth * .055 * sin(pi * c) + breadth * .012 + (thick if upper else -thick * .5) * abs(sin(a)) ** .5, ahead + (behind - ahead) * c))
                     ring.append((p, paint(p, .50 * c, upper)))
@@ -486,8 +490,8 @@ def great_spotted_woodpecker():
         front = smooth(.42, .54, a)
         c = blend(blend(black, "5a5666", .5 * dabs(atan2(p.x, (p - b.middle).dot(b.back)) / tau, u, 13, 10, .40, .20)), buff, front)
         # Red under the tail.
-        c = blend(c, red, smooth(.40, .52, a) * smooth(-.17, -.25, u))
-        c = blend(c, buff, smooth(.60, .95, own.get("leg_l", 0) + own.get("leg_r", 0)))
+        c = blend(c, red, smooth(.40, .52, a) * smooth(-.20, -.27, u + .35 * (1 - a)))
+        c = blend(c, buff, smooth(.15, .45, own.get("leg_l", 0) + own.get("leg_r", 0)))
         h = own.get("head", 0) + .6 * own.get("neck", 0)
         if h > .25:
             q = (p - b.head) / k
@@ -534,7 +538,7 @@ def green_woodpecker():
             # A dark mask round the eye, and a moustache with a red heart.
             mask = sqrt(((q.z + .062) / .052) ** 2 + ((q.y - .014) / .034) ** 2)
             face = blend(face, dark, 1 - smooth(.85, 1.1, mask))
-            beard = sqrt(((q.z + .040) / .056) ** 2 + ((q.y + .046 + .22 * (q.z + .04)) / .0135) ** 2)
+            beard = sqrt(((q.z + .056) / .058) ** 2 + ((q.y + .046 + .22 * (q.z + .04)) / .0105) ** 2)
             face = blend(face, dark, (1 - smooth(.85, 1.15, beard)) * smooth(.02, .04, abs(q.x)))
             face = blend(face, red, (1 - smooth(.55, .72, beard)) * smooth(.02, .04, abs(q.x)))
             c = blend(c, face, smooth(.25, .55, h))
@@ -617,7 +621,7 @@ def songbird(name, k, coat, wing, tail, top, under, bill, deep, iris="2a1d1c", b
              head=(.510, -.180), skull=(.115, .110, .122), fan=(.30, .15, 5), legs=.062, hook=0.0, eye=.025, eye_yaw=.92, climbs=False, wing_size=(.66, .32, 5, .22), drop=0.0):
     """Small birds of one build. The paints get colors in the same way as in Bird."""
     b = Bird(name, height=.6 * k, tilt=tilt, length=.50 * k, girth=girth * k, head=(head[0] * k, head[1] * k), skull=tuple(r * k for r in skull),
-             tail=(fan[0] * k, fan[1] * k, fan[2]), wing=(wing_size[0] * k, wing_size[1] * k, wing_size[2], wing_size[3] * k), legs=legs * k, grip=.015 * k, voxel=.0118 * k, triangles=8000, thighs=.25)
+             tail=(fan[0] * k, fan[1] * k, fan[2]), wing=(wing_size[0] * k, wing_size[1] * k, wing_size[2], wing_size[3] * k), legs=legs * k, grip=.015 * k, voxel=.0118 * k, triangles=8000, thighs=.25, flank=0 if climbs else .52)
 
     def color(p, n, own):
         u, a = b.where(p)

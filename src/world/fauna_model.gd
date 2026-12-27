@@ -99,7 +99,11 @@ func bounds() -> AABB:
 		for part: MeshInstance3D in _rig.find_children("*", "MeshInstance3D", true, false):
 			box = box.merge(part.get_aabb())
 		return box
-	return box.grow(box.size.length() * 0.1)
+	box = box.grow(box.size.length() * 0.1)
+	# Nor have ears.
+	for part: MeshInstance3D in _rig.find_children("*", "MeshInstance3D", true, false):
+		box = box.expand(Vector3(box.get_center().x, part.get_aabb().end.y, box.get_center().z))
+	return box
 
 
 func snap() -> void:

@@ -171,6 +171,14 @@ take the photo. Zoom helps you frame the animal, but you still need to walk clos
 A saved portrait records the species for everyone. You can delete the print later
 without losing the journal entry.
 
+**29 animals wander Cottage Hollow** on business of their own: owls, a buzzard and woodpeckers,
+hedgehogs, squirrels, an otter, a stag beetle and more. Each has its own hours, seasons and
+haunts. They walk and climb, or fly from perch to perch, and everyone in the garden sees the
+same animal in the same place. Common ones come on six days in ten, uncommon ones on one in
+four, rare ones on one in twelve, and very rare ones about one day in forty. There is no button
+to press on them. Watch, keep a clear view and take a photo. **Journal → Wildlife → Roaming**
+says when and where to look, and keeps count of the days you met each one.
+
 Every garden has something new each morning. In Cottage Hollow it is an outing, and in the
 other five one of **40 things to find**, from a hermit crab in a rock pool to an antler in the
 moss. The note at the top left says where to look, and **Journal → Wildlife → Finds** keeps
@@ -554,6 +562,13 @@ the notes and the tools that let Claude look at the running game and play a copy
 
 `tools/icons/bake_icons.gd` photographs the materials and craftable pieces for the inventory. Run it
 again after changing one of their models. `tools/models/gathering.py` builds those models.
+
+The wandering animals are built by `python3 tools/models/fauna.py`, or
+`python3 tools/models/fauna.py -- rabbit` for one of them, and their burrows by
+`tools/models/dens.py`. Both need Blender 5.3 or `pip install bpy`. Then import, and run
+`godot --path . tools/icons/bake_fauna.tscn` for the journal pictures. Their names, hours, haunts
+and rarity are in `src/garden/fauna.gd`, their paths in `src/world/roamer.gd`, and the way they
+move in `src/world/fauna_model.gd`.
 
 The effects, animals, chimes and weather loops in `assets/sounds` were generated with ElevenLabs.
 `tools/sounds/finish_takes.py` cut, softened and leveled them, and

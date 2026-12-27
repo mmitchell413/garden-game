@@ -776,14 +776,16 @@ func _show_roaming(move_focus: bool) -> void:
 	var market := Session.garden.market
 	var ids := Fauna.KINDS.keys()
 	var here := ids.filter(func(id: String) -> bool: return Place.here.id in Fauna.places(id))
+	var today := _wild_today()
 	for id: String in here + ids.filter(func(id: String) -> bool: return not id in here):
 		var seen := market.finds.has(id)
-		var tile := CozyTheme.button("%s\n%s  ·  %s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), Fauna.hours_text(id)], _show_visitor.bind("wild_" + id))
+		var tile := CozyTheme.button("%s\n%s%s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), "  ·  About today" if id in today else ""], _show_visitor.bind("wild_" + id))
 		tile.custom_minimum_size = Vector2(266, 65)
 		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
-		tile.icon = ToolIcons.fauna(id) if seen else ToolIcons.lens(false)
+		# Only the outline of a new one, as a hint of what to look for.
+		tile.icon = ToolIcons.fauna(id) if seen else ToolIcons.fauna_shadow(id, SHADOW)
 		_mark(tile, seen)
 		tile.focus_entered.connect(_show_visitor.bind("wild_" + id))
 		_grid.add_child(tile)
@@ -810,23 +812,19 @@ func _show_wild(id: String) -> void:
 	_model.rotation.y = 0.0
 	_visitor_model = Node3D.new()
 	_model.add_child(_visitor_model)
+	var animal := FaunaModel.of(id)
+	animal.act = &"look"
+	_visitor_model.add_child(animal)
+	animal.snap()
 	if not times:
-		var lens := Sprite3D.new()
-		lens.texture = ToolIcons.lens(false)
-		lens.pixel_size = 0.011
-		_visitor_model.add_child(lens)
-		_camera.position = Vector3(0, 0.85, 1.95)
-	else:
-		var animal := FaunaModel.of(id)
-		animal.act = &"look"
-		_visitor_model.add_child(animal)
-		animal.snap()
-		var box := animal.bounds()
-		var size := 1.0 / maxf(box.size.y, maxf(box.size.x, box.size.z) * 0.75)
-		animal.scale = Vector3.ONE * size
-		animal.rotation.y = PI - 0.7
-		animal.position = -(Basis(Vector3.UP, PI - 0.7) * box.get_center()) * size
-		_camera.position = Vector3(0, 0.6, 1.75)
+		for part: MeshInstance3D in animal.find_children("*", "MeshInstance3D", true, false):
+			part.material_override = _shadow_paint()
+	var box := animal.bounds()
+	var size := 1.0 / maxf(box.size.y, maxf(box.size.x, box.size.z) * 0.75)
+	animal.scale = Vector3.ONE * size
+	animal.rotation.y = PI - 0.7
+	animal.position = -(Basis(Vector3.UP, PI - 0.7) * box.get_center()) * size
+	_camera.position = Vector3(0, 0.6, 1.75)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 

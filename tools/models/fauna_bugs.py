@@ -318,7 +318,7 @@ def red_admiral():
     def hind(t, v):
         c = blend(brown, dark, smooth(.2, .6, t))
         # All along the scalloped rear edge.
-        edge = max(smooth(.80, .85, t), smooth(.76, .84, v) * smooth(.40, .50, t))
+        edge = max(smooth(.77, .88, t), smooth(.70, .88, v) * smooth(.40, .50, t))
         c = blend(c, red, edge)
         return blend(c, dark, edge * smooth(.5, .85, sin(v * 9 + .8)) * (1 - smooth(.012, .028, abs(t - .905))))
 
@@ -348,9 +348,9 @@ def mason_bee():
     clear = lambda t, v: blend("e4dccb", "a08b74", .75 * smooth(.86, .98, abs(sin(v * 4 + t * 2.6))) + .3 * smooth(.9, 1, abs(v)))
 
     def coat(m):
-        m.fuzz(lambda p, n: -.046 < p.z < waist, .0085, .0024, lambda p, t: blend(rust, gold, t), .0048, (0, .1, .35))
-        m.fuzz(lambda p, n: p.z > waist and p.y > .028, .0060, .0021, lambda p, t: blend("9c5630", gold, .8 * t), .0060, (0, .0, 1.1), 6)
-        m.fuzz(lambda p, n: p.z < -.050 and n.y > .1, .0055, .0018, lambda p, t: blend(dark, "8a6f60", t), .0050, (0, .3, .1), 7)
+        m.fuzz(lambda p, n: -.046 < p.z < waist, .0058, .0013, lambda p, t: blend(rust, gold, t), .0034, (0, .1, .9))
+        m.fuzz(lambda p, n: p.z > waist and p.y > .028, .0038, .0010, lambda p, t: blend("9c5630", gold, .8 * t), .0036, (0, .0, 2.2), 6)
+        m.fuzz(lambda p, n: p.z < -.050 and n.y > .1, .0040, .0012, lambda p, t: blend(dark, "8a6f60", t), .0050, (0, .3, .1), 7)
     y = .050
     b = Flier("mason_bee", length=.128, thick=.0250, clear=y, body=body, head=.98, eye=.86, after=coat, shape=[
         ("body", (0, y + .003, -.022), .0275, (1.02, 1, .98)), ("body", (0, y - .002, .002), .0135, (1, 1, 1)),
