@@ -9,7 +9,9 @@ const CELL := 128
 const COLUMNS := 10
 ## These show their best side from above or in the act of something.
 const ACTS := {"red_squirrel": &"sit", "dormouse": &"sit", "ground_squirrel": &"stand", "prairie_chicken": &"boom"}
-const FROM_ABOVE := ["seven_spot_ladybug", "rose_chafer", "stag_beetle", "red_admiral", "mason_bee", "demoiselle", "meadow_grasshopper", "convergent_ladybug", "differential_grasshopper", "dung_beetle", "rainbow_scarab"]
+const FROM_ABOVE := ["seven_spot_ladybug", "rose_chafer", "stag_beetle", "red_admiral", "mason_bee", "demoiselle", "meadow_grasshopper", "convergent_ladybug", "differential_grasshopper", "dung_beetle", "rainbow_scarab", "snail_eater", "june_beetle", "golden_buprestid", "bumble_queen", "monarch"]
+## Long and flat, so these lie across the picture and are seen from high up.
+const FLAT := ["ensatina", "red_eft", "garter_snake", "crayfish", "banana_slug"]
 
 
 func _ready() -> void:
@@ -42,11 +44,12 @@ func _ready() -> void:
 		view.add_child(animal)
 		animal.snap()
 		# Facing right, a little towards the reader, like the painted birds.
-		animal.rotation.y = -PI / 2.0 - 0.5
+		var is_flat: bool = ids[i] in FLAT
+		animal.rotation.y = -PI / 2.0 - (0.5 if not is_flat else -0.75)
 		var middle := animal.transform * animal.bounds().get_center()
 		var size := animal.bounds().size.length() * 1.5
 		camera.size = size
-		camera.look_at_from_position(middle + Vector3(0.0, 0.9 if ids[i] in FROM_ABOVE else 0.25, 1.0).normalized() * 8.0, middle)
+		camera.look_at_from_position(middle + Vector3(0.0, 2.4 if is_flat else 0.9 if ids[i] in FROM_ABOVE else 0.25, 1.0).normalized() * 8.0, middle)
 		for frame in 3:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

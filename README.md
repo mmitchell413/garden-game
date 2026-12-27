@@ -179,12 +179,14 @@ haunts. They walk and climb, or fly from perch to perch, and everyone in the gar
 same animal in the same place. Common ones come on six days in ten, uncommon ones on one in
 four, rare ones on one in twelve, and very rare ones about one day in forty. There is no button
 to press on them. Watch, keep a clear view and take a photo. **Journal → Wildlife** has them
-under Bugs, Birds and Mammals. It says when and where to look, and keeps count of the days you
-met each one. **19 more wander Prairie Rise**, from a burrowing owl at its front door to a
-tumblebug with its ball.
+under Bugs, Birds, Mammals, Frogs & snakes and Water life. It says when and where to look, and keeps count of the days you
+met each one. **More wander Prairie Rise**, from a burrowing owl at its front door to a
+tumblebug with its ball and a painted turtle by the pond, and **more still in Mossy Wood**:
+bald eagles, a flying squirrel that glides from fir to fir, salmon in the creek, salamanders on
+damp ground and slugs after rain.
 
 Every garden has something new each morning. In Cottage Hollow it is an outing, and in the
-other five one of **40 things to find**, from a hermit crab in a rock pool to an antler in the
+other five one of **39 things to find**, from a hermit crab in a rock pool to an antler in the
 moss. The note at the top left says where to look, and **Journal → Wildlife → Finds** keeps
 what you learn. A find you miss costs nothing and comes round again.
 

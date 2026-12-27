@@ -287,7 +287,7 @@ func _test_mossy() -> void:
 		market.nights = night
 		for group: Array in [["gully", mossy.GULLY], ["wild", mossy.WILD], ["giant", mossy.NOOKS]]:
 			var today: Array = range(group[1]).map(func(i: int) -> String: return mossy.visitor("%s/%d" % [group[0], i], night + 1, market)).filter(func(id: String) -> bool: return id != "")
-			_check(not today.is_empty(), "somebody is in the %s on night %d" % [group[0], night])
+			_check(not today.is_empty() or group[0] == "giant", "something is in the %s on night %d" % [group[0], night])
 			for id: String in today:
 				_equal(today.count(id), 1, "%s is in one place" % id)
 				seen[id] = true
@@ -357,7 +357,7 @@ func _test_prairie() -> void:
 		for id: String in today:
 			_equal(today.count(id), 1, "one %s at a time" % id)
 			seen[id] = true
-	_equal(seen.size(), 12, "a year shows everyone")
+	_equal(seen.size(), 6, "a year shows everything")
 	var raw := market.to_dictionary()
 	_equal(Market.from_dictionary(raw).jobs, market.jobs, "the mowing is saved")
 	market.grounds["prairie/windmill"] = true

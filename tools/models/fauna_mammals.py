@@ -196,7 +196,7 @@ def fur(p, size, amount=.5):
     return amount * (dabs(p.x / size * .23 + p.y / size * .14, p.z / size * .30, 6, 3, .20, .60) - .4)
 
 
-def mouse(name, brown="b5845a", dark="8c6243", flank="cf9a63", white="f3e9da", ear="a77a58", tail=None, low=0.0):
+def mouse(name, brown="b5845a", dark="8c6243", flank="cf9a63", white="f3e9da", ear="a77a58", tail=None, low=0.0, size=1.0, ears=1.0):
     """"tail" is the color of its upper side, for one with a white side below, and "low" how much
     farther up its sides the white reaches."""
     m = Mammal(name, hips=(.150, .125), chest=(.135, -.055), rump=.100, belly=.098, ribs=.080, head=(.190, -.165), skull=(.072, .066, .080),
@@ -212,10 +212,12 @@ def mouse(name, brown="b5845a", dark="8c6243", flank="cf9a63", white="f3e9da", e
         c = blend(c, white, m.share(own, "head") * smooth(-.012 + low * .06, -.030 + low * .06, q.y + .10 * (q.z + .10)))
         return blend(c, pink, max(m.share(own, "foot", "wrist"), m.share(own, "hock") * .5) * smooth(.040, .024, p.y))
     m.cover(coat)
-    m.ears(.052, .058, .010, .044, .096, ear, "e0a797", lean=.42, back=.12)
+    m.ears(.052 * ears, .058 * ears, .010, .044, .096, ear, "e0a797", lean=.42, back=.12)
     m.eyes(1.0, .30, .0195, "2a1a18", .95, z=-.02)
     m.nose((.0098, .008, .008), "d98c84")
     m.whiskers(.085, "8a7467", spread=.55, thick=.0013)
+    if size != 1.0:
+        m.model.scale(size)
     m.model.save()
 
 
