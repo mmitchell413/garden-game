@@ -251,7 +251,7 @@ func pond_edge(rng: RandomNumberGenerator, near := Vector2.INF) -> Vector2:
 		if near.is_finite():
 			angle = (near - map.pond).angle() + rng.randf_range(0.12, 0.35) * (1.0 if rng.randf() < 0.5 else -1.0)
 		var point := map.pond + Vector2.from_angle(angle) * (map.pond_radius - 0.35)
-		if _is_clear(map.on_ground(point) + Vector3.UP * 1.0) and point.distance_to(map.rod) > 2.5:
+		if _is_clear(map.on_ground(point) + Vector3.UP * 1.0):
 			return point
 	return Vector2.INF
 
