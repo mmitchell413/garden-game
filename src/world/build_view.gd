@@ -650,6 +650,15 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			pass
 		"checked_blanket", "footprint_mat", "hat_pegs", "pressed_bloom", "copper_pans":
 			pass
+		"zen_portrait", "junior_portrait", "clover_portrait":
+			pass
+		"willow_basket":
+			# As high as the cushion inside, for Zen's feet.
+			Props.add_box(body, Vector3(1.56, 0.12, 1.44), Vector3.UP * 0.06)
+		"dog_cushion":
+			Props.add_box(body, Vector3(1.4, 0.13, 2.02), Vector3.UP * 0.065)
+		"landing_rail":
+			Props.add_box(body, Vector3(1.0, 0.96, 0.14), Vector3.UP * 0.48)
 		"toadstool_seat":
 			Props.add_box(body, Vector3(0.24, 0.3, 0.24), Vector3.UP * 0.15)
 			Props.add_box(body, Vector3(0.62, 0.24, 0.62), Vector3.UP * 0.38)

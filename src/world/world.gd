@@ -6,6 +6,9 @@ extends Node3D
 
 const SPAWN_SPREAD := 1.3
 ## The menu shows a slow stroll around the garden at this hour.
+## How near its gnome a landing rail has to be for Clover, and how high its branch is.
+const RAIL_REACH := 6.0
+const RAIL_HEIGHT := 0.96
 const BACKDROP_HOUR := 9.2
 const MARKET_EARSHOT := 3.0
 ## How often a second friends hear about an animal on the move, and the longest wait otherwise.
@@ -322,6 +325,19 @@ func _guide_perch(gnome: Gnome) -> Vector3:
 	return Vector3.INF
 
 
+## Clover's own rail, when somebody works close to one.
+func _landing_rail(gnome: Gnome) -> Vector3:
+	var nearest := RAIL_REACH
+	var rail := Vector3.INF
+	for piece: Dictionary in Session.garden.layout.pieces.values():
+		if piece["kind"] == "landing_rail":
+			var top := DecorSpots.place_of(piece) + Vector3.UP * RAIL_HEIGHT
+			if top.distance_to(gnome.position) < nearest:
+				nearest = top.distance_to(gnome.position)
+				rail = top
+	return rail
+
+
 func _reset_companions() -> void:
 	_clover.rest()
 	for pet in _pets:
@@ -411,6 +427,8 @@ func _physics_process(delta: float) -> void:
 		var gnome := _gnomes[_gardener]
 		var spot := market.stay_spot("clover")
 		var perch := spot if spot.is_finite() else _guide_perch(gnome)
+		if not perch.is_finite():
+			perch = _landing_rail(gnome)
 		_clover.follow(gnome, _map, market.bond(), delta, perch, spot.is_finite())
 
 

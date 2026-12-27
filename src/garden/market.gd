@@ -161,15 +161,15 @@ const NEW_STEPS := {
 	"zen": {
 		2: "Zen feels at home with you. Wave, and he blinks slowly: that is how a cat smiles.",
 		3: "Zen trusts you! After dusk he'll stare at animals that your journal is missing.",
-		4: "Zen is devoted to you.",
-		5: "Zen is your best friend! Now he looks out for new animals by day too.",
+		4: "Zen is devoted to you. Make him his own willow basket: Inventory → Craft.",
+		5: "Zen is your best friend! He looks out for new animals by day too, and you can frame his portrait.",
 	},
 	"junior": {
 		1: "Junior is coming home with you! Find him in Journal → Companions.",
 		2: "Junior feels at home with you. Pet him twice for a belly rub.",
 		3: "Junior trusts you! Outside the garden fence he'll sniff out things to find and lead the way.",
-		4: "Junior is devoted to you.",
-		5: "Junior is your best friend! Once a day he brings you something he found.",
+		4: "Junior is devoted to you. Make him his own big cushion: Inventory → Craft.",
+		5: "Junior is your best friend! He brings you something every day, and you can frame his portrait.",
 	},
 }
 const CLOVER_FINDS := ["pansy", "dill", "sunflower", "zinnia", "calendula"]
@@ -429,13 +429,19 @@ func _give(neighbor_id: String) -> String:
 	return words
 
 
-## The showpieces have to be learned from a neighbor, who shows them to friends.
+## The showpieces have to be learned from a neighbor, who shows them to friends. What belongs to a
+## companion takes friendship with that one.
 func knows(kind: PieceKind) -> bool:
+	if kind.friend != "":
+		return bond(kind.friend) >= kind.friend_step
 	return kind.teacher == "" or favors.get(kind.teacher, 0) >= Neighbor.FRIEND_AFTER
 
 
-## Recipes with something from another garden or a hive turn up with the first of it.
+## Recipes with something from another garden or a hive turn up with the first of it, and those for
+## a companion once you have met.
 func is_discovered(kind: PieceKind) -> bool:
+	if kind.friend != "" and bond(kind.friend) == 0:
+		return false
 	var special := kind.craft.keys().filter(func(id: String) -> bool: return RawMaterial.find(id) and RawMaterial.find(id).is_special())
 	return special.is_empty() or special.any(func(id: String) -> bool: return materials.has(id))
 
@@ -445,6 +451,8 @@ func recipes_brought_by(material_id: String) -> Array[String]:
 	var before := Market.new()
 	before.materials = materials.duplicate()
 	before.materials.erase(material_id)
+	before.bonds = bonds
+	before.clover_days = clover_days
 	var brought: Array[String] = []
 	for kind in PieceKind.all():
 		if kind.craft.has(material_id) and is_discovered(kind) and not before.is_discovered(kind):
@@ -598,7 +606,9 @@ func tend_with_clover() -> String:
 	if clover_days == 1:
 		return "A bluebird has joined you! Meet Clover in Journal → Companions."
 	if clover_days == BOND_NAMES.size() - 1:
-		return "Clover is your best friend! She brings an extra seed on her treasure hunts."
+		return "Clover is your best friend! She brings an extra seed on her treasure hunts, and you can frame her portrait."
+	if clover_days == BOND_NAMES.size() - 2:
+		return "Clover is devoted to you. Make her a landing rail of her own: Inventory → Craft."
 	return "Clover settles a little closer." if clover_days < BOND_NAMES.size() and companion_mode("clover") == "follow" else ""
 
 

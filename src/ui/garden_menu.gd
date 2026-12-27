@@ -282,6 +282,8 @@ func _follow(to_page: String, id: String, query: String) -> void:
 	if to_page == "plants":
 		_journal.remember(id)
 		_go_to("journal", "plants")
+	elif to_page == "companions":
+		_go_to("journal", "companions")
 	elif to_page == "neighbors":
 		_places.selected = id
 		_go_to("places", "neighbors")

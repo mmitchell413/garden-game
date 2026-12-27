@@ -38,6 +38,8 @@ var _destination := ""
 var _more := CozyTheme.secondary(CozyTheme.button("", _follow))
 var _story := CozyTheme.note()
 var _lesson := ""
+## Or the companion who has to be a closer friend first.
+var _companion := ""
 var _harvest_recipes := false
 var _from_build := ""
 var _last_marked: Button
@@ -636,6 +638,7 @@ func _describe(id: String) -> void:
 	_story.hide()
 	_risk = ""
 	_lesson = ""
+	_companion = ""
 	_place.visible = id != "" and _page == CRAFT and _ready_count(id) > 0
 	if id == "":
 		_act.text = "Clear filters" if catalog.filtered() else "Go to Craft" if _page == DECORATIONS else "Browse all plants"
@@ -819,6 +822,11 @@ func _show_recipe(kind: PieceKind, count: int) -> void:
 		_facts.text = asked_for
 		_facts.show()
 	_act.text = "Craft another" if count else "Craft it"
+	if not market.knows(kind) and kind.friend != "":
+		_companion = kind.friend
+		_kind.text = "Opens at friendship step %d with %s · now %d" % [kind.friend_step, Market.COMPANIONS[kind.friend], market.bond(kind.friend)]
+		_act.text = "See " + Market.COMPANIONS[kind.friend]
+		return
 	if not market.knows(kind):
 		_lesson = kind.teacher
 		var teacher := Neighbor.find(kind.teacher)
@@ -886,6 +894,9 @@ func _on_act() -> void:
 		CRAFT:
 			if _lesson != "":
 				link.emit("neighbors", _lesson, "")
+				return
+			if _companion != "":
+				link.emit("companions", _companion, "")
 				return
 			if _risk != "" and _confirm != _risk:
 				_confirm = _risk

@@ -31,6 +31,8 @@ func _init() -> void:
 	model = ZenModel.new()
 	# His shoulder comes up to a gnome's, as a small cat's would.
 	size = 0.84
+	nest_kind = "willow_basket"
+	nest_spot = Vector3(-0.12, 0.0, -0.06)
 
 
 func rest() -> void:

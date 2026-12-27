@@ -23,6 +23,9 @@ func _ready() -> void:
 	await _test_nose()
 	await _test_gift()
 	await _test_stare()
+	_test_recipes()
+	await _test_nests()
+	await _test_rail()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures else 0)
 
@@ -237,4 +240,76 @@ func _test_stare() -> void:
 	zen._seen.clear()
 	await _run(10.0)
 	_check(zen._watched == null, "by day he rests his eyes")
+	await _end()
+
+
+func _test_recipes() -> void:
+	var market := Market.new()
+	market.materials = {"wood": 20, "willow": 20, "clay": 20, "pinecone": 20}
+	market.bonds = {"zen": 3}
+	var basket := PieceKind.find("willow_basket")
+	var cushion := PieceKind.find("dog_cushion")
+	_check(market.is_discovered(basket) and not market.knows(basket) and not market.make(basket), "a basket takes a devoted cat")
+	_check(not market.is_discovered(cushion), "nobody hears of a dog's cushion before the dog")
+	market.bonds = {"zen": 4, "junior": 4}
+	market.clover_days = 4
+	for id: String in ["willow_basket", "dog_cushion", "landing_rail"]:
+		_check(market.make(PieceKind.find(id)), "%s can be made at step 4" % id)
+	for id: String in ["zen", "junior", "clover"]:
+		_check(not market.knows(PieceKind.find(id + "_portrait")), "no portrait of %s yet" % id)
+	market.bonds = {"zen": 5, "junior": 5}
+	market.clover_days = 5
+	for id: String in ["zen", "junior", "clover"]:
+		_check(market.make(PieceKind.find(id + "_portrait")), "a portrait of %s at step 5" % id)
+	_check(market.recipes_brought_by("willow").is_empty(), "plain willow brings no news")
+
+
+func _own_place(kind: String, at: Vector2, turn := 0.0) -> int:
+	var map := Place.here.map()
+	var piece := DecorSpots.create(PieceKind.find(kind), map.on_ground(at), turn, false)
+	_check(DecorSpots.why_not(Session.garden, piece, map, Session.garden.market) == "", "%s fits at %s" % [kind, at])
+	var id := 1000 + Session.garden.layout.pieces.size()
+	Session.garden.layout.put(id, piece)
+	_world._built.refresh()
+	return id
+
+
+func _test_nests() -> void:
+	await _begin({"zen": 4, "junior": 4})
+	_put(Vector2(8, 16))
+	var basket := _own_place("willow_basket", Vector2(11, 18), 0.6)
+	_own_place("dog_cushion", Vector2(5.5, 18.5), -0.4)
+	await _run(1.0)
+	var pets: Array[Pet] = [_world._zen, _world._junior]
+	await _run(150.0, func() -> bool: return pets.all(func(pet: Pet) -> bool: return pet._is_in_nest() and pet.model.pose == PetModel.Pose.SLEEP))
+	for pet in pets:
+		_check(pet._is_in_nest(), "%s lies in the right place" % pet.id)
+		_check(absf(angle_difference(pet.rotation.y, pet._nest_yaw)) < 0.2, "%s faces the front of it" % pet.id)
+		_check(pet.position.y > pet._ground(pet.position + Vector3(0, 1, 0), pet.position.y).y - 0.03, "%s lies on top of it" % pet.id)
+	# A few steps away are no reason to get up, but leaving is.
+	_put(Vector2(7, 12))
+	await _run(3.0)
+	_check(_world._zen._is_in_nest(), "Zen sleeps on while his gnome is close")
+	Session.garden.layout.pieces.erase(basket)
+	_world._built.refresh()
+	await _run(4.0)
+	_check(not _world._zen._is_in_nest(), "Zen gets up when his basket is packed")
+	Session.send_wave()
+	await _run(5.0)
+	_check(not _world._junior._is_in_nest(), "Junior comes when called")
+	await _end()
+
+
+func _test_rail() -> void:
+	await _begin({"zen": 1})
+	Session.garden.market.clover_days = 4
+	_put(Vector2(8, 16))
+	_own_place("landing_rail", Vector2(10.5, 17.5))
+	await _run(4.0)
+	var clover: Node3D = _world._clover
+	var rail := Place.here.map().on_ground(Vector2(10.5, 17.5)) + Vector3.UP * World.RAIL_HEIGHT
+	_check(clover.position.distance_to(rail) < 0.1, "Clover sits on her rail")
+	_put(Vector2(8, 26))
+	await _run(4.0)
+	_check(clover.position.distance_to(rail) > 1.0, "and comes along when her gnome goes on")
 	await _end()

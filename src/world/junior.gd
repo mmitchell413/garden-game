@@ -60,6 +60,8 @@ func _init() -> void:
 	sleep_after = 75.0
 	side = 1.0
 	too_close = 1.2
+	nest_kind = "dog_cushion"
+	nest_spot = Vector3(0.0, 0.0, -0.05)
 
 
 func rest() -> void:
@@ -139,7 +141,7 @@ func _turn_up(gnome: Gnome, map: MapData) -> void:
 func _notice(gnome: Gnome, map: MapData, delta: float) -> bool:
 	_scent_wait -= delta
 	var market := Session.garden.market
-	if market.helper() != id or _is_indoors(position) or model.pose in [PetModel.Pose.SLEEP, PetModel.Pose.BELLY, PetModel.Pose.SHAKE]:
+	if market.helper() != id or _is_indoors(position) or _is_in_nest() or model.pose in [PetModel.Pose.SLEEP, PetModel.Pose.BELLY, PetModel.Pose.SHAKE]:
 		return false
 	if market.bond(id) >= Market.BEST and market.gift_night != market.nights and _calm > 2.0:
 		_scent_wait = maxf(_scent_wait, 15.0)
