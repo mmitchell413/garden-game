@@ -6,8 +6,8 @@ extends PetModel
 const MODEL := preload("res://assets/models/wildlife/hazel.glb")
 const POSES: Dictionary[Pose, Dictionary] = {
 	Pose.STAND: {
-		"hips": Vector3(0, 0.42, 0.22), "body": Vector3(-4, 0, 0), "waist": Vector3(-2, 0, 0), "chest": Vector3(6, 0, 0),
-		"neck": Vector3(8, 0, 0), "head": Vector3(0, 0, 0), "tail": Vector3(38, 0, 0), "curl": Vector3(9, 0, 0),
+		"hips": Vector3(0, 0.42, 0.22), "body": Vector3(7, 0, 0), "waist": Vector3(-9, 0, 0), "chest": Vector3(-6, 0, 0),
+		"neck": Vector3(16, 0, 0), "head": Vector3(0, 0, 0), "tail": Vector3(38, 0, 0), "curl": Vector3(9, 0, 0),
 		"arm_l": Vector3(-0.105, 0.085, -0.22), "arm_r": Vector3(0.105, 0.085, -0.22), "wrist_l": 0.0, "wrist_r": 0.0,
 		"foot_l": Vector3(-0.155, 0.055, 0.10), "foot_r": Vector3(0.155, 0.055, 0.10), "heel": 20.0, "knees": 0.5, "elbows": 0.1,
 		"lids": 0.0, "cone": 0.0,
@@ -15,7 +15,7 @@ const POSES: Dictionary[Pose, Dictionary] = {
 	# Upright, with her paws on her chest and the brush up her back.
 	Pose.SIT: {
 		"hips": Vector3(0, 0.235, 0.12), "body": Vector3(66, 0, 0), "waist": Vector3(-12, 0, 0), "chest": Vector3(-26, 0, 0),
-		"neck": Vector3(-26, 0, 0), "head": Vector3(0, 0, 0), "tail": Vector3(52, 0, 0), "curl": Vector3(11, 0, 0),
+		"neck": Vector3(-26, 0, 0), "head": Vector3(0, 0, 0), "tail": Vector3(74, 0, 0), "curl": Vector3(11, 0, 0),
 		"arm_l": Vector3(-0.060, 0.39, -0.31), "arm_r": Vector3(0.060, 0.39, -0.31), "wrist_l": -52.0, "wrist_r": -52.0,
 		"foot_l": Vector3(-0.115, 0.055, -0.10), "foot_r": Vector3(0.115, 0.055, -0.10), "heel": 8.0, "knees": 0.05, "elbows": 0.4,
 		"lids": 0.0, "cone": 0.0,
@@ -30,10 +30,10 @@ const POSES: Dictionary[Pose, Dictionary] = {
 	},
 	# A ball, with her tail for a blanket.
 	Pose.SLEEP: {
-		"hips": Vector3(-0.10, 0.185, 0.12), "body": Vector3(0, -34, 0), "waist": Vector3(-8, 46, 0), "chest": Vector3(-16, 46, 0),
-		"neck": Vector3(-46, 26, 0), "head": Vector3(-8, 40, 0), "tail": Vector3(0, -80, 0), "curl": Vector3(1, -31, 0),
+		"hips": Vector3(-0.10, 0.168, 0.12), "body": Vector3(0, -34, 0), "waist": Vector3(-8, 46, 0), "chest": Vector3(-16, 46, 0),
+		"neck": Vector3(-46, 26, 0), "head": Vector3(-8, 40, 0), "tail": Vector3(0, -80, 0), "curl": Vector3(1, -37, 0),
 		"arm_l": Vector3(0.10, 0.055, -0.24), "arm_r": Vector3(0.18, 0.055, -0.14), "wrist_l": 0.0, "wrist_r": 0.0,
-		"foot_l": Vector3(-0.06, 0.055, -0.02), "foot_r": Vector3(0.06, 0.055, 0.10), "heel": 8.0, "knees": 0.0, "elbows": 0.4,
+		"foot_l": Vector3(-0.13, 0.055, -0.02), "foot_r": Vector3(0.04, 0.055, 0.06), "heel": 8.0, "knees": 0.0, "elbows": 0.4,
 		"lids": 1.0, "cone": 0.0,
 	},
 	Pose.STRETCH: {
@@ -62,7 +62,7 @@ const POSES: Dictionary[Pose, Dictionary] = {
 	# Turning a pinecone in her paws.
 	Pose.GROOM: {
 		"hips": Vector3(0, 0.235, 0.12), "body": Vector3(64, 0, 0), "waist": Vector3(-14, 0, 0), "chest": Vector3(-28, 0, 0),
-		"neck": Vector3(-30, 0, 0), "head": Vector3(-20, 0, 0), "tail": Vector3(52, 0, 0), "curl": Vector3(11, 0, 0),
+		"neck": Vector3(-30, 0, 0), "head": Vector3(-20, 0, 0), "tail": Vector3(74, 0, 0), "curl": Vector3(11, 0, 0),
 		"arm_l": Vector3(-0.092, 0.555, -0.445), "arm_r": Vector3(0.092, 0.555, -0.445), "wrist_l": -8.0, "wrist_r": -8.0,
 		"foot_l": Vector3(-0.115, 0.055, -0.10), "foot_r": Vector3(0.115, 0.055, -0.10), "heel": 8.0, "knees": 0.05, "elbows": 0.5,
 		"lids": 0.0, "cone": 1.0,
@@ -80,7 +80,7 @@ func _init() -> void:
 	body = MODEL
 	poses = POSES
 	eye_turn = 0.72
-	lid_drop = 116.0
+	lid_drop = 150.0
 
 
 ## She does not walk. The hind feet push off together and land ahead of where the forepaws were.
@@ -96,7 +96,7 @@ func _step(now: Dictionary, delta: float, calm: bool) -> void:
 	for paw: String in beats:
 		var is_arm := paw.begins_with("arm")
 		var down := FORE_DOWN if is_arm else HIND_DOWN
-		var travel := minf(length * down, 0.35) * moving
+		var travel := minf(length * down, 0.24) * moving
 		var share := fposmod(_stride + beats[paw], 1.0)
 		var at: Vector3 = now[paw]
 		if share < down:
@@ -113,12 +113,12 @@ func _step(now: Dictionary, delta: float, calm: bool) -> void:
 		now[paw] = at
 	var bounce := 0.4 if calm else 1.0
 	var air := maxf(0.0, sin(PI * clampf((_stride - 0.26) / 0.48, 0.0, 1.0)))
-	now.hips += Vector3(0, (lerpf(0.09, 0.17, fast) * air - 0.03) * moving * bounce, 0)
+	now.hips += Vector3(0, (lerpf(0.09, 0.17, fast) * air - 0.01) * moving * bounce, 0)
 	var arc := sin(TAU * (_stride - 0.12)) * moving * bounce
 	now.body += Vector3(lerpf(7.0, 15.0, fast) * arc, 0, 0)
 	# Her back folds while the hind feet come forward, and opens in the air.
 	var fold := cos(TAU * (_stride - 0.46)) * moving * bounce
-	now.waist += Vector3(lerpf(4.0, 13.0, fast) * fold, 0, 0)
+	now.waist += Vector3(lerpf(4.0, 8.0, fast) * fold, 0, 0)
 	now.chest += Vector3(-lerpf(4.0, 11.0, fast) * arc, 0, 0)
 	now.tail = now.tail.lerp(Vector3(lerpf(26.0, 8.0, fast) - 12.0 * arc, 0, 0), moving)
 	now.curl = now.curl.lerp(Vector3(lerpf(5.0, 1.0, fast) + 4.0 * sin(TAU * (_stride - 0.32)) * bounce, 0, 0), moving)
@@ -127,6 +127,7 @@ func _step(now: Dictionary, delta: float, calm: bool) -> void:
 func animate(delta: float) -> void:
 	_fussing = lerpf(_fussing, fuss, 1.0 - exp(-6.0 * delta))
 	_turning += delta
+	tail_hook = lerpf(tail_hook, 9.0 if pose in [Pose.SIT, Pose.GROOM] and _pace < 0.3 else 0.0, 1.0 - exp(-5.0 * delta))
 	super(delta)
 
 
@@ -145,7 +146,7 @@ func _breathe(now: Dictionary, calm: bool) -> void:
 		# She tilts her head into a finger behind the ear.
 		now.neck += Vector3(6.0, 0, 0) * _joy
 		now.head += Vector3(5.0 + 2.0 * sin(_time * 5.0) * much, 0, 17.0) * _joy
-		now.lids = maxf(now.lids, 0.9 * _joy)
+		now.lids = maxf(now.lids, _joy)
 	if still < 0.5:
 		return
 	if pose == Pose.GROOM:

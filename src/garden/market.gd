@@ -201,7 +201,7 @@ const NEW_STEPS := {
 	"hazel": {
 		1: "Hazel is coming along with you! Find her in Journal → Companions.",
 		2: "Hazel feels at home with you. She'll sit beside you now and nibble a pinecone.",
-		3: "Hazel trusts you! Now and then she'll bury a seed in a bed, and forget where.",
+		3: "Hazel trusts you! On days when she helps, she may bury a seed in a bed, and forget where.",
 		4: "Hazel is devoted to you! A hollow stump nest is new in Craft.",
 		5: "Hazel is your best friend! She buries seeds more often, and rarer ones too, and her portrait is new in Craft.",
 	},
@@ -474,8 +474,8 @@ func knows(kind: PieceKind) -> bool:
 ## Recipes with something from another garden or a hive turn up with the first of it, and those for
 ## a companion once you have met.
 func is_discovered(kind: PieceKind) -> bool:
-	if kind.friend != "" and bond(kind.friend) == 0:
-		return false
+	if kind.friend != "":
+		return bond(kind.friend) > 0
 	var special := kind.craft.keys().filter(func(id: String) -> bool: return RawMaterial.find(id) and RawMaterial.find(id).is_special())
 	return special.is_empty() or special.any(func(id: String) -> bool: return materials.has(id))
 

@@ -142,6 +142,7 @@ func _test_nose() -> void:
 		var dog := _world._junior
 		var gnome := _world.own_gnome()
 		_put(start)
+		dog._turn_up(gnome, Place.here.map())
 		await _run(0.5)
 		dog._scent_wait = 0.0
 		await _run(8.0, func() -> bool: return dog._mode == Pet.Mode.LEAD)
@@ -518,13 +519,24 @@ func _test_hazel_stash() -> void:
 	for plant: int in garden.plants.keys():
 		garden._remove_plant(plant)
 	garden.holes.clear()
-	hazel._look_wait = 1.0
-	_put(Vector2(-3.0, -8.6))
+	# The bed lies between her gnome and the side where she may dig.
+	_put(Vector2(-9.5, -15.0))
 	await _run(1.0)
-	await _run(45.0, func() -> bool: return market.stashes.has(Place.HOME))
+	hazel._look_wait = 1.0
+	var last := [hazel.position, 0.0]
+	var measure := func() -> void:
+		last[1] = maxf(last[1], last[0].distance_to(hazel.position))
+		last[0] = hazel.position
+	await _run(45.0, func() -> bool:
+		measure.call()
+		return market.stashes.has(Place.HOME))
 	_check(market.stashes.has(Place.HOME) and market.helped == "hazel", "Hazel buries a seed and it is her day")
 	_check(not garden.layout.bed_at(MapData.square_at(hazel.position)), "from outside the bed")
 	_check(not ForgottenStash.is_due(market, Place.HOME), "one at a time")
+	await _run(12.0, func() -> bool:
+		measure.call()
+		return false)
+	_check(last[1] < 0.5 and Pet._flat(hazel.position, _world.own_gnome().position) < 5.0, "she goes there and back on foot, %.1f m at most in one step" % last[1])
 	var stash: Dictionary = market.stashes.get(Place.HOME, {"species": "pea", "spot": Vector2.ZERO})
 	var report := garden.pass_night(Session.today(), Session.weather.on(2))
 	_check(report.get("forgotten", []) == [stash.species] and garden.plants.size() == 1, "a seedling comes up in the morning")
@@ -540,6 +552,12 @@ func _test_hazel_stash() -> void:
 	report = {}
 	ForgottenStash.come_up(garden, Session.weather.on(2), report)
 	_check(report.get("dug_up", []) == ["pea"] and market.seeds.pea == seeds + 1 and garden.plants.size() == 1, "without room the seed goes in the seed box")
+	market.stashes[Place.HOME] = {"species": "pea", "spot": stash.spot, "night": 1}
+	var frost := Session.weather.on(2)
+	frost.low = -20.0
+	report = {}
+	ForgottenStash.come_up(garden, frost, report)
+	_check(report.get("too_cold", []) == ["pea"] and market.seeds.pea == seeds + 2, "and before a hard frost too")
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 4
 	market.bonds["hazel"] = 5

@@ -24,7 +24,7 @@ const PETS := {
 		"clue": "Pick five plants in Prairie Rise, then look for a big oak leaf just outside the garden gate.",
 	},
 	"hazel": {
-		"name": "Hazel", "kind": "American red squirrel   ·   Garden squirrel", "scale": 0.58,
+		"name": "Hazel", "kind": "Red squirrel   ·   Garden squirrel", "scale": 0.58,
 		"facts": "Hazel is never still for long. Wave with {wave} to call her when she's following. Press {interact} beside her to pet her.",
 		"clue": "Gather pinecones on five different days, then leave three on the old stump by the gate of Mossy Wood.",
 	},

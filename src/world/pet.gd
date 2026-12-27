@@ -20,6 +20,10 @@ const STEP := 0.4
 const HUSH_SECONDS := 3.0
 ## The squares of the map that a longer way is planned on.
 const CELL := 0.5
+## The longest way round the beds back to its gnome, where that ends, and how far it keeps from their edges.
+const LONGEST_WALK := 17.0
+const BY_ITS_GNOME := 1.3
+const BERTH := 0.34
 ## How much room two animals leave each other.
 const ELBOW_ROOM := 1.15
 ## The places made for the animals. Nobody else lies down there.
@@ -535,6 +539,9 @@ func _set_off(gnome: Gnome, map: MapData) -> void:
 		if _flat(position, trail[i]) < 7.0 and can_walk(position, trail[i], map):
 			_path.assign(trail.slice(i))
 			return
+	_path.assign(_way_beside(gnome.position, map, BY_ITS_GNOME, BERTH) if _flat(position, gnome.position) < LONGEST_WALK else [])
+	if not _path.is_empty():
+		return
 	# No open way from here, so it takes one that nobody else knows.
 	_turn_up(gnome, map)
 

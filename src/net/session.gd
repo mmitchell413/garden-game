@@ -659,7 +659,7 @@ func _discover(id: int, action: String, day: int, feet: Vector2, shears: bool) -
 		return
 	if action == "stump":
 		if Place.here.id == Market.HAZEL_PLACE and feet.distance_to(Market.HAZEL_SPOT) <= OldStump.REACH and garden.market.leave_cones():
-			_spread_patch({"market": garden.market.to_dictionary(), "stump": true})
+			_spread_patch({"market": garden.market.to_dictionary(), "stump": id})
 			save_garden()
 		return
 	if Place.here.id != Place.HOME or action.begins_with("land/"):
@@ -1330,6 +1330,8 @@ func _start_new_day() -> void:
 	notes.append_array(GardenWords.news_from_elsewhere(visits))
 	if clock.day == Market.JUNIOR_DAY and not garden.market.has_companion("junior"):
 		notes.push_front("A golden dog is sitting by the garden gate in Cottage Hollow. He seems to be waiting for somebody.")
+	if garden.market.is_stump_bare():
+		notes.push_front("Somebody small and red is watching the old stump by the gate of Mossy Wood. Leave %d pinecones there." % Market.HAZEL_CONES)
 	sleepers.clear()
 	_clock_sync_left = CLOCK_SYNC_INTERVAL
 	for id in _guest_ids():

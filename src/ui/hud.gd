@@ -91,8 +91,8 @@ var _world: World
 var _builder: Builder
 var _hint_tween: Tween
 var _toast_tween: Tween
-var _recipe_news := ""
-var _recipe_news_until := 0
+var _kept := ""
+var _kept_until := 0
 var _fade_material := ShaderMaterial.new()
 var _fade_tween: Tween
 
@@ -533,6 +533,9 @@ func _celebrate(patch: Dictionary) -> void:
 		_show_toast(patch.discovery, patch.has("local_find") or patch.find in ["look", "job", "ground"])
 		if _stall.visible and _stall.neighbor.id == "bramble" and patch.find in ["pot", "share"]:
 			_stall.say(patch.discovery)
+	if patch.get("stump") == Session.own_id():
+		Sounds.play("cue_discover", -5.0)
+		_show_toast("You left %d pinecones on the stump.\nStay a moment and see who comes." % Market.HAZEL_CONES)
 	if patch.has("story"):
 		var who: String = patch.story
 		if patch.chapter == STORIES.RETURN:
@@ -556,7 +559,7 @@ func _celebrate(patch: Dictionary) -> void:
 			CraftPage.announce(recipes)
 		if patch.gathered.get("by") == Session.own_id():
 			_show_toast(("%s +1   ·   %d in all" % [RawMaterial.find(kind).title.capitalize(), Session.garden.market.materials[kind]])
-					+ _kept_news(_news_of(recipes)))
+					+ _kept_news(_news_of(recipes)), Time.get_ticks_msec() < _kept_until and _kept.length() > 80)
 		elif not recipes.is_empty():
 			var finder: Dictionary = Session.roster.get(patch.gathered.get("by"), {})
 			_show_toast("%s found the first %s!" % [finder.get("name", "A friend"), RawMaterial.find(kind).title] + _news_of(recipes))
@@ -652,6 +655,9 @@ func _on_told(text: String) -> void:
 	elif menu.visible:
 		menu.tell(text)
 	else:
+		if text.length() > 80:
+			_kept = "\n" + text
+			_kept_until = Time.get_ticks_msec() + 7000
 		_show_toast(text, text.length() > 80)
 
 
@@ -1142,7 +1148,7 @@ func _prompt_text() -> String:
 		return wait_words
 	if first_action == "stump":
 		var cones: int = Session.garden.market.materials.get("pinecone", 0)
-		return "{interact}   Leave %d pinecones" % Market.HAZEL_CONES if cones >= Market.HAZEL_CONES else "Bring %d pinecones for the stump   ·   You have %d" % [Market.HAZEL_CONES, cones]
+		return "{interact}   Leave %d pinecones" % Market.HAZEL_CONES if cones >= Market.HAZEL_CONES else "Bring %d pinecones for the stump   ·   You have %d\nLook for them under the trees." % [Market.HAZEL_CONES, cones]
 	if first_action.begins_with("local/"):
 		return "{interact}   " + Market.LOCAL.FINDS[first_action.get_slice("/", 1)]["verb"]
 	if first_action.begins_with("project/"):
@@ -1272,9 +1278,9 @@ static func _news_of(recipes: Array[String]) -> String:
 ## Gathering goes on for a few more snips, so the news stays under the count that they bring.
 func _kept_news(news: String) -> String:
 	if news != "":
-		_recipe_news = news
-		_recipe_news_until = Time.get_ticks_msec() + 5000
-	return _recipe_news if Time.get_ticks_msec() < _recipe_news_until else ""
+		_kept = news
+		_kept_until = Time.get_ticks_msec() + 5000
+	return _kept if Time.get_ticks_msec() < _kept_until else ""
 
 
 func _show_toast(text: String, is_long := false) -> void:

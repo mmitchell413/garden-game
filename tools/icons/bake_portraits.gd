@@ -68,8 +68,8 @@ func _ready() -> void:
 				camera.size = 0.9
 				middle = Vector3(0.0, 0.25, -0.07)
 			elif id == "hazel":
-				camera.size = 1.25
-				middle = Vector3(0.0, 0.56, -0.05)
+				camera.size = 1.0
+				middle = Vector3(0.0, 0.68, -0.05)
 		camera.look_at_from_position(middle + Vector3(-0.55, 0.12, -1.0) * 5.0, middle)
 		for i in 3:
 			await get_tree().process_frame

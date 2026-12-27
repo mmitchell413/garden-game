@@ -14,6 +14,7 @@ const DIG_REACH := 1.6
 const STANDS_OFF := 0.24
 const DIG_SECONDS := 3.4
 const FUSS_SECONDS := 1.6
+const PEEK_SECONDS := 1.5
 
 var _squirrel := HazelModel.new()
 var _look_wait := 20.0
@@ -22,8 +23,11 @@ var _seed: Species = null
 var _is_digging := false
 var _fuss_left := 0.0
 var _nibble_wait := 3.0
+var _way_to_stump := 0.0
 var _was := PetModel.Pose.STAND
 var _is_coming := false
+## How much longer she looks round before the last dash to the stump, or -1 when she has.
+var _peek_left := -1.0
 
 
 func _init() -> void:
@@ -39,7 +43,7 @@ func _init() -> void:
 	paces = [2.2, 2.6, 4.4, 7.0]
 	eyes_at = Vector3(0.0, 0.54, -0.24)
 	nest_kind = "hollow_stump"
-	nest_spot = Vector3(0.0, 0.17, 0.02)
+	nest_spot = Vector3(-0.09, 0.17, 0.02)
 	nest_door = 1.0
 	waits_in = PetModel.Pose.GROOM
 	# Low enough for her, and high enough to pass over the doorstep of her nest.
@@ -83,12 +87,20 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 			rotation.y = _yaw_to(wait_at)
 			_is_here = true
 			_is_coming = true
+			_peek_left = PEEK_SECONDS
+			_way_to_stump = _flat(from, wait_at)
 			_mode = Mode.STROLL
 			_path.assign([wait_at])
 			_stuck = 0.0
 			model.snap()
 			show()
 	if _is_coming and is_waiting:
+		if _peek_left > 0.0 and _flat(position, wait_at) < _way_to_stump * 0.55:
+			_peek_left -= delta
+			_speed = move_toward(_speed, 0.0, 14.0 * delta)
+			model.pose = PetModel.Pose.SIT
+			_finish(gnomes, delta)
+			return
 		_walk(delta, paces[2])
 		if _mode == Mode.STROLL:
 			_finish(gnomes, delta)
@@ -160,9 +172,9 @@ func _notice(gnome: Gnome, map: MapData, delta: float) -> bool:
 	var spot := ForgottenStash.find_spot(Session.garden, species, Vector2(gnome.position.x, gnome.position.z), ROUND, _dice)
 	if not spot.is_finite():
 		return false
-	var line := _way_beside(MapData.spot_position(spot), map, DIG_REACH, 0.34)
+	var line := _way_beside(MapData.spot_position(spot), map, DIG_REACH, BERTH)
 	var by_the_side := _beside_bed(spot, map)
-	if line.is_empty() or not can_walk(line[-1], by_the_side, map):
+	if line.is_empty() or _flat(gnome.position, by_the_side) > DIG_LEASH - 1.5 or not can_walk(line[-1], by_the_side, map):
 		return false
 	line.append(by_the_side)
 	_seed = species

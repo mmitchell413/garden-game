@@ -782,7 +782,7 @@ func _test_special_materials() -> void:
 	for kind: RawMaterial in special:
 		_check(kind.is_from_hive or Place.find(kind.garden) != null, "%s comes from somewhere" % kind.title)
 		var market := Market.new()
-		var hidden := PieceKind.all().filter(func(piece: PieceKind) -> bool: return piece.craft.has(kind.id))
+		var hidden := PieceKind.all().filter(func(piece: PieceKind) -> bool: return piece.craft.has(kind.id) and piece.friend == "")
 		_check(hidden.size() >= 2, "%s is good for a few things" % kind.title)
 		_check(not hidden.any(market.is_discovered), "nobody knows what to make of %s before finding any" % kind.title)
 		market.materials[kind.id] = 1

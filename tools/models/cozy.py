@@ -463,6 +463,18 @@ def stump_cones():
     save(m, "stump_cones")
 
 
+def stash_heap():
+    """What Hazel leaves where she has buried a seed: two pinecones, one stood on end, and some of their scales."""
+    m = Relief()
+    pinecone(m, (.03, .055, .05), .085, pi/2, .5, 40, 1.1)
+    pinecone(m, (-.055, .050, -.045), .080, 1.15, 2.6, 40, 1.1)
+    for i in range(14):
+        a, r = i*2.4+1, .11+.12*((i*.618) % 1)
+        root = (r*cos(a), .035, r*sin(a))
+        plume(m, root, add(root, (.042*cos(a*1.7), .012, .042*sin(a*1.7))), .019, ("c98a4e", "dba866", "b5763f")[i % 3], normal=Y, thickness=.2)
+    save(m, "stash_heap")
+
+
 def hollow_stump():
     """A hollow stump with a high back and a low doorstep towards +Z. Hazel lies on the moss at 0.16."""
     m = Relief()
@@ -474,12 +486,12 @@ def hollow_stump():
     trunk(m, high, 6, inner=.365, floor=.10, grown=.35)
     moss_pad(m, (0, .055, 0), (.36, .10, .36), 330, 5)
     # Dry leaves she has carried in.
-    for i in range(16):
-        a = i*2.4
-        r = .13+.17*((i*.618) % 1)
-        root = (r*cos(a), .155, r*sin(a))
-        plume(m, root, add(root, (.10*cos(a+1.1), .02, .10*sin(a+1.1))), .032, ("c98a3e", "b5643a", "d9ab56")[i % 3], normal=Y, thickness=.2)
-    moss_pad(m, (-.33, .56, -.24), (.13, .035, .11), 80, 4)
+    for i in range(22):
+        a, turn = i*2.4+.9*sin(i*5.1), i*3.7
+        r = .06+.26*((i*.618) % 1)
+        root = (r*cos(a), .150+.010*(i % 3), r*sin(a))
+        plume(m, root, add(root, (.085*cos(turn), .006*(i % 4), .085*sin(turn))), .026+.010*(i % 3), ("c98a3e", "b5643a", "d9ab56", "8f5a35")[i % 4], normal=Y, thickness=.10)
+    moss_pad(m, (-.335, .505, -.225), (.105, .075, .100), 90, 4)
     moss_pad(m, (.40, .05, .14), (.13, .08, .13), 90, 8)
     for a, y, w in ((3.35, .28, .095), (3.6, .37, .07), (3.15, .20, .06), (-.35, .34, .08), (-.15, .26, .06)):
         shelf_fungus(m, a, .43, y, w)
@@ -505,7 +517,7 @@ def hazel_portrait():
 
 
 ALL = (willow_basket, dog_cushion, landing_rail, zen_portrait, junior_portrait, clover_portrait, flowerpot_hide, pebble_portrait,
-       old_stump, stump_cones, hollow_stump, hazel_portrait)
+       old_stump, stump_cones, stash_heap, hollow_stump, hazel_portrait)
 
 if __name__ == "__main__":
     wanted = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []

@@ -50,13 +50,15 @@ func _ready() -> void:
 	await _take(view, turtle, ToolIcons.Detail.PEBBLE, false)
 	turtle.free()
 	var squirrel := HazelModel.new()
-	squirrel.pose = PetModel.Pose.GROOM
+	squirrel.pose = PetModel.Pose.SIT
 	view.add_child(squirrel)
 	squirrel.snap()
-	camera.size = 1.4
-	middle = Vector3(0.0, 0.52, -0.05)
-	camera.look_at_from_position(middle + Vector3(-0.8, 0.12, -1.0) * 5.0, middle)
-	await _take(view, squirrel, ToolIcons.Detail.HAZEL, false)
+	squirrel._rig.set_bone_pose_scale(squirrel._index.tail_0, Vector3.ONE * 0.001)
+	sun.light_energy = 0.8
+	camera.size = 0.74
+	middle = Vector3(0.0, 0.83, -0.2)
+	camera.look_at_from_position(middle + Vector3(-0.22, 0.04, -1.0) * 5.0, middle)
+	await _take(view, squirrel, ToolIcons.Detail.HAZEL, true)
 	get_tree().quit()
 
 

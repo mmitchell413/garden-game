@@ -256,10 +256,11 @@ never drops. At step 3 each one starts to help, and one of Zen, Junior, Pebble a
 Companions page. After dusk **Zen** stares at animals that your journal is missing. **Junior** sniffs
 out the day's find or something to gather outside the garden fence and leads you there, up to three
 times a day. **Pebble** goes to rest beside the plant that will need you soonest, whether for water or for
-picking. **Hazel** buries a seed at the edge of a bed every few days and forgets it, so a surprise seedling comes up
-there the next morning. When the bed has filled up by then, the seed goes in your seed box. As your best friend, Zen keeps watch by day too, Junior brings you two of the
-garden's materials once a day, Pebble tells you what the plant needs and when, and Hazel buries seeds
-every other day instead of every third, some of them rare.
+picking. **Hazel** buries a seed at the edge of a bed every few days, leaves pinecones on top and
+forgets it, so a surprise seedling comes up there the next morning. When the bed has filled up by then,
+the seed goes in your seed box. As your best friend, Zen keeps watch by day too, Junior brings you two
+of the garden's materials once a day, Pebble tells you what the plant needs and when, and Hazel buries
+seeds every other day instead of every third, some of them rare.
 
 A devoted companion, at step 4, deserves a place of its own. Craft Zen's willow basket, Junior's big
 cushion, Pebble's flowerpot hideaway, Hazel's hollow stump and Clover's landing rail under **Inventory → Craft**, and place them like any decoration. Zen,

@@ -39,7 +39,7 @@ const TALENTS := {
 	"junior": ["The nose", "Outside the fence he leads you to things to find. Best friends: a daily gift.", "He leads you to things to find, and brings you a gift once a day."],
 	"clover": ["Seed finder", "She finds seeds every third gardening day.", "She finds seeds every third gardening day, and one extra."],
 	"pebble": ["Slow and steady", "She rests beside the plant that needs you soonest. Best friends: she says what it needs, and when.", "She rests beside the plant that will need you soonest, and tells you what it needs and when."],
-	"hazel": ["Forgotten stash", "She buries a seed in a bed now and then, and a surprise comes up. Best friends: more often, and rarer.", "She buries seeds in your beds, rare ones too, and a surprise comes up where she forgot one."],
+	"hazel": ["Forgotten stash", "When she helps, she buries a seed in a bed every few days, and a surprise comes up. Best friends: more often, and rarer.", "When she helps, she buries seeds in your beds, rare ones too, and a surprise comes up where she forgot one."],
 }
 ## What there is to make for each, in a few words.
 const OWN := {
@@ -272,7 +272,7 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 12)
 	add_child(CozyTheme.heading("Garden companions"))
 	add_child(_hint)
-	_friends.columns = 4
+	_friends.columns = Market.COMPANIONS.size()
 	for way: String in ["h_separation", "v_separation"]:
 		_friends.add_theme_constant_override(way, 10)
 	add_child(_friends)
