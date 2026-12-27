@@ -13,6 +13,8 @@ var favorite := -1
 ## same name. The old file is copied once and left alone, so an older version still finds it.
 var path := "user://garden_photos.dat"
 var readable := true
+## The old album is intact, but its pictures found no room in the new folder.
+var needs_room := false
 
 
 func folder() -> String:
@@ -23,6 +25,7 @@ func read() -> void:
 	pictures.clear()
 	favorite = -1
 	readable = true
+	needs_room = false
 	var list := folder().path_join(LIST)
 	var is_old := not FileAccess.file_exists(list)
 	if is_old and not FileAccess.file_exists(path):
@@ -45,6 +48,7 @@ func read() -> void:
 	readable = true
 	if is_old:
 		readable = _move_in(found, chosen)
+		needs_room = not readable
 		return
 	pictures = found
 	favorite = chosen

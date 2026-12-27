@@ -31,6 +31,11 @@ var _stamps: Array[Button] = []
 ## Which photograph is open, or was last. The page of small prints is the one that holds it.
 var _page := 0
 var _is_sheet := true
+## The place of the small print under the mouse, or -1.
+var _hovered := -1
+## Smooth wheels and trackpads send parts of a notch.
+var _wheel := 0.0
+var _is_stick_pushed := false
 ## Whether the photograph was opened from the small prints, which going back then returns to.
 var _from_sheet := false
 var _confirm := false
@@ -52,9 +57,10 @@ func open(message := "") -> void:
 	_page = 0
 	_is_sheet = true
 	_refresh()
+	_focus_sheet()
+	# Last, because the small print that gets the focus describes itself.
 	if message != "":
 		_caption.text = message
-	_focus_sheet()
 
 
 ## Shows the photograph that was just taken.
@@ -195,8 +201,13 @@ func _make_tile(place: int) -> Button:
 	tile.add_child(pin)
 	tile.pressed.connect(func() -> void: _show_photo(_first() + place))
 	tile.focus_entered.connect(func() -> void: _point_at(_first() + place))
-	tile.mouse_entered.connect(func() -> void: _caption.text = _describe(_first() + place))
-	tile.mouse_exited.connect(func() -> void: _caption.text = _describe(_page))
+	tile.mouse_entered.connect(func() -> void:
+		_hovered = place
+		_caption.text = _sheet_caption())
+	tile.mouse_exited.connect(func() -> void:
+		if _hovered == place:
+			_hovered = -1
+			_caption.text = _sheet_caption())
 	tile.gui_input.connect(_on_wheel)
 	_tiles.append(tile)
 	return tile
@@ -207,6 +218,16 @@ func _point_at(index: int) -> void:
 	_caption.text = _describe(index)
 
 
+## Describes the small print under the mouse, or else the one with the focus.
+func _sheet_caption() -> String:
+	var index := _first() + _hovered
+	if _hovered >= 0 and index < album.pictures.size():
+		return _describe(index)
+	if album.pictures.is_empty() or _tiles.any(func(tile: Button) -> bool: return tile.has_focus()):
+		return _describe(_page)
+	return "Choose a photo to see it large."
+
+
 ## The first photograph on the open page of small prints.
 func _first() -> int:
 	return _page - _page % PER_PAGE
@@ -215,14 +236,29 @@ func _first() -> int:
 func _on_wheel(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button and button.pressed and button.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		_turn(1 if button.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+		_wheel += (button.factor if button.factor > 0.0 else 1.0) * (1.0 if button.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1.0)
+		if absf(_wheel) >= 0.99:
+			_turn(signi(roundi(_wheel)))
+			_wheel = 0.0
 		accept_event()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
-	if event.is_action_pressed("ui_page_down", true) or event.is_action_pressed("ui_page_up", true):
+	if event is InputEventJoypadMotion:
+		if _push_stick(event):
+			get_viewport().set_input_as_handled()
+		return
+	# This button may answer a friend's trip first.
+	if not Session.trip.is_empty() and event.is_action_pressed("decline"):
+		return
+	if event.is_action_pressed("ui_home") or event.is_action_pressed("ui_end"):
+		_page = 0 if event.is_action_pressed("ui_home") else maxi(0, album.pictures.size() - 1)
+		_refresh()
+		if _is_sheet:
+			_focus_sheet()
+	elif event.is_action_pressed("ui_page_down", true) or event.is_action_pressed("ui_page_up", true):
 		_turn(1 if event.is_action_pressed("ui_page_down", true) else -1)
 	elif event.is_action_pressed("ui_cancel") and has_way_back():
 		show_sheet()
@@ -243,6 +279,19 @@ func _stamp_art(stamp: Button) -> void:
 	stamp.draw_circle(at, 4, Palette.MUSTARD, true, -1, true)
 
 
+## The right stick turns once for each push.
+func _push_stick(event: InputEvent) -> bool:
+	if not event.is_action("look_down") and not event.is_action("look_up"):
+		return false
+	var push := event.get_action_strength("look_down") - event.get_action_strength("look_up")
+	if absf(push) < 0.3:
+		_is_stick_pushed = false
+	elif absf(push) > 0.6 and not _is_stick_pushed:
+		_is_stick_pushed = true
+		_turn(1 if push > 0.0 else -1)
+	return true
+
+
 ## One photograph further, or one page of small prints.
 func _turn(step: int) -> void:
 	var last := maxi(0, album.pictures.size() - 1)
@@ -253,13 +302,12 @@ func _turn(step: int) -> void:
 		_page = _first() + step * PER_PAGE
 	else:
 		return
+	var held: Button = _previous if _previous.has_focus() else _next if _next.has_focus() else null
 	_refresh()
 	if had_focus:
 		_focus_sheet()
-	elif _previous.disabled and _previous.has_focus():
-		_next.grab_focus()
-	elif _next.disabled and _next.has_focus():
-		_previous.grab_focus()
+	elif held and held.disabled:
+		(_next if held == _previous else _previous).grab_focus()
 
 
 ## Whether leaving goes back to the small prints first.
@@ -276,10 +324,13 @@ func _refresh() -> void:
 	_photo.visible = not _is_sheet
 	for button in [_all, _pin, _delete]:
 		button.visible = not _is_sheet
-	_caption.text = _describe(_page)
 	if _is_sheet:
 		_refresh_sheet(count)
+		_skip_disabled()
+		_caption.text = _sheet_caption()
 		return
+	_hovered = -1
+	_caption.text = _describe(_page)
 	_number.text = "%d of %d" % [_page + 1, count] if count else ""
 	_previous.disabled = _page == 0
 	_next.disabled = _page >= count - 1
@@ -287,6 +338,18 @@ func _refresh() -> void:
 	_delete.disabled = _pin.disabled
 	_pin.text = "Unframe" if count and _page == album.favorite else "Frame at cottage"
 	_print.texture = album.texture(_page)
+	_skip_disabled()
+
+
+## A controller would otherwise stop at buttons that do nothing.
+func _skip_disabled() -> void:
+	for button in [_previous, _next]:
+		button.focus_mode = Control.FOCUS_NONE if button.disabled else Control.FOCUS_ALL
+
+
+## Whether there is more than fits on one page.
+func has_more() -> bool:
+	return album != null and album.pictures.size() > (PER_PAGE if _is_sheet else 1)
 
 
 func _refresh_sheet(count: int) -> void:
@@ -335,12 +398,13 @@ func _refresh_stamps() -> void:
 
 func _describe(index: int) -> String:
 	if not album.readable:
-		return "Album could not be read."
+		return "Your photos are safe, but there is no room to open the album. Free some disk space and start the game again." if album.needs_room else "Album could not be read."
 	if index >= album.pictures.size():
 		return "Photograph each season and center wildlife in the frame."
 	var photo := album.pictures[index]
 	var subject: String = photo.animal + "   ·   " if photo.animal != "" else ""
-	return "%s%s   ·   %s" % [subject, Place.find(photo.place).title, GardenCalendar.label(photo.day)]
+	var framed := "   ·   Framed at cottage" if index == album.favorite else ""
+	return "%s%s   ·   %s%s" % [subject, Place.find(photo.place).title, GardenCalendar.label(photo.day), framed]
 
 
 func _frame() -> void:

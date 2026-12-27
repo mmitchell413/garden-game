@@ -56,7 +56,7 @@ Press **P** or D-pad left to compose a photograph. Use the tool button to take
 the picture and LT or **Q** to zoom. Open the album with
 **J** or the controller's View button, or find it later in the journal under Photos. The viewfinder shows a name when an animal is close enough
 and near the center. The album shows your pictures as small prints, newest first. Turn its pages
-with the buttons, the mouse wheel or Page Up and Page Down, and choose a print to see it large.
+with the buttons, the mouse wheel, the right stick or Page Up and Page Down (Home and End go to either end), and choose a print to see it large.
 Keep a picture of each season and each of eight animals to
 fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame at
 cottage** to put a favorite on an easel by the door. Take as many photos as you like. They stay

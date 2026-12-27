@@ -1495,6 +1495,22 @@ func _test_album(menu: GardenMenu, room: Vector2) -> void:
 	back.pressed = true
 	book._unhandled_input(back)
 	_check(menu.visible and book._is_sheet and book._first() == 24 and book._tiles[5].has_focus(), "going back returns to the same small print")
+	_equal(menu._rail_buttons.photos.get_child(0).text, "30", "the list of pages counts the photos")
+	album.remove(0)
+	book.open("Could not save the photo.")
+	_equal(book._caption.text, "Could not save the photo.", "a problem is not talked over by the first small print")
+	_equal(menu._rail_buttons.photos.get_child(0).text, "29", "the count follows a deleted photo")
+	_equal(book._previous.focus_mode, Control.FOCUS_NONE, "the focus skips a button that does nothing")
+	book._tiles[2].mouse_entered.emit()
+	book._turn(1)
+	_equal(book._caption.text, book._describe(14), "the caption stays with the print under the mouse")
+	for push: float in [0.7, 0.9, 0.1, 0.8]:
+		var stick := InputEventJoypadMotion.new()
+		stick.device = Controls.SCRIPTED_PAD
+		stick.axis = JOY_AXIS_RIGHT_Y
+		stick.axis_value = push
+		book._unhandled_input(stick)
+	_equal(book._first(), 24, "each push of the stick turns one page")
 	while not album.pictures.is_empty():
 		album.remove(0)
 	book.open()
