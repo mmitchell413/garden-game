@@ -11,16 +11,10 @@ const SPOTS := {
 	"bed/0": ["reef", Vector2(50.6, -5.0), 2.2], "bed/1": ["reef", Vector2(55.2, -5.4), 2.2],
 	"bed/2": ["reef", Vector2(51.2, -10.0), 2.2], "bed/3": ["reef", Vector2(56.0, -10.4), 2.2],
 	"bed/4": ["reef", Vector2(51.8, -15.2), 2.2], "bed/5": ["reef", Vector2(56.6, -15.0), 2.2],
-	"reef/0": ["reef", Vector2(60.0, 9.6), REACH], "reef/1": ["reef", Vector2(53.2, 13.8), REACH],
-	"reef/2": ["reef", Vector2(50.6, 26.6), REACH], "reef/3": ["reef", Vector2(47.4, 17.8), REACH],
-	"roots/0": ["mangroves", Vector2(-1.9, -57.6), 3.4], "roots/1": ["mangroves", Vector2(5.6, -57.8), 3.4],
-	"roots/2": ["mangroves", Vector2(13.0, -57.6), 3.4], "deep": ["mangroves", Vector2(7.6, -69.4), 5.0],
 	"bank": ["mangroves", Vector2(1.0, -49.8), 4.2], "glow": ["mangroves", Vector2(13.6, -66.0), REACH],
 	"vine/0": ["vanilla", Vector2(-49.6, 25.8), 2.4], "vine/1": ["vanilla", Vector2(-54.0, 26.8), 2.4],
 	"vine/2": ["vanilla", Vector2(-55.2, 31.0), 2.4], "vine/3": ["vanilla", Vector2(-51.8, 33.0), 2.4],
 	"vine/4": ["vanilla", Vector2(-48.4, 30.8), 2.4], "vine/5": ["vanilla", Vector2(-51.0, 20.4), 2.4],
-	"grove/0": ["vanilla", Vector2(-42.6, 30.6), REACH], "grove/1": ["vanilla", Vector2(-50.2, 38.2), REACH],
-	"grove/2": ["vanilla", Vector2(-59.0, 25.8), REACH],
 }
 ## "stirs" is how often somebody stirred the glowing water, "pieces" how many corals still hang on
 ## the frame, "pods/0" how many pods a vine carries, and "set/0" the night on which each mangrove
@@ -29,11 +23,9 @@ const RECORDS: Array[String] = ["stirs", "pieces", "pods/0", "pods/1", "pods/2",
 	"set/0", "set/1", "set/2", "set/3", "set/4", "set/5", "set/6", "set/7", "set/8", "set/9"]
 enum Coral { BARE, YOUNG, GROWN }
 enum Vine { LEAVES, FLOWER, GREEN, RIPE }
-const ON_REEF: Array[String] = ["queen_parrotfish", "queen_conch", "reef_squid", "christmas_tree_worm", "spiny_lobster", "diadema"]
-const IN_ROOTS: Array[String] = ["mangrove_crab", "spoonbill", "brown_pelican", "lined_seahorse"]
-const IN_GROVE: Array[String] = ["melipona", "sloth", "red_eyed_frog", "keel_toucan", "blue_morpho"]
-const POOLS := {"reef": ON_REEF, "roots": IN_ROOTS, "grove": IN_GROVE}
-const PLACES := {"reef": 4, "roots": 3, "grove": 3}
+const ON_REEF: Array[String] = ["queen_parrotfish", "queen_conch", "reef_squid", "christmas_tree_worm", "spiny_lobster", "diadema", "jellyfish"]
+## How many kinds come to the reef before any coral has grown up. Each one that does brings another.
+const FIRST_GUESTS := 2
 const BEDS := 6
 ## How many corals the frame holds, and how many nights they hang there.
 const PIECES := 2
@@ -181,28 +173,18 @@ static func vine(number: int, day: int, hour: float, market: Market) -> Vine:
 
 # --- What is where --------------------------------------------------------------------------------
 
-## Who is at a spot today, or "". A reef with more corals has more guests.
-static func visitor(what: String, _day: int, market: Market) -> String:
-	if what == "deep":
-		return "manatee" if is_manatee_day(market) else ""
-	var group := what.get_slice("/", 0)
+## Who swims at the reef today. A reef with more corals has more guests.
+static func guests(_day: int, market: Market) -> Array[String]:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%s %d" % [group, market.nights])
-	var about := shuffled(POOLS[group], rng)
-	var most := 2 if group != "reef" else mini(2 + _count(Coral.GROWN, market) / 2, PLACES["reef"])
-	about.resize(rng.randi_range(most - 1, most))
-	while about.size() < PLACES[group]:
-		about.insert(rng.randi() % (about.size() + 1), "")
-	return about[_number(what)]
-
-
-static func _is_visit(what: String) -> bool:
-	return what == "deep" or what.get_slice("/", 0) in POOLS
+	rng.seed = hash("reef %d" % market.nights)
+	var ids := shuffled(ON_REEF, rng)
+	ids.resize(mini(FIRST_GUESTS + _count(Coral.GROWN, market), ON_REEF.size()))
+	if is_manatee_day(market):
+		ids.append("manatee")
+	return ids
 
 
 static func is_offered(what: String, day: int, hour: float, market: Market) -> bool:
-	if _is_visit(what):
-		return visitor(what, day, market) != ""
 	match what.get_slice("/", 0):
 		"frame":
 			return not is_hanging(market) and _count(Coral.BARE, market) > 0
@@ -220,12 +202,10 @@ static func is_offered(what: String, day: int, hour: float, market: Market) -> b
 
 
 static func is_done(what: String, _day: int, _hour: float, market: Market) -> bool:
-	return (_is_visit(what) or what == "glow") and _is_seen(what, market)
+	return what == "glow" and _is_seen(what, market)
 
 
 static func prompt(what: String, _day: int, _hour: float, market: Market) -> String:
-	if _is_visit(what):
-		return "Look again" if _is_seen(what, market) else "Take a look"
 	match what.get_slice("/", 0):
 		"frame":
 			return "Hang broken corals on the frame"
@@ -262,15 +242,9 @@ static func hint(what: String, day: int, hour: float, market: Market) -> String:
 			return "Ten young mangroves hold the bank now." if seedlings(market) >= SEEDLINGS else "One seedling a day. Tomorrow another will have floated in."
 		"glow":
 			return "Still, dark water. It keeps a secret for after %d PM." % int(DARK - 12.0)
-		"deep":
-			return "Only the sea grass moves down there today."
 		"vine":
 			return _about_vine(_number(what), day, hour, market)
-		"reef":
-			return "A puff of sand, and whoever it was is gone."
-		"roots":
-			return "Only roots, and bubbles in the mud."
-	return "Leaves, and somebody's voice farther up."
+	return ""
 
 
 static func _about_vine(number: int, day: int, hour: float, market: Market) -> String:
@@ -296,12 +270,6 @@ static func _nights(count: int) -> String:
 static func act(what: String, day: int, hour: float, market: Market) -> Dictionary:
 	if not is_offered(what, day, hour, market):
 		return {}
-	if _is_visit(what):
-		var id := visitor(what, day, market)
-		if _is_seen(what, market):
-			return meet_again(id, market)
-		put_mark(GARDEN, what, market, market.nights)
-		return meet(id, market)
 	if what == "glow":
 		put_mark(GARDEN, "stirs", market, maxi(mark(GARDEN, "stirs", market), 0) + 1)
 		if _is_seen(what, market):
@@ -331,7 +299,7 @@ static func _set_coral(market: Market) -> Dictionary:
 	if _count(Coral.BARE, market) == 0:
 		market.coins += REEF_THANKS
 		return worked(market, "The last bare patch has its coral.\nThe fishers saw what you did here, and left %d coins." % REEF_THANKS)
-	return worked(market, "The coral sits firmly on the rock, and will grow over the edge by itself.\nEvery second coral that grows up brings another guest to the reef.")
+	return worked(market, "The coral sits firmly on the rock, and will grow over the edge by itself.\nEach coral that grows up brings another guest to the reef.")
 
 
 static func _set_seedling(market: Market) -> Dictionary:
@@ -359,16 +327,12 @@ static func _tend(number: int, market: Market) -> Dictionary:
 		else "Edmond Albius found this way in 1841, when he was twelve. The pod will be ripe in %s." % _nights(RIPENING)))
 
 
-static func news(open: Array, day: int, market: Market, _weather: Weather) -> PackedStringArray:
+static func news(open: Array, day: int, market: Market, weather: Weather) -> PackedStringArray:
 	var lines := PackedStringArray()
 	if is_hanging(market) and nights_to_hang(market) == 0 and _count(Coral.BARE, market) > 0:
 		lines.append("The corals on the frame are ready to set out on the reef.")
 	else:
-		for spot: int in PLACES["reef"]:
-			var id := visitor("reef/%d" % spot, day, market)
-			if id != "":
-				lines.append("On the reef: %s." % _lower(Market.LOCAL.FINDS[id]["clue"]))
-				break
+		lines.append("On the reef: %s." % _lower(Fauna.KINDS[guests(day, market)[0]]["clue"]))
 	if "mangroves" in open and is_manatee_day(market):
 		lines.append("Something big is breathing on the far side of the boardwalk.")
 	if "vanilla" in open:
@@ -378,7 +342,7 @@ static func news(open: Array, day: int, market: Market, _weather: Weather) -> Pa
 			lines.append("Vanilla pods are ripe on %d vine%s." % [ripe, "" if ripe == 1 else "s"])
 		elif flowers > 0:
 			lines.append("Vanilla flowers are open on %d vine%s until noon." % [flowers, "" if flowers == 1 else "s"])
-	return lines
+	return with_clue(GARDEN, lines, day, market, weather)
 
 
 static func _lower(words: String) -> String:

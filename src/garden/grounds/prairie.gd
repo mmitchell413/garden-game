@@ -199,8 +199,4 @@ static func news(open: Array, day: int, market: Market, weather: Weather) -> Pac
 		lines.append("%s tall enough to mow." % ("One is" if tall == 1 else COUNT[tall] + " are"))
 	if "windmill" in open:
 		lines.append("Sunflowers are out on the hill." if has_sunflowers(day) else "The wind left a tumbleweed on the hill.")
-	var clue := Fauna.news(GARDEN, day, market.grounds, weather.on(day).kind == DayWeather.Kind.STORM if weather else false, lines.is_empty(), market.finds)
-	if clue != "":
-		# First, because the card is short and the animal is gone tomorrow.
-		lines.insert(0, clue)
-	return lines
+	return with_clue(GARDEN, lines, day, market, weather)

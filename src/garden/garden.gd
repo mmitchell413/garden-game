@@ -1799,7 +1799,7 @@ func photograph(index: int, is_bird: bool, hour: float, distance: float) -> Dict
 func photograph_wild(id: String, hour: float, distance: float, is_stormy := false) -> Dictionary:
 	if not is_finite(distance) or distance <= 0.0 or distance > Fauna.photo_range(id) or not Fauna.is_out(id, hour):
 		return {}
-	if not id in Fauna.roster(Place.here.id, current_day, market.grounds, is_stormy) or market.met_on.get(id, -1) == market.nights:
+	if not id in Fauna.today(Place.here.id, current_day, market, is_stormy) or market.met_on.get(id, -1) == market.nights:
 		return {}
 	market.met_on[id] = market.nights
 	market.finds[id] = market.finds.get(id, 0) + 1

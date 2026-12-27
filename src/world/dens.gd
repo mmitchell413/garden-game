@@ -12,6 +12,13 @@ const MODELS := {
 
 static func build(kind: String, size: float) -> Node3D:
 	var den := Node3D.new()
+	if kind == "hay":
+		# The stack of a pika, under the edge of a rock.
+		var stack := preload("res://src/world/find_model.gd").build("haypile")
+		stack.scale = Vector3.ONE * 3.2 * size
+		stack.rotation.y = PI
+		den.add_child(stack)
+		return den
 	var model := GardenKit.part(den, MODELS[kind], GardenKit.Finish.WILDLIFE, Color.WHITE)
 	model.scale = Vector3.ONE * {"burrow": 1.7 * size, "hole": 1.25 * size, "sett": 2.0 * size, "nest": 1.9 * size, "molehill": size}[kind]
 	return den

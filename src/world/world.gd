@@ -145,9 +145,9 @@ func _match_place() -> void:
 		_grounds.waters = ground.stream_materials
 		_grounds.build(_map, ground.ground_material, _backdrop)
 	if _grounds:
-		wildlife.settle(_grounds.trunks(), _grounds.thickets())
+		wildlife.settle(_grounds.trunks(), _grounds.thickets(), _grounds.seats())
 	else:
-		wildlife.settle([], [])
+		wildlife.settle([], [], [] as Array[Vector3])
 	_zen.wildlife = wildlife
 	_junior.haunts = wildlife.land()
 	_nodes = NodesView.new()

@@ -813,7 +813,7 @@ static func _animals(group: Group) -> Array[String]:
 
 
 static func _wild_today() -> Array[String]:
-	return Fauna.roster(Place.here.id, Session.clock.day, Session.garden.market.grounds, Session.today().kind == DayWeather.Kind.STORM)
+	return Fauna.today(Place.here.id, Session.clock.day, Session.garden.market, Session.today().kind == DayWeather.Kind.STORM)
 
 
 func _show_animals(move_focus: bool, group: Group) -> void:

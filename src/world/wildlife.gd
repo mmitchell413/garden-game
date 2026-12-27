@@ -277,9 +277,9 @@ func land() -> Haunts:
 
 
 ## Learns the land once everything stands on it. "trunks" are the trees of the grounds, and
-## "thickets" the plants there that would hide an animal.
-func settle(trunks: Array[MeshInstance3D], thickets: Array) -> void:
-	_haunts.build(_wild, Place.here.map(), Place.here.id, _foliage, _scenery, trunks, thickets)
+## "thickets" the plants there that would hide an animal, and "seats" more places to land.
+func settle(trunks: Array[MeshInstance3D], thickets: Array, seats: Array[Vector3]) -> void:
+	_haunts.build(_wild, Place.here.map(), Place.here.id, _foliage, _scenery, trunks, thickets, seats)
 	_roster_key = ""
 
 
@@ -287,14 +287,15 @@ func settle(trunks: Array[MeshInstance3D], thickets: Array) -> void:
 func _call_roamers(at_once := false) -> void:
 	var market := Session.garden.market
 	var stormy := Session.today().kind == DayWeather.Kind.STORM
-	var key := "%s %d %s %d %s" % [Place.here.id, Session.clock.day, market.grounds.keys(), market.gardens.size(), stormy]
+	var called := Fauna.guests(Place.here.id, Session.clock.day, market)
+	var key := "%s %d %s %d %s %s" % [Place.here.id, Session.clock.day, market.grounds.keys(), market.gardens.size(), stormy, called]
 	if key != _roster_key:
 		_roster_key = key
 		for roamer: Roamer in roamers.values():
 			roamer.leave()
 		roamers.clear()
 		_waiting.clear()
-		for id in Fauna.roster(Place.here.id, Session.clock.day, market.grounds, stormy):
+		for id in Fauna.roster(Place.here.id, Session.clock.day, market.grounds, stormy, called):
 			for i: int in Fauna.KINDS[id].get("count", 1):
 				_waiting.append(ROAMERS + Fauna.KINDS.keys().find(id) * FAMILY + i)
 	while not _waiting.is_empty():

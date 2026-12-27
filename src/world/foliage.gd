@@ -204,7 +204,7 @@ func _needle_tint(tint: Color, spin: float) -> Color:
 ## A short, twisted trunk under a silvery crown.
 func _add_olive(at: Vector3, height: float) -> void:
 	_add_body(at, height * 0.09, height)
-	_trunk(OLIVE_MODEL, at, height, _rng.randf() * TAU)
+	trunks.append(_trunk(OLIVE_MODEL, at, height, _rng.randf() * TAU))
 	var crown := at + Vector3.UP * height * 0.72
 	for i in 8:
 		var out := Vector3(cos(i * 2.4), _rng.randf_range(-0.25, 0.4), sin(i * 2.4)) * height * _rng.randf_range(0.16, 0.27)
@@ -215,6 +215,8 @@ func _add_olive(at: Vector3, height: float) -> void:
 func _add_palm(at: Vector3, height: float) -> Vector3:
 	_add_body(at, 0.35, height)
 	var wood := _trunk(PALM_MODEL, at, height, _rng.randf() * TAU)
+	wood.set_meta(&"palm", true)
+	trunks.append(wood)
 	wood.scale.x *= _rng.randf_range(0.83, 1.17)
 	var from := wood.transform * Vector3(0.17, 1, 0)
 	for i in 13:
@@ -234,6 +236,7 @@ func _add_mangrove(at: Vector3, height: float) -> void:
 	wood.rotation.y = _rng.randf() * TAU
 	wood.scale = Vector3.ONE * height
 	add_child(wood)
+	trunks.append(wood.get_child(0))
 	var tint: Color = MANGROVE_GREENS[_rng.randi() % MANGROVE_GREENS.size()]
 	var crown := at + Vector3.UP * height * 0.8
 	_add_cluster(crown + Vector3.UP * height * 0.07, height * 0.2, tint.lightened(0.05))
