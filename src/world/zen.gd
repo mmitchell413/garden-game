@@ -64,6 +64,9 @@ func rest() -> void:
 	_was_at.clear()
 	_path.clear()
 	_mode = Mode.REST
+	_pet_left = 0.0
+	_calm = 0.0
+	_turn_to = NAN
 
 
 ## Somebody waved, so he comes over.
@@ -120,7 +123,21 @@ func shadow(gnomes: Dictionary[int, Gnome], delta: float) -> void:
 
 
 ## One step of his day, on the host's computer.
-func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float) -> void:
+func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at := Vector3.INF) -> void:
+	if wait_at.is_finite():
+		# Keep resting and accepting strokes, even when everyone goes through a door.
+		if not _is_here:
+			position = wait_at
+			_is_here = true
+			show()
+		_speed = 0.0
+		_calm += delta
+		var pose := ZenModel.Pose.SLEEP if _calm >= SLEEP_AFTER else ZenModel.Pose.LIE if _calm >= LIE_AFTER else ZenModel.Pose.SIT
+		if _mode != Mode.REST or model.pose != pose:
+			_settle(pose, 6.0)
+		_turn(delta)
+		_finish(gnomes, delta)
+		return
 	var gnome := _companion(gnomes)
 	if not gnome:
 		if _is_here:
@@ -309,7 +326,12 @@ func _walk(delta: float, pace: float) -> void:
 		wanted = minf(wanted, 0.5 + 2.5 * way.length())
 	_speed = move_toward(_speed, wanted, 11.0 * delta)
 	var step := minf(_speed * delta, way.length())
-	position += way.normalized() * step
+	var next := position + way.normalized() * step
+	# A trail can change after he sets off. Never stop inside a bed, even for one step.
+	if not _is_indoors(next) and Session.garden.layout.bed_at(MapData.square_at(next)):
+		_settle(ZenModel.Pose.SIT, 0.5)
+		return
+	position = next
 	_stuck = _stuck + delta if step < 0.2 * delta else 0.0
 	if _stuck > 1.5:
 		_settle(ZenModel.Pose.SIT, 4.0)
@@ -428,10 +450,17 @@ func can_walk(from: Vector3, to: Vector3, map: MapData) -> bool:
 		return false
 	var steps := ceili(_flat(from, to) / STEP)
 	if not _is_indoors(from):
-		# Close enough together that he can't cut the corner of a bed.
-		for i in range(1, steps * 4):
-			if Session.garden.layout.bed_at(MapData.square_at(from.lerp(to, i / (steps * 4.0)))):
+		# A diagonal can clip a corner between two samples. Check both adjoining squares.
+		var layout := Session.garden.layout
+		var last := MapData.square_at(from)
+		for i in range(1, steps + 1):
+			var square := MapData.square_at(from.lerp(to, float(i) / steps))
+			if layout.bed_at(square):
 				return false
+			if square.x != last.x and square.y != last.y:
+				if layout.bed_at(Vector2i(last.x, square.y)) or layout.bed_at(Vector2i(square.x, last.y)):
+					return false
+			last = square
 	var height := from.y
 	for i in range(1, steps):
 		var at := _ground(from.lerp(to, float(i) / steps), height)

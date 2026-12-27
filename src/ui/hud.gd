@@ -832,7 +832,8 @@ func _first_target() -> String:
 		return _local_target()
 	var first := Session.garden.first_days
 	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
-	var invite := Session.trail_leader == 0 and Session.garden.market.clover_days > 0
+	var following := Session.garden.market.companion_mode("clover") == "follow"
+	var invite := following and Session.trail_leader == 0 and Session.garden.market.clover_days > 0
 	var outing := Session.garden.outing
 	if outing.day == Session.clock.day and outing.action(Session.clock.hour, Session.garden.market) != "":
 		var point := outing.point(Place.here.map(), first, Session.garden.market)
@@ -843,6 +844,8 @@ func _first_target() -> String:
 	if verb != "" and verb != "Wave" and feet.distance_to(project.point()) <= project.REACH and _belt._is_facing(project.point()):
 		return project.token()
 	var action := first.nearby(Session.clock.day, feet, invite)
+	if action == "call" and not following:
+		action = ""
 	if outing.displayed >= 0 and outing.next_scene() >= 0 and feet.distance_to(outing.FRAME) <= outing.REACH:
 		if _belt._is_facing(outing.FRAME) and (action == "" or feet.distance_to(outing.FRAME) < feet.distance_to(first.spot(action))):
 			return outing.display_token()

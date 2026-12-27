@@ -36,6 +36,11 @@ func greet() -> void:
 	_look = 1.4
 
 
+## A bird in flight finishes landing before she stays.
+func landing() -> Vector3:
+	return _landing
+
+
 ## Probe for a perch to the left of the tools. Keep the bird out of the center of the view.
 func _perch(gnome: Gnome, map: MapData, bond: int) -> Vector3:
 	var space := get_world_3d().direct_space_state
@@ -56,18 +61,19 @@ func _perch(gnome: Gnome, map: MapData, bond: int) -> Vector3:
 	return gnome.position + gnome.basis.z * 0.9
 
 
-func follow(gnome: Gnome, map: MapData, bond: int, delta: float, perch := Vector3.INF) -> void:
+func follow(gnome: Gnome, map: MapData, bond: int, delta: float, perch := Vector3.INF, staying := false) -> void:
 	_time += delta
 	_look = maxf(0.0, _look - delta)
 	var distance := position.distance_to(gnome.position)
 	var guiding := perch.is_finite()
-	if not _landing.is_finite() or (not guiding and distance > 12.0) or (guiding and position.distance_to(perch) > 12.0):
+	var far := position.distance_to(perch) > 12.0 if guiding else distance > 12.0
+	if not _landing.is_finite() or far or (staying and _landing != perch):
 		_landing = perch if guiding else _perch(gnome, map, bond)
 		position = _landing
 		_progress = 1.0
 		rotation.y = atan2(gnome.position.x - position.x, gnome.position.z - position.z)
 		show()
-	elif _progress >= 1.0 and (guiding or distance > 3.15 or distance < 0.72 or _look > 1.3):
+	elif not staying and _progress >= 1.0 and (guiding or distance > 3.15 or distance < 0.72 or _look > 1.3):
 		var next := perch if guiding else _perch(gnome, map, bond)
 		if next.distance_to(position) > 0.28:
 			_start = position

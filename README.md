@@ -29,13 +29,13 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | B | Build: beds, paths, water, supports and covers |
 | Tab | Open the menu where you left it |
 | I | Inventory for the tool in hand, with four shared stores and Craft |
-| J | Journal of plants, record sizes, wildlife, fish, ribbons and photos |
+| J | Journal of plants, record sizes, companions, wildlife, fish, ribbons and photos |
 | M | Places: your gardens and the neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
 | C | Today: what the garden needs, the calendar and forecast, and letters |
 | E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, brush the flowers of a crop, or pet Zen |
 | Y and N | Agree to a trip a friend suggests, or not yet |
-| G | Wave, which also calls Zen over |
+| G | Wave, which also calls Zen over while he's following |
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Friends, settings, all keys and the way out. Esc also closes any page |
 
@@ -191,6 +191,13 @@ you become best friends. Check Wildlife in the journal to see your progress.
 **Zen**, a black tuxedo cat with green eyes, lives in every garden from the first day. He follows
 the gnome who last called or petted him, naps when you stay in one place, and slips indoors
 behind you. Wave to call him over, and press **E** beside him to pet him.
+
+Open **Journal → Companions** with **J** to bring along Zen, Clover, both or neither.
+Choose **Stay here** to keep an animal in their current spot. Clover finishes landing
+and Zen can still be petted. They wait there even if you travel or reload the garden.
+Choose **Follow me** to bring them back, **Put away** to take them out of view,
+or **Call out** to have them join you again. Everyone in co-op shares these choices.
+Clover keeps finding seeds while she waits or is away.
 
 Look for the red flag beside the cottage after your first night. Face the mailbox and
 press **E** to read a letter. Each morning brings another one. The last seven stay

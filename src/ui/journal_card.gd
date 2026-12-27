@@ -5,6 +5,7 @@ extends HBoxContainer
 
 signal chosen(packet: String)
 signal naming_wanted(variety: String)
+signal companions_wanted
 
 const KINDS: Array[String] = ["All", "Known", "To find", "To breed", "Yours"]
 ## The last of these, for the dahlias and roses that were bred here.
@@ -68,6 +69,7 @@ var _record := CozyTheme.note()
 ## The three medals of a crop and the size that earns each.
 var _medals := HBoxContainer.new()
 var _plant := CozyTheme.button("", _on_plant)
+var _companions := CozyTheme.button("Manage companions", func() -> void: companions_wanted.emit())
 var _rename := CozyTheme.secondary(CozyTheme.button("", func() -> void: naming_wanted.emit(_variety.id)))
 var _viewport := SubViewport.new()
 var _model := MeshInstance3D.new()
@@ -156,6 +158,7 @@ func _ready() -> void:
 	_record.add_theme_font_size_override("font_size", 18)
 	details.add_child(_record)
 	_side.add_child(_rename)
+	_side.add_child(_companions)
 	_side.add_child(_plant)
 	get_viewport().size_changed.connect(func() -> void:
 		if is_visible_in_tree():
@@ -253,6 +256,7 @@ func _refresh_list(move_focus: bool) -> void:
 	_groups.visible = page == WILDLIFE
 	_kinds.visible = page == SAVED and _shelf == "plants"
 	_rename.hide()
+	_companions.hide()
 	_rack_hint.visible = page == AWARDS
 	_model.material_override = null
 	if _visitor_model:
@@ -816,7 +820,7 @@ func _show_clover() -> void:
 	var market := Session.garden.market
 	_name.text = "Clover"
 	_kind.text = "Bluebird   ·   " + Market.BOND_NAMES[market.bond()]
-	_facts.text = "Plant, water, prune or pick something to meet Clover." if market.clover_days == 0 else "Clover follows the last gardener to tend a bed."
+	_facts.text = "Plant, water, prune or pick something to meet Clover." if market.clover_days == 0 else "Clover can follow the last gardener to tend a bed or wait on her perch."
 	_facts.text += " She finds seeds every third gardening day. Best friends get an extra seed."
 	var days := market.clover_days
 	var next := 3 - days % 3
@@ -835,8 +839,8 @@ func _show_clover() -> void:
 func _show_zen() -> void:
 	_name.text = "Zen"
 	_kind.text = "Tuxedo cat   ·   Garden cat"
-	_facts.text = Controls.fill("Zen keeps gardeners company, indoors and out. Wave with {wave} to call him over. Stand beside him and press {interact} to pet him.")
-	_record.text = "He goes with whoever called or petted him last."
+	_facts.text = Controls.fill("When Zen is following, wave with {wave} to call him over. Press {interact} beside him to pet him, even when he's staying.")
+	_record.text = "Zen can wait indoors or out. Choose Follow me to bring him back."
 	_model.mesh = null
 	_model.rotation.y = PI - 0.42
 	_visitor_model = ZenModel.new()
@@ -895,6 +899,7 @@ func _show_visitor(habitat: String) -> void:
 	if _visitor_model:
 		_visitor_model.queue_free()
 	_habitat = habitat
+	_companions.visible = habitat in Market.COMPANIONS
 	if habitat.begins_with("bird_"):
 		_show_bird(habitat.trim_prefix("bird_").to_int())
 		return

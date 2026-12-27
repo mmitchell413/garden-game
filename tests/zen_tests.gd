@@ -126,6 +126,9 @@ func _test_company() -> void:
 	var area := Session.garden.layout.area_of(bed)
 	var low := MapData.area_middle(Rect2i(area.position, Vector2i.ONE))
 	var high := MapData.area_middle(Rect2i(area.end - Vector2i.ONE, Vector2i.ONE))
+	var corner_at := low - Vector3(1, 0, 1) * MapData.SQUARE * 0.5
+	_check(not zen.can_walk(corner_at + Vector3(-0.03, 0, 0.032), corner_at + Vector3(0.08, 0, -0.078), _world._map),
+		"Zen avoids a sliver of a bed corner between steps")
 	gnome.stand_at(_world._map.on_ground(Vector2(low.x - 1.6, high.z + 1.6)) + Vector3.UP * 0.05)
 	var in_bed := [0]
 	var watch := func() -> void:
@@ -172,6 +175,8 @@ func _test_company() -> void:
 	await _run(1.0)
 	_check(_gap() < 3.0 and zen.position.y > -20.0, "and comes out again")
 
+	await _test_orders(gnome, zen)
+
 	for place in Place.all():
 		if place.id == Place.here.id:
 			continue
@@ -183,3 +188,99 @@ func _test_company() -> void:
 	await _run(0.1)
 	_check(not zen.visible, "he is not in the menu")
 	Session.leave()
+
+
+func _test_orders(gnome: Gnome, zen: Zen) -> void:
+	var bird := _world._clover
+	var menu := GardenMenu.new()
+	add_child(menu)
+	menu.open("journal", "wildlife")
+	await _run(0.1)
+	menu._journal._show_visitor("zen")
+	_check(menu._journal._companions.is_visible_in_tree(), "the wildlife journal links to companion controls")
+	menu._journal._companions.pressed.emit()
+	menu._enter_page()
+	var cat := menu._companions._cards[0]
+	var clover := menu._companions._cards[1]
+	_check(menu.page == "companions" and cat.command.has_focus(), "the first command is reachable from the rail")
+	_check(not clover.command.visible and not clover.away.visible, "meet Clover before giving her orders")
+	Session.command_companion("clover", "away")
+	Session.command_companion("robin", "away")
+	Session.command_companion("zen", "unknown")
+	_check(Session.garden.market.companions.is_empty(), "unmet animals, visitors and unknown orders are ignored")
+
+	Session.garden.market.tend_with_clover()
+	Session.garden_changed.emit({"market": Session.garden.market.to_dictionary()})
+	await _run(0.2)
+	_check(clover.command.visible and bird.visible, "Clover joins the open page after gardening")
+	cat.command.pressed.emit()
+	var wait_at := zen.position
+	_check(cat.command.text == "Follow me" and cat.command.has_focus(), "a second press will resume following")
+	gnome.stand_at(gnome.position + Vector3(5.5, 0, 0))
+	await _run(0.1)
+	var perch := bird.landing()
+	_check(bird.position.distance_to(perch) > 0.1, "Clover is on her way to another perch")
+	Session._move_trail(Session.own_id(), 1)
+	clover.command.pressed.emit()
+	_check(Session.trail_leader == 0, "staying releases a guided walk")
+	Session.discover("lead", Session.garden.first_days.ROUTE[0])
+	_check(Session.trail_leader == 0, "a waiting bird does not start guiding again")
+	Session.send_wave()
+	Session.tool_used.emit(Session.own_id(), Garden.Tool.CAN, Vector2.ZERO)
+	gnome.stand_at(MapData.ROOM + Vector3(0, 0.05, 1.4))
+	await _run(3.0)
+	_check(zen.visible and Zen._flat(zen.position, wait_at) < 0.01, "waving and walking inside leave Zen in place")
+	_check(bird.visible and bird.position.is_equal_approx(perch), "Clover finishes landing and waits through gardening")
+	gnome.stand_at(zen.position + Vector3.BACK)
+	gnome.face(0.0)
+	await _run(0.1)
+	_check(_world.can_pet(), "a waiting cat can still be petted")
+	Session.pet_cat()
+	await _run(0.2)
+	_check(zen.is_petted() and cat.command.text == "Follow me", "petting keeps the stay order")
+
+	var market := Session.garden.market
+	var saved := market.to_dictionary()
+	var old := saved.duplicate(true)
+	old.erase("companions")
+	_check(Market.from_dictionary(old).companions.is_empty(), "older saves keep both companions following")
+	var bad := saved.duplicate(true)
+	bad.companions.zen.spot = Vector3.INF
+	bad.companions.clover.place = "missing"
+	_check(Market.from_dictionary(bad).companions.is_empty(), "invalid spots do not strand either companion")
+	market.gardens["prairie"] = true
+	for destination: String in ["prairie", Place.HOME]:
+		Session.suggest_trip(destination)
+		Session._process(Session.TRIP_CURTAIN + 0.1)
+		await _run(0.5)
+		if destination == "prairie":
+			_check(not bird.visible and not zen.visible and Session.cat.is_empty(), "neither animal follows along the Mole Road")
+	_check(zen.visible and Zen._flat(zen.position, wait_at) < 0.01 and bird.visible and bird.position.is_equal_approx(perch),
+		"both wait in the original garden")
+	gnome.stand_at(MapData.ROOM + Vector3(0, 0.05, 1.4))
+	cat.command.pressed.emit()
+	await _run(0.5)
+	_check(zen.position.distance_to(gnome.position) < 3.0 and bird.position.is_equal_approx(perch),
+		"Follow me brings just Zen indoors")
+	cat.away.grab_focus()
+	cat.away.pressed.emit()
+	await _run(0.2)
+	_check(cat.command.has_focus() and not zen.visible and not _world.can_pet() and Session.cat.is_empty() and bird.visible,
+		"put away just Zen, with focus on Call out")
+	var path := "user://companions-%d.save" % OS.get_process_id()
+	_check(Session.save_copy(path) == OK, "save both companion orders")
+	var copy := GardenStore.open(path)
+	_check(not copy.is_empty() and copy.garden.market.companions == market.companions, "away and stay both survive reloading")
+	DirAccess.remove_absolute(path)
+	clover.away.pressed.emit()
+	Session.send_wave()
+	await _run(0.2)
+	_check(not bird.visible and not zen.visible, "an ordinary wave leaves both put away")
+	cat.command.pressed.emit()
+	await _run(0.5)
+	_check(zen.visible and _gap() < 3.0 and not bird.visible, "call just Zen back")
+	clover.command.pressed.emit()
+	await _run(0.3)
+	_check(zen.visible and bird.visible and market.companions.is_empty(), "both can follow again")
+	menu.close()
+	menu.free()

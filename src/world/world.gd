@@ -67,8 +67,11 @@ func _ready() -> void:
 	Session.tool_used.connect(_on_tool_used)
 	Session.garden_changed.connect(_hear_building)
 	Session.garden_changed.connect(_see_gathering)
+	Session.garden_changed.connect(_on_companion_command)
 	Session.garden_replaced.connect(_reset_invitation)
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
+		if Session.garden.market.companion_mode("clover") != "follow":
+			return
 		if patch.get("find") in ["cottage", "pond", "call"] or (patch.get("find") == "feather" and Session.garden.outing.done):
 			_perch_time = 12.0
 			Sounds.play_at("songbird", _map.on_ground(Session.garden.first_days.spot("call")), -3.0)
@@ -133,7 +136,7 @@ func _match_place() -> void:
 
 ## Everyone comes out of the round door together.
 func _step_out() -> void:
-	_zen.rest()
+	_reset_companions()
 	_match_place()
 	_shown_hour = Session.clock.hour
 	_weather.snap()
@@ -157,6 +160,7 @@ func _face_garden(gnome: Gnome) -> void:
 
 ## Brings everyone in the session into the garden.
 func enter() -> void:
+	Session.companion_spot = _companion_spot
 	_reset_invitation()
 	_match_place()
 	_finds.refresh()
@@ -172,8 +176,8 @@ func enter() -> void:
 
 
 func leave() -> void:
-	_clover.rest()
-	_zen.rest()
+	Session.companion_spot = Callable()
+	_reset_companions()
 	_gardener = Session.HOST_ID
 	for id: int in _gnomes.keys():
 		_remove_gnome(id)
@@ -287,15 +291,55 @@ func _guide_perch(gnome: Gnome) -> Vector3:
 	return Vector3.INF
 
 
+func _reset_companions() -> void:
+	_clover.rest()
+	_zen.rest()
+	_cat_told = {}
+	_cat_wait = 0.0
+
+
+func _companion_spot(id: String) -> Vector3:
+	if id == "zen" and _zen.visible:
+		return _zen.position
+	if id == "clover" and _clover.visible:
+		return _clover.landing()
+	return Vector3.INF
+
+
+func _on_companion_command(patch: Dictionary) -> void:
+	if not patch.has("companion"):
+		return
+	var market := Session.garden.market
+	if patch.companion == "zen":
+		_cat_told = {}
+		_cat_wait = 0.0
+		if not market.companion_here("zen"):
+			_zen.rest()
+			Session.cat = {}
+		elif market.companion_mode("zen") == "follow":
+			_zen.call_over(patch.by)
+	else:
+		_reset_invitation()
+		if not market.companion_here("clover"):
+			_clover.rest()
+		elif market.companion_mode("clover") == "follow":
+			_gardener = patch.by
+			_clover.greet()
+
 
 ## The host's cat makes up his own mind, and everybody else's follows.
 func _mind_cat(delta: float) -> void:
 	if _gnomes.is_empty():
 		return
+	var market := Session.garden.market
+	if not market.companion_here("zen"):
+		if _zen.visible:
+			_zen.rest()
+		return
 	if not Session.is_host():
 		_zen.shadow(_gnomes, delta)
 		return
-	_zen.live(_gnomes, _map, delta)
+	_zen.live(_gnomes, _map, delta, market.stay_spot("zen"))
 	_cat_wait -= delta
 	if not _zen.visible or _cat_wait > 0.0:
 		return
@@ -309,7 +353,8 @@ func _mind_cat(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_mind_cat(delta)
-	if not Session.is_active() or (Session.garden.market.clover_days == 0 and _perch_time <= 0.0):
+	var market := Session.garden.market
+	if not Session.is_active() or not market.companion_here("clover") or (market.clover_days == 0 and _perch_time <= 0.0):
 		_clover.rest()
 		return
 	_perch_time = maxf(0.0, _perch_time - delta)
@@ -319,7 +364,10 @@ func _physics_process(delta: float) -> void:
 	if not _gnomes.has(_gardener):
 		_gardener = Session.HOST_ID
 	if _gnomes.has(_gardener):
-		_clover.follow(_gnomes[_gardener], _map, Session.garden.market.bond(), delta, _guide_perch(_gnomes[_gardener]))
+		var gnome := _gnomes[_gardener]
+		var spot := market.stay_spot("clover")
+		var perch := spot if spot.is_finite() else _guide_perch(gnome)
+		_clover.follow(gnome, _map, market.bond(), delta, perch, spot.is_finite())
 
 
 func _process(delta: float) -> void:
@@ -431,7 +479,8 @@ func can_pet() -> bool:
 
 func _on_wave_received(id: int) -> void:
 	if _gnomes.has(id):
-		_zen.call_over(id)
+		if Session.garden.market.companion_mode("zen") == "follow":
+			_zen.call_over(id)
 		_gnomes[id].wave()
 		if Session.clock.day == 2 and not Session.trail_leader:
 			_invited = false

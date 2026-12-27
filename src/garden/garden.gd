@@ -2115,6 +2115,8 @@ static func _fits(raw: Variant, example: Dictionary) -> bool:
 
 ## Applies a change that the host made.
 func apply_patch(patch: Dictionary) -> void:
+	if patch.has("companions"):
+		market.restore_companions(patch.companions)
 	if patch.has("outing"):
 		outing.restore(patch.outing)
 	if patch.has("project"):

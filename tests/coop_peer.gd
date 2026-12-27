@@ -117,6 +117,7 @@ func _run_player() -> void:
 
 	await _garden_together(own)
 	await _check_mail(own)
+	await _choose_companions()
 	await _follow_clover(own)
 	await _fish_together(own)
 	await _measure_together(own)
@@ -474,6 +475,26 @@ func _restore_together(own: Gnome) -> void:
 		Session.story_action("bell", 0, map.botanical)
 	_check(await _wait_for(func() -> bool: return Session.garden.market.compost == before + 2, 4.0),
 		"a garden duet shares compost with everyone")
+
+
+## Two different guests can give orders. Everybody sees the same perch and the same cat.
+func _choose_companions() -> void:
+	await _seconds(0.4)
+	if _slot == 1:
+		Session.command_companion("clover", "stay")
+	if _slot == 2:
+		Session.command_companion("zen", "away")
+	var settled := func() -> bool:
+		var market := Session.garden.market
+		return market.companion_mode("clover") == "stay" and market.companion_mode("zen") == "away" \
+			and _world._clover.position.is_equal_approx(market.companions.clover.spot) and not _world._zen.visible
+	_check(await _wait_for(settled, 4.0), "the shared bird waits on the host's perch and the cat is put away")
+	if _role == "host":
+		await _seconds(0.6)
+		Session.command_companion("clover", "follow")
+		Session.command_companion("zen", "follow")
+	_check(await _wait_for(func() -> bool: return Session.garden.market.companions.is_empty() and _world._zen.visible, 4.0),
+		"everyone sees the recalled companions")
 
 
 func _follow_clover(own: Gnome) -> void:

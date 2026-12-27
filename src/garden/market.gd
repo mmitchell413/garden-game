@@ -129,6 +129,9 @@ var grounds: Dictionary[String, bool] = {}
 var jobs: Dictionary[String, int] = {}
 ## Garden -> the night count when somebody last left it.
 var left_on: Dictionary[String, int] = {}
+## Companions follow by default. A stay belongs to one garden, even after a trip.
+const COMPANIONS := {"zen": "Zen", "clover": "Clover"}
+var companions: Dictionary[String, Dictionary] = {}
 ## A single bluebird travels with the whole garden party.
 var clover_days := 0
 var tended_today := false
@@ -442,6 +445,38 @@ func store(kind_id: String, count: int) -> void:
 		crafted.erase(kind_id)
 
 
+func has_companion(id: String) -> bool:
+	return id == "zen" or (id == "clover" and clover_days > 0)
+
+
+func companion_mode(id: String) -> String:
+	return companions[id].mode if companions.has(id) else "follow"
+
+
+func companion_here(id: String) -> bool:
+	return not companions.has(id) or companions[id].get("place", "") == Place.here.id
+
+
+func stay_spot(id: String) -> Vector3:
+	return companions[id].spot if companion_mode(id) == "stay" else Vector3.INF
+
+
+func restore_companions(raw: Variant) -> void:
+	companions.clear()
+	if not raw is Dictionary:
+		return
+	for id: String in COMPANIONS:
+		if not has_companion(id) or not raw.get(id) is Dictionary:
+			continue
+		var order: Dictionary = raw[id]
+		if is_same(order.get("mode"), "away"):
+			companions[id] = {"mode": "away"}
+		elif is_same(order.get("mode"), "stay") and order.get("place") is String and Place.find(order.place):
+			var spot: Variant = order.get("spot")
+			if spot is Vector3 and spot.is_finite() and spot.length() <= MapData.USUAL_SIZE:
+				companions[id] = {"mode": "stay", "place": order.place, "spot": spot}
+
+
 func bond() -> int:
 	return mini(clover_days, BOND_NAMES.size() - 1)
 
@@ -457,10 +492,10 @@ func tend_with_clover() -> String:
 		seeds[id] = seeds.get(id, 0) + count
 		return "Clover found %s for your seed box!" % Species.find(id).starts_text(count)
 	if clover_days == 1:
-		return "A bluebird has joined you! Meet Clover in the wildlife journal."
+		return "A bluebird has joined you! Meet Clover in Journal → Companions."
 	if clover_days == BOND_NAMES.size() - 1:
 		return "Clover is your best friend! She brings an extra seed on her treasure hunts."
-	return "Clover settles a little closer." if clover_days < BOND_NAMES.size() else ""
+	return "Clover settles a little closer." if clover_days < BOND_NAMES.size() and companion_mode("clover") == "follow" else ""
 
 
 func missing_lights() -> PackedStringArray:
@@ -692,7 +727,7 @@ func to_dictionary() -> Dictionary:
 		"stories": stories.duplicate(), "duet_night": duet_night,
 		"materials": materials.duplicate(), "crafted": crafted.duplicate(),
 		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "grounds": grounds.duplicate(), "jobs": jobs.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
-		"clover_days": clover_days, "tended_today": tended_today,
+		"clover_days": clover_days, "tended_today": tended_today, "companions": companions.duplicate(true),
 	}
 
 
@@ -813,6 +848,7 @@ static func from_dictionary(raw: Dictionary) -> Market:
 	if raw.get("clover_days") is int:
 		market.clover_days = maxi(0, raw.clover_days)
 		market.tended_today = raw.get("tended_today") is bool and raw.tended_today
+	market.restore_companions(raw.get("companions"))
 	if raw.get("picnic") is Dictionary:
 		for id: String in RECIPES:
 			if raw.picnic.get(id) is bool and raw.picnic[id]:

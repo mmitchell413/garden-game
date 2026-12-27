@@ -27,7 +27,7 @@ const SETTINGS_PAGES: Array[String] = ["sound", "view", "comfort", "controls"]
 const SECTIONS := {
 	"today": ["Today", CozyTheme.Art.SUN, {"overview": "Overview", "calendar": "Calendar", "letters": "Letters"}],
 	"inventory": ["Inventory", CozyTheme.Art.BASKET, {"seeds": "Seeds", "harvest": "Harvest", "materials": "Materials", "decorations": "Decorations", "craft": "Craft"}],
-	"journal": ["Journal", CozyTheme.Art.LETTUCE, {"plants": "Plants", "records": "Records", "wildlife": "Wildlife", "fish": "Fish", "ribbons": "Ribbons", "photos": "Photos"}],
+	"journal": ["Journal", CozyTheme.Art.LETTUCE, {"plants": "Plants", "records": "Records", "companions": "Companions", "wildlife": "Wildlife", "fish": "Fish", "ribbons": "Ribbons", "photos": "Photos"}],
 	"places": ["Places", CozyTheme.Art.PATH, {"gardens": "Gardens", "neighbors": "Neighbors"}],
 	"game": ["Game", CozyTheme.Art.KNOB, {"friends": "Friends", "wardrobe": "My gnome", "sound": "Sound", "view": "View", "comfort": "Comfort", "controls": "Controls", "shortcuts": "Key guide", "leave": "Leave"}],
 }
@@ -71,6 +71,7 @@ var _focus_hint := ""
 var _craft := CraftPage.new()
 var _wardrobe := Wardrobe.new()
 var _journal := JournalCard.new()
+var _companions := preload("res://src/ui/companions_page.gd").new()
 var _places := PlacesPage.new()
 var _settings := SettingsCard.new()
 var _game := GamePages.new()
@@ -154,7 +155,7 @@ func _make_top() -> Control:
 
 
 func _make_views() -> void:
-	for view: Control in [_today, _letters, _places, friends, _game, _calendar]:
+	for view: Control in [_today, _letters, _places, friends, _game, _calendar, _companions]:
 		view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_scrolled.add_child(view)
 		_views.append(view)
@@ -163,6 +164,7 @@ func _make_views() -> void:
 		_fixed.add_child(view)
 		_views.append(view)
 	_journal.chosen.connect(_equip)
+	_journal.companions_wanted.connect(_turn_to.bind("companions"))
 	_craft.packet_chosen.connect(_equip)
 	_craft.notice.connect(tell)
 	_craft.link.connect(_follow)
@@ -420,6 +422,8 @@ func _view_of(which: String) -> Control:
 			return _letters
 		"photos":
 			return photos
+		"companions":
+			return _companions
 		"wardrobe":
 			return _wardrobe
 		"gardens", "neighbors":
@@ -444,6 +448,8 @@ func _fill() -> void:
 			_letters.refresh()
 		"photos":
 			photos.open()
+		"companions":
+			_companions.refresh()
 		"wardrobe":
 			_wardrobe.refresh()
 			_wardrobe.connect_focus(_rail_buttons[page], _back)
@@ -565,12 +571,16 @@ func _on_controls_changed() -> void:
 	_refresh_top()
 	if page == "shortcuts":
 		_game.show_shortcuts()
+	elif page == "companions":
+		_companions.refresh()
 
 
 ## Friends and the night go on behind the menu, so what it shows has to follow.
 func _on_garden_changed(patch: Dictionary) -> void:
 	if not visible:
 		return
+	if page == "companions" and (patch.has("companions") or patch.has("market")):
+		_companions.refresh()
 	if page == "overview":
 		_fill()
 	if not patch.has("market"):

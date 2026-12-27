@@ -48,7 +48,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 46
+const PROTOCOL := 48
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -98,6 +98,8 @@ var weather := Weather.new()
 var sleepers: Dictionary[int, bool] = {}
 ## Zen the cat, as Zen.state() describes him. Empty before he has shown up.
 var cat := {}
+## Only the host's world chooses where a companion can settle.
+var companion_spot: Callable
 ## Player -> the piece and which of its seats they sit on.
 var seated: Dictionary[int, Vector2i] = {}
 ## Like occupied seats, games in progress belong to this visit.
@@ -312,12 +314,54 @@ func send_wave() -> void:
 		_request_wave.rpc_id(HOST_ID)
 
 
+func command_companion(id: String, order: String) -> void:
+	if is_host():
+		_command_companion(own_id(), id, order)
+	elif mode == Mode.GUEST:
+		_request_companion.rpc_id(HOST_ID, id, order)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_companion(id: String, order: String) -> void:
+	var by := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and roster.has(by) and not _is_hurrying(by):
+		_command_companion(by, id, order)
+
+
+func _command_companion(by: int, id: String, order: String) -> void:
+	var market := garden.market
+	if sleepers.has(by) or _curtain_left > 0.0 or not market.has_companion(id) or order == market.companion_mode(id):
+		return
+	match order:
+		"follow":
+			market.companions.erase(id)
+		"stay":
+			if market.companion_mode(id) != "follow" or not companion_spot.is_valid():
+				return
+			var spot: Vector3 = companion_spot.call(id)
+			if not spot.is_finite():
+				return
+			market.companions[id] = {"mode": "stay", "place": Place.here.id, "spot": spot}
+		"away":
+			market.companions[id] = {"mode": "away"}
+		_:
+			return
+	if id == "clover" and trail_leader:
+		_move_trail(0, 0)
+	_spread_patch({"companions": market.companions.duplicate(true), "companion": id, "by": by})
+	save_garden()
+
+
 ## Host only: passes on where the cat is. A cat who stays put is mentioned less often.
 func share_cat(state: Dictionary) -> void:
+	var arriving := cat.is_empty()
 	cat = state
 	if mode == Mode.HOST:
 		for id in _guest_ids():
-			_receive_cat.rpc_id(id, state)
+			if arriving:
+				_introduce_cat.rpc_id(id, state)
+			else:
+				_receive_cat.rpc_id(id, state)
 
 
 func pet_cat() -> void:
@@ -576,6 +620,8 @@ func _discover(id: int, action: String, day: int, feet: Vector2, shears: bool) -
 			save_garden()
 		return
 	var first := garden.first_days
+	if action in ["lead", "call"] and garden.market.companion_mode("clover") != "follow":
+		return
 	if action == "lead":
 		if not trail_leader and garden.market.clover_days > 0 and first.nearby(day, feet, true) == action:
 			_move_trail(id, 1)
@@ -1565,6 +1611,8 @@ func _request_entry(protocol: int, profile: Dictionary, key: int) -> void:
 		return
 	roster[id] = _with_free_hat(GnomeProfile.sanitize(profile))
 	_welcome.rpc_id(id, roster, clock.day, clock.hour, garden.to_dictionary(), sleepers, weather.garden_seed, guests_may_build, guests_may_trade, Place.here.id, visits, trip)
+	if not cat.is_empty():
+		_introduce_cat.rpc_id(id, cat)
 	if trail_leader:
 		_receive_trail.rpc_id(id, trail_leader, trail_step)
 	_sync_float.rpc_id(id, cork)
@@ -1918,9 +1966,16 @@ func _receive_pose(id: int, pose: Dictionary) -> void:
 		pose_received.emit(id, pose)
 
 
+## Send his first pose in order with the welcome or recall. Otherwise it can arrive
+## while he is still put away, and a sitting cat might not move again for a while.
+@rpc("authority", "call_remote", "reliable")
+func _introduce_cat(state: Dictionary) -> void:
+	_receive_cat(state)
+
+
 @rpc("authority", "call_remote", "unreliable_ordered", CAT_CHANNEL)
 func _receive_cat(state: Dictionary) -> void:
-	if mode == Mode.GUEST:
+	if mode == Mode.GUEST and garden.market.companion_here("zen"):
 		cat = state
 		cat_moved.emit(state)
 
