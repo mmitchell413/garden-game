@@ -65,8 +65,6 @@ static func build(id: String) -> Node3D:
 			_fly_agaric(root, m)
 		"turkey_tail":
 			_turkey_tail(root, m)
-		"red_eft":
-			_red_eft(m)
 		"owl_pellet":
 			_owl_pellet(root, m)
 		"gentian":
@@ -488,28 +486,6 @@ static func _turkey_tail(root: Node3D, m: FindMesh) -> void:
 			var lift := 0.013 * out * out * sin(angle * 6.0 + fan[0] * 25.0) + 0.02 * out
 			return seat + Vector3(cos(angle) * reach, lift - sin(angle) * reach * tilt + 0.02, sin(angle) * reach * 0.92 - 0.02),
 			func(out: float, _around: float) -> Color: return bands[roundi(out * 9.0)], false)
-
-
-static func _red_eft(m: FindMesh) -> void:
-	_moss(m, 0.38)
-	var high := 0.118
-	var orange := Color("d06a38")
-	m.limb([Vector3(-0.36, high + 0.015, 0.11), Vector3(-0.27, high + 0.022, 0.09), Vector3(-0.18, high + 0.01, 0.06), Vector3(-0.02, high, 0.09), Vector3(0.12, high - 0.005, 0.05), Vector3(0.24, high - 0.02, -0.05), Vector3(0.33, high - 0.03, -0.17), Vector3(0.3, high - 0.03, -0.27)],
-		[0.026, 0.05, 0.052, 0.038, 0.05, 0.054, 0.052, 0.04, 0.032, 0.025, 0.018, 0.012, 0.005], orange, Color("c85f33"), 0.82, Vector3.UP, 12, 40)
-	for side: float in [-1.0, 1.0]:
-		m.lump(Vector3(-0.315, high + 0.05, 0.1 + side * 0.036), Vector3.ONE * 0.013, INK, INK, 0.0, Basis.IDENTITY, 6)
-		for leg: Array in [[Vector3(-0.15, high - 0.005, 0.065), -0.06], [Vector3(0.1, high - 0.01, 0.055), 0.05]]:
-			var hip: Vector3 = leg[0] + Vector3(0, 0, side * 0.03)
-			var knee := hip + Vector3(leg[1] * -0.4, 0.01, side * 0.075)
-			var foot := knee + Vector3(leg[1], -0.05, side * 0.03)
-			m.limb([hip, knee, foot], [0.02, 0.016, 0.011], orange, orange, 1.0, Vector3.UP, 7)
-			for toe in 3:
-				m.limb([foot, foot + Vector3(leg[1] * 0.3 + (toe - 1) * 0.02, -0.004, side * 0.028)], [0.007, 0.004], orange, orange, 1.0, Vector3.UP, 5)
-		for j in 4:
-			var x := -0.16 + 0.085 * j
-			var at := Vector3(x, high + 0.036, 0.075 + 0.012 * sin(j * 2.0) + side * 0.022)
-			m.lump(at, Vector3(0.015, 0.0025, 0.015), Color("7d3428"), Color("7d3428"), 0.0, Basis(Vector3.RIGHT, side * 0.5), 6)
-			m.lump(at + Vector3(0, 0.003, side * 0.001), Vector3(0.009, 0.0025, 0.009), Color("c8473a"), Color("c8473a"), 0.0, Basis(Vector3.RIGHT, side * 0.5), 6)
 
 
 static func _owl_pellet(root: Node3D, m: FindMesh) -> void:

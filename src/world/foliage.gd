@@ -50,6 +50,8 @@ var branches: Array[Vector3] = []
 var trunks: Array[MeshInstance3D] = []
 ## Where each clump of leaves is, as the pose of a ball of radius 1.
 var clumps: Array[Transform3D] = []
+## The needles of each fir and pine, as wide as it is tall in its own measure.
+var needles: Dictionary[MeshInstance3D, Transform3D] = {}
 var _map: MapData
 var _groups: Dictionary[PackedScene, Cluster] = {}
 var _low_leaves := Cluster.new()
@@ -143,7 +145,8 @@ static func leaves_for(scene: PackedScene) -> ShaderMaterial:
 
 
 func _place(scene: PackedScene, pose: Transform3D, tint: Color, habit := EVERGREEN) -> void:
-	clumps.append(pose)
+	if not scene in FIR_MODELS + PINE_MODELS + FAR_FIRS + FAR_PINES:
+		clumps.append(pose)
 	if not _groups.has(scene):
 		_groups[scene] = Cluster.new()
 	var group := _groups[scene]
@@ -174,7 +177,9 @@ func _add_conifer(at: Vector3, height: float, is_pine: bool) -> void:
 	wood.set_instance_shader_parameter("sheltered", 0.6)
 	# Old trees have lost their lowest branches, so there is room to walk and to look below them.
 	var clear := lerpf(0.14 if is_pine else 0.1, 0.24, smoothstep(12.0, 20.0, height))
-	_place((PINE_MODELS if is_pine else FIR_MODELS)[shape], Transform3D(basis.scaled_local(Vector3(1.0, 1.02 - clear, 1.0)), at + basis.y * clear), tint)
+	var crown := Transform3D(basis.scaled_local(Vector3(1.0, 1.02 - clear, 1.0)), at + basis.y * clear)
+	needles[wood] = crown
+	_place((PINE_MODELS if is_pine else FIR_MODELS)[shape], crown, tint)
 
 
 ## One of the many in the woods behind.

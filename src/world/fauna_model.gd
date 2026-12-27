@@ -30,6 +30,8 @@ var pitch := 0.0
 var is_climbing := false
 ## How far it has rolled its ball.
 var rolled := 0.0
+## How far a jumper is through its leap, or -1.
+var leap := -1.0
 ## Seconds since the morning, and since this act began.
 var time := 0.0
 var since := 0.0
@@ -131,6 +133,10 @@ func animate(delta: float) -> void:
 		_pose_bird()
 	elif _index.has("hips"):
 		_pose_mammal()
+	elif _index.has("throat"):
+		_pose_frog()
+	elif _index.has("core"):
+		_pose_chain()
 	elif _index.has("fore_l"):
 		_pose_flier()
 	else:
@@ -324,13 +330,22 @@ func _pose_mammal() -> void:
 		chest.y -= 3.0 * waddle * sin(step) * moving
 	if act == &"dig":
 		body.y += 4.0 * sin(time * 9.0) * dig
+	var sail := smoothstep(0.0, 1.0, _air) if _index.has("sail_l") else 0.0
+	if sail > 0.0:
+		# Flat on the air, with small corrections.
+		body = body.lerp(Vector3(rad_to_deg(pitch) + 4.0, 0.0, 3.0 * sin(time * 2.3 + mood) * calm), sail)
+		waist *= 1.0 - sail
+		chest *= 1.0 - sail
 	_turn("hips", _euler(body.x, body.y, body.z), hips)
 	_turn("waist", _turns.hips * _euler(waist.x, waist.y))
 	_turn("chest", _turns.waist * _euler(chest.x, chest.y))
 	_pose_mammal_head(moving, sit, eat, dig, step)
 	_pose_tail(moving, sit, climb, step)
 	for side in SIDES:
-		_pose_paws(side, moving, sit, dig, step, bounds)
+		_pose_paws(side, moving, sit, dig, step, bounds, sail)
+		if _index.has("sail_l"):
+			_turn("sail" + side, _turns.waist)
+			_size("sail" + side, Vector3(maxf(sail, 0.001), 1.0, 1.0) if sail > 0.02 else Vector3.ONE * 0.001)
 	_apply()
 
 
@@ -356,13 +371,16 @@ func _pose_tail(moving: float, sit: float, climb: float, step: float) -> void:
 	var way := root.lerp(held, up * (1.0 - climb))
 	# A brush that rises along the back bends away again at its tip.
 	var curl := float(kind.get("tail_curl", 0.0)) * up * (1.0 - climb)
+	if _index.has("sail_l"):
+		# A flat tail steers a glide.
+		way = way.lerp(Vector2(14.0, 0.0), smoothstep(0.0, 1.0, _air))
 	for i in _tail:
 		var sway := (5.0 * sin(step - i * 0.7) * moving + 4.0 * sin(time * 0.9 + mood - i * 0.6) * (1.0 - moving)) * calm
 		var turn := _euler(way.x + way.y * i + curl * i * i, sway * (1.0 + 0.3 * i))
 		_turn("tail_%d" % i, (_turns.hips if climb else Basis.IDENTITY) * turn)
 
 
-func _pose_paws(side: String, moving: float, sit: float, dig: float, step: float, bounds: bool) -> void:
+func _pose_paws(side: String, moving: float, sit: float, dig: float, step: float, bounds: bool, sail := 0.0) -> void:
 	var out := -1.0 if side == "_l" else 1.0
 	var tall: float = _rest.hips.y
 	var reach: float = float(kind.get("stride", 0.5)) * 0.42
@@ -390,10 +408,15 @@ func _pose_paws(side: String, moving: float, sit: float, dig: float, step: float
 		arm += Vector3(-out * tall * 0.05 + tall * 0.10 * cos(round_by), -tall * 0.10 + tall * 0.05 * sin(round_by * 2.0), -tall * 0.34 + tall * 0.13 * sin(round_by)) * feel
 	foot.z += -tall * 0.30 * sit
 	foot.x *= 1.0 + 0.12 * sit
+	if sail > 0.0:
+		# Wrists and ankles hold the corners of its sail.
+		var middle: Vector3 = _places.waist
+		arm = arm.lerp(middle + _turns.waist * Vector3(out * tall * 1.24, tall * 0.02, -tall * 0.86), sail)
+		foot = foot.lerp(middle + _turns.waist * Vector3(out * tall * 1.18, -tall * 0.04, tall * 0.92), sail)
 	_bend("arm" + side, "elbow" + side, "wrist" + side, arm, _turns.chest * Vector3(out * 0.35, -0.2, 1.0))
 	var droop := -58.0 * sit * up - 42.0 * maxf(0.0, cos(arm_beat)) * moving
 	_turn("wrist" + side, _euler(droop, out * -float(kind.get("splay", 0.0))))
-	var heel: Vector3 = foot + (_rest["hock" + side] - _rest["foot" + side]) * Vector3(1.0, 1.0 - 0.45 * sit, 1.0 + 0.3 * sit)
+	var heel: Vector3 = foot + ((_rest["hock" + side] - _rest["foot" + side]) * Vector3(1.0, 1.0 - 0.45 * sit, 1.0 + 0.3 * sit)).lerp(Vector3(-out * tall * 0.22, 0.0, -tall * 0.10), sail)
 	_bend("thigh" + side, "knee" + side, "hock" + side, heel, _turns.hips * Vector3(out * (0.25 + 0.4 * sit), 0.15, -1.0))
 	_aim("hock" + side, foot - _places["hock" + side], _rest["foot" + side] - _rest["hock" + side], Vector3.RIGHT)
 	_turn("foot" + side, _euler(-34.0 * maxf(0.0, -sin(foot_beat)) * moving, 0.0))
@@ -464,6 +487,92 @@ func _pose_flier() -> void:
 			var stroke := 14.0 + float(kind.get("sweep", 52.0)) * sin(wave - k * float(kind.get("lag", 0.35)))
 			var lie := float(kind.get("back", 0.0)) * (1.0 - air) * (1.0 if k == 0 else 0.6)
 			_turn(pair, _turns.body * _euler(0.0, out * -lie, out * lerpf(idle, stroke, air)))
+	_apply()
+
+
+# --- Frogs ----------------------------------------------------------------------------------------
+
+func _pose_frog() -> void:
+	var calm := _calm()
+	var kick := smoothstep(0.0, 0.14, leap) * (1.0 - smoothstep(0.52, 0.94, leap)) if leap >= 0.0 else 0.0
+	var fall := smoothstep(0.45, 0.8, leap) if leap >= 0.0 else 0.0
+	var sing := _of(&"sing") * (1.0 - kick)
+	var body: Vector3 = _rest.body
+	# It crouches before it goes and as it lands.
+	body.y *= 1.0 + 0.012 * sin(time * 2.1 + mood)
+	_turn("body", _euler(20.0 * kick - 26.0 * fall * kick, 3.0 * _snatch(0.12, 1.0) * (1.0 - kick) * calm), body)
+	var puff := sing * (0.55 + 0.45 * absf(sin(time * 5.2)))
+	# Between songs only its throat flutters.
+	_turn("throat", _turns.body)
+	_size("throat", Vector3.ONE * maxf(puff, 0.42 + 0.03 * sin(time * 9.0)) if leap < 0.0 else Vector3.ONE * 0.42)
+	for side in SIDES:
+		var out := -1.0 if side == "_l" else 1.0
+		var reach := kick * (1.0 - fall)
+		_turn("arm" + side, _turns.body * _euler(-58.0 * reach + 24.0 * fall, 0.0))
+		_turn("palm" + side, _turns.body * _euler(-70.0 * reach + 20.0 * fall, 0.0))
+		# Folded legs open like a carpenter's rule, straight back.
+		_turn("thigh" + side, _turns.body * _euler(0.0, out * -128.0 * kick, 0.0))
+		_turn("shin" + side, _turns.body * _euler(-8.0 * kick, out * -14.0 * kick, 0.0))
+		_turn("foot" + side, _turns.body * _euler(0.0, out * -158.0 * kick, 0.0) * _euler(14.0 * kick, 0.0))
+	_apply()
+
+
+# --- Salamanders, snakes, fish and slugs ------------------------------------------------------------
+
+## A chain from nose to tail. A wave runs back along it, and the legs step in time with that.
+##   wave    how far it swings each way, in degrees, and "slack" the share left while it rests
+##   turns   how many waves lie along it
+##   beats   strokes a second for one that swims in place
+##   loops   the wave goes up and down
+##   rears   how high the head comes up to look
+func _pose_chain() -> void:
+	var calm := _calm()
+	var moving := clampf(absf(_pace) / maxf(float(kind.get("pace", 0.1)) * 0.6, 0.001), 0.0, 1.0)
+	var beats: float = kind.get("beats", 0.0)
+	var step := _stride * TAU + time * TAU * beats * (0.55 + 0.45 * moving)
+	var wave: float = float(kind.get("wave", 10.0)) * lerpf(float(kind.get("slack", 0.3)), 1.0, moving)
+	var bend := TAU * float(kind.get("turns", 1.0))
+	var loops: bool = kind.get("loops", false)
+	var up := (_of(&"look") + _of(&"sniff") * (0.6 + 0.4 * sin(time * 3.0))) * (1.0 - moving) * float(kind.get("rears", 0.0)) * smoothstep(-0.2, 0.5, sin(time * 0.45 + mood))
+	var core: Vector3 = _rest.core
+	var ahead := 0
+	while _index.has("up_%d" % ahead):
+		ahead += 1
+	var behind := 0
+	while _index.has("back_%d" % behind):
+		behind += 1
+	var count := float(ahead + behind + 2)
+	var middle := float(ahead + 1) / count
+	var swing := func(share: float) -> Basis:
+		var strength := 1.0 if beats == 0.0 else 0.22 + 0.78 * share * share * 1.4
+		var angle := wave * strength * cos(step - share * bend)
+		return _euler(angle, 0.0) if loops else _euler(0.0, angle)
+	if loops:
+		core.y += absf(sin(step - middle * bend)) * core.y * 0.25 * moving
+	_turn("core", swing.call(middle), core)
+	for i in ahead:
+		var share := middle - (i + 1) / count
+		_turn("up_%d" % i, swing.call(share) * _euler(up * minf(1.0, (i + 1.0) / maxf(ahead * 0.6, 1.0)), 0.0))
+	var nod := _of(&"eat") * (1.0 - moving) * (7.0 + 7.0 * sin(time * 4.2))
+	# The head keeps looking where it goes.
+	var glance := _snatch(0.3, 2.0) * float(kind.get("turn", 12.0)) * calm * (1.0 - moving)
+	_turn("head", Basis.IDENTITY.slerp(swing.call(0.0), 0.45) * _euler(up * 0.25 - nod, glance + rad_to_deg(_look.y) * 0.4))
+	for i in behind:
+		_turn("back_%d" % i, swing.call(middle + (i + 1) / count))
+	for side in SIDES:
+		var out := -1.0 if side == "_l" else 1.0
+		if _index.has("horn_l"):
+			_turn("horn" + side, _turns.head * _euler(9.0 * sin(time * 1.3 + out * 1.7 + mood) * calm, 12.0 * sin(time * 0.9 + out * 2.0) * calm))
+		var i := 0
+		while _index.has("leg%d%s" % [i, side]):
+			var beat := step * float(kind.get("steps", 1.0)) + (0.0 if (i + int(side == "_l")) % 2 == 0 else PI)
+			var lift := maxf(0.0, cos(beat)) * moving
+			var above: String = _parent["leg%d%s" % [i, side]]
+			var held := i == 0 and bool(kind.get("claws", false))
+			var turn := _euler(0.0, out * float(kind.get("swing", 26.0)) * sin(beat) * moving * (0.15 if held else 1.0), out * (18.0 * lift * (0.0 if held else 1.0) + (4.0 * sin(time * 0.8 + out) if held else 0.0)))
+			_turn("leg%d%s" % [i, side], _turns[above] * turn)
+			_turn("shin%d%s" % [i, side], _turns[above] * turn * _euler(0.0, 0.0, out * -10.0 * lift))
+			i += 1
 	_apply()
 
 

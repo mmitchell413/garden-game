@@ -30,6 +30,14 @@ const VERGE := Vector2(0.8, 1.1)
 const TRIES := 60
 ## The square of how far the leaves of a clump reach, for a clump of size 1.
 const CLUMP := 1.7
+## How wide the skirt of a fir spreads and how far it hangs down there, for a fir of size 1.
+const SKIRT := Vector2(0.33, 0.40)
+## How much of a glide may brush through boughs.
+const MOST_HIDDEN := 0.13
+## Boughs this low hide whoever stands under them.
+const LOW_BOUGH := 0.9
+## A trunk is worth climbing when this much of it is bare.
+const BARE_TRUNK := 1.9
 ## How much room the largest bird needs to each side and upward.
 const BIRD := Vector2(0.45, 1.4)
 ## Gates across the water that nobody can swim through.
@@ -44,17 +52,19 @@ var trunks: Array[MeshInstance3D] = []
 ## Kind of place -> tips of reeds and tops of posts.
 var perches: Dictionary[String, Array] = {}
 var _root: Node3D
+var _streams: Dictionary[String, PackedVector2Array] = {}
 var _gates: Array[Vector2] = []
-## Patches of grass taller than most animals, as [middle, radius].
+## Patches of grass and ferns taller than most animals, as [middle, radius].
 var _thickets: Array = []
 ## Square metre -> the stones of the paths that touch it.
 var _flagstones: Dictionary[Vector2i, Array] = {}
 var _leaves: Array[Transform3D] = []
+var _needles: Dictionary[MeshInstance3D, Transform3D] = {}
 var _boughs: Dictionary[MeshInstance3D, Array] = {}
 static var _shapes: Dictionary[Mesh, TriangleMesh] = {}
 
 
-func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery: Scenery, extra_trunks: Array[MeshInstance3D]) -> void:
+func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery: Scenery, extra_trunks: Array[MeshInstance3D], thickets: Array) -> void:
 	_root = root
 	map = from
 	place_id = place
@@ -64,10 +74,14 @@ func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery
 	trunks.assign(foliage.trunks.filter(func(wood: MeshInstance3D) -> bool: return is_inside(flat(wood.global_position))))
 	trunks.append_array(extra_trunks)
 	_boughs.clear()
-	_thickets.clear()
+	_streams.clear()
+	_thickets = thickets.duplicate()
 	_flagstones.clear()
 	_add_flagstones(scenery.flagstones)
 	_leaves = foliage.clumps.duplicate()
+	_needles.clear()
+	for wood in foliage.needles:
+		_needles[wood] = foliage.needles[wood].affine_inverse()
 	for wood in extra_trunks:
 		var crown := wood.get_parent().get_node_or_null(^"Leaves") as Foliage
 		if crown:
@@ -87,7 +101,10 @@ func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery
 		for what: String in Market.GROUNDS.WORK[place].SPOTS:
 			if what.begins_with("patch/"):
 				_thickets.append([Market.GROUNDS.WORK[place].SPOTS[what][1], THICKET])
-		_add_stems("stems")
+		_add_stems("stems", "milkweed")
+	elif place == "mossy":
+		for ground: String in ["gully", "glade", "giant"]:
+			_add_boughs(ground, 9)
 
 
 static func flat(point: Vector3) -> Vector2:
@@ -163,10 +180,12 @@ func _add_reeds(haunt: String, ground: String, count: int) -> void:
 		_root.add_child(reeds)
 
 
-## Tall single stems with a head of seeds at the edge of the long grass, for whoever climbs.
-func _add_stems(haunt: String) -> void:
+## Tall single stems with a head of seeds at the edge of the long grass, for whoever climbs, and
+## a few milkweeds between them.
+func _add_stems(haunt: String, milkweed: String) -> void:
 	var stems := FindMesh.new()
 	var found := []
+	var weeds := []
 	for thicket: Array in _thickets:
 		var middle: Vector2 = thicket[0]
 		# On the side that the path passes.
@@ -177,6 +196,9 @@ func _add_stems(haunt: String) -> void:
 				continue
 			var foot := map.on_ground(at)
 			var lean := Vector3(sin(i * 1.9 + middle.x), 0, cos(i * 2.7 + middle.y)) * 0.10
+			if i in [2, 4]:
+				weeds.append(_milkweed(stems, foot, lean * 0.6, i))
+				continue
 			var tip := foot + Vector3.UP * (1.15 + 0.14 * sin(i * 2.9)) + lean
 			stems.limb([foot - Vector3.UP * 0.1, foot + Vector3.UP * 0.6 + lean * 0.4, tip], [0.024, 0.018, 0.011], Color("8d9a55"), Color("b7a263"))
 			for k in 3:
@@ -184,10 +206,29 @@ func _add_stems(haunt: String) -> void:
 			stems.limb([tip - Vector3.UP * 0.03, tip + lean * 0.4 + Vector3.UP * 0.14, tip + lean * 0.8 + Vector3.UP * 0.25], [0.034, 0.042, 0.010], Color("a9824f"), Color("c8a468"))
 			found.append(tip + lean * 0.8 + Vector3.UP * 0.25)
 	perches[haunt] = found
+	perches[milkweed] = weeds
 	if not stems.is_empty():
 		var part := MeshInstance3D.new()
 		part.mesh = stems.finish(PlantShapes.material())
 		_root.add_child(part)
+
+
+## A thick stem with pairs of broad leaves and round heads of pink flowers.
+static func _milkweed(mesh: FindMesh, foot: Vector3, lean: Vector3, seed_number: int) -> Vector3:
+	var green := Color("86a066")
+	var tip := foot + Vector3.UP * (1.18 + 0.06 * sin(seed_number * 2.0)) + lean
+	mesh.limb([foot - Vector3.UP * 0.1, foot + Vector3.UP * 0.6 + lean * 0.4, tip], [0.034, 0.028, 0.018], green.darkened(0.12), green)
+	for k in 5:
+		for side in 2:
+			mesh.leaf(foot.lerp(tip, 0.22 + 0.16 * k), seed_number + k * PI * 0.5 + side * PI, 0.55, 0.35, 0.36 - 0.03 * k, 0.13, [0.55, 1.0, 0.95, 0.10], green.lightened(0.05 * (k % 2)))
+	for k in 3:
+		var head := tip + Vector3(cos(k * 2.1 + seed_number), 0.5 + 0.2 * k, sin(k * 2.1 + seed_number)) * 0.09
+		mesh.limb([tip - Vector3.UP * 0.05, head], [0.008, 0.006], green, green)
+		for i in 14:
+			var y := 1.0 - 2.0 * (i + 0.5) / 14.0
+			var out := Vector3(sqrt(1.0 - y * y) * cos(i * 2.4), y, sqrt(1.0 - y * y) * sin(i * 2.4))
+			mesh.limb([head, head + out * 0.055, head + out * 0.075], [0.005, 0.017, 0.006], Color("c98aa0"), Color("e3b3bd"))
+	return tip
 
 
 # --- Ground ---------------------------------------------------------------------------------------
@@ -203,7 +244,7 @@ func is_walkable(point: Vector2, ground: String) -> bool:
 		return false
 	if absf(point.length() - MapData.EDGE_RADIUS) < 2.0 and map.land.has("grounds"):
 		return false
-	if map.pond_distance(point) < 0.5 or MapData.garden_distance(point) < 1.8 or map.side_distance(point) < 1.6:
+	if map.pond_distance(point) < 0.5 or map.stream_distance(point) < 0.6 or MapData.garden_distance(point) < 1.8 or map.side_distance(point) < 1.6:
 		return false
 	if point.distance_to(map.cottage) < 5.0 or map.home_distance(point) < 4.2 or map.market_distance(point) < 0.6:
 		return false
@@ -224,7 +265,7 @@ func _is_clear(at: Vector3) -> bool:
 func open_ground(haunt: String, rng: RandomNumberGenerator) -> Vector2:
 	var ground := ground_of(haunt)
 	if haunt.ends_with("_stream"):
-		return on_bank(ground, rng, 1.1)
+		return on_bank(ground, rng, 0.8)
 	var span := GRASS if haunt != "rim" else Vector2(38.0, 43.0)
 	var from := 0.0
 	var to := 360.0
@@ -247,9 +288,9 @@ func fits(point: Vector2, haunt: String) -> bool:
 	return (far > VERGE.x and far < VERGE.y if haunt in BARE else far > 1.4) and is_walkable(point, ground_of(haunt))
 
 
-## Whether tall grass would hide whoever stands here.
+## Whether tall grass, ferns or the lowest boughs of a fir would hide whoever stands here.
 func is_thick(point: Vector2) -> bool:
-	return _thickets.any(func(thicket: Array) -> bool: return point.distance_to(thicket[0]) < thicket[1])
+	return _is_in_needles(map.on_ground(point) + Vector3.UP * LOW_BOUGH) or _thickets.any(func(thicket: Array) -> bool: return point.distance_to(thicket[0]) < thicket[1])
 
 
 ## A spot beside running water in one of the grounds.
@@ -272,16 +313,25 @@ func on_bank(ground: String, rng: RandomNumberGenerator, away: float) -> Vector2
 
 ## The middle of the stream, this share of the way through one of the grounds.
 func along_stream(ground: String, share: float) -> Vector2:
-	if map.streams.is_empty():
-		return Vector2.INF
-	var line := map.streams[0].line
+	var inside := stream_line(ground)
+	return inside[mini(int(share * inside.size()), inside.size() - 1)] if not inside.is_empty() else Vector2.INF
+
+
+## Points down the middle of the water in one of the grounds.
+func stream_line(ground: String) -> PackedVector2Array:
+	if _streams.has(ground):
+		return _streams[ground]
 	var inside := PackedVector2Array()
+	if map.streams.is_empty():
+		return inside
+	var line := map.streams[0].line
 	for i in line.size() - 1:
 		for k in 8:
 			var point := line[i].lerp(line[i + 1], k / 8.0)
 			if map.ground_at(point) == ground and is_inside(point) and point.length() > MapData.EDGE_RADIUS + 3.0:
 				inside.append(point)
-	return inside[mini(int(share * inside.size()), inside.size() - 1)] if not inside.is_empty() else Vector2.INF
+	_streams[ground] = inside
+	return inside
 
 
 func is_shut(point: Vector2) -> bool:
@@ -438,9 +488,35 @@ func trunks_in(haunt: String) -> Array[MeshInstance3D]:
 	var found: Array[MeshInstance3D] = []
 	for wood in trunks:
 		var at := flat(wood.global_position)
-		if map.ground_at(at) == ground and (ground != "" or MapData.garden_distance(at) > 0.8):
+		if map.ground_at(at) == ground and (ground != "" or MapData.garden_distance(at) > 0.8) and bare_height(wood) > BARE_TRUNK:
 			found.append(wood)
 	return found
+
+
+## How far up a trunk can be seen before the boughs of a fir hide it.
+func bare_height(wood: MeshInstance3D) -> float:
+	if not _needles.has(wood):
+		return INF
+	return (_needles[wood].affine_inverse() * Vector3.ZERO).y - wood.global_position.y - 0.7
+
+
+## Whether a glide stays under the boughs of the firs and clear of the ground.
+func is_open_air(line: PackedVector3Array) -> bool:
+	var hidden := 0
+	for point in line:
+		if point.y < map.height_at(point.x, point.z) + 0.5:
+			return false
+		hidden += int(_is_in_needles(point))
+	return hidden <= line.size() * MOST_HIDDEN
+
+
+func _is_in_needles(at: Vector3) -> bool:
+	for wood in _needles:
+		var local := _needles[wood] * at
+		var far := Vector2(local.x, local.z).length()
+		if local.y < 1.0 and far < SKIRT.x * (1.0 - maxf(local.y, 0.0)) and local.y > -0.02 - SKIRT.y * far:
+			return true
+	return false
 
 
 static func _shape(mesh: Mesh) -> TriangleMesh:
@@ -494,6 +570,8 @@ func boughs(wood: MeshInstance3D) -> Array:
 
 ## Whether the head of a bird on this bough is out of the leaves.
 func is_in_view(at: Vector3) -> bool:
+	if _is_in_needles(at + Vector3.UP * 0.8) or _is_in_needles(at + Vector3.UP * 0.35):
+		return false
 	return not _leaves.any(func(clump: Transform3D) -> bool: return (clump * (at + Vector3.UP * 0.8)).length_squared() < CLUMP or (clump * (at + Vector3.UP * 0.35)).length_squared() < CLUMP)
 
 
@@ -518,7 +596,7 @@ func landings(haunt: String) -> Array[Vector3]:
 	var found: Array[Vector3] = []
 	match haunt:
 		"branches":
-			found.assign(branches)
+			found.assign(branches.filter(func(seat: Vector3) -> bool: return _needles.is_empty() or is_in_view(seat)))
 		"flowers":
 			found.assign(flowers)
 		_:

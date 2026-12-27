@@ -149,7 +149,10 @@ func _match_place() -> void:
 		_land.add_child(_grounds)
 		_grounds.waters = ground.stream_materials
 		_grounds.build(_map, ground.ground_material, _backdrop)
-	wildlife.settle(_grounds.trunks() if _grounds else ([] as Array[MeshInstance3D]))
+	if _grounds:
+		wildlife.settle(_grounds.trunks(), _grounds.thickets())
+	else:
+		wildlife.settle([], [])
 	_zen.wildlife = wildlife
 	_junior.haunts = wildlife.land()
 	_nodes = NodesView.new()

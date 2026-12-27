@@ -135,6 +135,11 @@ func trunks() -> Array[MeshInstance3D]:
 	return []
 
 
+## Where plants would hide an animal, as [middle, radius].
+func thickets() -> Array:
+	return []
+
+
 ## Everything that depends on the market book, the day and the hour.
 func _show(_day: int, _hour: float, _market: Market) -> void:
 	pass

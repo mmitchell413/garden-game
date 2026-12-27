@@ -38,11 +38,11 @@ const PRICE := 30
 const LITTER := 2
 const CRUMBS := 4
 const CONES := 2
-## Places in the gully with somebody at home on any day.
+## Places in the gully with something to look at on any day.
 const AT_HOME := 3
-const IN_GULLY: Array[String] = ["banana_slug", "tree_frog", "trillium", "fiddleheads", "dipper", "salmon", "maidenhair", "hair_ice", "pacific_wren"]
+const IN_GULLY: Array[String] = ["trillium", "fiddleheads", "maidenhair", "hair_ice"]
 const WILD_ONES: Array[String] = ["morel", "fairy_ring", "amethyst_deceiver", "puffball", "velvet_shank", "jelly_ear"]
-const IN_GIANT: Array[String] = ["woodpecker", "flying_squirrel", "saw_whet_owl", "ensatina", "bumble_queen", "slime_mold"]
+const IN_GIANT: Array[String] = ["slime_mold"]
 
 
 ## Two logs in the glade are already at work when the gate opens.
@@ -79,7 +79,7 @@ static func log_state(log: int, day: int, market: Market) -> Log:
 	return Log.RIPE if market.nights >= due(log, market) and not in_season([kind(log)], day).is_empty() else Log.WAITING
 
 
-## Who or what is at a spot today, or "".
+## What grows at a spot today, or "". The animals come and go by themselves, see fauna.gd.
 static func visitor(what: String, day: int, market: Market) -> String:
 	var group := what.get_slice("/", 0)
 	var pool: Array[String] = {"gully": IN_GULLY, "wild": WILD_ONES, "giant": IN_GIANT}[group]
@@ -143,7 +143,7 @@ static func prompt(what: String, day: int, _hour: float, market: Market) -> Stri
 
 static func hint(what: String, day: int, _hour: float, market: Market) -> String:
 	if not what.begins_with("log/"):
-		return "Nobody is here today." if "/" in what else ""
+		return ""
 	var log := _number(what)
 	match log_state(log, day, market):
 		Log.NONE:
@@ -210,7 +210,7 @@ static func _on_log(log: int, day: int, market: Market) -> Dictionary:
 	return {}
 
 
-static func news(open: Array, day: int, market: Market, _weather: Weather) -> PackedStringArray:
+static func news(open: Array, day: int, market: Market, weather: Weather) -> PackedStringArray:
 	var lines := PackedStringArray()
 	for spot in GULLY:
 		var id := visitor("gully/%d" % spot, day, market)
@@ -221,6 +221,10 @@ static func news(open: Array, day: int, market: Market, _weather: Weather) -> Pa
 		var ripe := range(LOGS).filter(func(log: int) -> bool: return log_state(log, day, market) == Log.RIPE).size()
 		if ripe > 0:
 			lines.append("Mushrooms are ready on %s." % ("one log" if ripe == 1 else ["", "", "two", "three", "four", "five", "six"][ripe] + " logs"))
+	var clue := Fauna.news(GARDEN, day, market.grounds, weather.on(day).kind == DayWeather.Kind.STORM if weather else false, lines.is_empty(), market.finds)
+	if clue != "":
+		# First, because the card is short and the animal is gone tomorrow.
+		lines.insert(0, clue)
 	return lines
 
 

@@ -1,7 +1,8 @@
 extends "res://src/garden/grounds/ground_work.gd"
 ## The tallgrass field, the creek bottom and the windmill hill of Prairie Rise. The tallgrass
 ## grows in five patches. A mown patch comes up short and green, then fills with flowers, then
-## stands tall, and each of these is home to other animals, so it pays to mow them in turn.
+## stands tall, and each of these has other things to show, so it pays to mow them in turn. The
+## animals come and go by themselves, see fauna.gd.
 
 const GARDEN := "prairie"
 const REACH := 2.8
@@ -29,18 +30,18 @@ const SOWN_TO_TALL := 48
 const UNTOUCHED: Array[int] = [30, 12, 30, 3, 30]
 const HAY := 2
 const TUMBLEWEED := 2
-## Patches with somebody at home on any day.
+## Patches with something to look at on any day.
 const AT_HOME := 3
 const LIVES_IN := {
 	Stage.SHORT: ["killdeer_nest"],
-	Stage.FLOWERS: ["monarch", "blazing_star", "coneflower_seeds"],
-	Stage.TALL: ["harvest_mouse", "garter_snake"],
+	Stage.FLOWERS: ["blazing_star", "coneflower_seeds"],
+	Stage.TALL: [],
 }
-const LIVES_BY_WATER: Array[String] = ["leopard_frog", "painted_turtle", "crayfish", "caddis_case", "river_mussel", "raccoon_tracks"]
+const LIVES_BY_WATER: Array[String] = ["caddis_case", "river_mussel", "raccoon_tracks"]
 
 
 static func opened(ground: String, _hour: float, _market: Market) -> String:
-	return "Someone different is home in the shallows each day." if ground == "creek" else "You can see the whole prairie from up here, and the wind always brings something."
+	return "Look for footprints and shells in the shallows, and watch for whoever lives here." if ground == "creek" else "You can see the whole prairie from up here, and the wind always brings something."
 
 
 ## Nights since a patch was mown.
@@ -64,7 +65,7 @@ static func stage(patch: int, day: int, market: Market) -> Stage:
 	return Stage.FLOWERS if nights >= TO_FLOWERS else Stage.SHORT
 
 
-## Who is at home in a patch today, or "". Neighbors with the same kind of patch differ, and
+## What is to be seen in a patch today, or "". Neighbors with the same kind of patch differ, and
 ## nobody moves out before the morning after the mowing.
 static func visitor(patch: int, day: int, market: Market) -> String:
 	var rng := RandomNumberGenerator.new()
@@ -127,7 +128,7 @@ static func prompt(what: String, day: int, _hour: float, market: Market) -> Stri
 		return "Pick a sunflower" if has_sunflowers(day) else "Catch the tumbleweed"
 	var patch := int(what.get_slice("/", 1))
 	if visitor(patch, day, market) != "" and not _is_seen(what, market):
-		return "See who lives here"
+		return "Take a look"
 	if can_tend(patch, day, market):
 		return "Mow this patch" if stage(patch, day, market) == Stage.TALL else "Sow wildflowers"
 	return "Look again"
@@ -189,7 +190,7 @@ static func news(open: Array, day: int, market: Market, weather: Weather) -> Pac
 	var lines := PackedStringArray()
 	var homes := range(PATCHES).filter(func(i: int) -> bool: return visitor(i, day, market) != "").size()
 	if homes > 0:
-		lines.append("%s tallgrass %s someone at home." % [COUNT[homes], "patch has" if homes == 1 else "patches have"])
+		lines.append("%s tallgrass %s something to show." % [COUNT[homes], "patch has" if homes == 1 else "patches have"])
 	var ready := range(PATCHES).filter(func(i: int) -> bool: return can_tend(i, day, market))
 	var tall := ready.filter(func(i: int) -> bool: return stage(i, day, market) == Stage.TALL).size()
 	if ready.size() > tall:

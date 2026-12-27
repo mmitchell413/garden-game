@@ -19,10 +19,10 @@ const PETS := {
 	},
 }
 
-const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Mammals", "Finds"]
-enum Group { VISITORS, BUGS, BIRDS, MAMMALS, FINDS }
+const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Mammals", "Frogs & snakes", "Water life", "Finds"]
+enum Group { VISITORS, BUGS, BIRDS, MAMMALS, REPTILES, SWIMMERS, FINDS }
 ## Where the animals of fauna.gd belong.
-const FAUNA_GROUPS := {Fauna.BUG: Group.BUGS, Fauna.BIRD: Group.BIRDS, Fauna.MAMMAL: Group.MAMMALS}
+const FAUNA_GROUPS := {Fauna.BUG: Group.BUGS, Fauna.BIRD: Group.BIRDS, Fauna.MAMMAL: Group.MAMMALS, Fauna.REPTILE: Group.REPTILES, Fauna.SWIMMER: Group.SWIMMERS}
 const KINDS: Array[String] = ["All", "Known", "To find", "To breed", "Yours"]
 ## The last of these, for the dahlias and roses that were bred here.
 const OWN := 4
@@ -59,7 +59,7 @@ var details_scroll := ScrollContainer.new()
 var _page := 0
 var _fish := 0
 var _award := "first"
-var _groups := HBoxContainer.new()
+var _groups := HFlowContainer.new()
 ## Which part of the Varieties page to show, one of KINDS.
 var _kinds := HBoxContainer.new()
 var _shown_kind := 0
@@ -728,8 +728,8 @@ func _show_visitors(move_focus: bool) -> void:
 	_grid.add_theme_constant_override("v_separation", 4)
 	var group := _group_of(_habitat)
 	var market := Session.garden.market
-	var counts: Array[int] = [portraits.size(), _bits(market.butterflies), _bits(market.birds), 0, Market.LOCAL.FINDS.keys().filter(func(id: String) -> bool: return market.finds.has(id)).size()]
-	var totals: Array[int] = [Market.VISITOR_GIFTS.size(), Market.WINGS.NAMES.size(), Market.WINGS.GUIDE.BIRD_NAMES.size(), 0, Market.LOCAL.FINDS.size()]
+	var counts: Array[int] = [portraits.size(), _bits(market.butterflies), _bits(market.birds), 0, 0, 0, Market.LOCAL.FINDS.keys().filter(func(id: String) -> bool: return market.finds.has(id)).size()]
+	var totals: Array[int] = [Market.VISITOR_GIFTS.size(), Market.WINGS.NAMES.size(), Market.WINGS.GUIDE.BIRD_NAMES.size(), 0, 0, 0, Market.LOCAL.FINDS.size()]
 	for id: String in Fauna.KINDS:
 		totals[FAUNA_GROUPS[Fauna.KINDS[id]["group"]]] += 1
 		counts[FAUNA_GROUPS[Fauna.KINDS[id]["group"]]] += int(market.finds.has(id))
