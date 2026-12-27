@@ -355,6 +355,7 @@ func _press_pad(words: PackedStringArray) -> bool:
 		return false
 	for value: float in [words[2].to_float(), 0.0]:
 		var push := InputEventJoypadMotion.new()
+		push.device = Controls.SCRIPTED_PAD
 		push.axis = axis as JoyAxis
 		push.axis_value = value
 		Input.parse_input_event(push)

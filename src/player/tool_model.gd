@@ -11,6 +11,8 @@ const BASKET := preload("res://assets/models/basket.glb")
 const HATCHET := preload("res://assets/models/hatchet.glb")
 const SOFT_BRUSH := preload("res://assets/models/soft_brush.glb")
 const PICK := preload("res://assets/models/pick.glb")
+const ROD := preload("res://assets/models/structures/pond_rod.glb")
+const ROD_TIP := Vector3(0, -0.108, -1.82)
 ## The tools that take both hands.
 const LONG: Array[Garden.Tool] = [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.PICK]
 ## In hand only while brushing flowers, so it has no place among the tools.
@@ -35,6 +37,7 @@ const HIT_SECONDS := SWING_SECONDS * CONTACT
 
 var _upper: MeshInstance3D
 var _lower: MeshInstance3D
+var reel_lift := 0.0
 
 
 static func create(tool: int) -> ToolModel:
@@ -60,6 +63,8 @@ static func create(tool: int) -> ToolModel:
 			GardenKit.part(model, SOFT_BRUSH, GardenKit.Finish.JOINERY, Color.WHITE)
 		Garden.Tool.PICK:
 			GardenKit.part(model, PICK, GardenKit.Finish.TOOL, Color.WHITE)
+		Garden.Tool.ROD:
+			GardenKit.part(model, ROD, GardenKit.Finish.TOOL, Color.WHITE)
 	return model
 
 
@@ -133,3 +138,11 @@ func snip(amount: float) -> void:
 	var opening := 0.21 * (1.0 - amount)
 	_upper.rotation.y = -opening
 	_lower.rotation.y = opening
+
+
+func reel_in() -> void:
+	if Settings.less_motion:
+		return
+	var lift := create_tween().set_trans(Tween.TRANS_SINE)
+	lift.tween_property(self, "reel_lift", 0.61, 0.2).set_ease(Tween.EASE_OUT)
+	lift.tween_property(self, "reel_lift", 0.0, 0.58).set_ease(Tween.EASE_IN_OUT)

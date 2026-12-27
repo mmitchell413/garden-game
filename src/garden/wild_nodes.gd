@@ -118,7 +118,7 @@ static func is_open(map: MapData, landmarks: PackedVector2Array, at: Vector2) ->
 
 
 static func landmarks_of(map: MapData) -> PackedVector2Array:
-	var spots := PackedVector2Array([map.mailbox, map.spawn, map.tunnel, map.tunnel_stand, map.rod, map.ribbon_rack, map.botanical])
+	var spots := PackedVector2Array([map.mailbox, map.spawn, map.tunnel, map.tunnel_stand, map.fishing_bank, map.ribbon_rack, map.botanical])
 	for more: PackedVector2Array in [map.nectar, map.mooncaps, map.festival_stops, PackedVector2Array(map.keepsakes.values())]:
 		spots.append_array(more)
 	for thing: String in ["barrel", "barrow", "sign", "market_sign", "landmark"]:

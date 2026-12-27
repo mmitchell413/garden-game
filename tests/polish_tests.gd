@@ -875,7 +875,7 @@ func _test_tools() -> void:
 	_equal(shower.multimesh.visible_instance_count, shower.DROPS, "switching tools during a pour is safe")
 	shower._process(0.5)
 	_check(shower.is_queued_for_deletion(), "splash clears after the last drop lands")
-	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.SHEARS, Garden.Tool.BASKET, Garden.Tool.HATCHET, Garden.Tool.PICK]:
+	for tool in [Garden.Tool.SHOVEL, Garden.Tool.HOE, Garden.Tool.TROWEL, Garden.Tool.SHEARS, Garden.Tool.BASKET, Garden.Tool.HATCHET, Garden.Tool.PICK, Garden.Tool.ROD]:
 		var model := ToolModel.create(tool)
 		var shears: bool = tool == Garden.Tool.SHEARS
 		_equal(model.get_child_count(), 2 if shears else 1, "tool has one mesh per moving part")
@@ -1070,6 +1070,12 @@ func _test_controller() -> void:
 	press.button_index = JOY_BUTTON_B
 	_check(press.is_action_pressed("ui_cancel"), "B closes a page")
 	var motion := InputEventJoypadMotion.new()
+	motion.device = Controls.SCRIPTED_PAD
+	motion.axis_value = 1.0
+	motion.axis = JOY_AXIS_TRIGGER_LEFT
+	_check(motion.is_action_pressed("right_tool"), "the left trigger can select the fishing rod")
+	motion.axis = JOY_AXIS_TRIGGER_RIGHT
+	_check(motion.is_action_pressed("use_tool"), "the right trigger can cast and reel")
 	motion.axis = JOY_AXIS_RIGHT_X
 	motion.axis_value = -1.0
 	motion.device = 100

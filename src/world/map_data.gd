@@ -121,7 +121,10 @@ var pond := Vector2.ZERO
 ## Width of a tile, for finding what is near a point.
 const TILE := 8.0
 const FISH_REACH := 2.65
-var rod := Vector2.ZERO
+const CAST_REACH := 6.5
+## The bank is also a landmark for pond visits. Cast towards open water beyond it.
+var fishing_bank := Vector2.ZERO
+var fish_point := Vector2.ZERO
 var pond_radius := 7.0
 ## The market green, at the end of the path from the far gate.
 var market := Vector2.ZERO
@@ -178,9 +181,9 @@ func _init(from_land: Dictionary) -> void:
 	tunnel_stand = point_of(land["tunnel_stand"])
 	for path: Array in land["paths"]:
 		paths.append(PackedVector2Array(path.map(point_of)))
-	# Set the stand just beside the path so the post doesn't obscure the cork.
 	var bank := paths[1][-1]
-	rod = bank + (pond - bank).normalized().orthogonal() * -0.92
+	fishing_bank = bank - bank.direction_to(pond).orthogonal() * 0.92
+	fish_point = pond + pond.direction_to(bank) * minf(4.45, pond_radius - 1.65)
 	var approach := (paths[2][-2] - market).normalized()
 	var verge := approach.orthogonal() * signf(approach.x * market.y)
 	ribbon_rack = market + approach * 6.1 - verge * 2.86
@@ -201,7 +204,7 @@ func _init(from_land: Dictionary) -> void:
 	# A narrow spur leads from the market path to the old bell.
 	paths.append(PackedVector2Array([paths[2][1].lerp(paths[2][2], 0.55), botanical]))
 	keepsakes["bramble"] = point_of(land["barrow"]) + Vector2(0.9, 3.35) * side
-	keepsakes["pip"] = paths[1][-2].lerp(rod, 0.5) + Vector2(1.12, -0.4) * side
+	keepsakes["pip"] = paths[1][-2].lerp(fishing_bank, 0.5) + Vector2(1.12, -0.4) * side
 	keepsakes["burdock"] = tunnel_stand + Vector2(-1.95, 0.56) * side
 	keepsakes["wren"] = point_of(land["market_sign"]) + Vector2(1.17, -0.95) * side
 	# In Market.TRAILS order, on the verges of the three main paths.
@@ -522,6 +525,10 @@ func home_distance(point: Vector2) -> float:
 
 func pond_distance(point: Vector2) -> float:
 	return point.distance_to(pond) - pond_radius
+
+
+func facing_fish_point(feet: Vector2, ahead: Vector2) -> bool:
+	return feet.distance_to(fish_point) <= CAST_REACH and ahead.dot(feet.direction_to(fish_point)) > 0.65
 
 
 ## Whether grass and trees can stand here.

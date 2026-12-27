@@ -357,6 +357,12 @@ func _pose_tool(step: float, raised := 0.0) -> void:
 		_pose_blade(step, raised)
 		return
 	match _tool:
+		Garden.Tool.ROD:
+			reach += 0.38 + 0.4 * swing
+			pitch = 0.36 + _held.reel_lift + 0.84 * _stroke.windup - 0.38 * _stroke.contact - 0.12 * _stroke.follow
+			# Angle the shaft across the body to keep the cork in view over the shoulder.
+			yaw = 0.24
+			spread = 0.24
 		Garden.Tool.SHEARS:
 			reach += 0.72 * swing
 			pitch = 0.04 - 0.18 * swing
@@ -499,3 +505,7 @@ func _reach(arm: Node3D, target: Vector3, weight: float) -> void:
 
 func watering_can() -> ToolModel:
 	return _held if _tool == Garden.Tool.CAN else null
+
+
+func fishing_rod() -> ToolModel:
+	return _held if _tool == Garden.Tool.ROD else null

@@ -32,6 +32,7 @@ func _ready() -> void:
 		_test_glass()
 		_test_buying()
 		_test_travel()
+		_test_daily_fishing()
 		_test_older_save()
 		_test_separate_dates()
 		_test_agreeing()
@@ -301,6 +302,44 @@ func _test_travel() -> void:
 	Session._process(Session.TRIP_CURTAIN + 0.1)
 	_check(Session.clock.day == 11 and absf(Session.clock.hour - DayClock.DAY_START_HOUR - 5.0) < 0.1, "travel does not turn back the clock, at %.2f" % Session.clock.hour)
 	_check(GardenWords.arrival_notes(Place.here, Session.garden, Session.today())[0].begins_with("Nothing has wilted"), "and a garden introduces itself once")
+	Session.leave()
+	_remove_saves()
+
+
+## With seed 1 the first two mornings at home both have a spot.
+func _test_daily_fishing() -> void:
+	_remove_saves()
+	var profile := GnomeProfile.create("Moss", 0)
+	Session.start_solo(profile)
+	Session.keep_garden_at(SAVE_PATH)
+	Session.weather = Weather.new(1)
+	var map := Place.here.map()
+	var out := map.fish_point - map.fishing_bank
+	var pose := {"position": map.on_ground(map.fishing_bank), "yaw": atan2(-out.x, -out.y), "tool": Garden.Tool.ROD}
+	Session.send_pose(pose)
+	Session.fish()
+	Session._tick_fishing(4.1)
+	Session.fish()
+	_check(Session.garden.fished_on == 1 and not Session.has_fish_point(), "catch clears today's spot at home")
+	Session.garden.market.gardens["alpine"] = true
+	Session.suggest_trip("alpine")
+	Session._process(Session.TRIP_CURTAIN + 0.1)
+	Session.weather = Weather.new(1, Place.here.climate)
+	_check(Session.has_fish_point(), "another pond can still have a spot that day")
+	Session.leave()
+	Session.start_solo(profile)
+	Session.keep_garden_at(SAVE_PATH)
+	_check(Session.has_fish_point(), "an unused spot survives loading")
+	Session.suggest_trip(Place.HOME)
+	Session._process(Session.TRIP_CURTAIN + 0.1)
+	_check(not Session.has_fish_point(), "revisiting the first pond cannot renew the catch")
+	Session.skip_hours(24.0)
+	_check(Session.has_fish_point(), "the next morning gets a fresh roll")
+	Session.send_pose(pose)
+	Session.fish()
+	_equal(Session.cork, Session.FloatState.WAITING, "the new spot accepts a cast")
+	Session.skip_hours(24.0)
+	_check(Session.cork == Session.FloatState.IDLE and Session.angler == 0, "a cast cannot run into the next day")
 	Session.leave()
 	_remove_saves()
 
@@ -637,21 +676,8 @@ func _test_walking(place: Place) -> void:
 	Session.story_action("bell", 0, _feet(gnome))
 	_equal(Session.garden.market.compost, compost, "one gnome cannot duet alone")
 	gnome.stand_at(map.on_ground(map.paths[1][-2]) + Vector3.UP * 0.1)
-	await _walk_to(gnome, map.rod)
-	Session.fish(Vector2.ZERO)
-	_equal(Session.cork, Session.FloatState.IDLE, "cannot cast from the garden lawn")
-	Session.fish(_feet(gnome))
-	_equal(Session.cork, Session.FloatState.WAITING, "can reach the rod in " + place.id)
-	Session.fish(_feet(gnome))
-	_check(Session.garden.market.fish_records.is_empty(), "no catch before a bite")
-	Session._tick_fishing(4.1)
-	_equal(Session.cork, Session.FloatState.BITE, "the float dips")
-	Session._tick_fishing(5.0)
-	_equal(Session.cork, Session.FloatState.IDLE, "a missed bite clears the rod")
-	Session.fish(_feet(gnome))
-	Session._tick_fishing(4.1)
-	Session.fish(_feet(gnome))
-	_equal(Session.garden.market.fish_records.size(), 1, "reel in and release a fish")
+	await _walk_to(gnome, map.fishing_bank)
+	await _test_pond(world, gnome, place)
 	_test_wildlife(world, gnome, place)
 	Session.clock.hour = 22
 	world._scenery._update_mooncaps(1.0)
@@ -885,6 +911,79 @@ func _walk_through_gates(gnome: Gnome, place: Place) -> void:
 
 func _feet(gnome: Gnome) -> Vector2:
 	return Vector2(gnome.position.x, gnome.position.z)
+
+
+func _test_pond(world: World, gnome: Gnome, place: Place) -> void:
+	var map := place.map()
+	var water := world._fishing
+	var mode := Controls.mouse_mode
+	Controls.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var weather := Session.weather
+	var out := map.fish_point - _feet(gnome)
+	gnome.face(atan2(-out.x, -out.y))
+	gnome.belt._look()
+	_check(gnome.belt.at_fish_point, "can reach the fishing spot in " + place.id)
+	_check(map.height_at(map.fish_point.x, map.fish_point.y) < MapData.WATER_LEVEL, "bubbles are over open water")
+	var seed_value := 1
+	while Market.FISH.spawns(place.id, Session.clock.day, seed_value):
+		seed_value += 1
+	Session.weather = Weather.new(seed_value, place.climate)
+	gnome.belt.choose(Garden.Tool.ROD)
+	gnome._share_pose(1.1)
+	Session.fish()
+	water._process(0.0)
+	_equal(Session.cork, Session.FloatState.IDLE, "no casting on a quiet day")
+	_check(not water._ring.visible and not water._bubbles[0].visible, "no false fishing marker")
+	while not Market.FISH.spawns(place.id, Session.clock.day, seed_value):
+		seed_value += 1
+	Session.weather = Weather.new(seed_value, place.climate)
+	water._process(0.0)
+	_check(water._ring.visible and water._bubbles[0].visible and not water._line.visible, "ring and bubbles mark an unused spot")
+	Session.send_pose({"position": Vector3.ZERO, "yaw": gnome.rotation.y, "tool": Garden.Tool.ROD})
+	Session.fish()
+	_equal(Session.cork, Session.FloatState.IDLE, "cannot cast from the garden lawn")
+	gnome.belt.choose(Garden.Tool.SHOVEL)
+	gnome._share_pose(1.1)
+	Session.fish()
+	_equal(Session.cork, Session.FloatState.IDLE, "only a rod can cast")
+	var press := InputEventAction.new()
+	press.action = "right_tool"
+	press.pressed = true
+	gnome.belt._unhandled_input(press)
+	_equal(gnome.belt.tool, Garden.Tool.ROD, "quick select at a bubbling spot")
+	Input.action_press("use_tool")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Input.action_release("use_tool")
+	_equal(Session.cork, Session.FloatState.WAITING, "tool button casts in " + place.id)
+	water._process(0.0)
+	water._process(0.7)
+	_check(water._line.visible and water._cork.position.length() < 0.05, "cork lands in the ring")
+	var rod := gnome.fishing_rod()
+	_check(rod != null and water._line.to_global(Vector3.UP * 0.5).distance_to(rod.to_global(ToolModel.ROD_TIP)) < 0.001, "line follows the rod tip")
+	Session.fish()
+	_check(Session.garden.market.fish_records.is_empty(), "no catch before a bite")
+	Session._tick_fishing(4.1)
+	_equal(Session.cork, Session.FloatState.BITE, "the float dips")
+	Session._tick_fishing(5.0)
+	_equal(Session.cork, Session.FloatState.IDLE, "a missed bite clears the rod")
+	Session.fish()
+	gnome.belt.choose(Garden.Tool.PICK)
+	gnome._share_pose(1.1)
+	_equal(Session.cork, Session.FloatState.IDLE, "putting away the rod frees the point")
+	gnome.belt.choose(Garden.Tool.ROD)
+	gnome._share_pose(1.1)
+	Session.fish()
+	Session._tick_fishing(4.1)
+	Session.fish()
+	_equal(Session.garden.market.fish_records.size(), 1, "reel in and release a fish")
+	Session.fish()
+	water._process(0.0)
+	_check(not Session.has_fish_point() and Session.cork == Session.FloatState.IDLE, "one catch per pond per day")
+	_check(not water._ring.visible and not water._bubbles[0].visible and not water._line.visible, "catch clears the marker and line")
+	gnome.belt.choose(Garden.Tool.SHOVEL)
+	Session.weather = weather
+	Controls.mouse_mode = mode
 
 
 func _walk_to(gnome: Gnome, target: Vector2, max_steps := 420) -> void:

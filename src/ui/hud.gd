@@ -600,7 +600,7 @@ func _celebrate(patch: Dictionary) -> void:
 		var note := "New journal entry!" if fish.first else ("New record!" if fish.best else "Released into the pond.")
 		Sounds.play("cue_discover", -5.0)
 		_show_toast("%s   ·   %d cm\n%s" % [Market.FISH.NAMES[fish.index], fish.cm, note])
-	if patch.has("fish_escaped") and _at_rod():
+	if patch.has("fish_escaped") and is_instance_valid(_belt) and _belt.at_fish_point:
 		_show_toast("It slipped away! Cast again when you're ready.")
 	if patch.has("firefly"):
 		_hinted_night = Session.garden.market.nights
@@ -680,6 +680,8 @@ func _prompt_top() -> float:
 		return maxf(_build_bar.panel_top() - size.y / 2.0 - _prompt.get_combined_minimum_size().y - 10.0, 20.0)
 	if _builder.is_open:
 		return -120.0
+	if _belt.at_fish_point:
+		return 132.0
 	if _belt.is_by_cat:
 		# He may be lying at the gnome's feet.
 		return 176.0
@@ -889,14 +891,6 @@ func _story_target() -> String:
 	return ""
 
 
-func _at_rod() -> bool:
-	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
-		return false
-	var map := Place.here.map()
-	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
-	return feet.distance_to(map.rod) <= MapData.FISH_REACH and _belt._is_facing(map.pond)
-
-
 func _at_rack() -> bool:
 	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
 		return false
@@ -942,10 +936,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pour = 0.001
 			Sounds.play("honey", -3.0)
 			return
-	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and _at_rod():
-		get_viewport().set_input_as_handled()
-		Session.fish(Vector2(_belt.global_position.x, _belt.global_position.z))
-		return
 	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and _at_rack():
 		get_viewport().set_input_as_handled()
 		open_menu("journal", "ribbons")
@@ -1077,7 +1067,7 @@ func _refresh_target() -> void:
 	if story_spot != _story_spot:
 		_story_spot = story_spot
 		_match_builder()
-	_belt.visible = not _belt.indoors() and not _at_rod() and not _hive and _story_spot == ""
+	_belt.visible = not _belt.indoors() and not _hive and _story_spot == ""
 	_toolbar.look_at_node(_belt.node_target)
 	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
 	_toolbar.set_away(_belt.target.is_empty() and MapData.garden_distance(feet) > GARDEN_EDGE)
@@ -1177,11 +1167,15 @@ func _prompt_text() -> String:
 			return "Filling the jar…" if _pour > 0.0 else "%s   Bottle %s" % [action, Market.HONEY[piece.honey].name.to_lower()]
 		if not _belt.brush_target and not _belt.is_brushing():
 			return "Honeycomb   %d / %d   ·   Flowers speed it up" % [piece.get("comb", 0), Garden.FULL_COMB]
-	if _at_rod():
+	if _belt.at_fish_point:
+		if not Session.has_fish_point():
+			return "The pond is quiet. Check again tomorrow."
+		if _belt.tool != Garden.Tool.ROD:
+			return "{right_tool}   Take the fishing rod"
 		match Session.cork:
 			Session.FloatState.WAITING: return "Watch the cork for a bite…"
-			Session.FloatState.BITE: return "{interact}   A bite! Reel in"
-			_: return "{interact}   Cast a line"
+			Session.FloatState.BITE: return "{use_tool}   A bite! Reel in"
+			_: return "{use_tool}   Cast into the bubbles"
 	if _at_rack():
 		return "{interact}   Browse garden ribbons"
 	if _belt.is_at_mailbox:

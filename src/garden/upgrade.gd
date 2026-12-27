@@ -4,8 +4,8 @@ extends RefCounted
 ## everyone in the garden shares them.
 
 const DATA := preload("res://data/upgrades.json")
-## In the order of Garden.Tool. The hatchet and the pick have nothing better yet.
-const TOOLS: Array[String] = ["shovel", "hoe", "trowel", "can", "shears", "basket", "hatchet", "pick"]
+## In the order of Garden.Tool. The hatchet, pick and rod have no upgrades yet.
+const TOOLS: Array[String] = ["shovel", "hoe", "trowel", "can", "shears", "basket", "hatchet", "pick", "rod"]
 
 static var _all: Dictionary[String, Upgrade] = {}
 

@@ -11,6 +11,7 @@ signal join_failed(reason: String)
 signal ended(reason: String)
 signal roster_changed
 signal pose_received(id: int, pose: Dictionary)
+signal line_cast(id: int)
 signal wave_received(id: int)
 ## Where the cat is and what he does, from the host.
 signal cat_moved(state: Dictionary)
@@ -48,7 +49,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 49
+const PROTOCOL := 50
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -133,7 +134,10 @@ var _save_path := ""
 var _autosave_left := AUTOSAVE_SECONDS
 enum FloatState { IDLE, WAITING, BITE }
 var cork := FloatState.IDLE
+var angler := 0
 var _fish_left := 0.0
+## Players facing the spot with a rod in hand, as seen by the host.
+var _rods: Dictionary[int, bool] = {}
 ## Host only: where each guest was last seen, and when they last used a tool.
 var _places: Dictionary[int, Vector3] = {}
 var _last_use: Dictionary[int, int] = {}
@@ -285,6 +289,7 @@ func send_pose(pose: Dictionary) -> void:
 	if is_host() and is_active():
 		_host_stand = pose.position
 		_host_feet = Vector2(pose.position.x, pose.position.z)
+		_track_rod(own_id(), pose)
 		_check_trails(own_id(), pose.position)
 	match mode:
 		Mode.HOST:
@@ -437,6 +442,8 @@ func show_saved(saved: Dictionary) -> void:
 ## Makes this the garden everyone is in.
 func _stand_in(place: Place, its_garden: Garden, its_weather: Weather) -> void:
 	_clear_trail()
+	_rods.clear()
+	_sync_float(FloatState.IDLE, 0)
 	_host_feet = Vector2.INF
 	_host_stand = Vector3.INF
 	_echo_left = 0.0
@@ -870,57 +877,80 @@ func _photograph(id: int, guest: int, day: int, place: String, hour: float, eyes
 		save_garden()
 
 
-## One rod per pond. A friend can reel in a cast, even if the caster leaves.
-func fish(feet: Vector2) -> void:
+func has_fish_point() -> bool:
+	return garden.fished_on != clock.day and Market.FISH.spawns(Place.here.id, clock.day, weather.garden_seed)
+
+
+func _track_rod(id: int, pose: Dictionary) -> void:
+	if pose.get("tool") == Garden.Tool.ROD and pose.position.y > -20.0:
+		var feet := Vector2(pose.position.x, pose.position.z)
+		var yaw: float = pose.yaw
+		if Place.here.map().facing_fish_point(feet, Vector2(-sin(yaw), -cos(yaw))):
+			_rods[id] = true
+			return
+	_rods.erase(id)
+	if id == angler:
+		_set_float(FloatState.IDLE, 0.0)
+
+
+## One line at a time. A friend at the water with a rod can help reel it in.
+func fish() -> void:
 	if is_host():
-		_use_rod(own_id(), feet, cork)
+		_use_rod(own_id(), cork)
 	elif mode == Mode.GUEST:
-		_request_rod.rpc_id(HOST_ID, cork)
+		_request_rod.rpc_id(HOST_ID, cork, clock.day)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_rod(expected: int) -> void:
+func _request_rod(expected: int, day: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
-		_use_rod(id, _flat(id), expected)
+	if mode == Mode.HOST and day == clock.day and _places.has(id) and not _is_hurrying(id):
+		_use_rod(id, expected)
 
 
-func _use_rod(id: int, feet: Vector2, expected: int) -> void:
-	if expected != cork or sleepers.has(id) or _curtain_left > 0.0:
+func _use_rod(id: int, expected: int) -> void:
+	if expected != cork or sleepers.has(id) or seated.has(id) or _curtain_left > 0.0:
 		return
-	if feet.distance_to(Place.here.map().rod) > MapData.FISH_REACH:
+	if not _rods.has(id) or not has_fish_point():
 		return
 	if cork == FloatState.IDLE:
-		_set_float(FloatState.WAITING, randf_range(1.8, 4.0))
+		_set_float(FloatState.WAITING, randf_range(1.8, 4.0), id)
 	elif cork == FloatState.BITE:
 		_set_float(FloatState.IDLE, 0.0)
+		garden.fished_on = clock.day
 		var caught := Market.FISH.land(garden.market.fish_records, clock.day)
-		_spread_patch({"market": garden.market.to_dictionary(), "fish": caught})
+		_spread_patch({"market": garden.market.to_dictionary(), "fish": caught, "fished_on": garden.fished_on})
 		save_garden()
 
 
 func _tick_fishing(delta: float) -> void:
 	if cork == FloatState.IDLE:
 		return
+	if not _rods.has(angler) or seated.has(angler) or sleepers.has(angler) or not has_fish_point():
+		_set_float(FloatState.IDLE, 0.0)
+		return
 	_fish_left -= delta
 	if _fish_left <= 0.0:
 		if cork == FloatState.WAITING:
-			_set_float(FloatState.BITE, 4.5)
+			_set_float(FloatState.BITE, 4.5, angler)
 		else:
 			_set_float(FloatState.IDLE, 0.0)
 			_spread_patch({"fish_escaped": true})
 
 
-func _set_float(state: FloatState, duration: float) -> void:
-	cork = state
+func _set_float(state: FloatState, duration: float, by := 0) -> void:
+	_sync_float(state, by)
 	_fish_left = duration
 	for guest in _guest_ids():
-		_sync_float.rpc_id(guest, state)
+		_sync_float.rpc_id(guest, state, by)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _sync_float(state: FloatState) -> void:
+func _sync_float(state: FloatState, by: int) -> void:
 	cork = state
+	angler = by
+	if state == FloatState.WAITING:
+		line_cast.emit(by)
 
 
 func collect_mail(night: int) -> void:
@@ -1142,7 +1172,8 @@ func _reset() -> void:
 	_departure_pending = false
 	_clear_trail()
 	_echo_left = 0.0
-	cork = FloatState.IDLE
+	_rods.clear()
+	_sync_float(FloatState.IDLE, 0)
 	save_garden()
 	_save_path = ""
 	is_talking = false
@@ -1215,7 +1246,7 @@ func _fail_join(reason: String) -> void:
 func _start_new_day() -> void:
 	_clear_trail()
 	_echo_left = 0.0
-	cork = FloatState.IDLE
+	_sync_float(FloatState.IDLE, 0)
 	var yesterday := weather.on(clock.day - 1)
 	var snow := weather.snow_depth(clock.day - 1, DayClock.DAY_END_HOUR)
 	var report := garden.pass_night(yesterday, today(), snow)
@@ -1472,7 +1503,6 @@ func _travel() -> void:
 
 
 func _settle_in() -> void:
-	cork = FloatState.IDLE
 	trip = {}
 	sleepers.clear()
 	cat = {}
@@ -1537,6 +1567,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if _ringer == id:
 		_echo_left = 0.0
 	_places.erase(id)
+	_rods.erase(id)
 	_last_use.erase(id)
 	sleepers.erase(id)
 	seated.erase(id)
@@ -1636,7 +1667,7 @@ func _request_entry(protocol: int, profile: Dictionary, key: int) -> void:
 		_introduce_cat.rpc_id(id, cat)
 	if trail_leader:
 		_receive_trail.rpc_id(id, trail_leader, trail_step)
-	_sync_float.rpc_id(id, cork)
+	_sync_float.rpc_id(id, cork, angler)
 	_sync_seats.rpc_id(id, seated)
 	for piece in lanes:
 		var game := lanes[piece]
@@ -1658,6 +1689,7 @@ func _submit_pose(raw_pose: Dictionary) -> void:
 	if pose.is_empty():
 		return
 	_places[id] = pose["position"]
+	_track_rod(id, pose)
 	_check_trails(id, pose.position)
 	pose_received.emit(id, pose)
 	_relay_pose_to_guests(id, pose)
@@ -1896,7 +1928,7 @@ func _sync_visits(other_gardens: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _begin_day(day: int, hour: float, raw_garden: Dictionary, notes: Array, other_gardens: Dictionary) -> void:
 	_clear_trail()
-	cork = FloatState.IDLE
+	_sync_float(FloatState.IDLE, 0)
 	var received := Garden.from_dictionary(raw_garden)
 	if mode != Mode.GUEST or received == null:
 		return

@@ -23,7 +23,7 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | Shift | Skip along |
 | Space | Hop |
 | Click | Use the tool in hand (hold to dig up a plant) |
-| 1 to 8 or mouse wheel | Change tool |
+| 1 to 9 or mouse wheel | Change tool |
 | Q | Take the right tool for what you are looking at. With a better shovel, dig 1, 4 or 9 holes at a time |
 | R | Next seed packet, with the trowel or shovel in hand |
 | B | Build: beds, paths, water, supports and covers |
@@ -196,9 +196,13 @@ keeps the biggest of each of the **56 kinds** and shows the sizes that earn a br
 or gold medal. The first time you reach a medal, a card congratulates you. Friends share the
 records. The size ranges are in `data/plants.json`, and the rules in `src/garden/crop_size.gd`.
 
-Follow the pond path to the bamboo rod. Face the water and press **E** to cast.
-When the cork dips, press **E** again to reel in. Friends can finish each other's
-casts. The fish swim free and **Journal → Fish** keeps your group's longest catch
+Each garden has a **50% chance** of a fishing spot each morning. Follow the pond
+path and look for **bubbles inside a ripple ring**. Face them and press **Q** to
+take out your fishing rod, or choose it with **9**. Click to cast and click again
+when the cork dips. On a controller use LT for the rod and RT to cast and reel.
+You can try again after a missed bite. A friend with a rod can help reel in.
+One catch clears the spot for everyone until the next daily roll. A quiet pond
+won't take a cast. The fish swim free and **Journal → Fish** keeps your group's longest catch
 of each kind. Of the **34 fish**, two stay year-round and eight visit each season.
 
 From **8 pm**, walk close to the glowing turquoise mushrooms on the cottage,
@@ -281,8 +285,8 @@ first week in Cottage Hollow.
 - **Spring 3** — Look under the striped awning by the cottage. Press **E** to equip
   the shears, then **E** to snip the cress. Keep the cutting or share it with Bramble
   at his produce stall. The cress can wait if you're busy.
-- **Spring 4** — Take the pond path and watch the ripples by the bamboo rod. You
-  can stay to fish or simply enjoy the leap.
+- **Spring 4** — Take the pond path and watch for a fish leaping by the reeds.
+  If you see bubbles inside a ring, you can stay to fish.
 - **Spring 5** — Follow the red flower flags for Blossom Hop. Check the calendar
   for any stops you missed. The flags stay through Spring 9.
 - **Spring 6** — Collect Burdock's bundle beside the Mole Road door. Visit the blue

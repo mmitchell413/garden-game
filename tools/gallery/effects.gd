@@ -94,13 +94,16 @@ static func _rod() -> Exhibit:
 		var root := Node3D.new()
 		var rod := ROD.new()
 		root.add_child(rod)
+		var pole := ToolModel.create(Garden.Tool.ROD)
+		root.add_child(pole)
+		pole.position = Vector3(-1.75, 1.0, 0)
+		pole.rotation = Vector3(0.35, -PI / 2.0, 0)
 		root.ready.connect(func() -> void:
-			rod.build(Place.find(Place.HOME).map())
-			# On a stand, because its line hangs down to the water.
-			rod.position = Vector3(0.0, 0.9, 0.0)
+			rod.build(Place.find(Place.HOME).map(), func() -> ToolModel: return pole)
+			rod.position = Vector3(1.55, 0.0, 0.0)
 			rod.rotation.y = PI / 2.0)
 		return root
-	).pick("Float", ["In the air", "Waiting", "A bite"], 0, func(_root: Node3D, index: int) -> void:
+	).pick("Float", ["Bubbles", "Waiting", "A bite"], 0, func(_root: Node3D, index: int) -> void:
 		Session.cork = [Session.FloatState.IDLE, Session.FloatState.WAITING, Session.FloatState.BITE][index]
 	).pick("Fish", Market.FISH.NAMES, 0, func(_root: Node3D, index: int) -> void: now.fish = index
 	).can("Leap", func(root: Node3D) -> void: root.get_child(0)._on_catch({"fish": {"index": now.fish}})

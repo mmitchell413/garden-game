@@ -75,7 +75,7 @@ func clue(day: int, stops := 0) -> String:
 				return "Take the shears to the cress pot beside the cottage door."
 			return "Bramble saved you a sandwich." if shared else "Bramble has fresh bread. Bring the cress to his stall if you like."
 		4:
-			return "Watch the cork dip, then reel in. Every fish swims free." if splash else "Ripples by the reeds! Follow the path past the Mole Road to the bamboo rod."
+			return "Bubbles inside a ring mean you can fish. Every catch swims free." if splash else "Ripples by the reeds! Follow the path past the Mole Road to the pond."
 		5:
 			if stops == GardenCalendar.ALL_STOPS:
 				return "Your blossom bunny is in Build under Decor. Where will it live?"
@@ -181,7 +181,7 @@ func take(action: String, day: int, feet: Vector2, market: Market, shears: bool)
 
 
 func watch_pond(day: int, feet: Vector2, map: MapData) -> Dictionary:
-	if not enabled or day != 4 or splash or feet.distance_to(map.rod) > MapData.FISH_REACH:
+	if not enabled or day != 4 or splash or feet.distance_to(map.fishing_bank) > MapData.FISH_REACH:
 		return {}
 	splash = true
 	return {"first_days": snapshot(), "find": "splash"}

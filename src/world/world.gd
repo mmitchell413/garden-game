@@ -18,6 +18,7 @@ var _map: MapData
 var _land: Node3D
 var _meadow: Meadow
 var _scenery: Scenery
+var _fishing: Node3D
 var wildlife: Wildlife
 var _backdrop: Backdrop
 var _market: MarketGreen
@@ -61,6 +62,9 @@ func _ready() -> void:
 	Session.arrived.connect(func(_place: Place) -> void: _step_out())
 	Session.roster_changed.connect(_match_roster)
 	Session.pose_received.connect(_on_pose_received)
+	Session.line_cast.connect(func(id: int) -> void:
+		if _gnomes.has(id):
+			_gnomes[id].cast_line())
 	Session.wave_received.connect(_on_wave_received)
 	Session.cat_moved.connect(_zen.follow_state)
 	Session.cat_petted.connect(_on_cat_petted)
@@ -105,6 +109,9 @@ func _match_place() -> void:
 	_meadow.build(_map, ground.ground_material)
 	foliage.build(_map)
 	_scenery.build(_map, ground.pond_material)
+	_fishing = preload("res://src/world/fishing_rod.gd").new()
+	_land.add_child(_fishing)
+	_fishing.build(_map, _rod_in_hand)
 	_scenery.frame_photo(_favorite)
 	wildlife = Wildlife.new()
 	_land.add_child(wildlife)
@@ -240,6 +247,11 @@ func own_gnome() -> Gnome:
 
 func gnome(id: int) -> Gnome:
 	return _gnomes.get(id)
+
+
+func _rod_in_hand() -> ToolModel:
+	var caster := gnome(Session.angler)
+	return caster.fishing_rod() if caster else null
 
 
 func _reset_invitation() -> void:

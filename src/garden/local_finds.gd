@@ -350,7 +350,7 @@ static func _survey(map: MapData, start: int) -> Dictionary:
 	for key: String in ["sign", "market_sign", "barrel", "barrow", "landmark"]:
 		if map.land.has(key):
 			clutter.append(MapData.point_of(map.land[key]))
-	clutter.append_array([map.rod, map.botanical, map.ribbon_rack, map.tunnel, map.canoe_spot()])
+	clutter.append_array([map.fishing_bank, map.botanical, map.ribbon_rack, map.tunnel, map.canoe_spot()])
 	clutter.append_array(Array(map.nectar) + Array(map.mooncaps) + Array(map.festival_stops) + map.keepsakes.values())
 	var open: Array[Vector2] = []
 	var wood: Array[Vector2] = []

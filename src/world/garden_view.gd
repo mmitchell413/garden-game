@@ -34,7 +34,7 @@ const LOOK_STEP := 0.08
 const SPRAWL := 0.3
 const BENT := 0.8
 ## One for each tool, in the order of Garden.Tool.
-const TOOL_SOUNDS: Array[String] = ["dig", "till", "plant", "water", "snip", "pick", "chop", "crack"]
+const TOOL_SOUNDS: Array[String] = ["dig", "till", "plant", "water", "snip", "pick", "chop", "crack", "cast"]
 ## From the snap of a stem to the thump in the basket.
 const BASKET_SECONDS := 0.24
 

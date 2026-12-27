@@ -1159,11 +1159,11 @@ func _test_first_week() -> void:
 	var market := garden.market
 	var guest := Garden.new()
 	var stall: Vector2 = map.stalls.bramble
-	_check(first.watch_pond(3, map.rod, map).is_empty(), "wait until spring 4 for the pond")
+	_check(first.watch_pond(3, map.fishing_bank, map).is_empty(), "wait until spring 4 for the pond")
 	_check(first.watch_pond(4, Vector2.ZERO, map).is_empty(), "the fish waits for a visitor")
-	guest.apply_patch(first.watch_pond(4, map.rod, map))
+	guest.apply_patch(first.watch_pond(4, map.fishing_bank, map))
 	_check(guest.first_days.splash and market.fish_records.is_empty(), "watching is shared but counts as no catch")
-	_check(first.watch_pond(4, map.rod, map).is_empty(), "only one leap")
+	_check(first.watch_pond(4, map.fishing_bank, map).is_empty(), "only one leap")
 	_check(first.clue(5, 1).contains("Mole Road") and not first.clue(5, 1).contains("cottage"), "only unvisited flags")
 	_check(first.clue(5, GardenCalendar.ALL_STOPS).contains("Decor"), "hint for the unlocked bunny")
 	_check(first.take("kit", 5, first.KIT, market, false).is_empty(), "perch project waits until spring 6")
@@ -1178,7 +1178,7 @@ func _test_first_week() -> void:
 	_equal(guest.first_days.perch, "cottage", "late relocation")
 	_equal(market.coins, Market.START_COINS, "perch and move cost nothing")
 	_check(first.tea("friends", 6, stall, market, true).is_empty(), "tea waits until spring 7")
-	_check(first.tea("friends", 7, map.rod, market, true).is_empty(), "toast at the stall")
+	_check(first.tea("friends", 7, map.fishing_bank, market, true).is_empty(), "toast at the stall")
 	market.add_produce("radish", 2, 1.0)
 	market.requests["pip"] = {"species": "radish", "count": 2}
 	_check(first.tea("bring/radish", 7, stall, market, true).is_empty(), "never spend promised produce")
@@ -1803,6 +1803,20 @@ func _test_field_guide() -> void:
 
 func _test_fishing() -> void:
 	var garden := Garden.new()
+	var days := {}
+	for place in Place.all():
+		var active: Array[int] = []
+		for day in range(1, 1001):
+			if Market.FISH.spawns(place.id, day, 1):
+				active.append(day)
+		_check(active.size() > 430 and active.size() < 570, "about half of days have a fish in " + place.id)
+		_check(not days.has(active), "each pond has an independent schedule")
+		days[active] = true
+	garden.fished_on = garden.current_day
+	var snapshot := garden.to_dictionary()
+	_equal(Garden.from_dictionary(snapshot).fished_on, garden.current_day, "a catch stays used on reload")
+	snapshot.erase("fished_on")
+	_equal(Garden.from_dictionary(snapshot).fished_on, 0, "old saves use the day's normal roll")
 	for season in 4:
 		var day := season * GardenCalendar.DAYS_PER_SEASON + 1
 		for i in Market.FISH.IDS.size():

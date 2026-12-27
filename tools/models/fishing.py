@@ -3,25 +3,35 @@ from math import cos, sin, tau
 from cottage import Relief
 from garden_kit import paint
 from structures import save, collar, oval, O, Z, X, Y, OAK, CREAM, BRASS, TEAL, ROPE
-from boundaries import flower
+
+
+def rod():
+    """The palm wraps around the origin. The last brass eye is ToolModel.ROD_TIP."""
+    m = Relief()
+    def pole(t):
+        return (0,-.08*t**3,-1.84*t)
+    m.sweep([(pole(i/16),.032-.022*i/16,1) for i in range(17)],'e4a248',12,X)
+    m.profile(O,[(-.16,.032,.7),(-.14,.038,1),(.12,.039,1),(.16,.044,.9)],OAK,16,axis=Z)
+    for z in [.15,-.11,-.15]:
+        collar(m,(0,0,z),.044,.023,BRASS if z==-.11 else TEAL,Z)
+    for t in [.16,.43,.72,.99]:
+        r = .038-.022*t
+        m.cord([pole(t-.012),pole(t+.008)],r,TEAL)
+        m.cord([pole(t-.016),pole(t-.012)],r,BRASS)
+        _,y,z = pole(t)
+        m.cord([(.016*cos(i*tau/12),y-r-.012+.016*sin(i*tau/12),z) for i in range(13)],.005,BRASS,6,Z)
+    # A little winding drum and a wooden knob on the outside of the reel.
+    collar(m,(0,-.05,-.205),.023,.086,BRASS)
+    for x,r,h,c in [(0,.069,.076,ROPE),(.04,.083,.019,TEAL),(-.04,.083,.019,TEAL),
+                    (.052,.062,.013,BRASS),(-.052,.055,.013,BRASS),(.064,.024,.02,TEAL)]:
+        collar(m,(x,-.105,-.205),r,h,c,X,18)
+    m.cord([(.077,-.105,-.205),(.077,-.157,-.181)],.01,BRASS)
+    collar(m,(.10,-.157,-.181),.015,.058,OAK,X)
+    save(m,'pond_rod')
+
 
 if __name__ == '__main__':
-    m = Relief()
-    m.profile(O,[(-.24,.135,.7),(.13,.14,.9),(.64,.11,1),(.75,.143,1.1)],OAK,10)
-    for y,r,h,c in [(.15,.152,.11,TEAL),(.59,.13,.054,ROPE),(.65,.135,.04,ROPE),(.74,.16,.08,TEAL)]:
-        collar(m,(0,y,0),r,h,c)
-    for x in [-.115,.115]:
-        oval(m,(x,.81,0),(.053,.132,.068),BRASS)
-    flower(m,0,.387,.126,.084,CREAM)
-    def pole(t):
-        return (0,.865+.75*t-.24*t*t,2.48*t)
-    m.sweep([(pole(i/10),.045-.026*i/10,1) for i in range(-2,11)],'e4a248',10,X)
-    for i in [-.2,-.05,.08,.4,.72,.99]:
-        m.cord([pole(i),pole(i+.018)],.055-.025*i,TEAL)
-    m.cord([pole(-.22),pole(-.065)],.064,OAK)
-    for x,r,h,c in [(0,.131,.095,TEAL),(.058,.104,.025,BRASS),(-.058,.104,.025,BRASS),(.095,.031,.081,OAK)]:
-        collar(m,(x,.63,-.316),r,h,c,X,16)
-    save(m,'pond_rod')
+    rod()
     m = Relief()
     m.profile(O,[(-.15,.018,.65),(-.05,.107,.8),(.062,.114,1),(.12,.08,1)],CREAM,14)
     m.profile(O,[(.05,.115,.85),(.115,.101,1),(.17,.041,1.08),(.28,.023,1)],'ec5336',14)

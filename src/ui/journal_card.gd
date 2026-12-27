@@ -417,8 +417,8 @@ func _select_fish(index: int) -> void:
 	_fish = index
 	var cm: int = Session.garden.market.fish_records.get(FISH.IDS[index], 0)
 	_name.text = FISH.NAMES[index]
-	_kind.text = "In the pond today" if FISH.available(index, Session.clock.day) else FISH.whereabouts(index, Session.garden.market.gardens)
-	_facts.text = FISH.GUIDE.FISH_SCIENTIFIC[index] + "\n\n" + Controls.fill("Lives in %s. " % FISH.HOMES.homes_of(FISH.NAMES[index]) + "Face the water beside the bamboo rod and press {interact} to cast. When the cork dips, press {interact} again to reel in. Friends can finish your cast.")
+	_kind.text = "In season here" if FISH.available(index, Session.clock.day) else FISH.whereabouts(index, Session.garden.market.gardens)
+	_facts.text = FISH.GUIDE.FISH_SCIENTIFIC[index] + "\n\n" + Controls.fill("Lives in %s. " % FISH.HOMES.homes_of(FISH.NAMES[index]) + "Look for bubbles in a ripple ring. Face them and press {right_tool} for your rod. Press {use_tool} to cast, then {use_tool} again when the cork dips.")
 	_record.text = "Garden record   ·   %d cm" % cm if cm else "Waiting for a first catch"
 	_model.mesh = GardenKit.mesh(FISH.MODELS[index])
 	_model.material_override = GardenKit.painted(GardenKit.Finish.WILDLIFE, Color.WHITE)
