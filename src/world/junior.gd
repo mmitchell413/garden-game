@@ -32,6 +32,7 @@ var _goal := Vector3.INF
 var _goal_key := ""
 var _waited := 0.0
 var _is_waiting := false
+var _is_there := false
 var _scent_wait := 12.0
 ## Where he has been today, by the night before.
 var _led: Dictionary[String, int] = {}
@@ -132,16 +133,18 @@ func _turn_up(gnome: Gnome, map: MapData) -> void:
 func _notice(gnome: Gnome, map: MapData, delta: float) -> bool:
 	_scent_wait -= delta
 	var market := Session.garden.market
-	if _scent_wait > 0.0 or market.helper() != id or model.pose in [PetModel.Pose.SLEEP, PetModel.Pose.BELLY, PetModel.Pose.SHAKE]:
+	if market.helper() != id or _is_indoors(position) or model.pose in [PetModel.Pose.SLEEP, PetModel.Pose.BELLY, PetModel.Pose.SHAKE]:
 		return false
-	_scent_wait = 5.0
-	if market.bond(id) >= Market.BEST and market.gift_night != market.nights and _calm > 2.0 and not _is_indoors(position):
-		_scent_wait = SCENT_WAIT * 0.5
+	if market.bond(id) >= Market.BEST and market.gift_night != market.nights and _calm > 2.0:
+		_scent_wait = maxf(_scent_wait, 15.0)
 		_glad = 4.0
 		_settle(PetModel.Pose.BOW, BOW_SECONDS)
 		_turn_to = _towards(gnome)
 		Session.pet_helped(id, gnome.peer_id, "Junior found something for you: %d %s!", true)
 		return true
+	if _scent_wait > 0.0:
+		return false
+	_scent_wait = 5.0
 	return _pick_up_scent(gnome, map)
 
 
@@ -153,7 +156,7 @@ func _pick_up_scent(gnome: Gnome, map: MapData) -> bool:
 		_leads = 0
 	var here := Vector2(position.x, position.z)
 	# Inside the fence there is gardening to do.
-	if not haunts or haunts.map != map or _is_indoors(position) or _leads >= MOST_LEADS or MapData.garden_distance(here) < 1.0:
+	if not haunts or haunts.map != map or _leads >= MOST_LEADS or MapData.garden_distance(here) < 1.0:
 		return false
 	var smells := _smells(here, map)
 	if smells.is_empty():
@@ -171,6 +174,7 @@ func _pick_up_scent(gnome: Gnome, map: MapData) -> bool:
 		_mode = Mode.LEAD
 		_waited = 0.0
 		_is_waiting = false
+		_is_there = false
 		_stuck = 0.0
 		_glad = 3.0
 		Sounds.play_at("sniff", global_position + Vector3.UP * 0.3, -6.0)
@@ -227,10 +231,21 @@ func _lead(gnome: Gnome, map: MapData, away: float, delta: float) -> void:
 		_stop_leading()
 		_set_off(gnome, map)
 		return
+	if _is_there:
+		# He points it out until his gnome comes to see.
+		_waited += delta
+		_speed = move_toward(_speed, 0.0, 9.0 * delta)
+		_turn(delta)
+		if away < 2.8 or _waited > PATIENCE:
+			_stop_leading()
+			_settle(PetModel.Pose.BOW, 2.5)
+		return
 	if _flat(position, _goal) < FOUND or (_path.size() <= 1 and (_path.is_empty() or _flat(position, _path[0]) < 0.4)):
-		_stop_leading()
+		_is_there = true
+		_waited = 0.0
 		_glad = 5.0
-		_settle(PetModel.Pose.BOW, 5.0)
+		_path.clear()
+		model.pose = PetModel.Pose.BOW
 		_turn_to = _towards(gnome)
 		Sounds.play_at("woof", global_position + Vector3.UP, -7.0)
 		return
@@ -256,6 +271,7 @@ func _lead(gnome: Gnome, map: MapData, away: float, delta: float) -> void:
 func _stop_leading() -> void:
 	_goal = Vector3.INF
 	_goal_key = ""
+	_is_there = false
 	_scent_wait = SCENT_WAIT
 
 

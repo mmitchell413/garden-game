@@ -77,6 +77,9 @@ func _test_saves() -> void:
 func _begin(bonds: Dictionary[String, int]) -> void:
 	Session.start_solo(GnomeProfile.create("Moss", 0))
 	Session.garden.market.bonds = bonds
+	# The same things to find every time.
+	Session.weather = Weather.new(1)
+	Session.garden.wilds.scatter(Place.here.map(), 1, 1)
 	_world = World.new()
 	add_child(_world)
 	_world.enter()
@@ -136,7 +139,7 @@ func _test_nose() -> void:
 		var goal := dog._goal
 		# A gnome who dawdles is waited for.
 		await _run(5.0)
-		_check(dog._mode == Pet.Mode.LEAD and dog._is_waiting or not dog._goal.is_finite(), "he waits for a slow friend")
+		_check(dog._mode == Pet.Mode.LEAD and (dog._is_waiting or dog._is_there), "he waits for a slow friend")
 		await _run(40.0, func() -> bool:
 			# Close behind him, around whatever he goes around.
 			if Pet._flat(dog.position, gnome.position) > 4.0:
