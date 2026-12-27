@@ -122,6 +122,8 @@ func _test_company() -> void:
 	await _run(1.0)
 
 	# He keeps up over open ground, and the two of them rest apart.
+	# No scent may lead him off meanwhile.
+	dog._scent_wait = INF
 	var worst := [0.0, 0]
 	var from := gnome.position
 	for leg in 4:

@@ -23,7 +23,7 @@ const NOTES := {
 
 ## What each one does for the garden, and a clue for those still to be met.
 const TALENTS := {
-	"zen": ["Night eyes", "After dusk he stares at animals your journal is missing. Best friends: by day too.", "He stares at animals that your journal is missing, day and night."],
+	"zen": ["Night eyes", "After dusk he stares at animals your journal lacks. Best friends: by day too.", "He stares at animals that your journal is missing, day and night."],
 	"junior": ["The nose", "Outside the fence he leads you to things to find. Best friends: a daily gift.", "He leads you to things to find, and brings you a gift once a day."],
 	"clover": ["Seed finder", "She finds seeds every third gardening day.", "She finds seeds every third gardening day, and one extra."],
 }
