@@ -1,9 +1,10 @@
-"""The companions' own places: Zen's basket, Junior's cushion, Clover's rail and their portraits.
+"""The companions' own places: Zen's basket, Junior's cushion, Clover's rail, Pebble's flowerpot and
+their portraits.
 Run with Blender --background --python tools/models/cozy.py, or plain python with bpy installed.
 Optional -- NAME ... selects pieces. Follow with finish.py.
 """
 import sys
-from math import copysign, cos, pi, sin, sqrt, tau
+from math import asin, copysign, cos, pi, sin, sqrt, tau
 from pathlib import Path
 
 import bpy  # noqa: F401, before mathutils
@@ -12,10 +13,10 @@ from mathutils import Vector, noise
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cottage import Relief
 from decorations import BRICK, GOLD, LEAF, SAGE, ball, beam, bloom, board, flat, hoop, weaver
-from decorations_more import BARK, put, spin
-from decorations_finds import FLEECE, smooth
+from decorations_more import BARK, put, spin, tuft
+from decorations_finds import FLEECE, moss_pad, smooth
 from garden_kit import O, X, Y, Z, add, mul, paint, sub, unit
-from gathering import WILLOW, WILLOW_DARK
+from gathering import WILLOW, WILLOW_DARK, stone
 from market import CREAM, DARK, HONEY, OAK
 from play import LINEN, RUSSET, SKY, pin
 from structures import BRASS, ROPE, TEAL, collar, save
@@ -234,6 +235,68 @@ def landing_rail():
     save(m, "landing_rail")
 
 
+def flowerpot_hide():
+    """An old pot on its side, sunk into the ground, with a bed of moss. Pebble lies on it at 0.05 and looks
+    out towards +Z. The roof inside is above 0.85."""
+    m = Relief()
+    n = 72
+    clay = "c96f4a"
+    low = .38
+
+    def ring(z, r, shade, wobble=1):
+        """One turn of the pot, cut off where it goes into the ground."""
+        row = []
+        foot = asin(min(1, (low+.02)/r)) if r > low+.02 else pi/2-.001
+        for i in range(n+1):
+            a = -foot+(pi+2*foot)*i/n
+            k = r*(1+.010*wobble*sin(3*a+4*z))
+            # Rain has bleached the top, and moss creeps up from the ground.
+            y = low+k*sin(a)
+            grain = noise.noise(Vector((cos(a)*2.2, sin(a)*2.2, z*4)))
+            tone = paint(clay, shade*(1+.10*grain+.05*sin(z*60)))
+            pale = .42*smooth(.55, 1, sin(a))*smooth(-.2, .5, grain)
+            tone = tuple(c*(1-pale)+d*pale for c, d in zip(tone, paint("e6b694", shade)))
+            damp = smooth(.24, .02, y+.10*grain)
+            tone = tuple(c*(1-.62*damp)+d*.62*damp for c, d in zip(tone, paint("7d8b4a", shade)))
+            row.append(m.point((k*cos(a), y, z), tone))
+        return row
+    outer = [ring(*r) for r in ((-.47, .02, .7), (-.47, .36, .8), (-.455, .395, .95), (-.30, .425, 1), (0, .475, 1), (.20, .505, .98), (.215, .52, .78),
+                                (.235, .555, 1), (.28, .567, 1.06), (.39, .575, 1.08), (.425, .568, 1.12), (.44, .545, 1.1), (.435, .525, .95),
+                                (.36, .508, .72), (.15, .470, .55), (-.15, .418, .42), (-.40, .368, .32), (-.42, .02, .3))]
+    for a, b in zip(outer, outer[1:]):
+        for i in range(n):
+            m.faces.extend([(b[i], a[i], a[i+1]), (b[i], a[i+1], b[i+1])])
+    # The sun on the lip is the star of her shell, painted by somebody with a fat brush.
+    for k in range(9):
+        a = k*tau/9+.2
+        c, s_ = cos(a), sin(a)
+
+        def on_pot(u, v):
+            r = .475+.050*v/.30 if v < 0 else .475+.030*v/.20
+            ang = pi/2-u/.5
+            r = r*(1+.010*sin(3*ang+4*v))-.004
+            return (r*cos(ang), low+r*sin(ang), v)
+        path = [on_pot(q*c, -.06+q*s_) for q in (.065, .095, .125, .15)]
+        m.sweep([(p, w, 1) for p, w in zip(path, (.009, .012, .012, .006))], GOLD, 6, X)
+    ball(m, (0, low+.459, -.06), (.043, .011, .043), GOLD, 18)
+    # The hole at the bottom is stopped with earth.
+    ball(m, (0, low, -.446), (.05, .05, .012), "4a3428", 14)
+    # Moss to lie on, spilling out over the doorstep.
+    moss_pad(m, (0, -.035, -.02), (.44, .085, .40), 240, 5)
+    moss_pad(m, (0, -.035, .24), (.43, .080, .20), 200, 7)
+    moss_pad(m, (.03, -.040, .46), (.42, .075, .22), 190, 9)
+    # A few pebbles by the door, a fern behind and thyme on the roof.
+    for i, (x, z, r) in enumerate(((-.50, .53, .075), (-.38, .63, .052), (.52, .50, .066), (.60, .40, .046), (-.61, .42, .050))):
+        stone(m, (x, r*.42, z), (r, r*.72, r*.86), 70+i, 120, moss=.15, rough=.05)
+    tuft(m, (-.66, .0, -.22), .17, .42, 13, .036, start=.6)
+    tuft(m, (.63, .0, -.14), .12, .27, 9, .030, start=2.1)
+    for x, z, r, tone in ((.50, .14, .042, "e9c6cf"), (.60, -.02, .036, "f1e4c4"), (.46, -.30, .040, "e9c6cf")):
+        top = (x+.03, .20+r, z)
+        m.cord([(x, 0, z), (x+.02, .12, z), top], .007, LEAF[0] if isinstance(LEAF, (tuple, list)) else LEAF, 6, X)
+        bloom(m, top, (.35, .8, .5), r, tone)
+    save(m, "flowerpot_hide")
+
+
 def frame(name, wood, trim, charm, metal=BRASS, flowers=None):
     """An oval mount in a carved frame. The picture goes at 0.018, 0.4 wide and 0.46 high."""
     m = Relief()
@@ -285,11 +348,24 @@ def junior_portrait():
     frame("junior_portrait", HONEY, BRICK, paw, DARK)
 
 
+def shell_star(m, at, tone):
+    """A plate of Pebble's shell."""
+    x, y, z = at
+    ball(m, (x, y, z), (.034, .030, .010), "4a2f20", 18)
+    for i in range(7):
+        a = i*tau/7+.3
+        m.sweep([((x+q*cos(a), y+q*sin(a)*.9, z+.0095), w, 1) for q, w in ((.004, .003), (.017, .0036), (.028, .002))], tone, 5, Z)
+
+
+def pebble_portrait():
+    frame("pebble_portrait", "8a5f3c", "a9b665", shell_star, GOLD, flowers="f2c45a")
+
+
 def clover_portrait():
     frame("clover_portrait", "d9c7a2", SKY, feather)
 
 
-ALL = (willow_basket, dog_cushion, landing_rail, zen_portrait, junior_portrait, clover_portrait)
+ALL = (willow_basket, dog_cushion, landing_rail, zen_portrait, junior_portrait, clover_portrait, flowerpot_hide, pebble_portrait)
 
 if __name__ == "__main__":
     wanted = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []

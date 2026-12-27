@@ -194,6 +194,37 @@ vec3 tuxedo(vec3 shade, vec2 tag, vec2 spot) {
 	return coat * shade;
 }
 
+// The box turtle's shell: yellow rays from the oldest part of each plate, and a bar on each small
+// plate of the rim. "spot" is where a point lies on its plate, and the tag holds the plate's number.
+vec3 starry_shell(vec3 shade, vec2 tag, vec2 spot) {
+	const vec3 DARK = vec3(0.215, 0.135, 0.095);
+	const vec3 WARM = vec3(0.40, 0.25, 0.145);
+	const vec3 RAY = vec3(0.95, 0.735, 0.33);
+	float ray;
+	float brush = daubs(spot * vec2(46.0, 46.0) + tag.y * 9.0);
+	vec3 base;
+	if (tag.x > 74.5) {
+		float side = abs(spot.x + 0.05 * brush);
+		float blur = max(0.03, fwidth(spot.x));
+		float wide = 0.17 + 0.13 * tag.y;
+		ray = 1.0 - smoothstep(wide - blur, wide + blur, side);
+		base = mix(DARK, WARM, 0.55 + 0.25 * brush);
+	} else {
+		float away = length(spot);
+		float number = floor(tag.y * 13.0 + 0.5);
+		float count = number < 4.5 ? 9.0 : 8.0;
+		float turn = atan(spot.x, spot.y) * count + 1.7 * sin(number * 2.4) + 0.55 * sin(away * 24.0 + number) + 0.35 * brush;
+		float blur = max(0.10, fwidth(spot.x) * count / max(away, 0.03));
+		// The rays broaden on their way out, and no two are alike.
+		float edge = 0.52 - 0.5 * away + 0.24 * sin(floor(turn / TAU + 0.25) * 2.7 + number);
+		ray = smoothstep(edge - blur, edge + blur, sin(turn)) * smoothstep(0.035, 0.07, away);
+		ray = max(ray, smoothstep(0.078, 0.058, away + 0.010 * brush));
+		base = mix(DARK, WARM, 0.75 * smoothstep(0.32, 0.04, away) + 0.12 * brush);
+	}
+	vec3 color = mix(base, RAY * (1.0 + 0.10 * brush), 0.94 * ray * smoothstep(0.68, 0.88, shade.r));
+	return color * shade;
+}
+
 // Junior. The tag runs from the red gold of his ears at -0.4 to the cream of his feathers at 1,
 // and "spot" is where a point was before he moved, so his hair keeps its lie.
 vec3 golden(vec3 shade, vec2 tag, vec2 spot) {

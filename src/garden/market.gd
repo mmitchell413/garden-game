@@ -134,7 +134,7 @@ var jobs: Dictionary[String, int] = {}
 ## Garden -> the night count when somebody last left it.
 var left_on: Dictionary[String, int] = {}
 ## Companions follow by default. A stay belongs to one garden, even after a trip.
-const COMPANIONS := {"zen": "Zen", "junior": "Junior", "clover": "Clover"}
+const COMPANIONS := {"zen": "Zen", "junior": "Junior", "clover": "Clover", "pebble": "Pebble"}
 var companions: Dictionary[String, Dictionary] = {}
 ## A single bluebird travels with the whole garden party.
 var clover_days := 0
@@ -154,6 +154,11 @@ var gift_night := -1
 ## Junior waits at the garden gate from this day on.
 const JUNIOR_DAY := 3
 const JUNIOR_SPOT := Vector2(0.2, -13.1)
+## Pebble turns up in Prairie Rise after this many plants have been picked there.
+const PEBBLE_PLACE := "prairie"
+const PEBBLE_PICKS := 5
+const PEBBLE_SPOT := Vector2(-4.2, 12.9)
+var prairie_picks := 0
 ## The steps of friendship at which a companion begins to help, and helps even more.
 const HELPS := 3
 const BEST := 5
@@ -170,6 +175,13 @@ const NEW_STEPS := {
 		3: "Junior trusts you! Outside the garden fence he'll sniff out things to find and lead the way.",
 		4: "Junior is devoted to you! A big dog cushion is new in Craft.",
 		5: "Junior is your best friend! He brings a gift every day, and his portrait is new in Craft.",
+	},
+	"pebble": {
+		1: "Pebble is coming along with you, at her own pace! Find her in Journal → Companions.",
+		2: "Pebble feels at home with you. She won't hide in her shell when you pet her now.",
+		3: "Pebble trusts you! She'll go and rest beside the plant that needs you next.",
+		4: "Pebble is devoted to you! A flowerpot hideaway is new in Craft.",
+		5: "Pebble is your best friend! She'll let you know what a plant needs and when, and her portrait is new in Craft.",
 	},
 }
 const CLOVER_FINDS := ["pansy", "dill", "sunflower", "zinnia", "calendula"]
@@ -539,6 +551,14 @@ func befriend(id: String) -> String:
 	return NEW_STEPS[id].get(bond(id), "") if bond(id) > before else ""
 
 
+## Counts plants picked in Prairie Rise until Pebble comes out. Returns what there is to notice.
+func pick_near_pebble(place_id: String, count: int) -> String:
+	if place_id != PEBBLE_PLACE or has_companion("pebble") or prairie_picks >= PEBBLE_PICKS:
+		return ""
+	prairie_picks += count
+	return "A big oak leaf just outside the garden gate moved. Is somebody under it?" if prairie_picks >= PEBBLE_PICKS else ""
+
+
 ## Whoever's talent counts today, or "". Clover always finds her seeds.
 func helper() -> String:
 	if helped != "":
@@ -590,6 +610,7 @@ func restore_friends(raw: Variant) -> void:
 	chosen_helper = raw.chosen if raw.get("chosen") in NEW_STEPS else ""
 	last_petted = raw.petted if raw.get("petted") in NEW_STEPS else ""
 	gift_night = raw.gift_night if raw.get("gift_night") is int else -1
+	prairie_picks = maxi(raw.prairie_picks, 0) if raw.get("prairie_picks") is int else 0
 	helped = raw.helped if raw.get("helped") in NEW_STEPS else ""
 
 
@@ -842,7 +863,7 @@ func to_dictionary() -> Dictionary:
 		"materials": materials.duplicate(), "crafted": crafted.duplicate(),
 		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "met_on": met_on.duplicate(), "grounds": grounds.duplicate(), "jobs": jobs.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today, "companions": companions.duplicate(true),
-		"friends": {"bonds": bonds.duplicate(), "greeted": greeted.duplicate(), "chosen": chosen_helper, "petted": last_petted, "helped": helped, "gift_night": gift_night},
+		"friends": {"bonds": bonds.duplicate(), "greeted": greeted.duplicate(), "chosen": chosen_helper, "petted": last_petted, "helped": helped, "gift_night": gift_night, "prairie_picks": prairie_picks},
 	}
 
 

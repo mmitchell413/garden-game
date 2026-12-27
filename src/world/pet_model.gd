@@ -2,13 +2,13 @@ class_name PetModel
 extends Node3D
 ## A four-legged companion, facing -Z with the paws at the origin. A pose says where the body, head and
 ## paws go, and the legs find their own bend. Poses melt into one another, so an animal can go from any
-## of them to any other. ZenModel and JuniorModel bring the body, the poses and the habits.
+## of them to any other. ZenModel, JuniorModel and TurtleModel bring the body, the poses and the habits.
 
-enum Pose { STAND, SIT, LIE, SLEEP, STRETCH, GROOM, SNIFF, BOW, SHAKE, BELLY }
+enum Pose { STAND, SIT, LIE, SLEEP, STRETCH, GROOM, SNIFF, BOW, SHAKE, BELLY, TUCK }
 
 
 ## Too busy to look at anybody.
-const LOOKS_AWAY: Array[Pose] = [Pose.SLEEP, Pose.GROOM, Pose.SNIFF, Pose.SHAKE, Pose.BELLY]
+const LOOKS_AWAY: Array[Pose] = [Pose.SLEEP, Pose.GROOM, Pose.SNIFF, Pose.SHAKE, Pose.BELLY, Pose.TUCK]
 ## How fast one pose melts into the next.
 const EASE := 5.0
 const TAIL := 7

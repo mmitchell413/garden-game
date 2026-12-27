@@ -650,13 +650,19 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			pass
 		"checked_blanket", "footprint_mat", "hat_pegs", "pressed_bloom", "copper_pans":
 			pass
-		"zen_portrait", "junior_portrait", "clover_portrait":
+		"zen_portrait", "junior_portrait", "clover_portrait", "pebble_portrait":
 			pass
 		"willow_basket":
 			# As high as the cushion inside, for Zen's feet.
 			_add_mound(body, Vector2(1.76, 1.64), 0.12)
 		"dog_cushion":
 			_add_mound(body, Vector2(1.6, 2.2), 0.13)
+		"flowerpot_hide":
+			# Open at the front, with room for Pebble to walk in.
+			for side in [-1, 1]:
+				Props.add_box(body, Vector3(0.09, 0.8, 0.88), Vector3(0.52 * side, 0.4, -0.02))
+			Props.add_box(body, Vector3(1.0, 0.8, 0.08), Vector3(0, 0.4, -0.44))
+			Props.add_box(body, Vector3(1.0, 0.09, 0.9), Vector3(0, 0.905, -0.02))
 		"landing_rail":
 			Props.add_box(body, Vector3(1.0, 0.96, 0.14), Vector3.UP * 0.48)
 		"toadstool_seat":

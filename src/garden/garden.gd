@@ -1017,6 +1017,9 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 		patch["say"] += "\n" + GardenWords.size_text(species, measured, total)
 		if measured["is_record"]:
 			patch["record"] = measured.merged({"by": player})
+	var stirring := market.pick_near_pebble(Place.here.id, picked.size())
+	if stirring != "":
+		patch["say"] += "\n" + stirring
 	patch["market"] = market.to_dictionary()
 	return patch
 

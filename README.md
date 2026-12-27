@@ -33,9 +33,9 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | M | Places, with maps, gardens and neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
 | C | Today: what the garden needs, the calendar and forecast, and letters |
-| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, brush the flowers of a crop, or pet Zen or Junior |
+| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, brush the flowers of a crop, or pet Zen, Junior or Pebble |
 | Y and N | Agree to a trip a friend suggests, or not yet |
-| G | Wave, which also calls Zen and Junior over while they're following |
+| G | Wave, which also calls Zen, Junior and Pebble over while they're following |
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Friends, settings, all keys and the way out. Esc also closes any page |
 
@@ -246,21 +246,26 @@ behind you. Wave to call him over, and press **E** beside him to pet him.
 around while you work, and shakes himself dry when he comes in from the rain. Press **E**
 beside him to pet him. Once he feels at home, pet him again for a belly rub.
 
+**Pebble**, an ornate box turtle, sleeps under a big oak leaf by the garden gate of Prairie Rise once you have
+picked five plants there. Say hello with **E**. She never hurries, but whoever stops to work soon finds
+her coming up behind. While she is new she tucks into her shell when you pet her.
+
 Friendship grows a step on every day that you pet them or garden with them, up to five steps, and
-never drops. At step 3 each one starts to help, and one of the two helps each day. Pick who on the
+never drops. At step 3 each one starts to help, and one of Zen, Junior and Pebble helps each day. Pick who on the
 Companions page. After dusk **Zen** stares at animals that your journal is missing. **Junior** sniffs
 out the day's find or something to gather outside the garden fence and leads you there, up to three
-times a day. As your best friend, Zen keeps watch by day too, and Junior brings you two of the
-garden's materials once a day.
+times a day. **Pebble** goes to rest beside the plant that will need you soonest, whether for water or for
+picking. As your best friend, Zen keeps watch by day too, Junior brings you two of the
+garden's materials once a day, and Pebble tells you what the plant needs and when.
 
 A devoted companion, at step 4, deserves a place of its own. Craft Zen's willow basket, Junior's big
-cushion and Clover's landing rail under **Inventory → Craft**, and place them like any decoration. Zen and
-Junior nap in theirs when you are close by, in the garden or in the cottage, and Clover lands on her
+cushion, Pebble's flowerpot hideaway and Clover's landing rail under **Inventory → Craft**, and place them like any decoration. Zen,
+Junior and Pebble nap in theirs when you are close by, in the garden or in the cottage, and Clover lands on her
 rail while you work near it. At step 5 you can frame a portrait of each for the cottage wall.
 
-Open **Journal → Companions** with **J** to choose who comes along: Zen, Junior and Clover, together or not at all.
+Open **Journal → Companions** with **J** to choose who comes along: Zen, Junior, Clover and Pebble, together or not at all.
 Choose **Stay here** to keep an animal in their current spot. Clover finishes landing
-and Zen and Junior can still be petted. They wait there even if you travel or reload the garden.
+and the others can still be petted. They wait there even if you travel or reload the garden.
 Choose **Follow me** to bring them back, **Put away** to take them out of view,
 or **Call out** to have them join you again. Everyone in co-op shares these choices.
 Clover keeps finding seeds while she waits or is away.

@@ -32,6 +32,7 @@ LOUDNESS = {
     "clink": -22, "rattle": -29, "tock": -24, "drip": -21, "door": -26, "robin": -20, "songbird": -22,
     "dove": -20, "owl": -23, "gull": -22, "bee": -27, "frog": -25, "meow": -20, "purr": -30,
     "woof": -20, "pant": -29, "sniff": -29, "shake": -26, "sigh": -30,
+    "chirr": -26, "huff": -30, "munch": -31,
     "voice": -18, "thunder": -30, "cue_sprout": -17, "cue_harvest": -17, "cue_discover": -19, "cue_night": -18, "loop_breeze": -31,
     "cast": -27, "plop": -24, "bite": -22, "splash": -24, "bounce": -23, "hop": -31, "shells": -26,
     "wool": -29, "moss": -27, "shutter": -26, "compost": -24, "net": -27, "honey": -26, "gate": -28, "creak": -31, "rope": -32,
