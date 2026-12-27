@@ -332,7 +332,8 @@ def arctic_char():
         low = (p.y - y) / .12
         c = blend(blend(silver, olive, smooth(-.15, .45, low)), orange, smooth(-.25, -.62, low))
         c = blend(c, cream, .85 * dabs(p.y * 5.5, p.z * 2.7, 5, 5, .22, .24) * smooth(-.35, -.15, low) * smooth(.75, .45, low) * smooth(.20, .25, t))
-        return blend(c, "3d463d", .55 * (1 - smooth(.006, .014, abs(p.z + .400 + .9 * (p.y - y) ** 2))))
+        # The soft edge of its gill, on the cheek alone.
+        return blend(c, "4b554a", .38 * (1 - smooth(.005, .020, abs(p.z + .400 + 1.6 * (p.y - y) ** 2))) * smooth(.60, .25, abs(low + .1)))
     s = Chain("arctic_char", spine, 3, thick, .0125, 9500, coat, grip=20, wide=.52, tall=1.0, steps=9, finer=1)
     m = s.model
     for k in (-1, 1):
@@ -374,9 +375,9 @@ def blenny():
         at, way = m.seat((k * .62, .66, -.42), Vector((0, .066, -.137)), .006)
         m.eye("head", at, way, .0135, "d98f45", .50)
         m.tube("head", [at + Vector((k * .002, .011, 0)), at + Vector((k * .005, .026, .003))], [.0024, .0005], dark, 6)
-        m.tube("head", [Vector((0, .040, -.184)), Vector((k * .016, .038, -.176)), Vector((k * .026, .036, -.158))], [.0052, .0050, .0016], blend(sand, "b9796a", .5), 8)
+        m.tube("head", [Vector((0, .040, -.184)), Vector((k * .016, .038, -.176)), Vector((k * .026, .036, -.158))], [.0027, .0026, .0010], blend(sand, "b9796a", .3), 8)
         fin(m, s.holder(-.09), (k * .030, .040, -.105), (k * .032, .018, -.085), (k * .90, .10, .50), (k * .80, -.42, .45), .066, "b79b68", dark, out=(0, 0, 1), thick=.0030, count=20)
-        m.tube(s.holder(-.10), [Vector((k * .010, .012, -.115)), Vector((k * .018, .002, -.135)), Vector((k * .022, .001, -.152))], [.0046, .0036, .0010], cream, 7)
+        m.tube(s.holder(-.10), [Vector((k * .010, .014, -.078)), Vector((k * .018, .003, -.092)), Vector((k * .023, .001, -.108))], [.0046, .0036, .0010], "8a7b55", 7)
     fin(m, s.holder(-.02), (0, .076, -.100), (0, .038, .175), (0, .95, .25), (0, .70, .6), lambda t: .040 * (1 - .45 * smooth(.3, .45, t) * smooth(.62, .45, t)) * (1 - .35 * t), "9a8658", dark, thick=.0028, count=60)
     fin(m, s.holder(.06), (0, .012, .010), (0, .014, .175), (0, -.55, .5), (0, -.45, .6), .020, "9a8658", dark, thick=.0026, count=40)
     fin(m, s.holder(9), (0, .040, .212), (0, .013, .212), (0, .42, .9), (0, -.42, .9), .052, "b79b68", dark, thick=.0034, count=18)
@@ -564,15 +565,25 @@ def reef_squid():
 
 # --- Snails and slugs of the sea ------------------------------------------------------------------
 
-def snail(name, long, wide, foot, dark, *, up=.014, eyes=.0045, stalks=.022, steps=6):
-    """The soft part: a broad foot with a head and two feelers."""
+def snail(name, long, wide, foot, dark, *, up=.014, eyes=.0045, stalks=.022, steps=6, seat=(1.9, .92), rise=.4, tops=None, ahead=1.0):
+    """The soft part: a broad foot with a head and two feelers. "seat" is how high and how far
+    forward they sit. With "tops" the eyes are on their ends, with a ring of that color. "ahead"
+    is how far the head reaches out, in halves of the foot."""
     half = long * .5
-    spine = [(up, -half), (up * 1.15, -half * .66), (up * 1.2, -half * .2), (up * 1.1, half * .25), (up * .8, half * .66), (up * .5, half)]
-    s = Chain(name, spine, 2, lambda t: up * (.95 - .45 * smooth(.5, 1, t)) * smooth(-.12, .10, t), up * .22, 5000, lambda p, n, own, t: blend(blend(foot, dark, .5 * dabs(p.x * 14, p.z * 12, 6, 6, .3, .3)), foot, .5 * smooth(.2, -.5, n.y)), grip=3.0 / long, wide=wide / up * .5, tall=1.0, horns=(wide * .16, up * 1.9, -half * .92), steps=steps)
+    spine = [(up, -half * ahead), (up * 1.15, -half * .66 * ahead), (up * 1.2, -half * .2), (up * 1.1, half * .25), (up * .8, half * .66), (up * .5, half)]
+    s = Chain(name, spine, 2, lambda t: up * (.95 - .45 * smooth(.5, 1, t)) * smooth(-.12, .10, t), up * .22, 5000, lambda p, n, own, t: blend(blend(foot, dark, .5 * dabs(p.x * 14, p.z * 12, 6, 6, .3, .3)), foot, .5 * smooth(.2, -.5, n.y)), grip=3.0 / long, wide=wide / up * .5, tall=1.0, horns=(wide * .16, up * seat[0], -half * seat[1]), steps=steps)
     m = s.model
     for side, k in SIDES:
         a = m.at("horn_" + side)
-        m.tube("horn_" + side, [a - Vector((0, up * .7, -.004)), a + Vector((k * stalks * .3, stalks * .35, -stalks * .5)), a + Vector((k * stalks * .6, stalks * .4, -stalks))], [up * .24, up * .17, up * .05], blend(foot, dark, .3), 8)
+        if tops:
+            end = a + Vector((k * stalks * .45, stalks * .62, -stalks * .62))
+            m.tube("horn_" + side, [a - Vector((0, up * .7, -.010)), a.lerp(end, .5) + Vector((k * .006, .004, 0)), end], [up * .36, up * .30, up * .27], lambda t: blend(blend(foot, dark, .45 * smooth(.3, .8, sin(t * 22))), tops, smooth(.86, .94, t)), 12)
+            m.orb("horn_" + side, end + Vector((k * .002, .004, -.004)), (eyes * 1.05,) * 3, lambda out: tone(tops), n=14)
+            m.eye("horn_" + side, end + Vector((k * .004, .006, -.006)), Vector((k * .45, .35, -1)).normalized(), eyes, tops, .55)
+            continue
+        m.tube("horn_" + side, [a - Vector((0, up * .7 * min(1, rise * 2.5), -.004)), a + Vector((k * stalks * .3, stalks * rise * .9, -stalks * .5)), a + Vector((k * stalks * .6, stalks * rise, -stalks))], [up * .24, up * .17, up * .05], blend(foot, dark, .3), 8)
+        if not eyes:
+            continue
         bead(m, "horn_" + side, a + Vector((k * stalks * .12, stalks * .10, -stalks * .10)), eyes, "231c1e", k, 10)
     return s
 
@@ -591,7 +602,7 @@ def dog_whelk():
 
 def limpet():
     gray, cream, dark, green = "a39a86", "e4dac2", "6b6254", "8a8f62"
-    s = snail("limpet", .120, .070, "b9ab8a", "7d7360", up=.011, stalks=.018)
+    s = snail("limpet", .120, .070, "b9ab8a", "7d7360", up=.011, stalks=.030, eyes=0, seat=(.75, .92), rise=.02)
     rings = []
     for i in range(46):
         q = i / 45
@@ -641,7 +652,7 @@ def chiton():
 
 def queen_conch():
     peach, rose, tan, brown, cream = "ecc49a", "ec9a8c", "d2a473", "93683f", "f6ead2"
-    s = snail("queen_conch", .34, .110, "b3a07c", "5f5440", up=.036, stalks=.085, eyes=.0125)
+    s = snail("queen_conch", .34, .110, "b3a07c", "5f5440", up=.036, stalks=.090, eyes=.0165, seat=(1.1, 1.62), tops="e9c65a", ahead=1.62)
     m = s.model
 
     def shell(t, turn, a):
@@ -652,7 +663,7 @@ def queen_conch():
     def knobs(t, turn, a):
         # Blunt spikes round its shoulder.
         return .34 * smooth(.35, .95, sin(turn * 8 + 1)) * smooth(.5, .95, cos(a - .95)) * smooth(.45, .7, t) + .02 * smooth(.3, .9, sin(a * 9))
-    spiral(m, "core", (-.080, .150, -.070), (.0, .30, .95), .160, .225, 3.6, shell, flare=1.05, lip=(.070, .50), inside=rose, bumps=knobs, tight=.52, rows=210, n=34)
+    spiral(m, "core", (-.080, .165, -.050), (.0, .30, .95), .160, .225, 3.6, shell, flare=1.05, lip=(.070, .50), inside=rose, bumps=knobs, tight=.52, rows=210, n=34)
     m.save()
 
 

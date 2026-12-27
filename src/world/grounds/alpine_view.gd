@@ -90,14 +90,21 @@ func _add_snags() -> void:
 	var arms := FindMesh.new()
 	for i in SNAGS.size():
 		var foot := _map.on_ground(SNAGS[i])
-		var tall := 4.3 + 0.7 * sin(i * 2.3)
+		var tall := 4.3 + 0.9 * sin(i * 2.3)
 		var lean := Vector3(sin(i * 1.7), 0.0, cos(i * 2.9)) * 0.22
 		var m := FindMesh.new()
-		m.skin([Vector3(0, -0.3, 0), lean * 0.1 + Vector3.UP * 0.35, lean * 0.4 + Vector3.UP * tall * 0.5, lean + Vector3.UP * tall, lean * 1.08 + Vector3(0.05, tall + 0.42, 0.02)], [0.52, 0.33, 0.27, 0.20, 0.03],
+		m.skin([Vector3(0, -0.3, 0), lean * 0.1 + Vector3.UP * 0.35, lean * 0.4 + Vector3.UP * tall * 0.5, lean + Vector3.UP * tall, lean * 1.02 + Vector3.UP * (tall + 0.10)], [0.52, 0.33, 0.27, 0.20, 0.17],
 			func(along: float, around: float) -> Color:
 				var grain := smoothstep(0.1, 0.9, sin(around * TAU * 9.0 + 2.5 * sin(along * 7.0 + i)))
 				var bark := smoothstep(0.25, 0.5, sin(around * TAU + i * 2.0) + 0.6 * sin(along * 9.0 + i) - 0.4)
 				return Color("a59b8c").lerp(Color("7d7468"), 0.7 * grain).lerp(Color("6b5545").darkened(0.15 * grain), bark), 1.0, Vector3.BACK, 24, 60)
+		# Long splinters stand where the wind tore the crown off, highest on one side.
+		for k in 9:
+			var turn := TAU * k / 9.0 + 0.3 * sin(k * 2.7 + i)
+			var out := Vector3(cos(turn), 0, sin(turn))
+			var high := 0.16 + 0.42 * pow(0.5 + 0.5 * cos(turn - i * 1.9), 2.0) + 0.12 * absf(sin(k * 3.1 + i))
+			var root := lean + Vector3.UP * (tall - 0.12) + out * 0.13
+			m.limb([root, root + Vector3.UP * (0.12 + high * 0.55) + out * 0.015, root + Vector3.UP * (0.14 + high) + out * 0.03 * sin(k * 1.7)], [0.085, 0.055, 0.004], Color("8b8072"), Color("c2ab8a"), 0.8, out, 6, 6)
 		var body := StaticBody3D.new()
 		body.position = foot
 		add_child(body)

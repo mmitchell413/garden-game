@@ -12,11 +12,20 @@ def tufts(bird, x, y, z, long, wide, color, dark, out=.45, back=.35, count=4):
     """Ears of feathers on an owl. They are for show, and hear nothing."""
     for s in (-1, 1):
         for i in range(count):
+            # Broad where they grow out of the crown, and pointed at the tip.
             t = i / max(1, count - 1)
-            root = bird.head + Vector((s * (x + wide * .7 * (t - .5)), y - abs(t - .5) * wide * .3, z + .012 * i))
-            way = Vector((s * (out + .25 * t), 1, back)).normalized()
-            size = long * (1 - .32 * abs(t - .35))
-            bird.plume("head", root - way * size * .2, root + way * size, wide * .62, lambda k, u: blend(color, dark, .85 * smooth(.35, .75, abs(u)) + .3 * smooth(.7, 1, k)), Vector((0, .2, -1)), .10, 0, 9)
+            root = bird.head + Vector((s * (x + wide * .22 * (t - .5)), y - .10 * long - t * wide * .20, z + .010 * i))
+            way = Vector((s * (out + .12 * t), 1, back)).normalized()
+            side = Vector((1, 0, 0)) - way * way.x
+            side.normalize()
+            over = side.cross(way)
+            size = long * (1.12 - .26 * t)
+            rings = []
+            for k in range(13):
+                h = k / 12
+                half = wide * .80 * (1 - h) ** .95 * (1 - .2 * t) + .0012
+                rings.append([(root + way * size * (h * 1.2 - .2) + side * (half * cos(a)) + over * (half * .42 * sin(a)) + Vector((-s * .10 * size * h * h, 0, 0)), blend(color, dark, smooth(.30, .75, h) * (.30 + .55 * smooth(.2, .8, abs(sin(a * 2.5 + i)))) + .3 * smooth(.7, 1, h))) for a in (tau * j / 16 for j in range(16))])
+            bird.model.surface(rings, "head")
 
 
 def brows(bird, color, wide=.024, long=.066, yaw=.76, up=.40):
@@ -64,7 +73,7 @@ def yellow_legged_gull():
     # The red spot that a chick pecks at when it is hungry.
     for s in (-1, 1):
         b.model.orb("head", b.head + Vector((s * .018, -.050, -.330)), (.014, .017, .028), "cc3f2f", n=12)
-    b.feet("f0bd3f", claw="4a4145", toes=(-.52, 0, .52, pi), reach=.155, thick=.019)
+    b.feet("f0bd3f", claw="4a4145", toes=(-.52, 0, .52, pi), reach=.155, thick=.019, nail=.4)
     for side in "lr":
         # Webs between the toes.
         foot = b.model.at("foot_" + side)
@@ -73,7 +82,7 @@ def yellow_legged_gull():
             for i in range(8):
                 t = i / 7
                 p, q = (foot + Vector((sin(w), 0, -cos(w))) * (.02 + .125 * t) for w in (turn, turn + .52))
-                mid = foot + Vector((sin(turn + .26), 0, -cos(turn + .26))) * (.02 + .108 * t)
+                mid = foot + Vector((sin(turn + .26), 0, -cos(turn + .26))) * (.02 + .120 * t)
                 rings.append([(v + Vector((0, h, 0)), "e2aa3a") for v, h in ((p, .013), (mid, .012), (q, .013), (q, .004), (mid, .003), (p, .004))])
             b.model.surface(rings, "foot_" + side)
     b.model.save()
@@ -129,7 +138,7 @@ def scops_owl():
     owl("scops_owl", height=.70, tilt=80, length=.44, girth=.145, head=(.565, -.045), skull=(.142, .122, .132), tail=(.13, .11, 5), wing=(.88, .32, 6, .28), legs=.070, voxel=.0120, face=(.060, -.004, .080), dish=.012,
         coat=coat, fold=fold, fan=lambda k, t, u: blend(blend(gray, warm, .4), dark, .6 * smooth(.5, .95, sin(t * 21))),
         top=lambda t, c: blend(blend(gray, warm, .4), dark, .6 * smooth(.3, .9, sin(c * 19 + t * 5))), under=lambda t, c: blend(pale, gray, .7 * smooth(.3, .9, sin(c * 20))),
-        iris="f0c23e", eye=.037, pupil=.44, bill=(.020, .019, "4a4146", .026, None, -.022), feet=("c9b7a2", .062, .0105), ears=(.086, .092, .010, .078, .050, gray, dark), tuck=(-.46, .16), thighs=.36)
+        iris="f0c23e", eye=.037, pupil=.44, bill=(.020, .019, "4a4146", .026, None, -.022), feet=("c9b7a2", .062, .0105), ears=(.086, .092, .010, .078, .050, blend(gray, warm, .4), dark, .45, .35, 3), tuck=(-.46, .16), thighs=.36)
 
 
 def eagle_owl():
@@ -144,7 +153,7 @@ def eagle_owl():
         c = blend(c, black, .90 * dabs(across, u, 14, 6, .20 + .10 * smooth(.0, .3, u), .58))
         c = blend(c, blend(tawny, pale, .35), .8 * legs)
         # A white bib shows when it calls.
-        c = blend(c, "f6ecd9", .62 * (1 - smooth(.02, .07, abs(u - .37 + 6 * across * across))) * smooth(.80, .92, a) * smooth(.6, .2, h))
+        c = blend(c, "f6ecd9", .90 * (1 - smooth(.035, .075, abs(u - .35 + 6 * (.5 - abs(across)) ** 2))) * smooth(.70, .84, a) * smooth(.75, .4, h))
         if h > .3:
             crown = blend(blend(tawny, dark, .35), black, .85 * dabs(q.x * 2.2, q.z * 1.5 + q.y * 1.2, 7, 5, .18, .5))
             c = blend(c, crown, smooth(.3, .6, h) * smooth(-.16, -.02, q.y))
@@ -159,10 +168,10 @@ def eagle_owl():
         col = blend(blend(tawny, dark, .5), black, .85 * dabs(c, t, 4.4, 8, .24, .52))
         col = blend(col, pale, .45 * dabs(c + .1, t + .05, 4.4, 8, .20, .24))
         return blend(col, tawny, .8 * smooth(.55, .68, t) * smooth(.2, .8, sin(t * 44)))
-    owl("eagle_owl", height=2.0, tilt=74, length=1.24, girth=.415, head=(1.50, -.13), skull=(.345, .292, .305), tail=(.42, .38, 6), wing=(2.3, .92, 6, .74), legs=.13, voxel=.030, face=(.136, -.006, .178), dish=.028,
+    owl("eagle_owl", height=2.0, tilt=74, length=1.24, girth=.450, head=(1.50, -.13), skull=(.345, .292, .305), tail=(.42, .38, 6), wing=(2.3, .92, 6, .74), legs=.13, voxel=.030, face=(.136, -.006, .178), dish=.028,
         coat=coat, fold=fold, fan=lambda k, t, u: blend(tawny, black, .75 * smooth(.2, .8, sin(t * 24))),
         top=lambda t, c: blend(blend(tawny, dark, .35), black, .7 * smooth(.2, .8, sin(c * 17 + t * 4)) * smooth(.15, .4, c)), under=lambda t, c: blend(pale, dark, .6 * smooth(.2, .8, sin(c * 17)) * smooth(.3, .5, c)),
-        iris="ee8b2c", eye=.078, pupil=.50, bill=(.055, .054, "4a4247", .078, None, -.044), feet=("c9a676", .20, .040), ears=(.190, .235, .02, .25, .105, tawny, black, .62, .30, 5), thighs=.46)
+        iris="e8792b", eye=.078, pupil=.50, bill=(.055, .054, "4a4247", .078, None, -.044), feet=("c9a676", .20, .040), ears=(.190, .235, .02, .25, .105, blend(tawny, dark, .35), black, .62, .30, 3), thighs=.46)
 
 
 def bonellis_eagle():
@@ -207,7 +216,7 @@ def bonellis_eagle():
 def flamingo():
     neck = ((2.18, -.30), (2.02, -.66), (2.44, -.90), (2.92, -.70), (3.20, -.62))
     b = Bird("flamingo", height=3.5, tilt=20, length=1.02, girth=.265, head=(3.30, -.80), skull=(.105, .112, .160), tail=(.26, .26, 5),
-             wing=(1.95, .66, 6, .66), legs=1.72, grip=.04, voxel=.027, triangles=12000, long_neck=neck, slim=.062, thighs=.24)
+             wing=(1.95, .66, 6, .66), legs=1.72, grip=.04, voxel=.027, triangles=12000, long_neck=neck, slim=.062, thighs=.24, flowing=True)
     blush, rose, coral, black, white = "f3cfc9", "eaa49e", "dd6468", "372f36", "fbeee8"
 
     def coat(p, n, own):
@@ -236,7 +245,7 @@ def flamingo():
         # Where the halves of the bill meet.
         line = [root + Vector((s * .036, -.030, -.05)), root + Vector((s * .040, -.040, -.135)), root + Vector((s * .034, -.090, -.205)), root + Vector((s * .020, -.175, -.244))]
         m.tube("head", line, [.003, .0045, .0045, .002], "8d5a5c", 6)
-    b.feet("e58f8c", claw="7c5458", toes=(-.55, 0, .55, pi), reach=.20, thick=.026)
+    b.feet("e58f8c", claw="7c5458", toes=(-.55, 0, .55, pi), reach=.20, thick=.026, nail=.4)
     for side in "lr":
         foot = m.at("foot_" + side)
         # Knobbly ankles half way up that people take for knees.
@@ -246,7 +255,7 @@ def flamingo():
             for i in range(8):
                 t = i / 7
                 p, q = (foot + Vector((sin(w), 0, -cos(w))) * (.03 + .155 * t) for w in (turn, turn + .55))
-                mid = foot + Vector((sin(turn + .27), 0, -cos(turn + .27))) * (.03 + .13 * t)
+                mid = foot + Vector((sin(turn + .27), 0, -cos(turn + .27))) * (.03 + .147 * t)
                 rings.append([(v + Vector((0, h, 0)), "d98684") for v, h in ((p, .015), (mid, .013), (q, .015), (q, .004), (mid, .003), (p, .004))])
             m.surface(rings, "foot_" + side)
     m.save()
@@ -316,8 +325,8 @@ def garden_dormouse():
 
 def shrew(name, top, dark, under, size=1.0, tail=(6, .27, .010, .007, .003, -.08), fringe=None, ears=1.0, pink="dda091"):
     """A long nose that never stops twitching, on a very small animal."""
-    m = Mammal(name, hips=(.092, .098), chest=(.088, -.050), rump=.070, belly=.071, ribs=.060, head=(.108, -.135), skull=(.050, .044, .064),
-               muzzle=(.074, .027, .021, .012), legs=(.024, .013, .013), tail=tail, voxel=.0046, triangles=9000, neck=1.05, waist=.008, feet=(1.2, 1.9), brow=0, fine=True)
+    m = Mammal(name, hips=(.092, .098), chest=(.088, -.050), rump=.060, belly=.060, ribs=.052, head=(.108, -.135), skull=(.050, .044, .064),
+               muzzle=(.089, .026, .020, .012), legs=(.024, .013, .013), tail=tail, voxel=.0046, triangles=9000, neck=1.05, waist=.008, feet=(1.2, 1.9), brow=0, fine=True)
 
     def coat(p, n, own, t):
         c = blend(top, dark, .45 * smooth(.2, 1, n.y) + fur(p, .070, .40))
@@ -326,14 +335,14 @@ def shrew(name, top, dark, under, size=1.0, tail=(6, .27, .010, .007, .003, -.08
         c = blend(c, blend(dark, under, smooth(.15, -.3, n.y)), .9 * tail_)
         q = p - m.head
         c = blend(c, under, .7 * m.share(own, "head") * smooth(-.012, -.026, q.y))
-        c = blend(c, pink, .85 * m.share(own, "head") * smooth(-.098, -.116, q.z))
+        c = blend(c, pink, .85 * m.share(own, "head") * smooth(-.113, -.131, q.z))
         return blend(c, pink, .9 * max(m.share(own, "foot", "wrist"), .6 * m.share(own, "hock", "elbow")) * smooth(.030, .016, p.y))
     m.cover(coat)
     if fringe:
         start = m.tail_at[0].z
         m.model.fuzz(lambda p, n: p.z > start + .03 and m.model.skin(p).get("hips", 0) < .3, .020, .0014, lambda p, t: blend(fringe, "fffaf0", .4 * t), .012, (0, 0, 1.2))
     m.ears(.036 * ears, .034, .010, .025 * ears, .031 * ears, blend(top, pink, .35), pink, lean=.65, back=.25)
-    m.eyes(1.02, .34, .0072, "171013", .97, z=-.022)
+    m.eyes(1.02, .34, .0052, "171013", .97, z=-.022)
     m.nose((.0080, .0072, .0065), "c67b72", .1)
     m.whiskers(.072, "d8cbbb", rows=5, spread=.55, thick=.0010)
     if size != 1:
@@ -342,7 +351,7 @@ def shrew(name, top, dark, under, size=1.0, tail=(6, .27, .010, .007, .003, -.08
 
 
 def etruscan_shrew():
-    shrew("etruscan_shrew", "a58a72", "7c6656", "dccbb8", .80, fringe="cdbba8", ears=1.22)
+    shrew("etruscan_shrew", "a58a72", "7c6656", "dccbb8", .80, fringe="cdbba8", ears=.66)
 
 
 def beech_marten():

@@ -412,6 +412,9 @@ func _pose_mammal_head(moving: float, sit: float, eat: float, dig: float, step: 
 	var sniffing := sin(time * 7.5 + mood) * (_of(&"sniff") + 0.35 * free) * calm
 	var down: float = kind.get("bow", 38.0)
 	_turn("neck", _turns.chest * _euler(-down * eat * 1.1 - 20.0 * dig - 8.0 * sit + 3.0 * sin(step * 2.0) * moving, turn.y * 0.35))
+	if is_climbing and kind.has("hugs"):
+		# Upright on its trunk it looks ahead and past it, not at the sky.
+		turn += Vector2(-66.0, 26.0 * signf(sin(mood * 9.0)))
 	var chew := sin(time * 9.0) * (_of(&"eat") + _of(&"nibble")) * 2.6 * calm
 	var wash := _of(&"groom") * still
 	_turn("head", _euler(turn.x + sniffing * 3.0 - down * 0.62 * eat - 26.0 * dig + chew - (24.0 + 12.0 * sin(time * 4.2)) * wash - 14.0 * _of(&"nibble") * still, turn.y + 10.0 * sin(time * 1.1) * wash, 4.0 * sin(time * 1.4 + mood) * eat))
@@ -460,6 +463,11 @@ func _pose_paws(side: String, moving: float, sit: float, dig: float, step: float
 		# One hand and then the other, round and round on the bottom.
 		var round_by := time * 3.1 + (0.0 if side == "_l" else 2.4)
 		arm += Vector3(-out * tall * 0.05 + tall * 0.10 * cos(round_by), -tall * 0.10 + tall * 0.05 * sin(round_by * 2.0), -tall * 0.34 + tall * 0.13 * sin(round_by)) * feel
+	if is_climbing:
+		# Arms and legs close round the trunk.
+		var hug := float(kind.get("hugs", 0.0))
+		arm.x *= 1.0 - hug
+		foot.x *= 1.0 - hug
 	foot.z += -tall * 0.30 * sit
 	foot.x *= 1.0 + 0.12 * sit
 	if sail > 0.0:

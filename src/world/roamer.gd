@@ -701,7 +701,7 @@ func _wade_in_sea() -> void:
 		for i in 12:
 			var point := _haunts.in_water(haunt, _rng, 0.16, deepest, near, reach_out)
 			var out := point - around
-			if point.is_finite() and (family == 1 or (out.length() > height * 0.6 and absf(out.angle_to(Vector2.from_angle(number * TAU / family))) < PI / family * 0.75)):
+			if point.is_finite() and (family == 1 or (out.length() > height * 0.6 and absf(out.angle_to(Vector2.from_angle(number * TAU / family))) < PI / family * 0.75)) and _haunts.is_clear(_haunts.map.on_ground(point), height * 0.45, _now, _now + LONG_STAY):
 				return point
 		return Vector2.INF
 	if not middle.is_finite():

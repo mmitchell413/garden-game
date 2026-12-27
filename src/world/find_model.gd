@@ -912,12 +912,16 @@ static func rock_pool(shape: Dictionary, seed_number: int) -> Node3D:
 	for i in 5:
 		var angle := TAU * i / 5.0 + 0.5 * sin(i * 1.9 + seed_number)
 		var out := Vector3(cos(angle), 0, sin(angle))
-		for k in 7:
-			var side := out.cross(Vector3.UP) * 0.042 * (k - 3)
+		for k in 5:
+			# Each frond arches over the edge, sways to one side and ends in a point.
+			var side := out.cross(Vector3.UP) * 0.056 * (k - 2)
+			var sway := out.cross(Vector3.UP) * 0.055 * sin(k * 2.3 + i * 1.4)
+			var size := 1.0 + 0.3 * sin(k * 2.9 + i * 1.3)
 			var top := out * (1.13 + 0.03 * sin(k * 2.1)) + side + Vector3.UP * (float(shape.water) + 0.05)
-			var tip := out * (0.88 + 0.06 * sin(k * 1.7 + i)) + side * 1.7 + Vector3.UP * float(shape.water) * (0.55 + 0.15 * sin(k * 2.9))
+			var tip := top - out * 0.25 * size + side * 0.8 - sway * 0.6 - Vector3.UP * (0.05 + float(shape.water) * 0.45)
 			var brown := Color("6d6638").lerp(Color("8a7d42"), 0.5 + 0.5 * sin(k * 3.7 + i))
-			m.limb([top, top.lerp(tip, 0.45) + Vector3.UP * 0.07, tip], [0.012, 0.021, 0.009], brown.darkened(0.15), brown, 0.35, Vector3.UP, 7, 9)
+			m.limb([top, top.lerp(tip, 0.22) + sway * 0.6 + Vector3.UP * 0.040 * size, top.lerp(tip, 0.52) + sway + Vector3.UP * 0.040 * size, top.lerp(tip, 0.80) + sway * 0.3 + Vector3.UP * 0.015 * size, tip],
+				[0.010, 0.014, 0.015, 0.010, 0.002], brown.darkened(0.15), brown, 0.35, Vector3.UP, 7, 14)
 	m.show_in(root)
 	return root
 

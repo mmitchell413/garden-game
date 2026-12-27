@@ -755,7 +755,7 @@ static func _key(perch: Vector3) -> Vector3i:
 
 
 func book(perch: Vector3, from: float, to: float) -> void:
-	booked.get_or_add(_key(perch), []).append([from, to])
+	booked.get_or_add(_key(perch), []).append([from, to, perch])
 
 
 ## The seconds from now until somebody else comes to a perch: 0 while it is taken.
@@ -765,6 +765,15 @@ func free_for(perch: Vector3, now: float) -> float:
 		if stay[1] > now:
 			free = minf(free, maxf(stay[0] - now, 0.0))
 	return free
+
+
+## Whether nobody else stands within "room" of a place in the next while.
+func is_clear(place: Vector3, room: float, from: float, to: float) -> bool:
+	for stays: Array in booked.values():
+		for stay: Array in stays:
+			if stay[0] < to and stay[1] > from and place.distance_to(stay[2]) < room:
+				return false
+	return true
 
 
 ## Whether nothing solid stands between two places in the air.

@@ -352,9 +352,9 @@ def pika():
 
 
 def alpine_hare(name, winter):
-    m = Mammal(name, hips=(.42, .27), chest=(.36, -.17), rump=.285, belly=.262, ribs=.212, head=(.650, -.375), skull=(.176, .170, .192),
+    m = Mammal(name, hips=(.51, .27), chest=(.45, -.17), rump=.245, belly=.222, ribs=.182, head=(.745, -.385), skull=(.176, .170, .192),
                muzzle=(.074, .098, .086, .020), legs=(.142, .064, .068), arms=(.078, .052, .050), tail=(1, .06, .095, .080, .9), voxel=.0165, neck=.90, waist=.07, cheeks=.090, feet=(1.3, 2.7))
-    white, shade, brown, gray, dark = "fbf8f1", "d9dde4", "a08165", "8f8983", "35302f"
+    white, shade, brown, gray, dark = "fbf8f1", "d9dde4", "958576", "857f7b", "35302f"
 
     def coat(p, n, own, t):
         if winter:
@@ -370,7 +370,7 @@ def alpine_hare(name, winter):
         c = blend(c, "e0d2bc", .55 * m.share(own, "head") * (1 - smooth(.8, 1.15, ring)) * smooth(.05, .1, abs(q.x)))
         return blend(c, "d9cfc0", .7 * m.share(own, "foot") * smooth(.10, .05, p.y))
     m.cover(coat)
-    m.ears(.075, .118, .055, .060, .325, lambda t: blend(white if winter else "93775e", dark, smooth(.74, .82, t)), "e6c4b4" if winter else "d3a892", lean=.22, back=.22, point=.10, turn=.45)
+    m.ears(.075, .118, .055, .062, .374, lambda t: blend(white if winter else "93775e", dark, smooth(.74, .82, t)), "e6c4b4" if winter else "d3a892", lean=.22, back=.22, point=.10, turn=.45)
     m.eyes(1.18, .20, .043, "5a3524", .80, z=-.045)
     m.nose((.020, .014, .012), "b0827a", .28)
     m.whiskers(.15, "8f857c" if winter else "efe6d8", spread=.5, thick=.0024)
@@ -386,7 +386,7 @@ def mountain_hare_winter():
 
 
 def alpine_shrew():
-    shrew("alpine_shrew", "6d6668", "534e53", "958d8b", 1.0, tail=(7, .36, .010, .008, .003, -.06), pink="cf9d92", ears=.85)
+    shrew("alpine_shrew", "6d6668", "534e53", "958d8b", 1.0, tail=(7, .36, .010, .008, .003, -.06), pink="cf9d92", ears=.55)
 
 
 def stoat(name, winter):
@@ -486,7 +486,7 @@ def two_spot_ladybug():
 
 def longhorn(name, L, W, H, feelers, case, shield, legs, *, tufts=None, clear=.022, feet=None, front=1.0, foot=None, knob=0.0, thick=.0052):
     """A long, flat beetle with feelers that go on and on. "feelers" is [length, radius, color of a joint]."""
-    b = Bug(name, length=L, width=W, height=H, clear=clear, feet=feet or ((W * .85, -L * .40), (W * .98, L * .05), (W * .88, L * .44)), thick=thick, hips=[-.26, -.02, .16])
+    b = Bug(name, length=L, width=W, height=H, clear=clear, feet=feet or ((W * .85, -L * .40), (W * .98, L * .05), (W * .88, L * .44)), thick=thick, hips=[-.26, -.02, .16], head=(clear + H * .50, -L * .40))
     floor = clear + H * .24
     for side, s in SIDES:
         b.dome("case_" + side, -L * .20, L * .51, W * .5, floor, clear + H, case, square=2.5, split=s, rows=70, around=80, peak=.28)
@@ -496,7 +496,7 @@ def longhorn(name, L, W, H, feelers, case, shield, legs, *, tufts=None, clear=.0
     if knob:
         for s in (-1, 1):
             b.model.tube("body", [Vector((s * W * .38, clear + H * .55, -L * .27)), Vector((s * W * (.42 + knob), clear + H * .60, -L * .26))], [W * .07, W * .01], shield(.5, .8), 9)
-    b.eye(W * .235, H * .10, -L * .010, (.0065, .0085, .0080))
+    b.eye(W * .235, H * .06, -L * .030, (.0065, .0085, .0080))
     b.membranes(L * .66, W * .40)
     b.legs(legs, foot, thigh=1.5)
     long, r, color = feelers
@@ -528,8 +528,8 @@ def rosalia():
         c = blend(blue, pale, .45 * (.5 + .5 * sin(a * 9 + u * 6)))
         # Two spots and a broad band, each with a pale rim, as velvety as the rest is powdery.
         d = min(sqrt(((u - .17) / .085) ** 2 + ((a - .44) / .24) ** 2), sqrt(((u - .47) / .085) ** 2 + (max(0, a - .86) / .1) ** 2) + .10 * sin(a * 12), sqrt(((u - .80) / .055) ** 2 + ((a - .40) / .20) ** 2))
-        c = blend(c, "eaf1f2", 1 - smooth(1.12, 1.34, d))
-        return blend(c, black, 1 - smooth(.92, 1.06, d))
+        c = blend(c, "eaf1f2", .85 * (1 - smooth(1.05, 1.50, d)))
+        return blend(c, black, 1 - smooth(.80, 1.16, d))
 
     def shield(u, a):
         return blend(blend(blue, pale, .3), black, .97 * (1 - smooth(.85, 1.05, sqrt(((u - .28) / .24) ** 2 + (a / .34) ** 2))))
