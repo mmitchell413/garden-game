@@ -32,6 +32,8 @@ class Leg:
 
 
 const TURN_TIME := 0.7
+## Anyone this close to the ground steps up onto the stones of a path.
+const STEP_REACH := 0.35
 ## Birds come from beyond the trees.
 const FAR := 52.0
 const SKY := 15.0
@@ -725,7 +727,7 @@ func _plan_graze() -> void:
 			_stay(_rest_time() * 0.6, _act())
 		for i in 8:
 			var point := Haunts.flat(_home) + Vector2.from_angle(_rng.randf() * TAU) * reach_out * sqrt(_rng.randf_range(0.08, 0.85))
-			if point.distance_to(Haunts.flat(_at)) > 1.0 and _go_to(point):
+			if point.distance_to(Haunts.flat(_at)) > 1.0 and not _haunts.is_thick(point) and _go_to(point):
 				break
 	if _end < 18.0 * _seconds - 1.0:
 		_go_to(Haunts.flat(door))
@@ -1291,6 +1293,9 @@ func at(hour: float, delta := -1.0) -> Vector3:
 		return Vector3.INF
 	body.transform = Transform3D((spot["basis"] as Basis).scaled_local(Vector3.ONE * float(spot["size"])), spot["at"])
 	var leg: Leg = spot["leg"]
+	var above := body.position.y - _haunts.map.height_at(body.position.x, body.position.z)
+	if above < STEP_REACH:
+		body.position.y += _haunts.step_up(body.position) * (1.0 - maxf(above, 0.0) / STEP_REACH)
 	model.act = leg.act
 	model.time = seconds
 	model.since = seconds - leg.from

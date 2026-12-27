@@ -47,6 +47,8 @@ var _root: Node3D
 var _gates: Array[Vector2] = []
 ## Patches of grass taller than most animals, as [middle, radius].
 var _thickets: Array = []
+## Square metre -> the stones of the paths that touch it.
+var _flagstones: Dictionary[Vector2i, Array] = {}
 var _leaves: Array[Transform3D] = []
 var _boughs: Dictionary[MeshInstance3D, Array] = {}
 static var _shapes: Dictionary[Mesh, TriangleMesh] = {}
@@ -63,6 +65,8 @@ func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery
 	trunks.append_array(extra_trunks)
 	_boughs.clear()
 	_thickets.clear()
+	_flagstones.clear()
+	_add_flagstones(scenery.flagstones)
 	_leaves = foliage.clumps.duplicate()
 	for wood in extra_trunks:
 		var crown := wood.get_parent().get_node_or_null(^"Leaves") as Foliage
@@ -399,6 +403,27 @@ static func _round_off(line: PackedVector2Array) -> PackedVector2Array:
 		eased.append(line[i].lerp(line[i + 1], 0.75))
 	eased.append(line[-1])
 	return eased
+
+
+## Remembers the stones of the paths by the square metre that they touch.
+func _add_flagstones(stones: Array[Array]) -> void:
+	for stone in stones:
+		var box: AABB = (stone[0] as Transform3D) * (stone[1] as AABB)
+		box = box.grow(0.1)
+		for x in range(floori(box.position.x), floori(box.end.x) + 1):
+			for z in range(floori(box.position.z), floori(box.end.z) + 1):
+				_flagstones.get_or_add(Vector2i(x, z), []).append(stone)
+
+
+## How far a stone of the path lifts whoever walks here, easing up over its edge.
+func step_up(at: Vector3) -> float:
+	var most := 0.0
+	for stone: Array in _flagstones.get(Vector2i(floori(at.x), floori(at.z)), []):
+		var box: AABB = stone[1]
+		var from := (stone[0] as Transform3D).affine_inverse() * at - box.get_center()
+		var out := Vector2(from.x / box.size.x, from.z / box.size.z).length() * 2.0
+		most = maxf(most, box.end.y * smoothstep(1.12, 0.84, out))
+	return most
 
 
 func slope(at: Vector3, reach := 0.5) -> Vector3:
