@@ -148,6 +148,8 @@ func _match_place() -> void:
 		wildlife.settle(_grounds.trunks(), _grounds.thickets())
 	else:
 		wildlife.settle([], [])
+	_zen.wildlife = wildlife
+	_junior.haunts = wildlife.land()
 	_nodes = NodesView.new()
 	_land.add_child(_nodes)
 	_nodes.build(_map)
@@ -373,14 +375,16 @@ func _mind_pet(pet: Pet, delta: float) -> void:
 	if _gnomes.is_empty():
 		return
 	var market := Session.garden.market
-	if not market.companion_here(pet.id):
+	var is_met := market.has_companion(pet.id)
+	if not (market.companion_here(pet.id) if is_met else Session.is_junior_waiting()):
 		if pet.visible:
 			pet.rest()
+			Session.pets.erase(pet.id)
 		return
 	if not Session.is_host():
 		pet.shadow(_gnomes, delta)
 		return
-	pet.live(_gnomes, _map, delta, market.stay_spot(pet.id))
+	pet.live(_gnomes, _map, delta, market.stay_spot(pet.id) if is_met else _map.on_ground(Market.JUNIOR_SPOT))
 	var wait: float = _pet_wait.get(pet.id, 0.0) - delta
 	_pet_wait[pet.id] = wait
 	if not pet.visible or wait > 0.0:

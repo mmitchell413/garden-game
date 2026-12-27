@@ -271,6 +271,11 @@ func _gather() -> void:
 			guest.companion = Vector3(0.48 * cos(i * 2.4), 0.34, 0.48 * sin(i * 2.4))
 
 
+## What the animals know about the land.
+func land() -> Haunts:
+	return _haunts
+
+
 ## Learns the land once everything stands on it. "trunks" are the trees of the grounds, and
 ## "thickets" the plants there that would hide an animal.
 func settle(trunks: Array[MeshInstance3D], thickets: Array) -> void:

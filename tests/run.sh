@@ -53,6 +53,7 @@ launch devnotes res://tests/devnotes_tests.tscn
 launch devconsole res://tests/devconsole_tests.tscn
 launch zen --fixed-fps 60 res://tests/zen_tests.tscn
 launch junior --fixed-fps 60 res://tests/junior_tests.tscn
+launch friends --fixed-fps 60 res://tests/friends_tests.tscn
 finish
 
 # Four players in real time need the processor to themselves.

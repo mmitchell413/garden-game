@@ -238,9 +238,17 @@ you become best friends. Check Wildlife in the journal to see your progress.
 the gnome who last called or petted him, naps when you stay in one place, and slips indoors
 behind you. Wave to call him over, and press **E** beside him to pet him.
 
-**Junior**, a golden retriever, is there from the first day too. He runs up when you wave, sniffs
+**Junior**, a golden retriever, waits by the garden gate in Cottage Hollow from day 3. Say hello with
+**E** and he comes home with you. He runs up when you wave, sniffs
 around while you work, and shakes himself dry when he comes in from the rain. Press **E**
-beside him to pet him, and again for a belly rub.
+beside him to pet him. Once he feels at home, pet him again for a belly rub.
+
+Friendship grows a step on every day that you pet them or garden with them, up to five steps, and
+never drops. At step 3 each one starts to help, and one of the two helps each day. Pick who on the
+Companions page. After dusk **Zen** stares at animals that your journal is missing. **Junior** sniffs
+out the day's find or something to gather outside the garden fence and leads you there, up to three
+times a day. As your best friend, Zen keeps watch by day too, and Junior brings you two of the
+garden's materials once a day.
 
 Open **Journal → Companions** with **J** to choose who comes along: Zen, Junior and Clover, together or not at all.
 Choose **Stay here** to keep an animal in their current spot. Clover finishes landing

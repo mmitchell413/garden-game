@@ -50,6 +50,7 @@ func _run_player() -> void:
 		Session.weather = Weather.new(1)
 		Session.clock.hour = 15.0
 		Session.garden.market.coins = 1000
+		Session.garden.market.bonds = {"zen": 3, "junior": 3}
 		Session.garden.market.put_in_basket(Species.find("radish"), 10, 1.0)
 		Session.garden.market.put_in_basket(Species.find("calendula"), 2, 1.0)
 		Session.garden.market.put_in_basket(Species.find("marigold"), 1, 1.0)
@@ -531,6 +532,10 @@ func _choose_companions() -> void:
 	await _seconds(0.4)
 	if _slot == 1:
 		Session.command_companion("clover", "stay")
+	if _slot == 3:
+		Session.command_companion("junior", "help")
+	_check(await _wait_for(func() -> bool: return Session.garden.market.helper() == "junior", 4.0), "a guest picks who helps today")
+	_check(Session.garden.market.bond("zen") == 4, "and one day of friendship counts for everybody, step %d" % Session.garden.market.bond("zen"))
 	if _slot == 2:
 		Session.command_companion("zen", "away")
 	var settled := func() -> bool:

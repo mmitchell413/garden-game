@@ -759,7 +759,7 @@ func _show_visitors(move_focus: bool) -> void:
 		pet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pet.add_theme_font_size_override("font_size", 17)
 		pet.icon = ToolIcons.visitor(id, 42)
-		_mark(pet, true)
+		_mark(pet, Session.garden.market.has_companion(id))
 		pet.focus_entered.connect(_show_visitor.bind(id))
 		_grid.add_child(pet)
 		if move_focus and _habitat == id:
@@ -968,7 +968,11 @@ func _show_pet(id: String) -> void:
 	_name.text = pet.name
 	_kind.text = pet.kind
 	_facts.text = Controls.fill(pet.facts)
-	_record.text = "%s can wait indoors or out. Choose Follow me to bring him back." % pet.name
+	var step := Session.garden.market.bond(id)
+	_record.text = "%s   ·   Friendship %d of %d" % [Market.BOND_NAMES[step], step, Market.BEST]
+	if not Session.garden.market.has_companion(id):
+		_facts.text = "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later."
+		_record.text = "Still to meet"
 	_model.mesh = null
 	_model.rotation.y = PI - 0.42
 	var animal: PetModel = JuniorModel.new() if id == "junior" else ZenModel.new()

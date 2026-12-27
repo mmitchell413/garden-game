@@ -139,6 +139,39 @@ var companions: Dictionary[String, Dictionary] = {}
 ## A single bluebird travels with the whole garden party.
 var clover_days := 0
 var tended_today := false
+## Days spent with each four-legged companion since everybody met it. Whoever is missing here is
+## still to be met. Clover has her own count.
+var bonds: Dictionary[String, int] = {"zen": 1}
+## Who has had their day of friendship already.
+var greeted: Dictionary[String, bool] = {}
+## The companion chosen to help, and the last one petted, who helps when nobody was chosen.
+var chosen_helper := ""
+var last_petted := ""
+## Who has helped today. From then on it is their day.
+var helped := ""
+## The night before the last gift from Junior.
+var gift_night := -1
+## Junior waits at the garden gate from this day on.
+const JUNIOR_DAY := 3
+const JUNIOR_SPOT := Vector2(0.2, -13.1)
+## The steps of friendship at which a companion begins to help, and helps even more.
+const HELPS := 3
+const BEST := 5
+const NEW_STEPS := {
+	"zen": {
+		2: "Zen feels at home with you. Wave, and he blinks slowly: that is how a cat smiles.",
+		3: "Zen trusts you! After dusk he'll stare at animals that your journal is missing.",
+		4: "Zen is devoted to you.",
+		5: "Zen is your best friend! Now he looks out for new animals by day too.",
+	},
+	"junior": {
+		1: "Junior is coming home with you! Find him in Journal → Companions.",
+		2: "Junior feels at home with you. Pet him twice for a belly rub.",
+		3: "Junior trusts you! Outside the garden fence he'll sniff out things to find and lead the way.",
+		4: "Junior is devoted to you.",
+		5: "Junior is your best friend! Once a day he brings you something he found.",
+	},
+}
 const CLOVER_FINDS := ["pansy", "dill", "sunflower", "zinnia", "calendula"]
 const BOND_NAMES := ["Waiting to meet you", "Curious", "Familiar", "Trusting", "Devoted", "Best friends"]
 var post := preload("res://src/garden/garden_post.gd").new()
@@ -450,7 +483,7 @@ func store(kind_id: String, count: int) -> void:
 
 
 func has_companion(id: String) -> bool:
-	return id in ["zen", "junior"] or (id == "clover" and clover_days > 0)
+	return clover_days > 0 if id == "clover" else bonds.has(id)
 
 
 func companion_mode(id: String) -> String:
@@ -481,8 +514,75 @@ func restore_companions(raw: Variant) -> void:
 				companions[id] = {"mode": "stay", "place": order.place, "spot": spot}
 
 
-func bond() -> int:
-	return mini(clover_days, BOND_NAMES.size() - 1)
+## How far a friendship has come, from 0 before the first meeting to BEST.
+func bond(id := "clover") -> int:
+	if id == "clover":
+		return mini(clover_days, BEST)
+	return clampi(bonds[id], 1, BEST) if bonds.has(id) else 0
+
+
+## One day with a companion, or the first meeting. Returns what is new about it.
+func befriend(id: String) -> String:
+	if greeted.has(id) or not NEW_STEPS.has(id):
+		return ""
+	var before := bond(id)
+	greeted[id] = true
+	bonds[id] = mini(bonds.get(id, 0) + 1, BEST)
+	return NEW_STEPS[id].get(bond(id), "") if bond(id) > before else ""
+
+
+## Whoever's talent counts today, or "". Clover always finds her seeds.
+func helper() -> String:
+	if helped != "":
+		return helped
+	var ready: Array[String] = []
+	for id in bonds:
+		if bond(id) >= HELPS and companion_mode(id) == "follow":
+			ready.append(id)
+	for id: String in [chosen_helper, last_petted]:
+		if id in ready:
+			return id
+	return "" if ready.is_empty() else ready[0]
+
+
+## Once somebody has helped, a choice counts from tomorrow.
+func choose_helper(id: String) -> bool:
+	if not bonds.has(id) or bond(id) < HELPS or companion_mode(id) != "follow" or chosen_helper == id:
+		return false
+	chosen_helper = id
+	return true
+
+
+## A gift from Junior: a little of what lies around this garden.
+func bring_material(place_id: String) -> Dictionary:
+	var pool := RawMaterial.found_in(place_id)
+	var kind: RawMaterial = pool[hash([place_id, nights, "junior"]) % pool.size()]
+	materials[kind.id] = materials.get(kind.id, 0) + 2
+	gift_night = nights
+	return {"kind": kind.id, "count": 2}
+
+
+func new_day_with_friends() -> void:
+	greeted.clear()
+	helped = ""
+
+
+func restore_friends(raw: Variant) -> void:
+	greeted.clear()
+	if not raw is Dictionary:
+		# In older gardens both of them were there from the start.
+		bonds = {"zen": 1, "junior": 1}
+		return
+	bonds = {"zen": 1}
+	for id: String in NEW_STEPS:
+		if raw.get("bonds") is Dictionary and raw.bonds.get(id) is int:
+			bonds[id] = clampi(raw.bonds[id], 0, BEST)
+		if raw.get("greeted") is Dictionary and raw.greeted.has(id):
+			greeted[id] = true
+	chosen_helper = raw.chosen if raw.get("chosen") in NEW_STEPS else ""
+	last_petted = raw.petted if raw.get("petted") in NEW_STEPS else ""
+	gift_night = raw.gift_night if raw.get("gift_night") is int else -1
+	helped = raw.helped if raw.get("helped") in NEW_STEPS else ""
 
 
 func tend_with_clover() -> String:
@@ -732,6 +832,7 @@ func to_dictionary() -> Dictionary:
 		"materials": materials.duplicate(), "crafted": crafted.duplicate(),
 		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "met_on": met_on.duplicate(), "grounds": grounds.duplicate(), "jobs": jobs.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today, "companions": companions.duplicate(true),
+		"friends": {"bonds": bonds.duplicate(), "greeted": greeted.duplicate(), "chosen": chosen_helper, "petted": last_petted, "helped": helped, "gift_night": gift_night},
 	}
 
 
@@ -860,6 +961,7 @@ static func from_dictionary(raw: Dictionary) -> Market:
 	if raw.get("clover_days") is int:
 		market.clover_days = maxi(0, raw.clover_days)
 		market.tended_today = raw.get("tended_today") is bool and raw.tended_today
+	market.restore_friends(raw.get("friends"))
 	market.restore_companions(raw.get("companions"))
 	if raw.get("picnic") is Dictionary:
 		for id: String in RECIPES:
