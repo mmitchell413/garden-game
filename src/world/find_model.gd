@@ -847,12 +847,16 @@ static func rock_pool(shape: Dictionary, seed_number: int) -> Node3D:
 		var angle := TAU * i / 13.0 + 0.12 * sin(i * 2.7 + seed_number)
 		var size := 0.44 + 0.11 * ((i * 5 + seed_number) % 4) / 3.0
 		GardenKit.part(root, BANK, GardenKit.Finish.MASONRY, Color("e6ddcd").darkened(0.07 * (i % 3)), Vector3(cos(angle) * 1.26, 0.10, sin(angle) * 1.15), Vector3(0, i * 67 + seed_number * 31, 0), Vector3(1.15, 0.85, 1.0) * size)
-	for i in 9:
-		var angle := TAU * i / 9.0 + 0.4 * sin(i * 1.9 + seed_number)
+	# Bladder wrack hangs from some of the stones into the water.
+	for i in 5:
+		var angle := TAU * i / 5.0 + 0.5 * sin(i * 1.9 + seed_number)
 		var out := Vector3(cos(angle), 0, sin(angle))
-		for k in 3:
-			var side := out.cross(Vector3.UP) * 0.11 * (k - 1)
-			_strap(m, out * (1.14 - 0.04 * k) + side + Vector3.UP * (float(shape.water) + 0.06), out * (0.86 - 0.05 * (k % 2)) + side * 1.4 + Vector3.UP * (float(shape.water) * 0.55), 0.10)
+		for k in 7:
+			var side := out.cross(Vector3.UP) * 0.042 * (k - 3)
+			var top := out * (1.13 + 0.03 * sin(k * 2.1)) + side + Vector3.UP * (float(shape.water) + 0.05)
+			var tip := out * (0.88 + 0.06 * sin(k * 1.7 + i)) + side * 1.7 + Vector3.UP * float(shape.water) * (0.55 + 0.15 * sin(k * 2.9))
+			var brown := Color("6d6638").lerp(Color("8a7d42"), 0.5 + 0.5 * sin(k * 3.7 + i))
+			m.limb([top, top.lerp(tip, 0.45) + Vector3.UP * 0.07, tip], [0.012, 0.021, 0.009], brown.darkened(0.15), brown, 0.35, Vector3.UP, 7, 9)
 	m.show_in(root)
 	return root
 

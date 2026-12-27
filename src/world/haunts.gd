@@ -32,6 +32,8 @@ const LOOKOUTS := {"lookout": [Vector2(-10.6, 39.0), 4.5]}
 ## These parts of the garden are a beach, where animals go right down to the water. The number is
 ## how far above the sea it stays dry at high tide.
 const SHORES := {"beach": 0.40, "reef": 0.14}
+## The sand of a beach ends this far above the sea.
+const SAND := 1.25
 ## Rocks this wide are worth climbing.
 const CRAG := 1.15
 const POST := preload("res://assets/models/oak_post.glb")
@@ -54,6 +56,8 @@ const SKIRT := Vector2(0.33, 0.40)
 const MOST_HIDDEN := 0.13
 ## Boughs this low hide whoever stands under them.
 const LOW_BOUGH := 0.9
+## Whoever stands under the tips of the boughs is hidden too.
+const BESIDE: Array[Vector3] = [Vector3.ZERO, Vector3(0.8, 0, 0), Vector3(-0.8, 0, 0), Vector3(0, 0, 0.8), Vector3(0, 0, -0.8)]
 ## A trunk is worth climbing when this much of it is bare.
 const BARE_TRUNK := 1.9
 ## How much room the largest bird needs to each side and upward.
@@ -129,7 +133,7 @@ func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery
 			_add_boughs(ground, 9)
 	elif place == "seaside":
 		_add_boughs("olives", 12)
-		_add_tall_grass("lavender_stems", _beside_rows())
+		_add_tall_grass("lavender_stems", _beside_rows(), 0.4)
 	elif place == "alpine":
 		perches["meadow_boughs"] = seats
 		_add_reeds("lake_reeds", "lake", 9)
@@ -271,13 +275,13 @@ func _beside_rows() -> PackedVector2Array:
 
 
 ## Single stems of dry grass with a head of seeds, for whoever climbs.
-func _add_tall_grass(haunt: String, spots: PackedVector2Array) -> void:
+func _add_tall_grass(haunt: String, spots: PackedVector2Array, higher := 0.0) -> void:
 	var stems := FindMesh.new()
 	var found := []
 	for i in spots.size():
 		var foot := map.on_ground(spots[i])
 		var lean := Vector3(sin(i * 1.9), 0, cos(i * 2.7)) * 0.10
-		var tip := foot + Vector3.UP * (1.15 + 0.14 * sin(i * 2.9)) + lean
+		var tip := foot + Vector3.UP * (1.15 + higher + 0.14 * sin(i * 2.9)) + lean
 		_grass_stem(stems, foot, tip, lean, i)
 		found.append(tip + lean * 0.8 + Vector3.UP * 0.25)
 	perches[haunt] = found
@@ -371,14 +375,19 @@ func open_ground(haunt: String, rng: RandomNumberGenerator) -> Vector2:
 ## Bare warm ground is along the paths, and the rest of the animals keep off them.
 func fits(point: Vector2, haunt: String) -> bool:
 	var far := map.path_distance(point)
-	if is_thick(point):
+	if is_thick(point) or (ground_of(haunt) in SHORES and map.height_at(point.x, point.y) > map.sea + SAND):
 		return false
 	return (far > VERGE.x and far < VERGE.y if haunt in BARE else far > 1.4) and is_walkable(point, ground_of(haunt))
 
 
 ## Whether tall grass, ferns or the lowest boughs of a fir would hide whoever stands here.
 func is_thick(point: Vector2) -> bool:
-	return _is_in_needles(map.on_ground(point) + Vector3.UP * LOW_BOUGH) or _thickets.any(func(thicket: Array) -> bool: return point.distance_to(thicket[0]) < thicket[1])
+	var above := map.on_ground(point) + Vector3.UP * LOW_BOUGH
+	return BESIDE.any(func(way: Vector3) -> bool: return _is_in_needles(above + way)) or _is_overgrown(point)
+
+
+func _is_overgrown(point: Vector2) -> bool:
+	return _thickets.any(func(thicket: Array) -> bool: return point.distance_to(thicket[0]) < thicket[1])
 
 
 ## A spot beside running water in one of the grounds.
@@ -453,7 +462,7 @@ func in_water(haunt: String, rng: RandomNumberGenerator, least: float, most: flo
 
 func is_wet(point: Vector2, haunt: String, least: float, most: float) -> bool:
 	var deep := depth_at(point, haunt)
-	if deep < least or deep > most or map.ground_at(point) != WATERS[haunt][0] or map.path_distance(point) < 1.3:
+	if deep < least or deep > most or map.ground_at(point) != WATERS[haunt][0] or map.path_distance(point) < 1.3 or _is_overgrown(point):
 		return false
 	if WATERS[haunt].size() > 1 and point.distance_to(WATERS[haunt][1]) > float(WATERS[haunt][2]) + 1.0:
 		return false

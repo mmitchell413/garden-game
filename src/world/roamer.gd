@@ -545,13 +545,13 @@ func _plan_doorstep() -> void:
 ## A family on foot, one behind the other. All of them plan the same walk, and each keeps its
 ## own distance behind the first.
 func _plan_file() -> void:
-	const GAP := 0.95
+	var gap: float = kind.get("gap", 0.95)
 	var haunt := _pick_haunt()
 	var reach_out: float = kind["range"]
 	var own := RandomNumberGenerator.new()
 	own.seed = hash("%s %d %f" % [id, number, _now])
-	var behind := number * GAP
-	var lead: float = GAP * kind["count"] + 0.5
+	var behind := number * gap
+	var lead: float = gap * kind["count"] + 0.5
 	if not _settle(haunt, reach_out):
 		return
 	var middle := Haunts.flat(_at)
@@ -969,20 +969,20 @@ func _plan_cling() -> void:
 			return
 		wood = _pick(list)
 		top = minf(wood.mesh.get_aabb().end.y * wood.global_basis.get_scale().y * 0.45, 3.4)
-		turn = atan2(-wood.global_position.z, -wood.global_position.x) + _rng.randf_range(-0.9, 0.9)
-		way = _bark_line(wood, 1.2, top, turn, 0.2)
+		turn = _side_to_path(wood) + _rng.randf_range(-0.7, 0.7)
+		way = _bark_line(wood, 1.6, top, turn, 0.2)
 		if not way.is_empty() and top > 2.0:
 			break
 	if way.is_empty():
 		return
-	var up := _rng.randf_range(1.2, top - 0.4)
+	var up := _rng.randf_range(1.6, maxf(top - 0.3, 1.7))
 	var spot := _hold(wood, up, turn)
 	_at = spot["at"]
 	_facing = _on_bark(Vector3.UP, spot["out"])
 	while _is_time_left():
 		for i in _rng.randi_range(1, 3):
 			_stay(_rest_time(), _act()).outs = PackedVector3Array([spot["out"]])
-		var goal := clampf(up + _rng.randf_range(-0.9, 0.9), 1.0, top)
+		var goal := clampf(up + _rng.randf_range(-0.9, 0.9), 1.5, top)
 		if absf(goal - up) < 0.25:
 			continue
 		way = _bark_line(wood, up, goal, turn, 0.0)
@@ -996,6 +996,21 @@ func _plan_cling() -> void:
 			_facing = climb.face
 		up = goal
 		spot = {"at": way[0][-1], "out": way[1][-1]}
+
+
+## The side of a trunk that people on the nearest path look at.
+func _side_to_path(wood: MeshInstance3D) -> float:
+	var at := Haunts.flat(wood.global_position)
+	var best := 0.0
+	var least := INF
+	for i in 16:
+		var turn := TAU * i / 16.0
+		var from := at + Vector2.from_angle(turn) * 2.5
+		var far := _haunts.map.path_distance(from) + (3.0 if _haunts.is_thick(from) else 0.0)
+		if far < least:
+			least = far
+			best = turn
+	return best
 
 
 ## Pushes up one molehill after another.
@@ -1539,8 +1554,10 @@ func _plan_cruise() -> void:
 		_stay(_rest_time(), _act())
 		if pace == 0.0:
 			continue
-		for i in 6:
-			var to := _haunts.in_water(haunt, _rng, least, most, home, reach_out)
+		for i in 18:
+			# After a few tries it makes do with a shorter way and a sharper turn.
+			var near := home if i < 6 else Haunts.flat(_at)
+			var to := _haunts.in_water(haunt, _rng, least, most, near, reach_out * (1.0 if i < 6 else 1.2 - 0.05 * i))
 			if not to.is_finite() or to.distance_to(Haunts.flat(_at)) < minf(0.6, pace * 6.0):
 				continue
 			var from := Haunts.flat(_at)
@@ -1550,6 +1567,7 @@ func _plan_cruise() -> void:
 				far = pace * 40.0
 			# It sets off the way it looks, and comes round to where it is going.
 			var ahead := Vector2(-_facing.z.x, -_facing.z.z).normalized() if not kind.get("sideways", false) else from.direction_to(to)
+			ahead = Vector2.from_angle(lerp_angle(ahead.angle(), from.angle_to_point(to), i / 20.0))
 			var line := PackedVector3Array()
 			var is_free := true
 			for k in 17:
@@ -1718,18 +1736,18 @@ func _arrive_low(at: Vector3) -> void:
 ## A road of ants: out along one side of it and up a trunk, and back on the other with a piece of
 ## leaf overhead. All of them share one nest and one tree.
 func _plan_march() -> void:
-	var haunt := _pick_haunt()
-	_ground = Haunts.ground_of(haunt)
 	var shared := RandomNumberGenerator.new()
-	shared.seed = hash("%s %s %d" % [id, haunt, GardenCalendar.season_of(Session.clock.day)])
+	shared.seed = hash("%s %d" % [id, GardenCalendar.season_of(Session.clock.day)])
+	var haunt: String = _homes[shared.randi() % _homes.size()]
+	_ground = Haunts.ground_of(haunt)
 	var list := _haunts.trunks_in("vanilla" if haunt == "vanilla" else "trunks")
 	var road := PackedVector3Array()
 	var way: Array = []
-	for i in 40:
+	for i in 160:
 		if list.is_empty():
 			return
 		var wood: MeshInstance3D = list[shared.randi() % list.size()]
-		var nest := Haunts.flat(wood.global_position) + Vector2.from_angle(shared.randf() * TAU) * shared.randf_range(4.0, 6.5)
+		var nest := Haunts.flat(wood.global_position) + Vector2.from_angle(shared.randf() * TAU) * shared.randf_range(3.0, 6.5)
 		if not _haunts.fits(nest, haunt):
 			continue
 		var turn := (nest - Haunts.flat(wood.global_position)).angle()
@@ -1799,12 +1817,16 @@ func _plan_leap() -> void:
 	_stay(2.0, &"look").size = Vector2(0.05, 1.0)
 	while _is_time_left():
 		_stay(_rest_time(), _act())
-		for i in _rng.randi_range(1, 3):
+		var springs := _rng.randi_range(1, 3)
+		for i in 12:
+			if springs == 0:
+				break
 			var point := Haunts.flat(_at) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.6, 1.5)
 			if point.distance_to(home) > float(kind["range"]) or not _haunts.fits(point, haunt) or not _is_damp(point, haunt):
 				continue
 			var to := _haunts.map.on_ground(point)
 			var far := _at.distance_to(to)
+			springs -= 1
 			_stay(0.6, &"look", _toward(to - _at, _haunts.slope(_at)))
 			var spring := _jump(to, far * 0.42, 0.28 + far * 0.18, _toward(to - _at, _haunts.slope(to)))
 			if kind["group"] == Fauna.BUG:
@@ -1938,7 +1960,7 @@ func _plan_stems() -> void:
 	while _is_time_left():
 		for i in _rng.randi_range(2, 4):
 			_stay(_rest_time(), _act()).outs = PackedVector3Array([out])
-			var goal := _rng.randf_range(0.45, tall)
+			var goal := _rng.randf_range(0.62, tall)
 			if absf(goal - up) > 0.12:
 				_climb(PackedVector3Array([_at, hold.call(tip, goal, turn)]), PackedVector3Array([out, out]), kind["pace"])
 				up = goal
@@ -1957,7 +1979,7 @@ func _plan_stems() -> void:
 		line[-1] += out * 0.12
 		_follow(line, kind["pace"])
 		tip = next
-		up = _rng.randf_range(0.6, tall)
+		up = _rng.randf_range(0.7, tall)
 		_climb(PackedVector3Array([_at, hold.call(tip, 0.16, turn), hold.call(tip, up, turn)]), PackedVector3Array([out, out, out]), kind["pace"])
 	var last := _stay(2.0, &"look")
 	last.outs = PackedVector3Array([out])
@@ -2003,7 +2025,7 @@ func _ripple(seconds: float) -> void:
 		return
 	while _rings.size() < RINGS:
 		var torus := TorusMesh.new()
-		torus.inner_radius = 0.93
+		torus.inner_radius = 0.96
 		torus.outer_radius = 1.0
 		torus.rings = 28
 		torus.ring_segments = 5

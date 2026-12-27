@@ -7,6 +7,7 @@ const LAGOON := preload("res://src/world/grounds/lagoon_models.gd")
 const VINE_SIZE := 1.75
 ## How far a fern of size 1 hides what is under it.
 const PLANT_REACH := 0.5
+const CORAL_REACH := 0.55
 const HELICONIA_TOP := Vector3(0.01, 0.90, 0.135)
 const CORAL_SIZE := 1.65
 const PLANK := 0.42
@@ -129,6 +130,7 @@ func _add_reef() -> void:
 			poses.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), _map.on_ground(at) + Vector3.DOWN * 0.05 * size))
 			if kind[0] == "brain_coral" and poses.size() % 3 == 0:
 				_homes.append(poses[-1].origin)
+			_bushes.append([at, size * CORAL_REACH])
 		_draw_plants(_mesh_of(kind[0]), poses)
 	_shoal = _draw_plants(_mesh_of("reef_fish"), [])
 
