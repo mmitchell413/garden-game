@@ -45,6 +45,7 @@ class Cluster:
 	var habits: Array[Color] = []
 
 
+var branches: Array[Vector3] = []
 var _map: MapData
 var _groups: Dictionary[PackedScene, Cluster] = {}
 var _low_leaves := Cluster.new()
@@ -55,12 +56,14 @@ static var _leaves: Dictionary[bool, ShaderMaterial] = {}
 func build(map: MapData) -> void:
 	_map = map
 	_rng.seed = 23
+	var boughs := FindMesh.new()
 	for tree: Array in map.land["trees"]:
 		if map.home_distance(MapData.point_of(tree)) < 4.8:
 			continue
 		var at := map.on_ground(MapData.point_of(tree))
 		var in_blossom: bool = tree.size() > 3 and tree[3] == 1.0
 		var kind := str(tree[4]) if tree.size() > 4 else str(map.land.get("tree", ""))
+		var lean := Vector3.ZERO
 		match kind:
 			"fir", "pine":
 				_add_conifer(at, tree[2], kind == "pine")
@@ -70,12 +73,18 @@ func build(map: MapData) -> void:
 				_add_body(at, tree[2] * 0.1, tree[2])
 				_add_cypress(at, tree[2] * 1.25)
 			"palm":
-				_add_palm(at, tree[2])
+				lean = _add_palm(at, tree[2])
 			"mangrove":
 				_add_mangrove(at, tree[2])
 			_:
 				_add_tree(at, tree[2], in_blossom)
+		if kind != "cypress" and MapData.point_of(tree).length() < MapData.EDGE_RADIUS - 2.0:
+			_add_bough(boughs, at, tree[2], kind, lean)
 		_understory(map, Vector2(at.x, at.z), tree[2])
+	if not boughs.is_empty():
+		var wood := MeshInstance3D.new()
+		wood.mesh = boughs.finish(GardenKit.painted(GardenKit.Finish.BARK, Color.WHITE))
+		add_child(wood)
 	match map.land["edge"]:
 		"hedge":
 			_add_hedge()
@@ -93,6 +102,23 @@ func build(map: MapData) -> void:
 	if not _low_leaves.places.is_empty():
 		_draw(_low_leaves, _shade_plant(), PlantShapes.material())
 		_low_leaves = Cluster.new()
+
+
+## Grow a low, forked limb toward the clearing. Its nearly level end leaves
+## the bird in view even on the tallest evergreens. Keep the foliage seed intact.
+func _add_bough(mesh: FindMesh, foot: Vector3, height: float, kind: String, lean: Vector3) -> void:
+	var out := Vector3(-foot.x, 0, -foot.z).normalized().rotated(Vector3.UP, 0.46 * sin(foot.x))
+	var side := out.cross(Vector3.UP)
+	var length := clampf(0.24 * height, 1.45, 2.65)
+	var rise := clampf(height * 0.29, 1.65, 2.45)
+	var root := foot + (Vector3.UP + lean) * (rise - 0.55)
+	var elbow := root + out * length * 0.52 + Vector3.UP * 0.44 + side * 0.09
+	var rest := root + out * length + Vector3.UP * 0.55
+	var bark := Color("876044") if kind != "olive" else Color("938066")
+	mesh.limb([root, elbow, rest, rest + out * 0.32 + Vector3.UP * 0.09], [0.16, 0.107, 0.052, 0.02], bark, bark.lightened(0.14))
+	mesh.limb([elbow, elbow + out * 0.28 + side * 0.26, elbow + out * 0.42 + side * 0.48 + Vector3.UP * 0.22],
+		[0.075, 0.046, 0.012], bark, bark.lightened(0.18))
+	branches.append(rest + Vector3.UP * 0.05)
 
 
 ## The paint for the leaves or needles of this model.
@@ -171,7 +197,7 @@ func _add_olive(at: Vector3, height: float) -> void:
 
 
 ## A leaning trunk with a crown of long fronds and a few coconuts.
-func _add_palm(at: Vector3, height: float) -> void:
+func _add_palm(at: Vector3, height: float) -> Vector3:
 	_add_body(at, 0.35, height)
 	var wood := _trunk(PALM_MODEL, at, height, _rng.randf() * TAU)
 	wood.scale.x *= _rng.randf_range(0.83, 1.17)
@@ -182,6 +208,7 @@ func _add_palm(at: Vector3, height: float) -> void:
 		var size := height * _rng.randf_range(0.42, 0.52)
 		var pose := Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, tilt)
 		_place(FROND_MODEL, Transform3D(pose.scaled(Vector3.ONE * size), from), PALM.lightened(_rng.randf_range(0.0, 0.14)))
+	return wood.basis.x * 0.17 / height
 
 
 ## A spreading crown on a trunk that stands clear of the mud on arched roots.

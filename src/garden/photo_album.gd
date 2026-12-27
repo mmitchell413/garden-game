@@ -34,7 +34,12 @@ func read() -> void:
 
 
 func _valid(entry: Variant) -> bool:
-	return entry is Dictionary and entry.get("jpeg") is PackedByteArray and entry.get("day") is int and entry.day > 0 and entry.get("place") is String and Place.find(entry.place) != null and entry.get("animal") is String and (entry.animal == "" or entry.animal in ANIMALS)
+	if not entry is Dictionary or not entry.get("jpeg") is PackedByteArray:
+		return false
+	if not entry.get("day") is int or entry.day <= 0 or not entry.get("place") is String or not Place.find(entry.place):
+		return false
+	var animal: Variant = entry.get("animal")
+	return animal is String and (animal == "" or animal in ANIMALS or animal in Market.WINGS.NAMES or animal in Market.WINGS.GUIDE.BIRD_NAMES)
 
 
 func texture(index: int) -> ImageTexture:
@@ -63,15 +68,28 @@ func frame(index: int) -> bool:
 	return _save(pictures, index)
 
 
+## A named portrait still fills the corresponding original album stamp.
+static func stamp(animal: String) -> String:
+	if animal in ANIMALS:
+		return animal
+	var insect := Market.WINGS.NAMES.find(animal)
+	if Market.WINGS.is_bee(insect):
+		return "Bee"
+	if insect >= 0 and insect < Market.WINGS.ORIGINAL:
+		return "Butterfly"
+	return ""
+
+
 func lost_stamps(index: int) -> Array[String]:
 	var entry := pictures[index]
 	var lost: Array[String] = [GardenCalendar.SEASON_NAMES[GardenCalendar.season_of(entry.day)]]
-	if entry.animal != "":
-		lost.append(entry.animal)
+	var portrait := stamp(entry.animal)
+	if portrait != "":
+		lost.append(portrait)
 	for i in pictures.size():
 		if i != index:
 			lost.erase(GardenCalendar.SEASON_NAMES[GardenCalendar.season_of(pictures[i].day)])
-			lost.erase(pictures[i].animal)
+			lost.erase(stamp(pictures[i].animal))
 	return lost
 
 

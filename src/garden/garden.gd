@@ -1147,7 +1147,7 @@ func why_no_plan(kind: PieceKind) -> String:
 	if market.has_plan(kind.id):
 		return ""
 	if kind.id == "sanctuary":
-		return "Catch a bug at the path flowers first"
+		return "Take a close photo of a bug first"
 	if kind.id == "moon_lamp":
 		return "Find fireflies on all three paths after 8 pm"
 	return "Earn this at the seasonal festival"
@@ -1766,29 +1766,39 @@ func bottle_honey(id: int, feet: Vector2) -> Dictionary:
 	return {"market": market.to_dictionary(), "pieces": {id: hive.duplicate()}, "bottled": flavor, "first_wax": is_first}
 
 
-func observe_bird(feet: Vector2, path: int, map: MapData, hour: float) -> Dictionary:
-	if not Market.WINGS.perching(hour) or path < 0 or path >= map.nectar.size():
+## Session checks framing and line of sight against the live animal. The shared
+## record survives even if the photographer removes their personal print.
+func photograph(index: int, is_bird: bool, hour: float, distance: float) -> Dictionary:
+	if not is_finite(distance) or distance <= 0.0 or distance > Market.WINGS.photo_range(is_bird):
 		return {}
-	if feet.distance_to(map.nectar[path]) > Market.WINGS.REACH:
+	if not (Market.WINGS.perching(hour) if is_bird else Market.WINGS.flying(hour)):
 		return {}
-	var index := Market.WINGS.bird(path, current_day)
-	if market.birds & (1 << index):
+	if not index in Market.WINGS.visitors(current_day, is_bird):
 		return {}
-	market.birds |= 1 << index
-	return {"market": market.to_dictionary(), "bird_seen": index}
+	if is_bird:
+		if market.birds & (1 << index):
+			return {}
+		market.birds |= 1 << index
+		return {"market": market.to_dictionary(), "bird_seen": index}
+	var patch := {}
+	if not (market.butterflies & (1 << index)):
+		var unlock := market.butterflies == 0
+		market.butterflies |= 1 << index
+		patch = {"market": market.to_dictionary(), "butterfly": index, "sanctuary": unlock}
+	# An outing can feature a species already in the journal.
+	if Place.here.id == Place.HOME and outing.day == current_day and outing.active("wings"):
+		if index == Market.WINGS.species(outing.variant, current_day):
+			patch.merge(outing.portrait())
+	return patch
 
 
-func net_butterfly(feet: Vector2, path: int, map: MapData, hour: float) -> Dictionary:
-	if not Market.WINGS.flying(hour) or path < 0 or path >= map.nectar.size():
+func photograph_visitor(habitat: String, distance: float) -> Dictionary:
+	if not Market.VISITOR_NAMES.has(habitat) or market.portraits.has(habitat):
 		return {}
-	if feet.distance_to(map.nectar[path]) > Market.WINGS.REACH:
+	if not is_finite(distance) or distance <= 0.0 or distance > Market.WINGS.photo_range(habitat == "birdhouse"):
 		return {}
-	var index := Market.WINGS.species(path, current_day)
-	if market.butterflies & (1 << index):
-		return {}
-	var unlock := market.butterflies == 0
-	market.butterflies |= 1 << index
-	return {"market": market.to_dictionary(), "butterfly": index, "sanctuary": unlock}
+	market.portraits[habitat] = true
+	return {"market": market.to_dictionary(), "portrait": habitat}
 
 
 func gather_light(feet: Vector2, map: MapData, hour: float) -> Dictionary:

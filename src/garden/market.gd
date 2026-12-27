@@ -13,6 +13,8 @@ const VISITOR_NAMES := {
 	"pond": "Frog", "birdhouse": "Robin",
 }
 var visits: Dictionary[String, bool] = {}
+## First visits earn seed gifts. Only a close portrait fills the journal.
+var portraits: Dictionary[String, bool] = {}
 var stories: Dictionary[String, int] = {}
 var duet_night := -1
 
@@ -723,7 +725,7 @@ func to_dictionary() -> Dictionary:
 		"harvested": harvested.duplicate(), "glut": glut.duplicate(), "levels": levels.duplicate(),
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "sizes": sizes.duplicate(), "compost": compost, "pickings": pickings,
-		"names": names.duplicate(), "variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
+		"names": names.duplicate(), "variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "portraits": portraits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
 		"stories": stories.duplicate(), "duet_night": duet_night,
 		"materials": materials.duplicate(), "crafted": crafted.duplicate(),
 		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "grounds": grounds.duplicate(), "jobs": jobs.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
@@ -745,6 +747,12 @@ static func from_dictionary(raw: Dictionary) -> Market:
 		for habitat: String in VISITOR_GIFTS:
 			if is_same(raw["visits"].get(habitat), true):
 				market.visits[habitat] = true
+	# First visits were journal entries before the camera was introduced.
+	var portraits: Variant = raw.get("portraits", market.visits)
+	if portraits is Dictionary:
+		for habitat: String in VISITOR_NAMES:
+			if is_same(portraits.get(habitat), true):
+				market.portraits[habitat] = true
 	market.coins = raw["coins"]
 	market.earned = raw["earned"]
 	market.seeds.assign(_known(raw["seeds"], TYPE_INT, func(id: String) -> bool: return Species.packet(id) != null))

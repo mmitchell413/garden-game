@@ -1306,15 +1306,26 @@ func _test_visitors() -> void:
 	tomorrow.high = 68.0
 	var report := garden.pass_night(mild, tomorrow)
 	_equal(report["visitors"], ["bee_hotel"], "only a bee comes before bloom")
+	_check(garden.market.portraits.is_empty(), "a seed gift alone does not record a portrait")
+	var legacy := garden.market.to_dictionary()
+	legacy.erase("portraits")
+	_check(Market.from_dictionary(legacy).portraits.has("bee_hotel"), "old visitor records survive the change")
+	_check(garden.photograph_visitor("bee_hotel", 3.01).is_empty(), "shelter bees need a close-up too")
+	_check(garden.photograph_visitor("bee_hotel", 2.0).has("portrait"), "a close visitor photo fills the journal")
+	_check(garden.photograph_visitor("bee_hotel", 2.0).is_empty(), "only the first visitor portrait counts")
 	_check("calendula" in GardenWords.morning_notes(report, garden, tomorrow)[0], "Pip names the flower gift")
 	var packet := Species.find("calendula").packet_seeds
 	_equal(garden.market.seeds.get("calendula"), packet, "first visitor earns a packet")
 	_sow(garden, BED, "calendula")
 	_equal(garden.market.seeds.get("calendula"), packet - 1, "the gift can be sown before Pip sells it")
 	_check(not garden.visitor_spots(mild).has("butterfly_dish"), "a seed is not a blossom")
+	const Visitors := preload("res://src/world/visitors.gd")
+	_check(Visitors.blossoms(garden).is_empty(), "bees skip seedlings")
 	garden.plants[garden.plant_at(BED)]["growth"] = Species.find("calendula").days
+	_check(GardenView.top_of(garden, garden.plant_at(BED)) in Visitors.blossoms(garden), "bees rest on a blooming calendula")
 	var saved := Garden.from_dictionary(garden.to_dictionary())
 	_equal(saved.visitor_spots(mild), garden.visitor_spots(mild), "the same shelters appear on a guest")
+	_check(saved.market.portraits.has("bee_hotel"), "visitor portraits survive a reload")
 	report = saved.pass_night(mild, tomorrow)
 	_equal(report["visitors"], ["butterfly_dish"], "a blooming calendula attracts a butterfly")
 	_equal(saved.market.seeds.get("zinnia"), Species.find("zinnia").packet_seeds, "butterflies earn zinnia seeds")
@@ -1595,6 +1606,12 @@ func _test_photos() -> void:
 	_check(not album.remove(-1) and not album.frame(2), "invalid indexes are rejected")
 	_check(album.remove(0) and album.favorite == 0, "deleting a newer print preserves the favorite")
 	_check(album.remove(0) and album.favorite == -1, "deleting a favorite clears the frame")
+	_check(album.keep(image, 1, "hollow", "Western honey bee"), "a bee portrait keeps its species")
+	_check(album.keep(image, 1, "hollow", "Northern cardinal"), "a bird portrait keeps its species")
+	album.read()
+	_check(album.readable and album.pictures[0].animal == "Northern cardinal", "named portraits reload")
+	_equal(album.lost_stamps(1), ["Bee"], "a named bee still earns the bee stamp")
+	_check(album.remove(1) and album.remove(0), "remove both prints")
 	for i in album.LIMIT:
 		_check(album.keep(image, i + 1, "hollow", ""), "add a photograph to the album")
 	_check(not album.keep(image, 30, "hollow", ""), "a full album never discards a photo")
@@ -1704,28 +1721,28 @@ func _test_companion() -> void:
 
 func _test_butterflies() -> void:
 	var garden := Garden.new()
-	var map := Place.here.map()
-	var spot := map.nectar[0]
 	var at := Vector2i(7, 7)
 	_check(garden.build("sanctuary", at, at).is_empty(), "sanctuary needs a first discovery")
-	_check(garden.net_butterfly(spot, 0, map, 6.99).is_empty(), "butterflies wait for daylight")
-	_check(garden.net_butterfly(spot, 0, map, 18).is_empty(), "butterflies go home at six")
-	_check(garden.net_butterfly(Vector2.ZERO, 0, map, 10).is_empty(), "no distant netting")
-	for bad in [-1, 3]:
-		_check(garden.net_butterfly(spot, bad, map, 10).is_empty(), "reject unknown patches")
+	_check(garden.photograph(0, false, 6.99, 1.0).is_empty(), "butterflies wait for daylight")
+	_check(garden.photograph(0, false, 18, 1.0).is_empty(), "butterflies go home at six")
+	for bad in [3.01, INF, NAN, -1.0]:
+		_check(garden.photograph(0, false, 10, bad).is_empty(), "no distant or invalid bug photos")
+	for bad in [-1, 3, 36]:
+		_check(garden.photograph(bad, false, 10, 1.0).is_empty(), "reject absent species")
 	var guest := Garden.from_dictionary(garden.to_dictionary())
 	for day in range(1, 5):
 		garden.current_day = day
-		var patch := garden.net_butterfly(spot, 0, map, 7)
+		var index := Market.WINGS.species(0, day)
+		var patch := garden.photograph(index, false, 7, Market.WINGS.BUG_RANGE)
 		_check(patch.butterfly in Market.WINGS.HOMES.bugs(Place.HOME), "a cottage garden visitor")
 		_equal(patch.sanctuary, day == 1, "only unlock the sanctuary once")
 		guest.apply_patch(patch)
 		_check(guest.market.has_plan("sanctuary"), "shared sanctuary plan")
-		_check(garden.net_butterfly(spot, 0, map, 9).is_empty(), "duplicate swings are harmless")
-	for path in [1, 2]:
-		garden.net_butterfly(map.nectar[path], path, map, 17)
+		_check(garden.photograph(index, false, 9, 1.0).is_empty(), "duplicate portraits are harmless")
+	for slot in [1, 2]:
+		garden.photograph(Market.WINGS.species(slot, garden.current_day), false, 17, 2.0)
 	var saved := garden.market.to_dictionary()
-	_equal(Market.from_dictionary(saved).butterflies, garden.market.butterflies, "every catch survives a reload")
+	_equal(Market.from_dictionary(saved).butterflies, garden.market.butterflies, "every portrait survives a reload")
 	saved.butterflies = -1
 	_equal(Market.from_dictionary(saved).butterflies, 0, "reject malformed collection")
 	saved.erase("butterflies")
@@ -1746,31 +1763,30 @@ func _test_field_guide() -> void:
 	_equal(Guide.FISH_IDS.slice(0, 6), ["minnow", "perch", "petal", "sun", "maple", "frost"], "original fish record keys")
 	var garden := Garden.new()
 	var guest := Garden.new()
-	var map := Place.here.map()
-	var spot := map.nectar[0]
-	_check(garden.observe_bird(spot, 0, map, 7).is_empty(), "birds leave when bugs arrive")
-	_check(garden.observe_bird(spot, 0, map, 21).is_empty(), "perches empty at night")
-	_check(garden.observe_bird(Vector2.ZERO, 0, map, 6).is_empty(), "no distant sightings")
-	_check(garden.observe_bird(spot, -1, map, 6).is_empty(), "no unknown perches")
+	_check(garden.photograph(0, true, 7, 1.0).is_empty(), "birds leave when bugs arrive")
+	_check(garden.photograph(0, true, 21, 1.0).is_empty(), "perches empty at night")
+	_check(garden.photograph(0, true, 6, 6.01).is_empty(), "no distant sightings")
+	_check(garden.photograph(-1, true, 6, 1.0).is_empty(), "no unknown birds")
 	# A year in each garden in turn meets everything that lives there.
 	for visit in GardenCalendar.DAYS_PER_YEAR * Place.all().size():
 		var day := visit % GardenCalendar.DAYS_PER_YEAR + 1
 		Place.here = Place.all()[visit / GardenCalendar.DAYS_PER_YEAR]
-		map = Place.here.map()
 		garden.current_day = day
-		for path in map.nectar.size():
-			var feet := map.nectar[path]
-			var sighting := garden.observe_bird(feet, path, map, 6 if day % 2 else 18)
+		for index in Market.WINGS.visitors(day, true):
+			var sighting := garden.photograph(index, true, 6 if day % 2 else 18, Market.WINGS.BIRD_RANGE)
 			if not sighting.is_empty():
 				guest.apply_patch(sighting)
-				_check(garden.observe_bird(feet, path, map, 19).is_empty(), "no duplicate sightings")
-			var catch_patch := garden.net_butterfly(feet, path, map, 12)
-			if not catch_patch.is_empty():
-				guest.apply_patch(catch_patch)
-				_equal(Market.WINGS.next_sighting(catch_patch.butterfly, day, 12, false), {"day": day, "path": path}, "journal identifies the path")
+				_check(garden.photograph(index, true, 19, 2.0).is_empty(), "no duplicate sightings")
+		var insects := Market.WINGS.visitors(day, false)
+		_check(insects.any(Market.WINGS.is_bee), "a local bee visits the flowers")
+		for index in insects:
+			var photo := garden.photograph(index, false, 12, 1.0)
+			if not photo.is_empty():
+				guest.apply_patch(photo)
+				_equal(Market.WINGS.next_sighting(index, day, 12, false), day, "the journal knows today's visitors")
 	Place.here = Place.find(Place.HOME)
 	var saved := Market.from_dictionary(guest.market.to_dictionary())
-	_equal(saved.butterflies, (1 << 36) - 1, "all bugs can be caught, shared and saved")
+	_equal(saved.butterflies, (1 << 36) - 1, "all bugs can be photographed, shared and saved")
 	_equal(saved.birds, (1 << 30) - 1, "all birds can be spotted, shared and saved")
 	var raw := saved.to_dictionary()
 	raw.birds = 1 << 30

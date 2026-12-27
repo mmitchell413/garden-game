@@ -139,10 +139,12 @@ Find **100 real species** together. Each journal entry includes the animal’s
 scientific name. The garden brings together wildlife from different parts of the
 world, with visit times and fishing seasons set for the game.
 
-The flower patches on the cottage, pond and market
-paths host different visitors each day. Check **Journal → Wildlife** for their
-next visit and the path to take. Each garden has animals of its own, and the journal
-says which garden to look in and when.
+Check **Journal → Wildlife** for the gardens and dates where each species visits.
+Open the camera with **P** or D-pad left. Get within **3 m of a bug or frog** or **6 m of
+a bird** and center it with a clear view. When the finder says **Ready for journal**,
+take the photo. Zoom helps you frame the animal, but you still need to walk close.
+A saved portrait records the species for everyone. You can delete the print later
+without losing the journal entry.
 
 Every garden has something new each morning. In Cottage Hollow it is an outing, and in the
 other five one of **40 things to find**, from a hermit crab in a rock pool to an antler in the
@@ -156,11 +158,12 @@ where nobody is, and never wilt, freeze or spoil there. In a garden you looked a
 that day they grow as well as if you had stayed. The round door of the Mole Road has the
 morning's news from each garden.
 
-- **36 bugs** visit from **7 am to 6 pm**. Face a butterfly, moth, bee or dragonfly
-  and press **E** to catch and release it. Your first catch unlocks a free
-  **sanctuary** in **Build → Wildlife**. Up to six discovered bugs return each day.
-- **30 birds** perch among the flowers from **6 to 7 am** and **6 to 9 pm**.
-  Face a bird and press **E** to record a sighting for everyone.
+- **36 bugs** visit from **7 am to 6 pm**. Watch butterflies, moths, bees and
+  dragonflies move between wildflowers and blooming beds. Your first bug photo
+  unlocks a free **sanctuary** in **Build → Wildlife**. Up to six discovered bugs
+  return each day.
+- **30 birds** visit from **6 to 7 am** and **6 to 9 pm**. Look for them resting
+  on low branches and rocks between flights.
 
 Every fruit and vegetable you pick is measured. Good care, room to grow and a little luck
 make bigger ones, and the plants show it: look for the largest fruit. **Journal → Records**
@@ -349,7 +352,8 @@ To add a variety, see `data/varieties.json`,
 Choose **Wildlife** in the build menu for a bee hotel, butterfly dish, ladybug logs or
 birdhouse. The lily pond is under **Beds**. Open the journal's Wildlife page for visiting
 conditions. Pip checks the garden each morning and sends one packet of seeds for each new
-visitor. Friends share discoveries and rewards across all gardens.
+visitor. Take a close photo to record the visitor in your journal. Friends share
+discoveries and rewards across all gardens.
 
 - On dry, calm days above 55°F, look for a bee at the reeds and a ladybug on the logs.
   Butterflies visit the dish when a plant is in bloom.

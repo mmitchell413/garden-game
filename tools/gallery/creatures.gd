@@ -278,7 +278,7 @@ static func _visitor(title: String, which: int) -> Exhibit:
 	return Exhibit.of("Companions", title, "src/world/visitors.gd", func() -> Node3D:
 		var root := VISITORS.new()
 		root._fliers.append_array([VISITORS.flier(root, true), VISITORS.flier(root, false)])
-		root._centers.append_array([Vector3.UP * 0.4, Vector3.UP * 0.4])
+		root._stops.assign({0: Vector3.UP * 0.4, 1: Vector3.UP * 0.4})
 		root._frog = GardenKit.part(root, VISITORS.FROG, GardenKit.Finish.WILDLIFE, Color.WHITE)
 		root._ladybug = GardenKit.part(root, VISITORS.LADYBUG, GardenKit.Finish.WILDLIFE, Color.WHITE)
 		root._snail = GardenKit.part(root, VISITORS.SNAIL, GardenKit.Finish.WILDLIFE, Color.WHITE)

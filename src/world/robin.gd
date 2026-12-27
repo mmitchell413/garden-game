@@ -60,7 +60,6 @@ func visit(day: int, hour: float, today: DayWeather, gnomes: Array[Vector3], del
 	if not visible:
 		_destination = Vector3.INF
 		return
-	_time += delta
 	var target := house
 	if not visiting or _is_crowded(house, gnomes):
 		var wanted := absi(hash(Vector2i(day, floori(hour * VISITS_PER_HOUR)))) % perches.size()
@@ -87,9 +86,7 @@ func _is_crowded(perch: Vector3, gnomes: Array[Vector3]) -> bool:
 
 
 func perch(delta: float) -> void:
-	if not Settings.less_motion:
-		_time += delta
-	_move(delta)
+	animate_flight(delta, 0.0)
 
 
 func _move(delta: float) -> void:
@@ -100,9 +97,15 @@ func _move(delta: float) -> void:
 		position = _from.lerp(_destination, share) + Vector3.UP * sin(PI * share) * 1.6
 		var toward := _destination - _from
 		rotation.y = atan2(-toward.x, -toward.z)
-	var lift := sin(PI * _flight)
+	animate_flight(delta, sin(PI * _flight))
+
+
+## A wild songbird can follow the shared clock while using the same wing and head motion.
+func animate_flight(delta: float, lift: float) -> void:
+	if not Settings.less_motion:
+		_time += delta
 	var beat := fmod(_time, 5.0)
-	var hop := absf(sin(beat * TAU * 1.6)) if beat < 0.62 and not is_flying else 0.0
+	var hop := absf(sin(beat * TAU * 1.6)) if beat < 0.62 and lift < 0.01 else 0.0
 	var motion := 0.0 if Settings.less_motion else 1.0
 	for i in _wings.size():
 		var side := -1.0 if i == 0 else 1.0

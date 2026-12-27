@@ -44,7 +44,7 @@ The original ten discoveries reuse existing landmarks and collections. Summer ad
 | Rain concert | Rain or drizzle | Find a croaking frog under the bank. It answers when you wave. |
 | Windblown ribbon | Wind | Trace scraps to the market sign and return the ribbon to Pip. She ties it to her stall. |
 | Fog bells | Fog | Follow paired bell sounds and visible swaying stems to a hidden flower by the Mole Road. Take a picture if you like. |
-| A sunny visitor | Sunny, above 55°F, 7 am to 6 pm | Clover points out a flower patch. Release the visitor to bring other familiar butterflies from this season to the patch until dusk. |
+| A sunny visitor | Sunny, above 55°F, 7 am to 6 pm | Clover follows the featured insect nearby. Take a close photo to bring familiar insects alongside it until dusk. |
 | Tea for two | Bramble's stall is accessible | Sit for a short story about a crop the group has grown, with a fallback for new gardeners. |
 | A feather for the perch | Perch installed | Follow Clover to a loose feather, then tuck it into the perch roof. She returns to inspect it. |
 | Lantern walk | Any weather, from 8 pm | Follow the Mooncaps. After all lights, reveal a miniature in the lit frame. Once all three scenes are known, follow dancing fireflies between two paths. |

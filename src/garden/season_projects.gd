@@ -41,7 +41,7 @@ const PROJECTS := {
 	"song": {
 		"from": 43, "who": "wren", "kind": "chime",
 		"start": Vector2(18, -9), "item": "singing reed", "where": "on the outer bend of the pond path",
-		"end": Vector2(-8.5, 22.7), "site": "opposite the market butterflies",
+		"end": Vector2(-8.5, 22.7), "site": "beside the market path",
 		"ask": "It's so hot the children study outside. Can we give the breeze a voice for their afternoon concerts?",
 		"options": ["Three high notes", "Two low notes"],
 		"memory": ["One pupil whistles your three notes all the way home. Now I do too.", "We use your low notes to start the concert. Even the crickets wait their turn."]},

@@ -1,0 +1,305 @@
+class_name Wildlife
+extends Node3D
+## Wild visitors use the shared clock, so arriving late, looking away, or changing
+## motion settings never changes where another gardener sees an animal.
+const WINGS := preload("res://src/garden/butterflies.gd")
+const FLIGHT := preload("res://src/world/butterfly_flight.gd")
+const VISITORS := preload("res://src/world/visitors.gd")
+const GROUP := &"roaming_wildlife"
+const BIRD_CENTER := Vector3.UP * 0.32
+const MEADOW_STOPS := 20
+
+class Guest:
+	var body: Node3D
+	var species: int
+	var bird: bool
+	var habitat := ""
+	var height := 0.21
+	var rise := 0.0
+	var route: Array[Vector3]
+	var offset: float
+	var spacing: float
+	var companion := Vector3.ZERO
+
+	func title() -> String:
+		if habitat != "":
+			return Market.VISITOR_NAMES[habitat]
+		return WINGS.GUIDE.BIRD_NAMES[species] if bird else WINGS.NAMES[species]
+
+	func recorded() -> bool:
+		var market := Session.garden.market
+		if habitat != "":
+			return market.portraits.has(habitat)
+		return ((market.birds if bird else market.butterflies) & (1 << species)) != 0
+
+	func center() -> Vector3:
+		return body.global_position + (BIRD_CENTER if bird else Vector3.UP * rise)
+
+	## Each leg includes a long rest. Rise and bank on departure, fold the
+	## wings on landing. A negative delta samples the shutter time without
+	## disturbing the live model on the host.
+	func at(hour: float, delta := -1.0) -> Vector3:
+		var step := hour * (4.3 if bird else 5.7) + offset + spacing * route.size()
+		var i := floori(step) % route.size()
+		var start := route[i]
+		var end := route[(i + 1) % route.size()]
+		var toward := end - start
+		var span := toward.length()
+		var duration := clampf(span / (42.0 if bird else 24.0), 0.19, 0.5)
+		var progress := smoothstep(1.0 - duration, 1.0, fmod(step, 1.0))
+		var lift := sin(PI * progress)
+		var arc := minf(span * 0.19, 3.5) + (1.1 if bird else 0.53)
+		var side := toward.cross(Vector3.UP).normalized()
+		var bend := sin(i * 2.4 + offset) * minf(span * 0.17, 1.6)
+		var pos := start.lerp(end, progress) + (Vector3.UP * arc + side * bend) * lift
+		if not bird:
+			pos.y += 0.088 if WINGS.is_bee(species) else 0.038
+			pos += companion
+		if delta >= 0.0:
+			body.position = pos
+			var heading := toward + side * (PI * bend * cos(PI * progress))
+			# Look across the clearing while resting, then turn into the flight.
+			var rest := atan2(start.x, start.z) + (0.76 if i % 2 else -0.76)
+			var yaw := lerp_angle(rest, atan2(-heading.x, -heading.z), smoothstep(0.0, 0.12, progress))
+			body.rotation.y = lerp_angle(body.rotation.y, yaw, 1.0 - exp(-delta * 7.0))
+			if bird:
+				(body as Robin).animate_flight(delta, lift)
+			else:
+				var motion := 0.0 if Settings.less_motion else 1.0
+				var flying := 1.0 if companion != Vector3.ZERO else smoothstep(0.0, 0.3, lift)
+				var bee := WINGS.is_bee(species)
+				var beat := sin(step * (306.0 if bee else 125.0)) * motion
+				var fold := 0.16 if bee else 0.93 + 0.14 * sin(step * 8.0) * motion
+				var spread := lerpf(fold, 0.5 + 0.6 * beat, flying)
+				body.rotation.x = -0.21 * flying + 0.12 * (1.0 - flying)
+				body.rotation.z = -0.2 * bend * lift * motion
+				body.get_child(0).rotation.z = -spread
+				body.get_child(1).rotation.z = spread
+		return pos
+
+
+var guests: Array[Guest] = []
+## Fixed indices for the shelter visitors, then today's wild animals.
+var subjects: Array[Guest] = []
+var birds := false
+var day := -1
+var hour := 0.0
+var _perches: Array[Vector3] = []
+var _border: Array[Vector3] = []
+var _beds: Array[Vector3] = []
+var _daisies: Array[Vector3] = []
+var _meadow: Array[Vector3] = []
+var _dirty := true
+
+
+func _resident(habitat: String, body: Node3D, height: float, rise := 0.0) -> void:
+	var guest := Guest.new()
+	guest.habitat = habitat
+	guest.body = body
+	guest.bird = habitat == "birdhouse"
+	guest.height = height
+	guest.rise = rise
+	subjects.append(guest)
+
+
+func build(foliage: Foliage, scenery: Scenery, meadow: Meadow, robin: Robin) -> void:
+	add_to_group(GROUP)
+	var residents := scenery._visitors
+	_resident("birdhouse", robin, 0.57)
+	_resident("pond", residents._frog, 0.2, 0.09)
+	_resident("ladybug_logs", residents._ladybug, 0.1, 0.045)
+	_resident("bee_hotel", residents._fliers[0], 0.15)
+	_resident("butterfly_dish", residents._fliers[1], 0.15)
+	_perches.assign(foliage.branches)
+	for rock in scenery.rocks:
+		if Vector2(rock.x, rock.z).length() < MapData.EDGE_RADIUS:
+			_perches.append(rock)
+	_perches.sort_custom(_around)
+	_border.assign(scenery.flower_tips)
+	_border.sort_custom(_around)
+	_daisies = meadow.daisies
+	Session.garden_replaced.connect(func() -> void: day = -1)
+	Session.garden_changed.connect(func(patch: Dictionary) -> void:
+		if patch.has("pieces") or patch.has("plants"):
+			_dirty = true
+		if patch.has("pieces") and day == Session.clock.day and not birds:
+			_wildflowers()
+		if patch.has("outing") or patch.has("butterfly"):
+			_gather())
+
+
+static func _around(a: Vector3, b: Vector3) -> bool:
+	return atan2(a.z, a.x) < atan2(b.z, b.x)
+
+
+## Keep the same number and order of stops when someone picks a flower.
+## Swap the nearest border stops for open blossoms in the beds.
+func _flowers() -> void:
+	_dirty = false
+	_beds.assign(_border)
+	var garden := Session.garden
+	for bloom in VISITORS.blossoms(garden):
+		var best := -1
+		var distance := INF
+		for i in _beds.size():
+			var gap := _beds[i].distance_squared_to(bloom)
+			if _beds[i] == _border[i] and gap < distance:
+				distance = gap
+				best = i
+		if best >= 0:
+			_beds[best] = bloom - Vector3.UP * 0.07
+
+
+## Pick actual daisy heads around the garden, following the same seasonal
+## fade as flower.gdshader. Open flower clumps persist in winter.
+func _wildflowers() -> void:
+	var bloom := float(SeasonLook.on(day).bloom) * 1.01 - 0.01
+	_meadow.clear()
+	var choices: Dictionary[int, Vector3] = {}
+	for flower in _daisies:
+		if fposmod(flower.x * 7.31 + flower.z * 3.17, 1.0) > bloom:
+			continue
+		var point := Vector2(flower.x, flower.z)
+		var sector := floori(point.angle() * MEADOW_STOPS / TAU)
+		var target := Vector2.from_angle((sector + 0.5) * TAU / MEADOW_STOPS) * (23.0 + 4.0 * sin(day + sector))
+		var chosen: Vector3 = choices.get(sector, Vector3.INF)
+		if point.distance_squared_to(target) < Vector2(chosen.x, chosen.z).distance_squared_to(target):
+			choices[sector] = flower
+	for flower in choices.values():
+		if not Session.garden.layout.free_at(flower):
+			_meadow.append(flower)
+	if _meadow.size() < 8:
+		_meadow.append_array(_border)
+	_meadow.sort_custom(_around)
+
+
+func _arrive() -> void:
+	for guest in guests:
+		guest.body.hide()
+		guest.body.queue_free()
+	subjects.resize(subjects.size() - guests.size())
+	guests.clear()
+	day = Session.clock.day
+	birds = WINGS.perching(hour)
+	if not birds:
+		_flowers()
+		_wildflowers()
+	var species := WINGS.visitors(day, birds)
+	# A pair of each kind, spread out so there is always life near the lawn
+	# and further afield. The birds share a circuit of rocks and branches.
+	for i in species.size() * 2:
+		var guest := Guest.new()
+		guest.species = species[i % species.size()]
+		guest.bird = birds
+		# Stagger takeoffs. Keep spacing relative to the current route so a
+		# new arrival sees the same flock after someone moves a decoration.
+		guest.offset = day + fmod(i * 0.37, 0.85)
+		if birds:
+			var bird := Robin.new()
+			bird.species = guest.species
+			add_child(bird)
+			guest.body = bird
+			guest.height = 0.57
+			guest.route = _perches
+			guest.spacing = float(i) / (species.size() * 2)
+		else:
+			guest.body = FLIGHT.butterfly(self, guest.species)
+			guest.body.scale = Vector3.ONE * 1.38
+			Paint.shelter(guest.body)
+			guest.route = _beds if i < species.size() else _meadow
+			guest.spacing = (float(i % species.size()) + (0.5 if i >= species.size() else 0.0)) / species.size()
+		guests.append(guest)
+		subjects.append(guest)
+	_gather()
+
+
+## A successful sunny outing brings familiar insects alongside the subject.
+func _gather() -> void:
+	var outing := Session.garden.outing
+	if birds or Place.here.id != Place.HOME or outing.day != day or outing.id != "wings" or not outing.done:
+		return
+	var lead := guests[outing.variant]
+	for i in range(guests.size() / 2, guests.size()):
+		var guest := guests[i]
+		if guest.species != lead.species and guest.recorded():
+			guest.route = lead.route
+			guest.offset = lead.offset
+			guest.spacing = lead.spacing
+			guest.companion = Vector3(0.48 * cos(i * 2.4), 0.34, 0.48 * sin(i * 2.4))
+
+
+func _process(delta: float) -> void:
+	hour = Session.clock.hour
+	visible = Session.is_active() and (WINGS.perching(hour) or WINGS.flying(hour))
+	if not visible:
+		return
+	if day != Session.clock.day or birds != WINGS.perching(hour):
+		_arrive()
+	elif _dirty and not birds:
+		_flowers()
+	for guest in guests:
+		guest.at(hour, delta)
+
+
+func nearest(species: int, feet: Vector2) -> Vector2:
+	var best := Vector2.INF
+	if visible and not birds:
+		for guest in guests:
+			if guest.species == species:
+				var point := Vector2(guest.body.position.x, guest.body.position.z)
+				if feet.distance_squared_to(point) < feet.distance_squared_to(best):
+					best = point
+	return best
+
+
+func clear_view(eyes: Vector3, center: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(eyes, center, Gnome.WORLD_LAYER)
+	var space := get_world_3d().direct_space_state
+	var hit := space.intersect_ray(ray)
+	# A robin on a picket is above the wood but inside the walking obstacle.
+	if not hit.is_empty() and hit.collider.is_in_group(&"garden_fence") and hit.position.y > 1.1:
+		ray.exclude = [hit.rid]
+		hit = space.intersect_ray(ray)
+	return hit.is_empty() or hit.position.distance_to(center) <= 0.055
+
+
+## Pick one subject from the saved crop. A hint without an animal name is
+## guidance only and can never earn a stamp or a journal entry.
+func focus(camera: Camera3D, crop: Rect2) -> Dictionary:
+	if not Session.is_active() or not camera or not crop.has_area():
+		return {}
+	var best := {}
+	var score := INF
+	var eyes := camera.global_position
+	for i in subjects.size():
+		var guest := subjects[i]
+		if guest.habitat == "" and day != Session.clock.day:
+			continue
+		var reach := WINGS.photo_range(guest.bird)
+		var center := guest.center()
+		var distance := center.distance_to(eyes)
+		if distance > reach * 2.5 or not guest.body.is_visible_in_tree() or not camera.is_position_in_frustum(center):
+			continue
+		var point := camera.unproject_position(center)
+		var offset := ((point - crop.get_center()) / crop.size).abs()
+		if offset.x > 0.32 or offset.y > 0.32 or not clear_view(eyes, center):
+			continue
+		var height := point.distance_to(camera.unproject_position(center + camera.global_basis.y * guest.height)) / crop.size.y
+		var hint := ""
+		if distance > reach:
+			hint = "Move closer   ·   %.1f m away   ·   Get within %d m" % [distance, reach]
+		elif offset.x > 0.18 or offset.y > 0.18:
+			hint = "Center the animal"
+		elif height < 0.05:
+			hint = "Zoom in or move closer"
+		elif height > 1.05:
+			hint = "Step back or zoom out"
+		var rank := offset.length() + float(hint != "")
+		if rank >= score:
+			continue
+		score = rank
+		if hint != "":
+			best = {"hint": hint}
+		else:
+			best = {"animal": guest.title(), "guest": i, "known": guest.recorded()}
+	return best

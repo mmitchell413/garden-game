@@ -125,10 +125,27 @@ func _run_player() -> void:
 		Session.build("beehive", Vector2i(7, 6), Vector2i(7, 6))
 		Session.skip_hours(10.0 - Session.clock.hour)
 	elif _slot == 1:
-		var patch := Place.here.map().nectar[0]
-		own.position = Place.here.map().on_ground(patch) + Vector3.UP * 0.1
-		await _seconds(0.7)
-		Session.swing_net(patch, 0)
+		var wild := _world.wildlife
+		if await _wait_for(func() -> bool: return absf(wild.hour - 10.0) < 0.2 and wild.visible and not wild.birds, 3.0):
+			var insect := wild.guests[0]
+			var flower := insect.center()
+			var spot := Vector2(flower.x, flower.z)
+			own.stand_at(Place.here.map().on_ground(spot - spot.normalized() * 1.4) + Vector3.UP * 0.1)
+			await _seconds(0.55)
+			own.taking_photo = true
+			own._place_camera(0.0)
+			own._camera.look_at(insect.center())
+			var mode := preload("res://src/ui/photo_mode.gd").new()
+			add_child(mode)
+			mode.album.path = "user://coop-test-portrait.dat"
+			mode.setup(_world, null)
+			var image := Image.create_empty(72, 48, false, Image.FORMAT_RGB8)
+			mode._pages.open(mode._keep(image, Session.clock.day, Place.here.id))
+			_check(await _wait_for(func() -> bool: return "Added to Wildlife" in mode._pages._caption.text, 3.0),
+				"the host confirms the guest's saved portrait")
+			DirAccess.remove_absolute(mode.album.path)
+			mode.queue_free()
+			own.taking_photo = false
 	_check(await _wait_for(func() -> bool: return Session.garden.market.has_plan("sanctuary"), 4.0),
 		"a guest unlocks the sanctuary for everyone")
 	if _role == "host":

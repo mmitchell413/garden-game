@@ -12,6 +12,7 @@ var _subject := Label.new()
 var _busy := false
 var _zoom := false
 var _animal := ""
+var _pending: Wildlife.Guest
 
 
 func setup(world: World, hud: Hud) -> void:
@@ -50,6 +51,10 @@ func setup(world: World, hud: Hud) -> void:
 	var leave := CozyTheme.secondary(CozyTheme.button("Back to the garden", close))
 	leave.size_flags_horizontal = SIZE_SHRINK_END
 	page.add_child(leave)
+	Session.garden_changed.connect(func(_patch: Dictionary) -> void:
+		if _pending and _pending.recorded():
+			_pages.confirm_portrait(_pending.title())
+			_pending = null)
 	Session.day_started.connect(func(_day: int, _notes: Array[String]) -> void: close())
 	Session.setting_out.connect(func(_place: Place) -> void: close())
 	Session.trip_changed.connect(func() -> void:
@@ -65,6 +70,7 @@ func start() -> bool:
 	if Session.is_in_bed(Session.own_id()) or not Session.trip.is_empty() or _hud.is_card_open():
 		return false
 	gnome.taking_photo = true
+	gnome._place_camera(0.0)
 	gnome.belt.is_reading = true
 	_hud.hide()
 	show()
@@ -77,6 +83,7 @@ func close() -> void:
 	if not visible:
 		return
 	hide()
+	_pending = null
 	_busy = false
 	Session.is_talking = false
 	var gnome := _world.own_gnome()
@@ -89,6 +96,7 @@ func close() -> void:
 
 
 func _aim() -> void:
+	_pending = null
 	_book.hide()
 	_finder.show()
 	Session.is_talking = false
@@ -130,11 +138,18 @@ func _draw_finder() -> void:
 func _physics_process(_delta: float) -> void:
 	if not visible or not _finder.visible or _busy:
 		return
-	var previous := _animal
-	_animal = _world.portrait_subject(get_viewport().get_camera_3d(), _crop(size))
-	if previous != _animal:
+	var focus := _world.photo_focus(get_viewport().get_camera_3d(), _crop(size))
+	_animal = focus.get("animal", "")
+	var label: String = focus.get("hint", Place.here.title)
+	if focus.has("guest"):
+		label = "In journal" if focus.known else "Ready for journal"
+		label = "%s    ·    %s" % [_animal, label]
+	elif _animal != "":
+		label = _animal
+	var caption := "%s    ·    %s" % [GardenCalendar.label(Session.clock.day), label]
+	if _subject.text != caption:
+		_subject.text = caption
 		_finder.queue_redraw()
-	_subject.text = "%s    ·    %s" % [GardenCalendar.label(Session.clock.day), _animal if _animal != "" else Place.here.title]
 
 
 func handle(event: InputEvent) -> void:
@@ -170,7 +185,6 @@ func _take() -> void:
 	_finder.hide()
 	var day := Session.clock.day
 	var place := Place.here.id
-	var subject := _animal
 	await RenderingServer.frame_post_draw
 	if not _busy or not visible:
 		return
@@ -178,10 +192,28 @@ func _take() -> void:
 	var screen := get_viewport().get_texture().get_image()
 	var image := screen.get_region(Rect2i(_crop(screen.get_size())))
 	image.resize(album.SIZE.x, album.SIZE.y, Image.INTERPOLATE_LANCZOS)
-	if album.keep(image, day, place, subject):
-		_open_book()
-	else:
-		_open_book("Could not save the photo.")
+	_open_book(_keep(image, day, place))
+
+
+func _keep(image: Image, day: int, place: String) -> String:
+	# Sample the actual rendered frame. A fast flier may have left the
+	# viewfinder since the last physics tick, or the player may have zoomed.
+	var camera := get_viewport().get_camera_3d()
+	var focus := _world.photo_focus(camera, _crop(size))
+	var animal: String = focus.get("animal", "")
+	if not album.keep(image, day, place, animal):
+		return "Could not save the photo."
+	if focus.has("guest"):
+		Session.wildlife_photo(focus.guest, day, place, _world.wildlife.hour, camera.global_position, -camera.global_basis.z)
+		if not focus.known:
+			var visitor := _world.wildlife.subjects[focus.guest]
+			if visitor.recorded():
+				return "%s   ·   Added to Wildlife" % animal
+			if not Session.is_host():
+				_pending = visitor
+	elif focus.has("hint"):
+		return "Photo saved   ·   %s for the journal" % focus.hint.get_slice("   ·   ", 0).to_lower()
+	return ""
 
 
 func _open_book(message := "") -> void:

@@ -157,10 +157,11 @@ func _seasons(seed_value: int, built: bool) -> void:
 				_check(outing.wave(point, 12).is_empty(), "no daytime moths")
 				outing.wave(point, 21)
 			"wings":
-				_check(outing.sweep(outing.variant, point, map, 18).is_empty(), "visitor has left")
-				garden.net_butterfly(point, outing.variant, map, 12)
-				outing.sweep(outing.variant, point, map, 12)
-				_check(garden.net_butterfly(point, outing.variant, map, 12).is_empty(), "no repeat collection")
+				var insect := Market.WINGS.species(outing.variant, day)
+				_check(garden.photograph(insect, false, 18, 1.0).is_empty(), "visitor has left")
+				_check(garden.photograph(insect, false, 12, 3.1).is_empty() and not outing.done, "a distant photo cannot complete the outing")
+				_check(garden.photograph(insect, false, 12, 2.0).has("outing"), "photograph the featured visitor")
+				_check(garden.photograph(insect, false, 12, 1.0).is_empty(), "no repeat collection")
 			"lantern":
 				_check(outing.trail(point, map, market, 19).is_empty(), "before dark")
 				if outing.parade(market):

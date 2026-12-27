@@ -25,6 +25,8 @@ var _flower_material := ShaderMaterial.new()
 var _ground: ShaderMaterial
 var _roots: Image
 var _has_scree := false
+## Pollen discs on tall meadow daisies. Same seeded poses as the flower shader.
+var daisies: Array[Vector3] = []
 var _map: MapData
 var _patches: Array[MultiMeshInstance3D] = []
 
@@ -257,7 +259,10 @@ func _add_flowers(map: MapData, corner: Vector2, mesh: Mesh, material: Material,
 				continue
 			var size := rng.randf_range(0.75, 1.25)
 			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size)
-			transforms.append(Transform3D(basis, map.on_ground(point)))
+			var pose := Transform3D(basis, map.on_ground(point))
+			transforms.append(pose)
+			if size > 1.04 and point.length() < MapData.EDGE_RADIUS - 2.0:
+				daisies.append(pose * (Vector3.UP * 0.535))
 			extras.append(color)
 	_verge_flowers(corner, transforms, extras)
 	_add_patch(mesh, transforms, extras, material)

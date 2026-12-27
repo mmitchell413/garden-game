@@ -55,10 +55,8 @@ const POUR_SECONDS := 1.25
 var _story_spot := ""
 var _hive := 0
 var _pour := 0.0
-var _net: MeshInstance3D
 ## Seconds since anything was pressed while sitting.
 var _rested := 0.0
-var _swing := 0.0
 ## Everybody who has been here since the last change of the roster.
 var _known: Array[int] = []
 var _mail := preload("res://src/ui/mail_card.gd").new()
@@ -88,6 +86,7 @@ var _medal_card := MedalCard.new()
 ## New medals that wait to be shown, as Market.measure() describes them.
 var _medals: Array[Dictionary] = []
 var _belt: ToolBelt
+var _world: World
 var _builder: Builder
 var _hint_tween: Tween
 var _toast_tween: Tween
@@ -248,11 +247,9 @@ func begin(gnome: Gnome) -> void:
 	_story_spot = ""
 	_hive = 0
 	_pour = 0.0
+	_world = gnome.get_parent() as World
 	_belt = gnome.belt
 	_known.assign(Session.roster.keys())
-	_net = Paint.part(_belt.get_parent(), GardenKit.mesh(preload("res://assets/models/structures/willow_net.glb")), Color.WHITE)
-	_net.hide()
-	_swing = 0.0
 	_builder = gnome.builder
 	menu.follow_gnome(_builder, _guide)
 	_toolbar.use_belt(_belt)
@@ -337,7 +334,6 @@ func _process(delta: float) -> void:
 	_show_purse()
 	_show_medals()
 	_place_toast()
-	_swing = maxf(0.0, _swing - delta)
 	_rested = _rested + delta if Session.seated.has(Session.own_id()) else 0.0
 	var was_pouring := _pour > 0.0
 	_check_hive(delta)
@@ -580,13 +576,16 @@ func _celebrate(patch: Dictionary) -> void:
 			CraftPage.announce(recipes)
 		_show_toast("%s bottled, with some beeswax! Bramble pays %d coins a jar." % [honey.name, honey.price] + _news_of(recipes))
 		Sounds.play("cue_discover", -5.0)
+	if patch.has("portrait"):
+		_show_toast("%s photographed!\nRecorded in Journal under Wildlife." % Market.VISITOR_NAMES[patch.portrait])
+		Sounds.play("cue_discover", -5.0)
 	if patch.has("bird_seen"):
-		_show_toast("%s spotted!\nRecorded in Journal under Wildlife." % Market.WINGS.GUIDE.BIRD_NAMES[patch.bird_seen])
+		_show_toast("%s photographed!\nRecorded in Journal under Wildlife." % Market.WINGS.GUIDE.BIRD_NAMES[patch.bird_seen])
 		Sounds.play("cue_discover", -5.0)
 	if patch.has("butterfly"):
 		var name_tag: String = Market.WINGS.NAMES[patch.butterfly]
 		var note := "Sanctuary unlocked in Build under Wildlife!" if patch.sanctuary else "Recorded in Journal under Wildlife."
-		_show_toast("%s caught and released!\n%s" % [name_tag, note])
+		_show_toast("%s photographed!\n%s" % [name_tag, note])
 		Sounds.play("cue_discover", -5.0)
 	if patch.has("fish"):
 		var fish: Dictionary = patch.fish
@@ -650,7 +649,7 @@ func _match_builder() -> void:
 	_status.visible = not reading
 	_friends.visible = _friends.text != "" and not menu.visible
 	_dot.visible = not reading
-	_toolbar.visible = not Session.seated.has(Session.own_id()) and not _belt.indoors() and not _builder.is_open and not reading and not _net.visible and not _hive and _story_spot == ""
+	_toolbar.visible = not Session.seated.has(Session.own_id()) and not _belt.indoors() and not _builder.is_open and not reading and not _hive and _story_spot == ""
 	_build_bar.visible = _builder.is_open and not reading
 	_hints.visible = _toolbar.visible
 	_prompt.offset_top = _prompt_top()
@@ -788,39 +787,6 @@ func _check_hive(delta: float) -> void:
 	if _pour >= POUR_SECONDS:
 		_pour = 0.0
 		Session.bottle_honey(_hive, Vector2(_belt.global_position.x, _belt.global_position.z))
-
-
-func _wildlife_path() -> int:
-	if not visible or not is_instance_valid(_belt) or _belt.is_reading or _belt.is_building:
-		return -1
-	if not (Market.WINGS.flying(Session.clock.hour) or Market.WINGS.perching(Session.clock.hour)) or Session.is_in_bed(Session.own_id()):
-		return -1
-	var spots := Place.here.map().nectar
-	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
-	for i in spots.size():
-		if feet.distance_to(spots[i]) <= Market.WINGS.REACH and _belt._is_facing(spots[i]):
-			return i
-	return -1
-
-
-func _show_net(path: int) -> void:
-	var show_net := false
-	if path >= 0 and Market.WINGS.flying(Session.clock.hour):
-		var index := Market.WINGS.species(path, Session.clock.day)
-		show_net = _swing > 0.0 or not (Session.garden.market.butterflies & (1 << index)) or _featured_wings(path)
-	if _net.visible != show_net:
-		_net.visible = show_net
-		_match_builder()
-	if _net.visible:
-		var sweep := 0.0 if Settings.less_motion else sin(PI * _swing / 0.56)
-		_net.position = Vector3(0.37 - sweep * 0.25, -0.46, -0.66 - sweep * 0.28)
-		_net.rotation = Vector3(-0.31 - 0.34 * sweep, -0.46, -0.22 + 0.63 * sweep)
-	_belt.visible = not _belt.indoors() and not _net.visible and not _at_rod() and not _hive and _story_spot == ""
-
-
-func _featured_wings(path: int) -> bool:
-	var outing := Session.garden.outing
-	return outing.active("wings") and outing.variant == path and outing.day == Session.clock.day
 
 
 func _first_target() -> String:
@@ -967,17 +933,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pour = 0.001
 			Sounds.play("honey", -3.0)
 			return
-		var path := _wildlife_path()
-		if path >= 0 and Market.WINGS.perching(Session.clock.hour):
-			get_viewport().set_input_as_handled()
-			Session.swing_net(Vector2(_belt.global_position.x, _belt.global_position.z), path, true)
-			return
-		if path >= 0 and _net.visible and _swing <= 0.0:
-			get_viewport().set_input_as_handled()
-			_swing = 0.56
-			Sounds.play("net", -3.0)
-			Session.swing_net(Vector2(_belt.global_position.x, _belt.global_position.z), path)
-			return
 	if event.is_action_pressed("interact") and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and _at_rod():
 		get_viewport().set_input_as_handled()
 		Session.fish(Vector2(_belt.global_position.x, _belt.global_position.z))
@@ -1113,7 +1068,7 @@ func _refresh_target() -> void:
 	if story_spot != _story_spot:
 		_story_spot = story_spot
 		_match_builder()
-	_show_net(_wildlife_path())
+	_belt.visible = not _belt.indoors() and not _at_rod() and not _hive and _story_spot == ""
 	_toolbar.look_at_node(_belt.node_target)
 	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
 	_toolbar.set_away(_belt.target.is_empty() and MapData.garden_distance(feet) > GARDEN_EDGE)
@@ -1213,19 +1168,6 @@ func _prompt_text() -> String:
 			return "Filling the jar…" if _pour > 0.0 else "%s   Bottle %s" % [action, Market.HONEY[piece.honey].name.to_lower()]
 		if not _belt.brush_target and not _belt.is_brushing():
 			return "Honeycomb   %d / %d   ·   Flowers speed it up" % [piece.get("comb", 0), Garden.FULL_COMB]
-	var path := _wildlife_path()
-	if path >= 0:
-		if Market.WINGS.perching(Session.clock.hour):
-			var bird := Market.WINGS.bird(path, Session.clock.day)
-			if Session.garden.market.birds & (1 << bird):
-				return "%s   ·   In your journal" % Market.WINGS.GUIDE.BIRD_NAMES[bird]
-			return "{interact}   Watch the bird"
-		var index := Market.WINGS.species(path, Session.clock.day)
-		if Session.garden.market.butterflies & (1 << index) and not _featured_wings(path):
-			if not _belt.brush_target and not _belt.is_brushing():
-				return "%s   ·   In your journal" % Market.WINGS.NAMES[index]
-		else:
-			return "{interact}   Sweep the net"
 	if _at_rod():
 		match Session.cork:
 			Session.FloatState.WAITING: return "Watch the cork for a bite…"
@@ -1245,6 +1187,13 @@ func _prompt_text() -> String:
 		return "{interact}   Take the Mole Road to another garden"
 	if Session.aiming.x:
 		return _belt.game_prompt()
+	if _world and not _belt.is_brushing() and not _belt.brush_target:
+		var camera := get_viewport().get_camera_3d()
+		var focus := _world.wildlife.focus(camera, get_viewport_rect())
+		if focus.has("guest") and (not focus.known or outing.active("wings")):
+			return "{camera}   Photograph the %s" % focus.animal
+		if focus.has("hint") and _belt.target.is_empty():
+			return "{camera}   Wildlife photo"
 	if _belt.is_brushing():
 		return ""
 	if _belt.unnamed_target:

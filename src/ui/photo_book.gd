@@ -38,6 +38,12 @@ func open(message := "") -> void:
 	_back.grab_focus()
 
 
+## A guest may already be looking at the print when the host confirms it.
+func confirm_portrait(animal: String) -> void:
+	if _page == 0 and not _confirm and not album.pictures.is_empty() and album.pictures[0].animal == animal:
+		_caption.text = "%s   ·   Added to Wildlife" % animal
+
+
 func _ready() -> void:
 	add_theme_constant_override("separation", 10)
 	var title := HBoxContainer.new()
@@ -141,7 +147,7 @@ func _refresh() -> void:
 	for i in range(count - 1, -1, -1):
 		var entry := album.pictures[i]
 		earned[GardenCalendar.SEASON_NAMES[GardenCalendar.season_of(entry.day)]] = i
-		earned[entry.animal] = i
+		earned[ALBUM.stamp(entry.animal)] = i
 	for stamp in _stamps:
 		var item: String = stamp.get_meta("subject")
 		var done := earned.has(item)

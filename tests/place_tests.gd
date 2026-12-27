@@ -345,7 +345,7 @@ func _test_agreeing() -> void:
 func _check_scenery(world: World, map: MapData) -> void:
 	var creatures := world._scenery._visitors
 	creatures.set_weather(0.0, 72.0, 0.0)
-	_check(creatures._fliers[0].visible and not creatures._snail.visible, "pollinators visit on dry days")
+	_check(not creatures._snail.visible and not creatures._fliers[0].visible, "shelter bees wait for a home")
 	creatures.set_weather(0.0, 60.0, 0.7)
 	_check(not creatures._fliers[1].visible and creatures._snail.visible, "snail comes out in rain")
 	_check(creatures._snail.position.distance_to(map.on_ground(map.door)) < 2.6 and creatures._snail.position.y > 0.05, "snail rests on a door stone")
@@ -619,17 +619,7 @@ func _test_walking(place: Place) -> void:
 	Session._tick_fishing(4.1)
 	Session.fish(_feet(gnome))
 	_equal(Session.garden.market.fish_records.size(), 1, "reel in and release a fish")
-	Session.clock.hour = 12
-	for i in map.nectar.size():
-		var start := map.paths[i][[2, 2, 1][i]]
-		gnome.stand_at(map.on_ground(start) + Vector3.UP * 0.1)
-		await _walk_to(gnome, map.nectar[i])
-		Session.swing_net(_feet(gnome), i)
-		_check((Session.garden.market.butterflies & (1 << Market.WINGS.species(i, 5))) != 0, "net reaches the flowers in " + place.id)
-		Session.clock.hour = 18
-		Session.swing_net(_feet(gnome), i, true)
-		_check((Session.garden.market.birds & (1 << Market.WINGS.bird(i, 5))) != 0, "birdwatching in " + place.id)
-		Session.clock.hour = 12
+	_test_wildlife(world, gnome, place)
 	Session.clock.hour = 22
 	world._scenery._update_mooncaps(1.0)
 	for i in map.mooncaps.size():
@@ -661,6 +651,87 @@ func _test_walking(place: Place) -> void:
 	Session.leave()
 	world.queue_free()
 	await get_tree().process_frame
+
+
+## The headless renderer has no framebuffer. Exercise the real camera, crop,
+## album and shared record with a small stand-in for the captured pixels.
+func _test_wildlife(world: World, gnome: Gnome, place: Place) -> void:
+	var wild := world.wildlife
+	_check(not wild.clear_view(Vector3(14, 0.7, 0), Vector3(17, 0.7, 0)), "the fence blocks a hidden visitor")
+	_check(wild.clear_view(Vector3(14, 1.4, 0), Vector3(15.6, 1.4, 0)), "a robin above a picket stays in view")
+	var mode := preload("res://src/ui/photo_mode.gd").new()
+	mode.album.path = "user://walk-%s.dat" % place.id
+	add_child(mode)
+	mode.setup(world, null)
+	gnome.taking_photo = true
+	gnome._place_camera(0.0)
+	var crop := mode._crop(mode.size)
+	var camera := gnome._camera
+	camera.make_current()
+	var image := Image.create_empty(72, 48, false, Image.FORMAT_RGB8)
+	for bird in [false, true]:
+		Session.clock.hour = 18.1 if bird else 12.0
+		wild._process(0.1)
+		_check(wild.visible and wild.birds == bird and wild.guests.size() >= 6, "roaming visitors in " + place.id)
+		if bird:
+			_check(wild._perches.any(func(at: Vector3) -> bool: return at in world._scenery.rocks), "rock perches in " + place.id)
+			_check(wild._perches.any(func(at: Vector3) -> bool: return not at in world._scenery.rocks), "tree perches in " + place.id)
+		else:
+			_check(wild._beds.size() > 6 and wild._meadow.size() > 6, "flowers beyond the paths in " + place.id)
+			_check(wild.guests.any(func(guest: Wildlife.Guest) -> bool: return Market.WINGS.is_bee(guest.species)), "bees on the wing")
+		var visitor := wild.guests[0]
+		var subject := wild.subjects.find(visitor)
+		_check(visitor.at(wild.hour).is_equal_approx(visitor.body.position), "host can reconstruct the subject at shutter time")
+		_check(visitor.at(wild.hour + 0.25).distance_to(visitor.body.position) > 0.1, "leaves the landing spot")
+		var center := visitor.center()
+		var toward := Vector3(center.x, 0, center.z).normalized()
+		var reach := Market.WINGS.photo_range(bird)
+		var eyes := center - toward * (reach + 0.2)
+		gnome.stand_at(eyes - Vector3.UP * Gnome.EYE_HEIGHT)
+		camera.look_at(center)
+		camera.fov = 30.0
+		_check(wild.focus(camera, crop).get("guest", -1) != subject, "zoom alone cannot record a distant visitor")
+		Session.send_pose({"position": gnome.position})
+		Session.wildlife_photo(subject, Session.clock.day, place.id, wild.hour, eyes, toward)
+		_check(not visitor.recorded(), "host rejects distant wildlife photos")
+		eyes = center - toward * 1.5
+		gnome.stand_at(eyes - Vector3.UP * Gnome.EYE_HEIGHT)
+		camera.fov = 70.0
+		camera.look_at(eyes - toward)
+		_check(wild.focus(camera, crop).get("guest", -1) != subject, "no portraits behind the camera")
+		Session.send_pose({"position": gnome.position})
+		Session.wildlife_photo(subject, Session.clock.day, place.id, wild.hour, eyes, -toward)
+		Session.wildlife_photo(subject, Session.clock.day, place.id, wild.hour - 1.0, eyes, toward)
+		_check(not visitor.recorded(), "reject misdirected and stale exposures")
+		camera.look_at(center)
+		var focus := world.photo_focus(camera, crop)
+		_equal(focus.get("animal"), visitor.title(), "a close visitor in " + place.id)
+		_check(not visitor.recorded(), "looking alone never registers")
+		mode.album.readable = false
+		mode._keep(image, Session.clock.day, place.id)
+		_check(not visitor.recorded(), "an unsaved shot never registers")
+		mode.album.readable = true
+		mode._keep(image, Session.clock.day, place.id)
+		_check(visitor.recorded(), "a saved close-up registers in " + place.id)
+		_equal(mode.album.pictures[0].animal, visitor.title(), "species caption matches the portrait")
+		mode.album.remove(0)
+		_check(visitor.recorded(), "removing the print leaves the discovery intact")
+	# The shelter journal is separate from the morning seed rewards.
+	camera.look_at(camera.global_position + Vector3(0.1, 1, 0))
+	var ladybug := world._scenery._visitors._ladybug
+	ladybug.show()
+	ladybug.position = camera.global_position - camera.global_basis.z - Vector3.UP * 0.045
+	_equal(world.photo_focus(camera, crop).get("animal"), "Ladybug", "the camera identifies a shelter visitor")
+	mode._keep(image, Session.clock.day, place.id)
+	_check(Session.garden.market.portraits.has("ladybug_logs"), "shelter portraits register")
+	ladybug.hide()
+	Session.clock.hour = 22.0
+	wild._process(0.1)
+	_check(not wild.visible and wild.focus(camera, crop).is_empty(), "night hides the last visitors")
+	DirAccess.remove_absolute(mode.album.path)
+	mode.queue_free()
+	gnome.taking_photo = false
+	camera.transform = Transform3D.IDENTITY
 
 
 ## Straight from a path to every spot where the morning may bring something. The nearest path

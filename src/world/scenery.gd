@@ -9,6 +9,7 @@ const BARREL := preload("res://assets/models/scenery/barrel.glb")
 const RAINWATER := preload("res://assets/models/scenery/rainwater.glb")
 const MOSS := preload("res://assets/models/wildlife/moss.glb")
 const TWIG := preload("res://assets/models/wildlife/twig.glb")
+const NECTAR := preload("res://assets/models/structures/nectar.glb")
 const SPIKES := preload("res://assets/models/wildlife/border_spikes.glb")
 const SORREL := preload("res://assets/models/wildlife/wood_sorrel.glb")
 const LITTER := preload("res://assets/models/landscape/litter.glb")
@@ -29,6 +30,8 @@ const CAPS := [
 
 static var _granite_finish: ShaderMaterial
 var perches: Array[Vector3] = []
+var flower_tips: Array[Vector3] = []
+var rocks: Array[Vector3] = []
 var _snail_spot := Vector3.ZERO
 var _easel: StaticBody3D
 var _print: Sprite3D
@@ -92,15 +95,6 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 		_add_lantern(MapData.point_of(spot))
 	_add_mushrooms()
 	_add_mooncaps()
-	for i in map.nectar.size():
-		var spot := map.on_ground(map.nectar[i])
-		Paint.part(self, GardenKit.mesh(preload("res://assets/models/structures/nectar.glb")), Color.WHITE, spot)
-		Paint.part(self, GardenKit.mesh(GardenKit.POST), Color("b98454"),
-			spot + Vector3.UP * 0.39, Vector3.ZERO, Vector3(0.23, 0.86, 0.23))
-		var flight := preload("res://src/world/butterfly_flight.gd").new()
-		flight.position = spot
-		flight.path = i
-		add_child(flight)
 	_add_pond_life(water)
 	var rod := preload("res://src/world/fishing_rod.gd").new()
 	add_child(rod)
@@ -108,7 +102,7 @@ func build(map: MapData, water: ShaderMaterial = null) -> void:
 	_add_garden_corner()
 	_add_tiny_life()
 	add_child(_visitors)
-	_visitors.build(map, _snail_spot)
+	_visitors.build(_snail_spot)
 	_add_drift()
 	_add_woodland_floor()
 
@@ -277,10 +271,12 @@ func _refresh_mail() -> void:
 	_mail_flag.rotation.z = -0.23 if _letter.visible else -2.82
 
 
-## A paling fence around the garden with openings where paths meet it.
-# Group tall spikes and low cream flowers against the fence, with open
-# stretches between groups. Stay outside the build grid and both gateways.
+## Group tall spikes and low cream flowers against the fence, with open
+## stretches between groups. Stay outside the build grid and both gateways.
 func _add_flower_borders() -> void:
+	var clumps: Array[Transform3D] = []
+	for at in _map.nectar:
+		clumps.append(Transform3D(Basis.IDENTITY, _map.on_ground(at)))
 	var spikes: Array[Transform3D] = []
 	var sorrel: Array[Transform3D] = []
 	var rng := RandomNumberGenerator.new()
@@ -297,14 +293,32 @@ func _add_flower_borders() -> void:
 					continue
 				var scale_by := rng.randf_range(0.84, 1.16)
 				var pose := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * scale_by)
+				var plant := Transform3D(pose, _map.on_ground(at))
 				if j == 0 or j == 1:
-					spikes.append(Transform3D(pose, _map.on_ground(at)))
+					spikes.append(plant)
+				elif j == -2:
+					clumps.append(plant)
+				elif j == -1:
+					# Keep the sorrel beside the landing flowers low.
+					sorrel.append(plant)
 				else:
-					sorrel.append(Transform3D(pose.scaled(Vector3.ONE * 1.43), _map.on_ground(at)))
+					sorrel.append(Transform3D(pose.scaled(Vector3.ONE * 1.43), plant.origin))
+	# Turn a tall flower toward the lawn, clear of the other petals. The
+	# two opposite stems are 3 and 7 in tools/models/butterflies.py.
+	for i in clumps.size():
+		var clump := clumps[i]
+		var tip := Vector3(-0.255, 0.675, 0.212) if i % 2 else Vector3(0.255, 0.675, -0.212)
+		var inward := -Vector2(clump.origin.x, clump.origin.z)
+		var turn := atan2(tip.z, tip.x) - inward.angle() + sin(i * 2.4) * 0.37
+		clump.basis = Basis(Vector3.UP, turn).scaled(clump.basis.get_scale())
+		clumps[i] = clump
+		flower_tips.append(clump * tip)
+	_scatter(NECTAR, clumps)
 	_scatter(SPIKES, spikes)
 	_scatter(SORREL, sorrel)
 
 
+## A paling fence around the garden with openings where paths meet it.
 func _add_fence() -> void:
 	var half := MapData.GARDEN_HALF + Vector2(0.6, 0.6)
 	var corners: Array[Vector2] = [
@@ -321,6 +335,8 @@ func _add_fence() -> void:
 		var length := from.distance_to(to)
 		var body := StaticBody3D.new()
 		add_child(body)
+		# The walking obstacle extends well above the tops of the pickets.
+		body.add_to_group(&"garden_fence")
 		var gaps := [length / 2.0 - 1.5, length / 2.0 + 1.5] if i % 2 == 0 else [length, length]
 		for span: Vector2 in [Vector2(0.0, gaps[0]), Vector2(gaps[1], length)]:
 			var span_length := span.y - span.x
@@ -645,11 +661,20 @@ func _add_boulder(point: Vector2, radius: float) -> void:
 	# In the mountains they are of the same gray rock as the slopes.
 	var is_granite: bool = _map.land.get("rock", false)
 	var turn := Vector3(10.0, _rng.randf() * 360.0, 6.0)
+	var size := Vector3(1.3, 0.85, 1.05) if is_granite else Vector3(1.2, 0.72, 0.95)
+	var pose := Transform3D(Basis.from_euler(turn * PI / 180.0).scaled_local(size * radius), Vector3.UP * radius * 0.2)
+	var mesh := GardenKit.mesh(Foliage.GRANITE if is_granite else BOULDER)
 	if is_granite:
-		var pose := Transform3D(Basis.from_euler(turn * PI / 180.0).scaled_local(Vector3(1.3, 0.85, 1.05) * radius), Vector3(0.0, radius * 0.2, 0.0))
-		Props.draw_many(body, GardenKit.mesh(Foliage.GRANITE), Color.WHITE, [pose] as Array[Transform3D], [Color("a7a5ad").lerp(Color("85868f"), fposmod(point.x * 0.7, 1.0))] as Array[Color]).material_override = _granite()
+		Props.draw_many(body, mesh, Color.WHITE, [pose] as Array[Transform3D], [Color("a7a5ad").lerp(Color("85868f"), fposmod(point.x * 0.7, 1.0))] as Array[Color]).material_override = _granite()
 	else:
-		GardenKit.part(body, BOULDER, GardenKit.Finish.MASONRY, Color.WHITE, Vector3(0.0, radius * 0.2, 0.0), turn, Vector3(1.2, 0.72, 0.95) * radius)
+		GardenKit.part(body, BOULDER, GardenKit.Finish.MASONRY, Color.WHITE).transform = pose
+	# The tilted rock's actual top, not the round obstacle used for walking.
+	var top := Vector3.ZERO
+	for vertex: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var surface := pose * vertex
+		if surface.y > top.y:
+			top = surface
+	rocks.append(body.position + top)
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = radius * 0.95

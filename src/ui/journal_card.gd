@@ -670,7 +670,7 @@ static func _bits(mask: int) -> int:
 
 
 func _show_visitors(move_focus: bool) -> void:
-	var visits := Session.garden.market.visits
+	var portraits := Session.garden.market.portraits
 	_empty.hide()
 	_browse.hide()
 	_illustration.hide()
@@ -681,7 +681,7 @@ func _show_visitors(move_focus: bool) -> void:
 	_grid.add_theme_constant_override("v_separation", 4)
 	var group := 3 if _habitat.begins_with("find_") else 2 if _habitat.begins_with("bird_") else (1 if _habitat in Market.WINGS.IDS else 0)
 	var market := Session.garden.market
-	var counts := [visits.size(), _bits(market.butterflies), _bits(market.birds), market.finds.size()]
+	var counts := [portraits.size(), _bits(market.butterflies), _bits(market.birds), market.finds.size()]
 	var totals := [Market.VISITOR_GIFTS.size(), Market.WINGS.NAMES.size(), Market.WINGS.GUIDE.BIRD_NAMES.size(), Market.LOCAL.FINDS.size()]
 	for i in _groups.get_child_count():
 		var button: Button = _groups.get_child(i)
@@ -715,13 +715,13 @@ func _show_visitors(move_focus: bool) -> void:
 		cat.grab_focus()
 	for habitat: String in Market.VISITOR_GIFTS:
 		var guest: String = Market.VISITOR_NAMES[habitat]
-		var status := "Visited" if visits.has(habitat) else "How to invite"
+		var status := "Recorded" if portraits.has(habitat) else "How to photograph"
 		var tile := CozyTheme.button("%s\n%s" % [guest, status], _show_visitor.bind(habitat))
 		tile.custom_minimum_size = Vector2(266, 65)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
 		tile.icon = ToolIcons.visitor(habitat, 42)
-		_mark(tile, visits.has(habitat))
+		_mark(tile, portraits.has(habitat))
 		tile.focus_entered.connect(_show_visitor.bind(habitat))
 		_grid.add_child(tile)
 		if move_focus and habitat == _habitat:
@@ -736,7 +736,7 @@ func _show_collection(move_focus: bool, birds: bool) -> void:
 	for i in names.size():
 		var id: String = "bird_%d" % i if birds else Market.WINGS.IDS[i]
 		var seen := (mask & (1 << i)) != 0
-		var label := "Spotted" if birds else "Released"
+		var label := "Recorded"
 		if not seen:
 			label = Market.WINGS.next_visit(i, Session.clock.day, Session.clock.hour, birds, market.gardens)
 		var tile := CozyTheme.button("%s\n%s" % [names[i], label], _show_visitor.bind(id))
@@ -858,8 +858,8 @@ func _show_butterfly(index: int) -> void:
 	var visit := Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, false, Session.garden.market.gardens)
 	_name.text = Market.WINGS.NAMES[index]
 	_kind.text = "%s   ·   7 am to 6 pm" % visit
-	_facts.text = Market.WINGS.GUIDE.BUG_SCIENTIFIC[index] + "\n\n" + Controls.fill("%s Face the insect and press {interact} to sweep your net. First catch unlocks a free sanctuary in Build under Wildlife." % _where_to_look(index, false))
-	_record.text = "Caught and released" if Session.garden.market.butterflies & (1 << index) else "Still to discover"
+	_facts.text = Market.WINGS.GUIDE.BUG_SCIENTIFIC[index] + "\n\n" + _where_to_look(index, false) + " Your first bug photo unlocks a free sanctuary."
+	_record.text = "In your journal" if Session.garden.market.butterflies & (1 << index) else "Still to discover"
 	_model.mesh = null
 	_model.rotation.y = 1.32 if Market.WINGS.is_bee(index) else PI
 	_visitor_model = preload("res://src/world/butterfly_flight.gd").butterfly(_model, index)
@@ -868,19 +868,18 @@ func _show_butterfly(index: int) -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
-## The gardens an animal lives in, and the path to take when that is this one.
 func _where_to_look(index: int, is_bird: bool) -> String:
 	var title: String = Market.WINGS.GUIDE.BIRD_NAMES[index] if is_bird else Market.WINGS.NAMES[index]
-	var text := "Lives in %s." % Market.WINGS.HOMES.homes_of(title)
-	var visit := Market.WINGS.next_sighting(index, Session.clock.day, Session.clock.hour, is_bird)
-	return text if visit.is_empty() else "%s Look by the %s path flowers." % [text, Market.TRAILS[visit.path]]
+	var where := "on low branches and rocks" if is_bird else "among wildflowers and blooming beds"
+	return Controls.fill("Lives in %s. Look %s. Use {camera} and center it within %d m. Press {use_tool} to take a photo." % [
+		Market.WINGS.HOMES.homes_of(title), where, Market.WINGS.photo_range(is_bird)])
 
 
 func _show_bird(index: int) -> void:
 	_name.text = Market.WINGS.GUIDE.BIRD_NAMES[index]
 	_kind.text = "%s   ·   6–7 am or 6–9 pm" % Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, true, Session.garden.market.gardens)
-	_facts.text = Market.WINGS.GUIDE.BIRD_SCIENTIFIC[index] + "\n\n" + Controls.fill("%s Face the bird and press {interact} to record a sighting." % _where_to_look(index, true))
-	_record.text = "Spotted" if Session.garden.market.birds & (1 << index) else "Still to discover"
+	_facts.text = Market.WINGS.GUIDE.BIRD_SCIENTIFIC[index] + "\n\n" + _where_to_look(index, true)
+	_record.text = "In your journal" if Session.garden.market.birds & (1 << index) else "Still to discover"
 	_model.mesh = null
 	_model.rotation.y = 2.48
 	var bird := Robin.new()
@@ -919,7 +918,7 @@ func _show_visitor(habitat: String) -> void:
 	var bee := habitat == "bee_hotel"
 	var seen := Session.garden.market.visits.has(habitat)
 	_name.text = Market.VISITOR_NAMES[habitat]
-	_kind.text = "Visited our garden" if seen else "Waiting for a first visit"
+	_kind.text = "In your journal" if Session.garden.market.portraits.has(habitat) else Controls.fill("{camera}   Photograph within %d m" % Market.WINGS.photo_range(habitat == "birdhouse"))
 	match habitat:
 		"bee_hotel":
 			_facts.text = "Build a bee hotel. Bees set one extra fruit on uncovered crops like cucumbers. With two kinds of flower in bloom close by, fruit can grow bigger too."

@@ -3,7 +3,7 @@ extends RefCounted
 const START := 8
 const IDS := ["packet", "rings", "frog", "ribbon", "bells", "wings", "tea", "feather", "lantern", "frame", "bath", "moths"]
 const AREAS := ["cottage", "pond", "pond", "market", "road", "flowers", "market", "road", "night", "gate", "cottage", "night"]
-const VERBS := ["find", "watch", "wave", "find", "listen", "net", "talk", "find", "walk", "watch", "fill", "wave"]
+const VERBS := ["find", "watch", "wave", "find", "listen", "photograph", "talk", "find", "walk", "watch", "fill", "wave"]
 const BATH := Vector2(-8.4, -16.2)
 const MOTHS := [Vector2(11.5, -12.4), Vector2(-6.5, 18.6), Vector2(18.1, -3.5)]
 const PACKETS := ["radish", "lettuce", "pea", "spinach", "turnip"]
@@ -154,7 +154,7 @@ func clue(hour: float, market: Market, site: String) -> String:
 		"wings":
 			if hour >= 18.0:
 				return "The insects have folded their wings for the evening."
-			return "From 7 am to 6 pm, look for a %s over the %s flowers." % [Market.WINGS.NAMES[Market.WINGS.species(variant, day, Place.HOME)], Market.TRAILS[variant]]
+			return "From 7 am to 6 pm, take a close photo of a %s among the flowers." % Market.WINGS.NAMES[Market.WINGS.species(variant, day, Place.HOME)]
 		"tea": return "Bramble has a story to tell. Ask for a cup at his market stall."
 		"feather":
 			if stage:
@@ -199,7 +199,6 @@ func point(map: MapData, first, market: Market) -> Vector2:
 		"frog": return FROG
 		"ribbon": return map.stalls.pip if stage else RIBBON
 		"bells": return BELLS
-		"wings": return map.nectar[variant]
 		"tea": return map.stalls.bramble
 		"feather": return first.spot("call") if stage else FEATHERS[variant]
 		"lantern": return FRAME if market.has_plan("moon_lamp") and not parade(market) else map.mooncaps[(variant + stage) % 3]
@@ -254,7 +253,7 @@ func _change(text: String, complete := true) -> Dictionary:
 
 
 ## World interactions, including the two stalls. Other triggers use the existing
-## validated wave, net and trail paths instead of accepting arbitrary actions.
+## validated wave, photo and trail paths instead of accepting arbitrary actions.
 func interact(request: String, feet: Vector2, map: MapData, first, market: Market, hour: float) -> Dictionary:
 	if request == display_token() and next_scene() >= 0 and not awaiting_frame(hour, market) and feet.distance_to(FRAME) <= REACH:
 		displayed = next_scene()
@@ -313,7 +312,5 @@ func trail(feet: Vector2, map: MapData, market: Market, hour: float) -> Dictiona
 	return {}
 
 
-func sweep(path: int, feet: Vector2, map: MapData, hour: float) -> Dictionary:
-	if active("wings") and path == variant and Market.WINGS.flying(hour) and feet.distance_to(map.nectar[path]) <= Market.WINGS.REACH:
-		return _change("The %s flutters free." % Market.WINGS.NAMES[Market.WINGS.species(path, day, Place.HOME)])
-	return {}
+func portrait() -> Dictionary:
+	return _change("A portrait of the %s! Look for familiar insects flying with it." % Market.WINGS.NAMES[Market.WINGS.species(variant, day, Place.HOME)])

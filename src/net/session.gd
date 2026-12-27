@@ -48,7 +48,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 48
+const PROTOCOL := 49
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -824,26 +824,47 @@ func _craft(id: int, kind_id: String, use_requested := false) -> void:
 		_spread_patch(garden.craft(kind_id))
 
 
-func swing_net(feet: Vector2, path: int, watching := false) -> void:
+## Only a saved close-up reaches here. Share the shutter pose, never the JPEG.
+func wildlife_photo(guest: int, day: int, place: String, hour: float, eyes: Vector3, forward: Vector3) -> void:
 	if is_host():
-		_net(own_id(), feet, path, watching)
+		_photograph(own_id(), guest, day, place, hour, eyes, forward)
 	elif mode == Mode.GUEST:
-		_request_net.rpc_id(HOST_ID, path, watching)
+		_request_photo.rpc_id(HOST_ID, guest, day, place, hour, eyes, forward)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_net(path: int, watching: bool) -> void:
+func _request_photo(guest: int, day: int, place: String, hour: float, eyes: Vector3, forward: Vector3) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
-		_net(id, _flat(id), path, watching)
+		_photograph(id, guest, day, place, hour, eyes, forward)
 
 
-func _net(id: int, feet: Vector2, path: int, watching: bool) -> void:
-	if sleepers.has(id) or _curtain_left > 0.0:
+func _photograph(id: int, guest: int, day: int, place: String, hour: float, eyes: Vector3, forward: Vector3) -> void:
+	if sleepers.has(id) or _curtain_left > 0.0 or not trip.is_empty() or day != clock.day or place != Place.here.id:
 		return
-	var patch := garden.observe_bird(feet, path, Place.here.map(), clock.hour) if watching else garden.net_butterfly(feet, path, Place.here.map(), clock.hour)
-	if not watching and Place.here.id == Place.HOME and garden.outing.day == clock.day:
-		patch.merge(garden.outing.sweep(path, feet, Place.here.map(), clock.hour))
+	if not is_finite(hour) or absf(hour - clock.hour) > DayClock.hours_in(1.5, garden.market.gardens.size()):
+		return
+	if not eyes.is_finite() or not forward.is_normalized():
+		return
+	var stand := _host_stand if id == HOST_ID else _places[id]
+	if eyes.distance_to(stand + Vector3.UP * Gnome.EYE_HEIGHT) > 0.8:
+		return
+	var wildlife := get_tree().get_first_node_in_group(Wildlife.GROUP) as Wildlife
+	if not wildlife or guest < 0 or guest >= wildlife.subjects.size():
+		return
+	var visitor := wildlife.subjects[guest]
+	if not visitor.body.is_visible_in_tree():
+		return
+	var center := visitor.center()
+	if visitor.habitat == "":
+		if wildlife.day != day:
+			return
+		# Rewind the moving subject to the exposure, using the host's route.
+		center = visitor.at(hour) + (Wildlife.BIRD_CENTER if visitor.bird else Vector3.ZERO)
+	if forward.dot(eyes.direction_to(center)) < 0.82 or not wildlife.clear_view(eyes, center):
+		return
+	var distance := eyes.distance_to(center)
+	var patch := garden.photograph(visitor.species, visitor.bird, hour, distance) if visitor.habitat == "" else garden.photograph_visitor(visitor.habitat, distance)
 	if not patch.is_empty():
 		_spread_patch(patch)
 		save_garden()
