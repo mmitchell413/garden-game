@@ -5,8 +5,8 @@ const EVERY_SOUND: Array[String] = [
 	"dig", "till", "chop", "crack", "plant", "water", "snip", "pick", "pull", "knock", "step_grass", "step_stone",
 	"step_wood", "step_snow", "step_sand", "page", "tap", "dull", "coins", "door", "robin", "songbird",
 	"dove", "owl", "gull", "bee", "frog", "voice", "thunder", "cue_sprout", "cue_harvest", "cue_discover",
-	"cue_night", "tune_title", "tune_market",
-	"tune_night", "cast", "plop", "bite", "splash", "bounce", "hop", "shells", "wool", "moss", "shutter", "compost",
+	"cue_night", "tune_title",
+	"cast", "plop", "bite", "splash", "bounce", "hop", "shells", "wool", "moss", "shutter", "compost",
 	"basket", "net", "honey", "gate", "creak", "rope", "mailbox", "cue_friend", "meow", "purr", "clink", "rattle", "tock", "drip",
 ]
 
@@ -948,14 +948,17 @@ func _test_sounds() -> void:
 
 
 func _test_garden_music() -> void:
+	var moods: Array[String] = ["market", "night"]
 	for place in Place.all():
-		_check(Sounds.versions("tune_" + place.id) == 3, "%s has three tunes" % place.title)
+		moods.append(place.id)
+	for mood in moods:
+		_check(Sounds.versions("tune_" + mood) == 3, "%s has three tunes" % mood)
 		var heard: Array[AudioStream] = []
 		for i in 4:
-			heard.append(Sounds.music.next_tune(place.id))
+			heard.append(Sounds.music.next_tune(mood))
 		_check(heard[0] != null and heard[1] not in [heard[0], heard[2]] and heard[2] != heard[0] and heard[3] == heard[0],
-				"the tunes of %s take turns" % place.title)
-	_check(Sounds.music.next_tune("market") != null, "a tune without versions still plays")
+				"the tunes of %s take turns" % mood)
+	_check(Sounds.music.next_tune("title") != null, "a tune without versions still plays")
 	_check(Music.cuts_short("hollow", "lagoon"), "a trip ends the tune of the last garden")
 	_check(Music.cuts_short("hollow", "night") and Music.cuts_short("title", "hollow"), "night and the title have their own music")
 	_check(not Music.cuts_short("hollow", "market") and not Music.cuts_short("market", "hollow"), "the market does not cut a tune short")
