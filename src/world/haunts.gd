@@ -18,6 +18,7 @@ const CELL := 1.3
 const ROOM := 0.4
 const BODY_HEIGHT := 0.8
 const GRASS := Vector2(20.0, 41.0)
+const VERGE := Vector2(0.8, 1.1)
 const TRIES := 60
 
 var map: MapData
@@ -90,7 +91,7 @@ func _add_reeds(haunt: String, ground: String, count: int) -> void:
 			var tip := foot + Vector3.UP * tall + lean
 			stems.limb([foot - Vector3.UP * 0.1, foot + Vector3.UP * tall * 0.55 + lean * 0.35, tip], [0.022, 0.016, 0.007], Color("7e9a55"), Color("a9b665"))
 			if k < 2:
-				perches[haunt].append(tip)
+				perches[haunt].append(tip - Vector3.UP * 0.04)
 	if not stems.is_empty():
 		var reeds := MeshInstance3D.new()
 		reeds.mesh = stems.finish(PlantShapes.material())
@@ -139,11 +140,17 @@ func open_ground(haunt: String, rng: RandomNumberGenerator) -> Vector2:
 		from = map.land["grounds"][ground]["from"]
 		to = map.land["grounds"][ground]["to"]
 		span = Vector2(MapData.EDGE_RADIUS + 4.0, map.edge - 4.0)
-	for i in TRIES:
+	for i in TRIES * (8 if haunt == "path" else 1):
 		var point := Vector2.from_angle(deg_to_rad(rng.randf_range(from, to))) * rng.randf_range(span.x, span.y)
-		if map.path_distance(point) > 1.4 and is_walkable(point, ground):
+		if fits(point, haunt):
 			return point
 	return Vector2.INF
+
+
+## Bare warm ground is along the paths, and the rest of the animals keep off them.
+func fits(point: Vector2, haunt: String) -> bool:
+	var far := map.path_distance(point)
+	return (far > VERGE.x and far < VERGE.y if haunt == "path" else far > 1.4) and is_walkable(point, ground_of(haunt))
 
 
 ## A spot beside running water in one of the grounds.
@@ -220,10 +227,15 @@ func walk(grid: AStarGrid2D, from: Vector2, to: Vector2) -> PackedVector3Array:
 		return found
 	line = _straighten(grid, line)
 	line[0] = from
+	var last := grid.get_point_position(end)
+	if grid.region.has_point(_cell(grid, to)) and not grid.is_point_solid(_cell(grid, to)) and map.is_dry(to):
+		last = to
 	if line.size() > 1:
-		line[-1] = to if grid.region.has_point(_cell(grid, to)) and not grid.is_point_solid(_cell(grid, to)) else line[-1]
+		line[-1] = last
+	elif from.distance_to(last) > 0.2:
+		line.append(last)
 	else:
-		line.append(to)
+		return found
 	for pass_number in 3:
 		line = _round_off(line)
 	for point in line:

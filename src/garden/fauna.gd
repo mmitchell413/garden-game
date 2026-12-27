@@ -177,9 +177,9 @@ const KINDS := {
 		"fact": "It can eat thousands of aphids in its life, and that makes it a gardener's friend.",
 		"more": "The bright red is a warning. When it is worried, bitter drops ooze from its knees."},
 	"meadow_grasshopper": {"name": "Meadow grasshopper", "latin": "Pseudochorthippus parallelus", "group": BUG, "rarity": Rarity.COMMON,
-		"homes": {"hollow": ["grass", "meadow"]}, "seasons": [SUMMER], "hours": [[9.0, 19.0]], "way": "leap", "count": 4,
+		"homes": {"hollow": ["path"]}, "seasons": [SUMMER], "hours": [[9.0, 19.0]], "way": "leap", "count": 4,
 		"tall": 0.17, "speed": 2.2, "stride": 0.12, "pace": 0.06, "leaps": true, "range": 5.0, "rest": 8.0, "acts": [&"look"],
-		"where": "In sunny grass", "clue": "The grass is chirping, and then it jumps",
+		"where": "On warm bare ground beside the paths", "clue": "The grass is chirping, and then it jumps",
 		"fact": "It sings by rubbing its hind legs over its wings, like a bow on a fiddle.",
 		"more": "Its ears are not on its head. They sit on its sides, just behind the last legs."},
 	"rose_chafer": {"name": "Rose chafer", "latin": "Cetonia aurata", "group": BUG, "rarity": Rarity.UNCOMMON,
@@ -195,13 +195,13 @@ const KINDS := {
 		"fact": "The antlers are jaws, too weak to bite, and made for wrestling.",
 		"more": "It spends years as a grub in rotting wood, and only one summer with wings."},
 	"red_admiral": {"name": "Red admiral", "latin": "Vanessa atalanta", "group": BUG, "rarity": Rarity.COMMON,
-		"homes": {"hollow": ["orchard_ground", "flowers"]}, "seasons": [SUMMER, AUTUMN], "hours": [[9.0, 17.5]], "way": "flowers", "count": 2,
+		"homes": {"hollow": ["path", "flowers"]}, "seasons": [SUMMER, AUTUMN], "hours": [[9.0, 17.5]], "way": "flowers", "count": 2,
 		"tall": 0.08, "speed": 1.9, "beat": 5.0, "sweep": 58.0, "wings": Vector2(4.0, 64.0), "rest": 11.0, "acts": [&"look"],
-		"where": "On windfalls and flowers", "clue": "Red and black wings open on a soft pear",
+		"where": "On flowers, and basking beside the paths", "clue": "Red and black wings open on a warm path",
 		"fact": "It drinks from windfalls before it flies south or settles down for the winter.",
 		"more": "It lays its eggs on nettles, one at a time, and each caterpillar folds a leaf into a tent."},
 	"mason_bee": {"name": "Red mason bee", "latin": "Osmia bicornis", "group": BUG, "rarity": Rarity.COMMON,
-		"homes": {"hollow": ["flowers", "orchard_ground"]}, "seasons": [SPRING], "hours": [[8.5, 17.0]], "way": "flowers", "count": 3,
+		"homes": {"hollow": ["flowers"]}, "seasons": [SPRING], "hours": [[8.5, 17.0]], "way": "flowers", "count": 3,
 		"tall": 0.09, "speed": 2.0, "beat": 15.0, "sweep": 40.0, "wings": Vector2(4.0, 9.0), "back": 48.0, "hang": 4.0, "heave": 0.15, "rest": 6.0, "acts": [&"look"],
 		"where": "Among spring flowers", "clue": "A furry bee is carrying mud",
 		"fact": "She lives alone, and walls up each egg in a hollow stem with a door of mud.",
@@ -215,7 +215,7 @@ const KINDS := {
 }
 
 ## Kinds of places that belong to a part of the garden with a gate.
-const GATED := {"orchard": "orchard", "orchard_ground": "orchard", "wood": "wood", "meadow": "meadow", "meadow_stream": "meadow", "meadow_reeds": "meadow"}
+const GATED := {"orchard": "orchard", "wood": "wood", "meadow": "meadow", "meadow_stream": "meadow", "meadow_reeds": "meadow"}
 
 
 ## Where an animal can be in this garden while these gates are open, see Market.grounds.

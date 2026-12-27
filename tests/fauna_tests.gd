@@ -159,7 +159,7 @@ func _walk_day(wildlife: Wildlife, map: MapData, id: String, kind: Dictionary, d
 		var flat := Vector2(at.x, at.z)
 		if leg.go == Roamer.Go.WALK and leg.act != &"swim" and kind["group"] != Fauna.BUG and leg.size == Vector2.ONE:
 			off_ground = maxf(off_ground, absf(gap))
-			wet += int(not map.is_dry(flat) and kind["way"] not in ["wade", "swim"] and id not in ["snipe", "water_vole"])
+			wet += int(not map.is_dry(flat) and kind["way"] not in ["wade", "swim"])
 			on_lawn += int(MapData.garden_distance(flat) < 0.5)
 		elif leg.go == Roamer.Go.FLY:
 			_check(gap > -0.25, "%s flies over the ground, not through it: %.2f" % [id, gap])

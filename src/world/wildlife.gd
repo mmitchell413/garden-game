@@ -8,6 +8,7 @@ const VISITORS := preload("res://src/world/visitors.gd")
 const GROUP := &"roaming_wildlife"
 const BIRD_CENTER := Vector3.UP * 0.32
 const MEADOW_STOPS := 20
+const SLACK := 0.055
 ## Roamers keep the same number however many come: the kind, and which one of the family.
 const ROAMERS := 1000
 const FAMILY := 10
@@ -45,6 +46,10 @@ class Guest:
 	## How near a photographer has to be.
 	func reach() -> float:
 		return WINGS.photo_range(bird)
+
+	## See clear_view().
+	func slack() -> float:
+		return SLACK
 
 	## Each leg includes a long rest. Rise and bank on departure, fold the
 	## wings on landing. A negative delta samples the shutter time without
@@ -330,7 +335,8 @@ func nearest(species: int, feet: Vector2) -> Vector2:
 	return best
 
 
-func clear_view(eyes: Vector3, center: Vector3) -> bool:
+## "slack" is how near its middle something solid may be, such as the trunk that it clings to.
+func clear_view(eyes: Vector3, center: Vector3, slack := SLACK) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(eyes, center, Gnome.WORLD_LAYER)
 	var space := get_world_3d().direct_space_state
 	var hit := space.intersect_ray(ray)
@@ -338,7 +344,7 @@ func clear_view(eyes: Vector3, center: Vector3) -> bool:
 	if not hit.is_empty() and hit.collider.is_in_group(&"garden_fence") and hit.position.y > 1.1:
 		ray.exclude = [hit.rid]
 		hit = space.intersect_ray(ray)
-	return hit.is_empty() or hit.position.distance_to(center) <= 0.055
+	return hit.is_empty() or hit.position.distance_to(center) <= slack
 
 
 ## Pick one subject from the saved crop. A hint without an animal name is
@@ -360,7 +366,7 @@ func focus(camera: Camera3D, crop: Rect2) -> Dictionary:
 			continue
 		var point := camera.unproject_position(center)
 		var offset := ((point - crop.get_center()) / crop.size).abs()
-		if offset.x > 0.32 or offset.y > 0.32 or not clear_view(eyes, center):
+		if offset.x > 0.32 or offset.y > 0.32 or not clear_view(eyes, center, guest.slack()):
 			continue
 		var height := point.distance_to(camera.unproject_position(center + camera.global_basis.y * guest.height)) / crop.size.y
 		var hint := ""

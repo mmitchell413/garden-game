@@ -69,6 +69,11 @@ func reach() -> float:
 	return Fauna.photo_range(id)
 
 
+## Trunks and posts are a little wider to bump into than they look.
+func slack() -> float:
+	return 0.5
+
+
 func center() -> Vector3:
 	return body.global_position + body.global_basis.y.normalized() * height * 0.5
 
@@ -827,7 +832,7 @@ func _plan_flowers() -> void:
 	var list: Array[Vector3] = []
 	for haunt in _homes:
 		var found := _haunts.landings(haunt)
-		if haunt.ends_with("_ground"):
+		if haunt == "path":
 			found.clear()
 			for i in 5:
 				var spot := _haunts.open_ground(haunt, _rng)
@@ -883,7 +888,7 @@ func _plan_leap() -> void:
 		_stay(_rest_time(), &"look")
 		for i in _rng.randi_range(1, 3):
 			var point := Haunts.flat(_at) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.6, 1.5)
-			if point.distance_to(home) > float(kind["range"]) or not _haunts.is_walkable(point, _ground):
+			if point.distance_to(home) > float(kind["range"]) or not _haunts.fits(point, haunt):
 				continue
 			var to := _haunts.map.on_ground(point)
 			var far := _at.distance_to(to)

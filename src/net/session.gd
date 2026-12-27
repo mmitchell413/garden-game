@@ -862,7 +862,7 @@ func _photograph(id: int, guest: int, day: int, place: String, hour: float, eyes
 		center = visitor.center_at(hour)
 		if not center.is_finite():
 			return
-	if forward.dot(eyes.direction_to(center)) < 0.82 or not wildlife.clear_view(eyes, center):
+	if forward.dot(eyes.direction_to(center)) < 0.82 or not wildlife.clear_view(eyes, center, visitor.slack()):
 		return
 	var distance := eyes.distance_to(center)
 	var patch := {}
