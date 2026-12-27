@@ -229,7 +229,7 @@ class Bird:
                     return blend(c, tone(c, .74), .75 * smooth(.35, .98, v * s) + .25 * smooth(.10, .0, abs(v)) * smooth(.1, .4, t))
                 self.plume(bone, start, tip, wide, feather, Vector((0, 1, 0)), .045, breadth * .018, 13, True)
 
-    def bill(self, length, deep, color, hook=0.0, tip=None, y=0.0, wide=.8, cere=None, back=.5):
+    def bill(self, length, deep, color, hook=0.0, tip=None, y=0.0, wide=.8, cere=None, back=.5, cere_long=.22):
         root = self.head + Vector((0, y, -self.skull[2] * back))
         reach = self.skull[2] * (1 - back)
         path, radii = [], []
@@ -241,7 +241,7 @@ class Bird:
 
         def shade(t):
             c = blend(color, tip or color, smooth(.6, .9, t))
-            return blend(cere, c, smooth(share + .05, share + .22, t)) if cere else c
+            return blend(cere, c, smooth(share + cere_long - .17, share + cere_long, t)) if cere else c
         self.model.tube("head", path, radii, shade, 14, wide, side=(1, 0, 0))
 
     def eyes(self, yaw, y, radius, iris, pupil=.62, pitch=0.0, depth=.72, z=0.0):

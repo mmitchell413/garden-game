@@ -51,7 +51,7 @@ def red_tailed_hawk():
         return blend(col, dark, max(.8 * smooth(.90, .97, c), .85 * smooth(.84, .98, t)))
     b.open(lambda t, c: blend(blend(brown, dark, .5 * smooth(.45, .7, c) * (.5 + .5 * sin(c * 34))), dark, .75 * smooth(.76, .95, t)), under)
     b.eyes(.88, .028, .046, "6d432c", .60, depth=.60, z=-.03)
-    b.bill(.062, .062, "5f5a60", hook=.095, tip="38323a", y=-.018, cere="dcc05c", wide=.70)
+    b.bill(.062, .062, "5f5a60", hook=.095, tip="38323a", y=-.018, cere_long=.11, cere="dcc05c", wide=.70)
     for s in (-1, 1):
         at, _ = b.model.seat((s * .80, .38, -.66), b.head + Vector((0, .02, -.03)), .008)
         b.model.tube("head", [at + Vector((s * .004, -.010, -.050)), at + Vector((s * .008, .0, 0)), at + Vector((s * .004, .006, .055))], [.008, .022, .007], "6a4a38", 9)
@@ -240,7 +240,10 @@ def bobwhite():
         # Rust-red flanks with pale streaks.
         flank = smooth(.40, .50, a) * smooth(.74, .64, a)
         c = blend(c, blend(rust, white, .8 * dabs(across, u, 24, 7, .20, .45)), .85 * flank)
-        c = blend(c, rust, .8 * smooth(.18, .26, u) * smooth(.44, .36, u))
+        c = blend(c, rust, .8 * smooth(.14, .22, u) * smooth(.44, .36, u))
+        # A clean white throat, closed by a black necklace.
+        c = blend(c, white, smooth(.44, .52, a) * smooth(.335, .355, u))
+        c = blend(c, dark, .95 * smooth(.40, .48, a) * (1 - smooth(.024, .040, abs(u - .325 - .10 * smooth(.62, .46, a)))))
         # He has a white brow and a white throat with black between them.
         h = blend(rust, dark, smooth(.055, .035, q.y) * .5)
         h = blend(h, white, 1 - smooth(.013, .020, abs(q.y - .044 + .16 * max(0, q.z))))
@@ -326,12 +329,12 @@ def deer_mouse():
 
 
 def cottontail():
-    hare("cottontail", "a58a70", "66533f", "c98a58", .335, "8d745c")
+    hare("cottontail", "a58a70", "5f4c3a", "c4753f", .335, "8d745c")
 
 
 def ground_squirrel():
     m = Mammal("ground_squirrel", hips=(.160, .135), chest=(.148, -.105), rump=.094, belly=.090, ribs=.078, head=(.205, -.215), skull=(.069, .062, .082),
-               muzzle=(.044, .039, .033, .010), legs=(.042, .021, .021), tail=(5, .30, .022, .031, .035, .031, .010, -.10), voxel=.0068, triangles=11000, neck=1.0, waist=.012, cheeks=.036, feet=(1.2, 1.9), brow=.24)
+               muzzle=(.044, .039, .033, .010), legs=(.042, .021, .021), tail=(5, .30, .022, .031, .035, .031, .010, -.10), voxel=.0068, triangles=11000, neck=1.0, waist=.012, cheeks=.036, feet=(1.2, 1.9), brow=.24, fine=True)
     buff, dark, cream = "c79c66", "5d4030", "f4e3bf"
 
     def coat(p, n, own, t):
@@ -370,7 +373,7 @@ def ground_squirrel():
 
 
 def eastern_mole():
-    digger("eastern_mole", "71605a", "b0a097", "e8ab9c", muzzle=(.135, .042, .032, .006), tail=(2, .060, .017, .010, .30), bare=.135, spade=1.22, eyes=False)
+    digger("eastern_mole", "71605a", "b0a097", "e8ab9c", muzzle=(.135, .060, .031, .004), tail=(2, .060, .017, .010, .30), bare=.170, spade=1.22, eyes=False)
 
 
 def raccoon():
@@ -504,7 +507,7 @@ def dung_beetle():
     black, sheen = "3b363d", "77707c"
     floor = .022 + H * .24
     m = b.model
-    m.joint("ball", "body", (0, R, L * .5 + R * .80))
+    m.joint("ball", "body", (0, R, L * .5 + R * .94))
 
     def case(u, a):
         c = blend(black, sheen, .60 * smooth(.40, .0, abs(a - .36)))
@@ -569,7 +572,7 @@ def rainbow_scarab():
     b.eye(W * .21, H * .14, .012, (.0062, .0066, .0070), "241f24")
     b.membranes(L * .60, W * .42)
     b.legs(blend(black, green, .35), black, thigh=1.6, spines=3)
-    b.feelers(((.006, 0, -.012), (.026, .004, -.024), (.035, .007, -.030)), (.0026, .0022, .0022), "a5673f", club=.016)
+    b.feelers(((.010, .002, -.008), (.034, .012, -.016), (.046, .018, -.016)), (.0026, .0022, .0022), "a5673f", club=.016)
     m.save()
 
 
@@ -612,7 +615,7 @@ def carolina_mantis():
         return blend(c, pale, .5 * smooth(.3, .8, own.get("head", 0)) * smooth(.02, -.02, p.y - chin.y))
     m.flesh(.0034, 7500, coat, grip=170)
     for side, s in SIDES:
-        m.orb("head", chin + Vector((s * .0245, .0150, -.0030)), (.0108, .0128, .0112), lambda out: blend(blend("b9c27a", "d8d79a", .4 * out.y), "2b2526", (1 - smooth(.10, .20, sqrt((out.x - s * .30) ** 2 + (out.y - .05) ** 2))) * (out.z < 0)), n=22)
+        m.orb("head", chin + Vector((s * .0262, .0155, -.0036)), (.0108, .0128, .0112), lambda out: blend(blend("b9c27a", "d8d79a", .4 * out.y), "2b2526", (1 - smooth(.26, .42, sqrt((out.x - s * .42) ** 2 + (out.y - .05) ** 2))) * (out.z < 0)), n=22)
         # Wings like dry leaves, shorter than the body.
         rings = []
         for i in range(24):

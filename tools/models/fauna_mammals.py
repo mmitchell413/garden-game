@@ -8,7 +8,7 @@ from critter import (Creature, Vector, blend, cos, dabs, pi, sin, smooth, sqrt, 
 
 class Mammal:
     def __init__(self, name, *, hips, chest, rump, belly, ribs, head, skull, muzzle, legs, tail, voxel, triangles=9500,
-                 neck=.9, waist=0.0, cheeks=.0, arms=None, feet=(1.0, 1.0), stance=.62, brow=.3, hands=True):
+                 neck=.9, waist=0.0, cheeks=.0, arms=None, feet=(1.0, 1.0), stance=.62, brow=.3, hands=True, fine=False):
         """In gnome heights. "hips" and "chest" are [height, z] of the spine's ends, "head" the middle
         of the skull. "rump", "belly" and "ribs" are radii, "skull" is [wide, tall, long]. "muzzle" is
         [length, wide, tall, drop]. "legs" is [thigh, shin, paw] radii. "tail" is [links, length,
@@ -38,7 +38,7 @@ class Mammal:
             joints["hock_" + side] = ("knee_" + side, (hx, hy * .24, hips.z + hy * .22))
             joints["foot_" + side] = ("hock_" + side, (hx, legs[2] * .75, hips.z + hy * .02))
         self.model = m = Creature(name, joints)
-        self.voxel, self.triangles = voxel, triangles
+        self.voxel, self.triangles, self.fine = voxel, triangles, fine
         # One long body, thick enough that no ball shows.
         steps = 15
         for i in range(steps):
@@ -90,7 +90,9 @@ class Mammal:
         def color(p, n, own):
             t = (p.z - a.z) / (b.z - a.z)
             return coat(p, n, own, t)
-        self.model.flesh(self.voxel, self.triangles, color, shape)
+        # A small one bends closer to its joints. Four bones at most move one point, and a wide
+        # blend would drop a fifth in steps.
+        self.model.flesh(self.voxel, self.triangles, color, shape, grip=24.0 * max(1.0, .40 / self.hips.y) if self.fine else 24.0)
 
     def under(self, p, n, own):
         """From 0 on the back to 1 on the belly, softly."""
@@ -198,7 +200,7 @@ def mouse(name, brown="b5845a", dark="8c6243", flank="cf9a63", white="f3e9da", e
     """"tail" is the color of its upper side, for one with a white side below, and "low" how much
     farther up its sides the white reaches."""
     m = Mammal(name, hips=(.150, .125), chest=(.135, -.055), rump=.100, belly=.098, ribs=.080, head=(.190, -.165), skull=(.072, .066, .080),
-               muzzle=(.050, .040, .034, .010), legs=(.040, .018, .018), tail=(7, .42, .013, .005, -.10), voxel=.0066, neck=.95, waist=.015, feet=(1.1, 2.1), brow=.32)
+               muzzle=(.050, .040, .034, .010), legs=(.040, .018, .018), tail=(7, .42, .013, .005, -.10), voxel=.0066, neck=.95, waist=.015, feet=(1.1, 2.1), brow=.32, fine=True)
     pink = "e3aa9b"
 
     def coat(p, n, own, t):
@@ -250,7 +252,7 @@ def digger(name, velvet="4d4650", sheen="7b7080", pink="e2a196", muzzle=(.095, .
             a = palm + way * (.060 - .012 * u * u) + turn * (u * .046 * spade)
             b = a + way * .050 + turn * (u * .014) - over * .012
             m.model.tube("wrist_" + side, [a, a.lerp(b, .5) + over * .003, b], [.0105, .008, .0015], "f4e3cc", 8)
-    at = m.nose((.026, .020, .016), "eeb0a4", .05)
+    at = m.nose((.026, .020, .016) if eyes else (.021, .017, .014), "eeb0a4", .05)
     for s in (-1, 1):
         m.model.orb("head", at + Vector((s * .009, .001, -.0145)), (.0045, .0045, .003), "a5645f", n=8)
     if eyes:

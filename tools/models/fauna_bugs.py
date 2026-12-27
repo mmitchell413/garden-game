@@ -124,7 +124,7 @@ def ladybug(name, red, spots, W=.098, lines=False):
 
     def shield(u, a):
         if lines:
-            return blend(black, white, max(smooth(.66, .76, a), 1 - smooth(.045, .085, abs(a - .36 + .24 * u) + .6 * max(0, abs(u - .52) - .22))))
+            return blend(black, white, max(1 - smooth(.025, .050, abs(a - .70)), 1 - smooth(.034, .060, abs(a - .36 + .26 * u) + .6 * max(0, abs(u - .52) - .22))))
         return blend(black, white, 1 - smooth(.8, 1.0, sqrt(((u - .36) / .26) ** 2 + ((a - .62) / .24) ** 2)))
     b.dome("body", -L * .47, -L * .20, W * .36, floor, .012 + H * .70, shield, square=2.4, **({"rows": 44, "around": 60} if lines else {}))
     b.dome("head", -L * .56, -L * .36, W * .21, floor + .002, .012 + H * .46, lambda u, a: blend(black, white, .95 * (1 - smooth(.8, 1.1, sqrt(((u - .48) / .16) ** 2 + ((a - .42) / .13) ** 2)))), square=2.2)
@@ -232,8 +232,9 @@ def grasshopper(name, green="85a24c", pale="c3cc7e", brown="9c7a50", dark="5b4a3
             z = -.058 + .205 * wing * t
             tall = .0185 * sqrt(max(0, 1 - (max(0, t - .5) / .5) ** 2.6)) * smooth(-.12, .12, t) + .0006
             top = on(z) + .0285 - .007 * t
-            out = .0235 * (1 - .55 * t)
-            rings.append([(Vector((s * (.004 + out * smooth(0, 1, .5 - .5 * c) + .0014 * sin(a)), top - tall * 1.7 * (.5 - .5 * c), z)), blend(brown, blend(green, dark, .3), .5 + .4 * sin((.5 - .5 * c) * 16 + t * 5))) for a, c in ((tau * j / 14, cos(tau * j / 14)) for j in range(14))])
+            # They close over each other at the back, and end in a round tip.
+            out = .0235 * (1 - .55 * t) * sqrt(max(.002, 1 - (max(0, t - .66) / .34) ** 2.4))
+            rings.append([(Vector((s * (.004 - .0062 * smooth(.35, .75, t) + out * smooth(0, 1, .5 - .5 * c) + .0014 * sin(a)), top - tall * 1.7 * (.5 - .5 * c), z)), blend(brown, blend(green, dark, .3), .5 + .4 * sin((.5 - .5 * c) * 16 + t * 5))) for a, c in ((tau * j / 14, cos(tau * j / 14)) for j in range(14))])
         m.surface(rings, "body")
     b.eye(.0165, .020, -.012, (.0070, .0105, .0085), "5a3d2e")
     b.legs(green, shin or brown, thigh=1.25, hind=2.5, spines=3)
