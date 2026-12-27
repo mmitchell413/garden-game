@@ -23,6 +23,8 @@ const NEED_ICON := 34
 
 ## Recipes that turned up since this player last looked at them.
 static var unseen: Array[String] = []
+## How well everybody knew each companion when the garden last changed.
+static var _bonds: Dictionary[String, int] = {}
 
 var catalog := preload("res://src/ui/inventory_catalog.gd").new()
 var details_scroll := ScrollContainer.new()
@@ -38,6 +40,8 @@ var _destination := ""
 var _more := CozyTheme.secondary(CozyTheme.button("", _follow))
 var _story := CozyTheme.note()
 var _lesson := ""
+## Or the companion who has to be a closer friend first.
+var _companion := ""
 var _harvest_recipes := false
 var _from_build := ""
 var _last_marked: Button
@@ -161,7 +165,19 @@ static func announce(recipes: Array[String]) -> void:
 			unseen.append(id)
 
 
+## Marks what a closer friendship has just opened.
+static func watch_friends() -> void:
+	var market := Session.garden.market
+	for kind in PieceKind.all():
+		if kind.friend != "" and _bonds.get(kind.friend, Market.BEST) < kind.friend_step and market.knows(kind):
+			announce([kind.id] as Array[String])
+	for id: String in Market.COMPANIONS:
+		_bonds[id] = market.bond(id)
+
+
 func reset() -> void:
+	_bonds.clear()
+	watch_friends()
 	catalog.reset()
 	_chosen.clear()
 	unseen.clear()
@@ -636,6 +652,7 @@ func _describe(id: String) -> void:
 	_story.hide()
 	_risk = ""
 	_lesson = ""
+	_companion = ""
 	_place.visible = id != "" and _page == CRAFT and _ready_count(id) > 0
 	if id == "":
 		_act.text = "Clear filters" if catalog.filtered() else "Go to Craft" if _page == DECORATIONS else "Browse all plants"
@@ -819,6 +836,13 @@ func _show_recipe(kind: PieceKind, count: int) -> void:
 		_facts.text = asked_for
 		_facts.show()
 	_act.text = "Craft another" if count else "Craft it"
+	if not market.knows(kind) and kind.friend != "":
+		_companion = kind.friend
+		_kind.text = "Opens at friendship step %d with %s · now %d" % [kind.friend_step, Market.COMPANIONS[kind.friend], market.bond(kind.friend)]
+		_facts.text = catalog.location(kind)
+		_facts.show()
+		_act.text = "See " + Market.COMPANIONS[kind.friend]
+		return
 	if not market.knows(kind):
 		_lesson = kind.teacher
 		var teacher := Neighbor.find(kind.teacher)
@@ -886,6 +910,9 @@ func _on_act() -> void:
 		CRAFT:
 			if _lesson != "":
 				link.emit("neighbors", _lesson, "")
+				return
+			if _companion != "":
+				link.emit("companions", _companion, "")
 				return
 			if _risk != "" and _confirm != _risk:
 				_confirm = _risk

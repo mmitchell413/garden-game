@@ -5,7 +5,7 @@ extends Node3D
 ## and out of the beds, and picks a dry spot close by to rest. Zen and Junior each have habits of
 ## their own.
 
-enum Mode { REST, STROLL, TRAIL, LEAD }
+enum Mode { REST, STROLL, TRAIL, LEAD, NEST }
 
 const NEAR := 2.1
 ## Farther off than this, or through a door, it has found a way of its own.
@@ -20,6 +20,14 @@ const STEP := 0.4
 const HUSH_SECONDS := 3.0
 ## How much room two animals leave each other.
 const ELBOW_ROOM := 1.15
+## The places made for the animals. Nobody else lies down there.
+const NESTS: Array[String] = ["willow_basket", "dog_cushion"]
+## It goes to its own place when that is this close to its gnome, and stays there until the gnome is
+## farther off than the leash.
+const NEST_REACH := 7.5
+const NEST_LEASH := 10.0
+## Seconds before it wants to go there again.
+const NEST_WAIT := 50.0
 
 ## The name in Market.COMPANIONS.
 var id := ""
@@ -35,6 +43,9 @@ var sleep_after := 55.0
 var side := -1.0
 ## A camera this close would look through it.
 var too_close := 0.62
+## The kind of piece that is its own place to lie, and where it lies on that.
+var nest_kind := ""
+var nest_spot := Vector3.ZERO
 ## The other animals, whom it leaves some room.
 var others: Array[Pet] = []
 ## The player it keeps company: whoever last waved to it or stroked it.
@@ -59,6 +70,10 @@ var _slope := 0.0
 var _look_again := 0.0
 var _glance := 0.0
 var _turn_to := NAN
+var _nest_id := 0
+var _nest_at := Vector3.INF
+var _nest_yaw := 0.0
+var _nest_wait := 15.0
 var _friend_at := Vector3.INF
 var _was_at: Dictionary[int, Vector3] = {}
 var _state := {}
@@ -123,6 +138,8 @@ func rest() -> void:
 	_calm = 0.0
 	_turn_to = NAN
 	stare_at = Vector3.INF
+	_nest_at = Vector3.INF
+	_nest_wait = 15.0
 
 
 ## Somebody waved, so it comes over.
@@ -130,9 +147,13 @@ func call_over(id: int) -> void:
 	friend = id
 	if not visible:
 		return
+	if _mode == Mode.NEST:
+		_mode = Mode.REST
 	if _mode == Mode.REST:
 		_calm = 0.0
 		_left = 0.0
+	_nest_at = Vector3.INF
+	_nest_wait = NEST_WAIT
 	_glance = 3.0
 	if _hush <= 0.0:
 		_hush = HUSH_SECONDS
@@ -228,6 +249,8 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 				_set_off(gnome, map)
 			else:
 				_walk(delta, 1.35)
+		Mode.NEST:
+			_go_to_nest(gnome, map, away, delta)
 		Mode.LEAD:
 			_lead(gnome, map, away, delta)
 		Mode.TRAIL when _follows != gnome.peer_id:
@@ -269,6 +292,7 @@ func _turn_up(gnome: Gnome, map: MapData) -> void:
 	position = spot if spot.is_finite() else gnome.position + gnome.basis * Vector3(-0.9, 0.0, 0.5)
 	rotation.y = _towards(gnome) + 0.5
 	_is_here = true
+	_nest_at = Vector3.INF
 	_path.clear()
 	_speed = 0.0
 	_settle(PetModel.Pose.SIT, 6.0)
@@ -286,6 +310,13 @@ func _settle(pose: PetModel.Pose, seconds: float) -> void:
 func _stay(gnome: Gnome, map: MapData, away: float, is_moving: bool, delta: float) -> void:
 	_speed = move_toward(_speed, 0.0, 9.0 * delta)
 	_left -= delta
+	var is_nested := _is_in_nest()
+	if is_nested and not _nest_is_there():
+		_left = 0.0
+		_nest_at = Vector3.INF
+		is_nested = false
+	_nest_wait -= delta
+	var reach := NEST_LEASH if is_nested else leash
 	if _pet_left > 0.0:
 		# Nobody gets up in the middle of this.
 		_left = maxf(_left, 2.0)
@@ -293,16 +324,16 @@ func _stay(gnome: Gnome, map: MapData, away: float, is_moving: bool, delta: floa
 			_calm = 0.0
 		if _is_busy():
 			model.pose = PetModel.Pose.SIT
-		if away < leash + 1.0:
+		if away < reach + 1.0:
 			_turn(delta)
 			return
 	if model.pose == PetModel.Pose.STRETCH:
 		# It gets up early for a gnome in a hurry.
-		if _left <= 0.0 or away > leash + 1.5:
+		if _left <= 0.0 or away > reach + 1.5:
 			_set_off(gnome, map)
 		return
-	if away > leash:
-		if model.pose in [PetModel.Pose.LIE, PetModel.Pose.SLEEP] and away < 7.0:
+	if away > reach:
+		if model.pose in [PetModel.Pose.LIE, PetModel.Pose.SLEEP] and away < maxf(7.0, reach + 0.5):
 			_settle(PetModel.Pose.STRETCH, STRETCH_SECONDS)
 		else:
 			_set_off(gnome, map)
@@ -315,8 +346,14 @@ func _stay(gnome: Gnome, map: MapData, away: float, is_moving: bool, delta: floa
 		return
 	if _left > 0.0:
 		return
-	var night := SkyRig.darkness(Session.clock.hour) > 0.5
-	var patience := 0.5 if night else 1.0
+	var patience := 0.5 if SkyRig.darkness(Session.clock.hour) > 0.5 else 1.0
+	if is_nested:
+		_doze(patience)
+		return
+	if _nest_wait <= 0.0 and model.pose not in [PetModel.Pose.BELLY, PetModel.Pose.SHAKE]:
+		_nest_wait = 8.0
+		if (_calm > lie_after * 0.5 * patience or _dice.randf() < 0.35) and _head_for_nest(gnome, map):
+			return
 	if _calm > sleep_after * patience:
 		_settle(PetModel.Pose.SLEEP, 6.0)
 	elif _calm > lie_after * patience:
@@ -325,12 +362,93 @@ func _stay(gnome: Gnome, map: MapData, away: float, is_moving: bool, delta: floa
 		_find_something(gnome, map)
 
 
+func _is_in_nest() -> bool:
+	return _nest_at.is_finite() and _flat(position, _nest_at) < 0.3
+
+
+## Somebody can pack it up or move it at any time.
+func _nest_is_there() -> bool:
+	var piece: Dictionary = Session.garden.layout.pieces.get(_nest_id, {})
+	return piece.get("kind") == nest_kind and _flat(_lying_on(piece), _nest_at) < 0.05 and absf(angle_difference(piece["turn"] + PI, _nest_yaw)) < 0.05
+
+
+func _lying_on(piece: Dictionary) -> Vector3:
+	return DecorSpots.place_of(piece) + Basis(Vector3.UP, piece["turn"]) * nest_spot
+
+
+## Sets off to its own place, if that is near its gnome and there is an open way.
+func _head_for_nest(gnome: Gnome, map: MapData) -> bool:
+	var pieces := Session.garden.layout.pieces
+	var nearest := NEST_REACH
+	_nest_at = Vector3.INF
+	for piece_id in pieces:
+		var piece := pieces[piece_id]
+		if piece["kind"] != nest_kind or piece["inside"] != _is_indoors(position):
+			continue
+		var spot := _lying_on(piece)
+		var gap := _flat(spot, gnome.position)
+		if gap < nearest and gap > 0.8 and others.all(func(other: Pet) -> bool: return not other.visible or _flat(other.position, spot) > 0.9):
+			nearest = gap
+			_nest_id = piece_id
+			_nest_at = spot
+			_nest_yaw = piece["turn"] + PI
+	if not _nest_at.is_finite():
+		return false
+	_nest_at = _ground(_nest_at, _nest_at.y)
+	if not _nest_at.is_finite():
+		return false
+	if can_walk(position, _nest_at, map):
+		_path.assign([_nest_at])
+	elif can_walk(position, gnome.position, map) and can_walk(gnome.position, _nest_at, map):
+		_path.assign([gnome.position, _nest_at])
+	else:
+		_nest_at = Vector3.INF
+		return false
+	_mode = Mode.NEST
+	_stuck = 0.0
+	return true
+
+
+func _go_to_nest(gnome: Gnome, map: MapData, away: float, delta: float) -> void:
+	if away > NEST_LEASH or not _nest_is_there():
+		_set_off(gnome, map)
+		return
+	if _pet_left > 0.0:
+		_speed = move_toward(_speed, 0.0, 9.0 * delta)
+		model.pose = PetModel.Pose.SIT
+		return
+	_walk(delta, 1.6)
+	if _mode == Mode.REST and _is_in_nest():
+		_settle(PetModel.Pose.SIT, 2.2)
+		_turn_to = _nest_yaw
+
+
+## A nap in its own place: it sits, lies down and falls asleep. It sleeps on while its gnome rests.
+func _doze(patience: float) -> void:
+	if model.pose != PetModel.Pose.SLEEP and absf(angle_difference(rotation.y, _nest_yaw)) > 0.2:
+		# Somebody petted it from the side.
+		_settle(PetModel.Pose.SIT, 1.8)
+		_turn_to = _nest_yaw
+		return
+	match model.pose:
+		PetModel.Pose.LIE:
+			_settle(PetModel.Pose.SLEEP, _dice.randf_range(30.0, 50.0))
+		PetModel.Pose.SLEEP when _calm < sleep_after * patience:
+			_nest_wait = NEST_WAIT
+			_settle(PetModel.Pose.STRETCH, STRETCH_SECONDS)
+		PetModel.Pose.SLEEP:
+			_left = 6.0
+		_:
+			_settle(PetModel.Pose.LIE, _dice.randf_range(9.0, 15.0))
+
+
 ## A few steps to somewhere else close by.
 func _stroll(gnome: Gnome, map: MapData) -> void:
 	var spot := _spot_near(gnome, map, position)
 	if not spot.is_finite():
 		_settle(PetModel.Pose.SIT, 4.0)
 		return
+	_nest_at = Vector3.INF
 	_mode = Mode.STROLL
 	_stuck = 0.0
 	_path.assign([spot])
@@ -340,6 +458,7 @@ func _stroll(gnome: Gnome, map: MapData) -> void:
 func _set_off(gnome: Gnome, map: MapData) -> void:
 	_mode = Mode.TRAIL
 	_follows = gnome.peer_id
+	_nest_at = Vector3.INF
 	model.pose = PetModel.Pose.STAND
 	_stuck = 0.0
 	_look_again = 0.5
@@ -503,6 +622,9 @@ func _is_comfortable(spot: Vector3, map: MapData) -> bool:
 	for other in others:
 		var bed: Vector3 = other.position if other._path.is_empty() else other._path[-1]
 		if other.visible and _flat(bed, spot) < ELBOW_ROOM:
+			return false
+	for piece: Dictionary in Session.garden.layout.pieces.values():
+		if piece["kind"] in NESTS and _flat(DecorSpots.place_of(piece), spot) < 1.1:
 			return false
 	if _is_indoors(spot):
 		return _has_room(spot)

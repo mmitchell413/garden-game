@@ -650,6 +650,15 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			pass
 		"checked_blanket", "footprint_mat", "hat_pegs", "pressed_bloom", "copper_pans":
 			pass
+		"zen_portrait", "junior_portrait", "clover_portrait":
+			pass
+		"willow_basket":
+			# As high as the cushion inside, for Zen's feet.
+			_add_mound(body, Vector2(1.76, 1.64), 0.12)
+		"dog_cushion":
+			_add_mound(body, Vector2(1.6, 2.2), 0.13)
+		"landing_rail":
+			Props.add_box(body, Vector3(1.0, 0.96, 0.14), Vector3.UP * 0.48)
 		"toadstool_seat":
 			Props.add_box(body, Vector3(0.24, 0.3, 0.24), Vector3.UP * 0.15)
 			Props.add_box(body, Vector3(0.62, 0.24, 0.62), Vector3.UP * 0.38)
@@ -834,6 +843,20 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 		"flower_sign":
 			Props.add_box(body, Vector3(0.21, 1.32, 0.21), Vector3(0, 0.66, 0))
 			Props.add_box(body, Vector3(1.24, 0.44, 0.25), Vector3(0, 1, 0))
+
+
+## Something low and soft, with sloping sides to walk up.
+func _add_mound(body: StaticBody3D, size: Vector2, height: float) -> void:
+	var mound := ConvexPolygonShape3D.new()
+	var points := PackedVector3Array()
+	for corner: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+		var foot := corner * size
+		var top := foot - corner.sign() * height * 1.6
+		points.append_array([Vector3(foot.x, -0.02, foot.y), Vector3(top.x, height, top.y)])
+	mound.points = points
+	var shape := CollisionShape3D.new()
+	shape.shape = mound
+	body.add_child(shape)
 
 
 ## The stones at the foot of a round gate, with a gentle slope up on both sides.

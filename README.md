@@ -250,6 +250,11 @@ out the day's find or something to gather outside the garden fence and leads you
 times a day. As your best friend, Zen keeps watch by day too, and Junior brings you two of the
 garden's materials once a day.
 
+A devoted companion, at step 4, deserves a place of its own. Craft Zen's willow basket, Junior's big
+cushion and Clover's landing rail under **Inventory → Craft**, and place them like any decoration. Zen and
+Junior nap in theirs when you are close by, in the garden or in the cottage, and Clover lands on her
+rail while you work near it. At step 5 you can frame a portrait of each for the cottage wall.
+
 Open **Journal → Companions** with **J** to choose who comes along: Zen, Junior and Clover, together or not at all.
 Choose **Stay here** to keep an animal in their current spot. Clover finishes landing
 and Zen and Junior can still be petted. They wait there even if you travel or reload the garden.
@@ -543,7 +548,8 @@ for the slide, lookout, three games, umbrella crock and kitchen pieces. Run
 `blender --background --python tools/models/players.py` for the theatre, play market,
 flower crowns, tiny neighbors, boot scraper, quilt and crate. All three scripts
 accept a selection after `--`. For instance, `-- seed_pairs` builds the board and
-all four kinds of tile. Run the finish step above, then let Godot import the results.
+all four kinds of tile. `tools/models/cozy.py` makes the companions' places and picture frames, and
+`tools/icons/bake_portraits.tscn` paints their portraits. Run the finish step above, then let Godot import the results.
 Use `tools/icons/bake_icons.gd` to render model references in `.godot/item_renders/`.
 The inventory uses separate painted icons in `assets/ui/items/`. Match the piece ID
 to the PNG filename and center each silhouette on a transparent 192 × 192 canvas

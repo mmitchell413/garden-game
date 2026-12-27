@@ -169,6 +169,7 @@ func _make_views() -> void:
 	_craft.packet_chosen.connect(_equip)
 	_craft.notice.connect(tell)
 	_craft.link.connect(_follow)
+	_companions.link.connect(_follow)
 	_today.crop_wanted.connect(_find_crop)
 	_places.crop_wanted.connect(_find_crop)
 	_journal.naming_wanted.connect(func(variety: String) -> void:
@@ -282,6 +283,8 @@ func _follow(to_page: String, id: String, query: String) -> void:
 	if to_page == "plants":
 		_journal.remember(id)
 		_go_to("journal", "plants")
+	elif to_page == "companions":
+		_go_to("journal", "companions")
 	elif to_page == "neighbors":
 		_places.selected = id
 		_go_to("places", "neighbors")
