@@ -686,9 +686,11 @@ func _prompt_top() -> float:
 		return -120.0
 	if _belt.at_fish_point:
 		return 132.0
-	if _belt.is_by_cat:
-		# He may be lying at the gnome's feet.
-		return 176.0
+	if _belt.pet_target != "":
+		# The animal may be lying at the gnome's feet.
+		# Never over the tools, or what they say about themselves.
+		var lowest := _toolbar.top() - size.y / 2.0 - _prompt.get_combined_minimum_size().y - 8.0
+		return minf(176.0, lowest) if _toolbar.visible else 176.0
 	if _hive or _story_spot != "" or _belt.indoors():
 		return 132.0
 	return 104.0 if _belt.node_target else 26.0
@@ -1199,8 +1201,9 @@ func _prompt_text() -> String:
 		var focus := _world.wildlife.focus(camera, get_viewport_rect())
 		if focus.has("guest") and (not focus.known or outing.active("wings")):
 			var is_new_roamer: bool = _world.wildlife.subject(focus.guest) is Roamer and not focus.known
-			return "{camera}   Photograph it for the journal" if is_new_roamer else "{camera}   Photograph the %s" % focus.animal
-		if focus.has("hint") and _belt.target.is_empty():
+			var photo := "{camera}   Photograph it for the journal" if is_new_roamer else "{camera}   Photograph the %s" % focus.animal
+			return ("%s\n%s" % [photo, _belt.pet_prompt()]).strip_edges()
+		if focus.has("hint") and _belt.target.is_empty() and _belt.pet_target == "":
 			return "{camera}   Wildlife photo"
 	if _belt.is_brushing():
 		return ""
@@ -1219,8 +1222,8 @@ func _prompt_text() -> String:
 		return ("Pollen on the brush. Now brush %s\n%s" % [_parent_title(_belt.cross_partner), _offer_prompt().replace("\n\n", "\n")]).strip_edges()
 	if _belt.seat_target != Session.NO_SEAT:
 		return ("%s\n{interact}   Sit down" % _offer_prompt()).strip_edges()
-	if _belt.is_by_cat:
-		return ("%s\n%s" % [_offer_prompt(), ToolBelt.PET]).strip_edges()
+	if _belt.pet_target != "":
+		return ("%s\n%s" % [_offer_prompt(), _belt.pet_prompt()]).strip_edges()
 	if _offer_prompt() == "" and Session.garden.plants.has(_belt.pollen_from):
 		return "%s pollen on the brush" % Species.capitalized(Cross.parent_title(Cross.parent_of(Session.garden.plants[_belt.pollen_from])))
 	return _offer_prompt()

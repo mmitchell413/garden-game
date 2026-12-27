@@ -219,18 +219,20 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			await _look_at(center)
 			_look_at(roamer.center())
 			await _frames(4)
-		"zen":
+		"zen", "junior":
 			# Keeps him in one pose, turned towards the gnome, and looks at him.
-			var cat: Zen = main.world._zen
-			if not cat or not cat.visible:
+			var pet: Pet = main.world._pet(words[0])
+			if not pet or not pet.visible:
 				return false
-			var pose := ["stand", "sit", "lie", "sleep", "stretch", "groom"].find(rest)
+			var pose: int = PetModel.Pose.get(rest.to_upper(), -1)
+			if rest != "" and not pet.model.poses.has(pose):
+				return false
 			if pose >= 0:
-				cat._settle(pose as ZenModel.Pose, 600.0)
-				cat._turn_to = NAN
-				cat.rotation.y = cat._towards(_own()) + 0.5
+				pet._settle(pose as PetModel.Pose, 600.0)
+				pet._turn_to = NAN
+				pet.rotation.y = pet._towards(_own()) + 0.5
 				await _frames(FRAMES_PER_SECOND)
-			_look_at(cat.global_position + Vector3.UP * 0.6)
+			_look_at(pet.global_position + Vector3.UP * 0.6)
 			await _frames(5)
 		"wait":
 			await _frames(roundi(rest.to_float() * FRAMES_PER_SECOND))

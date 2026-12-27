@@ -193,3 +193,35 @@ vec3 tuxedo(vec3 shade, vec2 tag, vec2 spot) {
 	vec3 coat = mix(BLACK * (1.0 + 0.22 * lock), vec3(0.95, 0.92, 0.86) * (1.0 + 0.05 * lock), snowy);
 	return coat * shade;
 }
+
+// Junior. The tag runs from the red gold of his ears at -0.4 to the cream of his feathers at 1,
+// and "spot" is where a point was before he moved, so his hair keeps its lie.
+vec3 golden(vec3 shade, vec2 tag, vec2 spot) {
+	if (tag.x > 72.5) {
+		return shade;
+	}
+	const vec3 RED = vec3(0.67, 0.40, 0.185);
+	const vec3 GOLD = vec3(0.83, 0.605, 0.345);
+	const vec3 CREAM = vec3(0.965, 0.85, 0.655);
+	if (tag.x > 71.5) {
+		return GOLD * 0.97;
+	}
+	if (tag.x > 70.5) {
+		float d = length(spot);
+		vec3 iris = mix(vec3(0.27, 0.125, 0.06), vec3(0.50, 0.27, 0.11), smoothstep(0.35, -0.75, spot.y));
+		iris *= 1.0 - 0.72 * smoothstep(0.66, 0.90, d);
+		iris = mix(iris, vec3(0.055, 0.035, 0.045), dab(spot, vec2(0.47, 0.51)));
+		iris = mix(iris, vec3(1.0, 0.98, 0.9), dab(spot - vec2(-0.27, 0.36), vec2(0.20)));
+		iris += vec3(0.28, 0.24, 0.18) * dab(spot - vec2(0.28, -0.34), vec2(0.10));
+		return iris;
+	}
+	// Long wavy locks that run back and down.
+	float wave = daubs(spot * vec2(7.0, 5.0));
+	vec2 lie = vec2(spot.x + 0.55 * spot.y, spot.y - 0.55 * spot.x) + 0.035 * wave;
+	float lock = daubs(lie * vec2(11.0, 40.0));
+	float hair = daubs(lie * vec2(24.0, 96.0) + 0.5 * wave);
+	float pale = tag.y + 0.13 * lock + 0.05 * wave;
+	vec3 coat = mix(RED, GOLD, smoothstep(-0.45, 0.12, pale));
+	coat = mix(coat, CREAM, smoothstep(0.12, 0.92, pale));
+	return coat * (1.0 + 0.09 * lock + 0.06 * hair) * mix(vec3(0.80, 0.66, 0.62), vec3(1.0), smoothstep(0.45, 1.0, shade.r)) * mix(0.86, 1.0, shade.r);
+}

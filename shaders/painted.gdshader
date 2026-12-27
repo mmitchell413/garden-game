@@ -75,7 +75,9 @@ void fragment() {
 		dye = mix(tint, trim, smoothstep(0.5 - soft, 0.5 + soft, UV2.x));
 	}
 	vec3 base = COLOR.rgb * garden_pigment(dye);
-	if (finish == WILDLIFE && UV.x > 59.5) {
+	if (finish == WILDLIFE && UV.x > 69.5) {
+		base = golden(COLOR.rgb, UV, UV2);
+	} else if (finish == WILDLIFE && UV.x > 59.5) {
 		base = tuxedo(COLOR.rgb, UV, UV2);
 	} else if ((finish == WILDLIFE || finish == SKIN) && UV.x > 0.5) {
 		base = markings(base, local, UV);
@@ -202,6 +204,11 @@ void fragment() {
 			base = mix(base, vec3(0.66, 0.58, 0.63), rim);
 			// Shade never swallows him whole.
 			EMISSION = vec3(0.0050, 0.0036, 0.0068) * (1.0 - step(0.0, UV.y) * (1.0 - lid));
+		}
+		if (abs(UV.x - 72.0) < 0.5) {
+			// Junior's lids belong to the brow too, with a dark lash line.
+			NORMAL = normalize(NORMAL + 1.2 * VIEW_MATRIX[1].xyz + 0.9 * VIEW);
+			base = mix(base, vec3(0.30, 0.17, 0.13), smoothstep(0.80, 0.88, UV.y));
 		}
 		lightness = 0.03;
 	} else if (finish == HAIR) {
@@ -488,7 +495,7 @@ const float BLACK_COAT = 0.78;
 void light() {
 	float sunlight = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * model_light(NORMAL, LIGHT, VIEW, VIEW_MATRIX[1].xyz,
-		sunlight, LIGHT_IS_DIRECTIONAL, 0.36) * (finish == WILDLIFE && UV.x > 59.5 && (UV.y < 0.0 || UV.x > 61.5) ? BLACK_COAT : 1.0);
+		sunlight, LIGHT_IS_DIRECTIONAL, 0.36) * (finish == WILDLIFE && UV.x > 59.5 && UV.x < 69.5 && (UV.y < 0.0 || UV.x > 61.5) ? BLACK_COAT : 1.0);
 	if (finish == BOTANICAL || (finish == JOINERY && metal < 0.01) || finish == PICKET || finish == MASONRY || finish == SLATE) {
 		float face = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 		float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);

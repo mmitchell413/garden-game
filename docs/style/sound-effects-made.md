@@ -64,6 +64,11 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 | `frog` | 1.2 | One small pond frog croaking twice, soft and round, on a quiet night. |
 | `meow` | 1 | One short soft friendly meow from a calm house cat, gentle and sweet. Close-up, dry recording. |
 | `purr` | 3 | Contented cat purring, slow deep soft rumble. Close-up, dry recording. |
+| `woof` | 0.8 | One single friendly low woof from a calm golden retriever, soft, round and warm, happy to see you, short. Close-up, dry recording outdoors, not loud, not aggressive. |
+| `pant` | 2.5 | Happy golden retriever panting gently with its tongue out, soft breathy steady panting, content and relaxed. Close-up, dry recording, quiet, no barking, no wet slobber. |
+| `sniff` | 1.6 | Dog sniffing the grass curiously, a few quick soft nose sniffs in and out. Close-up, dry recording, quiet and gentle. |
+| `shake` | 1.4 | Fluffy long-haired dog shaking its whole body once, soft fast flapping of ears and fur, then stopping. Close-up, dry recording, gentle, no collar, no barking. |
+| `sigh` | 1.8 | Large sleepy dog lying down and letting out one long contented sigh through its nose, soft low warm breath out. Close-up, dry recording, quiet and cozy. |
 | `voice` | 1.3 | Small friendly storybook gnome mumbling a short cheerful wordless greeting, warm gentle murmur, no real words. Close-up, dry recording. |
 | `thunder` | 5 | Soft low thunder rolling far away behind hills, slow and cozy, no crack. |
 | `cue_sprout` | 1.6 | Two soft rising kalimba notes, warm and simple, short game chime. |

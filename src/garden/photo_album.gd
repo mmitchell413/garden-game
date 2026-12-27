@@ -1,7 +1,7 @@
 extends RefCounted
 ## Personal photographs stay on this device, separate from shared garden saves. There is no limit
 ## to how many: each is a file of its own, and only the list of them is kept in memory.
-const ANIMALS := ["Clover", "Robin", "Bee", "Butterfly", "Ladybug", "Frog", "Snail", "Zen"]
+const ANIMALS := ["Clover", "Robin", "Bee", "Butterfly", "Ladybug", "Frog", "Snail", "Zen", "Junior"]
 const SIZE := Vector2i(960, 640)
 const THUMBNAIL := Vector2i(384, 256)
 const LIST := "album.dat"

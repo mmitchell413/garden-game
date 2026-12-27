@@ -100,15 +100,16 @@ func _run_player() -> void:
 
 	# The host's cat is everybody's cat, and a guest can stroke him.
 	var zen := _world._zen
-	_check(await _wait_for(func() -> bool: return zen.visible and not Session.cat.is_empty(), 3.0), "everyone sees Zen")
+	_check(await _wait_for(func() -> bool: return zen.visible and not Session.pets.is_empty(), 3.0), "everyone sees Zen")
 	if _role == "guest" and _slot == 1:
 		# A slower friend may still be checking where this gnome stands.
 		await _seconds(2.5)
 		own.position = zen.position + Vector3(0.9, 0.1, 0.0)
 		await _seconds(0.4)
-		Session.pet_cat()
+		Session.stroke_pet("zen")
 	_check(await _wait_for(func() -> bool: return zen.is_petted(), 9.0), "everyone sees him being petted")
-	_check(await _wait_for(func() -> bool: return zen.position.distance_to(Session.cat.position) < 0.4, 3.0), "Zen is where the host has him")
+	_check(await _wait_for(func() -> bool: return _world._junior.visible and _world._junior.position.distance_to(Session.pets.junior.position) < 0.6, 3.0), "Junior is where the host has him")
+	_check(await _wait_for(func() -> bool: return zen.position.distance_to(Session.pets.zen.position) < 0.4, 3.0), "Zen is where the host has him")
 	if _role == "guest" and _slot == 1:
 		own.position = _corner(_slot) + Vector3.UP * 0.1
 	await _seconds(SETTLE_SECONDS)

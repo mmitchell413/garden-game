@@ -7,6 +7,18 @@ signal chosen(packet: String)
 signal naming_wanted(variety: String)
 signal companions_wanted
 
+## The four-legged companions, and how large they stand on the page.
+const PETS := {
+	"zen": {
+		"name": "Zen", "kind": "Tuxedo cat   ·   Garden cat", "scale": 0.46,
+		"facts": "When Zen is following, wave with {wave} to call him over. Press {interact} beside him to pet him, even when he's staying.",
+	},
+	"junior": {
+		"name": "Junior", "kind": "Golden retriever   ·   Garden dog", "scale": 0.41,
+		"facts": "When Junior is following, wave with {wave} and he comes running. Press {interact} beside him to pet him. Pet him again for a belly rub.",
+	},
+}
+
 const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Mammals", "Finds"]
 enum Group { VISITORS, BUGS, BIRDS, MAMMALS, FINDS }
 ## Where the animals of fauna.gd belong.
@@ -741,16 +753,17 @@ func _show_visitors(move_focus: bool) -> void:
 	_grid.add_child(companion)
 	if move_focus and _habitat == "clover":
 		companion.grab_focus()
-	var cat := CozyTheme.button("Zen\nGarden companion", _show_visitor.bind("zen"))
-	cat.custom_minimum_size = companion.custom_minimum_size
-	cat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cat.add_theme_font_size_override("font_size", 17)
-	cat.icon = ToolIcons.visitor("zen", 42)
-	_mark(cat, true)
-	cat.focus_entered.connect(_show_visitor.bind("zen"))
-	_grid.add_child(cat)
-	if move_focus and _habitat == "zen":
-		cat.grab_focus()
+	for id: String in PETS:
+		var pet := CozyTheme.button(PETS[id].name + "\nGarden companion", _show_visitor.bind(id))
+		pet.custom_minimum_size = companion.custom_minimum_size
+		pet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pet.add_theme_font_size_override("font_size", 17)
+		pet.icon = ToolIcons.visitor(id, 42)
+		_mark(pet, true)
+		pet.focus_entered.connect(_show_visitor.bind(id))
+		_grid.add_child(pet)
+		if move_focus and _habitat == id:
+			pet.grab_focus()
 	for habitat: String in Market.VISITOR_GIFTS:
 		var guest: String = Market.VISITOR_NAMES[habitat]
 		var status := "Recorded" if portraits.has(habitat) else "How to photograph"
@@ -950,19 +963,21 @@ func _show_clover() -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
-func _show_zen() -> void:
-	_name.text = "Zen"
-	_kind.text = "Tuxedo cat   ·   Garden cat"
-	_facts.text = Controls.fill("When Zen is following, wave with {wave} to call him over. Press {interact} beside him to pet him, even when he's staying.")
-	_record.text = "Zen can wait indoors or out. Choose Follow me to bring him back."
+func _show_pet(id: String) -> void:
+	var pet: Dictionary = PETS[id]
+	_name.text = pet.name
+	_kind.text = pet.kind
+	_facts.text = Controls.fill(pet.facts)
+	_record.text = "%s can wait indoors or out. Choose Follow me to bring him back." % pet.name
 	_model.mesh = null
 	_model.rotation.y = PI - 0.42
-	_visitor_model = ZenModel.new()
-	_visitor_model.pose = ZenModel.Pose.SIT
-	_model.add_child(_visitor_model)
-	_visitor_model.snap()
-	_visitor_model.scale = Vector3.ONE * 0.46
-	_visitor_model.position.y = -0.32
+	var animal: PetModel = JuniorModel.new() if id == "junior" else ZenModel.new()
+	_visitor_model = animal
+	animal.pose = PetModel.Pose.SIT
+	_model.add_child(animal)
+	animal.snap()
+	animal.scale = Vector3.ONE * float(pet.scale)
+	animal.position.y = -0.32
 	_camera.position = Vector3(0, 0.29, 1.35)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
@@ -1030,8 +1045,8 @@ func _show_visitor(habitat: String) -> void:
 	if habitat == "clover":
 		_show_clover()
 		return
-	if habitat == "zen":
-		_show_zen()
+	if habitat in PETS:
+		_show_pet(habitat)
 		return
 	var bee := habitat == "bee_hotel"
 	var seen := Session.garden.market.visits.has(habitat)
