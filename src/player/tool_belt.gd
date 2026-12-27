@@ -397,7 +397,7 @@ func room_prompt() -> String:
 func _find_game() -> void:
 	for id in Session.garden.layout.pieces:
 		var piece := Session.garden.layout.pieces[id]
-		if _gnome.is_sitting and piece.kind not in ["seed_pairs", "bee_and_snail"]:
+		if _gnome.is_sitting and piece.kind not in Minigame.SEATED:
 			continue
 		if piece.kind in Minigame.KINDS:
 			var pose := BuildView.pose_of(piece).affine_inverse()

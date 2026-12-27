@@ -13,7 +13,7 @@ const GROUPS: Array[String] = ["beds", "paths", "water", "supports", "covers", "
 const SHELVES: Dictionary[String, String] = {
 	"seats": "Seats and tables", "lights": "Lights and fire", "fences": "Fences and gates", "pots": "Pots and planters",
 	"stone": "Stone and water", "yard": "Yard art", "play": "Play and games", "comforts": "Home comforts",
-	"pantry": "Kitchen and pantry", "keepsakes": "Keepsakes",
+	"pantry": "Kitchen and pantry", "tiny": "Tiny neighbors", "keepsakes": "Keepsakes",
 	"wildlife": "Wildlife homes",
 }
 ## In a recipe, these stand for any one kind of flower or herb. Each kind makes a variant, such
@@ -53,6 +53,8 @@ var shelf := ""
 var seats: Array[Vector4] = []
 ## What small things can stand on: how wide, how high up and how deep. Zero when there is nothing.
 var top := Vector3.ZERO
+## An offset along local X when only part of the counter is free.
+var top_offset := 0.0
 ## Small enough to stand on a table or a wall.
 var is_small := false
 ## Goes with its back right up to a wall or a trunk that you look at.
@@ -178,6 +180,7 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 		seats.append(Vector4(seat[0], seat[1], seat[2], deg_to_rad(seat[3])))
 	if entry.has("top"):
 		top = Vector3(entry["top"][0], entry["top"][1], entry["top"][2])
+		top_offset = entry.get("top_offset", 0.0)
 	filled = entry.get("filled", filled)
 	teacher = entry.get("taught", teacher)
 	is_small = entry.get("small", is_small)

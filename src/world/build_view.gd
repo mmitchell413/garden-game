@@ -60,6 +60,9 @@ var _running: Array[int] = []
 var _built := Image.create_empty(Layout.SQUARES.x, Layout.SQUARES.y, false, Image.FORMAT_RGF)
 var _built_texture: ImageTexture
 var _meadow_map: MapData
+var _tracks: MultiMeshInstance3D
+var _has_washing := false
+var _show_tracks := false
 var _grid := MeshInstance3D.new()
 var _outline := MeshInstance3D.new()
 var _reach := MeshInstance3D.new()
@@ -101,6 +104,8 @@ func refresh() -> void:
 
 
 func _process(delta: float) -> void:
+	if _has_washing and Session.is_active() and _show_tracks != after_rain(Session.today(), Session.clock.hour):
+		_keep_grass_down()
 	_planning = lerpf(_planning, 1.0 if _grid.visible else 0.0, 1.0 - exp(-FADE_EASE * delta))
 	RenderingServer.global_shader_parameter_set("planning", _planning)
 	if not _lanterns.is_empty() or not _lights.is_empty():
@@ -435,8 +440,9 @@ func _place_free_marker(marker: MeshInstance3D, piece: Dictionary, size: Vector2
 ## The free piece that a look along this line meets first, or 0.
 func looked_at(from: Vector3, direction: Vector3, reach: float) -> int:
 	var found := 0
+	var nearest := reach
+	var layout := Session.garden.layout
 	for id in _shown:
-		var layout := Session.garden.layout
 		if not layout.pieces.has(id) or not layout.kind_of(id).is_free():
 			continue
 		var pose := _shown[id].transform.affine_inverse()
@@ -449,8 +455,16 @@ func looked_at(from: Vector3, direction: Vector3, reach: float) -> int:
 						if part is MeshInstance3D and part.visible:
 							bounds = bounds.merge(part.transform * part.get_aabb())
 		var hit: Variant = bounds.intersects_ray(pose * from, pose.basis * direction)
-		if hit != null and (_shown[id].transform * (hit as Vector3)).distance_to(from) < reach:
-			reach = (_shown[id].transform * (hit as Vector3)).distance_to(from)
+		if hit == null:
+			continue
+		var distance := (_shown[id].transform * (hit as Vector3)).distance_to(from)
+		if distance >= reach:
+			continue
+		# A canopy can enclose an item on the counter. Let the item win in either draw order.
+		if found and DecorSpots.is_on(layout.pieces[found], layout.pieces[id]):
+			continue
+		if distance < nearest or (found and DecorSpots.is_on(layout.pieces[id], layout.pieces[found])):
+			nearest = distance
 			found = id
 	return found
 
@@ -473,9 +487,15 @@ func _keep_grass_down() -> void:
 		return
 	var width := _meadow_map.size * STOOD_DETAIL
 	var stood := Image.create_empty(width, width, false, Image.FORMAT_R8)
+	var lines := PackedVector3Array()
+	var doors := PackedVector3Array()
 	for piece: Dictionary in Session.garden.layout.pieces.values():
 		if not DecorSpots.is_free(piece) or piece["inside"]:
 			continue
+		if piece.kind == "twig_washline":
+			lines.append(piece.stand)
+		elif piece.kind == "mouse_door" and absf(piece.stand.y - _meadow_map.height_at(piece.stand.x, piece.stand.z)) < 0.12:
+			doors.append(pose_of(piece) * Vector3(0, 0, 0.24))
 		var foot := DecorSpots.foot_of(piece).grown(0.1)
 		var middle := (foot.middle + Vector2.ONE * _meadow_map.half) * STOOD_DETAIL
 		var reach := ceili((foot.half.length() + 0.3) * STOOD_DETAIL)
@@ -485,7 +505,63 @@ func _keep_grass_down() -> void:
 				var down := 1.0 - smoothstep(0.0, 0.3, gap)
 				if down > stood.get_pixel(x, y).r:
 					stood.set_pixel(x, y, Color(down, 0.0, 0.0))
+	_has_washing = not lines.is_empty() and not doors.is_empty()
+	_show_tracks = _has_washing and after_rain(Session.today(), Session.clock.hour)
+	var trail: Array[Transform3D] = []
+	if _show_tracks:
+		trail = mouse_path(lines, doors, _meadow_map)
+	_draw_tracks(trail, stood)
 	_meadow.set_stood(ImageTexture.create_from_image(stood))
+
+
+static func after_rain(today: DayWeather, hour: float) -> bool:
+	return today.kind in [DayWeather.Kind.RAIN, DayWeather.Kind.DRIZZLE, DayWeather.Kind.STORM] and hour >= today.ends
+
+
+## A mouse goes home to the closest doorstep. Small paired prints follow the terrain.
+static func mouse_path(lines: PackedVector3Array, doors: PackedVector3Array, map: MapData) -> Array[Transform3D]:
+	var prints: Array[Transform3D] = []
+	for start in lines:
+		var end := Vector3.INF
+		var nearest := 5.0
+		for door in doors:
+			var distance := start.distance_to(door)
+			if distance < nearest:
+				end = door
+				nearest = distance
+		if end == Vector3.INF:
+			continue
+		var way := DecorSpots.flat(start).direction_to(DecorSpots.flat(end))
+		var count := ceili(nearest / 0.21)
+		for i in range(1, count + 1):
+			var t := float(i) / count
+			var spot := DecorSpots.flat(start.lerp(end, t)) + way.orthogonal() * 0.067 * sin(TAU * t)
+			var foot := map.on_ground(spot)
+			var up := (map.on_ground(spot + Vector2.DOWN * 0.04) - foot).cross(map.on_ground(spot + Vector2.RIGHT * 0.04) - foot).normalized()
+			var forward := map.on_ground(spot + way * 0.05) - foot
+			prints.append(Transform3D(Basis.looking_at(forward, up), foot + up * 0.008))
+	return prints
+
+
+func _draw_tracks(prints: Array[Transform3D], stood: Image) -> void:
+	if prints.is_empty():
+		if _tracks:
+			_tracks.hide()
+		return
+	if not _tracks:
+		_tracks = MultiMeshInstance3D.new()
+		_tracks.multimesh = MultiMesh.new()
+		_tracks.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		_tracks.multimesh.mesh = GardenKit.mesh(load(MovingDecor.PART % "mouse_tracks"))
+		_tracks.material_override = PieceModel.painted_finish()
+		_tracks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_tracks)
+	_tracks.show()
+	_tracks.multimesh.instance_count = prints.size()
+	for i in prints.size():
+		_tracks.multimesh.set_instance_transform(i, prints[i])
+		var at := (DecorSpots.flat(prints[i].origin) + Vector2.ONE * _meadow_map.half) * STOOD_DETAIL
+		stood.fill_rect(Rect2i(Vector2i(at.round()) - Vector2i.ONE, Vector2i(2, 2)), Color.WHITE)
 
 
 ## Leave the archway clear and the seat low enough to hop onto.
@@ -548,10 +624,30 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			Props.add_box(body, Vector3(0.4, 0.97, 0.4), Vector3.UP * 0.485)
 		"dough_trough":
 			Props.add_box(body, Vector3(0.97, 0.62, 0.56), Vector3.UP * 0.31)
-		"boot_bench", "pie_safe":
+		"snail_theatre":
+			Props.add_box(body, Vector3(2.05, 0.81, 0.44), Vector3(0, 0.405, 0.09))
+			for x in [-0.94, 0.94]:
+				Props.add_box(body, Vector3(0.16, 1.74, 0.28), Vector3(x, 0.87, 0))
+			Props.add_box(body, Vector3(2.05, 0.28, 0.27), Vector3(0, 1.73, 0))
+		"play_stall":
+			Props.add_box(body, Vector3(2.46, 0.75, 0.87), Vector3.UP * 0.375)
+			for x in [-1.12, 1.12]:
+				Props.add_box(body, Vector3(0.12, 1.82, 0.73), Vector3(x, 0.91, 0))
+			Props.add_box(body, Vector3(2.57, 0.19, 1.12), Vector3(0, 1.86, 0))
+		"crown_pegs":
+			Props.add_box(body, Vector3(0.17, 1.52, 0.17), Vector3.UP * 0.76)
+			Props.add_box(body, Vector3(1.06, 0.52, 0.24), Vector3(0, 1.06, 0.08))
+		"walnut_porch":
+			Props.add_box(body, Vector3(0.68, 0.51, 0.46), Vector3.UP * 0.255)
+		"wooden_scales", "thimble_planter":
+			Props.add_box(body, Vector3(kind.foot.x * 0.72, kind.tall * 0.65, kind.foot.y * 0.74), Vector3.UP * kind.tall * 0.325)
+		"boot_bench", "pie_safe", "bedside_crate":
 			Props.add_box(body, Vector3(kind.top.x, kind.top.y, kind.top.z), Vector3.UP * kind.top.y / 2.0)
 		"mug_tray", "lidded_hamper", "jam_crocks", "bread_board", "pie_stand", "seed_pairs", "bee_and_snail":
 			Props.add_box(body, Vector3(kind.foot.x, kind.tall * 0.7, kind.foot.y), Vector3.UP * kind.tall * 0.35)
+		"matchbox_cart", "twig_washline", "mouse_gate", "boot_scraper", "patchwork_quilt":
+			# Walk over a toy village without catching a boot on a tiny post.
+			pass
 		"checked_blanket", "footprint_mat", "hat_pegs", "pressed_bloom", "copper_pans":
 			pass
 		"toadstool_seat":

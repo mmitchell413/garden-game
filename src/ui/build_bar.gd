@@ -97,7 +97,7 @@ func refresh() -> void:
 	if first + MOST_OPTIONS < kinds.size():
 		_options.add_child(_make_more("›"))
 	var next := Label.new()
-	next.text = "  %s  Next piece" % Controls.name_of("next_seed")
+	next.text = "  %s  Next piece" % Controls.button_for("next_seed")
 	next.add_theme_color_override("font_color", CozyTheme.FADED_INK)
 	_options.add_child(next)
 	var ready: int = Session.garden.market.crafted.get(chosen.id, 0)
@@ -108,7 +108,7 @@ func refresh() -> void:
 			_cost.text += "   ·   Then %s" % chosen.cost_text()
 	_coin.visible = not ready and not chosen.is_craft_only()
 	if _builder.needs_recipe():
-		_note.text = "%s  Open recipe" % Controls.name_of("menu" if Controls.is_pad else "inventory")
+		_note.text = "%s  Open recipe" % Controls.button_for("menu" if Controls.is_pad else "inventory")
 		return
 	if not _builder.is_offered(0) and chosen.group == "wildlife":
 		_note.text = "Only for show in here. Visitors come to the ones outdoors."
@@ -141,7 +141,7 @@ func _show_shelves(chosen: PieceKind) -> void:
 	if Controls.is_pad and all.find(chosen.shelf) == all.size() - 1:
 		return
 	var next := Label.new()
-	next.text = "%s  Change shelf" % Controls.name_of("group_next" if Controls.is_pad else "tool_%d" % (_builder.group + 1))
+	next.text = "%s  Change shelf" % Controls.button_for("group_next" if Controls.is_pad else "tool_%d" % (_builder.group + 1))
 	next.add_theme_font_size_override("font_size", 18)
 	next.add_theme_color_override("font_color", CozyTheme.INK)
 	_shelves.add_child(next)

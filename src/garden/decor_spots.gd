@@ -162,7 +162,7 @@ static func is_on(piece: Dictionary, below: Dictionary) -> bool:
 		return false
 	# In the space of the piece below, because a wall on a slope climbs with it.
 	var at := BuildView.pose_of(below).affine_inverse() * place_of(piece)
-	return (absf(at.y - kind.top.y) <= ON_TOP and absf(at.x) <= below.get("length", kind.top.x) / 2.0 + 0.01
+	return (absf(at.y - kind.top.y) <= ON_TOP and absf(at.x - kind.top_offset) <= below.get("length", kind.top.x) / 2.0 + 0.01
 			and absf(at.z) <= kind.top.z / 2.0 + 0.01)
 
 

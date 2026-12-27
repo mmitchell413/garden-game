@@ -9,7 +9,7 @@ extends Node3D
 const PART := "res://assets/models/structures/%s.glb"
 const MOVES: Array[String] = ["garden_gate", "whirligig", "sundial", "bubble_stone", "rocking_chair", "toadstool_seat",
 	"swing_seat", "hanging_basket", "wind_bells", "frog_spout", "clay_stove", "willow_tunnel", "wishing_well",
-	"shell_chime", "bamboo_tipper", "peapod_seesaw", "pinecone_skittles"]
+	"shell_chime", "bamboo_tipper", "peapod_seesaw", "pinecone_skittles", "twig_washline", "boot_scraper"]
 const AXLE_HEIGHT := Vector3(0, 0.42, 0)
 ## How close a gnome comes before the gate opens, and how far it swings.
 const GATE_REACH := 1.5
@@ -94,6 +94,7 @@ var _pins: Array[MeshInstance3D] = []
 var _handle: MeshInstance3D
 var _hedgehog: MeshInstance3D
 var _game: GamePieces
+var _toy: PropMotion
 static var _idle_lane := Skittles.new()
 
 
@@ -121,9 +122,15 @@ func setup(id: int, piece: Dictionary) -> void:
 	_id = id
 	_kind = PieceKind.find(piece["kind"])
 	_time = id * 1.7
-	if _kind.id in Minigame.KINDS:
+	if _kind.id in PlayProp.KINDS:
+		_toy = PropMotion.new(self, id, _kind.id)
+	elif _kind.id in Minigame.KINDS:
 		_game = GamePieces.new(self, id, _kind.id)
 	match _kind.id:
+		"twig_washline":
+			_part = _add("line_washing", Vector3.UP * 0.416)
+		"boot_scraper":
+			_part = _add("boot_brush", Vector3.UP * 0.07)
 		"peapod_seesaw":
 			_part = _add("seesaw_plank", AXLE_HEIGHT)
 			_pea = _add("seesaw_pea", Vector3.UP * 0.237, _part)
@@ -180,11 +187,18 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if _toy:
+		_toy.update()
+		return
 	if _game:
 		_game.update(delta)
 		return
 	_time += delta
 	match _kind.id:
+		"twig_washline":
+			_part.rotation.x = 0.12 * _wind() * sin(_time * 2.1) if _id and not Settings.less_motion else 0.0
+		"boot_scraper":
+			_scrub(delta)
 		"peapod_seesaw":
 			_seesaw(delta)
 		"pinecone_skittles":
@@ -278,6 +292,20 @@ func _wanted_opening() -> float:
 			# Once it is open, it stays on that side until everybody is through.
 			way = signf(_open) if absf(_open) > 0.2 else signf(at.z)
 	return way
+
+
+func _scrub(delta: float) -> void:
+	if not _id or not is_inside_tree():
+		return
+	var stepped := false
+	for gnome: Node3D in get_tree().get_nodes_in_group(&"gnomes"):
+		var at := to_local(gnome.global_position)
+		if absf(at.x) < 0.33 and absf(at.z) < 0.26 and absf(at.y) < 0.31:
+			stepped = true
+			break
+	_swing = move_toward(_swing, 1.0 if stepped else 0.0, 9.0 * delta)
+	_part.scale.y = 1.0 - 0.52 * _swing
+	_part.rotation.x = 0.0 if Settings.less_motion else sin(_time * 18) * _swing * 0.42
 
 
 func _wind() -> float:

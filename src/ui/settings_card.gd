@@ -155,6 +155,7 @@ func _make_sound() -> Control:
 func _make_view() -> Control:
 	var page := _make_page()
 	_add_switch(page, "Third-person view", "third_person")
+	_add_switch(page, "Show the garden minimap", "show_minimap")
 	_add_slider(page, "Field of view", "field_of_view", 55.0, 100.0)
 	_add_slider(page, "Grass density", "grass_density", 0.1, 1.0)
 	_add_switch(page, "Lighter drawing, for older computers", "light_detail")
@@ -230,8 +231,8 @@ func _name_keys() -> void:
 	for action in _key_buttons:
 		var button := _key_buttons[action]
 		button.set_pressed_no_signal(action == _asking)
-		button.text = "Press a key" if action == _asking else Controls.key_name(action)
-	_key_note.text = ("Press it on the keyboard, or any button here to keep the old one." if Controls.is_pad else "Esc keeps the old key.") if _asking != "" \
+		button.text = "Press a key" if action == _asking else "%s  %s" % [Controls.key_icon(action), Controls.key_name(action)]
+	_key_note.text = ("Press it on the keyboard, or any button here to keep the old one." if Controls.is_pad else "%s keeps the old key." % Controls.keycap(KEY_ESCAPE)) if _asking != "" \
 		else "Choose a key to change it."
 
 

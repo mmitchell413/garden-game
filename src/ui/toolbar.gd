@@ -125,7 +125,7 @@ func _show_material(id: String) -> void:
 
 ## Numbers only mean something on a keyboard.
 static func slot_name(index: int, title: String) -> String:
-	return title.capitalize() if Controls.is_pad else "%d  %s" % [index + 1, title.capitalize()]
+	return title.capitalize() if Controls.is_pad else "%s  %s" % [Controls.keycap((KEY_1 + index) as Key), title.capitalize()]
 
 
 func _make_slot(index: int) -> Control:

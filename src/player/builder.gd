@@ -613,10 +613,12 @@ func _top_looked_at() -> Vector3:
 		var below := Session.garden.layout.pieces[id]
 		if id == carrying or not DecorSpots.is_free(below) or below["inside"] != _belt.in_own_home():
 			continue
-		var top := PieceKind.find(below["kind"]).top
+		var surface := PieceKind.find(below["kind"])
+		var top := surface.top
 		if top == Vector3.ZERO:
 			continue
 		var pose := BuildView.pose_of(below)
+		pose.origin += pose.basis.x * surface.top_offset
 		var from := pose.affine_inverse() * global_position
 		var way := pose.basis.inverse() * -global_basis.z
 		var half := Vector2(below.get("length", top.x), top.z) / 2.0

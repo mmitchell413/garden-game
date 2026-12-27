@@ -30,7 +30,7 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | Tab | Open the menu where you left it |
 | I | Inventory for the tool in hand, with four shared stores and Craft |
 | J | Journal of plants, record sizes, companions, wildlife, fish, ribbons and photos |
-| M | Places: your gardens and the neighbors |
+| M | Places, with maps, gardens and neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
 | C | Today: what the garden needs, the calendar and forecast, and letters |
 | E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, brush the flowers of a crop, or pet Zen |
@@ -44,6 +44,13 @@ LB and RB change section, and LT and RT turn the pages.
 
 Press **V** or the controller’s **B** button while exploring to switch views. The game remembers
 your choice on this device. You can also change it in Settings under View.
+
+The minimap in the top right keeps north at the top. The red arrow shows which way
+you’re looking. Friends outdoors have dots that match their hats. A lock marks a
+closed gate. Open **Places → Map** with **M** for a closer look, a key to the symbols
+and the price of each gate. The arrows beside the garden name let you browse all
+six maps. Your beds, plantings and paths appear in the garden you're visiting.
+Turn the minimap on or off under **Game → View**.
 
 Press **P** or D-pad left to compose a photograph. Use the tool button to take
 the picture and LT or **Q** to zoom. Open the album with
@@ -106,6 +113,21 @@ Like skittles, these rounds last until the piece moves, the day ends or you leav
 Both boards fit on a picnic table, indoors or out. You can sit to play. Look away
 from the board and press **E** or **X** to get up, or just walk away.
 
+For a show, choose the **snail puppet theatre** under **Play and games**. Look at
+the snail and press **E** or **X** to take a bow. Look at the bee to send it flying.
+Aim at the middle to draw or open the curtains. You can work the rods from behind
+the stage while friends watch from the front.
+
+The **play market stall** has a box of pretend produce on the left. Press **E** or
+**X** to swap apples for carrots, then berries. Set **wooden weighing scales** on the
+right. Press once per apple until the pans balance, then again to try the next fruit.
+The stall and scales use wooden fruit and leave your harvest in the basket.
+
+Under **Tiny neighbors**, choose a flower for a thimble planter, set out a walnut-shell
+porch and give the acorn a ride on its matchbox cart. Press **E** or **X** to send the
+cart back or swing the mouse gate. After a shower, look for footprints between the
+twig washing line and a nearby mouse door. The door is still under **Yard art**.
+
 Find the checked blanket, lidded hamper and four mugs under **Home comforts**.
 The boot bench is under **Seats and tables**. Put a footprint mat under it and hang
 crooked hat pegs above. To make a picture, choose **Framed pressed bloom** in Craft,
@@ -113,6 +135,9 @@ pick a flower from your harvest and hang the frame on a cottage wall.
 Wren teaches friends to make the umbrella crock. Under **Kitchen and pantry**, try
 Bramble's pie safe with jam crocks on top and copper pans on the wall above.
 Put the dough trough nearby and set the bread board and pie stand on a table.
+**Home comforts** also has flower crown pegs, a boot scraper that brushes your boots
+as you cross it, a bedside crate and a patchwork wall quilt. Gather wool in Alpine
+Ledge to discover the quilt. The crate has space on top for a little planter.
 
 Open **Journal → Ribbons** for eight shared garden goals. Select a rosette to see
 how to earn it and what is still missing. Your ribbons hang on the wooden rack
@@ -484,10 +509,12 @@ have it are skipped, so it only touches the ones you rebuilt.
 
 Run `blender --background --python tools/models/play.py` to build the play trail, picnic
 and cottage entry pieces. Run `blender --background --python tools/models/pantry.py`
-for the slide, lookout, three games, umbrella crock and kitchen pieces. Both scripts
+for the slide, lookout, three games, umbrella crock and kitchen pieces. Run
+`blender --background --python tools/models/players.py` for the theatre, play market,
+flower crowns, tiny neighbors, boot scraper, quilt and crate. All three scripts
 accept a selection after `--`. For instance, `-- seed_pairs` builds the board and
 all four kinds of tile. Run the finish step above, then let Godot import the results.
-The icons for these two sets are the 192 px renders from `tools/icons/bake_icons.gd`,
+The icons for these three sets are the 192 px renders from `tools/icons/bake_icons.gd`,
 copied from `.godot/item_renders/` into `assets/ui/items/` by matching name.
 
 ## Test and review

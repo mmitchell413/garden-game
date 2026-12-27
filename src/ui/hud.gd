@@ -31,6 +31,7 @@ var _date := CozyTheme.heading("", 30)
 var _status := PanelContainer.new()
 var _dot := Panel.new()
 var _time := Label.new()
+var _minimap := preload("res://src/ui/garden_map.gd").new()
 var _friends := Label.new()
 var _hints := Label.new()
 var _morning := Label.new()
@@ -132,12 +133,19 @@ func _ready() -> void:
 	weather_row.add_child(_sky_words)
 	weather_row.add_child(_make_purse())
 
-	_friends.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_friends.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_friends.offset_right = -28.0
-	_friends.offset_top = 20.0
+	var right := VBoxContainer.new()
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right.offset_right = -18.0
+	right.offset_top = 14.0
+	add_child(right)
+	_minimap.custom_minimum_size = Vector2.ONE * 248.0
+	_minimap.size_flags_horizontal = Control.SIZE_SHRINK_END
+	right.add_child(_minimap)
+	_friends.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_friends.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	add_child(_friends)
+	right.add_child(_friends)
 
 	corner.add_child(_news)
 	corner.add_child(_guide)
@@ -647,6 +655,7 @@ func _match_builder() -> void:
 	var reading := is_card_open()
 	_morning.visible = not reading
 	_status.visible = not reading
+	_minimap.visible = Settings.show_minimap and not reading and not _belt.indoors() and not _builder.is_open
 	_friends.visible = _friends.text != "" and not menu.visible
 	_dot.visible = not reading
 	_toolbar.visible = not Session.seated.has(Session.own_id()) and not _belt.indoors() and not _builder.is_open and not reading and not _hive and _story_spot == ""

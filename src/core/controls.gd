@@ -49,6 +49,12 @@ const PAD_AXES := {
 	"use_tool": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "right_tool": [JOY_AXIS_TRIGGER_LEFT, 1.0],
 }
 const STICKS: Array[String] = ["move_left", "move_right", "move_forward", "move_back", "look_left", "look_right", "look_up", "look_down"]
+const KEYCAPS := preload("res://assets/fonts/GardenKeys.ttf")
+## Private glyph ranges in GardenKeys, indexed by the key printed on this keyboard.
+const ASCII_CAP := 0xe100
+const SPECIAL_CAP := 0xe200
+const MOUSE_CAP := 0xe300
+const LATIN_CAP := 0xe400
 const MOUSE_NAMES := {
 	MOUSE_BUTTON_LEFT: "Click", MOUSE_BUTTON_RIGHT: "Right click", MOUSE_BUTTON_MIDDLE: "Middle click",
 	MOUSE_BUTTON_XBUTTON1: "Mouse 4", MOUSE_BUTTON_XBUTTON2: "Mouse 5",
@@ -75,6 +81,17 @@ const NINTENDO_NAMES := {
 	JOY_BUTTON_BACK: "Minus", JOY_BUTTON_START: "Plus", "left": "ZL", "right": "ZR",
 }
 
+## GardenButtons.ttf uses private glyphs in this order. Nintendo's face
+## buttons have neutral wood finishes and follow the letters on its controller.
+const PAD_GLYPHS := [
+	"A", "B", "X", "Y", "Cross", "Circle", "Square", "Triangle",
+	"LB", "RB", "LT", "RT", "View button", "Menu button", "Minus", "Plus",
+	"L1", "R1", "L2", "R2", "L3", "R3", "L", "R",
+	"ZL", "ZR", "Left stick", "Right stick", "D-pad up", "D-pad down", "D-pad left", "D-pad right",
+	"Switch A", "Switch B", "Switch X", "Switch Y", "Create button", "Options button", "Left stick press", "Right stick press",
+]
+const FIRST_GLYPH := 0xe000
+
 ## Whether the last thing touched was a controller.
 var is_pad := false
 
@@ -95,6 +112,7 @@ var mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE:
 var ignores_focus := false
 
 var _pad_names := XBOX_NAMES
+var _active_pad := -1
 var _triggers_down: Dictionary[int, bool] = {}
 ## Action -> the keyboard and mouse events it came with.
 var _first_events: Dictionary[String, Array] = {}
@@ -129,6 +147,8 @@ func _ready() -> void:
 ## Flight sticks, pedals and shifters can rest at -1 on what would be a gamepad stick, or hold
 ## what would be a button down for as long as they are plugged in. Only gamepads are listened to.
 func _joy_changed(device: int, connected: bool) -> void:
+	if not connected and device == _active_pad:
+		_active_pad = -1
 	if connected and not Input.is_joy_known(device):
 		return
 	_bind_axes(device, connected)
@@ -190,11 +210,15 @@ func _input(event: InputEvent) -> void:
 
 
 func _pick_up(pad: bool, device: int) -> void:
-	if pad == is_pad:
+	if pad == is_pad and (not pad or device == _active_pad):
 		return
-	is_pad = pad
 	if pad:
-		_pad_names = names_for(Input.get_joy_name(device))
+		_active_pad = device
+		var layout := names_for(Input.get_joy_name(device))
+		if is_pad and layout == _pad_names:
+			return
+		_pad_names = layout
+	is_pad = pad
 	changed.emit()
 
 
@@ -239,35 +263,92 @@ func _first_button(root: Node) -> Control:
 func fill(text: String) -> String:
 	if not text.contains("{"):
 		return text
-	text = text.replace("{walk}", walk_name())
-	text = text.replace("{look}", "Right stick" if is_pad else "Mouse")
-	text = text.replace("{the_walk}", "the left stick" if is_pad else walk_name())
-	text = text.replace("{the_look}", "the right stick" if is_pad else "the mouse")
-	var use := name_of("use_tool")
-	text = text.replace("{press_use}", use.to_lower() if use.ends_with("lick") else "press %s" % use)
+	if text.contains("{walk}") or text.contains("{the_walk}"):
+		var walk := _glyph("Left stick") if is_pad else _walking_keys()
+		text = text.replace("{walk}", walk).replace("{the_walk}", walk)
+	var look := _glyph("Right stick") if is_pad else String.chr(MOUSE_CAP)
+	text = text.replace("{look}", look).replace("{the_look}", look)
+	var use := button_for("use_tool")
+	text = text.replace("{press_use}", "press %s" % use)
 	text = text.replace("{hold}", _hold_name("use_tool"))
 	text = text.replace("{hold_take_back}", _hold_name("take_back"))
-	text = text.replace("{drag}", "%s, move, then %s again" % [name_of("use_tool"), name_of("use_tool").to_lower() if not is_pad else name_of("use_tool")] if Settings.tap_to_hold
-		else "Hold %s and move" % name_of("use_tool") if is_pad else "%s and drag" % name_of("use_tool"))
-	text = text.replace("{tools}", "%s and %s" % [name_of("tool_previous"), name_of("tool_next")] if is_pad else "1 to 8 or wheel")
-	text = text.replace("{groups}", "D-pad left and right" if is_pad else "1 to 7")
+	text = text.replace("{drag}", "%s, move, then %s again" % [use, use] if Settings.tap_to_hold
+		else "Hold %s and move" % use if is_pad else "%s and drag" % use)
+	if text.contains("{tools}"):
+		var tools := "%s and %s" % [button_for("tool_previous"), button_for("tool_next")] if is_pad \
+			else "%s to %s or %s" % [keycap(KEY_1), keycap(KEY_8), mouse_icon(MOUSE_BUTTON_MIDDLE)]
+		text = text.replace("{tools}", tools)
+	if text.contains("{groups}"):
+		var groups := "%s and %s" % [button_for("group_previous"), button_for("group_next")] if is_pad \
+			else "%s to %s" % [keycap(KEY_1), keycap(KEY_7)]
+		text = text.replace("{groups}", groups)
 	for action in InputMap.get_actions():
 		var mark := "{%s}" % action
 		if text.contains(mark):
-			text = text.replace(mark, name_of(action))
+			text = text.replace(mark, button_for(action))
 	return text
 
 
 func _hold_name(action: String) -> String:
-	var button := name_of(action)
+	var button := button_for(action)
 	if Settings.tap_to_hold:
 		return button
-	return "Hold %s" % (button.to_lower() if button.ends_with("lick") else button)
+	return "Hold %s" % button
+
+
+## Keep the plain binding names available for settings and unrecognized controls.
+func button_for(action: String) -> String:
+	return _glyph(name_of(action)) if is_pad else key_icon(action)
+
+
+## Settings always shows the keyboard binding, including while a pad is in use.
+func key_icon(action: String) -> String:
+	var event := _own_event(action)
+	if event is InputEventMouseButton:
+		return mouse_icon(event.button_index)
+	if event is InputEventKey:
+		return keycap(event.physical_keycode) if event.physical_keycode else _printed_cap(event.keycode)
+	return "?"
+
+
+static func mouse_icon(button: MouseButton) -> String:
+	if button in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		return String.chr(MOUSE_CAP + MOUSE_BUTTON_MIDDLE) + keycap(KEY_UP if button == MOUSE_BUTTON_WHEEL_UP else KEY_DOWN)
+	return String.chr(MOUSE_CAP + button) if button in MOUSE_NAMES else "Mouse %d" % button
+
+
+static func keycap(physical: Key) -> String:
+	return _printed_cap(_printed_key(physical))
+
+
+static func _printed_cap(key: Key) -> String:
+	var glyph := 0
+	if key >= KEY_SPECIAL and key < KEY_SPECIAL + 256:
+		glyph = SPECIAL_CAP + key - KEY_SPECIAL
+	elif key >= 32 and key <= 126:
+		glyph = ASCII_CAP + String.chr(key).to_upper().unicode_at(0)
+	elif key >= 161 and key < 384:
+		var upper := String.chr(key).to_upper()
+		if upper.length() == 1:
+			glyph = LATIN_CAP + upper.unicode_at(0)
+	if glyph and KEYCAPS.has_char(glyph):
+		return String.chr(glyph)
+	return OS.get_keycode_string(key)
+
+
+func _glyph(binding: String) -> String:
+	var key := binding
+	if _pad_names == NINTENDO_NAMES and binding in ["A", "B", "X", "Y"]:
+		key = "Switch " + binding
+	var index := PAD_GLYPHS.find(key)
+	return String.chr(FIRST_GLYPH + index) if index >= 0 else binding
 
 
 func name_of(action: String) -> String:
 	if is_pad and action in MENU_ACTIONS:
 		return name_of("menu")
+	if is_pad and action in STICKS:
+		return "Left stick" if action.begins_with("move_") else "Right stick"
 	if is_pad and PAD_AXES.has(action):
 		return _pad_names["left" if PAD_AXES[action][0] == JOY_AXIS_TRIGGER_LEFT else "right"]
 	for event in InputMap.action_get_events(action):
@@ -278,22 +359,26 @@ func name_of(action: String) -> String:
 	return "?"
 
 
-func walk_name() -> String:
-	if is_pad:
-		return "Left stick"
-	var keys: Array[String] = []
+func _walking_keys() -> String:
+	var keys := ""
 	for action: String in ["move_forward", "move_left", "move_back", "move_right"]:
-		keys.append(name_of(action))
-	return "".join(keys) if keys.all(func(key: String) -> bool: return key.length() == 1) else ", ".join(keys)
+		keys += key_icon(action)
+	return keys
+
+
+static func _printed_key(physical: Key) -> Key:
+	# Num Lock can make the OS report a keypad button as a navigation key.
+	if physical >= KEY_SPECIAL or DisplayServer.get_name() == "headless":
+		return physical
+	var printed := DisplayServer.keyboard_get_label_from_physical(physical)
+	return printed if printed else physical
 
 
 static func event_name(event: InputEvent) -> String:
 	if event is InputEventMouseButton:
 		return MOUSE_NAMES.get(event.button_index, "Mouse %d" % event.button_index)
-	var key := (event as InputEventKey).physical_keycode
-	# What is printed on the key differs from one keyboard to another.
-	var printed := DisplayServer.keyboard_get_keycode_from_physical(key) if DisplayServer.get_name() != "headless" else key
-	var text := OS.get_keycode_string(printed if printed else key)
+	var press := event as InputEventKey
+	var text := OS.get_keycode_string(_printed_key(press.physical_keycode) if press.physical_keycode else press.keycode)
 	return "Esc" if text == "Escape" else text
 
 

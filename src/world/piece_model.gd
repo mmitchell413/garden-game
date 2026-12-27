@@ -29,7 +29,9 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"wool_rug", "woolly_footstool", "hopping_round", "balance_branch", "photo_board", "peapod_seesaw",
 	"checked_blanket", "lidded_hamper", "mug_tray", "pinecone_skittles", "boot_bench", "hat_pegs", "footprint_mat", "pressed_bloom",
 	"bark_slide", "willow_lookout", "ring_toss", "seed_pairs", "bee_and_snail", "pie_safe", "jam_crocks", "bread_board",
-	"copper_pans", "dough_trough", "pie_stand", "umbrella_crock"]
+	"copper_pans", "dough_trough", "pie_stand", "umbrella_crock", "snail_theatre", "play_stall", "wooden_scales",
+	"crown_pegs", "thimble_planter", "twig_washline", "matchbox_cart", "mouse_gate", "walnut_porch", "boot_scraper",
+	"patchwork_quilt", "bedside_crate"]
 ## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
 ## except where one fills a whole panel.
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
@@ -157,6 +159,12 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 		flower.scale = Vector3(fit, fit, 0.024 / maxf(bounds.size.z, 0.01))
 		flower.position = Vector3(0, 0.486, 0.041) - bounds.get_center() * flower.scale
 		model.add_child(flower)
+	elif kind.base == "thimble_planter":
+		var tiny := MeshInstance3D.new()
+		tiny.mesh = PlantShapes.posy(Species.find(kind.filling if kind.filling != "" else "pansy"))
+		tiny.position.y = 0.252
+		tiny.scale = Vector3.ONE * 0.56
+		model.add_child(tiny)
 	elif kind.filling != "":
 		var stems := MeshInstance3D.new()
 		stems.mesh = PlantShapes.posy(Species.find(kind.filling))

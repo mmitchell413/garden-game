@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1008" height="1008" viewBox="0 0 504 504">
+  <defs>
+    <linearGradient id="oak" x1="0" y1="0" x2=".27" y2="1">
+      <stop stop-color="#f7d891"/>
+      <stop offset=".4" stop-color="#b9753e"/>
+      <stop offset=".82" stop-color="#93502d"/>
+      <stop offset="1" stop-color="#cb8c47"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2=".45" y2="1">
+      <stop stop-color="#ffffcd"/>
+      <stop offset=".45" stop-color="#f5bc5e"/>
+      <stop offset=".86" stop-color="#fff1a7"/>
+      <stop offset="1" stop-color="#d39544"/>
+    </linearGradient>
+    <radialGradient id="petal">
+      <stop stop-color="#f3b347"/><stop offset=".72" stop-color="#ffedba"/><stop offset="1" stop-color="#fffcdf"/>
+    </radialGradient>
+  </defs>
+  <g fill="none">
+    <circle cx="252" cy="258" r="236" stroke="#321d22" stroke-width="20" opacity=".19"/>
+    <circle cx="252" cy="256" r="236" stroke="#321d22" stroke-width="17" opacity=".3"/>
+    <circle cx="252" cy="252" r="235" stroke="#633c29" stroke-width="20"/>
+    <circle cx="252" cy="251" r="235" stroke="url(#oak)" stroke-width="15"/>
+    <circle cx="252" cy="252" r="241" stroke="url(#gold)" stroke-width="3"/>
+    <circle cx="252" cy="252" r="229" stroke="#ffe7a2" stroke-width="3"/>
+    <circle cx="252" cy="252" r="235" stroke="#794725" opacity=".6" stroke-width="5" stroke-dasharray="2.75 15.707"/>
+    <circle cx="252" cy="252" r="235" stroke="#ffe4a7" stroke-width="5" stroke-dasharray="3 43.142"/>
+    <circle cx="252" cy="252" r="224" stroke="#654324" opacity=".26" stroke-width="4"/>
+  </g>
+  <!-- Three inlaid brass points, and a north tab stitched in green. -->
+  <g stroke="#744224" stroke-width="2.5" fill="url(#gold)" stroke-linejoin="round">
+    <path d="M5 252L17 243L34 252L17 261Z M499 252L487 243L470 252L487 261Z M252 499L243 487L252 470L261 487Z"/>
+    <path d="M16 252H24M488 252H480M252 488V480" stroke-linecap="round" stroke-width="4"/>
+    <path d="M223 10Q252-4 281 10L277 42L252 55L226 42Z" stroke-width="3"/>
+  </g>
+  <path fill="#395c43" d="M228 13Q252 3 276 13L273 39L252 50L231 39Z"/>
+  <path fill="none" stroke="#fff5cd" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" d="M243 36V16L261 36V16"/>
+  <g transform="translate(91 425) rotate(35)" stroke-linejoin="round">
+    <g stroke="#4b5332" stroke-width="2.5" fill="#789a3a">
+      <path d="M-8 1Q-33-27-73-15Q-48 9-8 1Z"/>
+      <path d="M-4 5Q-38-8-54 22Q-21 22-4 5Z"/>
+      <path d="M-22-2Q-48-10-42-36Q-21-29-22-2Z"/>
+      <path d="M10 3Q31-26 63-22Q52 4 10 3Z"/>
+      <path d="M13 3Q35-3 53 17Q31 24 13 3Z"/>
+      <path d="M2 4Q30 7 22 33Q3 26 2 4Z"/>
+    </g>
+    <path stroke="#cad966" fill="none" stroke-linecap="round" stroke-width="3" d="M-62-13L-23-3L-37-27M-21 7L-44 16M26-5L52-17M28 8L44 14M12 17L17 25"/>
+    <circle cx="38" cy="-10" r="9" fill="#c14733" stroke="#803d25" stroke-width="2"/>
+    <circle cx="35" cy="-13" r="3" fill="#ffc982"/>
+    <path fill="url(#petal)" stroke="#915636" stroke-width="2.5" d="M-9-14C-12-34 6-36 9-16C23-34 35-15 18-7C40-5 35 15 15 11C26 32 4 35 1 17C-9 39-27 28-16 11C-39 17-40-7-17-5C-37-18-20-31-9-14Z"/>
+    <circle r="10.5" fill="#ee9e24" stroke="#ae5c23" stroke-width="2.5"/>
+    <circle cx="-2" cy="-2" r="6" fill="#ffdc5b"/>
+  </g>
+</svg>

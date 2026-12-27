@@ -3,6 +3,7 @@ extends RefCounted
 ## Colours, font and control styles shared by every menu.
 
 const FONT := preload("res://assets/fonts/Fredoka.ttf")
+const BUTTONS := preload("res://assets/fonts/GardenButtons.ttf")
 const SCRIPT := preload("res://assets/fonts/Courgette.ttf")
 const JOURNAL := preload("res://assets/ui/journal.png")
 const GARDEN := preload("res://assets/ui/garden.png")
@@ -212,6 +213,7 @@ static func strong_font() -> FontVariation:
 static func _font(weight: int) -> FontVariation:
 	var font := FontVariation.new()
 	font.base_font = FONT
+	font.fallbacks = [BUTTONS, Controls.KEYCAPS]
 	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
 	return font
 

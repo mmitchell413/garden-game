@@ -26,6 +26,12 @@ const TO_DOOR := 2.83
 const ROOM := Vector3(0, -25, 34)
 # Separate floors let friends visit different houses at the same time.
 const FLOORS := {"bramble": -35.0, "pip": -45.0, "burdock": -55.0, "wren": -65.0}
+## These sites mirror with the cottage. The Places page uses them before any terrain is built.
+const HOME_SITES: Dictionary[String, Vector2] = {
+	"pip": Vector2(26, 4), "burdock": Vector2(-1, 32),
+	"wren": Vector2(-20, -22), "bramble": Vector2(4, -31),
+}
+const BELL_SITE := Vector2(12, -16)
 const SHAPE := preload("res://src/world/land_shape.gd")
 const BED := Vector3(-2.95, 0, -1.78)
 const EXIT := Vector3(0, 0, 3.0)
@@ -182,15 +188,15 @@ func _init(from_land: Dictionary) -> void:
 	rack_turn = atan2(face.x, face.y)
 	# Keep the trail just off the paths, mirrored with the cottage in each garden.
 	var side := cottage.sign()
-	botanical = Vector2(12, -16) * side
+	botanical = BELL_SITE * side
 	# Mirror the lanes with the main paths so the same landmarks guide visitors.
-	_add_home("pip", Vector2(26, 4) * side, [
+	_add_home("pip", [
 		Vector2(18, 12) * side, paths[0][1]])
-	_add_home("burdock", Vector2(-1, 32) * side, [
+	_add_home("burdock", [
 		Vector2(0, 22) * side, paths[1][0].lerp(paths[1][1], 0.25)])
-	_add_home("wren", Vector2(-20, -22) * side, [
+	_add_home("wren", [
 		Vector2(-15, -16.5) * side, Vector2(-6, -15) * side, paths[2][0].lerp(paths[2][1], 0.7)])
-	_add_home("bramble", Vector2(4, -31) * side, [
+	_add_home("bramble", [
 		Vector2(6.5, -25) * side, paths[2][1].lerp(paths[2][2], 0.55)])
 	# A narrow spur leads from the market path to the old bell.
 	paths.append(PackedVector2Array([paths[2][1].lerp(paths[2][2], 0.55), botanical]))
@@ -483,7 +489,8 @@ static func resident_at(height: float) -> String:
 	return ""
 
 
-func _add_home(id: String, spot: Vector2, bends: PackedVector2Array) -> void:
+func _add_home(id: String, bends: PackedVector2Array) -> void:
+	var spot := HOME_SITES[id] * cottage.sign()
 	homes[id] = spot
 	var lane := PackedVector2Array([spot + spot.direction_to(bends[0]) * 2.0])
 	lane.append_array(bends)

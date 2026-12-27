@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="576" viewBox="0 0 384 288">
+  <!-- Cottage, Mole Road, market, pond. -->
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#fff6d5" stroke="#fff6d5" stroke-width="13" d="M13 82L14 50H7L29 16L58 14L68 10L72 26L89 49L82 50L81 82Z"/>
+    <g stroke="#703d2b" stroke-width="4">
+      <path fill="#c48756" d="M57 31V11H71V40Z"/>
+      <path fill="#ffd682" d="M14 81V44L34 19L81 43V82Z"/>
+      <path fill="#cf5532" d="M5 49Q20 38 29 15L61 16L90 48L57 53L32 28L14 54Z"/>
+      <path fill="#548069" d="M22 81V61C22 48 40 46 40 61V81Z"/>
+      <path fill="#f9a64b" d="M54 58H72V72H54Z"/>
+    </g>
+    <path stroke="#ffef98" stroke-width="3" d="M63 60V70M56 65H70"/>
+    <path fill="none" stroke="#ff9660" stroke-width="4" d="M38 20L60 21M51 31L68 31M61 42L79 42"/>
+    <path fill="#698842" stroke="#576b2b" stroke-width="3" d="M46 81Q42 70 55 74Q62 68 67 75Q81 70 85 82Z"/>
+    <circle cx="32" cy="41" r="5" fill="#95613b"/><circle cx="34" cy="66" r="2.6" fill="#ffda58"/>
+    <circle cx="55" cy="75" r="3.6" fill="#fa685c"/><circle cx="69" cy="77" r="3" fill="#fff1b6"/>
+  </g>
+  <g transform="translate(96)" stroke-linejoin="round">
+    <circle cx="48" cy="51" r="40" fill="#fff2c9" stroke="#fff7d8" stroke-width="7"/>
+    <circle cx="48" cy="51" r="36" fill="#c6884b" stroke="#73452c" stroke-width="4"/>
+    <circle cx="48" cy="51" r="31" fill="#3f896d" stroke="#653723" stroke-width="5"/>
+    <path fill="#73b28a" d="M20 53Q22 24 48 23Q72 27 74 47Q40 35 20 53Z"/>
+    <path stroke="#255c4e" stroke-width="3" d="M35 28V76M61 28V76M25 38V64M71 38V64"/>
+    <circle cx="48" cy="51" r="10" fill="#ffca52" stroke="#783d1d" stroke-width="4"/>
+    <circle cx="46" cy="48" r="4" fill="#fff4a9"/>
+    <path fill="#8ea83f" stroke="#4c6534" stroke-width="3" d="M14 28Q22 3 45 15Q57 4 75 24L53 21L41 27L34 22Z"/>
+  </g>
+  <g transform="translate(192)" stroke-linejoin="round">
+    <path fill="#fff2c9" stroke="#fff7d8" stroke-width="12" d="M15 83V49L7 40L19 16H77L89 40L81 49V83Z"/>
+    <path fill="#77532d" d="M13 38H82V83H13Z"/>
+    <path fill="#593d32" d="M20 39H75V59H20Z"/>
+    <path fill="#d28a49" stroke="#784231" stroke-width="4" d="M12 62H84V82H12Z"/>
+    <path stroke="#ffd183" stroke-width="5" d="M16 67H79"/>
+    <circle cx="32" cy="55" r="7" fill="#ea633c"/><circle cx="48" cy="55" r="7" fill="#afcb45"/><circle cx="64" cy="55" r="7" fill="#ffa63c"/>
+    <path fill="#c84631" stroke="#733c2e" stroke-width="5" d="M7 39L19 15H77L89 39Q85 53 72 44Q61 52 56 44Q49 52 40 44Q29 53 24 44Q12 53 7 39Z"/>
+    <path fill="#fff1bb" d="M22 38L31 18H42L39 41Q31 52 22 40ZM57 41L54 18H65L74 39Q65 52 57 41Z"/>
+    <path fill="none" stroke="#994430" stroke-width="2" d="M8 39H89"/>
+  </g>
+  <g transform="translate(288)" stroke-linejoin="round">
+    <path fill="#3985a2" stroke="#fff9d9" stroke-width="10" d="M10 48Q44 5 70 42L87 28L83 51L87 69L69 56Q42 88 10 48Z"/>
+    <path fill="#98dad7" d="M14 52L64 46Q45 82 14 52Z"/>
+    <circle cx="31" cy="44" r="6" fill="#303e47"/>
+    <path fill="#f4b647" stroke="#9e592d" stroke-width="2" d="M42 51L56 45L53 58Z"/>
+  </g>
+  <!-- Bell, player, closed gate, open gate. -->
+  <g transform="translate(0 96)" stroke-linejoin="round">
+    <path fill="#fffbdd" stroke="#fff8d8" stroke-width="13" d="M11 69Q22 58 23 41Q25 25 41 21V11H55V21Q76 25 75 47L85 70L57 74Q49 91 38 74Z"/>
+    <circle cx="48" cy="72" r="11" fill="#c68238" stroke="#6c422b" stroke-width="4"/>
+    <path fill="#f1a42e" stroke="#754129" stroke-width="5" d="M11 69Q22 58 23 41Q25 25 41 21V11H55V21Q76 25 75 47L85 70Q48 78 11 69Z"/>
+    <path stroke="#99502b" stroke-width="4" fill="none" d="M20 59Q47 65 76 59"/>
+    <path fill="#fff0a2" d="M29 56Q29 28 47 28Q37 36 39 57Z"/>
+  </g>
+  <g transform="translate(96 96)" stroke-linejoin="round">
+    <path fill="#fff9e3" stroke="#523a30" stroke-width="6" d="M48 4L88 85L48 71L8 85Z"/>
+    <path fill="#dc432f" d="M48 18L76 74L48 63L20 74Z"/>
+    <path fill="#f77a44" d="M48 18V63L20 74Z"/>
+  </g>
+  <g transform="translate(192 96)" stroke-linejoin="round">
+    <path fill="#fff4d1" stroke="#fff7db" stroke-width="14" d="M17 80V41H26C26-2 70-2 70 41H79V80Z"/>
+    <path fill="none" stroke="#613b2b" stroke-width="11" d="M28 44C28 4 68 4 68 44"/>
+    <rect x="15" y="38" width="66" height="45" rx="10" fill="#f3ae36" stroke="#6e432b" stroke-width="6"/>
+    <path stroke="#ffdf79" stroke-width="6" d="M22 47H74"/>
+    <circle cx="48" cy="57" r="9" fill="#6a3822"/><path fill="#6a3822" d="M46 55L41 74H55L50 55Z"/>
+  </g>
+  <g transform="translate(288 96)">
+    <circle cx="48" cy="48" r="37" fill="#507c44" stroke="#fff9df" stroke-width="8"/>
+    <path stroke="#fff9df" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round" d="M28 49L42 62L69 34"/>
+  </g>
+  <!-- Pip, Bramble, Burdock, Wren. -->
+  <g transform="translate(0 192)" stroke-linejoin="round">
+    <path fill="#ffefb4" stroke="#fff7d8" stroke-width="13" d="M18 78V49L9 46L44 15L87 46L78 52V78Z"/>
+    <path fill="#f8d78e" stroke="#614231" stroke-width="5" d="M18 78V43L44 17L78 45V78Z"/>
+    <path fill="#749f49" stroke="#456137" stroke-width="6" d="M8 48Q19 44 43 13Q57 26 86 45L78 53L44 29L16 55Z"/>
+    <path fill="none" stroke="#b9d45c" stroke-width="4" d="M23 41L43 20L68 38"/>
+    <path fill="#784025" d="M28 79V61C28 47 46 47 46 61V79Z"/>
+    <rect x="53" y="53" width="16" height="16" rx="4" fill="#749f49" stroke="#704730" stroke-width="3"/>
+    <path fill="none" stroke="#fff0b6" stroke-width="2" d="M61 55V67M55 61H67"/>
+  </g>
+  <g transform="translate(96 192)" stroke-linejoin="round">
+    <path fill="#ffefb4" stroke="#fff7d8" stroke-width="13" d="M18 78V49L9 46L44 15L87 46L78 52V78Z"/>
+    <path fill="#f8d78e" stroke="#614231" stroke-width="5" d="M18 78V43L44 17L78 45V78Z"/>
+    <path fill="#98547d" stroke="#693a58" stroke-width="6" d="M8 48Q19 44 43 13Q57 26 86 45L78 53L44 29L16 55Z"/>
+    <path fill="none" stroke="#d58c9b" stroke-width="4" d="M23 41L43 20L68 38"/>
+    <path fill="#784025" d="M28 79V61C28 47 46 47 46 61V79Z"/>
+    <rect x="53" y="53" width="16" height="16" rx="4" fill="#98547d" stroke="#704730" stroke-width="3"/>
+    <path fill="none" stroke="#fff0b6" stroke-width="2" d="M61 55V67M55 61H67"/>
+  </g>
+  <g transform="translate(192 192)" stroke-linejoin="round">
+    <path fill="#ffefb4" stroke="#fff7d8" stroke-width="13" d="M18 78V49L9 46L44 15L87 46L78 52V78Z"/>
+    <path fill="#f8d78e" stroke="#614231" stroke-width="5" d="M18 78V43L44 17L78 45V78Z"/>
+    <path fill="#4a829f" stroke="#36556e" stroke-width="6" d="M8 48Q19 44 43 13Q57 26 86 45L78 53L44 29L16 55Z"/>
+    <path fill="none" stroke="#7ac1d8" stroke-width="4" d="M23 41L43 20L68 38"/>
+    <path fill="#784025" d="M28 79V61C28 47 46 47 46 61V79Z"/>
+    <rect x="53" y="53" width="16" height="16" rx="4" fill="#4a829f" stroke="#704730" stroke-width="3"/>
+    <path fill="none" stroke="#fff0b6" stroke-width="2" d="M61 55V67M55 61H67"/>
+  </g>
+  <g transform="translate(288 192)" stroke-linejoin="round">
+    <path fill="#ffefb4" stroke="#fff7d8" stroke-width="13" d="M18 78V49L9 46L44 15L87 46L78 52V78Z"/>
+    <path fill="#f8d78e" stroke="#614231" stroke-width="5" d="M18 78V43L44 17L78 45V78Z"/>
+    <path fill="#d69734" stroke="#97592b" stroke-width="6" d="M8 48Q19 44 43 13Q57 26 86 45L78 53L44 29L16 55Z"/>
+    <path fill="none" stroke="#ffdb63" stroke-width="4" d="M23 41L43 20L68 38"/>
+    <path fill="#784025" d="M28 79V61C28 47 46 47 46 61V79Z"/>
+    <rect x="53" y="53" width="16" height="16" rx="4" fill="#d69734" stroke="#704730" stroke-width="3"/>
+    <path fill="none" stroke="#fff0b6" stroke-width="2" d="M61 55V67M55 61H67"/>
+  </g>
+</svg>

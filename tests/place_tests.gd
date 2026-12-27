@@ -19,6 +19,7 @@ func _ready() -> void:
 				continue
 			await _test_walking(place)
 	else:
+		_test_minimaps()
 		for place in Place.all():
 			Place.here = place
 			_test_land(place)
@@ -85,6 +86,38 @@ func _test_seed_labels() -> void:
 		_check(image != null and image.get_width() > 0, "painted illustration for " + species.id)
 		root.free()
 	view.free()
+
+
+func _test_minimaps() -> void:
+	const Map := preload("res://src/ui/garden_map.gd")
+	var page := preload("res://src/ui/map_page.gd").new()
+	add_child(page)
+	var chart := page.chart
+	chart.size = Vector2(600, 504)
+	_equal(chart.project(Vector2.ZERO), Vector2(300, 252), "the lawn is centered on a wide page")
+	_equal(chart.project(Vector2(10, -10)), Vector2(330, 222), "north is up and east is right at the same scale")
+	var here := Place.here
+	var art := []
+	for place in Place.all():
+		var before := place._map
+		page.show_garden(place)
+		_equal(chart.preview, place, "preview " + place.title)
+		_equal(Place.here, here, "browsing the map keeps everyone in their garden")
+		_equal(place._map, before, "the preview does not build terrain for " + place.title)
+		var paper: Texture2D = Map.PAPER[place.id]
+		_check(paper.get_size() == Map.RIM.get_size() and not paper in art, place.title + " has its own map inside the rim")
+		art.append(paper)
+		var market := Market.new()
+		for id: String in place.land.grounds:
+			var ground: Dictionary = place.land.grounds[id]
+			if not ground.has("gate"):
+				continue
+			var at := Market.GROUNDS.gate(place, id)
+			_check(Map.locked_gates(place, market).has(at), "the map marks the gate to " + id)
+			market.grounds[Market.GROUNDS.key(place, id)] = true
+			_check(not Map.locked_gates(place, market).has(at), "opening " + id + " removes its lock")
+		_check(Map.locked_gates(place, market).is_empty(), place.title + " has no locks left on side gates")
+	page.free()
 
 
 func _test_land(place: Place) -> void:

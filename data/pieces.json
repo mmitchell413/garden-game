@@ -512,6 +512,54 @@
 		"name": "umbrella crock", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "taught": "wren", "tall": 1.2, "foot": [0.67, 0.48],
 		"cost": 0, "craft": {"clay": 3, "willow": 2}, "note": "A dry spot by the door for a pair of dripping umbrellas."
 	},
+	"snail_theatre": {
+		"name": "snail puppet theatre", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "tall": 2.09, "foot": [2.17, 0.82],
+		"cost": 0, "craft": {"wood": 7, "willow": 3, "clay": 2}, "note": "Look left or right to work a puppet. Look in the middle for the curtains."
+	},
+	"play_stall": {
+		"name": "play market stall", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "top": [1.01, 0.75, 0.66], "top_offset": 0.52, "tall": 2.2, "foot": [2.64, 1.2],
+		"cost": 0, "craft": {"wood": 8, "willow": 4}, "note": "Change the pretend produce on the left. There’s room for scales on the right."
+	},
+	"wooden_scales": {
+		"name": "wooden weighing scales", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "small": true, "plural": true, "tall": 0.7, "foot": [1.1, 0.43],
+		"cost": 0, "craft": {"wood": 3, "clay": 2, "willow": 1}, "note": "How many wooden apples balance a pear, a squash or a melon?"
+	},
+	"crown_pegs": {
+		"name": "flower crown pegs", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "plural": true, "tall": 1.69, "foot": [1.16, 0.49],
+		"cost": 0, "craft": {"wood": 2, "willow": 2, "pansy": 1}, "note": "Two woven crowns on a forked branch. One for you and one for a friend."
+	},
+	"thimble_planter": {
+		"name": "thimble planter", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tiny", "small": true, "filled": {"name": "thimble of %s", "note": "A little %s posy in a dimpled sewing thimble."}, "tall": 0.61, "foot": [0.37, 0.37],
+		"cost": 0, "craft": {"clay": 1, "flower": 1}, "note": "Choose a flower to tuck into a sewing thimble."
+	},
+	"twig_washline": {
+		"name": "twig washing line", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tiny", "outdoors": true, "tall": 0.57, "foot": [1.14, 0.28],
+		"cost": 0, "craft": {"wood": 1, "willow": 2}, "note": "Tiny trousers and a pair of socks. Look for tracks to a nearby mouse door after rain."
+	},
+	"matchbox_cart": {
+		"name": "matchbox cart", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tiny", "small": true, "tall": 0.62, "foot": [1.28, 0.4],
+		"cost": 0, "craft": {"wood": 2, "clay": 1, "pinecone": 1}, "note": "An acorn with a scarf, four button wheels and a short trip to make."
+	},
+	"mouse_gate": {
+		"name": "mouse gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tiny", "tall": 0.48, "foot": [0.72, 0.27],
+		"cost": 0, "craft": {"wood": 2, "willow": 1}, "note": "Open the little gate and leave it ajar for a mouse."
+	},
+	"walnut_porch": {
+		"name": "walnut-shell porch", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tiny", "tall": 0.65, "foot": [0.87, 0.73],
+		"cost": 0, "craft": {"wood": 2, "pinecone": 2, "willow": 1}, "note": "A little roof for a rainy afternoon. Someone left a cup on the rail."
+	},
+	"boot_scraper": {
+		"name": "boot scraper", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "leans": true, "tall": 0.3, "foot": [0.78, 0.41],
+		"cost": 0, "craft": {"wood": 1, "stone": 1, "willow": 1}, "note": "Step on the bristles to give your boots a good scrub."
+	},
+	"patchwork_quilt": {
+		"name": "patchwork wall quilt", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "hangs": true, "tall": 1.2, "foot": [1.64, 0.16],
+		"cost": 0, "craft": {"wool": 4, "wood": 1}, "note": "A sunflower stitched into scraps of the summer sky."
+	},
+	"bedside_crate": {
+		"name": "bedside crate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "top": [0.74, 0.569, 0.5], "tall": 0.57, "foot": [0.77, 0.54],
+		"cost": 0, "craft": {"wood": 3, "willow": 1}, "note": "Books and knitting within reach. Leave a flower on top for the morning."
+	},
 	"woolly_footstool": {
 		"name": "woolly footstool", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "seats": [[0, 0.37, 0, 0]], "foot": [0.66, 0.56],
 		"cost": 0, "craft": {"wool": 4, "wood": 2}, "note": "Three parts goat, one part stool."

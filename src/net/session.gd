@@ -1070,7 +1070,7 @@ func _apply_game(id: int, piece: int, turn: int, aim: int, feet: Vector3) -> voi
 	if not garden.layout.pieces.has(piece) or sleepers.has(id) or _curtain_left > 0.0:
 		return
 	var board := garden.layout.pieces[piece]
-	if board.kind not in Minigame.KINDS or (seated.has(id) and board.kind == "ring_toss"):
+	if board.kind not in Minigame.KINDS or (seated.has(id) and board.kind not in Minigame.SEATED):
 		return
 	var local := BuildView.pose_of(board).affine_inverse() * feet
 	if not Minigame.in_reach(board.kind, local, 0.0 if id == own_id() else REACH_ALLOWANCE):

@@ -941,11 +941,25 @@ func _test_water_and_fires() -> void:
 
 
 func _test_key_names() -> void:
-	_equal(Controls.fill("Press {build} now"), "Press B now", "a key in a line")
-	_equal(Controls.fill("{walk}"), "WASD", "walking keys")
-	_equal(Controls.fill("{use_tool}, {hold}, {drag}"), "Click, Hold click, Click and drag", "mouse words")
+	var click := Controls.mouse_icon(MOUSE_BUTTON_LEFT)
+	_equal(Controls.fill("Press {build} now"), "Press %s now" % Controls.keycap(KEY_B), "a key in a line")
+	_equal(Controls.fill("{walk}"), "".join([KEY_W, KEY_A, KEY_S, KEY_D].map(Controls.keycap)), "walking keys")
+	_equal(Controls.fill("{use_tool}, {hold}, {drag}"), "%s, Hold %s, %s and drag" % [click, click, click], "mouse icons")
+	var seen := {}
+	var keys := range(KEY_A, KEY_Z + 1) + range(KEY_0, KEY_9 + 1) + range(KEY_F1, KEY_F35 + 1) + range(KEY_KP_0, KEY_KP_9 + 1)
+	keys.append_array([KEY_SPACE, KEY_ENTER, KEY_TAB, KEY_ESCAPE, KEY_END, KEY_SHIFT, KEY_CTRL, KEY_ALT,
+		KEY_COMMA, KEY_PERIOD, KEY_SLASH, KEY_BRACKETLEFT, KEY_BRACKETRIGHT])
+	for code in keys:
+		var cap := Controls.keycap(code as Key)
+		_check(cap.length() == 1 and Controls.KEYCAPS.has_char(cap.unicode_at(0)), "%s has art" % OS.get_keycode_string(code))
+		_check(not seen.has(cap), "%s is distinct" % OS.get_keycode_string(code))
+		seen[cap] = true
+	for button: MouseButton in Controls.MOUSE_NAMES:
+		var icon := Controls.mouse_icon(button)
+		_check(Controls.KEYCAPS.has_char(icon.unicode_at(0)) and not seen.has(icon), "each mouse button has its own icon")
+		seen[icon] = true
 	Settings.tap_to_hold = true
-	_equal(Controls.fill("{hold} / {drag}"), "Click / Click, move, then click again", "words without holding")
+	_equal(Controls.fill("{hold} / {drag}"), "%s / %s, move, then %s again" % [click, click, click], "words without holding")
 	Settings.tap_to_hold = false
 
 
@@ -953,6 +967,7 @@ func _test_changing_keys() -> void:
 	var press := InputEventKey.new()
 	press.physical_keycode = KEY_J
 	_check(Controls.rebind("build", press), "J can be used for building")
+	_equal(Controls.fill("{build}{journal}"), Controls.keycap(KEY_J) + Controls.keycap(KEY_B), "both icons follow a swap")
 	_equal(Controls.key_name("build"), "J", "the new key")
 	_equal(Controls.key_name("journal"), "B", "the action that had it takes the old one")
 	press.pressed = true
@@ -966,6 +981,12 @@ func _test_changing_keys() -> void:
 	Controls.reset_keys(rebound)
 	_equal(Controls.key_name("build"), "J", "undo restores the previous bindings")
 	Controls.reset_keys()
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_XBUTTON1
+	_check(Controls.rebind("move_forward", mouse), "a side button can be bound")
+	_check(Controls.fill("{walk}").begins_with(Controls.mouse_icon(mouse.button_index)), "walking shows the new mouse button")
+	Controls.reset_keys()
+	_check(Controls.fill("{walk}").begins_with(Controls.keycap(KEY_W)), "reset restores the walking icon")
 	press.physical_keycode = KEY_UP
 	_check(not Controls.rebind("wave", press), "the arrow keys cannot be given away")
 	_check(press.is_action_pressed("move_forward"), "the arrow keys still walk")
@@ -976,7 +997,22 @@ func _test_controller() -> void:
 	_equal(Controls.names_for("Nintendo Switch Pro Controller")[JOY_BUTTON_A], "B", "Nintendo names")
 	_equal(Controls.names_for("Xbox Series Controller")[JOY_BUTTON_A], "A", "Xbox names")
 	Controls.is_pad = true
-	_equal(Controls.fill("{walk}, {hold}, {interact}, {build}, {calendar}"), "Left stick, Hold RT, X, D-pad up, View button", "names on a controller")
+	var previous_names := Controls._pad_names
+	for layout: Dictionary in [Controls.XBOX_NAMES, Controls.PLAYSTATION_NAMES, Controls.NINTENDO_NAMES]:
+		Controls._pad_names = layout
+		for binding: String in layout.values() + Controls.SHARED_NAMES.values() + ["Left stick", "Right stick"]:
+			var icon := Controls._glyph(binding)
+			_check(icon.length() == 1 and CozyTheme.BUTTONS.has_char(icon.unicode_at(0)), binding + " has a painted button")
+		_equal(Controls.fill("{jump}"), Controls._glyph(layout[JOY_BUTTON_A]), "jump follows the controller layout")
+		_equal(Controls.fill("{calendar}"), Controls.button_for("menu"), "calendar uses the menu button")
+		_check(Controls.fill("{hold}").begins_with("Hold "), "button art keeps the hold instruction")
+		_check(Controls.fill("{walk}") != Controls.fill("{skip_along}"), "moving and pressing the stick are distinct")
+	var previous_pad := Controls._active_pad
+	Controls._active_pad = -1
+	Controls._pick_up(true, Controls.SCRIPTED_PAD)
+	_equal(Controls._pad_names, Controls.XBOX_NAMES, "switching pads updates icons without a keyboard event")
+	Controls._active_pad = previous_pad
+	Controls._pad_names = previous_names
 	for action: String in Controls.CHANGEABLE:
 		_check(Controls.name_of(action) != "?", "%s has a button" % action)
 	Controls.is_pad = false
@@ -1292,7 +1328,9 @@ func _test_craft_card(menu: GardenMenu, small: SubViewport, room: Vector2) -> vo
 	for id: String in ["barrow_planter", "flower_vase", "herb_spiral", "drying_rack", "willow_tunnel",
 			"photo_board", "peapod_seesaw", "pinecone_skittles", "pressed_bloom", "bark_slide", "willow_lookout", "ring_toss",
 			"bee_and_snail", "seed_pairs", "pie_safe", "copper_pans", "jam_crocks", "bread_board", "dough_trough",
-			"pie_stand", "umbrella_crock", "wishing_well"]:
+			"pie_stand", "umbrella_crock", "snail_theatre", "play_stall", "wooden_scales", "crown_pegs", "thimble_planter",
+			"twig_washline", "matchbox_cart", "mouse_gate", "walnut_porch", "boot_scraper", "patchwork_quilt",
+			"bedside_crate", "wishing_well"]:
 		menu._craft._look_at(id)
 		for i in 3:
 			await get_tree().process_frame

@@ -3,7 +3,8 @@ extends RefCounted
 ## Shared tabletop games and willow rings. Only the host deals the tiles and accepts moves.
 ## A move number keeps two simultaneous presses from taking both sides of a turn.
 
-const KINDS := ["seed_pairs", "bee_and_snail", "ring_toss"]
+const KINDS := ["seed_pairs", "bee_and_snail", "ring_toss"] + PlayProp.KINDS
+const SEATED := ["seed_pairs", "bee_and_snail", "wooden_scales", "matchbox_cart"]
 const TARGETS := {"seed_pairs": 8, "bee_and_snail": 9, "ring_toss": 25}
 const LINES := [7, 56, 448, 73, 146, 292, 273, 84]
 const SEEDS := ["radish", "carrot", "peas", "daisy"]
@@ -15,6 +16,7 @@ const THROW_Z := 0.93
 const NO_TARGET := -1
 
 var kind: String
+var prop: PlayProp
 var serial := 0
 var started := 0
 var last := -1
@@ -29,6 +31,8 @@ var second := -1
 
 func _init(which: String) -> void:
 	kind = which
+	if kind in PlayProp.KINDS:
+		prop = PlayProp.new(kind)
 
 
 static func cell(kind_id: String, i: int) -> Vector3:
@@ -46,6 +50,8 @@ static func in_reach(kind_id: String, feet: Vector3, extra := 0.0) -> bool:
 static func target(kind_id: String, eyes: Vector3, forward: Vector3, feet: Vector3) -> int:
 	if not in_reach(kind_id, feet):
 		return NO_TARGET
+	if kind_id in PlayProp.KINDS:
+		return PlayProp.target(kind_id, eyes, forward)
 	if kind_id == "ring_toss":
 		if forward.z >= -0.01:
 			return NO_TARGET
@@ -85,6 +91,8 @@ func seconds() -> float:
 func busy() -> bool:
 	if last < 0:
 		return false
+	if prop:
+		return seconds() < prop.duration(last)
 	if kind == "ring_toss":
 		return seconds() < ARC + 0.26
 	if kind == "seed_pairs" and second >= 0:
@@ -100,6 +108,8 @@ func line() -> int:
 
 
 func complete() -> bool:
+	if prop:
+		return false
 	if kind == "ring_toss":
 		return marks == 7
 	if kind == "seed_pairs":
@@ -112,6 +122,8 @@ func face_up(i: int) -> bool:
 
 
 func can_play(i: int) -> bool:
+	if prop:
+		return not busy() and prop.accepts(i)
 	if busy() or i < 0 or i >= TARGETS[kind]:
 		return false
 	if complete():
@@ -142,6 +154,9 @@ func play(i: int) -> bool:
 		deck.clear()
 		return true
 	last = i
+	if prop:
+		prop.advance(i)
+		return true
 	match kind:
 		"ring_toss":
 			var hit := peg(i)
@@ -170,6 +185,12 @@ func play(i: int) -> bool:
 
 
 func prompt(i: int) -> String:
+	if prop:
+		if busy() and kind == "snail_theatre":
+			if last == 1:
+				return "Curtains closed" if prop.step else "Curtains open"
+			return "The snail takes a bow" if last == 0 else "The bee takes flight"
+		return "" if busy() else prop.prompt(i)
 	if busy():
 		if second >= 0:
 			return "Two different seeds. Have another go."
@@ -198,7 +219,8 @@ func prompt(i: int) -> String:
 
 func snapshot() -> Dictionary:
 	return {"kind": kind, "serial": serial, "elapsed": seconds(), "last": last, "marks": marks,
-		"snails": snails, "bees_turn": bees_turn, "deck": deck, "first": first, "second": second}
+		"snails": snails, "bees_turn": bees_turn, "deck": deck, "first": first, "second": second,
+		"step": prop.step if prop else 0}
 
 
 static func from_host(state: Dictionary) -> Minigame:
@@ -212,4 +234,6 @@ static func from_host(state: Dictionary) -> Minigame:
 	game.deck = state.deck
 	game.first = state.first
 	game.second = state.second
+	if game.prop:
+		game.prop.step = state.step
 	return game

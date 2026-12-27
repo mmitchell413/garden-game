@@ -28,7 +28,7 @@ const SECTIONS := {
 	"today": ["Today", CozyTheme.Art.SUN, {"overview": "Overview", "calendar": "Calendar", "letters": "Letters"}],
 	"inventory": ["Inventory", CozyTheme.Art.BASKET, {"seeds": "Seeds", "harvest": "Harvest", "materials": "Materials", "decorations": "Decorations", "craft": "Craft"}],
 	"journal": ["Journal", CozyTheme.Art.LETTUCE, {"plants": "Plants", "records": "Records", "companions": "Companions", "wildlife": "Wildlife", "fish": "Fish", "ribbons": "Ribbons", "photos": "Photos"}],
-	"places": ["Places", CozyTheme.Art.PATH, {"gardens": "Gardens", "neighbors": "Neighbors"}],
+	"places": ["Places", CozyTheme.Art.PATH, {"map": "Map", "gardens": "Gardens", "neighbors": "Neighbors"}],
 	"game": ["Game", CozyTheme.Art.KNOB, {"friends": "Friends", "wardrobe": "My gnome", "sound": "Sound", "view": "View", "comfort": "Comfort", "controls": "Controls", "shortcuts": "Key guide", "leave": "Leave"}],
 }
 const CRAFT_PAGES: Array[String] = [CraftPage.SEEDS, CraftPage.HARVEST, CraftPage.MATERIALS, CraftPage.DECORATIONS, CraftPage.CRAFT]
@@ -73,6 +73,7 @@ var _wardrobe := Wardrobe.new()
 var _journal := JournalCard.new()
 var _companions := preload("res://src/ui/companions_page.gd").new()
 var _places := PlacesPage.new()
+var _map_page := preload("res://src/ui/map_page.gd").new()
 var _settings := SettingsCard.new()
 var _game := GamePages.new()
 
@@ -160,7 +161,7 @@ func _make_views() -> void:
 		_scrolled.add_child(view)
 		_views.append(view)
 	_settings.is_inside_menu = true
-	for view: Control in [_journal, _settings, photos, _craft, _wardrobe]:
+	for view: Control in [_journal, _settings, photos, _craft, _wardrobe, _map_page]:
 		_fixed.add_child(view)
 		_views.append(view)
 	_journal.chosen.connect(_equip)
@@ -428,6 +429,8 @@ func _view_of(which: String) -> Control:
 			return _wardrobe
 		"gardens", "neighbors":
 			return _places
+		"map":
+			return _map_page
 		"friends":
 			return friends
 		"shortcuts", "leave":
@@ -455,6 +458,8 @@ func _fill() -> void:
 			_wardrobe.connect_focus(_rail_buttons[page], _back)
 		"gardens":
 			_places.show_gardens()
+		"map":
+			_map_page.show_garden(Place.here)
 		"neighbors":
 			_places.show_neighbors()
 		"friends":
@@ -526,7 +531,7 @@ func _inventory_hint() -> String:
 		return "Press again to use the requested crops, or choose a different item."
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit:
-		return "Enter  Show results"
+		return "%s  Show results" % Controls.keycap(KEY_ENTER)
 	if focus in _craft._tiles:
 		return "Choose action"
 	if focus is Button and _craft.is_ancestor_of(focus):
@@ -540,9 +545,11 @@ func _refresh_hint() -> void:
 	elif _notice != "":
 		_hint.text = Controls.fill(_notice)
 	elif Controls.is_pad:
-		_hint.text = "%s %s  Sections      %s %s  Pages      %s  Close" % ["tool_previous", "tool_next", "right_tool", "use_tool", "take_back"].map(Controls.name_of)
+		_hint.text = "%s %s  Sections      %s %s  Pages      %s  Close" % ["tool_previous", "tool_next", "right_tool", "use_tool", "take_back"].map(Controls.button_for)
 	else:
-		_hint.text = "1 to %d  Sections      Q E  Pages      Esc  Close" % SECTIONS.size()
+		_hint.text = "%s to %s  Sections      %s %s  Pages      %s  Close" % [
+			Controls.keycap(KEY_1), Controls.keycap((KEY_0 + SECTIONS.size()) as Key),
+			Controls.keycap(KEY_Q), Controls.keycap(KEY_E), Controls.keycap(KEY_ESCAPE)]
 	_says_more = _is_long()
 	if _news != "" or _notice != "":
 		return
@@ -555,13 +562,13 @@ func _refresh_hint() -> void:
 		elif _craft.confirming() or get_viewport().gui_get_focus_owner() is LineEdit:
 			_hint.text = _focus_hint
 		else:
-			_hint.text += "     %s  %s" % [Controls.name_of("ui_accept") if Controls.is_pad else "Enter", _focus_hint]
+			_hint.text += "     %s  %s" % [Controls.button_for("ui_accept") if Controls.is_pad else Controls.keycap(KEY_ENTER), _focus_hint]
 	if _craft.visible and _craft.confirming():
 		return
 	if page == "craft" and not Controls.is_pad and not _craft.catalog.filtered():
-		_hint.text += "     PgUp / PgDn  Shelves"
+		_hint.text += "     %s / %s  Shelves" % [Controls.keycap(KEY_PAGEUP), Controls.keycap(KEY_PAGEDOWN)]
 	if _says_more:
-		_hint.text += "     Right stick  Scroll" if Controls.is_pad else "     Shift+PgDn  More" if page == "craft" else "     Page Down  More"
+		_hint.text += Controls.fill("     {look}  Scroll") if Controls.is_pad else "     %s%s  More" % [Controls.keycap(KEY_SHIFT) + "+" if page == "craft" else "", Controls.keycap(KEY_PAGEDOWN)]
 
 
 func _on_controls_changed() -> void:
@@ -588,6 +595,8 @@ func _on_garden_changed(patch: Dictionary) -> void:
 	_refresh_top()
 	if page in CRAFT_PAGES:
 		_craft.refresh()
+	elif page == "map":
+		_map_page.refresh()
 	elif page in ["gardens", "neighbors", "letters"]:
 		_fill()
 

@@ -1,6 +1,6 @@
 # A little room to play
 
-The [first dozen](#first-dozen-to-try) and [second dozen](#second-dozen) are in the game. See the [game guide](../README.md#play)
+The [first dozen](#first-dozen-to-try), [second dozen](#second-dozen) and [third dozen](#third-dozen) are in the game. See the [game guide](../README.md#play)
 for controls and crafting. The other pieces below are ideas for future sets.
 
 Imagine coming home through a willow tunnel, hopping along a trail a friend laid out, and finding them one pinecone short of clearing the skittles. Inside, four muddy pairs of boots sit under a row of pegs. A snail has taken up residence in the smallest one.
@@ -58,6 +58,17 @@ The ball and pins stay inside the lane. Friends who arrive mid-round see the sam
 
 Anyone can take the next turn. A visitor can finish a pair someone else started or play either side of a three-in-a-row game. Four distinct plant silhouettes help players match the tiles without relying on color. The games reset when packed, moved or left behind at the end of the day or visit.
 
+## Third dozen
+
+| Place | New pieces | What to try |
+| --- | --- | --- |
+| A play on the green | Snail puppet theatre, flower crown pegs | Work the rods from behind the stage or play from the audience. Look at the middle to draw the curtains. |
+| Market morning | Play market stall, wooden weighing scales | Change the produce on the left, then add toy apples to the scales on the right to balance a pear, a squash and a melon. |
+| Mouse lane | Thimble planter, twig washing line, matchbox cart, mouse gate, walnut-shell porch | Pick a bloom for the thimble, open the gate and send an acorn along the little railway. Set the line within five garden units of a mouse door. After rain the tracks lead to the nearest doorstep. |
+| A cozy corner | Boot scraper, patchwork wall quilt, bedside crate | Walk over the brush, hang the quilt on a clear stretch of wall and set a thimble of flowers above the knitting. |
+
+All five toys share their turns with visitors. The theatre, gate, cart, stall display and scales start fresh each day. The flowers you chose for your planters stay with them.
+
 ## Finding and making things
 
 - **In Cottage Hollow**, try 1 wood for a hopping round, 3 wood for a balance branch, 4 wood and 2 willow for the boot bench, and 5 wood and 6 pinecones for the skittles lane. These are starting prices for playtesting.
@@ -67,8 +78,8 @@ Anyone can take the next turn. A visitor can finish a pair someone else started 
 
 ## Where things go in the menu
 
-The [catalog](../data/pieces.json) now has 102 decorations on ten [Decor shelves](../src/garden/piece_kind.gd). The build bar shows up to five shelf names at a time, following the current choice.
+The [catalog](../data/pieces.json) now has 114 decorations on eleven [Decor shelves](../src/garden/piece_kind.gd). The build bar shows up to five shelf names at a time, following the current choice.
 
-**Play and games** holds the trail, playground and four games. **Kitchen and pantry** holds the six cooking and serving pieces. The boot bench is under **Seats and tables**. Look under **Home comforts** for the blanket, mugs, hamper, pegs, mat, umbrella crock and picture frame.
+**Play and games** holds the trail, playground, games, theatre, market stall and scales. **Tiny neighbors** holds the five new mouse-sized pieces. The original mouse door stays in **Yard art**. **Kitchen and pantry** holds the six cooking and serving pieces. The boot bench is under **Seats and tables**. Look under **Home comforts** for the picnic and entry pieces, quilt and bedside crate.
 
 Before widening the catalog, check that a controller player can find the new shelf at large text size, a solo gnome can use every play piece, and four friends can finish a round without waiting for a particular player. In the cottage, try the whole entry set with the door, bed and ribbon board still easy to reach.

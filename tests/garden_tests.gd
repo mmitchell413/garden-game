@@ -81,6 +81,7 @@ func _ready() -> void:
 	_test_showpieces()
 	_test_play_pieces()
 	_test_minigames()
+	_test_play_props()
 	_test_tops_and_walls()
 	_test_gates()
 	await _test_using_tools()
@@ -2563,14 +2564,16 @@ func _test_showpieces() -> void:
 
 func _test_play_pieces() -> void:
 	var garden := Garden.new()
-	garden.market.materials = {"wood": 100, "willow": 60, "clay": 60, "pinecone": 6}
+	garden.market.materials = {"wood": 125, "willow": 60, "clay": 60, "pinecone": 10, "wool": 4, "stone": 1}
 	for friend in ["burdock", "pip", "bramble", "wren"]:
 		garden.market.favors[friend] = Neighbor.FRIEND_AFTER
-	garden.market.add_produce("pansy", 1, 1.0)
+	garden.market.add_produce("pansy", 3, 1.0)
 	for id: String in ["hopping_round", "balance_branch", "photo_board", "peapod_seesaw", "pinecone_skittles",
 			"checked_blanket", "lidded_hamper", "mug_tray", "boot_bench", "hat_pegs", "footprint_mat", "pressed_bloom/pansy",
 			"bark_slide", "willow_lookout", "ring_toss", "seed_pairs", "bee_and_snail", "pie_safe", "jam_crocks", "bread_board",
-			"copper_pans", "dough_trough", "pie_stand", "umbrella_crock"]:
+			"copper_pans", "dough_trough", "pie_stand", "umbrella_crock", "snail_theatre", "play_stall", "wooden_scales",
+			"crown_pegs", "thimble_planter/pansy", "twig_washline", "matchbox_cart", "mouse_gate", "walnut_porch",
+			"boot_scraper", "patchwork_quilt", "bedside_crate"]:
 		_check(not garden.craft(id).is_empty(), "can make " + id)
 		var kind := PieceKind.find(id)
 		var model := PieceModel.create(kind, kind.size)
@@ -2594,6 +2597,14 @@ func _test_play_pieces() -> void:
 	_check(not garden.decorate("jam_crocks", jars, jars, -PI / 2, true).is_empty(), "crocks on the pie safe")
 	var pans := Vector3(3.86, 1.66, 1.84)
 	_check(not garden.decorate("copper_pans", pans, pans, -PI / 2, true).is_empty(), "pans hang above the jam")
+	var crate := Vector3(-1.68, 0, 1.71)
+	_check(not garden.decorate("bedside_crate", crate, crate, 0, true).is_empty(), "a crate in the cottage")
+	var posy := crate + Vector3.UP * 0.569
+	_check(not garden.decorate("thimble_planter/pansy", posy, posy, 0, true).is_empty(), "a thimble goes on a crate")
+	_check(Garden.from_dictionary(garden.to_dictionary()).layout.pieces.values().any(
+		func(piece: Dictionary) -> bool: return piece.kind == "thimble_planter/pansy"), "the thimble remembers its flowers")
+	var hanging := Vector3(-3.87, 1.18, 1.82)
+	_check(not garden.decorate("patchwork_quilt", hanging, hanging, PI / 2, true).is_empty(), "there is room to hang the quilt")
 	var lane := Skittles.new()
 	var feet := Vector3(0, 0, 2.2)
 	_equal(Skittles.target(feet, Vector3(-0.686, 0.5, 1.32) - feet), Skittles.RESET, "look at the reset handle")
@@ -2657,6 +2668,61 @@ func _test_minigames() -> void:
 			rings.started -= 2000
 			_check(not rings.play(aim), "leave landed rings in place")
 	_check(rings.complete() and not rings.play(4), "wait for the last ring to land")
+
+
+func _test_play_props() -> void:
+	for kind: String in PlayProp.KINDS:
+		var game := Minigame.new(kind)
+		_check(not game.play(-1) and not game.play(3), "invalid cue ignored for " + kind)
+		var pose := MovingDecor.new()
+		pose.setup(0, {"kind": kind})
+		_check(pose.get_child_count() > 0, "a complete icon for " + kind)
+		pose.free()
+	var stage := Minigame.new("snail_theatre")
+	for side in [-1, 1]:
+		var eye := Vector3(0, 1, side * 1.3)
+		for i in 3:
+			var cue := Vector3((i - 1) * 0.425, 0.69, 0)
+			_equal(Minigame.target(stage.kind, eye, eye.direction_to(cue), eye - Vector3.UP), i, "work the stage from either side")
+	_check(stage.play(0) and not stage.play(1), "wait for the snail to bow")
+	stage.started -= 2000
+	_check(stage.play(1), "close the curtains")
+	var late := Minigame.from_host(stage.snapshot())
+	late.started -= 2000
+	_check(late.prop.step == 1 and not late.play(2), "a late arrival sees a closed theatre")
+	_check(late.play(1), "reopen the curtain")
+	late.started -= 1000
+	_check(late.play(2), "fly the bee")
+	var scale := Minigame.new("wooden_scales")
+	for fruit in 3:
+		_equal(scale.prop.fruit(), fruit, "next fruit on the pan")
+		for count in fruit + 1:
+			_check(not scale.prop.balanced() and scale.play(0), "add one apple")
+			scale.started -= 1000
+		_check(scale.prop.balanced() and scale.prompt(0).contains("Balanced"), "balance the " + PlayProp.FRUIT[fruit])
+		_check(scale.play(0) and not scale.prop.apples(), "clear the pan")
+		scale.started -= 1000
+	_equal(scale.prop.step, 0, "all three fruits weighed")
+	for kind in ["play_stall", "mouse_gate", "matchbox_cart"]:
+		var toy := Minigame.new(kind)
+		var cycle := 3 if kind == "play_stall" else 2
+		for i in cycle:
+			_check(toy.play(0) and not toy.play(0), "only one cue at a time for " + kind)
+			toy = Minigame.from_host(toy.snapshot())
+			_equal(toy.prop.step, (i + 1) % cycle, "shared state for " + kind)
+			toy.started -= 2000
+	var rain := DayWeather.new()
+	rain.kind = DayWeather.Kind.DRIZZLE
+	rain.ends = 12.0
+	_check(not BuildView.after_rain(rain, 11) and BuildView.after_rain(rain, 13), "mouse ventures out after rain")
+	rain.kind = DayWeather.Kind.SUN
+	_check(not BuildView.after_rain(rain, 14), "prints disappear on dry days")
+	var lines := PackedVector3Array([Vector3.ZERO])
+	var doors := PackedVector3Array([Vector3(6, 0, 2)])
+	_check(BuildView.mouse_path(lines, doors, Place.here.map()).is_empty(), "no trail across the whole garden")
+	doors.append(Vector3(1, 0, 2))
+	var trail := BuildView.mouse_path(lines, doors, Place.here.map())
+	_check(not trail.is_empty() and trail[-1].origin.distance_to(doors[1]) < 0.05, "tracks end on the nearest doorstep")
 
 
 ## Crops and flowers as ingredients, and vases that remember their flower.
@@ -2867,6 +2933,40 @@ func _play_outdoors(gnome: Gnome, press: InputEventAction) -> void:
 	motion.free()
 
 
+func _play_market(gnome: Gnome, press: InputEventAction) -> void:
+	var spot := MapData.area_middle(Rect2i(8, 8, 1, 1))
+	var top := spot + Vector3(0.52, 0.75, 0)
+	for kind in ["play_stall", "wooden_scales"]:
+		Session.garden.market.store(kind, 1)
+	Session.decorate("play_stall", spot, spot, 0.0, false)
+	var stall := Session.garden.layout.free_at(spot)
+	if not stall:
+		_check(false, "the market stall fits the lawn")
+		return
+	var wrong := DecorSpots.create(PieceKind.find("wooden_scales"), spot + Vector3(-0.52, 0.75, 0), 0, false)
+	_check(not DecorSpots.is_on(wrong, Session.garden.layout.pieces[stall]), "the produce box is reserved")
+	Session.decorate("wooden_scales", top, top, 0.0, false)
+	var scales := 0
+	for id in Session.garden.layout.pieces:
+		if Session.garden.layout.kind_of(id).id == "wooden_scales":
+			scales = id
+	_check(scales != 0, "room on the right for scales")
+	var view := gnome.builder._view
+	_equal(view.looked_at(top + Vector3(0, 0.28, 1.5), Vector3.FORWARD, 3.0), scales, "pick the scales under the canopy in build mode")
+	_equal(view.looked_at(top + Vector3(-1.04, 0.28, 1.5), Vector3.FORWARD, 3.0), stall, "pick the stall over the produce tray")
+	gnome.face(0.0)
+	for id in [stall, scales]:
+		gnome.stand_at(spot + Vector3(0.52 if id == scales else -0.52, 0, 1.54))
+		gnome.belt._look()
+		_equal(Session.aiming, Vector2i(id, 0), "aim at each half of the counter")
+		gnome.belt._unhandled_input(press)
+		_check(Session.games.has(id) and Session.games[id].prop.step == 1, "interact with the selected toy")
+	if scales:
+		Session.take_back(scales)
+	Session.take_back(stall)
+	gnome.stand_at(spot + Vector3(0, 0, 1.5))
+
+
 func _ride_slide(gnome: Gnome) -> void:
 	var spot := MapData.area_middle(Rect2i(8, 8, 1, 1))
 	Session.garden.market.store("bark_slide", 1)
@@ -2953,6 +3053,7 @@ func _test_using_tools() -> void:
 	press.pressed = true
 	press.action = "interact"
 	_play_outdoors(gnome, press)
+	_play_market(gnome, press)
 	await _ride_slide(gnome)
 	gnome.stand_at(Place.here.map().on_ground(Place.here.map().door))
 	gnome.belt._look()
@@ -2968,12 +3069,28 @@ func _test_using_tools() -> void:
 	gnome.stand_at(MapData.ROOM + Vector3(-2.95, 0, -0.1))
 	gnome.belt._look()
 	_check(gnome.belt._at_bed, "sleep by the quilt")
+	var hud := Hud.new()
+	var showed_map := Settings.show_minimap
+	Settings.show_minimap = true
+	add_child(hud)
+	hud.begin(gnome)
+	_check(not hud._minimap.visible, "the outdoor map stays out of the cottage")
 	gnome.stand_at(MapData.ROOM + Vector3(0, 0, 2))
 	gnome.face(PI)
 	gnome.belt._look()
 	press.action = "interact"
 	gnome.belt._unhandled_input(press)
 	_check(not gnome.belt.indoors() and gnome.belt.is_at_door, "step back into the same garden")
+	_check(hud._minimap.is_visible_in_tree(), "the minimap returns outside")
+	gnome.builder.open_with("bench")
+	_check(not hud._minimap.visible, "the minimap makes room for building")
+	gnome.builder.close()
+	_check(hud._minimap.visible, "the map returns after building")
+	Settings.show_minimap = false
+	Settings.changed.emit()
+	_check(not hud._minimap.visible, "the minimap can be put away in View")
+	Settings.show_minimap = showed_map
+	Settings.changed.emit()
 	Controls.mouse_mode = mode
 	gnome.face(0)
 	gnome.position = Vector3(0.0, 0.0, -7.6)
@@ -2985,10 +3102,7 @@ func _test_using_tools() -> void:
 	_check(bed.look_at_soil(eyes, Vector3.FORWARD).is_empty(), "looking away finds nothing")
 
 	# Clay is dug with the shovel, but there is no soil in view then.
-	var hud := Hud.new()
 	hud.visible = false
-	hud._belt = gnome.belt
-	hud._builder = gnome.builder
 	Session.garden.wilds.standing[9001] = {"kind": "clay", "at": Vector2.ZERO, "left": 2}
 	gnome.belt._look()
 	gnome.belt.target = {}

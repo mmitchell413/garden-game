@@ -448,6 +448,32 @@ func _play_together(own: Gnome) -> void:
 	_check(await _wait_for(func() -> bool: return not Session.garden.layout.pieces.has(board) and not Session.games.has(board), 4.0),
 		"packing the board puts away the counters for everyone")
 	Session.garden.market.crafted.erase("bee_and_snail")
+	if _role == "host":
+		Session.garden.market.store("snail_theatre", 1)
+		Session.decorate("snail_theatre", spot, spot, 0.0, false)
+	if not await _wait_for(func() -> bool: return Session.garden.layout.free_at(spot) != 0, 5.0):
+		_check(false, "the theatre appears")
+		return
+	var stage := Session.garden.layout.free_at(spot)
+	# The puppeteer is backstage, and a second player is in the audience.
+	if _slot == 2:
+		own.stand_at(spot + Vector3(0, 0.1, -1.15))
+	await _seconds(0.6)
+	if _slot == 2:
+		Session.play_game(stage, 1, own.position)
+	_check(await _wait_for(func() -> bool: return Session.games.has(stage) and Session.games[stage].prop.step == 1, 4.0),
+		"the puppeteer draws the curtains for everybody")
+	await _seconds(0.95)
+	if _slot == 3:
+		Session.play_game(stage, 1, own.position)
+	_check(await _wait_for(func() -> bool: return Session.games.has(stage) and Session.games[stage].serial == 2 and Session.games[stage].prop.step == 0, 4.0),
+		"another player can open the curtains")
+	await _seconds(0.5)
+	if _role == "host":
+		Session.take_back(stage)
+	_check(await _wait_for(func() -> bool: return not Session.garden.layout.pieces.has(stage) and not Session.games.has(stage), 4.0),
+		"packing the stage ends the show")
+	Session.garden.market.crafted.erase("snail_theatre")
 	own.stand_at(_corner(_slot) + Vector3.UP * 0.1)
 	await _seconds(0.5)
 
