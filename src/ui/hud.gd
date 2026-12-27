@@ -614,6 +614,8 @@ func _celebrate(patch: Dictionary) -> void:
 			_show_toast("Three firefly lights! Make a Mooncap lantern in Build under Decor.")
 		else:
 			_show_toast("Firefly light from the %s path!\nStill to find: %s" % [patch.firefly, ", ".join(left)])
+	if patch.has("market"):
+		CraftPage.watch_friends()
 	if patch.get("clover", "") != "":
 		Sounds.play("cue_discover", -6.0)
 		_show_toast(patch.clover, patch.clover.length() > 80)

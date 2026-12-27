@@ -12,8 +12,8 @@ import sys
 from math import cos, radians, sin, sqrt
 from pathlib import Path
 
+import bpy  # Before bmesh, for the version from pip.
 import bmesh
-import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 

@@ -49,7 +49,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 55
+const PROTOCOL := 56
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -1334,7 +1334,7 @@ func _apply_tool(id: int, tool: Garden.Tool, spot: Vector2, seed_id: String, cou
 		for pet: String in Market.NEW_STEPS:
 			if garden.market.has_companion(pet) and garden.market.companion_mode(pet) == "follow":
 				var news := garden.market.befriend(pet)
-				patch["clover"] += ("\n" if patch["clover"] != "" and news != "" else "") + news
+				patch["clover"] += (" " if patch["clover"] != "" and news != "" else "") + news
 		patch["market"] = garden.market.to_dictionary()
 	var say: String = patch.get("say", "")
 	patch.erase("say")
