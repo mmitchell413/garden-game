@@ -564,12 +564,12 @@ again after changing one of their models. `tools/models/gathering.py` builds tho
 The effects, animals, chimes and weather loops in `assets/sounds` were generated with ElevenLabs.
 `tools/sounds/finish_takes.py` cut, softened and leveled them, and
 [docs/style/sound-effects-made.md](docs/style/sound-effects-made.md) has the prompt behind each
-one. The three tunes of each garden, `tune_hollow_1` and so on, are ElevenLabs music, leveled by
-`tools/sounds/finish_tunes.py`; their prompts are in
+one. The tunes, three for each garden, the market and the night and one for the title, are
+ElevenLabs music, leveled by `tools/sounds/finish_tunes.py`; their prompts are in
 [docs/style/garden-music-made.md](docs/style/garden-music-made.md). `tools/sounds/make_sounds.py`
-makes the title, market and night tunes with Python, numpy and ffmpeg. To change a
-sound, replace the file and keep its name. A name that ends in `_1` to `_4` is one of four
-versions, picked at random.
+can still make the older computer-made sounds with Python, numpy and ffmpeg. To change a sound,
+replace the file and keep its name. A name that ends in `_1` to `_4` is one of four versions,
+picked at random.
 
 ## Credits
 

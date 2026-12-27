@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns the ElevenLabs music takes into the tunes of the gardens. Needs ffmpeg.
+"""Turns the ElevenLabs music takes into the tunes of the game. Needs ffmpeg.
 
     python3 tools/sounds/finish_tunes.py FOLDER [NAME ...]
 
@@ -18,11 +18,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[2] / "assets" / "sounds"
-# In LUFS, the way an ear weighs a whole piece. A little softer than the title and market tunes.
+# In LUFS, the way an ear weighs a whole piece. The night is quieter.
 LOUDNESS = -19.0
+AT_NIGHT = -21.0
 PEAK = 0.7
-# Fiddle, harmonica and steel strings are bright. These tunes have their highs turned down, in decibels.
-SOFTER = {"prairie_1": -3, "prairie_2": -4, "prairie_3": -5}
+# Fiddle, harmonica and steel strings are bright, and the kalimba clicks. These tunes have their highs turned down, in decibels.
+SOFTER = {"prairie_1": -3, "prairie_2": -4, "prairie_3": -5, "night_1": -6}
 QUIET = "-55dB"
 
 TRIM = f"silenceremove=start_periods=1:start_threshold={QUIET}"
@@ -44,11 +45,12 @@ def run(source: Path, chain: str, *output: str) -> str:
 
 def finish(source: Path) -> str:
     shape = f"{SHAPE},highshelf=frequency=3500:gain={SOFTER.get(source.stem, 0)}"
-    norm = f"loudnorm=I={LOUDNESS}:TP=-1:LRA=20"
+    loudness = AT_NIGHT if source.stem.startswith("night") else LOUDNESS
+    norm = f"loudnorm=I={loudness}:TP=-1:LRA=20"
     report = run(source, f"{shape},{norm}:print_format=json", "-f", "null", "-")
     heard = json.loads(re.search(r"\{[^{}]*\}\s*$", report).group())
     # One steady gain for the whole tune. The limiter only catches the few plucks that still stick out.
-    gain = LOUDNESS - float(heard["input_i"])
+    gain = loudness - float(heard["input_i"])
     target = OUT / f"tune_{source.stem}.ogg"
     run(source, f"{shape},volume={gain:.2f}dB,alimiter=limit={PEAK}:attack=5:release=80:level=false", "-map_metadata", "-1", "-ar", "44100", "-c:a", "libvorbis", "-q:a", "4", str(target))
     return f"{target.name}: {gain:+.1f} dB, peaks held {float(heard["input_tp"]) + gain + 3:.1f} dB, {target.stat().st_size // 1024} KB"
