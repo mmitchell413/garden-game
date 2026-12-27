@@ -23,6 +23,8 @@ const NEED_ICON := 34
 
 ## Recipes that turned up since this player last looked at them.
 static var unseen: Array[String] = []
+## How well everybody knew each companion when the garden last changed.
+static var _bonds: Dictionary[String, int] = {}
 
 var catalog := preload("res://src/ui/inventory_catalog.gd").new()
 var details_scroll := ScrollContainer.new()
@@ -163,7 +165,19 @@ static func announce(recipes: Array[String]) -> void:
 			unseen.append(id)
 
 
+## Marks what a closer friendship has just opened.
+static func watch_friends() -> void:
+	var market := Session.garden.market
+	for kind in PieceKind.all():
+		if kind.friend != "" and _bonds.get(kind.friend, Market.BEST) < kind.friend_step and market.knows(kind):
+			announce([kind.id] as Array[String])
+	for id: String in Market.COMPANIONS:
+		_bonds[id] = market.bond(id)
+
+
 func reset() -> void:
+	_bonds.clear()
+	watch_friends()
 	catalog.reset()
 	_chosen.clear()
 	unseen.clear()
@@ -825,6 +839,8 @@ func _show_recipe(kind: PieceKind, count: int) -> void:
 	if not market.knows(kind) and kind.friend != "":
 		_companion = kind.friend
 		_kind.text = "Opens at friendship step %d with %s · now %d" % [kind.friend_step, Market.COMPANIONS[kind.friend], market.bond(kind.friend)]
+		_facts.text = catalog.location(kind)
+		_facts.show()
 		_act.text = "See " + Market.COMPANIONS[kind.friend]
 		return
 	if not market.knows(kind):

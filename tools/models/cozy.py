@@ -11,9 +11,9 @@ from mathutils import Vector, noise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cottage import Relief
-from decorations import BRICK, GOLD, LEAF, ball, beam, bloom, board, flat, hoop, weaver
+from decorations import BRICK, GOLD, LEAF, SAGE, ball, beam, bloom, board, flat, hoop, weaver
 from decorations_more import BARK, put, spin
-from decorations_finds import FLEECE, puff, smooth
+from decorations_finds import FLEECE, smooth
 from garden_kit import O, X, Y, Z, add, mul, paint, sub, unit
 from gathering import WILLOW, WILLOW_DARK
 from market import CREAM, DARK, HONEY, OAK
@@ -71,20 +71,30 @@ def willow_basket():
     m.profile(O, [(.02, .6, .6), (.05, .67, .8), (.09, .68, .94), (.125, .65, 1), (.146, .57, 1.03), (.15, .46, 1.02), (.15, .34, 1),
                   (.15, .22, .98), (.15, .11, .97), (.15, .01, .96)], RUSSET, 48, deform=plump, caps=False)
     hoop(m, [((.685*cos(i*tau/90), .088, .685*deep/wide*sin(i*tau/90)), .013, .95+.08*(i % 2)) for i in range(90)], LINEN, 7)
-    # A sheepskin with a ragged edge, a little askew.
-    m.profile((.04, .104, -.02), [(0, .44, .8), (.018, .41, .95), (.022, .2, 1), (.022, .01, 1)], FLEECE[1], 40, caps=False)
-    for i in range(84):
-        a = i*2.39996
-        k = ((i+.5)/84)**.5
-        r = .44*k*(1+.12*sin(3*a+1))
-        x, z = .04+r*cos(a)*1.08, -.02+r*sin(a)*.92
-        puff(m, (x, .112+.03*k*k+.012*sin(4*i), z), (.086, .044, .082), i, FLEECE[i % 3], 12, 1.25)
+    # A crocheted mat, a little askew, with a scalloped edge.
+    middle = (.03, .128, -.02)
+    for ring in range(9):
+        r = .035+.056*ring
+        n = max(12, 2*round(r*54))
+        tone = SAGE if ring == 6 else FLEECE[ring % 3]
+        for strand in range(2):
+            path = []
+            for i in range(n):
+                a, t = i*tau/n, i*tau/n*max(round(r*40), 3)+strand*pi
+                q = r+.012*cos(t)
+                path.append((add(middle, (q*cos(a)*1.04, .011*sin(t)+.014*(r/.48)**2, q*sin(a)*.95)), .0205, .95+.09*sin(t)))
+            hoop(m, path, tone, 7)
+    for i in range(28):
+        a = i*tau/28
+        at = lambda b, q: add(middle, (q*cos(b)*1.04, .012, q*sin(b)*.95))
+        m.sweep([(at(a-.1, .5), .013, .9), (at(a-.06, .535), .015, 1), (at(a, .55), .0155, 1.04), (at(a+.06, .535), .015, 1), (at(a+.1, .5), .013, .9)],
+                FLEECE[0], 6, Y)
     # A felt fish on a string hangs from the rim.
-    a = .86
+    a = .12
     top = edge(a, 1, .05)
     out = unit((top[0], 0, top[2]))
     knot = add(top, (0, .02, 0))
-    low = add(mul(out, .055), (top[0], top[1]-.09, top[2]))
+    low = add(mul(out, .055), (top[0], top[1]-.04, top[2]))
     m.cord([knot, add(knot, mul(out, .035)), low], .006, ROPE, 6, X, True)
     fish = Relief()
     ball(fish, (0, -.055, 0), (.034, .062, .018), SKY, 18)
@@ -92,7 +102,7 @@ def willow_basket():
         plume(fish, (0, -.105, 0), (.036*s, -.155, 0), .03, TEAL, normal=Z)
         fish.cord([(.012*s-.012, -.028, .0185*s), (.012*s+.012, -.052, .0185*s)], .003, LINEN, 5, Z)
         ball(fish, (.0, -.024, .0165*s), (.006, .006, .004), "302a34", 8)
-    put(m, fish, low, spin(Y, -a), spin(Z, .12), size=1.5)
+    put(m, fish, low, spin(Y, pi/2-a), spin(Z, .12), size=1.3)
     save(m, "willow_basket")
 
 
@@ -112,11 +122,11 @@ def dog_cushion():
 
     def top(x, z):
         u, v = min(1, abs(x)/half), min(1, abs(z)/long)
-        dome = sqrt(max(0, 1-max(u, v)**5))
+        dome = sqrt(max(0, 1-(u**4.6+v**4.6)**1.2))
         h = .075+.1*dome
         # Buttons pull the cloth in, and he has worn a hollow.
         for bx, bz in BUTTONS:
-            h -= .042*smooth(.17, 0, sqrt((x-bx)**2+(z-bz)**2))
+            h -= .056*smooth(.2, 0, sqrt((x-bx)**2+(z-bz)**2))
         h -= .016*smooth(.6, .1, sqrt(x*x+(z*.6)**2))
         return h+.006*noise.noise(Vector((x*4, 2.2, z*4)))
     # Rings from the middle out to the rim follow the shape, so the cloth has no jagged edge.
@@ -143,11 +153,11 @@ def dog_cushion():
             for i in range(cols):
                 m.faces.extend([(a[i], b[i], b[i+1]), (a[i], b[i+1], a[i+1])])
     side = []
-    for grow, y, shade in ((-.05, .066, .8), (0, .078, .95), (.018, .055, .86), (.012, .02, .66), (-.02, .001, .5)):
+    for grow, y, shade in ((-.05, .066, .8), (0, .078, .95), (.05, .058, .9), (.052, .034, .74), (.018, .012, .6), (-.02, .001, .5)):
         side.append([m.point((outline(i, grow)[0], y, outline(i, grow)[1]), paint(TEAL if grow > -.03 else RUSSET, shade)) for i in range(n)])
     for a, b in zip(side, side[1:]):
-        m.strip(b, a)
-    for y, r in ((.08, .021), (.024, .016)):
+        m.strip(a, b)
+    for y, r in ((.08, .021), (.012, .016)):
         hoop(m, [((outline(i, .008)[0], y, outline(i, .008)[1]), r, .97+.06*(i % 2)) for i in range(n)], LINEN, 8)
     # Big stitches hold the three cloths together.
     for z in (-.36*long, .36*long):
@@ -184,17 +194,25 @@ def landing_rail():
     for s in (-1, 1):
         x = .42*s
         first = len(m.points)
-        m.sweep([((x+.03*s, -.05, 0), .062, .7), ((x+.022*s, .06, 0), .056, .85), ((x-.012*s, .45, .012), .046, 1), ((x, .82, 0), .043, .98), ((x, .87, 0), .046, .98)], BARK, 14, X)
+        m.sweep([((x+.03*s, -.05, 0), .062, .7), ((x+.022*s, .06, 0), .056, .85), ((x-.012*s, .45, .012), .046, 1), ((x, .8, 0), .045, 1), ((x, .87, 0), .04, .95), ((x, .895, 0), .015, .8)], BARK, 14, X, soften=True)
         m.mark("log_bark", first)
         for t in (-1, 1):
-            m.sweep([((x, .84, 0), .034, .95), ((x+.004*s, .91, .055*t), .028, 1), ((x+.012*s, 1.0+.03*(s*t), .083*t), .021, 1), ((x+.014*s, 1.012+.03*(s*t), .087*t), .004, 1.15)], BARK, 10, X, soften=True)
-        # Lashed with rope where the branch lies in the fork.
-        for i in range(4):
-            y = .8-.021*i
-            hoop(m, [((x+.052*cos(k*tau/20), y, .052*sin(k*tau/20)), .0115, .95+.1*(i % 2)) for k in range(20)], ROPE, 7)
+            m.sweep([((x, .77, .006*t), .036, .95), ((x+.002*s, .85, .03*t), .035, 1), ((x+.004*s, .92, .062*t), .028, 1), ((x+.012*s, 1.0+.03*(s*t), .083*t), .021, 1), ((x+.014*s, 1.012+.03*(s*t), .087*t), .004, 1.15)], BARK, 10, X, soften=True)
+        # Lashed with rope, over the branch and around the fork in a cross.
+        for t in (-1, 1):
+            for i in range(3):
+                d = .014*(i-1)
+                loop = []
+                for k in range(28):
+                    a = k*tau/28
+                    up, out = sin(a), cos(a)
+                    loop.append(((x+d+.05*t*up, .885+.078*up, .062*out), .0095, .95+.1*(k % 2)))
+                hoop(m, loop, ROPE, 7, X)
+        for i in range(2):
+            hoop(m, [((x+.05*cos(k*tau/20), .79-.02*i, .054*sin(k*tau/20)), .0105, .95+.1*(k % 2)) for k in range(20)], ROPE, 7)
         for i in range(7):
             a = i*tau/7+.3*s
-            ball(m, (x+.09*cos(a)+.03*s, .012, .085*sin(a)), (.047+.01*sin(3*i), .03, .043), ("b9ad97", "a3988a", "c8bda6")[i % 3], 14)
+            ball(m, (x+.09*cos(a)+.03*s, .012, .085*sin(a)), (.047+.012*sin(3*i+s), .032+.009*sin(5*i+2*s), .043+.008*cos(4*i-s)), ("b9ad97", "a3988a", "c8bda6")[i % 3], 14)
     m.sweep([((-.6, .925, .012), .02, .9), ((-.585, .925, .012), .029, 1.02), ((-.42, .918, 0), .033, 1), ((-.2, .934, -.006), .03, 1.03),
              ((0, .93, .004), .03, 1.05), ((.22, .926, .008), .031, 1.02), ((.42, .918, 0), .034, 1), ((.6, .934, -.01), .027, 1.02), ((.615, .934, -.01), .018, 1.1)],
             HONEY, 14, Y, soften=True)
@@ -216,11 +234,11 @@ def landing_rail():
     save(m, "landing_rail")
 
 
-def frame(name, wood, trim, charm):
+def frame(name, wood, trim, charm, metal=BRASS, flowers=None):
     """An oval mount in a carved frame. The picture goes at 0.018, 0.4 wide and 0.46 high."""
     m = Relief()
     y = .4
-    board(m, 0, y, .56, .68, -.069, -.03, DARK, .2)
+    board(m, 0, y, .56, .68, -.069, .004, DARK, .2)
     n = 72
 
     def oval_(k, w, h):
@@ -242,29 +260,29 @@ def frame(name, wood, trim, charm):
         board(m, .3*s, y, .078, .8, -.02, .06, wood, .3+.2*s, "upright", .022)
         board(m, 0, y+.365*s, .56, .078, -.018, .066, wood, .4+.3*s, r=.022)
         for t in (-1, 1):
-            bloom(m, (.3*s, y+.365*t, .07), Z, .036, trim)
-    charm(m, (0, y+.365, .072))
+            bloom(m, (.3*s, y+.365*t, .07), Z, .036, flowers or trim)
+    charm(m, (0, y+.365, .072), metal)
     save(m, name)
 
 
-def paw(m, at):
+def paw(m, at, tone):
     x, y, z = at
-    ball(m, (x, y-.008, z), (.021, .017, .009), BRASS, 16)
+    ball(m, (x, y-.008, z), (.021, .017, .009), tone, 16)
     for dx, dy in ((-.024, .012), (-.009, .023), (.009, .023), (.024, .012)):
-        ball(m, (x+dx, y+dy, z), (.0075, .0095, .006), BRASS, 12)
+        ball(m, (x+dx, y+dy, z), (.0075, .0095, .006), tone, 12)
 
 
-def feather(m, at):
+def feather(m, at, tone):
     x, y, z = at
-    plume(m, (x-.045, y-.012, z), (x+.05, y+.012, z+.004), .028, BRASS, normal=Z)
+    plume(m, (x-.045, y-.012, z), (x+.05, y+.012, z+.004), .028, tone, normal=Z)
 
 
 def zen_portrait():
-    frame("zen_portrait", "6b4a3a", "7fa35c", paw)
+    frame("zen_portrait", "6b4a3a", "7fa35c", paw, flowers="e9c6cf")
 
 
 def junior_portrait():
-    frame("junior_portrait", HONEY, BRICK, paw)
+    frame("junior_portrait", HONEY, BRICK, paw, DARK)
 
 
 def clover_portrait():

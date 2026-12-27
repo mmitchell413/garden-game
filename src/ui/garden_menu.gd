@@ -169,6 +169,7 @@ func _make_views() -> void:
 	_craft.packet_chosen.connect(_equip)
 	_craft.notice.connect(tell)
 	_craft.link.connect(_follow)
+	_companions.link.connect(_follow)
 	_today.crop_wanted.connect(_find_crop)
 	_places.crop_wanted.connect(_find_crop)
 	_journal.naming_wanted.connect(func(variety: String) -> void:

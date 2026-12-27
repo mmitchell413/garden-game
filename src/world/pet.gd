@@ -346,15 +346,14 @@ func _stay(gnome: Gnome, map: MapData, away: float, is_moving: bool, delta: floa
 		return
 	if _left > 0.0:
 		return
-	var night := SkyRig.darkness(Session.clock.hour) > 0.5
+	var patience := 0.5 if SkyRig.darkness(Session.clock.hour) > 0.5 else 1.0
 	if is_nested:
-		_doze(night)
+		_doze(patience)
 		return
 	if _nest_wait <= 0.0 and model.pose not in [PetModel.Pose.BELLY, PetModel.Pose.SHAKE]:
 		_nest_wait = 8.0
-		if (night or _calm > lie_after * 0.5 or _dice.randf() < 0.35) and _head_for_nest(gnome, map):
+		if (_calm > lie_after * 0.5 * patience or _dice.randf() < 0.35) and _head_for_nest(gnome, map):
 			return
-	var patience := 0.5 if night else 1.0
 	if _calm > sleep_after * patience:
 		_settle(PetModel.Pose.SLEEP, 6.0)
 	elif _calm > lie_after * patience:
@@ -370,7 +369,7 @@ func _is_in_nest() -> bool:
 ## Somebody can pack it up or move it at any time.
 func _nest_is_there() -> bool:
 	var piece: Dictionary = Session.garden.layout.pieces.get(_nest_id, {})
-	return piece.get("kind") == nest_kind and _flat(_lying_on(piece), _nest_at) < 0.05
+	return piece.get("kind") == nest_kind and _flat(_lying_on(piece), _nest_at) < 0.05 and absf(angle_difference(piece["turn"] + PI, _nest_yaw)) < 0.05
 
 
 func _lying_on(piece: Dictionary) -> Vector3:
@@ -387,8 +386,9 @@ func _head_for_nest(gnome: Gnome, map: MapData) -> bool:
 		if piece["kind"] != nest_kind or piece["inside"] != _is_indoors(position):
 			continue
 		var spot := _lying_on(piece)
-		if _flat(spot, gnome.position) < nearest and others.all(func(other: Pet) -> bool: return not other.visible or _flat(other.position, spot) > 0.9):
-			nearest = _flat(spot, gnome.position)
+		var gap := _flat(spot, gnome.position)
+		if gap < nearest and gap > 0.8 and others.all(func(other: Pet) -> bool: return not other.visible or _flat(other.position, spot) > 0.9):
+			nearest = gap
 			_nest_id = piece_id
 			_nest_at = spot
 			_nest_yaw = piece["turn"] + PI
@@ -413,18 +413,27 @@ func _go_to_nest(gnome: Gnome, map: MapData, away: float, delta: float) -> void:
 	if away > NEST_LEASH or not _nest_is_there():
 		_set_off(gnome, map)
 		return
+	if _pet_left > 0.0:
+		_speed = move_toward(_speed, 0.0, 9.0 * delta)
+		model.pose = PetModel.Pose.SIT
+		return
 	_walk(delta, 1.6)
 	if _mode == Mode.REST and _is_in_nest():
 		_settle(PetModel.Pose.SIT, 2.2)
 		_turn_to = _nest_yaw
 
 
-## A nap in its own place: it sits, lies down and falls asleep, and sleeps longer at night.
-func _doze(night: bool) -> void:
+## A nap in its own place: it sits, lies down and falls asleep. It sleeps on while its gnome rests.
+func _doze(patience: float) -> void:
+	if model.pose != PetModel.Pose.SLEEP and absf(angle_difference(rotation.y, _nest_yaw)) > 0.2:
+		# Somebody petted it from the side.
+		_settle(PetModel.Pose.SIT, 1.8)
+		_turn_to = _nest_yaw
+		return
 	match model.pose:
 		PetModel.Pose.LIE:
 			_settle(PetModel.Pose.SLEEP, _dice.randf_range(30.0, 50.0))
-		PetModel.Pose.SLEEP when not night and _calm < sleep_after:
+		PetModel.Pose.SLEEP when _calm < sleep_after * patience:
 			_nest_wait = NEST_WAIT
 			_settle(PetModel.Pose.STRETCH, STRETCH_SECONDS)
 		PetModel.Pose.SLEEP:

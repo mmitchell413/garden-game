@@ -161,15 +161,15 @@ const NEW_STEPS := {
 	"zen": {
 		2: "Zen feels at home with you. Wave, and he blinks slowly: that is how a cat smiles.",
 		3: "Zen trusts you! After dusk he'll stare at animals that your journal is missing.",
-		4: "Zen is devoted to you. Make him his own willow basket: Inventory → Craft.",
-		5: "Zen is your best friend! He looks out for new animals by day too, and you can frame his portrait.",
+		4: "Zen is devoted to you! A willow cat basket is new in Craft.",
+		5: "Zen is your best friend! He keeps watch by day too, and his portrait is new in Craft.",
 	},
 	"junior": {
 		1: "Junior is coming home with you! Find him in Journal → Companions.",
 		2: "Junior feels at home with you. Pet him twice for a belly rub.",
 		3: "Junior trusts you! Outside the garden fence he'll sniff out things to find and lead the way.",
-		4: "Junior is devoted to you. Make him his own big cushion: Inventory → Craft.",
-		5: "Junior is your best friend! He brings you something every day, and you can frame his portrait.",
+		4: "Junior is devoted to you! A big dog cushion is new in Craft.",
+		5: "Junior is your best friend! He brings a gift every day, and his portrait is new in Craft.",
 	},
 }
 const CLOVER_FINDS := ["pansy", "dill", "sunflower", "zinnia", "calendula"]
@@ -606,9 +606,9 @@ func tend_with_clover() -> String:
 	if clover_days == 1:
 		return "A bluebird has joined you! Meet Clover in Journal → Companions."
 	if clover_days == BOND_NAMES.size() - 1:
-		return "Clover is your best friend! She brings an extra seed on her treasure hunts, and you can frame her portrait."
+		return "Clover is your best friend! She finds an extra seed, and her portrait is new in Craft."
 	if clover_days == BOND_NAMES.size() - 2:
-		return "Clover is devoted to you. Make her a landing rail of her own: Inventory → Craft."
+		return "Clover is devoted to you! A bird landing rail is new in Craft."
 	return "Clover settles a little closer." if clover_days < BOND_NAMES.size() and companion_mode("clover") == "follow" else ""
 
 

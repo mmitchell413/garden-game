@@ -567,7 +567,7 @@
 	"willow_basket": {
 		"name": "willow cat basket", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["zen", 4],
 		"leans": true, "tall": 0.34, "foot": [1.76, 1.64], "cost": 0, "craft": {"willow": 5, "clay": 1},
-		"note": "Zen naps here when you are close by. The sheepskin is already warm."
+		"note": "Zen naps here when you are close by. The mat is already warm."
 	},
 	"dog_cushion": {
 		"name": "big dog cushion", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["junior", 4],

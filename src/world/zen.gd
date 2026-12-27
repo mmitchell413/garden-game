@@ -62,7 +62,7 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 	super(gnomes, map, delta, wait_at)
 
 
-## He sees well in the dusk. A best friend keeps watch all day.
+## He sees well in the dusk, and opens an eye in his basket. A best friend keeps watch all day.
 func _notice(gnome: Gnome, _map: MapData, delta: float) -> bool:
 	var market := Session.garden.market
 	if _watched:
@@ -77,7 +77,7 @@ func _notice(gnome: Gnome, _map: MapData, delta: float) -> bool:
 			_turn_to = _yaw_to(stare_at)
 		return true
 	_look_wait -= delta
-	if _look_wait > 0.0 or not wildlife or market.helper() != id or model.pose == PetModel.Pose.SLEEP or _is_indoors(position):
+	if _look_wait > 0.0 or not wildlife or market.helper() != id or (model.pose == PetModel.Pose.SLEEP and not _is_in_nest()) or _is_indoors(position):
 		return false
 	_look_wait = LOOK_SECONDS
 	if market.bond(id) < Market.BEST and SkyRig.darkness(Session.clock.hour) < DUSK:

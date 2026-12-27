@@ -235,6 +235,22 @@ func _test_stare() -> void:
 		Session.garden.market.finds[zen._watched.id] = 1
 	await _run(12.0)
 	_check(zen._watched == null and not zen.stare_at.is_finite(), "after a while he looks away")
+	# Asleep in his own basket, he still opens an eye.
+	Session.garden.market.finds.erase(watched.id)
+	var basket := DecorSpots.create(PieceKind.find("willow_basket"), Place.here.map().on_ground(Vector2(zen.position.x, zen.position.z)), 0.0, false)
+	Session.garden.layout.put(1001, basket)
+	zen._nest_id = 1001
+	zen._nest_at = zen._lying_on(basket)
+	zen._nest_yaw = basket["turn"] + PI
+	zen.position = zen._nest_at
+	zen._settle(PetModel.Pose.SLEEP, 40.0)
+	zen._look_wait = 0.0
+	zen._seen.clear()
+	await _run(8.0, func() -> bool: return zen._watched != null)
+	_check(zen._watched != null or not watched.is_here, "he wakes in his basket to stare")
+	Session.garden.layout.pieces.erase(1001)
+	await _run(0.2)
+	zen._stop_staring()
 	Session.clock.hour = 13.0
 	zen._look_wait = 0.0
 	zen._seen.clear()
@@ -290,6 +306,12 @@ func _test_nests() -> void:
 	_put(Vector2(7, 12))
 	await _run(3.0)
 	_check(_world._zen._is_in_nest(), "Zen sleeps on while his gnome is close")
+	Session.stroke_pet("zen")
+	_world._zen.model.pose = PetModel.Pose.SIT
+	_world._zen._left = 2.0
+	_world._zen.rotation.y += 1.5
+	await _run(22.0, func() -> bool: return _world._zen.model.pose == PetModel.Pose.LIE)
+	_check(absf(angle_difference(_world._zen.rotation.y, _world._zen._nest_yaw)) < 0.25, "after a stroke from the side he turns round again")
 	Session.garden.layout.pieces.erase(basket)
 	_world._built.refresh()
 	await _run(4.0)
@@ -312,4 +334,21 @@ func _test_rail() -> void:
 	_put(Vector2(8, 26))
 	await _run(4.0)
 	_check(clover.position.distance_to(rail) > 1.0, "and comes along when her gnome goes on")
+	# Nobody hovers where a rail used to be.
+	_put(Vector2(8, 16))
+	await _run(4.0)
+	Session.command_companion("clover", "stay")
+	await _run(1.0)
+	_check(clover.position.distance_to(rail) < 0.1, "she stays on her rail")
+	for id: int in Session.garden.layout.pieces.keys():
+		Session.garden.layout.pieces.erase(id)
+	_world._built.refresh()
+	await _run(2.0)
+	_check(clover.position.y < rail.y - 0.8, "and sits on the ground once it is packed")
+	_own_place("landing_rail", Vector2(10.5, 17.5))
+	Session.command_companion("clover", "follow")
+	await _run(4.0)
+	Session.garden.layout.pieces.clear()
+	await _run(4.0)
+	_check(clover.position.y < Place.here.map().height_at(clover.position.x, clover.position.z) + 0.6, "following, she comes down too")
 	await _end()

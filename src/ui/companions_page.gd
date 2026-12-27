@@ -1,4 +1,6 @@
 extends VBoxContainer
+signal link(page: String, id: String, query: String)
+
 ## The companions everybody shares. Keep the same buttons in focus when a friend gives an order.
 
 ## What each companion does while following, staying and put away.
@@ -14,7 +16,7 @@ const NOTES := {
 		"away": "Call Junior out to have him follow you again.",
 	},
 	"clover": {
-		"follow": "Clover follows the last gardener to plant, water, prune or pick a crop.",
+		"follow": "She follows whoever gardened last.",
 		"stay": "Clover will keep her perch and still find seeds for you.",
 		"away": "Clover still finds seeds every third gardening day while she’s away.",
 	},
@@ -26,6 +28,11 @@ const TALENTS := {
 	"zen": ["Night eyes", "After dusk he stares at animals your journal lacks. Best friends: by day too.", "He stares at animals that your journal is missing, day and night."],
 	"junior": ["The nose", "Outside the fence he leads you to things to find. Best friends: a daily gift.", "He leads you to things to find, and brings you a gift once a day."],
 	"clover": ["Seed finder", "She finds seeds every third gardening day.", "She finds seeds every third gardening day, and one extra."],
+}
+## What there is to make for each, in a few words.
+const OWN := {
+	"willow_basket": "his basket", "dog_cushion": "his cushion", "landing_rail": "her rail",
+	"zen_portrait": "his portrait", "junior_portrait": "his portrait", "clover_portrait": "her portrait",
 }
 const CLUES := {
 	"junior": "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later.",
@@ -60,13 +67,18 @@ class Steps extends Control:
 
 
 class CompanionCard extends PanelContainer:
+	signal wanted(piece: String)
 	var id: String
+	## A piece of its own that can be made now and nobody has yet.
+	var piece := ""
+	var make := CozyTheme.secondary(CozyTheme.button("", func() -> void: wanted.emit(piece)))
 	var status := CozyTheme.heading("", 22)
 	var steps := Steps.new()
 	var bond := CozyTheme.note()
 	var talent := CozyTheme.note()
 	var help := CozyTheme.secondary(CozyTheme.button("", _choose))
-	var helping := CozyTheme.note()
+	## "helping today" and the like, or "".
+	var helping := ""
 	var note := CozyTheme.note()
 	var command := CozyTheme.button("", _command)
 	var away := CozyTheme.secondary(CozyTheme.button("Put away", _put_away))
@@ -83,16 +95,16 @@ class CompanionCard extends PanelContainer:
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		column.add_child(portrait)
 		var title := CozyTheme.heading(Market.COMPANIONS[id], 34)
-		for label: Label in [title, bond, talent, helping, status, note]:
+		for label: Label in [title, bond, talent, status, note]:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			column.add_child(label)
 			if label == title:
 				column.add_child(steps)
 		talent.add_theme_color_override("font_color", CozyTheme.INK)
 		talent.custom_minimum_size.y = 66.0
-		helping.add_theme_color_override("font_color", CozyTheme.LEAF)
 		note.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(help)
+		column.add_child(make)
 		var actions := HBoxContainer.new()
 		actions.add_theme_constant_override("separation", 12)
 		column.add_child(actions)
@@ -116,7 +128,7 @@ class CompanionCard extends PanelContainer:
 		bond.visible = met
 		talent.visible = met
 		help.visible = false
-		helping.visible = false
+		make.visible = false
 		if not met:
 			status.text = "Waiting to meet you"
 			note.text = CLUES[id]
@@ -130,9 +142,10 @@ class CompanionCard extends PanelContainer:
 			talent.text = "%s: he starts helping after %s more %s together." % [words[0], ["", "one", "two"][days], "day" if days == 1 else "days"]
 		_match_help(market, mode)
 		note.text = Controls.fill(NOTES[id][mode])
+		_offer_piece(market)
 		match mode:
 			"follow":
-				status.text = "Following"
+				status.text = "Following" + ("  ·  " + helping if helping != "" else "")
 				command.text = "Stay here"
 			"stay":
 				status.text = "Staying in " + Place.find(market.companions[id].place).title
@@ -149,21 +162,42 @@ class CompanionCard extends PanelContainer:
 	func _match_help(market: Market, mode: String) -> void:
 		var focused := help.has_focus()
 		if id == "clover":
-			helping.text = "Always helping"
+			helping = "always helping"
 		elif market.helped == id:
-			helping.text = "Helping today" if mode == "follow" else "Helped today"
+			helping = "helping today" if mode == "follow" else "helped today"
 		elif market.helper() == id:
-			helping.text = "Helping today"
+			helping = "helping today"
 		elif market.helped != "" and market.chosen_helper == id:
-			helping.text = "Helping tomorrow"
+			helping = "helping tomorrow"
 		else:
-			helping.text = ""
-		helping.visible = helping.text != ""
+			helping = ""
 		var can_choose := id != "clover" and market.bond(id) >= Market.HELPS and mode == "follow"
 		help.visible = can_choose and (market.chosen_helper != id if market.helped != "" else market.helper() != id)
 		help.text = "Let %s help %s" % [Market.COMPANIONS[id], "tomorrow" if market.helped != "" else "today"]
 		if focused and not help.visible:
 			command.grab_focus()
+
+
+	## Leads to the recipe of its own place, and later of its portrait.
+	func _offer_piece(market: Market) -> void:
+		piece = ""
+		for kind in PieceKind.all():
+			if kind.friend != id:
+				continue
+			if not market.knows(kind):
+				if kind.friend_step == market.bond(id) + 1:
+					note.text += "\nNext in Craft: %s." % OWN[kind.id]
+				break
+			if not market.crafted.get(kind.id, 0) and not Session.garden.layout.pieces.values().any(
+					func(built: Dictionary) -> bool: return built["kind"] == kind.id):
+				piece = kind.id
+				make.text = "Craft " + OWN[kind.id]
+				make.accessibility_name = "Craft " + kind.with_article()
+				break
+		make.visible = piece != ""
+		# Whoever is this close knows how to call them.
+		if make.visible and market.companion_mode(id) == "follow":
+			note.text = ""
 
 
 	func _choose() -> void:
@@ -191,6 +225,7 @@ func _ready() -> void:
 	add_child(pair)
 	for id: String in Market.COMPANIONS:
 		var card := CompanionCard.new(id)
+		card.wanted.connect(func(piece: String) -> void: link.emit("craft", piece, ""))
 		_cards.append(card)
 		pair.add_child(card)
 
