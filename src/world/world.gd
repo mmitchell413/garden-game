@@ -425,7 +425,7 @@ func _mood(at: Vector2) -> String:
 		return "night"
 	if _map.market_distance(at) < MARKET_EARSHOT:
 		return "market"
-	return GardenCalendar.season_name(Session.clock.day)
+	return Place.here.id
 
 
 func _drift_backdrop(delta: float) -> void:

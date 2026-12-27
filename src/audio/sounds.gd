@@ -96,6 +96,14 @@ func find(sound: String) -> AudioStream:
 	return _load("%s_%d" % [sound, version])
 
 
+## How many numbered versions of a sound there are, from _1 on.
+func versions(sound: String) -> int:
+	var count := 0
+	while _load("%s_%d" % [sound, count + 1]):
+		count += 1
+	return count
+
+
 func _load(file: String) -> AudioStream:
 	if not _streams.has(file):
 		var found: AudioStream = null
