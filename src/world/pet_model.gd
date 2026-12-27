@@ -215,12 +215,13 @@ func _bend(upper: String, lower: String, end: String, to: Vector3, pole: Vector3
 	var along := (a * a - b * b + reach * reach) / (2.0 * reach)
 	var bow := sqrt(maxf(a * a - along * along, 0.0))
 	var joint := from + way * along + side * bow
+	var bent := side
 	for i in 8:
 		if joint.y > LEAST_HEIGHT:
 			break
 		# Close to the ground a joint turns outward instead of into it.
-		side = side + Vector3.UP * 0.3
-		side = (side - way * side.dot(way)).normalized()
+		bent += Vector3.UP * 0.35
+		side = (bent - way * bent.dot(way)).normalized()
 		joint = from + way * along + side * bow
 	# Elbows bend back and knees bend forward, around the same axis.
 	var across := way.cross(side) * (-1.0 if upper.begins_with("arm") else 1.0)
