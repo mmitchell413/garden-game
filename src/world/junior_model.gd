@@ -41,7 +41,7 @@ const POSES: Dictionary[Pose, Dictionary] = {
 		"lids": 1.0,
 	},
 	Pose.SNIFF: {
-		"hips": Vector3(0, 0.90, 0.48), "body": Vector3(-13, 0, 0), "waist": Vector3(-5, 0, 0), "chest": Vector3(-8, 0, 0),
+		"hips": Vector3(0, 0.90, 0.48), "body": Vector3(-13, 0, 0), "waist": Vector3(-5, 0, 0), "chest": Vector3(-13, 0, 0),
 		"neck": Vector3(-62, 0, 0), "head": Vector3(-50, 0, 0), "tail": Vector3(26, 0, 0), "curl": Vector3(1, 0, 0),
 		"arm_l": Vector3(-0.19, 0.15, -0.30), "arm_r": Vector3(0.19, 0.15, -0.44), "wrist_l": 0.0, "wrist_r": 0.0,
 		"foot_l": Vector3(-0.185, 0.11, 0.52), "foot_r": Vector3(0.185, 0.11, 0.44), "heel": 48.0, "knees": 0.1, "elbows": 0.1,
@@ -172,7 +172,7 @@ func _breathe(now: Dictionary, calm: bool) -> void:
 func _make_faces(delta: float, calm: bool) -> void:
 	var resting := pose in [Pose.SLEEP, Pose.SHAKE, Pose.STRETCH, Pose.SNIFF] and speed <= 0.15
 	var panting := 0.0 if resting else smoothstep(0.1, 0.35, _heat)
-	var wide := 0.0 if resting else maxf(maxf(panting, maxf(_smile, 0.2)), maxf(0.75 * _joy, 0.9 * delight))
+	var wide := 0.0 if resting else maxf(maxf(panting, maxf(_smile, 0.45)), maxf(0.75 * _joy, 0.9 * delight))
 	if pose == Pose.STRETCH and speed <= 0.15:
 		# A stretch comes with a yawn.
 		wide = 1.5
@@ -190,12 +190,13 @@ func _make_faces(delta: float, calm: bool) -> void:
 	if delta > 0.0 and not is_nan(_head_at):
 		var pace := clampf((head - _head_at) / delta, -3.0, 3.0)
 		_ear_pace += ((_head_pace - pace) * 2.6 - _ear * 90.0 * delta - _ear_pace * 9.0 * delta) * (0.3 if calm else 1.0)
-		_ear = clampf(_ear + _ear_pace * delta, -0.12, 0.9)
+		_ear = clampf(_ear + _ear_pace * delta, -0.02, 0.9)
 		_head_pace = pace
 	_head_at = head
 	var flap := 0.75 * _shudder * absf(sin(_shaking * TAU * 6.5 - 0.6)) * (0.3 if calm else 1.0)
-	var lift := _ear + flap + 0.10 * _joy + (0.5 if pose == Pose.BELLY else 0.0) + 0.16 * smoothstep(4.0, 7.0, _pace)
+	var lift := _ear + flap + 0.10 * _joy + 0.16 * smoothstep(4.0, 7.0, _pace)
 	for side: String in ["_l", "_r"]:
 		var turn := -1.0 if side == "_l" else 1.0
-		var ear := Basis(Vector3.BACK, turn * lift) * Basis(Vector3.RIGHT, 0.22 * smoothstep(3.0, 7.0, _pace) - 0.12 * delight)
+		# On his back only the upper ear falls open.
+		var ear := Basis(Vector3.BACK, turn * (lift + (0.5 if pose == Pose.BELLY and side == "_r" else 0.0))) * Basis(Vector3.RIGHT, 0.22 * smoothstep(3.0, 7.0, _pace) - 0.12 * delight)
 		_rig.set_bone_pose_rotation(_index["ear" + side], ear.get_rotation_quaternion())

@@ -528,6 +528,10 @@ func pet_in_reach() -> String:
 	return best
 
 
+func wants_belly_rub(id: String) -> bool:
+	return id == _junior.id and _junior.wants_belly_rub()
+
+
 func _on_wave_received(id: int) -> void:
 	if _gnomes.has(id):
 		for pet in _pets:

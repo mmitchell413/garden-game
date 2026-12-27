@@ -106,6 +106,20 @@ func _test_company() -> void:
 	await _run(9.0, func() -> void: shook[0] = shook[0] or dog.model.pose == PetModel.Pose.SHAKE)
 	_check(shook[0], "and he shakes himself when he gets up")
 
+	# He has a belly while he waits somewhere, too.
+	Session.command_companion("junior", "stay")
+	await _run(1.0)
+	Session.stroke_pet("junior")
+	await _run(3.5)
+	_check(dog.wants_belly_rub(), "he hopes for more after the first stroke")
+	Session.stroke_pet("junior")
+	await _run(1.5)
+	_check(dog.model.pose == PetModel.Pose.BELLY, "a belly rub works while he stays")
+	await _run(7.0)
+	_check(dog.model.pose == PetModel.Pose.SIT, "and then he waits as before")
+	Session.command_companion("junior", "follow")
+	await _run(1.0)
+
 	# He keeps up over open ground, and the two of them rest apart.
 	var worst := [0.0, 0]
 	var from := gnome.position

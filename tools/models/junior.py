@@ -65,8 +65,8 @@ def flesh():
     limb("hips", (0, .93, .56), (0, .93, .32), .285, .285)
     limb("waist", (0, .92, .27), (0, .92, -.03), .285, .295)
     limb("chest", (0, .91, -.09), (0, .93, -.36), .305, .29, (1, 1.06, 1))
-    limb("neck", (0, 1.00, -.38), (0, 1.27, -.56), .265, .235)
-    limb("neck", (0, 1.06, -.26), (0, 1.27, -.47), .235, .205)
+    limb("neck", (0, 1.00, -.38), (0, 1.27, -.56), .240, .215)
+    limb("neck", (0, 1.06, -.26), (0, 1.27, -.47), .212, .188)
     # A broad skull with a clear stop, and a long, square muzzle.
     ball("head", (0, 1.405, -.61), .285, (1.10, .94, 1))
     ball("head", (0, 1.44, -.55), .25, (1.10, .92, 1))
@@ -76,8 +76,8 @@ def flesh():
         ball("head", (s * .125, 1.505, -.785), .092, (1.25, .66, .95))
         ball("head", (s * .150, 1.330, -.79), .10, (1.05, .85, 1))
         ball("head", (s * .225, 1.42, -.72), .10, (.8, 1, 1))
-        # Soft upper lips that hang a little over the jaw.
-        limb("head", (s * .092, 1.275, -.84), (s * .078, 1.268, -1.030), .108, .094, (.95, .92, 1))
+        # Soft upper lips, highest at the corners for a smile.
+        limb("head", (s * .100, 1.325, -.84), (s * .060, 1.270, -1.035), .104, .092, (.95, .92, 1))
     limb("head", (0, 1.338, -.80), (0, 1.328, -1.045), .130, .104, (1.10, .90, 1))
     ball("head", (0, 1.31, -1.070), .088, (1.2, .95, .8))
     limb("head", (0, 1.268, -.90), (0, 1.262, -1.065), .070, .064)
@@ -102,6 +102,12 @@ def flesh():
         z = -.735 + .10 * t + .17 * u * u
         tip = Vector((x * (1.22 + .1 * t), y - long, z - .035 + .05 * abs(u)))
         lock("neck" if t < .45 else "chest", (x, y, z + .06), tip, .070 + .012 * (1 - abs(u)), (1, 1, .85))
+    # Shorter hair carries it on between the forelegs.
+    for i in range(16):
+        t = i / 15
+        u = (i * .618034) % 1 * 2 - 1
+        y, z = .80 - .15 * t, -.60 + .20 * t + .05 * abs(u)
+        lock("chest", (u * .12, y, z + .07), (u * .13, y - .10 - .05 * ((i * .381966) % 1), z + .02), .060)
     for s in (-1, 1):
         # Long hair behind the cheek, and a fringe along the belly.
         lock("neck", (s * .19, 1.23, -.52), (s * .285, .98, -.46), .09)
@@ -143,7 +149,7 @@ def gold(p, n, own):
         return sum(w for b, w in own.items() if b.split("_")[0] in names) / whole
     pale = .22 - .22 * smooth(.2, .95, n.y)
     pale += .40 * share("chest", "neck") * smooth(-.40, -.66, p.z) * smooth(1.30, 1.10, p.y)
-    pale += .45 * share("chest", "waist", "hips") * smooth(.80, .64, p.y)
+    pale += .45 * share("chest", "waist", "hips") * smooth(.92, .60, p.y)
     pale += .48 * share("tail") * smooth(.97, .80, p.y)
     pale += .48 * share("thigh") * smooth(.64, .80, p.z)
     pale += .40 * share("elbow") * smooth(-.24, -.16, p.z) + .26 * smooth(.24, .08, p.y)
@@ -188,7 +194,7 @@ def ears(skin, head):
         rings = []
         for i in range(15):
             t = i / 14
-            wide = .128 * (.60 + .75 * smooth(0, .40, t)) * (1 - smooth(.40, 1.10, t) ** 1.25) + .004
+            wide = .128 * (.30 + 1.0 * smooth(-.06, .40, t)) * (1 - smooth(.40, 1.10, t) ** 1.25) + .004
             thick = .040 * (1 - .35 * t) * (1 - t ** 6) + .003
             # Out over the skull, then down and a little forward against the cheek.
             out = .108 * (1 - (1 - min(1, t / .42)) ** 2) - .035 * smooth(.45, 1, t)
@@ -203,8 +209,8 @@ def ears(skin, head):
                 # It lies on his head, never in it.
                 under = head.ray_cast(Vector((s * 2, p.y, p.z)), Vector((-s, 0, 0)))[0]
                 if under and i:
-                    p.x = s * max(s * p.x, s * under.x + .006 + (thick if x > 0 else 0))
-                ring.append((p, 1.0 if x > 0 else .82, (COAT, -.30 + .30 * smooth(.5, 1, t)), (p.z, p.y)))
+                    p.x = s * max(s * p.x, s * under.x + .015 + (thick if x > 0 else 0))
+                ring.append((p, 1.0 if x > 0 else .82, (COAT, .02 - .20 * smooth(.02, .35, t) + .16 * smooth(.5, 1, t)), (p.z, p.y)))
             rings.append(ring if s < 0 else ring[::-1])
         skin.surface(rings, "ear_" + side)
 
@@ -230,28 +236,47 @@ def mouth(skin):
     jaw = Flesh()
     jaw.limb("jaw", (0, 1.205, -.80), (0, 1.196, -1.02), .080, .060, (1.12, .58, 1))
     for s in (-1, 1):
-        jaw.limb("jaw", (s * .085, 1.212, -.76), (s * .040, 1.198, -1.02), .060, .048, (1, .62, 1))
+        jaw.limb("jaw", (s * .088, 1.245, -.76), (s * .040, 1.198, -1.02), .060, .048, (1, .62, 1))
     jaw.ball("jaw", (0, 1.196, -1.035), .056, (1.1, .72, .9))
     points, faces, ways = fuse([(c, r, s) for _, c, r, s in jaw.parts], .012, 1400, 0.0, 1)
     # Dark skin along the rim and the floor of the mouth, with an edge of its own.
     inside = [smooth(.35, .75, n.y) * smooth(-.78, -.84, p.z) for p, n in zip(points, ways)]
-    known = {}
+    known, cuts = {}, {}
+
+    def cut(a, b):
+        """The point between two others where the dark skin begins."""
+        key = min(a, b), max(a, b)
+        if key not in cuts:
+            t = (.5 - inside[a]) / (inside[b] - inside[a])
+            cuts[key] = len(points)
+            points.append(points[a].lerp(points[b], t))
+            ways.append(ways[a].lerp(ways[b], t).normalized())
+        return cuts[key]
 
     def corner(i, is_dark):
         if (i, is_dark) not in known:
             p = points[i]
             shade, tag = ((.33, .19, .22), (PLAIN, 0)) if is_dark else (.96, (COAT, .72))
-            known[i, is_dark] = skin.point(p, ways[i], shade, tag, (p.z + .8 * abs(p.x), p.y), {"jaw": 1})
+            known[i, is_dark] = skin.point(p, ways[i], shade, tag, (p.z + .8 * p.x, p.y), {"jaw": 1})
         return known[i, is_dark]
     for f in faces:
-        is_dark = sum(inside[i] for i in f) > 1.5
-        skin.faces.append(tuple(corner(i, is_dark) for i in f))
+        sides = {True: [], False: []}
+        for k, a in enumerate(f):
+            b = f[(k + 1) % len(f)]
+            sides[inside[a] > .5].append(a)
+            if (inside[a] > .5) != (inside[b] > .5):
+                edge = cut(a, b)
+                sides[True].append(edge)
+                sides[False].append(edge)
+        for is_dark, ring in sides.items():
+            for k in range(1, len(ring) - 1):
+                skin.faces.append(tuple(corner(i, is_dark) for i in (ring[0], ring[k], ring[k + 1])))
     egg(skin, "head", (0, 1.250, -.880), (.075, .024, .12), (.33, .17, .21), (PLAIN, 0))
 
     def spoon(q):
         # A groove down the middle, wider towards the tip.
-        return Vector((q.x * (1 - .22 * q.z), q.y - .20 * (1 - abs(q.x)) ** 2 * (q.y > 0), q.z))
-    egg(skin, "tongue", (0, 1.236, -.975), (.056, .015, .125), lambda q: (.93, .50, .53) if q.y > 0 else (.80, .40, .45), (PLAIN, 0), spoon, 12)
+        return Vector((q.x * (1 - .22 * q.z), q.y - .20 * (1 - abs(q.x)) ** 2 * (q.y > 0) - 2.2 * max(0, -q.z - .2) ** 2, q.z))
+    egg(skin, "tongue", (0, 1.236, -.975), (.056, .021, .125), lambda q: (.93, .50, .53) if q.y > 0 else (.80, .40, .45), (PLAIN, 0), spoon, 12)
 
 
 def nose(skin):
@@ -275,7 +300,7 @@ def main():
     for p, n, own, open_sky in zip(points, ways, weights, light):
         # The line down from the nose to the lips.
         line = smooth(.0085, .003, abs(p.x)) * smooth(-1.10, -1.13, p.z) * smooth(1.215, 1.24, p.y)
-        skin.point(p, n, (.60 + .40 * open_sky) * (1 - .5 * line), (COAT, gold(p, n, own)), (p.z + .8 * abs(p.x), p.y), own)
+        skin.point(p, n, (.60 + .40 * open_sky) * (1 - .5 * line), (COAT, gold(p, n, own)), (p.z + .8 * p.x, p.y), own)
     skin.faces = [tuple(f) for f in faces]
     print("front of the muzzle:", face.ray_cast(Vector((0, 1.33, -3)), Vector((0, 0, 1)))[0])
     ears(skin, face)

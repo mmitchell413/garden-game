@@ -210,7 +210,7 @@ vec3 golden(vec3 shade, vec2 tag, vec2 spot) {
 		float d = length(spot);
 		vec3 iris = mix(vec3(0.27, 0.125, 0.06), vec3(0.50, 0.27, 0.11), smoothstep(0.35, -0.75, spot.y));
 		iris *= 1.0 - 0.72 * smoothstep(0.66, 0.90, d);
-		iris = mix(iris, vec3(0.055, 0.035, 0.045), dab(spot, vec2(0.56, 0.60)));
+		iris = mix(iris, vec3(0.055, 0.035, 0.045), dab(spot, vec2(0.47, 0.51)));
 		iris = mix(iris, vec3(1.0, 0.98, 0.9), dab(spot - vec2(-0.27, 0.36), vec2(0.20)));
 		iris += vec3(0.28, 0.24, 0.18) * dab(spot - vec2(0.28, -0.34), vec2(0.10));
 		return iris;

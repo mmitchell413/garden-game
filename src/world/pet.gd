@@ -16,6 +16,8 @@ const REACH := 1.9
 const PET_SECONDS := 3.2
 const STRETCH_SECONDS := 1.5
 const STEP := 0.4
+## One answer is enough for somebody who keeps waving.
+const HUSH_SECONDS := 3.0
 ## How much room two animals leave each other.
 const ELBOW_ROOM := 1.15
 
@@ -46,6 +48,9 @@ var _left := 0.0
 var _calm := 0.0
 var _pet_left := 0.0
 var _petter := 0
+var _hush := 0.0
+## Whom its path leads to.
+var _follows := 0
 var _speed := 0.0
 var _stuck := 0.0
 var _slope := 0.0
@@ -110,12 +115,15 @@ func rest() -> void:
 ## Somebody waved, so it comes over.
 func call_over(id: int) -> void:
 	friend = id
-	if not visible or _mode != Mode.REST:
+	if not visible:
 		return
-	_calm = 0.0
-	_left = 0.0
+	if _mode == Mode.REST:
+		_calm = 0.0
+		_left = 0.0
 	_glance = 3.0
-	_answer()
+	if _hush <= 0.0:
+		_hush = HUSH_SECONDS
+		_answer()
 
 
 ## Everybody sees this, and the host's animal also remembers who it was.
@@ -170,7 +178,10 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 			show()
 		_speed = 0.0
 		_calm += delta
+		_left -= delta
 		var pose := PetModel.Pose.SLEEP if _calm >= sleep_after else PetModel.Pose.LIE if _calm >= lie_after else PetModel.Pose.SIT
+		if model.pose == PetModel.Pose.BELLY and _left > 0.0:
+			pose = PetModel.Pose.BELLY
 		if _mode != Mode.REST or model.pose != pose:
 			_settle(pose, 6.0)
 		_turn(delta)
@@ -203,6 +214,9 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 				_set_off(gnome, map)
 			else:
 				_walk(delta, 1.35)
+		Mode.TRAIL when _follows != gnome.peer_id:
+			# The old way leads to somebody else.
+			_set_off(gnome, map)
 		Mode.TRAIL:
 			_come_along(gnome, map, away, delta)
 	_finish(gnomes, delta)
@@ -259,7 +273,8 @@ func _stay(gnome: Gnome, map: MapData, away: float, is_moving: bool, delta: floa
 	if _pet_left > 0.0:
 		# Nobody gets up in the middle of this.
 		_left = maxf(_left, 2.0)
-		_calm = 0.0
+		if model.pose != PetModel.Pose.SLEEP:
+			_calm = 0.0
 		if _is_busy():
 			model.pose = PetModel.Pose.SIT
 		if away < leash + 1.0:
@@ -306,6 +321,7 @@ func _stroll(gnome: Gnome, map: MapData) -> void:
 ## Finds the way to its gnome: straight on if it is open, or else along the gnome's own steps.
 func _set_off(gnome: Gnome, map: MapData) -> void:
 	_mode = Mode.TRAIL
+	_follows = gnome.peer_id
 	model.pose = PetModel.Pose.STAND
 	_stuck = 0.0
 	_look_again = 0.5
@@ -414,6 +430,7 @@ func _finish(gnomes: Dictionary[int, Gnome], delta: float) -> void:
 	model.rotation.x = _slope
 	_pet_left = maxf(_pet_left - delta, 0.0)
 	_glance = maxf(_glance - delta, 0.0)
+	_hush = maxf(_hush - delta, 0.0)
 	model.bliss = 1.0 if _pet_left > 0.0 else 0.0
 	model.speed = _speed / size
 	model.gaze = Vector2.ZERO
