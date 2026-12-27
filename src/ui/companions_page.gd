@@ -132,6 +132,7 @@ class CompanionCard extends PanelContainer:
 		if not met:
 			status.text = "Waiting to meet you"
 			note.text = CLUES[id]
+			_fill_height()
 			return
 		bond.text = "%s   ·   %d of %d" % [Market.BOND_NAMES[step], step, Market.BEST]
 		var words: Array = TALENTS[id]
@@ -143,6 +144,7 @@ class CompanionCard extends PanelContainer:
 		_match_help(market, mode)
 		note.text = Controls.fill(NOTES[id][mode])
 		_offer_piece(market)
+		_fill_height()
 		match mode:
 			"follow":
 				status.text = "Following" + ("  ·  " + helping if helping != "" else "")
@@ -156,6 +158,12 @@ class CompanionCard extends PanelContainer:
 		command.accessibility_name = "%s, %s" % [Market.COMPANIONS[id], command.text]
 		if move_focus:
 			command.grab_focus()
+
+
+	## Keeps the buttons at the foot of the card, without an empty line where there is no note.
+	func _fill_height() -> void:
+		note.visible = note.text != ""
+		status.size_flags_vertical = Control.SIZE_FILL if note.visible else Control.SIZE_EXPAND_FILL
 
 
 	## One of them helps each day, and Clover on top.
