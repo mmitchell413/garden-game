@@ -35,6 +35,12 @@ static func build(id: String) -> Node3D:
 			_thrift(m)
 		"mermaids_purse":
 			_mermaids_purse(root, m)
+		"scallop_shell":
+			_scallop_shell(root, m)
+		"cuttlebone":
+			_cuttlebone(root, m)
+		"neptune_ball":
+			_neptune_ball(root, m)
 		"pasqueflower":
 			_pasqueflower(m)
 		"compass_plant":
@@ -147,6 +153,61 @@ static func _mermaids_purse(root: Node3D, m: FindMesh) -> void:
 	for i in 4:
 		_strap(m, Vector3(-0.42 + 0.27 * i, 0.03, -0.24 - 0.06 * (i % 2)), Vector3(-0.3 + 0.22 * i, 0.03, -0.44), 0.1)
 	_strap(m, Vector3(-0.4, 0.03, 0.2), Vector3(-0.2, 0.03, 0.36), 0.06)
+
+
+## A ribbed fan that leans on the shingle, with its two ears at the hinge.
+static func _scallop_shell(root: Node3D, m: FindMesh) -> void:
+	_shingle(root, 4, 0.42)
+	var pose := Transform3D(Basis(Vector3.RIGHT, -0.72) * Basis(Vector3.BACK, 0.12), Vector3(0.0, 0.07, 0.10))
+	for side: float in [1.0, -1.0]:
+		m.surface(16, 91, func(out: float, across: float) -> Vector3:
+			var angle := (across - 0.5) * 2.3
+			var rib := cos(across * TAU * 13.0)
+			var far := 0.40 * out * (1.0 + 0.022 * rib * out) * (1.0 - 0.95 * pow(absf(across - 0.5), 2.2))
+			return pose * Vector3(sin(angle) * far, cos(angle) * far, 0.085 * sin(PI * minf(out * 0.92, 1.0)) + 0.010 * rib * out + 0.012 * side),
+			func(out: float, across: float) -> Color:
+				var ring := 0.5 + 0.5 * sin(out * 21.0)
+				var tone := Color("e9c4a4").lerp(Color("c9775a"), 0.65 * ring * smoothstep(0.15, 0.8, out))
+				return tone.darkened(0.13 * (0.5 - 0.5 * cos(across * TAU * 13.0))) if side > 0.0 else Color("f2e2d2"), false)
+	for side: float in [-1.0, 1.0]:
+		m.lump(pose * Vector3(side * 0.055, 0.016, 0.012), Vector3(0.062, 0.036, 0.012), Color("dca98a"), Color("ecc9ac"), 0.03, pose.basis)
+	_strap(m, Vector3(-0.42, 0.03, 0.12), Vector3(-0.20, 0.03, 0.38), 0.08)
+
+
+## A long white oval, smooth and hard on top and chalky below, with a little point at one end.
+static func _cuttlebone(root: Node3D, m: FindMesh) -> void:
+	_shingle(root, 4, 0.42)
+	var turn := Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, 0.16) * Basis(Vector3.RIGHT, 0.36)
+	var at := Vector3(0.0, 0.115, 0.05)
+	m.surface(26, 30, func(along: float, around: float) -> Vector3:
+		var wide := pow(sin(PI * clampf(along, 0.0, 1.0)), 0.5) * lerpf(0.84, 1.10, along)
+		var up := sin(TAU * around)
+		return at + turn * Vector3((along - 0.5) * 0.66, up * wide * (0.052 if up > 0.0 else 0.030), cos(TAU * around) * wide * 0.135),
+		func(along: float, around: float) -> Color:
+			var is_rim := 1.0 - absf(sin(TAU * around))
+			return Color("ddd5c2").lerp(Color("b5a482"), 0.8 * smoothstep(0.55, 1.0, is_rim)).darkened(0.10 * (0.5 + 0.5 * sin(along * 46.0)) * float(sin(TAU * around) > 0.0)))
+	m.limb([at + turn * Vector3(-0.31, 0.0, 0.0), at + turn * Vector3(-0.38, 0.012, 0.0)], [0.017, 0.004], Color("e2d6bd"), Color("c9b48e"))
+	_strap(m, Vector3(0.12, 0.03, -0.22), Vector3(0.40, 0.03, -0.30), 0.09)
+	_strap(m, Vector3(-0.38, 0.03, 0.26), Vector3(-0.12, 0.03, 0.36), 0.06)
+
+
+## Felted fibers, with loose ends that stick out all round.
+static func _neptune_ball(root: Node3D, m: FindMesh) -> void:
+	_shingle(root, 4, 0.42)
+	var balls: Array = [[Vector3(-0.05, 0.19, 0.02), 0.175], [Vector3(0.24, 0.10, 0.15), 0.088]]
+	for ball: Array in balls:
+		var middle: Vector3 = ball[0]
+		var wide: float = ball[1]
+		m.lump(middle, Vector3(wide * 1.12, wide * 0.94, wide), Color("8a6a44"), Color("b0905f"), 0.05, Basis(Vector3.UP, wide * 30.0), 16)
+		for i in 150:
+			var up := 1.0 - 2.0 * (i + 0.5) / 150.0
+			var out := Vector3(sqrt(1.0 - up * up) * cos(i * 2.4), up, sqrt(1.0 - up * up) * sin(i * 2.4))
+			var along := out.cross(Vector3(sin(i * 1.7), cos(i * 2.9), sin(i * 0.9))).normalized()
+			var skin := middle + out * wide * Vector3(1.12, 0.94, 1.0)
+			var loose := 0.035 + 0.03 * absf(sin(i * 4.1))
+			m.limb([skin - along * wide * 0.34 - out * 0.006, skin + out * 0.008, skin + along * wide * 0.32 + out * loose], [0.004, 0.0062, 0.002], Color("7a5a38").lerp(Color("c2a26c"), 0.5 + 0.5 * sin(i * 3.3)), Color("c9ab78"), 1.0, Vector3.UP, 4, 5)
+	for i in 3:
+		m.leaf(Vector3(-0.34 + 0.12 * i, 0.03, 0.24 + 0.05 * i), 0.7 + i * 0.5, 0.25, 0.1, 0.30, 0.022, [0.8, 1.0, 0.9, 0.3], Color("7d6a3e").darkened(0.08 * i))
 
 
 # --- Goldfinch Prairie ---------------------------------------------------------------------

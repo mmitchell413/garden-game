@@ -183,10 +183,13 @@ under Bugs, Birds, Mammals, Frogs & snakes and Water life. It says when and wher
 met each one. **More wander Prairie Rise**, from a burrowing owl at its front door to a
 tumblebug with its ball and a painted turtle by the pond, and **more still in Mossy Wood**:
 bald eagles, a flying squirrel that glides from fir to fir, salmon in the creek, salamanders on
-damp ground and slugs after rain.
+damp ground and slugs after rain. **Seaside Terrace** has flamingos, a dormouse in the olives and
+rock pools where crabs, starfish and prawns go about their day at low tide. **Alpine Ledge** has
+marmots, a pika that carries hay, and an eagle above the peaks. On **Lagoon Isle** pelicans dive,
+a kinkajou hangs by its tail, leafcutter ants march, and the reef fills up as your corals grow.
 
 Every garden has something new each morning. In Cottage Hollow it is an outing, and in the
-other five one of **39 things to find**, from a hermit crab in a rock pool to an antler in the
+other five one of **36 things to find**, from a scallop shell on the beach to an antler in the
 moss. The note at the top left says where to look, and **Journal → Wildlife → Finds** keeps
 what you learn. A find you miss costs nothing and comes round again.
 
