@@ -11,10 +11,12 @@ import struct
 import sys
 from math import atan2, cos, exp, floor, pi, sin, sqrt, tau
 from pathlib import Path
+from random import Random
 
 import bpy  # noqa: F401  Loads the modules below.
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from garden_kit import mul, paint  # noqa: E402
@@ -78,7 +80,7 @@ class Creature:
         rest = [round(255 * w) for w in weights[1:]]
         return (255 - sum(rest), *rest)
 
-    def flesh(self, voxel, triangles, color, shape=None, grip=24.0, crease=.4):
+    def flesh(self, voxel, triangles, color, shape=None, grip=24.0, crease=.4, finer=2):
         """Fuses the balls into one skin. "shape" may push a point, and "color" paints it."""
         points, faces, _ = fuse([(c, r, s) for _, c, r, s in self.parts], voxel, triangles, 0.0, 1)
         if shape:
@@ -89,12 +91,102 @@ class Creature:
             for i in (a, b, c):
                 ways[i] += n
         ways = [n.normalized() for n in ways]
-        light = creases(points, faces, ways, crease)
-        for p, n, own, open_sky in zip(points, ways, self._bind(points, faces, grip), light):
+        light = list(creases(points, faces, ways, crease))
+        bound = []
+        for own in self._bind(points, faces, grip):
             whole = sum(own.values())
-            self.point(p, tone(color(p, n, {b: w / whole for b, w in own.items()}), .60 + .40 * open_sky), own, n)
-        self.faces += [tuple(f) for f in faces]
+            bound.append({b: w / whole for b, w in own.items()})
         self.tree = BVHTree.FromPolygons(points, faces)
+        paints = [tone(color(p, n, own)) for p, n, own in zip(points, ways, bound)]
+        faces = [tuple(f) for f in faces]
+        for _ in range(finer):
+            faces = self._refine(points, ways, bound, light, paints, faces, color)
+        for p, n, own, open_sky, c in zip(points, ways, bound, light, paints):
+            self.point(p, tone(c, .60 + .40 * open_sky), own, n)
+        self.faces += faces
+        self.hide = KDTree(len(points))
+        for i, p in enumerate(points):
+            self.hide.insert(p, i)
+        self.hide.balance()
+        self.bound = bound
+
+    def skin(self, p):
+        """The bones that move the skin nearest to a point, for what is stuck on it."""
+        return self.bound[self.hide.find(Vector(p))[1]]
+
+    def on_skin(self, p, way, lift=0.0):
+        """The skin along a line from outside, or None. "way" points outward."""
+        way = Vector(way).normalized()
+        hit = self.tree.ray_cast(Vector(p) + way * 5, -way)[0]
+        return hit + way * lift if hit else None
+
+    @staticmethod
+    def _refine(points, ways, bound, light, paints, faces, color, least=.10):
+        """Splits the edges that a marking crosses, so that its outline is drawn smoothly."""
+        middles = {}
+
+        def middle(a, b):
+            key = (min(a, b), max(a, b))
+            if key not in middles:
+                middles[key] = None
+                p = (points[a] + points[b]) / 2
+                n = (ways[a] + ways[b]).normalized()
+                # Round, as the skin between two points is.
+                p = p + (ways[a] * ways[a].dot(points[b] - points[a]) - ways[b] * ways[b].dot(points[b] - points[a])) * -.125
+                own = dict(bound[a])
+                for bone, w in bound[b].items():
+                    own[bone] = own.get(bone, 0) + w
+                own = {bone: w / 2 for bone, w in own.items()}
+                c = tone(color(p, n, own))
+                if max(max(abs(x - y) for x, y in zip(paints[a], paints[b])), 2 * max(abs(z - (x + y) / 2) for x, y, z in zip(paints[a], paints[b], c))) > least:
+                    middles[key] = len(points)
+                    points.append(p), ways.append(n), bound.append(own), paints.append(c)
+                    light.append((light[a] + light[b]) / 2)
+            return middles[key]
+        split = []
+        for a, b, c in faces:
+            ab, bc, ca = middle(a, b), middle(b, c), middle(c, a)
+            for _ in range(3):
+                if ab is None and (bc is not None or ca is not None) or ab is None:
+                    a, b, c, ab, bc, ca = b, c, a, bc, ca, ab
+            if ab is None:
+                split.append((a, b, c))
+            elif bc is None and ca is None:
+                split += [(a, ab, c), (ab, b, c)]
+            elif bc is not None and ca is not None:
+                split += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+            elif bc is not None:
+                split += [(ab, b, bc), (a, ab, bc), (a, bc, c)]
+            else:
+                split += [(a, ab, ca), (ab, b, ca), (ca, b, c)]
+        return split
+
+    def fuzz(self, test, long, thick, color, gap, lean=(0, 0, .8), seed=5, sides=4):
+        """Short locks that stand up from the skin where "test" says so, and point along "lean".
+        "color" gets the place on the skin and how far out along the lock."""
+        dice = Random(seed)
+        spots = list(zip(self.rows["POSITION"], self.rows["NORMAL"]))[:len(self.bound)]
+        dice.shuffle(spots)
+        kept = {}
+        for place, out in spots:
+            p, n = Vector(place), Vector(out)
+            if not test(p, n):
+                continue
+            cell = tuple(floor(v / gap) for v in p)
+            if any((p - k).length < gap for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) for k in kept.get((cell[0] + x, cell[1] + y, cell[2] + z), ())):
+                continue
+            kept.setdefault(cell, []).append(p)
+            way = (n * .7 + Vector(lean) + Vector((dice.uniform(-.2, .2), dice.uniform(-.2, .2), dice.uniform(-.2, .2)))).normalized()
+            size = long * dice.uniform(.75, 1.2)
+            side = way.cross(n)
+            side = side.normalized() if side.length > .05 else way.orthogonal().normalized()
+            over = side.cross(way)
+            own = self.skin(p)
+            rings = []
+            for t, r in ((-.15, .9), (.35, .8), (1, .04)):
+                at = p + way * size * t - n * (.25 * size * max(0, t) ** 2)
+                rings.append([(at + side * (thick * r * cos(a)) + over * (thick * r * .5 * sin(a)), color(p, max(0, t))) for a in (tau * j / sides for j in range(sides))])
+            self.surface(rings, lambda _, own=own: own, capped=False)
 
     def _bind(self, points, faces, grip):
         def away(p, centre, radius, s):

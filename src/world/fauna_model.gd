@@ -329,9 +329,11 @@ func _pose_tail(moving: float, sit: float, climb: float, step: float) -> void:
 	var held: Vector2 = kind.get("tail_up", root)
 	var up := maxf(sit, (1.0 - moving) * float(kind.get("flags", 0.0)))
 	var way := root.lerp(held, up * (1.0 - climb))
+	# A brush that rises along the back bends away again at its tip.
+	var curl := float(kind.get("tail_curl", 0.0)) * up * (1.0 - climb)
 	for i in _tail:
 		var sway := (5.0 * sin(step - i * 0.7) * moving + 4.0 * sin(time * 0.9 + mood - i * 0.6) * (1.0 - moving)) * calm
-		var turn := _euler(way.x + way.y * i, sway * (1.0 + 0.3 * i))
+		var turn := _euler(way.x + way.y * i + curl * i * i, sway * (1.0 + 0.3 * i))
 		_turn("tail_%d" % i, (_turns.hips if climb else Basis.IDENTITY) * turn)
 
 

@@ -34,7 +34,7 @@ def burrow():
     """A low mound of sandy earth with a dark way in."""
     m = Creature("den_burrow", {"root": (None, (0, 0, 0))})
     dice = Random(4)
-    earth, dry, dark, turf = "8a6146", "ab7d57", "3f2c28", "87a556"
+    earth, dry, dark, turf = "8a6146", "ab7d57", "2d2027", "87a556"
     for i in range(12):
         a = tau * i / 12
         m.ball("root", (sin(a) * .40, .04, cos(a) * .34 + .26), .27, (1, .72 + .25 * cos(a), 1))
@@ -54,8 +54,9 @@ def burrow():
 
     def color(p, n, own):
         c = blend(earth, dry, .55 * dabs(p.x * 1.4, p.z * 1.4 + p.y, 5, 5, .4, .4) + .3 * smooth(.2, .8, n.y))
-        c = blend(c, dark, smooth(1.12, .80, sqrt((p.x / .21) ** 2 + ((p.y - .15) / .21) ** 2)) * smooth(-.24, -.10, p.z) * smooth(.36, .28, p.z))
-        return blend(c, turf, .9 * smooth(.25, .65, n.y) * smooth(-.10, .10, p.z + .06 * sin(p.x * 14)))
+        within = smooth(1.16, .92, sqrt((p.x / .21) ** 2 + ((p.y - .15) / .21) ** 2)) * smooth(.36, .28, p.z)
+        c = blend(blend(c, earth, within), dark, within * smooth(-.28, -.02, p.z))
+        return blend(c, turf, (1 - within) * .9 * smooth(.25, .65, n.y) * smooth(-.10, .10, p.z + .06 * sin(p.x * 14)))
     m.flesh(.026, 6500, color, shape)
     clods(m, dice, 16, .60, .0, (earth, dry, "9a6e4e"), .045)
     blades(m, dice, 60, .62, .24, ("7f9f50", "97b160", "6d8d4a"), gap=.9)

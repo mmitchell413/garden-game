@@ -115,7 +115,7 @@ def seven_spot_ladybug():
             spots = ((.10, .0, .075, .34), (.34, .56, .085, .20), (.60, .30, .090, .20), (.78, .62, .075, .19))
             c = blend(red, "e06a4a", .35 * smooth(.2, .7, a))
             for z, turn, long, wide in spots:
-                c = blend(c, black, 1 - smooth(.88, 1.06, sqrt(((u - z) / long) ** 2 + ((a - turn) / wide) ** 2)))
+                c = blend(c, black, 1 - smooth(.76, 1.12, sqrt(((u - z) / long) ** 2 + ((a - turn) / wide) ** 2)))
             c = blend(c, white, (1 - smooth(.85, 1.1, sqrt(((u - .035) / .045) ** 2 + ((a - .34) / .13) ** 2))))
             return c
         return color
@@ -142,8 +142,8 @@ def rose_chafer():
         c = blend(c, deep, .45 * smooth(.6, 1, a) + .35 * (1 - smooth(.0, .05, a)))
         # The small triangle between the wing cases.
         c = blend(c, "35583e", .9 * (1 - smooth(.90, 1.1, u / .26 + a / .17)))
-        for z, turn, long, wide in ((.62, .44, .022, .14), (.72, .30, .020, .11), (.80, .55, .020, .14), (.52, .70, .018, .09)):
-            c = blend(c, white, .9 * (1 - smooth(.8, 1.2, sqrt(((u - z + .02 * sin(a * 40)) / long) ** 2 + ((a - turn) / wide) ** 2))))
+        for z, turn, long, wide in ((.60, .46, .012, .075), (.70, .28, .011, .060), (.77, .52, .012, .070), (.52, .70, .010, .055), (.85, .34, .010, .055)):
+            c = blend(c, white, .9 * (1 - smooth(.8, 1.3, sqrt(((u - z + .006 * sin(a * 22)) / long) ** 2 + ((a - turn) / wide) ** 2))))
         return c
     for side, s in SIDES:
         b.dome("case_" + side, -L * .20, L * .50, W * .5, floor, .016 + H, case, square=2.9, split=s, rows=60, around=64, peak=.40)
@@ -237,10 +237,11 @@ def meadow_grasshopper():
 class Flier:
     """Four broad wings on a slender body. They fold up over the back about their roots."""
 
-    def __init__(self, name, *, length, thick, clear, wings, body, furry=False, head=1.0, tail=1.0, eyes="2b2024", eye=.8):
+    def __init__(self, name, *, length, thick, clear, wings, body, furry=False, head=1.0, tail=1.0, eyes="2b2024", eye=.8, shape=None, after=None):
         """"wings" lists the fore and the hind pair as [z of the root, length, turn, outline, top,
         under]. "outline" gives half the breadth at a share of the length, and the paints get how
-        far out a point is and how far back, from -1 to 1. "body" paints by how far back it is."""
+        far out a point is and how far back, from -1 to 1. "body" paints by how far back it is. "shape"
+        lists the balls of a body that is not one long tube, and "after" may work on the bare skin."""
         L = length
         middle = Vector((0, clear, 0))
         joints = {"body": (None, middle), "head": ("body", middle + Vector((0, thick * .2, -L * .30))), "tail": ("body", middle + Vector((0, 0, L * .10)))}
@@ -249,14 +250,18 @@ class Flier:
             for k, w in enumerate(wings):
                 joints["%s_%s" % (("fore", "hind")[k], side)] = ("body", middle + Vector((s * thick * .35, thick * .55, w[0])))
         self.model = m = Creature(name, joints)
-        for i in range(24):
-            t = i / 23
+        for bone, at, r, stretch in shape or ():
+            m.ball(bone, at, r, stretch)
+        for i in range(0 if shape else 64):
+            t = i / 63
             z = -L * .28 + L * .78 * t
             waist = 1 - (.32 if tail <= 1 else .46) * (1 - smooth(.0, .09, abs(t - .36)))
             r = thick * (1.0 - (1 - .62 * tail) * smooth(.28, .5, t)) * waist * (1 - .6 * smooth(.88, 1, t))
             m.ball("body" if t < .42 else "tail", (0, clear - thick * .1 * t, z), r)
         m.ball("head", m.at("head") + Vector((0, 0, -thick * .55)), thick * .74 * head)
         m.flesh(thick * .19, 5200, lambda p, n, own: body((p.z + L * .28) / (L * .78), n, p), grip=90)
+        if after:
+            after(m)
         for s in (-1, 1):
             m.orb("head", m.at("head") + Vector((s * thick * .50 * head, thick * .14, -thick * .72)), (thick * .34 * eye, thick * .42 * eye, thick * .42 * eye), lambda out: blend(eyes, "ffffff", .7 * smooth(.92, .98, out.dot(Vector((-.35, .75, -.5)).normalized()))), n=14)
         for k, (z, long, turn, outline, top, under) in enumerate(wings):
@@ -312,33 +317,47 @@ def red_admiral():
 
     def hind(t, v):
         c = blend(brown, dark, smooth(.2, .6, t))
-        edge = smooth(.80, .86, t) * smooth(-.75, -.5, v)
+        # All along the scalloped rear edge.
+        edge = max(smooth(.80, .85, t), smooth(.76, .84, v) * smooth(.40, .50, t))
         c = blend(c, red, edge)
-        return blend(c, dark, edge * smooth(.5, .85, sin(v * 13)) * (1 - smooth(.0, .06, abs(t - .92))))
+        return blend(c, dark, edge * smooth(.5, .85, sin(v * 9 + .8)) * (1 - smooth(.012, .028, abs(t - .905))))
 
     def under(t, v):
         c = blend("7a604f", "4a3a35", .5 + .5 * sin(t * 17 + 4 * v))
         return blend(c, "a98b72", .4 * smooth(.4, .9, sin(v * 11 - t * 9)))
     b = Flier("red_admiral", length=.155, thick=.0125, clear=.030, body=lambda t, n, p: blend("4a3a35", brown, .6 * smooth(.3, .9, sin(t * 40))), wings=[
-        (-.028, .172, .52, lambda t: leaf(t, .20, .34, .66), fore, lambda t, v: blend(under(t, v), red, .7 * (1 - smooth(.05, .08, abs(t - .52 + .15 * v))))),
-        (.004, .135, -.55, lambda t: leaf(t, .42, .46, .52, .2), hind, under)])
+        (-.028, .176, .46, lambda t: leaf(t, .13, .50, .80, .10), fore, lambda t, v: blend(under(t, v), red, .7 * (1 - smooth(.05, .08, abs(t - .52 + .15 * v))))),
+        (.000, .140, -.62, lambda t: tuple(r * (1 + .035 * sin(t * 44) * smooth(.5, .7, t)) for r in leaf(t, .52, .58, .66, .30)), hind, under)])
     b.legs("4a3a35", .0016)
     b.feelers(.070, .0018, "4a3a35", club=1.4)
     b.model.save()
 
 
 def mason_bee():
-    rust, dark, gold = "b86a38", "4a3a36", "d9a05c"
+    rust, dark, gold = "b86a38", "3f3230", "dba665"
+    waist = .002
 
     def body(t, n, p):
-        c = blend(rust, gold, .5 * dabs(p.x * 26, p.z * 18, 3, 3, .2, .5))
-        c = blend(c, dark, (1 - smooth(.10, .16, abs(t - .36))) * .5)
-        return blend(c, dark, smooth(.55, .85, sin(t * 34)) * smooth(.45, .55, t))
+        if p.z < -.044:
+            return blend(dark, "5d463d", .5 * smooth(.2, .9, n.y))
+        if p.z < waist:
+            return blend(rust, gold, .45 * smooth(.2, .9, n.y))
+        # Rings of paler hair round a dark, shining abdomen.
+        c = blend(rust, "8d4a2c", smooth(.02, .07, p.z))
+        return blend(c, dark, .75 * smooth(.35, .75, sin((p.z - waist) * 330)))
     clear = lambda t, v: blend("e4dccb", "a08b74", .75 * smooth(.86, .98, abs(sin(v * 4 + t * 2.6))) + .3 * smooth(.9, 1, abs(v)))
-    b = Flier("mason_bee", length=.128, thick=.0320, clear=.050, body=body, tail=1.30, head=1.12, eye=.8, wings=[
-        (-.030, .115, -.10, lambda t: leaf(t, .10, .22, .6, .2), clear, clear), (-.004, .080, -.42, lambda t: leaf(t, .12, .22, .55, .2), clear, clear)])
-    b.legs("4a3a36", .0030)
-    b.feelers(.048, .0024, "3f3230", spread=.8)
+
+    def coat(m):
+        m.fuzz(lambda p, n: -.046 < p.z < waist, .0085, .0024, lambda p, t: blend(rust, gold, t), .0048, (0, .1, .35))
+        m.fuzz(lambda p, n: p.z > waist and p.y > .028, .0060, .0021, lambda p, t: blend("9c5630", gold, .8 * t), .0060, (0, .0, 1.1), 6)
+        m.fuzz(lambda p, n: p.z < -.050 and n.y > .1, .0055, .0018, lambda p, t: blend(dark, "8a6f60", t), .0050, (0, .3, .1), 7)
+    y = .050
+    b = Flier("mason_bee", length=.128, thick=.0250, clear=y, body=body, head=.98, eye=.86, after=coat, shape=[
+        ("body", (0, y + .003, -.022), .0275, (1.02, 1, .98)), ("body", (0, y - .002, .002), .0135, (1, 1, 1)),
+        ("tail", (0, y - .003, .026), .0265, (1, .94, 1.0)), ("tail", (0, y - .007, .044), .0250, (1, .92, 1.1)), ("tail", (0, y - .013, .064), .0165, (1, .9, 1.15))], wings=[
+        (-.022, .115, -.10, lambda t: leaf(t, .10, .22, .6, .2), clear, clear), (-.002, .080, -.42, lambda t: leaf(t, .12, .22, .55, .2), clear, clear)])
+    b.legs("3f3230", .0046)
+    b.feelers(.040, .0027, "3f3230", spread=.8)
     b.model.save()
 
 
@@ -350,7 +369,7 @@ def demoiselle():
         c = blend("cfe0dc", "8fb0b0", .6 * smooth(.7, .95, abs(sin(v * 7 + t * 3))))
         return blend(c, blend(deep, blue, .4 + .4 * sin(v * 9)), smooth(.34, .44, t) * smooth(.90, .80, t))
     b = Flier("demoiselle", length=.330, thick=.0098, clear=.050, head=1.5, tail=.72, eyes="3b2a30", eye=1.35, body=lambda t, n, p: blend(blend(blue, green, .5 + .5 * sin(t * 9)), deep, .6 * smooth(.8, .97, sin(t * 62))), wings=[
-        (-.050, .205, .16, lambda t: leaf(t, .055, .115, .70, .10), wing, wing), (-.034, .195, -.10, lambda t: leaf(t, .055, .120, .68, .10), wing, wing)])
+        (-.050, .205, .16, lambda t: leaf(t, .072, .150, .70, .10), wing, wing), (-.034, .195, -.10, lambda t: leaf(t, .072, .156, .68, .10), wing, wing)])
     b.legs("2f3f55", .0014)
     b.feelers(.020, .0010, "2f3f55")
     b.model.save()
