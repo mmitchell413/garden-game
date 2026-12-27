@@ -44,7 +44,8 @@ var _perch_time := 0.0
 var _robin := Robin.new()
 var _zen := Zen.new()
 var _junior := Junior.new()
-var _pets: Array[Pet] = [_junior, _zen]
+var _pebble := Pebble.new()
+var _pets: Array[Pet] = [_junior, _zen, _pebble]
 var _pet_wait: Dictionary[String, float] = {}
 var _pet_told: Dictionary[String, Dictionary] = {}
 var _soundscape := Soundscape.new()
@@ -55,7 +56,7 @@ var _backdrop_time := 0.0
 
 
 func _ready() -> void:
-	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _clover, _junior, _zen, _backdrop_camera]:
+	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _clover, _junior, _zen, _pebble, _backdrop_camera]:
 		add_child(piece)
 	for pet in _pets:
 		pet.others = _pets.filter(func(other: Pet) -> bool: return other != pet)
@@ -234,7 +235,7 @@ func photo_focus(camera: Camera3D, crop: Rect2) -> Dictionary:
 func portrait_subject(camera: Camera3D, crop: Rect2) -> String:
 	var candidates := {
 		_clover: ["Clover", 0.31, 0.64], _zen: ["Zen", 0.6, 1.2],
-		_junior: ["Junior", 0.85, 1.7],
+		_junior: ["Junior", 0.85, 1.7], _pebble: ["Pebble", 0.24, 0.55],
 		_scenery._visitors._snail: ["Snail", 0.08, 0.17],
 	}
 	var best := ""
@@ -401,7 +402,8 @@ func _mind_pet(pet: Pet, delta: float) -> void:
 		return
 	var market := Session.garden.market
 	var is_met := market.has_companion(pet.id)
-	if not (market.companion_here(pet.id) if is_met else Session.is_junior_waiting()):
+	var meeting := Session.meeting_spot(pet.id)
+	if not (market.companion_here(pet.id) if is_met else meeting.is_finite()):
 		if pet.visible:
 			pet.rest()
 			Session.pets.erase(pet.id)
@@ -409,7 +411,7 @@ func _mind_pet(pet: Pet, delta: float) -> void:
 	if not Session.is_host():
 		pet.shadow(_gnomes, delta)
 		return
-	pet.live(_gnomes, _map, delta, market.stay_spot(pet.id) if is_met else _map.on_ground(Market.JUNIOR_SPOT))
+	pet.live(_gnomes, _map, delta, market.stay_spot(pet.id) if is_met else _map.on_ground(meeting))
 	var wait: float = _pet_wait.get(pet.id, 0.0) - delta
 	_pet_wait[pet.id] = wait
 	if not pet.visible or wait > 0.0:

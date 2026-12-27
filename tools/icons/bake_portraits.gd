@@ -11,6 +11,7 @@ const FINE := 2
 const BACKDROPS := {
 	"zen": [Color("dfe3b4"), Color("7f9a6d"), Color("c9a0c4")],
 	"junior": [Color("cfe4e2"), Color("6f9ba0"), Color("f3e6c0")],
+	"pebble": [Color("e6e2ae"), Color("8fa05e"), Color("f2d27a")],
 	"clover": [Color("f8e6bd"), Color("d3a268"), Color("f6f0e0")],
 }
 
@@ -50,7 +51,7 @@ func _ready() -> void:
 			middle = Vector3(0.0, 0.4, 0.0)
 			camera.size = 1.0
 		else:
-			var pet: PetModel = ZenModel.new() if id == "zen" else JuniorModel.new()
+			var pet: PetModel = ZenModel.new() if id == "zen" else TurtleModel.new() if id == "pebble" else JuniorModel.new()
 			sitter = pet
 			view.add_child(pet)
 			pet.pose = PetModel.Pose.SIT
@@ -62,6 +63,9 @@ func _ready() -> void:
 				pet.animate(1.0 / 60.0)
 			camera.size = 1.5 if id == "zen" else 1.75
 			middle.y = 0.92 if id == "zen" else 1.12
+			if id == "pebble":
+				camera.size = 0.9
+				middle = Vector3(0.0, 0.25, -0.07)
 		camera.look_at_from_position(middle + Vector3(-0.55, 0.12, -1.0) * 5.0, middle)
 		for i in 3:
 			await get_tree().process_frame

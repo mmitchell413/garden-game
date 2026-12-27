@@ -165,7 +165,9 @@ func _make_views() -> void:
 		_fixed.add_child(view)
 		_views.append(view)
 	_journal.chosen.connect(_equip)
-	_journal.companions_wanted.connect(_turn_to.bind("companions"))
+	_journal.companions_wanted.connect(func(id: String) -> void:
+		_turn_to("companions")
+		_companions.show_friend(id))
 	_craft.packet_chosen.connect(_equip)
 	_craft.notice.connect(tell)
 	_craft.link.connect(_follow)
@@ -391,7 +393,7 @@ func _enter_page() -> void:
 		_wardrobe.focus_first()
 		return
 	var view := _view_of(page)
-	var first := _journal.first_tile() if view == _journal else _first_control(view)
+	var first := _journal.first_tile() if view == _journal else _companions.first_tile() if view == _companions else _first_control(view)
 	if first:
 		first.grab_focus()
 
