@@ -55,10 +55,12 @@ Turn the minimap on or off under **Game → View**.
 Press **P** or D-pad left to compose a photograph. Use the tool button to take
 the picture and LT or **Q** to zoom. Open the album with
 **J** or the controller's View button, or find it later in the journal under Photos. The viewfinder shows a name when an animal is close enough
-and near the center. Keep a picture of each season and each of eight animals to
+and near the center. The album shows your pictures as small prints, newest first. Turn its pages
+with the buttons, the mouse wheel, the right stick or Page Up and Page Down (Home and End go to either end), and choose a print to see it large.
+Keep a picture of each season and each of eight animals to
 fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame at
-cottage** to put a favorite on an easel by the door. Your 24 photos stay on this
-device across gardens and co-op games. A full album waits for you to make room.
+cottage** to put a favorite on an easel by the door. Take as many photos as you like. They stay
+on this device across gardens and co-op games.
 
 Choose **Wardrobe** on the title screen, or **Game → My gnome** in the garden, to
 set your gnome's gender, hair, beard, hat and clothes. Tops, bottoms and shoes go together in any
@@ -176,8 +178,10 @@ hedgehogs, squirrels, an otter, a stag beetle and more. Each has its own hours, 
 haunts. They walk and climb, or fly from perch to perch, and everyone in the garden sees the
 same animal in the same place. Common ones come on six days in ten, uncommon ones on one in
 four, rare ones on one in twelve, and very rare ones about one day in forty. There is no button
-to press on them. Watch, keep a clear view and take a photo. **Journal → Wildlife → Roaming**
-says when and where to look, and keeps count of the days you met each one.
+to press on them. Watch, keep a clear view and take a photo. **Journal → Wildlife** has them
+under Bugs, Birds and Mammals. It says when and where to look, and keeps count of the days you
+met each one. **19 more wander Prairie Rise**, from a burrowing owl at its front door to a
+tumblebug with its ball.
 
 Every garden has something new each morning. In Cottage Hollow it is an outing, and in the
 other five one of **40 things to find**, from a hermit crab in a rock pool to an antler in the

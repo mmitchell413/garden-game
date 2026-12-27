@@ -1589,6 +1589,12 @@ func _test_brushing() -> void:
 	_equal(vanilla.yield_of(1), usual + 1, "a brushed vanilla gives one extra")
 
 
+func _write_bytes(path: String, bytes: PackedByteArray) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+
+
 func _test_photos() -> void:
 	var album := preload("res://src/garden/photo_album.gd").new()
 	album.path = "user://test-garden-photos.dat"
@@ -1613,11 +1619,49 @@ func _test_photos() -> void:
 	_check(album.readable and album.pictures[0].animal == "Northern cardinal", "named portraits reload")
 	_equal(album.lost_stamps(1), ["Bee"], "a named bee still earns the bee stamp")
 	_check(album.remove(1) and album.remove(0), "remove both prints")
-	for i in album.LIMIT:
+	for i in 60:
 		_check(album.keep(image, i + 1, "hollow", ""), "add a photograph to the album")
-	_check(not album.keep(image, 30, "hollow", ""), "a full album never discards a photo")
 	album.read()
+	_equal(album.pictures.size(), 60, "an album has no limit")
 	_equal(album.pictures.back().day, 1, "the oldest photo is still there")
+	_equal(album.texture(59).get_size(), Vector2(image.get_size()), "the oldest photo opens")
+	_equal(album.thumbnail(59).get_size(), Vector2(album.THUMBNAIL), "the oldest photo has a small print")
+	DirAccess.remove_absolute(album._small_file(album.pictures[0].file))
+	_check(album.thumbnail(0) != null and FileAccess.file_exists(album._small_file(album.pictures[0].file)), "a lost small print is made again")
+	DirAccess.remove_absolute(album._file(album.pictures[0].file))
+	_check(album.texture(0) == null and album.remove(0), "a lost photo can be cleared away")
+	var list := album.folder().path_join(album.LIST)
+	var bytes := FileAccess.get_file_as_bytes(list)
+	_write_bytes(list, "nonsense".to_utf8_buffer())
+	album.read()
+	_check(not album.readable and not album.keep(image, 1, "hollow", ""), "an unreadable album is never written over")
+	_write_bytes(list, bytes)
+	album.read()
+	_equal(album.pictures.size(), 59, "the album reads again")
+	while not album.pictures.is_empty():
+		album.remove(0)
+	_equal(DirAccess.get_files_at(album.folder()), PackedStringArray([album.LIST]), "deleting photos leaves no files behind")
+	DirAccess.remove_absolute(list)
+
+	# An album from before, all in one file.
+	var old: Array[Dictionary] = []
+	for i in 24:
+		old.append({"jpeg": image.save_jpg_to_buffer(0.9), "day": 24 - i, "place": "hollow", "animal": "Clover" if i == 3 else ""})
+	var file := FileAccess.open(album.path, FileAccess.WRITE)
+	file.store_var({"pictures": old, "favorite": 3})
+	file.close()
+	for i in 2:
+		album.read()
+		_check(album.readable and album.pictures.size() == 24, "an old album moves in once")
+		_check(album.favorite == 3 and album.pictures[3].animal == "Clover", "the old album keeps its order and frame")
+		_check(album.texture(23) != null and album.thumbnail(23) != null, "the old photos open")
+	_check(FileAccess.file_exists(album.path), "the old file is left alone")
+	while not album.pictures.is_empty():
+		album.remove(0)
+	album.read()
+	_check(album.pictures.is_empty(), "deleted photos do not come back from the old file")
+	DirAccess.remove_absolute(list)
+	DirAccess.remove_absolute(album.folder())
 	DirAccess.remove_absolute(album.path)
 
 

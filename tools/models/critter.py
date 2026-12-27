@@ -57,6 +57,16 @@ class Creature:
     def at(self, joint):
         return self.joints[joint][1].copy()
 
+    def joint(self, name, above, at):
+        """One more joint than the kind has. Add it before any skin."""
+        self.joints[name] = (above, Vector(at))
+        self.names.append(name)
+
+    def scale(self, k):
+        """The finished animal in another size."""
+        self.joints = {n: (above, at * k) for n, (above, at) in self.joints.items()}
+        self.rows["POSITION"] = [tuple(v * k for v in p) for p in self.rows["POSITION"]]
+
     def ball(self, bone, centre, radius, stretch=(1, 1, 1)):
         self.parts.append((bone, tuple(centre), radius, stretch))
 

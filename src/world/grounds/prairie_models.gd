@@ -12,8 +12,6 @@ static func add(id: String, root: Node3D, m: FindMesh) -> bool:
 	match id:
 		"killdeer_nest":
 			_killdeer_nest(m)
-		"ground_squirrel":
-			_ground_squirrel(m)
 		"monarch":
 			_monarch(m)
 		"blazing_star":
@@ -36,12 +34,6 @@ static func add(id: String, root: Node3D, m: FindMesh) -> bool:
 			_river_mussel(root, m)
 		"raccoon_tracks":
 			_raccoon_tracks(m)
-		"meadowlark":
-			_meadowlark(m)
-		"dung_beetle":
-			_dung_beetle(m)
-		"snowy_owl":
-			_snowy_owl(m)
 		"tallgrass_green":
 			_tallgrass(m, false)
 		"tallgrass_gold":
@@ -157,41 +149,6 @@ static func _killdeer_nest(m: FindMesh) -> void:
 		m.limb([hip, knee, foot], [0.02, 0.011, 0.009], Color("b59a7a"), Color("b59a7a"), 1.0, Vector3.BACK, 6)
 		for toe in 3:
 			m.limb([foot, foot + Vector3(0.055, -0.006, (toe - 1) * 0.032)], [0.008, 0.004], Color("b59a7a"), Color("a08563"), 1.0, Vector3.UP, 5)
-
-
-static func _ground_squirrel(m: FindMesh) -> void:
-	_burrow(m, Vector3(0.28, 0.0, 0.02))
-	var tan := Color("b08a58")
-	var dark := Color("6b4c34")
-	var pale := Color("dcc79c")
-	var turn := Basis(Vector3.UP, 2.25)
-	var at := Vector3(-0.12, 0.0, 0.06)
-	var place := func(x: float, y: float, z: float) -> Vector3: return at + turn * Vector3(x, y, z)
-	var stripes := func(around: float) -> Color:
-		# Seven dark bands down the back, with pale lines between them.
-		var off := absf(fposmod(around, 1.0) - 0.75) * 2.0
-		return dark.lerp(pale, 0.5 + 0.5 * cos(off * TAU * 6.0)).lerp(tan, 0.18).lerp(pale, smoothstep(0.56, 0.72, off))
-	# It stands bolt upright on its haunches, and its back curves up into its skull.
-	m.skin([place.call(-0.04, 0.03, 0), place.call(-0.055, 0.15, 0), place.call(-0.035, 0.3, 0), place.call(0.005, 0.42, 0), place.call(0.05, 0.51, 0), place.call(0.1, 0.53, 0)], [0.05, 0.112, 0.124, 0.12, 0.108, 0.092, 0.078, 0.07, 0.066, 0.05, 0.02],
-		func(along: float, around: float) -> Color:
-			var color: Color = stripes.call(around)
-			var off := absf(fposmod(around, 1.0) - 0.75) * 2.0
-			# Every other dark band is broken by a row of pale dots.
-			var dots := smoothstep(0.35, 0.8, sin(along * 74.0)) * smoothstep(0.03, 0.012, minf(absf(off - 0.083), absf(off - 0.25)))
-			return color.lerp(pale, dots).lerp(tan, smoothstep(0.74, 0.84, along) * smoothstep(0.66, 0.5, off)), 1.0, turn * Vector3.LEFT, 40, 70)
-	m.orb(place.call(0.07, 0.527, 0), Vector3(0.088, 0.068, 0.064), func(out: Vector3) -> Color: return tan.lerp(dark, 0.4 * smoothstep(0.4, 0.9, out.y)).lerp(pale, smoothstep(0.0, -0.5, out.y)), turn, 14)
-	m.skin([place.call(0.08, 0.525, 0), place.call(0.14, 0.513, 0), place.call(0.172, 0.507, 0)], [0.058, 0.042, 0.025, 0.012], func(_along: float, around: float) -> Color: return tan.lerp(pale, smoothstep(-0.2, 0.4, sin(TAU * around))), 0.9, Vector3.UP, 12, 12)
-	m.lump(place.call(0.176, 0.511, 0), Vector3(0.008, 0.008, 0.01), INK, INK, 0.0, turn, 6)
-	for side: float in [-1.0, 1.0]:
-		m.lump(place.call(0.1, 0.547, side * 0.052), Vector3.ONE * 0.0155, INK, INK, 0.0, Basis.IDENTITY, 7)
-		m.lump(place.call(0.015, 0.578, side * 0.046), Vector3(0.02, 0.024, 0.014), tan, tan.darkened(0.1), 0.0, turn, 7)
-		# The haunches swell out of the hips, and end in long, narrow feet.
-		m.limb([place.call(-0.055, 0.15, side * 0.05), place.call(0.0, 0.1, side * 0.082), place.call(0.045, 0.05, side * 0.085), place.call(0.0, 0.025, side * 0.085)], [0.055, 0.078, 0.066, 0.03], tan, tan, 1.0, Vector3.UP, 12, 18)
-		m.limb([place.call(-0.02, 0.022, side * 0.085), place.call(0.07, 0.024, side * 0.092), place.call(0.12, 0.018, side * 0.096)], [0.016, 0.024, 0.021, 0.012], pale, pale, 0.75, Vector3.UP, 9, 12)
-		for toe in 3:
-			m.limb([place.call(0.11, 0.018, side * 0.096 + (toe - 1) * 0.011), place.call(0.15, 0.01, side * 0.098 + (toe - 1) * 0.016)], [0.009, 0.004], pale, dark, 1.0, Vector3.UP, 5)
-		m.limb([place.call(0.0, 0.42, side * 0.045), place.call(0.05, 0.37, side * 0.078), place.call(0.1, 0.3, side * 0.062), place.call(0.145, 0.335, side * 0.024)], [0.02, 0.032, 0.026, 0.02, 0.01], tan, pale, 1.0, Vector3.UP, 9, 16)
-	m.limb([place.call(-0.09, 0.06, 0), place.call(-0.2, 0.05, 0.02), place.call(-0.32, 0.1, 0.05), place.call(-0.41, 0.17, 0.05)], [0.03, 0.038, 0.034, 0.012], tan, dark, 0.7, Vector3.UP, 9, 16)
 
 
 static func _monarch(m: FindMesh) -> void:
@@ -657,104 +614,6 @@ static func _wild_sunflowers(m: FindMesh) -> void:
 		_rays(m, top + face * 0.006, face, 13, 0.095, 0.03, Color("d99a3a"))
 		m.lump(top - face * 0.012, Vector3(0.05, 0.02, 0.05), DARK_LEAF, DARK_LEAF, 0.0, _facing(face), 8)
 		m.crop_part(PlantMesh.DISC, top + face * 0.012, 0.056, Color("7a5238"), 0.0, 0.0, 0.0, _facing(face))
-
-
-## It throws back its head to sing on top of an old fence post.
-static func _meadowlark(m: FindMesh) -> void:
-	var wood := Color("8f7f6a")
-	m.surface(18, 30, func(along: float, around: float) -> Vector3:
-			var high := minf(along / 0.86, 1.0) * 0.6
-			var reach := 0.078 * (1.0 + 0.05 * sin(TAU * around * 5.0) + 0.03 * sin(TAU * around * 11.0)) * (1.0 - 0.12 * high) * sqrt(maxf(0.0, 1.0 - pow(maxf(along - 0.86, 0.0) / 0.14, 2.0)))
-			return Vector3(cos(TAU * around) * reach + 0.03 * high, high + 0.02 * sin(TAU * around * 2.0) * high, sin(TAU * around) * reach),
-		func(along: float, around: float) -> Color: return wood.darkened(0.16 * smoothstep(0.2, 0.9, sin(TAU * around * 11.0 + along * 5.0))).lightened(0.12 * smoothstep(0.84, 0.95, along)))
-	for i in 16:
-		m.leaf(_ring(i, 16, 0.1), i * 2.4, 1.35, 0.2, 0.22 + 0.04 * (i % 4), 0.022, [0.8, 1.0, 0.8, 0.1], STRAW.lerp(LEAF, 0.25 * (i % 4)), {"healthy": 0.0, "sway": 0.06})
-	var brown := Color("8a6f50")
-	var yellow := Color("cfa94a")
-	var at := Vector3(0.0, 0.735, 0.0)
-	var turn := Basis(Vector3.UP, -0.55) * Basis(Vector3.BACK, 0.62)
-	_bird(m, at, turn, 0.85, func(along: float, around: float) -> Color:
-			var above := smoothstep(0.0, 0.3, -sin(TAU * around))
-			var streak := smoothstep(0.3, 0.8, sin(around * TAU * 7.0) * sin(along * 70.0))
-			var body := yellow.lerp(Color("cdb896"), smoothstep(0.3, 0.18, along)).lerp(brown.darkened(0.3 * streak), above)
-			# A black V hangs from its throat.
-			var below := absf(fposmod(around, 1.0) - 0.25)
-			return body.lerp(INK, smoothstep(0.06, 0.03, absf(along - 0.58 - 0.7 * below)) * smoothstep(0.2, 0.14, below)),
-		func(out: Vector3) -> Color:
-			var color := yellow.lerp(Color("d8c8a6"), smoothstep(-0.15, 0.1, out.y))
-			return color.lerp(Color("5a4838"), maxf(smoothstep(0.62, 0.75, out.y) * smoothstep(0.1, 0.22, absf(out.z)), smoothstep(0.2, 0.08, absf(out.y - 0.12)) * smoothstep(0.55, 0.3, out.x))),
-		brown, Color("5f4c3a"), Color("8c8378"), 0.09, 0.0, Vector2i(48, 72))
-	# Its bill is open.
-	var chin: Vector3 = at + turn * Vector3(0.262, 0.19, 0.0) * 0.85
-	m.limb([chin, chin + turn * Vector3(0.1, -0.042, 0.0) * 0.85], [0.016, 0.004], Color("8c8378"), Color("8c8378"), 0.8, Vector3.UP, 7)
-	for side: float in [-1.0, 1.0]:
-		var hip := at + turn * Vector3(0.0, -0.09, side * 0.045) * 0.85
-		var foot := Vector3(0.02 + 0.02 * side, 0.605, 0.035 * side)
-		m.limb([hip, hip.lerp(foot, 0.5) + turn * Vector3(-0.03, 0.0, 0.0), foot], [0.017, 0.01, 0.008], Color("c09a78"), Color("c09a78"), 1.0, Vector3.BACK, 7)
-		for toe in 3:
-			m.limb([foot, foot + turn * Vector3(0.05, -0.03, (toe - 1) * 0.026)], [0.008, 0.004], Color("c09a78"), Color("a57f60"), 1.0, Vector3.UP, 5)
-
-
-## Head down, it pushes a ball bigger than itself with its hind legs.
-static func _dung_beetle(m: FindMesh) -> void:
-	_ground(m, Vector2(0.52, 0.34), 0.03, Color("a08a62"))
-	var hub := Vector3(0.13, 0.2, 0.0)
-	m.lump(hub, Vector3.ONE * 0.175, Color("7a6040"), Color("8f7450"), 0.07, Basis.IDENTITY, 16)
-	for i in 70:
-		var tilt := acos(1.0 - 2.0 * (i + 0.5) / 70.0)
-		var out := Vector3(sin(tilt) * cos(i * 2.4), cos(tilt), sin(tilt) * sin(i * 2.4))
-		var way := out.cross(Vector3(sin(i * 1.7), 0.5, cos(i * 2.3))).normalized()
-		m.petal(hub + out * 0.17, (way + out * 0.12).normalized(), out, 0.07, 0.012, [0.6, 1.0, 0.8, 0.3], STRAW.darkened(0.12 * (i % 3)), 0.35, {"sway": 0.0, "flop": 0.0})
-	var shell := Color("4f5a4c")
-	var turn := Basis(Vector3.BACK, 0.62)
-	var at := Vector3(-0.17, 0.13, 0.0)
-	var place := func(x: float, y: float, z: float) -> Vector3: return at + turn * Vector3(x, y, z)
-	# Domed wing cases toward the ball, a broad shield behind the head, and a flat shovel of a brow.
-	m.skin([place.call(0.13, 0.0, 0), place.call(0.05, 0.015, 0), place.call(-0.05, 0.01, 0), place.call(-0.075, 0.005, 0)], [0.03, 0.074, 0.09, 0.09, 0.075], func(along: float, around: float) -> Color:
-			var off := absf(fposmod(around, 1.0) - 0.75) * 2.0
-			var grooves := maxf(smoothstep(0.03, 0.01, off), 0.45 * smoothstep(0.6, 0.95, cos(off * TAU * 5.0)) * smoothstep(0.9, 0.75, along))
-			return shell.lightened(0.1).lerp(INK, grooves).lerp(INK, smoothstep(0.62, 0.75, off)), 0.8, turn * Vector3.UP, 40, 24)
-	m.orb(place.call(-0.095, 0.005, 0), Vector3(0.05, 0.07, 0.088), func(out: Vector3) -> Color: return shell.lightened(0.14).lerp(INK, smoothstep(0.0, -0.4, out.y)), turn, 14)
-	m.orb(place.call(-0.15, -0.012, 0), Vector3(0.045, 0.024, 0.067), func(out: Vector3) -> Color: return shell.lightened(0.05).lerp(INK, smoothstep(0.0, -0.4, out.y)), turn, 12)
-	var dark := Color("3f403a")
-	for side: float in [-1.0, 1.0]:
-		m.limb([place.call(0.05, -0.02, side * 0.05), place.call(0.13, 0.02, side * 0.15), hub + Vector3(-0.09, 0.1, side * 0.115)], [0.018, 0.016, 0.003], dark, dark, 1.0, Vector3.UP, 8, 14)
-		m.limb([place.call(0.0, -0.03, side * 0.06), place.call(0.04, 0.0, side * 0.17), Vector3(-0.1, 0.03, side * 0.23)], [0.018, 0.015, 0.003], dark, dark, 1.0, Vector3.UP, 8, 14)
-		m.limb([place.call(-0.09, -0.025, side * 0.05), place.call(-0.1, 0.01, side * 0.13), Vector3(-0.32, 0.03, side * 0.15)], [0.02, 0.018, 0.003], dark, dark, 1.0, Vector3.UP, 8, 14)
-		for i in 3:
-			var shin: Vector3 = (place.call(-0.1, 0.01, side * 0.13) as Vector3).lerp(Vector3(-0.32, 0.03, side * 0.15), 0.3 + 0.24 * i)
-			m.limb([shin, shin + Vector3(-0.012, 0.004, side * 0.03)], [0.009, 0.002], dark, dark, 1.0, Vector3.UP, 5)
-		m.limb([place.call(-0.17, 0.0, side * 0.035), place.call(-0.2, 0.03, side * 0.07)], [0.005, 0.009], dark, Color("a8683c"), 1.0, Vector3.UP, 6)
-
-
-static func _snowy_owl(m: FindMesh) -> void:
-	m.ground(Vector2(0.44, 0.36), func(x: float, z: float) -> float: return 0.07 + 0.012 * sin(x * 9.0) * cos(z * 8.0), func(x: float, z: float) -> Color: return Color("c3cbd6").darkened(0.05 * sin(x * 7.0 + z * 9.0)), 12, 40)
-	var white := Color("e2ddd2")
-	var bar := Color("7d7268")
-	# Broad and upright, wrapped in its wings.
-	m.skin([Vector3(0, 0.03, -0.03), Vector3(0, 0.17, 0.0), Vector3(0, 0.38, 0.0), Vector3(0, 0.55, 0.01), Vector3(0, 0.64, 0.015)], [0.13, 0.185, 0.205, 0.2, 0.185, 0.165, 0.15, 0.11], func(along: float, around: float) -> Color:
-			var rows := along * 13.0
-			var stagger := 0.5 * absf(fmod(floorf(rows), 2.0))
-			var tick := smoothstep(0.2, 0.05, absf(fposmod(rows, 1.0) - 0.5 + 0.2 * cos((around * 22.0 + stagger) * TAU))) * smoothstep(-0.1, 0.6, cos((around * 22.0 + stagger) * TAU))
-			var front := smoothstep(0.35, 0.8, cos(TAU * (around - 0.75)))
-			return white.lerp(bar, tick * lerpf(0.85, 0.22, front) * smoothstep(0.97, 0.85, along)), 0.9, Vector3.BACK, 72, 90)
-	m.orb(Vector3(0, 0.65, 0.02), Vector3(0.135, 0.12, 0.125), func(out: Vector3) -> Color: return white.lightened(0.15).lerp(bar, 0.6 * smoothstep(0.55, 0.9, sin(out.x * 30.0) * sin(out.y * 34.0)) * smoothstep(0.35, 0.7, out.y)), Basis.IDENTITY, 22)
-	m.skin([Vector3(0, 0.2, -0.13), Vector3(0, 0.1, -0.2), Vector3(0, 0.075, -0.27)], [0.06, 0.07, 0.065, 0.02], func(along: float, _around: float) -> Color: return white.lerp(bar, 0.6 * smoothstep(0.6, 0.9, sin(along * 22.0))), 0.4, Vector3(0, 0.8, -0.5), 16, 20)
-	for side: float in [-1.0, 1.0]:
-		# The folded wings close over its sides.
-		m.skin([Vector3(side * 0.09, 0.56, 0.0), Vector3(side * 0.145, 0.42, -0.01), Vector3(side * 0.15, 0.26, -0.04), Vector3(side * 0.075, 0.06, -0.12)], [0.03, 0.09, 0.125, 0.135, 0.125, 0.1, 0.06, 0.012], func(along: float, around: float) -> Color:
-				var rows := along * 11.0
-				var wave := fposmod(rows, 1.0) - 0.5 + 0.14 * cos(around * TAU * 9.0)
-				return white.darkened(0.04).lerp(bar, 0.75 * smoothstep(0.24, 0.08, absf(wave)) * smoothstep(-0.5, 0.4, cos(around * TAU * 9.0 + floorf(rows) * PI)) * smoothstep(0.04, 0.2, along)), 0.42, Vector3(side, 0.0, 0.0), 40, 50)
-		var eye := Vector3(side * 0.05, 0.67, 0.125)
-		var look := Basis(Vector3.UP, side * 0.36)
-		m.orb(eye - Vector3(side * 0.002, 0.004, 0.012), Vector3(0.05, 0.054, 0.02), func(out: Vector3) -> Color: return white.lightened(0.25).lerp(Color("bdb4a6"), smoothstep(0.75, 0.95, Vector2(out.x, out.y).length())), look, 12)
-		m.lump(eye + look * Vector3(0, 0, 0.001), Vector3(0.026, 0.023, 0.014), Color("dcae3c"), Color("dcae3c"), 0.0, look, 10)
-		m.lump(eye + look * Vector3(0, 0.001, 0.0095), Vector3(0.014, 0.014, 0.0075), INK, INK, 0.0, look, 9)
-		m.limb([eye + Vector3(side * -0.032, 0.02, 0.006), eye + Vector3(0.0, 0.03, 0.0), eye + Vector3(side * 0.034, 0.018, -0.014)], [0.006, 0.01, 0.005], white, white, 1.0, Vector3.UP, 7)
-		for toe in 3:
-			m.limb([Vector3(side * 0.07 + (toe - 1) * 0.02, 0.1, 0.12), Vector3(side * 0.07 + (toe - 1) * 0.034, 0.085, 0.19), Vector3(side * 0.07 + (toe - 1) * 0.038, 0.072, 0.215)], [0.018, 0.016, 0.005], white, white.darkened(0.2), 1.0, Vector3.UP, 8)
-	m.limb([Vector3(0, 0.657, 0.138), Vector3(0, 0.64, 0.158), Vector3(0, 0.621, 0.152)], [0.013, 0.012, 0.004], INK, INK, 1.0, Vector3.RIGHT, 8)
 
 
 ## A round, springy tangle of dry branches that all curve up from one broken root.

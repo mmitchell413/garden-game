@@ -103,32 +103,40 @@ class Bug:
             self.model.orb("head", self.brow + Vector((s * x, y, z)), radii, lambda out: blend(color, "ffffff", .75 * smooth(.90, .97, out.dot(Vector((-.35, .75, -.5)).normalized()))), n=20)
 
 
-def seven_spot_ladybug():
-    L, W, H = .118, .098, .064
-    b = Bug("seven_spot_ladybug", length=L, width=W, height=H, clear=.012, feet=((.050, -.052), (.062, -.002), (.054, .046)), thick=.0036)
-    red, black, white = "cc4334", "332c33", "f4ecdc"
+def ladybug(name, red, spots, W=.098, lines=False):
+    """"spots" says where they sit on each wing case: how far along, how far round, length, width.
+    "lines" are the two pale ones on the shield that lean toward each other."""
+    L, H = .118, .064
+    b = Bug(name, length=L, width=W, height=H, clear=.012, feet=((.050, -.052), (.062, -.002), (.054, .046)), thick=.0036)
+    black, white = "332c33", "f4ecdc"
     floor = .012 + H * .20
 
     def shell(s):
         def color(u, a):
-            # Where the spots sit on each case, along it and round it.
-            spots = ((.10, .0, .075, .34), (.34, .56, .085, .20), (.60, .30, .090, .20), (.78, .62, .075, .19))
             c = blend(red, "e06a4a", .35 * smooth(.2, .7, a))
             for z, turn, long, wide in spots:
                 c = blend(c, black, 1 - smooth(.76, 1.12, sqrt(((u - z) / long) ** 2 + ((a - turn) / wide) ** 2)))
-            c = blend(c, white, (1 - smooth(.85, 1.1, sqrt(((u - .035) / .045) ** 2 + ((a - .34) / .13) ** 2))))
-            return c
+            return c if lines else blend(c, white, (1 - smooth(.85, 1.1, sqrt(((u - .035) / .045) ** 2 + ((a - .34) / .13) ** 2))))
         return color
     for side, s in SIDES:
         b.dome("case_" + side, -L * .34, L * .50, W * .5, floor, .012 + H, shell(s), split=s, rows=56, around=72)
     b.dome("body", -L * .36, L * .47, W * .44, floor + .001, .012 + H * .90, lambda u, a: tone(black), belly=.30)
-    b.dome("body", -L * .47, -L * .20, W * .36, floor, .012 + H * .70, lambda u, a: blend(black, white, (1 - smooth(.8, 1.0, sqrt(((u - .36) / .26) ** 2 + ((a - .62) / .24) ** 2)))), square=2.4)
+
+    def shield(u, a):
+        if lines:
+            return blend(black, white, max(1 - smooth(.025, .050, abs(a - .70)), 1 - smooth(.034, .060, abs(a - .36 + .26 * u) + .6 * max(0, abs(u - .52) - .22))))
+        return blend(black, white, 1 - smooth(.8, 1.0, sqrt(((u - .36) / .26) ** 2 + ((a - .62) / .24) ** 2)))
+    b.dome("body", -L * .47, -L * .20, W * .36, floor, .012 + H * .70, shield, square=2.4, **({"rows": 44, "around": 60} if lines else {}))
     b.dome("head", -L * .56, -L * .36, W * .21, floor + .002, .012 + H * .46, lambda u, a: blend(black, white, .95 * (1 - smooth(.8, 1.1, sqrt(((u - .48) / .16) ** 2 + ((a - .42) / .13) ** 2)))), square=2.2)
     b.eye(W * .165, H * .06, .001, (.0050, .0056, .0056), "1d181c")
     b.membranes(L * .74, W * .42)
     b.legs(black, thigh=1.3)
     b.feelers(((0, 0, 0), (.008, .003, -.010), (.016, .002, -.016)), (.0016, .0014, .0026), "6b4a3a")
     b.model.save()
+
+
+def seven_spot_ladybug():
+    ladybug("seven_spot_ladybug", "cc4334", ((.10, .0, .075, .34), (.34, .56, .085, .20), (.60, .30, .090, .20), (.78, .62, .075, .19)))
 
 
 def rose_chafer():
@@ -187,12 +195,11 @@ def stag_beetle():
     m.save()
 
 
-def meadow_grasshopper():
+def grasshopper(name, green="85a24c", pale="c3cc7e", brown="9c7a50", dark="5b4a38", wing=1.0, chevrons=None, size=1.0, shin=None):
+    """"wing" is how far back they reach, and "chevrons" color the big thighs."""
     L = .270
-    b = Bug("meadow_grasshopper", length=L, width=.060, height=.080, clear=.030, feet=((.056, -.120), (.066, -.022), (.058, .150)), thick=.0046, hips=[-.30, -.14, .02], cases=False, leap=True, head=(.082, -.118))
+    b = Bug(name, length=L, width=.060, height=.080, clear=.030, feet=((.056, -.120), (.066, -.022), (.058, .150)), thick=.0046, hips=[-.30, -.14, .02], cases=False, leap=True, head=(.082, -.118))
     m = b.model
-    green, pale, brown, dark = "85a24c", "c3cc7e", "9c7a50", "5b4a38"
-
     def on(z):
         t = (z + .110) / .250
         return .076 - .020 * t
@@ -222,16 +229,36 @@ def meadow_grasshopper():
         rings = []
         for i in range(22):
             t = i / 21
-            z = -.058 + .205 * t
+            z = -.058 + .205 * wing * t
             tall = .0185 * sqrt(max(0, 1 - (max(0, t - .5) / .5) ** 2.6)) * smooth(-.12, .12, t) + .0006
             top = on(z) + .0285 - .007 * t
-            out = .0235 * (1 - .55 * t)
-            rings.append([(Vector((s * (.004 + out * smooth(0, 1, .5 - .5 * c) + .0014 * sin(a)), top - tall * 1.7 * (.5 - .5 * c), z)), blend(brown, blend(green, dark, .3), .5 + .4 * sin((.5 - .5 * c) * 16 + t * 5))) for a, c in ((tau * j / 14, cos(tau * j / 14)) for j in range(14))])
+            # They close over each other at the back, and end in a round tip.
+            out = .0235 * (1 - .55 * t) * sqrt(max(.002, 1 - (max(0, t - .66) / .34) ** 2.4))
+            rings.append([(Vector((s * (.004 - .0062 * smooth(.35, .75, t) + out * smooth(0, 1, .5 - .5 * c) + .0014 * sin(a)), top - tall * 1.7 * (.5 - .5 * c), z)), blend(brown, blend(green, dark, .3), .5 + .4 * sin((.5 - .5 * c) * 16 + t * 5))) for a, c in ((tau * j / 14, cos(tau * j / 14)) for j in range(14))])
         m.surface(rings, "body")
     b.eye(.0165, .020, -.012, (.0070, .0105, .0085), "5a3d2e")
-    b.legs(green, brown, thigh=1.25, hind=2.5, spines=3)
+    b.legs(green, shin or brown, thigh=1.25, hind=2.5, spines=3)
+    if chevrons:
+        # Dark arrows, one behind the other down the outside of each big thigh.
+        for side, s in SIDES:
+            hip, knee = m.at("hip2_" + side), m.at("knee2_" + side)
+            along = (knee - hip).normalized()
+            out = (Vector((s, 0, 0)) - along * along.x * s).normalized()
+            over = along.cross(out).normalized()
+            for k in range(6):
+                t = .20 + .10 * k
+                wide = .0046 * 2.5 * 1.06 * (1 - .75 * max(0, t - .35))
+                for up in (-1, 1):
+                    a, c = (hip.lerp(knee, t - .055 * v) + out * (wide * cos(v * 1.05) + .0004) + over * (up * wide * sin(v * 1.05)) for v in (0, 1))
+                    mid = hip.lerp(knee, t - .0275) + out * (wide * cos(.52) + .0008) + over * (up * wide * sin(.52))
+                    m.tube("hip2_" + side, [a, mid, c], [.0017, .0015, .0007], chevrons, 6)
     b.feelers(((-.002, .014, .002), (.012, .060, -.030), (.034, .074, -.085)), (.0024, .0019, .0012), brown)
+    m.scale(size)
     m.save()
+
+
+def meadow_grasshopper():
+    grasshopper("meadow_grasshopper")
 
 
 class Flier:

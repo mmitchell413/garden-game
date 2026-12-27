@@ -141,10 +141,12 @@ func _run_player() -> void:
 			mode.album.path = "user://coop-test-portrait.dat"
 			mode.setup(_world, null)
 			var image := Image.create_empty(72, 48, false, Image.FORMAT_RGB8)
-			mode._pages.open(mode._keep(image, Session.clock.day, Place.here.id))
+			mode._pages.open_newest(mode._keep(image, Session.clock.day, Place.here.id))
 			_check(await _wait_for(func() -> bool: return "Added to Wildlife" in mode._pages._caption.text, 3.0),
 				"the host confirms the guest's saved portrait")
-			DirAccess.remove_absolute(mode.album.path)
+			mode.album.remove(0)
+			DirAccess.remove_absolute(mode.album.folder().path_join(mode.album.LIST))
+			DirAccess.remove_absolute(mode.album.folder())
 			mode.queue_free()
 			own.taking_photo = false
 		await _meet_an_animal(own)

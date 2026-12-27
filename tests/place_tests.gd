@@ -787,7 +787,9 @@ func _test_wildlife(world: World, gnome: Gnome, place: Place) -> void:
 	Session.clock.hour = 22.0
 	wild._process(0.1)
 	_check(not wild.visible and wild.focus(camera, crop).is_empty(), "night hides the last visitors")
-	DirAccess.remove_absolute(mode.album.path)
+	mode.album.remove(0)
+	DirAccess.remove_absolute(mode.album.folder().path_join(mode.album.LIST))
+	DirAccess.remove_absolute(mode.album.folder())
 	mode.queue_free()
 	gnome.taking_photo = false
 	camera.transform = Transform3D.IDENTITY

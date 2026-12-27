@@ -8,7 +8,7 @@ from critter import (Creature, Vector, blend, cos, dabs, pi, sin, smooth, sqrt, 
 
 class Mammal:
     def __init__(self, name, *, hips, chest, rump, belly, ribs, head, skull, muzzle, legs, tail, voxel, triangles=9500,
-                 neck=.9, waist=0.0, cheeks=.0, arms=None, feet=(1.0, 1.0), stance=.62, brow=.3, hands=True):
+                 neck=.9, waist=0.0, cheeks=.0, arms=None, feet=(1.0, 1.0), stance=.62, brow=.3, hands=True, fine=False):
         """In gnome heights. "hips" and "chest" are [height, z] of the spine's ends, "head" the middle
         of the skull. "rump", "belly" and "ribs" are radii, "skull" is [wide, tall, long]. "muzzle" is
         [length, wide, tall, drop]. "legs" is [thigh, shin, paw] radii. "tail" is [links, length,
@@ -38,7 +38,7 @@ class Mammal:
             joints["hock_" + side] = ("knee_" + side, (hx, hy * .24, hips.z + hy * .22))
             joints["foot_" + side] = ("hock_" + side, (hx, legs[2] * .75, hips.z + hy * .02))
         self.model = m = Creature(name, joints)
-        self.voxel, self.triangles = voxel, triangles
+        self.voxel, self.triangles, self.fine = voxel, triangles, fine
         # One long body, thick enough that no ball shows.
         steps = 15
         for i in range(steps):
@@ -90,7 +90,9 @@ class Mammal:
         def color(p, n, own):
             t = (p.z - a.z) / (b.z - a.z)
             return coat(p, n, own, t)
-        self.model.flesh(self.voxel, self.triangles, color, shape)
+        # A small one bends closer to its joints. Four bones at most move one point, and a wide
+        # blend would drop a fifth in steps.
+        self.model.flesh(self.voxel, self.triangles, color, shape, grip=24.0 * max(1.0, .40 / self.hips.y) if self.fine else 24.0)
 
     def under(self, p, n, own):
         """From 0 on the back to 1 on the belly, softly."""
@@ -194,36 +196,42 @@ def fur(p, size, amount=.5):
     return amount * (dabs(p.x / size * .23 + p.y / size * .14, p.z / size * .30, 6, 3, .20, .60) - .4)
 
 
-def wood_mouse():
-    m = Mammal("wood_mouse", hips=(.150, .125), chest=(.135, -.055), rump=.100, belly=.098, ribs=.080, head=(.190, -.165), skull=(.072, .066, .080),
-               muzzle=(.050, .040, .034, .010), legs=(.040, .018, .018), tail=(7, .42, .013, .005, -.10), voxel=.0066, neck=.95, waist=.015, feet=(1.1, 2.1), brow=.32)
-    brown, white, pink = "b5845a", "f3e9da", "e3aa9b"
+def mouse(name, brown="b5845a", dark="8c6243", flank="cf9a63", white="f3e9da", ear="a77a58", tail=None, low=0.0):
+    """"tail" is the color of its upper side, for one with a white side below, and "low" how much
+    farther up its sides the white reaches."""
+    m = Mammal(name, hips=(.150, .125), chest=(.135, -.055), rump=.100, belly=.098, ribs=.080, head=(.190, -.165), skull=(.072, .066, .080),
+               muzzle=(.050, .040, .034, .010), legs=(.040, .018, .018), tail=(7, .42, .013, .005, -.10), voxel=.0066, neck=.95, waist=.015, feet=(1.1, 2.1), brow=.32, fine=True)
+    pink = "e3aa9b"
 
     def coat(p, n, own, t):
-        c = blend(brown, "8c6243", .55 * smooth(.2, 1, n.y) + fur(p, .10, .30))
-        c = blend(c, "cf9a63", .5 * (1 - smooth(.0, .3, abs(m.under(p, n, own) - .35))))
-        c = blend(c, white, smooth(.52, .68, m.under(p, n, own)))
-        c = blend(c, "9c7b6c", m.share(own, "tail_") * .9)
+        c = blend(brown, dark, .55 * smooth(.2, 1, n.y) + fur(p, .10, .30))
+        c = blend(c, flank, .5 * (1 - smooth(.0, .3, abs(m.under(p, n, own) - .35))))
+        c = blend(c, white, smooth(.52 - low, .68 - low, m.under(p, n, own)))
+        c = blend(c, blend(white, tail, smooth(-.15, .15, n.y)) if tail else "9c7b6c", m.share(own, "tail_") * .9)
         q = p - m.head
-        c = blend(c, white, m.share(own, "head") * smooth(-.012, -.030, q.y + .10 * (q.z + .10)))
+        c = blend(c, white, m.share(own, "head") * smooth(-.012 + low * .06, -.030 + low * .06, q.y + .10 * (q.z + .10)))
         return blend(c, pink, max(m.share(own, "foot", "wrist"), m.share(own, "hock") * .5) * smooth(.040, .024, p.y))
     m.cover(coat)
-    m.ears(.052, .058, .010, .044, .096, "a77a58", "e0a797", lean=.42, back=.12)
+    m.ears(.052, .058, .010, .044, .096, ear, "e0a797", lean=.42, back=.12)
     m.eyes(1.0, .30, .0195, "2a1a18", .95, z=-.02)
     m.nose((.0098, .008, .008), "d98c84")
     m.whiskers(.085, "8a7467", spread=.55, thick=.0013)
     m.model.save()
 
 
-def mole():
-    m = Mammal("mole", hips=(.150, .165), chest=(.150, -.080), rump=.135, belly=.150, ribs=.150, head=(.150, -.215), skull=(.098, .090, .105),
-               muzzle=(.095, .044, .036, .012), legs=(.042, .026, .028), arms=(.070, .050, .026), tail=(2, .085, .017, .009, .55), voxel=.0085, neck=1.05, feet=(1.0, 1.4), stance=.86, brow=0, hands=False)
-    velvet, sheen, pink = "4d4650", "7b7080", "e2a196"
+def wood_mouse():
+    mouse("wood_mouse")
+
+
+def digger(name, velvet="4d4650", sheen="7b7080", pink="e2a196", muzzle=(.095, .044, .036, .012), tail=(2, .085, .017, .009, .55), bare=.145, spade=1.0, eyes=True):
+    """A mole. "bare" is how far from the middle of its head the snout loses its fur."""
+    m = Mammal(name, hips=(.150, .165), chest=(.150, -.080), rump=.135, belly=.150, ribs=.150, head=(.150, -.215), skull=(.098, .090, .105),
+               muzzle=muzzle, legs=(.042, .026, .028), arms=(.070, .050, .026), tail=tail, voxel=.0085, neck=1.05, feet=(1.0, 1.4), stance=.86, brow=0, hands=False)
 
     def coat(p, n, own, t):
         c = blend(velvet, sheen, .55 * smooth(.35, 1, n.y) * (.6 + .4 * sin(p.z * 26 + p.x * 9)) + fur(p, .16, .16))
         q = p - m.head
-        c = blend(c, pink, smooth(-.145, -.180, q.z))
+        c = blend(c, pink, smooth(-bare, -bare - .035, q.z))
         return blend(c, pink, max(smooth(.12, .35, m.share(own, "wrist")), smooth(.4, .9, m.share(own, "foot"))))
     m.cover(coat)
     # Broad spades with five claws, turned out.
@@ -236,30 +244,35 @@ def mole():
         rings = []
         for i in range(9):
             t = i / 8
-            w = .062 * sin(pi * (.16 + .70 * t)) ** .6
+            w = .062 * spade * sin(pi * (.16 + .70 * t)) ** .6
             rings.append([(palm + way * (.112 * (t - .42)) + turn * (w * cos(a)) + over * ((.030 - .014 * t) * sin(a)), pink) for a in (tau * j / 14 for j in range(14))])
         m.model.surface(rings, "wrist_" + side)
         for k in range(5):
             u = (k - 2) / 2
-            a = palm + way * (.060 - .012 * u * u) + turn * (u * .046)
+            a = palm + way * (.060 - .012 * u * u) + turn * (u * .046 * spade)
             b = a + way * .050 + turn * (u * .014) - over * .012
             m.model.tube("wrist_" + side, [a, a.lerp(b, .5) + over * .003, b], [.0105, .008, .0015], "f4e3cc", 8)
-    at = m.nose((.026, .020, .016), "eeb0a4", .05)
+    at = m.nose((.026, .020, .016) if eyes else (.021, .017, .014), "eeb0a4", .05)
     for s in (-1, 1):
         m.model.orb("head", at + Vector((s * .009, .001, -.0145)), (.0045, .0045, .003), "a5645f", n=8)
-    m.eyes(.92, .42, .0085, "1f171b", .95)
+    if eyes:
+        m.eyes(.92, .42, .0085, "1f171b", .95)
     m.whiskers(.06, "b9aeb4", spread=.35, thick=.0013)
     m.model.save()
 
 
-def rabbit():
-    m = Mammal("rabbit", hips=(.42, .27), chest=(.36, -.17), rump=.275, belly=.250, ribs=.200, head=(.665, -.385), skull=(.172, .166, .195),
+def mole():
+    digger("mole")
+
+
+def hare(name, sand="a98a68", dark="715b48", nape="cda174", ear=.43, eartip="9c7d60"):
+    m = Mammal(name, hips=(.42, .27), chest=(.36, -.17), rump=.275, belly=.250, ribs=.200, head=(.665, -.385), skull=(.172, .166, .195),
                muzzle=(.075, .094, .082, .020), legs=(.140, .060, .062), arms=(.075, .048, .044), tail=(1, .06, .085, .070, .9), voxel=.0165, neck=.85, waist=.07, cheeks=.085, feet=(1.2, 2.6))
-    sand, dark, cream = "a98a68", "715b48", "efe3cf"
+    cream = "efe3cf"
 
     def coat(p, n, own, t):
         c = blend(sand, dark, .35 * smooth(.1, 1, n.y) + fur(p, .13, .38))
-        c = blend(c, "cda174", .65 * (1 - smooth(.0, .12, sqrt((p.z + .27) ** 2 + (p.y - .66) ** 2))) * smooth(-.3, .3, n.z))
+        c = blend(c, nape, .65 * (1 - smooth(.0, .12, sqrt((p.z + .27) ** 2 + (p.y - .66) ** 2))) * smooth(-.3, .3, n.z))
         c = blend(c, cream, .92 * smooth(.62, .82, m.under(p, n, own)))
         c = blend(c, cream, m.share(own, "tail_") * smooth(.25, -.15, n.y - .5 * n.z + .35))
         q = p - m.head
@@ -267,11 +280,15 @@ def rabbit():
         ring = sqrt(((q.z + .055) / .060) ** 2 + ((q.y - .035) / .055) ** 2)
         return blend(c, cream, .6 * m.share(own, "head") * (1 - smooth(.8, 1.15, ring)) * smooth(.05, .1, abs(q.x)))
     m.cover(coat)
-    m.ears(.075, .115, .055, .062, .43, "9c7d60", "ddb09a", lean=.20, back=.26, point=.12, turn=.45)
+    m.ears(.075, .115, .055, .062, ear, eartip, "ddb09a", lean=.20, back=.26, point=.12, turn=.45)
     m.eyes(1.18, .20, .043, "4a2f22", .82, z=-.045)
     m.nose((.020, .014, .012), "c98e84", .28)
     m.whiskers(.15, "c9bdae", spread=.5, thick=.0024)
     m.model.save()
+
+
+def rabbit():
+    hare("rabbit")
 
 
 def red_squirrel():

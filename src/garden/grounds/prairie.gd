@@ -11,7 +11,7 @@ const SPOTS := {
 	"patch/4": ["tallgrass", Vector2(25.0, 52.0), 5.4],
 	"creek/0": ["creek", Vector2(-22.6, 55.2), REACH], "creek/1": ["creek", Vector2(-37.0, 42.6), REACH],
 	"creek/2": ["creek", Vector2(-51.6, 25.0), REACH],
-	"windmill": ["windmill", Vector2(-7.5, -56.5), 3.8], "hill": ["windmill", Vector2(-17.5, -55.0), REACH],
+	"windmill": ["windmill", Vector2(-7.5, -56.5), 3.8],
 }
 const PATCHES := 5
 const CREEK := 3
@@ -32,12 +32,11 @@ const TUMBLEWEED := 2
 ## Patches with somebody at home on any day.
 const AT_HOME := 3
 const LIVES_IN := {
-	Stage.SHORT: ["killdeer_nest", "ground_squirrel"],
+	Stage.SHORT: ["killdeer_nest"],
 	Stage.FLOWERS: ["monarch", "blazing_star", "coneflower_seeds"],
 	Stage.TALL: ["harvest_mouse", "garter_snake"],
 }
 const LIVES_BY_WATER: Array[String] = ["leopard_frog", "painted_turtle", "crayfish", "caddis_case", "river_mussel", "raccoon_tracks"]
-const LIVES_ON_HILL: Array[String] = ["meadowlark", "dung_beetle", "snowy_owl"]
 
 
 static func opened(ground: String, _hour: float, _market: Market) -> String:
@@ -86,11 +85,6 @@ static func visitor(patch: int, day: int, market: Market) -> String:
 	return ""
 
 
-static func on_hill(day: int, market: Market) -> String:
-	var about := in_season(LIVES_ON_HILL, day)
-	return about[posmod(hash("hill %d" % market.nights), about.size())]
-
-
 static func by_water(spot: int, day: int, market: Market) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("creek %d" % market.nights)
@@ -116,7 +110,7 @@ static func is_offered(what: String, day: int, _hour: float, market: Market) -> 
 	if what.begins_with("patch/"):
 		var patch := int(what.get_slice("/", 1))
 		return visitor(patch, day, market) != "" or can_tend(patch, day, market)
-	return what.begins_with("creek/") or what == "hill" or not _is_seen(what, market)
+	return what.begins_with("creek/") or not _is_seen(what, market)
 
 
 static func is_done(what: String, day: int, _hour: float, market: Market) -> bool:
@@ -127,7 +121,7 @@ static func is_done(what: String, day: int, _hour: float, market: Market) -> boo
 
 
 static func prompt(what: String, day: int, _hour: float, market: Market) -> String:
-	if what.begins_with("creek/") or what == "hill":
+	if what.begins_with("creek/"):
 		return "Look again" if _is_seen(what, market) else "Take a look"
 	if what == "windmill":
 		return "Pick a sunflower" if has_sunflowers(day) else "Catch the tumbleweed"
@@ -161,7 +155,7 @@ static func act(what: String, day: int, _hour: float, market: Market) -> Diction
 	if what == "windmill":
 		return _on_the_hill(day, market)
 	var number := int(what.get_slice("/", 1))
-	var id := on_hill(day, market) if what == "hill" else by_water(number, day, market) if what.begins_with("creek/") else visitor(number, day, market)
+	var id := by_water(number, day, market) if what.begins_with("creek/") else visitor(number, day, market)
 	if id != "" and not _is_seen(what, market):
 		put_mark(GARDEN, what, market, market.nights)
 		return meet(id, market)
@@ -190,7 +184,7 @@ static func _on_the_hill(day: int, market: Market) -> Dictionary:
 	return worked(market, "A tumbleweed, good for %d scoops of compost.\nIt lets go of its root and rolls, and drops its seeds along the way." % TUMBLEWEED)
 
 
-static func news(open: Array, day: int, market: Market, _weather: Weather) -> PackedStringArray:
+static func news(open: Array, day: int, market: Market, weather: Weather) -> PackedStringArray:
 	const COUNT := ["No", "One", "Two", "Three", "Four", "Five"]
 	var lines := PackedStringArray()
 	var homes := range(PATCHES).filter(func(i: int) -> bool: return visitor(i, day, market) != "").size()
@@ -204,4 +198,8 @@ static func news(open: Array, day: int, market: Market, _weather: Weather) -> Pa
 		lines.append("%s tall enough to mow." % ("One is" if tall == 1 else COUNT[tall] + " are"))
 	if "windmill" in open:
 		lines.append("Sunflowers are out on the hill." if has_sunflowers(day) else "The wind left a tumbleweed on the hill.")
+	var clue := Fauna.news(GARDEN, day, market.grounds, weather.on(day).kind == DayWeather.Kind.STORM if weather else false, lines.is_empty(), market.finds)
+	if clue != "":
+		# First, because the card is short and the animal is gone tomorrow.
+		lines.insert(0, clue)
 	return lines
