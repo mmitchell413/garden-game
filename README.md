@@ -514,8 +514,10 @@ for the slide, lookout, three games, umbrella crock and kitchen pieces. Run
 flower crowns, tiny neighbors, boot scraper, quilt and crate. All three scripts
 accept a selection after `--`. For instance, `-- seed_pairs` builds the board and
 all four kinds of tile. Run the finish step above, then let Godot import the results.
-The icons for these three sets are the 192 px renders from `tools/icons/bake_icons.gd`,
-copied from `.godot/item_renders/` into `assets/ui/items/` by matching name.
+Use `tools/icons/bake_icons.gd` to render model references in `.godot/item_renders/`.
+The inventory uses separate painted icons in `assets/ui/items/`. Match the piece ID
+to the PNG filename and center each silhouette on a transparent 192 × 192 canvas
+with about 10 pixels of padding along its longest side.
 
 ## Test and review
 
@@ -568,4 +570,5 @@ Fredoka and Courgette are used under the SIL Open Font License. See
 `assets/fonts/Fredoka-OFL.txt` and `assets/fonts/Courgette-OFL.txt`.
 
 The painted interface sprites in `assets/ui/journal.png` and `assets/ui/garden.png`
-were generated with OpenAI image generation. `CozyTheme` defines the sprite regions.
+and the icons for the [three decoration sets](docs/decoration-ideas.md) were
+generated with OpenAI image generation. `CozyTheme` defines the sprite regions.
