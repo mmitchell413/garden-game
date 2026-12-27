@@ -20,6 +20,12 @@ const BODY_HEIGHT := 0.8
 const GRASS := Vector2(20.0, 41.0)
 const VERGE := Vector2(0.8, 1.1)
 const TRIES := 60
+## The square of how far the leaves of a clump reach, for a clump of size 1.
+const CLUMP := 1.7
+## How much room the largest bird needs to each side and upward.
+const BIRD := Vector2(0.45, 1.4)
+## Gates across the water that nobody can swim through.
+const SLUICES := {"hollow": [Vector2(59.2, -14.2)]}
 
 var map: MapData
 var place_id := ""
@@ -30,6 +36,8 @@ var trunks: Array[MeshInstance3D] = []
 ## Kind of place -> tips of reeds and tops of posts.
 var perches: Dictionary[String, Array] = {}
 var _root: Node3D
+var _gates: Array[Vector2] = []
+var _leaves: Array[Transform3D] = []
 var _boughs: Dictionary[MeshInstance3D, Array] = {}
 static var _shapes: Dictionary[Mesh, TriangleMesh] = {}
 
@@ -43,12 +51,23 @@ func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery
 	flowers.assign(scenery.flower_tips.filter(func(tip: Vector3) -> bool: return flat(tip).length() < MapData.EDGE_RADIUS - 2.0))
 	trunks.assign(foliage.trunks.filter(func(wood: MeshInstance3D) -> bool: return is_inside(flat(wood.global_position))))
 	trunks.append_array(extra_trunks)
+	_boughs.clear()
+	_leaves = foliage.clumps.duplicate()
+	for wood in extra_trunks:
+		var crown := wood.get_parent().get_node_or_null(^"Leaves") as Foliage
+		if crown:
+			for clump in crown.clumps:
+				_leaves.append(crown.global_transform * clump)
+	for i in _leaves.size():
+		_leaves[i] = _leaves[i].affine_inverse()
 	for ground: String in POSTS.get(place, {}):
 		perches[ground] = []
 		for spot: Vector2 in POSTS[place][ground]:
 			_add_post(spot, ground)
 	if place == "hollow":
 		_add_reeds("meadow_reeds", "meadow", 9)
+		for ground: String in ["orchard", "wood"]:
+			_add_boughs(ground, 10)
 
 
 static func flat(point: Vector3) -> Vector2:
@@ -72,6 +91,32 @@ func _add_post(spot: Vector2, ground: String) -> void:
 	body.rotation = Vector3(0.03 * sin(spot.y), spot.x, 0.04 * cos(spot.x))
 	Props.add_box(body, Vector3(0.3, tall, 0.3), Vector3.UP * tall * 0.5)
 	perches[ground].append(body.transform * Vector3(0, tall, 0))
+
+
+## Old bare limbs that reach out under the leaves, where a bird can be seen.
+func _add_boughs(ground: String, count: int) -> void:
+	var limbs := FindMesh.new()
+	var found: Array = perches.get_or_add(ground, [])
+	for wood in trunks_in(ground):
+		if count <= 0:
+			break
+		var foot := wood.global_position
+		var from := atan2(-foot.z, -foot.x)
+		for i in 60:
+			var way := Vector3.RIGHT.rotated(Vector3.UP, -from + (i % 12) * 2.4)
+			var length: float = [1.5, 1.8, 2.1, 1.5, 1.9][i / 12]
+			var rise: float = [1.6, 1.4, 1.2, 1.0, 0.9][i / 12]
+			var root := foot + Vector3.UP * rise
+			var seat := root + way * length + Vector3.UP * 0.6
+			if not is_in_view(seat) or not has_room(wood, seat) or not map.is_dry(flat(seat)) or map.path_distance(flat(seat)) < 0.8 or map.ground_at(flat(seat)) != ground:
+				continue
+			found.append(Foliage.fork(limbs, root, way, length, Color("876044")))
+			count -= 1
+			break
+	if not limbs.is_empty():
+		var part := MeshInstance3D.new()
+		part.mesh = limbs.finish(GardenKit.painted(GardenKit.Finish.BARK, Color.WHITE))
+		_root.add_child(part)
 
 
 ## Reed stems along the water, for damselflies.
@@ -183,6 +228,20 @@ func along_stream(ground: String, share: float) -> Vector2:
 			if map.ground_at(point) == ground and is_inside(point) and point.length() > MapData.EDGE_RADIUS + 3.0:
 				inside.append(point)
 	return inside[mini(int(share * inside.size()), inside.size() - 1)] if not inside.is_empty() else Vector2.INF
+
+
+func is_shut(point: Vector2) -> bool:
+	if _gates.is_empty():
+		for spot: Vector2 in SLUICES.get(place_id, []):
+			# The gate stands in the middle of the water beside its spot.
+			var line := map.streams[0].line
+			var best := Vector2.INF
+			for i in line.size() - 1:
+				var near := Geometry2D.get_closest_point_to_segment(spot, line[i], line[i + 1])
+				if near.distance_squared_to(spot) < best.distance_squared_to(spot):
+					best = near
+			_gates.append(best)
+	return _gates.any(func(gate: Vector2) -> bool: return gate.distance_to(point) < 1.8)
 
 
 ## The edge of the pond, in the shallows.
@@ -352,10 +411,31 @@ func boughs(wood: MeshInstance3D) -> Array:
 			if spot.is_empty() or (spot["out"] as Vector3).y < 0.72:
 				continue
 			var height := (spot["at"] as Vector3).y - foot.y
-			if height > 1.5 and height < 5.5 and found.all(func(other: Vector3) -> bool: return other.distance_to(spot["at"]) > 0.8):
+			if height > 1.5 and height < 5.5 and has_room(wood, spot["at"]) and is_in_view(spot["at"]) and found.all(func(other: Vector3) -> bool: return other.distance_to(spot["at"]) > 0.8):
 				found.append(spot["at"])
 	_boughs[wood] = found
 	return found
+
+
+## Whether the head of a bird on this bough is out of the leaves.
+func is_in_view(at: Vector3) -> bool:
+	return not _leaves.any(func(clump: Transform3D) -> bool: return (clump * (at + Vector3.UP * 0.8)).length_squared() < CLUMP or (clump * (at + Vector3.UP * 0.35)).length_squared() < CLUMP)
+
+
+## Whether a bird can sit here with none of the tree's other limbs in its feathers.
+static func has_room(wood: MeshInstance3D, at: Vector3) -> bool:
+	if not _is_free(wood, at + Vector3.UP * 0.12, Vector3.UP, BIRD.y):
+		return false
+	for up: float in [0.35, 0.7, 1.05]:
+		for i in 8:
+			if not _is_free(wood, at + Vector3.UP * up, Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 8.0), BIRD.x):
+				return false
+	return true
+
+
+static func _is_free(wood: MeshInstance3D, from: Vector3, way: Vector3, reach: float) -> bool:
+	var spot := hit(wood, from, way)
+	return spot.is_empty() or from.distance_to(spot["at"]) > reach
 
 
 ## Everything a bird can land on in a kind of place.

@@ -65,6 +65,10 @@ func recorded() -> bool:
 	return Session.garden.market.finds.has(id)
 
 
+func is_due() -> bool:
+	return Session.garden.market.met_on.get(id, -1) != Session.garden.market.nights
+
+
 func reach() -> float:
 	return Fauna.photo_range(id)
 
@@ -312,6 +316,13 @@ func _plan_perch() -> void:
 	var list := _perches()
 	if list.is_empty():
 		return
+	var family: int = kind.get("count", 1)
+	if list.size() > family * 2:
+		# Each keeps to perches of its own.
+		var own := []
+		for i in range(number, list.size(), family):
+			own.append(list[i])
+		list = own
 	var first: Vector3 = _pick(list)
 	_arrive(first, _look_in(first))
 	while _is_time_left():
@@ -695,6 +706,16 @@ func _bark_line(wood: MeshInstance3D, from: float, to: float, turn: float, twist
 	return [line, outs]
 
 
+## On the ground beside a trunk, clear of its roots.
+func _foot_of(wood: MeshInstance3D, turn: float) -> Vector3:
+	var out := Vector3(cos(turn), 0, sin(turn))
+	var root := Haunts.hit(wood, wood.global_position + out * 3.0 + Vector3.UP * 0.2, -out)
+	var far := 1.35
+	if not root.is_empty():
+		far = maxf(far, Haunts.flat(root["at"] - wood.global_position).length() + 0.5)
+	return _haunts.map.on_ground(Haunts.flat(wood.global_position + out * far))
+
+
 ## Up and down the trunks, and over the ground between them.
 func _plan_climb() -> void:
 	var haunt := _pick_haunt()
@@ -730,13 +751,13 @@ func _plan_climb() -> void:
 		var out := Vector3(cos(turn), 0, sin(turn))
 		if not stays_up:
 			# Off the trunk and over the ground.
-			var foot := _haunts.map.on_ground(Haunts.flat(wood.global_position + out * 1.35))
+			var foot := _foot_of(wood, turn)
 			_jump(foot, 0.12, 0.4, _toward(out, _haunts.slope(foot)))
 			for i in _rng.randi_range(2, 4):
 				_stay(_rest_time(), _act())
 				_go_to(Haunts.flat(wood.global_position) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(1.6, float(kind["range"])))
 			turn = atan2(_at.z - wood.global_position.z, _at.x - wood.global_position.x)
-			_go_to(Haunts.flat(wood.global_position + Vector3(cos(turn), 0, sin(turn)) * 1.3))
+			_go_to(Haunts.flat(_foot_of(wood, turn)))
 			var grip := _hold(wood, low, turn)
 			if grip.is_empty():
 				continue
@@ -775,15 +796,29 @@ func _plan_swim() -> void:
 	var at_share := func(where: float) -> Vector3:
 		var point := _haunts.along_stream(_ground, clampf(where, 0.0, 0.999))
 		return Vector3(point.x, level, point.y)
-	_at = at_share.call(share)
-	if not _at.is_finite():
-		return
+	for i in 9:
+		_at = at_share.call(share)
+		if not _at.is_finite():
+			return
+		if not _haunts.is_shut(Haunts.flat(_at)):
+			break
+		share = _rng.randf()
 	var is_first := true
 	while _is_time_left():
 		var next := clampf(share + _rng.randf_range(0.12, 0.4) * (1.0 if _rng.randf() < 0.5 else -1.0), 0.02, 0.98)
 		var points := PackedVector2Array()
+		var reached := share
 		for i in 25:
-			points.append(Haunts.flat(at_share.call(lerpf(share, next, i / 24.0))))
+			var point := Haunts.flat(at_share.call(lerpf(share, next, i / 24.0)))
+			if _haunts.is_shut(point):
+				break
+			points.append(point)
+			reached = lerpf(share, next, i / 24.0)
+		if points.size() < 4:
+			# It turns round in front of the gate.
+			_stay(1.0, &"swim")
+			continue
+		next = reached
 		points = Haunts._round_off(points)
 		var line := PackedVector3Array()
 		for point in points:

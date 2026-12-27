@@ -60,6 +60,9 @@ func _test_rarity() -> void:
 		var chance: float = Fauna.CHANCES[Fauna.KINDS[id]["rarity"]]
 		_check(share > chance * 0.7 and share < chance * 1.35 + 0.01, "%s comes on %.3f of its days, for a chance of %.3f" % [id, share, chance])
 	_check(Fauna.roster("hollow", 40, open) == Fauna.roster("hollow", 40, open), "everybody agrees on who is here")
+	for day in range(1, 113):
+		var rare := Fauna.roster("hollow", day, open).any(func(id: String) -> bool: return Fauna.KINDS[id]["rarity"] >= Fauna.Rarity.RARE)
+		_check(rare == (Fauna.news("hollow", day, open, false, false) != ""), "a rare animal is always in the news, on day %d" % day)
 	for id in Fauna.roster("hollow", 40, {}):
 		_check(Fauna.haunts(id, "hollow", {}).all(func(haunt: String) -> bool: return not Fauna.GATED.get(haunt, "") in ["wood", "meadow"]), "nobody waits behind a shut gate")
 	for day in range(1, 60):
@@ -109,9 +112,23 @@ func _test_days() -> void:
 			day += 28
 		for round_of in 3:
 			_walk_day(wildlife, map, id, kind, day + round_of)
+	_test_perches(wildlife)
 	await _test_photograph(wildlife)
 	_world.queue_free()
 	await get_tree().process_frame
+
+
+## Nothing of the tree itself where a bird sits, and nobody in the sluice.
+func _test_perches(wildlife: Wildlife) -> void:
+	for haunt: String in ["orchard", "wood"]:
+		var seats := 0
+		for wood in wildlife._haunts.trunks_in(haunt):
+			for seat: Vector3 in wildlife._haunts.boughs(wood):
+				_check(Haunts.has_room(wood, seat), "a bird fits on its bough in the %s" % haunt)
+		for seat: Vector3 in wildlife._haunts.landings(haunt):
+			seats += 1
+			_check(wildlife._haunts.is_in_view(seat), "a bird on its bough in the %s is not lost in the leaves" % haunt)
+		_check(seats >= 8, "there are boughs to choose from in the %s: %d" % [haunt, seats])
 
 
 func _walk_day(wildlife: Wildlife, map: MapData, id: String, kind: Dictionary, day: int) -> void:
@@ -156,6 +173,7 @@ func _walk_day(wildlife: Wildlife, map: MapData, id: String, kind: Dictionary, d
 		var leg := one._find_leg(seconds)
 		resting += int(leg.go == Roamer.Go.REST)
 		var gap := at.y - map.height_at(at.x, at.z)
+		_check(leg.act != &"swim" or not wildlife._haunts.is_shut(Haunts.flat(at)), "%s does not swim through the sluice" % id)
 		var flat := Vector2(at.x, at.z)
 		if leg.go == Roamer.Go.WALK and leg.act != &"swim" and kind["group"] != Fauna.BUG and leg.size == Vector2.ONE:
 			off_ground = maxf(off_ground, absf(gap))

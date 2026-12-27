@@ -93,7 +93,7 @@ const KINDS := {
 	"nightingale": {"name": "Common nightingale", "latin": "Luscinia megarhynchos", "group": BIRD, "rarity": Rarity.UNCOMMON,
 		"homes": {"hollow": ["wood"]}, "seasons": [SPRING, SUMMER], "hours": [[6.0, 10.0], [18.0, 24.0]], "way": "perch",
 		"tall": 0.69, "speed": 4.4, "beat": 7.0, "sweep": 46.0, "stride": 0.2, "rest": 15.0, "wags": 1.0, "acts": [&"sing", &"sing", &"look"],
-		"where": "Low in the hazel wood", "clue": "A plain brown bird sings as if nobody were listening",
+		"where": "On the boughs of the hazel wood", "clue": "A plain brown bird sings as if nobody were listening",
 		"fact": "It knows well over a hundred phrases, and sings them by night as well as by day.",
 		"more": "It winters in Africa, and comes back to thick, freshly grown hazel."},
 	"treecreeper": {"name": "Eurasian treecreeper", "latin": "Certhia familiaris", "group": BIRD, "rarity": Rarity.COMMON,
@@ -142,7 +142,7 @@ const KINDS := {
 	"dormouse": {"name": "Hazel dormouse", "latin": "Muscardinus avellanarius", "group": MAMMAL, "rarity": Rarity.RARE,
 		"homes": {"hollow": ["wood"]}, "seasons": [SUMMER, AUTUMN], "hours": [[19.0, 24.0]], "way": "climb",
 		"tall": 0.26, "bounds": true, "stride": 0.34, "pace": 0.75, "range": 2.0, "rest": 8.0, "acts": [&"nibble", &"sniff", &"nibble", &"groom"], "tail": Vector2(-8, 3), "sits": 48.0, "stays_up": true,
-		"where": "In the branches of the hazel wood at night", "clue": "Something golden is out on a hazel branch",
+		"where": "On the trunks of the hazel wood at night", "clue": "Something golden is climbing in the dark",
 		"fact": "It sleeps by day in a woven nest, and all winter in a small one on the ground.",
 		"more": "It opens a nut with one smooth round hole. A squirrel cracks it in two."},
 	"red_fox": {"name": "Red fox", "latin": "Vulpes vulpes", "group": MAMMAL, "rarity": Rarity.VERY_RARE,
@@ -254,14 +254,18 @@ static func roster(place_id: String, day: int, open: Dictionary, is_stormy := fa
 
 
 ## A word about the rarest animal of the day, or "". An ordinary one is only news on a quiet day.
-static func news(place_id: String, day: int, open: Dictionary, is_stormy: bool, is_quiet: bool) -> String:
+static func news(place_id: String, day: int, open: Dictionary, is_stormy: bool, is_quiet: bool, met := {}) -> String:
 	var rarest := ""
+	var best := -1.0
 	for id in roster(place_id, day, open, is_stormy):
-		if rarest == "" or KINDS[id]["rarity"] > KINDS[rarest]["rarity"]:
+		# Of two that are as rare, the one still missing from the journal.
+		var score := float(KINDS[id]["rarity"]) + (0.5 if not met.has(id) else 0.0)
+		if score > best:
+			best = score
 			rarest = id
 	if rarest == "" or (KINDS[rarest]["rarity"] < Rarity.RARE and not is_quiet):
 		return ""
-	return "%s.\nLook around from %s." % [KINDS[rarest]["clue"], hours_text(rarest)]
+	return "%s.\n%s, from %s." % [KINDS[rarest]["clue"], KINDS[rarest]["where"], hours_text(rarest)]
 
 
 ## The same number between 0 and 1 for everybody.

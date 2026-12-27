@@ -385,5 +385,5 @@ func focus(camera: Camera3D, crop: Rect2) -> Dictionary:
 		if hint != "":
 			best = {"hint": hint}
 		else:
-			best = {"animal": guest.title(), "guest": i, "known": guest.recorded()}
+			best = {"animal": guest.title(), "guest": i, "known": guest.recorded(), "again": guest is Roamer and guest.recorded() and (guest as Roamer).is_due()}
 	return best

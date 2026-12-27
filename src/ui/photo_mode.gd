@@ -142,7 +142,7 @@ func _physics_process(_delta: float) -> void:
 	_animal = focus.get("animal", "")
 	var label: String = focus.get("hint", Place.here.title)
 	if focus.has("guest"):
-		label = "In journal" if focus.known else "Ready for journal"
+		label = "New day to record" if focus.again else "In journal" if focus.known else "Ready for journal"
 		label = "%s    ·    %s" % [_animal, label]
 	elif _animal != "":
 		label = _animal
@@ -178,7 +178,7 @@ func handle(event: InputEvent) -> void:
 
 func _take() -> void:
 	if not album.readable or album.pictures.size() >= album.LIMIT:
-		_open_book("Album full. Delete a photo to make room." if album.readable else "Album could not be read.")
+		_open_book("Album full. Delete a photo to make room. Your journal keeps its animals." if album.readable else "Album could not be read.")
 		return
 	_busy = true
 	Sounds.play("shutter")
@@ -208,9 +208,11 @@ func _keep(image: Image, day: int, place: String) -> String:
 		if not focus.known:
 			var visitor := _world.wildlife.subject(focus.guest)
 			if visitor.recorded():
-				return "%s   ·   Added to Wildlife" % animal
+				return "%s   ·   Added to Wildlife" % (animal if not visitor is Roamer else "%s   ·   %s" % [animal, Fauna.rarity((visitor as Roamer).id)])
 			if not Session.is_host():
 				_pending = visitor
+		elif focus.again and Session.is_host():
+			return "%s   ·   Met on %d days" % [animal, Session.garden.market.finds[Fauna.named(animal)]]
 	elif focus.has("hint"):
 		return "Photo saved   ·   %s for the journal" % focus.hint.get_slice("   ·   ", 0).to_lower()
 	return ""

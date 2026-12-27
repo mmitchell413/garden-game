@@ -777,7 +777,10 @@ func _show_roaming(move_focus: bool) -> void:
 	var ids := Fauna.KINDS.keys()
 	var here := ids.filter(func(id: String) -> bool: return Place.here.id in Fauna.places(id))
 	var today := _wild_today()
-	for id: String in here + ids.filter(func(id: String) -> bool: return not id in here):
+	var listed := here.filter(func(id: String) -> bool: return id in today)
+	for rest: Array in [here, ids]:
+		listed.append_array(rest.filter(func(id: String) -> bool: return not id in listed))
+	for id: String in listed:
 		var seen := market.finds.has(id)
 		var tile := CozyTheme.button("%s\n%s%s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), "  ·  About today" if id in today else ""], _show_visitor.bind("wild_" + id))
 		tile.custom_minimum_size = Vector2(266, 65)
@@ -802,10 +805,14 @@ func _show_wild(id: String) -> void:
 	_kind.text = "%s   ·   %s" % [Fauna.rarity(id), homes]
 	var seasons := Fauna.seasons_text(id)
 	var when := "%s, %s." % [seasons, Fauna.hours_text(id)]
+	var open := Session.garden.market.grounds
+	var shut := ""
+	if Place.here.id in Fauna.places(id) and Fauna.haunts(id, Place.here.id, open).is_empty():
+		shut = "To meet it, open %s first.\n\n" % Place.here.land["grounds"][Fauna.GATED[kind["homes"][Place.here.id][0]]]["name"]
 	if times:
-		_facts.text = "%s\n\n%s%s\n\n%s. %s" % [kind["latin"], kind["fact"], " " + kind["more"] if times > 1 else "", kind["where"], when]
+		_facts.text = "%s\n\n%s%s\n\n%s. %s" % [kind["latin"], kind["fact"], " " + kind["more"] if times > 1 else " Meet it on another day to learn more.", kind["where"], when]
 	else:
-		_facts.text = Controls.fill("%s.\n\n%s. %s\n\nUse {camera} and center it within %d m. Press {use_tool} to take a photo." % [kind["clue"], kind["where"], when, roundi(Fauna.photo_range(id))])
+		_facts.text = Controls.fill("%s.\n\n%s. %s\n\n%sPress {camera}, get within %d m and center it. Then press {use_tool}." % [kind["clue"], kind["where"], when, shut, roundi(Fauna.photo_range(id))])
 	var is_near := id in _wild_today()
 	_record.text = ("Still to photograph" if not times else "Met on 1 day" if times == 1 else "Met on %d days" % times) + ("   ·   About today" if is_near else "")
 	_model.mesh = null

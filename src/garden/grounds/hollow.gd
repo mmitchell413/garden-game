@@ -410,7 +410,8 @@ static func news(open: Array, day: int, market: Market, weather: Weather) -> Pac
 			lines.append("The water meadow is ready to mow.")
 		elif is_watering_time(day) and soaks(market) < MOST_SOAKS and not _is_seen("sluice", market):
 			lines.append("Cold nights ahead. The meadow would like some water.")
-	var clue := Fauna.news(GARDEN, day, market.grounds, weather.on(day).kind == DayWeather.Kind.STORM if weather else false, lines.is_empty())
+	var clue := Fauna.news(GARDEN, day, market.grounds, weather.on(day).kind == DayWeather.Kind.STORM if weather else false, lines.is_empty(), market.finds)
 	if clue != "":
-		lines.append(clue)
+		# First, because the card is short and the animal is gone tomorrow.
+		lines.insert(0, clue)
 	return lines

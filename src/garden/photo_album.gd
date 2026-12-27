@@ -68,10 +68,16 @@ func frame(index: int) -> bool:
 	return _save(pictures, index)
 
 
+## The wandering animals that fill one too.
+const STAMPS := {"seven_spot_ladybug": "Ladybug", "mason_bee": "Bee", "red_admiral": "Butterfly"}
+
+
 ## A named portrait still fills the corresponding original album stamp.
 static func stamp(animal: String) -> String:
 	if animal in ANIMALS:
 		return animal
+	if STAMPS.has(Fauna.named(animal)):
+		return STAMPS[Fauna.named(animal)]
 	var insect := Market.WINGS.NAMES.find(animal)
 	if Market.WINGS.is_bee(insect):
 		return "Bee"
