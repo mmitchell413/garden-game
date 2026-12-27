@@ -1471,6 +1471,54 @@ func _test_craft_card(menu: GardenMenu, small: SubViewport, room: Vector2) -> vo
 	market.requests = kept[2]
 
 
+func _test_album(menu: GardenMenu, room: Vector2) -> void:
+	var book := menu.photos
+	var album := book.album
+	var image := Image.create_empty(96, 64, false, Image.FORMAT_RGB8)
+	for i in 30:
+		album.keep(image, i + 1, "hollow", "Clover" if i == 0 else "")
+	menu.open("journal", "photos")
+	_check(book._is_sheet and book._tiles.all(func(tile: Button) -> bool: return tile.get_child(0).texture != null), "the album opens on small prints")
+	_check("30 photos" in book._number.text and "Page 1 of 3" in book._number.text, "the album says how much there is")
+	book._turn(1)
+	book._turn(1)
+	book._turn(1)
+	_equal(book._first(), 24, "turning stops at the last page")
+	_equal(book._tiles.filter(func(tile: Button) -> bool: return not tile.disabled).size(), 6, "the last page is part full")
+	book._tiles[5].pressed.emit()
+	_check(not book._is_sheet and book._page == 29 and "Clover" in book._caption.text, "a small print opens its photo")
+	for i in 3:
+		await get_tree().process_frame
+	_check(menu._card.get_combined_minimum_size() <= room, "an open photo fits, at %s" % menu._card.get_combined_minimum_size())
+	var back := InputEventAction.new()
+	back.action = "ui_cancel"
+	back.pressed = true
+	book._unhandled_input(back)
+	_check(menu.visible and book._is_sheet and book._first() == 24 and book._tiles[5].has_focus(), "going back returns to the same small print")
+	_equal(menu._rail_buttons.photos.get_child(0).text, "30", "the list of pages counts the photos")
+	album.remove(0)
+	book.open("Could not save the photo.")
+	_equal(book._caption.text, "Could not save the photo.", "a problem is not talked over by the first small print")
+	_equal(menu._rail_buttons.photos.get_child(0).text, "29", "the count follows a deleted photo")
+	_equal(book._previous.focus_mode, Control.FOCUS_NONE, "the focus skips a button that does nothing")
+	book._tiles[2].mouse_entered.emit()
+	book._turn(1)
+	_equal(book._caption.text, book._describe(14), "the caption stays with the print under the mouse")
+	for push: float in [0.7, 0.9, 0.1, 0.8]:
+		var stick := InputEventJoypadMotion.new()
+		stick.device = Controls.SCRIPTED_PAD
+		stick.axis = JOY_AXIS_RIGHT_Y
+		stick.axis_value = push
+		book._unhandled_input(stick)
+	_equal(book._first(), 24, "each push of the stick turns one page")
+	while not album.pictures.is_empty():
+		album.remove(0)
+	book.open()
+	_check(book._tiles.all(func(tile: Button) -> bool: return tile.disabled), "an empty album has nothing to open")
+	DirAccess.remove_absolute(album.folder().path_join(album.LIST))
+	DirAccess.remove_absolute(album.folder())
+
+
 ## Every page has to open and to fit the smallest screen, at the largest text.
 func _test_garden_menu() -> void:
 	var small := SubViewport.new()
@@ -1479,6 +1527,7 @@ func _test_garden_menu() -> void:
 	var menu := GardenMenu.new()
 	small.add_child(menu)
 	menu.photos.use(PhotoBook.ALBUM.new(), null)
+	menu.photos.album.path = "user://test-polish-photos.dat"
 	var room := Vector2(small.size) - GardenMenu.MARGIN
 	for section: String in GardenMenu.SECTIONS:
 		for page: String in GardenMenu.SECTIONS[section][2]:
@@ -1497,6 +1546,7 @@ func _test_garden_menu() -> void:
 				_check(menu._card.get_combined_minimum_size() <= room, "wildlife group %d fits, at %s" % [group, menu._card.get_combined_minimum_size()])
 			var needed := menu._scrolled.get_combined_minimum_size().x
 			_check(needed <= room.x - 56.0 - GardenMenu.RAIL_WIDTH - 22.0, "%s is not cut off at %d wide" % [page, needed])
+	await _test_album(menu, room)
 	await _test_craft_card(menu, small, room)
 	menu.open("today", "overview")
 	_check(Session.is_talking, "time waits behind the menu")
