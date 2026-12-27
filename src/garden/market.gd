@@ -141,7 +141,7 @@ var clover_days := 0
 var tended_today := false
 ## Days spent with each four-legged companion since everybody met it. Whoever is missing here is
 ## still to be met. Clover has her own count.
-var bonds: Dictionary[String, int] = {"zen": 0}
+var bonds: Dictionary[String, int] = {"zen": 1}
 ## Who has had their day of friendship already.
 var greeted: Dictionary[String, bool] = {}
 ## The companion chosen to help, and the last one petted, who helps when nobody was chosen.
@@ -545,8 +545,9 @@ func helper() -> String:
 	return "" if ready.is_empty() else ready[0]
 
 
+## Once somebody has helped, a choice counts from tomorrow.
 func choose_helper(id: String) -> bool:
-	if helped != "" or not bonds.has(id) or bond(id) < HELPS or companion_mode(id) != "follow" or chosen_helper == id:
+	if not bonds.has(id) or bond(id) < HELPS or companion_mode(id) != "follow" or chosen_helper == id:
 		return false
 	chosen_helper = id
 	return true
@@ -570,9 +571,9 @@ func restore_friends(raw: Variant) -> void:
 	greeted.clear()
 	if not raw is Dictionary:
 		# In older gardens both of them were there from the start.
-		bonds = {"zen": 0, "junior": 0}
+		bonds = {"zen": 1, "junior": 1}
 		return
-	bonds = {"zen": 0}
+	bonds = {"zen": 1}
 	for id: String in NEW_STEPS:
 		if raw.get("bonds") is Dictionary and raw.bonds.get(id) is int:
 			bonds[id] = clampi(raw.bonds[id], 0, BEST)

@@ -37,7 +37,7 @@ func _test_friendship() -> void:
 	for day in 6:
 		market.new_day_with_friends()
 		market.befriend("zen")
-		_check(market.bond("zen") == mini(day + 2, 5), "step %d after day %d" % [market.bond("zen"), day + 2])
+		_check(market.bond("zen") == mini(day + 3, 5), "step %d after day %d" % [market.bond("zen"), day + 2])
 	_check(market.helper() == "zen", "whoever trusts everybody helps")
 	_check(not market.choose_helper("junior"), "a new friend cannot help yet")
 	market.bonds.junior = 3
@@ -46,9 +46,9 @@ func _test_friendship() -> void:
 	_check(market.helper() == "zen", "somebody put away cannot help")
 	market.companions.clear()
 	market.helped = "junior"
-	_check(not market.choose_helper("zen"), "after helping, it is his day")
+	_check(market.choose_helper("zen") and market.helper() == "junior", "after helping it is his day, and the choice waits")
 	market.new_day_with_friends()
-	_check(market.choose_helper("zen") and market.helper() == "zen", "a new morning brings a new choice")
+	_check(market.helper() == "zen", "a new morning brings a new choice")
 	var before := market.materials.duplicate()
 	var gift := market.bring_material("alpine")
 	_check(market.materials[gift.kind] == before.get(gift.kind, 0) + 2, "a gift goes into the basket")
@@ -105,7 +105,7 @@ func _put(at: Vector2) -> void:
 
 
 func _test_arrival() -> void:
-	await _begin({"zen": 0})
+	await _begin({"zen": 1})
 	var dog := _world._junior
 	await _run(0.5)
 	_check(not dog.visible and _world._zen.visible, "nobody waits on the first day")
@@ -146,9 +146,26 @@ func _test_nose() -> void:
 				gnome.stand_at(dog.position + dog.basis.z * 1.6 + Vector3.UP * 0.1)
 			return dog._mode != Pet.Mode.LEAD)
 		_check(Pet._flat(dog.position, goal) < Junior.FOUND + 0.5 and dog.model.pose == PetModel.Pose.BOW, "he stops beside it, %.1f away, pose %d" % [Pet._flat(dog.position, goal), dog.model.pose])
+		_check(dog._scent_wait > 30.0, "and then he gives it a rest")
 		await _end()
+	# A stroke and a wave both count for more than a scent.
+	await _begin({"zen": 1, "junior": 3})
+	_put(Vector2(-6, -16))
+	await _run(0.5)
+	_world._junior._scent_wait = 0.0
+	await _run(8.0, func() -> bool: return _world._junior._mode == Pet.Mode.LEAD)
+	Session.stroke_pet("junior")
+	await _run(0.6)
+	var stopped := _world._junior.position
+	await _run(1.5)
+	_check(_world._junior.position.distance_to(stopped) < 0.1 and _world._junior._mode == Pet.Mode.LEAD, "he stops to be petted")
+	await _run(3.0)
+	Session.send_wave()
+	await _run(0.2)
+	_check(_world._junior._mode != Pet.Mode.LEAD, "he comes back for a wave")
+	await _end()
 	# A new friend has not learned that yet, and nobody leads inside the fence.
-	for case: Array in [[Vector2(20, 0), 2], [Vector2(3, 6), 3]]:
+	for case: Array in [[Vector2(20, 0), 1], [Vector2(3, 6), 3]]:
 		await _begin({"zen": 1, "junior": case[1]})
 		var dog := _world._junior
 		_put(case[0])

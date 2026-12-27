@@ -21,6 +21,7 @@ const TOO_FAR := 6.5
 const CAUGHT_UP := 4.2
 const PATIENCE := 12.0
 const SCENT_WAIT := 70.0
+const BUSY := 10.0
 const MOST_LEADS := 3
 ## A stranger calls out to whoever comes this close.
 const HAIL := 13.0
@@ -69,6 +70,11 @@ func rest() -> void:
 
 
 func call_over(who: int) -> void:
+	if _mode == Mode.LEAD:
+		# Whoever waves wants him here.
+		_stop_leading()
+		_mode = Mode.TRAIL
+		_follows = 0
 	super(who)
 	if visible:
 		_glad = 4.0
@@ -142,7 +148,8 @@ func _notice(gnome: Gnome, map: MapData, delta: float) -> bool:
 		_turn_to = _towards(gnome)
 		Session.pet_helped(id, gnome.peer_id, "Junior found something for you: %d %s!", true)
 		return true
-	if _scent_wait > 0.0:
+	# Somebody who stands still is busy with something.
+	if _scent_wait > 0.0 or _calm > BUSY:
 		return false
 	_scent_wait = 5.0
 	return _pick_up_scent(gnome, map)
@@ -168,6 +175,7 @@ func _pick_up_scent(gnome: Gnome, map: MapData) -> bool:
 			continue
 		_led[smell[0]] = nights
 		_leads += 1
+		_scent_wait = SCENT_WAIT
 		_goal_key = smell[0]
 		_goal = map.on_ground(smell[1])
 		_path.assign(line)
@@ -199,8 +207,8 @@ func _smells(here: Vector2, map: MapData) -> Array:
 	var nights := garden.market.nights
 	var found: Array = []
 	var find := _todays_find(map)
-	if find.is_finite() and _led.get("find", -1) != nights and here.distance_to(find) < SCENT and here.distance_to(find) > 4.0:
-		found.append(["find", find])
+	if find.is_finite() and _led.get("find " + Place.here.id, -1) != nights and here.distance_to(find) < SCENT and here.distance_to(find) > 4.0:
+		found.append(["find " + Place.here.id, find])
 	var nodes: Array = []
 	for node: int in garden.wilds.standing:
 		var at: Vector2 = garden.wilds.standing[node]["at"]
@@ -227,7 +235,13 @@ static func _todays_find(map: MapData) -> Vector2:
 
 
 func _lead(gnome: Gnome, map: MapData, away: float, delta: float) -> void:
-	if away > SCENT * 0.45 or (_goal_key == "find" and Session.is_outing_done()):
+	if _pet_left > 0.0:
+		# There is always time for this.
+		_speed = move_toward(_speed, 0.0, 9.0 * delta)
+		model.pose = PetModel.Pose.SIT
+		_waited = 0.0
+		return
+	if away > SCENT * 0.45 or (_goal_key.begins_with("find") and Session.is_outing_done()):
 		_stop_leading()
 		_set_off(gnome, map)
 		return
@@ -258,6 +272,9 @@ func _lead(gnome: Gnome, map: MapData, away: float, delta: float) -> void:
 		model.pose = PetModel.Pose.STAND
 		rotation.y = rotate_toward(rotation.y, _towards(gnome), 2.4 * delta)
 		if _waited > PATIENCE:
+			# A find is worth another try later.
+			if _goal_key.begins_with("find"):
+				_led.erase(_goal_key)
 			_stop_leading()
 			_set_off(gnome, map)
 		return
@@ -284,6 +301,9 @@ func _hail(delta: float) -> void:
 	_hail_wait = maxf(_hail_wait - delta, 0.0)
 	_calm = 0.0
 	var gnome := (get_parent() as World).own_gnome()
+	if Session.is_host() and is_nan(_turn_to):
+		var door := Place.here.map().door
+		_turn_to = _towards(gnome) if gnome and gnome.position.distance_to(position) < HAIL else _yaw_to(Vector3(door.x, 0.0, door.y))
 	if not gnome or gnome.position.distance_to(position) > HAIL:
 		return
 	_glad = maxf(_glad, 0.5)

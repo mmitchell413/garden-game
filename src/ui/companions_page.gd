@@ -23,8 +23,8 @@ const NOTES := {
 
 ## What each one does for the garden, and a clue for those still to be met.
 const TALENTS := {
-	"zen": ["Night eyes", "After dusk he stares at animals that your journal is missing.", "He stares at animals that your journal is missing, day and night."],
-	"junior": ["The nose", "Outside the garden fence he leads you to things to find.", "He leads you to things to find, and brings you a gift once a day."],
+	"zen": ["Night eyes", "After dusk he stares at animals your journal is missing. Best friends: by day too.", "He stares at animals that your journal is missing, day and night."],
+	"junior": ["The nose", "Outside the fence he leads you to things to find. Best friends: a daily gift.", "He leads you to things to find, and brings you a gift once a day."],
 	"clover": ["Seed finder", "She finds seeds every third gardening day.", "She finds seeds every third gardening day, and one extra."],
 }
 const CLUES := {
@@ -66,6 +66,7 @@ class CompanionCard extends PanelContainer:
 	var bond := CozyTheme.note()
 	var talent := CozyTheme.note()
 	var help := CozyTheme.secondary(CozyTheme.button("", _choose))
+	var helping := CozyTheme.note()
 	var note := CozyTheme.note()
 	var command := CozyTheme.button("", _command)
 	var away := CozyTheme.secondary(CozyTheme.button("Put away", _put_away))
@@ -78,17 +79,18 @@ class CompanionCard extends PanelContainer:
 		var column := MenuParts.column(self)
 		column.add_theme_constant_override("separation", 4)
 		var portrait := TextureRect.new()
-		portrait.texture = ToolIcons.visitor(id, 80)
+		portrait.texture = ToolIcons.visitor(id, 68)
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		column.add_child(portrait)
 		var title := CozyTheme.heading(Market.COMPANIONS[id], 34)
-		for label: Label in [title, bond, talent, status, note]:
+		for label: Label in [title, bond, talent, helping, status, note]:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			column.add_child(label)
 			if label == title:
 				column.add_child(steps)
 		talent.add_theme_color_override("font_color", CozyTheme.INK)
 		talent.custom_minimum_size.y = 66.0
+		helping.add_theme_color_override("font_color", CozyTheme.LEAF)
 		note.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(help)
 		var actions := HBoxContainer.new()
@@ -113,7 +115,8 @@ class CompanionCard extends PanelContainer:
 		steps.visible = met
 		bond.visible = met
 		talent.visible = met
-		help.visible = met and step >= Market.HELPS
+		help.visible = false
+		helping.visible = false
 		if not met:
 			status.text = "Waiting to meet you"
 			note.text = CLUES[id]
@@ -123,7 +126,8 @@ class CompanionCard extends PanelContainer:
 		if id == "clover" or step >= Market.HELPS:
 			talent.text = "%s. %s" % [words[0], words[2 if step >= Market.BEST else 1]]
 		else:
-			talent.text = "%s, once he trusts you. Spend another day with him." % words[0]
+			var days := Market.HELPS - step
+			talent.text = "%s: he starts helping after %s more %s together." % [words[0], ["", "one", "two"][days], "day" if days == 1 else "days"]
 		_match_help(market, mode)
 		note.text = Controls.fill(NOTES[id][mode])
 		match mode:
@@ -143,19 +147,23 @@ class CompanionCard extends PanelContainer:
 
 	## One of them helps each day, and Clover on top.
 	func _match_help(market: Market, mode: String) -> void:
-		var now := market.helper()
-		help.disabled = true
+		var focused := help.has_focus()
 		if id == "clover":
-			help.text = "Always helping"
-		elif now == id:
-			help.text = "Helping today"
-		elif mode != "follow":
-			help.text = "Can’t help from here" if mode == "stay" else "Resting today"
-		elif market.helped != "":
-			help.text = "%s is helping today" % Market.COMPANIONS[market.helped]
+			helping.text = "Always helping"
+		elif market.helped == id:
+			helping.text = "Helping today" if mode == "follow" else "Helped today"
+		elif market.helper() == id:
+			helping.text = "Helping today"
+		elif market.helped != "" and market.chosen_helper == id:
+			helping.text = "Helping tomorrow"
 		else:
-			help.text = "Let %s help" % Market.COMPANIONS[id]
-			help.disabled = false
+			helping.text = ""
+		helping.visible = helping.text != ""
+		var can_choose := id != "clover" and market.bond(id) >= Market.HELPS and mode == "follow"
+		help.visible = can_choose and (market.chosen_helper != id if market.helped != "" else market.helper() != id)
+		help.text = "Let %s help %s" % [Market.COMPANIONS[id], "tomorrow" if market.helped != "" else "today"]
+		if focused and not help.visible:
+			command.grab_focus()
 
 
 	func _choose() -> void:
@@ -188,8 +196,8 @@ func _ready() -> void:
 
 
 func refresh() -> void:
-	_hint.text = "Pet them or garden with them, and friendship grows a step a day. Zen and Junior take turns helping."
+	_hint.text = "Pet them or garden with them, and friendship grows a step a day. One of Zen and Junior helps each day."
 	if Session.mode in [Session.Mode.HOST, Session.Mode.GUEST]:
-		_hint.text = "Everyone shares these friends. Pet them or garden with them, and friendship grows a step a day. Zen and Junior take turns helping."
+		_hint.text = "Everyone shares these friends. Pet them or garden with them, and friendship grows a step a day. One of Zen and Junior helps each day."
 	for card in _cards:
 		card.refresh()

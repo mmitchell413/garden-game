@@ -10,12 +10,17 @@ const LOOK_SECONDS := 2.0
 ## Between one animal and the next.
 const STARE_WAIT := 45.0
 const DUSK := 0.35
+## He loses interest in an animal that stays behind something this long.
+const LOST_SIGHT := 3.0
+## An animal of this height can be noticed from as far as he sees. Smaller ones have to be closer.
+const EASY_TO_SEE := 0.5
 const BLINK_SECONDS := 2.4
 
 ## The animals of today, which the world knows.
 var wildlife: Wildlife
 var _watched: Roamer
 var _watch_left := 0.0
+var _unseen := 0.0
 var _look_wait := 0.0
 var _seen: Dictionary[String, int] = {}
 var _slow_blink := 0.0
@@ -50,7 +55,7 @@ func _express(delta: float) -> void:
 
 func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at := Vector3.INF) -> void:
 	# Whatever ends his rest ends the stare as well.
-	if _watched and (_mode != Mode.REST or _pet_left > 0.0 or wait_at.is_finite() or not is_instance_valid(_watched)):
+	if _watched and (_mode != Mode.REST or _pet_left > 0.0 or wait_at.is_finite() or not is_instance_valid(_watched.body)):
 		_stop_staring()
 	super(gnomes, map, delta, wait_at)
 
@@ -60,7 +65,9 @@ func _notice(gnome: Gnome, _map: MapData, delta: float) -> bool:
 	var market := Session.garden.market
 	if _watched:
 		_watch_left -= delta
-		if _watch_left <= 0.0 or not is_instance_valid(_watched) or not _can_see(_watched, SIGHT + 6.0):
+		var is_there := is_instance_valid(_watched.body) and _watched.is_here
+		_unseen = 0.0 if is_there and _can_see(_watched, SIGHT + 6.0) else _unseen + delta
+		if _watch_left <= 0.0 or not is_there or _unseen > LOST_SIGHT:
 			_stop_staring()
 			return false
 		stare_at = _watched.center()
@@ -76,13 +83,14 @@ func _notice(gnome: Gnome, _map: MapData, delta: float) -> bool:
 	var nearest := SIGHT
 	for roamer: Roamer in wildlife.roamers.values():
 		var gap := position.distance_to(roamer.center()) if roamer.is_here else INF
-		if gap < nearest and not roamer.recorded() and _seen.get(roamer.id, -1) != market.nights and _can_see(roamer, SIGHT):
+		if gap < nearest and not roamer.recorded() and _seen.get(roamer.id, -1) != market.nights and _can_see(roamer, SIGHT * clampf(roamer.height / EASY_TO_SEE, 0.3, 1.0)):
 			nearest = gap
 			_watched = roamer
 	if not _watched:
 		return false
 	_seen[_watched.id] = market.nights
 	_watch_left = STARE_SECONDS
+	_unseen = 0.0
 	_look_wait = STARE_WAIT
 	stare_at = _watched.center()
 	_turn_to = _yaw_to(stare_at)

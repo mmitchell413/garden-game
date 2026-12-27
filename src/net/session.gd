@@ -353,6 +353,9 @@ func _command_companion(by: int, id: String, order: String) -> void:
 			if not market.choose_helper(id):
 				return
 			_spread_patch({"market": market.to_dictionary(), "companion": id, "by": by})
+			for other: int in roster:
+				if other != by:
+					_say_to(other, "%s asked %s to help%s." % [roster[by]["name"], Market.COMPANIONS[id], "" if market.helper() == id else " tomorrow"])
 			save_garden()
 			return
 		_:
@@ -394,7 +397,9 @@ func _stroke_pet(id: String, by: int) -> void:
 	market.last_petted = id
 	var news := market.befriend(id)
 	_spread_patch({"market": market.to_dictionary()})
-	_say_to(by, news)
+	# Everybody shares the friendship, so everybody hears of it.
+	for other: int in roster:
+		_say_to(other, news)
 	save_garden()
 
 
@@ -403,13 +408,14 @@ func is_junior_waiting() -> bool:
 	return not garden.market.has_companion("junior") and Place.here.id == Place.HOME and clock.day >= Market.JUNIOR_DAY
 
 
-## The host's animals found something for whoever they are with. This makes it their day.
+## The host's animals found something for whoever they are with. Except for a gift, this makes it their day.
 func pet_helped(id: String, friend: int, words: String, gift := false) -> void:
 	var market := garden.market
 	if not is_host() or market.helper() != id:
 		return
-	market.helped = id
-	if gift:
+	if not gift:
+		market.helped = id
+	else:
 		var brought := market.bring_material(Place.here.id)
 		words = words % [brought.count, RawMaterial.find(brought.kind).title]
 	_spread_patch({"market": market.to_dictionary()})
