@@ -3,7 +3,7 @@ Optional -- NAME ... selects whole decorations including their moving parts. The
 The front of a piece faces +Z. All pivots are in garden coordinates with Y up.
 """
 import sys
-from math import cos, pi, sin, sqrt, tau
+from math import cos, exp, pi, sin, sqrt, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -21,17 +21,42 @@ from wildlife import plume
 ROSE, BELL, NIGHT, MINT = "c76056", "6e608d", "384459", "9cc588"
 
 
+def drape(m, left, right, top, bottom, depth, bands, half=.006, columns=28):
+    """Hanging cloth. "bands" are (height from 0 at the hem to 1 at the top, colour)."""
+    slices = []
+    for j in range(columns+1):
+        x = left+(right-left)*j/columns
+        low, high, shade = bottom(x), top(x), []
+        for v, tone in bands:
+            z = depth(x, v)
+            shade.append((low+(high-low)*v, z, paint(tone, 1+3*(z-depth(x, 1)))))
+        row = [m.point((x, shade[0][0], shade[0][1]-half), shade[0][2])]
+        row += [m.point((x, y, z+half), tint) for y, z, tint in shade]
+        row += [m.point((x, y, z-half), tint) for y, z, tint in shade[:0:-1]]
+        if slices:
+            m.strip(row, slices[-1])
+        slices.append(row)
+    # Close each side in rungs. A fan would give flat slivers along the back.
+    levels = len(bands)
+    for side, ring in ((1, slices[0]), (-1, slices[-1])):
+        front = ring[1:levels+1]
+        back = [ring[0]]+ring[levels+1:][::-1]
+        for i in range(1, levels):
+            for face in ((back[i-1], front[i-1], front[i]), (back[i-1], front[i], back[i])):
+                m.faces.append(face[::side])
+
+
 def rim(m, at, radius, width, tone, n=28):
     hoop(m, [(add(at, (radius*cos(tau*i/n), radius*sin(tau*i/n), 0)), width, 1)
              for i in range(n)], tone, 7, Z)
 
 
-def apple(m, at, r, tone=BRICK):
+def apple(m, at, r, tone=BRICK, leaf=1):
     m.profile(at, [(r*h, r*w, k) for h, w, k in
                    [(-.88, .29, .75), (-.6, .74, .92), (.14, 1, 1), (.64, .88, 1.12),
                     (.89, .46, 1.1), (.68, .12, .78)]], tone, 14)
     m.cord([add(at, (0, r*.63, 0)), add(at, (r*.18, r*1.41, 0))], r*.079, OAK, 6)
-    plume(m, add(at, (.09*r, r, 0)), add(at, (.98*r, r*1.39, .05*r)), r*.33, JADE, Z, distant=True)
+    plume(m, add(at, (.09*r, r, 0)), add(at, (.98*r*leaf, r*1.39, .05*r)), r*.33*leaf, MINT if leaf > 1 else JADE, Z, distant=True)
 
 
 def snail_theatre():
@@ -60,12 +85,13 @@ def snail_theatre():
         bloom(m, (x, y, .178), Z, .096 if i%2 else .072, LINEN if i%2 else GOLD)
         s = (-1)**i
         plume(m, (x+.061, y, .162), (x+.167, y+s*.135, .168), .048, MINT, Z)
-    # The scalloped proscenium is an arch of red painted timber.
+    # A flat painted valance, scalloped like the market awning.
     board(m, 0, 1.726, 1.89, .166, -.112, .241, BRICK, .42)
     for i in range(9):
         x = (i-4)*.19
-        ball(m, (x, 1.699, .245), (.106, .114, .057), ROSE if i%2 else BRICK, 16)
-        pin(m, x, 1.64, .295, .015)
+        edge = [(x+.095*cos(t*pi/12), 1.705-.075*sin(t*pi/12)) for t in range(12,-1,-1)]
+        m.slab(edge+[(x+.095, 1.8), (x-.095, 1.8)], .236, .268, BRICK, .006, closed=True)
+    m.cord([(-.85, 1.772, .272), (.85, 1.772, .272)], .012, GOLD, 8, Y)
     outline = [(-.74, 1.765), (.74, 1.765)]+[(.74*cos(i*pi/20), 1.77+.31*sin(i*pi/20)) for i in range(21)]
     m.slab(outline, -.072, .137, TEAL, .028, closed=True)
     m.cord([(x, y, .149) for x, y in outline[2:]], .022, GOLD, 8, Z)
@@ -218,7 +244,7 @@ def wooden_scales():
         pan.cord([(.161*cos(a),.067,.161*sin(a)), (0,.358,0)], .007, ROPE, 6)
     save(pan, "scale_pan")
     weight = Relief()
-    apple(weight, O, .056)
+    apple(weight, O, .071, "e8694a", 1.3)
     save(weight, "scale_apple")
     for i, desc in enumerate(("pear","squash","melon")):
         fruit = Relief()
@@ -260,19 +286,20 @@ def crown_pegs():
 
 def thimble_planter():
     m = Relief()
-    # A hammered sewing thimble, turned open end up.
-    m.profile(O, [(0,.102,.65),(.019,.117,.95),(.08,.13,1),(.217,.153,.96),
-                  (.239,.161,1),(.255,.142,.91),(.239,.126,.71)], "7b9593", 36)
-    for j in range(4):
-        r = .124+.006*j
+    # A hammered sewing thimble, turned open end up: tall, narrow and one rolled rim.
+    m.profile(O, [(0,.062,.8),(.012,.091,.92),(.045,.106,1),(.13,.111,1.04),
+                  (.3,.123,1.08),(.325,.126,1),(.336,.11,.85),(.3,.104,.62)], "b7c3c6", 36)
+    for j in range(5):
+        y = .065+.038*j
+        r = .1085+.0022*j
         for i in range(18):
             a = (i+.5*(j%2))*tau/18
             dimple = Relief()
-            ball(dimple, O, (.011,.012,.006), "445f63", 0)
-            put(m, dimple, (r*sin(a),.062+.037*j,r*cos(a)), spin(Y,a))
-    for y,r in ((.026,.12),(.201,.15),(.245,.157)):
-        circle(m,(0,y,0),r,.009,BRASS)
-    collar(m, (0,.244,0), .137,.018,DARK,n=22)
+            ball(dimple, O, (.01,.011,.005), "86979c", 0)
+            put(m, dimple, (r*sin(a),y,r*cos(a)), spin(Y,a))
+    circle(m,(0,.326,0),.126,.013,"d5dee0")
+    circle(m,(0,.272,0),.121,.004,"86979c")
+    collar(m, (0,.308,0), .106,.016,DARK,n=24)
     save(m,"thimble_planter")
 
 
@@ -287,24 +314,39 @@ def twig_washline():
     m.cord([(.445*i/10,.406+.04*(i/10)**2,0) for i in range(-10,11)],.008,ROPE,6,Y)
     save(m,"twig_washline")
     cloth = Relief()
-    # Tiny mended trousers, a tea towel and two socks.
-    board(cloth,-.285,-.051,.176,.115,-.017,.014,SKY,0,None,.019)
-    for x in (-.334,-.236):
-        board(cloth,x,-.152,.081,.143,-.013,.014,SKY,0,None,.014)
-        board(cloth,x,-.208,.083,.033,-.014,.016,"556c80",0,None,.01)
-    board(cloth,-.332,-.157,.048,.052,.014,.018,LINEN,0,None,.008)
-    board(cloth,-.024,-.141,.222,.264,-.012,.012,LINEN,0,None,.019)
-    for y in (-.216,-.237):
-        board(cloth,-.024,y,.219,.012,.012,.016,TEAL,0,None,.003)
-    bloom(cloth,(-.024,-.117,.021),Z,.069,GOLD,True)
-    for x in (.18,.316):
-        board(cloth,x,-.079,.078,.159,-.017,.017,BRICK,0,None,.018)
-        ball(cloth,(x+.027,-.154,0),(.068,.037,.024),BRICK,14)
-        for y in (-.05,-.08):
-            board(cloth,x,y,.082,.018,.017,.019,LINEN,0,None,.003)
-    for x in (-.334,-.236,-.103,.049,.18,.316):
-        board(cloth,x,-.008,.024,.074,-.023,.026,HONEY,x,"upright",.009)
-        pin(cloth,x,-.008,.025,.006)
+    # Tiny mended trousers, a tea towel and two socks. Each one hangs from the sagging line.
+    def line(x):
+        return -.008+.04*(x/.445)**2
+    # Trousers: one draped piece with a soft notch between the legs.
+    def trouser_hem(x):
+        u = (x+.287)/.176
+        return -.225+.118*exp(-(u/.17)**4)+.006*cos(u*9)
+    drape(cloth, -.375, -.199, lambda x: line(x)-.012, trouser_hem,
+          lambda x, v: .012*sin((x+.287)*64)*(1-.7*v),
+          [(0,"556c80"),(.13,"556c80"),(.15,SKY),(.5,SKY),(.82,SKY),(.88,"556c80"),(1,"556c80")])
+    drape(cloth, -.357, -.312, lambda x: -.128, lambda x: -.172+.004*cos(x*150),
+          lambda x, v: .012*sin((x+.287)*64)*.6+.009, [(0,LINEN),(1,LINEN)], .004)
+    # Tea towel with two stripes and a hem that swings.
+    drape(cloth, -.137, .087, lambda x: line(x)-.012, lambda x: -.262-.014*cos((x+.025)*25),
+          lambda x, v: .014*sin((x+.025)*48)*(1-.75*v),
+          [(0,LINEN),(.09,LINEN),(.11,TEAL),(.17,TEAL),(.19,LINEN),(.23,LINEN),(.25,TEAL),(.31,TEAL),
+           (.33,LINEN),(.65,LINEN),(1,LINEN)])
+    bloom(cloth,(-.025,-.118,.012),Z,.064,GOLD,True)
+    def flatten(p, a, i, tint):
+        return (p[0], p[1], p[2]*.45), tint
+    for x in (.175,.315):
+        y = line(x)-.012
+        rows = [((x,y,0),.04,1.05),((x,y-.028,0),.038,1),((x,y-.075,0),.034,.96),((x,y-.12,0),.035,.98),
+                ((x+.012,y-.148,0),.038,1),((x+.038,y-.163,0),.038,1.02),((x+.064,y-.165,0),.03,1.04),
+                ((x+.077,y-.164,0),.012,1)]
+        cloth.sweep(rows, BRICK, 16, Z, flatten)
+        for h in (.025,.045):
+            cloth.sweep([((x,y-h,0),.041,1),((x,y-h-.009,0),.041,1)], LINEN, 16, Z, flatten, caps=False)
+    for x in (-.338,-.236,-.108,.058,.175,.315):
+        y = line(x)
+        cloth.sweep([((x,y+.033,.016),.005,1),((x,y+.022,.017),.012,1.08),((x,y-.012,.018),.011,1),
+                     ((x,y-.035,.017),.009,.9),((x,y-.041,.017),.003,.85)], HONEY, 12, Z)
+        pin(cloth,x,y+.002,.03,.006)
     save(cloth,"line_washing")
     tracks = Relief()
     # Two hind pads and a smaller forepaw each, barely above the soil.
@@ -326,25 +368,43 @@ def matchbox_cart():
         plank(m,(s*.591,.102,0),.05,.341,.05,TEAL,.5,r=.011)
     save(m,"matchbox_cart")
     cart = Relief()
-    plank(cart,(0,.028,0),.421,.249,.033,LINEN,0,None,.014)
+    # The drawer, pushed out of its sleeve: thin card with a cream inside.
+    plank(cart,(.02,.028,0),.41,.236,.022,LINEN,0,None,.006)
     for s in (-1,1):
-        z = .118*s
-        board(cart,0,.085,.428,.158,z-.014,z+.014,ROSE,0,None,.016)
-        board(cart,0,.085,.381,.12,z-.017,z+.017,LINEN,0,None,.009)
-        board(cart,s*.2,.085,.023,.151,-.121,.121,ROSE,0,None,.009)
-        for y in (.061,.089,.117):
-            board(cart,.119*s,y,.097,.008,.134,.14,ROSE,0,None,.002)
-    bloom(cart,(0,.086,.142),Z,.063,GOLD,True)
-    # An acorn passenger in a blue scarf.
-    ball(cart,(0,.17,0),(.084,.097,.074),OAK,16)
-    collar(cart,(0,.213,0),.084,.052,SKY)
-    ball(cart,(0,.298,0),(.092,.101,.083),HONEY,20)
-    ball(cart,(0,.369,0),(.108,.059,.098),BARK,16)
-    cart.cord([(0,.407,0),(.032,.462,0)],.016,OAK,7)
+        board(cart,.02,.077,.41,.122,.111*s-.007,.111*s+.007,LINEN,0,None,.004)
+    board(cart,.218,.077,.016,.122,-.118,.118,LINEN,0,None,.004)
+    board(cart,.229,.077,.006,.104,-.098,.098,ROSE,0,None,.002)
+    # The printed sleeve still covers the back end.
+    plank(cart,(-.149,.171,0),.172,.282,.017,NIGHT,0,None,.006)
+    plank(cart,(-.149,.022,0),.172,.282,.014,NIGHT,0,None,.004)
     for s in (-1,1):
-        ball(cart,(s*.037,.297,.076),(.012,.017,.011),INK,10)
-        cart.cord([(.204,.129,s*.081),(.255,.104,s*.054),(.299,.11,0)],.009,ROPE,6,Y)
-    ball(cart,(0,.273,.082),(.018,.014,.013),ROSE,10)
+        board(cart,-.149,.09,.172,.156,.136*s-.005,.136*s+.005,NIGHT,0,None,.004)
+    plank(cart,(-.149,.176,0),.128,.21,.005,LINEN,0,None,.004)
+    bloom(cart,(-.149,.18,0),Y,.056,GOLD,True)
+    # Striker strips, scuffed from use.
+    for s in (-1,1):
+        board(cart,-.149,.118,.15,.058,.143*s-.003,.143*s+.003,"6b4030",0,None,.002)
+        for i in range(22):
+            x = -.212+.006*i
+            y = .118+.019*sin(i*2.4+s)
+            ball(cart,(x,y,.147*s),(.004,.004,.002),("a8775a","3f2620")[i%2],0)
+    # Matchsticks for axles, red heads to the front.
+    for x in (-.14,.14):
+        cart.cord([(x,0,-.176),(x,0,.176)],.012,HONEY,8,Y)
+        ball(cart,(x,0,.182),(.018,.018,.022),ROSE,12)
+    # An acorn passenger in a blue scarf, riding in the open drawer.
+    rider = Relief()
+    ball(rider,(0,.17,0),(.084,.097,.074),OAK,16)
+    collar(rider,(0,.213,0),.084,.052,SKY)
+    ball(rider,(0,.298,0),(.092,.101,.083),HONEY,20)
+    ball(rider,(0,.369,0),(.108,.059,.098),BARK,16)
+    rider.cord([(0,.407,0),(.032,.462,0)],.016,OAK,7)
+    for s in (-1,1):
+        ball(rider,(s*.037,.297,.076),(.012,.017,.011),INK,10)
+    ball(rider,(0,.273,.082),(.018,.014,.013),ROSE,10)
+    put(cart,rider,(.055,-.02,0))
+    for s in (-1,1):
+        cart.cord([(.226,.11,s*.07),(.262,.094,s*.048),(.298,.105,0)],.009,ROPE,6,Y)
     save(cart,"match_cart")
     wheel = Relief()
     collar(wheel,O,.077,.035,TEAL,Z,18)
@@ -392,20 +452,29 @@ def walnut_porch():
             twig(m,(s*.303,.057,z),(s*.303,.412,z),.023)
         for h in (.146,.223):
             beam(m,(s*.3,h,-.181),(s*.3,h,.14),.023,.026,WILLOW,.29,face=X)
-    # Ribbed walnut half with the wavy seam along the eave.
+    # A walnut half: crooked furrows, one raised seam and pointed ends.
+    def point_out(a):
+        return 1+.11*cos(a)**12
     def nut(p,a,i,c):
-        ridge = .06*cos(12*a+.55*sin(i*1.7))
-        k = 1+ridge
-        return (p[0]*1.3*k, p[1]+.011*cos(6*a+i*.2), p[2]*k), mul(c,1+ridge*2)
-    m.profile((0,.389,0),[(.139,.102,.66),(.071,.219,.64),(.011,.279,.76),
-              (0,.305,.87),(.054,.297,.91),(.119,.263,.98),(.183,.195,1),
-              (.218,.107,1.04),(.233,.034,1)],"ab693b",60,deform=nut)
-    for i in range(12):
-        a = i*tau/12
-        m.cord([(r*1.38*cos(a),.389+h,r*1.064*sin(a))
-                for h,r in ((.007,.307),(.08,.288),(.165,.222),(.214,.135),(.241,.018))],.009,HONEY,6,Y,True)
-    hoop(m,[((.4*cos(i*tau/64),.401+.01*cos(6*i*tau/64),.31*sin(i*tau/64)),.019,1)
-            for i in range(64)],OAK)
+        wander = .9*sin(i*.83)+.5*sin(i*2.1+3*a)
+        deep = (1-abs(sin(4.5*a+wander)))**3
+        pit = (1-abs(sin(2.5*a-i*.71+1.3*sin(5*a))))**4
+        high = min(1,max(0,(p[1]-.389)/.233))
+        k = 1.035-(.085*deep+.05*pit)*(1-.6*high**3)
+        return ((p[0]*1.3*k*point_out(a), p[1]+.006*sin(5*a+i*.6), p[2]*k),
+                mul(c,1.04-.3*deep-.18*pit))
+    shape = [(.139,.102,.62),(.071,.219,.62),(.011,.279,.74),(0,.305,.86),(.054,.297,.92),
+             (.119,.263,1),(.183,.195,1.04),(.218,.107,1.07),(.233,.022,1.04)]
+    rows = []
+    for low,high in zip(shape,shape[1:]):
+        for t in (0,1/3,2/3):
+            rows.append(tuple(u+(v-u)*t for u,v in zip(low,high)))
+    m.profile((0,.389,0),rows+[shape[-1]],"8d5530",96,deform=nut)
+    crest = [(r*1.3*1.1,.389+h) for h,r in ((.012,.291),(.055,.298),(.119,.265),(.183,.197),(.22,.11),(.236,.022))]
+    seam = [(-x,y,0) for x,y in crest]+[(x,y,0) for x,y in crest[::-1]]
+    m.cord(seam,.015,"a8703f",8,Z,True)
+    hoop(m,[((.4*cos(i*tau/64)*point_out(i*tau/64),.401+.008*sin(5*i*tau/64),.31*sin(i*tau/64)),
+             .017+.003*sin(11*i*tau/64),1) for i in range(64)],"9c6236")
     # An empty cup on the rail, waiting for whoever lives next door.
     m.profile((.295,.224,.064),[(0,.026,.64),(.042,.037,1),(.054,.035,1),(.052,.027,.9),(.015,.022,.6)],TEAL,16)
     rim(m,(.336,.257,.066),.015,.005,TEAL,12)
@@ -423,14 +492,25 @@ def boot_scraper():
         collar(m,(x,.146,0),.039,.212,TEAL)
         ball(m,(x,.246,0),(.047,)*3,BRASS,14)
         bloom(m,(x,.248,.042),Z,.037,LINEN)
-    board(m,0,.176,.633,.064,-.044,-.017,"55616a",0,None,.007)
+    crown = [(x*.0311, .181+.02*(1-(x/10)**4)) for x in range(10,-11,-1)]
+    m.slab([(-.311,.144),(.311,.144)]+crown,-.038,-.024,"8f989a",.004,closed=True)
+    m.cord([(x,y,-.031) for x,y in crown],.009,"c3c9c6",8,Z,True)
+    for x,y in ((-.17,.172),(.06,.186),(.2,.166)):
+        ball(m,(x,y,-.023),(.018,.007,.002),"9a6a4c",10)
     save(m,"boot_scraper")
     brush = Relief()
-    for j in range(4):
-        for i in range(19):
-            x, z = (i-9)*.026,(j-1.5)*.059
-            beam(brush,(x,0,z),(x*1.04,.079+.01*sin(i*7+j*4),z*1.18),.022,.048,
-                 (WILLOW,HONEY,ROPE)[(i+j*2)%3],0,None)
+    for j in range(3):
+        for i in range(10-j%2):
+            x = (i-(9-j%2)/2)*.052+.006*sin(i*5.1+j)
+            z = (j-1)*.072+.008*cos(i*3.7+j*2)
+            tall = .072+.02*sin(i*2.9+j*4.3)
+            for k in range(4):
+                a = k*tau/4+i+j
+                lean = .016+.006*sin(k*2+i)
+                top = (x*1.03+lean*cos(a), tall*(1-.1*(k%2)), z*1.1+lean*sin(a))
+                mid = (x+.4*lean*cos(a), .55*top[1], z+.4*lean*sin(a))
+                brush.sweep([((x+.006*cos(a),0,z+.006*sin(a)),.009,.78),(mid,.0075,.94),(top,.0035,1.14)],
+                            (WILLOW,HONEY,ROPE)[(i+j)%3], 6)
     save(brush,"boot_brush")
 
 
@@ -484,15 +564,30 @@ def bedside_crate():
         for y in (.14,.314):
             board(m,x,y-.0135*i,.076,.014,.161,.171,GOLD,0,None,.003)
     # All the things a gnome needs on a rainy evening.
-    ball(m,(.146,.182,.052),(.129,.104,.122),BELL,18)
-    for i in range(6):
-        a = .36*i
-        hoop(m,[((.146+.13*cos(t*tau/26)*cos(a),.182+.103*sin(t*tau/26),
-                  .052+.124*cos(t*tau/26)*sin(a)),.009,1) for t in range(26)],"ab8eb2",6,Z)
-    for s in (-1,1):
-        p = (.143+s*.091,.439,.089)
-        twig(m,(.15,.207,.035),p,.009,HONEY)
-        ball(m,p,(.017,)*3,GOLD,10)
+    cx, cy, cz = .165, .178, .045
+    ball(m,(cx,cy,cz),(.103,.092,.098),BELL,20)
+    for i,(tilt,turn) in enumerate(((.5,.2),(-.7,1.1),(1.2,2),(-.2,2.7),(.9,.9),(-1.15,2.3),(.15,1.6))):
+        loop = []
+        for t in range(30):
+            a = t*tau/30
+            x, y, z = cos(a), sin(a)*sin(tilt), sin(a)*cos(tilt)
+            loop.append(((cx+.107*(x*cos(turn)-z*sin(turn)), cy+.095*y,
+                          cz+.102*(x*sin(turn)+z*cos(turn))), .007, 1))
+        hoop(m,loop,("ab8eb2","8d7aa6")[i%2],6,unit((sin(tilt)*sin(turn), cos(tilt), -sin(tilt)*cos(turn))))
+    # Two long needles run through the ball and cross.
+    for start,end in (((.262,.075,.12),(-.012,.375,.19)), ((.05,.095,.12),(.292,.362,.1))):
+        m.cord([start,end],.0085,HONEY,8,Z)
+        ball(m,end,(.022,)*3,GOLD,12)
+    # A few rows of scarf still on the first needle.
+    for row in range(6):
+        y = .318-.031*row
+        for i in range(5):
+            x = -.022+.029*i+.004*row
+            top = y+.022-.008*i
+            for s in (-1,1):
+                m.cord([(x+s*.011,top,.212),(x,top-.029,.214)],.0085,("ab8eb2","8d7aa6")[row//2%2],6,Z)
+    m.cord([(.09,.13,.2),(.14,.11,.17),(.19,.098,.16),(.15,.082,.24),(.09,.078,.292),
+            (.075,.04,.3),(.098,.008,.296)],.0065,"ab8eb2",6,Z,True)
     save(m,"bedside_crate")
 
 

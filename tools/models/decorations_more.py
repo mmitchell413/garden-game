@@ -132,7 +132,8 @@ def cup(m, at, r, color, tea=True, handle=0.0):
     x, y, z = at
     m.profile(at, [(0, r*.55, .7), (r*.12, r*.66, .9), (r*.6, r*.95, 1), (r*1.35, r, 1.06), (r*1.42, r*.95, 1.12), (r*1.36, r*.86, .85), (r*1.1, r*.84, .66)],
               color, 18, caps=False)
-    m.profile(at, [(r*1.14, r*.86, .9), (r*1.15, r*.02, 1)], "8a4f2c" if tea else mul_hex(color, .62), 14)
+    m.profile(at, [(r*1.15, r*.87, .9), (r*1.17, r*.45, 1), (r*1.175, r*.02, 1)],
+              "8a4f2c" if tea else mul_hex(color, .62), 18, caps=False)
     out = (cos(handle), 0, sin(handle))
     m.sweep([(add(at, mul(out, r*(.9+.62*sin(k*pi/6))), (0, r*(1.12-.14*k), 0)), r*.13, 1) for k in range(7)], color, 7, cross(Y, out), soften=True)
 

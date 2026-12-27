@@ -93,4 +93,4 @@ func _weigh(prop: PlayProp, progress: float, t: float) -> void:
 	for i in 3:
 		_parts[3 + i].visible = i == prop.fruit()
 		_apples[i].visible = i < count
-		_apples[i].position = Vector3((i - 0.5) * 0.109 if count > 1 and i < 2 else 0, 0.18 if i == 2 else 0.086, 0)
+		_apples[i].position = Vector3((i - 0.5) * 0.132 if count > 1 and i < 2 else 0, 0.216 if i == 2 else 0.098, 0)

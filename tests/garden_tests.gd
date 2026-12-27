@@ -2699,7 +2699,7 @@ func _test_play_props() -> void:
 		for count in fruit + 1:
 			_check(not scale.prop.balanced() and scale.play(0), "add one apple")
 			scale.started -= 1000
-		_check(scale.prop.balanced() and scale.prompt(0).contains("Balanced"), "balance the " + PlayProp.FRUIT[fruit])
+		_check(scale.prop.balanced() and scale.prompt(0).contains("Just level"), "balance the " + PlayProp.FRUIT[fruit])
 		_check(scale.play(0) and not scale.prop.apples(), "clear the pan")
 		scale.started -= 1000
 	_equal(scale.prop.step, 0, "all three fruits weighed")
