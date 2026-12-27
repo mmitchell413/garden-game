@@ -23,6 +23,9 @@ class Leg:
 	var face := Basis.IDENTITY
 	var size := Vector2.ONE
 	var glides := false
+	## Whether it goes backward, with a ball that it has rolled so far already.
+	var is_backing := false
+	var rolled := 0.0
 
 	func length() -> float:
 		return marks[-1] if not marks.is_empty() else 0.0
@@ -55,6 +58,9 @@ var _seconds := 50.0
 var _last := 0
 var _den: Node3D
 var _shown: VisibleOnScreenNotifier3D
+## Loose soil over a tunnel, and the second at which each heap of it rises.
+var _ridge: Array[Node3D] = []
+var _raised := PackedFloat32Array()
 
 
 func title() -> String:
@@ -107,7 +113,8 @@ func plan(animal: String, which: int, haunts: Haunts, homes: Array[String], day:
 	_shown.aabb = AABB(Vector3(-1, -0.5, -1) * height * 1.6, Vector3(2, 2, 2) * height * 1.6)
 	model.add_child(_shown)
 	for i in (kind["hours"] as Array).size():
-		_rng.seed = hash("%s %d %d %s %d" % [id, number, day, haunts.place_id, i])
+		# Those who walk in one line share one walk.
+		_rng.seed = hash("%s %d %d %s %d" % [id, 0 if kind["way"] == "file" else number, day, haunts.place_id, i])
 		var span: Array = kind["hours"][i]
 		_now = (span[0] - DayClock.DAY_START_HOUR) * _seconds
 		_end = (span[1] - DayClock.DAY_START_HOUR) * _seconds
@@ -421,23 +428,127 @@ func _plan_ground() -> void:
 	var spot := _haunts.open_ground(haunt, _rng)
 	if not spot.is_finite():
 		return
-	# A small flock keeps together.
-	if number > 0:
+	var gathers: bool = kind.get("gathers", false)
+	if gathers:
+		# All of them come to the same spot, each to its own side of it.
 		var together := RandomNumberGenerator.new()
-		together.seed = hash("%s %d" % [id, floori(model.mood)])
+		together.seed = hash("%s %s" % [id, haunt])
+		var middle := _haunts.open_ground(haunt, together)
+		for i in 20:
+			var beside := middle + Vector2.from_angle(number * 2.4 + _rng.randf()) * _rng.randf_range(1.8, 3.4)
+			if _haunts.is_walkable(beside, Haunts.ground_of(haunt)):
+				spot = beside
+				break
 	_arrive(_haunts.map.on_ground(spot), Basis(Vector3.UP, _rng.randf() * TAU))
 	while _is_time_left():
 		_grid = _haunts.paths_around(Haunts.flat(_at), 5.0, _haunts.map.ground_at(Haunts.flat(_at)))
 		for i in _rng.randi_range(4, 8):
-			_stay(_rng.randf_range(2.5, 6.0), _act())
+			_stay(_rest_time() if gathers else _rng.randf_range(2.5, 6.0), _act(), Basis(Vector3.UP, _rng.randf() * TAU) if gathers else Basis())
 			var near := Haunts.flat(_at) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.7, 2.4)
 			if near.distance_to(_grid.offset) < 4.5:
 				_go_to(near)
 		if not trunks.is_empty() and _rng.randf() < 0.55:
 			_visit_trunk(_pick(trunks), 2)
+		if gathers:
+			continue
 		var next := _haunts.open_ground(haunt, _rng)
 		if next.is_finite():
 			_fly(_haunts.map.on_ground(next), Basis(), 1.6)
+	_depart()
+
+
+## Stands by its own front door, takes a walk around it, and flies up to a post now and then.
+func _plan_doorstep() -> void:
+	if not _settle(_pick_haunt(), kind["range"]):
+		return
+	_home = _at
+	_add_den(height)
+	if _now > 0.5:
+		_facing = _den_facing()
+		_pass_door(true)
+	else:
+		_at = _haunts.map.on_ground(Haunts.flat(_at + _den_facing() * Vector3(0, 0, -1) * (0.7 + height * 0.7)))
+		_facing = _den_facing()
+	var door := _at
+	var posts := _perches().filter(func(at: Vector3) -> bool: return at.distance_to(door) < 26.0)
+	while _is_time_left():
+		for i in _rng.randi_range(2, 3):
+			_stay(_rest_time(), _act(), _look_in(_at) if i else _facing)
+		if not posts.is_empty() and _rng.randf() < 0.2:
+			_fly(_next_perch(posts), Basis())
+			_stay(_rest_time() * 2.0, &"look", _look_in(_at))
+			_fly(door, _den_facing())
+			continue
+		_go_to(Haunts.flat(door) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(1.2, float(kind["range"]) - 1.0))
+		_stay(_rest_time() * 0.7, _act())
+		if _rng.randf() < 0.6:
+			_go_to(Haunts.flat(door))
+	if _end < 18.0 * _seconds - 1.0:
+		_go_to(Haunts.flat(door))
+		_pass_door(false)
+
+
+## A family on foot, one behind the other. All of them plan the same walk, and each keeps its
+## own distance behind the first.
+func _plan_file() -> void:
+	const GAP := 0.95
+	var haunt := _pick_haunt()
+	var reach_out: float = kind["range"]
+	var own := RandomNumberGenerator.new()
+	own.seed = hash("%s %d %f" % [id, number, _now])
+	var behind := number * GAP
+	var lead: float = GAP * kind["count"] + 0.5
+	if not _settle(haunt, reach_out):
+		return
+	var middle := Haunts.flat(_at)
+	var line := PackedVector3Array()
+	var stops := PackedFloat32Array()
+	var along := 0.0
+	var from := middle
+	for i in 400:
+		if stops.size() > 90:
+			break
+		var to := middle + Vector2.from_angle(_rng.randf() * TAU) * reach_out * sqrt(_rng.randf_range(0.1, 0.8))
+		if to.distance_to(from) < (lead if stops.is_empty() else 2.0) or (_haunts.is_thick(to) and stops.is_empty()):
+			continue
+		var more := _haunts.walk(_grid, from, to)
+		if more.size() < 2:
+			continue
+		for point in more:
+			if not line.is_empty():
+				along += line[-1].distance_to(point)
+			line.append(point)
+		from = Haunts.flat(more[-1])
+		stops.append(along)
+	if stops.is_empty():
+		return
+	var trail := Leg.new()
+	trail.line = line
+	_measure(trail)
+	var place := stops[0] - behind
+	var first := _point(trail, place)
+	_arrive(first, _toward(_point(trail, place + 0.3) - first))
+	# They land one after another, and wait for the last.
+	_now += (stops.size() % 3) * 0.1
+	for stop in stops:
+		if not _is_time_left():
+			break
+		var goal := stop - behind
+		if goal > place + 0.05:
+			var part := PackedVector3Array()
+			var steps := ceili((goal - place) / 0.3)
+			for i in steps + 1:
+				part.append(_point(trail, lerpf(place, goal, float(i) / steps)))
+			var leg := _follow(part, 1.0)
+			# In step with the first, however long its own line is.
+			_now = leg.from + (goal - place) / float(kind["pace"])
+			leg.to = _now
+			place = goal
+		var wait := _rest_time()
+		var acts: Array = kind["acts"]
+		var share := own.randf_range(0.35, 0.65)
+		_stay(wait * share, acts[own.randi() % acts.size()])
+		_stay(wait * (1.0 - share), acts[own.randi() % acts.size()])
 	_depart()
 
 
@@ -536,7 +647,12 @@ func _plan_trunks() -> void:
 	var wood: MeshInstance3D = _pick(list)
 	_at = _beyond(wood.global_position) if _now > 0.5 else wood.global_position + Vector3(9, 5, 0)
 	_facing = _toward(wood.global_position - _at)
+	var posts := _perches()
 	while _is_time_left():
+		if not posts.is_empty() and _rng.randf() < 0.3:
+			_fly(_next_perch(posts))
+			for i in 2:
+				_stay(_rest_time(), _pick([&"look", &"preen"]), _look_in(_at))
 		_visit_trunk(wood, _rng.randi_range(3, 6) if kind.get("spirals", false) else _rng.randi_range(2, 4))
 		var near := list.filter(func(other: MeshInstance3D) -> bool: return other != wood)
 		near.sort_custom(func(a: MeshInstance3D, b: MeshInstance3D) -> bool: return a.global_position.distance_squared_to(_at) < b.global_position.distance_squared_to(_at))
@@ -662,6 +778,120 @@ func _plan_burrow() -> void:
 		down.act = &"dig"
 		# Under the ground for a while.
 		_now += _rng.randf_range(5.0, 12.0)
+
+
+## Swims along just under the grass and leaves a ridge of loose soil behind it. At the end of
+## each run it breaks through and looks out.
+func _plan_ridge() -> void:
+	var reach_out: float = kind["range"]
+	if not _settle(_pick_haunt(), reach_out + 1.0):
+		return
+	var middle := Haunts.flat(_at)
+	var deep := Vector3.DOWN * height * 0.62
+	_at += deep
+	if not _den:
+		_den = Node3D.new()
+		model.get_parent().add_child(_den)
+	# No more soil than one garden can hold.
+	var most := _ridge.size() + 160
+	while _is_time_left() and _ridge.size() < most:
+		var to := middle + Vector2.from_angle(_rng.randf() * TAU) * reach_out * sqrt(_rng.randf_range(0.15, 0.95))
+		if to.distance_to(Haunts.flat(_at)) < 1.6:
+			continue
+		var over := _haunts.walk(_grid, Haunts.flat(_at), to)
+		if over.size() < 2:
+			continue
+		var line := PackedVector3Array()
+		for point in over:
+			line.append(point + deep)
+		var run := _follow(line, kind["pace"])
+		run.act = &"dig"
+		var far := 0.12
+		while far < run.length():
+			_heap(_point(run, far) - deep, lerpf(run.from, run.to, far / run.length()), 0.25 + 0.04 * sin(far * 21.0))
+			far += 0.16
+		# Up through the soil for a look round.
+		var way := _facing * Vector3(0, 0, -1)
+		var out := _haunts.map.on_ground(Haunts.flat(_at + way * 0.42))
+		_heap(_haunts.map.on_ground(Haunts.flat(_at + way * 0.16)), _now + 0.4, 0.30)
+		var up := _follow(PackedVector3Array([_at, out]), 0.16)
+		up.act = &"dig"
+		_stay(_rest_time() * 0.6, &"dig")
+		_stay(_rest_time(), &"sniff")
+		_follow(PackedVector3Array([_at, _haunts.map.on_ground(Haunts.flat(_at + way * 0.35)) + deep]), 0.16).act = &"dig"
+
+
+func _heap(at: Vector3, when: float, size: float) -> void:
+	var heap := Dens.build("molehill", size)
+	_den.add_child(heap)
+	heap.position = at - Vector3.UP * 0.01
+	heap.basis = Basis(Quaternion(Vector3.UP, _haunts.slope(at))) * Basis(Vector3.UP, _ridge.size() * 2.4)
+	heap.hide()
+	_ridge.append(heap)
+	_raised.append(when)
+
+
+## The soil that its tunnel has lifted by now.
+func _raise(seconds: float) -> void:
+	for i in _ridge.size():
+		var share := smoothstep(-0.8, 1.6, seconds - _raised[i])
+		_ridge[i].visible = share > 0.0
+		_ridge[i].scale = Vector3.ONE * maxf(share, 0.01)
+
+
+## Climbs down out of its hollow tree, and feels about in the shallows from one bank to the next.
+func _plan_shallows() -> void:
+	var haunt := _homes[0]
+	_ground = Haunts.ground_of(haunt)
+	var water := _haunts.map.streams[0]
+	var list := _haunts.trunks_in(haunt).filter(func(wood: MeshInstance3D) -> bool: return water.distance(Haunts.flat(wood.global_position)) < 11.0)
+	var way: Array = []
+	var wood: MeshInstance3D
+	var turn := 0.0
+	for i in 30:
+		if list.is_empty():
+			return
+		wood = _pick(list)
+		turn = _rng.randf() * TAU
+		way = _bark_line(wood, 3.4, 0.5, turn, 0.5)
+		if not way.is_empty():
+			break
+	if way.is_empty():
+		return
+	var reach_out: float = kind["range"]
+	var home := Haunts.flat(wood.global_position)
+	_grid = _haunts.paths_around(home, reach_out, _ground)
+	_climb(way[0], way[1], 0.7).size = Vector2(0.2, 1.0)
+	turn += 0.5
+	var foot := _foot_of(wood, turn)
+	_jump(foot, 0.1, 0.5, _toward(Vector3(cos(turn), 0, sin(turn)), _haunts.slope(foot)))
+	while _is_time_left():
+		var bank := _haunts.on_bank(_ground, _rng, 1.1)
+		if not bank.is_finite() or bank.distance_to(home) > reach_out - 1.0 or bank.distance_to(Haunts.flat(_at)) < 1.5 or not _go_to(bank):
+			_now += 0.05
+			continue
+		# Down to the edge, with its front paws in the water.
+		var down := Haunts.flat(_at)
+		var wet := down
+		var best := water.distance(down)
+		for i in 16:
+			var point := down + Vector2.from_angle(i * TAU / 16.0) * 1.5
+			if water.distance(point) < best:
+				best = water.distance(point)
+				wet = point
+		var steps := PackedVector3Array()
+		for i in 9:
+			var point := down.lerp(wet, i / 8.0)
+			steps.append(_haunts.map.on_ground(point))
+			if water.distance(point) < height * 0.42:
+				break
+		if steps.size() > 1:
+			_follow(steps, float(kind["pace"]) * 0.6)
+		for i in _rng.randi_range(2, 4):
+			_stay(_rest_time(), _act())
+		if steps.size() > 1:
+			steps.reverse()
+			_follow(steps, float(kind["pace"]) * 0.6)
 
 
 ## Along the hedge from one end of its round to the other.
@@ -972,6 +1202,81 @@ func _plan_bark() -> void:
 		_fly(_at + Vector3(-_at.x, 0, -_at.z).normalized() * 9.0 + Vector3.UP * 6.0).size = Vector2(1.0, 0.05)
 
 
+## Rolls its ball backward with its hind legs, and stops to look where it is going.
+func _plan_roll() -> void:
+	var haunt: String = _homes[number % _homes.size()]
+	_ground = Haunts.ground_of(haunt)
+	var home := _haunts.open_ground(haunt, _rng)
+	if not home.is_finite():
+		return
+	_grid = _haunts.paths_around(home, float(kind["range"]) + 1.0, _ground)
+	_at = _haunts.map.on_ground(home)
+	_facing = Basis(Vector3.UP, _rng.randf() * TAU)
+	_stay(2.0, &"look").size = Vector2(0.05, 1.0)
+	var rolled := 0.0
+	while _is_time_left():
+		var to := home + Vector2.from_angle(_rng.randf() * TAU) * float(kind["range"]) * sqrt(_rng.randf())
+		if to.distance_to(Haunts.flat(_at)) < 1.2 or not _haunts.is_walkable(to, _ground) or not _go_to(to):
+			_now += 0.05
+			continue
+		var leg := legs[-1]
+		leg.is_backing = true
+		leg.rolled = rolled
+		leg.face = leg.face * Basis(Vector3.UP, PI)
+		_facing = leg.face
+		rolled += leg.length()
+		_stay(_rest_time(), &"look").rolled = rolled
+	_stay(2.0, &"look").size = Vector2(1.0, 0.05)
+	legs[-1].rolled = rolled
+
+
+## Up one tall stem and down again, then on foot to the next.
+func _plan_stems() -> void:
+	var tips := _haunts.landings(_homes[0])
+	if tips.is_empty():
+		return
+	var tip: Vector3 = tips[(_rng.randi() / 2 * 2 + number) % tips.size()]
+	var tall := 0.95
+	var hold := func(top: Vector3, share: float, turn: float) -> Vector3:
+		var foot := _haunts.map.on_ground(Haunts.flat(top))
+		return foot.lerp(top - Vector3.UP * 0.25, share) + Vector3(cos(turn), 0, sin(turn)) * 0.03
+	var turn := _rng.randf() * TAU
+	var up := tall
+	_at = hold.call(tip, up, turn)
+	var out := Vector3(cos(turn), 0, sin(turn))
+	_facing = _on_bark(Vector3.UP, out)
+	var first := _stay(3.0, &"sway")
+	first.size = Vector2(0.05, 1.0)
+	first.outs = PackedVector3Array([out])
+	while _is_time_left():
+		for i in _rng.randi_range(2, 4):
+			_stay(_rest_time(), _act()).outs = PackedVector3Array([out])
+			var goal := _rng.randf_range(0.45, tall)
+			if absf(goal - up) > 0.12:
+				_climb(PackedVector3Array([_at, hold.call(tip, goal, turn)]), PackedVector3Array([out, out]), kind["pace"])
+				up = goal
+		var near := _near(tips, 3, 0.2).filter(func(at: Vector3) -> bool: return at.distance_to(tip) > 0.2 and at.distance_to(tip) < 3.0)
+		if near.is_empty():
+			continue
+		var next: Vector3 = _pick(near)
+		_climb(PackedVector3Array([_at, hold.call(tip, 0.10, turn)]), PackedVector3Array([out, out]), kind["pace"])
+		var to := Haunts.flat(next)
+		var from := Haunts.flat(_at)
+		var line := PackedVector3Array()
+		for i in 11:
+			line.append(_haunts.map.on_ground(from.lerp(to, i / 10.0)))
+		turn = atan2(from.y - to.y, from.x - to.x)
+		out = Vector3(cos(turn), 0, sin(turn))
+		line[-1] += out * 0.12
+		_follow(line, kind["pace"])
+		tip = next
+		up = _rng.randf_range(0.6, tall)
+		_climb(PackedVector3Array([_at, hold.call(tip, 0.16, turn), hold.call(tip, up, turn)]), PackedVector3Array([out, out, out]), kind["pace"])
+	var last := _stay(2.0, &"look")
+	last.outs = PackedVector3Array([out])
+	last.size = Vector2(1.0, 0.05)
+
+
 # --- Where it is ----------------------------------------------------------------------------------
 
 func at(hour: float, delta := -1.0) -> Vector3:
@@ -979,6 +1284,7 @@ func at(hour: float, delta := -1.0) -> Vector3:
 	var spot := _pose_at(seconds)
 	if delta < 0.0:
 		return Vector3.INF if spot.is_empty() else spot["at"]
+	_raise(seconds)
 	is_here = not spot.is_empty()
 	body.visible = is_here
 	if not is_here:
@@ -993,6 +1299,7 @@ func at(hour: float, delta := -1.0) -> Vector3:
 	model.beating = spot.get("beating", 1.0)
 	model.pitch = spot.get("pitch", 0.0)
 	model.is_climbing = not leg.outs.is_empty()
+	model.rolled = spot.get("rolled", leg.rolled)
 	return spot["at"]
 
 
@@ -1055,13 +1362,15 @@ func _pose_at(seconds: float) -> Dictionary:
 	var facing := leg.face
 	if leg.go == Go.WALK or (leg.go == Go.FLY and not bird):
 		facing = _toward(ahead, Vector3.UP if bird or leg.go == Go.FLY or leg.act == &"swim" else _haunts.slope(spot))
+		if leg.is_backing:
+			facing = facing * Basis(Vector3.UP, PI)
 	elif leg.go == Go.CLIMB:
 		var out := _out(leg, along)
 		facing = _facing_bark(out) if bird else _on_bark(ahead, out)
 	facing = _ease(leg.before, facing, smoothstep(0.0, 1.0, since / 0.35))
 	if leg.go == Go.FLY:
 		facing = _ease(facing, leg.face, smoothstep(0.85, 1.0, share))
-	return {"at": spot, "basis": facing, "leg": leg, "size": size, "speed": leg.length() / maxf(leg.to - leg.from, 0.01), "pitch": 0.0, "beating": 1.0}
+	return {"at": spot, "basis": facing, "leg": leg, "size": size, "speed": leg.length() / maxf(leg.to - leg.from, 0.01) * (-1.0 if leg.is_backing else 1.0), "pitch": 0.0, "beating": 1.0, "rolled": leg.rolled + (along if leg.is_backing else 0.0)}
 
 
 func _in_flight(leg: Leg, since: float, share: float, size: float) -> Dictionary:

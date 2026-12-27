@@ -8,6 +8,8 @@ const FOLDER := "res://assets/models/fauna/%s.glb"
 const SIDES: Array[String] = ["_l", "_r"]
 ## How fast one pose melts into the next.
 const EASE := 7.0
+## The ball of a dung beetle, from its middle to its rim.
+const BALL := 0.098
 
 ## What an animal does, for "act".
 const STILL := &"look"
@@ -26,6 +28,8 @@ var beating := 1.0
 var pitch := 0.0
 ## Whether it holds on to a trunk in front of it or below it.
 var is_climbing := false
+## How far it has rolled its ball.
+var rolled := 0.0
 ## Seconds since the morning, and since this act began.
 var time := 0.0
 var since := 0.0
@@ -196,14 +200,18 @@ func _pose_bird() -> void:
 		body.y += 0.012 * sin(step * 2.0) * walk
 	body.y -= 0.055 * flap * air * float(kind.get("heave", 1.0))
 	body.z += (0.03 * drumming - 0.05 * pecking) * float(kind["tall"])
+	var boom := _of(&"boom") * (1.0 - air)
+	# It leans forward with its tail up, and stamps.
+	body_turn -= 17.0 * boom
+	body.y += 0.008 * absf(sin(time * 34.0)) * boom * calm * float(kind["tall"])
 	# Shake the feathers now and then.
 	var ruffle := _of(&"preen") * 0.5
 	_turn("body", _euler(body_turn, 0.0, 2.5 * sin(step) * walk), body)
 	_pose_neck(air, walk, stoop, drumming, pecking, step)
 	var spread := smoothstep(0.05, 0.45, air)
 	# The tail opens to brake and to steer.
-	_turn("tail", _turns.body * _euler(-lean * 0.12 * air - 14.0 * stoop + (14.0 * absf(sin(time * 1.3)) * float(kind.get("wags", 0.0))) * still, 0.0))
-	_size("tail", Vector3(1.0 + (0.55 + 0.45 * (1.0 - beating)) * air, 1.0, 1.0))
+	_turn("tail", _turns.body * _euler(-lean * 0.12 * air - 14.0 * stoop + (14.0 * absf(sin(time * 1.3)) * float(kind.get("wags", 0.0))) * still - 62.0 * boom, 0.0))
+	_size("tail", Vector3(1.0 + 0.7 * boom + (0.55 + 0.45 * (1.0 - beating)) * air, 1.0, 1.0))
 	for side in SIDES:
 		var out := -1.0 if side == "_l" else 1.0
 		var shrug := ruffle * (6.0 + 5.0 * sin(time * 9.0)) if side == "_l" else ruffle * 6.0
@@ -216,7 +224,7 @@ func _pose_bird() -> void:
 		_turn("wing" + side, _euler(4.0 * cos(wave) * beating + rad_to_deg(pitch) * 0.4, out * -draw_in, out * rise))
 		_turn("hand" + side, _euler(7.0 * cos(wave - 0.6) * beating, out * (-draw_in - 7.0 - 9.0 * maxf(0.0, cos(wave)) * beating), out * (rise + tip)))
 		_size("wing" + side, Vector3.ONE * maxf(spread, 0.001))
-		_pose_bird_leg(side, air, walk, step + (0.0 if side == "_l" or hops else PI), hops)
+		_pose_bird_leg(side, air, maxf(walk, 0.5 * boom * calm), step + time * 34.0 * boom + (0.0 if side == "_l" or hops else PI), hops)
 	_apply()
 
 
@@ -242,11 +250,21 @@ func _pose_neck(air: float, walk: float, stoop: float, drumming: float, pecking:
 	head += Vector3(-46.0, 142.0, 16.0 + 6.0 * sin(time * 7.0)) * _of(&"preen") * (1.0 - air)
 	head.x += 16.0 * drumming - 26.0 * pecking - float(kind.get("bow", 52.0)) * stoop
 	head.x += (24.0 + 5.0 * sin(time * 11.0)) * _of(&"sing") * (1.0 - air)
+	var boom := _of(&"boom") * (1.0 - air)
+	head.x += 10.0 * boom
 	if _bends.size() == 1:
 		_turn("neck", _turns.body * _euler(-stoop * 14.0 + 4.0 * sin(step * 2.0) * walk, head.y * 0.25))
 	else:
 		_pose_long_neck(air, walk, step)
 	_turn("head", _euler(head.x - 4.0 * air, head.y, head.z))
+	if _index.has("sac_l"):
+		# The sacs fill, hum, and sink again.
+		var full := boom * smoothstep(0.0, 0.9, fposmod(since, 4.2)) * smoothstep(3.6, 2.7, fposmod(since, 4.2))
+		for side in SIDES:
+			var out := -1.0 if side == "_l" else 1.0
+			_turn("sac" + side, _turns.neck)
+			_size("sac" + side, Vector3.ONE * maxf(full * (1.0 + 0.03 * sin(time * 40.0)), 0.001))
+			_turn("plume" + side, _turns.neck * _euler(104.0 * (1.0 - boom), 0.0, out * 8.0 * (1.0 - boom)))
 
 
 ## A long neck folds back in flight, and shoots out at a fish.
@@ -280,15 +298,18 @@ func _pose_mammal() -> void:
 	var bounds: bool = kind.get("bounds", false)
 	var waddle: float = kind.get("waddle", 1.0)
 	var breath := sin(time * float(kind.get("breath", 2.4)) + mood) * still
-	var sit := _of(&"sit") + _of(&"groom") + _of(&"nibble")
+	var stand := _of(&"stand")
+	var sit := _of(&"sit") + _of(&"groom") + _of(&"nibble") + stand
 	var eat := _of(&"eat") + _of(&"sniff") * 0.55
 	var dig := _of(&"dig")
+	var feel := _of(&"feel") * still
 	var climb := 1.0 if is_climbing else 0.0
 	sit *= still
 	var hips: Vector3 = _rest.hips + Vector3(0, tall * (0.010 * breath - (0.50 - 0.16 * float(kind.get("hands", 1.0))) * sit - 0.10 * climb), tall * 0.10 * sit)
-	var body := Vector3(float(kind.get("sits", 46.0)) * sit + 0.8 * breath - 5.0 * dig, 0, 0)
+	var body := Vector3((float(kind.get("sits", 46.0)) * sit + 24.0 * stand * still) + 0.8 * breath - 5.0 * dig, 0, 0)
 	var waist := Vector3(-0.8 * breath, 0, 0)
-	var chest := Vector3(4.0 * sit, 0, 0)
+	var chest := Vector3(4.0 * sit - 8.0 * feel, 0, 0)
+	body.x -= 9.0 * feel
 	if bounds:
 		# Both hind feet push off together and land ahead of the front ones.
 		var push := sin(step)
@@ -362,6 +383,11 @@ func _pose_paws(side: String, moving: float, sit: float, dig: float, step: float
 	arm = arm.lerp(held, sit * up)
 	if dig > 0.05:
 		arm += Vector3(out * tall * 0.10, tall * 0.18 * maxf(0.0, sin(time * 9.0 + out)), -tall * 0.24 + tall * 0.24 * sin(time * 9.0 + out + 1.2)) * dig
+	var feel := _of(&"feel") * (1.0 - moving)
+	if feel > 0.05:
+		# One hand and then the other, round and round on the bottom.
+		var round_by := time * 3.1 + (0.0 if side == "_l" else 2.4)
+		arm += Vector3(-out * tall * 0.05 + tall * 0.10 * cos(round_by), -tall * 0.10 + tall * 0.05 * sin(round_by * 2.0), -tall * 0.34 + tall * 0.13 * sin(round_by)) * feel
 	foot.z += -tall * 0.30 * sit
 	foot.x *= 1.0 + 0.12 * sit
 	_bend("arm" + side, "elbow" + side, "wrist" + side, arm, _turns.chest * Vector3(out * 0.35, -0.2, 1.0))
@@ -378,14 +404,19 @@ func _pose_paws(side: String, moving: float, sit: float, dig: float, step: float
 func _pose_bug() -> void:
 	var calm := _calm()
 	var air := smoothstep(0.0, 1.0, _air)
-	var moving := clampf(_pace * 12.0, 0.0, 1.0) * (1.0 - air)
+	var moving := clampf(absf(_pace) * 12.0, 0.0, 1.0) * (1.0 - air)
 	var step := _stride * TAU
 	var leaps: bool = kind.get("leaps", false)
 	var body: Vector3 = _rest.body
 	body.y += body.y * 0.05 * sin(step * 2.0) * moving
 	var rear := _of(&"display") * (1.0 - air) * (13.0 + 3.0 * sin(time * 1.6))
-	_turn("body", _euler(rear + (14.0 + rad_to_deg(pitch)) * air * (0.4 if leaps else 1.0), 1.4 * sin(step) * moving), body)
-	_turn("head", _turns.body * _euler(5.0 * sin(time * 1.3 + mood) * calm + rear * 0.4, 6.0 * _snatch(0.3, 2.0) * calm))
+	var sway := _of(&"sway") * calm
+	if sway > 0.01:
+		body.x += body.y * 0.22 * sin(time * 2.1 + mood) * (0.6 + 0.4 * sin(time * 0.37)) * sway
+	_turn("body", _euler(rear + (14.0 + rad_to_deg(pitch)) * air * (0.4 if leaps else 1.0), 1.4 * sin(step) * moving, 7.0 * sin(time * 2.1 + mood) * sway), body)
+	_turn("head", _turns.body * _euler(5.0 * sin(time * 1.3 + mood) * calm + rear * 0.4, (48.0 if kind.get("arms", false) else 6.0) * _snatch(0.3, 2.0) * calm))
+	if _index.has("ball"):
+		_turn("ball", Basis(Vector3.RIGHT, rolled / BALL))
 	for side in SIDES:
 		var out := -1.0 if side == "_l" else 1.0
 		_turn("feeler" + side, _turns.head * _euler(9.0 * sin(time * 2.7 + out + mood) * calm, 10.0 * sin(time * 1.9 + out * 2.0) * calm))
@@ -399,6 +430,8 @@ func _pose_bug() -> void:
 			# Three feet stand while the other three step.
 			var beat := step + (0.0 if (i + int(side == "_l")) % 2 == 0 else PI)
 			var swing := 19.0 * sin(beat) * moving
+			if i == 0 and kind.get("arms", false):
+				swing *= 0.25
 			var lift := 15.0 * maxf(0.0, cos(beat)) * moving
 			var hang := (-24.0 if i < 2 else -10.0) * air
 			var kick := (62.0 if leaps and i == 2 else 0.0) * air

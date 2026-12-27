@@ -9,7 +9,6 @@ const WINTER := GardenCalendar.Season.WINTER
 const POOLS := "Look into the rock pools of the Seaside Terrace while the tide is out."
 const PATCHES := "Look round the tallgrass patches of Prairie Rise. What lives there changes as a patch grows up."
 const CREEK := "Look along the creek on Prairie Rise."
-const HILL := "Climb the windmill hill on Prairie Rise."
 
 const GULLY := "Walk through the fern gully in Mossy Wood."
 const GLADE := "Look beside the path in the mushroom glade of Mossy Wood."
@@ -76,10 +75,6 @@ const FINDS := {
 		"clue": "Four pebbles on bare ground are not pebbles",
 		"fact": "A killdeer lays its eggs right on the ground. Come too near, and it drags a wing to lead you away.",
 		"more": "The chicks can run about within a day of hatching."},
-	"ground_squirrel": {"place": "prairie", "where": "patch", "seasons": [SPRING, SUMMER, AUTUMN], "name": "Striped ground squirrel", "when": "Tallgrass patches", "how": PATCHES,
-		"clue": "Someone in a striped coat is standing very straight",
-		"fact": "It has thirteen stripes, some of them made of dots. It sleeps underground all winter.",
-		"more": "It stands up tall to look for hawks, then dives down its hole."},
 	"monarch": {"place": "prairie", "where": "patch", "seasons": [SUMMER], "name": "Monarch caterpillar", "when": "Tallgrass patches", "how": PATCHES,
 		"clue": "Something striped is munching on a milkweed",
 		"fact": "It eats only milkweed, which makes it taste bad to birds.",
@@ -100,19 +95,6 @@ const FINDS := {
 		"clue": "Three yellow stripes slide through the grass",
 		"fact": "It gives birth to live young instead of laying eggs.",
 		"more": "In winter many garter snakes may share one den, below the frost."},
-
-	"meadowlark": {"place": "prairie", "where": "hill", "seasons": [SPRING, SUMMER, AUTUMN], "name": "Western meadowlark", "when": "Windmill hill", "how": HILL,
-		"clue": "Somebody in a yellow vest is singing on a post",
-		"fact": "Its song sounds like a flute. One bird may know ten songs or more.",
-		"more": "It builds a nest on the ground, with a woven grass roof and a tunnel to the door."},
-	"dung_beetle": {"place": "prairie", "where": "hill", "seasons": [SPRING, SUMMER, AUTUMN], "name": "Tumblebug", "when": "Windmill hill", "how": HILL,
-		"clue": "A ball is rolling along with nobody pushing in front",
-		"fact": "This beetle rolls its ball backward, steering with its hind legs.",
-		"more": "The ball is buried with an egg inside, which feeds the young and the soil."},
-	"snowy_owl": {"place": "prairie", "where": "hill", "seasons": [WINTER], "name": "Snowy owl", "when": "Windmill hill", "how": HILL,
-		"clue": "Two yellow eyes are looking out of the snow",
-		"fact": "It comes down from the Arctic in winter, and picks open hills that look like home.",
-		"more": "Its feet have feathers right down to the claws, like slippers."},
 
 	"leopard_frog": {"place": "prairie", "where": "creek", "seasons": [SPRING, SUMMER, AUTUMN], "name": "Leopard frog", "when": "Creek bottom", "how": CREEK,
 		"clue": "Somebody spotted is sitting at the edge",

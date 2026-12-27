@@ -10,14 +10,22 @@ const POSTS := {
 		"orchard": [Vector2(-53.4, -19.2), Vector2(-59.8, 2.4), Vector2(-41.4, -43.2)],
 		"meadow": [Vector2(46.6, -8.4), Vector2(54.6, -24.6), Vector2(50.4, 21.6), Vector2(44.4, -40.0)],
 	},
+	"prairie": {
+		"posts": [Vector2(31.0, -6.0), Vector2(27.0, 24.0), Vector2(-9.0, 36.0), Vector2(-31.0, 14.0), Vector2(-30.0, -24.0), Vector2(6.0, -35.0)],
+		"tallgrass": [Vector2(49.0, -29.0), Vector2(55.0, -6.5), Vector2(60.0, 13.0), Vector2(49.5, 29.0), Vector2(33.0, 53.0)],
+		"hill": [Vector2(-22.0, -52.0), Vector2(-4.0, -61.0), Vector2(-24.0, -60.0), Vector2(6.0, -53.0), Vector2(-15.0, -48.5)],
+	},
 }
 const POST := preload("res://assets/models/oak_post.glb")
 const POST_HEIGHT := 2.3
+const THICKET := 4.6
 const CELL := 1.3
 ## An animal keeps this far from walls and trunks.
 const ROOM := 0.4
 const BODY_HEIGHT := 0.8
 const GRASS := Vector2(20.0, 41.0)
+## Along the paths.
+const BARE: Array[String] = ["path", "trail"]
 const VERGE := Vector2(0.8, 1.1)
 const TRIES := 60
 ## The square of how far the leaves of a clump reach, for a clump of size 1.
@@ -37,6 +45,8 @@ var trunks: Array[MeshInstance3D] = []
 var perches: Dictionary[String, Array] = {}
 var _root: Node3D
 var _gates: Array[Vector2] = []
+## Patches of grass taller than most animals, as [middle, radius].
+var _thickets: Array = []
 var _leaves: Array[Transform3D] = []
 var _boughs: Dictionary[MeshInstance3D, Array] = {}
 static var _shapes: Dictionary[Mesh, TriangleMesh] = {}
@@ -52,6 +62,7 @@ func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery
 	trunks.assign(foliage.trunks.filter(func(wood: MeshInstance3D) -> bool: return is_inside(flat(wood.global_position))))
 	trunks.append_array(extra_trunks)
 	_boughs.clear()
+	_thickets.clear()
 	_leaves = foliage.clumps.duplicate()
 	for wood in extra_trunks:
 		var crown := wood.get_parent().get_node_or_null(^"Leaves") as Foliage
@@ -68,6 +79,11 @@ func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery
 		_add_reeds("meadow_reeds", "meadow", 9)
 		for ground: String in ["orchard", "wood"]:
 			_add_boughs(ground, 10)
+	elif place == "prairie":
+		for what: String in Market.GROUNDS.WORK[place].SPOTS:
+			if what.begins_with("patch/"):
+				_thickets.append([Market.GROUNDS.WORK[place].SPOTS[what][1], THICKET])
+		_add_stems("stems")
 
 
 static func flat(point: Vector3) -> Vector2:
@@ -143,6 +159,33 @@ func _add_reeds(haunt: String, ground: String, count: int) -> void:
 		_root.add_child(reeds)
 
 
+## Tall single stems with a head of seeds at the edge of the long grass, for whoever climbs.
+func _add_stems(haunt: String) -> void:
+	var stems := FindMesh.new()
+	var found := []
+	for thicket: Array in _thickets:
+		var middle: Vector2 = thicket[0]
+		# On the side that the path passes.
+		var turn := (-middle).angle()
+		for i in 7:
+			var at := middle + Vector2.from_angle(turn + (i - 3) * 0.13) * (float(thicket[1]) + 0.35 + 0.22 * sin(i * 2.6))
+			if not is_walkable(at, ground_of(haunt)) or map.path_distance(at) < 1.0:
+				continue
+			var foot := map.on_ground(at)
+			var lean := Vector3(sin(i * 1.9 + middle.x), 0, cos(i * 2.7 + middle.y)) * 0.10
+			var tip := foot + Vector3.UP * (1.15 + 0.14 * sin(i * 2.9)) + lean
+			stems.limb([foot - Vector3.UP * 0.1, foot + Vector3.UP * 0.6 + lean * 0.4, tip], [0.024, 0.018, 0.011], Color("8d9a55"), Color("b7a263"))
+			for k in 3:
+				stems.leaf(foot + Vector3.UP * (0.14 + 0.13 * k), i + k * 2.4, 0.95, -0.35, 0.42 - 0.06 * k, 0.03, [0.7, 1.0, 0.7, 0.05], Color("8d9a55"))
+			stems.limb([tip - Vector3.UP * 0.03, tip + lean * 0.4 + Vector3.UP * 0.14, tip + lean * 0.8 + Vector3.UP * 0.25], [0.034, 0.042, 0.010], Color("a9824f"), Color("c8a468"))
+			found.append(tip + lean * 0.8 + Vector3.UP * 0.25)
+	perches[haunt] = found
+	if not stems.is_empty():
+		var part := MeshInstance3D.new()
+		part.mesh = stems.finish(PlantShapes.material())
+		_root.add_child(part)
+
+
 # --- Ground ---------------------------------------------------------------------------------------
 
 ## The part of the garden that a kind of place lies in, or "" for the old garden.
@@ -185,7 +228,7 @@ func open_ground(haunt: String, rng: RandomNumberGenerator) -> Vector2:
 		from = map.land["grounds"][ground]["from"]
 		to = map.land["grounds"][ground]["to"]
 		span = Vector2(MapData.EDGE_RADIUS + 4.0, map.edge - 4.0)
-	for i in TRIES * (8 if haunt == "path" else 1):
+	for i in TRIES * (8 if haunt in BARE else 1):
 		var point := Vector2.from_angle(deg_to_rad(rng.randf_range(from, to))) * rng.randf_range(span.x, span.y)
 		if fits(point, haunt):
 			return point
@@ -195,7 +238,14 @@ func open_ground(haunt: String, rng: RandomNumberGenerator) -> Vector2:
 ## Bare warm ground is along the paths, and the rest of the animals keep off them.
 func fits(point: Vector2, haunt: String) -> bool:
 	var far := map.path_distance(point)
-	return (far > VERGE.x and far < VERGE.y if haunt == "path" else far > 1.4) and is_walkable(point, ground_of(haunt))
+	if is_thick(point):
+		return false
+	return (far > VERGE.x and far < VERGE.y if haunt in BARE else far > 1.4) and is_walkable(point, ground_of(haunt))
+
+
+## Whether tall grass would hide whoever stands here.
+func is_thick(point: Vector2) -> bool:
+	return _thickets.any(func(thicket: Array) -> bool: return point.distance_to(thicket[0]) < thicket[1])
 
 
 ## A spot beside running water in one of the grounds.
