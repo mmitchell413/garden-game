@@ -56,6 +56,7 @@ var _signal := SignalCard.new()
 var _festival := FestivalCard.new()
 ## Who is in for tea.
 var _guest := ""
+var _has_visit := false
 ## The turns of the wind wheels so far, on this computer alone.
 var _turns := ""
 var menu := GardenMenu.new()
@@ -371,6 +372,7 @@ func _process(delta: float) -> void:
 	_show_purse()
 	_show_medals()
 	_welcome_guest()
+	_tell_visit()
 	_place_toast()
 	_rested = _rested + delta if Session.seated.has(Session.own_id()) else 0.0
 	var was_pouring := _pour > 0.0
@@ -552,6 +554,17 @@ func _welcome_guest() -> void:
 		Sounds.speak(_guest, MapData.ROOM + MapData.EXIT + Vector3.UP)
 		_show_toast("%s\n%s has gone home through the snow." % [WinterEvening.WORDS["goodbyes"][_guest], Neighbor.find(_guest).title], true)
 	_guest = guest
+
+
+## Somebody has come down the path to see the garden.
+func _tell_visit() -> void:
+	if not Session.garden:
+		return
+	var who := NeighborDay.visitor(Session.clock.day, Session.weather)
+	var is_here := who != "" and NeighborDay.now(who)["at"] == NeighborDay.At.GARDEN
+	if is_here and not _has_visit and _waiting_toast == "":
+		_waiting_toast = "%s has come by to see your garden, and is waiting inside the gate." % Neighbor.find(who).title
+	_has_visit = is_here
 
 
 func _open_festival() -> void:

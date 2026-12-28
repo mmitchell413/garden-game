@@ -44,12 +44,14 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
 	"bamboo_screen": 0.8, "lantern_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL}
 const FLAME := preload("res://assets/models/structures/fire_flame.glb")
+## A fire as wide as a hearth.
+const HEARTH_FLAME := preload("res://assets/models/structures/hearth_flame.glb")
 ## What burns at dusk: where each flame stands, and with W its size.
 const FIRES: Dictionary[String, Array] = {
 	"fire_ring": [Vector4(0.0, 0.0, 0.0, 1.0)], "cone_torch": [Vector4(0.0, 1.12, 0.0, 1.05)], "clay_stove": [Vector4(0.0, 0.2, 0.1, 0.42)],
 	"bamboo_torch": [Vector4(0.0, 1.27, 0.0, 0.8)],
 	"candle_cluster": [Vector4(-0.049, 0.222, -0.03, 0.16), Vector4(0.076, 0.157, -0.035, 0.15), Vector4(0.011, 0.107, 0.075, 0.15)],
-	"stone_hearth": [Vector4(-0.14, 0.23, 0.07, 0.6), Vector4(0.15, 0.22, 0.06, 0.54), Vector4(0.01, 0.25, -0.03, 0.72)],
+	"stone_hearth": [Vector4(0.0, 0.19, -0.03, 1.0), Vector4(0.03, 0.18, 0.06, 0.66)],
 }
 ## The glass of everything that glows at dusk.
 const GLASS_COLORS: Dictionary[String, Color] = {"carved_pumpkin": Color("6b3513"), "shell_lamp": Color("fbe8cb"), "lantern_line": Color("f6cf8c"),
@@ -231,7 +233,7 @@ static func add_flames(node: Node3D, kind_id: String, finish: Material) -> Node3
 	var fire := Node3D.new()
 	node.add_child(fire)
 	for at: Vector4 in FIRES[kind_id]:
-		var flame := Paint.part(fire, GardenKit.mesh(FLAME), Color.WHITE, Vector3(at.x, at.y, at.z))
+		var flame := Paint.part(fire, GardenKit.mesh(HEARTH_FLAME if kind_id == WinterEvening.HEARTH else FLAME), Color.WHITE, Vector3(at.x, at.y, at.z))
 		flame.scale = Vector3.ONE * at.w
 		flame.set_meta(&"size", at.w)
 		flame.material_override = finish

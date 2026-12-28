@@ -4,6 +4,7 @@ extends Node3D
 
 const TABLE := preload("res://assets/models/structures/festival_table.glb")
 const LANTERN := preload("res://assets/models/structures/paper_lantern.glb")
+const HUNG_LANTERN := preload("res://assets/models/structures/paper_lantern_hung.glb")
 const PAPER := preload("res://assets/models/structures/paper_lantern_pane.glb")
 const TREE := preload("res://assets/models/structures/wassail_tree.glb")
 const ROSETTES: Array[PackedScene] = [preload("res://assets/models/market/ribbon_first.glb"), preload("res://assets/models/market/ribbon_grower.glb"),
@@ -26,6 +27,7 @@ const BOUGHS: Array[Vector3] = [Vector3(0, 1.02, 0.78), Vector3(0.75, 1.3, 0.86)
 ## The colors of the bulbs overhead.
 const BULBS: Array[Color] = [Color("ffd27a"), Color("ff9d7a"), Color("b9e08f"), Color("8fd0e0")]
 const PAPER_GLOW := Color("ffb45e")
+const TREE_GLOW := Color("ffcf8a")
 const LAMP_COLOR := Color("ffc98a")
 ## Two from each neighbor.
 const NEIGHBORS_LIGHTS := 8
@@ -225,14 +227,16 @@ static func picked(species: Species) -> ArrayMesh:
 	return PlantShapes.mesh_for(species, {"size": 1.0, "fruit": -1.0, "bare": false}, 0)
 
 
-func _lantern(parent: Node3D, at: Vector3, size: float, tint := PAPER_GLOW) -> Node3D:
+func _lantern(parent: Node3D, at: Vector3, size: float, tint := PAPER_GLOW, frame := LANTERN) -> Node3D:
 	var lantern := Node3D.new()
 	parent.add_child(lantern)
 	lantern.position = at
 	lantern.scale = Vector3.ONE * size
-	GardenKit.part(lantern, LANTERN, GardenKit.Finish.JOINERY, Color.WHITE)
+	GardenKit.part(lantern, frame, GardenKit.Finish.JOINERY, Color.WHITE)
 	var glass: ShaderMaterial = Paint.toon(tint).duplicate()
 	glass.set_shader_parameter("glow", tint.darkened(0.12))
+	# The paper is painted from bright by the candle to amber at the rim, and glows that way.
+	glass.set_shader_parameter("painted_glow", true)
 	glass.set_meta("glow", 0.15)
 	_glows.append(glass)
 	Paint.part(lantern, GardenKit.mesh(PAPER), Color.WHITE).material_override = glass
@@ -242,7 +246,7 @@ func _lantern(parent: Node3D, at: Vector3, size: float, tint := PAPER_GLOW) -> N
 func _hang(bough: int, parent: Node3D) -> void:
 	var on := BOUGHS[bough % BOUGHS.size()]
 	var at := Vector3(cos(on.x) * on.z, on.y + 0.16 + STUMP_TOP, sin(on.x) * on.z)
-	var lantern := _lantern(parent, at + Vector3.DOWN * 0.34, 0.62, BULBS[bough % 2].lerp(PAPER_GLOW, 0.5))
+	var lantern := _lantern(parent, at + Vector3.DOWN * 0.34, 0.62, TREE_GLOW.lerp(BULBS[bough % 2], 0.25), HUNG_LANTERN)
 	lantern.rotation.y = -on.x
 
 

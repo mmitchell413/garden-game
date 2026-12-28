@@ -35,14 +35,16 @@ const OVER_ROOM_RUG := 0.034
 ## How high up the light of each kind shines, where it is not on a post.
 const LIGHT_HEIGHTS: Dictionary[String, float] = {"fire_ring": FIRE_LIGHT, "stone_lantern": 0.66, "cone_torch": 1.6, "clay_stove": 0.5,
 	"bamboo_torch": 1.9, "candle_cluster": 0.75, "carved_pumpkin": 0.65, "shell_lamp": 0.75, "lantern_line": 1.15,
-	"bluebell_lamp": 0.8, "stone_hearth": 0.6}
+	"bluebell_lamp": 0.8, "stone_hearth": 0.35}
 ## Where it shines from when that is not above the middle, in the space of the piece.
-const LIGHT_ASIDE: Dictionary[String, Vector3] = {"bluebell_lamp": Vector3(0.345, 0.0, 0.0), "stone_hearth": Vector3(0.0, 0.0, 0.7)}
+const LIGHT_ASIDE: Dictionary[String, Vector3] = {"bluebell_lamp": Vector3(0.345, 0.0, 0.0), "stone_hearth": Vector3(0.0, 0.0, 0.5)}
 ## Tall poles with something hung between them.
 const STRUNG: Array[String] = ["lantern_line", "wool_bunting", "bunting"]
 ## Lights with something right beside them. They fade slowly from a gentle start, because one that
 ## fades as fast as a lamp post's is far too bright up close.
-const SMALL_LIGHTS: Array[String] = ["candle_cluster", "carved_pumpkin", "shell_lamp", "lantern_line", "bamboo_torch", "bluebell_lamp", "stone_hearth"]
+const SMALL_LIGHTS: Array[String] = ["candle_cluster", "carved_pumpkin", "shell_lamp", "lantern_line", "bamboo_torch", "bluebell_lamp"]
+## A fire in the wall lights the floor and the faces before it, not the stones around it.
+const HEARTH_LIGHT := Color("ffa65c")
 ## Fires are lit once it is this dark, from 0 to 1.
 const FIRE_LIT := 0.2
 var _lanterns: Dictionary[int, Node3D] = {}
@@ -50,6 +52,8 @@ var _lights: Array[OmniLight3D] = []
 ## The flames of fire rings, torches, candles and stoves, which are out by day.
 var _fires: Dictionary[int, Node3D] = {}
 var _flame: ShaderMaterial
+## The wide fire of a hearth is close to the eye, and glows less.
+var _hearth_flame: ShaderMaterial
 var _ground: Ground
 var _meadow: Meadow
 ## Piece id -> its node, and a note of how it was drawn, to spot what needs drawing again.
@@ -77,6 +81,8 @@ var _ghost_look := ""
 
 func build() -> void:
 	_flame = PieceModel.fire_finish()
+	_hearth_flame = PieceModel.fire_finish()
+	_hearth_flame.set_shader_parameter("glow_strength", 0.3)
 	_built_texture = ImageTexture.create_from_image(_built)
 	_add_flat(_grid, GRID_SHADER)
 	_grid.position.y = 0.2
@@ -161,6 +167,12 @@ func _light_posts() -> void:
 			_lights[i].omni_attenuation = 0.4 if is_small else 1.3
 			_lights[i].omni_range = 3.4 if is_small else 4.8
 			_lights[i].light_energy = (1.0 if closest[i].get_meta(&"piece", 0) == lit and lit else night) * (1.9 if is_small else 1.65)
+			_lights[i].light_color = Palette.BUTTER
+			if closest[i].get_meta(&"is_hearth", false):
+				_lights[i].light_color = HEARTH_LIGHT
+				_lights[i].omni_attenuation = 1.0
+				_lights[i].omni_range = 3.2
+				_lights[i].light_energy *= 0.5
 			_lights[i].visible = _lights[i].light_energy > 0.0
 
 
@@ -354,11 +366,12 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 		_lanterns[id] = node
 	elif PieceModel.FIRES.has(kind.id):
 		_lanterns[id] = node
-		_fires[id] = PieceModel.add_flames(node, kind.id, _flame)
+		_fires[id] = PieceModel.add_flames(node, kind.id, _hearth_flame if kind.id == WinterEvening.HEARTH else _flame)
 		_fires[id].visible = SkyRig.darkness(Session.clock.hour) > FIRE_LIT or id == _lit_hearth()
 	if LIGHT_HEIGHTS.has(kind.id):
 		node.set_meta(&"light", LIGHT_HEIGHTS[kind.id])
 		node.set_meta(&"light_aside", LIGHT_ASIDE.get(kind.id, Vector3.ZERO))
+		node.set_meta(&"is_hearth", kind.id == WinterEvening.HEARTH)
 		node.set_meta(&"small_light", kind.id in SMALL_LIGHTS)
 	if kind.id == "lantern_line":
 		node.set_meta(&"strung", true)

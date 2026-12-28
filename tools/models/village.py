@@ -1,6 +1,6 @@
 """The honesty box the neighbors leave on their counters while they are away, and the message flag that
 Wren's pupils fly beside the wind wheels, with its suns and moons. Then what comes out for the festival
-evenings: a round table under a long cloth, a paper lantern that floats, and an apple tree in a tub.
+evenings: a round table under a long cloth, paper lanterns that float or hang, and an apple tree in a tub.
 Run with Blender --background --python tools/models/village.py, or plain python with bpy installed.
 Follow with finish.py -- honesty_box signal_flag signal_sun signal_moon festival_table paper_lantern wassail_tree.
 """
@@ -11,12 +11,14 @@ from pathlib import Path
 import bpy  # noqa: F401, before mathutils
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sculpted
 from cottage import Relief
 from decorations import ball, beam, board, flat, hoop
 from furniture import heart_mark, knob
 from garden_kit import Z, paint
 from market import CREAM, DARK, HONEY, OAK
 from structures import BRASS, TEAL, collar, save
+from winter import blade
 
 SLATE = "4a5560"
 
@@ -155,6 +157,15 @@ def festival_table():
     save(m, "festival_table")
 
 
+def _lantern_frame(m):
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            beam(m, (sx*.105, .05, sz*.105), (sx*.115, .37, sz*.115), .017, .017, DARK, .4)
+    for y, r in ((.075, .108), (.352, .116)):
+        for a, b in (((-r, y, -r), (r, y, -r)), ((r, y, -r), (r, y, r)), ((r, y, r), (-r, y, r)), ((-r, y, r), (-r, y, -r))):
+            beam(m, a, b, .015, .015, DARK, .7, face=(0, 1, 0))
+
+
 def paper_lantern():
     """A little raft of round logs with a square paper lantern on it. The paper is a part of its own,
     to glow. It floats at y 0."""
@@ -165,12 +176,7 @@ def paper_lantern():
         m.sweep([((x, .018, z), r, s) for z, r, s in ((-half, .03, .7), (-half+.012, .039, .95), (0, .041, 1), (half-.012, .039, .95), (half, .03, .7))], (OAK, HONEY)[k % 2], 12)
     for z in (-.12, .12):
         m.cord([(-.19, .05, z), (-.08, .066, z), (.08, .066, z), (.19, .05, z)], .009, CREAM, 8)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            beam(m, (sx*.105, .05, sz*.105), (sx*.115, .37, sz*.115), .017, .017, DARK, .4)
-    for y, r in ((.075, .108), (.352, .116)):
-        for a, b in (((-r, y, -r), (r, y, -r)), ((r, y, -r), (r, y, r)), ((r, y, r), (-r, y, r)), ((-r, y, r), (-r, y, -r))):
-            beam(m, a, b, .015, .015, DARK, .7, face=(0, 1, 0))
+    _lantern_frame(m)
     # A handle with a blossom tied to it.
     m.cord([(-.115, .365, 0), (-.08, .44, 0), (0, .47, 0), (.08, .44, 0), (.115, .365, 0)], .007, HONEY, 8)
     for i in range(5):
@@ -178,19 +184,44 @@ def paper_lantern():
         ball(m, (.02*math.cos(a), .478, .02*math.sin(a)), (.016, .009, .016), "f0a9a6", 10)
     ball(m, (0, .485, 0), (.01, .009, .01), "f4c95d", 10)
     save(m, "paper_lantern")
+    # The same lantern to hang in a tree: a floor, a little roof and a loop of cord that ends at y .56.
+    m = Relief()
+    m.plane((0, 0, 0), (1, 0, 0), (0, 0, -1))
+    m.block(0, 0, .25, .25, .044, .068, OAK, .02, closed=True)
+    m.plane()
+    _lantern_frame(m)
+    m.sweep([((0, y, 0), r, shade) for y, r, shade in ((.355, .15, .7), (.362, .185, .9), (.372, .186, 1), (.385, .16, 1.04), (.412, .1, 1.08), (.436, .05, 1.1), (.446, .022, 1.12))], "8a5a3a", 32, fixed=(0, 1, 0),
+            deform=lambda p, a, row, tint: (_squared(p), tint))
+    ball(m, (0, .452, 0), (.018, .016, .018), HONEY, 14)
+    m.cord([(.016*math.sin(t)*(1.6 if t > .5 else 1), .51-.05*math.cos(t), 0) for t in (i*math.tau/16 for i in range(17))], .0055, CREAM, 8, (0, 0, 1))
+    m.cord([(0, .046, 0), (0, .02, 0)], .006, "b8392f", 8)
+    m.profile((0, -.035, 0), [(0, .015, .85), (.03, .012, 1), (.05, .009, 1.05), (.056, .004, 1.1)], "b8392f", 14)
+    save(m, "paper_lantern_hung")
     m = Relief()
     rows = []
-    for y, r in ((.08, .098), (.12, .106), (.21, .111), (.3, .11), (.345, .106)):
+    for y, r in ((.08, .098), (.12, .106), (.165, .1095), (.21, .111), (.255, .111), (.3, .11), (.345, .106)):
         ring = []
-        for i in range(32):
-            a = i*math.tau/32
+        for i in range(48):
+            a = i*math.tau/48
             c, s = math.cos(a), math.sin(a)
-            k = r/max(abs(c), abs(s))*(1-.03*math.sin(4*a+math.pi/2))
-            ring.append(m.point((k*c, y, -k*s), paint("ffe2a6", .92+.5*(y-.08))))
+            square = max(abs(c), abs(s))
+            k = r/square*(1-.03*math.sin(4*a+math.pi/2))
+            # Brightest low in the middle of each side, where the candle stands.
+            t = min(1, max(0, (y-.13)/.215)*.75+(1-square)*.9)
+            ring.append(m.point((k*c, y, -k*s), sculpted.mix(paint("fff0b8"), paint("f0a04a"), t)))
         rows.append(ring)
     for a, b in zip(rows, rows[1:]):
         m.strip(a, b)
     save(m, "paper_lantern_pane")
+
+
+def _squared(p):
+    """Pulls a round roof out into a square one with soft corners."""
+    r = math.hypot(p[0], p[2])
+    if r < 1e-6:
+        return p
+    k = .8/max(abs(p[0]), abs(p[2]))*r*(1-.12*(math.hypot(p[0], p[2])/max(abs(p[0]), abs(p[2]))-1))
+    return (p[0]*k, p[1], p[2]*k)
 
 
 # Where lanterns hang in the apple tree, below the ends of its boughs. FestivalView has the same list.
@@ -211,30 +242,64 @@ def wassail_tree():
     for y, r in ((.09, .4), (.31, .425)):
         hoop(m, [((r*math.cos(i*math.tau/36), y, r*math.sin(i*math.tau/36)), .014, 1) for i in range(36)], "6b6f73", 7)
     m.profile((0, .33, 0), [(0, .37, .7), (.03, .34, .9), (.055, .2, 1), (.06, .02, 1)], "5a4030", 28)
-    bark = "6d5442"
-    m.sweep([((0, .36, 0), .1, .8), ((.015, .5, .01), .078, .95), ((-.02, .8, .02), .066, 1), ((.03, 1.1, -.01), .056, 1), ((0, 1.45, .02), .042, 1.02), ((.04, 1.8, 0), .026, 1.05), ((.02, 2.02, .03), .01, 1.08)], bark, 16)
+    bark, snow = "6d5442", "f1f3f7"
+
+    def trunk(y):
+        """The middle of the leaning, twisting trunk at a height."""
+        t = max(0, y-.4)
+        return .07*math.sin(t*2.1), y, .05*math.sin(t*3.1+.4)-.02
+
+    def gnarl(p, a, row, tint):
+        # Low ridges that wind round the trunk.
+        k = 1+.09*math.sin(3*a+p[1]*4.5)+.04*math.sin(5*a-p[1]*7)
+        x, _, z = trunk(p[1])
+        return (x+(p[0]-x)*k, p[1], z+(p[2]-z)*k), tuple(c*(.93+.8*(k-1)) for c in tint)
+    m.sweep([(trunk(y), r, shade) for y, r, shade in ((.35, .165, .72), (.38, .135, .8), (.44, .104, .9), (.55, .086, .96), (.75, .077, 1), (1.0, .072, 1), (1.2, .068, 1.01), (1.36, .062, 1.02))], bark, 22, deform=gnarl)
+    x, _, z = trunk(1.36)
+    # It forks into two leaders.
+    m.sweep([((x, 1.27, z), .056, .98), ((x+.07, 1.46, z+.02), .047, 1.01), ((x+.12, 1.66, z+.0), .034, 1.03), ((x+.11, 1.86, z-.05), .021, 1.05), ((x+.16, 2.04, z-.06), .006, 1.1)], bark, 16)
+    m.sweep([((x, 1.27, z), .054, .98), ((x-.08, 1.45, z-.03), .043, 1.01), ((x-.17, 1.6, z-.02), .03, 1.03), ((x-.19, 1.78, z+.04), .018, 1.05), ((x-.26, 1.93, z+.05), .005, 1.1)], bark, 16)
+
+    def apple(at, k):
+        red, gold = ("b8382c", "c4452f", "a92f28")[k % 3], "c9a24a"
+
+        def blush(p, a, row, tint):
+            t = max(0, math.sin(a+k*1.9))**2*.75
+            return p, sculpted.mix(tint, paint(gold, 1.04), t)
+        m.sweep([((at[0], at[1]+y, at[2]), r, shade) for y, r, shade in ((-.043, .006, .7), (-.047, .018, .8), (-.038, .034, .9), (-.018, .046, .97), (.006, .05, 1.02), (.026, .045, 1.08), (.038, .032, 1.12), (.04, .02, 1.02), (.031, .008, .72))], red, 18, deform=blush, fixed=(0, 1, 0))
+        m.cord([(at[0], at[1]+.028, at[2]), (at[0]+.004, at[1]+.06, at[2]), (at[0], at[1]+.1, at[2])], .0042, DARK, 7)
     for k, (a, y, reach) in enumerate(BOUGHS):
         c, s = math.cos(a), math.sin(a)
-        start = (0, y-.22, 0)
-        way = [(start, .036, .95), ((reach*.35*c, y-.02, reach*.35*s), .029, 1), ((reach*.7*c, y+.13, reach*.7*s), .02, 1.03), ((reach*c, y+.16, reach*s), .012, 1.06), ((reach*1.16*c, y+.24, reach*1.16*s), .005, 1.1)]
-        m.sweep(way, bark, 12)
-        for j, share in enumerate((.5, .82)):
+        x, low, z = trunk(y-.2)
+        n = 12
+        way = []
+        for i in range(n+1):
+            t = i/n
+            # Out and a little down, then up at the tip, with a slow bend to the side.
+            side = .06*math.sin(math.pi*t*1.3+k)*t
+            r = reach*1.16*t
+            way.append(((x*(1-t)+r*c-side*s, low+(y+.24-low)*(1.35*t-.95*t*t+.6*t**3), z*(1-t)+r*s+side*c), .04*(1-t)**1.1+.004, .93+.16*t))
+        m.sweep(way, bark, 14, soften=True)
+        if k % 2 == 0:
+            # A little snow has stayed on top.
+            m.sweep([((p[0], p[1]+r*.72+.004, p[2]), r*.8*math.sin(math.pi*(i+.35)/5.7)**.5, 1.03) for i, (p, r, _) in enumerate(way[4:10])], snow, 12)
+        for j, at in enumerate((6, 9)):
             t = a+(.75 if (j+k) % 2 else -.75)
-            p = (reach*share*c, y+(.06 if j == 0 else .145), reach*share*s)
-            q = (p[0]+.24*math.cos(t), p[1]+.2, p[2]+.24*math.sin(t))
-            m.sweep([(p, .014, 1), (((p[0]+q[0])/2, (p[1]+q[1])/2+.03, (p[2]+q[2])/2), .01, 1.04), (q, .004, 1.1)], bark, 10)
-            # An apple on most twigs, and here and there a leaf that has not let go.
+            p = way[at][0]
+            q = (p[0]+.25*math.cos(t), p[1]+.2, p[2]+.25*math.sin(t))
+            m.sweep([(p, .013, 1), ((p[0]*.55+q[0]*.45, p[1]*.55+q[1]*.45+.035, p[2]*.55+q[2]*.45), .009, 1.04), (q, .0035, 1.1)], bark, 10, soften=True)
+            # An apple on most twigs, and here and there a dry leaf that has not let go.
             if (k*2+j) % 5 != 4:
-                at = (p[0]+.13*math.cos(t), p[1]+.03, p[2]+.13*math.sin(t))
-                m.cord([(at[0], at[1]+.1, at[2]), (at[0], at[1]+.045, at[2])], .004, DARK, 6)
-                ball(m, at, (.05, .047, .05), ("c43d2f", "d2573a", "b8322c")[(k+j) % 3], 18)
+                f = .5
+                apple((p[0]+f*(q[0]-p[0]), p[1]+f*(q[1]-p[1])-.045, p[2]+f*(q[2]-p[2])), k*2+j)
             else:
-                ball(m, (q[0], q[1]-.03, q[2]), (.035, .012, .022), "c08a3e", 12)
+                blade(m, (q[0], q[1]-.005, q[2]), t, -.085, .018, "a9743a", -.35, .8, (.85, 1.1))
     # A red ribbon round the trunk.
-    hoop(m, [((.074*math.cos(i*math.tau/20), .7, .02+.074*math.sin(i*math.tau/20)), .014, 1) for i in range(20)], "b8392f", 8)
+    ribbon = trunk(.7)
+    hoop(m, [((ribbon[0]+.084*math.cos(i*math.tau/20), .7, ribbon[2]+.084*math.sin(i*math.tau/20)), .014, 1) for i in range(20)], "b8392f", 8)
     for sx in (-1, 1):
-        hoop(m, [((sx*(.045+.045*math.cos(t)), .705+.03*math.sin(t), .1), .009, 1) for t in (i*math.tau/12 for i in range(12))], "c9473a", 7, Z)
-        m.cord([(0, .7, .1), (sx*.03, .62, .11), (sx*.05, .55, .1)], .009, "b8392f", 7)
+        hoop(m, [((ribbon[0]+sx*(.045+.045*math.cos(t)), .705+.03*math.sin(t), ribbon[2]+.1), .009, 1) for t in (i*math.tau/12 for i in range(12))], "c9473a", 7, Z)
+        m.cord([(ribbon[0], .7, ribbon[2]+.1), (ribbon[0]+sx*.03, .62, ribbon[2]+.11), (ribbon[0]+sx*.05, .55, ribbon[2]+.1)], .009, "b8392f", 7)
     save(m, "wassail_tree")
 
 

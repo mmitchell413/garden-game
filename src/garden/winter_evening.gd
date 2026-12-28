@@ -25,7 +25,7 @@ const GUEST_CLEAR := 1.05
 const SEAT_REACH := 2.9
 
 ## The windowsill is the ledge of the round window across from the bed, counted from the middle of the room.
-const SILL := Vector3(3.8, 1.22, 0.0)
+const SILL := Vector3(3.75, 1.22, 0.0)
 const POTS: Array[float] = [-0.38, 0.0, 0.38]
 const SILL_REACH := 1.75
 const HERBS: Array[String] = ["parsley", "chives"]

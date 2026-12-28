@@ -132,6 +132,9 @@ func _board(at: Vector3, size: Vector3, tint: Color, solid := false) -> void:
 		Props.add_box(self, size, at)
 
 
+## What comes in at the window, and from under a snowy sky.
+const SNOW_LIGHT := Color("c9d8ee")
+const SUNLIGHT := Color("ffebbf")
 ## How dim it gets indoors by day when it rains or snows, as a share of the night.
 const GLOOM := {DayWeather.Kind.SNOW: 0.6, DayWeather.Kind.STORM: 0.6, DayWeather.Kind.RAIN: 0.4, DayWeather.Kind.HAIL: 0.4, DayWeather.Kind.FOG: 0.25}
 
@@ -144,7 +147,9 @@ func set_night(night: float) -> void:
 	_last_night = night
 	for material: ShaderMaterial in _finishes.values():
 		material.set_shader_parameter("night", night)
-	_sunbeam.light_energy = 3.3 * (1.0 - night)
+	var is_snowy := Session.is_active() and Session.today().kind == DayWeather.Kind.SNOW
+	_sunbeam.light_energy = (1.9 if is_snowy else 3.3) * (1.0 - night)
+	_sunbeam.light_color = SNOW_LIGHT if is_snowy else SUNLIGHT
 	for lamp in _pendants:
 		lamp.light_energy = lerpf(0.38, 1.32, night)
 
@@ -313,7 +318,7 @@ func _lamps() -> void:
 	add_child(_sunbeam)
 	_sunbeam.position = Vector3(-3.69, 2.16, 0.22)
 	_sunbeam.basis = Basis.looking_at(Vector3(1.3, 0.1, -1.02) - _sunbeam.position)
-	_sunbeam.light_color = Color("ffebbf")
+	_sunbeam.light_color = SUNLIGHT
 	_sunbeam.spot_range = 9.2
 	_sunbeam.spot_angle = 52
 	_sunbeam.spot_attenuation = 0.64
@@ -347,7 +352,8 @@ func _joinery() -> void:
 			_house("brace", GardenKit.Finish.JOINERY, at).rotation_degrees = Vector3(0, 90 - 90 * side, 43)
 		if style == "chalet":
 			_board(Vector3(side * 1.22, 1.58, -2.91), Vector3(0.15, 3.14, 0.14), WOOD)
-		# Small pots set on the round window ledges.
+		# Small pots set on the round window ledges, which the view must not back into.
+		Props.add_box(self, Vector3(0.42, 0.62, 1.3), Vector3(side * 3.84, 1.54, 0))
 		var before := get_child_count()
 		_pot(Vector3(side * 3.82, 1.22, side * 0.38), 0.1, "cream")
 		if side > 0:
