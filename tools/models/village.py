@@ -279,15 +279,15 @@ def wassail_tree():
             side = .06*math.sin(math.pi*t*1.3+k)*t
             r = reach*1.16*t
             way.append(((x*(1-t)+r*c-side*s, low+(y+.24-low)*(1.35*t-.95*t*t+.6*t**3), z*(1-t)+r*s+side*c), .04*(1-t)**1.1+.004, .93+.16*t))
-        m.sweep(way, bark, 14, soften=True)
+        m.sweep(way, bark, 14, (0, 1, 0), soften=True)
         if k % 2 == 0:
             # A little snow has stayed on top.
-            m.sweep([((p[0], p[1]+r*.72+.004, p[2]), r*.8*math.sin(math.pi*(i+.35)/5.7)**.5, 1.03) for i, (p, r, _) in enumerate(way[4:10])], snow, 12)
+            m.sweep([((p[0], p[1]+r*.72+.004, p[2]), r*.8*math.sin(math.pi*(i+.35)/5.7)**.5, 1.03) for i, (p, r, _) in enumerate(way[4:10])], snow, 12, (0, 1, 0))
         for j, at in enumerate((6, 9)):
             t = a+(.75 if (j+k) % 2 else -.75)
             p = way[at][0]
             q = (p[0]+.25*math.cos(t), p[1]+.2, p[2]+.25*math.sin(t))
-            m.sweep([(p, .013, 1), ((p[0]*.55+q[0]*.45, p[1]*.55+q[1]*.45+.035, p[2]*.55+q[2]*.45), .009, 1.04), (q, .0035, 1.1)], bark, 10, soften=True)
+            m.sweep([(p, .013, 1), ((p[0]*.55+q[0]*.45, p[1]*.55+q[1]*.45+.035, p[2]*.55+q[2]*.45), .009, 1.04), (q, .0035, 1.1)], bark, 10, (0, 0, 1) if abs(math.cos(t)) > .7 else (1, 0, 0), soften=True)
             # An apple on most twigs, and here and there a dry leaf that has not let go.
             if (k*2+j) % 5 != 4:
                 f = .5
