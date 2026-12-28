@@ -15,6 +15,7 @@ from cozy import shelf_fungus, trunk  # noqa: E402
 from decorations import ball, beam, bloom, board, flat, hoop, side_on, weaver  # noqa: E402
 from decorations_finds import cane  # noqa: E402
 from decorations_more import put, spin  # noqa: E402
+from furniture import acorn_mark, berry_mark, clean, rose_mark, sewn  # noqa: E402
 from furniture import (BRICK, CREAM, DARK, HONEY, LINEN, MULBERRY, MUSTARD, OAK, PINE, ROSE, SAGE, SLATE, STOUT, TAPER, TEAL, TURNED, WALNUT,  # noqa: E402
                        bowed, cushion, grained, pad, patched, piping, plainly, planks, run, rush, seam_flower, shaped, span, striped, tone,
                        turned, turned_feet, vine, disc)
@@ -48,7 +49,7 @@ def ladder_chair():
         m.profile((.236*s, 1.183, -.35), [(0, .031, .85), (.02, .032, 1), (.044, .024, 1.08), (.06, .01, 1.12), (.07, .003, 1.1)], HONEY, 18)
         plainly(m, first)
         for y in (.15, .28):
-            turned(m, (.262*s, y, .235), (.23*s, y, -.205), .019, WALNUT, TAPER[1:]+TAPER[1:][:0], .1, way="lengthwise")
+            turned(m, (.262*s, y, .235), (.23*s, y, -.205), .019, WALNUT, TAPER[1:], .1, way="lengthwise")
     for y in (.13, .3):
         turned(m, (-.265, y, .235), (.265, y, .235), .021, WALNUT, [(0, .6, .9), (.12, .7, 1), (.42, 1, 1), (.5, 1.25, 1.05), (.58, 1, 1), (.88, .7, 1), (1, .6, .9)], .5, way="board")
     turned(m, (-.23, .2, -.205), (.23, .2, -.205), .018, WALNUT, [(0, .7, .9), (.5, 1, 1), (1, .7, .9)], .7, way="board")
@@ -57,10 +58,10 @@ def ladder_chair():
     for k, (y, h, color) in enumerate(((.6, .085, HONEY), (.79, .1, HONEY), (.985, .13, HONEY))):
         bowed(m, span(-.225, .225, 15), lambda x: y+.008*cos(x*9), lambda x: y+h+(.05 if k == 2 else .022)*cos(x*6.4)**2, lambda x: -.045*(1-(x/.235)**2), .024, color, .15+.3*k, place=lean)
     m.plane((0, 0, 0), X, unit((0, 1, -.21)))
-    x, y, z = 0, 1.07, -.215-.12*.62-.09*.62**2-.045+.0
+    x, y, z = 0, 1.07, -.215-.12*.62-.09*.62**2-.045
     m.plane((0, y, z+.018), X, unit((0, 1, -.24)))
     first = len(m.points)
-    flower(m, 0, 0, 0, .052, CREAM)
+    berry_mark(m, 0, 0, 0, .046)
     for s in (-1, 1):
         sprig(m, .085*s, .002, .003, .25*s, .038, .016, SAGE, .011)
         sprig(m, .145*s, -.012, .012, -.35*s, .032, .013, "9db285", .01)
@@ -70,7 +71,7 @@ def ladder_chair():
     save(m, "ladder_chair")
 
 
-def petal(x, y, a, long, wide, n=18):
+def petal(x, y, a, long, wide, n=26):
     """The outline of a petal from its root at x, y."""
     out = []
     for i in range(n):
@@ -115,6 +116,13 @@ def daisy_chair():
                 m.cord([m.pos((.11+t*.1)*cos(a)-v*wide*(.6+.3*t)*sin(a), (.11+t*.1)*sin(a)+v*wide*(.6+.3*t)*cos(a), z+.025-.002*t) for t in (0, .5, 1)], .003, "ddcb9c", 5, Z)
     c = m.pos(0, 0, .02)
     n = m.n
+    # A green cup behind, where the stems go in.
+    m.profile(m.pos(0, 0, -.018), [(0, .125, .75), (.012, .125, .95), (.03, .1, 1), (.045, .06, 1.03), (.05, .003, 1.03)], "6c9854", 32, mul(n, -1), ref=X)
+    m.plane((0, middle, -.335), (-1, 0, 0), unit((0, 1, -.17)))
+    for i in range(9):
+        a = i*tau/9+.2
+        sprig(m, .15*cos(a), .15*sin(a), .034, a, .062, .026, ("7a9f56", "5f8a4a")[i % 2], .014)
+    m.plane((0, middle, -.335), X, unit((0, 1, -.17)))
     m.profile(c, [(-.03, .1, .7), (0, .108, .9), (.018, .1, 1), (.034, .076, 1.04), (.044, .04, 1.08), (.047, .003, 1.1)], "e9ae3c", 28, n, ref=X)
     for i in range(46):
         a, q = i*GOLDEN, .1*sqrt((i+.5)/46)
@@ -182,10 +190,12 @@ def leaf_chair():
     m.plane((0, seat+.36, -.27), X, unit((0, 1, -.24)))
     shaped(m, heart_leaf(.38, 48, .012), -.03, .012, green, .015, .02, shade=lambda k, a: mul(paint(green), 1.06-.12*k+.05*cos(7*a)))
     ribs(m, .38, .012, pale, .02, 5)
+    m.plane((0, seat+.36, -.27), (-1, 0, 0), unit((0, 1, -.24)))
+    ribs(m, .38, .031, "8fae62", .003, 5)
     # Its stalk comes up from below, and there is a ladybug on it.
     m.plane()
     first = len(m.points)
-    m.sweep([(p, .03-.0008*i, .9) for i, p in enumerate(bend([(0, seat-.05, -.08), (0, seat-.03, -.2), (0, seat+.05, -.235), (0, seat+.16, -.25)], 5))], "5f8145", 12, X)
+    m.sweep([(p, .031-.00075*i, .9) for i, p in enumerate(bend([(0, seat-.05, -.08), (0, seat-.03, -.2), (0, seat+.05, -.255), (0, seat+.2, -.292), (0, seat+.4, -.34), (0, seat+.62, -.39)], 5))], "5f8145", 12, X)
     at = (.13, seat+.5, -.262)
     ball(m, at, (.027, .024, .018), BRICK, 18)
     ball(m, add(at, (.006, .024, .002)), (.013, .012, .012), "3a2c30", 12)
@@ -193,6 +203,7 @@ def leaf_chair():
     for x, y in ((-.012, .003), (.012, .008), (-.009, -.012), (.013, -.008)):
         ball(m, add(at, (x, y, .0145)), (.0048, .0048, .003), "3a2c30", 0)
     plainly(m, first)
+    clean(m)
     save(m, "leaf_chair")
 
 
@@ -264,7 +275,7 @@ def acorn_stool():
         return tone("8d5c38", (.74+.4*(1-t)*(1-.6*s*s))*(.94+.1*sin(5*int(k)+3*int(j))))
     first = len(m.points)
     sheet(m, 56, 132, cap, shade)
-    m.profile(O, [(.33, .19, .6), (.322, .235, .72), (.33, .263, .85), (.337, .264, .9)], "7a4c30", 60, caps=False)
+    m.profile(O, [(.33, .19, .6), (.32, .235, .72), (.324, .27, .85), (.337, .276, .95), (.352, .266, .9), (.356, .25, .8)], "7a4c30", 60, caps=False)
     plainly(m, first)
     # A cushion of green felt with the stalk for a button.
     pad(m, (0, .462, 0), (.17, .022, .17), "5f7f55", r=.02, puff=.018, n=(20, 4, 20), shape=lambda p, q: _rounded(p, q))
@@ -370,6 +381,8 @@ def wing_chair():
     pad(m, at, (.33, .43, .075), green, lean, r=.06, puff=.02, n=(30, 34, 8), shape=back)
     first = len(m.points)
     for x, y in spots:
+        if x < 0 and -.3 < y < 0:
+            continue  # Behind the pillow.
         ball(m, add(at, lean((x, y+.05*(1-(x/.34)**2)*smooth(-.2, 1, y/.43), .079+.02))), (.017, .017, .011), CREAM, 14)
     plainly(m, first)
     # Wings, and arms that roll outwards.
@@ -385,15 +398,22 @@ def wing_chair():
             roll = smooth(.2, 1, q[1])
             return x+.03*s*roll*(1+.5*q[2]), y+.012*sin(3*q[2]), z
         pad(m, (.365*s, .43, .04), (.062, .175, .285), green, r=.055, puff=.012, n=(10, 14, 18), shape=arm)
-        # The front of each arm is finished with a wooden scroll and a flower.
+        # The front of each arm is finished with a wooden scroll and an acorn.
         m.plane((.375*s, .5, .322), X, Y)
         shaped(m, [(.052*cos(i*tau/24)*(1+.08*sin(i*tau/24)), .07*sin(i*tau/24)) for i in range(24)], -.012, .014, OAK, .01, .006)
-        seam_flower(m, (.375*s, .5, .342), Z, .036)
+        sewn(m, (.375*s, .5, .334), Z, .036, acorn_mark, "ecc27c")
     pad(m, (0, .375, .035), (.295, .075, .29), "4a8c80", r=.05, puff=.028, n=(18, 8, 18))
     piping(m, [(x, .415, z+.035) for x, z in _around(.29, .285, .06)], CREAM, .0095)
-    # A small cushion with a daisy on it, pushed into one corner.
-    cushion(m, (-.12, .565, -.105), (.3, .12, .3), MUSTARD, spin(X, pi/2-.32), spin(Z, .2), spin(Y, .2), seed=2)
-    seam_flower(m, (-.108, .568, -.043), unit((.18, .3, 1)), .07)
+    # One panel of felt covers the back, with a seam around it.
+    panel = add(at, lean((0, -.08, -.083)))
+    pad(m, panel, (.29, .37, .02), "4a8c80", lean, r=.02, puff=.008, n=(16, 18, 4))
+    m.plane(add(panel, lean((0, 0, -.026))), (-1, 0, 0), lean(Y))
+    piping(m, [m.pos(x, y, 0) for x, y in ((.275, .355), (-.275, .355), (-.275, -.355), (.275, -.355))], CREAM, .008)
+    m.plane()
+    # A small cushion with an acorn on it, in one corner.
+    cushion(m, (-.12, .565, -.06), (.3, .12, .3), MUSTARD, spin(X, pi/2-.32), spin(Z, .2), spin(Y, .2), seed=2)
+    sewn(m, (-.108, .568, .006), unit((.18, .3, 1)), .075, acorn_mark, "b9703a")
+    clean(m)
     save(m, "wing_chair")
 
 
@@ -445,7 +465,7 @@ def patchwork_sofa():
     bowed(m, span(-.8, .8, 33), lambda x: .9+.03*cos(x*3.9), lambda x: 1.0+.055*cos(x*1.9)**2+.02*cos(x*7.8), lambda x: -.03, .05, OAK, .6, place=lean)
     for s in (-1, 1):
         beam(m, (.79*s, .3, -.3), (.79*s, .98, -.41), .06, .05, OAK, .3, "upright", Z)
-    bowed(m, span(-.78, .78, 9), lambda x: .33, lambda x: .92, lambda x: -.03, .022, WALNUT, .1, place=lean)
+    bowed(m, span(-.78, .78, 9), lambda x: .27, lambda x: .965, lambda x: -.028, .02, WALNUT, .1, place=lean)
     m.plane((0, .985, -.4), X, unit((0, 1, -.16)))
     first = len(m.points)
     flower(m, 0, 0, .0, .06, CREAM)
@@ -497,6 +517,7 @@ def high_settle():
     for i in range(7):
         x = -.555+.185*i
         board(m, x, .74, .182, 1.2, -.27, -.235, ("b5764a", "a96d44", "bd8052")[i % 3], .13*i+.05, "upright", .012)
+    board(m, 0, .74, 1.27, 1.19, -.26, -.246, DARK, .7, "upright")
     bowed(m, span(-half-.03, half+.03, 25), lambda x: 1.27, lambda x: 1.38+.07*cos(x*2.2)**2, lambda x: -.24, .07, HONEY, .7)
     board(m, 0, 1.22, 1.3, .05, -.24, -.212, DARK, .3)
     # Hearts let into the back boards, and a painted garland under the hood.
@@ -505,6 +526,10 @@ def high_settle():
     for x in (-.37, 0, .37):
         m.slab([(x+a, 1.06+b) for a, b in heart[::-1]], -.24, -.2335, "4a2c26", .002)
         hoop(m, [((x+a*1.08, 1.06+b*1.08, -.233), .0065, 1) for a, b in heart], HONEY, 7, Z)
+        m.plane((x, 1.06, -.27), (-1, 0, 0), Y)
+        m.slab(heart[::-1], -.004, .0015, "4a2c26", .001)
+        hoop(m, [(m.pos(a*1.08, b*1.08, .002), .0065, 1) for a, b in heart], HONEY, 7, Z)
+        m.plane()
     vine(m, [(-.5+.0625*i, 1.325+.012*sin(i*1.3)) for i in range(17)], -.203, .03, blooms=((0, 1.33, .05, CREAM), (-.3, 1.322, .036, ROSE), (.3, 1.33, .036, ROSE)))
     plainly(m, first)
     # The seat is the lid of a chest.
@@ -535,8 +560,6 @@ def _notched(m, outline, back, front, color, bevel=.012):
     n = len(outline)
     for i, p in enumerate(outline):
         a, b = outline[i-1], outline[(i+1) % n]
-        for k in (.22, .1, 0):
-            pass
         la, lb = (sqrt((q[0]-p[0])**2+(q[1]-p[1])**2) for q in (a, b))
         r = min(.03, .4*la, .4*lb)
         for t in (0, .33, .67, 1):
@@ -571,7 +594,7 @@ def trunk_chair():
         back = .5-.5*sin(a)
         return .43+.68*smooth(.36, .9, back)+.035*sin(7*a)*smooth(.5, .8, back)+.03*sin(17*a)*smooth(.6, .9, back)
     trunk(m, high, 5, inner=.33, floor=.36, turns=16, grown=.25)
-    plainly(m, 0)
+    m.mark("log_bark", 0)
     m.profile(O, [(.34, .345, .7), (.362, .34, .75), (.363, .003, .8)], "a87a4a", 40)
     # A deep cushion of moss, and more of it over the roots.
     first = len(m.points)
@@ -580,13 +603,13 @@ def trunk_chair():
         a, r = v*tau, .325*(1-u)
         return r*cos(a), .4+.045*(1-(r/.33)**2), -r*sin(a)
     turf(m, lie, 26, 80, True, .035, 90, .3, lambda u, v: min(1, u*7+.05))
-    for a, y, r, count in ((.6, .03, .5, 9), (2.7, .02, .52, 9), (4.9, .03, .5, 7)):
+    for a, y, r, count in ((.6, .0, .5, 9), (2.7, .0, .5, 9), (4.9, -.01, .47, 7)):
         moss(m, (r*cos(a), y, r*sin(a)), .12, count, .05)
     for a, y, w in ((-.25, .62, .13), (-.4, .52, .1), (-.12, .5, .085), (3.55, .7, .11), (3.7, .6, .085)):
         shelf_fungus(m, a, .44, y, w)
     # Two small toadstools and a fern in the lee of a root.
     for x, z, h, r in ((.43, .27, .15, .062), (.49, .19, .1, .045)):
-        m.sweep([((x, -.02, z), r*.4, .75), ((x+.005, h*.6, z), r*.26, .95), ((x, h, z), r*.28, 1)], "ead9b4", 10, X)
+        m.sweep([((x, -.09, z), r*.4, .75), ((x+.005, h*.6, z), r*.26, .95), ((x, h, z), r*.28, 1)], "ead9b4", 10, X)
         m.profile((x, h*.9, z), [(0, r*.3, .7), (-.002, r*.95, .85), (.01, r, .95), (r*.45, r*.8, 1.02), (r*.7, r*.42, 1.08), (r*.78, r*.03, 1.12)], "c24a38", 20)
         for i in range(6):
             b = i*tau/6
@@ -603,7 +626,7 @@ def pumpkin_chair():
     def limit(a):
         """How far up the shell goes at an angle, as a share from the bottom to the top. 0 is the front."""
         back = .5-.5*cos(a)
-        return .47+.3*smooth(.2, .75, back)+.012*sin(9*a)
+        return .47+.3*smooth(.2, .75, back)+.007*cos(9*a)
 
     def shell(u, v, r=1.0):
         a = v*tau
@@ -611,7 +634,7 @@ def pumpkin_chair():
         rib = abs(sin(lobes*a/2))**.6
         k = r*(1-.1*(1-rib)*sin(b)**.5)
         q = .52*sin(b)**.82*k
-        return q*sin(a), .47-.47*cos(b)*(k if b > pi/2 else 1)+(0 if r == 1 else 0), q*cos(a)*.95
+        return q*sin(a), .47-.47*cos(b)*(k if b > pi/2 else 1), q*cos(a)*.95
 
     def rind(u, v):
         a = v*tau
@@ -629,18 +652,22 @@ def pumpkin_chair():
         drop = max(0, y-low)*max(0, (t-.12)/.88)
         lip = .014*sin(pi*min(1, t*6))
         y2 = max(low-.03, y+lip-drop)
-        shell_r = .52*sin(min(pi*.95, max(.3, _polar(y2))))**.82/(sqrt(x*x+(z/.95)**2) or 1)
+        reach = sqrt(x*x+(z/.95)**2) or 1
+
+        def wall(height):
+            return .52*sin(min(pi*.95, max(.3, _polar(height))))**.82/reach
+        # It starts exactly on the edge of the shell, grooves and all, and is smooth further down.
+        shell_r = wall(y2)*(1+(1/wall(y)-1)*(1-smooth(0, .3, t)))
         return x*k*shell_r, y2, z*k*shell_r
 
     def flesh(u, v):
         return mul(mix(paint("f3cf7c"), paint("e0a24c"), smooth(.05, .5, u)), (1.06-.2*u)*(1+.05*sin(57*v*tau/3)))
     sheet(m, 16, 176, inside, flesh)
-    m.profile(O, [(.365, .44, .7), (.372, .42, .8), (.373, .003, .8)], "d99a45", 40)
-    pad(m, (0, .405, .0), (.36, .035, .345), "8fa55e", r=.03, puff=.035, n=(24, 5, 24), shape=lambda p, q: (p[0]*sqrt(1-.5*q[2]**2), p[1], p[2]*sqrt(1-.5*q[0]**2)))
-    piping(m, [(.36*cos(i*tau/70), .4, .345*sin(i*tau/70)) for i in range(70)], CREAM, .01)
-    for i in range(5):
+    m.profile(O, [(.36, .43, .7), (.405, .435, .8), (.408, .42, .85), (.409, .003, .85)], "d99a45", 40, deform=lambda p, a, i, c: ((p[0], p[1], p[2]*.94), c))
+    pad(m, (0, .418, .0), (.385, .04, .36), "8fa55e", r=.03, puff=.035, n=(24, 5, 24), shape=lambda p, q: (p[0]*sqrt(1-.5*q[2]**2), p[1], p[2]*sqrt(1-.5*q[0]**2)))
+    for i in range(6):
         a = i*tau/5+.3
-        seam_flower(m, (.19*cos(a), .468, .19*sin(a)), Y, .036)
+        m.profile((.19*cos(a), .4825, .18*sin(a)) if i < 5 else (0, .491, 0), [(-.006, .012, .7), (0, .025, .9), (.008, .022, 1.05), (.011, .002, 1.05)], MUSTARD, 16)
     # The lid leans on its side, with the stalk and a vine that is still green.
     first = len(m.points)
     part = Relief()
@@ -655,9 +682,9 @@ def pumpkin_chair():
     part.sweep([((0, .06, 0), .06, .8), ((.005, .1, 0), .036, .95), ((.02, .16, .005), .029, 1), ((.055, .205, .01), .031, 1.05), ((.07, .215, .012), .02, 1.1)], "7d8a4a", 12, X,
                deform=lambda p, a, i, c: ((p[0]*(1+.1*cos(5*a)*(i < 2)), p[1], p[2]*(1+.1*cos(5*a)*(i < 2))), mul(c, 1+.08*cos(5*a))))
     put(m, part, (.5, .2, .37), spin(X, 1.17), spin(Y, .7))
-    path = bend([(-.35, .03, -.42), (-.52, .03, -.2), (-.55, .035, .1), (-.44, .03, .4), (-.24, .03, .53)], 6)
-    m.sweep([(p, .017-.00035*i, .95) for i, p in enumerate(path)], "6f8a45", 9, Y)
-    for k, (i, out) in enumerate(((5, -.13), (11, -.14), (17, -.12), (22, -.1))):
+    path = bend([(-.2, .12, -.2), (-.3, .05, -.36), (-.42, .03, -.36), (-.52, .03, -.2), (-.55, .035, .1), (-.44, .03, .4), (-.24, .03, .53)], 6)
+    m.sweep([(p, .017-.00025*i, .95) for i, p in enumerate(path)], "6f8a45", 9, Y)
+    for k, (i, out) in enumerate(((14, -.13), (20, -.14), (27, -.12), (33, -.1))):
         p = path[i]
         blade(m, p, add(p, (out*(1 if k < 3 else .3), .1, .05+(.08 if k == 3 else 0))), .085, ("6f9345", "7da04a")[k % 2], curl=.24, fold=.25, heart=.25, veins=4)
     m.sweep([(add(path[-1], (.02+.028*cos(t*.9)*(1-t/20), .02+.006*t, .028*sin(t*.9)*(1-t/20))), .0055, 1) for t in range(16)], "8fae50", 6, Y)
@@ -712,11 +739,11 @@ def deck_chair():
     plainly(m, first)
     # A roll of linen for the head.
     first = len(m.points)
-    m.profile((0, .99, -.33), [(-.2, .012, .7), (-.196, .04, .85), (-.17, .056, 1), (0, .062, 1.03), (.17, .056, 1), (.196, .04, .85), (.2, .012, .7)], "dfa544", 24, X, ref=Y,
+    m.profile((0, .99, -.285), [(-.2, .012, .7), (-.196, .04, .85), (-.17, .056, 1), (0, .062, 1.03), (.17, .056, 1), (.196, .04, .85), (.2, .012, .7)], "dfa544", 24, X, ref=Y,
               deform=lambda p, a, i, c: (p, mul(c, 1+.05*sin(6*a))))
     for s in (-1, 1):
-        m.profile((.172*s, .99, -.33), [(-.008, .055, .9), (0, .062, 1.05), (.008, .055, .9)], CREAM, 24, X, ref=Y, caps=False)
-        m.cord([(.12*s, 1.04, -.35), (.12*s, 1.11, -.395), (.12*s, 1.13, -.42)], .006, CREAM, 7, X)
+        m.profile((.172*s, .99, -.285), [(-.008, .055, .9), (0, .062, 1.05), (.008, .055, .9)], CREAM, 24, X, ref=Y, caps=False)
+        m.cord([(.12*s, 1.04, -.31), (.12*s, 1.11, -.38), (.12*s, 1.13, -.42)], .006, CREAM, 7, X)
     plainly(m, first)
     save(m, "deck_chair")
 
@@ -749,7 +776,7 @@ def bamboo_chair():
     # Joints tied with rush.
     first = len(m.points)
     for s in (-1, 1):
-        for y, z in ((.33, .285), (.33, -.3), (.645, .275)):
+        for y, z in ((.33, .283), (.33, -.318), (.645, .275)):
             for k in (-1, 0, 1):
                 m.profile((.33*s, y+.02*k, z), [(-.011, .037, .75), (0, .0425, 1), (.011, .037, .8)], "8a6a38", 16, unit((.25*k*s, 1, .3*k)), caps=False)
         for y in (.52, .97):
@@ -794,8 +821,6 @@ def hammock():
         ball(m, (s*(ends+.02), .99, 0), (.05, .05, .05), HONEY, 18)
         for k in range(4):
             m.profile((s*(ends+.005), .885+.022*k, 0), [(-.012, .038, .75), (0, .046, 1), (.012, .038, .8)], ROPE, 18, unit((.12*(-1)**k, 1, .1)), caps=False)
-        for k in range(3):
-            m.profile((.62*s, .165+.0*k, .0), [(0, .001, 1), (.001, .001, 1)], ROPE, 3)
     # The cloth hangs from a spreader at each end.
     reach = .82
     colors = ("e9d6ab", "c4604a", "e9d6ab", "3f7f74", "e9d6ab", "dfa544", "e9d6ab", "3f7f74", "e9d6ab", "c4604a", "e9d6ab")
@@ -842,7 +867,7 @@ def teacup_chair():
         """The front of the cup is broken out. 0 is the front."""
         away = abs((a+pi) % tau-pi)
         step = smooth(.52, .78, away)
-        return .46+(high-.46)*step+.02*sin(11*a)*(1-step)*smooth(.0, .3, away)+.0
+        return .46+(high-.46)*step+.02*sin(11*a)*(1-step)*smooth(.0, .3, away)
 
     def side(y):
         t = max(0, min(1, (y-.09)/(high-.09)))
@@ -881,14 +906,14 @@ def teacup_chair():
         y = rim(a)
         edge.append(((side(y)-.016)*sin(a), y+.008, (side(y)-.016)*cos(a)))
     m.sweep([(p, .0125, 1+.06*sin(4*i)) for i, p in enumerate(edge)], "e0b04a", 9, Y)
-    for start, path in ((.84, ((0, .78), (.05, .68), (.01, .6), (.09, .5))), (-.82, ((0, .74), (-.07, .65), (-.04, .57)))):
+    for start, path in ((.84, ((0, .78), (.05, .68), (.01, .6), (.05, .53))),):
         crack = bend([((side(y)+.002)*sin(start+d), y, (side(y)+.002)*cos(start+d)) for d, y in path], 4)
         m.sweep([(p, .006*(1-.6*i/len(crack)), 1) for i, p in enumerate(crack)], "e0b04a", 7, Y)
     # Foot, saucer and handle.
-    m.profile(O, [(.03, .19, .75), (.045, .2, .95), (.07, .185, .9), (.085, .22, .95)], "f3ead6", 48, caps=False)
+    m.profile(O, [(.03, .19, .75), (.045, .2, .95), (.07, .175, .9), (.09, .172, .95), (.12, .15, .9)], "f3ead6", 48, caps=False)
     plate = [(0, .24, .66), (.004, .27, .8), (.02, .3, .95), (.045, .46, 1), (.055, .51, 1.03), (.057, .517, 1.03), (.0625, .54, 1.04), (.0645, .547, 1.05), (.07, .565, 1.08), (.072, .55, 1.08), (.056, .47, 1.0), (.036, .33, .96), (.034, .003, .9)]
     m.profile(O, plate, "f3ead6", 72, deform=lambda p, a, i, c: (p, mix(c, paint("5f7f93"), .85 if i in (7, 8) else 0)))
-    handle = bend([(.44, .7, -.1), (.6, .74, -.14), (.7, .62, -.165), (.66, .45, -.155), (.52, .35, -.125), (.4, .33, -.1)], 6)
+    handle = bend([(.44, .7, -.1), (.6, .74, -.14), (.7, .62, -.165), (.66, .45, -.155), (.52, .35, -.125), (.4, .325, -.1), (.32, .33, -.08)], 6)
     m.sweep([(p, .036+.012*(abs(i/(len(handle)-1)-.5)*2)**2, .92+.1*sin(pi*i/len(handle))) for i, p in enumerate(handle)], "f3ead6", 16, Z)
     # Roses painted around the bowl.
     for i in range(8):
@@ -908,12 +933,13 @@ def teacup_chair():
     m.plane()
     plainly(m, 0)
     # Something soft to sit on.
-    m.profile(O, [(.32, .3, .6), (.34, .38, .7), (.345, .003, .7)], "d9c9a4", 40)
+    m.profile(O, [(.32, .3, .6), (.34, .335, .7), (.345, .003, .7)], "d9c9a4", 40)
     plainly(m, 0)
     pad(m, (0, .4, .0), (.335, .04, .335), "c9715a", r=.035, puff=.04, n=(24, 5, 24), shape=lambda p, q: (p[0]*sqrt(1-.5*q[2]**2), p[1], p[2]*sqrt(1-.5*q[0]**2)))
     piping(m, [(.337*cos(i*tau/70), .4, .337*sin(i*tau/70)) for i in range(70)], CREAM, .01)
     cushion(m, (0, .6, -.265), (.36, .13, .3), "5f7f93", spin(X, pi/2-.24), seed=3)
-    seam_flower(m, (0, .612, -.193), unit((0, .24, 1)), .075)
+    sewn(m, (0, .612, -.19), unit((0, .24, 1)), .06, rose_mark)
+    clean(m)
     save(m, "teacup_chair")
 
 

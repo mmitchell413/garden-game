@@ -24,8 +24,9 @@
 #   hold ACTION SECONDS hold a key: move_forward, move_back, move_left, move_right, skip_along
 #   look RIGHT UP       turn the view by degrees with the mouse
 #   face X Y Z          look directly at a world position
+#   sit PIECE           sit down on the first piece of this kind
 #   view X Y Z X Y Z [FOV]  take pictures from the first point towards the second from now on, without
-#                       the gnome and the screen. In the cottage, both count from the middle of its floor
+#                       the screen or a gnome that does not sit. In the cottage, both count from the middle of its floor
 #   ground X Z          look at the ground at this place
 #   zen [POSE]          look at Zen the cat, first in this pose: stand, sit, lie, sleep, stretch or groom
 #   junior [POSE]       the same for Junior the dog: stand, sit, lie, sleep, stretch, sniff, bow, shake or belly

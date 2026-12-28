@@ -14,6 +14,7 @@ from cottage import Relief  # noqa: E402
 from decorations import ball, beam, bloom, board, flat, hoop, side_on  # noqa: E402
 from decorations_finds import cane  # noqa: E402
 from decorations_more import put, spin  # noqa: E402
+from furniture import apple_mark, clean, fern_mark, wheat_mark  # noqa: E402
 from furniture import (BRICK, CREAM, DARK, HONEY, LINEN, MUSTARD, OAK, PINE, ROSE, SAGE, SLATE, STOUT, TAPER, TEAL, TURNED, WALNUT,  # noqa: E402
                        apron, bowed, disc, drawer, daisy_knob, grained, knob, pad, piping, plainly, planks, run, seam_flower, shaped, span, tone,
                        turned, turned_feet, vine)
@@ -24,12 +25,14 @@ from sculpted import GOLDEN, mix, smooth  # noqa: E402
 from structures import BRASS, IRON, ROPE, collar, save  # noqa: E402
 
 TONES = (HONEY, "c98a50", "d9a062", "c58448")
+# For broad tops, which the sun would bleach.
+TOPS = ("b98048", "ad7440", "bd8850", "a96f3a")
 
 
 def round_table():
     m = Relief()
     r = .56
-    planks(m, .72, .055, disc(r), r, 6, TONES, .1)
+    planks(m, .72, .055, disc(r), r, 6, TOPS, .1)
     first = len(m.points)
     hoop(m, [(((r+.002)*cos(i*tau/72), .69, (r+.002)*sin(i*tau/72)), .02, 1+.05*(i % 2)) for i in range(72)], OAK, 9)
     plainly(m, first)
@@ -58,8 +61,8 @@ def round_table():
         a = i*tau/4+pi/4-.1
         first = len(m.points)
         way = lambda q, y, w=0: (q*cos(a)-w*sin(a), y, q*sin(a)+w*cos(a))
-        m.sweep([(way(.03, .27), .06, .9), (way(.1, .2), .064, 1), (way(.19, .11, .01), .056, 1.02), (way(.29, .06, .025), .047, 1), (way(.38, .035, .02), .038, .95), (way(.44, .03, 0), .026, .9), (way(.465, .028, -.01), .008, .85)],
-                OAK, 14, Y, soften=True)
+        m.sweep([(way(-.02, .34), .05, .9), (way(.06, .29), .066, .96), (way(.15, .225), .072, 1.02), (way(.23, .13), .05, 1), (way(.31, .062), .038, .97), (way(.39, .037), .041, 1), (way(.455, .034), .05, 1.04), (way(.5, .03), .036, 1), (way(.515, .026), .01, .9)],
+                OAK, 18, Y, deform=lambda p, b, k, c: ((p[0], max(.004, p[1]), p[2]), mul(c, 1+.1*sin(3*b)*(1 < k < 7))), soften=True)
         grained(m, first, "lengthwise" if abs(sin(a)) > .7 else "board", .2*i)
     first = len(m.points)
     m.profile(O, [(.385, .08, .75), (.39, .094, 1), (.42, .096, 1.05), (.426, .08, .8)], TEAL, 28, caps=False)
@@ -88,10 +91,10 @@ def farm_table():
     beam(m, (-.8, .13, 0), (.8, .13, 0), .07, .05, WALNUT, .5, "board", Y)
     for s in (-1, 1):
         beam(m, (.82*s, .13, -.22), (.82*s, .13, .22), .06, .05, WALNUT, .7, "lengthwise", Y)
-    # Wheat and daisies along the front.
+    # A vine with sheaves of wheat along the front.
     for s in (1, -1):
         m.plane((0, .62, .282*s), (s, 0, 0), Y)
-        vine(m, [(-.62+.062*i, .012*sin(i*1.25)) for i in range(21)], -.001, .034, blooms=((0, 0, .055, CREAM), (-.37, .004, .04, "e2b04c"), (.37, .004, .04, "e2b04c")))
+        vine(m, [(-.62+.062*i, .012*sin(i*1.25)) for i in range(21)], -.001, .034, blooms=((0, -.004, .055, wheat_mark), (-.37, .0, .04, wheat_mark), (.37, .0, .04, wheat_mark)))
     m.plane()
     # A linen runner with a stitched edge hangs over both ends.
     first = len(m.points)
@@ -125,13 +128,13 @@ def farm_table():
 
 def clover_table():
     m = Relief()
-    green, pale = "6f9550", "b5cf86"
+    green, pale = "6f9550", "d3e6a8"
     # Four hearts around one middle make a lucky leaf.
     reach = .235
     for i in range(4):
         a = i*tau/4+pi/4
         way, side = (cos(a), 0, -sin(a)), (sin(a), 0, cos(a))
-        m.plane(add(mul(way, .285), (0, .62, 0)), mul(side, -1), way)
+        m.plane(add(mul(way, .285), (0, .62, 0)), side, way)
         outline = []
         for k in range(40):
             t = k*tau/40
@@ -140,7 +143,7 @@ def clover_table():
             outline.append((x*reach*1.02, y*reach*1.18+.01))
         first = len(m.points)
         color = (green, "78a058")[i % 2]
-        shaped(m, outline, -.045, .003, color, .013, .0, shade=lambda k, b: mul(mix(paint(color), paint(pale), .6*(.6 < k < .7)), 1.04-.08*k))
+        shaped(m, outline, -.045, .003, color, .013, .0, shade=lambda k, b: mul(mix(paint(color), paint(pale), .85*(.6 < k < .7)), 1.04-.08*k))
         for s in (-1, 1):
             for t in (.0, .33, .66):
                 m.sweep([(m.pos(s*reach*q*(.35+.5*t), reach*(-.9+q*(.75+.75*t)+.5*t), .0065), .0055*(1-.5*q), 1) for q in (0, .35, .7, 1)], "a9c67c", 6, m.n)
@@ -283,7 +286,7 @@ def reel_table():
     r, high = .36, .52
     for y0, y1 in ((0, .065), (high-.065, high)):
         first = len(m.points)
-        m.profile(O, [(y0, r-.012, .75), (y0+.012, r, .92), (y1-.012, r, 1.02), (y1-.003, r-.006, 1.08), (y1, r-.016, 1.05), (y1, .003, 1)], "e0b67c", 64)
+        m.profile(O, [(y0, r-.012, .75), (y0+.012, r, .92), (y1-.012, r, 1.02), (y1-.003, r-.006, 1.08), (y1, r-.016, 1.05), (y1, .003, 1)], "c4965a", 64)
         grained(m, first, "board", .3+y0)
     m.profile(O, [(.06, .2, .7), (.075, .17, .9), (.09, .16, 1), (high-.09, .16, 1), (high-.075, .17, .9), (high-.06, .2, .7)], HONEY, 32, caps=False)
     first = len(m.points)
@@ -353,7 +356,7 @@ def split_log_table():
             t = -1+2*k/16
             w = edge(x, 1) if t > 0 else edge(x, 4)
             rim = smooth(.72, .95, abs(t))
-            row.append(m.point((x, top-.022*(abs(t) > .99)-.004*rim, t*w), mix(paint("cf9355"), paint("ecca8f"), rim)))
+            row.append(m.point((x, top-.022*(abs(t) > .99)-.004*rim, t*w), mix(paint("b47c42"), paint("d6b072"), rim)))
         rows.append(row)
     for a, b in zip(rows, rows[1:]):
         for k in range(16):
@@ -397,9 +400,9 @@ def split_log_table():
     part = Relief()
     shelf_fungus(part, pi/2, .0, 0, .075)
     shelf_fungus(part, pi/2+.3, .0, .06, .05)
-    put(m, part, (-.3, top-.085, .22))
+    put(m, part, (-.3, top-.085, .19))
     plainly(m, first)
-    moss(m, (-.42, top-.05, .235), .07, 6, .035)
+    moss(m, (-.42, top-.06, .2), .07, 7, .035)
     save(m, "split_log_table")
 
 
@@ -427,14 +430,6 @@ def hall_table():
             first = len(m.points)
             m.sweep(path, OAK, 14, X, soften=True)
             grained(m, first, "upright", .3+.2*sx+z)
-            first = len(m.points)
-            m.plane((.476*sx, .68, z+.05), X, Y) if out == 1 else None
-            if out == 1:
-                sprig(m, 0, .0, .0, pi/2, .05, .022, SAGE, .014)
-                for k in (-1, 1):
-                    sprig(m, .02*k, -.03, 0, pi/2-.6*k, .034, .014, "9db285", .012)
-            m.plane()
-            plainly(m, first)
     # A low shelf of willow rods.
     for i in range(9):
         z = -.13+.03*i
@@ -445,14 +440,20 @@ def hall_table():
     z = front(0)
     m.plane((0, .68, z-.004), X, Y)
     shaped(m, [(.15*cos(t), .05*sin(t)) for t in (i*tau/30 for i in range(30))], -.01, .008, TEAL, .006, .002, both=False)
-    flower(m, 0, 0, .009, .042, CREAM)
     for s in (-1, 1):
-        sprig(m, .075*s, 0, .008, 0 if s > 0 else pi, .036, .015, "a9c090", .01)
+        fern_mark(m, .008*s, -.004, .009, .12, s)
+    ball(m, m.pos(0, 0, .01), (.014, .014, .009), "e9ae3c", 14)
     plainly(m, first)
-    # A bowl for the keys.
+    # A bowl for the keys, and two letters for the post.
     m.plane()
     first = len(m.points)
     m.profile((-.32, .8, .0), [(0, .045, .7), (.006, .055, .9), (.03, .085, 1), (.05, .1, 1.08), (.053, .096, 1.1), (.032, .075, .85), (.014, .045, .75), (.012, .002, .75)], "5f7f93", 32)
+    for turn, x, z, y, color in ((.3, -.16, .05, .8, "e2b8a0"), (-.2, -.14, .03, .807, "f3e4c3")):
+        m.plane((x, y, z), (cos(turn), 0, -sin(turn)), (-sin(turn), 0, -cos(turn)))
+        m.slab([(-.06, -.04), (.06, -.04), (.06, .04), (-.06, .04)], 0, .006, color, .002, closed=True)
+        m.cord([m.pos(-.058, .038, .0065), m.pos(0, -.004, .007), m.pos(.058, .038, .0065)], .002, "c9a87c", 5, Y)
+        ball(m, m.pos(0, -.004, .007), (.011, .004, .011), BRICK, 12)
+    m.plane()
     for i in range(3):
         a = .6+i*1.9
         p = (-.32+.03*cos(a), .826+.006*i, .03*sin(a))
@@ -480,7 +481,7 @@ def parasol_table():
         first = len(m.points)
         m.sweep([(p, .027+.006*(k in (0, 1)), .85+.18*k/len(path)) for k, p in enumerate(path)], TEAL, 12, Y)
         ball(m, (.445*cos(a), .018, .445*sin(a)), (.045, .02, .045), "2f655d", 16)
-        curl = [(.2*cos(a)+.05*(1-t/22)*cos(a)*cos(t*.45), .2+.05*(1-t/22)*sin(t*.45), .2*sin(a)+.05*(1-t/22)*sin(a)*cos(t*.45)) for t in range(18)]
+        curl = [(.228*cos(a)+.05*(1-t/22)*cos(a)*cos(t*.45), .2+.05*(1-t/22)*sin(t*.45), .228*sin(a)+.05*(1-t/22)*sin(a)*cos(t*.45)) for t in range(18)]
         m.sweep([(p, .0095, 1) for p in curl], TEAL, 8, Y)
         plainly(m, first)
     first = len(m.points)
@@ -513,7 +514,7 @@ def parasol_table():
         g = (v*gores*3) % 1
         drop = .055+.045*sin(pi*g)**.6
         k = 1+.012*u
-        return x*k, y-drop*u, z*k
+        return x*k, y+.014-(drop+.014)*u, z*k
     sheet(m, 5, 288, valance, lambda u, v: mul(paint((CREAM, "c9604c")[int(v*gores) % 2]), .92+.1*u), back=.01)
     m.sweep([(add(valance(1, i/288), (0, .0, 0)), .0085, 1) for i in range(289)], TEAL, 7, Y)
     for i in range(gores):
@@ -543,7 +544,7 @@ def writing_desk():
         for sz in (-1, 1):
             turned(m, (.545*sx, 0, .235*sz), (.545*sx, .655, .235*sz), .042, OAK, TURNED, .3+.2*sx+.1*sz)
     for x in (-.255, .255):
-        drawer(m, x, .592, .44, .115, .27, TEAL, .2, lambda m, at: daisy_knob(m, at, .036))
+        drawer(m, x, .592, .44, .115, .27, TEAL, .2, lambda m, at: knob(m, at, .024))
     m.cord([(-.54, .12, -.23), (.54, .12, -.23)], .018, WALNUT, 10, Y)
     for s in (-1, 1):
         m.cord([(.545*s, .12, -.23), (.545*s, .12, .23)], .018, WALNUT, 10, X)
@@ -553,12 +554,10 @@ def writing_desk():
     for i, x in enumerate((-.57, -.3, -.03, .24, .57)):
         first = len(m.points)
         side_on(m, x)
-        m.slab([(.3, y0), (.3, y1), (.17, y1), (.13, y1-.06), (.12, y0+.07), (.1, y0)][::-1], -.011, .011, OAK, .005, closed=True)
+        m.slab([(.3, y0+.002), (.3, y1), (.17, y1), (.13, y1-.06), (.12, y0+.07), (.1, y0+.002)][::-1], -.011, .011, OAK, .005, closed=True)
         grained(m, first, "upright", .2*i)
         m.plane()
-    board(m, 0, .845, .56, .018, back, -.14, HONEY, .2)
-    m.plane((0, .84, 0), X, Y)
-    m.plane()
+    board(m, 0, .845, .56, .018, back+.02, -.14, HONEY, .2)
     flat(m, y1+.012)
     first = len(m.points)
     m.slab([(-.6, .13), (.6, .13), (.6, .32), (-.6, .32)], -.018, .008, HONEY, .008, closed=True)
@@ -605,7 +604,7 @@ def writing_desk():
         m.plane(add((-.08, .702, .07), mul(u, s*.076)), u, mul(w, -1))
         m.slab([(-.08, -.108), (.08, -.108), (.08, .108), (-.08, .108)], -.004, .006, "8a4f3a", .003, closed=True)
     # A sketch of a sprout on the other page.
-    m.plane(add((-.08, .7275, .07), mul(u, .072)), u, mul(w, -1))
+    m.plane(add((-.08, .7335, .07), mul(u, .072)), u, mul(w, -1))
     m.cord([m.pos(0, .01, 0), m.pos(.004, .04, 0), m.pos(0, .065, -.0)], .0025, "6d8b50", 5, Y)
     sprig(m, .02, .066, -.001, .5, .022, .01, "7d9a5a", .004)
     sprig(m, -.02, .062, -.001, pi-.5, .022, .01, "93ad68", .004)
@@ -656,16 +655,16 @@ def bamboo_table():
             for y in (high-.05, .15):
                 for k in (-1, 0, 1):
                     m.profile((.41*sx, y+.018*k, .26*sz), [(-.01, .038, .75), (0, .0445, 1), (.01, .038, .8)], "8a6a38", 16, unit((.3*k*sx, 1, .3*sz*k)), caps=False)
-    # Two shells and a frangipani on the shelf.
+    # A shell on the shelf.
     from decorations_finds import whelk
     whelk(m, (.18, .21, .1), unit((.8, .25, .5)), .05, ("f3dfc2", "dba58a", "c98a6c"))
     plainly(m, first)
+    # And half a coconut somebody drank from.
     first = len(m.points)
-    at = (-.12, .185, .12)
-    for i in range(5):
-        a = i*tau/5
-        blade(m, (at[0]+.008*cos(a), at[1]+.006, at[2]+.008*sin(a)), (at[0]+.075*cos(a+.25), at[1]+.03, at[2]+.075*sin(a+.25)), .031, "fbf0dc", curl=.12, fold=.3, veins=0, point=.3, rows=8, columns=6)
-    m.profile((at[0], at[1]+.006, at[2]), [(0, .017, 1), (.009, .012, 1.05), (.012, .001, 1.05)], "f0bb48", 12)
+    at = (-.14, .182, .1)
+    m.profile(at, [(0, .03, .7), (.01, .05, .85), (.035, .068, .97), (.062, .07, 1), (.07, .066, 1.05)], "7a5236", 28, caps=False, deform=lambda p, a, i, c: (p, mul(c, 1+.12*sin(21*a+2*i))))
+    m.profile(at, [(.07, .067, 1.02), (.0705, .054, 1.05), (.05, .05, .95), (.0485, .002, .95)], "f7ecd2", 28, caps=False)
+    m.cord([add(at, (.01, .05, 0)), add(at, (.05, .15, .01))], .0065, "c4604a", 8, Z)
     plainly(m, first)
     save(m, "bamboo_table")
 

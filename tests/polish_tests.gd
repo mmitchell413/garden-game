@@ -1530,26 +1530,31 @@ func _test_craft_card(menu: GardenMenu, small: SubViewport, room: Vector2) -> vo
 	for i in 4:
 		await get_tree().process_frame
 	var ids := ways._ids.duplicate()
-	ways._tiles[ids.find("cone_garland")].grab_focus()
-	for next: String in ["drying_rack", "log_basket"]:
+	ways._tiles[ids.find("willow_mat")].grab_focus()
+	for next: String in ["flower_vase", "cone_garland"]:
 		small.push_input(_key(KEY_RIGHT))
-		_equal(ways._chosen[ways._page], next, "the arrow keys go past the drying rack")
+		_equal(ways._chosen[ways._page], next, "the arrow keys go past the vase")
 	ways._tiles[0].grab_focus()
 	small.push_input(_key(KEY_PAGEDOWN))
-	_equal(PieceKind.find(ways._chosen[ways._page]).shelf, "lights", "Page Down goes to the next sort")
+	_equal(PieceKind.find(ways._chosen[ways._page]).shelf, "tables", "Page Down goes to the next sort")
+	for i in 3:
+		await get_tree().process_frame
+	_check(absf(ways._tiles[ids.find("picnic_table")].global_position.y - ways._scroll.global_position.y) < 60.0, "and brings all of it into view")
 	small.push_input(_key(KEY_PAGEUP))
 	_equal(ways._chosen[ways._page], ids[0], "and Page Up back")
-	menu._craft._look_at("flower_vase")
+	menu._craft._look_at("drying_rack")
 	menu._craft._focus_chosen()
 	for step: Array in [[KEY_RIGHT, 0], [KEY_RIGHT, 1], [KEY_LEFT, 0]]:
 		small.push_input(_key(step[0]))
 		_equal(small.gui_get_focus_owner(), menu._craft._turns[step[1]], "the arrow keys reach the flower arrows")
+	menu._craft._look_at("flower_vase")
 	menu._craft._filling["flower_vase"] = "marigold"
 	menu._craft._show_details()
 	_check(not menu._craft._place.visible, "only what is shown can be placed")
 	menu._craft._filling["flower_vase"] = "tulip"
 	menu._craft._show_details()
 	_check(menu._craft._place.visible, "and the vase of tulips is ready")
+	menu._craft._turns[0].grab_focus()
 	small.push_input(_key(KEY_DOWN))
 	_check(small.gui_get_focus_owner() in [menu._craft._act, menu._craft._place], "down goes on to the buttons: %s" % small.gui_get_focus_owner())
 	market.stores = kept[0]

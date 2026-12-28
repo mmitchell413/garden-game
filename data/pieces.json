@@ -237,7 +237,7 @@
 		"cost": 0, "craft": {"wood": 6}, "note": "Seed books, a jar and a gap for one more. A vase fits on top."
 	},
 	"rocking_chair": {
-		"name": "rocking chair", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "seats": [[0, 0.43, 0.06, 0]], "foot": [0.8, 1.1],
+		"name": "rocking chair", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[0, 0.43, 0.06, 0]], "foot": [0.8, 1.1],
 		"cost": 0, "craft": {"wood": 5, "willow": 2}, "note": "Rocks while you sit, and a little while after you hop off."
 	},
 	"flower_vase": {
@@ -557,11 +557,11 @@
 		"cost": 0, "craft": {"wool": 4, "wood": 1}, "note": "A sunflower stitched into scraps of the summer sky."
 	},
 	"bedside_crate": {
-		"name": "bedside crate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "top": [0.74, 0.569, 0.5], "tall": 0.57, "foot": [0.77, 0.54],
+		"name": "bedside crate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "storage", "top": [0.74, 0.569, 0.5], "tall": 0.57, "foot": [0.77, 0.54],
 		"cost": 0, "craft": {"wood": 3, "willow": 1}, "note": "Books and knitting within reach. Leave a flower on top for the morning."
 	},
 	"woolly_footstool": {
-		"name": "woolly footstool", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "seats": [[0, 0.37, 0, 0]], "foot": [0.66, 0.56],
+		"name": "woolly footstool", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[0, 0.37, 0, 0]], "foot": [0.66, 0.56],
 		"cost": 0, "craft": {"wool": 4, "wood": 2}, "note": "Three parts goat, one part stool."
 	},
 	"willow_basket": {
@@ -642,7 +642,7 @@
 	},
 	"acorn_stool": {
 		"name": "acorn stool", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "leans": true, "seats": [[0, 0.5, 0, 0]], "tall": 0.52, "foot": [0.55, 0.55],
-		"cost": 0, "craft": {"wood": 2, "willow": 1}, "note": "The cap is the cushion. A squirrel has asked about it twice."
+		"cost": 0, "craft": {"wood": 2, "pinecone": 1}, "note": "The cap is the cushion. A squirrel has asked about it twice."
 	},
 	"tomato_pouf": {
 		"name": "tomato pouf", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[0, 0.425, 0.05, 0]], "tall": 0.48, "foot": [0.76, 0.74],
@@ -669,7 +669,7 @@
 		"cost": 0, "craft": {"pumpkin": 2, "willow": 2}, "note": "Grown, scooped out and lined with something soft."
 	},
 	"deck_chair": {
-		"name": "deck chair", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "leans": true, "seats": [[0, 0.31, 0, 0]], "tall": 1.17, "foot": [0.76, 0.9],
+		"name": "deck chair", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "leans": true, "seats": [[0, 0.37, 0.12, 0]], "tall": 1.17, "foot": [0.76, 0.9],
 		"cost": 0, "craft": {"wood": 3, "willow": 2}, "note": "Striped canvas, for sitting back and watching things grow."
 	},
 	"bamboo_chair": {
@@ -678,22 +678,22 @@
 	},
 	"hammock": {
 		"name": "hammock", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "outdoors": true, "leans": true, "seats": [[0, 0.4, 0.04, 0]], "tall": 1.05, "foot": [2.5, 0.84],
-		"cost": 0, "craft": {"wood": 4, "willow": 4}, "note": "Strung between two forked branches. Mind how you get out."
+		"cost": 0, "craft": {"wood": 4, "willow": 4}, "note": "Slung from a curved wooden stand. Mind how you get out."
 	},
 	"teacup_chair": {
-		"name": "teacup chair", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[0, 0.479, 0.08, 0]], "tall": 0.85, "foot": [1.16, 1.05],
+		"name": "teacup chair", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[0, 0.5, 0.0, 0]], "tall": 0.85, "foot": [1.16, 1.05],
 		"cost": 0, "craft": {"clay": 7, "willow": 1}, "note": "A cup from a very big tea set, with a cushion at the bottom."
 	},
 	"round_table": {
 		"name": "round table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "top": [0.76, 0.72, 0.76], "tall": 0.76, "foot": [0.95, 0.95],
-		"cost": 0, "craft": {"wood": 5}, "note": "Seats four gnomes if they keep their elbows in."
+		"cost": 0, "craft": {"wood": 5}, "note": "Pull up four chairs, and keep your elbows in."
 	},
 	"farm_table": {
-		"name": "long farm table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "top": [1.8, 0.762, 0.24], "tall": 0.78, "foot": [2.0, 0.66],
+		"name": "long farm table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "top": [1.7, 0.762, 0.24], "tall": 0.78, "foot": [2.0, 0.66],
 		"cost": 0, "craft": {"wood": 8, "willow": 2}, "note": "Long enough for the whole harvest, and for everybody who picked it."
 	},
 	"clover_table": {
-		"name": "clover table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "leans": true, "top": [0.36, 0.665, 0.36], "tall": 0.75, "foot": [0.8, 0.8],
+		"name": "clover table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "leans": true, "top": [0.36, 0.627, 0.36], "tall": 0.75, "foot": [0.8, 0.8],
 		"cost": 0, "craft": {"wood": 4, "willow": 1}, "note": "Four leaves, so whatever you put on it is lucky."
 	},
 	"toadstool_table": {
@@ -714,7 +714,7 @@
 	},
 	"hall_table": {
 		"name": "hall table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "backed": true, "top": [0.6, 0.8, 0.24], "top_offset": 0.16, "tall": 0.87, "foot": [1.04, 0.44],
-		"cost": 0, "craft": {"wood": 4, "clay": 1}, "note": "A narrow table for keys, letters and one good vase."
+		"cost": 0, "craft": {"wood": 4, "clay": 1}, "note": "Keys go in the bowl. There is room beside it for a vase."
 	},
 	"parasol_table": {
 		"name": "parasol table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "outdoors": true, "top": [0.3, 0.72, 0.6], "top_offset": 0.32, "tall": 2.15, "foot": [1.1, 1.1],
@@ -734,7 +734,7 @@
 	},
 	"matchbox_drawers": {
 		"name": "matchbox drawers", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "storage", "backed": true, "top": [0.8, 0.86, 0.4], "tall": 0.92, "foot": [1.02, 0.68],
-		"cost": 0, "craft": {"wood": 5, "clay": 2}, "note": "Six matchboxes with beads for handles. One is all buttons."
+		"cost": 0, "craft": {"wood": 5, "clay": 2}, "note": "Six matchboxes with beads for handles. The open one is all buttons."
 	},
 	"blanket_chest": {
 		"name": "blanket chest", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "storage", "backed": true, "tall": 0.85, "foot": [1.17, 0.72],
@@ -761,7 +761,7 @@
 		"cost": 0, "craft": {"wood": 3, "willow": 2}, "note": "A spare hat, a long scarf and a satchel, all within reach."
 	},
 	"wall_shelf": {
-		"name": "wall shelf", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "storage", "hangs": true, "top": [0.56, 0.3, 0.08], "top_offset": 0.18, "tall": 0.6, "foot": [1.04, 0.26],
+		"name": "wall shelf", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "storage", "hangs": true, "top": [0.56, 0.3, 0.16], "top_offset": 0.18, "tall": 0.6, "foot": [1.04, 0.26],
 		"cost": 0, "craft": {"wood": 3, "willow": 1}, "note": "Hangs on a wall of the cottage. Small things can stand on it."
 	},
 	"washstand": {

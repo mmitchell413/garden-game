@@ -139,15 +139,21 @@ cart back or swing the mouse gate. After a shower, look for footprints between t
 twig washing line and a nearby mouse door. The door is still under **Yard art**.
 
 Find the checked blanket, lidded hamper and four mugs under **Home comforts**.
-The boot bench is under **Seats and tables**. Put a footprint mat under it and hang
+The boot bench is under **Seats**. Put a footprint mat under it and hang
 crooked hat pegs above. To make a picture, choose **Framed pressed bloom** in Craft,
 pick a flower from your harvest and hang the frame on a cottage wall.
 Wren teaches friends to make the umbrella crock. Under **Kitchen and pantry**, try
 Bramble's pie safe with jam crocks on top and copper pans on the wall above.
 Put the dough trough nearby and set the bread board and pie stand on a table.
 **Home comforts** also has flower crown pegs, a boot scraper that brushes your boots
-as you cross it, a bedside crate and a patchwork wall quilt. Gather wool in Alpine
+as you cross it and a patchwork wall quilt. The bedside crate is under **Cupboards and shelves**. Gather wool in Alpine
 Ledge to discover the quilt. The crate has space on top for a little planter.
+
+Forty pieces of furniture fill three shelves in Craft: **Seats**, **Tables and desks** and
+**Cupboards and shelves**, with a bluebell lamp under **Lights**. Look at a wall and cupboards turn
+their back to it by themselves. Small things such as a vase or a candle go on top of most tables,
+and on the wall shelf. The cottage clock tells the time of the garden, and the stone hearth
+lights itself when it gets dark.
 
 Open **Journal → Ribbons** for eight shared garden goals. Select a rosette to see
 how to earn it and what is still missing. Your ribbons hang on the wooden rack
@@ -591,6 +597,10 @@ Godot reimport the meshes. Wood and stone pigments pass through `oak_tone` and `
 Finish with `blender --background --python tools/models/finish.py` after running any model script.
 It rounds off the plainest models and paints soft shade into their creases. Models that already
 have it are skipped, so it only touches the ones you rebuilt.
+
+Run `furniture_seats.py`, `furniture_tables.py` and `furniture_rooms.py` in `tools/models/` the
+same way for the furniture. They share their joinery, cushions and painted flowers in `furniture.py`,
+and take a selection after `--`. Keep the boxes in `src/world/furniture_solids.gd` in step with them.
 
 Run `blender --background --python tools/models/play.py` to build the play trail, picnic
 and cottage entry pieces. Run `blender --background --python tools/models/pantry.py`

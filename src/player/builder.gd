@@ -629,7 +629,8 @@ func _aim_free() -> void:
 		var sample := garden.moved_decor(carrying, _stand, _turn) if carrying else DecorSpots.create(kind(), _stand, _turn, true)
 		if not carrying and kind().placing == PieceKind.Placing.LINE:
 			sample["length"] = DecorSpots.PANEL_DEPTH
-		_stand = DecorSpots.slid_in(sample)
+		# Something on a shelf can touch the wall behind it.
+		_stand = DecorSpots.slid_in(sample, DecorSpots.WALLS if DecorSpots.is_on_any(garden, sample) else DecorSpots.ROOM_HALF)
 	if held.is_fence and held.placing == PieceKind.Placing.FIXED:
 		_onward = _join_gate()
 	if carrying:
@@ -656,7 +657,8 @@ func _aim_free() -> void:
 		if _reason == "" and not DecorSpots.is_on(_planned[0], below):
 			piece = 0
 	elif piece and _onward == Vector3.ZERO:
-		_reason = "There is already %s here" % garden.layout.kind_of(piece).with_article()
+		var there := garden.layout.kind_of(piece)
+		_reason = "There is no room on the %s for this" % there.title if held.is_small and _is_full(there) else "There is already %s here" % there.with_article()
 	if not piece and not carrying and not inside and _reason != "":
 		# A bed or a tap that is in the way can be moved from here too.
 		piece = _piece_at(MapData.square_at(_stand))
@@ -671,6 +673,11 @@ func _aim_free() -> void:
 			_fitting = []
 		_view.show_free_ghost(_planned, _fitting)
 	_view.show_chosen(piece)
+
+
+## Furniture that looks as if small things could go on it, but is taken up by its own.
+func _is_full(there: PieceKind) -> bool:
+	return there.top == Vector3.ZERO and there.shelf in ["tables", "storage"]
 
 
 ## Where a fence would end. One press without a drag leads on from the fence it joins.
@@ -763,6 +770,8 @@ func _ground_looked_at() -> Vector3:
 		if _is_backed:
 			_turn = atan2(away.x, away.z)
 		var beside: Vector3 = hit["position"] + away * _from_wall()
+		if _is_backed and not _in_hand().is_small and _belt.in_own_home():
+			beside += away * DecorSpots.past_shelves(_in_hand(), hit["position"] - _origin(), _turn)
 		hit = _cast(beside, beside + Vector3.DOWN * 8.0)
 		if hit.is_empty() or hit["normal"].y < FLAT_ENOUGH:
 			return UNSEEN
@@ -795,13 +804,16 @@ func _why_no_space() -> String:
 	for one in _planned:
 		if DecorSpots.is_over(one, _gnome.position):
 			return "Step aside first"
-	if _planned[0].has("length") or _in_hand().hangs or _is_backed:
+	var held := _in_hand()
+	if _planned[0].has("length") or held.hangs or (_is_backed and held.is_small) or DecorSpots.is_on_any(Session.garden, _planned[0]):
 		return ""
 	var foot := DecorSpots.foot_of(_planned[0])
-	_box.size = Vector3(foot.half.x * 1.5, 0.5, foot.half.y * 1.5)
+	# Tall furniture against a wall can meet a window sill or a shelf higher up.
+	var high := maxf(held.tall - 0.35, 0.5) if _is_backed else 0.5
+	_box.size = Vector3(foot.half.x * 1.5, high, foot.half.y * 1.5)
 	var space := PhysicsShapeQueryParameters3D.new()
 	space.shape = _box
-	space.transform = BuildView.pose_of(_planned[0]).translated_local(Vector3.UP * 0.55)
+	space.transform = BuildView.pose_of(_planned[0]).translated_local(Vector3.UP * (0.3 + high / 2.0))
 	space.collision_mask = Gnome.WORLD_LAYER
 	space.exclude = _view.free_bodies()
 	return "" if get_world_3d().direct_space_state.intersect_shape(space, 1).is_empty() else "Something is in the way"
@@ -904,7 +916,7 @@ func _free_prompt() -> String:
 	if _reason == "":
 		var turn := "        {right_tool}   Turn it" if _onward == Vector3.ZERO and not kind().hangs else ""
 		lines.append("%s   Place %s, %s%s" % ["{drag}" if _is_dragged_out() else "{use_tool}", kind().with_article(), _free_price(), turn])
-	elif not piece or not Session.garden.layout.kind_of(piece).is_free() or (kind().is_small and Session.garden.layout.kind_of(piece).top != Vector3.ZERO):
+	elif not piece or not Session.garden.layout.kind_of(piece).is_free() or (kind().is_small and (Session.garden.layout.kind_of(piece).top != Vector3.ZERO or _is_full(Session.garden.layout.kind_of(piece)))):
 		lines.append(_reason)
 	if piece:
 		lines.append_array(_piece_lines())

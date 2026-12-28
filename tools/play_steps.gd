@@ -110,6 +110,14 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				Session.garden.market.store(kind.id, -1)
 				return true
 			Session.decorate(kind.id, stand, stand, turn, is_inside)
+		"sit":
+			# On the first piece of this kind, wherever it stands.
+			for id in Session.garden.layout.pieces:
+				if Session.garden.layout.pieces[id]["kind"] == rest:
+					Session.sit(id, 0)
+					await _frames(30)
+					return true
+			return false
 		"alone":
 			# Asks every companion to stay out of the picture.
 			for id: String in Market.COMPANIONS:
@@ -573,5 +581,8 @@ func _view_from(words: PackedStringArray) -> void:
 	camera.fov = words[7].to_float() if words.size() > 7 else 60.0
 	camera.look_at_from_position(origin + at, origin + to)
 	camera.make_current()
-	_own().hide()
+	# Somebody who sits down belongs in the picture.
+	_own().visible = Session.seated.has(Session.own_id())
+	if _own().visible:
+		_own()._model.set_shadow_only(false)
 	main._hud.hide()

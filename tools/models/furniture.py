@@ -37,6 +37,13 @@ def plainly(m, first):
         m.regions.setdefault(i, (0, 0))
 
 
+def clean(m, first=0):
+    """Smooth things such as glass, china and close felt, without the brush strokes that other plain parts get."""
+    for i in range(first, len(m.points)):
+        if m.regions.get(i, (0, 0))[0] == 0:
+            m.regions[i] = (27, 0)
+
+
 def grained(m, first, way, seed):
     """Everything since "first" is one piece of wood, with its grain along "way": board, upright or lengthwise."""
     for i in range(first, len(m.points)):
@@ -115,7 +122,7 @@ def shaped(m, outline, back, front, color, bevel=.012, rise=0.0, both=True, shad
     lip = bevel/reach
     deep = min(bevel, .45*(front-back))
     rows = [(back+rise*.0, .5, .74), (back, 1-lip, .74), (back+deep, 1, .84), (front-deep, 1, .97), (front-deep*.3, 1-lip*.35, 1.07), (front, 1-lip, 1.03)]
-    rows += [(front+rise*(1-k**2.4), k*(1-lip), 1.0) for k in (.86, .66, .44, .22)]
+    rows += [(front+rise*(1-k**2.4), k*(1-lip), 1.0) for k in ((.94, .86, .76, .66, .55, .44, .33, .22, .11) if rise > .012 else (.86, .66, .44, .22))]
     if not both:
         rows = rows[1:]
     rings = []
@@ -407,6 +414,84 @@ def seam_flower(m, at, facing, r, color=CREAM):
     plainly(m, first)
 
 
+# Motifs in low relief on the current plane, each about as big as a flower of that size.
+
+def acorn_mark(m, x, y, z, r, color="d9a04e"):
+    for s in (-1, 1):
+        sprig(m, x+r*.75*s, y+r*.5, z, pi/2-.95*s, r*.62, r*.26, (SAGE, "93ad68")[s > 0], r*.2)
+    sprig(m, x, y-r*.22, z+r*.05, -pi/2, r*.74, r*.46, color, r*.32)
+    sprig(m, x, y+r*.28, z+r*.12, 0, r*.58, r*.27, "8d5c38", r*.34)
+    m.cord([m.pos(x, y+r*.45, z+r*.2), m.pos(x+r*.1, y+r*.85, z+r*.2)], r*.09, "8d5c38", 6, X)
+
+
+def apple_mark(m, x, y, z, r, color="c4483a"):
+    ball(m, m.pos(x, y-r*.1, z), (r*.72, r*.68, r*.34), color, 18)
+    m.cord([m.pos(x, y+r*.4, z+r*.2), m.pos(x+r*.1, y+r*.85, z+r*.2)], r*.09, "7a4c30", 6, X)
+    sprig(m, x+r*.42, y+r*.68, z+r*.12, .35, r*.42, r*.2, "6d8b50", r*.14)
+
+
+def berry_mark(m, x, y, z, r, color="b9503c"):
+    for s in (-1, 1):
+        sprig(m, x+r*.7*s, y+r*.45, z, pi/2-1.1*s, r*.6, r*.25, (SAGE, "93ad68")[s > 0], r*.18)
+    for a in (.52, 2.62, 4.71):
+        ball(m, m.pos(x+r*.36*cos(a), y-r*.05+r*.36*sin(a), z+r*.08), (r*.35, r*.35, r*.28), color, 14)
+
+
+def heart_mark(m, x, y, z, r, color="c4604a"):
+    shaped(m, [(x+r*.95*sin(t)**3, y+r*(.82*cos(t)-.3*cos(2*t)-.12*cos(3*t))) for t in (i*tau/30 for i in range(30))], z-.004, z+r*.12, color, r*.12, r*.12, both=False)
+
+
+def sun_mark(m, x, y, z, r, color="eeb644"):
+    for i in range(12):
+        a = i*tau/12
+        long = r*(.3 if i % 2 else .22)
+        sprig(m, x+(r*.95-long)*cos(a), y+(r*.95-long)*sin(a), z, a, long, r*.11, color, r*.12)
+    ball(m, m.pos(x, y, z), (r*.46, r*.46, r*.2), "f2c45a", 22)
+
+
+def wheat_mark(m, x, y, z, r, color="e0b04e"):
+    for turn in (-.5, 0, .5):
+        way = (sin(turn), cos(turn))
+        foot = (x, y-r)
+        m.cord([m.pos(foot[0], foot[1], z+.002), m.pos(foot[0]+way[0]*r*1.2, foot[1]+way[1]*r*1.2, z+.002)], r*.05, "c49c58", 5, X)
+        for k in range(4):
+            q = r*(1.05+.24*k)
+            for s in (-1, 1):
+                sprig(m, foot[0]+way[0]*q+s*way[1]*r*.12, foot[1]+way[1]*q-s*way[0]*r*.12, z, pi/2-turn-.45*s, r*.19, r*.085, color, r*.09)
+
+
+def fern_mark(m, x, y, z, long, side=1):
+    """A frond that runs to one side."""
+    m.cord([m.pos(x, y, z+.002), m.pos(x+side*long*.5, y+long*.07, z+.002), m.pos(x+side*long, y, z+.002)], .003, "6d8b50", 5, X)
+    for k in range(8):
+        t = .1+.11*k
+        q = long*.2*(1-t*.8)
+        for s in (-1, 1):
+            sprig(m, x+side*(long*t+q*.4), y+long*.28*t*(1-t)+s*q*.8, z, (.95*s if side > 0 else pi-.95*s), q, q*.36, ("a9c090", SAGE)[k % 2], .007)
+
+
+def rose_mark(m, x, y, z, r, color="cf6f66"):
+    for k in range(3):
+        b = .6+k*2.2
+        sprig(m, x+r*.95*cos(b), y+r*.95*sin(b), z-.003, b, r*.6, r*.27, ("7d9a5a", "93ad68", "6d8b50")[k], r*.14)
+    for ring, (q, count, size) in enumerate(((.5, 6, .45), (.24, 4, .33))):
+        for k in range(count):
+            b = k*tau/count+ring*.5
+            sprig(m, x+r*q*cos(b), y+r*q*sin(b), z+r*.1*(ring+.6), b+pi/2, r*size, r*size*.7, color, r*.2)
+    sprig(m, x, y, z+r*.34, 0, r*.2, r*.2, "b9504a", r*.13)
+
+
+def sewn(m, at, facing, r, mark, *more):
+    """A motif on cloth, turned to face a way."""
+    first = len(m.points)
+    n = unit(facing)
+    side = unit(cross(Y, n))
+    m.plane(at, side, cross(n, side))
+    mark(m, 0, 0, 0, r, *more)
+    m.plane()
+    plainly(m, first)
+
+
 def vine(m, points, z_out, leaf=.03, colors=("7d9a5a", "93ad68", "6d8b50"), blooms=()):
     """A painted vine in low relief on the current plane, with leaves by turns and flowers at some points."""
     first = len(m.points)
@@ -419,5 +504,8 @@ def vine(m, points, z_out, leaf=.03, colors=("7d9a5a", "93ad68", "6d8b50"), bloo
         b = a+s*.9
         sprig(m, x+leaf*.8*cos(b), y+leaf*.8*sin(b), z_out, b, leaf, leaf*.42, colors[i % 2], .009)
     for x, y, r, c in blooms:
-        flower(m, x, y, z_out+.004, r, c)
+        if callable(c):
+            c(m, x, y, z_out+.002, r)
+        else:
+            flower(m, x, y, z_out+.004, r, c)
     plainly(m, first)

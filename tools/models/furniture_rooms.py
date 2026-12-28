@@ -16,6 +16,7 @@ from cottage import Relief  # noqa: E402
 from decorations import CLAY, EARTH, ball, beam, bloom, board, flat, hoop, marigold, pot, side_on, weaver  # noqa: E402
 from decorations_finds import puff  # noqa: E402
 from decorations_more import cup, pansy, put, rock, spin, tuft  # noqa: E402
+from furniture import apple_mark, clean, heart_mark, sun_mark, wheat_mark  # noqa: E402
 from furniture import (BRICK, CREAM, DARK, HONEY, LINEN, MULBERRY, MUSTARD, OAK, PINE, ROSE, SAGE, SLATE, STOUT, TAPER, TEAL, TURNED, WALNUT,  # noqa: E402
                        apron, bowed, cushion, daisy_knob, disc, drawer, grained, knob, pad, patched, piping, plainly, planks, run, seam_flower, shaped,
                        span, tone, turned, turned_feet, vine)
@@ -47,7 +48,8 @@ def book(m, x, y, w, h, d, z, color, k=0, lean=0.0):
         for a, b in zip(band, band[1:]):
             m.faces.extend([(a[0], b[0], b[1]), (b[1], a[1], a[0])])
     if k % 3 == 0:
-        flower(m, w*.5, h*.6, .005, min(.02, w*.42), CREAM)
+        for a in range(4):
+            sprig(m, w*.5, h*.6, .005, a*pi/4, min(.016, w*.36), .0032, "f2d48a", .004)
     m.plane()
     plainly(m, first)
 
@@ -133,7 +135,7 @@ def matchbox_drawers():
     for k, (hue, mark) in enumerate(labels):
         i, j = k % 2, k//2
         x, y = (i-.5)*(w+.008), .255+j*(h+.022)
-        out = (.0, .05, .015, 0, .0, .085)[k]
+        out = (.0, .02, .015, 0, .0, .085)[k]
         # The sleeve is card, with a striking strip along its side, and the tray slides in it.
         m.plane()
         board(m, x, y, w, h, -deep, deep, "e5cd9f", 0, None, .012)
@@ -173,7 +175,7 @@ def matchbox_drawers():
     # Three spent matches make a rail around the top.
     first = len(m.points)
     for a, b in (((-.43, .885, -.235), (.4, .885, -.235)), ((-.455, .885, -.2), (-.455, .885, .2)), ((.455, .885, .18), (.455, .885, -.22))):
-        beam(m, a, b, .03, .03, "ecd3a2", 0, None, Y)
+        m.sweep([(add(mul(a, 1-t), mul(b, t), (0, .003*sin(9*t+a[0]*7), 0)), .0165, 1.12) for t in (i/8 for i in range(9))], "f4e0b4", 4, Y)
         way = unit(sub(b, a))
         m.sweep([(add(b, mul(way, q)), r, 1) for q, r in ((-.03, .017), (-.015, .025), (.015, .029), (.04, .022), (.052, .006))], "b5443a", 14, Y)
     plainly(m, first)
@@ -207,7 +209,7 @@ def blanket_chest():
         rings = []
         for x, k, s in ((-.555, .96, .8), (-.54, 1, .98), (0, 1.006, 1), (.54, 1, 1.0), (.555, .96, .82)):
             ring = []
-            for a, r in ((a0+.012, 1), (a0*.65+a1*.35, 1.012), (a0*.35+a1*.65, 1.012), (a1-.012, 1), (a1-.012, .87), (a0+.012, .87)):
+            for a, r in ((a0+.004, 1), (a0*.65+a1*.35, 1.012), (a0*.35+a1*.65, 1.012), (a1-.004, 1), (a1-.004, .87), (a0+.004, .87)):
                 ring.append(lid.point((x, .2*sin(a)*r*k-.07, .325*cos(a)*r*k), tone((HONEY, "c98a50", "d9a062")[i % 3], s*(1 if r > .9 else .6))))
             rings.append(ring)
         for a, b in zip(rings, rings[1:]):
@@ -221,16 +223,39 @@ def blanket_chest():
         for k in range(4):
             a = pi*(.2+.2*k)
             ball(lid, (x, .2*sin(a)*1.13-.07, .325*cos(a)*1.09), (.011, .011, .011), "8a828c", 8)
-    lid.plane((0, .012, .306), X, unit((0, 1, -.25)))
-    flower(lid, 0, 0, .0, .055, CREAM)
-    for s in (-1, 1):
-        sprig(lid, .1*s, 0, 0, .25*s, .045, .018, SAGE, .013)
-        sprig(lid, .18*s, -.004, 0, -.3*s, .038, .015, "9db285", .012)
+    # Its ends are closed, and a rail runs along the front and the back.
     lid.plane()
-    plainly(lid, first)
+    for side in (-1, 1):
+        lid.plane((.515*side, 0, 0), (0, 0, -side), Y)
+        q = len(lid.points)
+        lid.slab([(-.3, -.05), (.3, -.05), (.3, .0)]+[(.3*cos(a), .178*sin(a)-.07) for a in (pi*(.14+.72*k/14) for k in range(15))]+[(-.3, .0)], -.016, .016, "a96d44", .006, closed=True)
+        grained(lid, q, "lengthwise", .3)
+        lid.plane((.533*side, .0, 0), (0, 0, -side), Y)
+        q = len(lid.points)
+        heart_mark(lid, 0, .02, .001, .055)
+        plainly(lid, q)
+    lid.plane()
+    for z in (-.3, .3):
+        board(lid, 0, -.02, 1.08, .07, z-.016, z+.016, HONEY, .4, "board", .012)
+    q = len(lid.points)
+    lid.plane((0, -.02, .316), X, Y)
+    heart_mark(lid, 0, 0, .0, .03)
+    for s in (-1, 1):
+        sprig(lid, .07*s, 0, 0, .25*s, .034, .013, SAGE, .011)
+        sprig(lid, .14*s, -.002, 0, -.3*s, .03, .012, "9db285", .01)
+    lid.plane()
+    plainly(lid, q)
     hinge = (0, .5, -.27)
-    lift = spin(X, -.3)
+    lift = spin(X, -.21)
     put(m, lid, add(hinge, lift((0, .055, .27))), lift)
+    # Iron straps hold it to the back.
+    first = len(m.points)
+    for x in (-.36, .36):
+        board(m, x, .45, .045, .17, -.312, -.298, "5a5560", 0, None, .008)
+        m.profile((x, .513, -.312), [(-.035, .014, .8), (-.03, .018, 1), (.03, .018, 1), (.035, .014, .8)], "6e6872", 12, X, ref=Y)
+        for y in (.39, .44):
+            ball(m, (x, y, -.312), (.011, .011, .008), "8a828c", 8)
+    plainly(m, first)
     # Folded blankets, one of them hanging out.
     first = len(m.points)
     for i, (x, y, w, color) in enumerate(((-.23, .475, .23, "c9715a"), (-.22, .54, .22, "e9d6ab"), (.2, .475, .25, "5f7f93"), (.2, .535, .235, "8aa07c"))):
@@ -258,10 +283,10 @@ def blanket_chest():
     for s in (-1, 1):
         m.plane()
         x = .345*s
-        flower(m, x, .28, deep, .06, (ROSE if s < 0 else MUSTARD))
+        heart_mark(m, x, .28, deep, .062, ("c4604a", "dfa544")[s > 0])
         for k in range(4):
             a = k*pi/2+pi/4
-            sprig(m, x+.09*cos(a), .28+.09*sin(a), deep, a, .036, .015, ("a9c090", SAGE)[k % 2], .011)
+            sprig(m, x+.095*cos(a), .28+.09*sin(a), deep, a, .036, .015, ("a9c090", SAGE)[k % 2], .011)
     plainly(m, first)
     m.plane()
     save(m, "blanket_chest")
@@ -273,8 +298,13 @@ SEEDS = ("carrot", "pea", "beet", "sun", "leaf", "daisy", "berry", "corn", "bean
 def _seed_mark(m, x, y, z, what):
     """A small painted crop on a drawer label."""
     leaf = "6d8b50"
-    if what in ("carrot", "beet", "onion", "pump", "berry"):
-        color, w, h = {"carrot": ("dd7a35", .013, .024), "beet": ("9a3f58", .018, .018), "onion": ("e3b36a", .018, .017), "pump": ("dd8238", .022, .016), "berry": ("c4483a", .015, .018)}[what]
+    if what == "onion":
+        ball(m, (x, y-.006, z), (.021, .018, .007), "e3a34e", 16)
+        sprig(m, x, y+.016, z+.002, pi/2, .017, .0055, "edc27c", .005)
+        for s in (-1, 0, 1):
+            m.cord([(x, y-.022, z+.002), (x+.006*s, y-.031, z+.002)], .0014, "f3e4c3", 4)
+    elif what in ("carrot", "beet", "pump", "berry"):
+        color, w, h = {"carrot": ("dd7a35", .013, .024), "beet": ("9a3f58", .018, .018), "pump": ("dd8238", .022, .016), "berry": ("c4483a", .015, .018)}[what]
         ball(m, (x, y-.006, z), (w, h, .006), color, 16)
         for s in (-1, 0, 1):
             sprig(m, x+.007*s, y+.018, z, pi/2-.5*s, .012, .0045, leaf, .004)
@@ -538,7 +568,7 @@ def _carrot(m, at, way, size, leafy=True):
             a = i*GOLDEN
             side = unit(cross(way, X if abs(way[0]) < .8 else Y))
             up = cross(side, way)
-            tip = add(at, mul(way, -size*(.6+.1*(i % 2))), mul(side, size*.28*cos(a)), mul(up, size*.28*sin(a)))
+            tip = add(at, mul(way, -size*(.5+.08*(i % 2))), mul(side, size*.26*cos(a)), (0, size*(.1+.1*sin(a)), 0))
             plume(m, at, tip, size*.075, ("6f9345", "8fae50", "7da04a")[i % 3], normal=up, distant=True)
 
 
@@ -551,7 +581,7 @@ def harvest_rack():
             board(m, .47*sx, high/2 if z < 0 else .52, .06, high if z < 0 else 1.04, z-.028, z+.028, OAK, .3+.2*sx+z, "upright", .016)
     board(m, 0, high-.05, .98, .13, -.225, -.19, HONEY, .4, "board", .03)
     first = len(m.points)
-    vine(m, [(-.34+.0485*i, high-.05+.01*sin(1.3*i)) for i in range(15)], -.19, .028, blooms=((0, high-.05, .042, CREAM), (-.24, high-.05, .032, MUSTARD), (.24, high-.05, .032, "d98a7c")))
+    vine(m, [(-.34+.0485*i, high-.05+.01*sin(1.3*i)) for i in range(15)], -.19, .028, blooms=((0, high-.05, .04, apple_mark), (-.24, high-.05, .032, apple_mark), (.24, high-.05, .032, apple_mark)))
     plainly(m, first)
     for k, y in enumerate((.17, .52, .87)):
         back, front = (y+.075, -.2), (y-.02, .22)
@@ -569,7 +599,10 @@ def harvest_rack():
         first = len(m.points)
         board(m, 0, y+.045, .17, .075, .243, .254, "4a5560", 0, None, .012)
         piping(m, [(a, y+.045+b, .2535) for a, b in _box(.085, .0375, .012)], "e0b67c", .006)
-        _seed_mark(m, 0, y+.045, .254, ("onion", "carrot", "berry")[k])
+        if k == 2:
+            apple_mark(m, 0, y+.043, .254, .03)
+        else:
+            _seed_mark(m, 0, y+.045, .254, ("onion", "carrot")[k])
         plainly(m, first)
     first = len(m.points)
     def floor(y, z):
@@ -593,7 +626,7 @@ def harvest_rack():
         x = -.39+.056*i
         z = .13+.012*sin(5*i)
         y = floor(.52, z)
-        _carrot(m, (x, y+.035+.022*(i % 2), -.02+.03*sin(3*i)), (.05*sin(7*i), -.17, 1), .185+.02*sin(3*i))
+        _carrot(m, (x, y+.052+.022*(i % 2), -.0+.025*sin(3*i)), (.05*sin(7*i), -.2, 1), .185+.02*sin(3*i))
     from players import apple
     for i in range(16):
         x, z = -.37+.105*(i % 8)+.05*(i//8), .08-.13*(i//8)
@@ -637,7 +670,7 @@ def coat_stand():
         m.sweep([(p, .02-.007*k/len(path), .95+.1*k/len(path)) for k, p in enumerate(path)], "a9754c", 11, Y if abs(way[1]) < .5 else X)
         plainly(m, first)
         ball(m, path[-1], (.021, .021, .021), HONEY, 14)
-        tips.append((path[8], way))
+        tips.append((path[8], way, path[-1]))
     first = len(m.points)
     # New leaves at the top.
     for i in range(6):
@@ -645,12 +678,19 @@ def coat_stand():
         p = stem[-1-(i % 3)]
         blade(m, add(p, (.02*cos(a), .01, .02*sin(a))), add(p, (.15*cos(a), .07, .15*sin(a))), .042, ("7a9f56", "93ad68")[i % 2], curl=.14, veins=3, rows=8, columns=5)
     # A red hat, a long scarf and a satchel.
-    p, way = tips[3]
-    at = add(p, mul(way, .012), (0, -.035, 0))
-    lean = unit(add(mul(way, .45), (0, 1, 0)))
-    m.sweep([(add(at, mul(lean, h), mul(way, .28*max(0, h-.2)**1.3)), r, s) for h, r, s in ((-.035, .135, .72), (-.03, .148, .95), (0, .147, 1.05), (.012, .128, .85), (.03, .122, .98), (.12, .09, 1), (.22, .056, 1.03), (.3, .03, 1.05), (.35, .012, 1.08), (.356, .002, 1.08))], "bf4436", 26, cross(lean, Z),
+    _, way, p = tips[3]
+    at = add(p, mul(way, .02), (0, -.05, 0))
+    lean = unit(add(mul(way, .16), (0, 1, 0)))
+    m.sweep([(add(at, mul(lean, h), mul(way, .5*max(0, h-.16)**1.3)), r, s) for h, r, s in ((-.035, .135, .72), (-.03, .148, .95), (0, .147, 1.05), (.012, .128, .85), (.03, .122, .98), (.12, .09, 1), (.22, .056, 1.03), (.3, .03, 1.05), (.35, .012, 1.08), (.356, .002, 1.08))], "bf4436", 26, cross(lean, Z),
             deform=lambda q, a, i, c: (add(q, mul(way, .006*sin(3*a+i)*(3 < i < 8))), mul(c, 1+.03*sin(7*a+i))), soften=True)
-    p, way = tips[0]
+    # A patch, sewn on with big stitches.
+    m.plane(add(at, mul(lean, .11), (.012, 0, .097)), X, unit((0, 1, -.28)))
+    m.slab([(-.03, -.028), (.03, -.028), (.03, .028), (-.03, .028)], -.012, .004, MUSTARD, .003, closed=True)
+    for a, b in ((-.03, -.014), (-.03, .014), (.03, -.014), (.03, .014)):
+        m.cord([m.pos(a-.008, b, .003), m.pos(a+.008, b, .005)], .0025, CREAM, 5, Y)
+    m.plane()
+    clean(m, first)
+    p, way, _ = tips[0]
     side = (-way[2], 0, way[0])
     for k, (out, drop, w) in enumerate(((.028, .62, .062), (-.026, .5, .058))):
         def fall(u, v, out=out, drop=drop, w=w, k=k):
@@ -662,7 +702,7 @@ def coat_stand():
         for i in range(7):
             q = fall(1, (i+.5)/7)
             m.sweep([(q, .007, .95), (add(q, (.003*sin(i), -.03, 0)), .008, 1), (add(q, (.004*sin(i*2), -.055, 0)), .003, 1)], ("f0dcb4", "5f7f93")[i % 2], 6, X)
-    p, way = tips[2]
+    p, way, _ = tips[2]
     side = (-way[2], 0, way[0])
     low = add(p, mul(way, .055), (0, -.5, 0))
     for s in (-1, 1):
@@ -684,7 +724,7 @@ def wall_shelf():
     flat(m, y)
     board(m, 0, -.0, 1.04, .25, -.036, 0, HONEY, .3, "board", .03)
     m.plane()
-    bowed(m, span(-.5, .5, 31), lambda x: y, lambda x: y+.05+.075*cos(x*3.1)**2, lambda x: wall+.014, .026, OAK, .6)
+    bowed(m, span(-.5, .5, 31), lambda x: y-.03, lambda x: y+.05+.075*cos(x*3.1)**2, lambda x: wall+.014, .026, OAK, .6)
     for s in (-1, 1):
         # Brackets that curl like a fiddlehead.
         curl = [(.36*s, .265-.21*t, wall+.03+.16*(1-t)**1.6) for t in (i/8 for i in range(9))]
@@ -708,18 +748,25 @@ def wall_shelf():
             r = add(mul(q, 1-.13*k), mul(p, .13*k))
             ball(m, r, (.0095, .0105, .0095), ("8a78b8", "9d8cc6", "7a68a6")[(i+k) % 3], 7)
     m.profile((-.2, .155, wall+.055), [(-.011, .017, .8), (-.006, .022, 1), (.006, .022, 1.05), (.011, .017, .9)], ROPE, 14)
+    # A striped mug, hung by its handle with its mouth to the room.
     part = Relief()
-    cup(part, O, .048, "f1e6cd", False, 0)
+    tall = .1
+    part.profile(O, [(0, .003, .8), (.001, .042, .8), (.006, .049, .9), (.03, .052, 1), (.034, .0535, 1), (.056, .0535, 1), (.06, .052, 1), (tall-.004, .053, 1.05), (tall, .049, 1.1), (tall-.006, .0455, 1), (.012, .042, .72), (.01, .003, .7)], "f3e4c3", 36,
+                 caps=False, deform=lambda p, a, i, c: (p, tone(TEAL) if i in (4, 5) else c))
+    part.sweep([((.05+.04*sin(pi*k/12), .018+.064*k/12, 0), .0085, 1) for k in range(13)], TEAL, 10, Z)
     m.plane()
-    put(m, part, (.2, .1, wall+.075), spin(Y, pi/2))
+    put(m, part, (.2, .125, wall+.1), spin(Y, 0), spin(Z, pi/2), spin(Y, .95))
     # On the shelf: a trailing plant and two books that hold each other up.
     _plant(m, (-.38, y, .0), .075, "ivy", 3)
     plainly(m, first)
     first = len(m.points)
-    flower(m, 0, y+.062, wall+.028, .04, CREAM)
-    for s in (-1, 1):
-        sprig(m, .078*s, y+.056, wall+.027, .05*s, .038, .015, SAGE, .011)
-        sprig(m, .15*s, y+.047, wall+.027, -.3*s, .032, .013, "9db285", .01)
+    for s in (-1, 0, 1):
+        # Painted lavender.
+        m.cord([(.0, y+.03, wall+.029), (.05*s, y+.085, wall+.029)], .003, "7a9663", 5, X)
+        for k in range(4):
+            sprig(m, .05*s*(.55+.18*k), y+.057+.013*k, wall+.028, pi/2-.6*s+.7*(-1)**k, .013, .006, ("8a78b8", "9d8cc6")[k % 2], .008)
+        if s:
+            sprig(m, .1*s, y+.048, wall+.027, .1*s, .036, .013, SAGE, .011)
     plainly(m, first)
     save(m, "wall_shelf")
 
@@ -856,7 +903,7 @@ def tall_clock():
         beam(m, (.305*s, 1.53, .17), (-.012*s, 1.832, .17), .045, .032, HONEY, .3, None, Z)
     m.profile((0, 1.838, 0), [(-.165, .018, .8), (-.16, .026, 1), (.19, .026, 1), (.195, .018, .8)], HONEY, 14, Z, ref=Y)
     ball(m, (0, 1.838, .2), (.024, .024, .016), BRASS, 14)
-    # The face: a daisy with twelve petals, one for every hour.
+    # The face, with a leaf for every hour around a painted sun.
     x, y, z = 0, DIAL[1], .125
     m.profile((x, y, z), [(-.01, .185, .7), (.008, .192, .95), (.022, .188, 1.05), (.026, .172, 1.05), (.01, .166, .7)], HONEY, 60, Z, ref=Y, caps=False)
     m.profile((x, y, z), [(.006, .172, .9), (.0085, .17, 1), (.0087, .14, 1.04), (.0088, .11, 1.05), (.0089, .08, 1.05), (.009, .05, 1.05), (.009, .002, 1.05)], "f6ebd2", 60, Z, ref=Y)
@@ -865,9 +912,9 @@ def tall_clock():
         a = pi/2-i*tau/12
         long = i % 3 == 0
         sprig(m, .135*cos(a), .135*sin(a), -.0015, a, .024 if long else .017, .011 if long else .007, "b9503c" if long else "7a9663", .005)
-    for i in range(10):
-        a = i*tau/10
-        sprig(m, .06*cos(a), .06*sin(a), -.0015, a, .034, .016, "efdcae", .003)
+    for i in range(16):
+        a = i*tau/16
+        sprig(m, .062*cos(a), .062*sin(a), -.0015, a, .03 if i % 2 else .02, .009, "e6b85c", .003)
     ball(m, m.pos(0, 0, 0), (.026, .026, .006), "e9ae3c", 18)
     m.plane()
     # A door in the gable, where something lives that says cuckoo.
@@ -875,7 +922,7 @@ def tall_clock():
     ball(m, (.018, 1.642, .134), (.005, .005, .004), BRASS, 8)
     hoop(m, [((.037*cos(i*tau/28), 1.645+.037*sin(i*tau/28), .131), .0065, 1) for i in range(28)], HONEY, 7, Z)
     # Painted ivy climbs the foot.
-    vine(m, [(-.17+.034*i, .19+.012*sin(1.6*i)) for i in range(11)], .134, .026, blooms=((0, .195, .044, CREAM),))
+    vine(m, [(-.17+.034*i, .19+.012*sin(1.6*i)) for i in range(11)], .134, .026, blooms=((0, .195, .046, sun_mark),))
     # Two weights on chains.
     for s in (-1, 1):
         low = .62 if s < 0 else .72
@@ -897,7 +944,7 @@ def tall_clock():
     m.cord([(0, 0, 0), (0, -.52, 0)], .007, BRASS, 8, X)
     m.profile((0, -.55, 0), [(-.012, .02, .7), (-.01, .055, .85), (0, .066, 1), (.01, .06, 1.08), (.015, .04, 1.1), (.0165, .002, 1.1)], BRASS, 32, Z, ref=Y)
     m.plane((0, -.55, .014), X, Y)
-    flower(m, 0, 0, 0, .042, CREAM)
+    sun_mark(m, 0, 0, .001, .046, "f3d489")
     plainly(m, 0)
     save(m, "clock_pendulum")
 
@@ -977,8 +1024,6 @@ def floor_mirror():
         m.sweep([(p, .035-.013*i/(len(path)-1), .9+.14*i/len(path)) for i, p in enumerate(path)], OAK, 14, Z)
         grained(m, first, "upright", .3+.2*s)
         beam(m, (.43*s, .035, -.24), (.43*s, .035, .24), .075, .06, WALNUT, .3, "lengthwise", Y)
-        for z in (-.21, .21):
-            ball(m, (.43*s, .028, z), (.045, .028, .05), "6b4430", 14)
         knob(m, (.45*s, middle[1], 0), .024, BRASS, mul(X, s))
         m.cord([(.33*s, middle[1], 0), (.43*s, middle[1], 0)], .012, BRASS, 9, Y)
         first = len(m.points)
@@ -1024,7 +1069,7 @@ def floor_mirror():
     hub = part.point((0, 0, -.016), tone(WALNUT, .85))
     for i in range(n):
         part.faces.append((rear[i], rear[i-1], hub))
-    plainly(part, 0)
+    clean(part)
     put(m, part, middle, spin(X, lean))
     save(m, "floor_mirror")
 
@@ -1128,7 +1173,7 @@ def stone_hearth():
     for x in span(-.84, .84, 25):
         w = .335+.012*sin(5*x)
         k_ = .93 if abs(x) > .83 else 1
-        rings.append([m.point((x, 1.045+.05*v*k_+.004*sin(9*x+v), .06+w*u*k_+.007*sin(7*x+2*u)), tone("b5764a", s)) for u, v, s in ((-1, -1, .8), (.9, -1, .82), (1, -.75, .95), (1.01, 0, 1), (1, .75, 1.05), (.94, 1, 1.1), (0, 1, 1.03), (-1, 1, 1))])
+        rings.append([m.point((x, 1.045+.05*v*k_+.004*sin(9*x+v), .06+w*u*k_+.007*sin(7*x+2*u)), tone("9c6238", s)) for u, v, s in ((-1, -1, .8), (.9, -1, .82), (1, -.75, .95), (1.01, 0, 1), (1, .75, 1.05), (.94, 1, 1.1), (0, 1, 1.03), (-1, 1, 1))])
     for a, b in zip(rings, rings[1:]):
         m.strip(b, a)
     m.cap(rings[0])

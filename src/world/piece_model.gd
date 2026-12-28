@@ -53,9 +53,11 @@ const FIRES: Dictionary[String, Array] = {
 }
 ## The glass of everything that glows at dusk.
 const GLASS_COLORS: Dictionary[String, Color] = {"carved_pumpkin": Color("6b3513"), "shell_lamp": Color("fbe8cb"), "lantern_line": Color("f6cf8c"),
-	"bluebell_lamp": Color("a9b2ea")}
+	"bluebell_lamp": Color("8f98e2")}
+## Glass that glows in its own color instead of like a candle.
+const GLASS_LIGHT: Dictionary[String, Color] = {"bluebell_lamp": Color("b3b0f5")}
 ## Those that would burn out to white at the full strength of a lamp post.
-const GLASS_GLOW: Dictionary[String, float] = {"shell_lamp": 0.8, "lantern_line": 0.95, "bluebell_lamp": 0.75}
+const GLASS_GLOW: Dictionary[String, float] = {"shell_lamp": 0.8, "lantern_line": 0.95, "bluebell_lamp": 0.9}
 const PANES: Dictionary[String, PackedScene] = {
 	"glow_post": preload("res://assets/models/structures/glow_pane.glb"),
 	"moon_lamp": preload("res://assets/models/structures/glow_pane.glb"),
@@ -246,7 +248,7 @@ static func flicker(fire: Node3D, time: float) -> void:
 ## What shines in a piece from PANES. Every kind has one finish for all of its pieces.
 static func glass_of(kind_id: String) -> ShaderMaterial:
 	if not _glasses.has(kind_id):
-		_glasses[kind_id] = Paint.toon(GLASS_COLORS.get(kind_id, Color("ffd288")), Palette.BUTTER).duplicate()
+		_glasses[kind_id] = Paint.toon(GLASS_COLORS.get(kind_id, Color("ffd288")), GLASS_LIGHT.get(kind_id, Palette.BUTTER)).duplicate()
 	return _glasses[kind_id]
 
 

@@ -848,7 +848,7 @@ func _test_special_materials() -> void:
 		_check(hidden.all(opened.is_discovered), "they stay known when the %s is used up and the garden saved" % kind.title)
 	var both := Market.new()
 	both.materials = {"shells": 4, "beeswax": 1}
-	_equal(both.recipes_brought_by("beeswax").size(), 4, "a shell lamp that is known already is not new")
+	_equal(both.recipes_brought_by("beeswax").size(), 5, "a shell lamp that is known already is not new")
 	for place in Place.all():
 		var wilds := WildNodes.new()
 		wilds.scatter(place.map(), 5, 31)
@@ -2988,6 +2988,7 @@ func _test_tops_and_walls() -> void:
 	garden.take_back(riders[0])
 	_check(not garden.take_back(table).is_empty(), "an empty table can go")
 	_test_top_on_a_slope()
+	_test_furniture()
 	# In the cottage, things go on rugs and on the walls.
 	_check(garden.decorate("cone_hedgehog", Vector3(1.0, 0.8, 0.2), Vector3(1.0, 0.8, 0.2), 0.0, true).is_empty(), "nothing floats in the air")
 	var middle := Vector3(1.0, 0, 0.2)
@@ -3004,6 +3005,39 @@ func _test_tops_and_walls() -> void:
 	var below := Vector3(3.5, 0, -1.9)
 	_check(not garden.decorate("bookcase", below, below, -PI / 2, true).is_empty() or garden.why_not_decorate([DecorSpots.create(PieceKind.find("bookcase"), below, -PI / 2, true)]) == "", "with room for furniture beneath")
 	_equal(Garden.from_dictionary(garden.to_dictionary()).layout.pieces, garden.layout.pieces, "all of it survives saving")
+
+
+## Every piece of furniture looks right in the menus, can be sat on or filled, and stands on the wall side.
+func _test_furniture() -> void:
+	var furniture: Array[PieceKind] = PieceKind.all().filter(func(kind: PieceKind) -> bool: return kind.shelf in ["seats", "tables", "storage"])
+	_check(furniture.size() >= 45, "there is plenty of furniture: %d" % furniture.size())
+	for kind in furniture:
+		_check(ResourceLoader.exists("res://assets/ui/items/%s.png" % kind.id), "%s has a picture" % kind.title)
+		_check(kind.shelf != "seats" or not kind.seats.is_empty(), "%s can be sat on" % kind.title)
+		for seat in kind.seats:
+			_check(absf(seat.x) < kind.foot.x / 2.0 and seat.y > 0.1 and seat.y < 0.8, "and its seat is within it: %s" % seat)
+		if kind.top != Vector3.ZERO:
+			_check(kind.top.x <= kind.foot.x + 0.02 and kind.top.z <= kind.foot.y + 0.02, "nothing on %s hangs over the edge" % kind.title)
+	for id in FurnitureSolids.BOXES:
+		_check(PieceKind.find(id) != null, "%s is a piece" % id)
+	# A shelf on the wall holds things, though they are closer to the wall than furniture may be.
+	var garden := Garden.new()
+	garden.market.crafted = {"wall_shelf": 1, "clay_snail": 1, "candle_cluster": 1}
+	var high := Vector3(3.9, 1.3, -1.9)
+	_check(not garden.decorate("wall_shelf", high, high, -PI / 2, true).is_empty(), "a shelf hangs on the wall: " + garden.why_not_decorate([DecorSpots.create(PieceKind.find("wall_shelf"), high, -PI / 2, true)]))
+	var shelf: Dictionary = garden.layout.pieces.values().filter(func(piece: Dictionary) -> bool: return piece["kind"] == "wall_shelf")[0]
+	var on_it: Vector3 = shelf["stand"] + Vector3(0.0, PieceKind.find("wall_shelf").top.y, PieceKind.find("wall_shelf").top_offset)
+	for small: String in ["clay_snail", "candle_cluster"]:
+		var piece := DecorSpots.create(PieceKind.find(small), on_it, -PI / 2, true)
+		_check(DecorSpots.is_on_any(garden, piece), "%s is on it" % small)
+		piece["stand"] = DecorSpots.slid_in(piece, DecorSpots.WALLS)
+		_equal(garden.why_not_decorate([piece]), "", "%s fits on the shelf" % small)
+	# Tall furniture goes in front of the flower box and the shelf of pots, low furniture under them.
+	_equal(DecorSpots.past_shelves(PieceKind.find("wardrobe"), Vector3(0.5, 0, -3.0), 0.0), DecorSpots.PAST_SHELF, "a wardrobe stands in front of the flower box")
+	_equal(DecorSpots.past_shelves(PieceKind.find("hall_table"), Vector3(0.5, 0, -3.0), 0.0), 0.0, "a hall table goes under it")
+	_equal(DecorSpots.past_shelves(PieceKind.find("tall_clock"), Vector3(4.0, 0, 1.6), -PI / 2.0), 0.0, "a clock goes right up to a bare wall")
+	on_it.y = 0.0
+	_check(garden.decorate("clay_snail", on_it, on_it, 0.0, true).is_empty(), "but not on the floor so near the wall")
 
 
 ## A wall climbs with the ground, and so does its top.
