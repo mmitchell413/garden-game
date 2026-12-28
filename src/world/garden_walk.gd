@@ -10,6 +10,7 @@ const WOOD := GardenKit.Finish.JOINERY
 const BEARINGS := preload("res://assets/models/scenery/mill_bearings.glb")
 const SLUICE := preload("res://assets/models/scenery/sluice.glb")
 const WALK := preload("res://assets/models/scenery/hut_walk.glb")
+const FINDS := preload("res://src/world/find_model.gd")
 var _map: MapData
 var _side: Vector2
 var _wheel: MeshInstance3D
@@ -215,9 +216,15 @@ func _terrace() -> void:
 		var at := _map.on_ground(point)
 		blocks.append(Transform3D(Basis.from_scale(Vector3(0.72, 0.89, 0.59)), at - Vector3.UP * 0.16))
 		var crown := _map.on_ground(point + Vector2(0, 0.64 * _side.y))
-		lavender.append(Transform3D(Basis(Vector3.UP, 2.4 * i), crown))
+		var size := 1.75 + 0.2 * sin(i * 1.9)
+		lavender.append(Transform3D(Basis(Vector3.UP, 2.4 * i).scaled(Vector3.ONE * size), crown))
 	_batch(Scenery.BANK, blocks, GardenKit.Finish.MASONRY)
-	_batch(Landmark.LAVENDER, lavender)
+	# Bushes planted in the ground. The lavender landmark is a great urn, which
+	# at this spacing made a row of a dozen pots.
+	var model := FINDS.build("lavender_flowers")
+	var bush := (model.get_child(-1) as MeshInstance3D).mesh
+	model.free()
+	Props.draw_many(self, bush, Color.WHITE, lavender).material_override = PlantShapes.material()
 
 
 func _veranda(home: Home) -> void:
