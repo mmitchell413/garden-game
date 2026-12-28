@@ -28,6 +28,8 @@ var tail_hook := 0.0
 ## How far apart the eyes point, and how far a lid turns to close.
 var eye_turn := 0.34
 var lid_drop := 105.0
+## How far an eye sinks back as it closes, so that the lid lies flush with the face.
+var eye_sink := 0.0
 ## How far the body goes over each step, against Zen's.
 var stride := 1.0
 var pose := Pose.STAND
@@ -245,3 +247,7 @@ func _blink_eyes(delta: float, closed: float) -> void:
 		# The lid turns about the eye's own level.
 		var lid := yaw * Basis(Vector3.RIGHT, -deg_to_rad(lid_drop) * shut) * yaw.inverse()
 		_rig.set_bone_pose_rotation(_index["lid" + side], lid.get_rotation_quaternion())
+		if _index.has("eye" + side):
+			var back := yaw * Vector3(0, 0, eye_sink * shut * shut)
+			for part: String in ["eye" + side, "lid" + side]:
+				_rig.set_bone_pose_position(_index[part], _rest[part] - _rest[_parent[part]] + back)

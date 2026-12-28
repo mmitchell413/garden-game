@@ -68,7 +68,7 @@ const POSES: Dictionary[Pose, Dictionary] = {
 		"neck": Vector3(-88, 0, 0), "head": Vector3(14, 0, 146), "tail": Vector3(0, 0, 168), "curl": Vector3(-1, 5, 0),
 		"arm_l": Vector3(0.20, 0.84, -0.40), "arm_r": Vector3(-0.13, 0.80, -0.44), "wrist_l": -62.0, "wrist_r": -70.0,
 		"foot_l": Vector3(0.33, 0.80, 0.30), "foot_r": Vector3(-0.28, 0.86, 0.26), "heel": 30.0, "knees": 0.6, "elbows": 0.1,
-		"lids": 0.4, "flip": 180.0,
+		"lids": 1.0, "flip": 180.0,
 	},
 }
 const SHAKE_SECONDS := 1.15
@@ -94,7 +94,8 @@ func _init() -> void:
 	body = MODEL
 	poses = POSES
 	eye_turn = 0.30
-	lid_drop = 84.0
+	lid_drop = 104.0
+	eye_sink = 0.020
 	stride = 1.18
 
 

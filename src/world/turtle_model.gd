@@ -10,7 +10,7 @@ const POSES: Dictionary[Pose, Dictionary] = {
 	Pose.STAND: {"lift": 0.0, "tilt": 0.0, "out": 1.0, "neck": 0.0, "head": 0.0, "limbs": 1.0, "shut": 0.0, "lids": 0.0},
 	Pose.SIT: {"lift": -0.045, "tilt": 3.0, "out": 1.0, "neck": 10.0, "head": 2.0, "limbs": 0.72, "shut": 0.0, "lids": 0.05},
 	Pose.LIE: {"lift": -0.060, "tilt": 0.0, "out": 0.92, "neck": -24.0, "head": 14.0, "limbs": 0.62, "shut": 0.0, "lids": 0.45},
-	Pose.SLEEP: {"lift": -0.062, "tilt": 0.0, "out": 0.52, "neck": -22.0, "head": 10.0, "limbs": 0.25, "shut": 0.25, "lids": 1.0},
+	Pose.SLEEP: {"lift": -0.062, "tilt": 0.0, "out": 0.86, "neck": -20.0, "head": 16.0, "limbs": 0.25, "shut": 0.10, "lids": 1.0},
 	Pose.STRETCH: {"lift": 0.028, "tilt": 9.0, "out": 1.22, "neck": 34.0, "head": 4.0, "limbs": 1.0, "shut": 0.0, "lids": 0.0},
 	Pose.SNIFF: {"lift": -0.008, "tilt": -5.0, "out": 1.10, "neck": -38.0, "head": -14.0, "limbs": 1.0, "shut": 0.0, "lids": 0.0},
 	Pose.TUCK: {"lift": -0.082, "tilt": 0.0, "out": 0.0, "neck": 0.0, "head": 0.0, "limbs": 0.0, "shut": 1.0, "lids": 1.0},
@@ -28,7 +28,8 @@ func _init() -> void:
 	body = MODEL
 	poses = POSES
 	eye_turn = 0.60
-	lid_drop = 112.0
+	lid_drop = 130.0
+	eye_sink = 0.015
 
 
 func _step(_now: Dictionary, delta: float, _calm: bool) -> void:

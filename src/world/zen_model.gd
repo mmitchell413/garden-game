@@ -54,6 +54,8 @@ var _flick := 4.0
 func _init() -> void:
 	body = MODEL
 	poses = POSES
+	lid_drop = 106.0
+	eye_sink = 0.016
 
 
 ## A friendly cat carries his tail like a flag, and lets it stream out when he runs.

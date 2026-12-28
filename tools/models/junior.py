@@ -13,13 +13,14 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from coats import Locks, eyelid, raise_locks  # noqa: E402
 from pets import Flesh, Skin, bind, turned  # noqa: E402
 from sculpted import creases, fuse, mix, smooth  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[2] / "assets/models/wildlife/junior.glb"
 
 # Read by the shader. The second number runs from the red gold of his ears, below zero, to cream at one.
-COAT, EYE, LID, PLAIN = 70, 71, 72, 73
+COAT, EYE, PLAIN = 70, 71, 73
 
 # name: (parent, where it turns)
 JOINTS = {
@@ -43,10 +44,17 @@ for side, s in (("l", -1), ("r", 1)):
         "hock_" + side: ("knee_" + side, (s * .185, .265, .62)),
         "foot_" + side: ("hock_" + side, (s * .185, .11, .48)),
         "ear_" + side: ("head", (s * .235, 1.515, -.575)),
+        "eye_" + side: ("head", (s * .138, 1.418, -.806)),
         "lid_" + side: ("head", (s * .138, 1.418, -.806)),
     })
 EYE_RADIUS = .086
 EYE_TURN = .30
+# How far a closed lid turns down, in degrees, and how far it sinks back. junior_model.gd uses the same.
+LID_DROP = 104
+LID_SINK = 0.020
+# As in the shader, a little paler.
+GOLD = (.855, .640, .385)
+LASHES = (.27, .15, .10)
 
 
 def at(name):
@@ -57,9 +65,9 @@ def flesh():
     body = Flesh()
     ball, limb = body.ball, body.limb
 
-    def lock(bone, a, b, wide, flat=(1, 1, 1)):
-        """A tapering tuft of long hair."""
-        limb(bone, a, b, wide, .016, flat, 8)
+    def lock(bone, a, b, wide, tip=.036, flat=(1, 1, 1)):
+        """A broad soft lock of long hair with a round end."""
+        limb(bone, a, b, wide, tip, flat, 9)
 
     # A deep chest, a level back and a rounded rump.
     limb("hips", (0, .93, .56), (0, .93, .32), .285, .285)
@@ -81,63 +89,51 @@ def flesh():
     limb("head", (0, 1.338, -.80), (0, 1.328, -1.045), .130, .104, (1.10, .90, 1))
     ball("head", (0, 1.31, -1.070), .088, (1.2, .95, .8))
     limb("head", (0, 1.268, -.90), (0, 1.262, -1.065), .070, .064)
-    # Tail, thick with hair underneath and tapering to a plume.
+    # The tail, with a plume of broad locks that overlap towards its tip.
     ball("hips", (0, .99, .66), .15)
     for i in range(7):
         a = at("tail_%d" % i)
         limb("tail_%d" % i, a - Vector((0, 0, .08 if i == 0 else 0)), a + Vector((0, 0, .145)), .088 - .006 * i, .082 - .006 * i, steps=5)
-        drop = .10 + .17 * sin(pi * min(1, (i + 1.2) / 7.4))
         for k in range(2):
-            for s in (-1, 1):
-                root = a + Vector((s * .018, -.03, .036 + .072 * k + .018 * s))
-                lock("tail_%d" % i, root, root + Vector((s * .022, -drop * (.72 + .5 * ((i * 4 + k * 2 + (s > 0)) * .618034 % 1)), .13 + .012 * i)), .062, (.8, 1, 1))
-    lock("tail_6", at("tail_6") + Vector((0, 0, .10)), at("tail_6") + Vector((0, -.05, .34)), .058)
-    # The ruff: staggered locks from the throat down over the chest, longest in the middle.
-    for i in range(34):
-        t = i / 33
-        u = (i * .618034) % 1 * 2 - 1
-        long = (.15 + .10 * ((i * .381966) % 1)) * (1 - .35 * smooth(.6, 1, t))
-        y = 1.20 - .46 * t
-        x = u * (.17 + .06 * t)
-        z = -.735 + .10 * t + .17 * u * u
-        tip = Vector((x * (1.22 + .1 * t), y - long, z - .035 + .05 * abs(u)))
-        lock("neck" if t < .45 else "chest", (x, y, z + .06), tip, .070 + .012 * (1 - abs(u)), (1, 1, .85))
-    # Shorter hair carries it on between the forelegs.
-    for i in range(16):
-        t = i / 15
-        u = (i * .618034) % 1 * 2 - 1
-        y, z = .80 - .15 * t, -.60 + .20 * t + .05 * abs(u)
-        lock("chest", (u * .12, y, z + .07), (u * .13, y - .10 - .05 * ((i * .381966) % 1), z + .02), .060)
+            t = (i + k / 2) / 6.5
+            root = a + Vector((.012 * (-1) ** k, -.025, .072 * k))
+            drop = .11 + .15 * sin(pi * min(1, .12 + .80 * t))
+            lock("tail_%d" % i, root, root + Vector((.020 * (-1) ** k, -drop, .13 + .05 * t)), .076, .046, (.55, 1, 1.35))
+    lock("tail_6", at("tail_6") + Vector((0, 0, .08)), at("tail_6") + Vector((0, -.050, .33)), .062, .030, (.8, 1, 1))
+    # The ruff: a full front that comes to a soft point between the forelegs. The locks on it are raised in main().
+    limb("neck", (0, 1.14, -.55), (0, .98, -.54), .150, .170)
+    limb("neck", (0, 1.06, -.60), (0, .93, -.60), .120, .130, (1.25, 1, 1))
+    lock("chest", (0, .92, -.60), (0, .74, -.545), .125, .062, (1.2, 1, 1))
     for s in (-1, 1):
         # Long hair behind the cheek, and a fringe along the belly.
-        lock("neck", (s * .19, 1.23, -.52), (s * .285, .98, -.46), .09)
-        lock("neck", (s * .20, 1.12, -.42), (s * .295, .88, -.34), .09)
-        for i in range(5):
-            z = -.10 + .115 * i
-            lock("chest" if z < 0 else "waist" if z < .28 else "hips", (s * .125, .72, z), (s * .135, .575 + .012 * i, z + .10), .065)
+        lock("neck", (s * .19, 1.21, -.50), (s * .262, 1.00, -.46), .09, .045)
+        lock("neck", (s * .20, 1.10, -.42), (s * .285, .89, -.36), .09, .045)
+        for i in range(4):
+            z = -.12 + .15 * i
+            lock("chest" if z < 0 else "waist" if z < .28 else "hips", (s * .115, .71, z), (s * .120, .590 + .012 * i, z + .10), .075, .040)
     for side, s in (("l", -1), ("r", 1)):
         arm, elbow, wrist = (at(n + side) for n in ("arm_", "elbow_", "wrist_"))
         limb("arm_" + side, arm + Vector((-s * .02, .04, .02)), elbow, .175, .118)
         limb("elbow_" + side, elbow, wrist, .115, .102)
         # Feathers down the back of the foreleg.
-        for i in range(5):
-            root = elbow.lerp(wrist, .02 + .19 * i) + Vector((0, 0, .055))
-            lock("elbow_" + side, root, root + Vector((s * .008, -.085, .125 - .016 * i)), .055, (.75, 1, 1))
+        for i in range(3):
+            root = elbow.lerp(wrist, .02 + .27 * i) + Vector((0, 0, .055))
+            lock("elbow_" + side, root, root + Vector((0, -.10, .095 - .016 * i)), .062, .030, (.75, 1, 1))
         ball("wrist_" + side, wrist, .108)
         ball("wrist_" + side, (wrist.x, .105, -.385), .132, (1.02, .80, 1.12))
         for toe, along in ((-1.5, .035), (-.5, 0), (.5, 0), (1.5, .035)):
-            ball("wrist_" + side, (wrist.x + toe * .052, .070, -.492 + along), .056, (.95, 1.12, 1.15))
+            ball("wrist_" + side, (wrist.x + toe * .057, .070, -.500 + along), .053, (.92, 1.12, 1.2))
         thigh, knee, hock = (at(n + side) for n in ("thigh_", "knee_", "hock_"))
         limb("thigh_" + side, thigh + Vector((-s * .02, .02, .02)), knee, .245, .165, (.90, 1, 1))
         limb("knee_" + side, knee, hock, .145, .094)
         # Breeches behind the thigh.
-        for i in range(5):
-            root = Vector((s * (.17 + .012 * i), .86 - .085 * i, .65 - .012 * i))
-            lock("thigh_" + side, root, root + Vector((s * .012, -.17, .135 - .012 * i)), .085, (.85, 1, 1))
+        for i in range(3):
+            root = Vector((s * (.17 + .02 * i), .84 - .14 * i, .65 - .02 * i))
+            lock("thigh_" + side, root, root + Vector((s * .010, -.18, .115 - .012 * i)), .092, .042, (.85, 1, 1))
         limb("hock_" + side, hock, (s * .185, .115, .52), .094, .100)
         ball("foot_" + side, (s * .185, .102, .445), .128, (1.02, .80, 1.14))
         for toe, along in ((-1.5, .035), (-.5, 0), (.5, 0), (1.5, .035)):
-            ball("foot_" + side, (s * .185 + toe * .051, .068, .340 + along), .055, (.95, 1.12, 1.15))
+            ball("foot_" + side, (s * .185 + toe * .056, .068, .332 + along), .052, (.92, 1.12, 1.2))
     return body.parts
 
 
@@ -159,7 +155,31 @@ def gold(p, n, own):
     return min(1, max(-.4, pale))
 
 
-def eyes(skin):
+def lie(p, own):
+    """Which way the hair lies: back from the nose, along the back, and down the chest and legs."""
+    whole = sum(own.values())
+    total = Vector()
+    for bone, w in own.items():
+        kind = bone.split("_")[0]
+        if kind == "head":
+            way = (p - Vector((0, 1.36, -1.16))).normalized() + Vector((0, -.15 * smooth(-.7, -.5, p.z), .35))
+        elif kind == "neck":
+            way = Vector((p.x * .5, -.8, .7 if p.z > -.5 else -.02))
+        elif kind == "chest":
+            way = Vector((0, -.6, .8)) if p.z > -.46 else Vector((p.x * .5, -1, .1))
+        elif kind in ("hips", "waist"):
+            way = Vector((0, -.42, 1))
+        elif kind == "tail":
+            way = Vector((0, -.25, 1))
+        elif kind in ("wrist", "foot"):
+            way = Vector((0, -.6, -1))
+        else:
+            way = Vector((0, -1, .35))
+        total += way.normalized() * (w / whole)
+    return total + Vector((0, -.01, .01))
+
+
+def eyes(skin, fur, face):
     for side, s in (("l", -1), ("r", 1)):
         middle, yaw = at("lid_" + side), -s * EYE_TURN
         rings = []
@@ -171,46 +191,48 @@ def eyes(skin):
                 x, y = sin(a) * cos(t), sin(a) * sin(t)
                 ring.append((turned((x * EYE_RADIUS, y * EYE_RADIUS, -cos(a) * EYE_RADIUS), middle, yaw), 1.0, (EYE, 0), (x, y)))
             rings.append(ring[::-1])
-        skin.surface(rings, "head")
-        rings = []
-        for i in range(8):
-            a = .5 * pi * i / 7
-            r = EYE_RADIUS * 1.045
-            ring = []
-            for j in range(26):
-                t = tau * j / 26
-                x, y, z = r * sin(a) * cos(t), r * cos(a), -r * sin(a) * sin(t)
-                # The outer corner sits lower, for a gentle look.
-                x, y = x * cos(.16) + s * y * sin(.16), y * cos(.16) - s * x * sin(.16)
-                ring.append((turned((x, y, z), middle, yaw, .80), 1.0, (LID, i / 7), (0, 0)))
-            rings.append(ring)
-        skin.surface(rings, "lid_" + side)
+        skin.surface(rings, "eye_" + side)
+
+        def furry(places, ways):
+            return [tuple(c * (.88 + .16 * shade) for c in GOLD) for shade in fur.lay(places, ways)[2].tolist()]
+        # The outer corner sits lower, for a gentle look.
+        eyelid(skin, "lid_" + side, middle, yaw, EYE_RADIUS * 1.045, furry, LASHES, (PLAIN, 0), .80, LID_DROP, face, LID_SINK, s * .16)
 
 
 def ears(skin, head):
-    """Soft folded flaps that hang from the side of the crown to the jaw."""
+    """Soft thick flaps that rise from the crown, fold over and hang to the jaw with a round end."""
     for side, s in (("l", -1), ("r", 1)):
         root = at("ear_" + side)
-        rings = []
-        for i in range(15):
-            t = i / 14
-            wide = .128 * (.30 + 1.0 * smooth(-.06, .40, t)) * (1 - smooth(.40, 1.10, t) ** 1.25) + .004
-            thick = .040 * (1 - .35 * t) * (1 - t ** 6) + .003
-            # Out over the skull, then down and a little forward against the cheek.
-            out = .108 * (1 - (1 - min(1, t / .42)) ** 2) - .035 * smooth(.45, 1, t)
-            middle = root + Vector((s * (out + .005), .035 - .37 * t ** 1.12, -.045 * t))
-            ring = []
-            for j in range(22):
-                a = tau * j / 22
+        rows, around = 34, 48
+        places, ways, tags = [], [], []
+        for i in range(rows + 1):
+            t = i / rows
+            wide = .138 * (.42 + .62 * smooth(-.06, .42, t)) * (1 - .30 * smooth(.45, 1, t)) * max(0, 1 - t ** 5) ** .5 + .002
+            thick = (.046 - .012 * t) * max(0, 1 - t ** 7) ** .5 + .002
+            # Out over the skull, then down and a little forward against the cheek. The root is inside his head.
+            out = .125 * (1 - (1 - min(1, t / .40)) ** 2) - .030 * smooth(.45, 1, t) - .030 * (1 - smooth(0, .15, t))
+            middle = root + Vector((s * out, .040 + .022 * sin(pi * min(1, t / .30)) - .365 * t ** 1.15, -.050 * t))
+            for j in range(around):
+                a = tau * j / around
                 x, z = sin(a) * thick, cos(a) * wide
-                # The front edge curls in, and the hair makes the rim uneven.
-                ripple = 1 + .09 * sin(6 * a + 11 * t) * smooth(.40, .8, t)
-                p = middle + Vector((s * (x - .30 * abs(z) * smooth(.1, .6, t) * (z < 0) * .5), 0, z * ripple))
+                # The front edge rolls outward into a soft fold.
+                roll = smooth(-.45, -1, cos(a)) * smooth(.05, .35, t) * (1 - .6 * t)
+                p = middle + Vector((s * (x + .030 * roll), 0, z * (1 - .10 * roll)))
                 # It lies on his head, never in it.
                 under = head.ray_cast(Vector((s * 2, p.y, p.z)), Vector((-s, 0, 0)))[0]
-                if under and i:
-                    p.x = s * max(s * p.x, s * under.x + .015 + (thick if x > 0 else 0))
-                ring.append((p, 1.0 if x > 0 else .82, (COAT, .02 - .20 * smooth(.02, .35, t) + .16 * smooth(.5, 1, t)), (p.z, p.y)))
+                if under and t > .12:
+                    p.x = s * max(s * p.x, s * under.x + .012 + (thick if x > 0 else 0))
+                places.append(p)
+                ways.append(Vector((s * (sin(a) + .02), 0, .6 * cos(a))).normalized())
+                tags.append(-.02 - .22 * smooth(.02, .35, t) + .14 * smooth(.6, 1, t) + .10 * (x < 0))
+        hair = Locks(places, ways, [(0, -1, .22 * (q.z - root.z) / .1) for q in places], [.034] * len(places), 4.0, seed=5)
+        _, height, light, spots = hair.lay(places, ways)
+        rings = []
+        for i in range(rows + 1):
+            ring = []
+            for j in range(around):
+                k = i * around + j
+                ring.append((places[k] + ways[k] * float(height[k]) * .006 * smooth(0, .2, i / rows), .30 + .68 * float(light[k]), (COAT, tags[k]), tuple(spots[k])))
             rings.append(ring if s < 0 else ring[::-1])
         skin.surface(rings, "ear_" + side)
 
@@ -271,12 +293,12 @@ def mouth(skin):
         for is_dark, ring in sides.items():
             for k in range(1, len(ring) - 1):
                 skin.faces.append(tuple(corner(i, is_dark) for i in (ring[0], ring[k], ring[k + 1])))
-    egg(skin, "head", (0, 1.250, -.880), (.075, .024, .12), (.33, .17, .21), (PLAIN, 0))
+    egg(skin, "head", (0, 1.264, -.880), (.070, .024, .090), (.33, .17, .21), (PLAIN, 0))
 
     def spoon(q):
         # A groove down the middle, wider towards the tip.
-        return Vector((q.x * (1 - .22 * q.z), q.y - .20 * (1 - abs(q.x)) ** 2 * (q.y > 0) - 2.2 * max(0, -q.z - .2) ** 2, q.z))
-    egg(skin, "tongue", (0, 1.236, -.975), (.056, .021, .125), lambda q: (.93, .50, .53) if q.y > 0 else (.80, .40, .45), (PLAIN, 0), spoon, 12)
+        return Vector((q.x * (1 - .22 * q.z), q.y - .04 * (1 - abs(q.x)) ** 2 * (q.y > 0) - 2.2 * max(0, -q.z - .2) ** 2, q.z))
+    egg(skin, "tongue", (0, 1.246, -.975), (.056, .021, .125), lambda q: (.93, .50, .53) if q.y > 0 else (.80, .40, .45), (PLAIN, 0), spoon, 12)
 
 
 def nose(skin):
@@ -292,19 +314,30 @@ def nose(skin):
 
 def main():
     parts = flesh()
-    points, faces, ways = fuse([(c, r, s) for _, c, r, s in parts], .0165, 24000, 0.0, 1)
+    points, faces, ways = fuse([(c, r, s) for _, c, r, s in parts], .0130, 62000, 0.0, 1)
     light = creases(points, faces, ways, .45)
     weights = bind(points, faces, parts)
-    skin = Skin(JOINTS)
     face = BVHTree.FromPolygons(points, faces)
-    for p, n, own, open_sky in zip(points, ways, weights, light):
+
+    def share(own, *names):
+        return sum(w for b, w in own.items() if b.split("_")[0] in names) / sum(own.values())
+    ruff = [share(own, "neck", "chest") * smooth(-.42, -.58, p.z) * smooth(.72, .84, p.y) for p, own in zip(points, weights)]
+    small = [share(own, "wrist", "foot", "head") for own in weights]
+    fur = Locks(points, ways, [lie(p, own) for p, own in zip(points, weights)], [.056 - .018 * k + .030 * f for k, f in zip(small, ruff)], 4.0)
+    which, height, shade, spots = fur.lay(points, ways)
+    short = [share(own, "head", "wrist", "foot") for own in weights]
+    raised, lit = raise_locks(points, faces, ways, height, [.0080 - .0055 * k + .016 * f for k, f in zip(short, ruff)])
+    skin = Skin(JOINTS)
+    for i, (p, own, open_sky) in enumerate(zip(points, weights, light)):
         # The line down from the nose to the lips.
         line = smooth(.0085, .003, abs(p.x)) * smooth(-1.10, -1.13, p.z) * smooth(1.215, 1.24, p.y)
-        skin.point(p, n, (.60 + .40 * open_sky) * (1 - .5 * line), (COAT, gold(p, n, own)), (p.z + .8 * p.x, p.y), own)
+        lock = float(shade[i]) * (1 - .55 * short[i]) + .88 * .55 * short[i]
+        pale = gold(p, ways[i], own) + .16 * (fur.tone[which[i]] - .5) * (1 - .6 * short[i])
+        skin.point(raised[i], lit[i], lock * (.64 + .36 * open_sky) * (1 - .5 * line), (COAT, pale), tuple(spots[i]), own)
     skin.faces = [tuple(f) for f in faces]
     print("front of the muzzle:", face.ray_cast(Vector((0, 1.33, -3)), Vector((0, 0, 1)))[0])
     ears(skin, face)
-    eyes(skin)
+    eyes(skin, fur, face)
     nose(skin)
     mouth(skin)
     skin.save(OUT)

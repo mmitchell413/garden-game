@@ -55,16 +55,13 @@ vec3 markings(vec3 base, vec3 pos, vec2 tag) {
 	return base;
 }
 
-// Zen, whose coat follows the unposed cat through every turn. The tag holds how far a point
-// lies inside the white, and "spot" is where it was before he moved.
+// Zen. The tag says whether a lock is black or white, and "spot" is a place on that lock, across
+// and along it. The shade carries the light on each lock.
 vec3 tuxedo(vec3 shade, vec2 tag, vec2 spot) {
 	if (tag.x > 62.5) {
 		return shade;
 	}
 	const vec3 BLACK = vec3(0.152, 0.134, 0.170);
-	if (tag.x > 61.5) {
-		return BLACK;
-	}
 	if (tag.x > 60.5) {
 		float d = length(spot);
 		vec3 iris = mix(vec3(0.30, 0.62, 0.24), vec3(0.66, 0.86, 0.36), smoothstep(0.45, -0.75, spot.y));
@@ -74,12 +71,12 @@ vec3 tuxedo(vec3 shade, vec2 tag, vec2 spot) {
 		iris += vec3(0.25, 0.3, 0.22) * dab(spot - vec2(0.28, -0.34), vec2(0.10));
 		return iris;
 	}
-	float tuft = daubs(spot * vec2(26.0, 38.0));
-	float blur = max(0.006, fwidth(tag.y));
-	float snowy = smoothstep(-blur, blur, tag.y + mix(0.005, 0.018, smoothstep(0.26, 0.42, spot.y)) * tuft);
-	float lock = daubs(spot * vec2(13.0, 47.0) + 0.4 * tuft);
-	vec3 coat = mix(BLACK * (1.0 + 0.22 * lock), vec3(0.95, 0.92, 0.86) * (1.0 + 0.05 * lock), snowy);
-	return coat * shade;
+	// Fine hairs run along each lock, and its tip catches a soft charcoal light.
+	float hair = daubs(spot * vec2(95.0, 9.0)) + 0.6 * daubs(spot * vec2(190.0, 14.0));
+	float snowy = smoothstep(-0.12, 0.12, tag.y);
+	vec3 dark = BLACK * mix(0.60, 1.42, smoothstep(0.25, 1.0, shade.r)) * (1.0 + 0.12 * hair);
+	vec3 pale = vec3(0.97, 0.94, 0.885) * mix(vec3(0.83, 0.79, 0.82), vec3(1.0), smoothstep(0.25, 0.85, shade.r)) * (1.0 + 0.035 * hair);
+	return mix(dark, pale, snowy);
 }
 
 // The box turtle's shell: yellow rays from the oldest part of each plate, and a bar on each small
@@ -92,11 +89,12 @@ vec3 starry_shell(vec3 shade, vec2 tag, vec2 spot) {
 	float brush = daubs(spot * vec2(46.0, 46.0) + tag.y * 9.0);
 	vec3 base;
 	if (tag.x > 74.5) {
-		float side = abs(spot.x + 0.05 * brush);
+		float side = abs(spot.x + 0.02 * brush);
 		float blur = max(0.03, fwidth(spot.x));
 		float wide = 0.17 + 0.13 * tag.y;
 		ray = 1.0 - smoothstep(wide - blur, wide + blur, side);
-		base = mix(DARK, WARM, 0.55 + 0.25 * brush);
+		// Soft ridges, one for each year she has grown.
+		base = mix(DARK, WARM, 0.50 + 0.16 * sin(spot.x * 11.0 + 0.5 * brush));
 	} else {
 		float away = length(spot);
 		float number = floor(tag.y * 13.0 + 0.5);
@@ -113,8 +111,8 @@ vec3 starry_shell(vec3 shade, vec2 tag, vec2 spot) {
 	return color * shade;
 }
 
-// Hazel. Her colors are painted on, and this adds the lie of the hair. "spot" is where a point was
-// before she moved. The tag 77 is a dark eye.
+// Hazel. Her colors are painted on, and this adds fine hairs. "spot" is a place on a lock of hair,
+// across and along it. The tag 77 is a dark eye.
 vec3 russet(vec3 shade, vec2 tag, vec2 spot) {
 	if (tag.x > 76.5) {
 		float d = length(spot);
@@ -124,15 +122,12 @@ vec3 russet(vec3 shade, vec2 tag, vec2 spot) {
 		eye += vec3(0.24, 0.20, 0.15) * dab(spot - vec2(0.28, -0.36), vec2(0.11));
 		return eye;
 	}
-	float wave = daubs(spot * vec2(9.0, 8.0));
-	vec2 lie = vec2(spot.x, spot.y - 0.30 * spot.x) + 0.02 * wave;
-	float lock = daubs(lie * vec2(17.0, 64.0));
-	float hair = daubs(lie * vec2(40.0, 150.0) + 0.5 * wave);
-	return shade * (1.0 + 0.13 * lock + 0.09 * hair + 0.05 * wave);
+	float hair = daubs(spot * vec2(150.0, 15.0)) + 0.6 * daubs(spot * vec2(290.0, 24.0));
+	return shade * (1.0 + 0.09 * hair);
 }
 
 // Junior. The tag runs from the red gold of his ears at -0.4 to the cream of his feathers at 1,
-// and "spot" is where a point was before he moved, so his hair keeps its lie.
+// and "spot" is a place on a lock of hair, across and along it.
 vec3 golden(vec3 shade, vec2 tag, vec2 spot) {
 	if (tag.x > 72.5) {
 		return shade;
@@ -140,9 +135,6 @@ vec3 golden(vec3 shade, vec2 tag, vec2 spot) {
 	const vec3 RED = vec3(0.67, 0.40, 0.185);
 	const vec3 GOLD = vec3(0.83, 0.605, 0.345);
 	const vec3 CREAM = vec3(0.965, 0.85, 0.655);
-	if (tag.x > 71.5) {
-		return GOLD * 0.97;
-	}
 	if (tag.x > 70.5) {
 		float d = length(spot);
 		vec3 iris = mix(vec3(0.27, 0.125, 0.06), vec3(0.50, 0.27, 0.11), smoothstep(0.35, -0.75, spot.y));
@@ -152,13 +144,11 @@ vec3 golden(vec3 shade, vec2 tag, vec2 spot) {
 		iris += vec3(0.28, 0.24, 0.18) * dab(spot - vec2(0.28, -0.34), vec2(0.10));
 		return iris;
 	}
-	// Long wavy locks that run back and down.
-	float wave = daubs(spot * vec2(7.0, 5.0));
-	vec2 lie = vec2(spot.x + 0.55 * spot.y, spot.y - 0.55 * spot.x) + 0.035 * wave;
-	float lock = daubs(lie * vec2(11.0, 40.0));
-	float hair = daubs(lie * vec2(24.0, 96.0) + 0.5 * wave);
-	float pale = tag.y + 0.13 * lock + 0.05 * wave;
+	// Fine hairs run along each lock, which is lit on its tip and shaded where another lies over it.
+	float hair = daubs(spot * vec2(82.0, 8.0)) + 0.6 * daubs(spot * vec2(170.0, 13.0));
+	float lit = smoothstep(0.25, 0.95, shade.r);
+	float pale = tag.y + 0.10 * hair + 0.14 * (lit - 0.6);
 	vec3 coat = mix(RED, GOLD, smoothstep(-0.45, 0.12, pale));
 	coat = mix(coat, CREAM, smoothstep(0.12, 0.92, pale));
-	return coat * (1.0 + 0.09 * lock + 0.06 * hair) * mix(vec3(0.80, 0.66, 0.62), vec3(1.0), smoothstep(0.45, 1.0, shade.r)) * mix(0.86, 1.0, shade.r);
+	return coat * (1.0 + 0.06 * hair) * mix(vec3(0.86, 0.76, 0.68), vec3(1.03), lit);
 }
