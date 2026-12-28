@@ -95,7 +95,7 @@ func _make(id: String) -> Node3D:
 		var model: Node3D = models.call("create", kind, kind.get("size"))
 		if models.PANES.has(id):
 			models.call("add_glass", model, {"kind": id})
-		if id == "bamboo_torch":
+		if id in ["bamboo_torch", "candle_stump", "twin_sconce", "candle_wheel"]:
 			models.call("add_flames", model, id, load("res://src/world/paint.gd").call("toon", Color("f77f2a"), Color("ff9a2e"), 0.4))
 		var moving: GDScript = load("res://src/world/moving_decor.gd")
 		if moving.moves(kind):

@@ -120,4 +120,22 @@ const BOXES: Dictionary[String, Array] = {
 		AABB(Vector3(-0.03, 0.05, -0.16), Vector3(0.06, 1.2, 0.1))],
 	"sunny_perch": [
 		AABB(Vector3(-0.745, 0.005, -0.295), Vector3(1.2, 0.67, 0.57)),
-		AABB(Vector3(0.468, 0, -0.185), Vector3(0.28, 0.3, 0.37))]}
+		AABB(Vector3(0.468, 0, -0.185), Vector3(0.28, 0.3, 0.37))],
+	"shepherd_lantern": [AABB(Vector3(-0.18, 0.0, -0.03), Vector3(0.06, 1.7, 0.06))],
+	"crescent_lamp": [AABB(Vector3(-0.065, 0.0, -0.065), Vector3(0.13, 0.86, 0.13)), AABB(Vector3(-0.29, 0.88, -0.06), Vector3(0.58, 0.6, 0.12))],
+	"sunflower_lamp": [AABB(Vector3(-0.035, 0.0, -0.15), Vector3(0.07, 1.36, 0.07)), AABB(Vector3(-0.22, 1.01, -0.03), Vector3(0.44, 0.44, 0.16))],
+	"glowcaps": [AABB(Vector3(-0.3, 0.0, -0.25), Vector3(0.6, 0.12, 0.46)), AABB(Vector3(-0.13, 0.0, -0.18), Vector3(0.22, 0.54, 0.22))],
+	"skep_lamp": [AABB(Vector3(-0.21, 0.0, -0.21), Vector3(0.42, 0.4, 0.42)), AABB(Vector3(-0.25, 0.39, -0.25), Vector3(0.5, 0.58, 0.5))],
+	"acorn_lantern": [AABB(Vector3(-0.21, 0.0, -0.21), Vector3(0.42, 0.74, 0.42))],
+	"can_lamp": [AABB(Vector3(-0.4, 0.0, -0.065), Vector3(0.09, 1.24, 0.09)), AABB(Vector3(0.145, 0.0, -0.13), Vector3(0.28, 0.09, 0.28)), AABB(Vector3(-0.29, 0.82, -0.12), Vector3(0.42, 0.32, 0.24))],
+	"jar_tree": [AABB(Vector3(-0.065, 0.0, -0.065), Vector3(0.13, 0.9, 0.13)), AABB(Vector3(-0.26, 0.0, -0.26), Vector3(0.52, 0.08, 0.52))],
+	"fern_light": [AABB(Vector3(-0.07, 0.0, -0.04), Vector3(0.14, 0.6, 0.08))],
+	"lily_lamp": [AABB(Vector3(-0.15, -0.025, -0.15), Vector3(0.3, 0.45, 0.3))],
+	"gnome_lamp": [AABB(Vector3(-0.2, 0.0, -0.21), Vector3(0.4, 0.54, 0.42)), AABB(Vector3(-0.1, 0.51, -0.1), Vector3(0.2, 0.42, 0.2))],
+	"snail_lamp": [AABB(Vector3(-0.28, 0.0, -0.135), Vector3(0.46, 0.38, 0.27)), AABB(Vector3(0.17, 0.0, -0.07), Vector3(0.12, 0.4, 0.14))],
+	"candle_stump": [AABB(Vector3(-0.21, 0.0, -0.21), Vector3(0.42, 0.3, 0.42)), AABB(Vector3(-0.14, 0.28, -0.12), Vector3(0.28, 0.2, 0.24))],
+	"glow_arch": [AABB(Vector3(-0.81, 0.0, -0.15), Vector3(0.2, 1.5, 0.3)), AABB(Vector3(0.61, 0.0, -0.15), Vector3(0.2, 1.5, 0.3))],
+	"dandelion_lamp": [AABB(Vector3(-0.04, 0.0, -0.04), Vector3(0.08, 1.0, 0.08)), AABB(Vector3(-0.168, 0.825, -0.16), Vector3(0.36, 0.36, 0.36))],
+	"toadstool_lamp": [AABB(Vector3(-0.13, 0.0, -0.13), Vector3(0.26, 0.44, 0.26))],
+	"patchwork_lamp": [AABB(Vector3(-0.05, 0.0, -0.05), Vector3(0.1, 1.0, 0.1)), AABB(Vector3(-0.22, 0.0, -0.22), Vector3(0.44, 0.18, 0.44)), AABB(Vector3(-0.26, 0.96, -0.26), Vector3(0.52, 0.5, 0.52))],
+	"honey_lamp": [AABB(Vector3(-0.15, 0.0, -0.13), Vector3(0.24, 0.32, 0.24))]}

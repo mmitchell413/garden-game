@@ -850,7 +850,7 @@ func _test_special_materials() -> void:
 		_check(hidden.all(opened.is_discovered), "they stay known when the %s is used up and the garden saved" % kind.title)
 	var both := Market.new()
 	both.materials = {"shells": 4, "beeswax": 1}
-	_equal(both.recipes_brought_by("beeswax").size(), 7, "a shell lamp that is known already is not new")
+	_equal(both.recipes_brought_by("beeswax").size(), 13, "a shell lamp that is known already is not new")
 	for place in Place.all():
 		var wilds := WildNodes.new()
 		wilds.scatter(place.map(), 5, 31)

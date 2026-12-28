@@ -168,7 +168,8 @@ static func under_ceiling(stand: Vector3) -> Vector3:
 ## Pieces that wade never sink deeper than their legs are long.
 static func waded(kind: PieceKind, stand: Vector3) -> Vector3:
 	if kind.wades and Place.here.map().pond_distance(flat(stand)) < 0.0:
-		stand.y = maxf(stand.y, MapData.WATER_LEVEL - WADE_DEPTH)
+		# A lily lies on the water, however deep it is.
+		stand.y = maxf(stand.y, MapData.WATER_LEVEL - (WADE_DEPTH if kind.id != "lily_lamp" else 0.0))
 	return stand
 
 

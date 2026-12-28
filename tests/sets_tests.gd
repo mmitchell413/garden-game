@@ -25,6 +25,7 @@ func _equal(actual: Variant, expected: Variant, what: String) -> void:
 func _ready() -> void:
 	_test_pieces()
 	_test_places()
+	_test_lights()
 	_test_corners()
 	_test_nights()
 	_test_keeping()
@@ -104,13 +105,47 @@ func _test_places() -> void:
 	garden.market.grounds["hollow/meadow"] = true
 	var map := Place.here.map()
 	var edge := DecorSpots.flat(Vector3(map.pond.x, 0, map.pond.y + map.pond_radius - 0.7))
-	for id: String in ["jetty", "driftwood_heron", "pond_steps"]:
+	for id: String in ["jetty", "driftwood_heron", "pond_steps", "lily_lamp"]:
 		var kind := PieceKind.find(id)
 		_check(kind.wades, "%s stands in water" % id)
 		var stand := DecorSpots.waded(kind, map.on_ground(edge))
 		_equal(_why_not(garden, id, stand, false), "", "%s stands in the edge of the pond" % id)
 		_check(_why_not(garden, id, map.on_ground(map.pond), false) != "", "%s does not stand in the middle" % id)
 	_check(_why_not(garden, "log_drum", map.on_ground(edge), false) != "", "a drum does not stand in the pond")
+
+
+## Everything that lights up does so from somewhere, and has a flame or a pane to show for it.
+func _test_lights() -> void:
+	var lights := PieceKind.all().filter(func(kind: PieceKind) -> bool: return kind.shelf == "lights")
+	_equal(lights.size(), 38, "lights to choose from")
+	for kind: PieceKind in lights:
+		var glows := PieceModel.PANES.has(kind.id) or PieceModel.FIRES.has(kind.id) or kind.base in SetDecor.KINDS
+		_check(glows, "%s glows" % kind.id)
+		_check(kind.id == "glow_post" or BuildView.LIGHT_HEIGHTS.has(kind.id), "%s lights up what is around it" % kind.id)
+		_check(ResourceLoader.exists("res://assets/ui/items/%s.png" % kind.id), "%s has a picture" % kind.id)
+		_check(not kind.craft.is_empty(), "%s can be made" % kind.id)
+		var node := PieceModel.create(kind, kind.size)
+		if PieceModel.PANES.has(kind.id):
+			PieceModel.add_glass(node, {"kind": kind.id})
+		for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+			var box := part.transform * part.get_aabb()
+			_check(box.size.x <= kind.foot.x + 0.25 and box.size.z <= kind.foot.y + 0.25, "%s fits its place: %s" % [kind.id, box.size])
+		node.free()
+	for id: String in BuildView.LIGHT_POWER:
+		_check(id in BuildView.SMALL_LIGHTS or PieceKind.find(id).is_ceiling, "%s is a small light" % id)
+	# Of many lamps the nearest shine, and a row of them leaves light for those beside it.
+	var view := BuildView.new()
+	for i in 20:
+		var lamp := Node3D.new()
+		view.add_child(lamp)
+		lamp.position = Vector3(i, 0.0, 0.0)
+		view._lanterns[i + 1] = lamp
+	add_child(view)
+	_equal(view._shining_near(Vector3.ZERO), [1, 2, 3, 4, 5, 6, 7, 8] as Array[int], "the nearest eight shine")
+	for i in 10:
+		view._lanterns[i + 1].set_meta(&"row", "fern_light")
+	_equal(view._shining_near(Vector3.ZERO), [1, 3, 5, 11, 12, 13, 14, 15] as Array[int], "three of a row are enough")
+	view.queue_free()
 
 
 func _test_corners() -> void:

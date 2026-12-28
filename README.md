@@ -155,6 +155,11 @@ their back to it by themselves. Small things such as a vase or a candle go on to
 and on the wall shelf. The cottage clock tells the time of the garden, and the stone hearth
 lights itself when it gets dark.
 
+**Lights** has 38 pieces, sorted by where they go: lamps for lawns and paths, the water lily that
+floats in the shallows, fires, strings of lights, the arch, floor and table lamps, wall lights and
+ceiling lights. They all glow from dusk to morning. Many can stand close together: the nearest
+eight light up the ground around them and fade in as you come closer.
+
 **Fairy garden** holds 24 pieces small enough for somebody you never see. Put three different ones
 within a few steps of each other and the windows light up at night. With six, look for footprints after
 rain and a door left ajar. With nine, a small parcel turns up now and then and goes straight to your
@@ -619,6 +624,11 @@ The fairy garden and the sets that came with it are in `fairy_homes.py`, `fairy_
 `outdoor_sets.py`, `weather_garden.py`, `hobby_sets.py` and `home_sets.py`, which take a selection in
 the same way. Their moving parts, water and lights are in `src/world/set_decor.gd` and what
 they are solid with is in `src/world/set_solids.gd`. A new pivot in a model needs the same number there.
+
+The 24 newer lights are built by `lights_garden.py`, `lights_paths.py` and `lights_home.py` in
+`tools/models`. The glass that glows is a model of its own (`NAME_pane.glb`); its colors are in
+`src/world/piece_model.gd`, and where, how strong and in what color each one lights up its
+surroundings is in the `LIGHT_` tables of `src/world/build_view.gd`.
 
 Run `blender --background --python tools/models/play.py` to build the play trail, picnic
 and cottage entry pieces. Run `blender --background --python tools/models/pantry.py`
