@@ -96,6 +96,17 @@ RECIPES = {
     "sigh": dict(top=3000, low=120, gentle=(0.15, 0.6)),
     "voice": dict(takes=[("voice_1", 1.0, 0.82), ("voice_2", 1.0, 0.94), ("voice_3", 1.0, 0.98), ("voice_4", 1.0, 0.95)], top=6000, low=100),
     "thunder": dict(top=3000, gentle=(0.25, 0.6)),
+    # Pebble, Hazel and Puddle. Their takes are in a file of their own too.
+    "chirr": dict(top=4000, low=110, gentle=(0.02, 0.2)),
+    "huff": dict(top=3800, low=120, gentle=(0.015, 0.15)),
+    "munch": dict(takes=["munchb_1", "munch_2", "munch_3", "munchb_4"], top=4500, low=250, begin=-14, gentle=(0.01, 0.25)),
+    "chatter": dict(takes="chatterb", top=4500, low=150, gentle=(0.005, 0.12)),
+    "nibble": dict(top=5000, low=300, begin=-16, gentle=(0.004, 0.2)),
+    # Only two of the takes have the quick rhythm of digging, so each is used twice.
+    "scratch": dict(takes=["scratchc_1", "scratchc_4", ("scratchc_1", 0.88), ("scratchc_4", 1.14)], top=4500, low=200, begin=-14, gentle=(0.006, 0.15)),
+    "quack": dict(takes="quackb", top=3800, low=150, gentle=(0.008, 0.2)),
+    "mutter": dict(top=3500, low=130, gentle=(0.01, 0.2)),
+    "flap": dict(top=4000, low=120, begin=-14, gentle=(0.01, 0.25)),
     # A cast is a small net swish, quicker and higher.
     "cast": dict(takes=["net_1", "net_2", "net_3", "net_4"], speed=1.4, top=6000, low=300, gentle=(0.02, 0.12)),
     "plop": dict(takes=["plop_1", "plop_2", ("plop_1", 0.86), ("plop_2", 1.15)], top=4500, low=150, main=True, longest=0.3),
