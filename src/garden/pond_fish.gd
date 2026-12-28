@@ -30,15 +30,40 @@ static func whereabouts(index: int, opened: Dictionary) -> String:
 	return when if index in HOMES.fish(Place.here.id) else "%s  ·  %s" % [when, HOMES.home_of(NAMES[index], opened)]
 
 
-static func land(records: Dictionary, day: int) -> Dictionary:
-	var pool: Array[int] = []
+## The kinds in this pond today that are not in the journal yet.
+static func unmet(records: Dictionary, day: int) -> Array[int]:
+	var kinds: Array[int] = []
 	for i in IDS.size():
+		if available(i, day) and not records.has(IDS[i]):
+			kinds.append(i)
+	return kinds
+
+
+## The kinds in this pond today that can still be caught larger than before.
+static func outgrown(records: Dictionary, day: int) -> Array[int]:
+	var kinds: Array[int] = []
+	for i in IDS.size():
+		if available(i, day) and records.get(IDS[i], MAX_CM[i]) < MAX_CM[i]:
+			kinds.append(i)
+	return kinds
+
+
+## "shown" is what Puddle has found: a "new" kind, one "bigger" than any before, or "".
+static func land(records: Dictionary, day: int, shown := "") -> Dictionary:
+	var pool: Array[int] = []
+	var least := 0
+	if shown == "new":
+		pool = unmet(records, day)
+	elif shown == "bigger":
+		pool = outgrown(records, day)
+		least = 1
+	for i in IDS.size() if pool.is_empty() else 0:
 		if available(i, day):
 			# Give an unseen fish three chances to turn up.
 			for ticket in (1 if records.has(IDS[i]) else 3):
 				pool.append(i)
 	var index: int = pool.pick_random()
-	var length := randi_range(MIN_CM[index], MAX_CM[index])
 	var previous: int = records.get(IDS[index], 0)
+	var length := randi_range(maxi(MIN_CM[index], (previous + 1) * least), MAX_CM[index]) if previous < MAX_CM[index] else randi_range(MIN_CM[index], MAX_CM[index])
 	records[IDS[index]] = maxi(length, previous)
 	return {"index": index, "cm": length, "first": previous == 0, "best": length > previous}

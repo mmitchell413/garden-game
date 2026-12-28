@@ -282,7 +282,7 @@ static func _clover() -> Exhibit:
 		root.get_child(0).follow(root.get_child(1), null, 3, delta, PERCHES[now.perch]))
 
 
-## Zen, Junior, Pebble and Hazel in each of their poses and at each of their paces.
+## Zen, Junior, Pebble, Hazel and Puddle in each of their poses and at each of their paces.
 static func _pets() -> Array[Exhibit]:
 	var all: Array[Exhibit] = []
 	for which: Array in [
@@ -291,9 +291,10 @@ static func _pets() -> Array[Exhibit]:
 		["Junior asks to play", PetModel.Pose.BOW, 0.0], ["Junior on his back", PetModel.Pose.BELLY, 0.0], ["Junior asleep", PetModel.Pose.SLEEP, 0.0],
 		["Pebble", PetModel.Pose.SIT, 0.0], ["Pebble walking", PetModel.Pose.STAND, 0.55], ["Pebble in her shell", PetModel.Pose.TUCK, 0.0], ["Pebble asleep", PetModel.Pose.SLEEP, 0.0],
 		["Hazel", PetModel.Pose.SIT, 0.0], ["Hazel hopping", PetModel.Pose.STAND, 3.0], ["Hazel running", PetModel.Pose.STAND, 7.0], ["Hazel with a pinecone", PetModel.Pose.GROOM, 0.0], ["Hazel digging", PetModel.Pose.SNIFF, 0.0], ["Hazel asleep", PetModel.Pose.SLEEP, 0.0],
+		["Puddle", PetModel.Pose.SIT, 0.0], ["Puddle waddling", PetModel.Pose.STAND, 1.2], ["Puddle running", PetModel.Pose.STAND, 7.0], ["Puddle flapping", PetModel.Pose.STRETCH, 0.0], ["Puddle preening", PetModel.Pose.GROOM, 0.0], ["Puddle asleep", PetModel.Pose.SLEEP, 0.0],
 	]:
 		var who: String = which[0].get_slice(" ", 0).to_lower()
-		var breed: GDScript = {"zen": ZenModel, "junior": JuniorModel, "pebble": TurtleModel, "hazel": HazelModel}[who]
+		var breed: GDScript = {"zen": ZenModel, "junior": JuniorModel, "pebble": TurtleModel, "hazel": HazelModel, "puddle": DuckModel}[who]
 		var poses: Dictionary = breed.POSES
 		var now := {"pose": which[1], "speed": which[2]}
 		var exhibit := Exhibit.of("Companions", which[0], breed.resource_path.trim_prefix("res://"), func() -> Node3D:
@@ -310,14 +311,14 @@ static func _pets() -> Array[Exhibit]:
 		).can("Pet", func(root: Node3D) -> void:
 			var pet: PetModel = root.get_child(0)
 			pet.bliss = 1.0
-			Sounds.play({"zen": "purr", "junior": "pant", "pebble": "chirr", "hazel": "chatter"}[who])
+			Sounds.play({"zen": "purr", "junior": "pant", "pebble": "chirr", "hazel": "chatter", "puddle": "mutter"}[who])
 			pet.create_tween().tween_property(pet, "bliss", 0.0, 0.1).set_delay(Pet.PET_SECONDS)
 		).moves(func(root: Node3D, delta: float) -> void:
 			var pet: PetModel = root.get_child(0)
 			pet.pose = now.pose
 			pet.speed = now.speed
-			pet.animate(delta), {"zen": 0.9, "junior": 1.2, "pebble": 0.5, "hazel": 0.8}[who])
-		for sound: String in {"zen": ["meow"], "junior": ["woof", "sniff", "shake", "sigh"], "pebble": ["huff", "munch"], "hazel": ["nibble", "scratch"]}[who]:
+			pet.animate(delta), {"zen": 0.9, "junior": 1.2, "pebble": 0.5, "hazel": 0.8, "puddle": 0.8}[who])
+		for sound: String in {"zen": ["meow"], "junior": ["woof", "sniff", "shake", "sigh"], "pebble": ["huff", "munch"], "hazel": ["nibble", "scratch"], "puddle": ["quack", "flap"]}[who]:
 			exhibit.can(sound.capitalize(), func(_root: Node3D) -> void: Sounds.play(sound))
 		all.append(exhibit)
 	return all

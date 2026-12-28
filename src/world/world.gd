@@ -46,7 +46,8 @@ var _zen := Zen.new()
 var _junior := Junior.new()
 var _pebble := Pebble.new()
 var _hazel := Hazel.new()
-var _pets: Array[Pet] = [_junior, _zen, _pebble, _hazel]
+var _puddle := Puddle.new()
+var _pets: Array[Pet] = [_junior, _zen, _pebble, _hazel, _puddle]
 var _pet_wait: Dictionary[String, float] = {}
 var _pet_told: Dictionary[String, Dictionary] = {}
 var _soundscape := Soundscape.new()
@@ -57,7 +58,7 @@ var _backdrop_time := 0.0
 
 
 func _ready() -> void:
-	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _clover, _junior, _zen, _pebble, _hazel, _backdrop_camera]:
+	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _clover, _junior, _zen, _pebble, _hazel, _puddle, _backdrop_camera]:
 		add_child(piece)
 	for pet in _pets:
 		pet.others = _pets.filter(func(other: Pet) -> bool: return other != pet)
@@ -238,7 +239,7 @@ func photo_focus(camera: Camera3D, crop: Rect2) -> Dictionary:
 func portrait_subject(camera: Camera3D, crop: Rect2) -> String:
 	var candidates := {
 		_clover: ["Clover", 0.31, 0.64], _zen: ["Zen", 0.6, 1.2],
-		_junior: ["Junior", 0.85, 1.7], _pebble: ["Pebble", 0.24, 0.55], _hazel: ["Hazel", 0.32, 0.7],
+		_junior: ["Junior", 0.85, 1.7], _pebble: ["Pebble", 0.24, 0.55], _hazel: ["Hazel", 0.32, 0.7], _puddle: ["Puddle", 0.32, 0.7],
 		_scenery._visitors._snail: ["Snail", 0.08, 0.17],
 	}
 	var best := ""

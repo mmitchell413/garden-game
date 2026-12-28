@@ -479,6 +479,48 @@ def scratch(rng):
     return out
 
 
+def quack(rng, count=None, soft=1.0):
+    """A mallard hen, two or three round quacks that get quieter."""
+    count = count or int(rng.integers(2, 4))
+    out = np.zeros(int((0.24 * count + 0.15) * RATE))
+    for i in range(count):
+        length = rng.uniform(0.15, 0.19) * (1 - 0.1 * i)
+        t = seconds(length)
+        x = t / length
+        pitch = rng.uniform(205, 235) * np.interp(x, [0, 0.25, 1], [0.9, 1.1, 0.82])
+        phase = 2 * np.pi * np.cumsum(pitch) / RATE
+        mouth = np.interp(x, [0, 0.3, 1], [700, 1250, 760])
+        call = np.zeros(len(t))
+        for k in range(1, 15):
+            call += (np.exp(-((k * pitch - mouth) / 380) ** 2) + 0.35 * np.exp(-((k * pitch - 2300) / 500) ** 2) + 0.10 / k) * np.sin(k * phase)
+        call *= 1 + 0.18 * np.sin(2 * np.pi * 58 * t)
+        add(out, call * np.sin(np.pi * x) ** 0.6, 0.01 + 0.225 * i, soft * (1 - 0.24 * i))
+    return far(out, rng, 0.12, 0.2)
+
+
+def mutter(rng):
+    """The low chuckle of a duck that has found something nice."""
+    out = np.zeros(int(1.1 * RATE))
+    at = 0.01
+    while at < 0.9:
+        length = rng.uniform(0.05, 0.075)
+        t = seconds(length)
+        pitch = rng.uniform(165, 200)
+        call = sum((np.exp(-((k * pitch - 620) / 260) ** 2) + 0.12 / k) * np.sin(2 * np.pi * k * pitch * t) for k in range(1, 9))
+        add(out, call * np.sin(np.pi * t / length), at, rng.uniform(0.5, 1.0))
+        at += rng.uniform(0.09, 0.13)
+    return far(out, rng, 0.1, 0.15)
+
+
+def flap(rng):
+    """Short wings beating a few times."""
+    out = np.zeros(int(1.2 * RATE))
+    for i in range(6):
+        beat = band(noise(rng, 0.13), 180, 1500)
+        add(out, beat * swell(0.13, 0.03, 0.04)[: len(beat)], 0.01 + i * 0.16 + rng.uniform(0, 0.012), 1 - 0.09 * i)
+    return out
+
+
 def voice(rng):
     """A wordless gnome murmur of a few soft syllables."""
     vowels = [(420, 1000, 2300), (330, 850, 2250), (560, 1150, 2400), (380, 1750, 2500)]
@@ -820,6 +862,7 @@ SHORT = {
     "meow": (meow, 0.22), "purr": (purr, 0.35),
     "chirr": (chirr, 0.22), "huff": (huff, 0.2), "munch": (munch, 0.16),
     "chatter": (chatter, 0.2), "nibble": (nibble, 0.15), "scratch": (scratch, 0.18),
+    "quack": (quack, 0.2), "mutter": (mutter, 0.16), "flap": (flap, 0.18),
 }
 CUES = {
     "cue_sprout": ([72, 76], kalimba, 0.16, 0.4),

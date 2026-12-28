@@ -1250,6 +1250,7 @@ func _test_inventory() -> void:
 	market.befriend("junior")
 	market.befriend("pebble")
 	market.befriend("hazel")
+	market.befriend("puddle")
 	market.clover_days = maxi(market.clover_days, 1)
 	menu.open("inventory", "craft")
 	_equal(craft._tiles.size(), recipes.size(), "every recipe is listed once all materials and companions are known")

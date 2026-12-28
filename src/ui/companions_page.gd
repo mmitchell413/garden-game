@@ -30,6 +30,11 @@ const NOTES := {
 		"stay": "Hazel waits here, even when you travel. You can still pet her.",
 		"away": "Call Hazel back to have her come along again.",
 	},
+	"puddle": {
+		"follow": "{wave} calls her, {interact} pets her.",
+		"stay": "Puddle waits here, even when you travel. You can still pet her.",
+		"away": "Call Puddle back to have her come along again.",
+	},
 }
 
 
@@ -40,18 +45,21 @@ const TALENTS := {
 	"clover": ["Seed finder", "She finds seeds every third gardening day.", "She finds seeds every third gardening day, and one extra."],
 	"pebble": ["Slow and steady", "She rests beside the plant that needs you soonest. Best friends: she says what it needs, and when.", "She rests beside the plant that will need you soonest, and tells you what it needs and when."],
 	"hazel": ["Forgotten stash", "When she helps, she buries a seed in a bed every few days, and a surprise comes up. Best friends: more often, and rarer.", "When she helps, she buries seeds in your beds, rare ones too, and a surprise comes up where she forgot one."],
+	"puddle": ["Pond sense", "By a pond she paddles to a fish you've never caught. Best friends: on quiet days too, and bigger ones.", "By a pond she paddles to a fish you've never caught, or to one bigger than your record, even on quiet days."],
 }
 ## What there is to make for each, in a few words.
 const OWN := {
 	"willow_basket": "his basket", "dog_cushion": "his cushion", "landing_rail": "her rail", "flowerpot_hide": "her flowerpot",
 	"zen_portrait": "his portrait", "junior_portrait": "his portrait", "clover_portrait": "her portrait",
 	"pebble_portrait": "her portrait", "hollow_stump": "her nest", "hazel_portrait": "her portrait",
+	"reed_nest": "her nest", "puddle_portrait": "her portrait",
 }
 const CLUES := {
 	"junior": "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later.",
 	"clover": "Plant, water, prune or pick a crop to meet this little bluebird.",
 	"pebble": "Pick five plants in Prairie Rise, then look for a big oak leaf just outside the garden gate.",
 	"hazel": "Gather pinecones on five different days, then leave three on the old stump by the gate of Mossy Wood.",
+	"puddle": "Catch six kinds of fish, in any pond. Then look at the pond in Seaside Terrace.",
 }
 
 
@@ -171,6 +179,10 @@ class CompanionCard extends PanelContainer:
 				note.text = "Leave three pinecones on the old stump by the gate of Mossy Wood."
 			elif id == "hazel" and market.cone_days > 0:
 				note.text += "\nDays so far: %d of %d." % [market.cone_days, Market.HAZEL_DAYS]
+			elif id == "puddle" and market.is_duck_waiting():
+				note.text = market.where_the_duck_is()
+			elif id == "puddle" and not market.fish_records.is_empty():
+				note.text += "\nKinds so far: %d of %d." % [market.fish_records.size(), Market.PUDDLE_KINDS]
 			return
 		bond.text = "%s   ·   %d of %d" % [Market.BOND_NAMES[step], step, Market.BEST]
 		var words: Array = TALENTS[id]
@@ -178,7 +190,7 @@ class CompanionCard extends PanelContainer:
 			talent.text = "%s. %s" % [words[0], words[2 if step >= Market.BEST else 1]]
 		else:
 			var days := Market.HELPS - step
-			talent.text = "%s: %s starts helping after %s more %s together." % [words[0], "she" if id in ["pebble", "hazel"] else "he", ["", "one", "two"][days], "day" if days == 1 else "days"]
+			talent.text = "%s: %s starts helping after %s more %s together." % [words[0], "she" if id in ["pebble", "hazel", "puddle"] else "he", ["", "one", "two"][days], "day" if days == 1 else "days"]
 		_match_help(market, mode)
 		note.text = Controls.fill(NOTES[id][mode])
 		_offer_piece(market)

@@ -59,7 +59,7 @@ launch fauna-models res://tests/fauna_tests.tscn -- models
 for place in hollow prairie mossy seaside alpine lagoon; do
 	launch "fauna-$place" res://tests/fauna_tests.tscn -- "garden=$place"
 done
-for part in nose pets pebble hazel; do
+for part in nose pets pebble hazel puddle; do
 	launch "friends-$part" --fixed-fps 60 res://tests/friends_tests.tscn -- "$part"
 done
 finish

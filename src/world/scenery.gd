@@ -2,6 +2,9 @@ class_name Scenery
 extends Node3D
 ## Fixed scenery around the garden. Keep model origins at the existing physics anchors.
 
+## Where lily pads float, from the middle of a pond.
+const LILY_SPOTS: Array[Vector3] = [Vector3(1.8, 0.0, 1.3), Vector3(2.7, 0.0, 0.4), Vector3(-2.2, 0.0, -2.0), Vector3(-1.4, 0.0, -3.0),
+	Vector3(0.4, 0.0, 3.2), Vector3(-3.4, 0.0, 1.4)]
 const GARDEN_SIGN := preload("res://assets/models/market/garden_sign.glb")
 const WHEELBARROW := preload("res://assets/models/scenery/wheelbarrow.glb")
 const SOIL := preload("res://assets/models/scenery/soil.glb")
@@ -588,8 +591,7 @@ func _draw_drift(scene: PackedScene, poses: Array[Transform3D]) -> void:
 func _add_pond_life(water: ShaderMaterial) -> void:
 	var pads := PackedVector3Array()
 	var center := Vector3(_map.pond.x, MapData.WATER_LEVEL + 0.045, _map.pond.y)
-	for spot: Vector3 in [Vector3(1.8, 0.0, 1.3), Vector3(2.7, 0.0, 0.4), Vector3(-2.2, 0.0, -2.0), Vector3(-1.4, 0.0, -3.0),
-			Vector3(0.4, 0.0, 3.2), Vector3(-3.4, 0.0, 1.4)]:
+	for spot: Vector3 in LILY_SPOTS:
 		var size := _rng.randf_range(0.8, 1.4)
 		pads.append(Vector3(spot.x, spot.z, size * 0.53))
 		var pad := GardenKit.part(self, PAD, GardenKit.Finish.BOTANICAL, Color.WHITE, center + spot,
