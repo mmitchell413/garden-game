@@ -139,6 +139,8 @@ var companions: Dictionary[String, Dictionary] = {}
 ## A single bluebird travels with the whole garden party.
 var clover_days := 0
 var tended_today := false
+## Shared with visiting players and kept with the garden until the next morning.
+var todays_notes: Array[String] = []
 ## Days spent with each four-legged companion since everybody met it. Whoever is missing here is
 ## still to be met. Clover has her own count.
 var bonds: Dictionary[String, int] = {"zen": 1}
@@ -563,6 +565,7 @@ func bring_material(place_id: String) -> Dictionary:
 
 
 func new_day_with_friends() -> void:
+	todays_notes.clear()
 	greeted.clear()
 	helped = ""
 
@@ -831,7 +834,7 @@ func to_dictionary() -> Dictionary:
 		"stories": stories.duplicate(), "duet_night": duet_night,
 		"materials": materials.duplicate(), "crafted": crafted.duplicate(),
 		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "met_on": met_on.duplicate(), "grounds": grounds.duplicate(), "jobs": jobs.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
-		"clover_days": clover_days, "tended_today": tended_today, "companions": companions.duplicate(true),
+		"todays_notes": todays_notes.duplicate(), "clover_days": clover_days, "tended_today": tended_today, "companions": companions.duplicate(true),
 		"friends": {"bonds": bonds.duplicate(), "greeted": greeted.duplicate(), "chosen": chosen_helper, "petted": last_petted, "helped": helped, "gift_night": gift_night},
 	}
 
@@ -846,6 +849,10 @@ static func from_dictionary(raw: Dictionary) -> Market:
 		if not raw.get(key) is Dictionary:
 			return null
 	var market := Market.new()
+	if raw.get("todays_notes") is Array:
+		for line: Variant in raw.todays_notes:
+			if line is String and line != "":
+				market.todays_notes.append(line)
 	if raw.get("visits") is Dictionary:
 		for habitat: String in VISITOR_GIFTS:
 			if is_same(raw["visits"].get(habitat), true):

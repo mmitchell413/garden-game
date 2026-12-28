@@ -27,6 +27,8 @@ var _sheet := HBoxContainer.new()
 var _grid := GridContainer.new()
 var _tiles: Array[Button] = []
 var _photo := VBoxContainer.new()
+var _first_photo := TextureRect.new()
+var _guide := CozyTheme.note("Choose a flower to see its photo.")
 var _stamps: Array[Button] = []
 ## Which photograph is open, or was last. The page of small prints is the one that holds it.
 var _page := 0
@@ -110,6 +112,9 @@ func _ready() -> void:
 	title.add_spacer(false)
 	title.add_child(_number)
 	add_child(_prints)
+	_first_photo.texture = ToolIcons.visitor("clover", 124)
+	_first_photo.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	_prints.add_child(_first_photo)
 	_prints.add_child(_sheet)
 	_sheet.add_theme_constant_override("separation", 28)
 	_grid.columns = COLUMNS
@@ -164,16 +169,16 @@ func _ready() -> void:
 			_stamps.append(stamp)
 			stamp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			list.add_child(stamp)
-	var guide := CozyTheme.note("Choose a flower to see its photo.")
-	guide.add_theme_font_size_override("font_size", 17)
-	right.add_child(guide)
+	_guide.add_theme_font_size_override("font_size", 17)
+	right.add_child(_guide)
 	var actions := HBoxContainer.new()
 	add_child(actions)
 	actions.add_theme_constant_override("separation", 10)
 	for button in [_all, _previous, _next, _pin, _delete]:
 		actions.add_child(button)
-	actions.add_spacer(false)
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_child(_back)
+	_delete.focus_exited.connect(_cancel_delete)
 
 
 func _fit() -> void:
@@ -223,6 +228,8 @@ func _sheet_caption() -> String:
 	var index := _first() + _hovered
 	if _hovered >= 0 and index < album.pictures.size():
 		return _describe(index)
+	if album.pictures.is_empty() and album.readable:
+		return "A flower, a friend or a favorite corner of the garden can start your album."
 	if album.pictures.is_empty() or _tiles.any(func(tile: Button) -> bool: return tile.has_focus()):
 		return _describe(_page)
 	return "Choose a photo to see it large."
@@ -250,9 +257,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _push_stick(event):
 			get_viewport().set_input_as_handled()
 		return
-	# This button may answer a friend's trip first.
-	if not Session.trip.is_empty() and event.is_action_pressed("decline"):
-		return
 	if event.is_action_pressed("ui_home") or event.is_action_pressed("ui_end"):
 		_page = 0 if event.is_action_pressed("ui_home") else maxi(0, album.pictures.size() - 1)
 		_refresh()
@@ -260,6 +264,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_focus_sheet()
 	elif event.is_action_pressed("ui_page_down", true) or event.is_action_pressed("ui_page_up", true):
 		_turn(1 if event.is_action_pressed("ui_page_down", true) else -1)
+	elif event.is_action_pressed("ui_cancel") and _confirm:
+		_cancel_delete()
 	elif event.is_action_pressed("ui_cancel") and has_way_back():
 		show_sheet()
 	else:
@@ -320,7 +326,9 @@ func _refresh() -> void:
 	turned.emit()
 	_delete.text = "Delete"
 	var count := album.pictures.size()
-	_sheet.visible = _is_sheet
+	_sheet.visible = _is_sheet and count > 0
+	_first_photo.visible = count == 0
+	_back.text = "Take your first photo" if album.pictures.is_empty() else "Camera"
 	_photo.visible = not _is_sheet
 	for button in [_all, _pin, _delete]:
 		button.visible = not _is_sheet
@@ -375,6 +383,7 @@ func _refresh_sheet(count: int) -> void:
 		tile.get_child(1).visible = is_taken and index == album.favorite
 		tile.accessibility_name = _describe(index) if is_taken else ""
 	_refresh_stamps()
+	_guide.visible = _stamps.any(func(stamp: Button) -> bool: return not stamp.disabled)
 
 
 func _refresh_stamps() -> void:
@@ -413,6 +422,13 @@ func _frame() -> void:
 		_refresh()
 	else:
 		_caption.text = "Could not update the frame."
+
+
+func _cancel_delete() -> void:
+	if _confirm:
+		_confirm = false
+		_delete.text = "Delete"
+		_caption.text = _describe(_page)
 
 
 func _remove() -> void:

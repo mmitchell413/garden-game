@@ -58,11 +58,13 @@ func refresh() -> void:
 	var words: Array = post.LETTERS[shown.id]
 	_date.text = "%s   ·   %s" % [Place.find(shown.place).title, GardenCalendar.label(shown.day)]
 	_title.text = words[1]
-	_body.text = words[2]
+	_body.text = post.body(shown)
 	_sender.text = "—  " + words[0]
 	_gifts.text = "Enclosed   ·   " + MailCard.describe(words[3], words[4])
 	var waiting: Array[String] = []
 	for id: String in post.pending:
 		waiting.append(MailCard.describe(id, post.pending[id]))
-	if not waiting.is_empty():
+	if post.is_only_gift(_index):
+		_gifts.text = "%s %s waiting in your mailbox." % [waiting[0], "is" if words[4] == 1 else "are"]
+	elif not waiting.is_empty():
 		_gifts.text += "\nStill in your mailbox   ·   " + ", ".join(waiting)

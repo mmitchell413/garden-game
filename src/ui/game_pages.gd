@@ -57,7 +57,7 @@ func show_leave() -> void:
 	MenuParts.clear(self)
 	_is_sure = false
 	add_child(CozyTheme.heading("Off for now?", 30))
-	_note = CozyTheme.note("Your garden is saved and will wait just as you left it." if Session.is_host() \
+	_note = CozyTheme.note("We’ll save your garden before you go." if Session.is_host() \
 		else "The garden is kept on your friend's computer. You can visit again whenever it is open.")
 	add_child(_note)
 	_leave = CozyTheme.button("Close the garden for everyone" if _has_guests() else "Leave the garden", _on_leave_pressed)
@@ -71,11 +71,18 @@ func _has_guests() -> bool:
 	return Session.is_host() and Session.roster.size() > 1
 
 
+func step_back() -> bool:
+	if not _is_sure:
+		return false
+	show_leave()
+	return true
+
+
 ## Friends would be sent home too, so that takes a second press.
 func _on_leave_pressed() -> void:
 	if _has_guests() and not _is_sure:
 		_is_sure = true
-		_note.text = "Your friends will go home too. Your garden is saved."
+		_note.text = "Your friends will go home too. We’ll save the garden first."
 		_leave.text = "Yes, close it for everyone"
 		return
 	left.emit()
