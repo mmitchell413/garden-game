@@ -72,9 +72,11 @@ func _ready() -> void:
 				camera.size = 1.0
 				middle = Vector3(0.0, 0.68, -0.05)
 			elif id == "puddle":
-				camera.size = 1.12
-				middle = Vector3(0.0, 0.50, -0.10)
-		camera.look_at_from_position(middle + Vector3(-0.55, 0.12, -1.0) * 5.0, middle)
+				camera.size = 1.02
+				middle = Vector3(0.0, 0.49, -0.17)
+		# A duck's eyes are at the sides of her head, and so is the blue on her wing.
+		var from := Vector3(-1.0, 0.16, -0.62) if id == "puddle" else Vector3(-0.55, 0.12, -1.0)
+		camera.look_at_from_position(middle + from * 5.0, middle)
 		for i in 3:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

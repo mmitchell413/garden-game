@@ -17,8 +17,9 @@ const ROUND := 15.0
 const LOOK_SECONDS := 3.0
 ## She floats this far to the side of the fish, where no line comes down.
 const ASIDE := 1.05
-const TELL_AGAIN := 40.0
 const HINT_SECONDS := 4.5
+## Seconds before she looks for a way to the fish again, if there was none.
+const NO_WAY_SECONDS := 30.0
 const SHAKE_SECONDS := 1.5
 const FLAP_SECONDS := 1.7
 ## Rings on the water around her.
@@ -36,11 +37,13 @@ var _is_posted := false
 var _hint_left := 0.0
 ## The night before she last looked towards the pond for somebody far away from it.
 var _hinted := -1
-var _speak_wait := 0.0
 var _is_wet_through := false
+## Whether whoever she is with has been told about this fish.
+var _has_told := false
 var _was := PetModel.Pose.STAND
 var _was_afloat := false
 var _mutter_wait := 5.0
+var _cork := Session.FloatState.IDLE
 var _rings: Array[MeshInstance3D] = []
 var _ring_ages: Array[float] = []
 var _ring_wait := 0.0
@@ -81,6 +84,7 @@ func _leave_water() -> void:
 	_is_bathing = false
 	_seeks_fish = false
 	_is_posted = false
+	_has_told = false
 	_hint_left = 0.0
 	stare_at = Vector3.INF
 
@@ -106,8 +110,7 @@ func _enjoy() -> void:
 func stroke(who: int) -> void:
 	super(who)
 	if _is_posted and Session.is_host():
-		_speak_wait = 0.0
-		_tell(who)
+		Session.show_fish(who)
 
 
 func _quack(loud: float) -> void:
@@ -129,14 +132,22 @@ func _is_open_water() -> bool:
 	return not _is_frozen
 
 
-## Where her feet are, or her belly when the water carries her.
+## How high the water stands here, or far below her where there is none.
+static func _water_at(at: Vector3, map: MapData) -> float:
+	return -INF if _is_indoors(at) else MapData.WATER_LEVEL if _is_pond(at, map) else map.sea
+
+
+## Where her feet are, or her belly when the water carries her. Ice carries her feet.
 func _afloat(at: Vector3, map: MapData) -> Vector3:
-	return Vector3(at.x, maxf(at.y, MapData.WATER_LEVEL - DRAFT * size), at.z) if _is_pond(at, map) else at
+	var is_ice := _is_pond(at, map) and not _is_open_water()
+	return Vector3(at.x, maxf(at.y, _water_at(at, map) - (0.0 if is_ice else DRAFT * size)), at.z)
 
 
 func _is_afloat() -> bool:
 	var map := Place.here.map()
-	return _is_pond(position, map) and map.height_at(position.x, position.z) < MapData.WATER_LEVEL - DRAFT * size
+	if _is_pond(position, map) and not _is_open_water():
+		return false
+	return map.height_at(position.x, position.z) < _water_at(position, map) - DRAFT * size
 
 
 func _ground(at: Vector3, height: float) -> Vector3:
@@ -145,7 +156,10 @@ func _ground(at: Vector3, height: float) -> Vector3:
 
 
 func _keeps_out(at: Vector3, map: MapData) -> bool:
-	return super(at, map) and not (_is_pond(at, map) and _is_open_water())
+	if _is_pond(at, map):
+		# She can still get off a pond that has frozen under her.
+		return not _is_open_water() and not _is_pond(position, map)
+	return super(at, map) and map.height_at(at.x, at.z) > map.sea
 
 
 ## The deep part of a pond is closed to gnomes only.
@@ -165,7 +179,7 @@ func _walk(delta: float, pace: float) -> void:
 
 
 func _leash_now() -> float:
-	return SWIM_LEASH if _is_bathing or _seeks_fish else leash
+	return ROUND + 3.0 if _seeks_fish else SWIM_LEASH if _is_bathing else leash
 
 
 ## An open stretch of water that she can swim to without pushing through the lily pads.
@@ -206,16 +220,15 @@ func _go_swimming(gnome: Gnome, map: MapData) -> bool:
 # --- What she does -----------------------------------------------------------------------------
 
 func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at := Vector3.INF) -> void:
-	_speak_wait = maxf(_speak_wait - delta, 0.0)
-	_clock += delta
 	if wait_at.is_finite() and not Session.garden.market.has_companion(id):
 		# A stranger preens on the water and keeps an eye on whoever fishes.
 		lie_after = INF
 		sleep_after = INF
 		waits_in = PetModel.Pose.GROOM if fposmod(_clock, 17.0) < 5.0 else PetModel.Pose.STAND
 	else:
-		lie_after = 30.0
-		sleep_after = 62.0
+		# Beside a fish she stays awake and watches the cork.
+		lie_after = INF if _is_posted else 30.0
+		sleep_after = INF if _is_posted else 62.0
 		waits_in = PetModel.Pose.SIT
 	super(gnomes, map, delta, _afloat(wait_at, map) if wait_at.is_finite() else wait_at)
 
@@ -287,7 +300,6 @@ func _wait_by_fish(gnome: Gnome, luck: float, step: int) -> void:
 	else:
 		_settle(PetModel.Pose.STAND, _dice.randf_range(3.0, 5.0))
 	_turn_to = _yaw_to(_fish_at())
-	_tell(gnome.peer_id)
 
 
 func _fish_at() -> Vector3:
@@ -304,12 +316,24 @@ func _notice(gnome: Gnome, map: MapData, delta: float) -> bool:
 		_hint_left -= delta
 		if _hint_left <= 0.0:
 			stare_at = Vector3.INF
+	if _is_posted and Session.cork != _cork:
+		_cork = Session.cork
+		if _cork == Session.FloatState.BITE:
+			# She sees the cork go under.
+			_duck.chatter = 1.0
+			_settle(PetModel.Pose.STAND, 4.0)
+			_turn_to = _yaw_to(_fish_at())
+			_quack(-7.0)
+			return true
 	var market := Session.garden.market
-	if _is_posted and Session.fish_sense() == "":
-		# Somebody has caught it, so she claps her wings.
+	if _is_posted and (Session.fish_sense() == "" or not (_is_open_water() or _is_on_bank(map))):
 		_leave_water()
 		_is_bathing = _is_afloat()
 		_swim_left = 14.0
+		if Session.garden.fished_on != Session.clock.day:
+			# The day is over, or the pond has frozen.
+			return false
+		# Somebody has caught it, so she claps her wings.
 		_quack(-4.0)
 		_settle(PetModel.Pose.STRETCH if _duck.swim < 0.5 else PetModel.Pose.SHAKE, FLAP_SECONDS)
 		return true
@@ -320,17 +344,7 @@ func _notice(gnome: Gnome, map: MapData, delta: float) -> bool:
 		return false
 	var around := map.fish_point.distance_to(Vector2(gnome.position.x, gnome.position.z))
 	if around > ROUND:
-		if _hinted != market.nights and around < 60.0:
-			_hinted = market.nights
-			_hint_left = HINT_SECONDS
-			var way := (_fish_at() - position).normalized() * 6.0
-			stare_at = position + Vector3(way.x, 0.6, way.z)
-			_settle(PetModel.Pose.STAND, HINT_SECONDS)
-			_turn_to = _yaw_to(_fish_at())
-			_quack(-5.0)
-			Session.pet_noticed(id, gnome.peer_id, "Puddle keeps looking towards the pond. Something is waiting there.")
-			return true
-		return false
+		return around < 60.0 and _hint(gnome)
 	var spot := _beside_fish(map)
 	var way: Array[Vector3] = []
 	if can_walk(position, spot, map):
@@ -338,8 +352,9 @@ func _notice(gnome: Gnome, map: MapData, delta: float) -> bool:
 	else:
 		way.assign(_way_beside(spot, map, 0.8, BERTH))
 	if way.is_empty():
-		_look_wait = 12.0
-		return false
+		# A fence or a gate is in between.
+		_look_wait = NO_WAY_SECONDS
+		return _hint(gnome)
 	_seeks_fish = true
 	_is_bathing = false
 	_path.assign(way)
@@ -347,6 +362,26 @@ func _notice(gnome: Gnome, map: MapData, delta: float) -> bool:
 	_mode = Mode.LEAD
 	_quack(-6.0)
 	return true
+
+
+## Once a day she looks towards a pond that she cannot get to from here.
+func _hint(gnome: Gnome) -> bool:
+	var market := Session.garden.market
+	if _hinted == market.nights:
+		return false
+	_hinted = market.nights
+	_hint_left = HINT_SECONDS
+	var way := (_fish_at() - position).normalized() * 6.0
+	stare_at = position + Vector3(way.x, 0.6, way.z)
+	_settle(PetModel.Pose.STAND, HINT_SECONDS)
+	_turn_to = _yaw_to(_fish_at())
+	_quack(-5.0)
+	Session.pet_noticed(id, gnome.peer_id, "Puddle keeps looking towards the pond. Something is waiting there.")
+	return true
+
+
+func _is_on_bank(map: MapData) -> bool:
+	return not _is_pond(position, map)
 
 
 ## To one side of the fish, or on the bank across from it when there is ice.
@@ -378,19 +413,16 @@ func _lead(gnome: Gnome, map: MapData, away: float, delta: float) -> void:
 	stare_at = _fish_at()
 	_settle(PetModel.Pose.STAND, 3.0)
 	_turn_to = _yaw_to(stare_at)
-	_tell(gnome.peer_id)
-
-
-func _tell(who: int) -> void:
-	if _speak_wait > 0.0:
-		return
-	_speak_wait = TELL_AGAIN
-	Session.show_fish(who)
+	_cork = Session.cork
+	if not _has_told:
+		_has_told = true
+		Session.show_fish(gnome.peer_id)
 
 
 # --- What everybody sees and hears ---------------------------------------------------------------
 
 func _express(delta: float) -> void:
+	_clock += delta
 	var floats := _is_afloat()
 	_duck.swim = move_toward(_duck.swim, 1.0 if floats else 0.0, 3.6 * delta)
 	if floats != _was_afloat:
@@ -437,7 +469,7 @@ func _ripple(delta: float, floats: bool) -> void:
 			if _ring_ages[i] > _ring_ages[oldest]:
 				oldest = i
 		_ring_ages[oldest] = 0.0
-		_rings[oldest].global_position = Vector3(global_position.x, MapData.WATER_LEVEL + 0.02, global_position.z)
+		_rings[oldest].global_position = Vector3(global_position.x, _water_at(global_position, Place.here.map()) + 0.02, global_position.z)
 	for i in _rings.size():
 		_ring_ages[i] += delta
 		var share := _ring_ages[i] / RING_SECONDS

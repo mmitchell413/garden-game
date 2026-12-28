@@ -125,6 +125,7 @@ class Coat:
 
     def __init__(self, skin, points, faces, weights):
         self.skin, self.tree, self.faces, self.weights = skin, BVHTree.FromPolygons(points, faces), faces, weights
+        self.points = [Vector(p) for p in points]
 
     def on(self, z, turn, lift=0.0):
         """A point on her body this far along it. "turn" is 0 on her back and pi on her belly.
@@ -156,31 +157,31 @@ class Coat:
                 u = 2 * j / (across - 1) - 1
                 high = thick * (1 - u * u) + bend * sin(pi * t) - thick * .9 * (u * u) - thick * .8 * smooth(.86, 1, t)
                 p = root + way * t + side * (half * u) + over * high
-                row.append(self.skin.point(p, over, tuple(color(t, u)), FUR, (t * long + spot, u * wide * .5 + spot * .7), own))
+                row.append(self.skin.point(p, over, tuple(color(t, u)), FUR, (t * long + spot, u * wide * .5 + spot * .7), own or self.weights_at(p)))
             base.append(row)
         for a, b in zip(base, base[1:]):
             for j in range(across - 1):
                 self.skin.faces += [(a[j], a[j + 1], b[j]), (a[j + 1], b[j + 1], b[j])]
         self.skin.shade([i for row in base for i in row])
 
+    def weights_at(self, p):
+        """How the skin right under this point moves."""
+        near, _, face, _ = self.tree.find_nearest(p)
+        own, whole = {}, 0
+        for i in self.faces[face]:
+            share = 1 / ((self.points[i] - near).length + .002)
+            whole += share
+            for b, w in self.weights[i].items():
+                own[b] = own.get(b, 0) + w * share
+        return {b: w / whole for b, w in own.items()}
+
     def lay(self, z, turn, long, wide, color, lift=.004, tilt=.0, thick=.007, number=0):
-        root, _, face = self.on(z, turn, -.002)
+        root, _, _ = self.on(z, turn, -.002)
         tip, n, _ = self.on(min(z + long, .42), turn + tilt, lift)
         middle, m, _ = self.on(z + long * .5, turn + tilt * .5, lift)
-        if z < -.27:
-            # On her breast they hang down instead of pointing at her tail.
-            down = smooth(-.27, -.34, z)
-            q, n2, _, _ = self.tree.find_nearest(root.lerp(tip, 1 - down) + Vector((0, -long * .95, .01)) * down)
-            tip = q + n2 * lift
-            q, m, _, _ = self.tree.find_nearest((root + tip) * .5)
-            middle = q + m * lift
-        own = {}
-        for i in self.faces[face]:
-            for b, w in self.weights[i].items():
-                own[b] = own.get(b, 0) + w
         # Follow the curve of her body.
         bend = (middle - (root + tip) * .5).dot(m)
-        self.leaf(root, tip, m, wide, color, own, thick, bend=bend, spot=(number * .618) % 1)
+        self.leaf(root, tip, m, wide, color, None, thick, bend=bend, spot=(number * .618) % 1, rows=6, across=5)
 
 
 def scale(middle, edge, inner=None, light=1.0):
@@ -205,16 +206,16 @@ def feathers(cover):
         share = i / (rows - 1)
         z = .285 - .795 * share
         long = .118 - .040 * share
-        count = (15 if z > -.22 else 13 if z > -.34 else 9) + (i % 2)
+        count = 18 + (i % 2)
         breast = smooth(-.10, -.26, z)
         for k in range(count):
-            turn = (k - (count - 1) / 2) / (count / 2) * (2.45 + .65 * smooth(-.20, -.27, z))
+            turn = (k - (count - 1) / 2) / (count / 2) * 3.02
             number += 1
             a = abs(turn)
             if z < -.19 and a < .84 * smooth(-.36, -.24, z):
                 # Her neck is here.
                 continue
-            if z < -.13 and a < .62:
+            if z < -.13 and a < .62 or z < -.235 and a < 2.25:
                 continue
             jog = .006 * sin(number * 2.4)
             dark = mix(BROWN, DARK, .75 * smooth(1.5, .4, a))
@@ -226,12 +227,65 @@ def feathers(cover):
             side = .9 < a < 2.1 and z > -.11
             wide = tau * .225 / count * 1.02 * (.80 + .20 * smooth(.32, .0, z)) * (1.0 - .10 * share) * (1 - .42 * smooth(-.24, -.50, z))
             cover.lay(z + jog, turn, long, wide, scale(dark, edge, BUFF if side else None), number=number)
+    # Her breast and the root of her neck: rows that hang down in front and point back along her sides,
+    # smaller and paler as they go up, until only the streaks of her neck are left.
+    for row in range(17):
+        up = row / 16
+        y = .262 + .378 * up
+        long, middle = .078 - .042 * up, -.13 - .175 * smooth(.25, .85, up)
+        round_neck = smooth(.60, .72, up)
+        reach = 1.62 + (pi - 1.62) * round_neck
+        far = cover.tree.ray_cast(Vector((0, y, middle - 1)), Vector((0, 0, 1)))[0]
+        count = max(9, round(2 * reach * abs(far.z - middle) / (.046 - .020 * up)))
+        for k in range(count):
+            number += 1
+            a = (2 * (k + .5 * (row % 2)) / count - 1) * reach + .02 * sin(number * 2.4)
+            out = Vector((sin(a), 0, -cos(a)))
+            root, n, _, _ = cover.tree.ray_cast(Vector((0, y + .004 * sin(number * 1.7), middle)) + out, -out)
+            if root is None:
+                continue
+            back = smooth(.75, 1.5, abs(a)) * (1 - round_neck)
+            way = Vector((sin(a) * .25 * back, -1 + .72 * back, .95 * back)).normalized()
+            tip, m, _, _ = cover.tree.find_nearest(root + way * long)
+            half, h, _, _ = cover.tree.find_nearest((root + tip) * .5)
+            tone = mix(mix(BROWN, SAND, .30 + .15 * sin(number * 3.1)), SAND, .55 * smooth(.45, 1, up))
+            edge = mix(mix(BUFF, CREAM, .45), BUFF, up)
+            tip = tip + m * (.009 - .004 * up)
+            wide = 2 * reach * abs(far.z - middle) / count * 1.45
+            cover.leaf(root - n * .003, tip, h, wide, scale(tone, edge), None, .007 - .003 * up, bend=max(0, (half - (root + tip) * .5).dot(h)) + .002, spot=(number * .618) % 1, rows=5, across=5)
+    # Small pale ones on her thighs, and under the root of her tail.
+    for side, s in (("l", -1), ("r", 1)):
+        hip, hock = at("leg_" + side), at("hock_" + side)
+        for row in range(4):
+            for k in range(9):
+                number += 1
+                a = tau * (k + .5 * (row % 2)) / 9
+                middle = hip.lerp(hock, .78 - .20 * row)
+                way = Vector((sin(a), 0, cos(a)))
+                root, n, _, _ = cover.tree.find_nearest(middle + way * .10)
+                tip, m, _, _ = cover.tree.find_nearest(root + (hock - hip).normalized() * .055 + way * .01)
+                cover.leaf(root, tip + m * .007, (n + m).normalized(), .046, scale(mix(BUFF, SAND, .5), CREAM), None, .006, spot=number * .37, rows=5, across=4)
+    for i in range(3):
+        for k in range(-2, 3):
+            number += 1
+            cover.lay(.23 + .035 * i, pi + .30 * k + .15 * (i % 2), .085, .066, scale(mix(BROWN, SAND, .3 + .2 * (k % 2)), CREAM), .008, 0, .007, number)
+    # Between her neck and her shoulders.
+    for row in range(5):
+        z = -.105 - .036 * row
+        for k in range(9):
+            number += 1
+            a = (k - 4 + .5 * (row % 2)) * .235
+            around = Vector((sin(a), cos(a), 0))
+            root, n, _, _ = cover.tree.find_nearest(Vector((0, .43, z)) + around * .205)
+            tip, m, _, _ = cover.tree.find_nearest(root + Vector((0, -.012, .092)))
+            tone = mix(DARK, BROWN, .35 + .5 * abs(a) + .12 * row)
+            cover.leaf(root - n * .003, tip + m * .010, (n + m).normalized(), .066, scale(tone, mix(BUFF, SAND, .3)), None, .008, bend=.004, spot=number * .41, rows=6, across=5)
     # Long feathers over her shoulders, down to the root of the tail.
     for i in range(4):
         for s in (-1, 1):
             for k in range(3):
                 number += 1
-                cover.lay(-.060 + .078 * i + .01 * k, s * (.18 + .30 * k), .165, .082, scale(DARK, BUFF, SAND if k else None), .012, s * -.05, .010, number)
+                cover.lay(-.060 + .078 * i + .01 * k, s * (.16 + .15 * (i % 2) + .30 * k), .165, .082, scale(DARK, BUFF, SAND if k else None), .012, s * -.05, .010, number)
 
 
 def tail(cover):
@@ -258,7 +312,7 @@ def folded(skin, cover):
         own = {"fold_" + side: 1}
         number = 0
 
-        def quill(z, turn, z2, turn2, wide, paint, lift, lift2, thick=.008, bend=.0):
+        def quill(z, turn, z2, turn2, wide, paint, lift, lift2, thick=.008, bend=.0, rows=7):
             nonlocal number
             number += 1
             root, _ = place(z, s * turn, lift)
@@ -266,7 +320,7 @@ def folded(skin, cover):
             if z2 > .36:
                 tip += Vector((-s * .10 * (z2 - .36), .18 * (z2 - .36), z2 - .36))
             mid, m = place((z + min(z2, .36)) / 2, s * (turn + turn2) / 2, (lift + lift2) / 2)
-            cover.leaf(root, tip, m, wide, paint, own, thick, bend=max(0, (mid - (root + tip) * .5).dot(m)) + bend, spot=number * .31)
+            cover.leaf(root, tip, m, wide, paint, own, thick, bend=max(0, (mid - (root + tip) * .5).dot(m)) + bend, spot=number * .31, rows=rows)
 
         # A smooth bed for the feathers to lie on, so that nobody looks in under them.
         rows = []
@@ -291,22 +345,22 @@ def folded(skin, cover):
         for k in range(7):
             def flash(t, u, k=k):
                 c = mix(BROWN, DARK, .4)
-                band = [(0.40, WHITE), (.47, INK), (.53, BLUE), (.80, INK), (.86, WHITE), (.94, BROWN)]
+                band = [(0.45, WHITE), (.495, INK), (.53, BLUE), (.80, INK), (.86, WHITE), (.94, BROWN)]
                 for start, tone in band:
-                    c = mix(c, tone, smooth(start - .015, start + .015, t))
+                    c = mix(c, tone, smooth(start - .010, start + .010, t))
                 if .53 < t < .80:
                     c = mix(c, (.34, .56, .86), .55 * smooth(.6, -.6, u) * smooth(.53, .62, t))
                 return tuple(v * (1 - .22 * smooth(.6, 1, abs(u))) for v in c)
-            quill(-.02 + .012 * k, 1.62 - .115 * k, .235 + .012 * k, 1.36 - .125 * k, .056, flash, .020 + .0022 * k, .026 + .0022 * k)
+            quill(-.02 + .012 * k, 1.62 - .115 * k, .235 + .012 * k, 1.36 - .125 * k, .056, flash, .020 + .0022 * k, .026 + .0022 * k, rows=14)
         # Long brown feathers close the wing along her back.
         for k in range(3):
-            quill(-.03, .86 - .10 * k, .300 - .02 * k, .62 - .10 * k, .078, scale(BROWN, BUFF, None), .036 + .004 * k, .040 + .003 * k, .010)
+            quill(-.03, .86 - .10 * k, .300 - .02 * k, .62 - .10 * k, .078, scale(BROWN, BUFF, None), .026 + .003 * k, .022 + .002 * k, .009)
         # Coverts, from the longest to the ones at the shoulder.
         for row, (z, long, count, wide, tone) in enumerate([(-.075, .135, 7, .066, BROWN), (-.125, .110, 7, .062, mix(BROWN, SAND, .3)), (-.170, .090, 6, .058, mix(BROWN, SAND, .5)), (-.205, .075, 5, .052, SAND)]):
             for k in range(count):
                 share = k / (count - 1)
-                turn = 1.66 - .05 * row - (.98 - .10 * row) * share
-                quill(z + .008 * sin(k * 2.1), turn, z + long, turn - .05, wide, scale(tone, mix(BUFF, CREAM, .3)), .018 + .003 * row, .034 + .002 * row, .009)
+                turn = 1.66 - .05 * row - (.98 - .10 * row) * (share + (.5 / count if row % 2 else 0))
+                quill(z + .012 * sin(k * 2.1 + row), turn, z + long * (1 + .10 * sin(k * 3.7 + row)), turn - .05, wide, scale(tone, mix(BUFF, CREAM, .3)), .018 + .003 * row, .026 + .002 * row, .009)
 
 
 def spread(skin, cover):
@@ -330,11 +384,11 @@ def spread(skin, cover):
             def upper(a, u, inner=inner):
                 c = mix(BROWN, DARK, .3 if inner else .8)
                 if inner:
-                    for low, tone in [(.50, WHITE), (.57, INK), (.62, BLUE), (.84, INK), (.89, WHITE)]:
+                    for low, tone in [(.60, WHITE), (.65, INK), (.69, BLUE), (.86, INK), (.90, WHITE)]:
                         c = mix(c, tone, smooth(low - .02, low + .02, a))
                 return tuple(v * (1 - .25 * smooth(.5, 1, abs(u))) for v in c)
             wide = .068 if inner else .056
-            cover.leaf(start, tip, Vector((0, 1, 0)), wide, upper, bone(start), .005, spot=i * .3)
+            cover.leaf(start, tip, Vector((0, 1, 0)), wide, upper, bone(start), .005, rows=14, spot=i * .3)
             cover.leaf(start - Vector((0, .010, 0)), tip - Vector((0, .008, 0)), Vector((0, -1, 0)), wide, scale(mix(CREAM, SAND, .25), CREAM), bone(start), .004, spot=i * .3)
         for row in range(3):
             for i in range(12 - row):
@@ -368,7 +422,7 @@ def bill(skin):
     def half(upper):
         rings = []
         rows, around = 22, 30
-        start, long = (-.478, .200) if upper else (-.476, .176)
+        start, long = (-.478, .200) if upper else (-.456, .196)
         for i in range(rows + 1):
             t = i / rows
             close = sqrt(max(.0, 1 - smooth(.80, 1.0, t) ** 2.2))
@@ -384,7 +438,7 @@ def bill(skin):
                     # Flat below, and its edge hangs over the lower half.
                     p = Vector((x * wide, y + (h * high if h > 0 else h * .008), z))
                 else:
-                    p = Vector((x * wide * .74, y - .004 + (h * high if h < 0 else h * .003), z))
+                    p = Vector((x * wide * .74, y - .001 + (h * high if h < 0 else h * .003), z))
                 dark = smooth(.55, 1.05, (h if upper else -1) + .55 * sin(t * 9 + 1.2) * .5 + .25 * sin(x * 7 + t * 21))
                 tone = mix(ORANGE, SADDLE, .88 * dark * smooth(.10, .25, t) * smooth(.90, .72, t))
                 tone = mix(tone, NAIL, .85 * (upper and smooth(.93, .965, t) * smooth(.75, .35, abs(x))))
@@ -412,14 +466,16 @@ def eyes(skin):
         down = LID_DROP * pi / 180
         for i in range(19):
             a = .5 * pi * i / 18
-            r = EYE_RADIUS * 1.05
+            r = EYE_RADIUS * 1.03
             ring = []
             for j in range(40):
                 t = tau * j / 40
                 x, y, z = r * sin(a) * cos(t), r * cos(a), -r * sin(a) * sin(t)
                 low = (y * cos(down) + z * sin(down)) / r + .42 - .34 * (x / r) ** 2
-                tone = mix(mix(CREAM, BUFF, .3), mix(BROWN, SAND, .4), smooth(-.03, .03, low))
+                tone = mix(mix(SAND, BROWN, .35), mix(BROWN, DARK, .35), smooth(-.03, .03, low))
                 tone = mix(tone, INK, smooth(.105, .06, abs(low)))
+                # A dark lash line along the edge that moves.
+                tone = mix(tone, INK, smooth(.80, .96, a / (.5 * pi)))
                 ring.append((turned((x, y * LID_DEPTH, z), middle, yaw, .92), tone, FUR, (x, z)))
             rings.append(ring)
         skin.surface(rings, "lid_" + side)
@@ -435,7 +491,7 @@ def feet(skin):
             p = (hock + Vector((0, .030, -.012))).lerp(foot + Vector((0, .002, 0)), t)
             r = .0225 - .0070 * smooth(0, .4, t) + .004 * smooth(.75, 1, t) + .0012 * (i % 2)
             tone = mix(ORANGE, SADDLE, .20 * (i % 2) + .10)
-            rings.append([(p + Vector((r * cos(a), 0, r * 1.1 * sin(a))), tone, PLAIN, (0, 0)) for a in (tau * j / 12 for j in range(12))])
+            rings.append([(p + Vector((r * cos(a), 0, r * 1.1 * sin(a))), tone, PLAIN, (0, 0)) for a in (tau * j / 12 for j in range(12))][::-1])
         skin.surface(rings, "hock_" + side)
         toes = [(-.50, .122), (0, .142), (.50, .122)]
 
@@ -452,23 +508,24 @@ def feet(skin):
                     turn = -.56 + 1.12 * j / 32
                     away = reach(turn) * t
                     ridge = max(smooth(.10, .02, abs(turn - a)) for a, _ in toes)
-                    y = (.008 + (.013 * ridge + .006) * (1 - .75 * t)) if top else -.017
+                    # Above and below meet at the edge, a hair over the ground.
+                    y = -.006 + ((.012 * ridge + .008) * (1 - t ** 3) + .002 if top else -.002)
                     tone = mix(mix(ORANGE, SADDLE, .28), ORANGE, ridge)
                     tone = mix(tone, SADDLE, .30 * ridge * smooth(.4, .9, sin(t * 40)))
                     if not top:
                         tone = mix(tone, SADDLE, .35)
-                    ring.append((foot + Vector((sin(turn + s * .06) * away, y - .012, .012 - cos(turn) * away)), tone, PLAIN, (0, 0)))
+                    ring.append((foot + Vector((sin(turn + s * .06) * away, y - .010, .012 - cos(turn) * away)), tone, PLAIN, (0, 0)))
                 rings.append(ring[::-1] if top else ring)
             skin.surface(rings, "foot_" + side, False)
         for turn, long in toes + [(pi - s * .3, .050)]:
             way = Vector((sin(turn + s * .06), 0, -cos(turn)))
-            start = foot + Vector((0, -.002, .012)) + way * (long * (.90 if long > .1 else .1))
+            start = foot + Vector((0, -.010 if long > .1 else -.003, .012 if long > .1 else .004)) + way * (long * .90 if long > .1 else -.008)
             rings = []
             for i in range(6):
                 t = i / 5
-                p = start + way * (.030 if long > .1 else .045) * t - Vector((0, .010 * t * t + (.004 if long < .1 else 0), 0))
+                p = start + way * (.030 if long > .1 else .050) * t - Vector((0, (.004 if long > .1 else .008) * t * t, 0))
                 r = (.0085 if long > .1 else .011) * (1 - t ** 2) + .0008
-                rings.append([(p + Vector((way.z * r * cos(a), r * sin(a), -way.x * r * cos(a))), NAIL if long > .1 or t > .6 else ORANGE, PLAIN, (0, 0)) for a in (tau * j / 8 for j in range(8))])
+                rings.append([(p + Vector((way.z * r * cos(a), r * sin(a), -way.x * r * cos(a))), NAIL if long > .1 or t > .6 else ORANGE, PLAIN, (0, 0)) for a in (tau * j / 8 for j in range(8))][::-1])
             skin.surface(rings, "foot_" + side)
 
 

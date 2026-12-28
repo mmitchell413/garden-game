@@ -1023,7 +1023,7 @@ func _show_pet(id: String) -> void:
 	var step := Session.garden.market.bond(id)
 	_record.text = "%s   ·   Friendship %d of %d" % [Market.BOND_NAMES[step], step, Market.BEST]
 	if not Session.garden.market.has_companion(id):
-		_facts.text = pet.clue
+		_facts.text = Session.garden.market.where_the_duck_is() if id == "puddle" and Session.garden.market.is_duck_waiting() else pet.clue
 		_record.text = "Still to meet"
 	_model.mesh = null
 	_model.rotation.y = PI - 0.42

@@ -11,9 +11,9 @@ const MODEL := preload("res://assets/models/wildlife/puddle.glb")
 const POSES: Dictionary[Pose, Dictionary] = {
 	Pose.STAND: {"lift": 0.0, "tilt": 5.0, "neck": 6.0, "curl": 0.0, "twist": 0.0, "head": Vector3(0, 0, 0), "out": 1.0, "open": 0.0, "fan": 0.0, "lids": 0.0},
 	Pose.SIT: {"lift": -0.185, "tilt": 6.0, "neck": 12.0, "curl": -4.0, "twist": 0.0, "head": Vector3(0, 0, 0), "out": 0.92, "open": 0.0, "fan": -3.0, "lids": 0.03},
-	Pose.LIE: {"lift": -0.195, "tilt": 2.0, "neck": 40.0, "curl": -26.0, "twist": 0.0, "head": Vector3(-4, 0, 0), "out": 0.66, "open": 0.0, "fan": -4.0, "lids": 0.45},
+	Pose.LIE: {"lift": -0.195, "tilt": 2.0, "neck": 40.0, "curl": -26.0, "twist": 0.0, "head": Vector3(-4, 0, 0), "out": 0.74, "open": 0.0, "fan": -4.0, "lids": 0.45},
 	# Her bill tucked into the feathers of her back.
-	Pose.SLEEP: {"lift": -0.200, "tilt": 0.0, "neck": 44.0, "curl": -8.0, "twist": 46.0, "head": Vector3(-14, 158, 0), "out": 0.62, "open": 0.0, "fan": -4.0, "lids": 1.0},
+	Pose.SLEEP: {"lift": -0.200, "tilt": 0.0, "neck": 44.0, "curl": -8.0, "twist": 46.0, "head": Vector3(-14, 158, 0), "out": 0.72, "open": 0.0, "fan": -4.0, "lids": 1.0},
 	# Up on her toes with her wings beating.
 	Pose.STRETCH: {"lift": 0.030, "tilt": 34.0, "neck": -16.0, "curl": -2.0, "twist": 0.0, "head": Vector3(8, 0, 0), "out": 1.12, "open": 1.0, "fan": -14.0, "lids": 0.0},
 	# Her bill in the grass, or just under the water.
@@ -75,7 +75,7 @@ func _breathe(now: Dictionary, calm: bool) -> void:
 		now.curl -= 9.0 * _joy
 		now.out -= 0.16 * _joy
 		now.head += Vector3(3.0 * sin(_time * 5.0) * much, 0, 5.0 * sin(_time * 1.6) * much) * _joy
-		now.lids = maxf(now.lids, 0.85 * _joy)
+		now.lids = maxf(now.lids, 1.0 * _joy)
 		chatter = maxf(chatter, 0.45 * _joy * maxf(0.0, sin(_time * 11.0)))
 
 

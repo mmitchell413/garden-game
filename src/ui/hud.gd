@@ -626,7 +626,8 @@ func _celebrate(patch: Dictionary) -> void:
 		var fish: Dictionary = patch.fish
 		var note := "New journal entry!" if fish.first else ("New record!" if fish.best else "Released into the pond.")
 		Sounds.play("cue_discover", -5.0)
-		_show_toast("%s   ·   %d cm\n%s" % [Market.FISH.NAMES[fish.index], fish.cm, note])
+		var news := _kept_news("")
+		_show_toast("%s   ·   %d cm   ·   %s\n%s" % [Market.FISH.NAMES[fish.index], fish.cm, note, news.strip_edges()] if news != "" else "%s   ·   %d cm\n%s" % [Market.FISH.NAMES[fish.index], fish.cm, note], news.length() > 80)
 	if patch.has("fish_escaped") and is_instance_valid(_belt) and _belt.at_fish_point:
 		_show_toast("It slipped away! Cast again when you're ready.")
 	if patch.has("firefly"):
@@ -1222,13 +1223,18 @@ func _prompt_text() -> String:
 			return "Honeycomb   %d / %d   ·   Flowers speed it up" % [piece.get("comb", 0), Garden.FULL_COMB]
 	if _belt.at_fish_point:
 		if not Session.has_fish_point():
+			if _belt.pet_target != "":
+				return _belt.pet_prompt()
+			var market := Session.garden.market
+			if market.helper() == "puddle" and market.companion_mode("puddle") == "follow" and Session.fish_sense() != "":
+				return "Puddle is looking for a fish…"
 			return "The pond is quiet. Check again tomorrow."
 		if _belt.tool != Garden.Tool.ROD:
-			return "{right_tool}   Take the fishing rod"
+			return ("{right_tool}   Take the fishing rod\n%s" % _belt.pet_prompt()).strip_edges()
 		match Session.cork:
 			Session.FloatState.WAITING: return "Watch the cork for a bite…"
 			Session.FloatState.BITE: return "{use_tool}   A bite! Reel in"
-			_: return "{use_tool}   Cast into the bubbles"
+			_: return ("{use_tool}   Cast into the bubbles\n%s" % _belt.pet_prompt()).strip_edges()
 	if _at_rack():
 		return "{interact}   Browse garden ribbons"
 	if _belt.is_at_mailbox:

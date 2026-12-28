@@ -263,7 +263,7 @@ different days in any garden, then leave three on the stump with **E**, and she 
 Say hello with **E**. She is never still for long, and once she feels at home she sits beside you with a pinecone.
 
 **Puddle**, a mallard hen, settles on the pond of Seaside Terrace once you have caught six kinds of fish in any
-of the ponds. Say hello with **E** from the end of the path. She waddles after you on land, swims across any pond
+of the ponds. Wade in beside her and say hello with **E**. She waddles after you on land, swims across any pond
 on her way, and shakes herself dry when she comes out. Once she feels at home she tips up in the water with her tail in the air.
 
 Friendship grows a step on every day that you pet them or garden with them, up to five steps, and

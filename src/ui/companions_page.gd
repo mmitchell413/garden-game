@@ -180,7 +180,7 @@ class CompanionCard extends PanelContainer:
 			elif id == "hazel" and market.cone_days > 0:
 				note.text += "\nDays so far: %d of %d." % [market.cone_days, Market.HAZEL_DAYS]
 			elif id == "puddle" and market.is_duck_waiting():
-				note.text = "A brown duck has settled on the pond in Seaside Terrace. Say hello from the end of the path."
+				note.text = market.where_the_duck_is()
 			elif id == "puddle" and not market.fish_records.is_empty():
 				note.text += "\nKinds so far: %d of %d." % [market.fish_records.size(), Market.PUDDLE_KINDS]
 			return

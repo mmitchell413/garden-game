@@ -445,11 +445,11 @@ func fish_sense() -> String:
 	var market := garden.market
 	if garden.fished_on == clock.day:
 		return ""
-	var found := market.fish_found
-	if found.get("place") == Place.here.id and found.get("day") == clock.day:
-		return found.kind
+	var shown := market.fish_shown(Place.here.id, clock.day)
+	if shown != "":
+		return shown
 	var is_best := market.bond("puddle") >= Market.BEST
-	if not is_best and not has_fish_point():
+	if not has_fish_point() and (not is_best or market.has_stirred_pond(clock.day)):
 		return ""
 	if not Market.FISH.unmet(market.fish_records, clock.day).is_empty():
 		return "new"
@@ -462,7 +462,8 @@ func show_fish(friend: int) -> void:
 	if not is_host() or kind == "":
 		return
 	var market := garden.market
-	market.fish_found = {"place": Place.here.id, "day": clock.day, "kind": kind}
+	if market.fish_shown(Place.here.id, clock.day) == "":
+		market.fish_found[Place.here.id] = {"day": clock.day, "kind": kind, "quiet": not has_fish_point()}
 	pet_helped("puddle", friend, "Puddle has found a fish %s!\nCast your line beside her." % ("you've never caught" if kind == "new" else "bigger than your record"))
 
 
@@ -988,8 +989,7 @@ func has_fish_point() -> bool:
 	if garden.fished_on == clock.day:
 		return false
 	# Puddle finds one even when nobody else sees a bubble.
-	var found := garden.market.fish_found
-	return (found.get("place") == Place.here.id and found.get("day") == clock.day) or Market.FISH.spawns(Place.here.id, clock.day, weather.garden_seed)
+	return garden.market.fish_shown(Place.here.id, clock.day) != "" or Market.FISH.spawns(Place.here.id, clock.day, weather.garden_seed)
 
 
 func _track_rod(id: int, pose: Dictionary) -> void:
@@ -1030,12 +1030,12 @@ func _use_rod(id: int, expected: int) -> void:
 		_set_float(FloatState.IDLE, 0.0)
 		garden.fished_on = clock.day
 		var was_waiting := garden.market.is_duck_waiting()
-		var found := garden.market.fish_found
-		var caught := Market.FISH.land(garden.market.fish_records, clock.day, found.kind if found.get("place") == Place.here.id and found.get("day") == clock.day else "")
+		var caught := Market.FISH.land(garden.market.fish_records, clock.day, garden.market.fish_shown(Place.here.id, clock.day))
 		if garden.market.is_duck_waiting() and not was_waiting:
 			garden.market.unheard = "A brown duck has been watching you fish. She has settled on the pond in Seaside Terrace."
-		_spread_patch({"market": garden.market.to_dictionary(), "fish": caught, "fished_on": garden.fished_on})
+		# The news first, so that the catch can be shown together with it.
 		_pass_on_news()
+		_spread_patch({"market": garden.market.to_dictionary(), "fish": caught, "fished_on": garden.fished_on})
 		save_garden()
 
 

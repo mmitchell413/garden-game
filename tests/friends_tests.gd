@@ -623,11 +623,13 @@ func _test_fish_sense() -> void:
 		records[Market.FISH.IDS[i]] = Market.FISH.MAX_CM[i]
 	_check(Market.FISH.outgrown(records, day).is_empty() and Market.FISH.land(records, day, "bigger").cm > 0, "the largest of all is the end of that")
 	var market := Market.new()
-	market.fish_found = {"place": "hollow", "day": 4, "kind": "new"}
+	market.fish_found = {"hollow": {"day": 4, "kind": "new", "quiet": true}}
 	var fresh := Market.new()
 	fresh.restore_friends(market.to_dictionary().friends)
 	_check(fresh.fish_found == market.fish_found, "what she found is saved")
-	fresh.restore_friends({"bonds": {}, "fish_found": {"place": 3, "day": "x", "kind": "new"}})
+	_check(fresh.fish_shown("hollow", 4) == "new" and fresh.fish_shown("hollow", 5) == "" and fresh.fish_shown("alpine", 4) == "", "it counts in that garden on that day")
+	_check(fresh.has_stirred_pond(4) and not fresh.has_stirred_pond(5), "one quiet pond a day")
+	fresh.restore_friends({"bonds": {}, "fish_found": {"hollow": {"day": "x", "kind": "new"}, "alpine": 3}})
 	_check(fresh.fish_found.is_empty(), "nonsense is left out")
 
 

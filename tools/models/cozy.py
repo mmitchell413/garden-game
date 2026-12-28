@@ -550,21 +550,28 @@ def reed_nest():
         m.sweep([(root, .010, .9), (mul(add(root, end), .5), .009, 1), (end, .003, 1.1)], tones[i % 5], 5, Y)
     # Her own down, thick at the rim and hollow where she lies.
     last = None
-    for j in range(8):
-        k = max(j/7, .02)
+    for j in range(17):
+        k = max(j/16, .001)
         ring = []
-        for i in range(40):
-            a = i*tau/40
-            fluff = noise.noise(Vector((cos(a)*k*6, sin(a)*k*6, 3)))
-            ring.append(m.point((.46*k*cos(a), .092+(.085*k**3)*low(a)+.022*fluff, .46*k*sin(a)), paint("ecdcc0", .84+.34*fluff+.10*k)))
+        for i in range(72):
+            a = i*tau/72
+            x, z = .535*k*cos(a), .535*k*sin(a)
+            clump = 1-abs(noise.noise(Vector((x*15, z*15, 3))))*2
+            wisp = noise.noise(Vector((x*42, z*42, 8)))
+            high = .078+(.120*k**3)*low(a)+(.012+.030*k)*clump+.007*wisp
+            ring.append(m.point((x, high, z), paint("ecdcc0", .70+.30*clump+.10*wisp+.06*k)))
         if last:
             m.strip(last, ring)
         last = ring
-    for i in range(150):
-        a, turn = i*2.399, i*4.1
-        r = .44*sqrt((i+.5)/150)
-        root = (r*cos(a), .102+.085*(r/.46)**3*low(a), r*sin(a))
-        plume(m, root, add(root, (.088*cos(turn), .020+.016*sin(i), .088*sin(turn))), .020+.005*(i % 3), ("f3e8d2", "e8d8bb", "d9c19b", "fbf4e4")[i % 4], normal=Y, thickness=.05)
+    # Some feathers of her own breast caught in it, most of them at the rim.
+    for i in range(46):
+        a = i*2.399+.35*sin(i*.9)
+        r = .485*((i+.5)/46)**.28
+        turn = a+pi/2*(1 if i % 2 else -1)+.9*sin(i*2.3)
+        root = (r*cos(a), .112+.120*(r/.535)**3*low(a)+.022*(r/.5), r*sin(a))
+        long = .125+.030*sin(i*1.3)
+        end = add(root, (long*cos(turn), .020+.018*sin(i*1.9), long*sin(turn)))
+        plume(m, root, end, .016+.003*(i % 3), ("b98a58", "d2ab78", "a87848", "e2c79c")[i % 4], normal=Y, thickness=.08)
     # Tall reeds behind her, bent over by the wind.
     for i in range(15):
         u = (i-7)/7

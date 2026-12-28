@@ -173,7 +173,8 @@ var cones_left := false
 ## Puddle comes to the pond of Seaside Terrace once this many kinds of fish have been caught anywhere.
 const PUDDLE_PLACE := "seaside"
 const PUDDLE_KINDS := 6
-## The fish she has found today: "place", "day" and what is special about it, see pond_fish.gd.
+## The last fish she found in each garden: the "day", the "kind" (see pond_fish.gd), and whether it was
+## "quiet" there, without a bubble until she came.
 var fish_found := {}
 ## Something everybody should hear about soon. The host's game passes it on.
 var unheard := ""
@@ -217,7 +218,7 @@ const NEW_STEPS := {
 		2: "Puddle feels at home with you. In a pond she'll tip up now, with her tail in the air.",
 		3: "Puddle trusts you! By a pond she'll paddle to a fish that you've never caught.",
 		4: "Puddle is devoted to you! A reed nest is new in Craft.",
-		5: "Puddle is your best friend! She finds fish on quiet days too, and her portrait is new in Craft.",
+		5: "Puddle is your best friend! She finds fish on quiet days too, and bigger ones, and her portrait is new in Craft.",
 	},
 }
 const CLOVER_FINDS := ["pansy", "dill", "sunflower", "zinnia", "calendula"]
@@ -618,9 +619,24 @@ func leave_cones() -> bool:
 	return true
 
 
+## What Puddle has found in this garden today, or "".
+func fish_shown(place: String, day: int) -> String:
+	var found: Dictionary = fish_found.get(place, {})
+	return found.kind if found.get("day") == day else ""
+
+
+## Whether she has already livened up a quiet pond today. Once a day is all she can do.
+func has_stirred_pond(day: int) -> bool:
+	return fish_found.values().any(func(found: Dictionary) -> bool: return found.quiet and found.day == day)
+
+
 ## Whether Puddle has settled on her pond and nobody has said hello yet.
 func is_duck_waiting() -> bool:
 	return fish_records.size() >= PUDDLE_KINDS and not has_companion("puddle")
+
+
+func where_the_duck_is() -> String:
+	return "A brown duck has settled on the pond in Seaside Terrace. " + ("Wade in beside her to say hello." if gardens.has(PUDDLE_PLACE) else "Open that garden in Places to meet her.")
 
 
 ## Whoever's talent counts today, or "". Clover always finds her seeds.
@@ -682,9 +698,11 @@ func restore_friends(raw: Variant) -> void:
 	cones_left = is_same(raw.get("cones_left"), true)
 	stash_night = raw.stash_night if raw.get("stash_night") is int else -99
 	fish_found.clear()
-	var found: Variant = raw.get("fish_found")
-	if found is Dictionary and found.get("place") is String and found.get("day") is int and found.get("kind") in ["new", "bigger"]:
-		fish_found = {"place": found.place, "day": found.day, "kind": found.kind}
+	if raw.get("fish_found") is Dictionary:
+		for place_id: Variant in raw.fish_found:
+			var found: Variant = raw.fish_found[place_id]
+			if place_id is String and found is Dictionary and found.get("day") is int and found.get("kind") in ["new", "bigger"] and found.get("quiet") is bool:
+				fish_found[place_id] = {"day": found.day, "kind": found.kind, "quiet": found.quiet}
 	stashes.clear()
 	if raw.get("stashes") is Dictionary:
 		for place_id: Variant in raw.stashes:
@@ -952,7 +970,7 @@ func to_dictionary() -> Dictionary:
 		"todays_notes": todays_notes.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today, "companions": companions.duplicate(true),
 		"friends": {"bonds": bonds.duplicate(), "greeted": greeted.duplicate(), "chosen": chosen_helper, "petted": last_petted, "helped": helped, "gift_night": gift_night, "prairie_picks": prairie_picks,
-			"cone_days": cone_days, "cone_night": cone_night, "cones_left": cones_left, "stashes": stashes.duplicate(true), "stash_night": stash_night, "fish_found": fish_found.duplicate()},
+			"cone_days": cone_days, "cone_night": cone_night, "cones_left": cones_left, "stashes": stashes.duplicate(true), "stash_night": stash_night, "fish_found": fish_found.duplicate(true)},
 	}
 
 
