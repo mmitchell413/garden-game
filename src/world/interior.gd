@@ -20,8 +20,13 @@ func _ready() -> void:
 	_ribbon_board()
 	_ground_furniture()
 	Paint.shelter(self)
+	add_to_group(PAPERED)
 	Session.garden_replaced.connect(_refresh)
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
+		if patch.has("walls") and is_inside_tree():
+			for wall: int in patch["walls"]:
+				_hang(wall, Session.garden.paper_on(wall))
+			Sounds.play_at("page", position + Vector3.UP * 2.0, 2.0)
 		if patch.has("market"):
 			_show_ribbons())
 	_refresh()
@@ -29,6 +34,19 @@ func _ready() -> void:
 
 const SURFACE := preload("res://shaders/cottage_surface.gdshader")
 enum Finish { LIMEWASH, TIMBER, WOOL, FLOOR }
+## The room that everybody can paper is in this group.
+const PAPERED := &"papered_room"
+## How far down a roll hangs while it is only being tried, and the seconds to get there, to go
+## all the way and to roll up again.
+const TRIED := 0.6
+const TRY_SECONDS := 0.35
+const HANG_SECONDS := 1.1
+const UNROLL_SECONDS := 0.3
+## The paint and paper of each wall, by the way it faces in quarter turns.
+var _walls: Array[ShaderMaterial] = []
+var _papers: Array[String] = ["", "", "", ""]
+var _tried: Array[String] = ["", "", "", ""]
+var _rolling: Array[Tween] = [null, null, null, null]
 var _finishes: Dictionary[String, ShaderMaterial] = {}
 var _sunbeam := SpotLight3D.new()
 var _pendants: Array[OmniLight3D] = []
@@ -120,6 +138,88 @@ func set_night(night: float) -> void:
 		lamp.light_energy = lerpf(0.38, 1.32, night)
 
 
+## Every wall has paint of its own, so that each can wear another paper.
+func _wall(facing: int, at: Vector3, size: Vector3) -> void:
+	var board := Paint.part(self, Paint.box(size), plaster, at)
+	_finish(board, plaster, Finish.LIMEWASH)
+	var paint: ShaderMaterial = _finishes[_finishes.find_key(board.material_override)].duplicate()
+	paint.set_shader_parameter("facing", facing)
+	_finishes["wall/%d" % facing] = paint
+	board.material_override = paint
+	_walls.resize(Wallpaper.WALLS)
+	_walls[facing] = paint
+	Props.add_box(self, size, at)
+
+
+## Holds a roll up against one wall to see how it looks, and rolls up any other. No paper or
+## what already hangs there puts everything back.
+func try_paper(wall: int, paper: String) -> void:
+	for one in Wallpaper.WALLS:
+		var wanted := paper if one == wall and paper != _papers[one] else ""
+		if wanted == _tried[one]:
+			continue
+		_tried[one] = wanted
+		if wanted != "":
+			_dress(one, "over", wanted)
+			_roll(one, 0.0, TRIED, TRY_SECONDS)
+		else:
+			_roll(one, _rolled(one), 0.0, UNROLL_SECONDS)
+
+
+## Unrolls new paper down a wall for everyone, or rolls up the old one.
+func _hang(wall: int, paper: String) -> void:
+	var old := _papers[wall]
+	if paper == old:
+		return
+	var from := _rolled(wall) if _tried[wall] == paper else 0.0
+	_papers[wall] = paper
+	_tried[wall] = ""
+	if paper == "":
+		_dress(wall, "under", "")
+		_dress(wall, "over", old)
+		_roll(wall, 1.0, 0.0, HANG_SECONDS * 0.7)
+	else:
+		_dress(wall, "over", paper)
+		_roll(wall, from, 1.0, HANG_SECONDS * (1.0 - from * 0.5))
+		_rolling[wall].tween_callback(func() -> void:
+			_dress(wall, "under", paper)
+			_walls[wall].set_shader_parameter("rolled", 0.0))
+
+
+func _rolled(wall: int) -> float:
+	var share: Variant = _walls[wall].get_shader_parameter("rolled")
+	return share if share is float else 0.0
+
+
+func _roll(wall: int, from: float, to: float, seconds: float) -> void:
+	if _rolling[wall]:
+		_rolling[wall].kill()
+	_walls[wall].set_shader_parameter("rolled", from)
+	_rolling[wall] = create_tween()
+	_rolling[wall].tween_property(_walls[wall], "shader_parameter/rolled", to, seconds).from(from).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Sets the paper on the wall itself ("under") or on the roll that comes down over it ("over").
+func _dress(wall: int, layer: String, paper: String) -> void:
+	var look := Wallpaper.find(paper)
+	_walls[wall].set_shader_parameter(layer + "_is_paper", look != null)
+	if look:
+		_walls[wall].set_shader_parameter(layer + "_sheet", look.sheet())
+		_walls[wall].set_shader_parameter(layer + "_line", look.line)
+		_walls[wall].set_shader_parameter(layer + "_boards", look.boards)
+
+
+## Shows what hangs in this garden at once.
+func _show_papers() -> void:
+	for wall in Wallpaper.WALLS:
+		if _rolling[wall]:
+			_rolling[wall].kill()
+		_papers[wall] = Session.garden.paper_on(wall)
+		_tried[wall] = ""
+		_walls[wall].set_shader_parameter("rolled", 0.0)
+		_dress(wall, "under", _papers[wall])
+
+
 func _shell() -> void:
 	_pane = ShaderMaterial.new()
 	_pane.shader = preload("res://shaders/cottage_glass.gdshader")
@@ -132,8 +232,8 @@ func _shell() -> void:
 		_finish(plank, Color("c19769").lerp(WOOD, 0.065 * (i * 7 % 5)), Finish.FLOOR, Vector3(0.5, 0.16, 6.3))
 	_board(Vector3(0, 3.4, 0), Vector3(8.6, 0.3, 6.6), WOOD, true)
 	for side: int in [-1, 1]:
-		_board(Vector3(side * 4.1, 1.6, 0), Vector3(0.2, 3.5, 6.6), plaster, true)
-		_board(Vector3(0, 1.6, side * 3.1), Vector3(8.5, 3.5, 0.2), plaster, true)
+		_wall(1 if side < 0 else 3, Vector3(side * 4.1, 1.6, 0), Vector3(0.2, 3.5, 6.6))
+		_wall(0 if side < 0 else 2, Vector3(0, 1.6, side * 3.1), Vector3(8.5, 3.5, 0.2))
 		for y: float in [0.14, 0.86, 3.08]:
 			_board(Vector3(side * 3.97, y, 0), Vector3(0.16, 0.15, 6.1), WOOD)
 			_board(Vector3(0, y, side * 2.97), Vector3(8, 0.15, 0.16), WOOD)
@@ -207,8 +307,8 @@ func _lamps() -> void:
 	_sunbeam.spot_angle_attenuation = 1.55
 	_sunbeam.shadow_enabled = true
 	_sunbeam.shadow_blur = 0.9
-	_sunbeam.shadow_bias = 0.04
-	_sunbeam.shadow_normal_bias = 0.65
+	_sunbeam.shadow_bias = 0.1
+	_sunbeam.shadow_normal_bias = 2.0
 	# No size, for the same reason as the sun outdoors: it hatches small shadows.
 	_sunbeam.light_size = 0.0
 	for x: float in [-2, 2]:
@@ -286,3 +386,4 @@ func _show_ribbons() -> void:
 func _refresh() -> void:
 	if Session.garden:
 		_show_ribbons()
+		_show_papers()

@@ -1,0 +1,14 @@
+{
+	"picnic": {"name": "Picnic Check", "cost": 12, "boards": "e3d3b4", "line": "b96557", "note": "Woven red and cream, with clover for luck."},
+	"acorns": {"name": "Acorn Stripe", "cost": 12, "boards": "7f9472", "line": "b48f62", "note": "Oak twigs between stripes of garden-door green."},
+	"radishes": {"name": "Kitchen Rows", "cost": 14, "boards": "b5735f", "line": "a98a62", "note": "Radishes, carrots, beets and peas, all in a row."},
+	"bumblebees": {"name": "Bumblebee Trail", "cost": 14, "boards": "c39a5c", "line": "b98f5a", "note": "Bees taking the long way round from daisy to daisy."},
+	"toadstools": {"name": "Toadstool Ring", "cost": 16, "boards": "8a9468", "line": "bb5447", "note": "Red caps on moss, just as you find them after rain."},
+	"strawberries": {"name": "Strawberry Trellis", "cost": 16, "boards": "b98873", "line": "c2a274", "note": "Ripe all year, and safe from the birds."},
+	"roses": {"name": "Rosy Posy", "cost": 18, "boards": "c79a8c", "line": "b75b66", "note": "Garden roses, tied with a ribbon."},
+	"robins": {"name": "Robin's Bough", "cost": 18, "boards": "7d9896", "line": "84634d", "note": "Robins in a cherry tree that never drops its blossom."},
+	"shells": {"name": "Tide Pool", "cost": 20, "boards": "6f958f", "line": "e9d3b4", "note": "Shells and starfish over small, quiet waves."},
+	"ferns": {"name": "Fern Hollow", "cost": 20, "boards": "8b6a4d", "line": "8ca873", "note": "The floor of the wood, with a snail or two."},
+	"moths": {"name": "Moonlit Moths", "cost": 22, "boards": "5f5a7a", "line": "d9c591", "note": "Luna moths among the moonflowers, up long past bedtime."},
+	"meadow": {"name": "Meadow's Edge", "cost": 24, "boards": "7c8f5a", "line": "c6a06a", "note": "Poppies and cow parsley, growing up from the chair rail."}
+}

@@ -110,6 +110,22 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				Session.garden.market.store(kind.id, -1)
 				return true
 			Session.decorate(kind.id, stand, stand, turn, is_inside)
+		"alone":
+			# Asks every companion to stay out of the picture.
+			for id: String in Market.COMPANIONS:
+				Session.command_companion(id, "away")
+			await _frames(4)
+		"paper":
+			# Hangs a wallpaper in the cottage at no cost, on one wall or on all of them.
+			if not Session.is_host() or words.size() < 2 or not Wallpaper.find(words[1]):
+				return false
+			var coins := Session.garden.market.coins
+			Session.garden.market.coins = 1000
+			Session.hang_paper(words[1], words[2].to_int() if words.size() > 2 else Wallpaper.EVERY_WALL)
+			Session.garden.market.coins = coins
+			# Shown at once, without watching it unroll.
+			Session.garden_replaced.emit()
+			await _frames(4)
 		"luck":
 			if not Session.is_host():
 				return false

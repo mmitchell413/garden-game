@@ -17,6 +17,7 @@ const PIECES := {
 	"frost_cloth": CozyTheme.Art.COVER,
 }
 ## Field guide order within each group. Keep the offsets fixed when adding species.
+const PAPER_ROLL := preload("res://assets/ui/wallpaper_roll.png")
 const WILDLIFE := preload("res://assets/ui/wildlife.png")
 const BIRD_START := 0
 const INSECT_START := 30
@@ -112,6 +113,8 @@ static func item(id: String, size := 72) -> Texture2D:
 static func building(group: String, size := 44) -> Texture2D:
 	if group == "decor":
 		return _detail(Detail.LANTERN, size)
+	if group == Builder.WALLS:
+		return CozyTheme.icon_texture(PAPER_ROLL.get_image(), size)
 	return CozyTheme.art(BUILDING[group], size)
 
 

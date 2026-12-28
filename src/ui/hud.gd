@@ -721,8 +721,11 @@ func _match_builder() -> void:
 func _prompt_top() -> float:
 	if _builder.is_open and _builder.is_free():
 		# Whatever is about to be placed stands in the middle, so the words go under it.
-		# Never over the dot in the middle, even with the largest text.
-		return maxf(_build_bar.panel_top() - size.y / 2.0 - _prompt.get_combined_minimum_size().y - 10.0, 20.0)
+		# Never over the dot in the middle. With large text there may be no room left above the
+		# plans, and then they go over it.
+		var tall := _prompt.get_combined_minimum_size().y
+		var below := _build_bar.panel_top() - size.y / 2.0 - tall - 10.0
+		return below if below >= 14.0 else -tall - 24.0
 	if _builder.is_open:
 		return -120.0
 	if _belt.at_fish_point:

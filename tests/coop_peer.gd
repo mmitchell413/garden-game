@@ -345,15 +345,22 @@ func _decorate_together(own: Gnome) -> void:
 		await _seconds(0.8)
 		_check(lantern and is_equal_approx(Session.garden.layout.pieces[lantern]["turn"], 1.9), "and can be turned")
 		Session.decorate("flower_sign", inside, inside, 0.3, true)
+		await _seconds(0.3)
+		Session.hang_paper("picnic", _slot)
 	_check(await _wait_for(func() -> bool: return Session.garden.layout.pieces.size() == before + 6, 8.0),
 		"everyone sees three lanterns and three signs, saw %d" % (Session.garden.layout.pieces.size() - before))
+	_check(await _wait_for(func() -> bool: return [1, 2, 3].all(func(wall: int) -> bool: return Session.garden.paper_on(wall) == "picnic"), 5.0), "and the paper each guest hung on a wall")
 	await _seconds(0.7)
 	if _role == "guest":
 		Session.take_back(Session.garden.layout.free_at(inside, true))
+		await _seconds(0.3)
+		Session.hang_paper("", Wallpaper.EVERY_WALL)
+		await _seconds(0.7)
 		own.position = spot + Vector3(1.4, 0.3, 0.0)
 		await _seconds(0.7)
 		Session.take_back(Session.garden.layout.free_at(spot))
 	_check(await _wait_for(func() -> bool: return Session.garden.layout.pieces.size() == before, 5.0), "and all of them go back")
+	_check(await _wait_for(func() -> bool: return Session.garden.walls.is_empty(), 5.0), "along with the wallpaper")
 	await _seconds(0.3)
 	_check(Session.garden.market.coins == coins, "for their full price")
 	own.position = _corner(_slot) + Vector3.UP * 0.1

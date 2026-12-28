@@ -512,6 +512,8 @@ func show_saved(saved: Dictionary) -> void:
 			kept.layout.pieces[id]["by"] = HOST_ID
 		for id in kept.plants:
 			kept.plants[id]["by"] = HOST_ID
+		for wall in kept.walls:
+			kept.walls[wall]["by"] = HOST_ID
 		kept.current_day = saved["day"]
 	clock.day = saved["day"]
 	clock.hour = saved["hour"]
@@ -1130,6 +1132,15 @@ func arrange(piece: int, stand: Vector3, turn: float) -> void:
 		_request_arrange.rpc_id(HOST_ID, piece, stand, turn)
 
 
+## Hangs a wallpaper in the cottage, or takes down what is there when it is "". The wall is
+## counted as in Wallpaper, or Wallpaper.EVERY_WALL.
+func hang_paper(paper: String, wall: int) -> void:
+	if is_host():
+		_apply_paper(own_id(), paper, wall)
+	elif mode == Mode.GUEST:
+		_request_paper.rpc_id(HOST_ID, paper, wall)
+
+
 func move_piece(piece: int, corner: Vector2i, turns: int) -> void:
 	if is_host():
 		_apply_move(own_id(), piece, corner, turns)
@@ -1506,6 +1517,11 @@ func _apply_arrange(id: int, piece: int, stand: Vector3, turn: float) -> void:
 	if not patch.is_empty():
 		_clear_game(piece)
 	_spread_patch(patch)
+
+
+func _apply_paper(id: int, paper: String, wall: int) -> void:
+	if may_build(id) and not sleepers.has(id):
+		_spread_patch(garden.hang_paper(paper, wall, id))
 
 
 ## Anybody but the player who asks, whose own computer checks that while aiming.
@@ -1900,6 +1916,13 @@ func _request_decor(kind_id: String, from: Vector3, to: Vector3, turn: float, in
 	var origin := MapData.ROOM if inside else Vector3.ZERO
 	if from.is_finite() and _can_reach_place(id, origin + from):
 		_apply_decor(id, kind_id, from, to, turn, inside)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_paper(paper: String, wall: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if _can_reach_place(id, MapData.ROOM):
+		_apply_paper(id, paper, wall)
 
 
 @rpc("any_peer", "call_remote", "reliable")
