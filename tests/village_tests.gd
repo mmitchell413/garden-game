@@ -12,15 +12,14 @@ func _check(ok: bool, what: String) -> void:
 		printerr("FAILED: ", what)
 
 
+## All of them, or only the ones named after "--", such as "winter".
 func _ready() -> void:
-	_test_days()
-	_test_visits()
-	_test_meeting()
-	_test_cards()
-	_test_talk()
-	_test_wheels()
-	_test_letters()
-	_test_evenings()
+	var tests := {"days": _test_days, "visits": _test_visits, "meeting": _test_meeting, "cards": _test_cards, "talk": _test_talk,
+		"wheels": _test_wheels, "letters": _test_letters, "evenings": _test_evenings, "winter": _test_winter}
+	var named := OS.get_cmdline_user_args()
+	for test: String in tests:
+		if named.is_empty() or test in named:
+			tests[test].call()
 	print("%d checks, %d failed" % [checks, failures])
 	get_tree().quit(1 if failures else 0)
 
@@ -365,4 +364,152 @@ func _test_evenings() -> void:
 		market.post.deliver(Session.weather.on(day + 1), Place.HOME, day, market)
 		if i > 0:
 			_check(market.post.LETTERS[market.post.letters[0].id].get("event", "").begins_with("evening") or not market.post.sent.is_empty(), "somebody writes about it")
+	Session.leave(false)
+
+
+func _test_winter() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var garden := Session.garden
+	var market := garden.market
+	var folk := market.folk
+	var me := Session.own_id()
+	var winter := 3 * GardenCalendar.DAYS_PER_SEASON
+	var snow := winter + 1
+	while Session.weather.on(snow).kind != DayWeather.Kind.SNOW:
+		snow += 1
+	_check(snow < winter + GardenCalendar.DAYS_PER_SEASON, "it snows in the first winter")
+	Session.clock.day = snow
+	Session.clock.hour = 15.0
+	market.store(WinterEvening.HEARTH, 1)
+	Session.decorate(WinterEvening.HEARTH, Vector3(2, 0, -2.4), Vector3(2, 0, -2.4), 0.0, true)
+	var hearth := -1
+	for id in garden.layout.pieces:
+		if garden.layout.pieces[id]["kind"] == WinterEvening.HEARTH:
+			hearth = id
+	_check(hearth >= 0, "the hearth stands")
+	var which := str(hearth)
+	Session.homely("kettle", which)
+	_check(folk.fire.is_empty(), "no kettle over a cold hearth")
+	Session.homely("light", which)
+	_check(WinterEvening.burns(garden, Place.here.id, hearth, snow, 15.0), "lit in the afternoon")
+	_check(not WinterEvening.burns(garden, Place.here.id, hearth, snow + 1, 15.0), "out the next day")
+	_check(WinterEvening.warm_spots(garden, hearth).size() == WinterEvening.WARM.size(), "room for three to curl up")
+	Session.homely("kettle", which)
+	_equal(folk.fire["guest"], "", "strangers don't come for tea")
+	_equal(WinterEvening.step(garden, Place.here.id, hearth, snow, 15.1, me), "wait", "it takes a while to boil")
+	for who: String in NeighborDay.HOURS:
+		folk.met[who] = true
+	# Every neighbor in turn, and every tale.
+	for round_number in 4 * 3:
+		folk.fire = {}
+		Session.clock.hour = 15.0
+		Session.homely("light", which)
+		Session.homely("kettle", which)
+		var who: String = folk.fire["guest"]
+		_check(who != "" and WinterEvening.guest(folk, Place.here.id, snow, 15.1) == "", "somebody sees the smoke")
+		_equal(NeighborDay.now(who)["at"] == NeighborDay.At.TEA, false, "and takes a moment to get here")
+		Session.homely("pour", which)
+		_check(folk.fire["cups"].is_empty(), "no tea from a cold kettle")
+		Session.clock.hour = 16.0
+		_equal(NeighborDay.now(who)["at"], NeighborDay.At.TEA, who + " is in for tea")
+		_check(not NeighborDay.is_at_stall(who), "and not at the stall")
+		var pose := WinterEvening.guest_pose(folk, garden.layout)
+		_check(NeighborDay.near(pose.origin + Vector3(0, 0, 1)) == who and NeighborDay.can_meet(who, Vector2(pose.origin.x, pose.origin.z), Place.here.map()), "close enough to talk")
+		_equal(NeighborDay.near(MapData.ROOM + Vector3(-3, 0, 2)), "", "but not across the room")
+		Session.homely("pour", which)
+		Session.homely("pour", which)
+		_equal(folk.fire["cups"], [me], "one mug each")
+		var before := market.friendship(who)
+		var talk := TalkCard.new()
+		add_child(talk)
+		talk.open(who)
+		var told: int = folk.tales.get(who, 0)
+		_press(talk, "“Tell me a story.”")
+		for page in 5:
+			if folk.tales.get(who, 0) > told:
+				break
+			_check(talk._speech.text.length() > 40 and talk._speech.text.length() < 400, "a page to read")
+			_press(talk, "“Go on.”")
+		talk.close()
+		talk.free()
+		_equal(market.friendship(who), before + 1, "a tale brings you closer")
+		Session.homely("tale")
+		_equal(market.friendship(who), before + 1, "once in an evening")
+		Session.clock.hour = 22.0
+		_equal(NeighborDay.now(who)["at"], NeighborDay.At.HOME, "home by bedtime")
+	for who: String in NeighborDay.HOURS:
+		_equal(folk.tales.get(who, 0), 3, who + " has told all three")
+	# A second chair is for the guest, and nobody else sits on it.
+	for x: float in [0.0, 1.0]:
+		market.store("rocking_chair", 1)
+		Session.decorate("rocking_chair", Vector3(x, 0, -0.6), Vector3(x, 0, -0.6), 0.0, true)
+	folk.fire = {}
+	Session.clock.hour = 15.0
+	Session.homely("light", which)
+	Session.homely("kettle", which)
+	_check(WinterEvening.guest_sits(folk, garden.layout), "the guest gets a chair")
+	var seat: Vector2i = folk.fire["seat"]
+	Session.sit(seat.x, seat.y)
+	_check(not Session.seated.has(me), "and keeps it")
+	# The windowsill.
+	_check(WinterEvening.sill_is_out(folk, snow) and not WinterEvening.sill_is_out(folk, 40), "pots in winter")
+	for pot in 3:
+		Session.homely("sow", str(pot))
+		_check(folk.sill[pot]["wet"], "sown with a drink")
+	_equal(WinterEvening.chore(folk, 0, snow), "", "nothing more to do today")
+	for night in 30:
+		for pot in 3:
+			_check(ResourceLoader.exists(FiresideView.MODELS % WinterEvening.model_of(folk.sill[pot])), "a model for night %d of pot %d" % [night, pot])
+		WinterEvening.pass_night(folk)
+		if night == 0:
+			WinterEvening.pass_night(folk)
+			_equal(folk.sill[0]["grown"], 1, "a dry pot waits")
+		for pot in 3:
+			Session.homely("water", str(pot))
+	var had := market.count_of("lettuce")
+	var clippings := market.compost
+	for pot in 3:
+		Session.homely(["pick", "pick", "clear"][pot], str(pot))
+	_equal(market.count_of("lettuce"), had + 1, "lettuce from the windowsill")
+	_equal(market.count_of("parsley"), 1, "and a herb")
+	_equal(market.compost, clippings + 1, "and the old bulb is good for something")
+	_equal(WinterEvening.plant_for(folk, 1), "chives", "the other herb next")
+	Session.homely("sow", "9")
+	Session.homely("circle", "radish")
+	Session.homely("nonsense", "nonsense")
+	# The catalog.
+	folk.catalog = {}
+	var post := market.post
+	post.deliver(Session.weather.on(winter + 9), Place.HOME, 200, market)
+	_check(folk.catalog.is_empty(), "not before the middle of winter")
+	_equal(post.deliver(Session.weather.on(winter + 12), Place.HOME, 201, market), "Pip", "then Pip writes")
+	_equal(post.letters[0].id, "catalog", "with the catalog")
+	Session.clock.day = winter + 12
+	var on: Array = folk.catalog["on"]
+	_check(on.size() >= 4, "a page to choose from")
+	for id: String in on:
+		Session.homely("circle", id)
+	_equal(folk.catalog["circles"].size(), WinterEvening.CIRCLES, "three circles")
+	Session.homely("circle", on[0])
+	_equal(folk.catalog["circles"].size(), WinterEvening.CIRCLES - 1, "and an eraser")
+	Session.homely("circle", on[3])
+	var chosen: Array = folk.catalog["circles"].duplicate()
+	var card := MailCard.new()
+	add_child(card)
+	card.open()
+	card.close()
+	card.free()
+	var copy := Folk.new()
+	copy.restore(folk.to_dictionary())
+	_check(copy.to_dictionary() == folk.to_dictionary(), "the winter lasts in a save")
+	post.pending.clear()
+	post.deliver(Session.weather.on(winter + 29), Place.HOME, 220, market)
+	_equal(post.letters[0].id, "catalog_seeds", "the first post of spring")
+	_check(not post.body(post.letters[0]).contains("{"), "names the seeds")
+	var saved := post.to_dictionary()
+	post.restore(saved)
+	for id: String in chosen:
+		_equal(post.pending.get(id), WinterEvening.GIFT_SEEDS, id + " is in the envelope")
+	post.deliver(Session.weather.on(winter + 30), Place.HOME, 221, market)
+	_check(post.letters[0].id != "catalog_seeds", "only once")
 	Session.leave(false)

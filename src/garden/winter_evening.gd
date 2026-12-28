@@ -283,7 +283,7 @@ static func print_catalog(market: Market, day: int) -> void:
 		return market.is_unlocked(species) and "spring" in species.seasons and not species.is_pond_plant() and not species.wants_glass)
 	choices.sort_custom(func(a: Species, b: Species) -> bool:
 		return [market.harvested.get(a.id, 0) + market.seeds.get(a.id, 0), hash([a.id, year])] < [market.harvested.get(b.id, 0) + market.seeds.get(b.id, 0), hash([b.id, year])])
-	market.folk.catalog = {"year": year, "on": choices.slice(0, ON_PAGE).map(func(species: Species) -> String: return species.id), "circles": []}
+	market.folk.catalog = {"year": year, "on": choices.slice(0, ON_PAGE).map(func(species: Species) -> String: return species.id), "circles": [], "sent": false}
 
 
 static func wants_catalog(folk: Folk, day: int) -> bool:

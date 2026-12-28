@@ -350,6 +350,8 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			var letter: Dictionary = post.LETTERS[rest]
 			post.letters.push_front({"id": rest, "day": Session.clock.day + post.letters.size(), "place": Place.here.id, "then": 0, "name": "carrot"})
 			post.is_unread = true
+			if rest == "catalog":
+				WinterEvening.print_catalog(Session.garden.market, Session.clock.day)
 			if letter.has("gift"):
 				post.pending[letter.gift] = int(letter.count)
 			Session.garden_replaced.emit()

@@ -119,6 +119,7 @@ func _run_player() -> void:
 
 	await _garden_together(own)
 	await _check_mail(own)
+	await _be_neighborly(own)
 	await _choose_companions()
 	await _follow_clover(own)
 	await _fish_together(own)
@@ -661,6 +662,54 @@ func _check_mail(own: Gnome) -> void:
 	_check(await _wait_for(func() -> bool: return Session.garden.market.post.pending.is_empty(), 4.0),
 		"a guest collects for everyone")
 	_check(Session.garden.market.seeds.get("calendula", 0) == before + 3, "one envelope pays out once")
+
+
+## What one player says, keeps, lights and pours is there for everybody.
+func _be_neighborly(own: Gnome) -> void:
+	var market := func() -> Market: return Session.garden.market
+	var letter: Dictionary = market.call().post.letters[0]
+	if _slot == 1:
+		Session.hear("pip", 0)
+	elif _slot == 2:
+		Session.mind_letter("keep", letter.day)
+	_check(await _wait_for(func() -> bool: return market.call().folk.met.has("pip"), 4.0), "everyone knows Pip now")
+	_check(await _wait_for(func() -> bool: return market.call().post.letters[0].has("keep") or market.call().post.is_keepsake(letter.id), 4.0), "a letter is kept for everyone")
+	var spot := Vector3(2, 0, -2.4)
+	if _role == "host":
+		market.call().store(WinterEvening.HEARTH, 1)
+		Session.decorate(WinterEvening.HEARTH, spot, spot, 0.0, true)
+	var hearth := func() -> int:
+		for id in Session.garden.layout.pieces:
+			if Session.garden.layout.pieces[id]["kind"] == WinterEvening.HEARTH:
+				return id
+		return 0
+	_check(await _wait_for(func() -> bool: return hearth.call() != 0, 5.0), "a hearth in the cottage")
+	var which := str(hearth.call())
+	if _slot == 3:
+		Session.homely("light", which)
+	await _seconds(0.7)
+	_check(market.call().folk.fire.is_empty(), "nobody lights it from the garden")
+	own.position = MapData.ROOM + Vector3(-0.6 + _slot * 0.8, 0.1, 0.4)
+	await _seconds(0.7)
+	if _slot == 3:
+		Session.homely("light", which)
+	_check(await _wait_for(func() -> bool: return not market.call().folk.fire.is_empty(), 4.0), "a guest lights the fire")
+	await _seconds(0.5)
+	if _slot == 3:
+		Session.homely("kettle", which)
+	_check(await _wait_for(func() -> bool: return market.call().folk.fire["kettle"] > 0.0, 4.0), "and hangs the kettle")
+	if _role == "host":
+		market.call().folk.fire["kettle"] -= 1.0
+	await _seconds(0.4)
+	if _role == "guest":
+		Session.homely("pour", which)
+	_check(await _wait_for(func() -> bool: return market.call().folk.fire["cups"].size() == 3, 4.0), "three guests have tea")
+	if _role == "host":
+		Session.take_back(hearth.call())
+	_check(await _wait_for(func() -> bool: return hearth.call() == 0, 5.0), "and the hearth is put away")
+	market.call().crafted.erase(WinterEvening.HEARTH)
+	own.position = _corner(_slot) + Vector3.UP * 0.1
+	await _seconds(0.7)
 
 
 ## One guest sells at the stall, and another tries it from the garden. The purse is shared.

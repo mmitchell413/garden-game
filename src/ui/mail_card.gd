@@ -157,6 +157,7 @@ func _refresh() -> void:
 	reset_size()
 	# The buttons of the replies are gone once one is sent.
 	(func() -> void:
+		reset_size()
 		if visible and not get_viewport().gui_get_focus_owner():
 			focus_card()).call_deferred()
 

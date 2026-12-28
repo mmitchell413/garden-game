@@ -121,6 +121,8 @@ func open(neighbor_id: String) -> void:
 	Session.is_talking = true
 	refresh()
 	(_shop if _shop.visible else _bye).grab_focus()
+	if NeighborDay.now(neighbor_id)["at"] == NeighborDay.At.TEA and _options.get_child_count() > 0:
+		(_options.get_child(0) as Control).grab_focus()
 
 
 func close() -> void:
