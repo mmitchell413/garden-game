@@ -33,9 +33,9 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | M | Places, with maps, gardens and neighbors |
 | P | Camera. Left click to take a photo, Q to zoom, J for the album |
 | C | Today: what the garden needs, the calendar and forecast, and letters |
-| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, brush the flowers of a crop, or pet Zen or Junior |
+| E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, brush the flowers of a crop, or pet Zen, Junior or Pebble |
 | Y and N | Agree to a trip a friend suggests, or not yet |
-| G | Wave, which also calls Zen and Junior over while they're following |
+| G | Wave, which also calls Zen, Junior and Pebble over while they're following |
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Friends, settings, all keys and the way out. Esc also closes any page |
 
@@ -170,8 +170,8 @@ scientific name. The garden brings together wildlife from different parts of the
 world, with visit times and fishing seasons set for the game.
 
 Check **Journal → Wildlife** for the gardens and dates where each species visits.
-Open the camera with **P** or D-pad left. Get within **3 m of a bug or frog** or **6 m of
-a bird** and center it with a clear view. When the finder says **Ready for journal**,
+Open the camera with **P** or D-pad left. Get within **3 m of a bug**, or **5 to 12 m
+of a bigger animal**, and center it with a clear view. When the finder says **Ready for journal**,
 take the photo. Zoom helps you frame the animal, but you still need to walk close.
 A saved portrait records the species for everyone. You can delete the print later
 without losing the journal entry.
@@ -182,14 +182,17 @@ haunts. They walk and climb, or fly from perch to perch, and everyone in the gar
 same animal in the same place. Common ones come on six days in ten, uncommon ones on one in
 four, rare ones on one in twelve, and very rare ones about one day in forty. There is no button
 to press on them. Watch, keep a clear view and take a photo. **Journal → Wildlife** has them
-under Bugs, Birds, Mammals, Frogs & snakes and Water life. It says when and where to look, and keeps count of the days you
+under Bugs, Birds, Mammals, Frogs & reptiles and Water life. It says when and where to look, and keeps count of the days you
 met each one. **More wander Prairie Rise**, from a burrowing owl at its front door to a
 tumblebug with its ball and a painted turtle by the pond, and **more still in Mossy Wood**:
 bald eagles, a flying squirrel that glides from fir to fir, salmon in the creek, salamanders on
-damp ground and slugs after rain.
+damp ground and slugs after rain. **Seaside Terrace** has flamingos, a dormouse in the olives and
+rock pools where crabs, starfish and prawns go about their day at low tide. **Alpine Ledge** has
+marmots, a pika that carries hay, and an eagle above the peaks. On **Lagoon Isle** pelicans dive,
+a kinkajou hangs by its tail, leafcutter ants march, and the reef fills up as your corals grow.
 
 Every garden has something new each morning. In Cottage Hollow it is an outing, and in the
-other five one of **39 things to find**, from a hermit crab in a rock pool to an antler in the
+other five one of **36 things to find**, from a scallop shell on the beach to an antler in the
 moss. The note at the top left says where to look, and **Journal → Wildlife → Finds** keeps
 what you learn. A find you miss costs nothing and comes round again.
 
@@ -246,16 +249,26 @@ behind you. Wave to call him over, and press **E** beside him to pet him.
 around while you work, and shakes himself dry when he comes in from the rain. Press **E**
 beside him to pet him. Once he feels at home, pet him again for a belly rub.
 
+**Pebble**, an ornate box turtle, sleeps under a big oak leaf by the garden gate of Prairie Rise once you have
+picked five plants there. Say hello with **E**. She never hurries, but whoever stops to work soon finds
+her coming up behind. While she is new she tucks into her shell when you pet her.
+
 Friendship grows a step on every day that you pet them or garden with them, up to five steps, and
-never drops. At step 3 each one starts to help, and one of the two helps each day. Pick who on the
+never drops. At step 3 each one starts to help, and one of Zen, Junior and Pebble helps each day. Pick who on the
 Companions page. After dusk **Zen** stares at animals that your journal is missing. **Junior** sniffs
 out the day's find or something to gather outside the garden fence and leads you there, up to three
-times a day. As your best friend, Zen keeps watch by day too, and Junior brings you two of the
-garden's materials once a day.
+times a day. **Pebble** goes to rest beside the plant that will need you soonest, whether for water or for
+picking. As your best friend, Zen keeps watch by day too, Junior brings you two of the
+garden's materials once a day, and Pebble tells you what the plant needs and when.
 
-Open **Journal → Companions** with **J** to choose who comes along: Zen, Junior and Clover, together or not at all.
+A devoted companion, at step 4, deserves a place of its own. Craft Zen's willow basket, Junior's big
+cushion, Pebble's flowerpot hideaway and Clover's landing rail under **Inventory → Craft**, and place them like any decoration. Zen,
+Junior and Pebble nap in theirs when you are close by, in the garden or in the cottage, and Clover lands on her
+rail while you work near it. At step 5 you can frame a portrait of each for the cottage wall.
+
+Open **Journal → Companions** with **J** to choose who comes along: Zen, Junior, Clover and Pebble, together or not at all.
 Choose **Stay here** to keep an animal in their current spot. Clover finishes landing
-and Zen and Junior can still be petted. They wait there even if you travel or reload the garden.
+and the others can still be petted. They wait there even if you travel or reload the garden.
 Choose **Follow me** to bring them back, **Take a break** to let them rest out of view,
 or call them back to have them join you again. Everyone in co-op shares these choices.
 Clover keeps finding seeds while she waits or is away.
@@ -557,7 +570,8 @@ for the slide, lookout, three games, umbrella crock and kitchen pieces. Run
 `blender --background --python tools/models/players.py` for the theatre, play market,
 flower crowns, tiny neighbors, boot scraper, quilt and crate. All three scripts
 accept a selection after `--`. For instance, `-- seed_pairs` builds the board and
-all four kinds of tile. Run the finish step above, then let Godot import the results.
+all four kinds of tile. `tools/models/cozy.py` makes the companions' places and picture frames, and
+`tools/icons/bake_portraits.tscn` paints their portraits. Run the finish step above, then let Godot import the results.
 Use `tools/icons/bake_icons.gd` to render model references in `.godot/item_renders/`.
 The inventory uses separate painted icons in `assets/ui/items/`. Match the piece ID
 to the PNG filename and center each silhouette on a transparent 192 × 192 canvas

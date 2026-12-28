@@ -1017,6 +1017,9 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 		patch["say"] += "\n" + GardenWords.size_text(species, measured, total)
 		if measured["is_record"]:
 			patch["record"] = measured.merged({"by": player})
+	var stirring := market.pick_near_pebble(Place.here.id, picked.size())
+	if stirring != "":
+		patch["say"] += "\n" + stirring
 	patch["market"] = market.to_dictionary()
 	return patch
 
@@ -1797,9 +1800,9 @@ func photograph(index: int, is_bird: bool, hour: float, distance: float) -> Dict
 
 ## One of the animals that wander, see fauna.gd. It counts once a day.
 func photograph_wild(id: String, hour: float, distance: float, is_stormy := false) -> Dictionary:
-	if not is_finite(distance) or distance <= 0.0 or distance > Fauna.photo_range(id) or not Fauna.is_out(id, hour):
+	if not is_finite(distance) or distance <= 0.0 or distance > Fauna.photo_range(id) or not (Fauna.is_out(id, hour) or Fauna.is_called(id, Place.here.id, current_day, market)):
 		return {}
-	if not id in Fauna.roster(Place.here.id, current_day, market.grounds, is_stormy) or market.met_on.get(id, -1) == market.nights:
+	if not id in Fauna.today(Place.here.id, current_day, market, is_stormy) or market.met_on.get(id, -1) == market.nights:
 		return {}
 	market.met_on[id] = market.nights
 	market.finds[id] = market.finds.get(id, 0) + 1

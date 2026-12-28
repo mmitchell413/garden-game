@@ -231,7 +231,7 @@ class Creature:
         base, last = [], None
         first = len(self.faces)
         for k, ring in enumerate(rings):
-            row = [self.point(p, tone(c), bone(p) if callable(bone) else {bone: 1}) for p, c in ring]
+            row = [self.point(p, tone(c), bone(p) if callable(bone) else bone if isinstance(bone, dict) else {bone: 1}) for p, c in ring]
             base += row
             if last:
                 for i in (range(len(row)) if closed else range(1, len(row))):

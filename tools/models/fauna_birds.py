@@ -6,13 +6,18 @@ which src/world/fauna_model.gd grows out of the shoulders as the bird takes off.
 from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
 
 
+def along_curve(a, b, c, d, t):
+    """From b to c, on a curve that comes from a and goes on to d."""
+    return (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t * t + (b * 3 - a - c * 3 + d) * t * t * t) * .5
+
+
 class Bird:
     def __init__(self, name, *, height, tilt, length, girth, head, skull, tail, wing, hip=.0, legs=.12, grip=.035,
-                 depth=1.0, voxel=.02, triangles=9000, long_neck=None, slim=.05, thighs=.40, flank=.0):
+                 depth=1.0, voxel=.02, triangles=9000, long_neck=None, slim=.05, thighs=.40, flank=.0, flowing=False):
         """All in gnome heights. "tilt" is how upright it sits, in degrees. "head" is [y, z] of the
         middle of the skull, "skull" its radii. "tail" is [length, width, feathers], "wing" is
         [half span, breadth, fingers, finger length]. "long_neck" lists [y, z] of the bends of a
-        long one, from its root, and "slim" is how thick it gets."""
+        long one, from its root, and "slim" is how thick it gets. "flowing" rounds the bends off."""
         t = tilt * pi / 180
         self.axis = Vector((0, sin(t), -cos(t)))
         self.back = Vector((0, cos(t), sin(t)))
@@ -45,7 +50,7 @@ class Bird:
             joints["foot_" + side] = ("leg_" + side, Vector((leg.x, grip, leg.z - .01)))
         self.model = Creature(name, joints)
         self.voxel, self.triangles, self.legs, self.grip, self.thighs = voxel, triangles, legs, grip, thighs
-        self.flank = flank
+        self.flank, self.flowing = flank, flowing
         self._flesh()
 
     def on(self, along, over, x=0.0):
@@ -67,9 +72,18 @@ class Bird:
                 m.ball("body", self.on(along, over), g * r, (1, self.depth, self.depth))
         if self.bends:
             path = self.bends + [self.head]
+            if self.flowing:
+                m.limb("body", self.on(.22, -.02), path[0], g * .94, g * .74, steps=10)
             for i in range(len(path) - 1):
                 thick = [g * .74 if k == 0 else self.slim * (1.5 if k == 1 else 1) for k in (i, i + 1)]
-                m.limb("neck_%d" % i if i else "neck", path[i], path[i + 1], *thick, steps=10)
+                bone = "neck_%d" % i if i else "neck"
+                if not self.flowing:
+                    m.limb(bone, path[i], path[i + 1], *thick, steps=10)
+                    continue
+                ends = [path[max(0, min(len(path) - 1, k))] for k in (i - 1, i, i + 1, i + 2)]
+                for k in range(15):
+                    t = k / 15
+                    m.ball(bone, along_curve(*ends, t), thick[0] + (thick[1] - thick[0]) * smooth(0, 1, t ** (.62 if i == 0 else 1)))
         for i in range(0 if self.bends else 5):
             t = i / 4
             m.ball("neck", self.on(.36, .02).lerp(self.head, t * .8), g * .76 * (1 - t) + min(self.skull[0], self.skull[1]) * .96 * t)
@@ -85,7 +99,8 @@ class Bird:
         # The big birds have small enough triangles for their markings without a second round.
         self.model.flesh(self.voxel, self.triangles, color, shape, finer=1)
 
-    def feet(self, skin="d9b25a", claw="4b4145", toes=(-.5, 0, .5, pi), reach=.13, thick=.017):
+    def feet(self, skin="d9b25a", claw="4b4145", toes=(-.5, 0, .5, pi), reach=.13, thick=.017, nail=1.0):
+        """"nail" makes the claws of a swimmer shorter."""
         m = self.model
         for side in "lr":
             foot = m.at("foot_" + side)
@@ -95,7 +110,7 @@ class Bird:
                 size = reach * (.72 if abs(turn) > 2 else 1)
                 m.tube("foot_" + side, [foot + Vector((0, .012, 0)), foot + way * size * .5 + Vector((0, .014, 0)), foot + way * size + Vector((0, -.012, 0))],
                        [thick * 1.15, thick * 1.1, thick * .9], skin, 8)
-                m.tube("foot_" + side, [foot + way * size * .93 + Vector((0, -.004, 0)), foot + way * size * 1.18 + Vector((0, -.008, 0)), foot + way * size * 1.28 + Vector((0, -.032, 0))],
+                m.tube("foot_" + side, [foot + way * size * .93 + Vector((0, -.004, 0)), foot + way * size * (.93 + .25 * nail) + Vector((0, -.008, 0)), foot + way * size * (.93 + .35 * nail) + Vector((0, -.012 - .020 * nail, 0))],
                        [thick * .8, thick * .55, thick * .12], claw, 7)
 
     def plume(self, bone, root, tip, width, color, over, thin=.09, curve=0.0, rows=11, sided=False):

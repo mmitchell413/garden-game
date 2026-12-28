@@ -50,7 +50,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 55
+const PROTOCOL := 58
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -403,9 +403,16 @@ func _stroke_pet(id: String, by: int) -> void:
 	save_garden()
 
 
-## Whether Junior sits at the garden gate, still a stranger.
-func is_junior_waiting() -> bool:
-	return not garden.market.has_companion("junior") and Place.here.id == Place.HOME and clock.day >= Market.JUNIOR_DAY
+## Where a companion waits to be met in this garden: Junior at the gate, Pebble under her leaf. Vector2.INF
+## when it is not here.
+func meeting_spot(id: String) -> Vector2:
+	if garden.market.has_companion(id):
+		return Vector2.INF
+	if id == "junior" and Place.here.id == Place.HOME and clock.day >= Market.JUNIOR_DAY:
+		return Market.JUNIOR_SPOT
+	if id == "pebble" and Place.here.id == Market.PEBBLE_PLACE and garden.market.prairie_picks >= Market.PEBBLE_PICKS:
+		return Market.PEBBLE_SPOT
+	return Vector2.INF
 
 
 ## The host's animals found something for whoever they are with. Except for a gift, this makes it their day.
@@ -1361,7 +1368,7 @@ func _apply_tool(id: int, tool: Garden.Tool, spot: Vector2, seed_id: String, cou
 		for pet: String in Market.NEW_STEPS:
 			if garden.market.has_companion(pet) and garden.market.companion_mode(pet) == "follow":
 				var news := garden.market.befriend(pet)
-				patch["clover"] += ("\n" if patch["clover"] != "" and news != "" else "") + news
+				patch["clover"] += (" " if patch["clover"] != "" and news != "" else "") + news
 		patch["market"] = garden.market.to_dictionary()
 	var say: String = patch.get("say", "")
 	patch.erase("say")

@@ -201,7 +201,9 @@ func _test_orders(gnome: Gnome, zen: Zen) -> void:
 	menu._enter_page()
 	var cat := menu._companions._cards[0]
 	var clover := menu._companions._cards[2]
-	_check(menu.page == "companions" and cat.command.has_focus(), "the first command is reachable from the rail")
+	_check(menu.page == "companions" and menu._companions._friends.get_child(0).has_focus() and cat.is_visible_in_tree(), "the first friend is reachable from the rail")
+	cat.command.grab_focus()
+	_check(cat.command.has_focus(), "and so are its orders")
 	_check(not clover.command.visible and not clover.away.visible, "meet Clover before giving her orders")
 	Session.command_companion("clover", "away")
 	Session.command_companion("robin", "away")

@@ -8,10 +8,10 @@ const OUT := "res://assets/ui/fauna.png"
 const CELL := 128
 const COLUMNS := 10
 ## These show their best side from above or in the act of something.
-const ACTS := {"red_squirrel": &"sit", "dormouse": &"sit", "ground_squirrel": &"stand", "prairie_chicken": &"boom"}
-const FROM_ABOVE := ["seven_spot_ladybug", "rose_chafer", "stag_beetle", "red_admiral", "mason_bee", "demoiselle", "meadow_grasshopper", "convergent_ladybug", "differential_grasshopper", "dung_beetle", "rainbow_scarab", "snail_eater", "june_beetle", "golden_buprestid", "bumble_queen", "monarch"]
+const ACTS := {"red_squirrel": &"sit", "dormouse": &"sit", "ground_squirrel": &"stand", "prairie_chicken": &"boom", "marmot": &"stand", "ermine": &"stand"}
+const FROM_ABOVE := ["seven_spot_ladybug", "rose_chafer", "stag_beetle", "red_admiral", "mason_bee", "demoiselle", "meadow_grasshopper", "convergent_ladybug", "differential_grasshopper", "dung_beetle", "rainbow_scarab", "snail_eater", "june_beetle", "golden_buprestid", "bumble_queen", "monarch", "shore_crab", "blenny", "limpet", "dog_whelk", "sea_slug", "alpine_salamander", "alpine_newt", "two_spot_ladybug", "rhinoceros_beetle", "hermanns_tortoise", "mangrove_crab", "fiddler_crab", "leafcutter_ant", "melipona", "anemone", "snakelocks", "urchin", "diadema"]
 ## Long and flat, so these lie across the picture and are seen from high up.
-const FLAT := ["ensatina", "red_eft", "garter_snake", "crayfish", "banana_slug"]
+const FLAT := ["ensatina", "red_eft", "garter_snake", "crayfish", "banana_slug", "starfish", "brittle_star", "cushion_star", "chiton", "jellyfish", "harlequin_beetle", "hercules_beetle", "rosalia", "apollo", "blue_morpho", "mountain_emerald", "spiny_lobster", "cicada"]
 
 
 func _ready() -> void:

@@ -14,7 +14,7 @@ const SHELVES: Dictionary[String, String] = {
 	"seats": "Seats and tables", "lights": "Lights and fire", "fences": "Fences and gates", "pots": "Pots and planters",
 	"stone": "Stone and water", "yard": "Yard art", "play": "Play and games", "comforts": "Home comforts",
 	"pantry": "Kitchen and pantry", "tiny": "Tiny neighbors", "keepsakes": "Keepsakes",
-	"wildlife": "Wildlife homes",
+	"pets": "For your companions", "wildlife": "Wildlife homes",
 }
 ## In a recipe, these stand for any one kind of flower or herb. Each kind makes a variant, such
 ## as "flower_vase/zinnia".
@@ -76,6 +76,9 @@ var filling := ""
 var filled := {}
 ## The neighbor who has to show you how it is made, or "".
 var teacher := ""
+## The companion it belongs to, or "", and how close a friend you have to be to make it.
+var friend := ""
+var friend_step := 0
 ## The largest area that can be dragged out.
 var most := Vector2i.ONE
 ## Beds only: how high the soil and the sides stand, in units.
@@ -183,6 +186,9 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 		top_offset = entry.get("top_offset", 0.0)
 	filled = entry.get("filled", filled)
 	teacher = entry.get("taught", teacher)
+	if entry.has("friend"):
+		friend = entry["friend"][0]
+		friend_step = int(entry["friend"][1])
 	is_small = entry.get("small", is_small)
 	is_backed = entry.get("backed", is_backed)
 	hangs = entry.get("hangs", hangs)

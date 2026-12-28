@@ -221,11 +221,7 @@ static func news(open: Array, day: int, market: Market, weather: Weather) -> Pac
 		var ripe := range(LOGS).filter(func(log: int) -> bool: return log_state(log, day, market) == Log.RIPE).size()
 		if ripe > 0:
 			lines.append("Mushrooms are ready on %s." % ("one log" if ripe == 1 else ["", "", "two", "three", "four", "five", "six"][ripe] + " logs"))
-	var clue := Fauna.news(GARDEN, day, market.grounds, weather.on(day).kind == DayWeather.Kind.STORM if weather else false, lines.is_empty(), market.finds)
-	if clue != "":
-		# First, because the card is short and the animal is gone tomorrow.
-		lines.insert(0, clue)
-	return lines
+	return with_clue(GARDEN, lines, day, market, weather)
 
 
 static func _lower(words: String) -> String:

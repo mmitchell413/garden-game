@@ -175,7 +175,7 @@ func _test_tides() -> void:
 	_equal(Market.GROUNDS.hour_text(14.1), "2 PM", "hours read as people say them")
 	_equal(Market.GROUNDS.hour_text(11.8), "12 PM", "noon too")
 	for id: String in grounds.LIFE + grounds.DEEP:
-		_check(FINDS.FINDS.has(id) and FINDS.MORE.has(id), "%s is in the journal" % id)
+		_check(Fauna.KINDS.has(id) and not FINDS.FINDS.has(id), "%s wanders in its pool" % id)
 
 
 func _test_grounds() -> void:
@@ -198,13 +198,13 @@ func _test_grounds() -> void:
 	_check(grounds.act("land/open/pools", place, 1, 8.5, market, gate, true).is_empty(), "and only once")
 	_check(grounds.act("land/do/pool/0", place, 1, 14.7, market, at.call("pool/0"), true).is_empty(), "the sea covers the pools")
 	var compost := market.compost
+	_check(not grounds.act("land/do/pool/3", place, 1, 8.5, market, at.call("pool/3"), true).is_empty(), "loose weed in a pool")
 	for i in 6:
-		_check(not grounds.act("land/do/pool/%d" % i, place, 1, 8.5, market, at.call("pool/%d" % i), true).is_empty(), "look into pool %d" % i)
-	var again := grounds.act("land/do/pool/0", place, 1, 8.5, market, at.call("pool/0"), true)
-	_check(again.has("say") and not again.has("market"), "a friend can look too, for nothing more than the fact")
+		_check(grounds.act("land/do/pool/%d" % i, place, 1, 8.5, market, at.call("pool/%d" % i), true).is_empty(), "but no more in pool %d on this tide" % i)
 	_equal(market.compost, compost + 1, "seaweed once for each tide")
-	_equal(market.finds.size(), 6, "six animals for the journal")
-	_check(not grounds.act("land/do/pool/0", place, 1, 20.9, market, at.call("pool/0"), true).is_empty(), "the next low tide brings others")
+	_check(market.finds.is_empty(), "the animals are for the camera")
+	_check(seaside.guests(1, market).size() >= 6, "each pool has somebody at home")
+	_check(not grounds.act("land/do/pool/0", place, 1, 20.9, market, at.call("pool/0"), true).is_empty(), "the next low tide brings more")
 	market.grounds["seaside/lavender"] = true
 	market.grounds["seaside/olives"] = true
 	_check(not grounds.act("land/do/lavender", place, 40, 10.0, market, at.call("lavender"), true).is_empty(), "lavender in summer")
@@ -402,7 +402,8 @@ func _test_alpine() -> void:
 	for night in 12:
 		market.nights = night
 		var walker: String = alpine.walker(market)
-		_equal(alpine.visitor("melt/4", 100, market), walker, "the walker is uphill")
+		_check(walker in alpine.guests(100, market), "the walker itself is about")
+		_equal(alpine.visitor("melt/4", 100, market), "", "and nobody stands still for it")
 		for station in 3:
 			_equal(alpine.visitor("melt/%d" % station, 100, market), alpine.WALKERS[walker], "and the tracks fit")
 	# One stone a day, three cairns, and a thank-you for each.
@@ -436,20 +437,22 @@ func _test_alpine() -> void:
 	copy.nights = market.nights
 	copy.jobs.assign(grounds.known_jobs(market.jobs))
 	_equal(copy.jobs, market.jobs, "a saved mountain is the same mountain")
-	# A year shows everyone, and nobody is in two places at once.
+	# A year shows everything, and nothing is in two places at once.
 	var seen := {}
 	for night in YEAR:
 		market.nights = night
 		for group: String in alpine.PLACES:
 			var today: Array = range(alpine.PLACES[group]).map(func(i: int) -> String: return alpine.visitor("%s/%d" % [group, i], night + 1, market)).filter(func(id: String) -> bool: return id != "")
-			_check(not today.is_empty(), "somebody is at the %s on night %d" % [group, night])
 			for id: String in today:
 				_equal(today.count(id), 1, "%s is in one place" % id)
 				seen[id] = true
 		for station: int in alpine.STATIONS:
 			seen[alpine.visitor("melt/%d" % station, night + 1, market)] = true
 	seen.erase("")
-	_equal(seen.size(), alpine.ON_SCREE.size() + alpine.AT_LAKE.size() + alpine.ON_ICE.size() + alpine.ON_LEDGE.size() + alpine.WALKERS.size() * 2 + alpine.FLOWERS.size() - 1, "a year on Alpine Ledge shows everyone")
+	_equal(seen.size(), alpine.ON_SCREE.size() + alpine.AT_LAKE.size() + alpine.ON_ICE.size() + alpine.WALKERS.size() + alpine.FLOWERS.size() - 1, "a year on Alpine Ledge shows everything")
+	# The fish are under open water, and never under the ice.
+	for day in range(1, YEAR + 1):
+		_check(not ("arctic_char" in alpine.guests(day, market) and alpine.is_frozen(day)), "no fish to see under the ice on day %d" % day)
 
 
 func _test_hollow() -> void:
@@ -665,29 +668,32 @@ func _test_lagoon() -> void:
 	copy.nights = market.nights
 	copy.jobs.assign(grounds.known_jobs(market.jobs))
 	_equal(copy.jobs, market.jobs, "a saved lagoon is the same lagoon")
-	# A year shows everyone, and nobody is in two places at once.
+	# A few animals come to the bare reef, and every coral that grows brings more.
 	var seen := {}
+	var manatees := 0
+	market = Market.new()
 	for night in YEAR:
 		market.nights = night
-		for group: String in lagoon.PLACES:
-			var today: Array = range(lagoon.PLACES[group]).map(func(i: int) -> String: return lagoon.visitor("%s/%d" % [group, i], night + 1, market)).filter(func(id: String) -> bool: return id != "")
-			_check(not today.is_empty(), "somebody is at the %s on night %d" % [group, night])
-			for id: String in today:
-				_equal(today.count(id), 1, "%s is in one place" % id)
-				seen[id] = true
-		seen[lagoon.visitor("deep", night + 1, market)] = true
-	seen.erase("")
-	_equal(seen.size(), lagoon.ON_REEF.size() + lagoon.IN_ROOTS.size() + lagoon.IN_GROVE.size() + 1, "a year on Lagoon Isle shows everyone")
+		var guests: Array[String] = lagoon.guests(night + 1, market)
+		manatees += int("manatee" in guests)
+		_equal(guests.size() - int("manatee" in guests), lagoon.FIRST_GUESTS, "some life on the reef on night %d" % night)
+		for id in guests:
+			seen[id] = true
+	_equal(seen.size(), lagoon.ON_REEF.size() + 1, "a year on Lagoon Isle shows everyone")
+	_check(manatees > YEAR / 5 and manatees < YEAR / 2, "the manatee comes on some days, %d a year" % manatees)
+	for bed: int in lagoon.BEDS:
+		market.jobs["lagoon/bed/%d" % bed] = 0
+	_check(lagoon.guests(YEAR, market).size() >= lagoon.ON_REEF.size(), "a full reef has them all")
 
 
 func _test_records() -> void:
 	var market := Market.new()
-	market.finds = {"limpet": 3}
+	market.finds = {"mermaids_purse": 3}
 	market.finds_seen = {"seaside": 12}
 	var raw := market.to_dictionary()
 	_equal(Market.from_dictionary(raw).finds, market.finds, "finds are saved")
 	_equal(Market.from_dictionary(raw).finds_seen, market.finds_seen, "with the night")
-	raw.finds = {"limpet": -1, "unicorn": 2, "thrift": 1}
+	raw.finds = {"mermaids_purse": -1, "unicorn": 2, "thrift": 1}
 	raw.finds_seen = {"moon": 4}
 	_equal(Market.from_dictionary(raw).finds, {"thrift": 1}, "what does not add up is left out")
 	_check(Market.from_dictionary(raw).finds_seen.is_empty(), "unknown gardens too")

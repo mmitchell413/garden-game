@@ -140,6 +140,11 @@ func thickets() -> Array:
 	return []
 
 
+## More places to land on: dead branches, or the tops of tall flowers.
+func seats() -> Array[Vector3]:
+	return []
+
+
 ## Everything that depends on the market book, the day and the hour.
 func _show(_day: int, _hour: float, _market: Market) -> void:
 	pass

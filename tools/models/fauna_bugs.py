@@ -264,11 +264,12 @@ def meadow_grasshopper():
 class Flier:
     """Four broad wings on a slender body. They fold up over the back about their roots."""
 
-    def __init__(self, name, *, length, thick, clear, wings, body, furry=False, head=1.0, tail=1.0, eyes="2b2024", eye=.8, shape=None, after=None):
+    def __init__(self, name, *, length, thick, clear, wings, body, furry=False, head=1.0, tail=1.0, eyes="2b2024", eye=.8, shape=None, after=None, fine=(57, 40)):
         """"wings" lists the fore and the hind pair as [z of the root, length, turn, outline, top,
         under]. "outline" gives half the breadth at a share of the length, and the paints get how
         far out a point is and how far back, from -1 to 1. "body" paints by how far back it is. "shape"
-        lists the balls of a body that is not one long tube, and "after" may work on the bare skin."""
+        lists the balls of a body that is not one long tube, and "after" may work on the bare skin.
+        "fine" is how many points lie along and across each wing, for small markings."""
         L = length
         middle = Vector((0, clear, 0))
         joints = {"body": (None, middle), "head": ("body", middle + Vector((0, thick * .2, -L * .30))), "tail": ("body", middle + Vector((0, 0, L * .10)))}
@@ -297,12 +298,12 @@ class Flier:
                 way = Vector((s * cos(turn), 0, -sin(turn)))
                 back = Vector((s * sin(turn), 0, cos(turn)))
                 rings = []
-                for i in range(57):
-                    t = i / 56
+                for i in range(fine[0]):
+                    t = i / (fine[0] - 1)
                     ahead, behind = outline(t)
                     ring = []
-                    for j in range(40):
-                        a = tau * j / 40
+                    for j in range(fine[1]):
+                        a = tau * j / fine[1]
                         v = cos(a)
                         across = (behind if v > 0 else ahead) * v * long
                         lift = long * .0045 * (1.4 - t) * sin(a) + long * .02 * sin(pi * t)

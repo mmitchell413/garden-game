@@ -4,9 +4,11 @@ extends "res://src/world/grounds_view.gd"
 ## stirred.
 
 const LAGOON := preload("res://src/world/grounds/lagoon_models.gd")
-const VISITOR_SIZE := 1.8
-const SIZES := {"manatee": 2.4, "lined_seahorse": 1.15, "mangrove_crab": 1.6, "queen_parrotfish": 1.7, "reef_squid": 1.6}
 const VINE_SIZE := 1.75
+## How far a fern of size 1 hides what is under it.
+const PLANT_REACH := 0.5
+const CORAL_REACH := 0.55
+const HELICONIA_TOP := Vector3(0.01, 0.90, 0.135)
 const CORAL_SIZE := 1.65
 const PLANK := 0.42
 const PILES := 2.4
@@ -21,7 +23,8 @@ const GLOW_TIME := 2.6
 ## How far a gnome wades before the water lights up again.
 const GLOW_STEP := 0.7
 
-var _visitors: Dictionary[String, Node3D] = {}
+var _blossoms: Array[Vector3] = []
+var _bushes: Array = []
 var _vines: Array[Node3D] = []
 var _beds: Array[Node3D] = []
 var _bank: Array[Node3D] = []
@@ -48,6 +51,7 @@ func _furnish() -> void:
 		match what.get_slice("/", 0):
 			"vine":
 				_vines.append(home)
+				_blossoms.append(home.position + Vector3.UP * 1.12 * VINE_SIZE)
 				Props.add_box(_walls, Vector3(0.5, 2.4, 0.5), home.position + Vector3.UP)
 			"bed":
 				home.rotation.y = _vines.size() + _beds.size() * 1.7
@@ -60,13 +64,6 @@ func _furnish() -> void:
 				_welcome(_drift, "drift_line", 1.6)
 			"bank":
 				_add_bank(at)
-			"glow":
-				pass
-			_:
-				# On a slope the base goes in far enough to touch the ground all round.
-				for i in 8:
-					home.position.y = minf(home.position.y, lerpf(home.position.y, _map.on_ground(at + Vector2.from_angle(i * TAU / 8.0) * 0.7).y, 0.8))
-				_visitors[what] = home
 		add_child(home)
 	for i in GLOWS:
 		var glow := Node3D.new()
@@ -133,6 +130,7 @@ func _add_reef() -> void:
 			poses.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), _map.on_ground(at) + Vector3.DOWN * 0.05 * size))
 			if kind[0] == "brain_coral" and poses.size() % 3 == 0:
 				_homes.append(poses[-1].origin)
+			_bushes.append([at, size * CORAL_REACH])
 		_draw_plants(_mesh_of(kind[0]), poses)
 	_shoal = _draw_plants(_mesh_of("reef_fish"), [])
 
@@ -154,6 +152,20 @@ func _add_undergrowth() -> void:
 			poses.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(kind[2], kind[3])), _map.on_ground(at)))
 			tints.append(Color.WHITE.darkened(rng.randf() * 0.18))
 		_draw_plants(_mesh_of(kind[0]), poses, tints)
+		for pose in poses:
+			_bushes.append([Vector2(pose.origin.x, pose.origin.z), PLANT_REACH * pose.basis.get_scale().x])
+		if kind[0] == "heliconia":
+			for pose in poses:
+				_blossoms.append(pose * HELICONIA_TOP)
+
+
+func thickets() -> Array:
+	return _bushes
+
+
+## The tops of the vanilla posts and of the red lobster claws.
+func seats() -> Array[Vector3]:
+	return _blossoms
 
 
 ## Where the mangrove seedlings are set, in two crooked rows.
@@ -170,9 +182,6 @@ func _add_bank(middle: Vector2) -> void:
 # --- What changes ---------------------------------------------------------------------------------
 
 func _show(day: int, hour: float, market: Market) -> void:
-	for what in _visitors:
-		var id: String = _work.visitor(what, day, market)
-		_welcome(_visitors[what], id, SIZES.get(id, VISITOR_SIZE))
 	for i in _vines.size():
 		var look: int = _work.vine(i, day, hour, market)
 		if look == _work.Vine.FLOWER and _work.mark(_work.GARDEN, "vine/%d" % i, market) == market.nights:

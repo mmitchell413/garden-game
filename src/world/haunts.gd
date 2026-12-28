@@ -15,7 +15,27 @@ const POSTS := {
 		"tallgrass": [Vector2(49.0, -29.0), Vector2(55.0, -6.5), Vector2(60.0, 13.0), Vector2(49.5, 29.0), Vector2(33.0, 53.0)],
 		"hill": [Vector2(-22.0, -52.0), Vector2(-4.0, -61.0), Vector2(-24.0, -60.0), Vector2(6.0, -53.0), Vector2(-15.0, -48.5)],
 	},
+	"seaside": {
+		"posts": [Vector2(50.5, -22.0), Vector2(57.0, -10.5), Vector2(58.5, 7.0), Vector2(51.5, 14.5), Vector2(43.5, -28.5)],
+	},
+	"lagoon": {
+		"posts": [Vector2(42.0, -14.5), Vector2(58.6, 2.2), Vector2(63.5, 14.5), Vector2(45.0, 27.5), Vector2(49.0, 10.5), Vector2(60.5, -8.5)],
+		"mangrove_posts": [Vector2(4.0, -68.0), Vector2(12.5, -69.5), Vector2(-3.2, -65.0), Vector2(18.8, -47.6)],
+	},
 }
+## Open water in the sea or a lake: the part of the garden that it lies in, and for some of it the
+## middle and how far around that.
+const WATERS := {"beach_sea": ["beach"], "reef_sea": ["reef"], "mangrove_sea": ["mangroves", Vector2(6.5, -58.0), 12.0],
+	"mangrove_deep": ["mangroves", Vector2(7.6, -70.5), 7.0], "lake_sea": ["lake"]}
+## One spot with a view, and how far around it they stay.
+const LOOKOUTS := {"lookout": [Vector2(-10.6, 39.0), 4.5]}
+## These parts of the garden are a beach, where animals go right down to the water. The number is
+## how far above the sea it stays dry at high tide.
+const SHORES := {"beach": 0.40, "reef": 0.14}
+## The sand of a beach ends this far above the sea.
+const SAND := 1.25
+## Rocks this wide are worth climbing.
+const CRAG := 1.15
 const POST := preload("res://assets/models/oak_post.glb")
 const POST_HEIGHT := 2.3
 const THICKET := 4.6
@@ -25,7 +45,7 @@ const ROOM := 0.4
 const BODY_HEIGHT := 0.8
 const GRASS := Vector2(20.0, 41.0)
 ## Along the paths.
-const BARE: Array[String] = ["path", "trail"]
+const BARE: Array[String] = ["path", "trail", "meadow_path"]
 const VERGE := Vector2(0.8, 1.1)
 const TRIES := 60
 ## The square of how far the leaves of a clump reach, for a clump of size 1.
@@ -36,6 +56,8 @@ const SKIRT := Vector2(0.33, 0.40)
 const MOST_HIDDEN := 0.13
 ## Boughs this low hide whoever stands under them.
 const LOW_BOUGH := 0.9
+## Whoever stands under the tips of the boughs is hidden too.
+const BESIDE: Array[Vector3] = [Vector3.ZERO, Vector3(0.8, 0, 0), Vector3(-0.8, 0, 0), Vector3(0, 0, 0.8), Vector3(0, 0, -0.8)]
 ## A trunk is worth climbing when this much of it is bare.
 const BARE_TRUNK := 1.9
 ## How much room the largest bird needs to each side and upward.
@@ -49,6 +71,8 @@ var branches: Array[Vector3] = []
 var rocks: Array[Vector3] = []
 var flowers: Array[Vector3] = []
 var trunks: Array[MeshInstance3D] = []
+## Rough gray rocks with steep sides.
+var crags: Array[MeshInstance3D] = []
 ## Kind of place -> tips of reeds and tops of posts.
 var perches: Dictionary[String, Array] = {}
 var _root: Node3D
@@ -56,6 +80,8 @@ var _streams: Dictionary[String, PackedVector2Array] = {}
 var _gates: Array[Vector2] = []
 ## Patches of grass and ferns taller than most animals, as [middle, radius].
 var _thickets: Array = []
+## Which birds sit where and when today: for every perch a list of [from, to] in seconds.
+var booked: Dictionary[Vector3i, Array] = {}
 ## Square metre -> the stones of the paths that touch it.
 var _flagstones: Dictionary[Vector2i, Array] = {}
 var _leaves: Array[Transform3D] = []
@@ -64,15 +90,21 @@ var _boughs: Dictionary[MeshInstance3D, Array] = {}
 static var _shapes: Dictionary[Mesh, TriangleMesh] = {}
 
 
-func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery: Scenery, extra_trunks: Array[MeshInstance3D], thickets: Array) -> void:
+func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery: Scenery, extra_trunks: Array[MeshInstance3D], thickets: Array, seats: Array[Vector3]) -> void:
 	_root = root
 	map = from
 	place_id = place
 	branches = foliage.branches
 	rocks.assign(scenery.rocks.filter(func(rock: Vector3) -> bool: return flat(rock).length() < MapData.EDGE_RADIUS))
 	flowers.assign(scenery.flower_tips.filter(func(tip: Vector3) -> bool: return flat(tip).length() < MapData.EDGE_RADIUS - 2.0))
+	# Among the tall spikes nobody would see a ladybug.
+	var open := flowers.filter(func(tip: Vector3) -> bool: return not scenery.spires.any(func(foot: Vector3) -> bool: return flat(foot).distance_to(flat(tip)) < 0.85))
+	if open.size() >= 8:
+		flowers.assign(open)
 	trunks.assign(foliage.trunks.filter(func(wood: MeshInstance3D) -> bool: return is_inside(flat(wood.global_position))))
 	trunks.append_array(extra_trunks)
+	crags.assign(scenery.crags)
+	perches.clear()
 	_boughs.clear()
 	_streams.clear()
 	_thickets = thickets.duplicate()
@@ -105,6 +137,15 @@ func build(root: Node3D, from: MapData, place: String, foliage: Foliage, scenery
 	elif place == "mossy":
 		for ground: String in ["gully", "glade", "giant"]:
 			_add_boughs(ground, 9)
+	elif place == "seaside":
+		_add_boughs("olives", 12)
+		_add_tall_grass("lavender_stems", _beside_rows(), 0.4)
+	elif place == "alpine":
+		perches["meadow_boughs"] = seats
+		_add_reeds("lake_reeds", "lake", 9)
+	elif place == "lagoon":
+		_add_boughs("vanilla", 14, 3.0)
+		perches["vanilla_flowers"] = seats
 
 
 static func flat(point: Vector3) -> Vector2:
@@ -112,7 +153,12 @@ static func flat(point: Vector3) -> Vector2:
 
 
 func is_inside(point: Vector2) -> bool:
-	return point.length() < map.edge_at(point.angle()) - 1.5
+	return point.length() < _edge_at(point.angle()) - 1.5
+
+
+## How far out the land goes. On an island people wade on past the shore.
+func _edge_at(angle: float) -> float:
+	return float(map.land["reach"]) if map.edge < MapData.EDGE_RADIUS and map.land.has("grounds") else map.edge_at(angle)
 
 
 func _add_post(spot: Vector2, ground: String) -> void:
@@ -121,7 +167,8 @@ func _add_post(spot: Vector2, ground: String) -> void:
 	_root.add_child(body)
 	var post := GardenKit.part(body, POST, GardenKit.Finish.JOINERY, Color("b58a5c"))
 	var box := post.mesh.get_aabb()
-	var tall := POST_HEIGHT * (1.0 + 0.08 * sin(spot.x))
+	# One that stands in the sea is longer by as much as the water is deep.
+	var tall := POST_HEIGHT * (1.0 + 0.08 * sin(spot.x)) + maxf(map.sea - body.position.y, 0.0)
 	post.scale = Vector3(0.30 / box.size.x, (tall + 0.3) / box.size.y, 0.30 / box.size.z)
 	post.position = Vector3(-box.get_center().x * post.scale.x, -box.position.y * post.scale.y - 0.3, -box.get_center().z * post.scale.z)
 	post.rotation.y = 0.0
@@ -130,26 +177,34 @@ func _add_post(spot: Vector2, ground: String) -> void:
 	perches[ground].append(body.transform * Vector3(0, tall, 0))
 
 
-## Old bare limbs that reach out under the leaves, where a bird can be seen.
-func _add_boughs(ground: String, count: int) -> void:
+## Old bare limbs that reach out under the leaves, where a bird can be seen. "higher" lifts them,
+## for whoever hangs below one.
+func _add_boughs(haunt: String, count: int, higher := 0.0) -> void:
 	var limbs := FindMesh.new()
-	var found: Array = perches.get_or_add(ground, [])
-	for wood in trunks_in(ground):
+	var ground := ground_of(haunt)
+	var found: Array = perches.get_or_add(haunt, [])
+	for wood in trunks_in(haunt):
 		if count <= 0:
 			break
+		if wood.has_meta(&"palm"):
+			continue
 		var foot := wood.global_position
 		var from := atan2(-foot.z, -foot.x)
+		var left := 1 if higher == 0.0 else 2
 		for i in 60:
+			var is_high := higher > 0.0 and left == 2
 			var way := Vector3.RIGHT.rotated(Vector3.UP, -from + (i % 12) * 2.4)
-			var length: float = [1.5, 1.8, 2.1, 1.5, 1.9][i / 12]
+			var length: float = [1.5, 1.8, 2.1, 1.5, 1.9][i / 12] * (1.25 if is_high else 1.0)
 			var rise: float = [1.6, 1.4, 1.2, 1.0, 0.9][i / 12]
-			var root := foot + Vector3.UP * rise
+			var root := foot + Vector3.UP * (rise + (higher - 1.6 if is_high else 0.0))
 			var seat := root + way * length + Vector3.UP * 0.6
-			if not is_in_view(seat) or not has_room(wood, seat) or not map.is_dry(flat(seat)) or map.path_distance(flat(seat)) < 0.8 or map.ground_at(flat(seat)) != ground:
+			if not is_in_view(seat) or not has_room(wood, seat) or (higher == 0.0 and not map.is_dry(flat(seat))) or map.path_distance(flat(seat)) < 0.8 or map.ground_at(flat(seat)) != ground:
 				continue
 			found.append(Foliage.fork(limbs, root, way, length, Color("876044")))
 			count -= 1
-			break
+			left -= 1
+			if left == 0:
+				break
 	if not limbs.is_empty():
 		var part := MeshInstance3D.new()
 		part.mesh = limbs.finish(GardenKit.painted(GardenKit.Finish.BARK, Color.WHITE))
@@ -200,10 +255,7 @@ func _add_stems(haunt: String, milkweed: String) -> void:
 				weeds.append(_milkweed(stems, foot, lean * 0.6, i))
 				continue
 			var tip := foot + Vector3.UP * (1.15 + 0.14 * sin(i * 2.9)) + lean
-			stems.limb([foot - Vector3.UP * 0.1, foot + Vector3.UP * 0.6 + lean * 0.4, tip], [0.024, 0.018, 0.011], Color("8d9a55"), Color("b7a263"))
-			for k in 3:
-				stems.leaf(foot + Vector3.UP * (0.14 + 0.13 * k), i + k * 2.4, 0.95, -0.35, 0.42 - 0.06 * k, 0.03, [0.7, 1.0, 0.7, 0.05], Color("8d9a55"))
-			stems.limb([tip - Vector3.UP * 0.03, tip + lean * 0.4 + Vector3.UP * 0.14, tip + lean * 0.8 + Vector3.UP * 0.25], [0.034, 0.042, 0.010], Color("a9824f"), Color("c8a468"))
+			_grass_stem(stems, foot, tip, lean, i)
 			found.append(tip + lean * 0.8 + Vector3.UP * 0.25)
 	perches[haunt] = found
 	perches[milkweed] = weeds
@@ -211,6 +263,45 @@ func _add_stems(haunt: String, milkweed: String) -> void:
 		var part := MeshInstance3D.new()
 		part.mesh = stems.finish(PlantShapes.material())
 		_root.add_child(part)
+
+
+## Between the rows of lavender, a little way off the path.
+func _beside_rows() -> PackedVector2Array:
+	var spots := PackedVector2Array()
+	var top := MapData.point_of(map.land["grounds"]["lavender"]["top"])
+	for i in 40:
+		var at := top + Vector2.from_angle(i * 2.4) * (5.0 + 1.75 * (i % 4))
+		if map.path_distance(at) < 1.0 or map.path_distance(at) > 4.0 or spots.size() > 24 or spots.has(at):
+			continue
+		for k in 4:
+			var beside := at + Vector2.from_angle(i + k * 1.6) * (0.45 + 0.12 * k)
+			if is_walkable(beside, "lavender") and map.path_distance(beside) > 0.9:
+				spots.append(beside)
+	return spots
+
+
+## Single stems of dry grass with a head of seeds, for whoever climbs.
+func _add_tall_grass(haunt: String, spots: PackedVector2Array, higher := 0.0) -> void:
+	var stems := FindMesh.new()
+	var found := []
+	for i in spots.size():
+		var foot := map.on_ground(spots[i])
+		var lean := Vector3(sin(i * 1.9), 0, cos(i * 2.7)) * 0.10
+		var tip := foot + Vector3.UP * (1.15 + higher + 0.14 * sin(i * 2.9)) + lean
+		_grass_stem(stems, foot, tip, lean, i)
+		found.append(tip + lean * 0.8 + Vector3.UP * 0.25)
+	perches[haunt] = found
+	if not stems.is_empty():
+		var part := MeshInstance3D.new()
+		part.mesh = stems.finish(PlantShapes.material())
+		_root.add_child(part)
+
+
+static func _grass_stem(stems: FindMesh, foot: Vector3, tip: Vector3, lean: Vector3, i: int) -> void:
+	stems.limb([foot - Vector3.UP * 0.1, foot + Vector3.UP * 0.6 + lean * 0.4, tip], [0.024, 0.018, 0.011], Color("8d9a55"), Color("b7a263"))
+	for k in 3:
+		stems.leaf(foot + Vector3.UP * (0.14 + 0.13 * k), i + k * 2.4, 0.95, -0.35, 0.42 - 0.06 * k, 0.03, [0.7, 1.0, 0.7, 0.05], Color("8d9a55"))
+	stems.limb([tip - Vector3.UP * 0.03, tip + lean * 0.4 + Vector3.UP * 0.14, tip + lean * 0.8 + Vector3.UP * 0.25], [0.034, 0.042, 0.010], Color("a9824f"), Color("c8a468"))
 
 
 ## A thick stem with pairs of broad leaves and round heads of pink flowers.
@@ -235,12 +326,13 @@ static func _milkweed(mesh: FindMesh, foot: Vector3, lean: Vector3, seed_number:
 
 ## The part of the garden that a kind of place lies in, or "" for the old garden.
 static func ground_of(haunt: String) -> String:
-	return Fauna.GATED.get(haunt, "")
+	return WATERS[haunt][0] if haunt in WATERS else Fauna.GATED.get(haunt, "")
 
 
 ## Whether an animal can stand here. Two parts of the garden never touch: a hedge runs between.
 func is_walkable(point: Vector2, ground: String) -> bool:
-	if not is_inside(point) or not map.is_dry(point) or map.ground_at(point) != ground:
+	var is_dry := map.height_at(point.x, point.y) > map.sea + float(SHORES[ground]) if ground in SHORES else map.is_dry(point)
+	if not is_inside(point) or not is_dry or map.ground_at(point) != ground:
 		return false
 	if absf(point.length() - MapData.EDGE_RADIUS) < 2.0 and map.land.has("grounds"):
 		return false
@@ -266,13 +358,19 @@ func open_ground(haunt: String, rng: RandomNumberGenerator) -> Vector2:
 	var ground := ground_of(haunt)
 	if haunt.ends_with("_stream"):
 		return on_bank(ground, rng, 0.8)
+	if haunt in LOOKOUTS:
+		for i in TRIES:
+			var point: Vector2 = LOOKOUTS[haunt][0] + Vector2.from_angle(rng.randf() * TAU) * float(LOOKOUTS[haunt][1]) * sqrt(rng.randf())
+			if fits(point, haunt):
+				return point
+		return Vector2.INF
 	var span := GRASS if haunt != "rim" else Vector2(38.0, 43.0)
 	var from := 0.0
 	var to := 360.0
 	if ground != "":
 		from = map.land["grounds"][ground]["from"]
 		to = map.land["grounds"][ground]["to"]
-		span = Vector2(MapData.EDGE_RADIUS + 4.0, map.edge - 4.0)
+		span = Vector2(MapData.EDGE_RADIUS + (1.0 if ground in SHORES else 4.0), _edge_at(deg_to_rad((from + to) * 0.5)) - 4.0)
 	for i in TRIES * (8 if haunt in BARE else 1):
 		var point := Vector2.from_angle(deg_to_rad(rng.randf_range(from, to))) * rng.randf_range(span.x, span.y)
 		if fits(point, haunt):
@@ -283,14 +381,19 @@ func open_ground(haunt: String, rng: RandomNumberGenerator) -> Vector2:
 ## Bare warm ground is along the paths, and the rest of the animals keep off them.
 func fits(point: Vector2, haunt: String) -> bool:
 	var far := map.path_distance(point)
-	if is_thick(point):
+	if is_thick(point) or (ground_of(haunt) in SHORES and map.height_at(point.x, point.y) > map.sea + SAND):
 		return false
 	return (far > VERGE.x and far < VERGE.y if haunt in BARE else far > 1.4) and is_walkable(point, ground_of(haunt))
 
 
 ## Whether tall grass, ferns or the lowest boughs of a fir would hide whoever stands here.
 func is_thick(point: Vector2) -> bool:
-	return _is_in_needles(map.on_ground(point) + Vector3.UP * LOW_BOUGH) or _thickets.any(func(thicket: Array) -> bool: return point.distance_to(thicket[0]) < thicket[1])
+	var above := map.on_ground(point) + Vector3.UP * LOW_BOUGH
+	return BESIDE.any(func(way: Vector3) -> bool: return _is_in_needles(above + way)) or _is_overgrown(point)
+
+
+func _is_overgrown(point: Vector2) -> bool:
+	return _thickets.any(func(thicket: Array) -> bool: return point.distance_to(thicket[0]) < thicket[1])
 
 
 ## A spot beside running water in one of the grounds.
@@ -302,7 +405,7 @@ func on_bank(ground: String, rng: RandomNumberGenerator, away: float) -> Vector2
 		var line := map.streams[0]
 		var way := Vector2.from_angle(rng.randf() * TAU)
 		# Step out from the middle until the bank is reached.
-		for step in 12:
+		for step in 24:
 			var point := at + way * step * 0.5
 			if line.distance(point) >= away:
 				if map.ground_at(point) == ground and is_inside(point) and map.path_distance(point) > 1.2 and (away < 0.5 or is_walkable(point, ground)):
@@ -325,6 +428,9 @@ func stream_line(ground: String) -> PackedVector2Array:
 	if map.streams.is_empty():
 		return inside
 	var line := map.streams[0].line
+	if line.size() == 1 and map.ground_at(line[0]) == ground:
+		# A round lake.
+		inside.append(line[0])
 	for i in line.size() - 1:
 		for k in 8:
 			var point := line[i].lerp(line[i + 1], k / 8.0)
@@ -332,6 +438,41 @@ func stream_line(ground: String) -> PackedVector2Array:
 				inside.append(point)
 	_streams[ground] = inside
 	return inside
+
+
+## How high the water stands in one of the open waters.
+func surface(haunt: String) -> float:
+	return map.streams[0].level if haunt == "lake_sea" else map.sea
+
+
+func depth_at(point: Vector2, haunt: String) -> float:
+	return surface(haunt) - map.height_at(point.x, point.y)
+
+
+## A spot in open water of about this depth, near another one if that is given, or INF.
+func in_water(haunt: String, rng: RandomNumberGenerator, least: float, most: float, near := Vector2.INF, reach := 0.0) -> Vector2:
+	var water: Array = WATERS[haunt]
+	var ground: Dictionary = map.land["grounds"][water[0]]
+	for i in TRIES * 6:
+		var point := Vector2.from_angle(deg_to_rad(rng.randf_range(ground["from"], ground["to"]))) * rng.randf_range(MapData.EDGE_RADIUS + 1.0, _edge_at(deg_to_rad(ground["from"])))
+		if near.is_finite():
+			point = near + Vector2.from_angle(rng.randf() * TAU) * reach * sqrt(rng.randf_range(0.08, 1.0))
+		elif water.size() > 1:
+			point = water[1] + Vector2.from_angle(rng.randf() * TAU) * float(water[2]) * sqrt(rng.randf())
+		elif haunt == "lake_sea":
+			point = map.streams[0].line[0] + Vector2.from_angle(rng.randf() * TAU) * map.streams[0].width * sqrt(rng.randf())
+		if is_wet(point, haunt, least, most):
+			return point
+	return Vector2.INF
+
+
+func is_wet(point: Vector2, haunt: String, least: float, most: float) -> bool:
+	var deep := depth_at(point, haunt)
+	if deep < least or deep > most or map.ground_at(point) != WATERS[haunt][0] or map.path_distance(point) < 1.3 or _is_overgrown(point):
+		return false
+	if WATERS[haunt].size() > 1 and point.distance_to(WATERS[haunt][1]) > float(WATERS[haunt][2]) + 1.0:
+		return false
+	return point.length() < _edge_at(point.angle()) + 4.0 and _is_clear(Vector3(point.x, surface(haunt) + BODY_HEIGHT * 0.5, point.y))
 
 
 func is_shut(point: Vector2) -> bool:
@@ -484,6 +625,8 @@ func slope(at: Vector3, reach := 0.5) -> Vector3:
 # --- Trees ----------------------------------------------------------------------------------------
 
 func trunks_in(haunt: String) -> Array[MeshInstance3D]:
+	if haunt == "crags":
+		return crags.filter(func(rock: MeshInstance3D) -> bool: return map.ground_at(flat(rock.global_position)) == "scree")
 	var ground := ground_of(haunt)
 	var found: Array[MeshInstance3D] = []
 	for wood in trunks:
@@ -543,6 +686,8 @@ static func bark(wood: MeshInstance3D, height: float, turn: float) -> Dictionary
 	if a.is_empty():
 		return {}
 	var out: Vector3 = a["out"]
+	if wood.has_meta(&"crag"):
+		return a if out.y < 0.75 and out.y > -0.3 else {}
 	out = Vector3(out.x, 0, out.z).normalized()
 	a["out"] = out if out.dot(way) > 0.2 else way
 	return a
@@ -599,12 +744,40 @@ func landings(haunt: String) -> Array[Vector3]:
 			found.assign(branches.filter(func(seat: Vector3) -> bool: return _needles.is_empty() or is_in_view(seat)))
 		"flowers":
 			found.assign(flowers)
+		"rocks":
+			found.assign(rocks.filter(func(rock: Vector3) -> bool: return rock.y > map.height_at(rock.x, rock.z) + 0.45))
 		_:
 			found.assign(perches.get(haunt, []))
-			if haunt in ["orchard", "wood"]:
+			if haunt in ["orchard", "wood", "olives", "vanilla"]:
 				for wood in trunks_in(haunt):
 					found.append_array(boughs(wood))
 	return found
+
+
+static func _key(perch: Vector3) -> Vector3i:
+	return Vector3i((perch * 4.0).round())
+
+
+func book(perch: Vector3, from: float, to: float) -> void:
+	booked.get_or_add(_key(perch), []).append([from, to, perch])
+
+
+## The seconds from now until somebody else comes to a perch: 0 while it is taken.
+func free_for(perch: Vector3, now: float) -> float:
+	var free := INF
+	for stay: Array in booked.get(_key(perch), []):
+		if stay[1] > now:
+			free = minf(free, maxf(stay[0] - now, 0.0))
+	return free
+
+
+## Whether nobody else stands within "room" of a place in the next while.
+func is_clear(place: Vector3, room: float, from: float, to: float) -> bool:
+	for stays: Array in booked.values():
+		for stay: Array in stays:
+			if stay[0] < to and stay[1] > from and place.distance_to(stay[2]) < room:
+				return false
+	return true
 
 
 ## Whether nothing solid stands between two places in the air.

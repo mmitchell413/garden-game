@@ -634,6 +634,8 @@ func _celebrate(patch: Dictionary) -> void:
 			_show_toast("Three firefly lights! Make a Mooncap lantern in Build under Decor.")
 		else:
 			_show_toast("Firefly light from the %s path!\nStill to find: %s" % [patch.firefly, ", ".join(left)])
+	if patch.has("market"):
+		CraftPage.watch_friends()
 	if patch.get("clover", "") != "":
 		Sounds.play("cue_discover", -6.0)
 		_tell_news()
@@ -1163,10 +1165,11 @@ func _prompt_text() -> String:
 		return _belt.room_prompt()
 	var first_action := _first_target()
 	if first_action.begins_with("land/"):
-		return _land_prompt(first_action)
+		return ("%s\n%s" % [_land_prompt(first_action), _roamer_prompt()]).strip_edges()
 	var wait_words: String = Market.GROUNDS.hint(Place.here, Session.clock.day, Session.clock.hour, Session.garden.market, Vector2(_belt.global_position.x, _belt.global_position.z))
 	if wait_words != "":
-		return wait_words
+		var photo := _roamer_prompt()
+		return photo if photo != "" else wait_words
 	if first_action.begins_with("local/"):
 		return "{interact}   " + Market.LOCAL.FINDS[first_action.get_slice("/", 1)]["verb"]
 	if first_action.begins_with("project/"):
@@ -1259,6 +1262,16 @@ func _prompt_text() -> String:
 	if _offer_prompt() == "" and Session.garden.plants.has(_belt.pollen_from):
 		return "%s pollen on the brush" % Species.capitalized(Cross.parent_title(Cross.parent_of(Session.garden.plants[_belt.pollen_from])))
 	return _offer_prompt()
+
+
+## For an animal in view that is still missing from the journal. It goes before the words about a place.
+func _roamer_prompt() -> String:
+	if not _world or _belt.is_brushing():
+		return ""
+	var focus := _world.wildlife.focus(get_viewport().get_camera_3d(), get_viewport_rect())
+	if focus.has("guest") and not focus.known and _world.wildlife.subject(focus.guest) is Roamer:
+		return "{camera}   Photograph it for the journal"
+	return ""
 
 
 func _parent_title(plant: int) -> String:

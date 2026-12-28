@@ -5,7 +5,7 @@ extends HBoxContainer
 
 signal chosen(packet: String)
 signal naming_wanted(variety: String)
-signal companions_wanted
+signal companions_wanted(id: String)
 
 ## The four-legged companions, and how large they stand on the page.
 const PETS := {
@@ -16,10 +16,16 @@ const PETS := {
 	"junior": {
 		"name": "Junior", "kind": "Golden retriever   ·   Garden dog", "scale": 0.41,
 		"facts": "When Junior is following, wave with {wave} and he comes running. Press {interact} beside him to pet him. Pet him again for a belly rub.",
+		"clue": "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later.",
+	},
+	"pebble": {
+		"name": "Pebble", "kind": "Ornate box turtle   ·   Garden turtle", "scale": 0.92,
+		"facts": "Pebble keeps her own pace, but she always turns up. Wave with {wave} to call her when she's following. Press {interact} beside her to pet her.",
+		"clue": "Pick five plants in Prairie Rise, then look for a big oak leaf just outside the garden gate.",
 	},
 }
 
-const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Mammals", "Frogs & snakes", "Water life", "Finds"]
+const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Mammals", "Frogs & reptiles", "Water life", "Finds"]
 enum Group { VISITORS, BUGS, BIRDS, MAMMALS, REPTILES, SWIMMERS, FINDS }
 ## Where the animals of fauna.gd belong.
 const FAUNA_GROUPS := {Fauna.BUG: Group.BUGS, Fauna.BIRD: Group.BIRDS, Fauna.MAMMAL: Group.MAMMALS, Fauna.REPTILE: Group.REPTILES, Fauna.SWIMMER: Group.SWIMMERS}
@@ -93,7 +99,7 @@ var _record := CozyTheme.note()
 ## The three medals of a crop and the size that earns each.
 var _medals := HBoxContainer.new()
 var _plant := CozyTheme.button("", _on_plant)
-var _companions := CozyTheme.button("Manage companions", func() -> void: companions_wanted.emit())
+var _companions := CozyTheme.button("Manage companions", func() -> void: companions_wanted.emit(_habitat))
 var _rename := CozyTheme.secondary(CozyTheme.button("", func() -> void: naming_wanted.emit(_variety.id)))
 var _viewport := SubViewport.new()
 var _model := MeshInstance3D.new()
@@ -811,30 +817,30 @@ static func _group_of(habitat: String) -> Group:
 	return Group.BUGS if habitat in Market.WINGS.IDS else Group.VISITORS
 
 
-## All the animals of a group. First come those that wander about here today, then the songbirds
-## or the butterflies and bees, then the others of this garden and those of other gardens.
+## All the animals of a group. First come those of this garden, with those that are about today in
+## front, then the songbirds or the butterflies and bees, then those of other gardens.
 static func _animals(group: Group) -> Array[String]:
 	var listed: Array[String] = []
 	var ids := Fauna.KINDS.keys().filter(func(id: String) -> bool: return FAUNA_GROUPS[Fauna.KINDS[id]["group"]] == group)
 	var here := ids.filter(func(id: String) -> bool: return Place.here.id in Fauna.places(id))
 	var today := _wild_today()
-	for id: String in here:
-		if id in today:
-			listed.append("wild_" + id)
+	for is_about: bool in [true, false]:
+		for id: String in here:
+			if (id in today) == is_about:
+				listed.append("wild_" + id)
 	if group == Group.BIRDS:
 		for i in Market.WINGS.GUIDE.BIRD_NAMES.size():
 			listed.append("bird_%d" % i)
 	elif group == Group.BUGS:
 		listed.append_array(Market.WINGS.IDS)
-	for rest: Array in [here, ids]:
-		for id: String in rest:
-			if not "wild_" + id in listed:
-				listed.append("wild_" + id)
+	for id: String in ids:
+		if not id in here:
+			listed.append("wild_" + id)
 	return listed
 
 
 static func _wild_today() -> Array[String]:
-	return Fauna.roster(Place.here.id, Session.clock.day, Session.garden.market.grounds, Session.today().kind == DayWeather.Kind.STORM)
+	return Fauna.today(Place.here.id, Session.clock.day, Session.garden.market, Session.today().kind == DayWeather.Kind.STORM)
 
 
 func _show_animals(move_focus: bool, group: Group) -> void:
@@ -847,7 +853,7 @@ func _show_animals(move_focus: bool, group: Group) -> void:
 		if habitat.begins_with("wild_"):
 			var id := habitat.trim_prefix("wild_")
 			seen = market.finds.has(id)
-			words = "%s\n%s%s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), "  ·  About today" if id in today else ""]
+			words = "%s\n%s%s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), "  ·  " + ("About today" if id in today else Place.here.title if Place.here.id in Fauna.places(id) else Place.find(Fauna.places(id)[0]).title)]
 			# Only the outline of a new one, as a hint of what to look for.
 			picture = ToolIcons.fauna(id) if seen else ToolIcons.fauna_shadow(id, SHADOW)
 		else:
@@ -860,9 +866,22 @@ func _show_animals(move_focus: bool, group: Group) -> void:
 		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_mark(tile, seen)
 		_grid.add_child(tile)
-		if move_focus and habitat == _habitat:
-			tile.grab_focus()
+		if habitat == _habitat:
+			if move_focus:
+				tile.grab_focus()
+			else:
+				_scroll.ensure_control_visible.call_deferred(tile)
 	_show_visitor(_habitat)
+
+
+## The grounds of this garden where an animal lives, any of which will do.
+static func _gates(id: String) -> String:
+	var names := PackedStringArray()
+	for home: String in Fauna.KINDS[id]["homes"][Place.here.id]:
+		var title: String = Place.here.land["grounds"][Fauna.GATED[home]]["name"]
+		if not title in names:
+			names.append(title)
+	return " or ".join(names)
 
 
 func _show_wild(id: String) -> void:
@@ -876,11 +895,11 @@ func _show_wild(id: String) -> void:
 	var open := Session.garden.market.grounds
 	var shut := ""
 	if Place.here.id in Fauna.places(id) and Fauna.haunts(id, Place.here.id, open).is_empty():
-		shut = "To meet it, open %s first.\n\n" % Place.here.land["grounds"][Fauna.GATED[kind["homes"][Place.here.id][0]]]["name"]
+		shut = "To meet it, open %s first.\n\n" % _gates(id)
 	if times:
 		_facts.text = "%s\n\n%s%s\n\n%s. %s" % [kind["latin"], kind["fact"], " " + kind["more"] if times > 1 else " Meet it on another day to learn more.", kind["where"], when]
 	else:
-		_facts.text = Controls.fill("%s.\n\n%s. %s\n\n%sPress {camera}, get within %d m and center it. Then press {use_tool}." % [kind["clue"], kind["where"], when, shut, roundi(Fauna.photo_range(id))])
+		_facts.text = Controls.fill("%s\n\n%s. %s\n\n%sPress {camera}, get within %d m and center it. Then press {use_tool}." % [Fauna.sentence(kind["clue"]), kind["where"], when, shut, roundi(Fauna.photo_range(id))])
 	var is_near := id in _wild_today()
 	_record.text = ("Still to photograph" if not times else "Met on 1 day" if times == 1 else "Met on %d days" % times) + ("   ·   About today" if is_near else "")
 	_model.mesh = null
@@ -992,11 +1011,11 @@ func _show_pet(id: String) -> void:
 	var step := Session.garden.market.bond(id)
 	_record.text = "%s   ·   Friendship %d of %d" % [Market.BOND_NAMES[step], step, Market.BEST]
 	if not Session.garden.market.has_companion(id):
-		_facts.text = "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later."
+		_facts.text = pet.clue
 		_record.text = "Still to meet"
 	_model.mesh = null
 	_model.rotation.y = PI - 0.42
-	var animal: PetModel = JuniorModel.new() if id == "junior" else ZenModel.new()
+	var animal: PetModel = JuniorModel.new() if id == "junior" else TurtleModel.new() if id == "pebble" else ZenModel.new()
 	_visitor_model = animal
 	animal.pose = PetModel.Pose.SIT
 	_model.add_child(animal)
@@ -1011,7 +1030,7 @@ func _show_pet(id: String) -> void:
 func _show_butterfly(index: int) -> void:
 	var visit := Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, false, Session.garden.market.gardens)
 	_name.text = Market.WINGS.NAMES[index]
-	_kind.text = "%s   ·   7 am to 6 pm" % visit
+	_kind.text = "%s   ·   7 AM to 6 PM" % visit
 	_facts.text = Market.WINGS.GUIDE.BUG_SCIENTIFIC[index] + "\n\n" + _where_to_look(index, false) + " Your first bug photo unlocks a free sanctuary."
 	_record.text = "In your journal" if Session.garden.market.butterflies & (1 << index) else "Still to discover"
 	_model.mesh = null
@@ -1032,7 +1051,7 @@ func _where_to_look(index: int, is_bird: bool) -> String:
 
 func _show_bird(index: int) -> void:
 	_name.text = Market.WINGS.GUIDE.BIRD_NAMES[index]
-	_kind.text = "%s   ·   6–7 am or 6–9 pm" % Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, true, Session.garden.market.gardens)
+	_kind.text = "%s   ·   6–7 AM or 6–9 PM" % Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, true, Session.garden.market.gardens)
 	_facts.text = Market.WINGS.GUIDE.BIRD_SCIENTIFIC[index] + "\n\n" + _where_to_look(index, true)
 	_record.text = "In your journal" if Session.garden.market.birds & (1 << index) else "Still to discover"
 	_model.mesh = null

@@ -52,10 +52,11 @@ def pumpkin():
         oval(m,(.105*cos(a),1.5+.105*sin(a),2.069),(.042,.042,.022),"ffdd83")
     oval(m,(0,1.5,2.073),(.062,.062,.028),BARK)
     for s in (-.31,.31):
-        m.cord([(2.34,-.068,s),(1.87,1.27,s),(1.48,2.43,s)],.061,OAK,10,Z)
+        # Clear of the lobes beside the seam it leans on, which swell to about 1.91.
+        m.cord([(2.52,-.068,s),(2.05,1.27,s),(1.66,2.43,s)],.061,OAK,10,Z)
     for i in range(6):
         h = .28+i*.38
-        x = 2.32-h*.351
+        x = 2.5-h*.351
         m.cord([(x,h,-.426),(x,h,.426)],.047,"cb8c55",10)
         for s in (-.31,.31):
             for j in (-1,1):
