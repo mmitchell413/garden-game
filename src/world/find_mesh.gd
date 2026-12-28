@@ -139,6 +139,15 @@ func ground(size: Vector2, rise: Callable, shade: Callable, rings := 14, sides :
 			var spot: Vector2 = place.call(out, around)
 			return shade.call(spot.x, spot.y))
 	if is_turf:
+		# Blades stand along its rim, so that it runs out into the grass without a hard line.
+		var blades := roundi(46.0 * (size.x + size.y))
+		for i in blades:
+			var out := 0.66 + 0.3 * fposmod(i * 0.618, 1.0)
+			var spot: Vector2 = place.call(out, (i + 0.5 * sin(i * 2.3)) / blades)
+			var foot := Vector3(spot.x, lerpf(rise.call(spot.x, spot.y), -0.04, smoothstep(0.72, 1.0, out)) - 0.01, spot.y)
+			var lean := Vector3(cos(i * 1.9), 0.0, sin(i * 1.9)) * 0.03
+			var tall := 0.055 + 0.045 * fposmod(i * 0.37, 1.0)
+			limb([foot, foot + lean * 0.4 + Vector3.UP * tall * 0.6, foot + lean * 1.5 + Vector3.UP * tall], [0.0075, 0.0065, 0.001], shade.call(spot.x, spot.y), shade.call(spot.x, spot.y).lightened(0.12), 0.35, Vector3.UP, 4, 5)
 		overgrow(first, func(at: Vector3) -> float: return smoothstep(0.45, 0.85, Vector2(at.x / size.x, at.z / size.y).length()))
 
 

@@ -9,7 +9,7 @@ Everything faces +Z. Parts that move or glow are models of their own.
 """
 import random
 import sys
-from math import cos, pi, sin, sqrt, tau
+from math import atan2, cos, pi, sin, sqrt, tau
 from pathlib import Path
 
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
@@ -23,7 +23,7 @@ from garden_kit import O, X, Y, Z, add, cross, mul, paint, sub, unit  # noqa: E4
 from gathering import MOSS, WILLOW, WILLOW_DARK, grass, log, moss, sawn, stone  # noqa: E402
 from market import CREAM, DARK, HONEY, OAK  # noqa: E402
 from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import BRASS, ROPE, TEAL, collar, save  # noqa: E402
+from structures import BRASS, ROPE, TEAL, collar, rope, save  # noqa: E402
 from wildlife import plume  # noqa: E402
 
 STRAW = ("dcb25c", "e8c678", "c9994a", "d4a650")
@@ -147,8 +147,11 @@ def clump(m, p, normal, way, length, width, color):
         m.faces.extend([(a, b, c), (c, d, a), (rings[1][j-1], rings[1][j], tip)])
 
 
-def puff(m, at, radii, seed, color=FLEECE[0], n=26, curl=1.0):
-    """A lump of wool, with soft curls all over."""
+def puff(m, at, radii, seed, color=FLEECE[0], n=26, curl=1.0, whorl=None):
+    """A lump of wool, with soft waves all over. "whorl" is the way that a rolled lock faces."""
+    if whorl:
+        across = unit(cross(whorl, X if abs(whorl[0]) < .8 else Y))
+        over = cross(whorl, across)
     rows = round(n*.6)
     last = None
     for i in range(rows+1):
@@ -160,8 +163,14 @@ def puff(m, at, radii, seed, color=FLEECE[0], n=26, curl=1.0):
             q = add(mul(way, 2.7), (seed*3.1, seed*1.7, 0))
             lumps = abs(noise.noise(q))
             fine = abs(noise.noise(mul(q, 2.3)))
-            k = 1+curl*(.34*lumps+.16*fine-.12)
-            row.append(m.point(add(at, tuple(r*w*k for r, w in zip(radii, way))), paint(color, .78+.42*lumps+.26*fine+.07*way[1])))
+            k = 1+curl*(.24*lumps+.07*fine-.07)
+            groove = 0
+            if whorl:
+                # The lock winds inwards, as a snail shell does.
+                u, v = (sum(p*q for p, q in zip(way, side)) for side in (across, over))
+                groove = max(0, cos(atan2(v, u)-9.5*sqrt(u*u+v*v)+seed))**3*smooth(-.35, .1, sum(p*q for p, q in zip(way, whorl)))
+                k -= .17*groove
+            row.append(m.point(add(at, tuple(r*w*k for r, w in zip(radii, way))), paint(color, .92+.2*lumps+.1*fine+.05*way[1]-.34*groove)))
         if last:
             m.strip(last, row)
         else:
@@ -173,14 +182,14 @@ def puff(m, at, radii, seed, color=FLEECE[0], n=26, curl=1.0):
 def fleece(m, at, radii, seed, tone=0, curls=24, n=16):
     """A lock of raw wool: small puffs packed together, as on the footstool."""
     puff(m, at, mul(radii, .8), seed, FLEECE[tone], n+4, .5)
-    size = 1.75/sqrt(curls)
+    size = 1.95/sqrt(curls)
     for i in range(curls):
         y = 1-2*(i+.5)/curls
         a = i*GOLDEN+seed
         s = sqrt(1-y*y)
         way = (s*cos(a), y, s*sin(a))
-        r = size*(1+.22*sin(5*i+seed))
-        puff(m, add(at, tuple(u*v*.74 for u, v in zip(radii, way))), tuple(u*r for u in radii), i+seed*5, FLEECE[(tone+(i % 4 == 0)) % 3], n, .75)
+        r = size*(1+.2*sin(5*i+seed))
+        puff(m, add(at, tuple(u*v*.74 for u, v in zip(radii, way))), tuple(u*r for u in radii), i+seed*5, FLEECE[(tone+(i % 4 == 0)) % 3], n+2, .75, unit(way))
 
 
 def wisp(m, points, r, seed):
@@ -367,14 +376,14 @@ def node_wool():
     for i, p in enumerate(tips):
         if i % 4 == 1:
             s = .75+.5*((i*.618) % 1)
-            fleece(m, add(p, (0, -.03, 0)), (.12*s, .09*s, .115*s), i, i % 3, 14, 12)
+            fleece(m, add(p, (0, -.03, 0)), (.12*s, .09*s, .115*s), i, i % 3, 8, 16)
             wisp(m, [add(p, (.09*s+.045*k, -.07*s-.022*k+.006*k*k, .02*k)) for k in range(4)], .042*s, i)
         else:
             for k in range(4):
                 a = k*GOLDEN+i
                 plume(m, p, add(p, (.06*cos(a), .035+.02*sin(3*k), .06*sin(a))), .017, ("7f9166", "93a578", "6d8058")[k % 3], distant=True)
-    fleece(m, (.09, .3, .1), (.16, .125, .15), 41, 1, 18, 13)
-    fleece(m, (-.1, .42, -.05), (.13, .1, .12), 42, 2, 14, 13)
+    fleece(m, (.09, .3, .1), (.16, .125, .15), 41, 1, 10, 18)
+    fleece(m, (-.1, .42, -.05), (.13, .1, .12), 42, 2, 9, 18)
     for i in range(5):
         a = i*tau/5+.5
         stone(m, (.34*cos(a), .03, .32*sin(a)), (.12+.03*sin(3*i), .075, .1), 910+i, 90, moss=.2)
@@ -460,9 +469,9 @@ def material_shells():
 
 def material_wool():
     m = Relief()
-    fleece(m, (-.13, .18, 0), (.24, .19, .21), 1, 0, 30)
-    fleece(m, (.17, .15, .04), (.2, .16, .18), 2, 2, 26)
-    fleece(m, (.01, .35, -.03), (.19, .15, .17), 3, 0, 24)
+    fleece(m, (-.13, .18, 0), (.24, .19, .21), 1, 0, 15, 30)
+    fleece(m, (.17, .15, .04), (.2, .16, .18), 2, 2, 13, 28)
+    fleece(m, (.01, .35, -.03), (.19, .15, .17), 3, 0, 12, 28)
     wisp(m, ((.3, .08, .12), (.37, .055, .15), (.43, .045, .14), (.47, .04, .11), (.5, .035, .08)), .07, 4)
     save(m, "material_wool")
 
@@ -472,7 +481,8 @@ def material_bamboo():
     for i, (x, y) in enumerate(((-.15, .08), (0, .08), (.15, .08), (-.075, .21), (.075, .21), (0, .34))):
         cane(m, (x, y, -.5+.04*sin(3*i)), (x, y, .5+.05*sin(5*i)), .072, (BAMBOO, "c3b562", BAMBOO_GREEN)[i % 3], i, .34, 16)
     for z in (-.24, .24):
-        m.cord([(-.225, .05, z), (-.215, .14, z), (-.09, .37, z), (0, .425, z), (.09, .37, z), (.215, .14, z), (.225, .05, z)], .02, ROPE, 8, Z, True)
+        rope(m, [(-.2, -.005), (-.243, .08), (-.2, .2), (-.1, .36), (0, .43), (.1, .36), (.2, .2), (.243, .08), (.2, -.005), (0, -.012)], z, .019)
+    m.plain()
     save(m, "material_bamboo")
 
 
@@ -488,8 +498,13 @@ def material_beeswax():
             x, z = .078*k+.039*(row % 2), .067*row
             if abs(x) < .23 and abs(z) < .16:
                 m.profile((x, .166, z), [(0, .04, .9), (.012, .036, 1.12), (.012, .027, 1.02), (.002, .02, .7), (.001, .001, .68)], WAX, 6, caps=False)
-    ball(m, (.27, .06, .2), (.075, .06, .07), WAX_DARK, 18)
-    ball(m, (-.24, .045, .24), (.055, .045, .055), WAX, 16)
+    # Two small poured cakes, each stamped with a flower.
+    for x, y, z, r, tone in ((.29, .0, .2, .092, WAX_DARK), (-.27, .0, .235, .074, WAX)):
+        m.profile((x, y, z), [(0, r*.86, .7), (r*.12, r, .9), (r*.55, r, 1), (r*.72, r*.93, 1.12), (r*.78, r*.8, 1.14), (r*.7, r*.72, .8), (r*.68, r*.1, .98)], tone, 30)
+        for k in range(6):
+            a = k*tau/6
+            m.sweep([((x+r*q*cos(a), y+r*.7, z+r*q*sin(a)), r*w, shade) for q, w, shade in ((.12, .05, .9), (.36, .13, 1.1), (.58, .05, 1.16))], tone, 8, Y)
+        m.profile((x, y+r*.68, z), [(0, r*.13, .9), (r*.12, r*.1, 1.14)], tone, 10)
     save(m, "material_beeswax")
 
 
@@ -596,7 +611,7 @@ def woolly_footstool():
         k = ((i+.6)/34)**.5
         x, z = .25*k*cos(a), .195*k*sin(a)
         r = .062+.01*sin(5*i)
-        puff(m, (x, .272+.05*sqrt(max(0, 1-k*k*.98)), z), (r, r*.78, r), i, FLEECE[(i*2) % 3], 18, .75)
+        puff(m, (x, .272+.05*sqrt(max(0, 1-k*k*.98)), z), (r, r*.78, r), i, FLEECE[(i*2) % 3], 22, .75, unit((.4*k*cos(a), 1, .4*k*sin(a))))
     save(m, "woolly_footstool")
 
 

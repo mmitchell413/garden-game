@@ -230,8 +230,7 @@ func _joinery() -> void:
 	for side: int in [-1, 1]:
 		for end: int in [-1, 1]:
 			var at := Vector3(side * 3.51, 2.72, end * 2.77)
-			var brace := Paint.part(self, Paint.rounded(Vector3(0.19, 1.23, 0.18), 0.12), WOOD, at, Vector3(0, 0, side * 43))
-			_finish(brace, WOOD, Finish.TIMBER, Vector3(0.19, 1.23, 0.18))
+			_house("brace", GardenKit.Finish.JOINERY, at).rotation_degrees = Vector3(0, 90 - 90 * side, 43)
 		if style == "chalet":
 			_board(Vector3(side * 1.22, 1.58, -2.91), Vector3(0.15, 3.14, 0.14), WOOD)
 		# Small pots set on the round window ledges.
@@ -254,29 +253,17 @@ func _joinery() -> void:
 
 
 func _bed(at := MapData.BED) -> void:
-	_board(at + Vector3.UP * 0.29, Vector3(1.48, 0.27, 2.16), WOOD)
 	Props.add_box(self, Vector3(1.48, 0.55, 2.16), at + Vector3.UP * 0.275)
-	for side: int in [-1, 1]:
-		for end: int in [-1, 1]:
-			var foot := at + Vector3(side * 0.694, 0, end * 1.025)
-			var height := 1.28 if end < 0 else 0.59
-			_board(foot + Vector3.UP * height * 0.5, Vector3(0.145, height, 0.145), WOOD)
-			Paint.part(self, Paint.ball(0.096), HONEY, foot + Vector3.UP * height)
-		var fold := Paint.part(self, Paint.rounded(Vector3(0.15, 0.34, 1.55), 0.36), accent, at + Vector3(side * 0.68, 0.46, 0.264))
-		_finish(fold, accent, Finish.WOOL)
-	_board(at + Vector3(0, 0.72, -1), Vector3(1.43, 0.88, 0.14), HONEY)
-	_board(at + Vector3(0, 1.16, -1), Vector3(1.55, 0.109, 0.17), WOOD)
-	_board(at + Vector3.UP * 0.46, Vector3(1.42, 0.19, 2), CREAM)
-	var pillow := Paint.part(self, Paint.rounded(Vector3(1.19, 0.33, 0.58), 0.63), CREAM, at + Vector3(0, 0.705, -0.662), Vector3(16, 0, -3))
-	_finish(pillow, CREAM, Finish.WOOL)
-	for x in 5:
-		for z in 5:
-			var tint: Color = [trim, accent, CREAM, accent, HONEY][(x + z * 3) % 5]
-			var center := at + Vector3((x - 2) * 0.275, 0.594 - 0.011 * (x - 2) * (x - 2), z * 0.29 - 0.157)
-			var patch := Paint.part(self, Paint.rounded(Vector3(0.292, 0.207, 0.317), 0.37), tint, center)
-			_finish(patch, tint, Finish.WOOL)
-	var cuff := Paint.part(self, Paint.rounded(Vector3(1.47, 0.19, 0.21), 0.51), CREAM, at + Vector3(0, 0.643, -0.324))
-	_finish(cuff, CREAM, Finish.WOOL)
+	_house("bed_frame", GardenKit.Finish.JOINERY, at)
+	_house("bed_linen", GardenKit.Finish.WOOL, at)
+	_house("bed_quilt_plain", GardenKit.Finish.WOOL, at)
+	_house("bed_quilt_accent", GardenKit.Finish.WOOL, at, accent.lightened(0.14))
+	_house("bed_quilt_trim", GardenKit.Finish.WOOL, at, trim.lightened(0.14))
+
+
+## The furnishings from tools/models/house_props.py. White parts take the resident's own color.
+func _house(model: String, finish: GardenKit.Finish, at: Vector3, dye := Color.WHITE) -> MeshInstance3D:
+	return GardenKit.part(self, load("res://assets/models/house/%s.glb" % model), finish, dye, at)
 
 
 func _ribbon_board() -> void:

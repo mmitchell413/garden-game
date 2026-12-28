@@ -324,8 +324,8 @@ void fragment() {
 		lightness = 0.082;
 	} else if (finish == CLAY) {
 		float wheel = local.y * 198.0 + 1.4 * wash;
-		float pores = smoothstep(0.24, 0.41, daubs(p * 86.0));
-		base *= 0.91 + 0.11 * smoothstep(-0.22, 0.23, local.y) + cut_fibre(wheel, 0.47) - 0.23 * pores;
+		float pores = smoothstep(0.36, 0.52, daubs(p * 86.0));
+		base *= 0.91 + 0.11 * smoothstep(-0.22, 0.23, local.y) + cut_fibre(wheel, 0.47) - 0.16 * pores;
 		base += vec3(0.085, 0.042, 0.012) * smoothstep(0.27, 0.98, n.y);
 	} else if (finish == MASONRY) {
 		wash = daubs(p * 2.7);

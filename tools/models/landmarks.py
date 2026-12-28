@@ -4,6 +4,7 @@ from random import Random
 
 from cottage import Relief
 from garden_kit import X, Y, Z, O, OUT, add, mul, paint
+from boundaries import sprig
 from market import oval
 from wildlife import plume
 
@@ -157,16 +158,37 @@ def bench():
         m.sweep(rows,"9b75b9",9,deform=bud)
     save(m,"lavender")
     m = Relief()
+    # Turned oak legs with brass feet, and a brass glass in three draws with a stitched leather grip.
     for i in range(3):
         a = tau*i/3
-        m.cord([(.44*cos(a),0,.44*sin(a)),(0,1.31,0)],.055,BARK,10)
-        m.cord([(.16*cos(a),.8,.16*sin(a)),(.145*cos(a),.86,.145*sin(a))],.066,BRASS,10)
-    m.profile((0,1.29,0),[(0,.1,.68),(.16,.139,1),(.19,.09,1)],BRASS)
-    for z,h,r,tint in ((-.19,.93,.105,"854636"),(-.04,.66,.137,"c28643"),
-                        (-.06,.07,.153,BRASS),(.49,.17,.167,BRASS),(-.28,.122,.09,BARK),
-                        (.66,.012,.131,"42768a")):
-        m.profile((0,1.42+.18*z,z),[(0,.92*r,.73),(.01,r,1),(h,r,1.1)],tint,24,axis=(0,.177,.984))
-    oval(m,(-.047,1.591,.662),(.035,.026,.015),"b1dcd4")
+        foot, top = (.46*cos(a),-.02,.46*sin(a)), (.05*cos(a),1.27,.05*sin(a))
+        def on(t):
+            return add(mul(foot,1-t),mul(top,t))
+        leg = len(m.points)
+        m.sweep([(on(t),r,k) for t,r,k in ((.05,.034,.8),(.12,.046,.95),(.3,.053,1),(.5,.05,1),(.56,.056,1.05),(.58,.066,1.1),(.6,.056,.9),(.62,.05,1),(.85,.047,1),(1,.04,.9))],"a5683c",16)
+        m.mark("upright",leg,.3*i)
+        m.sweep([(on(t),r,k) for t,r,k in ((0,.03,.7),(.01,.044,.95),(.05,.05,1.05),(.085,.048,1.1),(.09,.04,.9))],BRASS,18)
+        m.sweep([(on(t),r,k) for t,r,k in ((.63,.055,.8),(.635,.062,1.05),(.665,.062,1.1),(.67,.055,.9))],BRASS,18)
+        m.cord([on(.45),(0,.6,0)],.014,BRASS,9)
+    oval(m,(0,.6,0),(.045,.03,.045),BRASS)
+    m.profile((0,1.22,0),[(0,.07,.7),(.02,.112,.9),(.06,.12,1),(.1,.1,1.05),(.13,.06,.9),(.16,.055,1),(.2,.075,1.08),(.22,.05,1)],BRASS,26)
+    axis = (0,.177,.984)
+    def tube(rows, tint, n=32, **kw):
+        m.profile((0,1.51,0),rows,tint,n,axis=axis,**kw)
+    tube([(-.62,.05,.7),(-.6,.066,1),(-.57,.07,1.1),(-.54,.06,.9),(-.36,.062,1),(-.355,.075,.8),(-.345,.082,1.1),(-.31,.08,1.05),(-.3,.07,.9)],BRASS)
+    tube([(-.31,.082,.8),(-.12,.088,1),(-.1,.09,1),(-.095,.11,.8),(-.085,.118,1.12),(-.05,.118,1.05),(-.04,.105,.9)],"dda45c")
+    def hide(p,a,i,tint):
+        return p, mul(tint,1+.06*sin(a*7+i*1.7)*sin(i*2.1)-(.22 if abs(cos(a/2-pi/4)) < .03 else 0))
+    tube([(-.05,.112,.75),(-.03,.124,.95),(.08,.128,1),(.2,.134,1),(.32,.14,1.02),(.42,.146,1),(.44,.138,.8)],"8a4f35",40,deform=hide)
+    tube([(.42,.15,.8),(.43,.16,1.1),(.46,.16,1.05),(.47,.15,.85),(.58,.158,1),(.59,.17,.8),(.6,.182,1.12),(.66,.182,1.06),(.675,.168,1.1),(.67,.15,.6),(.62,.145,.5)],BRASS)
+    tube([(.628,.143,.9),(.634,.1,1.05),(.638,.05,1.2),(.64,.004,1.3)],"5f97aa",30,caps=False)
+    # Pale stitches along the seam of the grip, and a glint on the lens.
+    for k in range(12):
+        h = -.01+k*.038
+        r = .126+.02*(h/.44)
+        at = add((0,1.51,0),mul(axis,h),(r+.001,0,0))
+        oval(m,at,(.004,.005,.012),"f2d9a6",8)
+    oval(m,add((0,1.51,0),mul(axis,.64),(-.05,.05,0)),(.034,.022,.012),"d9efe8",14)
     save(m,"spyglass")
 
 
@@ -221,17 +243,51 @@ def boat():
 
 
 def seed_packet():
-    # Cream folded packet, a scalloped border and a little painted poppy.
+    """A paper packet, plump with seed and crimped at its top, with a painted poppy on both faces."""
     m = Relief()
-    m.block(0,0,.244,.342,-.016,.013,"e7c795",.016,closed=True)
-    m.block(0,0,.232,.327,.012,.016,"ffedc8",.011)
-    m.block(0,.128,.23,.073,.015,.021,"eac28d",.013)
-    m.block(0,.139,.23,.059,.021,.023,"fff3d3",.012)
-    m.block(0,-.112,.228,.045,.016,.019,TEAL,.009)
-    for i in range(6):
-        a = i*tau/6
-        oval(m,(.046*cos(a),.046*sin(a),.017),(.028,.032,.005),"dc5d3b",8)
-    oval(m,(0,0,.018),(.028,.028,.007),BRASS)
+    rows, cols = 16, 14
+    rim = None
+    for face in (1,-1):
+        sheet = []
+        for j in range(rows+1):
+            t = j/rows
+            row = []
+            for k in range(cols+1):
+                u = 2*k/cols-1
+                full = max(0,1-u**4)**.6*max(0,1-(2*t-.86)**4 if t < .86 else 0)**.5
+                crimp = .0022*sin(k*2.9) if t > .86 else 0
+                x = .12*u*(1-.02*full)*face
+                y = -.17+.34*t+(.006*(k % 2) if j == rows else 0)
+                z = .004+.026*full+crimp
+                tone = "fbeecb" if t < .84 else "f0cf96"
+                if t < .16: tone = "5d9a86"
+                if .16 <= t < .2 or .8 < t < .84: tone = "e9b56a"
+                row.append(m.point((x,y,z*face),paint(tone,.86+.12*full+.05*sin(j*1.3+k)*sin(k*.9))))
+            sheet.append(row)
+        for low,high in zip(sheet,sheet[1:]):
+            for k in range(cols):
+                m.faces.extend([(low[k],low[k+1],high[k+1]),(high[k+1],high[k],low[k])])
+        edge = [r[0] for r in sheet]+sheet[-1][1:]+[r[-1] for r in sheet[-2::-1]]+sheet[0][-2:0:-1]
+        if rim:
+            # The back's outline runs the other way round, so match points by place.
+            near = {i: min(rim,key=lambda q: sum((a-b)**2 for a,b in zip(m.points[i][:2],m.points[q][:2]))) for i in edge}
+            for i in range(len(edge)):
+                a, c = edge[i-1], edge[i]
+                m.faces.extend([(a,c,near[c]),(near[c],near[a],a)])
+        rim = edge
+        m.plane((0,0,0),(face,0,0),Y)
+        for i in range(5):
+            a = i*tau/5+.3
+            sprig(m,.034*cos(a),.02+.034*sin(a),.029,a,.034,.028,("dd6547","e8795a")[i%2],.007)
+        oval(m,m.pos(0,.02,.037),(.013,.013,.007),"4a3b3f",14)
+        for i in range(8):
+            a = i*tau/8
+            oval(m,m.pos(.019*cos(a),.02+.019*sin(a),.037),(.0035,.0035,.003),"ffd873",8)
+        m.cord([m.pos(*p) for p in ((.0,-.015,.0305),(.006,-.05,.032),(.0,-.088,.029))],.0035,"6f9a4e",8,Z)
+        for s in (-1,1):
+            sprig(m,s*.024,-.058,.029,.7 if s > 0 else 2.4,.024,.009,"83ab57",.005)
+    m.plane()
+    m.plain()
     save(m,"packet")
 
 

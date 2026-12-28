@@ -310,7 +310,8 @@ func _add_gate(point: Vector2, angle: float, grounds: Array) -> void:
 			var picket := GardenKit.part(door, _kit.picket, GardenKit.Finish.PICKET, Color.WHITE, Vector3(-side * width * (i + 0.6) / 4.0, 0.55, 0))
 			picket.scale = Vector3(1.3, tall, 1.0)
 		for height: float in [0.38, 0.86]:
-			GardenKit.part(door, _kit.rail, GardenKit.Finish.JOINERY, Color.WHITE, Vector3(-side * width * 0.5, height, 0.03), Vector3.ZERO, Vector3(width, 0.9, 0.7))
+			var bar := Paint.part(door, GardenKit.mesh(_kit.rail), Color.WHITE, Vector3(-side * width * 0.5, height, 0.03), Vector3.ZERO, Vector3(width, 0.9, 0.7))
+			bar.material_override = PieceModel.painted_finish()
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = Vector3(width + 0.1, 3.4, 0.3)

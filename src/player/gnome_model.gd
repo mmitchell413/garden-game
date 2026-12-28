@@ -109,7 +109,7 @@ func dress(profile: Dictionary) -> void:
 	if hat_shape == 1:
 		GardenKit.part(_head, TASSEL, GardenKit.Finish.WOOL, Palette.CREAM)
 	elif hat_shape == 2:
-		Paint.part(_head, Paint.tube(0.24, 0.226, 0.047, 24), Palette.LINEN, Vector3(0, 0.268, 0))
+		GardenKit.part(_head, preload("res://assets/models/house/hat_band.glb"), GardenKit.Finish.WOOL, Palette.LINEN, Vector3(0, 0.268, 0))
 	Paint.shelter(self)
 	# Whatever was in hand stays there.
 	if held >= 0:

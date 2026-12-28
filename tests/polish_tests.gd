@@ -680,10 +680,11 @@ func _test_environment_surfaces() -> void:
 			regions[4 * roundi(uv.x / 4.0)] = true
 		_check(regions.has_all(finishes[scene]), scene.resource_path + " keeps architectural surface coordinates")
 	_check_surface_tags(MoleRoad.MOUND, [0, 1])
-	_check_surface_tags(preload("res://assets/models/structures/bench.glb"), [0, 22, 23])
-	_check_surface_tags(preload("res://assets/models/structures/beehive.glb"), [0, 22, 26])
-	for id in ["birdhouse", "bee_hotel", "sanctuary"]:
-		_check_surface_tags(load("res://assets/models/structures/%s.glb" % id), [0, 23, 26])
+	# Rebuilt pieces also mark the direction in which the grain of each wooden part runs.
+	var marked := {"bench": [0, 2, 22, 23], "beehive": [0, 22, 23, 26], "birdhouse": [0, 2, 23, 26],
+		"bee_hotel": [0, 22, 23, 26], "sanctuary": [0, 2, 22, 23, 26]}
+	for id: String in marked:
+		_check_surface_tags(load("res://assets/models/structures/%s.glb" % id), marked[id])
 	for place in Place.all():
 		var map := place.map()
 		_equal(map.orchard.size(), map.orchard_tints.size(), place.id + " colours each orchard tree")

@@ -514,15 +514,15 @@ static func _hemlock_seedling(m: FindMesh) -> void:
 
 
 static func _leaf_heap(m: FindMesh) -> void:
-	m.ground(Vector2(0.5, 0.42), func(x: float, z: float) -> float: return 0.05 + 0.24 * smoothstep(1.0, 0.0, Vector2(x / 0.5, z / 0.42).length()), func(x: float, z: float) -> Color: return Color("8a5f3d").darkened(0.1 * sin(x * 25.0 + z * 19.0)), 14, 40)
-	for i in 84:
-		var share := sqrt((i + 0.5) / 84.0)
+	m.ground(Vector2(0.5, 0.42), func(x: float, z: float) -> float: return 0.05 + 0.24 * smoothstep(1.0, 0.0, Vector2(x / 0.5, z / 0.42).length()), func(x: float, z: float) -> Color: return Color("6e4a32").darkened(0.1 * sin(x * 25.0 + z * 19.0)), 14, 40)
+	for i in 210:
+		var share := sqrt((i + 0.5) / 210.0) * 1.14
 		var at := Vector3(cos(i * 2.4) * 0.5, 0, sin(i * 2.4) * 0.42) * share * 0.85
 		at.y = 0.055 + 0.24 * smoothstep(1.0, 0.0, share * 0.85)
 		var tone := [Color("a8703f"), Color("bb8a4a"), Color("8f5b3a"), Color("c7a052"), Color("a9552f")][i % 5] as Color
 		var out := Vector3(0.5 * cos(i * 2.4), 1.0, 0.5 * sin(i * 2.4)).normalized()
 		var way := Vector3.RIGHT.rotated(Vector3.UP, i * 1.7)
-		m.petal(at, (way - out * way.dot(out)).normalized(), (out + Vector3(0.3 * sin(i * 3.0), 0.5, 0.3 * cos(i * 5.0))).normalized(), 0.16 + 0.02 * (i % 3), 0.105, [0.1, 0.6, 1.0, 0.8, 0.45, 0.04], tone, 0.4 * sin(i * 2.0), {"sway": 0.02, "flop": 0.0, "healthy": 0.0})
+		m.petal(at, (way - out * way.dot(out)).normalized(), (out + Vector3(0.3 * sin(i * 3.0), 0.5, 0.3 * cos(i * 5.0))).normalized(), 0.16 + 0.02 * (i % 3), 0.105, [0.1, 0.6, 1.0, 0.86, 0.5, 0.04], tone, 0.4 * sin(i * 2.0), {"cup": 0.3, "tip": tone.lightened(0.14), "sway": 0.02, "flop": 0.0, "healthy": 0.0})
 
 
 static func _branch_pile(m: FindMesh) -> void:
@@ -554,15 +554,23 @@ static func _hemlock_cones(m: FindMesh) -> void:
 
 ## Half a trunk with its flat side up, one unit long.
 static func _log_bridge(m: FindMesh) -> void:
-	m.surface(40, 40, func(along: float, around: float) -> Vector3:
+	m.surface(40, 112, func(along: float, around: float) -> Vector3:
 			var turn := TAU * around
 			var z := along - 0.5
 			var wide := 0.92 + 0.03 * sin(along * 17.0)
 			var up := sin(turn)
-			return Vector3(cos(turn) * wide * (1.0 + 0.02 * sin(along * 31.0 + turn * 3.0)), (-0.02 if up > 0.0 else 0.62 * up) + 0.015 * sin(along * 23.0), z),
+			return Vector3(cos(turn) * wide * (1.0 + 0.02 * sin(along * 31.0 + turn * 3.0)), (-0.02 + 0.007 * sin(cos(turn) * 27.0) if up > 0.0 else 0.62 * up) + 0.004 * sin(along * TAU * 3.0), z),
 		func(along: float, around: float) -> Color:
 			var turn := TAU * around
 			if sin(turn) > 0.0:
 				var across := cos(turn)
 				return WOOD.darkened(0.16 + 0.09 * sin(across * 24.0 + 1.5 * sin(along * 9.0)) + 0.06 * sin(across * 53.0)).lerp(MOSS, 0.8 * smoothstep(0.72, 0.92, absf(across) + 0.1 * sin(along * 29.0)))
-			return BARK.darkened(0.14 * (0.5 + 0.5 * sin(turn * 17.0 + along * 5.0))).lerp(MOSS, 0.6 * smoothstep(0.4, 0.9, sin(along * 21.0 + turn * 4.0))))
+			return BARK.darkened(0.22 * (0.5 + 0.5 * sin(turn * 17.0 + 1.4 * sin(along * TAU * 2.0))) + 0.08 * sin(along * 40.0 + turn * 9.0)).lerp(MOSS, 0.6 * smoothstep(0.4, 0.9, sin(along * 21.0 + turn * 4.0))))
+	# Both cut ends show the rings of the trunk.
+	for end: float in [-1.0, 1.0]:
+		m.surface(14, 48, func(out: float, around: float) -> Vector3:
+				var turn := PI + PI * (around if end > 0.0 else 1.0 - around)
+				return Vector3(cos(turn) * 0.93 * out, 0.62 * sin(turn) * out - 0.012, end * (0.5 + 0.012 * (1.0 - out))),
+			func(out: float, around: float) -> Color:
+				var ring := 0.5 + 0.5 * sin(out * 40.0 + 1.2 * sin(around * 7.0))
+				return Color("c99d6b").darkened(0.05 + 0.16 * ring * ring).lerp(BARK, smoothstep(0.9, 0.97, out)), false)

@@ -3,8 +3,8 @@
 Coordinates are in garden metres. Long rails are unit spans along X and are
 fitted to the player's grid in PieceModel. Hose halves run toward +Z.
 """
-from math import pi, tau, cos, sin
-from garden_kit import OUT, O, X, Y, Z, mul, paint
+from math import floor, pi, tau, cos, sin
+from garden_kit import OUT, O, X, Y, Z, mul, paint, unit
 from cottage import Relief
 from market import HONEY, OAK, CREAM, BRASS, oval
 from boundaries import flower
@@ -14,16 +14,20 @@ GOLD, ROPE, INK = "be7840", "f2d397", "332c38"
 
 
 def save(m, name):
+    if isinstance(m, Relief):
+        m.grain()
     m.save("structures/"+name,normal_overrides=m.normals)
 
 
-def cloth_lid(m, height, radius, color, band, n=60):
+def cloth_lid(m, height, radius, color, band, n=60, check=None):
     """A square of cloth gathered over a jar, with pleats that open towards its hem."""
     def gather(p, a, i, tint):
         x, y, z = p
         loose = (1, .62, .2, .1, .04, 0)[i]
         fold = sin(15*a+.8*sin(3*a))
         k = 1+.075*loose*fold+.03*loose*sin(4*a+.5)
+        if check and (floor(a*10/tau*2)+(i > 2)+(i > 3)) % 2:
+            tint = mul(paint(check), sum(tint)/max(sum(paint(color)), 1e-6))
         return (x*k, y-.016*loose*cos(4*a), z*k), mul(tint, 1+.16*loose*fold)
     m.profile((0, height, 0), [(-.047, radius*1.29, .84), (-.022, radius*1.16, .95), (0, radius*.97, .8),
                                (.018, radius*1.02, 1.05), (.036, radius*.9, 1.14), (.041, radius*.45, 1.1)],
@@ -41,10 +45,37 @@ def collar(m, center, r, h, color, axis=Y, n=10):
               color,n,axis=axis,ref=Y if abs(axis[0])>.9 else X)
 
 
+def rope(m, loop, z, r=.024, color=ROPE):
+    """A twisted rope that closes around a bundle. The loop runs in a plane across Z."""
+    path = []
+    for i in range(len(loop)):
+        a, b, c, d = (loop[(i+k) % len(loop)] for k in (-1, 0, 1, 2))
+        for k in range(5):
+            t = k/5
+            path.append(tuple(.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t**3) for j in (0, 1)))
+    turns = max(1, round(len(path)*1.1/tau))
+    rings = []
+    for i, (x, y) in enumerate(path):
+        a, b = path[i-1], path[(i+1) % len(path)]
+        far = ((b[0]-a[0])**2+(b[1]-a[1])**2)**.5 or 1
+        u, v = (b[1]-a[1])/far, (a[0]-b[0])/far
+        ring = []
+        for j in range(12):
+            t = j*tau/12
+            strand = cos(2*t-i*turns*tau/len(path))
+            k = r*(1+.16*strand)
+            ring.append(m.point((x-u*k*cos(t), y-v*k*cos(t), z+k*sin(t)), paint(color, .91+.13*strand)))
+        rings.append(ring)
+    for i in range(len(rings)):
+        m.strip(rings[i-1], rings[i])
+
+
 def plumbing():
     m = Relief()
-    m.profile(O,[(-.08,.192,.56),(.14,.194,.77),(.24,.164,.95),(.99,.148,1),
-                 (1.12,.155,.93),(1.18,.123,1.16)],OAK,9)
+    m.profile(O,[(-.08,.192,.56),(.14,.194,.77),(.24,.164,.95),(.55,.15,1),(.99,.148,1),
+                 (1.12,.155,.93),(1.18,.123,1.16)],OAK,24,deform=lambda p, a, i, c: (
+                     (p[0]*(1+.03*sin(3*a+i))+.012*sin(4*p[1]), p[1], p[2]*(1+.03*sin(3*a+i))), mul(c, 1+.06*sin(5*a+i))))
+    m.mark("upright",0,.56)
     for y,r,h,c in ((.12,.211,.17,IRON),(.242,.189,.058,BRASS),(.71,.176,.062,TEAL),
                     (1.112,.198,.084,TEAL),(1.18,.176,.064,HONEY)):
         collar(m,(0,y,0),r,h,c)
@@ -54,8 +85,9 @@ def plumbing():
     m.cord([(0,.866,.204),(0,.866,.35),(0,.798,.394),(0,.73,.394)],.057,"dda451",12,X,True)
     m.cord([(0,.882,.276),(0,1.024,.276)],.032,IRON,9)
     for s in (-1,1):
-        m.cord([(0,1.022,.276),(.113*s,1.035,.276)],.031,"c94b32",10,Z)
-        oval(m,(.116*s,1.035,.276),(.05,.046,.046),"df5233",9)
+        # A whittled cross handle, thicker at its ends.
+        m.sweep([((0,1.028,.276),.024,.8),((.05*s,1.03,.276),.023,.95),((.1*s,1.032,.276),.036,1),
+                 ((.145*s,1.033,.276),.039,1.06),((.162*s,1.033,.276),.022,1.12)],"b9543c",14,Z)
     collar(m,(0,1.055,.276),.037,.035,BRASS)
     m.cord([(0,.78,.394),(0,.665,.394),(-.169,.485,.414),(-.254,.233,.337),
             (-.18,.081,.202),(0,.057,.073),(0,.057,0)],.051,TEAL,10,X,True)
@@ -64,8 +96,13 @@ def plumbing():
     save(m,"tap")
 
     m = Relief()
-    m.cord([(0,.057,0),(.032,.059,.135),(.093,.064,.31),(.067,.058,.45),
-            (0,.061,.671),(0,.061,.8)],.055,TEAL,9,X,True)
+    bend = lambda t: (.085*sin(pi*min(1,t/.68))**2,.061,t)
+    m.cord([bend(.8*i/40) for i in range(41)],.053,TEAL,20,X)
+    for i in range(23):
+        # Every band sits square to the hose where it bends.
+        t = .06+.65*i/22
+        along = unit(tuple(b-a for a,b in zip(bend(t-.005),bend(t+.005))))
+        m.profile(bend(t),[(-.009,.052,.8),(-.006,.0575,.95),(0,.0595,1.05),(.006,.0575,1),(.009,.052,.85)],"5d9a8c" if i % 3 else ROPE,22,axis=along,ref=Y,caps=False)
     collar(m,(0,.061,.754),.071,.091,GOLD,Z)
     collar(m,(0,.061,.722),.073,.024,BRASS,Z)
     save(m,"hose")
@@ -76,20 +113,24 @@ def plumbing():
 
     m = Relief()
     m.profile(O,[(.015,.261,.68),(.053,.292,.96),(.101,.274,1.05),
-                 (.132,.198,.85),(.162,.104,1.08)],"49778b",24)
+                 (.132,.198,.85),(.162,.104,1.08)],"5b8496",40,deform=lambda p, a, i, c: ((p[0], p[1]+.004*sin(3*a), p[2]), mul(c, 1+.07*sin(6*a+2*i))))
     collar(m,(0,.10,0),.281,.032,"e8b457",Y,24)
     for i in range(6):
         a = i*pi/3
-        collar(m,(.206*cos(a),.137,.206*sin(a)),.024,.025,BRASS,Y,6)
+        m.profile((.206*cos(a),.128,.206*sin(a)),[(0,.026,.7),(.01,.024,1),(.017,.012,1.15),(.019,.002,1.2)],BRASS,14)
     m.profile(O,[(.134,.082,.82),(.212,.084,.95),(.244,.054,1),(.501,.046,.93),
-                 (.54,.09,1),(.615,.077,1.16)],"d79c46",14)
+                 (.54,.09,1),(.615,.077,1.16)],HONEY,24)
+    m.mark("upright",len(m.points)-6*24-2,.6)
     for y,r in ((.206,.089),(.468,.064),(.541,.095)):
         collar(m,(0,y,0),r,.036,TEAL)
     for s in (-1,1):
-        m.cord([(0,.584,0),(.23*s,.584,0),(.286*s,.624,0),(.286*s,.693,0)],.038,BRASS,10,Z,True)
+        m.sweep([((0,.584,0),.045,.8),((.1*s,.586,0),.036,1),((.2*s,.59,0),.031,1),((.26*s,.608,0),.03,1.02),
+                 ((.284*s,.64,0),.031,1),((.286*s,.693,0),.034,.95)],BRASS,16,Z,soften=True)
+        for k in range(4):
+            collar(m,((.085+.017*k)*s,.586,0),.043,.017,ROPE,X,16)
         collar(m,(.286*s,.677,0),.055,.06,GOLD)
         collar(m,(.286*s,.708,0),.034,.012,INK)
-    oval(m,(0,.619,0),(.086,.066,.086),"d25335",12)
+    oval(m,(0,.619,0),(.086,.066,.086),"b9543c",20)
     collar(m,(0,.682,0),.033,.024,BRASS)
     save(m,"sprinkler")
 
@@ -171,31 +212,59 @@ def supports():
 
 
 def beds():
-    # One corrugation. Repeat across a wall, keeping the rolled edge continuous.
+    # One corrugation of a tin wall, soft as a pleat, with rolled edges above and below.
     m = Relief()
-    m.block(0,.5,1,1,-.028,.028,"799496",.018,closed=True)
-    def rib(p,a,i,tint):
-        return (p[0]*4.25,p[1],p[2]),tint
-    m.profile(O,[(.009,.059,.63),(.066,.068,.83),(.89,.068,1.02),(.99,.057,.84)],"93afb1",12,deform=rib)
+    rows, columns = 14, 20
+    for face in (1, -1):
+        last = None
+        for i in range(rows+1):
+            v = i/rows
+            row = []
+            for j in range(columns+1):
+                u = j/columns
+                wave = (.5-.5*cos(tau*u))**.8
+                flat = min(1, 7*v, 7*(1-v))
+                dent = .008*sin(9*v+2)*sin(5*v)*wave
+                z = -.026+(.088*wave-dent)*flat+.02
+                x = u-.5
+                shade = .68+.36*wave+.1*v+.07*sin(23*v)*(1-wave)-.1*(v < .08)
+                row.append(m.point((x, v, z if face > 0 else z-.05), paint("8fabae" if face > 0 else "7f989c", shade)))
+            if last:
+                for j in range(columns):
+                    a, b, c, d = last[j], last[j+1], row[j+1], row[j]
+                    m.faces += [(a, b, c), (a, c, d)] if face > 0 else [(a, c, b), (a, d, c)]
+            last = row
     save(m,"rib")
     m = Relief()
-    m.profile(O,[(0,.156,.65),(.047,.157,.74),(.12,.14,1),(.86,.14,1),(.96,.166,.83),
-                 (1.04,.166,.92),(1.11,.14,1.12),(1.14,.105,1.03)],TEAL,16)
+    def dented(p, a, i, tint):
+        k = 1+.02*sin(3*a+i)
+        return (p[0]*k, p[1], p[2]*k), mul(tint, 1+.09*sin(2*a+i*1.7))
+    m.profile(O,[(0,.156,.6),(.03,.162,.8),(.06,.15,.74),(.12,.138,.95),(.45,.136,1),(.86,.139,1.02),(.95,.152,.86),
+                 (1.0,.17,.95),(1.05,.171,1.08),(1.1,.15,1.14),(1.13,.11,1.08),(1.15,.05,1.12),(1.153,.004,1.12)],TEAL,30,deform=dented)
     for y in (.17,.88):
-        collar(m,(0,y,0),.154,.068,BRASS,Y,16)
-    for i in range(4):
-        a = pi*i/2
-        oval(m,(.141*cos(a),.49,.141*sin(a)),(.027,.047,.027),BRASS,7)
+        collar(m,(0,y,0),.15,.06,BRASS,Y,30)
+        for i in range(8):
+            a = pi*(i+.5)/4
+            oval(m,(.149*cos(a),y,.149*sin(a)),(.013,.013,.013),"8a6a45",8)
     save(m,"steel_corner")
     m = Relief()
-    m.profile(O,[(-.5,.065,.88),(-.469,.066,1),(.476,.066,.98),(.5,.065,.83)],
-              "c1d4c9",12,axis=X,ref=Y)
+    m.profile(O,[(-.5,.065,.88),(-.469,.067,1),(-.2,.064,.95),(.1,.068,1.03),(.3,.065,.97),(.476,.067,1),(.5,.065,.85)],
+              "b3c6bd",20,axis=X,ref=Y,deform=lambda p, a, i, c: (p, mul(c, 1+.1*sin(2*a+i*2.1))))
     save(m,"roll")
 
+    # The cap of a corner post: a pillowed square of oak with its growth rings, and a round peg.
     m = Relief()
-    m.block(0,0,.332,.062,-.166,.166,"985532",.034,closed=True)
-    m.block(0,.041,.319,.041,-.158,.158,"d79854",.018,closed=True)
-    collar(m,(0,.072,0),.04,.024,BRASS,Y,8)
+    def pillow(p, a, i, tint):
+        square = (abs(cos(a))**6+abs(sin(a))**6)**(-1/6)
+        k = square*(1+.012*sin(3*a+1))
+        return (p[0]*k, p[1]+.005*sin(2*a), p[2]*k), mul(tint, 1+.06*sin(2*a+.6))
+    m.profile(O,[(-.034,.146,.6),(-.026,.164,.8),(.006,.17,1),(.024,.163,1.1),(.03,.15,.86)],"985532",40,deform=pillow)
+    top = len(m.points)
+    m.profile(O,[(.026,.15,.8),(.044,.156,1),(.062,.142,1.12),(.071,.1,1.08),(.074,.004,1.05)],"d79854",40,deform=pillow)
+    for i in range(top, len(m.points)):
+        x, _, z = m.points[i]
+        m.regions[i] = (30+(x+.02)/.17, (z-.015)/.17)
+    m.profile((.004,.07,-.003),[(0,.036,.7),(.014,.037,1),(.024,.028,1.12),(.028,.004,1.15)],"8a5434",18)
     save(m,"post_cap")
 
 
@@ -221,15 +290,23 @@ def casting(m, y, w, h, back, front, color, radius, bevel):
 
 
 def frames():
-    for name,r,color in (("rail",.056,"ffebc1"),("trim",.058,TEAL)):
+    for name,r,color in (("rail",.056,"f3dfb4"),("trim",.058,TEAL)):
         m = Relief()
-        m.profile(O,[(-.5,r*.8,.75),(-.499,r*.95,.9),(-.496,r,1),
-                     (.496,r,1),(.499,r*.95,.9),(.5,r*.8,.75)],color,16,axis=X,ref=Y)
+        def whittled(p, a, i, tint):
+            x, y, z = p
+            k = (abs(cos(a))**3+abs(sin(a))**3)**(-1/3)*(1+.03*sin(3*a+7*x)+.03*sin(11*x))
+            worn = .1*(abs(x) > .46)
+            return (x, y*k, z*k), mul(tint, 1+.05*sin(2*a+9*x)-worn)
+        first = len(m.points)
+        m.profile(O,[(-.5,r*.8,.75),(-.497,r*.96,.9),(-.47,r,1),(-.25,r*.97,.98),(0,r*1.02,1.03),(.25,r*.97,.98),
+                     (.47,r,1),(.497,r*.96,.9),(.5,r*.8,.75)],color,20,axis=X,ref=Y,deform=whittled)
+        m.mark("board",first,.24)
         save(m,name)
     m = Relief()
     m.profile(O,[(0,.107,.57),(.043,.109,.84),(.063,.074,1),(.89,.067,.97),
                  (.94,.093,.84),(.982,.099,1.1),(1,.084,1.05),
-                 (1.008,.048,1.1),(1.011,.012,1.04)],"f9e4b8",20,soften=True)
+                 (1.008,.048,1.1),(1.011,.012,1.04)],"f0d9ab",20,soften=True)
+    m.mark("upright",scale=.22)
     collar(m,(0,.085,0),.093,.037,TEAL,n=20)
     collar(m,(0,.915,0),.091,.029,GOLD,n=20)
     oval(m,(0,1,0),(.094,.049,.094),TEAL,20)

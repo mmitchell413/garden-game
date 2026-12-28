@@ -177,8 +177,8 @@ func _add_bales() -> void:
 
 func _add_lighthouse(at: Vector3) -> void:
 	_distant(LIGHTHOUSE, at)
-	var glass := Paint.part(self, Paint.tube(1.3, 1.3, 2.4, 16), Palette.BUTTER, at + Vector3.UP * 25.77)
-	glass.material_override = Paint.toon(Palette.BUTTER, Palette.BUTTER, 0.6)
+	var glass := Paint.part(self, GardenKit.mesh(preload("res://assets/models/house/lighthouse_glass.glb")), Color.WHITE, at + Vector3.UP * 25.77)
+	glass.material_override = Paint.toon(Color.WHITE, Palette.BUTTER, 0.45)
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

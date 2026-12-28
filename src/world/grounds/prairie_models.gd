@@ -318,8 +318,8 @@ static func _tallgrass(m: FindMesh, is_ripe: bool) -> void:
 
 
 static func _short_grass(m: FindMesh) -> void:
-	for i in 15:
-		m.leaf(_ring(i, 15, 0.12 * sqrt(fposmod(i * 0.381, 1.0))), i * 2.4, 1.25 - 0.12 * (i % 4), 0.5 - 0.2 * (i % 3), 0.11 + 0.03 * (i * 5 % 3), 0.02, [0.9, 1.0, 0.5], [Color("8fa655"), Color("7d9450"), Color("a4a562"), Color("bba868")][i % 4], {"healthy": 0.0, "sway": 0.05})
+	for i in 30:
+		m.leaf(_ring(i, 30, 0.13 * sqrt(fposmod(i * 0.381, 1.0))), i * 2.4, 1.25 - 0.12 * (i % 4), 0.5 - 0.2 * (i % 3), 0.12 + 0.03 * (i * 5 % 3), 0.013, [0.7, 1.0, 0.95, 0.7, 0.4, 0.05], [Color("8fa655"), Color("7d9450"), Color("a4a562"), Color("bba868")][i % 4], {"healthy": 0.0, "sway": 0.05})
 
 
 ## A pair of round seed leaves and a first true leaf, a few to a clump.

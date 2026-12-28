@@ -1,6 +1,7 @@
 """The neighbors' keepsakes and the Grand Botanical Garden bell."""
 from math import sin,cos,tau,pi
 from cottage import Relief
+from garden_kit import add, cross, mul, paint, sub, unit
 from market import save,oval,OAK,DARK,HONEY,CREAM,BRASS,flower,sprig
 from structures import collar,O,X,Y,Z,ROPE,TEAL
 from wildlife import plume
@@ -50,14 +51,50 @@ for x in [.45,.683]:
 save(m,'story_spool')
 
 m=Relief()
-for i,c in enumerate(['ef7956','f9bb32','539bbe','8bb749','e36873','ffdb80']):
-    def blade(x,y):
-        a=i*tau/6
-        return (x*cos(a)-y*sin(a),x*sin(a)+y*cos(a))
-    m.slab([blade(x,y) for x,y in [(0,0),(.396,.017),(.376,.133),(.221,.23),(.072,.124)]],-.019,.028,c,.015,True)
-    m.slab([blade(x,y) for x,y in [(0,0),(.396,.017),(.21,.083)]],.03,.038,CREAM,.003,True)
-collar(m,(0,0,.049),.079,.076,BRASS,Z,12)
-oval(m,(0,0,.091),(.042,.042,.023),'bf583d')
+# Folded paper sails: each sheet curls from its flat half over to a pin at the hub.
+for i,(c,inner) in enumerate([('e8795a','f7c9ae'),('f3b544','fbe3a5'),('6a9db8','c5dbe0'),('8fae5a','d8e0ac'),('dd7f86','f6cdc6'),('f0cc72','fff0c4')]):
+    turn=i*tau/6
+    def at(x,y,z):
+        return (x*cos(turn)-y*sin(turn),x*sin(turn)+y*cos(turn),z)
+    grid=[]
+    rows,cols=14,9
+    for j in range(rows+1):
+        t=j/rows
+        # The leading edge runs straight out. The trailing one lifts off and rolls back over it.
+        roll=2.5*t
+        row=[]
+        for k in range(cols+1):
+            u=k/cols
+            reach=.4*u*(1-.12*t*t)
+            wide=.215*u**.75
+            y=wide*sin(min(roll,pi/2))*(1 if roll<pi/2 else 1-.75*(roll-pi/2))
+            z=-.012+wide*.52*(1-cos(roll))*.62
+            row.append(at(reach*(1-.16*t),y,z))
+        grid.append(row)
+    for face in (1,-1):
+        sheet=[]
+        for j,row in enumerate(grid):
+            line=[]
+            for k,p in enumerate(row):
+                a,b=grid[min(rows,j+1)][k],grid[max(0,j-1)][k]
+                e,f=row[min(cols,k+1)],row[max(0,k-1)]
+                n=cross(sub(e,f),sub(a,b))
+                n=unit(n) if sum(q*q for q in n)>1e-12 else Z
+                rim=k==cols or (k==cols-1 and False)
+                spot=.5+.5*sin(k*1.7+1)*sin(j*1.15+.5)
+                tone=paint(c if face<0 else inner,(.9+.1*k/cols+.08*sin(j*.45))*(1.06 if rim else 1))
+                if face<0 and spot>.9: tone=paint('fff3d2',1)
+                line.append(m.point(add(p,mul(n,.004*face)),tone))
+            sheet.append(line)
+        for low,high in zip(sheet,sheet[1:]):
+            for k in range(cols):
+                quad=(low[k],low[k+1],high[k+1],high[k])
+                if face<0: quad=quad[::-1]
+                m.faces.extend([(quad[0],quad[1],quad[2]),(quad[2],quad[3],quad[0])])
+    m.cord([at(.4*u/8,0,-.012) for u in range(9)],.006,'c98a52',8,Z)
+    oval(m,at(.4,0,-.012),(.013,.013,.013),'e8b35f',12)
+m.profile(O,[(.03,.05,.7),(.04,.062,.9),(.058,.064,1),(.07,.05,1.1),(.078,.03,1.12)],BRASS,28,axis=Z)
+m.profile(O,[(.074,.032,.8),(.088,.03,1),(.1,.018,1.12),(.105,.004,1.15)],'bf583d',22,axis=Z)
 save(m,'story_sails')
 
 m=Relief()

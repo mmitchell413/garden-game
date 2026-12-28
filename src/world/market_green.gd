@@ -201,7 +201,7 @@ func _write(parent: Node3D, text: String, at: Vector3, turn: float, size: float)
 
 
 func _add_lamp(stall: Node3D, at: Vector3) -> void:
-	Paint.part(stall, Paint.tube(0.012, 0.012, 0.19, 6), DARK_WOOD, at + Vector3.UP * 0.335)
+	GardenKit.part(stall, preload("res://assets/models/house/lamp_hook.glb"), GardenKit.Finish.TOOL, Color.WHITE, at + Vector3.UP * 0.335)
 	BoundaryKit.lantern(stall, BoundaryKit.REGIONS[_map.land["home"]], _glass, at, 0.74)
 	var lamp := OmniLight3D.new()
 	lamp.position = at

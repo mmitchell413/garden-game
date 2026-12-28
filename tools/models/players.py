@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cottage import Relief
 from decorations import BRICK, GOLD, ball, beam, bloom, board, hoop
 from decorations_more import BARK, put, spin
-from garden_kit import O, X, Y, Z, add, mul, paint, unit
+from garden_kit import O, X, Y, Z, add, finer, mul, paint, unit
 from gathering import WILLOW, moss
 from market import CREAM, DARK, HONEY, OAK
 from pantry import BERRY, INK, LEAF, circle, lash, plank, twig
@@ -52,11 +52,22 @@ def rim(m, at, radius, width, tone, n=28):
 
 
 def apple(m, at, r, tone=BRICK, leaf=1):
-    m.profile(at, [(r*h, r*w, k) for h, w, k in
-                   [(-.88, .29, .75), (-.6, .74, .92), (.14, 1, 1), (.64, .88, 1.12),
-                    (.89, .46, 1.1), (.68, .12, .78)]], tone, 14)
-    m.cord([add(at, (0, r*.63, 0)), add(at, (r*.18, r*1.41, 0))], r*.079, OAK, 6)
-    plume(m, add(at, (.09*r, r, 0)), add(at, (.98*r*leaf, r*1.39, .05*r)), r*.33*leaf, MINT if leaf > 1 else JADE, Z, distant=True)
+    """Five soft shoulders around a dimple, streaked from the stalk and blushed on its sunny side."""
+    x, y, z = at
+    blush = paint("f6c36a")
+
+    def skin(p, a, i, tint):
+        high = (p[1]-y)/r
+        lobe = 1+.035*cos(5*a)*(.5+abs(high))
+        streak = max(0, sin(13*a+3*sin(3*a)))**3*max(0, high+.2)
+        pale = min(.6, .3*streak+.45*max(0, cos(a-1.1))**4*max(0, 1-abs(high-.1)))
+        tone_ = add(mul(tint, 1-pale), mul(blush, pale))
+        return (x+(p[0]-x)*lobe, p[1], z+(p[2]-z)*lobe), tone_
+    m.profile(at, [(r*h, r*w, k) for h, w, k in finer(
+                   [(-.8, .1, .6), (-.88, .24, .72), (-.9, .4, .78), (-.78, .66, .86), (-.5, .87, .93), (-.15, .98, .98), (.2, 1, 1.02),
+                    (.52, .92, 1.08), (.76, .73, 1.12), (.87, .5, 1.1), (.86, .33, 1), (.76, .16, .8), (.64, .05, .62)], 2)], tone, 36, deform=skin)
+    m.sweep([(add(at, (0, r*.6, 0)), r*.05, .8), (add(at, (r*.03, r*.95, 0)), r*.05, .95), (add(at, (r*.12, r*1.22, 0)), r*.06, 1.05), (add(at, (r*.17, r*1.38, 0)), r*.085, 1.2)], OAK, 9)
+    plume(m, add(at, (.05*r, r*.98, 0)), add(at, (.98*r*leaf, r*1.36, .05*r)), r*.33*leaf, MINT if leaf > 1 else JADE, Z)
 
 
 def snail_theatre():
@@ -209,16 +220,25 @@ def play_stall():
             for j in range(2):
                 x, z = (i-1.5)*.203, (j-.5)*.221
                 if kind == "apples":
-                    apple(tray, (x, .089, z), .101, (BRICK, "aabe48", ROSE)[(i+j)%3])
+                    apple(tray, (x, .089, z), .101, ("d2503a", "aabe48", ROSE)[(i+j)%3])
                 elif kind == "carrots":
-                    tray.sweep([((x-.068, .013, .224), .011, .78), ((x-.021, .06, .053), .059, .97),
-                                ((x+.02, .093, -.09), .091, 1), ((x+.035, .098, -.145), .057, 1.13)], "de7b35", 12)
+                    def rooted(p, a, j, tint, i=i):
+                        # Shallow rings run part of the way around, as they do on a real carrot.
+                        line = max(0, sin(9*j/2.2+i+.8*sin(a*2+j)))**6
+                        return p, mul(tint, 1-.2*line+.05*cos(a*3+i))
+                    path = []
+                    for j in range(15):
+                        t = j/14
+                        r = .006+.086*t**.62 if t < .9 else .092-.05*((t-.9)/.1)**2
+                        path.append(((x-.068+.1*t, .012+.09*t**.8, .224-.375*t), r*(1+.025*sin(j*2.6+i)), .82+.28*t))
+                    tray.sweep(path, "e2803a", 26, deform=rooted)
                     for s in (-1, 1):
                         tip = (x+.027+.073*s+.019*cos(i*3+s), .243+.049*sin(i*4+s), -.223)
                         plume(tray, (x+.033, .098, -.132), tip, .04, JADE if s==1 else LEAF, Z)
                     break
                 else:
                     market_berry(tray, x, z, .114+.008*cos(i*7+j), i+j*.42)
+        tray.plain()
         save(tray, "stall_"+kind)
 
 
@@ -242,19 +262,49 @@ def wooden_scales():
     for i in range(3):
         a = i*tau/3+pi/6
         pan.cord([(.161*cos(a),.067,.161*sin(a)), (0,.358,0)], .007, ROPE, 6)
+    pan.plain()
     save(pan, "scale_pan")
     weight = Relief()
     apple(weight, O, .071, "e8694a", 1.3)
+    weight.plain()
     save(weight, "scale_apple")
-    for i, desc in enumerate(("pear","squash","melon")):
-        fruit = Relief()
-        r = .077+i*.016
-        fruit.profile((0, .018, 0), [(0,.59*r,.71), (.43*r,r,1), (.92*r,.94*r,1.06),
-                                     (1.51*r,(.46 if i==0 else .78)*r,1.04), (1.68*r,.26*r,1)],
-                      (LEAF, "dd883c", TEAL)[i], 22,
-                      deform=lambda p,a,j,c: (p, mul(c,1+.16*sin(7*a))) if i else (p,c))
-        fruit.cord([(0, .015+1.6*r, 0), (.019, .062+1.6*r, 0)], .01, BARK, 7)
-        save(fruit, "scale_"+desc)
+    pear = Relief()
+
+    def freckled(p, a, i, tint):
+        warm = .45*max(0, cos(a-.8))**3*max(0, 1-i/27)
+        return p, mul(add(mul(tint, 1-warm), mul(paint("e79a4e"), warm)), 1+.05*sin(a*9+i*.8)*sin(i*.6+a*4))
+    pear.profile((0, .018, 0), finer([(.004, .008, .6), (0, .022, .72), (.004, .04, .82), (.02, .062, .92), (.042, .075, 1), (.064, .076, 1.03), (.086, .066, 1.06),
+                                (.106, .05, 1.08), (.124, .039, 1.1), (.14, .034, 1.12), (.152, .025, 1.1), (.156, .012, .9), (.15, .003, .7)]), "b9bf55", 40, deform=freckled)
+    pear.sweep([((0, .165, 0), .0055, .8), ((.004, .19, 0), .005, 1), ((.014, .21, 0), .0075, 1.2)], BARK, 9)
+    plume(pear, (.002, .178, 0), (.066, .196, .008), .02, JADE, Z)
+    pear.plain()
+    save(pear, "scale_pear")
+    squash = Relief()
+
+    def ribbed(p, a, i, tint):
+        rib = abs(cos(4*a))**.6
+        k = .84+.18*rib
+        stripe = max(0, 1-abs(((a*4/pi) % 1)-.5)*7)
+        tone = add(mul(tint, 1-.4*stripe), mul(paint("f6cf86"), .4*stripe))
+        return (p[0]*k, p[1], p[2]*k), mul(tone, .76+.28*rib)
+    squash.profile((0, .018, 0), finer([(.012, .012, .6), (.002, .04, .72), (.006, .068, .84), (.03, .096, .95), (.06, .106, 1), (.09, .1, 1.05), (.112, .078, 1.1), (.12, .05, 1.08), (.112, .02, .8)]),
+                   "d9803a", 64, deform=ribbed)
+    squash.sweep([((0, .122, 0), .024, .75), ((.002, .138, 0), .015, .9), ((.01, .162, 0), .012, 1), ((.026, .182, .003), .016, 1.15)], "7d8a4a", 12,
+                 deform=lambda p, a, i, c: (p, mul(c, .9+.2*max(0, cos(5*a)))))
+    squash.plain()
+    save(squash, "scale_squash")
+    melon = Relief()
+
+    def striped(p, a, i, tint):
+        wave = sin(9*a+.45*sin(i*.9)+.25*sin(i*1.7+a*2))
+        band_ = max(0, min(1, wave*2.2+.3))
+        return p, mul(add(mul(paint("9cc07a"), 1-band_), mul(tint, band_)), .86+.0093*i)
+    melon.profile((0, .018, 0), finer([(.006, .01, .8), (0, .034, .85), (.008, .062, .92), (.03, .09, 1), (.064, .108, 1), (.098, .11, 1.02), (.132, .098, 1.05), (.16, .07, 1.05), (.174, .036, 1), (.172, .008, .9)]),
+                  "3f7f58", 72, deform=striped)
+    curl = [(.006+.02*(k/16)*cos(k*.9), .188+.03*k/16, .02*(k/16)*sin(k*.9)) for k in range(17)]
+    melon.cord(curl, .0045, "8a9a52", 8, X)
+    melon.plain()
+    save(melon, "scale_melon")
 
 
 def crown_pegs():
@@ -407,12 +457,29 @@ def matchbox_cart():
         cart.cord([(.226,.11,s*.07),(.262,.094,s*.048),(.298,.105,0)],.009,ROPE,6,Y)
     save(cart,"match_cart")
     wheel = Relief()
-    collar(wheel,O,.077,.035,TEAL,Z,18)
-    rim(wheel,(0,0,.015),.061,.006,MINT,16)
+    # A coat button: a raised rim, four holes and the thread that holds it.
+    wheel.profile(O, [(-.018, .062, .7), (-.014, .073, .85), (-.004, .078, 1), (.008, .078, 1.06), (.017, .073, 1.12), (.019, .066, 1.1), (.014, .058, .95), (.011, .05, .92), (.011, .004, 1)],
+                  TEAL, 48, axis=Z, deform=lambda p, a, i, c: (p, mul(c, 1+.05*sin(3*a+i))))
+    wheel.profile(O, [(-.018, .062, .8), (-.02, .05, .95), (-.018, .004, .9)][::-1], TEAL, 48, axis=Z)
+    rim(wheel, (0,0,.018), .069, .0035, MINT, 40)
     for s in (-1,1):
         for x in (-1,1):
-            ball(wheel,(s*.02,x*.02,.019),(.009,.009,.007),DARK,0)
+            for face, z in ((1, .0112), (-1, -.0195)):
+                ball(wheel, (s*.019,x*.019,z), (.0085,.0085,.002), DARK, 18)
+        for z, up in ((.012, .007), (-.02, -.006)):
+            for k in (-.0028, .0028):
+                wheel.cord([(s*.019+k,-.019,z),(s*.019+k,-.008,z+up),(s*.019+k,.008,z+up),(s*.019+k,.019,z)], .0028, CREAM, 8, X)
     save(wheel,"match_wheel")
+
+
+def acorn(m,at,r,color):
+    """A turned finial: a scaly cup below and a smooth nut above, worn pale along its shoulder."""
+    x,y,z = at
+    def scales(p,a,i,tint):
+        k = 1+.05*abs(sin(5*a+(i%2)*pi/2))
+        return (x+(p[0]-x)*k,p[1],z+(p[2]-z)*k),mul(tint,.82+.3*abs(sin(5*a+(i%2)*pi/2)))
+    m.profile(at,[(0,r*.6,.75),(r*.12,r*.95,.9),(r*.3,r*1.08,1),(r*.48,r*1.08,1.05),(r*.56,r*.98,1.1),(r*.56,r*.82,.7)],"8a5a38",30,deform=scales)
+    m.profile(at,[(r*.5,r*.86,.75),(r*.8,r*.9,1),(r*1.15,r*.76,1.08),(r*1.42,r*.46,1.14),(r*1.55,r*.16,1.2),(r*1.72,r*.07,1.05),(r*1.78,r*.02,1)],color,24)
 
 
 def mouse_gate():
@@ -421,7 +488,7 @@ def mouse_gate():
         x = .298*s
         twig(m,(x,-.016,0),(x,.377,0),.035)
         collar(m,(x,.355,0),.057,.061,TEAL)
-        ball(m,(x,.407,0),(.062,.057,.062),BRICK,14)
+        acorn(m,(x,.383,0),.058,BRICK)
         moss(m,(x,.015,.044),.06,7,.021)
         bloom(m,(x,.419,.055),Z,.033,LINEN)
     for y in (.102,.208):
@@ -490,8 +557,7 @@ def boot_scraper():
     for s in (-1,1):
         x = s*.311
         collar(m,(x,.146,0),.039,.212,TEAL)
-        ball(m,(x,.246,0),(.047,)*3,BRASS,14)
-        bloom(m,(x,.248,.042),Z,.037,LINEN)
+        acorn(m,(x,.248,0),.047,HONEY)
     crown = [(x*.0311, .181+.02*(1-(x/10)**4)) for x in range(10,-11,-1)]
     m.slab([(-.311,.144),(.311,.144)]+crown,-.038,-.024,"8f989a",.004,closed=True)
     m.cord([(x,y,-.031) for x,y in crown],.009,"c3c9c6",8,Z,True)

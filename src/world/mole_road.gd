@@ -10,7 +10,6 @@ const SORREL := preload("res://assets/models/wildlife/wood_sorrel.glb")
 const MOUND := preload("res://assets/models/scenery/mole_hill.glb")
 const ARCH := preload("res://assets/models/scenery/mole_arch.glb")
 const TURF := preload("res://shaders/turf.gdshader")
-const EARTH := Color("7a5a44")
 
 
 ## Stands at the tunnel and faces the place where gnomes stop in front of it.
@@ -35,7 +34,7 @@ func build(map: MapData, glass: Material) -> void:
 		GardenKit.part(self, MOSS, GardenKit.Finish.BOTANICAL, Color.WHITE,
 			Vector3(side * 1.86, 0.06, 1.23), Vector3(12, side * 27, -side * 11), Vector3.ONE * 1.52)
 	# A ring of stones around the door.
-	Paint.part(self, Paint.tube(1.42, 1.42, 0.5, 26), EARTH, Vector3(0.0, 1.05, 1.15), Vector3(90.0, 0.0, 0.0))
+	GardenKit.part(self, preload("res://assets/models/house/mole_earth.glb"), GardenKit.Finish.MASONRY, Color.WHITE)
 	GardenKit.part(self, ARCH, GardenKit.Finish.MASONRY, Color.WHITE)
 	# The round cottage door is authored relative to its house. Place the
 	# planks just beyond the turf, with glass behind the raised crossbars.

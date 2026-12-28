@@ -548,10 +548,10 @@ static func _moss_campion(m: FindMesh) -> void:
 static func _haypile(root: Node3D, m: FindMesh) -> void:
 	_granite(root, 0.34, Vector3(-0.33, 0, -0.24))
 	_granite(root, 0.26, Vector3(0.36, 0, -0.22))
-	m.lump(Vector3(0.0, 0.04, -0.02), Vector3(0.28, 0.17, 0.24), Color("a88c4c"), Color("b99c58"), 0.03)
+	m.lump(Vector3(0.0, 0.04, -0.02), Vector3(0.275, 0.165, 0.235), Color("6f5a30"), Color("8a7140"), 0.08)
 	var dried := [Color("cdb268"), Color("a3a45c"), Color("bd9850"), Color("8f9a58")]
-	for i in 220:
-		var tilt := 1.6 * sqrt(fposmod(i * 0.381, 1.0))
+	for i in 560:
+		var tilt := 1.62 * pow(fposmod(i * 0.381, 1.0), 0.62)
 		var out := Vector3(sin(tilt) * cos(i * 2.4), cos(tilt), sin(tilt) * sin(i * 2.4))
 		var across := out.cross(Vector3(sin(i * 1.9), 0.25, cos(i * 1.9))).normalized()
 		var at := out * Vector3(0.31, 0.2, 0.27) + Vector3(0, 0.04, -0.02)
@@ -760,12 +760,12 @@ static func _driftwood(m: FindMesh) -> void:
 ## A round, clipped lavender bush, with or without its flowers.
 static func _lavender(m: FindMesh, in_flower: bool) -> void:
 	var silver := Color("8fa083")
-	m.lump(Vector3(0, 0.08, 0), Vector3(0.23, 0.16, 0.23), silver.darkened(0.35), silver.darkened(0.2), 0.05, Basis.IDENTITY, 6)
-	for i in 64:
-		var share := (i + 0.5) / 64.0
-		var tilt := 1.45 * sqrt(share)
+	m.lump(Vector3(0, 0.08, 0), Vector3(0.2, 0.12, 0.2), silver.darkened(0.45), silver.darkened(0.3), 0.05, Basis.IDENTITY, 6)
+	for i in 170:
+		var share := (i + 0.5) / 170.0
+		var tilt := 1.6 * sqrt(share)
 		var out := Vector3(sin(tilt) * cos(i * 2.39996), cos(tilt), sin(tilt) * sin(i * 2.39996))
-		m.petal(out * Vector3(0.19, 0.14, 0.19) + Vector3.UP * 0.06, (out + 0.3 * Vector3(sin(i * 1.3), 0.4, cos(i * 1.9))).normalized(), (Vector3.UP - out * out.y + Vector3.BACK * 0.05).normalized(), 0.2, 0.030, [0.7, 1.0, 0.8, 0.2], silver.lerp(Color("a9b89c"), 0.33 * (i % 4)), 0.15, {"sway": 0.02})
+		m.petal(out * Vector3(0.19, 0.14, 0.19) + Vector3.UP * 0.06, (out + 0.3 * Vector3(sin(i * 1.3), 0.4, cos(i * 1.9))).normalized(), (Vector3.UP - out * out.y + Vector3.BACK * 0.05).normalized(), 0.2, 0.024, [0.6, 1.0, 0.95, 0.75, 0.15], silver.lerp(Color("a9b89c"), 0.33 * (i % 4)), 0.15, {"sway": 0.02})
 	if not in_flower:
 		return
 	for i in 30:
