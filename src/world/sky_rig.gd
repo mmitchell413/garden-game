@@ -44,8 +44,9 @@ func _match_detail() -> void:
 	if _forward:
 		_environment.ssao_enabled = not is_light
 		_environment.ssil_enabled = not is_light
-		_light.light_angular_distance = 0.0 if is_light else 1.68
 	RenderingServer.directional_soft_shadow_filter_set_quality(
+		RenderingServer.SHADOW_QUALITY_SOFT_LOW if is_light else RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
+	RenderingServer.positional_soft_shadow_filter_set_quality(
 		RenderingServer.SHADOW_QUALITY_SOFT_LOW if is_light else RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
 	if is_light:
 		_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -75,11 +76,9 @@ func _ready() -> void:
 		_environment.ssil_intensity = 0.76
 		_environment.ssil_normal_rejection = 1.05
 	_light.shadow_enabled = true
-	# Keep the soft filter from picking up stripes of self-shadow at low sun angles.
-	_light.shadow_blur = 1.15
-	_light.shadow_bias = 0.135
-	_light.shadow_normal_bias = 1.48
-	_light.shadow_opacity = 0.91
+	# A sun with a size makes Godot guess each pixel's softness from a few samples, which hatches
+	# small shadows with pinstripes. Without one, shadow_blur softens every shadow evenly.
+	_light.light_angular_distance = 0.0
 	# Keep a dedicated near cascade for thin, two-sided crop leaves.
 	_light.directional_shadow_split_1 = 0.085 if _forward else 0.22
 	_light.directional_shadow_split_2 = 0.245
@@ -187,10 +186,11 @@ func show_sky(hour: float, weather: WeatherView) -> void:
 	# Very low light makes endless shadows, so hold it a little above the horizon.
 	toward.y = maxf(toward.y, 0.16)
 	var low_sun := 1.0 - direct * smoothstep(0.11, 0.65, toward.y)
-	# Sharpen contact close to the noon sun, restoring the bias on grazing rays.
-	_light.shadow_normal_bias = 1.26 + 0.99 * low_sun
-	_light.shadow_bias = (0.21 if _forward else 0.115) + 0.075 * low_sun
-	_light.shadow_blur = (1.19 if _forward else 1.42) + 0.58 * low_sun + 0.48 * veil
+	# Enough bias to keep grazing rays free of self-shadow stripes, and little enough that a
+	# pebble or a jar still touches its own shadow. Forward+ has finer depth to work with.
+	_light.shadow_normal_bias = (1.0 if _forward else 1.26) + (0.5 if _forward else 0.99) * low_sun
+	_light.shadow_bias = (0.03 if _forward else 0.115) + (0.02 if _forward else 0.075) * low_sun
+	_light.shadow_blur = (1.3 if _forward else 1.42) + 0.4 * low_sun + 0.48 * veil
 	_light.shadow_opacity = (0.955 - 0.065 * low_sun) * (1.0 - veil * 0.65)
 	_light.look_at_from_position(Vector3.ZERO, -toward.normalized(), Vector3.UP)
 

@@ -206,10 +206,11 @@ func _lamps() -> void:
 	_sunbeam.spot_attenuation = 0.64
 	_sunbeam.spot_angle_attenuation = 1.55
 	_sunbeam.shadow_enabled = true
-	_sunbeam.shadow_blur = 2.6
+	_sunbeam.shadow_blur = 0.9
 	_sunbeam.shadow_bias = 0.04
 	_sunbeam.shadow_normal_bias = 0.65
-	_sunbeam.light_size = 0.16
+	# No size, for the same reason as the sun outdoors: it hatches small shadows.
+	_sunbeam.light_size = 0.0
 	for x: float in [-2, 2]:
 		var light := OmniLight3D.new()
 		light.position = Vector3(x, 2.36, 0)

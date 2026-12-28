@@ -1478,12 +1478,16 @@ func at(hour: float, delta := -1.0) -> Vector3:
 	model.act = leg.act
 	model.time = seconds
 	model.since = seconds - leg.from
-	model.speed = spot["speed"]
+	# Travel through the air must not keep cycling the feet.
+	model.speed = 0.0 if leg.go == Go.FLY else spot["speed"]
 	model.flying = 1.0 if leg.go == Go.FLY else 0.0
+	if bird and leg.go == Go.FLY:
+		model.landing = 1.0 - smoothstep(0.12, 0.55, leg.to - seconds)
 	model.beating = spot.get("beating", 1.0)
 	model.pitch = spot.get("pitch", 0.0)
 	model.is_climbing = not leg.outs.is_empty()
-	model.leap = clampf((seconds - leg.from) / maxf(leg.to - leg.from, 0.01), 0.0, 1.0) if leg.go == Go.HOP else -1.0
+	var jumping: bool = leg.go == Go.HOP or (leg.go == Go.FLY and kind.get("leaps", false))
+	model.leap = clampf((seconds - leg.from) / maxf(leg.to - leg.from, 0.01), 0.0, 1.0) if jumping else -1.0
 	model.rolled = spot.get("rolled", leg.rolled)
 	return spot["at"]
 
@@ -1542,6 +1546,8 @@ func _pose_at(seconds: float) -> Dictionary:
 	# Soft starts and stops.
 	var eased := lerpf(share, smoothstep(0.0, 1.0, share), 0.35)
 	var along := eased * leg.length()
+	# Derivative of the eased path fraction, for distance-driven strides.
+	var pace_factor := 0.65 + 2.1 * share * (1.0 - share)
 	var spot := _point(leg, along)
 	var ahead := _point(leg, along + 0.18) - _point(leg, along - 0.18)
 	var facing := leg.face
@@ -1557,7 +1563,7 @@ func _pose_at(seconds: float) -> Dictionary:
 		facing = _ease(facing, leg.face, smoothstep(0.85, 1.0, share))
 		if kind.has("glides"):
 			facing = _ease(leg.before, facing, smoothstep(0.0, 0.12, share))
-	return {"at": spot, "basis": facing, "leg": leg, "size": size, "speed": leg.length() / maxf(leg.to - leg.from, 0.01) * (-1.0 if leg.is_backing else 1.0), "pitch": 0.0, "beating": 1.0, "rolled": leg.rolled + (along if leg.is_backing else 0.0)}
+	return {"at": spot, "basis": facing, "leg": leg, "size": size, "speed": pace_factor * leg.length() / maxf(leg.to - leg.from, 0.01) * (-1.0 if leg.is_backing else 1.0), "pitch": 0.0, "beating": 1.0, "rolled": leg.rolled + (along if leg.is_backing else 0.0)}
 
 
 func _in_flight(leg: Leg, since: float, share: float, size: float) -> Dictionary:
