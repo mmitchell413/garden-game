@@ -791,6 +791,16 @@ func _offer_planting(spot: Vector2, seed_id: String) -> Dictionary:
 	var species := Species.packet(seed_id)
 	if species == null:
 		return _refuse("")
+	# Settle the packet before asking anyone to dig a hole for it.
+	if market.seeds.get(seed_id, 0) < 1:
+		if market.has_seeds():
+			return _refuse("Choose another packet")
+		if Cross.in_packet(seed_id):
+			return _refuse("No mystery seeds left.\nCross those two again for more")
+		var variety := Variety.in_packet(seed_id)
+		if variety and not variety.is_known(market):
+			return _refuse("Name it to take %s from it" % variety.starts_noun(2) if variety.is_own else "Grow more %s to find one" % species.plural)
+		return _refuse("Out of seeds. Visit %s at the market" % Neighbor.with_trade(Neighbor.Trade.SEEDS).title)
 	var is_pond := layout.kind_of(bed_under(spot)).is_pond
 	if species.is_pond_plant() and not is_pond:
 		return _refuse("%s grows in a pond.\nPress {build} to build one" % species.label())
@@ -798,27 +808,18 @@ func _offer_planting(spot: Vector2, seed_id: String) -> Dictionary:
 		return _refuse("%s would not like living in a pond" % species.label())
 	var spots := planting_spots(spot)
 	if spots.is_empty():
-		return _refuse("Not enough room here" if is_pond else "Dig a hole first", -1 if is_pond else Tool.SHOVEL)
-	var variety := Variety.in_packet(seed_id)
-	var cross := Cross.in_packet(seed_id)
-	if cross and market.seeds.get(seed_id, 0) < 1:
-		return _refuse("No mystery seeds left.\nCross those two again for more")
-	if variety and market.seeds.get(seed_id, 0) < 1:
-		return _refuse("No %s left.\n%s" % [variety.title, "%s sells more at the market" % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
-			if variety.is_known(market) else "Name it to take %s from it" % variety.starts_noun(2) if variety.is_own else "Grow more %s to find one" % species.plural])
-	if market.seeds.get(seed_id, 0) < 1:
-		return _refuse("No %s left.\n%s sells them at the market" % [species.starts_name(), Neighbor.with_trade(Neighbor.Trade.SEEDS).title])
+		if is_pond:
+			return _refuse("Not enough room here")
+		# A basic trowel can be aimed between the holes of a freshly dug block.
+		return _refuse("Aim at a hole or dig here" if hole_at(spot, 1.0) else "Dig a hole first", Tool.SHOVEL)
 	var count := mini(spots.size(), market.seeds[seed_id])
-	var what := species.named() if count == 1 else "%d %s" % [count, species.starts_name()]
-	if variety:
-		what = variety.title if count == 1 else "%d %s %s" % [count, variety.title, variety.starts_noun(count)]
-	if cross:
-		what = "a mystery %s" % cross.starts_noun(1) if count == 1 else "%d mystery %s" % [count, cross.starts_noun(count)]
+	var verb := "Sow" if GardenWords.packet_unit(seed_id, 1) == "seed" else "Plant"
+	var what := GardenWords.packet_name(seed_id) if count == 1 else "%d %s" % [count, GardenWords.packet_title(seed_id, count)]
 	# A pond has no holes to aim for, so holding the button there keeps its distance too.
 	var words := _crowd_warnings(spots, species, count)
 	if words == "" and Pollination.wants_block(self, spots[0], species, count):
 		words = "\nFour or more in a block fill more ears"
-	return _allow("Plant %s%s" % [what, words]).merged({
+	return _allow("%s %s%s" % [verb, what, words]).merged({
 		"close": is_pond and is_cramped(spots[0], species)}, true)
 
 

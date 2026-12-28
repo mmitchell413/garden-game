@@ -75,6 +75,11 @@ working until nothing is left. Whatever is still there at midnight is gone, and 
 Press **I** or D-pad down for the inventory, which everyone in the garden shares. The shovel and
 trowel open **Seeds** at the packet in hand. The basket opens **Harvest**, where you can see who
 wants each crop and how much the spares would sell for. The hatchet and pick open **Materials**.
+
+In **Seeds**, the green **In hand** ribbon marks your packet. The stitched border follows
+the packet you’re looking at. Choose **Take** to switch packets and return with the trowel.
+**Plant now** filters out crops at risk of frost. You can still take them from **All**.
+
 **Tab** returns to your last page, or to **Today** if you have unread news. Today keeps
 discoveries, new recipes and companion notes until morning. Open **Journal** while a
 harvest medal is showing to go straight to its record.
@@ -311,6 +316,11 @@ an Xbox controller.
 | B | Go back one step. In the garden, hold to take a piece back or decline a visible trip invitation |
 | D-pad | Left for the camera, up to build, down for the inventory, right to let an hour pass. Left and right change group while building |
 | View and Menu | The menu, and friends and settings |
+
+The illustrated packet above the tools shows your crop and how many are left. With the
+shovel or trowel, press **R** or **Y** to cycle through stocked packets. Using the last
+seed leaves the empty packet in hand until you choose another. If the seed box is empty,
+visit Pip at the market.
 
 Dig a hole anywhere in a bed, plant in it with the trowel and water it. The circles on
 the soil show how much room the seeds in your hand like, from 2 inches for a radish to

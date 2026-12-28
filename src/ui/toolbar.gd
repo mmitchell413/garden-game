@@ -14,6 +14,8 @@ var _ribbon := CozyTheme.painted(CozyTheme.Art.GREEN, 0)
 var _pins: Array[TextureRect] = []
 var _has_detail := false
 var _detail := PanelContainer.new()
+var _packet := preload("res://src/ui/seed_packet.gd").new()
+var _words := VBoxContainer.new()
 var _detail_title := Label.new()
 var _detail_note := CozyTheme.note()
 
@@ -22,16 +24,17 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alignment = BoxContainer.ALIGNMENT_END
 	add_theme_constant_override("separation", 10)
-	var words := VBoxContainer.new()
-	words.add_theme_constant_override("separation", 2)
-	_detail.add_child(words)
+	_words.add_theme_constant_override("separation", 2)
+	_detail.add_child(_words)
+	_packet.hide()
+	_detail.add_child(_packet)
 	_detail.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_detail.custom_minimum_size.x = 440.0
 	_detail.add_theme_stylebox_override("panel", CozyTheme.slip())
 	_detail_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_detail_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	words.add_child(_detail_title)
-	words.add_child(_detail_note)
+	_words.add_child(_detail_title)
+	_words.add_child(_detail_note)
 	add_child(_detail)
 	_ribbon.set_expand_margin_all(3)
 	var row := HBoxContainer.new()
@@ -39,7 +42,9 @@ func _ready() -> void:
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	add_child(row)
 	for i in Garden.TOOL_NAMES.size():
-		row.add_child(_make_slot(i))
+		row.add_child(_make_slot())
+	_rename_slots()
+	Controls.changed.connect(_rename_slots)
 	Session.garden_changed.connect(func(_patch: Dictionary) -> void: refresh())
 	Session.garden_replaced.connect(refresh)
 
@@ -74,9 +79,12 @@ func set_away(is_away: bool) -> void:
 func fit_above(prompt_bottom: float, has_plant: bool) -> void:
 	var slots_top: float = get_parent_control().size.y + offset_bottom - _slots[0].get_parent().get_combined_minimum_size().y
 	var room := slots_top - get_theme_constant("separation") - prompt_bottom
-	var spacing := _belt.tool in [Garden.Tool.SHOVEL, Garden.Tool.TROWEL]
-	var heading := _detail_title.get_combined_minimum_size().y + _detail.get_theme_stylebox("panel").get_minimum_size().y
-	_detail.visible = _has_detail and not (has_plant and spacing) and room >= heading
+	room -= _detail.get_theme_stylebox("panel").get_minimum_size().y
+	if _packet.visible:
+		_detail.visible = _has_detail and _packet.fit(room, has_plant or _is_away)
+		return
+	var heading := _detail_title.get_combined_minimum_size().y
+	_detail.visible = _has_detail and room >= heading
 	_detail_note.visible = room >= heading + 2 + _detail_note.get_combined_minimum_size().y
 
 
@@ -101,23 +109,18 @@ func _refresh_tool() -> void:
 		_slots[i].custom_minimum_size.y = 114 if chosen else 96
 		_pins[i].visible = chosen
 	var node: Dictionary = Session.garden.wilds.standing.get(_node, {})
-	if not node.is_empty() and RawMaterial.find(node["kind"]).tool == _belt.tool:
+	var gathering := not node.is_empty() and RawMaterial.find(node["kind"]).tool == _belt.tool
+	_packet.visible = not gathering and _belt.tool in [Garden.Tool.TROWEL, Garden.Tool.SHOVEL]
+	_words.visible = not _packet.visible
+	_detail.custom_minimum_size.x = 0.0 if _packet.visible else 440.0
+	if _packet.visible:
+		_packet.refresh(_belt)
+		_detail.visible = not _is_away or _belt.tool == Garden.Tool.TROWEL
+		return
+	if gathering:
 		_show_material(node["kind"])
 		return
 	match _belt.tool:
-		Garden.Tool.TROWEL:
-			var species := _belt.seed_species()
-			var left: int = Session.garden.market.seeds.get(_belt.packet, 0)
-			_detail_title.text = Controls.fill("%s, %s left     {next_seed}  next     {inventory}  choose") % [Species.capitalized(GardenWords.packet_title(_belt.packet)), left if left else "none"]
-			_detail_note.text = GardenWords.seed_note(species, Session.clock.day)
-			_detail.visible = true
-		Garden.Tool.SHOVEL:
-			var seed := _belt.seed_species()
-			_detail_title.text = Controls.fill("Spacing for %s     {next_seed}  next     {inventory}  choose") % GardenWords.packet_title(_belt.packet)
-			_detail_note.text = "Keep the circles from crossing. In a real garden, %s apart." % seed.spacing_text()
-			if _belt.dig_choices().size() > 1:
-				_detail_note.text += " Digging %s." % ("one at a time" if _belt.dig_count == 1 else "up to %d at once" % _belt.dig_count)
-			_detail.visible = true
 		Garden.Tool.HOE:
 			var scoops := Session.garden.market.compost
 			_detail_title.text = "Compost: %s" % ("none" if scoops == 0 else "1 scoop" if scoops == 1 else "%d scoops" % scoops)
@@ -154,7 +157,13 @@ static func slot_name(index: int, title: String) -> String:
 	return title.capitalize() if Controls.is_pad else "%s  %s" % [Controls.keycap((KEY_1 + index) as Key), title.capitalize()]
 
 
-func _make_slot(index: int) -> Control:
+func _rename_slots() -> void:
+	for i in _labels.size():
+		var title := Garden.TOOL_NAMES[i].trim_prefix("watering ").trim_prefix("fishing ")
+		_labels[i].text = slot_name(i, title)
+
+
+func _make_slot() -> Control:
 	var slot := PanelContainer.new()
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.custom_minimum_size = Vector2(116, 96)
@@ -168,9 +177,6 @@ func _make_slot(index: int) -> Control:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	column.add_child(icon)
 	var label := Label.new()
-	var title := Garden.TOOL_NAMES[index].trim_prefix("watering ").trim_prefix("fishing ")
-	label.text = slot_name(index, title)
-	Controls.changed.connect(func() -> void: label.text = slot_name(index, title))
 	label.add_theme_font_size_override("font_size", 19)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(label)
