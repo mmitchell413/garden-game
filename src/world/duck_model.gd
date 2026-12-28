@@ -115,7 +115,7 @@ func _move_neck(now: Dictionary, waddle: Vector3, on_foot: float, calm: float) -
 	var face: Vector3 = now.head + look
 	_turn("head", yaw * Basis.from_euler(Vector3(face.x, face.y, face.z) * PI / 180.0))
 	chatter = clampf(chatter, 0.0, 1.0)
-	_turn("jaw", _turns.head * Basis(Vector3.RIGHT, -deg_to_rad(17.0) * chatter))
+	_turn("jaw", _turns.head * Basis(Vector3.RIGHT, -deg_to_rad(13.0) * chatter))
 
 
 func _move_wings(now: Dictionary, trunk: Basis, calm: float) -> void:

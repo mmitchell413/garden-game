@@ -42,7 +42,7 @@ for side, s in (("l", -1), ("r", 1)):
         "foot_" + side: ("hock_" + side, (s * .105, .022, .030)),
     })
 EYE_RADIUS, EYE_TURN = .044, 1.02
-EYE_DEPTH, LID_DEPTH, LID_DROP = .74, .97, 97
+EYE_DEPTH, LID_DROP = .74, 97
 
 CREAM, BUFF, SAND = (.96, .86, .66), (.84, .63, .38), (.70, .49, .29)
 BROWN, DARK, INK = (.44, .275, .17), (.285, .18, .125), (.17, .115, .10)
@@ -453,7 +453,7 @@ def bill(skin):
     half(False)
 
 
-def eyes(skin):
+def eyes(skin, face):
     for side, s in (("l", -1), ("r", 1)):
         middle, yaw = at("lid_" + side), -s * EYE_TURN
         rings = []
@@ -470,13 +470,16 @@ def eyes(skin):
             ring = []
             for j in range(40):
                 t = tau * j / 40
-                x, y, z = r * sin(a) * cos(t), r * cos(a), -r * sin(a) * sin(t)
-                low = (y * cos(down) + z * sin(down)) / r + .42 - .34 * (x / r) ** 2
-                tone = mix(mix(SAND, BROWN, .35), mix(BROWN, DARK, .35), smooth(-.03, .03, low))
-                tone = mix(tone, INK, smooth(.105, .06, abs(low)))
-                # A dark lash line along the edge that moves.
-                tone = mix(tone, INK, smooth(.80, .96, a / (.5 * pi)))
-                ring.append((turned((x, y * LID_DEPTH, z), middle, yaw, .92), tone, FUR, (x, z)))
+                # Where this point lies once the lid is shut. It is flatter there, and takes the color of
+                # the face around it, so that her stripe and her cheek run on over a closed eye.
+                lifted = turned((r * sin(a) * cos(t), r * cos(a), -r * sin(a) * sin(t)), Vector(), 0, .92)
+                shut = turned(lifted, Vector(), 0, -down)
+                shut.z *= .90
+                near, n, _, _ = face.find_nearest(turned(shut, middle, yaw))
+                tone = coat(near, n, {"head": 1})
+                # A dark lash along the edge that moves.
+                tone = mix(tone, INK, smooth(.86, .95, i / 18) * smooth(-.1, .25, sin(t)))
+                ring.append((turned(turned(shut, Vector(), 0, down), middle, yaw), tone, FUR, (shut.x, shut.y)))
             rings.append(ring)
         skin.surface(rings, "lid_" + side)
 
@@ -552,7 +555,7 @@ def main():
     folded(skin, cover)
     spread(skin, cover)
     bill(skin)
-    eyes(skin)
+    eyes(skin, cover.tree)
     feet(skin)
     print("side of the head at the eye:", cover.tree.ray_cast(Vector((1, .818, -.418)), Vector((-1, 0, 0)))[0])
     skin.save(OUT)
