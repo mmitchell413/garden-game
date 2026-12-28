@@ -527,6 +527,11 @@ func pond_distance(point: Vector2) -> float:
 	return point.distance_to(pond) - pond_radius
 
 
+## Where Puddle waits to be met: in the shallows, beside the end of the path.
+func duck_spot() -> Vector2:
+	return pond + pond.direction_to(fish_point).rotated(0.34) * (pond_radius - 1.35)
+
+
 func facing_fish_point(feet: Vector2, ahead: Vector2) -> bool:
 	return feet.distance_to(fish_point) <= CAST_REACH and ahead.dot(feet.direction_to(fish_point)) > 0.65
 

@@ -1,5 +1,5 @@
 """The companions' own places: Zen's basket, Junior's cushion, Clover's rail, Pebble's flowerpot,
-Hazel's hollow stump and the old one where she is met, and their portraits.
+Hazel's hollow stump and the old one where she is met, Puddle's reed nest, and their portraits.
 Run with Blender --background --python tools/models/cozy.py, or plain python with bpy installed.
 Optional -- NAME ... selects pieces. Follow with finish.py.
 """
@@ -516,8 +516,99 @@ def hazel_portrait():
     frame("hazel_portrait", "7d4a2e", "7fa35c", acorn, "d49a4e", flowers="d9793f")
 
 
+def reed_nest():
+    """A bowl of woven reeds, low towards +Z, with cattails leaning over it. Puddle lies on her down at 0.085."""
+    m = Relief()
+
+    def low(a):
+        return 1-.52*smooth(.35, .95, sin(a))
+    tones = ("c9a55c", "b48c48", "d9ba74", "a99350", "93884a")
+    # The weave: strands that dive under and over their neighbours, all the way round.
+    for row in range(10):
+        k = row/9
+        for strand in range(2):
+            n = 54
+            line = []
+            for i in range(n):
+                a = i*tau/n
+                over = sin(a*9+pi*(row+strand)+.5*sin(a*3+row))
+                r = .47+.105*sin(pi*(.18+.72*k))+.026*over
+                y = (.022+.225*k)*low(a)+.010*sin(a*5+row*2)+.012*strand
+                line.append(((r*cos(a), y, r*sin(a)), .0165+.005*sin(a*7+row*1.7), .86+.16*over+.10*k))
+            hoop(m, line, tones[(row*2+strand) % 5], 5, Y)
+    # Ends that stick out.
+    for i in range(70):
+        a = i*2.399
+        k = (i*.618) % 1
+        r = .50+.07*sin(pi*k)
+        y = (.03+.20*k)*low(a)
+        turn = a+(1.15 if i % 2 else -1.15)+.3*sin(i*3.1)
+        long = .16+.10*((i*.37) % 1)
+        root = (r*cos(a), y, r*sin(a))
+        end = add(root, (long*cos(turn), .03+.05*sin(i*1.7), long*sin(turn)))
+        end = (end[0], max(end[1], .012), end[2])
+        m.sweep([(root, .010, .9), (mul(add(root, end), .5), .009, 1), (end, .003, 1.1)], tones[i % 5], 5, Y)
+    # Her own down, thick at the rim and hollow where she lies.
+    last = None
+    for j in range(17):
+        k = max(j/16, .001)
+        ring = []
+        for i in range(72):
+            a = i*tau/72
+            x, z = .535*k*cos(a), .535*k*sin(a)
+            clump = 1-abs(noise.noise(Vector((x*15, z*15, 3))))*2
+            wisp = noise.noise(Vector((x*42, z*42, 8)))
+            high = .078+(.120*k**3)*low(a)+(.012+.030*k)*clump+.007*wisp
+            ring.append(m.point((x, high, z), paint("ecdcc0", .70+.30*clump+.10*wisp+.06*k)))
+        if last:
+            m.strip(last, ring)
+        last = ring
+    # Some feathers of her own breast caught in it, most of them at the rim.
+    for i in range(46):
+        a = i*2.399+.35*sin(i*.9)
+        r = .485*((i+.5)/46)**.28
+        turn = a+pi/2*(1 if i % 2 else -1)+.9*sin(i*2.3)
+        root = (r*cos(a), .112+.120*(r/.535)**3*low(a)+.022*(r/.5), r*sin(a))
+        long = .125+.030*sin(i*1.3)
+        end = add(root, (long*cos(turn), .020+.018*sin(i*1.9), long*sin(turn)))
+        plume(m, root, end, .016+.003*(i % 3), ("b98a58", "d2ab78", "a87848", "e2c79c")[i % 4], normal=Y, thickness=.08)
+    # Tall reeds behind her, bent over by the wind.
+    for i in range(15):
+        u = (i-7)/7
+        a = -pi/2+u*1.02
+        root = (.545*cos(a), .01, .545*sin(a))
+        tall = .80+.20*sin(i*2.7)-.18*abs(u)
+        lean = (-.17*cos(a)+.06*sin(i*1.9), 0, .30+.05*sin(i*2.2))
+        green = ("7f9a45", "93a850", "6d8a42", "a8ad5a")[i % 4]
+        points = [(add(root, (lean[0]*t*t, tall*(t-.10*t**3), lean[2]*t**2.2)), t) for t in (0, .2, .4, .6, .8, 1)]
+        if i % 3 == 1:
+            m.sweep([(p, .012-.005*t, .8+.3*t) for p, t in points], green, 7, X)
+            head, tip = points[4][0], points[5][0]
+            way = tuple(b-c for b, c in zip(tip, head))
+            spots = [add(head, mul(way, t)) for t in (0, .05, .2, .5, .8, .95, 1)]
+            m.sweep([(p, r, c) for p, r, c in zip(spots, (.010, .025, .031, .033, .031, .024, .008), (.8, .9, 1, 1.08, 1.02, .95, .9))], "7a4a2b", 12, X)
+            m.sweep([(tip, .006, 1), (add(tip, mul(way, .30)), .002, 1.1)], "c9a55c", 6, X)
+        else:
+            m.sweep([(p, .021*(1-t**2.4)+.002, .78+.34*t) for p, t in points], green, 5, X)
+    tuft(m, (-.50, 0, .30), .13, .26, 10, .028, start=.7)
+    # She is a small duck.
+    m.points[:] = [mul(p, .84) for p in m.points]
+    save(m, "reed_nest")
+
+
+def ripple_ring(m, at, tone):
+    """Two rings on the water, for the frame of her portrait."""
+    x, y, z = at
+    for w in (.040, .022):
+        hoop(m, [((x+w*cos(k*tau/24), y+w*.52*sin(k*tau/24), z), .0045, 1) for k in range(24)], tone, 6, Z)
+
+
+def puddle_portrait():
+    frame("puddle_portrait", "8c6a45", "4f7f8c", ripple_ring, "9cc7c4", flowers="f0c25a")
+
+
 ALL = (willow_basket, dog_cushion, landing_rail, zen_portrait, junior_portrait, clover_portrait, flowerpot_hide, pebble_portrait,
-       old_stump, stump_cones, stash_heap, hollow_stump, hazel_portrait)
+       old_stump, stump_cones, stash_heap, hollow_stump, hazel_portrait, reed_nest, puddle_portrait)
 
 if __name__ == "__main__":
     wanted = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []

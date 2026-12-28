@@ -650,7 +650,7 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			pass
 		"checked_blanket", "footprint_mat", "hat_pegs", "pressed_bloom", "copper_pans":
 			pass
-		"zen_portrait", "junior_portrait", "clover_portrait", "pebble_portrait", "hazel_portrait":
+		"zen_portrait", "junior_portrait", "clover_portrait", "pebble_portrait", "hazel_portrait", "puddle_portrait":
 			pass
 		"willow_basket":
 			# As high as the cushion inside, for Zen's feet.
@@ -667,6 +667,10 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			# As high as the moss inside, with the high wall behind it.
 			_add_mound(body, Vector2(0.96, 0.96), 0.17)
 			Props.add_box(body, Vector3(0.8, 0.6, 0.12), Vector3(0, 0.3, -0.42))
+		"reed_nest":
+			# As high as the down inside, with the tall reeds behind it.
+			_add_mound(body, Vector2(0.9, 0.9), 0.095)
+			Props.add_box(body, Vector3(0.7, 0.7, 0.12), Vector3(0, 0.35, -0.41))
 		"landing_rail":
 			Props.add_box(body, Vector3(1.0, 0.96, 0.14), Vector3.UP * 0.48)
 		"toadstool_seat":
