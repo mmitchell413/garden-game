@@ -44,7 +44,6 @@ launch polish res://tests/polish_tests.tscn
 launch garden res://tests/garden_tests.tscn
 launch discoveries res://tests/discovery_tests.tscn
 launch daily res://tests/daily_tests.tscn
-launch fauna res://tests/fauna_tests.tscn
 launch species res://tests/species_tests.tscn
 launch weather res://tests/species_tests.tscn -- weather
 launch places res://tests/place_tests.tscn
@@ -53,7 +52,16 @@ launch devnotes res://tests/devnotes_tests.tscn
 launch devconsole res://tests/devconsole_tests.tscn
 launch zen --fixed-fps 60 res://tests/zen_tests.tscn
 launch junior --fixed-fps 60 res://tests/junior_tests.tscn
-launch friends --fixed-fps 60 res://tests/friends_tests.tscn
+finish
+
+# Long ones, in parts. All at once with those above they would run out of time.
+launch fauna-models res://tests/fauna_tests.tscn -- models
+for place in hollow prairie mossy seaside alpine lagoon; do
+	launch "fauna-$place" res://tests/fauna_tests.tscn -- "garden=$place"
+done
+for part in nose pets pebble hazel; do
+	launch "friends-$part" --fixed-fps 60 res://tests/friends_tests.tscn -- "$part"
+done
 finish
 
 # Four players in real time need the processor to themselves.

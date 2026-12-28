@@ -7,6 +7,10 @@ signal starter_requested(action: String)
 signal story_requested(who: String, stage: int)
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 var _telling := false
+var _keepsake := TextureRect.new()
+var _coin := TextureRect.new()
+var _shelf_offset := 0
+var _stall_words := ""
 var _tea := false
 var _story := CozyTheme.button("Hear a story", _toggle_story)
 var _chapter := CozyTheme.button("", _advance_story)
@@ -63,16 +67,23 @@ func _ready() -> void:
 	_role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_role.size_flags_vertical = Control.SIZE_SHRINK_END
 	top.add_child(_role)
-	var coin := TextureRect.new()
-	coin.texture = ToolIcons.coin(30)
-	coin.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	top.add_child(coin)
+	_coin.texture = ToolIcons.coin(30)
+	_coin.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	top.add_child(_coin)
 	_purse.add_theme_font_size_override("font_size", 26)
 	top.add_child(_purse)
 
 	_speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_speech.add_theme_font_size_override("font_size", 22)
-	column.add_child(_story_title)
+	var story_heading := HBoxContainer.new()
+	story_heading.add_theme_constant_override("separation", 16)
+	_keepsake.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	story_heading.add_child(_keepsake)
+	_story_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_story_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_story_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	story_heading.add_child(_story_title)
+	column.add_child(story_heading)
 	column.add_child(_speech)
 	column.add_child(_story_note)
 	_story_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -105,10 +116,13 @@ func _ready() -> void:
 	_scroll.add_child(inset)
 	column.add_child(_scroll)
 
+	column.add_child(preload("res://src/ui/trip_strip.gd").new())
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 12)
 	bottom.alignment = BoxContainer.ALIGNMENT_END
+	CozyTheme.secondary(_story)
 	bottom.add_child(_story)
+	bottom.add_spacer(false)
 	bottom.add_child(_chapter)
 	bottom.add_child(_all)
 	bottom.add_child(_bye)
@@ -168,7 +182,8 @@ func close() -> void:
 
 
 func say(text: String) -> void:
-	_speech.text = text
+	if not _telling:
+		_speech.text = text
 
 
 func _greet() -> void:
@@ -184,12 +199,15 @@ func _greet() -> void:
 
 
 func _toggle_story() -> void:
+	if not _telling:
+		_shelf_offset = _scroll.scroll_vertical
+		_stall_words = _speech.text
 	_telling = not _telling
 	if not _telling:
-		_greet()
-		if neighbor.trade == Neighbor.Trade.WEATHER:
-			say("%s\n%s" % [_speech.text, GardenWords.outlook(Session.weather, Session.clock.day)])
+		_speech.text = _stall_words
 	refresh()
+	if not _telling:
+		_scroll.set_deferred("scroll_vertical", _shelf_offset)
 	if _chapter.visible:
 		_chapter.grab_focus()
 	else:
@@ -205,8 +223,12 @@ func _advance_story() -> void:
 func _story_page(market: Market) -> void:
 	var stage: int = market.stories.get(neighbor.id, STORIES.INTRO)
 	_story.text = "Back to stall" if _telling else ["Hear a story", "Read clue", "Return find", "Our story"][stage]
-	_story_title.visible = _telling
-	_story_note.visible = _telling
+	_story_title.get_parent().visible = _telling
+	_story_note.visible = _telling and stage in [STORIES.SEARCH, STORIES.RESTORED]
+	_role.visible = not _telling
+	_purse.visible = not _telling
+	_coin.visible = not _telling
+	_bye.visible = not _telling
 	_scroll.visible = not _telling
 	_chapter.visible = _telling and stage in [STORIES.INTRO, STORIES.RETURN]
 	if not _telling:
@@ -216,21 +238,24 @@ func _story_page(market: Market) -> void:
 	_all.hide()
 	var tale: Dictionary = STORIES.TALES[neighbor.id]
 	_story_title.text = tale.title
-	var count := STORIES.restored(market.stories)
-	_story_note.text = "Grand Botanical Garden   ·   %d of 4 restored" % count
+	match neighbor.id:
+		"pip": _keepsake.texture = ToolIcons.plant(Species.find("calendula"), 76)
+		"bramble": _keepsake.texture = ToolIcons.item("pie_pumpkin", 76)
+		"burdock": _keepsake.texture = ToolIcons.item("wood", 76)
+		"wren": _keepsake.texture = ToolIcons.item("wind_bells", 76)
 	match stage:
 		STORIES.INTRO:
-			say(tale.opening)
+			_speech.text = tale.opening
 			_chapter.text = "How can I help?"
 		STORIES.SEARCH:
-			say(tale.clue)
-			_story_note.text += Controls.fill("\nFace the %s and press {interact}.") % tale.item
+			_speech.text = tale.clue
+			_story_note.text = Controls.fill("Face the %s and press {interact}.") % tale.item
 		STORIES.RETURN:
-			say(tale.returning)
+			_speech.text = tale.returning
 			_chapter.text = "Let's do it!"
 		STORIES.RESTORED:
-			say(tale.finish)
-			_story_note.text += "\nVisit the bell beside the market path."
+			_speech.text = tale.finish
+			_story_note.text = "Grand Botanical Garden · %d of 4 restored. Visit the bell by the market path." % STORIES.restored(market.stories)
 	reset_size()
 
 
@@ -240,7 +265,7 @@ func refresh() -> void:
 	_story_page(market)
 	if _telling:
 		if not _chapter.visible and not _story.has_focus():
-			_bye.grab_focus()
+			_story.grab_focus()
 		return
 	if market.levels != _levels:
 		_levels = market.levels.duplicate()
@@ -571,7 +596,7 @@ func _add_row(icon: Texture2D, heading: String, note: String, opacity := 1.0) ->
 
 
 func _add_deal(row: HBoxContainer, text: String, deal: String, what: String, count: int, can_afford: bool) -> void:
-	var button := Button.new()
+	var button := CozyTheme.secondary(Button.new())
 	button.text = text
 	button.pressed.connect(func() -> void:
 		if deal == "upgrade" and Time.get_ticks_msec() - _upgraded_at <= PAUSE_AFTER_UPGRADE_MS:
@@ -607,4 +632,11 @@ func _add_deal(row: HBoxContainer, text: String, deal: String, what: String, cou
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
 		get_viewport().set_input_as_handled()
-		close()
+		var focused := get_viewport().gui_get_focus_owner()
+		if _telling:
+			_toggle_story()
+		elif focused and focused.has_meta("confirmed") and focused.get_meta("confirmed"):
+			focused.release_focus()
+			focused.grab_focus()
+		else:
+			close()

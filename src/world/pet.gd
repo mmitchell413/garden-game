@@ -722,6 +722,10 @@ static func _is_planted(at: Vector3) -> bool:
 
 static func _is_wet(at: Vector3, map: MapData) -> bool:
 	var point := Vector2(at.x, at.z)
+	if Place.here.id == "seaside":
+		for pool: int in Market.GROUNDS.SEASIDE.POOLS:
+			if point.distance_to(Market.GROUNDS.SEASIDE.SPOTS["pool/%d" % pool][1]) < 1.7:
+				return true
 	return at.y < MapData.WATER_LEVEL + 0.03 and (map.pond_distance(point) < 0.4 or not map.is_dry(point))
 
 

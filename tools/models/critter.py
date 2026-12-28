@@ -44,6 +44,21 @@ def dabs(across, along, columns, rows, wide=.3, tall=.4):
     return 1 - smooth(.62, 1.15, sqrt((x / wide) ** 2 + (y / tall) ** 2))
 
 
+def quiet(c):
+    """Holds a bright color back a little, so that no animal outshines the flowers."""
+    top, low = max(c), min(c)
+    much = .8 * smooth(.50, .72, 1 - low / max(top, .001)) * smooth(.3, .6, top)
+    # The lowest channel rises less than the middle one, so that orange does not turn pink. In a
+    # pure red both rise alike, or it would turn orange.
+    middle = .14 + .13 * smooth(.08, .40, (sum(c) - top - 2 * low) / max(top - low, .001))
+    return tuple(v + (.14 if v == low else middle) * much * (top - v) for v in c)
+
+
+def calm(paint):
+    """The same for a paint. "save" does it for every animal of the fauna folder."""
+    return lambda *at: quiet(tone(paint(*at)))
+
+
 class Creature:
     def __init__(self, name, joints):
         self.name = name
@@ -231,7 +246,7 @@ class Creature:
         base, last = [], None
         first = len(self.faces)
         for k, ring in enumerate(rings):
-            row = [self.point(p, tone(c), bone(p) if callable(bone) else {bone: 1}) for p, c in ring]
+            row = [self.point(p, tone(c), bone(p) if callable(bone) else bone if isinstance(bone, dict) else {bone: 1}) for p, c in ring]
             base += row
             if last:
                 for i in (range(len(row)) if closed else range(1, len(row))):
@@ -288,6 +303,29 @@ class Creature:
             rings.append([(p + ref * (radii[i] * cos(a)) + over * (radii[i] * flat * sin(a)), c) for a in (tau * j / n for j in range(n))])
         self.surface(rings, bone)
 
+    def limb_tube(self, links, path, radii, color, n=16, mark=None):
+        """One smooth limb over several joints. "links" lists each bone and the number of the point
+        of the path where it begins. "mark" paints over it by the color there, how far along it is and
+        how much it faces up."""
+        first = len(self.rows["POSITION"])
+        self.tube(links[0][0], path, radii, color, n)
+        count = (len(self.rows["POSITION"]) - first) // n
+        for i in range(count):
+            u = i / (count - 1) * (len(path) - 1)
+            for j in range(first + i * n, first + i * n + n) if mark else ():
+                c = mark(tuple(v / 255 for v in self.rows["COLOR_0"][j][:3]), i / (count - 1), self.rows["NORMAL"][j][1])
+                self.rows["COLOR_0"][j] = tuple(round(255 * v) for v in tone(c)) + (255,)
+            own = {links[0][0]: 1.0}
+            for bone, start in links[1:]:
+                share = smooth(start - .42, start + .42, u)
+                own = {b: w * (1 - share) for b, w in own.items()} | {bone: share}
+            best = sorted(own.items(), key=lambda pair: -pair[1])[:4]
+            best += [(self.names[0], 0)] * (4 - len(best))
+            whole = sum(w for _, w in best)
+            for j in range(first + i * n, first + i * n + n):
+                self.rows["JOINTS_0"][j] = tuple(self.names.index(b) for b, _ in best)
+                self.rows["WEIGHTS_0"][j] = self._shares([w / whole for _, w in best])
+
     def orb(self, bone, middle, radii, color, turn=None, n=18):
         """A stretched ball. "color" may be a function of the direction from its middle."""
         rings = []
@@ -331,8 +369,11 @@ class Creature:
         hit = self.tree.ray_cast(Vector(origin) + way * 5, -way)[0]
         return hit - way * depth, way
 
-    def save(self):
+    def save(self, folder=FAUNA, still=False):
+        """"still" leaves the bones out, for what a shader moves or nothing does."""
         data, views, accessors = bytearray(), [], []
+        if folder == FAUNA:
+            self.rows["COLOR_0"] = [tuple(round(255 * v) for v in quiet([v / 255 for v in c[:3]])) + (255,) for c in self.rows["COLOR_0"]]
 
         def add(rows, code, component, kind):
             data.extend(b"\0" * (-len(data) % 4))
@@ -345,6 +386,8 @@ class Creature:
 
         attributes = {}
         for name, rows in self.rows.items():
+            if still and name in ("JOINTS_0", "WEIGHTS_0"):
+                continue
             code, component = ("B", 5121) if name in ("COLOR_0", "JOINTS_0", "WEIGHTS_0") else ("f", 5126)
             attributes[name] = add(rows, code, component, "VEC%d" % len(rows[0]))
             if name in ("COLOR_0", "WEIGHTS_0"):
@@ -353,6 +396,10 @@ class Creature:
         spots["min"], spots["max"] = [list(map(f, zip(*self.rows["POSITION"]))) for f in (min, max)]
         assert len(self.rows["POSITION"]) < 65536
         index = add([(i,) for f in self.faces for i in f], "H", 5123, "SCALAR")
+        mesh = [{"name": self.name, "primitives": [{"attributes": attributes, "indices": index}]}]
+        if still:
+            self._write(folder, data, {"scenes": [{"nodes": [0]}], "nodes": [{"name": self.name, "mesh": 0}], "meshes": mesh, "accessors": accessors, "bufferViews": views})
+            return
         binds = add([(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, *(-v for v in self.at(n)), 1) for n in self.names], "f", 5126, "MAT4")
         nodes = []
         for n in self.names:
@@ -361,19 +408,20 @@ class Creature:
             below = [i for i, k in enumerate(self.names) if self.joints[k][0] == n]
             nodes.append(node | ({"children": below} if below else {}))
         nodes += [{"name": self.name, "mesh": 0, "skin": 0}, {"name": "animal", "children": [0, len(self.names)]}]
-        head = {
-            "asset": {"version": "2.0", "generator": "tools/models/fauna.py"}, "scene": 0,
-            "scenes": [{"nodes": [len(nodes) - 1]}], "nodes": nodes,
-            "meshes": [{"name": self.name, "primitives": [{"attributes": attributes, "indices": index}]}],
+        self._write(folder, data, {
+            "scenes": [{"nodes": [len(nodes) - 1]}], "nodes": nodes, "meshes": mesh,
             "skins": [{"joints": list(range(len(self.names))), "inverseBindMatrices": binds, "skeleton": 0}],
-            "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(data)}],
-        }
+            "accessors": accessors, "bufferViews": views,
+        })
+
+    def _write(self, folder, data, scene):
+        head = {"asset": {"version": "2.0", "generator": "tools/models/fauna.py"}, "scene": 0} | scene | {"buffers": [{"byteLength": len(data)}]}
 
         def chunk(kind, raw, pad):
             raw = bytes(raw) + pad * (-len(raw) % 4)
             return struct.pack("<I4s", len(raw), kind) + raw
 
         body = chunk(b"JSON", json.dumps(head).encode(), b" ") + chunk(b"BIN\0", data, b"\0")
-        FAUNA.mkdir(exist_ok=True)
-        (FAUNA / (self.name + ".glb")).write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
+        folder.mkdir(exist_ok=True)
+        (folder / (self.name + ".glb")).write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
         print("%s: %d points, %d triangles, %.2f high" % (self.name, len(self.rows["POSITION"]), len(self.faces), max(p[1] for p in self.rows["POSITION"])), flush=True)

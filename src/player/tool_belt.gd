@@ -230,6 +230,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif picks_dig_count():
 			dig_count = next_dig_count()
 			_look()
+			picked_tool.emit()
 	elif event.is_action_pressed("next_seed"):
 		if tool in [Garden.Tool.TROWEL, Garden.Tool.SHOVEL]:
 			_next_packet()
@@ -242,8 +243,11 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Puts a packet in hand with the trowel.
 func take_packet(packet_id: String) -> void:
 	packet = packet_id
-	choose(Garden.Tool.TROWEL)
-	picked_tool.emit()
+	if tool == Garden.Tool.TROWEL:
+		_look()
+		picked_tool.emit()
+	else:
+		choose(Garden.Tool.TROWEL)
 
 
 ## How many holes the group's shovel can dig at once.

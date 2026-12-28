@@ -53,7 +53,17 @@ var _scroll := ScrollContainer.new()
 ## Each recipe shelf has a heading. Finished pieces and other stores use one grid.
 var _list := VBoxContainer.new()
 var _tiles: Array[Button] = []
-var _empty := CozyTheme.note("Nothing is waiting to be placed. Craft a decoration, and it goes in here.")
+var _empty := CozyTheme.note()
+var _welcome := VBoxContainer.new()
+var _drawing := TextureRect.new()
+var _suggestion := CozyTheme.heading("", 32)
+var _begin := CozyTheme.button("", _on_act)
+var _side := VBoxContainer.new()
+var _in_hand := PanelContainer.new()
+var _held_art := TextureRect.new()
+var _held_name := CozyTheme.heading("", 19)
+var _held_count := CozyTheme.heading("", 18)
+var _starter := ""
 var _picture := TextureRect.new()
 var _name := CozyTheme.heading("", 27)
 var _kind := CozyTheme.note()
@@ -84,7 +94,18 @@ func _ready() -> void:
 	catalog.add_theme_constant_override("separation", 8)
 	catalog.changed.connect(_filter_changed)
 	catalog.submitted.connect(_focus_chosen)
-	catalog.add_child(_empty)
+	_welcome.alignment = BoxContainer.ALIGNMENT_CENTER
+	_welcome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_welcome.add_theme_constant_override("separation", 14)
+	add_child(_welcome)
+	_drawing.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	_welcome.add_child(_drawing)
+	_suggestion.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_welcome.add_child(_suggestion)
+	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_welcome.add_child(_empty)
+	_begin.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_welcome.add_child(_begin)
 	_list.add_theme_constant_override("separation", int(GAP))
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
@@ -92,11 +113,12 @@ func _ready() -> void:
 	_scroll.add_child(_list)
 	catalog.add_child(_scroll)
 
-	var side := VBoxContainer.new()
+	var side := _side
 	side.custom_minimum_size.x = SIDE_WIDTH
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 6)
 	add_child(side)
+	_make_packet_label()
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	_picture.custom_minimum_size.y = PICTURE
 	side.add_child(_picture)
@@ -158,6 +180,46 @@ func _ready() -> void:
 			refresh())
 
 
+## Keep the equipped packet in view even when a filter hides its tile.
+func _make_packet_label() -> void:
+	_in_hand.add_theme_stylebox_override("panel", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 9, Color("f5e9d7")))
+	_side.add_child(_in_hand)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_in_hand.add_child(row)
+	var title := CozyTheme.heading("In hand", 18)
+	title.add_theme_color_override("font_color", CozyTheme.LEAF)
+	_held_name.add_theme_font_size_override("font_size", 17)
+	_held_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_held_art.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	for part: Control in [title, _held_art, _held_name, _held_count]:
+		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(part)
+
+
+func _refresh_packet_label() -> void:
+	var seeds := _page == SEEDS
+	for label: Label in [_name, _kind, _facts]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if seeds else HORIZONTAL_ALIGNMENT_LEFT
+	_act.icon = ToolIcons.tool(Garden.Tool.TROWEL, 27) if seeds else null
+	_act.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if seeds else TextServer.AUTOWRAP_OFF
+	_in_hand.visible = seeds and catalog.packet != ""
+	if _in_hand.visible:
+		var left := _count_of(catalog.packet)
+		_held_art.texture = catalog.picture(catalog.packet, 35)
+		_held_name.text = catalog.title(catalog.packet)
+		# Center short names as a group. Let longer names borrow all the space between the art and count.
+		_held_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+		if _held_name.get_combined_minimum_size().x > 100.0:
+			_held_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_held_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		else:
+			_held_name.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_held_count.text = "%d left" % left if left else "Empty"
+		_held_count.add_theme_color_override("font_color", CozyTheme.LEAF if left > 1 else CozyTheme.CLAY)
+
+
 ## Marks these recipes as new until they are looked at.
 static func announce(recipes: Array[String]) -> void:
 	for id in recipes:
@@ -186,6 +248,7 @@ func reset() -> void:
 	_from_build = ""
 	_just_made = ""
 	_ids.clear()
+	_starter = ""
 
 
 func target(page: String, id: String, query := "") -> void:
@@ -342,6 +405,10 @@ func refresh(live := true) -> void:
 		for id in _ids:
 			if PieceKind.find(id).takes(Species.find(catalog.ingredient)):
 				_filling[id] = catalog.ingredient
+	if _page == CRAFT and previous == "" and not _pinned and not catalog.filtered() and not _ids.is_empty():
+		_starter = _first_project()
+		previous = _starter
+		_chosen[CRAFT] = previous
 	if previous not in _ids:
 		_chosen[_page] = "" if _ids.is_empty() else _ids[clampi(at, 0, _ids.size() - 1)]
 		details_scroll.scroll_vertical = 0
@@ -362,7 +429,10 @@ func refresh(live := true) -> void:
 	elif _ids:
 		_add_grid(_ids)
 	_scroll.visible = not _ids.is_empty()
-	_empty.visible = _ids.is_empty()
+	_welcome.visible = _ids.is_empty()
+	catalog.visible = not stock.is_empty()
+	_side.visible = not _ids.is_empty()
+	_refresh_packet_label()
 	_summary(stock)
 	_show_details()
 	if source >= 0 and not _sources.is_empty() and previous == _chosen[_page]:
@@ -397,14 +467,50 @@ func _summary(stock: Array[String]) -> void:
 	if catalog.filtered():
 		summary = "%d shown · " % _ids.size() + summary
 	catalog.summary.text = ("Shared · " if _page != CRAFT else "") + summary
-	if catalog.filtered():
-		_empty.text = "No matches here. Clear the search and filters to see everything."
+	if not _welcome.visible:
+		return
+	if not stock.is_empty():
+		_suggestion.text = "No matches here"
+		_empty.text = "Try another search or see everything on this page."
+		_begin.text = "Clear filters"
+		_drawing.texture = CozyTheme.art(CozyTheme.Art.ROBIN, 86)
 	elif _page == SEEDS:
-		_empty.text = "No seeds left. Visit the seed stall to stock up, or browse the growing guide."
+		_suggestion.text = "A little room in the seed box"
+		_empty.text = "Visit Pip at the market for fresh packets."
+		_begin.text = "Find Pip"
+		_drawing.texture = ToolIcons.plant(Species.find("calendula"), 106)
 	elif _page == HARVEST:
-		_empty.text = "Pick ripe crops or bottle honey to fill the shared basket."
+		_suggestion.text = "A basket for your first picking" if Session.garden.market.harvested.is_empty() else "Room for another picking"
+		_empty.text = "Pick a ripe crop or bottle some honey and it’ll be here."
+		_begin.text = "See our seeds" if Session.mode != Session.Mode.SOLO else "See my seeds"
+		_drawing.texture = CozyTheme.art(CozyTheme.Art.BASKET, 112)
 	else:
-		_empty.text = "Nothing is waiting to be placed. Craft a decoration, and it goes in here."
+		_suggestion.text = "A spot for something handmade"
+		_empty.text = "Craft a decoration and it’ll wait here until you find a place for it."
+		_begin.text = "Go to Craft"
+		_drawing.texture = ToolIcons.item("flower_vase", 112)
+
+
+## Prefer something ready now, then the simplest local recipe with a Find link.
+func _first_project() -> String:
+	var best := _ids[0]
+	var fewest := INF
+	for id in _ids:
+		if _makeable[id]:
+			return id
+		var kind := PieceKind.find(id)
+		if not Session.garden.market.knows(kind) or kind.has_choice():
+			continue
+		var missing := 0
+		for ingredient in kind.craft:
+			var raw := RawMaterial.find(ingredient)
+			if not raw or raw.garden not in ["", Place.here.id]:
+				missing += 1000
+			missing += maxi(0, kind.craft[ingredient] - Session.garden.market.count_to_craft(ingredient))
+		if missing < fewest:
+			fewest = missing
+			best = id
+	return best
 
 
 func _add_grid(ids: Array[String]) -> void:
@@ -421,7 +527,9 @@ func _add_grid(ids: Array[String]) -> void:
 
 func _focus_chosen() -> void:
 	var chosen := _ids.find(_chosen[_page])
-	if chosen >= 0:
+	if _welcome.visible:
+		_begin.grab_focus()
+	elif chosen >= 0:
 		_tiles[chosen].grab_focus()
 	elif _act.visible and not _act.disabled:
 		_act.grab_focus()
@@ -443,21 +551,30 @@ func _make_tile(id: String) -> Button:
 		status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		status.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		status.offset_bottom = -11
+		if _page == SEEDS and id == catalog.packet:
+			status.add_theme_stylebox_override("normal", CozyTheme.painted(CozyTheme.Art.GREEN, 3))
+			status.add_theme_color_override("font_color", CozyTheme.PAPER)
+			status.offset_left = 8
+			status.offset_right = -8
+			status.offset_bottom = -7
+		elif _page == SEEDS and not catalog.advice(id).ready:
+			status.add_theme_color_override("font_color", CozyTheme.CLAY)
 		tile.add_child(status)
 		tile.set_meta("tag", tag)
 	_set_paper(tile, false)
-	for state: String in ["hover", "pressed"]:
-		var paper := CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 12)
-		if tag != "":
-			paper.content_margin_bottom = 31
-		tile.add_theme_stylebox_override(state, paper)
 	tile.add_theme_color_override("font_pressed_color", CozyTheme.INK)
 	tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tile.add_theme_font_size_override("font_size", 17)
+	tile.add_theme_font_size_override("font_size", 16 if _page == SEEDS and tile.text.length() > 18 else 17)
 	tile.add_theme_constant_override("line_spacing", -4)
 	tile.accessibility_name = "%s, %d %s" % [catalog.title(id), count, tag]
+	if _page == SEEDS:
+		tile.accessibility_name = "%s, %d %s" % [catalog.title(id), count, GardenWords.packet_unit(id, count)]
+		if id == catalog.packet:
+			tile.accessibility_name += ", in hand"
+		if catalog.advice(id).tag != "":
+			tile.accessibility_name += ", " + catalog.advice(id).tag
 	var focus := StyleBoxFlat.new()
 	focus.draw_center = false
 	focus.set_corner_radius_all(13)
@@ -504,6 +621,22 @@ func _make_tile(id: String) -> Button:
 	return tile
 
 
+func in_details() -> bool:
+	var focus := get_viewport().gui_get_focus_owner()
+	return visible and _side.visible and focus != null and _side.is_ancestor_of(focus)
+
+
+func step_back() -> bool:
+	if not in_details():
+		return false
+	if confirming():
+		_confirm = ""
+		_act.text = "Use requested?"
+	else:
+		_focus_chosen()
+	return true
+
+
 func _pick(id: String) -> void:
 	_look_at(id)
 	var next := _next_button()
@@ -526,9 +659,14 @@ func _next_button() -> Button:
 
 func _set_paper(tile: Button, selected: bool) -> void:
 	var paper := CozyTheme.painted(CozyTheme.Art.STITCH, 12) if selected else CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 12, Color("f1e1cb"))
+	# Hovering a preview must not cover its stitched border.
+	var hover := paper if selected else CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 12)
 	if tile.has_meta("tag"):
 		paper.content_margin_bottom = 31
+		hover.content_margin_bottom = 31
 	tile.add_theme_stylebox_override("normal", paper)
+	tile.add_theme_stylebox_override("hover", hover)
+	tile.add_theme_stylebox_override("pressed", hover)
 
 
 ## Marks the item whose details are shown, and leads from the end of each row to its button.
@@ -655,23 +793,14 @@ func _describe(id: String) -> void:
 	_companion = ""
 	_place.visible = id != "" and _page == CRAFT and _ready_count(id) > 0
 	if id == "":
-		_act.text = "Clear filters" if catalog.filtered() else "Go to Craft" if _page == DECORATIONS else "Browse all plants"
+		_act.text = _begin.text
 		return
 	_picture.texture = catalog.picture(_to_craft(id) if _page == CRAFT else id, PICTURE)
 	_name.text = catalog.title(id)
 	var count := _ready_count(id)
 	match _page:
 		SEEDS:
-			var species := Species.packet(id)
-			_kind.text = "%d left · %s apart" % [count, species.spacing_text()]
-			_facts.text = GardenWords.planting_fit(species, Session.clock.day)
-			var cross := Cross.in_packet(id)
-			if cross:
-				_facts.text += "\nFrom %s. Grow one to discover it." % cross.title
-			elif Variety.in_packet(id):
-				_facts.text = species.label() + "\n" + _facts.text
-			_act.text = "Equip packet"
-			_offer("Growing guide", "plants", id)
+			_show_packet(id, count)
 		HARVEST:
 			_show_harvest(id, count)
 		MATERIALS:
@@ -692,6 +821,24 @@ func _describe(id: String) -> void:
 			_place.disabled = problem != ""
 			if _place.visible and problem != "":
 				_kind.text = problem + " · %d owned" % count
+
+
+func _show_packet(id: String, count: int) -> void:
+	var species := Species.packet(id)
+	var advice := catalog.advice(id)
+	_kind.text = "%d %s   ·   %s apart" % [count, GardenWords.packet_unit(id, count), species.spacing_text()]
+	_facts.text = advice.note
+	if not advice.ready:
+		_facts.text = advice.tag + "\n" + _facts.text
+	elif advice.tag == "":
+		_facts.text += "\n" + GardenWords.planting_time(species) + "."
+	var cross := Cross.in_packet(id)
+	if cross:
+		_facts.text += "\nFrom %s. Grow one to discover it." % cross.title
+	elif Variety.in_packet(id):
+		_facts.text = species.label() + "\n" + _facts.text
+	_act.text = ("Use " if id == catalog.packet else "Take ") + GardenWords.packet_title(id, count)
+	_offer("Growing guide", "plants", id)
 
 
 func _offer(words: String, page: String, id := "", query := "") -> void:
@@ -764,6 +911,8 @@ func _show_material(material: RawMaterial, count: int) -> void:
 
 func _show_recipe(kind: PieceKind, count: int) -> void:
 	_kind.text = "%s · %d owned" % [catalog.location(kind), count]
+	if kind.id == _starter and count == 0:
+		_kind.text = "Try this first · " + _kind.text
 	if _just_made == kind.id and count > 0:
 		_kind.text = "Made! " + _kind.text
 	_facts.text = ""
@@ -878,21 +1027,26 @@ func _on_place() -> void:
 
 
 func _on_act() -> void:
-	if _act.disabled:
+	if _act.disabled and not _welcome.visible:
 		return
 	var id := _chosen[_page]
 	if id == "":
-		if catalog.filtered():
+		if catalog.visible:
 			target(_page, "")
 			show_page(_page)
 			_focus_chosen()
 		elif _page == DECORATIONS:
 			link.emit(CRAFT, "", "")
+		elif _page == HARVEST:
+			link.emit(SEEDS, "", "")
 		else:
-			link.emit("plants", "", "")
+			link.emit("neighbors", "pip", "")
 		return
 	match _page:
 		SEEDS:
+			if _count_of(id) == 0:
+				refresh()
+				return
 			packet_chosen.emit(id)
 		HARVEST:
 			var requests := HarvestPage.requests_for(id, Session.garden.market)

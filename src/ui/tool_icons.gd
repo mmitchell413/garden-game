@@ -176,6 +176,14 @@ static func butterfly(color: String, size := 46) -> Texture2D:
 	return _detail(Detail.BUTTERFLY, size, color)
 
 
+## Keep the drawing on the toolbelt and in the seed box identical.
+static func packet(id: String, size: int) -> Texture2D:
+	var saved := Variety.in_packet(id)
+	if saved:
+		return variety(saved.id, size)
+	return mystery(size) if Cross.in_packet(id) else plant(Species.packet(id), size)
+
+
 static func mystery(size := 54) -> Texture2D:
 	return _detail(Detail.MYSTERY, size)
 

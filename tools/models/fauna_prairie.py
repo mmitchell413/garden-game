@@ -3,7 +3,7 @@ builds they share."""
 from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
 from fauna_birds import Bird, disc, owl_face, songbird, woodpecker
 from fauna_bugs import SIDES, Bug, grasshopper, ladybug
-from fauna_mammals import Mammal, digger, fur, hare, mouse
+from fauna_mammals import Mammal, digger, flecks, fur, hare, mouse
 
 
 # --- Birds ----------------------------------------------------------------------------------------
@@ -162,7 +162,7 @@ def prairie_chicken():
         across = atan2(p.x, (p - b.middle).dot(b.back)) / tau
         front = smooth(.45, .62, a)
         # Barred from the chin to the tail.
-        bar = smooth(.0, .75, sin(u * 50 + 1.6 * sin(across * 46)))
+        bar = smooth(.0, .6, sin(u * 44 + 1.2 * sin(across * 46)))
         c = blend(blend(brown, "ad8860", .5 * dabs(across, u, 12, 9, .4, .4)), dark, .75 * bar)
         c = blend(c, blend(cream, brown, .95 * bar), front)
         c = blend(c, cream, .7 * (own.get("leg_l", 0) + own.get("leg_r", 0)))
@@ -180,12 +180,12 @@ def prairie_chicken():
     b.cover(coat)
 
     def wing(t, c):
-        bar = smooth(.0, .75, sin(t * 44 + 2.4 * sin(c * 8)))
-        col = blend(blend(brown, "ad8860", .4), dark, .75 * bar)
-        return blend(col, cream, .75 * smooth(.35, .9, sin(t * 44 + 2.1 + 2.4 * sin(c * 8))) * dabs(c, t, 5, 12, .3, .5))
+        wave = t * 38 + .55 * sin(c * 11)
+        col = blend(blend(brown, "ad8860", .4), dark, .72 * smooth(.0, .5, sin(wave)))
+        return blend(col, cream, .72 * smooth(.45, .85, sin(wave + 2.6)))
     b.folded(wing, .5, 1.05)
     b.fan(lambda k, t, u: blend(blend("4a3a34", "6b5548", .4 * smooth(.3, 1, abs(u))), cream, .8 * smooth(.95, .99, t)))
-    b.open(lambda t, c: blend(blend(brown, dark, .7 * smooth(.0, .8, sin(c * 30))), cream, .5 * dabs(t, c, 12, 9, .25, .25) * smooth(.4, .6, c)),
+    b.open(lambda t, c: blend(blend(blend(brown, "ad8860", .4), dark, .75 * dabs(t, c, 10, 7, .42, .28)), cream, .7 * dabs(t, c + .06, 10, 7, .40, .12)),
            lambda t, c: blend("d8cdb8", "8d7a68", .5 * smooth(.3, .6, c)))
     for side, s in SIDES:
         # The bare orange cheeks of the neck, which he blows up to boom.
@@ -254,7 +254,7 @@ def bobwhite():
     def wing(t, c):
         col = blend(blend(rust, gray, .35), dark, .8 * dabs(c, t, 3.2, 8, .36, .30))
         return blend(col, white, .75 * dabs(c + .16, t, 3.2, 8, .10, .42))
-    songbird("bobwhite", 1.30, coat, wing, lambda j, t, u: blend(gray, dark, .5 * smooth(.2, .9, sin(t * 26))), lambda t, c: blend("8a6e56", dark, .5 * smooth(.3, .9, sin(c * 28))),
+    songbird("bobwhite", 1.30, coat, wing, lambda j, t, u: blend(gray, dark, .5 * smooth(.2, .9, sin(t * 26))), lambda t, c: blend(blend("8a6e56", dark, .8 * dabs(t, c, 10, 7, .36, .30)), white, .6 * dabs(t, c + .05, 10, 7, .34, .09)),
              lambda t, c: blend("cfc4b2", gray, smooth(.3, .7, c)), .026, .038, bill_color="4a4043", girth=.196, head=(.545, -.190), skull=(.104, .104, .112), fan=(.13, .15, 7), legs=.085, hook=.016, tilt=32,
              eye=.026, claws="b89a78", wing_size=(.62, .34, 5, .20))
 
@@ -284,7 +284,7 @@ def meadowlark():
     def wing(t, c):
         col = blend(brown, dark, .75 * smooth(.1, .8, sin(t * 58 + 2 * c)) * smooth(.12, .3, t))
         return blend(col, straw, .7 * dabs(c, t, 3.4, 9, .14, .36))
-    songbird("meadowlark", 1.30, coat, wing, lambda j, t, u: tone(white) if j >= 2 else blend(brown, dark, .7 * smooth(.2, .8, sin(t * 26))), lambda t, c: blend(brown, dark, .6 * smooth(.2, .8, sin(c * 30))),
+    songbird("meadowlark", 1.30, coat, wing, lambda j, t, u: tone(white) if j >= 2 else blend(brown, dark, .7 * smooth(.2, .8, sin(t * 26))), lambda t, c: blend(blend(brown, dark, .75 * dabs(t, c, 12, 8, .36, .28)), straw, .55 * dabs(t, c + .05, 12, 8, .34, .08)),
              lambda t, c: blend(white, brown, .5 * smooth(.4, .7, c)), .100, .0215, bill_color="8d8782", girth=.166, head=(.540, -.190), skull=(.102, .098, .124), fan=(.20, .16, 5), legs=.090, tilt=44, eye=.024, eye_yaw=1.02,
              claws="c09a7a")
 
@@ -299,7 +299,7 @@ def groundhog():
     def coat(p, n, own, t):
         c = blend(brown, "664d3d", .35 * smooth(.3, 1, n.y) + fur(p, .20, .30))
         # Pale tips frost the back, and the belly glows rust.
-        c = blend(c, frost, (.16 + .26 * dabs(p.x * 1.5 + p.y * .9, p.z * 1.5, 17, 6, .34, .60)) * smooth(-.2, .5, n.y))
+        c = blend(c, frost, (.18 + .28 * flecks(p, .20)) * smooth(-.2, .5, n.y))
         c = blend(c, rust, .80 * smooth(.45, .75, m.under(p, n, own)) * (1 - m.share(own, "tail_")))
         q = p - m.head
         h = smooth(.35, .75, m.share(own, "head"))
@@ -329,7 +329,7 @@ def deer_mouse():
 
 
 def cottontail():
-    hare("cottontail", "a58a70", "5f4c3a", "c4753f", .335, "8d745c")
+    hare("cottontail", "a58a70", "5f4c3a", "bb8357", .335, "8d745c", puff=True)
 
 
 def ground_squirrel():
@@ -343,7 +343,9 @@ def ground_squirrel():
         # Thirteen stripes: seven dark ones set with pale dots, and six plain pale ones between.
         f = turn / 15.0
         k = round(f)
-        within = smooth(.50, .36, abs(f - k))
+        # Every stripe tapers to a point at both ends.
+        end = min(smooth(-.17, -.09, p.z), smooth(.25, .16, p.z))
+        within = smooth(.50 * end, .36 * end - .02, abs(f - k))
         c = tone(buff)
         if k <= 6:
             if k % 2 == 0:
@@ -383,7 +385,7 @@ def raccoon():
 
     def coat(p, n, own, t):
         c = blend(gray, dark, .40 * smooth(.3, 1, n.y) + fur(p, .26, .30))
-        c = blend(c, "d5c9b8", .40 * dabs(p.x * 1.3 + p.y * .8, p.z * 1.3, 20, 6, .14, .60))
+        c = blend(c, "d5c9b8", .08 + .28 * flecks(p, .24))
         c = blend(c, "b8aa9b", .7 * smooth(.60, .85, m.under(p, n, own)) * (1 - m.share(own, "tail_")))
         # Five dark rings and a dark tip.
         along = (p.z - m.tail_at[0].z) / (m.tail_at[-1].z - m.tail_at[0].z)
@@ -427,7 +429,7 @@ def raccoon():
 
 def armadillo():
     m = Mammal("armadillo", hips=(.385, .285), chest=(.345, -.215), rump=.285, belly=.300, ribs=.255, head=(.350, -.540), skull=(.108, .102, .165),
-               muzzle=(.215, .056, .048, .055), legs=(.075, .056, .064), tail=(7, .92, .105, .088, .068, .052, .038, .026, .012, -.34), voxel=.0175, triangles=17000, neck=.74, waist=.05, brow=.12, feet=(1.3, 1.5), stance=.58)
+               muzzle=(.215, .056, .048, .055), legs=(.075, .056, .064), tail=(7, .92, .105, .088, .068, .052, .038, .026, .012, -.34), voxel=.0150, triangles=24000, neck=.74, waist=.05, brow=.12, feet=(1.3, 1.5), stance=.58, flare=.70)
     horn, dark, pale, skin = "9c8a76", "66564c", "d6c5a6", "cda48e"
     front, rear = -.150, .270
     count = 9
@@ -452,7 +454,7 @@ def armadillo():
         if front < p.z < rear:
             # Each band slides a little over the one behind it.
             f = (p.z - front) / (rear - front) * count
-            lift = .022 + .014 * (.5 - .5 * cos(tau * (f % 1)))
+            lift = .028 + .006 * (.5 - .5 * cos(tau * (f % 1)))
         return p + out * (lift * cover)
 
     def coat(p, n, own, t):
@@ -463,7 +465,7 @@ def armadillo():
         if p.z > -.44 and p.z < .61 and p.y > rim - .004 and m.share(own, "head", "tail_") < .5:
             if front < p.z < rear:
                 f = (p.z - front) / (rear - front) * count
-                shell = blend(blend(horn, pale, .60 * (.5 - .5 * cos(tau * (f % 1)))), dark, .85 * smooth(.30, .44, abs(f % 1 - .5)))
+                shell = blend(blend(horn, pale, .60 * (.5 - .5 * cos(tau * (f % 1)))), dark, .80 * smooth(.20, .46, abs(f % 1 - .5)))
             else:
                 # Rosettes, one beside the other.
                 row = p.z * 26
@@ -493,7 +495,7 @@ def armadillo():
 # --- Bugs -----------------------------------------------------------------------------------------
 
 def convergent_ladybug():
-    ladybug("convergent_ladybug", "d8593a", ((.14, .36, .034, .10), (.30, .62, .040, .11), (.36, .20, .036, .10), (.52, .66, .048, .12), (.58, .28, .048, .13), (.78, .52, .050, .13)), W=.086, lines=True)
+    ladybug("convergent_ladybug", "d8593a", ((.17, .40, .0042), (.32, .66, .0048), (.36, .22, .0045), (.52, .68, .0058), (.57, .28, .0062), (.77, .52, .0060)), W=.086, lines=True)
 
 
 def differential_grasshopper():
@@ -547,14 +549,14 @@ def dung_beetle():
 def rainbow_scarab():
     L, W, H = .205, .132, .088
     b = Bug("rainbow_scarab", length=L, width=W, height=H, clear=.022, feet=((.088, -.102), (.104, .004), (.092, .098)), thick=.0066, hips=[-.26, .0, .20])
-    green, blue, copper, gold, black = "3f9a63", "2f7f9a", "b0492f", "e0a24a", "352f35"
+    green, blue, copper, gold, black = "4a8a62", "3f7684", "a0523e", "c9975a", "352f35"
     floor = .022 + H * .24
     m = b.model
 
     def case(u, a):
         c = blend(green, blue, .65 * smooth(.35, .9, a) + .3 * smooth(.5, 1, u))
-        c = blend(c, "a7d28c", .45 * smooth(.30, .0, abs(a - .34)))
-        return blend(c, "235443", .65 * smooth(.70, .97, abs(sin(a * 14.0))) * smooth(.04, .12, u))
+        c = blend(c, "a7d28c", .25 * smooth(.30, .0, abs(a - .34)))
+        return blend(c, "2f5a4a", .65 * smooth(.70, .97, abs(sin(a * 14.0))) * smooth(.04, .12, u))
     for side, s in SIDES:
         b.dome("case_" + side, -L * .12, L * .50, W * .5, floor, .022 + H * .92, case, square=2.7, split=s, rows=40, around=60, peak=.38)
     b.dome("body", -L * .20, L * .485, W * .45, floor, .022 + H * .84, lambda u, a: blend(black, green, .4), square=2.6, belly=.36)
@@ -576,9 +578,9 @@ def rainbow_scarab():
     m.save()
 
 
-def carolina_mantis():
-    """It stands on four legs and folds the front pair under its chin."""
-    green, pale, brown, dark = "8f9d62", "cfd3a0", "9b8460", "5b4c3c"
+def mantis(name, green, pale, brown, dark, mottle=1.0, wing=.150, spot=False):
+    """It stands on four legs and folds the front pair under its chin. "wing" is how far back they
+    reach, and "spot" is the ring inside each front leg."""
     neck, chin = Vector((0, .098, .010)), Vector((0, .176, -.150))
     joints = {"body": (None, neck), "head": ("body", chin)}
     hips = {0: (.014, .150, -.118), 1: (.013, .088, .006), 2: (.013, .086, .034)}
@@ -590,7 +592,7 @@ def carolina_mantis():
                 x, y, z = spots[i]
                 joints["%s%d_%s" % (part, i, side)] = (above, (s * x, y, z))
         joints["feeler_" + side] = ("head", chin + Vector((s * .008, .018, -.012)))
-    m = Creature("carolina_mantis", joints)
+    m = Creature(name, joints)
     # A long chest that rises from the middle, wider where the arms are.
     for i in range(26):
         t = i / 25
@@ -609,35 +611,38 @@ def carolina_mantis():
 
     def coat(p, n, own):
         c = blend(green, pale, smooth(.1, -.7, n.y))
-        c = blend(c, brown, .55 * dabs(p.x * 9 + .3, p.z * 5, 5, 5, .45, .40))
+        c = blend(c, brown, .55 * mottle * dabs(p.x * 9 + .3, p.z * 5, 5, 5, .45, .40))
         if p.z > .03:
             c = blend(c, dark, .40 * smooth(.75, .98, sin(p.z * 210)))
         return blend(c, pale, .5 * smooth(.3, .8, own.get("head", 0)) * smooth(.02, -.02, p.y - chin.y))
     m.flesh(.0034, 7500, coat, grip=170)
     for side, s in SIDES:
-        m.orb("head", chin + Vector((s * .0262, .0155, -.0036)), (.0108, .0128, .0112), lambda out: blend(blend("b9c27a", "d8d79a", .4 * out.y), "2b2526", (1 - smooth(.26, .42, sqrt((out.x - s * .42) ** 2 + (out.y - .05) ** 2))) * (out.z < 0)), n=22)
+        m.orb("head", chin + Vector((s * .0232, .0135, -.0036)), (.0092, .0132, .0102), lambda out: blend(blend(blend(green, "c9d08a", .55), "e2e0a8", .35 * smooth(.1, .8, out.y)), "2b2526", (1 - smooth(.15, .24, sqrt((out.x - s * .42) ** 2 + (out.y - .05) ** 2))) * (out.z < 0)), n=22)
         # Wings like dry leaves, shorter than the body.
         rings = []
         for i in range(24):
             t = i / 23
-            z = .008 + .150 * t
+            z = .008 + wing * t
             y = neck.y + .0165 - .026 * t + .006 * sin(pi * t)
             half = .0225 * sqrt(max(0, 1 - max(0, (t - .55) / .45) ** 2.4)) * smooth(-.10, .22, t) + .0004
-            rings.append([(Vector((s * (.0035 + half * (.92 + cos(a))), y - .0105 * ((.92 + cos(a)) / 1.92) ** 2 * 1.5 + .0010 * sin(a), z)), blend(blend(green, brown, .35 + .3 * sin(t * 13 + 3 * cos(a))), pale, .7 * smooth(.88, .99, abs(sin(cos(a) * 5 + t * 1.5))))) for a in (tau * j / 18 for j in range(18))])
+            rings.append([(Vector((s * (.0035 + half * (.92 + cos(a))), y - .0105 * ((.92 + cos(a)) / 1.92) ** 2 * 1.5 + .0010 * sin(a), z)), blend(blend(green, brown, (.35 + .3 * sin(t * 13 + 3 * cos(a))) * mottle), pale, .7 * smooth(.88, .99, abs(sin(cos(a) * 5 + t * 1.5))))) for a in (tau * j / 18 for j in range(18))])
         m.surface(rings, "body")
         # Arms: a slim coxa down, a spiny thigh forward and up, and a hook folded back along it.
         hip, knee, toe = (m.at("%s0_%s" % (k, side)) for k in ("hip", "knee", "toe"))
         m.tube("hip0_" + side, [hip, hip.lerp(knee, .5) + Vector((s * .004, 0, .002)), knee], [.0080, .0074, .0060], green, 10)
-        m.tube("knee0_" + side, [knee, knee.lerp(toe, .35) + Vector((0, -.004, .003)), knee.lerp(toe, .75), toe], [.0066, .0098, .0072, .0046], lambda t: blend(green, brown, .6 * smooth(.4, .9, sin(t * 15))), 12, .62)
+        m.tube("knee0_" + side, [knee, knee.lerp(toe, .35) + Vector((0, -.004, .003)), knee.lerp(toe, .75), toe], [.0066, .0098, .0072, .0046], lambda t: blend(green, brown, .6 * mottle * smooth(.4, .9, sin(t * 15))), 12, .62)
         back = Vector((s * .0205, .108, -.142))
-        m.tube("toe0_" + side, [toe, toe.lerp(back, .5) + Vector((0, -.012, -.004)), back], [.0046, .0040, .0012], lambda t: blend(green, brown, .5), 9)
+        m.tube("toe0_" + side, [toe, toe.lerp(back, .5) + Vector((0, -.012, -.004)), back], [.0046, .0040, .0012], lambda t: blend(green, brown, .5 * mottle), 9)
+        if spot:
+            m.orb("hip0_" + side, hip.lerp(knee, .30) - Vector((s * .0045, 0, 0)), (.0042, .0075, .0062), dark, n=12)
+            m.orb("hip0_" + side, hip.lerp(knee, .30) - Vector((s * .0080, 0, 0)), (.0016, .0036, .0030), "f3ead2", n=10)
         for k in range(7):
             a = knee.lerp(toe, .30 + .09 * k) + Vector((-s * .001, -.0055, .0045))
             m.tube("knee0_" + side, [a, a + Vector((0, -.0085, .0040))], [.0013, .0002], dark, 5)
         for i in (1, 2):
             hip, knee, toe = (m.at("%s%d_%s" % (k, i, side)) for k in ("hip", "knee", "toe"))
             end = Vector((toe.x + s * .012, .002, toe.z + (.012 if i == 2 else -.012)))
-            band = lambda t: blend(green, brown, .75 * smooth(.2, .8, sin(t * 17)))
+            band = lambda t: blend(green, brown, .75 * mottle * smooth(.2, .8, sin(t * 17)))
             m.tube("hip%d_%s" % (i, side), [hip, hip.lerp(knee, .5) + Vector((0, .003, 0)), knee], [.0046, .0036, .0032], band, 8)
             m.tube("knee%d_%s" % (i, side), [knee, knee.lerp(toe, .5), toe], [.0032, .0026, .0022], band, 8)
             m.tube("toe%d_%s" % (i, side), [toe, toe.lerp(end, .6), end, end + Vector((s * .010, 0, .004 * (1 if i == 2 else -1)))], [.0022, .0018, .0018, .0008], brown, 6)
@@ -645,6 +650,10 @@ def carolina_mantis():
         m.tube("feeler_" + side, [root, root + Vector((s * .012, .038, -.026)), root + Vector((s * .034, .060, -.078))], [.0018, .0014, .0007], brown, 6)
     m.scale(1.25)
     m.save()
+
+
+def carolina_mantis():
+    mantis("carolina_mantis", "8f9d62", "cfd3a0", "9b8460", "5b4c3c")
 
 
 ALL = [red_tailed_hawk, burrowing_owl, snowy_owl, prairie_chicken, red_headed_woodpecker, bobwhite, meadowlark, groundhog, deer_mouse, cottontail, ground_squirrel, eastern_mole, raccoon, armadillo,

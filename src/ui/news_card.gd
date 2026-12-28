@@ -11,6 +11,8 @@ var lines: Array[String] = []
 var _title := Label.new()
 var _items := VBoxContainer.new()
 var _footer := Label.new()
+var _picture := TextureRect.new()
+var _folded_title := ""
 var _is_unread := false
 var _left := 0.0
 
@@ -30,12 +32,17 @@ func _init() -> void:
 	_footer.add_theme_font_override("font", CozyTheme.strong_font())
 	_footer.add_theme_font_size_override("font_size", 17)
 	_footer.add_theme_color_override("font_color", CozyTheme.FADED_INK)
-	column.add_child(_footer)
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	row.add_child(_picture)
+	_picture.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	row.add_child(_footer)
 	visible = false
 
 
 ## Fresh news, shown open.
 func show_news(title: String, news: Array[String]) -> void:
+	_folded_title = ""
 	_title.text = title
 	_is_unread = not news.is_empty()
 	_left = OPEN_SECONDS
@@ -57,6 +64,15 @@ func set_lines(news: Array[String]) -> void:
 		item.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
 		item.add_theme_font_size_override("font_size", 17)
 		_items.add_child(item)
+	_refresh()
+
+
+## Leave the garden in sight while a new friend arrives.
+func fold_note(title: String, icon: Texture2D) -> void:
+	_folded_title = title
+	_picture.texture = icon
+	_is_unread = true
+	_left = 0.0
 	_refresh()
 
 
@@ -92,5 +108,9 @@ func _refresh() -> void:
 	_title.visible = not is_folded
 	_items.visible = not is_folded
 	var count := "1 note" if lines.size() == 1 else "%d notes" % lines.size()
-	_footer.text = Controls.fill("{menu}   Read %s" % (count if is_folded or lines.size() > ITEMS_SHOWN else "in Today"))
+	_picture.visible = _folded_title != "" and _picture.texture != null
+	if _folded_title != "":
+		_footer.text = Controls.fill(_folded_title + "   ·   {menu}  Today")
+	else:
+		_footer.text = Controls.fill("{menu}   Read %s" % (count if is_folded or lines.size() > ITEMS_SHOWN else "in Today"))
 	reset_size()

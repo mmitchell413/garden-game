@@ -6,13 +6,23 @@ which src/world/fauna_model.gd grows out of the shoulders as the bird takes off.
 from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
 
 
+def along_curve(a, b, c, d, t):
+    """From b to c, on a curve that comes from a and goes on to d."""
+    return (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t * t + (b * 3 - a - c * 3 + d) * t * t * t) * .5
+
+
 class Bird:
+    ## Rows and columns of the closed wing. More of them draw its markings with a sharper edge.
+    crisp = (96, 60)
+    ## How much narrower the open wing gets on its way out, up to 1.
+    pointed = 0.0
+
     def __init__(self, name, *, height, tilt, length, girth, head, skull, tail, wing, hip=.0, legs=.12, grip=.035,
-                 depth=1.0, voxel=.02, triangles=9000, long_neck=None, slim=.05, thighs=.40, flank=.0):
+                 depth=1.0, voxel=.02, triangles=9000, long_neck=None, slim=.05, thighs=.40, flank=.0, flowing=False):
         """All in gnome heights. "tilt" is how upright it sits, in degrees. "head" is [y, z] of the
         middle of the skull, "skull" its radii. "tail" is [length, width, feathers], "wing" is
         [half span, breadth, fingers, finger length]. "long_neck" lists [y, z] of the bends of a
-        long one, from its root, and "slim" is how thick it gets."""
+        long one, from its root, and "slim" is how thick it gets. "flowing" rounds the bends off."""
         t = tilt * pi / 180
         self.axis = Vector((0, sin(t), -cos(t)))
         self.back = Vector((0, cos(t), sin(t)))
@@ -45,7 +55,7 @@ class Bird:
             joints["foot_" + side] = ("leg_" + side, Vector((leg.x, grip, leg.z - .01)))
         self.model = Creature(name, joints)
         self.voxel, self.triangles, self.legs, self.grip, self.thighs = voxel, triangles, legs, grip, thighs
-        self.flank = flank
+        self.flank, self.flowing = flank, flowing
         self._flesh()
 
     def on(self, along, over, x=0.0):
@@ -67,25 +77,35 @@ class Bird:
                 m.ball("body", self.on(along, over), g * r, (1, self.depth, self.depth))
         if self.bends:
             path = self.bends + [self.head]
+            if self.flowing:
+                m.limb("body", self.on(.22, -.02), path[0], g * .94, g * .74, steps=10)
             for i in range(len(path) - 1):
                 thick = [g * .74 if k == 0 else self.slim * (1.5 if k == 1 else 1) for k in (i, i + 1)]
-                m.limb("neck_%d" % i if i else "neck", path[i], path[i + 1], *thick, steps=10)
+                bone = "neck_%d" % i if i else "neck"
+                if not self.flowing:
+                    m.limb(bone, path[i], path[i + 1], *thick, steps=10)
+                    continue
+                ends = [path[max(0, min(len(path) - 1, k))] for k in (i - 1, i, i + 1, i + 2)]
+                for k in range(15):
+                    t = k / 15
+                    m.ball(bone, along_curve(*ends, t), thick[0] + (thick[1] - thick[0]) * smooth(0, 1, t ** (.62 if i == 0 else 1)))
         for i in range(0 if self.bends else 5):
             t = i / 4
-            m.ball("neck", self.on(.36, .02).lerp(self.head, t * .8), g * .76 * (1 - t) + min(self.skull[0], self.skull[1]) * .96 * t)
+            m.ball("neck", self.on(.36, .02).lerp(self.head, t * .8), g * .76 * (1 - t) + min(self.skull[0], self.skull[1]) * .90 * t)
         m.ball("head", self.head, 1.0, self.skull)
         if self.flank:
             # Loose belly feathers that hang over the thighs.
             m.ball("body", self.middle - Vector((0, g * self.flank, g * .10)), g * .84, (1.02, 1, 1.15))
         for s, side in ((-1, "l"), (1, "r")):
             hip = m.at("leg_" + side)
-            m.limb("leg_" + side, hip + Vector((0, g * .12, 0)), (hip.x, self.legs * .62 + self.grip, hip.z), g * self.thighs, g * self.thighs * .42 if not self.bends else self.slim * .62, steps=5 if not self.bends else 22)
+            m.limb("leg_" + side, hip + Vector((0, g * .12, 0)), (hip.x, self.legs * .62 + self.grip, hip.z), g * self.thighs * (1 if self.bends else .90), self.slim * .62 if self.bends else g * self.thighs * .58, steps=22 if self.bends else 9)
 
-    def cover(self, color, shape=None):
+    def cover(self, color, shape=None, grip=24.0):
         # The big birds have small enough triangles for their markings without a second round.
-        self.model.flesh(self.voxel, self.triangles, color, shape, finer=1)
+        self.model.flesh(self.voxel, self.triangles, color, shape, grip, finer=1)
 
-    def feet(self, skin="d9b25a", claw="4b4145", toes=(-.5, 0, .5, pi), reach=.13, thick=.017):
+    def feet(self, skin="d9b25a", claw="4b4145", toes=(-.5, 0, .5, pi), reach=.13, thick=.017, nail=1.0):
+        """"nail" makes the claws of a swimmer shorter."""
         m = self.model
         for side in "lr":
             foot = m.at("foot_" + side)
@@ -95,7 +115,7 @@ class Bird:
                 size = reach * (.72 if abs(turn) > 2 else 1)
                 m.tube("foot_" + side, [foot + Vector((0, .012, 0)), foot + way * size * .5 + Vector((0, .014, 0)), foot + way * size + Vector((0, -.012, 0))],
                        [thick * 1.15, thick * 1.1, thick * .9], skin, 8)
-                m.tube("foot_" + side, [foot + way * size * .93 + Vector((0, -.004, 0)), foot + way * size * 1.18 + Vector((0, -.008, 0)), foot + way * size * 1.28 + Vector((0, -.032, 0))],
+                m.tube("foot_" + side, [foot + way * size * .93 + Vector((0, -.004, 0)), foot + way * size * (.93 + .25 * nail) + Vector((0, -.008, 0)), foot + way * size * (.93 + .35 * nail) + Vector((0, -.012 - .020 * nail, 0))],
                        [thick * .8, thick * .55, thick * .12], claw, 7)
 
     def plume(self, bone, root, tip, width, color, over, thin=.09, curve=0.0, rows=11, sided=False):
@@ -129,12 +149,12 @@ class Bird:
     def folded(self, color, reach=1.0, broad=1.0, tuck=(-.56, .34)):
         """The closed wing: a long leaf that hugs the side, from the shoulder to the crossed tips.
         "tuck" says where on the body the tips end.
-        "color" gets how far down it is and how far from its front edge, both from 0 to 1."""
+        "color" gets how far down it is and how far below its edge on the back, both from 0 to 1."""
         for side, s in (("l", -1), ("r", 1)):
             top = self.on(.40, .02)
             end = self.on(*tuck) - self.axis * (self.tail[0] * .30 * reach)
             rings = []
-            steps, around = 52, 36
+            steps, around = self.crisp
             for i in range(steps + 1):
                 t = i / steps
                 wide = self.girth * broad * .74 * (sqrt(smooth(-.012, .26, t)) * (1 - .97 * smooth(.42, 1.04, t) ** 1.1))
@@ -157,8 +177,8 @@ class Bird:
                     hit = self.model.tree.ray_cast(line + way * self.girth * 3, -way)[0]
                     if hit:
                         # Three rows of feathers overlap like tiles, and the front edge sinks in.
-                        tier = (t + .035 * cos(c * 9)) / .19
-                        tile = .034 * (tier % 1) if tier < 3 else 0
+                        row, share = self._row(t, c)
+                        tile = .030 * share if row < 4 else 0
                         rest = (hit - line).length + self.girth * ((.13 * sqrt(max(0, 1 - c * c)) ** .8 * smooth(-.02, .22, t) + .012 + tile - .05 * (1 - smooth(.0, .10, t))) if sin(a) >= 0 else -.10)
                         hold = 1 - smooth(.55, .95, t)
                         x += (way.x * rest - x) * hold
@@ -169,10 +189,21 @@ class Bird:
             self.model.surface(rings, "fold_" + side)
 
     @staticmethod
-    def _tiled(c, t, across):
+    def _row(t, across):
+        """Which row of rounded feathers a point on the closed wing is in, and how far down it."""
+        last = 0.0
+        for row in range(4):
+            x = (across * 2 + .5 * (row % 2)) % 1 * 2 - 1
+            tip = .115 + .135 * row + .036 * (1 - x * x)
+            if t < tip:
+                return row, (t - last) / (tip - last)
+            last = tip
+        return 4, (t - last) / .15
+
+    def _tiled(self, c, t, across):
         """A soft shadow under the edge of each row of feathers."""
-        tier = (t + .035 * cos(across * 9)) / .19
-        return blend(c, tone(c, .70), .8 * smooth(.16, .0, tier % 1)) if .5 < tier < 3.5 else c
+        row, share = self._row(t, across)
+        return blend(c, tone(c, .76), .7 * smooth(.30, .0, share)) if row > 0 else c
 
     def open(self, top, under, sweep=.10):
         """The spread wing. Both paints get how far out and how far back a point is."""
@@ -220,6 +251,7 @@ class Bird:
                 length = breadth * .74 if outer == 0 else breadth * .74 + (finger * 1.26 - breadth * .74) * smooth(-.1, .80, outer) - finger * .16 * smooth(.80, 1, outer)
                 start = root + Vector((s * palm * t, breadth * .035 - .0022 * i * breadth, sweep * breadth * t - breadth * (.06 + .18 * outer)))
                 tip = start + Vector((s * cos(turn), -.02, sin(turn))) * length
+                length *= 1 - self.pointed * t * (1 - .45 * outer)
                 wide = breadth * .25 if outer == 0 else breadth * .27 + (finger * .23 - breadth * .27) * outer
                 shade = .55 + .4 * outer
 
@@ -312,7 +344,7 @@ def tawny_owl():
         return blend(col, cream, .9 * dabs(c * 1.0 + .5, t, 3, 8, .2, .28) * smooth(.62, .82, c) * smooth(.62, .4, t))
     b.folded(wing)
     b.fan(lambda k, t, u: blend(rust, dark, .55 * smooth(.2, .8, sin(t * 26))))
-    b.open(lambda t, c: blend(blend(rust, dark, .55 * smooth(.1, .8, sin(c * 17 + 2 * t))), dark, .35 * smooth(.45, .2, c)),
+    b.open(lambda t, c: blend(blend(rust, dark, .25), dark, .75 * dabs(t, c, 11, 7, .34, .30)),
            lambda t, c: blend(cream, "b08a64", .6 * smooth(.2, .8, sin(c * 15)) * smooth(.25, .5, c)))
     b.eyes(.44, .012, .062, "3a2620", .80)
     b.bill(.050, .040, "d8c08a", hook=.055, tip="c5ab74", y=-.030)
@@ -363,12 +395,12 @@ def barn_owl():
     b.cover(coat, shape)
 
     def wing(t, c):
-        col = blend(gold, gray, .55 * dabs(c, t, 4, 9, .45, .4) + .08)
-        col = blend(col, "fff6e4", .8 * dabs(c, t, 7, 14, .13, .2) * smooth(.75, .5, t))
+        col = blend(gold, gray, .45 * dabs(c, t, 4, 8, .45, .4) + .08)
+        col = blend(col, "fff6e4", .85 * dabs(c, t, 4, 8, .13, .16) * smooth(.75, .5, t))
         return blend(col, "7d6350", .5 * smooth(.55, .68, t) * smooth(.3, .9, sin(t * 44)))
     b.folded(wing)
     b.fan(lambda k, t, u: blend("e6c896", "9d7f60", .6 * smooth(.5, .95, sin(t * 20))))
-    b.open(lambda t, c: blend(blend(gold, gray, .4 * dabs(t, c, 9, 6, .45, .4)), "8a6a4c", .5 * smooth(.35, .5, c) * smooth(.4, .9, sin(c * 22))),
+    b.open(lambda t, c: blend(blend(blend(gold, gray, .4 * dabs(t, c, 9, 6, .45, .4)), "fff6e4", .8 * dabs(t, c, 9, 6, .12, .16) * smooth(.55, .45, c)), "8a6a4c", .6 * dabs(t, c, 12, 8, .34, .26) * smooth(.40, .5, c)),
            lambda t, c: blend(white, "d9c3a0", .25 * smooth(.6, 1, c)))
     b.eyes(.40, -.002, .042, "2a1f20", .85)
     b.bill(.035, .030, "e8d5b4", hook=.055, y=-.028)
@@ -452,7 +484,7 @@ def buzzard():
         return blend(col, dark, .7 * smooth(.55, .72, t) + .3 * smooth(.3, .0, c))
     b.folded(wing, 1.45)
     b.fan(lambda k, t, u: blend(blend("b4906c", dark, .5 * smooth(.3, .9, sin(t * 42))), dark, .85 * smooth(.84, .90, t) * smooth(.99, .95, t)))
-    b.open(lambda t, c: blend(blend(brown, dark, .5 * smooth(.45, .7, c)), dark, .75 * smooth(.72, .95, t)),
+    b.open(lambda t, c: blend(blend(brown, dark, .6 * dabs(t, c, 11, 7, .36, .30)), dark, .75 * smooth(.76, .97, t)),
            lambda t, c: blend(blend(blend(brown, cream, smooth(.32, .48, c)), dark, .55 * smooth(.45, .8, c) * smooth(.3, .9, sin(c * 38))), dark, max(.8 * smooth(.90, .97, c), .85 * smooth(.80, .97, t), .8 * (1 - smooth(.03, .08, sqrt((t - .50) ** 2 + (.35 * (c - .22)) ** 2))))))
     b.eyes(.88, .028, .046, "9a6238", .58, depth=.60, z=-.03)
     b.bill(.062, .062, "6a6468", hook=.095, tip="3a3438", y=-.018, cere="d9b45a", wide=.70)
@@ -490,9 +522,9 @@ def great_spotted_woodpecker():
         u, a = b.where(p)
         front = smooth(.42, .54, a)
         c = blend(blend(black, "5a5666", .5 * dabs(atan2(p.x, (p - b.middle).dot(b.back)) / tau, u, 13, 10, .40, .20)), buff, front)
-        # Red under the tail.
-        c = blend(c, red, smooth(.40, .52, a) * smooth(-.20, -.27, u + .35 * (1 - a)))
+        # Red between its legs and under the tail.
         c = blend(c, buff, smooth(.15, .45, own.get("leg_l", 0) + own.get("leg_r", 0)))
+        c = blend(c, red, smooth(.60, .72, a) * smooth(-.16, -.25, u))
         h = own.get("head", 0) + .6 * own.get("neck", 0)
         if h > .25:
             q = (p - b.head) / k
@@ -536,12 +568,11 @@ def green_woodpecker():
             face = blend(pale, green, smooth(.04, .09, q.z))
             crown = blend(red, "a13a37", .5 * dabs(q.x * 5, q.z * 5, 5, 4, .2, .3))
             face = blend(face, crown, smooth(.040, .052, q.y - .16 * max(0, q.z)))
-            # A dark mask round the eye, and a moustache with a red heart.
-            mask = sqrt(((q.z + .062) / .052) ** 2 + ((q.y - .014) / .034) ** 2)
+            # A dark mask round the eye, and the plain dark moustache of a hen.
+            mask = sqrt(((q.z + .066) / .042) ** 2 + ((q.y - .014) / .027) ** 2)
             face = blend(face, dark, 1 - smooth(.85, 1.1, mask))
-            beard = sqrt(((q.z + .056) / .058) ** 2 + ((q.y + .046 + .22 * (q.z + .04)) / .0105) ** 2)
-            face = blend(face, dark, (1 - smooth(.85, 1.15, beard)) * smooth(.02, .04, abs(q.x)))
-            face = blend(face, red, (1 - smooth(.55, .72, beard)) * smooth(.02, .04, abs(q.x)))
+            beard = sqrt(((q.z + .022) / .046) ** 2 + ((q.y + .048 + .40 * (q.z + .022)) / .0115) ** 2)
+            face = blend(face, dark, (1 - smooth(.75, 1.20, beard)) * smooth(.02, .04, abs(q.x)))
             c = blend(c, face, smooth(.25, .55, h))
         return c
 
@@ -619,8 +650,10 @@ def grey_heron():
 # --- Songbirds and a snipe ------------------------------------------------------------------------
 
 def songbird(name, k, coat, wing, tail, top, under, bill, deep, iris="2a1d1c", bill_color="5b5355", claws="7b6a62", tilt=46, girth=.150,
-             head=(.510, -.180), skull=(.115, .110, .122), fan=(.30, .15, 5), legs=.062, hook=0.0, eye=.025, eye_yaw=.92, climbs=False, wing_size=(.66, .32, 5, .22), drop=0.0, tuck=(-.56, .34), droop=0.0):
-    """Small birds of one build. The paints get colors in the same way as in Bird."""
+             head=(.510, -.180), skull=(.115, .110, .122), fan=(.30, .15, 5), legs=.062, hook=0.0, eye=.025, eye_yaw=.92, climbs=False, wing_size=(.66, .32, 5, .22), drop=0.0, tuck=(-.56, .34), droop=0.0, spread=None, crest=None, after=None, crisp=None):
+    """Small birds of one build. The paints get colors in the same way as in Bird. "spread" makes
+    the outer tail feathers longer than the middle ones, or shorter. "crest" lists [y, z] of the
+    root and the tip of a crest and its thickness there. "after" adds what only this bird has."""
     b = Bird(name, height=.6 * k, tilt=tilt, length=.50 * k, girth=girth * k, head=(head[0] * k, head[1] * k), skull=tuple(r * k for r in skull),
              tail=(fan[0] * k, fan[1] * k, fan[2]), wing=(wing_size[0] * k, wing_size[1] * k, wing_size[2], wing_size[3] * k), legs=legs * k, grip=.015 * k, voxel=.0118 * k, triangles=8000, thighs=.25, flank=0 if climbs else .52)
 
@@ -629,13 +662,20 @@ def songbird(name, k, coat, wing, tail, top, under, bill, deep, iris="2a1d1c", b
         across = atan2(p.x, (p - b.middle).dot(b.back)) / tau
         head = smooth(.25, .6, own.get("head", 0) + .55 * own.get("neck", 0))
         return coat((p - b.head) / k, u, a, across, head)
-    b.cover(color)
+    b.crisp = crisp or b.crisp
+    if crest:
+        (y, z), (high, far), thick, thin = crest
+        b.model.limb("head", b.head + Vector((0, y, z)) * k, b.head + Vector((0, high, far)) * k, thick * k, thin * k, (.62, 1, 1), 9)
+    # The face stays with the skull when the bird looks over its back.
+    b.cover(color, grip=72 / k)
     b.folded(wing, .85, 1.0, tuck)
-    b.fan(tail, droop, inside=-.10 if climbs else .03)
+    b.fan(tail, droop, inside=spread if spread is not None else -.10 if climbs else .03)
     b.open(top, under)
-    b.eyes(eye_yaw, .016 * k, eye * k, iris, .74, depth=.78, z=-.022 * k)
+    b.eyes(eye_yaw, .016 * k, eye * k, iris, .74, depth=.70, z=-.022 * k)
     b.bill(bill * k, deep * k, bill_color, hook=hook * k, y=(-.010 - drop) * k, wide=.86)
     b.feet(claws, toes=(-.42, 0, .42, pi), reach=.066 * k, thick=.0082 * k)
+    if after:
+        after(b, k)
     b.model.save()
 
 
@@ -697,7 +737,7 @@ def treecreeper():
         h = blend(h, white, (1 - smooth(.010, .020, abs(q.y - .040 - .10 * q.z))) * smooth(.03, .05, abs(q.x)))
         return blend(c, h, head)
     songbird("treecreeper", .88, coat, lambda t, c: blend(blend(brown, pale, .8 * dabs(c, t, 3, 6, .2, .35)), blend(dark, pale, smooth(.5, .9, sin(t * 48))), smooth(.45, .55, t)),
-             lambda j, t, u: blend("9b7a56", dark, .4 * smooth(.6, .9, abs(u))), lambda t, c: blend(brown, pale, .8 * (1 - smooth(.05, .09, abs(c - .55)))), lambda t, c: tone(white),
+             lambda j, t, u: blend("9b7a56", dark, .4 * smooth(.6, .9, abs(u))), lambda t, c: blend(blend(brown, pale, .75 * dabs(t, c, 10, 8, .2, .30) * smooth(.48, .40, c)), blend(dark, pale, .9 * dabs(t, c, 11, 6, .30, .24)), smooth(.42, .52, c)), lambda t, c: tone(white),
              .115, .0115, hook=.045, bill_color="6b5a50", tilt=76, girth=.128, head=(.560, -.085), skull=(.092, .088, .112), fan=(.36, .11, 5), eye=.021, climbs=True)
 
 
@@ -718,8 +758,8 @@ def snipe():
 
     def wing(t, c):
         col = blend(brown, dark, .85 * dabs(c, t, 3.4, 9, .40, .38))
-        return blend(col, straw, .9 * (1 - smooth(.05, .09, abs(c - .82))) * smooth(.75, .6, t) + .7 * dabs(c + .3, t, 3.4, 9, .16, .2))
-    songbird("snipe", 1.42, coat, wing, lambda j, t, u: blend("b5744a", dark, .8 * smooth(.2, .8, sin(t * 26))), lambda t, c: blend(blend(brown, dark, .6 * dabs(t, c, 9, 6, .4, .4)), white, .8 * smooth(.95, .99, c)),
+        return blend(col, straw, .9 * (1 - smooth(.05, .09, abs(c - .82))) * smooth(.75, .6, t) + .75 * dabs(c, t + .050, 3.4, 9, .42, .10))
+    songbird("snipe", 1.42, coat, wing, lambda j, t, u: blend("b5744a", dark, .8 * smooth(.2, .8, sin(t * 26))), lambda t, c: blend(blend(blend(brown, dark, .8 * dabs(t, c, 10, 7, .4, .34)), straw, .6 * dabs(t, c + .06, 10, 7, .4, .10)), white, .8 * smooth(.95, .99, c)),
              lambda t, c: blend(white, dark, .6 * dabs(t, c, 12, 7, .4, .3)), .30, .0145, bill_color="8a6d52", claws="8f9270", tilt=30, girth=.158, head=(.470, -.225), skull=(.092, .096, .120), fan=(.18, .15, 7), legs=.095, eye=.030, eye_yaw=1.12, drop=.008)
 
 

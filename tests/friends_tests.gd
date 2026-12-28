@@ -1,8 +1,10 @@
 extends Node
 ## How friendships with the companions grow, who helps today, Junior's arrival at the gate, Zen's stare and
-## Junior's nose. Run with tests/run.sh, at a fixed frame rate.
+## Junior's nose. Run with tests/run.sh, at a fixed frame rate. Name one of PARTS after "--" to run only
+## that, so that run.sh can do them side by side.
 
 const FPS := 60
+const PARTS := ["nose", "pets", "pebble", "hazel"]
 
 var _checks := 0
 var _failures := 0
@@ -17,23 +19,32 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _ready() -> void:
-	_test_friendship()
-	_test_saves()
-	await _test_arrival()
-	await _test_nose()
-	await _test_gift()
-	await _test_stare()
-	_test_recipes()
-	await _test_nests()
-	await _test_pebble_meeting()
-	await _test_pebble_pace()
-	await _test_pebble_post()
-	await _test_pebble_nest()
-	await _test_hazel_meeting()
-	await _test_hazel_stash()
-	await _test_hazel_nest()
-	_test_next_need()
-	await _test_rail()
+	var parts := Array(OS.get_cmdline_user_args())
+	if parts.is_empty():
+		parts = PARTS
+	for part: String in parts:
+		_check(part in PARTS, part + " is a part of these tests")
+	if "nose" in parts:
+		_test_friendship()
+		_test_saves()
+		await _test_nose()
+	if "pets" in parts:
+		await _test_arrival()
+		await _test_gift()
+		await _test_stare()
+		_test_recipes()
+		await _test_nests()
+		await _test_rail()
+	if "pebble" in parts:
+		await _test_pebble_meeting()
+		await _test_pebble_pace()
+		await _test_pebble_post()
+		await _test_pebble_nest()
+		_test_next_need()
+	if "hazel" in parts:
+		await _test_hazel_meeting()
+		await _test_hazel_stash()
+		await _test_hazel_nest()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures else 0)
 
@@ -163,6 +174,7 @@ func _test_nose() -> void:
 	# A stroke and a wave both count for more than a scent.
 	await _begin({"zen": 1, "junior": 3})
 	_put(Vector2(-6, -16))
+	_world._junior._turn_up(_world.own_gnome(), Place.here.map())
 	await _run(0.5)
 	_world._junior._scent_wait = 0.0
 	await _run(8.0, func() -> bool: return _world._junior._mode == Pet.Mode.LEAD)

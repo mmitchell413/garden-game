@@ -28,6 +28,19 @@ var letters: Array[Dictionary] = []
 var pending: Dictionary[String, int] = {}
 
 
+## A postscript belongs to the original letter, even long after the gift is collected.
+static func body(entry: Dictionary) -> String:
+	var text: String = LETTERS[entry.id][2]
+	if entry.id == "welcome" and entry.place == Place.HOME and entry.day == 2:
+		text += "\n\nP.S. I saw a blue feather by your mailbox. Have a peek under the leaves on the way to the gate!"
+	return text
+
+
+func is_only_gift(index: int) -> bool:
+	var letter: Array = LETTERS[letters[index].id]
+	return index == 0 and pending.size() == 1 and pending.get(letter[3]) == letter[4]
+
+
 func deliver(day: DayWeather, place: String, night: int) -> String:
 	var recent := letters.map(func(entry: Dictionary) -> String: return entry.id)
 	var id: String = WEATHER.get(day.kind, "")

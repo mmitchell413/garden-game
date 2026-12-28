@@ -24,6 +24,7 @@ signal garden_changed(patch: Dictionary)
 signal tool_used(id: int, tool: Garden.Tool, spot: Vector2)
 ## A line for this player alone, such as what they just picked.
 signal told(text: String)
+signal save_failed(error: Error)
 signal sleepers_changed
 signal seats_changed
 signal permissions_changed
@@ -49,7 +50,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 58
+const PROTOCOL := 59
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -148,6 +149,7 @@ var _curtain_left := 0.0
 
 
 func _ready() -> void:
+	garden_changed.connect(_file_notes)
 	garden_replaced.connect(func() -> void:
 		aiming = Vector2i.ZERO
 		lanes.clear()
@@ -280,8 +282,9 @@ func join(address: String, profile: Dictionary, port := DEFAULT_PORT, key := 0) 
 	return OK
 
 
-func leave() -> void:
-	_reset()
+## A successful final write or an explicit discard has already settled the save.
+func leave(save := true) -> void:
+	_reset(save)
 
 
 ## Shares where this player's gnome is. Called often, so lost updates are fine.
@@ -396,10 +399,7 @@ func _stroke_pet(id: String, by: int) -> void:
 		return
 	market.last_petted = id
 	var news := market.befriend(id)
-	_spread_patch({"market": market.to_dictionary()})
-	# Everybody shares the friendship, so everybody hears of it.
-	for other: int in roster:
-		_say_to(other, news)
+	_spread_patch({"market": market.to_dictionary(), "clover": news})
 	save_garden()
 
 
@@ -555,14 +555,16 @@ func _sum_up_others() -> void:
 		garden.growing_elsewhere.append_array(left.nearly_ready())
 
 
-func save_garden() -> void:
+## Guests and gardens without a local save have nothing to write.
+func save_garden() -> Error:
 	_autosave_left = AUTOSAVE_SECONDS
 	if _save_path == "" or not is_host():
-		return
+		return OK
 	var error := save_copy(_save_path)
 	if error != OK:
 		push_warning("Could not save the garden: %s" % error_string(error))
-		told.emit("The garden could not be saved. Is the disk full?")
+		save_failed.emit(error)
+	return error
 
 
 ## Writes the garden as it is now to any file. A guest's copy has only the garden they are in.
@@ -1237,7 +1239,7 @@ static func _finite(value: Variant) -> float:
 	return value if value is float and is_finite(value) else 0.0
 
 
-func _reset() -> void:
+func _reset(save := true) -> void:
 	_host_feet = Vector2.INF
 	_host_stand = Vector3.INF
 	_departure_pending = false
@@ -1245,7 +1247,8 @@ func _reset() -> void:
 	_echo_left = 0.0
 	_rods.clear()
 	_sync_float(FloatState.IDLE, 0)
-	save_garden()
+	if save:
+		save_garden()
 	_save_path = ""
 	is_talking = false
 	doorway.shut()
@@ -1350,6 +1353,30 @@ func _let_it_rain() -> void:
 	_spread_patch(garden.soak(due))
 
 
+## Read the same events on both sides, after the new market has been applied.
+func _file_notes(patch: Dictionary) -> void:
+	var notes := garden.market.todays_notes
+	var lines: Array[String] = []
+	for key: String in ["discovery", "clover"]:
+		if patch.get(key, "") != "":
+			lines.append_array(patch[key].split("\n", false))
+	var material := ""
+	if patch.get("gathered", {}).get("first", false):
+		material = patch.gathered.kind
+	elif patch.get("first_wax", false):
+		material = "beeswax"
+	if material != "":
+		var recipes := garden.market.recipes_brought_by(material)
+		if not recipes.is_empty():
+			var names: Array[String] = []
+			for recipe in recipes:
+				names.append(PieceKind.find(recipe).label())
+			lines.append("New in Craft · " + ", ".join(names))
+	for line in lines:
+		if line not in notes:
+			notes.push_front(line)
+
+
 func _apply_tool(id: int, tool: Garden.Tool, spot: Vector2, seed_id: String, count := 1) -> void:
 	if sleepers.has(id) or (tool == Garden.Tool.SHOVEL and not may_dig_up(id, garden.plant_at(spot))):
 		return
@@ -1365,8 +1392,11 @@ func _apply_tool(id: int, tool: Garden.Tool, spot: Vector2, seed_id: String, cou
 		patch["market"] = garden.market.to_dictionary()
 	var say: String = patch.get("say", "")
 	patch.erase("say")
-	if say != "" and patch.get("clover", "") != "":
-		say += "\n" + patch.clover
+	if patch.has("record"):
+		# The picker gets either a keepsake or a routine measurement, never both.
+		patch.record["picking"] = say.get_slice("\n", 0)
+		patch.record["report"] = say
+		say = ""
 	garden_changed.emit(patch)
 	tool_used.emit(id, tool, spot)
 	for guest in _guest_ids():

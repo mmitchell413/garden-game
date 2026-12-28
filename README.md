@@ -1,4 +1,4 @@
-# Garden Game
+# Gnomegrown
 
 A cozy gardening game for one to four garden gnomes, made with Godot 4.8. Plants
 follow real biology, scaled so that a season lasts 28 days.
@@ -62,7 +62,7 @@ fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame 
 cottage** to put a favorite on an easel by the door. Take as many photos as you like. They stay
 on this device across gardens and co-op games.
 
-Choose **Wardrobe** on the title screen, or **Game → My gnome** in the garden, to
+Choose **Name & wardrobe** on the title screen, or **Game → My gnome** in the garden, to
 set your gnome's gender, hair, beard, hat and clothes. Tops, bottoms and shoes go together in any
 combination, each in a color of its own, and friends see the change at once. Every gender can wear
 everything. Two friends in the same garden never wear the same hat, so you can tell each other apart.
@@ -75,9 +75,17 @@ working until nothing is left. Whatever is still there at midnight is gone, and 
 Press **I** or D-pad down for the inventory, which everyone in the garden shares. The shovel and
 trowel open **Seeds** at the packet in hand. The basket opens **Harvest**, where you can see who
 wants each crop and how much the spares would sell for. The hatchet and pick open **Materials**.
-**Tab** returns to your last page, or the morning news if you haven't read it yet.
+
+In **Seeds**, the green **In hand** ribbon marks your packet. The stitched border follows
+the packet you’re looking at. Choose **Take** to switch packets and return with the trowel.
+**Plant now** filters out crops at risk of frost. You can still take them from **All**.
+
+**Tab** returns to your last page, or to **Today** if you have unread news. Today keeps
+discoveries, new recipes and companion notes until morning. Open **Journal** while a
+harvest medal is showing to go straight to its record.
 Use the arrows to look around. Press **Enter** or the controller’s accept button to move from
-a tile to its action, then press again to use it.
+a tile to its action, then press again to use it. **Esc** or **B** goes back one step,
+including from an action to its tile, a growing guide to its packet, or a story to the stall.
 
 Under **Craft**, choose a shelf, search by ingredient, or select **Can make**. **Page Up** and
 **Page Down** jump between shelves. If the last crafted piece runs out while building, press
@@ -167,8 +175,8 @@ scientific name. The garden brings together wildlife from different parts of the
 world, with visit times and fishing seasons set for the game.
 
 Check **Journal → Wildlife** for the gardens and dates where each species visits.
-Open the camera with **P** or D-pad left. Get within **3 m of a bug or frog** or **6 m of
-a bird** and center it with a clear view. When the finder says **Ready for journal**,
+Open the camera with **P** or D-pad left. Get within **3 m of a bug**, or **5 to 12 m
+of a bigger animal**, and center it with a clear view. When the finder says **Ready for journal**,
 take the photo. Zoom helps you frame the animal, but you still need to walk close.
 A saved portrait records the species for everyone. You can delete the print later
 without losing the journal entry.
@@ -179,14 +187,17 @@ haunts. They walk and climb, or fly from perch to perch, and everyone in the gar
 same animal in the same place. Common ones come on six days in ten, uncommon ones on one in
 four, rare ones on one in twelve, and very rare ones about one day in forty. There is no button
 to press on them. Watch, keep a clear view and take a photo. **Journal → Wildlife** has them
-under Bugs, Birds, Mammals, Frogs & snakes and Water life. It says when and where to look, and keeps count of the days you
+under Bugs, Birds, Mammals, Frogs & reptiles and Water life. It says when and where to look, and keeps count of the days you
 met each one. **More wander Prairie Rise**, from a burrowing owl at its front door to a
 tumblebug with its ball and a painted turtle by the pond, and **more still in Mossy Wood**:
 bald eagles, a flying squirrel that glides from fir to fir, salmon in the creek, salamanders on
-damp ground and slugs after rain.
+damp ground and slugs after rain. **Seaside Terrace** has flamingos, a dormouse in the olives and
+rock pools where crabs, starfish and prawns go about their day at low tide. **Alpine Ledge** has
+marmots, a pika that carries hay, and an eagle above the peaks. On **Lagoon Isle** pelicans dive,
+a kinkajou hangs by its tail, leafcutter ants march, and the reef fills up as your corals grow.
 
 Every garden has something new each morning. In Cottage Hollow it is an outing, and in the
-other five one of **39 things to find**, from a hermit crab in a rock pool to an antler in the
+other five one of **36 things to find**, from a scallop shell on the beach to an antler in the
 moss. The note at the top left says where to look, and **Journal → Wildlife → Finds** keeps
 what you learn. A find you miss costs nothing and comes round again.
 
@@ -270,8 +281,8 @@ rail while you work near it. At step 5 you can frame a portrait of each for the 
 Open **Journal → Companions** with **J** to choose who comes along: Zen, Junior, Clover, Pebble and Hazel, together or not at all.
 Choose **Stay here** to keep an animal in their current spot. Clover finishes landing
 and the others can still be petted. They wait there even if you travel or reload the garden.
-Choose **Follow me** to bring them back, **Put away** to take them out of view,
-or **Call out** to have them join you again. Everyone in co-op shares these choices.
+Choose **Follow me** to bring them back, **Take a break** to let them rest out of view,
+or call them back to have them join you again. Everyone in co-op shares these choices.
 Clover keeps finding seeds while she waits or is away.
 
 Look for the red flag beside the cottage after your first night. Face the mailbox and
@@ -309,9 +320,14 @@ an Xbox controller.
 | A | Hop |
 | X | Talk, sleep, travel or brush flowers. Move a piece while building |
 | Y | Next seed packet. Turn a piece while building. Say yes to a trip |
-| B | Close a page. Hold to take a piece back. Say no to a trip |
+| B | Go back one step. In the garden, hold to take a piece back or decline a visible trip invitation |
 | D-pad | Left for the camera, up to build, down for the inventory, right to let an hour pass. Left and right change group while building |
 | View and Menu | The menu, and friends and settings |
+
+The illustrated packet above the tools shows your crop and how many are left. With the
+shovel or trowel, press **R** or **Y** to cycle through stocked packets. Using the last
+seed leaves the empty packet in hand until you choose another. If the seed box is empty,
+visit Pip at the market.
 
 Dig a hole anywhere in a bed, plant in it with the trowel and water it. The circles on
 the soil show how much room the seeds in your hand like, from 2 inches for a radish to
@@ -460,11 +476,22 @@ glasshouse over their bed, a lotus needs a pond, and shade plants like shade clo
 Each day has its own weather. Rain waters the beds, heat dries it, and frost nips tender plants
 in early spring and from mid autumn. A hard frost ends them. The forecast is always right.
 
-The garden is saved on the host's computer as `garden.save`, in Godot's user data folder for
-the game. Starting a new garden keeps the old file beside it with the date added to its name.
+Use **Start gardening** or **Continue alone** to open the garden on the title page.
+Under **Choose or start a garden**, select an existing garden or choose **Start a new garden**
+and give it a name. Each garden has its own save. The host's Godot user data folder holds each game
+separately as `garden.save`, `garden-2.save`, and so on. Use **Name garden** or **Rename**
+below the selector to give a garden a name of up to 24 characters. Include the matching
+`.save.name` file when transferring a named save.
 
-To play together, one person chooses **Host up to three friends** (**Host this garden for friends** with a save), or opens a garden they are
-already in from the menu (Esc, then Friends). That page shows the address friends at home type in.
+When the game cannot save, the garden stays open. Choose **Try again** after checking
+the save folder and available space, or **Stay here** to continue. Leaving without saving
+requires a separate confirmation and loses changes since your last successful save.
+
+For co-op, choose **Play with friends**. Enter an invite and press **Visit**, or choose
+**Host up to three friends** (**Host this garden for friends** with a save).
+You can also invite friends from inside a garden with **Esc → Friends**. That page shows
+the address friends at home type in. When a friend suggests a trip with a menu open,
+choose a reply on the page. Back leaves the invitation unanswered.
 
 For friends anywhere else, the host presses **Invite friends over the internet** there and sends
 them the code. The game asks the home router to let friends in through UDP port 24560, with
@@ -605,7 +632,8 @@ the notes and the tools that let Claude look at the running game and play a copy
 `tools/icons/bake_icons.gd` photographs the materials and craftable pieces for the inventory. Run it
 again after changing one of their models. `tools/models/gathering.py` builds those models.
 
-The wandering animals are built by `python3 tools/models/fauna.py`, or
+The wandering animals, the songbirds, the pond's fish, the bees, butterflies, dragonflies, the
+snail and the ladybug are built by `python3 tools/models/fauna.py`, or
 `python3 tools/models/fauna.py -- rabbit` for one of them, and their burrows by
 `tools/models/dens.py`. Both need Blender 5.3 or `pip install bpy`. Then import, and run
 `godot --path . tools/icons/bake_fauna.tscn` for the journal pictures. Their names, hours, haunts

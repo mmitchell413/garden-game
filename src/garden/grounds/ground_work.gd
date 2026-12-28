@@ -60,6 +60,15 @@ static func add_material(market: Market, id: String, count: int) -> void:
 	market.materials[id] = market.materials.get(id, 0) + count
 
 
+## The rarest animal of the day comes first, because the card is short and it is gone tomorrow.
+static func with_clue(garden: String, lines: PackedStringArray, day: int, market: Market, weather: Weather) -> PackedStringArray:
+	var is_stormy := weather.on(day).kind == DayWeather.Kind.STORM if weather else false
+	var clue := Fauna.news(garden, day, market.grounds, is_stormy, lines.is_empty(), market.finds, Fauna.guests(garden, day, market))
+	if clue != "":
+		lines.insert(0, clue)
+	return lines
+
+
 # --- What each garden answers for itself ----------------------------------------------------------
 
 ## Sets up a ground when its gate opens.
@@ -94,6 +103,11 @@ static func act(_what: String, _day: int, _hour: float, _market: Market) -> Dict
 ## What to say near a spot where there is nothing to do right now, or "".
 static func hint(_what: String, _day: int, _hour: float, _market: Market) -> String:
 	return ""
+
+
+## The animals that are sure to come today, for src/garden/fauna.gd.
+static func guests(_day: int, _market: Market) -> Array[String]:
+	return []
 
 
 ## The morning's news about the grounds that are open.

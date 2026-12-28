@@ -14,13 +14,23 @@ const DEV_CONSOLE := "res://tools/devconsole/devconsole.gd"
 @onready var world: World = $World
 @onready var _screen: CanvasLayer = $Screen
 
+enum Exit { STAY, TITLE, QUIT }
+
+var _recovery := preload("res://src/ui/paper_dialog.gd").new()
+var _destination := Exit.STAY
+var _opened_for_save := false
+var _last_error := OK
+var _auto_quit := true
 var _port := Session.DEFAULT_PORT
+var _slot := 0
 var _menu := MainMenu.new()
 var _hud := Hud.new()
 var _photos := preload("res://src/ui/photo_mode.gd").new()
 
 
 func _ready() -> void:
+	_auto_quit = get_tree().auto_accept_quit
+	get_tree().auto_accept_quit = false
 	_read_options()
 	Settings.changed.connect(_match_settings)
 	_match_settings()
@@ -28,6 +38,9 @@ func _ready() -> void:
 	_photos.setup(world, _hud)
 	_screen.add_child(_hud)
 	_screen.add_child(_menu)
+	_screen.add_child(_recovery)
+	_recovery.canceled.connect(_stay)
+	Session.save_failed.connect(_save_failed)
 	_hud.visible = false
 	if OS.is_debug_build() and ResourceLoader.exists(GALLERY):
 		_add_gallery_button()
@@ -40,8 +53,8 @@ func _ready() -> void:
 	_menu.host_chosen.connect(_start_host)
 	_menu.join_chosen.connect(_start_join)
 	_menu.join_canceled.connect(_return_to_menu)
-	_menu.start_over_chosen.connect(_start_over)
-	_hud.menu.left.connect(_return_to_menu)
+	_menu.garden_chosen.connect(_select_garden)
+	_hud.menu.left.connect(_try_save.bind(Exit.TITLE))
 	_hud.menu.camera_requested.connect(_open_camera)
 	_hud.menu.friends.port = _port
 	_hud.menu.photos.use(_photos.album, world)
@@ -82,7 +95,7 @@ func _match_settings() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not Session.is_active():
+	if _recovery.visible or not Session.is_active():
 		return
 	if _photos.visible:
 		_photos.handle(event)
@@ -121,12 +134,17 @@ func _open_menu(event: InputEvent) -> bool:
 	return false
 
 
+func _exit_tree() -> void:
+	get_tree().auto_accept_quit = _auto_quit
+
+
 func _notification(what: int) -> void:
+	if what not in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_FOCUS_OUT] or not is_node_ready() or _recovery.visible:
+		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		Session.save_garden()
-		Settings.save()
+		_try_save(Exit.QUIT)
 	# Release the mouse when the player switches to another window.
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if Session.is_active() and DisplayServer.get_name() != "headless" and not Controls.ignores_focus:
 			_photos.close()
 			_hud.open_menu("game")
@@ -167,26 +185,38 @@ func _start_host() -> void:
 
 
 func _open_saved_garden() -> void:
-	if not Session.keep_garden_at(GardenStore.DEFAULT_PATH):
+	if not Session.keep_garden_at(GardenStore.slot_path(_slot)):
 		Session.told.emit.call_deferred("The saved garden could not be read, so it was set aside and a new one started.")
 
 
-func _start_over() -> void:
-	GardenStore.set_aside()
+func _select_garden(slot: int) -> void:
+	_slot = slot
 	_refresh_saved_garden()
-	_menu.show_status("Your new garden is ready. The old one is kept in the save folder.")
-	_menu.focus_first()
 
 
 func _refresh_saved_garden() -> void:
-	var saved := GardenStore.open()
+	var slots := GardenStore.slots()
+	if _slot == 0:
+		_slot = 1
+		var latest := -1
+		for slot in slots:
+			var path := GardenStore.slot_path(slot)
+			if not FileAccess.file_exists(path):
+				path += ".old" if GardenStore.exists(path) else ".name"
+			var modified := FileAccess.get_modified_time(path)
+			if modified >= latest:
+				latest = modified
+				_slot = slot
+	if not slots.has(_slot):
+		slots.append(_slot)
+	var saved := GardenStore.open(GardenStore.slot_path(_slot))
 	# The garden you left shows behind the menu.
 	if saved.is_empty():
 		Session.leave()
 		Session.garden_replaced.emit()
 	else:
 		Session.show_saved(saved)
-	_menu.set_saved_garden("" if saved.is_empty() else "%s, %s" % [Place.here.title, GardenCalendar.label(saved["day"])])
+	_menu.set_saved_garden(slots, _slot, "" if saved.is_empty() else "%s · %s" % [Place.here.title, GardenCalendar.label(saved["day"])])
 
 
 func _start_join(address: String) -> void:
@@ -216,17 +246,79 @@ func _enter_garden() -> void:
 	_capture_mouse()
 
 
-func _return_to_menu(message := "") -> void:
+## Saving is synchronous. Never unload a live garden while recovery is on screen.
+func _try_save(destination: Exit) -> void:
+	_destination = destination
+	if Session.save_garden() == OK:
+		_finish_exit()
+
+
+func _save_failed(error: Error) -> void:
+	if not _hud.visible:
+		return
+	_last_error = error
+	if not _recovery.visible:
+		_photos.close()
+		_opened_for_save = not _hud.is_card_open()
+		if _opened_for_save:
+			_hud.open_menu("game")
+		Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_show_recovery()
+
+
+func _show_recovery(discard := false) -> void:
+	MenuParts.clear(_recovery.body)
+	MenuParts.clear(_recovery.actions)
+	if discard:
+		_recovery.body.add_child(CozyTheme.note("You’ll lose everything since the last successful save. This can’t be undone."))
+		var back := CozyTheme.secondary(CozyTheme.button("Go back", _show_recovery))
+		_recovery.actions.add_child(back)
+		_recovery.actions.add_child(CozyTheme.secondary(CozyTheme.button("Discard changes and leave", _finish_exit)))
+		_recovery.present(_hud, "Leave without saving?", back)
+		return
+	_recovery.body.add_child(CozyTheme.note("Your garden is still open. Check the save folder and free space, then try again."))
+	_recovery.body.add_child(CozyTheme.note("Save error · " + error_string(_last_error)))
+	if _destination != Exit.STAY:
+		_recovery.actions.add_child(CozyTheme.secondary(CozyTheme.button("Leave without saving…", _show_recovery.bind(true))))
+	_recovery.actions.add_child(CozyTheme.secondary(CozyTheme.button("Stay here", _stay)))
+	var retry := CozyTheme.button("Try again", _try_save.bind(_destination))
+	_recovery.actions.add_child(retry)
+	_recovery.present(_hud, "We couldn’t save your garden", retry)
+
+
+func _stay() -> void:
+	_recovery.dismiss()
+	if _opened_for_save:
+		_hud.menu.close()
+		_opened_for_save = false
+	_destination = Exit.STAY
+
+
+func _finish_exit() -> void:
+	var destination := _destination
+	if _recovery.visible:
+		_stay()
+	_destination = Exit.STAY
+	if destination == Exit.QUIT:
+		Settings.save()
+		get_tree().quit()
+	elif destination == Exit.TITLE:
+		_return_to_menu("", false)
+	else:
+		Session.told.emit("Your garden is saved.")
+
+
+func _return_to_menu(message := "", save := true) -> void:
 	_photos.close()
 	_hud.close_cards()
-	Session.leave()
+	Session.leave(save)
 	world.leave()
 	_hud.visible = false
 	_menu.visible = true
 	_menu.process_mode = Node.PROCESS_MODE_INHERIT
 	_refresh_saved_garden()
-	_menu.show_status(message)
 	_menu.focus_first()
+	_menu.show_status(message)
 	Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 

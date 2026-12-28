@@ -161,6 +161,27 @@ def mole_hill():
             m.strip(last,row)
         last = row
     m.cap(last)
+    # A neck of turf runs out from the dome to the back of the arch stones, so the
+    # door is set into the hill. Each section is (depth, half width, height of the crown),
+    # from the arch back into the dome.
+    hood = [(1.16,1.6,2.66),(1.08,1.73,2.79),(.7,1.93,2.88),(.1,2.12,2.82),
+            (-.6,2.2,2.6),(-1.3,1.9,2.05)]
+    def neck(a,half,crown,z):
+        # A rounded arch that stays just outside the door ring and meets the ground.
+        x = copysign(abs(cos(a))**.75,cos(a))*half
+        y = -.3+(crown+.3)*max(0,sin(a))**.75
+        ripple = 1+(.035*sin(9*a+4*z)+.018*sin(17*a-3*z) if z<1 else 0)
+        return (x*ripple,y*ripple,z)
+    for j,(z,half,crown) in enumerate(hood):
+        row = []
+        for i in range(41):
+            a = pi*i/40
+            shade = .78+.25*sin(a)+.06*sin(5*a+3*z)
+            row.append(m.point(neck(a,half,crown,z),paint("98ac51",shade)))
+        if j:
+            for n in range(1,41):
+                m.faces.extend([(last[n-1],row[n-1],row[n]),(row[n],last[n],last[n-1])])
+        last = row
     turf = len(m.points)
     # Uneven fans of bent blades catch the skyline and spill down the flanks.
     for i in range(410):
@@ -175,6 +196,22 @@ def mole_hill():
             side = (.028*sin(b),0,.028*cos(b))
             mid = add(root,mul((cos(b),1,-sin(b)),length*.51))
             tip = add(root,mul((cos(b),.83+.24*cos(i),-sin(b)),length))
+            color = rng.choice(("adc34f","809733","c5c960","91b34d"))
+            k = len(m.points)
+            for p,s in [(root,.52),(add(mid,side),.88),(tip,1.17),(add(mid,mul(side,-1)),.91)]:
+                m.point(p,paint(color,s))
+            m.faces.extend([(k,k+1,k+2),(k,k+2,k+3)])
+    for i in range(150):
+        a,z = rng.uniform(.12,pi-.12),rng.uniform(-.9,1.04)
+        half,crown = (1.98,2.84) if z>0 else (2.14,2.66)
+        x,y,_ = neck(a,half,crown,z)
+        out = unit((cos(a),sin(a),0))
+        for j in (-1,0,1):
+            length = rng.uniform(.096,.2)
+            side = (-.028*out[1],.028*out[0],0)
+            root = (x*.985,y*.985-.02,z+j*.04)
+            mid = add(root,mul(add(out,(0,0,j*.6)),length*.51))
+            tip = add(root,mul(add(out,(0,.2,j*.8)),length))
             color = rng.choice(("adc34f","809733","c5c960","91b34d"))
             k = len(m.points)
             for p,s in [(root,.52),(add(mid,side),.88),(tip,1.17),(add(mid,mul(side,-1)),.91)]:

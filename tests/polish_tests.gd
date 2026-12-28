@@ -48,9 +48,11 @@ func _ready() -> void:
 	_test_journal_ui()
 	_test_wardrobe()
 	await _test_inventory()
+	await _test_seed_packets()
 	await _test_shared_stock()
 	_test_nodes_view()
 	await _test_garden_menu()
+	await _test_decisions()
 	_test_older_keys()
 	_test_door()
 	_test_opening_to_friends()
@@ -600,18 +602,20 @@ func _test_meadow() -> void:
 
 
 func _test_butterfly_wings() -> void:
-	const Flight := preload("res://src/world/butterfly_flight.gd")
-	const Visitors := preload("res://src/world/visitors.gd")
-	var wings := [Visitors.BUTTERFLY_WING] + Flight.WINGS
-	for pattern in wings.size():
-		var arrays := GardenKit.mesh(wings[pattern]).surface_get_arrays(0)
-		var coords: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-		var lobes := {}
-		var valid: bool = coords.size() == arrays[Mesh.ARRAY_VERTEX].size()
-		for uv in coords:
-			valid = valid and roundi(uv.x) == 10 and roundi(absf(uv.y) / 4.0) == pattern + 1
-			lobes[signi(roundi(uv.y))] = true
-		_check(valid and lobes.has_all([-1, 1]), "forewing and hindwing share pattern %d" % pattern)
+	const Guide := preload("res://src/garden/field_guide.gd")
+	_equal(Guide.BUG_BODIES.size(), Market.WINGS.NAMES.size(), "every insect has a body of its own")
+	_equal(Guide.BUG_WINGS.size(), Market.WINGS.NAMES.size(), "every insect has wings of its own")
+	var known := {}
+	for wing: PackedScene in Guide.BUG_WINGS:
+		var arrays := GardenKit.mesh(wing).surface_get_arrays(0)
+		var colors := {}
+		for color: Color in arrays[Mesh.ARRAY_COLOR]:
+			colors[color] = true
+		var box := GardenKit.mesh(wing).get_aabb()
+		var id := wing.resource_path.get_file()
+		_check(colors.size() > 20 and box.position.x > -0.02, "%s is a painted right wing" % id)
+		known[hash(arrays[Mesh.ARRAY_COLOR])] = true
+	_check(known.size() > Guide.BUG_WINGS.size() - 8, "only bees with clear wings share a wing pattern")
 
 
 func _test_wildlife_motion() -> void:
@@ -622,15 +626,23 @@ func _test_wildlife_motion() -> void:
 	add_child(bird)
 	var landing := Vector3(2, 0.3, -1)
 	bird.fly_to(landing)
+	var rig := bird.model.animal._rig
+	var wing_of := func(side: String) -> Basis: return rig.get_bone_global_pose(rig.find_bone("wing_" + side)).basis
+	bird._move(0.0)
+	var closed: Basis = wing_of.call("r")
 	bird._move(0.29)
-	var wings := bird.model._wings
-	_check(bird.position.y > landing.y and wings[1].basis != Basis.IDENTITY, "the robin opens its wings above the perch")
-	_check(wings[0].basis.is_equal_approx(wings[1].basis.scaled(Vector3(-1, 1, 1))), "both wings stroke together")
-	bird._move(1.0)
-	_check(bird.position.is_equal_approx(landing) and wings[1].basis.is_equal_approx(Basis.IDENTITY), "wings close at touchdown")
+	var left: Basis = wing_of.call("l")
+	var right: Basis = wing_of.call("r")
+	_check(bird.position.y > landing.y and not right.is_equal_approx(closed), "the robin opens its wings above the perch")
+	_check(is_equal_approx(left.x.y, -right.x.y), "both wings stroke together")
+	for i in 4:
+		bird._move(0.6)
+	_check(bird.position.is_equal_approx(landing) and bird.model.animal.flying == 0.0, "wings close at touchdown")
 	Settings.less_motion = true
 	bird._move(0.5)
-	_check(bird.model.transform.is_equal_approx(Transform3D.IDENTITY) and bird.model._head.rotation.is_zero_approx(),
+	var still := rig.get_bone_global_pose(rig.find_bone("head"))
+	bird._move(0.5)
+	_check(bird.model.transform.is_equal_approx(Transform3D.IDENTITY) and still.is_equal_approx(rig.get_bone_global_pose(rig.find_bone("head"))),
 			"reduced motion clears idle and landing poses")
 	bird.free()
 	for index in [0, Market.WINGS.ORIGINAL, Market.WINGS.ORIGINAL + 10, Market.WINGS.ORIGINAL + 20]:
@@ -1263,6 +1275,65 @@ func _test_inventory() -> void:
 
 
 ## A visit across the stores with a request, a special packet and a second player using stock.
+func _test_seed_packets() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var market := Session.garden.market
+	market.seeds.clear()
+	market.seeds["radish"] = 2
+	market.seeds["tomato"] = 1
+	var belt := ToolBelt.new()
+	belt.packet = "radish"
+	var bar := Toolbar.new()
+	add_child(bar)
+	bar.use_belt(belt)
+	var slip := bar._packet
+	_check(slip._art.texture != null and "2 in apart" in slip._note.text, "shovel previews the selected crop's spacing")
+	belt.tool = Garden.Tool.TROWEL
+	belt.picked_tool.emit()
+	var menu := GardenMenu.new()
+	add_child(menu)
+	menu.remember_packet(belt.packet)
+	menu.open("inventory", menu.inventory_for(belt.tool, belt.packet))
+	var stock := menu._craft
+	var taken: Array[String] = []
+	menu.packet_chosen.connect(func(packet: String) -> void: taken.append(packet))
+	await get_tree().process_frame
+	stock._look_at("tomato")
+	var tile := stock._tiles[1]
+	_check(stock._tiles[0].get_meta("tag") == "In hand" and stock._held_name.text == "Radish", "the preview leaves the equipped packet marked")
+	_check(tile.get_theme_stylebox("hover") == tile.get_theme_stylebox("normal"), "hover keeps the preview stitching")
+	_check(stock._name.text == "Tomato" and stock._act.text == "Take tomato seed" and taken.is_empty(), "looking at another crop never takes it")
+	_check(tile.get_meta("tag") == "Frost risk" and "Frost risk" in stock._facts.text, "the tile agrees with the growing advice")
+	stock.catalog._choose("Plant now")
+	_equal(stock._ids, ["radish"], "early spring filters out frost-sensitive tomatoes")
+	stock.catalog._choose("All")
+	stock._pick("tomato")
+	stock._on_act()
+	_equal(taken, ["tomato"], "a gardener can still take an early packet")
+	belt._next_packet()
+	belt.picked_tool.emit()
+	_check(slip._name.text == "Tomato" and slip._quantity.text == "Last seed" and "Frost risk" in slip._note.text, "cycling updates the name, warning and last seed")
+	menu.remember_packet(belt.packet)
+	menu.open("inventory", menu.inventory_for(belt.tool, belt.packet))
+	stock.catalog._choose("Plant now")
+	_check(stock._held_name.text == "Tomato" and stock._name.text == "Radish", "a filtered-out packet stays in hand")
+	market.seeds["tomato"] = 0
+	Session.garden_changed.emit({"market": {}})
+	_check(slip._quantity.text == "Empty" and stock._held_count.text == "Empty" and belt.packet == "tomato", "a friend can empty the packet without switching this player's selection")
+	_check(slip.fit(120, true) and not slip._note.visible and slip._art.visible and slip._name.visible, "an existing plant folds the slip to its illustration, name and stock")
+	_check(slip.fit(120, false) and slip._keys.visible and "Next packet" in slip._keys.text, "the next stocked packet is offered")
+	belt._next_packet()
+	_equal(belt.packet, "radish", "cycling skips the empty packet")
+	market.seeds["radish"] = 0
+	stock._on_act()
+	_check(menu.visible and stock._begin.text == "Find Pip" and taken.size() == 1, "a stale take cannot equip an exhausted packet")
+	menu.close()
+	menu.free()
+	bar.free()
+	belt.free()
+	Session.leave()
+
+
 func _test_shared_stock() -> void:
 	Session.start_solo(GnomeProfile.create("Fern", 0))
 	var market := Session.garden.market
@@ -1289,11 +1360,18 @@ func _test_shared_stock() -> void:
 	_check(Species.SAVED + homebred in stock._ids and stock.catalog.title(Species.SAVED + homebred) == "Birthday cake", "homebred packets are included under their own names")
 	stock._by_mouse = false
 	stock._pick(red)
-	_check(stock._act.has_focus(), "accepting a packet leads to Equip")
+	_check(stock._act.has_focus(), "accepting a packet leads to its action")
 	stock._more.pressed.emit()
 	for i in 3:
 		await get_tree().process_frame
 	_equal([menu.section, menu.page, menu._journal._variety.packet], ["journal", "plants", red], "the growing guide really opens the matching journal entry")
+	menu._step_back()
+	for i in 3:
+		await get_tree().process_frame
+	_check(menu.page == "seeds" and stock.catalog.filtered() and stock._chosen.seeds == red, "Back restores the filtered packet")
+	stock._pick(red)
+	menu._step_back()
+	_check(menu.visible and get_viewport().gui_get_focus_owner() in stock._tiles, "Back from Equip returns to the tile")
 	market.stores.clear()
 	market.jars["clover"] = 2
 	menu.open("inventory", menu.inventory_for(Garden.Tool.BASKET, red))
@@ -1588,16 +1666,70 @@ func _test_garden_menu() -> void:
 	_check(menu._is_long(), "the gardens are longer than the page at the largest text")
 	small.push_input(_key(KEY_PAGEDOWN))
 	_check(menu._scroll.scroll_vertical > 0, "Page Down shows the rest")
-	menu.say("A trip? {decline}")
-	var no := InputEventAction.new()
-	no.action = "decline"
-	no.pressed = true
-	menu._unhandled_input(no)
-	_check(menu.visible, "answering a friend leaves the menu open")
-	menu.say("")
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	Session.roster[55] = {"name": "Merry"}
+	Session.trip = {"to": "prairie", "by": 55, "agreed": {55: true}}
+	Session.trip_changed.emit()
+	menu.tell("Gathered wood")
+	_check(menu._trip.visible and menu._trip._question.text.contains("Merry") and menu._trip._yes.visible, "news leaves the invitation and replies in view")
+	var back := InputEventAction.new()
+	back.action = "ui_cancel"
+	back.pressed = true
+	menu._unhandled_input(back)
+	_check(not menu.visible and Session.is_asked_along(Session.own_id()), "Back closes without answering")
+	Session.trip = {}
+	Session.roster.erase(55)
+	Session.trip_changed.emit()
+	menu.open("places", "gardens")
 	small.push_input(_key(KEY_TAB))
 	_check(not menu.visible, "Tab closes the menu again")
+	Session.leave()
 	small.free()
+
+
+func _test_decisions() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var market := Session.garden.market
+	market.coins = 4200
+	var road := TravelCard.new()
+	add_child(road)
+	road.open()
+	for i in 3:
+		await get_tree().process_frame
+	_check(road._scroll.size.y > 100, "Mole Road leaves space for the list")
+	for change in ["focus", "coins", "back"]:
+		var offer := road._rows.find_children("*", "Button", true, false)[0] as Button
+		offer.grab_focus()
+		offer.pressed.emit()
+		var cancel := get_viewport().gui_get_focus_owner() as Button
+		_check(road._asked != "" and cancel and cancel.text == "Not yet", "a purchase starts on the safe reply")
+		if change == "focus":
+			road._stay.grab_focus()
+			await get_tree().process_frame
+		elif change == "coins":
+			market.coins -= 1
+			road.refresh()
+		else:
+			road._unhandled_input(_key(KEY_ESCAPE))
+		_check(road.visible and road._asked == "", "purchase canceled on " + change)
+	road.close()
+	road.free()
+	var stall := StallCard.new()
+	add_child(stall)
+	stall.open("pip")
+	stall._toggle_story()
+	var story := stall._speech.text
+	stall.say("A receipt")
+	_check(stall._speech.text == story and not stall._purse.visible, "a receipt leaves the story alone")
+	stall._unhandled_input(_key(KEY_ESCAPE))
+	_check(stall.visible and not stall._telling and stall._story.has_focus(), "Back leaves the story at the stall")
+	stall.close()
+	stall.free()
+	var post := market.post
+	post.letters.assign([{"id": "welcome", "day": 2, "place": Place.HOME}])
+	post.pending["calendula"] = 3
+	_check(post.body(post.letters[0]).contains("blue feather") and post.is_only_gift(0), "Pip’s clue and gift travel with her letter")
+	Session.leave()
 
 
 ## Keys chosen before the menu had any must go on working.

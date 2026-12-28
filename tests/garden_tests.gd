@@ -141,6 +141,21 @@ func _test_plant_data() -> void:
 func _test_soil_and_planting() -> void:
 	var garden := _rich_garden()
 	var spot := BED + Vector2(1.37, 0.81)
+	var empty := Garden.new()
+	empty.market.seeds.clear()
+	empty.market.seeds["radish"] = 0
+	var offer := empty.offer(Garden.Tool.TROWEL, spot, "radish")
+	_check(not offer.can and offer.tool == -1 and "Pip" in offer.text, "an empty seed box leads to Pip before digging")
+	empty.market.seeds["lettuce"] = 1
+	offer = empty.offer(Garden.Tool.TROWEL, spot, "radish")
+	_check(not offer.can and offer.tool == -1 and "another packet" in offer.text, "an empty packet suggests switching before digging")
+	empty.use(Garden.Tool.SHOVEL, spot)
+	var between := empty.offer(Garden.Tool.TROWEL, spot + Vector2(0.4, 0), "lettuce")
+	_check("Aim at a hole" in between.text and between.tool == Garden.Tool.SHOVEL, "a nearby hole can be used without digging again")
+	_check(empty.use(Garden.Tool.TROWEL, spot, "radish").is_empty() and empty.market.seeds.lettuce == 1, "an empty packet never substitutes a different crop")
+	_equal(empty.offer(Garden.Tool.TROWEL, spot, "lettuce").text, "Sow lettuce", "the prompt names the crop")
+	empty.use(Garden.Tool.TROWEL, spot, "lettuce")
+	_check(not empty.market.has_seeds() and empty.offer(Garden.Tool.TROWEL, spot, "lettuce").tool == Garden.Tool.CAN, "the new plant's care still takes priority over the empty packet")
 	_check(garden.use(Garden.Tool.TROWEL, spot, "radish").is_empty(), "no planting without a hole")
 	_equal(garden.offer(Garden.Tool.TROWEL, spot, "radish")["tool"], Garden.Tool.SHOVEL, "the prompt names the shovel")
 	garden.use(Garden.Tool.SHOVEL, spot)
@@ -2473,8 +2488,31 @@ func _test_saving() -> void:
 	Session.build("metal_bed", Vector2i(0, 0), Vector2i(1, 2))
 	Session.build("hail_net", Vector2i(0, 0), Vector2i(0, 0))
 	Session.clock.day = 12
+	Session.garden_changed.emit({"clover": "Clover found seeds.\nZen is purring."})
+	Session.garden_changed.emit({"clover": "Zen is purring."})
+	_equal(Session.garden.market.todays_notes.size(), 2, "companion news is filed once per note")
 	var sky := Session.weather.garden_seed
 	Session.leave()
+	var second := GardenStore.slot_path(2, SAVE_PATH)
+	_equal(GardenStore.slot_name(1, SAVE_PATH), "Garden 1", "old saves keep their numbered name")
+	_equal(GardenStore.rename_slot(2, "  Rose Hill  ", SAVE_PATH), OK, "name before first play")
+	_equal(GardenStore.slots(SAVE_PATH), [1, 2], "a named new slot can be selected again")
+	_equal(GardenStore.slot_name(2, SAVE_PATH), "Rose Hill", "outer spaces are trimmed")
+	Session.start_solo(profile)
+	Session.keep_garden_at(second)
+	_equal(Session.clock.day, 1, "a second slot starts fresh")
+	Session.clock.day = 7
+	Session.save_garden()
+	Session.leave()
+	_equal(GardenStore.slots(SAVE_PATH), [1, 2], "each garden appears once despite backups")
+	_equal(GardenStore.rename_slot(2, "Lily / Pond", SAVE_PATH), OK, "rename an existing save")
+	_equal(GardenStore.rename_slot(2, "   ", SAVE_PATH), ERR_INVALID_PARAMETER, "reject blank names")
+	_equal(GardenStore.slot_name(2, SAVE_PATH), "Lily / Pond", "names never become paths")
+	_equal(GardenStore.slot_name(1, SAVE_PATH), "Garden 1", "renaming leaves other labels alone")
+	DirAccess.remove_absolute(second + ".name")
+	DirAccess.remove_absolute(second)
+	_equal(GardenStore.slots(SAVE_PATH), [1, 2], "a backup alone keeps a slot available")
+	_equal(GardenStore.open(second).get("day"), 7, "the second garden has its own backup")
 	Session.start_solo(profile)
 	_equal(Session.garden.holes, {} as Dictionary[int, Vector2], "a garden is fresh until a save is opened")
 	Session.keep_garden_at(SAVE_PATH)
@@ -2482,7 +2520,13 @@ func _test_saving() -> void:
 	_equal(Session.garden.layout.pieces.size(), 3, "with what was built")
 	_equal(Session.clock.day, 12, "on the same day")
 	_equal(Session.weather.garden_seed, sky, "under the same sky")
-	Session.save_garden()
+	_check(Session.garden.market.todays_notes.has("Zen is purring."), "Today keeps companion news across a reload")
+	# A regular file cannot be the containing folder. Exercise an actual rejected write.
+	Session._save_path = SAVE_PATH + "/garden.save"
+	_check(Session.save_garden() != OK and Session.is_active(), "a failed final write is reported without leaving")
+	_equal(Session.garden.holes.values(), [BED + Vector2.ONE], "the unsaved garden is still playable")
+	Session._save_path = SAVE_PATH
+	_equal(Session.save_garden(), OK, "retrying a save succeeds")
 	var damaged := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	damaged.store_string("not a garden at all")
 	damaged.close()
@@ -2492,7 +2536,8 @@ func _test_saving() -> void:
 
 
 func _remove_saves() -> void:
-	for path: String in [SAVE_PATH, SAVE_PATH + ".old"]:
+	var second := GardenStore.slot_path(2, SAVE_PATH)
+	for path: String in [SAVE_PATH, SAVE_PATH + ".old", second, second + ".old", second + ".name"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 

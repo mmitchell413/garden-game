@@ -30,14 +30,16 @@ const PETS := {
 	},
 }
 
-const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Mammals", "Frogs & snakes", "Water life", "Finds"]
+const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Mammals", "Frogs & reptiles", "Water life", "Finds"]
 enum Group { VISITORS, BUGS, BIRDS, MAMMALS, REPTILES, SWIMMERS, FINDS }
 ## Where the animals of fauna.gd belong.
 const FAUNA_GROUPS := {Fauna.BUG: Group.BUGS, Fauna.BIRD: Group.BIRDS, Fauna.MAMMAL: Group.MAMMALS, Fauna.REPTILE: Group.REPTILES, Fauna.SWIMMER: Group.SWIMMERS}
+## How tall a songbird stands in its picture.
+const BIRD_TALL := 0.62
 const KINDS: Array[String] = ["All", "Known", "To find", "To breed", "Yours"]
 ## The last of these, for the dahlias and roses that were bred here.
 const OWN := 4
-const PAGES: Array[String] = ["Seeds", "In season", "Common", "Rare", "Exotic", "Wildlife", "Varieties", "Ribbons", "Fish", "All", "Plant now", "Records"]
+const PAGES: Array[String] = ["Suggested", "In season", "Common", "Rare", "Exotic", "Wildlife", "Varieties", "Ribbons", "Fish", "All", "Plant now", "Records"]
 const VISITORS := preload("res://src/world/visitors.gd")
 const FLIGHT := preload("res://src/world/butterfly_flight.gd")
 const CLOVER := preload("res://src/world/clover.gd")
@@ -46,10 +48,11 @@ const WILDLIFE := 5
 const SAVED := 6
 const AWARDS := 7
 const POND := 8
+const SUGGESTED := 0
 const ALL := 9
 const RECORDS := 11
 ## Page of the menu -> the filters on it, by their number in PAGES.
-const FILTERS := {"plants": [ALL, 1, 2, 3, 4, SAVED]}
+const FILTERS := {"plants": [SUGGESTED, 1, ALL, 2, 3, 4, SAVED]}
 const FISH := Market.FISH
 const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
 ## What has not been found is drawn in this.
@@ -82,7 +85,7 @@ var _species: Species
 var _variety: Variety = Variety.all()[0]
 var _shelf := "plants"
 var _queries: Dictionary[int, String] = {}
-var _plant_page := ALL
+var _plant_page := SUGGESTED
 var _selected_tile: Control
 var _filters := HFlowContainer.new()
 var _side := VBoxContainer.new()
@@ -97,6 +100,8 @@ var _browse := CozyTheme.button("Browse all plants", _turn_to.bind(ALL))
 var _name := CozyTheme.heading("", 28)
 var _kind := CozyTheme.note()
 var _facts := Label.new()
+var _notes := CozyTheme.secondary(CozyTheme.button("Growing notes", _toggle_notes))
+var _expanded := false
 var _record := CozyTheme.note()
 ## The three medals of a crop and the size that earns each.
 var _medals := HBoxContainer.new()
@@ -186,9 +191,10 @@ func _ready() -> void:
 	details.add_child(_medals)
 	_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_facts.add_theme_font_size_override("font_size", 18)
-	details.add_child(_facts)
 	_record.add_theme_font_size_override("font_size", 18)
 	details.add_child(_record)
+	_side.add_child(_notes)
+	details.add_child(_facts)
 	_side.add_child(_rename)
 	_side.add_child(_companions)
 	_side.add_child(_plant)
@@ -203,6 +209,14 @@ func _ready() -> void:
 		if is_visible_in_tree() and patch.has("market"):
 			var focused := get_viewport().gui_get_focus_owner()
 			_refresh_list(focused != null and (_grid.is_ancestor_of(focused) or focused == _browse or focused == _plant)))
+
+
+## A new garden has its own seed box and its own suggestions.
+func start_over() -> void:
+	_queries.clear()
+	_plant_page = SUGGESTED
+	_species = null
+	_expanded = false
 
 
 ## Follow an explicit link without changing the player's other journal filters.
@@ -304,6 +318,10 @@ func _refresh_list(move_focus: bool) -> void:
 		old.queue_free()
 	_search.visible = _shelf in FILTERS or page == RECORDS
 	_medals.visible = page == RECORDS
+	_notes.hide()
+	_preview.custom_minimum_size = Vector2(PREVIEW) * (0.75 if page in FILTERS.plants and page != SAVED and get_viewport_rect().size.y < 790 else 1.0)
+	_expanded = false
+	details_scroll.scroll_vertical = 0
 	_groups.visible = page == WILDLIFE
 	_kinds.visible = page == SAVED and _shelf == "plants"
 	_rename.hide()
@@ -333,6 +351,9 @@ func _refresh_list(move_focus: bool) -> void:
 	for species in Species.all():
 		if _belongs(species, page) and (query.is_empty() or species.title.containsn(query)):
 			shown.append(species)
+	if page == SUGGESTED:
+		shown.sort_custom(func(a: Species, b: Species) -> bool:
+			return market.seeds.get(a.id, 0) > 0 and market.seeds.get(b.id, 0) == 0)
 	var is_bare := shown.is_empty()
 	_empty.visible = is_bare
 	_browse.visible = is_bare and query.is_empty()
@@ -350,6 +371,7 @@ func _refresh_list(move_focus: bool) -> void:
 	if not shown.is_empty():
 		if not _species in shown:
 			_species = shown[0]
+		_selected_tile = _grid.get_child(shown.find(_species))
 		_show_details()
 	if not move_focus:
 		return
@@ -379,6 +401,7 @@ func _show_records(move_focus: bool, query: String, columns: int) -> void:
 	_grid.columns = columns
 	for species: Species in shown:
 		_grid.add_child(_make_tile(species))
+	_selected_tile = _grid.get_child(shown.find(_species))
 	_show_details()
 	if move_focus:
 		_scroll.scroll_vertical = 0
@@ -801,30 +824,30 @@ static func _group_of(habitat: String) -> Group:
 	return Group.BUGS if habitat in Market.WINGS.IDS else Group.VISITORS
 
 
-## All the animals of a group. First come those that wander about here today, then the songbirds
-## or the butterflies and bees, then the others of this garden and those of other gardens.
+## All the animals of a group. First come those of this garden, with those that are about today in
+## front, then the songbirds or the butterflies and bees, then those of other gardens.
 static func _animals(group: Group) -> Array[String]:
 	var listed: Array[String] = []
 	var ids := Fauna.KINDS.keys().filter(func(id: String) -> bool: return FAUNA_GROUPS[Fauna.KINDS[id]["group"]] == group)
 	var here := ids.filter(func(id: String) -> bool: return Place.here.id in Fauna.places(id))
 	var today := _wild_today()
-	for id: String in here:
-		if id in today:
-			listed.append("wild_" + id)
+	for is_about: bool in [true, false]:
+		for id: String in here:
+			if (id in today) == is_about:
+				listed.append("wild_" + id)
 	if group == Group.BIRDS:
 		for i in Market.WINGS.GUIDE.BIRD_NAMES.size():
 			listed.append("bird_%d" % i)
 	elif group == Group.BUGS:
 		listed.append_array(Market.WINGS.IDS)
-	for rest: Array in [here, ids]:
-		for id: String in rest:
-			if not "wild_" + id in listed:
-				listed.append("wild_" + id)
+	for id: String in ids:
+		if not id in here:
+			listed.append("wild_" + id)
 	return listed
 
 
 static func _wild_today() -> Array[String]:
-	return Fauna.roster(Place.here.id, Session.clock.day, Session.garden.market.grounds, Session.today().kind == DayWeather.Kind.STORM)
+	return Fauna.today(Place.here.id, Session.clock.day, Session.garden.market, Session.today().kind == DayWeather.Kind.STORM)
 
 
 func _show_animals(move_focus: bool, group: Group) -> void:
@@ -837,7 +860,7 @@ func _show_animals(move_focus: bool, group: Group) -> void:
 		if habitat.begins_with("wild_"):
 			var id := habitat.trim_prefix("wild_")
 			seen = market.finds.has(id)
-			words = "%s\n%s%s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), "  ·  About today" if id in today else ""]
+			words = "%s\n%s%s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), "  ·  " + ("About today" if id in today else Place.here.title if Place.here.id in Fauna.places(id) else Place.find(Fauna.places(id)[0]).title)]
 			# Only the outline of a new one, as a hint of what to look for.
 			picture = ToolIcons.fauna(id) if seen else ToolIcons.fauna_shadow(id, SHADOW)
 		else:
@@ -850,9 +873,22 @@ func _show_animals(move_focus: bool, group: Group) -> void:
 		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_mark(tile, seen)
 		_grid.add_child(tile)
-		if move_focus and habitat == _habitat:
-			tile.grab_focus()
+		if habitat == _habitat:
+			if move_focus:
+				tile.grab_focus()
+			else:
+				_scroll.ensure_control_visible.call_deferred(tile)
 	_show_visitor(_habitat)
+
+
+## The grounds of this garden where an animal lives, any of which will do.
+static func _gates(id: String) -> String:
+	var names := PackedStringArray()
+	for home: String in Fauna.KINDS[id]["homes"][Place.here.id]:
+		var title: String = Place.here.land["grounds"][Fauna.GATED[home]]["name"]
+		if not title in names:
+			names.append(title)
+	return " or ".join(names)
 
 
 func _show_wild(id: String) -> void:
@@ -866,11 +902,11 @@ func _show_wild(id: String) -> void:
 	var open := Session.garden.market.grounds
 	var shut := ""
 	if Place.here.id in Fauna.places(id) and Fauna.haunts(id, Place.here.id, open).is_empty():
-		shut = "To meet it, open %s first.\n\n" % Place.here.land["grounds"][Fauna.GATED[kind["homes"][Place.here.id][0]]]["name"]
+		shut = "To meet it, open %s first.\n\n" % _gates(id)
 	if times:
 		_facts.text = "%s\n\n%s%s\n\n%s. %s" % [kind["latin"], kind["fact"], " " + kind["more"] if times > 1 else " Meet it on another day to learn more.", kind["where"], when]
 	else:
-		_facts.text = Controls.fill("%s.\n\n%s. %s\n\n%sPress {camera}, get within %d m and center it. Then press {use_tool}." % [kind["clue"], kind["where"], when, shut, roundi(Fauna.photo_range(id))])
+		_facts.text = Controls.fill("%s\n\n%s. %s\n\n%sPress {camera}, get within %d m and center it. Then press {use_tool}." % [Fauna.sentence(kind["clue"]), kind["where"], when, shut, roundi(Fauna.photo_range(id))])
 	var is_near := id in _wild_today()
 	_record.text = ("Still to photograph" if not times else "Met on 1 day" if times == 1 else "Met on %d days" % times) + ("   ·   About today" if is_near else "")
 	_model.mesh = null
@@ -1001,7 +1037,7 @@ func _show_pet(id: String) -> void:
 func _show_butterfly(index: int) -> void:
 	var visit := Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, false, Session.garden.market.gardens)
 	_name.text = Market.WINGS.NAMES[index]
-	_kind.text = "%s   ·   7 am to 6 pm" % visit
+	_kind.text = "%s   ·   7 AM to 6 PM" % visit
 	_facts.text = Market.WINGS.GUIDE.BUG_SCIENTIFIC[index] + "\n\n" + _where_to_look(index, false) + " Your first bug photo unlocks a free sanctuary."
 	_record.text = "In your journal" if Session.garden.market.butterflies & (1 << index) else "Still to discover"
 	_model.mesh = null
@@ -1022,7 +1058,7 @@ func _where_to_look(index: int, is_bird: bool) -> String:
 
 func _show_bird(index: int) -> void:
 	_name.text = Market.WINGS.GUIDE.BIRD_NAMES[index]
-	_kind.text = "%s   ·   6–7 am or 6–9 pm" % Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, true, Session.garden.market.gardens)
+	_kind.text = "%s   ·   6–7 AM or 6–9 PM" % Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, true, Session.garden.market.gardens)
 	_facts.text = Market.WINGS.GUIDE.BIRD_SCIENTIFIC[index] + "\n\n" + _where_to_look(index, true)
 	_record.text = "In your journal" if Session.garden.market.birds & (1 << index) else "Still to discover"
 	_model.mesh = null
@@ -1031,10 +1067,16 @@ func _show_bird(index: int) -> void:
 	bird.species = index
 	_model.add_child(bird)
 	_visitor_model = bird
-	bird.position.y = -0.32
+	_seat_bird(bird)
 	_camera.position = Vector3(0, 0.36, 1.26)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
+## A jay is twice as tall as a wren, and both fill the picture.
+func _seat_bird(bird: Robin) -> void:
+	bird.position.y = -0.32
+	bird.scale = Vector3.ONE * BIRD_TALL / bird.model.tall()
 
 
 func _show_visitor(habitat: String) -> void:
@@ -1099,7 +1141,7 @@ func _show_visitor(habitat: String) -> void:
 		"birdhouse":
 			_visitor_model = Robin.new()
 			_model.add_child(_visitor_model)
-			_visitor_model.position.y = -0.32
+			_seat_bird(_visitor_model)
 			_camera.position = Vector3(0, 0.36, 1.26)
 		"pond", "ladybug_logs":
 			var frog := habitat == "pond"
@@ -1118,6 +1160,8 @@ func _show_visitor(habitat: String) -> void:
 func _belongs(species: Species, page: int) -> bool:
 	var market := Session.garden.market
 	match page:
+		SUGGESTED:
+			return market.seeds.get(species.id, 0) > 0 or _belongs(species, 1)
 		ALL:
 			return true
 		1:
@@ -1152,6 +1196,7 @@ func _make_tile(species: Species) -> Button:
 	for box: StyleBoxTexture in [paper, lit]:
 		box.content_margin_top = 49.0
 	tile.add_theme_stylebox_override("hover", lit)
+	tile.set_meta("paper", paper)
 	for state: String in ["normal", "pressed"]:
 		tile.add_theme_stylebox_override(state, paper)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -1167,6 +1212,10 @@ func _make_tile(species: Species) -> Button:
 		_put_in_corner(tile, medal)
 	elif _page == RECORDS:
 		pass
+	elif _page == SUGGESTED and seeds > 0:
+		var count := CozyTheme.heading(str(seeds), 18)
+		count.add_theme_color_override("font_color", CozyTheme.LEAF)
+		_put_in_corner(tile, count)
 	elif not market.is_unlocked(species) and seeds == 0:
 		picture.modulate.a = 0.6
 		var lock := TextureRect.new()
@@ -1205,7 +1254,33 @@ static func _put_in_corner(tile: Button, mark: Control) -> void:
 	tile.add_child(mark)
 
 
+func _toggle_notes() -> void:
+	_expanded = not _expanded
+	_show_notes()
+	details_scroll.scroll_vertical = 0
+
+
+func fold_notes() -> bool:
+	if not visible or not _expanded or not _notes.visible:
+		return false
+	_toggle_notes()
+	_notes.grab_focus()
+	return true
+
+
+func _show_notes() -> void:
+	_notes.visible = _page != RECORDS
+	_notes.text = "Fold growing notes" if _expanded else "Growing notes"
+	_facts.visible = _expanded or _page == RECORDS
+	_preview.visible = not _expanded
+
+
 func _pick(species: Species) -> void:
+	if is_instance_valid(_selected_tile) and _selected_tile.has_meta("paper"):
+		_selected_tile.add_theme_stylebox_override("normal", _selected_tile.get_meta("paper"))
+	if _species != species:
+		_expanded = false
+		details_scroll.scroll_vertical = 0
 	_selected_tile = get_viewport().gui_get_focus_owner()
 	_species = species
 	_show_details()
@@ -1214,6 +1289,12 @@ func _pick(species: Species) -> void:
 func _show_details() -> void:
 	var market := Session.garden.market
 	var species := _species
+	_show_notes()
+	if is_instance_valid(_selected_tile) and _selected_tile.has_meta("paper"):
+		var marked := CozyTheme.painted(CozyTheme.Art.STITCH, 6, Color("e5edca"))
+		marked.content_margin_top = 49
+		_selected_tile.add_theme_stylebox_override("normal", marked)
+		_reveal_tile.call_deferred(_selected_tile)
 	_name.text = Species.capitalized(species.title)
 	_kind.text = "%s, grown from %s" % [species.tier.capitalize(), "seed" if species.start == "seed" else species.starts_noun(2)]
 	_facts.text = GardenWords.facts(species)
@@ -1222,8 +1303,12 @@ func _show_details() -> void:
 	if market.sizes.has(species.id):
 		_record.text += " The biggest %s: %s." % [species.size_of, CropSize.text(species, market.sizes[species.id])]
 	var seeds: int = market.seeds.get(species.id, 0)
-	if _page == 1:
-		_kind.text = GardenWords.planting_fit(species, Session.clock.day)
+	if _page != RECORDS:
+		_facts.text = _kind.text + "\n" + _facts.text
+		var season := "Grow under heated glass" if Climate.here().needs_glass(species) else GardenWords.planting_time(species)
+		_kind.text = "%s · %s apart" % [season, species.spacing_text()]
+		if _page == SUGGESTED:
+			_kind.text = ("In your seed box" if seeds else "In season at Pip’s") + " · %s apart\n%s" % [species.spacing_text(), season]
 	_plant.disabled = seeds == 0
 	if seeds > 0:
 		_plant.text = "Equip %s" % species.starts_name()
@@ -1239,6 +1324,11 @@ func _show_details() -> void:
 	_model.mesh = PlantShapes.mesh_for(species, look, 1)
 	_look_at_plant(species, look)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
+func _reveal_tile(tile: Control) -> void:
+	if is_instance_valid(tile) and tile.is_visible_in_tree() and tile == _selected_tile:
+		_scroll.ensure_control_visible(tile)
 
 
 func _look_at_plant(species: Species, look: Dictionary) -> void:

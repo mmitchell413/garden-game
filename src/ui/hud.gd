@@ -26,6 +26,7 @@ const TOAST_TOP := 32.0
 ## How long the question about a gate waits for its answer.
 const SURE_MSEC := 6000
 var _asked := ""
+var _asked_coins := 0
 var _asked_until := 0
 var _date := CozyTheme.heading("", 30)
 var _status := PanelContainer.new()
@@ -93,6 +94,7 @@ var _hint_tween: Tween
 var _toast_tween: Tween
 var _kept := ""
 var _kept_until := 0
+var _waiting_toast := ""
 var _fade_material := ShaderMaterial.new()
 var _fade_tween: Tween
 
@@ -285,7 +287,9 @@ func begin(gnome: Gnome) -> void:
 	_match_words()
 	_news.clear()
 	_morning_report = []
-	menu.set_morning("", [] as Array[String])
+	_waiting_toast = ""
+	_kept = ""
+	_tell_news()
 	_toast.modulate.a = 0.0
 	_refresh_sleepers()
 	_hints.text = Controls.fill(PAD_HINTS if Controls.is_pad else HINTS)
@@ -348,7 +352,10 @@ func _process(delta: float) -> void:
 	if was_pouring:
 		get_tree().call_group("honey_taps", "pour", _hive, _pour / POUR_SECONDS)
 	_refresh_target()
-	if (Session.clock.hour >= Market.FIREFLY_HOUR and _hinted_night != Session.garden.market.nights
+	if _waiting_toast != "" and _can_announce():
+		_show_toast(_waiting_toast, _waiting_toast.length() > 80)
+		_waiting_toast = ""
+	elif (Session.clock.hour >= Market.FIREFLY_HOUR and _hinted_night != Session.garden.market.nights
 			and not Session.garden.market.has_plan("moon_lamp") and _can_announce()):
 		_hinted_night = Session.garden.market.nights
 		_show_toast("Fireflies! Walk near glowing mushrooms.\nPaths: " + ", ".join(Session.garden.market.missing_lights()))
@@ -372,16 +379,22 @@ func _place_toast() -> void:
 
 ## After any open card, and one at a time.
 func _show_medals() -> void:
-	_medal_card.offset_top = 210.0 if _trip.visible else 84.0
-	if _medals.is_empty() or _medal_card.visible or not visible or is_card_open() or is_building() or (_fade_tween and _fade_tween.is_running()):
+	_medal_card.offset_top = 84.0
+	if _trip.visible and _medal_card.visible:
+		_medals.push_front(_medal_card.record)
+		_medal_card.put_away()
+	if _medals.is_empty() or _medal_card.visible or _trip.visible or not visible or is_card_open() or is_building() or (_fade_tween and _fade_tween.is_running()):
 		return
-	_medal_card.celebrate(_medals.pop_front(), Session.roster[Session.own_id()]["name"])
+	_toast.modulate.a = 0.0
+	if _toast_tween:
+		_toast_tween.kill()
+	_medal_card.celebrate(_medals.pop_front())
 	Sounds.play("cue_discover", -4.0)
 
 
 func _can_announce() -> bool:
 	return (visible and not is_card_open() and not is_building()
-		and _toast.modulate.a <= 0.0 and (_fade_tween == null or not _fade_tween.is_running()))
+		and not _medal_card.visible and _medals.is_empty() and not _trip.visible and _toast.modulate.a <= 0.0 and (_fade_tween == null or not _fade_tween.is_running()))
 
 
 func _check_ribbons() -> void:
@@ -528,6 +541,9 @@ func _celebrate(patch: Dictionary) -> void:
 			or (patch.get("find") in ["lift", "cut"] and Session.clock.day in [2, 3])):
 		_tell_news()
 	if patch.has("discovery"):
+		_tell_news()
+		if not _news.is_unread():
+			_news.fold_note("New discovery", CozyTheme.art(CozyTheme.Art.ROBIN, 40))
 		if not patch.has("wind_song"):
 			Sounds.play("songbird" if patch.find == "lift" else "cue_discover", -5.0)
 		_show_toast(patch.discovery, patch.has("local_find") or patch.find in ["look", "job", "ground"])
@@ -557,6 +573,7 @@ func _celebrate(patch: Dictionary) -> void:
 		if patch.gathered.get("first") and RawMaterial.find(kind).is_special():
 			recipes = Session.garden.market.recipes_brought_by(kind)
 			CraftPage.announce(recipes)
+			_tell_news()
 		if patch.gathered.get("by") == Session.own_id():
 			_show_toast(("%s +1   ·   %d in all" % [RawMaterial.find(kind).title.capitalize(), Session.garden.market.materials[kind]])
 					+ _kept_news(_news_of(recipes)), Time.get_ticks_msec() < _kept_until and _kept.length() > 80)
@@ -567,13 +584,15 @@ func _celebrate(patch: Dictionary) -> void:
 		var record: Dictionary = patch.record
 		var is_own: bool = record.by == Session.own_id()
 		var is_on_card: bool = _medal_card.visible and _medal_card.record.species == record.species
-		if is_own and (record.is_new_tier or is_on_card):
+		if is_own and (record.is_new_tier or record.before == 0.0 or is_on_card):
 			# A better one of the same kind takes the place of the last.
 			_medals.assign(_medals.filter(func(other: Dictionary) -> bool: return other.species != record.species))
 			_medals.push_front(record)
 			if is_on_card:
 				_medal_card.put_away()
-		elif is_own and record.before > 0.0:
+		elif is_own:
+			if record.has("report"):
+				_on_told(record.report)
 			Sounds.play("cue_harvest", -5.0)
 		elif record.is_new_tier:
 			var crop := Species.find(record.species)
@@ -585,6 +604,7 @@ func _celebrate(patch: Dictionary) -> void:
 		if patch.get("first_wax"):
 			recipes = Session.garden.market.recipes_brought_by("beeswax")
 			CraftPage.announce(recipes)
+			_tell_news()
 		_show_toast("%s bottled, with some beeswax! Bramble pays %d coins a jar." % [honey.name, honey.price] + _news_of(recipes))
 		Sounds.play("cue_discover", -5.0)
 	if patch.has("portrait"):
@@ -621,7 +641,19 @@ func _celebrate(patch: Dictionary) -> void:
 		CraftPage.watch_friends()
 	if patch.get("clover", "") != "":
 		Sounds.play("cue_discover", -6.0)
-		_show_toast(patch.clover, patch.clover.length() > 80)
+		_tell_news()
+		var names: Array[String] = []
+		var icon: Texture2D
+		for id: String in ["clover", "zen", "junior"]:
+			if Market.COMPANIONS[id] in patch.clover:
+				names.append(Market.COMPANIONS[id])
+				if not icon:
+					icon = ToolIcons.visitor(id, 42)
+		var count: int = patch.clover.split("\n", false).size()
+		var title := "Garden friends" if names.size() > 2 else " & ".join(names)
+		if count > 1:
+			title += " · %d notes" % count
+		_news.fold_note(title if title != "" else "New note", icon)
 	if patch.has("festival_stops"):
 		Sounds.play("cue_discover", -4.0)
 		if patch.has("repeat_festival"):
@@ -752,27 +784,13 @@ func _on_day_started(day: int, notes: Array[String]) -> void:
 ## A trip needs a yes from everyone, so each player sees where things stand.
 func _refresh_trip() -> void:
 	var is_asking := not Session.trip.is_empty() and Session.roster.size() > 1 and Session.is_active()
-	# The travel card has a line of its own to say it in.
-	_trip.visible = is_asking and not _travel.visible and not menu.visible
-	if not is_asking:
-		menu.say("")
+	_trip.visible = is_asking and not is_card_open()
+	if not _trip.visible:
 		return
-	var to := Place.find(Session.trip["to"]).title
-	var suggested_by: int = Session.trip["by"]
-	if Session.is_asked_along(Session.own_id()):
-		_trip_words.text = "%s would like everyone to go to %s.\n{agree}   Come along          {decline}   Not yet" % [Session.roster.get(suggested_by, {"name": "A friend"})["name"], to]
-	else:
-		var waiting: Array[String] = []
-		for id in Session.roster:
-			if Session.is_asked_along(id):
-				waiting.append(Session.roster[id]["name"])
-		_trip_words.text = "Off to %s once you hear from %s.\n%s{decline}   Stay after all" % [to, " and ".join(waiting), "{agree}   Go now, everyone          " if Session.is_host() else ""]
-	_trip_words.text = Controls.fill(_trip_words.text)
+	var invited := Session.is_asked_along(Session.own_id())
+	var replies := "{agree}   Come along        {decline}   Not yet" if invited else ("{agree}   Go now, everyone        " if Session.is_host() else "") + "{decline}   Stay after all"
+	_trip_words.text = Controls.fill(preload("res://src/ui/trip_strip.gd").question() + "\n" + replies)
 	_trip.reset_size()
-	_trip.offset_top = 8.0 if is_card_open() else 84.0
-	menu.say(_trip_words.text)
-	if _travel.visible:
-		_travel.say(_trip_words.text)
 
 
 func _facing_hive() -> int:
@@ -878,7 +896,7 @@ func _land_prompt(action: String) -> String:
 
 
 func _is_asking(action: String) -> bool:
-	return _asked == action and Time.get_ticks_msec() < _asked_until
+	return _asked == action and _asked_coins == Session.garden.market.coins and Time.get_ticks_msec() < _asked_until
 
 
 ## A gate costs a good many coins, so its prompt asks once more before it takes them.
@@ -889,6 +907,7 @@ func _is_sure(action: String) -> bool:
 		_asked = ""
 		return true
 	_asked = action
+	_asked_coins = Session.garden.market.coins
 	_asked_until = Time.get_ticks_msec() + SURE_MSEC
 	return false
 
@@ -957,7 +976,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		open_menu("journal", "ribbons")
 		return
-	if Session.trip.is_empty() or Session.roster.size() < 2:
+	if not _trip.is_visible_in_tree() or is_card_open() or Session.trip.is_empty() or Session.roster.size() < 2:
 		return
 	for action: String in ["agree", "decline"]:
 		if event.is_action_pressed(action):
@@ -1048,6 +1067,8 @@ func _add_garden_parts() -> void:
 	_trip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_trip.add_theme_stylebox_override("panel", CozyTheme.slip(true))
 	_trip_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_trip_words.custom_minimum_size.x = 522
+	_trip_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_trip_words.add_theme_font_size_override("font_size", 22)
 	_trip.add_child(_trip_words)
 	_trip.visible = false
@@ -1112,21 +1133,32 @@ func _refresh_target() -> void:
 		elif Session.clock.day > 1 or Session.garden.first_days.pulled:
 			_next_step_words.text = Session.garden.first_days.clue(Session.clock.day, Session.garden.festival_stops)
 	_guide.follow(Session.garden, Session.clock.day, _belt.global_position)
-	_guide.visible = not _belt.indoors() and not _guide.is_done and Settings.show_guide and not is_reading and not _builder.is_open
+	var ripe: bool = target.get("plant", 0) != 0 and Session.garden.is_ready(target["plant"])
+	_guide.visible = not ripe and not _belt.indoors() and not _guide.is_done and Settings.show_guide and not is_reading and not _builder.is_open
 	_next_step.visible = not _belt.indoors() and target.is_empty() and not _news.is_unread() and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
+	if _asked != "" and (is_reading or not _is_asking(_asked) or not Session.may_trade(Session.own_id()) or _first_target() != _asked):
+		_asked = ""
 	_prompt.text = "" if is_reading else Controls.fill(_prompt_text())
 	_prompt.visible = _prompt.text != ""
-	_prompt.offset_top = _prompt_top()
+	var top := _prompt_top()
+	if _toolbar.visible:
+		var height := _prompt.get_combined_minimum_size().y
+		var bottom := size.y / 2.0 + top + height + 10.0 if _prompt.visible else 0.0
+		_toolbar.fit_above(bottom, target.get("plant", 0) != 0)
+		if _prompt.visible:
+			top = minf(top, maxf(18.0, _toolbar.top() - size.y / 2.0 - height - 8.0))
+	_prompt.offset_top = top
 	_prompt.reset_size()
 	_build_bar.visible = _builder.is_open and not is_reading
-	if target.is_empty():
-		return
-	if target["plant"]:
-		_card.show_plant(Session.garden, target["plant"], Session.today(), Session.snow_tonight())
-	else:
-		_card.show_soil(Session.garden, target["spot"], Session.clock.day, _guide.visible)
-	# Shrink to fit, because plants have more to say than soil.
-	_card.reset_size()
+	if _card.visible:
+		if target["plant"]:
+			_card.show_plant(Session.garden, target["plant"], Session.today(), Session.snow_tonight())
+		else:
+			_card.show_soil(Session.garden, target["spot"], Session.clock.day, _guide.visible)
+		_card.reset_size()
+	var map_bottom := _minimap.get_parent_control().position.y + _minimap.custom_minimum_size.y
+	_minimap.visible = (Settings.show_minimap and not is_reading and not _belt.indoors() and not _builder.is_open
+		and (not _card.visible or _card.position.y >= map_bottom + 10))
 
 
 func _prompt_text() -> String:
@@ -1142,10 +1174,11 @@ func _prompt_text() -> String:
 		return _belt.room_prompt()
 	var first_action := _first_target()
 	if first_action.begins_with("land/"):
-		return _land_prompt(first_action)
+		return ("%s\n%s" % [_land_prompt(first_action), _roamer_prompt()]).strip_edges()
 	var wait_words: String = Market.GROUNDS.hint(Place.here, Session.clock.day, Session.clock.hour, Session.garden.market, Vector2(_belt.global_position.x, _belt.global_position.z))
 	if wait_words != "":
-		return wait_words
+		var photo := _roamer_prompt()
+		return photo if photo != "" else wait_words
 	if first_action == "stump":
 		var cones: int = Session.garden.market.materials.get("pinecone", 0)
 		return "{interact}   Leave %d pinecones" % Market.HAZEL_CONES if cones >= Market.HAZEL_CONES else "Bring %d pinecones for the stump   ·   You have %d\nLook for them under the trees." % [Market.HAZEL_CONES, cones]
@@ -1243,6 +1276,16 @@ func _prompt_text() -> String:
 	return _offer_prompt()
 
 
+## For an animal in view that is still missing from the journal. It goes before the words about a place.
+func _roamer_prompt() -> String:
+	if not _world or _belt.is_brushing():
+		return ""
+	var focus := _world.wildlife.focus(get_viewport().get_camera_3d(), get_viewport_rect())
+	if focus.has("guest") and not focus.known and _world.wildlife.subject(focus.guest) is Roamer:
+		return "{camera}   Photograph it for the journal"
+	return ""
+
+
 func _parent_title(plant: int) -> String:
 	return "the " + Cross.parent_title(Cross.parent_of(Session.garden.plants[plant]))
 
@@ -1264,7 +1307,10 @@ func _offer_prompt() -> String:
 		var action := "%s   %s" % ["{hold}" if offer["hold"] or _belt.node_target else "{use_tool}", offer["text"]]
 		if offer["tool"] < 0:
 			return action
-		return "%s\n{right_tool}   Take the %s\n\n%s" % [offer["advice"], Garden.TOOL_NAMES[offer["tool"]], action]
+		var suggestion := "{right_tool}   Take the %s" % Garden.TOOL_NAMES[offer["tool"]]
+		if offer["tool"] == Garden.Tool.BASKET:
+			return suggestion + "\n" + action
+		return ("%s\n%s\n%s" % [offer["advice"], suggestion, action]).strip_edges()
 	if offer["tool"] >= 0:
 		return "%s\n{right_tool}   Take the %s" % [offer["text"], Garden.TOOL_NAMES[offer["tool"]]]
 	return offer["text"]
@@ -1284,6 +1330,9 @@ func _kept_news(news: String) -> String:
 
 
 func _show_toast(text: String, is_long := false) -> void:
+	if _medal_card.visible or not _medals.is_empty() or _trip.visible:
+		_waiting_toast = text
+		return
 	if is_long != _toast_is_long:
 		_toast_is_long = is_long
 		_match_words()
@@ -1349,6 +1398,10 @@ func _news_lines() -> Array[String]:
 		if note in lines:
 			lines.erase(note)
 			lines.push_front(note)
+	for i in range(Session.garden.market.todays_notes.size() - 1, -1, -1):
+		var entry := Session.garden.market.todays_notes[i]
+		lines.erase(entry)
+		lines.push_front(entry)
 	return lines
 
 

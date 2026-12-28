@@ -33,6 +33,7 @@ const PAPER := Palette.CREAM
 const PAPER_EDGE := Color("dcc59b")
 const LEAF := Color("445c32")
 const LEAF_BRIGHT := Color("5d763e")
+const CLAY := Color("8d4021")
 
 
 static func create() -> Theme:
@@ -50,6 +51,19 @@ static func create() -> Theme:
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		theme.set_color(state, "Button", PAPER)
 	theme.set_color("font_disabled_color", "Button", FADED_INK)
+
+	# Pickers are choices on the page, including their drop-down lists.
+	theme.set_stylebox("normal", "OptionButton", painted(Art.PAPER_SLIP, 12, Color("f1e1cb")))
+	theme.set_stylebox("hover", "OptionButton", painted(Art.PAPER_SLIP, 12))
+	theme.set_stylebox("pressed", "OptionButton", painted(Art.STITCH, 12))
+	theme.set_stylebox("focus", "OptionButton", _outline())
+	theme.set_stylebox("panel", "PopupMenu", painted(Art.BOOK, 16))
+	theme.set_stylebox("hover", "PopupMenu", painted(Art.STITCH, 8))
+	theme.set_constant("v_separation", "PopupMenu", 14)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		theme.set_color(state, "OptionButton", INK)
+		theme.set_color(state, "PopupMenu", INK)
+		theme.set_color(state.replace("font", "icon"), "OptionButton", INK)
 
 	theme.set_stylebox("normal", "LineEdit", _box(Color("fffaf0"), PAPER_EDGE, 12, 10))
 	theme.set_stylebox("focus", "LineEdit", _outline())
@@ -181,19 +195,17 @@ static func secondary(button_control: Button) -> Button:
 	return button_control
 
 
-## A page tab: green while its page is open, and paper otherwise.
+## A stitched ribbon marks the open page. Green is for taking action.
 static func tab(text: String, action: Callable) -> Button:
 	var made := button(text, action)
 	made.toggle_mode = true
 	made.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
 	secondary(made)
-	var selected := painted(Art.GREEN, 12)
+	var selected := painted(Art.STITCH, 12, Color("e5edca"))
 	made.add_theme_stylebox_override("pressed", selected)
 	made.add_theme_stylebox_override("hover_pressed", selected)
-	made.add_theme_color_override("font_hover_pressed_color", PAPER)
-	made.draw.connect(func() -> void:
-		if made.button_pressed:
-			made.draw_dashed_line(Vector2(17, made.size.y - 7), made.size - Vector2(17, 7), Palette.MUSTARD, 2.5, 7))
+	made.add_theme_color_override("font_pressed_color", INK)
+	made.add_theme_color_override("font_hover_pressed_color", INK)
 	return made
 
 

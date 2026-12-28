@@ -9,7 +9,7 @@ const SPOTS := {
 	"melt/0": ["meadow", Vector2(-47.4, 9.6), REACH], "melt/1": ["meadow", Vector2(-53.6, -4.8), REACH],
 	"melt/2": ["meadow", Vector2(-53.8, 19.4), REACH], "melt/3": ["meadow", Vector2(-60.2, 1.4), REACH],
 	"melt/4": ["meadow", Vector2(-66.4, 14.2), REACH],
-	"ledge/0": ["meadow", Vector2(-10.6, 39.4), 3.2], "cones": ["meadow", Vector2(-47.0, -13.4), 3.2],
+	"cones": ["meadow", Vector2(-47.0, -13.4), 3.2],
 	"scree/0": ["scree", Vector2(-25.6, -56.0), REACH], "scree/1": ["scree", Vector2(1.4, -57.8), REACH],
 	"scree/2": ["scree", Vector2(15.4, -60.6), REACH], "cleft": ["scree", Vector2(-10.6, -57.2), REACH],
 	"stones": ["scree", Vector2(24.6, -53.2), REACH], "cairn": ["scree", Vector2(-6.6, -67.2), 3.2],
@@ -35,17 +35,17 @@ const BLOOM_AFTER := 16
 const SEED_AFTER := 34
 const FLOWERS: Array[String] = ["", "soldanella", "snow_crocus", "mountain_avens", "avens_seed"]
 const STATIONS := 5
-## The way that tracks take through the meadow, up to whoever made them.
+## The way that tracks take through the meadow. They end at the last of these.
 const TRAIL: Array[int] = [1, 0, 2, 4]
 ## Who leaves which tracks in the snow.
 const WALKERS := {"ermine": "ermine_tracks", "mountain_hare": "hare_tracks", "ptarmigan_bird": "ptarmigan_tracks"}
-const ON_SCREE: Array[String] = ["pika", "marmot", "alpine_salamander", "wallcreeper", "houseleek", "purple_saxifrage", "alpine_toadflax"]
-const AT_LAKE: Array[String] = ["arctic_char", "alpine_newt", "cotton_grass", "mountain_emerald", "grey_wagtail"]
+const ON_SCREE: Array[String] = ["houseleek", "purple_saxifrage", "alpine_toadflax"]
+const AT_LAKE: Array[String] = ["cotton_grass"]
+const CHAR_DAYS := 0.7
 const ON_ICE: Array[String] = ["ice_bubbles", "frost_flowers"]
-const ON_LEDGE: Array[String] = ["alpine_chough", "apollo", "nutcracker"]
-const PLACES := {"scree": 3, "lake": 3, "ledge": 1}
-## Never nobody, and never more than this.
-const AT_HOME := {"scree": 2, "lake": 2, "ledge": 1}
+const PLACES := {"scree": 3, "lake": 3}
+## Never none at all, and never more than this.
+const AT_HOME := {"scree": 2, "lake": 2}
 const CONES := 2
 const STONES := 2
 ## Nights until the frost has opened the cleft again.
@@ -111,6 +111,11 @@ static func walker(market: Market) -> String:
 	return WALKERS.keys()[posmod(hash("walker %d" % market.nights), WALKERS.size())]
 
 
+## Where the last prints lead.
+static func trail_end() -> Vector2:
+	return SPOTS["melt/%d" % TRAIL[-1]][1]
+
+
 static func is_frozen(day: int) -> bool:
 	var today := today_of(day)
 	return today >= ICE_FROM or today < ICE_UNTIL
@@ -118,15 +123,25 @@ static func is_frozen(day: int) -> bool:
 
 # --- What is where --------------------------------------------------------------------------------
 
-## Who or what is at a spot today, or "".
+## Whoever left the tracks is about in the meadow, and fish swim in the lake while it is open.
+static func guests(day: int, market: Market) -> Array[String]:
+	var ids: Array[String] = []
+	if is_deep(day):
+		ids.append(walker(market))
+	if not is_frozen(day) and Fauna.luck("arctic_char", GARDEN, day) < CHAR_DAYS:
+		ids.append("arctic_char")
+	return ids
+
+
+## What is at a spot today, or "".
 static func visitor(what: String, day: int, market: Market) -> String:
 	var group := what.get_slice("/", 0)
 	var number := _number(what)
 	if group == "melt":
 		if is_deep(day):
-			return "" if number not in TRAIL else walker(market) if number == TRAIL[-1] else WALKERS[walker(market)]
+			return WALKERS[walker(market)] if number in TRAIL.slice(0, -1) else ""
 		return FLOWERS[melt_state(number, day)]
-	var pool: Array[String] = {"scree": ON_SCREE, "lake": AT_LAKE, "ledge": ON_LEDGE}[group]
+	var pool: Array[String] = {"scree": ON_SCREE, "lake": AT_LAKE}[group]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s %d" % [group, market.nights])
 	var about := shuffled(ON_ICE if group == "lake" and is_frozen(day) else in_season(pool, mini(today_of(day), ICE_FROM - 4) if group == "lake" else day), rng)
@@ -185,6 +200,8 @@ static func prompt(what: String, day: int, _hour: float, market: Market) -> Stri
 static func hint(what: String, day: int, _hour: float, market: Market) -> String:
 	if what.begins_with("melt/"):
 		if is_deep(day):
+			if _number(what) == TRAIL[-1]:
+				return "The tracks end here. Whoever left them is close by. Look around slowly."
 			return "No prints here. They cross the meadow lower down."
 		var left := melts_on(_number(what)) - today_of(day)
 		return "Still under the snow. It should melt here in %s." % _days(left) if left > 0 else "Under the first snow. The flowers sleep below it."
@@ -197,8 +214,8 @@ static func hint(what: String, day: int, _hour: float, market: Market) -> String
 		"scree":
 			return "A few dry stems lie here. A pika is saving hay."
 		"lake":
-			return "Smooth ice, without a mark." if is_frozen(day) else "A ring runs out over the water. Whoever it was has gone."
-	return "Nobody is here today." if "/" in what else ""
+			return "Smooth ice, without a mark." if is_frozen(day) else "Only the rushes stir here today."
+	return ""
 
 
 static func _days(count: int) -> String:
@@ -270,7 +287,7 @@ static func hops_of(throw: int) -> int:
 	return roundi(14.0 * pow(luck.randf(), 1.7))
 
 
-static func news(open: Array, day: int, market: Market, _weather: Weather) -> PackedStringArray:
+static func news(open: Array, day: int, market: Market, weather: Weather) -> PackedStringArray:
 	var lines := PackedStringArray()
 	if is_deep(day):
 		var tracks: String = WALKERS[walker(market)]
@@ -286,7 +303,7 @@ static func news(open: Array, day: int, market: Market, _weather: Weather) -> Pa
 			if id != "":
 				lines.append("On the scree slope: %s." % _lower(Market.LOCAL.FINDS[id]["clue"]))
 				break
-	return lines
+	return with_clue(GARDEN, lines, day, market, weather)
 
 
 static func _lower(words: String) -> String:
