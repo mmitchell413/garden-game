@@ -103,7 +103,7 @@ func _set_out(season: String) -> void:
 		GardenKit.part(middle, TREE, GardenKit.Finish.JOINERY, Color.WHITE, Vector3.UP * STUMP_TOP)
 		for i in 4:
 			_hang(i * 2 + 1, middle)
-		_light(middle, Vector3(0, 2.0, 0), 5.0, 1.6)
+		_light(middle, Vector3(0, 2.45, 0), 5.0, 1.6)
 		return
 	GardenKit.part(middle, TABLE, GardenKit.Finish.WOOL, CLOTHS[season])
 	_solid = StaticBody3D.new()
