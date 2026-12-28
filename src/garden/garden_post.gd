@@ -5,6 +5,7 @@ extends RefCounted
 ##   from, title, body   as it is read. "name" in curly brackets is the crop, flower or flag it is about
 ##   gift, count         what is enclosed, if anything
 ##   sky, season         an everyday letter for this weather or time of year
+##   only                never by chance: the welcome, and Pip's seed catalog. See winter_evening.gd
 ##   event               sent once, on the morning after something happened. See _has_happened
 ##   thread              the next chapter of a longer exchange. "replies" are two short answers, and
 ##                       "then" opens a chapter: for the first answer, the second, or none
@@ -103,6 +104,14 @@ func deliver(day: DayWeather, place: String, night: int, market: Market = null) 
 	var id := _choose(day, night, market)
 	var entry := {"id": id, "day": day.day, "place": place}
 	var name := _name_for(LETTERS[id].get("event", ""), market)
+	if id == "catalog":
+		WinterEvening.print_catalog(market, day.day)
+	elif id == "catalog_seeds":
+		var seeds := WinterEvening.order(market.folk)
+		for what: String in seeds:
+			pending[what] = pending.get(what, 0) + WinterEvening.GIFT_SEEDS
+		name = _listed(seeds.map(func(what: String) -> String: return Species.find(what).starts_text(WinterEvening.GIFT_SEEDS)))
+		market.folk.catalog["sent"] = true
 	if name != "":
 		entry["name"] = name
 	if LETTERS[id].has("then"):
@@ -127,6 +136,10 @@ func _choose(day: DayWeather, night: int, market: Market) -> String:
 	if letters.is_empty() and not sent.has("welcome"):
 		return "welcome"
 	if market:
+		if WinterEvening.wants_catalog(market.folk, day.day):
+			return "catalog"
+		if not WinterEvening.is_winter(day.day) and not WinterEvening.order(market.folk).is_empty():
+			return "catalog_seeds"
 		for id: String in LETTERS:
 			if LETTERS[id].has("event") and not sent.has(id) and _has_happened(LETTERS[id].event, market, day):
 				return id
@@ -208,6 +221,10 @@ static func _name_for(event: String, market: Market) -> String:
 	return ""
 
 
+static func _listed(words: Array) -> String:
+	return words[0] if words.size() == 1 else ", ".join(words.slice(0, -1)) + " and " + words[-1]
+
+
 ## An older garden has seen a good deal already. Nobody writes about that as if it were news.
 func catch_up(market: Market) -> void:
 	for id: String in LETTERS:
@@ -239,10 +256,10 @@ func restore(raw: Variant) -> void:
 				sent[id] = raw.sent[id]
 	is_unread = is_same(raw.get("unread"), true) and not letters.is_empty()
 	if not letters.is_empty() and raw.get("pending") is Dictionary:
-		for letter: Dictionary in LETTERS.values():
-			var amount: Variant = raw.pending.get(letter.get("gift", ""))
-			if amount is int and amount > 0:
-				pending[letter.gift] = amount
+		for gift: Variant in raw.pending:
+			var amount: Variant = raw.pending[gift]
+			if gift is String and (gift in ["coins", "compost"] or Species.find(gift)) and amount is int and amount > 0:
+				pending[gift] = amount
 
 
 static func _read(from: Array, into: Array[Dictionary]) -> void:
@@ -251,7 +268,7 @@ static func _read(from: Array, into: Array[Dictionary]) -> void:
 			continue
 		var kept := {"id": entry.id, "day": entry.day, "place": entry.place}
 		if entry.get("name") is String:
-			kept["name"] = (entry.name as String).left(40)
+			kept["name"] = (entry.name as String).left(120)
 		for key: String in ["reply", "then"]:
 			if entry.get(key) is int and entry[key] >= 0 and entry[key] <= (1 if key == "reply" else 2):
 				kept[key] = entry[key]

@@ -68,7 +68,7 @@ func _ready() -> void:
 	bottom.add_child(_keep)
 	bottom.add_child(_done)
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
-		if visible and (patch.has("market") or patch.has("post")):
+		if visible and (patch.has("market") or patch.has("post") or patch.has("circle")):
 			_refresh())
 	Session.garden_replaced.connect(func() -> void:
 		if visible:
@@ -147,7 +147,13 @@ func _refresh() -> void:
 	_bundle.text = "For the garden   ·   " + ", ".join(gifts) if _collect.visible else "All gifts collected for the garden."
 	_keep.visible = not post.is_keepsake(entry.id)
 	_keep.text = "In your keepsake box" if entry.has("keep") else "Keep this letter"
+	var focused := get_viewport().gui_get_focus_owner()
+	var option := str(focused.get_meta("option", "")) if focused else ""
 	list_answers(_answers, entry)
+	if option != "":
+		for button: Button in _answers.find_children("*", "Button", true, false):
+			if button.get_meta("option", "") == option and not button.is_queued_for_deletion():
+				button.grab_focus.call_deferred()
 	reset_size()
 	# The buttons of the replies are gone once one is sent.
 	(func() -> void:
@@ -161,7 +167,10 @@ static func list_answers(into: VBoxContainer, entry: Dictionary) -> void:
 	MenuParts.clear(into)
 	var letter: Dictionary = post.LETTERS[entry.id]
 	var open := post.replies(entry)
-	into.visible = not open.is_empty() or entry.has("reply")
+	into.visible = not open.is_empty() or entry.has("reply") or letter.has("catalog")
+	if letter.has("catalog"):
+		_list_catalog(into, entry)
+		return
 	if entry.has("reply"):
 		into.add_child(CozyTheme.note("You wrote back   ·   “%s”" % letter.replies[entry.reply]))
 		return
@@ -175,6 +184,33 @@ static func list_answers(into: VBoxContainer, entry: Dictionary) -> void:
 		row.add_child(CozyTheme.button("“%s”" % open[i], func() -> void:
 			Sounds.play("page", -4.0)
 			Session.mind_letter("answer", entry.day, i)))
+
+
+## Pip's page of seeds. A click draws a circle round one, or rubs it out.
+static func _list_catalog(into: VBoxContainer, entry: Dictionary) -> void:
+	var folk := Session.garden.market.folk
+	var day := Session.clock.day
+	if folk.catalog.is_empty() or folk.catalog["year"] != GardenCalendar.year_of(entry.day):
+		into.hide()
+		return
+	var circles: Array = folk.catalog["circles"]
+	var is_open := WinterEvening.is_open_catalog(folk, day)
+	var left := WinterEvening.CIRCLES - circles.size()
+	into.add_child(CozyTheme.note(("Circle %s more. They come with the first post of spring." % ["none", "one", "two", "three"][left] if left else "All three circled! They come with the first post of spring.") if is_open else "The order has gone out."))
+	var page := GridContainer.new()
+	page.columns = 2
+	page.add_theme_constant_override("h_separation", 12)
+	page.add_theme_constant_override("v_separation", 8)
+	into.add_child(page)
+	for id: String in folk.catalog["on"]:
+		var button := CatalogEntry.new()
+		button.show_seed(Species.find(id), id in circles)
+		button.disabled = not is_open or (left == 0 and id not in circles)
+		button.set_meta("option", id)
+		button.pressed.connect(func() -> void:
+			Sounds.play("brush", -6.0)
+			Session.homely("circle", id))
+		page.add_child(button)
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -1,0 +1,126 @@
+{
+	"sips": [
+		"The tea is hot, and there's nowhere you need to be.",
+		"You wrap both hands round the mug. The fire pops, as if it agrees.",
+		"Tea with a little honey. The window has steamed up in one corner.",
+		"The first sip is too hot. You have it anyway.",
+		"The wind says something at the chimney. The kettle has the last word.",
+		"You blow on the tea, and the steam leans over to look at the fire."
+	],
+	"smells": [
+		"It smells of April, and somebody else's garden.",
+		"One breath, and the whole room is a few weeks nearer to spring.",
+		"Sweet and green and a little like rain. You go back for another.",
+		"You lean in too close, and now there is pollen on your nose."
+	],
+	"arrive": {
+		"bramble": [
+			"I saw your smoke, and I thought, that's a kettle! Budge up. I've snow in both boots and a great deal to tell you.",
+			"Don't get up. I've brought my own spoon."
+		],
+		"pip": [
+			"Your chimney was doing curls! I ran. Well, I ran, then I fell in a drift, then I waved at it. Can I sit near the fire?",
+			"I knocked, but the snow was on my mittens so it went 'puff'. I've been here for ages!"
+		],
+		"burdock": [
+			"Saw the smoke. Came to see it was drawing right. It is. I'll stay, though.",
+			"Shook my hat outside. Mostly. Sorry about the floor."
+		],
+		"wren": [
+			"I followed your smoke all the way from the green. It went straight up, then thought better of it. Is that tea?",
+			"Six arms on every flake tonight! I've brought you one. Oh. Well, I had one at the door."
+		]
+	},
+	"after": {
+		"bramble": [
+			"I'll go home when the pot's empty. Let's not look in the pot.",
+			"There. That's a tale for a cold night. Mum told it better, but she had a bigger chair.",
+			"Your fire's got a nice voice. Not all of them do."
+		],
+		"pip": [
+			"Shh. I'm pretending I live here.",
+			"I can feel my toes again! There's still ten. I checked.",
+			"If you listen, the snow's stopped being on the way down and started being here."
+		],
+		"burdock": [
+			"Good hearth, this. Whoever laid that stone took their time.",
+			"Not much to say. Good, isn't it?",
+			"I'll fix that draft tomorrow. There isn't one. I'd just like to come back."
+		],
+		"wren": [
+			"The steam's leaning towards you. It does that with people it likes.",
+			"I ought to be out measuring the snow. It'll be deeper later. That's what I'll tell my class.",
+			"Listen. That's the sound of nobody needing to go anywhere."
+		]
+	},
+	"tales": {
+		"bramble": [
+			[
+				"The winter I was six, the lane was snowed shut for nine days. We had turnips, half a cheese and one onion. Mum put the pot on and said, 'Well, that's soup.'",
+				"On the third day somebody knocked. An old gnome with a carrot. Just the one. He'd dug a tunnel to bring it. Then the next house dug through, and they had barley.",
+				"By the ninth day there were tunnels to every door, and eleven of us round one pot. When the thaw came we all stood about looking quite put out. I still put one carrot in last, by itself, for him."
+			],
+			[
+				"My first day alone on the stall, I sold a cabbage to a very small girl. She paid with a snail. A good one, mind. I said I couldn't give change for a snail.",
+				"She thought about it, and said I could owe her. So I wrote it on the slate: 'One snail, less one cabbage.'",
+				"She's a grandmother now. She came by last spring and asked how her account stood. I gave her a cabbage. She said I'd always been honest."
+			],
+			[
+				"Mum had a recipe she wouldn't tell me. 'Midnight broth,' she called it. She only made it when one of us couldn't sleep. I asked every year what was in it.",
+				"When I was grown, she took me into the kitchen at midnight and showed me. She filled the pot with water. She put in a bay leaf. And then she sat down.",
+				"That was it. Hot water and a leaf. 'It isn't the broth, love,' she said. 'It's that somebody got up.' I've made it for half the lane."
+			]
+		],
+		"pip": [
+			[
+				"Gran once lost a seed. Only one! It was the last seed of a blue bean that nobody else had, and it rolled off the table and it was GONE.",
+				"We looked for a week. We had the floorboards up! Burdock's dad came with a lamp. Gran just said, 'It knows what it is.' I was very cross about that.",
+				"Then in May there was a beanstalk coming out of her left boot. She'd been wearing the right one with a different boot since January, in case. She KNEW! She never said a thing!"
+			],
+			[
+				"When I was small I planted a button. It was a really good button. I watered it every day and I told everyone it was going to be a coat.",
+				"Gran never laughed. She helped me put a stake in. And one morning there was a coat! A tiny one, on the stake, with my button on the front.",
+				"I believed in coat trees until I was nine. I've still got it. It fits my watering can."
+			],
+			[
+				"You know the packet that only says 'Try'? I asked Gran about it once. She said she got it from her gran, and it said 'Try' then as well.",
+				"So nobody's ever opened it. Not in a hundred years! Everybody had it when they were a bit scared of something, and looked at it, and put it back.",
+				"I looked at it the morning I opened my shop. I think that's what it grows. Don't tell anyone I worked it out."
+			]
+		],
+		"burdock": [
+			[
+				"Built a boat once. With my brother. Took all winter, in the workshop. Lovely boat. Forgot about the door.",
+				"Boat was this wide. Door was this wide. We sat in it a good while and had our sandwiches. He said it was the driest boat he'd ever been in.",
+				"Never did take it out. It's in there yet, under the planks. Some nights I sit in it. Goes very smooth."
+			],
+			[
+				"Old Tansy asked me for a shelf. Small one. Went to put it up, and the wall was all bare. I asked what it was for. She said she didn't know yet.",
+				"Went back in a month. One pebble on it. Month after, a feather. By spring it was full, and she'd been out every day looking for something to put there.",
+				"She asked for another shelf. Best thing I ever built, and it was a plank."
+			],
+			[
+				"Night of the big snow, the bridge went. I heard it go. Got up, took a lamp. Thought I'd be there by myself.",
+				"Bramble was there with a pot. Pip with a rope. Wren was holding the lantern the wrong way up. Nobody'd called anyone. We did it by sunrise. Hardly a word.",
+				"There's four sets of initials under the third plank. You'd have to lie in the stream to see them. I have done."
+			]
+		],
+		"wren": [
+			[
+				"My first forecast was for a picnic. I was eight. I stood on a chair and I promised sunshine. I'd never been so sure of anything in my life!",
+				"It hailed. It hailed on the cake. And my grandfather looked at the bowl of trifle, all white on top, and said, 'She's sent us ice cream.'",
+				"So we ate it. Everybody had two helpings. I learned two things: never promise, and always bring a spoon."
+			],
+			[
+				"There was a cloud I knew. I'm quite serious. It was small and lopsided, and it came over the hill every day one summer, at about ten.",
+				"My pupils named it Gerald. When it rained we said he was with his family. On the last day of term he came over very low, and there were nine children lying on their backs, waving.",
+				"I've never seen him since. But a cloud goes into the river, you know, and the river goes into the tea. So I always say hello."
+			],
+			[
+				"The longest night of the year, I took the whole class up the hill to watch it. They wanted to see where the dark kept its middle.",
+				"We lay in the snow in one long row. At midnight the smallest one whispered, 'That was it.' And do you know, she was right. After that it was all getting lighter.",
+				"You couldn't see it yet. You'd have to take her word for it. I think about that every winter, right about now."
+			]
+		]
+	}
+}

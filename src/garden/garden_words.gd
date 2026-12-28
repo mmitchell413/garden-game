@@ -774,8 +774,29 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 	var evening := FestivalEvening.invitation(garden.market.folk, today.day)
 	if evening != "":
 		notes.append(evening)
+	notes.append_array(_fireside_notes(garden, today))
 	if report.has("mail"):
 		notes.append("A letter from %s is waiting by the cottage." % report.mail)
+	return notes
+
+
+## What a winter day has for you indoors.
+static func _fireside_notes(garden: Garden, today: DayWeather) -> Array[String]:
+	var notes: Array[String] = []
+	var folk := garden.market.folk
+	var has_hearth := garden.layout.pieces.values().any(func(piece: Dictionary) -> bool: return piece["kind"] == WinterEvening.HEARTH)
+	if WinterEvening.is_winter(today.day):
+		if today.kind == DayWeather.Kind.SNOW and has_hearth:
+			notes.append("Snow all day. Hang the kettle on the hearth after 2 PM, and somebody may see your smoke.")
+		elif not has_hearth and GardenCalendar.day_of_season(today.day) == 3:
+			notes.append("Cold evenings ahead. Burdock says 12 stones and 4 pieces of wood make a fine hearth. Look in Craft.")
+		if GardenCalendar.day_of_season(today.day) == 1:
+			notes.append("The round window across from your bed gets the winter sun. Its ledge has room for three pots.")
+	for i in folk.sill.size():
+		if WinterEvening.is_ready(folk.sill[i]) and folk.sill[i]["grown"] == WinterEvening.NIGHTS[folk.sill[i]["what"]]:
+			notes.append("The hyacinth on your windowsill has opened!" if i == 2 else "The %s on your windowsill %s ready to snip." % [folk.sill[i]["what"], "are" if folk.sill[i]["what"] == "chives" else "is"])
+	if folk.sill.any(func(pot: Dictionary) -> bool: return not pot.is_empty() and not WinterEvening.is_ready(pot)):
+		notes.append("The pots on your windowsill would like a drink.")
 	return notes
 
 

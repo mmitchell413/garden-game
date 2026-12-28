@@ -64,7 +64,12 @@ func live(hour: float, night: float, gnomes: Array[Vector3], delta: float) -> vo
 		var where := NeighborDay.of(id, Place.here, Session.clock.day, hour, Session.garden.market.gardens.size(), Session.weather)
 		var at: int = where["at"]
 		var is_new := not _was_at.has(id)
-		if not is_new and at != _was_at[id] and NeighborDay.At.HOME in [at, _was_at[id]]:
+		if not is_new and at != _was_at[id] and NeighborDay.At.TEA in [at, _was_at[id]]:
+			# In from the snow, or out into it again.
+			Sounds.play_at("knock" if at == NeighborDay.At.TEA else "door", MapData.ROOM + MapData.EXIT + Vector3.UP, -2.0)
+			_has_greeted[id] = false
+			is_new = true
+		elif not is_new and at != _was_at[id] and NeighborDay.At.HOME in [at, _was_at[id]]:
 			Sounds.play_at("door", _map.on_ground(where["spot"]) + Vector3.UP, -4.0)
 			is_new = true
 		_was_at[id] = at
@@ -73,7 +78,13 @@ func live(hour: float, night: float, gnomes: Array[Vector3], delta: float) -> vo
 		_lights[id].visible = at == NeighborDay.At.ROAD and night > LANTERN_NIGHT
 		(body.get_child(0) as CollisionShape3D).disabled = at in [NeighborDay.At.ROAD, NeighborDay.At.STALL]
 		if at == NeighborDay.At.HOME:
-			_be_home(id, body, model, gnomes, delta)
+			var pose := NeighborDay.home_pose(id)
+			pose.origin += MapData.room_origin(id)
+			_be_indoors(id, body, model, pose, NeighborDay.home_sits(id), gnomes, delta)
+			continue
+		if at == NeighborDay.At.TEA:
+			var folk := Session.garden.market.folk
+			_be_indoors(id, body, model, WinterEvening.guest_pose(folk, Session.garden.layout), WinterEvening.guest_sits(folk, Session.garden.layout), gnomes, delta)
 			continue
 		var goal := _footing(where)
 		var facing := atan2(-where["ahead"].x, -where["ahead"].y)
@@ -136,10 +147,7 @@ func _keep_company(id: String, body: Node3D, model: GnomeModel, guest: Vector3, 
 var _pitches: Dictionary[String, float] = {}
 
 
-func _be_home(id: String, body: Node3D, model: GnomeModel, gnomes: Array[Vector3], delta: float) -> void:
-	var pose := NeighborDay.home_pose(id)
-	pose.origin += MapData.room_origin(id)
-	var sits := NeighborDay.home_sits(id)
+func _be_indoors(id: String, body: Node3D, model: GnomeModel, pose: Transform3D, sits: bool, gnomes: Array[Vector3], delta: float) -> void:
 	if sits:
 		pose.origin.y -= Gnome.SEAT_DROP
 	body.position = pose.origin

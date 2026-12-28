@@ -484,7 +484,7 @@ func _give(neighbor_id: String) -> String:
 ## their keepsake brought back counts once.
 func friendship(neighbor_id: String) -> int:
 	var shared: int = project.memories(neighbor_id).size() if project else 0
-	return favors.get(neighbor_id, 0) + shared + int(stories.get(neighbor_id, STORIES.INTRO) == STORIES.RESTORED) + int(neighbor_id == "wren" and folk.first_flag != "")
+	return favors.get(neighbor_id, 0) + shared + int(stories.get(neighbor_id, STORIES.INTRO) == STORIES.RESTORED) + int(neighbor_id == "wren" and folk.first_flag != "") + folk.tales.get(neighbor_id, 0)
 
 
 func is_friend(neighbor_id: String) -> bool:

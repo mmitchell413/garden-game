@@ -89,7 +89,9 @@ void fragment() {
 	// Keep a golden shoulder on tall wooden uprights facing the sun.
 	float oak = smoothstep(0.13, 0.42, COLOR.r - COLOR.b) * smoothstep(0.32, 0.64, COLOR.g);
 	base += vec3(0.063, 0.049, 0.027) * oak * (0.57 + 0.43 * wash);
-	ALBEDO = mix(base * (1.0 - wet_ground * 0.12), SNOW, UV.x < -1.5 ? 0.0 : snow_on(n.y, wash));
+	// Neither rain nor snow gets into the cottage.
+	float outdoors = step(-20.0, garden_position.y);
+	ALBEDO = mix(base * (1.0 - wet_ground * 0.12 * outdoors), SNOW, UV.x < -1.5 ? 0.0 : outdoors * snow_on(n.y, wash));
 	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

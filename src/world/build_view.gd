@@ -125,15 +125,16 @@ func _add_glass(node: Node3D, piece: Dictionary) -> void:
 
 func _light_posts() -> void:
 	var night := SkyRig.darkness(Session.clock.hour)
+	var lit := _lit_hearth()
 	PieceModel.light_glass(night)
 	_flame.set_shader_parameter("glow_strength", 0.35 + night * 0.4)
 	var time := Time.get_ticks_msec() / 1000.0
 	for id in _fires:
-		_fires[id].visible = night > FIRE_LIT
+		_fires[id].visible = night > FIRE_LIT or id == lit
 		if not Settings.less_motion:
 			PieceModel.flicker(_fires[id], time + id * 0.37)
 	var camera := get_viewport().get_camera_3d()
-	var active := mini(MAX_LIGHTS, _lanterns.size()) if night > 0.0 and camera else 0
+	var active := mini(MAX_LIGHTS, _lanterns.size()) if (night > 0.0 or lit) and camera else 0
 	while _lights.size() < active:
 		var lamp := OmniLight3D.new()
 		lamp.light_color = Palette.BUTTER
@@ -159,7 +160,14 @@ func _light_posts() -> void:
 			var is_small: bool = closest[i].get_meta(&"small_light", false)
 			_lights[i].omni_attenuation = 0.4 if is_small else 1.3
 			_lights[i].omni_range = 3.4 if is_small else 4.8
-			_lights[i].light_energy = night * (1.9 if is_small else 1.65)
+			_lights[i].light_energy = (1.0 if closest[i].get_meta(&"piece", 0) == lit and lit else night) * (1.9 if is_small else 1.65)
+			_lights[i].visible = _lights[i].light_energy > 0.0
+
+
+## The hearth that somebody lit before dusk today, or 0.
+func _lit_hearth() -> int:
+	var folk := Session.garden.market.folk if Session.garden else null
+	return folk.fire["id"] if folk and WinterEvening.is_lit(folk, Place.here.id, Session.clock.day) else 0
 
 
 ## Panels of one string of lanterns stand so close that every other one is enough. The rest go to
@@ -347,7 +355,7 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 	elif PieceModel.FIRES.has(kind.id):
 		_lanterns[id] = node
 		_fires[id] = PieceModel.add_flames(node, kind.id, _flame)
-		_fires[id].visible = SkyRig.darkness(Session.clock.hour) > FIRE_LIT
+		_fires[id].visible = SkyRig.darkness(Session.clock.hour) > FIRE_LIT or id == _lit_hearth()
 	if LIGHT_HEIGHTS.has(kind.id):
 		node.set_meta(&"light", LIGHT_HEIGHTS[kind.id])
 		node.set_meta(&"light_aside", LIGHT_ASIDE.get(kind.id, Vector3.ZERO))

@@ -28,6 +28,14 @@ var flag_told := ""
 var evening: Dictionary = {}
 var evenings: Dictionary[String, int] = {}
 var brought := ""
+## The fire in the hearth, how many tales each neighbor has told beside it, the pots on the windowsill,
+## how many herbs and bulbs there have been, and Pip's seed catalog. See winter_evening.gd.
+var fire: Dictionary = {}
+var tales: Dictionary[String, int] = {}
+var sill: Array[Dictionary] = [{}, {}, {}]
+var sown := 0
+var bulbs := 0
+var catalog: Dictionary = {}
 
 
 func note(who: String, key: int, night: int) -> void:
@@ -55,7 +63,8 @@ func is_fresh(key: int, night: int) -> bool:
 func to_dictionary() -> Dictionary:
 	return {"heard": heard.duplicate(), "met": met.duplicate(), "chats": chats.duplicate(), "picked": picked, "picked_on": picked_on, "medal": medal, "medal_on": medal_on,
 		"signal_asked": signal_asked, "flag": flag, "first_flag": first_flag, "flag_told": flag_told,
-		"evening": evening.duplicate(true), "evenings": evenings.duplicate(), "brought": brought}
+		"evening": evening.duplicate(true), "evenings": evenings.duplicate(), "brought": brought,
+		"fire": fire.duplicate(true), "tales": tales.duplicate(), "sill": sill.duplicate(true), "sown": sown, "bulbs": bulbs, "catalog": catalog.duplicate(true)}
 
 
 func restore(raw: Variant) -> void:
@@ -86,6 +95,16 @@ func restore(raw: Variant) -> void:
 			if FestivalEvening.ALL.has(season) and raw["evenings"][season] is int:
 				evenings[season] = maxi(0, raw["evenings"][season])
 	brought = raw["brought"] if raw.get("brought") is String and Species.find(raw["brought"]) else ""
+	fire = WinterEvening.read_fire(raw.get("fire"))
+	sill = WinterEvening.read_sill(raw.get("sill"))
+	catalog = WinterEvening.read_catalog(raw.get("catalog"))
+	sown = maxi(0, raw["sown"]) if raw.get("sown") is int else 0
+	bulbs = maxi(0, raw["bulbs"]) if raw.get("bulbs") is int else 0
+	tales.clear()
+	if raw.get("tales") is Dictionary:
+		for who: Variant in raw["tales"]:
+			if who is String and Neighbor.find(who) and raw["tales"][who] is int:
+				tales[who] = maxi(0, raw["tales"][who])
 	for key: String in ["picked", "medal"]:
 		if raw.get(key) is String and Species.find(raw[key]):
 			set(key, raw[key])

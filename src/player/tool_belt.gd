@@ -10,6 +10,8 @@ signal reached_mailbox
 signal found_unnamed(variety: String)
 signal reached_tunnel
 signal room_changed
+## At the hyacinth on the windowsill.
+signal smelled
 
 var _at_bed := false
 var _at_exit := false
@@ -51,6 +53,12 @@ var is_at_door := false
 var doorstep := ""
 var visiting := ""
 var _note_open := false
+## The hearth in front of you with something to do at it, or 0, and what: see WinterEvening.step.
+var _hearth := 0
+var _hearth_step := ""
+## The pot on the windowsill, or -1, and what it needs: see WinterEvening.chore.
+var _pot := -1
+var _chore := ""
 var is_at_tunnel := false
 var at_fish_point := false
 ## A free seat close by, as Session keeps them, or no seat.
@@ -304,6 +312,10 @@ func _next_packet() -> void:
 ## Turns to talk, with the neighbor to the left of the view and room for words on the right.
 func face_neighbor(id: String) -> void:
 	var where := NeighborDay.now(id)
+	if where["at"] == NeighborDay.At.TEA:
+		if not _gnome.is_sitting:
+			_face_beside(where["spot"])
+		return
 	if where["at"] == NeighborDay.At.HOME:
 		var home := NeighborDay.home_pose(id).origin
 		_face_beside(Vector2(MapData.ROOM.x + home.x, MapData.ROOM.z + home.z))
@@ -376,6 +388,14 @@ func _room_input(event: InputEvent) -> void:
 			Session.set_in_bed(true)
 		elif Session.aiming.x:
 			Session.play_game(Session.aiming.x, Session.aiming.y, _gnome.position)
+		elif neighbor != "":
+			talked.emit(neighbor)
+		elif _hearth and _hearth_step != "wait":
+			Session.homely(_hearth_step, str(_hearth))
+		elif _chore == "smell":
+			smelled.emit()
+		elif _chore != "":
+			Session.homely(_chore, str(_pot))
 		elif seat_target != Session.NO_SEAT:
 			Session.sit(seat_target.x, seat_target.y)
 		elif pet_target != "":
@@ -406,6 +426,75 @@ func _look_around_room() -> void:
 	_at_bed = visiting == "" and at.distance_to(MapData.BED) < 2.12 and ahead.dot(at.direction_to(MapData.BED)) > 0.5
 	if _note_open and (visiting == "" or not _near_desk()):
 		_note_open = false
+	_look_at_hearth(at, ahead)
+	_look_at_sill()
+
+
+## The hearth you face, unless the neighbor who is in for tea stands more in view.
+func _look_at_hearth(at: Vector3, ahead: Vector3) -> void:
+	_hearth = 0
+	_hearth_step = ""
+	if visiting != "" or is_reading or is_building or _gnome.is_sitting:
+		return
+	var aim := 0.62
+	if neighbor != "":
+		var spot: Vector2 = NeighborDay.now(neighbor)["spot"]
+		aim = maxf(aim, ahead.dot((Vector3(spot.x, 0, spot.y) - Vector3(_gnome.position.x, 0, _gnome.position.z)).normalized()))
+	for id in Session.garden.layout.pieces:
+		var piece := Session.garden.layout.pieces[id]
+		if piece["kind"] != WinterEvening.HEARTH or not piece["inside"]:
+			continue
+		var way: Vector3 = piece["stand"] - at
+		way.y = 0.0
+		if way.length() > WinterEvening.REACH or ahead.dot(way.normalized()) < aim:
+			continue
+		var step := WinterEvening.step(Session.garden, Place.here.id, id, Session.clock.day, Session.clock.hour, _gnome.peer_id)
+		if step != "":
+			_hearth = id
+			_hearth_step = step
+			aim = ahead.dot(way.normalized())
+	if _hearth and _hearth_step != "wait":
+		neighbor = ""
+
+
+## The pot on the windowsill that the eye is closest to.
+func _look_at_sill() -> void:
+	_pot = -1
+	_chore = ""
+	var folk := Session.garden.market.folk
+	if visiting != "" or is_reading or is_building or _gnome.is_sitting or neighbor != "" or not WinterEvening.sill_is_out(folk, Session.clock.day):
+		return
+	var best := 0.9
+	for i in WinterEvening.POTS.size():
+		var spot := MapData.ROOM + WinterEvening.SILL + Vector3(0, 0.12, WinterEvening.POTS[i])
+		var aim := (-global_basis.z).dot(global_position.direction_to(spot))
+		if Vector2(spot.x - _gnome.position.x, spot.z - _gnome.position.z).length() < WinterEvening.SILL_REACH and aim > best:
+			best = aim
+			_pot = i
+	if _pot >= 0:
+		_chore = WinterEvening.chore(folk, _pot, Session.clock.day)
+
+
+const HEARTH_WORDS := {"light": "{interact}   Light the fire", "kettle": "{interact}   Hang the kettle over the fire", "wait": "The kettle is thinking about it…", "pour": "{interact}   Pour a mug of tea"}
+const POT_NAMES := {"lettuce": "tray of lettuce", "parsley": "pot of parsley", "chives": "pot of chives", "hyacinth": "hyacinth"}
+
+
+func _sill_prompt() -> String:
+	var folk := Session.garden.market.folk
+	var pot: Dictionary = folk.sill[_pot] if _pot >= 0 else {}
+	var name: String = POT_NAMES[pot["what"]] if not pot.is_empty() else ""
+	match _chore:
+		"sow":
+			var next := WinterEvening.plant_for(folk, _pot)
+			return "{interact}   " + ("Set a hyacinth bulb in the glass" if next == "hyacinth" else "Sow a " + POT_NAMES[next])
+		"water": return "{interact}   " + ("Top up the hyacinth glass" if pot["what"] == "hyacinth" else "Water the " + name)
+		"pick": return "{interact}   Snip the " + pot["what"]
+		"smell": return "{interact}   Smell the hyacinth"
+		"clear": return "{interact}   Put the tired bulb on the compost"
+	if pot.is_empty():
+		return ""
+	var left: int = WinterEvening.NIGHTS[pot["what"]] - pot["grown"]
+	return "The %s has had its drink   ·   %s to go" % [name, "1 night" if left == 1 else "%d nights" % left]
 
 
 func room_prompt() -> String:
@@ -424,6 +513,16 @@ func room_prompt() -> String:
 		return "{interact}   Sleep until morning"
 	if Session.aiming.x:
 		return game_prompt()
+	if neighbor != "":
+		return "{interact}   Talk to %s" % Neighbor.find(neighbor).title
+	if _hearth and _hearth_step != "wait":
+		return HEARTH_WORDS[_hearth_step]
+	var on_sill := _sill_prompt()
+	if _chore != "":
+		return on_sill
+	var words := HEARTH_WORDS["wait"] if _hearth else on_sill
+	if words != "":
+		return (words + "\n" + (pet_prompt() if seat_target == Session.NO_SEAT else "{interact}   Sit down")).strip_edges()
 	var sit := "{interact}   Sit down\n" if seat_target != Session.NO_SEAT else pet_prompt() + "\n" if pet_target != "" else ""
 	return (sit + ("{build}   Decorate the cottage" if Session.may_build(_gnome.peer_id) else "")).strip_edges()
 
@@ -496,7 +595,7 @@ func _find_seat() -> Vector2i:
 			var offset := Vector2(at.x - _gnome.position.x, at.z - _gnome.position.z)
 			# Standing on it counts too, whichever way the gnome looks.
 			var faces := offset.length() < 0.4 or Vector2(ahead.x, ahead.z).normalized().dot(offset.normalized()) > 0.6
-			if faces and offset.length() < nearest and absf(at.y - _gnome.position.y) < 1.0 and not Session.seated.values().has(place):
+			if faces and not Session.is_guest_seat(place) and offset.length() < nearest and absf(at.y - _gnome.position.y) < 1.0 and not Session.seated.values().has(place):
 				nearest = offset.length()
 				best = place
 	return best

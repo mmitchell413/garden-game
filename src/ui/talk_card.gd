@@ -30,6 +30,9 @@ var _chapter := CozyTheme.button("", _advance_story)
 var _bye := CozyTheme.secondary(CozyTheme.button("Goodbye for now", step_back))
 var _telling := false
 var _tea := false
+## A tale by the fire: its pages, and which one is open.
+var _tale: Array = []
+var _page := 0
 var _said_before := ""
 var _line := {}
 var _facts := {}
@@ -110,6 +113,7 @@ func _on_garden_changed(patch: Dictionary) -> void:
 func open(neighbor_id: String) -> void:
 	_telling = false
 	_tea = false
+	_tale = []
 	neighbor = Neighbor.find(neighbor_id)
 	_greet()
 	visible = true
@@ -141,6 +145,13 @@ func _greet() -> void:
 		_line = {}
 		_wheels = ""
 		say(FestivalEvening.line(folk, neighbor.id, day, Session.own_id(), folk.chats_today(neighbor.id, Session.garden.market.nights)))
+		Session.hear(neighbor.id, 0)
+		return
+	if NeighborDay.now(neighbor.id)["at"] == NeighborDay.At.TEA:
+		_line = {}
+		_wheels = ""
+		var words: Array = WinterEvening.WORDS["after" if folk.fire["tale"] else "arrive"][neighbor.id]
+		say(words[(folk.tales.get(neighbor.id, 0) + folk.chats_today(neighbor.id, Session.garden.market.nights)) % words.size()])
 		Session.hear(neighbor.id, 0)
 		return
 	if is_asking:
@@ -239,6 +250,10 @@ func refresh() -> void:
 		_story_page(market, stage)
 	elif _tea:
 		_list_tea(market)
+	elif not _tale.is_empty() or NeighborDay.now(neighbor.id)["at"] == NeighborDay.At.TEA:
+		_story.hide()
+		_wish.hide()
+		_list_fireside()
 	else:
 		if _wish.visible:
 			_show_wish(market)
@@ -266,6 +281,34 @@ func _offer(text: String, action: Callable) -> void:
 	var button := CozyTheme.button(text, action)
 	button.set_meta("option", text)
 	_options.add_child(button)
+
+
+## By the fire there is time for a tale, once somebody has poured the tea.
+func _list_fireside() -> void:
+	var fire := Session.garden.market.folk.fire
+	if not _tale.is_empty():
+		if _page < _tale.size() - 1:
+			_offer("“Go on.”", _turn_page.bind(_page + 1))
+		return
+	if fire["tale"]:
+		return
+	if fire["cups"].is_empty():
+		_note.text = "The kettle is on the hearth. Pour the tea, and there may be a story in it."
+		_note.show()
+		return
+	_offer("“Tell me a story.”", func() -> void:
+		_tale = WinterEvening.tale(Session.garden.market.folk)
+		_turn_page(0))
+
+
+func _turn_page(page: int) -> void:
+	_page = page
+	say(_tale[page])
+	if page == _tale.size() - 1:
+		Session.homely("tale")
+	refresh()
+	var buttons := _options.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return not button.is_queued_for_deletion())
+	(buttons[0] if page < _tale.size() - 1 and not buttons.is_empty() else _bye).grab_focus()
 
 
 ## What there is to do together today.

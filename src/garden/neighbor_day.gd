@@ -1,12 +1,12 @@
 class_name NeighborDay
 extends RefCounted
-## Where each neighbor is through the day: at their stall, on the way, at home, by your garden gate or
-## out together on a festival evening.
+## Where each neighbor is through the day: at their stall, on the way, at home, by your garden gate,
+## out together on a festival evening or by your fire on a snowy one.
 ##
 ## It all follows from the clock and the evening that everyone shares, so co-op needs no messages for it. The ways
 ## they walk are in data/walks.json, which tools/walks makes from the finished land.
 
-enum At { STALL, ROAD, HOME, GARDEN, FEAST }
+enum At { STALL, ROAD, HOME, GARDEN, FEAST, TEA }
 
 const WALKS := preload("res://data/walks.json")
 ## When a neighbor is at the stall, from and until.
@@ -45,6 +45,9 @@ static var _ways: Dictionary[String, PackedVector2Array] = {}
 static func of(id: String, place: Place, day: int, hour: float, gardens: int, weather: Weather) -> Dictionary:
 	var home := way(place, id, "home")
 	var folk := Session.garden.market.folk
+	if WinterEvening.guest(folk, place.id, day, hour) == id:
+		var pose := WinterEvening.guest_pose(folk, Session.garden.layout)
+		return {"at": At.TEA, "spot": Vector2(pose.origin.x, pose.origin.z), "ahead": Vector2(-pose.basis.z.x, -pose.basis.z.z), "goal": At.TEA}
 	if FestivalEvening.is_on(folk, place, day) and hour >= folk.evening["hour"]:
 		home = way(place, id, FestivalEvening.about(day)["at"])
 		if hour < FestivalEvening.ENDS:
@@ -98,13 +101,14 @@ static func near(at: Vector3) -> String:
 		var spot := MapData.room_origin(resident) + home_pose(resident).origin
 		return resident if now(resident)["at"] == At.HOME and Vector2(at.x - spot.x, at.z - spot.z).length() < MapData.TALK_DISTANCE else ""
 	if at.y < -20.0:
-		return ""
+		var guest := WinterEvening.guest(Session.garden.market.folk, Place.here.id, Session.clock.day, Session.clock.hour)
+		return guest if guest != "" and Vector2(at.x, at.z).distance_to(now(guest)["spot"]) < MapData.TALK_DISTANCE else ""
 	var feet := Vector2(at.x, at.z)
 	var found := ""
 	var nearest := MapData.TALK_DISTANCE
 	for id: String in HOURS:
 		var where := now(id)
-		if where["at"] == At.HOME:
+		if where["at"] in [At.HOME, At.TEA]:
 			continue
 		var gap := feet.distance_to(Place.here.map().stalls[id] if where["at"] == At.STALL else where["spot"])
 		if gap < nearest:
@@ -119,7 +123,7 @@ static func can_meet(id: String, feet: Vector2, map: MapData) -> bool:
 	if map.neighbor_near(feet) == id:
 		return true
 	var where := now(id)
-	if where["at"] == At.HOME:
+	if where["at"] in [At.HOME, At.TEA]:
 		var room := (feet - Vector2(MapData.ROOM.x, MapData.ROOM.z)).abs()
 		return room.x < ROOM_HALF.x and room.y < ROOM_HALF.y
 	return feet.distance_to(where["spot"]) < MapData.TALK_DISTANCE + 1.5

@@ -54,6 +54,8 @@ var _stall := StallCard.new()
 var _talk := TalkCard.new()
 var _signal := SignalCard.new()
 var _festival := FestivalCard.new()
+## Who is in for tea.
+var _guest := ""
 ## The turns of the wind wheels so far, on this computer alone.
 var _turns := ""
 var menu := GardenMenu.new()
@@ -289,6 +291,7 @@ func begin(gnome: Gnome) -> void:
 	_belt.used_box.connect(_open_stall.bind(true))
 	_belt.room_changed.connect(_match_builder)
 	_belt.reached_mailbox.connect(_open_mail)
+	_belt.smelled.connect(_smell)
 	_belt.found_unnamed.connect(_open_naming)
 	_belt.reached_tunnel.connect(_open_travel)
 	_refresh_trip()
@@ -367,6 +370,7 @@ func _process(delta: float) -> void:
 	_sky_words.text = GardenWords.sky_text(today, Session.clock.hour)
 	_show_purse()
 	_show_medals()
+	_welcome_guest()
 	_place_toast()
 	_rested = _rested + delta if Session.seated.has(Session.own_id()) else 0.0
 	var was_pouring := _pour > 0.0
@@ -511,6 +515,44 @@ func _open_travel() -> void:
 	card_opened.emit()
 
 
+## What came of something at the hearth or on the windowsill, for whoever did it.
+func _tell_fireside(patch: Dictionary) -> void:
+	if patch.by != Session.own_id():
+		return
+	var folk := Session.garden.market.folk
+	if patch.get("fireside") == "pour":
+		_show_toast(WinterEvening.WORDS["sips"][(Session.clock.day + folk.fire["cups"].size()) % WinterEvening.WORDS["sips"].size()])
+	match patch.get("sill"):
+		"sow":
+			if patch.what == "hyacinth":
+				_show_toast("The bulb sits just above the water.\nTop it up each day, and it will flower long before spring.")
+			else:
+				_show_toast("Sown! It grows a little every night that it has had a drink.")
+		"pick":
+			_show_toast("%s for the basket, in the middle of winter!" % Species.capitalized(Species.find(patch.what).count_text(1)))
+		"clear":
+			_show_toast("It flowered its heart out.\nOne scoop of compost for the garden.")
+
+
+func _smell() -> void:
+	Sounds.play("sniff", -4.0)
+	var words: Array = WinterEvening.WORDS["smells"]
+	_show_toast(words[floori(Session.clock.hour * 3.0) % words.size()])
+
+
+## The neighbor who saw the smoke is at the door.
+func _welcome_guest() -> void:
+	var folk := Session.garden.market.folk if Session.garden else null
+	var guest := WinterEvening.guest(folk, Place.here.id, Session.clock.day, Session.clock.hour) if folk else ""
+	if guest == _guest:
+		return
+	if guest != "" and is_instance_valid(_belt) and _belt.indoors() and _belt.visiting == "":
+		_show_toast("%s is at the door, shaking off the snow.\n%s" % [Neighbor.find(guest).title, "The tea is hot. Sit and talk a while." if not folk.fire["cups"].is_empty() else "Pour the tea, and there may be a story in it."], true)
+	elif guest == "" and _guest != "" and Session.clock.hour >= WinterEvening.GUEST_LEAVES and is_instance_valid(_belt) and _belt.indoors():
+		_show_toast("%s has gone home through the snow." % Neighbor.find(_guest).title)
+	_guest = guest
+
+
 func _open_festival() -> void:
 	_belt.is_reading = true
 	_festival.open()
@@ -592,6 +634,8 @@ func _celebrate(patch: Dictionary) -> void:
 			or (patch.get("find") in ["splash", "kit", "pond", "cottage", "garden", "friends"] and Session.clock.day in [4, 6, 7])
 			or (patch.get("find") in ["lift", "cut"] and Session.clock.day in [2, 3])):
 		_tell_news()
+	if patch.has("fireside") or patch.has("sill"):
+		_tell_fireside(patch)
 	if patch.has("evening"):
 		_draw_curtain(FestivalEvening.about(patch.evening))
 	if patch.has("flag"):
@@ -1268,7 +1312,7 @@ func _prompt_text() -> String:
 	if Session.seated.has(Session.own_id()):
 		if Session.aiming.x:
 			return _belt.game_prompt()
-		if _belt.neighbor != "" and _belt.visiting != "":
+		if _belt.neighbor != "" and _belt.indoors():
 			return "{interact}   Talk to %s\n{jump}   Get up" % Neighbor.find(_belt.neighbor).title
 		return "{interact}   Get up" if _rested < REST_SECONDS else ""
 	if _belt.indoors():

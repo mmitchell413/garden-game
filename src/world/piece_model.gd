@@ -49,7 +49,7 @@ const FIRES: Dictionary[String, Array] = {
 	"fire_ring": [Vector4(0.0, 0.0, 0.0, 1.0)], "cone_torch": [Vector4(0.0, 1.12, 0.0, 1.05)], "clay_stove": [Vector4(0.0, 0.2, 0.1, 0.42)],
 	"bamboo_torch": [Vector4(0.0, 1.27, 0.0, 0.8)],
 	"candle_cluster": [Vector4(-0.049, 0.222, -0.03, 0.16), Vector4(0.076, 0.157, -0.035, 0.15), Vector4(0.011, 0.107, 0.075, 0.15)],
-	"stone_hearth": [Vector4(-0.1, 0.24, 0.03, 0.5), Vector4(0.12, 0.23, 0.02, 0.42)],
+	"stone_hearth": [Vector4(-0.14, 0.23, 0.07, 0.6), Vector4(0.15, 0.22, 0.06, 0.54), Vector4(0.01, 0.25, -0.03, 0.72)],
 }
 ## The glass of everything that glows at dusk.
 const GLASS_COLORS: Dictionary[String, Color] = {"carved_pumpkin": Color("6b3513"), "shell_lamp": Color("fbe8cb"), "lantern_line": Color("f6cf8c"),

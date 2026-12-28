@@ -64,5 +64,13 @@
 	"after_supper": {"from": "Bramble", "title": "The morning after", "body": "I've washed forty-one cups and I only own thirty, so if you're missing one, it's here. The grass on the green's still flat where everybody sat. I'm going to leave it that way as long as it likes. Same again next spring?", "event": "evening_spring"},
 	"after_lanterns": {"from": "Wren", "title": "The last one", "body": "I stayed by the pond until every lantern had gone out. Do you know which one was last? Yours. It was right in the middle, going round very slowly, as if it was having a look at everything. I thought you'd want to know.", "event": "evening_summer"},
 	"after_show": {"from": "Bramble", "title": "Show soup", "body": "Your {name} was the talk of the table! There's a pot of show soup on my stove with a bit of everything in it, and I've written the recipe down, for once. It says: whatever everybody brought. I don't think I can make it again. That's what's so good about it.", "event": "evening_autumn"},
-	"after_song": {"from": "Burdock", "title": "About last night", "body": "Took the tree home. There's a bud on it. Only a small one. Might have been there before. I'm saying it was the singing.", "event": "evening_winter"}
+	"after_song": {"from": "Burdock", "title": "About last night", "body": "Took the tree home. There's a bud on it. Only a small one. Might have been there before. I'm saying it was the singing.", "event": "evening_winter"},
+	"catalog": {
+		"from": "Pip", "title": "THE CATALOG!", "only": "winter", "catalog": true,
+		"body": "It's here! I drew every one of them myself, and I only ran out of green twice. Put a circle round the three you like best, and I'll put them aside for you. They'll come with the very first post of spring. No charge! It's the circling I like."
+	},
+	"catalog_seeds": {
+		"from": "Pip", "title": "What you circled", "only": "spring", "catalog_seeds": true,
+		"body": "It's spring! I've been holding on to these since the middle of winter and I've been SO good about it. In the envelope: {name}. They've heard all about you."
+	}
 }

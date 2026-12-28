@@ -306,6 +306,42 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			var from := map.on_ground(middle + away * 6.0 + away.orthogonal() * 2.0) + Vector3.UP * 2.4
 			print("Stand back with view %.1f %.1f %.1f %.1f %.1f %.1f 55" % [from.x, from.y, from.z, middle.x, stand.y + 0.9, middle.y])
 			await _frames(260)
+		"winter":
+			# A snowy afternoon in the cottage: "winter hearth" by a fire with the kettle on, "winter tea" once a
+			# neighbor has come in, or "winter sill" at the window with the pots in "winter sill 5" nights.
+			var market := Session.garden.market
+			var day := 3 * GardenCalendar.DAYS_PER_SEASON + 1
+			while Session.weather.on(day).kind != DayWeather.Kind.SNOW:
+				day += 1
+			_go_to_day(day, 16.0)
+			await _frames(260)
+			for neighbor in Neighbor.all():
+				market.folk.met[neighbor.id] = true
+			_own().stand_at(MapData.ROOM + Vector3(0.9, 0.05, -0.5))
+			await _frames(20)
+			if rest.begins_with("sill"):
+				for i in 3:
+					Session.homely("sow", str(i))
+				for i in words[2].to_int() if words.size() > 2 else 0:
+					for pot in 3:
+						market.folk.sill[pot]["wet"] = true
+					WinterEvening.pass_night(market.folk)
+				Session.garden_changed.emit({"folk": {}})
+				_own().stand_at(MapData.ROOM + Vector3(2.7, 0.05, 0.0))
+				await _look_at(MapData.ROOM + WinterEvening.SILL + Vector3.UP * 0.1)
+				return true
+			var kind := PieceKind.find(WinterEvening.HEARTH)
+			market.store(kind.id, 1)
+			Session.decorate(kind.id, Vector3(2, 0, -2.4), Vector3(2, 0, -2.4), 0.0, true)
+			for id in Session.garden.layout.pieces:
+				if Session.garden.layout.pieces[id]["kind"] == kind.id:
+					Session.homely("light", str(id))
+					Session.homely("kettle", str(id))
+					if rest == "tea":
+						Session.clock.hour += WinterEvening.BOILS + 0.01
+						Session.homely("pour", str(id))
+			await _look_at(MapData.ROOM + Vector3(2.0, 0.4, -2.4))
+			await _frames(60)
 		"letter":
 			# This letter has come, and you stand at the mailbox. See data/letters.json.
 			var post := Session.garden.market.post

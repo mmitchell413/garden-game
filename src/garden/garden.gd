@@ -1748,6 +1748,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	market.nights += 1
 	market.tended_today = false
 	market.new_day_with_friends()
+	WinterEvening.pass_night(market.folk)
 	report["mail"] = market.post.deliver(tomorrow, Place.here.id, market.nights, market)
 	ForgottenStash.come_up(self, tomorrow, report)
 	report["asking"] = market.pass_night(market.nights, _crops_in_reach(tomorrow.day), growing_elsewhere)

@@ -19,6 +19,10 @@ func _ready() -> void:
 	_bed()
 	_ribbon_board()
 	_ground_furniture()
+	if position == MapData.ROOM:
+		var fireside := FiresideView.new()
+		fireside.spare = _ledge_pots
+		add_child(fireside)
 	Paint.shelter(self)
 	add_to_group(PAPERED)
 	Session.garden_replaced.connect(_refresh)
@@ -51,6 +55,8 @@ var _finishes: Dictionary[String, ShaderMaterial] = {}
 var _sunbeam := SpotLight3D.new()
 var _pendants: Array[OmniLight3D] = []
 var _last_night := -1.0
+## The little pots on the ledge of the round window across from the bed.
+var _ledge_pots: Array[Node3D] = []
 
 
 # Bake soft floor contact from furniture footprints once, including under the rug.
@@ -126,11 +132,16 @@ func _board(at: Vector3, size: Vector3, tint: Color, solid := false) -> void:
 		Props.add_box(self, size, at)
 
 
+## How dim it gets indoors by day when it rains or snows, as a share of the night.
+const GLOOM := {DayWeather.Kind.SNOW: 0.6, DayWeather.Kind.STORM: 0.6, DayWeather.Kind.RAIN: 0.4, DayWeather.Kind.HAIL: 0.4, DayWeather.Kind.FOG: 0.25}
+
+
 func set_night(night: float) -> void:
+	_pane.set_shader_parameter("night", night)
+	night = maxf(night, GLOOM.get(Session.today().kind, 0.0) if Session.is_active() else 0.0)
 	if is_equal_approx(_last_night, night):
 		return
 	_last_night = night
-	_pane.set_shader_parameter("night", night)
 	for material: ShaderMaterial in _finishes.values():
 		material.set_shader_parameter("night", night)
 	_sunbeam.light_energy = 3.3 * (1.0 - night)
@@ -337,7 +348,10 @@ func _joinery() -> void:
 		if style == "chalet":
 			_board(Vector3(side * 1.22, 1.58, -2.91), Vector3(0.15, 3.14, 0.14), WOOD)
 		# Small pots set on the round window ledges.
+		var before := get_child_count()
 		_pot(Vector3(side * 3.82, 1.22, side * 0.38), 0.1, "cream")
+		if side > 0:
+			_ledge_pots.assign(get_children().slice(before))
 	_art("pegs", GardenKit.Finish.JOINERY)
 	if style != "chalet":
 		_art("garland_window", GardenKit.Finish.BOTANICAL)

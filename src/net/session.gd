@@ -819,6 +819,46 @@ func _request_signal(what: String) -> void:
 		_send_signal(what, _flat(id))
 
 
+## A winter evening in the cottage. "what" is "light", "kettle" or "pour" with the hearth, "sow", "water",
+## "pick" or "clear" with the pot, "circle" with a plant from the catalog, or "tale". See WinterEvening.
+func homely(what: String, which := "") -> void:
+	if is_host():
+		_homely(own_id(), what, which)
+	elif mode == Mode.GUEST:
+		_request_homely.rpc_id(HOST_ID, what, which)
+
+
+func _homely(id: int, what: String, which: String) -> void:
+	if sleepers.has(id) or _curtain_left > 0.0:
+		return
+	var folk := garden.market.folk
+	var patch: Dictionary
+	match what:
+		"circle":
+			patch = WinterEvening.circle(folk, which, clock.day)
+		"tale":
+			patch = WinterEvening.hear_tale(garden.market, Place.here.id, clock.day, clock.hour)
+			_add_lesson(patch)
+		"light", "kettle", "pour":
+			patch = WinterEvening.act(garden, Place.here.id, which.to_int(), clock.day, clock.hour, id, what, weather, seated.values())
+		_:
+			patch = WinterEvening.tend(garden.market, which.to_int(), what, clock.day)
+	if not patch.is_empty():
+		patch["by"] = id
+		_spread_patch(patch)
+		save_garden()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_homely(what: String, which: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode != Mode.HOST or not _places.has(id) or _is_hurrying(id):
+		return
+	if what != "circle" and (_places[id].y > -20.0 or MapData.resident_at(_places[id].y) != ""):
+		return
+	_homely(id, what, which.left(40))
+
+
 ## Rings in a festival evening ("begin"), or brings something to it. See FestivalEvening.
 func celebrate(what: String, feet: Vector2) -> void:
 	if is_host():
@@ -876,6 +916,8 @@ func _add_lesson(patch: Dictionary) -> void:
 		who = patch.story
 	elif patch.get("find") == "project" and patch.has("finished"):
 		who = patch.finished
+	elif patch.has("tale"):
+		who = patch.tale
 	if who != "" and garden.market.friendship(who) == Neighbor.FRIEND_AFTER:
 		patch["lesson"] = "%s: “%s”" % [Neighbor.find(who).title, garden.market.lesson_from(who)]
 
@@ -1668,10 +1710,16 @@ func _apply_seat(id: int, place: Vector2i) -> void:
 		if seated.erase(id):
 			_share_seats()
 		return
-	if sleepers.has(id) or _curtain_left > 0.0 or seated.values().has(place) or not has_seat(place):
+	if sleepers.has(id) or _curtain_left > 0.0 or seated.values().has(place) or not has_seat(place) or is_guest_seat(place):
 		return
 	seated[id] = place
 	_share_seats()
+
+
+## Whether the neighbor who is in for tea today has this seat.
+func is_guest_seat(place: Vector2i) -> bool:
+	var folk := garden.market.folk
+	return WinterEvening.is_lit(folk, Place.here.id, clock.day) and folk.fire["guest"] != "" and folk.fire["seat"] == place and clock.hour < WinterEvening.GUEST_LEAVES
 
 
 ## A seat on something in the garden or the cottage, or at a neighbor's.
