@@ -102,7 +102,8 @@ class Skin:
             n = sums.get(tuple(round(v, 5) for v in places[i]), Vector((0, 1, 0)))
             self.rows["NORMAL"][i] = tuple(n.normalized()) if n.length > 0 else (0, 1, 0)
 
-    def save(self, path):
+    def save(self, path, still=False):
+        """"still" leaves the bones out."""
         joints, names, name = self.joints, self.names, path.stem
         data, views, accessors = bytearray(), [], []
 
@@ -117,6 +118,8 @@ class Skin:
 
         attributes = {}
         for row, rows in self.rows.items():
+            if still and row in ("JOINTS_0", "WEIGHTS_0"):
+                continue
             code, component = ("H", 5123) if row == "JOINTS_0" else ("f", 5126)
             attributes[row] = add(rows, code, component, "VEC%d" % len(rows[0]))
         spots = accessors[attributes["POSITION"]]
@@ -137,11 +140,16 @@ class Skin:
             "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(data)}],
         }
 
+        if still:
+            head["nodes"], head["scenes"] = [{"name": name, "mesh": 0}], [{"nodes": [0]}]
+            del head["skins"]
+
         def chunk(kind, raw, pad):
             raw = bytes(raw) + pad * (-len(raw) % 4)
             return struct.pack("<I4s", len(raw), kind) + raw
 
         body = chunk(b"JSON", json.dumps(head).encode(), b" ") + chunk(b"BIN\0", data, b"\0")
+        assert len(self.rows["POSITION"]) < 65536
         path.write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
 
 

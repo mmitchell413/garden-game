@@ -14,6 +14,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from coats import Locks, clump, eyelid, raise_locks, smile  # noqa: E402
 from junior import egg  # noqa: E402
 from pets import Flesh, Skin, bind, turned  # noqa: E402
 from sculpted import creases, fuse, mix, smooth  # noqa: E402
@@ -21,7 +22,7 @@ from sculpted import creases, fuse, mix, smooth  # noqa: E402
 OUT = Path(__file__).resolve().parents[2] / "assets/models/wildlife/hazel.glb"
 
 # Read by the shader: fur whose color is painted here, a dark shining eye, and paint that is used as it is.
-FUR, EYE, PLAIN = (76, 0), (77, 0), (73, 0)
+FUR, EYE, PLAIN = (78, 0), (77, 0), (73, 0)
 
 LINKS, LINK = 7, .135
 # name: (parent, where it turns)
@@ -45,12 +46,14 @@ for side, s in (("l", -1), ("r", 1)):
         "hock_" + side: ("knee_" + side, (s * .150, .115, .31)),
         "foot_" + side: ("hock_" + side, (s * .150, .055, .15)),
         "ear_" + side: ("head", (s * .118, .825, -.410)),
+        "eye_" + side: ("head", (s * .103, .698, -.539)),
         "lid_" + side: ("head", (s * .103, .698, -.539)),
     })
 EYE_RADIUS = .056
 EYE_TURN = .72
-# Her eyes are set in flat. A closed lid leans this far down, in degrees.
-EYE_DEPTH, LID_DEPTH, LID_DROP = .74, .84, 97
+# Her eyes are set in a little flat. A closed lid turns this far down, in degrees, and sinks back this
+# far. hazel_model.gd uses the same.
+EYE_DEPTH, LID_DROP, LID_SINK = .86, 142, .022
 
 RUST, DEEP, GLOW = (.62, .305, .145), (.385, .185, .100), (.80, .46, .22)
 CREAM, STRIPE, TIP, PINK = (.95, .89, .77), (.20, .115, .085), (.93, .70, .43), (.80, .52, .44)
@@ -88,37 +91,30 @@ def flesh():
     limb("head", (0, .678, -.525), (0, .650, -.627), .066, .040, (1.05, .92, 1), 6)
     ball("head", (0, .595, -.570), .044, (1.1, .75, 1))
     # The bib between her arms.
-    for i in range(9):
-        t = i / 8
-        u = (i * .618034) % 1 * 2 - 1
-        root = Vector((u * .085, .56 - .19 * t, -.365 + .085 * t + .05 * u * u))
-        lock("neck" if t < .35 else "chest", root + Vector((0, 0, .05)), root + Vector((u * .012, -.085, -.004)), .052)
-    # The brush. Its hair lies back along it in broad, soft locks and parts to both sides.
+    limb("chest", (0, .52, -.300), (0, .40, -.255), .110, .095)
+    # The brush. Broad soft locks part to both sides of it, and those on its surface are raised in main().
     ball("hips", (0, .47, .40), .090)
     for i in range(LINKS):
         a = at("tail_%d" % i)
-        limb("tail_%d" % i, a, a + Vector((0, 0, LINK)), full(i), full(i + 1), (1.25, .80, 1), 5)
-        for k in range(7):
-            j = i * 7 + k
-            turn = tau * (k / 7 + .5 * (i % 2) / 7)
-            wide = full(i + (k % 3) / 3)
-            root = a + Vector((1.25 * wide * .72 * cos(turn), .80 * wide * .72 * sin(turn), LINK * (k % 3) / 3))
-            out = .10 + .32 * abs(cos(turn)) + .10 * (j * .618034 % 1)
-            lock("tail_%d" % i, root, root + Vector((wide * out * cos(turn), wide * out * .5 * sin(turn), .165)), .066, steps=6, tip=.022)
+        limb("tail_%d" % i, a, a + Vector((0, 0, LINK)), full(i), full(i + 1), (1.30, .84, 1), 5)
+        for k in (0,):
+            for s in (-1, 1):
+                wide = full(i + .25 * (s > 0))
+                root = a + Vector((s * wide * .80, 0, LINK * (.30 + .25 * s)))
+                lock("tail_%d" % i, root, root + Vector((s * wide * .52, .012 * (-1) ** i, .235)), .074, (1, .9, 1), 10, .015)
     end = at("tail_6") + Vector((0, 0, LINK))
-    limb("tail_6", end - Vector((0, 0, .06)), end + Vector((0, 0, .09)), .078, .040, (1.2, .8, 1))
-    for k in range(6):
-        a = tau * k / 6
-        root = end + Vector((.060 * cos(a), .034 * sin(a), -.04))
-        lock("tail_6", root, end + Vector((.020 * cos(a), .012 * sin(a), .11 + .05 * (k * .618034 % 1))), .056, tip=.022)
+    limb("tail_6", end - Vector((0, 0, .06)), end + Vector((0, 0, .08)), .086, .046, (1.2, .8, 1))
+    for k in (-1, 0, 1):
+        lock("tail_6", end + Vector((k * .055, 0, -.03)), end + Vector((k * .050, 0, .15 - .035 * abs(k))), .062, tip=.026)
     for side, s in (("l", -1), ("r", 1)):
         arm, elbow, wrist = (at(n + side) for n in ("arm_", "elbow_", "wrist_"))
         limb("arm_" + side, arm + Vector((-s * .02, .02, .02)), elbow, .092, .060)
         limb("elbow_" + side, elbow, wrist, .058, .041)
-        ball("wrist_" + side, (wrist.x, .052, wrist.z - .020), .042, (1.0, .82, 1.15))
+        ball("wrist_" + side, (wrist.x, .050, wrist.z - .026), .046, (1.02, .84, 1.05))
+        # Four short fingers that curl.
         for k in range(4):
             u = (k - 1.5) / 1.5
-            limb("wrist_" + side, (wrist.x + u * .026, .046, wrist.z - .034), (wrist.x + u * .050, .026, wrist.z - .094 + .016 * u * u), .0215, .0190, steps=6)
+            limb("wrist_" + side, (wrist.x + u * .029, .046, wrist.z - .044), (wrist.x + u * .034, .021, wrist.z - .080 + .012 * u * u), .0180, .0165, steps=6)
         thigh, knee, hock, foot = (at(n + side) for n in ("thigh_", "knee_", "hock_", "foot_"))
         limb("thigh_" + side, thigh + Vector((-s * .01, -.01, .02)), knee, .158, .088, (.74, 1, 1))
         limb("knee_" + side, knee, hock, .076, .046)
@@ -126,7 +122,7 @@ def flesh():
         ball("foot_" + side, (foot.x, .046, foot.z - .020), .048, (1.0, .78, 1.2))
         for k in range(5):
             u = (k - 2) / 2
-            limb("foot_" + side, (foot.x + u * .028, .040, foot.z - .040), (foot.x + u * .046, .024, foot.z - .120 + .030 * u * u), .0205, .0180, steps=6)
+            limb("foot_" + side, (foot.x + u * .030, .040, foot.z - .040), (foot.x + u * .044, .022, foot.z - .112 + .026 * u * u), .0190, .0180, steps=6)
         # Round ears. Their tufts are single hairs, in details().
         ear = at("ear_" + side)
         tip = ear + Vector((s * .024, .070, .010))
@@ -136,10 +132,11 @@ def flesh():
 
 
 def ripple(p):
-    return .5 + .5 * sin(p.x * 61 + 5 * sin(p.z * 23) + p.y * 37)
+    return .5 + .5 * sin(p.x * 31 + 3 * sin(p.z * 13) + p.y * 17)
 
 
-def coat(p, n, own):
+def coat(p, n, own, along=0.0):
+    """The painted color of the fur. "along" is how far down its lock a place is."""
     whole = sum(own.values())
 
     def share(*names):
@@ -169,18 +166,40 @@ def coat(p, n, own):
         hollow = smooth(.35, .75, -n.z) * smooth(.030, .014, abs(p.x - s * (.118 + .22 * max(0, up)))) * smooth(.064, .046, up)
         color = mix(color, PINK, .8 * hollow * ear)
         color = mix(color, STRIPE, .75 * smooth(.074, .104, up))
-    # Along the brush: rust in the middle, then a dark band, then a pale fringe.
+    # Along the brush: rust in the middle, then darker, and pale only at the tips of the outer locks.
     if tail > .02:
-        # Seen from behind: rust down the middle, then dark, then a pale edge.
-        out = (abs(p.x) / 1.25 + .15 * abs(p.y - .50) + .012 * ripple(p)) / full((p.z - .40) / LINK)
+        out = (abs(p.x) / 1.30 + .20 * abs(p.y - .50)) / full((p.z - .40) / LINK)
         far = smooth(.44, .62, p.z)
-        color = mix(color, STRIPE, .55 * tail * far * smooth(.50, .78, out))
-        color = mix(color, TIP, .95 * tail * far * smooth(.92, 1.12, out))
-        color = mix(color, TIP, .85 * tail * smooth(1.36, 1.50, p.z))
+        color = mix(color, DEEP, .75 * tail * far * smooth(.45, .80, out) * (1 - .6 * along))
+        color = mix(color, TIP, .95 * tail * max(far * smooth(.86, 1.10, out), smooth(1.30, 1.42, p.z)) * (.50 + .50 * smooth(.15, .80, along)))
     return mix(color, GLOW, .45 * share("wrist", "foot", "hock"))
 
 
-def eyes(skin):
+def lie(p, own):
+    """Which way the hair lies: back from the nose, along the back, down the front, and out along the brush."""
+    whole = sum(own.values())
+    total = Vector()
+    for bone, w in own.items():
+        kind = bone.split("_")[0]
+        if kind == "head":
+            way = (p - Vector((0, .655, -.70))).normalized() + Vector((0, -.1, .3))
+        elif kind == "neck":
+            way = Vector((p.x, -.7, .7)) if p.z > -.36 else Vector((p.x * 1.5, -1, .05))
+        elif kind in ("hips", "waist", "chest"):
+            way = Vector((0, -.45, 1))
+        elif kind == "tail":
+            way = Vector((p.x * 1.8, 0, 1))
+        elif kind == "ear":
+            way = Vector((0, 1, .2))
+        elif kind in ("wrist", "foot"):
+            way = Vector((0, -.5, -1))
+        else:
+            way = Vector((0, -1, .25))
+        total += way.normalized() * (w / whole)
+    return total + Vector((0, -.01, .01))
+
+
+def eyes(skin, fur, face):
     for side, s in (("l", -1), ("r", 1)):
         middle, yaw = at("lid_" + side), -s * EYE_TURN
         rings = []
@@ -188,24 +207,13 @@ def eyes(skin):
             a = 1.62 * i / 8
             rings.append([(turned((sin(a) * cos(tau * j / 28) * EYE_RADIUS, sin(a) * sin(tau * j / 28) * EYE_RADIUS, -cos(a) * EYE_RADIUS * EYE_DEPTH), middle, yaw),
                            1.0, EYE, (sin(a) * cos(tau * j / 28), sin(a) * sin(tau * j / 28))) for j in range(28)][::-1])
-        skin.surface(rings, "head")
-        rings = []
-        down = LID_DROP * pi / 180
-        for i in range(29):
-            a = .5 * pi * i / 28
-            r = EYE_RADIUS * 1.05
-            ring = []
-            for j in range(56):
-                t = tau * j / 56
-                x, y, z = r * sin(a) * cos(t), r * cos(a), -r * sin(a) * sin(t)
-                x, y = x * cos(.12) + s * y * sin(.12), y * cos(.12) - s * x * sin(.12)
-                # Closed, the lids meet in a dark curve low on the eye.
-                low = (y * cos(down) + z * sin(down)) / r + .42 - .34 * (x / r) ** 2
-                tone = mix(mix(CREAM, GLOW, .25), mix(RUST, DEEP, .15), smooth(-.03, .03, low))
-                tone = mix(tone, STRIPE, smooth(.105, .06, abs(low)))
-                ring.append((turned((x, y * LID_DEPTH, z), middle, yaw, .92), tone, FUR, (x, z)))
-            rings.append(ring)
-        skin.surface(rings, "lid_" + side)
+        skin.surface(rings, "eye_" + side)
+
+        def furry(places, ways):
+            """The pale ring of the eye goes on over the lid."""
+            _, _, light, spot = fur.lay(places, ways)
+            return [(tuple(c * (.26 * shade + .78) for c in coat(p, n, {"head": 1})), FUR, tuple(q)) for p, n, shade, q in zip(places, ways, light.tolist(), spot.tolist())]
+        eyelid(skin, "lid_" + side, middle, yaw, EYE_RADIUS * 1.045, furry, (STRIPE, PLAIN), 1.36, LID_DROP, face, LID_SINK, -s * .06)
 
 
 def tube(skin, bone, line, wide, color):
@@ -219,32 +227,34 @@ def tube(skin, bone, line, wide, color):
     skin.surface(rings, bone)
 
 
-def details(skin, face):
+def details(skin, face, raised, faces):
     def claw(bone, x, y, z):
         """From just inside the end of a toe."""
         hit = face.ray_cast(Vector((x, y, z - .12)), Vector((0, 0, 1)), .2)[0]
         a = Vector((x, y, (hit.z if hit else z) + .007))
-        tube(skin, bone, [a, a + Vector((0, -.002, -.016)), a + Vector((0, -.013, -.027))], .0066, (.27, .19, .16))
+        tube(skin, bone, [a, a + Vector((0, -.002, -.009)), a + Vector((0, -.008, -.016))], .0056, (.27, .19, .16))
 
     egg(skin, "head", (0, .662, -.667), (.024, .018, .017), lambda q: mix((.36, .20, .18), (.15, .08, .08), smooth(.4, .1, hypot(abs(q.x) - .5, q.y + .2)) * (q.z < 0)), PLAIN)
+    smile(skin, "head", BVHTree.FromPolygons(raised, faces), .648, .622, .044, .013, .0034, (.24, .13, .11), PLAIN)
     for s in (-1, 1):
-        for k in range(4):
-            root = Vector((s * (.034 + .004 * k), .630 + .010 * (k % 2), -.630 + .014 * k))
-            way = Vector((s * .20, .040 - .032 * k, .015 + .012 * k))
-            tube(skin, "head", [root + way * t - Vector((0, .040 * t * t, 0)) for t in (0, .35, .7, 1)], .0024, (.24, .16, .13))
+        for k in range(3):
+            root = Vector((s * (.036 + .004 * k), .636 - .009 * k, -.628 + .012 * k))
+            way = Vector((s * .17, .040 - .034 * k, .020 + .014 * k))
+            tube(skin, "head", [root + way * (i / 7) - Vector((0, .055 * (i / 7) ** 2, 0)) for i in range(8)], .0019, (.36, .25, .20))
     for side, s in (("l", -1), ("r", 1)):
         wrist, foot = at("wrist_" + side), at("foot_" + side)
         for k in range(4):
             u = (k - 1.5) / 1.5
-            claw("wrist_" + side, wrist.x + u * .049, .026, wrist.z - .1)
+            claw("wrist_" + side, wrist.x + u * .034, .021, wrist.z - .1)
         for k in range(5):
             u = (k - 2) / 2
-            claw("foot_" + side, foot.x + u * .046, .024, foot.z - .1)
+            claw("foot_" + side, foot.x + u * .044, .022, foot.z - .1)
         ear = at("ear_" + side)
-        for k in range(9):
-            u = (k - 4) / 4
-            root = ear + Vector((s * (.024 + .020 * u), .090 - .016 * u * u, .010 + .006 * (k % 3 - 1)))
-            tube(skin, "ear_" + side, [root, root + Vector((s * (.004 + .006 * u), .026, .004)), root + Vector((s * (.010 + .014 * u), .050 - .012 * abs(u), .012))], .0062, STRIPE)
+        for k in range(5):
+            u = (k - 2) / 2
+            root = ear + Vector((s * (.024 + .020 * u), .076 - .014 * u * u, .010))
+            clump(skin, "ear_" + side, root, (s * (.12 + .30 * u), 1, .15), (s * u, 0, .3), .074 - .018 * abs(u), .0195,
+                  lambda t, v: (mix(mix(RUST, STRIPE, .75), STRIPE, smooth(0, .5, t)), FUR), .7, .10)
 
 
 def cone(skin):
@@ -271,7 +281,7 @@ def cone(skin):
 
 def main():
     parts = flesh()
-    points, faces, ways = fuse([(c, r, s) for _, c, r, s in parts], .0092, 26000, 0.0, 1)
+    points, faces, ways = fuse([(c, r, s) for _, c, r, s in parts], .0078, 58000, 0.0, 1)
     weights = bind(points, faces, parts)
     # The whole face goes with the head, however far that turns.
     for p, own in zip(points, weights):
@@ -291,14 +301,25 @@ def main():
     light = creases(points, faces, ways, .20)
     skin = Skin(JOINTS)
     face = BVHTree.FromPolygons(points, faces)
-    for p, n, own, open_sky in zip(points, ways, weights, light):
-        lips = smooth(.0045, .0015, abs(p.y - .616 - .25 * max(0, abs(p.x) - .02))) * smooth(-.565, -.590, p.z) * own.get("head", 0) / sum(own.values())
-        shade = (.58 + .42 * open_sky) * (1 - .5 * lips)
-        skin.point(p, n, tuple(c * shade for c in coat(p, n, own)), FUR, (p.z + .5 * p.x, p.y + .6 * p.x), own)
+
+    def share(own, *names):
+        return sum(w for b, w in own.items() if b.split("_")[0] in names) / sum(own.values())
+    short = [share(own, "head", "wrist", "foot", "ear") for own in weights]
+    brush = [share(own, "tail") for own in weights]
+    fur = Locks(points, ways, [lie(p, own) for p, own in zip(points, weights)], [.031 - .010 * k + .013 * t for k, t in zip(short, brush)], 4.0)
+    which, height, shine, spots = fur.lay(points, ways)
+    raised, lit = raise_locks(points, faces, ways, height, [.0052 - .0036 * k + .0055 * t for k, t in zip(short, brush)])
+    for i, (p, n, own, open_sky) in enumerate(zip(points, ways, weights, light)):
+        k = which[i]
+        # Half its own color and half that of its lock's root, so that the edges are ragged like hair.
+        color = mix(coat(p, n, own, float(spots[i][1] / fur.long_of[k])), coat(Vector(fur.root[k]), Vector(fur.up[k]), weights[fur.chosen[k]]), .35 * (1 - brush[i]) * (1 - .6 * short[i]))
+        low = .70 + .16 * short[i]
+        shade = (.60 + .40 * open_sky) * (low + (1.05 - low) * float(shine[i])) * (.96 + .08 * float(fur.tone[k]))
+        skin.point(raised[i], lit[i], tuple(min(1, c * shade) for c in color), FUR, tuple(spots[i]), own)
     skin.faces = [tuple(f) for f in faces]
     print("side of the head at the eye:", face.ray_cast(Vector((1, .765, -.56)), Vector((-1, 0, 0)))[0])
-    eyes(skin)
-    details(skin, face)
+    eyes(skin, fur, face)
+    details(skin, face, raised, faces)
     cone(skin)
     skin.save(OUT)
     print("hazel: %d points, %d triangles" % (len(skin.rows["POSITION"]), len(skin.faces)))

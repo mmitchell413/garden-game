@@ -32,7 +32,7 @@ const POSES: Dictionary[Pose, Dictionary] = {
 	Pose.SLEEP: {
 		"hips": Vector3(-0.10, 0.168, 0.12), "body": Vector3(0, -34, 0), "waist": Vector3(-8, 46, 0), "chest": Vector3(-16, 46, 0),
 		"neck": Vector3(-46, 26, 0), "head": Vector3(-8, 40, 0), "tail": Vector3(0, -80, 0), "curl": Vector3(1, -37, 0),
-		"arm_l": Vector3(0.10, 0.055, -0.24), "arm_r": Vector3(0.18, 0.055, -0.14), "wrist_l": 0.0, "wrist_r": 0.0,
+		"arm_l": Vector3(-0.20, 0.050, -0.285), "arm_r": Vector3(-0.14, 0.050, -0.385), "wrist_l": 0.0, "wrist_r": 0.0,
 		"foot_l": Vector3(-0.13, 0.055, -0.02), "foot_r": Vector3(0.04, 0.055, 0.06), "heel": 8.0, "knees": 0.0, "elbows": 0.4,
 		"lids": 1.0, "cone": 0.0,
 	},
@@ -49,7 +49,7 @@ const POSES: Dictionary[Pose, Dictionary] = {
 		"neck": Vector3(-30, 0, 0), "head": Vector3(-46, 0, 0), "tail": Vector3(58, 0, 0), "curl": Vector3(-7, 0, 0),
 		"arm_l": Vector3(-0.055, 0.060, -0.30), "arm_r": Vector3(0.055, 0.060, -0.30), "wrist_l": -14.0, "wrist_r": -14.0,
 		"foot_l": Vector3(-0.170, 0.055, 0.10), "foot_r": Vector3(0.170, 0.055, 0.10), "heel": 20.0, "knees": 0.6, "elbows": 0.3,
-		"lids": 0.1, "cone": 0.0,
+		"lids": 0.0, "cone": 0.0,
 	},
 	# Up against the side of a bed, digging in its soil.
 	Pose.BOW: {
@@ -63,7 +63,7 @@ const POSES: Dictionary[Pose, Dictionary] = {
 	Pose.GROOM: {
 		"hips": Vector3(0, 0.235, 0.12), "body": Vector3(64, 0, 0), "waist": Vector3(-14, 0, 0), "chest": Vector3(-28, 0, 0),
 		"neck": Vector3(-30, 0, 0), "head": Vector3(-20, 0, 0), "tail": Vector3(74, 0, 0), "curl": Vector3(11, 0, 0),
-		"arm_l": Vector3(-0.092, 0.555, -0.445), "arm_r": Vector3(0.092, 0.555, -0.445), "wrist_l": -8.0, "wrist_r": -8.0,
+		"arm_l": Vector3(-0.066, 0.500, -0.500), "arm_r": Vector3(0.066, 0.500, -0.500), "wrist_l": 72.0, "wrist_r": 72.0,
 		"foot_l": Vector3(-0.115, 0.055, -0.10), "foot_r": Vector3(0.115, 0.055, -0.10), "heel": 8.0, "knees": 0.05, "elbows": 0.5,
 		"lids": 0.0, "cone": 1.0,
 	},
@@ -80,7 +80,8 @@ func _init() -> void:
 	body = MODEL
 	poses = POSES
 	eye_turn = 0.72
-	lid_drop = 150.0
+	lid_drop = 142.0
+	eye_sink = 0.022
 
 
 ## She does not walk. The hind feet push off together and land ahead of where the forepaws were.
@@ -164,20 +165,12 @@ func _breathe(now: Dictionary, calm: bool) -> void:
 
 func _solve(now: Dictionary) -> void:
 	super(now)
-	# The cone lies between her paws, wherever they are.
+	# The cone lies on her palms, behind the curled fingers, wherever they are.
 	var chest: Basis = _turns.chest
-	var middle: Vector3 = (_places.wrist_l + _places.wrist_r) * 0.5 + Vector3(0, 0.012, -0.075)
+	var middle: Vector3 = (_places.wrist_l + _places.wrist_r) * 0.5 + Vector3(0, 0.074, -0.004)
 	_rig.set_bone_pose_position(_index.cone, chest.inverse() * (middle - _places.chest))
 	_rig.set_bone_pose_rotation(_index.cone, (chest.inverse() * Basis(Vector3.RIGHT, 0.7 * sin(_turning * 1.3) + _turning * 0.4)).get_rotation_quaternion())
 	_rig.set_bone_pose_scale(_index.cone, Vector3.ONE * maxf(smoothstep(0.55, 0.95, now.cone), 0.001))
-
-
-## Her round eyes stand out of her head, so an open lid slips in behind them.
-func _blink_eyes(delta: float, closed: float) -> void:
-	super(delta, closed)
-	for side: String in ["_l", "_r"]:
-		var turn := _rig.get_bone_pose_rotation(_index["lid" + side]).get_angle()
-		_rig.set_bone_pose_scale(_index["lid" + side], Vector3.ONE * lerpf(0.72, 1.0, smoothstep(0.0, 0.3, turn)))
 
 
 func _make_faces(delta: float, calm: bool) -> void:
