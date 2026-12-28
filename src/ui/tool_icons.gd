@@ -34,7 +34,7 @@ enum Detail {
 	BRONZE, SILVER, GOLD, EMPTY, RIBBON, HONEY, BEE,
 	DRAGONFLY, BUTTERFLY, SONGBIRD, FISH, CLOVER, ZEN, FROG,
 	LADYBUG, SOLITARY_BEE, TALL, FLOPPY, WIDE, CURLED, JUNIOR,
-	PEBBLE,
+	PEBBLE, HAZEL,
 }
 static var _details: Image
 
@@ -162,7 +162,7 @@ static func fish(index: int) -> Texture2D:
 
 static func visitor(habitat: String, size := 44) -> Texture2D:
 	const VISITORS := {
-		"clover": Detail.CLOVER, "zen": Detail.ZEN, "junior": Detail.JUNIOR, "pebble": Detail.PEBBLE, "pond": Detail.FROG,
+		"clover": Detail.CLOVER, "zen": Detail.ZEN, "junior": Detail.JUNIOR, "pebble": Detail.PEBBLE, "hazel": Detail.HAZEL, "pond": Detail.FROG,
 		"ladybug_logs": Detail.LADYBUG, "bee_hotel": Detail.SOLITARY_BEE,
 	}
 	if habitat == "birdhouse":
@@ -174,6 +174,14 @@ static func visitor(habitat: String, size := 44) -> Texture2D:
 
 static func butterfly(color: String, size := 46) -> Texture2D:
 	return _detail(Detail.BUTTERFLY, size, color)
+
+
+## Keep the drawing on the toolbelt and in the seed box identical.
+static func packet(id: String, size: int) -> Texture2D:
+	var saved := Variety.in_packet(id)
+	if saved:
+		return variety(saved.id, size)
+	return mystery(size) if Cross.in_packet(id) else plant(Species.packet(id), size)
 
 
 static func mystery(size := 54) -> Texture2D:

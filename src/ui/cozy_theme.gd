@@ -33,6 +33,7 @@ const PAPER := Palette.CREAM
 const PAPER_EDGE := Color("dcc59b")
 const LEAF := Color("445c32")
 const LEAF_BRIGHT := Color("5d763e")
+const CLAY := Color("8d4021")
 
 
 static func create() -> Theme:

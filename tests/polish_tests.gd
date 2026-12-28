@@ -48,6 +48,7 @@ func _ready() -> void:
 	_test_journal_ui()
 	_test_wardrobe()
 	await _test_inventory()
+	await _test_seed_packets()
 	await _test_shared_stock()
 	_test_nodes_view()
 	await _test_garden_menu()
@@ -1248,6 +1249,7 @@ func _test_inventory() -> void:
 	_check("willow_basket" in craft._ids and not "dog_cushion" in craft._ids, "nothing is made for a companion you have not met")
 	market.befriend("junior")
 	market.befriend("pebble")
+	market.befriend("hazel")
 	market.clover_days = maxi(market.clover_days, 1)
 	menu.open("inventory", "craft")
 	_equal(craft._tiles.size(), recipes.size(), "every recipe is listed once all materials and companions are known")
@@ -1274,6 +1276,65 @@ func _test_inventory() -> void:
 
 
 ## A visit across the stores with a request, a special packet and a second player using stock.
+func _test_seed_packets() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var market := Session.garden.market
+	market.seeds.clear()
+	market.seeds["radish"] = 2
+	market.seeds["tomato"] = 1
+	var belt := ToolBelt.new()
+	belt.packet = "radish"
+	var bar := Toolbar.new()
+	add_child(bar)
+	bar.use_belt(belt)
+	var slip := bar._packet
+	_check(slip._art.texture != null and "2 in apart" in slip._note.text, "shovel previews the selected crop's spacing")
+	belt.tool = Garden.Tool.TROWEL
+	belt.picked_tool.emit()
+	var menu := GardenMenu.new()
+	add_child(menu)
+	menu.remember_packet(belt.packet)
+	menu.open("inventory", menu.inventory_for(belt.tool, belt.packet))
+	var stock := menu._craft
+	var taken: Array[String] = []
+	menu.packet_chosen.connect(func(packet: String) -> void: taken.append(packet))
+	await get_tree().process_frame
+	stock._look_at("tomato")
+	var tile := stock._tiles[1]
+	_check(stock._tiles[0].get_meta("tag") == "In hand" and stock._held_name.text == "Radish", "the preview leaves the equipped packet marked")
+	_check(tile.get_theme_stylebox("hover") == tile.get_theme_stylebox("normal"), "hover keeps the preview stitching")
+	_check(stock._name.text == "Tomato" and stock._act.text == "Take tomato seed" and taken.is_empty(), "looking at another crop never takes it")
+	_check(tile.get_meta("tag") == "Frost risk" and "Frost risk" in stock._facts.text, "the tile agrees with the growing advice")
+	stock.catalog._choose("Plant now")
+	_equal(stock._ids, ["radish"], "early spring filters out frost-sensitive tomatoes")
+	stock.catalog._choose("All")
+	stock._pick("tomato")
+	stock._on_act()
+	_equal(taken, ["tomato"], "a gardener can still take an early packet")
+	belt._next_packet()
+	belt.picked_tool.emit()
+	_check(slip._name.text == "Tomato" and slip._quantity.text == "Last seed" and "Frost risk" in slip._note.text, "cycling updates the name, warning and last seed")
+	menu.remember_packet(belt.packet)
+	menu.open("inventory", menu.inventory_for(belt.tool, belt.packet))
+	stock.catalog._choose("Plant now")
+	_check(stock._held_name.text == "Tomato" and stock._name.text == "Radish", "a filtered-out packet stays in hand")
+	market.seeds["tomato"] = 0
+	Session.garden_changed.emit({"market": {}})
+	_check(slip._quantity.text == "Empty" and stock._held_count.text == "Empty" and belt.packet == "tomato", "a friend can empty the packet without switching this player's selection")
+	_check(slip.fit(120, true) and not slip._note.visible and slip._art.visible and slip._name.visible, "an existing plant folds the slip to its illustration, name and stock")
+	_check(slip.fit(120, false) and slip._keys.visible and "Next packet" in slip._keys.text, "the next stocked packet is offered")
+	belt._next_packet()
+	_equal(belt.packet, "radish", "cycling skips the empty packet")
+	market.seeds["radish"] = 0
+	stock._on_act()
+	_check(menu.visible and stock._begin.text == "Find Pip" and taken.size() == 1, "a stale take cannot equip an exhausted packet")
+	menu.close()
+	menu.free()
+	bar.free()
+	belt.free()
+	Session.leave()
+
+
 func _test_shared_stock() -> void:
 	Session.start_solo(GnomeProfile.create("Fern", 0))
 	var market := Session.garden.market
@@ -1300,7 +1361,7 @@ func _test_shared_stock() -> void:
 	_check(Species.SAVED + homebred in stock._ids and stock.catalog.title(Species.SAVED + homebred) == "Birthday cake", "homebred packets are included under their own names")
 	stock._by_mouse = false
 	stock._pick(red)
-	_check(stock._act.has_focus(), "accepting a packet leads to Equip")
+	_check(stock._act.has_focus(), "accepting a packet leads to its action")
 	stock._more.pressed.emit()
 	for i in 3:
 		await get_tree().process_frame

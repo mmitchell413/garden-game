@@ -2,8 +2,8 @@ class_name Pet
 extends Node3D
 ## An animal who keeps the gardeners company. The host's game decides where it goes and passes it on,
 ## so everybody sees the same animal. It walks where its gnome has walked, which keeps it off walls
-## and out of the beds, and picks a dry spot close by to rest. Zen, Junior and Pebble each have
-## habits of their own.
+## and out of the beds, and picks a dry spot close by to rest. Zen, Junior, Pebble and Hazel
+## each have habits of their own.
 
 enum Mode { REST, STROLL, TRAIL, LEAD, NEST, LEAVE }
 
@@ -18,10 +18,16 @@ const STRETCH_SECONDS := 1.5
 const STEP := 0.4
 ## One answer is enough for somebody who keeps waving.
 const HUSH_SECONDS := 3.0
+## The squares of the map that a longer way is planned on.
+const CELL := 0.5
+## The longest way round the beds back to its gnome, where that ends, and how far it keeps from their edges.
+const LONGEST_WALK := 17.0
+const BY_ITS_GNOME := 1.3
+const BERTH := 0.34
 ## How much room two animals leave each other.
 const ELBOW_ROOM := 1.15
 ## The places made for the animals. Nobody else lies down there.
-const NESTS: Array[String] = ["willow_basket", "dog_cushion", "flowerpot_hide"]
+const NESTS: Array[String] = ["willow_basket", "dog_cushion", "flowerpot_hide", "hollow_stump"]
 ## It goes to its own place when that is this close to its gnome, and stays there until the gnome is
 ## farther off than the leash.
 const NEST_REACH := 7.5
@@ -58,6 +64,8 @@ var lost_at := LOST
 var needs_open: Array[float] = [0.42, 0.95]
 ## How far in front of its nest it goes in and out, or 0 where every side is open.
 var nest_door := 0.0
+## How it waits to be met.
+var waits_in := PetModel.Pose.SIT
 ## The other animals, whom it leaves some room.
 var others: Array[Pet] = []
 ## The player it keeps company: whoever last waved to it or stroked it.
@@ -235,7 +243,7 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 		_speed = 0.0
 		_calm += delta
 		_left -= delta
-		var pose := PetModel.Pose.SLEEP if _calm >= sleep_after else PetModel.Pose.LIE if _calm >= lie_after else PetModel.Pose.SIT
+		var pose := PetModel.Pose.SLEEP if _calm >= sleep_after else PetModel.Pose.LIE if _calm >= lie_after else waits_in
 		if model.pose in [PetModel.Pose.BELLY, PetModel.Pose.TUCK] and _left > 0.0:
 			pose = model.pose
 		if _mode != Mode.REST or model.pose != pose:
@@ -531,6 +539,9 @@ func _set_off(gnome: Gnome, map: MapData) -> void:
 		if _flat(position, trail[i]) < 7.0 and can_walk(position, trail[i], map):
 			_path.assign(trail.slice(i))
 			return
+	_path.assign(_way_beside(gnome.position, map, BY_ITS_GNOME, BERTH) if _flat(position, gnome.position) < LONGEST_WALK else [])
+	if not _path.is_empty():
+		return
 	# No open way from here, so it takes one that nobody else knows.
 	_turn_up(gnome, map)
 
@@ -769,3 +780,73 @@ func _ground(at: Vector3, height: float) -> Vector3:
 	var hit := get_world_3d().direct_space_state.intersect_ray(
 		PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 2.0, Gnome.WORLD_LAYER))
 	return hit.position if not hit.is_empty() and hit.normal.y > 0.6 else Vector3.INF
+
+
+## A walk around the beds to an open place within reach of something in one, keeping this far from their edges.
+func _way_beside(at: Vector3, map: MapData, beside: float, berth: float) -> PackedVector3Array:
+	var here := Vector2(position.x, position.z)
+	var goal := Vector2(at.x, at.z)
+	var area := Rect2(here, Vector2.ZERO).expand(goal).grow(4.0)
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(Vector2i((area.position / CELL).floor()), Vector2i((area.size / CELL).ceil()) + Vector2i.ONE)
+	grid.cell_size = Vector2.ONE * CELL
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.update()
+	var room := PhysicsShapeQueryParameters3D.new()
+	room.shape = SphereShape3D.new()
+	(room.shape as SphereShape3D).radius = 0.26
+	room.collision_mask = Gnome.WORLD_LAYER
+	var space := get_world_3d().direct_space_state
+	for x in range(grid.region.position.x, grid.region.end.x):
+		for y in range(grid.region.position.y, grid.region.end.y):
+			var cell := Vector2i(x, y)
+			var ground := map.on_ground(Vector2(cell) * CELL)
+			var is_open := not _is_wet(ground, map) and not _is_planted(ground) and not _is_by_a_bed(ground, berth)
+			if is_open:
+				room.transform.origin = ground + Vector3.UP * 0.5
+				is_open = space.intersect_shape(room, 1).is_empty()
+			grid.set_point_solid(cell, not is_open)
+	var start := Vector2i((here / CELL).round())
+	grid.set_point_solid(start, false)
+	var places: Array[Vector2i] = []
+	for x in range(-6, 7):
+		for y in range(-6, 7):
+			var cell := Vector2i((goal / CELL).round()) + Vector2i(x, y)
+			if grid.is_in_boundsv(cell) and not grid.is_point_solid(cell) and goal.distance_to(Vector2(cell) * CELL) < beside:
+				places.append(cell)
+	places.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return goal.distance_to(Vector2(a) * CELL) < goal.distance_to(Vector2(b) * CELL))
+	for cell: Vector2i in places.slice(0, 6):
+		var line := grid.get_point_path(start, cell)
+		var way := PackedVector3Array()
+		var from := position
+		var i := 1
+		while i < line.size():
+			# As far ahead as she can go in a straight line.
+			var next := mini(i + 9, line.size() - 1)
+			while next > i and not (_is_clear(grid, from, line[next]) and can_walk(from, map.on_ground(line[next]), map)):
+				next -= 1
+			from = map.on_ground(line[next])
+			way.append(from)
+			i = next + 1
+		if not way.is_empty() and can_walk(position, way[0], map):
+			return way
+	return PackedVector3Array()
+
+
+static func _is_by_a_bed(at: Vector3, berth: float) -> bool:
+	for i in 8:
+		if Session.garden.layout.bed_at(MapData.square_at(at + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0) * berth)):
+			return true
+	return false
+
+
+## Whether a straight line keeps to open squares.
+static func _is_clear(grid: AStarGrid2D, from: Vector3, to: Vector2) -> bool:
+	var start := Vector2(from.x, from.z)
+	var steps := ceili(start.distance_to(to) / (CELL * 0.5))
+	for i in range(2, steps + 1):
+		var cell := Vector2i((start.lerp(to, float(i) / steps) / CELL).round())
+		if grid.is_in_boundsv(cell) and grid.is_point_solid(cell):
+			return false
+	return true

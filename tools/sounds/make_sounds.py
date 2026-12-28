@@ -440,6 +440,45 @@ def munch(rng):
     return out
 
 
+def chatter(rng):
+    """A red squirrel's soft greeting: a quick run of small round chirps."""
+    out = np.zeros(int(0.9 * RATE))
+    at = 0.01
+    count = int(rng.integers(5, 8))
+    for i in range(count):
+        length = rng.uniform(0.045, 0.06)
+        t = seconds(length)
+        x = t / length
+        pitch = rng.uniform(1250, 1400) * (1 - 0.05 * i / count) * np.interp(x, [0, 0.3, 1], [0.86, 1.14, 0.78])
+        phase = 2 * np.pi * np.cumsum(pitch) / RATE
+        chirp = np.sin(phase) + 0.22 * np.sin(2 * phase) + 0.05 * band(noise(rng, length)[: len(t)], 1500, 4200)
+        add(out, chirp * np.sin(np.pi * x) ** 1.2, at, 0.6 + 0.4 * np.sin(np.pi * (i + 0.7) / count))
+        at += rng.uniform(0.082, 0.105)
+    return far(out, rng, 0.12, 0.2)
+
+
+def nibble(rng):
+    """Small teeth going round a pinecone."""
+    out = np.zeros(int(1.3 * RATE))
+    at = 0.01
+    while at < 1.1:
+        for _ in range(int(rng.integers(3, 6))):
+            add(out, crumbs(rng, 0.045, 60, 1300, 3800), at, rng.uniform(0.6, 1.0))
+            at += rng.uniform(0.055, 0.075)
+        at += rng.uniform(0.10, 0.18)
+    return out[: int(1.3 * RATE)]
+
+
+def scratch(rng):
+    """Little paws digging in loose earth."""
+    out = np.zeros(int(1.2 * RATE))
+    for i in range(8):
+        at = 0.01 + i * 0.13 + rng.uniform(0, 0.02)
+        add(out, band(noise(rng, 0.09), 350, 1900) * swell(0.09, 0.015, 0.06)[: int(0.09 * RATE)], at, rng.uniform(0.6, 1.0))
+        add(out, thump(0.06, 140, 0.2, 0.015), at, 0.2)
+    return out
+
+
 def voice(rng):
     """A wordless gnome murmur of a few soft syllables."""
     vowels = [(420, 1000, 2300), (330, 850, 2250), (560, 1150, 2400), (380, 1750, 2500)]
@@ -780,6 +819,7 @@ SHORT = {
     "drip": (drip, 0.3), "rattle": (rattle, 0.22), "tock": (tock, 0.4),
     "meow": (meow, 0.22), "purr": (purr, 0.35),
     "chirr": (chirr, 0.22), "huff": (huff, 0.2), "munch": (munch, 0.16),
+    "chatter": (chatter, 0.2), "nibble": (nibble, 0.15), "scratch": (scratch, 0.18),
 }
 CUES = {
     "cue_sprout": ([72, 76], kalimba, 0.16, 0.4),

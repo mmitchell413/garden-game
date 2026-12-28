@@ -50,7 +50,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 58
+const PROTOCOL := 59
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -403,8 +403,8 @@ func _stroke_pet(id: String, by: int) -> void:
 	save_garden()
 
 
-## Where a companion waits to be met in this garden: Junior at the gate, Pebble under her leaf. Vector2.INF
-## when it is not here.
+## Where a companion waits to be met in this garden: Junior at the gate, Pebble under her leaf,
+## Hazel on the old stump. Vector2.INF when it is not here.
 func meeting_spot(id: String) -> Vector2:
 	if garden.market.has_companion(id):
 		return Vector2.INF
@@ -412,6 +412,8 @@ func meeting_spot(id: String) -> Vector2:
 		return Market.JUNIOR_SPOT
 	if id == "pebble" and Place.here.id == Market.PEBBLE_PLACE and garden.market.prairie_picks >= Market.PEBBLE_PICKS:
 		return Market.PEBBLE_SPOT
+	if id == "hazel" and Place.here.id == Market.HAZEL_PLACE and garden.market.cones_left:
+		return Market.HAZEL_SPOT
 	return Vector2.INF
 
 
@@ -657,6 +659,11 @@ func _request_discovery(action: String, day: int, shears: bool) -> void:
 func _discover(id: int, action: String, day: int, feet: Vector2, shears: bool) -> void:
 	if day != clock.day or sleepers.has(id) or _curtain_left > 0.0:
 		return
+	if action == "stump":
+		if Place.here.id == Market.HAZEL_PLACE and feet.distance_to(Market.HAZEL_SPOT) <= OldStump.REACH and garden.market.leave_cones():
+			_spread_patch({"market": garden.market.to_dictionary(), "stump": id})
+			save_garden()
+		return
 	if Place.here.id != Place.HOME or action.begins_with("land/"):
 		var found: Dictionary
 		if action.begins_with("land/"):
@@ -672,6 +679,7 @@ func _discover(id: int, action: String, day: int, feet: Vector2, shears: bool) -
 			_spread_patch(found)
 		elif not found.is_empty():
 			_spread_patch(found)
+			_pass_on_news()
 			save_garden()
 		return
 	var first := garden.first_days
@@ -712,6 +720,15 @@ func _request_story(who: String, stage: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
 		_story_action(id, who, stage, _flat(id))
+
+
+func _pass_on_news() -> void:
+	if garden.market.unheard == "":
+		return
+	for id: int in roster:
+		_say_to(id, garden.market.unheard)
+	garden.market.unheard = ""
+	save_garden()
 
 
 func _story_action(id: int, who: String, stage: int, feet: Vector2) -> void:
@@ -850,6 +867,7 @@ func _gather(id: int, node: int, tool: Garden.Tool, feet: Vector2, allowance := 
 	if not patch.is_empty():
 		patch["gathered"]["by"] = id
 		_spread_patch(patch)
+		_pass_on_news()
 
 
 ## Crafting uses what everyone gathered, so it goes with the permission to build.
@@ -1315,6 +1333,8 @@ func _start_new_day() -> void:
 	notes.append_array(GardenWords.news_from_elsewhere(visits))
 	if clock.day == Market.JUNIOR_DAY and not garden.market.has_companion("junior"):
 		notes.push_front("A golden dog is sitting by the garden gate in Cottage Hollow. He seems to be waiting for somebody.")
+	if garden.market.is_stump_bare():
+		notes.push_front("Somebody small and red is watching the old stump by the gate of Mossy Wood. Leave %d pinecones there." % Market.HAZEL_CONES)
 	sleepers.clear()
 	_clock_sync_left = CLOCK_SYNC_INTERVAL
 	for id in _guest_ids():

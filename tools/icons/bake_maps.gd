@@ -192,7 +192,10 @@ func _scenery() -> void:
 			for turn in range(40, 140, 11):
 				_stamp(PEAK, Vector2.from_angle(deg_to_rad(turn)) * rng.randf_range(53, 69), rng.randf_range(14, 26))
 		"mossy":
-			_stamp(LOG, MapData.point_of(grounds.giant.log[0]).lerp(MapData.point_of(grounds.giant.log[1]), 0.5), 26)
+			# The trail runs through the trunk. Keep its symbol in the gap beside it.
+			var ends: Array = grounds.giant.log
+			var middle := MapData.point_of(ends[0]).lerp(MapData.point_of(ends[1]), 0.5)
+			_stamp(LOG, middle.lerp(map.walks["giant"][-1], 0.5), 9.5)
 			for number in [0, 2, 4]:
 				_stamp(CAPS, GROUNDS.WORK.mossy.SPOTS["log/%d" % number][1], 7.0)
 		"lagoon":

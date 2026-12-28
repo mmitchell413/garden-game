@@ -26,12 +26,16 @@ var flying := 0.0
 var beating := 1.0
 ## How steeply it climbs or drops through the air, in radians.
 var pitch := 0.0
+## How far the bird has reached forward with its feet on final approach.
+var landing := 0.0
 ## Whether it holds on to a trunk in front of it or below it.
 var is_climbing := false
 ## Falls on its prey with its wings drawn in.
 var is_diving := false
 ## Whether it has something in its mouth, see "hauls".
 var is_carrying := false
+## 1 while it walks to its right and -1 to its left, as a crab does. 0 is straight ahead.
+var sidestep := 0.0
 ## How far it has rolled its ball.
 var rolled := 0.0
 ## How far a jumper is through its leap, or -1.
@@ -55,6 +59,7 @@ var _places: Dictionary[String, Vector3] = {}
 var _sizes: Dictionary[String, Vector3] = {}
 var _blend: Dictionary[StringName, float] = {}
 var _stride := 0.0
+var _fin_phase := 0.0
 var _air := 0.0
 var _pace := 0.0
 var _look := Vector2.ZERO
@@ -168,16 +173,16 @@ func snap() -> void:
 
 func animate(delta: float) -> void:
 	var follow := 1.0 - exp(-ease * delta) if delta > 0.0 else 1.0
+	_blend.get_or_add(act, 0.0)
 	for known: StringName in _blend:
-		_blend[known] = lerpf(_blend[known], 0.0, follow)
-	_blend[act] = lerpf(_blend.get(act, 0.0), 1.0, follow)
+		_blend[known] = lerpf(_blend[known], float(known == act), follow)
 	_air = lerpf(_air, flying, follow)
 	_pace = lerpf(_pace, speed, follow)
 	_look = _look.lerp(gaze, 1.0 - exp(-4.0 * delta))
 	_tuck = lerpf(_tuck, float(is_diving), follow)
 	if _load:
 		_load.visible = is_carrying
-	_stride += _pace * delta / float(kind.get("stride", 0.5))
+	_stride += speed * delta / float(kind.get("stride", 0.5))
 	_sizes.clear()
 	if _index.has("fold_l"):
 		_pose_bird()
@@ -188,7 +193,7 @@ func animate(delta: float) -> void:
 	elif _index.has("arm0_0"):
 		_pose_star()
 	elif _index.has("core"):
-		_pose_chain()
+		_pose_chain(delta)
 	elif _index.has("fore_l"):
 		_pose_flier()
 	else:
@@ -202,6 +207,11 @@ func _of(name_of_act: StringName) -> float:
 
 func _calm() -> float:
 	return 0.25 if Settings.less_motion else 1.0
+
+
+## A slow crawl still uses the whole stride. Only shorten it as the animal settles.
+func _walking() -> float:
+	return smoothstep(0.0, 0.45 * float(kind.get("pace", 0.25)), absf(_pace))
 
 
 ## Holds still, then moves on to the next value in a moment, as a bird turns its head.
@@ -219,14 +229,26 @@ static func _euler(x: float, y: float, z := 0.0) -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(x), deg_to_rad(y), deg_to_rad(z)))
 
 
+# Offset along local Z and clearance. During stance the foot travels back
+# exactly as fast as the root advances. Ease through lift-off and touchdown.
+static func _step_arc(phase: float, stance: float) -> Vector2:
+	var cycle := fposmod(phase / TAU, 1.0)
+	if cycle < stance:
+		return Vector2(cycle - stance * 0.5, 0.0)
+	var t := (cycle - stance) / (1.0 - stance)
+	return Vector2(cycle - stance * 0.5 - smoothstep(0.0, 1.0, t), sin(PI * t) ** 2)
+
+
 # --- Birds ----------------------------------------------------------------------------------------
 
 func _pose_bird() -> void:
 	var calm := _calm()
 	var air := smoothstep(0.0, 1.0, _air)
-	var still := 1.0 - clampf(_pace * 3.0, 0.0, 1.0)
+	var still := 1.0 - _walking()
 	var beat_rate: float = kind.get("beat", 3.0)
 	var wave := time * beat_rate * TAU + mood
+	# Quick power stroke and slower recovery.
+	wave -= 0.16 * sin(wave)
 	var flap := sin(wave) * beating
 	var hops: bool = kind.get("hops", false)
 	var walk := (1.0 - air) * (1.0 - still)
@@ -253,9 +275,11 @@ func _pose_bird() -> void:
 	var breath := 0.006 * sin(time * 1.7 + mood) * still
 	body.y += breath * body.y
 	if hops:
-		body.y += absf(sin(step * 0.5)) * 0.10 * walk
+		var flight := clampf((fposmod(_stride, 1.0) - 0.28) / 0.72, 0.0, 1.0)
+		body.y += body.y * 0.34 * 4.0 * flight * (1.0 - flight) * walk
+		body_turn += 6.0 * sin(TAU * flight) * walk
 	else:
-		body.y += 0.012 * sin(step * 2.0) * walk
+		body.y += body.y * 0.038 * -cos(step * 2.0) * walk
 	body.y -= 0.055 * flap * air * float(kind.get("heave", 1.0))
 	body.z += (0.03 * drumming - 0.05 * pecking) * float(kind["tall"])
 	var boom := _of(&"boom") * (1.0 - air)
@@ -264,7 +288,12 @@ func _pose_bird() -> void:
 	body.y += 0.008 * absf(sin(time * 34.0)) * boom * calm * float(kind["tall"])
 	# Shake the feathers now and then.
 	var ruffle := _of(&"preen") * 0.5
-	_turn("body", _euler(body_turn, 0.0, 2.5 * sin(step) * walk), body)
+	var tilt := _euler(body_turn, 0.0, (0.0 if hops else 2.5 * sin(step) * walk))
+	# Pivot over the hips when reaching for food. The toes stay on the perch.
+	if not is_climbing:
+		var pivot := (_rest.leg_l + _rest.leg_r) * 0.5 - _rest.body
+		body += (pivot - tilt * pivot) * (1.0 - air)
+	_turn("body", tilt, body)
 	_pose_neck(air, walk, stoop, drumming, pecking, step)
 	var spread := smoothstep(0.05, 0.45, air)
 	# The tail opens to brake and to steer.
@@ -278,26 +307,53 @@ func _pose_bird() -> void:
 			shrug += 34.0 * pow(maxf(0.0, sin(time * 2.6 + mood)), 6.0) * (1.0 - air)
 		_turn("fold" + side, _turns.body * _euler(0.0, 0.0, -out * -shrug))
 		_size("fold" + side, Vector3.ONE * maxf(1.0 - spread, 0.001))
-		var rise := lerpf(float(kind.get("dihedral", 7.0)), 9.0 + float(kind.get("sweep", 38.0)) * flap, beating)
-		var tip := lerpf(4.0, float(kind.get("sweep", 38.0)) * 0.62 * sin(wave - 1.0), beating)
-		# Half open wings are still drawn in.
+		# The wrist leads the upstroke. The primaries fold back and lag below it,
+		# then extend into a broad, nearly straight wing for the power stroke.
+		var sweep := float(kind.get("sweep", 38.0))
+		var recover := maxf(0.0, cos(wave)) * beating
+		var rise := lerpf(float(kind.get("dihedral", 7.0)), 12.0 + sweep * sin(wave), beating)
+		var tip := 4.0 + 0.25 * sweep * sin(wave - 0.65) * beating - 24.0 * recover
 		var draw_in := (1.0 - spread) * 60.0 + _tuck * 46.0
-		_turn("wing" + side, _euler(4.0 * cos(wave) * beating + rad_to_deg(pitch) * 0.4, out * -draw_in, out * rise))
-		_turn("hand" + side, _euler(7.0 * cos(wave - 0.6) * beating, out * (-draw_in - 7.0 - 9.0 * maxf(0.0, cos(wave)) * beating), out * (rise + tip)))
+		var incidence := rad_to_deg(pitch) * 0.5
+		_turn("wing" + side, _euler(incidence + 5.0 * cos(wave) * beating, out * (7.0 * recover - draw_in), out * rise))
+		_turn("hand" + side, _euler(incidence + 16.0 * cos(wave - 0.35) * beating, -out * (draw_in + 6.0 + 28.0 * recover), out * (rise + tip)))
 		_size("wing" + side, Vector3.ONE * maxf(spread, 0.001))
-		_pose_bird_leg(side, air, maxf(walk, 0.5 * boom * calm), step + time * 34.0 * boom + (0.0 if side == "_l" or hops else PI), hops)
+		var stamp := 0.5 * boom * calm
+		var phase := time * 34.0 if stamp > walk else step
+		_pose_bird_leg(side, air, maxf(walk, stamp), phase + (0.0 if side == "_l" or hops else PI), hops)
 	_apply()
 
 
 func _pose_bird_leg(side: String, air: float, walk: float, step: float, hops: bool) -> void:
 	var trails: bool = kind.get("trails", false)
-	var tuck := lerpf(0.0, -86.0 if trails else -62.0, air)
-	var swing := 24.0 * sin(step) * walk * (0.35 if hops else 1.0)
-	var grip := -float(kind.get("reach", 0.0)) if is_climbing else 0.0
-	# Legs stay upright while the body tips over them.
-	_turn("leg" + side, _euler(tuck - swing + grip, 0.0))
-	var lifted := maxf(0.0, cos(step)) * walk
-	_turn("foot" + side, _euler(tuck * 0.9 + 22.0 * lifted * (0.0 if hops else 1.0) + (68.0 if is_climbing else 0.0) + 30.0 * air, 0.0))
+	var leg := "leg" + side
+	var foot := "foot" + side
+	var hip := _pivot(leg)
+	var shin := _rest[foot] - _rest[leg]
+	var arc := _step_arc(step, 0.28 if hops else 0.58)
+	var lift := arc.y * walk
+	var airborne := air * (1.0 - smoothstep(0.8, 1.0, landing))
+	# The upper joint is hidden in the plumage. Raise it on the return stroke
+	# instead of swinging a straight leg through the ground.
+	var target := _rest[foot] + Vector3.BACK * float(kind.get("stride", 0.5)) * arc.x * walk
+	target.y += shin.length() * 0.24 * lift
+	if hops:
+		target.y += maxf(0.0, _places.body.y - _rest.body.y) * (1.0 - air)
+	var reach := clampf((target.z - hip.z) / shin.length(), -0.72, 0.72)
+	var angle := asin(shin.z / shin.length()) - asin(reach)
+	var toes := 16.0 * lift
+	if is_climbing:
+		angle = deg_to_rad(-float(kind.get("reach", 0.0)) + 14.0 * lift)
+		toes += 68.0
+	else:
+		hip = (target - Basis(Vector3.RIGHT, angle) * shin).lerp(hip, airborne)
+	# Long-legged waders trail their feet. Raptors draw them up and unfold
+	# them just before touchdown, while the wings are still braking.
+	var tuck := lerpf(-86.0 if trails else -76.0, 24.0, landing)
+	angle = lerpf(angle, deg_to_rad(tuck), airborne)
+	toes = lerpf(toes, lerpf(-70.0 if trails else -41.0, 6.0, landing), airborne)
+	_turn(leg, Basis(Vector3.RIGHT, angle), hip)
+	_turn(foot, _euler(toes, 0.0))
 
 
 func _pose_neck(air: float, walk: float, stoop: float, drumming: float, pecking: float, step: float) -> void:
@@ -365,7 +421,8 @@ func _pose_long_neck(air: float, walk: float, step: float) -> void:
 func _pose_mammal() -> void:
 	var calm := _calm()
 	var tall: float = _rest.hips.y
-	var moving := clampf(_pace * 4.0, 0.0, 1.0)
+	var swim := _of(&"swim")
+	var moving := _walking() * (1.0 - swim) * (1.0 - _air)
 	var still := 1.0 - moving
 	var step := _stride * TAU
 	var bounds: bool = kind.get("bounds", false)
@@ -379,15 +436,17 @@ func _pose_mammal() -> void:
 	var climb := 1.0 if is_climbing else 0.0
 	sit *= still
 	var hips: Vector3 = _rest.hips + Vector3(0, tall * (0.010 * breath - (0.50 - 0.16 * float(kind.get("hands", 1.0))) * sit - 0.10 * climb), tall * 0.10 * sit)
+	if id == "red_fox":
+		hips.y += tall * 0.055 * (1.0 - sit)
 	var body := Vector3((float(kind.get("sits", 46.0)) * sit + 24.0 * stand * still) + 0.8 * breath - 5.0 * dig, 0, 0)
 	var waist := Vector3(-0.8 * breath, 0, 0)
 	var chest := Vector3(4.0 * sit - 8.0 * feel, 0, 0)
 	body.x -= 9.0 * feel
 	if bounds:
-		# Both hind feet push off together and land ahead of the front ones.
-		var push := sin(step)
-		hips.y += tall * (0.30 * maxf(0.0, sin(step - 0.5)) - 0.03) * moving
-		body.x += 13.0 * sin(step + 0.7) * moving
+		# Compress on the hind feet, push off, then land on the forefeet.
+		var push := sin(step - 1.2)
+		hips.y += tall * (0.34 * maxf(0.0, push) ** 2 - 0.08 * maxf(0.0, cos(step - 0.6))) * moving
+		body.x += 11.0 * sin(step - 0.1) * moving
 		waist.x -= 15.0 * push * moving
 		chest.x -= 6.0 * sin(step + 0.4) * moving
 	else:
@@ -395,6 +454,12 @@ func _pose_mammal() -> void:
 		body += Vector3(0, 3.5 * waddle * sin(step), 2.2 * waddle * sin(step)) * moving
 		waist.y -= 4.0 * waddle * sin(step) * moving
 		chest.y -= 3.0 * waddle * sin(step) * moving
+	if swim > 0.0:
+		# The shoulders lead the otter’s undulation, the pelvis follows.
+		chest.x += 7.0 * sin(step + 1.2) * swim
+		waist.x += 6.0 * sin(step + 0.6) * swim
+		body.x += 6.0 * sin(step) * swim
+		hips.y += tall * 0.07 * cos(step) * swim
 	if act == &"dig":
 		body.y += 4.0 * sin(time * 9.0) * dig
 	var sail := smoothstep(0.0, 1.0, _air) if _index.has("sail_l") else 0.0
@@ -450,28 +515,64 @@ func _pose_tail(moving: float, sit: float, climb: float, step: float) -> void:
 		way = way.lerp(Vector2(14.0, 0.0), smoothstep(0.0, 1.0, _air))
 	for i in _tail:
 		var sway := (5.0 * sin(step - i * 0.7) * moving + 4.0 * sin(time * 0.9 + mood - i * 0.6) * (1.0 - moving)) * calm
-		var turn := _euler(way.x + way.y * i + curl * i * i, sway * (1.0 + 0.3 * i))
+		var paddle := _of(&"swim") * (9.0 + i * 2.0) * sin(step - 0.6 * (i + 1))
+		var turn := _euler(paddle + way.x + way.y * i + curl * i * i, sway * (1.0 + 0.3 * i))
 		_turn("tail_%d" % i, (_turns.hips if climb else Basis.IDENTITY) * turn)
 
 
 func _pose_paws(side: String, moving: float, sit: float, dig: float, step: float, bounds: bool, sail := 0.0) -> void:
 	var out := -1.0 if side == "_l" else 1.0
 	var tall: float = _rest.hips.y
-	var reach: float = float(kind.get("stride", 0.5)) * 0.42
+	var stride := float(kind.get("stride", 0.5))
 	var arm: Vector3 = _rest["wrist" + side]
 	var foot: Vector3 = _rest["foot" + side]
-	var arm_beat := step + (0.3 * out if bounds else (PI if side == "_l" else 0.0))
-	var foot_beat := step + (PI if bounds else (0.0 if side == "_l" else PI)) + (0.0 if bounds else -0.5)
-	arm += Vector3(0, tall * 0.26 * maxf(0.0, cos(arm_beat)), -reach * sin(arm_beat)) * moving
-	foot += Vector3(0, tall * 0.24 * maxf(0.0, cos(foot_beat)), -reach * sin(foot_beat) * (1.15 if bounds else 1.0)) * moving
+	# A fox stands on its toes, with the pads farther back under the hocks.
+	var on_toes := 1.0 - sit if id == "red_fox" else 0.0
+	arm.z += 0.065 * tall * on_toes
+	foot.z += 0.16 * tall * on_toes
+	# Short paired contacts in a bound, overlapping diagonal support at a walk.
+	var lead := 0.0 if side == "_l" else PI
+	var front := _step_arc(step + (2.1 + out * 0.14 if bounds else lead), 0.35 if bounds else 0.60)
+	var hind := _step_arc(step + (0.0 if bounds else lead + PI - 1.12), 0.32 if bounds else 0.60)
+	# Tuck the forefeet underneath the chest and bring the longer hind feet
+	# outside them as they pass. Keep the pads level throughout contact.
+	if bounds:
+		# Wrist and ankle heights are 80% and 75% of their respective pad
+		# radii in fauna_mammals.py. Leave room for both sets of toes.
+		var gap := maxf(0.0, arm.y / 0.8 + foot.y / 0.75 - out * (foot.x - arm.x))
+		arm.x -= out * gap * 0.35 * moving
+		foot.x += out * gap * 0.75 * moving
+	arm += Vector3(-out * tall * 0.055, tall * (0.35 if bounds else 0.20), 0) * front.y * moving
+	arm.z += stride * front.x * moving
+	foot += Vector3(out * tall * (0.13 if bounds else 0.045), tall * (0.32 if bounds else 0.22), 0) * hind.y * moving
+	foot.z += stride * hind.x * moving
+	var swim := _of(&"swim")
+	arm += Vector3(0, tall * 0.52, tall * 0.42) * swim
+	foot += Vector3(out * tall * 0.18, tall * (0.42 + 0.24 * sin(step - 0.6)), tall * 0.62) * swim
 	# A sitting animal has its forepaws free.
 	var up: float = kind.get("hands", 1.0)
 	var chest: Vector3 = _places.chest
 	var held := chest + _turns.chest * Vector3(out * tall * 0.20, -tall * 0.30, -tall * 0.62)
-	if _of(&"groom") > 0.05:
-		held = held.lerp(_places.head + _turns.head * Vector3(out * tall * 0.26, -tall * 0.10, -tall * 0.30) + Vector3(0, tall * 0.12 * sin(time * 8.4), 0), _of(&"groom"))
-	if _of(&"nibble") > 0.05:
-		held = held.lerp(_places.head + _turns.head * Vector3(out * tall * 0.13, -tall * 0.24, -tall * 0.52), _of(&"nibble"))
+	var pole := _turns.chest * Vector3(out * 0.35, -0.2, 1.0)
+	var paw_angle := -58.0
+	var rabbit := id == "rabbit" or id == "cottontail"
+	if rabbit:
+		# Let the paws hang under the breast as the spine tips upright.
+		# Rabbits don't hold food like squirrels. Only reach up to wash,
+		# keeping the elbows below the wrists and the paws outside the fur.
+		var reach := smoothstep(0.38, 1.0, _of(&"groom"))
+		var wash := sin(time * 8.4)
+		held = chest + Vector3(out * 0.25, -0.47, -0.66) * tall
+		var muzzle := Vector3(out * 0.20, 0.36 + 0.08 * wash, -0.65)
+		held = held.lerp(chest + muzzle * tall, reach)
+		held.z -= tall * 0.14 * sin(PI * reach)
+		pole = pole.lerp(Vector3(out * 0.25, -1.0, 0.06), sit)
+		paw_angle = lerpf(-46.0, 78.0 + 6.0 * wash, reach)
+	else:
+		if _of(&"groom") > 0.05:
+			held = held.lerp(_places.head + _turns.head * Vector3(out * tall * 0.26, -tall * 0.10, -tall * 0.30) + Vector3(0, tall * 0.12 * sin(time * 8.4), 0), _of(&"groom"))
+		if _of(&"nibble") > 0.05:
+			held = held.lerp(_places.head + _turns.head * Vector3(out * tall * 0.13, -tall * 0.24, -tall * 0.52), _of(&"nibble"))
 	arm = arm.lerp(held, sit * up)
 	if dig > 0.05:
 		arm += Vector3(out * tall * 0.10, tall * 0.18 * maxf(0.0, sin(time * 9.0 + out)), -tall * 0.24 + tall * 0.24 * sin(time * 9.0 + out + 1.2)) * dig
@@ -485,20 +586,43 @@ func _pose_paws(side: String, moving: float, sit: float, dig: float, step: float
 		var hug := float(kind.get("hugs", 0.0))
 		arm.x *= 1.0 - hug
 		foot.x *= 1.0 - hug
-	foot.z += -tall * 0.30 * sit
+	foot.z -= tall * (0.44 if rabbit else 0.30) * sit
 	foot.x *= 1.0 + 0.12 * sit
 	if sail > 0.0:
 		# Wrists and ankles hold the corners of its sail.
 		var middle: Vector3 = _places.waist
 		arm = arm.lerp(middle + _turns.waist * Vector3(out * tall * 1.24, tall * 0.02, -tall * 0.86), sail)
 		foot = foot.lerp(middle + _turns.waist * Vector3(out * tall * 1.18, -tall * 0.04, tall * 0.92), sail)
-	_bend("arm" + side, "elbow" + side, "wrist" + side, arm, _turns.chest * Vector3(out * 0.35, -0.2, 1.0))
-	var droop := -58.0 * sit * up - 42.0 * maxf(0.0, cos(arm_beat)) * moving
+	# The shoulder blade slides along the ribs with the paw. Take up the
+	# remaining reach at the shoulder so the elbow never locks on landing.
+	var shoulder := _pivot("arm" + side)
+	shoulder.z += 0.38 * stride * front.x * moving
+	var span := _span("arm" + side, "elbow" + side, "wrist" + side)
+	var support := (1.0 - sit * up) * (1.0 - sail) * (1.0 - swim)
+	shoulder = shoulder.lerp(arm + (shoulder - arm).limit_length(span * 0.98), support)
+	_bend("arm" + side, "elbow" + side, "wrist" + side, arm, pole, shoulder)
+	# Flex on pickup but lead with level toes as the paw comes down.
+	var curl := smoothstep(-0.24, 0.08, front.x)
+	var droop := paw_angle * sit * up - (38.0 if bounds else 26.0) * curl * front.y * moving
 	_turn("wrist" + side, _euler(droop, out * -float(kind.get("splay", 0.0))))
-	var heel: Vector3 = foot + ((_rest["hock" + side] - _rest["foot" + side]) * Vector3(1.0, 1.0 - 0.45 * sit, 1.0 + 0.3 * sit)).lerp(Vector3(-out * tall * 0.22, 0.0, -tall * 0.10), sail)
-	_bend("thigh" + side, "knee" + side, "hock" + side, heel, _turns.hips * Vector3(out * (0.25 + 0.4 * sit), 0.15, -1.0))
+	# Roll the hock up as the leg extends. The ankle, shin and thigh retain
+	# their modeled lengths even when the haunches sink into a sitting pose.
+	var ankle := _rest["hock" + side] - _rest["foot" + side]
+	var heel_dir := ankle.rotated(Vector3.RIGHT, deg_to_rad(19.0 * sit + 14.0 * hind.y * moving - 34.0 * on_toes))
+	heel_dir = heel_dir.lerp(Vector3(-out, 0.0, -0.45) * ankle.length(), sail).normalized()
+	var hip := _pivot("thigh" + side)
+	var leg_span := _span("thigh" + side, "knee" + side, "hock" + side)
+	var heel := foot + heel_dir * ankle.length()
+	if heel.distance_to(hip) > leg_span * 0.98:
+		heel = _joint(foot, hip, ankle.length(), leg_span * 0.98, heel_dir)
+	var knee := _turns.hips * Vector3(out * (0.25 + 0.4 * sit), 0.15, -1.0)
+	if rabbit:
+		# Fold the knees forward over the long hind feet as the hips settle.
+		knee = knee.lerp(Vector3(out * 0.18, 0.16, -1.0), sit)
+	_bend("thigh" + side, "knee" + side, "hock" + side, heel, knee)
 	_aim("hock" + side, foot - _places["hock" + side], _rest["foot" + side] - _rest["hock" + side], Vector3.RIGHT)
-	_turn("foot" + side, _euler(-34.0 * maxf(0.0, -sin(foot_beat)) * moving, 0.0))
+	var roll := smoothstep(-0.24, 0.08, hind.x)
+	_turn("foot" + side, _euler(-(19.0 if bounds else 15.0) * roll * hind.y * moving, 0.0))
 
 
 # --- Beetles and grasshoppers ---------------------------------------------------------------------
@@ -506,9 +630,11 @@ func _pose_paws(side: String, moving: float, sit: float, dig: float, step: float
 func _pose_bug() -> void:
 	var calm := _calm()
 	var air := smoothstep(0.0, 1.0, _air)
-	var moving := clampf(absf(_pace) * 12.0, 0.0, 1.0) * (1.0 - air)
-	var step := _stride * TAU
 	var leaps: bool = kind.get("leaps", false)
+	if leaps and (leap >= 0.0 or flying == 0.0):
+		air = smoothstep(0.0, 0.14, leap) * (1.0 - smoothstep(0.64, 0.97, leap))
+	var moving := _walking() * (1.0 - air)
+	var step := _stride * TAU
 	var body: Vector3 = _rest.body
 	body.y += body.y * 0.05 * sin(step * 2.0) * moving
 	var rear := _of(&"display") * (1.0 - air) * (13.0 + 3.0 * sin(time * 1.6))
@@ -518,7 +644,7 @@ func _pose_bug() -> void:
 	_turn("body", _euler(rear + (14.0 + rad_to_deg(pitch)) * air * (0.4 if leaps else 1.0), 1.4 * sin(step) * moving, 7.0 * sin(time * 2.1 + mood) * sway), body)
 	_turn("head", _turns.body * _euler(5.0 * sin(time * 1.3 + mood) * calm + rear * 0.4, (48.0 if kind.get("arms", false) else 6.0) * _snatch(0.3, 2.0) * calm))
 	if _index.has("ball"):
-		_turn("ball", Basis(Vector3.RIGHT, rolled / BALL))
+		_turn("ball", Basis(Vector3.RIGHT, rolled / BALL), _rest.ball)
 	for side in SIDES:
 		var out := -1.0 if side == "_l" else 1.0
 		_turn("feeler" + side, _turns.head * _euler(9.0 * sin(time * 2.7 + out + mood) * calm, 10.0 * sin(time * 1.9 + out * 2.0) * calm))
@@ -534,16 +660,31 @@ func _pose_bug() -> void:
 				_size("wing" + side, Vector3.ONE * maxf(smoothstep(0.15, 0.6, air), 0.001))
 		for i in 3:
 			# Three feet stand while the other three step.
+			var suffix := "%d%s" % [i, side]
+			var hip := "hip" + suffix
+			var knee := "knee" + suffix
+			var toe := "toe" + suffix
 			var beat := step + (0.0 if (i + int(side == "_l")) % 2 == 0 else PI)
-			var swing := 19.0 * sin(beat) * moving
+			var arc := _step_arc(beat, 0.56)
 			if i == 0 and kind.get("arms", false):
-				swing *= 0.25
-			var lift := 15.0 * maxf(0.0, cos(beat)) * moving
+				# The mantis holds both grasping arms off the ground.
+				_turn(hip, _turns.body * _euler(0.0, -out * 14.0 * arc.x * moving))
+				_turn(knee, _turns[hip])
+				_turn(toe, _turns[knee])
+				continue
+			var target := _step_target(hip, knee, _rest[toe], arc, kind["stride"], moving)
+			if i == 2 and _index.has("ball"):
+				# Brace the hind pair on the near face as the beetle backs up.
+				var normal := Vector3(out * 0.37, -0.36 + 0.28 * arc.x * moving, -1.0).normalized()
+				target = _rest.ball + normal * (BALL + 0.006 + 0.008 * arc.y * moving)
+			_plant(hip, knee, _rest[toe], target)
 			var hang := (-24.0 if i < 2 else -10.0) * air
-			var kick := (62.0 if leaps and i == 2 else 0.0) * air
-			_turn("hip%d%s" % [i, side], _turns.body * _euler(-kick * 0.7, out * (swing + (i - 1) * 16.0 * air), out * (lift + hang)))
-			_turn("knee%d%s" % [i, side], _turns["hip%d%s" % [i, side]] * _euler(kick * 1.5, 0.0, out * (hang * 1.2 - lift * 0.5)))
-			_turn("toe%d%s" % [i, side], _turns["knee%d%s" % [i, side]] * _euler(0.0, 0.0, out * hang * 0.8))
+			if air > 0.0:
+				var kick := 64.0 if leaps and i == 2 else 0.0
+				var tucked := _turns.body * _euler(kick, out * (i - 1) * 8.0, out * hang)
+				_turn(hip, _turns[hip].slerp(tucked, air))
+				_turn(knee, _turns[knee].slerp(tucked * _euler(-kick * 1.8, 0.0, out * hang * 1.2), air))
+			_turn(toe, Basis.IDENTITY.slerp(_turns[knee] * _euler(0.0, 0.0, out * hang * 0.8), air))
 	_apply()
 
 
@@ -567,9 +708,10 @@ func _pose_flier() -> void:
 		_turn("feeler" + side, _turns.head * _euler(8.0 * sin(time * 2.3 + out) * calm, 0.0))
 		for k in 2:
 			var pair := ("fore" if k == 0 else "hind") + side
-			var stroke := 14.0 + float(kind.get("sweep", 52.0)) * sin(wave - k * float(kind.get("lag", 0.35)))
+			var phase := wave - k * float(kind.get("lag", 0.35))
+			var stroke := 14.0 + float(kind.get("sweep", 52.0)) * sin(phase)
 			var lie := float(kind.get("back", 0.0)) * (1.0 - air) * (1.0 if k == 0 else 0.6)
-			_turn(pair, _turns.body * _euler(0.0, out * -lie, out * lerpf(idle, stroke, air)))
+			_turn(pair, _turns.body * _euler(12.0 * cos(phase) * air, out * -lie, out * lerpf(idle, stroke, air)))
 	_apply()
 
 
@@ -577,12 +719,13 @@ func _pose_flier() -> void:
 
 func _pose_frog() -> void:
 	var calm := _calm()
-	var kick := smoothstep(0.0, 0.14, leap) * (1.0 - smoothstep(0.52, 0.94, leap)) if leap >= 0.0 else 0.0
-	var fall := smoothstep(0.45, 0.8, leap) if leap >= 0.0 else 0.0
+	var kick := smoothstep(0.0, 0.22, leap) * (1.0 - smoothstep(0.56, 0.98, leap))
+	var fall := smoothstep(0.42, 0.74, leap)
 	var sing := _of(&"sing") * (1.0 - kick)
 	var body: Vector3 = _rest.body
-	# It crouches before it goes and as it lands.
-	body.y *= 1.0 + 0.012 * sin(time * 2.1 + mood)
+	# The hands reach out first. The elbows then fold to absorb the landing.
+	var compress := smoothstep(0.82, 0.96, leap) * (1.0 - smoothstep(0.96, 1.0, leap))
+	body.y *= 1.0 - 0.14 * compress + 0.012 * sin(time * 2.1 + mood)
 	_turn("body", _euler(20.0 * kick - 26.0 * fall * kick, 3.0 * _snatch(0.12, 1.0) * (1.0 - kick) * calm), body)
 	var puff := sing * (0.55 + 0.45 * absf(sin(time * 5.2)))
 	# Between songs only its throat flutters.
@@ -590,13 +733,25 @@ func _pose_frog() -> void:
 	_size("throat", Vector3.ONE * maxf(puff, 0.42 + 0.03 * sin(time * 9.0)) if leap < 0.0 else Vector3.ONE * 0.42)
 	for side in SIDES:
 		var out := -1.0 if side == "_l" else 1.0
-		var reach := kick * (1.0 - fall)
-		_turn("arm" + side, _turns.body * _euler(-58.0 * reach + 24.0 * fall, 0.0))
-		_turn("palm" + side, _turns.body * _euler(-70.0 * reach + 20.0 * fall, 0.0))
-		# Folded legs open like a carpenter's rule, straight back.
-		_turn("thigh" + side, _turns.body * _euler(0.0, out * -128.0 * kick, 0.0))
-		_turn("shin" + side, _turns.body * _euler(-8.0 * kick, out * -14.0 * kick, 0.0))
-		_turn("foot" + side, _turns.body * _euler(0.0, out * -158.0 * kick, 0.0) * _euler(14.0 * kick, 0.0))
+		var arm := "arm" + side
+		var palm := "palm" + side
+		# The webbing is part of the palm mesh. Use the modeled hand contact
+		# from fauna_cold.frog, allowing for the slimmer tree frog.
+		var hand := Vector3(_rest[arm].x * (0.15 / 0.105), _rest.body.y / 16.5, _rest[arm].z * (0.15 / 0.115))
+		var reach := smoothstep(0.0, 0.2, leap) * (1.0 - smoothstep(0.77, 0.97, leap))
+		var direction := Vector3(0.36 * out, -0.35 - 0.37 * fall, 0.52 - 1.26 * fall)
+		var target := _pivot(arm) + direction * _rest.body.y
+		_plant(arm, palm, hand, hand.lerp(target, reach))
+		# Extend hip, knee and toes in order. The two shins trail in separate
+		# lanes, then fold underneath while the forelimbs take the weight.
+		var thigh := "thigh" + side
+		var shin := "shin" + side
+		var foot := "foot" + side
+		_plant(thigh, shin, _rest[foot], _rest[foot])
+		var point := smoothstep(0.07, 0.29, leap) * (1.0 - smoothstep(0.62, 0.99, leap))
+		_turn(thigh, _turns[thigh].slerp(_euler(8.0, -out * 128.0), kick))
+		_turn(shin, _turns[shin].slerp(_euler(-12.0, out * 16.0), kick))
+		_turn(foot, _euler(0.0, -out * 155.0 * point) * _euler(12.0 * point, 0.0))
 	_apply()
 
 
@@ -608,11 +763,16 @@ func _pose_frog() -> void:
 ##   beats   strokes a second for one that swims in place
 ##   loops   the wave goes up and down
 ##   rears   how high the head comes up to look
-func _pose_chain() -> void:
+func _pose_chain(delta: float) -> void:
 	var calm := _calm()
 	var moving := clampf(absf(_pace) / maxf(float(kind.get("pace", 0.1)) * 0.6, 0.001), 0.0, 1.0)
 	var beats: float = kind.get("beats", 0.0)
-	var step := _stride * TAU + time * TAU * beats * (0.55 + 0.45 * moving)
+	# Integrate frequency so a change of speed never jumps the tail phase.
+	if beats > 0.0:
+		var strokes := maxf(speed, 0.0) / float(kind["stride"])
+		_fin_phase += delta * TAU * (beats * (0.55 + 0.45 * moving) + strokes)
+	# A salmon drifting downstream still faces and pushes upstream.
+	var step := _stride * TAU if beats == 0.0 else _fin_phase
 	var wave: float = float(kind.get("wave", 10.0)) * lerpf(float(kind.get("slack", 0.3)), 1.0, moving)
 	var bend := TAU * float(kind.get("turns", 1.0))
 	var loops: bool = kind.get("loops", false)
@@ -651,22 +811,58 @@ func _pose_chain() -> void:
 			_turn("horn" + side, _turns.head * _euler(9.0 * sin(time * 1.3 + out * 1.7 + mood) * calm, 12.0 * sin(time * 0.9 + out * 2.0) * calm))
 		var i := 0
 		while _index.has("leg%d%s" % [i, side]):
-			var beat := step * float(kind.get("steps", 1.0)) + (0.0 if (i + int(side == "_l")) % 2 == 0 else PI)
-			var lift := maxf(0.0, cos(beat)) * moving
-			var above: String = _parent["leg%d%s" % [i, side]]
-			var held := i == 0 and bool(kind.get("claws", false))
-			var greet := _of(&"wave") * (1.0 - moving) if held and side == "_r" else 0.0
-			var turn := _euler(0.0, out * float(kind.get("swing", 26.0)) * sin(beat) * moving * (0.15 if held else 1.0), out * (18.0 * lift * (0.0 if held else 1.0) + (4.0 * sin(time * 0.8 + out) if held else 0.0)))
-			if greet > 0.01:
+			var leg := "leg%d%s" % [i, side]
+			var shin := "shin%d%s" % [i, side]
+			var steps := float(kind.get("steps", 1.0))
+			var beat := step * steps + (0.0 if (i + int(side == "_l")) % 2 == 0 else PI)
+			if i == 0 and kind.get("claws", false):
+				var greet := _of(&"wave") * (1.0 - moving) if side == "_r" else 0.0
 				# Out to the side, up high, and down again.
 				var beckon := smoothstep(-0.7, 0.8, sin(time * 2.4 + mood)) * greet
-				turn = turn * _euler(40.0 * beckon, out * -34.0 * beckon, out * 26.0 * beckon)
-			if upright > 0.0 and i == 0:
-				turn = _euler(-34.0 * upright / float(kind["upright"]), 0.0) * turn
-			_turn("leg%d%s" % [i, side], _turns[above] * turn)
-			_turn("shin%d%s" % [i, side], _turns[above] * turn * _euler(20.0 * greet * sin(time * 2.4 + mood), 0.0, out * -10.0 * lift))
+				var hold := _turns[_parent[leg]] * _euler(0.0, out * 3.0 * sin(beat) * moving, out * 4.0 * sin(time * 0.8 + out))
+				_turn(leg, hold * _euler(40.0 * beckon, out * -34.0 * beckon, out * 26.0 * beckon))
+				_turn(shin, _turns[leg] * _euler(20.0 * greet * sin(time * 2.4 + mood), 0.0))
+			else:
+				var tip := _chain_foot(i, out)
+				var arc := _step_arc(beat, 0.66)
+				var target := _step_target(leg, shin, tip, arc, float(kind["stride"]) / steps, moving)
+				if i == 0 and upright > 0.0:
+					# The forelegs come off the ground and hang from the raised chest.
+					var hung := _pivot(leg) + _turns[_parent[leg]] * (tip - _rest[leg])
+					target = target.lerp(hung, upright / float(kind["upright"]))
+				_plant(leg, shin, tip, target)
 			i += 1
 	_apply()
+
+
+## Where the soles of the right feet rest, front to back, measured from the lowest points of the
+## models in fauna_cold.py, fauna_seaside.py, fauna_lagoon.py and fauna_sea.py. Claws have theirs too.
+const FEET := {
+	"hermanns_tortoise": [Vector3(0.2350, 0.0041, -0.3714), Vector3(0.2260, 0.0041, 0.2136)],
+	"alpine_salamander": [Vector3(0.0947, 0.0032, -0.1625), Vector3(0.0945, 0.0030, 0.0756)],
+	"alpine_newt": [Vector3(0.0875, 0.0036, -0.1499), Vector3(0.0875, 0.0033, 0.0709)],
+	"green_iguana": [Vector3(0.2020, 0.0035, -0.3172), Vector3(0.2216, 0.0036, 0.1852)],
+	"striped_basilisk": [Vector3(0.1047, 0.0031, -0.1804), Vector3(0.1480, 0.0031, 0.0977)],
+	"shore_crab": [Vector3(0.1145, 0.0559, -0.1475), Vector3(0.2330, 0.0059, -0.0860), Vector3(0.2402, 0.0058, -0.0122), Vector3(0.2359, 0.0057, 0.0615), Vector3(0.2287, 0.0057, 0.1352)],
+	"hermit_crab": [Vector3(0.0483, 0.0385, -0.1927), Vector3(0.1274, 0.0043, -0.1643), Vector3(0.1374, 0.0043, -0.1026)],
+	"prawn": [Vector3(0.0432, 0.0045, -0.1192), Vector3(0.0472, 0.0045, -0.0749), Vector3(0.0512, 0.0045, -0.0307), Vector3(0.0552, 0.0045, 0.0137), Vector3(0.0591, 0.0047, 0.0577)],
+	"spiny_lobster": [Vector3(0.2337, 0.0066, -0.2891), Vector3(0.2397, 0.0068, -0.1697), Vector3(0.2458, 0.0068, -0.0502), Vector3(0.2519, 0.0068, 0.0692), Vector3(0.2579, 0.0064, 0.1887)],
+	"fiddler_crab": [Vector3(0.0477, 0.0387, -0.1237), Vector3(0.1612, 0.0057, -0.0511), Vector3(0.1664, 0.0056, -0.0073), Vector3(0.1632, 0.0055, 0.0365), Vector3(0.1581, 0.0055, 0.0803)],
+	"mangrove_crab": [Vector3(0.0853, 0.0534, -0.1116), Vector3(0.1847, 0.0056, -0.0719), Vector3(0.1910, 0.0055, -0.0102), Vector3(0.1872, 0.0054, 0.0514), Vector3(0.1810, 0.0054, 0.1131)],
+}
+
+
+## These rigs end at the shin. The foot is part of its mesh, at the end of
+## the lower limb in tools/models/fauna_cold.py (mirrored for the left side).
+func _chain_foot(i: int, out: float) -> Vector3:
+	if FEET.has(id):
+		return FEET[id][i] * Vector3(out, 1.0, 1.0)
+	if kind.get("claws", false):
+		return Vector3(out * (0.118 + 0.004 * (i - 1)), 0.003, -0.066 + 0.058 * (i - 1))
+	if id == "painted_turtle":
+		return Vector3(out * 0.240, 0.0272, -0.255) if i == 0 else Vector3(out * 0.225, 0.0272, 0.245)
+	var scale_by := _rest.leg0_r.x / 0.024
+	return (Vector3(out * 0.108, 0.010, -0.178) if i == 0 else Vector3(out * 0.104, 0.0108, 0.098)) * scale_by
 
 
 # --- Stars, anemones and urchins ------------------------------------------------------------------
@@ -725,13 +921,51 @@ func _pose_star() -> void:
 
 # --- The skeleton ---------------------------------------------------------------------------------
 
+## A sprawling leg needs room to bend as it swings. Narrow its stance just
+## enough for both ends of the step to remain within reach.
+func _step_target(upper: String, lower: String, tip: Vector3, arc: Vector2, stride: float, moving: float) -> Vector3:
+	var root := _rest[upper]
+	var span := root.distance_to(_rest[lower]) + _rest[lower].distance_to(tip)
+	var offset := tip - root
+	# The way the ground runs under it.
+	var back := Vector3.LEFT * sidestep if sidestep != 0.0 else Vector3.BACK
+	var aside := back.cross(Vector3.UP)
+	var radius := sqrt(maxf(0.0, (span * 0.96) ** 2 - offset.y ** 2))
+	var forward := maxf(0.0, radius - 0.35 * stride)
+	var along := offset.dot(back)
+	var depth := minf(absf(along), forward * 0.65)
+	var width := sqrt(maxf(0.0, radius ** 2 - (depth + 0.35 * stride) ** 2))
+	var center := root + aside * clampf(offset.dot(aside), -width, width) + Vector3.UP * offset.y + back * signf(along) * depth
+	return tip.lerp(center + Vector3.UP * span * 0.15 * arc.y + back * stride * arc.x, moving)
+
+
+## Keep the knee on its modeled side of the leg. Rotate each segment by
+## the shortest arc, so that a planted toe doesn't turn with the body.
+func _plant(upper: String, lower: String, tip: Vector3, to: Vector3) -> void:
+	var root := _pivot(upper)
+	var thigh := _rest[lower] - _rest[upper]
+	var shin := tip - _rest[lower]
+	var pole := thigh.slide((tip - _rest[upper]).normalized())
+	var joint := _joint(root, to, thigh.length(), shin.length(), pole)
+	_turn(upper, Basis(Quaternion(thigh.normalized(), (joint - root).normalized())))
+	_turn(lower, Basis(Quaternion(shin.normalized(), (to - joint).normalized())))
+
+
+func _pivot(bone: String) -> Vector3:
+	var above := _parent[bone]
+	return _places[above] + _turns[above] * (_rest[bone] - _rest[above])
+
+
 ## Turns a bone to face this way in the animal's own frame.
 func _turn(bone: String, to: Basis, place := Vector3.INF) -> void:
 	var above := _parent[bone]
-	if above == "":
+	if place != Vector3.INF:
 		_places[bone] = place
+		if above != "":
+			# Sliding shoulders and bird thighs supply their pivot every pose.
+			_rig.set_bone_pose_position(_index[bone], _turns[above].transposed() * (place - _places[above]))
 	else:
-		_places[bone] = _places[above] + _turns[above] * (_rest[bone] - _rest[above])
+		_places[bone] = _pivot(bone)
 	_turns[bone] = to
 
 
@@ -754,8 +988,8 @@ func _apply() -> void:
 
 
 ## Points a bone along a line without rolling it.
-func _aim(bone: String, along: Vector3, rest_along: Vector3, across: Vector3) -> void:
-	_turn(bone, _frame(along, across) * _frame(rest_along, Vector3.RIGHT).inverse())
+func _aim(bone: String, along: Vector3, rest_along: Vector3, across: Vector3, at := Vector3.INF) -> void:
+	_turn(bone, _frame(along, across) * _frame(rest_along, Vector3.RIGHT).inverse(), at)
 
 
 static func _frame(along: Vector3, across: Vector3) -> Basis:
@@ -764,19 +998,28 @@ static func _frame(along: Vector3, across: Vector3) -> Basis:
 	return Basis(y.cross(z), y, z)
 
 
-## Bends two bones so that the end of the second reaches a place.
-func _bend(upper: String, lower: String, end: String, to: Vector3, pole: Vector3) -> void:
-	var from := _places[_parent[upper]] + _turns[_parent[upper]] * (_rest[upper] - _rest[_parent[upper]])
-	var a := (_rest[lower] - _rest[upper]).length()
-	var b := (_rest[end] - _rest[lower]).length()
+func _span(upper: String, lower: String, end: String) -> float:
+	return _rest[upper].distance_to(_rest[lower]) + _rest[lower].distance_to(_rest[end])
+
+
+## Triangle with fixed bone lengths, bending toward the pole.
+static func _joint(from: Vector3, to: Vector3, a: float, b: float, pole: Vector3) -> Vector3:
 	var line := to - from
-	var reach := clampf(line.length(), absf(a - b) + 0.004, (a + b) * 0.999)
+	var reach := clampf(line.length(), absf(a - b) + minf(a, b) * 0.002, (a + b) * 0.999)
 	var way := line.normalized()
 	var side := (pole - way * pole.dot(way)).normalized()
 	var along := (a * a - b * b + reach * reach) / (2.0 * reach)
-	var joint := from + way * along + side * sqrt(maxf(a * a - along * along, 0.0))
+	return from + way * along + side * sqrt(maxf(a * a - along * along, 0.0))
+
+
+## Bends two bones so that the end of the second reaches a place.
+func _bend(upper: String, lower: String, end: String, to: Vector3, pole: Vector3, at := Vector3.INF) -> void:
+	var from := _pivot(upper) if at == Vector3.INF else at
+	var a := _rest[lower].distance_to(_rest[upper])
+	var b := _rest[end].distance_to(_rest[lower])
+	var joint := _joint(from, to, a, b, pole)
 	# Elbows bend back and knees bend forward, around the same axis.
-	var across := way.cross(side) * (-1.0 if upper.begins_with("arm") else 1.0)
-	_aim(upper, joint - from, _rest[lower] - _rest[upper], across)
-	_aim(lower, from + way * reach - joint, _rest[end] - _rest[lower], across)
-	_places[end] = from + way * reach
+	var across := (to - from).cross(pole).normalized() * (-1.0 if upper.begins_with("arm") else 1.0)
+	_aim(upper, joint - from, _rest[lower] - _rest[upper], across, at)
+	_aim(lower, to - joint, _rest[end] - _rest[lower], across)
+	_places[end] = _pivot(end)

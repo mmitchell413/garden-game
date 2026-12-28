@@ -219,7 +219,7 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			await _look_at(center)
 			_look_at(roamer.center())
 			await _frames(4)
-		"zen", "junior", "pebble":
+		"zen", "junior", "pebble", "hazel":
 			# Keeps him in one pose, turned towards the gnome, and looks at him.
 			var market := Session.garden.market
 			if not market.has_companion(words[0]):

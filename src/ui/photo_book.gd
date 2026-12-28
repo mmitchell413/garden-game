@@ -146,7 +146,7 @@ func _ready() -> void:
 	for group in ["Four seasons", "Wildlife portraits"]:
 		right.add_child(CozyTheme.heading(group, 26))
 		var list := GridContainer.new()
-		list.columns = 1 if group == "Four seasons" else 2
+		list.columns = 2
 		list.add_theme_constant_override("v_separation", 1)
 		right.add_child(list)
 		var names: Array = GardenCalendar.SEASON_NAMES if group == "Four seasons" else ALBUM.ANIMALS

@@ -141,6 +141,21 @@ func _test_plant_data() -> void:
 func _test_soil_and_planting() -> void:
 	var garden := _rich_garden()
 	var spot := BED + Vector2(1.37, 0.81)
+	var empty := Garden.new()
+	empty.market.seeds.clear()
+	empty.market.seeds["radish"] = 0
+	var offer := empty.offer(Garden.Tool.TROWEL, spot, "radish")
+	_check(not offer.can and offer.tool == -1 and "Pip" in offer.text, "an empty seed box leads to Pip before digging")
+	empty.market.seeds["lettuce"] = 1
+	offer = empty.offer(Garden.Tool.TROWEL, spot, "radish")
+	_check(not offer.can and offer.tool == -1 and "another packet" in offer.text, "an empty packet suggests switching before digging")
+	empty.use(Garden.Tool.SHOVEL, spot)
+	var between := empty.offer(Garden.Tool.TROWEL, spot + Vector2(0.4, 0), "lettuce")
+	_check("Aim at a hole" in between.text and between.tool == Garden.Tool.SHOVEL, "a nearby hole can be used without digging again")
+	_check(empty.use(Garden.Tool.TROWEL, spot, "radish").is_empty() and empty.market.seeds.lettuce == 1, "an empty packet never substitutes a different crop")
+	_equal(empty.offer(Garden.Tool.TROWEL, spot, "lettuce").text, "Sow lettuce", "the prompt names the crop")
+	empty.use(Garden.Tool.TROWEL, spot, "lettuce")
+	_check(not empty.market.has_seeds() and empty.offer(Garden.Tool.TROWEL, spot, "lettuce").tool == Garden.Tool.CAN, "the new plant's care still takes priority over the empty packet")
 	_check(garden.use(Garden.Tool.TROWEL, spot, "radish").is_empty(), "no planting without a hole")
 	_equal(garden.offer(Garden.Tool.TROWEL, spot, "radish")["tool"], Garden.Tool.SHOVEL, "the prompt names the shovel")
 	garden.use(Garden.Tool.SHOVEL, spot)
@@ -782,7 +797,7 @@ func _test_special_materials() -> void:
 	for kind: RawMaterial in special:
 		_check(kind.is_from_hive or Place.find(kind.garden) != null, "%s comes from somewhere" % kind.title)
 		var market := Market.new()
-		var hidden := PieceKind.all().filter(func(piece: PieceKind) -> bool: return piece.craft.has(kind.id))
+		var hidden := PieceKind.all().filter(func(piece: PieceKind) -> bool: return piece.craft.has(kind.id) and piece.friend == "")
 		_check(hidden.size() >= 2, "%s is good for a few things" % kind.title)
 		_check(not hidden.any(market.is_discovered), "nobody knows what to make of %s before finding any" % kind.title)
 		market.materials[kind.id] = 1

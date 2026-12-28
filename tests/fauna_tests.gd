@@ -1,7 +1,8 @@
 extends Node
 ## The animals that wander: who comes and how often, the whole day of each kind in the garden
 ## that is drawn, and their photographs. Run with tests/run.sh, or name some animals after "--"
-## to walk only those.
+## to walk only those. "models" checks the catalog and the models alone, and "garden=mossy" the
+## days of one garden, so that run.sh can do them side by side.
 
 const STEP := 0.4
 ## The fastest anything here flies, in gnome heights a second, with some room for a quick start.
@@ -20,12 +21,19 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _ready() -> void:
-	_test_catalog()
-	for place_id: String in _places():
+	var part := ""
+	for word in OS.get_cmdline_user_args():
+		if word == "models" or word.begins_with("garden="):
+			part = word
+	var gardens := _places().filter(func(id: String) -> bool: return part in ["", "garden=" + id])
+	_check(part == "models" or not gardens.is_empty(), "there are animals in " + part)
+	if not part.begins_with("garden="):
+		_test_catalog()
+		_test_models()
+	for place_id: String in gardens:
 		_test_rarity(place_id)
-	_test_models()
 	Session.start_solo(GnomeProfile.create("Moss", 0))
-	for place_id: String in _places():
+	for place_id: String in gardens:
 		await _test_days(place_id)
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures else 0)
@@ -105,11 +113,129 @@ func _test_models() -> void:
 						var at := model._places[bone]
 						_check(at.is_finite() and at.length() < 4.5, "%s keeps its %s while it does %s" % [id, bone, act])
 						_check(at.y > -0.12 * float(Fauna.KINDS[id]["tall"]) or model.flying > 0.0 or act == &"feel" or not (bone.begins_with("wrist") or bone.begins_with("foot")), "%s stands on the ground with its %s while it does %s: %.3f" % [id, bone, act, at.y])
+		_test_motion(model)
+		_test_contacts(model)
+		if id == "rabbit" or id == "cottontail":
+			_test_rabbit_paws(model)
 		model.free()
 
 
+func _test_rabbit_paws(model: FaunaModel) -> void:
+	model.speed = 0.0
+	model.act = &"look"
+	model.snap()
+	for act in [&"sit", &"look", &"nibble", &"groom", &"sit"]:
+		model.act = act
+		for frame in 30:
+			model.time += 1.0 / 30.0
+			model.animate(1.0 / 30.0)
+			for side in FaunaModel.SIDES:
+				var wrist := model._rig.get_bone_global_pose(model._index["wrist" + side])
+				var elbow := model._rig.get_bone_global_pose(model._index["elbow" + side])
+				var pose := "%s %s %s frame %d" % [model.id, act, side, frame]
+				if model._of(&"groom") < 0.1:
+					_check(wrist.origin.y < elbow.origin.y, pose + " lets the forepaw hang below the elbow")
+					_check((wrist.basis * Vector3.FORWARD).y < 0.01, pose + " keeps the toes from curling upward")
+				elif model._of(&"groom") > 0.98:
+					_check(wrist.origin.y > model._places.chest.y and wrist.origin.z < elbow.origin.z, pose + " reaches in front of the chest to wash")
+
+
+func _test_motion(model: FaunaModel) -> void:
+	var stride := float(model.kind.get("stride", 0.5))
+	model.speed = stride
+	model.flying = 0.0
+	model.act = &"walk"
+	model.snap()
+	var start := model._stride
+	var airborne := model._index.has("wing_l") or model._index.has("fore_l") or model._index.has("sail_l")
+	for frame in 60:
+		model.time += 1.0 / 60.0
+		model.leap = frame / 59.0
+		model.flying = float(airborne and frame >= 12 and frame < 40)
+		model.animate(1.0 / 60.0)
+		for bone in model._places:
+			_check(model._places[bone].is_finite() and model._turns[bone].is_finite(), "%s moves %s through frame %d" % [model.id, bone, frame])
+	_check(is_equal_approx(model._stride - start, 1.0), model.id + " advances one stride")
+	model.act = &"swim" if model.id == "otter" else &"look"
+	model.speed = 0.0
+	model.leap = -1.0
+	for frame in 30:
+		model.animate(1.0 / 30.0)
+	_check(model._of(model.act) > 0.99 and model._of(&"walk") < 0.01, model.id + " settles into its next act")
+	if model._index.has("fold_l"):
+		model.flying = 1.0
+		model.snap()
+		var tucked := model._places.foot_l
+		model.landing = 1.0
+		model.snap()
+		_check(tucked.z > model._places.foot_l.z, model.id + " brings its feet forward to land")
+		_check(model._places.foot_l.is_equal_approx(model._rest.foot_l), model.id + " plants its feet before folding its wings")
+		model.landing = 0.0
+	elif model._index.has("throat") or model.kind.get("leaps", false):
+		var foot := "foot" if model._index.has("throat") else "toe2"
+		model.leap = 0.4
+		model.snap()
+		for side in FaunaModel.SIDES:
+			var pad := foot + side
+			_check(model._places[pad].z > model._rest[pad].z, model.id + " extends its hind legs for a leap")
+			_check(model._places[pad].x * model._rest[pad].x > 0.0, model.id + " keeps its feet apart in the air")
+		model.leap = -1.0
+
+
+## Track the rendered skeleton in world space as its root travels one stride
+## over level ground. Count consecutive stationary samples, independent of
+## when each species chooses to plant its feet.
+func _test_contacts(model: FaunaModel) -> void:
+	var pads: Dictionary[String, Vector3] = {}
+	for side in FaunaModel.SIDES:
+		if model._index.has("hips"):
+			pads["wrist" + side] = model._rest["wrist" + side]
+			pads["foot" + side] = model._rest["foot" + side]
+		elif model._index.has("leg_l"):
+			pads["foot" + side] = model._rest["foot" + side]
+		elif model._index.has("toe0_l"):
+			for i in 3:
+				if (i == 0 and model.kind.get("arms", false)) or (i == 2 and model._index.has("ball")):
+					continue
+				var toe := "toe%d%s" % [i, side]
+				pads[toe] = model._rest[toe]
+		elif model._index.has("leg0_l"):
+			var i := 1 if model.kind.get("claws", false) else 0
+			while model._index.has("shin%d%s" % [i, side]):
+				pads["shin%d%s" % [i, side]] = model._chain_foot(i, -1.0 if side == "_l" else 1.0)
+				i += 1
+	if pads.is_empty():
+		return
+	var stride := float(model.kind["stride"])
+	model.act = &"walk"
+	model.speed = model.kind.get("pace", stride)
+	model.flying = 0.0
+	model.sidestep = 1.0 if model.kind.get("sideways", false) else 0.0
+	var travel := Vector3.RIGHT if model.sidestep else Vector3.FORWARD
+	model.snap()
+	var previous: Dictionary[String, Vector3] = {}
+	var planted: Dictionary[String, int] = {}
+	var highest: Dictionary[String, float] = {}
+	for frame in 61:
+		model._stride = frame / 60.0
+		model.animate(0.0)
+		for bone in pads:
+			var pose := model._rig.get_bone_global_pose(model._index[bone])
+			var offset := pads[bone] - model._rest[bone]
+			var at := pose * offset + travel * stride * model._stride
+			var clearance := (at.y - pads[bone].y) / model.height()
+			_check(clearance > -0.005, "%s keeps %s above ground at frame %d" % [model.id, bone, frame])
+			if frame > 0 and absf(clearance) < 0.001 and at.distance_to(previous[bone]) < stride * 0.001:
+				planted[bone] = planted.get(bone, 0) + 1
+			highest[bone] = maxf(highest.get(bone, 0.0), clearance)
+			previous[bone] = at
+	for bone in pads:
+		_check(planted.get(bone, 0) >= 14, "%s plants %s for part of the stride (%d frames)" % [model.id, bone, planted.get(bone, 0)])
+		_check(highest[bone] > 0.01, "%s clears the ground with %s on the return" % [model.id, bone])
+
+
 func _test_days(place_id: String) -> void:
-	var chosen := OS.get_cmdline_user_args()
+	var chosen := Array(OS.get_cmdline_user_args()).filter(func(word: String) -> bool: return not word.begins_with("garden="))
 	var ids := Fauna.KINDS.keys().filter(func(id: String) -> bool: return Fauna.places(id).front() == place_id and (chosen.is_empty() or id in chosen))
 	if ids.is_empty() and not "together" in chosen:
 		return

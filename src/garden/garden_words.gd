@@ -500,32 +500,55 @@ static func is_good_to_plant(species: Species, day: int) -> bool:
 	return planting_fit(species, day) == GOOD_NOW
 
 
+## The short label on a packet and the full growing note should agree. A risk
+## takes a packet out of Plant now, but never stops the gardener from using it.
+class PlantingAdvice:
+	var note: String
+	var tag: String
+	var ready: bool
+
+	func _init(words: String, label := "", suitable := true) -> void:
+		note = words
+		tag = label
+		ready = suitable
+
+
 static func planting_fit(species: Species, day: int) -> String:
+	return planting_advice(species, day).note
+
+
+static func planting_advice(species: Species, day: int) -> PlantingAdvice:
 	if Climate.here().needs_glass(species):
-		return "Grow it in a pond in a heated glasshouse." if species.is_pond_plant() else "Grow it in a heated glasshouse, any time."
+		var glass := "Grow it in a pond in a heated glasshouse." if species.is_pond_plant() else "Grow it in a heated glasshouse, any time."
+		return PlantingAdvice.new(glass, "Glasshouse", false)
 	if lacks_chill(species):
-		return "Needs a cold winter, so it will not do well in this garden."
+		return PlantingAdvice.new("Needs a cold winter, so it will not do well in this garden.", "Needs winter", false)
 	if is_too_tender(species):
-		return "Winters here are too cold for it."
+		return PlantingAdvice.new("Winters here are too cold for it.", "Too cold", false)
 	if is_never_comfortable(species):
-		return "It is too %s here for it all year." % ("hot" if Climate.here().daytime_high(day) > species.best_high else "cool")
+		var why := "hot" if Climate.here().daytime_high(day) > species.best_high else "cool"
+		return PlantingAdvice.new("It is too %s here for it all year." % why, "Too " + why, false)
 	var season := next_season(species, day)
+	var in_season := season == GardenCalendar.season_name(day)
 	if species.is_pond_plant():
-		return "Grow it in a pond%s." % ("" if season == GardenCalendar.season_name(day) else ", from %s" % season)
-	if season != GardenCalendar.season_name(day):
-		return "Best kept for %s." % season
+		var pond := "Grow it in a pond%s." % ("" if in_season else ", from %s" % season)
+		return PlantingAdvice.new(pond, "Pond" if in_season else "Wait for " + season, in_season)
+	if not in_season:
+		return PlantingAdvice.new("Best kept for %s." % season, "Wait for " + season, false)
 	var high := Climate.here().daytime_high(day)
 	if is_too_late(species, day):
-		return "Too late to be ready before the cold."
+		return PlantingAdvice.new("Too late to be ready before the cold.", "Too late", false)
 	if is_too_early(species, day):
-		return "Safest after Spring %d, when frosts end." % Climate.here().last_frost
+		return PlantingAdvice.new("Safest after Spring %d, when frosts end." % Climate.here().last_frost, "Frost risk", false)
 	if species.is_bulb() or species.chill_nights > 0 or species.warmth_score(high) >= 0.75:
-		return GOOD_NOW
+		return PlantingAdvice.new(GOOD_NOW)
 	if best_warmth(species) < 0.75:
-		return "Always a little %s for it here, so it stays slow." % ("hot" if high > species.best_high else "cool")
+		return PlantingAdvice.new("Always a little %s for it here, so it stays slow." % ("hot" if high > species.best_high else "cool"), "Slow growth", false)
 	if high > species.best_high:
-		return "Fine to plant. It grows slowly in this heat, then picks up."
-	return "Too cool to grow yet." if species.warmth_score(high) < 0.35 else "Fine to plant. A little slow until it warms up."
+		return PlantingAdvice.new("Fine to plant. It grows slowly in this heat, then picks up.")
+	if species.warmth_score(high) < 0.35:
+		return PlantingAdvice.new("Too cool to grow yet.", "Too cool", false)
+	return PlantingAdvice.new("Fine to plant. A little slow until it warms up.")
 
 
 ## The season it can be planted in, now or soonest.
@@ -575,13 +598,24 @@ static func crossing_fact(species: Species) -> String:
 	return ""
 
 
+static func packet_name(packet: String) -> String:
+	var variety := Variety.in_packet(packet)
+	if variety:
+		return variety.title
+	return ("mystery " if Cross.in_packet(packet) else "") + Species.packet(packet).title
+
+
+static func packet_unit(packet: String, count: int) -> String:
+	var cross := Cross.in_packet(packet)
+	if cross:
+		return cross.starts_noun(count)
+	var variety := Variety.in_packet(packet)
+	return variety.starts_noun(count) if variety else Species.packet(packet).starts_noun(count)
+
+
 ## What a packet is called, such as "radish seeds", "Plum Pearl seeds" or "mystery snapdragon seeds".
 static func packet_title(packet: String, count := 2) -> String:
-	var species := Species.packet(packet)
-	var cross := Cross.in_packet(packet)
-	var variety := Variety.in_packet(packet)
-	return "%s %s" % ["mystery " + species.title if cross else variety.title if variety else species.title,
-		cross.starts_noun(count) if cross else variety.starts_noun(count) if variety else species.starts_noun(count)]
+	return "%s %s" % [packet_name(packet), packet_unit(packet, count)]
 
 
 ## What there is to say about crossing a plant, or "".
@@ -659,6 +693,12 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 		notes.append(find_note(Variety.find(id)))
 	for id: String in report.get("revealed", {}):
 		notes.append(reveal_note(Variety.find(id)))
+	for species_id: String in report.get("forgotten", []):
+		notes.append("Hazel forgot where she buried a seed: %s is coming up in a bed!" % Species.find(species_id).named())
+	for species_id: String in report.get("dug_up", []):
+		notes.append("Hazel found no room for a seed, so she put %s in your seed box." % Species.find(species_id).starts_text(1))
+	for species_id: String in report.get("too_cold", []):
+		notes.append("Hazel dug her seed up before the cold came, and put %s in your seed box." % Species.find(species_id).starts_text(1))
 	for packet: String in report.get("crossed", {}):
 		notes.append(cross_note(Cross.in_packet(packet)))
 	for habitat: String in report.get("visitors", []):
@@ -846,7 +886,7 @@ static func next_step(garden: Garden, today: DayWeather) -> String:
 		if market.earned == 0 and Place.here.id == Place.HOME:
 			return "Take your basket to the market, along the path beyond the far gate." if not garden.stores.is_empty() \
 				else "The market has opened, along the path beyond the far gate."
-		if garden.plants.is_empty() and not market.seeds.values().any(func(left: int) -> bool: return left > 0):
+		if garden.plants.is_empty() and not market.has_seeds():
 			return "Out of seeds? %s sells them at the market." % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
 		if is_first_bed_alone and market.coins >= BUILD_TIP_COINS:
 			return BUILD_TIP

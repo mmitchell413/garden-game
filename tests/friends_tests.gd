@@ -1,8 +1,10 @@
 extends Node
 ## How friendships with the companions grow, who helps today, Junior's arrival at the gate, Zen's stare and
-## Junior's nose. Run with tests/run.sh, at a fixed frame rate.
+## Junior's nose. Run with tests/run.sh, at a fixed frame rate. Name one of PARTS after "--" to run only
+## that, so that run.sh can do them side by side.
 
 const FPS := 60
+const PARTS := ["nose", "pets", "pebble", "hazel"]
 
 var _checks := 0
 var _failures := 0
@@ -17,20 +19,32 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _ready() -> void:
-	_test_friendship()
-	_test_saves()
-	await _test_arrival()
-	await _test_nose()
-	await _test_gift()
-	await _test_stare()
-	_test_recipes()
-	await _test_nests()
-	await _test_pebble_meeting()
-	await _test_pebble_pace()
-	await _test_pebble_post()
-	await _test_pebble_nest()
-	_test_next_need()
-	await _test_rail()
+	var parts := Array(OS.get_cmdline_user_args())
+	if parts.is_empty():
+		parts = PARTS
+	for part: String in parts:
+		_check(part in PARTS, part + " is a part of these tests")
+	if "nose" in parts:
+		_test_friendship()
+		_test_saves()
+		await _test_nose()
+	if "pets" in parts:
+		await _test_arrival()
+		await _test_gift()
+		await _test_stare()
+		_test_recipes()
+		await _test_nests()
+		await _test_rail()
+	if "pebble" in parts:
+		await _test_pebble_meeting()
+		await _test_pebble_pace()
+		await _test_pebble_post()
+		await _test_pebble_nest()
+		_test_next_need()
+	if "hazel" in parts:
+		await _test_hazel_meeting()
+		await _test_hazel_stash()
+		await _test_hazel_nest()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures else 0)
 
@@ -139,6 +153,7 @@ func _test_nose() -> void:
 		var dog := _world._junior
 		var gnome := _world.own_gnome()
 		_put(start)
+		dog._turn_up(gnome, Place.here.map())
 		await _run(0.5)
 		dog._scent_wait = 0.0
 		await _run(8.0, func() -> bool: return dog._mode == Pet.Mode.LEAD)
@@ -159,6 +174,7 @@ func _test_nose() -> void:
 	# A stroke and a wave both count for more than a scent.
 	await _begin({"zen": 1, "junior": 3})
 	_put(Vector2(-6, -16))
+	_world._junior._turn_up(_world.own_gnome(), Place.here.map())
 	await _run(0.5)
 	_world._junior._scent_wait = 0.0
 	await _run(8.0, func() -> bool: return _world._junior._mode == Pet.Mode.LEAD)
@@ -449,6 +465,137 @@ func _test_pebble_nest() -> void:
 	await _run(20.0)
 	_check(Pet._flat(pebble.position, nest) > 1.0, "she comes out after an order to stay")
 	Session.garden.layout.pieces.erase(hide)
+	await _end()
+
+
+func _test_hazel_meeting() -> void:
+	var market := Market.new()
+	for day in 4:
+		market.note_pinecones()
+		market.note_pinecones()
+		market.nights += 1
+	_check(market.cone_days == 4 and market.unheard == "" and not market.is_stump_bare(), "a day with pinecones counts once")
+	market.note_pinecones()
+	_check(market.unheard != "" and market.is_stump_bare(), "the fifth day is noticed")
+	market.materials["pinecone"] = 2
+	_check(not market.leave_cones() and market.materials.pinecone == 2, "two pinecones are not enough")
+	market.materials["pinecone"] = 4
+	_check(market.leave_cones() and market.materials.pinecone == 1 and not market.leave_cones(), "three are left, once")
+	market.stashes["mossy"] = {"species": "pea", "spot": Vector2(1, 2), "night": 3}
+	var fresh := Market.new()
+	fresh.restore_friends(market.to_dictionary().friends)
+	_check(fresh.cones_left and fresh.cone_days == 5 and fresh.stashes == market.stashes and not fresh.has_companion("hazel"), "all of it is saved")
+	fresh.restore_friends({"bonds": {}, "cone_days": 1.5, "cones_left": "yes", "stashes": {"mossy": {"species": "unicorn"}, "moon": 4}})
+	_check(fresh.cone_days == 0 and not fresh.cones_left and fresh.stashes.is_empty(), "nonsense is left out")
+	Session.start_solo(GnomeProfile.create("Moss", 0))
+	Place.here = Place.find("mossy")
+	_world = World.new()
+	add_child(_world)
+	_world.enter()
+	await get_tree().physics_frame
+	var hazel := _world._hazel
+	Session.garden.market.materials["pinecone"] = 3
+	var feet := Market.HAZEL_SPOT + Vector2(-1.2, 0.6)
+	_put(feet)
+	Session.discover("stump", feet)
+	await _run(0.5)
+	_check(Session.garden.market.materials.pinecone == 3 and not hazel.visible, "nobody takes pinecones before the fifth day")
+	Session.garden.market.cone_days = 5
+	Session.discover("stump", Market.HAZEL_SPOT + Vector2(9, 0))
+	_check(not Session.garden.market.cones_left, "nor from afar")
+	Session.discover("stump", feet)
+	await _run(0.1)
+	_check(hazel.visible and Pet._flat(hazel.position, _map_spot(Market.HAZEL_SPOT)) > 2.0, "Hazel comes out of the trees")
+	await _run(8.0)
+	_check(Pet._flat(hazel.position, _map_spot(Market.HAZEL_SPOT)) < 0.3 and hazel.position.y - _map_spot(Market.HAZEL_SPOT).y > 0.2, "and hops onto the stump")
+	_check(hazel.model.pose == PetModel.Pose.GROOM, "to nibble a pinecone")
+	Session.stroke_pet("hazel")
+	await _run(4.0)
+	_check(Session.garden.market.bond("hazel") == 1, "she joins")
+	_put(Vector2(0, 17))
+	await _run(12.0)
+	_check(Pet._flat(hazel.position, _world.own_gnome().position) < hazel.leash + 1.5, "and comes along")
+	await _end()
+
+
+func _map_spot(at: Vector2) -> Vector3:
+	return Place.here.map().on_ground(at)
+
+
+func _test_hazel_stash() -> void:
+	await _begin({"zen": 1, "hazel": 3})
+	Session.command_companion("zen", "away")
+	var garden := Session.garden
+	var market := garden.market
+	var hazel := _world._hazel
+	for plant: int in garden.plants.keys():
+		garden._remove_plant(plant)
+	garden.holes.clear()
+	# The bed lies between her gnome and the side where she may dig.
+	_put(Vector2(-9.5, -15.0))
+	await _run(1.0)
+	hazel._look_wait = 1.0
+	var last := [hazel.position, 0.0]
+	var measure := func() -> void:
+		last[1] = maxf(last[1], last[0].distance_to(hazel.position))
+		last[0] = hazel.position
+	await _run(45.0, func() -> bool:
+		measure.call()
+		return market.stashes.has(Place.HOME))
+	_check(market.stashes.has(Place.HOME) and market.helped == "hazel", "Hazel buries a seed and it is her day")
+	_check(not garden.layout.bed_at(MapData.square_at(hazel.position)), "from outside the bed")
+	_check(not ForgottenStash.is_due(market, Place.HOME), "one at a time")
+	await _run(12.0, func() -> bool:
+		measure.call()
+		return false)
+	_check(last[1] < 0.5 and Pet._flat(hazel.position, _world.own_gnome().position) < 5.0, "she goes there and back on foot, %.1f m at most in one step" % last[1])
+	var stash: Dictionary = market.stashes.get(Place.HOME, {"species": "pea", "spot": Vector2.ZERO})
+	var report := garden.pass_night(Session.today(), Session.weather.on(2))
+	_check(report.get("forgotten", []) == [stash.species] and garden.plants.size() == 1, "a seedling comes up in the morning")
+	for id: int in garden.plants:
+		_check(garden.plants[id]["species"] == stash.species and garden.stage_of(id) in [Garden.Stage.SPROUT, Garden.Stage.YOUNG], "of the seed she buried")
+	_check(GardenWords.morning_notes(report, garden, Session.today()).any(func(note: String) -> bool: return note.contains("forgot")), "and the morning notes tell of it")
+	_check(market.stashes.is_empty() and not ForgottenStash.is_due(market, Place.HOME), "then she takes a rest")
+	market.nights = market.stash_night + ForgottenStash.PAUSE
+	_check(ForgottenStash.is_due(market, Place.HOME), "for three nights")
+	# Somebody planted in the same place first.
+	market.stashes[Place.HOME] = {"species": "pea", "spot": stash.spot, "night": 1}
+	var seeds: int = market.seeds.get("pea", 0)
+	report = {}
+	ForgottenStash.come_up(garden, Session.weather.on(2), report)
+	_check(report.get("dug_up", []) == ["pea"] and market.seeds.pea == seeds + 1 and garden.plants.size() == 1, "without room the seed goes in the seed box")
+	market.stashes[Place.HOME] = {"species": "pea", "spot": stash.spot, "night": 1}
+	var frost := Session.weather.on(2)
+	frost.low = -20.0
+	report = {}
+	ForgottenStash.come_up(garden, frost, report)
+	_check(report.get("too_cold", []) == ["pea"] and market.seeds.pea == seeds + 2, "and before a hard frost too")
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 4
+	market.bonds["hazel"] = 5
+	var tiers := {}
+	for i in 60:
+		var species := ForgottenStash.pick_seed(market, 6, dice)
+		tiers[species.tier] = tiers.get(species.tier, 0) + 1
+	_check(tiers.has("rare") and tiers.has("common"), "a best friend hides rare seeds too: %s" % tiers)
+	_check(ForgottenStash.pick_seed(market, GardenCalendar.DAYS_PER_SEASON * 3 + 10, dice) == null, "nothing is sown in winter")
+	await _end()
+
+
+func _test_hazel_nest() -> void:
+	await _begin({"zen": 1, "hazel": 4})
+	Session.command_companion("zen", "away")
+	Session.garden.market.stash_night = Session.garden.market.nights
+	var hazel := _world._hazel
+	_put(Vector2(8, 16))
+	var nest := _own_place("hollow_stump", Vector2(10.5, 18), 2.6)
+	await _run(1.0)
+	await _run(150.0, func() -> bool: return hazel._is_in_nest() and hazel.model.pose == PetModel.Pose.SLEEP)
+	_check(hazel._is_in_nest() and hazel.model.pose == PetModel.Pose.SLEEP, "Hazel sleeps in her stump")
+	Session.send_wave()
+	await _run(8.0)
+	_check(not hazel._is_in_nest() and Pet._flat(hazel.position, _world.own_gnome().position) < 5.0, "and comes when called")
+	Session.garden.layout.pieces.erase(nest)
 	await _end()
 
 

@@ -124,7 +124,7 @@ func _test_lighting_detail() -> void:
 		var enhanced: bool = forward and not lighter
 		_equal(rig._environment.ssao_enabled, enhanced, "occlusion follows renderer and detail")
 		_equal(rig._environment.ssil_enabled, enhanced, "bounce follows renderer and detail")
-		_equal(rig._light.light_angular_distance > 0.0, enhanced, "soft sun follows renderer and detail")
+		_equal(rig._light.light_angular_distance, 0.0, "a sun without a size keeps small shadows free of pinstripes")
 		weather.overcast = 0.0
 		rig.show_sky(12.0, weather)
 		var clear := rig._light.light_energy
