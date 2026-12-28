@@ -778,13 +778,20 @@ func new_on_the_shelf() -> Array[String]:
 	return found
 
 
+func has_seeds(except_packet := "") -> bool:
+	for packet in seeds:
+		if packet != except_packet and seeds[packet] > 0:
+			return true
+	return false
+
+
 ## Leaves a packet for someone with nothing left to grow, sell or spend.
 func rescue(has_plants: bool) -> bool:
 	var cheapest := 1 << 30
 	for species in Species.all():
 		if is_unlocked(species):
 			cheapest = mini(cheapest, species.packet_price)
-	if has_plants or coins >= cheapest or not stores.is_empty() or seeds.values().any(func(left: int) -> bool: return left > 0):
+	if has_plants or coins >= cheapest or not stores.is_empty() or has_seeds():
 		return false
 	seeds[RESCUE_SEED] = Species.find(RESCUE_SEED).packet_seeds
 	return true

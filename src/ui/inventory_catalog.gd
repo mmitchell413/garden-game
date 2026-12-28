@@ -24,6 +24,8 @@ var _queries: Dictionary[String, String] = {}
 var _shelf: Dictionary[String, String] = {}
 var _filter: Dictionary[String, String] = {}
 var _new: Array[String] = []
+## A stock refresh can list several different packets of the same crop.
+var _advice: Dictionary[Species, GardenWords.PlantingAdvice] = {}
 
 
 func _ready() -> void:
@@ -108,6 +110,7 @@ func _choose(option: String) -> void:
 func stock() -> Array[String]:
 	var ids: Array[String] = []
 	var market := Session.garden.market
+	_advice.clear()
 	match _page:
 		"seeds":
 			for id in market.seeds:
@@ -172,9 +175,11 @@ static func location(kind: PieceKind) -> String:
 	return "Indoors or out" if kind.goes_inside else "Outdoors only"
 
 
-static func ready(id: String) -> bool:
+func advice(id: String) -> GardenWords.PlantingAdvice:
 	var species := Species.packet(id)
-	return not Climate.here().needs_glass(species) and GardenWords.is_worth_planting(species, Session.clock.day)
+	if not _advice.has(species):
+		_advice[species] = GardenWords.planting_advice(species, Session.clock.day)
+	return _advice[species]
 
 
 static func uses(kind: PieceKind, id: String) -> bool:
@@ -223,7 +228,7 @@ func matches(id: String, can_make: bool) -> bool:
 		"Requested":
 			return Session.garden.market.wanted(id) > 0
 		"Plant now":
-			return ready(id)
+			return advice(id).ready
 		"Varieties":
 			return Variety.in_packet(id) != null or Cross.in_packet(id) != null
 	return true
@@ -232,10 +237,7 @@ func matches(id: String, can_make: bool) -> bool:
 func title(id: String) -> String:
 	match _page:
 		"seeds":
-			var variety := Variety.in_packet(id)
-			if variety:
-				return Species.capitalized(variety.title)
-			return "Mystery " + Species.packet(id).title if Cross.in_packet(id) else Species.packet(id).label()
+			return Species.capitalized(GardenWords.packet_name(id))
 		"harvest":
 			return Market.HONEY[id.trim_prefix(HarvestPage.JAR)].name if id.begins_with(HarvestPage.JAR) else Species.find(id).label()
 		"materials":
@@ -245,10 +247,7 @@ func title(id: String) -> String:
 
 func picture(id: String, pixels: int) -> Texture2D:
 	if _page == "seeds":
-		var variety := Variety.in_packet(id)
-		if variety:
-			return ToolIcons.variety(variety.id, pixels)
-		return ToolIcons.mystery(pixels) if Cross.in_packet(id) else ToolIcons.plant(Species.packet(id), pixels)
+		return ToolIcons.packet(id, pixels)
 	if _page == "harvest":
 		if id.begins_with(HarvestPage.JAR):
 			return ToolIcons.honey(Market.HONEY[id.trim_prefix(HarvestPage.JAR)].cloth)
@@ -260,7 +259,7 @@ func tag(id: String, can_make: bool) -> String:
 	var market := Session.garden.market
 	match _page:
 		"seeds":
-			return "In hand" if id == packet else "Plant now" if ready(id) else ""
+			return "In hand" if id == packet else advice(id).tag
 		"harvest":
 			if id.begins_with(HarvestPage.JAR):
 				return "%d coins a jar" % Market.HONEY[id.trim_prefix(HarvestPage.JAR)].price
