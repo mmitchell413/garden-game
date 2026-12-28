@@ -116,6 +116,8 @@ const NEW_PLANT := {
 ## Kinds that are nearly ready in gardens nobody is in now. Neighbors wait for those too.
 var growing_elsewhere: Array[String] = []
 var layout := Layout.new()
+## The wallpaper in this garden's cottage. See Wallpaper.
+var walls: Dictionary[int, Dictionary] = {}
 ## Square -> the entries of NEW_SOIL, for every square inside a bed. Moisture and nutrients
 ## run from 0 to 1.
 var soil: Dictionary[Vector2i, Dictionary] = {}
@@ -1334,6 +1336,58 @@ func arrange(id: int, stand: Vector3, turn: float) -> Dictionary:
 	return patch
 
 
+## The wallpaper on a wall of the cottage, or "".
+func paper_on(wall: int) -> String:
+	return walls[wall]["paper"] if walls.has(wall) else ""
+
+
+## Which of the walls asked for would change, out of one or Wallpaper.EVERY_WALL. Friends leave
+## what somebody else has hung alone.
+func walls_to_paper(paper: String, wall: int, player := 1) -> Array[int]:
+	var found: Array[int] = []
+	for one in Wallpaper.WALLS:
+		if wall in [one, Wallpaper.EVERY_WALL] and paper_on(one) != paper and (player == 1 or not walls.has(one) or walls[one]["by"] == player):
+			found.append(one)
+	return found
+
+
+## What changing these walls costs, with all that was paid for the old paper given back. Less
+## than nothing when coins come back.
+func paper_cost(paper: String, changing: Array[int]) -> int:
+	var cost := 0
+	for wall in changing:
+		cost += (Wallpaper.find(paper).cost if paper != "" else 0) - (int(walls[wall]["paid"]) if walls.has(wall) else 0)
+	return cost
+
+
+## Why this paper cannot go up, or "". An empty "paper" takes down what hangs there.
+func why_not_paper(paper: String, wall: int, player := 1) -> String:
+	if paper != "" and Wallpaper.find(paper) == null:
+		return "There is no such wallpaper"
+	var changing := walls_to_paper(paper, wall, player)
+	if changing.is_empty():
+		if wall >= 0 and wall < Wallpaper.WALLS and paper_on(wall) != paper:
+			return "Only the host can change this wall"
+		return "%s hangs here" % Wallpaper.find(paper).title if paper != "" else "There is no wallpaper here"
+	var cost := paper_cost(paper, changing)
+	return "That costs %d coins, and you have %d" % [cost, market.coins] if cost > market.coins else ""
+
+
+func hang_paper(paper: String, wall: int, player := 1) -> Dictionary:
+	if why_not_paper(paper, wall, player) != "":
+		return {}
+	var changing := walls_to_paper(paper, wall, player)
+	market.coins -= paper_cost(paper, changing)
+	var patch := {"walls": {}}
+	for one in changing:
+		walls.erase(one)
+		if paper != "":
+			walls[one] = {"paper": paper, "by": player, "paid": Wallpaper.find(paper).cost}
+		patch["walls"][one] = walls[one].duplicate() if walls.has(one) else null
+	patch["market"] = market.to_dictionary()
+	return patch
+
+
 static func _new_piece(kind: PieceKind, space: Rect2i, player: int) -> Dictionary:
 	return {"kind": kind.id, "at": space.position, "size": space.size, "by": player, "paid": kind.cost_for(space.get_area())}
 
@@ -2000,6 +2054,7 @@ static func _count(tally: Dictionary, key: String) -> void:
 
 func to_dictionary() -> Dictionary:
 	return {"pieces": layout.pieces.duplicate(true), "next_piece": layout.next_id,
+		"walls": walls.duplicate(true),
 		"first_days": first_days.snapshot(),
 		"outing": outing.snapshot(),
 		"project": project.snapshot(),
@@ -2077,6 +2132,7 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 		for square: Variant in resting:
 			if square is Vector2i and resting[square] is float:
 				garden._resting[square] = clampf(resting[square], 0.0, 1.0)
+	garden.walls = Wallpaper.settle(raw.get("walls"))
 	garden.current_day = raw["today"] if raw.get("today") is int else 1
 	garden.first_days.restore(raw.get("first_days"), garden.current_day)
 	garden.outing.restore(raw.get("outing"))
@@ -2189,6 +2245,11 @@ func apply_patch(patch: Dictionary) -> void:
 			wilds.standing.erase(id)
 		else:
 			wilds.standing[id] = patch["nodes"][id].duplicate()
+	for wall: int in patch.get("walls", {}):
+		if patch["walls"][wall] == null:
+			walls.erase(wall)
+		else:
+			walls[wall] = patch["walls"][wall].duplicate()
 	rained = patch.get("rained", rained)
 	if patch.has("market"):
 		market = Market.from_dictionary(patch["market"])

@@ -6,6 +6,7 @@ const KEYS := "{groups}  change group      %s{move_piece}  move      {hold_take_
 
 ## More kinds than this would not fit in one row, so the row moves along with the choice.
 const MOST_OPTIONS := 6
+const SAMPLE := 64.0
 
 var _builder: Builder
 var _slots: Array[PanelContainer] = []
@@ -51,7 +52,7 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 8)
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	add_child(row)
-	for i in PieceKind.GROUPS.size():
+	for i in Builder.groups.size():
 		row.add_child(_make_slot(i))
 	_keys.add_theme_font_size_override("font_size", 18)
 	_keys.add_theme_stylebox_override("normal", CozyTheme.slip())
@@ -77,13 +78,18 @@ func panel_top() -> float:
 
 
 func refresh() -> void:
-	var keys := KEYS if _builder.is_offered(0) or Controls.is_pad else KEYS.replace("{groups}", "{tool_6} and {tool_7}")
-	_keys.text = Controls.fill(keys % ("{right_tool}  turn      " if _builder.is_free() else ""))
+	var keys := KEYS if _builder.is_offered(0) or Controls.is_pad else KEYS.replace("{groups}", "{tool_6}, {tool_7} and {tool_8}")
+	if _builder.is_papering():
+		keys = keys.replace("{move_piece}  move      ", "").replace("take back", "take down")
+	_keys.text = Controls.fill(keys % ("{right_tool}  whole room      " if _builder.is_papering() else "{right_tool}  turn      " if _builder.is_free() else ""))
 	for i in _slots.size():
 		_slots[i].visible = _builder.is_offered(i)
 		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _builder.group))
 		_slots[i].custom_minimum_size.y = 114 if i == _builder.group else 96
 	MenuParts.clear(_options)
+	if _builder.is_papering():
+		_show_papers()
+		return
 	var kinds := _builder.options()
 	var chosen := _builder.kind()
 	_show_shelves(chosen)
@@ -96,10 +102,7 @@ func refresh() -> void:
 		_options.add_child(_make_option(kind.label(), kind == chosen))
 	if first + MOST_OPTIONS < kinds.size():
 		_options.add_child(_make_more("›"))
-	var next := Label.new()
-	next.text = "  %s  Next piece" % Controls.button_for("next_seed")
-	next.add_theme_color_override("font_color", CozyTheme.FADED_INK)
-	_options.add_child(next)
+	_add_next("Next piece")
 	var ready: int = Session.garden.market.crafted.get(chosen.id, 0)
 	_cost.text = "None left" if chosen.is_craft_only() else chosen.cost_text()
 	if ready:
@@ -113,6 +116,39 @@ func refresh() -> void:
 	if not _builder.is_offered(0) and chosen.group == "wildlife":
 		_note.text = "Only for show in here. Visitors come to the ones outdoors."
 		return
+	_note.text = chosen.note
+
+
+func _add_next(words: String) -> void:
+	var next := Label.new()
+	next.text = "  %s  %s" % [Controls.button_for("next_seed"), words]
+	next.add_theme_color_override("font_color", CozyTheme.FADED_INK)
+	next.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_options.add_child(next)
+
+
+## Samples of the wallpapers, with the chosen one on a green slip.
+func _show_papers() -> void:
+	_shelves.visible = false
+	var papers := Wallpaper.all()
+	var chosen := _builder.paper
+	var first := clampi(papers.find(chosen) - MOST_OPTIONS / 2, 0, papers.size() - MOST_OPTIONS)
+	if first > 0:
+		_options.add_child(_make_more("‹"))
+	for paper in papers.slice(first, first + MOST_OPTIONS):
+		var slip := PanelContainer.new()
+		slip.add_theme_stylebox_override("panel", CozyTheme.painted(CozyTheme.Art.GREEN if paper == chosen else CozyTheme.Art.PAPER_SLIP, 7))
+		var sample := TextureRect.new()
+		sample.texture = paper.sample()
+		sample.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sample.custom_minimum_size = Vector2.ONE * SAMPLE
+		slip.add_child(sample)
+		_options.add_child(slip)
+	if first + MOST_OPTIONS < papers.size():
+		_options.add_child(_make_more("›"))
+	_add_next("Next paper")
+	_coin.visible = true
+	_cost.text = "%s  ·  %d coins a wall" % [chosen.title, chosen.cost]
 	_note.text = chosen.note
 
 
@@ -175,12 +211,12 @@ func _make_slot(index: int) -> Control:
 	column.add_theme_constant_override("separation", -2)
 	slot.add_child(column)
 	var icon := TextureRect.new()
-	icon.texture = ToolIcons.building(PieceKind.GROUPS[index], 52)
+	icon.texture = ToolIcons.building(Builder.groups[index], 52)
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	column.add_child(icon)
 	var label := Label.new()
-	label.text = Toolbar.slot_name(index, PieceKind.GROUPS[index])
-	Controls.changed.connect(func() -> void: label.text = Toolbar.slot_name(index, PieceKind.GROUPS[index]))
+	label.text = Toolbar.slot_name(index, Builder.groups[index])
+	Controls.changed.connect(func() -> void: label.text = Toolbar.slot_name(index, Builder.groups[index]))
 	label.add_theme_font_size_override("font_size", 17)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(label)

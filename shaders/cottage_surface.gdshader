@@ -8,6 +8,19 @@ uniform bool clapboard;
 uniform bool alpine;
 uniform vec3 pigment : source_color;
 uniform int finish = 0; // 0 plaster, 1 timber, 2 wool, 3 floor
+// Wallpaper: the sheet on the wall, and the roll that comes down over it. See interior.gd.
+uniform int facing; // The way the wall faces, in quarter turns.
+uniform bool under_is_paper;
+uniform bool over_is_paper;
+uniform float rolled : hint_range(0., 1.);
+uniform sampler2D under_sheet : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D over_sheet : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec3 under_line : source_color;
+uniform vec3 over_line : source_color;
+uniform vec3 under_boards : source_color;
+uniform vec3 over_boards : source_color;
+const float RAIL = .925;
+const float BEAM = 3.015;
 instance uniform vec3 room_origin;
 instance uniform vec3 grain_axis = vec3(1.,0.,0.);
 instance uniform vec3 panel_size;
@@ -19,6 +32,29 @@ void vertex() {
 	room = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz - room_origin;
 	local = VERTEX;
 	n = NORMAL;
+}
+
+// Counted from left to right, and so that the pattern meets itself in every corner.
+float along_wall(vec3 at) {
+	if (facing == 0) return at.x;
+	if (facing == 1) return 1. - at.z;
+	if (facing == 2) return -at.x;
+	return at.z + 1.;
+}
+
+// How much of a pixel this wide a line from one height to another covers.
+float printed(float at, float from, float to, float pixel) {
+	return max(0., min(to, at + pixel * .5) - max(from, at - pixel * .5)) / pixel;
+}
+
+// Two printed lines along each edge, and the hair-thin joint between two strips.
+vec3 trimmed(vec3 sheet, vec3 line, float along, float high) {
+	float from_edge = min(high - .94, 3. - high);
+	float pixel = max(fwidth(high), .002);
+	float bands = printed(from_edge, .019, .049, pixel) + printed(from_edge, .061, .07, pixel);
+	sheet = mix(sheet, line, .85 * bands);
+	float joint = abs(fract(along) - .5) * 2.;
+	return sheet * (1. - .1 * smoothstep(.994,.999,joint)) * (1. + .05 * smoothstep(.982,.992,joint) * smoothstep(.998,.993,joint));
 }
 
 void fragment() {
@@ -43,13 +79,44 @@ void fragment() {
 				tone *= vec3(.53,.37,.265) * (.87 + .23 * grain);
 			}
 		}
+		// Paper goes over plaster and boards alike.
+		float along = along_wall(room);
+		vec2 on_sheet = vec2(along * .5, clamp((BEAM - room.y) / (BEAM - RAIL), .007, .993));
+		vec3 under = trimmed(texture(under_sheet, on_sheet).rgb, under_line, along, room.y);
+		vec3 over = trimmed(texture(over_sheet, on_sheet).rgb, over_line, along, room.y);
+		float worn = 1. + .05 * mottling + .02 * fine;
+		vec3 paint = vec3(.35,.53,.47) * tone;
+		if (under_is_paper) {
+			tone = under * worn;
+			paint = under_boards;
+		}
+		if (over_is_paper && rolled > .0 && room.y > .85) {
+			// Up to the edge it hangs flat. Below that is the rest of the roll, and its shadow.
+			float low = mix(BEAM, RAIL, rolled);
+			float thick = mix(.17,.08,rolled) * smoothstep(1.,.97,rolled);
+			float around = (low - room.y) / max(thick,.001);
+			if (around < 0.) {
+				tone = over * worn;
+			} else if (around < 1.) {
+				float bulge = sqrt(1. - pow(around * 2. - 1.,2.));
+				tone = mix(over_line, vec3(.87,.78,.62), .8) * mix(.5,1.08,bulge) * mix(1.1,.72,around);
+				tone *= 1. + .06 * fine;
+			} else if (thick > .001) {
+				tone *= mix(vec3(.6,.52,.58),vec3(1.),smoothstep(1.,2.1,around));
+			}
+		}
+		if (over_is_paper) {
+			paint = mix(paint, over_boards, smoothstep(.3,.6,rolled));
+		}
 		// Painted tongue-and-groove below the chair rail.
 		if (room.y < .85 && abs(norm.y) < .5) {
 			float plank = across * 3.44;
 			float joint = abs(fract(plank) - .5);
-			tone *= vec3(.35,.53,.47) * (.91 + .16 * hash21(vec2(floor(plank),0.)));
-			tone *= 1.0 - .37 * smoothstep(.457,.49,joint);
-			tone *= 1.0 + .15 * smoothstep(.41,.46,joint);
+			tone = paint * (.91 + .16 * hash21(vec2(floor(plank),0.)));
+			// Joints finer than a pixel would break into dots.
+			float seen = min(.05 / max(fwidth(across) * 3.44,.001),1.);
+			tone *= 1.0 - .37 * seen * smoothstep(.457,.49,joint);
+			tone *= 1.0 + .15 * seen * smoothstep(.41,.46,joint);
 		}
 	} else if (finish == 1 || finish == 3) {
 		float lengthwise = dot(room, grain_axis);

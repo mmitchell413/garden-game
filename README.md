@@ -301,6 +301,10 @@ Point at a clear wall for hangings, at a tabletop for small decorations, or at t
 for furniture. Leave room for the way in and the bed. Festival prizes, the butterfly sanctuary and the
 mooncap become available as you earn them. Each garden remembers its own room. Friends with building permission can decorate too.
 
+Press **8** for wallpaper. Look at a wall and a roll comes partway down it, so you can see how it
+goes before you pay. **R** or the wheel changes the paper, a click hangs it, **Q** papers the whole
+room and holding **X** takes it down. All the coins come back when you change or take down a paper.
+
 **Visiting neighbors**  Take the fork on the cottage path for Pip or the turn before
 the Mole Road for Burdock. From the far garden gate, the first branch toward the
 pond leads to Wren. Follow the branch opposite the old bell for Bramble.
@@ -382,6 +386,7 @@ whole garden and in your cottage.
 | Key while building | Action |
 | --- | --- |
 | 1 to 7 | Beds, paths, water, supports, covers, wildlife or decor |
+| 8 | Wallpaper, inside your cottage |
 | R or mouse wheel | Next choice |
 | Q | Turn a decoration a little. Hold it to keep turning |
 | Click, or click and drag | Place it, or fill an area |

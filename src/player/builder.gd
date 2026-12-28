@@ -35,11 +35,19 @@ const FROM_TRUNK := 0.11
 ## Holding the key turns a piece again and again after a moment.
 const TURN_WAIT := 0.35
 const TURN_REPEAT := 0.08
+## The last group is not made of pieces: wallpaper for the walls of the cottage.
+const WALLS := "walls"
+const NO_WALL := -1
 const UNSEEN := Vector3.INF
 const NOWHERE := Vector2i(-1, -1)
 
+static var groups: Array[String] = PieceKind.GROUPS + ([WALLS] as Array[String])
+
 var is_open := false
 var group := 0
+## The wallpaper last chosen, and the wall looked at.
+var paper := Wallpaper.all()[0]
+var wall := NO_WALL
 ## What is in hand stands with its back to a wall or a trunk.
 var _is_backed := false
 ## The piece looked at, or 0, and the one being moved, or 0.
@@ -80,15 +88,20 @@ var _has_taken := false
 var _tapped := 0
 var _waits_for_release := false
 var _is_tipping := false
+## The paper that was just taken down here, which is not tried again until the view moves on.
+var _shown_off := ""
 
 
 func setup(gnome: Gnome, belt: ToolBelt, view: BuildView) -> void:
 	_gnome = gnome
 	_belt = belt
 	_view = view
-	_choices.resize(PieceKind.GROUPS.size())
+	_choices.resize(groups.size())
 	Session.permissions_changed.connect(_on_permissions_changed)
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
+		if patch.has("walls") and is_open and is_papering():
+			# The same roll is not held up again over a wall that was just cleared.
+			_shown_off = paper.id if patch["walls"].has(wall) and patch["walls"][wall] == null else ""
 		if is_open and (patch.has("market") or patch.get("sanctuary", false) or (patch.has("firefly") and Session.garden.market.has_plan("moon_lamp"))):
 			chose.emit()
 		_aim())
@@ -98,11 +111,16 @@ func setup(gnome: Gnome, belt: ToolBelt, view: BuildView) -> void:
 			close())
 
 
+func is_papering() -> bool:
+	return groups[group] == WALLS
+
+
+## Never called while papering, when "paper" is what is chosen.
 func options() -> Array[PieceKind]:
-	var kinds := PieceKind.in_group(PieceKind.GROUPS[group])
+	var kinds := PieceKind.in_group(groups[group])
 	if _belt.in_own_home():
 		kinds = kinds.filter(func(item: PieceKind) -> bool: return item.goes_inside)
-	if not PieceKind.GROUPS[group] in ["decor", "wildlife"]:
+	if not groups[group] in ["decor", "wildlife"]:
 		return kinds
 	var market := Session.garden.market
 	var ready: Array[PieceKind] = []
@@ -133,6 +151,8 @@ func shelves() -> Array[String]:
 
 ## Goes to the first piece of another sort. False past the last one.
 func _step_shelf(step: int, wraps := true) -> bool:
+	if is_papering():
+		return false
 	var all := shelves()
 	var next := all.find(kind().shelf) + step
 	if all.size() < 2 or (not wraps and (next < 0 or next >= all.size())):
@@ -154,11 +174,13 @@ func kind() -> PieceKind:
 
 ## Whether there is anything in a group for where the player is.
 func is_offered(which: int) -> bool:
-	return not _belt.in_own_home() or PieceKind.GROUPS[which] in ["decor", "wildlife"]
+	return groups[which] in ["decor", "wildlife", WALLS] if _belt.in_own_home() else groups[which] != WALLS
 
 
 ## Whether what is chosen or carried stands free of the squares.
 func is_free() -> bool:
+	if is_papering():
+		return true
 	return _in_hand().is_free()
 
 
@@ -196,7 +218,7 @@ func placement_problem(wanted: PieceKind) -> String:
 
 
 func needs_recipe() -> bool:
-	return is_open and not carrying and kind().is_craft_only() and not Session.garden.market.crafted.has(kind().id)
+	return is_open and not carrying and not is_papering() and kind().is_craft_only() and not Session.garden.market.crafted.has(kind().id)
 
 
 ## Opens the plans with one kind of piece chosen.
@@ -209,7 +231,7 @@ func open_with(kind_id: String) -> void:
 	if not wanted.is_free():
 		if _from_lawn() > 0.0:
 			_gnome.face(atan2(_gnome.position.x, _gnome.position.z))
-	group = PieceKind.GROUPS.find(wanted.group)
+	group = groups.find(wanted.group)
 	_choices[group] = kind_id
 	Session.stand_up()
 	_set_open(true)
@@ -240,14 +262,17 @@ func _set_open(open: bool) -> void:
 		_turn = snappedf(_gnome.rotation.y, DecorSpots.TURN_STEP)
 		# There are no squares to build on in the cottage or far from the lawn.
 		if not kind_fits_here():
-			group = PieceKind.GROUPS.find("decor")
+			group = groups.find("decor")
 	_is_tipping = open and _gnome.pitch > LEAST_PITCH and not _belt.indoors()
 	_view.show_grid(open and not is_free())
+	_shown_off = ""
+	if not open:
+		_try_paper(NO_WALL)
 	toggled.emit()
 
 
 func kind_fits_here() -> bool:
-	return is_offered(group) and (kind().is_free() or _from_lawn() <= FARTHEST)
+	return is_offered(group) and (is_papering() or kind().is_free() or _from_lawn() <= FARTHEST)
 
 
 func _let_go() -> void:
@@ -274,15 +299,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			close()
 		elif Session.may_build(_gnome.peer_id):
 			# Away from the lawn there is only decorating to do.
-			if _from_lawn() > LOW_LIFT_FROM and is_offered(group) and not kind().is_free():
-				group = PieceKind.GROUPS.find("decor")
+			if _from_lawn() > LOW_LIFT_FROM and is_offered(group) and not is_free():
+				group = groups.find("decor")
 			_set_open(true)
 		else:
 			Session.told.emit("The host is keeping the building to themselves for now.")
 		return
 	if not is_open:
 		return
-	for i in PieceKind.GROUPS.size():
+	for i in groups.size():
 		if event.is_action_pressed("tool_%d" % (i + 1)):
 			if not is_offered(i):
 				continue
@@ -299,13 +324,19 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 			_let_go()
-			group = posmod(group + step, PieceKind.GROUPS.size())
+			group = posmod(group + step, groups.size())
 			while not is_offered(group):
-				group = posmod(group + step, PieceKind.GROUPS.size())
+				group = posmod(group + step, groups.size())
 			chose.emit()
 			get_viewport().set_input_as_handled()
 			return
-	if event.is_action_pressed("right_tool") and is_free():
+	if event.is_action_pressed("right_tool") and is_papering():
+		if wall != NO_WALL:
+			if _may_paper_all():
+				Session.hang_paper(paper.id, Wallpaper.EVERY_WALL)
+			else:
+				Session.told.emit(_why_not_all())
+	elif event.is_action_pressed("right_tool") and is_free():
 		_turn_by(1)
 		_turn_left = TURN_WAIT
 	elif carrying and is_free() and (event.is_action_pressed("next_seed") or event.is_action_pressed("tool_next")):
@@ -351,6 +382,12 @@ func _step_choice(step: int) -> void:
 	if carrying:
 		return
 	_let_go()
+	if is_papering():
+		var papers := Wallpaper.all()
+		paper = papers[posmod(papers.find(paper) + step, papers.size())]
+		_shown_off = ""
+		chose.emit()
+		return
 	var kinds := options()
 	_choices[group] = kinds[posmod(kinds.find(kind()) + step, kinds.size())].id
 	chose.emit()
@@ -358,6 +395,10 @@ func _step_choice(step: int) -> void:
 
 func _press() -> void:
 	_aim()
+	if is_papering():
+		if wall != NO_WALL and _reason == "":
+			Session.hang_paper(paper.id, wall)
+		return
 	if not _is_aimed():
 		return
 	if is_free():
@@ -406,7 +447,7 @@ func _process(delta: float) -> void:
 	if _is_tipping:
 		_gnome.pitch = lerpf(_gnome.pitch, LEAST_PITCH - 0.03, 1.0 - exp(-LIFT_EASE * delta))
 		_is_tipping = _gnome.pitch > LEAST_PITCH
-	if is_free() and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _belt.is_reading and Input.is_action_pressed("right_tool"):
+	if is_free() and not is_papering() and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _belt.is_reading and Input.is_action_pressed("right_tool"):
 		_turn_left -= delta
 		if _turn_left <= 0.0:
 			_turn_left = TURN_REPEAT
@@ -435,9 +476,11 @@ func _hold_to_take_back(delta: float) -> void:
 		_waits_for_release = _belt.is_reading or Input.is_action_pressed("take_back")
 		hold_progress = 0.0
 		return
+	# Walls count from one here, since no piece is number 0.
+	var held := wall + 1 if is_papering() else piece
 	if Settings.tap_to_hold and Input.is_action_just_pressed("take_back"):
-		_tapped = piece
-	elif _tapped != piece:
+		_tapped = held
+	elif _tapped != held:
 		_tapped = 0
 	var is_holding := Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and (Input.is_action_pressed("take_back") or _tapped > 0)
 	if not is_holding:
@@ -447,7 +490,7 @@ func _hold_to_take_back(delta: float) -> void:
 	if _clearing and piece and Session.garden.layout.kind_of(piece) == _clearing and why_keep() == "":
 		Session.take_back(piece)
 		return
-	if not is_holding or _has_taken or not piece or carrying or why_keep() != "":
+	if not is_holding or _has_taken or not held or carrying or why_keep() != "":
 		hold_progress = 0.0
 		return
 	hold_progress += delta / HOLD_SECONDS
@@ -455,6 +498,9 @@ func _hold_to_take_back(delta: float) -> void:
 		hold_progress = 0.0
 		_tapped = 0
 		_has_taken = true
+		if is_papering():
+			Session.hang_paper("", wall)
+			return
 		var taken := Session.garden.layout.kind_of(piece)
 		if taken.placing in [PieceKind.Placing.EACH, PieceKind.Placing.LINE]:
 			_clearing = taken
@@ -468,6 +514,10 @@ func _aim() -> void:
 	var garden := Session.garden
 	if not garden.layout.pieces.has(carrying):
 		carrying = 0
+	if is_papering():
+		_aim_at_wall()
+		return
+	_try_paper(NO_WALL)
 	if is_free():
 		_aim_free()
 		return
@@ -491,6 +541,65 @@ func _aim() -> void:
 	else:
 		_view.show_ghost(shown, _area, _reason == "")
 	_view.show_chosen(piece if _drag_from == NOWHERE else 0)
+
+
+## The same for wallpaper. The roll comes partway down the wall looked at, to see how it goes.
+func _aim_at_wall() -> void:
+	_square = NOWHERE
+	_stand = UNSEEN
+	piece = 0
+	_view.hide_ghost()
+	_view.show_chosen(0)
+	var before := wall
+	wall = NO_WALL
+	if not _belt.in_own_home():
+		# Out through the door, so on to something that can be placed there.
+		group = groups.find("decor")
+		_try_paper(NO_WALL)
+		chose.emit()
+		return
+	var ray := PhysicsRayQueryParameters3D.create(global_position, global_position - global_basis.z * ROOM_REACH, Gnome.WORLD_LAYER, _view.free_bodies())
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty() and absf(hit["normal"].y) < 0.3:
+		wall = Wallpaper.wall_facing(hit["normal"])
+	if wall != before:
+		_shown_off = ""
+	_reason = "Look at a wall" if wall == NO_WALL else Session.garden.why_not_paper(paper.id, wall, _gnome.peer_id)
+	_try_paper(NO_WALL if _shown_off == paper.id else wall)
+
+
+func _try_paper(on: int) -> void:
+	var room := get_tree().get_first_node_in_group(&"papered_room") if is_inside_tree() else null
+	if room:
+		room.try_paper(on, paper.id if on != NO_WALL else "")
+
+
+## The walls that would change if the whole room got this paper.
+func _others_to_paper() -> Array[int]:
+	return Session.garden.walls_to_paper(paper.id, Wallpaper.EVERY_WALL, _gnome.peer_id)
+
+
+func _may_paper_all() -> bool:
+	return Session.garden.why_not_paper(paper.id, Wallpaper.EVERY_WALL, _gnome.peer_id) == ""
+
+
+func _why_not_all() -> String:
+	var others := _others_to_paper()
+	if others.is_empty():
+		return Session.garden.why_not_paper(paper.id, Wallpaper.EVERY_WALL, _gnome.peer_id)
+	return "Papering %s costs %d coins, and you have %d" % [_words_for(others), Session.garden.paper_cost(paper.id, others), Session.garden.market.coins]
+
+
+func _words_for(others: Array[int]) -> String:
+	if others.size() == Wallpaper.WALLS:
+		return "the whole room"
+	for one in Wallpaper.WALLS:
+		if not one in others and Session.garden.paper_on(one) != paper.id:
+			# Somebody else has hung that one.
+			return "the wall you can change" if others.size() == 1 else "the %d walls you can change" % others.size()
+	if wall in others:
+		return "every wall"
+	return "the last wall" if others.size() == 1 else "all the other walls"
 
 
 ## The same for what stands free.
@@ -661,7 +770,7 @@ func _ground_looked_at() -> Vector3:
 ## What a line meets first, looking past everything that stands free, apart from tables while
 ## something small is in hand.
 func _cast(from: Vector3, to: Vector3) -> Dictionary:
-	var ray := PhysicsRayQueryParameters3D.create(from, to, Gnome.WORLD_LAYER, _view.free_bodies(is_open and _in_hand().is_small))
+	var ray := PhysicsRayQueryParameters3D.create(from, to, Gnome.WORLD_LAYER, _view.free_bodies(is_open and not is_papering() and _in_hand().is_small))
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty():
 		# A line can slip through exactly where two triangles of the ground meet.
@@ -731,12 +840,16 @@ func _piece_at(square: Vector2i) -> int:
 
 ## Why the piece looked at has to stay, or "" if it can be taken back.
 func why_keep() -> String:
+	if is_papering():
+		return Session.garden.why_not_paper("", wall, _gnome.peer_id)
 	if not Session.may_change(_gnome.peer_id, piece):
 		return "Only the host can change this"
 	return Session.garden.why_keep(piece)
 
 
 func prompt_text() -> String:
+	if is_papering():
+		return _paper_prompt()
 	if is_free():
 		return _free_prompt()
 	if _square == NOWHERE:
@@ -786,6 +899,31 @@ func _free_prompt() -> String:
 	if piece:
 		lines.append_array(_piece_lines())
 	return "\n".join(lines)
+
+
+func _paper_prompt() -> String:
+	if wall == NO_WALL:
+		return "Look at a wall to try %s" % paper.title
+	var garden := Session.garden
+	var lines: Array[String] = [_reason]
+	if _reason == "":
+		lines[0] = "{use_tool}   Hang %s here, %s" % [paper.title, _coins_text(garden.paper_cost(paper.id, garden.walls_to_paper(paper.id, wall, _gnome.peer_id)))]
+	var others := _others_to_paper()
+	if not others.is_empty() and others != ([wall] as Array[int]):
+		if _may_paper_all():
+			lines.append("{right_tool}   Paper %s, %s" % [_words_for(others), _coins_text(garden.paper_cost(paper.id, others))])
+		elif _reason == "" or not wall in others:
+			lines.append(_why_not_all())
+	if garden.walls.has(wall) and why_keep() == "":
+		lines.append("{hold_take_back}   Take down %s, %s" % [Wallpaper.find(garden.paper_on(wall)).title, _coins_text(-int(garden.walls[wall]["paid"]))])
+	if lines.size() > 1 and garden.paper_on(wall) == paper.id:
+		# The other lines already say what hangs here.
+		lines.remove_at(0)
+	return "\n".join(lines)
+
+
+func _coins_text(cost: int) -> String:
+	return "%d coins back" % -cost if cost < 0 else "%d coins" % cost if cost else "at no cost"
 
 
 ## What can be done with the piece looked at.
