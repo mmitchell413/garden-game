@@ -21,6 +21,7 @@ var _undo := CozyTheme.secondary(CozyTheme.button("Undo the last turn", func() -
 var _again := CozyTheme.secondary(CozyTheme.button("Start over", func() -> void:
 	pattern = ""
 	close()))
+var _later := CozyTheme.secondary(CozyTheme.button("Not now", close))
 
 
 func _ready() -> void:
@@ -50,6 +51,8 @@ func _ready() -> void:
 	page.add_child(bottom)
 	bottom.add_child(_undo)
 	bottom.add_child(_again)
+	bottom.add_spacer(false)
+	bottom.add_child(_later)
 
 
 func open(made: String) -> void:
@@ -97,6 +100,6 @@ func _draw_flag() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
+	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
 		get_viewport().set_input_as_handled()
 		close()

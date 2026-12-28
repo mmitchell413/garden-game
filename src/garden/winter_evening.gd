@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Everything is kept in Folk. "fire" is today's fire: its hearth ("id"), "day" and "place", the hour the
 ## "kettle" went on, or -1, who had a cup ("cups", by player), the "guest", or "", where they are ("seat",
-## or "stand" and "yaw") and whether they have told their "tale". A pot on the sill has "what", the nights it
+## or "stand" and "yaw"), whether somebody "came" at all today and whether they have told their "tale". A pot on the sill has "what", the nights it
 ## has "grown" and whether it is "wet". "catalog" has its "year", what is "on" the page and the "circles".
 
 const FILE := preload("res://data/fireside.json")
@@ -21,6 +21,7 @@ const GUEST_LEAVES := 21.5
 const STANDS: Array[Vector3] = [Vector3(1.25, 0, 0.75), Vector3(-1.25, 0, 0.75), Vector3(0.95, 0, 1.45), Vector3(-0.95, 0, 1.45), Vector3(0, 0, 1.9)]
 const WARM: Array[Vector3] = [Vector3(-0.42, 0, 0.95), Vector3(0.5, 0, 1.0), Vector3(0.02, 0, 1.75)]
 const GUEST_ROOM := 0.32
+const GUEST_CLEAR := 1.05
 const SEAT_REACH := 2.9
 
 ## The windowsill is the ledge of the round window across from the bed, counted from the middle of the room.
@@ -59,8 +60,11 @@ static func burns(garden: Garden, place: String, id: int, day: int, hour: float)
 	return SkyRig.darkness(hour) > BuildView.FIRE_LIT or (is_lit(garden.market.folk, place, day) and garden.market.folk.fire["id"] == id)
 
 
-## What to do at this hearth now: "light", "kettle", "wait", "pour", or "" when there is nothing.
+## What to do at this hearth now: "light", "kettle", "wait", "pour", or "" when there is nothing. There is
+## one tea fire in a day, so a second hearth just burns at dusk.
 static func step(garden: Garden, place: String, id: int, day: int, hour: float, who: int) -> String:
+	if is_lit(garden.market.folk, place, day) and garden.market.folk.fire["id"] != id and garden.layout.pieces.has(garden.market.folk.fire["id"]):
+		return ""
 	if not burns(garden, place, id, day, hour):
 		return "light"
 	var fire := garden.market.folk.fire
@@ -76,13 +80,15 @@ static func act(garden: Garden, place: String, id: int, day: int, hour: float, w
 		return {}
 	var folk := garden.market.folk
 	if not is_lit(folk, place, day) or folk.fire["id"] != id:
-		folk.fire = {"id": id, "day": day, "place": place, "kettle": -1.0, "cups": [], "guest": "", "seat": Session.NO_SEAT, "stand": Vector3.ZERO, "yaw": 0.0, "tale": false}
+		var came: bool = not folk.fire.is_empty() and folk.fire["day"] == day and folk.fire["came"]
+		folk.fire = {"id": id, "day": day, "place": place, "kettle": -1.0, "cups": [], "guest": "", "came": came, "seat": Session.NO_SEAT, "stand": Vector3.ZERO, "yaw": 0.0, "tale": false}
 	match what:
 		"kettle":
 			folk.fire["kettle"] = hour
 			var guest := who_sees(folk, day, hour, weather)
-			if guest != "" and _find_room(garden, id, taken):
+			if guest != "" and not folk.fire["came"] and _find_room(garden, id, taken):
 				folk.fire["guest"] = guest
+				folk.fire["came"] = true
 		"pour":
 			folk.fire["cups"].append(who)
 	return {"folk": folk.to_dictionary(), "fireside": what, "by": who}
@@ -90,7 +96,7 @@ static func act(garden: Garden, place: String, id: int, day: int, hour: float, w
 
 ## Who comes in from the snow when the kettle goes on now, or "". The one who has been here least.
 static func who_sees(folk: Folk, day: int, hour: float, weather: Weather) -> String:
-	if not is_winter(day) or weather.on(day).kind != DayWeather.Kind.SNOW or hour < GUESTS_FROM or hour > GUESTS_UNTIL:
+	if _is_festive(folk, day, hour) or not is_winter(day) or weather.on(day).kind != DayWeather.Kind.SNOW or hour < GUESTS_FROM or hour > GUESTS_UNTIL:
 		return ""
 	var known: Array = NeighborDay.HOURS.keys().filter(func(id: String) -> bool: return folk.met.has(id))
 	if known.is_empty():
@@ -100,9 +106,21 @@ static func who_sees(folk: Folk, day: int, hour: float, weather: Weather) -> Str
 	return next[absi(hash("tea on day %d" % day)) % next.size()]
 
 
+## Whether everybody is out at the festival, or was tonight. The bell calls a guest away from the fire too.
+static func _is_festive(folk: Folk, day: int, hour: float) -> bool:
+	return not folk.evening.is_empty() and folk.evening["day"] == day and hour >= folk.evening["hour"]
+
+
+## The guest who needs this hearth or chair to stay where it is, or is on the way to it, or "".
+static func keeper(folk: Folk, place: String, piece: int, day: int, hour: float) -> String:
+	if not is_lit(folk, place, day) or hour >= GUEST_LEAVES or _is_festive(folk, day, hour):
+		return ""
+	return folk.fire["guest"] if piece in [folk.fire["id"], folk.fire["seat"].x] else ""
+
+
 ## The guest who is in the cottage at this hour, or "".
 static func guest(folk: Folk, place: String, day: int, hour: float) -> String:
-	if not is_lit(folk, place, day) or folk.fire["guest"] == "" or hour < folk.fire["kettle"] + BOILS or hour >= GUEST_LEAVES:
+	if not is_lit(folk, place, day) or folk.fire["guest"] == "" or _is_festive(folk, day, hour) or hour < folk.fire["kettle"] + BOILS or hour >= GUEST_LEAVES:
 		return ""
 	return folk.fire["guest"]
 
@@ -160,13 +178,17 @@ static func is_open(garden: Garden, at: Vector3, around: float) -> bool:
 	return true
 
 
-## The places in front of a fire where an animal can curl up, in the world.
+## The places in front of a fire where an animal can curl up, in the world. Not at the feet of a guest,
+## who would be hard to see.
 static func warm_spots(garden: Garden, id: int) -> Array[Vector3]:
 	var spots: Array[Vector3] = []
 	var piece := garden.layout.pieces[id]
+	var visitor := guest(garden.market.folk, Place.here.id, Session.clock.day, Session.clock.hour)
+	var stand := guest_pose(garden.market.folk, garden.layout).origin - MapData.ROOM if visitor != "" else Vector3.ZERO
+	var feet := Vector2(stand.x, stand.z)
 	for spot in WARM:
 		var at: Vector3 = piece["stand"] + Basis(Vector3.UP, piece["turn"]) * spot
-		if is_open(garden, at, 0.28):
+		if is_open(garden, at, 0.28) and (visitor == "" or Vector2(at.x, at.z).distance_to(feet) > GUEST_CLEAR):
 			spots.append(MapData.ROOM + at)
 	return spots
 
@@ -325,6 +347,7 @@ static func read_fire(raw: Variant) -> Dictionary:
 	return {
 		"id": raw.id, "day": raw.day, "place": raw.place, "kettle": raw.kettle if raw.get("kettle") is float else -1.0,
 		"cups": raw.cups.filter(func(by: Variant) -> bool: return by is int), "guest": who if who is String and Neighbor.find(who) else "",
+		"came": is_same(raw.get("came"), true) or (who is String and who != ""),
 		"seat": raw.seat if raw.get("seat") is Vector2i else Session.NO_SEAT, "stand": raw.stand if raw.get("stand") is Vector3 else Vector3.ZERO,
 		"yaw": raw.yaw if raw.get("yaw") is float else 0.0, "tale": is_same(raw.get("tale"), true)}
 

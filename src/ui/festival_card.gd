@@ -12,6 +12,7 @@ var _date := CozyTheme.note()
 var _ask := Label.new()
 var _choices := GridContainer.new()
 var _entries := VBoxContainer.new()
+var _more := CozyTheme.note()
 var _done := CozyTheme.secondary(CozyTheme.button("Back to the evening", close))
 
 
@@ -27,11 +28,15 @@ func _ready() -> void:
 	_ask.add_theme_font_size_override("font_size", 22)
 	page.add_child(_ask)
 	_entries.add_theme_constant_override("separation", 10)
-	page.add_child(_entries)
+	var table := FittedScroll.new(self)
+	page.add_child(table)
+	table.content.add_child(_entries)
+	_more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	table.content.add_child(_more)
 	_choices.columns = 2
 	_choices.add_theme_constant_override("h_separation", 10)
 	_choices.add_theme_constant_override("v_separation", 10)
-	page.add_child(_choices)
+	table.content.add_child(_choices)
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_END
 	page.add_child(bottom)
@@ -69,6 +74,9 @@ func refresh() -> void:
 	for entry: Dictionary in mine:
 		_show_entry(kind, day, entry)
 	_choices.visible = is_open
+	var left: int = int(kind["most"]) - mine.size()
+	_more.visible = is_open and not mine.is_empty()
+	_more.text = "Room for %s more, if you like." % ["none", "one", "two", "three"][mini(left, 3)]
 	if is_open:
 		if kind["asks"] == "words":
 			_choices.columns = 1

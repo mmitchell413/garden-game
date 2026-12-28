@@ -53,6 +53,12 @@
 			"Listen. That's the sound of nobody needing to go anywhere."
 		]
 	},
+	"goodbyes": {
+		"bramble": "“That's me warmed right through. Bank the fire up well, dear.”",
+		"pip": "“Thank you for the tea! I'm going to run home in my own footprints.”",
+		"burdock": "“Good tea. Good fire. Night, then.”",
+		"wren": "“The clouds have been very patient with me. Good night, and thank you.”"
+	},
 	"tales": {
 		"bramble": [
 			[

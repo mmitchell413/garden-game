@@ -1670,6 +1670,8 @@ func _apply_arrange(id: int, piece: int, stand: Vector3, turn: float) -> void:
 	if is_sat_on(piece, id):
 		_say_to(id, "Somebody is sitting there.")
 		return
+	if _is_kept_for_tea(id, piece):
+		return
 	if _is_on_somebody(garden.moved_decor(piece, stand, turn), id):
 		_say_to(id, "Somebody is standing there.")
 		return
@@ -1691,11 +1693,21 @@ func _is_on_somebody(piece: Dictionary, asked_by: int) -> bool:
 	return _places.keys().any(func(id: int) -> bool: return id != asked_by and DecorSpots.is_over(piece, _places[id]))
 
 
+## The hearth and the chair of a neighbor who is in for tea stay where they are until they have gone.
+func _is_kept_for_tea(id: int, piece: int) -> bool:
+	var guest := WinterEvening.keeper(garden.market.folk, Place.here.id, piece, clock.day, clock.hour)
+	if guest != "":
+		_say_to(id, "%s is in for tea. That can wait until the mugs are empty." % Neighbor.find(guest).title)
+	return guest != ""
+
+
 func _apply_take_back(id: int, piece: int) -> void:
 	if not garden.layout.pieces.has(piece) or not may_change(id, piece) or sleepers.has(id):
 		return
 	if is_sat_on(piece, id):
 		_say_to(id, "Somebody is sitting there.")
+		return
+	if _is_kept_for_tea(id, piece):
 		return
 	_spread_patch(garden.take_back(piece))
 	if not garden.layout.pieces.has(piece):

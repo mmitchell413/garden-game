@@ -91,7 +91,9 @@ func _process(_delta: float) -> void:
 	var fire := Session.garden.market.folk.fire
 	var hung := Session.clock.hour - float(fire["kettle"])
 	var is_hot := hung >= WinterEvening.BOILS and hung < COLD
-	_steam.emitting = is_hot and not Settings.less_motion
+	# The first wisps come before the whistle.
+	_steam.emitting = hung > WinterEvening.BOILS * 0.45 and hung < COLD and not Settings.less_motion
+	_steam.speed_scale = 1.0 if is_hot else 0.6
 	_mugs[-1].visible = not fire["cups"].is_empty() and WinterEvening.guest(Session.garden.market.folk, Place.here.id, Session.clock.day, Session.clock.hour) != ""
 	if not _has_whistled and is_hot:
 		_has_whistled = true

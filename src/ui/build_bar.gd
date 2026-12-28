@@ -91,6 +91,9 @@ func refresh() -> void:
 		_show_papers()
 		return
 	var kinds := _builder.options()
+	# Nothing of the last sort goes in the cottage. Building there opens on another one.
+	if kinds.is_empty():
+		return
 	var chosen := _builder.kind()
 	_show_shelves(chosen)
 	if _shelves.visible:

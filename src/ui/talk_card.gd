@@ -264,7 +264,7 @@ func refresh() -> void:
 		if neighbor.id == "wren":
 			_list_wheels(market.folk)
 		if neighbor.trade == Neighbor.Trade.WEATHER:
-			_offer("What's the weather up to?", func() -> void: say(GardenWords.outlook(Session.weather, Session.clock.day)))
+			_offer("“What's the weather up to?”", func() -> void: say(GardenWords.outlook(Session.weather, Session.clock.day)))
 		if Place.here.id == Place.HOME:
 			_list_together()
 	reset_size()

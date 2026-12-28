@@ -314,7 +314,7 @@ func face_neighbor(id: String) -> void:
 	var where := NeighborDay.now(id)
 	if where["at"] == NeighborDay.At.TEA:
 		if not _gnome.is_sitting:
-			_face_beside(where["spot"], ASIDE + 0.22)
+			_face_beside(where["spot"], ASIDE + 0.32)
 		return
 	if where["at"] == NeighborDay.At.HOME:
 		var home := NeighborDay.home_pose(id).origin

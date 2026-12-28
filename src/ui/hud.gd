@@ -547,9 +547,10 @@ func _welcome_guest() -> void:
 	if guest == _guest:
 		return
 	if guest != "" and is_instance_valid(_belt) and _belt.indoors() and _belt.visiting == "":
-		_show_toast("%s is at the door, shaking off the snow.\n%s" % [Neighbor.find(guest).title, "The tea is hot. Sit and talk a while." if not folk.fire["cups"].is_empty() else "Pour the tea, and there may be a story in it."], true)
+		_show_toast("%s is at the door, stamping snowy boots.\n%s" % [Neighbor.find(guest).title, "The tea is hot. Sit and talk a while." if not folk.fire["cups"].is_empty() else "Pour the tea, and there may be a story in it."], true)
 	elif guest == "" and _guest != "" and Session.clock.hour >= WinterEvening.GUEST_LEAVES and is_instance_valid(_belt) and _belt.indoors():
-		_show_toast("%s has gone home through the snow." % Neighbor.find(_guest).title)
+		Sounds.speak(_guest, MapData.ROOM + MapData.EXIT + Vector3.UP)
+		_show_toast("%s\n%s has gone home through the snow." % [WinterEvening.WORDS["goodbyes"][_guest], Neighbor.find(_guest).title], true)
 	_guest = guest
 
 

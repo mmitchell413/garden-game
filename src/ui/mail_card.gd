@@ -37,18 +37,20 @@ func _ready() -> void:
 	var robin := TextureRect.new()
 	robin.texture = CozyTheme.art(CozyTheme.Art.ROBIN, 85)
 	top.add_child(robin)
+	var paper := FittedScroll.new(self)
+	page.add_child(paper)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.custom_minimum_size.y = 122
 	_body.add_theme_font_size_override("font_size", 24)
-	page.add_child(_body)
+	paper.content.add_child(_body)
 	var sign := HBoxContainer.new()
-	page.add_child(sign)
+	paper.content.add_child(sign)
 	_gift.size_flags_horizontal = SIZE_EXPAND_FILL
 	_gift.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sign.add_child(_gift)
 	sign.add_child(_sender)
 	_answers.add_theme_constant_override("separation", 8)
-	page.add_child(_answers)
+	paper.content.add_child(_answers)
 	var parcel := PanelContainer.new()
 	_parcel = parcel
 	parcel.add_theme_stylebox_override("panel", CozyTheme.slip())
@@ -197,7 +199,7 @@ static func _list_catalog(into: VBoxContainer, entry: Dictionary) -> void:
 	var circles: Array = folk.catalog["circles"]
 	var is_open := WinterEvening.is_open_catalog(folk, day)
 	var left := WinterEvening.CIRCLES - circles.size()
-	into.add_child(CozyTheme.note(("Circle %s more. They come with the first post of spring." % ["none", "one", "two", "three"][left] if left else "All three circled! They come with the first post of spring.") if is_open else "The order has gone out."))
+	into.add_child(CozyTheme.note(("Circle %s%s. They come with the first mail of spring." % [["none", "one", "two", "three"][left], "" if circles.is_empty() else " more"] if left else "All three circled! They come with the first mail of spring.") if is_open else "The order has gone out."))
 	var page := GridContainer.new()
 	page.columns = 2
 	page.add_theme_constant_override("h_separation", 12)

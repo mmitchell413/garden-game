@@ -451,6 +451,43 @@ func _test_winter() -> void:
 	var seat: Vector2i = folk.fire["seat"]
 	Session.sit(seat.x, seat.y)
 	_check(not Session.seated.has(me), "and keeps it")
+	# While somebody is in for tea, the hearth and their chair stay put.
+	for hour: float in [15.1, 16.0]:
+		Session.clock.hour = hour
+		for piece: int in [hearth, seat.x]:
+			Session.take_back(piece)
+			_check(garden.layout.pieces.has(piece), "%d stays at %.1f" % [piece, hour])
+			var stood: Vector3 = garden.layout.pieces[piece]["stand"]
+			Session.arrange(piece, stood + Vector3(-1, 0, 0.4), 0.0)
+			_equal(garden.layout.pieces[piece]["stand"], stood, "and where it was")
+	# A second hearth brings no second guest, and doesn't send the first one home.
+	var who_came: String = folk.fire["guest"]
+	market.store(WinterEvening.HEARTH, 1)
+	Session.decorate(WinterEvening.HEARTH, Vector3(0.2, 0, -2.4), Vector3(0.2, 0, -2.4), 0.0, true)
+	var second: int = garden.layout.pieces.keys().max()
+	_equal(garden.layout.pieces[second]["kind"], WinterEvening.HEARTH, "a second hearth")
+	_equal(WinterEvening.step(garden, Place.here.id, second, snow, 16.0, me), "", "one tea fire is plenty")
+	Session.homely("light", str(second))
+	_equal(WinterEvening.guest(folk, Place.here.id, snow, 16.0), who_came, "still in for tea")
+	Session.clock.hour = 21.6
+	Session.take_back(hearth)
+	_check(not garden.layout.pieces.has(hearth), "free to move once they have gone")
+	Session.clock.hour = 16.0
+	Session.homely("light", str(second))
+	Session.homely("kettle", str(second))
+	_equal(folk.fire["id"], second, "tea at the other hearth")
+	_equal(folk.fire["guest"], "", "one guest in a day")
+	# The festival bell calls a guest away from the fire.
+	Session.clock.day = winter + 5
+	folk.fire = {"id": second, "day": winter + 5, "place": Place.here.id, "kettle": 16.0, "cups": [], "guest": "pip", "came": true, "seat": Session.NO_SEAT, "stand": Vector3.ZERO, "yaw": 0.0, "tale": false}
+	Session.clock.hour = 17.5
+	_equal(NeighborDay.now("pip")["at"], NeighborDay.At.TEA, "in for tea on a festival day")
+	folk.evening = {"day": winter + 5, "place": Place.here.id, "hour": 17.6, "entries": []}
+	Session.clock.hour = 17.7
+	_equal(NeighborDay.now("pip")["at"], NeighborDay.At.FEAST, "and out with everyone after the bell")
+	_equal(WinterEvening.who_sees(folk, winter + 5, 18.0, Session.weather), "", "nobody comes for tea then")
+	folk.evening = {}
+	Session.clock.day = snow
 	# The windowsill.
 	_check(WinterEvening.sill_is_out(folk, snow) and not WinterEvening.sill_is_out(folk, 40), "pots in winter")
 	for pot in 3:
