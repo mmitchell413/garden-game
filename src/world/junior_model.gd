@@ -94,7 +94,7 @@ func _init() -> void:
 	body = MODEL
 	poses = POSES
 	eye_turn = 0.30
-	lid_drop = 104.0
+	lid_drop = 111.0
 	eye_sink = 0.020
 	stride = 1.18
 

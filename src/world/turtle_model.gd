@@ -29,7 +29,7 @@ func _init() -> void:
 	poses = POSES
 	eye_turn = 0.60
 	lid_drop = 130.0
-	eye_sink = 0.015
+	eye_sink = 0.019
 
 
 func _step(_now: Dictionary, delta: float, _calm: bool) -> void:

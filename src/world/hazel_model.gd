@@ -32,7 +32,7 @@ const POSES: Dictionary[Pose, Dictionary] = {
 	Pose.SLEEP: {
 		"hips": Vector3(-0.10, 0.168, 0.12), "body": Vector3(0, -34, 0), "waist": Vector3(-8, 46, 0), "chest": Vector3(-16, 46, 0),
 		"neck": Vector3(-46, 26, 0), "head": Vector3(-8, 40, 0), "tail": Vector3(0, -80, 0), "curl": Vector3(1, -37, 0),
-		"arm_l": Vector3(0.10, 0.055, -0.24), "arm_r": Vector3(0.18, 0.055, -0.14), "wrist_l": 0.0, "wrist_r": 0.0,
+		"arm_l": Vector3(-0.20, 0.050, -0.285), "arm_r": Vector3(-0.14, 0.050, -0.385), "wrist_l": 0.0, "wrist_r": 0.0,
 		"foot_l": Vector3(-0.13, 0.055, -0.02), "foot_r": Vector3(0.04, 0.055, 0.06), "heel": 8.0, "knees": 0.0, "elbows": 0.4,
 		"lids": 1.0, "cone": 0.0,
 	},
@@ -63,7 +63,7 @@ const POSES: Dictionary[Pose, Dictionary] = {
 	Pose.GROOM: {
 		"hips": Vector3(0, 0.235, 0.12), "body": Vector3(64, 0, 0), "waist": Vector3(-14, 0, 0), "chest": Vector3(-28, 0, 0),
 		"neck": Vector3(-30, 0, 0), "head": Vector3(-20, 0, 0), "tail": Vector3(74, 0, 0), "curl": Vector3(11, 0, 0),
-		"arm_l": Vector3(-0.066, 0.500, -0.500), "arm_r": Vector3(0.066, 0.500, -0.500), "wrist_l": 62.0, "wrist_r": 62.0,
+		"arm_l": Vector3(-0.066, 0.500, -0.500), "arm_r": Vector3(0.066, 0.500, -0.500), "wrist_l": 72.0, "wrist_r": 72.0,
 		"foot_l": Vector3(-0.115, 0.055, -0.10), "foot_r": Vector3(0.115, 0.055, -0.10), "heel": 8.0, "knees": 0.05, "elbows": 0.5,
 		"lids": 0.0, "cone": 1.0,
 	},
@@ -80,7 +80,7 @@ func _init() -> void:
 	body = MODEL
 	poses = POSES
 	eye_turn = 0.72
-	lid_drop = 134.0
+	lid_drop = 142.0
 	eye_sink = 0.022
 
 

@@ -49,10 +49,8 @@ for side, s in (("l", -1), ("r", 1)):
     })
 EYE_RADIUS = .108
 # How far a closed lid turns down, in degrees, and how far it sinks back. zen_model.gd uses the same.
-LID_DROP = 106
+LID_DROP = 117.5
 LID_SINK = 0.016
-# As in the shader.
-BLACK = (.152, .134, .170)
 LASHES = (.40, .31, .37)
 
 
@@ -162,9 +160,10 @@ def eyes(skin, fur, face):
         skin.surface(rings, "eye_" + side)
 
         def furry(places, ways):
-            return [tuple(c * (.75 + .55 * shade) for c in BLACK) for shade in fur.lay(places, ways)[2].tolist()]
+            _, _, light, spot = fur.lay(places, ways)
+            return [((.45 * shade + .44) * .97, (COAT, -.5), tuple(q)) for shade, q in zip(light.tolist(), spot.tolist())]
         # It rests a little low, for a calm look, and the outer corner sits a touch lower.
-        eyelid(skin, "lid_" + side, middle, yaw, EYE_RADIUS * 1.04, furry, LASHES, (PLAIN, 0), .80, LID_DROP, face, LID_SINK, s * .06)
+        eyelid(skin, "lid_" + side, middle, yaw, EYE_RADIUS * 1.04, furry, (LASHES, (PLAIN, 0)), 1.0, LID_DROP, face, LID_SINK, s * .06)
 
 
 def ears(skin):
@@ -222,7 +221,7 @@ def mouth(skin, points, faces):
             y = 1.040 - .045 * smooth(0, .45, t) - .012 * sin(pi * smooth(.35, 1, t)) + .012 * smooth(.6, 1, t)
             p = face.ray_cast(Vector((x, y, -2)), Vector((0, 0, 1)))[0]
             r = .0062 * (1 - .5 * t)
-            rings.append([(p + Vector((r * cos(u) * (1 - .5 * t), r * sin(u), -r * .6 * cos(u))), (.40, .31, .37), (PLAIN, 0), (0, 0))
+            rings.append([(p + Vector((r * cos(u) * (1 - .5 * t), r * sin(u), -r * (.6 + .6 * cos(u)))), (.40, .31, .37), (PLAIN, 0), (0, 0))
                           for u in (tau * j / 6 for j in range(6))])
         skin.surface(rings, "head")
 
@@ -243,23 +242,18 @@ def whiskers(skin):
 
 
 def tufts(skin):
-    """Soft points at the cheeks and on the chest, and pale hair in the ears."""
+    """Soft points at the cheeks, and pale hair in the ears."""
     def black(t, u):
         return .62 + .22 * t, (COAT, -.5)
-
-    def snow(t, u):
-        return .64 + .20 * t, (COAT, .5)
     for s in (-1, 1):
-        for k, (y, z, long, wide) in enumerate(((1.040, -.590, .150, .078), (.965, -.610, .135, .074))):
-            root = Vector((s * (.275 - .035 * k), y, z))
-            clump(skin, "head", root, (s * .72, -.42 - .20 * k, .42), (0, -1, .2), long, wide, black, .62, .10)
+        for k, (y, z, long, wide) in enumerate(((1.050, -.655, .155, .062), (.985, -.670, .150, .062))):
+            root = Vector((s * (.268 - .030 * k), y, z))
+            clump(skin, "head", root, (s * .80, -.36 - .22 * k, .50), (0, -1, .2), long, wide, black, .62, .10)
         side = "r" if s > 0 else "l"
         for k in range(3):
-            root = turned((s * (-.028 + .032 * k), -.020 - .012 * k, -.036), at("ear_" + side), -s * .30, 0)
+            root = turned((s * (-.028 + .032 * k), -.030 - .012 * k, -.029), at("ear_" + side), -s * .30, 0)
             clump(skin, "ear_" + side, root, (s * (.02 + .10 * k), 1, -.10), (0, 0, -1),
-                  .115 - .016 * k, .019, lambda t, u: ((.66 - .10 * t, .55 - .10 * t, .58 - .10 * t), (PLAIN, 0)), .4, .12)
-    for x, y, long in ((-.085, .800, .17), (.085, .800, .17), (0, .800, .22)):
-        clump(skin, "chest", (x, y, -.490 + .45 * abs(x)), (-x * .4, -1, -.10), (0, .1, -1), long, .078, snow, .55, .05)
+                  .118 - .014 * k, .027, lambda t, u: ((.66 - .10 * t, .55 - .10 * t, .58 - .10 * t), (PLAIN, 0)), .4, .12)
 
 
 def main():
@@ -284,7 +278,7 @@ def main():
     ears(skin)
     eyes(skin, fur, BVHTree.FromPolygons(points, faces))
     nose(skin)
-    mouth(skin, points, faces)
+    mouth(skin, raised, faces)
     whiskers(skin)
     tufts(skin)
     skin.save(OUT)

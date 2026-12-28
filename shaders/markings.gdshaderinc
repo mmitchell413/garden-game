@@ -48,9 +48,6 @@ vec3 markings(vec3 base, vec3 pos, vec2 tag) {
 		base = mix(base, vec3(0.66,0.335,0.18), freckles * 0.67);
 		float smile = p.y + 0.008 - 5.4 * p.x * p.x;
 		base = mix(base, vec3(0.45, 0.21, 0.15), dab(vec2(p.x, smile), vec2(0.043, 0.0042)));
-	} else if (id == 13 && pos.z > 0.06) {
-		base = mix(base,vec3(0.98,0.37,0.15),0.59*dab(p-vec2(0.138,-0.048),vec2(0.027,0.011)));
-		base = painted_eye(base,(pos.xy-vec2(side*0.106,0.004))/vec2(0.045,0.059),ivory,0.71);
 	}
 	return base;
 }
@@ -111,9 +108,36 @@ vec3 starry_shell(vec3 shade, vec2 tag, vec2 spot) {
 	return color * shade;
 }
 
-// Hazel. Her colors are painted on, and this adds fine hairs. "spot" is a place on a lock of hair,
-// across and along it. The tag 77 is a dark eye.
+// Clover's eye, one unit across. Her lid comes down over it from the top and meets the lower one in a
+// curve of lashes.
+vec3 bird_eye(vec2 spot) {
+	float d = length(spot);
+	vec3 eye = mix(vec3(0.12, 0.062, 0.058), vec3(0.58, 0.32, 0.18), smoothstep(0.30, -0.75, spot.y) * smoothstep(0.38, 0.70, d));
+	eye *= 1.0 - 0.7 * smoothstep(0.80, 0.97, d);
+	eye = mix(eye, vec3(1.0, 0.98, 0.9), dab(spot - vec2(-0.27, 0.36), vec2(0.22)));
+	eye += vec3(0.26, 0.22, 0.18) * dab(spot - vec2(0.30, -0.36), vec2(0.12));
+	float shut = smoothstep(0.0, 1.0, blink);
+	float bow = 0.42 * spot.x * spot.x;
+	float upper = spot.y - mix(1.25, -0.34 + bow, shut);
+	float lower = mix(-1.25, -0.34 + bow, smoothstep(0.35, 1.0, shut)) - spot.y;
+	float blur = max(0.03, fwidth(spot.y));
+	eye = mix(eye, vec3(0.45, 0.68, 0.75), smoothstep(-blur, blur, upper));
+	eye = mix(eye, vec3(0.97, 0.86, 0.70), smoothstep(-blur, blur, lower));
+	float line = min(abs(upper), abs(lower));
+	return mix(eye, vec3(0.20, 0.12, 0.13), (1.0 - smoothstep(0.05, 0.05 + 2.0 * blur, line)) * step(0.001, blink));
+}
+
+// Puddle and Hazel. Their colors are painted on, and this adds the lie of the hair or the feathers.
+// "spot" is where a point was before she moved. With the tag 78, for Hazel and Clover, it is a place on
+// one lock or feather, across and along it. The tag 77 is a dark eye.
 vec3 russet(vec3 shade, vec2 tag, vec2 spot) {
+	if (tag.x > 78.5) {
+		return bird_eye(spot);
+	}
+	if (tag.x > 77.5) {
+		float strand = daubs(spot * vec2(150.0, 15.0)) + 0.6 * daubs(spot * vec2(290.0, 24.0));
+		return shade * (1.0 + 0.09 * strand);
+	}
 	if (tag.x > 76.5) {
 		float d = length(spot);
 		vec3 eye = mix(vec3(0.115, 0.065, 0.045), vec3(0.30, 0.165, 0.09), smoothstep(0.30, -0.80, spot.y) * smoothstep(0.35, 0.65, d));
@@ -122,8 +146,11 @@ vec3 russet(vec3 shade, vec2 tag, vec2 spot) {
 		eye += vec3(0.24, 0.20, 0.15) * dab(spot - vec2(0.28, -0.36), vec2(0.11));
 		return eye;
 	}
-	float hair = daubs(spot * vec2(150.0, 15.0)) + 0.6 * daubs(spot * vec2(290.0, 24.0));
-	return shade * (1.0 + 0.09 * hair);
+	float wave = daubs(spot * vec2(9.0, 8.0));
+	vec2 lie = vec2(spot.x, spot.y - 0.30 * spot.x) + 0.02 * wave;
+	float lock = daubs(lie * vec2(17.0, 64.0));
+	float hair = daubs(lie * vec2(40.0, 150.0) + 0.5 * wave);
+	return shade * (1.0 + 0.13 * lock + 0.09 * hair + 0.05 * wave);
 }
 
 // Junior. The tag runs from the red gold of his ears at -0.4 to the cream of his feathers at 1,

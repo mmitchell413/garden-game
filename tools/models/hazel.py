@@ -22,7 +22,7 @@ from sculpted import creases, fuse, mix, smooth  # noqa: E402
 OUT = Path(__file__).resolve().parents[2] / "assets/models/wildlife/hazel.glb"
 
 # Read by the shader: fur whose color is painted here, a dark shining eye, and paint that is used as it is.
-FUR, EYE, PLAIN = (76, 0), (77, 0), (73, 0)
+FUR, EYE, PLAIN = (78, 0), (77, 0), (73, 0)
 
 LINKS, LINK = 7, .135
 # name: (parent, where it turns)
@@ -53,7 +53,7 @@ EYE_RADIUS = .056
 EYE_TURN = .72
 # Her eyes are set in a little flat. A closed lid turns this far down, in degrees, and sinks back this
 # far. hazel_model.gd uses the same.
-EYE_DEPTH, LID_DROP, LID_SINK = .86, 134, .022
+EYE_DEPTH, LID_DROP, LID_SINK = .86, 142, .022
 
 RUST, DEEP, GLOW = (.62, .305, .145), (.385, .185, .100), (.80, .46, .22)
 CREAM, STRIPE, TIP, PINK = (.95, .89, .77), (.20, .115, .085), (.93, .70, .43), (.80, .52, .44)
@@ -91,21 +91,17 @@ def flesh():
     limb("head", (0, .678, -.525), (0, .650, -.627), .066, .040, (1.05, .92, 1), 6)
     ball("head", (0, .595, -.570), .044, (1.1, .75, 1))
     # The bib between her arms.
-    for i in range(9):
-        t = i / 8
-        u = (i * .618034) % 1 * 2 - 1
-        root = Vector((u * .085, .56 - .19 * t, -.365 + .085 * t + .05 * u * u))
-        lock("neck" if t < .35 else "chest", root + Vector((0, 0, .05)), root + Vector((u * .012, -.085, -.004)), .052)
+    limb("chest", (0, .52, -.300), (0, .40, -.255), .110, .095)
     # The brush. Broad soft locks part to both sides of it, and those on its surface are raised in main().
     ball("hips", (0, .47, .40), .090)
     for i in range(LINKS):
         a = at("tail_%d" % i)
         limb("tail_%d" % i, a, a + Vector((0, 0, LINK)), full(i), full(i + 1), (1.30, .84, 1), 5)
-        for k in range(2):
+        for k in (0,):
             for s in (-1, 1):
-                wide = full(i + k / 2)
-                root = a + Vector((s * wide * .80, 0, LINK * (k / 2 + .12 * s)))
-                lock("tail_%d" % i, root, root + Vector((s * wide * .50, .012 * (-1) ** k, .150)), .068, (1, 1, 1), 7, .026)
+                wide = full(i + .25 * (s > 0))
+                root = a + Vector((s * wide * .80, 0, LINK * (.30 + .25 * s)))
+                lock("tail_%d" % i, root, root + Vector((s * wide * .52, .012 * (-1) ** i, .235)), .074, (1, .9, 1), 10, .015)
     end = at("tail_6") + Vector((0, 0, LINK))
     limb("tail_6", end - Vector((0, 0, .06)), end + Vector((0, 0, .08)), .086, .046, (1.2, .8, 1))
     for k in (-1, 0, 1):
@@ -214,10 +210,10 @@ def eyes(skin, fur, face):
         skin.surface(rings, "eye_" + side)
 
         def furry(places, ways):
-            """The pale ring of the eye goes on over the lid, with a warmer fold on top."""
-            light = fur.lay(places, ways)[2].tolist()
-            return [tuple(c * (.84 + .14 * k) for c in mix(CREAM, GLOW, .08 + .30 * smooth(.45, 1.0, (p.y - middle.y) / EYE_RADIUS))) for p, k in zip(places, light)]
-        eyelid(skin, "lid_" + side, middle, yaw, EYE_RADIUS * 1.045, furry, STRIPE, PLAIN, 1.22, LID_DROP, face, LID_SINK, s * .12)
+            """The pale ring of the eye goes on over the lid."""
+            _, _, light, spot = fur.lay(places, ways)
+            return [(tuple(c * (.26 * shade + .78) for c in coat(p, n, {"head": 1})), FUR, tuple(q)) for p, n, shade, q in zip(places, ways, light.tolist(), spot.tolist())]
+        eyelid(skin, "lid_" + side, middle, yaw, EYE_RADIUS * 1.045, furry, (STRIPE, PLAIN), 1.36, LID_DROP, face, LID_SINK, -s * .06)
 
 
 def tube(skin, bone, line, wide, color):
@@ -231,7 +227,7 @@ def tube(skin, bone, line, wide, color):
     skin.surface(rings, bone)
 
 
-def details(skin, face):
+def details(skin, face, raised, faces):
     def claw(bone, x, y, z):
         """From just inside the end of a toe."""
         hit = face.ray_cast(Vector((x, y, z - .12)), Vector((0, 0, 1)), .2)[0]
@@ -239,7 +235,7 @@ def details(skin, face):
         tube(skin, bone, [a, a + Vector((0, -.002, -.009)), a + Vector((0, -.008, -.016))], .0056, (.27, .19, .16))
 
     egg(skin, "head", (0, .662, -.667), (.024, .018, .017), lambda q: mix((.36, .20, .18), (.15, .08, .08), smooth(.4, .1, hypot(abs(q.x) - .5, q.y + .2)) * (q.z < 0)), PLAIN)
-    smile(skin, "head", face, .648, .622, .044, .013, .0034, (.24, .13, .11), PLAIN)
+    smile(skin, "head", BVHTree.FromPolygons(raised, faces), .648, .622, .044, .013, .0034, (.24, .13, .11), PLAIN)
     for s in (-1, 1):
         for k in range(3):
             root = Vector((s * (.036 + .004 * k), .636 - .009 * k, -.628 + .012 * k))
@@ -257,8 +253,8 @@ def details(skin, face):
         for k in range(5):
             u = (k - 2) / 2
             root = ear + Vector((s * (.024 + .020 * u), .076 - .014 * u * u, .010))
-            clump(skin, "ear_" + side, root, (s * (.12 + .30 * u), 1, .15), (s * u, 0, .3), .076 - .016 * abs(u), .0145,
-                  lambda t, v: (tuple(c * (.85 + .35 * t) for c in STRIPE), FUR), .7, .10)
+            clump(skin, "ear_" + side, root, (s * (.12 + .30 * u), 1, .15), (s * u, 0, .3), .074 - .018 * abs(u), .0195,
+                  lambda t, v: (mix(mix(RUST, STRIPE, .75), STRIPE, smooth(0, .5, t)), FUR), .7, .10)
 
 
 def cone(skin):
@@ -310,7 +306,7 @@ def main():
         return sum(w for b, w in own.items() if b.split("_")[0] in names) / sum(own.values())
     short = [share(own, "head", "wrist", "foot", "ear") for own in weights]
     brush = [share(own, "tail") for own in weights]
-    fur = Locks(points, ways, [lie(p, own) for p, own in zip(points, weights)], [.031 - .010 * k + .008 * t for k, t in zip(short, brush)], 4.0)
+    fur = Locks(points, ways, [lie(p, own) for p, own in zip(points, weights)], [.031 - .010 * k + .013 * t for k, t in zip(short, brush)], 4.0)
     which, height, shine, spots = fur.lay(points, ways)
     raised, lit = raise_locks(points, faces, ways, height, [.0052 - .0036 * k + .0055 * t for k, t in zip(short, brush)])
     for i, (p, n, own, open_sky) in enumerate(zip(points, ways, weights, light)):
@@ -323,7 +319,7 @@ def main():
     skin.faces = [tuple(f) for f in faces]
     print("side of the head at the eye:", face.ray_cast(Vector((1, .765, -.56)), Vector((-1, 0, 0)))[0])
     eyes(skin, fur, face)
-    details(skin, face)
+    details(skin, face, raised, faces)
     cone(skin)
     skin.save(OUT)
     print("hazel: %d points, %d triangles" % (len(skin.rows["POSITION"]), len(skin.faces)))

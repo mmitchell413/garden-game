@@ -11,8 +11,8 @@ instance uniform vec2 snail_pose = vec2(0.0); // neck reach, feeler tilt
 instance uniform vec2 fish_tail = vec2(0.0); // sweep at the wrist and the tip
 
 void pose_animal(inout vec3 p, inout vec3 n, float region) {
-	if (bird_pose.x != 0.0 && region < 0.5) {
-		// Tail feathers and feet have no paint tag. Fold the feet up under
+	if (bird_pose.x != 0.0) {
+		// Fold the feet up under
 		// the belly in flight and let the tail pivot behind the rump.
 		float foot = (1.0 - smoothstep(0.015, 0.14, p.y)) * bird_pose.y;
 		p.y += 0.108 * foot;

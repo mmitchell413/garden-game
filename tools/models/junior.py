@@ -50,10 +50,8 @@ for side, s in (("l", -1), ("r", 1)):
 EYE_RADIUS = .086
 EYE_TURN = .30
 # How far a closed lid turns down, in degrees, and how far it sinks back. junior_model.gd uses the same.
-LID_DROP = 104
+LID_DROP = 111
 LID_SINK = 0.020
-# As in the shader, a little paler.
-GOLD = (.855, .640, .385)
 LASHES = (.27, .15, .10)
 
 
@@ -81,7 +79,7 @@ def flesh():
     for s in (-1, 1):
         ball("head", (s * .130, 1.30, -.67), .160, (1, .95, 1))
         # The brow over the eye, and the cheek under it.
-        ball("head", (s * .125, 1.505, -.785), .092, (1.25, .66, .95))
+        ball("head", (s * .118, 1.527, -.770), .088, (1.20, .62, .95))
         ball("head", (s * .150, 1.330, -.79), .10, (1.05, .85, 1))
         ball("head", (s * .225, 1.42, -.72), .10, (.8, 1, 1))
         # Soft upper lips, highest at the corners for a smile.
@@ -99,14 +97,14 @@ def flesh():
             root = a + Vector((.012 * (-1) ** k, -.025, .072 * k))
             drop = .11 + .15 * sin(pi * min(1, .12 + .80 * t))
             lock("tail_%d" % i, root, root + Vector((.020 * (-1) ** k, -drop, .13 + .05 * t)), .076, .046, (.55, 1, 1.35))
-    lock("tail_6", at("tail_6") + Vector((0, 0, .08)), at("tail_6") + Vector((0, -.050, .33)), .062, .030, (.8, 1, 1))
+    lock("tail_6", at("tail_6") + Vector((0, 0, .08)), at("tail_6") + Vector((0, -.045, .30)), .078, .050, (.8, 1, 1))
     # The ruff: a full front that comes to a soft point between the forelegs. The locks on it are raised in main().
     limb("neck", (0, 1.14, -.55), (0, .98, -.54), .150, .170)
     limb("neck", (0, 1.06, -.60), (0, .93, -.60), .120, .130, (1.25, 1, 1))
     lock("chest", (0, .92, -.60), (0, .74, -.545), .125, .062, (1.2, 1, 1))
     for s in (-1, 1):
         # Long hair behind the cheek, and a fringe along the belly.
-        lock("neck", (s * .19, 1.21, -.50), (s * .262, 1.00, -.46), .09, .045)
+        lock("neck", (s * .19, 1.21, -.50), (s * .238, 1.00, -.45), .085, .045)
         lock("neck", (s * .20, 1.10, -.42), (s * .285, .89, -.36), .09, .045)
         for i in range(4):
             z = -.12 + .15 * i
@@ -194,9 +192,10 @@ def eyes(skin, fur, face):
         skin.surface(rings, "eye_" + side)
 
         def furry(places, ways):
-            return [tuple(c * (.88 + .16 * shade) for c in GOLD) for shade in fur.lay(places, ways)[2].tolist()]
+            _, _, light, spot = fur.lay(places, ways)
+            return [((.45 * shade + .484) * .97, (COAT, gold(p, n, {"head": 1})), tuple(q)) for p, n, shade, q in zip(places, ways, light.tolist(), spot.tolist())]
         # The outer corner sits lower, for a gentle look.
-        eyelid(skin, "lid_" + side, middle, yaw, EYE_RADIUS * 1.045, furry, LASHES, (PLAIN, 0), .80, LID_DROP, face, LID_SINK, s * .16)
+        eyelid(skin, "lid_" + side, middle, yaw, EYE_RADIUS * 1.045, furry, (LASHES, (PLAIN, 0)), .92, LID_DROP, face, LID_SINK, s * .03)
 
 
 def ears(skin, head):
@@ -207,11 +206,11 @@ def ears(skin, head):
         places, ways, tags = [], [], []
         for i in range(rows + 1):
             t = i / rows
-            wide = .138 * (.42 + .62 * smooth(-.06, .42, t)) * (1 - .30 * smooth(.45, 1, t)) * max(0, 1 - t ** 5) ** .5 + .002
+            wide = .138 * (.26 + .78 * smooth(-.04, .44, t)) * (1 - .30 * smooth(.45, 1, t)) * max(0, 1 - t ** 5) ** .5 + .002
             thick = (.046 - .012 * t) * max(0, 1 - t ** 7) ** .5 + .002
             # Out over the skull, then down and a little forward against the cheek. The root is inside his head.
-            out = .125 * (1 - (1 - min(1, t / .40)) ** 2) - .030 * smooth(.45, 1, t) - .030 * (1 - smooth(0, .15, t))
-            middle = root + Vector((s * out, .040 + .022 * sin(pi * min(1, t / .30)) - .365 * t ** 1.15, -.050 * t))
+            out = .125 * (1 - (1 - min(1, t / .40)) ** 2) - .030 * smooth(.45, 1, t) - .060 * (1 - smooth(0, .24, t))
+            middle = root + Vector((s * out, .022 + .034 * sin(pi * min(1, t / .34)) - .365 * t ** 1.15, -.050 * t))
             for j in range(around):
                 a = tau * j / around
                 x, z = sin(a) * thick, cos(a) * wide
@@ -220,8 +219,8 @@ def ears(skin, head):
                 p = middle + Vector((s * (x + .030 * roll), 0, z * (1 - .10 * roll)))
                 # It lies on his head, never in it.
                 under = head.ray_cast(Vector((s * 2, p.y, p.z)), Vector((-s, 0, 0)))[0]
-                if under and t > .12:
-                    p.x = s * max(s * p.x, s * under.x + .012 + (thick if x > 0 else 0))
+                if under and t > .06:
+                    p.x = s * max(s * p.x, s * under.x + mix((-.050,), (.012,), smooth(.06, .30, t))[0] + (thick if x > 0 else 0))
                 places.append(p)
                 ways.append(Vector((s * (sin(a) + .02), 0, .6 * cos(a))).normalized())
                 tags.append(-.02 - .22 * smooth(.02, .35, t) + .14 * smooth(.6, 1, t) + .10 * (x < 0))

@@ -45,7 +45,7 @@ for side, s in (("l", -1), ("r", 1)):
 EYE_RADIUS = .039
 EYE_TURN = .60
 # How far a closed lid turns down, in degrees, and how far it sinks back. turtle_model.gd uses the same.
-LID_DROP, LID_SINK = 130, .015
+LID_DROP, LID_SINK = 130, .019
 
 LONG, BROAD, HIGH, RIM = .355, .285, .415, .125
 WARM = (.40, .255, .150)
@@ -227,11 +227,11 @@ def hide(p, own):
     own_tone = .90 + .22 * (number * 7 % 1)
     color = tuple(c * own_tone for c in HIDE)
     chance = .24 + .36 * legs * smooth(.04, -.06, p.z) + .14 * head
-    color = mix(color, SPOT, .92 * (number < chance) * smooth(.03, .16, gap) * (1 - front))
+    color = mix(color, SPOT, .92 * (number < chance) * smooth(.03, .16, gap) * (1 - .55 * front))
     color = mix(color, tuple(c * .58 for c in HIDE), .85 * smooth(.16, .03, gap) * (1 - .85 * front))
     # Pale under the chin and down the throat, and a pale beak.
     color = mix(color, PALE, .80 * max(head, own.get("neck", 0) / whole) * smooth(.238, .205, p.y - .10 * smooth(-.38, -.20, p.z) * -1))
-    color = mix(color, (.80, .69, .43), .80 * front)
+    color = mix(color, (.80, .69, .43), .80 * front * (1 - .62 * (number < chance) * smooth(-.500, -.470, p.z)))
     beak = head * smooth(-.492, -.512, p.z)
     return mix(color, (.88, .75, .47), .9 * beak)
 
@@ -251,9 +251,8 @@ def eyes(skin, face):
         skin.surface(rings, "eye_" + side)
 
         def skinned(places, ways):
-            """Plain soft skin with a few small folds."""
-            return [mix((.62, .54, .34), (.78, .67, .42), smooth(.7, -.4, (p.y - middle.y) / EYE_RADIUS)) for p in places]
-        eyelid(skin, "lid_" + side, middle, yaw, EYE_RADIUS * 1.045, skinned, (.20, .14, .09), PLAIN, 1.18, LID_DROP, face, LID_SINK, s * .06)
+            return [(tuple(c * .96 for c in hide(p, {"head": 1})), PLAIN, (p.z, p.y)) for p in places]
+        eyelid(skin, "lid_" + side, middle, yaw, EYE_RADIUS * 1.045, skinned, ((.24, .16, .10), PLAIN), 1.18, LID_DROP, face, LID_SINK, s * .06)
 
 
 def claws(skin):
@@ -264,10 +263,10 @@ def claws(skin):
                 u = k / (count - 1) * 2 - 1
                 root = Vector((s * (x + broad * u), .021, z + .012 * u * u))
                 rings = []
-                for i in range(5):
-                    t = i / 4
-                    r = .0098 * (1 - t ** 2.4) ** .6 + .0006
-                    rings.append([(root + Vector((r * cos(tau * j / 8), .75 * r * sin(tau * j / 8) - .010 * t * t, -.019 * t + .005)), mix((.66, .54, .36), (.44, .33, .22), t), PLAIN, (0, 0)) for j in range(8)][::-1])
+                for i in range(8):
+                    t = sin(.5 * pi * i / 7)
+                    r = .0098 * max(0, 1 - t ** 2) ** .5 + .0004
+                    rings.append([(root + Vector((r * cos(tau * j / 12), .80 * r * sin(tau * j / 12) - .010 * t * t, -.019 * t + .005)), mix((.66, .54, .36), (.44, .33, .22), t), PLAIN, (0, 0)) for j in range(12)][::-1])
                 skin.surface(rings, bone + side)
 
 
@@ -344,8 +343,8 @@ def main():
     dome = shell(skin)
     belly(skin)
     eyes(skin, face)
-    # The point of the beak dips over a wide, contented mouth.
-    smile(skin, "head", face, .2300, .2345, .084, .020, .0034, (.27, .18, .11), PLAIN)
+    # A wide, contented mouth.
+    smile(skin, "head", BVHTree.FromPolygons(raised, faces), .2325, .2325, .084, .020, .0034, (.27, .18, .11), PLAIN)
     claws(skin)
     leaf(skin, dome)
     skin.save(OUT)

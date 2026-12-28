@@ -54,7 +54,7 @@ var _flick := 4.0
 func _init() -> void:
 	body = MODEL
 	poses = POSES
-	lid_drop = 106.0
+	lid_drop = 117.5
 	eye_sink = 0.016
 
 

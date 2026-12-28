@@ -105,9 +105,9 @@ def clump(skin, bone, root, way, out, long, wide, paint, thick=.32, bend=.25, tu
     out, side = out * cos(turn) + side * sin(turn), side * cos(turn) - out * sin(turn)
     rings = []
     for i in range(rows + 1):
-        t = i / rows
-        t = t * (2 - t) * .5 + t * .5
-        half = wide * (.62 + .38 * sin(pi * min(1, t * 1.25))) * max(0, 1 - t ** 3.4) ** .55 + .0008
+        # Closer together towards the end, which is round.
+        t = sin(.5 * pi * i / rows)
+        half = wide * (.62 + .38 * sin(pi * min(1, t * 1.25))) * max(0, 1 - t ** 4.5) ** .55 + .0008
         middle = root + way * (long * t) + out * (long * bend * t * t)
         ring = []
         for j in range(around):
@@ -118,63 +118,62 @@ def clump(skin, bone, root, way, out, long, wide, paint, thick=.32, bend=.25, tu
     skin.surface(rings, bone)
 
 
-def clump_on(skin, bone, tree, start, ray, lie, long, wide, paint, lift=.12, **more):
-    """A free lock rooted where a ray meets the body. It lies along the surface and lifts off it a little."""
-    hit, up, *_ = tree.ray_cast(Vector(start), Vector(ray).normalized())
-    if not hit:
-        return
-    if up.dot(Vector(ray)) > 0:
-        up = -up
-    way = Vector(lie).normalized()
-    way = (way - up * way.dot(up)).normalized() + up * lift
-    clump(skin, bone, hit - up * wide * .45, way, up, long, wide, paint, **more)
-
-
-def eyelid(skin, bone, middle, yaw, radius, paint, lash, tag, rest, drop, face, sink, tilt=0.0, up=.24, bow=.34, thick=.045, rows=42, around=56):
+def eyelid(skin, bone, middle, yaw, radius, paint, lash, rest, drop, face, sink, tilt=0.0, up=.24, bow=.34, thick=.05, rows=30, around=48):
     """A lid that turns down over the eye by "drop" degrees.
 
-    "paint" gets the places and ways of the closed lid, and gives the color of each.
-    The lashes are one soft curve that shows once the lid is closed. It hangs "up" above the lowest
-    place where the lid still stands out of the "face", once the eye has sunk back by "sink".
-    "bow" is how much its ends rise."""
-    rest_at, closed, ways, line = [], [], [], []
-    down = rest - drop * pi / 180
+    "paint" gets the places and ways of the closed lid, and gives the shade, tag and spot of each, like the
+    face around it. The lashes, a color and a tag, are one soft curve that shows once the lid is closed. It
+    hangs "up" above the lowest place where the lid still stands out of the "face", once the eye has sunk
+    back by "sink". "bow" is how much its ends rise."""
+    middle, turn = Vector(middle), drop * pi / 180
+    ahead = turned((0, 0, -1), Vector(), yaw)
+
+    def opened(q):
+        """From where a point is once the lid is closed, to where it rests while the eye is open."""
+        return turned(q, middle, yaw, turn)
     seen = []
     for i in range(60):
         a = 1.4 - 2.8 * i / 59
-        p = turned((0, radius * sin(a), sink - radius * cos(a)), middle, yaw)
-        if face.ray_cast(p, turned((0, 0, -1), Vector(), yaw))[0] is None:
+        if face.ray_cast(turned((0, radius * sin(a), sink - radius * cos(a)), middle, yaw), ahead)[0] is None:
             seen.append(sin(a))
     low = -(min(seen or [-.7]) + up)
-    print("lid shows from %.2f to %.2f" % (min(seen or [9]), max(seen or [9])))
+    shut, places, ways = [], [], []
     for i in range(rows):
         a = .5 * pi * (i / (rows - 1)) * 1.03
-        # The last rows roll over into the edge.
-        lip = max(0, i / (rows - 1) - .92) / .08
-        r = radius * (1 + .03 * sin(pi * min(1, lip)) - .03 * (lip >= 1))
         for j in range(around):
             t = tau * j / around
-            x, y, z = r * sin(a) * cos(t), r * cos(a), -r * sin(a) * sin(t)
+            x, y, z = sin(a) * cos(t), cos(a), -sin(a) * sin(t)
             x, y = x * cos(tilt) + y * sin(tilt), y * cos(tilt) - x * sin(tilt)
-            q = (x, y, z)
-            rest_at.append(turned(q, middle, yaw, rest))
-            closed.append(turned(q, middle, yaw, down))
-            ways.append((closed[-1] - Vector(middle)).normalized())
-            flat = turned(q, Vector(), 0, down) / radius
-            off = abs(flat.y + low - bow * flat.x ** 2)
-            line.append(smooth(1.5, .7, off / (thick * (1.25 - abs(flat.x)))) * (flat.z < 0) * smooth(.84, .74, abs(flat.x)))
-    painted = paint(closed, ways)
+            q = turned((x, y, z), Vector(), 0, rest - turn)
+            # What ends up behind the eye stays inside the head.
+            q *= radius * (1 - .30 * smooth(-.05, .5, q.z)) * (1 - .03 * smooth(.95, 1, i / (rows - 1)))
+            shut.append(q)
+            places.append(turned(q, middle, yaw))
+            ways.append((places[-1] - middle).normalized())
+    painted = paint(places, ways)
+    first = len(skin.rows["POSITION"])
+    skin.surface([[(opened(shut[i * around + j]), *painted[i * around + j]) for j in range(around)] for i in range(rows)], bone)
+    # It is lit like the face around it, not like a ball.
+    for k, p in enumerate(places):
+        _, way, *_ = face.find_nearest(p)
+        flat = (ways[k] * .45 + way * .30 + ahead * .25).normalized()
+        flat = turned(turned(flat, Vector(), -yaw), Vector(), yaw, turn)
+        skin.rows["NORMAL"][first + k] = tuple(flat)
+    line = []
+    for i in range(25):
+        x = -.80 + 1.60 * i / 24
+        y = min(.9, -low + bow * x * x)
+        line.append((Vector((x, y, -max(0, 1 - x * x - y * y) ** .5)).normalized() * radius, 1 - (abs(x) / .80) ** 2.2))
+    color, tag = lash
     rings = []
-    for i in range(rows):
-        ring = []
-        for j in range(around):
-            k = i * around + j
-            tone = mix(painted[k], lash, line[k])
-            # A darker edge.
-            tone = tuple(c * (1 - .28 * (1 - line[k]) * smooth(.91, .95, i / (rows - 1))) for c in tone)
-            ring.append((rest_at[k], tone, tag, (0, 0)))
-        rings.append(ring)
+    for i, (q, full) in enumerate(line):
+        way = (line[min(i + 1, 24)][0] - line[max(i - 1, 0)][0]).normalized()
+        out = q.normalized()
+        side = way.cross(out)
+        r = radius * thick * (.12 + .88 * full)
+        rings.append([(opened(q + out * (r * .55 * cos(u)) + side * (r * sin(u))), color, tag, (0, 0)) for u in (tau * j / 8 for j in range(8))])
     skin.surface(rings, bone)
+    skin.surface([ring[::-1] for ring in rings], bone)
 
 
 def smile(skin, bone, face, top, low, half, rise, thick, color, tag):
@@ -189,9 +188,9 @@ def smile(skin, bone, face, top, low, half, rise, thick, color, tag):
             if not p:
                 break
             r = thick * (1 - .55 * t)
-            across = Vector((0, 0, 1)).cross(Vector((s, 0, 0))) if t < .3 else Vector((0, 1, 0))
-            side = Vector((1, 0, 0)) if t < .22 else across
-            rings.append([(p - Vector((0, 0, 1)) * (r * .5 * cos(u)) + side * (r * sin(u)), color, tag, (0, 0)) for u in (tau * j / 8 for j in range(8))])
+            across = Vector((0, 0, 1)).cross(Vector((s, 0, 0))) if t < .3 and top != low else Vector((0, 1, 0))
+            side = Vector((1, 0, 0)) if t < .22 and top != low else across
+            rings.append([(p - Vector((0, 0, 1)) * (r * (.45 + .5 * cos(u))) + side * (r * sin(u)), color, tag, (0, 0)) for u in (tau * j / 8 for j in range(8))])
         # Facing out on both sides.
         skin.surface(rings, bone)
         skin.surface([ring[::-1] for ring in rings], bone)
