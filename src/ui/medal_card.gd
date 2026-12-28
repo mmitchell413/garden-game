@@ -1,6 +1,6 @@
 class_name MedalCard
 extends PanelContainer
-## Congratulates whoever picked a bronze, silver or gold fruit or vegetable for the first time.
+## A keepsake for a first picking or a new medal.
 ## It needs no click: it stays for a while and never takes the mouse or the keys.
 
 const SECONDS := 7.0
@@ -34,6 +34,8 @@ func _ready() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 3)
 	row.add_child(column)
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.custom_minimum_size.x = WORDS_WIDTH
 	column.add_child(_title)
 	_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_words.custom_minimum_size.x = WORDS_WIDTH
@@ -49,17 +51,19 @@ func _process(delta: float) -> void:
 	_shown_for += delta
 
 
-func celebrate(new_record: Dictionary, gnome_name: String) -> void:
+func celebrate(new_record: Dictionary) -> void:
 	record = new_record
 	_shown_for = 0.0
 	var species := Species.find(record["species"])
 	var tier: CropSize.Tier = record["tier"]
-	_medal.texture = ToolIcons.medal(tier, 84)
+	_medal.visible = tier != CropSize.Tier.NONE
+	if _medal.visible:
+		_medal.texture = ToolIcons.medal(tier, 84)
 	_crop.texture = ToolIcons.plant(species, 72)
-	_title.text = "%s %s!" % [CropSize.TIER_NAMES[tier], species.title]
-	_words.text = "Congratulations, %s! Your %s %s %s, the biggest from our gardens so far." % [
-		gnome_name, species.size_of, "weighs" if species.size_unit == "lb" else "measures", CropSize.text(species, record["size"])]
-	_where.text = Controls.fill("{journal}   Journal   ·   Records")
+	_title.text = "%s %s!" % [CropSize.TIER_NAMES[tier] if _medal.visible else "First", species.title]
+	_words.text = record.get("picking", "")
+	_words.visible = _words.text != ""
+	_where.text = Controls.fill("%s   ·   {journal}  Records" % CropSize.text(species, record["size"]))
 	visible = true
 	reset_size()
 	if _tween:

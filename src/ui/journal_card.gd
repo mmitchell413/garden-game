@@ -32,7 +32,7 @@ const FAUNA_GROUPS := {Fauna.BUG: Group.BUGS, Fauna.BIRD: Group.BIRDS, Fauna.MAM
 const KINDS: Array[String] = ["All", "Known", "To find", "To breed", "Yours"]
 ## The last of these, for the dahlias and roses that were bred here.
 const OWN := 4
-const PAGES: Array[String] = ["Seeds", "In season", "Common", "Rare", "Exotic", "Wildlife", "Varieties", "Ribbons", "Fish", "All", "Plant now", "Records"]
+const PAGES: Array[String] = ["Suggested", "In season", "Common", "Rare", "Exotic", "Wildlife", "Varieties", "Ribbons", "Fish", "All", "Plant now", "Records"]
 const VISITORS := preload("res://src/world/visitors.gd")
 const FLIGHT := preload("res://src/world/butterfly_flight.gd")
 const CLOVER := preload("res://src/world/clover.gd")
@@ -41,10 +41,11 @@ const WILDLIFE := 5
 const SAVED := 6
 const AWARDS := 7
 const POND := 8
+const SUGGESTED := 0
 const ALL := 9
 const RECORDS := 11
 ## Page of the menu -> the filters on it, by their number in PAGES.
-const FILTERS := {"plants": [ALL, 1, 2, 3, 4, SAVED]}
+const FILTERS := {"plants": [SUGGESTED, 1, ALL, 2, 3, 4, SAVED]}
 const FISH := Market.FISH
 const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
 ## What has not been found is drawn in this.
@@ -77,7 +78,7 @@ var _species: Species
 var _variety: Variety = Variety.all()[0]
 var _shelf := "plants"
 var _queries: Dictionary[int, String] = {}
-var _plant_page := ALL
+var _plant_page := SUGGESTED
 var _selected_tile: Control
 var _filters := HFlowContainer.new()
 var _side := VBoxContainer.new()
@@ -92,6 +93,8 @@ var _browse := CozyTheme.button("Browse all plants", _turn_to.bind(ALL))
 var _name := CozyTheme.heading("", 28)
 var _kind := CozyTheme.note()
 var _facts := Label.new()
+var _notes := CozyTheme.secondary(CozyTheme.button("Growing notes", _toggle_notes))
+var _expanded := false
 var _record := CozyTheme.note()
 ## The three medals of a crop and the size that earns each.
 var _medals := HBoxContainer.new()
@@ -181,9 +184,10 @@ func _ready() -> void:
 	details.add_child(_medals)
 	_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_facts.add_theme_font_size_override("font_size", 18)
-	details.add_child(_facts)
 	_record.add_theme_font_size_override("font_size", 18)
 	details.add_child(_record)
+	_side.add_child(_notes)
+	details.add_child(_facts)
 	_side.add_child(_rename)
 	_side.add_child(_companions)
 	_side.add_child(_plant)
@@ -198,6 +202,14 @@ func _ready() -> void:
 		if is_visible_in_tree() and patch.has("market"):
 			var focused := get_viewport().gui_get_focus_owner()
 			_refresh_list(focused != null and (_grid.is_ancestor_of(focused) or focused == _browse or focused == _plant)))
+
+
+## A new garden has its own seed box and its own suggestions.
+func start_over() -> void:
+	_queries.clear()
+	_plant_page = SUGGESTED
+	_species = null
+	_expanded = false
 
 
 ## Follow an explicit link without changing the player's other journal filters.
@@ -299,6 +311,10 @@ func _refresh_list(move_focus: bool) -> void:
 		old.queue_free()
 	_search.visible = _shelf in FILTERS or page == RECORDS
 	_medals.visible = page == RECORDS
+	_notes.hide()
+	_preview.custom_minimum_size = Vector2(PREVIEW) * (0.75 if page in FILTERS.plants and page != SAVED and get_viewport_rect().size.y < 790 else 1.0)
+	_expanded = false
+	details_scroll.scroll_vertical = 0
 	_groups.visible = page == WILDLIFE
 	_kinds.visible = page == SAVED and _shelf == "plants"
 	_rename.hide()
@@ -328,6 +344,9 @@ func _refresh_list(move_focus: bool) -> void:
 	for species in Species.all():
 		if _belongs(species, page) and (query.is_empty() or species.title.containsn(query)):
 			shown.append(species)
+	if page == SUGGESTED:
+		shown.sort_custom(func(a: Species, b: Species) -> bool:
+			return market.seeds.get(a.id, 0) > 0 and market.seeds.get(b.id, 0) == 0)
 	var is_bare := shown.is_empty()
 	_empty.visible = is_bare
 	_browse.visible = is_bare and query.is_empty()
@@ -345,6 +364,7 @@ func _refresh_list(move_focus: bool) -> void:
 	if not shown.is_empty():
 		if not _species in shown:
 			_species = shown[0]
+		_selected_tile = _grid.get_child(shown.find(_species))
 		_show_details()
 	if not move_focus:
 		return
@@ -374,6 +394,7 @@ func _show_records(move_focus: bool, query: String, columns: int) -> void:
 	_grid.columns = columns
 	for species: Species in shown:
 		_grid.add_child(_make_tile(species))
+	_selected_tile = _grid.get_child(shown.find(_species))
 	_show_details()
 	if move_focus:
 		_scroll.scroll_vertical = 0
@@ -1126,6 +1147,8 @@ func _show_visitor(habitat: String) -> void:
 func _belongs(species: Species, page: int) -> bool:
 	var market := Session.garden.market
 	match page:
+		SUGGESTED:
+			return market.seeds.get(species.id, 0) > 0 or _belongs(species, 1)
 		ALL:
 			return true
 		1:
@@ -1160,6 +1183,7 @@ func _make_tile(species: Species) -> Button:
 	for box: StyleBoxTexture in [paper, lit]:
 		box.content_margin_top = 49.0
 	tile.add_theme_stylebox_override("hover", lit)
+	tile.set_meta("paper", paper)
 	for state: String in ["normal", "pressed"]:
 		tile.add_theme_stylebox_override(state, paper)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -1175,6 +1199,10 @@ func _make_tile(species: Species) -> Button:
 		_put_in_corner(tile, medal)
 	elif _page == RECORDS:
 		pass
+	elif _page == SUGGESTED and seeds > 0:
+		var count := CozyTheme.heading(str(seeds), 18)
+		count.add_theme_color_override("font_color", CozyTheme.LEAF)
+		_put_in_corner(tile, count)
 	elif not market.is_unlocked(species) and seeds == 0:
 		picture.modulate.a = 0.6
 		var lock := TextureRect.new()
@@ -1213,7 +1241,33 @@ static func _put_in_corner(tile: Button, mark: Control) -> void:
 	tile.add_child(mark)
 
 
+func _toggle_notes() -> void:
+	_expanded = not _expanded
+	_show_notes()
+	details_scroll.scroll_vertical = 0
+
+
+func fold_notes() -> bool:
+	if not visible or not _expanded or not _notes.visible:
+		return false
+	_toggle_notes()
+	_notes.grab_focus()
+	return true
+
+
+func _show_notes() -> void:
+	_notes.visible = _page != RECORDS
+	_notes.text = "Fold growing notes" if _expanded else "Growing notes"
+	_facts.visible = _expanded or _page == RECORDS
+	_preview.visible = not _expanded
+
+
 func _pick(species: Species) -> void:
+	if is_instance_valid(_selected_tile) and _selected_tile.has_meta("paper"):
+		_selected_tile.add_theme_stylebox_override("normal", _selected_tile.get_meta("paper"))
+	if _species != species:
+		_expanded = false
+		details_scroll.scroll_vertical = 0
 	_selected_tile = get_viewport().gui_get_focus_owner()
 	_species = species
 	_show_details()
@@ -1222,6 +1276,12 @@ func _pick(species: Species) -> void:
 func _show_details() -> void:
 	var market := Session.garden.market
 	var species := _species
+	_show_notes()
+	if is_instance_valid(_selected_tile) and _selected_tile.has_meta("paper"):
+		var marked := CozyTheme.painted(CozyTheme.Art.STITCH, 6, Color("e5edca"))
+		marked.content_margin_top = 49
+		_selected_tile.add_theme_stylebox_override("normal", marked)
+		_reveal_tile.call_deferred(_selected_tile)
 	_name.text = Species.capitalized(species.title)
 	_kind.text = "%s, grown from %s" % [species.tier.capitalize(), "seed" if species.start == "seed" else species.starts_noun(2)]
 	_facts.text = GardenWords.facts(species)
@@ -1230,8 +1290,12 @@ func _show_details() -> void:
 	if market.sizes.has(species.id):
 		_record.text += " The biggest %s: %s." % [species.size_of, CropSize.text(species, market.sizes[species.id])]
 	var seeds: int = market.seeds.get(species.id, 0)
-	if _page == 1:
-		_kind.text = GardenWords.planting_fit(species, Session.clock.day)
+	if _page != RECORDS:
+		_facts.text = _kind.text + "\n" + _facts.text
+		var season := "Grow under heated glass" if Climate.here().needs_glass(species) else GardenWords.planting_time(species)
+		_kind.text = "%s · %s apart" % [season, species.spacing_text()]
+		if _page == SUGGESTED:
+			_kind.text = ("In your seed box" if seeds else "In season at Pip’s") + " · %s apart\n%s" % [species.spacing_text(), season]
 	_plant.disabled = seeds == 0
 	if seeds > 0:
 		_plant.text = "Equip %s" % species.starts_name()
@@ -1247,6 +1311,11 @@ func _show_details() -> void:
 	_model.mesh = PlantShapes.mesh_for(species, look, 1)
 	_look_at_plant(species, look)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
+func _reveal_tile(tile: Control) -> void:
+	if is_instance_valid(tile) and tile.is_visible_in_tree() and tile == _selected_tile:
+		_scroll.ensure_control_visible(tile)
 
 
 func _look_at_plant(species: Species, look: Dictionary) -> void:

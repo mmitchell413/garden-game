@@ -53,7 +53,13 @@ var _scroll := ScrollContainer.new()
 ## Each recipe shelf has a heading. Finished pieces and other stores use one grid.
 var _list := VBoxContainer.new()
 var _tiles: Array[Button] = []
-var _empty := CozyTheme.note("Nothing is waiting to be placed. Craft a decoration, and it goes in here.")
+var _empty := CozyTheme.note()
+var _welcome := VBoxContainer.new()
+var _drawing := TextureRect.new()
+var _suggestion := CozyTheme.heading("", 32)
+var _begin := CozyTheme.button("", _on_act)
+var _side := VBoxContainer.new()
+var _starter := ""
 var _picture := TextureRect.new()
 var _name := CozyTheme.heading("", 27)
 var _kind := CozyTheme.note()
@@ -84,7 +90,18 @@ func _ready() -> void:
 	catalog.add_theme_constant_override("separation", 8)
 	catalog.changed.connect(_filter_changed)
 	catalog.submitted.connect(_focus_chosen)
-	catalog.add_child(_empty)
+	_welcome.alignment = BoxContainer.ALIGNMENT_CENTER
+	_welcome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_welcome.add_theme_constant_override("separation", 14)
+	add_child(_welcome)
+	_drawing.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	_welcome.add_child(_drawing)
+	_suggestion.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_welcome.add_child(_suggestion)
+	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_welcome.add_child(_empty)
+	_begin.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_welcome.add_child(_begin)
 	_list.add_theme_constant_override("separation", int(GAP))
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
@@ -92,7 +109,7 @@ func _ready() -> void:
 	_scroll.add_child(_list)
 	catalog.add_child(_scroll)
 
-	var side := VBoxContainer.new()
+	var side := _side
 	side.custom_minimum_size.x = SIDE_WIDTH
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 6)
@@ -186,6 +203,7 @@ func reset() -> void:
 	_from_build = ""
 	_just_made = ""
 	_ids.clear()
+	_starter = ""
 
 
 func target(page: String, id: String, query := "") -> void:
@@ -342,6 +360,10 @@ func refresh(live := true) -> void:
 		for id in _ids:
 			if PieceKind.find(id).takes(Species.find(catalog.ingredient)):
 				_filling[id] = catalog.ingredient
+	if _page == CRAFT and previous == "" and not _pinned and not catalog.filtered() and not _ids.is_empty():
+		_starter = _first_project()
+		previous = _starter
+		_chosen[CRAFT] = previous
 	if previous not in _ids:
 		_chosen[_page] = "" if _ids.is_empty() else _ids[clampi(at, 0, _ids.size() - 1)]
 		details_scroll.scroll_vertical = 0
@@ -362,7 +384,9 @@ func refresh(live := true) -> void:
 	elif _ids:
 		_add_grid(_ids)
 	_scroll.visible = not _ids.is_empty()
-	_empty.visible = _ids.is_empty()
+	_welcome.visible = _ids.is_empty()
+	catalog.visible = not stock.is_empty()
+	_side.visible = not _ids.is_empty()
 	_summary(stock)
 	_show_details()
 	if source >= 0 and not _sources.is_empty() and previous == _chosen[_page]:
@@ -397,14 +421,50 @@ func _summary(stock: Array[String]) -> void:
 	if catalog.filtered():
 		summary = "%d shown · " % _ids.size() + summary
 	catalog.summary.text = ("Shared · " if _page != CRAFT else "") + summary
-	if catalog.filtered():
-		_empty.text = "No matches here. Clear the search and filters to see everything."
+	if not _welcome.visible:
+		return
+	if not stock.is_empty():
+		_suggestion.text = "No matches here"
+		_empty.text = "Try another search or see everything on this page."
+		_begin.text = "Clear filters"
+		_drawing.texture = CozyTheme.art(CozyTheme.Art.ROBIN, 86)
 	elif _page == SEEDS:
-		_empty.text = "No seeds left. Visit the seed stall to stock up, or browse the growing guide."
+		_suggestion.text = "A little room in the seed box"
+		_empty.text = "Visit Pip at the market for fresh packets."
+		_begin.text = "Find Pip"
+		_drawing.texture = ToolIcons.plant(Species.find("calendula"), 106)
 	elif _page == HARVEST:
-		_empty.text = "Pick ripe crops or bottle honey to fill the shared basket."
+		_suggestion.text = "A basket for your first picking" if Session.garden.market.harvested.is_empty() else "Room for another picking"
+		_empty.text = "Pick a ripe crop or bottle some honey and it’ll be here."
+		_begin.text = "See our seeds" if Session.mode != Session.Mode.SOLO else "See my seeds"
+		_drawing.texture = CozyTheme.art(CozyTheme.Art.BASKET, 112)
 	else:
-		_empty.text = "Nothing is waiting to be placed. Craft a decoration, and it goes in here."
+		_suggestion.text = "A spot for something handmade"
+		_empty.text = "Craft a decoration and it’ll wait here until you find a place for it."
+		_begin.text = "Go to Craft"
+		_drawing.texture = ToolIcons.item("flower_vase", 112)
+
+
+## Prefer something ready now, then the simplest local recipe with a Find link.
+func _first_project() -> String:
+	var best := _ids[0]
+	var fewest := INF
+	for id in _ids:
+		if _makeable[id]:
+			return id
+		var kind := PieceKind.find(id)
+		if not Session.garden.market.knows(kind) or kind.has_choice():
+			continue
+		var missing := 0
+		for ingredient in kind.craft:
+			var raw := RawMaterial.find(ingredient)
+			if not raw or raw.garden not in ["", Place.here.id]:
+				missing += 1000
+			missing += maxi(0, kind.craft[ingredient] - Session.garden.market.count_to_craft(ingredient))
+		if missing < fewest:
+			fewest = missing
+			best = id
+	return best
 
 
 func _add_grid(ids: Array[String]) -> void:
@@ -421,7 +481,9 @@ func _add_grid(ids: Array[String]) -> void:
 
 func _focus_chosen() -> void:
 	var chosen := _ids.find(_chosen[_page])
-	if chosen >= 0:
+	if _welcome.visible:
+		_begin.grab_focus()
+	elif chosen >= 0:
 		_tiles[chosen].grab_focus()
 	elif _act.visible and not _act.disabled:
 		_act.grab_focus()
@@ -502,6 +564,22 @@ func _make_tile(id: String) -> Button:
 	tile.focus_entered.connect(_look_at.bind(id))
 	tile.focus_entered.connect(_show_heading.bind(tile))
 	return tile
+
+
+func in_details() -> bool:
+	var focus := get_viewport().gui_get_focus_owner()
+	return visible and _side.visible and focus != null and _side.is_ancestor_of(focus)
+
+
+func step_back() -> bool:
+	if not in_details():
+		return false
+	if confirming():
+		_confirm = ""
+		_act.text = "Use requested?"
+	else:
+		_focus_chosen()
+	return true
 
 
 func _pick(id: String) -> void:
@@ -655,7 +733,7 @@ func _describe(id: String) -> void:
 	_companion = ""
 	_place.visible = id != "" and _page == CRAFT and _ready_count(id) > 0
 	if id == "":
-		_act.text = "Clear filters" if catalog.filtered() else "Go to Craft" if _page == DECORATIONS else "Browse all plants"
+		_act.text = _begin.text
 		return
 	_picture.texture = catalog.picture(_to_craft(id) if _page == CRAFT else id, PICTURE)
 	_name.text = catalog.title(id)
@@ -764,6 +842,8 @@ func _show_material(material: RawMaterial, count: int) -> void:
 
 func _show_recipe(kind: PieceKind, count: int) -> void:
 	_kind.text = "%s · %d owned" % [catalog.location(kind), count]
+	if kind.id == _starter and count == 0:
+		_kind.text = "Try this first · " + _kind.text
 	if _just_made == kind.id and count > 0:
 		_kind.text = "Made! " + _kind.text
 	_facts.text = ""
@@ -878,18 +958,20 @@ func _on_place() -> void:
 
 
 func _on_act() -> void:
-	if _act.disabled:
+	if _act.disabled and not _welcome.visible:
 		return
 	var id := _chosen[_page]
 	if id == "":
-		if catalog.filtered():
+		if catalog.visible:
 			target(_page, "")
 			show_page(_page)
 			_focus_chosen()
 		elif _page == DECORATIONS:
 			link.emit(CRAFT, "", "")
+		elif _page == HARVEST:
+			link.emit(SEEDS, "", "")
 		else:
-			link.emit("plants", "", "")
+			link.emit("neighbors", "pip", "")
 		return
 	match _page:
 		SEEDS:

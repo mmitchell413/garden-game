@@ -51,6 +51,7 @@ func _ready() -> void:
 	await _test_shared_stock()
 	_test_nodes_view()
 	await _test_garden_menu()
+	await _test_decisions()
 	_test_older_keys()
 	_test_door()
 	_test_opening_to_friends()
@@ -1293,6 +1294,13 @@ func _test_shared_stock() -> void:
 	for i in 3:
 		await get_tree().process_frame
 	_equal([menu.section, menu.page, menu._journal._variety.packet], ["journal", "plants", red], "the growing guide really opens the matching journal entry")
+	menu._step_back()
+	for i in 3:
+		await get_tree().process_frame
+	_check(menu.page == "seeds" and stock.catalog.filtered() and stock._chosen.seeds == red, "Back restores the filtered packet")
+	stock._pick(red)
+	menu._step_back()
+	_check(menu.visible and get_viewport().gui_get_focus_owner() in stock._tiles, "Back from Equip returns to the tile")
 	market.stores.clear()
 	market.jars["clover"] = 2
 	menu.open("inventory", menu.inventory_for(Garden.Tool.BASKET, red))
@@ -1587,16 +1595,70 @@ func _test_garden_menu() -> void:
 	_check(menu._is_long(), "the gardens are longer than the page at the largest text")
 	small.push_input(_key(KEY_PAGEDOWN))
 	_check(menu._scroll.scroll_vertical > 0, "Page Down shows the rest")
-	menu.say("A trip? {decline}")
-	var no := InputEventAction.new()
-	no.action = "decline"
-	no.pressed = true
-	menu._unhandled_input(no)
-	_check(menu.visible, "answering a friend leaves the menu open")
-	menu.say("")
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	Session.roster[55] = {"name": "Merry"}
+	Session.trip = {"to": "prairie", "by": 55, "agreed": {55: true}}
+	Session.trip_changed.emit()
+	menu.tell("Gathered wood")
+	_check(menu._trip.visible and menu._trip._question.text.contains("Merry") and menu._trip._yes.visible, "news leaves the invitation and replies in view")
+	var back := InputEventAction.new()
+	back.action = "ui_cancel"
+	back.pressed = true
+	menu._unhandled_input(back)
+	_check(not menu.visible and Session.is_asked_along(Session.own_id()), "Back closes without answering")
+	Session.trip = {}
+	Session.roster.erase(55)
+	Session.trip_changed.emit()
+	menu.open("places", "gardens")
 	small.push_input(_key(KEY_TAB))
 	_check(not menu.visible, "Tab closes the menu again")
+	Session.leave()
 	small.free()
+
+
+func _test_decisions() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var market := Session.garden.market
+	market.coins = 4200
+	var road := TravelCard.new()
+	add_child(road)
+	road.open()
+	for i in 3:
+		await get_tree().process_frame
+	_check(road._scroll.size.y > 100, "Mole Road leaves space for the list")
+	for change in ["focus", "coins", "back"]:
+		var offer := road._rows.find_children("*", "Button", true, false)[0] as Button
+		offer.grab_focus()
+		offer.pressed.emit()
+		var cancel := get_viewport().gui_get_focus_owner() as Button
+		_check(road._asked != "" and cancel and cancel.text == "Not yet", "a purchase starts on the safe reply")
+		if change == "focus":
+			road._stay.grab_focus()
+			await get_tree().process_frame
+		elif change == "coins":
+			market.coins -= 1
+			road.refresh()
+		else:
+			road._unhandled_input(_key(KEY_ESCAPE))
+		_check(road.visible and road._asked == "", "purchase canceled on " + change)
+	road.close()
+	road.free()
+	var stall := StallCard.new()
+	add_child(stall)
+	stall.open("pip")
+	stall._toggle_story()
+	var story := stall._speech.text
+	stall.say("A receipt")
+	_check(stall._speech.text == story and not stall._purse.visible, "a receipt leaves the story alone")
+	stall._unhandled_input(_key(KEY_ESCAPE))
+	_check(stall.visible and not stall._telling and stall._story.has_focus(), "Back leaves the story at the stall")
+	stall.close()
+	stall.free()
+	var post := market.post
+	post.letters.assign([{"id": "welcome", "day": 2, "place": Place.HOME}])
+	post.pending["calendula"] = 3
+	_check(post.body(post.letters[0]).contains("blue feather") and post.is_only_gift(0), "Pip’s clue and gift travel with her letter")
+	Session.leave()
 
 
 ## Keys chosen before the menu had any must go on working.

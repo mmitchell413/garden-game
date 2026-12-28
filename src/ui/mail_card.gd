@@ -53,6 +53,7 @@ func _ready() -> void:
 	_bundle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(_bundle)
 	row.add_child(_collect)
+	page.add_child(preload("res://src/ui/trip_strip.gd").new())
 	var bottom := HBoxContainer.new()
 	page.add_child(bottom)
 	bottom.add_child(_older)
@@ -125,11 +126,9 @@ func _refresh() -> void:
 	var letter: Array = post.LETTERS[entry.id]
 	_date.text = "%s   ·   %s" % [Place.find(entry.place).title, GardenCalendar.label(entry.day)]
 	_title.text = letter[1]
-	_body.text = letter[2]
-	if entry.id == "welcome" and entry.place == Place.HOME and entry.day == 2:
-		_body.text += " I saw a blue feather by your mailbox. Have a peek under the leaves on the way to the gate!"
+	_body.text = post.body(entry)
 	_sender.text = "—  " + letter[0]
-	_gift.visible = _index > 0 or post.pending.size() != 1 or post.pending.get(letter[3]) != letter[4]
+	_gift.visible = not post.is_only_gift(_index)
 	_gift.text = "Enclosed   ·   " + describe(letter[3], letter[4])
 	var gifts: Array[String] = []
 	for id in post.pending:

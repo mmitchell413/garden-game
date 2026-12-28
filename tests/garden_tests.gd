@@ -2473,8 +2473,31 @@ func _test_saving() -> void:
 	Session.build("metal_bed", Vector2i(0, 0), Vector2i(1, 2))
 	Session.build("hail_net", Vector2i(0, 0), Vector2i(0, 0))
 	Session.clock.day = 12
+	Session.garden_changed.emit({"clover": "Clover found seeds.\nZen is purring."})
+	Session.garden_changed.emit({"clover": "Zen is purring."})
+	_equal(Session.garden.market.todays_notes.size(), 2, "companion news is filed once per note")
 	var sky := Session.weather.garden_seed
 	Session.leave()
+	var second := GardenStore.slot_path(2, SAVE_PATH)
+	_equal(GardenStore.slot_name(1, SAVE_PATH), "Garden 1", "old saves keep their numbered name")
+	_equal(GardenStore.rename_slot(2, "  Rose Hill  ", SAVE_PATH), OK, "name before first play")
+	_equal(GardenStore.slots(SAVE_PATH), [1, 2], "a named new slot can be selected again")
+	_equal(GardenStore.slot_name(2, SAVE_PATH), "Rose Hill", "outer spaces are trimmed")
+	Session.start_solo(profile)
+	Session.keep_garden_at(second)
+	_equal(Session.clock.day, 1, "a second slot starts fresh")
+	Session.clock.day = 7
+	Session.save_garden()
+	Session.leave()
+	_equal(GardenStore.slots(SAVE_PATH), [1, 2], "each garden appears once despite backups")
+	_equal(GardenStore.rename_slot(2, "Lily / Pond", SAVE_PATH), OK, "rename an existing save")
+	_equal(GardenStore.rename_slot(2, "   ", SAVE_PATH), ERR_INVALID_PARAMETER, "reject blank names")
+	_equal(GardenStore.slot_name(2, SAVE_PATH), "Lily / Pond", "names never become paths")
+	_equal(GardenStore.slot_name(1, SAVE_PATH), "Garden 1", "renaming leaves other labels alone")
+	DirAccess.remove_absolute(second + ".name")
+	DirAccess.remove_absolute(second)
+	_equal(GardenStore.slots(SAVE_PATH), [1, 2], "a backup alone keeps a slot available")
+	_equal(GardenStore.open(second).get("day"), 7, "the second garden has its own backup")
 	Session.start_solo(profile)
 	_equal(Session.garden.holes, {} as Dictionary[int, Vector2], "a garden is fresh until a save is opened")
 	Session.keep_garden_at(SAVE_PATH)
@@ -2482,7 +2505,13 @@ func _test_saving() -> void:
 	_equal(Session.garden.layout.pieces.size(), 3, "with what was built")
 	_equal(Session.clock.day, 12, "on the same day")
 	_equal(Session.weather.garden_seed, sky, "under the same sky")
-	Session.save_garden()
+	_check(Session.garden.market.todays_notes.has("Zen is purring."), "Today keeps companion news across a reload")
+	# A regular file cannot be the containing folder. Exercise an actual rejected write.
+	Session._save_path = SAVE_PATH + "/garden.save"
+	_check(Session.save_garden() != OK and Session.is_active(), "a failed final write is reported without leaving")
+	_equal(Session.garden.holes.values(), [BED + Vector2.ONE], "the unsaved garden is still playable")
+	Session._save_path = SAVE_PATH
+	_equal(Session.save_garden(), OK, "retrying a save succeeds")
 	var damaged := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	damaged.store_string("not a garden at all")
 	damaged.close()
@@ -2492,7 +2521,8 @@ func _test_saving() -> void:
 
 
 func _remove_saves() -> void:
-	for path: String in [SAVE_PATH, SAVE_PATH + ".old"]:
+	var second := GardenStore.slot_path(2, SAVE_PATH)
+	for path: String in [SAVE_PATH, SAVE_PATH + ".old", second, second + ".old", second + ".name"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 

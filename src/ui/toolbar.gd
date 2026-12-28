@@ -12,6 +12,7 @@ var _icons: Array[TextureRect] = []
 var _labels: Array[Label] = []
 var _ribbon := CozyTheme.painted(CozyTheme.Art.GREEN, 0)
 var _pins: Array[TextureRect] = []
+var _has_detail := false
 var _detail := PanelContainer.new()
 var _detail_title := Label.new()
 var _detail_note := CozyTheme.note()
@@ -68,7 +69,23 @@ func set_away(is_away: bool) -> void:
 		refresh()
 
 
+## Measure from the fixed foot of the belt, even while a detail is folded.
+## Otherwise a hidden slip would appear to fit again on the very next frame.
+func fit_above(prompt_bottom: float, has_plant: bool) -> void:
+	var slots_top: float = get_parent_control().size.y + offset_bottom - _slots[0].get_parent().get_combined_minimum_size().y
+	var room := slots_top - get_theme_constant("separation") - prompt_bottom
+	var spacing := _belt.tool in [Garden.Tool.SHOVEL, Garden.Tool.TROWEL]
+	var heading := _detail_title.get_combined_minimum_size().y + _detail.get_theme_stylebox("panel").get_minimum_size().y
+	_detail.visible = _has_detail and not (has_plant and spacing) and room >= heading
+	_detail_note.visible = room >= heading + 2 + _detail_note.get_combined_minimum_size().y
+
+
 func refresh() -> void:
+	_refresh_tool()
+	_has_detail = _detail.visible
+
+
+func _refresh_tool() -> void:
 	if not is_instance_valid(_belt):
 		return
 	for i in _slots.size():

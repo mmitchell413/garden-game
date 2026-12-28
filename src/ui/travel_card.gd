@@ -20,6 +20,8 @@ const ROOM_AROUND := 235.0
 
 ## The garden that was clicked once. Coins go only on the second click.
 var _asked := ""
+var _price := 0
+var _balance := 0
 var _purse := Label.new()
 var _speech := Label.new()
 var _rows := VBoxContainer.new()
@@ -53,8 +55,7 @@ func _ready() -> void:
 	_scroll.follow_focus = true
 	_scroll.add_child(_rows)
 	column.add_child(_scroll)
-	_rows.minimum_size_changed.connect(_fit)
-	get_viewport().size_changed.connect(_fit)
+	column.add_child(preload("res://src/ui/trip_strip.gd").new())
 	_stay.size_flags_horizontal = Control.SIZE_SHRINK_END
 	column.add_child(_stay)
 	visible = false
@@ -82,14 +83,21 @@ func open() -> void:
 
 
 ## The list scrolls only when the window is too low for all of it.
-func _fit() -> void:
-	_scroll.custom_minimum_size.y = minf(_rows.get_combined_minimum_size().y, get_viewport_rect().size.y - ROOM_AROUND)
-	reset_size()
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	var chrome := get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	var room := maxf(120.0, get_viewport_rect().size.y - maxf(ROOM_AROUND, chrome + 28.0))
+	var height := minf(_rows.get_combined_minimum_size().y, room)
+	if _scroll.custom_minimum_size.y != height:
+		_scroll.custom_minimum_size.y = height
+		reset_size()
 
 
 func close() -> void:
 	if not visible:
 		return
+	_asked = ""
 	visible = false
 	Session.is_talking = false
 	closed.emit()
@@ -101,6 +109,8 @@ func say(text: String) -> void:
 
 func refresh() -> void:
 	var market := Session.garden.market
+	if _asked != "" and not _can_confirm(Place.find(_asked)):
+		_asked = ""
 	_purse.text = grouped(market.coins)
 	var focused := get_viewport().gui_get_focus_owner()
 	var kept := str(focused.get_meta("deal", "")) if focused and is_ancestor_of(focused) else ""
@@ -119,7 +129,7 @@ func refresh() -> void:
 
 
 ## The menu lists the gardens too, without a button, since the way there is through the round door.
-static func make_row(place: Place, market: Market, button: Button = null) -> Control:
+static func make_row(place: Place, market: Market, button: Control = null) -> Control:
 	var paper := PanelContainer.new()
 	paper.add_theme_stylebox_override("panel", CozyTheme.slip(place.id == Place.here.id))
 	var row := HBoxContainer.new()
@@ -196,19 +206,34 @@ static func state_text(place: Place, market: Market) -> String:
 	return "%s coins to go" % grouped(place.cost - market.coins) if market.coins < place.cost else ""
 
 
-func _make_button(place: Place, market: Market) -> Button:
+func _make_button(place: Place, market: Market) -> Control:
+	if place.id == _asked:
+		var question := VBoxContainer.new()
+		question.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var note := CozyTheme.note("Open %s for good?\nYou’ll have %s coins left." % [place.title, grouped(_balance - _price)])
+		note.autowrap_mode = TextServer.AUTOWRAP_OFF
+		question.add_child(note)
+		var replies := HBoxContainer.new()
+		replies.add_theme_constant_override("separation", 12)
+		question.add_child(replies)
+		var back := CozyTheme.secondary(CozyTheme.button("Not yet", _cancel_purchase))
+		var buy := CozyTheme.button("Spend " + grouped(_price), _buy.bind(place))
+		CozyTheme.price(buy)
+		for reply in [back, buy]:
+			reply.set_meta("deal", place.id)
+			reply.focus_exited.connect(_check_focus.bind(question), CONNECT_DEFERRED)
+			replies.add_child(reply)
+		return question
 	var is_open := market.gardens.has(place.id)
-	var button := CozyTheme.button("Go" if is_open else ("Yes, spend %s" if place.id == _asked else "Open for %s") % grouped(place.cost), func() -> void:
+	var button := CozyTheme.secondary(CozyTheme.button("Go" if is_open else "Open for %s" % grouped(place.cost), func() -> void:
 		if Session.garden.market.gardens.has(place.id):
 			Session.suggest_trip(place.id)
 			close()
-		elif _asked == place.id:
-			_asked = ""
-			Session.trade("garden", place.id)
 		else:
 			_asked = place.id
-			say("Open the way to %s for %s coins? It stays open for good." % [place.title, grouped(place.cost)])
-			refresh())
+			_price = place.cost
+			_balance = market.coins
+			refresh()))
 	button.custom_minimum_size.x = 190.0
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if not is_open:
@@ -216,6 +241,31 @@ func _make_button(place: Place, market: Market) -> Button:
 	button.disabled = not is_open and (market.coins < place.cost or not Session.may_trade(Session.own_id()))
 	button.set_meta("deal", place.id)
 	return button
+
+
+func _can_confirm(place: Place) -> bool:
+	var market := Session.garden.market
+	return (_asked == place.id and place.cost == _price and market.coins == _balance
+		and _balance >= _price and not market.gardens.has(place.id) and Session.may_trade(Session.own_id()))
+
+
+func _buy(place: Place) -> void:
+	var allowed := _can_confirm(place)
+	_cancel_purchase()
+	if allowed:
+		Session.trade("garden", place.id)
+
+
+func _check_focus(question: Control) -> void:
+	if visible and _asked != "" and is_instance_valid(question) and question.is_inside_tree():
+		var focused := get_viewport().gui_get_focus_owner()
+		if not focused or not question.is_ancestor_of(focused):
+			_cancel_purchase()
+
+
+func _cancel_purchase() -> void:
+	_asked = ""
+	refresh()
 
 
 ## 5500 as "5,500".
@@ -226,4 +276,7 @@ static func grouped(number: int) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
 		get_viewport().set_input_as_handled()
-		close()
+		if _asked != "":
+			_cancel_purchase()
+		else:
+			close()
