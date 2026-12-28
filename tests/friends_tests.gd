@@ -704,10 +704,21 @@ func _test_puddle_swim() -> void:
 		swam[0] = swam[0] or puddle._duck.swim > 0.9
 		return Pet._flat(puddle.position, _world.own_gnome().position) < 2.5)
 	_check(swam[0] and Pet._flat(puddle.position, _world.own_gnome().position) < 3.0 and last[1] < 0.3, "a pond in between is no obstacle")
-	# Under ice she stays ashore.
+	# Under ice she stays ashore, and gets off it if it freezes around her.
+	puddle._leave_water()
+	puddle.position = near
 	puddle._is_frozen = true
 	puddle._ice_check = INF
-	_check(not puddle._go_swimming(_world.own_gnome(), map) and not puddle.can_walk(puddle.position, puddle._afloat(map.on_ground(map.pond), map), map), "ice keeps her out")
+	_check(not puddle._go_swimming(_world.own_gnome(), map) and not puddle.can_walk(near, puddle._afloat(map.on_ground(map.pond), map), map), "ice keeps her out")
+	_put(Vector2(near.x, near.z) + map.pond.direction_to(Vector2(near.x, near.z)) * 1.5)
+	puddle.position = puddle._afloat(map.on_ground(map.pond.lerp(Vector2(near.x, near.z), 0.4)), map)
+	last[0] = puddle.position
+	last[1] = 0.0
+	await _run(8.0, func() -> bool:
+		last[1] = maxf(last[1], last[0].distance_to(puddle.position))
+		last[0] = puddle.position
+		return false)
+	_check(last[1] < 0.3 and map.pond_distance(Vector2(puddle.position.x, puddle.position.z)) > 0.0, "and she walks off it, %.2f m at most in one step" % last[1])
 	await _end()
 
 
@@ -727,12 +738,26 @@ func _test_puddle_fish() -> void:
 	_put(map.pond + out * (map.pond_radius + 16.0))
 	await _run(8.0)
 	_check(not puddle._is_posted and market.helped == "" and puddle._hinted == market.nights, "from afar she only looks that way")
+	puddle._hinted = -1
+	_put(Vector2(map.fish_point.x - signf(map.fish_point.x) * 11.0, map.fish_point.y))
+	await _run(1.0)
+	puddle._look_wait = 0.5
+	await _run(15.0, func() -> bool: return puddle._hinted == market.nights or puddle._seeks_fish)
+	_check(puddle._hinted == market.nights or puddle._seeks_fish, "from inside the fence she does one or the other")
 	_put(map.pond + out * (map.pond_radius + 1.0))
 	await _run(1.0)
 	puddle._look_wait = 0.5
 	await _run(25.0, func() -> bool: return puddle._is_posted)
 	_check(puddle._is_posted and Pet._flat(puddle.position, puddle._fish_at()) < 1.6, "she paddles to the fish")
 	_check(market.helped == "puddle" and Session.has_fish_point(), "it is her day, and there are bubbles now")
+	_check(market.has_stirred_pond(Session.clock.day), "one quiet pond is all for today")
+	var told: Array[String] = []
+	var listen := func(words: String) -> void: told.append(words)
+	Session.told.connect(listen)
+	await _run(75.0)
+	Session.told.disconnect(listen)
+	_check(puddle._is_posted and puddle.model.pose not in [PetModel.Pose.LIE, PetModel.Pose.SLEEP], "she waits beside it, wide awake")
+	_check(told.is_empty(), "and says it only once: %s" % [told])
 	for i in Market.FISH.unmet(market.fish_records, Session.clock.day).slice(1):
 		market.fish_records[Market.FISH.IDS[i]] = 5
 	var known := market.fish_records.size()
