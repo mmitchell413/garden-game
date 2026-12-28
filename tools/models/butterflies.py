@@ -4,6 +4,7 @@ from garden_kit import Model, add, mul
 from cottage import Relief
 from structures import save, collar, oval, O, X, Y, Z, TEAL, OAK, BRASS, ROPE, CREAM, flower
 from wildlife import plume, blossom
+from boundaries import hood_tiles
 
 m=Relief()
 for i in range(8):
@@ -36,28 +37,38 @@ m.mark("upright",scale=.33)
 for y,r,h,c in [(.14,.168,.11,TEAL),(.78,.119,.07,BRASS),(.87,.18,.1,TEAL)]:
     collar(m,(0,y,0),r,h,c)
 m.block(0,.939,1.04,.122,-.38,.38,OAK,closed=True)
-# Build each wall panel once. The chamfer and dark recessed slots
-# on either face sit clear of the paint instead of overlapping boards.
-for j in range(5):
-    x=(j-2)*.147
-    panel = len(m.points)
-    m.block(x,1.303,.146,.632,-.312,.312,'d28b4d' if j%2 else 'e6a661',.018,closed=True)
-    m.mark("upright",panel,.13+.167*j)
-for x in [-.37,.37]:
-    m.block(x,1.3,.073,.69,-.349,.354,TEAL,closed=True)
-for s in [-1,1]:
-    for x in [-.147,0,.147]:
-        for w,h,z,c in [(.041,.201,.321,'a46135'),(.029,.18,.327,'4d3031')]:
-            m.slab([(x+w*cos(a*tau/16),1.33+h*sin(a*tau/16)) for a in range(16)],
-                   .309,z,c,.003)
-    for x in [-.33,0,.33]:
-        flower(m,x,1.02,.385,.1,CREAM if x else 'f58873')
-    m.plane(O,(-1,0,0),Y)
+# A box of painted boards, with long slots on all four sides for wings to slip through.
+core = len(m.points)
+m.block(0,1.3,.72,.63,-.3,.3,'4d3a34',closed=True)
+for turn, wide, deep in ((0,.37,.312),(1,.312,.37),(2,.37,.312),(3,.312,.37)):
+    out, across = ((0,0,1),(1,0,0),(0,0,-1),(-1,0,0))[turn], ((1,0,0),(0,0,-1),(-1,0,0),(0,0,1))[turn]
+    m.plane(O,across,Y)
+    n = 5 if turn % 2 == 0 else 4
+    step = 2*(wide-.035)/n
+    for j in range(n):
+        x = (j-(n-1)/2)*step
+        panel = len(m.points)
+        m.block(x,1.303,step*.985,.632,deep-.05,deep,('74b3a4','86c2b1','69a797')[(j+turn)%3],.016,closed=True)
+        m.mark("upright",panel,.13+.167*j+.3*turn)
+    for j in range(n-1):
+        x = (j-(n-2)/2)*step
+        for w,h,z,c in [(.043,.2,deep+.012,'f1dfb0'),(.029,.182,deep+.017,'3f2c30')]:
+            m.slab([(x+w*cos(a*tau/20),1.34+h*sin(a*tau/20)) for a in range(20)],deep-.01,z,c,.004)
+    for y,c in ((1.012,CREAM),(1.598,CREAM)):
+        m.block(0,y,2*wide+.06,.05,deep-.02,deep+.03,c,.014,closed=True)
+    for j in range(3):
+        x = (j-1)*wide*.8
+        flower(m,x,1.08,deep+.004,.066,'ffc75a' if j==1 else 'f58873')
 m.plane()
+for x in (-.37,.37):
+    for z in (-.312,.312):
+        post = len(m.points)
+        m.sweep([((x,.99,z),.042,.8),((x,1.02,z),.05,1),((x,1.55,z),.047,1),((x,1.6,z),.052,1.05)],CREAM,12)
+        m.mark("upright",post,x+z)
 roof = len(m.points)
-m.profile(O,[(1.586,.504,.7),(1.63,.654,.9),(1.718,.619,1),(1.91,.253,1.1),(2.03,.083,1.1)],TEAL,12)
+m.profile(O,[(1.6,.44,.55),(1.612,.62,.7),(1.64,.63,.8),(1.718,.585,.8),(1.91,.24,.9),(2.03,.07,1)],'2e615a',24)
+hood_tiles(m,[(1.632,.672),(1.7,.612),(1.765,.51),(1.83,.4),(1.9,.29),(1.965,.18),(2.035,.075)],'57a08f',22,.012)
 m.mark("shingle",roof)
-collar(m,(0,1.646,0),.664,.038,BRASS, n=12)
 oval(m,(0,2.026,0),(.09,.09,.09),BRASS)
 # A little gilded butterfly perched on the ridge.
 for side in (-1,1):

@@ -218,6 +218,8 @@ def main():
         if head["asset"].get("extras", {}).get("finish") == NOTE:
             continue
         primitive = head["meshes"][0]["primitives"][0]
+        if head["accessors"][primitive["attributes"]["COLOR_0"]]["componentType"] == 5121:
+            continue  # critter.py shades its animals itself.
         parts = {key: channel(head, data, i) for key, i in primitive["attributes"].items()}
         flat = [i for i, in channel(head, data, primitive["indices"])]
         faces = [tuple(flat[i:i + 3]) for i in range(0, len(flat), 3)]

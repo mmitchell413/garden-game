@@ -8,6 +8,8 @@ uniform vec3 color : source_color = vec3(0.8);
 uniform vec3 glow : source_color = vec3(0.0);
 uniform bool glazed = false;
 uniform float glow_strength = 0.0;
+// Flames glow in their own painted colors.
+uniform bool painted_glow = false;
 // Darkens the lower part of tall shapes a little, like painted ambient shade.
 // Gnomes and the things they carry stay clear of snow.
 instance uniform float sheltered = 0.0;
@@ -84,7 +86,7 @@ void fragment() {
 	ALBEDO *= 1.0 - wet_ground * 0.12 * (1.0 - sheltered);
 	ALBEDO = mix(ALBEDO, SNOW, snow_on(world_normal.y, grain * 0.8) * (1.0 - sheltered));
 	ALBEDO = garden_albedo(ALBEDO);
-	EMISSION = glow * glow_strength;
+	EMISSION = glow * glow_strength * (painted_glow ? COLOR.rgb : vec3(1.0));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

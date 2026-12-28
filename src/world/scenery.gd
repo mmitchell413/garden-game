@@ -239,7 +239,7 @@ func _add_village() -> void:
 		var resident := Neighbor.find(id)
 		var sill: Vector2 = Home.THRESHOLDS[Home.RESIDENCES[id]]
 		var lintel := Vector3(0, sill.y + 2.26, sill.x + 0.405)
-		Paint.part(house, Paint.rounded(Vector3(1.39, 0.34, 0.12)), Color(resident.look.hat_color), lintel)
+		GardenKit.part(house, preload("res://assets/models/house/name_board.glb"), GardenKit.Finish.JOINERY, Color(resident.look.hat_color), lintel)
 		var plaque := Label3D.new()
 		plaque.text = resident.title
 		plaque.font = CozyTheme.SCRIPT
@@ -379,7 +379,8 @@ func _add_fence() -> void:
 	var vines := ShaderMaterial.new()
 	vines.shader = BoundaryKit.VINES
 	for z: float in [-half.y, half.y]:
-		var gate := GardenKit.part(self, _kit.gate, GardenKit.Finish.JOINERY, Color.WHITE, Vector3(0.0, 0.0, z))
+		var gate := Paint.part(self, GardenKit.mesh(_kit.gate), Color.WHITE, Vector3(0.0, 0.0, z))
+		gate.material_override = PieceModel.painted_finish()
 		var garland := MeshInstance3D.new()
 		garland.mesh = GardenKit.mesh(_kit.vines)
 		garland.material_override = vines
@@ -447,7 +448,7 @@ func _add_lantern(spot: Vector2) -> void:
 	lantern.rotation.y = _rng.randf() * TAU
 	add_child(lantern)
 	Props.add_box(lantern, Vector3(0.3, 4.0, 0.3), Vector3(0.0, 2.0, 0.0))
-	GardenKit.part(lantern, _kit.support, GardenKit.Finish.JOINERY, Color.WHITE)
+	Paint.part(lantern, GardenKit.mesh(_kit.support), Color.WHITE).material_override = PieceModel.painted_finish()
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0.38, 1.34, 0.0)
 	BoundaryKit.lantern(lantern, _kit, _glass, lamp.position)

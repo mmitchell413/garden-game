@@ -63,7 +63,8 @@ const REGIONS := {
 
 
 static func lantern(parent: Node3D, kit: Dictionary, glass: Material, at: Vector3, size := 1.0) -> void:
-	var frame := GardenKit.part(parent, kit.lantern, GardenKit.Finish.TIN, Color.WHITE, at)
+	var frame := Paint.part(parent, GardenKit.mesh(kit.lantern), Color.WHITE, at)
+	frame.material_override = PieceModel.painted_finish()
 	frame.scale = Vector3.ONE * size
 	Props.glow(frame, glass, GardenKit.mesh(kit.glass), Vector3.ZERO)
 
@@ -71,5 +72,4 @@ static func lantern(parent: Node3D, kit: Dictionary, glass: Material, at: Vector
 static func batch(parent: Node3D, model: PackedScene, poses: Array[Transform3D], tints: Array[Color] = []) -> void:
 	var group := Props.draw_many(parent, GardenKit.mesh(model), Color.WHITE, poses, tints)
 	var size := group.multimesh.mesh.get_aabb().size
-	var finish := GardenKit.Finish.PICKET if size.y > size.x else GardenKit.Finish.JOINERY
-	group.material_override = GardenKit.painted(finish, Color.WHITE)
+	group.material_override = GardenKit.painted(GardenKit.Finish.PICKET, Color.WHITE) if size.y > size.x else PieceModel.painted_finish()

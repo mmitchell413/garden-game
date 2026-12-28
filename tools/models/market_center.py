@@ -8,8 +8,11 @@ Coordinates are Godot's Y-up frame in metres. MarketGreen stands the table flat 
 from math import cos, exp, pi, sin, tau
 from random import Random
 
-from garden_kit import O, Y, add, mul
-from interiors import LEAF, LEAF_DEEP, LEAF_NEW, Art, flat_circle, lin, mix
+from boundaries import sprig
+from cottage import Relief
+from garden_kit import O, X, Y, Z, cross, mul, paint, sub, unit
+from interiors import LEAF, LEAF_DEEP, LEAF_NEW, Art, add, flat_circle, lin, mix
+from market import oval
 
 TOP = .446
 # Where the roots run out: (compass angle, reach, half width).
@@ -274,6 +277,9 @@ def tea_runner():
             out = Y if j < flat else (0, .3, side)
             for i in range(cols):
                 color = (IVORY, ROSE, RED)[(i // 2) % 2 + (j // 2) % 2]
+                # The wrong side of the cloth, for anyone who looks from below or behind.
+                patch(m, [add(p, mul(out, -.003)) for p in (spot(i, j, side), spot(i, j + 1, side), spot(i + 1, j + 1, side), spot(i + 1, j, side))],
+                      color, mul(out, -1))
                 patch(m, [spot(i, j, side), spot(i + 1, j, side), spot(i + 1, j + 1, side), spot(i, j + 1, side)],
                       color, out)
         hem = [spot(i, flat + hang, side) for i in range(cols + 1)]
@@ -318,32 +324,73 @@ def tea_blanket():
 
 def tea_cups():
     """A blue cup and a cream one, each with its handle towards +X."""
-    for name, color, band in (("blue", BLUE, IVORY), ("cream", IVORY, BLUE)):
-        m = Art()
-        m.turn(O, [(0, .044, .75), (.008, .058), (.018, .056, .8), (.05, .076), (.1, .083, 1.08), (.13, .088, 1.15)],
-               color, 28)
-        m.turn(O, [(.13, .088, 1.0), (.14, .084, 1.2), (.134, .076, 1.0), (.118, .072, .6)], GOLD, 28)
-        m.turn(O, [(.12, .074, .9), (.123, .04, 1.1), (.124, .005, 1.2)], "8a5630", 20)
-        m.pipe(flat_circle(.082, .066, 40), .005, band, 5, closed=True)
-        for i in range(3):
-            a = i * tau / 3 + pi / 2
-            m.bloom((.079 * cos(a), .09, .079 * sin(a)), (cos(a), .15, sin(a)), .017, "e4533f", 5)
-        m.pipe([(.072, .108, 0), (.106, .11, 0), (.122, .082, 0), (.108, .048, 0), (.068, .038, 0)], .011, color, 8)
-        save(m, "tea_cup_" + name)
+    for name, color, band in (("blue", "5f93b4", "f7e6c4"), ("cream", "f4e2bf", "6f9cba")):
+        m = Relief()
+
+        def thrown(p, a, i, tint):
+            # Finger rings from the wheel, and glaze that pools darker towards the foot.
+            return p, mul(tint, 1+.035*sin(p[1]*190)+.03*sin(3*a+p[1]*30))
+        m.profile(O, [(0, .044, .72), (.006, .058, .85), (.018, .056, .7), (.026, .061, .84), (.05, .076, .96), (.075, .081, 1),
+                      (.1, .083, 1.04), (.124, .087, 1.08), (.134, .089, 1.12), (.14, .086, 1.16), (.138, .079, 1.05), (.118, .072, .7)],
+                  color, 40, deform=thrown)
+        m.profile(O, [(.1215, .0735, .85), (.1235, .069, 1), (.1245, .05, 1.1), (.1247, .03, 1.14), (.1248, .002, 1.16)], "9a5f34", 32, caps=False)
+        m.cord([(.03*cos(a), .1255, .03*sin(a)) for a in (.4+k*.45 for k in range(9))], .0022, "d9a876", 6, Y)
+        for y, r in ((.112, .0855), (.052, .0775)):
+            m.profile((0, y, 0), [(-.0035, r, .9), (0, r+.0022, 1.05), (.0035, r, 1)], band, 36, caps=False)
+        # Small painted flowers with a leaf on either side.
+        for i in range(5):
+            a = i*tau/5+pi/2
+            m.plane((.0815*cos(a), .083, .0815*sin(a)), (sin(a), 0, -cos(a)), Y)
+            for k in range(5):
+                b = k*tau/5+.3
+                oval(m, m.pos(.0095*cos(b), .0095*sin(b), .001), (.006, .006, .0032), "e2705a", 8)
+            oval(m, m.pos(0, 0, .0025), (.0048, .0048, .003), "ffcf5e", 8)
+            for t in (-1, 1):
+                sprig(m, .024*t, -.005, .0005, .5*t, .011, .005, "7fa05c", .003)
+        m.plane()
+        loop = [(.076, .114), (.098, .121), (.12, .112), (.129, .09), (.122, .066), (.104, .05), (.08, .043), (.066, .044)]
+        m.sweep([((x, y, 0), .0135-.004*sin(pi*i/7), .9+.12*sin(pi*i/7)) for i, (x, y) in enumerate(smooth_path(loop, 3))][:22], color, 14, Z)
+        m.save("market/tea_cup_" + name)
+
+
+def smooth_path(points, fine):
+    """A curve through all of the points."""
+    out = []
+    for i in range(len(points)-1):
+        a, b, c, d = (points[min(len(points)-1, max(0, i+k))] for k in (-1, 0, 1, 2))
+        for k in range(fine):
+            t = k/fine
+            out.append(tuple(.5*(2*q+(r-p)*t+(2*p-5*q+4*r-s)*t*t+(3*q-p-3*r+s)*t**3) for p, q, r, s in zip(a, b, c, d)))
+    return out+[points[-1]]
 
 
 def tea_lantern():
-    """A little brass-capped lantern frame for the blanket. The glass is lit in game."""
-    m = Art()
-    m.turn(O, [(-.23, .1, .7), (-.215, .15, 1.0), (-.18, .155, 1.15), (-.155, .12, .8)], "995434", 8)
-    m.turn(O, [(.135, .12, .7), (.15, .17, 1.2), (.175, .16), (.215, .08, 1.05), (.245, .04, 1.2), (.262, .012)],
-           "995434", 8)
+    """A little copper-roofed lantern frame for the blanket. The glass is lit in game."""
+    m = Relief()
+    copper, wood = "c77b4e", "9b6540"
+    m.profile(O, [(-.235, .11, .7), (-.228, .15, .85), (-.212, .162, 1), (-.196, .158, 1.08), (-.184, .142, 1.05), (-.17, .138, .9), (-.158, .12, .95)], wood, 36)
+    m.mark("board", 0, .4)
+    for i in range(16):
+        a = i*tau/16
+        oval(m, (.158*cos(a), -.204, .158*sin(a)), (.008, .008, .008), "eec079", 8)
+    m.profile(O, [(.128, .12, .7), (.136, .176, .8), (.146, .186, 1.02), (.158, .178, 1.1), (.18, .142, .98), (.21, .094, 1), (.232, .056, 1.05),
+                  (.24, .052, .8), (.25, .056, 1.1), (.264, .036, 1.1), (.272, .008, 1)], copper, 40,
+              deform=lambda p, a, i, c: ((p[0]*(1+.03*cos(8*a)*(1 if 0 < i < 6 else 0)), p[1], p[2]*(1+.03*cos(8*a)*(1 if 0 < i < 6 else 0))),
+                                         mul(c, 1-.2*max(0, -cos(8*a))**6*(1 if 0 < i < 6 else 0))))
     for i in range(4):
-        a = tau * (i + .5) / 4
-        m.pipe([(cos(a) * .128, -.17, sin(a) * .128), (cos(a) * .14, 0, sin(a) * .14),
-                (cos(a) * .128, .15, sin(a) * .128)], .012, GOLD, 6)
-    m.pipe([(cos(pi * k / 10) * .07, .255 + sin(pi * k / 10) * .08, 0) for k in range(11)], .009, GOLD, 6)
-    save(m, "tea_lantern")
+        a = tau*(i+.5)/4
+        m.sweep([((cos(a)*r, y, sin(a)*r), w, k) for y, r, w, k in ((-.17, .125, .019, .8), (-.15, .127, .014, .95), (-.08, .137, .0125, 1), (0, .141, .012, 1.02),
+                 (.08, .137, .0125, 1.05), (.128, .127, .017, 1))], "e2b063", 12, X)
+        b = tau*i/4
+        leaf = [(cos(b-.38)*.128, .112, sin(b-.38)*.128), (cos(b)*.135, .086, sin(b)*.135), (cos(b+.38)*.128, .112, sin(b+.38)*.128)]
+        m.cord(smooth_path(leaf, 4), .0055, "e2b063", 8, Y)
+    m.cord([(cos(pi*k/14)*.07, .255+sin(pi*k/14)*.085, 0) for k in range(15)], .0085, "e2b063", 10, Z)
+    for s in (-1, 1):
+        # The handle turns in two brass eyes on the crown of the roof.
+        m.profile((s*.062, .25, 0), [(-.017, .009, .8), (-.012, .016, 1), (.012, .016, 1.1), (.017, .009, .9)], "eec079", 14, axis=Z)
+        m.cord([(s*.04, .24, 0), (s*.066, .25, 0), (s*.07, .258, 0)], .0095, "e2b063", 10, Z)
+    m.profile((0, .34, 0), [(-.022, .011, .8), (-.018, .0155, 1), (.018, .0155, 1.05), (.022, .011, .9)], wood, 14, axis=X, ref=Y)
+    m.save("market/tea_lantern")
 
 
 def tea_bread():
@@ -386,16 +433,36 @@ def tea_bread():
 def tea_tokens():
     """What hangs from the runner after the first toast: a blue bow or a daisy, facing -Z."""
     front = (0, 0, -1)
-    m = Art()
+    m = Relief()
+
+    def ribbon(path, widths, normals, tint, edge):
+        """A soft band of cloth, thick enough to catch the light, with a paler woven edge."""
+        rings = []
+        for i, (p, w) in enumerate(zip(path, widths)):
+            before, after = path[max(0, i-1)], path[min(len(path)-1, i+1)]
+            along = unit(sub(after, before))
+            wide = unit(normals[i])
+            out = cross(along, wide)
+            ring = []
+            for u, h in ((-1, 0), (-.93, .5), (-.8, .5), (-.4, .42), (0, .36), (.4, .42), (.8, .5), (.93, .5), (1, 0), (.93, -.5), (.4, -.42), (0, -.36), (-.4, -.42), (-.93, -.5)):
+                fold = .018*w/.05*sin(u*3.1+i*.5)
+                ring.append(m.point(add(p, mul(wide, u*w), mul(out, h*.012+fold)), paint(edge if abs(u) > .79 else tint, .93+.12*cos(u*3+i*.6)+(.06 if h > 0 else -.12))))
+            rings.append(ring)
+        for low, high in zip(rings, rings[1:]):
+            m.strip(high, low)
+        m.cap(rings[0])
+        m.cap(rings[-1][::-1])
+    tint, edge = "5b93b8", "cfe0e2"
     for side in (-1, 1):
-        loop = [(0, 0, 0), (side * .09, .075, -.012), (side * .17, .055, -.018), (side * .175, -.03, -.018),
-                (side * .09, -.055, -.012), (0, -.006, 0)]
-        for offset, radius, color in ((0, .02, BLUE), (-.012, .009, "63aee0")):
-            m.pipe([add(p, (0, 0, offset)) for p in loop], radius, color, 8)
-        tail = [(side * .015, -.015, 0), (side * .06, -.09, -.01), (side * .065, -.17, -.004)]
-        m.pipe(tail, .024, BLUE, 8, taper=lambda t: .7 + .5 * t)
-    m.ball((0, 0, -.015), (.042, .045, .03), GOLD, 14)
-    save(m, "tea_bow")
+        # Each loop is a full bow of cloth: out along the back, around, and in again at the front.
+        path = smooth_path([(0, 0, .012), (side*.07, .042, .03), (side*.145, .062, .028), (side*.183, .04, -.004), (side*.15, .014, -.038), (side*.075, .004, -.036), (0, 0, -.014)], 4)
+        n = len(path)-1
+        ribbon(path, [.018+.036*sin(pi*i/n)**.7 for i in range(n+1)], [(side*.25*sin(pi*i/n), -1, 0) for i in range(n+1)], tint, edge)
+        tail = smooth_path([(side*.004, -.01, -.006), (side*.036, -.06, -.02), (side*.052, -.12, -.008), (side*.075, -.185, -.018)], 5)
+        ribbon(tail, [.016+.02*(i/(len(tail)-1))**.6 for i in range(len(tail))], [(1, side*.35, 0)]*len(tail), tint, edge)
+    m.profile((0, .033, -.012), [(-.066, .018, .75), (-.056, .031, .95), (-.033, .035, 1.05), (-.01, .031, 1), (0, .018, .85)], "4d86ad", 24,
+              deform=lambda p, a, i, c: ((p[0]*(1+.07*sin(6*a)), p[1], -.012+(p[2]+.012)*(1+.07*sin(6*a))), mul(c, 1+.12*sin(6*a))))
+    m.save("market/tea_bow")
     m, rng = Art(), Random(2)
     for side in (-1, 1):
         m.leaf((0, -.03, .012), (side, -.6, 0), front, .15, .07, LEAF, cup=.2, droop=0, veins=3, vein="c6d684")

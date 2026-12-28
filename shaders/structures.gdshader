@@ -35,6 +35,12 @@ void fragment() {
 	float grain = pigment_noise(paper * 97.0);
 	float fade = 1.0 - smoothstep(0.007, 0.04, length(fwidth(paper)));
 	vec3 base = oak_tone(COLOR.rgb) * (0.93 + 0.14 * wash + fade * (0.062 * (stroke - 0.5) + 0.052 * (grain - 0.5)));
+	// Sparse, crisp strokes of a loaded brush, lighter and darker, where no other texture is.
+	float bare = 1.0 - step(1.5, abs(UV.x));
+	vec2 sweep = vec2(paper.x * 9.0 + 0.7 * wash, paper.y * 34.0 + 2.6 * wash);
+	float dab = value_noise(sweep);
+	float gap = smoothstep(0.42, 0.62, value_noise(paper * 6.5 + 17.0));
+	base *= 1.0 + bare * fade * gap * (0.11 * smoothstep(0.66, 0.74, dab) - 0.1 * (1.0 - smoothstep(0.24, 0.31, dab)));
 	// Map material only to authored surfaces, leaving nails and reliefs clean.
 	if (UV.x > 1.5 && UV.x < 2.5) {
 		// Planks that run away from the player, along Z.

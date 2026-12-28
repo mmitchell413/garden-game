@@ -2,7 +2,7 @@
 The grip is at the origin, blades extend along -Z. Each shear half is
 built about its pivot so both blades and finger loops rotate together.
 """
-from math import cos, sin, tau
+from math import cos, pi, sin, tau
 from garden_kit import Model, O, X, Y, Z, add, mul, paint
 
 ASH = "b07843"
@@ -131,15 +131,26 @@ def soft_brush():
     band(m,-.166,.03,BRASS,.01)
     band(m,-.142,.025,BRASS,.008)
 
-    def lock(pos, t, i, tint):
-        # Shallow furrows gather the hair into locks towards the tip.
-        wave = 1+.07*cos(6*t+i*.35)*min(i,4)/4
-        shade = .93+.09*cos(6*t+i*.35)
-        return (pos[0]*wave,pos[1]*wave,pos[2]),mul(tint,shade)
-    m.profile(O,[(-.18,.025,.72),(-.2,.034,.9),(-.232,.043,1),(-.262,.043,1.03),(-.287,.034,1.05)],
-              "d9b98a",24,Z,deform=lock)
-    m.profile(O,[(-.284,.0355,.94),(-.3,.0285,1),(-.316,.018,1.06),(-.328,.005,1.12)],
-              "e89a12",24,Z,deform=lock)
+    # The core stands behind a coat of separate locks, which part a little and meet in a pollen-dipped tip.
+    m.profile(O,[(-.176,.024,.6),(-.21,.034,.68),(-.25,.037,.72),(-.29,.026,.78),(-.314,.009,.85)],"c79a66",22,Z)
+    for ring, count, swell, reach in ((0, 13, 1.0, .322), (1, 9, .7, .33)):
+        for i in range(count):
+            a = tau*(i+.5*ring)/count
+            k = i*2.4+ring
+            path = []
+            for j in range(9):
+                t = j/8
+                r = (.0225+.0215*sin(pi*min(1,t*1.12)**.85))*swell*(1-.86*t**5)
+                twist = a+.16*sin(k)*t+.1*sin(5*t+k)
+                path.append(((r*cos(twist),r*sin(twist),-.176-(reach-.176+.006*sin(k*3))*t),(.0082+.0045*sin(pi*t))*(1-.84*t**4)*swell**.3,.84+.24*t))
+            def dipped(p, b, j, tint):
+                # Fine hairs run along each lock. The dip has an uneven edge.
+                hair = 1+.07*cos(4*b+k)
+                end = p[2] < -.288+.007*sin(k*2.3)
+                near = p[2] < -.279+.007*sin(k*2.3)
+                tone = mul((.95,.68,.2),1.03) if end else mul((.93,.76,.42),1) if near else tint
+                return p, mul(tone,hair*(1 if not end else .93+.1*(j-6)/2))
+            m.sweep(path,("e3c79c","d6b484","edd6b0")[i%3],10,X,deform=dipped)
     m.save("soft_brush")
 
 

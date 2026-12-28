@@ -112,6 +112,28 @@ static func _spin(point: Vector2, side: int, sides: int) -> Vector3:
 	return Vector3(cos(angle) * point.x, point.y, sin(angle) * point.x)
 
 
+## Which way the grain of a marked board runs, by the marks of tools/models/garden_kit.py.
+const GRAIN := {2: Vector3.BACK, 22: Vector3.RIGHT, 23: Vector3.UP}
+
+
+## The marks that choose a painted texture. Boards that were turned get the mark of their new way.
+static func _turned_marks(arrays: Array, turn: Basis) -> PackedVector2Array:
+	var marks := PackedVector2Array()
+	if arrays[Mesh.ARRAY_TEX_UV]:
+		marks = arrays[Mesh.ARRAY_TEX_UV]
+	else:
+		marks.resize(arrays[Mesh.ARRAY_VERTEX].size())
+	var now := {}
+	for mark: int in GRAIN:
+		var way: int = (turn * GRAIN[mark]).abs().max_axis_index()
+		now[mark] = [22, 23, 2][way]
+	for i in marks.size():
+		var mark := roundi(marks[i].x)
+		if now.has(mark) and now[mark] != mark and absf(marks[i].x - mark) < 0.01:
+			marks[i].x = now[mark]
+	return marks
+
+
 ## Joins everything drawn under a node into one mesh with a surface for each color, so a
 ## model made of many parts is quick to draw.
 static func fused(root: Node3D) -> ArrayMesh:
@@ -130,6 +152,7 @@ static func fused(root: Node3D) -> ArrayMesh:
 		var arrays := part_node.mesh.surface_get_arrays(0)
 		var plain := []
 		plain.resize(Mesh.ARRAY_MAX)
+		plain[Mesh.ARRAY_TEX_UV] = _turned_marks(arrays, place.basis)
 		for channel: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_INDEX]:
 			plain[channel] = arrays[channel]
 		var source := ArrayMesh.new()

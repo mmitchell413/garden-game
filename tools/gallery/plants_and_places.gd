@@ -218,7 +218,7 @@ static func lamp_glass() -> ShaderMaterial:
 
 static func _fire() -> ShaderMaterial:
 	if not _flame:
-		_flame = Paint.toon(Color("f77f2a"), Color("ff9a2e")).duplicate()
+		_flame = PieceModel.fire_finish()
 	return _flame
 
 
@@ -235,7 +235,7 @@ static func places() -> Array[Exhibit]:
 		var kit: Dictionary = BoundaryKit.REGIONS[style]
 		all.append(Exhibit.of("Gates and fences", "%s gate" % style.capitalize(), "BoundaryKit.REGIONS[\"%s\"]" % style, func() -> Node3D:
 			var root := Node3D.new()
-			GardenKit.part(root, kit.gate, GardenKit.Finish.JOINERY, Color.WHITE)
+			Paint.part(root, GardenKit.mesh(kit.gate), Color.WHITE).material_override = PieceModel.painted_finish()
 			return root))
 		all.append(Exhibit.of("Gates and fences", "%s lantern" % style.capitalize(), kit.lantern.resource_path, func() -> Node3D:
 			var root := Node3D.new()
