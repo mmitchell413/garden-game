@@ -685,19 +685,16 @@ func _be_neighborly(own: Gnome) -> void:
 		return 0
 	_check(await _wait_for(func() -> bool: return hearth.call() != 0, 5.0), "a hearth in the cottage")
 	var which := str(hearth.call())
+	# It is dark at six in the morning, so the fire burns by itself.
 	if _slot == 3:
-		Session.homely("light", which)
+		Session.homely("kettle", which)
 	await _seconds(0.7)
-	_check(market.call().folk.fire.is_empty(), "nobody lights it from the garden")
+	_check(market.call().folk.fire.is_empty(), "nobody reaches it from the garden")
 	own.position = MapData.ROOM + Vector3(-0.6 + _slot * 0.8, 0.1, 0.4)
 	await _seconds(0.7)
 	if _slot == 3:
-		Session.homely("light", which)
-	_check(await _wait_for(func() -> bool: return not market.call().folk.fire.is_empty(), 4.0), "a guest lights the fire")
-	await _seconds(0.5)
-	if _slot == 3:
 		Session.homely("kettle", which)
-	_check(await _wait_for(func() -> bool: return market.call().folk.fire["kettle"] > 0.0, 4.0), "and hangs the kettle")
+	_check(await _wait_for(func() -> bool: return market.call().folk.fire.get("kettle", -1.0) > 0.0, 4.0), "a guest hangs the kettle")
 	if _role == "host":
 		market.call().folk.fire["kettle"] -= 1.0
 	await _seconds(0.4)
