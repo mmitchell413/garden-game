@@ -253,6 +253,11 @@ def feathers(cover):
             tip = tip + m * (.009 - .004 * up)
             wide = 2 * reach * abs(far.z - middle) / count * 1.45
             cover.leaf(root - n * .003, tip, h, wide, scale(tone, edge), None, .007 - .003 * up, bend=max(0, (half - (root + tip) * .5).dot(h)) + .002, spot=(number * .618) % 1, rows=5, across=5)
+    # Pale ones along the middle of her belly.
+    for i in range(9):
+        for k in range(-3, 4):
+            number += 1
+            cover.lay(-.03 - .031 * i, pi + .17 * k + .085 * (i % 2), .088, .056, scale(mix(BROWN, SAND, .7), CREAM), .008, 0, .006, number)
     # Small pale ones on her thighs, and under the root of her tail.
     for side, s in (("l", -1), ("r", 1)):
         hip, hock = at("leg_" + side), at("hock_" + side)
