@@ -1,4 +1,4 @@
-# Garden Game
+# Gnomegrown
 
 A cozy gardening game for one to four garden gnomes, made with Godot 4.8. Plants
 follow real biology, scaled so that a season lasts 28 days.

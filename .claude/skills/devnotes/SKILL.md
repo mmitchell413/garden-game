@@ -1,6 +1,6 @@
 ---
 name: devnotes
-description: List, review, reproduce or fix Matt's in-game developer notes (F1) in Garden Game, and look at or play the running game through the dev bridge. Use when asked about devnotes, dev notes, or issues and changes reported from inside the game.
+description: List, review, reproduce or fix Matt's in-game developer notes (F1) in Gnomegrown, and look at or play the running game through the dev bridge. Use when asked about devnotes, dev notes, or issues and changes reported from inside the game.
 argument-hint: (optional) a note id; default is every waiting note
 ---
 

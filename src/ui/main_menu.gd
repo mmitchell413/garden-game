@@ -11,7 +11,7 @@ signal start_over_chosen
 const MODEL_SPIN := 0.5
 const LOGO := preload("res://assets/ui/brand/logo.png")
 ## The widest the logo is drawn, and the space kept around it.
-const LOGO_WIDTH := 680.0
+const LOGO_WIDTH := 960.0
 const LOGO_MARGIN := 32.0
 ## The height that has room for everything.
 const FULL_HEIGHT := 880.0
@@ -44,7 +44,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = CozyTheme.create()
 	_logo.texture = LOGO
-	_logo.accessibility_name = "Garden Gnomes"
+	_logo.accessibility_name = "Gnomegrown"
 	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

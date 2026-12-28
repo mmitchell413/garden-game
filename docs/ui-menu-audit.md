@@ -1,4 +1,4 @@
-# Garden Gnomes · UI and menu audit
+# Gnomegrown · UI and menu audit
 
 26 December 2026 · Godot 4.8 · dev at `51635b2` plus the local Play and games, picnic and cottage pieces
 
