@@ -561,7 +561,7 @@ func _tell_visit() -> void:
 	if not Session.garden:
 		return
 	var who := NeighborDay.visitor(Session.clock.day, Session.weather)
-	var is_here := who != "" and NeighborDay.now(who)["at"] == NeighborDay.At.GARDEN
+	var is_here: bool = who != "" and NeighborDay.now(who)["at"] == NeighborDay.At.GARDEN
 	if is_here and not _has_visit and _waiting_toast == "":
 		_waiting_toast = "%s has come by to see your garden, and is waiting inside the gate." % Neighbor.find(who).title
 	_has_visit = is_here
