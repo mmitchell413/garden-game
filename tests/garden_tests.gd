@@ -29,6 +29,7 @@ func _ready() -> void:
 	_test_patches()
 	_test_building()
 	_test_decor()
+	_test_wallpaper()
 	_test_decor_anywhere()
 	_test_old_decorations()
 	_test_gathering()
@@ -677,6 +678,45 @@ func _test_decor() -> void:
 	_check(not garden.decorate("picket_fence", end, end + Vector3(-1.0, 0, 1.3), 0.0, false).is_empty(), "fences turn corners at any angle")
 	_check(garden.decorate("picket_fence", spot, end, 0.0, false).is_empty(), "but never lie on top of each other")
 	_equal(DecorSpots.joined(garden, end, false)[1], Vector3.ZERO, "a corner leads nowhere on its own")
+
+
+func _test_wallpaper() -> void:
+	_equal(Wallpaper.all().size(), 12, "a dozen wallpapers")
+	for paper in Wallpaper.all():
+		_check(paper.sheet() != null and paper.cost > 0 and paper.note != "", paper.id + " has a sheet, a price and a note")
+		_equal(paper.sample().get_size(), Vector2.ONE * Wallpaper.SAMPLES.get_height(), paper.id + " has a sample")
+	for wall in 4:
+		_equal(Wallpaper.wall_facing(Vector3.BACK.rotated(Vector3.UP, wall * PI / 2.0)), wall, "walls count in quarter turns")
+	var garden := Garden.new()
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	garden.market.coins = 100
+	var roses := Wallpaper.find("roses").cost
+	var check := Wallpaper.find("picnic").cost
+	guest.apply_patch(garden.hang_paper("roses", 1))
+	_equal(garden.market.coins, 100 - roses, "paper costs coins")
+	_equal(guest.paper_on(1), "roses", "friends see it")
+	_check(garden.hang_paper("roses", 1).is_empty(), "the same paper is not hung twice")
+	guest.apply_patch(garden.hang_paper("picnic", 1))
+	_equal(garden.market.coins, 100 - check, "old paper is paid back in full")
+	guest.apply_patch(garden.hang_paper("picnic", Wallpaper.EVERY_WALL))
+	_equal(garden.market.coins, 100 - check * 4, "the whole room pays only for the other walls")
+	guest.apply_patch(garden.hang_paper("", 2))
+	_check(garden.paper_on(2) == "" and guest.paper_on(2) == "" and garden.market.coins == 100 - check * 3, "paper comes down for its price")
+	_check(garden.hang_paper("", 2).is_empty(), "a bare wall has nothing to take down")
+	garden.market.coins = 0
+	_check(garden.hang_paper("roses", 2).is_empty() and garden.why_not_paper("roses", 2).contains("%d coins" % roses), "no overdrafts")
+	garden.market.coins = 100
+	garden.hang_paper("moths", 2, 7)
+	_check(garden.hang_paper("roses", 0, 7).is_empty() and garden.hang_paper("", 0, 7).is_empty(), "a guest leaves the host's walls alone")
+	_equal(garden.walls_to_paper("roses", Wallpaper.EVERY_WALL, 7), [2] as Array[int], "also when papering the whole room")
+	for bad: Array in [["nonsense", 0], ["roses", 4], ["roses", -2], ["", 9]]:
+		_check(garden.hang_paper(bad[0], bad[1]).is_empty(), "nonsense is refused: %s" % [bad])
+	var saved := garden.to_dictionary()
+	_equal(Garden.from_dictionary(saved).walls, garden.walls, "walls are saved")
+	saved["walls"] = {0: {"paper": "gone", "by": 1, "paid": 5}, 9: garden.walls[1], 1: garden.walls[1], 3: "x"}
+	_equal(Garden.from_dictionary(saved).walls.keys(), [1], "and what makes no sense is left out")
+	saved.erase("walls")
+	_check(Garden.from_dictionary(saved).walls.is_empty(), "older saves have bare walls")
 
 
 func _test_decor_anywhere() -> void:
@@ -2606,7 +2646,61 @@ func _decorate_room(gnome: Gnome, press: InputEventAction) -> void:
 	builder._unhandled_input(press)
 	builder._unhandled_input(release)
 	_equal(Session.garden.layout.pieces.size(), count, "a click where two panels meet buys nothing")
+	await _paper_room(gnome, press)
 	builder.close()
+
+
+func _paper_room(gnome: Gnome, press: InputEventAction) -> void:
+	var builder := gnome.builder
+	var room := get_tree().get_first_node_in_group(&"papered_room")
+	Session.garden.market.coins = 200
+	press.action = "tool_8"
+	builder._unhandled_input(press)
+	_check(builder.is_papering(), "the eighth key opens the wallpapers")
+	gnome.face(0.0)
+	gnome.pitch = 0.15
+	gnome.walk(Vector2.ZERO, false, 1.0 / 60)
+	gnome.belt._look()
+	await get_tree().physics_frame
+	builder._aim()
+	_equal(builder.wall, 0, "looking ahead finds the wall by the bed")
+	_equal(room._tried[0], builder.paper.id, "a roll is held up against it")
+	_check(builder.prompt_text().contains("whole room"), "the prompt offers all four walls: " + builder.prompt_text())
+	press.action = "next_seed"
+	builder._unhandled_input(press)
+	_check(builder.paper == Wallpaper.all()[1] and room._tried[0] == builder.paper.id, "the next paper takes its place")
+	press.action = "use_tool"
+	builder._unhandled_input(press)
+	_equal(Session.garden.paper_on(0), builder.paper.id, "a press hangs it")
+	_equal(room._papers[0], builder.paper.id, "and the room shows it")
+	builder._aim()
+	_check(room._tried[0] == "" and builder.prompt_text().contains("Take down"), "then it can come down: " + builder.prompt_text())
+	press.action = "right_tool"
+	builder._unhandled_input(press)
+	_equal(Session.garden.walls.size(), 4, "the turn key papers the whole room")
+	Session.hang_paper("", 0)
+	builder._aim()
+	_equal(room._tried[0], "", "a wall that was just cleared stays bare for a look")
+	Session.hang_paper("", Wallpaper.EVERY_WALL)
+	_equal(Session.garden.market.coins, 200, "every coin comes back")
+	var told: Array[String] = []
+	var listen := func(text: String) -> void: told.append(text)
+	Session.told.connect(listen)
+	Session.garden.market.coins = builder.paper.cost * 3
+	builder._aim()
+	_check(builder.prompt_text().contains("Hang") and builder.prompt_text().contains("the whole room costs"), "too few coins for the whole room is said: " + builder.prompt_text())
+	builder._unhandled_input(press)
+	_check(Session.garden.walls.is_empty() and told.size() == 1 and told[0].contains("the whole room costs"), "and said again when it is asked for: %s" % [told])
+	Session.told.disconnect(listen)
+	Session.garden.market.coins = 200
+	press.action = "build"
+	builder._unhandled_input(press)
+	_check(not builder.is_open and room._tried.all(func(paper: String) -> bool: return paper == ""), "putting the plans away rolls the paper up")
+	builder._unhandled_input(press)
+	_check(builder.is_open and builder.is_papering(), "and the same key brings the walls back")
+	press.action = "tool_7"
+	builder._unhandled_input(press)
+	_check(not builder.is_papering() and room._tried.all(func(paper: String) -> bool: return paper == ""), "another group rolls the paper up")
 
 
 ## Points at the bed and walks onto it the way a player does.
