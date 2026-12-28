@@ -227,8 +227,8 @@ func _bend(upper: String, lower: String, end: String, to: Vector3, pole: Vector3
 		bent += Vector3.UP * 0.35
 		side = (bent - way * bent.dot(way)).normalized()
 		joint = from + way * along + side * bow
-	# Elbows bend back and knees bend forward, around the same axis.
-	var across := way.cross(side) * (-1.0 if upper.begins_with("arm") else 1.0)
+	# Elbows and a bird's heels bend back and knees bend forward, around the same axis.
+	var across := way.cross(side) * (1.0 if upper.begins_with("thigh") else -1.0)
 	_aim(upper, joint - from, _rest[lower] - _rest[upper], across)
 	_aim(lower, from + way * reach - joint, _rest[end] - _rest[lower], across)
 	_places[end] = from + way * reach

@@ -75,6 +75,9 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 | `chatter` | 0.9 | Small friendly red squirrel greeting, five or six quick soft round chirps in a row, low in pitch for a squirrel. Close-up, dry recording, quiet and cute, not shrill, not angry. |
 | `nibble` | 1.3 | Squirrel nibbling a dry pinecone with tiny teeth, light quick crisp nibbles with small pauses. Close-up, dry recording, very quiet and cozy, no mouth sounds. |
 | `scratch` | 1.2 | Small paws digging quickly in loose garden soil, soft light scratching and a few crumbs of earth. Close-up, dry recording, gentle. |
+| `quack` | 0.9 | Friendly female mallard duck greeting somebody she knows, two short soft round quacks, the second one quieter, low and warm. Close-up, dry recording, cute, not loud, not harsh, one duck only. |
+| `mutter` | 1.1 | One contented duck muttering quietly to itself while feeding, a low soft quick chuckle of tiny quacks. Close-up, dry recording, very quiet and cozy. |
+| `flap` | 1.2 | Small duck standing up and flapping its wings five or six times, soft airy feathered wing beats, then still. Close-up, dry recording, gentle, no quacking, no water. |
 | `voice` | 1.3 | Small friendly storybook gnome mumbling a short cheerful wordless greeting, warm gentle murmur, no real words. Close-up, dry recording. |
 | `thunder` | 5 | Soft low thunder rolling far away behind hills, slow and cozy, no crack. |
 | `cue_sprout` | 1.6 | Two soft rising kalimba notes, warm and simple, short game chime. |
@@ -109,4 +112,4 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 | `loop_fire` | 22 | Small cozy campfire burning low, soft warm crackle and gentle flutter of flames, a few quiet pops, steady. Close-up, no loud snaps. |
 | `loop_hive` | 22 | Low soft hum of a contented honeybee hive, many small bees murmuring together, warm and steady, far from alarming. |
 
-`chirr`, `huff` and `munch` (Pebble) and `chatter`, `nibble` and `scratch` (Hazel) are still the computer-made stand-ins of `tools/sounds/make_sounds.py`. Their prompts above have not been run yet.
+`chirr`, `huff` and `munch` (Pebble) and `chatter`, `nibble` and `scratch` (Hazel), and `quack`, `mutter` and `flap` (Puddle) are still the computer-made stand-ins of `tools/sounds/make_sounds.py`. Their prompts above have not been run yet.

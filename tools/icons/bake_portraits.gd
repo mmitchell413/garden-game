@@ -13,6 +13,7 @@ const BACKDROPS := {
 	"junior": [Color("cfe4e2"), Color("6f9ba0"), Color("f3e6c0")],
 	"pebble": [Color("e6e2ae"), Color("8fa05e"), Color("f2d27a")],
 	"hazel": [Color("dbe6cf"), Color("5f8f86"), Color("f4ead0")],
+	"puddle": [Color("d3e6e4"), Color("5f97a0"), Color("f0cf6a")],
 	"clover": [Color("f8e6bd"), Color("d3a268"), Color("f6f0e0")],
 }
 
@@ -52,7 +53,7 @@ func _ready() -> void:
 			middle = Vector3(0.0, 0.4, 0.0)
 			camera.size = 1.0
 		else:
-			var pet: PetModel = ZenModel.new() if id == "zen" else TurtleModel.new() if id == "pebble" else HazelModel.new() if id == "hazel" else JuniorModel.new()
+			var pet: PetModel = ZenModel.new() if id == "zen" else TurtleModel.new() if id == "pebble" else HazelModel.new() if id == "hazel" else DuckModel.new() if id == "puddle" else JuniorModel.new()
 			sitter = pet
 			view.add_child(pet)
 			pet.pose = PetModel.Pose.SIT
@@ -70,6 +71,9 @@ func _ready() -> void:
 			elif id == "hazel":
 				camera.size = 1.0
 				middle = Vector3(0.0, 0.68, -0.05)
+			elif id == "puddle":
+				camera.size = 1.12
+				middle = Vector3(0.0, 0.50, -0.10)
 		camera.look_at_from_position(middle + Vector3(-0.55, 0.12, -1.0) * 5.0, middle)
 		for i in 3:
 			await get_tree().process_frame

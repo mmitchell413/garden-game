@@ -4,7 +4,7 @@ extends Node
 ## that, so that run.sh can do them side by side.
 
 const FPS := 60
-const PARTS := ["nose", "pets", "pebble", "hazel"]
+const PARTS := ["nose", "pets", "pebble", "hazel", "puddle"]
 
 var _checks := 0
 var _failures := 0
@@ -45,6 +45,12 @@ func _ready() -> void:
 		await _test_hazel_meeting()
 		await _test_hazel_stash()
 		await _test_hazel_nest()
+	if "puddle" in parts:
+		_test_fish_sense()
+		await _test_puddle_meeting()
+		await _test_puddle_swim()
+		await _test_puddle_fish()
+		await _test_puddle_nest()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures else 0)
 
@@ -595,6 +601,161 @@ func _test_hazel_nest() -> void:
 	Session.send_wave()
 	await _run(8.0)
 	_check(not hazel._is_in_nest() and Pet._flat(hazel.position, _world.own_gnome().position) < 5.0, "and comes when called")
+	Session.garden.layout.pieces.erase(nest)
+	await _end()
+
+
+func _test_fish_sense() -> void:
+	var records: Dictionary[String, int] = {}
+	var day := 3
+	var kinds := Market.FISH.unmet(records, day)
+	_check(kinds.size() > 1, "there are fish to find on day %d" % day)
+	for i in kinds.slice(1):
+		records[Market.FISH.IDS[i]] = Market.FISH.MIN_CM[i]
+	for i in 8:
+		var once := records.duplicate()
+		_check(Market.FISH.land(once, day, "new").index == kinds[0], "the fish that Puddle shows is the one still missing")
+	for i in 20:
+		var before := records.duplicate()
+		var caught := Market.FISH.land(before, day, "bigger")
+		_check(caught.best and not caught.first and caught.cm <= Market.FISH.MAX_CM[caught.index], "or one bigger than the record")
+	for i in kinds:
+		records[Market.FISH.IDS[i]] = Market.FISH.MAX_CM[i]
+	_check(Market.FISH.outgrown(records, day).is_empty() and Market.FISH.land(records, day, "bigger").cm > 0, "the largest of all is the end of that")
+	var market := Market.new()
+	market.fish_found = {"place": "hollow", "day": 4, "kind": "new"}
+	var fresh := Market.new()
+	fresh.restore_friends(market.to_dictionary().friends)
+	_check(fresh.fish_found == market.fish_found, "what she found is saved")
+	fresh.restore_friends({"bonds": {}, "fish_found": {"place": 3, "day": "x", "kind": "new"}})
+	_check(fresh.fish_found.is_empty(), "nonsense is left out")
+
+
+func _test_puddle_meeting() -> void:
+	Session.start_solo(GnomeProfile.create("Moss", 0))
+	Place.here = Place.find("seaside")
+	_world = World.new()
+	add_child(_world)
+	_world.enter()
+	await get_tree().physics_frame
+	var puddle := _world._puddle
+	var market := Session.garden.market
+	var map := Place.here.map()
+	for i in 5:
+		market.fish_records[Market.FISH.IDS[i]] = 10
+	await _run(0.5)
+	_check(not puddle.visible, "five kinds of fish are not enough")
+	market.fish_records[Market.FISH.IDS[5]] = 10
+	_put(map.duck_spot() + map.pond.direction_to(map.duck_spot()) * 1.4)
+	await _run(1.5)
+	_check(puddle.visible and puddle._duck.swim > 0.9 and puddle.position.y > MapData.WATER_LEVEL - 0.2, "with the sixth a duck floats on the pond")
+	_check(Pet._flat(puddle.position, _world.own_gnome().position) < Pet.REACH, "near enough to reach from the bank")
+	Session.stroke_pet("puddle")
+	await _run(1.0)
+	_check(market.bond("puddle") == 1 and Session.meeting_spot("puddle") == Vector2.INF, "she joins")
+	_put(map.pond + map.pond.direction_to(map.fishing_bank) * (map.pond_radius + 8.0))
+	await _run(12.0)
+	_check(Pet._flat(puddle.position, _world.own_gnome().position) < puddle.leash + 1.5 and puddle._duck.swim < 0.1, "and comes ashore")
+	await _end()
+
+
+func _test_puddle_swim() -> void:
+	await _begin({"zen": 1, "puddle": 2})
+	Session.command_companion("zen", "away")
+	var puddle := _world._puddle
+	var map := Place.here.map()
+	var out := map.pond.direction_to(map.fishing_bank)
+	_put(map.pond + out * (map.pond_radius + 1.2))
+	await _run(1.0)
+	puddle._swim_wait = 0.5
+	var last := [puddle.position, 0.0, 9.0, {}]
+	var measure := func() -> bool:
+		last[1] = maxf(last[1], last[0].distance_to(puddle.position))
+		last[0] = puddle.position
+		if puddle._duck.swim > 0.99:
+			last[2] = minf(last[2], puddle.position.y)
+			last[3][puddle.model.pose] = true
+		return false
+	await _run(60.0, measure)
+	_check(last[1] < 0.3, "she gets everywhere on foot or afloat, %.2f m at most in one step" % last[1])
+	_check(last[3].size() >= 2, "she has things to do in the water: %s" % [last[3].keys()])
+	_check(last[2] > MapData.WATER_LEVEL - 0.25, "and never sinks, %.2f at the lowest" % last[2])
+	# Straight over the pond to a gnome on the other side, between the boulders.
+	var near := Vector3.INF
+	var far := Vector3.INF
+	for i in 24:
+		var way := Vector2.from_angle(i * TAU / 24.0) * (map.pond_radius + 1.0)
+		near = map.on_ground(map.pond + way)
+		far = map.on_ground(map.pond - way)
+		if puddle.can_walk(near, far, map) and puddle._is_comfortable(near, map):
+			break
+	puddle._leave_water()
+	puddle._settle(PetModel.Pose.STAND, 1.0)
+	puddle.position = near
+	last[0] = near
+	last[1] = 0.0
+	puddle._swim_wait = 99.0
+	_put(Vector2(far.x, far.z))
+	var swam := [false]
+	await _run(22.0, func() -> bool:
+		measure.call()
+		swam[0] = swam[0] or puddle._duck.swim > 0.9
+		return Pet._flat(puddle.position, _world.own_gnome().position) < 2.5)
+	_check(swam[0] and Pet._flat(puddle.position, _world.own_gnome().position) < 3.0 and last[1] < 0.3, "a pond in between is no obstacle")
+	# Under ice she stays ashore.
+	puddle._is_frozen = true
+	puddle._ice_check = INF
+	_check(not puddle._go_swimming(_world.own_gnome(), map) and not puddle.can_walk(puddle.position, puddle._afloat(map.on_ground(map.pond), map), map), "ice keeps her out")
+	await _end()
+
+
+func _test_puddle_fish() -> void:
+	await _begin({"zen": 1, "puddle": 3})
+	Session.command_companion("zen", "away")
+	var puddle := _world._puddle
+	var market := Session.garden.market
+	var map := Place.here.map()
+	var out := map.pond.direction_to(map.fishing_bank)
+	Session.clock.day = 4
+	while Market.FISH.spawns(Place.here.id, Session.clock.day, Session.weather.garden_seed) or Session.weather.snow_depth(Session.clock.day, 12.0) > 0.0:
+		Session.clock.day += 1
+	_check(Session.fish_sense() == "", "on a quiet day a trusted friend finds nothing")
+	market.bonds["puddle"] = 5
+	_check(Session.fish_sense() == "new" and not Session.has_fish_point(), "a best friend does")
+	_put(map.pond + out * (map.pond_radius + 16.0))
+	await _run(8.0)
+	_check(not puddle._is_posted and market.helped == "" and puddle._hinted == market.nights, "from afar she only looks that way")
+	_put(map.pond + out * (map.pond_radius + 1.0))
+	await _run(1.0)
+	puddle._look_wait = 0.5
+	await _run(25.0, func() -> bool: return puddle._is_posted)
+	_check(puddle._is_posted and Pet._flat(puddle.position, puddle._fish_at()) < 1.6, "she paddles to the fish")
+	_check(market.helped == "puddle" and Session.has_fish_point(), "it is her day, and there are bubbles now")
+	for i in Market.FISH.unmet(market.fish_records, Session.clock.day).slice(1):
+		market.fish_records[Market.FISH.IDS[i]] = 5
+	var known := market.fish_records.size()
+	Session._rods[Session.own_id()] = true
+	Session.cork = Session.FloatState.BITE
+	Session._use_rod(Session.own_id(), Session.FloatState.BITE)
+	_check(market.fish_records.size() == known + 1 and Session.fish_sense() == "" and not Session.has_fish_point(), "and the line catches what she found")
+	await _run(6.0)
+	_check(not puddle._is_posted, "then she is free again")
+	await _end()
+
+
+func _test_puddle_nest() -> void:
+	await _begin({"zen": 1, "puddle": 4})
+	Session.command_companion("zen", "away")
+	var puddle := _world._puddle
+	puddle._hinted = Session.garden.market.nights
+	_put(Vector2(8, 16))
+	var nest := _own_place("reed_nest", Vector2(10.5, 18), 2.6)
+	await _run(1.0)
+	await _run(150.0, func() -> bool: return puddle._is_in_nest() and puddle.model.pose == PetModel.Pose.SLEEP)
+	_check(puddle._is_in_nest() and puddle.model.pose == PetModel.Pose.SLEEP, "Puddle sleeps in her nest")
+	Session.send_wave()
+	await _run(8.0)
+	_check(not puddle._is_in_nest() and Pet._flat(puddle.position, _world.own_gnome().position) < 5.0, "and comes when called")
 	Session.garden.layout.pieces.erase(nest)
 	await _end()
 

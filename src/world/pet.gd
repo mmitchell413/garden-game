@@ -2,7 +2,7 @@ class_name Pet
 extends Node3D
 ## An animal who keeps the gardeners company. The host's game decides where it goes and passes it on,
 ## so everybody sees the same animal. It walks where its gnome has walked, which keeps it off walls
-## and out of the beds, and picks a dry spot close by to rest. Zen, Junior, Pebble and Hazel
+## and out of the beds, and picks a dry spot close by to rest. Zen, Junior, Pebble, Hazel and Puddle
 ## each have habits of their own.
 
 enum Mode { REST, STROLL, TRAIL, LEAD, NEST, LEAVE }
@@ -27,7 +27,7 @@ const BERTH := 0.34
 ## How much room two animals leave each other.
 const ELBOW_ROOM := 1.15
 ## The places made for the animals. Nobody else lies down there.
-const NESTS: Array[String] = ["willow_basket", "dog_cushion", "flowerpot_hide", "hollow_stump"]
+const NESTS: Array[String] = ["willow_basket", "dog_cushion", "flowerpot_hide", "hollow_stump", "reed_nest"]
 ## It goes to its own place when that is this close to its gnome, and stays there until the gnome is
 ## farther off than the leash.
 const NEST_REACH := 7.5
@@ -729,6 +729,16 @@ static func _is_wet(at: Vector3, map: MapData) -> bool:
 	return at.y < MapData.WATER_LEVEL + 0.03 and (map.pond_distance(point) < 0.4 or not map.is_dry(point))
 
 
+## Water that it never goes into, not even on its way.
+func _keeps_out(at: Vector3, map: MapData) -> bool:
+	return _is_wet(at, map)
+
+
+## Walls that are there for gnomes only.
+func _open_to_it() -> Array[RID]:
+	return []
+
+
 static func _is_indoors(at: Vector3) -> bool:
 	return at.y < -20.0
 
@@ -759,7 +769,7 @@ func can_walk(from: Vector3, to: Vector3, map: MapData) -> bool:
 		var at := _ground(from.lerp(to, float(i) / steps), height)
 		if not at.is_finite() or absf(at.y - height) > 0.34:
 			return false
-		if not _is_indoors(at) and (_is_wet(at, map) or _is_planted(at)):
+		if not _is_indoors(at) and (_keeps_out(at, map) or _is_planted(at)):
 			return false
 		height = at.y
 	return absf(to.y - height) < 0.5
@@ -769,7 +779,7 @@ func _is_blocked(from: Vector3, to: Vector3) -> bool:
 	var space := get_world_3d().direct_space_state
 	for height in needs_open:
 		var up := Vector3.UP * height
-		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from + up, to + up, Gnome.WORLD_LAYER)).is_empty():
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from + up, to + up, Gnome.WORLD_LAYER, _open_to_it())).is_empty():
 			return true
 	return false
 
@@ -797,12 +807,13 @@ func _way_beside(at: Vector3, map: MapData, beside: float, berth: float) -> Pack
 	room.shape = SphereShape3D.new()
 	(room.shape as SphereShape3D).radius = 0.26
 	room.collision_mask = Gnome.WORLD_LAYER
+	room.exclude = _open_to_it()
 	var space := get_world_3d().direct_space_state
 	for x in range(grid.region.position.x, grid.region.end.x):
 		for y in range(grid.region.position.y, grid.region.end.y):
 			var cell := Vector2i(x, y)
 			var ground := map.on_ground(Vector2(cell) * CELL)
-			var is_open := not _is_wet(ground, map) and not _is_planted(ground) and not _is_by_a_bed(ground, berth)
+			var is_open := not _keeps_out(ground, map) and not _is_planted(ground) and not _is_by_a_bed(ground, berth)
 			if is_open:
 				room.transform.origin = ground + Vector3.UP * 0.5
 				is_open = space.intersect_shape(room, 1).is_empty()

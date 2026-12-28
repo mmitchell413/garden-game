@@ -50,7 +50,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 59
+const PROTOCOL := 60
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -404,7 +404,7 @@ func _stroke_pet(id: String, by: int) -> void:
 
 
 ## Where a companion waits to be met in this garden: Junior at the gate, Pebble under her leaf,
-## Hazel on the old stump. Vector2.INF when it is not here.
+## Hazel on the old stump, Puddle on her pond. Vector2.INF when it is not here.
 func meeting_spot(id: String) -> Vector2:
 	if garden.market.has_companion(id):
 		return Vector2.INF
@@ -414,6 +414,8 @@ func meeting_spot(id: String) -> Vector2:
 		return Market.PEBBLE_SPOT
 	if id == "hazel" and Place.here.id == Market.HAZEL_PLACE and garden.market.cones_left:
 		return Market.HAZEL_SPOT
+	if id == "puddle" and Place.here.id == Market.PUDDLE_PLACE and garden.market.is_duck_waiting():
+		return Place.here.map().duck_spot()
 	return Vector2.INF
 
 
@@ -430,6 +432,38 @@ func pet_helped(id: String, friend: int, words: String, gift := false) -> void:
 	_spread_patch({"market": market.to_dictionary()})
 	_say_to(friend, words)
 	save_garden()
+
+
+## A companion hints at something for whoever it is with. That is not their help for the day yet.
+func pet_noticed(id: String, friend: int, words: String) -> void:
+	if is_host() and garden.market.helper() == id:
+		_say_to(friend, words)
+
+
+## What Puddle senses in this pond today: a "new" kind of fish, one "bigger" than before, or "".
+func fish_sense() -> String:
+	var market := garden.market
+	if garden.fished_on == clock.day:
+		return ""
+	var found := market.fish_found
+	if found.get("place") == Place.here.id and found.get("day") == clock.day:
+		return found.kind
+	var is_best := market.bond("puddle") >= Market.BEST
+	if not is_best and not has_fish_point():
+		return ""
+	if not Market.FISH.unmet(market.fish_records, clock.day).is_empty():
+		return "new"
+	return "bigger" if is_best and not Market.FISH.outgrown(market.fish_records, clock.day).is_empty() else ""
+
+
+## She has reached the fish. Whoever casts there today catches it.
+func show_fish(friend: int) -> void:
+	var kind := fish_sense()
+	if not is_host() or kind == "":
+		return
+	var market := garden.market
+	market.fish_found = {"place": Place.here.id, "day": clock.day, "kind": kind}
+	pet_helped("puddle", friend, "Puddle has found a fish %s!\nCast your line beside her." % ("you've never caught" if kind == "new" else "bigger than your record"))
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -951,7 +985,11 @@ func _photograph(id: int, guest: int, day: int, place: String, hour: float, eyes
 
 
 func has_fish_point() -> bool:
-	return garden.fished_on != clock.day and Market.FISH.spawns(Place.here.id, clock.day, weather.garden_seed)
+	if garden.fished_on == clock.day:
+		return false
+	# Puddle finds one even when nobody else sees a bubble.
+	var found := garden.market.fish_found
+	return (found.get("place") == Place.here.id and found.get("day") == clock.day) or Market.FISH.spawns(Place.here.id, clock.day, weather.garden_seed)
 
 
 func _track_rod(id: int, pose: Dictionary) -> void:
@@ -991,8 +1029,13 @@ func _use_rod(id: int, expected: int) -> void:
 	elif cork == FloatState.BITE:
 		_set_float(FloatState.IDLE, 0.0)
 		garden.fished_on = clock.day
-		var caught := Market.FISH.land(garden.market.fish_records, clock.day)
+		var was_waiting := garden.market.is_duck_waiting()
+		var found := garden.market.fish_found
+		var caught := Market.FISH.land(garden.market.fish_records, clock.day, found.kind if found.get("place") == Place.here.id and found.get("day") == clock.day else "")
+		if garden.market.is_duck_waiting() and not was_waiting:
+			garden.market.unheard = "A brown duck has been watching you fish. She has settled on the pond in Seaside Terrace."
 		_spread_patch({"market": garden.market.to_dictionary(), "fish": caught, "fished_on": garden.fished_on})
+		_pass_on_news()
 		save_garden()
 
 
@@ -1335,6 +1378,8 @@ func _start_new_day() -> void:
 		notes.push_front("A golden dog is sitting by the garden gate in Cottage Hollow. He seems to be waiting for somebody.")
 	if garden.market.is_stump_bare():
 		notes.push_front("Somebody small and red is watching the old stump by the gate of Mossy Wood. Leave %d pinecones there." % Market.HAZEL_CONES)
+	if garden.market.is_duck_waiting() and garden.market.gardens.has(Market.PUDDLE_PLACE) and clock.day % 3 == 0:
+		notes.push_front("A brown duck is waiting for somebody on the pond in Seaside Terrace.")
 	sleepers.clear()
 	_clock_sync_left = CLOCK_SYNC_INTERVAL
 	for id in _guest_ids():

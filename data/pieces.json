@@ -613,5 +613,15 @@
 		"name": "portrait of Hazel", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["hazel", 5],
 		"hangs": true, "tall": 0.82, "foot": [0.7, 0.15], "cost": 0, "craft": {"wood": 2, "clay": 1},
 		"note": "She sat still for exactly one pinecone. Hangs on a cottage wall."
+	},
+	"reed_nest": {
+		"name": "reed nest", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["puddle", 4],
+		"tall": 0.8, "foot": [1.15, 1.15], "cost": 0, "craft": {"straw": 3, "willow": 2, "moss": 1},
+		"note": "Puddle naps in here when you are close by. She lined it with her own down."
+	},
+	"puddle_portrait": {
+		"name": "portrait of Puddle", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["puddle", 5],
+		"hangs": true, "tall": 0.82, "foot": [0.7, 0.15], "cost": 0, "craft": {"wood": 2, "clay": 1},
+		"note": "She thought the brush was a cattail. Hangs on a cottage wall."
 	}
 }
