@@ -67,6 +67,13 @@ func play_at(sound: String, at: Vector3, louder := 0.0, bus := "Effects", pitch 
 	_start(player, sound, louder, bus, pitch)
 
 
+## One note of an instrument, so many half steps from middle C. Always exactly in tune.
+func play_note(sound: String, at: Vector3, steps: float, louder := 0.0) -> void:
+	var player := _placed[_next_placed]
+	play_at(sound, at, louder)
+	player.pitch_scale = pow(2.0, steps / 12.0)
+
+
 ## A neighbor's murmur, in a voice of their own.
 func speak(neighbor: String, at: Vector3) -> void:
 	play_at("voice", at, 0.0, "Effects", lerpf(0.8, 1.25, float(absi(hash(neighbor)) % 100) / 100.0))

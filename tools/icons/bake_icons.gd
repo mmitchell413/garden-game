@@ -99,7 +99,7 @@ func _make(id: String) -> Node3D:
 			models.call("add_flames", model, id, load("res://src/world/paint.gd").call("toon", Color("f77f2a"), Color("ff9a2e"), 0.4))
 		var moving: GDScript = load("res://src/world/moving_decor.gd")
 		if moving.moves(kind):
-			var parts: Node3D = moving.new()
+			var parts: Node3D = moving.call("create", kind)
 			model.add_child(parts)
 			parts.call("setup", 0, {"kind": id, "stand": Vector3.ZERO, "turn": 0.0})
 		return model

@@ -155,6 +155,19 @@ their back to it by themselves. Small things such as a vase or a candle go on to
 and on the wall shelf. The cottage clock tells the time of the garden, and the stone hearth
 lights itself when it gets dark.
 
+**Fairy garden** holds 24 pieces small enough for somebody you never see. Put three different ones
+within a few steps of each other and the windows light up at night. With six, look for footprints after
+rain and a door left ajar. With nine, a small parcel turns up now and then and goes straight to your
+inventory. Nobody needs feeding, and nothing goes wrong if you forget them. The tiny wall door, book
+stairs and dollhouse do the same indoors.
+
+More sets for the garden: a jetty and reeds for the pond, things to play music on, a camp under the
+stars, gutters and wheels for rainy days, hedges that take two months to grow into a snail or a teapot,
+and a few toys that belong to one season. For the cottage there are hobbies (an easel for your own
+photos, a cabinet that fills with your wild finds, a cushion for your biggest crop), instruments, a
+bath, a bread oven and three things for Zen. Ceiling lamps and mobiles hang from the ceiling: look up
+to place them.
+
 Open **Journal → Ribbons** for eight shared garden goals. Select a rosette to see
 how to earn it and what is still missing. Your ribbons hang on the wooden rack
 at the entrance to the market green. Face the rack and press **E** to browse
@@ -601,6 +614,11 @@ have it are skipped, so it only touches the ones you rebuilt.
 Run `furniture_seats.py`, `furniture_tables.py` and `furniture_rooms.py` in `tools/models/` the
 same way for the furniture. They share their joinery, cushions and painted flowers in `furniture.py`,
 and take a selection after `--`. Keep the boxes in `src/world/furniture_solids.gd` in step with them.
+
+The fairy garden and the sets that came with it are in `fairy_homes.py`, `fairy_garden.py`,
+`outdoor_sets.py`, `weather_garden.py`, `hobby_sets.py` and `home_sets.py`, which take a selection in
+the same way. Their moving parts, water and lights are in `src/world/set_decor.gd` and what
+they are solid with is in `src/world/set_solids.gd`. A new pivot in a model needs the same number there.
 
 Run `blender --background --python tools/models/play.py` to build the play trail, picnic
 and cottage entry pieces. Run `blender --background --python tools/models/pantry.py`

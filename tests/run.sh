@@ -51,6 +51,7 @@ launch village res://tests/village_tests.tscn
 launch gallery res://tests/gallery_tests.tscn
 launch devnotes res://tests/devnotes_tests.tscn
 launch devconsole res://tests/devconsole_tests.tscn
+launch sets --fixed-fps 60 res://tests/sets_tests.tscn
 launch zen --fixed-fps 60 res://tests/zen_tests.tscn
 launch junior --fixed-fps 60 res://tests/junior_tests.tscn
 finish

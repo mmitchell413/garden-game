@@ -4,7 +4,7 @@ extends RefCounted
 ## A move number keeps two simultaneous presses from taking both sides of a turn.
 
 const KINDS := ["seed_pairs", "bee_and_snail", "ring_toss"] + PlayProp.KINDS
-const SEATED := ["seed_pairs", "bee_and_snail", "wooden_scales", "matchbox_cart"]
+const SEATED := ["seed_pairs", "bee_and_snail", "wooden_scales", "matchbox_cart"] + SetToys.SEATED
 const TARGETS := {"seed_pairs": 8, "bee_and_snail": 9, "ring_toss": 25}
 const LINES := [7, 56, 448, 73, 146, 292, 273, 84]
 const SEEDS := ["radish", "carrot", "peas", "daisy"]

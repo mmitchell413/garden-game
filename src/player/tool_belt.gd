@@ -529,12 +529,22 @@ func room_prompt() -> String:
 
 ## Look along a lane or down at a square. The same eye ray works at every table height.
 func _find_game() -> void:
+	var nearest := INF
 	for id in Session.garden.layout.pieces:
 		var piece := Session.garden.layout.pieces[id]
 		if _gnome.is_sitting and piece.kind not in Minigame.SEATED:
 			continue
 		if piece.kind in Minigame.KINDS:
+			if piece.kind in SetToys.SEATED and Session.seated.get(_gnome.peer_id, Session.NO_SEAT).x != id:
+				continue
 			var pose := BuildView.pose_of(piece).affine_inverse()
+			if piece.kind in SetToys.KINDS:
+				# These can stand close together, so the closest one in view counts.
+				var at := SetToys.aimed(piece.kind, pose * global_position, pose.basis * -global_basis.z)
+				if at.x >= 0.0 and at.x < nearest and Minigame.in_reach(piece.kind, pose * _gnome.position):
+					nearest = at.x
+					Session.aiming = Vector2i(id, int(at.y))
+				continue
 			var index := Minigame.target(piece.kind, pose * global_position, pose.basis * -global_basis.z, pose * _gnome.position)
 			if index != Minigame.NO_TARGET:
 				Session.aiming = Vector2i(id, index)
@@ -555,6 +565,8 @@ func game_prompt() -> String:
 	var kind := Session.garden.layout.kind_of(id).id
 	if kind in Minigame.KINDS:
 		var round_now := Session.games[id] if Session.games.has(id) else Minigame.new(kind)
+		if kind in SetToys.KINDS:
+			return "" if round_now.busy() else SetToys.prompt(Session.garden, id, SetToys.step_of(id, Session.garden.layout.pieces[id]), Session.aiming.y, SetDecor.has_photos())
 		return round_now.prompt(Session.aiming.y)
 	var game: Skittles = Session.lanes.get(Session.aiming.x)
 	if Session.aiming.y == Skittles.RESET and (not game or game.can_play(Skittles.RESET)):

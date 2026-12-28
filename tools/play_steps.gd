@@ -118,6 +118,23 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 					await _frames(30)
 					return true
 			return false
+		"play":
+			# Uses a toy or an instrument, as if it was looked at from right beside it.
+			for id in Session.garden.layout.pieces:
+				if Session.garden.layout.pieces[id]["kind"] == words[1]:
+					var piece: Dictionary = Session.garden.layout.pieces[id]
+					Session.play_game(id, words[2].to_int() if words.size() > 2 else 0, BuildView.pose_of(piece).origin if piece.has("stand") else _own().position)
+					await _frames(4)
+					return true
+			return false
+		"piece":
+			# Changes what is written down about the first piece of a kind, such as its age.
+			for id in Session.garden.layout.pieces:
+				if words.size() > 3 and Session.garden.layout.pieces[id]["kind"] == words[1]:
+					Session.garden.layout.pieces[id][words[2]] = str_to_var(words[3])
+					await _frames(40)
+					return true
+			return false
 		"alone":
 			# Asks every companion to stay out of the picture.
 			for id: String in Market.COMPANIONS:
@@ -146,6 +163,13 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				return false
 			for material in RawMaterial.all():
 				Session.garden.market.materials[material.id] = rest.to_int()
+		"trophies":
+			# Fills the journal with this many wild finds and one record pumpkin.
+			if not Session.is_host():
+				return false
+			for id: String in preload("res://src/garden/local_finds.gd").FINDS.keys().slice(0, rest.to_int()):
+				Session.garden.market.finds[id] = 1
+			Session.garden.market.sizes["pumpkin"] = Species.find("pumpkin").biggest * 0.8
 		"click":
 			return await _click(rest)
 		"type":

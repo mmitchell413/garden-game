@@ -850,7 +850,7 @@ func _test_special_materials() -> void:
 		_check(hidden.all(opened.is_discovered), "they stay known when the %s is used up and the garden saved" % kind.title)
 	var both := Market.new()
 	both.materials = {"shells": 4, "beeswax": 1}
-	_equal(both.recipes_brought_by("beeswax").size(), 5, "a shell lamp that is known already is not new")
+	_equal(both.recipes_brought_by("beeswax").size(), 7, "a shell lamp that is known already is not new")
 	for place in Place.all():
 		var wilds := WildNodes.new()
 		wilds.scatter(place.map(), 5, 31)
@@ -2904,11 +2904,14 @@ func _test_minigames() -> void:
 func _test_play_props() -> void:
 	for kind: String in PlayProp.KINDS:
 		var game := Minigame.new(kind)
-		_check(not game.play(-1) and not game.play(3), "invalid cue ignored for " + kind)
-		var pose := MovingDecor.new()
+		_check(not game.play(-1) and not game.play(99), "invalid cue ignored for " + kind)
+		var home := Node3D.new()
+		var pose := MovingDecor.create(PieceKind.find(kind))
+		home.add_child(pose)
 		pose.setup(0, {"kind": kind})
-		_check(pose.get_child_count() > 0, "a complete icon for " + kind)
-		pose.free()
+		# The boats of a bowl only come out when they sail.
+		_check(pose.get_child_count() > 0 or kind == "boat_bowl", "a complete icon for " + kind)
+		home.free()
 	var stage := Minigame.new("snail_theatre")
 	for side in [-1, 1]:
 		var eye := Vector3(0, 1, side * 1.3)

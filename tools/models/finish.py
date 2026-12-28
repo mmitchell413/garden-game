@@ -210,7 +210,7 @@ def main():
     for path in files[share::shares]:
         name, place = path.stem, path.relative_to(OUT)
         folder = place.parts[0] if len(place.parts) > 1 else ""
-        if folder in SKIP_FOLDERS or name in SKIP or (folder == "crops" and name.endswith("_leaf")) or name.endswith("wing"):
+        if folder in SKIP_FOLDERS or name in SKIP or (folder == "crops" and name.endswith("_leaf")) or name.endswith(("wing", "_pane", "_water", "_glass")):
             continue
         if args and not any(a in place.as_posix() for a in args):
             continue

@@ -62,6 +62,8 @@ var cuts_corners := 0.35
 var lost_at := LOST
 ## How high above the ground it needs an open way.
 var needs_open: Array[float] = [0.42, 0.95]
+## How it lies in its nest, turned from the front of it.
+var nest_turn := PI
 ## How far in front of its nest it goes in and out, or 0 where every side is open.
 var nest_door := 0.0
 ## How it waits to be met.
@@ -405,7 +407,7 @@ func _nest_is_there() -> bool:
 		return WinterEvening.burns(Session.garden, Place.here.id, _nest_id, Session.clock.day, Session.clock.hour) \
 				and WinterEvening.warm_spots(Session.garden, _nest_id).any(func(spot: Vector3) -> bool: return _flat(spot, _nest_at) < 0.05)
 	var piece: Dictionary = Session.garden.layout.pieces.get(_nest_id, {})
-	return piece.get("kind") == nest_kind and _flat(_lying_on(piece), _nest_at) < 0.05 and absf(angle_difference(piece["turn"] + PI, _nest_yaw)) < 0.05
+	return piece.get("kind") == nest_kind and _flat(_lying_on(piece), _nest_at) < 0.05 and absf(angle_difference(piece["turn"] + nest_turn, _nest_yaw)) < 0.05
 
 
 ## Whether it lies in a nest with only one way out. It can also have been told to stay there earlier.
@@ -419,7 +421,7 @@ func _is_shut_in() -> bool:
 		if piece["kind"] == nest_kind and _flat(position, _lying_on(piece)) < 0.3 and absf(position.y - _lying_on(piece).y) < 1.0:
 			_nest_id = piece_id
 			_nest_at = _lying_on(piece)
-			_nest_yaw = piece["turn"] + PI
+			_nest_yaw = piece["turn"] + nest_turn
 			_is_by_fire = false
 			return true
 	return false
@@ -468,7 +470,7 @@ func _head_for_nest(gnome: Gnome, map: MapData) -> bool:
 			nearest = gap
 			_nest_id = piece_id
 			_nest_at = spot
-			_nest_yaw = piece["turn"] + PI
+			_nest_yaw = piece["turn"] + nest_turn
 	if not _nest_at.is_finite():
 		return false
 	_nest_at = _ground(_nest_at, _nest_at.y)
