@@ -72,10 +72,11 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 | `chirr` | 0.8 | Small friendly turtle making one short soft low chirr, a tiny round creaky hum, warm and content. Close-up, dry recording, quiet, cute, not a frog. |
 | `huff` | 0.8 | Small box turtle pulling into its shell, one soft short breath of air puffed out, then a tiny hollow wooden tap as the shell closes. Close-up, dry recording, gentle, quiet, not a snake hiss. |
 | `munch` | 1.4 | Small turtle slowly nibbling a crisp lettuce leaf, three soft gentle crunchy bites. Close-up, dry recording, quiet and cozy, no slurping, no wet mouth sounds. |
-| `chatter` | 0.9 | Small friendly red squirrel greeting, five or six quick soft round chirps in a row, low in pitch for a squirrel. Close-up, dry recording, quiet and cute, not shrill, not angry. |
+| `munch`, versions 1 and 4 | 1.4 | Three slow separate crunches of crisp lettuce, a small animal biting and chewing gently, crunch, crunch, crunch. Close-up dry studio recording, no background noise, no wet mouth sounds. |
+| `chatter` | 1.1 | Small cute squirrel making five soft round clucking chirps, chuk chuk chuk, low pitched, mellow and friendly. Close-up, dry recording, not shrill, no hiss, not angry. |
 | `nibble` | 1.3 | Squirrel nibbling a dry pinecone with tiny teeth, light quick crisp nibbles with small pauses. Close-up, dry recording, very quiet and cozy, no mouth sounds. |
-| `scratch` | 1.2 | Small paws digging quickly in loose garden soil, soft light scratching and a few crumbs of earth. Close-up, dry recording, gentle. |
-| `quack` | 0.9 | Friendly female mallard duck greeting somebody she knows, two short soft round quacks, the second one quieter, low and warm. Close-up, dry recording, cute, not loud, not harsh, one duck only. |
+| `scratch` | 1.2 | Foley of a rabbit digging in dirt, rapid repeated paw scrapes through crumbly garden soil, steady quick rhythm, eight scrapes. Close-up, dry, clear. |
+| `quack` | 1.2 | Female mallard duck says two short soft quacks close together, quack quack, warm and low, then silence. Starts after a tiny pause. Close-up, dry recording, one duck only, friendly, not harsh. |
 | `mutter` | 1.1 | One contented duck muttering quietly to itself while feeding, a low soft quick chuckle of tiny quacks. Close-up, dry recording, very quiet and cozy. |
 | `flap` | 1.2 | Small duck standing up and flapping its wings five or six times, soft airy feathered wing beats, then still. Close-up, dry recording, gentle, no quacking, no water. |
 | `voice` | 1.3 | Small friendly storybook gnome mumbling a short cheerful wordless greeting, warm gentle murmur, no real words. Close-up, dry recording. |
@@ -112,4 +113,4 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 | `loop_fire` | 22 | Small cozy campfire burning low, soft warm crackle and gentle flutter of flames, a few quiet pops, steady. Close-up, no loud snaps. |
 | `loop_hive` | 22 | Low soft hum of a contented honeybee hive, many small bees murmuring together, warm and steady, far from alarming. |
 
-`chirr`, `huff` and `munch` (Pebble) and `chatter`, `nibble` and `scratch` (Hazel), and `quack`, `mutter` and `flap` (Puddle) are still the computer-made stand-ins of `tools/sounds/make_sounds.py`. Their prompts above have not been run yet.
+Lessons from the companions: a first wording full of "soft", "gentle" and "quiet" gave squeaky chirps, a cut-off quack and digging that was only hiss. Saying what is heard and how often ("quack quack", "eight scrapes", "foley of") fixed all three.
