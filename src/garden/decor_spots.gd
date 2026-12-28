@@ -307,8 +307,12 @@ static func _why_not_in_room(garden: Garden, kind: PieceKind, piece: Dictionary,
 		return "This one belongs outdoors"
 	if kind.hangs:
 		return _why_not_on_wall(kind, piece)
+	# What stands on a shelf can touch the wall behind it.
+	var is_on_wall := garden.layout.pieces.values().any(func(below: Dictionary) -> bool:
+		return is_free(below) and PieceKind.find(below["kind"]).hangs and is_on(piece, below))
+	var room := WALLS if is_on_wall else ROOM_HALF
 	for corner in foot.grown(-LEEWAY).corners():
-		if absf(corner.x) > ROOM_HALF.x or absf(corner.y) > ROOM_HALF.y:
+		if absf(corner.x) > room.x or absf(corner.y) > room.y:
 			return "Too close to the wall"
 	if piece["stand"].y < -0.1 or piece["stand"].y > ROOM_HEIGHT:
 		return "Out of reach"

@@ -32,6 +32,8 @@ const FLAT_ENOUGH := 0.6
 const FROM_WALL := 0.4
 ## The same for what has its back to it, such as a mouse door.
 const FROM_TRUNK := 0.11
+## The gap behind furniture with its back to a wall.
+const BEHIND := 0.1
 ## Holding the key turns a piece again and again after a moment.
 const TURN_WAIT := 0.35
 const TURN_REPEAT := 0.08
@@ -651,11 +653,19 @@ func _ground_looked_at() -> Vector3:
 		_is_backed = _in_hand().is_backed
 		if _is_backed:
 			_turn = atan2(away.x, away.z)
-		var beside: Vector3 = hit["position"] + away * (FROM_TRUNK if _is_backed else FROM_WALL)
+		var beside: Vector3 = hit["position"] + away * _from_wall()
 		hit = _cast(beside, beside + Vector3.DOWN * 8.0)
 		if hit.is_empty() or hit["normal"].y < FLAT_ENOUGH:
 			return UNSEEN
 	return hit["position"] - _origin()
+
+
+## How far from a wall or a trunk the middle of the piece in hand stands. Furniture goes right up
+## to it.
+func _from_wall() -> float:
+	if not _is_backed:
+		return FROM_WALL
+	return FROM_TRUNK if _in_hand().is_small else _in_hand().foot.y / 2.0 + BEHIND
 
 
 ## What a line meets first, looking past everything that stands free, apart from tables while

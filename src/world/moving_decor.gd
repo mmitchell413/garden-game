@@ -9,7 +9,12 @@ extends Node3D
 const PART := "res://assets/models/structures/%s.glb"
 const MOVES: Array[String] = ["garden_gate", "whirligig", "sundial", "bubble_stone", "rocking_chair", "toadstool_seat",
 	"swing_seat", "hanging_basket", "wind_bells", "frog_spout", "clay_stove", "willow_tunnel", "wishing_well",
-	"shell_chime", "bamboo_tipper", "peapod_seesaw", "pinecone_skittles", "twig_washline", "boot_scraper"]
+	"shell_chime", "bamboo_tipper", "peapod_seesaw", "pinecone_skittles", "twig_washline", "boot_scraper", "tall_clock"]
+## The middle of the face of the tall clock, and where its pendulum hangs. It swings once a second
+## each way.
+const DIAL := Vector3(0.0, 1.36, 0.147)
+const PENDULUM := Vector3(0.0, 1.12, 0.06)
+const PENDULUM_ANGLE := 0.09
 const AXLE_HEIGHT := Vector3(0, 0.42, 0)
 ## How close a gnome comes before the gate opens, and how far it swings.
 const GATE_REACH := 1.5
@@ -93,6 +98,7 @@ var _pea: MeshInstance3D
 var _pins: Array[MeshInstance3D] = []
 var _handle: MeshInstance3D
 var _hedgehog: MeshInstance3D
+var _hands: Array[MeshInstance3D] = []
 var _game: GamePieces
 var _toy: PropMotion
 static var _idle_lane := Skittles.new()
@@ -129,6 +135,9 @@ func setup(id: int, piece: Dictionary) -> void:
 	match _kind.id:
 		"twig_washline":
 			_part = _add("line_washing", Vector3.UP * 0.416)
+		"tall_clock":
+			_part = _add("clock_pendulum", PENDULUM)
+			_hands = [_add("clock_hour_hand", DIAL), _add("clock_minute_hand", DIAL)]
 		"boot_scraper":
 			_part = _add("boot_brush", Vector3.UP * 0.07)
 		"peapod_seesaw":
@@ -197,6 +206,8 @@ func _process(delta: float) -> void:
 	match _kind.id:
 		"twig_washline":
 			_part.rotation.x = 0.12 * _wind() * sin(_time * 2.1) if _id and not Settings.less_motion else 0.0
+		"tall_clock":
+			_tell_time()
 		"boot_scraper":
 			_scrub(delta)
 		"peapod_seesaw":
@@ -237,6 +248,14 @@ func _process(delta: float) -> void:
 			_dress_tunnel()
 		"wishing_well":
 			_drip(delta)
+
+
+## The hands show the hour of the garden, and ten past ten in a picture.
+func _tell_time() -> void:
+	var hour := Session.clock.hour if _id else 10.15
+	_hands[0].rotation.z = -TAU * fposmod(hour / 12.0, 1.0)
+	_hands[1].rotation.z = -TAU * fposmod(hour, 1.0)
+	_part.rotation.z = PENDULUM_ANGLE * sin(_time * PI) if _id and not Settings.less_motion else 0.0
 
 
 ## Both riders follow the same pivot. A little pea rolls over to the vacant seat.

@@ -11,7 +11,7 @@ const DATA := preload("res://data/pieces.json")
 const GROUPS: Array[String] = ["beds", "paths", "water", "supports", "covers", "wildlife", "decor"]
 ## The sorts of decoration, in the order the build menu and the Craft page show them.
 const SHELVES: Dictionary[String, String] = {
-	"seats": "Seats and tables", "lights": "Lights and fire", "fences": "Fences and gates", "pots": "Pots and planters",
+	"seats": "Seats", "tables": "Tables and desks", "storage": "Cupboards and shelves", "lights": "Lights and fire", "fences": "Fences and gates", "pots": "Pots and planters",
 	"stone": "Stone and water", "yard": "Yard art", "play": "Play and games", "comforts": "Home comforts",
 	"pantry": "Kitchen and pantry", "tiny": "Tiny neighbors", "keepsakes": "Keepsakes",
 	"pets": "For your companions", "wildlife": "Wildlife homes",

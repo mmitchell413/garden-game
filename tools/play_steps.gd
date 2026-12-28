@@ -173,6 +173,11 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			if words.size() < 4 or _own() == null:
 				return false
 			await _look_at(Vector3(words[1].to_float(), words[2].to_float(), words[3].to_float()))
+		"view":
+			if words.size() < 7 or _own() == null:
+				return false
+			_view_from(words)
+			await _frames(3)
 		"ground":
 			if words.size() < 3 or _own() == null:
 				return false
@@ -537,3 +542,20 @@ func _stand_by_node(kind: String) -> bool:
 		await _frames(20)
 		return true
 	return false
+
+
+## A camera of its own, without the gnome or anything on screen in front of it.
+func _view_from(words: PackedStringArray) -> void:
+	var camera := main.get_node_or_null(^"PictureCamera") as Camera3D
+	if not camera:
+		camera = Camera3D.new()
+		camera.name = "PictureCamera"
+		main.add_child(camera)
+	var at := Vector3(words[1].to_float(), words[2].to_float(), words[3].to_float())
+	var to := Vector3(words[4].to_float(), words[5].to_float(), words[6].to_float())
+	var origin := MapData.ROOM if _own().position.y < MapData.ROOM.y + 5.0 else Vector3.ZERO
+	camera.fov = words[7].to_float() if words.size() > 7 else 60.0
+	camera.look_at_from_position(origin + at, origin + to)
+	camera.make_current()
+	_own().hide()
+	main._hud.hide()
