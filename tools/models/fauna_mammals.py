@@ -8,11 +8,12 @@ from critter import (Creature, Vector, blend, cos, dabs, pi, sin, smooth, sqrt, 
 
 class Mammal:
     def __init__(self, name, *, hips, chest, rump, belly, ribs, head, skull, muzzle, legs, tail, voxel, triangles=9500,
-                 neck=.9, waist=0.0, cheeks=.0, arms=None, feet=(1.0, 1.0), stance=.62, brow=.3, hands=True, fine=False, grip=24.0):
+                 neck=.9, waist=0.0, cheeks=.0, arms=None, feet=(1.0, 1.0), stance=.62, brow=.3, hands=True, fine=False, grip=24.0, low=.35, flare=.0):
         """In gnome heights. "hips" and "chest" are [height, z] of the spine's ends, "head" the middle
         of the skull. "rump", "belly" and "ribs" are radii, "skull" is [wide, tall, long]. "muzzle" is
         [length, wide, tall, drop]. "legs" is [thigh, shin, paw] radii. "tail" is [links, length,
-        radii from root to tip, rise]."""
+        radii from root to tip, rise]. "low" is how high on the rump it begins.
+        "flare" widens the root of a long snout, so that it grows out of the face."""
         self.name = name
         hips, chest, head = (Vector((0, *at)) for at in (hips, chest, head))
         self.hips, self.chest, self.head, self.skull, self.muzzle = hips, chest, head, skull, muzzle
@@ -22,7 +23,7 @@ class Mammal:
         joints = {"hips": (None, hips), "waist": ("hips", middle), "chest": ("waist", chest.lerp(middle, .25)),
                   "neck": ("chest", chest + Vector((0, ribs * .25, -ribs * .45))), "head": ("neck", head + Vector((0, -skull[1] * .2, skull[2] * .45)))}
         links, length, *tail_radii, rise = tail
-        root = hips + Vector((0, rump * .35, rump * .82))
+        root = hips + Vector((0, rump * low, rump * .82))
         self.tail_at = [root + Vector((0, rise * length * (i / max(1, links)), length * i / max(1, links))) for i in range(links + 1)]
         for i in range(links):
             joints["tail_%d" % i] = ("tail_%d" % (i - 1) if i else "hips", self.tail_at[i])
@@ -53,7 +54,7 @@ class Mammal:
         snout, wide, tall, drop = muzzle
         for i in range(7):
             t = i / 6
-            r = 1 - .45 * t
+            r = 1 - .45 * t + flare * (1 - t) ** 2
             m.ball("head", head + Vector((0, -skull[1] * .18 - drop * t, -skull[2] * .55 - (snout) * t)), 1.0, (wide * r, tall * r, wide * r))
         for s in (-1, 1):
             if cheeks:
@@ -80,6 +81,9 @@ class Mammal:
     def _paw(self, bone, at, r, long):
         m = self.model
         m.ball(bone, (at.x, r * .72, at.z), r, (1, .72, 1.05))
+        if long > 1.4:
+            # The sole reaches all the way to the toes.
+            m.limb(bone, (at.x, r * .62, at.z), (at.x, r * .50, at.z - r * long * .95), r * .84, r * .74, (1, .66, 1), 7)
         for toe in (-1, 0, 1):
             m.ball(bone, (at.x + toe * r * .58, r * .46, at.z - r * long * (1.12 - .14 * abs(toe))), r * .46, (.9, 1, 1.15 * long))
 
@@ -192,15 +196,24 @@ class Mammal:
 
 
 def fur(p, size, amount=.5):
-    """Soft locks that follow the back, from -amount to amount."""
-    return amount * (dabs(p.x / size * .23 + p.y / size * .14, p.z / size * .30, 6, 3, .20, .60) - .4)
+    """Fine soft locks that follow the back, from -amount to amount."""
+    a = dabs(p.x / size * .36 + p.y / size * .22, p.z / size * .52, 6, 3, .26, .56)
+    b = dabs(p.x / size * .25 - p.y / size * .33 + .4, p.z / size * .41 + .3, 6, 3, .24, .60)
+    return amount * (.42 * a + .30 * b - .28)
 
 
-def mouse(name, brown="b5845a", dark="8c6243", flank="cf9a63", white="f3e9da", ear="a77a58", tail=None, low=0.0, size=1.0, ears=1.0):
-    """"tail" is the color of its upper side, for one with a white side below, and "low" how much
+def flecks(p, size):
+    """Pale tips scattered through a rough coat, from 0 to 1."""
+    a = dabs(p.x / size * .42 + p.y / size * .27, p.z / size * .62, 6, 3, .30, .46)
+    b = dabs(p.x / size * .31 - p.y / size * .38 + .3, p.z / size * .50 + .2, 6, 3, .28, .50)
+    return max(.8 * a, .65 * b)
+
+
+def mouse(name, brown="b5845a", dark="8c6243", flank="cf9a63", white="f3e9da", ear="a77a58", tail=None, low=0.0, size=1.0, ears=1.0, nose=1.0, long=.42):
+    """"nose" and "long" are the lengths of its snout and its tail. "tail" is the color of its upper side, for one with a white side below, and "low" how much
     farther up its sides the white reaches."""
     m = Mammal(name, hips=(.150, .125), chest=(.135, -.055), rump=.100, belly=.098, ribs=.080, head=(.190, -.165), skull=(.072, .066, .080),
-               muzzle=(.050, .040, .034, .010), legs=(.040, .018, .018), tail=(7, .42, .013, .005, -.10), voxel=.0066, neck=.95, waist=.015, feet=(1.1, 2.1), brow=.32, fine=True)
+               muzzle=(.050 * nose, .040, .034, .010), legs=(.040, .018, .018), tail=(7, long, .013, .005, -.10), voxel=.0066, neck=.95, waist=.015, feet=(1.1, 2.1), brow=.32, fine=True)
     pink = "e3aa9b"
 
     def coat(p, n, own, t):
@@ -212,7 +225,7 @@ def mouse(name, brown="b5845a", dark="8c6243", flank="cf9a63", white="f3e9da", e
         c = blend(c, white, m.share(own, "head") * smooth(-.012 + low * .06, -.030 + low * .06, q.y + .10 * (q.z + .10)))
         return blend(c, pink, max(m.share(own, "foot", "wrist"), m.share(own, "hock") * .5) * smooth(.040, .024, p.y))
     m.cover(coat)
-    m.ears(.052 * ears, .058 * ears, .010, .044, .096, ear, "e0a797", lean=.42, back=.12)
+    m.ears(.052, .058, .010, .044 * ears, .096 * ears, ear, "e0a797", lean=.42, back=.12)
     m.eyes(1.0, .30, .0195, "2a1a18", .95, z=-.02)
     m.nose((.0098, .008, .008), "d98c84")
     m.whiskers(.085, "8a7467", spread=.55, thick=.0013)
@@ -228,7 +241,7 @@ def wood_mouse():
 def digger(name, velvet="4d4650", sheen="7b7080", pink="e2a196", muzzle=(.095, .044, .036, .012), tail=(2, .085, .017, .009, .55), bare=.145, spade=1.0, eyes=True):
     """A mole. "bare" is how far from the middle of its head the snout loses its fur."""
     m = Mammal(name, hips=(.150, .165), chest=(.150, -.080), rump=.135, belly=.150, ribs=.150, head=(.150, -.215), skull=(.098, .090, .105),
-               muzzle=muzzle, legs=(.042, .026, .028), arms=(.070, .050, .026), tail=tail, voxel=.0085, neck=1.05, feet=(1.0, 1.4), stance=.86, brow=0, hands=False)
+               muzzle=muzzle, legs=(.042, .026, .028), arms=(.070, .050, .026), tail=tail, voxel=.0085, neck=1.05, feet=(1.0, 1.4), stance=.86, brow=0, hands=False, flare=1.05)
 
     def coat(p, n, own, t):
         c = blend(velvet, sheen, .55 * smooth(.35, 1, n.y) * (.6 + .4 * sin(p.z * 26 + p.x * 9)) + fur(p, .16, .16))
@@ -267,16 +280,17 @@ def mole():
     digger("mole")
 
 
-def hare(name, sand="a98a68", dark="715b48", nape="cda174", ear=.43, eartip="9c7d60"):
+def hare(name, sand="a98a68", dark="715b48", nape="cda174", ear=.43, eartip="9c7d60", puff=False):
+    """With "puff" its tail is all white and rounder."""
     m = Mammal(name, hips=(.42, .27), chest=(.36, -.17), rump=.275, belly=.250, ribs=.200, head=(.665, -.385), skull=(.172, .166, .195),
-               muzzle=(.075, .094, .082, .020), legs=(.140, .060, .062), arms=(.075, .048, .044), tail=(1, .06, .085, .070, .9), voxel=.0165, neck=.85, waist=.07, cheeks=.085, feet=(1.2, 2.6))
+               muzzle=(.075, .094, .082, .020), legs=(.140, .060, .062), arms=(.075, .048, .044), tail=(1, .06, .098 if puff else .085, .080 if puff else .066, .35), low=.06, voxel=.0165, neck=.85, waist=.07, cheeks=.085, feet=(1.2, 2.6))
     cream = "efe3cf"
 
     def coat(p, n, own, t):
         c = blend(sand, dark, .35 * smooth(.1, 1, n.y) + fur(p, .13, .38))
-        c = blend(c, nape, .65 * (1 - smooth(.0, .12, sqrt((p.z + .27) ** 2 + (p.y - .66) ** 2))) * smooth(-.3, .3, n.z))
+        c = blend(c, nape, .50 * (1 - smooth(.0, .16, sqrt((p.z + .27) ** 2 + (p.y - .66) ** 2))) * smooth(-.3, .3, n.z))
         c = blend(c, cream, .92 * smooth(.62, .82, m.under(p, n, own)))
-        c = blend(c, cream, m.share(own, "tail_") * smooth(.25, -.15, n.y - .5 * n.z + .35))
+        c = blend(c, cream, m.share(own, "tail_") * (1 if puff else smooth(.25, -.15, n.y - .5 * n.z + .35)))
         q = p - m.head
         c = blend(c, cream, m.share(own, "head") * smooth(-.055, -.090, q.y + .15 * (q.z + .15)))
         ring = sqrt(((q.z + .055) / .060) ** 2 + ((q.y - .035) / .055) ** 2)
@@ -300,13 +314,13 @@ def red_squirrel():
 
     def coat(p, n, own, t):
         c = blend(red, deep, .35 * smooth(.2, 1, n.y) + fur(p, .13, .40))
-        c = blend(c, cream, smooth(.60, .72, m.under(p, n, own)) * (1 - m.share(own, "tail_")))
+        c = blend(c, cream, smooth(.56, .80, m.under(p, n, own)) * (1 - m.share(own, "tail_")))
         tail = m.share(own, "tail_")
         c = blend(c, blend(red, "e39a5c", .5 + .5 * sin(p.z * 60 + 9 * abs(p.x) / .08)), tail * .75 * smooth(.02, .08, abs(p.x)))
         q = p - m.head
         c = blend(c, cream, m.share(own, "head") * smooth(-.030, -.050, q.y + .12 * (q.z + .1)))
         ring = sqrt(((q.z + .045) / .040) ** 2 + ((q.y - .022) / .036) ** 2)
-        c = blend(c, "eccaa6", .8 * m.share(own, "head") * (1 - smooth(.8, 1.1, ring)) * smooth(.03, .06, abs(q.x)))
+        c = blend(c, "eccaa6", .55 * m.share(own, "head") * (1 - smooth(.8, 1.1, ring)) * smooth(.03, .06, abs(q.x)))
         return blend(c, deep, .7 * m.share(own, "foot", "wrist"))
     m.cover(coat)
     m.ears(.056, .078, .018, .043, .092, "a5552e", "d9a184", lean=.28, back=.05, point=.60)
@@ -328,7 +342,7 @@ def red_squirrel():
 def dormouse():
     m = Mammal("dormouse", hips=(.120, .085), chest=(.112, -.045), rump=.088, belly=.088, ribs=.074, head=(.165, -.125), skull=(.074, .066, .072),
                muzzle=(.030, .038, .032, .008), legs=(.036, .018, .018), tail=(5, .27, .020, .036, .042, .041, .034, .010, .05), voxel=.0062, neck=1.0, waist=.012, cheeks=.034, feet=(1.2, 1.7), brow=.10)
-    gold, deep, cream, pink = "d19552", "b27234", "fbeccc", "e8ae9c"
+    gold, deep, cream, pink = "c99a5b", "aa7740", "fbeccc", "e8ae9c"
 
     def coat(p, n, own, t):
         c = blend(gold, deep, .40 * smooth(.2, 1, n.y) + fur(p, .09, .35))
@@ -390,8 +404,8 @@ def hedgehog():
 
 def red_fox():
     m = Mammal("red_fox", hips=(1.02, .62), chest=(1.00, -.42), rump=.295, belly=.285, ribs=.315, head=(1.44, -.86), skull=(.265, .230, .255),
-               muzzle=(.300, .112, .098, .060), legs=(.150, .070, .074), arms=(.115, .070, .068), tail=(7, 1.42, .085, .150, .205, .228, .215, .160, .030, -.34), voxel=.034, triangles=12000, neck=.80, waist=-.02, cheeks=.125, feet=(1.25, 1.35), brow=.36)
-    orange, deep, cream, black = "cf7238", "a4532a", "f5ead8", "42343a"
+               muzzle=(.300, .112, .098, .060), legs=(.150, .070, .074), arms=(.115, .070, .068), tail=(7, 1.42, .085, .150, .205, .228, .215, .160, .030, -.34), voxel=.034, triangles=12000, neck=.80, waist=-.02, cheeks=.125, feet=(1.25, 1.35), brow=.25)
+    orange, deep, cream, black = "c8703a", "a3562f", "f5ead8", "42343a"
 
     def coat(p, n, own, t):
         c = blend(orange, deep, .35 * smooth(.3, 1, n.y) + fur(p, .42, .35))
@@ -427,7 +441,7 @@ def badger():
 
     def coat(p, n, own, t):
         c = blend(gray, dark, .30 + .30 * smooth(.2, 1, n.y))
-        c = blend(c, "d2c9bd", .42 * dabs(p.x * 1.3 + p.y * .8, p.z * 1.2, 22, 6, .13, .60))
+        c = blend(c, "d2c9bd", .10 + .26 * flecks(p, .26))
         c = blend(c, black, smooth(.50, .72, m.under(p, n, own)))
         c = blend(c, black, smooth(.4, .7, m.share(own, "elbow", "wrist", "arm", "thigh", "knee", "hock", "foot")) * smooth(.62, .46, p.y))
         q = p - m.head
@@ -454,7 +468,7 @@ def otter():
     brown, dark, cream = "82604a", "5f4539", "dcc7a8"
 
     def coat(p, n, own, t):
-        c = blend(brown, dark, .4 * smooth(.1, 1, n.y) + fur(p, .16, .45))
+        c = blend(brown, dark, .4 * smooth(.1, 1, n.y) + fur(p, .16, .38))
         c = blend(c, "a98a70", smooth(.60, .85, m.under(p, n, own)))
         c = blend(c, cream, .9 * m.share(own, "neck", "chest") * smooth(.1, .6, -n.y - .4 * n.z) * smooth(-.35, -.5, p.z))
         q = p - m.head
@@ -474,7 +488,7 @@ def water_vole():
     brown, dark = "8a6248", "684734"
 
     def coat(p, n, own, t):
-        c = blend(brown, dark, .35 * smooth(.2, 1, n.y) + fur(p, .11, .55))
+        c = blend(brown, dark, .35 * smooth(.2, 1, n.y) + fur(p, .11, .42))
         c = blend(c, "b8967a", .8 * smooth(.55, .85, m.under(p, n, own)) * (1 - m.share(own, "tail_")))
         return blend(c, "c79c8a", .8 * m.share(own, "foot", "wrist") * smooth(.05, .03, p.y))
     m.cover(coat)

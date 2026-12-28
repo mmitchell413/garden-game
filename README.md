@@ -601,7 +601,8 @@ the notes and the tools that let Claude look at the running game and play a copy
 `tools/icons/bake_icons.gd` photographs the materials and craftable pieces for the inventory. Run it
 again after changing one of their models. `tools/models/gathering.py` builds those models.
 
-The wandering animals are built by `python3 tools/models/fauna.py`, or
+The wandering animals, the songbirds, the pond's fish, the bees, butterflies, dragonflies, the
+snail and the ladybug are built by `python3 tools/models/fauna.py`, or
 `python3 tools/models/fauna.py -- rabbit` for one of them, and their burrows by
 `tools/models/dens.py`. Both need Blender 5.3 or `pip install bpy`. Then import, and run
 `godot --path . tools/icons/bake_fauna.tscn` for the journal pictures. Their names, hours, haunts

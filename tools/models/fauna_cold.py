@@ -14,24 +14,30 @@ def bead(model, bone, at, radius, color, side, n=20):
     model.orb(bone, Vector(at) + spark * radius * .84, (radius * .24,) * 3, "fffaf0", n=8)
 
 
+def spine_joints(points, core):
+    """The joints of a spine, and the name of the one at each of its points but the ends."""
+    names = {}
+    joints = {"core": (None, points[core])}
+    above = "core"
+    for i in range(core - 1, 0, -1):
+        own = "head" if i == 1 else "up_%d" % (core - 1 - i)
+        joints[own] = (above, points[i])
+        names[i] = above = own
+    names[core], above = "core", "core"
+    for i in range(core + 1, len(points) - 1):
+        own = "back_%d" % (i - core - 1)
+        joints[own] = (above, points[i])
+        names[i] = above = own
+    return joints, names
+
+
 class Chain:
     def __init__(self, name, spine, core, thick, voxel, triangles, color, *, legs=(), grip=None, wide=1.0, tall=1.0, bulges=(), horns=None, steps=5, finer=2, shape=None):
         """"spine" lists [y, z] of the joints from the nose to the tip of the tail, and "core" is the
         number of the middle one. "thick" gives the radius at a share of the way. "legs" lists
         [z, x of the hip, y, x of the knee, y, z, x of the foot, z, radius] of the right ones."""
         points = [Vector((0, *at)) for at in spine]
-        names = {}
-        joints = {"core": (None, points[core])}
-        above = "core"
-        for i in range(core - 1, 0, -1):
-            own = "head" if i == 1 else "up_%d" % (core - 1 - i)
-            joints[own] = (above, points[i])
-            names[i] = above = own
-        names[core], above = "core", "core"
-        for i in range(core + 1, len(points) - 1):
-            own = "back_%d" % (i - core - 1)
-            joints[own] = (above, points[i])
-            names[i] = above = own
+        joints, names = spine_joints(points, core)
 
         def holder(z):
             """The bone that carries this part of the back."""
@@ -89,8 +95,9 @@ class Chain:
 
 # --- Frogs ----------------------------------------------------------------------------------------
 
-def frog(name, k, coat, limb, belly, iris, *, slim=1.0, pads=0.0, toe=None):
-    """It sits with its hind legs folded. "k" is its size, and "limb" paints a leg by how far down it is."""
+def frog(name, k, coat, limb, belly, iris, *, slim=1.0, pads=0.0, toe=None, pupil=(.56, .27), arm_mark=None, leg_mark=None):
+    """It sits with its hind legs folded. "k" is its size, and "limb" paints a leg by how far
+    down it is. "pupil" is how wide and how tall that is, and the marks go on top of an arm and a leg."""
     hip = Vector((0, .150, .130)) * k
     joints = {"body": (None, Vector((0, .165, .02)) * k), "throat": ("body", Vector((0, .205, -.175)) * k)}
     arm = {"arm": (.105, .150, -.115), "palm": (.165, .070, -.090)}
@@ -114,33 +121,44 @@ def frog(name, k, coat, limb, belly, iris, *, slim=1.0, pads=0.0, toe=None):
     for s in (-1, 1):
         # Sockets stand up from the head.
         m.ball("body", Vector((s * .086 * slim, .296, -.215)) * k, .042 * k)
-    m.flesh(.0098 * k, 8000, lambda p, n, own: coat(p / k, n), grip=60)
+    m.flesh(.0098 * k, 8000, lambda p, n, own: coat(p / k, n if p.y < .255 * k else Vector((n.x, max(n.y, .5), n.z))), grip=60)
     for s in (-1, 1):
-        look = Vector((s * .86, .36, -.36)).normalized()
-        at = Vector((s * .090 * slim, .302, -.217)) * k + look * .016 * k
+        look = Vector((s * .86, .34, -.40)).normalized()
+        at = Vector((s * .086 * slim, .300, -.217)) * k + look * .0125 * k
         side = look.cross(Vector((0, 1, 0))).normalized()
         over = side.cross(look)
-        # A pupil that lies flat.
+        # Lids of its own skin hold the eye, and the upper one hangs a little over it.
+        # The first rings follow the pupil and the later ones the eye, so that both have clean edges.
+        flat = [(0, 1, 0), (.5, 1, 0), (.96, 1, 0), (1.0, 1, 0), (1.0, .97, 1)] + [(1.0, v, 1) for v in (.75, .5, .25)]
+        spots = [((pupil[0] * u * w + .72 * (1 - w), pupil[1] * u * w + .72 * (1 - w)), light) for u, w, light in flat] + [((r, r), 1) for r in (.72, .77, .81, .84, .87, .90, .95, .985)]
         rings = []
-        for i in range(15):
-            a = pi * (i / 14) ** 1.2
+        for i in range(len(spots) + 9):
             ring = []
-            for j in range(24):
-                t = tau * j / 24
-                x, y = sin(a) * cos(t), sin(a) * sin(t)
-                c = blend("171216", iris, smooth(.86, 1.10, sqrt((x / .62) ** 2 + (y / .34) ** 2)) if a < pi / 2 else 1)
-                c = blend(c, "3a2c26", smooth(.78, .95, sqrt(x * x + y * y)))
-                ring.append((at + (side * x + over * y + look * cos(a)) * (.038 * k), c))
+            for j in range(40):
+                t = tau * j / 40
+                if i < len(spots):
+                    (wide, tall), light = spots[i]
+                    x, y = wide * cos(t), tall * sin(t)
+                    z = sqrt(max(0, 1 - x * x - y * y))
+                else:
+                    a = pi * (.5 + .5 * (i - len(spots)) / 8)
+                    x, y, z, light = sin(a) * cos(t), sin(a) * sin(t), cos(a), 1
+                far = sqrt(x * x + y * y) if z > 0 else 1
+                lid = max(smooth(.80, .87, far), smooth(.52, .58, y - .10 * x * x))
+                p = at + (side * x + over * y + look * z) * (.0365 * k * (1 + .075 * lid))
+                c = blend("171216", blend(iris, tone(iris, .62), .8 * smooth(.62, .80, far)), light)
+                ring.append((p, blend(blend(c, "2e2526", smooth(.0, .25, lid)), coat(p / k, Vector((s * .3, .9, 0))), smooth(.55, .95, lid))))
             rings.append(ring)
         m.surface(rings, "body", capped=False)
-        m.orb("body", at + (look - side * .30 + over * .42).normalized() * (.0355 * k), (.0085 * k,) * 3, "fffaf0", n=8)
+        m.orb("body", at + (look - side * .30 + over * .30).normalized() * (.0345 * k), (.0080 * k,) * 3, "fffaf0", n=8)
         for z, y, x in ((-.322, .262, .024),):
             m.orb("body", Vector((s * x, y, z)) * k, (.0045 * k,) * 3, "4b3a30", n=7)
     for side, s in SIDES:
         a, b = m.at("arm_" + side), m.at("palm_" + side)
         hand = Vector((s * .150 * slim, .010, -.150)) * k
-        m.tube("arm_" + side, [a + Vector((-s * .03, .01, .01)) * k, a.lerp(b, .45) + Vector((s * .012, 0, .004)) * k, b], [.044 * k, .036 * k, .0275 * k], lambda t: limb(.4 * t), 14)
-        m.tube("palm_" + side, [b, b.lerp(hand, .5), hand], [.0275 * k, .020 * k, .017 * k], lambda t: limb(.4 + .5 * t), 12)
+        # Every limb is one tapering skin, so that no joint shows a seam.
+        m.limb_tube((("arm_" + side, 0), ("palm_" + side, 2)), [a + Vector((-s * .045, .02, .015)) * k, a.lerp(b, .40) + Vector((s * .014, .002, .006)) * k, b + Vector((s * .004, 0, .006)) * k, b.lerp(hand, .55), hand + Vector((0, .004, 0)) * k],
+                    [.046 * k, .038 * k, .0265 * k, .0205 * k, .0165 * k], lambda t: limb(.9 * t), mark=arm_mark)
         for j in range(4):
             u = (j - 1.5) / 1.5
             way = Vector((s * (.18 + .85 * u), 0, -1 + .35 * abs(u))).normalized()
@@ -149,13 +167,11 @@ def frog(name, k, coat, limb, belly, iris, *, slim=1.0, pads=0.0, toe=None):
             if pads:
                 m.orb("palm_" + side, Vector((tip.x, .008 * k, tip.z)), (pads * k, pads * .5 * k, pads * k), toe or limb(1), n=10)
         hip_, knee, heel = m.at("thigh_" + side), m.at("shin_" + side), m.at("foot_" + side)
-        m.tube("thigh_" + side, [hip_ + Vector((-s * .035, .0, .02)) * k, hip_.lerp(knee, .35) + Vector((s * .018, .012, .012)) * k, hip_.lerp(knee, .75), knee], [.050 * k, .060 * k, .049 * k, .0375 * k], lambda t: limb(t * .9), 18)
-        m.tube("shin_" + side, [knee, knee.lerp(heel, .30) + Vector((s * .012, .004, 0)) * k, knee.lerp(heel, .75), heel], [.0375 * k, .040 * k, .029 * k, .0235 * k], lambda t: limb(.9 - t * .8), 16)
-        # Round knees and elbows, so that a bent leg has no gap.
-        for bone, at, r, t in (("palm_", b, .0280, .4), ("thigh_", knee, .0380, .9), ("shin_", heel, .0240, .1)):
-            m.orb(bone + side, at, (r * k,) * 3, limb(t), n=14)
         ball = Vector((s * .190 * slim, .012, .060)) * k
-        m.tube("foot_" + side, [heel, heel.lerp(ball, .5), ball], [.0235 * k, .019 * k, .017 * k], lambda t: limb(.1 + .7 * t), 12)
+        m.limb_tube((("thigh_" + side, 0), ("shin_" + side, 3), ("foot_" + side, 6)), [
+            hip_ + Vector((-s * .050, .004, -.015)) * k, hip_.lerp(knee, .32) + Vector((s * .018, .012, .014)) * k, hip_.lerp(knee, .72) + Vector((s * .006, .004, 0)) * k, knee + Vector((s * .010, -.004, -.014)) * k,
+            knee.lerp(heel, .30) + Vector((s * .014, -.006, 0)) * k, knee.lerp(heel, .72), heel + Vector((0, 0, .012)) * k, heel.lerp(ball, .45), ball],
+            [.030 * k, .064 * k, .050 * k, .036 * k, .040 * k, .029 * k, .0225 * k, .0190 * k, .0165 * k], limb, 20, leg_mark)
         ends = []
         for j in range(5):
             u = (j - 2) / 2
@@ -180,7 +196,7 @@ def frog(name, k, coat, limb, belly, iris, *, slim=1.0, pads=0.0, toe=None):
 
 
 def tree_frog():
-    green, deep, gold, dark, cream = "86b545", "5f8f3a", "c8c866", "4a3a2e", "f1ead0"
+    green, deep, gold, dark, cream = "86a653", "5f8f3a", "c8c866", "4a3a2e", "f1ead0"
 
     def coat(p, n):
         c = blend(green, deep, .5 * dabs(p.x * 2.6, p.z * 2.0, 3, 3, .30, .34) * smooth(.2, .7, n.y))
@@ -189,34 +205,42 @@ def tree_frog():
         # A dark mask from its nose through the eye to the shoulder.
         line = p.y - (.264 - .62 * max(0, p.z + .185))
         return blend(c, dark, .95 * (1 - smooth(.014, .022, abs(line))) * smooth(-.035, -.10, p.z) * smooth(.030, .048, abs(p.x)))
-    frog("tree_frog", .78, coat, lambda t: blend(green, deep, .7 * smooth(.3, .9, sin(t * 13 + 1))), cream, "d9a548", slim=.92, pads=.0165, toe=blend(gold, "d9a56a", .4))
+    frog("tree_frog", .78, coat, lambda t: blend(green, deep, .55 * smooth(.2, .9, sin(t * 21 - .6))), cream, "d9a548", slim=.92, pads=.0165, toe=blend(gold, "d9a56a", .4))
 
 
 def leopard_frog():
     green, bronze, dark, pale, cream = "8fa14f", "a58a52", "4b4030", "e6dca0", "f4eed9"
 
     def spot(p):
-        """Round dark spots with a pale rim, in loose rows."""
+        """Round dark spots with a pale rim, in loose rows over the back and down its sides."""
         d = 9.0
-        for x, z, r in ((.030, -.120, .030), (-.034, -.060, .032), (.036, .005, .031), (-.028, .075, .030), (.030, .130, .024), (.122, -.090, .026), (.140, -.015, .030), (.128, .070, .028), (-.120, -.100, .028), (-.142, -.030, .027), (-.130, .050, .030), (.055, -.205, .018), (-.055, -.205, .018), (.0, -.260, .014)):
-            d = min(d, sqrt((p.x - x) ** 2 + (p.z - z) ** 2 * .8) / r)
+        round_ = .13 * atan2(p.x, p.y - .165 + .30 * p.z)
+        for x, z, r in ((.030, -.135, .026), (-.032, -.080, .028), (.034, -.030, .027), (-.028, .032, .026), (.028, .085, .023), (-.026, .135, .019), (.122, -.115, .022), (.126, -.052, .024), (.118, .012, .022), (-.122, -.095, .023), (-.126, -.030, .023), (-.118, .034, .022), (.0, -.225, .015)):
+            d = min(d, sqrt((round_ - x) ** 2 + (p.z - z) ** 2) / r)
         return d
 
     def coat(p, n):
         c = blend(green, bronze, .35 + .4 * smooth(.06, .15, abs(p.x)))
-        d = spot(p)
-        up = smooth(.0, .4, n.y)
-        c = blend(c, pale, .8 * (1 - smooth(1.15, 1.40, d)) * up)
-        c = blend(c, dark, (1 - smooth(.88, 1.02, d)) * up)
+        up = smooth(-.45, -.15, n.y)
         # Two light folds run down its back.
-        c = blend(c, pale, .95 * (1 - smooth(.008, .014, abs(abs(p.x) - .083 + .10 * max(0, p.z)))) * smooth(-.19, -.16, p.z) * up)
-        return blend(c, cream, smooth(-.02, -.40, n.y))
-    frog("leopard_frog", 1.10, coat, lambda t: blend(blend(green, bronze, .5), dark, .9 * smooth(.45, .75, sin(t * 17 + .8))), cream, "cfa34c", slim=.94)
+        round_ = .13 * abs(atan2(p.x, p.y - .165 + .30 * p.z))
+        c = blend(c, pale, .85 * (1 - smooth(.0050, .0095, abs(round_ - .072))) * smooth(-.19, -.15, p.z) * smooth(.17, .12, p.z))
+        d = spot(p)
+        c = blend(c, pale, .65 * (1 - smooth(1.12, 1.34, d)) * up)
+        c = blend(c, dark, (1 - smooth(.92, 1.04, d)) * up)
+        return blend(c, cream, smooth(-.12, -.48, n.y))
+
+    def bar(up, t, *at):
+        # Short bars across the top of each limb, between its joints.
+        return .85 * smooth(.05, .50, up) * max(1 - smooth(wide * (.55 + .35 * up), wide * (.9 + .35 * up), abs(t - k)) for k, wide in at)
+    frog("leopard_frog", 1.10, coat, lambda t: blend(green, bronze, .5), cream, "cfa34c", slim=.94,
+         arm_mark=lambda c, t, up: blend(c, dark, bar(up, t, (.30, .050), (.56, .045))), leg_mark=lambda c, t, up: blend(c, dark, bar(up, t, (.125, .022), (.225, .024), (.475, .022), (.560, .020))))
 
 
 # --- Salamanders ----------------------------------------------------------------------------------
 
-def salamander(name, k, coat, *, waist=1.0, tail=1.0, pinch=False, eye="2a2022", flat=.80, grooves=0, eyes=.0165):
+def salamander(name, k, coat, *, waist=1.0, tail=1.0, pinch=False, eye="2a2022", flat=.80, grooves=0, eyes=.0165, ring=None):
+    """"ring" is the color around the pupil, for one whose eyes are not all dark."""
     spine = ((.058, -.300), (.060, -.225), (.058, -.150), (.056, -.060), (.055, .030), (.052, .110), (.046, .190), (.036, .270), (.026, .345), (.018, .410), (.013, .460))
 
     def thick(t):
@@ -235,7 +259,10 @@ def salamander(name, k, coat, *, waist=1.0, tail=1.0, pinch=False, eye="2a2022",
     m = c.model
     for s in (-1, 1):
         at, way = m.seat((s * .80, .62, -.35), Vector((0, .060, -.243)) * k, .008 * k)
-        bead(m, "head", at, eyes * k, eye, s)
+        if ring:
+            m.eye("head", at, way, eyes * k, ring, .58)
+        else:
+            bead(m, "head", at, eyes * k, eye, s)
     m.save()
 
 
@@ -254,7 +281,7 @@ def ensatina():
 
 
 def red_eft():
-    red, deep, dark, belly = "e0672f", "b84a26", "4b2b26", "f0a055"
+    red, deep, dark, belly = "d0622f", "b84a26", "4b2b26", "f0a055"
 
     def coat(p, n, t, own):
         c = blend(red, deep, .40 * dabs(p.x * 5, p.z * 5, 5, 5, .3, .3))
@@ -263,8 +290,8 @@ def red_eft():
             # A row of bright spots with a dark ring down each side.
             d = min(sqrt((p.z - z) ** 2 + (abs(p.x) - .021) ** 2) for z in (-.145, -.095, -.045, .005, .055, .100))
             up = smooth(.1, .5, n.y)
-            c = blend(c, dark, .95 * (1 - smooth(.0105, .0135, d)) * up)
-            c = blend(c, "f2452c", (1 - smooth(.0060, .0085, d)) * up)
+            c = blend(c, dark, .95 * (1 - smooth(.0125, .0150, d)) * up)
+            c = blend(c, "d9482f", (1 - smooth(.0070, .0090, d)) * up)
         return c
     salamander("red_eft", .72, coat, waist=.86, tail=.82, flat=.86, eye="2b2420", eyes=.0150)
 
@@ -275,9 +302,7 @@ def garter_snake():
     count = 17
     dark, stripe, side, belly = "4a4636", "ecd06a", "cfc489", "d9dcae"
     seg = .115
-    spine = [(.040, -.62 + seg * i) for i in range(count)]
-    spine[0] = (.043, -.700)
-    spine[1] = (.043, -.625)
+    places = [-.700, -.625] + [-.62 + seg * i for i in range(2, count)]
 
     def thick(t):
         r = .021 + .017 * smooth(.0, .30, t) * smooth(1.05, .45, t)
@@ -285,9 +310,12 @@ def garter_snake():
         if t < .06:
             r = .0145 + .0125 * smooth(.0, .030, t)
         return max(.0035, r * smooth(1.06, .80, t))
+    # All of it lies on the ground, from chin to tail.
+    lies = lambda t: max(.008, thick(t) * .92)
+    spine = [(lies((z - places[0]) / (places[-1] - places[0])), z) for z in places]
 
     def coat(p, n, own, t):
-        turn = abs(atan2(p.x, p.y - .038)) / pi
+        turn = abs(atan2(p.x, p.y - lies(t))) / pi
         # Three yellow stripes, and a checkered dark coat between them.
         c = blend(dark, "6b6248", .55 * dabs(p.x * 9 + (p.y * 9), p.z * 6.0, 3, 4, .34, .34))
         c = blend(c, "a8563f", .45 * dabs(p.x * 9 + (p.y * 9) + .5, p.z * 6.0 + .5, 3, 4, .20, .24) * smooth(.12, .2, turn))
@@ -297,19 +325,19 @@ def garter_snake():
             slim = smooth(.050, .110, t)
             c = blend(c, stripe, (1 - smooth(.055 * slim, .055 * slim + .030, turn)) * smooth(.0, .25, slim))
             return blend(c, side, 1 - smooth(.040, .065, abs(turn - .515)))
-        c = blend("5b5540", belly, smooth(.040, .034, p.y))
+        c = blend("5b5540", belly, smooth(.022, .016, p.y))
         # Dark bars down its pale lips.
-        return blend(c, "3f3a2e", .8 * smooth(.6, .95, sin(p.z * 330)) * smooth(.041, .037, p.y) * smooth(.026, .033, p.y))
+        return blend(c, "3f3a2e", .8 * smooth(.6, .95, sin(p.z * 330)) * smooth(.023, .019, p.y) * smooth(.008, .015, p.y))
     s = Chain("garter_snake", spine, 8, thick, .0092, 13000, coat, grip=42, wide=lambda t: 1.22 if t < .05 else 1.0, tall=lambda t: .80 if t < .05 else .95, steps=9, finer=1)
     m = s.model
     for k in (-1, 1):
-        at, way = m.seat((k * .85, .42, -.30), Vector((0, .044, -.652)), .0045)
+        at, way = m.seat((k * .85, .42, -.30), Vector((0, .025, -.652)), .0045)
         m.orb("head", at, (.0098, .0098, .0098), lambda out: blend(blend("c79a45", "1d181a", 1 - smooth(.52, .66, sqrt(out.y ** 2 + (out.z + .22) ** 2))), "ffffff", .8 * smooth(.93, .98, out.dot(Vector((k * .5, .75, -.4)).normalized()))), n=18)
     m.save()
 
 
 def painted_turtle():
-    olive, dark, red, yellow, skin = "5b5f45", "3a3f33", "c8472f", "e8c94c", "4a4c3e"
+    olive, dark, red, yellow, skin = "5b5f45", "3a3f33", "b4503a", "e8c94c", "4a4c3e"
     spine = ((.190, -.420), (.185, -.330), (.155, -.225), (.135, .0), (.095, .245), (.075, .300), (.060, .355))
 
     def coat(p, n, own, t):
@@ -321,7 +349,7 @@ def painted_turtle():
         c = blend(c, yellow, .95 * lines * smooth(-.20, -.25, p.z) * (1 - legs))
         return blend(c, red, .85 * smooth(.35, .7, legs) * smooth(.4, .8, sin(p.z * 95 + p.y * 40)))
     legs = ((-.165, .120, .100, .205, .085, -.205, .240, -.255, .034), (.165, .120, .095, .200, .080, .195, .225, .245, .034))
-    s = Chain("painted_turtle", spine, 3, lambda t: (.052 if t < .10 else .058 if t < .20 else .046 if t < .42 else .060 if t < .82 else .024 * (1.05 - t) / .2 + .004), .0125, 9000, coat, legs=legs, grip=42,
+    s = Chain("painted_turtle", spine, 3, lambda t: (.030 + .023 * smooth(.0, .075, t) if t < .10 else .058 if t < .20 else .046 if t < .42 else .060 if t < .82 else .024 * (1.05 - t) / .2 + .004), .0125, 9000, coat, legs=legs, grip=42,
               wide=lambda t: 1.5 if .4 < t < .8 else 1.0, steps=8)
     s.toes(4, .038, .0100, skin, spread=.7)
     m = s.model
@@ -375,60 +403,6 @@ def painted_turtle():
 
 # --- In the water ---------------------------------------------------------------------------------
 
-def salmon():
-    red, deep, green, pale = "c9402f", "8f2a2c", "5c7350", "d9d3b0"
-    y = .30
-    spine = [(y - .035, -1.04), (y - .005, -.82), (y + .005, -.55), (y + .005, -.25), (y + .005, .05), (y + .005, .32), (y + .005, .56), (y + .005, .76), (y + .005, .90)]
-
-    def thick(t):
-        return .245 * sin(pi * min(1, .04 + t * .93) ** .72) ** .80 * (1 - .36 * smooth(.55, 1, t)) + .018 + .040 * smooth(.80, .97, t)
-
-    def coat(p, n, own, t):
-        c = blend(red, deep, .55 * smooth(.25, .9, n.y) + .25 * dabs(p.y * 5, p.z * 5, 5, 5, .3, .3))
-        c = blend(c, "df6a4a", .40 * smooth(.0, -.6, n.y))
-        # A green head and a gill cover with a clean edge.
-        head = smooth(-.560, -.585, p.z + .55 * (p.y - y) ** 2)
-        g = blend(green, "3f543f", .55 * smooth(.3, .9, n.y))
-        g = blend(g, pale, .85 * smooth(-.10, -.55, n.y))
-        c = blend(c, g, head)
-        return blend(c, deep, .7 * (1 - smooth(.008, .020, abs(p.z + .570 + .55 * (p.y - y) ** 2))))
-    s = Chain("salmon", spine, 3, thick, .0200, 11000, coat, grip=13, wide=.50, tall=1.0, steps=9, finer=1)
-    m = s.model
-    # The hooked jaws of a male on his way to spawn.
-    m.tube("head", [Vector((0, y - .008, -.96)), Vector((0, y - .018, -1.09)), Vector((0, y - .040, -1.175)), Vector((0, y - .092, -1.215))], [.084, .056, .032, .010], green, 16, .62, side=(1, 0, 0))
-    m.tube("head", [Vector((0, y - .085, -.90)), Vector((0, y - .108, -1.05)), Vector((0, y - .112, -1.12)), Vector((0, y - .084, -1.168))], [.070, .040, .026, .008], blend(green, pale, .55), 16, .62, side=(1, 0, 0))
-    for k in (-1, 1):
-        at, way = m.seat((k, .22, -.10), Vector((0, y + .020, -.815)), .012)
-        m.eye("head", at, way + Vector((0, 0, -.15)), .032, "d8b04a", .60)
-
-    def fin(bone, root, long, lean, out, color, wavy=.0, thick=.010):
-        """A sheet from a line of roots, with rays. "lean" is where its tips point."""
-        rings = []
-        a, b = (Vector(v) for v in root)
-        side = Vector(out).normalized()
-        for i in range(15):
-            t = i / 14
-            edge = 1 - .16 * abs(sin(t * 20)) * .4
-            ring = []
-            p = a.lerp(b, t)
-            tip = p + (Vector(lean[0]).lerp(Vector(lean[1]), t)) * long * edge
-            for j in range(14):
-                u = tau * j / 14
-                f = .5 - .5 * cos(u)
-                ring.append((p.lerp(tip, f) + side * (thick * (1 - .85 * f) * sin(u)), blend(color, deep, .6 * smooth(.55, .95, abs(sin(t * 26))) * f)))
-            rings.append(ring)
-        m.surface(rings, bone)
-    fin(s.holder(.02), ((0, y + .195, -.16), (0, y + .165, .14)), .19, ((0, .92, .55), (0, .50, .85)), (1, 0, 0), "a63a32")
-    fin(s.holder(.50), ((0, y + .110, .49), (0, y + .098, .54)), .075, ((0, .75, .9), (0, .35, 1)), (1, 0, 0), "a63a32")
-    fin(s.holder(.42), ((0, y - .150, .30), (0, y - .105, .50)), .17, ((0, -.95, .50), (0, -.40, .80)), (1, 0, 0), "a63a32")
-    last = s.holder(9)
-    fin(last, ((0, y + .085, .86), (0, y - .080, .86)), .33, ((0, .72, .85), (0, -.72, .85)), (1, 0, 0), "8f3530", thick=.016)
-    for k, side in ((-1, "l"), (1, "r")):
-        fin(s.holder(-.50), ((k * .105, y - .085, -.54), (k * .098, y - .120, -.46)), .23, ((k * .85, -.40, .75), (k * .45, -.45, .85)), (0, 1, 0), "a8483a")
-        fin(s.holder(.12), ((k * .055, y - .185, .06), (k * .045, y - .185, .14)), .15, ((k * .60, -.60, .75), (k * .30, -.55, .85)), (0, 1, 0), "a8483a")
-    m.save()
-
-
 def crayfish():
     rust, dark, pale, tipc = "a4583a", "6e3a2e", "d99a68", "e8c49a"
     y = .058
@@ -472,22 +446,22 @@ def crayfish():
         m.tube("horn_" + side, [root, root + Vector((k * .030, .020, -.060)), root + Vector((k * .115, .030, -.060)), root + Vector((k * .190, .006, .060))], [.0036, .0028, .0020, .0006], "b5694a", 7)
         m.tube("horn_" + side, [root + Vector((-k * .004, .002, -.012)), root + Vector((k * .004, .014, -.052)), root + Vector((k * .014, .016, -.084))], [.0022, .0016, .0005], "b5694a", 6)
         # Paddles beside the end of the tail.
-        for turn, long in ((.42, .050), (.95, .048)):
+        for turn, long in ((.42, .078), (.95, .072)):
             way = Vector((k * sin(turn), -.10, cos(turn))).normalized()
             across = way.cross(Vector((0, 1, 0))).normalized()
             base = Vector((k * .008, .030, .205))
             rings = []
             for i in range(10):
                 t = i / 9
-                w = .0165 * sqrt(max(0, 1 - max(0, (t - .55) / .45) ** 2.2)) * smooth(-.4, .5, t) + .0006
+                w = .0270 * sqrt(max(0, 1 - max(0, (t - .55) / .45) ** 2.2)) * smooth(-.4, .5, t) + .0006
                 rings.append([(base + way * (long * t) + across * (w * cos(a)) + Vector((0, .0028 * sin(a), 0)), blend(rust, tipc, .8 * smooth(.80, .98, t))) for a in (tau * j / 14 for j in range(14))])
             m.surface(rings, s.holder(9))
     way = Vector((0, -.10, 1)).normalized()
     rings = []
     for i in range(10):
         t = i / 9
-        w = .0155 * sqrt(max(0, 1 - max(0, (t - .6) / .4) ** 2.6)) + .0006
-        rings.append([(Vector((w * cos(a), .031 - .004 * t + .0030 * sin(a), .200 + .058 * t)), blend(rust, tipc, .8 * smooth(.80, .98, t))) for a in (tau * j / 14 for j in range(14))])
+        w = .0250 * sqrt(max(0, 1 - max(0, (t - .6) / .4) ** 2.6)) + .0006
+        rings.append([(Vector((w * cos(a), .031 - .004 * t + .0030 * sin(a), .200 + .088 * t)), blend(rust, tipc, .8 * smooth(.80, .98, t))) for a in (tau * j / 14 for j in range(14))])
     m.surface(rings, s.holder(9))
     # The point between its eyes.
     m.tube("head", [Vector((0, .080, -.105)), Vector((0, .082, -.140)), Vector((0, .084, -.172))], [.0085, .0060, .0008], dark, 9, .6)
@@ -498,7 +472,7 @@ def crayfish():
 # --- Without legs, or with far too many ------------------------------------------------------------
 
 def banana_slug():
-    yellow, olive, dark, foot = "e2bb3a", "b8973a", "4a3d2a", "ecd99a"
+    yellow, olive, dark, foot = "cba445", "a3883f", "4a3d2a", "ecd99a"
     spine = ((.050, -.330), (.056, -.250), (.062, -.170), (.066, -.085), (.066, .0), (.062, .090), (.054, .175), (.040, .255), (.020, .330))
 
     def thick(t):
@@ -569,7 +543,7 @@ def monarch():
 
 
 def harvest_mouse():
-    mouse("harvest_mouse", "a9794f", "7a5439", "d29a5e", "f6ecdc", "8f6a50", tail="8d6f5c", low=.10, size=.74, ears=.78)
+    mouse("harvest_mouse", "a9794f", "7a5439", "d29a5e", "f6ecdc", "8f6a50", tail="8d6f5c", low=.10, size=.74, ears=.62, nose=.60, long=.46)
 
 
-ALL = [tree_frog, leopard_frog, ensatina, red_eft, garter_snake, painted_turtle, salmon, crayfish, banana_slug, monarch, harvest_mouse]
+ALL = [tree_frog, leopard_frog, ensatina, red_eft, garter_snake, painted_turtle, crayfish, banana_slug, monarch, harvest_mouse]

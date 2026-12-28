@@ -3,7 +3,7 @@ builds they share."""
 from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
 from fauna_birds import Bird, disc, owl_face, songbird, woodpecker
 from fauna_bugs import SIDES, Bug, Flier, leaf
-from fauna_mammals import Mammal, digger, fur
+from fauna_mammals import Mammal, digger, flecks, fur
 
 
 # --- Birds ----------------------------------------------------------------------------------------
@@ -73,13 +73,13 @@ def saw_whet_owl():
                 c = blend(c, plate, 1 - smooth(.92, 1.03, d))
                 vee = abs(q.y - .020 - 1.05 * abs(q.x))
                 c = blend(c, white, (1 - smooth(.016, .028, vee)) * smooth(.090, .070, abs(q.x)))
-                c = blend(c, dark, .55 * (1 - smooth(.04, .10, abs(d - 1.04))) * smooth(.05, .08, abs(q.x)))
+                c = blend(c, dark, .22 * (1 - smooth(.04, .14, abs(d - 1.04))) * smooth(.05, .08, abs(q.x)))
         return c
 
     b.cover(coat, owl_face(b, *face, .013))
 
     def wing(t, c):
-        col = blend(brown, white, .9 * dabs(c, t, 3.0, 6.5, .22, .20))
+        col = blend(brown, white, .9 * dabs(c, t, 3.0, 6, .20, .20))
         return blend(col, dark, .4 * smooth(.6, .75, t) * smooth(.2, .9, sin(t * 48)))
     b.folded(wing, tuck=(-.40, .12))
     b.fan(lambda k, t, u: blend(brown, white, .8 * smooth(.80, .97, sin(t * 16))))
@@ -256,9 +256,9 @@ def dipper():
         h = blend(brown, slate, smooth(-.05, -.12, q.y))
         # White eyelids that flash when it blinks.
         lid = abs(sqrt((q.z + .079) ** 2 + (q.y - .018) ** 2) - .0275)
-        return blend(c, blend(h, "f2eee6", .95 * (1 - smooth(.0035, .0075, lid)) * smooth(.05, .07, abs(q.x))), head)
+        return blend(c, blend(h, "f2eee6", .60 * (1 - smooth(.0020, .0050, lid)) * smooth(.05, .07, abs(q.x))), head)
     songbird("dipper", 1.12, coat, lambda t, c: blend(slate, "52555f", .3 + .5 * smooth(.4, .7, t)), lambda j, t, u: tone("5b5f69"), lambda t, c: blend(slate, "565a64", smooth(.35, .6, c)), lambda t, c: blend("8c8f96", "666a73", smooth(.4, .6, c)),
-             .056, .0165, bill_color="4c4848", claws="d8b9a4", girth=.186, head=(.505, -.180), skull=(.112, .110, .118), fan=(.225, .17, 6), legs=.100, tilt=38, eye=.026, wing_size=(.56, .32, 5, .19), tuck=(-.40, .10), droop=-.42)
+             .056, .0165, bill_color="4c4848", claws="d8b9a4", girth=.186, head=(.505, -.180), skull=(.112, .110, .118), fan=(.225, .17, 6), legs=.100, tilt=38, eye=.026, wing_size=(.62, .32, 5, .22), tuck=(-.52, .20), droop=-.42)
 
 
 def pacific_wren():
@@ -290,7 +290,7 @@ def pacific_wren():
     Bird.fan = cocked
     try:
         songbird("pacific_wren", .74, coat, wing, lambda j, t, u: blend(brown, dark, .75 * smooth(.0, .7, sin(t * 34))), lambda t, c: blend(brown, dark, .7 * smooth(.1, .8, sin(t * 60))), lambda t, c: blend(pale, brown, .6 * smooth(.2, .8, sin(c * 30))),
-                 .064, .0145, bill_color="5d483c", claws="b98d6c", girth=.180, head=(.485, -.185), skull=(.112, .108, .118), fan=(.21, .15, 5), tilt=30, eye=.027, legs=.085, wing_size=(.50, .28, 5, .16), tuck=(-.38, .10))
+                 .064, .0145, bill_color="5d483c", claws="b98d6c", girth=.180, head=(.485, -.185), skull=(.112, .108, .118), fan=(.21, .15, 5), tilt=30, eye=.027, legs=.085, wing_size=(.56, .28, 5, .19), tuck=(-.50, .18))
     finally:
         Bird.fan = keep
 
@@ -308,14 +308,14 @@ def douglas_squirrel():
         c = blend(c, "9a5f3e", .55 * smooth(.55, 1, n.y) * (1 - smooth(.0, .035, abs(p.x))))
         # A black line divides its brown sides from an orange belly in summer.
         body = 1 - m.share(own, "tail_", "head")
-        c = blend(c, orange, smooth(.58, .66, u) * body)
+        c = blend(c, orange, smooth(.56, .70, u) * body)
         c = blend(c, black, .9 * (1 - smooth(.050, .085, abs(u - .565))) * smooth(-.10, -.05, p.z) * smooth(.15, .09, p.z) * body * (1 - m.share(own, "arm", "elbow", "thigh", "knee", "hock", "foot", "wrist")))
         tail = m.share(own, "tail_")
         c = blend(c, blend("6d4a38", black, smooth(.02, .055, abs(p.x))), .9 * tail)
         q = p - m.head
         c = blend(c, orange, m.share(own, "head") * smooth(-.028, -.046, q.y + .12 * (q.z + .1)))
         ring = sqrt(((q.z + .043) / .042) ** 2 + ((q.y - .021) / .038) ** 2)
-        c = blend(c, "eeb878", .9 * m.share(own, "head") * (1 - smooth(.8, 1.1, ring)) * smooth(.03, .06, abs(q.x)))
+        c = blend(c, "eeb878", .6 * m.share(own, "head") * (1 - smooth(.8, 1.1, ring)) * smooth(.03, .06, abs(q.x)))
         return blend(c, orange, .75 * m.share(own, "foot", "wrist"))
     m.cover(coat)
     m.ears(.056, .074, .018, .040, .070, "5e4a3c", "c9a184", lean=.30, back=.05, point=.50)
@@ -378,7 +378,7 @@ def mountain_beaver():
 
     def coat(p, n, own, t):
         c = blend(brown, dark, .40 * smooth(.2, 1, n.y) + fur(p, .17, .40))
-        c = blend(c, "a3775a", .35 * dabs(p.x * 1.5 + p.y * .9, p.z * 1.5, 19, 7, .16, .60) * smooth(-.2, .4, n.y))
+        c = blend(c, "a3775a", .30 * flecks(p, .17) * smooth(-.2, .4, n.y))
         c = blend(c, gray, .85 * smooth(.62, .85, m.under(p, n, own)))
         q = p - m.head
         h = smooth(.35, .75, m.share(own, "head") + .5 * m.share(own, "neck"))
@@ -407,7 +407,7 @@ def flying_squirrel():
 
     def coat(p, n, own, t):
         c = blend(brown, gray, .45 + fur(p, .11, .40))
-        c = blend(c, cream, smooth(.56, .70, m.under(p, n, own)) * (1 - m.share(own, "tail_")))
+        c = blend(c, cream, smooth(.52, .78, m.under(p, n, own)) * (1 - m.share(own, "tail_")))
         # A dark seam where the loose skin folds along its side.
         c = blend(c, dark, .75 * (1 - smooth(.035, .075, abs(m.under(p, n, own) - .50))) * smooth(-.09, -.05, p.z) * smooth(.14, .09, p.z) * (1 - m.share(own, "tail_", "head")))
         c = blend(c, blend(gray, dark, .35), .8 * m.share(own, "tail_"))
@@ -460,7 +460,7 @@ def marten():
         bib = smooth(.1, .55, -n.y - .55 * n.z) * m.share(own, "neck", "chest", "head") * smooth(-.24, -.33, p.z) * smooth(.22, .30, p.y)
         c = blend(c, orange, .96 * bib)
         q = p - m.head
-        h = smooth(.35, .75, m.share(own, "head"))
+        h = smooth(.10, .95, m.share(own, "head"))
         f = blend(pale, brown, smooth(.12, -.04, q.z) * .55 + .25 * smooth(.04, .12, q.y))
         f = blend(f, dark, .75 * (1 - smooth(.016, .030, abs(abs(q.x) - .040 - .16 * (q.y - .04)))) * smooth(.02, .06, q.y) * smooth(-.02, -.09, q.z))
         f = blend(f, pale, .7 * smooth(-.03, -.07, q.y))
@@ -555,7 +555,7 @@ def june_beetle():
 def golden_buprestid():
     L, W, H = .220, .088, .062
     b = Bug("golden_buprestid", length=L, width=W, height=H, clear=.016, feet=((.068, -.090), (.080, .000), (.070, .078)), thick=.0046, hips=[-.24, -.02, .16])
-    green, gold, copper, blue = "3fa36a", "c9cf5a", "d0703c", "2f7f86"
+    green, gold, copper, blue = "4a9068", "b9b862", "b9704a", "3f7478"
     floor = .016 + H * .26
 
     def case(u, a):
@@ -568,8 +568,8 @@ def golden_buprestid():
         b.dome("case_" + side, -L * .18, L * .53, W * .5, floor, .016 + H, case, square=1.75, split=s, rows=52, around=84, peak=.30)
     b.dome("body", -L * .20, L * .50, W * .44, floor, .016 + H * .86, lambda u, a: blend(copper, gold, .4), square=1.8, belly=.48, peak=.32)
     b.dome("body", -L * .42, -L * .13, W * .475, floor, .016 + H * .93, lambda u, a: blend(blend(green, gold, .65 * smooth(.40, .0, abs(a - .34))), copper, .9 * smooth(.66, .82, a)), square=2.7, peak=.80, rows=34, around=56)
-    b.dome("head", -L * .51, -L * .34, W * .37, floor + .001, .016 + H * .78, lambda u, a: blend(green, gold, .6 * smooth(.5, .1, a)), square=2.6, belly=.6)
-    b.eye(W * .335, H * .20, -L * -.045, (.0078, .0105, .0105), "3a2a26")
+    b.dome("head", -L * .485, -L * .30, W * .425, floor + .001, .016 + H * .82, lambda u, a: blend(green, gold, .6 * smooth(.5, .1, a)), square=2.6, belly=.6)
+    b.eye(W * .312, H * .20, L * .062, (.0062, .0088, .0105), "3a2a26")
     b.membranes(L * .68, W * .40)
     b.legs(blend(green, copper, .35), "4b5a3c", thigh=1.5)
     b.feelers(((0, 0, 0), (.014, .008, -.014), (.030, .006, -.022)), (.0024, .0022, .0016), "4b5a3c")
@@ -595,7 +595,7 @@ def bumble_queen():
         ("tail", (0, y - .004, .040), .0460, (1.04, .96, 1.0)), ("tail", (0, y - .010, .072), .0420, (1.02, .94, 1.0)), ("tail", (0, y - .018, .102), .0260, (1, .92, 1.0))], wings=[
         (-.034, .170, -.12, lambda t: leaf(t, .10, .22, .62, .2), clear, clear), (-.004, .115, -.46, lambda t: leaf(t, .12, .24, .55, .2), clear, clear)])
     b.legs(black, .0078)
-    b.feelers(.052, .0040, black, spread=.8)
+    b.feelers(.044, .0036, black, spread=1.15)
     b.model.save()
 
 

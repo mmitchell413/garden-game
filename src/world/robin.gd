@@ -15,16 +15,12 @@ const PERCHES: Array[Vector3] = [
 	Vector3(-4.0, 1.0, -11.6), Vector3(4.6, 1.0, -11.6), Vector3(9.0, 1.0, -11.6), Vector3(-9.0, 1.0, -11.6),
 ]
 
-const BODY := preload("res://assets/models/wildlife/robin.glb")
-const HEAD := preload("res://assets/models/wildlife/robin_head.glb")
-const WING := preload("res://assets/models/wildlife/robin_wing.glb")
-
 var perches: Array[Vector3] = PERCHES:
 	set(value):
 		perches = value
 		_destination = Vector3.INF
 var species := -1
-var model := preload("res://src/world/songbird.gd").new()
+var model := preload("res://src/world/perching_bird.gd").new()
 var phase := 0.0
 var _destination := Vector3.INF
 var _from := Vector3.ZERO
@@ -36,9 +32,7 @@ var _duration := MAX_FLIGHT_SECONDS
 func _ready() -> void:
 	const Guide := preload("res://src/garden/field_guide.gd")
 	add_child(model)
-	model.build(BODY if species < 0 else Guide.BIRD_BODIES[species],
-			HEAD if species < 0 else Guide.BIRD_HEADS[species],
-			WING if species < 0 else Guide.BIRD_WINGS[species], phase)
+	model.build("robin" if species < 0 else Guide.BIRD_IDS[species], phase)
 
 
 static func is_about(day: int, hour: float, today: DayWeather) -> bool:

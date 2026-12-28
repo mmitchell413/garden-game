@@ -56,10 +56,10 @@ void pose_animal(inout vec3 p, inout vec3 n, float region) {
 		if (p.z > 0.14) {
 			p.x += smoothstep(0.125, 0.17, p.y) * beetle_step.y;
 		}
-	} else if (snail_pose != vec2(0.0) && abs(region - 11.0) > 0.5) {
+	} else if (snail_pose != vec2(0.0) && abs(region - 64.0) > 0.5) {
 		// The shell stays rigid while the head and eyestalks reach ahead.
 		p.z -= smoothstep(0.04, 0.14, -p.z) * snail_pose.x;
-		if (abs(region - 12.0) < 0.5) {
+		if (abs(region - 65.0) < 0.5) {
 			float tip = smoothstep(0.09, 0.15, p.y);
 			p.x += tip * snail_pose.y;
 			p.y += tip * sign(p.x) * snail_pose.y * 0.48;

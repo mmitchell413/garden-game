@@ -242,7 +242,7 @@ func _arrive() -> void:
 			bird.phase = guest.pose_time
 			add_child(bird)
 			guest.body = bird
-			guest.height = 0.57
+			guest.height = bird.model.tall()
 			guest.route = _perches
 			guest.spacing = float(i) / (species.size() * 2)
 		else:
