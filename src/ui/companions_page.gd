@@ -3,17 +3,17 @@ signal link(page: String, id: String, query: String)
 
 ## The companions everybody shares. Keep the same buttons in focus when a friend gives an order.
 
-## What each companion does while following, staying and put away.
+## What each companion does while following, staying and taking a break.
 const NOTES := {
 	"zen": {
 		"follow": "{wave} calls him, {interact} pets him.",
 		"stay": "Zen naps here, even when you travel. You can still pet him.",
-		"away": "Call Zen out to have him follow you again.",
+		"away": "Call Zen back to have him follow you again.",
 	},
 	"junior": {
 		"follow": "{wave} calls him, {interact} pets him.",
 		"stay": "Junior waits here, even when you travel. You can still pet him.",
-		"away": "Call Junior out to have him follow you again.",
+		"away": "Call Junior back to have him follow you again.",
 	},
 	"clover": {
 		"follow": "She follows whoever gardened last.",
@@ -23,7 +23,7 @@ const NOTES := {
 	"pebble": {
 		"follow": "She keeps her own pace. {wave} calls her, {interact} pets her.",
 		"stay": "Pebble waits here, even when you travel. You can still pet her.",
-		"away": "Call Pebble out to have her come along again.",
+		"away": "Call Pebble back to have her come along again.",
 	},
 }
 
@@ -91,7 +91,7 @@ class CompanionCard extends PanelContainer:
 	var helping := ""
 	var note := CozyTheme.note()
 	var command := CozyTheme.button("", _command)
-	var away := CozyTheme.secondary(CozyTheme.button("Put away", _put_away))
+	var away := CozyTheme.secondary(CozyTheme.button("Take a break", _put_away))
 
 
 	func _init(which: String) -> void:
@@ -130,7 +130,7 @@ class CompanionCard extends PanelContainer:
 			for button: Button in pair:
 				button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				actions.add_child(button)
-		away.accessibility_name = "Put away " + Market.COMPANIONS[id]
+		away.accessibility_name = "Take a break, " + Market.COMPANIONS[id]
 
 
 	func refresh() -> void:
@@ -177,9 +177,9 @@ class CompanionCard extends PanelContainer:
 				status.text = "Staying in " + Place.find(market.companions[id].place).title
 				command.text = "Follow me"
 			"away":
-				status.text = "Put away"
-				command.text = "Call out"
-		command.accessibility_name = "%s, %s" % [Market.COMPANIONS[id], command.text]
+				status.text = "Away for now"
+				command.text = "Call %s back" % Market.COMPANIONS[id]
+		command.accessibility_name = command.text if mode == "away" else "%s, %s" % [Market.COMPANIONS[id], command.text]
 		_lead_focus()
 		if focused and not focused.visible:
 			command.grab_focus()

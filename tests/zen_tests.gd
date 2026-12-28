@@ -267,7 +267,9 @@ func _test_orders(gnome: Gnome, zen: Zen) -> void:
 	cat.away.pressed.emit()
 	await _run(0.2)
 	_check(cat.command.has_focus() and not zen.visible and not (_world.pet_in_reach() == "zen") and not Session.pets.has("zen") and bird.visible,
-		"put away just Zen, with focus on Call out")
+		"only Zen takes a break, with focus on calling him back")
+	_check(cat.command.text == "Call Zen back" and cat.command.accessibility_name == cat.command.text,
+		"the return action names the companion for sighted and screen reader users")
 	var path := "user://companions-%d.save" % OS.get_process_id()
 	_check(Session.save_copy(path) == OK, "save both companion orders")
 	var copy := GardenStore.open(path)

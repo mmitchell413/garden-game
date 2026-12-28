@@ -54,6 +54,7 @@ func _ready() -> void:
 	row.add_child(_idea)
 	_problem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(_problem)
+	page.add_child(preload("res://src/ui/trip_strip.gd").new())
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 10)
 	bottom.alignment = BoxContainer.ALIGNMENT_END

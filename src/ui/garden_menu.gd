@@ -41,6 +41,7 @@ var photos := PhotoBook.new()
 var section := "today"
 var page := "overview"
 
+var _history: Array[Dictionary] = []
 var _card := PanelContainer.new()
 var _date := CozyTheme.heading("", 22)
 var _coins := Label.new()
@@ -52,7 +53,7 @@ var _scrolled := MarginContainer.new()
 ## Pages that fit the menu and scroll by themselves, if at all.
 var _fixed := MarginContainer.new()
 var _hint := CozyTheme.note()
-var _notice := ""
+var _trip := preload("res://src/ui/trip_strip.gd").new()
 ## Something that just happened, shown for a moment in place of the hints.
 var _news := ""
 var _news_left := 0.0
@@ -116,6 +117,9 @@ func _ready() -> void:
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(_hint)
+	foot.add_child(_trip)
+	_trip.visibility_changed.connect(func() -> void: _hint.visible = not _trip.visible)
+	_hint.visible = not _trip.visible
 	foot.add_child(_back)
 	column.add_child(foot)
 	get_viewport().size_changed.connect(_fit)
@@ -165,9 +169,8 @@ func _make_views() -> void:
 		_fixed.add_child(view)
 		_views.append(view)
 	_journal.chosen.connect(_equip)
-	_journal.companions_wanted.connect(func(id: String) -> void:
-		_turn_to("companions")
-		_companions.show_friend(id))
+	_journal._notes.pressed.connect(_refresh_hint)
+	_journal.companions_wanted.connect(func(id: String) -> void: _follow("companions", id, ""))
 	_craft.packet_chosen.connect(_equip)
 	_craft.notice.connect(tell)
 	_craft.link.connect(_follow)
@@ -206,6 +209,7 @@ func start_over() -> void:
 	_last_page.clear()
 	_last_stock = "seeds"
 	_craft.reset()
+	_journal.start_over()
 
 
 ## Opens a page, or the one last read when none is named.
@@ -282,14 +286,22 @@ func _find_crop(id: String) -> void:
 
 
 func _follow(to_page: String, id: String, query: String) -> void:
-	if to_page == "plants":
+	var view := _view_of(page)
+	var focus := get_viewport().gui_get_focus_owner()
+	_history.append({"section": section, "page": page, "scroll": _scroll.scroll_vertical,
+		"detail": _long_part().scroll_vertical if _long_part() else 0,
+		"focus": view.get_path_to(focus) if focus and view.is_ancestor_of(focus) else NodePath(""),
+		"wish": focus.get_meta("wish", "") if focus else ""})
+	if to_page == "companions":
+		_go_to("journal", to_page, true)
+		if id != "":
+			_companions.show_friend(id)
+	elif to_page == "plants":
 		_journal.remember(id)
-		_go_to("journal", "plants")
-	elif to_page == "companions":
-		_go_to("journal", "companions")
+		_go_to("journal", "plants", true)
 	elif to_page == "neighbors":
 		_places.selected = id
-		_go_to("places", "neighbors")
+		_go_to("places", "neighbors", true)
 		await get_tree().process_frame
 		await get_tree().process_frame
 		if page == "neighbors" and _places.entries.has(id):
@@ -297,19 +309,13 @@ func _follow(to_page: String, id: String, query: String) -> void:
 	else:
 		if id != "" or query != "":
 			_craft.target(to_page, id, query)
-		_go_to("inventory", to_page)
+		_go_to("inventory", to_page, true)
 
 
 ## Opens the journal on a flower that was bred here.
 func show_variety(variety: Variety) -> void:
 	open("journal", "plants")
 	_journal.show_own(variety)
-
-
-## A question that cannot wait, such as a friend suggesting a trip. "" takes it away.
-func say(text: String) -> void:
-	_notice = text
-	_refresh_hint()
 
 
 ## The morning's news, which the Today page keeps in full.
@@ -327,7 +333,9 @@ func tell(text: String) -> void:
 	_refresh_hint()
 
 
-func _go_to(to_section: String, to_page := "") -> void:
+func _go_to(to_section: String, to_page := "", following := false) -> void:
+	if not following:
+		_history.clear()
 	section = to_section
 	var pages: Dictionary = SECTIONS[section][2]
 	page = to_page if to_page != "" else _last_page.get(section, pages.keys()[0])
@@ -354,10 +362,12 @@ func _go_to(to_section: String, to_page := "") -> void:
 		button.add_child(count)
 		_rail.add_child(button)
 		_rail_buttons[id] = button
-	_turn_to(page)
+	_turn_to(page, following)
 
 
-func _turn_to(to_page: String) -> void:
+func _turn_to(to_page: String, following := false) -> void:
+	if not following:
+		_history.clear()
 	_settings.leave()
 	page = to_page
 	if page in CRAFT_PAGES and page != "craft":
@@ -413,7 +423,7 @@ func _long_part() -> ScrollContainer:
 	if _wardrobe.visible:
 		return _wardrobe.scroll
 	if _craft.visible:
-		return _craft.details_scroll
+		return _craft.details_scroll if _craft.details_scroll.is_visible_in_tree() else null
 	return _journal.details_scroll if _journal.visible else null
 
 
@@ -501,7 +511,7 @@ func _refresh_top() -> void:
 	for id in _rail_buttons:
 		var count: Label = _rail_buttons[id].get_child(0)
 		count.text = _count_text(id, market)
-		count.add_theme_color_override("font_color", CozyTheme.PAPER if id == page else CozyTheme.FADED_INK)
+		count.add_theme_color_override("font_color", CozyTheme.INK if id == page else CozyTheme.FADED_INK)
 
 
 func _count_text(which: String, market: Market) -> String:
@@ -517,7 +527,7 @@ func _count_text(which: String, market: Market) -> String:
 		"decorations":
 			return str(CraftPage.total(market.crafted))
 		"plants":
-			return "%d of %d" % [market.harvested.size(), Species.all().size()]
+			return "%d of %d" % [market.harvested.size(), Species.all().size()] if market.harvested.size() > 0 else ""
 		"records":
 			return "%d of %d" % [market.sizes.size(), Species.measured().size()]
 		"fish":
@@ -551,21 +561,27 @@ func _inventory_hint() -> String:
 func _refresh_hint() -> void:
 	if _news != "":
 		_hint.text = Controls.fill(_news)
-	elif _notice != "":
-		_hint.text = Controls.fill(_notice)
 	elif Controls.is_pad:
 		_hint.text = "%s %s  Sections      %s %s  Pages      %s  Close" % ["tool_previous", "tool_next", "right_tool", "use_tool", "take_back"].map(Controls.button_for)
 	else:
 		_hint.text = "%s to %s  Sections      %s %s  Pages      %s  Close" % [
 			Controls.keycap(KEY_1), Controls.keycap((KEY_0 + SECTIONS.size()) as Key),
 			Controls.keycap(KEY_Q), Controls.keycap(KEY_E), Controls.keycap(KEY_ESCAPE)]
-	if page == "photos" and _news == "" and _notice == "":
+	if _news == "" and _hint.text.ends_with("Close"):
+		if _journal.visible and _journal._expanded:
+			_hint.text = _hint.text.trim_suffix("Close") + "Fold growing notes"
+		elif _craft.in_details():
+			_hint.text = _hint.text.trim_suffix("Close") + "Back to " + ("recipes" if page == "craft" else page)
+		elif not _history.is_empty():
+			var previous := _history.back() as Dictionary
+			_hint.text = _hint.text.trim_suffix("Close") + "Back to " + str(SECTIONS[previous.section][2][previous.page])
+	if page == "photos" and _news == "":
 		if photos.has_way_back():
 			_hint.text = _hint.text.trim_suffix("Close") + "All photos"
 		if photos.has_more():
 			_hint.text += Controls.fill("     {look}  More photos") if Controls.is_pad else "     %s %s  More photos" % [Controls.keycap(KEY_PAGEUP), Controls.keycap(KEY_PAGEDOWN)]
 	_says_more = _is_long()
-	if _news != "" or _notice != "":
+	if _news != "":
 		return
 	_focus_hint = _inventory_hint()
 	if page == "wardrobe":
@@ -629,7 +645,7 @@ func _process(delta: float) -> void:
 	var push := Input.get_action_strength("look_down") - Input.get_action_strength("look_up") if Controls.is_pad else 0.0
 	if push and _long_part():
 		_long_part().scroll_vertical += roundi(push * SCROLL_SPEED * delta)
-	if _says_more != _is_long() or (_news == "" and _notice == "" and _focus_hint != _inventory_hint()):
+	if _says_more != _is_long() or (_news == "" and _focus_hint != _inventory_hint()):
 		_refresh_hint()
 	if _news != "":
 		_news_left -= delta
@@ -652,15 +668,42 @@ func _input(event: InputEvent) -> void:
 	close()
 
 
+func _step_back() -> void:
+	if _journal.fold_notes() or _craft.step_back() or (page == "leave" and _game.step_back()):
+		_refresh_hint()
+		return
+	if _history.is_empty():
+		close()
+		return
+	var previous: Dictionary = _history.pop_back()
+	_go_to(previous.section, previous.page, true)
+	# Allow the returning grid and its scroll range to settle first.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not visible or page != previous.page:
+		return
+	var view := _view_of(page)
+	var focus := view.get_node_or_null(previous.focus) as Control if not previous.focus.is_empty() else null
+	if previous.wish != "":
+		for button in view.find_children("*", "Button", true, false):
+			if button.get_meta("wish", "") == previous.wish:
+				focus = button
+				break
+	if focus and focus.is_visible_in_tree() and focus.focus_mode == Control.FOCUS_ALL and not (focus is BaseButton and focus.disabled):
+		focus.grab_focus()
+	elif page in CRAFT_PAGES:
+		_craft._focus_chosen()
+	_scroll.scroll_vertical = previous.scroll
+	if _long_part():
+		_long_part().scroll_vertical = previous.detail
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not event.is_pressed() or event.is_echo():
 		return
-	# The same button may answer a friend first. The question names it.
-	if _notice != "" and event.is_action_pressed("decline"):
-		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu"):
 		get_viewport().set_input_as_handled()
-		close()
+		_step_back()
 	elif event is InputEventJoypadButton:
 		_step_by_pad(event.is_action_pressed("tool_previous"), event.is_action_pressed("tool_next"), _step_section)
 	elif event is InputEventJoypadMotion:

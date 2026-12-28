@@ -97,10 +97,10 @@ func _open_way(router: UPNP, port: int, asked: int) -> void:
 	if gateway == null or not gateway.is_valid_gateway():
 		_finish.call_deferred(asked, null, "", NO_ROUTER % port)
 		return
-	var result := router.add_port_mapping(port, port, "Garden Game", "UDP", LEASE_SECONDS)
+	var result := router.add_port_mapping(port, port, "Gnomegrown", "UDP", LEASE_SECONDS)
 	if result != UPNP.UPNP_RESULT_SUCCESS:
 		# Some routers only know openings without an end.
-		result = router.add_port_mapping(port, port, "Garden Game", "UDP", 0)
+		result = router.add_port_mapping(port, port, "Gnomegrown", "UDP", 0)
 	if result != UPNP.UPNP_RESULT_SUCCESS:
 		_finish.call_deferred(asked, null, "", NO_OPENING % port)
 		return

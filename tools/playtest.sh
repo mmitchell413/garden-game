@@ -63,7 +63,7 @@
 # The garden is saved in OUTPUT_FOLDER, so a second run there carries on from the first.
 #
 # Example:
-#   tools/playtest.sh /tmp/shots "click Garden alone" "walk_to 0 -11" "shot gate" "state"
+#   tools/playtest.sh /tmp/shots "click Start gardening" "walk_to 0 -11" "shot gate" "state"
 #
 # Needs Godot 4.8 as "godot" (or set GODOT). Without a screen it also needs Xvfb.
 # Options for the game work too: put "--join=127.0.0.1" before the steps to visit a second copy.
