@@ -146,8 +146,8 @@ def clover_table():
         shaped(m, outline, -.045, .003, color, .013, .0, shade=lambda k, b: mul(mix(paint(color), paint(pale), .85*(.6 < k < .7)), 1.04-.08*k))
         for s in (-1, 1):
             for t in (.0, .33, .66):
-                m.sweep([(m.pos(s*reach*q*(.35+.5*t), reach*(-.9+q*(.75+.75*t)+.5*t), .0065), .0055*(1-.5*q), 1) for q in (0, .35, .7, 1)], "a9c67c", 6, m.n)
-        m.sweep([(m.pos(0, y, .0065), .0065, 1) for y in (-.27, -.1, .05, .13)], "b9d28c", 6, m.n)
+                m.sweep([(m.pos(s*reach*q*(.35+.5*t), reach*(-.9+q*(.75+.75*t)+.5*t), .002), .0055*(1-.5*q), 1) for q in (0, .35, .7, 1)], "a9c67c", 6, m.n)
+        m.sweep([(m.pos(0, y, .002), .0065, 1) for y in (-.27, -.1, .05, .13)], "b9d28c", 6, m.n)
         plainly(m, first)
     m.plane()
     first = len(m.points)
@@ -171,7 +171,7 @@ def clover_table():
                 way = spin(Y, turn)(out)
                 blade(m, p, add(p, mul(way, .095), (0, .05, 0)), .034, color, curl=.12, heart=.1, veins=2, rows=8, columns=5)
     # A snail that has nowhere to be.
-    at = (.2, .628, .2)
+    at = (.2, .621, .2)
     m.sweep([(add(at, (-.055, .008, 0)), .006, .9), (add(at, (-.03, .012, 0)), .015, 1), (add(at, (.02, .014, 0)), .018, 1), (add(at, (.05, .03, 0)), .017, 1.05), (add(at, (.062, .048, 0)), .013, 1.08), (add(at, (.066, .056, 0)), .004, 1.08)], "e3c390", 12, Z, soften=True)
     for z in (-.008, .008):
         m.cord([add(at, (.06, .05, z)), add(at, (.075, .08, z*2))], .003, "e3c390", 6, Z)
@@ -402,7 +402,7 @@ def split_log_table():
     shelf_fungus(part, pi/2+.3, .0, .06, .05)
     put(m, part, (-.3, top-.085, .19))
     plainly(m, first)
-    moss(m, (-.42, top-.06, .2), .07, 7, .035)
+    moss(m, (-.42, top-.078, .21), .07, 7, .035)
     save(m, "split_log_table")
 
 

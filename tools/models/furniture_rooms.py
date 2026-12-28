@@ -174,8 +174,8 @@ def matchbox_drawers():
     plainly(m, first)
     # Three spent matches make a rail around the top.
     first = len(m.points)
-    for a, b in (((-.43, .885, -.235), (.4, .885, -.235)), ((-.455, .885, -.2), (-.455, .885, .2)), ((.455, .885, .18), (.455, .885, -.22))):
-        m.sweep([(add(mul(a, 1-t), mul(b, t), (0, .003*sin(9*t+a[0]*7), 0)), .0165, 1.12) for t in (i/8 for i in range(9))], "f4e0b4", 4, Y)
+    for a, b in (((-.43, .885, -.235), (.4, .885, -.235)), ((-.455, .885, -.2), (-.455, .885, .2)), ((.455, .885, -.17), (.455, .885, .2))):
+        m.sweep([(add(mul(a, 1-t), mul(b, t), (0, .003*sin(9*t+a[0]*7), 0)), .0165, 1.04) for t in (i/8 for i in range(9))], "e2bf80", 4, Y)
         way = unit(sub(b, a))
         m.sweep([(add(b, mul(way, q)), r, 1) for q, r in ((-.03, .017), (-.015, .025), (.015, .029), (.04, .022), (.052, .006))], "b5443a", 14, Y)
     plainly(m, first)
@@ -236,7 +236,7 @@ def blanket_chest():
         plainly(lid, q)
     lid.plane()
     for z in (-.3, .3):
-        board(lid, 0, -.02, 1.08, .07, z-.016, z+.016, HONEY, .4, "board", .012)
+        board(lid, 0, -.02, 1.08, .07, z-.016, z+.016, "a96d44", .4, "board", .012)
     q = len(lid.points)
     lid.plane((0, -.02, .316), X, Y)
     heart_mark(lid, 0, 0, .0, .03)

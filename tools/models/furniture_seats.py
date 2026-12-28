@@ -401,14 +401,14 @@ def wing_chair():
         # The front of each arm is finished with a wooden scroll and an acorn.
         m.plane((.375*s, .5, .322), X, Y)
         shaped(m, [(.052*cos(i*tau/24)*(1+.08*sin(i*tau/24)), .07*sin(i*tau/24)) for i in range(24)], -.012, .014, OAK, .01, .006)
-        sewn(m, (.375*s, .5, .334), Z, .036, acorn_mark, "ecc27c")
+        sewn(m, (.375*s, .5, .345), Z, .036, acorn_mark, "ecc27c")
     pad(m, (0, .375, .035), (.295, .075, .29), "4a8c80", r=.05, puff=.028, n=(18, 8, 18))
     piping(m, [(x, .415, z+.035) for x, z in _around(.29, .285, .06)], CREAM, .0095)
     # One panel of felt covers the back, with a seam around it.
     panel = add(at, lean((0, -.08, -.083)))
     pad(m, panel, (.29, .37, .02), "4a8c80", lean, r=.02, puff=.008, n=(16, 18, 4))
     m.plane(add(panel, lean((0, 0, -.026))), (-1, 0, 0), lean(Y))
-    piping(m, [m.pos(x, y, 0) for x, y in ((.275, .355), (-.275, .355), (-.275, -.355), (.275, -.355))], CREAM, .008)
+    piping(m, [m.pos(x, y, 0) for x, y in ((.275, .355), (-.275, .355), (-.275, -.25), (.275, -.25))], CREAM, .008)
     m.plane()
     # A small cushion with an acorn on it, in one corner.
     cushion(m, (-.12, .565, -.06), (.3, .12, .3), MUSTARD, spin(X, pi/2-.32), spin(Z, .2), spin(Y, .2), seed=2)
@@ -663,7 +663,7 @@ def pumpkin_chair():
     def flesh(u, v):
         return mul(mix(paint("f3cf7c"), paint("e0a24c"), smooth(.05, .5, u)), (1.06-.2*u)*(1+.05*sin(57*v*tau/3)))
     sheet(m, 16, 176, inside, flesh)
-    m.profile(O, [(.36, .43, .7), (.405, .435, .8), (.408, .42, .85), (.409, .003, .85)], "d99a45", 40, deform=lambda p, a, i, c: ((p[0], p[1], p[2]*.94), c))
+    m.profile(O, [(.36, .452, .7), (.402, .455, .8), (.405, .44, .85), (.409, .003, .85)], "d99a45", 40, deform=lambda p, a, i, c: ((p[0], p[1], p[2]*.94), c))
     pad(m, (0, .418, .0), (.385, .04, .36), "8fa55e", r=.03, puff=.035, n=(24, 5, 24), shape=lambda p, q: (p[0]*sqrt(1-.5*q[2]**2), p[1], p[2]*sqrt(1-.5*q[0]**2)))
     for i in range(6):
         a = i*tau/5+.3
@@ -778,7 +778,7 @@ def bamboo_chair():
     for s in (-1, 1):
         for y, z in ((.33, .283), (.33, -.318), (.645, .275)):
             for k in (-1, 0, 1):
-                m.profile((.33*s, y+.02*k, z), [(-.011, .037, .75), (0, .0425, 1), (.011, .037, .8)], "8a6a38", 16, unit((.25*k*s, 1, .3*k)), caps=False)
+                m.profile((.33*s, y+.02*k, z), [(-.011, .037, .75), (0, .0425, 1), (.011, .037, .8)] if z > 0 else [(-.012, .041, .75), (0, .046, 1), (.012, .041, .8)], "8a6a38", 16, unit((.25*k*s, 1, .3*k)) if z > 0 else unit((.12*k*s, 1, -.147)), caps=False)
         for y in (.52, .97):
             for k in (-1, 1):
                 m.profile((.325*s, y, -.35-.147*(y-.5)), [(-.012, .04, .75), (0, .045, 1), (.012, .04, .8)], "8a6a38", 16, unit((.7*k, 1, 0)), caps=False)
@@ -906,7 +906,7 @@ def teacup_chair():
         y = rim(a)
         edge.append(((side(y)-.016)*sin(a), y+.008, (side(y)-.016)*cos(a)))
     m.sweep([(p, .0125, 1+.06*sin(4*i)) for i, p in enumerate(edge)], "e0b04a", 9, Y)
-    for start, path in ((.84, ((0, .78), (.05, .68), (.01, .6), (.05, .53))),):
+    for start, path in ((.84, ((0, .78), (.05, .7), (.02, .63), (.05, .59))),):
         crack = bend([((side(y)+.002)*sin(start+d), y, (side(y)+.002)*cos(start+d)) for d, y in path], 4)
         m.sweep([(p, .006*(1-.6*i/len(crack)), 1) for i, p in enumerate(crack)], "e0b04a", 7, Y)
     # Foot, saucer and handle.
