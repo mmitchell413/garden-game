@@ -66,7 +66,7 @@ def crab(name, *, wide, long, high, up, coat, arm, claws, legs, limb, tip, eyes=
     for side, w in SIDES:
         for i, (z, x, yy, kx, ky, kz, fx, fz, r) in enumerate(rows):
             hip, knee, foot = m.at("leg%d_%s" % (i, side)), m.at("shin%d_%s" % (i, side)), Vector((w * fx, .004, fz))
-            size = high * (.105 if i else .17)
+            size = high * (.150 if i else .19)
             paint = (lambda t, o=0: limb(t)) if callable(limb) else (lambda t: tone(limb))
             if not i:
                 size *= (claws[side == "r"][1] / (high * .34)) ** .4
@@ -100,7 +100,7 @@ def shore_crab():
         c = blend(c, dark, .75 * (1 - smooth(.03, .08, abs(abs(x) - .30 - .22 * z * z))) * smooth(.2, .5, u))
         return blend(c, "d9c98c", smooth(-.05, -.4, u))
     crab("shore_crab", wide=.215, long=.165, high=.072, up=.062, coat=coat, arm=lambda t: blend(green, orange, .30 + .3 * sin(t * 9)), claws=((.105, .029), (.112, .034)), legs=.135,
-         limb=lambda t: blend(blend(green, orange, .25), dark, .6 * smooth(.3, .8, sin(t * 21))), tip="e9c78c", eyes=(.34, .0098)).save()
+         limb=lambda t: blend(blend(green, orange, .25), dark, .6 * smooth(.3, .8, sin(t * 21))), tip="e9c78c", eyes=(.34, .0076)).save()
 
 
 def mangrove_crab():
@@ -112,7 +112,7 @@ def mangrove_crab():
         return blend(c, "b8a27c", smooth(-.05, -.4, u))
     # A nearly square shell with an eye at each corner.
     crab("mangrove_crab", wide=.150, long=.138, high=.058, up=.052, coat=coat, arm=lambda t: blend(brown, "c9a06c", .4), claws=((.062, .020), (.062, .020)), legs=.118, front=5.0, teeth=3,
-         limb=lambda t: blend(blend(brown, cream, .30), dark, .85 * smooth(.2, .7, sin(t * 19 + .6))), tip="efdcb0", eyes=(.80, .0098)).save()
+         limb=lambda t: blend(blend(brown, cream, .30), dark, .85 * smooth(.2, .7, sin(t * 19 + .6))), tip="efdcb0", eyes=(.80, .0076)).save()
 
 
 def fiddler_crab():
@@ -127,7 +127,7 @@ def fiddler_crab():
          limb=lambda t: blend(blend(purple, "b08c86", .5), dark, .55 * smooth(.3, .8, sin(t * 17))), tip="faf1de", eyes=(.26, .0072), stalk=(.004, .048, -.006)).save()
 
 
-def spiral(m, bone, at, axis, wide, long, turns, color, *, tight=.52, rows=150, n=26, flare=1.0, over=(1, 0, 0), bumps=None, squash=1.0, lip=(.0, .0), inside=None):
+def spiral(m, bone, at, axis, wide, long, turns, color, *, tight=.52, rows=190, n=38, flare=1.0, over=(1, 0, 0), bumps=None, squash=1.0, lip=(.0, .0), inside=None):
     """A snail's shell that winds down from its tip to its mouth. "axis" points at the
     tip. The mouth opens downward on the right, and "lip" says how far it reaches and spreads."""
     axis = Vector(axis).normalized()
@@ -161,7 +161,7 @@ def spiral(m, bone, at, axis, wide, long, turns, color, *, tight=.52, rows=150, 
             for j, p in enumerate(rim):
                 out = p - middle
                 # It spreads most to the outside.
-                wide_ = 1 + lip[1] * f ** 1.6 * smooth(-1.1, .6, cos(tau * j / n)) - (.10 if back else 0)
+                wide_ = 1 + lip[1] * f ** 1.6 * smooth(-1.1, .6, cos(tau * j / n)) - (.20 if back else 0)
                 c = inside if back else rings[rows - 1][j][1]
                 ring.append((middle + out * wide_ + down * (lip[0] * f - (0 if back else .0)), blend(c, inside, smooth(.75, 1, f)) if inside else c))
             rings.append(ring)
@@ -170,7 +170,7 @@ def spiral(m, bone, at, axis, wide, long, turns, color, *, tight=.52, rows=150, 
 
 def hermit_crab():
     red, dark, cream, straw, brown = "c4603c", "7d3a2c", "f0d9b4", "d9bd8c", "8a5f42"
-    spine = ((.050, -.150), (.055, -.105), (.060, -.030), (.066, .040), (.066, .090))
+    spine = ((.050, -.150), (.055, -.105), (.060, -.030), (.068, .010), (.070, .032))
     rows = [(-.090, .022, .050, .064, .060, -.140, .060, -.200, 0)] + [(-.060 + .022 * i, .026, .046, .080 + .010 * i, .082, -.120 + .040 * i, .128 + .010 * i, -.165 + .062 * i, 0) for i in range(2)]
     s = Chain("hermit_crab", spine, 2, lambda t: .022 + .012 * sin(pi * t), .0050, 4500, lambda p, n, own, t: blend(red, dark, .5 * dabs(p.x * 9, p.z * 8, 5, 5, .34, .34)), legs=rows, grip=70, wide=1.15, tall=.85, horns=(.010, .062, -.135))
     m = s.model
@@ -187,7 +187,7 @@ def hermit_crab():
                 claw(m, "shin0_" + side, knee, (-k * .30, -.10, -.9), .088 * big, .0230 * big, lambda t: blend(red, cream, .6 * dabs(t * 1.4, .5 + t, 5, 6, .3, .3)), cream)
         a = Vector((k * .0125, .072, -.140))
         m.tube("head", [a, a + Vector((k * .004, .020, -.012))], [.0046, .0042], cream, 8)
-        bead(m, "head", a + Vector((k * .0045, .025, -.014)), .0072, "231c1e", k, 14)
+        bead(m, "head", a + Vector((k * .0045, .024, -.014)), .0060, "231c1e", k, 14)
         root = m.at("horn_" + side)
         m.tube("horn_" + side, [root, root + Vector((k * .020, .030, -.050)), root + Vector((k * .075, .050, -.090)), root + Vector((k * .130, .030, -.095))], [.0028, .0022, .0014, .0005], "d9774e", 6)
     # Somebody else's old shell.
@@ -195,7 +195,7 @@ def hermit_crab():
         c = blend(straw, brown, .75 * smooth(.2, .9, sin(turn * 5.0 + 1.4 * sin(a * 2))) * smooth(-.9, .1, cos(a)))
         c = blend(c, "efe2c4", .7 * smooth(.62, .92, sin(a * 7)))
         return blend(c, "b98a78", .8 * smooth(.985, 1, t))
-    spiral(m, "core", (-.030, .086, -.030), (.10, .42, .90), .098, .150, 3.2, shell, flare=1.05, lip=(.028, .10), inside="c9a08c", bumps=lambda t, turn, a: .035 * smooth(.3, .9, sin(a * 7)))
+    spiral(m, "core", (-.030, .074, -.030), (.10, .36, .92), .098, .150, 3.2, shell, flare=1.05, lip=(.028, .10), inside="c9a08c", bumps=lambda t, turn, a: .035 * smooth(.3, .9, sin(a * 7)))
     m.save()
 
 
@@ -242,7 +242,7 @@ def spiny_lobster():
         a = m.on_skin(Vector(((-1 if i % 2 else 1) * (.024 + .022 * ((i // 2) % 2)), .1, z)), (0, 1, 0), -.002)
         if a:
             m.tube("head" if z < -.2 else "up_0", [a, a + Vector((0, .014, -.012))], [.0050, .0006], cream, 6)
-    fan(m, s.holder(9), (0, .046, .405), .105, rust, orange, .040)
+    fan(m, s.holder(9), (0, .046, .400), .175, rust, orange, .078)
     m.save()
 
 
@@ -264,22 +264,22 @@ def prawn():
     spine = ((.060, -.155), (.062, -.110), (.066, -.050), (.074, .010), (.078, .060), (.070, .105), (.054, .145), (.040, .185), (.034, .220))
 
     def thick(t):
-        return (.012 + .013 * smooth(.0, .25, t)) if t < .45 else .0245 - .014 * (t - .45) / .55
+        return (.0035 + .0095 * smooth(.0, .10, t) + .012 * smooth(.05, .27, t)) if t < .45 else .0245 - .014 * (t - .45) / .55
 
     def coat(p, n, own, t):
         # So thin that its dark stripes seem to hang in the water.
         c = blend(clear, pale, .5 * smooth(-.4, .6, n.y))
         c = blend(c, line, .85 * smooth(.62, .92, sin((p.z + .35 * p.y) * 150)) * smooth(.10, .16, t))
         return blend(c, orange, .5 * dabs(p.x * 12 + .2, p.z * 9, 6, 6, .16, .18))
-    rows = [(-.085 + .020 * i, .010, .048, .030 + .004 * i, .034, -.105 + .032 * i, .044 + .004 * i, -.120 + .045 * i, 0) for i in range(5)]
+    rows = [(-.085 + .020 * i, .009, .056, .030 + .004 * i, .034, -.105 + .032 * i, .044 + .004 * i, -.120 + .045 * i, 0) for i in range(5)]
     s = Chain("prawn", spine, 3, thick, .0044, 6500, coat, legs=rows, grip=90, wide=.80, tall=1.15, horns=(.007, .070, -.140), steps=8)
     m = s.model
     for side, k in SIDES:
         for i, (z, x, yy, kx, ky, kz, fx, fz, r) in enumerate(rows):
             hip, knee, foot = m.at("leg%d_%s" % (i, side)), m.at("shin%d_%s" % (i, side)), Vector((k * fx, .003, fz))
             band = lambda t: blend(blend(pale, blue, .45), orange, .95 * (1 - smooth(.08, .16, abs(t - .85))))
-            m.tube("leg%d_%s" % (i, side), [hip, knee], [.0030, .0026], band, 7)
-            m.tube("shin%d_%s" % (i, side), [knee, foot], [.0026, .0010], band, 7)
+            m.tube("leg%d_%s" % (i, side), [hip, knee], [.0044, .0032], band, 7)
+            m.tube("shin%d_%s" % (i, side), [knee, foot], [.0032, .0012], band, 7)
         root = m.at("horn_" + side)
         m.tube("horn_" + side, [root, root + Vector((k * .030, .030, -.060)), root + Vector((k * .090, .040, -.050)), root + Vector((k * .160, .020, .060))], [.0022, .0017, .0012, .0004], "b5694a", 6)
         m.tube("horn_" + side, [root, root + Vector((k * .012, .040, -.070)), root + Vector((k * .026, .062, -.120))], [.0020, .0014, .0004], "b5694a", 6)
@@ -288,9 +288,9 @@ def prawn():
         bead(m, "head", a + Vector((k * .003, .002, -.003)), .0072, "2b2224", k, 14)
         for j in range(5):
             # Small paddles under its tail.
-            b = Vector((k * .008, .056 - .007 * j, .030 + .026 * j))
-            m.tube(s.holder(b.z), [b, b + Vector((k * .006, -.018, .006)), b + Vector((k * .007, -.028, .012))], [.0040, .0050, .0010], blend(pale, blue, .3), 8, .5)
-    m.tube("head", [Vector((0, .080, -.120)), Vector((0, .086, -.165)), Vector((0, .098, -.205))], [.0058, .0036, .0005], blend(pale, line, .3), 8, .6)
+            b = Vector((k * .008, .068 - .008 * j, .026 + .026 * j))
+            m.tube(s.holder(b.z), [b, b + Vector((k * .006, -.022, .006)), b + Vector((k * .008, -.038, .014))], [.0060, .0068, .0016], blend(pale, blue, .3), 8, .5)
+    m.tube("head", [Vector((0, .080, -.120)), Vector((0, .086, -.165)), Vector((0, .098, -.205))], [.0072, .0040, .0005], blend(pale, line, .3), 8, .6)
     for i in range(7):
         a = Vector((0, .087 + .0015 * i, -.125 - .010 * i))
         m.tube("head", [a, a + Vector((0, .0075, -.004))], [.0018, .0003], line, 5)
@@ -320,42 +320,6 @@ def fin(m, bone, a, b, lean_a, lean_b, long, color, rays, *, out=(1, 0, 0), thic
     m.surface(rings, bone)
 
 
-def arctic_char():
-    olive, silver, orange, cream, white = "5d6b57", "a9ad9a", "e0693a", "efd9a2", "fbf6ea"
-    y = .20
-    spine = [(y - .012, -.70), (y, -.56), (y + .004, -.38), (y + .004, -.18), (y + .004, .03), (y + .004, .22), (y + .004, .38), (y + .004, .52), (y + .004, .62)]
-
-    def thick(t):
-        return .145 * sin(pi * min(1, .04 + t * .93) ** .72) ** .80 * (1 - .36 * smooth(.55, 1, t)) + .012 + .026 * smooth(.80, .97, t)
-
-    def coat(p, n, own, t):
-        low = (p.y - y) / .12
-        c = blend(blend(silver, olive, smooth(-.15, .45, low)), orange, smooth(-.25, -.62, low))
-        c = blend(c, cream, .85 * dabs(p.y * 5.5, p.z * 2.7, 5, 5, .22, .24) * smooth(-.35, -.15, low) * smooth(.75, .45, low) * smooth(.20, .25, t))
-        # The soft edge of its gill, on the cheek alone.
-        return blend(c, "4b554a", .38 * (1 - smooth(.005, .020, abs(p.z + .400 + 1.6 * (p.y - y) ** 2))) * smooth(.60, .25, abs(low + .1)))
-    s = Chain("arctic_char", spine, 3, thick, .0125, 9500, coat, grip=20, wide=.52, tall=1.0, steps=9, finer=1)
-    m = s.model
-    for k in (-1, 1):
-        at, way = m.seat((k, .20, -.12), Vector((0, y + .014, -.565)), .009)
-        m.eye("head", at, way + Vector((0, 0, -.15)), .021, "d9b45a", .58)
-        m.tube("head", [Vector((0, y - .040, -.710)), Vector((k * .030, y - .046, -.665)), Vector((k * .044, y - .050, -.600))], [.0040, .0045, .0010], "463b36", 6)
-    red, ray = "c85a38", "8d3e2c"
-    fin(m, s.holder(.0), (0, y + .118, -.12), (0, y + .100, .09), (0, .92, .55), (0, .45, .85), .115, "6b725c", "4c5446", thick=.008)
-    fin(m, s.holder(.33), (0, y + .072, .33), (0, y + .064, .365), (0, .75, .9), (0, .3, 1), .045, "6b725c", "4c5446", thick=.006)
-    # White edges along the lower fins are its mark.
-    fin(m, s.holder(.30), (0, y - .092, .20), (0, y - .066, .33), (0, -.95, .50), (0, -.35, .80), .105, red, ray, thick=.007)
-    m.tube(s.holder(.30), [Vector((0, y - .092, .197)), Vector((0, y - .192, .250))], [.0062, .0040], white, 7)
-    fin(m, s.holder(9), (0, y + .056, .595), (0, y - .050, .595), (0, .72, .85), (0, -.72, .85), lambda t: .205 * (1 - .28 * sin(pi * t)), "8a6048", "5a4438", thick=.010)
-    for k, side in SIDES:
-        k = side
-        fin(m, s.holder(-.34), (k * .062, y - .055, -.365), (k * .058, y - .078, -.315), (k * .85, -.40, .75), (k * .45, -.45, .85), .140, red, ray, out=(0, 1, 0), thick=.007)
-        m.tube(s.holder(-.34), [Vector((k * .062, y - .055, -.368)), Vector((k * .182, y - .110, -.262))], [.0060, .0040], white, 7)
-        fin(m, s.holder(.10), (k * .034, y - .115, .05), (k * .028, y - .115, .10), (k * .60, -.60, .75), (k * .30, -.55, .85), .095, red, ray, out=(0, 1, 0), thick=.006)
-        m.tube(s.holder(.10), [Vector((k * .034, y - .115, .047)), Vector((k * .090, y - .172, .118))], [.0055, .0036], white, 7)
-    m.save()
-
-
 def blenny():
     sand, dark, olive, cream, blue = "a88f69", "5b4a3a", "7d7a52", "e6d8b4", "8fb3b8"
     spine = [(.050, -.165), (.056, -.125), (.052, -.075), (.044, -.020), (.036, .040), (.031, .095), (.028, .145), (.026, .190), (.025, .220)]
@@ -381,47 +345,6 @@ def blenny():
     fin(m, s.holder(-.02), (0, .076, -.100), (0, .038, .175), (0, .95, .25), (0, .70, .6), lambda t: .040 * (1 - .45 * smooth(.3, .45, t) * smooth(.62, .45, t)) * (1 - .35 * t), "9a8658", dark, thick=.0028, count=60)
     fin(m, s.holder(.06), (0, .012, .010), (0, .014, .175), (0, -.55, .5), (0, -.45, .6), .020, "9a8658", dark, thick=.0026, count=40)
     fin(m, s.holder(9), (0, .040, .212), (0, .013, .212), (0, .42, .9), (0, -.42, .9), .052, "b79b68", dark, thick=.0034, count=18)
-    m.save()
-
-
-def queen_parrotfish():
-    teal, blue, orange, yellow, deep = "3f9fa8", "4f7fc4", "e79a72", "ecd76a", "2f6f88"
-    y = .34
-    spine = [(y - .02, -.86), (y, -.68), (y + .01, -.46), (y + .01, -.22), (y + .01, .04), (y + .01, .27), (y + .01, .47), (y + .01, .62), (y + .01, .72)]
-
-    def thick(t):
-        return .225 * sin(pi * min(1, .06 + t * .90) ** .66) ** .72 * (1 - .28 * smooth(.62, 1, t)) + .020 + .045 * smooth(.80, .97, t)
-
-    def coat(p, n, own, t):
-        # Big scales, each with a rosy edge.
-        row = (p.z * 15) % 1
-        cell = ((p.y + .5 * (int(p.z * 15 // 1) % 2) / 13) * 13) % 1
-        edge = max(smooth(.70, .95, row), .7 * smooth(.30, .48, abs(cell - .5)) * smooth(.3, .8, row))
-        c = blend(blend(teal, "56b58f", .5 + .5 * sin(p.y * 16)), orange, .62 * edge * smooth(.22, .28, t))
-        q = p.z + .67
-        # Blue and orange lines round its mouth and eye.
-        h = blend(teal, blue, .45 + .4 * sin((p.y - y) * 62 + q * 14))
-        h = blend(h, orange, .90 * (1 - smooth(.014, .026, abs(p.y - y + .055 - .30 * q))) * smooth(-.20, -.12, q))
-        h = blend(h, orange, .80 * (1 - smooth(.012, .022, abs(p.y - y + .120 - .22 * q))))
-        c = blend(c, h, smooth(-.50, -.56, p.z))
-        return blend(c, yellow, .55 * smooth(.09, .16, abs(p.y - y - .02)) * (1 - smooth(.02, .05, abs(p.y - y + .14))) * smooth(.3, .4, t))
-    s = Chain("queen_parrotfish", spine, 3, thick, .0175, 11000, coat, grip=15, wide=.50, tall=1.0, steps=9, finer=2)
-    m = s.model
-    for k in (-1, 1):
-        at, way = m.seat((k, .26, -.10), Vector((0, y + .050, -.665)), .010)
-        m.eye("head", at, way + Vector((0, 0, -.12)), .028, "eb9a4a", .56)
-    # A beak of fused teeth, and pale lips round it.
-    beak = Vector((0, y - .045, -.855))
-    m.tube("head", [beak + Vector((0, .024, .05)), beak + Vector((0, .022, -.020)), beak + Vector((0, .002, -.050))], [.046, .040, .012], "8fd0c4", 14, .80, side=(1, 0, 0))
-    m.tube("head", [beak + Vector((0, -.024, .05)), beak + Vector((0, -.024, -.014)), beak + Vector((0, -.010, -.038))], [.040, .034, .010], "7cc0b8", 14, .80, side=(1, 0, 0))
-    m.tube("head", [beak + Vector((0, .000, .02)), beak + Vector((0, -.002, -.052))], [.016, .010], "f7efdc", 12, 1.0)
-    fin(m, s.holder(.0), (0, y + .195, -.40), (0, y + .110, .46), (0, .85, .50), (0, .60, .80), lambda t: .090 * smooth(-.15, .12, t) * (1 - .25 * t), orange, blue, thick=.008, count=54, edge=blue)
-    fin(m, s.holder(.25), (0, y - .180, .02), (0, y - .095, .44), (0, -.80, .55), (0, -.55, .80), .080, orange, blue, thick=.007, count=34, edge=blue)
-    # Long streamers above and below its tail.
-    fin(m, s.holder(9), (0, y + .098, .69), (0, y - .078, .69), (0, .46, .95), (0, -.46, .95), lambda t: .200 + .16 * abs(2 * t - 1) ** 3, blue, yellow, thick=.012, count=22, edge=orange)
-    for side, k in SIDES:
-        fin(m, s.holder(-.40), (k * .096, y + .010, -.420), (k * .096, y - .062, -.400), (k * .70, .22, .75), (k * .62, -.40, .70), .185, "57aab8", yellow, out=(0, .3, 1), thick=.007, count=22, edge=blue)
-        fin(m, s.holder(-.30), (k * .040, y - .185, -.330), (k * .034, y - .190, -.275), (k * .40, -.60, .80), (k * .20, -.55, .90), .130, orange, blue, out=(1, 0, 0), thick=.006, count=16)
     m.save()
 
 
@@ -463,7 +386,7 @@ def lined_seahorse():
     for s in (-1, 1):
         at, way = m.seat((s, .15, -.25), Vector((0, .376, -.018)), .004)
         m.eye("head", at, way, .0090, "e2b85a", .50)
-        fin(m, "head", (s * .016, .352, .014), (s * .016, .338, .016), (s * .7, .2, .8), (s * .7, -.2, .8), .026, cream, straw, out=(0, 0, 1), thick=.0016, count=14)
+        fin(m, "head", (s * .016, .352, .014), (s * .016, .338, .016), (s * .7, .2, .8), (s * .7, -.2, .8), lambda t: .028 * sin(pi * (.16 + .68 * t)) ** .7, cream, straw, out=(0, 0, 1), thick=.0016, count=14)
         for y, z in ((.262, -.040), (.236, -.046), (.208, -.042)):
             a = m.on_skin(Vector((s * .012, y, z)), (s * .5, 0, -1), -.001)
             if a:
@@ -473,7 +396,7 @@ def lined_seahorse():
         a = m.on_skin(Vector((0, y, .02)), (0, .1, 1), -.001)
         if a:
             m.tube(m.skin(a), [a, a + Vector((0, .003, .010))], [.0040, .0005], cream, 6)
-    fin(m, "core", (0, .236, .024), (0, .190, .036), (0, .12, 1), (0, -.15, 1), .034, cream, brown, thick=.0018, count=30)
+    fin(m, "core", (0, .236, .024), (0, .190, .036), (0, .25, 1), (0, -.25, 1), lambda t: .037 * sin(pi * (.12 + .76 * t)) ** .7, cream, brown, thick=.0018, count=30)
     m.scale(1.35)
     m.save()
 
@@ -487,8 +410,8 @@ def manatee():
         return (.19 + .10 * smooth(.02, .20, t) + .20 * sin(pi * smooth(.10, .78, t))) * (1 - .60 * smooth(.60, .92, t)) * smooth(-.05, .03, t) if t < .92 else .10
 
     def coat(p, n, own, t):
-        c = blend(gray, dark, .45 * dabs(p.x * .8 + p.y * .5, p.z * .8, 6, 6, .42, .4) + .25 * smooth(.4, 1, n.y))
-        c = blend(c, dark, .38 * smooth(.75, .98, sin(p.z * 34 + 3 * p.y + sin(p.x * 9))) * smooth(-.6, .2, n.y))
+        c = blend(gray, dark, .20 * dabs(p.x * .8 + p.y * .5, p.z * .8, 6, 6, .42, .4) + .25 * smooth(.4, 1, n.y))
+        c = blend(c, dark, .34 * smooth(.80, .99, sin(p.z * 46 + 6 * p.y + 2 * sin(p.x * 7 + p.z * 3))) * max(smooth(-.75, -1.0, p.z) * smooth(-1.60, -1.35, p.z), .45 * smooth(.6, .9, p.z)))
         c = blend(c, green, .42 * dabs(p.x * .7, p.z * .6, 5, 4, .4, .4) * smooth(.3, .9, n.y) * smooth(.15, .3, t))
         c = blend(c, pale, .55 * smooth(-.2, -.8, n.y))
         return blend(c, pale, .45 * smooth(.09, .02, t))
@@ -512,8 +435,8 @@ def manatee():
         thin = way.cross(across).normalized()
         for i in range(18):
             t = i / 17
-            w = (.085 + .060 * smooth(0, .6, t)) * sqrt(max(0, 1 - max(0, (t - .68) / .32) ** 2.4)) + .004
-            rings.append([(root + way * (.62 * t) + across * (w * cos(a) + .12 * t * t) + thin * (.055 * (1 - .6 * t) * sin(a)), blend(gray, dark, .4 * smooth(.2, .9, sin(t * 20 + a)))) for a in (tau * j / 20 for j in range(20))])
+            w = (.115 + .045 * smooth(0, .6, t)) * sqrt(max(0, 1 - max(0, (t - .68) / .32) ** 2.4)) + .004
+            rings.append([(root + way * (.54 * t) + across * (w * cos(a) + .12 * t * t) + thin * (.055 * (1 - .6 * t) * sin(a)), blend(gray, dark, .4 * smooth(.2, .9, sin(t * 20 + a)))) for a in (tau * j / 20 for j in range(20))])
         m.surface(rings, s.holder(-.92))
     # A round paddle for a tail.
     rings = []
@@ -628,25 +551,39 @@ def limpet():
 def chiton():
     olive, dark, cream, rust = "77785a", "45463a", "dcd0a6", "9b6a4c"
     s = snail("chiton", .160, .062, "a89a78", "6b614c", up=.010, stalks=.004, eyes=.0006)
-    # A girdle like a scaly belt, and eight plates that overlap like roof tiles.
+    # A low girdle like a scaly belt, with an oval outline.
+    oval = lambda z, half, wide: wide * sqrt(max(0, 1 - abs(z / half) ** 2.3)) + .0006
     rings = []
-    for i in range(30):
-        t = i / 29
-        z = -.088 + .176 * t
-        w = .048 * sqrt(max(0, 1 - abs(2 * t - 1) ** 2.6)) + .0006
-        rings.append([(Vector((w * cos(a), .010 + .017 * max(0, sin(a)) * min(1, w / .03) - .004 * max(0, -sin(a)), z)), blend(blend(olive, dark, .85 * smooth(.2, .7, sin(t * 60)) * smooth(.3, .6, abs(cos(a)))), cream, .45 * dabs(a / tau, t, 16, 14, .22, .22))) for a in (tau * j / 28 for j in range(28))])
+    for i in range(44):
+        z = -.090 * cos(pi * i / 43)
+        w = oval(z, .090, .054)
+        ring = []
+        for j in range(40):
+            a = tau * j / 40
+            c = blend(blend(olive, dark, .55 * dabs(z * 11, abs(cos(a)) * 2.0, 2, 2, .30, .40)), cream, .35 * dabs(z * 16 + .3, cos(a) * 1.6, 2, 3, .22, .24))
+            ring.append((Vector((w * cos(a), .007 + .010 * max(0, sin(a)) ** .8 * min(1, w / .03) - .005 * max(0, -sin(a)), z)), c))
+        rings.append(ring)
     s.model.surface(rings, lambda p: {s.holder(p[2]): 1})
-    for i in range(8):
-        t = (i + .5) / 8
-        z = -.074 + .148 * t
-        w = .032 * sqrt(max(.12, 1 - abs(2 * t - 1) ** 2.4))
-        rings = []
-        for j in range(9):
-            u = j / 8
-            q = z + .0135 * (1 - 2 * u)
-            size = sin(pi * min(1, .12 + .88 * (1 - u) + .06)) ** .35 if u > .5 else 1 - .25 * (1 - 2 * u) ** 2
-            rings.append([(Vector((w * x * size, .0235 + (.0125 + .0035 * (1 - u)) * (1 - abs(x) ** 1.25) * (1 if up else .35), q)), blend(blend(blend(olive, rust, .5 * (i % 2)), dark, .60 * smooth(.3, .9, sin(abs(x) * 17 + u * 8))), cream, .75 * (1 - smooth(.08, .16, abs(x))) + .5 * smooth(.12, .02, u))) for x, up in [(-1 + 2 * k / 12, True) for k in range(13)] + [(1 - 2 * k / 6, False) for k in range(1, 6)]])
-        s.model.surface(rings, s.holder(z))
+    # Eight curved plates in one shell. Each lies a little over the one behind it.
+    rings, steps = [], 12
+    for i in range(8 * steps + 1):
+        f = min(7.999, i / steps)
+        plate, share = int(f), f % 1
+        z = -.073 + .146 * i / (8 * steps)
+        w = oval(z, .0745, .0385)
+        ring = []
+        for j in range(44):
+            a = tau * j / 44
+            x = cos(a)
+            up = max(0, sin(a))
+            y = .0125 + (.0185 * min(1, w / .026) + .0032 * share * min(1, w / .026)) * (1 - abs(x) ** 2.4) * (1 if sin(a) > 0 else 0)
+            c = blend(blend(olive, rust, .35 + .20 * sin(plate * 2.4)), dark, .30 * smooth(.2, .9, sin(abs(x) * 21 + share * 3)))
+            c = blend(c, cream, .55 * (1 - smooth(.06, .20, abs(x))) * (1 - .5 * share))
+            # The edge of each plate is pale, and its shadow falls on the next one.
+            c = blend(blend(c, cream, .45 * smooth(.80, .95, share)), dark, .75 * smooth(.16, .0, share) * (plate > 0))
+            ring.append((Vector((w * x, y, z)), c))
+        rings.append(ring)
+    s.model.surface(rings, lambda p: {s.holder(p[2]): 1})
     s.model.save()
 
 
@@ -749,7 +686,6 @@ def starfish():
         c = blend(orange, deep, .5 * dabs(p.x * 5, p.z * 5, 5, 5, .4, .4))
         return blend(c, pale, .9 * smooth(.1, -.4, up))
     m = sea_star("starfish", .30, .078, .074, coat, spines=(13, .0062, pale), tip=.26)
-    m.orb("core", Vector((.022, .080, .020)), (.0085, .005, .0085), "f8e6c6", n=9)
     m.save()
 
 
@@ -822,7 +758,7 @@ def polyp(name, *, foot, high, rows, coat, arm, mouth, joints=2, lean=.9, size=1
 
 
 def anemone():
-    red, deep, rose, blue = "b8403a", "7d2a30", "d9736a", "5d8fce"
+    red, deep, rose, blue = "a84c46", "77343a", "cf837a", "5d8fce"
     polyp("anemone", foot=.082, high=.078, rows=((14, .030, .070, .0092), (20, .052, .080, .0092), (26, .076, .078, .0088)),
           coat=lambda t, a: blend(blend(red, deep, .5 * smooth(.3, .9, sin(a * tau * 14))), blend(red, blue, .95 * smooth(.2, .7, sin(a * tau * 24))), smooth(.90, .96, t)),
           arm=lambda t: blend(red, rose, .75 * t), mouth=lambda t, a: blend(blend(red, rose, .5), deep, max(smooth(.75, .95, t), .4 * smooth(.3, .9, sin(a * tau * 16)))))
@@ -879,7 +815,7 @@ def diadema():
 
 def christmas_tree_worm():
     """Two spirals of feathers on a stony coral. They sink into the tube when a shadow passes."""
-    red, gold, white, coral, dark = "d8503f", "f1b04a", "fbf3e2", "c99a5c", "8a6238"
+    red, gold, white, coral, dark = "b5594a", "dfb06a", "f6eddb", "b8986c", "856844"
     place = lambda i, k: Vector(((-1 if i % 2 else 1) * .034 + (0 if i < 2 else .125), .150 + (0 if i < 2 else -.026), -.010 + (0 if i < 2 else .055)))
     s = Star("christmas_tree_worm", (0, .02, 0), 4, 1, place)
     m = s.model
@@ -897,7 +833,7 @@ def christmas_tree_worm():
     for i in range(4):
         root = place(i, 0)
         big = 1.0 if i < 2 else .72
-        color, tip = ((red, gold), (blend("3f78b8", white, .1), white))[i // 2]
+        color, tip = ((red, gold), (tone("5f84a8"), white))[i // 2]
         m.tube("core", [root - Vector((0, .06, 0)), root + Vector((0, .006, 0))], [.018 * big, .015 * big], "e6d8b8", 12)
         m.tube("arm%d_0" % i, [root - Vector((0, .02, 0)), root + Vector((0, .150 * big, 0))], [.0070 * big, .0020], white, 8)
         for k in range(120):
@@ -946,5 +882,5 @@ def jellyfish():
     m.save()
 
 
-ALL = [shore_crab, mangrove_crab, fiddler_crab, hermit_crab, spiny_lobster, prawn, arctic_char, blenny, queen_parrotfish, lined_seahorse, manatee, reef_squid,
+ALL = [shore_crab, mangrove_crab, fiddler_crab, hermit_crab, spiny_lobster, prawn, blenny, lined_seahorse, manatee, reef_squid,
        dog_whelk, limpet, chiton, queen_conch, sea_slug, starfish, cushion_star, brittle_star, anemone, snakelocks, urchin, diadema, christmas_tree_worm, jellyfish]

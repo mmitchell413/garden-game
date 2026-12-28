@@ -601,18 +601,20 @@ func _test_meadow() -> void:
 
 
 func _test_butterfly_wings() -> void:
-	const Flight := preload("res://src/world/butterfly_flight.gd")
-	const Visitors := preload("res://src/world/visitors.gd")
-	var wings := [Visitors.BUTTERFLY_WING] + Flight.WINGS
-	for pattern in wings.size():
-		var arrays := GardenKit.mesh(wings[pattern]).surface_get_arrays(0)
-		var coords: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-		var lobes := {}
-		var valid: bool = coords.size() == arrays[Mesh.ARRAY_VERTEX].size()
-		for uv in coords:
-			valid = valid and roundi(uv.x) == 10 and roundi(absf(uv.y) / 4.0) == pattern + 1
-			lobes[signi(roundi(uv.y))] = true
-		_check(valid and lobes.has_all([-1, 1]), "forewing and hindwing share pattern %d" % pattern)
+	const Guide := preload("res://src/garden/field_guide.gd")
+	_equal(Guide.BUG_BODIES.size(), Market.WINGS.NAMES.size(), "every insect has a body of its own")
+	_equal(Guide.BUG_WINGS.size(), Market.WINGS.NAMES.size(), "every insect has wings of its own")
+	var known := {}
+	for wing: PackedScene in Guide.BUG_WINGS:
+		var arrays := GardenKit.mesh(wing).surface_get_arrays(0)
+		var colors := {}
+		for color: Color in arrays[Mesh.ARRAY_COLOR]:
+			colors[color] = true
+		var box := GardenKit.mesh(wing).get_aabb()
+		var id := wing.resource_path.get_file()
+		_check(colors.size() > 20 and box.position.x > -0.02, "%s is a painted right wing" % id)
+		known[hash(arrays[Mesh.ARRAY_COLOR])] = true
+	_check(known.size() > Guide.BUG_WINGS.size() - 8, "only bees with clear wings share a wing pattern")
 
 
 func _test_wildlife_motion() -> void:
@@ -623,15 +625,23 @@ func _test_wildlife_motion() -> void:
 	add_child(bird)
 	var landing := Vector3(2, 0.3, -1)
 	bird.fly_to(landing)
+	var rig := bird.model.animal._rig
+	var wing_of := func(side: String) -> Basis: return rig.get_bone_global_pose(rig.find_bone("wing_" + side)).basis
+	bird._move(0.0)
+	var closed: Basis = wing_of.call("r")
 	bird._move(0.29)
-	var wings := bird.model._wings
-	_check(bird.position.y > landing.y and wings[1].basis != Basis.IDENTITY, "the robin opens its wings above the perch")
-	_check(wings[0].basis.is_equal_approx(wings[1].basis.scaled(Vector3(-1, 1, 1))), "both wings stroke together")
-	bird._move(1.0)
-	_check(bird.position.is_equal_approx(landing) and wings[1].basis.is_equal_approx(Basis.IDENTITY), "wings close at touchdown")
+	var left: Basis = wing_of.call("l")
+	var right: Basis = wing_of.call("r")
+	_check(bird.position.y > landing.y and not right.is_equal_approx(closed), "the robin opens its wings above the perch")
+	_check(is_equal_approx(left.x.y, -right.x.y), "both wings stroke together")
+	for i in 4:
+		bird._move(0.6)
+	_check(bird.position.is_equal_approx(landing) and bird.model.animal.flying == 0.0, "wings close at touchdown")
 	Settings.less_motion = true
 	bird._move(0.5)
-	_check(bird.model.transform.is_equal_approx(Transform3D.IDENTITY) and bird.model._head.rotation.is_zero_approx(),
+	var still := rig.get_bone_global_pose(rig.find_bone("head"))
+	bird._move(0.5)
+	_check(bird.model.transform.is_equal_approx(Transform3D.IDENTITY) and still.is_equal_approx(rig.get_bone_global_pose(rig.find_bone("head"))),
 			"reduced motion clears idle and landing poses")
 	bird.free()
 	for index in [0, Market.WINGS.ORIGINAL, Market.WINGS.ORIGINAL + 10, Market.WINGS.ORIGINAL + 20]:

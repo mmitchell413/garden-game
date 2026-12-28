@@ -198,7 +198,7 @@ static func wildlife() -> Array[Exhibit]:
 	for which: Array in [["Bee", 0], ["Butterfly", 1], ["Frog", 2], ["Ladybug", 3], ["Snail", 4]]:
 		all.append(_visitor(which[0], which[1]))
 	for i in GUIDE.BIRD_NAMES.size():
-		all.append(_bird("Birds", GUIDE.BIRD_NAMES[i], GUIDE.BIRD_BODIES[i].resource_path, i))
+		all.append(_bird("Birds", GUIDE.BIRD_NAMES[i], "tools/models/fauna_songbirds.py: " + GUIDE.BIRD_IDS[i], i))
 	for i in Market.WINGS.NAMES.size():
 		all.append(_bug(i))
 	for id: String in Fauna.KINDS:
@@ -207,7 +207,7 @@ static func wildlife() -> Array[Exhibit]:
 		var swim := {"phase": i * 2.4}
 		all.append(Exhibit.of("Fish", Market.FISH.NAMES[i], "%s  ·  %d to %d cm" % [Market.FISH.MODELS[i].resource_path, Market.FISH.MIN_CM[i], Market.FISH.MAX_CM[i]], func() -> Node3D:
 			var root := Node3D.new()
-			GardenKit.part(root, Market.FISH.MODELS[i], GardenKit.Finish.WILDLIFE, Color.WHITE)
+			GardenKit.part(root, Market.FISH.MODELS[i], GardenKit.Finish.WILDLIFE, Color.WHITE).position.y = 0.2
 			return root).sized(0.6).moves(func(root: Node3D, delta: float) -> void:
 				swim.phase += delta * (7.1 + 0.4 * (i % 4))
 				ROD.tail_beat(root.get_child(0), swim.phase, 0.55)))

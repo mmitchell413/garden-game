@@ -121,3 +121,8 @@ violet Black_crappie Pomoxis_nigromaculatus a2b6a2 707f70 1.17 2 16 33 mottled
 
 def rows(text):
     return [[word.replace("_", " ") for word in line.split()] for line in text.strip().splitlines()]
+
+
+def slug(name):
+    """The name of a model file or of the function that makes it."""
+    return name.lower().replace("'", "").replace("-", "_").replace(" ", "_")

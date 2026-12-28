@@ -72,7 +72,7 @@ def yellow_legged_gull():
     b.bill(.215, .056, "f0bd3f", hook=.052, tip="f4d070", y=-.022, wide=.56)
     # The red spot that a chick pecks at when it is hungry.
     for s in (-1, 1):
-        b.model.orb("head", b.head + Vector((s * .018, -.050, -.330)), (.014, .017, .028), "cc3f2f", n=12)
+        b.model.orb("head", b.head + Vector((s * .013, -.046, -.318)), (.011, .013, .024), "cc3f2f", n=12)
     b.feet("f0bd3f", claw="4a4145", toes=(-.52, 0, .52, pi), reach=.155, thick=.019, nail=.4)
     for side in "lr":
         # Webs between the toes.
@@ -88,9 +88,9 @@ def yellow_legged_gull():
     b.model.save()
 
 
-def owl(name, *, height, tilt, length, girth, head, skull, tail, wing, legs, voxel, face, dish, coat, fold, fan, top, under, iris, eye, pupil, bill, feet, ears=None, tuck=(-.56, .34), thighs=.40, yaw=.44, lift=.003):
+def owl(name, *, height, tilt, length, girth, head, skull, tail, wing, legs, voxel, face, dish, coat, fold, fan, top, under, iris, eye, pupil, bill, feet, ears=None, tuck=(-.56, .34), thighs=.40, yaw=.44, lift=.003, flank=.35):
     """What the owls here share. "coat" gets the place on the body in the ways that it needs."""
-    b = Bird(name, height=height, tilt=tilt, length=length, girth=girth, head=head, skull=skull, tail=tail, wing=wing, legs=legs, voxel=voxel, triangles=11000, thighs=thighs)
+    b = Bird(name, height=height, tilt=tilt, length=length, girth=girth, head=head, skull=skull, tail=tail, wing=wing, legs=legs, voxel=voxel, triangles=11000, thighs=thighs, flank=flank)
 
     def paint(p, n, own):
         u, a = b.where(p)
@@ -119,7 +119,7 @@ def scops_owl():
         c = blend(gray, warm, .55 * dabs(across, u, 9, 7, .4, .4))
         c = blend(c, pale, (.20 + .35 * front) * dabs(across + .03, u, 24, 19, .34, .24))
         c = blend(c, dark, .88 * dabs(across, u + .02, 17, 6, .11, .66))
-        c = blend(c, dark, .35 * dabs(across, u, 34, 24, .40, .16))
+        c = blend(c, dark, .20 * dabs(across, u, 34, 24, .40, .16))
         c = blend(c, pale, .5 * legs)
         if h > .3:
             crown = blend(blend(gray, warm, .4), dark, .85 * dabs(q.x * 3.4, q.z * 2 + q.y, 6, 5, .13, .6))
@@ -128,16 +128,16 @@ def scops_owl():
                 plate = blend(blend(gray, pale, .55), dark, .42 * smooth(.2, .9, sin(d * 26)))
                 plate = blend(plate, pale, .8 * smooth(.036, .014, abs(q.x)) * smooth(-.08, -.03, q.y))
                 c = blend(c, plate, 1 - smooth(.90, 1.02, d))
-                c = blend(c, dark, .88 * (1 - smooth(.05, .12, abs(d - 1.05))) * smooth(.04, .07, abs(q.x)))
+                c = blend(c, dark, .30 * (1 - smooth(.05, .16, abs(d - 1.05))) * smooth(.04, .07, abs(q.x)))
         return c
 
     def fold(t, c):
-        col = blend(blend(gray, warm, .5 * dabs(c, t, 4, 6, .4, .4)), dark, .85 * dabs(c, t, 5, 7, .12, .55))
-        col = blend(col, dark, .5 * smooth(.55, .7, t) * smooth(.2, .9, sin(t * 46)))
+        col = blend(blend(gray, warm, .4), dark, .85 * dabs(c, t, 5, 6, .11, .6))
+        col = blend(col, dark, .5 * smooth(.55, .7, t) * smooth(.2, .8, sin(t * 40)))
         return blend(col, pale, .95 * dabs(c + .5, t, 3, 7, .20, .32) * smooth(.62, .80, c) * smooth(.62, .4, t))
     owl("scops_owl", height=.70, tilt=80, length=.44, girth=.145, head=(.565, -.045), skull=(.142, .122, .132), tail=(.13, .11, 5), wing=(.88, .32, 6, .28), legs=.070, voxel=.0120, face=(.060, -.004, .080), dish=.012,
         coat=coat, fold=fold, fan=lambda k, t, u: blend(blend(gray, warm, .4), dark, .6 * smooth(.5, .95, sin(t * 21))),
-        top=lambda t, c: blend(blend(gray, warm, .4), dark, .6 * smooth(.3, .9, sin(c * 19 + t * 5))), under=lambda t, c: blend(pale, gray, .7 * smooth(.3, .9, sin(c * 20))),
+        top=lambda t, c: blend(blend(blend(gray, warm, .4), dark, .75 * dabs(t, c, 11, 7, .32, .28)), pale, .5 * dabs(t, c + .06, 11, 7, .26, .10)), under=lambda t, c: blend(pale, gray, .7 * smooth(.3, .9, sin(c * 20))),
         iris="f0c23e", eye=.037, pupil=.44, bill=(.020, .019, "4a4146", .026, None, -.022), feet=("c9b7a2", .062, .0105), ears=(.086, .092, .010, .078, .050, blend(gray, warm, .4), dark, .45, .35, 3), tuck=(-.46, .16), thighs=.36)
 
 
@@ -153,7 +153,7 @@ def eagle_owl():
         c = blend(c, black, .90 * dabs(across, u, 14, 6, .20 + .10 * smooth(.0, .3, u), .58))
         c = blend(c, blend(tawny, pale, .35), .8 * legs)
         # A white bib shows when it calls.
-        c = blend(c, "f6ecd9", .90 * (1 - smooth(.035, .075, abs(u - .35 + 6 * (.5 - abs(across)) ** 2))) * smooth(.70, .84, a) * smooth(.75, .4, h))
+        c = blend(c, "f6ecd9", .90 * (1 - smooth(.012, .055, abs(u - .35 + 6 * (.5 - abs(across)) ** 2))) * smooth(.70, .84, a) * smooth(.75, .4, h))
         if h > .3:
             crown = blend(blend(tawny, dark, .35), black, .85 * dabs(q.x * 2.2, q.z * 1.5 + q.y * 1.2, 7, 5, .18, .5))
             c = blend(c, crown, smooth(.3, .6, h) * smooth(-.16, -.02, q.y))
@@ -165,12 +165,12 @@ def eagle_owl():
         return c
 
     def fold(t, c):
-        col = blend(blend(tawny, dark, .5), black, .85 * dabs(c, t, 4.4, 8, .24, .52))
-        col = blend(col, pale, .45 * dabs(c + .1, t + .05, 4.4, 8, .20, .24))
+        col = blend(blend(tawny, dark, .30), black, .80 * dabs(c, t, 4, 7, .18, .56))
+        col = blend(col, pale, .55 * dabs(c + .125, t, 4, 7, .16, .34))
         return blend(col, tawny, .8 * smooth(.55, .68, t) * smooth(.2, .8, sin(t * 44)))
     owl("eagle_owl", height=2.0, tilt=74, length=1.24, girth=.450, head=(1.50, -.13), skull=(.345, .292, .305), tail=(.42, .38, 6), wing=(2.3, .92, 6, .74), legs=.13, voxel=.030, face=(.136, -.006, .178), dish=.028,
         coat=coat, fold=fold, fan=lambda k, t, u: blend(tawny, black, .75 * smooth(.2, .8, sin(t * 24))),
-        top=lambda t, c: blend(blend(tawny, dark, .35), black, .7 * smooth(.2, .8, sin(c * 17 + t * 4)) * smooth(.15, .4, c)), under=lambda t, c: blend(pale, dark, .6 * smooth(.2, .8, sin(c * 17)) * smooth(.3, .5, c)),
+        top=lambda t, c: blend(blend(tawny, dark, .25), black, .75 * dabs(t, c, 11, 7, .32, .30)), under=lambda t, c: blend(pale, dark, .6 * smooth(.2, .8, sin(c * 17)) * smooth(.3, .5, c)),
         iris="e8792b", eye=.078, pupil=.50, bill=(.055, .054, "4a4247", .078, None, -.044), feet=("c9a676", .20, .040), ears=(.190, .235, .02, .25, .105, blend(tawny, dark, .35), black, .62, .30, 3), thighs=.46)
 
 
@@ -185,7 +185,7 @@ def bonellis_eagle():
         front = smooth(.44, .56, a)
         back = blend(brown, dark, .55 * dabs(across, u, 12, 10, .40, .30))
         # A white patch between the shoulders is its mark from above.
-        back = blend(back, white, .85 * (1 - smooth(.5, 1.0, sqrt((across / .055) ** 2 + ((u - .22) / .13) ** 2))))
+        back = blend(back, white, .85 * (1 - smooth(.25, 1.1, sqrt((across / .085) ** 2 + ((u - .20) / .19) ** 2))))
         belly = blend(white, streak, .92 * dabs(across, u, 19, 7, .13, .62))
         c = blend(back, belly, front)
         c = blend(c, blend(white, "b79d85", .55 * dabs(across, p.y * 1.4, 16, 6, .2, .5)), .9 * (own.get("leg_l", 0) + own.get("leg_r", 0)))
@@ -285,13 +285,13 @@ def lesser_spotted_woodpecker():
     def wing(t, c):
         return blend(black, white, .96 * smooth(.2, .6, sin(t * 44 + 2 * c)) * smooth(.04, .14, t) * smooth(.02, .10, c))
     woodpecker("lesser_spotted_woodpecker", k, coat, wing, lambda j, t, u: blend(black, white, (.9 if j >= 1.5 else 0) * smooth(.2, .7, sin(t * 24))),
-               lambda t, c: blend(black, white, .95 * smooth(.2, .6, sin(c * 34))), lambda t, c: blend(white, "8f8a8c", .6 * smooth(.3, .8, sin(c * 30))), .072, "6b2f26")
+               lambda t, c: blend(black, white, .95 * smooth(.15, .5, sin(t * 40)) * smooth(.10, .16, c) * (1 - smooth(.97, .99, t))), lambda t, c: blend(white, "8f8a8c", .7 * smooth(.2, .6, -sin(t * 40)) * smooth(.3, .4, c)), .072, "6b2f26")
 
 
 # --- Mammals --------------------------------------------------------------------------------------
 
 def algerian_mouse():
-    mouse("algerian_mouse", "b2926b", "8a6c50", "c9a878", "f6eddc", "a88a6c", tail="9a7f66", low=.12, size=.92, ears=.94)
+    mouse("algerian_mouse", "b2926b", "8a6c50", "c9a878", "f6eddc", "a88a6c", tail="9a7f66", low=.12, size=.92, ears=.80, long=.33)
 
 
 def garden_dormouse():
@@ -326,7 +326,7 @@ def garden_dormouse():
 def shrew(name, top, dark, under, size=1.0, tail=(6, .27, .010, .007, .003, -.08), fringe=None, ears=1.0, pink="dda091"):
     """A long nose that never stops twitching, on a very small animal."""
     m = Mammal(name, hips=(.092, .098), chest=(.088, -.050), rump=.060, belly=.060, ribs=.052, head=(.108, -.135), skull=(.050, .044, .064),
-               muzzle=(.089, .026, .020, .012), legs=(.024, .013, .013), tail=tail, voxel=.0046, triangles=9000, neck=1.05, waist=.008, feet=(1.2, 1.9), brow=0, fine=True)
+               muzzle=(.089, .026, .020, .012), legs=(.024, .013, .013), tail=tail, voxel=.0046, triangles=9000, neck=1.05, waist=.008, feet=(1.2, 1.9), brow=0, fine=True, flare=.75)
 
     def coat(p, n, own, t):
         c = blend(top, dark, .45 * smooth(.2, 1, n.y) + fur(p, .070, .40))
@@ -340,7 +340,7 @@ def shrew(name, top, dark, under, size=1.0, tail=(6, .27, .010, .007, .003, -.08
     m.cover(coat)
     if fringe:
         start = m.tail_at[0].z
-        m.model.fuzz(lambda p, n: p.z > start + .03 and m.model.skin(p).get("hips", 0) < .3, .020, .0014, lambda p, t: blend(fringe, "fffaf0", .4 * t), .012, (0, 0, 1.2))
+        m.model.fuzz(lambda p, n: p.z > start + .03 and m.model.skin(p).get("hips", 0) < .3, .014, .0012, lambda p, t: blend(fringe, "fffaf0", .4 * t), .012, (0, 0, 1.2))
     m.ears(.036 * ears, .034, .010, .025 * ears, .031 * ears, blend(top, pink, .35), pink, lean=.65, back=.25)
     m.eyes(1.02, .34, .0052, "171013", .97, z=-.022)
     m.nose((.0080, .0072, .0065), "c67b72", .1)
@@ -370,7 +370,7 @@ def beech_marten():
         bib = max(bib, .9 * smooth(.2, .6, -n.z) * m.share(own, "arm") * smooth(.24, .30, p.y))
         c = blend(c, white, .96 * bib)
         q = p - m.head
-        h = smooth(.35, .75, m.share(own, "head"))
+        h = smooth(.10, .95, m.share(own, "head"))
         f = blend(brown, pale, smooth(-.02, -.14, q.z) * .7)
         f = blend(f, dark, .45 * (1 - smooth(.022, .045, abs(abs(q.x) - .055))) * smooth(-.02, .03, q.y) * smooth(-.02, -.09, q.z))
         f = blend(f, white, .65 * smooth(-.045, -.08, q.y))
@@ -389,7 +389,7 @@ def beech_marten():
 # --- A tortoise -----------------------------------------------------------------------------------
 
 def hermanns_tortoise():
-    gold, black, skin, claw = "d6ad4c", "3d352f", "8b7d58", "5b4c3d"
+    gold, black, skin, claw = "b8954e", "3d352f", "8b7d58", "5b4c3d"
     spine = ((.225, -.560), (.225, -.460), (.180, -.330), (.190, .0), (.120, .300), (.085, .365), (.060, .425))
 
     def coat(p, n, own, t):
@@ -404,7 +404,7 @@ def hermanns_tortoise():
     for i, (z, x, y, kx, ky, kz, fx, fz, r) in enumerate(legs):
         for side, s in SIDES:
             # Legs like an elephant's, with blunt nails.
-            m.orb("shin%d_%s" % (i, side), Vector((s * fx, .034, fz)), (.060, .036, .066), lambda out: blend(skin, "66593f", .5), n=16)
+            m.orb("shin%d_%s" % (i, side), Vector((s * fx, .034, fz)), (.050, .034, .053), lambda out: blend(skin, "66593f", .5), n=16)
             for k in (-1.5, -.5, .5, 1.5):
                 a = Vector((s * fx + k * .026, .020, fz - .055 + abs(k) * .006))
                 m.tube("shin%d_%s" % (i, side), [a, a + Vector((k * .004, -.004, -.026)), a + Vector((k * .006, -.014, -.040))], [.012, .010, .004], claw, 8)
@@ -428,7 +428,9 @@ def hermanns_tortoise():
             if q > .87:
                 k = (a / tau * 25) % 1
                 edge = min(k, 1 - k)
-                c = blend(gold, black, .92 * smooth(.02, .10, edge) * (1 - smooth(.30, .36, edge)))
+                # One dark wedge on each plate of the rim, narrow at the bottom.
+                reach = .40 * (1 - .75 * smooth(.87, .99, q))
+                c = blend(gold, black, .90 * (1 - smooth(reach - .05, reach + .05, abs(k - .5))) * smooth(1.0, .975, q))
                 c = blend(c, "6a5a3c", .7 * (1 - smooth(.015, .035, abs(q - .875))))
                 y += .006 * sin(pi * edge * 2)
             else:
@@ -436,8 +438,10 @@ def hermanns_tortoise():
                 seam = d[1][0] - d[0][0]
                 within = d[0][0]
                 c = blend(gold, "e6c877", .4 * smooth(.4, .9, sin(within * 95)))
-                # A dark heart, and dark along the front and the sides of each plate.
-                c = blend(c, black, .92 * (1 - smooth(.055, .085, within)))
+                # An uneven dark patch in each plate, and dark along its front and its sides.
+                turn = atan2(x - d[0][2], z - d[0][1])
+                patch = .085 * (1 + .45 * sin(2 * turn + 5 * d[0][1]) + .25 * sin(3 * turn + 9 * d[0][2]))
+                c = blend(c, black, .85 * (1 - smooth(patch * .8, patch * 1.2, within)))
                 front = (z - d[0][1])
                 c = blend(c, black, .92 * smooth(.16, .11, seam) * smooth(.02, -.03, front))
                 c = blend(c, "5a4b36", .85 * (1 - smooth(.012, .032, seam)))
@@ -471,26 +475,31 @@ def cicada():
     b.dome("body", -L * .33, L * .06, W * .48, floor, .022 + H, back, square=2.6, belly=.6, rows=44, around=60, peak=.55)
     b.dome("head", -L * .45, -L * .24, W * .43, floor + .004, .022 + H * .86, lambda u, a: blend(blend(gray, tan, .3), black, .8 * (1 - smooth(.05, .11, abs(a - .30))) + .7 * (1 - smooth(.03, .08, a))), square=3.2, belly=.8, rows=30, around=44)
     for s in (-1, 1):
-        m.orb("head", b.brow + Vector((s * W * .425, H * .10, -L * .000)), (.0150, .0165, .0165), lambda out: blend("5e4a3c", "ffffff", .75 * smooth(.90, .97, out.dot(Vector((-.35, .75, -.5)).normalized()))), n=20)
+        m.orb("head", b.brow + Vector((s * W * .355, H * .10, .008)), (.0118, .0135, .0135), lambda out: blend("5e4a3c", "ffffff", .75 * smooth(.90, .97, out.dot(Vector((-.35, .75, -.5)).normalized()))), n=20)
     for x, z in ((-.010, 0), (.010, 0), (0, -.012)):
         # Three tiny extra eyes like rubies.
-        m.orb("head", b.brow + Vector((x, H * .385, z)), (.0032, .0028, .0032), "b8413a", n=8)
+        m.orb("head", b.brow + Vector((x * .8, H * .372, z)), (.0026, .0018, .0026), "a84a42", n=10)
     # Clear wings with dark veins that meet like a roof over its back. See "roof" in fauna_model.gd.
+    high = lambda t: .022 + H * (1.02 - .50 * t)
     for s in (-1, 1):
         rings = []
-        for i in range(46):
-            t = i / 45
-            wide = .060 * smooth(-.04, .34, t) * sqrt(max(0, 1 - max(0, (t - .55) / .45) ** 2.6)) + .0010
-            top = Vector((s * (.030 - .026 * smooth(.0, .5, t)), .022 + H * (.90 - .46 * t) + .010, -L * .16 + L * .92 * t))
-            down = Vector((s * .62, -.78, 0)).normalized()
+        for i in range(80):
+            t = i / 79
+            close = sqrt(max(.0009, 1 - max(0, (t - .56) / .44) ** 2.3)) * sqrt(max(.03, 1 - max(0, (.30 - t) / .30) ** 2))
             ring = []
-            for j in range(30):
-                a = tau * j / 30
+            for j in range(56):
+                a = tau * j / 56
                 v = .5 - .5 * cos(a)
-                vein = max(1 - smooth(.012, .030, min(abs(v - k) for k in (.0, .16 + .10 * t, .42 + .10 * t, .70 + .06 * t, 1.0))), (1 - smooth(.03, .07, abs((t * 6 + v * 1.3) % 1 - .5))) * smooth(.34, .44, t))
-                col = blend("ddd3bd", "5b4a3c", .88 * vein)
-                col = blend(col, "6b5a49", .75 * max((1 - smooth(.020, .036, sqrt((t - z) ** 2 + (.35 * (v - w)) ** 2))) for z, w in ((.50, .30), (.60, .45), (.72, .25), (.80, .60))))
-                ring.append((top + down * (wide * 1.35 * v) + Vector((0, .0012 * sin(a) + .008 * sin(pi * v), 0)), col))
+                # From the ridge over its back down to the edge along its side.
+                ridge = Vector((.0045 - .0025 * t, high(t) + .008, -L * .08 + L * .71 * t))
+                side = Vector((.050 + .010 * sin(pi * min(1, t * 1.3)) - .020 * t, .022 + H * (.60 - .26 * t), -L * .10 + L * .78 * t))
+                share = .40 + (v - .40) * close
+                p = ridge.lerp(side, share) + Vector((.55, .84, 0)) * (.0085 * sin(pi * share) * smooth(0, .15, t) + .0009 * sin(a))
+                lines = min(abs(v - k) for k in (.0, .14 + .08 * t, .33 + .10 * t, .53 + .09 * t, .72 + .06 * t, 1.0))
+                vein = max(1 - smooth(.010, .020, lines), (1 - smooth(.035, .060, abs((t * 5.5 + v * 1.1) % 1 - .5))) * smooth(.36, .42, t))
+                c = blend(blend("bdb7a4", "8f8371", .85 * smooth(.35, .0, t)), "54463a", .90 * vein)
+                c = blend(c, "6b5a49", .70 * max(1 - smooth(.016, .026, sqrt((t - z) ** 2 + (.35 * (v - w)) ** 2)) for z, w in ((.50, .24), (.60, .43), (.72, .24), (.80, .60))))
+                ring.append((Vector((p.x * s, p.y, p.z)), c))
             rings.append(ring)
         m.surface(rings, "wing_" + ("l" if s < 0 else "r"))
     b.legs(blend(gray, tan, .5), "4a3f38", thigh=1.5, spines=2)
@@ -523,17 +532,17 @@ def rhinoceros_beetle():
     # A shield with a hollow in front and a ridge behind it, and one curved horn.
     b.dome("body", -L * .44, -L * .08, W * .475, floor, .030 + H * 1.06, shield, square=2.5, peak=.68, rows=40, around=52)
     m = b.model
-    for x in (-.026, 0, .026):
-        m.orb("body", Vector((x, .030 + H * 1.045 - abs(x) * .22, -L * .155)), (.015, .013, .015), deep, n=12)
+    # One low ridge across the shield, highest in the middle.
+    m.tube("body", [Vector((x, .030 + H * 1.015 - 7.5 * x * x, -L * .195)) for x in (-.046, -.026, 0, .026, .046)], [.004, .0105, .0135, .0105, .004], lambda t: blend(chestnut, shine, .35 * sin(pi * t)), 14)
     b.dome("head", -L * .56, -L * .36, W * .26, floor - .002, .030 + H * .62, lambda u, a: blend(deep, chestnut, .4), square=2.6, belly=.6)
     root = b.brow + Vector((0, H * .12, -L * .05))
     m.tube("head", [root, root + Vector((0, .034, -.030)), root + Vector((0, .082, -.034)), root + Vector((0, .124, -.006)), root + Vector((0, .138, .016))], [.0220, .0185, .0135, .0080, .0020], lambda t: blend(chestnut, deep, smooth(.3, 1, t)), 14)
     # Gold hair along its sides and between its legs.
     for s in (-1, 1):
-        for i in range(34):
-            t = i / 33
+        for i in range(64):
+            t = i / 63
             a = Vector((s * W * (.36 + .10 * sin(pi * t)), floor - .004 - .010 * (i % 2), -L * .36 + L * .76 * t))
-            m.tube("body", [a, a + Vector((s * .012, -.012, .004))], [.0026, .0005], hair, 5)
+            m.tube("body", [a, a + Vector((s * .008, -.010, .004))], [.0019, .0004], blend(hair, deep, .3), 5)
     b.eye(W * .235, H * .04, -L * .015, (.0095, .0100, .0105))
     b.membranes(L * .64, W * .40)
     b.legs(deep, thigh=1.75, spines=3)

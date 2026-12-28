@@ -41,10 +41,7 @@ def paint(hex_code, shade=1):
 
 # UV.x selectors used by markings.gdshaderinc, structures and organic_roof.
 MARKINGS = {
-    "frog_face": 1, "frog_leg": 3, "ladybug_shell": 4, "ladybug_head": 5,
-    "dwarf_face": 6, "robin_head": 7, "bee_stripes": 8, "insect_head": 9,
-    "wing_dots": 10, "whorl": 11, "eye_stalk": 12, "clover_head": 13,
-    "fish_spots": 14, "fish_bars": 15, "bunny": 16, "sun": 17, "pumpkin": 18,
+    "frog_face": 1, "frog_leg": 3, "dwarf_face": 6, "clover_head": 13, "bunny": 16, "sun": 17, "pumpkin": 18,
     "snowman": 19, "mushroom": 20, "perch_bars": 21,
     "lengthwise": 2, "board": 22, "upright": 23, "stipe": 24, "log_bark": 25, "shingle": 26,
     "plumage": 27, "fuzz": 28, "bare_skin": 29,
