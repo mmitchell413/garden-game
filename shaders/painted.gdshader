@@ -167,15 +167,6 @@ void fragment() {
 		lightness = 0.045;
 	} else if (finish == WILDLIFE) {
 		// Keep tiny eye glints and the markings on wings distinct in shade.
-		// Sweep down the robin's nape and away from Clover's muzzle.
-		if (abs(UV.x - 7.0) < 0.5 || abs(UV.x - 13.0) < 0.5) {
-			float bird = 1.0 - step(10.0, UV.x);
-			float away = mix(-local.z, local.z, bird);
-			vec2 lock = vec2(abs(local.x) + 0.43 * local.y + 0.24 * away, local.y - 0.38 * away);
-			float tuft = daubs(lock * vec2(126.0, 39.0) + 0.51 * wash);
-			float tips = smoothstep(0.02, 0.29, tuft) * smoothstep(-0.07, 0.05, away);
-			base *= 1.0 + 0.16 * tips - 0.055 * smoothstep(-0.12, 0.28, -tuft);
-		}
 		if (abs(UV.x - 27.0) < 0.5) {
 			// Rows of rounded breast and back feathers, each tip over the row below.
 			float rows = 7.5 * asin(clamp((local.y - 0.28) / 0.2, -1.0, 1.0));
@@ -196,23 +187,11 @@ void fragment() {
 		float pigment = smoothstep(0.15, 0.46, max(base.r, max(base.g, base.b)));
 		base *= mix(vec3(0.78, 0.73, 0.83), vec3(1.02, 1.01, 0.97), smoothstep(-0.77, 0.64, sky));
 		base += warm * pigment * (0.025 * edge + 0.019 * smoothstep(0.45, 0.92, sky));
-		if (abs(UV.x - 60.0) < 0.5 || abs(UV.x - 62.0) < 0.5) {
-			float lid = step(61.0, UV.x);
-			// Once a lid is down its rim lies under the eye, and draws a smile there.
-			float rim = lid * smoothstep(0.73, 0.80, UV.y) * smoothstep(0.15, -0.25, sky);
-			// A lid is shaded as part of the brow above it, not as a ball of its own.
-			NORMAL = normalize(NORMAL + lid * (0.9 * VIEW_MATRIX[1].xyz + 0.5 * VIEW));
-			sky = dot(NORMAL, VIEW_MATRIX[1].xyz);
+		if (abs(UV.x - 60.0) < 0.5) {
 			// A soft sheen lets the shape of a black coat show.
-			base += vec3(0.088, 0.086, 0.112) * (1.1 * edge * (1.0 - lid) + 0.6 * smoothstep(-0.1, 0.95, sky) + 0.15 * lid);
-			base = mix(base, vec3(0.66, 0.58, 0.63), rim);
+			base += vec3(0.088, 0.086, 0.112) * (1.1 * edge + 0.6 * smoothstep(-0.1, 0.95, sky)) * (1.0 - 0.6 * step(0.0, UV.y));
 			// Shade never swallows him whole.
-			EMISSION = vec3(0.0050, 0.0036, 0.0068) * (1.0 - step(0.0, UV.y) * (1.0 - lid));
-		}
-		if (abs(UV.x - 72.0) < 0.5) {
-			// Junior's lids belong to the brow too, with a dark lash line.
-			NORMAL = normalize(NORMAL + 1.2 * VIEW_MATRIX[1].xyz + 0.9 * VIEW);
-			base = mix(base, vec3(0.30, 0.17, 0.13), smoothstep(0.80, 0.88, UV.y));
+			EMISSION = vec3(0.0050, 0.0036, 0.0068) * (1.0 - step(0.0, UV.y));
 		}
 		lightness = 0.03;
 	} else if (finish == HAIR) {
@@ -499,7 +478,7 @@ const float BLACK_COAT = 0.78;
 void light() {
 	float sunlight = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? garden_sun(LIGHT, INV_VIEW_MATRIX, TIME) : 1.0);
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * model_light(NORMAL, LIGHT, VIEW, VIEW_MATRIX[1].xyz,
-		sunlight, LIGHT_IS_DIRECTIONAL, 0.36) * (finish == WILDLIFE && UV.x > 59.5 && UV.x < 69.5 && (UV.y < 0.0 || UV.x > 61.5) ? BLACK_COAT : 1.0);
+		sunlight, LIGHT_IS_DIRECTIONAL, 0.36) * (finish == WILDLIFE && UV.x > 59.5 && UV.x < 60.5 && UV.y < 0.0 ? BLACK_COAT : 1.0);
 	if (finish == BOTANICAL || (finish == JOINERY && metal < 0.01) || finish == PICKET || finish == MASONRY || finish == SLATE) {
 		float face = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 		float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);

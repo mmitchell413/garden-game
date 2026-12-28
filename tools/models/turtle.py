@@ -13,6 +13,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from coats import eyelid, raise_locks, smile  # noqa: E402
 from pets import Flesh, Skin, bind, turned  # noqa: E402
 from sculpted import creases, fuse, mix, smooth  # noqa: E402
 
@@ -38,10 +39,13 @@ for side, s in (("l", -1), ("r", 1)):
         "hand_" + side: ("arm_" + side, (s * .238, .062, -.262)),
         "leg_" + side: ("shell", (s * .160, .145, .165)),
         "foot_" + side: ("leg_" + side, (s * .222, .056, .235)),
+        "eye_" + side: ("head", (s * .059, .298, -.480)),
         "lid_" + side: ("head", (s * .059, .298, -.480)),
     })
 EYE_RADIUS = .039
 EYE_TURN = .60
+# How far a closed lid turns down, in degrees, and how far it sinks back. turtle_model.gd uses the same.
+LID_DROP, LID_SINK = 130, .019
 
 LONG, BROAD, HIGH, RIM = .355, .285, .415, .125
 WARM = (.40, .255, .150)
@@ -166,7 +170,7 @@ def flesh():
     ball("head", (0, .288, -.445), .078, (1.08, .86, 1.0))
     for s in (-1, 1):
         ball("head", (s * .042, .240, -.440), .060, (1.02, .86, 1.08))
-        ball("head", (s * .050, .334, -.448), .030, (1.05, .60, 1.1))
+        ball("head", (s * .046, .339, -.446), .031, (1.15, .60, 1.1))
         limb("head", (s * .030, .262, -.480), (s * .012, .256, -.522), .046, .032, (1, .86, 1), 5)
     limb("head", (0, .272, -.480), (0, .262, -.530), .046, .027, (1.05, .86, 1), 5)
     # The hook, and a lower beak that sits behind it.
@@ -208,22 +212,31 @@ def scales(p, size, seed):
     return best[1][0] - best[0][0], best[0][1]
 
 
-def hide(p, own):
-    """Olive skin with butter-colored spots, bigger and brighter on the front of the legs."""
+def pebbled(p, own):
+    """The scale at this place: how far inside it, and its own number. They are largest on the legs."""
     whole = sum(own.values())
-    head = own.get("head", 0) / whole
     legs = sum(w for b, w in own.items() if b.split("_")[0] in ("arm", "hand", "leg", "foot")) / whole
-    gap, own_number = scales(p, .021 + .009 * legs, 3.0)
-    color = mix(HIDE, tuple(c * .80 for c in HIDE), .55 * smooth(.16, .02, gap))
-    chance = .30 + .34 * legs * smooth(.02, -.06, p.z) + .10 * head
-    color = mix(color, SPOT, .88 * (own_number < chance) * smooth(.05, .24, gap))
+    return scales(p, .036 if legs > .5 else .027, 3.0), legs, own.get("head", 0) / whole
+
+
+def hide(p, own):
+    """Olive skin in round scales. Some are butter yellow as a whole, most of them on the front of the legs."""
+    (gap, number), legs, head = pebbled(p, own)
+    whole = sum(own.values())
+    front = head * smooth(-.440, -.485, p.z)
+    own_tone = .90 + .22 * (number * 7 % 1)
+    color = tuple(c * own_tone for c in HIDE)
+    chance = .24 + .36 * legs * smooth(.04, -.06, p.z) + .14 * head
+    color = mix(color, SPOT, .92 * (number < chance) * smooth(.03, .16, gap) * (1 - .55 * front))
+    color = mix(color, tuple(c * .58 for c in HIDE), .85 * smooth(.16, .03, gap) * (1 - .85 * front))
     # Pale under the chin and down the throat, and a pale beak.
-    color = mix(color, PALE, .85 * max(head, own.get("neck", 0) / whole) * smooth(.238, .205, p.y - .10 * smooth(-.38, -.20, p.z) * -1))
+    color = mix(color, PALE, .80 * max(head, own.get("neck", 0) / whole) * smooth(.238, .205, p.y - .10 * smooth(-.38, -.20, p.z) * -1))
+    color = mix(color, (.80, .69, .43), .80 * front * (1 - .62 * (number < chance) * smooth(-.500, -.470, p.z)))
     beak = head * smooth(-.492, -.512, p.z)
-    return mix(color, (.86, .72, .43), .9 * beak)
+    return mix(color, (.88, .75, .47), .9 * beak)
 
 
-def eyes(skin):
+def eyes(skin, face):
     for side, s in (("l", -1), ("r", 1)):
         middle, yaw = at("lid_" + side), -s * EYE_TURN
         rings = []
@@ -235,24 +248,11 @@ def eyes(skin):
                 x, y = sin(a) * cos(t), sin(a) * sin(t)
                 ring.append((turned((x * EYE_RADIUS, y * EYE_RADIUS, -cos(a) * EYE_RADIUS), middle, yaw), 1.0, EYE, (x, y)))
             rings.append(ring[::-1])
-        skin.surface(rings, "head")
-        rings = []
-        for i in range(20):
-            a = .5 * pi * i / 19
-            r = EYE_RADIUS * 1.045
-            ring = []
-            for j in range(48):
-                t = tau * j / 48
-                x, y, z = r * sin(a) * cos(t), r * cos(a), -r * sin(a) * sin(t)
-                # The outer corner sits lower, for a gentle look.
-                p = (x * cos(.30) + s * y * sin(.30), y * cos(.30) - s * x * sin(.30), z)
-                here = turned(p, middle, yaw, 1.0)
-                # The same skin as around it, with a dark line of lashes where it closes.
-                gap, number = scales(here, .017, 5.0)
-                tone = mix(tuple(c * .86 for c in HIDE), SPOT, .8 * (number < .42) * smooth(.05, .22, gap))
-                ring.append((here, mix(tone, (.17, .13, .09), smooth(.86, .93, i / 19)), PLAIN, (0, 0)))
-            rings.append(ring)
-        skin.surface(rings, "lid_" + side)
+        skin.surface(rings, "eye_" + side)
+
+        def skinned(places, ways):
+            return [(tuple(c * .96 for c in hide(p, {"head": 1})), PLAIN, (p.z, p.y)) for p in places]
+        eyelid(skin, "lid_" + side, middle, yaw, EYE_RADIUS * 1.045, skinned, ((.24, .16, .10), PLAIN), 1.18, LID_DROP, face, LID_SINK, s * .06)
 
 
 def claws(skin):
@@ -263,10 +263,10 @@ def claws(skin):
                 u = k / (count - 1) * 2 - 1
                 root = Vector((s * (x + broad * u), .021, z + .012 * u * u))
                 rings = []
-                for i in range(5):
-                    t = i / 4
-                    r = .0085 * (1 - t) ** .7 + .0008
-                    rings.append([(root + Vector((r * cos(tau * j / 8), .75 * r * sin(tau * j / 8) - .010 * t * t, -.030 * t)), mix((.62, .50, .32), (.30, .22, .16), t), PLAIN, (0, 0)) for j in range(8)][::-1])
+                for i in range(8):
+                    t = sin(.5 * pi * i / 7)
+                    r = .0098 * max(0, 1 - t ** 2) ** .5 + .0004
+                    rings.append([(root + Vector((r * cos(tau * j / 12), .80 * r * sin(tau * j / 12) - .010 * t * t, -.019 * t + .005)), mix((.66, .54, .36), (.44, .33, .22), t), PLAIN, (0, 0)) for j in range(12)][::-1])
                 skin.surface(rings, bone + side)
 
 
@@ -314,22 +314,37 @@ def leaf(skin, dome):
 
 def main():
     parts = flesh()
-    points, faces, ways = fuse([(c, r, s) for _, c, r, s in parts], .0072, 17000, 0.0, 1)
+    points, faces, ways = fuse([(c, r, s) for _, c, r, s in parts], .0062, 44000, 0.0, 1)
     light = creases(points, faces, ways, .10)
     weights = bind(points, faces, parts)
+    # The whole face goes with the head, however far that is drawn in.
+    for p, own in zip(points, weights):
+        share = smooth(-.375, -.430, p.z) * smooth(.17, .20, p.y)
+        if share > 0 and "head" in own:
+            whole = sum(own.values())
+            for bone in list(own):
+                own[bone] *= 1 - share
+            own["head"] += share * whole
     skin = Skin(JOINTS)
     face = BVHTree.FromPolygons(points, faces)
-    for p, n, own, open_sky in zip(points, ways, weights, light):
-        # The line where the beak closes, with a nostril on each side of the tip.
-        line = smooth(.0050, .0015, abs(p.y - .234 - .10 * max(0, -.47 - p.z) * .1 - .10 * max(0, p.z + .47))) * smooth(-.425, -.445, p.z) * own.get("head", 0) / sum(own.values())
+    # Each scale is a low round cushion.
+    swell = []
+    for p, own in zip(points, weights):
+        (gap, _), legs, head = pebbled(p, own)
+        swell.append(smooth(.0, .30, gap) * (.0032 + .0014 * legs) * (1 - .9 * head * smooth(-.440, -.485, p.z)))
+    raised, lit = raise_locks(points, faces, ways, swell, [1] * len(swell))
+    for i, (p, own, open_sky) in enumerate(zip(points, weights, light)):
+        # A nostril on each side of the tip.
         hole = smooth(.0062, .003, hypot(abs(p.x) - .0125, p.y - .272)) * smooth(-.50, -.53, p.z)
-        shade = (.55 + .45 * open_sky) * (1 - .55 * line) * (1 - .7 * hole)
-        skin.point(p, n, tuple(c * shade for c in hide(p, own)), PLAIN, (p.z, p.y), own)
+        shade = (.58 + .42 * open_sky) * (1 - .7 * hole)
+        skin.point(raised[i], lit[i], tuple(c * shade for c in hide(p, own)), PLAIN, (p.z, p.y), own)
     skin.faces = [tuple(f) for f in faces]
     print("side of the head at the eye:", face.ray_cast(Vector((1, .29, -.468)), Vector((-1, 0, 0)))[0])
     dome = shell(skin)
     belly(skin)
-    eyes(skin)
+    eyes(skin, face)
+    # A wide, contented mouth.
+    smile(skin, "head", BVHTree.FromPolygons(raised, faces), .2325, .2325, .084, .020, .0034, (.27, .18, .11), PLAIN)
     claws(skin)
     leaf(skin, dome)
     skin.save(OUT)
