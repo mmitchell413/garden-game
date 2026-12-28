@@ -1,10 +1,10 @@
 """Rebuild the little woodland visitors and their homes with python tools/models/woodlife.py."""
-from math import sin, cos, tau
+from math import sin, cos, floor, pi, tau
 from garden_kit import Model, O, X, Y, Z, add, mul, paint
 from market import HONEY, OAK, DARK, CREAM
 from cottage import Relief
 from wildlife import save, plume, INK, oval
-from structures import save as structure, collar, ROPE
+from structures import save as structure, collar, rope, ROPE
 from boundaries import flower
 
 
@@ -57,21 +57,37 @@ def logs():
         def contour(p,a,row,tint):
             k = 1+.042*sin(3*a+i)+.028*cos(5*a-i)
             return (x+(p[0]-x)*k,y+(p[1]-y)*k,p[2]), mul(tint,1+.067*sin(a*4+i))
-        bark = len(m.points)
-        m.profile((x,y,0),[(-.38,r*.92,.7),(-.34,r,1),(.13,r*.98,.86),(z-.017,r,.84),(z,r*.94,1)],
-                  (DARK,OAK,'845032')[i%3],16,axis=Z,deform=contour)
-        m.mark("log_bark",bark)
+
+        def bark(p,a,row,tint):
+            # Long plates with dark furrows between them, which wander as they run.
+            p, tint = contour(p,a,row,tint)
+            wander = a*9+1.1*sin(row*1.3+i)+.8*sin(3*a+row*.7)
+            ridge = abs(sin(wander))**.55
+            gap = .5+.5*sin(row*2.1+floor(wander/pi)*2.4)
+            k = .93+.075*ridge-.02*gap**6
+            return (x+(p[0]-x)*k,y+(p[1]-y)*k,p[2]), mul(tint,.58+.5*ridge-.12*gap**6)
+        first = len(m.points)
+        rows = [(-.38,r*.92,.7),(-.35,r,1)]+[(-.35+(z+.33)*k/9,r*(1+.02*sin(k*1.7+i)),1) for k in range(1,9)]+[(z-.012,r,1),(z,r*.95,1.05)]
+        m.profile((x,y,0),rows,('6f4a36','9a6340','845032')[i%3],72,axis=Z,deform=bark)
+        m.mark("log_bark",first)
         # A flush cut with a thin bevel. Rotate each end independently.
         cut = len(m.points)
         m.profile((x,y,z),[(0,.878*r,.73),(.008,.835*r,1)],"e7b675",22,axis=Z,deform=contour)
+        m.profile((x,y,-.38),[(0,.86*r,.73),(.008,.82*r,1)],"e7b675",22,axis=(0,0,-1),deform=contour)
         for k in range(cut,len(m.points)):
             u,v,_ = m.points[k]
             u,v = (u-x)/r-.097,(v-y)/r+.043
             a = i*2.4+.63
             m.regions[k] = (30+u*cos(a)-v*sin(a),u*sin(a)+v*cos(a))
-    for z in (-.19,-.145):
-        m.cord([(-.5,.05,z),(-.52,.21,z),(-.322,.573,z),(-.22,.627,z),(.17,.665,z),
-                (.31,.602,z),(.504,.22,z),(.492,.05,z)],.024,ROPE,9,Z,True)
+    # One rope goes right around the pile and is knotted at the front.
+    loop = [(-.5,.03),(-.545,.17),(-.47,.33),(-.352,.52),(-.27,.605),(-.13,.63),(.03,.655),(.17,.672),(.29,.63),(.37,.5),
+            (.46,.31),(.522,.16),(.49,.03),(.35,-.022),(.01,-.03),(-.35,-.036)]
+    for z in (.03,.082):
+        rope(m,loop,z)
+    oval(m,(-.03,.668,.056),(.052,.036,.052),ROPE,14)
+    for s in (-1,1):
+        m.cord([(-.03,.68,.056),(-.03+.07*s,.728,.08),(-.03+.125*s,.7,.1),(-.03+.09*s,.672,.09),(-.03,.67,.06)],.015,ROPE,10,Z,True)
+        m.cord([(-.03,.67,.07),(-.03+.05*s,.655,.15),(-.03+.075*s,.6,.21+.03*s)],.014,ROPE,10,Z,True)
     for i in range(11):
         a = i*2.4
         plume(m,(-.19,.594,.18),(-.19+.155*cos(a),.648+.025*sin(3*a),.18+.181*sin(a)),

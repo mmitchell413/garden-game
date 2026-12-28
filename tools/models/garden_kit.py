@@ -50,6 +50,17 @@ MARKINGS = {
 }
 
 
+def finer(rows, steps=3):
+    """A turned outline with a smooth curve through all of its rows of numbers."""
+    out = []
+    for i in range(len(rows)-1):
+        a, b, c, d = (rows[min(len(rows)-1, max(0, i+k))] for k in (-1, 0, 1, 2))
+        for k in range(steps):
+            t = k/steps
+            out.append(tuple(.5*(2*q+(r-p)*t+(2*p-5*q+4*r-s)*t*t+(3*q-p-3*r+s)*t**3) for p, q, r, s in zip(a, b, c, d)))
+    return out+[tuple(rows[-1])]
+
+
 class Model:
     def __init__(self):
         self.points, self.colors, self.faces = [], [], []
@@ -75,6 +86,9 @@ class Model:
 
     def sweep(self, path, color, n=10, ref=X, deform=None, caps=True, fixed=None, soften=False):
         """Rows are (centre, radius, shade). Carry the frame along a curved path."""
+        # Nothing that a gnome can walk up to shows its corners.
+        widest = max(row[1] for row in path)
+        n = max(n, 22 if widest > .08 else 16 if widest > .04 else 10 if widest > .017 else 0)
         rings = []
         for i, (p, r, shade) in enumerate(path):
             axis = fixed or unit(sub(path[min(i+1, len(path)-1)][0], path[max(i-1, 0)][0]))
@@ -119,11 +133,18 @@ class Model:
             assert uv is None
             uv = [self.regions.get(i, (0, 0)) for i in range(len(self.points))]
         normals = [O] * len(self.points)
-        for a, b, c in self.faces:
-            origin = self.points[a]
-            normal = unit(cross(sub(self.points[b], origin), sub(self.points[c], origin)))
-            for i in (a, b, c):
-                normals[i] = add(normals[i], normal)
+        kept = []
+        for face in self.faces:
+            a, b, c = (self.points[i] for i in face)
+            way = cross(sub(b, a), sub(c, a))
+            # Where a surface closes to a point, some of its faces fold to nothing.
+            if sum(k*k for k in way) < 1e-18:
+                continue
+            kept.append(face)
+            for i in face:
+                normals[i] = add(normals[i], unit(way))
+        self.faces = kept
+        normals = [n if sum(k*k for k in n) > 1e-12 else Y for n in normals]
         if normal_overrides:
             for index, normal in normal_overrides.items():
                 normals[index] = normal
@@ -267,10 +288,18 @@ def hands():
              ((.049,-.035,-.023),.044,.91),((.058,-.041,-.029),.038,.74)],
             leather,24,Z,soften=True)
     # Oppose the fingers with a distinct padded thumb across the index finger.
+    # Three raised seams run over the back of the knuckles, as on any good work glove.
+    for z in (-.027, 0, .027):
+        seam = []
+        for i in range(9):
+            a = -.75+1.5*i/8
+            r = .054-.005*(z/.045)**2+.006*max(0, cos(a))**2+.003*sin(a)+.0022
+            seam.append((r*cos(a), r*sin(a), z+.001*sin(9*a)))
+        m.cord(seam, .0019, "d9a266", 6, Z, soften=True)
     m.sweep([((.031,-.028,.001),.024,.84),((.014,-.047,.023),.027,.98),
              ((-.014,-.053,.038),.023,1.05),((-.041,-.042,.042),.021,1.08),
              ((-.057,-.019,.032),.019,1),((-.059,-.006,.025),.014,.96),
-             ((-.058,.001,.021),.006,.86)],leather,16,Z,soften=True)
+             ((-.0585,-.0005,.022),.0105,.92),((-.058,.004,.0205),.004,.86)],leather,24,Z,soften=True)
     m.save("grip")
 
     # Relaxed hand. The fingertips curl inward, with a single continuous
@@ -299,16 +328,22 @@ def hands():
         return (x,y,z*.55), color
 
     m.profile(O, [(-.052,.023,.74),(-.038,.045,.9),(-.012,.055,1),
-                  (.023,.056,1.02),(.042,.047,1.08),(.048,.03,.94)], leather, 24, deform=palm, soften=True)
+                  (.023,.056,1.02),(.042,.047,1.08),(.048,.03,.94)], leather, 40, deform=palm, soften=True)
     for i, length in enumerate([.078,.088,.082,.065]):
         z = (i-1.5)*.027
-        path = [((z,.025,0),.017,.95),((z*1.13,.067,0),.015,1),
-                ((z*1.28,.027+length,.006),.013,1.06),
-                ((z*1.29,.036+length,.009),.006,1.1)]
-        m.sweep(path, leather, 12, Z, soften=True)
-    thumb = [(-.029,-.018,0),(-.06,.004,.004),(-.08,.032,.009),(-.082,.041,.01)]
-    m.sweep([(p,.019 if i < len(thumb)-1 else .009, .95+.035*i)
-             for i,p in enumerate(thumb)], "c38b54", 12, Z, soften=True)
+        # Padded between the joints, with a soft fold at each and a round tip.
+        tip = .037+length
+        path = []
+        for k, (t, r, shade) in enumerate(((0,1.15,.95),(.18,1.1,1),(.36,1.06,1),(.42,.98,.86),(.48,1.05,1),(.62,1.03,1.04),
+                                           (.69,.96,.88),(.75,1.01,1.03),(.86,.95,1.06),(.93,.79,1.08),(.98,.48,1.1),(1,.14,1.1))):
+            path.append(((z*(1+.29*t), .025+(tip-.025)*t, .009*t*t), .0148*r, shade))
+        m.sweep(path, leather, 20, Z, soften=True)
+    thumb = [((-.026,-.022,0),.021,.93),((-.044,-.011,.002),.0205,.98),((-.058,.002,.004),.019,1),((-.066,.012,.0055),.0168,.88),
+             ((-.071,.02,.007),.0178,1.02),((-.078,.033,.009),.0165,1.06),((-.081,.041,.01),.0125,1.08),((-.0825,.046,.0105),.006,1.1)]
+    m.sweep(thumb, leather, 20, Z, soften=True)
+    # The palm is a second piece of paler leather, sewn on.
+    m.sweep([((.004,-.026,.024),.006,.95),((.004,-.018,.0275),.024,1),((.004,.004,.0292),.034,1.03),((.004,.022,.0285),.03,1.03),((.004,.034,.026),.008,1)],
+            "cf9763", 26, X, deform=lambda p, a, i, c: ((p[0], p[1], .0245+(p[2]-.0275)*.16+.0035*sin(pi*i/4)), c), soften=True)
     for i in range(20):
         t = i*pi/10
         def stitch(a):

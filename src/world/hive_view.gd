@@ -33,12 +33,9 @@ func dress(id: int, hive: Dictionary) -> void:
 		clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		clear.albedo_color = Color(0.88, 0.98, 1.0, 0.25)
 		glass.material_override = clear
-		var rim := TorusMesh.new()
-		rim.inner_radius = 0.098
-		rim.outer_radius = 0.119
-		Paint.part(_open, rim, Color("ffe6ab"), Vector3.UP * 0.227)
-		_honey = Paint.part(_open, Paint.tube(0.11, 0.108, 1.0), Color("ffad1e"))
-		Paint.part(_open, Paint.tube(0.013, 0.021, 0.306), Color("ffc438"), Vector3(0, 0.166, 0.016))
+		Paint.part(_open, GardenKit.mesh(preload("res://assets/models/house/jar_open.glb")), Color.WHITE)
+		_honey = Paint.part(_open, GardenKit.mesh(preload("res://assets/models/house/jar_honey.glb")), Color.WHITE, Vector3.UP * 0.012)
+		Paint.part(_open, GardenKit.mesh(preload("res://assets/models/house/honey_stream.glb")), Color.WHITE, Vector3(0, 0.166, 0.016))
 
 
 func pour(id: int, fraction: float) -> void:
@@ -46,7 +43,6 @@ func pour(id: int, fraction: float) -> void:
 	_jar.visible = not _open.visible
 	if _open.visible:
 		_honey.scale.y = maxf(0.008, fraction * 0.21)
-		_honey.position.y = _honey.scale.y * 0.5
 
 
 func _process(delta: float) -> void:

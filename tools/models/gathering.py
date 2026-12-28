@@ -15,9 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sculpted  # noqa: E402
 from boundaries import flower, sprig  # noqa: E402
 from cottage import Relief  # noqa: E402
-from garden_kit import Model, O, X, Y, Z, add, mul, paint, unit  # noqa: E402
+from garden_kit import Model, O, X, Y, Z, add, mul, paint, sub, unit  # noqa: E402
 from market import CREAM, DARK, HONEY, OAK, oval  # noqa: E402
-from structures import BRASS, ROPE, TEAL, collar, save  # noqa: E402
+from structures import BRASS, ROPE, TEAL, collar, rope, save  # noqa: E402
 from tools import IRON, band, plate, shaft, stud  # noqa: E402
 from wildlife import plume  # noqa: E402
 
@@ -67,7 +67,7 @@ def pick():
 
 # --- Shared parts --------------------------------------------------------------------------
 
-def stone(m, at, size, seed, triangles=260, tones=STONES, moss=.5, square=0, rough=.13):
+def stone(m, at, size, seed, triangles=900, tones=STONES, moss=.5, square=0, rough=.085):
     """One worn stone, "size" being its half-widths, set into a larger model.
 
     "square" from 0 to 1 is how far it was dressed into a block."""
@@ -86,10 +86,54 @@ def stone(m, at, size, seed, triangles=260, tones=STONES, moss=.5, square=0, rou
         broad = .5+.5*noise.noise((q[0]*1.6+seed, q[1]*1.6, q[2]*1.6))
         tone = sculpted.mix(paint(tones[0]), paint(tones[1]), broad)
         tone = sculpted.mix(tone, paint(tones[2]), .4*sculpted.smooth(.2, -.8, q[1]))
+        # Layers of a paler and a rosier stone, and small chips that show fresh rock.
+        layer = q[1]*5.2+1.6*noise.noise((q[0]*1.3, seed*2.1, q[2]*1.3))+.8*q[0]
+        band = .5+.5*sin(layer*2.2+seed)
+        tone = sculpted.mix(tone, sculpted.mix(paint(tones[2]), paint(tones[1]), .3), .42*sculpted.smooth(.62, .9, band))
+        tone = mul(tone, 1-.16*sculpted.smooth(.12, 0, abs(band-.5)))
+        chip = noise.noise((q[0]*4.1+seed, q[1]*4.1, q[2]*4.1+seed))
+        tone = mul(tone, 1+.17*sculpted.smooth(.28, .5, chip)-.13*sculpted.smooth(.3, .52, -chip))
         green = moss*sculpted.smooth(.6, .85, ways[i].y*.7+.4*noise.noise((q[0]*2, seed, q[2]*2)))
         tone = sculpted.mix(tone, paint("8f9a45"), green)
         m.point(add(at, tuple(q[k]*size[k] for k in range(3))), mul(tone, (.68+.32*opened[i])*(.93+.09*q[1])))
     m.faces.extend(tuple(first+k for k in face) for face in faces)
+
+
+def lump(m, at, size, seed, tones=("c97a56", "d68d64", "8f4730"), dents=7, n=44, square=0):
+    """Soft clay that was squeezed in a hand: thumb dents with raised, smoother rims."""
+    marks = []
+    for i in range(dents):
+        y = .92-1.5*(i+.5)/dents
+        a = i*sculpted.GOLDEN+seed
+        s = (1-y*y)**.5
+        marks.append(((s*cos(a), y, s*sin(a)), .4+.12*sin(3*i+seed)))
+    rows = round(n*.6)
+    last = None
+    for i in range(rows+1):
+        b = .04+(pi-.08)*i/rows
+        ring = []
+        for j in range(n):
+            a = j*tau/n
+            way = (sin(b)*cos(a), cos(b), sin(b)*sin(a))
+            k = 1+.09*noise.noise((way[0]*1.3+seed, way[1]*1.3, way[2]*1.3))
+            if square:
+                k *= sum(abs(v)**6 for v in way)**(-square/6)
+            shade = 1.0
+            for spot, wide in marks:
+                off = (2-2*sum(u*v for u, v in zip(way, spot)))**.5/wide
+                k -= .13*sculpted.smooth(1, .15, off)-.035*sculpted.smooth(.35, 0, abs(off-1.08))
+                shade += -.24*sculpted.smooth(1, .3, off)+.16*sculpted.smooth(.3, 0, abs(off-1.06))
+            # Faint streaks where fingers slid over it.
+            streak = sin(17*way[1]+5*noise.noise((way[0]*2, way[1]*2+seed, way[2]*2))+3*way[0])
+            tone = sculpted.mix(paint(tones[0]), paint(tones[1]), .3+.3*noise.noise(mul(way, 2.1))+.12*streak)
+            tone = sculpted.mix(tone, paint(tones[2]), .5*sculpted.smooth(-.2, -.95, way[1]))
+            ring.append(m.point(add(at, tuple(s*w*k for s, w in zip(size, way))), mul(tone, shade)))
+        if last:
+            m.strip(last, ring)
+        else:
+            m.cap(ring[::-1])
+        last = ring
+    m.cap(last)
 
 
 def sawn(m, center, r, turn, axis=Z, color="e7b675", wobble=lambda a: 1):
@@ -140,15 +184,31 @@ def grass(m, spots, height=.2):
     m.mark("tuft", first)
 
 
-def pinecone(m, center, size, lean, turn, scales=34, plump=1, pointed=False):
+def scale(m, root, tip, width, color, up):
+    """One cone scale: narrow at its root, broad and thick at its lip, with a pale beak in the middle."""
+    along = sub(tip, root)
+    side = unit((up[1]*along[2]-up[2]*along[1], up[2]*along[0]-up[0]*along[2], up[0]*along[1]-up[1]*along[0]))
+    rings = []
+    for t, wide, thick, k in ((0, .45, .1, .5), (.5, .86, .14, .72), (.82, 1, .24, 1), (.95, .84, .24, 1.22), (1, .5, .12, 1.36)):
+        center = add(root, mul(along, t), mul(up, width*.18*t*t))
+        rings.append([m.point(add(center, mul(side, width*wide*cos(b)), mul(up, width*thick*sin(b)*(1+.5*max(0, sin(b))**3))),
+                              paint(color, k*(1 if sin(b) > -.2 else .7))) for b in (j*tau/7 for j in range(7))])
+    for low, high in zip(rings, rings[1:]):
+        m.strip(low, high)
+    m.cap(rings[-1])
+    beak = add(tip, mul(up, width*.2))
+    m.profile(add(beak, (0, -width*.16, 0)), [(0, width*.2, .8), (width*.2, width*.17, 1), (width*.34, width*.03, 1.1)], "d9b184", 5, caps=False)
+
+
+def pinecone(m, center, size, lean, turn, scales=52, plump=1, pointed=False):
     """Scales overlap in a spiral around a tapering heart. Axis leans away from upright.
 
     "pointed" closes the last scales over the tip, for cones that are seen from above."""
     axis = unit((sin(lean)*cos(turn), cos(lean), sin(lean)*sin(turn)))
     side = unit((axis[1], -axis[0], 0) if abs(axis[2]) < .9 else (0, axis[2], -axis[1]))
     over = (axis[1]*side[2]-axis[2]*side[1], axis[2]*side[0]-axis[0]*side[2], axis[0]*side[1]-axis[1]*side[0])
-    m.sweep([(add(center, mul(axis, size*h)), size*r*plump, .62) for h, r in ((-1, .12), (-.7, .4), (0, .42), (.6, .25), (1, .06))],
-            "6b4129", 8, side)
+    m.sweep([(add(center, mul(axis, size*h)), size*r*plump, .62) for h, r in ((-1, .16), (-.7, .47), (0, .5), (.6, .31), (1, .06))],
+            "7a4a2c", 14, side)
     for i in range(scales):
         t = (i+.5)/scales
         a = i*sculpted.GOLDEN
@@ -157,7 +217,7 @@ def pinecone(m, center, size, lean, turn, scales=34, plump=1, pointed=False):
         out = add(mul(side, cos(a)), mul(over, sin(a)))
         root = add(center, mul(axis, size*h), mul(out, size*.2))
         tip = add(center, mul(axis, size*(h+.2)), mul(out, size*r))
-        plume(m, root, tip, size*.21*plump*(34/scales)**.5, ("9b6238", "b5774a", "86522f")[i % 3], normal=axis, thickness=.4, distant=True)
+        scale(m, root, tip, size*.25*plump*(40/scales)**.5*(1-.25*t), ("9b6238", "ab6e42", "8d5833")[i % 3], axis)
     if pointed:
         for i in range(8):
             a = i*sculpted.GOLDEN+1
@@ -190,7 +250,7 @@ def stone_pile():
     for i, (at, size) in enumerate([((-.18, .23, .02), (.4, .34, .36)), ((.33, .17, .12), (.29, .25, .3)),
                                     ((.1, .13, -.36), (.27, .2, .23)), ((.12, .49, -.04), (.22, .17, .2)),
                                     ((-.36, .08, .4), (.16, .12, .15)), ((.62, .06, -.16), (.13, .1, .12))]):
-        stone(m, at, size, i+2, 300 if i < 3 else 170, moss=.55 if i < 4 else .2)
+        stone(m, at, size, i+2, 1100 if i < 3 else 600, moss=.55 if i < 4 else .2)
     grass(m, ((-.6, .1), (.45, .42), (-.2, -.45), (.05, .45)), .17)
     save(m, "node_stone")
 
@@ -217,7 +277,7 @@ def clay_patch():
         last = ring
     m.cap(last[::-1])
     for i, (x, y, z, s) in enumerate(((.33, .12, .36, .13), (.52, .07, .2, .1), (-.24, .25, .1, .14), (.12, .22, -.2, .11), (-.5, .08, -.28, .09))):
-        stone(m, (x, y, z), (s*1.1, s*.75, s), i+20, 120, ("b4603f", "c97a56", "984b33"), 0)
+        lump(m, (x, y, z), (s*1.1, s*.75, s), i+20, dents=4, n=26)
     grass(m, ((-.66, .22), (-.3, -.62), (.62, -.3)), .16)
     save(m, "node_clay")
 
@@ -259,7 +319,7 @@ def cone_pile():
     for i, (x, y, z, s, lean) in enumerate(((-.17, .12, .06, .17, 1.4), (.17, .12, .1, .18, 1.25), (.02, .12, -.2, .165, 1.5),
                                           (.01, .3, .01, .17, .9), (.4, .09, -.08, .13, 1.5), (-.38, .09, -.16, .13, 1.35),
                                           (-.12, .09, .38, .125, 1.45))):
-        pinecone(m, (x, y, z), s, lean, i*2.1)
+        pinecone(m, (x, y, z), s, lean, i*2.1, 40)
     save(m, "node_pinecone")
 
 
@@ -270,24 +330,26 @@ def materials():
     for x, y, i in ((-.17, .15, 1), (.17, .15, 2), (0, .42, 3)):
         log(m, x, y, .155, -.42, .42, ("96643f", "85563a", "a26d45")[i-1], i*1.3)
     for z in (-.2, .2):
-        m.cord([(-.33, .1, z), (-.33, .26, z), (-.13, .56, z), (.13, .56, z), (.33, .26, z), (.33, .1, z)], .024, ROPE, 8, Z, True)
+        rope(m, [(-.3, .02), (-.36, .14), (-.3, .29), (-.16, .5), (0, .605), (.16, .5), (.3, .29), (.36, .14), (.3, .02), (0, -.025)], z, .023)
     save(m, "material_wood")
     m = Relief()
-    stone(m, (-.13, .18, 0), (.28, .22, .25), 5, 300, moss=0)
-    stone(m, (.24, .13, .1), (.2, .16, .18), 8, 240, moss=0)
-    stone(m, (.1, .1, .3), (.13, .1, .12), 11, 160, moss=0)
+    stone(m, (-.13, .18, 0), (.28, .22, .25), 5, 1200, moss=0)
+    stone(m, (.24, .13, .1), (.2, .16, .18), 8, 900, moss=0)
+    stone(m, (.1, .1, .3), (.13, .1, .12), 11, 600, moss=0)
     save(m, "material_stone")
     m = Relief()
-    stone(m, (-.05, .2, 0), (.31, .24, .27), 31, 300, ("b4603f", "c97a56", "984b33"), 0)
-    stone(m, (.26, .1, .2), (.15, .12, .14), 33, 180, ("b4603f", "c97a56", "984b33"), 0)
+    # A slumped lump with a piece pulled off it, and a rolled ball beside it.
+    lump(m, (-.06, .13, -.02), (.34, .17, .27), 35, dents=5, n=64)
+    lump(m, (-.09, .27, -.03), (.21, .13, .18), 38, dents=4, n=52)
+    lump(m, (.27, .09, .19), (.13, .105, .125), 33, dents=2, n=44)
     save(m, "material_clay")
     m = Relief()
     for i in range(15):
         a = i*sculpted.GOLDEN
         r = .15*((i+.4)/15)**.5
         x, z = r*cos(a), r*sin(a)
-        m.sweep([((x*1.9, 0, z*1.9), .019, .75), ((x, .38, z), .019, 1), ((x*1.3, .62, z*1.3), .017, 1),
-                 ((x*2.5, .98, z*2.5), .009, 1.1)], ("a87a3e", "c19548", "93733a")[i % 3], 7, X)
+        m.sweep([((x*1.9, 0, z*1.9), .019, .75), ((x*1.25, .2, z*1.25), .02, .9), ((x, .38, z), .019, 1), ((x*1.12, .54, z*1.12), .018, 1),
+                 ((x*1.45, .72, z*1.45), .015, 1), ((x*1.95, .87, z*1.95), .012, 1.08), ((x*2.5+.02*sin(i*2), 1.0, z*2.5), .007, 1.15)], ("a87a3e", "c19548", "93733a")[i % 3], 7, X)
     for y in (.35, .385, .42):
         collar(m, (0, y, 0), .172, .034, ROPE, n=18)
     save(m, "material_willow")
@@ -308,8 +370,16 @@ def log_stool():
     def contour(p, a, row, tint):
         k = wobble(a)
         return (p[0]*k, p[1], p[2]*k), mul(tint, 1+.08*sin(6*a))
+
+    def ridges(p, a, row, tint):
+        # Bark plates with furrows between them, and roots that spread at the foot.
+        p, tint = contour(p, a, row, tint)
+        wander = 9*a+1.2*sin(row*.9)+.7*sin(3*a+row*.5)
+        ridge = abs(sin(wander))**.55
+        k = .94+.07*ridge+(.13*max(0, cos(2.5*a+.4))**2 if row < 2 else .05*max(0, cos(2.5*a+.4))**2 if row < 4 else 0)
+        return (p[0]*k, p[1], p[2]*k), mul(tint, .62+.46*ridge)
     bark = len(m.points)
-    m.profile(O, [(-.04, .36, .62), (.05, .335, .85), (.24, .3, .95), (.39, .305, 1), (.42, .29, .9)], "8b5a3b", 20, deform=contour)
+    m.profile(O, [(-.04, .36, .75), (.02, .345, .9), (.07, .328, .95), (.13, .315, 1), (.19, .306, 1), (.25, .301, 1), (.31, .302, 1), (.37, .305, 1), (.41, .302, 1.05), (.42, .29, 1.1)], "8b5a3b", 72, deform=ridges)
     m.mark("upright", bark, .3)
     sawn(m, (0, .42, 0), .305, .7, Y, wobble=wobble)
     # A stitched cushion of moss, held by a rope.
@@ -333,29 +403,38 @@ def fire_ring():
     for i in range(9):
         a = i*tau/9
         s = .135+.017*sin(5*i)
-        stone(m, (.44*cos(a), .085, .44*sin(a)), (s*1.02, s*.9, s), i+40, 170, moss=.25)
+        stone(m, (.44*cos(a), .085, .44*sin(a)), (s*1.02, s*.9, s), i+40, 700, moss=.25)
     for i in range(4):
         a = i*tau/4+.4
         foot, top = (.27*cos(a), .06, .27*sin(a)), (-.045*cos(a), .43+.02*(i % 2), -.045*sin(a))
         start = len(m.points)
-        m.sweep([(foot, .052, .8), (mul(add(foot, top), .5), .05, .95), (top, .041, .62)], ("8b5a3b", "714630")[i % 2], 9, X)
+        m.sweep([(foot, .052, .8), (mul(add(foot, top), .5), .05, .95), (top, .041, .95)], ("8b5a3b", "714630")[i % 2], 9, X)
         m.mark("upright", start, .4)
         sawn(m, foot, .001, 0, Y)
     save(m, "fire_ring")
     # The flame has a finish of its own that glows at night.
     m = Relief()
+
+    def lick(i):
+        # Butter at the heart, orange towards the tip, with a brighter vein up the middle.
+        def shape(p, a, row, tint):
+            t = min(1, (row+.35*sin(2*a+i))/4)
+            hot = paint(("ffe58c", "ffd873", "ffdc7c", "ffe693")[i])
+            tone = sculpted.mix(hot, paint("ff9d32"), sculpted.smooth(.1, .62, t))
+            return p, sculpted.mix(tone, paint("e8542a"), sculpted.smooth(.62, 1, t))
+        return shape
     for i, (x, z, h, r) in enumerate(((0, 0, .54, .125), (.1, .05, .34, .08), (-.09, .06, .38, .085), (.01, -.11, .31, .075))):
         m.sweep([((x, .1, z), r*.45, .7), ((x+.012, .1+h*.2, z), r, .85), ((x-.02, .1+h*.45, z), r*.8, 1),
                  ((x+.022, .1+h*.72, z), r*.4, 1.15), ((x-.01, .1+h, z), r*.03, 1.2)],
-                ("ffb03b", "ff8b32", "ff9a35", "ffc659")[i], 10, X, soften=True)
+                "ffffff", 18, X, soften=True, deform=lick(i))
     save(m, "fire_flame")
 
 
 def stone_bath():
     m = Relief()
-    stone(m, (0, .1, 0), (.31, .15, .29), 51, 260, moss=.5)
-    stone(m, (.03, .31, .01), (.235, .14, .22), 53, 220, moss=.2)
-    stone(m, (-.02, .5, 0), (.18, .125, .18), 55, 200, moss=.1)
+    stone(m, (0, .1, 0), (.31, .15, .29), 51, 1400, moss=.5)
+    stone(m, (.03, .31, .01), (.235, .14, .22), 53, 1100, moss=.2)
+    stone(m, (-.02, .5, 0), (.18, .125, .18), 55, 900, moss=.1)
     m.profile((0, .57, 0), [(0, .17, .62), (.035, .29, .8), (.09, .42, .95), (.135, .465, 1.05), (.16, .452, 1.15),
                             (.145, .41, .86), (.09, .33, .7), (.075, .2, .66)], CLAY, 30, caps=False)
     m.profile((0, .57, 0), [(.115, .385, 1), (.118, .2, 1.08), (.118, .03, 1.12)], "6fb0bd", 26)

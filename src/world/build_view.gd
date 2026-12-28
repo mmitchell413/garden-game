@@ -73,7 +73,7 @@ var _ghost_look := ""
 
 
 func build() -> void:
-	_flame = Paint.toon(Color("f77f2a"), Color("ff9a2e")).duplicate()
+	_flame = PieceModel.fire_finish()
 	_built_texture = ImageTexture.create_from_image(_built)
 	_add_flat(_grid, GRID_SHADER)
 	_grid.position.y = 0.2

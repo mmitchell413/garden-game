@@ -27,8 +27,11 @@ def oval(m, at, radii, color, n=12):
     a,b,c = radii
     def shape(p, angle, i, tint):
         return (p[0], p[1], z+(p[2]-z)*c/a), tint
+    # Large ones get more sides, so that none shows its corners.
+    big = max(radii) > .035
     m.profile((x,y,z),[(b*sin(t),a*cos(t),1+.14*sin(t))
-                        for t in (-1.48,-.91,-.46,0,.46,.91,1.48)],color,n,deform=shape)
+                        for t in ((-1.52,-1.2,-.9,-.6,-.3,0,.3,.6,.9,1.2,1.52) if big else (-1.48,-.91,-.46,0,.46,.91,1.48))],
+              color,max(n,20) if big else n,deform=shape)
 
 
 def disc(m, x,y,z,r,color):

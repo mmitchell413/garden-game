@@ -343,19 +343,21 @@ def cone_edging():
     for part in range(2):
         m = Relief()
         # Trodden earth keeps the cones upright.
-        rows = []
-        for i in range(11):
-            x = -.2+i*.04
-            # The ends match, so that any two pieces meet.
-            loose = sin(pi*i/10)*(1 if part else -1)
-            rows.append([m.point((x, h+.007*loose*sin(23*x+31*z), z*(1+.22*loose*sin(17*x+(z > 0)*2))), paint("6a4c36", s)) for z, h, s in
-                         ((-.115, -.035, .8), (-.085, .004, .9), (-.045, .034, 1), (0, .044, 1.06), (.045, .034, 1), (.085, .004, .9), (.115, -.035, .8))])
-        for a, b in zip(rows, rows[1:]):
-            for i in range(6):
+        # The ends match, so that any two pieces meet.
+        def bank(i, j):
+            x, v = -.2+.4*i/28, 2*j/20-1
+            loose = sin(pi*i/28)**.6
+            z = v*(.118+.012*loose*sin(9*x+(3 if v > 0 else 0)+part))
+            clod = noise.noise((x*26+7*part, v*2.6, 3))+.5*noise.noise((x*60, v*6, part+5))
+            y = -.05+.092*(1-abs(v)**2.6)**.7+.016*loose*clod
+            return (x, y, z), .95+.3*clod*loose+.1*(1-v*v)-.12*abs(v)
+        grid = [[m.point(p, paint("7a5840", s)) for p, s in (bank(i, j) for j in range(21))] for i in range(29)]
+        for a, b in zip(grid, grid[1:]):
+            for i in range(20):
                 m.faces.extend([(a[i], a[i+1], b[i+1]), (b[i+1], b[i], a[i])])
         # Closed at both ends, for where the edging stops.
-        for row, x, is_end in ((rows[0], -.2, False), (rows[-1], .2, True)):
-            ring = row+[m.point((x, -.06, z), paint("6a4c36", .7)) for z in (.115, -.115)]
+        for i, is_end in ((0, False), (28, True)):
+            ring = [m.point(p, paint("7a5840", s*.85)) for p, s in (bank(i, j) for j in range(21))]
             m.cap(ring if is_end else ring[::-1])
         for i in range(2):
             k = part*2+i

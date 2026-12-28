@@ -13,7 +13,14 @@ def hotel():
     m.mark("upright",scale=.32)
     for y in (.33,.366):
         collar(m,(0,y,0),.162,.042,ROPE)
-    m.block(0,.8,.84,.61,-.29,.225,DARK,closed=True)
+    m.block(0,.8,.84,.61,-.27,.225,DARK,closed=True)
+    # Planks close the back, held by two battens.
+    for i in range(5):
+        m.block((i-2)*.146,.79,.142,.55,-.305,-.262,(HONEY,'c98a4c','d9964f')[i%3],.018,closed=True)
+    for y in (.63,.94):
+        m.block(0,y,.7,.052,-.325,-.3,OAK,.014,closed=True)
+        for x in (-.292,-.146,0,.146,.292):
+            oval(m,(x,y,-.327),(.01,.01,.005),'d9a552',8)
     for sign in (-1,1):
         side = len(m.points)
         m.block(sign*.418,.789,.11,.578,-.31,.295,OAK,closed=True)
@@ -32,15 +39,18 @@ def hotel():
 
     m.slab([(-.47,1.016),(.47,1.016),(.04,1.39)],-.31,.29,'57816a',closed=True)
     flower(m,.025,1.15,.298,.102,CREAM)
+    # The gable shows on the back too, under its own flower.
+    m.plane(O,(-1,0,0),(0,1,0))
+    flower(m,-.025,1.15,.318,.09,CREAM)
+    m.plane()
     roof = len(m.points)
+    greens = ('6f8f42','7d9a4a','5f8345','88a350')
     for sign in (-1,1):
-        for i in range(3):
-            x = .04+sign*i*.187
-            y = 1.45-i*.118
-            x2 = x+sign*(.254+.015*cos(i))
-            profile = [(x,y-.109),(x2,y-.269),(x2,y-.157),(x,y)]
-            m.slab(profile if sign==1 else profile[::-1],-.38,.395+.012*sin(i),
-                   ('769343','668747','567447')[i],.023,closed=True)
+        x = .04+sign*.59
+        m.slab([(.04,1.375),(x,1.0),(x,1.045),(.04,1.44)][::sign],-.37,.4,'4f6b3c',.012,closed=True)
+        low = [(x+sign*.012,1.046,-.375),(x+sign*.012,1.046,.405)]
+        high = [(.04,1.446,-.375),(.04,1.446,.405)]
+        m.tiles(low[::-sign],high[::-sign],5,6,greens,.013)
     m.cord([(.04,1.415,-.4),(.04,1.435,0),(.04,1.42,.42)],.062,'94a954',10)
     m.mark("shingle",roof)
     # Short leaf sprays spilling over the ridge.

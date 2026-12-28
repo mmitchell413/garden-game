@@ -403,6 +403,20 @@ def carolina_wren():
              .070, .0150, hook=.012, bill_color="6d5549", claws="b58d74", girth=.160, tilt=32, head=(.485, -.195), fan=(.27, .13, 6), legs=.085, droop=-.75, wing_size=(.54, .28, 5, .18), tuck=(-.46, .20))
 
 
+def barn_swallow():
+    """Only ever seen looking out of its nest house, so its tail is short enough to fit in there."""
+    blue, rust, cream = "3f5275", "a9573b", "eddcc0"
+
+    def coat(q, u, a, across, head):
+        c = whole(soft(blue, across, u), blend(cream, rust, smooth(.16, .22, u)), a)
+        # A dark band parts the red throat from the pale breast.
+        c = blend(c, blue, smooth(.15, .17, u) * smooth(.22, .20, u) * smooth(.52, .6, a))
+        h = blend(blue, rust, max(smooth(-.006, -.024, q.y), smooth(-.052, -.066, q.z) * smooth(.075, .055, q.y)))
+        return blend(c, h, head)
+    songbird("barn_swallow", .92, coat, quills("3b4a6b", "2f3548", "5b7096"), plain("333c55"), spread_wing("3b4a6b", "2f3548"), below(cream, "9a8f86"),
+             .026, .020, bill_color="463f45", claws="6a5550", girth=.150, tilt=32, head=(.480, -.195), fan=(.16, .10, 6), legs=.080)
+
+
 def horned_lark():
     brown, dark, yellow, pink = "a98c70", "3d3438", "ecd88a", "b98a74"
 
@@ -603,4 +617,4 @@ def european_starling():
 ALL = [robin, northern_cardinal, carolina_wren, common_kingfisher, blue_jay, european_greenfinch, purple_finch, horned_lark, great_tit, bohemian_waxwing,
        european_bee_eater, orchard_oriole, snow_bunting, rose_breasted_grosbeak, white_throated_dipper, willow_warbler, eurasian_jay, black_capped_chickadee, indigo_bunting,
        american_goldfinch, cedar_waxwing, common_redstart, budgerigar, red_breasted_nuthatch, house_finch, stellers_jay, eurasian_hoopoe, white_wagtail, european_starling,
-       baltimore_oriole, scarlet_tanager]
+       baltimore_oriole, scarlet_tanager, barn_swallow]

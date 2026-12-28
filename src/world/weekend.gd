@@ -10,11 +10,8 @@ const CUPS := {
 	-1: preload("res://assets/models/market/tea_cup_blue.glb"),
 	1: preload("res://assets/models/market/tea_cup_cream.glb"),
 }
-const WOOD := Color("995434")
+const PROPS := preload("res://src/world/outing_props.gd")
 const GOLD := Color("efab42")
-const BLUE := Color("308acc")
-const IVORY := Color("fff1ca")
-const RED := Color("bf3941")
 
 var _bundle := Node3D.new()
 var _stakes: Dictionary[String, Node3D] = {}
@@ -31,16 +28,7 @@ func build(map: MapData) -> void:
 	for prop in [_bundle, _blanket, _runner]:
 		add_child(prop)
 	_bundle.position = map.on_ground(DAYS.KIT)
-	for i in 3:
-		Paint.part(_bundle, Paint.rounded(Vector3(0.88, 0.13, 0.39)), WOOD.lightened(i * 0.12),
-			Vector3(0, i * 0.13 + 0.07, 0), Vector3(0, i * 4, 0))
-	for side in [-1, 1]:
-		Paint.part(_bundle, Paint.rounded(Vector3(0.09, 0.45, 0.52)), BLUE, Vector3(0.28 * side, 0.2, 0))
-	Paint.part(_bundle, Paint.tube(0.035, 0.035, 0.78), WOOD, Vector3(0, 0.68, 0))
-	var note := Paint.part(_bundle, Paint.rounded(Vector3(0.58, 0.4, 0.04)), IVORY, Vector3(0, 0.83, 0.06), Vector3(-9, -24, -6))
-	Paint.part(note, Paint.ball(0.045), RED, Vector3(0, 0.14, 0.03))
-	for i in 3:
-		Paint.part(note, Paint.box(Vector3(0.42 - i * 0.06, 0.016, 0.01)), WOOD, Vector3(0, 0.05 - i * 0.07, 0.023))
+	PROPS.put(_bundle, "kit_bundle")
 	for site: String in DAYS.SITES:
 		var stake := Node3D.new()
 		add_child(stake)
@@ -48,15 +36,11 @@ func build(map: MapData) -> void:
 		if site == "cottage":
 			stake.rotation.y = PI / 2.0
 		_stakes[site] = stake
-		Paint.part(stake, Paint.tube(0.076, 0.06, 0.92, 10), BLUE, Vector3.UP * 0.44)
-		Paint.part(stake, Paint.ball(0.099), GOLD, Vector3.UP * 0.89)
+		PROPS.put(stake, "perch_stake")
 		var rail := Node3D.new()
 		stake.add_child(rail)
 		_rails[site] = rail
-		Paint.part(rail, Paint.rounded(Vector3(1.08, 0.14, 0.21)), WOOD, Vector3.UP * 1.05)
-		for side in [-1, 1]:
-			Paint.part(rail, Paint.tube(0.04, 0.04, 0.48), GOLD, Vector3(side * 0.16, 0.82, 0), Vector3(0, 0, -43 * side))
-			Paint.part(rail, Paint.ball(0.105), GOLD, Vector3(side * 0.52, 1.05, 0))
+		PROPS.put(rail, "perch_rail")
 	GardenKit.part(_blanket, CLOTH, GardenKit.Finish.WOOL, Color.WHITE)
 	_runner.position = map.on_ground(map.market + Vector2(0.4, 0)) + Vector3.UP * 0.447
 	GardenKit.part(_runner, RUNNER, GardenKit.Finish.WOOL, Color.WHITE)
@@ -71,7 +55,7 @@ func build(map: MapData) -> void:
 			Vector3(0.31 * side, 0.03, 0.15), Vector3(0, 0 if side > 0 else 180, 0))
 	var lamp := Vector3(0.64, 0.26, -0.37)
 	GardenKit.part(_blanket, LANTERN, GardenKit.Finish.JOINERY, Color.WHITE, lamp)
-	Paint.part(_blanket, Paint.tube(0.1, 0.11, 0.3, 8), GOLD, lamp).material_override = Paint.toon(GOLD, GOLD, 1.5)
+	PROPS.lit(_blanket, "lantern_light", GOLD, 1.0, lamp)
 	_blanket.add_child(_light)
 	_light.position = lamp + Vector3.UP * 0.3
 	_light.light_color = GOLD

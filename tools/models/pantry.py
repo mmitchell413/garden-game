@@ -16,7 +16,9 @@ from decorations_more import BARK, bark_round, put, spin, strawberry
 from garden_kit import O, X, Y, Z, add, mul, paint, unit
 from gathering import WILLOW, WILLOW_DARK, moss
 from market import CREAM, DARK, HONEY, OAK
+from outings import sheet
 from play import LINEN, JADE, SKY, boot_print, pin
+from sculpted import mix, smooth
 from structures import BRASS, ROPE, TEAL, cloth_lid, collar, save
 from wildlife import plume
 
@@ -218,23 +220,60 @@ def bee_and_snail():
         plank(m, (0, .065, s*.088), .565, .012, .006, LINEN, 0, None, .004)
     save(m, "bee_and_snail")
     bee = Relief()
-    ball(bee, (0, .039, 0), (.04, .037, .065), GOLD, 16)
-    for z in (-.028, .005):
-        ball(bee, (0, .039, z), (.041, .04, .013), INK, 12)
+
+    def furry(t, v):
+        a, b = pi*t, tau*v
+        z = -.066*cos(a)
+        r = .041*sin(a)**.8*(1+.03*sin(9*b+30*t)*sin(a)**2)
+        return (r*cos(b), .039+.94*r*sin(b), z)
+
+    def striped(t, v):
+        band = .5+.5*sin(t*20+.18*sin(6*tau*v))
+        return mix(paint("ffc23d", 1.02+.06*sin(23*tau*v+9*t)*sin(pi*t)), paint(INK, 1.15), smooth(.66, .76, band))
+    sheet(bee, 44, 34, furry, striped)
+    ball(bee, (0, .045, .05), (.034, .032, .028), "6b4436", 28)
     for s in (-1, 1):
-        ball(bee, (s*.047, .059, -.01), (.03, .014, .033), LINEN, 12)
-    ball(bee, (0, .047, .044), (.034, .03, .028), INK, 12)
-    for s in (-1, 1):
-        ball(bee, (s*.015, .063, .062), (.006,)*3, CREAM, 0)
+        ball(bee, (s*.014, .053, .072), (.0105, .012, .007), "fffaf0", 18)
+        ball(bee, (s*.0125, .053, .0785), (.006, .0075, .003), "2a1a1c", 14)
+        ball(bee, (s*.0105, .0565, .0815), (.0022,)*3, "ffffff", 8)
+        ball(bee, (s*.023, .04, .0725), (.006, .0045, .003), "d98a78", 12)
+        bee.cord([(s*.01, .072, .057), (s*.016, .088, .063), (s*.024, .096, .072)], .0024, INK, 7, Z)
+        ball(bee, (s*.0255, .097, .074), (.0048,)*3, INK, 12)
+        # Cream wings with a few veins, laid back.
+        def wing(t, v, s=s):
+            w = .024*sin(pi*(.06+.94*t))**.6*(2*v-1)
+            return (s*(.012+.062*t), .074+.018*t+.004*sin(pi*v), .012-.03*t+w)
+        sheet(bee, 16, 14, (wing if s < 0 else lambda t, v: wing(t, 1-v)),
+              lambda t, v: mix(paint(LINEN), paint("c9ab7c"), .6*smooth(.1, .02, min(abs(v-.5), abs(abs(v-.5)-.26*t)))), False, back=.005)
+    bee.sweep([((0, .039, -.06), .012, 1), ((0, .038, -.069), .008, 1), ((0, .036, -.08), .0015, 1.1)], INK, 14, X)
+    bee.plain()
     save(bee, "counter_bee")
     snail = Relief()
-    ball(snail, (0, .02, 0), (.042, .022, .078), LEAF, 16)
-    ball(snail, (0, .043, -.016), (.055, .045, .049), SKY, 16)
-    snail.cord([(.002*i*cos(.52*i), .089-i*.00078, -.014+.002*i*sin(.52*i)) for i in range(21)], .0048, TEAL, 6, Y)
+
+    def foot(t, v):
+        a, z = tau*v, -.075+.15*t
+        r = .026*sin(pi*.96*t)**.45*(1+.03*sin(26*t))
+        low = max(-.8, sin(a))
+        return (r*cos(a)*1.15, .02+.024*low*sin(pi*.96*t)**.4+.016*smooth(.62, .95, t), z)
+    sheet(snail, 26, 30, foot, lambda t, v: mix(paint(JADE, 1+.07*sin(30*t)), paint("dbe3a0"), .55*smooth(-.3, -.75, sin(tau*v))))
+    ball(snail, (0, .047, .058), (.023, .024, .022), JADE, 24)
+
+    def shell(t, v):
+        # One long tube that winds outwards, flat to the side like a real snail.
+        turn, grown = 2.6*tau*t, .16+.84*t
+        far, r = .034*grown**1.5, .021*grown**1.3
+        out = (0, -cos(turn-2.87), sin(turn-2.87))
+        a = tau*v
+        side = .017*(1-grown)
+        return (r*1.35*sin(a)+(side if sin(a) > 0 else -side)*abs(sin(a)), .068+out[1]*(far+r*cos(a)), -.012+out[2]*(far+r*cos(a)))
+    sheet(snail, 110, 20, shell, lambda t, v: mix(paint(SKY, .95+.12*cos(tau*v)), paint(TEAL), .75*smooth(.45, .9, sin(150*t**1.3))+.25*smooth(-.2, -1, cos(tau*v))))
     for s in (-1, 1):
-        p = (s*.024, .066, .062)
-        snail.cord([(0, .024, .041), p], .006, JADE, 6)
-        ball(snail, p, (.011,)*3, INK, 0)
+        snail.cord([(s*.009, .06, .062), (s*.013, .082, .069), (s*.016, .098, .074)], .0042, JADE, 10, Z)
+        ball(snail, (s*.017, .104, .076), (.0105, .0105, .0095), "fffaf0", 18)
+        ball(snail, (s*.0165, .1045, .0835), (.0055, .0065, .003), "2a1a1c", 14)
+        ball(snail, (s*.0145, .1075, .086), (.002,)*3, "ffffff", 8)
+        ball(snail, (s*.0155, .043, .0745), (.005, .004, .003), "d98a78", 12)
+    snail.plain()
     save(snail, "counter_snail")
 
 
@@ -331,21 +370,35 @@ def bread_board():
     plank(m, (.254, .04, 0), .193, .124, .032, OAK, .71)
     collar(m, (.308, .041, 0), .018, .005, DARK)
     loaf = Relief()
-    shape = [(0, .087), (.014, .114), (.075, .118), (.116, .098), (.16, .058), (.17, .022)]
+    shape = [(0, .07), (.003, .088), (.014, .105), (.035, .115), (.06, .118), (.085, .114), (.108, .104), (.13, .088), (.147, .069), (.16, .046), (.167, .024)]
     end = .085
-    loaf.profile(O, [(h, r, k) for (h, r), k in zip(shape, (.61, .86, 1, 1.13, 1.03, .87))], "c8823e", 28,
-                 deform=lambda p, a, j, c: ((min(p[0]*1.56, end), p[1], p[2]), mul(c, 1+.047*sin(a*9+j))))
+
+    def baked(p, a, j, c):
+        # Browner towards the top, floury in patches and blistered where the heat was strongest.
+        flour = max(0, sin(a*5+j*1.3)*sin(a*2-j*.7)-.35)
+        spot = max(0, sin(a*11+j*3.1)*cos(j*2.3+a*4)-.55)
+        return (min(p[0]*1.56, end), p[1], p[2]), add(mul(c, 1-.25*spot), mul(paint("fff0d0"), .22*flour))
+    loaf.profile(O, [(h, r, k) for (h, r), k in zip(shape, (.62, .7, .8, .9, .98, 1.02, 1.05, 1.07, 1.06, 1.02, .98))], "c98544", 48, deform=baked)
     # The crumb shows where it has been cut.
     half = [(h, sqrt(max(0, r*r-(end/1.56)**2))) for h, r in shape]
-    face = [(w, h) for h, w in half if w] + [(0, .171)]
+    face = [(w, h) for h, w in half if w] + [(0, .169)]
     face = face + [(-w, h) for w, h in face[-2::-1]]
+
     def crumb(part, scale, back, front, tone):
         part.slab([(w*scale, .08+(h-.08)*scale) for w, h in face], back, front, tone, .004, closed=True)
+
+    def cut(part, front):
+        """The open crumb: a paler middle with bubbles of every size."""
+        crumb(part, .9, front-.004, front, "f3d9a2")
+        crumb(part, .72, front-.002, front+.0022, "fbe9bf")
+        for k in range(17):
+            a, r = k*2.4, .068*((k+.5)/17)**.5
+            w, h = 1.15*r*cos(a), .078+r*sin(a)
+            size = .0035+.004*((k*.618) % 1)
+            part.profile(part.pos(w, h, front+.0015), [(0, size, .92), (.0012, size*.8, .8), (.0004, size*.2, .72)], "e3bd7c", 9, axis=part.n, ref=part.v, caps=False)
     loaf.plane((end, 0, 0), (0, 0, -1), Y)
-    crumb(loaf, 1, -.004, .004, "c8823e")
-    crumb(loaf, .86, .004, .008, "fbe6b4")
-    for w, h in ((-.04, .05), (.035, .09), (-.01, .12), (.05, .045)):
-        ball(loaf, (w, h, .009), (.008, .006, .002), "e6c184", 8)
+    crumb(loaf, 1, -.004, .004, "b87439")
+    cut(loaf, .0065)
     loaf.plane()
     # Three floury cuts, pressed into the crust.
     for k in range(3):
@@ -360,10 +413,8 @@ def bread_board():
     put(m, loaf, (-.13, .044, -.018), spin(Y, -.48))
     piece = Relief()
     piece.plane((0, 0, 0), (0, 0, -1), (-1, 0, 0))
-    crumb(piece, 1, 0, .024, "c8823e")
-    crumb(piece, .85, .024, .03, "fbe6b4")
-    for w, h in ((-.035, .06), (.04, .08), (0, .12)):
-        ball(piece, (w, h, .031), (.008, .006, .002), "e6c184", 8)
+    crumb(piece, 1, 0, .024, "b87439")
+    cut(piece, .0265)
     piece.plane()
     put(m, piece, (.175, .046, .012), spin(Y, .2))
     for i in range(7):

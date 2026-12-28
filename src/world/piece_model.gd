@@ -208,6 +208,13 @@ static func create_free(piece: Dictionary) -> Node3D:
 
 
 ## The flames of something in FIRES. Their sizes stay with them, because flames flicker.
+## Flames glow in the colors they are painted in. Each caller sets "glow_strength" on its own copy.
+static func fire_finish() -> ShaderMaterial:
+	var finish: ShaderMaterial = Paint.toon(Color.WHITE, Color.WHITE).duplicate()
+	finish.set_shader_parameter("painted_glow", true)
+	return finish
+
+
 static func add_flames(node: Node3D, kind_id: String, finish: Material) -> Node3D:
 	var fire := Node3D.new()
 	node.add_child(fire)

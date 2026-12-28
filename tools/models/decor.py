@@ -1,10 +1,11 @@
 """Build gnome-sized lawn decorations with python tools/models/decor.py."""
-from math import sin, cos, pi
-from garden_kit import O, Y, Z
+from math import sin, cos, pi, tau
+from garden_kit import O, X, Y, Z, mul
 from cottage import Relief
 from market import oval, OAK, DARK, HONEY, CREAM
 from structures import save, collar, ROPE, BRASS
 from boundaries import sprig, flower
+from outings import lash
 from wildlife import plume
 
 SAGE, TEAL, GOLD = '648a6a', '386c62', 'e8ae48'
@@ -12,20 +13,54 @@ SAGE, TEAL, GOLD = '648a6a', '386c62', 'e8ae48'
 
 def fence():
     m = Relief()
-    m.block(0,.317,.195,.764,-.104,.102,OAK,closed=True)
-    collar(m,(0,.683,0),.144,.085,HONEY,n=8)
-    m.profile(O,[(.71,.136,.72),(.77,.132,1),(.848,.057,1.1),(.856,.032,1.15)],TEAL,8)
-    flower(m,0,.464,.108,.063,CREAM)
-    save(m,'picket_post')
+    # A hand-hewn post with a whittled cap, set in a tuft of grass.
+    def hewn(p, a, i, tint):
+        x, y, z = p
+        square = (abs(cos(a))**4+abs(sin(a))**4)**-.25
+        k = square*(1+.022*sin(3*a+5*y)+.016*sin(9*y+a))
+        return (x*k+.012*sin(4*y), y, z*k), mul(tint, 1+.05*sin(4*a+1))
+    post = len(m.points)
+    m.profile(O, [(-.07,.112,.55),(0,.108,.72),(.12,.101,.9),(.4,.096,1),(.655,.098,1.02),(.69,.086,1.05)], OAK, 28, deform=hewn)
+    m.mark("upright", post, .52)
+    m.profile(O, [(.672,.1,.62),(.684,.138,.8),(.705,.149,1),(.728,.142,1.08),(.75,.112,1),(.79,.1,.98),(.835,.078,1.06),
+                  (.868,.042,1.14),(.88,.004,1.18)], TEAL, 28, deform=lambda p, a, i, c: ((p[0]*(1+.02*sin(3*a)), p[1]+.006*sin(2*a+1), p[2]*(1+.02*sin(3*a))), mul(c, 1+.06*sin(5*a+i))))
+    for k in range(3):
+        # Each turn follows the squared sides of the post.
+        def around(v, k=k):
+            a, y = tau*v, .57+.023*k+.004*sin(tau*v+2*k)
+            out = .1075*(abs(cos(a))**4+abs(sin(a))**4)**-.25*(1+.022*sin(3*a+5*y)+.016*sin(9*y+a))
+            return (out*cos(a)+.012*sin(4*y), y, out*sin(a))
+        lash(m, around, .0125, n=44)
+    for s in (-1, 1):
+        plume(m, (.02, .6, .112), (.02+.06*s, .53-.02*s, .135), .014, ROPE, Z)
+    for face in (1, -1):
+        flower(m, 0, .44, .108, .056, CREAM)
+        m.plane(O, (-1, 0, 0), Y)
+    m.plane()
+    tufts = len(m.points)
+    for i in range(9):
+        a = i*2.4
+        plume(m, (.1*cos(a), -.03, .1*sin(a)), (.17*cos(a), .1+.05*(i % 3), .17*sin(a)), .018, ('6f9345', '8fae50', '7da04a')[i % 3], normal=(cos(a), .2, sin(a)), distant=True)
+    m.mark("tuft", tufts)
+    save(m, 'picket_post')
     m = Relief()
-    for y in (.193,.49):
-        m.block(0,y,.746,.103,-.062,.043,DARK,.021,closed=True)
-    for x,h,c in [(-.226,.603,'d39a62'),(0,.638,'cf8e54'),(.226,.696,'e1aa70')]:
-        m.slab([(x-.089,.037),(x+.089,.037),(x+.09,h-.096),(x+.029,h),
-                (x-.021,h+.013),(x-.094,h-.071)],.031,.112,c,.013,closed=True)
-        for y in (.19,.487):
-            collar(m,(x,y,.115),.017,.012,'764534',Z,7)
-    save(m,'picket_half')
+    # Split rails: round behind, flat where the pickets are nailed on.
+    for k, y in enumerate((.193, .49)):
+        rail = len(m.points)
+        def split(p, a, i, tint, y=y, k=k):
+            x, u, z = p
+            return (x, y+(u-y)*(1+.1*sin(6*x+k))+.009*sin(8*x+2*k), max(-.075, min(.035, (z+.012)))), mul(tint, 1+.07*sin(3*a+i))
+        m.profile((0, y, 0), [(-.373, .047, .75), (-.36, .055, .95), (-.12, .058, 1), (.14, .053, .96), (.36, .056, 1), (.373, .047, .85)], DARK, 20, X, ref=Y, deform=split)
+        m.mark("board", rail, .3+.36*k)
+    # No two pickets are alike: widths, heights, tips and lean differ.
+    for i, (x, w, h, lean, tip, c) in enumerate([(-.23, .088, .612, -.014, .03, 'd8a26c'), (.004, .096, .652, .008, -.018, 'cd9058'), (.228, .085, .684, -.006, .012, 'e0ad76')]):
+        board = len(m.points)
+        edge = [(-w, .036), (w*.96, .03), (w*1.02, h*.45), (w*.95, h-.1), (w*.72, h-.055), (w*.3+tip, h-.008), (tip, h+.004), (-w*.42+tip, h-.02), (-w*.82, h-.07), (-w*.98, h-.12), (-w*.94, h*.5)]
+        m.slab([(x+u+lean*v/h, v) for u, v in edge], .034, .098+.01*(i % 2), c, .017, closed=True)
+        m.mark("upright", board, (.18, .47, .06)[i])
+        for y in (.19, .487):
+            m.profile((x+lean*y/h+.004*(-1)**i, y, .098+.01*(i % 2)), [(-.004, .021, .7), (.007, .019, 1.05), (.013, .008, 1.25)], '6b4a45', 12, Z)
+    save(m, 'picket_half')
 
 
 def bench():

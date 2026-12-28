@@ -587,7 +587,9 @@ for the slide, lookout, three games, umbrella crock and kitchen pieces. Run
 `blender --background --python tools/models/players.py` for the theatre, play market,
 flower crowns, tiny neighbors, boot scraper, quilt and crate. All three scripts
 accept a selection after `--`. For instance, `-- seed_pairs` builds the board and
-all four kinds of tile. `tools/models/cozy.py` makes the companions' places and picture frames, and
+all four kinds of tile. `tools/models/outings.py` makes the pieces of shared projects, neighbor visits
+and first-day finds, and `tools/models/house_props.py` the cottage bed, name boards and other small
+household parts. Both accept the same selection. `tools/models/cozy.py` makes the companions' places and picture frames, and
 `tools/icons/bake_portraits.tscn` paints their portraits. Run the finish step above, then let Godot import the results.
 Use `tools/icons/bake_icons.gd` to render model references in `.godot/item_renders/`.
 The inventory uses separate painted icons in `assets/ui/items/`. Match the piece ID

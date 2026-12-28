@@ -7,7 +7,7 @@ for the names in SOLID. Leaves and flowers carry their own painted shade.
 Coordinates are Godot's Y-up frame in metres. Colours are written as they should look in
 sRGB, like the Color() values in the interior scripts, and stored linear.
 """
-from math import cos, pi, sin, sqrt, tau
+from math import atan2, cos, pi, sin, sqrt, tau
 from pathlib import Path
 from random import Random
 
@@ -21,7 +21,7 @@ SOLID = ("lantern", "porthole", "shutter_window", "barometer", "barometer_face",
          "fittings", "pegs")
 
 WOOD, HONEY, CREAM, RUST = "8d5a3c", "c08e5a", "ffe1ad", "b94e38"
-BRASS, BRASS_LIT, IRON, INK = "d2ae5c", "ecd080", "59453b", "39475a"
+BRASS, BRASS_LIT, IRON, INK = "d2ae5c", "ecd080", "8a6f60", "39475a"
 LEAF_DEEP, LEAF, LEAF_NEW = "3f6b3a", "6f9640", "a4bb5c"
 # Regions that painted.gdshader reads from UV.x on joinery.
 METAL = (55.0, 0.0)
@@ -873,15 +873,24 @@ def apples():
         reach = .21 if i < 6 else .095
         x, z = cos(a) * reach, sin(a) * reach
         y = .15 if i >= 6 else 0.0
-        color = rng.choice(("c83d2a", "d9502e", "e8823a", "b93428"))
+        color = rng.choice(("e8755c", "ea8064", "df6852", "e57058"))
         r = .112
         phase = rng.random() * 6
-        m.turn((x, y, z), [(-r * .93, r * .26, .7), (-r, r * .55, .8), (-r * .68, r * .9), (-r * .1, r * 1.05),
-                           (r * .5, r * .97, 1.08), (r * .86, r * .68, 1.15), (r * .92, r * .34, 1.05),
-                           (r * .74, r * .08, .65)], color, 18,
+        warm = lin("ffcf72")
+        first = len(m.points)
+        m.turn((x, y, z), [(-r * .88, r * .16, .7), (-r * .96, r * .34, .74), (-r * .92, r * .6, .82), (-r * .68, r * .87, .92), (-r * .36, r * 1.0), (-r * .1, r * 1.05),
+                           (r * .2, r * 1.05, 1.04),
+                           (r * .5, r * .97, 1.08), (r * .74, r * .82, 1.13), (r * .89, r * .6, 1.15), (r * .92, r * .38, 1.08), (r * .84, r * .2, .9),
+                           (r * .72, r * .06, .6)], color, 34,
                (rng.uniform(-.2, .2), 1, rng.uniform(-.2, .2)),
                shade=lambda t, h: 1 + .1 * sin(t * 3 + phase) + .06 * sin(t * 9 + h * 40))
-        m.pipe([(x, y + .07, z), (x + .008, y + .12, z), (x + .022, y + .15, z)], .008, "643f28", 6)
+        # A golden blush with fine streaks, on the side that hung in the sun.
+        for k in range(first, len(m.points)):
+            u, v, w = sub(m.points[k], (x, y, z))
+            turn = atan2(w, u)
+            pale = .5 * max(0, cos(turn - phase)) ** 3 * max(0, 1 - abs(v / r - .1)) + .3 * max(0, sin(turn * 11 + 2 * sin(turn * 3))) ** 3 * max(0, v / r)
+            m.colors[k] = mix(m.colors[k], warm, min(.34, .6 * pale))
+        m.pipe([(x, y + .07, z), (x + .008, y + .12, z), (x + .022, y + .15, z)], .009, "8f6844", 9)
         if i % 2 == 0:
             m.leaf((x + .01, y + .12, z), (cos(a), .2, sin(a)), Y, .12, .065, "739538", cup=.3, droop=.15)
     m.save_as("apples")

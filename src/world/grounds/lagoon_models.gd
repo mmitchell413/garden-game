@@ -142,21 +142,27 @@ static func _arch_line(from: Vector3, to: Vector3, high: float) -> Array:
 ## One of the small blue fish that hang about a grown coral. It looks along its own X.
 static func _reef_fish(m: FindMesh) -> void:
 	var blue := Color("4a78b0")
-	m.skin([Vector3(-0.085, 0, 0), Vector3(-0.03, 0.002, 0), Vector3(0.035, 0.002, 0), Vector3(0.085, -0.002, 0)], [0.006, 0.012, 0.0175, 0.0205, 0.0205, 0.0165, 0.0105, 0.0035], func(along: float, around: float) -> Color: return blue.lerp(Color("8fa9b5"), 0.6 * smoothstep(0.0, 0.8, sin(TAU * around))).darkened(0.25 * smoothstep(0.3, 0.8, -sin(TAU * around))), 2.0, Vector3.UP, 20, 26)
+	m.skin([Vector3(-0.085, 0, 0), Vector3(-0.03, 0.002, 0), Vector3(0.035, 0.002, 0), Vector3(0.085, -0.002, 0)], [0.006, 0.012, 0.0175, 0.0205, 0.0205, 0.0165, 0.0105, 0.0035], func(along: float, around: float) -> Color: return blue.lerp(Color("8fa9b5"), 0.6 * smoothstep(0.0, 0.8, sin(TAU * around))).darkened(0.25 * smoothstep(0.3, 0.8, -sin(TAU * around)) + 0.1 * smoothstep(0.3, 0.9, sin(along * 62.0 + 3.0 * absf(cos(TAU * around * 5.0)))) * smoothstep(0.75, 0.68, along) + 0.28 * smoothstep(0.018, 0.0, absf(along - 0.76 + 0.05 * sin(TAU * around) * sin(TAU * around)))), 2.0, Vector3.UP, 20, 26)
 	# A thin forked tail.
 	_plate(m, 12, 20, func(along: float, across: float) -> Vector3:
 			var v := across * 2.0 - 1.0
 			return Vector3(-0.075 - (0.022 + 0.045 * pow(absf(v), 1.5)) * along, v * lerpf(0.009, 0.046, along), 0.0), 0.0022,
-		func(along: float, _across: float, _top: bool) -> Color: return blue.darkened(0.12 * along))
+		func(along: float, across: float, _top: bool) -> Color: return blue.darkened(0.12 * along + 0.13 * smoothstep(0.2, 0.9, sin(across * 44.0))))
 	# One long low fin along the back, and a shorter one below.
 	for edge: Array in [[0.045, -0.062, 1.0, 0.021], [-0.005, -0.062, -1.0, 0.017]]:
 		_plate(m, 14, 10, func(along: float, across: float) -> Vector3:
 				var x := lerpf(edge[0], edge[1], along)
 				var foot := 0.038 * sqrt(maxf(1.0 - pow(absf(x - 0.012) / 0.095, 2.0), 0.0))
 				return Vector3(x - 0.012 * across, edge[2] * (foot - 0.007 + (float(edge[3]) * (0.55 + 0.45 * along) * smoothstep(0.0, 0.12, along) + 0.004) * across), 0.0), 0.0022,
-			func(_along: float, across: float, _top: bool) -> Color: return blue.darkened(0.2 - 0.1 * across))
+			func(along: float, across: float, _top: bool) -> Color: return blue.darkened(0.2 - 0.1 * across + 0.13 * smoothstep(0.2, 0.9, sin(along * 48.0 - across * 2.0))))
 	for side: float in [-1.0, 1.0]:
-		m.lump(Vector3(0.06, 0.008, side * 0.0135), Vector3(0.0065, 0.0065, 0.004), INK, INK, 0.0, Basis.IDENTITY, 8)
+		m.lump(Vector3(0.06, 0.008, side * 0.0128), Vector3(0.0075, 0.0075, 0.0036), Color("d9c98a"), Color("d9c98a"), 0.0, Basis.IDENTITY, 12)
+		m.lump(Vector3(0.0604, 0.008, side * 0.0142), Vector3(0.0052, 0.0052, 0.0034), INK, INK, 0.0, Basis.IDENTITY, 12)
+		m.lump(Vector3(0.0622, 0.0103, side * 0.0169), Vector3(0.0014, 0.0014, 0.0009), Color.WHITE, Color.WHITE, 0.0, Basis.IDENTITY, 6)
+		# A small fin on its side.
+		_plate(m, 8, 8, func(along: float, across: float) -> Vector3:
+				return Vector3(0.034 - 0.03 * along, -0.004 + 0.018 * (across - 0.5) * (0.4 + along), side * (0.0195 + 0.009 * along)), 0.0016,
+			func(_along: float, across: float, _top: bool) -> Color: return blue.lightened(0.12 + 0.1 * sin(across * 26.0)))
 
 
 # --- Corals ---------------------------------------------------------------------------------------

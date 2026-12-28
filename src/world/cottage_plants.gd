@@ -44,9 +44,7 @@ func trail(from: Vector3, to: Vector3, hue: Color, sag: float) -> void:
 
 
 func pot(parent: Node3D, at: Vector3, radius: float, hue: Color, broad := false) -> void:
-	var vessel := Paint.lathe(PackedVector2Array([Vector2(0, 0), Vector2(0.68, 0), Vector2(0.73, 0.06),
-		Vector2(0.93, 1.16), Vector2(1.04, 1.17), Vector2(1.06, 1.35), Vector2(1.01, 1.42), Vector2(0.89, 1.42), Vector2(0.87, 1.21)]))
-	Paint.part(parent, vessel, Color("ba603b"), at, Vector3.ZERO, Vector3.ONE * radius)
+	GardenKit.part(parent, preload("res://assets/models/house/flower_pot.glb"), GardenKit.Finish.CLAY, Color.WHITE, at, Vector3.ZERO, Vector3.ONE * radius)
 	var soil := at + Vector3.UP * radius * 1.28
 	oval(soil, Vector3(0.93, 0.14, 0.93) * radius, Color("533523"))
 	for i in (10 if broad else 17):
