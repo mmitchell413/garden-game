@@ -172,6 +172,8 @@ func placement_problem(kind: PieceKind) -> String:
 static func location(kind: PieceKind) -> String:
 	if kind.hangs:
 		return "Cottage wall"
+	if kind.is_ceiling:
+		return "Cottage ceiling"
 	var words := "Indoors or out" if kind.goes_inside else "Outdoors only"
 	if not kind.seats.is_empty():
 		words += " · Seats %d" % kind.seats.size()

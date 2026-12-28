@@ -1,0 +1,340 @@
+extends Node
+## The fairy garden and the other decoration sets: where each piece may stand, who moves into a
+## fairy corner, everything that can be played, and how the pieces look through the year. Also what
+## Zen does with his own things. Run with tests/run.sh, at a fixed frame rate.
+
+const SHELVES: Array[String] = ["fairy", "music", "hobbies"]
+const LAWN := Vector3(0.0, 0.0, 7.0)
+
+var _checks := 0
+var _failures := 0
+var _world: World
+
+
+func _check(ok: bool, what: String) -> void:
+	_checks += 1
+	if not ok:
+		_failures += 1
+		printerr("FAILED: ", what)
+
+
+func _equal(actual: Variant, expected: Variant, what: String) -> void:
+	_check(actual == expected, "%s: expected %s, got %s" % [what, expected, actual])
+
+
+func _ready() -> void:
+	_test_pieces()
+	_test_places()
+	_test_corners()
+	_test_nights()
+	_test_keeping()
+	_test_packing()
+	Session.start_solo(GnomeProfile.create("Moss", 0))
+	_world = World.new()
+	add_child(_world)
+	_world.enter()
+	await _frames(4)
+	await _test_playing()
+	await _test_every_season()
+	await _test_zen()
+	print("%d checks, %d failed" % [_checks, _failures])
+	get_tree().quit(1 if _failures else 0)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().physics_frame
+
+
+func _put_down(garden: Garden, kind: String, at: Vector3, inside := false) -> int:
+	garden.market.store(kind, 1)
+	var problem := garden.why_not_decorate([DecorSpots.create(PieceKind.find(kind), at, 0.0, inside)])
+	_equal(problem, "", "%s can stand at %s" % [kind, at])
+	if problem != "":
+		return 0
+	garden.decorate(kind, at, at, 0.0, inside)
+	return garden.layout.next_id - 1
+
+
+func _on_lawn(x: float, z: float) -> Vector3:
+	return Place.here.map().on_ground(Vector2(LAWN.x + x, LAWN.z + z))
+
+
+func _test_pieces() -> void:
+	for shelf in SHELVES:
+		_check(PieceKind.all().any(func(kind: PieceKind) -> bool: return kind.shelf == shelf), "the %s shelf has something on it" % shelf)
+	_equal(PieceKind.all().filter(func(kind: PieceKind) -> bool: return kind.is_fairy).size(), 24, "pieces for the fairy garden")
+	for id: String in SetDecor.KINDS + Array(SetToys.KINDS):
+		var kind := PieceKind.find(id)
+		_check(kind != null, "%s is a piece" % id)
+		_check(kind and ResourceLoader.exists("res://assets/ui/items/%s.png" % id), "%s has a picture" % id)
+	for id: String in SetToys.KINDS:
+		_check(SetToys.TARGETS.has(id), "%s can be aimed at" % id)
+		var foot := PieceKind.find(id).foot / 2.0
+		for box: AABB in SetToys.TARGETS[id]:
+			_check(absf(box.get_center().x) <= foot.x + 0.1 and box.get_center().y <= PieceKind.find(id).tall, "and where it is touched is within %s" % id)
+	for id: String in SetToys.TUNES:
+		for i in SetToys.TUNES[id].size():
+			var seconds := SetToys.tune_seconds(id, i + 1)
+			_check(seconds > 3.0 and seconds < 14.0, "tune %d of %s is short: %.1f s" % [i, id, seconds])
+	for id in SetSolids.BOXES:
+		_check(PieceKind.find(id) != null, "%s is a piece" % id)
+
+
+func _why_not(garden: Garden, kind: String, at: Vector3, inside: bool) -> String:
+	garden.market.store(kind, 1)
+	return garden.why_not_decorate([DecorSpots.create(PieceKind.find(kind), at, 0.0, inside)])
+
+
+func _test_places() -> void:
+	var garden := Garden.new()
+	for kind in PieceKind.all():
+		if kind.is_ceiling:
+			_check(DecorSpots.create(kind, Vector3(1.3, 0.0, 0.3), 0.0, true)["stand"].y > 2.9, "%s goes up instead of on the floor" % kind.id)
+			var up := DecorSpots.under_ceiling(Vector3(0.8, 0.0, 0.3))
+			_equal(_why_not(garden, kind.id, up, true), "", "%s hangs from the ceiling" % kind.id)
+			_check(_why_not(garden, kind.id, _on_lawn(0, 0), false) != "", "%s needs a ceiling" % kind.id)
+			_check(_why_not(garden, kind.id, DecorSpots.under_ceiling(Vector3(2.1, 0.0, 0.1)), true) != "", "%s stays clear of the lantern" % kind.id)
+	var under := DecorSpots.under_ceiling(Vector3(0.05, 1.0, 0.0))
+	_check(under.y < DecorSpots.CEILING, "a lamp hangs from the beam that is there")
+	_put_down(garden, "ceiling_lamp", DecorSpots.under_ceiling(Vector3(1.3, 0.0, 0.3)), true)
+	_check(_why_not(garden, "dried_hoop", DecorSpots.under_ceiling(Vector3(1.4, 0.0, 0.3)), true) != "", "two things don't hang in the same place")
+	_equal(_why_not(garden, "hall_table", Vector3(1.3, 0.0, 0.3), true), "", "a table goes under the lamp")
+	# Along the edge of the pond.
+	garden.market.grounds["hollow/meadow"] = true
+	var map := Place.here.map()
+	var edge := DecorSpots.flat(Vector3(map.pond.x, 0, map.pond.y + map.pond_radius - 0.7))
+	for id: String in ["jetty", "driftwood_heron", "pond_steps"]:
+		var kind := PieceKind.find(id)
+		_check(kind.wades, "%s stands in water" % id)
+		var stand := DecorSpots.waded(kind, map.on_ground(edge))
+		_equal(_why_not(garden, id, stand, false), "", "%s stands in the edge of the pond" % id)
+		_check(_why_not(garden, id, map.on_ground(map.pond), false) != "", "%s does not stand in the middle" % id)
+	_check(_why_not(garden, "log_drum", map.on_ground(edge), false) != "", "a drum does not stand in the pond")
+
+
+func _test_corners() -> void:
+	var garden := Garden.new()
+	var door := _put_down(garden, "toadstool_house", _on_lawn(0, 0))
+	_equal(FairyCorner.size_at(garden.layout.pieces, door), 1, "a house on its own")
+	_put_down(garden, "firefly_jar", _on_lawn(1.4, 0))
+	_put_down(garden, "firefly_jar", _on_lawn(2.4, 0))
+	_equal(FairyCorner.size_at(garden.layout.pieces, door), 2, "two of the same count once")
+	_put_down(garden, "leaf_swing", _on_lawn(-1.4, 0))
+	_put_down(garden, "stump_stair", _on_lawn(-6.0, 0))
+	_equal(FairyCorner.size_at(garden.layout.pieces, door), 3, "and what is far off does not")
+	_check(FairyCorner.trails(garden.layout.pieces, Place.here.map()).is_empty(), "nobody walks about in a small corner")
+	for spot: Array in [["fairy_table", -1.4, 1.2], ["snowdrop_lamps", 0.0, 1.5], ["foxfire_log", 1.4, 1.4]]:
+		_put_down(garden, spot[0], _on_lawn(spot[1], spot[2]))
+	_equal(FairyCorner.size_at(garden.layout.pieces, door), 6, "a lively corner")
+	var prints := FairyCorner.trails(garden.layout.pieces, Place.here.map())
+	_check(prints.size() > 3, "with footprints: %d" % prints.size())
+	for foot in prints:
+		_check(absf(foot.origin.y - Place.here.map().height_at(foot.origin.x, foot.origin.z)) < 0.05, "which are on the ground")
+	garden.market.nights = 3
+	_check(FairyCorner.pass_night(garden).contains("giggling"), "somebody is heard")
+	_equal(FairyCorner.pass_night(garden), "", "once, but there are no parcels yet")
+	for spot: Array in [["acorn_house", -2.6, 0.2], ["twig_fence", 0.4, 2.6], ["wishing_branch", 2.6, 1.2]]:
+		_put_down(garden, spot[0], _on_lawn(spot[1], spot[2]))
+	_check(FairyCorner.pass_night(garden) != "", "nine pieces bring a parcel")
+	var gifts := garden.layout.pieces.values().filter(func(piece: Dictionary) -> bool: return piece.get("gift", false))
+	_equal(gifts.size(), 1, "one parcel")
+	garden.market.nights = 4
+	FairyCorner.pass_night(garden)
+	_equal(garden.layout.pieces.values().filter(func(piece: Dictionary) -> bool: return piece.get("gift", false)).size(), 1, "and not one every night")
+	var had := _stock(garden)
+	var patch := FairyCorner.call_at(garden, garden.layout.pieces.find_key(gifts[0]))
+	_check(patch.has("say") and not gifts[0].has("gift"), "it is opened once")
+	var has := _stock(garden)
+	_equal(has, had + 2, "and holds two of something")
+
+
+## Seeds and materials together.
+func _stock(garden: Garden) -> int:
+	var sum := 0
+	for count: int in garden.market.seeds.values() + garden.market.materials.values():
+		sum += count
+	return sum
+
+
+func _test_nights() -> void:
+	var garden := Garden.new()
+	var door := _put_down(garden, "acorn_house", _on_lawn(0, 0))
+	_check(FairyCorner.call_at(garden, door).keys() == ["say"], "with no flowers to spare it is only a knock")
+	garden.market.stores["marigold"] = [3, 3 * 0.8]
+	_equal(FairyCorner.flower_to_leave(garden), "marigold", "a flower to leave")
+	FairyCorner.call_at(garden, door)
+	_equal(garden.layout.pieces[door].get("left"), "marigold", "it is on the doorstep")
+	_equal(garden.market.count_of("marigold"), 2, "and no longer in the basket")
+	_check(not FairyCorner.call_at(garden, door).has("market"), "one flower is enough")
+	garden.market.nights += 1
+	_check(FairyCorner.pass_night(garden) != "", "somebody has found it")
+	_check(garden.layout.pieces[door].get("gift", false) and not garden.layout.pieces[door].has("left"), "and left something in return")
+
+
+func _test_keeping() -> void:
+	var garden := Garden.new()
+	garden.market.nights = 12
+	var hedge := _put_down(garden, "topiary_hare", _on_lawn(0, 0))
+	var tree := _put_down(garden, "wishing_branch", _on_lawn(2, 0))
+	_put_down(garden, "ceiling_lamp", DecorSpots.under_ceiling(Vector3(1.3, 0.0, 0.3)), true)
+	garden.layout.pieces[tree]["step"] = 5
+	garden.layout.pieces[tree]["wished"] = 12
+	garden.layout.pieces[hedge]["gift"] = true
+	_equal(garden.layout.pieces[hedge].get("since"), 12, "a hedge knows when it was planted")
+	var again := Garden.from_dictionary(bytes_to_var(var_to_bytes(garden.to_dictionary())))
+	_equal(again.layout.pieces.size(), garden.layout.pieces.size(), "every piece is still there")
+	for id: int in [hedge, tree]:
+		_equal(again.layout.pieces[id], garden.layout.pieces[id], "what is remembered about a piece is kept")
+
+
+func _test_packing() -> void:
+	var garden := Garden.new()
+	garden.market.nights = 60
+	for id: String in ["topiary_hare", "wishing_branch"]:
+		var piece := _put_down(garden, id, _on_lawn(0, 0))
+		garden.layout.pieces[piece]["step"] = 4 if id == "wishing_branch" else 0
+		if id == "topiary_hare":
+			garden.layout.pieces[piece]["since"] = 10
+		garden.take_back(piece)
+		_check(garden.market.packed.has(id), "%s remembers when it is packed" % id)
+		garden = Garden.from_dictionary(bytes_to_var(var_to_bytes(garden.to_dictionary())))
+		garden.market.nights = 65
+		garden.decorate(id, _on_lawn(1, 0), _on_lawn(1, 0), 0.0, false)
+		var again := garden.layout.pieces[garden.layout.next_id - 1]
+		_equal(again.get("step", 0), 4 if id == "wishing_branch" else 0, "%s has what hung on it" % id)
+		if id == "topiary_hare":
+			_equal(65 - again["since"], 50, "and is as old as before")
+		_check(not garden.market.packed.has(id), "which is only used once")
+		garden.market.nights = 60
+		garden.layout.drop(garden.layout.next_id - 1)
+
+
+func _play(id: int, choice := 0) -> bool:
+	var piece := Session.garden.layout.pieces[id]
+	var turn := Session.games[id].serial if Session.games.has(id) else 0
+	Session.play_game(id, choice, BuildView.pose_of(piece) * Vector3(0.0, 0.0, PieceKind.find(piece["kind"]).foot.y / 2.0 + 0.4))
+	return Session.games.has(id) and Session.games[id].serial != turn
+
+
+## Toys go by the real clock, which is slower than these tests.
+func _skip_ahead() -> void:
+	for game: Minigame in Session.games.values():
+		game.started -= 1000 if game.seconds() < 20.0 else 0
+
+
+func _test_playing() -> void:
+	var garden := Session.garden
+	garden.market.stores["marigold"] = [2, 2 * 0.8]
+	for id: String in SetToys.KINDS:
+		var kind := PieceKind.find(id)
+		var is_inside: bool = kind.goes_inside
+		var at := Vector3(0.8, 0.0, 0.4) if is_inside else _on_lawn(0, 0)
+		if kind.is_backed and is_inside:
+			at = Vector3(0.6, 0.0, 0.4)
+		garden.market.finds.clear()
+		var piece := _put_down(garden, id, at, is_inside)
+		if not piece:
+			continue
+		Session.garden_replaced.emit()
+		await _frames(3)
+		if id == "finds_case":
+			_check(not _play(piece), "an empty case has no more to show")
+			for find: String in preload("res://src/garden/local_finds.gd").FINDS.keys().slice(0, 14):
+				garden.market.finds[find] = 1
+		if id == "boat_bowl":
+			_check(not _play(piece), "boats need water")
+			garden.layout.pieces.erase(piece)
+			garden.market.grounds["%s/meadow" % Place.here.id] = true
+			var map := Place.here.map()
+			piece = _put_down(garden, id, map.on_ground(map.pond + Vector2(-0.6, map.pond_radius + 1.6)))
+			_equal(SetToys.water_near(garden, garden.layout.pieces[piece]).size(), 1, "the pond is near")
+			Session.garden_replaced.emit()
+			await _frames(3)
+		if id in SetToys.SEATED:
+			_check(not _play(piece), "%s is not played standing" % id)
+			Session.sit(piece, 0)
+			await _frames(2)
+			_check(Session.seated.has(Session.own_id()), "there is a seat at %s" % id)
+		for choice in SetToys.TARGETS[id].size():
+			_check(_play(piece, choice), "%s can be played: %d" % [id, choice])
+			_check(not _play(piece, choice) or SetToys.duration(id, 0) < 0.1, "but not twice at once")
+			await _frames(20)
+			for i in 20:
+				_skip_ahead()
+		if id in SetToys.KEEPS:
+			_equal(garden.layout.pieces[piece].get("step"), 1, "%s stays as it was left" % id)
+		_check(SetToys.prompt(garden, piece, 0, 0) != "", "%s says what it does" % id)
+		if id == "wishing_branch":
+			_check(not _play(piece), "one wish a day")
+		if id == "acorn_house" or id == "toadstool_house":
+			_check(garden.layout.pieces.values().any(func(one: Dictionary) -> bool: return one.has("left")), "a flower is on a doorstep")
+		Session.stand_up()
+		Session.take_back(piece)
+		Session.games.clear()
+		await _frames(2)
+
+
+## Every moving part, in every season, at noon and at night, in the dry and in the rain.
+func _test_every_season() -> void:
+	var garden := Session.garden
+	garden.market.sizes["pumpkin"] = 30.0
+	for id: String in SetDecor.KINDS:
+		var kind := PieceKind.find(id)
+		var piece: int = garden.layout.pieces.keys().max() + 1 if not garden.layout.pieces.is_empty() else 1
+		garden.layout.pieces[piece] = DecorSpots.create(kind, Vector3(1.0, 0.0, 0.4) if kind.goes_inside else _on_lawn(0, 0), 0.0, kind.goes_inside)
+		var home := PieceModel.create(kind, Vector2i.ONE)
+		add_child(home)
+		var parts := MovingDecor.create(kind)
+		_check(parts is SetDecor, "%s moves" % id)
+		home.add_child(parts)
+		parts.setup(piece, garden.layout.pieces[piece])
+		for day: int in [3, 40, 70, 100]:
+			Session.clock.day = day
+			for hour: float in [9.5, 21.5]:
+				Session.clock.hour = hour
+				garden.layout.pieces[piece]["since"] = garden.market.nights - day
+				garden.layout.pieces[piece]["step"] = 1
+				for i in 40:
+					parts._process(0.05)
+				_check(parts.find_children("*", "MeshInstance3D", true, false).all(func(part: MeshInstance3D) -> bool:
+					return part.transform.is_finite() and part.position.length() < 60.0), "%s is in one piece on day %d" % [id, day])
+		home.free()
+		garden.layout.pieces.erase(piece)
+	Session.clock.day = 3
+	Session.clock.hour = 11.0
+
+
+func _test_zen() -> void:
+	var zen: Zen = _world._zen
+	var gnome := _world.own_gnome()
+	var garden := Session.garden
+	Session.clock.hour = 11.0
+	gnome.stand_at(_on_lawn(0, 1.5) + Vector3.UP * 0.05)
+	var log_post := _put_down(garden, "scratching_log", _on_lawn(-2.0, 0.4))
+	var moth := _put_down(garden, "felt_moth", _on_lawn(2.2, 0.4))
+	var bench := _put_down(garden, "sunny_perch", _on_lawn(0, -1.0))
+	Session.garden_replaced.emit()
+	await _frames(240)
+	_check(zen._walk_up_to(["felt_moth"], gnome, _world._map), "Zen finds his way to the moth")
+	for i in 600:
+		await get_tree().physics_frame
+		_skip_ahead()
+	_check(Session.games.has(moth) and Session.games[moth].serial >= 2, "and bats at it, from %.2f away" % Pet._flat(zen.position, garden.layout.pieces[moth]["stand"]))
+	zen._settle(PetModel.Pose.SIT, 5.0)
+	_check(zen._walk_up_to(["scratching_log"], gnome, _world._map), "he finds his way to the log")
+	var has_scratched := false
+	for i in 400:
+		await get_tree().physics_frame
+		has_scratched = has_scratched or (zen.model.pose == PetModel.Pose.STRETCH and Pet._flat(zen.position, garden.layout.pieces[log_post]["stand"]) < 1.3)
+	_check(has_scratched, "and has a good stretch at it")
+	zen._settle(PetModel.Pose.SIT, 5.0)
+	_check(zen._head_for_nest(gnome, _world._map), "by day he heads for the bench")
+	await _frames(500)
+	var top: float = garden.layout.pieces[bench]["stand"].y + Zen.PERCH_SPOT.y
+	_check(zen.nest_kind == Zen.PERCH and absf(zen.position.y - top) < 0.12, "and lies on it, at %.2f of %.2f" % [zen.position.y, top])
+	await _frames(1200)
+	_check(zen.model.pose in [PetModel.Pose.LIE, PetModel.Pose.SLEEP], "where he settles down, pose %d" % zen.model.pose)
+	gnome.stand_at(_on_lawn(0, 13.0) + Vector3.UP * 0.05)
+	await _frames(700)
+	_check(zen.nest_kind == Zen.BASKET and Pet._flat(zen.position, gnome.position) < 5.0, "and he comes down when his gnome walks away: %.1f" % Pet._flat(zen.position, gnome.position))

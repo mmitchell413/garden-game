@@ -3,6 +3,8 @@ shader_type spatial;
 #include "season.gdshaderinc"
 
 instance uniform float thins_out = 0.0;
+// Colors ribbons and paper that are modelled in white.
+uniform vec3 tint : source_color = vec3(1.0);
 varying vec3 local;
 
 void vertex() {
@@ -34,7 +36,7 @@ void fragment() {
 	float stroke = value_noise(paper * vec2(4.5, 28.0) + wash);
 	float grain = pigment_noise(paper * 97.0);
 	float fade = 1.0 - smoothstep(0.007, 0.04, length(fwidth(paper)));
-	vec3 base = oak_tone(COLOR.rgb) * (0.93 + 0.14 * wash + fade * (0.062 * (stroke - 0.5) + 0.052 * (grain - 0.5)));
+	vec3 base = oak_tone(COLOR.rgb) * tint * (0.93 + 0.14 * wash + fade * (0.062 * (stroke - 0.5) + 0.052 * (grain - 0.5)));
 	// Sparse, crisp strokes of a loaded brush, lighter and darker, where no other texture is.
 	float bare = 1.0 - step(1.5, abs(UV.x));
 	vec2 sweep = vec2(paper.x * 9.0 + 0.7 * wash, paper.y * 34.0 + 2.6 * wash);

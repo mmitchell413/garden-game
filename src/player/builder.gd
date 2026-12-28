@@ -29,6 +29,8 @@ const EDGE_ROOM := 0.06
 const EYE_ROOM := 0.15
 ## Anything flatter than this can be stood on. Beside a wall or a trunk, a piece goes at its foot.
 const FLAT_ENOUGH := 0.6
+## The view has to rise this steeply to meet the ceiling.
+const LOOKING_UP := 0.12
 const FROM_WALL := 0.4
 ## The same for what has its back to it, such as a mouse door.
 const FROM_TRUNK := 0.11
@@ -52,6 +54,8 @@ var paper := Wallpaper.all()[0]
 var wall := NO_WALL
 ## What is in hand stands with its back to a wall or a trunk.
 var _is_backed := false
+## The player has turned what is in hand, so it stays that way.
+var _was_turned := false
 ## The piece looked at, or 0, and the one being moved, or 0.
 var piece := 0
 var carrying := 0
@@ -210,6 +214,8 @@ func placement_problem(wanted: PieceKind) -> String:
 		return "Only the host can build"
 	if wanted.hangs and not _belt.in_own_home():
 		return "Cottage wall only"
+	if wanted.is_ceiling and not _belt.in_own_home():
+		return "Cottage ceiling only"
 	if _belt.indoors() and not wanted.goes_inside:
 		return "Outdoors only"
 	if _belt.indoors() and not _belt.in_own_home():
@@ -256,6 +262,7 @@ func _set_open(open: bool) -> void:
 	if is_open == open:
 		return
 	is_open = open
+	_was_turned = false
 	_belt.is_building = open
 	_let_go()
 	hold_progress = 0.0
@@ -373,6 +380,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _turn_by(steps: int) -> void:
+	_was_turned = true
 	_turn = wrapf(_turn + steps * DecorSpots.TURN_STEP, -PI, PI)
 
 
@@ -611,8 +619,8 @@ func _aim_free() -> void:
 	_square = NOWHERE
 	_onward = Vector3.ZERO
 	var held := _in_hand()
-	_stand = _wall_looked_at() if held.hangs else _top_looked_at() if held.is_small else UNSEEN
-	if _stand == UNSEEN and not held.hangs:
+	_stand = _wall_looked_at() if held.hangs else _ceiling_looked_at() if held.is_ceiling else _top_looked_at() if held.is_small else UNSEEN
+	if _stand == UNSEEN and not held.hangs and not held.is_ceiling:
 		_stand = _ground_looked_at()
 	var reach := ROOM_REACH if inside else REACH
 	if _stand != UNSEEN:
@@ -622,9 +630,16 @@ func _aim_free() -> void:
 		_reason = "Look at the floor" if inside else "Look at the ground"
 		if held.hangs:
 			_reason = "Look at a wall" if inside else "This hangs on a wall in the cottage"
+		elif held.is_ceiling:
+			_reason = "Look up at the ceiling" if inside else "This hangs from the ceiling of the cottage"
 		_view.hide_ghost()
 		_view.show_chosen(piece)
 		return
+	_stand = DecorSpots.waded(held, _stand) if not inside else _stand
+	if held.wades and not held.seats.is_empty() and not carrying and not _was_turned:
+		# Its seats look out over the water.
+		var out := Place.here.map().pond - DecorSpots.flat(_stand)
+		_turn = snappedf(atan2(out.x, out.y), DecorSpots.TURN_STEP)
 	if inside and not held.hangs:
 		var sample := garden.moved_decor(carrying, _stand, _turn) if carrying else DecorSpots.create(kind(), _stand, _turn, true)
 		if not carrying and kind().placing == PieceKind.Placing.LINE:
@@ -656,6 +671,9 @@ func _aim_free() -> void:
 		# Things stand on mats and tables, and those can still be moved when nothing fits here.
 		if _reason == "" and not DecorSpots.is_on(_planned[0], below):
 			piece = 0
+	elif piece and held.is_rug and _reason == "":
+		# A blanket goes under a tent or a table that stands here already.
+		piece = 0
 	elif piece and _onward == Vector3.ZERO:
 		var there := garden.layout.kind_of(piece)
 		_reason = "There is no room on the %s for this" % there.title if held.is_small and _is_full(there) else "There is already %s here" % there.with_article()
@@ -716,6 +734,17 @@ func _wall_looked_at() -> Vector3:
 		return UNSEEN
 	_turn = atan2(hit["normal"].x, hit["normal"].z)
 	return hit["position"] - _origin() + Vector3.DOWN * _in_hand().tall / 2.0
+
+
+## Straight above, wherever the view meets the room. Looking level hangs it up ahead.
+func _ceiling_looked_at() -> Vector3:
+	if not _belt.in_own_home():
+		return UNSEEN
+	var from := global_position - _origin()
+	var way := -global_basis.z
+	if way.y < LOOKING_UP:
+		return UNSEEN
+	return DecorSpots.under_ceiling(from + way * (DecorSpots.BEAM_LOW - from.y) / way.y)
 
 
 func _origin() -> Vector3:
@@ -805,7 +834,7 @@ func _why_no_space() -> String:
 		if DecorSpots.is_over(one, _gnome.position):
 			return "Step aside first"
 	var held := _in_hand()
-	if _planned[0].has("length") or held.hangs or (_is_backed and held.is_small) or DecorSpots.is_on_any(Session.garden, _planned[0]):
+	if _planned[0].has("length") or held.hangs or held.is_ceiling or held.wades or (_is_backed and held.is_small) or DecorSpots.is_on_any(Session.garden, _planned[0]):
 		return ""
 	var foot := DecorSpots.foot_of(_planned[0])
 	# Tall furniture against a wall can meet a window sill or a shelf higher up.

@@ -1303,6 +1303,7 @@ func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: 
 		else:
 			market.coins -= kind.cost
 			piece["paid"] = kind.cost
+		SetToys.unpack(self, piece)
 		_put_piece(piece, patch)
 	patch["market"] = market.to_dictionary()
 	return patch
@@ -1311,6 +1312,8 @@ func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: 
 ## The same piece somewhere else, before it is moved there.
 func moved_decor(id: int, stand: Vector3, turn: float) -> Dictionary:
 	var moved := layout.pieces[id].merged({"stand": stand, "turn": wrapf(turn, -PI, PI)}, true)
+	if layout.kind_of(id).is_ceiling:
+		moved["stand"] = DecorSpots.under_ceiling(stand)
 	return DecorSpots.hung(moved) if layout.kind_of(id).hangs else moved
 
 
@@ -1463,6 +1466,7 @@ func take_back(id: int) -> Dictionary:
 	market.coins += refund_of(id)
 	if layout.pieces[id].get("made", false):
 		market.store(layout.pieces[id]["kind"], 1)
+		SetToys.pack(self, layout.pieces[id])
 	var patch := {"pieces": {id: null}, "soil": {}, "plants": {}, "market": market.to_dictionary()}
 	if layout.kind_of(id).is_bed():
 		_drop_holes(id, patch)

@@ -1199,17 +1199,17 @@ func _test_inventory() -> void:
 	CraftPage.unseen.clear()
 	CraftPage.announce(market.recipes_brought_by("straw"))
 	CraftPage.announce(market.recipes_brought_by("straw"))
-	_equal(CraftPage.unseen.size(), 3, "three recipes are new, each once")
+	_equal(CraftPage.unseen.size(), 4, "four recipes are new, each once")
 	menu._turn_to("craft")
 	for i in 3:
 		await get_tree().process_frame
 	_equal([craft._chosen["craft"], craft._act.text], ["straw_bale", "Gather more"], "the first of them is looked at")
-	_equal(craft._tiles.filter(func(tile: Button) -> bool: return tile.has_node("New")).size(), 3, "all three have a ribbon")
+	_equal(craft._tiles.filter(func(tile: Button) -> bool: return tile.has_node("New")).size(), 4, "all four have a ribbon")
 	_check(craft._needs.get_children().any(func(line: Node) -> bool: return line is Label and line.text == "Found at Prairie Rise"), "a missing ingredient says where it is found")
 	craft._look_at("bench")
 	for i in 2:
 		await get_tree().process_frame
-	_equal(craft._tiles.filter(func(tile: Button) -> bool: return tile.has_node("New")).size(), 2, "one that was looked at is no longer new")
+	_equal(craft._tiles.filter(func(tile: Button) -> bool: return tile.has_node("New")).size(), 3, "one that was looked at is no longer new")
 	menu._turn_to("materials")
 	menu._turn_to("craft")
 	_check(craft._chosen["craft"] in ["corn_dolly", "straw_skep"], "and the next visit starts at another")

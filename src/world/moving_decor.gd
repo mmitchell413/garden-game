@@ -105,7 +105,12 @@ static var _idle_lane := Skittles.new()
 
 
 static func moves(kind: PieceKind) -> bool:
-	return kind.id in MOVES or kind.id in Minigame.KINDS
+	return kind.id in MOVES or kind.id in Minigame.KINDS or kind.base in SetDecor.KINDS
+
+
+## Whichever of these looks after the moving parts of this kind.
+static func create(kind: PieceKind) -> MovingDecor:
+	return SetDecor.new() if kind.base in SetDecor.KINDS else MovingDecor.new()
 
 
 static func sway_of(piece: int) -> Transform3D:

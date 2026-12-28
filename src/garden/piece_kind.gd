@@ -12,8 +12,8 @@ const GROUPS: Array[String] = ["beds", "paths", "water", "supports", "covers", "
 ## The sorts of decoration, in the order the build menu and the Craft page show them.
 const SHELVES: Dictionary[String, String] = {
 	"seats": "Seats", "tables": "Tables and desks", "storage": "Cupboards and shelves", "lights": "Lights and fire", "fences": "Fences and gates", "pots": "Pots and planters",
-	"stone": "Stone and water", "yard": "Yard art", "play": "Play and games", "comforts": "Home comforts",
-	"pantry": "Kitchen and pantry", "tiny": "Tiny neighbors", "keepsakes": "Keepsakes",
+	"stone": "Stone and water", "yard": "Yard art", "play": "Play and games", "music": "Music", "comforts": "Home comforts",
+	"pantry": "Kitchen and pantry", "hobbies": "Hobbies and collections", "fairy": "Fairy garden", "tiny": "Tiny neighbors", "keepsakes": "Keepsakes",
 	"pets": "For your companions", "wildlife": "Wildlife homes",
 }
 ## In a recipe, these stand for any one kind of flower or herb. Each kind makes a variant, such
@@ -61,6 +61,12 @@ var is_small := false
 var is_backed := false
 ## Hangs on a wall of the cottage instead of standing.
 var hangs := false
+## Hangs from the ceiling of the cottage, with its hook at the origin.
+var is_ceiling := false
+## Can stand in shallow water, and over the edge of a pond.
+var wades := false
+## Belongs to the fairy garden, and counts for its corners.
+var is_fairy := false
 ## Lies flat, so that other things can stand on it.
 var is_rug := false
 ## Joins on to the ends of other fences.
@@ -192,6 +198,9 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 	is_small = entry.get("small", is_small)
 	is_backed = entry.get("backed", is_backed)
 	hangs = entry.get("hangs", hangs)
+	is_ceiling = entry.get("ceiling", is_ceiling)
+	wades = entry.get("wades", wades)
+	is_fairy = entry.get("fairy", is_fairy)
 	is_rug = entry.get("rug", is_rug)
 	is_fence = entry.get("fence", is_fence)
 	tall = entry.get("tall", tall)
@@ -286,4 +295,4 @@ func label() -> String:
 func with_article() -> String:
 	if placing == Placing.BED or is_plural:
 		return title
-	return "a %s" % title
+	return "%s %s" % ["an" if title.left(1).to_lower() in ["a", "e", "i", "o", "u"] else "a", title]

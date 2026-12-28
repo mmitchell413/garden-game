@@ -39,6 +39,9 @@ var jars: Dictionary[String, int] = {}
 var materials: Dictionary[String, int] = {}
 ## Piece id -> how many have been crafted and are waiting to be placed.
 var crafted: Dictionary[String, int] = {}
+## Piece id -> what those that were packed up remember: how many nights they have grown and what
+## hangs on them. The last one packed comes out first.
+var packed: Dictionary[String, Array] = {}
 
 const START_COINS := 80
 const START_SEEDS := {"radish": 12, "lettuce": 6}
@@ -994,7 +997,7 @@ func to_dictionary() -> Dictionary:
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "sizes": sizes.duplicate(), "compost": compost, "pickings": pickings,
 		"names": names.duplicate(), "variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "portraits": portraits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
 		"folk": folk.to_dictionary(), "stories": stories.duplicate(), "duet_night": duet_night,
-		"materials": materials.duplicate(), "crafted": crafted.duplicate(),
+		"materials": materials.duplicate(), "crafted": crafted.duplicate(), "packed": packed.duplicate(true),
 		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "met_on": met_on.duplicate(), "grounds": grounds.duplicate(), "jobs": jobs.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
 		"todays_notes": todays_notes.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today, "companions": companions.duplicate(true),
@@ -1121,6 +1124,11 @@ static func from_dictionary(raw: Dictionary) -> Market:
 			var amount: Variant = raw["crafted"][kind_id]
 			if amount is int and amount > 0 and kind and not kind.craft.is_empty() and not kind.has_choice():
 				market.crafted[kind.id] = amount
+	if raw.get("packed") is Dictionary:
+		for kind_id: Variant in raw["packed"]:
+			if kind_id is String and market.crafted.has(kind_id) and raw["packed"][kind_id] is Array:
+				var kept: Array = raw["packed"][kind_id].filter(func(one: Variant) -> bool: return one is Dictionary and one.get("age") is int and one.get("step") is int)
+				market.packed[kind_id] = kept.slice(-market.crafted[kind_id])
 	if raw.get("butterflies") is int and raw.butterflies >= 0 and raw.butterflies < (1 << WINGS.IDS.size()):
 		market.butterflies = raw.butterflies
 	if raw.get("birds") is int and raw.birds >= 0 and raw.birds < (1 << WINGS.GUIDE.BIRD_NAMES.size()):

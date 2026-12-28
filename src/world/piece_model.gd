@@ -38,11 +38,21 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"teacup_chair", "round_table", "farm_table", "clover_table", "toadstool_table", "barrel_table", "reel_table",
 	"split_log_table", "hall_table", "parasol_table", "writing_desk", "bamboo_table", "wardrobe", "matchbox_drawers",
 	"blanket_chest", "seed_cabinet", "log_bookshelf", "plant_ladder", "harvest_rack", "coat_stand", "wall_shelf",
-	"washstand", "tall_clock", "floor_mirror", "stone_hearth", "bluebell_lamp"]
+	"washstand", "tall_clock", "floor_mirror", "stone_hearth", "bluebell_lamp",
+	"toadstool_house", "acorn_house", "teapot_house", "birch_tower", "root_door", "stump_stair", "snowdrop_lamps", "firefly_jar",
+	"foxfire_log", "fairy_ring", "puddle_pond", "twig_bridge", "teacup_garden", "leaf_swing", "fairy_table", "wishing_branch",
+	"skirting_door", "jar_garden", "fairy_dollhouse", "petal_mobile", "seed_lights", "book_stairs", "jetty", "driftwood_heron",
+	"boat_bowl", "pond_steps", "log_drum", "acorn_xylophone", "gourd_rattles", "reed_pipes", "leaf_tent", "star_blanket",
+	"camp_kettle", "bedroll", "marshmallow_sticks", "bucket_wheel", "drip_cups", "overflow_barrel", "topiary_snail",
+	"topiary_hare", "topiary_teapot", "topiary_spiral", "ribbon_pole", "sprinkler_flower", "leaf_pile", "snow_lantern",
+	"painting_easel", "flower_press", "mending_basket", "model_cottage", "potters_wheel", "finds_case", "record_stand",
+	"fern_prints", "shell_tray", "fiddle_stand", "music_box", "pump_organ", "barrel_tub", "jug_basin", "towel_stool", "soap_dish",
+	"slipper_pair", "clay_oven", "rolling_board", "cooling_rack", "spice_shelf", "cookie_crock", "ceiling_lamp", "dried_hoop",
+	"paper_birds", "pan_rack", "scratching_log", "felt_moth", "sunny_perch"]
 ## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
 ## except where one fills a whole panel.
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
-	"bamboo_screen": 0.8, "lantern_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL}
+	"bamboo_screen": 0.8, "pebble_path": 0.8, "twig_fence": 0.4, "reed_screen": 0.8, "rain_gutter": 0.8, "lantern_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL}
 const FLAME := preload("res://assets/models/structures/fire_flame.glb")
 ## A fire as wide as a hearth.
 const HEARTH_FLAME := preload("res://assets/models/structures/hearth_flame.glb")
@@ -51,15 +61,18 @@ const FIRES: Dictionary[String, Array] = {
 	"fire_ring": [Vector4(0.0, 0.0, 0.0, 1.0)], "cone_torch": [Vector4(0.0, 1.12, 0.0, 1.05)], "clay_stove": [Vector4(0.0, 0.2, 0.1, 0.42)],
 	"bamboo_torch": [Vector4(0.0, 1.27, 0.0, 0.8)],
 	"candle_cluster": [Vector4(-0.049, 0.222, -0.03, 0.16), Vector4(0.076, 0.157, -0.035, 0.15), Vector4(0.011, 0.107, 0.075, 0.15)],
+	"camp_kettle": [Vector4(0.0, 0.06, 0.0, 0.34)],
 	"stone_hearth": [Vector4(0.0, 0.19, -0.03, 1.0), Vector4(0.03, 0.18, 0.06, 0.66)],
 }
 ## The glass of everything that glows at dusk.
 const GLASS_COLORS: Dictionary[String, Color] = {"carved_pumpkin": Color("6b3513"), "shell_lamp": Color("fbe8cb"), "lantern_line": Color("f6cf8c"),
-	"bluebell_lamp": Color("8f98e2")}
+	"bluebell_lamp": Color("8f98e2"), "snowdrop_lamps": Color("f3efd9"), "foxfire_log": Color("93cf9c"), "seed_lights": Color("f6e3bb"),
+	"ceiling_lamp": Color("fbe3bd"), SetDecor.HOME: Color("a5815a"), "snow_lantern": Color("c98a4a")}
 ## Glass that glows in its own color instead of like a candle.
-const GLASS_LIGHT: Dictionary[String, Color] = {"bluebell_lamp": Color("b3b0f5")}
+const GLASS_LIGHT: Dictionary[String, Color] = {"snow_lantern": Color("ffb347"), "bluebell_lamp": Color("b3b0f5"), "foxfire_log": Color("6fdc8c")}
 ## Those that would burn out to white at the full strength of a lamp post.
-const GLASS_GLOW: Dictionary[String, float] = {"shell_lamp": 0.8, "lantern_line": 0.95, "bluebell_lamp": 0.9}
+const GLASS_GLOW: Dictionary[String, float] = {"shell_lamp": 0.8, "lantern_line": 0.95, "bluebell_lamp": 0.9, "snowdrop_lamps": 0.9, "foxfire_log": 0.55,
+	"seed_lights": 0.9, "ceiling_lamp": 0.95, SetDecor.HOME: 1.1, "snow_lantern": 1.3}
 const PANES: Dictionary[String, PackedScene] = {
 	"glow_post": preload("res://assets/models/structures/glow_pane.glb"),
 	"moon_lamp": preload("res://assets/models/structures/glow_pane.glb"),
@@ -68,6 +81,10 @@ const PANES: Dictionary[String, PackedScene] = {
 	"carved_pumpkin": preload("res://assets/models/structures/carved_pumpkin_pane.glb"),
 	"shell_lamp": preload("res://assets/models/structures/shell_lamp_pane.glb"),
 	"bluebell_lamp": preload("res://assets/models/structures/bluebell_lamp_pane.glb"),
+	"snowdrop_lamps": preload("res://assets/models/structures/snowdrop_lamps_pane.glb"),
+	"foxfire_log": preload("res://assets/models/structures/foxfire_log_pane.glb"),
+	"seed_lights": preload("res://assets/models/structures/seed_lights_pane.glb"),
+	"ceiling_lamp": preload("res://assets/models/structures/ceiling_lamp_pane.glb"),
 }
 const POST := preload("res://assets/models/structures/picket_post.glb")
 const PICKETS := preload("res://assets/models/structures/picket_half.glb")
@@ -189,11 +206,11 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 		paint.roughness = 1.0
 		canvas.material_override = paint
 		model.add_child(canvas)
-	elif kind.base == "thimble_planter":
+	elif kind.base in ["thimble_planter", "teacup_garden"]:
 		var tiny := MeshInstance3D.new()
 		tiny.mesh = PlantShapes.posy(Species.find(kind.filling if kind.filling != "" else "pansy"))
 		tiny.position.y = 0.32
-		tiny.scale = Vector3.ONE * 0.56
+		tiny.scale = Vector3.ONE * (0.56 if kind.base == "thimble_planter" else 0.72)
 		model.add_child(tiny)
 	elif kind.filling != "":
 		var stems := MeshInstance3D.new()
@@ -256,7 +273,7 @@ static func glass_of(kind_id: String) -> ShaderMaterial:
 
 ## Lights all of them, from 0 by day to 1 at night.
 static func light_glass(night: float) -> void:
-	for kind_id in PANES:
+	for kind_id: String in PANES.keys() + [SetDecor.HOME, "snow_lantern"]:
 		glass_of(kind_id).set_shader_parameter("glow_strength", night * GLASS_GLOW.get(kind_id, 1.65))
 
 

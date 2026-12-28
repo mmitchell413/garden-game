@@ -60,6 +60,18 @@ const STICKS_OUT: Array[Array] = [
 	[Rect2(-0.85, 1.05, 1.7, 1.6)],
 ]
 const PAST_SHELF := 0.36
+## The ceiling, and the three beams under it that things hang from where they would be in the way.
+const CEILING := 3.24
+const BEAMS: Array[float] = [-2.7, 0.0, 2.7]
+const BEAM_HALF := 0.13
+## The two lanterns of the cottage, and what they need around them.
+const LANTERNS: Array[float] = [-2.0, 2.0]
+const LANTERN_ROOM := 0.24
+const BEAM_LOW := 2.985
+## What wades goes this far into a pond, which is as far as gnomes can walk, and its foot stays
+## this close below the surface.
+const WADE := 2.3
+const WADE_DEPTH := 0.3
 ## What stands on something is this close to the height of its top.
 const ON_TOP := 0.06
 const ROOM_WAY_IN := Rect2(-0.55, 1.4, 1.1, 1.6)
@@ -142,7 +154,22 @@ static func create(kind: PieceKind, stand: Vector3, turn: float, inside: bool) -
 	piece.merge({"kind": kind.id, "stand": stand, "turn": wrapf(turn, -PI, PI), "inside": inside}, true)
 	if kind.placing == PieceKind.Placing.LINE:
 		piece["length"] = PANEL
+	if kind.is_ceiling:
+		piece["stand"] = under_ceiling(stand)
 	return hung(piece) if kind.hangs else piece
+
+
+## Up at the ceiling above or below this point, or at the beam that runs there.
+static func under_ceiling(stand: Vector3) -> Vector3:
+	var is_beam := BEAMS.any(func(beam: float) -> bool: return absf(stand.x - beam) < BEAM_HALF)
+	return Vector3(stand.x, BEAM_LOW if is_beam else CEILING, stand.z)
+
+
+## Pieces that wade never sink deeper than their legs are long.
+static func waded(kind: PieceKind, stand: Vector3) -> Vector3:
+	if kind.wades and Place.here.map().pond_distance(flat(stand)) < 0.0:
+		stand.y = maxf(stand.y, MapData.WATER_LEVEL - WADE_DEPTH)
+	return stand
 
 
 ## Flat against the wall that it faces away from. "stand" is the middle of its lower edge.
@@ -310,7 +337,7 @@ static func why_not(garden: Garden, piece: Dictionary, map: MapData, market: Mar
 		if id == moving or not is_free(other) or other["inside"] != piece["inside"]:
 			continue
 		var there := garden.layout.kind_of(id)
-		var gap: float = other["stand"].y - piece["stand"].y
+		var gap := _low(other, there) - _low(piece, kind)
 		if gap > kind.tall or -gap > there.tall or kind.is_rug != there.is_rug:
 			continue
 		if absf(other["stand"].x - foot.middle.x) > FAR_APART or absf(other["stand"].z - foot.middle.y) > FAR_APART:
@@ -328,11 +355,24 @@ static func why_not(garden: Garden, piece: Dictionary, map: MapData, market: Mar
 	return ""
 
 
+## How high up the lowest part of it is.
+static func _low(piece: Dictionary, kind: PieceKind) -> float:
+	return piece["stand"].y - (kind.tall if kind.is_ceiling else 0.0)
+
+
 static func _why_not_in_room(garden: Garden, kind: PieceKind, piece: Dictionary, foot: Foot) -> String:
 	if not kind.goes_inside:
 		return "This one belongs outdoors"
 	if kind.hangs:
 		return _why_not_on_wall(kind, piece)
+	if kind.is_ceiling:
+		for corner in foot.corners():
+			if absf(corner.x) > WALLS.x or absf(corner.y) > WALLS.y:
+				return "Too close to the wall"
+		for x: float in LANTERNS:
+			if foot.distance_to(Vector2(x, 0.0)) < LANTERN_ROOM:
+				return "The lantern hangs here. Try a little to one side"
+		return "" if piece["stand"] == under_ceiling(piece["stand"]) else "Hang this from the ceiling"
 	# What stands on a shelf or a table can touch the wall behind it.
 	var is_raised := is_on_any(garden, piece)
 	var room := WALLS if is_raised else ROOM_HALF
@@ -373,6 +413,9 @@ static func _why_not_on_wall(kind: PieceKind, piece: Dictionary) -> String:
 static func _why_not_on_land(garden: Garden, piece: Dictionary, foot: Foot, map: MapData, market: Market) -> String:
 	if PieceKind.find(piece["kind"]).hangs:
 		return "Hang this on a wall in the cottage"
+	var wades := PieceKind.find(piece["kind"]).wades
+	if PieceKind.find(piece["kind"]).is_ceiling:
+		return "Hang this from the ceiling of the cottage"
 	var at := foot.middle
 	var stand: Vector3 = piece["stand"]
 	if at.length() > map.reach_towards(at.angle()) - FROM_EDGE:
@@ -387,7 +430,11 @@ static func _why_not_on_land(garden: Garden, piece: Dictionary, foot: Foot, map:
 		# Bridges and boardwalks are narrow, and some places have no other way across.
 		if map.is_on_boards(point):
 			return "Keep the crossing free"
+		if wades and map.pond_distance(point) > -WADE and map.stream_distance(point) >= 0.0 and map.pond_distance(point) < 0.6:
+			continue
 		if map.pond_distance(point) < 0.0 or map.stream_distance(point) < 0.0 or map.height_at(point.x, point.y) < map.sea + STRAND:
+			if wades and map.pond_distance(point) < 0.0:
+				return "Too deep here. Look closer to the edge"
 			return "Too wet here" if above < RAISED else "Keep the crossing free"
 	for clear in ways_through(map):
 		if foot.distance_to(Vector2(clear.x, clear.y)) < clear.z:
@@ -397,7 +444,7 @@ static func _why_not_on_land(garden: Garden, piece: Dictionary, foot: Foot, map:
 		if is_free(other):
 			continue
 		var there := garden.layout.kind_of(id)
-		if there.is_bed() and foot.grown(-LEEWAY).overlaps(foot_of_area(garden.layout.area_of(id))):
+		if there.is_bed() and not (wades and there.is_pond) and foot.grown(-LEEWAY).overlaps(foot_of_area(garden.layout.area_of(id))):
 			return "Goes beside a bed, not in it"
 		if there.is_fixture() and foot.overlaps(fixture_foot(garden.layout.area_of(id))):
 			return "There is already %s here" % there.with_article()
@@ -457,7 +504,7 @@ static func is_in_way(garden_layout: Layout, kind: PieceKind, area: Rect2i) -> b
 ## Whether a gnome with its feet here would be stuck in it.
 static func is_over(piece: Dictionary, feet: Vector3) -> bool:
 	var kind := PieceKind.find(piece["kind"])
-	if kind.is_rug or kind.hangs:
+	if kind.is_rug or kind.hangs or kind.is_ceiling:
 		return false
 	var offset := feet - place_of(piece)
 	return absf(offset.y) < 1.2 and foot_of(piece).distance_to(flat(feet) - flat(place_of(piece)) + flat(piece["stand"])) < 0.25

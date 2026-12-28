@@ -1,6 +1,6 @@
 # A little room to play
 
-The [first dozen](#first-dozen-to-try), [second dozen](#second-dozen) and [third dozen](#third-dozen) are in the game. See the [game guide](../README.md#play)
+The [first dozen](#first-dozen-to-try), [second dozen](#second-dozen), [third dozen](#third-dozen) and the [fairy garden with twelve more sets](#the-fairy-garden-and-twelve-more-sets) are in the game. See the [game guide](../README.md#play)
 for controls and crafting. The other pieces below are ideas for future sets.
 
 Imagine coming home through a willow tunnel, hopping along a trail a friend laid out, and finding them one pinecone short of clearing the skittles. Inside, four muddy pairs of boots sit under a row of pegs. A snail has taken up residence in the smallest one.
@@ -69,6 +69,27 @@ Anyone can take the next turn. A visitor can finish a pair someone else started 
 
 All five toys share their turns with visitors. The theatre, gate, cart, stall display and scales start fresh each day. The flowers you chose for your planters stay with them.
 
+## The fairy garden and twelve more sets
+
+| Place | Pieces | What to try |
+| --- | --- | --- |
+| Fairy garden | Four houses, root door, stump stair, lamps, firefly jar, foxfire log, fairy ring, puddle pond, bridge, path, fence, teacup garden, swing, table, wishing branch | Group different pieces within four garden units. Three bring light, six bring prints, nine bring parcels. |
+| Fairies indoors | Tiny wall door, garden in a jar, dollhouse, petal mobile, seed lights, book stairs | The same rule counts indoors, on its own. |
+| Pond edge | Jetty, driftwood heron, reed screen, paper boats, pond step | The heron and the steps can stand in the shallows. |
+| Garden music | Log drum, acorn xylophone, gourd rattles, standing pipes | Walk along the xylophone. |
+| Camp-out | Leaf tent, star map blanket, camp kettle, bedroll, marshmallow sticks | The bedroll fits inside the tent. |
+| Rainy days | Rain gutters, bucket wheel, drip cups, overflow barrel | Lead the barrel's leaf to a gutter and the gutter to the wheel. |
+| Hedges and seasons | Four box hedges, ribbon pole, sprinkler flower, pile of leaves, snow lantern | Hedges take about two months and keep their growth when packed. |
+| Hobby corner | Easel, flower press, mending basket, model cottage, potter's wheel | The easel shows a photo from each player's own album. |
+| Collector's shelves | Cabinet of finds, champion's cushion, fern prints, tray of shells | They fill from the journal and the records. |
+| Music at home | Fiddle, music box, pump organ | |
+| Bath and washstand | Barrel tub, jug and basin, towels, soap dish, slippers | |
+| Baking day | Bread oven, rolling board, cooling rack, spice shelf, cookie crock | What cools on the rack changes with the season. |
+| Look up | Ceiling lamp, hoop of dried flowers, paper birds, pan rack | |
+| Zen's things | Scratching log, felt moth, sunny perch | He uses them himself when he is about. |
+
+Colors to choose from, more wishes for the branch and a taller hedge gate are still open.
+
 ## Finding and making things
 
 - **In Cottage Hollow**, try 1 wood for a hopping round, 3 wood for a balance branch, 4 wood and 2 willow for the boot bench, and 5 wood and 6 pinecones for the skittles lane. These are starting prices for playtesting.
@@ -78,7 +99,7 @@ All five toys share their turns with visitors. The theatre, gate, cart, stall di
 
 ## Where things go in the menu
 
-The [catalog](../data/pieces.json) now has 114 decorations on eleven [Decor shelves](../src/garden/piece_kind.gd). The build bar shows up to five shelf names at a time, following the current choice.
+The [catalog](../data/pieces.json) sorts its decorations onto [Decor shelves](../src/garden/piece_kind.gd). The build bar shows up to five shelf names at a time, following the current choice.
 
 **Play and games** holds the trail, playground, games, theatre, market stall and scales. **Tiny neighbors** holds the five new mouse-sized pieces. The original mouse door stays in **Yard art**. **Kitchen and pantry** holds the six cooking and serving pieces. The boot bench is under **Seats**. Look under **Home comforts** for the picnic and entry pieces, quilt and bedside crate.
 

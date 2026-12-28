@@ -50,7 +50,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 63
+const PROTOCOL := 64
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -1392,12 +1392,38 @@ func _apply_game(id: int, piece: int, turn: int, aim: int, feet: Vector3) -> voi
 	var local := BuildView.pose_of(board).affine_inverse() * feet
 	if not Minigame.in_reach(board.kind, local, 0.0 if id == own_id() else REACH_ALLOWANCE):
 		return
-	var game := games[piece] if games.has(piece) else Minigame.new(board.kind)
-	if game.serial != turn or not game.play(aim):
+	if board.kind in SetToys.SEATED and seated.get(id, NO_SEAT).x != piece:
 		return
+	_say_to(id, _turn_game(piece, turn, aim))
+
+
+## A companion that bats at a toy, on the host.
+func pet_plays(piece: int) -> void:
+	if is_host() and garden.layout.pieces.has(piece) and _curtain_left <= 0.0:
+		_turn_game(piece, games[piece].serial if games.has(piece) else 0, 0)
+
+
+## Plays one turn if the game allows it. Returns what to tell whoever did.
+func _turn_game(piece: int, turn: int, aim: int) -> String:
+	var board := garden.layout.pieces[piece]
+	var is_set: bool = board.kind in SetToys.KINDS
+	if is_set and SetToys.why_not(garden, piece) != "":
+		return ""
+	var game := games[piece] if games.has(piece) else Minigame.new(board.kind)
+	if is_set and not games.has(piece):
+		game.prop.step = SetToys.kept_step(board)
+	if game.serial != turn or not game.play(aim):
+		return ""
 	games[piece] = game
 	for guest in _guest_ids():
 		_sync_game.rpc_id(guest, piece, game.snapshot())
+	if not is_set:
+		return ""
+	var patch := SetToys.follow_up(garden, piece, game.prop.step)
+	var say: String = patch.get("say", "")
+	patch.erase("say")
+	_spread_patch(patch)
+	return say
 
 
 func _clear_game(piece: int) -> void:
@@ -1551,6 +1577,9 @@ func _start_new_day() -> void:
 		notes.push_front("Somebody small and red is watching the old stump by the gate of Mossy Wood. Leave %d pinecones there." % Market.HAZEL_CONES)
 	if garden.market.is_duck_waiting() and garden.market.gardens.has(Market.PUDDLE_PLACE) and clock.day % 3 == 0:
 		notes.push_front("A brown duck is waiting for somebody on the pond in Seaside Terrace.")
+	var from_fairies := FairyCorner.pass_night(garden)
+	if from_fairies != "":
+		notes.append(from_fairies)
 	sleepers.clear()
 	_clock_sync_left = CLOCK_SYNC_INTERVAL
 	for id in _guest_ids():

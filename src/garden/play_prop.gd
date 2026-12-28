@@ -3,7 +3,7 @@ extends RefCounted
 ## The host advances one small state for each toy. The most recent cue and its age
 ## come from Minigame so a visitor sees the same show, even halfway through a bow.
 
-const KINDS := ["snail_theatre", "play_stall", "wooden_scales", "matchbox_cart", "mouse_gate"]
+const KINDS := ["snail_theatre", "play_stall", "wooden_scales", "matchbox_cart", "mouse_gate"] + SetToys.KINDS
 const PRODUCE := ["apples", "carrots", "berries"]
 const FRUIT := ["pear", "squash", "melon"]
 const RIDE := 1.36
@@ -28,6 +28,8 @@ func _init(which: String) -> void:
 
 
 static func target(which: String, eyes: Vector3, forward: Vector3) -> int:
+	if which in SetToys.KINDS:
+		return SetToys.target(which, eyes, forward)
 	var box: AABB = BOXES[which]
 	var hit: Variant = box.intersects_ray(eyes, forward)
 	if hit == null:
@@ -44,6 +46,8 @@ static func target(which: String, eyes: Vector3, forward: Vector3) -> int:
 
 
 func duration(cue: int) -> float:
+	if kind in SetToys.KINDS:
+		return SetToys.duration(kind, step)
 	match kind:
 		"snail_theatre":
 			return CURTAIN if cue == 1 else BOW
@@ -55,12 +59,17 @@ func duration(cue: int) -> float:
 
 
 func accepts(cue: int) -> bool:
+	if kind in SetToys.KINDS:
+		return SetToys.accepts(kind, cue)
 	if kind == "snail_theatre":
 		return cue == 1 or (step == 0 and cue in [0, 2])
 	return cue == 0
 
 
 func advance(cue: int) -> void:
+	if kind in SetToys.KINDS:
+		step = SetToys.advance(kind, step, cue)
+		return
 	match kind:
 		"snail_theatre":
 			if cue == 1:
