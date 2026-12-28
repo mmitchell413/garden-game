@@ -1089,7 +1089,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	var firsts := _tiles.filter(func(tile: Control) -> bool: return tile.get_index() == 0)
 	var grid := _tiles[maxi(_ids.find(_chosen[_page]), 0)].get_parent()
 	var here := firsts.find(grid.get_child(0))
-	(firsts[clampi(here + step, 0, firsts.size() - 1)] as Control).grab_focus()
+	var next: Control = firsts[clampi(here + step, 0, firsts.size() - 1)]
+	next.grab_focus()
+	# Its heading goes to the top, so that all of the sort can be seen.
+	var heading := next.get_parent().get_parent().get_child(maxi(next.get_parent().get_index() - 1, 0)) as Control
+	_scroll.scroll_vertical += roundi(heading.global_position.y - _scroll.global_position.y)
 	get_viewport().set_input_as_handled()
 
 

@@ -34,12 +34,15 @@ const ROOM_RUG := Vector2(1.87, 1.4)
 const OVER_ROOM_RUG := 0.034
 ## How high up the light of each kind shines, where it is not on a post.
 const LIGHT_HEIGHTS: Dictionary[String, float] = {"fire_ring": FIRE_LIGHT, "stone_lantern": 0.66, "cone_torch": 1.6, "clay_stove": 0.5,
-	"bamboo_torch": 1.9, "candle_cluster": 0.75, "carved_pumpkin": 0.65, "shell_lamp": 0.75, "lantern_line": 1.15}
+	"bamboo_torch": 1.9, "candle_cluster": 0.75, "carved_pumpkin": 0.65, "shell_lamp": 0.75, "lantern_line": 1.15,
+	"bluebell_lamp": 0.8, "stone_hearth": 0.6}
+## Where it shines from when that is not above the middle, in the space of the piece.
+const LIGHT_ASIDE: Dictionary[String, Vector3] = {"bluebell_lamp": Vector3(0.345, 0.0, 0.0), "stone_hearth": Vector3(0.0, 0.0, 0.7)}
 ## Tall poles with something hung between them.
 const STRUNG: Array[String] = ["lantern_line", "wool_bunting", "bunting"]
 ## Lights with something right beside them. They fade slowly from a gentle start, because one that
 ## fades as fast as a lamp post's is far too bright up close.
-const SMALL_LIGHTS: Array[String] = ["candle_cluster", "carved_pumpkin", "shell_lamp", "lantern_line", "bamboo_torch"]
+const SMALL_LIGHTS: Array[String] = ["candle_cluster", "carved_pumpkin", "shell_lamp", "lantern_line", "bamboo_torch", "bluebell_lamp", "stone_hearth"]
 ## Fires are lit once it is this dark, from 0 to 1.
 const FIRE_LIT := 0.2
 var _lanterns: Dictionary[int, Node3D] = {}
@@ -151,7 +154,8 @@ func _light_posts() -> void:
 	for i in _lights.size():
 		_lights[i].visible = i < active
 		if i < active:
-			_lights[i].position = closest[i].position + Vector3.UP * float(closest[i].get_meta(&"light", POST_LIGHT))
+			var aside: Vector3 = closest[i].get_meta(&"light_aside", Vector3.ZERO)
+			_lights[i].position = closest[i].position + closest[i].basis * aside + Vector3.UP * float(closest[i].get_meta(&"light", POST_LIGHT))
 			var is_small: bool = closest[i].get_meta(&"small_light", false)
 			_lights[i].omni_attenuation = 0.4 if is_small else 1.3
 			_lights[i].omni_range = 3.4 if is_small else 4.8
@@ -346,6 +350,7 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 		_fires[id].visible = SkyRig.darkness(Session.clock.hour) > FIRE_LIT
 	if LIGHT_HEIGHTS.has(kind.id):
 		node.set_meta(&"light", LIGHT_HEIGHTS[kind.id])
+		node.set_meta(&"light_aside", LIGHT_ASIDE.get(kind.id, Vector3.ZERO))
 		node.set_meta(&"small_light", kind.id in SMALL_LIGHTS)
 	if kind.id == "lantern_line":
 		node.set_meta(&"strung", true)
@@ -572,6 +577,8 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 	if kind.id in STRUNG:
 		# Colliders can't be slanted.
 		body.basis = node.basis.inverse() * Basis(Vector3.UP, piece["turn"])
+	for box: AABB in FurnitureSolids.BOXES.get(kind.base, []):
+		Props.add_box(body, box.size, box.get_center())
 	match kind.base:
 		"hopping_round":
 			var round_top := CylinderShape3D.new()

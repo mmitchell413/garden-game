@@ -51,6 +51,15 @@ const HUNG_ALREADY: Array[Array] = [
 	[Rect2(-1.35, 0.0, 2.7, 3.0)],
 	[Rect2(-0.85, 1.05, 1.7, 1.6)],
 ]
+## What of that sticks out into the room, such as a flower box or a shelf, in the same order, and how
+## far tall furniture stays away from the wall to go in front of it.
+const STICKS_OUT: Array[Array] = [
+	[Rect2(-1.0, 0.9, 2.0, 1.9), Rect2(1.35, 1.48, 2.4, 1.07)],
+	[Rect2(-0.85, 1.05, 1.7, 1.6)],
+	[],
+	[Rect2(-0.85, 1.05, 1.7, 1.6)],
+]
+const PAST_SHELF := 0.36
 ## What stands on something is this close to the height of its top.
 const ON_TOP := 0.06
 const ROOM_WAY_IN := Rect2(-0.55, 1.4, 1.1, 1.6)
@@ -149,6 +158,15 @@ static func hung(piece: Dictionary) -> Dictionary:
 	return piece.merged({"stand": stand, "turn": turn}, true)
 
 
+## How much further from the wall of the cottage furniture has to stand here, to go in front of what
+## sticks out of it. "at" is a point on the wall, and the piece faces away from it.
+static func past_shelves(kind: PieceKind, at: Vector3, turn: float) -> float:
+	var quarter := posmod(roundi(turn / (PI / 2.0)), 4)
+	var along := at.z if quarter % 2 == 1 else at.x
+	var space := Rect2(along - kind.foot.x / 2.0, 0.0, kind.foot.x, kind.tall)
+	return PAST_SHELF if STICKS_OUT[quarter].any(func(there: Rect2) -> bool: return space.intersects(there)) else 0.0
+
+
 ## Where a gnome sits, in the space of the piece. Pieces face +Z and gnomes -Z.
 static func seat_of(kind: PieceKind, seat: int) -> Transform3D:
 	var at := kind.seats[seat]
@@ -164,6 +182,12 @@ static func is_on(piece: Dictionary, below: Dictionary) -> bool:
 	var at := BuildView.pose_of(below).affine_inverse() * place_of(piece)
 	return (absf(at.y - kind.top.y) <= ON_TOP and absf(at.x - kind.top_offset) <= below.get("length", kind.top.x) / 2.0 + 0.01
 			and absf(at.z) <= kind.top.z / 2.0 + 0.01)
+
+
+## Whether something small stands on any piece at all.
+static func is_on_any(garden: Garden, piece: Dictionary) -> bool:
+	return PieceKind.find(piece["kind"]).is_small and garden.layout.pieces.values().any(func(below: Dictionary) -> bool:
+		return is_free(below) and is_on(piece, below))
 
 
 ## Everything that stands on a piece, and so moves along with it.
@@ -200,9 +224,11 @@ static func plan(kind: PieceKind, from: Vector3, to: Vector3, turn: float, insid
 
 
 ## Slides a piece away from the walls of the cottage until it fits.
-static func slid_in(piece: Dictionary) -> Vector3:
+static func slid_in(piece: Dictionary, half := ROOM_HALF) -> Vector3:
 	var foot := foot_of(piece)
-	var room := ROOM_HALF - Vector2(foot._reach_along(Vector2.RIGHT), foot._reach_along(Vector2.DOWN))
+	if half != ROOM_HALF:
+		foot = foot.grown(-LEEWAY)
+	var room := half - Vector2(foot._reach_along(Vector2.RIGHT), foot._reach_along(Vector2.DOWN))
 	return Vector3(clampf(piece["stand"].x, -room.x, room.x), piece["stand"].y, clampf(piece["stand"].z, -room.y, room.y))
 
 
@@ -307,12 +333,15 @@ static func _why_not_in_room(garden: Garden, kind: PieceKind, piece: Dictionary,
 		return "This one belongs outdoors"
 	if kind.hangs:
 		return _why_not_on_wall(kind, piece)
+	# What stands on a shelf or a table can touch the wall behind it.
+	var is_raised := is_on_any(garden, piece)
+	var room := WALLS if is_raised else ROOM_HALF
 	for corner in foot.grown(-LEEWAY).corners():
-		if absf(corner.x) > ROOM_HALF.x or absf(corner.y) > ROOM_HALF.y:
+		if absf(corner.x) > room.x or absf(corner.y) > room.y:
 			return "Too close to the wall"
 	if piece["stand"].y < -0.1 or piece["stand"].y > ROOM_HEIGHT:
 		return "Out of reach"
-	if piece["stand"].y > RAISED and not garden.layout.pieces.values().any(func(below: Dictionary) -> bool: return is_free(below) and is_on(piece, below)):
+	if piece["stand"].y > RAISED and not is_raised:
 		return "There is nothing here to stand on"
 	for clear: Array in [[ROOM_WAY_IN, "Leave the way in free"], [ROOM_BED, "The bed is for sleeping"]]:
 		var space: Rect2 = clear[0]

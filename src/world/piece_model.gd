@@ -32,7 +32,13 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"copper_pans", "dough_trough", "pie_stand", "umbrella_crock", "snail_theatre", "play_stall", "wooden_scales",
 	"crown_pegs", "thimble_planter", "twig_washline", "matchbox_cart", "mouse_gate", "walnut_porch", "boot_scraper",
 	"patchwork_quilt", "bedside_crate", "willow_basket", "dog_cushion", "landing_rail", "zen_portrait", "junior_portrait",
-	"clover_portrait", "flowerpot_hide", "pebble_portrait", "hollow_stump", "hazel_portrait", "reed_nest", "puddle_portrait"]
+	"clover_portrait", "flowerpot_hide", "pebble_portrait", "hollow_stump", "hazel_portrait", "reed_nest", "puddle_portrait",
+	"ladder_chair", "daisy_chair", "leaf_chair", "sunflower_stool", "acorn_stool", "tomato_pouf", "wing_chair",
+	"patchwork_sofa", "high_settle", "trunk_chair", "pumpkin_chair", "deck_chair", "bamboo_chair", "hammock",
+	"teacup_chair", "round_table", "farm_table", "clover_table", "toadstool_table", "barrel_table", "reel_table",
+	"split_log_table", "hall_table", "parasol_table", "writing_desk", "bamboo_table", "wardrobe", "matchbox_drawers",
+	"blanket_chest", "seed_cabinet", "log_bookshelf", "plant_ladder", "harvest_rack", "coat_stand", "wall_shelf",
+	"washstand", "tall_clock", "floor_mirror", "stone_hearth", "bluebell_lamp"]
 ## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
 ## except where one fills a whole panel.
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
@@ -43,11 +49,15 @@ const FIRES: Dictionary[String, Array] = {
 	"fire_ring": [Vector4(0.0, 0.0, 0.0, 1.0)], "cone_torch": [Vector4(0.0, 1.12, 0.0, 1.05)], "clay_stove": [Vector4(0.0, 0.2, 0.1, 0.42)],
 	"bamboo_torch": [Vector4(0.0, 1.27, 0.0, 0.8)],
 	"candle_cluster": [Vector4(-0.049, 0.222, -0.03, 0.16), Vector4(0.076, 0.157, -0.035, 0.15), Vector4(0.011, 0.107, 0.075, 0.15)],
+	"stone_hearth": [Vector4(-0.1, 0.24, 0.03, 0.5), Vector4(0.12, 0.23, 0.02, 0.42)],
 }
 ## The glass of everything that glows at dusk.
-const GLASS_COLORS: Dictionary[String, Color] = {"carved_pumpkin": Color("6b3513"), "shell_lamp": Color("fbe8cb"), "lantern_line": Color("f6cf8c")}
+const GLASS_COLORS: Dictionary[String, Color] = {"carved_pumpkin": Color("6b3513"), "shell_lamp": Color("fbe8cb"), "lantern_line": Color("f6cf8c"),
+	"bluebell_lamp": Color("8f98e2")}
+## Glass that glows in its own color instead of like a candle.
+const GLASS_LIGHT: Dictionary[String, Color] = {"bluebell_lamp": Color("b3b0f5")}
 ## Those that would burn out to white at the full strength of a lamp post.
-const GLASS_GLOW: Dictionary[String, float] = {"shell_lamp": 0.8, "lantern_line": 0.95}
+const GLASS_GLOW: Dictionary[String, float] = {"shell_lamp": 0.8, "lantern_line": 0.95, "bluebell_lamp": 0.9}
 const PANES: Dictionary[String, PackedScene] = {
 	"glow_post": preload("res://assets/models/structures/glow_pane.glb"),
 	"moon_lamp": preload("res://assets/models/structures/glow_pane.glb"),
@@ -55,6 +65,7 @@ const PANES: Dictionary[String, PackedScene] = {
 	"lantern_line": preload("res://assets/models/structures/lantern_line_pane.glb"),
 	"carved_pumpkin": preload("res://assets/models/structures/carved_pumpkin_pane.glb"),
 	"shell_lamp": preload("res://assets/models/structures/shell_lamp_pane.glb"),
+	"bluebell_lamp": preload("res://assets/models/structures/bluebell_lamp_pane.glb"),
 }
 const POST := preload("res://assets/models/structures/picket_post.glb")
 const PICKETS := preload("res://assets/models/structures/picket_half.glb")
@@ -237,7 +248,7 @@ static func flicker(fire: Node3D, time: float) -> void:
 ## What shines in a piece from PANES. Every kind has one finish for all of its pieces.
 static func glass_of(kind_id: String) -> ShaderMaterial:
 	if not _glasses.has(kind_id):
-		_glasses[kind_id] = Paint.toon(GLASS_COLORS.get(kind_id, Color("ffd288")), Palette.BUTTER).duplicate()
+		_glasses[kind_id] = Paint.toon(GLASS_COLORS.get(kind_id, Color("ffd288")), GLASS_LIGHT.get(kind_id, Palette.BUTTER)).duplicate()
 	return _glasses[kind_id]
 
 

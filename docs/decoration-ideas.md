@@ -80,6 +80,6 @@ All five toys share their turns with visitors. The theatre, gate, cart, stall di
 
 The [catalog](../data/pieces.json) now has 114 decorations on eleven [Decor shelves](../src/garden/piece_kind.gd). The build bar shows up to five shelf names at a time, following the current choice.
 
-**Play and games** holds the trail, playground, games, theatre, market stall and scales. **Tiny neighbors** holds the five new mouse-sized pieces. The original mouse door stays in **Yard art**. **Kitchen and pantry** holds the six cooking and serving pieces. The boot bench is under **Seats and tables**. Look under **Home comforts** for the picnic and entry pieces, quilt and bedside crate.
+**Play and games** holds the trail, playground, games, theatre, market stall and scales. **Tiny neighbors** holds the five new mouse-sized pieces. The original mouse door stays in **Yard art**. **Kitchen and pantry** holds the six cooking and serving pieces. The boot bench is under **Seats**. Look under **Home comforts** for the picnic and entry pieces, quilt and bedside crate.
 
 Before widening the catalog, check that a controller player can find the new shelf at large text size, a solo gnome can use every play piece, and four friends can finish a round without waiting for a particular player. In the cottage, try the whole entry set with the door, bed and ribbon board still easy to reach.
