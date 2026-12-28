@@ -17,9 +17,10 @@ var role := ""
 var trade := Trade.CROPS
 ## For GnomeModel.dress().
 var look := {}
-## The first is said when you have never met.
-var greetings: Array = []
-var friendly: Array = []
+## Said when you have never met. Everything after that is in neighbor_talk.gd.
+var hello := ""
+## What they say about their wares.
+var tips: Array = []
 var thanks := ""
 ## What a neighbor wants something for, such as "for a soup".
 var reasons: Array = []
@@ -54,8 +55,8 @@ static func _load() -> void:
 		neighbor.role = entry["role"]
 		neighbor.trade = Trade[entry["trade"].to_upper()]
 		neighbor.look = entry["look"]
-		neighbor.greetings = entry["greetings"]
-		neighbor.friendly = entry["friendly"]
+		neighbor.hello = entry["hello"]
+		neighbor.tips = entry["tips"]
 		neighbor.thanks = entry["thanks"]
 		neighbor.reasons = entry["reasons"]
 		_all[neighbor_id] = neighbor
@@ -66,14 +67,6 @@ func bond_words(market: Market) -> String:
 	if market.is_friend(id):
 		return "Old friends"
 	return "Getting to know you" if market.friendship(id) else "New neighbors"
-
-
-## A different line each day, warmer once you know each other. The first is for the day you meet.
-func greeting(market: Market, day: int) -> String:
-	if day == 1 and market.earned == 0 and not market.friendship(id):
-		return greetings[0]
-	var lines := friendly if market.is_friend(id) else greetings.slice(1)
-	return lines[day % lines.size()]
 
 
 func request_text(market: Market) -> String:

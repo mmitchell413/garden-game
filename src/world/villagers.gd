@@ -44,6 +44,7 @@ func build(map: MapData) -> void:
 		model.add_child(light)
 		BoundaryKit.lantern(light, BoundaryKit.REGIONS[map.land["home"]], _glass, Vector3.ZERO, 0.5)
 		model.lantern = light
+		Paint.shelter(light)
 		light.hide()
 		_bodies[neighbor.id] = body
 		_models[neighbor.id] = model
@@ -119,7 +120,7 @@ func _keep_company(id: String, body: Node3D, model: GnomeModel, guest: Vector3, 
 				turn = -aside * 0.7
 				pitch = -0.4
 				if share > 0.28 and share < 0.34 and not model.is_busy():
-					model.stroke()
+					model.potter()
 	elif not guest.is_finite():
 		# Looks about the garden.
 		turn = 0.7 * sin(_time * 0.35)
@@ -156,7 +157,7 @@ func _be_home(id: String, body: Node3D, model: GnomeModel, gnomes: Array[Vector3
 		model.position = Vector3.ZERO
 		model.rotation.y = lerp_angle(model.rotation.y, goal, 1.0 - exp(-TURN_EASE * delta))
 		if not guest.is_finite() and fmod(_time + body.position.y, 7.0) < delta:
-			model.stroke()
+			model.potter()
 		model.animate(delta, 0.0, 0.0 if guest.is_finite() or id == "wren" else -0.35)
 		model.look_aside(0.0)
 	_greet(id, body.position, guest.is_finite())

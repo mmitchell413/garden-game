@@ -51,6 +51,10 @@ const PENNANT := preload("res://assets/models/market/pennant.glb")
 const ARROW := preload("res://assets/models/market/market_arrow.glb")
 const SIGNS := {"bramble": "Fruit & Flowers", "pip": "Seeds", "burdock": "Tools", "wren": "Weather"}
 const LAMP_RANGE := 7.0
+const BOX := preload("res://assets/models/structures/honesty_box.glb")
+## Where each box stands on the counter, clear of the goods.
+const BOX_SPOTS := {"bramble": Vector3(0.0, 0.65, 0.06), "pip": Vector3(0.0, 0.65, -0.12), "burdock": Vector3(0.2, 0.65, -0.12), "wren": Vector3(0.0, 0.65, -0.12)}
+const BOX_NOTES := {"bramble": "Gone home\nfor soup", "pip": "Back soon!\nSeeds need sleep", "burdock": "Back in the\nmorning", "wren": "Out looking\nat the sky"}
 
 var _flowers := Node3D.new()
 var _picnic: Dictionary[String, Node3D] = {}
@@ -63,6 +67,8 @@ var _glass: ShaderMaterial
 var _canvas := ShaderMaterial.new()
 ## The stall whose neighbor has something to ask, marked by a small flag.
 var _flags: Dictionary[String, Node3D] = {}
+## The honesty boxes, out on the counter while their owner is away.
+var _boxes: Dictionary[String, Node3D] = {}
 
 
 func build(map: MapData) -> void:
@@ -111,6 +117,11 @@ func refresh() -> void:
 		_flags[id].visible = Session.garden.market.requests.has(id)
 
 
+func mind_boxes() -> void:
+	for id in _boxes:
+		_boxes[id].visible = Session.is_active() and not NeighborDay.is_at_stall(id)
+
+
 func light_up(night: float) -> void:
 	_glass.set_shader_parameter("glow_strength", night * 1.5)
 	for lamp in _lamps:
@@ -150,6 +161,10 @@ func _add_stall(neighbor: Neighbor) -> void:
 	GardenKit.part(stall, GardenKit.BOARD, GardenKit.Finish.JOINERY, DARK_WOOD,
 		Vector3(0.0, STEP / 2.0, TO_NEIGHBOR), Vector3.ZERO, Vector3(1.3, STEP, 0.7))
 	_stalls[neighbor.id] = stall
+	var tin := GardenKit.part(stall, BOX, GardenKit.Finish.JOINERY, Color.WHITE, BOX_SPOTS[neighbor.id], Vector3(0, 180, 0))
+	_write(tin, BOX_NOTES[neighbor.id], Vector3(0.0, 0.362, -0.214), 0.0, 0.00092)
+	tin.get_child(-1).rotation.x = -0.11
+	_boxes[neighbor.id] = tin
 
 	var pennant := GardenKit.part(stall, PENNANT, GardenKit.Finish.WOOL, Color.WHITE,
 		Vector3(-COUNTER.x / 2.0 - 0.04, ROOF + 0.1, -0.42))

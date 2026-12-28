@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_visits()
 	_test_meeting()
 	_test_cards()
+	_test_talk()
 	print("%d checks, %d failed" % [checks, failures])
 	get_tree().quit(1 if failures else 0)
 
@@ -122,4 +123,63 @@ func _test_cards() -> void:
 	_check(market.coins > coins, "the honesty box pays")
 	stall.close()
 	stall.free()
+	Session.leave(false)
+
+
+## A year of a hello a day, and of three a day: how soon does anybody repeat themselves?
+func _test_talk() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var market := Session.garden.market
+	var folk := market.folk
+	var keys := {}
+	for who: String in NeighborTalk.LINES:
+		for line: Dictionary in NeighborTalk.LINES[who].data:
+			var key := NeighborTalk.key_of(who, line)
+			_check(not keys.has(key), "every line has a key of its own")
+			keys[key] = true
+			_check(line.has("reply") == line.has("answer"), "a question gets an answer: " + line["say"])
+			_check(line["say"].length() <= 190 and not line["say"].contains("—"), "short and plain: " + line["say"])
+			for need: String in line:
+				_check(need in ["say", "reply", "answer", "season", "sky", "at", "from", "to", "bond", "festival", "picked", "medal", "grows", "bare", "pal", "hat", "snow", "frost", "days", "nod"], "knows what %s is" % need)
+	market.put_in_basket(Species.find("radish"), 2, 1.0)
+	var hours := [9.0, 13.0, 20.5]
+	for per_day in [1, 3]:
+		folk.heard.clear()
+		var again := 0
+		var talks := 0
+		var nods := 0
+		var said := {}
+		for day in range(1, 225):
+			Session.clock.day = day
+			market.nights = day
+			market.favors["pip"] = day / 40
+			for who: String in NeighborTalk.LINES:
+				for i: int in per_day:
+					Session.clock.hour = hours[i if per_day > 1 else day % 3]
+					var facts := NeighborTalk.here_and_now(who)
+					var line := NeighborTalk.pick(who, facts, folk)
+					_check(not line.is_empty() and NeighborTalk.fits(line, facts), "%s has something to say on day %d" % [who, day])
+					var key := NeighborTalk.key_of(who, line)
+					var words := NeighborTalk.words(line["say"], facts, line)
+					_check(not words.contains("{"), "no gaps in: " + words)
+					talks += 1
+					nods += int(line.has("nod"))
+					again += int(not line.has("nod") and day - said.get(key, -99) <= Folk.REST)
+					said[key] = day
+					folk.note(who, key, market.nights)
+		print("%d a day: %d talks, %d said again within two weeks, %d in passing, %d different lines" % [per_day, talks, again, nods, said.size()])
+		_check(again == 0, "nobody repeats themselves within two weeks")
+	var copy := Folk.new()
+	copy.restore(folk.to_dictionary())
+	_check(copy.to_dictionary() == folk.to_dictionary(), "it lasts in a save")
+	_check(Garden.from_dictionary(Session.garden.to_dictionary()).market.folk.heard.size() == folk.heard.size(), "with the garden")
+	var talk := TalkCard.new()
+	add_child(talk)
+	folk.met.clear()
+	talk.open("wren")
+	_check(talk._speech.text == Neighbor.find("wren").hello and folk.met.has("wren"), "a hello the first time")
+	talk.close()
+	talk.open("wren")
+	_check(talk._speech.text != Neighbor.find("wren").hello and folk.heard.size() > 0, "and something else after that")
+	talk.free()
 	Session.leave(false)

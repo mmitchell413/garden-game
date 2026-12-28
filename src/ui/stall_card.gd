@@ -125,8 +125,7 @@ func open(neighbor_id: String, away := false) -> void:
 	var market := Session.garden.market
 	_title.text = "Honesty box" if is_box else neighbor.title
 	_role.text = "%s’s stall" % neighbor.title if is_box else neighbor.role
-	var tip := Session.garden.first_days.enabled and Session.clock.day == 1
-	say(BOX_WORDS[neighbor_id] if is_box else neighbor.greetings[1 if not tip else 0])
+	say(BOX_WORDS[neighbor_id] if is_box else neighbor.tips[Session.clock.day % neighbor.tips.size()])
 	if not Session.may_trade(Session.own_id()):
 		say("The host is minding the purse today, so just have a look.")
 	_levels = market.levels.duplicate()

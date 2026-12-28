@@ -2217,6 +2217,8 @@ func apply_patch(patch: Dictionary) -> void:
 		outing.restore(patch.outing)
 	if patch.has("project"):
 		project.restore(patch.project)
+	if patch.has("folk"):
+		market.folk.restore(patch.folk)
 	if patch.has("first_days"):
 		first_days.restore(patch.first_days, current_day)
 	if patch.has("festival_stops"):

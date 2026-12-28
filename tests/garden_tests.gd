@@ -2477,7 +2477,7 @@ func _test_favors() -> void:
 	var copy := Market.from_dictionary(bytes_to_var(var_to_bytes(market.to_dictionary())))
 	_equal(copy.to_dictionary(), market.to_dictionary(), "the purse saves and travels whole")
 	for neighbor in Neighbor.all():
-		_check(Place.here.map().stalls.has(neighbor.id) and neighbor.greetings.size() > 1, "%s has a stall and something to say" % neighbor.title)
+		_check(Place.here.map().stalls.has(neighbor.id) and neighbor.hello != "" and neighbor.tips.size() > 1, "%s has a stall and something to say" % neighbor.title)
 	for deal: String in ["sell", "seeds"]:
 		_check(Neighbor.find(Market.dealer(deal, "radish")) != null, "someone handles %s" % deal)
 	for upgrade in Upgrade.all():
@@ -2740,8 +2740,6 @@ func _test_friendship() -> void:
 	var garden := Garden.new()
 	var market := garden.market
 	var pip := Neighbor.find("pip")
-	_equal(pip.greeting(market, 1), pip.greetings[0], "the first line is for the day you meet")
-	_check(pip.greeting(market, 2) != pip.greetings[0], "and nobody has to sell something to hear another")
 	_equal(pip.bond_words(market), "New neighbors", "strangers")
 	garden.project.completed["sun"] = 0
 	market.stories["pip"] = Market.STORIES.RESTORED
@@ -2750,7 +2748,7 @@ func _test_friendship() -> void:
 	_equal(market.lesson_from("pip"), "", "nothing to teach yet")
 	market.favors["pip"] = 1
 	_equal(pip.bond_words(market), "Old friends", "friends")
-	_check(market.lesson_from("pip") != "" and pip.greeting(market, 2) in pip.friendly, "and they talk and teach like it")
+	_check(market.lesson_from("pip") != "", "and they teach like it")
 	var copy := Garden.from_dictionary(garden.to_dictionary())
 	_equal(copy.market.friendship("pip"), 3, "it lasts in a save")
 	copy.apply_patch({"market": market.to_dictionary()})

@@ -31,6 +31,8 @@ var _bye := CozyTheme.secondary(CozyTheme.button("Goodbye for now", step_back))
 var _telling := false
 var _tea := false
 var _said_before := ""
+var _line := {}
+var _facts := {}
 
 
 func _ready() -> void:
@@ -134,21 +136,35 @@ func _greet() -> void:
 	if is_asking:
 		say(project.question())
 		return
-	var lines := project.memories(neighbor.id)
-	if not lines.is_empty() and day % 3 == 0:
-		say(lines[(day / 3) % lines.size()])
-	else:
-		say(neighbor.greeting(Session.garden.market, day))
+	_chat()
 	if neighbor.id == "bramble" and Place.here.id == Place.HOME and Session.garden.first_days.enabled:
+		if day in [1, 3] or (day >= 7 and Session.garden.first_days.toast == "" and day < 14):
+			_line = {}
 		match day:
 			1: say("See the picnic stump out back? We share our first cuttings there. Have a pot of cress for your doorstep!")
 			3: say("I've buttered the bread. A little cress would be lovely. There's a place for you either way.")
-		if day >= 7 and Session.garden.first_days.toast == "":
+		if day >= 7 and day < 14 and Session.garden.first_days.toast == "":
 			say("The kettle's on. Come as you are!" if day == 7 else "I've kept your cup warm. Still time for tea!")
-	if neighbor.trade == Neighbor.Trade.WEATHER:
-		say("%s\n%s" % [_speech.text, GardenWords.outlook(Session.weather, day)])
-	if not Session.may_trade(Session.own_id()):
-		say("The host is minding the purse today, so just come and chat.")
+
+
+## Something about today. A line with a question in it lets you ask.
+func _chat() -> void:
+	_line = {}
+	if not Session.garden.market.folk.met.has(neighbor.id):
+		say(neighbor.hello)
+		Session.hear(neighbor.id, 0)
+		return
+	_facts = NeighborTalk.here_and_now(neighbor.id)
+	_line = NeighborTalk.pick(neighbor.id, _facts, Session.garden.market.folk)
+	say(NeighborTalk.words(_line["say"], _facts, _line))
+	Session.hear(neighbor.id, NeighborTalk.key_of(neighbor.id, _line))
+
+
+func _ask() -> void:
+	say(NeighborTalk.words(_line["answer"], _facts, _line))
+	_line = {}
+	refresh()
+	(_shop if _shop.visible else _bye).grab_focus()
 
 
 func refresh() -> void:
@@ -177,6 +193,10 @@ func refresh() -> void:
 	else:
 		if _wish.visible:
 			_show_wish(market)
+		if _line.has("reply"):
+			_offer("“%s”" % _line["reply"], _ask)
+		if neighbor.trade == Neighbor.Trade.WEATHER:
+			_offer("What's the weather up to?", func() -> void: say(GardenWords.outlook(Session.weather, Session.clock.day)))
 		if Place.here.id == Place.HOME:
 			_list_together()
 	reset_size()
@@ -204,6 +224,7 @@ func _list_together() -> void:
 	var outing := Session.garden.outing
 	var first := Session.garden.first_days
 	if project.busy(neighbor.id, day):
+		_line = {}
 		for option in 2:
 			_offer(project.PROJECTS[project.current].options[option], starter_requested.emit.bind(project.token(option)))
 	if neighbor.id == "bramble":

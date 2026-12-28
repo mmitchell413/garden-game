@@ -49,6 +49,7 @@ var _swing := 0.0
 var _wave_left := 0.0
 var _brush_left := 0.0
 var _stroke_left := 0.0
+var _stroke_height := 0.86
 var _aside := 0.0
 var _wanted := -1
 var _tool := -1
@@ -64,6 +65,12 @@ func look_aside(yaw: float) -> void:
 	if _head:
 		_aside = lerpf(_aside, yaw, 0.12)
 		_head.rotation.y += _aside
+
+
+## Sorts and wipes with one hand at the height of a counter.
+func potter() -> void:
+	stroke()
+	_stroke_height = 0.56
 
 
 func is_busy() -> bool:
@@ -275,6 +282,7 @@ func brush() -> void:
 
 ## Strokes a companion with the free hand.
 func stroke() -> void:
+	_stroke_height = 0.86
 	_stroke_left = STROKE_SECONDS
 
 
@@ -341,7 +349,7 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 	_stroke_left = maxf(_stroke_left - delta, 0.0)
 	if _stroke_left > 0.0 and raised <= 0.0:
 		var out := smoothstep(0.0, 0.3, _stroke_left) * smoothstep(0.0, 0.3, STROKE_SECONDS - _stroke_left)
-		_reach(_arms[0], Vector3(-0.1, 0.86 + 0.03 * sin(_stroke_left * 11.0), -0.37 - 0.05 * sin(_stroke_left * 5.5)), out)
+		_reach(_arms[0], Vector3(-0.1, _stroke_height + 0.03 * sin(_stroke_left * 11.0), -0.37 - 0.05 * sin(_stroke_left * 5.5)), out)
 	# Turn an open palm out at the top of the wave. A two-handed tool
 	# regains its support grip as the arm returns to the shaft.
 	var hand := _gloves[0 if _held else 1]

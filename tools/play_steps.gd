@@ -202,6 +202,16 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				return false
 			_view_from(words)
 			await _frames(3)
+		"neighbor":
+			if words.size() < 2 or not NeighborDay.HOURS.has(words[1]):
+				return false
+			var where := NeighborDay.now(words[1])
+			print("%s: %s" % [words[1], NeighborDay.At.keys()[where["at"]]])
+			var folk := (_own().get_parent() as World).villagers.model_of(words[1])
+			var face := folk.global_position + Vector3.UP * 0.75
+			var from := face - folk.global_basis.z * 2.1 + folk.global_basis.x * 0.9 + Vector3.UP * 0.2
+			_view_from(PackedStringArray(["view", str(from.x), str(from.y), str(from.z), str(face.x), str(face.y), str(face.z), "50"]))
+			await _frames(1)
 		"ground":
 			if words.size() < 3 or _own() == null:
 				return false

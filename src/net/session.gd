@@ -50,7 +50,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 62
+const PROTOCOL := 63
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -791,6 +791,26 @@ func _story_action(id: int, who: String, stage: int, feet: Vector2) -> void:
 	_spread_patch(patch)
 	if patch.has("market"):
 		save_garden()
+
+
+## Remembers what a neighbor said, so that nobody hears it again for a while.
+func hear(who: String, key: int) -> void:
+	if is_host():
+		_hear(who, key)
+	elif mode == Mode.GUEST:
+		_request_hear.rpc_id(HOST_ID, who, key)
+
+
+func _hear(who: String, key: int) -> void:
+	if Neighbor.find(who):
+		garden.market.folk.note(who, key, garden.market.nights)
+		_spread_patch({"folk": garden.market.folk.to_dictionary()})
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_hear(who: String, key: int) -> void:
+	if mode == Mode.HOST and _places.has(multiplayer.get_remote_sender_id()):
+		_hear(who, key)
 
 
 ## A project or a keepsake can make old friends as well as a favor, and then there is something to learn.

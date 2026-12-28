@@ -471,6 +471,7 @@ func _process(delta: float) -> void:
 	_scenery.set_life(SkyRig.darkness(_shown_hour), Session.today().high, _weather.falling)
 	_backdrop.turn_vanes(_weather.breeze, delta)
 	_market.light_up(SkyRig.darkness(_shown_hour))
+	_market.mind_boxes()
 	_part_grass()
 	var gnomes: Array[Vector3] = []
 	for id in _gnomes:

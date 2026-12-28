@@ -96,6 +96,7 @@ var requests: Dictionary[String, Dictionary] = {}
 var favors: Dictionary[String, int] = {}
 ## The garden's season_projects.gd, which counts towards friendship. Saved with the garden.
 var project: RefCounted
+var folk := Folk.new()
 ## Species id -> true once the seed seller has been seen to stock it.
 var stocked: Dictionary[String, bool] = {}
 ## Species id -> the best quality ever harvested, from 0 to 1.
@@ -814,6 +815,8 @@ func put_in_basket(species: Species, count: int, quality: float) -> void:
 	add_produce(species.id, count, quality)
 	harvested[species.id] = harvested.get(species.id, 0) + count
 	pickings += 1
+	folk.picked = species.id
+	folk.picked_on = nights
 	best[species.id] = maxf(best.get(species.id, 0.0), quality)
 
 
@@ -825,6 +828,9 @@ func measure(species: Species, size: float) -> Dictionary:
 	var is_record := size > before
 	if is_record:
 		sizes[species.id] = size
+	if is_record and tier > CropSize.tier_of(species, before):
+		folk.medal = species.id
+		folk.medal_on = nights
 	return {"species": species.id, "size": size, "tier": tier, "is_record": is_record, "before": before,
 		"is_new_tier": is_record and tier > CropSize.tier_of(species, before)}
 
@@ -987,7 +993,7 @@ func to_dictionary() -> Dictionary:
 		"requests": requests.duplicate(true), "favors": favors.duplicate(),
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "sizes": sizes.duplicate(), "compost": compost, "pickings": pickings,
 		"names": names.duplicate(), "variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "portraits": portraits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
-		"stories": stories.duplicate(), "duet_night": duet_night,
+		"folk": folk.to_dictionary(), "stories": stories.duplicate(), "duet_night": duet_night,
 		"materials": materials.duplicate(), "crafted": crafted.duplicate(),
 		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "met_on": met_on.duplicate(), "grounds": grounds.duplicate(), "jobs": jobs.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
 		"todays_notes": todays_notes.duplicate(),
@@ -1056,6 +1062,11 @@ static func from_dictionary(raw: Dictionary) -> Market:
 			var species := Species.find(id)
 			if sizes_known[id] >= species.smallest - 0.05 and sizes_known[id] <= species.biggest + 0.05:
 				market.sizes[id] = sizes_known[id]
+	market.folk.restore(raw.get("folk"))
+	if not raw.has("folk") and market.earned > 0:
+		# A garden from before anybody kept count has met them all.
+		for neighbor in Neighbor.all():
+			market.folk.met[neighbor.id] = true
 	market.compost = maxi(raw["compost"], 0) if raw.get("compost") is int else START_COMPOST
 	market.favors.assign(_known(raw["favors"], TYPE_INT, func(id: String) -> bool: return Neighbor.find(id) != null))
 	var tallies := _known(raw["stores"], TYPE_ARRAY, _is_species)

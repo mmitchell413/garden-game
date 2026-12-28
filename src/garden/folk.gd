@@ -1,0 +1,69 @@
+class_name Folk
+extends RefCounted
+## What the neighborhood remembers: what was said and when, and what happened in the garden lately.
+## Shared by the whole group and carried between gardens with the market.
+
+## Nights before a neighbor may say the same thing again.
+const REST := 14
+
+## Line key -> the night it was last said. See neighbor_talk.gd.
+var heard: Dictionary[int, int] = {}
+## Neighbor id -> true once somebody has said hello.
+var met: Dictionary[String, bool] = {}
+## Neighbor id -> the night of the last chat, and how many there have been since the morning.
+var chats: Dictionary[String, Vector2i] = {}
+## The last crop that was picked, the night count then, and the night of the last medal and what for.
+var picked := ""
+var picked_on := -99
+var medal := ""
+var medal_on := -99
+
+
+func note(who: String, key: int, night: int) -> void:
+	met[who] = true
+	chats[who] = Vector2i(night, chats_today(who, night) + 1)
+	if key:
+		heard[key] = night
+	for old: int in heard.keys():
+		if night - heard[old] > REST:
+			heard.erase(old)
+
+
+func last_chat(who: String) -> int:
+	return chats[who].x if chats.has(who) else -99
+
+
+func chats_today(who: String, night: int) -> int:
+	return chats[who].y if last_chat(who) == night else 0
+
+
+func is_fresh(key: int, night: int) -> bool:
+	return not heard.has(key) or night - heard[key] > REST
+
+
+func to_dictionary() -> Dictionary:
+	return {"heard": heard.duplicate(), "met": met.duplicate(), "chats": chats.duplicate(), "picked": picked, "picked_on": picked_on, "medal": medal, "medal_on": medal_on}
+
+
+func restore(raw: Variant) -> void:
+	if not raw is Dictionary:
+		return
+	heard.clear()
+	met.clear()
+	if raw.get("heard") is Dictionary:
+		for key: Variant in raw["heard"]:
+			if key is int and raw["heard"][key] is int:
+				heard[key] = raw["heard"][key]
+	if raw.get("met") is Dictionary:
+		for who: Variant in raw["met"]:
+			if who is String and Neighbor.find(who) and is_same(raw["met"][who], true):
+				met[who] = true
+	chats.clear()
+	if raw.get("chats") is Dictionary:
+		for who: Variant in raw["chats"]:
+			if who is String and Neighbor.find(who) and raw["chats"][who] is Vector2i:
+				chats[who] = raw["chats"][who]
+	for key: String in ["picked", "medal"]:
+		if raw.get(key) is String and Species.find(raw[key]):
+			set(key, raw[key])
+			set(key + "_on", raw[key + "_on"] if raw.get(key + "_on") is int else -99)
