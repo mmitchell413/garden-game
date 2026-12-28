@@ -1563,13 +1563,17 @@ func _apply_seat(id: int, place: Vector2i) -> void:
 		if seated.erase(id):
 			_share_seats()
 		return
-	if sleepers.has(id) or _curtain_left > 0.0 or seated.values().has(place) or not garden.layout.pieces.has(place.x):
-		return
-	var kind := garden.layout.kind_of(place.x)
-	if place.y < 0 or place.y >= kind.seats.size():
+	if sleepers.has(id) or _curtain_left > 0.0 or seated.values().has(place) or not has_seat(place):
 		return
 	seated[id] = place
 	_share_seats()
+
+
+## A seat on something in the garden or the cottage, or at a neighbor's.
+func has_seat(place: Vector2i) -> bool:
+	if garden.layout.pieces.has(place.x):
+		return place.y >= 0 and place.y < garden.layout.kind_of(place.x).seats.size()
+	return NeighborDay.has_seat(place)
 
 
 func _share_seats() -> void:

@@ -143,7 +143,7 @@ func spot(action: String) -> Vector2:
 func take(action: String, day: int, feet: Vector2, market: Market, shears: bool) -> Dictionary:
 	var message := ""
 	if action in ["pot", "share"]:
-		if action != stall_action(day) or Place.here.map().neighbor_near(feet) != "bramble":
+		if action != stall_action(day) or not NeighborDay.can_meet("bramble", feet, Place.here.map()):
 			return {}
 	elif action != nearby(day, feet, false):
 		return {}
@@ -202,7 +202,7 @@ func memory() -> String:
 
 
 func tea(action: String, day: int, feet: Vector2, market: Market, may_trade: bool) -> Dictionary:
-	if day < 7 or toast != "" or Place.here.map().neighbor_near(feet) != "bramble":
+	if day < 7 or toast != "" or not NeighborDay.can_meet("bramble", feet, Place.here.map()):
 		return {}
 	var message := ""
 	if action.begins_with("bring/"):

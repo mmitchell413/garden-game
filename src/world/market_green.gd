@@ -1,6 +1,6 @@
 class_name MarketGreen
 extends Node3D
-## The market at the end of the far path: four stalls, and the neighbors who keep them.
+## The market at the end of the far path: four stalls. The neighbors who keep them are in villagers.gd.
 
 const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
 const ROSETTES := {
@@ -21,8 +21,6 @@ const STEP := 0.24
 const TO_COUNTER := 1.2
 const TO_NEIGHBOR := MapData.TO_NEIGHBOR - TO_COUNTER
 const ROOF := 2.25
-const NOTICE_DISTANCE := 7.0
-const TURN_EASE := 4.0
 const CANVAS := preload("res://shaders/market_canvas.gdshader")
 const STALLS := {
 	"bramble": {
@@ -59,11 +57,10 @@ var _picnic: Dictionary[String, Node3D] = {}
 var _rack := StaticBody3D.new()
 var _ribbons: Dictionary[String, MeshInstance3D] = {}
 var _map: MapData
-var _neighbors: Dictionary[String, GnomeModel] = {}
+var _stalls: Dictionary[String, StaticBody3D] = {}
 var _lamps: Array[OmniLight3D] = []
 var _glass: ShaderMaterial
 var _canvas := ShaderMaterial.new()
-var _has_greeted: Dictionary[String, bool] = {}
 ## The stall whose neighbor has something to ask, marked by a small flag.
 var _flags: Dictionary[String, Node3D] = {}
 
@@ -121,27 +118,6 @@ func light_up(night: float) -> void:
 		lamp.visible = night > 0.01
 
 
-## Neighbors turn to whoever is closest, and wave the first time they come by.
-func greet(gnomes: Array[Vector3], delta: float) -> void:
-	for id in _neighbors:
-		var model := _neighbors[id]
-		var stall := model.get_parent() as Node3D
-		var nearest := NOTICE_DISTANCE
-		var goal := 0.0
-		for at in gnomes:
-			var offset := stall.to_local(at) - model.position
-			if offset.length() < nearest:
-				nearest = offset.length()
-				goal = clampf(atan2(-offset.x, -offset.z), -1.2, 1.2)
-		var is_near := nearest < NOTICE_DISTANCE
-		if is_near and not _has_greeted.get(id, false):
-			model.wave()
-			Sounds.speak(id, model.global_position + Vector3.UP)
-		_has_greeted[id] = is_near
-		model.rotation.y = lerp_angle(model.rotation.y, goal, 1.0 - exp(-TURN_EASE * delta))
-		model.animate(delta, 0.0, 0.0)
-
-
 ## A stall faces -Z, towards the middle of the green.
 func _add_stall(neighbor: Neighbor) -> void:
 	var stand := _map.stalls[neighbor.id]
@@ -171,13 +147,9 @@ func _add_stall(neighbor: Neighbor) -> void:
 		_add_tools(stall)
 	_add_goods(stall, neighbor.id)
 
-	var model := GnomeModel.new()
-	stall.add_child(model)
-	model.dress(neighbor.look)
-	model.position = Vector3(0.0, STEP, TO_NEIGHBOR)
 	GardenKit.part(stall, GardenKit.BOARD, GardenKit.Finish.JOINERY, DARK_WOOD,
 		Vector3(0.0, STEP / 2.0, TO_NEIGHBOR), Vector3.ZERO, Vector3(1.3, STEP, 0.7))
-	_neighbors[neighbor.id] = model
+	_stalls[neighbor.id] = stall
 
 	var pennant := GardenKit.part(stall, PENNANT, GardenKit.Finish.WOOL, Color.WHITE,
 		Vector3(-COUNTER.x / 2.0 - 0.04, ROOF + 0.1, -0.42))

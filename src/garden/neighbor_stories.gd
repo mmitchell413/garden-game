@@ -52,7 +52,7 @@ static func advance(market: Market, who: String, expected: int, feet: Vector2, m
 	if expected == SEARCH:
 		if feet.distance_to(map.keepsakes[who]) > REACH:
 			return {}
-	elif feet.distance_to(map.stalls[who]) > MapData.TALK_DISTANCE + 0.35:
+	elif feet.distance_to(map.stalls[who]) > MapData.TALK_DISTANCE + 0.35 and not NeighborDay.can_meet(who, feet, map):
 		return {}
 	market.stories[who] = expected + 1
 	return {"market": market.to_dictionary(), "story": who, "chapter": expected + 1}

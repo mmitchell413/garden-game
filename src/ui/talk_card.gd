@@ -1,0 +1,315 @@
+class_name TalkCard
+extends PanelContainer
+## Talking with a neighbor in person, at the stall, at home or wherever you meet: what they say,
+## what they would like, and the things you do together. What they sell is one button away.
+
+signal closed
+signal starter_requested(action: String)
+signal story_requested(who: String, stage: int)
+signal stall_wanted(who: String)
+
+const STORIES := preload("res://src/garden/neighbor_stories.gd")
+const WIDTH := 640.0
+const STALL_WORDS := {"bramble": "Sell or make something", "pip": "Look at the seeds", "burdock": "Look at the tools", "wren": "Look at the shelf"}
+
+var neighbor: Neighbor
+
+var _title := CozyTheme.heading("", 30)
+var _role := CozyTheme.note()
+var _keepsake := TextureRect.new()
+var _speech := Label.new()
+var _note := CozyTheme.note()
+var _wish := PanelContainer.new()
+var _wish_words := Label.new()
+var _wish_note := CozyTheme.note()
+var _give := CozyTheme.button("", func() -> void: Session.trade("give", neighbor.id))
+var _options := VBoxContainer.new()
+var _story := CozyTheme.secondary(CozyTheme.button("Hear a story", _toggle_story))
+var _shop := CozyTheme.button("", func() -> void: stall_wanted.emit(neighbor.id))
+var _chapter := CozyTheme.button("", _advance_story)
+var _bye := CozyTheme.secondary(CozyTheme.button("Goodbye for now", step_back))
+var _telling := false
+var _tea := false
+var _said_before := ""
+
+
+func _ready() -> void:
+	custom_minimum_size.x = WIDTH
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	add_child(column)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	column.add_child(top)
+	_keepsake.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	top.add_child(_keepsake)
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_title)
+	_role.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_role.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(_role)
+	_speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_speech.add_theme_font_size_override("font_size", 23)
+	column.add_child(_speech)
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_note)
+
+	_wish.add_theme_stylebox_override("panel", CozyTheme.slip(true))
+	var wish_row := HBoxContainer.new()
+	wish_row.add_theme_constant_override("separation", 14)
+	_wish.add_child(wish_row)
+	var wish_text := VBoxContainer.new()
+	wish_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wish_text.add_theme_constant_override("separation", 0)
+	_wish_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wish_text.add_child(_wish_words)
+	wish_text.add_child(_wish_note)
+	wish_row.add_child(wish_text)
+	_give.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wish_row.add_child(_give)
+	column.add_child(_wish)
+
+	_options.add_theme_constant_override("separation", 8)
+	column.add_child(_options)
+	column.add_child(preload("res://src/ui/trip_strip.gd").new())
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 12)
+	bottom.add_child(_story)
+	bottom.add_spacer(false)
+	for button: Button in [_chapter, _bye, _shop]:
+		bottom.add_child(button)
+	column.add_child(bottom)
+	visible = false
+	Session.garden_changed.connect(_on_garden_changed)
+	Session.permissions_changed.connect(func() -> void:
+		if visible:
+			refresh())
+
+
+func _on_garden_changed(patch: Dictionary) -> void:
+	if not visible:
+		return
+	if not _telling and not _tea:
+		if patch.has("outing") and patch.get("find") == {"pip": "ribbon", "bramble": "tea"}.get(neighbor.id):
+			say(patch.discovery)
+		if patch.has("project") and Session.garden.project.decided and Session.garden.project.PROJECTS[Session.garden.project.current].who == neighbor.id:
+			say(patch.discovery)
+		if neighbor.id == "bramble" and patch.get("find") in ["pot", "share"]:
+			say(patch.discovery)
+	if patch.has("market") or patch.has("outing") or patch.has("project") or patch.has("first_days"):
+		refresh()
+
+
+func open(neighbor_id: String) -> void:
+	_telling = false
+	_tea = false
+	neighbor = Neighbor.find(neighbor_id)
+	_greet()
+	visible = true
+	CozyTheme.reveal(self)
+	Session.is_talking = true
+	refresh()
+	(_shop if _shop.visible else _bye).grab_focus()
+
+
+func close() -> void:
+	if not visible:
+		return
+	visible = false
+	Session.is_talking = false
+	closed.emit()
+
+
+func say(text: String) -> void:
+	if not _telling:
+		_speech.text = text
+
+
+func _greet() -> void:
+	var project := Session.garden.project
+	var day := Session.clock.day
+	var is_asking: bool = Place.here.id == Place.HOME and project.busy(neighbor.id, day)
+	if is_asking:
+		say(project.question())
+		return
+	var lines := project.memories(neighbor.id)
+	if not lines.is_empty() and day % 3 == 0:
+		say(lines[(day / 3) % lines.size()])
+	else:
+		say(neighbor.greeting(Session.garden.market, day))
+	if neighbor.id == "bramble" and Place.here.id == Place.HOME and Session.garden.first_days.enabled:
+		match day:
+			1: say("See the picnic stump out back? We share our first cuttings there. Have a pot of cress for your doorstep!")
+			3: say("I've buttered the bread. A little cress would be lovely. There's a place for you either way.")
+		if day >= 7 and Session.garden.first_days.toast == "":
+			say("The kettle's on. Come as you are!" if day == 7 else "I've kept your cup warm. Still time for tea!")
+	if neighbor.trade == Neighbor.Trade.WEATHER:
+		say("%s\n%s" % [_speech.text, GardenWords.outlook(Session.weather, day)])
+	if not Session.may_trade(Session.own_id()):
+		say("The host is minding the purse today, so just come and chat.")
+
+
+func refresh() -> void:
+	var market := Session.garden.market
+	var focused := get_viewport().gui_get_focus_owner()
+	var kept := str(focused.get_meta("option", "")) if focused and is_ancestor_of(focused) else ""
+	MenuParts.clear(_options)
+	var stage: int = market.stories.get(neighbor.id, STORIES.INTRO)
+	_story.text = "That's all for now" if _telling else ["Hear a story", "Read clue", "Return find", "Our story"][stage]
+	_story.visible = not _tea
+	_chapter.visible = _telling and stage in [STORIES.INTRO, STORIES.RETURN]
+	_note.visible = _telling and stage in [STORIES.SEARCH, STORIES.RESTORED]
+	_keepsake.visible = _telling
+	_role.visible = not _telling
+	_bye.visible = not _telling
+	_bye.text = "Back" if _tea else "Goodbye for now"
+	_shop.visible = not _telling and not _tea and NeighborDay.is_at_stall(neighbor.id)
+	_shop.text = STALL_WORDS[neighbor.id]
+	_wish.visible = market.requests.has(neighbor.id) and not _telling and not _tea
+	_title.text = STORIES.TALES[neighbor.id].title if _telling else neighbor.title
+	_role.text = neighbor.bond_words(market)
+	if _telling:
+		_story_page(market, stage)
+	elif _tea:
+		_list_tea(market)
+	else:
+		if _wish.visible:
+			_show_wish(market)
+		if Place.here.id == Place.HOME:
+			_list_together()
+	reset_size()
+	if _telling:
+		(_chapter if _chapter.visible else _story).grab_focus()
+		return
+	for button: Button in _options.find_children("*", "Button", true, false):
+		if kept != "" and button.get_meta("option", "") == kept:
+			button.grab_focus()
+			return
+	if not focused or not is_ancestor_of(focused) or not focused.is_visible_in_tree() or focused.is_queued_for_deletion():
+		(_shop if _shop.visible else _bye).grab_focus()
+
+
+func _offer(text: String, action: Callable) -> void:
+	var button := CozyTheme.button(text, action)
+	button.set_meta("option", text)
+	_options.add_child(button)
+
+
+## What there is to do together today.
+func _list_together() -> void:
+	var day := Session.clock.day
+	var project := Session.garden.project
+	var outing := Session.garden.outing
+	var first := Session.garden.first_days
+	if project.busy(neighbor.id, day):
+		for option in 2:
+			_offer(project.PROJECTS[project.current].options[option], starter_requested.emit.bind(project.token(option)))
+	if neighbor.id == "bramble":
+		var action := first.stall_action(day)
+		if action != "":
+			_offer("Take a free cress pot" if action == "pot" else "Give one cress cutting for sandwiches", starter_requested.emit.bind(action))
+	if outing.day == day:
+		if neighbor.id == "bramble" and outing.active("tea"):
+			_offer("Share a cup and a story", starter_requested.emit.bind(outing.token()))
+		if neighbor.id == "pip" and outing.active("ribbon") and outing.stage == 1:
+			_offer("Return the windblown ribbon", starter_requested.emit.bind(outing.token()))
+	if neighbor.id == "bramble" and day >= 7:
+		_offer("Join for tea" if first.toast == "" else "Our toast", func() -> void:
+			_tea = true
+			_said_before = _speech.text
+			refresh())
+	if not project.busy(neighbor.id, day):
+		for key in project.completed:
+			var past: Dictionary = project.PROJECTS[key]
+			if past.who == neighbor.id:
+				var pick: int = project.completed[key]
+				_offer("Remember together · " + past.options[pick], say.bind(past.memory[pick]))
+
+
+func _list_tea(market: Market) -> void:
+	var first := Session.garden.first_days
+	if first.toast != "":
+		var line := "To friends! I tied a blue bow on the table." if first.toast == "friends" else "To the garden! A daisy for the table."
+		var tomorrow := Session.weather.on(Session.clock.day + 1)
+		say(line + (" Rain tomorrow. Listen for frogs by the pond." if tomorrow.is_wet() else " Tomorrow, try the pond path with your camera."))
+		_options.add_child(CozyTheme.note("Thank you for the %s!" % Species.find(first.offering).item if first.offering != "" else "Your company was enough."))
+		return
+	say(first.memory() + " Shall we raise our cups?")
+	for who: String in first.TOASTS:
+		_offer("To friends!" if who == "friends" else "To the garden!", starter_requested.emit.bind(who))
+	if first.offering != "":
+		_options.add_child(CozyTheme.note("One %s for the table. Thank you!" % Species.find(first.offering).item))
+	elif Session.may_trade(Session.own_id()):
+		var shown := 0
+		for crop: String in market.stores:
+			if market.spare(crop) > 0 and shown < 4:
+				shown += 1
+				_offer("Share one %s before the toast" % Species.find(crop).item, starter_requested.emit.bind("bring/" + crop))
+
+
+func _show_wish(market: Market) -> void:
+	var request := market.requests[neighbor.id]
+	var species := Species.find(request["species"])
+	var have := market.count_of(species.id)
+	_wish_words.text = neighbor.request_text(market)
+	_wish_note.text = StallCard.wish_terms(request, have)
+	_give.text = "Hand over %d" % request["count"]
+	_give.disabled = have < request["count"] or not Session.may_trade(Session.own_id())
+
+
+func _toggle_story() -> void:
+	if not _telling:
+		_said_before = _speech.text
+	_telling = not _telling
+	if not _telling:
+		_speech.text = _said_before
+	refresh()
+	if not _telling:
+		_story.grab_focus()
+
+
+func _advance_story() -> void:
+	var stage: int = Session.garden.market.stories.get(neighbor.id, STORIES.INTRO)
+	if stage in [STORIES.INTRO, STORIES.RETURN]:
+		story_requested.emit(neighbor.id, stage)
+
+
+func _story_page(market: Market, stage: int) -> void:
+	var tale: Dictionary = STORIES.TALES[neighbor.id]
+	match neighbor.id:
+		"pip": _keepsake.texture = ToolIcons.plant(Species.find("calendula"), 76)
+		"bramble": _keepsake.texture = ToolIcons.item("pie_pumpkin", 76)
+		"burdock": _keepsake.texture = ToolIcons.item("wood", 76)
+		"wren": _keepsake.texture = ToolIcons.item("wind_bells", 76)
+	match stage:
+		STORIES.INTRO:
+			_speech.text = tale.opening
+			_chapter.text = "How can I help?"
+		STORIES.SEARCH:
+			_speech.text = tale.clue
+			_note.text = Controls.fill("Face the %s and press {interact}.") % tale.item
+		STORIES.RETURN:
+			_speech.text = tale.returning
+			_chapter.text = "Let's do it!"
+		STORIES.RESTORED:
+			_speech.text = tale.finish
+			_note.text = "Grand Botanical Garden · %d of 4 restored. Visit the bell by the market path." % STORIES.restored(market.stories)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact")):
+		get_viewport().set_input_as_handled()
+		step_back()
+
+
+func step_back() -> void:
+	if _telling:
+		_toggle_story()
+	elif _tea:
+		_tea = false
+		say(_said_before)
+		refresh()
+	else:
+		close()

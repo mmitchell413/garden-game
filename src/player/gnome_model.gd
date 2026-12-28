@@ -27,12 +27,16 @@ const STROKE_SECONDS := 2.6
 const STRIDE := 5.2
 const SWING_SECONDS := ToolModel.SWING_SECONDS
 
+## From the hand to the middle of a lantern in it.
+const LANTERN_DROP := Vector3(0.0, -0.2, 0.0)
 # Let the cuffs clear the belt when the arms hang at rest.
 const REST_SPREAD := 0.49
 const SHOULDER := Vector3(0.213, 0.65, 0.0)
 
 ## Tops with bones for their sleeves.
 static var _tops: Dictionary[PackedScene, ArrayMesh] = {}
+## A light to carry in the left hand. It hangs upright and lifts the arm while it is visible.
+var lantern: Node3D
 var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _gloves: Array[MeshInstance3D] = []
@@ -45,6 +49,7 @@ var _swing := 0.0
 var _wave_left := 0.0
 var _brush_left := 0.0
 var _stroke_left := 0.0
+var _aside := 0.0
 var _wanted := -1
 var _tool := -1
 var _held: ToolModel
@@ -52,6 +57,17 @@ var _swing_left := 0.0
 var _stroke := ToolModel.Stroke.new()
 var _strike_grip := Vector3.ZERO
 var _strike_angles := Vector3.ZERO
+
+
+## Turns only the head, for a look at somebody in passing.
+func look_aside(yaw: float) -> void:
+	if _head:
+		_aside = lerpf(_aside, yaw, 0.12)
+		_head.rotation.y += _aside
+
+
+func is_busy() -> bool:
+	return _stroke_left > 0.0
 
 
 ## Takes a profile from GnomeProfile, or as much of one as is known. Neighbors bring colors of
@@ -339,6 +355,10 @@ func animate(delta: float, speed: float, look_pitch: float) -> void:
 		if not _held:
 			hand.position = Vector3(-0.010, -0.321, -0.004)
 			hand.basis = Basis.IDENTITY * 1.3
+	if lantern and lantern.visible:
+		_arms[0].basis = Basis.from_euler(Vector3(0.95 + 0.05 * step, 0, -0.42))
+		lantern.position = _torso.transform * _arms[0].transform * Vector3(0.0, -0.36, 0.0) + LANTERN_DROP
+		lantern.rotation = Vector3(0.12 * step, 0, 0.06 * step)
 	_pose_coat()
 
 

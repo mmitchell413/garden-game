@@ -199,7 +199,7 @@ func act(request: String, feet: Vector2, map: MapData, day: int, hour: float) ->
 	if current == "":
 		return {}
 	var p: Dictionary = PROJECTS[current]
-	if busy(p.who, day) and map.neighbor_near(feet) == p.who:
+	if busy(p.who, day) and NeighborDay.can_meet(p.who, feet, map):
 		for i in 2:
 			if request == token(i):
 				choice = i

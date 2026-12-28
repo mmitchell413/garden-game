@@ -5,6 +5,7 @@ extends Node3D
 
 signal picked_tool
 signal talked(neighbor: String)
+signal used_box(neighbor: String)
 signal reached_mailbox
 signal found_unnamed(variety: String)
 signal reached_tunnel
@@ -58,6 +59,8 @@ var seat_target := Vector2i.ZERO
 var pet_target := ""
 ## The neighbor close enough to talk to, or "".
 var neighbor := ""
+## A stall close by whose keeper is away, or "".
+var closed_stall := ""
 ## The plant in view whose flowers a brush would help now, or 0.
 var brush_target := 0
 ## How many plants one round with the brush would help.
@@ -178,6 +181,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("interact"):
 			if Session.aiming.x:
 				Session.play_game(Session.aiming.x, Session.aiming.y, _gnome.position)
+			elif neighbor != "":
+				talked.emit(neighbor)
 			else:
 				Session.stand_up()
 		return
@@ -197,6 +202,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_look()
 		elif neighbor != "":
 			talked.emit(neighbor)
+		elif closed_stall != "":
+			used_box.emit(closed_stall)
 		elif is_at_tunnel:
 			reached_tunnel.emit()
 		elif Session.aiming.x:
@@ -296,8 +303,20 @@ func _next_packet() -> void:
 
 ## Turns to talk, with the neighbor to the left of the view and room for words on the right.
 func face_neighbor(id: String) -> void:
-	var stand := Place.here.map().stalls[id]
-	var toward := stand + (stand - Place.here.map().market).normalized() * MapData.TO_NEIGHBOR - Vector2(_gnome.position.x, _gnome.position.z)
+	var where := NeighborDay.now(id)
+	if where["at"] == NeighborDay.At.HOME:
+		var home := NeighborDay.home_pose(id).origin
+		_face_beside(Vector2(MapData.ROOM.x + home.x, MapData.ROOM.z + home.z))
+	else:
+		_face_beside(where["spot"])
+
+
+func face_stall(id: String) -> void:
+	_face_beside(NeighborDay.way(Place.here, id, "home")[0])
+
+
+func _face_beside(spot: Vector2) -> void:
+	var toward := spot - Vector2(_gnome.position.x, _gnome.position.z)
 	_gnome.face(atan2(-toward.x, -toward.y) - ASIDE)
 	_gnome.pitch = 0.02
 
@@ -347,6 +366,10 @@ func _room_input(event: InputEvent) -> void:
 		elif visiting != "":
 			if _near_desk():
 				_note_open = not _note_open
+			elif neighbor != "":
+				talked.emit(neighbor)
+			elif seat_target != Session.NO_SEAT:
+				Session.sit(seat_target.x, seat_target.y)
 			elif pet_target != "":
 				Session.stroke_pet(pet_target)
 		elif _at_bed:
@@ -394,7 +417,9 @@ func room_prompt() -> String:
 		var owner := Neighbor.find(visiting)
 		if _near_desk():
 			return "{interact}   Read %s’s note" % owner.title
-		return pet_prompt()
+		if neighbor != "":
+			return "{interact}   Talk to %s" % owner.title
+		return "{interact}   Sit down" if seat_target != Session.NO_SEAT else pet_prompt()
 	if _at_bed:
 		return "{interact}   Sleep until morning"
 	if Session.aiming.x:
@@ -445,12 +470,22 @@ func game_prompt() -> String:
 
 ## The free seat that is closest to where the gnome looks.
 func _find_seat() -> Vector2i:
-	if is_reading or is_building or _gnome.is_sitting or visiting != "" or Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED or Session.is_in_bed(_gnome.peer_id):
+	if is_reading or is_building or _gnome.is_sitting or Controls.mouse_mode != Input.MOUSE_MODE_CAPTURED or Session.is_in_bed(_gnome.peer_id):
 		return Session.NO_SEAT
 	var best := Session.NO_SEAT
 	var nearest := SEAT_DISTANCE
 	var ahead := -global_basis.z
 	var pieces := Session.garden.layout.pieces
+	if visiting != "":
+		for i: int in NeighborDay.SEATS[visiting].size():
+			var place := NeighborDay.seat_place(visiting, i)
+			var at := NeighborDay.seat_pose(place).origin
+			var offset := Vector2(at.x - _gnome.position.x, at.z - _gnome.position.z)
+			var is_kept: bool = NeighborDay.rests(visiting) and i == NeighborDay.SEATS[visiting].size() - 1 and NeighborDay.now(visiting)["at"] == NeighborDay.At.HOME
+			if not is_kept and offset.length() < nearest and Vector2(ahead.x, ahead.z).normalized().dot(offset.normalized()) > 0.6 and not Session.seated.values().has(place):
+				nearest = offset.length()
+				best = place
+		return best
 	for id in pieces:
 		if not DecorSpots.is_free(pieces[id]) or DecorSpots.place_of(pieces[id]).distance_to(_gnome.position) > SEAT_DISTANCE + 1.0:
 			continue
@@ -500,7 +535,8 @@ func _look() -> void:
 		is_at_door = false
 		is_at_mailbox = false
 		is_at_tunnel = false
-		neighbor = ""
+		neighbor = NeighborDay.near(_gnome.position) if free_to_look else ""
+		closed_stall = ""
 		target = {}
 		brush_target = 0
 		cross_target = null
@@ -520,7 +556,8 @@ func _look() -> void:
 		var id := Place.here.map().home_near(feet)
 		if id != "" and _is_facing(Place.here.map().homes[id]):
 			doorstep = id
-	neighbor = Place.here.map().neighbor_near(feet) if is_playing else ""
+	neighbor = NeighborDay.near(_gnome.position) if is_playing else ""
+	closed_stall = Place.here.map().neighbor_near(feet) if is_playing and neighbor == "" else ""
 	is_at_tunnel = is_playing and Place.here.map().is_at_tunnel(feet) and _is_facing(Place.here.map().tunnel)
 	target = _beds.look_at_soil(global_position, -global_basis.z, tool) if is_playing else {}
 	var brushed: Array[int] = []

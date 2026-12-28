@@ -163,6 +163,8 @@ static func windows(tree: SceneTree) -> Array:
 				found.append("menu: %s, %s" % [on_screen.menu.section, on_screen.menu.page])
 			if on_screen._stall.visible:
 				found.append("stall")
+			if on_screen._talk.visible:
+				found.append("talk")
 			if on_screen._travel.visible:
 				found.append("travel")
 			if on_screen._mail.visible:

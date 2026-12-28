@@ -369,6 +369,7 @@ func _list_screens() -> void:
 			_leaf(branch, GardenMenu.SECTIONS[id][2][page], _show_card.bind(func(hud: Hud) -> void: hud.open_menu(id, page)))
 	var stalls := _branch("At the stalls")
 	for neighbor in Neighbor.all():
+		_leaf(stalls, "Talking to " + neighbor.title, _show_card.bind(func(hud: Hud) -> void: hud._open_talk(neighbor.id)))
 		_leaf(stalls, neighbor.title, _show_card.bind(func(hud: Hud) -> void: hud._open_stall(neighbor.id)))
 	var others := _branch("In the garden")
 	_leaf(others, "Mailbox", _show_card.bind(func(hud: Hud) -> void: hud._open_mail()))

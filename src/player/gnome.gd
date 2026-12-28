@@ -283,7 +283,7 @@ func _physics_process(delta: float) -> void:
 ## Session decides who sits where, for everybody at once.
 func _match_seat() -> void:
 	var place: Vector2i = Session.seated.get(peer_id, Session.NO_SEAT)
-	var sits := place != Session.NO_SEAT and Session.garden.layout.pieces.has(place.x)
+	var sits := place != Session.NO_SEAT and (NeighborDay.has_seat(place) or Session.garden.layout.pieces.has(place.x))
 	if sits == is_sitting:
 		return
 	is_sitting = sits
@@ -303,6 +303,8 @@ func _match_seat() -> void:
 ## The seat in the world, without any rocking.
 func _seat() -> Transform3D:
 	var place: Vector2i = Session.seated[peer_id]
+	if NeighborDay.has_seat(place):
+		return NeighborDay.seat_pose(place)
 	var piece := Session.garden.layout.pieces[place.x]
 	return BuildView.pose_of(piece) * DecorSpots.seat_of(PieceKind.find(piece["kind"]), place.y)
 

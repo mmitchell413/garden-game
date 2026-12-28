@@ -51,6 +51,7 @@ var _bedtime_words := Label.new()
 var _sky_icon := TextureRect.new()
 var _sky_words := Label.new()
 var _stall := StallCard.new()
+var _talk := TalkCard.new()
 var menu := GardenMenu.new()
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const POUR_SECONDS := 1.25
@@ -188,10 +189,18 @@ func _ready() -> void:
 	side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side.add_theme_constant_override("margin_right", 28)
-	_stall.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_stall.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for card: Control in [_stall, _talk]:
+		card.size_flags_horizontal = Control.SIZE_SHRINK_END
+		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		side.add_child(card)
 	_stall.closed.connect(_on_card_closed)
-	side.add_child(_stall)
+	_talk.closed.connect(func() -> void:
+		if not _stall.visible:
+			_on_card_closed())
+	_talk.stall_wanted.connect(func(who: String) -> void:
+		_open_stall(who)
+		_talk.close()
+		Session.is_talking = true)
 	add_child(side)
 
 	_bedtime.color = Color(0.11, 0.1, 0.2, 0.82)
@@ -242,9 +251,9 @@ func _ready() -> void:
 	Session.arrived.connect(_on_arrived)
 	Controls.changed.connect(_rename_keys)
 	Settings.changed.connect(_match_words)
-	_stall.starter_requested.connect(func(action: String) -> void:
+	_talk.starter_requested.connect(func(action: String) -> void:
 		Session.discover(action, Vector2(_belt.global_position.x, _belt.global_position.z)))
-	_stall.story_requested.connect(func(who: String, stage: int) -> void:
+	_talk.story_requested.connect(func(who: String, stage: int) -> void:
 		Session.story_action(who, stage, Vector2(_belt.global_position.x, _belt.global_position.z)))
 	Session.garden_changed.connect(_celebrate)
 	Session.garden_replaced.connect(func() -> void:
@@ -264,7 +273,8 @@ func begin(gnome: Gnome) -> void:
 	menu.follow_gnome(_builder, _guide)
 	_toolbar.use_belt(_belt)
 	_build_bar.use_builder(_builder)
-	_belt.talked.connect(_open_stall)
+	_belt.talked.connect(_open_talk)
+	_belt.used_box.connect(_open_stall.bind(true))
 	_belt.room_changed.connect(_match_builder)
 	_belt.reached_mailbox.connect(_open_mail)
 	_belt.found_unnamed.connect(_open_naming)
@@ -437,12 +447,21 @@ func _show_purse() -> void:
 	_purse.text = TravelCard.grouped(coins)
 
 
-func _open_stall(neighbor: String) -> void:
+func _open_talk(neighbor: String) -> void:
 	_belt.face_neighbor(neighbor)
 	_belt.is_reading = true
-	_stall.open(neighbor)
-	var stand := Place.here.map().stalls[neighbor]
-	Sounds.speak(neighbor, Place.here.map().on_ground(stand) + Vector3.UP)
+	_talk.open(neighbor)
+	Sounds.speak(neighbor, _belt.global_position + Vector3.UP)
+	_match_builder()
+	card_opened.emit()
+
+
+func _open_stall(neighbor: String, away := false) -> void:
+	if away:
+		_belt.face_stall(neighbor)
+		Sounds.play("page", -3.0)
+	_belt.is_reading = true
+	_stall.open(neighbor, away)
 	_match_builder()
 	card_opened.emit()
 
@@ -481,12 +500,13 @@ func _open_travel() -> void:
 
 
 func is_card_open() -> bool:
-	return menu.visible or _stall.visible or _travel.visible or _mail.visible or _naming.visible
+	return menu.visible or _stall.visible or _talk.visible or _travel.visible or _mail.visible or _naming.visible
 
 
 func close_cards() -> void:
 	menu.close()
 	_stall.close()
+	_talk.close()
 	_travel.close()
 	_mail.close()
 	_is_from_journal = false
@@ -547,8 +567,6 @@ func _celebrate(patch: Dictionary) -> void:
 		if not patch.has("wind_song"):
 			Sounds.play("songbird" if patch.find == "lift" else "cue_discover", -5.0)
 		_show_toast(patch.discovery, patch.has("local_find") or patch.find in ["look", "job", "ground"])
-		if _stall.visible and _stall.neighbor.id == "bramble" and patch.find in ["pot", "share"]:
-			_stall.say(patch.discovery)
 	if patch.get("stump") == Session.own_id():
 		Sounds.play("cue_discover", -5.0)
 		_show_toast("You left %d pinecones on the stump.\nStay a moment and see who comes." % Market.HAZEL_CONES)
@@ -685,6 +703,8 @@ func _celebrate(patch: Dictionary) -> void:
 func _on_told(text: String) -> void:
 	if _stall.visible:
 		_stall.say(text)
+	elif _talk.visible:
+		_talk.say(text)
 	elif _travel.visible:
 		_travel.say(text)
 	elif menu.visible:
@@ -1175,6 +1195,8 @@ func _prompt_text() -> String:
 	if Session.seated.has(Session.own_id()):
 		if Session.aiming.x:
 			return _belt.game_prompt()
+		if _belt.neighbor != "" and _belt.visiting != "":
+			return "{interact}   Talk to %s\n{jump}   Get up" % Neighbor.find(_belt.neighbor).title
 		return "{interact}   Get up" if _rested < REST_SECONDS else ""
 	if _belt.indoors():
 		return _belt.room_prompt()
@@ -1245,11 +1267,14 @@ func _prompt_text() -> String:
 	if _belt.is_at_mailbox:
 		return "{interact}   Check mailbox" if Session.garden.market.post.pending.is_empty() else "{interact}   Read new mail"
 	if _belt.doorstep != "":
-		return "{interact}   Visit %s’s home" % Neighbor.find(_belt.doorstep).title
+		var is_in: bool = NeighborDay.now(_belt.doorstep)["at"] == NeighborDay.At.HOME
+		return ("{interact}   Knock at %s’s door" if is_in else "{interact}   Look in at %s’s home") % Neighbor.find(_belt.doorstep).title
 	if _belt.is_at_door:
 		return "{interact}   Enter cottage"
 	if _belt.neighbor != "":
 		return "{interact}   Talk to %s" % Neighbor.find(_belt.neighbor).title
+	if _belt.closed_stall != "":
+		return "{interact}   Use %s’s honesty box" % Neighbor.find(_belt.closed_stall).title
 	if _belt.is_at_tunnel:
 		return "{interact}   Take the Mole Road to another garden"
 	if Session.aiming.x:
