@@ -1233,7 +1233,12 @@ func _test_inventory() -> void:
 	for kind in RawMaterial.all():
 		market.materials[kind.id] = market.materials.get(kind.id, 0)
 	menu.open("inventory", "craft")
-	_equal(craft._tiles.size(), recipes.size(), "every recipe is listed once all materials are known")
+	_check("willow_basket" in craft._ids and not "dog_cushion" in craft._ids, "nothing is made for a companion you have not met")
+	market.befriend("junior")
+	market.befriend("pebble")
+	market.clover_days = maxi(market.clover_days, 1)
+	menu.open("inventory", "craft")
+	_equal(craft._tiles.size(), recipes.size(), "every recipe is listed once all materials and companions are known")
 	_check(craft._list.get_child_count() > 12, "in sorts, each with a heading")
 	market.materials = {"clay": 2}
 	market.stores = {}

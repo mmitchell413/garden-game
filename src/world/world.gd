@@ -5,6 +5,11 @@ extends Node3D
 ## backdrop for the menu.
 
 const SPAWN_SPREAD := 1.3
+## How near its gnome a landing rail has to be for Clover, how far off the gnome can go before she
+## leaves it, and how high its branch is.
+const RAIL_REACH := 6.0
+const RAIL_LEASH := 8.0
+const RAIL_HEIGHT := 0.96
 ## The menu shows a slow stroll around the garden at this hour.
 const BACKDROP_HOUR := 9.2
 const MARKET_EARSHOT := 3.0
@@ -39,7 +44,8 @@ var _perch_time := 0.0
 var _robin := Robin.new()
 var _zen := Zen.new()
 var _junior := Junior.new()
-var _pets: Array[Pet] = [_junior, _zen]
+var _pebble := Pebble.new()
+var _pets: Array[Pet] = [_junior, _zen, _pebble]
 var _pet_wait: Dictionary[String, float] = {}
 var _pet_told: Dictionary[String, Dictionary] = {}
 var _soundscape := Soundscape.new()
@@ -50,7 +56,7 @@ var _backdrop_time := 0.0
 
 
 func _ready() -> void:
-	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _clover, _junior, _zen, _backdrop_camera]:
+	for piece: Node3D in [_beds, _built, _sky, _weather, _robin, _clover, _junior, _zen, _pebble, _backdrop_camera]:
 		add_child(piece)
 	for pet in _pets:
 		pet.others = _pets.filter(func(other: Pet) -> bool: return other != pet)
@@ -145,9 +151,9 @@ func _match_place() -> void:
 		_grounds.waters = ground.stream_materials
 		_grounds.build(_map, ground.ground_material, _backdrop)
 	if _grounds:
-		wildlife.settle(_grounds.trunks(), _grounds.thickets())
+		wildlife.settle(_grounds.trunks(), _grounds.thickets(), _grounds.seats())
 	else:
-		wildlife.settle([], [])
+		wildlife.settle([], [], [] as Array[Vector3])
 	_zen.wildlife = wildlife
 	_junior.haunts = wildlife.land()
 	_nodes = NodesView.new()
@@ -229,7 +235,7 @@ func photo_focus(camera: Camera3D, crop: Rect2) -> Dictionary:
 func portrait_subject(camera: Camera3D, crop: Rect2) -> String:
 	var candidates := {
 		_clover: ["Clover", 0.31, 0.64], _zen: ["Zen", 0.6, 1.2],
-		_junior: ["Junior", 0.85, 1.7],
+		_junior: ["Junior", 0.85, 1.7], _pebble: ["Pebble", 0.24, 0.55],
 		_scenery._visitors._snail: ["Snail", 0.08, 0.17],
 	}
 	var best := ""
@@ -325,6 +331,26 @@ func _guide_perch(gnome: Gnome) -> Vector3:
 	return Vector3.INF
 
 
+## Clover's own rail, when somebody works close to one.
+func _landing_rail(gnome: Gnome) -> Vector3:
+	if _is_rail(_clover.landing()) and _clover.landing().distance_to(gnome.position) < RAIL_LEASH:
+		return _clover.landing()
+	var nearest := RAIL_REACH
+	var rail := Vector3.INF
+	for piece: Dictionary in Session.garden.layout.pieces.values():
+		if piece["kind"] == "landing_rail":
+			var top := DecorSpots.place_of(piece) + Vector3.UP * RAIL_HEIGHT
+			if top.distance_to(gnome.position) < nearest:
+				nearest = top.distance_to(gnome.position)
+				rail = top
+	return rail
+
+
+static func _is_rail(top: Vector3) -> bool:
+	return top.is_finite() and Session.garden.layout.pieces.values().any(func(piece: Dictionary) -> bool:
+		return piece["kind"] == "landing_rail" and DecorSpots.place_of(piece).distance_to(top - Vector3.UP * RAIL_HEIGHT) < 0.1)
+
+
 func _reset_companions() -> void:
 	_clover.rest()
 	for pet in _pets:
@@ -376,7 +402,8 @@ func _mind_pet(pet: Pet, delta: float) -> void:
 		return
 	var market := Session.garden.market
 	var is_met := market.has_companion(pet.id)
-	if not (market.companion_here(pet.id) if is_met else Session.is_junior_waiting()):
+	var meeting := Session.meeting_spot(pet.id)
+	if not (market.companion_here(pet.id) if is_met else meeting.is_finite()):
 		if pet.visible:
 			pet.rest()
 			Session.pets.erase(pet.id)
@@ -384,7 +411,7 @@ func _mind_pet(pet: Pet, delta: float) -> void:
 	if not Session.is_host():
 		pet.shadow(_gnomes, delta)
 		return
-	pet.live(_gnomes, _map, delta, market.stay_spot(pet.id) if is_met else _map.on_ground(Market.JUNIOR_SPOT))
+	pet.live(_gnomes, _map, delta, market.stay_spot(pet.id) if is_met else _map.on_ground(meeting))
 	var wait: float = _pet_wait.get(pet.id, 0.0) - delta
 	_pet_wait[pet.id] = wait
 	if not pet.visible or wait > 0.0:
@@ -413,7 +440,12 @@ func _physics_process(delta: float) -> void:
 	if _gnomes.has(_gardener):
 		var gnome := _gnomes[_gardener]
 		var spot := market.stay_spot("clover")
+		if spot.is_finite() and is_equal_approx(spot.y, _map.on_ground(Vector2(spot.x, spot.z)).y + RAIL_HEIGHT) and not _is_rail(spot):
+			# She was told to stay on a rail that has been packed up.
+			spot.y -= RAIL_HEIGHT
 		var perch := spot if spot.is_finite() else _guide_perch(gnome)
+		if not perch.is_finite():
+			perch = _landing_rail(gnome)
 		_clover.follow(gnome, _map, market.bond(), delta, perch, spot.is_finite())
 
 

@@ -75,7 +75,9 @@ void fragment() {
 		dye = mix(tint, trim, smoothstep(0.5 - soft, 0.5 + soft, UV2.x));
 	}
 	vec3 base = COLOR.rgb * garden_pigment(dye);
-	if (finish == WILDLIFE && UV.x > 69.5) {
+	if (finish == WILDLIFE && UV.x > 73.5) {
+		base = starry_shell(COLOR.rgb, UV, UV2);
+	} else if (finish == WILDLIFE && UV.x > 69.5) {
 		base = golden(COLOR.rgb, UV, UV2);
 	} else if (finish == WILDLIFE && UV.x > 59.5) {
 		base = tuxedo(COLOR.rgb, UV, UV2);

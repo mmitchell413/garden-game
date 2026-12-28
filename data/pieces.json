@@ -563,5 +563,45 @@
 	"woolly_footstool": {
 		"name": "woolly footstool", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "seats": [[0, 0.37, 0, 0]], "foot": [0.66, 0.56],
 		"cost": 0, "craft": {"wool": 4, "wood": 2}, "note": "Three parts goat, one part stool."
+	},
+	"willow_basket": {
+		"name": "willow cat basket", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["zen", 4],
+		"leans": true, "tall": 0.34, "foot": [1.76, 1.64], "cost": 0, "craft": {"willow": 5, "clay": 1},
+		"note": "Zen naps here when you are close by. The mat is already warm."
+	},
+	"dog_cushion": {
+		"name": "big dog cushion", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["junior", 4],
+		"leans": true, "tall": 0.18, "foot": [1.5, 2.12], "cost": 0, "craft": {"willow": 4, "wood": 1, "pinecone": 1},
+		"note": "Junior flops down here when you are close by. One corner has been chewed and mended."
+	},
+	"landing_rail": {
+		"name": "bird landing rail", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["clover", 4],
+		"tall": 1.1, "outdoors": true, "foot": [1.3, 0.46], "cost": 0, "craft": {"wood": 2, "clay": 1},
+		"note": "Clover lands here when you work close by. The saucer of seeds may have something to do with it."
+	},
+	"zen_portrait": {
+		"name": "portrait of Zen", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["zen", 5],
+		"hangs": true, "tall": 0.82, "foot": [0.7, 0.15], "cost": 0, "craft": {"wood": 2, "clay": 1},
+		"note": "He sat still for it, as cats do. Hangs on a cottage wall."
+	},
+	"junior_portrait": {
+		"name": "portrait of Junior", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["junior", 5],
+		"hangs": true, "tall": 0.82, "foot": [0.7, 0.15], "cost": 0, "craft": {"wood": 2, "clay": 1},
+		"note": "He wagged all the way through. Hangs on a cottage wall."
+	},
+	"clover_portrait": {
+		"name": "portrait of Clover", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["clover", 5],
+		"hangs": true, "tall": 0.82, "foot": [0.7, 0.15], "cost": 0, "craft": {"wood": 2, "clay": 1},
+		"note": "Painted quickly, before she flew off. Hangs on a cottage wall."
+	},
+	"flowerpot_hide": {
+		"name": "flowerpot hideaway", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["pebble", 4],
+		"tall": 0.96, "foot": [1.3, 1.24], "cost": 0, "craft": {"clay": 4, "stone": 1},
+		"note": "Pebble tucks herself in here when you are close by. The pot was cracked anyway."
+	},
+	"pebble_portrait": {
+		"name": "portrait of Pebble", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "friend": ["pebble", 5],
+		"hangs": true, "tall": 0.82, "foot": [0.7, 0.15], "cost": 0, "craft": {"wood": 2, "clay": 1},
+		"note": "She held still for three days. Hangs on a cottage wall."
 	}
 }

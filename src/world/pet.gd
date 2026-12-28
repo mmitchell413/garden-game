@@ -2,10 +2,10 @@ class_name Pet
 extends Node3D
 ## An animal who keeps the gardeners company. The host's game decides where it goes and passes it on,
 ## so everybody sees the same animal. It walks where its gnome has walked, which keeps it off walls
-## and out of the beds, and picks a dry spot close by to rest. Zen and Junior each have habits of
-## their own.
+## and out of the beds, and picks a dry spot close by to rest. Zen, Junior and Pebble each have
+## habits of their own.
 
-enum Mode { REST, STROLL, TRAIL, LEAD }
+enum Mode { REST, STROLL, TRAIL, LEAD, NEST, LEAVE }
 
 const NEAR := 2.1
 ## Farther off than this, or through a door, it has found a way of its own.
@@ -20,6 +20,14 @@ const STEP := 0.4
 const HUSH_SECONDS := 3.0
 ## How much room two animals leave each other.
 const ELBOW_ROOM := 1.15
+## The places made for the animals. Nobody else lies down there.
+const NESTS: Array[String] = ["willow_basket", "dog_cushion", "flowerpot_hide"]
+## It goes to its own place when that is this close to its gnome, and stays there until the gnome is
+## farther off than the leash.
+const NEST_REACH := 7.5
+const NEST_LEASH := 10.0
+## Seconds before it wants to go there again.
+const NEST_WAIT := 50.0
 
 ## The name in Market.COMPANIONS.
 var id := ""
@@ -31,10 +39,25 @@ var half_length := 0.36
 ## Seconds without a move from its gnome before it lies down, and before it falls asleep.
 var lie_after := 26.0
 var sleep_after := 55.0
+## How fast it strolls, comes along, trots after its gnome and runs to catch up.
+var paces: Array[float] = [1.35, 1.6, 3.9, 6.6]
+## Where its eyes are, for looking at things.
+var eyes_at := Vector3(0.0, 0.95, -0.4)
 ## Which side of a gnome it likes best: -1 left, 1 right.
 var side := -1.0
 ## A camera this close would look through it.
 var too_close := 0.62
+## The kind of piece that is its own place to lie, and where it lies on that.
+var nest_kind := ""
+var nest_spot := Vector3.ZERO
+## How close it comes to a turn on its way before it goes on to the next one.
+var cuts_corners := 0.35
+## Farther off than this it simply turns up beside its gnome.
+var lost_at := LOST
+## How high above the ground it needs an open way.
+var needs_open: Array[float] = [0.42, 0.95]
+## How far in front of its nest it goes in and out, or 0 where every side is open.
+var nest_door := 0.0
 ## The other animals, whom it leaves some room.
 var others: Array[Pet] = []
 ## The player it keeps company: whoever last waved to it or stroked it.
@@ -59,6 +82,10 @@ var _slope := 0.0
 var _look_again := 0.0
 var _glance := 0.0
 var _turn_to := NAN
+var _nest_id := 0
+var _nest_at := Vector3.INF
+var _nest_yaw := 0.0
+var _nest_wait := 15.0
 var _friend_at := Vector3.INF
 var _was_at: Dictionary[int, Vector3] = {}
 var _state := {}
@@ -100,6 +127,11 @@ func _lead(gnome: Gnome, map: MapData, _away: float, _delta: float) -> void:
 	_set_off(gnome, map)
 
 
+## How far its gnome may go before it gets up.
+func _leash_now() -> float:
+	return leash
+
+
 ## Poses that end once somebody strokes it.
 func _is_busy() -> bool:
 	return model.pose in [PetModel.Pose.STAND, PetModel.Pose.GROOM, PetModel.Pose.STRETCH, PetModel.Pose.SNIFF, PetModel.Pose.BOW, PetModel.Pose.SHAKE]
@@ -123,6 +155,8 @@ func rest() -> void:
 	_calm = 0.0
 	_turn_to = NAN
 	stare_at = Vector3.INF
+	_nest_at = Vector3.INF
+	_nest_wait = 15.0
 
 
 ## Somebody waved, so it comes over.
@@ -130,9 +164,17 @@ func call_over(id: int) -> void:
 	friend = id
 	if not visible:
 		return
+	if _mode == Mode.NEST:
+		_mode = Mode.REST
 	if _mode == Mode.REST:
 		_calm = 0.0
 		_left = 0.0
+	if _is_shut_in():
+		# It has to find its way out first.
+		_settle(PetModel.Pose.STRETCH, STRETCH_SECONDS)
+	else:
+		_nest_at = Vector3.INF
+	_nest_wait = NEST_WAIT
 	_glance = 3.0
 	if _hush <= 0.0:
 		_hush = HUSH_SECONDS
@@ -194,8 +236,8 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 		_calm += delta
 		_left -= delta
 		var pose := PetModel.Pose.SLEEP if _calm >= sleep_after else PetModel.Pose.LIE if _calm >= lie_after else PetModel.Pose.SIT
-		if model.pose == PetModel.Pose.BELLY and _left > 0.0:
-			pose = PetModel.Pose.BELLY
+		if model.pose in [PetModel.Pose.BELLY, PetModel.Pose.TUCK] and _left > 0.0:
+			pose = model.pose
 		if _mode != Mode.REST or model.pose != pose:
 			_settle(pose, 6.0)
 		_turn(delta)
@@ -217,7 +259,7 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 	var is_moving := before.distance_to(gnome.position) > 0.6 * delta
 	_calm = 0.0 if is_moving else _calm + delta
 	var away := _flat(position, gnome.position)
-	if not _is_here or away > LOST or absf(position.y - gnome.position.y) > 5.0:
+	if not _is_here or away > lost_at or absf(position.y - gnome.position.y) > 5.0:
 		_turn_up(gnome, map)
 		away = _flat(position, gnome.position)
 	match _mode:
@@ -227,7 +269,11 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 			if away > leash + 1.2:
 				_set_off(gnome, map)
 			else:
-				_walk(delta, 1.35)
+				_walk(delta, paces[0])
+		Mode.LEAVE:
+			_walk(delta, paces[1])
+		Mode.NEST:
+			_go_to_nest(gnome, map, away, delta)
 		Mode.LEAD:
 			_lead(gnome, map, away, delta)
 		Mode.TRAIL when _follows != gnome.peer_id:
@@ -269,6 +315,7 @@ func _turn_up(gnome: Gnome, map: MapData) -> void:
 	position = spot if spot.is_finite() else gnome.position + gnome.basis * Vector3(-0.9, 0.0, 0.5)
 	rotation.y = _towards(gnome) + 0.5
 	_is_here = true
+	_nest_at = Vector3.INF
 	_path.clear()
 	_speed = 0.0
 	_settle(PetModel.Pose.SIT, 6.0)
@@ -286,6 +333,13 @@ func _settle(pose: PetModel.Pose, seconds: float) -> void:
 func _stay(gnome: Gnome, map: MapData, away: float, is_moving: bool, delta: float) -> void:
 	_speed = move_toward(_speed, 0.0, 9.0 * delta)
 	_left -= delta
+	var is_nested := _is_in_nest()
+	if is_nested and not _nest_is_there():
+		_left = 0.0
+		_nest_at = Vector3.INF
+		is_nested = false
+	_nest_wait -= delta
+	var reach := NEST_LEASH if is_nested else _leash_now()
 	if _pet_left > 0.0:
 		# Nobody gets up in the middle of this.
 		_left = maxf(_left, 2.0)
@@ -293,16 +347,16 @@ func _stay(gnome: Gnome, map: MapData, away: float, is_moving: bool, delta: floa
 			_calm = 0.0
 		if _is_busy():
 			model.pose = PetModel.Pose.SIT
-		if away < leash + 1.0:
+		if away < reach + 1.0:
 			_turn(delta)
 			return
 	if model.pose == PetModel.Pose.STRETCH:
 		# It gets up early for a gnome in a hurry.
-		if _left <= 0.0 or away > leash + 1.5:
+		if _left <= 0.0 or away > reach + 1.5:
 			_set_off(gnome, map)
 		return
-	if away > leash:
-		if model.pose in [PetModel.Pose.LIE, PetModel.Pose.SLEEP] and away < 7.0:
+	if away > reach:
+		if model.pose in [PetModel.Pose.LIE, PetModel.Pose.SLEEP] and away < maxf(7.0, reach + 0.5):
 			_settle(PetModel.Pose.STRETCH, STRETCH_SECONDS)
 		else:
 			_set_off(gnome, map)
@@ -315,8 +369,14 @@ func _stay(gnome: Gnome, map: MapData, away: float, is_moving: bool, delta: floa
 		return
 	if _left > 0.0:
 		return
-	var night := SkyRig.darkness(Session.clock.hour) > 0.5
-	var patience := 0.5 if night else 1.0
+	var patience := 0.5 if SkyRig.darkness(Session.clock.hour) > 0.5 else 1.0
+	if is_nested:
+		_doze(patience)
+		return
+	if _nest_wait <= 0.0 and model.pose not in [PetModel.Pose.BELLY, PetModel.Pose.SHAKE]:
+		_nest_wait = 8.0
+		if (_calm > lie_after * 0.5 * patience or _dice.randf() < 0.35) and _head_for_nest(gnome, map):
+			return
 	if _calm > sleep_after * patience:
 		_settle(PetModel.Pose.SLEEP, 6.0)
 	elif _calm > lie_after * patience:
@@ -325,12 +385,121 @@ func _stay(gnome: Gnome, map: MapData, away: float, is_moving: bool, delta: floa
 		_find_something(gnome, map)
 
 
+func _is_in_nest() -> bool:
+	return _nest_at.is_finite() and _flat(position, _nest_at) < 0.3
+
+
+## Somebody can pack it up or move it at any time.
+func _nest_is_there() -> bool:
+	var piece: Dictionary = Session.garden.layout.pieces.get(_nest_id, {})
+	return piece.get("kind") == nest_kind and _flat(_lying_on(piece), _nest_at) < 0.05 and absf(angle_difference(piece["turn"] + PI, _nest_yaw)) < 0.05
+
+
+## Whether it lies in a nest with only one way out. It can also have been told to stay there earlier.
+func _is_shut_in() -> bool:
+	if nest_door <= 0.0:
+		return false
+	if _is_in_nest():
+		return _nest_is_there()
+	for piece_id in Session.garden.layout.pieces:
+		var piece := Session.garden.layout.pieces[piece_id]
+		if piece["kind"] == nest_kind and _flat(position, _lying_on(piece)) < 0.3 and absf(position.y - _lying_on(piece).y) < 1.0:
+			_nest_id = piece_id
+			_nest_at = _lying_on(piece)
+			_nest_yaw = piece["turn"] + PI
+			return true
+	return false
+
+
+func _lying_on(piece: Dictionary) -> Vector3:
+	return DecorSpots.place_of(piece) + Basis(Vector3.UP, piece["turn"]) * nest_spot
+
+
+## Sets off to its own place, if that is near its gnome and there is an open way.
+func _head_for_nest(gnome: Gnome, map: MapData) -> bool:
+	var pieces := Session.garden.layout.pieces
+	var nearest := NEST_REACH
+	_nest_at = Vector3.INF
+	for piece_id in pieces:
+		var piece := pieces[piece_id]
+		if piece["kind"] != nest_kind or piece["inside"] != _is_indoors(position):
+			continue
+		var spot := _lying_on(piece)
+		var gap := _flat(spot, gnome.position)
+		if gap < nearest and gap > 0.8 and others.all(func(other: Pet) -> bool: return not other.visible or _flat(other.position, spot) > 0.9):
+			nearest = gap
+			_nest_id = piece_id
+			_nest_at = spot
+			_nest_yaw = piece["turn"] + PI
+	if not _nest_at.is_finite():
+		return false
+	_nest_at = _ground(_nest_at, _nest_at.y)
+	if not _nest_at.is_finite():
+		return false
+	if nest_door > 0.0:
+		# There is only one way in.
+		var door := _door_of(_nest_at, _nest_yaw)
+		if not door.is_finite() or not can_walk(position, door, map) or not can_walk(door, _nest_at, map):
+			_nest_at = Vector3.INF
+			return false
+		_path.assign([door, _nest_at])
+	elif can_walk(position, _nest_at, map):
+		_path.assign([_nest_at])
+	elif can_walk(position, gnome.position, map) and can_walk(gnome.position, _nest_at, map):
+		_path.assign([gnome.position, _nest_at])
+	else:
+		_nest_at = Vector3.INF
+		return false
+	_mode = Mode.NEST
+	_stuck = 0.0
+	return true
+
+
+## An open place in front of a nest with walls, on the side it looks out of.
+func _door_of(nest: Vector3, yaw: float) -> Vector3:
+	return _ground(nest + Vector3.FORWARD.rotated(Vector3.UP, yaw) * nest_door, nest.y)
+
+
+func _go_to_nest(gnome: Gnome, map: MapData, away: float, delta: float) -> void:
+	if away > NEST_LEASH or not _nest_is_there():
+		_set_off(gnome, map)
+		return
+	if _pet_left > 0.0:
+		_speed = move_toward(_speed, 0.0, 9.0 * delta)
+		model.pose = PetModel.Pose.SIT
+		return
+	_walk(delta, paces[1])
+	if _mode == Mode.REST and _is_in_nest():
+		_settle(PetModel.Pose.SIT, 2.2)
+		_turn_to = _nest_yaw
+
+
+## A nap in its own place: it sits, lies down and falls asleep. It sleeps on while its gnome rests.
+func _doze(patience: float) -> void:
+	if model.pose != PetModel.Pose.SLEEP and absf(angle_difference(rotation.y, _nest_yaw)) > 0.2:
+		# Somebody petted it from the side.
+		_settle(PetModel.Pose.SIT, 1.8)
+		_turn_to = _nest_yaw
+		return
+	match model.pose:
+		PetModel.Pose.LIE:
+			_settle(PetModel.Pose.SLEEP, _dice.randf_range(30.0, 50.0))
+		PetModel.Pose.SLEEP when _calm < sleep_after * patience:
+			_nest_wait = NEST_WAIT
+			_settle(PetModel.Pose.STRETCH, STRETCH_SECONDS)
+		PetModel.Pose.SLEEP:
+			_left = 6.0
+		_:
+			_settle(PetModel.Pose.LIE, _dice.randf_range(9.0, 15.0))
+
+
 ## A few steps to somewhere else close by.
 func _stroll(gnome: Gnome, map: MapData) -> void:
 	var spot := _spot_near(gnome, map, position)
 	if not spot.is_finite():
 		_settle(PetModel.Pose.SIT, 4.0)
 		return
+	_nest_at = Vector3.INF
 	_mode = Mode.STROLL
 	_stuck = 0.0
 	_path.assign([spot])
@@ -338,8 +507,18 @@ func _stroll(gnome: Gnome, map: MapData) -> void:
 
 ## Finds the way to its gnome: straight on if it is open, or else along the gnome's own steps.
 func _set_off(gnome: Gnome, map: MapData) -> void:
+	if _is_shut_in():
+		# Out through the front before anything else.
+		var door := _door_of(_nest_at, _nest_yaw)
+		if door.is_finite() and can_walk(position, door, map):
+			_mode = Mode.LEAVE
+			_nest_at = Vector3.INF
+			_stuck = 0.0
+			_path.assign([door])
+			return
 	_mode = Mode.TRAIL
 	_follows = gnome.peer_id
+	_nest_at = Vector3.INF
 	model.pose = PetModel.Pose.STAND
 	_stuck = 0.0
 	_look_again = 0.5
@@ -367,11 +546,11 @@ func _come_along(gnome: Gnome, map: MapData, away: float, delta: float) -> void:
 	if away < NEAR:
 		_arrive(gnome, map)
 		return
-	_walk(delta, 1.6 if away < NEAR + 0.6 else 3.9 if away < 5.0 else 6.6)
+	_walk(delta, paces[1] if away < NEAR + 0.6 else paces[2] if away < 5.0 else paces[3])
 
 
 func _walk(delta: float, pace: float) -> void:
-	while not _path.is_empty() and _flat(position, _path[0]) < (0.12 if _path.size() == 1 else 0.35):
+	while not _path.is_empty() and _flat(position, _path[0]) < (0.12 if _path.size() == 1 else cuts_corners):
 		_path.pop_front()
 	if _path.is_empty():
 		# It turns round to see what its gnome is up to.
@@ -468,7 +647,7 @@ func _finish(gnomes: Dictionary[int, Gnome], delta: float) -> void:
 
 ## Turns its head towards a point, unless that is behind it or too far off. Returns how far round it is.
 func _gaze_at(point: Vector3, reach: float) -> float:
-	var face := to_local(point) - Vector3(0.0, 0.95, -0.4)
+	var face := to_local(point) - eyes_at
 	var yaw := atan2(-face.x, -face.z)
 	if absf(yaw) < 2.0 and face.length() < reach:
 		model.gaze = Vector2(clampf(atan2(face.y, Vector2(face.x, face.z).length()), -0.35, 0.5), clampf(yaw, -1.05, 1.05))
@@ -504,6 +683,9 @@ func _is_comfortable(spot: Vector3, map: MapData) -> bool:
 		var bed: Vector3 = other.position if other._path.is_empty() else other._path[-1]
 		if other.visible and _flat(bed, spot) < ELBOW_ROOM:
 			return false
+	for piece: Dictionary in Session.garden.layout.pieces.values():
+		if piece["kind"] in NESTS and _flat(DecorSpots.place_of(piece), spot) < 1.1:
+			return false
 	if _is_indoors(spot):
 		return _has_room(spot)
 	if _is_wet(spot, map) or _is_planted(spot):
@@ -529,6 +711,10 @@ static func _is_planted(at: Vector3) -> bool:
 
 static func _is_wet(at: Vector3, map: MapData) -> bool:
 	var point := Vector2(at.x, at.z)
+	if Place.here.id == "seaside":
+		for pool: int in Market.GROUNDS.SEASIDE.POOLS:
+			if point.distance_to(Market.GROUNDS.SEASIDE.SPOTS["pool/%d" % pool][1]) < 1.7:
+				return true
 	return at.y < MapData.WATER_LEVEL + 0.03 and (map.pond_distance(point) < 0.4 or not map.is_dry(point))
 
 
@@ -570,7 +756,7 @@ func can_walk(from: Vector3, to: Vector3, map: MapData) -> bool:
 
 func _is_blocked(from: Vector3, to: Vector3) -> bool:
 	var space := get_world_3d().direct_space_state
-	for height: float in [0.42, 0.95]:
+	for height in needs_open:
 		var up := Vector3.UP * height
 		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from + up, to + up, Gnome.WORLD_LAYER)).is_empty():
 			return true

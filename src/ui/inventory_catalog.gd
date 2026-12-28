@@ -270,6 +270,8 @@ func tag(id: String, can_make: bool) -> String:
 			return location(PieceKind.find(id))
 		"craft":
 			var kind := PieceKind.find(id)
+			if not market.knows(kind) and kind.friend != "":
+				return "%s, step %d" % [Market.COMPANIONS[kind.friend], kind.friend_step]
 			if not market.knows(kind):
 				return "Ask " + Neighbor.find(kind.teacher).title
 			return "Can make" if can_make else ""

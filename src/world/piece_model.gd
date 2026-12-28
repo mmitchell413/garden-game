@@ -31,7 +31,8 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"bark_slide", "willow_lookout", "ring_toss", "seed_pairs", "bee_and_snail", "pie_safe", "jam_crocks", "bread_board",
 	"copper_pans", "dough_trough", "pie_stand", "umbrella_crock", "snail_theatre", "play_stall", "wooden_scales",
 	"crown_pegs", "thimble_planter", "twig_washline", "matchbox_cart", "mouse_gate", "walnut_porch", "boot_scraper",
-	"patchwork_quilt", "bedside_crate"]
+	"patchwork_quilt", "bedside_crate", "willow_basket", "dog_cushion", "landing_rail", "zen_portrait", "junior_portrait",
+	"clover_portrait", "flowerpot_hide", "pebble_portrait"]
 ## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
 ## except where one fills a whole panel.
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
@@ -59,6 +60,10 @@ const POST := preload("res://assets/models/structures/picket_post.glb")
 const PICKETS := preload("res://assets/models/structures/picket_half.glb")
 const BOARD := 0.16
 const VASE_NECK := 0.3
+const PORTRAITS: Dictionary[String, Texture2D] = {
+	"zen_portrait": preload("res://assets/ui/portraits/zen.png"), "junior_portrait": preload("res://assets/ui/portraits/junior.png"),
+	"clover_portrait": preload("res://assets/ui/portraits/clover.png"), "pebble_portrait": preload("res://assets/ui/portraits/pebble.png"),
+}
 ## Where the bunches hang on a drying rack: on the top rail, and lower down at the front and back.
 const HOOKS: Array[Vector3] = [Vector3(-0.38, 1.0, 0.0), Vector3(-0.13, 1.0, 0.0), Vector3(0.13, 1.0, 0.0), Vector3(0.38, 1.0, 0.0),
 	Vector3(-0.26, 0.62, 0.135), Vector3(0.02, 0.62, 0.135), Vector3(0.28, 0.62, 0.135), Vector3(-0.14, 0.62, -0.135), Vector3(0.16, 0.62, -0.135)]
@@ -159,6 +164,16 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 		flower.scale = Vector3(fit, fit, 0.024 / maxf(bounds.size.z, 0.01))
 		flower.position = Vector3(0, 0.486, 0.041) - bounds.get_center() * flower.scale
 		model.add_child(flower)
+	elif PORTRAITS.has(kind.id):
+		var canvas := MeshInstance3D.new()
+		canvas.mesh = QuadMesh.new()
+		canvas.mesh.size = Vector2(0.42, 0.49)
+		canvas.position = Vector3(0, 0.4, 0.012)
+		var paint := StandardMaterial3D.new()
+		paint.albedo_texture = PORTRAITS[kind.id]
+		paint.roughness = 1.0
+		canvas.material_override = paint
+		model.add_child(canvas)
 	elif kind.base == "thimble_planter":
 		var tiny := MeshInstance3D.new()
 		tiny.mesh = PlantShapes.posy(Species.find(kind.filling if kind.filling != "" else "pansy"))

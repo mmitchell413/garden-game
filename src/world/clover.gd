@@ -7,6 +7,8 @@ var _landing := Vector3.INF
 var _progress := 1.0
 var _duration := 1.0
 var _look := 0.0
+## Shown where to sit, so she looks for a place of her own afterwards.
+var _was_guided := false
 
 
 func _ready() -> void:
@@ -55,13 +57,14 @@ func follow(gnome: Gnome, map: MapData, bond: int, delta: float, perch := Vector
 	var distance := position.distance_to(gnome.position)
 	var guiding := perch.is_finite()
 	var far := position.distance_to(perch) > 12.0 if guiding else distance > 12.0
-	if not _landing.is_finite() or far or (staying and _landing != perch):
+	if not _landing.is_finite() or far or (staying and Vector2(_landing.x - perch.x, _landing.z - perch.z).length() > 0.05):
 		_landing = perch if guiding else _perch(gnome, map, bond)
 		position = _landing
 		_progress = 1.0
 		rotation.y = atan2(gnome.position.x - position.x, gnome.position.z - position.z)
 		show()
-	elif not staying and _progress >= 1.0 and (guiding or distance > 3.15 or distance < 0.72 or _look > 1.3):
+	elif _progress >= 1.0 and ((staying and _landing != perch) or (not staying and (guiding or _was_guided or distance > 3.15 or distance < 0.72 or _look > 1.3))):
+		_was_guided = guiding
 		var next := perch if guiding else _perch(gnome, map, bond)
 		if next.distance_to(position) > 0.28:
 			_start = position

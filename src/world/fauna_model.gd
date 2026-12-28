@@ -28,6 +28,10 @@ var beating := 1.0
 var pitch := 0.0
 ## Whether it holds on to a trunk in front of it or below it.
 var is_climbing := false
+## Falls on its prey with its wings drawn in.
+var is_diving := false
+## Whether it has something in its mouth, see "hauls".
+var is_carrying := false
 ## How far it has rolled its ball.
 var rolled := 0.0
 ## How far a jumper is through its leap, or -1.
@@ -55,6 +59,8 @@ var _look := Vector2.ZERO
 var _tilt := 0.0
 var _tail := 0
 var _bends: Array[String] = []
+var _tuck := 0.0
+var _load: Node3D
 
 
 static func of(animal: String) -> FaunaModel:
@@ -65,7 +71,7 @@ static func of(animal: String) -> FaunaModel:
 
 
 func _ready() -> void:
-	var body: Node3D = (load(FOLDER % id) as PackedScene).instantiate()
+	var body: Node3D = (load(FOLDER % coat(id)) as PackedScene).instantiate()
 	add_child(body)
 	_rig = body.find_children("*", "Skeleton3D", true, false).front()
 	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
@@ -80,14 +86,48 @@ func _ready() -> void:
 		_rest[bone] = _rig.get_bone_global_rest(i).origin
 	while _index.has("tail_%d" % _tail):
 		_tail += 1
-	for bone: String in ["neck", "neck_1", "neck_2", "neck_3"]:
+	for bone: String in ["neck", "neck_1", "neck_2", "neck_3", "neck_4", "neck_5", "neck_6"]:
 		if _index.has(bone):
 			_bends.append(bone)
 	if _index.has("fold_l"):
 		var spine := _rest.neck - _rest.tail
 		_tilt = atan2(spine.y, -spine.z)
+	if kind.has("hauls"):
+		_add_load(kind["hauls"])
 	Paint.shelter(self)
 	animate(0.0)
+
+
+## What it carries home, in its mouth: a bunch of hay for a pika, a piece of leaf for an ant.
+func _add_load(what: String) -> void:
+	var hold := BoneAttachment3D.new()
+	hold.bone_name = "head"
+	_rig.add_child(hold)
+	var box: AABB = _rig.find_children("*", "MeshInstance3D", true, false).front().get_aabb()
+	var head := _rest.head
+	_load = Node3D.new()
+	hold.add_child(_load)
+	var mesh := FindMesh.new()
+	if what == "hay":
+		_load.position = Vector3(0, -head.y * 0.10, box.position.z + 0.045 - head.z)
+		for i in 15:
+			var lean := Vector3(0.0, 0.05 * sin(i * 2.4), 0.045 * cos(i * 1.7))
+			var long := 0.15 + 0.05 * sin(i * 3.1)
+			mesh.limb([Vector3(-long, -0.05, 0.02) + lean * 1.4, lean * 0.3, Vector3(long * 0.9, -0.04, 0.02) - lean * 1.5], [0.003, 0.0055, 0.003], Color("9aa65a"), Color("c9b56b"))
+		for i in 3:
+			mesh.lump(Vector3(0.15 + 0.02 * i, -0.03 + 0.03 * i, 0.03 * sin(i * 2.0)), Vector3.ONE * 0.016, Color("d98fae"), Color("f0c4d2"), 0.1, Basis.IDENTITY, 7)
+	else:
+		# Held upright over its head like a sail.
+		_load.position = Vector3(0, 0.01, box.position.z + 0.02 - head.z)
+		mesh.petal(Vector3.ZERO, Vector3(0.1, 1.0, 0.45).normalized(), Vector3(1.0, 0.0, 0.1).normalized(), 0.21, 0.16, [0.5, 0.95, 1.0, 0.9, 0.8, 0.45], Color("6f9a4b"), 0.3, {"cup": 0.25, "sway": 0.0})
+	mesh.show_in(_load)
+	_load.visible = false
+
+
+## Some change into white for the winter.
+static func coat(animal: String) -> String:
+	var is_white: bool = Fauna.KINDS[animal].get("winter", false) and GardenCalendar.season_of(Session.clock.day) == Fauna.WINTER
+	return animal + "_winter" if is_white else animal
 
 
 ## How far it may be from the middle of its body to its feet, for a photograph.
@@ -127,6 +167,9 @@ func animate(delta: float) -> void:
 	_air = lerpf(_air, flying, follow)
 	_pace = lerpf(_pace, speed, follow)
 	_look = _look.lerp(gaze, 1.0 - exp(-4.0 * delta))
+	_tuck = lerpf(_tuck, float(is_diving), follow)
+	if _load:
+		_load.visible = is_carrying
 	_stride += _pace * delta / float(kind.get("stride", 0.5))
 	_sizes.clear()
 	if _index.has("fold_l"):
@@ -135,6 +178,8 @@ func animate(delta: float) -> void:
 		_pose_mammal()
 	elif _index.has("throat"):
 		_pose_frog()
+	elif _index.has("arm0_0"):
+		_pose_star()
 	elif _index.has("core"):
 		_pose_chain()
 	elif _index.has("fore_l"):
@@ -221,12 +266,15 @@ func _pose_bird() -> void:
 	for side in SIDES:
 		var out := -1.0 if side == "_l" else 1.0
 		var shrug := ruffle * (6.0 + 5.0 * sin(time * 9.0)) if side == "_l" else ruffle * 6.0
+		if kind.get("flicks", false):
+			# It opens its wings for a moment as it goes, and shows the red.
+			shrug += 34.0 * pow(maxf(0.0, sin(time * 2.6 + mood)), 6.0) * (1.0 - air)
 		_turn("fold" + side, _turns.body * _euler(0.0, 0.0, -out * -shrug))
 		_size("fold" + side, Vector3.ONE * maxf(1.0 - spread, 0.001))
 		var rise := lerpf(float(kind.get("dihedral", 7.0)), 9.0 + float(kind.get("sweep", 38.0)) * flap, beating)
 		var tip := lerpf(4.0, float(kind.get("sweep", 38.0)) * 0.62 * sin(wave - 1.0), beating)
 		# Half open wings are still drawn in.
-		var draw_in := (1.0 - spread) * 60.0
+		var draw_in := (1.0 - spread) * 60.0 + _tuck * 46.0
 		_turn("wing" + side, _euler(4.0 * cos(wave) * beating + rad_to_deg(pitch) * 0.4, out * -draw_in, out * rise))
 		_turn("hand" + side, _euler(7.0 * cos(wave - 0.6) * beating, out * (-draw_in - 7.0 - 9.0 * maxf(0.0, cos(wave)) * beating), out * (rise + tip)))
 		_size("wing" + side, Vector3.ONE * maxf(spread, 0.001))
@@ -248,7 +296,8 @@ func _pose_bird_leg(side: String, air: float, walk: float, step: float, hops: bo
 func _pose_neck(air: float, walk: float, stoop: float, drumming: float, pecking: float, step: float) -> void:
 	var calm := _calm()
 	var turn := Vector2(_snatch(0.42, 0.0) * 13.0, _snatch(0.55, 3.0) * float(kind.get("turns", 62.0)))
-	turn *= (1.0 - air) * (1.0 - walk) * lerpf(0.4, 1.0, calm) * (1.0 - minf(1.0, _of(&"drum") + _of(&"peck") + _of(&"preen") + stoop + _of(&"fish")))
+	var sieving := _of(&"filter") * (1.0 - air)
+	turn *= (1.0 - air) * (1.0 - walk) * lerpf(0.4, 1.0, calm) * (1.0 - minf(1.0, _of(&"drum") + _of(&"peck") + _of(&"preen") + stoop + _of(&"fish") + sieving))
 	turn = turn.lerp(Vector2(rad_to_deg(_look.x), rad_to_deg(_look.y)), minf(1.0, _look.length() * 3.0))
 	var head := Vector3(turn.x, turn.y, 0.0)
 	if kind.get("tilts", false):
@@ -256,6 +305,7 @@ func _pose_neck(air: float, walk: float, stoop: float, drumming: float, pecking:
 	head += Vector3(-46.0, 142.0, 16.0 + 6.0 * sin(time * 7.0)) * _of(&"preen") * (1.0 - air)
 	head.x += 16.0 * drumming - 26.0 * pecking - float(kind.get("bow", 52.0)) * stoop
 	head.x += (24.0 + 5.0 * sin(time * 11.0)) * _of(&"sing") * (1.0 - air)
+	head = head.lerp(Vector3(float(kind.get("dips", -70.0)), 24.0 * sin(time * 1.5 + mood - 0.5), 0.0), sieving)
 	var boom := _of(&"boom") * (1.0 - air)
 	head.x += 10.0 * boom
 	if _bends.size() == 1:
@@ -280,17 +330,21 @@ func _pose_long_neck(air: float, walk: float, step: float) -> void:
 	var watching := [-34.0, -8.0, -26.0]
 	var struck := [-96.0, -84.0, -74.0]
 	var fishing := _of(&"fish") * (1.0 - air)
+	var sieving := _of(&"filter") * (1.0 - air)
+	var sweep := sin(time * 1.5 + mood)
 	var round_of := fposmod(since, 8.0)
 	var strike := fishing * smoothstep(6.4, 6.52, round_of) * (1.0 - smoothstep(6.9, 7.8, round_of))
 	var rest := (0.55 + 0.35 * sin(time * 0.23 + mood)) * (1.0 - fishing) * (1.0 - walk)
 	for i in _bends.size():
-		var k := mini(i, 2)
+		# A flamingo's neck has more joints than a heron's.
+		var k := mini(i * 4 / _bends.size(), 2)
 		var bend := lerpf(0.0, hunched[k], rest)
 		bend = lerpf(bend, watching[k], fishing)
 		bend = lerpf(bend, struck[k], strike)
 		bend = lerpf(bend, folded[k], air)
 		bend += 7.0 * sin(step * 2.0 + i) * walk
-		_turn(_bends[i], _euler(bend * (0.9 if i else 0.7), rad_to_deg(_look.y) * 0.2 * i))
+		bend = lerpf(bend, float((kind.get("sieve", [-60.0, -90.0, -104.0]) as Array)[k]) + 3.0 * sin(time * 3.1), sieving)
+		_turn(_bends[i], _euler(bend * (0.9 if i else 0.7), rad_to_deg(_look.y) * 0.2 * i + 13.0 * i * sweep * sieving))
 
 
 # --- Mammals --------------------------------------------------------------------------------------
@@ -358,6 +412,13 @@ func _pose_mammal_head(moving: float, sit: float, eat: float, dig: float, step: 
 	var sniffing := sin(time * 7.5 + mood) * (_of(&"sniff") + 0.35 * free) * calm
 	var down: float = kind.get("bow", 38.0)
 	_turn("neck", _turns.chest * _euler(-down * eat * 1.1 - 20.0 * dig - 8.0 * sit + 3.0 * sin(step * 2.0) * moving, turn.y * 0.35))
+	if is_climbing and kind.has("hugs"):
+		# A sloth can turn its head most of the way round. It looks over one shoulder for a while,
+		# and then, without any hurry, over the other.
+		var over := clampf(2.2 * sin(time * 0.16 + mood * 5.0), -1.0, 1.0)
+		_turn("neck", _turns.chest * Basis(Vector3.BACK, deg_to_rad(48.0 * over)))
+		_turn("head", Basis(Vector3.BACK, deg_to_rad(108.0 * over)) * _euler(-70.0 + turn.x * 0.4, 0.0))
+		return
 	var chew := sin(time * 9.0) * (_of(&"eat") + _of(&"nibble")) * 2.6 * calm
 	var wash := _of(&"groom") * still
 	_turn("head", _euler(turn.x + sniffing * 3.0 - down * 0.62 * eat - 26.0 * dig + chew - (24.0 + 12.0 * sin(time * 4.2)) * wash - 14.0 * _of(&"nibble") * still, turn.y + 10.0 * sin(time * 1.1) * wash, 4.0 * sin(time * 1.4 + mood) * eat))
@@ -406,6 +467,11 @@ func _pose_paws(side: String, moving: float, sit: float, dig: float, step: float
 		# One hand and then the other, round and round on the bottom.
 		var round_by := time * 3.1 + (0.0 if side == "_l" else 2.4)
 		arm += Vector3(-out * tall * 0.05 + tall * 0.10 * cos(round_by), -tall * 0.10 + tall * 0.05 * sin(round_by * 2.0), -tall * 0.34 + tall * 0.13 * sin(round_by)) * feel
+	if is_climbing:
+		# Arms and legs close round the trunk.
+		var hug := float(kind.get("hugs", 0.0))
+		arm.x *= 1.0 - hug
+		foot.x *= 1.0 - hug
 	foot.z += -tall * 0.30 * sit
 	foot.x *= 1.0 + 0.12 * sit
 	if sail > 0.0:
@@ -447,8 +513,12 @@ func _pose_bug() -> void:
 			var open := smoothstep(0.0, 0.35, air)
 			_turn("case" + side, _turns.body * _euler(24.0 * open, out * -58.0 * open, out * 34.0 * open))
 			var hum := sin(time * TAU * 11.0) * 34.0 * maxf(calm, 0.6)
-			_turn("wing" + side, _turns.body * _euler(0.0, out * 72.0 * open, out * (12.0 + hum) * open))
-			_size("wing" + side, Vector3.ONE * maxf(smoothstep(0.15, 0.6, air), 0.001))
+			if kind.get("roof", false):
+				# Its wings are always out, and lie over its back like a roof.
+				_turn("wing" + side, _turns.body * _euler(0.0, out * 66.0 * open, out * (6.0 + hum) * open + out * 1.5 * sin(time * 60.0) * _of(&"sing") * calm))
+			else:
+				_turn("wing" + side, _turns.body * _euler(0.0, out * 72.0 * open, out * (12.0 + hum) * open))
+				_size("wing" + side, Vector3.ONE * maxf(smoothstep(0.15, 0.6, air), 0.001))
 		for i in 3:
 			# Three feet stand while the other three step.
 			var beat := step + (0.0 if (i + int(side == "_l")) % 2 == 0 else PI)
@@ -549,10 +619,13 @@ func _pose_chain() -> void:
 		return _euler(angle, 0.0) if loops else _euler(0.0, angle)
 	if loops:
 		core.y += absf(sin(step - middle * bend)) * core.y * 0.25 * moving
-	_turn("core", swing.call(middle), core)
+	# A basilisk gets up on its hind legs to run.
+	var upright := float(kind.get("upright", 0.0)) * smoothstep(1.5, 3.0, absf(_pace))
+	core.y += upright * 0.008 * core.y
+	_turn("core", swing.call(middle) * _euler(upright, 0.0), core)
 	for i in ahead:
 		var share := middle - (i + 1) / count
-		_turn("up_%d" % i, swing.call(share) * _euler(up * minf(1.0, (i + 1.0) / maxf(ahead * 0.6, 1.0)), 0.0))
+		_turn("up_%d" % i, swing.call(share) * _euler(upright + up * minf(1.0, (i + 1.0) / maxf(ahead * 0.6, 1.0)), 0.0))
 	var nod := _of(&"eat") * (1.0 - moving) * (7.0 + 7.0 * sin(time * 4.2))
 	# The head keeps looking where it goes.
 	var glance := _snatch(0.3, 2.0) * float(kind.get("turn", 12.0)) * calm * (1.0 - moving)
@@ -569,10 +642,71 @@ func _pose_chain() -> void:
 			var lift := maxf(0.0, cos(beat)) * moving
 			var above: String = _parent["leg%d%s" % [i, side]]
 			var held := i == 0 and bool(kind.get("claws", false))
+			var greet := _of(&"wave") * (1.0 - moving) if held and side == "_r" else 0.0
 			var turn := _euler(0.0, out * float(kind.get("swing", 26.0)) * sin(beat) * moving * (0.15 if held else 1.0), out * (18.0 * lift * (0.0 if held else 1.0) + (4.0 * sin(time * 0.8 + out) if held else 0.0)))
+			if greet > 0.01:
+				# Out to the side, up high, and down again.
+				var beckon := smoothstep(-0.7, 0.8, sin(time * 2.4 + mood)) * greet
+				turn = turn * _euler(40.0 * beckon, out * -34.0 * beckon, out * 26.0 * beckon)
+			if upright > 0.0 and i == 0:
+				turn = _euler(-34.0 * upright / float(kind["upright"]), 0.0) * turn
 			_turn("leg%d%s" % [i, side], _turns[above] * turn)
-			_turn("shin%d%s" % [i, side], _turns[above] * turn * _euler(0.0, 0.0, out * -10.0 * lift))
+			_turn("shin%d%s" % [i, side], _turns[above] * turn * _euler(20.0 * greet * sin(time * 2.4 + mood), 0.0, out * -10.0 * lift))
 			i += 1
+	_apply()
+
+
+# --- Stars, anemones and urchins ------------------------------------------------------------------
+
+## Arms all round a middle. "star" says what they do:
+##   walk    they feel their way with the tips, and creep
+##   row     they swing one after the other, as a brittle star rows along
+##   sway    they drift in the water
+##   spines  each needle leans, all of them toward one side at a time
+##   snap    they sink into the tube now and then, and come out slowly
+##   pulse   the whole animal beats like a slow heart
+func _pose_star() -> void:
+	var calm := _calm()
+	var moving := clampf(absf(_pace) / maxf(float(kind["pace"]) * 0.6, 0.001), 0.0, 1.0) if float(kind["pace"]) > 0.0 else 0.0
+	var core: Vector3 = _rest.core
+	var way: String = kind["star"]
+	var beat := pow(0.5 + 0.5 * sin(time * 1.9 + mood), 2.0) * calm
+	_turn("core", Basis.IDENTITY, core)
+	if way == "pulse":
+		_size("core", Vector3(1.0 - 0.10 * beat, 1.0 + 0.16 * beat, 1.0 - 0.10 * beat))
+	var i := 0
+	while _index.has("arm%d_0" % i):
+		var out := _rest["arm%d_0" % i] - core
+		out = Vector3(out.x, 0.0, out.z).normalized() if Vector2(out.x, out.z).length() > 0.001 else Vector3.FORWARD
+		# Turning around "over" lifts the arm, and around the vertical swings it to the side.
+		var over := out.cross(Vector3.UP).normalized()
+		var k := 0
+		var held := Basis.IDENTITY
+		while _index.has("arm%d_%d" % [i, k]):
+			var bone := "arm%d_%d" % [i, k]
+			match way:
+				"walk":
+					held = held * Basis(over, deg_to_rad((3.0 + 2.0 * k) * maxf(0.0, sin(time * 0.7 + i * 1.3 + mood)) * calm)) * Basis(Vector3.UP, deg_to_rad(3.0 * sin(time * 0.5 + i * 2.1 - k * 0.8) * calm))
+				"row":
+					var stroke := time * (5.2 if moving > 0.1 else 1.1) + i * TAU * 0.4
+					held = held * Basis(Vector3.UP, deg_to_rad(lerpf(7.0, 13.0, moving) * sin(stroke - k * 0.75) * calm)) * Basis(over, deg_to_rad(4.0 * moving * maxf(0.0, cos(stroke)) * float(k == 0)))
+				"sway":
+					var drift := time * 0.9 + i * 2.4 + mood
+					held = held * Basis(over, deg_to_rad((5.0 + 5.0 * k) * sin(drift - k * 0.7) * calm)) * Basis(Vector3.UP, deg_to_rad((6.0 + 4.0 * k) * sin(time * 0.6 + out.x * 2.0 - k * 0.8 + mood) * calm))
+				"spines":
+					var lean := Vector3(sin(time * 0.33 + mood), 0.0, cos(time * 0.27 + mood * 2.0))
+					var axis := Vector3.UP.cross(lean).normalized() if lean.length() > 0.05 else Vector3.RIGHT
+					held = Basis(axis, deg_to_rad(9.0 * lean.length() * calm)) * Basis(over, deg_to_rad(5.0 * sin(time * 1.3 + i * 2.4) * calm))
+				"snap":
+					var turn := fposmod(time + mood * 5.0 + floorf(i / 2.0) * 7.0, 19.0)
+					var in_tube := smoothstep(0.0, 0.12, turn) * (1.0 - smoothstep(3.0, 7.0, turn))
+					held = Basis(over, deg_to_rad(3.0 * sin(time * 0.8 + i) * calm))
+					_size(bone, Vector3(1.0 - 0.75 * in_tube, 1.0 - 0.97 * in_tube, 1.0 - 0.75 * in_tube))
+				"pulse":
+					held = held * Basis(over, deg_to_rad((10.0 * beat - 4.0) * (1.0 if k == 0 else 0.6))) * Basis(Vector3.UP, deg_to_rad(4.0 * sin(time * 0.7 + i - k * 0.6) * calm))
+			_turn(bone, held)
+			k += 1
+		i += 1
 	_apply()
 
 

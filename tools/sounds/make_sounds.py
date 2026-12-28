@@ -408,6 +408,38 @@ def purr(rng):
     return body * flutter * breath * np.sin(np.pi * t / length) ** 0.5
 
 
+def chirr(rng):
+    """A turtle's small round hum with a creak in it, as if a very old door were pleased."""
+    length = rng.uniform(0.34, 0.46)
+    t = seconds(length)
+    x = t / length
+    pitch = rng.uniform(205, 235) * np.interp(x, [0, 0.4, 1], [0.92, 1.12, 0.96])
+    phase = 2 * np.pi * np.cumsum(pitch) / RATE
+    creak = 0.55 + 0.45 * np.maximum(np.sin(2 * np.pi * np.cumsum(np.interp(x, [0, 1], [27, 19])) / RATE), 0) ** 1.5
+    out = np.sin(phase) + 0.42 * np.sin(2 * phase) + 0.16 * np.sin(3 * phase)
+    out += 0.03 * band(noise(rng, length)[: len(t)], 300, 1400)
+    return far(out * creak * np.sin(np.pi * x) ** 0.8, rng, 0.12, 0.2)
+
+
+def huff(rng):
+    """A puff of breath as a turtle pulls in, and the small knock of her shell closing."""
+    out = np.zeros(int(0.6 * RATE))
+    breath = band(noise(rng, 0.30), 280, 1500)
+    add(out, breath * swell(0.30, 0.05, 0.10)[: len(breath)], 0.0, 0.8)
+    add(out, thump(0.16, rng.uniform(300, 350), 0.12, 0.028), 0.27, 0.5)
+    return far(out, rng, 0.10, 0.2)
+
+
+def munch(rng):
+    """Three unhurried bites out of a crisp leaf."""
+    out = np.zeros(int(1.35 * RATE))
+    for i in range(3):
+        bite = crumbs(rng, 0.17, 26, 700, 2600)
+        add(out, bite, 0.03 + i * rng.uniform(0.36, 0.42), rng.uniform(0.7, 1.0))
+        add(out, thump(0.09, 170, 0.2, 0.02), 0.05 + i * 0.39, 0.22)
+    return out
+
+
 def voice(rng):
     """A wordless gnome murmur of a few soft syllables."""
     vowels = [(420, 1000, 2300), (330, 850, 2250), (560, 1150, 2400), (380, 1750, 2500)]
@@ -747,6 +779,7 @@ SHORT = {
     "chop": (chop, 0.45), "crack": (crack, 0.4), "brush": (brush, 0.22), "clink": (clink, 0.25),
     "drip": (drip, 0.3), "rattle": (rattle, 0.22), "tock": (tock, 0.4),
     "meow": (meow, 0.22), "purr": (purr, 0.35),
+    "chirr": (chirr, 0.22), "huff": (huff, 0.2), "munch": (munch, 0.16),
 }
 CUES = {
     "cue_sprout": ([72, 76], kalimba, 0.16, 0.4),

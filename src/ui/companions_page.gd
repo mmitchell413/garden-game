@@ -1,4 +1,6 @@
 extends VBoxContainer
+signal link(page: String, id: String, query: String)
+
 ## The companions everybody shares. Keep the same buttons in focus when a friend gives an order.
 
 ## What each companion does while following, staying and put away.
@@ -14,9 +16,14 @@ const NOTES := {
 		"away": "Call Junior out to have him follow you again.",
 	},
 	"clover": {
-		"follow": "Clover follows the last gardener to plant, water, prune or pick a crop.",
+		"follow": "She follows whoever gardened last.",
 		"stay": "Clover will keep her perch and still find seeds for you.",
 		"away": "Clover still finds seeds every third gardening day while she’s away.",
+	},
+	"pebble": {
+		"follow": "She keeps her own pace. {wave} calls her, {interact} pets her.",
+		"stay": "Pebble waits here, even when you travel. You can still pet her.",
+		"away": "Call Pebble out to have her come along again.",
 	},
 }
 
@@ -26,10 +33,18 @@ const TALENTS := {
 	"zen": ["Night eyes", "After dusk he stares at animals your journal lacks. Best friends: by day too.", "He stares at animals that your journal is missing, day and night."],
 	"junior": ["The nose", "Outside the fence he leads you to things to find. Best friends: a daily gift.", "He leads you to things to find, and brings you a gift once a day."],
 	"clover": ["Seed finder", "She finds seeds every third gardening day.", "She finds seeds every third gardening day, and one extra."],
+	"pebble": ["Slow and steady", "She rests beside the plant that needs you soonest. Best friends: she says what it needs, and when.", "She rests beside the plant that will need you soonest, and tells you what it needs and when."],
+}
+## What there is to make for each, in a few words.
+const OWN := {
+	"willow_basket": "his basket", "dog_cushion": "his cushion", "landing_rail": "her rail", "flowerpot_hide": "her flowerpot",
+	"zen_portrait": "his portrait", "junior_portrait": "his portrait", "clover_portrait": "her portrait",
+	"pebble_portrait": "her portrait",
 }
 const CLUES := {
 	"junior": "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later.",
 	"clover": "Plant, water, prune or pick a crop to meet this little bluebird.",
+	"pebble": "Pick five plants in Prairie Rise, then look for a big oak leaf just outside the garden gate.",
 }
 
 
@@ -60,13 +75,20 @@ class Steps extends Control:
 
 
 class CompanionCard extends PanelContainer:
+	signal wanted(piece: String)
 	var id: String
+	## The tile that opens this card.
+	var tile: Button
+	## A piece of its own that can be made now and nobody has yet.
+	var piece := ""
+	var make := CozyTheme.secondary(CozyTheme.button("", func() -> void: wanted.emit(piece)))
 	var status := CozyTheme.heading("", 22)
 	var steps := Steps.new()
 	var bond := CozyTheme.note()
 	var talent := CozyTheme.note()
 	var help := CozyTheme.secondary(CozyTheme.button("", _choose))
-	var helping := CozyTheme.note()
+	## "helping today" and the like, or "".
+	var helping := ""
 	var note := CozyTheme.note()
 	var command := CozyTheme.button("", _command)
 	var away := CozyTheme.secondary(CozyTheme.button("Put away", _put_away))
@@ -75,30 +97,39 @@ class CompanionCard extends PanelContainer:
 	func _init(which: String) -> void:
 		id = which
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		add_theme_stylebox_override("panel", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 24))
-		var column := MenuParts.column(self)
-		column.add_theme_constant_override("separation", 4)
+		add_theme_stylebox_override("panel", CozyTheme.painted(CozyTheme.Art.PAPER_SLIP, 28))
+		var halves := HBoxContainer.new()
+		halves.add_theme_constant_override("separation", 26)
+		add_child(halves)
+		# Who it is, on the left, and on the right what to do together.
+		var who := VBoxContainer.new()
+		who.add_theme_constant_override("separation", 4)
+		who.custom_minimum_size.x = 210.0
+		who.alignment = BoxContainer.ALIGNMENT_CENTER
+		halves.add_child(who)
 		var portrait := TextureRect.new()
-		portrait.texture = ToolIcons.visitor(id, 68)
+		portrait.texture = ToolIcons.visitor(id, 118)
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		column.add_child(portrait)
-		var title := CozyTheme.heading(Market.COMPANIONS[id], 34)
-		for label: Label in [title, bond, talent, helping, status, note]:
-			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		who.add_child(portrait)
+		for part: Control in [CozyTheme.heading(Market.COMPANIONS[id], 38), steps, bond]:
+			if part is Label:
+				(part as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			who.add_child(part)
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 8)
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		halves.add_child(column)
+		for label: Label in [status, talent, note]:
 			column.add_child(label)
-			if label == title:
-				column.add_child(steps)
 		talent.add_theme_color_override("font_color", CozyTheme.INK)
-		talent.custom_minimum_size.y = 66.0
-		helping.add_theme_color_override("font_color", CozyTheme.LEAF)
 		note.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		column.add_child(help)
-		var actions := HBoxContainer.new()
-		actions.add_theme_constant_override("separation", 12)
-		column.add_child(actions)
-		for button: Button in [command, away]:
-			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			actions.add_child(button)
+		for pair: Array in [[help, make], [command, away]]:
+			var actions := HBoxContainer.new()
+			actions.add_theme_constant_override("separation", 12)
+			column.add_child(actions)
+			for button: Button in pair:
+				button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				actions.add_child(button)
 		away.accessibility_name = "Put away " + Market.COMPANIONS[id]
 
 
@@ -106,7 +137,10 @@ class CompanionCard extends PanelContainer:
 		var market := Session.garden.market
 		var met := market.has_companion(id)
 		var mode := market.companion_mode(id)
-		var move_focus := mode == "away" and away.has_focus()
+		var focused: Button = null
+		for button: Button in [help, make, command, away]:
+			if button.has_focus():
+				focused = button
 		command.visible = met
 		away.visible = met and mode != "away"
 		status.add_theme_color_override("font_color", CozyTheme.LEAF if met and mode != "away" else CozyTheme.FADED_INK)
@@ -116,10 +150,14 @@ class CompanionCard extends PanelContainer:
 		bond.visible = met
 		talent.visible = met
 		help.visible = false
-		helping.visible = false
+		make.visible = false
 		if not met:
 			status.text = "Waiting to meet you"
 			note.text = CLUES[id]
+			if id == "pebble" and market.prairie_picks >= Market.PEBBLE_PICKS:
+				note.text = "Something stirred in Prairie Rise. Look for a big oak leaf just outside the garden gate."
+			elif id == "pebble" and market.prairie_picks > 0:
+				note.text += "\nPicked so far: %d of %d." % [market.prairie_picks, Market.PEBBLE_PICKS]
 			return
 		bond.text = "%s   ·   %d of %d" % [Market.BOND_NAMES[step], step, Market.BEST]
 		var words: Array = TALENTS[id]
@@ -127,12 +165,13 @@ class CompanionCard extends PanelContainer:
 			talent.text = "%s. %s" % [words[0], words[2 if step >= Market.BEST else 1]]
 		else:
 			var days := Market.HELPS - step
-			talent.text = "%s: he starts helping after %s more %s together." % [words[0], ["", "one", "two"][days], "day" if days == 1 else "days"]
+			talent.text = "%s: %s starts helping after %s more %s together." % [words[0], "she" if id == "pebble" else "he", ["", "one", "two"][days], "day" if days == 1 else "days"]
 		_match_help(market, mode)
 		note.text = Controls.fill(NOTES[id][mode])
+		_offer_piece(market)
 		match mode:
 			"follow":
-				status.text = "Following"
+				status.text = "Following" + ("  ·  " + helping if helping != "" else "")
 				command.text = "Stay here"
 			"stay":
 				status.text = "Staying in " + Place.find(market.companions[id].place).title
@@ -141,29 +180,61 @@ class CompanionCard extends PanelContainer:
 				status.text = "Put away"
 				command.text = "Call out"
 		command.accessibility_name = "%s, %s" % [Market.COMPANIONS[id], command.text]
-		if move_focus:
+		_lead_focus()
+		if focused and not focused.visible:
 			command.grab_focus()
+
+
+	## Up and back lead to the friend's own tile, and never open somebody else's card.
+	func _lead_focus() -> void:
+		var shown := [help, make, command, away].filter(func(button: Button) -> bool: return button.visible)
+		tile.focus_next = tile.get_path_to(shown[0]) if shown else NodePath()
+		tile.focus_neighbor_bottom = tile.focus_next
+		for button: Button in shown:
+			button.focus_previous = NodePath()
+			button.focus_neighbor_top = NodePath()
+		var top: Button = shown[0] if shown else null
+		for button: Button in shown:
+			if button == top or button.get_parent() == top.get_parent():
+				button.focus_neighbor_top = button.get_path_to(tile)
+		if top:
+			top.focus_previous = top.get_path_to(tile)
 
 
 	## One of them helps each day, and Clover on top.
 	func _match_help(market: Market, mode: String) -> void:
-		var focused := help.has_focus()
 		if id == "clover":
-			helping.text = "Always helping"
+			helping = "always helping"
 		elif market.helped == id:
-			helping.text = "Helping today" if mode == "follow" else "Helped today"
+			helping = "helping today" if mode == "follow" else "helped today"
 		elif market.helper() == id:
-			helping.text = "Helping today"
+			helping = "helping today"
 		elif market.helped != "" and market.chosen_helper == id:
-			helping.text = "Helping tomorrow"
+			helping = "helping tomorrow"
 		else:
-			helping.text = ""
-		helping.visible = helping.text != ""
+			helping = ""
 		var can_choose := id != "clover" and market.bond(id) >= Market.HELPS and mode == "follow"
 		help.visible = can_choose and (market.chosen_helper != id if market.helped != "" else market.helper() != id)
 		help.text = "Let %s help %s" % [Market.COMPANIONS[id], "tomorrow" if market.helped != "" else "today"]
-		if focused and not help.visible:
-			command.grab_focus()
+
+
+	## Leads to the recipe of its own place, and later of its portrait.
+	func _offer_piece(market: Market) -> void:
+		piece = ""
+		for kind in PieceKind.all():
+			if kind.friend != id:
+				continue
+			if not market.knows(kind):
+				if kind.friend_step == market.bond(id) + 1:
+					note.text += "\nNext in Craft: %s." % OWN[kind.id]
+				break
+			if not market.crafted.get(kind.id, 0) and not Session.garden.layout.pieces.values().any(
+					func(built: Dictionary) -> bool: return built["kind"] == kind.id):
+				piece = kind.id
+				make.text = "Craft " + OWN[kind.id]
+				make.accessibility_name = "Craft " + kind.with_article()
+				break
+		make.visible = piece != ""
 
 
 	func _choose() -> void:
@@ -180,24 +251,52 @@ class CompanionCard extends PanelContainer:
 
 var _cards: Array[CompanionCard] = []
 var _hint := CozyTheme.note()
+## A tile for each friend, above the open card.
+var _friends := GridContainer.new()
 
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 12)
 	add_child(CozyTheme.heading("Garden companions"))
 	add_child(_hint)
-	var pair := HBoxContainer.new()
-	pair.add_theme_constant_override("separation", 18)
-	add_child(pair)
+	_friends.columns = 4
+	for way: String in ["h_separation", "v_separation"]:
+		_friends.add_theme_constant_override(way, 10)
+	add_child(_friends)
 	for id: String in Market.COMPANIONS:
 		var card := CompanionCard.new(id)
+		card.wanted.connect(func(piece: String) -> void: link.emit("craft", piece, ""))
 		_cards.append(card)
-		pair.add_child(card)
+		var tile := CozyTheme.tab(Market.COMPANIONS[id], show_friend.bind(id))
+		tile.icon = ToolIcons.visitor(id, 44)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.focus_entered.connect(show_friend.bind(id))
+		card.tile = tile
+		_friends.add_child(tile)
+		add_child(card)
+	show_friend("zen")
+
+
+## The open friend's tile, for whoever comes in from the list of pages.
+func first_tile() -> Button:
+	for card in _cards:
+		if card.visible:
+			return card.tile
+	return null
+
+
+## Opens one friend's card, and leaves the others closed.
+func show_friend(id: String) -> void:
+	for i in _cards.size():
+		_cards[i].visible = _cards[i].id == id
+		(_friends.get_child(i) as Button).set_pressed_no_signal(_cards[i].id == id)
 
 
 func refresh() -> void:
-	_hint.text = "Pet them or garden with them, and friendship grows a step a day. One of Zen and Junior helps each day."
+	_hint.text = "Pet them or garden with them, and friendship grows a step a day. Each day, Clover and one other friend help."
 	if Session.mode in [Session.Mode.HOST, Session.Mode.GUEST]:
-		_hint.text = "Everyone shares these friends. Pet them or garden with them, and friendship grows a step a day. One of Zen and Junior helps each day."
-	for card in _cards:
-		card.refresh()
+		_hint.text = "Everyone shares these friends. " + _hint.text
+	for i in _cards.size():
+		_cards[i].refresh()
+		var is_met := Session.garden.market.has_companion(_cards[i].id)
+		(_friends.get_child(i) as Button).add_theme_color_override("icon_normal_color", Color.WHITE if is_met else Color(1, 1, 1, 0.45))

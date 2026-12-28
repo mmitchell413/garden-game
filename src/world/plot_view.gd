@@ -19,7 +19,10 @@ const ROOT_REACH := 0.34
 const POND_SHADER := preload("res://shaders/pond.gdshader")
 ## Seconds for wet soil to darken.
 const SOIL_EASE := 3.0
-const WATER_DEPTH := 0.14
+## Kept below the tops of the rim stones, the lowest of which stand 0.10 above the soil.
+const WATER_DEPTH := 0.07
+## A pond's bed lies lower than a bed's soil, so that no clod breaks the water.
+const POND_BED := 0.07
 
 var area := Rect2i()
 
@@ -38,7 +41,7 @@ func build(kind: PieceKind, new_area: Rect2i) -> void:
 	position = MapData.area_middle(area)
 	_squares = Layout.squares_in(area)
 	add_child(PieceModel.create(kind, area.size))
-	_add_soil(kind.height)
+	_add_soil(kind.height - (POND_BED if kind.is_pond else 0.0))
 	if kind.is_pond:
 		_add_water(kind.height)
 	else:

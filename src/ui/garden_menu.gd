@@ -165,10 +165,13 @@ func _make_views() -> void:
 		_fixed.add_child(view)
 		_views.append(view)
 	_journal.chosen.connect(_equip)
-	_journal.companions_wanted.connect(_turn_to.bind("companions"))
+	_journal.companions_wanted.connect(func(id: String) -> void:
+		_turn_to("companions")
+		_companions.show_friend(id))
 	_craft.packet_chosen.connect(_equip)
 	_craft.notice.connect(tell)
 	_craft.link.connect(_follow)
+	_companions.link.connect(_follow)
 	_today.crop_wanted.connect(_find_crop)
 	_places.crop_wanted.connect(_find_crop)
 	_journal.naming_wanted.connect(func(variety: String) -> void:
@@ -282,6 +285,8 @@ func _follow(to_page: String, id: String, query: String) -> void:
 	if to_page == "plants":
 		_journal.remember(id)
 		_go_to("journal", "plants")
+	elif to_page == "companions":
+		_go_to("journal", "companions")
 	elif to_page == "neighbors":
 		_places.selected = id
 		_go_to("places", "neighbors")
@@ -388,7 +393,7 @@ func _enter_page() -> void:
 		_wardrobe.focus_first()
 		return
 	var view := _view_of(page)
-	var first := _journal.first_tile() if view == _journal else _first_control(view)
+	var first := _journal.first_tile() if view == _journal else _companions.first_tile() if view == _companions else _first_control(view)
 	if first:
 		first.grab_focus()
 

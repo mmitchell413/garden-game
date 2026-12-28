@@ -40,8 +40,8 @@ const OPENED := {
 	"lavender": "There is a seat at the top, and a row to tend each day.",
 	"olives": "There is a little work among the trees each day.",
 }
-## What may be living in a pool on any day. The first three also turn up on the beach.
-const LIFE: Array[String] = ["anemone", "hermit_crab", "starfish", "shore_crab", "blenny", "prawn", "urchin", "dog_whelk", "chiton"]
+## What may be living in a pool on any day.
+const LIFE: Array[String] = ["anemone", "hermit_crab", "starfish", "limpet", "shore_crab", "blenny", "prawn", "urchin", "dog_whelk", "chiton"]
 ## These live lower on the shore, and only show when the sea falls farther than usual.
 const DEEP: Array[String] = ["brittle_star", "sea_slug", "cushion_star", "snakelocks"]
 
@@ -132,6 +132,31 @@ static func life(nights: int, hour: float, pool: int) -> String:
 	return living[pool]
 
 
+## Hours of this day at which an animal is in a pool that lies open, as [from, to, pool].
+static func pool_hours(id: String, nights: int) -> Array:
+	var spans := []
+	for span in openings(nights):
+		for pool in POOLS:
+			if life(nights, (span.x + span.y) * 0.5, pool) == id:
+				spans.append([span.x, span.y, pool])
+	return spans
+
+
+static func guests(_day: int, market: Market) -> Array[String]:
+	var ids: Array[String] = []
+	for span in openings(market.nights):
+		for pool in POOLS:
+			var id := life(market.nights, (span.x + span.y) * 0.5, pool)
+			if not id in ids:
+				ids.append(id)
+	return ids
+
+
+## The tide leaves one scoop of loose weed, in whichever pool somebody looks first.
+static func _is_gathered(hour: float, market: Market) -> bool:
+	return range(POOLS).any(func(pool: int) -> bool: return mark(GARDEN, "pool/%d" % pool, market) == low_water(market.nights, hour))
+
+
 static func opened(ground: String, hour: float, market: Market) -> String:
 	if ground != "pools":
 		return OPENED[ground]
@@ -139,23 +164,23 @@ static func opened(ground: String, hour: float, market: Market) -> String:
 
 
 static func is_offered(what: String, day: int, hour: float, market: Market) -> bool:
-	return pools_open(market.nights, hour) if what.begins_with("pool/") else not is_done(what, day, hour, market)
+	return pools_open(market.nights, hour) and not _is_gathered(hour, market) if what.begins_with("pool/") else not is_done(what, day, hour, market)
 
 
 static func is_done(what: String, _day: int, hour: float, market: Market) -> bool:
-	return mark(GARDEN, what, market) == (low_water(market.nights, hour) if what.begins_with("pool/") else market.nights)
+	return _is_gathered(hour, market) if what.begins_with("pool/") else mark(GARDEN, what, market) == market.nights
 
 
-static func prompt(what: String, day: int, hour: float, market: Market) -> String:
+static func prompt(what: String, day: int, _hour: float, _market: Market) -> String:
 	if what.begins_with("pool/"):
-		return "Look again" if is_done(what, day, hour, market) else "Look into the pool"
+		return "Gather loose seaweed"
 	if what == "lavender":
 		return "Cut a bunch of lavender" if in_flower(day) else "Clip a row of lavender"
 	return "Pick some olives" if in_fruit(day) else "Gather the prunings"
 
 
 static func hint(what: String, _day: int, hour: float, market: Market) -> String:
-	return "The tide is in. The pools open %s." % next_opening(market.nights, hour) if what.begins_with("pool/") else ""
+	return "The tide is in. The pools open %s." % next_opening(market.nights, hour) if what.begins_with("pool/") and not pools_open(market.nights, hour) else ""
 
 
 static func in_flower(day: int) -> bool:
@@ -169,7 +194,11 @@ static func in_fruit(day: int) -> bool:
 
 static func act(what: String, day: int, hour: float, market: Market) -> Dictionary:
 	if what.begins_with("pool/"):
-		return _look(what, day, hour, market)
+		if not is_offered(what, day, hour, market):
+			return {}
+		put_mark(GARDEN, what, market, low_water(market.nights, hour))
+		market.compost += SEAWEED
+		return worked(market, "Loose seaweed for the compost: %d scoop.\nGardeners by the sea have fed their beds with it for hundreds of years." % SEAWEED)
 	put_mark(GARDEN, what, market, market.nights)
 	if what == "lavender" and in_flower(day):
 		market.add_produce("lavender", BUNCHES, 1.0)
@@ -184,17 +213,6 @@ static func act(what: String, day: int, hour: float, market: Market) -> Dictiona
 	return worked(market, "Prunings, good for %d wood.\nOlive growers open up the middle of each tree, to let in the light." % PRUNINGS)
 
 
-static func _look(what: String, day: int, hour: float, market: Market) -> Dictionary:
-	var id := life(market.nights, hour, int(what.get_slice("/", 1)))
-	if is_done(what, day, hour, market):
-		return meet_again(id, market)
-	var is_first := range(POOLS).all(func(i: int) -> bool: return not is_done("pool/%d" % i, day, hour, market))
-	put_mark(GARDEN, what, market, low_water(market.nights, hour))
-	if is_first:
-		market.compost += SEAWEED
-	return meet(id, market, "Seaweed for the compost: 1 scoop." if is_first else "")
-
-
 static func news(open: Array, day: int, market: Market, weather: Weather) -> PackedStringArray:
 	var lines := PackedStringArray()
 	if "pools" in open:
@@ -203,7 +221,7 @@ static func news(open: Array, day: int, market: Market, weather: Weather) -> Pac
 			lines.append("The sea falls extra low today, so look for animals from deeper down.")
 	if drift(weather, day) > DRIFT:
 		lines.append("Rough seas left driftwood on the beach.")
-	return lines
+	return with_clue(GARDEN, lines, day, market, weather)
 
 
 ## Pieces of driftwood on the beach this morning. Winter storms bring the most.
