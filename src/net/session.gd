@@ -50,7 +50,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 62
+const PROTOCOL := 63
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -737,6 +737,7 @@ func _discover(id: int, action: String, day: int, feet: Vector2, shears: bool) -
 		patch = first.take(action, day, feet, garden.market, shears)
 	if patch.is_empty():
 		return
+	_add_lesson(patch)
 	if action == "lift":
 		_move_trail(0, 0)
 	_spread_patch(patch)
@@ -786,9 +787,139 @@ func _story_action(id: int, who: String, stage: int, feet: Vector2) -> void:
 			patch.market = garden.market.to_dictionary()
 	else:
 		patch = STORIES.advance(garden.market, who, stage, feet, map)
+		_add_lesson(patch)
 	_spread_patch(patch)
 	if patch.has("market"):
 		save_garden()
+
+
+## Wren's flag messages. See WindSignal.act.
+func send_signal(what: String, feet: Vector2) -> void:
+	if is_host():
+		_send_signal(what, feet)
+	elif mode == Mode.GUEST:
+		_request_signal.rpc_id(HOST_ID, what)
+
+
+func _send_signal(what: String, feet: Vector2) -> void:
+	var was: String = garden.market.folk.first_flag
+	var patch := WindSignal.act(garden.market, what, feet, Place.here.map())
+	if patch.is_empty():
+		return
+	if was == "" and patch.has("flag") and garden.market.friendship("wren") == Neighbor.FRIEND_AFTER:
+		patch["lesson"] = "Wren: “%s”" % garden.market.lesson_from("wren")
+	_spread_patch(patch)
+	save_garden()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_signal(what: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
+		_send_signal(what, _flat(id))
+
+
+## A winter evening in the cottage. "what" is "light", "kettle" or "pour" with the hearth, "sow", "water",
+## "pick" or "clear" with the pot, "circle" with a plant from the catalog, or "tale". See WinterEvening.
+func homely(what: String, which := "") -> void:
+	if is_host():
+		_homely(own_id(), what, which)
+	elif mode == Mode.GUEST:
+		_request_homely.rpc_id(HOST_ID, what, which)
+
+
+func _homely(id: int, what: String, which: String) -> void:
+	if sleepers.has(id) or _curtain_left > 0.0:
+		return
+	var folk := garden.market.folk
+	var patch: Dictionary
+	match what:
+		"circle":
+			patch = WinterEvening.circle(folk, which, clock.day)
+		"tale":
+			patch = WinterEvening.hear_tale(garden.market, Place.here.id, clock.day, clock.hour)
+			_add_lesson(patch)
+		"light", "kettle", "pour":
+			patch = WinterEvening.act(garden, Place.here.id, which.to_int(), clock.day, clock.hour, id, what, weather, seated.values())
+		_:
+			patch = WinterEvening.tend(garden.market, which.to_int(), what, clock.day)
+	if not patch.is_empty():
+		patch["by"] = id
+		_spread_patch(patch)
+		save_garden()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_homely(what: String, which: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode != Mode.HOST or not _places.has(id) or _is_hurrying(id):
+		return
+	if what != "circle" and (_places[id].y > -20.0 or MapData.resident_at(_places[id].y) != ""):
+		return
+	_homely(id, what, which.left(40))
+
+
+## Rings in a festival evening ("begin"), or brings something to it. See FestivalEvening.
+func celebrate(what: String, feet: Vector2) -> void:
+	if is_host():
+		_celebrate(own_id(), what, feet)
+	elif mode == Mode.GUEST:
+		_request_celebration.rpc_id(HOST_ID, what)
+
+
+func _celebrate(id: int, what: String, feet: Vector2) -> void:
+	if sleepers.has(id) or _curtain_left > 0.0:
+		return
+	var patch: Dictionary
+	if what == "begin":
+		if feet.distance_to(Place.here.map().botanical) > STORIES.REACH + REACH_ALLOWANCE:
+			return
+		patch = FestivalEvening.begin(garden.market, Place.here, clock.day, clock.hour)
+	else:
+		patch = FestivalEvening.add(garden.market, Place.here, clock.day, id, roster[id]["name"], what, feet)
+	if not patch.is_empty():
+		_spread_patch(patch)
+		save_garden()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_celebration(what: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
+		_celebrate(id, what, _flat(id))
+
+
+## Remembers what a neighbor said, so that nobody hears it again for a while.
+func hear(who: String, key: int) -> void:
+	if is_host():
+		_hear(who, key)
+	elif mode == Mode.GUEST:
+		_request_hear.rpc_id(HOST_ID, who, key)
+
+
+func _hear(who: String, key: int) -> void:
+	if Neighbor.find(who):
+		garden.market.folk.note(who, key, garden.market.nights)
+		_spread_patch({"folk": garden.market.folk.to_dictionary()})
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_hear(who: String, key: int) -> void:
+	if mode == Mode.HOST and _places.has(multiplayer.get_remote_sender_id()):
+		_hear(who, key)
+
+
+## A project or a keepsake can make old friends as well as a favor, and then there is something to learn.
+func _add_lesson(patch: Dictionary) -> void:
+	var who := ""
+	if patch.get("chapter") == STORIES.RESTORED:
+		who = patch.story
+	elif patch.get("find") == "project" and patch.has("finished"):
+		who = patch.finished
+	elif patch.has("tale"):
+		who = patch.tale
+	if who != "" and garden.market.friendship(who) == Neighbor.FRIEND_AFTER:
+		patch["lesson"] = "%s: “%s”" % [Neighbor.find(who).title, garden.market.lesson_from(who)]
 
 
 func bottle_honey(hive: int, feet: Vector2) -> void:
@@ -1091,6 +1222,35 @@ func _request_mail(night: int) -> void:
 		return
 	if _flat(id).distance_to(Place.here.map().mailbox) < MapData.MAIL_REACH + REACH_ALLOWANCE:
 		_collect_mail(id, night)
+
+
+## Something done with a letter: "read" the newest, "answer" one with its first or second reply, or
+## "keep" one in the keepsake box or take it out again. A letter goes by its day.
+func mind_letter(what: String, day := 0, choice := 0) -> void:
+	if is_host():
+		_mind_letter(what, day, choice)
+	elif mode == Mode.GUEST:
+		_request_letter.rpc_id(HOST_ID, what, day, choice)
+
+
+func _mind_letter(what: String, day: int, choice: int) -> void:
+	var post := garden.market.post
+	var is_done := false
+	match what:
+		"read":
+			is_done = post.is_unread
+			post.is_unread = false
+		"answer": is_done = post.answer(day, choice)
+		"keep": is_done = post.keep(day)
+	if is_done:
+		_spread_patch({"post": post.to_dictionary()})
+		save_garden()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_letter(what: String, day: int, choice: int) -> void:
+	if mode == Mode.HOST and _places.has(multiplayer.get_remote_sender_id()):
+		_mind_letter(what, day, choice)
 
 
 ## Makes a deal at the market. See Market.trade.
@@ -1510,6 +1670,8 @@ func _apply_arrange(id: int, piece: int, stand: Vector3, turn: float) -> void:
 	if is_sat_on(piece, id):
 		_say_to(id, "Somebody is sitting there.")
 		return
+	if _is_kept_for_tea(id, piece):
+		return
 	if _is_on_somebody(garden.moved_decor(piece, stand, turn), id):
 		_say_to(id, "Somebody is standing there.")
 		return
@@ -1531,11 +1693,21 @@ func _is_on_somebody(piece: Dictionary, asked_by: int) -> bool:
 	return _places.keys().any(func(id: int) -> bool: return id != asked_by and DecorSpots.is_over(piece, _places[id]))
 
 
+## The hearth and the chair of a neighbor who is in for tea stay where they are until they have gone.
+func _is_kept_for_tea(id: int, piece: int) -> bool:
+	var guest := WinterEvening.keeper(garden.market.folk, Place.here.id, piece, clock.day, clock.hour)
+	if guest != "":
+		_say_to(id, "%s is in for tea. That can wait until the mugs are empty." % Neighbor.find(guest).title)
+	return guest != ""
+
+
 func _apply_take_back(id: int, piece: int) -> void:
 	if not garden.layout.pieces.has(piece) or not may_change(id, piece) or sleepers.has(id):
 		return
 	if is_sat_on(piece, id):
 		_say_to(id, "Somebody is sitting there.")
+		return
+	if _is_kept_for_tea(id, piece):
 		return
 	_spread_patch(garden.take_back(piece))
 	if not garden.layout.pieces.has(piece):
@@ -1550,13 +1722,23 @@ func _apply_seat(id: int, place: Vector2i) -> void:
 		if seated.erase(id):
 			_share_seats()
 		return
-	if sleepers.has(id) or _curtain_left > 0.0 or seated.values().has(place) or not garden.layout.pieces.has(place.x):
-		return
-	var kind := garden.layout.kind_of(place.x)
-	if place.y < 0 or place.y >= kind.seats.size():
+	if sleepers.has(id) or _curtain_left > 0.0 or seated.values().has(place) or not has_seat(place) or is_guest_seat(place):
 		return
 	seated[id] = place
 	_share_seats()
+
+
+## Whether the neighbor who is in for tea today has this seat.
+func is_guest_seat(place: Vector2i) -> bool:
+	var folk := garden.market.folk
+	return WinterEvening.is_lit(folk, Place.here.id, clock.day) and folk.fire["guest"] != "" and folk.fire["seat"] == place and clock.hour < WinterEvening.GUEST_LEAVES
+
+
+## A seat on something in the garden or the cottage, or at a neighbor's.
+func has_seat(place: Vector2i) -> bool:
+	if garden.layout.pieces.has(place.x):
+		return place.y >= 0 and place.y < garden.layout.kind_of(place.x).seats.size()
+	return NeighborDay.has_seat(place)
 
 
 func _share_seats() -> void:
@@ -1709,6 +1891,7 @@ func _spread_wave(about: int) -> void:
 		if patch.is_empty():
 			patch = garden.project.act("wave", feet, Place.here.map(), clock.day, clock.hour)
 		if not patch.is_empty():
+			_add_lesson(patch)
 			_spread_patch(patch)
 			save_garden()
 	wave_received.emit(about)

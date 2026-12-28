@@ -1,6 +1,6 @@
 class_name MarketGreen
 extends Node3D
-## The market at the end of the far path: four stalls, and the neighbors who keep them.
+## The market at the end of the far path: four stalls. The neighbors who keep them are in villagers.gd.
 
 const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
 const ROSETTES := {
@@ -21,8 +21,6 @@ const STEP := 0.24
 const TO_COUNTER := 1.2
 const TO_NEIGHBOR := MapData.TO_NEIGHBOR - TO_COUNTER
 const ROOF := 2.25
-const NOTICE_DISTANCE := 7.0
-const TURN_EASE := 4.0
 const CANVAS := preload("res://shaders/market_canvas.gdshader")
 const STALLS := {
 	"bramble": {
@@ -43,6 +41,7 @@ const STALLS := {
 	},
 }
 const STUMP := preload("res://assets/models/market/stump.glb")
+const BOTANICAL := preload("res://src/world/botanical_garden.gd")
 const STUMP_POSY := preload("res://assets/models/market/stump_posy.glb")
 const POT := preload("res://assets/models/interior/pot.glb")
 ## The pot is modelled with a radius of one.
@@ -53,19 +52,26 @@ const PENNANT := preload("res://assets/models/market/pennant.glb")
 const ARROW := preload("res://assets/models/market/market_arrow.glb")
 const SIGNS := {"bramble": "Fruit & Flowers", "pip": "Seeds", "burdock": "Tools", "wren": "Weather"}
 const LAMP_RANGE := 7.0
+const BOX := preload("res://assets/models/structures/honesty_box.glb")
+## Where each box stands on the counter, clear of the goods.
+const BOX_SPOTS := {"bramble": Vector3(0.0, 0.65, 0.06), "pip": Vector3(0.0, 0.65, -0.12), "burdock": Vector3(0.2, 0.65, -0.12), "wren": Vector3(0.0, 0.65, -0.12)}
+const BOX_NOTES := {"bramble": "Gone home\nfor soup", "pip": "Back soon!\nSeeds need sleep", "burdock": "Back in the\nmorning", "wren": "Out looking\nat the sky"}
 
 var _flowers := Node3D.new()
 var _picnic: Dictionary[String, Node3D] = {}
 var _rack := StaticBody3D.new()
 var _ribbons: Dictionary[String, MeshInstance3D] = {}
 var _map: MapData
-var _neighbors: Dictionary[String, GnomeModel] = {}
+var _stalls: Dictionary[String, StaticBody3D] = {}
 var _lamps: Array[OmniLight3D] = []
 var _glass: ShaderMaterial
 var _canvas := ShaderMaterial.new()
-var _has_greeted: Dictionary[String, bool] = {}
 ## The stall whose neighbor has something to ask, marked by a small flag.
 var _flags: Dictionary[String, Node3D] = {}
+## The honesty boxes, out on the counter while their owner is away.
+var _boxes: Dictionary[String, Node3D] = {}
+## Wren's own small copy of the message by the bell.
+var _signal := Node3D.new()
 
 
 func build(map: MapData) -> void:
@@ -77,12 +83,12 @@ func build(map: MapData) -> void:
 		_add_stall(Neighbor.find(id))
 	_add_middle()
 	_add_ribbons()
-	var botanical := preload("res://src/world/botanical_garden.gd").new()
+	var botanical := BOTANICAL.new()
 	add_child(botanical)
 	botanical.build(map)
 	_add_signpost(MapData.point_of(map.land["market_sign"]))
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
-		if patch.has("market"):
+		if patch.has("market") or patch.has("flag"):
 			refresh())
 	Session.garden_replaced.connect(refresh)
 	refresh()
@@ -110,8 +116,14 @@ func refresh() -> void:
 	_flowers.visible = made.is_empty()
 	for id in _picnic:
 		_picnic[id].visible = made.has(id)
+	BOTANICAL.hoist(_signal)
 	for id in _flags:
 		_flags[id].visible = Session.garden.market.requests.has(id)
+
+
+func mind_boxes() -> void:
+	for id in _boxes:
+		_boxes[id].visible = Session.is_active() and not NeighborDay.is_at_stall(id)
 
 
 func light_up(night: float) -> void:
@@ -119,27 +131,6 @@ func light_up(night: float) -> void:
 	for lamp in _lamps:
 		lamp.light_energy = night * 2.0
 		lamp.visible = night > 0.01
-
-
-## Neighbors turn to whoever is closest, and wave the first time they come by.
-func greet(gnomes: Array[Vector3], delta: float) -> void:
-	for id in _neighbors:
-		var model := _neighbors[id]
-		var stall := model.get_parent() as Node3D
-		var nearest := NOTICE_DISTANCE
-		var goal := 0.0
-		for at in gnomes:
-			var offset := stall.to_local(at) - model.position
-			if offset.length() < nearest:
-				nearest = offset.length()
-				goal = clampf(atan2(-offset.x, -offset.z), -1.2, 1.2)
-		var is_near := nearest < NOTICE_DISTANCE
-		if is_near and not _has_greeted.get(id, false):
-			model.wave()
-			Sounds.speak(id, model.global_position + Vector3.UP)
-		_has_greeted[id] = is_near
-		model.rotation.y = lerp_angle(model.rotation.y, goal, 1.0 - exp(-TURN_EASE * delta))
-		model.animate(delta, 0.0, 0.0)
 
 
 ## A stall faces -Z, towards the middle of the green.
@@ -171,13 +162,18 @@ func _add_stall(neighbor: Neighbor) -> void:
 		_add_tools(stall)
 	_add_goods(stall, neighbor.id)
 
-	var model := GnomeModel.new()
-	stall.add_child(model)
-	model.dress(neighbor.look)
-	model.position = Vector3(0.0, STEP, TO_NEIGHBOR)
 	GardenKit.part(stall, GardenKit.BOARD, GardenKit.Finish.JOINERY, DARK_WOOD,
 		Vector3(0.0, STEP / 2.0, TO_NEIGHBOR), Vector3.ZERO, Vector3(1.3, STEP, 0.7))
-	_neighbors[neighbor.id] = model
+	_stalls[neighbor.id] = stall
+	if neighbor.id == "wren":
+		stall.add_child(_signal)
+		_signal.position = Vector3(-COUNTER.x / 2.0 - 0.34, 0.0, -0.5)
+		_signal.rotation.y = PI
+		_signal.scale = Vector3.ONE * 0.72
+	var tin := GardenKit.part(stall, BOX, GardenKit.Finish.JOINERY, Color.WHITE, BOX_SPOTS[neighbor.id], Vector3(0, 180, 0))
+	_write(tin, BOX_NOTES[neighbor.id], Vector3(0.0, 0.362, -0.214), 0.0, 0.00092)
+	tin.get_child(-1).rotation.x = -0.11
+	_boxes[neighbor.id] = tin
 
 	var pennant := GardenKit.part(stall, PENNANT, GardenKit.Finish.WOOL, Color.WHITE,
 		Vector3(-COUNTER.x / 2.0 - 0.04, ROOF + 0.1, -0.42))

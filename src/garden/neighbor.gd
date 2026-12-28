@@ -5,7 +5,7 @@ extends RefCounted
 enum Trade { CROPS, SEEDS, TOOLS, WEATHER }
 
 const DATA := preload("res://data/neighbors.json")
-## Favors before a neighbor greets you as an old friend.
+## Favors, projects and keepsakes before a neighbor greets you as an old friend.
 const FRIEND_AFTER := 3
 
 static var _all: Dictionary[String, Neighbor] = {}
@@ -17,9 +17,10 @@ var role := ""
 var trade := Trade.CROPS
 ## For GnomeModel.dress().
 var look := {}
-## The first is said when you have never met.
-var greetings: Array = []
-var friendly: Array = []
+## Said when you have never met. Everything after that is in neighbor_talk.gd.
+var hello := ""
+## What they say about their wares.
+var tips: Array = []
 var thanks := ""
 ## What a neighbor wants something for, such as "for a soup".
 var reasons: Array = []
@@ -54,19 +55,18 @@ static func _load() -> void:
 		neighbor.role = entry["role"]
 		neighbor.trade = Trade[entry["trade"].to_upper()]
 		neighbor.look = entry["look"]
-		neighbor.greetings = entry["greetings"]
-		neighbor.friendly = entry["friendly"]
+		neighbor.hello = entry["hello"]
+		neighbor.tips = entry["tips"]
 		neighbor.thanks = entry["thanks"]
 		neighbor.reasons = entry["reasons"]
 		_all[neighbor_id] = neighbor
 
 
-## A different line each day, warmer once you know each other.
-func greeting(market: Market, day: int, shared_projects := 0) -> String:
-	if market.earned == 0 and not shared_projects:
-		return greetings[0]
-	var lines := friendly if market.favors.get(id, 0) + shared_projects >= FRIEND_AFTER else greetings.slice(1)
-	return lines[day % lines.size()]
+## How you get on, in a few words.
+func bond_words(market: Market) -> String:
+	if market.is_friend(id):
+		return "Old friends"
+	return "Getting to know you" if market.friendship(id) else "New neighbors"
 
 
 func request_text(market: Market) -> String:

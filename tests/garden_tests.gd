@@ -74,6 +74,8 @@ func _ready() -> void:
 	_test_left_to_flower()
 	_test_crossing_overnight()
 	_test_favors()
+	_test_friendship()
+	_test_frost_outlook()
 	_test_older_purse()
 	_test_saving()
 	_test_bedtime()
@@ -2012,6 +2014,7 @@ func _test_mail() -> void:
 	var old := market.to_dictionary()
 	old.erase("post")
 	_check(Market.from_dictionary(old).post.letters.is_empty(), "older saves start without mail")
+	market.post.sent["met_zen"] = 1
 	var rain := weather.on(3)
 	rain.kind = DayWeather.Kind.RAIN
 	garden.pass_night(weather.on(2), rain)
@@ -2475,7 +2478,7 @@ func _test_favors() -> void:
 	var copy := Market.from_dictionary(bytes_to_var(var_to_bytes(market.to_dictionary())))
 	_equal(copy.to_dictionary(), market.to_dictionary(), "the purse saves and travels whole")
 	for neighbor in Neighbor.all():
-		_check(Place.here.map().stalls.has(neighbor.id) and neighbor.greetings.size() > 1, "%s has a stall and something to say" % neighbor.title)
+		_check(Place.here.map().stalls.has(neighbor.id) and neighbor.hello != "" and neighbor.tips.size() > 1, "%s has a stall and something to say" % neighbor.title)
 	for deal: String in ["sell", "seeds"]:
 		_check(Neighbor.find(Market.dealer(deal, "radish")) != null, "someone handles %s" % deal)
 	for upgrade in Upgrade.all():
@@ -2731,6 +2734,37 @@ func _test_furnishings() -> void:
 	var saved := garden.to_dictionary()
 	saved["pieces"][99] = {"kind": "beehive", "stand": spot, "turn": 0.0, "inside": true, "by": 1, "paid": 0}
 	_check(Garden.from_dictionary(saved) == null, "invalid furniture rejected")
+
+
+## Favors, projects and keepsakes all count, wherever friendship is shown.
+func _test_friendship() -> void:
+	var garden := Garden.new()
+	var market := garden.market
+	var pip := Neighbor.find("pip")
+	_equal(pip.bond_words(market), "New neighbors", "strangers")
+	garden.project.completed["sun"] = 0
+	market.stories["pip"] = Market.STORIES.RESTORED
+	_equal(market.friendship("pip"), 2, "a project and a keepsake count once each")
+	_equal(pip.bond_words(market), "Getting to know you", "not quite friends")
+	_equal(market.lesson_from("pip"), "", "nothing to teach yet")
+	market.favors["pip"] = 1
+	_equal(pip.bond_words(market), "Old friends", "friends")
+	_check(market.lesson_from("pip") != "", "and they teach like it")
+	var copy := Garden.from_dictionary(garden.to_dictionary())
+	_equal(copy.market.friendship("pip"), 3, "it lasts in a save")
+	copy.apply_patch({"market": market.to_dictionary()})
+	_equal(copy.market.friendship("pip"), 3, "and in co-op")
+
+
+func _test_frost_outlook() -> void:
+	var weather := Weather.new(3)
+	for day in range(1, 225):
+		var words := GardenWords.outlook(weather, day)
+		var is_cold := false
+		for ahead in range(1, Market.FORECAST_DAYS + 1):
+			is_cold = is_cold or weather.on(day + ahead).has_frost()
+		if is_cold:
+			_check(not words.contains("Nothing but ordinary"), "Wren mentions frost on day %d" % day)
 
 
 ## A neighbor may teach several recipes on the same visit.

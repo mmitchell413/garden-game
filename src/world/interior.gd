@@ -19,6 +19,10 @@ func _ready() -> void:
 	_bed()
 	_ribbon_board()
 	_ground_furniture()
+	if position == MapData.ROOM:
+		var fireside := FiresideView.new()
+		fireside.spare = _ledge_pots
+		add_child(fireside)
 	Paint.shelter(self)
 	add_to_group(PAPERED)
 	Session.garden_replaced.connect(_refresh)
@@ -51,6 +55,8 @@ var _finishes: Dictionary[String, ShaderMaterial] = {}
 var _sunbeam := SpotLight3D.new()
 var _pendants: Array[OmniLight3D] = []
 var _last_night := -1.0
+## The little pots on the ledge of the round window across from the bed.
+var _ledge_pots: Array[Node3D] = []
 
 
 # Bake soft floor contact from furniture footprints once, including under the rug.
@@ -126,14 +132,24 @@ func _board(at: Vector3, size: Vector3, tint: Color, solid := false) -> void:
 		Props.add_box(self, size, at)
 
 
+## What comes in at the window, and from under a snowy sky.
+const SNOW_LIGHT := Color("c9d8ee")
+const SUNLIGHT := Color("ffebbf")
+## How dim it gets indoors by day when it rains or snows, as a share of the night.
+const GLOOM := {DayWeather.Kind.SNOW: 0.6, DayWeather.Kind.STORM: 0.6, DayWeather.Kind.RAIN: 0.4, DayWeather.Kind.HAIL: 0.4, DayWeather.Kind.FOG: 0.25}
+
+
 func set_night(night: float) -> void:
+	_pane.set_shader_parameter("night", night)
+	night = maxf(night, GLOOM.get(Session.today().kind, 0.0) if Session.is_active() else 0.0)
 	if is_equal_approx(_last_night, night):
 		return
 	_last_night = night
-	_pane.set_shader_parameter("night", night)
 	for material: ShaderMaterial in _finishes.values():
 		material.set_shader_parameter("night", night)
-	_sunbeam.light_energy = 3.3 * (1.0 - night)
+	var is_snowy := Session.is_active() and Session.today().kind == DayWeather.Kind.SNOW
+	_sunbeam.light_energy = (1.9 if is_snowy else 3.3) * (1.0 - night)
+	_sunbeam.light_color = SNOW_LIGHT if is_snowy else SUNLIGHT
 	for lamp in _pendants:
 		lamp.light_energy = lerpf(0.38, 1.32, night)
 
@@ -273,6 +289,8 @@ func _door_style() -> String:
 func _door() -> void:
 	var style := _door_style()
 	var turn := Vector3(0, 180, 0)
+	# The door stands proud of the wall. Without this the view from behind a gnome would back into it.
+	Props.add_box(self, Vector3(1.7, 2.6, 0.44), Vector3(0, 1.3, 2.8))
 	if not Home.REGIONAL.has(style):
 		var door := Vector3(0, 0, 2.84)
 		GardenKit.part(self, Home.DOOR, GardenKit.Finish.JOINERY, Color.WHITE, door, turn)
@@ -300,7 +318,7 @@ func _lamps() -> void:
 	add_child(_sunbeam)
 	_sunbeam.position = Vector3(-3.69, 2.16, 0.22)
 	_sunbeam.basis = Basis.looking_at(Vector3(1.3, 0.1, -1.02) - _sunbeam.position)
-	_sunbeam.light_color = Color("ffebbf")
+	_sunbeam.light_color = SUNLIGHT
 	_sunbeam.spot_range = 9.2
 	_sunbeam.spot_angle = 52
 	_sunbeam.spot_attenuation = 0.64
@@ -334,8 +352,12 @@ func _joinery() -> void:
 			_house("brace", GardenKit.Finish.JOINERY, at).rotation_degrees = Vector3(0, 90 - 90 * side, 43)
 		if style == "chalet":
 			_board(Vector3(side * 1.22, 1.58, -2.91), Vector3(0.15, 3.14, 0.14), WOOD)
-		# Small pots set on the round window ledges.
+		# Small pots set on the round window ledges, which the view must not back into.
+		Props.add_box(self, Vector3(0.42, 0.62, 1.3), Vector3(side * 3.84, 1.54, 0))
+		var before := get_child_count()
 		_pot(Vector3(side * 3.82, 1.22, side * 0.38), 0.1, "cream")
+		if side > 0:
+			_ledge_pots.assign(get_children().slice(before))
 	_art("pegs", GardenKit.Finish.JOINERY)
 	if style != "chalet":
 		_art("garland_window", GardenKit.Finish.BOTANICAL)

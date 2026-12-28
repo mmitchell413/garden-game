@@ -1,0 +1,334 @@
+{
+	"spring": {
+		"title": "Blossom Hop supper",
+		"at": "green",
+		"bell": "Ring everyone to the Blossom Hop supper",
+		"curtain": "Everyone brings something to the green.",
+		"prompt": "Put something on the table",
+		"asks": "basket",
+		"most": 1,
+		"card": "The first supper of the year outdoors",
+		"ask": "Bring one thing from your basket for the table, or only yourself. There's a cup poured for you either way.",
+		"empty": "Just me!",
+		"done": "There's a place laid for you. Go round and say hello.",
+		"talk": {
+			"bramble": {
+				"before": [
+					"Sit, stand, lean, whatever suits. There's soup, there's bread, and there's no order to it.",
+					"Mum always said spring starts when you can feel your toes at supper. I can feel four."
+				],
+				"after": [
+					"You brought {name}! It went on the table and it was gone before I'd turned round. That's how you know.",
+					"I had a speech ready. It was mostly about soup. I think we've all had the soup, so that's my speech.",
+					"Look at everybody. All winter I cook for one or two at a time. This is what the big pot's for."
+				]
+			},
+			"pip": {
+				"before": [
+					"A petal fell in my cup, and I'm leaving it. It's a decoration.",
+					"I saved you the seat with the best view of the pudding!"
+				],
+				"after": [
+					"I tried your {name} and I closed my eyes to do it. That's how I do the good ones.",
+					"If everyone here planted one seed tonight, that'd be five more things to look forward to. I did the sum on my napkin.",
+					"I'm so full. I'm going to roll home. It's downhill if I choose to think so."
+				]
+			},
+			"burdock": {
+				"before": [
+					"Made the table. Then hid it under a cloth. That's a party for you.",
+					"Evening. Good evening, I mean. It is one."
+				],
+				"after": [
+					"Had the {name}. Had some more.",
+					"Not much for crowds. This isn't a crowd, though. This is just everybody.",
+					"Bramble's asked me to dance twice. I'm guarding the bread."
+				]
+			},
+			"wren": {
+				"before": [
+					"I promised everyone it would stay dry until pudding. I'd eat quickly.",
+					"Listen! That's the first cricket of the year. He's early, and he knows only the one note. Isn't he brave?"
+				],
+				"after": [
+					"Your {name} tastes of a warm afternoon. I wonder which one it was.",
+					"Dot's asleep under the table with a bun in each hand. I'd call that the perfect supper.",
+					"The blossom comes down so slowly in the evening. I think it's trying to stay up late as well."
+				]
+			}
+		}
+	},
+	"summer": {
+		"title": "Sunwheel lanterns",
+		"at": "pond",
+		"bell": "Ring everyone to the pond for the Sunwheel lanterns",
+		"curtain": "Everyone walks down to the pond with a paper lantern.",
+		"prompt": "Set a lantern on the water",
+		"asks": "words",
+		"most": 1,
+		"card": "A lantern for the longest days",
+		"ask": "Everybody sends one light across the pond and wishes for something small. What will yours be for?",
+		"choices": [
+			[
+				"rain",
+				"Rain, but only at night"
+			],
+			[
+				"friend",
+				"A friend who's far away"
+			],
+			[
+				"naps",
+				"Long naps in the shade"
+			],
+			[
+				"same",
+				"More evenings like this one"
+			]
+		],
+		"done": "Off it goes. Stay a while and watch it find the others.",
+		"talk": {
+			"bramble": {
+				"before": [
+					"I've folded mine out of the paper from the flour. It'll smell of toast if it catches.",
+					"Mind your sleeves by the candles. I lost a very good cuff this way in the year of the plums."
+				],
+				"after": [
+					"{name}. That's a good one to wish for. I wished for a bigger pot. I always do.",
+					"See that one, off on its own? That's Mum's. I light her one every year. It always finds the middle.",
+					"I brought a basket of cold pie. Lanterns are hungry work, if you're the one watching."
+				]
+			},
+			"pip": {
+				"before": [
+					"I've painted a radish on mine so I'll know which it is. From here they're all radishes.",
+					"Shh! The frogs have stopped. I think they're wondering who put the stars in."
+				],
+				"after": [
+					"I guessed yours! {name}. It was written all over your face.",
+					"Mine's stuck on a lily pad. I'm going to say it chose to be there.",
+					"A moth's riding on that one! Look, he's paid for the whole trip."
+				]
+			},
+			"burdock": {
+				"before": [
+					"Made mine to float. Then made it to steer. It's got a rudder. Nobody's asked for a rudder.",
+					"Water's warm. Put a hand in."
+				],
+				"after": [
+					"{name}. Hm. Me too.",
+					"Mine's in front. It's not a race. It's in front, though.",
+					"Teasel and I used to do this off the old raft. He'd wish out loud, so it was never a secret what he was getting."
+				]
+			},
+			"wren": {
+				"before": [
+					"There's hardly a breath of wind tonight. I asked it nicely this morning.",
+					"If you look at the water long enough you can't tell which way up the evening is. I had to sit down."
+				],
+				"after": [
+					"You wished for {lower}. I'll have a word with the weather. It owes me one.",
+					"Dot's lantern has a snail in it. He's the captain. He's been told not to run.",
+					"They'll drift till the candles go out one by one. The last one's always a surprise. I stay up for it."
+				]
+			}
+		}
+	},
+	"autumn": {
+		"title": "Harvest show",
+		"at": "green",
+		"bell": "Ring everyone to the harvest show",
+		"curtain": "A long cloth goes on the table. Everyone brings their best.",
+		"prompt": "Enter something in the show",
+		"asks": "basket",
+		"most": 3,
+		"card": "The harvest show",
+		"ask": "Put up to three things from your basket on the table. You get them back, and there's a prize for everything. There always has been.",
+		"empty": "",
+		"done": "There's a rosette on it already. Ask the judges what they think!",
+		"talk": {
+			"bramble": {
+				"before": [
+					"Nothing to show? Nonsense. Go and look in your basket again. Everything's the best at something.",
+					"I'm a judge, so I can't be talked to about the vegetables. How are you, though?"
+				],
+				"after": [
+					"I went back for another look at your {name}. Twice. I'm supposed to be impartial.",
+					"There's a ribbon for everything that turns up. Mum's rule. She said turning up was the hard part.",
+					"When it's over I'll make the show soup. Everything that wants to can go in. It's the best soup of the year, and it's never the same."
+				]
+			},
+			"pip": {
+				"before": [
+					"I've sharpened my pencil and I've got my judging hat on! It's this hat. It's always this hat.",
+					"Last year a turnip and I looked at each other for a full minute. I gave it first prize. I'd do it again."
+				],
+				"after": [
+					"I'd like some seeds from that {name}, if it's not a rude thing to ask at a show.",
+					"I'm not allowed to say which one's my favorite. It's all of them, so I'm in a lot of trouble.",
+					"Somebody's entered a very small marrow. It's a cucumber. I haven't said anything."
+				]
+			},
+			"burdock": {
+				"before": [
+					"Brought my measuring thread. And a spare.",
+					"Table's level. Checked it four times. Wouldn't want a pumpkin getting ideas."
+				],
+				"after": [
+					"Your {name}. Good shape. Grown, not rushed.",
+					"Been judging nineteen years. Never once picked a worst.",
+					"Entered a carrot myself. It's got a bend in it. Honest carrot."
+				]
+			},
+			"wren": {
+				"before": [
+					"I judge by shadow. You'd be amazed at how many handsome marrows have a nervous shadow.",
+					"A whole summer of weather, and here it is on a table! You can nearly read it."
+				],
+				"after": [
+					"Your {name} remembers that rainy week, you know. You can tell from the way it's sitting.",
+					"Dot's entered a snail under Vegetables. We've made a new class for him. He won it.",
+					"I always feel I ought to clap for the rain at these. It never comes up to take a bow."
+				]
+			}
+		},
+		"awards": [
+			[
+				"bramble",
+				"Most likely to be soup",
+				"I looked at this {name} and heard a pot start to bubble."
+			],
+			[
+				"pip",
+				"Nicest face",
+				"I know a {name} hasn't got a face. This one very nearly has."
+			],
+			[
+				"burdock",
+				"Soundest build",
+				"Knocked on it. Good sound. That's a {name} you could live in."
+			],
+			[
+				"wren",
+				"Best shadow",
+				"It throws the shadow of a much taller {name}. I admire the confidence."
+			],
+			[
+				"bramble",
+				"Best company",
+				"I'd sit next to this {name} at supper. I'd save it a seat."
+			],
+			[
+				"pip",
+				"Best dressed",
+				"Every bit of this {name} matches! I had to look at my own socks."
+			],
+			[
+				"burdock",
+				"Stands up for itself",
+				"Put the {name} down. It stayed where I put it. Can't say that for everyone."
+			],
+			[
+				"wren",
+				"Most like a cloud",
+				"From over here this {name} looks like a cloud I saw on a Tuesday. A good Tuesday."
+			],
+			[
+				"bramble",
+				"Pride of the pantry",
+				"A {name} like that goes on the top shelf, where folk can see it from the door."
+			],
+			[
+				"pip",
+				"Biggest personality",
+				"I said hello to this {name}. I'm nearly sure it was about to say it first."
+			],
+			[
+				"burdock",
+				"Honest work",
+				"Somebody looked after this {name}. You can always tell."
+			],
+			[
+				"wren",
+				"Fair weather prize",
+				"There's a whole sunny afternoon folded up in this {name}."
+			]
+		]
+	},
+	"winter": {
+		"title": "Snowfolk lantern song",
+		"at": "green",
+		"bell": "Ring everyone to the lantern song",
+		"curtain": "The old apple tree comes out in its tub, and everyone brings a light for it.",
+		"prompt": "Hang your lantern in the tree",
+		"asks": "words",
+		"most": 1,
+		"card": "A light for the apple tree",
+		"ask": "We sing to the old tree so it knows we haven't forgotten it. Hang up your lantern, and say who the song's for.",
+		"choices": [
+			[
+				"tree",
+				"The tree, and every apple in it"
+			],
+			[
+				"bees",
+				"The bees, asleep in the hive"
+			],
+			[
+				"away",
+				"Everyone who can't be here"
+			],
+			[
+				"spring",
+				"Spring, so it knows the way"
+			]
+		],
+		"done": "The bells take up the tune, and everyone hums along.",
+		"talk": {
+			"bramble": {
+				"before": [
+					"Hot cider's in the pot. The first cup goes to the tree. The second's yours. The third's a secret.",
+					"Put your hands round this, you're blue. Now we'll sing till we're warm."
+				],
+				"after": [
+					"{name}. Oh, that's who I'd have sung for too.",
+					"I put a piece of toast in the branches for the robin. It's tradition. He's got very particular about the butter.",
+					"Coldest night of the year, and I've never got my coat done up at this. Have you noticed?"
+				]
+			},
+			"pip": {
+				"before": [
+					"I only know the first verse, so I sing it four times. Nobody's ever noticed. You have now.",
+					"There's snow down my neck and I don't mind a bit. That's how I know it's a good party."
+				],
+				"after": [
+					"When everybody hums at once, I can feel it in my boots!",
+					"Under all that snow there's every single thing I planted. They can hear us. I'm sure they can.",
+					"Your lantern's the one next to mine. They're having a chat."
+				]
+			},
+			"burdock": {
+				"before": [
+					"Carried the tree. Tree's fine. Back's thinking about it.",
+					"Don't sing. I hold the low note. Somebody's got to."
+				],
+				"after": [
+					"Good singing. Yours, I mean.",
+					"Planted this one with my brother from a core. He ate the apple. I did the digging.",
+					"Longest night's done soon. They get shorter from here. Good to know, that."
+				]
+			},
+			"wren": {
+				"before": [
+					"Look, your breath's going up with everyone else's. That's the only choir you can see!",
+					"The stars are very sharp tonight. I'd say frost. I'd also say hello, I haven't seen you all day."
+				],
+				"after": [
+					"You sang for {lower}. I think they heard. Sound goes a long way over snow.",
+					"Dot asked if the tree sings back. I said, in about May.",
+					"Every light in that tree makes a little warm place in the dark, about the size of a hat. I measured one once."
+				]
+			}
+		}
+	}
+}

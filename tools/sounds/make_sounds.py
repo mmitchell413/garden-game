@@ -521,6 +521,15 @@ def flap(rng):
     return out
 
 
+def kettle(rng):
+    """It simmers, and then two soft notes climb out of the steam."""
+    out = band(noise(rng, 2.6), 1800, 6000) * np.minimum(seconds(2.6) / 1.1, 1) * np.exp(-np.maximum(seconds(2.6) - 1.9, 0) / 0.2) * 0.16
+    base = rng.uniform(1020, 1120)
+    add(out, whistle([base * 0.8, base, base * 1.02, base * 0.97], 1.7, 0.008, 9), 0.55, 0.55)
+    add(out, whistle([base * 1.19, base * 1.25, base * 1.22], 1.2, 0.01, 11), 0.95, 0.3)
+    return out
+
+
 def voice(rng):
     """A wordless gnome murmur of a few soft syllables."""
     vowels = [(420, 1000, 2300), (330, 850, 2250), (560, 1150, 2400), (380, 1750, 2500)]
@@ -863,6 +872,7 @@ SHORT = {
     "chirr": (chirr, 0.22), "huff": (huff, 0.2), "munch": (munch, 0.16),
     "chatter": (chatter, 0.2), "nibble": (nibble, 0.15), "scratch": (scratch, 0.18),
     "quack": (quack, 0.2), "mutter": (mutter, 0.16), "flap": (flap, 0.18),
+    "kettle": (kettle, 0.2),
 }
 CUES = {
     "cue_sprout": ([72, 76], kalimba, 0.16, 0.4),

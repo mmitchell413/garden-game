@@ -517,7 +517,7 @@ func _check_market_models(green: MarketGreen, map: MapData) -> void:
 	_check(not green._ribbons.first.visible, "the first ribbon waits for a harvest")
 	_equal(green._lamps.size(), map.stalls.size(), "each merchant has a light")
 	for id in map.stalls:
-		var stand := green._neighbors[id].get_parent() as StaticBody3D
+		var stand := green._stalls[id]
 		var parts: Dictionary = MarketGreen.STALLS[id]
 		var meshes: Array[Mesh] = []
 		for child in stand.get_children():

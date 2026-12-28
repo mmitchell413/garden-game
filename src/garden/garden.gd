@@ -134,7 +134,10 @@ var holes: Dictionary[int, Vector2] = {}
 ## next picking, both from cross.gd. Add and remove plants with _put_plant and _remove_plant.
 var plants: Dictionary[int, Dictionary] = {}
 ## The shared purse, seeds, basket and tools.
-var market := Market.new()
+var market := Market.new():
+	set(value):
+		market = value
+		market.project = project
 ## Species id -> [count, total quality], shared by everyone.
 var stores: Dictionary[String, Array]:
 	get:
@@ -166,6 +169,7 @@ var _resting: Dictionary[Vector2i, float] = {}
 
 
 func _init() -> void:
+	market.project = project
 	var first_bed := _new_piece(PieceKind.find("basic_bed"), Layout.FIRST_BED, 1)
 	first_bed["paid"] = 0
 	_put_piece(first_bed, {})
@@ -1744,7 +1748,8 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	market.nights += 1
 	market.tended_today = false
 	market.new_day_with_friends()
-	report["mail"] = market.post.deliver(tomorrow, Place.here.id, market.nights)
+	WinterEvening.pass_night(market.folk)
+	report["mail"] = market.post.deliver(tomorrow, Place.here.id, market.nights, market)
 	ForgottenStash.come_up(self, tomorrow, report)
 	report["asking"] = market.pass_night(market.nights, _crops_in_reach(tomorrow.day), growing_elsewhere)
 	report["in_stock"] = market.new_on_the_shelf()
@@ -2213,6 +2218,10 @@ func apply_patch(patch: Dictionary) -> void:
 		outing.restore(patch.outing)
 	if patch.has("project"):
 		project.restore(patch.project)
+	if patch.has("post"):
+		market.post.restore(patch.post)
+	if patch.has("folk"):
+		market.folk.restore(patch.folk)
 	if patch.has("first_days"):
 		first_days.restore(patch.first_days, current_day)
 	if patch.has("festival_stops"):

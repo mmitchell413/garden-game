@@ -51,6 +51,14 @@ var _bedtime_words := Label.new()
 var _sky_icon := TextureRect.new()
 var _sky_words := Label.new()
 var _stall := StallCard.new()
+var _talk := TalkCard.new()
+var _signal := SignalCard.new()
+var _festival := FestivalCard.new()
+## Who is in for tea.
+var _guest := ""
+var _has_visit := false
+## The turns of the wind wheels so far, on this computer alone.
+var _turns := ""
 var menu := GardenMenu.new()
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const POUR_SECONDS := 1.25
@@ -178,6 +186,14 @@ func _ready() -> void:
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	middle.add_child(_mail)
 	_mail.closed.connect(_on_card_closed)
+	middle.add_child(_festival)
+	_festival.closed.connect(_on_card_closed)
+	_festival.brought.connect(func(what: String) -> void: Session.celebrate(what, Vector2(_belt.global_position.x, _belt.global_position.z)))
+	middle.add_child(_signal)
+	_signal.closed.connect(func() -> void:
+		_turns = _signal.pattern if _signal.pattern.length() < WindSignal.TURNS else ""
+		_on_card_closed())
+	_signal.flown.connect(func(pattern: String) -> void: Session.send_signal(pattern, Vector2(_belt.global_position.x, _belt.global_position.z)))
 	middle.add_child(_naming)
 	_naming.closed.connect(_on_named)
 	middle.add_child(_travel)
@@ -188,10 +204,18 @@ func _ready() -> void:
 	side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side.add_theme_constant_override("margin_right", 28)
-	_stall.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_stall.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for card: Control in [_stall, _talk]:
+		card.size_flags_horizontal = Control.SIZE_SHRINK_END
+		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		side.add_child(card)
 	_stall.closed.connect(_on_card_closed)
-	side.add_child(_stall)
+	_talk.closed.connect(func() -> void:
+		if not _stall.visible:
+			_on_card_closed())
+	_talk.stall_wanted.connect(func(who: String) -> void:
+		_open_stall(who)
+		_talk.close()
+		Session.is_talking = true)
 	add_child(side)
 
 	_bedtime.color = Color(0.11, 0.1, 0.2, 0.82)
@@ -242,9 +266,9 @@ func _ready() -> void:
 	Session.arrived.connect(_on_arrived)
 	Controls.changed.connect(_rename_keys)
 	Settings.changed.connect(_match_words)
-	_stall.starter_requested.connect(func(action: String) -> void:
+	_talk.starter_requested.connect(func(action: String) -> void:
 		Session.discover(action, Vector2(_belt.global_position.x, _belt.global_position.z)))
-	_stall.story_requested.connect(func(who: String, stage: int) -> void:
+	_talk.story_requested.connect(func(who: String, stage: int) -> void:
 		Session.story_action(who, stage, Vector2(_belt.global_position.x, _belt.global_position.z)))
 	Session.garden_changed.connect(_celebrate)
 	Session.garden_replaced.connect(func() -> void:
@@ -264,9 +288,11 @@ func begin(gnome: Gnome) -> void:
 	menu.follow_gnome(_builder, _guide)
 	_toolbar.use_belt(_belt)
 	_build_bar.use_builder(_builder)
-	_belt.talked.connect(_open_stall)
+	_belt.talked.connect(_open_talk)
+	_belt.used_box.connect(_open_stall.bind(true))
 	_belt.room_changed.connect(_match_builder)
 	_belt.reached_mailbox.connect(_open_mail)
+	_belt.smelled.connect(_smell)
 	_belt.found_unnamed.connect(_open_naming)
 	_belt.reached_tunnel.connect(_open_travel)
 	_refresh_trip()
@@ -345,6 +371,8 @@ func _process(delta: float) -> void:
 	_sky_words.text = GardenWords.sky_text(today, Session.clock.hour)
 	_show_purse()
 	_show_medals()
+	_welcome_guest()
+	_tell_visit()
 	_place_toast()
 	_rested = _rested + delta if Session.seated.has(Session.own_id()) else 0.0
 	var was_pouring := _pour > 0.0
@@ -355,7 +383,7 @@ func _process(delta: float) -> void:
 	if _waiting_toast != "" and _can_announce():
 		_show_toast(_waiting_toast, _waiting_toast.length() > 80)
 		_waiting_toast = ""
-	elif (Session.clock.hour >= Market.FIREFLY_HOUR and _hinted_night != Session.garden.market.nights
+	elif (Session.clock.hour >= Market.FIREFLY_HOUR and not today.has_frost() and _hinted_night != Session.garden.market.nights
 			and not Session.garden.market.has_plan("moon_lamp") and _can_announce()):
 		_hinted_night = Session.garden.market.nights
 		_show_toast("Fireflies! Walk near glowing mushrooms.\nPaths: " + ", ".join(Session.garden.market.missing_lights()))
@@ -437,12 +465,21 @@ func _show_purse() -> void:
 	_purse.text = TravelCard.grouped(coins)
 
 
-func _open_stall(neighbor: String) -> void:
+func _open_talk(neighbor: String) -> void:
 	_belt.face_neighbor(neighbor)
 	_belt.is_reading = true
-	_stall.open(neighbor)
-	var stand := Place.here.map().stalls[neighbor]
-	Sounds.speak(neighbor, Place.here.map().on_ground(stand) + Vector3.UP)
+	_talk.open(neighbor)
+	Sounds.speak(neighbor, _belt.global_position + Vector3.UP)
+	_match_builder()
+	card_opened.emit()
+
+
+func _open_stall(neighbor: String, away := false) -> void:
+	if away:
+		_belt.face_stall(neighbor)
+		Sounds.play("page", -3.0)
+	_belt.is_reading = true
+	_stall.open(neighbor, away)
 	_match_builder()
 	card_opened.emit()
 
@@ -480,15 +517,86 @@ func _open_travel() -> void:
 	card_opened.emit()
 
 
+## What came of something at the hearth or on the windowsill, for whoever did it.
+func _tell_fireside(patch: Dictionary) -> void:
+	if patch.by != Session.own_id():
+		return
+	var folk := Session.garden.market.folk
+	if patch.get("fireside") == "pour":
+		_show_toast(WinterEvening.WORDS["sips"][(Session.clock.day + folk.fire["cups"].size()) % WinterEvening.WORDS["sips"].size()])
+	match patch.get("sill"):
+		"sow":
+			if patch.what == "hyacinth":
+				_show_toast("The bulb sits just above the water.\nTop it up each day, and it will flower long before spring.")
+			else:
+				_show_toast("Sown! It grows a little every night that it has had a drink.")
+		"pick":
+			_show_toast("%s for the basket, in the middle of winter!" % Species.capitalized(Species.find(patch.what).count_text(1)))
+		"clear":
+			_show_toast("It flowered its heart out.\nOne scoop of compost for the garden.")
+
+
+func _smell() -> void:
+	Sounds.play("sniff", -4.0)
+	var words: Array = WinterEvening.WORDS["smells"]
+	_show_toast(words[floori(Session.clock.hour * 3.0) % words.size()])
+
+
+## The neighbor who saw the smoke is at the door.
+func _welcome_guest() -> void:
+	var folk := Session.garden.market.folk if Session.garden else null
+	var guest := WinterEvening.guest(folk, Place.here.id, Session.clock.day, Session.clock.hour) if folk else ""
+	if guest == _guest:
+		return
+	if guest != "" and is_instance_valid(_belt) and _belt.indoors() and _belt.visiting == "":
+		_show_toast("%s is at the door, stamping snowy boots.\n%s" % [Neighbor.find(guest).title, "The tea is hot. Sit and talk a while." if not folk.fire["cups"].is_empty() else "Pour the tea, and there may be a story in it."], true)
+	elif guest == "" and _guest != "" and Session.clock.hour >= WinterEvening.GUEST_LEAVES and is_instance_valid(_belt) and _belt.indoors():
+		Sounds.speak(_guest, MapData.ROOM + MapData.EXIT + Vector3.UP)
+		_show_toast("%s\n%s has gone home through the snow." % [WinterEvening.WORDS["goodbyes"][_guest], Neighbor.find(_guest).title], true)
+	_guest = guest
+
+
+## Somebody has come down the path to see the garden.
+func _tell_visit() -> void:
+	if not Session.garden:
+		return
+	var who := NeighborDay.visitor(Session.clock.day, Session.weather)
+	var is_here: bool = who != "" and NeighborDay.now(who)["at"] == NeighborDay.At.GARDEN
+	if is_here and not _has_visit and _waiting_toast == "":
+		_waiting_toast = "%s has come by to see your garden, and is waiting inside the gate." % Neighbor.find(who).title
+	_has_visit = is_here
+
+
+func _open_festival() -> void:
+	_belt.is_reading = true
+	_festival.open()
+	_match_builder()
+	card_opened.emit()
+
+
+func _turn_wheel(mark: String) -> void:
+	_turns += mark
+	get_tree().call_group("wind_wheels", "turn", mark)
+	if _turns.length() < WindSignal.TURNS:
+		return
+	_belt.is_reading = true
+	_signal.open(_turns)
+	_match_builder()
+	card_opened.emit()
+
+
 func is_card_open() -> bool:
-	return menu.visible or _stall.visible or _travel.visible or _mail.visible or _naming.visible
+	return menu.visible or _stall.visible or _talk.visible or _travel.visible or _mail.visible or _naming.visible or _signal.visible or _festival.visible
 
 
 func close_cards() -> void:
 	menu.close()
 	_stall.close()
+	_talk.close()
 	_travel.close()
 	_mail.close()
+	_signal.close()
+	_festival.close()
 	_is_from_journal = false
 	_naming.close()
 
@@ -540,6 +648,12 @@ func _celebrate(patch: Dictionary) -> void:
 			or (patch.get("find") in ["splash", "kit", "pond", "cottage", "garden", "friends"] and Session.clock.day in [4, 6, 7])
 			or (patch.get("find") in ["lift", "cut"] and Session.clock.day in [2, 3])):
 		_tell_news()
+	if patch.has("fireside") or patch.has("sill"):
+		_tell_fireside(patch)
+	if patch.has("evening"):
+		_draw_curtain(FestivalEvening.about(patch.evening))
+	if patch.has("flag"):
+		_show_toast("The flag says “%s”.\nWren will know what her pupil made of it." % WindSignal.title(patch.flag))
 	if patch.has("discovery"):
 		_tell_news()
 		if not _news.is_unread():
@@ -547,8 +661,6 @@ func _celebrate(patch: Dictionary) -> void:
 		if not patch.has("wind_song"):
 			Sounds.play("songbird" if patch.find == "lift" else "cue_discover", -5.0)
 		_show_toast(patch.discovery, patch.has("local_find") or patch.find in ["look", "job", "ground"])
-		if _stall.visible and _stall.neighbor.id == "bramble" and patch.find in ["pot", "share"]:
-			_stall.say(patch.discovery)
 	if patch.get("stump") == Session.own_id():
 		Sounds.play("cue_discover", -5.0)
 		_show_toast("You left %d pinecones on the stump.\nStay a moment and see who comes." % Market.HAZEL_CONES)
@@ -560,6 +672,8 @@ func _celebrate(patch: Dictionary) -> void:
 		elif patch.chapter == STORIES.RESTORED:
 			Sounds.play("cue_harvest", -4.0)
 			_show_toast("Grand Botanical Garden   ·   %d of 4 restored" % STORIES.restored(Session.garden.market.stories))
+	if patch.has("lesson"):
+		_waiting_toast = patch.lesson
 	if patch.has("chime"):
 		if patch.duet:
 			_show_toast("Garden duet! Two scoops of compost." if patch.has("market") else "Garden duet! The bells sing together.")
@@ -683,6 +797,8 @@ func _celebrate(patch: Dictionary) -> void:
 func _on_told(text: String) -> void:
 	if _stall.visible:
 		_stall.say(text)
+	elif _talk.visible:
+		_talk.say(text)
 	elif _travel.visible:
 		_travel.say(text)
 	elif menu.visible:
@@ -921,6 +1037,25 @@ func _story_target() -> String:
 		return ""
 	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
 	var map := Place.here.map()
+	var folk := Session.garden.market.folk
+	if FestivalEvening.is_on(folk, Place.here, Session.clock.day):
+		var middle := FestivalEvening.middle(map, Session.clock.day)
+		var is_pond: bool = FestivalEvening.about(Session.clock.day)["at"] == "pond"
+		if (feet.distance_to(middle) <= FestivalEvening.REACH and _belt._is_facing(map.pond if is_pond else middle) and not _looks_past(middle, feet)
+				and (not is_pond or FestivalEvening.may_add(folk, Session.clock.day, Session.own_id()))):
+			return "festival"
+	if folk.signal_asked:
+		var ahead := Vector2(-_belt.global_basis.z.x, -_belt.global_basis.z.z).normalized()
+		var best := ahead.dot((map.botanical - feet).normalized())
+		var aimed := ""
+		for mark: String in WindSignal.WHEELS:
+			var wheel := WindSignal.wheel_at(map, mark)
+			var aim := ahead.dot((wheel - feet).normalized())
+			if feet.distance_to(wheel) <= WindSignal.REACH and aim > maxf(best, 0.6):
+				best = aim
+				aimed = mark
+		if aimed != "":
+			return aimed
 	if feet.distance_to(map.botanical) <= STORIES.REACH and _belt._is_facing(map.botanical):
 		return "bell"
 	for who: String in Session.garden.market.stories:
@@ -929,6 +1064,16 @@ func _story_target() -> String:
 		if feet.distance_to(map.keepsakes[who]) <= STORIES.REACH and _belt._is_facing(map.keepsakes[who]):
 			return who
 	return ""
+
+
+## Whether a neighbor stands more in view than this point.
+func _looks_past(point: Vector2, feet: Vector2) -> bool:
+	if _belt.neighbor == "":
+		return false
+	var ahead := Vector2(-_belt.global_basis.z.x, -_belt.global_basis.z.z).normalized()
+	var spot: Vector2 = NeighborDay.now(_belt.neighbor)["spot"]
+	var lead := 0.12 if FestivalEvening.may_add(Session.garden.market.folk, Session.clock.day, Session.own_id()) else 0.0
+	return ahead.dot((spot - feet).normalized()) > ahead.dot((point - feet).normalized()) + lead
 
 
 func _at_rack() -> bool:
@@ -969,6 +1114,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		var target := _story_target()
 		if target != "":
 			get_viewport().set_input_as_handled()
+			if WindSignal.WHEELS.has(target):
+				_turn_wheel(target)
+				return
+			if target == "festival":
+				_open_festival()
+				return
+			if target == "bell" and FestivalEvening.can_begin(Session.garden.market.folk, Session.clock.day, Session.clock.hour):
+				Session.celebrate("begin", Vector2(_belt.global_position.x, _belt.global_position.z))
 			Session.story_action(target, STORIES.SEARCH, Vector2(_belt.global_position.x, _belt.global_position.z))
 			return
 		if _hive and _hive == _facing_hive() and Session.garden.layout.pieces[_hive].has("honey"):
@@ -1173,6 +1326,8 @@ func _prompt_text() -> String:
 	if Session.seated.has(Session.own_id()):
 		if Session.aiming.x:
 			return _belt.game_prompt()
+		if _belt.neighbor != "" and _belt.indoors():
+			return "{interact}   Talk to %s\n{jump}   Get up" % Neighbor.find(_belt.neighbor).title
 		return "{interact}   Get up" if _rested < REST_SECONDS else ""
 	if _belt.indoors():
 		return _belt.room_prompt()
@@ -1213,7 +1368,15 @@ func _prompt_text() -> String:
 			return "{interact}   Move Clover's perch here for free"
 		return "{interact}   " + Session.garden.first_days.ACTIONS[first_action]
 	var target := _story_spot
+	if WindSignal.WHEELS.has(target):
+		var so_far := WindSignal.spell(_turns) + "…" if _turns != "" else "Three turns make a message."
+		return "{interact}   Turn the %s wheel\n%s" % ["sun" if target == WindSignal.SUN else "moon", so_far]
+	if target == "festival":
+		var is_open := FestivalEvening.may_add(Session.garden.market.folk, Session.clock.day, Session.own_id())
+		return "{interact}   " + (FestivalEvening.about(Session.clock.day)["prompt"] if is_open else "See what you brought")
 	if target == "bell":
+		if FestivalEvening.can_begin(Session.garden.market.folk, Session.clock.day, Session.clock.hour):
+			return "{interact}   " + FestivalEvening.about(Session.clock.day)["bell"]
 		return "{interact}   Ring the garden bell"
 	if target != "":
 		return "{interact}   " + STORIES.TALES[target].action
@@ -1241,13 +1404,16 @@ func _prompt_text() -> String:
 	if _at_rack():
 		return "{interact}   Browse garden ribbons"
 	if _belt.is_at_mailbox:
-		return "{interact}   Check mailbox" if Session.garden.market.post.pending.is_empty() else "{interact}   Read new mail"
+		return "{interact}   Check mailbox" if Session.garden.market.post.pending.is_empty() and not Session.garden.market.post.is_unread else "{interact}   Read new mail"
 	if _belt.doorstep != "":
-		return "{interact}   Visit %s’s home" % Neighbor.find(_belt.doorstep).title
+		var is_in: bool = NeighborDay.now(_belt.doorstep)["at"] == NeighborDay.At.HOME
+		return ("{interact}   Knock at %s’s door" if is_in else "{interact}   Look in at %s’s home") % Neighbor.find(_belt.doorstep).title
 	if _belt.is_at_door:
 		return "{interact}   Enter cottage"
 	if _belt.neighbor != "":
 		return "{interact}   Talk to %s" % Neighbor.find(_belt.neighbor).title
+	if _belt.closed_stall != "":
+		return "{interact}   Use %s’s honesty box" % Neighbor.find(_belt.closed_stall).title
 	if _belt.is_at_tunnel:
 		return "{interact}   Take the Mole Road to another garden"
 	if Session.aiming.x:
@@ -1430,3 +1596,22 @@ func _refresh_sleepers() -> void:
 			awake.append(Session.roster[id]["name"])
 	_bedtime_words.text = "Tucked in. Still up: %s.\n\n{interact}   Get up again" % ", ".join(awake)
 	_bedtime_words.text = Controls.fill(_bedtime_words.text)
+
+
+## Everybody needs a moment to gather. The world changes behind a soft curtain.
+func _draw_curtain(kind: Dictionary) -> void:
+	var curtain := ColorRect.new()
+	curtain.color = Color(0.11, 0.1, 0.2)
+	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(curtain)
+	var words := CozyTheme.heading("%s\n%s" % [kind["title"], kind["curtain"]], 38)
+	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	words.add_theme_color_override("font_color", Palette.CREAM)
+	curtain.add_child(words)
+	var tween := create_tween()
+	tween.tween_interval(2.4)
+	tween.tween_property(curtain, "modulate:a", 0.0, 1.2)
+	tween.tween_callback(curtain.queue_free)

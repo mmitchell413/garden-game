@@ -144,6 +144,9 @@ static func _clues(include_next_step: bool) -> Array[String]:
 	var clues: Array[String] = []
 	var garden := Session.garden
 	var day := Session.clock.day
+	var evening := FestivalEvening.invitation(garden.market.folk, day)
+	if evening != "":
+		clues.append(evening)
 	if Place.here.id == Place.HOME:
 		if day < garden.outing.START:
 			clues.append(garden.first_days.clue(day, garden.festival_stops))

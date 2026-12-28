@@ -93,6 +93,8 @@ var _turn_to := NAN
 var _nest_id := 0
 var _nest_at := Vector3.INF
 var _nest_yaw := 0.0
+## Whether its place is in front of the hearth.
+var _is_by_fire := false
 var _nest_wait := 15.0
 var _friend_at := Vector3.INF
 var _was_at: Dictionary[int, Vector3] = {}
@@ -399,6 +401,9 @@ func _is_in_nest() -> bool:
 
 ## Somebody can pack it up or move it at any time.
 func _nest_is_there() -> bool:
+	if _is_by_fire:
+		return WinterEvening.burns(Session.garden, Place.here.id, _nest_id, Session.clock.day, Session.clock.hour) \
+				and WinterEvening.warm_spots(Session.garden, _nest_id).any(func(spot: Vector3) -> bool: return _flat(spot, _nest_at) < 0.05)
 	var piece: Dictionary = Session.garden.layout.pieces.get(_nest_id, {})
 	return piece.get("kind") == nest_kind and _flat(_lying_on(piece), _nest_at) < 0.05 and absf(angle_difference(piece["turn"] + PI, _nest_yaw)) < 0.05
 
@@ -408,13 +413,14 @@ func _is_shut_in() -> bool:
 	if nest_door <= 0.0:
 		return false
 	if _is_in_nest():
-		return _nest_is_there()
+		return not _is_by_fire and _nest_is_there()
 	for piece_id in Session.garden.layout.pieces:
 		var piece := Session.garden.layout.pieces[piece_id]
 		if piece["kind"] == nest_kind and _flat(position, _lying_on(piece)) < 0.3 and absf(position.y - _lying_on(piece).y) < 1.0:
 			_nest_id = piece_id
 			_nest_at = _lying_on(piece)
 			_nest_yaw = piece["turn"] + PI
+			_is_by_fire = false
 			return true
 	return false
 
@@ -423,12 +429,36 @@ func _lying_on(piece: Dictionary) -> Vector3:
 	return DecorSpots.place_of(piece) + Basis(Vector3.UP, piece["turn"]) * nest_spot
 
 
+## A warm place in front of a burning hearth in the cottage, near its gnome. "at" is there and "id" is the
+## hearth. Empty when there is none.
+func _warm_place(gnome: Gnome) -> Dictionary:
+	if not _is_indoors(position):
+		return {}
+	for piece_id in Session.garden.layout.pieces:
+		if not WinterEvening.burns(Session.garden, Place.here.id, piece_id, Session.clock.day, Session.clock.hour):
+			continue
+		for spot in WinterEvening.warm_spots(Session.garden, piece_id):
+			if (_flat(spot, gnome.position) > 0.6 and _flat(spot, gnome.position) < NEST_REACH
+					and others.all(func(other: Pet) -> bool: return not other.visible or _flat(other.position, spot) > 0.7 and _flat(other._nest_at, spot) > 0.3)):
+				return {"id": piece_id, "at": spot}
+	return {}
+
+
 ## Sets off to its own place, if that is near its gnome and there is an open way.
 func _head_for_nest(gnome: Gnome, map: MapData) -> bool:
 	var pieces := Session.garden.layout.pieces
 	var nearest := NEST_REACH
 	_nest_at = Vector3.INF
+	var warm := _warm_place(gnome)
+	_is_by_fire = not warm.is_empty()
+	if _is_by_fire:
+		_nest_id = warm["id"]
+		_nest_at = warm["at"]
+		# Side on, so that one flank gets the warmth.
+		_nest_yaw = pieces[_nest_id]["turn"] + PI * 0.5 * (1.0 if _nest_id % 2 else -1.0)
 	for piece_id in pieces:
+		if _is_by_fire:
+			break
 		var piece := pieces[piece_id]
 		if piece["kind"] != nest_kind or piece["inside"] != _is_indoors(position):
 			continue
@@ -444,7 +474,7 @@ func _head_for_nest(gnome: Gnome, map: MapData) -> bool:
 	_nest_at = _ground(_nest_at, _nest_at.y)
 	if not _nest_at.is_finite():
 		return false
-	if nest_door > 0.0:
+	if nest_door > 0.0 and not _is_by_fire:
 		# There is only one way in.
 		var door := _door_of(_nest_at, _nest_yaw)
 		if not door.is_finite() or not can_walk(position, door, map) or not can_walk(door, _nest_at, map):

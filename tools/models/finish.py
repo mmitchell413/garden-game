@@ -29,7 +29,7 @@ SKIP = {"glass", "pane", "moss", "vines", "clover", "tuft", "reed", "rainwater",
         "bank", "boulder", "pad", "limestone", "granite", "pompom", "rosette", "florets", "posy",
         "stone_lantern_pane", "bubble_water", "bubble_ripple", "frog_spout_water", "frog_spout_jet",
         "lantern_line_pane", "bluebell_lamp_pane", "carved_pumpkin_pane", "shell_lamp_pane", "bamboo_tipper_pool", "bamboo_tipper_jet", "sundial_shadow",
-        "glow_pane", "crown", "silver", "shrub", "hedge", "frond", "fir_full", "fir_slim",
+        "glow_pane", "paper_lantern_pane", "hearth_flame", "crown", "silver", "shrub", "hedge", "frond", "fir_full", "fir_slim",
         "fir_old", "fir_far", "fir_far_slim", "pine_full", "pine_wide", "pine_old", "pine_far",
         "pine_far_wide", "cypress_slim", "cypress_full", "cypress_far",
         "mail_letter", "roll", "comb"}

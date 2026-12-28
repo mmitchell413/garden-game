@@ -69,6 +69,7 @@ vec3 model_light(vec3 n, vec3 light_dir, vec3 view_dir, vec3 up, float shadow,
 		fill += garden_bounce(dot(n, up), diffuse * shadow);
 		fill *= mix(vec3(1.0), mix(vec3(0.71, 0.65, 0.72), vec3(0.78, 0.87, 0.99), sky), shade);
 	}
-	return fill * (1.0 - diffuse * shadow) * (directional ? 1.0 : shadow)
+	// "shadow" is far above 1 right beside a lamp, where the fill has nothing left to add.
+	return fill * max(0.0, 1.0 - diffuse * shadow) * (directional ? 1.0 : shadow)
 		+ sun * diffuse * shadow;
 }

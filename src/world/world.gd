@@ -25,8 +25,10 @@ var _meadow: Meadow
 var _scenery: Scenery
 var _fishing: Node3D
 var wildlife: Wildlife
+var villagers: Villagers
 var _backdrop: Backdrop
 var _market: MarketGreen
+var _festival: FestivalView
 var _finds: Node3D
 const GROUNDS_VIEW := preload("res://src/world/grounds_view.gd")
 ## Walls, gates and what lies behind them in a bigger garden.
@@ -139,6 +141,12 @@ func _match_place() -> void:
 		_sky.water_surfaces.append(ground.brook_material)
 	_sky.water_surfaces.append_array(ground.stream_materials)
 	_market.build(_map)
+	villagers = Villagers.new()
+	_land.add_child(villagers)
+	villagers.build(_map)
+	_festival = FestivalView.new()
+	_land.add_child(_festival)
+	_festival.build(_map)
 	if Place.here.id == Market.HAZEL_PLACE:
 		_land.add_child(OldStump.new())
 	if Place.here.id == Place.HOME:
@@ -467,11 +475,15 @@ func _process(delta: float) -> void:
 	_scenery.set_life(SkyRig.darkness(_shown_hour), Session.today().high, _weather.falling)
 	_backdrop.turn_vanes(_weather.breeze, delta)
 	_market.light_up(SkyRig.darkness(_shown_hour))
+	_market.mind_boxes()
+	_festival.light_up(SkyRig.darkness(_shown_hour), delta)
 	_part_grass()
 	var gnomes: Array[Vector3] = []
 	for id in _gnomes:
 		gnomes.append(_gnomes[id].position)
-	_market.greet(gnomes, delta)
+	if Session.is_active():
+		villagers.live(_shown_hour, SkyRig.darkness(_shown_hour), gnomes, delta)
+	villagers.visible = Session.is_active()
 	_robin.visit(Session.clock.day, _shown_hour, Session.today(), gnomes, delta,
 			_scenery._visitors.bird_perch, _scenery._visitors.bird_turn)
 	var listener := get_viewport().get_camera_3d().global_position

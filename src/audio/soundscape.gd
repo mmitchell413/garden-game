@@ -17,6 +17,7 @@ const HUMMING := {
 	"fire_ring": ["fire", 0.9, 10.0], "clay_stove": ["fire", 0.6, 8.0], "cone_torch": ["fire", 0.4, 7.0],
 	"bamboo_torch": ["fire", 0.35, 7.0], "frog_spout": ["trickle", 0.8, 9.0], "bubble_stone": ["trickle", 0.6, 9.0],
 	"bamboo_tipper": ["trickle", 0.5, 8.0], "beehive": ["hive", 0.8, 7.0],
+	"stone_hearth": ["fire", 0.55, 7.0],
 }
 ## Seconds between looks at what stands nearby.
 const LOOK_SECONDS := 0.25
@@ -99,6 +100,11 @@ static func levels_for(hour: float, today: DayWeather, view: WeatherView, map: M
 	}
 
 
+## Somebody can light the hearth in the cottage before dusk.
+static func _is_lit(id: int) -> bool:
+	return Session.garden != null and Session.clock != null and WinterEvening.burns(Session.garden, Place.here.id, id, Session.clock.day, Session.clock.hour)
+
+
 ## The same for fires, trickling water and beehives, by the closest of each.
 static func near_levels(hour: float, today: DayWeather, layout: Layout, at: Vector3) -> Dictionary[String, float]:
 	var levels: Dictionary[String, float] = {"fire": 0.0, "trickle": 0.0, "hive": 0.0}
@@ -106,7 +112,7 @@ static func near_levels(hour: float, today: DayWeather, layout: Layout, at: Vect
 	var flies := hour >= 7.0 and hour < 18.0 and Garden.insects_fly(today)
 	for id in layout.pieces:
 		var humming: Array = HUMMING.get(layout.pieces[id]["kind"], [])
-		if humming.is_empty() or (humming[0] == "fire" and not burns) or (humming[0] == "hive" and not flies):
+		if humming.is_empty() or (humming[0] == "fire" and not burns and not _is_lit(id)) or (humming[0] == "hive" and not flies):
 			continue
 		var level: float = humming[1] * _nearness(layout.place_of(id).distance_to(at), humming[2])
 		levels[humming[0]] = maxf(levels[humming[0]], level)

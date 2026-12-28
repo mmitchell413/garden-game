@@ -261,7 +261,7 @@ func interact(request: String, feet: Vector2, map: MapData, first, market: Marke
 	if done or request != token():
 		return {}
 	if id == "tea" or (id == "ribbon" and stage):
-		if map.neighbor_near(feet) != ("bramble" if id == "tea" else "pip"):
+		if not NeighborDay.can_meet("bramble" if id == "tea" else "pip", feet, map):
 			return {}
 	elif action(hour, market) == "" or feet.distance_to(point(map, first, market)) > REACH:
 		return {}

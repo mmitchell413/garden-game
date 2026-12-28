@@ -202,6 +202,16 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				return false
 			_view_from(words)
 			await _frames(3)
+		"neighbor":
+			if words.size() < 2 or not NeighborDay.HOURS.has(words[1]):
+				return false
+			var where := NeighborDay.now(words[1])
+			print("%s: %s" % [words[1], NeighborDay.At.keys()[where["at"]]])
+			var folk := (_own().get_parent() as World).villagers.model_of(words[1])
+			var face := folk.global_position + Vector3.UP * 0.75
+			var from := face - folk.global_basis.z * 2.1 + folk.global_basis.x * 0.9 + Vector3.UP * 0.2
+			_view_from(PackedStringArray(["view", str(from.x), str(from.y), str(from.z), str(face.x), str(face.y), str(face.z), "50"]))
+			await _frames(1)
 		"ground":
 			if words.size() < 3 or _own() == null:
 				return false
@@ -272,6 +282,98 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			Session.garden.market.clover_days = rest.to_int()
 			for id: String in Market.NEW_STEPS:
 				Session.garden.market.bonds[id] = rest.to_int()
+			await _frames(5)
+		"evening":
+			# The festival evening of "evening autumn", at 7:30 PM or a later hour: "evening autumn 21".
+			if words.size() < 2 or not FestivalEvening.ALL.has(words[1]):
+				return false
+			var festival := (GardenCalendar.SEASON_NAMES.find(words[1].capitalize())) * GardenCalendar.DAYS_PER_SEASON + GardenCalendar.FESTIVAL_START
+			var market := Session.garden.market
+			_go_to_day(festival, words[2].to_float() if words.size() > 2 else 19.5)
+			await _frames(260)
+			for neighbor in Neighbor.all():
+				market.folk.met[neighbor.id] = true
+			for crop: String in ["carrot", "radish", "pumpkin", "tomato"]:
+				market.put_in_basket(Species.find(crop), 3, 1.0)
+			market.measure(Species.find("carrot"), 100000.0)
+			var map := Place.here.map()
+			Session.celebrate("begin", map.botanical)
+			var middle := FestivalEvening.middle(map, festival)
+			var away: Vector2 = map.pond.direction_to(middle) if FestivalEvening.about(festival)["at"] == "pond" else middle.direction_to(map.paths[2][-2])
+			var stand := map.on_ground(middle + away * (0.3 if FestivalEvening.about(festival)["at"] == "pond" else 1.9))
+			_own().stand_at(stand + Vector3.UP * 0.05)
+			await _look_at(map.on_ground(middle - away * 2.0) + Vector3.UP * 0.6)
+			var from := map.on_ground(middle + away * 6.0 + away.orthogonal() * 2.0) + Vector3.UP * 2.4
+			print("Stand back with view %.1f %.1f %.1f %.1f %.1f %.1f 55" % [from.x, from.y, from.z, middle.x, stand.y + 0.9, middle.y])
+			await _frames(260)
+		"winter":
+			# A snowy afternoon in the cottage: "winter hearth" by a fire with the kettle on, "winter tea" once a
+			# neighbor has come in, or "winter sill" at the window with the pots in "winter sill 5" nights.
+			var market := Session.garden.market
+			var day := 3 * GardenCalendar.DAYS_PER_SEASON + 1
+			while Session.weather.on(day).kind != DayWeather.Kind.SNOW:
+				day += 1
+			_go_to_day(day, 16.0)
+			await _frames(260)
+			for neighbor in Neighbor.all():
+				market.folk.met[neighbor.id] = true
+			_own().stand_at(MapData.ROOM + Vector3(0.9, 0.05, -0.5))
+			await _frames(20)
+			if rest.begins_with("sill"):
+				for i in 3:
+					Session.homely("sow", str(i))
+				for i in words[2].to_int() if words.size() > 2 else 0:
+					for pot in 3:
+						market.folk.sill[pot]["wet"] = true
+					WinterEvening.pass_night(market.folk)
+				Session.garden_changed.emit({"folk": {}})
+				_own().stand_at(MapData.ROOM + Vector3(2.7, 0.05, 0.0))
+				await _look_at(MapData.ROOM + WinterEvening.SILL + Vector3.UP * 0.1)
+				return true
+			var kind := PieceKind.find(WinterEvening.HEARTH)
+			market.store(kind.id, 1)
+			Session.decorate(kind.id, Vector3(2, 0, -2.4), Vector3(2, 0, -2.4), 0.0, true)
+			for id in Session.garden.layout.pieces:
+				if Session.garden.layout.pieces[id]["kind"] == kind.id:
+					Session.homely("light", str(id))
+					Session.homely("kettle", str(id))
+					if rest == "tea":
+						Session.clock.hour += WinterEvening.BOILS + 0.01
+						Session.homely("pour", str(id))
+			await _look_at(MapData.ROOM + Vector3(2.0, 0.4, -2.4))
+			await _frames(60)
+		"letter":
+			# This letter has come, and you stand at the mailbox. See data/letters.json.
+			var post := Session.garden.market.post
+			if not post.LETTERS.has(rest):
+				return false
+			var letter: Dictionary = post.LETTERS[rest]
+			post.letters.push_front({"id": rest, "day": Session.clock.day + post.letters.size(), "place": Place.here.id, "then": 0, "name": "carrot"})
+			post.is_unread = true
+			if rest == "catalog":
+				WinterEvening.print_catalog(Session.garden.market, Session.clock.day)
+			if letter.has("gift"):
+				post.pending[letter.gift] = int(letter.count)
+			Session.garden_replaced.emit()
+			var mailbox := Place.here.map().mailbox
+			_own().stand_at(Place.here.map().on_ground(mailbox + mailbox.direction_to(Place.here.map().spawn) * 1.2) + Vector3.UP * 0.05)
+			await _look_at(Place.here.map().on_ground(mailbox) + Vector3.UP * 0.8)
+			await _frames(5)
+		"signal":
+			# Stands at Wren's wind wheels by the bell, and the flag says "signal SMM", or nothing yet.
+			var market := Session.garden.market
+			market.stories["wren"] = 3
+			market.folk.signal_asked = true
+			market.folk.flag = rest if WindSignal.MESSAGES.has(rest) else ""
+			market.folk.first_flag = market.folk.flag
+			Session.garden_replaced.emit()
+			var map := Place.here.map()
+			var front := WindSignal.front(map)
+			var bell := map.on_ground(map.botanical)
+			var stand := bell + front * Vector3(-0.5, 0.0, 1.25)
+			_own().stand_at(map.on_ground(Vector2(stand.x, stand.z)) + Vector3.UP * 0.05)
+			print("Stand back at %.1v, and look at %.1v" % [bell + front * Vector3(0.3, 1.5, 5.0), bell + Vector3.UP])
+			await _look_at(bell + front * (WindSignal.WHEELS[WindSignal.SUN] as Vector3) + Vector3.UP * 0.8)
 			await _frames(5)
 		"wait":
 			await _frames(roundi(rest.to_float() * FRAMES_PER_SECOND))
