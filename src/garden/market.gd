@@ -94,6 +94,8 @@ var levels: Dictionary[String, int] = {}
 var requests: Dictionary[String, Dictionary] = {}
 ## Neighbor id -> favors done for them.
 var favors: Dictionary[String, int] = {}
+## The garden's season_projects.gd, which counts towards friendship. Saved with the garden.
+var project: RefCounted
 ## Species id -> true once the seed seller has been seen to stock it.
 var stocked: Dictionary[String, bool] = {}
 ## Species id -> the best quality ever harvested, from 0 to 1.
@@ -127,6 +129,7 @@ var finds_seen: Dictionary[String, int] = {}
 ## The night on which each wandering animal was last photographed, see fauna.gd.
 var met_on: Dictionary[String, int] = {}
 const GROUNDS := preload("res://src/garden/grounds.gd")
+const STORIES := preload("res://src/garden/neighbor_stories.gd")
 ## Parts of bigger gardens that have been opened. See grounds.gd.
 var grounds: Dictionary[String, bool] = {}
 ## The night, or for a rock pool the low water, when each small job there was last done.
@@ -461,16 +464,14 @@ func _give(neighbor_id: String) -> String:
 		return ""
 	_take_from_basket(request["species"], request["count"])
 	_earn(request["coins"])
+	var before := friendship(neighbor_id)
 	favors[neighbor_id] = favors.get(neighbor_id, 0) + 1
 	requests.erase(neighbor_id)
 	var words := Neighbor.find(neighbor_id).thanks
-	if favors[neighbor_id] == Neighbor.FRIEND_AFTER:
-		var lessons := PackedStringArray()
-		for kind in PieceKind.all():
-			if kind.teacher == neighbor_id:
-				lessons.append(kind.with_article())
-		if not lessons.is_empty():
-			words += "\n\nLet me show you how I make %s! Look under Inventory, on the Craft page." % " and ".join(lessons)
+	if before < Neighbor.FRIEND_AFTER:
+		var lesson := lesson_from(neighbor_id)
+		if lesson != "":
+			words += "\n\n" + lesson
 	if request["gift"] != "":
 		var gift := Species.find(request["gift"])
 		seeds[gift.id] = seeds.get(gift.id, 0) + gift.packet_seeds
@@ -478,12 +479,34 @@ func _give(neighbor_id: String) -> String:
 	return words
 
 
+## How much you and a neighbor have done together. Each favor, each project finished with them and
+## their keepsake brought back counts once.
+func friendship(neighbor_id: String) -> int:
+	var shared: int = project.memories(neighbor_id).size() if project else 0
+	return favors.get(neighbor_id, 0) + shared + int(stories.get(neighbor_id, STORIES.INTRO) == STORIES.RESTORED)
+
+
+func is_friend(neighbor_id: String) -> bool:
+	return friendship(neighbor_id) >= Neighbor.FRIEND_AFTER
+
+
+## What a neighbor says when you have just become old friends, or "" before that.
+func lesson_from(neighbor_id: String) -> String:
+	var lessons := PackedStringArray()
+	for kind in PieceKind.all():
+		if kind.teacher == neighbor_id:
+			lessons.append(kind.with_article())
+	if lessons.is_empty() or not is_friend(neighbor_id):
+		return ""
+	return "Let me show you how I make %s! Look under Inventory, on the Craft page." % " and ".join(lessons)
+
+
 ## The showpieces have to be learned from a neighbor, who shows them to friends. What belongs to a
 ## companion takes friendship with that one.
 func knows(kind: PieceKind) -> bool:
 	if kind.friend != "":
 		return bond(kind.friend) >= kind.friend_step
-	return kind.teacher == "" or favors.get(kind.teacher, 0) >= Neighbor.FRIEND_AFTER
+	return kind.teacher == "" or is_friend(kind.teacher)
 
 
 ## Recipes with something from another garden or a hive turn up with the first of it, and those for

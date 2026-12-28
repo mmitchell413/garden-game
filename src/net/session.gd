@@ -737,6 +737,7 @@ func _discover(id: int, action: String, day: int, feet: Vector2, shears: bool) -
 		patch = first.take(action, day, feet, garden.market, shears)
 	if patch.is_empty():
 		return
+	_add_lesson(patch)
 	if action == "lift":
 		_move_trail(0, 0)
 	_spread_patch(patch)
@@ -786,9 +787,21 @@ func _story_action(id: int, who: String, stage: int, feet: Vector2) -> void:
 			patch.market = garden.market.to_dictionary()
 	else:
 		patch = STORIES.advance(garden.market, who, stage, feet, map)
+		_add_lesson(patch)
 	_spread_patch(patch)
 	if patch.has("market"):
 		save_garden()
+
+
+## A project or a keepsake can make old friends as well as a favor, and then there is something to learn.
+func _add_lesson(patch: Dictionary) -> void:
+	var who := ""
+	if patch.get("chapter") == STORIES.RESTORED:
+		who = patch.story
+	elif patch.get("find") == "project" and patch.has("finished"):
+		who = patch.finished
+	if who != "" and garden.market.friendship(who) == Neighbor.FRIEND_AFTER:
+		patch["lesson"] = "%s: “%s”" % [Neighbor.find(who).title, garden.market.lesson_from(who)]
 
 
 func bottle_honey(hive: int, feet: Vector2) -> void:
@@ -1709,6 +1722,7 @@ func _spread_wave(about: int) -> void:
 		if patch.is_empty():
 			patch = garden.project.act("wave", feet, Place.here.map(), clock.day, clock.hour)
 		if not patch.is_empty():
+			_add_lesson(patch)
 			_spread_patch(patch)
 			save_garden()
 	wave_received.emit(about)

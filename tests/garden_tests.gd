@@ -74,6 +74,8 @@ func _ready() -> void:
 	_test_left_to_flower()
 	_test_crossing_overnight()
 	_test_favors()
+	_test_friendship()
+	_test_frost_outlook()
 	_test_older_purse()
 	_test_saving()
 	_test_bedtime()
@@ -2731,6 +2733,39 @@ func _test_furnishings() -> void:
 	var saved := garden.to_dictionary()
 	saved["pieces"][99] = {"kind": "beehive", "stand": spot, "turn": 0.0, "inside": true, "by": 1, "paid": 0}
 	_check(Garden.from_dictionary(saved) == null, "invalid furniture rejected")
+
+
+## Favors, projects and keepsakes all count, wherever friendship is shown.
+func _test_friendship() -> void:
+	var garden := Garden.new()
+	var market := garden.market
+	var pip := Neighbor.find("pip")
+	_equal(pip.greeting(market, 1), pip.greetings[0], "the first line is for the day you meet")
+	_check(pip.greeting(market, 2) != pip.greetings[0], "and nobody has to sell something to hear another")
+	_equal(pip.bond_words(market), "New neighbors", "strangers")
+	garden.project.completed["sun"] = 0
+	market.stories["pip"] = Market.STORIES.RESTORED
+	_equal(market.friendship("pip"), 2, "a project and a keepsake count once each")
+	_equal(pip.bond_words(market), "Getting to know you", "not quite friends")
+	_equal(market.lesson_from("pip"), "", "nothing to teach yet")
+	market.favors["pip"] = 1
+	_equal(pip.bond_words(market), "Old friends", "friends")
+	_check(market.lesson_from("pip") != "" and pip.greeting(market, 2) in pip.friendly, "and they talk and teach like it")
+	var copy := Garden.from_dictionary(garden.to_dictionary())
+	_equal(copy.market.friendship("pip"), 3, "it lasts in a save")
+	copy.apply_patch({"market": market.to_dictionary()})
+	_equal(copy.market.friendship("pip"), 3, "and in co-op")
+
+
+func _test_frost_outlook() -> void:
+	var weather := Weather.new(3)
+	for day in range(1, 225):
+		var words := GardenWords.outlook(weather, day)
+		var is_cold := false
+		for ahead in range(1, Market.FORECAST_DAYS + 1):
+			is_cold = is_cold or weather.on(day + ahead).has_frost()
+		if is_cold:
+			_check(not words.contains("Nothing but ordinary"), "Wren mentions frost on day %d" % day)
 
 
 ## A neighbor may teach several recipes on the same visit.

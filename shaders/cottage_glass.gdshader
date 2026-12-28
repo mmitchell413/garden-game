@@ -1,9 +1,12 @@
 shader_type spatial;
 render_mode unshaded;
 #include "noise.gdshaderinc"
+#include "season.gdshaderinc"
 
 // A distant, softly focused valley seen through the small panes.
 uniform float night;
+global uniform float autumn;
+global uniform float bare;
 uniform bool lagoon;
 uniform bool alpine;
 varying vec3 world;
@@ -23,8 +26,20 @@ void fragment() {
 	float hill = .046 + .047 * sin(x * 1.8 + 2.);
 	float crowns = -.05 + .135 * value_noise(vec2(x*4.,7.));
 	vec3 result = mix(vec3(.48,.61,.67),sky,smoothstep(peak-.013,peak+.013,y));
-	result = mix(vec3(.48,.63,.31), result,smoothstep(hill-.012,hill+.012,y));
-	result = mix(vec3(.26,.47,.13) * (.87 + .36 * value_noise(vec2(x*7.,y*33.))),result,smoothstep(crowns-.012,crowns+.012,y));
+	// The leaves turn and fall out there too, and snow lies on the hills.
+	float leaves = value_noise(vec2(x*7.,y*33.));
+	float turned = max(autumn, bare * .7);
+	vec3 slopes = mix(vec3(.48,.63,.31), vec3(.66,.55,.32), turned * .8);
+	vec3 trees = mix(vec3(.26,.47,.13), mix(vec3(.62,.3,.09),vec3(.68,.47,.13),leaves), autumn);
+	trees = mix(trees, vec3(.33,.27,.2), bare * .85);
+	slopes = mix(slopes, vec3(.86,.9,.96), snow_cover * smoothstep(.05,.45,leaves + .3));
+	trees = mix(trees, vec3(.8,.85,.93), snow_cover * smoothstep(.34,.72,leaves + .12));
+	if (lagoon) {
+		slopes = vec3(.48,.63,.31);
+		trees = vec3(.26,.47,.13);
+	}
+	result = mix(slopes, result,smoothstep(hill-.012,hill+.012,y));
+	result = mix(trees * (.87 + .36 * leaves),result,smoothstep(crowns-.012,crowns+.012,y));
 		if (alpine) {
 		float ridge = .154 + .048 * sin(x * 2.) + .036 * value_noise(vec2(x * 6.,4.));
 		float snow = smoothstep(.15,.185,y + .043 * value_noise(vec2(x * 3.,y * 24.)));

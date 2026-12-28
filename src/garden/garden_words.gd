@@ -778,6 +778,8 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 
 ## What the weather-watcher sees coming in the week ahead.
 static func outlook(weather: Weather, day: int) -> String:
+	var is_freezing := weather.on(day).has_frost()
+	var stays_cold := false
 	for ahead in range(1, Market.FORECAST_DAYS + 1):
 		var coming := weather.on(day + ahead)
 		var when := "tomorrow" if ahead == 1 else "in %d days" % ahead
@@ -790,8 +792,14 @@ static func outlook(weather: Weather, day: int) -> String:
 				return "Great heat %s. Water well, and think about shade cloth." % when
 			DayWeather.Kind.SNOW:
 				return "Snow %s. I can smell it." % when
-		if coming.has_frost() and not weather.on(day).has_frost():
-			return "Frost comes back %s. Frost cloth would see most things through." % when
+		if coming.has_frost():
+			if not is_freezing:
+				return "Frost comes back %s. Frost cloth would see most things through." % when
+			stays_cold = true
+	if stays_cold:
+		return "More frost this week, and nothing worse. Leave the frost cloth where it is."
+	if is_freezing:
+		return "That was the last frost for a week, I'd say. Ordinary sky after this."
 	return "Nothing but ordinary sky for a week. Enjoy it."
 
 

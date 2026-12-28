@@ -355,7 +355,7 @@ func _process(delta: float) -> void:
 	if _waiting_toast != "" and _can_announce():
 		_show_toast(_waiting_toast, _waiting_toast.length() > 80)
 		_waiting_toast = ""
-	elif (Session.clock.hour >= Market.FIREFLY_HOUR and _hinted_night != Session.garden.market.nights
+	elif (Session.clock.hour >= Market.FIREFLY_HOUR and not today.has_frost() and _hinted_night != Session.garden.market.nights
 			and not Session.garden.market.has_plan("moon_lamp") and _can_announce()):
 		_hinted_night = Session.garden.market.nights
 		_show_toast("Fireflies! Walk near glowing mushrooms.\nPaths: " + ", ".join(Session.garden.market.missing_lights()))
@@ -560,6 +560,8 @@ func _celebrate(patch: Dictionary) -> void:
 		elif patch.chapter == STORIES.RESTORED:
 			Sounds.play("cue_harvest", -4.0)
 			_show_toast("Grand Botanical Garden   ·   %d of 4 restored" % STORIES.restored(Session.garden.market.stories))
+	if patch.has("lesson"):
+		_waiting_toast = patch.lesson
 	if patch.has("chime"):
 		if patch.duet:
 			_show_toast("Garden duet! Two scoops of compost." if patch.has("market") else "Garden duet! The bells sing together.")

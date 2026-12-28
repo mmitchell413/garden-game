@@ -226,6 +226,7 @@ func act(request: String, feet: Vector2, map: MapData, day: int, hour: float) ->
 	decided = 0
 	choice = -1
 	var patch := _change(line)
+	patch.finished = p.who
 	if p.kind == "chime":
 		patch.wind_song = selected
 		patch.instrument = p.end

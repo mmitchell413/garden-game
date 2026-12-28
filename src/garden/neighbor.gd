@@ -5,7 +5,7 @@ extends RefCounted
 enum Trade { CROPS, SEEDS, TOOLS, WEATHER }
 
 const DATA := preload("res://data/neighbors.json")
-## Favors before a neighbor greets you as an old friend.
+## Favors, projects and keepsakes before a neighbor greets you as an old friend.
 const FRIEND_AFTER := 3
 
 static var _all: Dictionary[String, Neighbor] = {}
@@ -61,11 +61,18 @@ static func _load() -> void:
 		_all[neighbor_id] = neighbor
 
 
-## A different line each day, warmer once you know each other.
-func greeting(market: Market, day: int, shared_projects := 0) -> String:
-	if market.earned == 0 and not shared_projects:
+## How you get on, in a few words.
+func bond_words(market: Market) -> String:
+	if market.is_friend(id):
+		return "Old friends"
+	return "Getting to know you" if market.friendship(id) else "New neighbors"
+
+
+## A different line each day, warmer once you know each other. The first is for the day you meet.
+func greeting(market: Market, day: int) -> String:
+	if day == 1 and market.earned == 0 and not market.friendship(id):
 		return greetings[0]
-	var lines := friendly if market.favors.get(id, 0) + shared_projects >= FRIEND_AFTER else greetings.slice(1)
+	var lines := friendly if market.is_friend(id) else greetings.slice(1)
 	return lines[day % lines.size()]
 
 

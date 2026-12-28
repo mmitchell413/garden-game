@@ -995,8 +995,8 @@ func _show_recipe(kind: PieceKind, count: int) -> void:
 	if not market.knows(kind):
 		_lesson = kind.teacher
 		var teacher := Neighbor.find(kind.teacher)
-		var done: int = market.favors.get(teacher.id, 0)
-		_kind.text = "%s teaches this · %d of %d favors" % [teacher.title, done, Neighbor.FRIEND_AFTER]
+		var done: int = market.friendship(teacher.id)
+		_kind.text = "%s teaches this · %d of %d shared moments" % [teacher.title, done, Neighbor.FRIEND_AFTER]
 		_facts.text = catalog.location(kind)
 		_facts.show()
 		_act.text = "See " + teacher.title

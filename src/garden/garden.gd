@@ -134,7 +134,10 @@ var holes: Dictionary[int, Vector2] = {}
 ## next picking, both from cross.gd. Add and remove plants with _put_plant and _remove_plant.
 var plants: Dictionary[int, Dictionary] = {}
 ## The shared purse, seeds, basket and tools.
-var market := Market.new()
+var market := Market.new():
+	set(value):
+		market = value
+		market.project = project
 ## Species id -> [count, total quality], shared by everyone.
 var stores: Dictionary[String, Array]:
 	get:
@@ -166,6 +169,7 @@ var _resting: Dictionary[Vector2i, float] = {}
 
 
 func _init() -> void:
+	market.project = project
 	var first_bed := _new_piece(PieceKind.find("basic_bed"), Layout.FIRST_BED, 1)
 	first_bed["paid"] = 0
 	_put_piece(first_bed, {})

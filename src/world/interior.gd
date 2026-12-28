@@ -273,6 +273,8 @@ func _door_style() -> String:
 func _door() -> void:
 	var style := _door_style()
 	var turn := Vector3(0, 180, 0)
+	# The door stands proud of the wall. Without this the view from behind a gnome would back into it.
+	Props.add_box(self, Vector3(1.7, 2.6, 0.44), Vector3(0, 1.3, 2.8))
 	if not Home.REGIONAL.has(style):
 		var door := Vector3(0, 0, 2.84)
 		GardenKit.part(self, Home.DOOR, GardenKit.Finish.JOINERY, Color.WHITE, door, turn)

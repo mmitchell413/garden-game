@@ -195,7 +195,7 @@ func _greet() -> void:
 	elif not lines.is_empty() and day % 3 == 0:
 		say(lines[(day / 3) % lines.size()])
 	else:
-		say(neighbor.greeting(Session.garden.market, day, lines.size()))
+		say(neighbor.greeting(Session.garden.market, day))
 
 
 func _toggle_story() -> void:
