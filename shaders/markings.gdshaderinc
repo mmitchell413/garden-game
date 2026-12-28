@@ -113,6 +113,24 @@ vec3 starry_shell(vec3 shade, vec2 tag, vec2 spot) {
 	return color * shade;
 }
 
+// Hazel. Her colors are painted on, and this adds the lie of the hair. "spot" is where a point was
+// before she moved. The tag 77 is a dark eye.
+vec3 russet(vec3 shade, vec2 tag, vec2 spot) {
+	if (tag.x > 76.5) {
+		float d = length(spot);
+		vec3 eye = mix(vec3(0.115, 0.065, 0.045), vec3(0.30, 0.165, 0.09), smoothstep(0.30, -0.80, spot.y) * smoothstep(0.35, 0.65, d));
+		eye *= 1.0 - 0.75 * smoothstep(0.72, 0.95, d);
+		eye = mix(eye, vec3(1.0, 0.98, 0.9), dab(spot - vec2(-0.27, 0.36), vec2(0.21)));
+		eye += vec3(0.24, 0.20, 0.15) * dab(spot - vec2(0.28, -0.36), vec2(0.11));
+		return eye;
+	}
+	float wave = daubs(spot * vec2(9.0, 8.0));
+	vec2 lie = vec2(spot.x, spot.y - 0.30 * spot.x) + 0.02 * wave;
+	float lock = daubs(lie * vec2(17.0, 64.0));
+	float hair = daubs(lie * vec2(40.0, 150.0) + 0.5 * wave);
+	return shade * (1.0 + 0.13 * lock + 0.09 * hair + 0.05 * wave);
+}
+
 // Junior. The tag runs from the red gold of his ears at -0.4 to the cream of his feathers at 1,
 // and "spot" is where a point was before he moved, so his hair keeps its lie.
 vec3 golden(vec3 shade, vec2 tag, vec2 spot) {

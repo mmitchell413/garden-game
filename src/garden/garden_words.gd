@@ -693,6 +693,12 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 		notes.append(find_note(Variety.find(id)))
 	for id: String in report.get("revealed", {}):
 		notes.append(reveal_note(Variety.find(id)))
+	for species_id: String in report.get("forgotten", []):
+		notes.append("Hazel forgot where she buried a seed: %s is coming up in a bed!" % Species.find(species_id).named())
+	for species_id: String in report.get("dug_up", []):
+		notes.append("Hazel found no room for a seed, so she put %s in your seed box." % Species.find(species_id).starts_text(1))
+	for species_id: String in report.get("too_cold", []):
+		notes.append("Hazel dug her seed up before the cold came, and put %s in your seed box." % Species.find(species_id).starts_text(1))
 	for packet: String in report.get("crossed", {}):
 		notes.append(cross_note(Cross.in_packet(packet)))
 	for habitat: String in report.get("visitors", []):

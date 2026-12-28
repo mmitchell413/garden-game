@@ -23,6 +23,8 @@ const LEAST_HEIGHT := 0.06
 ## "flip" is optional, and rolls the paws over with an animal on its back.
 var poses: Dictionary[Pose, Dictionary] = {}
 var body: PackedScene
+## How far the end of the tail bends back again, in degrees.
+var tail_hook := 0.0
 ## How far apart the eyes point, and how far a lid turns to close.
 var eye_turn := 0.34
 var lid_drop := 105.0
@@ -159,7 +161,7 @@ func _solve(now: Dictionary) -> void:
 	_turn("neck", _turns.chest * _basis_of(now.neck + look * 0.3))
 	_turn("head", _basis_of(now.head + look))
 	for i in TAIL:
-		var bend: Vector3 = now.tail + now.curl * i
+		var bend: Vector3 = now.tail + now.curl * i - Vector3(tail_hook * pow(maxf(i - 2.0, 0.0), 1.7), 0, 0)
 		_turn("tail_%d" % i, _basis_of(Vector3(-bend.x, bend.y, bend.z)))
 	var flip := Basis(Vector3.BACK, deg_to_rad(now.flip))
 	for side: String in ["_l", "_r"]:

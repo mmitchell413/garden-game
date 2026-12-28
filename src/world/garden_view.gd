@@ -8,6 +8,8 @@ const LABEL_SHADER := preload("res://shaders/seed_label.gdshader")
 static var _labels: Dictionary[String, ShaderMaterial] = {}
 
 const SHOWER := preload("res://src/world/watering.gd")
+const HEAP := preload("res://assets/models/structures/stash_heap.glb")
+const HEAP_SIZE := 1.7
 const POLLEN := preload("res://src/world/pollen.gd")
 const BRUSH_HEIGHT := 0.85
 const BRUSH_REACH := 0.62
@@ -57,6 +59,9 @@ var _spaces: Dictionary[int, Vector2] = {}
 var _rings: Array[MeshInstance3D] = []
 var _ring_material := ShaderMaterial.new()
 
+## Where Hazel has buried something.
+var _heap: MeshInstance3D
+
 
 func build() -> void:
 	_ring_material.shader = RING_SHADER
@@ -79,6 +84,7 @@ func refresh() -> void:
 	for id in Session.garden.plants:
 		_show_plant(id)
 	_refresh_roots()
+	_show_stash()
 
 
 func _refresh_roots() -> void:
@@ -254,6 +260,8 @@ func _on_garden_changed(patch: Dictionary) -> void:
 				at += away.normalized().cross(Vector3.UP) * BRUSH_SIDE
 		Sounds.play_at("brush", at)
 		POLLEN.puff(self, at)
+	if patch.has("market") or patch.has("plants") or patch.has("pieces"):
+		_show_stash()
 	if patch.has("plants") or patch.has("pieces"):
 		_refresh_roots()
 	elif patch.has("holes"):
@@ -269,6 +277,24 @@ func _on_garden_changed(patch: Dictionary) -> void:
 	for id in _bodies:
 		if Session.garden.squares_under(id).any(func(square: Vector2i) -> bool: return soil.has(square)):
 			_unsettled[id] = true
+
+
+## The pinecones that Hazel leaves where she has buried something.
+func _show_stash() -> void:
+	var garden := Session.garden
+	var stash: Dictionary = garden.market.stashes.get(Place.here.id, {})
+	if stash and not _heap:
+		_heap = GardenKit.part(self, HEAP, GardenKit.Finish.JOINERY, Color.WHITE)
+		_heap.material_override = PieceModel.painted_finish()
+	if not _heap:
+		return
+	# Whatever is planted there since has pushed it aside.
+	_heap.visible = not stash.is_empty() and garden.bed_under(stash.spot) != 0 and garden._is_free(stash.spot)
+	if _heap.visible:
+		# On top of the clods.
+		_heap.position = work_point(stash.spot) + Vector3.UP * 0.04
+		_heap.scale = Vector3.ONE * HEAP_SIZE
+		_heap.rotation.y = stash.spot.x * 7.0
 
 
 func _remove_plant(id: int) -> void:

@@ -17,10 +17,6 @@ const LOOK_SECONDS := 4.0
 ## Between one plant and the next, and between two things she has to say.
 const POST_WAIT := 25.0
 const HUSH_BETWEEN := 60.0
-## The squares of the map that she plans her way on.
-const CELL := 0.5
-## How far she stays from the edge of a bed.
-const BERTH := 0.42
 ## How close to a plant she lies down.
 const BESIDE := 2.6
 const LEAF_FALLS := 1.4
@@ -222,7 +218,7 @@ func _notice(gnome: Gnome, map: MapData, delta: float) -> bool:
 		var old := NextNeed.of(garden, _plant, Session.today())
 		if not old.is_empty() and NextNeed.pressing(old) <= NextNeed.pressing(need):
 			return false
-	var line := _way_to_plant(MapData.spot_position(garden.plants[need.id]["spot"]), map)
+	var line := _way_beside(MapData.spot_position(garden.plants[need.id]["spot"]), map, BESIDE, 0.42)
 	if line.is_empty():
 		_shut[need.id] = now + 60.0
 		return false
@@ -278,76 +274,6 @@ func _leave_plant() -> void:
 	_plant = 0
 	_is_posted = false
 	stare_at = Vector3.INF
-
-
-## A walk around the beds to an open place beside a plant.
-func _way_to_plant(at: Vector3, map: MapData) -> PackedVector3Array:
-	var here := Vector2(position.x, position.z)
-	var goal := Vector2(at.x, at.z)
-	var area := Rect2(here, Vector2.ZERO).expand(goal).grow(4.0)
-	var grid := AStarGrid2D.new()
-	grid.region = Rect2i(Vector2i((area.position / CELL).floor()), Vector2i((area.size / CELL).ceil()) + Vector2i.ONE)
-	grid.cell_size = Vector2.ONE * CELL
-	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-	grid.update()
-	var room := PhysicsShapeQueryParameters3D.new()
-	room.shape = SphereShape3D.new()
-	(room.shape as SphereShape3D).radius = 0.26
-	room.collision_mask = Gnome.WORLD_LAYER
-	var space := get_world_3d().direct_space_state
-	for x in range(grid.region.position.x, grid.region.end.x):
-		for y in range(grid.region.position.y, grid.region.end.y):
-			var cell := Vector2i(x, y)
-			var ground := map.on_ground(Vector2(cell) * CELL)
-			var is_open := not _is_wet(ground, map) and not _is_planted(ground) and not _is_by_a_bed(ground)
-			if is_open:
-				room.transform.origin = ground + Vector3.UP * 0.5
-				is_open = space.intersect_shape(room, 1).is_empty()
-			grid.set_point_solid(cell, not is_open)
-	var start := Vector2i((here / CELL).round())
-	grid.set_point_solid(start, false)
-	var places: Array[Vector2i] = []
-	for x in range(-6, 7):
-		for y in range(-6, 7):
-			var cell := Vector2i((goal / CELL).round()) + Vector2i(x, y)
-			if grid.is_in_boundsv(cell) and not grid.is_point_solid(cell) and goal.distance_to(Vector2(cell) * CELL) < BESIDE:
-				places.append(cell)
-	places.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return goal.distance_to(Vector2(a) * CELL) < goal.distance_to(Vector2(b) * CELL))
-	for cell: Vector2i in places.slice(0, 6):
-		var line := grid.get_point_path(start, cell)
-		var way := PackedVector3Array()
-		var from := position
-		var i := 1
-		while i < line.size():
-			# As far ahead as she can go in a straight line.
-			var next := mini(i + 9, line.size() - 1)
-			while next > i and not (_is_clear(grid, from, line[next]) and can_walk(from, map.on_ground(line[next]), map)):
-				next -= 1
-			from = map.on_ground(line[next])
-			way.append(from)
-			i = next + 1
-		if not way.is_empty() and can_walk(position, way[0], map):
-			return way
-	return PackedVector3Array()
-
-
-static func _is_by_a_bed(at: Vector3) -> bool:
-	for i in 8:
-		if Session.garden.layout.bed_at(MapData.square_at(at + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0) * BERTH)):
-			return true
-	return false
-
-
-## Whether a straight line keeps to open squares.
-static func _is_clear(grid: AStarGrid2D, from: Vector3, to: Vector2) -> bool:
-	var start := Vector2(from.x, from.z)
-	var steps := ceili(start.distance_to(to) / (CELL * 0.5))
-	for i in range(2, steps + 1):
-		var cell := Vector2i((start.lerp(to, float(i) / steps) / CELL).round())
-		if grid.is_in_boundsv(cell) and grid.is_point_solid(cell):
-			return false
-	return true
 
 
 func _express(delta: float) -> void:
