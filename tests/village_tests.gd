@@ -20,6 +20,7 @@ func _ready() -> void:
 	_test_talk()
 	_test_wheels()
 	_test_letters()
+	_test_evenings()
 	print("%d checks, %d failed" % [checks, failures])
 	get_tree().quit(1 if failures else 0)
 
@@ -296,4 +297,72 @@ func _test_letters() -> void:
 	again = Market.from_dictionary(old).post
 	again.deliver(weather.on(114), Place.HOME, 113, Market.from_dictionary(old))
 	_check(not post.LETTERS[again.letters[0].id].has("event"), "no old news in an older garden")
+	Session.leave(false)
+
+
+func _test_evenings() -> void:
+	for species in Species.all():
+		_check(FestivalView.picked(species).get_aabb().size.length() > 0.02, "%s can lie on a table" % species.id)
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var market := Session.garden.market
+	var folk := market.folk
+	var map := Place.here.map()
+	for neighbor in Neighbor.all():
+		folk.met[neighbor.id] = true
+	for i in 4:
+		var season: String = GardenCalendar.SEASON_NAMES[i].to_lower()
+		var kind: Dictionary = FestivalEvening.ALL[season]
+		var day := i * 28 + 7
+		_check(not FestivalEvening.can_begin(folk, i * 28 + 4, 19.0) and not FestivalEvening.can_begin(folk, i * 28 + 10, 19.0), "only during the festival")
+		Session.clock.day = day
+		Session.clock.hour = 12.0
+		Session.celebrate("begin", map.botanical)
+		_check(not FestivalEvening.is_on(folk, Place.here, day), "not at noon")
+		Session.clock.hour = 18.5
+		_check(FestivalEvening.invitation(folk, day) != "", "the calendar says how to begin")
+		Session.celebrate("begin", map.botanical + Vector2(20, 0))
+		_check(not FestivalEvening.is_on(folk, Place.here, day), "not from afar")
+		Session.celebrate("begin", map.botanical)
+		_check(FestivalEvening.is_on(folk, Place.here, day), "the bell begins the " + kind["title"])
+		_check(FestivalEvening.invitation(folk, day + 1) == "" and not FestivalEvening.can_begin(folk, day + 1, 19.0), "once in a festival")
+		var middle := FestivalEvening.middle(map, day)
+		for who: String in NeighborDay.HOURS:
+			_equal(NeighborDay.now(who)["at"], NeighborDay.At.FEAST, who + " is there")
+			for count in 6:
+				_check(not FestivalEvening.line(folk, who, day, 1, count).contains("{"), "a line before")
+		market.put_in_basket(Species.find("radish"), 1, 1.0)
+		market.put_in_basket(Species.find("carrot"), 2, 1.0)
+		var stored := market.count_of("carrot")
+		var whats: Array = kind["choices"].map(func(choice: Array) -> String: return choice[0]) if kind["asks"] == "words" else ["carrot", "radish", "tomato", "nothing"]
+		Session.celebrate("nonsense", middle)
+		Session.celebrate(whats[0], middle + Vector2(30, 0))
+		_equal(folk.evening.entries.size(), 0, "nothing comes from nowhere")
+		for what: String in whats:
+			Session.celebrate(what, middle)
+		_equal(folk.evening.entries.size(), mini(int(kind["most"]), 2 if kind["asks"] == "basket" else 1), "as many as fit at the " + kind["title"])
+		_equal(market.count_of("carrot"), stored - int(season == "spring"), "the show gives things back, and supper is eaten")
+		for who: String in NeighborDay.HOURS:
+			for count in 6:
+				var line := FestivalEvening.line(folk, who, day, 1, count)
+				_check(not line.contains("{") and line.length() < 200, "a line after: " + line)
+		var copy := Folk.new()
+		copy.restore(folk.to_dictionary())
+		_check(copy.to_dictionary() == folk.to_dictionary(), "the evening lasts in a save")
+		var card := FestivalCard.new()
+		add_child(card)
+		card.open()
+		card.close()
+		card.free()
+		for place in Place.all():
+			folk.evening.place = place.id
+			for who: String in NeighborDay.HOURS:
+				var stands: Dictionary = NeighborDay.of(who, place, day, 20.0, 1, Session.weather)
+				var ground := place.map()
+				_check(ground.is_dry(stands["spot"]) and (stands["spot"] as Vector2).distance_to(FestivalEvening.middle(ground, day)) < 6.5, "%s stands on dry ground in %s" % [who, place.id])
+				_equal(NeighborDay.of(who, place, day, 23.9, 1, Session.weather)["at"], NeighborDay.At.HOME, "home before midnight")
+				_equal(NeighborDay.of(who, place, day + 1, 12.0, 1, Session.weather)["at"] in [NeighborDay.At.STALL, NeighborDay.At.GARDEN], true, "and back the next day")
+		market.post.sent["met_zen"] = 0
+		market.post.deliver(Session.weather.on(day + 1), Place.HOME, day, market)
+		if i > 0:
+			_check(market.post.LETTERS[market.post.letters[0].id].get("event", "").begins_with("evening") or not market.post.sent.is_empty(), "somebody writes about it")
 	Session.leave(false)

@@ -82,6 +82,16 @@ func _walks_of(map: MapData, world: World) -> Dictionary:
 			continue
 		print(map.land["home"], " ", id, " home ", snappedf(best.long, 0.1), " gate ", snappedf(_length(best.gate), 0.1), " points ", best.home.size())
 		ways[id] = {"home": _flat(best.home), "gate": _flat(best.gate)}
+		# On a festival evening they stand round the middle of the green, or along the bank of the pond.
+		var porch := map.porch(id) - map.home_facing(id) * 0.4
+		var middle := map.market + Vector2(0.4, 0.0)
+		ways[id]["green"] = _flat(_way(grid, middle + middle.direction_to(map.stalls[id]) * 1.75, porch))
+		var bank := map.pond.direction_to(map.fishing_bank)
+		var turn: float = {"bramble": -0.27, "pip": 0.27, "burdock": -0.5, "wren": 0.5}[id]
+		var shore := map.pond
+		while map.pond_distance(shore) < 1.0 and shore.distance_to(map.pond) < 14.0:
+			shore += bank.rotated(turn) * 0.1
+		ways[id]["pond"] = _flat(_way(grid, shore, porch))
 	return ways
 
 

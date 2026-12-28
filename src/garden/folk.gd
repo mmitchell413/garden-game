@@ -23,6 +23,11 @@ var signal_asked := false
 var flag := ""
 var first_flag := ""
 var flag_told := ""
+## The latest festival evening, how many there have been in each season, and the last thing somebody
+## brought from the basket. See festival_evening.gd.
+var evening: Dictionary = {}
+var evenings: Dictionary[String, int] = {}
+var brought := ""
 
 
 func note(who: String, key: int, night: int) -> void:
@@ -49,7 +54,8 @@ func is_fresh(key: int, night: int) -> bool:
 
 func to_dictionary() -> Dictionary:
 	return {"heard": heard.duplicate(), "met": met.duplicate(), "chats": chats.duplicate(), "picked": picked, "picked_on": picked_on, "medal": medal, "medal_on": medal_on,
-		"signal_asked": signal_asked, "flag": flag, "first_flag": first_flag, "flag_told": flag_told}
+		"signal_asked": signal_asked, "flag": flag, "first_flag": first_flag, "flag_told": flag_told,
+		"evening": evening.duplicate(true), "evenings": evenings.duplicate(), "brought": brought}
 
 
 func restore(raw: Variant) -> void:
@@ -73,6 +79,13 @@ func restore(raw: Variant) -> void:
 	signal_asked = is_same(raw.get("signal_asked"), true)
 	for key: String in ["flag", "first_flag", "flag_told"]:
 		set(key, raw[key] if raw.get(key) is String and WindSignal.MESSAGES.has(raw[key]) else "")
+	evening = FestivalEvening.read(raw.get("evening"))
+	evenings.clear()
+	if raw.get("evenings") is Dictionary:
+		for season: Variant in raw["evenings"]:
+			if FestivalEvening.ALL.has(season) and raw["evenings"][season] is int:
+				evenings[season] = maxi(0, raw["evenings"][season])
+	brought = raw["brought"] if raw.get("brought") is String and Species.find(raw["brought"]) else ""
 	for key: String in ["picked", "medal"]:
 		if raw.get(key) is String and Species.find(raw[key]):
 			set(key, raw[key])

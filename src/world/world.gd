@@ -28,6 +28,7 @@ var wildlife: Wildlife
 var villagers: Villagers
 var _backdrop: Backdrop
 var _market: MarketGreen
+var _festival: FestivalView
 var _finds: Node3D
 const GROUNDS_VIEW := preload("res://src/world/grounds_view.gd")
 ## Walls, gates and what lies behind them in a bigger garden.
@@ -143,6 +144,9 @@ func _match_place() -> void:
 	villagers = Villagers.new()
 	_land.add_child(villagers)
 	villagers.build(_map)
+	_festival = FestivalView.new()
+	_land.add_child(_festival)
+	_festival.build(_map)
 	if Place.here.id == Market.HAZEL_PLACE:
 		_land.add_child(OldStump.new())
 	if Place.here.id == Place.HOME:
@@ -472,6 +476,7 @@ func _process(delta: float) -> void:
 	_backdrop.turn_vanes(_weather.breeze, delta)
 	_market.light_up(SkyRig.darkness(_shown_hour))
 	_market.mind_boxes()
+	_festival.light_up(SkyRig.darkness(_shown_hour), delta)
 	_part_grass()
 	var gnomes: Array[Vector3] = []
 	for id in _gnomes:

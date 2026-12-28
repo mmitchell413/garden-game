@@ -186,6 +186,8 @@ static func _has_happened(event: String, market: Market, day: DayWeather) -> boo
 		"snow": return day != null and day.kind == DayWeather.Kind.SNOW
 		"year": return market.nights >= GardenCalendar.DAYS_PER_YEAR
 		"flag": return market.folk.first_flag != ""
+	if event.begins_with("evening_"):
+		return market.folk.evenings.has(event.trim_prefix("evening_"))
 	return market.has_companion(event)
 
 
@@ -201,6 +203,7 @@ static func _name_for(event: String, market: Market) -> String:
 		"harvest": return Species.find(market.folk.picked if market.folk.picked != "" else market.harvested.keys()[0]).item
 		"gold": return Species.find(market.folk.medal if market.folk.medal != "" and market.size_tier(Species.find(market.folk.medal)) == CropSize.Tier.GOLD else _gold(market)).item
 		"named": return market.names.values()[-1]
+		"evening_autumn": return Species.find(market.folk.brought).item if market.folk.brought != "" else "company"
 		"flag": return WindSignal.title(market.folk.first_flag)
 	return ""
 

@@ -819,6 +819,36 @@ func _request_signal(what: String) -> void:
 		_send_signal(what, _flat(id))
 
 
+## Rings in a festival evening ("begin"), or brings something to it. See FestivalEvening.
+func celebrate(what: String, feet: Vector2) -> void:
+	if is_host():
+		_celebrate(own_id(), what, feet)
+	elif mode == Mode.GUEST:
+		_request_celebration.rpc_id(HOST_ID, what)
+
+
+func _celebrate(id: int, what: String, feet: Vector2) -> void:
+	if sleepers.has(id) or _curtain_left > 0.0:
+		return
+	var patch: Dictionary
+	if what == "begin":
+		if feet.distance_to(Place.here.map().botanical) > STORIES.REACH + REACH_ALLOWANCE:
+			return
+		patch = FestivalEvening.begin(garden.market, Place.here, clock.day, clock.hour)
+	else:
+		patch = FestivalEvening.add(garden.market, Place.here, clock.day, id, roster[id]["name"], what, feet)
+	if not patch.is_empty():
+		_spread_patch(patch)
+		save_garden()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_celebration(what: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
+		_celebrate(id, what, _flat(id))
+
+
 ## Remembers what a neighbor said, so that nobody hears it again for a while.
 func hear(who: String, key: int) -> void:
 	if is_host():

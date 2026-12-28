@@ -771,6 +771,9 @@ static func morning_notes(report: Dictionary, garden: Garden, today: DayWeather,
 		notes.append("Windy today. Would like a support: %s." % _list(in_wind))
 	if GardenCalendar.festival_open(today.day) and garden.festival_stops != GardenCalendar.ALL_STOPS:
 		notes.append("%s! Find the red flags near the %s." % [GardenCalendar.FESTIVALS[GardenCalendar.season_of(today.day)], garden.festival_clues()])
+	var evening := FestivalEvening.invitation(garden.market.folk, today.day)
+	if evening != "":
+		notes.append(evening)
 	if report.has("mail"):
 		notes.append("A letter from %s is waiting by the cottage." % report.mail)
 	return notes

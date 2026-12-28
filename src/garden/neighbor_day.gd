@@ -1,11 +1,12 @@
 class_name NeighborDay
 extends RefCounted
-## Where each neighbor is through the day: at their stall, on the way, at home or by your garden gate.
+## Where each neighbor is through the day: at their stall, on the way, at home, by your garden gate or
+## out together on a festival evening.
 ##
-## It all follows from the clock that everyone shares, so co-op needs no messages for it. The ways
+## It all follows from the clock and the evening that everyone shares, so co-op needs no messages for it. The ways
 ## they walk are in data/walks.json, which tools/walks makes from the finished land.
 
-enum At { STALL, ROAD, HOME, GARDEN }
+enum At { STALL, ROAD, HOME, GARDEN, FEAST }
 
 const WALKS := preload("res://data/walks.json")
 ## When a neighbor is at the stall, from and until.
@@ -43,6 +44,16 @@ static var _ways: Dictionary[String, PackedVector2Array] = {}
 ## face. On the road, "goal" says where to: a stall, home or the garden.
 static func of(id: String, place: Place, day: int, hour: float, gardens: int, weather: Weather) -> Dictionary:
 	var home := way(place, id, "home")
+	var folk := Session.garden.market.folk
+	if FestivalEvening.is_on(folk, place, day) and hour >= folk.evening["hour"]:
+		home = way(place, id, FestivalEvening.about(day)["at"])
+		if hour < FestivalEvening.ENDS:
+			var middle := place.map().pond if FestivalEvening.about(day)["at"] == "pond" else FestivalEvening.middle(place.map(), day)
+			return {"at": At.FEAST, "spot": home[0], "ahead": home[0].direction_to(middle), "goal": At.FEAST}
+		var stroll := _hours(home, gardens)
+		if hour < FestivalEvening.ENDS + stroll:
+			return _along(home, (hour - FestivalEvening.ENDS) / stroll, false, At.HOME)
+		return {"at": At.HOME, "spot": home[-1], "ahead": Vector2.UP, "goal": At.HOME}
 	var walk := _hours(home, gardens)
 	var opens: float = HOURS[id][0]
 	var closes: float = HOURS[id][1]
@@ -146,7 +157,8 @@ static func seat_pose(place: Vector2i) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, seat[1]), MapData.room_origin(id) + seat[0])
 
 
-## From behind the counter to the porch ("home") or to just inside the garden ("gate").
+## From behind the counter to the porch ("home") or to just inside the garden ("gate"), or home from a
+## festival evening on the "green" or by the "pond".
 static func way(place: Place, id: String, to: String) -> PackedVector2Array:
 	var key := "%s/%s/%s" % [place.id, id, to]
 	if not _ways.has(key):

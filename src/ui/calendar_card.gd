@@ -121,7 +121,7 @@ func show_day(weather: Weather, day: int, days_known: int) -> void:
 		if Place.here.id == Place.HOME and Session.garden.project.current != "":
 			invitation += "\n" + Session.garden.project.clue(day)
 	key += invitation
-	key += " %d %d" % [Session.garden.festival_stops, Session.garden.market.prizes]
+	key += " %d %d %s" % [Session.garden.festival_stops, Session.garden.market.prizes, Session.garden.market.folk.evenings]
 	if key == _shown:
 		return
 	_shown = key
@@ -139,6 +139,9 @@ func show_day(weather: Weather, day: int, days_known: int) -> void:
 		_clue.text = "Walk up to all three flags for %s." % reward
 		if GardenCalendar.festival_open(day):
 			_clue.text += "\nStill to visit: " + Session.garden.festival_clues()
+	var evening := FestivalEvening.invitation(Session.garden.market.folk, day)
+	if evening != "":
+		_clue.text += "\n" + evening
 	_outing.visible = invitation != ""
 	_outing.text = invitation
 	_month.text = "%s, Year %d" % [GardenCalendar.SEASON_NAMES[season], GardenCalendar.year_of(day)]

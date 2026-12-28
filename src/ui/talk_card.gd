@@ -136,6 +136,13 @@ func _greet() -> void:
 	var project := Session.garden.project
 	var day := Session.clock.day
 	var is_asking: bool = Place.here.id == Place.HOME and project.busy(neighbor.id, day)
+	var folk := Session.garden.market.folk
+	if NeighborDay.now(neighbor.id)["at"] == NeighborDay.At.FEAST and folk.met.has(neighbor.id):
+		_line = {}
+		_wheels = ""
+		say(FestivalEvening.line(folk, neighbor.id, day, Session.own_id(), folk.chats_today(neighbor.id, Session.garden.market.nights)))
+		Session.hear(neighbor.id, 0)
+		return
 	if is_asking:
 		say(project.question())
 		return
