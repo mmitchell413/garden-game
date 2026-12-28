@@ -3,8 +3,9 @@ builds they share. Three of them have a second coat for the winter."""
 from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
 from fauna_birds import Bird, songbird, woodpecker
 from fauna_bugs import SIDES, Bug, Flier, grasshopper, ladybug, leaf
+from wings import FORE, HIND, INK, disc, rim, rings, veins
 from fauna_cold import salamander
-from fauna_mammals import Mammal, fur
+from fauna_mammals import Mammal, flecks, fur
 from fauna_seaside import brows, owl, shrew
 
 
@@ -154,7 +155,7 @@ def ptarmigan(name, winter):
             c = blend(white, "dfe1e6", .45 * dabs(across, u, 13, 9, .40, .30))
             # A black line from the bill through the eye.
             h = blend(tone(white), dark, .96 * (1 - smooth(.010, .017, abs(q.y - .012))) * smooth(-.004, -.02, q.z) * smooth(.03, .05, abs(q.x)))
-        return blend(blend(c, h, head), red, .96 * head * (1 - smooth(.75, 1.05, sqrt(((q.z + .030) / .036) ** 2 + ((q.y - .062) / .014) ** 2))) * smooth(.03, .05, abs(q.x)))
+        return blend(blend(c, h, head), red, .96 * head * (1 - smooth(.75, 1.05, sqrt(((q.z + .062) / .030) ** 2 + ((q.y - .043) / .0105) ** 2))) * smooth(.03, .05, abs(q.x)))
 
     def wing(t, c):
         if winter:
@@ -200,7 +201,7 @@ def wallcreeper():
 
     def wing(t, c):
         # A crimson shoulder, and black fingers with a white edge.
-        col = blend(gray, crimson, .97 * smooth(.42, .30, c) * smooth(.06, .14, t) * smooth(.72, .62, t) + .9 * (1 - smooth(.10, .16, abs(t - .28))) * smooth(.80, .66, c))
+        col = blend(gray, crimson, .97 * smooth(.07, .13, t) * smooth(.58, .64, 1.2 - t - .75 * c) * smooth(.62, .56, t))
         col = blend(col, black, smooth(.56, .64, t) * smooth(.14, .24, c))
         return blend(col, white, .9 * smooth(.95, .98, t))
     songbird("wallcreeper", 1.05, coat, wing, lambda j, t, u: blend(black, white, smooth(.84, .90, t)),
@@ -275,7 +276,7 @@ def marmot():
     def coat(p, n, own, t):
         c = blend(tan, gray, .55 * smooth(.45, 1.1, t) * smooth(-.2, .4, n.y) + .10)
         c = blend(c, "77624d", .35 * smooth(.3, 1, n.y) + fur(p, .20, .30))
-        c = blend(c, cream, (.10 + .26 * dabs(p.x * 1.5 + p.y * .9, p.z * 1.5, 17, 6, .32, .60)) * smooth(-.2, .5, n.y))
+        c = blend(c, cream, (.12 + .26 * flecks(p, .20)) * smooth(-.2, .5, n.y))
         c = blend(c, rust, .70 * smooth(.45, .75, m.under(p, n, own)) * (1 - m.share(own, "tail_")))
         q = p - m.head
         h = smooth(.35, .75, m.share(own, "head"))
@@ -306,7 +307,7 @@ def snow_vole():
     gray, brown, white = "a89f95", "8a7a6c", "efe9df"
 
     def coat(p, n, own, t):
-        c = blend(gray, brown, .55 * smooth(.2, 1, n.y) + fur(p, .10, .50))
+        c = blend(gray, brown, .55 * smooth(.2, 1, n.y) + fur(p, .10, .40))
         c = blend(c, white, .85 * smooth(.52, .80, m.under(p, n, own)))
         c = blend(c, white, .92 * m.share(own, "tail_"))
         q = p - m.head
@@ -327,7 +328,7 @@ def pika():
     tan, rust, dark, cream = "a88a6c", "c68a56", "6d574a", "e9dac0"
 
     def coat(p, n, own, t):
-        c = blend(tan, dark, .50 * dabs(p.x * 2.2 + p.y * 1.3, p.z * 2.4, 11, 6, .34, .60) * smooth(-.1, .5, n.y) + .10)
+        c = blend(tan, dark, .34 * flecks(p, .13) * smooth(-.1, .5, n.y) + .16)
         c = blend(c, rust, .55 * m.share(own, "neck", "head", "chest") * smooth(-.4, .5, n.y))
         c = blend(c, cream, .85 * smooth(.55, .82, m.under(p, n, own)))
         q = p - m.head
@@ -335,7 +336,7 @@ def pika():
         return blend(c, cream, .5 * m.share(own, "foot", "wrist") * smooth(.05, .03, p.y))
     m.cover(coat)
     # Round ears with a neat white rim.
-    m.ears(.082, .080, .022, .062, .092, lambda t: blend("85705d", "f3e7d2", smooth(.78, .92, t)), "c69c86", lean=.55, back=.12)
+    m.ears(.080, .080, .022, .047, .070, lambda t: blend("85705d", "f3e7d2", smooth(.78, .92, t)), "c69c86", lean=.55, back=.12)
     m.eyes(.96, .26, .0195, "1f1517", .95, z=-.030)
     m.nose((.0145, .0105, .0095), "4e3b38", .3)
     m.whiskers(.150, "efe6d8", rows=5, spread=.42, thick=.0019)
@@ -353,7 +354,7 @@ def pika():
 
 def alpine_hare(name, winter):
     m = Mammal(name, hips=(.51, .27), chest=(.45, -.17), rump=.245, belly=.222, ribs=.182, head=(.745, -.385), skull=(.176, .170, .192),
-               muzzle=(.074, .098, .086, .020), legs=(.142, .064, .068), arms=(.078, .052, .050), tail=(1, .06, .095, .080, .9), voxel=.0165, neck=.90, waist=.07, cheeks=.090, feet=(1.3, 2.7))
+               muzzle=(.074, .098, .086, .020), legs=(.142, .064, .068), arms=(.078, .052, .050), tail=(1, .07, .085, .062, .25), low=.02, voxel=.0165, neck=.90, waist=.07, cheeks=.090, feet=(1.3, 2.7))
     white, shade, brown, gray, dark = "fbf8f1", "d9dde4", "958576", "857f7b", "35302f"
 
     def coat(p, n, own, t):
@@ -459,7 +460,7 @@ def alpine_newt():
             t = i / 63
             z = (-.17 + .62 * t) * .80
             tail = smooth(.42, .52, t)
-            tall = (.010 + .018 * tail * (1 - smooth(.7, 1, t))) * smooth(0, .06, t) * (1 - .9 * smooth(.93, 1, t))
+            tall = (.005 + .009 * tail * (1 - smooth(.7, 1, t))) * smooth(0, .06, t) * (1 - .9 * smooth(.93, 1, t))
             y = (.088 - .012 * smooth(.35, .5, t) - .048 * smooth(.5, 1, t)) * .80
             c = blend("efe2b4", dark, .95 * smooth(-.1, .3, sin(t * 74)))
             wide = .0032 * (1 - .5 * t)
@@ -469,7 +470,7 @@ def alpine_newt():
         keep(self)
     Creature.save = crested
     try:
-        salamander("alpine_newt", .80, coat, tail=1.10, eye="c9963a", eyes=.0165)
+        salamander("alpine_newt", .80, coat, tail=1.10, ring="c9963a", eyes=.0125)
     finally:
         Creature.save = keep
 
@@ -481,7 +482,7 @@ def green_mountain_grasshopper():
 
 
 def two_spot_ladybug():
-    ladybug("two_spot_ladybug", "c93f33", ((.46, .50, .135, .22),), W=.090)
+    ladybug("two_spot_ladybug", "c93f33", ((.46, .50, .0135),), W=.090)
 
 
 def longhorn(name, L, W, H, feelers, case, shield, legs, *, tufts=None, clear=.022, feet=None, front=1.0, foot=None, knob=0.0, thick=.0052):
@@ -495,7 +496,7 @@ def longhorn(name, L, W, H, feelers, case, shield, legs, *, tufts=None, clear=.0
     b.dome("head", -L * .51, -L * .33, W * .28, floor + .002, clear + H * .82, shield, square=2.8, belly=1.0, rows=26)
     if knob:
         for s in (-1, 1):
-            b.model.tube("body", [Vector((s * W * .38, clear + H * .55, -L * .27)), Vector((s * W * (.42 + knob), clear + H * .60, -L * .26))], [W * .07, W * .01], shield(.5, .8), 9)
+            b.model.tube("body", [Vector((s * W * .32, clear + H * .55, -L * .27)), Vector((s * W * (.42 + knob), clear + H * .60, -L * .26))], [W * .11, W * .014], shield(.5, .8), 12)
     b.eye(W * .235, H * .06, -L * .030, (.0065, .0085, .0080))
     b.membranes(L * .66, W * .40)
     b.legs(legs, foot, thigh=1.5)
@@ -537,45 +538,43 @@ def rosalia():
 
 
 def mountain_emerald():
-    green, bronze, dark = "2f7d5c", "6d7b45", "263c38"
+    green, bronze, dark = "2f5b49", "6b6238", "24322f"
 
     def wing(t, v):
-        c = blend("dfe8e0", "a7b5a8", .65 * smooth(.72, .96, abs(sin(v * 6 + t * 4))))
+        c = blend("d3d4c6", "8a8f7e", .75 * smooth(.72, .96, abs(sin(v * 6 + t * 4))))
         c = blend(c, "cf9f4d", .55 * smooth(.14, .02, t))
         # A dark stamp near the tip.
         return blend(c, dark, .95 * (1 - smooth(.018, .028, abs(t - .86))) * smooth(-.55, -.72, v))
 
     def body(t, n, p):
         return blend(blend(green, bronze, .55 * (.5 + .5 * sin(t * 17))), dark, .55 * smooth(.6, .95, sin(t * 66)) * smooth(.4, .5, t))
-    b = Flier("mountain_emerald", length=.350, thick=.0190, clear=.056, head=1.18, tail=.42, eyes="35b27a", eye=1.55, body=body, wings=[
+    b = Flier("mountain_emerald", length=.350, thick=.0190, clear=.056, head=1.18, tail=.42, eyes="3f8f68", eye=1.45, body=body, wings=[
         (-.056, .215, .06, lambda t: leaf(t, .062, .105, .78, .30), wing, wing), (-.036, .205, -.10, lambda t: leaf(t, .062, .150, .60, .45), wing, wing)])
-    b.model.fuzz(lambda p, n: -.090 < p.z < -.030 and n.y > -.2, .0075, .0012, lambda p, t: blend(green, "c3b98a", t), .0050, (0, .1, .8))
     b.legs(dark, .0020)
     b.feelers(.016, .0010, dark)
     b.model.save()
 
 
 def apollo():
-    white, gray, black, red = "f8f4e8", "c5c4bd", "35313a", "cf3f34"
+    white, gray, red = "eee7d8", "b9b7b0", "c24d40"
 
-    def fore(t, v):
-        c = blend(white, gray, .45 * smooth(.76, .92, t) + .30 * smooth(.3, .0, t))
-        for at, over, wide in ((.40, -.42, .055), (.60, -.60, .048), (.62, -.05, .044), (.74, -.42, .034), (.46, .55, .050)):
-            c = blend(c, black, 1 - smooth(.75, 1.05, sqrt((t - at) ** 2 + (.24 * (v - over)) ** 2) / wide))
-        return c
+    def fore(q):
+        c = veins(tone(white), q, "cfc6b4", .45)
+        # Its tips are nearly bare of scales, so they look like smoked glass.
+        c = blend(blend(c, gray, .8 * rim(q, .030, .38, .80, .06)), "8d8c8a", .5 * smooth(.022, .018, q.d) * smooth(.028, .032, q.d) * smooth(.40, .46, q.s) * smooth(.80, .74, q.s))
+        for x, z, r, tall in ((.070, -.036, .0095, .0125), (.106, -.058, .0095, .0115), (.132, -.078, .0070, .0085), (.134, -.046, .0065, .0080), (.100, .004, .0085, .0095)):
+            c = blend(c, INK, disc(q, x, z, r, tall))
+        return blend(c, "8a8078", .6 * smooth(.22, .06, q.f))
 
-    def hind(t, v):
-        c = blend(white, gray, .4 * smooth(.84, .96, t))
-        c = blend(c, "5b5560", .75 * smooth(.45, .75, v) * smooth(.62, .3, t))
-        for at, over in ((.52, -.42), (.68, .30)):
-            d = sqrt((t - at) ** 2 + (.30 * (v - over)) ** 2) / .092
-            c = blend(c, black, 1 - smooth(.90, 1.08, d))
-            c = blend(c, red, 1 - smooth(.64, .78, d))
-            c = blend(c, white, 1 - smooth(.20, .32, d))
+    def hind(q):
+        c = veins(tone(white), q, "cfc6b4", .45)
+        c = blend(blend(c, gray, .55 * rim(q, .012, .24, .74, .05)), "5f5960", .75 * smooth(.026, .014, q.x - .10 * q.z))
+        for x, z, r in ((.086, .020, .0165), (.098, .070, .0165)):
+            c = rings(c, q, x, z, r, ((1, INK), (.76, red), (.32, "f6efe2")))
         return c
-    b = Flier("apollo", fine=(90, 70), length=.165, thick=.0150, clear=.032, body=lambda t, n, p: blend("4a4448", gray, .6 * smooth(.3, .9, sin(t * 44))), wings=[
-        (-.028, .200, .42, lambda t: leaf(t, .16, .46, .74, .10), fore, fore), (.000, .158, -.60, lambda t: leaf(t, .52, .58, .64, .30), hind, hind)],
-        after=lambda m: m.fuzz(lambda p, n: p.z < .03, .0085, .0012, lambda p, t: blend("8a8078", "e9e2d2", t), .0044, (0, .1, .8)))
+    b = Flier("apollo", length=.165, thick=.0150, clear=.032, body=lambda t, n, p: blend("4a4448", gray, .6 * smooth(.3, .9, sin(t * 44))),
+              wings=[(-.018, 1.14, FORE, fore, fore), (-.006, 1.12, HIND, hind, hind)],
+              after=lambda m: m.fuzz(lambda p, n: p.z < .03, .0085, .0012, lambda p, t: blend("8a8078", "e2dac9", t), .0044, (0, .1, .8)))
     b.legs("4a4448", .0016)
     b.feelers(.062, .0018, "4a4448", club=1.8)
     b.model.save()

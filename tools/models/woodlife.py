@@ -152,31 +152,7 @@ def frog():
     save(m,'frog')
 
 
-def ladybug():
-    m = Model()
-    oval(m,(0,.061,0),(.112,.047,.137),INK)
-    # Curved lacquer highlight on each wing case.
-    start = len(m.points)
-    def shell(p,a,i,tint):
-        x,y,z = p
-        glint = max(0,1-((abs(x)-.061)/.025)**2-((z-.006)/.05)**2)**2 if y>.115 else 0
-        return (x,y,-.02+(z+.02)*1.1),add(tint,mul((.16,.21,.13),glint))
-    m.profile((0,.083,-.02),[(.093*sin(t),.119*cos(t),.9+.17*sin(t))
-              for t in ((j/18-.5)*3.06 for j in range(19))],'c94331',32,deform=shell)
-    m.mark("ladybug_shell",start)
-    start = len(m.points)
-    oval(m,(0,.08,.102),(.09,.064,.074),INK,24)
-    m.mark("ladybug_head",start)
-    for s in (-1,1):
-        m.cord([(s*.028,.123,.144),(s*.056,.172,.187)],.005,INK,6,Y)
-        oval(m,(s*.056,.172,.187),(.009,)*3,INK,7)
-        for j in range(-1,2):
-            m.cord([(s*.075,.058,j*.067),(s*.124,.032,j*.094),(s*.132,.011,j*.105)],.009,INK,7,Y)
-    save(m,'ladybug')
-
-
 if __name__ == '__main__':
     birdhouse()
     logs()
     frog()
-    ladybug()

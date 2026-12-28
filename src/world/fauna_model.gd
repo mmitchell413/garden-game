@@ -47,6 +47,8 @@ var since := 0.0
 var gaze := Vector2.ZERO
 ## Different for each animal, so that a family does not move in step.
 var mood := 0.0
+## How fast this one changes its pose.
+var ease := EASE
 
 var _rig: Skeleton3D
 var _rest: Dictionary[String, Vector3] = {}
@@ -76,7 +78,7 @@ static func of(animal: String) -> FaunaModel:
 
 
 func _ready() -> void:
-	var body: Node3D = (load(FOLDER % coat(id)) as PackedScene).instantiate()
+	var body: Node3D = (load(FOLDER % (coat(id) if Fauna.KINDS.has(id) else id)) as PackedScene).instantiate()
 	add_child(body)
 	_rig = body.find_children("*", "Skeleton3D", true, false).front()
 	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
@@ -140,6 +142,11 @@ func height() -> float:
 	return kind["tall"]
 
 
+## From its toes to the top of the head, crest and all, while it rests.
+func head_height() -> float:
+	return (_rig.find_children("*", "MeshInstance3D", true, false).front() as MeshInstance3D).get_aabb().end.y
+
+
 ## How much room it takes in the pose it is in now.
 func bounds() -> AABB:
 	var box := AABB(_places.values()[0], Vector3.ZERO)
@@ -165,7 +172,7 @@ func snap() -> void:
 
 
 func animate(delta: float) -> void:
-	var follow := 1.0 - exp(-EASE * delta) if delta > 0.0 else 1.0
+	var follow := 1.0 - exp(-ease * delta) if delta > 0.0 else 1.0
 	_blend.get_or_add(act, 0.0)
 	for known: StringName in _blend:
 		_blend[known] = lerpf(_blend[known], float(known == act), follow)
@@ -358,7 +365,7 @@ func _pose_neck(air: float, walk: float, stoop: float, drumming: float, pecking:
 	var head := Vector3(turn.x, turn.y, 0.0)
 	if kind.get("tilts", false):
 		head.z = _snatch(0.31, 9.0) * 16.0 * (1.0 - air) * calm
-	head += Vector3(-46.0, 142.0, 16.0 + 6.0 * sin(time * 7.0)) * _of(&"preen") * (1.0 - air)
+	head += Vector3(-46.0, float(kind.get("reaches", 142.0)), 16.0 + 6.0 * sin(time * 7.0)) * _of(&"preen") * (1.0 - air)
 	head.x += 16.0 * drumming - 26.0 * pecking - float(kind.get("bow", 52.0)) * stoop
 	head.x += (24.0 + 5.0 * sin(time * 11.0)) * _of(&"sing") * (1.0 - air)
 	head = head.lerp(Vector3(float(kind.get("dips", -70.0)), 24.0 * sin(time * 1.5 + mood - 0.5), 0.0), sieving)
@@ -379,9 +386,15 @@ func _pose_neck(air: float, walk: float, stoop: float, drumming: float, pecking:
 			_turn("plume" + side, _turns.neck * _euler(104.0 * (1.0 - boom), 0.0, out * 8.0 * (1.0 - boom)))
 
 
-## A long neck folds back in flight, and shoots out at a fish.
+## How far a part of the neck turns to point as steeply as it does in flight: 0 degrees is straight
+## ahead, 90 straight up, and more leans back.
+func _slope(i: int, flies: Array) -> float:
+	var part := (_rest[_bends[i + 1]] if i + 1 < _bends.size() else _rest.head) - _rest[_bends[i]]
+	return float(flies[i]) - rad_to_deg(atan2(part.y, -part.z))
+
+
+## A long neck folds back or stretches out in flight, and shoots out at a fish.
 func _pose_long_neck(air: float, walk: float, step: float) -> void:
-	var folded := [118.0, -74.0, -168.0]
 	var hunched := [38.0, 14.0, -66.0]
 	var watching := [-34.0, -8.0, -26.0]
 	var struck := [-96.0, -84.0, -74.0]
@@ -391,16 +404,16 @@ func _pose_long_neck(air: float, walk: float, step: float) -> void:
 	var round_of := fposmod(since, 8.0)
 	var strike := fishing * smoothstep(6.4, 6.52, round_of) * (1.0 - smoothstep(6.9, 7.8, round_of))
 	var rest := (0.55 + 0.35 * sin(time * 0.23 + mood)) * (1.0 - fishing) * (1.0 - walk)
+	var flies: Array = kind["flies"]
 	for i in _bends.size():
 		# A flamingo's neck has more joints than a heron's.
 		var k := mini(i * 4 / _bends.size(), 2)
 		var bend := lerpf(0.0, hunched[k], rest)
 		bend = lerpf(bend, watching[k], fishing)
 		bend = lerpf(bend, struck[k], strike)
-		bend = lerpf(bend, folded[k], air)
 		bend += 7.0 * sin(step * 2.0 + i) * walk
 		bend = lerpf(bend, float((kind.get("sieve", [-60.0, -90.0, -104.0]) as Array)[k]) + 3.0 * sin(time * 3.1), sieving)
-		_turn(_bends[i], _euler(bend * (0.9 if i else 0.7), rad_to_deg(_look.y) * 0.2 * i + 13.0 * i * sweep * sieving))
+		_turn(_bends[i], _euler(lerpf(bend * (0.9 if i else 0.7), _slope(i, flies), air), rad_to_deg(_look.y) * 0.2 * i + 13.0 * i * sweep * sieving))
 
 
 # --- Mammals --------------------------------------------------------------------------------------
@@ -785,7 +798,7 @@ func _pose_chain(delta: float) -> void:
 	_turn("core", swing.call(middle) * _euler(upright, 0.0), core)
 	for i in ahead:
 		var share := middle - (i + 1) / count
-		_turn("up_%d" % i, swing.call(share) * _euler(upright + up * minf(1.0, (i + 1.0) / maxf(ahead * 0.6, 1.0)), 0.0))
+		_turn("up_%d" % i, swing.call(share) * _euler(upright + up * smoothstep(0.35, 0.95, (i + 1.0) / maxf(ahead, 1.0)), 0.0))
 	var nod := _of(&"eat") * (1.0 - moving) * (7.0 + 7.0 * sin(time * 4.2))
 	# The head keeps looking where it goes.
 	var glance := _snatch(0.3, 2.0) * float(kind.get("turn", 12.0)) * calm * (1.0 - moving)
@@ -825,7 +838,7 @@ func _pose_chain(delta: float) -> void:
 ## Where the soles of the right feet rest, front to back, measured from the lowest points of the
 ## models in fauna_cold.py, fauna_seaside.py, fauna_lagoon.py and fauna_sea.py. Claws have theirs too.
 const FEET := {
-	"hermanns_tortoise": [Vector3(0.2350, 0.0028, -0.3594), Vector3(0.2260, 0.0028, 0.2256)],
+	"hermanns_tortoise": [Vector3(0.2350, 0.0041, -0.3714), Vector3(0.2260, 0.0041, 0.2136)],
 	"alpine_salamander": [Vector3(0.0947, 0.0032, -0.1625), Vector3(0.0945, 0.0030, 0.0756)],
 	"alpine_newt": [Vector3(0.0875, 0.0036, -0.1499), Vector3(0.0875, 0.0033, 0.0709)],
 	"green_iguana": [Vector3(0.2020, 0.0035, -0.3172), Vector3(0.2216, 0.0036, 0.1852)],

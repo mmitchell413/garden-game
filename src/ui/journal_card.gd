@@ -29,6 +29,8 @@ const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Mammals", "Frogs & 
 enum Group { VISITORS, BUGS, BIRDS, MAMMALS, REPTILES, SWIMMERS, FINDS }
 ## Where the animals of fauna.gd belong.
 const FAUNA_GROUPS := {Fauna.BUG: Group.BUGS, Fauna.BIRD: Group.BIRDS, Fauna.MAMMAL: Group.MAMMALS, Fauna.REPTILE: Group.REPTILES, Fauna.SWIMMER: Group.SWIMMERS}
+## How tall a songbird stands in its picture.
+const BIRD_TALL := 0.62
 const KINDS: Array[String] = ["All", "Known", "To find", "To breed", "Yours"]
 ## The last of these, for the dahlias and roses that were bred here.
 const OWN := 4
@@ -1060,10 +1062,16 @@ func _show_bird(index: int) -> void:
 	bird.species = index
 	_model.add_child(bird)
 	_visitor_model = bird
-	bird.position.y = -0.32
+	_seat_bird(bird)
 	_camera.position = Vector3(0, 0.36, 1.26)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+
+
+## A jay is twice as tall as a wren, and both fill the picture.
+func _seat_bird(bird: Robin) -> void:
+	bird.position.y = -0.32
+	bird.scale = Vector3.ONE * BIRD_TALL / bird.model.tall()
 
 
 func _show_visitor(habitat: String) -> void:
@@ -1128,7 +1136,7 @@ func _show_visitor(habitat: String) -> void:
 		"birdhouse":
 			_visitor_model = Robin.new()
 			_model.add_child(_visitor_model)
-			_visitor_model.position.y = -0.32
+			_seat_bird(_visitor_model)
 			_camera.position = Vector3(0, 0.36, 1.26)
 		"pond", "ladybug_logs":
 			var frog := habitat == "pond"

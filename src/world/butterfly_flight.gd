@@ -1,14 +1,8 @@
 extends Node3D
 ## Familiar insects around a player-built sanctuary. Wildlife shares the same models.
 const SPECIES := preload("res://src/garden/butterflies.gd")
-const WINGS := [
-	preload("res://assets/models/wildlife/wing_blue.glb"),
-	preload("res://assets/models/wildlife/wing_lemon.glb"),
-	preload("res://assets/models/wildlife/wing_rose.glb"),
-	preload("res://assets/models/wildlife/wing_peacock.glb"),
-	preload("res://assets/models/wildlife/wing_copper.glb"),
-	preload("res://assets/models/wildlife/wing_snow.glb"),
-]
+## Where the wings hinge on the body.
+const HINGE: Array[float] = [0.006, 0.008, 0.022, 0.018]
 enum Kind { BUTTERFLY, MOTH, BEE, DRAGONFLY }
 var _flight: Array[MeshInstance3D] = []
 var _kinds: Array[Kind] = []
@@ -26,17 +20,14 @@ static func kind_of(index: int) -> Kind:
 
 
 static func butterfly(parent: Node3D, index: int) -> MeshInstance3D:
-	var extra := index - SPECIES.ORIGINAL
-	var model: PackedScene = preload("res://assets/models/wildlife/butterfly.glb") if extra < 0 else SPECIES.GUIDE.BUG_BODIES[extra]
-	var wings: PackedScene = WINGS[index] if extra < 0 else SPECIES.GUIDE.BUG_WINGS[extra]
-	return make_flier(parent, model, wings, kind_of(index))
+	return make_flier(parent, SPECIES.GUIDE.BUG_BODIES[index], SPECIES.GUIDE.BUG_WINGS[index], kind_of(index))
 
 
 static func make_flier(parent: Node3D, model: PackedScene, wings: PackedScene, kind: Kind) -> MeshInstance3D:
 	var body := GardenKit.part(parent, model, GardenKit.Finish.WILDLIFE, Color.WHITE)
 	for i in 2:
 		var wing := GardenKit.part(body, wings, GardenKit.Finish.WILDLIFE, Color.WHITE)
-		wing.position.y = 0.028 if kind == Kind.BEE else (0.02 if kind == Kind.DRAGONFLY else 0.006)
+		wing.position.y = HINGE[kind]
 		wing.extra_cull_margin = 0.04
 	pose(body, kind, 0.0, 0.0)
 	return body

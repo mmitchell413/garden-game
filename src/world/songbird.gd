@@ -1,5 +1,5 @@
 extends Node3D
-## Shared pose for the wild birds, robin and Clover. The parent owns the route
+## The pose of Clover, and the timing that perching_bird.gd shares. The parent owns the route
 ## and stays at the bird's feet, even while this model hops or banks.
 var _chest: MeshInstance3D
 var _head: MeshInstance3D

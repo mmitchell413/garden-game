@@ -1,16 +1,9 @@
-"""Painted wing pairs, a willow net, path flowers and a tiny butterfly refuge."""
+"""A willow net, path flowers and a tiny butterfly refuge."""
 from math import sin, cos, tau, pi, sqrt
 from garden_kit import Model, add, mul
 from cottage import Relief
 from structures import save, collar, oval, O, X, Y, Z, TEAL, OAK, BRASS, ROPE, CREAM, flower
-from wildlife import save as wild, plume, blossom, butterfly_wing
-
-from field_species import BUTTERFLIES, rows
-
-for pattern,(_,_,base,accent,name) in enumerate(rows(BUTTERFLIES), 1):
-    m = Model()
-    butterfly_wing(m,base,accent,[1,.94,1.02,1.13,.91,1.05][pattern-1],pattern)
-    wild(m,'wing_'+name)
+from wildlife import plume, blossom
 
 m=Relief()
 for i in range(8):

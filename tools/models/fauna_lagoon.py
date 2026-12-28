@@ -4,8 +4,9 @@ from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth,
 from fauna_alpine import longhorn
 from fauna_birds import Bird, woodpecker
 from fauna_bugs import SIDES, Bug, Flier, leaf
+from wings import FORE, HIND, disc as spot_on, rim, rings, row, veins
 from fauna_cold import Chain, bead, frog
-from fauna_mammals import Mammal, fur
+from fauna_mammals import Mammal, flecks, fur
 from fauna_seaside import brows, owl
 
 
@@ -51,7 +52,7 @@ def brown_pelican():
     neck = ((1.12, -.26), (1.26, -.42), (1.54, -.42), (1.84, -.36))
     b = Bird("brown_pelican", height=2.1, tilt=28, length=1.12, girth=.330, head=(1.98, -.50), skull=(.098, .098, .160), tail=(.26, .32, 6),
              wing=(2.55, .72, 6, .80), legs=.22, grip=.04, voxel=.027, triangles=11500, long_neck=neck, slim=.082, thighs=.30, flowing=True)
-    gray, silver, dark, white, yellow, chestnut = "8a8078", "b9afa4", "4c423e", "f8f1df", "efd98f", "6b3f2e"
+    gray, silver, dark, white, yellow, chestnut = "77747a", "a19e9f", "4a4548", "f8f1df", "efd98f", "6b3f2e"
 
     def coat(p, n, own):
         u, a = b.where(p)
@@ -108,18 +109,19 @@ def brown_pelican():
 
 
 def magnificent_frigatebird():
-    b = Bird("frigatebird", height=1.55, tilt=40, length=1.06, girth=.225, head=(1.30, -.52), skull=(.120, .116, .165),
-             tail=(1.02, .34, 4), wing=(2.95, .62, 5, 1.05), legs=.10, voxel=.0225, triangles=11000, thighs=.30)
+    b = Bird("frigatebird", height=1.55, tilt=20, length=1.06, girth=.235, head=(.97, -.62), skull=(.120, .116, .165),
+             tail=(.84, .32, 4), wing=(2.95, .66, 4, .62), legs=.12, voxel=.0225, triangles=11000, thighs=.30)
     black, violet, green, red = "2b2831", "5b4a6e", "3f5b56", "d63a2e"
 
     def coat(p, n, own):
         u, a = b.where(p)
         across = atan2(p.x, (p - b.middle).dot(b.back)) / tau
-        c = blend(black, "45414d", .45 * dabs(across, u, 13, 10, .40, .30))
+        c = blend(black, "3d3945", .45 * dabs(across, u, 13, 10, .40, .40))
         # Long plumes on its back shine purple and green.
-        return blend(c, blend(violet, green, .5 + .5 * sin(across * 60)), .65 * dabs(across, u, 19, 6, .14, .6) * smooth(.40, .25, a))
+        return blend(c, blend(violet, green, .5 + .5 * sin(across * 60)), .5 * dabs(across, u, 15, 5, .16, .7) * smooth(.36, .20, a) * smooth(-.35, -.1, u))
     b.cover(coat)
     b.folded(lambda t, c: blend(blend(black, "4a4552", .5 * dabs(c, t, 4, 10, .42, .34)), "1f1c24", .6 * smooth(.55, .7, t)), 1.15)
+    b.pointed = .62
     # Two long points: the tail is a deep fork.
     b.fan(lambda k, t, u: blend(black, "4a4552", .4 * abs(u)), inside=.62)
     b.open(lambda t, c: blend(black, "4d4757", .55 * (1 - smooth(.06, .16, abs(c - .36))) * smooth(.6, .4, t) + .2 * (.5 + .5 * sin(c * 36))), lambda t, c: blend("38343e", black, smooth(.4, .6, c)), sweep=.42)
@@ -128,8 +130,8 @@ def magnificent_frigatebird():
     root = b.head + Vector((0, -.016, -.080))
     path = [root + Vector((0, y, z)) for y, z in ((0, 0), (-.006, -.10), (-.014, -.20), (-.020, -.30), (-.026, -.365), (-.044, -.398), (-.080, -.400))]
     b.model.tube("head", path, [.057, .044, .034, .029, .027, .020, .003], lambda t: blend("a9a39c", "6d6768", smooth(.6, .9, t)), 14, .62, side=(1, 0, 0))
-    # The red pouch hangs from the base of the bill, wrinkled while he is not showing off.
-    b.model.orb("head", b.head + Vector((0, -.150, -.105)), (.092, .135, .125), lambda out: blend(red, "9e2a26", .5 * smooth(.1, .9, sin(out.y * 16 + out.x * 5))), n=28)
+    # The red pouch hangs from the base of the bill and stays small while he is not showing off.
+    b.model.orb("head", b.head + Vector((0, -.108, -.080)), (.086, .118, .118), lambda out: blend(red, "a93029", .75 * smooth(-.1, .9, out.y) + .25 * smooth(.4, -.9, out.y)), n=28)
     b.feet("4c4346", claw="2a262c", reach=.075, thick=.013)
     b.model.save()
 
@@ -184,7 +186,7 @@ def spoonbill():
 
 def keel_toucan():
     b = Bird("keel_toucan", height=1.45, tilt=62, length=.86, girth=.215, head=(1.14, -.31), skull=(.150, .148, .168),
-             tail=(.44, .22, 6), wing=(1.05, .56, 5, .38), legs=.11, voxel=.0195, triangles=10500, thighs=.42)
+             tail=(.44, .22, 6), wing=(1.05, .56, 5, .38), legs=.11, voxel=.0195, triangles=10500, thighs=.40, flank=.35)
     black, maroon, yellow, red, white, green = "2d2a33", "5b3540", "f2d64c", "cf3b30", "f6f1e4", "8bbf55"
 
     def coat(p, n, own):
@@ -272,14 +274,14 @@ def spectacled_owl():
 
 
 def scarlet_macaw():
-    b = Bird("scarlet_macaw", height=1.75, tilt=68, length=.98, girth=.225, head=(1.34, -.26), skull=(.170, .176, .190),
-             tail=(1.42, .20, 7), wing=(1.55, .62, 6, .56), legs=.10, voxel=.0215, triangles=11000, thighs=.40)
+    b = Bird("scarlet_macaw", height=1.75, tilt=58, length=.98, girth=.225, head=(1.34, -.26), skull=(.170, .176, .190),
+             tail=(1.02, .20, 7), wing=(1.55, .62, 6, .56), legs=.13, voxel=.0215, triangles=11000, thighs=.40, flank=.35)
     red, deep, yellow, blue, green, bald, sky = "d63a2c", "a82a28", "f1c63c", "3565ab", "5b9a50", "f5ead9", "76b4d6"
 
     def coat(p, n, own):
         u, a = b.where(p)
         across = atan2(p.x, (p - b.middle).dot(b.back)) / tau
-        c = blend(red, deep, .55 * dabs(across, u, 13, 11, .40, .30))
+        c = blend(red, deep, .22 * dabs(across, u, 13, 11, .44, .40))
         c = blend(c, sky, .9 * smooth(-.32, -.42, u) * smooth(.45, .3, a))
         q = p - b.head
         # A bare cream face crossed by thin lines of tiny red feathers.
@@ -291,10 +293,10 @@ def scarlet_macaw():
     def wing(t, c):
         # Scarlet shoulders, then yellow, then blue, each row edged with the next color.
         k = t + .10 * (1 - c) + .02 * sin(c * 30)
-        col = blend(blend(red, deep, .5 * dabs(c, t, 3.6, 9, .40, .30)), blend(yellow, green, .55 * dabs(c, t, 3.6, 9, .28, .20)), smooth(.26, .30, k))
+        col = blend(blend(red, deep, .22 * dabs(c, t, 3.6, 9, .44, .40)), blend(yellow, green, .75 * smooth(.40, .47, t + .10 * (1 - c) + .02 * sin(c * 30))), smooth(.26, .30, k))
         return blend(col, blend(blue, "28497f", .5 * dabs(c, t, 3.2, 8, .3, .4)), smooth(.44, .48, k))
     b.folded(wing, .62)
-    b.fan(lambda k, t, u: blend(blend(red, deep, .5 * smooth(.3, .9, abs(u))), sky if k > 1.6 else red, .85 * smooth(.15, .3, k) if k > 1.6 else 0), inside=-.58)
+    b.fan(lambda k, t, u: blend(blend(red, deep, .5 * smooth(.3, .9, abs(u))), sky if k > 1.6 else red, .85 * smooth(.15, .3, k) if k > 1.6 else 0), droop=-.26, inside=-.58)
     b.open(lambda t, c: blend(blend(blend(red, deep, .4 * (.5 + .5 * sin(c * 40))), blend(yellow, green, .35 * smooth(.7, 1, sin(t * 40))), smooth(.26, .32, c)), blue, max(smooth(.44, .50, c), smooth(.66, .78, t))),
            lambda t, c: blend(blend(red, deep, .3 * (.5 + .5 * sin(c * 30))), "b8553e", .5 * smooth(.5, .7, c)))
     b.eyes(1.02, .030, .031, "efe0a2", .46, depth=.58, z=-.050)
@@ -368,9 +370,9 @@ def agouti():
 
     def coat(p, n, own, t):
         # Every hair is ringed, so the coat looks salted, and glows orange over the rump.
-        c = blend(brown, dark, .50 * dabs(p.x * 2.6 + p.y * 1.7, p.z * 2.6, 17, 7, .34, .56))
-        c = blend(c, pale, .30 * dabs(p.x * 2.6 + p.y * 1.7 + .04, p.z * 2.6 + .05, 17, 7, .22, .34))
-        c = blend(c, blend(orange, dark, .25 * dabs(p.x * 2, p.z * 2, 15, 4, .16, .6)), .85 * smooth(.35, -.05, t) * smooth(.9, .4, m.under(p, n, own)))
+        c = blend(brown, dark, .34 * flecks(p, .13))
+        c = blend(c, pale, .24 * flecks(p + Vector((.03, .02, .05)), .13))
+        c = blend(c, blend(orange, dark, .25 * flecks(p, .16)), .85 * smooth(.35, -.05, t) * smooth(.9, .4, m.under(p, n, own)))
         c = blend(c, pale, .65 * smooth(.62, .86, m.under(p, n, own)))
         c = blend(c, dark, .85 * m.share(own, "wrist", "foot", "hock", "elbow") * smooth(.24, .12, p.y))
         q = p - m.head
@@ -380,7 +382,7 @@ def agouti():
     m.cover(coat)
     # Long hair hangs over its rump like a skirt.
     end = m.hips.z
-    m.model.fuzz(lambda p, n: p.z > end + .02 and p.y > .44 and n.z > -.2, .085, .0085, lambda p, t: blend(orange, "e0a05c", t) if t > .3 else tone(orange), .030, (0, -.75, .7))
+    m.model.fuzz(lambda p, n: p.z > end + .02 and p.y > .44 and n.z > -.2, .055, .0080, lambda p, t: blend(orange, "d9975a", t), .026, (0, -.75, .7))
     m.ears(.085, .098, .045, .068, .092, "93684c", "dca58f", lean=.48, back=.18)
     m.eyes(1.08, .28, .031, "2a1c18", .92, z=-.040)
     m.nose((.030, .022, .020), "5b443c", .30)
@@ -396,7 +398,7 @@ def coati():
 
     def coat(p, n, own, t):
         c = blend(brown, dark, .40 * smooth(.2, 1, n.y) + fur(p, .20, .40))
-        c = blend(c, grizzle, (.70 * smooth(.35, .95, t) * dabs(p.x * 1.8 + p.y, p.z * 1.7, 15, 6, .30, .56) + .3 * smooth(.7, 1, t)) * smooth(-.3, .3, n.y))
+        c = blend(c, grizzle, (.70 * smooth(.35, .95, t) * flecks(p, .18) + .3 * smooth(.7, 1, t)) * smooth(-.3, .3, n.y))
         c = blend(c, "c79f74", .55 * smooth(.62, .86, m.under(p, n, own)))
         c = blend(c, dark, .9 * m.share(own, "elbow", "wrist", "knee", "hock", "foot") * smooth(.34, .20, p.y))
         z = p.z - m.tail_at[0].z
@@ -424,7 +426,7 @@ def coati():
 def mouse_opossum():
     m = Mammal("mouse_opossum", hips=(.145, .110), chest=(.138, -.055), rump=.094, belly=.092, ribs=.080, head=(.200, -.160), skull=(.076, .068, .084),
                muzzle=(.072, .036, .032, .012), legs=(.038, .020, .021), tail=(8, .56, .019, .0125, .011, .010, .008, .004, -.02), voxel=.0066, triangles=10500, neck=1.0, waist=.012, cheeks=.034, feet=(1.4, 1.6), brow=.16, fine=True)
-    rust, deep, cream, black, pink = "b8734a", "8f5437", "f6e6c8", "32262a", "e6b0a0"
+    rust, deep, cream, black, pink = "b07a50", "8a583a", "f6e6c8", "32262a", "e6b0a0"
 
     def coat(p, n, own, t):
         c = blend(rust, deep, .45 * smooth(.2, 1, n.y) + fur(p, .10, .40))
@@ -448,7 +450,7 @@ def mouse_opossum():
 def kinkajou():
     m = Mammal("kinkajou", hips=(.370, .340), chest=(.350, -.210), rump=.190, belly=.182, ribs=.170, head=(.500, -.440), skull=(.150, .136, .150),
                muzzle=(.062, .076, .064, .014), legs=(.098, .054, .058), arms=(.074, .052, .056), tail=(9, 1.02, .058, .058, .056, .054, .052, .048, .042, .020, .02), voxel=.0185, triangles=11500, neck=.98, waist=.035, cheeks=.066, feet=(1.4, 1.6), brow=.12)
-    gold, deep, pale, dark = "bd8a50", "93653a", "ecc886", "5c4231"
+    gold, deep, pale, dark = "b08a55", "8a663e", "ecc886", "5c4231"
 
     def coat(p, n, own, t):
         c = blend(gold, deep, .45 * smooth(.3, 1, n.y) + fur(p, .17, .34) + fur(p, .075, .30))
@@ -561,7 +563,7 @@ def green_iguana():
         return blend(c, pale, .45 * smooth(.10, .02, t))
     legs = ((-.185, .070, .200, .175, .165, -.205, .195, -.285, .034), (.185, .068, .185, .200, .165, .110, .205, .215, .042))
     c = lizard("green_iguana", spine, 4, thick, coat, legs, voxel=.0145, toes=(5, .085, .0085), eye_r=.0205, iris="d99a3a", tall=lambda t: 1.10, wide=lambda t: .86 if t < .14 else 1.0,
-               bulges=(("head", (0, .205, -.445), .040, (.45, 1.5, 1.0)), ("head", (0, .180, -.415), .036, (.38, 1.4, 1.0))))
+               bulges=(("head", (0, .205, -.445), .040, (.45, 1.5, 1.0)), ("head", (0, .168, -.425), .046, (.32, 1.35, 1.1))))
     m = c.model
     # A row of spines from the neck to the tail, longest over the shoulders.
     fins(c, -.375, .62, lambda t: .088 * (1 - smooth(.15, 1, t)) * smooth(-.15, .12, t) + .012, .0095, "a8bd72", points=38, lean=.55)
@@ -605,7 +607,7 @@ def striped_basilisk():
     c = lizard("striped_basilisk", spine, 4, thick, coat, legs, voxel=.0082, grip=50, toes=(4, .062, .0046), eye_r=.0125, iris="d9a944")
     m = c.model
     # A sail on the back of his head, and low ones on his back and his tail.
-    fins(c, -.262, -.165, lambda t: .078 * sin(pi * min(1, .18 + .82 * t)) ** .8, .0060, lambda t: blend(brown, cream, .25), lean=.55, bone="head")
+    fins(c, -.275, -.135, lambda t: .076 * sin(pi * min(1, .06 + .92 * t)) ** .7, .0060, lambda t: blend(brown, cream, .25), lean=.55, bone="head")
     fins(c, -.110, .110, lambda t: .030 * sin(pi * (.1 + .8 * t)) + .003, .0042, lambda t: tone(brown), lean=.35)
     fins(c, .200, .560, lambda t: .022 * sin(pi * (.1 + .85 * t)) + .002, .0036, lambda t: tone(brown), lean=.35)
     # Fringes on the long hind toes hold it up on the water.
@@ -613,15 +615,15 @@ def striped_basilisk():
 
 
 def red_eyed_frog():
-    green, deep, blue, yellow, orange, cream = "6fb63f", "4d9134", "3a62a8", "f0dc72", "ec7a35", "f7f1e0"
+    green, deep, blue, yellow, orange, cream = "78a556", "5b8745", "4a69a3", "efe2ae", "ec7a35", "f7f1e0"
 
     def coat(p, n):
         c = blend(green, deep, .35 * dabs(p.x * 2.4, p.z * 1.8, 3, 3, .30, .34) * smooth(.2, .7, n.y))
         # Blue sides crossed by yellow bars, which it hides while it sleeps.
         side = smooth(.30, .10, n.y) * smooth(-.18, -.12, p.z) * smooth(.06, .09, abs(p.x))
-        c = blend(c, blend(blue, yellow, .96 * smooth(.35, .75, sin(p.z * 72 + 1.0))), side)
+        c = blend(c, blend(blue, yellow, .92 * smooth(.72, .92, sin(p.z * 82 + 1.0))), side)
         return blend(c, cream, smooth(-.20, -.50, n.y))
-    frog("red_eyed_frog", .92, coat, lambda t: blend(blend(green, blue, .55 * smooth(.10, .0, t) + .5 * smooth(.35, .2, abs(t - .15))), orange, smooth(.72, .88, t)), cream, "cf2f28", slim=.80, pads=.0190, toe=orange)
+    frog("red_eyed_frog", .92, coat, lambda t: blend(blend(green, blue, .45 * smooth(.30, .05, t)), orange, smooth(.72, .88, t)), cream, "cf2f28", slim=.80, pads=.0190, toe=orange, pupil=(.17, .50))
 
 
 # --- Bugs -----------------------------------------------------------------------------------------
@@ -653,19 +655,19 @@ def leafcutter_ant():
             m.tube("body", [Vector((s * .005, .057, z)), Vector((s * .011, .070, z + .004))], [.0022, .0003], dark, 6)
     b.legs(rust, dark, thigh=1.25)
     b.feelers(((0, 0, 0), (.016, .016, -.016), (.022, .010, -.046)), (.0020, .0016, .0018), dark)
-    # A piece of leaf, cut in a curve and held up like a sail.
+    # A piece of leaf, cut in a curve and held up in its jaws like a sail.
     rings = []
     for i in range(22):
         t = i / 21
         wide = .052 * sqrt(max(0, 1 - (2 * t - 1) ** 2)) * (1 - .30 * (1 - t)) + .0006
-        y = .056 + .105 * t
+        y = .045 + .108 * t
         ring = []
         for j in range(22):
             a = tau * j / 22
             x = cos(a)
             vein = max(1 - smooth(.03, .07, abs(x + .1)), (1 - smooth(.06, .14, abs((t * 5 + abs(x + .1) * 1.3) % 1 - .5))) * .7)
             c = blend(blend(green, "5f8f38", .4 * smooth(.3, .9, abs(x))), "c3d98a", .6 * vein)
-            ring.append((Vector((x * wide * .35 + .010 * sin(t * 3), y, -.030 + x * wide + .012 * t + .0)) + Vector((.0013 * sin(a) + .006 * x * x, 0, 0)), c))
+            ring.append((Vector((x * wide * .35 + .008 * sin(t * 3), y, -.086 + x * wide + .058 * t)) + Vector((.0013 * sin(a) + .006 * x * x, 0, 0)), c))
         rings.append(ring)
     m.surface(rings, "head")
     m.save()
@@ -687,7 +689,7 @@ def harlequin_beetle():
     L, W = .330, .135
     # Its front legs are longer than its body.
     longhorn("harlequin_beetle", L, W, .070, (.480, .0050, lambda i, t: blend(black, cream, .8 * smooth(.22, .08, t))), case, shield, lambda t: blend(black, red, .85 * (1 - smooth(.10, .17, abs(t - .5)))),
-             feet=((.215, -.255), (.142, .020), (.128, .165)), knob=.16, clear=.028, foot=black, thick=.0074)
+             feet=((.215, -.255), (.142, .020), (.128, .165)), knob=.16, clear=.028, foot=black, thick=.0088)
 
 
 def hercules_beetle():
@@ -711,16 +713,18 @@ def hercules_beetle():
     m = b.model
     # The great horn that grows from its shield, with gold velvet below, and the lower one from its head.
     root = Vector((0, .034 + H * .92, -L * .34))
+    # It grows out of the shield in one line.
+    m.tube("body", [root + Vector((0, -.030, .062)), root + Vector((0, -.004, .024)), root + Vector((0, .016, -.040))], [.040, .044, .030], lambda t: blend(black, shine, .3), 18, .80, side=(1, 0, 0))
     path = [root, root + Vector((0, .030, -.090)), root + Vector((0, .024, -.190)), root + Vector((0, -.010, -.285)), root + Vector((0, -.042, -.330))]
     m.tube("body", path, [.040, .026, .0190, .0125, .0030], lambda t: blend(black, shine, .4 * smooth(.2, .8, t)), 16, .82, side=(1, 0, 0))
     for s in (-1, 1):
         a = path[1].lerp(path[2], .7) + Vector((s * .012, -.004, 0))
         m.tube("body", [a, a + Vector((s * .012, -.012, -.014))], [.0085, .0012], black, 9)
-    for i in range(46):
-        t = i / 45
+    for i in range(90):
+        t = i / 89
         k = min(3, int(t * 3.4))
         a = path[k].lerp(path[k + 1], min(1, t * 3.4 - k)) + Vector((.008 * (i % 3 - 1), -.018 * (1 - .5 * t), 0))
-        m.tube("body", [a, a + Vector((.003 * (i % 3 - 1), -.016, -.004))], [.0030, .0005], hair, 5)
+        m.tube("body", [a, a + Vector((.003 * (i % 3 - 1), -.011, -.004))], [.0022, .0004], blend(hair, black, .25), 5)
     low = b.brow + Vector((0, H * .10, -L * .07))
     m.tube("head", [low, low + Vector((0, -.002, -.080)), low + Vector((0, .030, -.165)), low + Vector((0, .078, -.212))], [.0190, .0140, .0105, .0020], lambda t: blend(black, shine, .3), 13)
     for z, h in ((-.095, .020), (-.140, .018)):
@@ -755,42 +759,37 @@ def melipona():
         ("tail", (0, y - .003, .024), .0240, (1.05, .90, 1.0)), ("tail", (0, y - .007, .042), .0220, (1.05, .88, 1.1)), ("tail", (0, y - .012, .058), .0140, (1, .88, 1.15))], wings=[
         (-.022, .118, -.10, lambda t: leaf(t, .10, .22, .6, .2), clear, clear), (-.002, .080, -.42, lambda t: leaf(t, .12, .22, .55, .2), clear, clear)])
     b.legs("4a3830", .0046)
-    # Balls of pollen on her hind legs.
+    # Pollen packed flat on the shins of her hind legs.
     for s in (-1, 1):
-        b.model.orb("body", Vector((s * .040, .020, .012)), (.0088, .0110, .0100), "eec04e", n=12)
-    b.feelers(.042, .0026, "4a3830", spread=.8)
+        b.model.orb("body", Vector((s * .0430, .0195, .0250)), (.0052, .0112, .0068), lambda out: tone("d9ab50", 1 + .07 * sin(out.x * 9 + out.y * 13)), n=14)
+    b.feelers(.035, .0024, "4a3830", spread=.8)
     b.model.save()
 
 
 def blue_morpho():
-    blue, sky, black, brown = "2f7fd6", "6db4ee", "2a2630", "7b5c45"
+    blue, sky, black, brown = "3f78bd", "7aabd8", "2f2a33", "7b5c45"
 
-    def fore(t, v):
-        c = blend(blend(blue, sky, .55 * (.5 + .5 * sin(t * 7 + v * 2))), "8d86b8", .25 * smooth(.3, .0, t))
-        c = blend(c, black, max(smooth(.78, .90, t + .06 * v), .95 * smooth(-.80, -.95, v), .85 * smooth(.92, 1.0, v)))
-        for at, over in ((.90, -.30), (.915, .10), (.90, .42)):
-            c = blend(c, "f3f0e8", 1 - smooth(.7, 1.1, sqrt((t - at) ** 2 + (.20 * (v - over)) ** 2) / .018))
-        return c
+    def fore(q):
+        c = blend(blue, sky, .7 * (.5 + .5 * sin(q.f * 6 + q.s * 9)))
+        c = veins(c, q, "2f5c9a", .35)
+        c = blend(c, black, max(rim(q, .034, .36, .84, .07), .95 * rim(q, .0060, .0, .42)))
+        return blend(c, "ece4d6", .9 * row(q, .0125, .0036, .42, .72, 5))
 
-    def hind(t, v):
-        c = blend(blue, sky, .5 * (.5 + .5 * sin(t * 6 - v * 2)))
-        return blend(c, black, max(smooth(.84, .92, t), .9 * smooth(.86, .98, v), .5 * smooth(.25, .05, t)))
+    def hind(q):
+        c = veins(blend(blue, sky, .6 * (.5 + .5 * sin(q.f * 6 - q.s * 8))), q, "2f5c9a", .35)
+        c = blend(c, "6f6a72", .6 * smooth(.022, .010, q.x))
+        return blend(c, black, rim(q, .020, .20, .80, .05, .08, 6))
 
     def under(spots):
-        def paint(t, v):
-            c = blend(brown, "4f3a30", .5 + .5 * sin(t * 15 + 3 * v))
-            c = blend(c, "c9a987", .6 * (1 - smooth(.02, .05, abs(t - .82 + .05 * v))))
-            for at, over, wide in spots:
-                d = sqrt((t - at) ** 2 + (.30 * (v - over)) ** 2) / wide
-                c = blend(c, "e6cf9d", 1 - smooth(1.0, 1.15, d))
-                c = blend(c, "2d2528", 1 - smooth(.74, .88, d))
-                c = blend(c, "b9562f", .8 * (1 - smooth(.42, .55, d)))
-                c = blend(c, "f6f1e2", 1 - smooth(.14, .24, d))
+        def paint(q):
+            c = blend(brown, "553f35", .5 + .5 * sin(q.f * 19 + 2 * sin(q.s * 16)))
+            c = blend(c, "c0a288", .7 * smooth(.0165, .0140, q.d) * smooth(.0100, .0125, q.d))
+            for x, z, r in spots:
+                c = rings(c, q, x, z, r, ((1, "dcc698"), (.84, "2f272a"), (.56, "a85a3a"), (.24, "efe6d6")))
             return c
         return paint
-    b = Flier("blue_morpho", fine=(100, 76), length=.190, thick=.0130, clear=.036, body=lambda t, n, p: blend(black, "5b4a48", .6 * smooth(.3, .9, sin(t * 40))), wings=[
-        (-.032, .275, .44, lambda t: leaf(t, .15, .44, .74, .10), fore, under(((.62, -.30, .060), (.60, .25, .050)))),
-        (.000, .220, -.60, lambda t: tuple(r * (1 + .025 * sin(t * 40) * smooth(.5, .7, t)) for r in leaf(t, .56, .60, .64, .30)), hind, under(((.55, -.40, .070), (.62, .05, .058), (.60, .45, .055))))])
+    b = Flier("blue_morpho", length=.190, thick=.0130, clear=.036, body=lambda t, n, p: blend(black, "5b4a48", .6 * smooth(.3, .9, sin(t * 40))),
+              wings=[(-.020, 1.52, FORE, fore, under(((.124, -.058, .0155), (.122, -.018, .0140)))), (-.006, 1.52, HIND, hind, under(((.098, .020, .0170), (.104, .058, .0145), (.086, .090, .0130))))])
     b.legs("3a3034", .0018)
     b.feelers(.082, .0018, "3a3034", club=1.0)
     b.model.save()
