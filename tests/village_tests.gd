@@ -254,7 +254,7 @@ func _test_letters() -> void:
 	var times := {}
 	var soonest := 999
 	var gifts := 0
-	for day in range(2, 114):
+	for day in range(2, 115):
 		market.nights = day - 1
 		match day:
 			10: market.put_in_basket(Species.find("radish"), 2, 1.0)
@@ -274,7 +274,7 @@ func _test_letters() -> void:
 		_check(not text.contains("{") and not text.contains("—") and text.length() < 520, "reads well: " + text)
 		if letter.has("replies"):
 			_check(post.answer(day, day % 2) and not post.answer(day, 0), "one answer each")
-	print("%d letters in a year, %d with gifts, a repeat after %d days at the soonest" % [times.size(), gifts, soonest])
+	print("%d letters in a year and a day, %d with gifts, a repeat after %d days at the soonest" % [times.size(), gifts, soonest])
 	_check(soonest > 7, "no repeats within a week")
 	for id in ["first_harvest", "met_zen", "named", "gold", "wheels", "one_year", "teasel_6", "dot_6"]:
 		_check(times.has(id), "%s arrives" % id)
