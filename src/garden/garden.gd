@@ -1748,7 +1748,7 @@ func pass_night(today: DayWeather, tomorrow: DayWeather, snow := 0.0) -> Diction
 	market.nights += 1
 	market.tended_today = false
 	market.new_day_with_friends()
-	report["mail"] = market.post.deliver(tomorrow, Place.here.id, market.nights)
+	report["mail"] = market.post.deliver(tomorrow, Place.here.id, market.nights, market)
 	ForgottenStash.come_up(self, tomorrow, report)
 	report["asking"] = market.pass_night(market.nights, _crops_in_reach(tomorrow.day), growing_elsewhere)
 	report["in_stock"] = market.new_on_the_shelf()
@@ -2217,6 +2217,8 @@ func apply_patch(patch: Dictionary) -> void:
 		outing.restore(patch.outing)
 	if patch.has("project"):
 		project.restore(patch.project)
+	if patch.has("post"):
+		market.post.restore(patch.post)
 	if patch.has("folk"):
 		market.folk.restore(patch.folk)
 	if patch.has("first_days"):

@@ -72,5 +72,7 @@
 	{"say": "Forgot something? I do that.", "nod": true},
 	{"say": "Good. I'd run out of quiet.", "nod": true},
 	{"say": "Saw the flag. Time for a nap, it said. Never argue with a flag.", "flag": "SMS"},
-	{"say": "Flag says bring a hat. I've got one on. Does that count?", "flag": "SSS"}
+	{"say": "Flag says bring a hat. I've got one on. Does that count?", "flag": "SSS"},
+	{"say": "Got a boat. Did you know about the boat? ...You knew about the boat.", "letter": "teasel_6"},
+	{"say": "Went out in the boat again. Brother rowed. We went in circles. Nice circles.", "letter": "teasel_6"}
 ]

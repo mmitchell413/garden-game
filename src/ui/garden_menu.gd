@@ -517,7 +517,7 @@ func _refresh_top() -> void:
 func _count_text(which: String, market: Market) -> String:
 	match which:
 		"letters":
-			return "" if market.post.pending.is_empty() else "gifts"
+			return "gifts" if not market.post.pending.is_empty() else "new" if market.post.is_unread else ""
 		"seeds":
 			return str(CraftPage.total(market.seeds))
 		"harvest":

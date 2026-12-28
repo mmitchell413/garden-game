@@ -28,6 +28,7 @@
 #   view X Y Z X Y Z [FOV]  take pictures from the first point towards the second from now on, without
 #                       the screen or a gnome that does not sit. In the cottage, both count from the middle of its floor
 #   neighbor NAME       print where bramble, pip, burdock or wren is now, and look at them from the front
+#   letter ID           stand at the mailbox with this letter in it, such as "letter teasel_2"
 #   signal [SMM]        stand at Wren's wind wheels by the bell. The flag says this: S for sun, M for moon
 #   ground X Z          look at the ground at this place
 #   zen [POSE]          look at Zen the cat, first in this pose: stand, sit, lie, sleep, stretch or groom

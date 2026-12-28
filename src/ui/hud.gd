@@ -1305,7 +1305,7 @@ func _prompt_text() -> String:
 	if _at_rack():
 		return "{interact}   Browse garden ribbons"
 	if _belt.is_at_mailbox:
-		return "{interact}   Check mailbox" if Session.garden.market.post.pending.is_empty() else "{interact}   Read new mail"
+		return "{interact}   Check mailbox" if Session.garden.market.post.pending.is_empty() and not Session.garden.market.post.is_unread else "{interact}   Read new mail"
 	if _belt.doorstep != "":
 		var is_in: bool = NeighborDay.now(_belt.doorstep)["at"] == NeighborDay.At.HOME
 		return ("{interact}   Knock at %s’s door" if is_in else "{interact}   Look in at %s’s home") % Neighbor.find(_belt.doorstep).title

@@ -283,6 +283,21 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			for id: String in Market.NEW_STEPS:
 				Session.garden.market.bonds[id] = rest.to_int()
 			await _frames(5)
+		"letter":
+			# This letter has come, and you stand at the mailbox. See data/letters.json.
+			var post := Session.garden.market.post
+			if not post.LETTERS.has(rest):
+				return false
+			var letter: Dictionary = post.LETTERS[rest]
+			post.letters.push_front({"id": rest, "day": Session.clock.day + post.letters.size(), "place": Place.here.id, "then": 0, "name": "carrot"})
+			post.is_unread = true
+			if letter.has("gift"):
+				post.pending[letter.gift] = int(letter.count)
+			Session.garden_replaced.emit()
+			var mailbox := Place.here.map().mailbox
+			_own().stand_at(Place.here.map().on_ground(mailbox + mailbox.direction_to(Place.here.map().spawn) * 1.2) + Vector3.UP * 0.05)
+			await _look_at(Place.here.map().on_ground(mailbox) + Vector3.UP * 0.8)
+			await _frames(5)
 		"signal":
 			# Stands at Wren's wind wheels by the bell, and the flag says "signal SMM", or nothing yet.
 			var market := Session.garden.market

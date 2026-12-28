@@ -1152,6 +1152,35 @@ func _request_mail(night: int) -> void:
 		_collect_mail(id, night)
 
 
+## Something done with a letter: "read" the newest, "answer" one with its first or second reply, or
+## "keep" one in the keepsake box or take it out again. A letter goes by its day.
+func mind_letter(what: String, day := 0, choice := 0) -> void:
+	if is_host():
+		_mind_letter(what, day, choice)
+	elif mode == Mode.GUEST:
+		_request_letter.rpc_id(HOST_ID, what, day, choice)
+
+
+func _mind_letter(what: String, day: int, choice: int) -> void:
+	var post := garden.market.post
+	var is_done := false
+	match what:
+		"read":
+			is_done = post.is_unread
+			post.is_unread = false
+		"answer": is_done = post.answer(day, choice)
+		"keep": is_done = post.keep(day)
+	if is_done:
+		_spread_patch({"post": post.to_dictionary()})
+		save_garden()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_letter(what: String, day: int, choice: int) -> void:
+	if mode == Mode.HOST and _places.has(multiplayer.get_remote_sender_id()):
+		_mind_letter(what, day, choice)
+
+
 ## Makes a deal at the market. See Market.trade.
 func trade(deal: String, what: String, count := 1, use_requested := false) -> void:
 	if is_host():

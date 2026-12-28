@@ -15,6 +15,9 @@ var _bundle := CozyTheme.note()
 var _older := CozyTheme.secondary(CozyTheme.button("Older", func() -> void: _turn(1)))
 var _newer := CozyTheme.secondary(CozyTheme.button("Newer", func() -> void: _turn(-1)))
 var _collect := CozyTheme.button("Collect all", func() -> void: Session.collect_mail(_night))
+var _parcel: PanelContainer
+var _answers := VBoxContainer.new()
+var _keep := CozyTheme.secondary(CozyTheme.button("", func() -> void: Session.mind_letter("keep", Session.garden.market.post.letters[_index].day)))
 var _done := CozyTheme.secondary(CozyTheme.button("Back to the garden", close))
 
 
@@ -44,7 +47,10 @@ func _ready() -> void:
 	_gift.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sign.add_child(_gift)
 	sign.add_child(_sender)
+	_answers.add_theme_constant_override("separation", 8)
+	page.add_child(_answers)
 	var parcel := PanelContainer.new()
+	_parcel = parcel
 	parcel.add_theme_stylebox_override("panel", CozyTheme.slip())
 	page.add_child(parcel)
 	var row := HBoxContainer.new()
@@ -59,9 +65,10 @@ func _ready() -> void:
 	bottom.add_child(_older)
 	bottom.add_child(_newer)
 	bottom.add_spacer(false)
+	bottom.add_child(_keep)
 	bottom.add_child(_done)
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
-		if visible and patch.has("market"):
+		if visible and (patch.has("market") or patch.has("post")):
 			_refresh())
 	Session.garden_replaced.connect(func() -> void:
 		if visible:
@@ -75,6 +82,7 @@ func open() -> void:
 	_refresh()
 	CozyTheme.reveal(self)
 	focus_card()
+	Session.mind_letter("read")
 
 
 func focus_card() -> void:
@@ -95,7 +103,8 @@ func _turn(step: int) -> void:
 		(_newer if _older.disabled else _older).grab_focus()
 
 
-static func describe(id: String, count: int) -> String:
+static func describe(id: String, amount: float) -> String:
+	var count := int(amount)
 	match id:
 		"coins": return "%d coins" % count
 		"compost": return "%d scoop%s of compost" % [count, "" if count == 1 else "s"]
@@ -121,19 +130,51 @@ func _refresh() -> void:
 		_sender.text = ""
 		_gift.text = ""
 		_bundle.text = "Gifts will wait here until you collect them."
+		_keep.hide()
+		_answers.hide()
 		return
 	var entry := post.letters[_index]
-	var letter: Array = post.LETTERS[entry.id]
+	var letter: Dictionary = post.LETTERS[entry.id]
 	_date.text = "%s   ·   %s" % [Place.find(entry.place).title, GardenCalendar.label(entry.day)]
-	_title.text = letter[1]
+	_title.text = letter.title
 	_body.text = post.body(entry)
-	_sender.text = "—  " + letter[0]
-	_gift.visible = not post.is_only_gift(_index)
-	_gift.text = "Enclosed   ·   " + describe(letter[3], letter[4])
+	_sender.text = "—  " + letter.from
+	_gift.text = "Enclosed   ·   " + describe(letter.gift, letter.count) if letter.has("gift") and not post.is_only_gift(_index) else ""
 	var gifts: Array[String] = []
 	for id in post.pending:
 		gifts.append(describe(id, post.pending[id]))
+	_parcel.visible = _collect.visible or letter.has("gift")
 	_bundle.text = "For the garden   ·   " + ", ".join(gifts) if _collect.visible else "All gifts collected for the garden."
+	_keep.visible = not post.is_keepsake(entry.id)
+	_keep.text = "In your keepsake box" if entry.has("keep") else "Keep this letter"
+	list_answers(_answers, entry)
+	reset_size()
+	# The buttons of the replies are gone once one is sent.
+	(func() -> void:
+		if visible and not get_viewport().gui_get_focus_owner():
+			focus_card()).call_deferred()
+
+
+## Two short replies to choose from, or the one that was sent.
+static func list_answers(into: VBoxContainer, entry: Dictionary) -> void:
+	var post := Session.garden.market.post
+	MenuParts.clear(into)
+	var letter: Dictionary = post.LETTERS[entry.id]
+	var open := post.replies(entry)
+	into.visible = not open.is_empty() or entry.has("reply")
+	if entry.has("reply"):
+		into.add_child(CozyTheme.note("You wrote back   ·   “%s”" % letter.replies[entry.reply]))
+		return
+	if open.is_empty():
+		return
+	into.add_child(CozyTheme.note("Write back"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	into.add_child(row)
+	for i in open.size():
+		row.add_child(CozyTheme.button("“%s”" % open[i], func() -> void:
+			Sounds.play("page", -4.0)
+			Session.mind_letter("answer", entry.day, i)))
 
 
 func _unhandled_input(event: InputEvent) -> void:

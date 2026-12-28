@@ -70,5 +70,6 @@
 	{"say": "Twice in one day! I'll have to start charging you rent.", "nod": true},
 	{"say": "Go on, tell me. What did I forget to say?", "nod": true},
 	{"say": "That flag was facing my kitchen. I took the hint. They're on the plate, help yourself.", "flag": "SSM"},
-	{"say": "'One more story,' says the flag. I told it to the soup. The soup's heard it.", "flag": "MMS"}
+	{"say": "'One more story,' says the flag. I told it to the soup. The soup's heard it.", "flag": "MMS"},
+	{"say": "Teasel came by for nails. He bought four hundred and said it was for a picture. I didn't ask.", "letter": "teasel_4"}
 ]

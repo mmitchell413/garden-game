@@ -71,5 +71,7 @@
 	{"say": "Back already? The clouds have hardly moved. That one has, though.", "nod": true},
 	{"say": "Oh good, a second opinion! Is that one a goose?", "nod": true},
 	{"say": "You've brought a different breeze with you this time.", "nod": true},
-	{"say": "I was just looking up. I'm nearly always just looking up.", "nod": true}
+	{"say": "I was just looking up. I'm nearly always just looking up.", "nod": true},
+	{"say": "Dot's written to you, hasn't she? She asked me how to spell 'snail', and then she told me I was wrong.", "letter": "dot_2"},
+	{"say": "The snail school's having a fair. I've been asked to judge. I've been told not to blink.", "letter": "dot_5"}
 ]

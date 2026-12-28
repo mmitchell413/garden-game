@@ -19,6 +19,7 @@ func _ready() -> void:
 	_test_cards()
 	_test_talk()
 	_test_wheels()
+	_test_letters()
 	print("%d checks, %d failed" % [checks, failures])
 	get_tree().quit(1 if failures else 0)
 
@@ -141,7 +142,7 @@ func _test_talk() -> void:
 			_check(line.has("reply") == line.has("answer"), "a question gets an answer: " + line["say"])
 			_check(line["say"].length() <= 190 and not line["say"].contains("—"), "short and plain: " + line["say"])
 			for need: String in line:
-				_check(need in ["say", "reply", "answer", "season", "sky", "at", "from", "to", "bond", "festival", "picked", "medal", "grows", "bare", "pal", "hat", "snow", "frost", "days", "nod", "flag"], "knows what %s is" % need)
+				_check(need in ["say", "reply", "answer", "season", "sky", "at", "from", "to", "bond", "festival", "picked", "medal", "grows", "bare", "pal", "hat", "snow", "frost", "days", "nod", "flag", "letter"], "knows what %s is" % need)
 	market.put_in_basket(Species.find("radish"), 2, 1.0)
 	var hours := [9.0, 13.0, 20.5]
 	for per_day in [1, 3]:
@@ -242,3 +243,57 @@ func _press(talk: TalkCard, words: String) -> void:
 
 func _equal(actual: Variant, expected: Variant, what: String) -> void:
 	_check(is_same(actual, expected) or actual == expected, "%s (%s, not %s)" % [what, actual, expected])
+
+
+## A year of mail in a busy garden, with every question answered.
+func _test_letters() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var market := Session.garden.market
+	var post := market.post
+	var weather := Weather.new(7)
+	var times := {}
+	var soonest := 999
+	var gifts := 0
+	for day in range(2, 114):
+		market.nights = day - 1
+		match day:
+			10: market.put_in_basket(Species.find("radish"), 2, 1.0)
+			15: market.befriend("zen")
+			20: market.names["own/rose/1"] = "Morning Kettle"
+			30: market.measure(Species.find("carrot"), 100000.0)
+			40: market.folk.first_flag = "SMM"
+		post.deliver(weather.on(day), Place.HOME, market.nights, market)
+		var entry := post.letters[0]
+		var letter: Dictionary = post.LETTERS[entry.id]
+		if times.has(entry.id):
+			soonest = mini(soonest, day - times[entry.id])
+			_check(not post.is_keepsake(entry.id), "it comes once: " + entry.id)
+		times[entry.id] = day
+		gifts += int(letter.has("gift"))
+		var text := post.body(entry)
+		_check(not text.contains("{") and not text.contains("—") and text.length() < 520, "reads well: " + text)
+		if letter.has("replies"):
+			_check(post.answer(day, day % 2) and not post.answer(day, 0), "one answer each")
+	print("%d letters in a year, %d with gifts, a repeat after %d days at the soonest" % [times.size(), gifts, soonest])
+	_check(soonest > 7, "no repeats within a week")
+	for id in ["first_harvest", "met_zen", "named", "gold", "wheels", "one_year", "teasel_6", "dot_6"]:
+		_check(times.has(id), "%s arrives" % id)
+	var kept := post.keepsakes()
+	_check(kept.filter(func(entry: Dictionary) -> bool: return entry.id.begins_with("teasel")).size() == 6, "a whole thread is kept")
+	for entry in kept:
+		if entry.id == "teasel_2":
+			var answer: int = kept.filter(func(past: Dictionary) -> bool: return past.id == "teasel_1")[0].reply
+			_check(post.body(entry).begins_with(post.LETTERS.teasel_2.then[answer]), "and it remembers what you said")
+		if entry.id == "named":
+			_check(post.body(entry).contains("Morning Kettle"), "the flower by its name")
+	var everyday := post.letters.filter(func(entry: Dictionary) -> bool: return not post.is_keepsake(entry.id))
+	_check(post.keep(everyday[0].day) and post.keepsakes().has(everyday[0]), "any letter can be kept")
+	var again := Market.from_dictionary(market.to_dictionary()).post
+	_check(again.to_dictionary() == post.to_dictionary(), "all of it lasts in a save")
+	var old := market.to_dictionary()
+	old.post.erase("sent")
+	old.post.letters = [{"id": "pie", "day": 113, "place": Place.HOME}]
+	again = Market.from_dictionary(old).post
+	again.deliver(weather.on(114), Place.HOME, 113, Market.from_dictionary(old))
+	_check(not post.LETTERS[again.letters[0].id].has("event"), "no old news in an older garden")
+	Session.leave(false)

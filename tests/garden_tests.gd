@@ -2014,6 +2014,7 @@ func _test_mail() -> void:
 	var old := market.to_dictionary()
 	old.erase("post")
 	_check(Market.from_dictionary(old).post.letters.is_empty(), "older saves start without mail")
+	market.post.sent["met_zen"] = 1
 	var rain := weather.on(3)
 	rain.kind = DayWeather.Kind.RAIN
 	garden.pass_night(weather.on(2), rain)

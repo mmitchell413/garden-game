@@ -12,6 +12,7 @@ extends RefCounted
 ##   grows, bare     in the garden you stand in; "plant" in curly brackets is what grows
 ##   pal, hat        a companion who has moved in, the number of the hat you wear
 ##   flag            the message on the flag by the bell
+##   letter          a letter that has come in the last month
 ##   snow, frost     lying now, or coming tonight
 ##   days            days since the first
 ##   nod             a word in passing, for when you come by again and again on one day
@@ -46,6 +47,7 @@ static func here_and_now(who: String) -> Dictionary:
 		"hat": Session.roster.get(Session.own_id(), {}).get("hat", -1),
 		"pals": market.COMPANIONS.keys().filter(func(id: String) -> bool: return market.has_companion(id)),
 		"crop": "", "medal": "", "plant": "", "bare": garden.plants.is_empty(), "festival": "", "flag": folk.flag,
+		"letters": market.post.sent.keys().filter(func(id: String) -> bool: return market.nights - market.post.sent[id] <= 28),
 		"memories": market.project.memories(who) if market.project else [],
 	}
 	if date >= GardenCalendar.FESTIVAL_START - FESTIVAL_NEAR and date <= GardenCalendar.FESTIVAL_END + FESTIVAL_NEAR:
@@ -72,6 +74,7 @@ static func fits(line: Dictionary, facts: Dictionary) -> bool:
 		and (not line.has("festival") or facts["festival"] == line["festival"])
 		and (not line.has("pal") or line["pal"] in facts["pals"]) and (not line.has("hat") or facts["hat"] == int(line["hat"]))
 		and (not line.has("flag") or facts["flag"] == line["flag"])
+		and (not line.has("letter") or line["letter"] in facts["letters"])
 		and (not line.has("picked") or facts["crop"] != "") and (not line.has("medal") or facts["medal"] != "")
 		and (not line.has("grows") or facts["plant"] != ""))
 
@@ -81,7 +84,7 @@ static func weight(line: Dictionary) -> float:
 	var sum := 1.0
 	for need: String in line:
 		if need not in NEEDS:
-			sum += {"days": 40.0, "medal": 14.0, "flag": 14.0, "snow": 6.0, "festival": 7.0, "sky": 5.0, "frost": 5.0, "at": 4.0, "grows": 8.0, "bare": 6.0,
+			sum += {"days": 40.0, "medal": 14.0, "flag": 14.0, "letter": 12.0, "snow": 6.0, "festival": 7.0, "sky": 5.0, "frost": 5.0, "at": 4.0, "grows": 8.0, "bare": 6.0,
 				"picked": 6.0, "pal": 2.0, "bond": 3.0}.get(need, 1.5)
 	return sum
 

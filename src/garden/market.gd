@@ -1145,6 +1145,8 @@ static func from_dictionary(raw: Dictionary) -> Market:
 				market.picnic[id] = true
 	market.post.restore(raw.get("post"))
 	market.nights = maxi(raw["nights"], 0) if raw.get("nights") is int else 0
+	if not raw.get("post") is Dictionary or not raw.post.has("sent"):
+		market.post.catch_up(market)
 	if raw.get("duet_night") is int and raw.duet_night == market.nights:
 		market.duet_night = market.nights
 	return market

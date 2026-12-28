@@ -71,5 +71,6 @@
 	{"say": "Hello, hello, hello! That's one for each packet I dropped.", "nod": true},
 	{"say": "Quick, look busy. Oh, it's only you!", "nod": true},
 	{"say": "I counted. That's more visits than bees today.", "nod": true},
-	{"say": "I saw your flag and stayed up! One firefly sat on my hat like a tiny lamp. I read two whole pages by it.", "flag": "MSM"}
+	{"say": "I saw your flag and stayed up! One firefly sat on my hat like a tiny lamp. I read two whole pages by it.", "flag": "MSM"},
+	{"say": "Somebody small came in and asked for lettuce seeds 'for the school'. I gave her a very serious receipt.", "letter": "dot_3"}
 ]

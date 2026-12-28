@@ -264,13 +264,13 @@ func _add_mailbox() -> void:
 		GardenKit.Finish.JOINERY, Color.WHITE, Vector3(0, 0.991, 0.318), Vector3(-0.22, 0, -0.08))
 	Session.garden_replaced.connect(_refresh_mail)
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
-		if patch.has("market"):
+		if patch.has("market") or patch.has("post"):
 			_refresh_mail())
 	_refresh_mail()
 
 
 func _refresh_mail() -> void:
-	_letter.visible = not Session.garden.market.post.pending.is_empty()
+	_letter.visible = Session.garden.market.post.is_unread or not Session.garden.market.post.pending.is_empty()
 	_mail_flag.rotation.z = -0.23 if _letter.visible else -2.82
 
 
