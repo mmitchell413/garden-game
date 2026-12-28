@@ -33,6 +33,9 @@ var _tea := false
 var _said_before := ""
 var _line := {}
 var _facts := {}
+## Where you are with Wren's wind wheels: "", "invite" or "plan". The clue is for this player alone.
+var _wheels := ""
+static var _clue := WindSignal.LOOSE
 
 
 func _ready() -> void:
@@ -100,7 +103,7 @@ func _on_garden_changed(patch: Dictionary) -> void:
 			say(patch.discovery)
 		if neighbor.id == "bramble" and patch.get("find") in ["pot", "share"]:
 			say(patch.discovery)
-	if patch.has("market") or patch.has("outing") or patch.has("project") or patch.has("first_days"):
+	if patch.has("market") or patch.has("flag") or patch.has("outing") or patch.has("project") or patch.has("first_days"):
 		refresh()
 
 
@@ -150,10 +153,21 @@ func _greet() -> void:
 ## Something about today. A line with a question in it lets you ask.
 func _chat() -> void:
 	_line = {}
+	_wheels = ""
 	if not Session.garden.market.folk.met.has(neighbor.id):
 		say(neighbor.hello)
 		Session.hear(neighbor.id, 0)
 		return
+	var folk := Session.garden.market.folk
+	if neighbor.id == "wren" and Session.garden.market.stories.get("wren", 0) == STORIES.RESTORED:
+		if not folk.signal_asked:
+			_wheels = "invite"
+			say(WindSignal.INVITE)
+			return
+		if folk.flag != folk.flag_told:
+			say(WindSignal.MESSAGES[folk.flag][1])
+			Session.send_signal(WindSignal.TOLD, Vector2.ZERO)
+			return
 	_facts = NeighborTalk.here_and_now(neighbor.id)
 	_line = NeighborTalk.pick(neighbor.id, _facts, Session.garden.market.folk)
 	say(NeighborTalk.words(_line["say"], _facts, _line))
@@ -165,6 +179,34 @@ func _ask() -> void:
 	_line = {}
 	refresh()
 	(_shop if _shop.visible else _bye).grab_focus()
+
+
+func _plan(step: String, words: String) -> void:
+	_wheels = step
+	say(words)
+	refresh()
+	var buttons := _options.find_children("*", "Button", true, false)
+	(buttons[0] if step == "plan" else _bye).grab_focus()
+
+
+func _list_wheels(folk: Folk) -> void:
+	if _wheels == "invite":
+		_offer("“Let's teach them.”", _plan.bind("plan", WindSignal.PLAN))
+	elif _wheels == "plan":
+		for pattern: String in WindSignal.CLUES:
+			_offer("“%s.”" % WindSignal.title(pattern), func() -> void:
+				_clue = WindSignal.CLUES[pattern]
+				Session.send_signal(WindSignal.ASKED, Vector2.ZERO)
+				_plan("", _clue))
+		_offer("“Surprise me.”", func() -> void:
+			_clue = WindSignal.LOOSE
+			Session.send_signal(WindSignal.ASKED, Vector2.ZERO)
+			_plan("", _clue))
+		_offer("“Maybe later.”", _plan.bind("", "No hurry. The wind will still be there. It's very patient, for something that never sits down."))
+	elif folk.signal_asked and folk.flag == "":
+		_offer("“How do the wheels work again?”", func() -> void: say(_clue))
+	elif folk.first_flag != "":
+		_offer("“Remember our first flag?”", say.bind("“%s.” I've drawn it in my weather book, under Fair, with a little waving." % WindSignal.title(folk.first_flag)))
 
 
 func refresh() -> void:
@@ -195,6 +237,8 @@ func refresh() -> void:
 			_show_wish(market)
 		if _line.has("reply"):
 			_offer("“%s”" % _line["reply"], _ask)
+		if neighbor.id == "wren":
+			_list_wheels(market.folk)
 		if neighbor.trade == Neighbor.Trade.WEATHER:
 			_offer("What's the weather up to?", func() -> void: say(GardenWords.outlook(Session.weather, Session.clock.day)))
 		if Place.here.id == Place.HOME:

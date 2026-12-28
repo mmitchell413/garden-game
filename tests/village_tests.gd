@@ -18,6 +18,7 @@ func _ready() -> void:
 	_test_meeting()
 	_test_cards()
 	_test_talk()
+	_test_wheels()
 	print("%d checks, %d failed" % [checks, failures])
 	get_tree().quit(1 if failures else 0)
 
@@ -140,7 +141,7 @@ func _test_talk() -> void:
 			_check(line.has("reply") == line.has("answer"), "a question gets an answer: " + line["say"])
 			_check(line["say"].length() <= 190 and not line["say"].contains("—"), "short and plain: " + line["say"])
 			for need: String in line:
-				_check(need in ["say", "reply", "answer", "season", "sky", "at", "from", "to", "bond", "festival", "picked", "medal", "grows", "bare", "pal", "hat", "snow", "frost", "days", "nod"], "knows what %s is" % need)
+				_check(need in ["say", "reply", "answer", "season", "sky", "at", "from", "to", "bond", "festival", "picked", "medal", "grows", "bare", "pal", "hat", "snow", "frost", "days", "nod", "flag"], "knows what %s is" % need)
 	market.put_in_basket(Species.find("radish"), 2, 1.0)
 	var hours := [9.0, 13.0, 20.5]
 	for per_day in [1, 3]:
@@ -183,3 +184,61 @@ func _test_talk() -> void:
 	_check(talk._speech.text != Neighbor.find("wren").hello and folk.heard.size() > 0, "and something else after that")
 	talk.free()
 	Session.leave(false)
+
+
+func _test_wheels() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var market := Session.garden.market
+	var folk := market.folk
+	var map := Place.here.map()
+	var bell := map.botanical
+	_equal(WindSignal.MESSAGES.size(), 8, "eight ways to turn two wheels three times")
+	Session.send_signal(WindSignal.ASKED, bell)
+	_check(not folk.signal_asked, "not before her story is told")
+	for neighbor in Neighbor.all():
+		folk.met[neighbor.id] = true
+	market.stories["wren"] = TalkCard.STORIES.RESTORED
+	var talk := TalkCard.new()
+	add_child(talk)
+	talk.open("wren")
+	_check(talk._speech.text == WindSignal.INVITE, "then she asks")
+	_press(talk, "teach them")
+	_press(talk, "Sweet dreams")
+	_check(folk.signal_asked and talk._speech.text == WindSignal.CLUES["SMM"], "and passes on the clue")
+	talk.close()
+	Session.send_signal("SMM", bell + Vector2(30, 0))
+	Session.send_signal("SMX", bell)
+	_equal(folk.flag, "", "nobody flies a flag from afar, or a wrong one")
+	var before := market.friendship("wren")
+	for pattern: String in WindSignal.MESSAGES:
+		Session.send_signal(pattern, bell)
+		_equal(folk.flag, pattern, WindSignal.title(pattern) + " flies")
+		talk.open("wren")
+		_equal(talk._speech.text, WindSignal.MESSAGES[pattern][1], "and gets an answer")
+		talk.close()
+		talk.open("wren")
+		_check(talk._speech.text != WindSignal.MESSAGES[pattern][1], "once")
+		talk.close()
+	_equal(folk.first_flag, WindSignal.MESSAGES.keys()[0], "the first is remembered")
+	_equal(market.friendship("wren"), before + 1, "and makes her a better friend, once")
+	var copy := Folk.new()
+	copy.restore(folk.to_dictionary())
+	_check(copy.to_dictionary() == folk.to_dictionary(), "the flag lasts in a save")
+	for place in Place.all():
+		var ground := place.map()
+		for mark: String in WindSignal.WHEELS:
+			_check(WindSignal.wheel_at(ground, mark).distance_to(ground.botanical) < WindSignal.REACH, "the wheels stand by the bell in " + place.id)
+	talk.free()
+	Session.leave(false)
+
+
+func _press(talk: TalkCard, words: String) -> void:
+	for button: Button in talk._options.find_children("*", "Button", true, false):
+		if button.text.contains(words) and not button.is_queued_for_deletion():
+			button.pressed.emit()
+			return
+	_check(false, "a reply with " + words)
+
+
+func _equal(actual: Variant, expected: Variant, what: String) -> void:
+	_check(is_same(actual, expected) or actual == expected, "%s (%s, not %s)" % [what, actual, expected])

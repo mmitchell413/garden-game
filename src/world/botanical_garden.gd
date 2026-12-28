@@ -10,7 +10,16 @@ const BORDER := preload("res://assets/models/market/story_border.glb")
 const KEEPSAKES := {"bramble": CUP, "pip": THIMBLE, "burdock": SPOOL, "wren": STAFF}
 var _keepsakes: Dictionary[String, Node3D] = {}
 var _gifts: Dictionary[String, Node3D] = {}
+const SIGNAL_FLAG := preload("res://assets/models/structures/signal_flag.glb")
+const MARKS := {WindSignal.SUN: preload("res://assets/models/structures/signal_sun.glb"), WindSignal.MOON: preload("res://assets/models/structures/signal_moon.glb")}
+## The middles of the three bands on the flag.
+const BANDS: Array[Vector3] = [Vector3(0, 1.42, 0.075), Vector3(0, 1.13, 0.07), Vector3(0, 0.84, 0.05)]
 var _wheels: Array[MeshInstance3D] = []
+## The wheel of each mark, and how fast it still spins from the last turn.
+var _signal_wheels: Dictionary[String, MeshInstance3D] = {}
+var _spin: Dictionary[String, float] = {}
+var _signs: Array[Node3D] = []
+var _flag: Node3D
 var _bell: MeshInstance3D
 var _swing := 0.0
 var _map: MapData
@@ -20,8 +29,8 @@ var _crown := Node3D.new()
 
 func build(map: MapData) -> void:
 	_map = map
-	var toward := (map.paths[2][1].lerp(map.paths[2][2], 0.55) - map.botanical).normalized()
-	_front = Basis(Vector3.UP, atan2(toward.x, toward.y))
+	_front = WindSignal.front(map)
+	add_to_group("wind_wheels")
 	var post := StaticBody3D.new()
 	add_child(post)
 	post.position = map.on_ground(map.botanical)
@@ -69,10 +78,23 @@ func build(map: MapData) -> void:
 		var bed := _place("pip", BORDER, -3.46 if side < 0 else 2.48,
 			1.2 if side < 0 else -0.67, 1.18 if side < 0 else -0.52)
 		_solid(bed, Vector3(1.64, 0.39, 0.6))
-		var staff := _place("wren", STAFF, 1.25 * side, -0.36, -0.17 * side)
+		var mark := WindSignal.SUN if side < 0 else WindSignal.MOON
+		var spot: Vector3 = WindSignal.WHEELS[mark]
+		var staff := _place("wren", STAFF, spot.x, spot.z, -0.17 * side)
 		_wheel(staff)
 		staff.scale = Vector3.ONE * 1.12
 		_wheels.back().rotation.z = side * 0.27
+		_signal_wheels[mark] = _wheels.back()
+		var sign := _part(staff, MARKS[mark])
+		sign.position = Vector3(0, 0.5, 0.045)
+		sign.scale = Vector3.ONE * 1.35
+		_signs.append(sign)
+	_flag = Node3D.new()
+	add_child(_flag)
+	var offset := _front * WindSignal.FLAG
+	_flag.position = map.on_ground(map.botanical + Vector2(offset.x, offset.z))
+	_flag.basis = _front
+	hoist(_flag)
 	Session.garden_changed.connect(_change)
 	Session.garden_replaced.connect(refresh)
 	refresh()
@@ -102,7 +124,28 @@ func _wheel(staff: Node3D) -> void:
 	_wheels.append(blades)
 
 
+## Puts up the flag of the garden, or takes it down when there is none.
+static func hoist(pole: Node3D) -> void:
+	for old in pole.get_children():
+		old.free()
+	var pattern: String = Session.garden.market.folk.flag
+	if pattern == "":
+		return
+	Paint.part(pole, GardenKit.mesh(SIGNAL_FLAG), Color.WHITE)
+	for i in pattern.length():
+		Paint.part(pole, GardenKit.mesh(MARKS[pattern[i]]), Color.WHITE).position = BANDS[i]
+
+
+## Somebody here gave a wheel a turn.
+func turn(mark: String) -> void:
+	_spin[mark] = 1.0
+	Sounds.play_at("cue_discover", _signal_wheels[mark].global_position, -9.0, "Effects", 1.5 if mark == WindSignal.SUN else 1.12)
+
+
 func refresh() -> void:
+	hoist(_flag)
+	for sign in _signs:
+		sign.visible = Session.garden.market.folk.signal_asked
 	var chapters := Session.garden.market.stories
 	for who in _gifts:
 		var stage: int = chapters.get(who, STORIES.INTRO)
@@ -115,7 +158,7 @@ func refresh() -> void:
 
 
 func _change(patch: Dictionary) -> void:
-	if patch.has("story"):
+	if patch.has("story") or patch.has("folk"):
 		refresh()
 	if patch.has("chime"):
 		_swing = 1.0
@@ -125,6 +168,12 @@ func _change(patch: Dictionary) -> void:
 func _process(delta: float) -> void:
 	_swing = maxf(0, _swing - delta)
 	_bell.rotation.z = 0.0 if Settings.less_motion else 0.52 * _swing * sin((1.0 - _swing) * 12.0)
+	for mark: String in _spin:
+		_spin[mark] = maxf(0.0, _spin[mark] - delta * 0.6)
+		if Settings.less_motion:
+			_signal_wheels[mark].scale = Vector3.ONE * (1.0 + 0.12 * _spin[mark])
+		else:
+			_signal_wheels[mark].rotate_z(delta * 14.0 * _spin[mark])
 	if not Settings.less_motion:
 		for wheel in _wheels:
 			if wheel.is_visible_in_tree():

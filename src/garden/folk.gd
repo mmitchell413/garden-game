@@ -17,6 +17,12 @@ var picked := ""
 var picked_on := -99
 var medal := ""
 var medal_on := -99
+## Wren's wind wheels: whether she has told you about the messages, the flag that is up and the first
+## one ever, and the last one whose answer she passed on. See wind_signal.gd.
+var signal_asked := false
+var flag := ""
+var first_flag := ""
+var flag_told := ""
 
 
 func note(who: String, key: int, night: int) -> void:
@@ -42,7 +48,8 @@ func is_fresh(key: int, night: int) -> bool:
 
 
 func to_dictionary() -> Dictionary:
-	return {"heard": heard.duplicate(), "met": met.duplicate(), "chats": chats.duplicate(), "picked": picked, "picked_on": picked_on, "medal": medal, "medal_on": medal_on}
+	return {"heard": heard.duplicate(), "met": met.duplicate(), "chats": chats.duplicate(), "picked": picked, "picked_on": picked_on, "medal": medal, "medal_on": medal_on,
+		"signal_asked": signal_asked, "flag": flag, "first_flag": first_flag, "flag_told": flag_told}
 
 
 func restore(raw: Variant) -> void:
@@ -63,6 +70,9 @@ func restore(raw: Variant) -> void:
 		for who: Variant in raw["chats"]:
 			if who is String and Neighbor.find(who) and raw["chats"][who] is Vector2i:
 				chats[who] = raw["chats"][who]
+	signal_asked = is_same(raw.get("signal_asked"), true)
+	for key: String in ["flag", "first_flag", "flag_told"]:
+		set(key, raw[key] if raw.get(key) is String and WindSignal.MESSAGES.has(raw[key]) else "")
 	for key: String in ["picked", "medal"]:
 		if raw.get(key) is String and Species.find(raw[key]):
 			set(key, raw[key])

@@ -283,6 +283,22 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			for id: String in Market.NEW_STEPS:
 				Session.garden.market.bonds[id] = rest.to_int()
 			await _frames(5)
+		"signal":
+			# Stands at Wren's wind wheels by the bell, and the flag says "signal SMM", or nothing yet.
+			var market := Session.garden.market
+			market.stories["wren"] = 3
+			market.folk.signal_asked = true
+			market.folk.flag = rest if WindSignal.MESSAGES.has(rest) else ""
+			market.folk.first_flag = market.folk.flag
+			Session.garden_replaced.emit()
+			var map := Place.here.map()
+			var front := WindSignal.front(map)
+			var bell := map.on_ground(map.botanical)
+			var stand := bell + front * Vector3(-0.5, 0.0, 1.25)
+			_own().stand_at(map.on_ground(Vector2(stand.x, stand.z)) + Vector3.UP * 0.05)
+			print("Stand back at %.1v, and look at %.1v" % [bell + front * Vector3(0.3, 1.5, 5.0), bell + Vector3.UP])
+			await _look_at(bell + front * (WindSignal.WHEELS[WindSignal.SUN] as Vector3) + Vector3.UP * 0.8)
+			await _frames(5)
 		"wait":
 			await _frames(roundi(rest.to_float() * FRAMES_PER_SECOND))
 		"hour":

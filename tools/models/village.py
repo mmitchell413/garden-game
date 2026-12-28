@@ -1,7 +1,9 @@
-"""What the neighbors leave behind while they are away: the honesty box for a market counter.
+"""The honesty box the neighbors leave on their counters while they are away, and the message flag that
+Wren's pupils fly beside the wind wheels, with its suns and moons.
 Run with Blender --background --python tools/models/village.py, or plain python with bpy installed.
-Follow with finish.py -- honesty_box.
+Follow with finish.py -- honesty_box signal_flag signal_sun signal_moon.
 """
+import math
 import sys
 from pathlib import Path
 
@@ -11,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cottage import Relief
 from decorations import beam, board, flat, hoop
 from furniture import heart_mark, knob
-from garden_kit import Z
+from garden_kit import Z, paint
 from market import CREAM, DARK, HONEY, OAK
 from structures import BRASS, TEAL, collar, save
 
@@ -58,5 +60,75 @@ def honesty_box():
     save(m, "honesty_box")
 
 
+def signal_flag():
+    """A long swallow-tailed pennant on a peg-legged pole, with a cream band for each of three marks.
+    It hangs from a crossbar and faces +Z. The marks go at y 1.42, 1.13 and .84."""
+    m = Relief()
+    beam(m, (0, 0, 0), (0, 1.86, 0), .046, .046, OAK, .3, grain="board")
+    knob(m, (0, 1.885, 0), .042)
+    beam(m, (-.23, 1.66, .035), (.23, 1.66, .035), .026, .026, HONEY, .6, grain="board")
+    for s in (-1, 1):
+        knob(m, (s*.24, 1.66, .035), .02)
+        m.cord([(s*.17, 1.675, .035), (s*.09, 1.75, .02), (0, 1.8, 0)], .006, CREAM, 8)
+        beam(m, (s*.13, 0, .06*s), (0, .22, 0), .026, .024, DARK, .5+s*.2)
+    # The cloth: stripes of blue and cream that belly out a little, thicker at the hem.
+    rows, cols = 22, 6
+    top, low = 1.65, .62
+
+    def at(u, v, back):
+        x = (u-.5)*(.4-.03*v)
+        y = top+(low-top)*v
+        if v == 1:
+            y += .13*(1-abs(u-.5)*2)
+        z = .05+.022*math.sin(v*5.2+u*1.6)+.012*math.sin(u*math.pi)-(.012 if back else 0)
+        return (x, y, z)
+    for r in range(rows):
+        v0, v1 = r/rows, (r+1)/rows
+        y = top+(low-top)*(v0+v1)/2
+        band = any(abs(y-c) < .118 for c in (1.42, 1.13, .84))
+        for c in range(cols):
+            u0, u1 = c/cols, (c+1)/cols
+            edge = c in (0, cols-1)
+            tone = TEAL if edge or not band else CREAM
+            for back, shade in ((0, tone), (1, TEAL)):
+                a, b, d, e = (m.point(at(u, v, back), paint(shade, .97+.05*math.sin(v*9)))
+                              for u, v in ((u0, v0), (u0, v1), (u1, v1), (u1, v0)))
+                m.faces.extend([(a, e, b), (e, d, b)] if back else [(a, b, d), (a, d, e)])
+    save(m, "signal_flag")
+
+
+def signal_sun():
+    """A felt sun with ten blunt rays, about .2 across, facing +Z."""
+    m = Relief()
+    for i in range(10):
+        a = i*math.tau/10
+        m.plane((0, 0, 0), (math.cos(a), math.sin(a), 0), (-math.sin(a), math.cos(a), 0))
+        m.slab([(.05, -.019), (.1, -.01), (.1, .01), (.05, .019)], 0, .012, HONEY, .004, closed=True)
+    m.plane()
+    m.profile((0, 0, 0), [(0, .058, .8), (.01, .061, .95), (.018, .052, 1), (.024, .03, 1.04), (.0255, .006, 1.06)], "e2a33d", 24, axis=Z)
+    save(m, "signal_sun")
+
+
+def signal_moon():
+    """A felt crescent, about .2 tall, facing +Z."""
+    m = Relief()
+    n = 26
+    rings = []
+    for i in range(n+1):
+        a = math.radians(52+256*i/n)
+        b = math.radians(74+212*i/n)
+        ox, oy = .098*math.cos(a)+.012, .098*math.sin(a)
+        ix, iy = .079*math.cos(b)+.05, .079*math.sin(b)
+        rows = [(0, 0, .75), (0, .009, .9), (.25, .019, 1), (.5, .023, 1.05), (.75, .019, 1), (1, .009, .9), (1, 0, .75)]
+        rings.append([m.point((ox+(ix-ox)*t, oy+(iy-oy)*t, z), paint("7f8fc0", shade)) for t, z, shade in rows])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(1, len(a)):
+            m.faces.extend([(a[k-1], b[k-1], b[k]), (a[k-1], b[k], a[k])])
+    save(m, "signal_moon")
+
+
 if __name__ == "__main__":
     honesty_box()
+    signal_flag()
+    signal_sun()
+    signal_moon()

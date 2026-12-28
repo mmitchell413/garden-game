@@ -793,6 +793,32 @@ func _story_action(id: int, who: String, stage: int, feet: Vector2) -> void:
 		save_garden()
 
 
+## Wren's flag messages. See WindSignal.act.
+func send_signal(what: String, feet: Vector2) -> void:
+	if is_host():
+		_send_signal(what, feet)
+	elif mode == Mode.GUEST:
+		_request_signal.rpc_id(HOST_ID, what)
+
+
+func _send_signal(what: String, feet: Vector2) -> void:
+	var was: String = garden.market.folk.first_flag
+	var patch := WindSignal.act(garden.market, what, feet, Place.here.map())
+	if patch.is_empty():
+		return
+	if was == "" and patch.has("flag") and garden.market.friendship("wren") == Neighbor.FRIEND_AFTER:
+		patch["lesson"] = "Wren: “%s”" % garden.market.lesson_from("wren")
+	_spread_patch(patch)
+	save_garden()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_signal(what: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if mode == Mode.HOST and _places.has(id) and not _is_hurrying(id):
+		_send_signal(what, _flat(id))
+
+
 ## Remembers what a neighbor said, so that nobody hears it again for a while.
 func hear(who: String, key: int) -> void:
 	if is_host():

@@ -52,6 +52,9 @@ var _sky_icon := TextureRect.new()
 var _sky_words := Label.new()
 var _stall := StallCard.new()
 var _talk := TalkCard.new()
+var _signal := SignalCard.new()
+## The turns of the wind wheels so far, on this computer alone.
+var _turns := ""
 var menu := GardenMenu.new()
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const POUR_SECONDS := 1.25
@@ -179,6 +182,11 @@ func _ready() -> void:
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	middle.add_child(_mail)
 	_mail.closed.connect(_on_card_closed)
+	middle.add_child(_signal)
+	_signal.closed.connect(func() -> void:
+		_turns = _signal.pattern if _signal.pattern.length() < WindSignal.TURNS else ""
+		_on_card_closed())
+	_signal.flown.connect(func(pattern: String) -> void: Session.send_signal(pattern, Vector2(_belt.global_position.x, _belt.global_position.z)))
 	middle.add_child(_naming)
 	_naming.closed.connect(_on_named)
 	middle.add_child(_travel)
@@ -499,8 +507,19 @@ func _open_travel() -> void:
 	card_opened.emit()
 
 
+func _turn_wheel(mark: String) -> void:
+	_turns += mark
+	get_tree().call_group("wind_wheels", "turn", mark)
+	if _turns.length() < WindSignal.TURNS:
+		return
+	_belt.is_reading = true
+	_signal.open(_turns)
+	_match_builder()
+	card_opened.emit()
+
+
 func is_card_open() -> bool:
-	return menu.visible or _stall.visible or _talk.visible or _travel.visible or _mail.visible or _naming.visible
+	return menu.visible or _stall.visible or _talk.visible or _travel.visible or _mail.visible or _naming.visible or _signal.visible
 
 
 func close_cards() -> void:
@@ -509,6 +528,7 @@ func close_cards() -> void:
 	_talk.close()
 	_travel.close()
 	_mail.close()
+	_signal.close()
 	_is_from_journal = false
 	_naming.close()
 
@@ -560,6 +580,8 @@ func _celebrate(patch: Dictionary) -> void:
 			or (patch.get("find") in ["splash", "kit", "pond", "cottage", "garden", "friends"] and Session.clock.day in [4, 6, 7])
 			or (patch.get("find") in ["lift", "cut"] and Session.clock.day in [2, 3])):
 		_tell_news()
+	if patch.has("flag"):
+		_show_toast("The flag says “%s”.\nWren will know what her pupil made of it." % WindSignal.title(patch.flag))
 	if patch.has("discovery"):
 		_tell_news()
 		if not _news.is_unread():
@@ -943,6 +965,18 @@ func _story_target() -> String:
 		return ""
 	var feet := Vector2(_belt.global_position.x, _belt.global_position.z)
 	var map := Place.here.map()
+	if Session.garden.market.folk.signal_asked:
+		var ahead := Vector2(-_belt.global_basis.z.x, -_belt.global_basis.z.z).normalized()
+		var best := ahead.dot((map.botanical - feet).normalized())
+		var aimed := ""
+		for mark: String in WindSignal.WHEELS:
+			var wheel := WindSignal.wheel_at(map, mark)
+			var aim := ahead.dot((wheel - feet).normalized())
+			if feet.distance_to(wheel) <= WindSignal.REACH and aim > maxf(best, 0.6):
+				best = aim
+				aimed = mark
+		if aimed != "":
+			return aimed
 	if feet.distance_to(map.botanical) <= STORIES.REACH and _belt._is_facing(map.botanical):
 		return "bell"
 	for who: String in Session.garden.market.stories:
@@ -991,6 +1025,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var target := _story_target()
 		if target != "":
 			get_viewport().set_input_as_handled()
+			if WindSignal.WHEELS.has(target):
+				_turn_wheel(target)
+				return
 			Session.story_action(target, STORIES.SEARCH, Vector2(_belt.global_position.x, _belt.global_position.z))
 			return
 		if _hive and _hive == _facing_hive() and Session.garden.layout.pieces[_hive].has("honey"):
@@ -1237,6 +1274,9 @@ func _prompt_text() -> String:
 			return "{interact}   Move Clover's perch here for free"
 		return "{interact}   " + Session.garden.first_days.ACTIONS[first_action]
 	var target := _story_spot
+	if WindSignal.WHEELS.has(target):
+		var so_far := WindSignal.spell(_turns) + "…" if _turns != "" else "Three turns make a message."
+		return "{interact}   Turn the %s wheel\n%s" % ["sun" if target == WindSignal.SUN else "moon", so_far]
 	if target == "bell":
 		return "{interact}   Ring the garden bell"
 	if target != "":

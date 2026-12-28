@@ -68,5 +68,7 @@
 	{"say": "Back again? Good. I'd only just started missing you.", "nod": true},
 	{"say": "Still here, still hungry. How about you?", "nod": true},
 	{"say": "Twice in one day! I'll have to start charging you rent.", "nod": true},
-	{"say": "Go on, tell me. What did I forget to say?", "nod": true}
+	{"say": "Go on, tell me. What did I forget to say?", "nod": true},
+	{"say": "That flag was facing my kitchen. I took the hint. They're on the plate, help yourself.", "flag": "SSM"},
+	{"say": "'One more story,' says the flag. I told it to the soup. The soup's heard it.", "flag": "MMS"}
 ]

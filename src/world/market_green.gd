@@ -41,6 +41,7 @@ const STALLS := {
 	},
 }
 const STUMP := preload("res://assets/models/market/stump.glb")
+const BOTANICAL := preload("res://src/world/botanical_garden.gd")
 const STUMP_POSY := preload("res://assets/models/market/stump_posy.glb")
 const POT := preload("res://assets/models/interior/pot.glb")
 ## The pot is modelled with a radius of one.
@@ -69,6 +70,8 @@ var _canvas := ShaderMaterial.new()
 var _flags: Dictionary[String, Node3D] = {}
 ## The honesty boxes, out on the counter while their owner is away.
 var _boxes: Dictionary[String, Node3D] = {}
+## Wren's own small copy of the message by the bell.
+var _signal := Node3D.new()
 
 
 func build(map: MapData) -> void:
@@ -80,12 +83,12 @@ func build(map: MapData) -> void:
 		_add_stall(Neighbor.find(id))
 	_add_middle()
 	_add_ribbons()
-	var botanical := preload("res://src/world/botanical_garden.gd").new()
+	var botanical := BOTANICAL.new()
 	add_child(botanical)
 	botanical.build(map)
 	_add_signpost(MapData.point_of(map.land["market_sign"]))
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
-		if patch.has("market"):
+		if patch.has("market") or patch.has("flag"):
 			refresh())
 	Session.garden_replaced.connect(refresh)
 	refresh()
@@ -113,6 +116,7 @@ func refresh() -> void:
 	_flowers.visible = made.is_empty()
 	for id in _picnic:
 		_picnic[id].visible = made.has(id)
+	BOTANICAL.hoist(_signal)
 	for id in _flags:
 		_flags[id].visible = Session.garden.market.requests.has(id)
 
@@ -161,6 +165,11 @@ func _add_stall(neighbor: Neighbor) -> void:
 	GardenKit.part(stall, GardenKit.BOARD, GardenKit.Finish.JOINERY, DARK_WOOD,
 		Vector3(0.0, STEP / 2.0, TO_NEIGHBOR), Vector3.ZERO, Vector3(1.3, STEP, 0.7))
 	_stalls[neighbor.id] = stall
+	if neighbor.id == "wren":
+		stall.add_child(_signal)
+		_signal.position = Vector3(-COUNTER.x / 2.0 - 0.34, 0.0, -0.5)
+		_signal.rotation.y = PI
+		_signal.scale = Vector3.ONE * 0.72
 	var tin := GardenKit.part(stall, BOX, GardenKit.Finish.JOINERY, Color.WHITE, BOX_SPOTS[neighbor.id], Vector3(0, 180, 0))
 	_write(tin, BOX_NOTES[neighbor.id], Vector3(0.0, 0.362, -0.214), 0.0, 0.00092)
 	tin.get_child(-1).rotation.x = -0.11
