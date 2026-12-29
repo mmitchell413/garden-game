@@ -13,7 +13,7 @@ const LOGO := preload("res://assets/ui/brand/logo.png")
 ## The widest the logo is drawn, and the space kept around it.
 const LOGO_WIDTH := 960.0
 const LOGO_MARGIN := 32.0
-const WARDROBE_SIZE := Vector2(1080.0, 760.0)
+const WARDROBE_SIZE := Vector2(1080.0, 828.0)
 
 var _name_edit := LineEdit.new()
 var _address_edit := LineEdit.new()

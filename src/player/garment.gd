@@ -59,7 +59,7 @@ static func color_of(look: Dictionary, in_slot: String) -> Color:
 
 ## Dye id -> its name and color, for a hat. The first is the hat's own.
 static func hat_dyes(hat: int) -> Dictionary:
-	return {OWN: ["Its own", hats[hat]["color"]]}.merged(DATA.data["dyes"]["cloth"])
+	return {OWN: ["Original", hats[hat]["color"]]}.merged(DATA.data["dyes"]["cloth"])
 
 
 ## Neighbors bring a "hat_color" of their own.
