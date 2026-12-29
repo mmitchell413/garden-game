@@ -10,11 +10,12 @@ const SEASONS: Array[String] = ["spring", "summer", "autumn", "winter"]
 const EGGS: Array[Vector3] = [Vector3(-0.3, 0.75, 0.1), Vector3(0.31, 0.79, 0.06), Vector3(-0.13, 0.89, 0.2), Vector3(0.15, 0.71, 0.23), Vector3(0.02, 1.07, 0.05),
 	Vector3(-0.24, 1.01, -0.1), Vector3(0.25, 1.03, -0.12), Vector3(-0.04, 0.79, -0.24), Vector3(0.4, 0.97, 0.16), Vector3(-0.4, 0.93, 0.02)]
 const EGG_SORTS := 4
-const REEL := Vector3(0.0, 0.5, 0.05)
+## Where the string leaves the reel.
+const REEL := Vector3(0.0, 0.546, -0.06)
 ## How long the string of the kite is and how steeply it rises, in still air and in a gale.
 const STRING_SHORT := 2.6
 const STRING_LONG := 6.2
-## In pictures and while it is being placed, the string is short enough to see all of it.
+## In pictures the string is short enough to see all of it.
 const STRING_SHOWN := 1.15
 const LOW_FLIGHT := 0.75
 const HIGH_FLIGHT := 1.1
@@ -125,7 +126,7 @@ func _move(delta: float) -> void:
 func _fly(delta: float) -> void:
 	_flight = move_toward(_flight, _pull(), delta * 0.12)
 	var time := 0.0 if Settings.less_motion else _time
-	var length := lerpf(STRING_SHORT, STRING_LONG, _flight) if _id else STRING_SHOWN
+	var length := lerpf(STRING_SHORT, STRING_LONG, _flight) if _piece.has("inside") else STRING_SHOWN
 	var rise := lerpf(LOW_FLIGHT, HIGH_FLIGHT, _flight) + 0.07 * sin(time * 0.53)
 	var aside := 0.2 * sin(time * 0.37) + 0.07 * sin(time * 1.13)
 	var way := Vector3(sin(aside) * cos(rise), sin(rise), -cos(aside) * cos(rise))
@@ -164,7 +165,7 @@ func _look_about(delta: float) -> void:
 	_until_look -= delta
 	if _until_look <= 0.0 and _id:
 		_until_look = randf_range(0.7, 2.6)
-		_looks_at = randf_range(-1.1, 1.1)
+		_looks_at = 0.0 if Settings.less_motion else randf_range(-1.1, 1.1)
 		var gnome := _nearest_gnome()
 		if gnome != Vector3.INF and gnome.distance_to(global_position) < NOTICES:
 			var there := to_local(gnome)
@@ -173,7 +174,7 @@ func _look_about(delta: float) -> void:
 			_hop = 1.0
 	var is_asleep := _id != 0 and _night() > 0.6
 	_hop = move_toward(_hop, 0.0, delta * 3.2)
-	head.rotation.y = lerp_angle(head.rotation.y, 2.3 if is_asleep else _looks_at, 1.0 - exp(-14.0 * delta))
+	head.rotation.y = lerp_angle(head.rotation.y, 2.3 if is_asleep else _looks_at, 1.0 - exp((-3.0 if Settings.less_motion else -14.0) * delta))
 	head.rotation.x = 0.35 if is_asleep else 0.06 * sin(_time * 2.0)
 	_part.position.y = PERCH.y + 0.07 * sin(PI * _hop) - (0.015 if is_asleep else 0.0)
 	_part.rotation.x = -0.12 * sin(PI * _hop)

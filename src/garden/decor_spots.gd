@@ -435,6 +435,8 @@ static func why_no_room(garden: Garden, piece: Dictionary, along: Array[int]) ->
 			var are_panels := kind.placing == PieceKind.Placing.LINE and there.placing == kind.placing
 			if flat(other["stand"]).distance_to(foot.middle) > PANEL * (0.3 if are_panels else 0.6):
 				continue
+		if (kind.id == "kite" and there.is_building) or (there.id == "kite" and kind.is_building):
+			return "A kite needs open sky"
 		if is_on(piece, other) or is_within(other, piece) or _passes_under(piece, other) or _passes_under(other, piece):
 			continue
 		if [piece["kind"], other["kind"]] in [[CHANNEL, "arched_bridge"], ["arched_bridge", CHANNEL]]:

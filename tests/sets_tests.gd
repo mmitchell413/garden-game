@@ -256,6 +256,11 @@ func _test_seasons() -> void:
 	_check(kite._part.position.y > low + 2.0 and low > 1.5, "the kite climbs with the wind: %.1f to %.1f" % [low, kite._part.position.y])
 	_check(kite._bows[SeasonDecor.BOWS - 1].position.y > 1.5, "its tail stays off the ground")
 	kite.free()
+	for id: String in ["gazebo", "greenhouse"]:
+		for kite_first: bool in [true, false]:
+			var garden := Garden.new()
+			_put_down(garden, "kite" if kite_first else id, _on_lawn(0, 0))
+			_equal(_why_not(garden, id if kite_first else "kite", _on_lawn(0, 0), false), "A kite needs open sky", "no kite through the roof of a " + id)
 
 
 func _seasonal(id: String) -> SeasonDecor:
@@ -367,8 +372,8 @@ func _test_running_water() -> void:
 		if i in [0, 4]:
 			# Water comes with the strokes, and over the rim once it was full.
 			Session.games[pump].started = Time.get_ticks_msec() - 1200
-			await _frames(2)
 			var works := _decor_of(pump)
+			works._pump(0.0)
 			_equal([works._falls[0].visible, works._sheet.visible], [true, i == 4], "water runs from the pump: %d" % i)
 		for k in 20:
 			_skip_ahead()

@@ -1152,12 +1152,12 @@
 		"cost": 0, "craft": {"wood": 1, "willow": 1}, "note": "Striped, spotted and checked flags on candy-cane poles. No party needed."
 	},
 	"egg_tree": {
-		"name": "egg tree", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "tall": 1.15, "foot": [0.62, 0.62],
+		"name": "egg tree", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "tall": 1.15, "foot": [1.0, 0.7],
 		"cost": 0, "craft": {"willow": 2, "clay": 2}, "note": "Painted eggs on budding branches, for the first warm mornings. They swing in the breeze."
 	},
 	"kite": {
 		"name": "kite", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "tall": 0.75, "foot": [0.44, 0.4],
-		"cost": 0, "craft": {"wood": 2, "willow": 2}, "note": "Tied to a stake, so your hands stay free. The harder it blows, the higher it goes."
+		"cost": 0, "craft": {"wood": 2, "willow": 2}, "note": "It needs open sky. The harder it blows, the higher it goes."
 	},
 	"lemonade_stand": {
 		"name": "lemonade stand", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "tall": 1.98, "foot": [1.8, 1.0], "paint": true,
@@ -1165,10 +1165,10 @@
 	},
 	"corn_stook": {
 		"name": "corn stook", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "tall": 1.4, "foot": [1.0, 0.98],
-		"cost": 0, "craft": {"corn": 3, "willow": 1}, "note": "Tied up after the harvest. The crow came with it and will not say why."
+		"cost": 0, "craft": {"corn": 3, "willow": 1}, "note": "Save some corn from the harvest for it. The crow comes free and will not say why."
 	},
 	"harvest_cart": {
-		"name": "harvest cart", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "leans": true, "tall": 1.1, "foot": [1.7, 0.96], "paint": true,
+		"name": "harvest cart", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "leans": true, "tall": 1.1, "foot": [1.74, 0.96], "paint": true,
 		"cost": 0, "craft": {"wood": 6, "pumpkin": 2}, "note": "More pumpkins than anybody could eat, and a few apples for the road."
 	},
 	"trimmed_fir": {

@@ -9,7 +9,7 @@ NAME_spring, NAME_summer, NAME_autumn and NAME_winter are worn over the plain wr
 What moves is in src/world/season_decor.gd, which has to agree with this script on where eggs, candles and string hang.
 """
 import sys
-from math import cos, pi, sin, sqrt, tau
+from math import atan2, dist, cos, pi, sin, sqrt, tau
 from pathlib import Path
 
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
@@ -31,7 +31,8 @@ from kit.wood import STOUT, TAPER, beam, board, lathe, sawn, turned, twig  # noq
 
 SEASONS = ("spring", "summer", "autumn", "winter")
 FIR = ("3f6644", "4d7850", "5f8a58")
-FALL = ("d9782f", "c4502c", "e6a63a", "a9482e", "dd9034")
+# Strong reds stay red and near-full oranges stay orange in the game. Anything between turns to oak.
+FALL = ("ff8d2e", "c8382e", "ffb733", "b2302f", "ff9f3f")
 LINE = 1.6
 
 
@@ -88,6 +89,9 @@ def dressing(m, season, at, out, leaves, spots, size=1.0):
         t = (i+.5)/leaves
         a = i*GOLDEN
         p, way = at(t), out(t, a)
+        # Not through a flower.
+        if any(dist(p, at(ts)) < .075*size and sum(q*w for q, w in zip(way, out(ts, as_))) > .45 for ts, as_ in spots):
+            continue
         along = unit(sub(at(min(1, t+.01)), at(max(0, t-.01))))
         lean = unit(add(way, mul(along, .9*(-1)**i)))
         long = size*(.085+.022*sin(5*i))
@@ -96,20 +100,22 @@ def dressing(m, season, at, out, leaves, spots, size=1.0):
         elif season == 1:
             leaf(m, p, lean, long*1.05, LEAF[i % 3], .2)
         elif season == 2:
+            first = len(m.points)
             oak_leaf(m, p, lean, long*1.25, FALL[i % 5], add(way, (.2*sin(i), .2, .3)))
+            brighten(m, first, 1.25)
         else:
             for k in (-.5, -.17, .17, .5):
                 grassy(m, p, add(p, mul(unit(add(lean, mul(along, k))), long*1.1)), .02*size, FIR[(i+int(k*3)) % 3])
     for i, (t, a) in enumerate(spots):
         way = out(t, a)
-        p = add(at(t), mul(way, .045*size))
+        p = add(at(t), mul(way, .062*size))
         r = size*(.066+.008*sin(3*i))
         if season == 0:
             first = len(m.points)
             if i % 3 == 1:
-                petals(m, p, way, r*.95, 6, "f6d766", eye="e79a35", rows=8, columns=5)
+                petals(m, p, way, r*.95, 6, "f6d766", eye="e79a35", rows=8, columns=5, cup=.13, deep="fbc94a")
             else:
-                petals(m, p, way, r, 5, ("f5a3b6", "fff1ea", "ea7f9c")[(i//2) % 3], eye="f0c85a", rows=8, columns=5, notch=.15)
+                petals(m, p, way, r, 5, ("f5a3b6", "fff1ea", "ea7f9c")[(i//2) % 3], eye="f0c85a", rows=8, columns=5, notch=.15, cup=.13, deep=("f08aa2", "ffe9c8", "e0708c")[(i//2) % 3])
             clean(m, first)
             brighten(m, first)
         elif season == 1:
@@ -117,14 +123,14 @@ def dressing(m, season, at, out, leaves, spots, size=1.0):
             if i % 3 == 1:
                 strawberry(m, add(p, mul(way, .01)), r*.95, way, fine=True)
             else:
-                petals(m, p, way, r*1.1, 12, ("fdf6e6", "f3bd3e")[(i//2) % 2], eye="b9772e" if (i//2) % 2 else "f0b83c", wide=.42, rows=8, columns=5, eye_r=.3)
+                petals(m, p, way, r*1.1, 12, ("fdf6e6", "f3bd3e")[(i//2) % 2], eye="b9772e" if (i//2) % 2 else "f0b83c", wide=.42, rows=8, columns=5, eye_r=.3, cup=.12, deep=("ffe9c8", "f0b030")[(i//2) % 2])
                 clean(m, first)
                 brighten(m, first)
         elif season == 2:
             if i % 3 == 1:
                 berries(m, p, way, r*.4, "c23a2c", 5)
             elif i % 3 == 2:
-                gourd(m, add(p, mul(way, r*.3)), r*.95, way, ("e8a13a", "7f9a4c")[(i//3) % 2])
+                gourd(m, add(p, mul(way, r*.3)), r*.95, way, ("ea8426", "7f9a4c")[(i//3) % 2])
             else:
                 for k in (-1, 1):
                     acorn(m, add(p, mul(cross(way, Y), .03*size*k)), r*.42, "c58a45")
@@ -146,8 +152,9 @@ def gourd(m, at, r, way, color, ribs=8, stem=True):
         k = r*sin(b)**.8*(.9+.1*abs(sin(ribs/2*a))**.6)
         y = r*.72*cos(b)*(1-.12*exp_(b))
         return add(at, mul(way, y), mul(side, k*cos(a)), mul(over, k*sin(a)))
-    skin(m, 14, ribs*5, place, lambda u, v: mul(tone(color), .78+.3*abs(sin(ribs/2*tau*v))**.6-.12*smooth(.7, 1, u)), ("heart", at))
+    skin(m, 14, ribs*5, place, lambda u, v: mul(tone(color), .92+.16*abs(sin(ribs/2*tau*v))**.6-.1*smooth(.7, 1, u)), ("heart", at))
     clean(m, first)
+    brighten(m, first, 1.28)
     if stem:
         first = len(m.points)
         top = add(at, mul(way, r*.62))
@@ -159,7 +166,7 @@ def exp_(b):
     return smooth(.6, 0, b)
 
 
-def pumpkin(m, at, r, seed=0, color="ee7d2c", tilt=(0, 1, 0), ribs=10):
+def pumpkin(m, at, r, seed=0, color="f26c1c", tilt=(0, 1, 0), ribs=10):
     gourd(m, at, r, tilt, color, ribs)
     way = unit(tilt)
     first = len(m.points)
@@ -201,8 +208,8 @@ def season_wreath():
     for s, name in enumerate(SEASONS):
         m = Relief()
         spots = [(.5+.052*(i-5)*(1.15 if s != 2 else 1.1), .35*sin(2.2*i)) for i in range(11)]
-        dressing(m, s, ring, off_ring, 86 if s < 3 else 74, spots)
-        ribbon_bow(m, (0, WREATH[1]+WREATH_R-.01, .1), .1, ("f0c4cf", "f6e3a0", "b5502f", "c23b36")[s], tails=1.15)
+        dressing(m, s, ring, off_ring, (86, 86, 130, 74)[s], spots)
+        ribbon_bow(m, (0, WREATH[1]+WREATH_R-.01, .1), .1, ("f0c4cf", "f6e3a0", "c8382e", "c23b36")[s], tails=1.15)
         clean(m, len(m.points))
         save(m, "season_wreath_"+name)
 
@@ -237,10 +244,10 @@ def season_garland():
         m = Relief()
         n = 9
         spots = [((i+.5)/n, (pi/2+.35*sin(2*i))*side) for i in range(n) for side in (1, -1)]
-        dressing(m, s, swag, off_swag, 96 if s < 3 else 84, spots, 1.4)
+        dressing(m, s, swag, off_swag, (96, 96, 190, 84)[s], spots, 1.4)
         for side in (-1, 1):
             for z in (-1, 1):
-                ribbon_bow(m, (side*LINE/2*.985, GARLAND+.0, .045*z), .085, ("f0c4cf", "f6e3a0", "b5502f", "c23b36")[s], (0, 0, z), 1.3)
+                ribbon_bow(m, (side*LINE/2*.985, GARLAND+.0, .045*z), .085, ("f0c4cf", "f6e3a0", "c8382e", "c23b36")[s], (0, 0, z), 1.3)
         save(m, "season_garland_"+name)
 
 
@@ -318,7 +325,7 @@ def egg_tree():
 
 # --- Kite ----------------------------------------------------------------------------------
 
-REEL = (0, .5, .05)
+REEL = (0, .5, -.05)
 
 
 def kite():
@@ -387,12 +394,16 @@ def bunting():
     for s in (-1, 1):
         x = s*LINE/2
         turned(m, (x, -.06, 0), (x, FLAGS+.1, 0), .026, CREAMY[0], [(0, .9, .65), (.05, 1.2, .85), (.09, 1, .95), (.5, .92, 1), (.92, .9, 1.03), (.94, 1.35, 1.05), (.96, 1, 1), (1, .8, 1)], s, 14)
+        striped = len(m.points)
+
+        def spiral(p, a, q, tint):
+            # The points turn along with the stripe, so its edge is clean.
+            b = atan2(p[2], p[0]-x)+q*.3
+            return (x+.0285*cos(b), p[1], .0285*sin(b)), tone(HAT_RED, 1.1) if a/tau % 1 < .43 else mul(tint, 1.1)
+        m.profile((x, 0, 0), [(.1+1.36*q/90, .0285, 1) for q in range(91)], CREAMY[0], 26, caps=False, deform=spiral)
+        clean(m, striped)
         ball(m, (x, FLAGS+.135, 0), (.042, .042, .042), "d9604c", 18)
         clean(m, len(m.points)-60)
-        # Ribbon wound up the pole.
-        first = len(m.points)
-        m.sweep([((x+.0275*cos(k*.5), .12+.0258*k, .0275*sin(k*.5)), .011, 1) for k in range(50)], "d9604c", 6, Y)
-        clean(m, first)
         wound(m, (x, FLAGS, 0), Y, .027, .007, 3)
     m.cord(path, .0065, PAPER, 6, Y)
     count = 9
@@ -408,20 +419,21 @@ def bunting():
             return FLAGS-.15*4*t*(1-t)
         cx = LINE*(mid-.5)
         grid = []
-        for r in range(11):
-            v = r/10
-            grid.append([(cx+(c/8*2-1)*wide*(1-v*.97), line(cx+(c/8*2-1)*wide)*(1-v)+(line(cx)-long)*v+.004, .01*sin(3*(c/8*2-1)+i)*v+.025*v*sin(1.7*i)+.003) for c in range(9)])
+        fine = 2 if mark == "check" else 1
+        for r in range(10*fine+1):
+            v = r/10/fine
+            grid.append([(cx+(c/8/fine*2-1)*wide*(1-v*.97), line(cx+(c/8/fine*2-1)*wide)*(1-v)+(line(cx)-long)*v+.004, .01*sin(3*(c/8/fine*2-1)+i)*v+.025*v*sin(1.7*i)+.003) for c in range(8*fine+1)])
 
         def print_(r, c):
-            q = tone(color, .95+.05*r/10)
+            q = tone(color, .95+.05*r/10/fine)
             if mark == "stripe" and c in (1, 2, 5, 6):
                 q = tone("5f93b4")
-            if mark == "check" and (r//2+c//2) % 2:
+            if mark == "check" and (r//4+c//4) % 2:
                 q = tone("fbf0cf")
             return mul(q, .72) if r == 0 else q
         thin_solid(m, grid, Z, .007, print_)
         if mark == "dots":
-            for r, c in ((2, 2), (2, 6), (4, 4), (6, 3), (6, 5), (1, 4), (8, 4)):
+            for r, c in ((1, 1), (1, 4), (1, 7), (4, 2), (4, 6), (7, 4)):
                 for z, d in ((.0005, 1), (-.0075, -1)):
                     m.profile(add(grid[r][c], (0, 0, z)), [(0, .0125, .9), (.003, .011, 1), (.0035, .001, 1)], "dd6a57", 12, (0, 0, d), ref=X)
         clean(m, first)
@@ -432,6 +444,7 @@ def bunting():
 # --- Lemonade stand ------------------------------------------------------------------------
 
 TOP = .84
+WARM = ("fbe3b0", "f6d9a0", "ffe9bd", "f3d49a")
 
 
 def lemon(m, at, r, way=X, color="f7d348"):
@@ -446,9 +459,9 @@ def lemon_slice(m, at, r, out=Z):
     part.profile(O, [(.018, r*.87, 1), (.0185, .002, 1)], "fdf3cf", 30, Z)
     for i in range(8):
         a = (i+.5)*tau/8
-        outline = [(r*.1*sin(a), r*.1*cos(a))]+[(r*.78*sin(a+d), r*.78*cos(a+d)) for d in (-.31, -.16, 0, .16, .31)]
+        outline = [(r*.1*sin(a), r*.1*cos(a))]+[(r*.78*sin(a+d), r*.78*cos(a+d)) for d in (.31, .16, 0, -.16, -.31)]
         part.plane()
-        part.slab(outline, .012, .025, "f9d95e", bevel=.006)
+        part.slab(outline, .012, .025, "f7cf3a", bevel=.006)
     clean(part)
     if out == Z:
         put(m, part, at)
@@ -462,25 +475,25 @@ def lemonade_stand():
     # Posts, the lower ones behind.
     for x in (-w+.05, w-.05):
         beam(m, (x, -.03, front-.05), (x, 1.62, front-.05), .06, .06, OAK, x)
-        beam(m, (x, -.03, -front+.05), (x, 1.92, -front+.05), .06, .06, OAK, x+1)
-        beam(m, (x, 1.585, front-.02), (x, 1.905, -front+.02), .05, .05, OAK, x+2, "lengthwise", face=X)
+        beam(m, (x, -.03, -front+.05), (x, 1.87, -front+.05), .06, .06, OAK, x+1)
+        beam(m, (x, 1.585, front-.02), (x, 1.85, -front+.02), .05, .05, OAK, x+2, "lengthwise", face=X)
         beam(m, (x, .12, -front+.05), (x, .12, front-.05), .06, .045, WALNUT, x+3, "lengthwise", face=X)
-    for y, z in ((1.58, front-.05), (1.9, -front+.05)):
+    for y, z in ((1.58, front-.05), (1.85, -front+.05)):
         beam(m, (-w, y, z), (w, y, z), .055, .05, OAK, y, "board")
     # The painted front and sides, extra pale because the counter and the awning shade them.
     first = len(m.points)
     n = 9
     for i in range(n):
         x = -w+.06+(i+.5)*(2*w-.12)/n
-        board(m, x, .44, (2*w-.12)/n*.975, .72, front-.03, front+.0, CREAMY[i % 4], i*.7, "upright", .012)
+        board(m, x, .44, (2*w-.12)/n*.975, .72, front-.03, front+.0, WARM[i % 4], i*.7, "upright", .012)
     for s in (-1, 1):
         for i in range(3):
             z = -front+.1+(i+.5)*(2*front-.2)/3
             part = Relief()
-            board(part, -z*s, .44, (2*front-.2)/3*.975, .72, 0, .028, CREAMY[(i+s) % 4], i+s, "upright", .012)
+            board(part, -z*s, .44, (2*front-.2)/3*.975, .72, 0, .028, WARM[(i+s) % 4], i+s, "upright", .012)
             put(m, part, (s*(w-.035), 0, 0), spin(Y, s*pi/2))
     for i in range(first, len(m.points)):
-        m.colors[i] = mul(m.colors[i], 1.55 if abs(m.points[i][0]) < w-.05 else 1.25)
+        m.colors[i] = mul(m.colors[i], 1.45 if abs(m.points[i][0]) < w-.05 else 1.25)
     beam(m, (-w+.02, .1, front+.008), (w-.02, .1, front+.008), .075, .03, HONEY, .3, "board")
     # The counter and a shelf for the back.
     for i in range(4):
@@ -497,12 +510,6 @@ def lemonade_stand():
         a = i*tau/18
         p = (.17*cos(a), .47+.145*sin(a), front+.034)
         leaf(m, p, (-sin(a), cos(a), .35), .065, LEAF[i % 3], .2*(-1)**i)
-    lemon_slice(m, (0, .47, front+.032), .115)
-    for s in (-1, 1):
-        for i, (dx, dy) in enumerate(((.44, .1), (.53, -.03), (.42, -.09))):
-            lemon(m, (s*dx, .46+dy, front+.012), .036, unit((1, .5*s*(-1)**i, 0)))
-            for k in (-1, 1):
-                leaf(m, (s*dx, .49+dy, front+.012), (.7*k, .7, .3), .055, LEAF[i], .2)
     # The awning, in broad stripes with a scalloped hem.
     first = len(m.points)
     stripes = 10
@@ -518,28 +525,18 @@ def lemonade_stand():
         return x, y, z
 
     def cloth_(u, v):
-        return mul(tone("f8d765" if int(min(v, .9999)*stripes) % 2 else "fdf4dc"), .9+.12*abs(sin(stripes*pi*v)))
+        return mul(tone("f2c44c" if int(min(v, .9999)*stripes) % 2 else "efe2c2"), (.84+.1*abs(sin(stripes*pi*v)))*(.86 if u > .95 else 1)*(.8 if abs(v*stripes-round(v*stripes)) < .02 else 1))
     skin(m, 16, stripes*6, awning, cloth_, (0, 1, .4), False, back=.008)
     clean(m, first)
-    # Lemons in a bowl, and a crate of them on the grass.
+    # A bowl for whatever there is.
     first = len(m.points)
     soft(m, (.5, TOP, .06), [(0, .06, .8), (.012, .07, .95), (.05, .125, 1), (.085, .15, 1.05), (.092, .147, 1.1), (.085, .138, .9), (.04, .1, .7), (.035, .003, .65)], WASHED_BLUE, 32, caps=False)
     clean(m, first)
-    for i, (x, y, z) in enumerate(((.44, .07, .03), (.55, .07, .02), (.5, .07, .13), (.5, .13, .06))):
-        lemon(m, (x, TOP+y, z), .047, unit((cos(2*i), .15, sin(2*i))))
-    leaf(m, (.5, TOP+.17, .06), (.5, .5, .3), .07, LEAF[0], .2)
-    leaf(m, (.5, TOP+.17, .06), (-.5, .5, .2), .06, LEAF[1], .2)
-    for i in range(4):
-        # Bunting below the eaves would be too much. A string of lemons at one post is enough.
-        p = (w-.05, 1.42-.1*i, front-.0)
-        lemon(m, p, .034, unit((.6*(-1)**i, .7, .3)))
-        for k in (-1, 1):
-            leaf(m, add(p, (0, .04, 0)), (.8*k, .3, .5), .06, LEAF[i % 3], .2)
-    cord(m, [(w-.05, 1.56, front), (w-.045, 1.3, front+.01), (w-.05, 1.06, front)], .005)
     grass(m, ((-.84, .28), (.85, .2), (-.8, -.3), (.8, -.33), (.2, .36), (-.35, .37)), .16)
     save(m, "lemonade_stand")
     # In the warm half of the year: a jug and three beakers.
     m = Relief()
+    w, front = .78, .3
     soft(m, (-.12, TOP, .02), [(0, .075, .75), (.01, .088, .92), (.06, .108, 1), (.13, .105, 1), (.2, .07, 1.02), (.245, .062, 1.03), (.275, .075, 1.08), (.281, .07, 1.1), (.27, .062, .85), (.2, .06, .7), (.195, .003, .7)], "f6ecd4", 34, caps=False)
     m.sweep([((-.215, TOP+.09, .02), .0145, .9), ((-.275, TOP+.13, .02), .0145, 1), ((-.265, TOP+.215, .02), .0145, 1.02), ((-.185, TOP+.24, .02), .0145, 1)], "f6ecd4", 10, Z, soften=True)
     for i in range(3):
@@ -551,6 +548,23 @@ def lemonade_stand():
         m.profile((x, TOP+.082, z), [(0, .0365, 1), (.001, .001, 1.05)], "f9e27c", 22)
         rod(m, [(x-.01, TOP+.04, z), (x+.02, TOP+.15, z+.01)], .0038, "e4705c", 6)
     clean(m)
+    # The sign is a slice of lemon, with more lemons beside it, at a post and in the bowl.
+    lemon_slice(m, (0, .47, front+.032), .115)
+    for s in (-1, 1):
+        for i, (dx, dy) in enumerate(((.44, .1), (.53, -.03), (.42, -.09))):
+            lemon(m, (s*dx, .46+dy, front+.012), .036, unit((1, .5*s*(-1)**i, 0)))
+            for k in (-1, 1):
+                leaf(m, (s*dx, .49+dy, front+.012), (.7*k, .7, .3), .055, LEAF[i], .2)
+    for i, (x, y, z) in enumerate(((.44, .095, .03), (.55, .095, .02), (.5, .095, .13), (.5, .155, .06))):
+        lemon(m, (x, TOP+y, z), .047, unit((cos(2*i), .15, sin(2*i))))
+    leaf(m, (.5, TOP+.2, .06), (.5, .5, .3), .07, LEAF[0], .2)
+    leaf(m, (.5, TOP+.2, .06), (-.5, .5, .2), .06, LEAF[1], .2)
+    for i in range(4):
+        p = (w-.05, 1.42-.1*i, front-.0)
+        lemon(m, p, .034, unit((.6*(-1)**i, .7, .3)))
+        for k in (-1, 1):
+            leaf(m, add(p, (0, .04, 0)), (.8*k, .3, .5), .06, LEAF[i % 3], .2)
+    cord(m, [(w-.05, 1.56, front), (w-.045, 1.3, front+.01), (w-.05, 1.06, front)], .005)
     save(m, "lemonade_stand_warm")
     # When it is cold there is cocoa.
     m = Relief()
@@ -564,6 +578,43 @@ def lemonade_stand():
             soft(m, (x+.016*cos(2.1*k+i), TOP+.068, z+.016*sin(2.1*k+i)), [(0, .009, .95), (.004, .0115, 1), (.013, .0115, 1.05), (.016, .008, 1.05), (.017, .001, 1.05)], "fdf5ea", 10)
         m.sweep([((x+.043, TOP+.022, z), .0065, .95), ((x+.075, TOP+.03, z), .0065, 1), ((x+.075, TOP+.065, z), .0065, 1), ((x+.044, TOP+.072, z), .0065, 1)], ("f6ecd4", "a9c8d0", "e8c36a")[i], 8, Z, soften=True)
     clean(m)
+    # The sign is a mug, between sprigs of fir with berries. Cones hang at the post, and there are biscuits.
+    first = len(m.points)
+    m.profile((0, .47, front+.032), [(0, .115, .9), (.008, .118, 1), (.012, .11, 1.05), (.012, .001, 1.05)], "ffe9bd", 34, Z, caps=False)
+    shaped(m, [(-.05, .52), (-.045, .42), (-.03, .405), (.03, .405), (.045, .42), (.05, .52)][::-1], front+.042, front+.06, "c4473a", .006)
+    m.sweep([((.045, .5, front+.05), .007, .95), ((.075, .495, front+.05), .007, 1), ((.075, .445, front+.05), .007, 1), ((.044, .435, front+.05), .007, 1)], "c4473a", 8, Z, soften=True)
+    for x in (-.02, .012, .03):
+        rod(m, bend([(x-.02, .535, front+.05), (x-.008, .552, front+.05), (x-.022, .57, front+.05)], 4), .004, "b08a6a", 5)
+    clean(m, first)
+
+    def sprig(at, ways, long, out):
+        for way in ways:
+            for k in range(6):
+                p = add(at, mul(way, long*k/6), mul(out, .008))
+                side = cross(way, out)
+                for q in (-1, 1):
+                    grassy(m, p, add(p, mul(unit(add(way, mul(side, .9*q), mul(out, .35))), .055)), .013, FIR[k % 3], .1)
+    for s in (-1, 1):
+        p = (s*.47, .47, front+.012)
+        sprig(p, ((-.8*s, .6, 0), (.5*s, .85, 0), (.9*s, -.4, 0), (-.5*s, -.85, 0)), .11, Z)
+        berries(m, add(p, (0, 0, .012)), Z, .02, HAT_RED, 5)
+    cord(m, [(w-.05, 1.56, front), (w-.045, 1.3, front+.01), (w-.05, 1.06, front)], .005)
+    for i in range(4):
+        p = (w-.05, 1.42-.1*i, front+.0)
+        sprig(add(p, (0, .04, 0)), ((-.8, .25, 0), (.8, .25, 0)), .05, Z)
+        if i % 2:
+            berries(m, add(p, (0, .01, .02)), Z, .017, HAT_RED, 4)
+        else:
+            pinecone(m, add(p, (0, .02, .02)), .075, pi, i, 40, 1, True)
+    first = len(m.points)
+    for i in range(9):
+        a, r = i*GOLDEN, .075*sqrt((i+.5)/9)
+        n = unit((.35*sin(a), 1, .35*cos(a)))
+        p = add((.5, TOP+.078+.014*(i % 3)+.016*(i > 5), .06), around(a, r))
+        m.profile(p, [(0, .034, .8), (.006, .038, 1), (.013, .034, 1.06), (.015, .001, 1.1)], ("d9954a", "c67f3c")[i % 2], 16, n, ref=X)
+        for k in range(4):
+            ball(m, add(p, mul(n, .014), around(k*1.6+i, .018)), (.005, .004, .005), "6b4030", 6)
+    clean(m, first)
     save(m, "lemonade_stand_cold")
 
 
@@ -627,13 +678,15 @@ def corn_stook():
         plainly(m, first)
     for k in range(5):
         wound(m, (0, .74+.017*k, 0), Y, .118, .011, 1)
-    ribbon_bow(m, (0, .78, .135), .1, "b5502f", tails=1.2)
+    ribbon_bow(m, (0, .78, .135), .1, "c8382e", tails=1.2)
     for i, a in enumerate((-.75, .7, 2.3, -2.4)):
         corncob(m, around(a, .19+.02*(i % 2), .62), add(around(a, .5), (0, -1, 0)), .19)
     pumpkin(m, (.36, .13, .26), .17, 1)
-    pumpkin(m, (-.33, .1, .33), .125, 3, "f0953a", (-.2, 1, .1), 8)
+    pumpkin(m, (-.33, .1, .33), .125, 3, "f47d26", (-.2, 1, .1), 8)
     gourd(m, (.12, .065, .42), .085, (.5, .6, .5), "8a9f55")
     corncob(m, (-.12, .05, .44), (1, .1, .25), .21, True, "e9a24a")
+    # A stick across the top, for a crow to stand on.
+    twig(m, [(-.19, 1.082, .012), (0, 1.09, .018), (.2, 1.096, .012)], .0125, .01, TWIG_BARK, 2, n=8)
     grass(m, ((.42, -.1), (-.38, -.15), (.1, -.4)), .15)
     save(m, "corn_stook")
     # The crow, which stands on the stalks. Its head turns by itself.
@@ -658,8 +711,8 @@ def corn_stook():
     for s in (-1, 1):
         ball(m, (s*.036, .042, .038), (.0125, .0125, .0125), "fdf6e6", 12)
         ball(m, (s*.041, .043, .045), (.0075, .0075, .0075), "2a2530", 10)
-    for k in range(3):
-        blade(m, (0, .07, -.005-.012*k), (0, .105-.012*k, -.045-.01*k), .02, sheen, up=X, rows=5, columns=3)
+    for k in range(5):
+        blade(m, (.008*(k-2), .055, -.01), (.016*(k-2), .1-.006*abs(k-2), -.062), .013, sheen, up=(.2*(k-2), .7, .5), rows=5, columns=3)
     clean(m)
     hung(m, "corn_stook_head", STOOK+.23)
 
@@ -703,8 +756,8 @@ def harvest_cart():
             beam(m, (s*(long-.0+.02*k), y, -half-.01), (s*(long-.0+.02*k), y, half+.01), .108, .026, CREAMY[(k+1) % 4], k+s+2, "lengthwise", face=(s, .2, 0))
         for x in (-.46, .0, .44):
             beam(m, (x, bed-.02, s*(half+.02)), (x, bed+.27, s*(half+.085)), .05, .025, OAK, x+s)
-        bloom(m, (-.23, bed+.135, s*(half+.055)), (0, .25, s), .062, "e8a23c", sides=20, sunflower=True)
-        bloom(m, (.22, bed+.135, s*(half+.055)), (0, .25, s), .062, "e8a23c", sides=20, sunflower=True)
+        bloom(m, (-.36, bed+.195, s*(half+.082)), (0, .25, s), .06, "e8a23c", sides=20, sunflower=True)
+        bloom(m, (.24, bed+.195, s*(half+.082)), (0, .25, s), .06, "e8a23c", sides=20, sunflower=True)
     # Straw, and the harvest on it.
     first = len(m.points)
     skin(m, 8, 16, lambda u, v: (long*.95*(2*v-1), bed+.1+.1*sin(pi*u)*sin(pi*v)+.02*sin(9*u+13*v), half*(2*u-1)), lambda u, v: tone(STRAW[int(23*v+7*u) % 4], .9), Y, False)
@@ -712,10 +765,10 @@ def harvest_cart():
     for i in range(60):
         a = i*GOLDEN
         x, z = long*.92*sin(2.1*i), half*.95*cos(3.7*i)
-        stalk(m, (x, bed+.13, z), (x+.14*cos(a), bed+.2+.05*sin(i), z*1.12+.1*sin(a)), STRAW[i % 4], .006)
+        stalk(m, (x, bed+.13, z), (max(-.47, min(.47, x+.14*cos(a))), bed+.2+.05*sin(i), max(-.28, min(.28, z*1.02+.1*sin(a)))), STRAW[i % 4], .006)
     pumpkin(m, (-.27, bed+.27, .02), .2, 1)
-    pumpkin(m, (.1, bed+.23, -.1), .155, 2, "f0953a", (.15, 1, 0), 8)
-    pumpkin(m, (.33, bed+.2, .1), .125, 4, "e8662a", (0, 1, .35), 10)
+    pumpkin(m, (.1, bed+.23, -.1), .155, 2, "f47d26", (.15, 1, 0), 8)
+    pumpkin(m, (.33, bed+.2, .1), .125, 4, "ee581e", (0, 1, .35), 10)
     gourd(m, (.08, bed+.2, .17), .1, (.4, .7, .6), "8a9f55")
     gourd(m, (-.07, bed+.34, .06), .085, (-.4, .8, .5), "f3cf6b", 10)
     for i, (x, y, z) in enumerate(((.37, .2, -.14), (.42, .19, -.03), (.29, .24, -.19), (-.46, .19, -.18), (-.44, .19, .2))):
@@ -732,6 +785,8 @@ def harvest_cart():
     for i, p in enumerate(vine_[2::4]):
         blade(m, p, add(p, (.05*(-1)**i, .035, .1)), .085, LEAF[i % 3], up=(0, .8, .6), teeth=.12, rows=8, columns=6)
     grass(m, ((-.4, .46), (.1, -.46), (.6, .3), (-.2, .48)), .16)
+    # The shafts take room too, so the middle of its place is not the middle of the bed.
+    m.points = [add(p, (-.25, 0, 0)) for p in m.points]
     save(m, "harvest_cart")
 
 
@@ -760,6 +815,11 @@ def fir_reach(y):
     return .56*(1-t)**.85+.03
 
 
+def narrow(y):
+    """Needles are shorter near the top, which ends in a point."""
+    return 1-.6*smooth(1.2, 1.62, y)
+
+
 def trimmed_fir():
     m = Relief()
     # A tub with a cloth and a rope around it.
@@ -775,13 +835,13 @@ def trimmed_fir():
     for row in range(27):
         y = .4+1.2*row/26
         r = .82*fir_reach(y)*(.62+.1*sin(2.1*row))
-        n = round(10+165*r)
+        n = round(9+115*r)
         for i in range(n):
             a = i*tau/n+row*.61
-            long = (.085+.13*r/.4)*(1+.22*sin(4.1*i+row))
+            long = (.085+.13*r/.4)*(1+.22*sin(4.1*i+row))*narrow(y)
             way = unit(add(around(a+.35*sin(7*i), .95), (0, -.75+.25*sin(5*i+row), 0)))
             root = around(a, r, y+.05)
-            grassy(m, root, add(root, mul(way, long)), .03, ("3f6a41", "4a7747", "385f3d")[(i+row) % 3], .15)
+            grassy(m, root, add(root, mul(way, long)), .035, ("3f6a41", "4a7747", "385f3d")[(i+row) % 3], .15)
     plainly(m, first)
     first = len(m.points)
     k = 0
@@ -796,17 +856,17 @@ def trimmed_fir():
 
             def at(t):
                 return add(mul(out, r*(.18+.82*t)), (0, y+.05-.19*reach*sin(pi*.62*t)*1.5+.05*reach*t**3, 0))
-            for j in range(9):
-                t = .16+.84*j/8
+            for j in range(7):
+                t = .28+.72*j/6
                 p = at(t)
-                long = (.125 if tier < 11 else .1)*(1.1-.5*t)
-                for s in (-1, 1) if j < 8 else (0,):
+                long = (.125 if tier < 11 else .1)*(1.1-.5*t)*narrow(y)
+                for s in (-1, 1) if j < 6 else (0,):
                     way = unit(add(mul(out, .75 if s else 1), mul(side, s*.85), (0, (-.5, .12, -.22)[j % 3], 0)))
                     grassy(m, p, add(p, mul(way, long)), .028, FIR[(k+j) % 3], .1)
             k += 1
-    for j in range(8):
-        a = j*tau/8
-        plume(m, (0, 1.6, 0), (.05*sin(a), 1.7-.03*(j % 2), .05*cos(a)), .02, FIR[j % 3], normal=around(a), distant=True)
+    for j in range(24):
+        a, y = j*GOLDEN, 1.5+.13*j/24
+        plume(m, (0, y, 0), (.045*sin(a), y+.06-.02*(j % 2), .045*cos(a)), .02, FIR[j % 3], normal=around(a), distant=True)
     plainly(m, first)
     # A string of berries and popped corn winds down the tree.
     first = len(m.points)
@@ -824,8 +884,8 @@ def trimmed_fir():
     # Wooden stars, hearts and small apples hang from the tips.
     for i in range(15):
         y = .52+.066*i
-        a = i*2.1+.7
-        r = fir_reach(y)+.035
+        a = i*GOLDEN+.7
+        r = fir_reach(y)*1.02+.004
         p = around(a, r, y-.045)
         part = Relief()
         f = len(part.points)
@@ -839,7 +899,7 @@ def trimmed_fir():
             ball(part, (0, -.005, 0), (.036, .034, .036), ("c8402f", "e3b04b")[i % 2], 16)
             ball(part, (0, .031, 0), (.006, .01, .006), WALNUT, 6)
         clean(part, f)
-        rod(part, [(0, .035, 0), (0, .085, -.012)], .0025, LINEN, 5)
+        rod(part, [(0, .035, 0), (0, .085, -.035)], .0025, LINEN, 5)
         put(m, part, p, spin(Y, a))
     for i in range(6):
         a = i*tau/6+.55
@@ -917,8 +977,10 @@ def winter_sled():
     pinecone(m, (.045, high+.205, -.37), .045, pi/2, 2.2, 40, 1, True)
     berries(m, (.0, high+.2, -.3), Y, .014, HAT_RED, 4)
     # The rope to pull it by, lying over the front.
-    rope_ = bend([(-half, .33, long+.1), (-.19, .26, long+.24), (-.13, .06, long+.32), (0, .02, long+.36), (.13, .06, long+.32), (.19, .26, long+.24), (half, .33, long+.1)], 7)
+    rope_ = bend([(-.165, .31, long+.09), (-.165, .33, long+.115), (-.18, .24, long+.24), (-.13, .06, long+.32), (0, .02, long+.36), (.13, .06, long+.32), (.18, .24, long+.24), (.165, .33, long+.115), (.165, .31, long+.09)], 7)
     twist(m, rope_, .0105, ROPE, 26)
+    for s in (-1, 1):
+        wound(m, (s*.165, .33, long+.075), X, .024, .008, 3)
     save(m, "winter_sled")
 
 
