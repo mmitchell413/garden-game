@@ -1117,7 +1117,7 @@
 	},
 	"hand_pump": {
 		"name": "hand pump", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.44, "foot": [1.9, 0.64], "paint": true,
-		"cost": 0, "craft": {"wood": 5, "stone": 3}, "note": "Work the handle and watch the trough fill. Three good pumps will do it."
+		"cost": 0, "craft": {"wood": 5, "stone": 3}, "note": "Work the handle and watch the trough fill. Three good turns will do it, and a fourth runs over."
 	},
 	"clam_fountain": {
 		"name": "clam fountain", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 0.95, "foot": [1.3, 1.16],
@@ -1136,7 +1136,7 @@
 		"cost": 0, "craft": {"stone": 16, "clay": 2}, "note": "Two drops and a pool, with ferns in every crack. It looks as if it was always there."
 	},
 	"arched_bridge": {
-		"name": "arched bridge", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.0, "foot": [1.06, 2.4], "paint": true,
+		"name": "arched bridge", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.0, "foot": [1.06, 2.4], "paint": true, "leans": true,
 		"cost": 0, "craft": {"wood": 9, "willow": 2}, "note": "Up one side and down the other. A water channel fits underneath."
 	},
 	"topiary_snail": {

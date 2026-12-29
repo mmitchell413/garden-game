@@ -6,7 +6,7 @@ render_mode cull_disabled;
 #include "season.gdshaderinc"
 
 uniform vec3 body : source_color = vec3(0.52, 0.74, 0.76);
-uniform vec3 stroke : source_color = vec3(0.86, 0.95, 0.94);
+uniform vec3 stroke : source_color = vec3(0.8, 0.92, 0.91);
 varying vec3 local;
 
 void vertex() {
@@ -26,14 +26,18 @@ void fragment() {
 	float long_strokes = value_noise(vec2(across * 34.0 + 7.0, down * 3.1));
 	float fine = value_noise(vec2(across * 85.0, down * 7.0 + 3.0));
 	float edge = 1.0 - abs(UV.x);
-	if (frozen) {
+	// Blue is how far the foam has run out over the water below.
+	float foam = COLOR.b;
+	if (foam > 0.0) {
+		float froth = value_noise(vec2(across * 30.0, UV.y * 26.0 - TIME * 1.6)) * 0.7 + 0.3 * fine;
+		if (frozen || froth < 0.22 + 0.62 * foam || edge < 0.35 * froth) discard;
+	} else if (frozen) {
 		float tip = 0.55 + 0.45 * value_noise(vec2(across * 40.0 + 2.0, 1.0));
 		if (fallen > tip || edge < 0.02) discard;
 	} else {
 		// Ragged sides, and a few gaps further down.
-		if (fallen > 0.9 + 0.12 * fine) discard;
 		float torn = value_noise(vec2(across * 22.0 + 3.0, down * 4.2 + 9.0));
-		if (edge < 0.3 * torn * smoothstep(0.0, 0.25, fallen) || long_strokes < 0.27 * smoothstep(0.25, 1.0, fallen)) discard;
+		if (edge < 0.3 * torn * smoothstep(0.0, 0.25, fallen) || long_strokes < 0.16 * smoothstep(0.25, 1.0, fallen)) discard;
 	}
 	float light = smoothstep(0.4, 0.7, long_strokes) * 0.62 + 0.35 * smoothstep(0.55, 0.8, fine);
 	// Bright where it bends over the lip, and white where it breaks up at the bottom.

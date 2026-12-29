@@ -193,7 +193,7 @@ def reflecting_pool():
         skin(m, 2, 8, lambda u, v: (w*(2*v-1), .13-.12*u, s*d), lambda u, v: tone(WET, .9-.3*u), (0, 0, -s), wraps=False)
         skin(m, 2, 4, lambda u, v: (s*w, .13-.12*u, d*(2*v-1)), lambda u, v: tone(WET, .9-.3*u), (-s, 0, 0), wraps=False)
     plainly(m, first)
-    for i, (x, z, r) in enumerate(((-.62, d+.13, .1), (.35, -d-.13, .13), (w+.13, .2, .09), (-w-.12, -.12, .1), (.8, d+.02, .06))):
+    for i, (x, z, r) in enumerate(((-.62, d+.07, .1), (.35, -d-.06, .13), (w+.13, .2, .09), (-w-.12, -.12, .1), (.8, d+.02, .06))):
         creep(m, (x, .125, z), (r, .045, r*.55), i+3, spin(Y, 0 if abs(z) > .4 else pi/2))
     # Irises in one corner.
     for x, z, h in ((-.93, -.3, .52), (-.83, -.33, .44), (-.97, -.2, .38)):
@@ -227,10 +227,13 @@ def goldfish():
         wide = .034*sin(pi*(.04+.9*t**.75))**.8*(1-.45*t)
         a = tau*v
         return wide*cos(a), .012*sin(a)*(wide/.034), .075-.15*t
-    skin(m, 14, 14, body, lambda u, v: mix(tone("ee7434", 1.16), tone("fbe6c8", 1.1), smooth(.1, .3, sin(9*u+2)*cos(tau*v))*.9), ("heart", O))
+    skin(m, 14, 14, body, lambda u, v: mix(tone("ee7434", 1.16), tone("fbe6c8", 1.05), smooth(.1, .3, sin(9*u+2)*cos(tau*v))*.9), ("heart", O))
     for s in (-1, 1):
-        skin(m, 5, 4, lambda u, v: (s*(.004+.034*u*(v+.25)), .004, -.066-.055*u+.012*v), lambda u, v: tone("f6a468", 1.14), Y, wraps=False)
-        skin(m, 4, 3, lambda u, v: (s*(.028+.026*u), .003, .025-.02*u-.018*v), lambda u, v: tone("f6a468", 1.14), Y, wraps=False)
+        for x, z, out, back, long, wide in ((.002, -.06, .62, -.78, .07, .017), (.026, .028, .85, -.5, .036, .012)):
+            def fin(u, v):
+                w = wide*sin(pi*(.12+.8*u))**.7*(2*v-1)
+                return s*(x+out*long*u-back*w), .004-.002*u, z+back*long*u+out*w
+            skin(m, 7, 5, fin, lambda u, v: mix(tone("f6a468", 1.12), tone("8fb8a8"), .2+.35*u), Y, wraps=False)
         ball(m, (s*.017, .008, .052), (.004, .004, .004), "3a3034", 0)
     clean(m)
     save(m, "goldfish")
@@ -239,6 +242,7 @@ def goldfish():
 # --- Water channel -------------------------------------------------------------------------
 
 RILL = .085
+POOL_RING = .365
 
 
 def water_channel():
@@ -263,22 +267,20 @@ def water_channel():
     skin(m, 4, 16, lambda u, v: (.8*(v-.5), RILL+.0025*sin(tau*v*2+3*u), .13*(2*u-1)), lambda u, v: tone(WATER, 1+.05*sin(9*v)), Y, wraps=False)
     clean(m)
     save(m, "water_channel_water")
-    # Where channels end or turn, a round pool with a ring of stones.
+    # Where channels end or turn, a round pool. Its stones are set by the game, around the mouths of the channels.
     m = Relief()
     first = len(m.points)
-    m.profile(O, [(-.03, .3, .7), (.05, .3, .8), (.085, .27, .75), (.08, .2, .6), (.055, .15, .55), (.055, .003, .5)], WET, 26, caps=False)
+    m.profile(O, [(-.03, .4, .7), (.05, .4, .8), (.085, .36, .75), (.08, .3, .6), (.055, .25, .55), (.055, .003, .5)], WET, 32, caps=False)
     plainly(m, first)
-    for i in range(9):
-        a = tau*(i+.5)/9
-        w = .2+.03*sin(4*i)
-        part = Relief()
-        slab(part, 0, .275, w, .12, .15+.014*sin(3*i+1), 60+i, GREYS[(i*2) % 5], fine=10)
-        put(m, part, O, spin(Y, a))
-    creep(m, around(2.1, .31, .1), (.09, .05, .05), 4, spin(Y, 2.1))
-    creep(m, around(5.2, .33, .03), (.08, .05, .05), 5, spin(Y, 5.2))
     save(m, "water_channel_end")
+    for i in range(3):
+        m = Relief()
+        slab(m, 0, POOL_RING, .225, .13, .15+.012*(i-1), 60+i, GREYS[(i*2) % 5], fine=12)
+        if i == 1:
+            creep(m, (.02, .1, POOL_RING+.05), (.09, .05, .05), 4)
+        save(m, "water_channel_stone_%d" % i)
     m = Relief()
-    pool(m, lambda a: .225, RILL+.012, 28, 5)
+    pool(m, lambda a: .33, RILL+.006, 32, 6)
     clean(m)
     save(m, "water_channel_end_water")
 
@@ -337,7 +339,7 @@ def lily_tub():
     plainly(m, first)
     y = TUB
     for i, (a, far, r, turn) in enumerate(((.5, .2, .165, .3), (2.3, .22, .15, 2.6), (-1.0, .25, .13, -.7), (3.7, .27, .1, 3.9))):
-        lily_pad(m, around(a, far, y+.006+.004*i), r, turn, i*1.7)
+        lily_pad(m, around(a, far, y+.017+.003*i), r, turn, i*1.7)
     # Irises and a bulrush at the back, with a dragonfly on it.
     for i, (x, z, h) in enumerate(((-.2, -.26, .5), (-.1, -.3, .58), (-.28, -.18, .4))):
         tuft(m, (x, y-.03, z), h*.3, h, 6, .017, IRIS, i*2)
@@ -482,7 +484,7 @@ CLAM = .312
 LIPS = (-.62, 0.0, .62)  # The angles where the lip is low and the water runs over.
 
 
-def valve(m, r, deep, inside, outside, folds=5, thick=.022, lift=.09, narrow=.74, tilt=O):
+def valve(m, r, deep, inside, outside, folds=5, ribs=0, thick=.022, lift=.09, narrow=.74, tilt=O):
     """Half of a giant clam, lying on its back with its hinge at -Z: a bowl with a deeply waved lip."""
     def wave(a):
         return cos(folds*a)
@@ -495,7 +497,8 @@ def valve(m, r, deep, inside, outside, folds=5, thick=.022, lift=.09, narrow=.74
         away *= 1+.075*fold
         y = deep*(1-(1-u)**.0*(1-u**2.1))-lift*fold*u**2
         ridge = .008*sin(26*u)*u
-        return away*sin(a), y+shift+(ridge if shift < 0 else 0), away*narrow*cos(a)
+        rib = ribs*(.5+.5*cos(2*folds*a))**.7*smooth(.12, .5, u)
+        return away*sin(a), y+shift+(ridge-rib if shift < 0 else 0), away*narrow*cos(a)
 
     def lay(shift, colors, up):
         def shade(u, v):
@@ -503,7 +506,8 @@ def valve(m, r, deep, inside, outside, folds=5, thick=.022, lift=.09, narrow=.74
             fold = wave(a)*smooth(.25, 1, u)
             if shift == 0:
                 return mul(mix(mix(tone(colors[0]), tone(colors[1]), smooth(.1, .8, u)), tone(colors[2]), smooth(.86, 1, u)*.8), .8+.24*u+.06*fold*-1)
-            return mul(mix(tone(colors[0]), tone(colors[1]), .5+.5*sin(26*u)), .72+.3*u-.1*fold)
+            q = mix(mix(tone(colors[0]), tone(colors[1]), .5+.5*sin(26*u)), tone("dc9f8c"), .55*smooth(.2, .9, sin(13*u+.6))*bool(ribs))
+            return mul(q, .72+.3*u-.1*fold+(.16*cos(2*folds*a) if ribs else 0)*smooth(.12, .5, u))
         skin(m, 26, 96, lambda u, v: place(max(u, .0005), v, shift), shade, (0, up, 0), wraps=False)
     first = len(m.points)
     lay(0, inside, 1)
@@ -527,10 +531,12 @@ def clam_fountain():
     valve(part, .5, .2, inside, outside)
     put(m, part, (0, .195, .03))
     part = Relief()
-    valve(part, .47, .19, inside, outside, lift=.075, narrow=.8)
+    valve(part, .47, .19, inside, outside, ribs=.03, lift=.075, narrow=.8)
     # The other half stands open behind it.
     put(m, part, (0, .3, -.3), lambda p: (p[0], p[1], p[2]+.29), spin(Y, pi), spin(X, pi/2-.3))
     first = len(m.points)
+    # The hinge that holds the two halves.
+    m.sweep([((-.2, .26, -.29), .002, .8), ((-.19, .26, -.295), .035, .85)]+[((-.15+.05*i, .265, -.31), .058+.009*(i % 2), .85+.12*(i % 2)) for i in range(7)]+[((.19, .26, -.295), .035, .85), ((.2, .26, -.29), .002, .8)], "b98f6c", 16, Y, soften=True)
     ball(m, (0, .415, .0), (.1, .1, .1), "f6efe6", 34)
     clean(m, first)
     # A coral, a starfish, and shells in the stones.
@@ -538,10 +544,14 @@ def clam_fountain():
         coral(m, (x, .06, z), h, a, i)
     starfish(m, (-.4, .15, .26), .11, unit((-.5, .8, .6)))
     whelk(m, (.36, .1, .36), (.8, .25, .5), .1, SHELLS[1])
-    scallop(m, (-.12, .035, .5), (0, .7, .7), (.2, .7, -.7), .1, SHELLS[0])
+    scallop(m, (-.25, .035, .5), (0, .7, .7), (.2, .7, -.7), .1, SHELLS[0])
     scallop(m, (.14, .03, .52), (.1, .8, .6), (-.5, .6, -.6), .075, SHELLS[2])
     for i, (x, z) in enumerate(((-.52, -.1), (.02, .57), (.3, .5), (-.32, .48), (-.45, -.33))):
         pebble(m, (x, .02, z), (.05, .032, .042), PEBBLES[i], i, i, moss=0)
+    for s in (-1, 1):
+        # Flat stones where the sides run over.
+        for i, (x, z, q) in enumerate(((.6, .18, .075), (.68, .1, .05), (.66, .27, .055), (.54, .26, .05))):
+            pebble(m, (s*x, .018, z), (q*1.1, .026, q), PEBBLES[(i+(s > 0)) % len(PEBBLES)], i, i+s, moss=0)
     tuft(m, (-.42, 0, -.28), .16, .4, 12, .014, ("a9b56a", "bcc47c", "98a85c"))
     tuft(m, (.3, 0, -.4), .12, .3, 9, .013, ("a9b56a", "bcc47c", "98a85c"), 2)
     save(m, "clam_fountain")
@@ -669,6 +679,9 @@ def log_spring():
     def ring(a, k, z):
         return k*wobble(a, z)*cos(a), y+k*wobble(a, z)*sin(a), z
     top, low = .5, -pi-.5
+
+    def brim(x, s):
+        return y+r*sin(top)+.002-(.05*(1-min(1, abs(x)/(r*.88))) if s > 0 else 0)
     first = len(part.points)
     skin(part, 16, 34, lambda u, v: ring(top+(low-top)*v, r*(1+.02*sin(5*u)), half*(2*u-1)),
          lambda u, v: mul(tone(BARK), .86+.1*sin(v*40+u*3)*.6+.09*sin(u*9)), ("heart", (0, y+.05, 0)), wraps=False)
@@ -684,11 +697,12 @@ def log_spring():
         first = len(part.points)
         for z, way in ((s*half, s), (s*(half-.06), -s)):
             def place(u, v, z=z):
-                p = ring(top+(low-top)*v, r*.99*max(u, .02), z)
-                return p[0], min(p[1], y+r*sin(top)+.004), p[2]
+                # Fanned out from the middle of the cut, which is lower where the water leaves.
+                p = ring(top+(low-top)*v, r*.99, z)
+                return p[0]*u, brim(0, s)*(1-u)+p[1]*u, z
             skin(part, 7, 34, place, lambda u, v: tone("e0b075", .9+.12*sin(u*24)), (0, 0, way), wraps=False)
         skin(part, 3, 34, lambda u, v: ring(top+(low-top)*v, r*.99, s*(half-.06*u)), lambda u, v: tone("a8794e", .95), ("heart", (0, y, 0)), wraps=False)
-        skin(part, 1, 8, lambda u, v: (r*.9*(2*v-1), y+r*sin(top)+.004, s*(half-.06*u)), lambda u, v: tone("dba468"), Y, wraps=False)
+        skin(part, 1, 8, lambda u, v: (r*.88*(2*v-1), brim(r*.88*(2*v-1), s), s*(half-.06*u)), lambda u, v: tone("dba468"), Y, wraps=False)
         plainly(part, first)
     put(m, part, (.06, 0, 0), spin(Y, pi/2))
     # Log bolsters with a saddle.
@@ -697,9 +711,13 @@ def log_spring():
         beam(m, (x, .075, -.24), (x, .075, .24), .15, .17, WALNUT, x, "lengthwise")
         for s in (-1, 1):
             pebble(m, (x+.02*s, .02, s*.27), (.07, .05, .05), PEBBLES[1], x+s, s, moss=.6)
-    # A bark lip that leads the overflow away.
+    # A half-round lip that leads the overflow away.
     first = len(m.points)
-    skin(m, 6, 8, lambda u, v: (.79+.09*u, .452-.02*u-.028*cos(pi*(v-.5)), .05*sin(pi*(v-.5))), lambda u, v: tone("c98f58", .75+.2*u), Y, wraps=False, back=.012)
+    for drop, side in ((0, Y), (.016, (0, -1, 0))):
+        skin(m, 6, 12, lambda u, v: (.735+.175*u, .472-.022*u-(.052+drop)*cos(pi*(v-.5)), (.064+drop)*sin(pi*(v-.5))), lambda u, v: tone("c08a55", .8+.2*u), side, wraps=False)
+    skin(m, 1, 12, lambda u, v: (.91, .45-(.052+.016*u)*cos(pi*(v-.5)), (.064+.016*u)*sin(pi*(v-.5))), lambda u, v: tone("dba468", 1.05), X, wraps=False)
+    for z in (-.072, .072):
+        rod(m, [(.735, .473, z), (.82, .462, z), (.914, .451, z)], .0095, "cf9a62", 8)
     plainly(m, first)
     # The spring post: a stripped trunk with a small roof, and a hart's face would be too much, so a carved flower.
     px = TAP[0]-.36
@@ -744,6 +762,7 @@ def log_spring():
     m = Relief()
     # The hollow is about this wide where the water stands.
     skin(m, 5, 20, lambda u, v: (.06+(half-.062)*(2*v-1), SPRING, .176*(2*u-1)), lambda u, v: tone(WATER), Y, wraps=False)
+    skin(m, 2, 6, lambda u, v: (.735+.178*v, SPRING-.001-.02*v*v, .053*(2*u-1)), lambda u, v: tone(WATER, 1.05), Y, wraps=False)
     clean(m)
     save(m, "log_spring_water")
 
@@ -782,16 +801,23 @@ def little_waterfall():
         s = .105+.02*sin(5*i+1)
         lay((x, .045, z), (s*1.2, s*.95, s), 520+i, i*1.1, .35, .2, 200)
     first = len(m.points)
-    skin(m, 4, 24, lambda u, v: (.66*u*sin(tau*v), .03, .26+.42*u*cos(tau*v)), lambda u, v: tone(WET, .6), Y)
+    skin(m, 7, 40, lambda u, v: (.76*u*sin(tau*v), .03+.075*u**5, .26+.5*u*cos(tau*v)), lambda u, v: tone(WET, .6+.3*u**4), Y)
     plainly(m, first)
+    for i in range(10):
+        # Small ones fill the gaps between them.
+        a = pi*(-.62+1.24*i/9)
+        pebble(m, (.74*sin(a), .07, .24+.47*cos(a)), (.045, .04, .04), PEBBLES[i % len(PEBBLES)], i, a, n=12, rows=7, moss=.4*(i % 3 == 0))
     # Two stones break the surface.
     pebble(m, (.27, .1, .42), (.07, .05, .055), PEBBLES[1], 2, .4, 16, 10, moss=.3)
     pebble(m, (-.3, .095, .38), (.05, .035, .045), PEBBLES[0], 4, 1.4, 14, 9)
     for i, (at, size, seed) in enumerate((((-.46, 1.12, -.36), (.13, .07, .1), 1), ((.45, 1.02, -.36), (.13, .07, .1), 2), ((-.6, .6, -.02), (.14, .07, .11), 3), ((.6, .55, -.03), (.14, .07, .12), 4), ((-.72, .3, .2), (.11, .06, .1), 5), ((.55, .11, .57), (.09, .05, .07), 6))):
         creep(m, at, size, seed)
-    fern(m, (-.36, .62, -.06), .34, 6, 1, .5, 3.4)
-    fern(m, (.4, .57, -.08), .36, 6, 4, -.3, 3.4)
-    fern(m, (.12, 1.16, -.52), .3, 7, 7)
+    creep(m, (-.5, .57, -.06), (.13, .07, .11), 11)
+    creep(m, (.52, .53, -.08), (.13, .07, .11), 12)
+    fern(m, (-.5, .57, -.09), .33, 6, 1, .3, 3.6)
+    fern(m, (.52, .53, -.11), .34, 6, 4, -.3, 3.6)
+    creep(m, (.33, 1.2, -.46), (.12, .06, .1), 13)
+    fern(m, (.33, 1.2, -.48), .28, 7, 7)
     fern(m, (-.86, .02, .0), .34, 6, 9, -1.0, 3.6)
     fern(m, (.86, .02, -.1), .3, 6, 11, 1.2, 3.6)
     for x, z in ((-.52, .4), (.52, .34)):
@@ -807,10 +833,7 @@ def little_waterfall():
     save(m, "little_waterfall")
     m = Relief()
 
-    def shore(a):
-        x, z = .6*sin(a), .26+.4*cos(a)
-        return x, z
-    skin(m, 7, 40, lambda u, v: (.62*u*sin(tau*v), FOOT_POOL, .27+.41*u*cos(tau*v)), lambda u, v: tone(WATER, 1.05-.1*u), Y)
+    skin(m, 7, 64, lambda u, v: (.69*u*sin(tau*v), FOOT_POOL, .27+.45*u*cos(tau*v)), lambda u, v: tone(WATER, 1.05-.1*u), Y)
     for y, z, w in LEDGES:
         # A thin film that runs to each lip.
         skin(m, 4, 6, lambda u, v: (w*(2*v-1)*(1+.1*sin(3*u)), y+.004-.004*u, z-.18*(1-u)), lambda u, v: tone(WATER, 1.05), Y, wraps=False)

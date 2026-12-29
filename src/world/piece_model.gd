@@ -315,7 +315,7 @@ static func create_free(piece: Dictionary) -> Node3D:
 	var length := snappedf(piece["length"], 0.02)
 	var key := "%s %.2f" % [kind.id, length]
 	if not _cache.has(key):
-		_cache[key] = _fence_run(kind.id, length) if RUNS.has(kind.id) else _fence_panel(length)
+		_cache[key] = ArrayMesh.new() if kind.id == DecorSpots.CHANNEL else _fence_run(kind.id, length) if RUNS.has(kind.id) else _fence_panel(length)
 	var model := Node3D.new()
 	var visual := Paint.part(model, _cache[key], Color.WHITE)
 	visual.material_override = painted_finish()

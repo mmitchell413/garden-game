@@ -774,7 +774,7 @@ func _aim_free() -> void:
 		_reason = garden.why_not_arrange(carrying, _stand, _turn)
 	else:
 		if held.placing == PieceKind.Placing.LINE:
-			var join := DecorSpots.joined(garden, _stand, inside)
+			var join := DecorSpots.joined(garden, _stand, inside, DecorSpots.JOIN_REACH, 0, held.id == DecorSpots.CHANNEL)
 			_stand = join[0]
 			if not _is_dragging():
 				_onward = join[1]
@@ -787,7 +787,7 @@ func _aim_free() -> void:
 		_fitting = garden.with_room(_planned)
 		_reason = garden.why_not_decorate(_planned, _fitting)
 		if _is_short() and _was_refused:
-			_reason = "Drag to where the fence should end"
+			_reason = "Drag to where %s should end" % ("the water" if held.id == DecorSpots.CHANNEL else "the fence")
 	if _reason == "":
 		_reason = _why_no_space()
 	if not piece and not carrying and not _is_dragging() and _reason != "":
@@ -1081,7 +1081,7 @@ func _free_prompt() -> String:
 			return _reason
 		var short := " (you have %d)" % _fitting.size() if kind().is_craft_only() and _fitting.size() == Session.garden.market.crafted.get(kind().id, 0) and _planned.size() > _fitting.size() else ""
 		return "%s   %d %s%s, %s" % ["{use_tool} again to build" if Settings.tap_to_hold else "Let go to build",
-			_fitting.size(), "panel" if _fitting.size() == 1 else "panels", short, _free_price()]
+			_fitting.size(), ("piece" if kind().id == DecorSpots.CHANNEL else "panel") + ("" if _fitting.size() == 1 else "s"), short, _free_price()]
 	var lines: Array[String] = []
 	if _reason == "":
 		var turn := "        {right_tool}   Turn it" if _onward == Vector3.ZERO and not kind().hangs else ""

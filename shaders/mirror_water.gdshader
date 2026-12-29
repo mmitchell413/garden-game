@@ -26,10 +26,15 @@ void fragment() {
 	vec2 sky = bounced.xz / max(bounced.y + 0.35, 0.1) + wobble * 0.05;
 	float glance = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	vec3 color = mix(garden_pigment(deep), garden_pigment(shallow), 0.35 + 0.5 * smoothstep(0.2, 0.8, wash) + 0.2 * glance);
-	float cloud = smoothstep(0.5, 0.72, value_noise(sky * 1.7 + drift * 0.3 + 3.0) * 0.7 + value_noise(sky * 4.3 + 8.0) * 0.3);
+	float cloud = smoothstep(0.52, 0.62, value_noise(sky * 1.9 + drift * 0.3 + 3.0) * 0.68 + value_noise(sky * 5.3 + 8.0) * 0.32);
 	color = mix(color, vec3(0.86, 0.93, 0.92), cloud * 0.55 * (1.0 - night));
 	// A darker rim, where the stones lean over it.
 	vec2 inside = vec2(1.08, 0.43) - abs(local.xz);
+	color *= mix(1.0, 0.86, smoothstep(0.1, 0.4, min(inside.x, inside.y)));
+	// Thin curls, as on the other small waters, but few and faint.
+	float curl = value_noise(at * 9.0 + drift * 1.2 + wobble);
+	float lines = (1.0 - smoothstep(0.01, 0.045, abs(curl - 0.52))) * smoothstep(0.5, 0.66, value_noise(at * 6.0 - drift + 5.0));
+	color = mix(color, vec3(0.8, 0.92, 0.9), 0.3 * lines * (1.0 - 0.7 * night));
 	color *= mix(0.72, 1.0, smoothstep(0.0, 0.09, min(inside.x, inside.y) + 0.02 * wash));
 	vec3 glow = vec3(0.0);
 	if (night > 0.01 && snow_cover < 0.45) {

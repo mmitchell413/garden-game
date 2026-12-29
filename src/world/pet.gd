@@ -763,7 +763,7 @@ static func _is_wet(at: Vector3, map: MapData) -> bool:
 
 ## Water that it never goes into, not even on its way.
 func _keeps_out(at: Vector3, map: MapData) -> bool:
-	return _is_wet(at, map)
+	return _is_wet(at, map) or WaterDecor.is_in_pool(at)
 
 
 ## Walls that are there for gnomes only.

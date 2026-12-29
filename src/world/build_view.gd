@@ -565,6 +565,7 @@ func show_free_ghost(planned: Array[Dictionary], fitting: Array[Dictionary]) -> 
 		_drop_ghost()
 		_ghost_look = look
 		_ghost = Node3D.new()
+		WaterDecor.plan = fitting
 		for piece in fitting:
 			var part := PieceModel.create_free(piece)
 			if PieceModel.PANES.has(piece["kind"]):

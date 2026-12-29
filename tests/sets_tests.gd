@@ -295,6 +295,7 @@ func _test_running_water() -> void:
 	garden.decorate("water_channel", corner, corner, PI / 2.0, false)
 	var third := garden.layout.next_id - 1
 	var pump := _put_down(garden, "hand_pump", _on_lawn(-2.4, 0))
+	var pool := _put_down(garden, "reflecting_pool", _on_lawn(3.4, 0))
 	Session.garden_replaced.emit()
 	await _frames(3)
 	for hour: float in [12.0, 23.0]:
@@ -304,17 +305,25 @@ func _test_running_water() -> void:
 		_equal(lilies._parts[1].visible, hour < 18.0, "lilies are open at noon and not at night: %.0f" % hour)
 		_equal(lilies._parts[2].visible, hour > 18.0, "and shut at night: %.0f" % hour)
 	Session.clock.hour = was
-	var pools := [first, second, third].map(func(id: int) -> int:
+	var pools := []
+	for id: int in [first, second, third]:
 		var channel := _decor_of(id)
 		channel._check()
-		return channel._caps.filter(func(cap: Node3D) -> bool: return cap.visible).size())
-	_equal(pools, [1, 1, 1], "a pool at each end and one in the corner, but none in a straight run")
+		pools.append([channel._laid[2][1], channel._laid[3][1]])
+	_equal(pools, [[true, false], [false, true], [true, false]], "a pool at each end and one in the corner, but none in a straight run")
+	_equal(_decor_of(second)._laid[3][2].size(), 2, "the pool in the corner has two mouths")
+	_check(_why_not(garden, "water_channel", _on_lawn(0.4, 2.2), false) != "", "channels do not lie across each other")
+	var before := garden.layout.next_id
+	_put_down(garden, "twig_fence", _on_lawn(-1.0, 4.4))
+	_equal(DecorSpots.joined(garden, _on_lawn(-0.1, 4.4), false, DecorSpots.JOIN_REACH, 0, true)[1], Vector3.ZERO, "water does not join a fence")
+	Session.take_back(before)
+	_check(WaterDecor.is_in_pool(_decor_of(pool).global_position) and not WaterDecor.is_in_pool(_on_lawn(0, 4.4)), "pets know where the pool is")
 	for i in 5:
 		_check(_play(pump), "the pump can be worked")
-		_equal(garden.layout.pieces[pump].get("step"), mini(i + 1, SetToys.TROUGH_FULL), "the trough fills: %d" % i)
+		_equal(garden.layout.pieces[pump].get("step"), mini(i + 1, SetToys.TROUGH_FULL + 1), "the trough fills, and then runs over: %d" % i)
 		for k in 20:
 			_skip_ahead()
-	for id: int in [tub, first, second, third, pump]:
+	for id: int in [tub, first, second, third, pump, pool]:
 		Session.take_back(id)
 	Session.games.clear()
 	await _frames(3)

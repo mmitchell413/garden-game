@@ -166,7 +166,7 @@ static func advance(kind: String, step: int, cue: int) -> int:
 		"fiddle_stand", "music_box", "pump_organ":
 			return step % TUNES[kind].size() + 1
 		"hand_pump":
-			return mini(step + 1, TROUGH_FULL)
+			return mini(step + 1, TROUGH_FULL + 1)
 		"boat_bowl":
 			return (step + 1) % (MOST_BOATS + 1)
 		"wishing_branch":

@@ -9,7 +9,9 @@ const BOXES: Dictionary[String, Array] = {
 		AABB(Vector3(-0.4, 0, -0.88), Vector3(0.8, 0.34, 1.76)),
 		AABB(Vector3(-0.68, 0, -0.68), Vector3(1.36, 0.34, 1.36)),
 		AABB(Vector3(-0.38, 0.3, -0.38), Vector3(0.76, 1.1, 0.76))],
-	"reflecting_pool": [AABB(Vector3(-1.23, 0, -0.58), Vector3(2.46, 0.15, 1.16))],
+	"reflecting_pool": [
+		AABB(Vector3(-1.23, 0, -0.58), Vector3(2.46, 0.15, 0.15)), AABB(Vector3(-1.23, 0, 0.43), Vector3(2.46, 0.15, 0.15)),
+		AABB(Vector3(-1.23, 0, -0.43), Vector3(0.15, 0.15, 0.86)), AABB(Vector3(1.08, 0, -0.43), Vector3(0.15, 0.15, 0.86))],
 	"lily_tub": [AABB(Vector3(-0.4, 0, -0.4), Vector3(0.8, 0.43, 0.8))],
 	"hand_pump": [
 		AABB(Vector3(-0.66, 0, -0.14), Vector3(0.28, 1.35, 0.28)),
