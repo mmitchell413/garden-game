@@ -35,6 +35,7 @@ func _ready() -> void:
 	_test_planters()
 	_test_water()
 	_test_seasons()
+	_test_signs()
 	Session.start_solo(GnomeProfile.create("Moss", 0))
 	_world = World.new()
 	add_child(_world)
@@ -270,6 +271,44 @@ func _seasonal(id: String) -> SeasonDecor:
 	add_child(decor)
 	decor.setup(0, DecorSpots.create(PieceKind.find(id), Vector3.ZERO, 0.0, false))
 	return decor
+
+
+func _test_signs() -> void:
+	for id: String in ["gnome_statue", "stone_cat", "carved_bear", "driftwood_whale", "stone_crane", "mountain_goat"] + SignDecor.SIGNS:
+		var kind := PieceKind.find(id)
+		_check(kind and not kind.craft.is_empty() and kind.cost == 0 and kind.shelf == "statues", id + " is made")
+		_check(ToolIcons.item(id) != null, id + " has a picture")
+		_check(SetSolids.BOXES.has(id), id + " is not walked through")
+		_put_down(Garden.new(), id, _on_lawn(0, 0))
+	for i in SignDecor.WEATHERS + SignDecor.CAPTIONS.size():
+		_check(ResourceLoader.exists("res://assets/models/structures/chalk_%d.glb" % i), "chalk drawing %d" % i)
+	_equal(SignDecor.WEATHERS, DayWeather.NAMES.size(), "a drawing for every weather")
+	_equal(SignDecor.CAPTIONS.size() + 1, SetToys.CHALKINGS, "words below every drawing")
+	for i in SetToys.SIGN_PICTURES:
+		_check(ResourceLoader.exists("res://assets/models/structures/hanging_sign_picture_%d.glb" % i), "picture %d" % i)
+	_equal(SignDecor.ARM_TURNS.size(), Place.all().size() - 1, "an arm for every other garden")
+	var garden := Garden.new()
+	garden.market.coins = 500
+	var marker := _put_down(garden, "plant_marker", _on_lawn(0, 0))
+	var piece: Dictionary = garden.layout.pieces[marker]
+	_check(SetToys.why_not(garden, marker) != "", "nothing to show in an empty garden")
+	_equal(SignDecor.beside(garden, piece), "", "and nothing beside it")
+	var flat := DecorSpots.flat(piece["stand"])
+	garden.plants[901] = {"species": "tomato", "spot": flat + Vector2(1.0, 0.0)}
+	garden.plants[902] = {"species": "basil", "spot": flat + Vector2(0.5, 0.0)}
+	garden.plants[903] = {"species": "carrot", "spot": flat + Vector2(9.0, 0.0)}
+	_equal(SignDecor.beside(garden, piece), "basil", "it shows what grows nearest")
+	_equal(SetToys.why_not(garden, marker), "", "it can show something else")
+	var shown: Array[String] = []
+	for i in 4:
+		piece["shows"] = SignDecor.next_plant(garden, piece)
+		shown.append(piece["shows"])
+	_equal(shown, ["carrot", "tomato", "", "carrot"] as Array[String], "every other plant takes a turn, then its neighbor again")
+	piece["shows"] = "tomato"
+	garden.take_back(marker)
+	garden.decorate("plant_marker", _on_lawn(0, 0), _on_lawn(0, 0), 0.0, false)
+	_equal(garden.layout.pieces[garden.layout.next_id - 1].get("shows"), "tomato", "what was chosen is still on it when it is unpacked")
+	garden.plants.clear()
 
 
 func _test_water() -> void:
@@ -632,9 +671,9 @@ func _test_keeping() -> void:
 func _test_packing() -> void:
 	var garden := Garden.new()
 	garden.market.nights = 60
-	for id: String in ["topiary_hare", "wishing_branch"]:
+	for id: String in ["topiary_hare", "wishing_branch", "chalkboard", "hanging_sign"]:
 		var piece := _put_down(garden, id, _on_lawn(0, 0))
-		garden.layout.pieces[piece]["step"] = 4 if id == "wishing_branch" else 0
+		garden.layout.pieces[piece]["step"] = 0 if id == "topiary_hare" else 4
 		if id == "topiary_hare":
 			garden.layout.pieces[piece]["since"] = 10
 		garden.take_back(piece)
@@ -643,7 +682,7 @@ func _test_packing() -> void:
 		garden.market.nights = 65
 		garden.decorate(id, _on_lawn(1, 0), _on_lawn(1, 0), 0.0, false)
 		var again := garden.layout.pieces[garden.layout.next_id - 1]
-		_equal(again.get("step", 0), 4 if id == "wishing_branch" else 0, "%s has what hung on it" % id)
+		_equal(again.get("step", 0), 0 if id == "topiary_hare" else 4, "%s has what hung on it" % id)
 		if id == "topiary_hare":
 			_equal(65 - again["since"], 50, "and is as old as before")
 		_check(not garden.market.packed.has(id), "which is only used once")
@@ -692,6 +731,12 @@ func _test_playing() -> void:
 			_equal(SetToys.water_near(garden, garden.layout.pieces[piece]).size(), 1, "the pond is near")
 			Session.garden_replaced.emit()
 			await _frames(3)
+		if id == "plant_marker":
+			_check(not _play(piece), "nothing grows here to show")
+			var bed := Vector2(Layout.FIRST_BED.position) + Vector2(1.5, 1.5)
+			garden.market.seeds["tomato"] = 1
+			garden.use(Garden.Tool.SHOVEL, bed)
+			garden.use(Garden.Tool.TROWEL, bed, "tomato")
 		if id in SetToys.SEATED:
 			_check(not _play(piece), "%s is not played standing" % id)
 			Session.sit(piece, 0)

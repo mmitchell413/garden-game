@@ -1145,6 +1145,8 @@ static func from_dictionary(raw: Dictionary) -> Market:
 				for one: Dictionary in kept:
 					if one.has("paint") and not (one["paint"] is String and PieceKind.coat_of(one["paint"]).a > 0.0 and PieceKind.find(kind_id).takes_paint):
 						one.erase("paint")
+					if one.has("shows") and not (one["shows"] is String and Species.find(one["shows"])):
+						one.erase("shows")
 				market.packed[kind_id] = kept.slice(-market.crafted[kind_id])
 	if raw.get("butterflies") is int and raw.butterflies >= 0 and raw.butterflies < (1 << WINGS.IDS.size()):
 		market.butterflies = raw.butterflies

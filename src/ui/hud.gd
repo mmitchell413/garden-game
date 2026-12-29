@@ -853,6 +853,9 @@ func _prompt_top() -> float:
 		return minf(176.0, lowest) if _toolbar.visible else 176.0
 	if _hive or _story_spot != "" or _belt.indoors():
 		return 132.0
+	if Session.aiming.x and Session.garden.layout.pieces.get(Session.aiming.x, {}).get("kind", "") in SignDecor.SIGNS:
+		# What is on the sign has to stay in view while it is chosen.
+		return 176.0
 	return 104.0 if _belt.node_target else 26.0
 
 

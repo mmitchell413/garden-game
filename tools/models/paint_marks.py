@@ -231,7 +231,7 @@ MARKS = {
     "potting_shed": upright_boards, "potting_shed_roof": upright_boards, "covered_bench": cream_timber, "covered_bench_roof": cream_timber,
     "pergola": cream_timber, "pergola_roof": cream_timber, "gazebo": cream_timber, "gazebo_roof": cream_timber, "greenhouse": cream_timber, "greenhouse_roof": cream_timber,
     "beach_hut": blue_boards, "beach_hut_roof": blue_boards, "square_tub": cream_box, "flower_box": cream_box,
-    "hand_pump": cream_timber, "arched_bridge": rails, "lemonade_stand": painted_front, "harvest_cart": painted_front,
+    "hand_pump": cream_timber, "arched_bridge": rails, "chalkboard": painted_front, "hanging_sign": cream, "lemonade_stand": painted_front, "harvest_cart": painted_front,
 }
 
 
