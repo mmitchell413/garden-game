@@ -51,7 +51,7 @@ const LIGHT_HEIGHTS: Dictionary[String, float] = {"fire_ring": FIRE_LIGHT, "ston
 	"can_lamp": 0.42, "jar_tree": 0.6, "fern_light": 0.38, "lily_lamp": 0.66, "gnome_lamp": 0.3, "snail_lamp": 0.36,
 	"candle_stump": 0.72, "glow_arch": 1.6, "acorn_line": 1.15, "dandelion_lamp": 1.0, "twin_sconce": 0.4, "star_lantern": -1.21,
 	"teacup_chandelier": -1.15, "candle_wheel": -1.06, "toadstool_lamp": 0.35, "patchwork_lamp": 1.05, "honey_lamp": 0.2, "moon_sconce": 0.29,
-	"tea_house": 1.5, "mountain_shelter": 0.6}
+	"tea_house": 1.5, "mountain_shelter": 0.6, "trimmed_fir": 1.05}
 ## Where it shines from when that is not above the middle, in the space of the piece.
 const LIGHT_ASIDE: Dictionary[String, Vector3] = {"bluebell_lamp": Vector3(0.345, 0.0, 0.0), "stone_hearth": Vector3(0.0, 0.0, 0.5), "seed_lights": Vector3(0.0, 0.0, 0.3),
 	"clay_oven": Vector3(0.0, 0.0, 0.55), "toadstool_house": Vector3(0.0, 0.0, 0.6), "acorn_house": Vector3(0.0, 0.0, 0.55), "teapot_house": Vector3(0.0, 0.0, 0.6),
@@ -62,7 +62,7 @@ const LIGHT_ASIDE: Dictionary[String, Vector3] = {"bluebell_lamp": Vector3(0.345
 	"fern_light": Vector3(-0.02, 0.0, 0.28), "lily_lamp": Vector3(0.0, 0.0, 0.05), "gnome_lamp": Vector3(0.0, 0.0, 0.44), "snail_lamp": Vector3(-0.05, 0.0, 0.36),
 	"candle_stump": Vector3(0.0, 0.0, 0.12), "acorn_line": Vector3(0.0, 0.0, 0.28), "dandelion_lamp": Vector3(0.02, 0.0, 0.48), "twin_sconce": Vector3(0.0, 0.0, 0.2),
 	"toadstool_lamp": Vector3(0.0, 0.0, 0.38), "patchwork_lamp": Vector3(0.0, 0.0, 0.52), "honey_lamp": Vector3(-0.03, 0.0, 0.33), "moon_sconce": Vector3(0.0, 0.0, 0.25),
-	"tea_house": Vector3(0.0, 0.0, 0.3), "mountain_shelter": Vector3(-1.3, 0.0, 0.0)}
+	"tea_house": Vector3(0.0, 0.0, 0.3), "mountain_shelter": Vector3(-1.3, 0.0, 0.0), "trimmed_fir": Vector3(0.0, 0.0, 0.95)}
 ## Those that do not shine like a candle.
 const LIGHT_TINTS: Dictionary[String, Color] = {"foxfire_log": Color("9fe0a8"), "firefly_jar": Color("e6ef8e"), "jar_garden": Color("e6ef8e"),
 	"crescent_lamp": Color("ffe6b0"), "glowcaps": Color("8fdbe6"), "lily_lamp": Color("ffc6b0"), "dandelion_lamp": Color("f4e6c0"),
@@ -70,9 +70,9 @@ const LIGHT_TINTS: Dictionary[String, Color] = {"foxfire_log": Color("9fe0a8"), 
 	"shepherd_lantern": Color("ffc88a"), "sunflower_lamp": Color("ffc88a"), "skep_lamp": Color("ffc88a"), "acorn_lantern": Color("ffc88a"), "can_lamp": Color("ffc88a"),
 	"jar_tree": Color("ffc88a"), "fern_light": Color("e6e58c"), "gnome_lamp": Color("ffc88a"), "candle_stump": Color("ffc88a"), "glow_arch": Color("ffc88a"),
 	"acorn_line": Color("ffc88a"), "twin_sconce": Color("ffc88a"), "star_lantern": Color("ffc88a"), "teacup_chandelier": Color("ffc88a"), "candle_wheel": Color("ffc88a"),
-	"patchwork_lamp": Color("ffc88a"), "moon_sconce": Color("ffc88a")}
+	"patchwork_lamp": Color("ffc88a"), "moon_sconce": Color("ffc88a"), "trimmed_fir": Color("ffc88a")}
 ## Tall poles with something hung between them.
-const STRUNG: Array[String] = ["lantern_line", "acorn_line", "wool_bunting", "bunting"]
+const STRUNG: Array[String] = ["lantern_line", "acorn_line", "wool_bunting", "bunting", "season_garland"]
 ## Lights with something right beside them. They fade slowly from a gentle start, because one that
 ## fades as fast as a lamp post's is far too bright up close.
 const SMALL_LIGHTS: Array[String] = ["candle_cluster", "carved_pumpkin", "shell_lamp", "lantern_line", "bamboo_torch", "bluebell_lamp",
@@ -80,13 +80,13 @@ const SMALL_LIGHTS: Array[String] = ["candle_cluster", "carved_pumpkin", "shell_
 	"toadstool_house", "acorn_house", "teapot_house", "birch_tower", "root_door", "stump_stair", "skirting_door", "book_stairs",
 	"shepherd_lantern", "crescent_lamp", "sunflower_lamp", "glowcaps", "skep_lamp", "acorn_lantern", "can_lamp",
 	"jar_tree", "fern_light", "lily_lamp", "gnome_lamp", "snail_lamp", "candle_stump", "glow_arch",
-	"acorn_line", "dandelion_lamp", "twin_sconce", "toadstool_lamp", "patchwork_lamp", "honey_lamp", "moon_sconce"]
+	"acorn_line", "dandelion_lamp", "twin_sconce", "toadstool_lamp", "patchwork_lamp", "honey_lamp", "moon_sconce", "trimmed_fir"]
 ## How strong they are, where that is less than others. People set these in rows, or many together.
 const LIGHT_POWER: Dictionary[String, float] = {
 	"shepherd_lantern": 0.71, "crescent_lamp": 0.42, "sunflower_lamp": 0.71, "glowcaps": 0.6, "skep_lamp": 0.71, "acorn_lantern": 0.71, "can_lamp": 0.71,
 	"jar_tree": 0.71, "fern_light": 0.55, "lily_lamp": 0.37, "gnome_lamp": 0.41, "snail_lamp": 0.34, "candle_stump": 0.71, "glow_arch": 0.71,
 	"acorn_line": 0.61, "dandelion_lamp": 0.51, "twin_sconce": 0.59, "star_lantern": 0.85, "teacup_chandelier": 0.94, "candle_wheel": 1.02, "toadstool_lamp": 0.51,
-	"patchwork_lamp": 0.71, "honey_lamp": 0.42, "moon_sconce": 0.42}
+	"patchwork_lamp": 0.71, "honey_lamp": 0.42, "moon_sconce": 0.42, "trimmed_fir": 0.85}
 ## A fire in the wall lights the floor and the faces before it, not the stones around it.
 const HEARTH_LIGHT := Color("ffa65c")
 ## Fires are lit once it is this dark, from 0 to 1.
@@ -958,7 +958,7 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			Props.add_box(body, Vector3(0.14, 1.2, 0.14), Vector3.UP * 0.6)
 		"little_human":
 			Props.add_box(body, Vector3(0.28, 0.6, 0.5), Vector3.UP * 0.3)
-		"willow_mat", "cone_garland", "pebble_mosaic", "wool_rug", "corn_dolly":
+		"willow_mat", "cone_garland", "pebble_mosaic", "wool_rug", "corn_dolly", "season_wreath":
 			pass
 		"tea_table":
 			Props.add_box(body, Vector3(0.7, 0.44, 0.7), Vector3.UP * 0.22)
@@ -1040,7 +1040,7 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			Props.add_box(body, Vector3(0.42, 0.36, 0.42), Vector3.UP * 0.18)
 		"shell_lamp":
 			Props.add_box(body, Vector3(0.3, 0.36, 0.3), Vector3.UP * 0.18)
-		"lantern_line", "acorn_line", "wool_bunting":
+		"lantern_line", "acorn_line", "wool_bunting", "bunting", "season_garland":
 			# Only the poles, so that everybody can walk below.
 			for side in [-1, 1]:
 				Props.add_box(body, Vector3(0.09, 1.4, 0.09), Vector3(piece["length"] / 2.0 * side, 0.7, 0))

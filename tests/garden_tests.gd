@@ -691,7 +691,7 @@ func _test_paint() -> void:
 		for ingredient in paint.craft:
 			_check(RawMaterial.find(ingredient) != null or Species.find(ingredient) != null, "%s is made of %s" % [paint.id, ingredient])
 	var paintable := PieceKind.all().filter(func(kind: PieceKind) -> bool: return kind.takes_paint)
-	_equal(paintable.size(), 37, "pieces that take paint")
+	_equal(paintable.size(), 39, "pieces that take paint")
 	for kind: PieceKind in paintable:
 		var visual := PieceModel.create(kind, kind.size).get_child(0) as MeshInstance3D
 		var bare := 0
@@ -915,7 +915,7 @@ func _test_special_materials() -> void:
 		_check(hidden.all(opened.is_discovered), "they stay known when the %s is used up and the garden saved" % kind.title)
 	var both := Market.new()
 	both.materials = {"shells": 4, "beeswax": 1}
-	_equal(both.recipes_brought_by("beeswax").size(), 13, "a shell lamp that is known already is not new")
+	_equal(both.recipes_brought_by("beeswax").size(), 14, "a shell lamp that is known already is not new")
 	for place in Place.all():
 		var wilds := WildNodes.new()
 		wilds.scatter(place.map(), 5, 31)

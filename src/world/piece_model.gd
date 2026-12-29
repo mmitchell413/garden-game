@@ -56,16 +56,17 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"log_gate", "iron_gate", "driftwood_gate", "bamboo_gate", "stone_gate",
 	"potting_shed", "covered_bench", "pergola", "gazebo", "greenhouse", "beach_hut", "tea_house", "mountain_shelter",
 	"log_trough", "flower_basket", "pedestal_urn", "square_tub", "rowboat_planter", "pot_stand", "stone_sink", "flower_box",
-	"tiered_fountain", "reflecting_pool", "lily_tub", "hand_pump", "clam_fountain", "spout_basin", "log_spring", "little_waterfall", "arched_bridge"]
+	"tiered_fountain", "reflecting_pool", "lily_tub", "hand_pump", "clam_fountain", "spout_basin", "log_spring", "little_waterfall", "arched_bridge",
+	"season_wreath", "egg_tree", "kite", "lemonade_stand", "corn_stook", "harvest_cart", "trimmed_fir", "winter_sled"]
 ## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
 ## except where one fills a whole panel.
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
-	"bamboo_screen": 0.8, "pebble_path": 0.8, "twig_fence": 0.4, "reed_screen": 0.8, "rain_gutter": 0.8, "water_channel": 0.8, "lantern_line": DecorSpots.PANEL, "acorn_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL,
+	"bamboo_screen": 0.8, "pebble_path": 0.8, "twig_fence": 0.4, "reed_screen": 0.8, "rain_gutter": 0.8, "water_channel": 0.8, "lantern_line": DecorSpots.PANEL, "acorn_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL, "season_garland": DecorSpots.PANEL, "bunting": DecorSpots.PANEL,
 	"log_rails": DecorSpots.PANEL, "iron_railings": DecorSpots.PANEL, "rope_posts": DecorSpots.PANEL, "box_hedge": DecorSpots.PANEL, "bamboo_hoops": 0.8, "river_stones": 0.8}
 const FLAME := preload("res://assets/models/structures/fire_flame.glb")
 const CANDLE_FLAME := preload("res://assets/models/structures/candle_flame.glb")
 ## These burn with one small flame on each wick.
-const CANDLES: Array[String] = ["candle_cluster", "candle_stump", "twin_sconce", "candle_wheel"]
+const CANDLES: Array[String] = ["candle_cluster", "candle_stump", "twin_sconce", "candle_wheel", "trimmed_fir"]
 ## A fire as wide as a hearth.
 const HEARTH_FLAME := preload("res://assets/models/structures/hearth_flame.glb")
 ## What burns at dusk: where each flame stands, and with W its size.
@@ -73,6 +74,7 @@ const FIRES: Dictionary[String, Array] = {
 	"fire_ring": [Vector4(0.0, 0.0, 0.0, 1.0)], "cone_torch": [Vector4(0.0, 1.12, 0.0, 1.05)], "clay_stove": [Vector4(0.0, 0.2, 0.1, 0.42)],
 	"bamboo_torch": [Vector4(0.0, 1.27, 0.0, 0.8)],
 	"candle_cluster": [Vector4(-0.049, 0.232, -0.03, 0.088), Vector4(0.076, 0.167, -0.035, 0.083), Vector4(0.011, 0.117, 0.075, 0.083)],
+	"trimmed_fir": [Vector4(0.093, 0.614, 0.461, 0.07), Vector4(0.479, 0.654, 0.034, 0.07), Vector4(0.201, 0.604, -0.425, 0.07), Vector4(-0.330, 0.644, -0.348, 0.07), Vector4(-0.415, 0.594, 0.220, 0.07), Vector4(0.266, 0.954, 0.211, 0.07), Vector4(0.254, 0.994, -0.227, 0.07), Vector4(-0.150, 0.944, -0.305, 0.07), Vector4(-0.326, 1.004, 0.096, 0.07), Vector4(0.062, 1.294, 0.201, 0.07), Vector4(0.120, 1.324, -0.160, 0.07), Vector4(-0.200, 1.284, -0.065, 0.07)],
 	"camp_kettle": [Vector4(0.0, 0.06, 0.0, 0.34)],
 	"mountain_shelter": [Vector4(-1.4, 0.2, -0.86, 0.8), Vector4(-1.28, 0.18, -0.78, 0.55)],
 	"stone_hearth": [Vector4(0.0, 0.19, -0.03, 1.0), Vector4(0.03, 0.18, 0.06, 0.66)],

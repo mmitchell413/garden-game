@@ -34,6 +34,7 @@ func _ready() -> void:
 	_test_buildings()
 	_test_planters()
 	_test_water()
+	_test_seasons()
 	Session.start_solo(GnomeProfile.create("Moss", 0))
 	_world = World.new()
 	add_child(_world)
@@ -222,6 +223,48 @@ func _test_planters() -> void:
 
 ## In through the door of every building and up its step, and no further than its back wall.
 ## Ten water features, and the water channel that runs below a bridge.
+## Ten decorations for the seasons. Some of them change by themselves.
+func _test_seasons() -> void:
+	for id: String in ["season_wreath", "season_garland", "bunting", "egg_tree", "kite", "lemonade_stand", "corn_stook", "harvest_cart", "trimmed_fir", "winter_sled"]:
+		var kind := PieceKind.find(id)
+		_check(kind and not kind.craft.is_empty() and kind.cost == 0 and kind.shelf == "seasons", id + " is made, whatever the season")
+		_check(ToolIcons.item(id) != null, id + " has a picture")
+	var day := Session.clock.day
+	var worn := {}
+	for season in 4:
+		Session.clock.day = 1 + season * GardenCalendar.DAYS_PER_SEASON
+		for id: String in ["season_wreath", "season_garland", "lemonade_stand"]:
+			var decor := _seasonal(id)
+			_equal(SeasonDecor.season_now(), season, "a day in each season")
+			worn[id + str(season)] = decor._parts[0].mesh
+			decor.free()
+	Session.clock.day = day
+	for id: String in ["season_wreath", "season_garland"]:
+		for season in 4:
+			_check(worn[id + str(season)] != worn[id + str((season + 1) % 4)], id + " changes with the season")
+	_check(worn["lemonade_stand0"] == worn["lemonade_stand1"] and worn["lemonade_stand2"] == worn["lemonade_stand3"] and worn["lemonade_stand1"] != worn["lemonade_stand2"], "lemonade while it is warm, cocoa while it is cold")
+	var tree := _seasonal("egg_tree")
+	_equal(tree._parts.size(), SeasonDecor.EGGS.size(), "an egg on every twig")
+	tree.free()
+	var kite := _seasonal("kite")
+	kite._id = 1
+	kite._flight = 0.0
+	kite._fly(0.0)
+	var low: float = kite._part.position.y
+	kite._flight = 1.0
+	kite._fly(0.0)
+	_check(kite._part.position.y > low + 2.0 and low > 1.5, "the kite climbs with the wind: %.1f to %.1f" % [low, kite._part.position.y])
+	_check(kite._bows[SeasonDecor.BOWS - 1].position.y > 1.5, "its tail stays off the ground")
+	kite.free()
+
+
+func _seasonal(id: String) -> SeasonDecor:
+	var decor := MovingDecor.create(PieceKind.find(id)) as SeasonDecor
+	add_child(decor)
+	decor.setup(0, DecorSpots.create(PieceKind.find(id), Vector3.ZERO, 0.0, false))
+	return decor
+
+
 func _test_water() -> void:
 	_equal(WaterDecor.FEATURES.size(), 10, "ten water features")
 	for id in WaterDecor.FEATURES:

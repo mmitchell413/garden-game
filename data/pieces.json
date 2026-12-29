@@ -1139,6 +1139,46 @@
 		"name": "arched bridge", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.0, "foot": [1.06, 2.4], "paint": true, "leans": true,
 		"cost": 0, "craft": {"wood": 9, "willow": 2}, "note": "Up one side and down the other. A water channel fits underneath."
 	},
+	"season_wreath": {
+		"name": "season wreath", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "hangs": true, "tall": 0.65, "foot": [0.64, 0.18],
+		"cost": 0, "craft": {"willow": 3, "pinecone": 1}, "note": "Blossom in spring, berries in summer, oak leaves in autumn and fir in winter. It changes by itself. Hangs on a wall of the cottage."
+	},
+	"season_garland": {
+		"name": "season garland", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "line", "outdoors": true, "fence": true, "tall": 1.5, "foot": [1.6, 0.24],
+		"cost": 0, "craft": {"willow": 2}, "note": "Drag it along a path. It wears whatever the season has to give."
+	},
+	"bunting": {
+		"name": "party bunting", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "line", "outdoors": true, "fence": true, "tall": 1.6, "foot": [1.6, 0.16],
+		"cost": 0, "craft": {"wood": 1, "willow": 1}, "note": "Striped, spotted and checked flags on candy-cane poles. No party needed."
+	},
+	"egg_tree": {
+		"name": "egg tree", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "tall": 1.15, "foot": [0.62, 0.62],
+		"cost": 0, "craft": {"willow": 2, "clay": 2}, "note": "Painted eggs on budding branches, for the first warm mornings. They swing in the breeze."
+	},
+	"kite": {
+		"name": "kite", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "tall": 0.75, "foot": [0.44, 0.4],
+		"cost": 0, "craft": {"wood": 2, "willow": 2}, "note": "Tied to a stake, so your hands stay free. The harder it blows, the higher it goes."
+	},
+	"lemonade_stand": {
+		"name": "lemonade stand", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "tall": 1.98, "foot": [1.8, 1.0], "paint": true,
+		"cost": 0, "craft": {"wood": 7, "clay": 2}, "note": "Cold lemonade in spring and summer, hot cocoa in autumn and winter."
+	},
+	"corn_stook": {
+		"name": "corn stook", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "tall": 1.4, "foot": [1.0, 0.98],
+		"cost": 0, "craft": {"corn": 3, "willow": 1}, "note": "Tied up after the harvest. The crow came with it and will not say why."
+	},
+	"harvest_cart": {
+		"name": "harvest cart", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "leans": true, "tall": 1.1, "foot": [1.7, 0.96], "paint": true,
+		"cost": 0, "craft": {"wood": 6, "pumpkin": 2}, "note": "More pumpkins than anybody could eat, and a few apples for the road."
+	},
+	"trimmed_fir": {
+		"name": "trimmed fir", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "tall": 1.9, "foot": [1.16, 1.16],
+		"cost": 0, "craft": {"wood": 4, "pinecone": 4, "beeswax": 1}, "note": "Berries, popped corn and wooden stars. Its candles light up at dusk."
+	},
+	"winter_sled": {
+		"name": "winter sled", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "seats": [[0, 0.3, 0.08, 0]], "leans": true, "tall": 0.5, "foot": [0.56, 1.36],
+		"cost": 0, "craft": {"wood": 4, "pinecone": 2}, "note": "There is room for one, and for the blanket. Sit down and dream of a hill."
+	},
 	"topiary_snail": {
 		"name": "box snail", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "yard", "outdoors": true, "tall": 1.08, "foot": [0.96, 0.72],
 		"cost": 0, "craft": {"willow": 3, "wood": 2}, "note": "A willow frame today. The hedge needs about two months to become a snail."
