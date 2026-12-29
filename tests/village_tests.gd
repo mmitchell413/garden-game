@@ -15,11 +15,12 @@ func _check(ok: bool, what: String) -> void:
 ## All of them, or only the ones named after "--", such as "winter".
 func _ready() -> void:
 	var tests := {"days": _test_days, "visits": _test_visits, "meeting": _test_meeting, "cards": _test_cards, "talk": _test_talk,
-		"wheels": _test_wheels, "letters": _test_letters, "evenings": _test_evenings, "winter": _test_winter}
+		"wheels": _test_wheels, "letters": _test_letters, "evenings": _test_evenings, "winter": _test_winter,
+		"pad": _test_pad}
 	var named := OS.get_cmdline_user_args()
 	for test: String in tests:
 		if named.is_empty() or test in named:
-			tests[test].call()
+			await tests[test].call()
 	print("%d checks, %d failed" % [checks, failures])
 	get_tree().quit(1 if failures else 0)
 
@@ -550,3 +551,136 @@ func _test_winter() -> void:
 	post.deliver(Session.weather.on(winter + 30), Place.HOME, 221, market)
 	_check(post.letters[0].id != "catalog_seeds", "only once")
 	Session.leave(false)
+
+
+## A controller gets to every button of every card, and left and right stay in the row.
+func _test_pad() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var market := Session.garden.market
+	market.coins = 5000
+	market.add_produce("radish", 9, 1.0)
+	market.add_produce("pea", 9, 1.0)
+	for id: String in NeighborDay.HOURS:
+		market.folk.met[id] = true
+		market.requests[id] = {"species": "radish", "count": 2, "coins": 30, "gift": ""}
+	market.stories["wren"] = TalkCard.STORIES.RESTORED
+	Session.clock.hour = 12.0
+	var talk := TalkCard.new()
+	add_child(talk)
+	for day: int in [1, 3, 7]:
+		Session.clock.day = day
+		for id: String in NeighborDay.HOURS:
+			talk.open(id)
+			await _walk_card(talk, "%s on day %d" % [id, day])
+			if day == 7 and id == "wren":
+				_press(talk, "teach them")
+				await _walk_card(talk, "choosing a flag")
+			if day == 7 and id == "bramble":
+				_press(talk, "Join for tea")
+				await _walk_card(talk, "tea with Bramble")
+				talk.step_back()
+			talk._toggle_story()
+			await _walk_card(talk, id + "'s story")
+			talk.step_back()
+			talk.close()
+	talk.free()
+	var stall := StallCard.new()
+	add_child(stall)
+	for id: String in NeighborDay.HOURS:
+		stall.open(id)
+		await _walk_card(stall, id + "'s stall")
+		stall.close()
+	stall.free()
+	var travel := TravelCard.new()
+	add_child(travel)
+	travel.open()
+	await _walk_card(travel, "the Mole Road")
+	travel._asked = "prairie"
+	travel._price = Place.find("prairie").cost
+	travel._balance = market.coins
+	travel.refresh()
+	await _walk_card(travel, "opening a garden", 2)
+	travel.close()
+	travel.free()
+	var mail := MailCard.new()
+	add_child(mail)
+	for id: String in ["pie", "teasel_1"]:
+		market.post.letters.push_front({"id": id, "day": 1 + market.post.letters.size(), "place": Place.HOME, "then": 0, "name": "carrot"})
+	market.post.pending["coins"] = 5
+	mail.open()
+	await _walk_card(mail, "the mailbox")
+	mail.close()
+	mail.free()
+	var festival := FestivalCard.new()
+	add_child(festival)
+	for season in 4:
+		Session.clock.day = _festival_day(season)
+		festival.open()
+		await _walk_card(festival, "the festival evening of season %d" % season)
+		festival.close()
+	festival.free()
+	var flag := SignalCard.new()
+	add_child(flag)
+	flag.open("SMS")
+	await _walk_card(flag, "the wind wheels")
+	flag.close()
+	flag.free()
+	var naming := NameCard.new()
+	add_child(naming)
+	naming.open(Variety.find(OwnBloom.write("dahlia", Color.RED, Color.WHITE, "pompom")))
+	await _walk_card(naming, "naming a flower")
+	naming.close()
+	naming.free()
+	Session.leave(false)
+
+
+func _festival_day(season: int) -> int:
+	for day in range(1, GardenCalendar.DAYS_PER_YEAR + 1):
+		if GardenCalendar.season_of(day) == season and GardenCalendar.festival_open(day):
+			return day
+	return 1
+
+
+## Goes everywhere the D-pad leads from where the card opens. With a limit, only that many
+## buttons have to be in reach, for a question that closes when you leave it.
+func _walk_card(card: Control, what: String, least := 0) -> void:
+	for i in 3:
+		await get_tree().process_frame
+	var ways := {JOY_BUTTON_DPAD_UP: "up", JOY_BUTTON_DPAD_DOWN: "down", JOY_BUTTON_DPAD_LEFT: "left", JOY_BUTTON_DPAD_RIGHT: "right"}
+	var start := get_viewport().gui_get_focus_owner()
+	_check(start != null and card.is_ancestor_of(start), what + " has a button to start from")
+	if not start:
+		return
+	var reached: Array[Control] = [start]
+	var at := 0
+	while at < reached.size():
+		var from := reached[at]
+		at += 1
+		for button: JoyButton in ways:
+			if not is_instance_valid(from) or not from.is_inside_tree():
+				continue
+			from.grab_focus()
+			if from is LineEdit and button in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+				from.unedit()
+			var here := from.get_global_rect()
+			for is_down: bool in [true, false]:
+				var press := InputEventJoypadButton.new()
+				press.device = Controls.SCRIPTED_PAD
+				press.button_index = button
+				press.pressed = is_down
+				get_viewport().push_input(press)
+			var to := get_viewport().gui_get_focus_owner()
+			_check(to != null and card.is_ancestor_of(to), "%s keeps the focus going %s" % [what, ways[button]])
+			if not to:
+				continue
+			if button in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+				var there := to.get_global_rect()
+				_check(here.position.y < there.end.y and there.position.y < here.end.y, "%s: %s of %s stays in the row, not %s" % [what, ways[button], from.get("text"), to.get("text")])
+			if to not in reached:
+				reached.append(to)
+	if least:
+		_check(reached.size() >= least, "%s offers %d answers" % [what, least])
+		return
+	for button: BaseButton in card.find_children("*", "BaseButton", true, false):
+		if button.is_visible_in_tree() and not button.disabled:
+			_check(button in reached, "%s: %s is in reach" % [what, button.get("text")])

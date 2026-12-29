@@ -51,6 +51,7 @@ var _bye := CozyTheme.secondary(CozyTheme.button("Back to the garden", close))
 
 
 func _ready() -> void:
+	add_child(CardFocus.new())
 	custom_minimum_size.x = WIDTH
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
