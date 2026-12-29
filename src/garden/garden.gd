@@ -1318,6 +1318,8 @@ func moved_decor(id: int, stand: Vector3, turn: float) -> Dictionary:
 	var moved := layout.pieces[id].merged({"stand": stand, "turn": wrapf(turn, -PI, PI)}, true)
 	if layout.kind_of(id).is_ceiling:
 		moved["stand"] = DecorSpots.under_ceiling(stand)
+	if layout.kind_of(id).is_building:
+		moved["stand"] = DecorSpots.on_level(moved)
 	return DecorSpots.hung(moved) if layout.kind_of(id).hangs else moved
 
 
@@ -1491,7 +1493,7 @@ func why_keep(id: int) -> String:
 	if layout.pieces[id].has("honey"):
 		return "Bottle the honey first, or move the hive instead"
 	if not DecorSpots.riders(layout, id).is_empty():
-		return "To take it back, clear the top first"
+		return "To take it back, clear the %s first" % ("inside" if layout.kind_of(id).is_building else "top")
 	if layout.kind_of(id).is_heated():
 		var bed := layout.bed_at(layout.pieces[id]["at"])
 		for plant in plants_in(bed) if bed else ([] as Array[int]):

@@ -183,6 +183,8 @@ static func location(kind: PieceKind) -> String:
 		words += " · Seats %d" % kind.seats.size()
 	if kind.top != Vector3.ZERO:
 		words += " · Holds small things"
+	if kind.open.has_area():
+		words += " · Room for furniture"
 	return words
 
 

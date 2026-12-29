@@ -3,6 +3,8 @@ shader_type spatial;
 #include "season.gdshaderinc"
 
 instance uniform float thins_out = 0.0;
+// From 0 to 1, for the roof of a building that makes way for the view.
+instance uniform float melted = 0.0;
 // The paint somebody gave it, with alpha 0 for bare wood. The alpha of COLOR marks what takes
 // paint and how light that spot is. See tools/models/paint_marks.py, which has the same scale.
 instance uniform vec4 coat : source_color = vec4(0.0);
@@ -32,6 +34,9 @@ float prize_mark(vec2 p, vec2 size) {
 void fragment() {
 	garden_position = (MODEL_MATRIX * vec4(local, 1.0)).xyz;
 	if (thins_out > 0.5 && is_thinned(garden_position, FRAGCOORD.xy)) {
+		discard;
+	}
+	if (melted > 0.0 && fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) < melted) {
 		discard;
 	}
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);

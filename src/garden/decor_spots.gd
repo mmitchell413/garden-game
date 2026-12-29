@@ -22,7 +22,9 @@ const JOIN_REACH := 0.5
 ## Pieces can touch, and even overlap by this much on each side.
 const LEEWAY := 0.05
 ## No two pieces this far apart can touch.
-const FAR_APART := 4.0
+const FAR_APART := 7.0
+## The ground below a building can fall away by this much from one corner to another.
+const LEVEL := 0.16
 ## How far above or below the ground a floor to stand on can be, such as a bridge.
 const HIGHEST := 3.2
 const LOWEST := -0.5
@@ -156,6 +158,8 @@ static func create(kind: PieceKind, stand: Vector3, turn: float, inside: bool) -
 		piece["length"] = PANEL
 	if kind.is_ceiling:
 		piece["stand"] = under_ceiling(stand)
+	if kind.is_building and not inside:
+		piece["stand"] = on_level(piece)
 	return hung(piece) if kind.hangs else piece
 
 
@@ -163,6 +167,26 @@ static func create(kind: PieceKind, stand: Vector3, turn: float, inside: bool) -
 static func under_ceiling(stand: Vector3) -> Vector3:
 	var is_beam := BEAMS.any(func(beam: float) -> bool: return absf(stand.x - beam) < BEAM_HALF)
 	return Vector3(stand.x, BEAM_LOW if is_beam else CEILING, stand.z)
+
+
+## A building stands on the highest ground below it, and its foot hides the rest.
+static func on_level(piece: Dictionary) -> Vector3:
+	var stand: Vector3 = piece["stand"]
+	stand.y = _heights_below(piece).y
+	return stand
+
+
+## The lowest and the highest ground below a piece.
+static func _heights_below(piece: Dictionary) -> Vector2:
+	var map := Place.here.map()
+	var foot := foot_of(piece)
+	var found := Vector2(INF, -INF)
+	for x in range(-2, 3):
+		for y in range(-2, 3):
+			var at := foot.middle + foot.right() * foot.half.x * x / 2.0 + foot.back() * foot.half.y * y / 2.0
+			var height := map.height_at(at.x, at.y)
+			found = Vector2(minf(found.x, height), maxf(found.y, height))
+	return found
 
 
 ## Pieces that wade never sink deeper than their legs are long.
@@ -201,28 +225,48 @@ static func seat_of(kind: PieceKind, seat: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, at.w + PI), Vector3(at.x, at.y, at.z))
 
 
-## Whether something small stands on this piece.
+## Whether a piece stands inside a building, on its floor or on something in there.
+static func is_within(piece: Dictionary, below: Dictionary) -> bool:
+	var kind := PieceKind.find(below["kind"])
+	if not kind.open.has_area() or piece["inside"] != below["inside"] or PieceKind.find(piece["kind"]).is_building:
+		return false
+	var height: float = piece["stand"].y - below["stand"].y
+	if height < kind.floor_height - LEVEL or height > kind.tall:
+		return false
+	var turn := -float(below["turn"])
+	var room := kind.open.grow(0.01)
+	return Array(foot_of(piece).grown(-LEEWAY).corners()).all(func(corner: Vector2) -> bool:
+		var at := Vector3(corner.x - below["stand"].x, 0.0, corner.y - below["stand"].z).rotated(Vector3.UP, turn)
+		return room.has_point(flat(at)))
+
+
+## Whether this stands on something, or in it, and so belongs with it.
 static func is_on(piece: Dictionary, below: Dictionary) -> bool:
+	return is_within(piece, below) or _is_on_top(piece, below)
+
+
+## Whether something small stands on this piece.
+static func _is_on_top(piece: Dictionary, below: Dictionary) -> bool:
 	var kind := PieceKind.find(below["kind"])
 	if kind.top == Vector3.ZERO or not PieceKind.find(piece["kind"]).is_small or piece["inside"] != below["inside"]:
 		return false
 	# In the space of the piece below, because a wall on a slope climbs with it.
 	var at := BuildView.pose_of(below).affine_inverse() * place_of(piece)
-	return (absf(at.y - kind.top.y) <= ON_TOP and absf(at.x - kind.top_offset) <= below.get("length", kind.top.x) / 2.0 + 0.01
-			and absf(at.z) <= kind.top.z / 2.0 + 0.01)
+	return (absf(at.y - kind.top.y) <= ON_TOP and absf(at.x - kind.top_offset.x) <= below.get("length", kind.top.x) / 2.0 + 0.01
+			and absf(at.z - kind.top_offset.y) <= kind.top.z / 2.0 + 0.01)
 
 
 ## Whether something small stands on any piece at all.
 static func is_on_any(garden: Garden, piece: Dictionary) -> bool:
 	return PieceKind.find(piece["kind"]).is_small and garden.layout.pieces.values().any(func(below: Dictionary) -> bool:
-		return is_free(below) and is_on(piece, below))
+		return is_free(below) and _is_on_top(piece, below))
 
 
-## Everything that stands on a piece, and so moves along with it.
+## Everything that stands on a piece or in it, and so moves along with it.
 static func riders(garden_layout: Layout, id: int) -> Array[int]:
 	var found: Array[int] = []
 	var below := garden_layout.pieces[id]
-	if not is_free(below) or garden_layout.kind_of(id).top == Vector3.ZERO:
+	if not is_free(below) or (garden_layout.kind_of(id).top == Vector3.ZERO and not garden_layout.kind_of(id).is_building):
 		return found
 	for other in garden_layout.pieces:
 		if other != id and is_free(garden_layout.pieces[other]) and is_on(garden_layout.pieces[other], below):
@@ -370,7 +414,7 @@ static func why_not(garden: Garden, piece: Dictionary, map: MapData, market: Mar
 			var are_panels := kind.placing == PieceKind.Placing.LINE and there.placing == kind.placing
 			if flat(other["stand"]).distance_to(foot.middle) > PANEL * (0.3 if are_panels else 0.6):
 				continue
-		if is_on(piece, other) or (moving and is_on(other, garden.layout.pieces[moving])):
+		if is_on(piece, other) or is_within(other, piece) or (moving and is_on(other, garden.layout.pieces[moving])):
 			continue
 		return "There is already %s here" % there.with_article()
 	return ""
@@ -444,6 +488,12 @@ static func _why_not_on_land(garden: Garden, piece: Dictionary, foot: Foot, map:
 	var ground := map.ground_at(at)
 	if ground != "" and not Market.GROUNDS.is_open(Place.here, ground, market):
 		return "Open the gate to this part first"
+	if PieceKind.find(piece["kind"]).is_building:
+		var ground_below := _heights_below(piece)
+		if ground_below.y - ground_below.x > LEVEL:
+			return "The ground slopes too much here"
+		if absf(stand.y - ground_below.y) > 0.01:
+			return "This stands on the ground"
 	var above := stand.y - map.height_at(at.x, at.y)
 	if above < LOWEST or above > HIGHEST:
 		return "Out of reach"
@@ -528,6 +578,11 @@ static func is_over(piece: Dictionary, feet: Vector3) -> bool:
 	if kind.is_rug or kind.hangs or kind.is_ceiling:
 		return false
 	var offset := feet - place_of(piece)
+	if kind.open.has_area() and kind.floor_height < 0.1:
+		# A building can go up around somebody.
+		var at := offset.rotated(Vector3.UP, -float(piece["turn"]))
+		if kind.open.grow(-0.2).has_point(flat(at)):
+			return false
 	return absf(offset.y) < 1.2 and foot_of(piece).distance_to(flat(feet) - flat(place_of(piece)) + flat(piece["stand"])) < 0.25
 
 

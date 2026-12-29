@@ -235,6 +235,38 @@
 		"name": "dry stone wall", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "top": [1.6, 0.56, 0.34], "foot": [1.6, 0.34],
 		"cost": 0, "craft": {"stone": 3}, "note": "No mortar, only stones that fit. Small things can stand on top."
 	},
+	"potting_shed": {
+		"name": "potting shed", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 2.7, "floor": 0.06, "open": [-1.2, -0.52, 2.4, 1.6], "top": [2.4, 0.74, 0.5], "top_offset": [0, -0.87], "foot": [2.9, 2.6],
+		"paint": true, "cost": 0, "craft": {"wood": 16, "stone": 4, "willow": 2}, "note": "Walk right in. The counter holds small things, and there is room for a stool."
+	},
+	"covered_bench": {
+		"name": "covered bench", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 2.3, "seats": [[-0.34, 0.48, 0.06, 0], [0.34, 0.48, 0.06, 0]], "foot": [2.8, 1.3],
+		"paint": true, "cost": 0, "craft": {"wood": 10, "willow": 4}, "note": "A roof, a trellis and two cushions. A fine place to wait out the rain."
+	},
+	"pergola": {
+		"name": "rose pergola", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 2.5, "open": [-1.95, -1.4, 3.9, 2.8], "foot": [4.5, 2.9],
+		"paint": true, "cost": 0, "craft": {"wood": 14, "willow": 6, "rose": 3}, "note": "Roses climb it in spring and summer, turn gold in autumn and rest in winter. Room for a table below."
+	},
+	"gazebo": {
+		"name": "gazebo", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 3.6, "floor": 0.16, "open": [-1.05, -1.05, 2.1, 2.5], "seats": [[-1.115, 0.6, 1.115, 135], [-1.115, 0.6, -1.115, 45], [0, 0.6, -1.578, 0], [1.578, 0.6, 0, -90]], "foot": [4.3, 4.5],
+		"paint": true, "cost": 0, "craft": {"wood": 18, "stone": 6, "clay": 4}, "note": "Eight sides, four benches and a brass top. The middle is free for a table."
+	},
+	"greenhouse": {
+		"name": "greenhouse", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 2.8, "floor": 0.06, "open": [-1.95, -0.62, 3.4, 1.8], "top": [3.8, 0.74, 0.5], "top_offset": [0, -0.93], "foot": [4.5, 2.9],
+		"paint": true, "cost": 0, "craft": {"wood": 14, "stone": 10}, "note": "For show and for shelter, with a long shelf for pots. Crops still grow in beds."
+	},
+	"beach_hut": {
+		"name": "beach hut", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 2.9, "floor": 0.3, "open": [-1.05, -1.12, 2.1, 1.7], "seats": [[-0.3, 0.34, 0.86, 0], [0.3, 0.34, 0.86, 0]], "foot": [2.7, 2.8],
+		"paint": true, "cost": 0, "craft": {"wood": 14, "shells": 6, "willow": 2}, "note": "Striped boards on short legs. Sit on the step, or put a deck chair inside."
+	},
+	"tea_house": {
+		"name": "bamboo tea house", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 3.3, "floor": 0.28, "seats": [[0, 0.4, 0.66, 180], [0, 0.4, -0.66, 0], [-0.74, 0.4, 0, 90], [0.74, 0.4, 0, -90]], "foot": [3.7, 3.9],
+		"cost": 0, "craft": {"bamboo": 16, "wood": 6, "willow": 4}, "note": "Four cushions around the tea. The paper screens glow from dusk on."
+	},
+	"mountain_shelter": {
+		"name": "mountain shelter", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 2.7, "floor": 0.06, "open": [-1.55, -0.52, 2.9, 1.6], "seats": [[0.52, 0.54, -0.74, 0], [1.18, 0.54, -0.74, 0]], "foot": [4.5, 2.9],
+		"cost": 0, "craft": {"stone": 16, "wood": 8, "wool": 3}, "note": "Three stone walls and a roof of turf. The fire lights itself at dusk."
+	},
 	"garden_gate": {
 		"name": "garden gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2],
 		"paint": true, "cost": 0, "craft": {"wood": 4, "stone": 1, "willow": 1}, "note": "Swings open as a gnome walks up. It joins on to the end of a fence."

@@ -50,7 +50,8 @@ const LIGHT_HEIGHTS: Dictionary[String, float] = {"fire_ring": FIRE_LIGHT, "ston
 	"shepherd_lantern": 1.14, "crescent_lamp": 1.19, "sunflower_lamp": 1.08, "glowcaps": 0.5, "skep_lamp": 0.75, "acorn_lantern": 0.3,
 	"can_lamp": 0.42, "jar_tree": 0.6, "fern_light": 0.38, "lily_lamp": 0.66, "gnome_lamp": 0.3, "snail_lamp": 0.36,
 	"candle_stump": 0.72, "glow_arch": 1.6, "acorn_line": 1.15, "dandelion_lamp": 1.0, "twin_sconce": 0.4, "star_lantern": -1.21,
-	"teacup_chandelier": -1.15, "candle_wheel": -1.06, "toadstool_lamp": 0.35, "patchwork_lamp": 1.05, "honey_lamp": 0.2, "moon_sconce": 0.29}
+	"teacup_chandelier": -1.15, "candle_wheel": -1.06, "toadstool_lamp": 0.35, "patchwork_lamp": 1.05, "honey_lamp": 0.2, "moon_sconce": 0.29,
+	"tea_house": 1.5, "mountain_shelter": 0.6}
 ## Where it shines from when that is not above the middle, in the space of the piece.
 const LIGHT_ASIDE: Dictionary[String, Vector3] = {"bluebell_lamp": Vector3(0.345, 0.0, 0.0), "stone_hearth": Vector3(0.0, 0.0, 0.5), "seed_lights": Vector3(0.0, 0.0, 0.3),
 	"clay_oven": Vector3(0.0, 0.0, 0.55), "toadstool_house": Vector3(0.0, 0.0, 0.6), "acorn_house": Vector3(0.0, 0.0, 0.55), "teapot_house": Vector3(0.0, 0.0, 0.6),
@@ -60,7 +61,8 @@ const LIGHT_ASIDE: Dictionary[String, Vector3] = {"bluebell_lamp": Vector3(0.345
 	"skep_lamp": Vector3(0.0, 0.0, 0.45), "acorn_lantern": Vector3(0.0, 0.0, 0.45), "can_lamp": Vector3(0.295, 0.0, 0.6), "jar_tree": Vector3(0.0, 0.0, 0.65),
 	"fern_light": Vector3(-0.02, 0.0, 0.28), "lily_lamp": Vector3(0.0, 0.0, 0.05), "gnome_lamp": Vector3(0.0, 0.0, 0.44), "snail_lamp": Vector3(-0.05, 0.0, 0.36),
 	"candle_stump": Vector3(0.0, 0.0, 0.12), "acorn_line": Vector3(0.0, 0.0, 0.28), "dandelion_lamp": Vector3(0.02, 0.0, 0.48), "twin_sconce": Vector3(0.0, 0.0, 0.2),
-	"toadstool_lamp": Vector3(0.0, 0.0, 0.38), "patchwork_lamp": Vector3(0.0, 0.0, 0.52), "honey_lamp": Vector3(-0.03, 0.0, 0.33), "moon_sconce": Vector3(0.0, 0.0, 0.25)}
+	"toadstool_lamp": Vector3(0.0, 0.0, 0.38), "patchwork_lamp": Vector3(0.0, 0.0, 0.52), "honey_lamp": Vector3(-0.03, 0.0, 0.33), "moon_sconce": Vector3(0.0, 0.0, 0.25),
+	"tea_house": Vector3(0.0, 0.0, 0.3), "mountain_shelter": Vector3(-1.3, 0.0, 0.0)}
 ## Those that do not shine like a candle.
 const LIGHT_TINTS: Dictionary[String, Color] = {"foxfire_log": Color("9fe0a8"), "firefly_jar": Color("e6ef8e"), "jar_garden": Color("e6ef8e"),
 	"crescent_lamp": Color("ffe6b0"), "glowcaps": Color("8fdbe6"), "lily_lamp": Color("ffc6b0"), "dandelion_lamp": Color("f4e6c0"),
@@ -371,7 +373,7 @@ func _on_garden_changed(patch: Dictionary) -> void:
 		for id: int in patch["pieces"]:
 			if _shown.has(id):
 				for part in _shown[id].get_children():
-					if part is MeshInstance3D or part is MovingDecor:
+					if part is MeshInstance3D or part is MovingDecor or part is Building:
 						_nod(part)
 	if patch.has("pieces") and _stands_elsewhere(patch["pieces"]):
 		_keep_grass_down()
@@ -448,6 +450,8 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 	_shown[id] = node
 	_solid_parts(node, piece)
 	node.set_meta(&"piece", id)
+	if Building.is_one(kind):
+		(node.get_node("Building") as Building).is_watching = true
 	if not kind.seats.is_empty():
 		node.add_to_group(&"seats")
 	if kind.id == "beehive":
@@ -488,7 +492,7 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 	if is_change and is_new:
 		# Keep the collider still while the painted part settles.
 		for part in node.get_children():
-			if part is MeshInstance3D or part is MovingDecor:
+			if part is MeshInstance3D or part is MovingDecor or part is Building:
 				_settle(part)
 
 
@@ -611,6 +615,8 @@ func looked_at(from: Vector3, direction: Vector3, reach: float) -> int:
 				var there: Variant = box.intersects_ray(pose * from, pose.basis * direction)
 				if there != null and (hit == null or (pose * from).distance_to(there) < (pose * from).distance_to(hit)):
 					hit = there
+		if Building.is_one(layout.kind_of(id)):
+			hit = Building.met_by(layout.kind_of(id).base, pose * from, pose.basis * direction, (_shown[id].get_node("Building") as Building).is_open())
 		if hit == null:
 			continue
 		var distance := (_shown[id].transform * (hit as Vector3)).distance_to(from)
@@ -626,13 +632,13 @@ func looked_at(from: Vector3, direction: Vector3, reach: float) -> int:
 
 
 ## The colliders of everything that stands free, for looking past it. Those with a top to put
-## things on can be left out.
-func free_bodies(but_tables := false) -> Array[RID]:
+## things on can be left out. The floors of buildings stay in, but for the one that is moving.
+func free_bodies(but_tables := false, moving := 0) -> Array[RID]:
 	var found: Array[RID] = []
 	for id in _shown:
 		if Session.garden.layout.pieces.has(id) and Session.garden.layout.kind_of(id).is_free() and not (but_tables and Session.garden.layout.kind_of(id).top != Vector3.ZERO):
 			for part in _shown[id].get_children():
-				if part is StaticBody3D:
+				if part is StaticBody3D and (id == moving or not part.has_meta(&"floor")):
 					found.append((part as StaticBody3D).get_rid())
 	return found
 
@@ -768,6 +774,8 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 		body.basis = node.basis.inverse() * Basis(Vector3.UP, piece["turn"])
 	for box: AABB in FurnitureSolids.BOXES.get(kind.base, SetSolids.BOXES.get(kind.base, [])):
 		Props.add_box(body, box.size, box.get_center())
+	if Building.is_one(kind):
+		Building.make_solid(node, body, kind)
 	match kind.base:
 		"hopping_round":
 			var round_top := CylinderShape3D.new()

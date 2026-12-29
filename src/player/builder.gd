@@ -889,7 +889,7 @@ func _top_looked_at() -> Vector3:
 		if top == Vector3.ZERO:
 			continue
 		var pose := BuildView.pose_of(below)
-		pose.origin += pose.basis.x * surface.top_offset
+		pose.origin += pose.basis * Vector3(surface.top_offset.x, 0.0, surface.top_offset.y)
 		var from := pose.affine_inverse() * global_position
 		var way := pose.basis.inverse() * -global_basis.z
 		var half := Vector2(below.get("length", top.x), top.z) / 2.0
@@ -942,7 +942,7 @@ func _from_wall() -> float:
 ## What a line meets first, looking past everything that stands free, apart from tables while
 ## something small is in hand.
 func _cast(from: Vector3, to: Vector3) -> Dictionary:
-	var ray := PhysicsRayQueryParameters3D.create(from, to, Gnome.WORLD_LAYER, _view.free_bodies(is_open and _has_kind() and _in_hand().is_small))
+	var ray := PhysicsRayQueryParameters3D.create(from, to, Gnome.WORLD_LAYER, _view.free_bodies(is_open and _has_kind() and _in_hand().is_small, carrying))
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty():
 		# A line can slip through exactly where two triangles of the ground meet.

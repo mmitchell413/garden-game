@@ -12,7 +12,7 @@ const PAINTS := preload("res://data/paints.json")
 const GROUPS: Array[String] = ["beds", "paths", "water", "supports", "covers", "wildlife", "decor"]
 ## The sorts of decoration, in the order the build menu and the Craft page show them.
 const SHELVES: Dictionary[String, String] = {
-	"seats": "Seats", "tables": "Tables and desks", "storage": "Cupboards and shelves", "lights": "Lights and fire", "fences": "Fences and gates", PAINT: "Paint", "pots": "Pots and planters",
+	"seats": "Seats", "tables": "Tables and desks", "storage": "Cupboards and shelves", "lights": "Lights and fire", "fences": "Fences and gates", PAINT: "Paint", "pots": "Pots and planters", "buildings": "Garden buildings",
 	"stone": "Stone and water", "yard": "Yard art", "play": "Play and games", "music": "Music", "comforts": "Home comforts",
 	"pantry": "Kitchen and pantry", "hobbies": "Hobbies and collections", "fairy": "Fairy garden", "tiny": "Tiny neighbors", "keepsakes": "Keepsakes",
 	"pets": "For your companions", "wildlife": "Wildlife homes",
@@ -57,8 +57,11 @@ var shelf := ""
 var seats: Array[Vector4] = []
 ## What small things can stand on: how wide, how high up and how deep. Zero when there is nothing.
 var top := Vector3.ZERO
-## An offset along local X when only part of the counter is free.
-var top_offset := 0.0
+## Where the middle of that is, when only part of the counter is free or it stands at the back.
+var top_offset := Vector2.ZERO
+## Buildings only: the part of the floor where other things can stand, and how high the floor lies.
+var open := Rect2()
+var floor_height := 0.0
 ## Small enough to stand on a table or a wall.
 var is_small := false
 ## Goes with its back right up to a wall or a trunk that you look at.
@@ -73,6 +76,8 @@ var wades := false
 var is_fairy := false
 ## Lies flat, so that other things can stand on it.
 var is_rug := false
+## Something to walk into. It stands level, and what stands in it moves along.
+var is_building := false
 ## Joins on to the ends of other fences.
 var is_fence := false
 ## Has wood or clay that can be painted. tools/models/paint_marks.py says which parts.
@@ -212,7 +217,12 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 		seats.append(Vector4(seat[0], seat[1], seat[2], deg_to_rad(seat[3])))
 	if entry.has("top"):
 		top = Vector3(entry["top"][0], entry["top"][1], entry["top"][2])
-		top_offset = entry.get("top_offset", 0.0)
+		var aside: Variant = entry.get("top_offset", 0.0)
+		top_offset = Vector2(aside[0], aside[1]) if aside is Array else Vector2(aside, 0.0)
+	if entry.has("open"):
+		open = Rect2(entry["open"][0], entry["open"][1], entry["open"][2], entry["open"][3])
+	floor_height = entry.get("floor", floor_height)
+	is_building = shelf == "buildings"
 	filled = entry.get("filled", filled)
 	teacher = entry.get("taught", teacher)
 	if entry.has("friend"):
