@@ -140,7 +140,21 @@ def blocks(part):
 
 
 def dresser(part):
-    return planks(part) or (part.is_brown() and part.long > .7 and part.hue > 18)
+    return planks(part) or (part.is_brown() and part.long > .7)
+
+
+def ladder(part):
+    """With the tops of the front legs, beside the rushes."""
+    return wood(part) or (part.is_brown() and part.low[1] > .47 and part.high[1] < .54)
+
+
+def urn(part):
+    return part.hue < 30 and part.rich > .3 and part.long > .2 and len(part.colors) > 70
+
+
+def sails(part):
+    """Two pairs of blades. The golden pair and the hub stay."""
+    return part.hue < 20 or part.rich < .4
 
 
 def white(part):
@@ -165,8 +179,8 @@ MARKS = {
     "picket_post": wood, "picket_half": wood, "garden_gate": wood, "garden_gate_leaf": wood,
     "bench": any_planks, "picnic_table": wood, "swing_seat": wood, "swing_seat_bench": wood,
     "deck_chair": planks, "rocking_chair": wood, "parasol_table": canopy, "barrow_planter": tray,
-    "clay_urn": clay, "tumbled_pots": clay, "glow_post": wood, "flower_sign": boards, "whirligig": wood,
-    "birdhouse": wood, "beehive": planks, "ladder_chair": wood, "high_settle": planks, "farm_table": blocks,
+    "clay_urn": urn, "tumbled_pots": clay, "glow_post": wood, "flower_sign": boards, "whirligig": wood, "whirligig_blades": sails,
+    "birdhouse": wood, "beehive": planks, "ladder_chair": ladder, "high_settle": planks, "farm_table": blocks,
     "hall_table": wood, "writing_desk": planks, "bookcase": planks, "tea_dresser": dresser, "wardrobe": planks,
     "blanket_chest": planks, "paint_pot": white,
 }
@@ -190,8 +204,8 @@ def mark(name):
         raise SystemExit("nothing takes paint on " + name)
     whole = np.percentile(light[np.any(taken, 0)], 86)
     for mine in taken:
-        # Dark wood stays a little darker than pale wood under the same paint.
-        base = np.percentile(light[mine], 86) ** .75 * whole ** .25
+        # Dark wood is hardly any darker than pale wood under the same paint.
+        base = np.percentile(light[mine], 86) ** .92 * whole ** .08
         alpha[mine] = np.clip(light[mine] / base, .12, MOST) * SCALE
     rows["COLOR_0"] = np.column_stack([rows["COLOR_0"][:, :3], alpha]).astype("<f4")
     write(path, head, rows, index)

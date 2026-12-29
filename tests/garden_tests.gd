@@ -2735,33 +2735,35 @@ func _paint_room(gnome: Gnome, press: InputEventAction) -> void:
 	garden.market.paints.assign(["paint_cream", "paint_red"])
 	press.action = "tool_8"
 	builder._unhandled_input(press)
-	_check(builder.is_painting() and builder.color == "", "the eighth key opens the paints, at the original finish")
+	_check(builder.is_painting() and builder.color == "paint_cream" and builder.fence_color == "", "the eighth key opens the paints, at one that is brewed")
 	gnome.pitch = -0.55
 	gnome.walk(Vector2.ZERO, false, 1.0 / 60)
 	builder.force_update_transform()
 	builder._aim()
 	_equal(builder.piece, chair, "the chair is looked at")
-	press.action = "next_seed"
-	builder._unhandled_input(press)
 	_equal([builder.color, view._coats[chair], garden.paint_on(chair)], ["paint_cream", "paint_cream", ""], "a color is only held up at first")
-	_check(builder.prompt_text().contains("Paint the") and not builder.needs_recipe(), "the prompt offers it: " + builder.prompt_text())
+	_check(builder.prompt_text().contains("Paint the") and builder.has_brewed(builder.color), "the prompt offers it: " + builder.prompt_text())
 	press.action = "use_tool"
 	builder._unhandled_input(press)
 	_equal(garden.paint_on(chair), "paint_cream", "a click paints")
 	press.action = "next_seed"
 	builder._unhandled_input(press)
 	builder._unhandled_input(press)
-	_check(builder.color == "paint_butter" and builder.needs_recipe() and builder.recipe() == "paint_butter" and view._coats[chair] == "paint_butter", "colors that are not brewed can be tried too")
+	_check(builder.color == "paint_butter" and not builder.has_brewed(builder.color) and builder.recipe() == "paint_butter" and view._coats[chair] == "paint_butter", "colors that are not brewed can be tried too")
 	press.action = "use_tool"
 	builder._unhandled_input(press)
 	_equal(garden.paint_on(chair), "paint_cream", "but not used")
 	_equal([builder.color_for(PieceKind.find("picket_fence")), builder.color_for(PieceKind.find("bench"))], ["", ""], "nor put on a new fence")
-	builder.color = "paint_red"
+	builder.fence_color = "paint_red"
 	_equal([builder.color_for(PieceKind.find("picket_fence")), builder.color_for(PieceKind.find("bench"))], ["paint_red", ""], "a new fence takes the last color")
 	builder.close()
 	_equal(view._coats[chair], "paint_cream", "putting the plans away puts the color back")
 	builder.color = ""
+	builder.fence_color = ""
 	Session.take_back(chair)
+	_equal([garden.market.packed_paint("ladder_chair"), builder.color_for(PieceKind.find("ladder_chair"))], ["paint_cream", "paint_cream"], "what was packed up painted comes out painted")
+	Session.decorate("ladder_chair", stand, stand, 0.0, true)
+	_equal([garden.paint_on(garden.layout.free_at(stand, true)), garden.market.packed_paint("ladder_chair")], ["paint_cream", ""], "once")
 
 
 func _paper_room(gnome: Gnome, press: InputEventAction) -> void:

@@ -1,6 +1,6 @@
 {
 	"paint_cream": {"name": "cream paint", "color": "f3e3c0", "craft": {"clay": 3}, "note": "Soft as the inside of a teacup. White clay, stirred until your arm is tired."},
-	"paint_red": {"name": "brick red paint", "color": "b8432f", "craft": {"beet": 3}, "note": "The red of old barns and warm chimneys. Beets give all of their color away."},
+	"paint_red": {"name": "brick red paint", "color": "a83c2b", "craft": {"beet": 3}, "note": "The red of old barns and warm chimneys. Beets give all of their color away."},
 	"paint_butter": {"name": "butter yellow paint", "color": "f0be52", "craft": {"calendula": 3}, "note": "Calendula petals, left to steep on a sunny sill."},
 	"paint_green": {"name": "meadow green paint", "color": "7fa04f", "craft": {"spinach": 3}, "note": "Spinach, pressed and strained. It blends right in with the lawn."},
 	"paint_blue": {"name": "washed blue paint", "color": "8fbccb", "craft": {"bachelors_button": 3}, "note": "Like a summer sky after the washing. Bachelor's buttons hold the blue best."},

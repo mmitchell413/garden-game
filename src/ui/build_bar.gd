@@ -126,7 +126,7 @@ func refresh() -> void:
 		return
 	_note.text = chosen.note
 	if _builder.color_for(chosen) != "":
-		_note.text = "In %s, the last color you chose. %s" % [PieceKind.find(_builder.color).title, chosen.note]
+		_note.text = "Goes up in %s. %s" % [PieceKind.find(_builder.color_for(chosen)).title, chosen.note]
 
 
 func _add_next(words: String) -> void:
@@ -162,24 +162,32 @@ func _show_papers() -> void:
 	_note.text = chosen.note
 
 
-## A pot of each paint, after the finish that things come with. Those not brewed yet are pale.
+## A pot of each paint, after the finish that things come with. Those not brewed yet are pale, with what they are made of.
 func _show_paints() -> void:
 	_shelves.visible = false
 	for paint in Builder.colors():
 		var slip := PanelContainer.new()
 		slip.add_theme_stylebox_override("panel", CozyTheme.painted(CozyTheme.Art.GREEN if paint == _builder.color else CozyTheme.Art.PAPER_SLIP, 7))
 		var pot := TextureRect.new()
-		pot.texture = ToolIcons.item(paint if paint != "" else "wood", int(SAMPLE))
+		pot.texture = ToolIcons.item(paint if paint != "" else "bare_wood", int(SAMPLE))
 		pot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pot.custom_minimum_size = Vector2.ONE * SAMPLE
 		pot.modulate.a = 1.0 if _builder.has_brewed(paint) or paint == _builder.color else 0.55
 		slip.add_child(pot)
+		if not _builder.has_brewed(paint):
+			# What it still needs, in the corner.
+			var need: String = PieceKind.find(paint).craft.keys()[0]
+			var badge := TextureRect.new()
+			badge.texture = ToolIcons.item(need, 30) if RawMaterial.find(need) else ToolIcons.plant(Species.find(need), 30)
+			badge.size_flags_horizontal = Control.SIZE_SHRINK_END
+			badge.size_flags_vertical = Control.SIZE_SHRINK_END
+			slip.add_child(badge)
 		_options.add_child(slip)
 	_add_next("Next color")
 	_coin.visible = false
 	if _builder.color == "":
 		_cost.text = "Original finish"
-		_note.text = "Takes the paint off again."
+		_note.text = "The wood or clay it came with. Taking paint off is free too."
 		return
 	var chosen := PieceKind.find(_builder.color)
 	if _builder.has_brewed(chosen.id):

@@ -53,8 +53,10 @@ var group := 0
 ## The wallpaper last chosen, and the wall looked at.
 var paper := Wallpaper.all()[0]
 var wall := NO_WALL
-## The paint last chosen, or "" for the finish that things come with. New fences get it too.
+## The paint shown, or "" for the finish that things come with, and the one last chosen by the player,
+## which new fences go up in.
 var color := ""
+var fence_color := ""
 ## What is in hand stands with its back to a wall or a trunk.
 var _is_backed := false
 ## The player has turned what is in hand, so it stays that way.
@@ -141,13 +143,23 @@ static func colors() -> Array[String]:
 	return all
 
 
+## Begins with something to see: a color that is brewed, or the one that needs no garden.
+func _open_paints() -> void:
+	if is_painting() and color == "" and fence_color == "":
+		var brewed := Session.garden.market.paints
+		color = brewed[0] if not brewed.is_empty() else colors()[1]
+
+
 func has_brewed(paint: String) -> bool:
 	return paint == "" or paint in Session.garden.market.paints
 
 
-## The color a new piece of this kind goes up in: fences continue in the last one.
+## The color a new piece of this kind goes up in. Fences continue in the last one, and what was
+## packed up painted comes out painted.
 func color_for(item: PieceKind) -> String:
-	return color if item.takes_paint and item.is_fence and has_brewed(color) else ""
+	if item.takes_paint and item.is_fence and fence_color != "" and has_brewed(fence_color):
+		return fence_color
+	return Session.garden.market.packed_paint(item.id)
 
 
 ## Never called while papering or painting, when "paper" is what is chosen.
@@ -258,7 +270,7 @@ func placement_problem(wanted: PieceKind) -> String:
 
 func needs_recipe() -> bool:
 	if is_open and is_painting():
-		return not has_brewed(color)
+		return color != ""
 	return is_open and not carrying and not is_papering() and kind().is_craft_only() and not Session.garden.market.crafted.has(kind().id)
 
 
@@ -280,6 +292,7 @@ func open_with(kind_id: String) -> void:
 	group = groups.find(wanted.group)
 	if wanted.is_paint():
 		color = kind_id
+		fence_color = kind_id
 	else:
 		_choices[group] = kind_id
 	Session.stand_up()
@@ -368,6 +381,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				_let_go()
 				group = i
+				_open_paints()
 				chose.emit()
 	for step: int in [-1, 1]:
 		if event.is_action_pressed("group_next" if step > 0 else "group_previous") and not carrying:
@@ -378,6 +392,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			group = posmod(group + step, groups.size())
 			while not is_offered(group):
 				group = posmod(group + step, groups.size())
+			_open_paints()
 			chose.emit()
 			get_viewport().set_input_as_handled()
 			return
@@ -389,6 +404,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				Session.told.emit(_why_not_all())
 	elif event.is_action_pressed("right_tool") and is_painting():
 		if piece and Session.garden.layout.kind_of(piece).is_fence and has_brewed(color):
+			fence_color = color
 			Session.paint(color, piece, true)
 	elif event.is_action_pressed("right_tool") and is_free():
 		_turn_by(1)
@@ -446,6 +462,7 @@ func _step_choice(step: int) -> void:
 	if is_painting():
 		var all := colors()
 		color = all[posmod(all.find(color) + step, all.size())]
+		fence_color = color
 		chose.emit()
 		return
 	var kinds := options()
@@ -461,6 +478,7 @@ func _press() -> void:
 		return
 	if is_painting():
 		if piece and _reason == "":
+			fence_color = color
 			Session.paint(color, piece)
 		return
 	if not _is_aimed():
@@ -741,7 +759,7 @@ func _aim_free() -> void:
 		_planned = DecorSpots.plan(kind(), _stand_from if _is_dragging() else _stand, _drag_end(), _turn, inside, Place.here.map())
 		if color_for(held) != "":
 			for one in _planned:
-				one["paint"] = color
+				one["paint"] = color_for(held)
 		_fitting = garden.with_room(_planned)
 		_reason = garden.why_not_decorate(_planned, _fitting)
 		if _is_short() and _was_refused:
@@ -1061,12 +1079,14 @@ func _paint_prompt() -> String:
 	var garden := Session.garden
 	var finish := PieceKind.find(color).title if color != "" else "original finish"
 	if not piece:
-		return "Look at something to try %s" % finish if color != "" else "Look at something painted to bring back its finish"
+		return "Look at something you have placed to try %s" % finish if color != "" else "Look at something painted to take its paint off"
 	var looked := garden.layout.kind_of(piece)
 	if not looked.takes_paint:
 		return "The %s %s own colors" % [looked.title, "keep their" if looked.is_plural else "keeps its"]
+	if not Session.may_change(_gnome.peer_id, piece):
+		return "Only the host can paint this"
 	if not has_brewed(color):
-		return "This is how %s would look.\nBrew it on the Craft page first" % finish
+		return "%s, not brewed yet" % PieceKind.find(color).label()
 	var lines: Array[String] = [_reason]
 	if _reason == "":
 		lines[0] = "{use_tool}   Paint the %s %s" % [looked.title, finish.trim_suffix(" paint")] if color != "" else "{use_tool}   Bring back the original finish"

@@ -334,7 +334,7 @@ garden can use it for good: cream, brick red, butter yellow, meadow green, washe
 Press **8** while building and look at a bench, a fence, a pot or one of the cottage's cupboards. It
 shows the color before you paint it, and also those you have not brewed yet. **R** or the wheel changes the color, a click paints,
 and **Q** paints the whole fence. The first choice brings the original finish back. New fences and
-gates go up in the last color you chose. Painting costs nothing.
+gates go up in the last color you chose, and what you crafted keeps its paint in your inventory. Painting costs nothing.
 
 **Visiting neighbors**  Take the fork on the cottage path for Pip or the turn before
 the Mole Road for Burdock. From the far garden gate, the first branch toward the

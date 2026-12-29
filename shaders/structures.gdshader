@@ -43,8 +43,12 @@ void fragment() {
 	float painted = coat.a * (1.0 - step(0.9, COLOR.a));
 	float shade = COLOR.a / PAINT_SCALE;
 	vec3 pigment = oak_tone(COLOR.rgb);
-	// Brushed on in uneven coats, and rubbed thin where edges catch the light.
-	vec3 brushed = coat.rgb * shade * (0.94 + 0.1 * smoothstep(0.3, 0.7, stroke));
+	// Paint evens out the wood below it. Pale colors keep warm, light shadows instead of gray ones.
+	float pale = smoothstep(0.25, 0.75, dot(coat.rgb, vec3(0.3, 0.59, 0.11)));
+	float lit = min(pow(shade, mix(0.8, 0.5, pale)), 1.12);
+	vec3 brushed = coat.rgb * lit * (0.95 + 0.08 * wash) * mix(vec3(1.0), mix(vec3(1.06, 0.98, 0.86), vec3(1.0), smoothstep(0.5, 1.0, lit)), pale);
+	// The lamps of the cottage are strong, and bright paint would glow under them.
+	brushed *= garden_position.y < -20.0 ? 0.84 : 1.0;
 	float worn = smoothstep(1.12, 1.26, shade) * smoothstep(0.6, 0.74, value_noise(paper * 31.0));
 	pigment = mix(pigment, mix(brushed, pigment, 0.5 * worn), painted);
 	vec3 base = pigment * tint * (0.93 + 0.14 * wash + fade * (0.062 * (stroke - 0.5) + 0.052 * (grain - 0.5)));
@@ -82,7 +86,7 @@ void fragment() {
 		base *= 0.76 + 0.24 * smoothstep(0.09, 0.39, r);
 	}
 	// Paint fills most of the grain.
-	base = mix(base, smooth_base, 0.6 * painted);
+	base = mix(base, smooth_base, 0.45 * painted);
 	if (UV.x > 15.5 && UV.x < 19.5 && local.z > 0.045) {
 		int prize = int(UV.x + 0.5) - 16;
 		vec2 layout_face = prize == 0 ? vec2(0.797, 0.085) : (prize == 1 ? vec2(0.819, 0.092)

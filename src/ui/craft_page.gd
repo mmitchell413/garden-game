@@ -823,7 +823,7 @@ func _describe(id: String) -> void:
 			var problem := catalog.placement_problem(PieceKind.find(_to_craft(id)))
 			_place.disabled = problem != ""
 			if _place.visible and problem != "":
-				_kind.text = problem + " · %d owned" % count
+				_kind.text = problem + ("" if PieceKind.find(id).is_paint() else " · %d owned" % count)
 
 
 func _show_packet(id: String, count: int) -> void:
@@ -995,6 +995,7 @@ func _show_recipe(kind: PieceKind, count: int) -> void:
 		_act.text = "Brew it"
 		_act.visible = count == 0
 		_place.text = "Paint with it"
+		_needs.visible = count == 0
 		if count:
 			return
 	if not market.knows(kind) and kind.friend != "":
