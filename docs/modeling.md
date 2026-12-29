@@ -155,5 +155,5 @@ Animals, gnomes and rooms have tools of their own:
 
 - `critter.py` builds the wild animals, with `wings.py` for wings
 - `pets.py` and `coats.py` build the companions and their fur
-- `clothing.py` and `gnome.py` build clothes and the gnome
+- `clothing.py`, `clothes_more.py`, `hats.py` and `gnome.py` build clothes and the gnome
 - `interiors.py` has `Art`, for rugs, shelves and wall decorations in the cottage and the neighbors' homes

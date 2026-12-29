@@ -5,26 +5,34 @@ extends TextureRect
 ## It is drawn with as many pixels as it covers on screen. The menu is laid out for
 ## 1600 by 900 and stretched to the window, which would blur a picture drawn at that size.
 
+## A close view runs past the picture, so it fades out at the edges.
+const EDGES := preload("res://shaders/portrait_edges.gdshader")
 const DRAG_TURN := 0.012
 
+## What to look at: how high the middle of the picture is, and how wide the view.
+enum Part { ALL, HEAD, BODY, LEGS }
+const VIEWS := {Part.ALL: Vector2(0.76, 32.0), Part.HEAD: Vector2(1.03, 25.5), Part.BODY: Vector2(0.74, 27.0), Part.LEGS: Vector2(0.32, 20.0)}
+
 var model := GnomeModel.new()
+var part := Part.ALL
+var _camera := Camera3D.new()
+var _view := VIEWS[Part.ALL]
 var _viewport := SubViewport.new()
 
 
 func _init() -> void:
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	material = ShaderMaterial.new()
+	material.shader = EDGES
 	var viewport := _viewport
 	viewport.own_world_3d = true
 	viewport.transparent_bg = true
 	viewport.msaa_3d = Viewport.MSAA_4X
 	add_child(viewport)
 	texture = viewport.get_texture()
-	var camera := Camera3D.new()
-	camera.fov = 32.0
-	camera.position = Vector3(0.0, 0.95, -3.1)
-	camera.rotation_degrees = Vector3(-4.0, 180.0, 0.0)
-	viewport.add_child(camera)
+	viewport.add_child(_camera)
+	_aim()
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-35.0, 150.0, 0.0)
 	light.light_color = Color("fff0d8")
@@ -46,6 +54,17 @@ func _process(delta: float) -> void:
 		if pixels.x > 0 and pixels.y > 0 and pixels != _viewport.size:
 			_viewport.size = pixels
 		model.animate(delta, 0.0, 0.0)
+		if _view != VIEWS[part]:
+			var wanted: Vector2 = VIEWS[part]
+			_view = wanted if Settings.less_motion or _view.distance_to(wanted) < 0.02 else _view.lerp(wanted, 1.0 - exp(-9.0 * delta))
+			_aim()
+
+
+func _aim() -> void:
+	(material as ShaderMaterial).set_shader_parameter("fade", 0.0 if _view == VIEWS[Part.ALL] else 0.09)
+	_camera.fov = _view.y
+	_camera.position = Vector3(0.0, _view.x + 0.2, -3.1)
+	_camera.rotation_degrees = Vector3(-4.0, 180.0, 0.0)
 
 
 func _gui_input(event: InputEvent) -> void:

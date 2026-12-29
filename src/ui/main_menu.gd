@@ -232,6 +232,7 @@ func _make_wardrobe_card(parent: Control) -> void:
 	header.add_child(_name_edit)
 	header.add_spacer(false)
 	header.add_child(CozyTheme.heading("Changes save as you go.", 20))
+	_wardrobe.with_tabs = true
 	column.add_child(_wardrobe)
 	var done := CozyTheme.button("Done", _close_wardrobe)
 	column.add_child(done)

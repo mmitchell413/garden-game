@@ -39,7 +39,7 @@
 		"top": {"name": "Top", "dyes": "cloth", "piece": "wool_coat", "dye": "olive"},
 		"bottom": {"name": "Bottoms", "dyes": "cloth", "piece": "trousers", "dye": "chestnut"},
 		"shoes": {"name": "Shoes", "dyes": "leather", "piece": "boots", "dye": "oak"},
-		"glasses": {"name": "Glasses", "dyes": "frames", "piece": "no_glasses", "dye": "tortoise"}
+		"glasses": {"name": "Sunglasses", "dyes": "frames", "piece": "no_glasses", "dye": "tortoise"}
 	},
 	"dyes": {
 		"cloth": {
@@ -203,30 +203,30 @@
 				{"model": "clothes/curly_shoe_sock", "on": "legs", "finish": "wool", "dyed": false}
 			]
 		},
-		"no_glasses": {"name": "No glasses", "slot": "glasses", "bares": [], "parts": []},
+		"no_glasses": {"name": "No sunglasses", "slot": "glasses", "bares": [], "parts": []},
 		"round_glasses": {
-			"name": "Round sunglasses", "slot": "glasses", "bares": [],
+			"name": "Round frames", "slot": "glasses", "bares": [],
 			"parts": [
 				{"model": "clothes/glasses_round", "on": "head", "finish": "glossy"},
 				{"model": "clothes/glasses_round_lens", "on": "head", "finish": "glossy", "dyed": false}
 			]
 		},
 		"square_glasses": {
-			"name": "Square sunglasses", "slot": "glasses", "bares": [],
+			"name": "Square frames", "slot": "glasses", "bares": [],
 			"parts": [
 				{"model": "clothes/glasses_square", "on": "head", "finish": "glossy"},
 				{"model": "clothes/glasses_square_lens", "on": "head", "finish": "glossy", "dyed": false}
 			]
 		},
 		"flower_glasses": {
-			"name": "Flower sunglasses", "slot": "glasses", "bares": [],
+			"name": "Flower frames", "slot": "glasses", "bares": [],
 			"parts": [
 				{"model": "clothes/glasses_flower", "on": "head", "finish": "glossy"},
 				{"model": "clothes/glasses_flower_lens", "on": "head", "finish": "glossy", "dyed": false}
 			]
 		},
 		"heart_glasses": {
-			"name": "Heart sunglasses", "slot": "glasses", "bares": [],
+			"name": "Heart frames", "slot": "glasses", "bares": [],
 			"parts": [
 				{"model": "clothes/glasses_heart", "on": "head", "finish": "glossy"},
 				{"model": "clothes/glasses_heart_lens", "on": "head", "finish": "glossy", "dyed": false}
