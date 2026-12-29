@@ -39,19 +39,22 @@ const BEHIND := 0.1
 ## Holding the key turns a piece again and again after a moment.
 const TURN_WAIT := 0.35
 const TURN_REPEAT := 0.08
-## The last group is not made of pieces: wallpaper for the walls of the cottage.
+## The last two groups are not made of pieces: wallpaper for the walls of the cottage, and paint.
 const WALLS := "walls"
+const PAINT := PieceKind.PAINT
 const NO_WALL := -1
 const UNSEEN := Vector3.INF
 const NOWHERE := Vector2i(-1, -1)
 
-static var groups: Array[String] = PieceKind.GROUPS + ([WALLS] as Array[String])
+static var groups: Array[String] = PieceKind.GROUPS + ([WALLS, PAINT] as Array[String])
 
 var is_open := false
 var group := 0
 ## The wallpaper last chosen, and the wall looked at.
 var paper := Wallpaper.all()[0]
 var wall := NO_WALL
+## The paint last chosen, or "" for the finish that things come with. New fences get it too.
+var color := ""
 ## What is in hand stands with its back to a wall or a trunk.
 var _is_backed := false
 ## The player has turned what is in hand, so it stays that way.
@@ -121,7 +124,33 @@ func is_papering() -> bool:
 	return groups[group] == WALLS
 
 
-## Never called while papering, when "paper" is what is chosen.
+func is_painting() -> bool:
+	return groups[group] == PAINT
+
+
+## Whether a piece is chosen, and not something to put on what is already there.
+func _has_kind() -> bool:
+	return not is_papering() and not is_painting()
+
+
+## "" first, for the finish that things come with, and then every paint.
+static func colors() -> Array[String]:
+	var all: Array[String] = [""]
+	for paint in PieceKind.paints():
+		all.append(paint.id)
+	return all
+
+
+func has_brewed(paint: String) -> bool:
+	return paint == "" or paint in Session.garden.market.paints
+
+
+## The color a new piece of this kind goes up in: fences continue in the last one.
+func _color_for(item: PieceKind) -> String:
+	return color if item.takes_paint and item.is_fence and has_brewed(color) else ""
+
+
+## Never called while papering or painting, when "paper" is what is chosen.
 func options() -> Array[PieceKind]:
 	var kinds := PieceKind.in_group(groups[group])
 	if _belt.in_own_home():
@@ -157,7 +186,7 @@ func shelves() -> Array[String]:
 
 ## Goes to the first piece of another sort. False past the last one.
 func _step_shelf(step: int, wraps := true) -> bool:
-	if is_papering():
+	if not _has_kind():
 		return false
 	var all := shelves()
 	var next := all.find(kind().shelf) + step
@@ -180,12 +209,12 @@ func kind() -> PieceKind:
 
 ## Whether there is anything in a group for where the player is.
 func is_offered(which: int) -> bool:
-	return groups[which] in ["decor", "wildlife", WALLS] if _belt.in_own_home() else groups[which] != WALLS
+	return groups[which] in ["decor", "wildlife", WALLS, PAINT] if _belt.in_own_home() else groups[which] != WALLS
 
 
 ## Whether what is chosen or carried stands free of the squares.
 func is_free() -> bool:
-	if is_papering():
+	if not _has_kind():
 		return true
 	return _in_hand().is_free()
 
@@ -212,6 +241,8 @@ func _from_lawn() -> float:
 func placement_problem(wanted: PieceKind) -> String:
 	if not Session.may_build(_gnome.peer_id):
 		return "Only the host can build"
+	if wanted.is_paint():
+		return "Leave your neighbor’s home first" if _belt.indoors() and not _belt.in_own_home() else ""
 	if wanted.hangs and not _belt.in_own_home():
 		return "Cottage wall only"
 	if wanted.is_ceiling and not _belt.in_own_home():
@@ -226,7 +257,14 @@ func placement_problem(wanted: PieceKind) -> String:
 
 
 func needs_recipe() -> bool:
+	if is_open and is_painting():
+		return not has_brewed(color)
 	return is_open and not carrying and not is_papering() and kind().is_craft_only() and not Session.garden.market.crafted.has(kind().id)
+
+
+## What the Craft page opens at.
+func recipe() -> String:
+	return color if is_painting() else kind().id
 
 
 ## Opens the plans with one kind of piece chosen.
@@ -236,11 +274,14 @@ func open_with(kind_id: String) -> void:
 	if problem != "":
 		Session.told.emit(problem)
 		return
-	if not wanted.is_free():
+	if not wanted.is_free() and not wanted.is_paint():
 		if _from_lawn() > 0.0:
 			_gnome.face(atan2(_gnome.position.x, _gnome.position.z))
 	group = groups.find(wanted.group)
-	_choices[group] = kind_id
+	if wanted.is_paint():
+		color = kind_id
+	else:
+		_choices[group] = kind_id
 	Session.stand_up()
 	_set_open(true)
 	chose.emit()
@@ -277,11 +318,12 @@ func _set_open(open: bool) -> void:
 	_shown_off = ""
 	if not open:
 		_try_paper(NO_WALL)
+		_view.try_paint(0)
 	toggled.emit()
 
 
 func kind_fits_here() -> bool:
-	return is_offered(group) and (is_papering() or kind().is_free() or _from_lawn() <= FARTHEST)
+	return is_offered(group) and (not _has_kind() or kind().is_free() or _from_lawn() <= FARTHEST)
 
 
 func _let_go() -> void:
@@ -345,6 +387,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				Session.hang_paper(paper.id, Wallpaper.EVERY_WALL)
 			else:
 				Session.told.emit(_why_not_all())
+	elif event.is_action_pressed("right_tool") and is_painting():
+		if piece and Session.garden.layout.kind_of(piece).is_fence and has_brewed(color):
+			Session.paint(color, piece, true)
 	elif event.is_action_pressed("right_tool") and is_free():
 		_turn_by(1)
 		_turn_left = TURN_WAIT
@@ -358,7 +403,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_step_choice(1)
 	elif event.is_action_pressed("tool_previous"):
 		_step_choice(-1)
-	elif event.is_action_pressed("move_piece"):
+	elif event.is_action_pressed("move_piece") and not is_painting():
 		if carrying:
 			_let_go()
 		elif piece and Session.may_change(_gnome.peer_id, piece):
@@ -398,6 +443,11 @@ func _step_choice(step: int) -> void:
 		_shown_off = ""
 		chose.emit()
 		return
+	if is_painting():
+		var all := colors()
+		color = all[posmod(all.find(color) + step, all.size())]
+		chose.emit()
+		return
 	var kinds := options()
 	_choices[group] = kinds[posmod(kinds.find(kind()) + step, kinds.size())].id
 	chose.emit()
@@ -408,6 +458,10 @@ func _press() -> void:
 	if is_papering():
 		if wall != NO_WALL and _reason == "":
 			Session.hang_paper(paper.id, wall)
+		return
+	if is_painting():
+		if piece and _reason == "":
+			Session.paint(color, piece)
 		return
 	if not _is_aimed():
 		return
@@ -433,7 +487,7 @@ func _press_free() -> void:
 		Session.arrange(carrying, _stand, _turn)
 		_let_go()
 	elif _reason == "":
-		Session.decorate(kind().id, _stand, _stand, _turn, _belt.in_own_home())
+		Session.decorate(kind().id, _stand, _stand, _turn, _belt.in_own_home(), _color_for(kind()))
 
 
 func _release() -> void:
@@ -442,7 +496,7 @@ func _release() -> void:
 	_aim()
 	if _stand_from != UNSEEN:
 		if _stand != UNSEEN and _reason == "":
-			Session.decorate(kind().id, _stand_from, _drag_end(), _turn, _belt.in_own_home())
+			Session.decorate(kind().id, _stand_from, _drag_end(), _turn, _belt.in_own_home(), _color_for(kind()))
 		_stand_from = UNSEEN
 		return
 	if _square != NOWHERE and _reason == "":
@@ -457,13 +511,14 @@ func _process(delta: float) -> void:
 	if _is_tipping:
 		_gnome.pitch = lerpf(_gnome.pitch, LEAST_PITCH - 0.03, 1.0 - exp(-LIFT_EASE * delta))
 		_is_tipping = _gnome.pitch > LEAST_PITCH
-	if is_free() and not is_papering() and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _belt.is_reading and Input.is_action_pressed("right_tool"):
+	if is_free() and _has_kind() and Controls.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _belt.is_reading and Input.is_action_pressed("right_tool"):
 		_turn_left -= delta
 		if _turn_left <= 0.0:
 			_turn_left = TURN_REPEAT
 			_turn_by(1)
 	_aim()
-	_hold_to_take_back(delta)
+	if not is_painting():
+		_hold_to_take_back(delta)
 
 
 ## High over the lawn, a little higher elsewhere, and at eye level under a roof.
@@ -525,9 +580,14 @@ func _aim() -> void:
 	if not garden.layout.pieces.has(carrying):
 		carrying = 0
 	if is_papering():
+		_view.try_paint(0)
 		_aim_at_wall()
 		return
 	_try_paper(NO_WALL)
+	if is_painting():
+		_aim_at_paint()
+		return
+	_view.try_paint(0)
 	if is_free():
 		_aim_free()
 		return
@@ -576,6 +636,25 @@ func _aim_at_wall() -> void:
 		_shown_off = ""
 	_reason = "Look at a wall" if wall == NO_WALL else Session.garden.why_not_paper(paper.id, wall, _gnome.peer_id)
 	_try_paper(NO_WALL if _shown_off == paper.id else wall)
+
+
+## The same for paint. What is looked at shows the color before it is painted.
+func _aim_at_paint() -> void:
+	_square = NOWHERE
+	_stand = UNSEEN
+	hold_progress = 0.0
+	_view.hide_ghost()
+	var hit := _cast(global_position, global_position - global_basis.z * (ROOM_REACH if _belt.indoors() else REACH))
+	var reach := ROOM_REACH if _belt.indoors() else REACH
+	if not hit.is_empty():
+		reach = global_position.distance_to(hit["position"]) + 0.5
+	piece = _view.looked_at(global_position, -global_basis.z, reach)
+	_reason = "Look at something to paint"
+	var is_paintable := piece != 0 and Session.garden.layout.kind_of(piece).takes_paint
+	if piece:
+		_reason = Session.garden.why_not_paint(color, piece, false, _gnome.peer_id)
+	_view.try_paint(piece if is_paintable and Session.may_change(_gnome.peer_id, piece) else 0, color)
+	_view.show_chosen(piece if is_paintable else 0)
 
 
 func _try_paper(on: int) -> void:
@@ -660,6 +739,9 @@ func _aim_free() -> void:
 			elif _is_short():
 				_onward = _lead
 		_planned = DecorSpots.plan(kind(), _stand_from if _is_dragging() else _stand, _drag_end(), _turn, inside, Place.here.map())
+		if _color_for(held) != "":
+			for one in _planned:
+				one["paint"] = color
 		_fitting = garden.with_room(_planned)
 		_reason = garden.why_not_decorate(_planned, _fitting)
 		if _is_short() and _was_refused:
@@ -818,7 +900,7 @@ func _from_wall() -> float:
 ## What a line meets first, looking past everything that stands free, apart from tables while
 ## something small is in hand.
 func _cast(from: Vector3, to: Vector3) -> Dictionary:
-	var ray := PhysicsRayQueryParameters3D.create(from, to, Gnome.WORLD_LAYER, _view.free_bodies(is_open and not is_papering() and _in_hand().is_small))
+	var ray := PhysicsRayQueryParameters3D.create(from, to, Gnome.WORLD_LAYER, _view.free_bodies(is_open and _has_kind() and _in_hand().is_small))
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty():
 		# A line can slip through exactly where two triangles of the ground meet.
@@ -901,6 +983,8 @@ func why_keep() -> String:
 func prompt_text() -> String:
 	if is_papering():
 		return _paper_prompt()
+	if is_painting():
+		return _paint_prompt()
 	if is_free():
 		return _free_prompt()
 	if _square == NOWHERE:
@@ -970,6 +1054,26 @@ func _paper_prompt() -> String:
 	if lines.size() > 1 and garden.paper_on(wall) == paper.id:
 		# The other lines already say what hangs here.
 		lines.remove_at(0)
+	return "\n".join(lines)
+
+
+func _paint_prompt() -> String:
+	var garden := Session.garden
+	var finish := PieceKind.find(color).title if color != "" else "original finish"
+	if not piece:
+		return "Look at something to try %s" % finish if color != "" else "Look at something painted to bring back its finish"
+	var looked := garden.layout.kind_of(piece)
+	if not looked.takes_paint:
+		return "The %s %s own colors" % [looked.title, "keep their" if looked.is_plural else "keeps its"]
+	if not has_brewed(color):
+		return "This is how %s would look.\nBrew it on the Craft page first" % finish
+	var lines: Array[String] = [_reason]
+	if _reason == "":
+		lines[0] = "{use_tool}   Paint the %s %s" % [looked.title, finish.trim_suffix(" paint")] if color != "" else "{use_tool}   Bring back the original finish"
+	if looked.is_fence:
+		var rest := garden.pieces_to_paint(color, piece, true, _gnome.peer_id)
+		if rest.size() > (1 if _reason == "" else 0):
+			lines.append("{right_tool}   %s the whole fence" % ("Paint" if color != "" else "Restore"))
 	return "\n".join(lines)
 
 

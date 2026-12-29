@@ -76,6 +76,7 @@ func _items() -> Array[String]:
 	for id: String in pieces:
 		if pieces[id].has("craft"):
 			found.append(id)
+	found.append_array(load("res://data/paints.json").data.keys())
 	return found
 
 
@@ -91,6 +92,14 @@ func _make(id: String) -> Node3D:
 		tool.add_child(held)
 		return tool
 	var kind: Object = kinds.call("find", id)
+	if kind and kind.is_paint():
+		var pot := Node3D.new()
+		var jar := MeshInstance3D.new()
+		jar.mesh = load("res://src/world/garden_kit.gd").call("mesh", load("res://assets/models/structures/paint_pot.glb"))
+		jar.material_override = models.painted_finish()
+		jar.set_instance_shader_parameter("coat", kind.coat)
+		pot.add_child(jar)
+		return pot
 	if kind:
 		var model: Node3D = models.call("create", kind, kind.get("size"))
 		if models.PANES.has(id):

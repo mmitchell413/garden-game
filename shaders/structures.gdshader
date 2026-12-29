@@ -3,6 +3,10 @@ shader_type spatial;
 #include "season.gdshaderinc"
 
 instance uniform float thins_out = 0.0;
+// The paint somebody gave it, with alpha 0 for bare wood. The alpha of COLOR marks what takes
+// paint and how light that spot is. See tools/models/paint_marks.py, which has the same scale.
+instance uniform vec4 coat : source_color = vec4(0.0);
+const float PAINT_SCALE = 0.6;
 // Colors ribbons and paper that are modelled in white.
 uniform vec3 tint : source_color = vec3(1.0);
 varying vec3 local;
@@ -36,7 +40,14 @@ void fragment() {
 	float stroke = value_noise(paper * vec2(4.5, 28.0) + wash);
 	float grain = pigment_noise(paper * 97.0);
 	float fade = 1.0 - smoothstep(0.007, 0.04, length(fwidth(paper)));
-	vec3 base = oak_tone(COLOR.rgb) * tint * (0.93 + 0.14 * wash + fade * (0.062 * (stroke - 0.5) + 0.052 * (grain - 0.5)));
+	float painted = coat.a * (1.0 - step(0.9, COLOR.a));
+	float shade = COLOR.a / PAINT_SCALE;
+	vec3 pigment = oak_tone(COLOR.rgb);
+	// Brushed on in uneven coats, and rubbed thin where edges catch the light.
+	vec3 brushed = coat.rgb * shade * (0.94 + 0.1 * smoothstep(0.3, 0.7, stroke));
+	float worn = smoothstep(1.12, 1.26, shade) * smoothstep(0.6, 0.74, value_noise(paper * 31.0));
+	pigment = mix(pigment, mix(brushed, pigment, 0.5 * worn), painted);
+	vec3 base = pigment * tint * (0.93 + 0.14 * wash + fade * (0.062 * (stroke - 0.5) + 0.052 * (grain - 0.5)));
 	// Sparse, crisp strokes of a loaded brush, lighter and darker, where no other texture is.
 	float bare = 1.0 - step(1.5, abs(UV.x));
 	vec2 sweep = vec2(paper.x * 9.0 + 0.7 * wash, paper.y * 34.0 + 2.6 * wash);
@@ -44,6 +55,7 @@ void fragment() {
 	float gap = smoothstep(0.42, 0.62, value_noise(paper * 6.5 + 17.0));
 	base *= 1.0 + bare * fade * gap * (0.11 * smoothstep(0.66, 0.74, dab) - 0.1 * (1.0 - smoothstep(0.24, 0.31, dab)));
 	// Map material only to authored surfaces, leaving nails and reliefs clean.
+	vec3 smooth_base = base;
 	if (UV.x > 1.5 && UV.x < 2.5) {
 		// Planks that run away from the player, along Z.
 		base *= timber(vec2(local.x + 0.39 * local.y, local.z), UV.y);
@@ -69,6 +81,8 @@ void fragment() {
 		base *= 1.0 - visible * (0.24 * smoothstep(0.45, 0.98, rings) + 0.54 * split);
 		base *= 0.76 + 0.24 * smoothstep(0.09, 0.39, r);
 	}
+	// Paint fills most of the grain.
+	base = mix(base, smooth_base, 0.6 * painted);
 	if (UV.x > 15.5 && UV.x < 19.5 && local.z > 0.045) {
 		int prize = int(UV.x + 0.5) - 16;
 		vec2 layout_face = prize == 0 ? vec2(0.797, 0.085) : (prize == 1 ? vec2(0.819, 0.092)
@@ -89,7 +103,7 @@ void fragment() {
 	base *= 0.73 + 0.27 * smoothstep(-0.04, 0.32, local.y);
 	base += vec3(0.054, 0.042, 0.023) * smoothstep(0.49, 0.98, n.y);
 	// Keep a golden shoulder on tall wooden uprights facing the sun.
-	float oak = smoothstep(0.13, 0.42, COLOR.r - COLOR.b) * smoothstep(0.32, 0.64, COLOR.g);
+	float oak = smoothstep(0.13, 0.42, COLOR.r - COLOR.b) * smoothstep(0.32, 0.64, COLOR.g) * (1.0 - painted);
 	base += vec3(0.063, 0.049, 0.027) * oak * (0.57 + 0.43 * wash);
 	// Neither rain nor snow gets into the cottage.
 	float outdoors = step(-20.0, garden_position.y);

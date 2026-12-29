@@ -1158,6 +1158,8 @@ func rebuilt_bed(kind: PieceKind, from: Vector2i, to: Vector2i) -> int:
 
 ## Why the group cannot make this kind yet, or "".
 func why_no_plan(kind: PieceKind) -> String:
+	if kind.is_paint():
+		return "Paint goes on something that stands here"
 	if market.has_plan(kind.id):
 		return ""
 	if kind.id == "sanctuary":
@@ -1286,7 +1288,7 @@ func decor_cost(kind: PieceKind, count: int) -> int:
 
 ## Puts a decoration or a wildlife home down at a point, or a fence from one point to another.
 ## In the cottage, points count from the middle of the floor.
-func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool, player := 1) -> Dictionary:
+func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool, player := 1, paint := "") -> Dictionary:
 	var kind := PieceKind.find(kind_id)
 	if kind == null or not kind.is_free() or kind.has_choice() or not from.is_finite() or not to.is_finite() or not is_finite(turn):
 		return {}
@@ -1297,6 +1299,8 @@ func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: 
 	var patch := {"pieces": {}}
 	for piece in fitting:
 		piece["by"] = player
+		if kind.takes_paint and paint in market.paints:
+			piece["paint"] = paint
 		if market.crafted.has(kind.id):
 			market.store(kind.id, -1)
 			piece["made"] = true
@@ -1340,6 +1344,51 @@ func arrange(id: int, stand: Vector3, turn: float) -> Dictionary:
 		patch["pieces"][rider] = carried.duplicate()
 	layout.put(id, moved)
 	patch["pieces"][id] = moved.duplicate()
+	return patch
+
+
+## The paint on a piece, or "" for the finish it came with.
+func paint_on(id: int) -> String:
+	return layout.pieces[id].get("paint", "")
+
+
+## What would change if this got a new coat: the piece, or all of the fence it is part of. Friends
+## leave what somebody else has put up alone.
+func pieces_to_paint(paint: String, id: int, whole_fence: bool, player := 1) -> Array[int]:
+	var found: Array[int] = []
+	for one in DecorSpots.fence_of(self, id) if whole_fence else ([id] as Array[int]):
+		if layout.pieces.has(one) and layout.kind_of(one).takes_paint and paint_on(one) != paint and layout.belongs_to(one, player):
+			found.append(one)
+	return found
+
+
+## Why this cannot be painted, or "". Paint costs nothing once it is brewed, and "" is the finish a
+## piece came with.
+func why_not_paint(paint: String, id: int, whole_fence := false, player := 1) -> String:
+	if not layout.pieces.has(id) or not layout.kind_of(id).takes_paint:
+		return "This keeps its own colors"
+	var kind := PieceKind.find(paint)
+	if paint != "" and (kind == null or not kind.is_paint()):
+		return "There is no such paint"
+	if paint != "" and not paint in market.paints:
+		return "Brew %s first" % kind.title
+	if pieces_to_paint(paint, id, whole_fence, player).is_empty():
+		if paint_on(id) != paint or not layout.belongs_to(id, player):
+			return "Only the host can paint this"
+		return "This has %s already" % kind.title if paint != "" else "This has its original finish"
+	return ""
+
+
+func paint(color: String, id: int, whole_fence := false, player := 1) -> Dictionary:
+	if why_not_paint(color, id, whole_fence, player) != "":
+		return {}
+	var patch := {"pieces": {}, "painted": id}
+	for one in pieces_to_paint(color, id, whole_fence, player):
+		if color == "":
+			layout.pieces[one].erase("paint")
+		else:
+			layout.pieces[one]["paint"] = color
+		patch["pieces"][one] = layout.pieces[one].duplicate()
 	return patch
 
 
@@ -2107,7 +2156,10 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 				continue
 			if not kind.is_free() and garden.layout.why_not(kind, Rect2i(piece["at"], piece["size"]), id) != "":
 				return null
-			garden.layout.put(id, piece.duplicate())
+			piece = piece.duplicate()
+			if piece.has("paint") and not (kind.takes_paint and piece["paint"] is String and PieceKind.coat_of(piece["paint"]).a > 0.0):
+				piece.erase("paint")
+			garden.layout.put(id, piece)
 	for bed in garden.layout.beds():
 		for square in Layout.squares_in(garden.layout.area_of(bed)):
 			var ground: Variant = raw["soil"].get(square)

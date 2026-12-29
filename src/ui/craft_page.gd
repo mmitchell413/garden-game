@@ -585,7 +585,7 @@ func _make_tile(id: String) -> Button:
 	if count == 0 and not _makeable.get(id, false):
 		for state: String in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
 			tile.add_theme_color_override(state, Color(1.0, 1.0, 1.0, 0.5))
-	if count > 0 or _page == MATERIALS:
+	if (count > 0 and not (_page == CRAFT and PieceKind.find(id).is_paint())) or _page == MATERIALS:
 		var corner := Label.new()
 		corner.text = str(count)
 		corner.add_theme_font_override("font", CozyTheme.strong_font())
@@ -742,6 +742,8 @@ func _mark_seen(id: String) -> void:
 
 func _count_of(id: String) -> int:
 	var market := Session.garden.market
+	if _page == CRAFT and PieceKind.find(id).is_paint():
+		return int(id in market.paints)
 	if _page == SEEDS:
 		return market.seeds.get(id, 0)
 	if _page == HARVEST:
@@ -786,6 +788,7 @@ func _describe(id: String) -> void:
 	_needs.visible = _page == CRAFT and id != ""
 	_flower_row.visible = _page == CRAFT and id != "" and _to_craft(id) != id
 	_act.disabled = false
+	_act.show()
 	_more.hide()
 	_story.hide()
 	_risk = ""
@@ -854,7 +857,7 @@ func _follow() -> void:
 
 
 func _offer_recipes(id: String) -> void:
-	for kind in PieceKind.all():
+	for kind in PieceKind.all() + PieceKind.paints():
 		if catalog.uses(kind, id) and Session.garden.market.is_discovered(kind):
 			var raw := RawMaterial.find(id)
 			var query := raw.title if raw else Species.find(id).title
@@ -911,6 +914,8 @@ func _show_material(material: RawMaterial, count: int) -> void:
 
 func _show_recipe(kind: PieceKind, count: int) -> void:
 	_kind.text = "%s · %d owned" % [catalog.location(kind), count]
+	if kind.is_paint():
+		_kind.text = catalog.location(kind) + (" · Never runs out" if count else " · Brew it once")
 	if kind.id == _starter and count == 0:
 		_kind.text = "Try this first · " + _kind.text
 	if _just_made == kind.id and count > 0:
@@ -985,6 +990,13 @@ func _show_recipe(kind: PieceKind, count: int) -> void:
 		_facts.text = asked_for
 		_facts.show()
 	_act.text = "Craft another" if count else "Craft it"
+	_place.text = "Place it"
+	if kind.is_paint():
+		_act.text = "Brew it"
+		_act.visible = count == 0
+		_place.text = "Paint with it"
+		if count:
+			return
 	if not market.knows(kind) and kind.friend != "":
 		_companion = kind.friend
 		_kind.text = "Opens at friendship step %d with %s · now %d" % [kind.friend_step, Market.COMPANIONS[kind.friend], market.bond(kind.friend)]
@@ -1022,7 +1034,7 @@ func _on_place() -> void:
 	var id := _chosen[_page]
 	if _page == CRAFT:
 		id = _to_craft(id)
-	if Session.garden.market.crafted.get(id, 0) > 0 and catalog.placement_problem(PieceKind.find(id)) == "":
+	if (Session.garden.market.crafted.get(id, 0) > 0 or id in Session.garden.market.paints) and catalog.placement_problem(PieceKind.find(id)) == "":
 		decoration_chosen.emit(id)
 
 

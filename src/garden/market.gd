@@ -39,6 +39,8 @@ var jars: Dictionary[String, int] = {}
 var materials: Dictionary[String, int] = {}
 ## Piece id -> how many have been crafted and are waiting to be placed.
 var crafted: Dictionary[String, int] = {}
+## The paints that have been brewed. One pot lasts forever.
+var paints: Array[String] = []
 ## Piece id -> what those that were packed up remember: how many nights they have grown and what
 ## hangs on them. The last one packed comes out first.
 var packed: Dictionary[String, Array] = {}
@@ -538,7 +540,7 @@ func recipes_brought_by(material_id: String) -> Array[String]:
 
 ## Whether it is known how to make this decoration, and the materials for one more are there.
 func can_craft(kind: PieceKind) -> bool:
-	return not kind.craft.is_empty() and knows(kind) and kind.craft.keys().all(
+	return not kind.craft.is_empty() and knows(kind) and not kind.id in paints and kind.craft.keys().all(
 		func(material_id: String) -> bool: return count_to_craft(material_id) >= kind.craft[material_id])
 
 
@@ -555,7 +557,10 @@ func make(kind: PieceKind) -> bool:
 			materials[material_id] -= kind.craft[material_id]
 		else:
 			_take_from_basket(material_id, kind.craft[material_id])
-	store(kind.id, 1)
+	if kind.is_paint():
+		paints.append(kind.id)
+	else:
+		store(kind.id, 1)
 	return true
 
 
@@ -997,7 +1002,7 @@ func to_dictionary() -> Dictionary:
 		"stocked": stocked.duplicate(), "best": best.duplicate(), "sizes": sizes.duplicate(), "compost": compost, "pickings": pickings,
 		"names": names.duplicate(), "variety_wait": variety_wait.duplicate(), "visits": visits.duplicate(), "portraits": portraits.duplicate(), "gardens": gardens.duplicate(), "nights": nights, "post": post.to_dictionary(), "prizes": prizes, "fireflies": fireflies,
 		"folk": folk.to_dictionary(), "stories": stories.duplicate(), "duet_night": duet_night,
-		"materials": materials.duplicate(), "crafted": crafted.duplicate(), "packed": packed.duplicate(true),
+		"materials": materials.duplicate(), "crafted": crafted.duplicate(), "paints": paints.duplicate(), "packed": packed.duplicate(true),
 		"jars": jars.duplicate(), "butterflies": butterflies, "birds": birds, "fish_records": fish_records.duplicate(), "finds": finds.duplicate(), "finds_seen": finds_seen.duplicate(), "met_on": met_on.duplicate(), "grounds": grounds.duplicate(), "jobs": jobs.duplicate(), "left_on": left_on.duplicate(), "picnic": picnic.duplicate(),
 		"todays_notes": todays_notes.duplicate(),
 		"clover_days": clover_days, "tended_today": tended_today, "companions": companions.duplicate(true),
@@ -1122,8 +1127,12 @@ static func from_dictionary(raw: Dictionary) -> Market:
 		for kind_id: Variant in raw["crafted"]:
 			var kind: PieceKind = PieceKind.find(kind_id) if kind_id is String else null
 			var amount: Variant = raw["crafted"][kind_id]
-			if amount is int and amount > 0 and kind and not kind.craft.is_empty() and not kind.has_choice():
+			if amount is int and amount > 0 and kind and not kind.craft.is_empty() and not kind.has_choice() and not kind.is_paint():
 				market.crafted[kind.id] = amount
+	if raw.get("paints") is Array:
+		for paint in PieceKind.paints():
+			if paint.id in raw["paints"]:
+				market.paints.append(paint.id)
 	if raw.get("packed") is Dictionary:
 		for kind_id: Variant in raw["packed"]:
 			if kind_id is String and market.crafted.has(kind_id) and raw["packed"][kind_id] is Array:
