@@ -33,7 +33,7 @@ func _ready() -> void:
 					_curtains[wall].hang(Session.garden.paper_on(wall))
 				else:
 					_hang(wall, Session.garden.paper_on(wall))
-			Sounds.play_at("page", position + Vector3.UP * 2.0, 2.0)
+			Sounds.play_at(_sound_of(patch["walls"].keys()[0]), position + Vector3.UP * 2.0, 2.0)
 		if patch.has("market"):
 			_show_ribbons())
 	_refresh()
@@ -46,6 +46,8 @@ const PAPERED := &"papered_room"
 ## How far down a roll hangs while it is only being tried, and the seconds to get there, to go
 ## all the way and to roll up again.
 const TRIED := 0.6
+## Most of a new floor is laid out, since it is hidden near the bed when you face the door.
+const FLOOR_TRIED := 0.86
 const TRY_SECONDS := 0.35
 const HANG_SECONDS := 1.1
 const UNROLL_SECONDS := 0.3
@@ -148,11 +150,12 @@ func set_night(night: float) -> void:
 	_pane.set_shader_parameter("night", night)
 	var outside := night
 	night = maxf(night, GLOOM.get(Session.today().kind, 0.0) if Session.is_active() else 0.0)
+	# Under a snowy sky it is as dim indoors all day, but the curtains still wait for the evening.
+	for curtains: WindowCurtains in _curtains.values():
+		curtains.set_night(outside, night)
 	if is_equal_approx(_last_night, night):
 		return
 	_last_night = night
-	for curtains: WindowCurtains in _curtains.values():
-		curtains.set_night(outside, night)
 	for material: ShaderMaterial in _finishes.values():
 		material.set_shader_parameter("night", night)
 	var is_snowy := Session.is_active() and Session.today().kind == DayWeather.Kind.SNOW
@@ -185,6 +188,12 @@ func _laid_floor() -> void:
 	_walls[Wallpaper.FLOOR] = floor_.material_override
 
 
+func _sound_of(place: int) -> String:
+	if place != Wallpaper.FLOOR:
+		return "wool" if _curtains.has(place) else "page"
+	return "step_stone" if Session.garden.paper_on(place) in ["tiles", "flagstones"] else "step_wood"
+
+
 ## A rod over a window, for the curtains that may hang there.
 func _curtain_rod(frame: Node3D, wall: int) -> void:
 	var is_round := wall != 0
@@ -196,7 +205,7 @@ func _curtain_rod(frame: Node3D, wall: int) -> void:
 	elif _door_style() == "hut":
 		curtains.setup(0.94, 0.6, 1.58)
 	else:
-		curtains.setup(0.9, 0.5, 1.34)
+		curtains.setup(0.97, 0.56, 1.39)
 	_curtains[Wallpaper.WINDOWS[wall]] = curtains
 
 
@@ -212,7 +221,7 @@ func try_paper(wall: int, paper: String) -> void:
 		_tried[one] = wanted
 		if wanted != "":
 			_dress(one, "over", wanted)
-			_roll(one, 0.0, TRIED, TRY_SECONDS)
+			_roll(one, 0.0, FLOOR_TRIED if one == Wallpaper.FLOOR else TRIED, TRY_SECONDS)
 		else:
 			_roll(one, _rolled(one), 0.0, UNROLL_SECONDS)
 
@@ -287,7 +296,7 @@ func _shell() -> void:
 	for side: int in [-1, 1]:
 		_wall(1 if side < 0 else 3, Vector3(side * 4.1, 1.6, 0), Vector3(0.2, 3.5, 6.6))
 		_wall(0 if side < 0 else 2, Vector3(0, 1.6, side * 3.1), Vector3(8.5, 3.5, 0.2))
-		for y: float in [0.14, 0.86, 3.08]:
+		for y: float in [0.07, 0.86, 3.08]:
 			_board(Vector3(side * 3.97, y, 0), Vector3(0.16, 0.15, 6.1), WOOD)
 			_board(Vector3(0, y, side * 2.97), Vector3(8, 0.15, 0.16), WOOD)
 		for end: int in [-1, 1]:

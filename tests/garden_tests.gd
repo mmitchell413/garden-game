@@ -2856,6 +2856,9 @@ func _paper_room(gnome: Gnome, press: InputEventAction) -> void:
 	builder._aim()
 	_equal([builder.paper.sort, builder.wall, room._tried[4], room._curtains[5].tried], [Wallpaper.CURTAINS, 5, "", builder.paper.id], "and then to the curtains")
 	_check(builder.prompt_text().contains("every window"), "for one window or all of them: " + builder.prompt_text())
+	Session.hang_paper("stars", 7)
+	_equal(builder._words_for([5, 6] as Array[int]), "the 2 windows you can change", "or only those that a friend may change")
+	Session.hang_paper("", 7)
 	press.action = "right_tool"
 	builder._unhandled_input(press)
 	_equal([5, 6, 7].map(func(place: int) -> String: return room._curtains[place].hung), [builder.paper.id, builder.paper.id, builder.paper.id], "the turn key hangs them everywhere")
@@ -3250,7 +3253,8 @@ func _test_furniture() -> void:
 		piece["stand"] = DecorSpots.slid_in(piece, DecorSpots.WALLS)
 		_equal(garden.why_not_decorate([piece]), "", "%s fits on the shelf" % small)
 	# Tall furniture goes in front of the flower box and the shelf of pots, low furniture under them.
-	_equal(DecorSpots.past_shelves(PieceKind.find("wardrobe"), Vector3(0.5, 0, -3.0), 0.0), DecorSpots.PAST_SHELF, "a wardrobe stands in front of the flower box")
+	_equal(DecorSpots.past_shelves(PieceKind.find("wardrobe"), Vector3(0.5, 0, -3.0), 0.0), DecorSpots.PAST_CURTAINS, "a wardrobe stands in front of the curtains")
+	_equal(DecorSpots.past_shelves(PieceKind.find("wardrobe"), Vector3(2.4, 0, -3.0), 0.0), DecorSpots.PAST_SHELF, "and of the shelf of pots")
 	_equal(DecorSpots.past_shelves(PieceKind.find("hall_table"), Vector3(0.5, 0, -3.0), 0.0), 0.0, "a hall table goes under it")
 	_equal(DecorSpots.past_shelves(PieceKind.find("tall_clock"), Vector3(4.0, 0, 1.6), -PI / 2.0), 0.0, "a clock goes right up to a bare wall")
 	on_it.y = 0.0

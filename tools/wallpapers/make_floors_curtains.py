@@ -106,9 +106,9 @@ def whitewashed():
     edge = np.minimum(side, end)
     streaks = grain(20)
     wood = pick(["#b98f62", "#a98257", "#c49a6c"], luck(4, column, row)) * (1 + .16 * streaks)[..., None]
-    paint = pick(["#d9cfb9", "#d0c7b3", "#dfd5bf", "#cac3b1"], luck(5, column, row)) * (1 + .05 * streaks)[..., None]
+    paint = pick(["#beb5a2", "#b2aa99", "#c6bdaa", "#aca695"], luck(5, column, row)) * (1 + .1 * streaks)[..., None]
     # Worn through along the edges and wherever feet go most.
-    worn = .55 * streaks + .75 * soft(30, 40, 26) + .9 * step(.03, .0, edge) - .62
+    worn = .55 * streaks + .75 * soft(30, 40, 26) + .9 * step(.03, .0, edge) - .68
     picture = blend(paint, wood, .85 * step(.0, .3, worn))
     picture = lit(picture, step(.0, .016, edge), 1.0)
     picture = blend(picture, tint("#6d5546"), step(.0065, .002, edge) * .9)
@@ -159,11 +159,11 @@ def checks():
     middle_x, middle_y = (i + j + 1) / 2 * size, (i - j) / 2 * size
     chance = luck(9, np.round(middle_x * 8) % (ACROSS * 8), np.round(middle_y * 8) % (DOWN * 8))
     dark_ = ((i + j) % 2) == 0
-    cream = pick(["#eadfc4", "#e6d9bc", "#eee4cb"], chance)
-    sage = pick(["#7f9c86", "#76937e", "#88a48c"], chance)
+    cream = pick(["#c6bda4", "#beb49a", "#ccc3ac"], chance)
+    sage = pick(["#77937e", "#6e8a76", "#809a84"], chance)
     picture = np.where(dark_[..., None], sage, cream) * (1 + .055 * streaks)[..., None]
     wood = tint("#b0845a") * (1 + .17 * streaks)[..., None]
-    worn = .62 * streaks + .7 * soft(52, 34, 30) + .55 * step(.02, .0, boards) + .3 * step(.012, .0, inside) - .82
+    worn = .62 * streaks + .7 * soft(52, 34, 30) + .55 * step(.02, .0, boards) + .3 * step(.012, .0, inside) - .74
     picture = blend(picture, wood, .85 * step(.0, .28, worn))
     # A line of darker paint where two checks meet.
     picture = blend(picture, tint("#5f7a68"), .55 * step(.0085, .004, inside))
@@ -222,14 +222,14 @@ def flagstones():
     apart = np.hypot(near[0] - near[2], near[1] - near[3])
     edge = (second ** 2 - best ** 2) / (2 * np.maximum(apart, .05))
     chance = luck(15, which)
-    picture = pick(["#a9a49b", "#b7afa1", "#989a98", "#bdb3a0", "#a39c98", "#8f9390"], chance)
+    picture = pick(["#959089", "#a19a8e", "#868886", "#a69e8d", "#908986", "#7e817f"], chance)
     picture = picture * (1 + .09 * soft(72, 40, 40) + .06 * soft(73, 6, 6))[..., None]
     # Layers in the stone, and lichen.
     layers = np.sin((wx * np.cos(chance * 6.3) + wy * np.sin(chance * 6.3)) * 34 + 3 * soft(74, 40, 40))
     picture = picture * (1 + .035 * step(.55, .95, layers) - .04 * step(-.5, -.95, layers))[..., None]
     picture = blend(picture, tint("#c9c3a4"), .45 * step(.8, 1.1, soft(75, 9, 9)))
     height = step(.008, .04, edge) + .05 * soft(76, 8, 8)
-    picture = lit(picture, height, 1.7)
+    picture = lit(picture, height, 1.3)
     gap = step(.0165, .0105, edge + .003 * soft(77, 5, 5))
     sand = tint("#8a7863") * (1 + .14 * soft(78, 2, 2))[..., None]
     moss_ = tint("#7d9150") * (1 + .2 * soft(79, 3, 3))[..., None]
@@ -253,7 +253,7 @@ def rushes():
     t = slant - stalk
     side = inside > .5
     chance = luck(17, i * 8 + s, j * 40 + stalk + side * 20)
-    picture = pick(["#d3b67c", "#c6a86c", "#dcc28c", "#b99a5f", "#ccb27e", "#bfa970"], chance)
+    picture = pick(["#c2a772", "#b69b63", "#cab281", "#aa8e57", "#bca474", "#b09b67"], chance)
     fibre = np.sin((v * np.where(side, 1, -1) + u * 1.9) * 520 + chance * 9)
     picture = picture * (1 + .05 * fibre + .07 * soft(85, 40, 40))[..., None]
     height = np.sqrt(np.clip(1 - (2 * t - 1) ** 2, 0, 1)) * np.sqrt(np.clip(1 - np.abs(4 * np.abs(inside - .5) - 1) ** 2.6, 0, 1))
@@ -262,8 +262,8 @@ def rushes():
     seam = np.minimum(size / 2 - np.abs(X - (i + .5) * size), size / 2 - np.abs(Y - (j + .5) * size))
     along = np.where(size / 2 - np.abs(X - (i + .5) * size) < size / 2 - np.abs(Y - (j + .5) * size), Y, X)
     picture = picture * (1 - .45 * step(.016, .004, seam))[..., None]
-    stitch = step(.0105, .007, seam) * step(.28, .36, np.abs((along * 16) % 1 - .5) * -1 + .85)
-    return done(blend(picture, tint("#8c5a45"), .9 * stitch))
+    stitch = step(.0105, .007, seam) * (1 - step(.28, .35, np.abs((along * 16) % 1 - .5)))
+    return done(blend(picture, tint("#8f6844"), .8 * stitch))
 
 
 # --- Cloth --------------------------------------------------------------------------------
@@ -282,20 +282,20 @@ def linen():
     r = random.Random(3)
     under = "".join(f'<rect y="{r.uniform(0, H):.0f}" x="{r.uniform(-200, W):.0f}" width="{r.uniform(200, 900):.0f}" height="{r.uniform(5, 11):.0f}" fill="{r.choice(["#fff8e6", "#cdbd9d"])}" opacity=".5"/>' for _ in range(90))
     under += "".join(f'<rect x="{r.uniform(0, W):.0f}" y="{r.uniform(-200, H):.0f}" height="{r.uniform(200, 900):.0f}" width="{r.uniform(5, 11):.0f}" fill="{r.choice(["#fff8e6", "#cdbd9d"])}" opacity=".5"/>' for _ in range(90))
-    s = cloth(1, "#eadfc6", under)
+    s = cloth(1, "#dfd3b8", under)
     # Small embroidered sprays, white on white but for their hearts.
     s.layer(.2, 6, .3)
     for q in range(4):
         for c in range(4):
             x, y = 250 + 500 * c + 250 * (q % 2), H * (q + .5) / 4
             for turn in (-150, -30, 90):
-                s.add(leaf(92, 40, "#cdbf98", 0), x, y, 110, turn + 12 * (-1) ** (q + c))
+                s.add(leaf(92, 40, "#a9a873", 0), x, y, 110, turn + 12 * (-1) ** (q + c))
             s.add(daisy(s.rng, 50, "#fffaf0", "#d9a860"), x, y, 60)
     return s
 
 
 def picnic():
-    cream, red, n = "#f3e8d0", "#c05a4c", 8
+    cream, red, n = "#f3e8d0", "#b34c42", 12
     under = ""
     for i in range(0, n, 2):
         under += f'<rect x="{i * W / n}" width="{W / n}" height="{H}" fill="{red}" opacity=".52"/><rect y="{i * H / n}" width="{W}" height="{H / n}" fill="{red}" opacity=".52"/>'
@@ -360,7 +360,7 @@ def sea():
 
 
 def stars():
-    s = cloth(6, "#3f4a72")
+    s = cloth(6, "#43529a")
     r = s.rng
     five = lambda big: "M" + " L".join(f"{a:.1f} {b:.1f}" for a, b in (polar(-90 + 36 * k, big if k % 2 == 0 else big * .5) for k in range(10))) + "Z"
     s.layer(0, 1, 0, .8)

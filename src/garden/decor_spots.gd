@@ -65,6 +65,8 @@ const STICKS_OUT: Array[Array] = [
 	[Rect2(-0.85, 1.05, 1.7, 1.6)],
 ]
 const PAST_SHELF := 0.36
+## The curtains of the back window hang further out, in front of its shutters.
+const PAST_CURTAINS := 0.54
 ## The ceiling, and the three beams under it that things hang from where they would be in the way.
 const CEILING := 3.24
 const BEAMS: Array[float] = [-2.7, 0.0, 2.7]
@@ -219,6 +221,8 @@ static func past_shelves(kind: PieceKind, at: Vector3, turn: float) -> float:
 	var quarter := posmod(roundi(turn / (PI / 2.0)), 4)
 	var along := at.z if quarter % 2 == 1 else at.x
 	var space := Rect2(along - kind.foot.x / 2.0, 0.0, kind.foot.x, kind.tall)
+	if quarter == 0 and space.intersects(STICKS_OUT[0][0]):
+		return PAST_CURTAINS
 	return PAST_SHELF if STICKS_OUT[quarter].any(func(there: Rect2) -> bool: return space.intersects(there)) else 0.0
 
 

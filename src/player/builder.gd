@@ -266,7 +266,9 @@ func is_offered(which: int) -> bool:
 func is_free() -> bool:
 	if not _has_kind():
 		return true
-	return _in_hand().is_free()
+	# Nothing is in hand while a group has no pieces that go indoors.
+	var held := _in_hand()
+	return held == null or held.is_free()
 
 
 ## The kind that is chosen or carried.
@@ -742,7 +744,12 @@ func _why_not_all() -> String:
 
 func _words_for(others: Array[int]) -> String:
 	if paper.sort == Wallpaper.CURTAINS:
-		if others.size() == Wallpaper.WINDOWS.size() or wall in others:
+		if others.size() == Wallpaper.WINDOWS.size():
+			return "every window"
+		for one: int in Wallpaper.WINDOWS.values():
+			if not one in others and Session.garden.paper_on(one) != paper.id:
+				return "the window you can change" if others.size() == 1 else "the %d windows you can change" % others.size()
+		if wall in others:
 			return "every window"
 		return "one more window" if others.size() == 1 else "the other windows"
 	if others.size() == Wallpaper.WALLS:

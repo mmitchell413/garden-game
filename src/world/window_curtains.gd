@@ -41,6 +41,7 @@ func setup(half: float, inner: float, drop: float) -> void:
 		paint.shader = CLOTH
 		paint.set_shader_parameter("half_wide", half)
 		paint.set_shader_parameter("inner", inner)
+		paint.set_shader_parameter("wall_gap", position.z * 0.6)
 	_halves.set_shader_parameter("drop", drop)
 	_ruffle.set_shader_parameter("drop", RUFFLE)
 	_ruffle.set_shader_parameter("ruffle", true)
@@ -56,7 +57,7 @@ func _add(paint: ShaderMaterial, side: int) -> MeshInstance3D:
 	part.material_override = paint
 	part.set_instance_shader_parameter("side", float(side))
 	# The shader puts the cloth in place, so the mesh alone does not say how large it is.
-	part.custom_aabb = AABB(Vector3(-1.2, -1.8, -0.2), Vector3(2.4, 2.0, 0.5))
+	part.custom_aabb = AABB(Vector3(-1.2, -1.8, -0.5), Vector3(2.4, 2.0, 0.8))
 	add_child(part)
 	return part
 
