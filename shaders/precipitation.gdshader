@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, unshaded;
 uniform int kind : hint_enum("Rain", "Snow", "Hail");
+#include "roofs.gdshaderinc"
 
 void vertex() {
 	float size = length(MODEL_MATRIX[0].xyz);
@@ -17,6 +18,9 @@ void vertex() {
 			float drift = TIME * 1.65 + dot(center, vec3(1.4, 0.28, 0.9));
 			VERTEX.xy += vec2(sin(drift), 0.32 * cos(drift * 1.3)) * 0.21;
 		}
+	}
+	if (is_under_roof(center)) {
+		VERTEX = vec3(0.0);
 	}
 }
 

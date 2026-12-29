@@ -62,11 +62,15 @@ const FLOORS: Dictionary[String, PackedVector2Array] = {
 	"tea_house": [Vector2(-1.75, -1.75), Vector2(1.75, -1.75), Vector2(1.75, 1.75), Vector2(-1.75, 1.75)],
 	"mountain_shelter": [Vector2(-1.95, -1.15), Vector2(1.95, -1.15), Vector2(1.95, 1.25), Vector2(-1.95, 1.25)],
 }
-## The way up onto a floor that is too high to step on: half its width, where it leaves the floor and
-## where it meets the ground.
+## The way up onto a floor: half its width, where it leaves the floor and where it meets the ground.
 const RAMPS: Dictionary[String, Vector3] = {
+	"potting_shed": Vector3(0.74, 1.24, 1.44), "greenhouse": Vector3(0.48, 1.36, 1.56), "mountain_shelter": Vector3(1.6, 1.25, 1.45),
 	"gazebo": Vector3(0.66, 1.97, 2.42), "beach_hut": Vector3(0.74, 0.95, 1.55), "tea_house": Vector3(0.7, 1.74, 2.36),
 }
+## Ramps go on below the ground by this much, for lawns that fall away in front of the door.
+const RAMP_DEPTH := 0.24
+## Buildings that let the rain through.
+const LEAKY: Array[String] = ["pergola"]
 const GAZEBO_RADIUS := 2.0
 const GAZEBO_FLOOR := 2.14
 ## The sides of the gazebo that have a bench, counted from the right. Side 1 is the way in.
@@ -235,9 +239,35 @@ static func make_solid(node: Node3D, body: StaticBody3D, kind: PieceKind) -> voi
 	if RAMPS.has(kind.base):
 		var ramp := RAMPS[kind.base]
 		var points := PackedVector3Array()
+		var end := ramp.z + (ramp.z - ramp.y) * RAMP_DEPTH / kind.floor_height
 		for x: float in [-ramp.x, ramp.x]:
-			points.append_array([Vector3(x, -0.25, ramp.y - 0.1), Vector3(x, kind.floor_height, ramp.y - 0.1), Vector3(x, kind.floor_height, ramp.y), Vector3(x, 0.0, ramp.z), Vector3(x, -0.25, ramp.z)])
+			points.append_array([Vector3(x, -RAMP_DEPTH - 0.05, ramp.y - 0.1), Vector3(x, kind.floor_height, ramp.y - 0.1), Vector3(x, kind.floor_height, ramp.y), Vector3(x, -RAMP_DEPTH, end), Vector3(x, -RAMP_DEPTH - 0.05, end)])
 		_add_hull(ground, points)
+
+
+## Where it stays dry: half the width and the depth, the middle in Z and the height of the eaves.
+static func dry_part(id: String) -> Vector4:
+	var roof := ROOFS[id]
+	return Vector4(roof.size.x / 2.0, roof.size.z / 2.0, roof.get_center().z, roof.position.y)
+
+
+## Keeps snow off what stands below a roof. "dry" is as in dry_part, in the space of the node.
+static func keep_dry(node: Node3D, dry: Vector4) -> void:
+	for part in node.get_children():
+		if part is MeshInstance3D:
+			part.set_instance_shader_parameter("roofed", dry)
+
+
+## Whether a point on the lawn, in the space of the building, is on its floor.
+static func is_on_floor(kind: PieceKind, at: Vector2) -> bool:
+	var around := floor_of(kind.base)
+	return Geometry2D.is_point_in_polygon(at, around) if not around.is_empty() else kind.open.has_point(at)
+
+
+## Whether a wall stands between a gnome and a seat. Both are in the space of the building.
+static func is_walled_off(id: String, eye: Vector3, seat: Vector3) -> bool:
+	var there: Variant = met_by(id, eye, eye.direction_to(seat), true)
+	return there != null and eye.distance_to(there) < eye.distance_to(seat) - 0.45
 
 
 static func _add_hull(body: StaticBody3D, points: PackedVector3Array) -> void:

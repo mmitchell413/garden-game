@@ -13,12 +13,12 @@ from math import atan2, cos, hypot, pi, sin, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kit.core import O, X, Y, Z, add, cross, mul, sub, tone, unit  # noqa: E402
+from kit.core import MARKINGS, O, X, Y, Z, add, cross, mul, sub, tone, unit  # noqa: E402
 from kit.files import run, save  # noqa: E402
 from kit.marks import plainly  # noqa: E402
 from kit.palette import BRASS, BRICK, CLAY, CREAM, DARK, EARTH, HONEY, IRON, OAK, PALE_WOOD, PINE, ROPE, SAGE, TEAL, WALNUT, WILLOW  # noqa: E402
 from kit.place import bend, put, spin  # noqa: E402
-from kit.plants import bloom, grass, leafy, moss_pad, tuft  # noqa: E402
+from kit.plants import bloom, cushion_moss, grass, leafy, tuft  # noqa: E402
 from kit.cloth import cushion  # noqa: E402
 from kit.palette import BAMBOO, BAMBOO_GREEN, CREAMY, LINEN, MUSTARD, ROSE, SHELLS  # noqa: E402
 from kit.pottery import cup, pot  # noqa: E402
@@ -75,6 +75,12 @@ def wall(m, origin, u, wide, low, high, count, colors=BOARDS, holes=(), thick=.0
             m.slab([(a+g, y0), (b-g, y0), (b-g, (y0+right)/2), (b-g, right), (x, max(top(x) if y1 is None else y1, (left+right)/2)), (a+g, left), (a+g, (y0+left)/2)],
                    -thick/2+sway, thick/2+sway, colors[(i*3+seed) % len(colors)], .009, closed=True)
             m.mark("upright", first, (.23*i+.31*seed+y0) % 1)
+            if i:
+                # A strip behind the joint, or daylight would show through it.
+                first = len(m.points)
+                head = (top(a) if y1 is None else y1)-.012
+                m.slab([(a-.014, y0+.004), (a+.014, y0+.004), (a+.014, (y0+head)/2), (a+.014, head), (a-.014, head), (a-.014, (y0+head)/2)], -.006, .006, "563c2c", .002, closed=True)
+                m.mark("upright", first, .4)
     m.plane()
 
 
@@ -104,6 +110,8 @@ def gable_roof(m, half, long, eave, ridge, colors, rows, count, z=0, under=PINE,
         # The edge boards that the shingles end on.
         for end, out in ((a, -1), (b, 1)):
             beam(m, (s*(half+.02), eave-.055, end), (0, ridge-.045, end), .11, .045, edge or under, .4, "board")
+    # What the caps lie on. Without it the sky shows between them.
+    beam(m, (0, ridge+.012, a-.01), (0, ridge+.012, b+.01), .15, .075, colors[1], .3, "lengthwise")
     for i in range(round(long/.24)):
         # Caps along the ridge.
         n = round(long/.24)
@@ -122,10 +130,10 @@ def mossy_roof(m, half, eave, ridge, spots):
     lean = atan2(ridge-eave, half)
     for s, z, r, t in spots:
         part = Relief()
-        for k in range(5):
+        for k in range(3):
             a = k*2.4+z
-            off = r*.62*(k > 0)
-            moss_pad(part, (off*cos(a), 0, off*1.5*sin(a)), (r*(.62-.06*k), .035, r*(.75-.07*k)), round(r*420), s*3+z+k, .022, .012)
+            off = r*.6*(k > 0)
+            cushion_moss(part, (off*cos(a), -.012, off*1.5*sin(a)), (r*(.75-.12*k), .06, r*(1.0-.2*k)), s*3+z+k, 70)
         put(m, part, (s*half*(1-t), eave+(ridge-eave)*t+.035, z), spin(Z, -s*lean))
 
 
@@ -249,7 +257,7 @@ def potting_shed():
     wall(m, (0, 0, rear), LEFT, w-.1, high+.02, slope, 13, seed=1)
     ring = [(.2*cos(a*tau/20), high+.4+.2*sin(a*tau/20), front+.035) for a in range(21)]
     first = len(m.points)
-    m.profile((0, high+.4, front+.02), [(0, .19, .4), (.012, .185, .5)], "6d5a45", 20, axis=Z, ref=Y)
+    m.profile((0, high+.4, front+.02), [(0, .19, .9), (.012, .185, 1.1)], "8fa3a6", 20, axis=Z, ref=Y)
     plainly(m, first)
     m.sweep([(p, .026, 1) for p in ring], SAGE, 8, Z, caps=False)
     beam(m, (-.19, high+.4, front+.04), (.19, high+.4, front+.04), .024, .024, SAGE, .1, "board")
@@ -290,7 +298,8 @@ def covered_bench():
     for i in range(k, len(m.points)):
         m.points[i] = add(m.points[i], (0, 0, .05))
     for x in (-.8, 0, .8):
-        beam(m, (x, -.05, .24), (x, .43, .24), .07, .07, CREAMY[1], x)
+        beam(m, (x, -.05, .24), (x, .43, .24), .1, .1, CREAMY[1], x)
+        beam(m, (x, -.08, .24), (x, .08, .24), .14, .14, CREAMY[1], x+.3)
     beam(m, (-w/2, .38, .28), (w/2, .38, .28), .09, .035, CREAMY[2], .3, "board")
     for y in (.56, 1.12, high-.08):
         beam(m, (-w/2, y, rear), (w/2, y, rear), .06, .05, CREAMY[1], y, "board")
@@ -338,7 +347,15 @@ def turned_roof(m, half, long, eave, ridge, colors, rows, count, z, **more):
     """gable_roof with its ridge along X."""
     part = Relief()
     gable_roof(part, half, long, eave, ridge, colors, rows, count, **more)
+    quarter(part)
     put(m, part, (0, 0, z), spin(Y, pi/2))
+
+
+def quarter(m):
+    """Turns the grain along with a part that will be turned by a quarter."""
+    ways = {MARKINGS["board"]: MARKINGS["lengthwise"], MARKINGS["lengthwise"]: MARKINGS["board"]}
+    for i, (kind, seed) in m.regions.items():
+        m.regions[i] = (ways.get(kind, kind), seed)
 
 
 def heart(m, at, r, color, way=1):
@@ -423,15 +440,23 @@ def pergola():
     paths = []
     for sx, sz in ((-1, 1), (1, -1)):
         x, z = sx*w/2, sz*d/2
-        paths.append([(x+.1*sx, 0, z+.1*sz), (x+.09*sx, .5, z-.02), (x-.02, 1.0, z+.1*sz), (x+.09*sx, 1.5, z), (x, 2.0, z+.1*sz), (x-.4*sx, 2.26, z-.1*sz),
-                      (x-1.1*sx, 2.33, z-.35*sz), (x-1.8*sx, 2.31, z-.2*sz), (x-2.6*sx, 2.33, z-.5*sz)])
-        paths.append([(x+.05*sx, 1.4, z+.05*sz), (x+.05*sx, 1.95, z-.3*sz), (x-.1*sx, 2.3, z-.8*sz), (x-.35*sx, 2.33, z-1.5*sz), (x-.8*sx, 2.32, z-2.0*sz)])
+        paths.append([(x+.1*sx, 0, z+.1*sz), (x+.09*sx, .5, z-.02), (x-.02, 1.0, z+.1*sz), (x+.09*sx, 1.5, z), (x, 2.0, z+.1*sz), (x-.4*sx, 2.25, z-.1*sz),
+                      (x-1.1*sx, 2.27, z-.35*sz), (x-1.8*sx, 2.25, z-.2*sz), (x-2.6*sx, 2.26, z-.5*sz)])
+        paths.append([(x+.05*sx, 1.4, z+.05*sz), (x+.05*sx, 1.95, z-.3*sz), (x-.1*sx, 2.24, z-.8*sz), (x-.35*sx, 2.27, z-1.5*sz), (x-.8*sx, 2.25, z-2.0*sz)])
     for name in ("stems", "leaves", "roses"):
         m = Relief()
         for k, path in enumerate(paths):
             line = bend(path, 6)
             if name == "stems":
-                rod(m, line, .024, "7d6446", 8, end=.012, curve=False)
+                rod(m, line, .026, "7d6446", 8, end=.005, curve=False)
+                # Twigs, which show in winter.
+                for i in range(3, len(line)-1, 2):
+                    a = i*2.4+k
+                    out = unit((cos(a), .25+.35*sin(i*1.7), sin(a)))
+                    long = .2+.12*sin(i*2.1)
+                    fork = add(line[i], mul(out, long*.5), (0, .02, 0))
+                    rod(m, [line[i], fork, add(line[i], mul(out, long), (.03*sin(i), .05, .03*cos(i)))], .011, "86694a", 5, end=.003)
+                    rod(m, [fork, add(fork, mul(unit((cos(a+.9), .5, sin(a+.9))), long*.4))], .007, "8d7050", 5, end=.002)
                 continue
             count = 58 if k % 2 == 0 else 40
             for i in range(count):
@@ -613,7 +638,7 @@ def greenhouse():
     for s in (-1, 1):
         for i in range(7):
             x = -w/2+w*i/6
-            beam(m, (x, high, s*(d/2+.02)), (x, ridge, 0), .05, .05, CREAMY[i % 4], .1*i, "lengthwise", face=X)
+            beam(m, (x, high, s*(d/2+.02)), (x, ridge, 0), .05, .05, CREAMY[i % 4], .1*i, None, face=X)
         t = .5
         beam(m, (-w/2, high+(ridge-high)*t+.012, s*d/2*(1-t)), (w/2, high+(ridge-high)*t+.012, s*d/2*(1-t)), .035, .03, CREAMY[2], .3, "board")
         beam(m, (-w/2-.05, high-.01, s*(d/2+.05)), (w/2+.05, high-.01, s*(d/2+.05)), .09, .05, CREAMY[1], .6, "board")
@@ -628,7 +653,8 @@ def greenhouse():
         # Uprights in the gable ends.
         for t in (-.5, 0, .5):
             beam(m, (s*w/2, high, t*d/2), (s*w/2, high+(ridge-high)*(1-abs(t)), t*d/2), .04, .04, CREAMY[1], t, face=X)
-        ball(m, (s*(w/2+.02), ridge+.16, 0), (.04, .07, .04), BRASS, 14)
+        ball(m, (s*(w/2+.02), ridge+.08, 0), (.05, .03, .05), BRASS, 14)
+        ball(m, (s*(w/2+.02), ridge+.15, 0), (.038, .065, .038), BRASS, 14)
     save(m, "greenhouse_roof")
 
 
@@ -725,7 +751,11 @@ def beach_hut():
             board(part, -.225+.15*i, .84, .145, 1.58, -.02, .02, ("8fb3bd", "86aab6")[i % 2], .2*i, "upright", .008)
         for yy in (.3, 1.35):
             board(part, 0, yy, .6, .1, .02, .042, CREAMY[1], yy, "board", .008)
-        beam(part, (-.26, .37, .032), (.26, 1.28, .032), .08, .02, CREAMY[1], .5, "board")
+        beam(part, (-.26*s, .37, .032), (.26*s, 1.28, .032), .08, .02, CREAMY[1], .5, "board")
+        for yy in (.3, 1.35):
+            # Iron straps on the side of the opening.
+            board(part, -s*.2, yy, .26, .036, .042, .054, IRON, .2, "board", .004)
+            rod(part, [(-s*.325, yy-.045, .035), (-s*.325, yy+.045, .035)], .018, IRON, 8)
         put(m, part, (s*1.02, y+.02, front+.09), spin(Y, -s*.22))
     beam(m, (-w/2, high, front), (w/2, high, front), .1, .1, CREAMY[0], .3, "board")
     beam(m, (-w/2, high, rear), (w/2, high, rear), .1, .1, CREAMY[0], .6, "board")
@@ -816,8 +846,7 @@ def tea_house():
         for z in (-r, r):
             cane(m, (x, y-.05, z), (x, high+.02, z), .07, BAMBOO, x+z, .34, 14)
             wound(m, (x, high-.12, z), Y, .072, .011, 4, "5a4032")
-    for z in (-r, r):
-        cane(m, (-r-.3, high, z), (r+.3, high, z), .055, "c4a558", z, .36, 12)
+    cane(m, (-r-.3, high, -r), (r+.3, high, -r), .055, "c4a558", -r, .36, 12)
     for x in (-r, r):
         cane(m, (x, high+.09, -r-.3), (x, high+.09, r+.3), .055, BAMBOO, x, .36, 12)
     # Paper screens close the back, and half of each side. The paper glows from dusk on, so it is a model of its own.
@@ -879,10 +908,13 @@ def tea_house():
     save(paper, "tea_house_pane")
 
     m = Relief()
+    # The front rail goes with the roof, or it would cross the view of who stands behind it.
+    cane(m, (-r-.3, high, r), (r+.3, high, r), .055, "c4a558", r, .36, 12)
     # A hipped roof whose eaves turn up at the corners.
     over, top = w/2+.36, high+1.02
     rows = 11
-    tone = ("6f6a58", "615c4c", "7c7663", "58543f")
+    tone_of = tone
+    shingle = ("6f6a58", "615c4c", "7c7663", "58543f")
     def at(side, u, v):
         # Steeper towards the top. u runs from -1 to 1 along the eave.
         k = (1-v)*over+v*.12
@@ -902,12 +934,18 @@ def tea_house():
                 up = unit(cross(slope, sub(left, right)))
                 if up[1] < 0:
                     up = mul(up, -1)
-                m.tile(low, slope, up, hypot(*sub(left, right))/2*1.03, hypot(*sub(low, high_)), _tint(tone, i*3+j), .017)
-        # Dark boards below.
+                m.tile(low, slope, up, hypot(*sub(left, right))/2*1.03, hypot(*sub(low, high_)), _tint(shingle, i*3+j), .017)
+        # A closed ceiling, with battens below it.
+        first = len(m.points)
+        rings = [[m.point(add(at(side, -1+2*i/12, j/10), (0, -.035, 0)), tone_of("6b4630", .8+.12*(i % 2)+.08*sin(j*2))) for i in range(13)] for j in range(11)]
+        for low, up in zip(rings, rings[1:]):
+            for i in range(12):
+                m.faces += [(low[i], up[i], up[i+1]), (low[i], up[i+1], low[i+1])]
+        plainly(m, first)
         for j in range(8):
             v = (j+.5)/8
             a, b = at(side, -1, v), at(side, 1, v)
-            pts = [add(at(side, -1+2*t/6, v), (0, -.05, 0)) for t in range(7)]
+            pts = [add(at(side, -1+2*t/6, v), (0, -.055, 0)) for t in range(7)]
             for p, q in zip(pts, pts[1:]):
                 beam(m, p, q, .145*(1 if j < 7 else .8), .02, ("8a5d3e", "7d5236", "966845")[j % 3], .2*j, None, face=(0, 1, .001))
         # Bamboo over the hips and along the eaves.
@@ -938,26 +976,29 @@ def mountain_shelter():
             shift = .5*(row % 2)
             edges = [0]+[(i+shift+.12*sin(i*3.1+row*2+seed))/n for i in range(0 if row % 2 else 1, n+1)]+[1]
             edges = sorted({min(1, max(0, e)) for e in edges})
+            # The ends are full, squared stones.
+            edges = [0]+[e for e in edges if .24 < e*long < long-.24]+[1]
             for i, (p, q) in enumerate(zip(edges, edges[1:])):
                 if (q-p)*long < .1:
                     continue
                 t = (p+q)/2
                 part = Relief()
-                stone(part, O, ((q-p)*long/2+.018, h+.012, .16), seed*37+row*11+i, 120, tones, moss=.25, square=.7, rough=.06)
+                is_end = p == 0 or q == 1
+                stone(part, O, ((q-p)*long/2+.018, h+.014, .175 if is_end else .16), seed*37+row*11+i, 220 if is_end else 130, tones, moss=.25, square=.92 if is_end else .7, rough=.025 if is_end else .06)
                 put(m, part, (a[0]*(1-t)+b[0]*t, y+h, a[1]*(1-t)+b[1]*t), spin(Y, way))
             y += 2*h
             row += 1
         # Fills the gaps between the stones.
         part = Relief()
-        part.block(0, top/2-.02, long-.1, top-.1, -.09, .09, "7f7a72", .02, closed=True)
+        part.block(0, top/2-.02, long-.34, top-.1, -.1, .1, "7f7a72", .02, closed=True)
         plainly(part, 0)
         put(m, part, ((a[0]+b[0])/2, 0, (a[1]+b[1])/2), spin(Y, way))
     rubble((-w/2, rear), (w/2, rear), 1, high)
-    rubble((-w/2, rear+.2), (-w/2, front), 2, high)
-    rubble((w/2, rear+.2), (w/2, front), 3, high)
+    rubble((-w/2, rear+.06), (-w/2, front), 2, high)
+    rubble((w/2, rear+.06), (w/2, front), 3, high)
     # Flat stones for a floor.
     first = len(m.points)
-    m.block(0, -.04, w-.2, .14, -d/2+.1, d/2, "6f685c", .02, closed=True)
+    m.block(0, -.05, w-.2, .14, -d/2+.1, d/2-.14, "6f685c", .02, closed=True)
     plainly(m, first)
     for i in range(7):
         for j in range(4):
@@ -966,14 +1007,18 @@ def mountain_shelter():
                 continue
             m.plane((x, .03, z), X, BACK)
             k = len(m.points)
-            m.slab([(.27*cos(a*tau/9+i)*(1+.1*sin(a*3+i)), .25*sin(a*tau/9+i)*(1+.1*cos(a*2+j))) for a in range(9)], 0, .03, tones[(i*3+j) % 5], .02)
+            big = 1+.14*sin(i*2.3+j*1.7)
+            m.slab([(.31*big*cos(a*tau/9+i)*(1+.13*sin(a*3+i+j)), .29*big*sin(a*tau/9+i)*(1+.13*cos(a*2+j*2))) for a in range(9)], 0, .026+.007*sin(i*3+j), tones[(i*3+j) % 5], .02)
             plainly(m, k)
     m.plane()
-    # A heavy lintel on two trunks.
-    for x in (-w/2+.02, 0.62, w/2-.02):
-        if x == 0.62:
-            continue
-    beam(m, (-w/2-.18, high+.04, front), (w/2+.18, high+.04, front), .2, .2, WALNUT, .3, "board")
+    # A row of worn stones along the way in.
+    x = -w/2+.2
+    i = 0
+    while x < w/2-.25:
+        wide = min(.24+.07*sin(i*2.6), (w/2-.16-x)/2)
+        stone(m, (x+wide, -.03+.008*sin(i*4), front-.1+.03*sin(i*1.9)), (wide+.012, .095, .16+.02*sin(i*3)), i+300, 200, tones, moss=.3, square=.75, rough=.04)
+        x += 2*wide
+        i += 1
     beam(m, (-w/2-.1, high+.02, rear), (w/2+.1, high+.02, rear), .12, .16, WALNUT, .6, "board")
     for s in (-1, 1):
         beam(m, (s*(w/2-.36), 0, front-.02), (s*(w/2-.36), high, front-.02), .17, .17, OAK, s)
@@ -1016,6 +1061,8 @@ def mountain_shelter():
     save(m, "mountain_shelter")
 
     m = Relief()
+    # A heavy lintel lies on the trunks. It goes with the roof, or it would cross the view.
+    beam(m, (-w/2-.18, high+.04, front), (w/2+.18, high+.04, front), .2, .2, WALNUT, .3, "board")
     # Turf over boards, with stones along the eaves.
     half, long = d/2+.34, w+.5
     part = Relief()
@@ -1026,22 +1073,37 @@ def mountain_shelter():
         for end in (-long/2, long/2):
             beam(part, (s*(half+.02), high+.03, end), (0, ridge+.03, end), .17, .06, WALNUT, .4, "board")
         beam(part, (s*(half-.0), high+.05, -long/2), (s*half, high+.05, long/2), .12, .06, WALNUT, .7, "lengthwise")
+    quarter(part)
     put(m, part, O, spin(Y, pi/2))
-    from kit.plants import turf
+    from kit.plants import plume, turf
     for s in (-1, 1):
         def lie(u, v, s=s):
             t = v*1.0
-            return (-s*(u-.5)*(long-.1), high+.07+(ridge-high)*t+.05*sin(pi*min(1, t*1.02))**.5, s*(half-.03)*(1-t))
-        turf(m, lie, 26, 60, high=.06, clumps=130, seed=1.3+s)
-        for i in range(26):
-            u, v = (i*.618) % 1, .08+.8*((i*.37) % 1)
-            p = lie(.03+.94*u, v)
-            tuft(m, p, .06, .13+.05*sin(i), 6, .014, ("8fb04c", "9fc056", "7a9c4b"), start=i)
-            if i % 3 == 0:
-                bloom(m, add(p, (.02, .13, 0)), unit((0, 1, .5*s)), .045, (CREAM, "f0c25a", "b19ac9")[i//3 % 3])
-        for i in range(9):
-            x = -long/2+.3+(long-.6)*i/8
-            stone(m, (x, high+.11, s*(half-.06)), (.15, .06, .09), i*3+s, 110, tones, moss=.4, rough=.06)
+            return (-s*(u-.5)*(long-.1), high+.07+(ridge-high)*t+.05*sin(pi*min(1, t*1.02))**.5+(.03*sin(19*u+4*v+s)+.025*sin(31*u-7*v))*min(1, 6*v), s*(half-.03)*(1-t))
+        turf(m, lie, 30, 76, high=.13, clumps=64, seed=1.3+s, fleck=.05)
+        greens = ("8fb04c", "9fc056", "7a9c4b")
+        for i in range(15):
+            # Clusters of grass, some with flowers.
+            u, v = (i*.618+.1*s) % 1, .12+.72*((i*.37+.2) % 1)
+            for j in range(4 if i % 3 else 6):
+                p = lie(min(.98, max(.02, u+.022*cos(j*2.4)*(j > 0))), min(.95, max(.05, v+.07*sin(j*2.4)*(j > 0))))
+                p = add(p, (0, .05, 0))
+                tuft(m, p, .08, .17+.06*sin(i+j), 6, .017, greens, start=i+j)
+                if j % 2 and i % 2 == 0:
+                    bloom(m, add(p, (.02, .15, 0)), unit((0, 1, .5*s)), .05, (CREAM, "f0c25a", "b19ac9")[i//2 % 3])
+        for i in range(34):
+            # Blades that hang over the eaves.
+            x = (long-.2)*((i+.5)/34-.5)+.03*sin(i*5)
+            root = (x, high+.17, s*(half-.01))
+            for j in range(4):
+                blade = .15+.06*sin(i*2.3+j)
+                plume(m, root, add(root, (.05*sin(i+j*2.1), -blade*(.55+.2*(j % 2)), s*(.07+.03*j))), .016, greens[(i+j) % 3], normal=unit((0, .7, s)), distant=True)
+        x, i = -long/2+.22, 0
+        while x < long/2-.2:
+            big = .12+.05*sin(i*2.7+s)
+            stone(m, (x, high+.23, s*(half-.13-.05*(i % 2))), (big, .055+.25*(big-.1), .085+.02*sin(i)), i*3+s, 150, tones, moss=.4, square=.3, rough=.06)
+            x += big*2+(.05 if i % 3 else .42)
+            i += 1
     for s in (-1, 1):
         # Stone gables would be too heavy: boards close the ends.
         slope = lambda x: high+(ridge-high)*(1-abs(x)/half)-.05
@@ -1050,7 +1112,7 @@ def mountain_shelter():
     for i in range(5):
         for j in range(2):
             stone(m, (-w/2+.68+(j-.5)*.2, 1.62+.2*i, -d/2+.3), (.13, .105, .15), 60+i*3+j, 130, tones, moss=.2, square=.8, rough=.05)
-    stone(m, (-w/2+.68, 2.64, -d/2+.3), (.29, .05, .22), 88, 220, tones, moss=.2, square=.8, rough=.04)
+    stone(m, (-w/2+.68, 2.555, -d/2+.3), (.29, .055, .22), 88, 220, tones, moss=.2, square=.8, rough=.04)
     save(m, "mountain_shelter_roof")
 
 

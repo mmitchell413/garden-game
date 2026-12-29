@@ -7,6 +7,8 @@ const EASE := 0.7
 ## Fallen things appear in a box this wide around the camera, and this far above it.
 const REACH := 13.0
 const CEILING := 9.0
+## The shaders of what falls know this many roofs, those closest by.
+const ROOFS := 4
 const LEAF_COLORS: Array[Color] = [Color("d08a3c"), Color("b9573a"), Color("d6b04e")]
 
 ## Read by SkyRig: overcast, haze and a storm's distant glow, each from 0 to 1.
@@ -141,6 +143,30 @@ func _fall(today: DayWeather, look: Dictionary) -> void:
 	var drift := slant * 1.34
 	_leaves.position = Vector3.UP * 5.7 - drift * 4.6
 	_blow(_leaves, has_loose_leaves and not Settings.less_motion, Vector3.DOWN + drift)
+	if camera and [_rain, _hail, _snow, _leaves].any(func(fall: CPUParticles3D) -> bool: return fall.emitting):
+		_keep_out(camera.global_position)
+
+
+## Nothing falls below the roofs of garden buildings.
+func _keep_out(eye: Vector3) -> void:
+	var near := get_tree().get_nodes_in_group(&"roofs").filter(func(one: Building) -> bool:
+		return not one.kind_id in Building.LEAKY and one.global_position.distance_to(eye) < REACH * 1.7)
+	near.sort_custom(func(a: Building, b: Building) -> bool: return a.global_position.distance_squared_to(eye) < b.global_position.distance_squared_to(eye))
+	var spaces: Array[Projection] = []
+	var parts := PackedVector4Array()
+	for i in ROOFS:
+		if i < near.size():
+			var dry := Building.dry_part(near[i].kind_id)
+			dry.w = Building.ROOFS[near[i].kind_id].end.y - 0.4
+			spaces.append(Projection(near[i].global_transform.affine_inverse()))
+			parts.append(dry)
+		else:
+			spaces.append(Projection.IDENTITY)
+			parts.append(Vector4.ZERO)
+	for fall: CPUParticles3D in [_rain, _hail, _snow, _leaves]:
+		var paint := fall.mesh.surface_get_material(0) as ShaderMaterial
+		paint.set_shader_parameter("roof_spaces", spaces)
+		paint.set_shader_parameter("roof_parts", parts)
 
 
 func _blow(fall: CPUParticles3D, is_on: bool, direction: Vector3) -> void:

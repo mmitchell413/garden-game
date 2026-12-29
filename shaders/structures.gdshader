@@ -5,6 +5,8 @@ shader_type spatial;
 instance uniform float thins_out = 0.0;
 // From 0 to 1, for the roof of a building that makes way for the view.
 instance uniform float melted = 0.0;
+// The dry part below the roof of a building: half its width and depth, its middle in Z and its height.
+instance uniform vec4 roofed = vec4(0.0);
 // The paint somebody gave it, with alpha 0 for bare wood. The alpha of COLOR marks what takes
 // paint and how light that spot is. See tools/models/paint_marks.py, which has the same scale.
 instance uniform vec4 coat : source_color = vec4(0.0);
@@ -116,6 +118,10 @@ void fragment() {
 	base += vec3(0.063, 0.049, 0.027) * oak * (0.57 + 0.43 * wash);
 	// Neither rain nor snow gets into the cottage.
 	float outdoors = step(-20.0, garden_position.y);
+	if (local.y < roofed.w) {
+		vec2 from_eaves = roofed.xy - abs(local.xz - vec2(0.0, roofed.z));
+		outdoors *= 1.0 - smoothstep(0.12, 0.5, min(from_eaves.x, from_eaves.y) + 0.12 * (wash - 0.5));
+	}
 	ALBEDO = mix(base * (1.0 - wet_ground * 0.12 * outdoors), SNOW, UV.x < -1.5 ? 0.0 : outdoors * snow_on(n.y, wash));
 	ALBEDO = garden_albedo(ALBEDO);
 	ROUGHNESS = 1.0;

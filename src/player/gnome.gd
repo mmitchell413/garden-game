@@ -79,6 +79,9 @@ var _stroke_left := 0.0
 var _since_step := 0.0
 var _skips_on := false
 var _stood_at := Vector3.ZERO
+## What it sits on, and where that stood when it sat down.
+var _seat_piece := 0
+var _seat_pose := Transform3D.IDENTITY
 
 
 func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
@@ -291,6 +294,10 @@ func _match_seat() -> void:
 	_model.transform = Transform3D.IDENTITY
 	if is_sitting:
 		_stood_at = position
+		_seat_piece = 0
+		if not NeighborDay.has_seat(place):
+			_seat_piece = place.x
+			_seat_pose = BuildView.pose_of(Session.garden.layout.pieces[place.x])
 		velocity = Vector3.ZERO
 		if is_own:
 			rotation.y = _seat().basis.get_euler().y
@@ -298,6 +305,11 @@ func _match_seat() -> void:
 			Sounds.play("step_wood", -8.0)
 	elif is_own:
 		position = _stood_at
+		if Session.garden.layout.pieces.has(_seat_piece):
+			# A friend may have moved the building around it.
+			var now := BuildView.pose_of(Session.garden.layout.pieces[_seat_piece])
+			if not now.is_equal_approx(_seat_pose):
+				position = now * _seat_pose.affine_inverse() * _stood_at
 
 
 ## The seat in the world, without any rocking.

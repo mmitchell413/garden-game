@@ -181,6 +181,11 @@ def cream(part):
     return pale and (part.mark in (2, 22, 23) or (part.mark == 0 and part.long > .3))
 
 
+def cream_timber(part):
+    """The same, for buildings on pale stones."""
+    return cream(part) and (part.mark != 0 or part.high[1] > .62)
+
+
 def cream_box(part):
     """The knobs and small trims of a planter as well."""
     return part.rich < .4 and part.bright > .4 and 15 <= part.hue <= 65
@@ -188,7 +193,10 @@ def cream_box(part):
 
 def upright_boards(part):
     """The walls of the shed. Its floor, counter and tools stay brown."""
-    return part.is_plank() and part.is_brown() and part.size[1] > .25 and part.size[1] > part.size[0] and part.high[1] > .9
+    is_board = part.size[1] > .25 and part.size[1] > part.size[0]
+    # Short ones above and below the windows and in the gable, but nothing that lies along the wall.
+    is_short = part.mark == 23 and part.size[1] > .05 and min(part.size[0], part.size[2]) < .08 and max(part.size[0], part.size[2]) < .24
+    return part.is_plank() and part.is_brown() and (is_board or is_short) and part.high[1] > .9
 
 
 def blue_boards(part):
@@ -210,8 +218,8 @@ MARKS = {
     "hall_table": wood, "writing_desk": planks, "bookcase": planks, "tea_dresser": dresser, "wardrobe": planks,
     "blanket_chest": planks, "paint_pot": white,
     "iron_railings_0": iron, "iron_railings_1": iron, "iron_gate": iron, "iron_gate_leaf": iron,
-    "potting_shed": upright_boards, "potting_shed_roof": upright_boards, "covered_bench": cream, "covered_bench_roof": cream,
-    "pergola": cream, "pergola_roof": cream, "gazebo": cream, "gazebo_roof": cream, "greenhouse": cream, "greenhouse_roof": cream,
+    "potting_shed": upright_boards, "potting_shed_roof": upright_boards, "covered_bench": cream_timber, "covered_bench_roof": cream_timber,
+    "pergola": cream_timber, "pergola_roof": cream_timber, "gazebo": cream_timber, "gazebo_roof": cream_timber, "greenhouse": cream_timber, "greenhouse_roof": cream_timber,
     "beach_hut": blue_boards, "beach_hut_roof": blue_boards, "square_tub": cream_box, "flower_box": cream_box,
 }
 

@@ -19,7 +19,7 @@ from kit.marks import plainly  # noqa: E402
 from kit.motifs import heart_mark  # noqa: E402
 from kit.palette import BAMBOO, BARK, CLAY, CREAM, CREAMY, EARTH, HONEY, OAK, PALE_WOOD, ROPE, SAGE, SHELLS, WALNUT, WILLOW  # noqa: E402
 from kit.place import put, spin  # noqa: E402
-from kit.plants import grass, leafy, moss_pad, trailing  # noqa: E402
+from kit.plants import cushion_moss, grass, leafy, trailing  # noqa: E402
 from kit.pottery import pot, soil  # noqa: E402
 from kit.relief import Relief  # noqa: E402
 from kit.rope import weaver, wound  # noqa: E402
@@ -53,6 +53,14 @@ def fringe(m, spots, long=.13, seed=0, count=5):
     for i, (x, y, z, a) in enumerate(spots):
         out = (.8*cos(a), .55, .8*sin(a)) if a is not None else (0, 1, 0)
         leafy(m, (x, y, z), out, long*(.85+.3*((i*.618+seed*.3) % 1)), count, GREEN, i+seed)
+
+
+def creep(m, at, size, seed, axis=X, turn=0.0):
+    """Moss that has crept over an edge, tilted by "turn" around "axis"."""
+    part = Relief()
+    cushion_moss(part, (0, -.012, 0), (size[0], .045, size[1]), seed, 60)
+    cushion_moss(part, (size[0]*.75, -.012, size[1]*.3), (size[0]*.5, .035, size[1]*.6), seed+3, 40)
+    put(m, part, at, spin(axis, turn))
 
 
 def log_trough():
@@ -94,8 +102,8 @@ def log_trough():
     earth(part, .34, 1.18, y+.045)
     put(m, part, O, spin(Y, pi/2))
     fringe(m, [(x, y+.06, z, a) for x, z, a in ((-.52, .1, 2.2), (-.3, .12, 1.6), (-.05, .13, 1.4), (.2, .12, 1.7), (.45, .12, 1), (-.4, -.12, -1.5), (0, -.13, -1.4), (.36, -.12, -1.7), (-.57, 0, pi), (.57, 0, 0))], .14)
-    moss_pad(m, (.3, y+.03, r*.93), (.16, .09, .035), 240, 4, .022, .012)
-    moss_pad(m, (-.42, y-.1, r*.86), (.1, .07, .035), 140, 7, .022, .012)
+    creep(m, (.3, y+.05, r*.88), (.17, .1), 4, X, .75)
+    creep(m, (-.42, y-.1, r*.86), (.1, .06), 7, X, 1.75)
     trailing(m, [(-.12, y+.07, .15), (-.14, y+.1, .24), (-.16, y-.02, .29), (-.13, y-.17, .27)], 8)
     trailing(m, [(.5, y+.07, .14), (.53, y+.09, .23), (.54, y-.04, .28)], 6, seed=2)
     grass(m, ((-.5, .24), (.52, -.22), (.12, .26)), .14)
@@ -114,7 +122,8 @@ def flower_basket():
     wound(m, (hx, high-.105, 0), X, .032, .009, 3)
     for i in range(4):
         a = tau*i/4+.4
-        beam(m, (px, .12, 0), (px+.19*cos(a), -.02, .19*sin(a)), .05, .045, WALNUT, i, face=(-sin(a), .01, cos(a)))
+        beam(m, (px, .3, 0), (px+.29*cos(a), -.05, .29*sin(a)), .065, .055, WALNUT, i, face=(-sin(a), .01, cos(a)))
+        stone(m, (px+.29*cos(a), .01, .29*sin(a)), (.075, .045, .06), i*7, 160, moss=.4)
     top, r, deep = .98, .27, .24
 
     def rim(a, k):
@@ -178,7 +187,8 @@ def pedestal_urn():
     fringe(m, [(.2*cos(i*tau/9), .84, .2*sin(i*tau/9), i*tau/9) for i in range(9)], .15)
     for i, a in enumerate((.5, 2.0, 3.7, 5.2)):
         trailing(m, [(.24*cos(a), .85, .24*sin(a)), (.34*cos(a), .885, .34*sin(a)), (.38*cos(a), .8, .38*sin(a)), (.35*cos(a), .66-.05*(i % 2), .35*sin(a))], 8, .075, i)
-    moss_pad(m, (.17, .19, .17), (.08, .02, .06), 130, 3, .02, .011)
+    creep(m, (.15, .165, .15), (.09, .07), 3)
+    creep(m, (.22, .1, .235), (.06, .045), 5, X, 1.4)
     grass(m, ((-.28, .18), (.3, -.1), (.1, .3)), .13)
     save(m, "pedestal_urn")
 
@@ -355,14 +365,15 @@ def stone_sink():
         return tone(tones[0], (rows[k][2]*(1-t+k)+rows[k+1][2]*(t-k))*(1+.05*sin(7*v*tau+9*u)+.03*sin(17*v*tau-13*u)))
     skin(m, 27, 132, side, shade, ("heart", (0, .4, 0)))
     m.block(0, low+.01, w-.04, .03, -d/2+.02, d/2-.02, "8f897f", .02)
-    # A spout at the front, stopped with a tuft of wool.
+    # A spout at the front, stopped with a cork.
     stone(m, (.24, low+.06, d/2+.03), (.055, .035, .05), 5, 160, tones, moss=0, square=.6, rough=.04)
-    ball(m, (.24, low+.065, d/2+.085), (.03, .024, .025), "f3e8d0", 12)
+    ball(m, (.24, low+.065, d/2+.078), (.026, .022, .025), "8a6a48", 12)
     plainly(m, first)
     earth(m, w-.17, d-.17, top-.055)
     fringe(m, [(x, top-.03, z, a) for x, z, a in ((-.36, .13, 2), (-.15, .15, 1.6), (.08, .15, 1.5), (.3, .14, 1.2), (.38, 0, 0), (.3, -.14, -1.2), (.02, -.15, -1.5), (-.26, -.15, -1.8), (-.39, 0, pi))], .14)
-    moss_pad(m, (-.34, top-.02, .27), (.14, .05, .045), 220, 2, .022, .012)
-    moss_pad(m, (.47, low+.09, .12), (.035, .08, .12), 170, 6, .022, .012)
+    creep(m, (-.34, top-.012, .235), (.15, .05), 2, X, .35)
+    creep(m, (-.31, top-.07, .272), (.09, .06), 5, X, 1.5)
+    creep(m, (.488, low+.09, .1), (.06, .11), 6, Z, -1.5)
     trailing(m, [(-.05, top-.02, .16), (-.05, top+.05, .27), (-.06, top-.06, .32), (-.04, top-.22, .3)], 8)
     trailing(m, [(.4, top-.02, .1), (.5, top+.045, .1), (.55, top-.08, .1), (.53, top-.2, .09)], 7, seed=4)
     grass(m, ((-.48, .22), (.44, .24), (0, -.3), (.1, .27)), .14)

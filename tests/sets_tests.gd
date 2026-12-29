@@ -165,6 +165,32 @@ func _test_buildings() -> void:
 	_put_down(yard, "flower_box/tulip", top)
 	_equal(DecorSpots.riders(yard.layout, shed).size(), 1, "a flower box stands on the counter")
 	_check(_why_not(yard, "log_stool", top, false) != "", "a stool does not")
+	# Rugs belong to the building whose floor they lie on, wherever on it that is.
+	for id: String in ["potting_shed", "greenhouse", "beach_hut", "tea_house", "mountain_shelter", "gazebo", "pergola"]:
+		var home := Garden.new()
+		var house := _put_down(home, id, _on_lawn(0, 0))
+		var rug := _put_down(home, "wool_rug", home.layout.pieces[house]["stand"] + Vector3(0, PieceKind.find(id).floor_height, 0))
+		_equal(DecorSpots.riders(home.layout, house), [rug] as Array[int], "a rug on the floor of %s belongs to it" % id)
+		_equal(home.why_not_arrange(house, _on_lawn(0.4, 0.2), 0.3), "", "%s moves a little with its rug" % id)
+	# What comes along must not end up in what stands there.
+	var full := Garden.new()
+	_put_down(full, "round_table", _on_lawn(-3, 0))
+	var arbor := _put_down(full, "pergola", _on_lawn(3, 0))
+	_put_down(full, "round_table", _on_lawn(3, 0))
+	_check(full.why_not_arrange(arbor, _on_lawn(-3, 0), 0.0) != "", "two tables don't end up in one place")
+	_equal(full.why_not_arrange(arbor, _on_lawn(3, 1.0), 0.0), "", "but the pergola moves with its own")
+	# A raised floor would swallow what stands on the lawn.
+	for low: String in ["log_stool", "wool_rug"]:
+		var taken := Garden.new()
+		_put_down(taken, low, _on_lawn(0, 0))
+		_check(_why_not(taken, "gazebo", _on_lawn(0, 0), false) != "", "no gazebo goes up over a %s" % low)
+	# Benches are reached from inside.
+	for id: String in ["mountain_shelter", "tea_house", "gazebo", "beach_hut"]:
+		var kind := PieceKind.find(id)
+		for i in kind.seats.size():
+			var seat := DecorSpots.seat_of(kind, i).origin + Vector3.UP * 0.2
+			_check(not Building.is_walled_off(id, Vector3(0, 1.3, 0.9 if id != "tea_house" else 1.0), seat), "seat %d of %s can be reached" % [i, id])
+	_check(Building.is_walled_off("mountain_shelter", Vector3(0.6, 1.0, -2.0), Vector3(0.6, 0.7, -0.8)), "but not through the wall")
 	# A pergola goes up around what is there already.
 	var lawn := Garden.new()
 	_put_down(lawn, "round_table", _on_lawn(0, 0))
@@ -222,6 +248,53 @@ func _test_walking_in() -> void:
 			Input.action_release("move_forward")
 			inside = BuildView.pose_of(Session.garden.layout.pieces[house]).affine_inverse() * gnome.position
 			_check(inside.z > -kind.foot.y / 2.0, "but not out through the back of %s: %s" % [id, inside])
+		gnome.stand_at(_on_lawn(-6, 0))
+		Session.take_back(house)
+		await _frames(3)
+	await _test_doors_on_slopes(gnome)
+
+
+## Where the lawn falls away in front of a door, the way in is still a walk and not a jump.
+func _test_doors_on_slopes(gnome: Gnome) -> void:
+	var map := Place.here.map()
+	for id: String in ["potting_shed", "greenhouse", "mountain_shelter", "beach_hut", "tea_house", "gazebo"]:
+		var kind := PieceKind.find(id)
+		var best := {}
+		var steepest := 0.0
+		for x in range(-26, 27, 2):
+			for z in range(-26, 27, 2):
+				if absf(absi(z) - 11.6) < 3.2 or absf(absi(x) - 15.6) < 3.2:
+					# The builder keeps buildings out of the paling fence.
+					continue
+				for quarter in 4:
+					var turn := quarter * PI / 2.0
+					var piece := DecorSpots.create(kind, Vector3(x, map.height_at(x, z), z), turn, false)
+					var out := Vector3(sin(turn), 0, cos(turn))
+					var before: Vector3 = piece["stand"] + out * (kind.foot.y / 2.0 + 0.25)
+					var fall: float = piece["stand"].y - map.height_at(before.x, before.z)
+					if fall > steepest and fall < 0.16 and DecorSpots.why_not(Session.garden, piece, map, Session.garden.market) == "":
+						steepest = fall
+						best = piece
+		_check(steepest > 0.05, "there is a slope for %s: %.2f" % [id, steepest])
+		if best.is_empty():
+			continue
+		var turned: float = best["turn"]
+		var from: Vector3 = best["stand"] + Vector3(sin(turned), 0, cos(turned)) * (kind.foot.y / 2.0 + 0.8)
+		gnome.stand_at(Vector3(from.x, map.height_at(from.x, from.z) + 0.05, from.z))
+		gnome.face(turned)
+		# Out of its own way first.
+		Session.garden.market.store(id, 1)
+		Session.decorate(id, best["stand"], best["stand"], turned, false)
+		await _frames(3)
+		var house: int = Session.garden.layout.next_id - 1
+		_equal(Session.garden.layout.pieces.get(house, {}).get("kind"), id, "%s stands on the slope" % id)
+		if not Session.garden.layout.pieces.has(house):
+			continue
+		Input.action_press("move_forward")
+		await _frames(50)
+		Input.action_release("move_forward")
+		var inside: Vector3 = BuildView.pose_of(Session.garden.layout.pieces[house]).affine_inverse() * gnome.position
+		_check(inside.z < kind.foot.y / 2.0 - 0.8 and inside.y > kind.floor_height - 0.05, "a gnome walks up into %s from %.2f below: %s" % [id, steepest, inside])
 		gnome.stand_at(_on_lawn(-6, 0))
 		Session.take_back(house)
 		await _frames(3)

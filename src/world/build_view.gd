@@ -452,6 +452,13 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 	node.set_meta(&"piece", id)
 	if Building.is_one(kind):
 		(node.get_node("Building") as Building).is_watching = true
+		node.get_node("Building").add_to_group(&"roofs")
+		if not kind.base in Building.LEAKY:
+			Building.keep_dry(node, Building.dry_part(kind.base))
+	else:
+		for other: Dictionary in Session.garden.layout.pieces.values():
+			if DecorSpots.is_free(other) and not PieceKind.find(other["kind"]).base in Building.LEAKY and DecorSpots.is_within(piece, other):
+				Building.keep_dry(node, Vector4(99.0, 99.0, 0.0, 99.0))
 	if not kind.seats.is_empty():
 		node.add_to_group(&"seats")
 	if kind.id == "beehive":

@@ -691,7 +691,7 @@ func _test_paint() -> void:
 		for ingredient in paint.craft:
 			_check(RawMaterial.find(ingredient) != null or Species.find(ingredient) != null, "%s is made of %s" % [paint.id, ingredient])
 	var paintable := PieceKind.all().filter(func(kind: PieceKind) -> bool: return kind.takes_paint)
-	_equal(paintable.size(), 27, "pieces that take paint")
+	_equal(paintable.size(), 35, "pieces that take paint")
 	for kind: PieceKind in paintable:
 		var visual := PieceModel.create(kind, kind.size).get_child(0) as MeshInstance3D
 		var bare := 0
@@ -3195,7 +3195,7 @@ func _test_furniture() -> void:
 	var high := Vector3(3.9, 1.3, -1.9)
 	_check(not garden.decorate("wall_shelf", high, high, -PI / 2, true).is_empty(), "a shelf hangs on the wall: " + garden.why_not_decorate([DecorSpots.create(PieceKind.find("wall_shelf"), high, -PI / 2, true)]))
 	var shelf: Dictionary = garden.layout.pieces.values().filter(func(piece: Dictionary) -> bool: return piece["kind"] == "wall_shelf")[0]
-	var on_it: Vector3 = shelf["stand"] + Vector3(0.0, PieceKind.find("wall_shelf").top.y, PieceKind.find("wall_shelf").top_offset)
+	var on_it: Vector3 = shelf["stand"] + Vector3(0.0, PieceKind.find("wall_shelf").top.y, PieceKind.find("wall_shelf").top_offset.y)
 	for small: String in ["clay_snail", "candle_cluster"]:
 		var piece := DecorSpots.create(PieceKind.find(small), on_it, -PI / 2, true)
 		_check(DecorSpots.is_on_any(garden, piece), "%s is on it" % small)

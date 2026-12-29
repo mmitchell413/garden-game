@@ -790,6 +790,8 @@ func _aim_free() -> void:
 			_reason = "Drag to where the fence should end"
 	if _reason == "":
 		_reason = _why_no_space()
+	if not piece and not carrying and not _is_dragging() and _reason != "":
+		piece = _building_at(_stand)
 	var below: Dictionary = garden.layout.pieces.get(piece, {})
 	if piece and (garden.layout.kind_of(piece).is_rug and not held.is_rug or DecorSpots.is_free(below) and DecorSpots.is_on(_planned[0], below)):
 		# Things stand on mats and tables, and those can still be moved when nothing fits here.
@@ -815,6 +817,17 @@ func _aim_free() -> void:
 			_fitting = []
 		_view.show_free_ghost(_planned, _fitting)
 	_view.show_chosen(piece)
+
+
+## The building whose floor this is. Its walls and roof may be out of sight.
+func _building_at(stand: Vector3) -> int:
+	var pieces := Session.garden.layout.pieces
+	for id in pieces:
+		if DecorSpots.is_free(pieces[id]) and Session.garden.layout.kind_of(id).is_building and pieces[id]["inside"] == _belt.in_own_home():
+			var at: Vector3 = (stand - pieces[id]["stand"]).rotated(Vector3.UP, -float(pieces[id]["turn"]))
+			if absf(at.y) < 0.8 and Building.is_on_floor(Session.garden.layout.kind_of(id), DecorSpots.flat(at)):
+				return id
+	return 0
 
 
 ## Furniture that looks as if small things could go on it, but is taken up by its own.
@@ -963,7 +976,9 @@ func _why_no_space() -> String:
 	var foot := DecorSpots.foot_of(_planned[0])
 	# Tall furniture against a wall can meet a window sill or a shelf higher up.
 	var high := maxf(held.tall - 0.35, 0.5) if _is_backed else 0.5
-	_box.size = Vector3(foot.half.x * 1.5, high, foot.half.y * 1.5)
+	# Buildings have walls all around, so nothing can reach in at their edges.
+	var share := 1.9 if held.is_building else 1.5
+	_box.size = Vector3(foot.half.x * share, high, foot.half.y * share)
 	var space := PhysicsShapeQueryParameters3D.new()
 	space.shape = _box
 	space.transform = BuildView.pose_of(_planned[0]).translated_local(Vector3.UP * (0.3 + high / 2.0))
@@ -1130,7 +1145,8 @@ func _piece_lines() -> Array[String]:
 	var lines: Array[String] = []
 	var looked := Session.garden.layout.kind_of(piece)
 	if Session.may_change(_gnome.peer_id, piece):
-		lines.append("{move_piece}   Move the %s" % looked.title)
+		var is_full := looked.is_building and not DecorSpots.riders(Session.garden.layout, piece).is_empty()
+		lines.append("{move_piece}   Move the %s%s" % [looked.title, " and what is inside" if is_full else ""])
 	var keep := why_keep()
 	if keep == "":
 		var is_single := looked.placing in [PieceKind.Placing.EACH, PieceKind.Placing.LINE]

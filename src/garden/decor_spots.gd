@@ -228,12 +228,14 @@ static func seat_of(kind: PieceKind, seat: int) -> Transform3D:
 ## Whether a piece stands inside a building, on its floor or on something in there.
 static func is_within(piece: Dictionary, below: Dictionary) -> bool:
 	var kind := PieceKind.find(below["kind"])
-	if not kind.open.has_area() or piece["inside"] != below["inside"] or PieceKind.find(piece["kind"]).is_building:
+	if not kind.is_building or not (kind.open.has_area() or PieceKind.find(piece["kind"]).is_rug) or piece["inside"] != below["inside"] or PieceKind.find(piece["kind"]).is_building:
 		return false
 	var height: float = piece["stand"].y - below["stand"].y
 	if height < kind.floor_height - LEVEL or height > kind.tall:
 		return false
 	var turn := -float(below["turn"])
+	if PieceKind.find(piece["kind"]).is_rug:
+		return Building.is_on_floor(kind, flat((piece["stand"] - below["stand"]).rotated(Vector3.UP, turn)))
 	var room := kind.open.grow(0.01)
 	return Array(foot_of(piece).grown(-LEEWAY).corners()).all(func(corner: Vector2) -> bool:
 		var at := Vector3(corner.x - below["stand"].x, 0.0, corner.y - below["stand"].z).rotated(Vector3.UP, turn)
@@ -397,11 +399,23 @@ static func why_not(garden: Garden, piece: Dictionary, map: MapData, market: Mar
 	var reason := _why_not_in_room(garden, kind, piece, foot) if piece["inside"] else _why_not_on_land(garden, piece, foot, map, market)
 	if reason != "":
 		return reason
+	var along: Array[int] = [moving]
+	if moving:
+		along.append_array(riders(garden.layout, moving))
+	return why_no_room(garden, piece, along)
+
+
+## What is in the way of a piece here, leaving out the pieces that move along with it.
+static func why_no_room(garden: Garden, piece: Dictionary, along: Array[int]) -> String:
+	var kind := PieceKind.find(piece["kind"])
+	var foot := foot_of(piece)
 	for id in garden.layout.pieces:
 		var other := garden.layout.pieces[id]
-		if id == moving or not is_free(other) or other["inside"] != piece["inside"]:
+		if id in along or not is_free(other) or other["inside"] != piece["inside"]:
 			continue
 		var there := garden.layout.kind_of(id)
+		if _is_buried(other, piece):
+			return "There is already %s here" % there.with_article()
 		var gap := _low(other, there) - _low(piece, kind)
 		if gap > kind.tall or -gap > there.tall or kind.is_rug != there.is_rug:
 			continue
@@ -414,10 +428,17 @@ static func why_not(garden: Garden, piece: Dictionary, map: MapData, market: Mar
 			var are_panels := kind.placing == PieceKind.Placing.LINE and there.placing == kind.placing
 			if flat(other["stand"]).distance_to(foot.middle) > PANEL * (0.3 if are_panels else 0.6):
 				continue
-		if is_on(piece, other) or is_within(other, piece) or (moving and is_on(other, garden.layout.pieces[moving])):
+		if is_on(piece, other) or is_within(other, piece):
 			continue
 		return "There is already %s here" % there.with_article()
 	return ""
+
+
+## Whether the raised floor of a building would swallow this.
+static func _is_buried(piece: Dictionary, building: Dictionary) -> bool:
+	var kind := PieceKind.find(building["kind"])
+	return (kind.is_building and kind.floor_height > 0.0 and piece["stand"].y < building["stand"].y + kind.floor_height - 0.02
+			and piece["stand"].y > building["stand"].y - LEVEL - 0.1 and foot_of(piece).grown(-LEEWAY).overlaps(foot_of(building).grown(-LEEWAY)))
 
 
 ## How high up the lowest part of it is.

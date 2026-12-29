@@ -1324,7 +1324,30 @@ func moved_decor(id: int, stand: Vector3, turn: float) -> Dictionary:
 
 
 func why_not_arrange(id: int, stand: Vector3, turn: float) -> String:
-	return DecorSpots.why_not(self, moved_decor(id, stand, turn), Place.here.map(), market, id)
+	var reason := DecorSpots.why_not(self, moved_decor(id, stand, turn), Place.here.map(), market, id)
+	if reason != "" or not layout.kind_of(id).is_building:
+		return reason
+	var carried := moved_riders(id, stand, turn)
+	var along: Array[int] = [id]
+	along.append_array(carried.keys())
+	for rider in carried:
+		reason = DecorSpots.why_no_room(self, carried[rider], along)
+		if reason != "":
+			return reason
+	return ""
+
+
+## What stands on a piece or in it, where it would be after a move.
+func moved_riders(id: int, stand: Vector3, turn: float) -> Dictionary[int, Dictionary]:
+	var found: Dictionary[int, Dictionary] = {}
+	var old := layout.pieces[id]
+	var moved := moved_decor(id, stand, turn)
+	var shift := BuildView.pose_of(moved) * BuildView.pose_of(old).affine_inverse()
+	for rider in DecorSpots.riders(layout, id):
+		var carried := layout.pieces[rider]
+		var there: Vector3 = carried["stand"] + shift * DecorSpots.place_of(carried) - DecorSpots.place_of(carried)
+		found[rider] = carried.merged({"stand": there, "turn": wrapf(carried["turn"] + moved["turn"] - old["turn"], -PI, PI)}, true)
+	return found
 
 
 ## Moves and turns a piece that stands free, along with what stands on it. It stays indoors or
@@ -1334,16 +1357,12 @@ func arrange(id: int, stand: Vector3, turn: float) -> Dictionary:
 		return {}
 	if why_not_arrange(id, stand, turn) != "":
 		return {}
-	var old := layout.pieces[id]
 	var moved := moved_decor(id, stand, turn)
 	var patch := {"pieces": {}}
-	var shift := BuildView.pose_of(moved) * BuildView.pose_of(old).affine_inverse()
-	for rider in DecorSpots.riders(layout, id):
-		var carried := layout.pieces[rider]
-		var there: Vector3 = carried["stand"] + shift * DecorSpots.place_of(carried) - DecorSpots.place_of(carried)
-		carried = carried.merged({"stand": there, "turn": wrapf(carried["turn"] + moved["turn"] - old["turn"], -PI, PI)}, true)
-		layout.put(rider, carried)
-		patch["pieces"][rider] = carried.duplicate()
+	var carried := moved_riders(id, stand, turn)
+	for rider in carried:
+		layout.put(rider, carried[rider])
+		patch["pieces"][rider] = carried[rider].duplicate()
 	layout.put(id, moved)
 	patch["pieces"][id] = moved.duplicate()
 	return patch
@@ -1493,7 +1512,7 @@ func why_keep(id: int) -> String:
 	if layout.pieces[id].has("honey"):
 		return "Bottle the honey first, or move the hive instead"
 	if not DecorSpots.riders(layout, id).is_empty():
-		return "To take it back, clear the %s first" % ("inside" if layout.kind_of(id).is_building else "top")
+		return "To take it back, move out what is inside first" if layout.kind_of(id).is_building else "To take it back, clear the top first"
 	if layout.kind_of(id).is_heated():
 		var bed := layout.bed_at(layout.pieces[id]["at"])
 		for plant in plants_in(bed) if bed else ([] as Array[int]):
