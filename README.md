@@ -329,6 +329,13 @@ Press **9** for wallpaper. Look at a wall and a roll comes partway down it, so y
 goes before you pay. **R** or the wheel changes the paper, a click hangs it, **Q** papers the whole
 room and holding **X** takes it down. All the coins come back when you change or take down a paper.
 
+**Garden styles**  Fences, gates, beds and paths come in families that go together. For woodland there are
+log beds, log rails, a log gate and mossy stones. For a tidy formal garden, flagstones, iron railings with
+their gate, and a low box hedge that takes two months to grow. By the sea, a boardwalk, a crushed shell
+path, rope and posts and a driftwood gate. Clay tiles, a bamboo gate and bamboo hoops suit warm gardens,
+and cobbles, stone beds, a stone-post gate and river stones suit the mountains. Mix them as you like: every
+gate joins on to the end of every fence, and log, woven and stone beds grow just like the wooden ones.
+
 **Paint**  Brew a color once from three of a crop or some clay on the Craft page, and everybody in the
 garden can use it for good: cream, brick red, butter yellow, meadow green, washed blue and soft plum.
 Press **8** while building and look at a bench, a fence, a pot or one of the cottage's cupboards. It
@@ -632,6 +639,9 @@ The fairy garden and the sets that came with it are in `fairy_homes.py`, `fairy_
 `outdoor_sets.py`, `weather_garden.py`, `hobby_sets.py` and `home_sets.py`, which take a selection in
 the same way. Their moving parts, water and lights are in `src/world/set_decor.gd` and what
 they are solid with is in `src/world/set_solids.gd`. A new pivot in a model needs the same number there.
+
+The beds, fences, gates and edgings in five styles are built by `garden_styles.py`, and the paths by
+`landscape.py`, which also saves the shadows their stones cast.
 
 The 24 newer lights are built by `lights_garden.py`, `lights_paths.py` and `lights_home.py` in
 `tools/models`. The glass that glows is a model of its own (`NAME_pane.glb`); its colors are in

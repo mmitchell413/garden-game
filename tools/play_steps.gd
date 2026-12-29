@@ -45,6 +45,15 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				return false
 			Session.garden.market.coins = rest.to_int()
 			Session.garden_replaced.emit()
+		"build":
+			if words.size() < 6 or PieceKind.find(words[1]) == null:
+				return false
+			var from := Vector2i(words[2].to_int(), words[3].to_int())
+			var to := Vector2i(words[4].to_int(), words[5].to_int())
+			var before := Session.garden.layout.next_id
+			Session.build(words[1], from, to)
+			await _frames(4)
+			return Session.garden.layout.next_id > before
 		"travel":
 			if not Session.is_host() or Place.find(rest) == null:
 				return false
@@ -131,13 +140,16 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 					return true
 			return false
 		"piece":
-			# Changes what is written down about the first piece of a kind, such as its age.
+			# Changes what is written down about the first piece of a kind, or all of them, such as its age.
+			var is_found := false
 			for id in Session.garden.layout.pieces:
 				if words.size() > 3 and Session.garden.layout.pieces[id]["kind"] == words[1]:
 					Session.garden.layout.pieces[id][words[2]] = str_to_var(words[3])
-					await _frames(40)
-					return true
-			return false
+					is_found = true
+					if words.size() == 4:
+						break
+			await _frames(40)
+			return is_found
 		"alone":
 			# Asks every companion to stay out of the picture.
 			for id: String in Market.COMPANIONS:

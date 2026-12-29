@@ -43,7 +43,9 @@ func _bake() -> void:
 		var model := _make(id)
 		view.add_child(model)
 		var box := _bounds(model)
-		var toward := Vector3(0.45, 0.42, 1.0).normalized()
+		var piece: Object = load("res://src/garden/piece_kind.gd").call("find", id)
+		var is_flat: bool = piece != null and piece.paving > 0
+		var toward := (Vector3(0.0, 1.05, 1.0) if is_flat else Vector3(0.45, 0.42, 1.0)).normalized()
 		camera.look_at_from_position(box.get_center() + toward * 8.0, box.get_center())
 		# Fit all eight corners.
 		var reach := 0.0
@@ -74,7 +76,7 @@ func _items() -> Array[String]:
 		found.append(id)
 	var pieces: Dictionary = load("res://data/pieces.json").data
 	for id: String in pieces:
-		if pieces[id].has("craft"):
+		if pieces[id].has("craft") or ResourceLoader.exists("res://assets/ui/items/%s.png" % id) or id in OS.get_cmdline_user_args():
 			found.append(id)
 	found.append_array(load("res://data/paints.json").data.keys())
 	return found
@@ -110,6 +112,13 @@ func _make(id: String) -> Node3D:
 		return pot
 	if kind:
 		var model: Node3D = models.call("create", kind, kind.get("size"))
+		var painter: GDScript = load("res://src/world/paint.gd")
+		var beneath: Dictionary = load("res://tools/gallery/plants_and_places.gd").UNDER_PATHS
+		if beneath.has(id):
+			# The game paints the ground under these.
+			painter.call("part", model, painter.call("box", Vector3(1.56, 0.016, 1.56)), beneath[id])
+		elif kind.group == "beds":
+			painter.call("part", model, painter.call("box", Vector3(1.42, 0.02, 1.42)), Color("6a4630"), Vector3.UP * (kind.height - 0.03))
 		if models.PANES.has(id):
 			models.call("add_glass", model, {"kind": id})
 		if id in ["bamboo_torch", "candle_stump", "twin_sconce", "candle_wheel"]:

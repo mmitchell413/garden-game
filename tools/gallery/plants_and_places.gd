@@ -5,7 +5,8 @@ const Exhibit := preload("res://tools/gallery/exhibit.gd")
 const GROW_SECONDS := 6.0
 const MARKS := {"Droop": "droop", "Lean": "lean", "Yellowing": "yellowing", "Frost damage": "frosted", "Hail damage": "bruised"}
 ## Under loose stones and chips the game paints the ground itself. These stand in for that paint.
-const UNDER_PATHS := {"gravel": Color("8f8a83"), "brick": Color("8b5140"), "bark": Color("5f4533")}
+const UNDER_PATHS := {"gravel": Color("8f8a83"), "brick": Color("8b5140"), "bark": Color("5f4533"),
+	"flagstones": Color("8a7d5e"), "clay_tiles": Color("8b5a42"), "boardwalk": Color("6f6350"), "shell_path": Color("a58c70"), "mossy_stones": Color("5d7034"), "cobbles": Color("6d6459")}
 ## Beds borrow their soil from the first bed of the gallery's own garden. See sandbox.gd.
 const SOIL_AREA := Rect2i(0, 1, 3, 2)
 
