@@ -71,8 +71,8 @@ func _ready() -> void:
 	_add_words(_add_row(rows, "Beard"), "beard", {true: "Beard", false: "No beard"})
 	var hats := _add_row(rows, "Hat", SWATCH.y)
 	_choices["hat"] = {}
-	for i in GnomeProfile.HAT_NAMES.size():
-		var hat := _swatch(CozyTheme.PAPER_EDGE, GnomeProfile.HAT_NAMES[i], func() -> void:
+	for i in Garment.hats.size():
+		var hat := _swatch(CozyTheme.PAPER_EDGE, Garment.hats[i]["name"], func() -> void:
 			_asked_hat = i
 			_change({"hat": i}))
 		hat.icon = ToolIcons.hat(i)
@@ -104,7 +104,7 @@ func refresh() -> void:
 	for i: int in _choices["hat"]:
 		var hat: Button = _choices["hat"][i]
 		hat.disabled = Session.is_hat_taken(i)
-		hat.tooltip_text = GnomeProfile.HAT_NAMES[i] + (" (a friend has this one on)" if hat.disabled else "")
+		hat.tooltip_text = Garment.hats[i]["name"] + (" (a friend has this one on)" if hat.disabled else "")
 		hat.accessibility_name = hat.tooltip_text
 	_hat_note.visible = _choices["hat"].values().any(func(hat: Button) -> bool: return hat.disabled)
 

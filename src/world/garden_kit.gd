@@ -16,7 +16,7 @@ const TOMATO := preload("res://assets/models/tomato.glb")
 const CALYX := preload("res://assets/models/calyx.glb")
 
 # Order matches the finish selector in painted.gdshader.
-enum Finish { WOOL, FELT, HAIR, SKIN, LEATHER, TIN, TOOL, WICKER, BARK, MASONRY, SLATE, JOINERY, GOURD, WILDLIFE, BOTANICAL, PICKET, CLAY, COTTON }
+enum Finish { WOOL, FELT, HAIR, SKIN, LEATHER, TIN, TOOL, WICKER, BARK, MASONRY, SLATE, JOINERY, GOURD, WILDLIFE, BOTANICAL, PICKET, CLAY, COTTON, GLOSSY }
 const PAINTED := preload("res://shaders/painted.gdshader")
 static var _finishes: Dictionary[String, ShaderMaterial] = {}
 static var _meshes: Dictionary[PackedScene, Mesh] = {}
@@ -68,7 +68,8 @@ static func dress_wave(hand: Node3D, look: Dictionary) -> void:
 ## The arm a player sees in first person: a knitted sleeve, or skin above the cuff of the glove.
 static func forearm(parent: Node3D, look: Dictionary) -> MeshInstance3D:
 	if not "arms" in Garment.worn(look, "top").bares:
-		return part(parent, SLEEVE, Finish.WOOL, Garment.color_of(look, "top").lightened(0.1))
+		var top := Garment.worn(look, "top")
+		return part(parent, SLEEVE, Finish.WOOL, Color(top.sleeve) if top.sleeve != "" else Garment.color_of(look, "top").lightened(0.1))
 	var arm := part(parent, FOREARM, Finish.SKIN, Color.WHITE)
 	part(arm, FOREARM_CUFF, Finish.LEATHER, Color.WHITE, Vector3(0, 0, -0.012))
 	return arm

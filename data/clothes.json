@@ -1,18 +1,62 @@
 {
+	"hats": [
+		{"name": "Tall hat", "color": "c8473a", "parts": [{"model": "gnome_hat_0", "finish": "felt"}]},
+		{"name": "Floppy hat", "color": "d9a441", "parts": [
+			{"model": "gnome_hat_1", "finish": "felt"},
+			{"model": "gnome_tassel", "finish": "wool", "color": "f7ebd3"}
+		]},
+		{"name": "Wide hat", "color": "5f7f9e", "parts": [
+			{"model": "gnome_hat_2", "finish": "felt"},
+			{"model": "house/hat_band", "finish": "wool", "color": "e6d6b8", "lift": 0.268}
+		]},
+		{"name": "Curled hat", "color": "8c4a6b", "parts": [{"model": "gnome_hat_3", "finish": "felt"}]},
+		{"name": "Straw hat", "color": "cf6f66", "parts": [
+			{"model": "clothes/hat_straw", "finish": "cotton", "dyed": false},
+			{"model": "clothes/hat_straw_ribbon", "finish": "cotton"},
+			{"model": "clothes/hat_straw_daisy", "finish": "cotton", "dyed": false}
+		]},
+		{"name": "Flat cap", "color": "8a6f55", "parts": [{"model": "clothes/hat_flat", "finish": "wool", "trim": "d9c49a"}]},
+		{"name": "Bobble hat", "color": "4f8577", "parts": [
+			{"model": "clothes/hat_bobble", "finish": "wool", "trim": "efe0c0"},
+			{"model": "clothes/hat_bobble_tuft", "finish": "wool", "trim": "efe0c0"}
+		]},
+		{"name": "Beret", "color": "54506e", "parts": [{"model": "clothes/hat_beret", "finish": "felt"}]},
+		{"name": "Acorn cap", "color": "9a6a3c", "parts": [{"model": "clothes/hat_acorn", "finish": "leather"}]},
+		{"name": "Mushroom cap", "color": "c94a34", "parts": [
+			{"model": "clothes/hat_mushroom", "finish": "felt"},
+			{"model": "clothes/hat_mushroom_spots", "finish": "cotton", "dyed": false}
+		]},
+		{"name": "Flower crown", "color": "e08fa6", "open": true, "parts": [
+			{"model": "clothes/hat_wreath", "finish": "cotton", "dyed": false},
+			{"model": "clothes/hat_wreath_petals", "finish": "cotton"}
+		]},
+		{"name": "Bucket hat", "color": "93a56f", "parts": [
+			{"model": "clothes/hat_bucket", "finish": "cotton", "trim": "efe0c0"},
+			{"model": "clothes/hat_bucket_eyelets", "finish": "leather", "dyed": false}
+		]}
+	],
 	"slots": {
 		"top": {"name": "Top", "dyes": "cloth", "piece": "wool_coat", "dye": "olive"},
 		"bottom": {"name": "Bottoms", "dyes": "cloth", "piece": "trousers", "dye": "chestnut"},
-		"shoes": {"name": "Shoes", "dyes": "leather", "piece": "boots", "dye": "oak"}
+		"shoes": {"name": "Shoes", "dyes": "leather", "piece": "boots", "dye": "oak"},
+		"glasses": {"name": "Glasses", "dyes": "frames", "piece": "no_glasses", "dye": "tortoise"}
 	},
 	"dyes": {
 		"cloth": {
 			"olive": ["Olive", "5f6b45"], "brown": ["Brown", "7a5a46"], "blue": ["Blue", "4f6877"], "berry": ["Berry", "80566a"],
 			"ochre": ["Ochre", "a37a3f"], "teal": ["Teal", "54756b"], "chestnut": ["Chestnut", "945335"], "brick": ["Brick", "a34b3a"],
-			"rose": ["Rose", "c08585"], "sky": ["Sky", "86a5b3"], "linen": ["Linen", "e2d3b4"], "charcoal": ["Charcoal", "4b4549"]
+			"rose": ["Rose", "c08585"], "sky": ["Sky", "86a5b3"], "linen": ["Linen", "e2d3b4"], "charcoal": ["Charcoal", "4b4549"],
+			"sunflower": ["Sunflower", "dfae3e"], "coral": ["Coral", "d67a5c"], "sage": ["Sage", "97a97a"], "lavender": ["Lavender", "9788b3"]
 		},
 		"leather": {
 			"oak": ["Oak brown", "684534"], "tan": ["Tan", "a9774a"], "dark": ["Dark brown", "45332d"],
-			"moss": ["Moss", "59633f"], "plum": ["Plum", "70444f"]
+			"moss": ["Moss", "59633f"], "plum": ["Plum", "70444f"],
+			"cherry": ["Cherry", "b0402f"], "sunflower": ["Sunflower", "dfae3e"], "sea": ["Sea blue", "4f7f8f"], "cream": ["Cream", "e6d6b5"]
+		},
+		"frames": {
+			"tortoise": ["Tortoise", "8a5632"], "ink": ["Ink", "3f3843"], "cherry": ["Cherry", "c2453a"], "coral": ["Coral", "df8468"],
+			"sunflower": ["Sunflower", "e6b443"], "mint": ["Mint", "86b79a"], "sky": ["Sky", "7ea9c2"], "lilac": ["Lilac", "a48fc0"],
+			"rose": ["Rose", "dc97a5"], "cream": ["Cream", "efe2c4"]
 		}
 	},
 	"pieces": {
@@ -31,6 +75,42 @@
 			"name": "T-shirt", "slot": "top", "bares": ["arms"],
 			"parts": [{"model": "clothes/t_shirt", "on": "body", "finish": "cotton", "trim": "efe0c0"}]
 		},
+		"checked_shirt": {
+			"name": "Checked shirt", "slot": "top", "bares": ["arms"],
+			"parts": [
+				{"model": "clothes/checked_shirt", "on": "body", "finish": "cotton", "trim": "efe0c0"},
+				{"model": "clothes/checked_shirt_collar", "on": "torso", "finish": "cotton"},
+				{"model": "clothes/checked_shirt_buttons", "on": "torso", "finish": "glossy", "dyed": false}
+			]
+		},
+		"striped_jersey": {
+			"name": "Striped jersey", "slot": "top", "bares": [],
+			"parts": [{"model": "clothes/striped_jersey", "on": "body", "finish": "cotton", "trim": "f3e8d0"}]
+		},
+		"knit_vest": {
+			"name": "Knit vest", "slot": "top", "bares": [], "sleeve": "efe3ca",
+			"parts": [
+				{"model": "clothes/knit_vest", "on": "body", "finish": "wool", "trim": "efe3ca", "keeps_trim": true},
+				{"model": "clothes/knit_vest_plaits", "on": "torso", "finish": "wool"},
+				{"model": "clothes/knit_vest_collar", "on": "torso", "finish": "cotton", "color": "efe3ca"}
+			]
+		},
+		"raincoat": {
+			"name": "Raincoat", "slot": "top", "bares": [],
+			"parts": [
+				{"model": "clothes/raincoat", "on": "body", "finish": "glossy"},
+				{"model": "clothes/raincoat_flap", "on": "torso", "finish": "glossy"},
+				{"model": "clothes/raincoat_toggles", "on": "torso", "finish": "leather", "dyed": false}
+			]
+		},
+		"apron": {
+			"name": "Garden apron", "slot": "top", "bares": ["arms"],
+			"parts": [
+				{"model": "clothes/apron_shirt", "on": "body", "finish": "cotton", "color": "efe3ca"},
+				{"model": "clothes/apron", "on": "torso", "finish": "cotton", "trim": "efe0c0"},
+				{"model": "clothes/apron_pocket", "on": "torso", "finish": "leather", "dyed": false}
+			]
+		},
 		"trousers": {
 			"name": "Trousers", "slot": "bottom", "bares": [],
 			"parts": [
@@ -45,6 +125,43 @@
 				{"model": "clothes/shorts_leg", "on": "legs", "finish": "cotton"}
 			]
 		},
+		"patched_pants": {
+			"name": "Patched pants", "slot": "bottom", "bares": [],
+			"parts": [
+				{"model": "clothes/hips", "on": "torso", "finish": "cotton"},
+				{"model": "clothes/patched_leg", "on": "legs", "finish": "cotton", "trim": "c98a4b"},
+				{"model": "clothes/patched_stitches", "on": "legs", "finish": "cotton", "dyed": false}
+			]
+		},
+		"rolled_jeans": {
+			"name": "Rolled jeans", "slot": "bottom", "bares": [],
+			"parts": [
+				{"model": "clothes/hips", "on": "torso", "finish": "cotton"},
+				{"model": "clothes/jeans_leg", "on": "legs", "finish": "cotton", "trim": "cdd3cf"}
+			]
+		},
+		"knickerbockers": {
+			"name": "Knickerbockers", "slot": "bottom", "bares": [],
+			"parts": [
+				{"model": "clothes/hips", "on": "torso", "finish": "wool"},
+				{"model": "clothes/knickers_leg", "on": "legs", "finish": "wool", "trim": "efe0c0"},
+				{"model": "clothes/knickers_button", "on": "legs", "finish": "leather", "dyed": false}
+			]
+		},
+		"checked_pants": {
+			"name": "Checked pants", "slot": "bottom", "bares": [],
+			"parts": [
+				{"model": "clothes/checked_hips", "on": "torso", "finish": "cotton", "trim": "efe0c0"},
+				{"model": "clothes/checked_leg", "on": "legs", "finish": "cotton", "trim": "efe0c0"}
+			]
+		},
+		"striped_leggings": {
+			"name": "Striped leggings", "slot": "bottom", "bares": [],
+			"parts": [
+				{"model": "clothes/leggings_hips", "on": "torso", "finish": "cotton", "trim": "efe0c0"},
+				{"model": "clothes/leggings_leg", "on": "legs", "finish": "cotton", "trim": "efe0c0"}
+			]
+		},
 		"boots": {
 			"name": "Boots", "slot": "shoes", "bares": [],
 			"parts": [{"model": "clothes/boot", "on": "legs", "finish": "leather"}]
@@ -54,6 +171,65 @@
 			"parts": [
 				{"model": "clothes/sandal", "on": "legs", "finish": "leather"},
 				{"model": "clothes/sandal_buckle", "on": "legs", "finish": "leather", "dyed": false}
+			]
+		},
+		"clogs": {
+			"name": "Wooden clogs", "slot": "shoes", "bares": [],
+			"parts": [
+				{"model": "clothes/clog", "on": "legs", "finish": "leather"},
+				{"model": "clothes/clog_tulip", "on": "legs", "finish": "leather", "dyed": false},
+				{"model": "clothes/clog_sock", "on": "legs", "finish": "wool", "dyed": false}
+			]
+		},
+		"sneakers": {
+			"name": "Sneakers", "slot": "shoes", "bares": [],
+			"parts": [
+				{"model": "clothes/sneaker", "on": "legs", "finish": "cotton"},
+				{"model": "clothes/sneaker_sole", "on": "legs", "finish": "cotton", "dyed": false}
+			]
+		},
+		"rain_boots": {
+			"name": "Rain boots", "slot": "shoes", "bares": [],
+			"parts": [
+				{"model": "clothes/rain_boot", "on": "legs", "finish": "glossy", "trim": "efe0c0"}
+			]
+		},
+		"curly_shoes": {
+			"name": "Curly-toed shoes", "slot": "shoes", "bares": [],
+			"parts": [
+				{"model": "clothes/curly_shoe", "on": "legs", "finish": "felt"},
+				{"model": "clothes/curly_shoe_collar", "on": "legs", "finish": "wool", "trim": "efe0c0"},
+				{"model": "clothes/curly_shoe_bell", "on": "legs", "finish": "leather", "dyed": false},
+				{"model": "clothes/curly_shoe_sock", "on": "legs", "finish": "wool", "dyed": false}
+			]
+		},
+		"no_glasses": {"name": "No glasses", "slot": "glasses", "bares": [], "parts": []},
+		"round_glasses": {
+			"name": "Round sunglasses", "slot": "glasses", "bares": [],
+			"parts": [
+				{"model": "clothes/glasses_round", "on": "head", "finish": "glossy"},
+				{"model": "clothes/glasses_round_lens", "on": "head", "finish": "glossy", "dyed": false}
+			]
+		},
+		"square_glasses": {
+			"name": "Square sunglasses", "slot": "glasses", "bares": [],
+			"parts": [
+				{"model": "clothes/glasses_square", "on": "head", "finish": "glossy"},
+				{"model": "clothes/glasses_square_lens", "on": "head", "finish": "glossy", "dyed": false}
+			]
+		},
+		"flower_glasses": {
+			"name": "Flower sunglasses", "slot": "glasses", "bares": [],
+			"parts": [
+				{"model": "clothes/glasses_flower", "on": "head", "finish": "glossy"},
+				{"model": "clothes/glasses_flower_lens", "on": "head", "finish": "glossy", "dyed": false}
+			]
+		},
+		"heart_glasses": {
+			"name": "Heart sunglasses", "slot": "glasses", "bares": [],
+			"parts": [
+				{"model": "clothes/glasses_heart", "on": "head", "finish": "glossy"},
+				{"model": "clothes/glasses_heart_lens", "on": "head", "finish": "glossy", "dyed": false}
 			]
 		}
 	}

@@ -4,15 +4,11 @@ extends RefCounted
 ## that arrives from another computer goes through sanitize().
 ##
 ## Besides the keys below, each slot of data/clothes.json has two: the piece worn there, such as
-## "top", and its dye, such as "top_dye".
+## "top", and its dye, such as "top_dye". The hat is a number in the list of hats there, so that
+## friends can be told apart by its shape, and "hat_dye" is its color.
 
 const MAX_NAME_LENGTH := 16
 const DEFAULT_NAME := "Gnome"
-## Each hat has its own color and its own shape, so players can be told apart without color.
-const HAT_COLORS: Array[Color] = [
-	Palette.BRICK_RED, Palette.MUSTARD, Palette.SLATE_BLUE, Palette.MULBERRY,
-]
-const HAT_NAMES: Array[String] = ["Tall red hat", "Floppy mustard hat", "Wide blue hat", "Curled mulberry hat"]
 const GENDERS := {"woman": "Woman", "man": "Man", "nonbinary": "Nonbinary"}
 const HAIRS := {"short": "Short", "braids": "Braids", "bun": "Bun"}
 ## What a gender starts with. Anyone may wear any hair, beard and clothes afterward.
@@ -38,7 +34,8 @@ static func sanitize(raw: Dictionary) -> Dictionary:
 	var hat: Variant = raw.get("hat")
 	var profile := {
 		"name": clean_name if clean_name != "" else DEFAULT_NAME,
-		"hat": clampi(hat, 0, HAT_COLORS.size() - 1) if hat is int else 0,
+		"hat": clampi(hat, 0, Garment.hats.size() - 1) if hat is int else 0,
+		"hat_dye": _one_of(Garment.hat_dyes(0), raw.get("hat_dye"), Garment.OWN),
 		"gender": _one_of(GENDERS, raw.get("gender"), "man"),
 		"hair": _one_of(HAIRS, raw.get("hair"), "short"),
 		"beard": raw["beard"] if raw.get("beard") is bool else true,

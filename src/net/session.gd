@@ -50,7 +50,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 72
+const PROTOCOL := 73
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -1534,7 +1534,7 @@ func _reset(save := true) -> void:
 func _with_free_hat(profile: Dictionary) -> Dictionary:
 	var taken := roster.values().map(func(player: Dictionary) -> int: return player["hat"])
 	while taken.has(profile["hat"]):
-		profile["hat"] = (profile["hat"] + 1) % GnomeProfile.HAT_COLORS.size()
+		profile["hat"] = (profile["hat"] + 1) % Garment.hats.size()
 	return profile
 
 

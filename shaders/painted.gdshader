@@ -7,7 +7,7 @@ shader_type spatial;
 uniform vec3 tint : source_color = vec3(1.0);
 // Cloth takes this color wherever UV2.x is above a half.
 uniform vec3 trim : source_color = vec3(1.0);
-uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker", "Bark", "Masonry", "Slate", "Joinery", "Gourd", "Wildlife", "Botanical", "Picket", "Clay", "Cotton") = 0;
+uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker", "Bark", "Masonry", "Slate", "Joinery", "Gourd", "Wildlife", "Botanical", "Picket", "Clay", "Cotton", "Glossy") = 0;
 global uniform float bloom;
 // 1 coat hem, 2 pennant, 3 high branches, 4 woodland flowers. Keep seams and roots fixed.
 instance uniform float flutter = 0.0;
@@ -33,6 +33,7 @@ const int BOTANICAL = 14;
 const int PICKET = 15;
 const int CLAY = 16;
 const int COTTON = 17;
+const int GLOSSY = 18;
 varying vec3 local;
 varying vec3 axis;
 varying float metal;
@@ -70,7 +71,7 @@ void fragment() {
 	garden_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	metal = 0.0;
 	vec3 dye = tint;
-	if (finish == WOOL || finish == COTTON) {
+	if (finish == WOOL || finish == COTTON || finish == GLOSSY) {
 		float soft = max(fwidth(UV2.x), 0.02);
 		dye = mix(tint, trim, smoothstep(0.5 - soft, 0.5 + soft, UV2.x));
 	}
@@ -303,6 +304,14 @@ void fragment() {
 		float close = 1.0 - smoothstep(0.002, 0.007, length(fwidth(local)));
 		base *= 1.0 + 0.025 * close * daubs(p * vec2(110.0, 190.0));
 		lightness = 0.082;
+	} else if (finish == GLOSSY) {
+		// Oilcloth, rubber boots, frames and dark glass: a soft window of sky on the upper side.
+		vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
+		float sky = smoothstep(-0.2, 0.9, ray.y);
+		float window = smoothstep(0.78, 0.93, dot(ray, normalize(vec3(-0.5, 0.72, 0.42))) + 0.03 * wash);
+		base *= 0.88 + 0.14 * sky;
+		base += vec3(0.30, 0.30, 0.29) * window + vec3(0.05, 0.056, 0.066) * edge;
+		lightness = 0.035;
 	} else if (finish == CLAY) {
 		float wheel = local.y * 198.0 + 1.4 * wash;
 		float pores = smoothstep(0.36, 0.52, daubs(p * 86.0));

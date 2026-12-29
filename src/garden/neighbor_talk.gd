@@ -39,12 +39,14 @@ static func here_and_now(who: String) -> Dictionary:
 	var day := Session.clock.day
 	var date := GardenCalendar.day_of_season(day)
 	var today := Session.today()
+	var look: Dictionary = Session.roster.get(Session.own_id(), {})
 	var facts := {
 		"day": day, "night": market.nights, "hour": Session.clock.hour, "bond": market.friendship(who),
 		"season": GardenCalendar.season_name(day), "sky": (DayWeather.Kind.keys()[today.kind] as String).to_lower(),
 		"at": (NeighborDay.At.keys()[NeighborDay.now(who)["at"]] as String).to_lower(),
 		"snow": Session.snow_depth() > 0.2, "frost": today.has_frost(),
-		"hat": Session.roster.get(Session.own_id(), {}).get("hat", -1),
+		# They remark on its color too, so only on a hat that still has its own.
+		"hat": look.get("hat", -1) if look.get("hat_dye", Garment.OWN) == Garment.OWN else -1,
 		"pals": market.COMPANIONS.keys().filter(func(id: String) -> bool: return market.has_companion(id)),
 		"crop": "", "medal": "", "plant": "", "bare": garden.plants.is_empty(), "festival": "", "flag": folk.flag,
 		"letters": market.post.sent.keys().filter(func(id: String) -> bool: return market.nights - market.post.sent[id] <= 28),
