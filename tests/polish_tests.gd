@@ -56,6 +56,7 @@ func _ready() -> void:
 	_test_older_keys()
 	_test_door()
 	_test_opening_to_friends()
+	await _test_held_notes()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -1801,3 +1802,22 @@ func _test_door() -> void:
 	Session.door_key = Session.OPEN_DOOR
 	_equal(Session._why_not_enter(Session.PROTOCOL, 0, false), "", "a door opened by hand needs no code")
 	Session.leave()
+
+
+## A bow stops when its note is over, and a bell rings on.
+func _test_held_notes() -> void:
+	var bow := Sounds._placed[Sounds._next_placed]
+	Sounds.play_note("note_fiddle", Vector3.ZERO, 7.0, 0.0, 0.1)
+	var bell := Sounds._placed[Sounds._next_placed]
+	Sounds.play_note("note_box", Vector3.ZERO, 7.0)
+	_check(bow.playing and bell.playing and is_equal_approx(bow.pitch_scale, pow(2.0, 7.0 / 12.0)), "both notes start, in tune")
+	await get_tree().create_timer(0.1 + Sounds.NOTE_FADE + 0.15).timeout
+	_check(not bow.playing, "a held note ends with its beat")
+	_check(bell.playing, "a struck note rings on")
+	# The same player may be needed again before its note has died away.
+	Sounds._next_placed = Sounds._placed.find(bow)
+	Sounds.play_note("note_organ", Vector3.ZERO, 0.0, 0.0, 0.1)
+	Sounds._next_placed = Sounds._placed.find(bow)
+	Sounds.play_note("note_box", Vector3.ZERO, 0.0)
+	await get_tree().create_timer(0.1 + Sounds.NOTE_FADE + 0.15).timeout
+	_check(bow.playing and bow.volume_db > -10.0, "an old fade does not silence the next note")
