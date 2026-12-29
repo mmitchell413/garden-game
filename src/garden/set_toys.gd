@@ -6,17 +6,17 @@ extends RefCounted
 
 const DOORS: Array[String] = ["toadstool_house", "acorn_house", "teapot_house", "birch_tower", "root_door", "skirting_door"]
 const TOPIARIES: Array[String] = ["topiary_snail", "topiary_hare", "topiary_teapot", "topiary_spiral"]
-const KINDS := ["hand_pump", "log_drum", "gourd_rattles", "reed_pipes", "fiddle_stand", "music_box", "pump_organ", "boat_bowl", "overflow_barrel",
+const KINDS := ["plant_marker", "chalkboard", "hanging_sign", "hand_pump", "log_drum", "gourd_rattles", "reed_pipes", "fiddle_stand", "music_box", "pump_organ", "boat_bowl", "overflow_barrel",
 	"ribbon_pole", "sprinkler_flower", "painting_easel", "potters_wheel", "finds_case", "clay_oven", "cookie_crock", "wishing_branch",
 	"felt_moth", "toadstool_house", "acorn_house", "teapot_house", "birch_tower", "root_door", "skirting_door"]
 ## Played from the seat, and only from there.
 const SEATED := ["pump_organ", "potters_wheel"]
 ## These stay as they were left, also after the garden has been closed.
-const KEEPS: Array[String] = ["hand_pump", "boat_bowl", "ribbon_pole", "sprinkler_flower", "painting_easel", "potters_wheel", "finds_case", "clay_oven", "wishing_branch"]
+const KEEPS: Array[String] = ["chalkboard", "hanging_sign", "hand_pump", "boat_bowl", "ribbon_pole", "sprinkler_flower", "painting_easel", "potters_wheel", "finds_case", "clay_oven", "wishing_branch"]
 ## They remember the night they were put down, because they change with time.
 const GROWS: Array[String] = ["fairy_ring", "model_cottage", "topiary_snail", "topiary_hare", "topiary_teapot", "topiary_spiral", "box_hedge"]
 ## What changes about a piece without it having to be drawn again.
-const VOLATILE: Array[String] = ["step", "left", "gift", "wished", "since", "told"]
+const VOLATILE: Array[String] = ["step", "left", "gift", "wished", "since", "told", "shows"]
 
 ## Where each can be used: one box for every choice, in the space of the piece.
 const TARGETS: Dictionary[String, Array] = {
@@ -36,6 +36,9 @@ const TARGETS: Dictionary[String, Array] = {
 	"overflow_barrel": [AABB(Vector3(-0.33, 0, -0.33), Vector3(0.66, 1.1, 0.82))],
 	"ribbon_pole": [AABB(Vector3(-0.3, 0, -0.3), Vector3(0.6, 2.4, 0.6))],
 	"sprinkler_flower": [AABB(Vector3(-0.32, 0, -0.35), Vector3(0.64, 1.36, 0.72))],
+	"plant_marker": [AABB(Vector3(-0.17, 0.1, -0.06), Vector3(0.34, 0.5, 0.12))],
+	"chalkboard": [AABB(Vector3(-0.3, 0.1, -0.24), Vector3(0.6, 1.0, 0.44))],
+	"hanging_sign": [AABB(Vector3(-0.14, 0.86, -0.08), Vector3(0.54, 0.6, 0.16))],
 	"painting_easel": [AABB(Vector3(-0.43, 0.3, -0.2), Vector3(0.86, 1.2, 0.3))],
 	"potters_wheel": [AABB(Vector3(-0.36, 0.3, -0.5), Vector3(0.72, 0.7, 0.7))],
 	"finds_case": [AABB(Vector3(-0.57, 0.1, -0.18), Vector3(1.14, 1.25, 0.38))],
@@ -54,7 +57,7 @@ const TARGETS: Dictionary[String, Array] = {
 
 ## Seconds that each cue takes. The rest take SHORT.
 const SHORT := 0.3
-const LONGER: Dictionary[String, float] = {"hand_pump": 2.7, "overflow_barrel": 14.0, "ribbon_pole": 5.0, "sprinkler_flower": 0.6, "potters_wheel": 3.4,
+const LONGER: Dictionary[String, float] = {"chalkboard": 0.5, "hanging_sign": 0.5, "hand_pump": 2.7, "overflow_barrel": 14.0, "ribbon_pole": 5.0, "sprinkler_flower": 0.6, "potters_wheel": 3.4,
 	"painting_easel": 0.6, "finds_case": 0.5, "clay_oven": 0.8, "cookie_crock": 1.7, "wishing_branch": 1.0, "boat_bowl": 0.9,
 	"felt_moth": 0.4, "toadstool_house": 1.2, "acorn_house": 1.2, "teapot_house": 1.2, "birch_tower": 1.2, "root_door": 1.2, "skirting_door": 1.2}
 const MOST_BOATS := 3
@@ -62,6 +65,9 @@ const MOST_WISHES := 12
 ## A pond is near when its edge is this close to the bowl.
 const POND_REACH := 5.0
 const POTS := 3
+const SIGN_PICTURES := 8
+## The weather, and six drawings.
+const CHALKINGS := 7
 ## Pumping this often fills the trough. After that it runs over.
 const TROUGH_FULL := 3
 
@@ -177,6 +183,10 @@ static func advance(kind: String, step: int, cue: int) -> int:
 			return (step + 1) % POTS
 		"painting_easel", "finds_case":
 			return step + 1
+		"chalkboard":
+			return (step + 1) % CHALKINGS
+		"hanging_sign":
+			return (step + 1) % SIGN_PICTURES
 	return 0
 
 
@@ -190,6 +200,9 @@ static func why_not(garden: Garden, id: int) -> String:
 		"boat_bowl":
 			if water_near(garden, piece).is_empty():
 				return "Move the bowl closer to a pond to sail these"
+		"plant_marker":
+			if garden.plants.is_empty():
+				return "Plant something, and its picture can go on here"
 		"wishing_branch":
 			if piece.get("wished", -1) == garden.market.nights and kept_step(piece) <= MOST_WISHES:
 				return "Today's wish is tied on. Come back tomorrow for another."
@@ -240,6 +253,13 @@ static func prompt(garden: Garden, id: int, step: int, cue: int, can_paint := tr
 			return use + ("Unwind the ribbons" if step else "Set the ribbons dancing")
 		"sprinkler_flower":
 			return use + ("Turn the water off" if step else "Turn the water on")
+		"plant_marker":
+			var next := SignDecor.next_plant(garden, piece.get("shows", ""))
+			return use + ("Show whatever grows beside it" if next == "" else "Show %s" % Species.find(next).plural)
+		"chalkboard":
+			return use + ("Wipe it, and chalk up the weather" if step == CHALKINGS - 1 else "Chalk up something else")
+		"hanging_sign":
+			return use + "Turn to another picture"
 		"painting_easel":
 			return use + "Paint another photo" if can_paint else "Take a photo, and it can be painted here"
 		"potters_wheel":
@@ -263,6 +283,8 @@ static func follow_up(garden: Garden, id: int, step: int) -> Dictionary:
 	var patch := {}
 	if piece["kind"] in DOORS:
 		patch = FairyCorner.call_at(garden, id)
+	elif piece["kind"] == "plant_marker":
+		piece["shows"] = SignDecor.next_plant(garden, piece.get("shows", ""))
 	elif piece["kind"] in KEEPS:
 		piece["step"] = step
 		if piece["kind"] == "wishing_branch":

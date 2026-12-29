@@ -98,7 +98,7 @@ Five garden styles run through the paths, beds, fences, gates and edgings, so th
 | Warm | Clay tiles | Woven bed | Bamboo gate, bamboo hoops |
 | Mountain | Cobbles | Stone bed | Stone-post gate, river stones |
 
-More wishes for the branch and a taller hedge gate are still open. Paint in six colors goes on 39 pieces, see `data/paints.json`. To let another piece take it, give it `"paint": true` in `data/pieces.json` and a rule in `tools/models/paint_marks.py`, and run that after `finish.py`.
+More wishes for the branch and a taller hedge gate are still open. Paint in six colors goes on 41 pieces, see `data/paints.json`. To let another piece take it, give it `"paint": true` in `data/pieces.json` and a rule in `tools/models/paint_marks.py`, and run that after `finish.py`.
 
 The same styles come back in eight planters and eight garden buildings:
 
@@ -125,6 +125,12 @@ The models come from `tools/models/water_features.py`. What moves is in `src/wor
 Ten pieces suit a time of year, and none of them is locked to it: a season wreath, a season garland, party bunting, an egg tree, a kite, a lemonade stand, a corn stook, a harvest cart, a trimmed fir and a winter sled. They have a shelf of their own.
 
 The wreath and the garland change their leaves, flowers and fruit with each season, and the stand pours lemonade in spring and summer and cocoa in autumn and winter. The kite flies higher in a stronger wind. The models come from `tools/models/seasonal.py`, and what moves or changes is in `src/world/season_decor.gd`. The places where eggs, the crow and the string of the kite are tied have to agree in both.
+
+## Statues and signs
+
+Ten pieces give a garden a face and a voice: a stone gnome, a stone cat, a carved bear, a driftwood whale, a stone crane, a mountain goat, a plant marker, a fingerpost, a chalkboard and a hanging sign. They have a shelf of their own.
+
+A plant marker shows whatever grows nearest to it, within two and a half steps, or any plant of the garden that you choose. The fingerpost names the other gardens. The chalkboard has the weather of the day on it, or one of six drawings. The hanging sign has eight pictures. The models come from `tools/models/statues.py`, and what is written, chalked and painted is in `src/world/sign_decor.gd`. The places of the pictures have to agree in both. The statues are sculpted from overlapping balls that melt into one skin (`sculpt`), with faces and fur carved into it as lines.
 
 ## Finding and making things
 
