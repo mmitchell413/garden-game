@@ -1241,7 +1241,7 @@ func _test_inventory() -> void:
 	# Decorations stand under a heading for each sort, and a vase asks which flower it is for.
 	menu.open("inventory", "craft")
 	var recipes := PieceKind.all().filter(func(kind: PieceKind) -> bool: return not kind.craft.is_empty())
-	_equal(craft._tiles.size(), recipes.filter(market.is_discovered).size(), "recipes are listed")
+	_equal(craft._tiles.size(), recipes.filter(market.is_discovered).size() + PieceKind.paints().size(), "recipes are listed")
 	_check(not "wool_rug" in craft._ids, "but not those with something nobody has found yet")
 	for kind in RawMaterial.all():
 		market.materials[kind.id] = market.materials.get(kind.id, 0)
@@ -1253,7 +1253,7 @@ func _test_inventory() -> void:
 	market.befriend("puddle")
 	market.clover_days = maxi(market.clover_days, 1)
 	menu.open("inventory", "craft")
-	_equal(craft._tiles.size(), recipes.size(), "every recipe is listed once all materials and companions are known")
+	_equal(craft._tiles.size(), recipes.size() + PieceKind.paints().size(), "every recipe is listed once all materials and companions are known")
 	_check(craft._list.get_child_count() > 12, "in sorts, each with a heading")
 	market.materials = {"clay": 2}
 	market.stores = {}

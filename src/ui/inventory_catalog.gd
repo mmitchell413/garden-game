@@ -133,6 +133,8 @@ func stock() -> Array[String]:
 					if market.crafted[id] > 0:
 						variants.get_or_add(PieceKind.find(id).base, []).append(id)
 			var by_shelf := {}
+			if _page == "craft":
+				by_shelf[PieceKind.PAINT] = PieceKind.paints().map(func(paint: PieceKind) -> String: return paint.id)
 			for kind in PieceKind.all():
 				if _page == "craft" and not kind.craft.is_empty() and market.is_discovered(kind):
 					by_shelf.get_or_add(kind.shelf, []).append(kind.id)
@@ -170,6 +172,8 @@ func placement_problem(kind: PieceKind) -> String:
 
 
 static func location(kind: PieceKind) -> String:
+	if kind.is_paint():
+		return "For wood, clay and fences"
 	if kind.hangs:
 		return "Cottage wall"
 	if kind.is_ceiling:
@@ -280,5 +284,7 @@ func tag(id: String, can_make: bool) -> String:
 				return "%s, step %d" % [Market.COMPANIONS[kind.friend], kind.friend_step]
 			if not market.knows(kind):
 				return "Ask " + Neighbor.find(kind.teacher).title
+			if id in market.paints:
+				return "Brewed"
 			return "Can make" if can_make else ""
 	return ""

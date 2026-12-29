@@ -103,6 +103,9 @@ var _meadow: Meadow
 ## Piece id -> its node, and a note of how it was drawn, to spot what needs drawing again.
 var _shown: Dictionary[int, Node3D] = {}
 var _looks: Dictionary[int, String] = {}
+## Piece id -> the paint it is shown in, and the piece that a color is only held up to, or 0.
+var _coats: Dictionary[int, String] = {}
+var _tried := 0
 ## Sprinkler id -> its spray, and seconds left to show it off.
 var _sprays: Dictionary[int, CPUParticles3D] = {}
 var _showing_off: Dictionary[int, float] = {}
@@ -351,6 +354,12 @@ func _on_garden_changed(patch: Dictionary) -> void:
 		_ghost_look = ""
 	if patch.has("pieces") or patch.has("plants"):
 		_match_garden(true)
+	if patch.has("painted"):
+		for id: int in patch["pieces"]:
+			if _shown.has(id):
+				for part in _shown[id].get_children():
+					if part is MeshInstance3D or part is MovingDecor:
+						_nod(part)
 	if patch.has("pieces") and _stands_elsewhere(patch["pieces"]):
 		_keep_grass_down()
 
@@ -411,8 +420,11 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 	var drawn := piece.duplicate()
 	for key in SetToys.VOLATILE:
 		drawn.erase(key)
+	drawn.erase("paint")
 	var look := str([drawn, piece["inside"] or _meadow_map == Place.here.map()])
 	if _looks.get(id, "") == look:
+		if id != _tried:
+			_show_coat(id, piece.get("paint", ""))
 		return
 	var is_new := not _shown.has(id)
 	_clear(id)
@@ -457,6 +469,7 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 		var motion := MovingDecor.create(kind)
 		node.add_child(motion)
 		motion.setup(id, piece)
+	_show_coat(id, piece.get("paint", ""))
 	if piece["inside"]:
 		Paint.shelter(node)
 	if is_change and is_new:
@@ -464,6 +477,21 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 		for part in node.get_children():
 			if part is MeshInstance3D or part is MovingDecor:
 				_settle(part)
+
+
+func _show_coat(id: int, paint: String) -> void:
+	if _coats.get(id, "") != paint and _shown.has(id):
+		_coats[id] = paint
+		PieceModel.coat(_shown[id], PieceKind.coat_of(paint))
+
+
+## Shows a piece in another color for as long as it is looked at. 0 puts the last one back.
+func try_paint(id: int, paint := "") -> void:
+	if _tried and _tried != id:
+		_show_coat(_tried, Session.garden.paint_on(_tried) if Session.garden.layout.pieces.has(_tried) else "")
+	_tried = id
+	if id:
+		_show_coat(id, paint)
 
 
 ## Where a free piece stands in the world. Low and wide ones lean with a slope, a fence climbs
@@ -508,7 +536,7 @@ func show_free_ghost(planned: Array[Dictionary], fitting: Array[Dictionary]) -> 
 		line["stand"] = (first["stand"] + planned[-1]["stand"]) / 2.0
 		size.x *= planned.size()
 	_place_free_marker(_outline, line, size, BLOCKED if fitting.is_empty() else FITS)
-	var look := str(fitting.map(func(piece: Dictionary) -> Array: return [piece["kind"], piece.get("length"), piece.get("sides")]))
+	var look := str(fitting.map(func(piece: Dictionary) -> Array: return [piece["kind"], piece.get("length"), piece.get("sides"), piece.get("paint")]))
 	if look != _ghost_look:
 		_drop_ghost()
 		_ghost_look = look
@@ -521,6 +549,7 @@ func show_free_ghost(planned: Array[Dictionary], fitting: Array[Dictionary]) -> 
 				var still := MovingDecor.create(PieceKind.find(piece["kind"]))
 				part.add_child(still)
 				still.setup(0, piece)
+			PieceModel.coat(part, PieceKind.coat_of(piece.get("paint", "")))
 			_ghost.add_child(part)
 		add_child(_ghost)
 	for i in fitting.size():
@@ -1064,7 +1093,7 @@ func _clear(id: int) -> void:
 	_fires.erase(id)
 	if _shown.has(id):
 		_shown[id].queue_free()
-	for notes: Dictionary in [_shown, _looks, _sprays, _showing_off]:
+	for notes: Dictionary in [_shown, _looks, _coats, _sprays, _showing_off]:
 		notes.erase(id)
 
 
@@ -1074,6 +1103,14 @@ func _settle(node: Node3D) -> void:
 	node.position.y = rest + 0.35
 	var tween := node.create_tween()
 	tween.tween_property(node, "position:y", rest, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+
+## A fresh coat of paint swells for a moment.
+func _nod(node: Node3D) -> void:
+	if Settings.less_motion:
+		return
+	node.scale = Vector3.ONE * 1.05
+	node.create_tween().tween_property(node, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## The sides on which a hose, tap or sprinkler meets another hose.

@@ -30,6 +30,7 @@ func _ready() -> void:
 	_test_building()
 	_test_decor()
 	_test_wallpaper()
+	_test_paint()
 	_test_decor_anywhere()
 	_test_old_decorations()
 	_test_gathering()
@@ -680,6 +681,70 @@ func _test_decor() -> void:
 	_check(not garden.decorate("picket_fence", end, end + Vector3(-1.0, 0, 1.3), 0.0, false).is_empty(), "fences turn corners at any angle")
 	_check(garden.decorate("picket_fence", spot, end, 0.0, false).is_empty(), "but never lie on top of each other")
 	_equal(DecorSpots.joined(garden, end, false)[1], Vector3.ZERO, "a corner leads nowhere on its own")
+
+
+func _test_paint() -> void:
+	_equal(PieceKind.paints().size(), 6, "six paints")
+	for paint in PieceKind.paints():
+		_check(paint.is_paint() and paint.coat.a == 1.0 and paint.note != "" and PieceKind.find(paint.id) == paint and not paint in PieceKind.all(), paint.id + " is a paint and not a piece")
+		_check(ToolIcons.item(paint.id) != null, paint.id + " has a picture")
+		for ingredient in paint.craft:
+			_check(RawMaterial.find(ingredient) != null or Species.find(ingredient) != null, "%s is made of %s" % [paint.id, ingredient])
+	var paintable := PieceKind.all().filter(func(kind: PieceKind) -> bool: return kind.takes_paint)
+	_equal(paintable.size(), 25, "pieces that take paint")
+	for kind: PieceKind in paintable:
+		var visual := PieceModel.create(kind, kind.size).get_child(0) as MeshInstance3D
+		var bare := 0
+		var painted := 0
+		for i in visual.mesh.get_surface_count():
+			for point: Color in visual.mesh.surface_get_arrays(i)[Mesh.ARRAY_COLOR]:
+				if point.a > 0.95:
+					bare += 1
+				elif point.a > 0.02:
+					painted += 1
+		_check(painted > 20 and bare > 20, "%s has painted parts and parts that keep their color: %d and %d" % [kind.id, painted, bare])
+		visual.get_parent().free()
+	var garden := Garden.new()
+	var guest := Garden.new()
+	garden.market.coins = 500
+	garden.market.materials["clay"] = 7
+	guest.apply_patch(garden.craft("paint_cream"))
+	_equal([garden.market.materials["clay"], garden.market.paints, guest.market.paints], [4, ["paint_cream"], ["paint_cream"]], "a color is brewed for everybody")
+	_check(not garden.market.crafted.has("paint_cream") and garden.craft("paint_cream").is_empty() and garden.market.materials["clay"] == 4, "and only once")
+	_check(garden.build("paint_cream", Vector2i(2, 7), Vector2i(2, 7)).is_empty() and garden.decorate("paint_cream", Vector3.ZERO, Vector3.ZERO, 0.0, false).is_empty(), "a pot of paint is not put down")
+	var spot := Place.here.map().on_ground(Vector2(-3, 9))
+	var end := Place.here.map().on_ground(Vector2(1.8, 9))
+	guest.apply_patch(garden.decorate("picket_fence", spot, end, 0.0, false))
+	var fence: Array[int] = [garden.layout.free_at(spot + Vector3.RIGHT * 0.5), garden.layout.free_at(end + Vector3.LEFT * 0.5)]
+	var patch := garden.paint("paint_cream", fence[0])
+	guest.apply_patch(patch)
+	_equal([guest.paint_on(fence[0]), guest.paint_on(fence[1]), garden.market.coins], ["paint_cream", "", 500 - 9], "one panel is painted, for nothing")
+	_check(garden.paint("paint_cream", fence[0]).is_empty(), "the same color does not go on twice")
+	_check(garden.paint("paint_red", fence[0]).is_empty() and garden.why_not_paint("paint_red", fence[0]).contains("Brew"), "paint has to be brewed first")
+	guest.apply_patch(garden.paint("paint_cream", fence[0], true))
+	_equal(guest.layout.pieces.values().filter(func(piece: Dictionary) -> bool: return piece.get("paint") == "paint_cream").size(), 3, "the whole fence follows")
+	_check(garden.paint("", fence[0], false, 7).is_empty(), "a guest leaves what the host built alone")
+	garden.market.crafted["bench"] = 1
+	garden.market.crafted["sundial"] = 1
+	var seat := Place.here.map().on_ground(Vector2(-4, 6))
+	guest.apply_patch(garden.decorate("bench", seat, seat, 0.0, false, 7, "paint_cream"))
+	var bench := garden.layout.free_at(seat)
+	_equal([guest.paint_on(bench), garden.paint("", bench, false, 7).is_empty()], ["paint_cream", false], "a piece can go up painted, and whoever built it can take the paint off")
+	_check(not garden.layout.pieces[bench].has("paint"), "which leaves nothing behind")
+	var dial := seat + Vector3.RIGHT * 2.0
+	garden.decorate("sundial", dial, dial, 0.0, false, 1, "paint_cream")
+	_check(garden.paint_on(garden.layout.free_at(dial)) == "" and garden.paint("paint_cream", garden.layout.free_at(dial)).is_empty(), "stone keeps its own color")
+	garden.arrange(fence[1], garden.layout.pieces[fence[1]]["stand"] + Vector3(0, 0, 2), 0.4)
+	_equal(garden.paint_on(fence[1]), "paint_cream", "a moved piece keeps its paint")
+	var saved: Dictionary = bytes_to_var(var_to_bytes(garden.to_dictionary()))
+	var loaded := Garden.from_dictionary(saved)
+	_equal([loaded.paint_on(fence[0]), loaded.market.paints], ["paint_cream", ["paint_cream"]], "paint is saved")
+	saved["pieces"][fence[0]]["paint"] = "gone"
+	saved["market"]["paints"] = ["gone", 4]
+	loaded = Garden.from_dictionary(saved)
+	_check(loaded != null and loaded.paint_on(fence[0]) == "" and loaded.market.paints.is_empty(), "what makes no sense is left out")
+	saved["market"].erase("paints")
+	_check(Garden.from_dictionary(saved).market.paints.is_empty(), "older saves have no paint")
 
 
 func _test_wallpaper() -> void:
@@ -2650,16 +2715,64 @@ func _decorate_room(gnome: Gnome, press: InputEventAction) -> void:
 	builder._unhandled_input(release)
 	_equal(Session.garden.layout.pieces.size(), count, "a click where two panels meet buys nothing")
 	await _paper_room(gnome, press)
+	_paint_room(gnome, press)
 	builder.close()
+
+
+func _paint_room(gnome: Gnome, press: InputEventAction) -> void:
+	var builder := gnome.builder
+	var garden := Session.garden
+	var view := builder._view
+	for id: int in garden.layout.pieces.keys():
+		if garden.layout.pieces[id].get("inside", false):
+			Session.take_back(id)
+	garden.market.crafted["ladder_chair"] = 1
+	var stand := gnome.position - MapData.ROOM - gnome.basis.z * 1.3
+	stand.y = 0.0
+	Session.decorate("ladder_chair", stand, stand, 0.0, true)
+	var chair := garden.layout.free_at(stand, true)
+	_check(chair != 0, "a chair to paint")
+	garden.market.paints.assign(["paint_cream", "paint_red"])
+	press.action = "tool_8"
+	builder._unhandled_input(press)
+	_check(builder.is_painting() and builder.color == "paint_cream" and builder.fence_color == "", "the eighth key opens the paints, at one that is brewed")
+	gnome.pitch = -0.55
+	gnome.walk(Vector2.ZERO, false, 1.0 / 60)
+	builder.force_update_transform()
+	builder._aim()
+	_equal(builder.piece, chair, "the chair is looked at")
+	_equal([builder.color, view._coats[chair], garden.paint_on(chair)], ["paint_cream", "paint_cream", ""], "a color is only held up at first")
+	_check(builder.prompt_text().contains("Paint the") and builder.has_brewed(builder.color), "the prompt offers it: " + builder.prompt_text())
+	press.action = "use_tool"
+	builder._unhandled_input(press)
+	_equal(garden.paint_on(chair), "paint_cream", "a click paints")
+	press.action = "next_seed"
+	builder._unhandled_input(press)
+	builder._unhandled_input(press)
+	_check(builder.color == "paint_butter" and not builder.has_brewed(builder.color) and builder.recipe() == "paint_butter" and view._coats[chair] == "paint_butter", "colors that are not brewed can be tried too")
+	press.action = "use_tool"
+	builder._unhandled_input(press)
+	_equal(garden.paint_on(chair), "paint_cream", "but not used")
+	_equal([builder.color_for(PieceKind.find("picket_fence")), builder.color_for(PieceKind.find("bench"))], ["", ""], "nor put on a new fence")
+	builder.fence_color = "paint_red"
+	_equal([builder.color_for(PieceKind.find("picket_fence")), builder.color_for(PieceKind.find("bench"))], ["paint_red", ""], "a new fence takes the last color")
+	builder.close()
+	_equal(view._coats[chair], "paint_cream", "putting the plans away puts the color back")
+	builder.color = ""
+	builder.fence_color = ""
+	Session.take_back(chair)
+	_equal([garden.market.packed_paint("ladder_chair"), builder.color_for(PieceKind.find("ladder_chair"))], ["paint_cream", "paint_cream"], "what was packed up painted comes out painted")
+	Session.decorate("ladder_chair", stand, stand, 0.0, true)
+	_equal([garden.paint_on(garden.layout.free_at(stand, true)), garden.market.packed_paint("ladder_chair")], ["paint_cream", ""], "once")
 
 
 func _paper_room(gnome: Gnome, press: InputEventAction) -> void:
 	var builder := gnome.builder
 	var room := get_tree().get_first_node_in_group(&"papered_room")
 	Session.garden.market.coins = 200
-	press.action = "tool_8"
+	press.action = "tool_9"
 	builder._unhandled_input(press)
-	_check(builder.is_papering(), "the eighth key opens the wallpapers")
+	_check(builder.is_papering(), "the ninth key opens the wallpapers")
 	gnome.face(0.0)
 	gnome.pitch = 0.15
 	gnome.walk(Vector2.ZERO, false, 1.0 / 60)

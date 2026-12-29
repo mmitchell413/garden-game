@@ -69,13 +69,14 @@ func _bake() -> void:
 
 
 func _items() -> Array[String]:
-	var found: Array[String] = ["hatchet", "pick"]
+	var found: Array[String] = ["hatchet", "pick", "bare_wood"]
 	for id: String in load("res://data/materials.json").data:
 		found.append(id)
 	var pieces: Dictionary = load("res://data/pieces.json").data
 	for id: String in pieces:
 		if pieces[id].has("craft"):
 			found.append(id)
+	found.append_array(load("res://data/paints.json").data.keys())
 	return found
 
 
@@ -90,7 +91,23 @@ func _make(id: String) -> Node3D:
 		held.basis = Basis(Vector3.BACK, -0.7) * Basis(Vector3.UP, PI / 2) * Basis(Vector3.RIGHT, PI / 2)
 		tool.add_child(held)
 		return tool
+	if id == "bare_wood":
+		# Pickets without any paint, for the finish that things come with.
+		var panel := Node3D.new()
+		var pickets := MeshInstance3D.new()
+		pickets.mesh = load("res://src/world/garden_kit.gd").call("mesh", load("res://assets/models/structures/picket_half.glb"))
+		pickets.material_override = models.painted_finish()
+		panel.add_child(pickets)
+		return panel
 	var kind: Object = kinds.call("find", id)
+	if kind and kind.is_paint():
+		var pot := Node3D.new()
+		var jar := MeshInstance3D.new()
+		jar.mesh = load("res://src/world/garden_kit.gd").call("mesh", load("res://assets/models/structures/paint_pot.glb"))
+		jar.material_override = models.painted_finish()
+		jar.set_instance_shader_parameter("coat", kind.coat)
+		pot.add_child(jar)
+		return pot
 	if kind:
 		var model: Node3D = models.call("create", kind, kind.get("size"))
 		if models.PANES.has(id):

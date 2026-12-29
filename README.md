@@ -325,9 +325,16 @@ Point at a clear wall for hangings, at a tabletop for small decorations, or at t
 for furniture. Leave room for the way in and the bed. Festival prizes, the butterfly sanctuary and the
 mooncap become available as you earn them. Each garden remembers its own room. Friends with building permission can decorate too.
 
-Press **8** for wallpaper. Look at a wall and a roll comes partway down it, so you can see how it
+Press **9** for wallpaper. Look at a wall and a roll comes partway down it, so you can see how it
 goes before you pay. **R** or the wheel changes the paper, a click hangs it, **Q** papers the whole
 room and holding **X** takes it down. All the coins come back when you change or take down a paper.
+
+**Paint**  Brew a color once from three of a crop or some clay on the Craft page, and everybody in the
+garden can use it for good: cream, brick red, butter yellow, meadow green, washed blue and soft plum.
+Press **8** while building and look at a bench, a fence, a pot or one of the cottage's cupboards. It
+shows the color before you paint it, and also those you have not brewed yet. **R** or the wheel changes the color, a click paints,
+and **Q** paints the whole fence. The first choice brings the original finish back. New fences and
+gates go up in the last color you chose, and what you crafted keeps its paint in your inventory. Painting costs nothing.
 
 **Visiting neighbors**  Take the fork on the cottage path for Pip or the turn before
 the Mole Road for Burdock. From the far garden gate, the first branch toward the
@@ -410,7 +417,8 @@ whole garden and in your cottage.
 | Key while building | Action |
 | --- | --- |
 | 1 to 7 | Beds, paths, water, supports, covers, wildlife or decor |
-| 8 | Wallpaper, inside your cottage |
+| 8 | Paint |
+| 9 | Wallpaper, inside your cottage |
 | R or mouse wheel | Next choice |
 | Q | Turn a decoration a little. Hold it to keep turning |
 | Click, or click and drag | Place it, or fill an area |

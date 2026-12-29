@@ -284,6 +284,12 @@ static func create_free(piece: Dictionary) -> Node3D:
 	return model
 
 
+## Gives a finished piece and its moving parts a coat of paint, or takes it off for a clear color.
+static func coat(node: Node, color: Color) -> void:
+	for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		part.set_instance_shader_parameter("coat", color)
+
+
 ## The flames of something in FIRES. Their sizes stay with them, because flames flicker.
 ## Flames glow in the colors they are painted in. Each caller sets "glow_strength" on its own copy.
 static func fire_finish() -> ShaderMaterial:

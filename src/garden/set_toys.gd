@@ -98,9 +98,11 @@ static func kept_step(piece: Dictionary) -> int:
 
 ## What a piece remembers goes along when it is packed up, and comes back with it.
 static func pack(garden: Garden, piece: Dictionary) -> void:
-	if piece["kind"] in GROWS or piece["kind"] == "wishing_branch":
+	if piece["kind"] in GROWS or piece["kind"] == "wishing_branch" or piece.has("paint"):
 		var kept: Array = garden.market.packed.get(piece["kind"], [])
 		kept.append({"age": maxi(garden.market.nights - int(piece.get("since", garden.market.nights)), 0), "step": kept_step(piece)})
+		if piece.has("paint"):
+			kept[-1]["paint"] = piece["paint"]
 		garden.market.packed[piece["kind"]] = kept
 
 
@@ -112,6 +114,8 @@ static func unpack(garden: Garden, piece: Dictionary) -> void:
 			garden.market.packed.erase(piece["kind"])
 	if piece["kind"] in GROWS:
 		piece["since"] = garden.market.nights - before["age"]
+	if before.has("paint") and not piece.has("paint"):
+		piece["paint"] = before["paint"]
 	if before["step"]:
 		piece["step"] = before["step"]
 

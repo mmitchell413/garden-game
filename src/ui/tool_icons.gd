@@ -115,6 +115,8 @@ static func building(group: String, size := 44) -> Texture2D:
 		return _detail(Detail.LANTERN, size)
 	if group == Builder.WALLS:
 		return CozyTheme.icon_texture(PAPER_ROLL.get_image(), size)
+	if group == Builder.PAINT:
+		return item("paint_red", size)
 	return CozyTheme.art(BUILDING[group], size)
 
 
