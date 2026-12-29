@@ -45,6 +45,15 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				return false
 			Session.garden.market.coins = rest.to_int()
 			Session.garden_replaced.emit()
+		"build":
+			if words.size() < 6 or PieceKind.find(words[1]) == null:
+				return false
+			var from := Vector2i(words[2].to_int(), words[3].to_int())
+			var to := Vector2i(words[4].to_int(), words[5].to_int())
+			var before := Session.garden.layout.next_id
+			Session.build(words[1], from, to)
+			await _frames(4)
+			return Session.garden.layout.next_id > before
 		"travel":
 			if not Session.is_host() or Place.find(rest) == null:
 				return false

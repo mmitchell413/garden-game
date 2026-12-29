@@ -24,12 +24,16 @@ uniform vec3 path_color : source_color = vec3(0.74, 0.60, 0.43);
 uniform vec3 sand_color : source_color = vec3(0.78, 0.68, 0.51);
 uniform vec3 mud_color : source_color = vec3(0.36, 0.38, 0.28);
 
-// What is built on each square of the lawn: 1 stepping stones, 2 gravel, 3 brick, 4 bark.
+// What is built on each square of the lawn: 1 stepping stones, 2 gravel, 3 brick, 4 bark, 5 flagstones,
+// 6 clay tiles, 7 boardwalk, 8 crushed shell, 9 mossy stones, 10 cobbles, and 99 a bed.
 uniform sampler2D built : filter_nearest, repeat_disable;
 uniform vec2 built_half = vec2(14.4, 9.6);
 uniform vec3 gravel_color : source_color = vec3(0.62, 0.53, 0.45);
 uniform vec3 brick_color : source_color = vec3(0.62, 0.35, 0.26);
 uniform vec3 mortar_color : source_color = vec3(0.49, 0.41, 0.34);
+uniform vec3 shell_color : source_color = vec3(0.90, 0.84, 0.76);
+uniform vec3 moss_color : source_color = vec3(0.36, 0.42, 0.19);
+const float BED = 50.0;
 uniform bool pastures = false;
 // Where they begin, a little past the edge of the garden.
 uniform float pasture_start = 48.0;
@@ -65,47 +69,88 @@ vec3 brick_pattern(vec2 at) {
 	return mix(garden_pigment(mortar_color) * 0.83, tone, smoothstep(-0.019, 0.036, gap));
 }
 
-// Paths laid on the lawn. Loose ones have ragged edges and brick has straight ones.
+// Stones, tiles and boards that end in a straight edge.
+bool is_laid(float kind) {
+	return kind == 5.0 || kind == 6.0 || kind == 7.0 || kind == 10.0;
+}
+
+// The paint below loose paving, and how much of the turf it covers.
+vec4 loose_color(float kind) {
+	if (kind == 2.0)
+		return vec4(garden_pigment(gravel_color), 1.0);
+	if (kind == 4.0)
+		return vec4(garden_pigment(bark_color), 1.0);
+	if (kind == 8.0)
+		return vec4(garden_pigment(shell_color), 1.0);
+	if (kind == 9.0)
+		return vec4(garden_pigment(moss_color), 1.0);
+	return vec4(0.0);
+}
+
+// What shows between the stones nearby. Far off, where the stones have sunk away, it takes their color.
+vec3 laid_bed(float kind, vec2 at, float distance_out) {
+	vec3 joint = vec3(0.50, 0.43, 0.31);
+	vec3 face = vec3(0.70, 0.63, 0.52);
+	vec2 size = vec2(0.6, 0.4);
+	if (kind == 6.0) {
+		joint = vec3(0.50, 0.40, 0.31);
+		face = vec3(0.70, 0.46, 0.33);
+		size = vec2(0.4);
+	} else if (kind == 7.0) {
+		joint = vec3(0.21, 0.165, 0.12);
+		face = vec3(0.57, 0.50, 0.41);
+		vec2 square = at / (built_half * 2.0) + 0.5;
+		size = texture(built, square).g > 0.5 ? vec2(0.229, 1.6) : vec2(1.6, 0.229);
+	} else if (kind == 10.0) {
+		joint = vec3(0.33, 0.29, 0.22);
+		face = vec3(0.49, 0.47, 0.44);
+		size = vec2(0.2);
+	}
+	joint = garden_pigment(joint) * (0.66 + 0.3 * value_noise(at * 9.0) + 0.24 * pigment_noise(at * 47.0));
+	face = garden_pigment(face) * (0.76 + 0.22 * hash21(floor(at / size)) + 0.12 * value_noise(at * 6.0));
+	return mix(joint, face, smoothstep(32.0, 38.0, distance_out));
+}
+
+// Paths laid on the lawn. Loose ones have ragged edges and laid ones have straight ones.
 vec3 with_paving(vec3 color, vec2 at, float distance_out) {
 	float kind = built_at(at);
 	if (kind == 3.0) {
 		return brick_pattern(at);
 	}
+	if (is_laid(kind)) {
+		return laid_bed(kind, at, distance_out);
+	}
 	// Only feather loose paving into open turf. Two materials sharing a
 	// boundary must never reveal a thin green seam.
 	vec2 wobble = (vec2(value_noise(at * 4.1), value_noise(at * 4.1 + 7.0)) - 0.5) * 0.21;
 	float other = built_at(at + wobble);
-	float gravel = mix(float(kind == 2.0), float(other == 2.0), 0.72);
-	float bark = mix(float(kind == 4.0), float(other == 4.0), 0.72);
-	if (kind == 2.0 || kind == 4.0) {
-		gravel = max(gravel, kind == 2.0 && other == 3.0 ? 1.0 : 0.0);
-		bark = max(bark, kind == 4.0 && other == 3.0 ? 1.0 : 0.0);
-	}
-	if (gravel + bark > 0.0) {
+	vec4 here = loose_color(kind);
+	vec4 near = here.a > 0.0 && (other == 3.0 || is_laid(other)) ? here : loose_color(other);
+	vec4 loose = mix(here, near, 0.72);
+	if (loose.a > 0.0) {
 		float wash = value_noise(at * 6.7);
 		float grit = pigment_noise(at * 31.0);
-		vec3 loose = garden_pigment(gravel_color) * gravel + garden_pigment(bark_color) * bark;
 		float flecks = pigment_noise(at * vec2(113.0, 86.0));
-		loose *= 0.5 + 0.29 * wash + 0.24 * grit + 0.18 * flecks;
-		if (kind == 2.0 || kind == 4.0) {
+		loose.rgb *= 0.5 + 0.29 * wash + 0.24 * grit + 0.18 * flecks;
+		if (here.a > 0.0 && kind != 9.0) {
 			vec2 square = at / (built_half * 2.0) + 0.5;
 			float angle = texture(built, square).g;
 			vec2 tile = fract(square * vec2(textureSize(built, 0))) - 0.5;
 			mat2 turn = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)));
-			vec2 contact = texture(loose_contacts, turn * tile + 0.5).rg;
+			vec3 contact = texture(loose_contacts, turn * tile + 0.5).rgb;
 			float fade = 1.0 - smoothstep(16.0, 20.0, distance_out);
-			loose *= 1.0 - 0.54 * fade * (kind == 2.0 ? contact.r : contact.g);
+			loose.rgb *= 1.0 - fade * (kind == 2.0 ? 0.54 * contact.r : kind == 4.0 ? 0.54 * contact.g : 0.4 * contact.b);
 		}
-		color = color * (1.0 - gravel - bark) + loose;
+		color = color * (1.0 - loose.a) + loose.rgb;
 	}
 	// The board casts a soft contact shadow just outside planted beds.
 	vec2 stride = built_half * 2.0 / vec2(textureSize(built, 0));
 	vec2 side = fract((at + built_half) / stride) - 0.5;
 	vec2 gap = (0.5 - abs(side)) * stride;
 	float shadow = 0.0;
-	if (gap.x < 0.37 && built_at(at + vec2(sign(side.x) * stride.x, 0.0)) > 5.0)
+	if (gap.x < 0.37 && built_at(at + vec2(sign(side.x) * stride.x, 0.0)) > BED)
 		shadow = 1.0 - smoothstep(0.12, 0.37, gap.x);
-	if (gap.y < 0.37 && built_at(at + vec2(0.0, sign(side.y) * stride.y)) > 5.0)
+	if (gap.y < 0.37 && built_at(at + vec2(0.0, sign(side.y) * stride.y)) > BED)
 		shadow = max(shadow, 1.0 - smoothstep(0.12, 0.37, gap.y));
 	return color * (1.0 - 0.36 * shadow);
 }

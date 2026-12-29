@@ -18,6 +18,7 @@
 #   square X Y          look at square X (0 to 17), Y (0 to 11) of the lawn, for building. The
 #                       first bed covers squares 6 to 11 across and 2 to 4 down. After "key
 #                       build", wait a second for the view to rise.
+#   build PIECE X Y X Y  build a bed or a path at once, from one square of the lawn to another
 #   drag X Y X Y        press at one square of the lawn, look to another and let go
 #   use [SECONDS]       click, or hold the button, with the tool in hand
 #   tend X Y X Y ...    walk to each of these spots in turn and click it

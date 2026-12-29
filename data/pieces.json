@@ -14,6 +14,21 @@
 		"cost": 30, "note": "Corrugated steel. Warmest in spring and never soggy. Dries fastest, and runs hot in summer.",
 		"height": 0.46, "rim": 0.56, "drains": true, "cool_gain": 7, "heat_gain": 5, "drying": 1.45
 	},
+	"log_bed": {
+		"name": "log bed", "group": "beds", "layer": "ground", "placing": "area", "most": [8, 4],
+		"cost": 12, "note": "Round logs with the bark left on. Grows just like a basic bed.",
+		"height": 0.24, "rim": 0.36, "drying": 0.85
+	},
+	"woven_bed": {
+		"name": "woven bed", "group": "beds", "layer": "ground", "placing": "area", "most": [8, 4],
+		"cost": 12, "note": "Willow woven around stakes, like a basket. Grows just like a basic bed.",
+		"height": 0.24, "rim": 0.36, "drying": 0.85
+	},
+	"stone_bed": {
+		"name": "stone bed", "group": "beds", "layer": "ground", "placing": "area", "most": [8, 4],
+		"cost": 22, "note": "Low stone walls that hold the sun. Grows just like a raised bed: never soggy, and a little warmer.",
+		"height": 0.5, "rim": 0.62, "drains": true, "cool_gain": 4, "drying": 1.2
+	},
 	"pond": {
 		"name": "lily pond", "group": "beds", "layer": "ground", "placing": "area", "most": [6, 4],
 		"cost": 24, "note": "Fills itself. Grow water plants here and look for frogs above 50°F.",
@@ -34,6 +49,30 @@
 	"bark": {
 		"name": "bark path", "group": "paths", "tread": "wood", "layer": "ground", "placing": "each",
 		"cost": 3, "note": "Chipped bark, like a woodland trail.", "paving": 4
+	},
+	"flagstones": {
+		"name": "flagstones", "group": "paths", "tread": "stone", "plural": true, "layer": "ground", "placing": "each",
+		"cost": 5, "note": "Pale dressed slabs, for a terrace or a straight walk.", "paving": 5
+	},
+	"clay_tiles": {
+		"name": "clay tiles", "group": "paths", "tread": "stone", "plural": true, "layer": "ground", "placing": "each",
+		"cost": 7, "note": "Eight-sided tiles with small glazed ones between them.", "paving": 6
+	},
+	"boardwalk": {
+		"name": "boardwalk", "group": "paths", "tread": "wood", "layer": "ground", "placing": "each",
+		"cost": 5, "note": "Planks silvered by salt. They turn to lie across the way you go.", "paving": 7
+	},
+	"shell_path": {
+		"name": "crushed shell path", "group": "paths", "tread": "sand", "layer": "ground", "placing": "each",
+		"cost": 4, "note": "Crunches underfoot, and gleams in the evening.", "paving": 8
+	},
+	"mossy_stones": {
+		"name": "mossy stones", "group": "paths", "tread": "stone", "plural": true, "layer": "ground", "placing": "each",
+		"cost": 5, "note": "Old stones that have grown together with moss.", "paving": 9
+	},
+	"cobbles": {
+		"name": "cobbles", "group": "paths", "tread": "stone", "plural": true, "layer": "ground", "placing": "each",
+		"cost": 6, "note": "Rounded stones in rows, worn smooth by many boots.", "paving": 10
 	},
 	"tap": {
 		"name": "water tap", "group": "water", "layer": "ground", "placing": "fixed", "size": [1, 1],
@@ -199,6 +238,50 @@
 	"garden_gate": {
 		"name": "garden gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2],
 		"paint": true, "cost": 0, "craft": {"wood": 4, "stone": 1, "willow": 1}, "note": "Swings open as a gnome walks up. It joins on to the end of a fence."
+	},
+	"log_rails": {
+		"name": "log rails", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.2],
+		"cost": 0, "craft": {"wood": 2}, "note": "Two rails lashed to round posts, with the bark still on."
+	},
+	"iron_railings": {
+		"name": "iron railings", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.16],
+		"cost": 6, "note": "Forged bars with a ring between each pair, and brass on every post."
+	},
+	"rope_posts": {
+		"name": "rope and posts", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.2],
+		"cost": 0, "craft": {"wood": 1, "willow": 1}, "note": "A thick rope that swings from post to post, as along a harbor."
+	},
+	"log_gate": {
+		"name": "log gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2],
+		"cost": 0, "craft": {"wood": 5}, "note": "A heart cut from the end of a log. It joins on to the end of a fence, and opens for every gnome."
+	},
+	"iron_gate": {
+		"name": "iron gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2],
+		"cost": 30, "note": "Scrolls and spear tips under a gentle arch. It joins on to the end of a fence, and opens for every gnome."
+	},
+	"driftwood_gate": {
+		"name": "driftwood gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2],
+		"cost": 0, "craft": {"wood": 4, "shells": 2}, "note": "No two sticks alike, with a starfish that dried on the way home. It joins on to the end of a fence."
+	},
+	"bamboo_gate": {
+		"name": "bamboo gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2],
+		"cost": 0, "craft": {"bamboo": 5, "willow": 1}, "note": "Crossed canes above and straight ones below. It joins on to the end of a fence."
+	},
+	"stone_gate": {
+		"name": "stone-post gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.7, 0.32],
+		"cost": 0, "craft": {"stone": 6, "wood": 3}, "note": "Stout posts that no snow can lean over. It joins on to the end of a fence."
+	},
+	"box_hedge": {
+		"name": "low box hedge", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "outdoors": true, "foot": [1.6, 0.26],
+		"cost": 0, "craft": {"willow": 2}, "note": "A row of young box plants today. In about two months it is a hedge, clipped smooth."
+	},
+	"bamboo_hoops": {
+		"name": "bamboo hoops", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.16],
+		"cost": 0, "craft": {"bamboo": 1}, "note": "Split canes bent into a row of arches. Low enough to step over."
+	},
+	"river_stones": {
+		"name": "river stones", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.22],
+		"cost": 0, "craft": {"stone": 2}, "note": "Smooth stones from the stream, side by side. Low enough to step over."
 	},
 	"tumbled_pots": {
 		"name": "tumbled pots", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "leans": true, "plural": true, "foot": [1.3, 0.95],

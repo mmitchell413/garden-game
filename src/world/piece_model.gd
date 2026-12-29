@@ -52,11 +52,13 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"shepherd_lantern", "crescent_lamp", "sunflower_lamp", "glowcaps", "skep_lamp", "acorn_lantern", "can_lamp",
 	"jar_tree", "fern_light", "lily_lamp", "gnome_lamp", "snail_lamp", "candle_stump", "glow_arch",
 	"dandelion_lamp", "twin_sconce", "star_lantern", "teacup_chandelier", "candle_wheel", "toadstool_lamp", "patchwork_lamp",
-	"honey_lamp", "moon_sconce"]
+	"honey_lamp", "moon_sconce",
+	"log_gate", "iron_gate", "driftwood_gate", "bamboo_gate", "stone_gate"]
 ## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
 ## except where one fills a whole panel.
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
-	"bamboo_screen": 0.8, "pebble_path": 0.8, "twig_fence": 0.4, "reed_screen": 0.8, "rain_gutter": 0.8, "lantern_line": DecorSpots.PANEL, "acorn_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL}
+	"bamboo_screen": 0.8, "pebble_path": 0.8, "twig_fence": 0.4, "reed_screen": 0.8, "rain_gutter": 0.8, "lantern_line": DecorSpots.PANEL, "acorn_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL,
+	"log_rails": DecorSpots.PANEL, "iron_railings": DecorSpots.PANEL, "rope_posts": DecorSpots.PANEL, "box_hedge": DecorSpots.PANEL, "bamboo_hoops": 0.8, "river_stones": 0.8}
 const FLAME := preload("res://assets/models/structures/fire_flame.glb")
 const CANDLE_FLAME := preload("res://assets/models/structures/candle_flame.glb")
 ## These burn with one small flame on each wick.
@@ -171,7 +173,15 @@ const PAVING := {
 	"brick": preload("res://assets/models/landscape/brick.glb"),
 	"gravel": preload("res://assets/models/landscape/gravel.glb"),
 	"bark": preload("res://assets/models/landscape/bark.glb"),
+	"flagstones": preload("res://assets/models/landscape/flagstones.glb"),
+	"clay_tiles": preload("res://assets/models/landscape/clay_tiles.glb"),
+	"boardwalk": preload("res://assets/models/landscape/boardwalk.glb"),
+	"shell_path": preload("res://assets/models/landscape/shell_path.glb"),
+	"mossy_stones": preload("res://assets/models/landscape/mossy_stones.glb"),
+	"cobbles": preload("res://assets/models/landscape/cobbles.glb"),
 }
+## These run on from square to square, so they all lie the same way.
+const IN_ROWS: Array[String] = ["brick", "clay_tiles", "cobbles", "mossy_stones", "boardwalk"]
 const LANDSCAPE := preload("res://shaders/landscape.gdshader")
 static var _path_finish: ShaderMaterial
 const STEPS := [
@@ -211,7 +221,7 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 	if kind.id == "stones":
 		return _stepping_stone(square)
 	if kind.id in PAVING:
-		return _paving(kind, square)
+		return _paving(kind, square, joins)
 	var model := Node3D.new()
 	var key := "%s %s %.1f %s" % [kind.id, size, top, joins]
 	if not _cache.has(key):
@@ -397,6 +407,8 @@ static func _draw(kind: PieceKind, size: Vector2i, top: float, joins: Array[Vect
 			_add_planks(root, half, kind.rim, 2, Palette.HONEY_OAK, Palette.DARK_OAK)
 		"raised_bed":
 			_add_planks(root, half, kind.rim, 3, CEDAR, CEDAR.darkened(0.25))
+		"log_bed", "woven_bed", "stone_bed":
+			_add_sides(root, half, kind.id)
 		"metal_bed":
 			_add_steel(root, half, kind.rim)
 		"pond":
@@ -485,6 +497,23 @@ static func _add_planks(root: Node3D, half: Vector2, rim: float, layers: int, co
 			Paint.part(root, GardenKit.mesh(GardenKit.POST), post.lightened(0.12),
 				Vector3(edge.x * side, (rim + 0.1) / 2.0, edge.y * end),
 				Vector3(0, turn, 0), Vector3(0.32, rim + 0.16, 0.32))
+
+
+## Beds whose sides are modeled one square at a time, in two sorts that take turns, with a corner.
+static func _add_sides(root: Node3D, half: Vector2, id: String) -> void:
+	var edge := half + Vector2.ONE * BOARD / 2.0
+	for axis in 2:
+		var count := roundi(half[axis] * 2.0 / MapData.SQUARE)
+		for side: float in [-1.0, 1.0]:
+			for i in count:
+				var at := Vector3.ZERO
+				at[2 * axis] = (i + 0.5) * MapData.SQUARE - half[axis]
+				at[2 - 2 * axis] = edge[1 - axis] * side
+				var turn := (0.0 if side > 0.0 else 180.0) + 90.0 * axis
+				_part(root, load(MADE % ("%s_%d" % [id, (i + axis + int(side > 0.0)) % 2])), at, Vector3(0, turn, 0))
+	for corner in 4:
+		var at := Vector3(edge.x if corner in [0, 1] else -edge.x, 0, edge.y if corner in [0, 3] else -edge.y)
+		_part(root, load(MADE % (id + "_corner")), at, Vector3(0, 90.0 * corner, 0))
 
 
 static func _part(root: Node3D, scene: PackedScene, at := Vector3.ZERO,
@@ -601,18 +630,24 @@ static func loose_turn(square: Vector2i) -> float:
 	return (hash(square) % 4) * PI * 0.5
 
 
-static func _paving(kind: PieceKind, square: Vector2i) -> Node3D:
+## Boards lie across the way that the path runs, which "joins" says.
+static func paving_turn(kind: PieceKind, square: Vector2i, joins: Array[Vector2i]) -> float:
+	if kind.id == "boardwalk":
+		return 0.0 if Vector2i.DOWN in joins else PI / 2.0
+	return 0.0 if kind.id in IN_ROWS else loose_turn(square)
+
+
+static func _paving(kind: PieceKind, square: Vector2i, joins: Array[Vector2i]) -> Node3D:
 	var model := Node3D.new()
 	var detail := MeshInstance3D.new()
 	detail.mesh = GardenKit.mesh(PAVING[kind.id])
 	detail.material_override = path_finish()
 	detail.set_instance_shader_parameter("paving", float(kind.paving))
 	detail.set_instance_shader_parameter("thins_out", 1.0)
-	# Keep the running bond aligned across adjacent brick squares.
-	if kind.id != "brick":
-		detail.rotation.y = loose_turn(square)
+	# Keep the running bond aligned across adjacent squares.
+	detail.rotation.y = paving_turn(kind, square, joins)
 	detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	detail.visibility_range_end = 26.0
+	detail.visibility_range_end = 26.0 if kind.paving in [2, 3, 4, 8] else 44.0
 	model.add_child(detail)
 	return model
 
