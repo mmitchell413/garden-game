@@ -22,6 +22,7 @@ var _done := CozyTheme.secondary(CozyTheme.button("Back to the garden", close))
 
 
 func _ready() -> void:
+	add_child(CardFocus.new())
 	hide()
 	custom_minimum_size.x = 680
 	var page := VBoxContainer.new()
