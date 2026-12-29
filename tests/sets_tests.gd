@@ -321,6 +321,12 @@ func _test_running_water() -> void:
 	for i in 5:
 		_check(_play(pump), "the pump can be worked")
 		_equal(garden.layout.pieces[pump].get("step"), mini(i + 1, SetToys.TROUGH_FULL + 1), "the trough fills, and then runs over: %d" % i)
+		if i in [0, 4]:
+			# Water comes with the strokes, and over the rim once it was full.
+			Session.games[pump].started = Time.get_ticks_msec() - 1200
+			await _frames(2)
+			var works := _decor_of(pump)
+			_equal([works._falls[0].visible, works._sheet.visible], [true, i == 4], "water runs from the pump: %d" % i)
 		for k in 20:
 			_skip_ahead()
 	for id: int in [tub, first, second, third, pump, pool]:

@@ -61,6 +61,7 @@ var _rings: Array[Vector4] = []
 var _falls: Array[MeshInstance3D] = []
 var _sheets := SurfaceTool.new()
 var _sheet_points := 0
+var _sheet: MeshInstance3D
 var _fish: Array[MeshInstance3D] = []
 ## How the channel was last laid out.
 var _laid := []
@@ -143,11 +144,11 @@ func _hang_sheets() -> void:
 		if not _sheet_points:
 			return
 		_sheet_meshes[_kind.base] = _sheets.commit()
-	var falls := MeshInstance3D.new()
-	falls.mesh = _sheet_meshes[_kind.base]
-	falls.material_override = _falling()
-	falls.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(falls)
+	_sheet = MeshInstance3D.new()
+	_sheet.mesh = _sheet_meshes[_kind.base]
+	_sheet.material_override = _falling()
+	_sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_sheet)
 
 
 ## A round thread of water from a spout.
@@ -227,7 +228,7 @@ func _fit_out() -> void:
 			_water("hand_pump_water")
 			_stream(PUMP_SPOUT, Vector3(0.05, 0.0, 0.0), 1.0, 1.5)
 			for x: float in [0.08, 0.5]:
-				_stream(Vector3(x, TROUGH_HIGH + 0.05, 0.225), Vector3(0.0, 0.0, 0.05), TROUGH_HIGH + 0.05, 1.4)
+				_fall(Vector3(x, TROUGH_HIGH + 0.05, 0.236), Vector3(0.0, 0.0, 0.045), 0.13, TROUGH_HIGH + 0.045, 0.012)
 			_ring(PUMP_SPOUT, 1.1)
 			_shower(PUMP_SPOUT, Vector3.UP, 14, 40.0, 0.7, 0.01, 0.5)
 		"clam_fountain":
@@ -471,9 +472,9 @@ func _pump(delta: float) -> void:
 	var surface := lerpf(TROUGH_LOW, TROUGH_HIGH, _level)
 	_parts[0].position.y = surface
 	_falls[0].visible = runs
-	for i: int in [1, 2]:
-		# Filled to the brim, the next go runs over.
-		_falls[i].visible = runs and stroke > 0.9 and _step() > SetToys.TROUGH_FULL
+	# Filled to the brim, the next go runs over.
+	if _sheet:
+		_sheet.visible = runs and stroke > 0.9 and _step() > SetToys.TROUGH_FULL
 	_falls[0].scale.y = PUMP_SPOUT.y - surface
 	for i in _ripples.size():
 		_ripples[i].position = Vector3(PUMP_SPOUT.x + 0.05, surface + 0.002, 0.0)
