@@ -69,6 +69,8 @@ const RAMPS: Dictionary[String, Vector3] = {
 }
 ## Ramps go on below the ground by this much, for lawns that fall away in front of the door.
 const RAMP_DEPTH := 0.24
+## Those with a solid wall behind the seats, where the view stays inside.
+const WALLED: Array[String] = ["mountain_shelter", "tea_house"]
 ## Buildings that let the rain through.
 const LEAKY: Array[String] = ["pergola"]
 const GAZEBO_RADIUS := 2.0

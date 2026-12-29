@@ -267,13 +267,14 @@ def potting_shed():
         beam(m, (-w/2, high, z), (w/2, high, z), .08, .08, OAK, .4+z, "board")
         for s in (-1, 1):
             beam(m, (s*(w/2+.06), high-.06, z), (0, ridge-.06, z), .07, .07, OAK, .6, "board")
-    # Bunches of herbs dry under the beams.
-    for i, x in enumerate((-.8, -.3, .35, .85)):
-        rod(m, [(x, high-.03, .4), (x, high-.12, .4)], .006, ROPE)
+    # Bunches of herbs dry over the counter, where they hide neither the door nor who stands inside.
+    beam(m, (-w/2, high-.02, rear+.27), (w/2, high-.02, rear+.27), .04, .04, OAK, .3, "board")
+    for i, x in enumerate((-1.0, -.76, .78, 1.02)):
+        rod(m, [(x, high-.03, rear+.27), (x, high-.12, rear+.27)], .006, ROPE)
         for k in range(7):
             a = k*tau/7
-            rod(m, [(x, high-.12, .4), (x+.03*cos(a), high-.24, .4+.03*sin(a)), (x+.06*cos(a), high-.34, .4+.06*sin(a))], .007, "8a9a5b")
-            ball(m, (x+.062*cos(a), high-.35, .4+.062*sin(a)), (.022, .035, .022), ("b19ac9", "e0b95a", "d99a9a", "b19ac9")[i], 8)
+            rod(m, [(x, high-.12, rear+.27), (x+.03*cos(a), high-.24, rear+.27+.03*sin(a)), (x+.06*cos(a), high-.34, rear+.27+.06*sin(a))], .007, "8a9a5b")
+            ball(m, (x+.062*cos(a), high-.35, rear+.27+.062*sin(a)), (.022, .035, .022), ("b19ac9", "e0b95a", "d99a9a", "b19ac9")[i], 8)
     mossy_roof(m, w/2+.26, high-.1, ridge+.08, ((-1, .45, .22, .1), (1, -.55, .3, .12), (-1, -.8, .17, .55), (1, .8, .15, .5), (1, -.25, .16, .3)))
     save(m, "potting_shed_roof")
 

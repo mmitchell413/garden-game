@@ -438,6 +438,10 @@ func _place_camera(delta: float) -> void:
 
 ## The seat this gnome sits on, which would otherwise keep the camera from backing away.
 func _seat_bodies() -> Array[RID]:
+	if Session.seated.has(peer_id) and Session.garden.layout.pieces.has(Session.seated[peer_id].x):
+		if Session.garden.layout.kind_of(Session.seated[peer_id].x).base in Building.WALLED:
+			# From behind a stone wall there would be nothing to see.
+			return []
 	var found: Array[RID] = []
 	if is_sitting and Session.seated.has(peer_id):
 		for seat in get_tree().get_nodes_in_group(&"seats"):
