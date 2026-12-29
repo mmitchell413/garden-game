@@ -1,6 +1,6 @@
 """Sculpt the soft, irregular models in Blender: stones, crumbled soil and full flower heads.
 
-These need remeshing and baked creases, which garden_kit.py can't do alone. Run it with
+These need remeshing and baked creases, see kit/stone.py. Run it with
     blender --background --python tools/models/sculpted.py
 or paste exec(compile(open(PATH).read(), PATH, "exec"), {"__file__": PATH, "__name__": "__main__"}) into Blender's
 console. The work happens in a scene of its own, which is removed afterwards.
@@ -10,95 +10,15 @@ from math import cos, pi, sin, sqrt, tau
 from pathlib import Path
 from random import Random
 
+import bpy  # Before bmesh, for the version from pip.
 import bmesh
-import bpy
 from mathutils import Quaternion, Vector, noise
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from garden_kit import Model, O, mul, paint  # noqa: E402
-
-GOLDEN = 2.39996
-
-
-def mix(a, b, t):
-    return tuple(x + (y - x) * t for x, y in zip(a, b))
-
-
-def smooth(a, b, x):
-    t = min(1, max(0, (x - a) / (b - a)))
-    return t * t * (3 - 2 * t)
-
-
-def fuse(balls, voxel, triangles, relief, seed, detail=3.0):
-    """Join overlapping balls into one skin, roughen it, and thin it out.
-
-    Balls are (centre, radius, stretch) in Godot's Y-up frame.
-    """
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1)
-    ball = [v.co.copy() for v in bm.verts]
-    sides = [[v.index for v in f.verts] for f in bm.faces]
-    bm.free()
-    corners, joined = [], []
-    for (x, y, z), radius, (sx, sy, sz) in balls:
-        joined += [[i + len(corners) for i in side] for side in sides]
-        corners += [(v.x * radius * sx + x, v.y * radius * sz - z, v.z * radius * sy + y) for v in ball]
-    mesh = bpy.data.meshes.new("sculpt")
-    mesh.from_pydata(corners, [], joined)
-    shape = bpy.data.objects.new("sculpt", mesh)
-    scene = bpy.data.scenes.new("sculpt")
-    scene.collection.objects.link(shape)
-    remesh = shape.modifiers.new("skin", "REMESH")
-    remesh.mode = "VOXEL"
-    remesh.voxel_size = voxel
-    ease = shape.modifiers.new("ease", "SMOOTH")
-    ease.factor, ease.iterations = .5, 3
-
-    def baked():
-        layer = scene.view_layers[0]
-        layer.update()
-        graph = layer.depsgraph
-        graph.update()
-        return bpy.data.meshes.new_from_object(shape.evaluated_get(graph), depsgraph=graph)
-
-    skin = baked()
-    shape.modifiers.clear()
-    offset = Vector((seed * 7.3, seed * 3.1, seed * 5.7))
-    normals = [v.normal.copy() for v in skin.vertices]
-    for v, n in zip(skin.vertices, normals):
-        broad = noise.fractal(v.co * detail + offset, 1.0, 2.0, 3)
-        v.co += n * (relief * broad)
-    shape.data = skin
-    thin = shape.modifiers.new("thin", "DECIMATE")
-    thin.ratio = min(1, triangles / sum(len(p.vertices) - 2 for p in skin.polygons))
-    final = baked()
-    final.calc_loop_triangles()
-    points = [Vector((v.co.x, v.co.z, -v.co.y)) for v in final.vertices]
-    faces = [tuple(t.vertices) for t in final.loop_triangles]
-    ways = [Vector((v.normal.x, v.normal.z, -v.normal.y)) for v in final.vertices]
-    bpy.data.scenes.remove(scene)
-    bpy.data.objects.remove(shape)
-    for old in (mesh, skin, final):
-        bpy.data.meshes.remove(old)
-    return points, faces, ways
-
-
-def creases(points, faces, ways, reach):
-    """How open each point is to the sky and its surroundings, from 0 to 1."""
-    tree = BVHTree.FromPolygons(points, faces)
-    opened = []
-    for p, n in zip(points, ways):
-        side = n.orthogonal().normalized()
-        over = n.cross(side)
-        hits = 0
-        for i in range(24):
-            up = 1 - .93 * (i + .5) / 24
-            flat = sqrt(1 - up * up)
-            ray = n * up + side * (flat * cos(i * GOLDEN)) + over * (flat * sin(i * GOLDEN))
-            hits += tree.ray_cast(p + n * .004, ray, reach)[0] is None
-        opened.append(hits / 24)
-    return opened
+from kit.core import GOLDEN, O, Model, mix, mul, paint, smooth  # noqa: E402
+from kit.palette import RIVER  # noqa: E402
+from kit.stone import creases, fuse  # noqa: E402
 
 
 def save(name, points, faces, color_at, opened):
@@ -107,9 +27,6 @@ def save(name, points, faces, color_at, opened):
         model.point(tuple(p), color_at(p, opened[i], i))
     model.faces = faces
     model.save(name)
-
-
-RIVER = ("a59a8b", "c7baa4", "9d97a0")
 
 
 def rock(name, radius, height, seed, triangles, tones=RIVER, square=1.0, moss_share=.62):

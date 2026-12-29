@@ -11,7 +11,7 @@ from math import atan2, cos, pi, sin, sqrt, tau
 from pathlib import Path
 from random import Random
 
-from garden_kit import OUT, Model, O, X, Y, Z, add, cross, mul, sub, unit
+from kit.core import O, OUT, X, Y, Z, Model, add, cross, mix, mul, sub, unit
 
 FOLDER = "interior/"
 # The pieces that take finish.py's creases. Rounded boards are smooth enough already.
@@ -30,10 +30,6 @@ METAL = (55.0, 0.0)
 def lin(hex_code, shade=1.0):
     """An sRGB colour as the linear triple that the meshes store."""
     return tuple(min(1.0, (c / 255) ** 2.2 * shade) for c in bytes.fromhex(hex_code))
-
-
-def mix(a, b, t):
-    return tuple(x + (y - x) * t for x, y in zip(a, b))
 
 
 def length(v):

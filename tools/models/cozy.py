@@ -11,16 +11,17 @@ import bpy  # noqa: F401, before mathutils
 from mathutils import Vector, noise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief
-from decorations import BRICK, GOLD, LEAF, SAGE, ball, beam, bloom, board, flat, hoop, weaver
-from decorations_more import BARK, pinecone, put, spin, tuft
-from decorations_finds import FLEECE, moss_pad, smooth
-from garden_kit import O, X, Y, Z, add, mul, paint, sub, unit
-from gathering import WILLOW, WILLOW_DARK, stone
-from market import CREAM, DARK, HONEY, OAK
+from kit.core import O, X, Y, Z, add, mul, paint, smooth, unit
+from kit.files import save
+from kit.palette import BARK, BRASS, BRICK, CREAM, DARK, DEEP_SAGE as SAGE, FLEECE, GOLD, HONEY, LEAF, OAK, ROPE, TEAL, WILLOW, WILLOW_DARK
+from kit.place import put, spin
+from kit.plants import bloom, moss_pad, pinecone, plume, shelf_fungus, tuft
+from kit.relief import Relief
+from kit.rope import weaver
+from kit.shapes import ball, collar, hoop
+from kit.stone import hollow_trunk as trunk, stone
+from kit.wood import beam_inside_out as beam, board
 from play import LINEN, RUSSET, SKY, pin
-from structures import BRASS, ROPE, TEAL, collar, save
-from wildlife import plume
 
 CANE = "c49c58"
 
@@ -363,61 +364,6 @@ def pebble_portrait():
 
 def clover_portrait():
     frame("clover_portrait", "d9c7a2", SKY, feather)
-
-
-def trunk(m, high, seed, inner=None, floor=0, turns=12, roots=7, grown=.5):
-    """What is left of a fir: bark that flares into roots, with moss on it. "high" gives the height of the
-    broken edge at an angle, +Z being pi/2. With "inner" it is a hollow of that radius down to "floor"."""
-    n = 132
-
-    def bark(a, k):
-        # Deep furrows that run up the trunk and wander a little.
-        b = a+.10*sin(k*4+seed)
-        return .5-1.6*abs(noise.noise(Vector((cos(b)*6, sin(b)*6, seed+k*.8))))+.35*noise.noise(Vector((cos(b)*15, sin(b)*15, seed+k*3)))
-
-    def row(k, r, shade, inside=False):
-        out = []
-        for i in range(n):
-            a = i*tau/n
-            top = high(a)
-            y = (floor+(top-floor)*k) if inside else -.06+(top+.06)*k
-            q = r
-            if not inside:
-                low = max(0, 1-y/.24)
-                q *= 1+.24*low*low*(.5+.5*cos(roots*a+seed))**2+.09*low+.055*bark(a, k)
-            else:
-                q *= 1+.05*noise.noise(Vector((cos(a)*3, sin(a)*3, y*5+seed)))
-            tone = paint("6b4b38", shade*(1+.42*bark(a, k)))
-            if inside:
-                tone = paint("b58350", shade*(1+.35*noise.noise(Vector((cos(a)*9, sin(a)*9, y*2)))))
-            green = 0 if inside else smooth(.05, .5, noise.noise(Vector((cos(a)*1.8+seed, sin(a)*1.8, y*3)))+grown*.7)*smooth(.02, .16, y)
-            tone = tuple(c*(1-.7*green)+d*.7*green for c, d in zip(tone, paint("6f8a3c", shade)))
-            out.append(m.point((q*cos(a), y, q*sin(a)), tone))
-        return out
-    rows = [row(k/turns, .47-.05*k/turns, .6+.45*smooth(0, .5, k/turns)) for k in range(turns)]+[row(1, .41, 1.12)]
-    if inner:
-        rows += [row(1, inner+.03, 1.15, True), row(.9, inner, .98, True), row(.5, inner-.005, .72, True), row(0, inner-.02, .5, True)]
-    for a, b in zip(rows, rows[1:]):
-        m.strip(b, a)
-    return rows[-1]
-
-
-def shelf_fungus(m, a, r, y, w):
-    """A bracket of turkey tail, in bands."""
-    way = (cos(a), 0, sin(a))
-    side = (-sin(a), 0, cos(a))
-    last = None
-    for k, tone in ((.05, "7a5a44"), (.35, "a9764a"), (.55, "6d5145"), (.78, "c79a5e"), (1, "f1dfb5"), (.97, "e8d3a6"), (.2, "cbb48a")):
-        under = k in (.97, .2)
-        ring = []
-        for i in range(15):
-            t = pi*i/14
-            q = w*k*(1+.05*sin(5*t))
-            ring.append(m.point(add(mul(way, r-.012+q*.8*sin(t)), mul(side, q*cos(t)), (0, y+.012*(1-k)-(.012 if under else 0)+.010*sin(t)*k, 0)), paint(tone)))
-        if last:
-            for i in range(14):
-                m.faces.extend([(last[i], ring[i], ring[i+1]), (last[i], ring[i+1], last[i+1])])
-        last = ring
 
 
 def old_stump():

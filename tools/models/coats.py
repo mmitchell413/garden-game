@@ -10,8 +10,8 @@ from math import cos, pi, sin, tau
 import numpy as np
 from mathutils import Vector
 
+from kit.core import smooth
 from pets import turned
-from sculpted import mix, smooth
 
 
 def _unit(rows):

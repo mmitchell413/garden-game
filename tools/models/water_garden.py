@@ -1,7 +1,7 @@
 """Bake the garden crossing, undershot wheel and regional joinery."""
 from math import cos, sin, tau, pi
-from cottage import Relief
-from garden_kit import OUT, X, Y, Z, sub
+from kit.core import OUT, X, Y, Z, sub
+from kit.relief import Relief
 
 OAK, ASH, DARK, IRON = "ae6941", "da995b", "704129", "405457"
 

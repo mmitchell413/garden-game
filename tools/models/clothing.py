@@ -8,8 +8,8 @@ modeled for the right side, from the shoulder or hip down, and mirrored for the 
 Cloth is painted white here, so any dye can color it.
 """
 from math import cos, sin, pi, tau, exp, sqrt
-from garden_kit import Model, Y, Z, O, add, mul, sub, cross, unit, paint
 from gnome import compact_surface
+from kit.core import O, Y, Z, Model, add, cross, mul, paint, sub, unit
 
 WHITE = "ffffff"
 SKIN = "f3b485"

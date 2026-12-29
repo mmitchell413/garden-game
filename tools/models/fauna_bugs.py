@@ -3,7 +3,8 @@
 Their joints: body, head, six legs of three parts, two feelers, and for those that fly two wing
 cases with the clear wings folded under them.
 """
-from critter import (Creature, Vector, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
+from critter import Creature, Vector, blend, cos, dabs, pi, sin, sqrt, tau
+from kit.core import smooth, tone
 from wings import FORE, HIND, INK, disc, rim, row, sheet, veins
 
 SIDES = (("l", -1), ("r", 1))

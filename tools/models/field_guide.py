@@ -2,8 +2,8 @@
 Order is part of the save format. The models come from fauna_songbirds.py, fauna_insects.py and
 fauna_fish.py, which read the same rows."""
 import json
-from garden_kit import OUT
-from field_species import BIRDS, BUTTERFLIES, BUGS, FISH, rows, slug
+from field_species import BIRDS, BUGS, BUTTERFLIES, FISH, rows, slug
+from kit.core import OUT
 
 
 def models(names, folder="wildlife"):

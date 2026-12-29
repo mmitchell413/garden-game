@@ -1,8 +1,8 @@
 """Whittled seed labels. Run python tools/models/labels.py."""
 from math import cos, sin, tau
-from cottage import Relief
-from garden_kit import O, X, Y, mul
-from market import oval
+from kit.core import O, X, Y, mul
+from kit.relief import Relief
+from kit.shapes import small_oval as oval
 
 
 def label():

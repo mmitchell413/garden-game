@@ -5,8 +5,9 @@ A coat gets "q", a place on the head in the bird's own size (y up, z back, the b
 along the body from the rump at -.5 to the neck at .36, "a" round it from 0 on the back to 1 on the
 breast, "across" round it from -.5 to .5, and how much of the point belongs to the head.
 """
+from critter import Vector, blend, cos, dabs, sin, sqrt
 from fauna_birds import songbird as small_bird
-from critter import (Vector, blend, cos, dabs, sin, smooth, sqrt, tone)
+from kit.core import smooth, tone
 
 INK = "322d35"
 WHITE = "f5efe2"

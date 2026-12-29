@@ -3,7 +3,8 @@
 All of them share one skeleton, so src/world/fauna_model.gd walks a mole and a fox by the same
 rules. Tails have as many links as they need.
 """
-from critter import (Creature, Vector, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
+from critter import Creature, Vector, blend, cos, dabs, pi, sin, sqrt, tau
+from kit.core import smooth, tone
 
 
 class Mammal:

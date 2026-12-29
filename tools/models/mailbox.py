@@ -1,11 +1,12 @@
 """Cottage post, with a moving pennant and a wax-sealed letter."""
 from math import sin
 
-from garden_kit import O, Y, Z, X
-from cottage import Relief
-from market import oval, OAK, DARK, HONEY, CREAM
-from structures import save, collar, ROPE, BRASS
-from boundaries import flower
+from kit.core import O, X, Y, Z
+from kit.files import save
+from kit.palette import BRASS, CREAM, DARK, HONEY, OAK, ROPE
+from kit.plants import flower
+from kit.relief import Relief
+from kit.shapes import collar, small_oval as oval
 
 RED, SAGE, TEAL = 'c74732','75946a','35675f'
 m = Relief()

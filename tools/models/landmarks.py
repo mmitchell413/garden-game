@@ -2,11 +2,10 @@
 from math import sin, cos, tau, pi, sqrt, copysign
 from random import Random
 
-from cottage import Relief
-from garden_kit import X, Y, Z, O, OUT, add, mul, paint
-from boundaries import sprig
-from market import oval
-from wildlife import plume
+from kit.core import O, OUT, X, Y, Z, add, mul, paint
+from kit.plants import plume, sprig
+from kit.relief import Relief
+from kit.shapes import small_oval as oval
 
 OAK, BARK, BRASS, TEAL = "b87a45", "754635", "eeb553", "428379"
 

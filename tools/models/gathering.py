@@ -13,18 +13,16 @@ from mathutils import noise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sculpted  # noqa: E402
-from boundaries import flower, sprig  # noqa: E402
-from cottage import Relief  # noqa: E402
-from garden_kit import Model, O, X, Y, Z, add, mul, paint, sub, unit  # noqa: E402
-from market import CREAM, DARK, HONEY, OAK, oval  # noqa: E402
-from structures import BRASS, ROPE, TEAL, collar, rope, save  # noqa: E402
+from kit.core import O, X, Y, Z, Model, add, mul, paint, unit  # noqa: E402
+from kit.files import save  # noqa: E402
+from kit.palette import BRASS, CLAY, CLAY_DARK, CREAM, MOSS, OAK, RIVER as STONES, ROPE, WILLOW, WILLOW_DARK  # noqa: E402
+from kit.plants import cone_scale as scale, flower, grass, moss, pinecone, plume, sprig  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.rope import rope  # noqa: E402
+from kit.shapes import collar, small_oval as oval  # noqa: E402
+from kit.stone import lump, stone  # noqa: E402
+from kit.wood import log, sawn  # noqa: E402
 from tools import IRON, band, plate, shaft, stud  # noqa: E402
-from wildlife import plume  # noqa: E402
-
-CLAY, CLAY_DARK = "c67a52", "9c573d"
-WILLOW, WILLOW_DARK = "b98f4c", "8a6a38"
-MOSS = ("779643", "9dad56", "aec063")
-STONES = sculpted.RIVER
 
 
 # --- Tools ---------------------------------------------------------------------------------
@@ -63,168 +61,6 @@ def pick():
     stud(m, (.044, 0, -.7), .012, X)
     stud(m, (-.044, 0, -.7), .012, mul(X, -1))
     m.save("pick")
-
-
-# --- Shared parts --------------------------------------------------------------------------
-
-def stone(m, at, size, seed, triangles=900, tones=STONES, moss=.5, square=0, rough=.085):
-    """One worn stone, "size" being its half-widths, set into a larger model.
-
-    "square" from 0 to 1 is how far it was dressed into a block."""
-    balls = [(O, .8, (1, 1, 1))]
-    for i in range(5):
-        a = i*sculpted.GOLDEN+seed
-        balls.append(((.3*cos(a), .2*sin(a*1.7), .3*sin(a)), .58, (1, .95, 1)))
-    points, faces, ways = sculpted.fuse(balls, .09, triangles, rough, seed, 1.5)
-    if square:
-        points = [p*(p.length/max(map(abs, p)))**square for p in points]
-    widest = [max(abs(p[k]) for p in points) for k in range(3)]
-    opened = sculpted.creases(points, faces, ways, .5)
-    first = len(m.points)
-    for i, p in enumerate(points):
-        q = tuple(p[k]/widest[k] for k in range(3))
-        broad = .5+.5*noise.noise((q[0]*1.6+seed, q[1]*1.6, q[2]*1.6))
-        tone = sculpted.mix(paint(tones[0]), paint(tones[1]), broad)
-        tone = sculpted.mix(tone, paint(tones[2]), .4*sculpted.smooth(.2, -.8, q[1]))
-        # Layers of a paler and a rosier stone, and small chips that show fresh rock.
-        layer = q[1]*5.2+1.6*noise.noise((q[0]*1.3, seed*2.1, q[2]*1.3))+.8*q[0]
-        band = .5+.5*sin(layer*2.2+seed)
-        tone = sculpted.mix(tone, sculpted.mix(paint(tones[2]), paint(tones[1]), .3), .42*sculpted.smooth(.62, .9, band))
-        tone = mul(tone, 1-.16*sculpted.smooth(.12, 0, abs(band-.5)))
-        chip = noise.noise((q[0]*4.1+seed, q[1]*4.1, q[2]*4.1+seed))
-        tone = mul(tone, 1+.17*sculpted.smooth(.28, .5, chip)-.13*sculpted.smooth(.3, .52, -chip))
-        green = moss*sculpted.smooth(.6, .85, ways[i].y*.7+.4*noise.noise((q[0]*2, seed, q[2]*2)))
-        tone = sculpted.mix(tone, paint("8f9a45"), green)
-        m.point(add(at, tuple(q[k]*size[k] for k in range(3))), mul(tone, (.68+.32*opened[i])*(.93+.09*q[1])))
-    m.faces.extend(tuple(first+k for k in face) for face in faces)
-
-
-def lump(m, at, size, seed, tones=("c97a56", "d68d64", "8f4730"), dents=7, n=44, square=0):
-    """Soft clay that was squeezed in a hand: thumb dents with raised, smoother rims."""
-    marks = []
-    for i in range(dents):
-        y = .92-1.5*(i+.5)/dents
-        a = i*sculpted.GOLDEN+seed
-        s = (1-y*y)**.5
-        marks.append(((s*cos(a), y, s*sin(a)), .4+.12*sin(3*i+seed)))
-    rows = round(n*.6)
-    last = None
-    for i in range(rows+1):
-        b = .04+(pi-.08)*i/rows
-        ring = []
-        for j in range(n):
-            a = j*tau/n
-            way = (sin(b)*cos(a), cos(b), sin(b)*sin(a))
-            k = 1+.09*noise.noise((way[0]*1.3+seed, way[1]*1.3, way[2]*1.3))
-            if square:
-                k *= sum(abs(v)**6 for v in way)**(-square/6)
-            shade = 1.0
-            for spot, wide in marks:
-                off = (2-2*sum(u*v for u, v in zip(way, spot)))**.5/wide
-                k -= .13*sculpted.smooth(1, .15, off)-.035*sculpted.smooth(.35, 0, abs(off-1.08))
-                shade += -.24*sculpted.smooth(1, .3, off)+.16*sculpted.smooth(.3, 0, abs(off-1.06))
-            # Faint streaks where fingers slid over it.
-            streak = sin(17*way[1]+5*noise.noise((way[0]*2, way[1]*2+seed, way[2]*2))+3*way[0])
-            tone = sculpted.mix(paint(tones[0]), paint(tones[1]), .3+.3*noise.noise(mul(way, 2.1))+.12*streak)
-            tone = sculpted.mix(tone, paint(tones[2]), .5*sculpted.smooth(-.2, -.95, way[1]))
-            ring.append(m.point(add(at, tuple(s*w*k for s, w in zip(size, way))), mul(tone, shade)))
-        if last:
-            m.strip(last, ring)
-        else:
-            m.cap(ring[::-1])
-        last = ring
-    m.cap(last)
-
-
-def sawn(m, center, r, turn, axis=Z, color="e7b675", wobble=lambda a: 1):
-    """A pale cut end with growth rings, drawn by the shader."""
-    cut = len(m.points)
-    flat = [k for k in range(3) if not axis[k]]
-
-    def contour(p, a, row, tint):
-        k = wobble(a)
-        return tuple(center[i]+(p[i]-center[i])*(k if i in flat else 1) for i in range(3)), tint
-    m.profile(center, [(0, .9*r, .73), (.01, .85*r, 1)], color, 22, axis=axis, ref=X if not axis[0] else Y, deform=contour)
-    for k in range(cut, len(m.points)):
-        u = (m.points[k][flat[0]]-center[flat[0]])/r-.09
-        v = (m.points[k][flat[1]]-center[flat[1]])/r+.04
-        m.regions[k] = (30+u*cos(turn)-v*sin(turn), u*sin(turn)+v*cos(turn))
-
-
-def log(m, x, y, r, back, front, color, seed):
-    def wobble(a):
-        return 1+.045*sin(3*a+seed)+.03*cos(5*a-seed)
-
-    def contour(p, a, row, tint):
-        k = wobble(a)*(1+.03*sin(2.1*row+seed))
-        return (x+(p[0]-x)*k, y+(p[1]-y)*k, p[2]), mul(tint, 1+.07*sin(a*4+seed))
-    bark = len(m.points)
-    span = front-back
-    m.profile((x, y, 0), [(back, r*.93, .72), (back+.03, r, .95), (back+.33*span, r*1.03, .88), (back+.66*span, r*.97, .94),
-                          (front-.03, r, .9), (front, r*.94, 1)], color, 16, axis=Z, deform=contour)
-    m.mark("log_bark", bark)
-    sawn(m, (x, y, front), r, seed*2.4, Z, wobble=wobble)
-    sawn(m, (x, y, back), r, seed*1.7, mul(Z, -1), wobble=wobble)
-
-
-def moss(m, center, reach, count, size=.05):
-    for i in range(count):
-        a = i*2.4
-        k = .45+.55*((i*.618) % 1)
-        plume(m, center, add(center, (reach*k*cos(a), .045+.02*sin(3*a), reach*k*sin(a))), size, MOSS[i % 3], distant=True)
-
-
-def grass(m, spots, height=.2):
-    first = len(m.points)
-    for i, (x, z) in enumerate(spots):
-        for j in range(5):
-            a = i*1.9+j*tau/5
-            plume(m, (x, -.02, z), (x+.09*cos(a), height*(.7+.3*sin(3*a+i)), z+.09*sin(a)), .017,
-                  ("6f9345", "8fae50", "7da04a")[j % 3], normal=(cos(a), .2, sin(a)), distant=True)
-    m.mark("tuft", first)
-
-
-def scale(m, root, tip, width, color, up):
-    """One cone scale: narrow at its root, broad and thick at its lip, with a pale beak in the middle."""
-    along = sub(tip, root)
-    side = unit((up[1]*along[2]-up[2]*along[1], up[2]*along[0]-up[0]*along[2], up[0]*along[1]-up[1]*along[0]))
-    rings = []
-    for t, wide, thick, k in ((0, .45, .1, .5), (.5, .86, .14, .72), (.82, 1, .24, 1), (.95, .84, .24, 1.22), (1, .5, .12, 1.36)):
-        center = add(root, mul(along, t), mul(up, width*.18*t*t))
-        rings.append([m.point(add(center, mul(side, width*wide*cos(b)), mul(up, width*thick*sin(b)*(1+.5*max(0, sin(b))**3))),
-                              paint(color, k*(1 if sin(b) > -.2 else .7))) for b in (j*tau/7 for j in range(7))])
-    for low, high in zip(rings, rings[1:]):
-        m.strip(low, high)
-    m.cap(rings[-1])
-    beak = add(tip, mul(up, width*.2))
-    m.profile(add(beak, (0, -width*.16, 0)), [(0, width*.2, .8), (width*.2, width*.17, 1), (width*.34, width*.03, 1.1)], "d9b184", 5, caps=False)
-
-
-def pinecone(m, center, size, lean, turn, scales=52, plump=1, pointed=False):
-    """Scales overlap in a spiral around a tapering heart. Axis leans away from upright.
-
-    "pointed" closes the last scales over the tip, for cones that are seen from above."""
-    axis = unit((sin(lean)*cos(turn), cos(lean), sin(lean)*sin(turn)))
-    side = unit((axis[1], -axis[0], 0) if abs(axis[2]) < .9 else (0, axis[2], -axis[1]))
-    over = (axis[1]*side[2]-axis[2]*side[1], axis[2]*side[0]-axis[0]*side[2], axis[0]*side[1]-axis[1]*side[0])
-    m.sweep([(add(center, mul(axis, size*h)), size*r*plump, .62) for h, r in ((-1, .16), (-.7, .47), (0, .5), (.6, .31), (1, .06))],
-            "7a4a2c", 14, side)
-    for i in range(scales):
-        t = (i+.5)/scales
-        a = i*sculpted.GOLDEN
-        h = -.9+1.75*t
-        r = .56*plump*(1-abs(2*t-.72)**2*.42)
-        out = add(mul(side, cos(a)), mul(over, sin(a)))
-        root = add(center, mul(axis, size*h), mul(out, size*.2))
-        tip = add(center, mul(axis, size*(h+.2)), mul(out, size*r))
-        scale(m, root, tip, size*.25*plump*(40/scales)**.5*(1-.25*t), ("9b6238", "ab6e42", "8d5833")[i % 3], axis)
-    if pointed:
-        for i in range(8):
-            a = i*sculpted.GOLDEN+1
-            out = add(mul(side, cos(a)), mul(over, sin(a)))
-            root = add(center, mul(axis, size*.7), mul(out, size*.2))
-            tip = add(center, mul(axis, size*(.98+.03*i)), mul(out, size*(.2-.022*i)))
-            plume(m, root, tip, size*.15*plump, ("9b6238", "b5774a", "86522f")[i % 3], normal=out, thickness=.4, distant=True)
 
 
 # --- Nodes ---------------------------------------------------------------------------------

@@ -5,9 +5,10 @@ Each flier is two still shapes: a body with its thorax at the origin and its hea
 sheet with the fore and hind wing of its right side. src/world/butterfly_flight.gd hangs that sheet
 on both sides and beats it. See wings.py for the marks on them.
 """
-from critter import (FAUNA, Creature, Vector, blend, calm, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
+from critter import FAUNA, Creature, Vector, blend, calm, cos, dabs, pi, sin, sqrt, tau
 from fauna_bugs import ladybug as bug_ladybug
-from wings import (CREAM, FORE, FORE_MOTH, HIND, HIND_MOTH, INK, disc, rim, rings, row, sheet, veins)
+from kit.core import smooth, tone
+from wings import CREAM, FORE, FORE_MOTH, HIND, HIND_MOTH, INK, disc, rim, rings, row, sheet, veins
 
 FOLDER = FAUNA.parent / "wildlife"
 ## Legs without the mark of finished paint are the ones that insect_tuck folds in flight. The

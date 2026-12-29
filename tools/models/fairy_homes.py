@@ -19,15 +19,15 @@ import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 from mathutils import Vector, noise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief  # noqa: E402
-from decorations import ball, grass, hoop  # noqa: E402
-from decorations_more import put, rock, spin  # noqa: E402
-from furniture import clean, grained, plainly, run, tone  # noqa: E402
-from garden_kit import O, X, Y, Z, add, cross, mul, sub, unit  # noqa: E402
-from gathering import sawn  # noqa: E402
-from outings import bend, blade  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import save  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, mix, mul, smooth, sub, tone, unit  # noqa: E402
+from kit.files import run, save  # noqa: E402
+from kit.marks import clean, grained, plainly  # noqa: E402
+from kit.place import bend, put, spin  # noqa: E402
+from kit.plants import blade  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.shapes import ball, hoop  # noqa: E402
+from kit.stone import rock  # noqa: E402
+from kit.wood import sawn  # noqa: E402
 
 BRASS, TWIG, TWINE, IVORY = "e1ad62", "8f6440", "dcc08a", "efe2c4"
 GREENS = ("6f9345", "8fae50", "7da04a")

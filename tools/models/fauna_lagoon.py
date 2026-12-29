@@ -1,13 +1,14 @@
 """The animals of Lagoon Isle that live on land and in the air. See critter.py, and the files for
 birds, mammals and bugs, whose builds they share."""
-from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
+from critter import Creature, Vector, atan2, blend, cos, dabs, pi, sin, sqrt, tau
 from fauna_alpine import longhorn
 from fauna_birds import Bird, woodpecker
 from fauna_bugs import SIDES, Bug, Flier, leaf
-from wings import FORE, HIND, disc as spot_on, rim, rings, row, veins
 from fauna_cold import Chain, bead, frog
 from fauna_mammals import Mammal, flecks, fur
 from fauna_seaside import brows, owl
+from kit.core import smooth, tone
+from wings import FORE, HIND, disc as spot_on, rim, rings, row, veins
 
 
 # --- Birds ----------------------------------------------------------------------------------------

@@ -599,6 +599,12 @@ pass and shared painted fill lighting. Mesh colors and washes are authored in sR
 Use `garden_albedo` from `shaders/palette.gdshaderinc` after mixing painted pigments.
 Use `garden_pigment` on source-color inputs before mixing them into that palette.
 
+### Making models
+
+[docs/modeling.md](docs/modeling.md) explains how the models are built and shows every part in
+`tools/models/kit`, the library that the model scripts share: boards, turned legs, cushions,
+flowers, stones and the named colors. Read it before making a new model.
+
 ### Rebuilding the gnome
 
 Run `python tools/models/gnome.py` and let Godot reimport the generated meshes. It makes the head,
@@ -632,8 +638,7 @@ It rounds off the plainest models and paints soft shade into their creases. Mode
 have it are skipped, so it only touches the ones you rebuilt.
 
 Run `furniture_seats.py`, `furniture_tables.py` and `furniture_rooms.py` in `tools/models/` the
-same way for the furniture. They share their joinery, cushions and painted flowers in `furniture.py`,
-and take a selection after `--`. Keep the boxes in `src/world/furniture_solids.gd` in step with them.
+same way for the furniture. They take a selection after `--`. Keep the boxes in `src/world/furniture_solids.gd` in step with them.
 
 The fairy garden and the sets that came with it are in `fairy_homes.py`, `fairy_garden.py`,
 `outdoor_sets.py`, `weather_garden.py`, `hobby_sets.py` and `home_sets.py`, which take a selection in
@@ -698,8 +703,9 @@ the notes and the tools that let Claude look at the running game and play a copy
 
 ## Sounds
 
-`tools/icons/bake_icons.gd` photographs the materials and craftable pieces for the inventory. Run it
-again after changing one of their models. `tools/models/gathering.py` builds those models.
+`tools/icons/bake_icons.gd` photographs the materials and craftable pieces as a reference for their
+painted icons. Run it again after changing one of their models. `tools/models/gathering.py` builds the
+models of the materials.
 
 The wandering animals, the songbirds, the pond's fish, the bees, butterflies, dragonflies, the
 snail and the ladybug are built by `python3 tools/models/fauna.py`, or
