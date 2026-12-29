@@ -331,6 +331,9 @@ func _decorate_together(own: Gnome) -> void:
 	var elsewhere := map.on_ground(Vector2(-spot.x, -spot.z) * 1.25) + Vector3.UP * 0.3
 	own.position = elsewhere
 	await _seconds(0.7)
+	if _role == "host":
+		Session.garden.market.paints.append("paint_red")
+		Session._spread_patch({"market": Session.garden.market.to_dictionary()})
 	if _role == "guest":
 		Session.decorate("glow_post", spot, spot, 0.7, false)
 		await _seconds(0.6)
@@ -346,10 +349,14 @@ func _decorate_together(own: Gnome) -> void:
 		await _seconds(0.8)
 		_check(lantern and is_equal_approx(Session.garden.layout.pieces[lantern]["turn"], 1.9), "and can be turned")
 		Session.decorate("flower_sign", inside, inside, 0.3, true)
+		await _wait_for(func() -> bool: return "paint_red" in Session.garden.market.paints, 5.0)
+		await _seconds(0.3)
+		Session.paint("paint_red", Session.garden.layout.free_at(inside, true))
 		await _seconds(0.3)
 		Session.hang_paper("picnic", _slot)
 	_check(await _wait_for(func() -> bool: return Session.garden.layout.pieces.size() == before + 6, 8.0),
 		"everyone sees three lanterns and three signs, saw %d" % (Session.garden.layout.pieces.size() - before))
+	_check(await _wait_for(func() -> bool: return Session.garden.layout.pieces.values().filter(func(piece: Dictionary) -> bool: return piece.get("paint") == "paint_red").size() == 3, 5.0), "in the color that each guest painted theirs")
 	_check(await _wait_for(func() -> bool: return [1, 2, 3].all(func(wall: int) -> bool: return Session.garden.paper_on(wall) == "picnic"), 5.0), "and the paper each guest hung on a wall")
 	await _seconds(0.7)
 	if _role == "guest":

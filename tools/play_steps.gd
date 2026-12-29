@@ -87,8 +87,11 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			var kind := PieceKind.find(rest)
 			if not builder or not builder.is_open or not kind:
 				return false
-			builder.group = PieceKind.GROUPS.find(kind.group)
-			builder._choices[builder.group] = kind.id
+			builder.group = Builder.groups.find(kind.group)
+			if kind.is_paint():
+				builder.color = kind.id
+			else:
+				builder._choices[builder.group] = kind.id
 			builder.chose.emit()
 			await _frames(4)
 		"decorate", "furnish":
@@ -140,6 +143,22 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			for id: String in Market.COMPANIONS:
 				Session.command_companion(id, "away")
 			await _frames(4)
+		"brew":
+			# Every paint, or only the ones named.
+			if not Session.is_host():
+				return false
+			for paint in PieceKind.paints():
+				if (rest == "" or paint.id in words) and not paint.id in Session.garden.market.paints:
+					Session.garden.market.paints.append(paint.id)
+			await _frames(2)
+		"paint":
+			# The first piece of this kind that is not painted yet, or its whole fence.
+			for id in Session.garden.layout.pieces:
+				if words.size() > 2 and Session.garden.layout.pieces[id]["kind"] == words[1] and Session.garden.paint_on(id) == "":
+					Session.paint(words[2], id, words.size() > 3)
+					await _frames(30)
+					return true
+			return false
 		"paper":
 			# Hangs a wallpaper in the cottage at no cost, on one wall or on all of them.
 			if not Session.is_host() or words.size() < 2 or not Wallpaper.find(words[1]):

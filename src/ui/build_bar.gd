@@ -83,7 +83,7 @@ func refresh() -> void:
 		keys = keys.replace("{move_piece}  move      ", "").replace("{hold_take_back}  take back      ", "")
 	if _builder.is_papering():
 		keys = keys.replace("{move_piece}  move      ", "").replace("take back", "take down")
-	_keys.text = Controls.fill(keys % ("{right_tool}  whole room      " if _builder.is_papering() else "{right_tool}  whole fence      " if _builder.is_painting() else "{right_tool}  turn      " if _builder.is_free() else ""))
+	_keys.text = Controls.fill(keys % ("{right_tool}  whole room      " if _builder.is_papering() else "" if _builder.is_painting() else "{right_tool}  turn      " if _builder.is_free() else ""))
 	for i in _slots.size():
 		_slots[i].visible = _builder.is_offered(i)
 		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _builder.group))
@@ -125,6 +125,8 @@ func refresh() -> void:
 		_note.text = "Only for show in here. Visitors come to the ones outdoors."
 		return
 	_note.text = chosen.note
+	if _builder.color_for(chosen) != "":
+		_note.text = "In %s, the last color you chose. %s" % [PieceKind.find(_builder.color).title, chosen.note]
 
 
 func _add_next(words: String) -> void:
@@ -170,7 +172,7 @@ func _show_paints() -> void:
 		pot.texture = ToolIcons.item(paint if paint != "" else "wood", int(SAMPLE))
 		pot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pot.custom_minimum_size = Vector2.ONE * SAMPLE
-		pot.modulate.a = 1.0 if _builder.has_brewed(paint) else 0.45
+		pot.modulate.a = 1.0 if _builder.has_brewed(paint) or paint == _builder.color else 0.55
 		slip.add_child(pot)
 		_options.add_child(slip)
 	_add_next("Next color")

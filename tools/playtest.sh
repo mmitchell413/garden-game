@@ -49,6 +49,8 @@
 #   alone               ask the companions to stay away, for a picture
 #   paper NAME [WALL]   hang a wallpaper from data/wallpapers.json in the cottage: on every wall, or on
 #                       the one by the bed (0), the left one (1), the door's (2) or the right one (3)
+#   brew [PAINT ...]    brew every paint, or only these, such as "brew paint_red"
+#   paint PIECE PAINT [all]  paint the first unpainted piece of this kind, or its whole fence
 #   open GROUND         open the gate to a part of this garden, such as "open wood"
 #   roamers             print the animals that wander here today, and where they are
 #   roamer KIND STEPS [DOING]  stand near one of them, such as "roamer rabbit 4", and look at it. Moves

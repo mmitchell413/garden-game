@@ -39,14 +39,14 @@ const BEHIND := 0.1
 ## Holding the key turns a piece again and again after a moment.
 const TURN_WAIT := 0.35
 const TURN_REPEAT := 0.08
-## The last two groups are not made of pieces: wallpaper for the walls of the cottage, and paint.
+## The last two groups are not made of pieces: paint, and wallpaper for the walls of the cottage.
 const WALLS := "walls"
 const PAINT := PieceKind.PAINT
 const NO_WALL := -1
 const UNSEEN := Vector3.INF
 const NOWHERE := Vector2i(-1, -1)
 
-static var groups: Array[String] = PieceKind.GROUPS + ([WALLS, PAINT] as Array[String])
+static var groups: Array[String] = PieceKind.GROUPS + ([PAINT, WALLS] as Array[String])
 
 var is_open := false
 var group := 0
@@ -146,7 +146,7 @@ func has_brewed(paint: String) -> bool:
 
 
 ## The color a new piece of this kind goes up in: fences continue in the last one.
-func _color_for(item: PieceKind) -> String:
+func color_for(item: PieceKind) -> String:
 	return color if item.takes_paint and item.is_fence and has_brewed(color) else ""
 
 
@@ -487,7 +487,7 @@ func _press_free() -> void:
 		Session.arrange(carrying, _stand, _turn)
 		_let_go()
 	elif _reason == "":
-		Session.decorate(kind().id, _stand, _stand, _turn, _belt.in_own_home(), _color_for(kind()))
+		Session.decorate(kind().id, _stand, _stand, _turn, _belt.in_own_home(), color_for(kind()))
 
 
 func _release() -> void:
@@ -496,7 +496,7 @@ func _release() -> void:
 	_aim()
 	if _stand_from != UNSEEN:
 		if _stand != UNSEEN and _reason == "":
-			Session.decorate(kind().id, _stand_from, _drag_end(), _turn, _belt.in_own_home(), _color_for(kind()))
+			Session.decorate(kind().id, _stand_from, _drag_end(), _turn, _belt.in_own_home(), color_for(kind()))
 		_stand_from = UNSEEN
 		return
 	if _square != NOWHERE and _reason == "":
@@ -739,7 +739,7 @@ func _aim_free() -> void:
 			elif _is_short():
 				_onward = _lead
 		_planned = DecorSpots.plan(kind(), _stand_from if _is_dragging() else _stand, _drag_end(), _turn, inside, Place.here.map())
-		if _color_for(held) != "":
+		if color_for(held) != "":
 			for one in _planned:
 				one["paint"] = color
 		_fitting = garden.with_room(_planned)
