@@ -1,6 +1,6 @@
 """Build the rainwater toys, the clipped box figures and the play pieces for each season.
 
-Shares its parts with decorations.py, and is run the same way:
+Its shared parts are in the kit, see docs/modeling.md. Run it like decorations.py:
     blender --background --python tools/models/weather_garden.py
 Add -- NAME [NAME ...] to build only some. Run finish.py with the same names afterwards.
 
@@ -18,19 +18,16 @@ from mathutils import Vector, noise
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from boundaries import sprig  # noqa: E402
-from cottage import Relief  # noqa: E402
-from decorations import CLAY, EARTH, LEAF, ball, beam, board, flat, hoop  # noqa: E402
-from decorations_finds import cane, coat, sheet as solid  # noqa: E402
-from decorations_more import put, rock, spin, tuft  # noqa: E402
-from furniture import bowed, clean, grained, plainly, run, shaped, span, tone  # noqa: E402
-from garden_kit import O, X, Y, Z, add, cross, finer, mul, paint, sub, unit  # noqa: E402
-from gathering import WILLOW, WILLOW_DARK, grass, moss, sawn, stone  # noqa: E402
-from market import CREAM, DARK, HONEY, OAK  # noqa: E402
-from outings import bend, blade, lash, sheet  # noqa: E402
-from sculpted import GOLDEN, creases, mix, smooth  # noqa: E402
-from structures import ROPE, collar, save  # noqa: E402
-from wildlife import plume  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, finer, mix, mul, paint, smooth, sub, tone, unit  # noqa: E402
+from kit.files import run, save  # noqa: E402
+from kit.marks import clean, grained, plainly  # noqa: E402
+from kit.palette import CLAY, DARK, HONEY, LEAF, OAK, ROPE, WILLOW, WILLOW_DARK  # noqa: E402
+from kit.place import bend, flat, put, span, spin  # noqa: E402
+from kit.plants import blade, coat, grass, ivy, plume, sprig, tuft  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.shapes import ball, collar, hoop, shaped, sheet, thin_solid as solid  # noqa: E402
+from kit.stone import creases, rock  # noqa: E402
+from kit.wood import beam_inside_out as beam, bowed, cane, sawn  # noqa: E402
 
 DOWN = mul(Y, -1)
 WATER, FALL = "86b0b4", "c5e3e6"
@@ -844,25 +841,6 @@ def rain_gutter():
         for j in range(8):
             m.faces += [(a[j], a[j+1], b[j+1]), (a[j], b[j+1], b[j])]
     save(m, "rain_gutter_water")
-
-
-def ivy(m, root, out, size, seed):
-    """One ivy leaf with its five points."""
-    out = unit(out)
-    down = unit(add((0, -1, 0), mul(out, .35), (.4*sin(seed*2.4), 0, .4*cos(seed*1.7))))
-    side = unit(cross(down, out))
-    face = cross(side, down)
-    shape = [(-.12, 0), (-.3, .42), (.02, .62), (.2, .95), (.45, .5), (.72, .44), (1.15, 0), (.72, -.44), (.45, -.5), (.2, -.95), (.02, -.62), (-.3, -.42)]
-    color = ("4f7446", "5e8450", "6d935a")[seed % 3]
-    first = len(m.points)
-    m.cord([root, add(root, mul(out, size*.4))], size*.05, "7d6a48", 5, X if abs(out[0]) < .8 else Y)
-    at = add(root, mul(out, size*.42))
-    for flip in (False, True):
-        mid = m.point(add(at, mul(down, size*.3), mul(face, size*(.1 if not flip else .09))), paint(color, 1.12 if not flip else .7))
-        ids = [m.point(add(at, mul(down, size*x), mul(side, size*y), mul(face, -size*.18*abs(y)-(size*.01 if flip else 0))), paint(color, .92 if not flip else .7)) for x, y in shape]
-        for i in range(len(ids)):
-            m.faces.append((ids[i-1], ids[i], mid) if flip else (ids[i], ids[i-1], mid))
-    plainly(m, first)
 
 
 # --- Bucket wheel ---

@@ -2,9 +2,10 @@
 See critter.py. Most of them are a chain of joints from nose to tail: "core" in the middle, "up_0"
 and on toward the "head", and "back_0" and on toward the tail. See _pose_chain in
 src/world/fauna_model.gd."""
-from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
+from critter import Creature, Vector, atan2, blend, cos, dabs, pi, sin, sqrt, tau
 from fauna_bugs import SIDES
 from fauna_mammals import mouse
+from kit.core import smooth, tone
 
 
 def bead(model, bone, at, radius, color, side, n=20):

@@ -1,12 +1,12 @@
 """Build gnome-sized lawn decorations with python tools/models/decor.py."""
 from math import sin, cos, pi, tau
-from garden_kit import O, X, Y, Z, mul
-from cottage import Relief
-from market import oval, OAK, DARK, HONEY, CREAM
-from structures import save, collar, ROPE, BRASS
-from boundaries import sprig, flower
-from outings import lash
-from wildlife import plume
+from kit.core import O, X, Y, Z, mul
+from kit.files import save
+from kit.palette import BRASS, CREAM, DARK, HONEY, OAK, ROPE
+from kit.plants import flower, plume, sprig
+from kit.relief import Relief
+from kit.rope import lash
+from kit.shapes import collar, small_oval as oval
 
 SAGE, TEAL, GOLD = '648a6a', '386c62', 'e8ae48'
 

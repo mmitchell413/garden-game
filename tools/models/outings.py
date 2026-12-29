@@ -14,14 +14,15 @@ from pathlib import Path
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief  # noqa: E402
-from decorations import CLAY, EARTH, LEAF, SAGE, ball, beam, board, hoop, pot  # noqa: E402
-from decorations_more import bark_round, put, rock, spin  # noqa: E402
-from garden_kit import O, X, Y, Z, add, cross, mul, paint, sub, unit  # noqa: E402
-from gathering import WILLOW, grass, moss, sawn  # noqa: E402
-from market import CREAM, DARK, HONEY, OAK  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import BRASS, IRON, ROPE, TEAL, collar  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, mix, mul, paint, smooth, sub, tone, unit  # noqa: E402
+from kit.palette import BRASS, CLAY, CREAM, DARK, EARTH, HONEY, LEAF, OAK, ROPE, TEAL  # noqa: E402
+from kit.place import bend, put, spin, wander  # noqa: E402
+from kit.plants import blade, grass, moss, turf  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.rope import lash  # noqa: E402
+from kit.shapes import ball, collar, hoop, sheet  # noqa: E402
+from kit.stone import rock  # noqa: E402
+from kit.wood import beam_inside_out as beam, board, sawn  # noqa: E402
 
 RED, RUST = "c4483a", "b5623a"
 SKY, SKY_DARK = "7fb2cc", "4f86a8"
@@ -34,116 +35,6 @@ def save(m, name):
 
 
 # --- Shared parts --------------------------------------------------------------------------
-
-def tone(color, shade=1):
-    return mul(paint(color) if isinstance(color, str) else color, shade)
-
-
-def wander(*p):
-    """A slow, smooth wobble from -1 to 1, for edges and colors that no hand would keep even."""
-    a = sum(q*k for q, k in zip(p, (3.1, 4.7, 2.3)))
-    return .5*sin(a)+.3*sin(2.3*a+1.7)+.2*sin(4.1*a+.6)
-
-
-def sheet(m, rows, columns, point, color, wraps=True, back=None):
-    """A surface from a function of two shares. "back" adds an underside this far below, darker."""
-    def lay(shift, shade, flipped):
-        grid = []
-        for i in range(rows+1):
-            row = []
-            for j in range(columns if wraps else columns+1):
-                u, v = i/rows, j/columns
-                p = point(u, v)
-                if shift:
-                    e = .004
-                    across = sub(point(u, v+e if v < .5 else v), point(u, v if v < .5 else v-e))
-                    ahead = sub(point(u+e if u < .5 else u, v), point(u if u < .5 else u-e, v))
-                    n = cross(across, ahead)
-                    if sum(k*k for k in n) > 1e-18:
-                        p = add(p, mul(unit(n), -shift))
-                row.append(m.point(p, tone(color(u, v), shade)))
-            grid.append(row)
-        for low, high in zip(grid, grid[1:]):
-            for j in range(columns):
-                a, b, c, d = low[j], low[(j+1) % len(low)], high[(j+1) % len(high)], high[j]
-                m.faces += [(a, c, b), (a, d, c)] if flipped else [(a, b, c), (a, c, d)]
-        return grid
-    front = lay(0, 1, False)
-    if back is not None:
-        lay(back, .78, True)
-    return front
-
-
-def blade(m, root, tip, width, color, up=Y, curl=.12, fold=.25, veins=5, teeth=0.0, point=1.0, rows=12, columns=8, heart=.0):
-    """A leaf or petal with a pale midrib, side veins and a cupped face. "point" sharpens its tip."""
-    along = sub(tip, root)
-    length = sqrt(sum(k*k for k in along))
-    along = unit(along)
-    across = unit(cross(along, up))
-    out = cross(across, along)
-    base = tone(color)
-
-    def wide(t):
-        body = sin(pi*min(1, t**(.62+.1*point)*(.97)+.03))**(.62+.28*point)
-        return width*(body+heart*max(0, 1-t*5))
-
-    def place(t, v):
-        s = 2*v-1
-        saw = 1+teeth*(abs(((t*veins*2.2) % 1)-.5)*2-.5) if teeth and abs(s) > .9 else 1
-        w = wide(t)*s*saw
-        rise = curl*length*(sin(pi*t*.9)-.55*t*t)+fold*abs(w)+.018*length*sin(7*t+3*s)*abs(s)
-        return add(root, mul(along, length*t), mul(across, w), mul(out, rise))
-
-    def shade(t, v):
-        s = abs(2*v-1)
-        rib = max(0, 1-s*6)
-        vein = max(0, cos(tau*(veins*(t-.24*s)))) ** 7*(1-s*.6) if veins else 0
-        return mul(base, .86+.13*t+.2*rib+.13*vein*(s > .1)-.1*s*s+.05*wander(root[0]*9, t*2, s))
-    sheet(m, rows, columns, place, shade, False, back=.0035)
-
-
-def bend(points, steps=4):
-    """A curve through all the points, so that a cord never has a corner."""
-    out = []
-    for i in range(len(points)-1):
-        a, b, c, d = (points[max(0, min(len(points)-1, i+k))] for k in (-1, 0, 1, 2))
-        for k in range(steps):
-            t = k/steps
-            out.append(tuple(.5*(2*q+(r-p)*t+(2*p-5*q+4*r-s)*t*t+(3*q-p-3*r+s)*t**3) for p, q, r, s in zip(a, b, c, d)))
-    return out+[points[-1]]
-
-
-def turf(m, point, rows, columns, wraps=False, high=.05, clumps=60, seed=0.0, edge=None):
-    """A cushion of moss over a surface: many small domes that have grown together.
-
-    "edge" says how close a place is to the rim, from 0 at the rim to 1 well inside.
-    """
-    spots = [((i*.7549+seed) % 1, (i*.5698+seed*.7) % 1, .75+.5*((i*.389) % 1)) for i in range(clumps)]
-    e = .01
-
-    def swell(u, v):
-        best = 9
-        for a, b, k in spots:
-            dv = abs(v-b)
-            if wraps:
-                dv = min(dv, 1-dv)
-            best = min(best, ((u-a)**2+dv*dv)/k)
-        return sqrt(max(0, 1-best*clumps*.85))
-
-    def place(u, v):
-        p = point(u, v)
-        n = cross(sub(point(u, min(1, v+e)), point(u, max(0, v-e))), sub(point(min(1, u+e), v), point(max(0, u-e), v)))
-        rim = edge(u, v) if edge else 1
-        size = sum(k*k for k in n)
-        n = mul(n, 1/sqrt(size)) if size > 1e-14 else Y
-        return add(p, mul(n, high*(.25+.75*swell(u, v))*min(1, max(-.2, rim))))
-
-    def shade(u, v):
-        h = swell(u, v)
-        fleck = wander(83*u, 71*v, 5)
-        return mul(mix(tone("56702f"), tone("9db257"), .2+.6*h+.2*wander(9*u, 7*v, seed)), .94+.13*fleck)
-    sheet(m, rows, columns, place, shade, wraps)
-
 
 def tube(m, points, radius, color, n=9, tip=None, ref=X, mark=None, seed=.4):
     """A stem or rod that is a little uneven. "tip" is its radius at the far end."""
@@ -205,20 +96,6 @@ def barrel_tub(m, r=.5, height=.24):
 def out_from(p, other, far):
     """A point pushed away from the one across the middle."""
     return add(p, mul(unit(sub(p, other)), far))
-
-
-def lash(m, around, r, color=ROPE, n=30):
-    """One turn of rope around anything. "around" gives the points of the loop for a share of it."""
-    path = [around(i/n) for i in range(n)]
-    middle = tuple(sum(p[k] for p in path)/n for k in range(3))
-    side = unit(cross(sub(path[0], middle), sub(path[n//4], middle)))
-
-    def twist(t, v):
-        i = round(t*n) % n
-        out, a = unit(sub(path[i], middle)), -tau*v
-        k = r*(1+.12*cos(2*a-i*1.3))
-        return add(path[i], mul(out, k*cos(a)), mul(side, k*sin(a)))
-    sheet(m, n, 10, twist, lambda t, v: tone(color, .92+.14*cos(2*tau*v-round(t*n)*1.3)))
 
 
 def nest(m, count=9, reach=.37):
@@ -1465,7 +1342,7 @@ def scene_frame():
         return (v-.5)*1.12, 1.425-t*(.07+.06*sin(pi*k)**.7), .05+.012*sin(v*38)*t
     sheet(m, 10, 90, lambda t, v: drape(1-t, v), lambda t, v: mul(tone(RED if int(min(v*6, 5.99)) % 2 else "f0ddb8"), .95+.08*sin(v*38)-.1*(t < .15)), False, back=.006)
     m.plane((0, 1.48, .076))
-    from boundaries import flower
+    from kit.plants import flower
     flower(m, 0, 0, 0, .062, CREAM)
     for s in (-1, 1):
         for k in (.17, .31):

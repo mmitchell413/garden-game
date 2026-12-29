@@ -1,10 +1,11 @@
 """Rebuild the two wildlife shelters with python tools/models/habitats.py."""
 from math import cos, sin, tau
-from garden_kit import O, Z
-from cottage import Relief
-from market import OAK, HONEY, DARK, CREAM, oval
-from structures import collar, save, ROPE
-from boundaries import flower, sprig
+from kit.core import O, Z
+from kit.files import save
+from kit.palette import CREAM, DARK, HONEY, OAK, ROPE
+from kit.plants import flower, sprig
+from kit.relief import Relief
+from kit.shapes import collar, small_oval as oval
 
 
 def hotel():

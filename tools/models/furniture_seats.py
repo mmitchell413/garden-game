@@ -9,22 +9,18 @@ from pathlib import Path
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from boundaries import flower, sprig  # noqa: E402
-from cottage import Relief  # noqa: E402
-from cozy import shelf_fungus, trunk  # noqa: E402
-from decorations import ball, beam, bloom, board, flat, hoop, side_on, weaver  # noqa: E402
-from decorations_finds import cane  # noqa: E402
-from decorations_more import put, spin  # noqa: E402
-from furniture import acorn_mark, berry_mark, clean, rose_mark, sewn  # noqa: E402
-from furniture import (BRICK, CREAM, DARK, HONEY, LINEN, MULBERRY, MUSTARD, OAK, PINE, ROSE, SAGE, SLATE, STOUT, TAPER, TEAL, TURNED, WALNUT,  # noqa: E402
-                       bowed, cushion, grained, pad, patched, piping, plainly, planks, run, rush, seam_flower, shaped, span, striped, tone,
-                       turned, turned_feet, vine, disc)
-from garden_kit import O, X, Y, Z, add, cross, mul, paint, sub, unit  # noqa: E402
-from gathering import WILLOW, WILLOW_DARK, grass, moss  # noqa: E402
-from outings import bend, blade, sheet, turf, wander  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import BRASS, ROPE, collar, save  # noqa: E402
-from wildlife import plume  # noqa: E402
+from kit.cloth import cushion, pad, patched, piping, rush, seam_flower, sewn, striped  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, mix, mul, paint, smooth, tone, unit  # noqa: E402
+from kit.files import run, save  # noqa: E402
+from kit.marks import clean, grained, plainly  # noqa: E402
+from kit.motifs import acorn_mark, berry_mark, rose_mark, vine  # noqa: E402
+from kit.palette import BRASS, BRICK, CREAM, DARK, HONEY, LINEN, MUSTARD, OAK, PINE, ROPE, ROSE, SAGE, TEAL, WALNUT  # noqa: E402
+from kit.place import bend, disc, put, side_on, span, spin, wander  # noqa: E402
+from kit.plants import blade, flower, grass, moss, shelf_fungus, sprig, turf  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.shapes import ball, collar, hoop, shaped, sheet  # noqa: E402
+from kit.stone import hollow_trunk as trunk  # noqa: E402
+from kit.wood import STOUT, TAPER, TURNED, beam_inside_out as beam, board, bowed, cane, planks, turned, turned_feet  # noqa: E402
 
 
 def leaning(foot, lean):

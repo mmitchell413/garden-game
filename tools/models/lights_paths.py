@@ -16,17 +16,18 @@ import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 from mathutils import noise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief  # noqa: E402
-from decorations import ball, hoop  # noqa: E402
 from decorations_finds import line_path  # noqa: E402
-from decorations_more import put, spin  # noqa: E402
-from fairy_garden import HAZEL, PEBBLES, acorn_cap, aim, bind, cord, cushion_moss, grassy, leaf_litter, pebble, skin, tuft, twig  # noqa: E402
-from furniture import clean, plainly, run  # noqa: E402
-from garden_kit import O, X, Y, Z, add, cross, finer, mul, sub, unit  # noqa: E402
-from gathering import WILLOW, WILLOW_DARK  # noqa: E402
-from outings import bend, blade, sheet, tone, wander  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import ROPE, save  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, finer, mix, mul, smooth, sub, tone, unit  # noqa: E402
+from kit.files import run, save  # noqa: E402
+from kit.marks import clean, plainly  # noqa: E402
+from kit.palette import HAZEL, PEBBLES, ROPE, WILLOW, WILLOW_DARK  # noqa: E402
+from kit.place import aim, bend, put, spin, wander  # noqa: E402
+from kit.plants import acorn_cap, blade, cushion_moss, grass_tuft as tuft, grassy, leaf_litter  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.rope import bind, cord  # noqa: E402
+from kit.shapes import ball, hoop, sheet, skin  # noqa: E402
+from kit.stone import pebble  # noqa: E402
+from kit.wood import twig  # noqa: E402
 
 GLOW = "ffd288"
 GRASS = ("7fa84a", "8fb552", "739a42")

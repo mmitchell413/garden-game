@@ -13,13 +13,12 @@ from pathlib import Path
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from boundaries import flower, sprig  # noqa: E402
-from cottage import Relief  # noqa: E402
-from decorations import beam, board  # noqa: E402
-from garden_kit import O, X, Y, Z, add, mul, paint  # noqa: E402
-from market import CREAM, oval  # noqa: E402
-from outings import sheet, tone, wander  # noqa: E402
-from sculpted import GOLDEN, smooth  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, mul, paint, smooth, tone  # noqa: E402
+from kit.palette import CREAM  # noqa: E402
+from kit.place import wander  # noqa: E402
+from kit.plants import flower, sprig  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.shapes import sheet, small_oval as oval  # noqa: E402
 
 WOOD, HONEY, LINEN = "85593f", "b98352", "f8e6c4"
 

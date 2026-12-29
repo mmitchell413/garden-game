@@ -4,7 +4,7 @@ from random import Random
 import struct
 import zlib
 
-from garden_kit import Model, OUT, paint, Z
+from kit.core import OUT, Z, Model, paint
 
 rng = Random(123)
 rand = rng.uniform

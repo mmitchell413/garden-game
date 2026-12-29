@@ -8,11 +8,11 @@ Coordinates are Godot's Y-up frame in metres. MarketGreen stands the table flat 
 from math import cos, exp, pi, sin, tau
 from random import Random
 
-from boundaries import sprig
-from cottage import Relief
-from garden_kit import O, X, Y, Z, cross, mul, paint, sub, unit
-from interiors import LEAF, LEAF_DEEP, LEAF_NEW, Art, add, flat_circle, lin, mix
-from market import oval
+from interiors import LEAF, LEAF_DEEP, LEAF_NEW, Art, flat_circle, lin
+from kit.core import O, X, Y, Z, add, cross, mix, mul, paint, sub, unit
+from kit.plants import sprig
+from kit.relief import Relief
+from kit.shapes import small_oval as oval
 
 TOP = .446
 # Where the roots run out: (compass angle, reach, half width).

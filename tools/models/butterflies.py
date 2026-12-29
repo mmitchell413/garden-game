@@ -1,10 +1,12 @@
 """A willow net, path flowers and a tiny butterfly refuge."""
 from math import sin, cos, tau, pi, sqrt
-from garden_kit import Model, add, mul
-from cottage import Relief
-from structures import save, collar, oval, O, X, Y, Z, TEAL, OAK, BRASS, ROPE, CREAM, flower
-from wildlife import plume, blossom
-from boundaries import hood_tiles
+from kit.core import O, Y, Z, add, mul
+from kit.files import save
+from kit.palette import BRASS, CREAM, OAK, ROPE, TEAL
+from kit.plants import blossom, flower, plume
+from kit.relief import Relief
+from kit.shapes import collar, small_oval as oval
+from kit.wood import hood_tiles
 
 m=Relief()
 for i in range(8):

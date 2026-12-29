@@ -1,9 +1,11 @@
 """Carve the mooncap trail and its matching garden lantern."""
 from math import sin, cos, tau, pi
-from cottage import Relief
-from garden_kit import mul, paint
-from outings import blade, moss, sheet, smooth
-from structures import save, collar, O, Z, BRASS, OAK, CREAM, TEAL, oval, flower
+from kit.core import O, Z, mul, paint, smooth
+from kit.files import save
+from kit.palette import BRASS, CREAM, OAK, TEAL
+from kit.plants import blade, flower, moss
+from kit.relief import Relief
+from kit.shapes import collar, sheet, small_oval as oval
 
 def cap(m, x, y, z, r):
     # Bake the cream markings into the curved cap for both lamp and trail materials.

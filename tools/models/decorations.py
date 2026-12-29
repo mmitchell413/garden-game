@@ -15,150 +15,17 @@ from mathutils import noise
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from boundaries import flower, sprig  # noqa: E402
-from cottage import Relief  # noqa: E402
-from garden_kit import O, X, Y, Z, add, cross, mul, paint, sub, unit  # noqa: E402
-from gathering import CLAY, CLAY_DARK, MOSS, WILLOW, WILLOW_DARK, grass, moss, pinecone, sawn, stone  # noqa: E402
-from market import CREAM, DARK, HONEY, OAK  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import BRASS, ROPE, TEAL, collar, save  # noqa: E402
-from wildlife import oval, plume  # noqa: E402
-
-SAGE, GOLD, BRICK, LEAF = "7d9472", "e3aa4c", "b9503c", ("6f9345", "8fae50", "7da04a")
-EARTH = "5d4538"
-DOWN = mul(Z, -1)
-WATER = "86b0b4"
-
-
-# --- Shared parts --------------------------------------------------------------------------
-
-def ball(m, at, radii, color, n=20):
-    """0 is for berries, too small to need more sides."""
-    oval(m, at, radii, color, n or 8)
-
-
-def flat(m, height=0):
-    """Work on a level surface, seen from above. Up on the plane is away from the viewer."""
-    m.plane((0, height, 0), X, DOWN)
-
-
-def side_on(m, x):
-    """Work on an upright plane that faces +X. Across the plane is towards -Z."""
-    m.plane((x, 0, 0), DOWN, Y)
-
-
-def board(m, x, y, w, h, back, front, color, seed, grain="board", r=.03):
-    first = len(m.points)
-    m.block(x, y, w, h, back, front, color, r, closed=True)
-    if grain:
-        m.mark(grain, first, seed % 1)
-
-
-def beam(m, a, b, width, depth, color, seed, grain="upright", face=Z):
-    """A squared timber between two points, with worn edges."""
-    along = unit(sub(b, a))
-    across = unit(cross(along, face))
-    out = cross(across, along)
-    first = len(m.points)
-    rings = []
-    for t, k, shade in ((0, .84, .66), (.03, 1, .94), (.35, .985, 1), (.68, 1.01, .97), (.97, 1, 1.04), (1, .86, .9)):
-        p = add(mul(a, 1-t), mul(b, t))
-        ring = []
-        for u, v in ((-1, -.7), (-.7, -1), (.7, -1), (1, -.7), (1, .7), (.7, 1), (-.7, 1), (-1, .7)):
-            q = add(p, mul(across, u*width*.5*k), mul(out, v*depth*.5*k))
-            ring.append(m.point(q, paint(color, shade*(1+.05*v))))
-        rings.append(ring)
-    for low, high in zip(rings, rings[1:]):
-        m.strip(low, high)
-    m.cap(rings[0][::-1])
-    m.cap(rings[-1])
-    if grain:
-        m.mark(grain, first, seed % 1)
-
-
-def hoop(m, path, color, n=7, ref=Y):
-    """A rope or rod that closes on itself without a seam. Rows are (centre, radius, shade).
-    "ref" is roughly the axis it goes around."""
-    rings = []
-    for i, (p, r, shade) in enumerate(path):
-        along = unit(sub(path[(i+1) % len(path)][0], path[i-1][0]))
-        side = unit(cross(along, ref))
-        up = cross(side, along)
-        rings.append([m.point(add(p, mul(up, r*cos(k*tau/n)), mul(side, r*sin(k*tau/n))), paint(color, shade)) for k in range(n)])
-    for i in range(len(rings)):
-        m.strip(rings[i-1], rings[i])
-
-
-def weaver(m, points, r, color, phase=0, wave=.012, n=7, way=None, closed=False):
-    """One willow rod that goes over and under the ribs. "way" is where over is at each point.
-
-    A closed one goes all around, and needs an even number of points."""
-    path = []
-    count = len(points)
-    for i, p in enumerate(points):
-        over = way(p) if way else Y
-        side = (-1)**(i+phase)
-        path.append((add(p, mul(over, wave*side)), r, .99+.07*side))
-        if i == count-1 and not closed:
-            break
-        # Between two ribs the rod passes the middle, on a curve through its neighbors.
-        a, b, c = (points[i-1], points[(i+1) % count], points[(i+2) % count]) if closed else (points[max(i-1, 0)], points[i+1], points[min(i+2, count-1)])
-        path.append((tuple((9*(u+v)-s-t)/16 for s, u, v, t in zip(a, p, b, c)), r, .96))
-    if closed:
-        hoop(m, path, color, n)
-    else:
-        m.sweep(path, color, n, Y if not way else X)
-
-
-def patch(m, rings, color, shades, out):
-    """A round patch from its middle outwards. "out" is roughly the way it faces."""
-    rows = [[m.point(p, paint(color, shade)) for p in ring] for ring, shade in zip(rings, shades)]
-    faces = []
-    for low, high in zip(rows, rows[1:]):
-        for i in range(len(low)):
-            faces += [(low[i-1], low[i], high[i]), (high[i], high[i-1], low[i-1])]
-    faces += [(rows[0][0], rows[0][i], rows[0][i-1]) for i in range(2, len(rows[0]))]
-    q = rings[-1][0]
-    is_out = sum(u*v for u, v in zip(cross(sub(rings[-2][0], rings[-2][-1]), sub(q, rings[-2][-1])), out)) > 0
-    m.faces.extend(faces if is_out else [face[::-1] for face in faces])
-
-
-def bloom(m, at, facing, r, color, sunflower=False):
-    facing = unit(facing)
-    across = unit(cross(Y, facing)) if abs(facing[1]) < .95 else X
-    m.plane(at, across, cross(facing, across))
-    flower(m, 0, 0, 0, r, color, sunflower)
-    m.plane()
-
-
-def marigold(m, at, facing, r, color):
-    """A full, ruffled head: rings of petals that stand up more towards the middle."""
-    facing = unit(facing)
-    across = unit(cross(Y, facing)) if abs(facing[1]) < .95 else X
-    up = cross(facing, across)
-    for row, (count, out, rise, size) in enumerate(((8, 1, .12, .46), (6, .72, .38, .46), (4, .34, .6, .42))):
-        for i in range(count):
-            a = i*tau/count+row*.5
-            way = add(mul(across, cos(a)), mul(up, sin(a)))
-            tip = add(at, mul(way, r*out*(1+.06*sin(5*i+row))), mul(facing, r*rise))
-            root = add(at, mul(way, r*out*.25), mul(facing, r*rise*.55))
-            plume(m, root, tip, r*size, color[row % 2], normal=facing, thickness=.35, distant=True)
-
-
-def pot(m, at, axis, r, height, color=CLAY, trim=None, earth=True):
-    """A turned pot with a thick lip. "at" is the middle of its foot."""
-    axis = unit(axis)
-    ref = X if abs(axis[0]) < .8 else Y
-    m.profile(at, [(0, r*.55, .6), (.012, r*.62, .85), (height*.3, r*.75, .95), (height*.72, r*.9, 1), (height*.75, r*1.02, .84),
-                   (height*.79, r*1.08, 1.05), (height*.95, r*1.1, 1.1), (height, r*1.04, 1.14), (height*.985, r*.92, .86), (height*.8, r*.86, .5)],
-              color, 26, axis=axis, ref=ref, caps=False)
-    # Closed below, with a hole for the water.
-    m.profile(at, [(.0005, r*.56, .7), (.003, r*.5, .7)], color, 26, axis=axis, ref=ref)
-    m.profile(at, [(-.001, r*.13, .35), (.002, r*.13, .35)], EARTH, 12, axis=axis, ref=ref)
-    m.profile(at, [(height*.8, r*.87, .8), (height*.84, r*.5, 1), (height*.85, r*.02, 1.05)] if earth else [(.02, r*.6, .5), (.022, r*.02, .5)],
-              EARTH, 18, axis=axis, ref=ref)
-    if trim:
-        collar(m, add(at, mul(axis, height*.52)), r*.845, height*.06, trim, axis, 26)
+from kit.core import DOWN, GOLDEN, O, X, Y, Z, add, cross, mix, mul, paint, smooth, sub, unit  # noqa: E402
+from kit.files import save  # noqa: E402
+from kit.palette import BRASS, BRICK, CLAY, CREAM, DARK, DEEP_SAGE as SAGE, EARTH, GOLD, HONEY, LEAF, OAK, ROPE, TEAL, WATER, WILLOW, WILLOW_DARK  # noqa: E402
+from kit.place import flat, side_on  # noqa: E402
+from kit.plants import bloom, flower, grass, marigold, moss, pinecone, plume, sprig  # noqa: E402
+from kit.pottery import pot  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.rope import weaver  # noqa: E402
+from kit.shapes import ball, collar, hoop, patch  # noqa: E402
+from kit.stone import stone  # noqa: E402
+from kit.wood import beam_inside_out as beam, board, sawn  # noqa: E402
 
 
 # --- Seats ---------------------------------------------------------------------------------

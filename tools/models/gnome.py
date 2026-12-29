@@ -1,7 +1,7 @@
 """Build the modular gnome meshes alongside the garden kit. Run with Python 3.10+.
 The other clothes, and the arms and legs under them, are in clothing.py."""
 from math import cos, sin, pi, exp, sqrt
-from garden_kit import Model, X, Y, Z, O, add, mul, paint
+from kit.core import O, X, Y, Z, Model, add, mul, paint
 
 WHITE = "ffffff"
 

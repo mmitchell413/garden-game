@@ -1,10 +1,11 @@
 """The neighbors' keepsakes and the Grand Botanical Garden bell."""
 from math import sin,cos,tau,pi
-from cottage import Relief
-from garden_kit import add, cross, mul, paint, sub, unit
-from market import save,oval,OAK,DARK,HONEY,CREAM,BRASS,flower,sprig
-from structures import collar,O,X,Y,Z,ROPE,TEAL
-from wildlife import plume
+from kit.core import O, X, Y, Z, add, cross, mul, paint, sub, unit
+from kit.palette import BRASS, CREAM, DARK, HONEY, OAK, ROPE, TEAL
+from kit.plants import flower, plume, sprig
+from kit.relief import Relief
+from kit.shapes import collar, small_oval as oval
+from market import save
 
 m=Relief()
 collar(m,(0,.048,0),.478,.092,'5791aa',n=24)

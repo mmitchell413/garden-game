@@ -2,10 +2,11 @@
 from math import cos, sin, pi, tau, copysign
 from random import Random
 
-from garden_kit import O, X, Y, Z, OUT, add, mul, unit, paint
-from cottage import Relief
-from market import oval, HONEY, OAK, DARK, CREAM, BRASS
-from boundaries import sprig, flower
+from kit.core import O, OUT, X, Y, Z, add, mul, paint, unit
+from kit.palette import BRASS, CREAM, DARK, HONEY, OAK
+from kit.plants import flower, sprig
+from kit.relief import Relief
+from kit.shapes import small_oval as oval
 from steps import steps
 
 IRON = "525363"

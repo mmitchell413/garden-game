@@ -9,11 +9,11 @@ from pathlib import Path
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief  # noqa: E402
-from decorations import CLAY, ball  # noqa: E402
-from garden_kit import O, add, mul, sub, unit  # noqa: E402
-from market import HONEY  # noqa: E402
-from structures import BRASS, ROPE, collar, save  # noqa: E402
+from kit.core import O, add, mul, sub, unit  # noqa: E402
+from kit.files import save  # noqa: E402
+from kit.palette import BRASS, CLAY, HONEY, ROPE  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.shapes import ball, collar  # noqa: E402
 
 PAINT = "f6f4ee"
 

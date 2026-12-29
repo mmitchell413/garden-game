@@ -1,9 +1,10 @@
 """The animals of Prairie Rise. See critter.py, and the files for birds, mammals and bugs, whose
 builds they share."""
-from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
+from critter import Creature, Vector, atan2, blend, cos, dabs, pi, sin, sqrt, tau
 from fauna_birds import Bird, disc, owl_face, songbird, woodpecker
 from fauna_bugs import SIDES, Bug, grasshopper, ladybug
 from fauna_mammals import Mammal, digger, flecks, fur, hare, mouse
+from kit.core import smooth, tone
 
 
 # --- Birds ----------------------------------------------------------------------------------------

@@ -1,11 +1,11 @@
 """Hand-painted prizes for the four seasonal garden walks."""
 from math import sin, cos, pi
-from garden_kit import O, Y, Z
-from cottage import Relief
-from wildlife import oval
-from market import OAK, HONEY, DARK, CREAM
-from boundaries import flower, sprig
-from structures import save, collar, BRASS, ROPE
+from kit.core import O, Y, Z
+from kit.files import save
+from kit.palette import BRASS, CREAM, DARK, HONEY, OAK, ROPE
+from kit.plants import flower, sprig
+from kit.relief import Relief
+from kit.shapes import collar, oval
 
 TEAL, RED, GOLD = '316e67', 'c04432', 'f5b531'
 

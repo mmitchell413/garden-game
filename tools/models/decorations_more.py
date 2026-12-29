@@ -1,6 +1,6 @@
 """Build the crafted decorations of the second batch: swings, stoves, willow work, stonework and pots.
 
-Shares its parts with decorations.py, and is run the same way:
+Its shared parts are in the kit, see docs/modeling.md. Run it like decorations.py:
     blender --background --python tools/models/decorations_more.py
 Add -- NAME [NAME ...] to build only some. Run finish.py with the same names afterwards.
 
@@ -13,129 +13,21 @@ from pathlib import Path
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from boundaries import flower, sprig  # noqa: E402
-from cottage import Relief  # noqa: E402
-from decorations import (BRICK, CLAY, EARTH, GOLD, LEAF, SAGE, WATER, ball, beam, bloom, board, flat, hoop, marigold,  # noqa: E402
-                         patch, weaver)
-from garden_kit import O, X, Y, Z, add, cross, mul, paint, sub, unit  # noqa: E402
-from gathering import CLAY_DARK, WILLOW, WILLOW_DARK, grass, moss, pinecone, sawn, stone  # noqa: E402
-from market import CREAM, DARK, HONEY, OAK  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import BRASS, ROPE, TEAL, collar, save  # noqa: E402
-from wildlife import plume  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, mix, mul, mul_hex, paint, smooth, sub, unit  # noqa: E402
+from kit.files import save  # noqa: E402
+from kit.palette import (BARK, BRASS, BRICK, CLAY, CONE, CREAM, DARK, DEEP_SAGE as SAGE, EARTH, GOLD, HONEY, LEAF, OAK, ROPE, TEAL, WATER,  # noqa: E402
+                         WILLOW, WILLOW_DARK)
+from kit.place import circle as ring, flat, put, spin  # noqa: E402
+from kit.plants import bloom, flower, grass, moss, pansy, pinecone, plume, sprig, strawberry, tuft  # noqa: E402
+from kit.pottery import cup, soil  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.rope import weaver  # noqa: E402
+from kit.shapes import ball, collar, hoop  # noqa: E402
+from kit.stone import rock, stone  # noqa: E402
+from kit.wood import bark_round, beam_inside_out as beam, board, sawn  # noqa: E402
 
-BARK = "85563a"
 SOOT = "3d2f2e"
 GLAZE = "efe0c2"
-CONE = ("9b6238", "b5774a", "86522f")
-
-
-# --- Shared parts --------------------------------------------------------------------------
-
-def spin(axis, angle):
-    """A turn about an axis, as a function on points."""
-    k = unit(axis)
-    c, s = cos(angle), sin(angle)
-
-    def turn(p):
-        along = sum(a*b for a, b in zip(k, p))
-        return add(mul(p, c), mul(cross(k, p), s), mul(k, along*(1-c)))
-    return turn
-
-
-def put(m, part, at=O, *turns, size=1):
-    """Set a finished part into a larger model. Turns go in the order they are given."""
-    first = len(m.points)
-
-    def move(p):
-        for turn in turns:
-            p = turn(p)
-        return p
-    for i, (p, color) in enumerate(zip(part.points, part.colors)):
-        m.point(add(at, move(mul(p, size))), color)
-        if i in part.regions:
-            m.regions[first+i] = part.regions[i]
-        if i in part.normals:
-            m.normals[first+i] = move(part.normals[i])
-    m.faces.extend(tuple(first+k for k in face) for face in part.faces)
-
-
-def rock(m, at, size, seed, *turns, triangles=150, **kw):
-    """A stone that is turned before it is laid."""
-    part = Relief()
-    if "tones" in kw:
-        kw["tones"] = (*kw["tones"], kw["tones"][0])
-    stone(part, O, size, seed, triangles, **kw)
-    put(m, part, at, *turns)
-
-
-def ring(center, axis, r, count, start=0):
-    """Points on a circle around an axis."""
-    axis = unit(axis)
-    side = unit(cross(axis, X if abs(axis[0]) < .8 else Y))
-    up = cross(side, axis)
-    return [add(center, mul(side, r*cos(start+i*tau/count)), mul(up, r*sin(start+i*tau/count))) for i in range(count)]
-
-
-def soil(m, center, r, height=.03, color=EARTH):
-    """A domed, crumbly fill for a pot."""
-    x, y, z = center
-
-    def crumbs(p, a, row, tint):
-        k = 1+.03*sin(5*a+row)
-        return (x+(p[0]-x)*k, p[1]+.006*sin(7*a+3*row), z+(p[2]-z)*k), mul(tint, 1+.09*sin(9*a+2*row))
-    m.profile(center, [(-.01, r, .7), (height*.5, r*.72, .9), (height*.9, r*.36, 1), (height, r*.03, 1.05)], color, 18, deform=crumbs, caps=False)
-
-
-def tuft(m, root, reach, height, count, width=.02, colors=LEAF, start=0):
-    """Leaves that arch out from one point."""
-    for i in range(count):
-        a = start+i*GOLDEN
-        k = .45+.55*((i*.618) % 1)
-        plume(m, root, add(root, (reach*k*cos(a), height*(1.15-.6*k), reach*k*sin(a))), width, colors[i % len(colors)],
-              normal=unit((cos(a), .6, sin(a))), distant=True)
-
-
-def pansy(m, at, facing, r, color, eye="4a3050"):
-    """Two petals behind, two at the sides and a broad one in front, around a dark eye."""
-    facing = unit(facing)
-    across = unit(cross(Y, facing)) if abs(facing[1]) < .95 else X
-    m.plane(at, across, cross(facing, across))
-    pale = "f3e3b6"
-    for a, out, long, wide, tone, z in ((1.05, .5, .52, .5, color, 0), (2.09, .5, .52, .5, color, 0), (-.2, .5, .5, .44, pale, .006), (pi+.2, .5, .5, .44, pale, .006),
-                                        (-pi/2, .5, .56, .62, pale, .011)):
-        sprig(m, r*out*cos(a), r*out*sin(a), z, a, r*long, r*wide, tone, r*.16)
-    m.cap([m.point(m.pos(r*.55*cos(-i*tau/12), r*.6*sin(-i*tau/12), -.003), paint(color if sin(-i*tau/12) > -.2 else pale, 1)) for i in range(12)])
-    sprig(m, 0, -r*.12, .018, -pi/2, r*.3, r*.3, eye, r*.12)
-    sprig(m, 0, 0, .025, 0, r*.12, r*.12, "ffcd46", r*.1)
-    m.plane()
-
-
-def bark_round(m, r, height, color=BARK, foot=1.18, seed=0, n=28, y=-.03):
-    """A length of trunk that stands on its end, with a sawn top."""
-    def ridges(p, a, row, tint):
-        k = 1+.035*sin(3*a+seed)+.025*sin(7*a+2*seed)+(.05*max(0, sin(5*a+seed)) if row < 3 else 0)
-        return (p[0]*k, p[1], p[2]*k), mul(tint, 1+.08*sin(11*a+row))
-    first = len(m.points)
-    m.profile(O, [(y, r*foot*1.04, .62), (.03, r*foot, .85), (height*.25, r*1.06, .94), (height*.6, r*.99, 1), (height-.035, r*1.01, .98), (height-.006, r*.97, .85)],
-              color, n, deform=ridges, caps=False)
-    m.mark("log_bark", first)
-    m.profile(O, [(height-.03, r*1.02, .6), (height-.0125, r*1.0, .8), (height-.0125, .003, .9)], "b98a56", n, deform=ridges, caps=False)
-    sawn(m, (0, height-.012, 0), r*1.04, seed, Y, "dcaa6c")
-
-
-def mul_hex(color, shade):
-    return "".join("%02x" % round(255*c) for c in paint(color, shade))
-
-
-def cup(m, at, r, color, tea=True, handle=0.0):
-    x, y, z = at
-    m.profile(at, [(0, r*.55, .7), (r*.12, r*.66, .9), (r*.6, r*.95, 1), (r*1.35, r, 1.06), (r*1.42, r*.95, 1.12), (r*1.36, r*.86, .85), (r*1.1, r*.84, .66)],
-              color, 18, caps=False)
-    m.profile(at, [(r*1.15, r*.87, .9), (r*1.17, r*.45, 1), (r*1.175, r*.02, 1)],
-              "8a4f2c" if tea else mul_hex(color, .62), 18, caps=False)
-    out = (cos(handle), 0, sin(handle))
-    m.sweep([(add(at, mul(out, r*(.9+.62*sin(k*pi/6))), (0, r*(1.12-.14*k), 0)), r*.13, 1) for k in range(7)], color, 7, cross(Y, out), soften=True)
 
 
 # --- Seats and tables ----------------------------------------------------------------------
@@ -656,18 +548,6 @@ def hanging_basket():
         m.cord([(.06*cos(a), y0+.03, .06*sin(a)), at], .0045, LEAF[0], 5)
         bloom(m, at, (cos(a), .7, sin(a)), .043, ("e8792c", "f0a53c", "d9542f")[i % 3])
     save(m, "hanging_basket_pot")
-
-
-def strawberry(m, at, size, facing=Z):
-    m.profile(add(at, (0, -size*1.25, 0)), [(0, size*.05, .85), (size*.12, size*.3, .92), (size*.5, size*.68, 1), (size*.95, size*.82, 1.03), (size*1.2, size*.6, 1), (size*1.27, size*.1, .95)], "cf3f38", 14)
-    for i in range(5):
-        a = i*tau/5
-        plume(m, at, add(at, (size*.75*cos(a), -size*.12, size*.75*sin(a))), size*.22, LEAF[2], normal=Y, distant=True)
-    for i in range(12):
-        a = i*GOLDEN
-        h = .25+.75*((i+.5)/12)
-        r = size*(.78 if h > .55 else .42+.6*h)
-        ball(m, add(at, (r*cos(a), size*(-1.25+1.0*h), r*sin(a))), (size*.055, size*.08, size*.055), "f3d27a", 0)
 
 
 def trefoil(m, root, tip, size, color):

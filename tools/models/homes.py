@@ -2,8 +2,9 @@
 from math import atan2, cos, sin, pi, tau, sqrt, hypot
 from random import Random
 
-from garden_kit import OUT, X, Y, Z, O, add, mul, unit, paint
-from cottage import Relief, arch, surround, flowers, shingle
+from cottage import arch, flowers, shingle, surround
+from kit.core import O, OUT, X, Y, Z, add, mul, paint, unit
+from kit.relief import Relief
 
 rng = Random(73)
 rand = rng.uniform
