@@ -127,9 +127,9 @@
 		"name": "log stool", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[0, 0.5, 0, 0]], "foot": [0.7, 0.6], "leans": true,
 		"cost": 0, "craft": {"wood": 3}, "note": "A round of oak with a mossy cushion. Just the right height for a gnome."
 	},
-	"fire_ring": {
-		"name": "fire ring", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "foot": [1.05, 1.05], "leans": true,
-		"cost": 0, "craft": {"stone": 5, "wood": 2, "pinecone": 2}, "note": "A ring of warm stones. It lights itself at dusk, and it is only ever cozy."
+	"stone_lantern": {
+		"name": "stone lantern", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "tall": 1.2, "foot": [0.7, 0.7],
+		"cost": 0, "craft": {"stone": 7, "pinecone": 1}, "note": "A little stone house for a light, which wakes up at dusk."
 	},
 	"stone_bath": {
 		"name": "birdbath", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "foot": [0.8, 0.8],
@@ -184,9 +184,9 @@
 		"name": "picnic table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "tall": 0.75, "top": [1.62, 0.7, 0.62], "seats": [[-0.42, 0.4, 0.63, 180], [0.42, 0.4, 0.63, 180], [-0.42, 0.4, -0.63, 0], [0.42, 0.4, -0.63, 0]], "foot": [1.9, 1.66],
 		"cost": 0, "craft": {"wood": 9, "willow": 2}, "note": "Room for four gnomes, and for a vase in the middle."
 	},
-	"stone_lantern": {
-		"name": "stone lantern", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "tall": 1.2, "foot": [0.7, 0.7],
-		"cost": 0, "craft": {"stone": 7, "pinecone": 1}, "note": "A little stone house for a light, which wakes up at dusk."
+	"cone_torch": {
+		"name": "pinecone torch", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.3, "foot": [0.5, 0.5],
+		"cost": 0, "craft": {"wood": 2, "pinecone": 3}, "note": "A dish of pinecones on a post. It burns bright from dusk on."
 	},
 	"cone_edging": {
 		"name": "pinecone edging", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.2],
@@ -260,13 +260,13 @@
 		"name": "swing seat", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "outdoors": true, "tall": 1.7, "seats": [[-0.2, 0.47, 0.02, 0], [0.32, 0.47, 0.02, 0]], "foot": [1.95, 1.05],
 		"cost": 0, "craft": {"wood": 6, "willow": 4}, "note": "Sways a little in the wind, and a little more with somebody on it. Room for two."
 	},
-	"cone_torch": {
-		"name": "pinecone torch", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.3, "foot": [0.5, 0.5],
-		"cost": 0, "craft": {"wood": 2, "pinecone": 3}, "note": "A dish of pinecones on a post. It burns bright from dusk on."
+	"bamboo_torch": {
+		"name": "bamboo torch", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.5, "foot": [0.5, 0.5],
+		"cost": 0, "craft": {"bamboo": 2, "beeswax": 1}, "note": "The end is split and woven into a basket for the flame."
 	},
-	"clay_stove": {
-		"name": "clay chimney stove", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.2, "taught": "bramble", "foot": [0.85, 0.85],
-		"cost": 0, "craft": {"clay": 8, "stone": 3, "pinecone": 2}, "note": "Glows and puffs a little smoke at dusk. Good for cold toes."
+	"shepherd_lantern": {
+		"name": "shepherd's lantern", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.75, "foot": [0.5, 0.4],
+		"cost": 0, "craft": {"stone": 2, "wood": 2}, "note": "Hangs from a shepherd's crook and sways when the wind gets up."
 	},
 	"willow_hurdle": {
 		"name": "willow hurdle", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.16],
@@ -356,25 +356,25 @@
 		"name": "moss cushion", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "leans": true, "seats": [[0, 0.19, 0, 0]], "foot": [0.72, 0.72],
 		"cost": 0, "craft": {"moss": 4}, "note": "The softest seat in the garden. A little damp on wet days."
 	},
-	"candle_cluster": {
-		"name": "candle cluster", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "small": true, "foot": [0.44, 0.44],
-		"cost": 0, "craft": {"clay": 1, "beeswax": 1}, "note": "Three rolled candles in a dish. They are lit at dusk and smell of honey."
+	"sunflower_lamp": {
+		"name": "sunflower lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.5, "foot": [0.5, 0.5],
+		"cost": 0, "craft": {"wood": 2, "sunflower": 1}, "note": "Looks at the path all night. By day it looks at the path as well."
 	},
-	"lantern_line": {
-		"name": "lantern line", "group": "decor", "layer": "decor", "placing": "line", "shelf": "lights", "outdoors": true, "fence": true, "tall": 1.6, "foot": [1.6, 0.2],
-		"cost": 0, "craft": {"wood": 2, "willow": 1, "beeswax": 1}, "note": "Waxed linen lanterns on a rope. Drag it out as far as you like."
+	"crescent_lamp": {
+		"name": "crescent moon lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.5, "foot": [0.6, 0.4],
+		"cost": 0, "craft": {"wood": 3, "willow": 1}, "note": "For nights when the real moon is running late."
 	},
-	"carved_pumpkin": {
-		"name": "carved pumpkin", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "small": true, "foot": [0.52, 0.52],
-		"cost": 0, "craft": {"pumpkin": 1, "beeswax": 1}, "note": "Smiles all day, and grins once the candle is lit."
+	"dandelion_lamp": {
+		"name": "dandelion lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.25, "foot": [0.5, 0.5],
+		"cost": 0, "craft": {"willow": 2, "clay": 1}, "note": "Do not blow. It took a whole evening to put together."
 	},
-	"shell_lamp": {
-		"name": "shell lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "small": true, "foot": [0.42, 0.42],
-		"cost": 0, "craft": {"shells": 4, "clay": 1, "beeswax": 1}, "note": "Four chipped shells around one small light."
+	"fern_light": {
+		"name": "fern light", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 0.6, "foot": [0.35, 0.35],
+		"cost": 0, "craft": {"willow": 1, "clay": 1}, "note": "Set a few along a path. Each one holds a light in its curl."
 	},
-	"bamboo_torch": {
-		"name": "bamboo torch", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.5, "foot": [0.5, 0.5],
-		"cost": 0, "craft": {"bamboo": 2, "beeswax": 1}, "note": "The end is split and woven into a basket for the flame."
+	"glowcaps": {
+		"name": "glowing bonnets", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "plural": true, "tall": 0.55, "foot": [0.7, 0.6],
+		"cost": 0, "craft": {"clay": 2, "moss": 1}, "note": "Five little mushrooms that stay up late."
 	},
 	"shell_edging": {
 		"name": "shell edging", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "foot": [1.6, 0.2],
@@ -780,9 +780,9 @@
 		"name": "stone hearth", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "backed": true, "top": [0.9, 1.1, 0.2], "tall": 1.6, "foot": [1.68, 0.75],
 		"cost": 0, "craft": {"stone": 12, "wood": 4}, "note": "Lights itself at dusk. There is room on the mantel for something small."
 	},
-	"bluebell_lamp": {
-		"name": "bluebell lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "tall": 1.5, "foot": [0.62, 0.6],
-		"cost": 0, "craft": {"wood": 2, "clay": 1, "beeswax": 1}, "note": "One big bluebell that wakes up at dusk. Good for reading under."
+	"skep_lamp": {
+		"name": "skep lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.0, "foot": [0.55, 0.55],
+		"cost": 0, "craft": {"straw": 3, "wood": 1, "beeswax": 1}, "note": "The bees moved out long ago and left the light on."
 	},
 	"toadstool_house": {
 		"name": "toadstool house", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fairy", "fairy": true, "tall": 1.06, "foot": [0.84, 0.84],
@@ -924,9 +924,9 @@
 		"name": "star map blanket", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "rug": true, "leans": true, "seats": [[-0.35, 0.03, -0.1, 0], [0.35, 0.03, -0.1, 0]], "tall": 0.05, "foot": [1.74, 1.64],
 		"cost": 0, "craft": {"wool": 3}, "note": "The night sky in stitches, for two to sit on and look up."
 	},
-	"camp_kettle": {
-		"name": "camp kettle", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.16, "foot": [0.86, 0.8],
-		"cost": 0, "craft": {"wood": 3, "stone": 3, "clay": 1}, "note": "Hangs over its own small fire. It comes to the boil at dusk."
+	"acorn_lantern": {
+		"name": "acorn lantern", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "tall": 0.75, "foot": [0.5, 0.5],
+		"cost": 0, "craft": {"wood": 2, "pinecone": 1}, "note": "Leaf-shaped windows, cut with a very small saw."
 	},
 	"bedroll": {
 		"name": "patchwork bedroll", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "rug": true, "leans": true, "seats": [[0, 0.11, 0.2, 0]], "tall": 0.05, "foot": [0.8, 1.66],
@@ -980,9 +980,9 @@
 		"name": "pile of leaves", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "play", "rug": true, "leans": true, "outdoors": true, "tall": 0.5, "foot": [1.5, 1.3],
 		"cost": 0, "craft": {"wood": 1, "willow": 2}, "note": "Raked up with great care. Jump in."
 	},
-	"snow_lantern": {
-		"name": "snow lantern", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 0.7, "foot": [0.64, 0.62],
-		"cost": 0, "craft": {"stone": 3, "beeswax": 1}, "note": "A candle in a ring of stones. In winter it stands in a cone of snowballs."
+	"jar_tree": {
+		"name": "jam jar tree", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.7, "foot": [0.9, 0.8],
+		"cost": 0, "craft": {"wood": 2, "willow": 1, "beeswax": 2}, "note": "Six empty jars and nobody who will say where the jam went."
 	},
 	"painting_easel": {
 		"name": "painting easel", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "hobbies", "tall": 1.49, "foot": [0.86, 0.56],
@@ -1072,9 +1072,9 @@
 		"name": "pear cookie crock", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pantry", "small": true, "tall": 0.41, "foot": [0.32, 0.32],
 		"cost": 0, "craft": {"clay": 2}, "note": "Lift the lid. There is always one more."
 	},
-	"ceiling_lamp": {
-		"name": "petal ceiling lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "ceiling": true, "tall": 0.84, "foot": [0.67, 0.67],
-		"cost": 0, "craft": {"willow": 3, "clay": 2}, "note": "Three upside-down flowers that glow at dusk. Look up to hang it."
+	"can_lamp": {
+		"name": "watering can of lights", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.35, "foot": [0.9, 0.45],
+		"cost": 0, "craft": {"clay": 2, "willow": 2, "wood": 1}, "note": "It has not held water for years. Now it pours light."
 	},
 	"dried_hoop": {
 		"name": "hoop of dried flowers", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "ceiling": true, "tall": 0.7, "foot": [0.9, 0.9],
@@ -1099,5 +1099,101 @@
 	"sunny_perch": {
 		"name": "sunny window perch", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pets", "backed": true, "tall": 0.7, "foot": [1.48, 0.58],
 		"cost": 0, "craft": {"wood": 3, "wool": 2}, "note": "A quilted bench for a cat who likes to look out. Set it under a window."
+	},
+	"gnome_lamp": {
+		"name": "sleepy lantern gnome", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 0.95, "foot": [0.45, 0.45],
+		"cost": 0, "craft": {"clay": 5}, "note": "He was asked to keep watch. The lantern is doing most of it."
+	},
+	"candle_stump": {
+		"name": "candle stump", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 0.5, "foot": [0.65, 0.6],
+		"cost": 0, "craft": {"wood": 2, "beeswax": 1}, "note": "Six candles and a good deal of old wax. They are lit at dusk."
+	},
+	"snow_lantern": {
+		"name": "snow lantern", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 0.7, "foot": [0.64, 0.62],
+		"cost": 0, "craft": {"stone": 3, "beeswax": 1}, "note": "A candle in a ring of stones. In winter it stands in a cone of snowballs."
+	},
+	"lily_lamp": {
+		"name": "water lily lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "wades": true, "outdoors": true, "tall": 0.5, "foot": [0.65, 0.65],
+		"cost": 0, "craft": {"clay": 2, "willow": 1}, "note": "Glows from dusk on. It can stand in the shallows of the pond."
+	},
+	"fire_ring": {
+		"name": "fire ring", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "foot": [1.05, 1.05], "leans": true,
+		"cost": 0, "craft": {"stone": 5, "wood": 2, "pinecone": 2}, "note": "A ring of warm stones. It lights itself at dusk, and it is only ever cozy."
+	},
+	"clay_stove": {
+		"name": "clay chimney stove", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.2, "taught": "bramble", "foot": [0.85, 0.85],
+		"cost": 0, "craft": {"clay": 8, "stone": 3, "pinecone": 2}, "note": "Glows and puffs a little smoke at dusk. Good for cold toes."
+	},
+	"camp_kettle": {
+		"name": "camp kettle", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.16, "foot": [0.86, 0.8],
+		"cost": 0, "craft": {"wood": 3, "stone": 3, "clay": 1}, "note": "Hangs over its own small fire. It comes to the boil at dusk."
+	},
+	"lantern_line": {
+		"name": "lantern line", "group": "decor", "layer": "decor", "placing": "line", "shelf": "lights", "outdoors": true, "fence": true, "tall": 1.6, "foot": [1.6, 0.2],
+		"cost": 0, "craft": {"wood": 2, "willow": 1, "beeswax": 1}, "note": "Waxed linen lanterns on a rope. Drag it out as far as you like."
+	},
+	"acorn_line": {
+		"name": "acorn lights", "group": "decor", "layer": "decor", "placing": "line", "shelf": "lights", "plural": true, "outdoors": true, "fence": true, "tall": 1.6, "foot": [1.6, 0.2],
+		"cost": 0, "craft": {"wood": 2, "willow": 2}, "note": "Little lights in acorn hats. Drag out a rope, one piece for each stretch."
+	},
+	"glow_arch": {
+		"name": "arch of lights", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "fence": true, "tall": 2.15, "foot": [1.7, 0.5],
+		"cost": 0, "craft": {"willow": 6, "wood": 2, "clay": 1}, "note": "Willow, honeysuckle and a string of tiny lights. Walk through it slowly."
+	},
+	"patchwork_lamp": {
+		"name": "patchwork lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "tall": 1.5, "foot": [0.58, 0.58],
+		"cost": 0, "craft": {"wood": 2, "wool": 2}, "note": "A shade sewn from six old shirts. Good beside a chair."
+	},
+	"bluebell_lamp": {
+		"name": "bluebell lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "tall": 1.5, "foot": [0.62, 0.6],
+		"cost": 0, "craft": {"wood": 2, "clay": 1, "beeswax": 1}, "note": "One big bluebell that wakes up at dusk. Good for reading under."
+	},
+	"candle_cluster": {
+		"name": "candle cluster", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "small": true, "foot": [0.44, 0.44],
+		"cost": 0, "craft": {"clay": 1, "beeswax": 1}, "note": "Three rolled candles in a dish. They are lit at dusk and smell of honey."
+	},
+	"carved_pumpkin": {
+		"name": "carved pumpkin", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "small": true, "foot": [0.52, 0.52],
+		"cost": 0, "craft": {"pumpkin": 1, "beeswax": 1}, "note": "Smiles all day, and grins once the candle is lit."
+	},
+	"shell_lamp": {
+		"name": "shell lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "small": true, "foot": [0.42, 0.42],
+		"cost": 0, "craft": {"shells": 4, "clay": 1, "beeswax": 1}, "note": "Four chipped shells around one small light."
+	},
+	"toadstool_lamp": {
+		"name": "toadstool lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "small": true, "tall": 0.44, "foot": [0.36, 0.36],
+		"cost": 0, "craft": {"clay": 2, "wood": 1}, "note": "Pull the bead for bedtime reading. It fits on a table or a shelf."
+	},
+	"honey_lamp": {
+		"name": "honey jar light", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "small": true, "tall": 0.36, "foot": [0.34, 0.28],
+		"cost": 0, "craft": {"clay": 1, "beeswax": 2}, "note": "As warm as toast, and not for toast."
+	},
+	"snail_lamp": {
+		"name": "glowing snail", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "small": true, "tall": 0.42, "foot": [0.6, 0.34],
+		"cost": 0, "craft": {"clay": 3}, "note": "In no hurry to get anywhere, and very easy to find."
+	},
+	"twin_sconce": {
+		"name": "oak leaf sconce", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "hangs": true, "tall": 0.5, "foot": [0.42, 0.24],
+		"cost": 0, "craft": {"wood": 2, "beeswax": 1}, "note": "Two candles on a carved leaf. Hang it on a wall."
+	},
+	"moon_sconce": {
+		"name": "sleeping moon", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "hangs": true, "tall": 0.5, "foot": [0.46, 0.14],
+		"cost": 0, "craft": {"clay": 3}, "note": "Snores very quietly. Hang it on a wall near the bed."
+	},
+	"ceiling_lamp": {
+		"name": "petal ceiling lamp", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "ceiling": true, "tall": 0.84, "foot": [0.67, 0.67],
+		"cost": 0, "craft": {"willow": 3, "clay": 2}, "note": "Three upside-down flowers that glow at dusk. Look up to hang it."
+	},
+	"star_lantern": {
+		"name": "paper star", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "ceiling": true, "tall": 1.0, "foot": [0.6, 0.6],
+		"cost": 0, "craft": {"willow": 3}, "note": "Twelve points, and no two the same. Look up to hang it."
+	},
+	"teacup_chandelier": {
+		"name": "teacup chandelier", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "ceiling": true, "tall": 0.95, "foot": [0.85, 0.85],
+		"cost": 0, "craft": {"clay": 5, "willow": 2}, "note": "Five cups that lost their set and found a new one. Look up to hang it."
+	},
+	"candle_wheel": {
+		"name": "candle wheel", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "ceiling": true, "tall": 0.85, "foot": [0.95, 0.95],
+		"cost": 0, "craft": {"wood": 4, "beeswax": 2}, "note": "An old cart wheel with eight candles. Look up to hang it."
 	}
 }

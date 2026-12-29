@@ -169,7 +169,7 @@ static func _build(kind: PieceKind, top: float) -> Node3D:
 				Paint.part(path, Paint.box(Vector3(MapData.SQUARE, 0.01, MapData.SQUARE)), UNDER_PATHS[kind.id], one.position)
 		return root
 	root.add_child(PieceModel.create(kind, size, top))
-	if kind.id in ["peapod_seesaw", "pinecone_skittles", "twig_washline", "boot_scraper", "tall_clock"] or kind.id in Minigame.KINDS or kind.base in SetDecor.KINDS:
+	if kind.id in ["peapod_seesaw", "pinecone_skittles", "twig_washline", "boot_scraper", "tall_clock", "shepherd_lantern"] or kind.id in Minigame.KINDS or kind.base in SetDecor.KINDS:
 		var still := MovingDecor.create(kind)
 		root.get_child(0).add_child(still)
 		still.setup(0, {"kind": kind.id})

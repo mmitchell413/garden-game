@@ -48,31 +48,54 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"painting_easel", "flower_press", "mending_basket", "model_cottage", "potters_wheel", "finds_case", "record_stand",
 	"fern_prints", "shell_tray", "fiddle_stand", "music_box", "pump_organ", "barrel_tub", "jug_basin", "towel_stool", "soap_dish",
 	"slipper_pair", "clay_oven", "rolling_board", "cooling_rack", "spice_shelf", "cookie_crock", "ceiling_lamp", "dried_hoop",
-	"paper_birds", "pan_rack", "scratching_log", "felt_moth", "sunny_perch"]
+	"paper_birds", "pan_rack", "scratching_log", "felt_moth", "sunny_perch",
+	"shepherd_lantern", "crescent_lamp", "sunflower_lamp", "glowcaps", "skep_lamp", "acorn_lantern", "can_lamp",
+	"jar_tree", "fern_light", "lily_lamp", "gnome_lamp", "snail_lamp", "candle_stump", "glow_arch",
+	"dandelion_lamp", "twin_sconce", "star_lantern", "teacup_chandelier", "candle_wheel", "toadstool_lamp", "patchwork_lamp",
+	"honey_lamp", "moon_sconce"]
 ## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
 ## except where one fills a whole panel.
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
-	"bamboo_screen": 0.8, "pebble_path": 0.8, "twig_fence": 0.4, "reed_screen": 0.8, "rain_gutter": 0.8, "lantern_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL}
+	"bamboo_screen": 0.8, "pebble_path": 0.8, "twig_fence": 0.4, "reed_screen": 0.8, "rain_gutter": 0.8, "lantern_line": DecorSpots.PANEL, "acorn_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL}
 const FLAME := preload("res://assets/models/structures/fire_flame.glb")
+const CANDLE_FLAME := preload("res://assets/models/structures/candle_flame.glb")
+## These burn with one small flame on each wick.
+const CANDLES: Array[String] = ["candle_cluster", "candle_stump", "twin_sconce", "candle_wheel"]
 ## A fire as wide as a hearth.
 const HEARTH_FLAME := preload("res://assets/models/structures/hearth_flame.glb")
 ## What burns at dusk: where each flame stands, and with W its size.
 const FIRES: Dictionary[String, Array] = {
 	"fire_ring": [Vector4(0.0, 0.0, 0.0, 1.0)], "cone_torch": [Vector4(0.0, 1.12, 0.0, 1.05)], "clay_stove": [Vector4(0.0, 0.2, 0.1, 0.42)],
 	"bamboo_torch": [Vector4(0.0, 1.27, 0.0, 0.8)],
-	"candle_cluster": [Vector4(-0.049, 0.222, -0.03, 0.16), Vector4(0.076, 0.157, -0.035, 0.15), Vector4(0.011, 0.107, 0.075, 0.15)],
+	"candle_cluster": [Vector4(-0.049, 0.232, -0.03, 0.088), Vector4(0.076, 0.167, -0.035, 0.083), Vector4(0.011, 0.117, 0.075, 0.083)],
 	"camp_kettle": [Vector4(0.0, 0.06, 0.0, 0.34)],
 	"stone_hearth": [Vector4(0.0, 0.19, -0.03, 1.0), Vector4(0.03, 0.18, 0.06, 0.66)],
+	"candle_stump": [Vector4(-0.015, 0.487, -0.074, 0.088), Vector4(0.08, 0.433, -0.044, 0.083), Vector4(-0.1, 0.393, -0.019, 0.083), Vector4(0.025, 0.442, 0.036, 0.088), Vector4(-0.05, 0.36, 0.086, 0.077), Vector4(0.113, 0.362, 0.051, 0.077), Vector4(0.095, 0.091, 0.256, 0.05), Vector4(-0.239, 0.074, 0.113, 0.05), Vector4(0.26, 0.082, 0.018, 0.05), Vector4(0.107, 0.06, -0.253, 0.05)],
+	"twin_sconce": [Vector4(-0.157, 0.313, 0.058, 0.094), Vector4(0.168, 0.317, 0.064, 0.088)],
+	"candle_wheel": [Vector4(0.394, -0.597, 0.006, 0.083), Vector4(0.275, -0.598, 0.275, 0.077), Vector4(0.005, -0.637, 0.395, 0.083), Vector4(-0.283, -0.595, 0.283, 0.088), Vector4(-0.394, -0.599, -0.006, 0.077), Vector4(-0.276, -0.623, -0.275, 0.083), Vector4(-0.005, -0.619, -0.395, 0.088), Vector4(0.284, -0.582, -0.282, 0.077)],
 }
 ## The glass of everything that glows at dusk.
 const GLASS_COLORS: Dictionary[String, Color] = {"carved_pumpkin": Color("6b3513"), "shell_lamp": Color("fbe8cb"), "lantern_line": Color("f6cf8c"),
 	"bluebell_lamp": Color("8f98e2"), "snowdrop_lamps": Color("f3efd9"), "foxfire_log": Color("93cf9c"), "seed_lights": Color("f6e3bb"),
-	"ceiling_lamp": Color("fbe3bd"), SetDecor.HOME: Color("a5815a"), "snow_lantern": Color("c98a4a")}
+	"ceiling_lamp": Color("fbe3bd"), SetDecor.HOME: Color("a5815a"), "snow_lantern": Color("c98a4a"),
+	"shepherd_lantern": Color("f0dcae"), "crescent_lamp": Color("e8dca0"), "sunflower_lamp": Color("b3782a"), "glowcaps": Color("8fb5b0"), "skep_lamp": Color("b9823c"),
+	"acorn_lantern": Color("d9b26a"), "can_lamp": Color("f0c674"), "jar_tree": Color("f0bc60"), "fern_light": Color("e3e6a8"), "lily_lamp": Color("f3dc9c"),
+	"gnome_lamp": Color("e8cf98"), "snail_lamp": Color("cf8f3c"), "glow_arch": Color("f0e2b8"), "acorn_line": Color("e9c98a"), "dandelion_lamp": Color("f1eedd"),
+	"star_lantern": Color("d9b982"), "teacup_chandelier": Color("cdbb94"), "toadstool_lamp": Color("b8371f"), "patchwork_lamp": Color("d0965a"), "honey_lamp": Color("c97a18"),
+	"moon_sconce": Color("f0dfae")}
 ## Glass that glows in its own color instead of like a candle.
-const GLASS_LIGHT: Dictionary[String, Color] = {"snow_lantern": Color("ffb347"), "bluebell_lamp": Color("b3b0f5"), "foxfire_log": Color("6fdc8c")}
+const GLASS_LIGHT: Dictionary[String, Color] = {"snow_lantern": Color("ffb347"), "bluebell_lamp": Color("b3b0f5"), "foxfire_log": Color("6fdc8c"),
+	"crescent_lamp": Color("ffe08a"), "glowcaps": Color("4fbfd0"), "sunflower_lamp": Color("ff9d2a"), "skep_lamp": Color("ff9c2e"), "lily_lamp": Color("ffa86a"),
+	"snail_lamp": Color("ff8a22"), "dandelion_lamp": Color("e8dcae"), "toadstool_lamp": Color("ff7a3a"), "honey_lamp": Color("ff8f1a"), "patchwork_lamp": Color("ffb060"),
+	"shepherd_lantern": Color("ffac4a"), "acorn_lantern": Color("ffac4a"), "can_lamp": Color("ffac4a"), "jar_tree": Color("ffac4a"), "fern_light": Color("d8e05a"),
+	"gnome_lamp": Color("ffac4a"), "glow_arch": Color("ffac4a"), "acorn_line": Color("ffac4a"), "star_lantern": Color("ffb75c"), "teacup_chandelier": Color("ffb75c"),
+	"moon_sconce": Color("ffc367")}
 ## Those that would burn out to white at the full strength of a lamp post.
 const GLASS_GLOW: Dictionary[String, float] = {"shell_lamp": 0.8, "lantern_line": 0.95, "bluebell_lamp": 0.9, "snowdrop_lamps": 0.9, "foxfire_log": 0.55,
-	"seed_lights": 0.9, "ceiling_lamp": 0.95, SetDecor.HOME: 1.1, "snow_lantern": 1.3}
+	"seed_lights": 0.9, "ceiling_lamp": 0.95, SetDecor.HOME: 1.1, "snow_lantern": 1.3,
+	"shepherd_lantern": 0.75, "crescent_lamp": 0.95, "sunflower_lamp": 0.8, "glowcaps": 0.9, "skep_lamp": 0.9, "acorn_lantern": 0.9, "can_lamp": 1.2,
+	"jar_tree": 1.0, "fern_light": 1.0, "lily_lamp": 1.1, "gnome_lamp": 1.0, "snail_lamp": 0.65, "glow_arch": 1.3, "acorn_line": 0.75,
+	"dandelion_lamp": 0.55, "star_lantern": 0.55, "teacup_chandelier": 0.75, "toadstool_lamp": 0.85, "patchwork_lamp": 0.55, "honey_lamp": 0.6, "moon_sconce": 0.6}
 const PANES: Dictionary[String, PackedScene] = {
 	"glow_post": preload("res://assets/models/structures/glow_pane.glb"),
 	"moon_lamp": preload("res://assets/models/structures/glow_pane.glb"),
@@ -85,7 +108,30 @@ const PANES: Dictionary[String, PackedScene] = {
 	"foxfire_log": preload("res://assets/models/structures/foxfire_log_pane.glb"),
 	"seed_lights": preload("res://assets/models/structures/seed_lights_pane.glb"),
 	"ceiling_lamp": preload("res://assets/models/structures/ceiling_lamp_pane.glb"),
+	"shepherd_lantern": preload("res://assets/models/structures/shepherd_lantern_pane.glb"),
+	"crescent_lamp": preload("res://assets/models/structures/crescent_lamp_pane.glb"),
+	"sunflower_lamp": preload("res://assets/models/structures/sunflower_lamp_pane.glb"),
+	"glowcaps": preload("res://assets/models/structures/glowcaps_pane.glb"),
+	"skep_lamp": preload("res://assets/models/structures/skep_lamp_pane.glb"),
+	"acorn_lantern": preload("res://assets/models/structures/acorn_lantern_pane.glb"),
+	"can_lamp": preload("res://assets/models/structures/can_lamp_pane.glb"),
+	"jar_tree": preload("res://assets/models/structures/jar_tree_pane.glb"),
+	"fern_light": preload("res://assets/models/structures/fern_light_pane.glb"),
+	"lily_lamp": preload("res://assets/models/structures/lily_lamp_pane.glb"),
+	"gnome_lamp": preload("res://assets/models/structures/gnome_lamp_pane.glb"),
+	"snail_lamp": preload("res://assets/models/structures/snail_lamp_pane.glb"),
+	"glow_arch": preload("res://assets/models/structures/glow_arch_pane.glb"),
+	"acorn_line": preload("res://assets/models/structures/acorn_line_pane.glb"),
+	"dandelion_lamp": preload("res://assets/models/structures/dandelion_lamp_pane.glb"),
+	"star_lantern": preload("res://assets/models/structures/star_lantern_pane.glb"),
+	"teacup_chandelier": preload("res://assets/models/structures/teacup_chandelier_pane.glb"),
+	"toadstool_lamp": preload("res://assets/models/structures/toadstool_lamp_pane.glb"),
+	"patchwork_lamp": preload("res://assets/models/structures/patchwork_lamp_pane.glb"),
+	"honey_lamp": preload("res://assets/models/structures/honey_lamp_pane.glb"),
+	"moon_sconce": preload("res://assets/models/structures/moon_sconce_pane.glb"),
 }
+## The ring of the shepherd's lantern on its crook. All that hangs there sways with the wind.
+const CROOK := Vector3(0.05, 1.472, 0.0)
 const POST := preload("res://assets/models/structures/picket_post.glb")
 const PICKETS := preload("res://assets/models/structures/picket_half.glb")
 const BOARD := 0.16
@@ -250,7 +296,7 @@ static func add_flames(node: Node3D, kind_id: String, finish: Material) -> Node3
 	var fire := Node3D.new()
 	node.add_child(fire)
 	for at: Vector4 in FIRES[kind_id]:
-		var flame := Paint.part(fire, GardenKit.mesh(HEARTH_FLAME if kind_id == WinterEvening.HEARTH else FLAME), Color.WHITE, Vector3(at.x, at.y, at.z))
+		var flame := Paint.part(fire, GardenKit.mesh(HEARTH_FLAME if kind_id == WinterEvening.HEARTH else CANDLE_FLAME if kind_id in CANDLES else FLAME), Color.WHITE, Vector3(at.x, at.y, at.z))
 		flame.scale = Vector3.ONE * at.w
 		flame.set_meta(&"size", at.w)
 		flame.material_override = finish
@@ -280,6 +326,9 @@ static func light_glass(night: float) -> void:
 ## The glowing glass or wax of something in PANES, as long as its panel.
 static func add_glass(node: Node3D, piece: Dictionary) -> MeshInstance3D:
 	var pane := Paint.part(node, GardenKit.mesh(PANES[piece["kind"]]), Color.WHITE)
+	if piece["kind"] == "shepherd_lantern":
+		pane.position = CROOK
+		pane.add_to_group(&"swaying_glass")
 	pane.scale.x = piece.get("length", DecorSpots.PANEL) / DecorSpots.PANEL
 	pane.material_override = glass_of(piece["kind"])
 	return pane

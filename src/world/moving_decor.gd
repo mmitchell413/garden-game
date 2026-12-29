@@ -9,7 +9,7 @@ extends Node3D
 const PART := "res://assets/models/structures/%s.glb"
 const MOVES: Array[String] = ["garden_gate", "whirligig", "sundial", "bubble_stone", "rocking_chair", "toadstool_seat",
 	"swing_seat", "hanging_basket", "wind_bells", "frog_spout", "clay_stove", "willow_tunnel", "wishing_well",
-	"shell_chime", "bamboo_tipper", "peapod_seesaw", "pinecone_skittles", "twig_washline", "boot_scraper", "tall_clock"]
+	"shell_chime", "bamboo_tipper", "peapod_seesaw", "pinecone_skittles", "twig_washline", "boot_scraper", "tall_clock", "shepherd_lantern"]
 ## The middle of the face of the tall clock, and where its pendulum hangs. It swings once a second
 ## each way.
 const DIAL := Vector3(0.0, 1.36, 0.147)
@@ -174,6 +174,8 @@ func setup(id: int, piece: Dictionary) -> void:
 			_part = _add("swing_seat_bench", BEAM)
 		"hanging_basket":
 			_part = _add("hanging_basket_pot", HOOK)
+		"shepherd_lantern":
+			_part = _add("shepherd_lantern_hung", PieceModel.CROOK)
 		"wind_bells":
 			for i in BELLS.size():
 				_bells.append(_add("wind_bell_%d" % i, BELLS[i]))
@@ -239,6 +241,13 @@ func _process(delta: float) -> void:
 			_swing_seat(delta)
 		"hanging_basket":
 			_part.rotation = _swayed(_time, 0.0) if _id else Vector3.ZERO
+		"shepherd_lantern":
+			var sway := _swayed(_time, 0.0) if _id else Vector3.ZERO
+			# The eaves nearly touch the crook, so it swings to and fro and hardly sideways.
+			_part.rotation = Vector3(sway.x, 0.4 * sway.y, clampf(0.4 * sway.z, -0.08, 0.08))
+			for glass in get_parent().get_children():
+				if glass.is_in_group(&"swaying_glass"):
+					(glass as Node3D).rotation = _part.rotation
 		"wind_bells":
 			_ring_bells(delta)
 		"shell_chime":

@@ -23,11 +23,17 @@ const OVER_FLOOR := 0.04
 const BED_VALUE := 9.0
 
 ## Every pane glows. Only the four nearest posts need real lights.
-const MAX_LIGHTS := 4
+const MAX_LIGHTS := 8
 ## So many of those can be on strings of lanterns, this far apart, while other lamps are waiting.
-const STRUNG_LIGHTS := 2
-const STRUNG_APART := 3.0
+## Lights that people set in rows: at most this many of a kind shine at once, and this far apart.
+const ROWS: Dictionary[String, Vector2] = {"lantern_line": Vector2(2.0, 3.0), "acorn_line": Vector2(2.0, 3.0), "fern_light": Vector2(3.0, 1.8)}
+## How many seconds a lamp takes to light up what is around it when somebody comes near. Those that
+## shine already stay lit a little longer, so that two of them don't take turns.
+const LIGHT_FADE := 0.8
+const LIGHT_HOLD := 0.8
 const POST_LIGHT := 1.32
+## The bow of the arch of lights, above the opening.
+const ARCH_TOP := AABB(Vector3(-0.85, 1.5, -0.2), Vector3(1.7, 0.65, 0.4))
 const FIRE_LIGHT := 0.62
 ## Half the size of the cottage's own rug, and how thick it is. Another one lies on top.
 const ROOM_RUG := Vector2(1.87, 1.4)
@@ -38,21 +44,45 @@ const LIGHT_HEIGHTS: Dictionary[String, float] = {"fire_ring": FIRE_LIGHT, "ston
 	"bluebell_lamp": 0.8, "stone_hearth": 0.35, "snowdrop_lamps": 0.62, "foxfire_log": 0.55, "seed_lights": 0.12, "ceiling_lamp": -1.2,
 	"camp_kettle": 0.32, "clay_oven": 0.74, "snow_lantern": 0.4, "firefly_jar": 0.4, "jar_garden": 0.4, "fairy_dollhouse": 0.6,
 	"toadstool_house": 0.5, "acorn_house": 0.6, "teapot_house": 0.4, "birch_tower": 0.8, "root_door": 0.5, "stump_stair": 0.3,
-	"skirting_door": 0.2, "book_stairs": 0.36}
+	"skirting_door": 0.2, "book_stairs": 0.36,
+	"shepherd_lantern": 1.14, "crescent_lamp": 1.19, "sunflower_lamp": 1.08, "glowcaps": 0.5, "skep_lamp": 0.75, "acorn_lantern": 0.3,
+	"can_lamp": 0.42, "jar_tree": 0.6, "fern_light": 0.38, "lily_lamp": 0.66, "gnome_lamp": 0.3, "snail_lamp": 0.36,
+	"candle_stump": 0.72, "glow_arch": 1.6, "acorn_line": 1.15, "dandelion_lamp": 1.0, "twin_sconce": 0.4, "star_lantern": -1.21,
+	"teacup_chandelier": -1.15, "candle_wheel": -1.06, "toadstool_lamp": 0.35, "patchwork_lamp": 1.05, "honey_lamp": 0.2, "moon_sconce": 0.29}
 ## Where it shines from when that is not above the middle, in the space of the piece.
 const LIGHT_ASIDE: Dictionary[String, Vector3] = {"bluebell_lamp": Vector3(0.345, 0.0, 0.0), "stone_hearth": Vector3(0.0, 0.0, 0.5), "seed_lights": Vector3(0.0, 0.0, 0.3),
 	"clay_oven": Vector3(0.0, 0.0, 0.55), "toadstool_house": Vector3(0.0, 0.0, 0.6), "acorn_house": Vector3(0.0, 0.0, 0.55), "teapot_house": Vector3(0.0, 0.0, 0.6),
 	"birch_tower": Vector3(0.0, 0.0, 0.55), "root_door": Vector3(0.0, 0.0, 0.45), "stump_stair": Vector3(0.0, 0.0, 0.5), "skirting_door": Vector3(0.0, 0.0, 0.25),
-	"book_stairs": Vector3(0.18, 0.0, 0.25), "fairy_dollhouse": Vector3(0.0, 0.0, 0.4), "snowdrop_lamps": Vector3(0.04, 0.0, 0.1), "foxfire_log": Vector3(0.0, 0.0, 0.15)}
+	"book_stairs": Vector3(0.18, 0.0, 0.25), "fairy_dollhouse": Vector3(0.0, 0.0, 0.4), "snowdrop_lamps": Vector3(0.04, 0.0, 0.1), "foxfire_log": Vector3(0.0, 0.0, 0.15),
+	"shepherd_lantern": Vector3(0.05, 0.0, 0.35), "crescent_lamp": Vector3(0.0, 0.0, 0.6), "sunflower_lamp": Vector3(0.0, 0.0, 0.35), "glowcaps": Vector3(0.0, 0.0, 0.25),
+	"skep_lamp": Vector3(0.0, 0.0, 0.45), "acorn_lantern": Vector3(0.0, 0.0, 0.45), "can_lamp": Vector3(0.295, 0.0, 0.6), "jar_tree": Vector3(0.0, 0.0, 0.65),
+	"fern_light": Vector3(-0.02, 0.0, 0.28), "lily_lamp": Vector3(0.0, 0.0, 0.05), "gnome_lamp": Vector3(0.0, 0.0, 0.44), "snail_lamp": Vector3(-0.05, 0.0, 0.36),
+	"candle_stump": Vector3(0.0, 0.0, 0.12), "acorn_line": Vector3(0.0, 0.0, 0.28), "dandelion_lamp": Vector3(0.02, 0.0, 0.48), "twin_sconce": Vector3(0.0, 0.0, 0.2),
+	"toadstool_lamp": Vector3(0.0, 0.0, 0.38), "patchwork_lamp": Vector3(0.0, 0.0, 0.52), "honey_lamp": Vector3(-0.03, 0.0, 0.33), "moon_sconce": Vector3(0.0, 0.0, 0.25)}
 ## Those that do not shine like a candle.
-const LIGHT_TINTS: Dictionary[String, Color] = {"foxfire_log": Color("9fe0a8"), "firefly_jar": Color("e6ef8e"), "jar_garden": Color("e6ef8e")}
+const LIGHT_TINTS: Dictionary[String, Color] = {"foxfire_log": Color("9fe0a8"), "firefly_jar": Color("e6ef8e"), "jar_garden": Color("e6ef8e"),
+	"crescent_lamp": Color("ffe6b0"), "glowcaps": Color("8fdbe6"), "lily_lamp": Color("ffc6b0"), "dandelion_lamp": Color("f4e6c0"),
+	"toadstool_lamp": Color("ff9a70"), "honey_lamp": Color("ffb45a"), "snail_lamp": Color("ffb060"),
+	"shepherd_lantern": Color("ffc88a"), "sunflower_lamp": Color("ffc88a"), "skep_lamp": Color("ffc88a"), "acorn_lantern": Color("ffc88a"), "can_lamp": Color("ffc88a"),
+	"jar_tree": Color("ffc88a"), "fern_light": Color("e6e58c"), "gnome_lamp": Color("ffc88a"), "candle_stump": Color("ffc88a"), "glow_arch": Color("ffc88a"),
+	"acorn_line": Color("ffc88a"), "twin_sconce": Color("ffc88a"), "star_lantern": Color("ffc88a"), "teacup_chandelier": Color("ffc88a"), "candle_wheel": Color("ffc88a"),
+	"patchwork_lamp": Color("ffc88a"), "moon_sconce": Color("ffc88a")}
 ## Tall poles with something hung between them.
-const STRUNG: Array[String] = ["lantern_line", "wool_bunting", "bunting"]
+const STRUNG: Array[String] = ["lantern_line", "acorn_line", "wool_bunting", "bunting"]
 ## Lights with something right beside them. They fade slowly from a gentle start, because one that
 ## fades as fast as a lamp post's is far too bright up close.
 const SMALL_LIGHTS: Array[String] = ["candle_cluster", "carved_pumpkin", "shell_lamp", "lantern_line", "bamboo_torch", "bluebell_lamp",
 	"snowdrop_lamps", "foxfire_log", "seed_lights", "camp_kettle", "clay_oven", "snow_lantern", "firefly_jar", "jar_garden", "fairy_dollhouse",
-	"toadstool_house", "acorn_house", "teapot_house", "birch_tower", "root_door", "stump_stair", "skirting_door", "book_stairs"]
+	"toadstool_house", "acorn_house", "teapot_house", "birch_tower", "root_door", "stump_stair", "skirting_door", "book_stairs",
+	"shepherd_lantern", "crescent_lamp", "sunflower_lamp", "glowcaps", "skep_lamp", "acorn_lantern", "can_lamp",
+	"jar_tree", "fern_light", "lily_lamp", "gnome_lamp", "snail_lamp", "candle_stump", "glow_arch",
+	"acorn_line", "dandelion_lamp", "twin_sconce", "toadstool_lamp", "patchwork_lamp", "honey_lamp", "moon_sconce"]
+## How strong they are, where that is less than others. People set these in rows, or many together.
+const LIGHT_POWER: Dictionary[String, float] = {
+	"shepherd_lantern": 0.71, "crescent_lamp": 0.42, "sunflower_lamp": 0.71, "glowcaps": 0.6, "skep_lamp": 0.71, "acorn_lantern": 0.71, "can_lamp": 0.71,
+	"jar_tree": 0.71, "fern_light": 0.55, "lily_lamp": 0.37, "gnome_lamp": 0.41, "snail_lamp": 0.34, "candle_stump": 0.71, "glow_arch": 0.71,
+	"acorn_line": 0.61, "dandelion_lamp": 0.51, "twin_sconce": 0.59, "star_lantern": 0.85, "teacup_chandelier": 0.94, "candle_wheel": 1.02, "toadstool_lamp": 0.51,
+	"patchwork_lamp": 0.71, "honey_lamp": 0.42, "moon_sconce": 0.42}
 ## A fire in the wall lights the floor and the faces before it, not the stones around it.
 const HEARTH_LIGHT := Color("ffa65c")
 ## Fires are lit once it is this dark, from 0 to 1.
@@ -61,6 +91,8 @@ const FIRE_LIT := 0.2
 var _stood: Dictionary = {}
 var _lanterns: Dictionary[int, Node3D] = {}
 var _lights: Array[OmniLight3D] = []
+## Light -> id of the piece it belongs to, or 0.
+var _shining: Dictionary[OmniLight3D, int] = {}
 ## The flames of fire rings, torches, candles and stoves, which are out by day.
 var _fires: Dictionary[int, Node3D] = {}
 var _flame: ShaderMaterial
@@ -153,68 +185,88 @@ func _light_posts() -> void:
 		if not Settings.less_motion:
 			PieceModel.flicker(_fires[id], time + id * 0.37)
 	var camera := get_viewport().get_camera_3d()
-	var active := mini(MAX_LIGHTS, _lanterns.size()) if (night > 0.0 or lit) and camera else 0
-	while _lights.size() < active:
-		var lamp := OmniLight3D.new()
-		lamp.light_color = Palette.BUTTER
-		lamp.omni_range = 4.8
-		lamp.omni_attenuation = 1.3
-		add_child(lamp)
-		_lights.append(lamp)
-	if not active:
-		for lamp in _lights:
-			lamp.hide()
+	if not camera or not (night > 0.0 or lit) or _lanterns.is_empty():
+		for light in _lights:
+			light.hide()
+			_shining[light] = 0
 		return
-	var closest: Array = _lanterns.values().filter(func(node: Node3D) -> bool: return not node.get_meta(&"unlit", false))
-	active = mini(active, closest.size())
-	if closest.size() > active:
-		var eye := camera.global_position
-		closest.sort_custom(func(a: Node3D, b: Node3D) -> bool:
-			return eye.distance_squared_to(a.global_position) < eye.distance_squared_to(b.global_position))
-		_spare_lights(closest, active)
-	for i in _lights.size():
-		_lights[i].visible = i < active
-		if i < active:
-			var aside: Vector3 = closest[i].get_meta(&"light_aside", Vector3.ZERO)
-			_lights[i].position = closest[i].position + closest[i].basis * aside + Vector3.UP * float(closest[i].get_meta(&"light", POST_LIGHT))
-			var is_small: bool = closest[i].get_meta(&"small_light", false)
-			_lights[i].omni_attenuation = 0.4 if is_small else 1.3
-			var is_tiny: bool = closest[i].get_meta(&"tiny_light", false)
-			_lights[i].omni_range = 2.8 if is_tiny else 3.4 if is_small else 4.8
-			_lights[i].light_energy = (1.0 if closest[i].get_meta(&"piece", 0) == lit and lit else night) * (0.34 if is_tiny else 1.9 if is_small else 1.65)
-			_lights[i].light_color = closest[i].get_meta(&"light_color", Palette.BUTTER)
-			if closest[i].get_meta(&"is_hearth", false):
-				_lights[i].light_color = HEARTH_LIGHT
-				_lights[i].omni_attenuation = 1.0
-				_lights[i].omni_range = 3.2
-				_lights[i].light_energy *= 0.5
-			_lights[i].visible = _lights[i].light_energy > 0.0
+	var near := _shining_near(camera.global_position)
+	while _lights.size() < mini(MAX_LIGHTS, near.size()):
+		var light := OmniLight3D.new()
+		add_child(light)
+		_lights.append(light)
+		_shining[light] = 0
+	var step := get_process_delta_time() / LIGHT_FADE
+	for light in _lights:
+		var id := _shining[light]
+		var is_near := id in near
+		var strength := move_toward(float(light.get_meta(&"strength", 0.0)), 1.0 if is_near else 0.0, step)
+		if not id or not _lanterns.has(id) or (not is_near and strength <= 0.0):
+			_shining[light] = 0
+			for other in near:
+				if other not in _shining.values():
+					_shining[light] = other
+					break
+			strength = 0.0
+		light.set_meta(&"strength", strength)
+		light.visible = _shining[light] != 0 and strength > 0.0
+		if light.visible:
+			_shine(light, _lanterns[_shining[light]], (1.0 if _shining[light] == lit else night) * strength)
+
+
+## Lights up what is around this lamp, from 0 to 1.
+func _shine(light: OmniLight3D, lamp: Node3D, strength: float) -> void:
+	var is_small: bool = lamp.get_meta(&"small_light", false)
+	var is_tiny: bool = lamp.get_meta(&"tiny_light", false)
+	var power: float = lamp.get_meta(&"power", 1.0)
+	light.position = lamp.position + lamp.basis * (lamp.get_meta(&"light_aside", Vector3.ZERO) as Vector3) + Vector3.UP * float(lamp.get_meta(&"light", POST_LIGHT))
+	light.omni_attenuation = 1.3 if not is_small else 0.4 if power == 1.0 else 0.8
+	light.omni_range = 2.8 if is_tiny else 3.4 if is_small else 4.8
+	light.light_energy = strength * (0.34 if is_tiny else 1.9 if is_small else 1.65) * power
+	light.light_color = lamp.get_meta(&"light_color", Palette.BUTTER)
+	if lamp.get_meta(&"is_hearth", false):
+		light.light_color = HEARTH_LIGHT
+		light.omni_attenuation = 1.0
+		light.omni_range = 3.2
+		light.light_energy *= 0.5
+	light.visible = light.light_energy > 0.0
+
+
+## The lamps that light up their surroundings, seen from here. Lamps in a row stand so close
+## together that a few are enough, which leaves light for the others beside them.
+func _shining_near(eye: Vector3) -> Array[int]:
+	var far: Dictionary[int, float] = {}
+	for id in _lanterns:
+		if not _lanterns[id].get_meta(&"unlit", false):
+			far[id] = eye.distance_to(_lanterns[id].global_position) * (LIGHT_HOLD if id in _shining.values() else 1.0)
+	var closest: Array[int] = far.keys()
+	closest.sort_custom(func(a: int, b: int) -> bool: return far[a] < far[b])
+	if closest.size() <= MAX_LIGHTS:
+		return closest
+	var near: Array[int] = []
+	var rows: Dictionary[String, PackedVector3Array] = {}
+	var spare: Array[int] = []
+	for id in closest:
+		var kind: String = _lanterns[id].get_meta(&"row", "")
+		if kind:
+			var row: PackedVector3Array = rows.get(kind, PackedVector3Array())
+			var at := _lanterns[id].position
+			if row.size() >= int(ROWS[kind].x) or Array(row).any(func(other: Vector3) -> bool: return other.distance_to(at) < ROWS[kind].y):
+				spare.append(id)
+				continue
+			row.append(at)
+			rows[kind] = row
+		near.append(id)
+		if near.size() == MAX_LIGHTS:
+			return near
+	near.append_array(spare.slice(0, MAX_LIGHTS - near.size()))
+	return near
 
 
 ## The hearth that somebody lit before dusk today, or 0.
 func _lit_hearth() -> int:
 	var folk := Session.garden.market.folk if Session.garden else null
 	return folk.fire["id"] if folk and WinterEvening.is_lit(folk, Place.here.id, Session.clock.day) else 0
-
-
-## Panels of one string of lanterns stand so close that every other one is enough. The rest go to
-## the back, so that they don't put out the lamps beside them.
-static func _spare_lights(closest: Array[Node3D], active: int) -> void:
-	var strung := PackedVector3Array()
-	var i := 0
-	for turn in closest.size():
-		if i >= active:
-			return
-		var lamp := closest[i]
-		if lamp.has_meta(&"strung"):
-			var is_near := strung.size() >= STRUNG_LIGHTS
-			for other in strung:
-				is_near = is_near or other.distance_to(lamp.position) < STRUNG_APART
-			if is_near:
-				closest.append(closest.pop_at(i))
-				continue
-			strung.append(lamp.position)
-		i += 1
 
 
 func show_grid(is_shown: bool) -> void:
@@ -395,11 +447,12 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 		node.set_meta(&"light_aside", LIGHT_ASIDE.get(kind.id, Vector3.ZERO))
 		node.set_meta(&"is_hearth", kind.id == WinterEvening.HEARTH)
 		node.set_meta(&"small_light", kind.id in SMALL_LIGHTS)
+		node.set_meta(&"power", LIGHT_POWER.get(kind.id, 1.0))
 		# A window the size of a hand lights its own doorstep and no more.
 		node.set_meta(&"tiny_light", kind.is_fairy or kind.id == "snow_lantern")
 		node.set_meta(&"light_color", LIGHT_TINTS.get(kind.id, Palette.BUTTER))
-	if kind.id == "lantern_line":
-		node.set_meta(&"strung", true)
+	if ROWS.has(kind.id):
+		node.set_meta(&"row", kind.id)
 	if MovingDecor.moves(kind):
 		var motion := MovingDecor.create(kind)
 		node.add_child(motion)
@@ -509,6 +562,13 @@ func looked_at(from: Vector3, direction: Vector3, reach: float) -> int:
 						if part is MeshInstance3D and part.visible:
 							bounds = bounds.merge(part.transform * part.get_aabb())
 		var hit: Variant = bounds.intersects_ray(pose * from, pose.basis * direction)
+		# People look through an arch at what is behind it.
+		if hit != null and layout.kind_of(id).id == "glow_arch":
+			hit = null
+			for box: AABB in SetSolids.BOXES["glow_arch"] + [ARCH_TOP]:
+				var there: Variant = box.intersects_ray(pose * from, pose.basis * direction)
+				if there != null and (hit == null or (pose * from).distance_to(there) < (pose * from).distance_to(hit)):
+					hit = there
 		if hit == null:
 			continue
 		var distance := (_shown[id].transform * (hit as Vector3)).distance_to(from)
@@ -908,7 +968,7 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			Props.add_box(body, Vector3(0.42, 0.36, 0.42), Vector3.UP * 0.18)
 		"shell_lamp":
 			Props.add_box(body, Vector3(0.3, 0.36, 0.3), Vector3.UP * 0.18)
-		"lantern_line", "wool_bunting":
+		"lantern_line", "acorn_line", "wool_bunting":
 			# Only the poles, so that everybody can walk below.
 			for side in [-1, 1]:
 				Props.add_box(body, Vector3(0.09, 1.4, 0.09), Vector3(piece["length"] / 2.0 * side, 0.7, 0))
