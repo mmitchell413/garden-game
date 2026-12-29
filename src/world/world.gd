@@ -619,7 +619,7 @@ func _see_gathering(patch: Dictionary) -> void:
 func _hear_building(patch: Dictionary) -> void:
 	for id: int in patch.get("pieces", {}):
 		if Session.garden.layout.pieces.has(id):
-			Sounds.play_at("knock", Session.garden.layout.place_of(id))
+			Sounds.play_at("brush" if patch.has("painted") else "knock", Session.garden.layout.place_of(id))
 			return
 		if own_gnome() and own_gnome().builder.is_open:
 			Sounds.play("pull", -4.0)

@@ -8,14 +8,17 @@ enum Layer { GROUND, HOSE, SUPPORT, COVER, DECOR }
 enum Placing { AREA, EACH, LINE, FIXED, BED }
 
 const DATA := preload("res://data/pieces.json")
+const PAINTS := preload("res://data/paints.json")
 const GROUPS: Array[String] = ["beds", "paths", "water", "supports", "covers", "wildlife", "decor"]
 ## The sorts of decoration, in the order the build menu and the Craft page show them.
 const SHELVES: Dictionary[String, String] = {
-	"seats": "Seats", "tables": "Tables and desks", "storage": "Cupboards and shelves", "lights": "Lights and fire", "fences": "Fences and gates", "pots": "Pots and planters",
+	"seats": "Seats", "tables": "Tables and desks", "storage": "Cupboards and shelves", "lights": "Lights and fire", "fences": "Fences and gates", PAINT: "Paint", "pots": "Pots and planters",
 	"stone": "Stone and water", "yard": "Yard art", "play": "Play and games", "music": "Music", "comforts": "Home comforts",
 	"pantry": "Kitchen and pantry", "hobbies": "Hobbies and collections", "fairy": "Fairy garden", "tiny": "Tiny neighbors", "keepsakes": "Keepsakes",
 	"pets": "For your companions", "wildlife": "Wildlife homes",
 }
+## The shelf and the build group of the paints, which are brewed like a decoration but never placed.
+const PAINT := "paint"
 ## In a recipe, these stand for any one kind of flower or herb. Each kind makes a variant, such
 ## as "flower_vase/zinnia".
 const ANY_FLOWER := "flower"
@@ -27,6 +30,7 @@ const COOL_BELOW := 70.0
 const HOT_ABOVE := 80.0
 
 static var _all: Dictionary[String, PieceKind] = {}
+static var _paints: Dictionary[String, PieceKind] = {}
 static var _variants: Dictionary[String, PieceKind] = {}
 
 var id := ""
@@ -71,6 +75,10 @@ var is_fairy := false
 var is_rug := false
 ## Joins on to the ends of other fences.
 var is_fence := false
+## Has wood or clay that can be painted. tools/models/paint_marks.py says which parts.
+var takes_paint := false
+## Paints only: their color.
+var coat := Color(0.0, 0.0, 0.0, 0.0)
 ## How much height it keeps free of other pieces.
 var tall := 0.9
 ## Without "a" in front, such as pickets.
@@ -116,6 +124,18 @@ static func all() -> Array[PieceKind]:
 	return _all.values()
 
 
+## The paints. They are found by their id as well, but are not among all().
+static func paints() -> Array[PieceKind]:
+	_load()
+	return _paints.values()
+
+
+## The color of a paint, or a clear one for "" and the finish a piece came with.
+static func coat_of(paint_id: String) -> Color:
+	_load()
+	return _paints[paint_id].coat if _paints.has(paint_id) else Color(0.0, 0.0, 0.0, 0.0)
+
+
 ## Null when there is no such piece.
 static func find(kind_id: String) -> PieceKind:
 	_load()
@@ -125,7 +145,7 @@ static func find(kind_id: String) -> PieceKind:
 		if plain == null or species == null or not plain.takes(species) or kind_id != "%s/%s" % [plain.id, species.id]:
 			return null
 		_variants.get_or_add(kind_id, plain._filled_with(species))
-	return _variants.get(kind_id, _all.get(kind_id))
+	return _variants.get(kind_id, _all.get(kind_id, _paints.get(kind_id)))
 
 
 ## The recipe asks for a flower or herb that has not been chosen yet.
@@ -164,6 +184,9 @@ static func _load() -> void:
 		return
 	for kind_id: String in DATA.data:
 		_all[kind_id] = PieceKind.new(kind_id, DATA.data[kind_id])
+	for paint_id: String in PAINTS.data:
+		_paints[paint_id] = PieceKind.new(paint_id, PAINTS.data[paint_id].merged({"group": PAINT, "shelf": PAINT, "layer": "ground", "placing": "fixed", "cost": 0}))
+		_paints[paint_id].coat = Color(PAINTS.data[paint_id]["color"])
 
 
 func _init(kind_id: String, entry: Dictionary) -> void:
@@ -203,6 +226,7 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 	is_fairy = entry.get("fairy", is_fairy)
 	is_rug = entry.get("rug", is_rug)
 	is_fence = entry.get("fence", is_fence)
+	takes_paint = entry.get("paint", takes_paint)
 	tall = entry.get("tall", tall)
 	is_plural = entry.get("plural", is_plural)
 	if entry.has("most"):
@@ -222,6 +246,10 @@ func _init(kind_id: String, entry: Dictionary) -> void:
 	is_pond = entry.get("is_pond", false)
 	paving = int(entry.get("paving", paving))
 	waters = int(entry.get("waters", waters))
+
+
+func is_paint() -> bool:
+	return group == PAINT
 
 
 func is_bed() -> bool:
@@ -271,7 +299,7 @@ func cost_text() -> String:
 	if id in GardenCalendar.PRIZES:
 		return "Festival gift"
 	if is_craft_only():
-		return "Crafted"
+		return "Brewed once" if is_paint() else "Crafted"
 	return "%d coins%s" % [cost, (" a panel" if is_free() else " a square") if is_priced_by_square() else ""]
 
 

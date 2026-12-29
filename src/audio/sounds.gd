@@ -12,6 +12,8 @@ const BUSES := {"Effects": "effects_volume", "Nature": "nature_volume", "Music":
 const REACH := 24.0
 const FLAT_PLAYERS := 8
 const PLACED_PLAYERS := 16
+## Seconds in which a held note dies away.
+const NOTE_FADE := 0.16
 
 var music := Music.new()
 
@@ -19,6 +21,8 @@ var _streams: Dictionary[String, AudioStream] = {}
 var _last_version: Dictionary[String, int] = {}
 var _flat: Array[AudioStreamPlayer] = []
 var _placed: Array[AudioStreamPlayer3D] = []
+## The fade that will end a held note.
+var _endings: Dictionary[Node, Tween] = {}
 var _next_flat := 0
 var _next_placed := 0
 var _is_quiet := false
@@ -56,22 +60,30 @@ func play(sound: String, louder := 0.0) -> void:
 	_start(player, sound, louder)
 
 
-## Plays a sound somewhere in the garden.
-func play_at(sound: String, at: Vector3, louder := 0.0, bus := "Effects", pitch := 1.0) -> void:
+## Plays a sound somewhere in the garden. False when that is too far off to hear.
+func play_at(sound: String, at: Vector3, louder := 0.0, bus := "Effects", pitch := 1.0) -> bool:
 	var camera := get_viewport().get_camera_3d()
 	if camera and camera.global_position.distance_to(at) > REACH:
-		return
+		return false
 	var player := _placed[_next_placed]
 	_next_placed = (_next_placed + 1) % _placed.size()
 	player.position = at
 	_start(player, sound, louder, bus, pitch)
+	return true
 
 
 ## One note of an instrument, so many half steps from middle C. Always exactly in tune.
-func play_note(sound: String, at: Vector3, steps: float, louder := 0.0) -> void:
+## A bowed or blown note stops after "lasts" seconds. At 0 it rings until it fades by itself.
+func play_note(sound: String, at: Vector3, steps: float, louder := 0.0, lasts := 0.0) -> void:
 	var player := _placed[_next_placed]
-	play_at(sound, at, louder)
+	if not play_at(sound, at, louder):
+		return
 	player.pitch_scale = pow(2.0, steps / 12.0)
+	if lasts > 0.0:
+		var ending := create_tween()
+		_endings[player] = ending
+		ending.tween_property(player, "volume_db", player.volume_db - 40.0, NOTE_FADE).set_delay(lasts).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		ending.tween_callback(player.stop)
 
 
 ## A neighbor's murmur, in a voice of their own.
@@ -83,6 +95,9 @@ func _start(player: Node, sound: String, louder: float, bus := "Effects", pitch 
 	var stream := find(sound)
 	if stream == null:
 		return
+	if _endings.has(player):
+		_endings[player].kill()
+		_endings.erase(player)
 	player.set("stream", stream)
 	player.set("bus", bus)
 	player.set("volume_db", louder + randf_range(-1.5, 0.5))

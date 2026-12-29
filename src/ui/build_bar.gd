@@ -78,10 +78,12 @@ func panel_top() -> float:
 
 
 func refresh() -> void:
-	var keys := KEYS if _builder.is_offered(0) or Controls.is_pad else KEYS.replace("{groups}", "{tool_6}, {tool_7} and {tool_8}")
+	var keys := KEYS if _builder.is_offered(0) or Controls.is_pad else KEYS.replace("{groups}", "{tool_6}, {tool_7}, {tool_8} and {tool_9}")
+	if _builder.is_painting():
+		keys = keys.replace("{move_piece}  move      ", "").replace("{hold_take_back}  take back      ", "")
 	if _builder.is_papering():
 		keys = keys.replace("{move_piece}  move      ", "").replace("take back", "take down")
-	_keys.text = Controls.fill(keys % ("{right_tool}  whole room      " if _builder.is_papering() else "{right_tool}  turn      " if _builder.is_free() else ""))
+	_keys.text = Controls.fill(keys % ("{right_tool}  whole room      " if _builder.is_papering() else "" if _builder.is_painting() else "{right_tool}  turn      " if _builder.is_free() else ""))
 	for i in _slots.size():
 		_slots[i].visible = _builder.is_offered(i)
 		_slots[i].add_theme_stylebox_override("panel", CozyTheme.slip(i == _builder.group))
@@ -89,6 +91,9 @@ func refresh() -> void:
 	MenuParts.clear(_options)
 	if _builder.is_papering():
 		_show_papers()
+		return
+	if _builder.is_painting():
+		_show_paints()
 		return
 	var kinds := _builder.options()
 	# Nothing of the last sort goes in the cottage. Building there opens on another one.
@@ -120,6 +125,8 @@ func refresh() -> void:
 		_note.text = "Only for show in here. Visitors come to the ones outdoors."
 		return
 	_note.text = chosen.note
+	if _builder.color_for(chosen) != "":
+		_note.text = "Goes up in %s. %s" % [PieceKind.find(_builder.color_for(chosen)).title, chosen.note]
 
 
 func _add_next(words: String) -> void:
@@ -153,6 +160,42 @@ func _show_papers() -> void:
 	_coin.visible = true
 	_cost.text = "%s  ·  %d coins a wall" % [chosen.title, chosen.cost]
 	_note.text = chosen.note
+
+
+## A pot of each paint, after the finish that things come with. Those not brewed yet are pale, with what they are made of.
+func _show_paints() -> void:
+	_shelves.visible = false
+	for paint in Builder.colors():
+		var slip := PanelContainer.new()
+		slip.add_theme_stylebox_override("panel", CozyTheme.painted(CozyTheme.Art.GREEN if paint == _builder.color else CozyTheme.Art.PAPER_SLIP, 7))
+		var pot := TextureRect.new()
+		pot.texture = ToolIcons.item(paint if paint != "" else "bare_wood", int(SAMPLE))
+		pot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pot.custom_minimum_size = Vector2.ONE * SAMPLE
+		pot.modulate.a = 1.0 if _builder.has_brewed(paint) or paint == _builder.color else 0.55
+		slip.add_child(pot)
+		if not _builder.has_brewed(paint):
+			# What it still needs, in the corner.
+			var need: String = PieceKind.find(paint).craft.keys()[0]
+			var badge := TextureRect.new()
+			badge.texture = ToolIcons.item(need, 30) if RawMaterial.find(need) else ToolIcons.plant(Species.find(need), 30)
+			badge.size_flags_horizontal = Control.SIZE_SHRINK_END
+			badge.size_flags_vertical = Control.SIZE_SHRINK_END
+			slip.add_child(badge)
+		_options.add_child(slip)
+	_add_next("Next color")
+	_coin.visible = false
+	if _builder.color == "":
+		_cost.text = "Original finish"
+		_note.text = "The wood or clay it came with. Taking paint off is free too."
+		return
+	var chosen := PieceKind.find(_builder.color)
+	if _builder.has_brewed(chosen.id):
+		_cost.text = chosen.label()
+		_note.text = "Free, and never runs out. New fences go up in this color too."
+		return
+	_cost.text = "%s  ·  not brewed yet" % chosen.label()
+	_note.text = "%s  Open recipe" % Controls.button_for("menu" if Controls.is_pad else "inventory")
 
 
 ## The sorts of decoration there are pieces of, with the chosen one marked.

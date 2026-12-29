@@ -50,7 +50,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 65
+const PROTOCOL := 66
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -1278,11 +1278,11 @@ func build(kind_id: String, from: Vector2i, to: Vector2i) -> void:
 
 
 ## Puts a decoration down anywhere, or a fence from one point to another. See Garden.decorate.
-func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool) -> void:
+func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool, paint := "") -> void:
 	if is_host():
-		_apply_decor(own_id(), kind_id, from, to, turn, inside)
+		_apply_decor(own_id(), kind_id, from, to, turn, inside, paint)
 	elif mode == Mode.GUEST:
-		_request_decor.rpc_id(HOST_ID, kind_id, from, to, turn, inside)
+		_request_decor.rpc_id(HOST_ID, kind_id, from, to, turn, inside, paint)
 
 
 func arrange(piece: int, stand: Vector3, turn: float) -> void:
@@ -1290,6 +1290,14 @@ func arrange(piece: int, stand: Vector3, turn: float) -> void:
 		_apply_arrange(own_id(), piece, stand, turn)
 	elif mode == Mode.GUEST:
 		_request_arrange.rpc_id(HOST_ID, piece, stand, turn)
+
+
+## Paints a piece, or the whole fence it is part of. "" brings back the finish it came with.
+func paint(color: String, piece: int, whole_fence := false) -> void:
+	if is_host():
+		_apply_paint(own_id(), color, piece, whole_fence)
+	elif mode == Mode.GUEST:
+		_request_paint.rpc_id(HOST_ID, color, piece, whole_fence)
 
 
 ## Hangs a wallpaper in the cottage, or takes down what is there when it is "". The wall is
@@ -1683,14 +1691,14 @@ func _apply_move(id: int, piece: int, corner: Vector2i, turns: int) -> void:
 		_spread_patch(garden.move_piece(piece, corner, turns == 1))
 
 
-func _apply_decor(id: int, kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool) -> void:
+func _apply_decor(id: int, kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool, paint: String) -> void:
 	var kind := PieceKind.find(kind_id)
 	if not may_build(id) or sleepers.has(id) or kind == null or not kind.is_free() or not to.is_finite() or not is_finite(turn):
 		return
 	if DecorSpots.plan(kind, from, to, turn, inside, Place.here.map()).any(_is_on_somebody.bind(id)):
 		_say_to(id, "Somebody is standing there.")
 		return
-	_spread_patch(garden.decorate(kind_id, from, to, turn, inside, id))
+	_spread_patch(garden.decorate(kind_id, from, to, turn, inside, id, paint))
 
 
 func _apply_arrange(id: int, piece: int, stand: Vector3, turn: float) -> void:
@@ -1708,6 +1716,11 @@ func _apply_arrange(id: int, piece: int, stand: Vector3, turn: float) -> void:
 	if not patch.is_empty():
 		_clear_game(piece)
 	_spread_patch(patch)
+
+
+func _apply_paint(id: int, color: String, piece: int, whole_fence: bool) -> void:
+	if may_build(id) and not sleepers.has(id):
+		_spread_patch(garden.paint(color, piece, whole_fence, id))
 
 
 func _apply_paper(id: int, paper: String, wall: int) -> void:
@@ -2123,11 +2136,18 @@ func _can_reach_place(id: int, place: Vector3) -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_decor(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool) -> void:
+func _request_decor(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool, paint: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	var origin := MapData.ROOM if inside else Vector3.ZERO
 	if from.is_finite() and _can_reach_place(id, origin + from):
-		_apply_decor(id, kind_id, from, to, turn, inside)
+		_apply_decor(id, kind_id, from, to, turn, inside, paint)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_paint(color: String, piece: int, whole_fence: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if garden.layout.pieces.has(piece) and _can_reach_place(id, garden.layout.place_of(piece)):
+		_apply_paint(id, color, piece, whole_fence)
 
 
 @rpc("any_peer", "call_remote", "reliable")

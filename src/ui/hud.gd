@@ -607,7 +607,7 @@ func open_menu(section := "", page := "") -> void:
 		return
 	menu.remember_packet(_belt.packet)
 	if page == "" and _builder.needs_recipe() and (section == "inventory" or (section == "" and Controls.is_pad)):
-		menu.open_recipe(_builder.kind().id)
+		menu.open_recipe(_builder.recipe())
 		return
 	if section == "inventory" and page == "" and not _builder.is_open:
 		page = menu.inventory_for(_belt.tool, _belt.packet)

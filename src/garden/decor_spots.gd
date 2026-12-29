@@ -309,6 +309,26 @@ static func joined(garden: Garden, stand: Vector3, inside: bool, reach := JOIN_R
 	return best
 
 
+## Everything that is joined to this piece end to end, along with itself: a fence and its gates.
+static func fence_of(garden: Garden, id: int) -> Array[int]:
+	var found: Array[int] = [id]
+	if not garden.layout.pieces.has(id) or not garden.layout.kind_of(id).is_fence:
+		return found
+	var fences := garden.layout.pieces.keys().filter(func(other: int) -> bool:
+		return other != id and is_free(garden.layout.pieces[other]) and garden.layout.kind_of(other).is_fence and garden.layout.pieces[other]["inside"] == garden.layout.pieces[id]["inside"])
+	var next := 0
+	while next < found.size():
+		var ends := ends_of(garden.layout.pieces[found[next]])
+		next += 1
+		for other: int in fences.duplicate():
+			for end in ends_of(garden.layout.pieces[other]):
+				if Array(ends).any(func(here: Vector3) -> bool: return flat(here).distance_to(flat(end)) < LEEWAY * 3.0 and absf(here.y - end.y) < 1.0):
+					found.append(other)
+					fences.erase(other)
+					break
+	return found
+
+
 ## A gate beside the end of a fence swings into line with it. The same piece if there is none.
 static func gate_joined(garden: Garden, piece: Dictionary, moving := 0) -> Dictionary:
 	var half := _length_of(piece) / 2.0
