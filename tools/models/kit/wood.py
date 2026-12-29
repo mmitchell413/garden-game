@@ -38,8 +38,10 @@ def beam_inside_out(m, a, b, width, depth, color, seed, grain="upright", face=Z)
         m.mark(grain, first, seed % 1)
 
 
-def beam(m, a, b, width, depth, color, seed, grain="upright", face=Z):
-    """A squared timber between two points, with worn edges."""
+def beam(m, a, b, width, depth, color, seed=.3, grain="upright", face=Z):
+    """A squared timber between two points, with worn edges. "face" is the way its width looks, for one along Z always X."""
+    if face == Z and abs(unit(sub(b, a))[2]) > .98:
+        face = X
     k = len(m.faces)
     beam_inside_out(m, a, b, width, depth, color, seed, grain, face)
     m.faces[k:] = [f[::-1] for f in m.faces[k:]]

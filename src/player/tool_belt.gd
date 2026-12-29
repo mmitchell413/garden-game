@@ -607,6 +607,9 @@ func _find_seat() -> Vector2i:
 			var offset := Vector2(at.x - _gnome.position.x, at.z - _gnome.position.z)
 			# Standing on it counts too, whichever way the gnome looks.
 			var faces := offset.length() < 0.4 or Vector2(ahead.x, ahead.z).normalized().dot(offset.normalized()) > 0.6
+			if faces and Building.is_one(kind):
+				var space := BuildView.pose_of(pieces[id]).affine_inverse()
+				faces = not Building.is_walled_off(kind.base, space * global_position, space * (at + Vector3.UP * 0.2))
 			if faces and not Session.is_guest_seat(place) and offset.length() < nearest and absf(at.y - _gnome.position.y) < 1.0 and not Session.seated.values().has(place):
 				nearest = offset.length()
 				best = place

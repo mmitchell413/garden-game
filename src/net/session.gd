@@ -50,7 +50,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 67
+const PROTOCOL := 68
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -1709,7 +1709,8 @@ func _apply_arrange(id: int, piece: int, stand: Vector3, turn: float) -> void:
 		return
 	if _is_kept_for_tea(id, piece):
 		return
-	if _is_on_somebody(garden.moved_decor(piece, stand, turn), id):
+	var coming: Array = [garden.moved_decor(piece, stand, turn)] + garden.moved_riders(piece, stand, turn).values()
+	if coming.any(func(one: Dictionary) -> bool: return _is_on_somebody(one, id)):
 		_say_to(id, "Somebody is standing there.")
 		return
 	var patch := garden.arrange(piece, stand, turn)

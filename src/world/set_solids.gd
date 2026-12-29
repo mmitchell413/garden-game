@@ -4,6 +4,23 @@ extends RefCounted
 ## on them. Anything left out can be walked over, or hangs out of the way.
 
 const BOXES: Dictionary[String, Array] = {
+	"log_trough": [AABB(Vector3(-0.67, 0, -0.24), Vector3(1.34, 0.42, 0.48))],
+	"flower_basket": [
+		AABB(Vector3(-0.42, 0, -0.06), Vector3(0.12, 1.8, 0.12)),
+		AABB(Vector3(-0.17, 0.72, -0.27), Vector3(0.54, 0.3, 0.54))],
+	"pedestal_urn": [
+		AABB(Vector3(-0.25, 0, -0.25), Vector3(0.5, 0.5, 0.5)),
+		AABB(Vector3(-0.31, 0.5, -0.31), Vector3(0.62, 0.38, 0.62))],
+	"square_tub": [AABB(Vector3(-0.3, 0, -0.3), Vector3(0.6, 0.56, 0.6))],
+	"rowboat_planter": [
+		AABB(Vector3(-0.98, 0, -0.34), Vector3(1.6, 0.42, 0.68)),
+		AABB(Vector3(0.62, 0, -0.18), Vector3(0.38, 0.55, 0.36))],
+	"pot_stand": [
+		AABB(Vector3(-0.31, 0, -0.4), Vector3(0.62, 0.95, 0.28)),
+		AABB(Vector3(-0.31, 0, -0.14), Vector3(0.62, 0.68, 0.24)),
+		AABB(Vector3(-0.31, 0, 0.1), Vector3(0.62, 0.42, 0.26))],
+	"stone_sink": [AABB(Vector3(-0.51, 0, -0.29), Vector3(1.02, 0.56, 0.58))],
+	"flower_box": [AABB(Vector3(-0.29, 0, -0.1), Vector3(0.58, 0.18, 0.2))],
 	"toadstool_house": [
 		AABB(Vector3(-0.28, 0, -0.28), Vector3(0.56, 0.54, 0.56)),
 		AABB(Vector3(-0.39, 0.57, -0.4), Vector3(0.8, 0.36, 0.8))],

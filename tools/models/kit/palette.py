@@ -59,6 +59,9 @@ PEBBLES = ("c9bda9", "a9a49e", "cfa98a", "e0d6c4", "8f979c")
 WATER = "86b0b4"
 SHELLS = (("f0d2b8", "d99a7c"), ("f3e6cf", "d8b48c"), ("e6b49c", "bf7a62"), ("e9dcc8", "a98f80"))
 
+# Painted boards that take turns
+CREAMY = ("f1e3c4", "eadab8", "f5e9ce", "e6d5b2")
+
 # Plants
 LEAF = ("6f9345", "8fae50", "7da04a")
 BLADES = ("6f9345", "8aa650", "7a9c4b")

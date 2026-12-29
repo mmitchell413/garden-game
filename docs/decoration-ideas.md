@@ -98,7 +98,21 @@ Five garden styles run through the paths, beds, fences, gates and edgings, so th
 | Warm | Clay tiles | Woven bed | Bamboo gate, bamboo hoops |
 | Mountain | Cobbles | Stone bed | Stone-post gate, river stones |
 
-More wishes for the branch and a taller hedge gate are still open. Paint in six colors goes on 27 pieces, see `data/paints.json`. To let another piece take it, give it `"paint": true` in `data/pieces.json` and a rule in `tools/models/paint_marks.py`, and run that after `finish.py`.
+More wishes for the branch and a taller hedge gate are still open. Paint in six colors goes on 35 pieces, see `data/paints.json`. To let another piece take it, give it `"paint": true` in `data/pieces.json` and a rule in `tools/models/paint_marks.py`, and run that after `finish.py`.
+
+The same styles come back in eight planters and eight garden buildings:
+
+| Style | Planters | Buildings |
+|---|---|---|
+| Woodland | Log trough, hanging flower basket | Potting shed, covered bench |
+| Formal | Pedestal urn, square tub | Pergola, gazebo, greenhouse |
+| Seaside | Rowboat planter | Beach hut |
+| Warm | Three-step pot stand, flower box | Bamboo tea house |
+| Mountain | Stone sink | Mountain shelter |
+
+A planter takes any flower, as the vase does. Where the flowers stand is in `PLANTED` in `src/world/piece_model.gd`.
+
+A building is a piece on the shelf "buildings". It stands level, and gnomes walk in. Its model comes in two parts, `NAME.glb` and `NAME_roof.glb`, because the roof fades while it hides the gnome or the place you are pointing at. What is solid, the floor, the way up and the roof are in `src/world/building.gd`. In `data/pieces.json`, `open` is the part of the floor where furniture can stand and `floor` is how high it lies. What stands inside moves along with the building.
 
 ## Finding and making things
 
