@@ -9,14 +9,16 @@ from .place import aim, turning_in, wander
 from .shapes import ball, sheet, skin
 
 
-def sprig(m, x, y, z, angle, length, width, color, height=.028):
-    """One petal, leaf or stud in low relief on the current plane. Most motifs are made of these."""
+def sprig(m, x, y, z, angle, length, width, color, height=.028, sides=12):
+    """One petal, leaf or stud in low relief on the current plane. Most motifs are made of these.
+
+    Twelve sides show their corners up close. Use 24 for a flower or leaf wider than about .08."""
     u, v = cos(angle), sin(angle)
     # Taper botanical reliefs towards their stems. Leave studs and centres round.
     petal = length > 1.17*width and height > .013
     ring = []
-    for j in range(12):
-        a = tau*j/12
+    for j in range(sides):
+        a = tau*j/sides
         along, across = length*cos(a), width*sin(a)
         if petal:
             across *= 1+.21*cos(a)
@@ -26,18 +28,18 @@ def sprig(m, x, y, z, angle, length, width, color, height=.028):
     m.mound(ring, z, (x+u*shift, y+v*shift), z+height, color, .84 if petal else .78)
     # Give projecting petals a shaded underside when seen through the gate.
     if height > .02:
-        m.cap(list(range(len(m.points)-1,len(m.points)-13,-1)))
+        m.cap(list(range(len(m.points)-1,len(m.points)-1-sides,-1)))
 
 
-def flower(m, x, y, z, r, color, sunflower=False):
-    """An open flower with six petals, or ten for a sunflower, on the current plane."""
+def flower(m, x, y, z, r, color, sunflower=False, sides=12):
+    """An open flower with six petals, or ten for a sunflower, on the current plane. "sides" as for sprig()."""
     n = 10 if sunflower else 6
     for i in range(n):
         phase = 3.1*x+7*y+i*2.4
         a = tau*i/n+.065*sin(phase)
         sprig(m, x+.54*r*cos(a), y+.54*r*sin(a), z, a, r*(.52+.04*cos(phase)),
-              r*1.68/n, color, r*(.31+.04*sin(phase)))
-    sprig(m, x, y, z+r*.17, 0, r*.4, r*.4, "924c27" if sunflower else "ffcd46", r*.34)
+              r*1.68/n, color, r*(.31+.04*sin(phase)), sides)
+    sprig(m, x, y, z+r*.17, 0, r*.4, r*.4, "924c27" if sunflower else "ffcd46", r*.34, sides)
 
 
 def plume(m, start, end, width, color, normal=Y, thickness=.21, distant=False):
@@ -75,12 +77,12 @@ def blossom(m,center,radius,tint,count):
         (-.04,.22,.69),(.06,.31,.91),(.145,.25,1.04),(.183,.12,1.08)]],"f3b42f",10)
 
 
-def bloom(m, at, facing, r, color, sunflower=False):
+def bloom(m, at, facing, r, color, sunflower=False, sides=12):
     """flower() anywhere, turned to face a way. Puts the plane back to the front afterwards."""
     facing = unit(facing)
     across = unit(cross(Y, facing)) if abs(facing[1]) < .95 else X
     m.plane(at, across, cross(facing, across))
-    flower(m, 0, 0, 0, r, color, sunflower)
+    flower(m, 0, 0, 0, r, color, sunflower, sides)
     m.plane()
 
 
@@ -98,7 +100,7 @@ def marigold(m, at, facing, r, color):
             plume(m, root, tip, r*size, color[row % 2], normal=facing, thickness=.35, distant=True)
 
 
-def pansy(m, at, facing, r, color, eye="4a3050"):
+def pansy(m, at, facing, r, color, eye="4a3050", sides=12):
     """Two petals behind, two at the sides and a broad one in front, around a dark eye."""
     facing = unit(facing)
     across = unit(cross(Y, facing)) if abs(facing[1]) < .95 else X
@@ -106,10 +108,10 @@ def pansy(m, at, facing, r, color, eye="4a3050"):
     pale = "f3e3b6"
     for a, out, long, wide, tone, z in ((1.05, .5, .52, .5, color, 0), (2.09, .5, .52, .5, color, 0), (-.2, .5, .5, .44, pale, .006), (pi+.2, .5, .5, .44, pale, .006),
                                         (-pi/2, .5, .56, .62, pale, .011)):
-        sprig(m, r*out*cos(a), r*out*sin(a), z, a, r*long, r*wide, tone, r*.16)
+        sprig(m, r*out*cos(a), r*out*sin(a), z, a, r*long, r*wide, tone, r*.16, sides)
     m.cap([m.point(m.pos(r*.55*cos(-i*tau/12), r*.6*sin(-i*tau/12), -.003), paint(color if sin(-i*tau/12) > -.2 else pale, 1)) for i in range(12)])
-    sprig(m, 0, -r*.12, .018, -pi/2, r*.3, r*.3, eye, r*.12)
-    sprig(m, 0, 0, .025, 0, r*.12, r*.12, "ffcd46", r*.1)
+    sprig(m, 0, -r*.12, .018, -pi/2, r*.3, r*.3, eye, r*.12, sides)
+    sprig(m, 0, 0, .025, 0, r*.12, r*.12, "ffcd46", r*.1, sides)
     m.plane()
 
 
@@ -123,7 +125,7 @@ def tuft(m, root, reach, height, count, width=.02, colors=LEAF, start=0):
 
 
 def petals(m, at, facing, r, count, color, eye=None, wide=.62, cup=.25, start=0.0, notch=.0, rows=4, columns=3, eye_r=.2, deep=None):
-    """An open flower with separate, overlapping petals around its eye."""
+    """An open flower with separate, overlapping petals around its eye. For one that is seen close, use rows=10, columns=8."""
     first = len(m.points)
     facing = unit(facing)
     side, over = aim(facing)
@@ -254,7 +256,7 @@ def acorn_cap(m, at, axis, r, color="8b5f3c", stalk=True, seed=0.0, inside=True,
 
 
 def moss(m, center, reach, count, size=.05):
-    """A loose star of moss shoots."""
+    """A loose star of moss shoots, for a small accent at a foot or a joint. Wider than about .2 it looks like a succulent."""
     for i in range(count):
         a = i*2.4
         k = .45+.55*((i*.618) % 1)
@@ -343,10 +345,11 @@ def blade(m, root, tip, width, color, up=Y, curl=.12, fold=.25, veins=5, teeth=0
     sheet(m, rows, columns, place, shade, False, back=.0035)
 
 
-def turf(m, point, rows, columns, wraps=False, high=.05, clumps=60, seed=0.0, edge=None):
+def turf(m, point, rows, columns, wraps=False, high=.05, clumps=60, seed=0.0, edge=None, fleck=.13):
     """A cushion of moss over a surface: many small domes that have grown together.
 
     "edge" says how close a place is to the rim, from 0 at the rim to 1 well inside.
+    "fleck" is a fine speckle. It shows as stripes on a small piece, so set it to 0 there.
     """
     spots = [((i*.7549+seed) % 1, (i*.5698+seed*.7) % 1, .75+.5*((i*.389) % 1)) for i in range(clumps)]
     e = .01
@@ -370,8 +373,8 @@ def turf(m, point, rows, columns, wraps=False, high=.05, clumps=60, seed=0.0, ed
 
     def shade(u, v):
         h = swell(u, v)
-        fleck = wander(83*u, 71*v, 5)
-        return mul(mix(tone("56702f"), tone("9db257"), .2+.6*h+.2*wander(9*u, 7*v, seed)), .94+.13*fleck)
+        speck = wander(83*u, 71*v, 5)
+        return mul(mix(tone("56702f"), tone("9db257"), .2+.6*h+.2*wander(9*u, 7*v, seed)), .94+fleck*speck)
     sheet(m, rows, columns, place, shade, wraps)
 
 
@@ -488,8 +491,10 @@ def apple(m, at, r, tone=BRICK, leaf=1):
     plume(m, add(at, (.05*r, r*.98, 0)), add(at, (.98*r*leaf, r*1.36, .05*r)), r*.33*leaf, MINT if leaf > 1 else JADE, Z)
 
 
-def strawberry(m, at, size, facing=Z):
-    """A ripe strawberry that hangs from "at"."""
+def strawberry(m, at, size, facing=Z, fine=False):
+    """A ripe strawberry that hangs from "at". Use "fine" for all new ones: a plump, smooth body with its seeds set in."""
+    if fine:
+        return ripe_strawberry(m, at, size)
     m.profile(add(at, (0, -size*1.25, 0)), [(0, size*.05, .85), (size*.12, size*.3, .92), (size*.5, size*.68, 1), (size*.95, size*.82, 1.03), (size*1.2, size*.6, 1), (size*1.27, size*.1, .95)], "cf3f38", 14)
     for i in range(5):
         a = i*tau/5
@@ -501,8 +506,64 @@ def strawberry(m, at, size, facing=Z):
         ball(m, add(at, (r*cos(a), size*(-1.25+1.0*h), r*sin(a))), (size*.055, size*.08, size*.055), "f3d27a", 0)
 
 
+def ripe_strawberry(m, at, size):
+    """strawberry() with "fine". Small ones take fewer triangles."""
+    first, near = len(m.points), size > .06
+    rows = finer([(0, .03, .82), (.05, .19, .88), (.18, .38, .93), (.46, .62, .98), (.8, .77, 1.02), (1.08, .76, 1.04), (1.28, .6, 1.04), (1.39, .34, .98), (1.37, .04, .85)], 3 if near else 1)
+    foot = add(at, (0, -size*1.36, 0))
+    m.profile(foot, [(size*h, size*r, k) for h, r, k in rows], "cf3f38", 26 if near else 16)
+    count = 24 if near else 13
+    for i in range(count):
+        a, h = i*GOLDEN, .16+1.0*(i+.5)/count
+        # The seed sits on the outline itself, a little sunk.
+        r = next(p[1]+(q[1]-p[1])*(h-p[0])/(q[0]-p[0]) for p, q in zip(rows, rows[1:]) if p[0] <= h <= q[0])
+        ball(m, add(foot, (size*(r-.012)*cos(a), size*h, size*(r-.012)*sin(a))), (size*.034, size*.055, size*.034), "f3d27a", 0)
+    for i in range(6):
+        a = i*tau/6+.2*sin(3*i)
+        k = 1+.1*sin(2.3*i)
+        plume(m, add(at, (0, size*.03, 0)), add(at, (size*.68*k*cos(a), -size*.07, size*.68*k*sin(a))), size*.2, LEAF[i % 3], normal=Y, distant=not near)
+    m.sweep([(at, size*.05, .85), (add(at, (size*.02, size*.16, 0)), size*.045, 1), (add(at, (size*.08, size*.3, 0)), size*.06, 1.1)], LEAF[0], 7, X)
+    plainly(m, first)
+
+
+def ivy_leaf(m, root, out, size, seed=0, colors=("4b7548", "5e8450", "6d935a")):
+    """One ivy leaf that hangs from "root" and faces "out": five lobes, with pale veins that meet at its stem."""
+    first = len(m.points)
+    out = unit(out)
+    down = unit(add((0, -1, 0), mul(out, .35), (.4*sin(seed*2.4), 0, .4*cos(seed*1.7))))
+    side = unit(cross(down, out))
+    face = cross(side, down)
+    # Around the leaf, as (down, sideways). Every other point is the end of a lobe, and has a vein.
+    turns = [(-.12, 0), (-.27, .4), (.03, .52), (.26, .86), (.5, .5), (1.15, 0), (.5, -.5), (.26, -.86), (.03, -.52), (-.27, -.4)]
+    fine, n = 6 if size > .06 else 2, len(turns)
+    edge = []
+    for i in range(n):
+        a, b, c, d = (turns[(i+k) % n] for k in (-1, 0, 1, 2))
+        for k in range(fine):
+            t = k/fine
+            edge.append(tuple(.5*(2*q+(r-p)*t+(2*p-5*q+4*r-s)*t*t+(3*q-p-3*r+s)*t**3) for p, q, r, s in zip(a, b, c, d)))
+    m.cord([root, add(root, mul(out, size*.4))], size*.045, "7d6a48", 6, X if abs(out[0]) < .8 else Y)
+    at = add(root, mul(out, size*.42))
+    base, vein = tone(colors[seed % len(colors)]), tone("b5c48a")
+    for back in (False, True):
+        def spot(x, y, k, pale):
+            rise = .16*k*(1-k)-.17*abs(y)-.1*max(0, x)**2-(.02 if back else 0)
+            color = mul(base, .72) if back else mul(mix(base, vein, pale), .9+.14*k*(1-pale))
+            return m.point(add(at, mul(down, size*x), mul(side, size*y), mul(face, size*rise)), color)
+        rings = []
+        for k in ((.12, .35, .6, .82, 1) if size > .06 else (.45, 1)):
+            rings.append([spot(x*k, y*k, k, .75*(1-.75*k) if j % fine == 0 and (j//fine) % 2 else 0) for j, (x, y) in enumerate(edge)])
+        middle = spot(0, 0, 0, .6)
+        faces = [(middle, rings[0][j-1], rings[0][j]) for j in range(len(edge))]
+        for low, high in zip(rings, rings[1:]):
+            for j in range(len(edge)):
+                faces += [(low[j-1], high[j-1], high[j]), (high[j], low[j], low[j-1])]
+        m.faces.extend([f[::-1] for f in faces] if back else faces)
+    plainly(m, first)
+
+
 def ivy(m, root, out, size, seed):
-    """One ivy leaf with its five points."""
+    """An older ivy leaf, flat and with its dark side out. Kept for the pieces that have it. Use ivy_leaf()."""
     out = unit(out)
     down = unit(add((0, -1, 0), mul(out, .35), (.4*sin(seed*2.4), 0, .4*cos(seed*1.7))))
     side = unit(cross(down, out))

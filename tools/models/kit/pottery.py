@@ -1,9 +1,9 @@
 """Pots and cups, the soil in them, and cloth lids for jars."""
-from math import cos, floor, pi, sin, tau
+from math import cos, floor, pi, sin, sqrt, tau
 
-from .core import X, Y, Z, add, cross, mul, mul_hex, paint, unit
+from .core import GOLDEN, X, Y, Z, add, cross, mul, mul_hex, paint, unit
 from .palette import CLAY, EARTH
-from .shapes import collar
+from .shapes import ball, collar
 
 
 def cloth_lid(m, height, radius, color, band, n=60, check=None):
@@ -54,11 +54,16 @@ def cup(m, at, r, color, tea=True, handle=0.0):
     m.sweep([(add(at, mul(out, r*(.9+.62*sin(k*pi/6))), (0, r*(1.12-.14*k), 0)), r*.13, 1) for k in range(7)], color, 7, cross(Y, out), soften=True)
 
 
-def soil(m, center, r, height=.03, color=EARTH):
-    """A domed, crumbly fill for a pot."""
+def soil(m, center, r, height=.03, color=EARTH, clods=0):
+    """A domed, crumbly fill for a pot. "clods" adds that many small lumps, about 20 for a pot that is seen close."""
     x, y, z = center
 
     def crumbs(p, a, row, tint):
         k = 1+.03*sin(5*a+row)
         return (x+(p[0]-x)*k, p[1]+.006*sin(7*a+3*row), z+(p[2]-z)*k), mul(tint, 1+.09*sin(9*a+2*row))
     m.profile(center, [(-.01, r, .7), (height*.5, r*.72, .9), (height*.9, r*.36, 1), (height, r*.03, 1.05)], color, 18, deform=crumbs, caps=False)
+    for i in range(clods):
+        # The first covers the middle, the rest spread out evenly.
+        q, a = .86*sqrt(i/clods), i*GOLDEN
+        s = r*(.085+.05*sin(4.3*i+1))
+        ball(m, (x+r*q*cos(a), y+height*(1-q*q)*.95, z+r*q*sin(a)), (s, s*.6, s*(.85+.2*sin(2.1*i))), (color, "67503f", "503c31")[i % 3], 0)

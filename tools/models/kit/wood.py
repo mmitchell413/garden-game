@@ -118,10 +118,10 @@ def knob(m, at, r=.018, color=BRASS, out=Z):
               ref=Y if abs(out[1]) < .8 else X)
 
 
-def daisy_knob(m, at, r=.03, color=CREAM, out=Z):
+def daisy_knob(m, at, r=.03, color=CREAM, out=Z, sides=12):
     """A drawer pull carved as a flower."""
     first = len(m.points)
-    bloom(m, at, out, r, color)
+    bloom(m, at, out, r, color, sides=sides)
     plainly(m, first)
 
 
@@ -204,7 +204,7 @@ def bark_round(m, r, height, color=BARK, foot=1.18, seed=0, n=28, y=-.03):
 
 
 def twig(m, points, r, tip=None, color=TWIG_BARK, seed=0.0, cuts=(True, True), steps=4, n=9, knots=.16, every=5):
-    """A knobbly twig through all the points, thicker where buds were, with pale cut_end ends."""
+    """A knobbly twig through all the points, thicker where buds were, with pale cut_end ends. Use steps=12 where it bends sharply."""
     path = bend(points, steps) if len(points) > 2 else [add(mul(points[0], 1-k/6), mul(points[-1], k/6)) for k in range(7)]
     last = len(path)-1
     tip = r*.8 if tip is None else tip

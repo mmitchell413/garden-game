@@ -703,8 +703,9 @@ the notes and the tools that let Claude look at the running game and play a copy
 
 ## Sounds
 
-`tools/icons/bake_icons.gd` photographs the materials and craftable pieces for the inventory. Run it
-again after changing one of their models. `tools/models/gathering.py` builds those models.
+`tools/icons/bake_icons.gd` photographs the materials and craftable pieces as a reference for their
+painted icons. Run it again after changing one of their models. `tools/models/gathering.py` builds the
+models of the materials.
 
 The wandering animals, the songbirds, the pond's fish, the bees, butterflies, dragonflies, the
 snail and the ladybug are built by `python3 tools/models/fauna.py`, or

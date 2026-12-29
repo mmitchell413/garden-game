@@ -214,10 +214,10 @@ def rush(m, w, d, y, r=.0145, colors=("c9a45c", "b98f4c", "d6b571"), front=1.0, 
     plainly(m, first)
 
 
-def seam_flower(m, at, facing, r, color=CREAM):
+def seam_flower(m, at, facing, r, color=CREAM, sides=12):
     """A flower sewn on cloth. bloom() without the wood grain."""
     first = len(m.points)
-    bloom(m, at, facing, r, color)
+    bloom(m, at, facing, r, color, sides=sides)
     plainly(m, first)
 
 
@@ -302,7 +302,7 @@ def fleece(m, at, radii, seed, tone=0, curls=24, n=16):
 
 
 def wisp(m, points, r, seed):
-    """Loose wool that trails off in ever smaller puffs."""
+    """Loose wool that trails off in ever smaller puffs. Keep the points closer together than "r", or it looks like beads."""
     for i, p in enumerate(points):
         k = r*(1-.72*i/(len(points)-1))
         puff(m, p, (k*1.25, k*.85, k), seed+i, FLEECE[(seed+i) % 3], 12, .75)

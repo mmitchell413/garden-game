@@ -1,9 +1,12 @@
 """The named colors. Use these before you mix a new one, so that pieces from different scripts match.
 
-A name with several colors is for things that should vary, such as leaves: color = LEAF[i % 3]."""
+A name with several colors is for things that should vary, such as leaves: color = LEAF[i % 3].
+
+The game's shader pulls browns, clay and dull reds towards honey oak, also on parts that are not wood. BRICK, ROSE,
+CLAY and OAK all look browner there than here. HAT_RED stays red."""
 # Wood, from dark to pale
 DARK = "6c3b2b"
-WALNUT = "8a5637"
+WALNUT = "8a5637"  # Furniture. BARK is for bark
 OAK = "ab673e"
 PINE = "c98a50"
 HONEY = "d49251"
@@ -24,19 +27,26 @@ IRON = "464553"
 RUST_IRON = "634938"
 
 # Cloth, paint and rope
-CREAM = "fff0be"
+CREAM = "fff0be"  # A buttery cream, for piping and petals
+PAPER = "f7ebd3"  # The cream of the style brief, for paper and pale paint
 LINEN = "f3e4c3"
 ROPE = "f2d397"
 MUSTARD = "dfa544"
-GOLD = "e3aa4c"
+GOLD = "e3aa4c"  # Hardly differs from MUSTARD, which is the one to use
+BUTTER = "f2c45a"
 ROSE = "d98a7c"
 BRICK = "b9503c"
+HAT_RED = "c8473a"  # Hats, ripe fruit and paint that has to stay red
 MULBERRY = "8a4f68"
+PLUM = "5b4a68"
+LAVENDER = "a995c9"
+WASHED_BLUE = "a9d3e0"
 SLATE = "5f7f93"
 TEAL = "39796e"
 SAGE = "8aa07c"
 DEEP_SAGE = "7d9472"
 JADE = "689453"
+KALE = "4b7548"  # Deep foliage
 MINT = "9cc588"
 FLEECE = ("f3e8d0", "e9dabd", "f8f0de")
 

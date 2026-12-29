@@ -135,14 +135,18 @@ def sheet(m, rows, columns, point, color, wraps=True, back=None):
 
 
 def skin(m, rows, columns, point, color, out, wraps=True, back=None):
-    """A sheet that surely faces the right way. "out" is a direction, or the middle of what it encloses as ("heart", point)."""
-    first = len(m.faces)
+    """A sheet that surely faces the right way. "out" is a direction, or the middle of what it encloses as ("heart", point).
+    "back" adds the other side this far behind, as for sheet(). Anything open, such as a vase, needs it."""
+    first, start = len(m.faces), len(m.points)
     sheet(m, rows, columns, point, color, wraps)
     total = 0
     for f in m.faces[first:]:
         a, b, c = (m.points[k] for k in f)
         way = sub(mul(add(a, b, c), 1/3), out[1]) if out[0] == "heart" else out
         total += sum(u*v for u, v in zip(cross(sub(b, a), sub(c, a)), way))
+    if back is not None:
+        del m.faces[first:], m.points[start:], m.colors[start:]
+        sheet(m, rows, columns, point, color, wraps, back if total >= 0 else -back)
     if total < 0:
         m.faces[first:] = [f[::-1] for f in m.faces[first:]]
 
