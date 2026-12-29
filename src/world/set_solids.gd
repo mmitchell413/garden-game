@@ -4,6 +4,43 @@ extends RefCounted
 ## on them. Anything left out can be walked over, or hangs out of the way.
 
 const BOXES: Dictionary[String, Array] = {
+	"egg_tree": [AABB(Vector3(-0.19, 0, -0.19), Vector3(0.38, 0.6, 0.38))],
+	"kite": [AABB(Vector3(-0.12, 0, -0.1), Vector3(0.24, 0.66, 0.2))],
+	"lemonade_stand": [
+		AABB(Vector3(-0.83, 0, -0.3), Vector3(1.66, 0.84, 0.66)),
+		AABB(Vector3(-0.78, 0, 0.2), Vector3(0.1, 2.4, 0.1)), AABB(Vector3(0.68, 0, 0.2), Vector3(0.1, 2.4, 0.1)),
+		AABB(Vector3(-0.78, 0, -0.3), Vector3(0.1, 2.4, 0.1)), AABB(Vector3(0.68, 0, -0.3), Vector3(0.1, 2.4, 0.1))],
+	"corn_stook": [AABB(Vector3(-0.24, 0, -0.24), Vector3(0.48, 1.15, 0.48)), AABB(Vector3(0.2, 0, 0.1), Vector3(0.32, 0.26, 0.32)), AABB(Vector3(-0.45, 0, 0.2), Vector3(0.25, 0.2, 0.25))],
+	"harvest_cart": [
+		AABB(Vector3(-0.81, 0, -0.44), Vector3(1.1, 0.72, 0.88)),
+		AABB(Vector3(0.25, 0.36, -0.27), Vector3(0.62, 0.2, 0.08)), AABB(Vector3(0.25, 0.36, 0.19), Vector3(0.62, 0.2, 0.08))],
+	"trimmed_fir": [AABB(Vector3(-0.36, 0, -0.36), Vector3(0.72, 1.0, 0.72)), AABB(Vector3(-0.2, 1.0, -0.2), Vector3(0.4, 0.8, 0.4))],
+	"winter_sled": [AABB(Vector3(-0.25, 0, -0.56), Vector3(0.5, 0.29, 1.1)), AABB(Vector3(-0.2, 0.28, -0.48), Vector3(0.4, 0.14, 0.26))],
+	"tiered_fountain": [
+		AABB(Vector3(-0.88, 0, -0.4), Vector3(1.76, 0.34, 0.8)),
+		AABB(Vector3(-0.4, 0, -0.88), Vector3(0.8, 0.34, 1.76)),
+		AABB(Vector3(-0.68, 0, -0.68), Vector3(1.36, 0.34, 1.36)),
+		AABB(Vector3(-0.38, 0.3, -0.38), Vector3(0.76, 1.1, 0.76))],
+	"reflecting_pool": [
+		AABB(Vector3(-1.23, 0, -0.58), Vector3(2.46, 0.15, 0.15)), AABB(Vector3(-1.23, 0, 0.43), Vector3(2.46, 0.15, 0.15)),
+		AABB(Vector3(-1.23, 0, -0.43), Vector3(0.15, 0.15, 0.86)), AABB(Vector3(1.08, 0, -0.43), Vector3(0.15, 0.15, 0.86))],
+	"lily_tub": [AABB(Vector3(-0.4, 0, -0.4), Vector3(0.8, 0.43, 0.8))],
+	"hand_pump": [
+		AABB(Vector3(-0.66, 0, -0.14), Vector3(0.28, 1.35, 0.28)),
+		AABB(Vector3(-0.32, 0, -0.24), Vector3(1.18, 0.44, 0.48))],
+	"clam_fountain": [
+		AABB(Vector3(-0.44, 0, -0.38), Vector3(0.88, 0.4, 0.78)),
+		AABB(Vector3(-0.36, 0.3, -0.5), Vector3(0.72, 0.55, 0.26))],
+	"spout_basin": [
+		AABB(Vector3(-0.2, 0, -0.25), Vector3(0.6, 0.4, 0.6)),
+		AABB(Vector3(-0.46, 0, -0.14), Vector3(0.16, 1.0, 0.16))],
+	"log_spring": [
+		AABB(Vector3(-0.9, 0, -0.12), Vector3(0.24, 1.3, 0.24)),
+		AABB(Vector3(-0.68, 0, -0.23), Vector3(1.48, 0.48, 0.46))],
+	"little_waterfall": [
+		AABB(Vector3(-0.7, 0, -0.74), Vector3(1.4, 1.15, 0.5)),
+		AABB(Vector3(-0.76, 0, -0.26), Vector3(1.52, 0.55, 0.36)),
+		AABB(Vector3(-0.72, 0, 0.1), Vector3(1.44, 0.13, 0.6))],
 	"log_trough": [AABB(Vector3(-0.67, 0, -0.24), Vector3(1.34, 0.42, 0.48))],
 	"flower_basket": [
 		AABB(Vector3(-0.42, 0, -0.06), Vector3(0.12, 1.8, 0.12)),

@@ -104,3 +104,8 @@ def disc(r):
 def sagging(a, b, drop, count):
     """Points of a line that hangs from a to b, "drop" low in its middle."""
     return [add(mul(a, 1-i/(count-1)), mul(b, i/(count-1)), (0, -drop*4*(i/(count-1))*(1-i/(count-1)), 0)) for i in range(count)]
+
+
+def around(a, r=1.0, y=0.0):
+    """A place on a circle. Angle 0 is in front, and it runs to the right."""
+    return r*sin(a), y, r*cos(a)

@@ -127,6 +127,8 @@ SAMPLES = {
     "marigold": lambda m: plants.marigold(m, O, (0, .5, 1), .14, ("e8792c", "f0a53c")),
     "pansy": lambda m: plants.pansy(m, O, (0, .2, 1), .14, LAVENDER, sides=24),
     "tuft": lambda m: plants.tuft(m, O, .18, .24, 14),
+    "petal": lambda m: tipped(m, .6, lambda p: [plants.petal(p, O, i*tau/8, .3, 1.0, .2, .045, "eebcbd", "dd8c97") for i in range(8)]),
+    "lily_pad": lambda m: tipped(m, .8, lambda p: plants.lily_pad(p, O, .19, .4)),
     "petals": lambda m: plants.petals(m, O, (0, .5, 1), .15, 5, "9fb8e0", "f2c45a", rows=10, columns=8),
     "grassy": lambda m: plants.grassy(m, (-.05, 0, 0), (.08, .3, 0), .018, LEAF[1]),
     "grass_tuft": lambda m: plants.grass_tuft(m, 0, 0, 0, 12, .26, random.Random(2), width=.01),

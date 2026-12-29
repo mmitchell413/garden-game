@@ -98,7 +98,7 @@ Five garden styles run through the paths, beds, fences, gates and edgings, so th
 | Warm | Clay tiles | Woven bed | Bamboo gate, bamboo hoops |
 | Mountain | Cobbles | Stone bed | Stone-post gate, river stones |
 
-More wishes for the branch and a taller hedge gate are still open. Paint in six colors goes on 35 pieces, see `data/paints.json`. To let another piece take it, give it `"paint": true` in `data/pieces.json` and a rule in `tools/models/paint_marks.py`, and run that after `finish.py`.
+More wishes for the branch and a taller hedge gate are still open. Paint in six colors goes on 39 pieces, see `data/paints.json`. To let another piece take it, give it `"paint": true` in `data/pieces.json` and a rule in `tools/models/paint_marks.py`, and run that after `finish.py`.
 
 The same styles come back in eight planters and eight garden buildings:
 
@@ -113,6 +113,18 @@ The same styles come back in eight planters and eight garden buildings:
 A planter takes any flower, as the vase does. Where the flowers stand is in `PLANTED` in `src/world/piece_model.gd`.
 
 A building is a piece on the shelf "buildings". It stands level, and gnomes walk in. Its model comes in two parts, `NAME.glb` and `NAME_roof.glb`, because the roof fades while it hides the gnome or the place you are pointing at. What is solid, the floor, the way up and the roof are in `src/world/building.gd`. In `data/pieces.json`, `open` is the part of the floor where furniture can stand and `floor` is how high it lies. What stands inside moves along with the building.
+
+## Water features
+
+Ten pieces hold running or still water: a tiered fountain, a reflecting pool, a water channel, a lily tub, a hand pump, a clam fountain, a bamboo spout basin, a log trough spring, a little waterfall and an arched bridge. A water channel is dragged like a fence and fits below the bridge.
+
+The models come from `tools/models/water_features.py`. What moves is in `src/world/water_decor.gd`, and the lips and spouts there have to agree with the models. Falling water is drawn by `shaders/falling_water.gdshader`, and the reflecting pool by `shaders/mirror_water.gdshader`. All of it stands still and goes quiet while the snow is deeper than `FROZEN`.
+
+## Through the seasons
+
+Ten pieces suit a time of year, and none of them is locked to it: a season wreath, a season garland, party bunting, an egg tree, a kite, a lemonade stand, a corn stook, a harvest cart, a trimmed fir and a winter sled. They have a shelf of their own.
+
+The wreath and the garland change their leaves, flowers and fruit with each season, and the stand pours lemonade in spring and summer and cocoa in autumn and winter. The kite flies higher in a stronger wind. The models come from `tools/models/seasonal.py`, and what moves or changes is in `src/world/season_decor.gd`. The places where eggs, the crow and the string of the kite are tied have to agree in both.
 
 ## Finding and making things
 

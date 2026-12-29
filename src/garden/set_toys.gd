@@ -6,13 +6,13 @@ extends RefCounted
 
 const DOORS: Array[String] = ["toadstool_house", "acorn_house", "teapot_house", "birch_tower", "root_door", "skirting_door"]
 const TOPIARIES: Array[String] = ["topiary_snail", "topiary_hare", "topiary_teapot", "topiary_spiral"]
-const KINDS := ["log_drum", "gourd_rattles", "reed_pipes", "fiddle_stand", "music_box", "pump_organ", "boat_bowl", "overflow_barrel",
+const KINDS := ["hand_pump", "log_drum", "gourd_rattles", "reed_pipes", "fiddle_stand", "music_box", "pump_organ", "boat_bowl", "overflow_barrel",
 	"ribbon_pole", "sprinkler_flower", "painting_easel", "potters_wheel", "finds_case", "clay_oven", "cookie_crock", "wishing_branch",
 	"felt_moth", "toadstool_house", "acorn_house", "teapot_house", "birch_tower", "root_door", "skirting_door"]
 ## Played from the seat, and only from there.
 const SEATED := ["pump_organ", "potters_wheel"]
 ## These stay as they were left, also after the garden has been closed.
-const KEEPS: Array[String] = ["boat_bowl", "ribbon_pole", "sprinkler_flower", "painting_easel", "potters_wheel", "finds_case", "clay_oven", "wishing_branch"]
+const KEEPS: Array[String] = ["hand_pump", "boat_bowl", "ribbon_pole", "sprinkler_flower", "painting_easel", "potters_wheel", "finds_case", "clay_oven", "wishing_branch"]
 ## They remember the night they were put down, because they change with time.
 const GROWS: Array[String] = ["fairy_ring", "model_cottage", "topiary_snail", "topiary_hare", "topiary_teapot", "topiary_spiral", "box_hedge"]
 ## What changes about a piece without it having to be drawn again.
@@ -40,6 +40,7 @@ const TARGETS: Dictionary[String, Array] = {
 	"potters_wheel": [AABB(Vector3(-0.36, 0.3, -0.5), Vector3(0.72, 0.7, 0.7))],
 	"finds_case": [AABB(Vector3(-0.57, 0.1, -0.18), Vector3(1.14, 1.25, 0.38))],
 	"clay_oven": [AABB(Vector3(-0.5, 0.1, -0.4), Vector3(1.0, 1.0, 0.9))],
+	"hand_pump": [AABB(Vector3(-0.98, 0, -0.3), Vector3(1.84, 1.4, 0.6))],
 	"cookie_crock": [AABB(Vector3(-0.17, 0, -0.17), Vector3(0.34, 0.42, 0.34))],
 	"wishing_branch": [AABB(Vector3(-0.34, 0, -0.34), Vector3(0.68, 1.32, 0.68))],
 	"felt_moth": [AABB(Vector3(-0.2, 0.55, 0.15), Vector3(0.4, 0.75, 0.5)), AABB(Vector3(-0.16, 0, -0.24), Vector3(0.32, 1.3, 0.3))],
@@ -53,7 +54,7 @@ const TARGETS: Dictionary[String, Array] = {
 
 ## Seconds that each cue takes. The rest take SHORT.
 const SHORT := 0.3
-const LONGER: Dictionary[String, float] = {"overflow_barrel": 14.0, "ribbon_pole": 5.0, "sprinkler_flower": 0.6, "potters_wheel": 3.4,
+const LONGER: Dictionary[String, float] = {"hand_pump": 2.7, "overflow_barrel": 14.0, "ribbon_pole": 5.0, "sprinkler_flower": 0.6, "potters_wheel": 3.4,
 	"painting_easel": 0.6, "finds_case": 0.5, "clay_oven": 0.8, "cookie_crock": 1.7, "wishing_branch": 1.0, "boat_bowl": 0.9,
 	"felt_moth": 0.4, "toadstool_house": 1.2, "acorn_house": 1.2, "teapot_house": 1.2, "birch_tower": 1.2, "root_door": 1.2, "skirting_door": 1.2}
 const MOST_BOATS := 3
@@ -61,6 +62,8 @@ const MOST_WISHES := 12
 ## A pond is near when its edge is this close to the bowl.
 const POND_REACH := 5.0
 const POTS := 3
+## Pumping this often fills the trough. After that it runs over.
+const TROUGH_FULL := 3
 
 ## Half steps from the note of the sample, for each thing that can be struck or blown.
 const DRUM: Array[int] = [7, 0, -2, 5, 3, 10]
@@ -162,6 +165,8 @@ static func advance(kind: String, step: int, cue: int) -> int:
 			return cue
 		"fiddle_stand", "music_box", "pump_organ":
 			return step % TUNES[kind].size() + 1
+		"hand_pump":
+			return mini(step + 1, TROUGH_FULL + 1)
 		"boat_bowl":
 			return (step + 1) % (MOST_BOATS + 1)
 		"wishing_branch":
@@ -179,6 +184,9 @@ static func advance(kind: String, step: int, cue: int) -> int:
 static func why_not(garden: Garden, id: int) -> String:
 	var piece := garden.layout.pieces[id]
 	match piece["kind"]:
+		"hand_pump":
+			if WaterDecor.is_frozen():
+				return "Frozen solid. It will run again when the snow melts."
 		"boat_bowl":
 			if water_near(garden, piece).is_empty():
 				return "Move the bowl closer to a pond to sail these"
@@ -224,6 +232,8 @@ static func prompt(garden: Garden, id: int, step: int, cue: int, can_paint := tr
 			return use + "Play the organ"
 		"boat_bowl":
 			return use + ("Gather the boats" if step >= MOST_BOATS else "Set a boat afloat" if step == 0 else "Set another boat afloat")
+		"hand_pump":
+			return use + "Work the pump"
 		"overflow_barrel":
 			return use + "Open the tap"
 		"ribbon_pole":

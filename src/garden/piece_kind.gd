@@ -13,7 +13,7 @@ const GROUPS: Array[String] = ["beds", "paths", "water", "supports", "covers", "
 ## The sorts of decoration, in the order the build menu and the Craft page show them.
 const SHELVES: Dictionary[String, String] = {
 	"seats": "Seats", "tables": "Tables and desks", "storage": "Cupboards and shelves", "lights": "Lights and fire", "fences": "Fences and gates", PAINT: "Paint", "pots": "Pots and planters", "buildings": "Garden buildings",
-	"stone": "Stone and water", "yard": "Yard art", "play": "Play and games", "music": "Music", "comforts": "Home comforts",
+	"stone": "Stone and water", "yard": "Yard art", "seasons": "Through the seasons", "play": "Play and games", "music": "Music", "comforts": "Home comforts",
 	"pantry": "Kitchen and pantry", "hobbies": "Hobbies and collections", "fairy": "Fairy garden", "tiny": "Tiny neighbors", "keepsakes": "Keepsakes",
 	"pets": "For your companions", "wildlife": "Wildlife homes",
 }

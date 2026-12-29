@@ -18,6 +18,8 @@ const HUMMING := {
 	"bamboo_torch": ["fire", 0.35, 7.0], "frog_spout": ["trickle", 0.8, 9.0], "bubble_stone": ["trickle", 0.6, 9.0],
 	"bamboo_tipper": ["trickle", 0.5, 8.0], "beehive": ["hive", 0.8, 7.0],
 	"stone_hearth": ["fire", 0.55, 7.0],
+	"tiered_fountain": ["trickle", 0.9, 11.0], "little_waterfall": ["trickle", 1.0, 12.0], "clam_fountain": ["trickle", 0.6, 8.0],
+	"spout_basin": ["trickle", 0.5, 7.0], "log_spring": ["trickle", 0.7, 9.0], "water_channel": ["trickle", 0.25, 4.0],
 }
 ## Seconds between looks at what stands nearby.
 const LOOK_SECONDS := 0.25
@@ -112,6 +114,8 @@ static func near_levels(hour: float, today: DayWeather, layout: Layout, at: Vect
 	var flies := hour >= 7.0 and hour < 18.0 and Garden.insects_fly(today)
 	for id in layout.pieces:
 		var humming: Array = HUMMING.get(layout.pieces[id]["kind"], [])
+		if WaterDecor.FEATURES.has(layout.pieces[id]["kind"]) and WaterDecor.is_frozen():
+			continue
 		if humming.is_empty() or (humming[0] == "fire" and not burns and not _is_lit(id)) or (humming[0] == "hive" and not flies):
 			continue
 		var level: float = humming[1] * _nearness(layout.place_of(id).distance_to(at), humming[2])

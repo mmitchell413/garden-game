@@ -209,6 +209,16 @@ def iron(part):
     return part.bright < .62 and part.rich < .4
 
 
+def rails(part):
+    """The posts, rails and beams of the bridge, and the knobs on them. Its boards stay bare."""
+    return part.is_brown() and part.size[0] < .3 and (part.is_plank() or (part.mark in (2, 22, 23) and part.high[1] > .5))
+
+
+def painted_front(part):
+    """Cream boards, but not the straw, the awning or the lemons."""
+    return part.is_plank() and part.rich < .4 and part.bright > .45 and part.long > .25
+
+
 MARKS = {
     "picket_post": wood, "picket_half": wood, "garden_gate": wood, "garden_gate_leaf": wood,
     "bench": any_planks, "picnic_table": wood, "swing_seat": wood, "swing_seat_bench": wood,
@@ -221,6 +231,7 @@ MARKS = {
     "potting_shed": upright_boards, "potting_shed_roof": upright_boards, "covered_bench": cream_timber, "covered_bench_roof": cream_timber,
     "pergola": cream_timber, "pergola_roof": cream_timber, "gazebo": cream_timber, "gazebo_roof": cream_timber, "greenhouse": cream_timber, "greenhouse_roof": cream_timber,
     "beach_hut": blue_boards, "beach_hut_roof": blue_boards, "square_tub": cream_box, "flower_box": cream_box,
+    "hand_pump": cream_timber, "arched_bridge": rails, "lemonade_stand": painted_front, "harvest_cart": painted_front,
 }
 
 

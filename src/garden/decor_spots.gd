@@ -27,6 +27,9 @@ const FAR_APART := 7.0
 const LEVEL := 0.16
 ## How far above or below the ground a floor to stand on can be, such as a bridge.
 const HIGHEST := 3.2
+const CHANNEL := "water_channel"
+## How much of the length of an arched bridge has room for water below it.
+const UNDER_ARCH := 1.5
 const LOWEST := -0.5
 ## Something this far above the ground stands on boards or a rock.
 const RAISED := 0.2
@@ -332,13 +335,13 @@ static func sides_of(piece: Dictionary) -> Array[Vector2i]:
 
 ## The end of a fence close to a point, and which way it leads on from there, or no direction
 ## when more panels meet there already. The point itself when there is no fence.
-static func joined(garden: Garden, stand: Vector3, inside: bool, reach := JOIN_REACH, moving := 0) -> PackedVector3Array:
+static func joined(garden: Garden, stand: Vector3, inside: bool, reach := JOIN_REACH, moving := 0, is_water := false) -> PackedVector3Array:
 	var best := PackedVector3Array([stand, Vector3.ZERO])
 	var nearest := reach
 	var map := Place.here.map()
 	for id in garden.layout.pieces:
 		var piece := garden.layout.pieces[id]
-		if id == moving or not is_free(piece) or not garden.layout.kind_of(id).is_fence or piece["inside"] != inside:
+		if id == moving or not is_free(piece) or not garden.layout.kind_of(id).is_fence or piece["inside"] != inside or (piece["kind"] == CHANNEL) != is_water:
 			continue
 		if piece["stand"].distance_to(stand) > LONGEST_PANEL + reach:
 			continue
@@ -361,7 +364,7 @@ static func fence_of(garden: Garden, id: int) -> Array[int]:
 	if not garden.layout.pieces.has(id) or not garden.layout.kind_of(id).is_fence:
 		return found
 	var fences := garden.layout.pieces.keys().filter(func(other: int) -> bool:
-		return other != id and is_free(garden.layout.pieces[other]) and garden.layout.kind_of(other).is_fence and garden.layout.pieces[other]["inside"] == garden.layout.pieces[id]["inside"])
+		return other != id and is_free(garden.layout.pieces[other]) and garden.layout.kind_of(other).is_fence and (garden.layout.pieces[other]["kind"] == CHANNEL) == (garden.layout.pieces[id]["kind"] == CHANNEL) and garden.layout.pieces[other]["inside"] == garden.layout.pieces[id]["inside"])
 	var next := 0
 	while next < found.size():
 		var ends := ends_of(garden.layout.pieces[found[next]])
@@ -424,14 +427,40 @@ static func why_no_room(garden: Garden, piece: Dictionary, along: Array[int]) ->
 		if not foot.grown(-LEEWAY).overlaps(foot_of(other).grown(-LEEWAY)):
 			continue
 		# Panels meet and cross at any angle, but never lie on top of each other.
-		if kind.is_fence and there.is_fence:
+		if piece["kind"] == CHANNEL and other["kind"] == CHANNEL:
+			if _meet(piece, other):
+				continue
+			return "Channels only meet end to end"
+		if kind.is_fence and there.is_fence and piece["kind"] != CHANNEL and other["kind"] != CHANNEL:
 			var are_panels := kind.placing == PieceKind.Placing.LINE and there.placing == kind.placing
 			if flat(other["stand"]).distance_to(foot.middle) > PANEL * (0.3 if are_panels else 0.6):
 				continue
-		if is_on(piece, other) or is_within(other, piece):
+		if (kind.id == "kite" and there.is_building) or (there.id == "kite" and kind.is_building):
+			return "A kite needs open sky"
+		if is_on(piece, other) or is_within(other, piece) or _passes_under(piece, other) or _passes_under(other, piece):
 			continue
+		if [piece["kind"], other["kind"]] in [[CHANNEL, "arched_bridge"], ["arched_bridge", CHANNEL]]:
+			return "Lead the water straight through under the middle of the bridge"
 		return "There is already %s here" % there.with_article()
 	return ""
+
+
+## Whether two panels share an end, without one lying on the other.
+static func _meet(piece: Dictionary, other: Dictionary) -> bool:
+	for end in ends_of(piece):
+		for there in ends_of(other):
+			if flat(end).distance_to(flat(there)) < WaterDecor.MEETS:
+				return flat(end.direction_to(piece["stand"])).dot(flat(there.direction_to(other["stand"]))) < 0.8
+	return false
+
+
+## Whether a water channel runs through below an arched bridge, clear of both of its ends.
+static func _passes_under(low: Dictionary, bridge: Dictionary) -> bool:
+	if low["kind"] != CHANNEL or bridge["kind"] != "arched_bridge" or absf(cos(low["turn"] - bridge["turn"])) < 0.7:
+		return false
+	var across := foot_of(bridge)
+	var arch_room := Foot.new(across.middle, Vector2(across.half.x * 2.0 + 2.0 * LONGEST_PANEL, UNDER_ARCH), across.turn)
+	return Array(foot_of(low).grown(-LEEWAY).corners()).all(func(corner: Vector2) -> bool: return arch_room.has_point(corner))
 
 
 ## Whether the raised floor of a building would swallow this.

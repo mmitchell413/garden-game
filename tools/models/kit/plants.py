@@ -1,11 +1,11 @@
 """Flowers, leaves, grass, moss, fruit, cones and fungi."""
 import random
-from math import cos, pi, sin, sqrt, tau
+from math import cos, exp, pi, sin, sqrt, tau
 
 from .core import GOLDEN, X, Y, Z, add, cross, finer, mix, mul, paint, smooth, sub, tone, unit
 from .marks import clean, plainly
 from .palette import BLADES, BRICK, JADE, LAWN, LEAF, MINT, MOSS, OAK, STRAW
-from .place import aim, bend, turning_in, wander
+from .place import aim, around, bend, turning_in, wander
 from .shapes import ball, rod, sheet, skin
 
 
@@ -635,3 +635,60 @@ def shelf_fungus(m, a, r, y, w):
             for i in range(14):
                 m.faces.extend([(last[i], ring[i], ring[i+1]), (last[i], ring[i+1], last[i+1])])
         last = ring
+
+
+def petal(m, at, a, low, high, length, width, color, tip, cup=.35, rows=10, columns=6, point=.8, thick=.004, veins=.1, base=None, warm=.35):
+    """One petal that leaves "at" at the slope "low" and ends at the slope "high", both in radians."""
+    out = around(a)
+    side = cross(out, Y)
+    line, r, h = [], 0, 0
+    for i in range(rows*2+1):
+        e = low+(high-low)*i/(rows*2)
+        line.append((r, h, e))
+        r += length/(rows*2)*cos(e)
+        h += length/(rows*2)*sin(e)
+
+    def place(t, v):
+        k = min(rows*2-1e-6, t*rows*2)
+        i = int(k)
+        (r0, h0, e), (r1, h1, _) = line[i], line[i+1]
+        r_, h_ = r0+(r1-r0)*(k-i), h0+(h1-h0)*(k-i)
+        s = 2*v-1
+        w = width*sin(pi*(.05+.945*t**.8))**point
+        up = add(mul(out, -sin(e)), mul(Y, cos(e)))
+        return add(at, mul(out, r_), (0, h_, 0), mul(side, w*s), mul(up, w*cup*s*s))
+
+    def shade(t, v):
+        s = abs(2*v-1)
+        q = mix(tone(base or color), tone(color), smooth(0, warm, t))
+        q = mix(q, tone(tip), smooth(.45, 1, t)*.85)
+        return mul(q, .95+.1*t+veins*max(0, cos(9*pi*s*(1-.3*t)))**3*(1-t)-.05*(s < .1))
+    sheet(m, rows, columns, place, shade, False)
+    # The outside is nearly as bright, for light falls through it.
+    under = lambda t, v: add(place(t, v), mul(add(mul(out, sin(line[round(t*rows*2)][2])), mul(Y, -cos(line[round(t*rows*2)][2]))), thick*sin(pi*min(1, .1+.85*t))))
+    sheet(m, rows, columns, lambda t, v: under(t, 1-v), lambda t, v: mul(shade(t, 1-v), 1.02), False)
+
+
+def lily_pad(m, at, r, turn, seed=0.0, notch=.2):
+    """A round leaf with its slit, and a rim that turns up a little."""
+    first = len(m.points)
+
+    def place(u, v, shift=0.0):
+        a = turn+notch+(tau-2*notch)*v
+        lip = smooth(.8, 1, u)
+        q = r*u*(1+.025*sin(5*a+seed)+.015*sin(9*a))*(1-.05*smooth(.06, 0, min(v, 1-v))*u)
+        rib = max(0, cos(7*(a-turn)))**12*u*(1-u*.6)
+        return add(at, around(a, q, .009*sin(2*a+seed)*u*u+.016*lip-.006*(1-u)-shift-.0035*rib))
+
+    def green(u, v):
+        a = turn+notch+(tau-2*notch)*v
+        rib = max(0, cos(7*(a-turn)))**10*(1-u*.55)
+        q = mix(tone("5f8a4a"), tone("7fa656"), .5+.5*wander(4*u*cos(a)+seed, 1, 4*u*sin(a)))
+        q = mix(q, tone("a8c274"), .55*rib+.45*exp(-u*9))
+        return mul(mix(q, tone("a8604a"), .7*smooth(.9, 1, u)), 1.02)
+    skin(m, 9, 44, place, green, Y, False)
+    skin(m, 5, 44, lambda u, v: place(u, v, .009*(1-.4*u)), lambda u, v: tone("a0665a", .82), (0, -1, 0), False)
+    skin(m, 1, 44, lambda u, v: place(1, v, .0054*u), lambda u, v: tone("a8604a", .95), ("heart", at), False)
+    for v in (0, 1):
+        skin(m, 9, 1, lambda u, w: place(u, v, .009*(1-.4*u)*w), lambda u, w: tone("8a7a4a", .9), around(turn), False)
+    clean(m, first)
