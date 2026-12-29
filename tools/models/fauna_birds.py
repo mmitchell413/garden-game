@@ -3,7 +3,8 @@
 A bird is modeled at rest on its perch with its wings closed. The open wings are a second pair,
 which src/world/fauna_model.gd grows out of the shoulders as the bird takes off.
 """
-from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
+from critter import Creature, Vector, atan2, blend, cos, dabs, pi, sin, sqrt, tau
+from kit.core import smooth, tone
 
 
 def along_curve(a, b, c, d, t):

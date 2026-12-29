@@ -1,7 +1,10 @@
 """Carve the pond's bamboo rod and painted cork. The fish come from fauna_fish.py."""
 from math import cos, sin, tau
-from cottage import Relief
-from structures import save, collar, oval, O, Z, X, Y, OAK, CREAM, BRASS, TEAL, ROPE
+from kit.core import O, X, Z
+from kit.files import save
+from kit.palette import BRASS, OAK, ROPE, TEAL
+from kit.relief import Relief
+from kit.shapes import collar
 
 
 def rod():

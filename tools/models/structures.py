@@ -4,70 +4,16 @@ Coordinates are in garden metres. Long rails are unit spans along X and are
 fitted to the player's grid in PieceModel. Hose halves run toward +Z.
 """
 from math import floor, pi, tau, cos, sin
-from garden_kit import OUT, O, X, Y, Z, mul, paint, unit
-from cottage import Relief
-from market import HONEY, OAK, CREAM, BRASS, oval
-from boundaries import flower
+from kit.core import O, OUT, X, Y, Z, mul, paint, unit
+from kit.files import save
+from kit.palette import BRASS, CREAM, HONEY, IRON, OAK, ROPE, TEAL
+from kit.plants import flower
+from kit.pottery import cloth_lid
+from kit.relief import Relief
+from kit.rope import rope
+from kit.shapes import collar, small_oval as oval
 
-TEAL, IRON = "39796e", "464553"
-GOLD, ROPE, INK = "be7840", "f2d397", "332c38"
-
-
-def save(m, name):
-    if isinstance(m, Relief):
-        m.grain()
-    m.save("structures/"+name,normal_overrides=m.normals)
-
-
-def cloth_lid(m, height, radius, color, band, n=60, check=None):
-    """A square of cloth gathered over a jar, with pleats that open towards its hem."""
-    def gather(p, a, i, tint):
-        x, y, z = p
-        loose = (1, .62, .2, .1, .04, 0)[i]
-        fold = sin(15*a+.8*sin(3*a))
-        k = 1+.075*loose*fold+.03*loose*sin(4*a+.5)
-        if check and (floor(a*10/tau*2)+(i > 2)+(i > 3)) % 2:
-            tint = mul(paint(check), sum(tint)/max(sum(paint(color)), 1e-6))
-        return (x*k, y-.016*loose*cos(4*a), z*k), mul(tint, 1+.16*loose*fold)
-    m.profile((0, height, 0), [(-.047, radius*1.29, .84), (-.022, radius*1.16, .95), (0, radius*.97, .8),
-                               (.018, radius*1.02, 1.05), (.036, radius*.9, 1.14), (.041, radius*.45, 1.1)],
-              color, n, deform=gather)
-    collar(m, (0, height, 0), radius*1.05, .013, band, n=32)
-    for s in (-1, 1):
-        m.cord([(0, height, radius*1.04), (s*.03, height+.017, radius*1.13), (s*.05, height, radius*1.12),
-                (s*.026, height-.012, radius*1.1), (0, height, radius*1.06)], .0055, band, 6, Z, True)
-        m.cord([(0, height, radius*1.08), (s*.017, height-.026, radius*1.2), (s*.026, height-.055, radius*1.24)],
-               .005, band, 6, Z, True)
-
-
-def collar(m, center, r, h, color, axis=Y, n=10):
-    m.profile(center,[(-.5*h,r*.87,.64),(-.32*h,r,1),(.3*h,r,1.12),(.5*h,r*.91,.91)],
-              color,n,axis=axis,ref=Y if abs(axis[0])>.9 else X)
-
-
-def rope(m, loop, z, r=.024, color=ROPE):
-    """A twisted rope that closes around a bundle. The loop runs in a plane across Z."""
-    path = []
-    for i in range(len(loop)):
-        a, b, c, d = (loop[(i+k) % len(loop)] for k in (-1, 0, 1, 2))
-        for k in range(5):
-            t = k/5
-            path.append(tuple(.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t**3) for j in (0, 1)))
-    turns = max(1, round(len(path)*1.1/tau))
-    rings = []
-    for i, (x, y) in enumerate(path):
-        a, b = path[i-1], path[(i+1) % len(path)]
-        far = ((b[0]-a[0])**2+(b[1]-a[1])**2)**.5 or 1
-        u, v = (b[1]-a[1])/far, (a[0]-b[0])/far
-        ring = []
-        for j in range(12):
-            t = j*tau/12
-            strand = cos(2*t-i*turns*tau/len(path))
-            k = r*(1+.16*strand)
-            ring.append(m.point((x-u*k*cos(t), y-v*k*cos(t), z+k*sin(t)), paint(color, .91+.13*strand)))
-        rings.append(ring)
-    for i in range(len(rings)):
-        m.strip(rings[i-1], rings[i])
+GOLD, INK = "be7840", "332c38"
 
 
 def plumbing():

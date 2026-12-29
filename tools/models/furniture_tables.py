@@ -9,20 +9,16 @@ from pathlib import Path
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from boundaries import flower, sprig  # noqa: E402
-from cottage import Relief  # noqa: E402
-from decorations import ball, beam, bloom, board, flat, hoop, side_on  # noqa: E402
-from decorations_finds import cane  # noqa: E402
-from decorations_more import put, spin  # noqa: E402
-from furniture import apple_mark, clean, fern_mark, wheat_mark  # noqa: E402
-from furniture import (BRICK, CREAM, DARK, HONEY, LINEN, MUSTARD, OAK, PINE, ROSE, SAGE, SLATE, STOUT, TAPER, TEAL, TURNED, WALNUT,  # noqa: E402
-                       apron, bowed, disc, drawer, daisy_knob, grained, knob, pad, piping, plainly, planks, run, seam_flower, shaped, span, tone,
-                       turned, turned_feet, vine)
-from garden_kit import O, X, Y, Z, add, cross, mul, paint, sub, unit  # noqa: E402
-from gathering import WILLOW, WILLOW_DARK, grass, moss, sawn  # noqa: E402
-from outings import bend, blade, sheet, wander  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import BRASS, IRON, ROPE, collar, save  # noqa: E402
+from kit.core import O, X, Y, Z, add, mix, mul, paint, smooth, unit  # noqa: E402
+from kit.files import run, save  # noqa: E402
+from kit.marks import grained, plainly  # noqa: E402
+from kit.motifs import fern_mark, vine, wheat_mark  # noqa: E402
+from kit.palette import BRASS, BRICK, CREAM, HONEY, LINEN, MUSTARD, OAK, ROPE, SAGE, TEAL, WALNUT, WILLOW, WILLOW_DARK  # noqa: E402
+from kit.place import bend, disc, flat, put, side_on, span, spin  # noqa: E402
+from kit.plants import blade, flower, grass, moss, sprig  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.shapes import ball, collar, hoop, shaped, sheet  # noqa: E402
+from kit.wood import TURNED, apron, beam_inside_out as beam, board, bowed, cane, drawer, knob, planks, turned  # noqa: E402
 
 TONES = (HONEY, "c98a50", "d9a062", "c58448")
 # For broad tops, which the sun would bleach.
@@ -396,7 +392,7 @@ def split_log_table():
     for s in (-1, 1):
         m.sweep([((.49*s, .155, -.18), .017, .8), ((.49*s, .152, 0), .022, 1), ((.49*s, .155, .18), .017, .8)], "a9754c", 12, Y, soften=True)
     first = len(m.points)
-    from cozy import shelf_fungus
+    from kit.plants import shelf_fungus
     part = Relief()
     shelf_fungus(part, pi/2, .0, 0, .075)
     shelf_fungus(part, pi/2+.3, .0, .06, .05)
@@ -656,7 +652,7 @@ def bamboo_table():
                 for k in (-1, 0, 1):
                     m.profile((.41*sx, y+.018*k, .26*sz), [(-.01, .038, .75), (0, .0445, 1), (.01, .038, .8)], "8a6a38", 16, unit((.3*k*sx, 1, .3*sz*k)), caps=False)
     # A shell on the shelf.
-    from decorations_finds import whelk
+    from kit.shells import whelk
     whelk(m, (.18, .21, .1), unit((.8, .25, .5)), .05, ("f3dfc2", "dba58a", "c98a6c"))
     plainly(m, first)
     # And half a coconut somebody drank from.

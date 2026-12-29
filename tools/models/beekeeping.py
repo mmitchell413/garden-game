@@ -1,10 +1,12 @@
 """Build the painted beehive, honeycomb frames and seasonal preserve jars."""
 from math import cos, sin, tau
-from garden_kit import add, mul, paint, unit
-from cottage import Relief
-from structures import save, oval, O, X, Y, Z, TEAL, OAK, BRASS, CREAM, ROPE, collar, cloth_lid
-from boundaries import flower, sprig
-from market import DARK, HONEY
+from kit.core import O, X, Y, Z, add, mul, paint, unit
+from kit.files import save
+from kit.palette import BRASS, CREAM, DARK, HONEY, OAK, ROPE, TEAL
+from kit.plants import flower, sprig
+from kit.pottery import cloth_lid
+from kit.relief import Relief
+from kit.shapes import collar, small_oval as oval
 
 m = Relief()
 for x in [-.36,.36]:

@@ -10,16 +10,18 @@ import bpy
 from mathutils import Vector, geometry, noise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief
-from decorations import BRICK, GOLD, SAGE, ball, beam, bloom, board, flat, hoop, weaver
-from decorations_more import BARK, bark_round, cup, put, spin
-from garden_kit import O, X, Y, Z, add, mul, paint, unit
-from gathering import WILLOW, WILLOW_DARK, log, moss, pinecone
-from market import CREAM, DARK, HONEY, OAK
-from structures import BRASS, ROPE, TEAL, collar, save
-from wildlife import plume
+from kit.core import O, X, Y, Z, add, mul, paint, unit
+from kit.files import save
+from kit.palette import BARK, BRASS, BRICK, CREAM, DARK, GOLD, HONEY, JADE, OAK, ROPE, TEAL, WILLOW, WILLOW_DARK
+from kit.place import flat, put, spin
+from kit.plants import bloom, moss, pinecone, plume
+from kit.pottery import cup
+from kit.relief import Relief
+from kit.rope import weaver
+from kit.shapes import ball, collar, hoop
+from kit.wood import bark_round, beam_inside_out as beam, board, log
 
-LINEN, RUSSET, JADE, SKY = "f6e5c5", "a54f37", "689453", "7099a4"
+LINEN, RUSSET, SKY = "f6e5c5", "a54f37", "7099a4"
 HATS = ("b94c37", "dca445", "567b99", "905477")
 
 

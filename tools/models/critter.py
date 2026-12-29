@@ -19,17 +19,13 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from garden_kit import mul, paint  # noqa: E402
-from sculpted import creases, fuse, mix, smooth  # noqa: E402
+from kit.core import mix, paint, smooth, tone  # noqa: E402
+from kit.stone import creases, fuse  # noqa: E402
 
 FAUNA = Path(__file__).resolve().parents[2] / "assets/models/fauna"
 ## Tells the shader that the paint is already complete. See tuxedo in markings.gdshaderinc.
 PLAIN = (63, 0)
 UP = Vector((0, 1, 0))
-
-
-def tone(color, shade=1.0):
-    return mul(paint(color) if isinstance(color, str) else color, shade)
 
 
 def blend(a, b, t):

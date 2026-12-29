@@ -3,12 +3,14 @@
 The customer faces the +Z side here. MarketGreen turns the models to face -Z.
 """
 from math import pi, tau, sin, cos, sqrt
-from garden_kit import OUT, X, Y, Z, O, mul, paint
-from cottage import Relief
-from boundaries import BRASS, IRON, flower, ring, sprig
+from boundaries import ring
+from kit.core import O, OUT, X, Y, Z, mul, paint
+from kit.palette import BRASS, CREAM, DARK, HONEY, OAK, RUST_IRON as IRON
+from kit.plants import flower, sprig
+from kit.relief import Relief
+from kit.shapes import small_oval as oval
 
-OAK, DARK, HONEY = "ab673e", "6c3b2b", "d49251"
-CREAM, SAGE, RED = "fff0be", "578b59", "cc4835"
+SAGE, RED = "578b59", "cc4835"
 # Canvas, enamel, timber
 STYLES = {
     "bramble": ("e05c46","99413a","be7241"),
@@ -20,18 +22,6 @@ STYLES = {
 
 def save(m, name):
     m.save("market/"+name, normal_overrides=m.normals)
-
-
-def oval(m, at, radii, color, n=12):
-    x,y,z = at
-    a,b,c = radii
-    def shape(p, angle, i, tint):
-        return (p[0], p[1], z+(p[2]-z)*c/a), tint
-    # Large ones get more sides, so that none shows its corners.
-    big = max(radii) > .035
-    m.profile((x,y,z),[(b*sin(t),a*cos(t),1+.14*sin(t))
-                        for t in ((-1.52,-1.2,-.9,-.6,-.3,0,.3,.6,.9,1.2,1.52) if big else (-1.48,-.91,-.46,0,.46,.91,1.48))],
-              color,max(n,20) if big else n,deform=shape)
 
 
 def disc(m, x,y,z,r,color):

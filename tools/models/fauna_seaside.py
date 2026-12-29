@@ -1,11 +1,12 @@
 """The animals of Seaside Terrace. See critter.py, and the files for birds, mammals and bugs, whose
 builds they share."""
-from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
+from critter import Creature, Vector, atan2, blend, cos, dabs, pi, sin, sqrt, tau
 from fauna_birds import Bird, disc, owl_face, woodpecker
 from fauna_bugs import SIDES, Bug
 from fauna_cold import Chain, bead
 from fauna_mammals import Mammal, fur, mouse
 from fauna_prairie import mantis
+from kit.core import smooth, tone
 
 
 def tufts(bird, x, y, z, long, wide, color, dark, out=.45, back=.35, count=4):

@@ -5,7 +5,8 @@ from pathlib import Path
 from random import Random
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from critter import Creature, Vector, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone  # noqa: E402
+from critter import Creature, Vector, blend, cos, dabs, pi, sin, sqrt, tau  # noqa: E402
+from kit.core import smooth  # noqa: E402
 
 
 def clods(m, dice, count, wide, low, colors, size=.05, front=True):

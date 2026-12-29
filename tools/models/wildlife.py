@@ -1,62 +1,16 @@
 """The little patches that garden visitors forage in, and brush strokes that other models share.
 Run with Python 3. The visitors themselves come from fauna.py."""
 from math import cos, sin, tau
-from garden_kit import Model, paint, OUT, X, Y, Z, O, add, mul, unit
-from market import oval as small_oval
+from kit.core import O, OUT, Y, Model, add, mul, unit
+from kit.plants import blossom, plume
+from kit.shapes import oval
 
 INK = "392733"
 CREAM = "fff0c8"
 
 
-def oval(m, at, radii, color, n=12):
-    # More latitude rings on cheeks, eyes and shells. Tiny toes stay inexpensive.
-    if n < 14:
-        return small_oval(m, at, radii, color, n)
-    x,y,z = at
-    a,b,c = radii
-    def round_profile(p, angle, i, tint):
-        return (p[0],p[1],z+(p[2]-z)*c/a),tint
-    m.profile(at,[(b*sin(t),a*cos(t),.96+.12*sin(t))
-                  for t in ((j/12-.5)*3.06 for j in range(13))],color,n,deform=round_profile)
-
-
 def save(mesh, name):
     mesh.save("wildlife/" + name)
-
-
-def plume(m, start, end, width, color, normal=Y, thickness=.21, distant=False):
-    """Arched stroke, with a blunt root and a tapered tip."""
-    rows = []
-    for i, scale in enumerate((.18, .82, 1, .86, .54, .13)):
-        t = i / 5
-        p = add(mul(start, 1-t), mul(end, t), mul(normal, sin(t*3.14)*width*.27))
-        rows.append((p, scale*width, .73+.36*t))
-
-    def fold(p, a, i, tint):
-        center = rows[i][0]
-        h = sum((v-c)*n for v, c, n in zip(p, center, normal))
-        return add(p, mul(normal, h*(thickness-1))), mul(tint, 1+.09*cos(a))
-
-    m.sweep(rows, color, 5 if distant else 10, ref=normal, deform=fold, soften=not distant)
-
-
-def blossom(m,center,radius,tint,count):
-    """Individual spoon-shaped petals overlap a shallow pollen disc."""
-    for j in range(count):
-        a = j*tau/count
-        direction = (cos(a),0,sin(a))
-        rows = []
-        for t,w,shade in [(.12,.08,.56),(.44,.26,.79),(.75,.345,1),(.92,.282,1.08),(1,.083,1.06)]:
-            lift = .3*t*t+.14*t*sin(j*4.6)+t*(.33*cos(a+center[1]*28)+.09*sin(3*a))
-            p = add(center,mul(direction,t*radius),mul(Y,radius*lift))
-            rows.append((p,w*radius,shade))
-        def cup(p,angle,i,c):
-            x,y,z = p
-            v = y-rows[i][0][1]
-            return (x,y-.83*v+.135*radius*sin(angle)**2*rows[i][1]/(.36*radius),z),mul(c,.91+.085*sin(angle)**2)
-        m.sweep(rows,tint,8,Y,deform=cup)
-    m.profile(center,[(h*radius,r*radius,k) for h,r,k in [
-        (-.04,.22,.69),(.06,.31,.91),(.145,.25,1.04),(.183,.12,1.08)]],"f3b42f",10)
 
 
 def border():

@@ -7,8 +7,8 @@ Colours are stored linear, as in interiors.py, and drawn with the botanical fini
 from math import cos, pi, sin, tau
 from random import Random
 
-from garden_kit import O, X, Y, Z, add, mul
 from interiors import LEAF, LEAF_DEEP, LEAF_NEW, Art, bezier, flat_circle, lin
+from kit.core import O, Y, add, mul
 from market_center import save, tomato
 
 TEAL, CREAM, RUST, HONEY = "3f8078", "fbeccb", "b4503a", "c08e5a"

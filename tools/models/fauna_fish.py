@@ -9,8 +9,9 @@ places STATIONS between the nose and the root of the tail. A coat gets a Spot of
 """
 from random import Random
 
+from critter import FAUNA, Creature, Vector, blend, calm, cos, floor, pi, sin, sqrt, tau
 from fauna_cold import spine_joints
-from critter import (FAUNA, Creature, Vector, blend, calm, cos, floor, pi, sin, smooth, sqrt, tau, tone)
+from kit.core import smooth, tone
 
 FOLDER = FAUNA.parent / "structures"
 STATIONS = (0, .04, .12, .25, .42, .60, .80, 1)

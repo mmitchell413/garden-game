@@ -1,12 +1,13 @@
 """The animals of Alpine Ledge. See critter.py, and the files for birds, mammals and bugs, whose
 builds they share. Three of them have a second coat for the winter."""
-from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
+from critter import Creature, Vector, atan2, blend, cos, dabs, pi, sin, sqrt, tau
 from fauna_birds import Bird, songbird, woodpecker
 from fauna_bugs import SIDES, Bug, Flier, grasshopper, ladybug, leaf
-from wings import FORE, HIND, INK, disc, rim, rings, veins
 from fauna_cold import salamander
 from fauna_mammals import Mammal, flecks, fur
 from fauna_seaside import brows, owl, shrew
+from kit.core import smooth, tone
+from wings import FORE, HIND, INK, disc, rim, rings, veins
 
 
 # --- Birds ----------------------------------------------------------------------------------------

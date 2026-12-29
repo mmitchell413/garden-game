@@ -1,10 +1,11 @@
 """Paint and carve the market ribbon rack and eight pleated rosettes."""
 from math import cos, sin, tau
-from cottage import Relief
-from market import save, OAK, HONEY, DARK, CREAM
-from boundaries import sprig, flower, BRASS
-from garden_kit import Z
-from structures import collar
+from kit.core import Z
+from kit.palette import BRASS, CREAM, DARK, HONEY, OAK
+from kit.plants import flower, sprig
+from kit.relief import Relief
+from kit.shapes import collar
+from market import save
 
 TEAL = '376859'
 m = Relief()

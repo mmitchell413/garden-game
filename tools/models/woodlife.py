@@ -1,11 +1,13 @@
 """Rebuild the little woodland visitors and their homes with python tools/models/woodlife.py."""
 from math import sin, cos, floor, pi, tau
-from garden_kit import Model, O, X, Y, Z, add, mul, paint
-from market import HONEY, OAK, DARK, CREAM
-from cottage import Relief
-from wildlife import save, plume, INK, oval
-from structures import save as structure, collar, rope, ROPE
-from boundaries import flower
+from kit.core import O, Y, Z, Model, add, mul, paint
+from kit.files import save as structure
+from kit.palette import CREAM, DARK, HONEY, OAK, ROPE
+from kit.plants import flower, plume
+from kit.relief import Relief
+from kit.rope import rope
+from kit.shapes import collar, oval
+from wildlife import INK, save
 
 
 def birdhouse():

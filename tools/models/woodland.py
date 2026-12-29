@@ -6,7 +6,7 @@ Firs, pines and cypresses are in conifers.py.
 """
 from math import cos, sin, pi, tau, sqrt
 from random import Random
-from garden_kit import Model, OUT, O, Y, add, mul, unit, cross, paint
+from kit.core import O, OUT, Y, Model, add, cross, mul, paint, unit
 
 
 def radial(angle, r=1, h=0):

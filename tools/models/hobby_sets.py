@@ -15,19 +15,19 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import tessellate_polygon
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from boundaries import flower, sprig  # noqa: E402
-from cottage import Relief  # noqa: E402
-from decorations import ball, beam as beam_inside_out, board, flat, hoop, side_on, weaver  # noqa: E402
-from decorations_finds import scallop, sheet as found_sheet, whelk  # noqa: E402
-from decorations_more import pansy, put, rock, spin  # noqa: E402
-from furniture import (BRICK, CREAM, DARK, HONEY, LINEN, MULBERRY, MUSTARD, OAK, PINE, ROSE, SAGE, SLATE, STOUT, TEAL, TURNED, WALNUT,  # noqa: E402
-                       bowed, clean, cushion, grained, knob, pad, piping, plainly, run, shaped, span, tone, turned, turned_feet)
-from garden_kit import O, X, Y, Z, add, cross, finer, mul, paint, sub, unit  # noqa: E402
-from gathering import WILLOW, WILLOW_DARK  # noqa: E402
-from outings import bend, sheet, wander  # noqa: E402
-from players import acorn  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import BRASS, IRON, ROPE, collar, save  # noqa: E402
+from kit.cloth import cushion, pad  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, finer, mix, mul, paint, smooth, sub, tone, unit  # noqa: E402
+from kit.files import run, save  # noqa: E402
+from kit.marks import clean, grained, plainly  # noqa: E402
+from kit.palette import BRASS, BRICK, CREAM, DARK, HONEY, IRON, OAK, PINE, ROPE, ROSE, SLATE, TEAL, WALNUT, WILLOW, WILLOW_DARK  # noqa: E402
+from kit.place import bend, flat, put, side_on, span, spin, wander  # noqa: E402
+from kit.plants import acorn, pansy, sprig  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.rope import weaver  # noqa: E402
+from kit.shapes import ball, collar, hoop, rod, shaped, sheet, thin_solid as found_sheet  # noqa: E402
+from kit.shells import scallop, whelk  # noqa: E402
+from kit.stone import rock  # noqa: E402
+from kit.wood import STOUT, TURNED, beam, board, bowed, lathe, turned, turned_feet  # noqa: E402
 
 LEAVES = ("6d8b50", "86a05c", "5f7f45", "93ad68")
 STEEL = "8d9298"
@@ -35,33 +35,6 @@ INK = "3e3230"
 
 
 # --- Shared parts --------------------------------------------------------------------------
-
-def beam(m, *args, **kw):
-    """The squared timber of decorations.py, with its faces turned to the outside."""
-    k = len(m.faces)
-    beam_inside_out(m, *args, **kw)
-    m.faces[k:] = [f[::-1] for f in m.faces[k:]]
-
-
-def lathe(m, at, rows, color, n=28, axis=Y, steps=3, wood=None, seed=.3, **kw):
-    """Something turned, with a smooth curve through its rows of (height, radius, shade)."""
-    first = len(m.points)
-    m.profile(at, finer(rows, steps), color, n, axis, ref=X if abs(axis[0]) < .8 else Y, **kw)
-    if wood:
-        grained(m, first, wood, seed)
-    else:
-        plainly(m, first)
-
-
-def rod(m, points, r, color, n=8, ref=X, end=None, curve=True, shade=1.0):
-    """A cord, wire or stem through some points. "end" is its radius at the far end."""
-    first = len(m.points)
-    path = bend(points) if curve and len(points) > 2 else points
-    last = max(1, len(path)-1)
-    e = r if end is None else end
-    m.sweep([(p, r+(e-r)*i/last, shade*(.95+.05*(i % 2))) for i, p in enumerate(path)], color, n, ref)
-    plainly(m, first)
-
 
 def grid(m, w, h, z, color, nx=12, ny=12, at=(0, 0), wave=0.0):
     """A flat face on the current plane with enough points for its baked shade. "color" may be a function of two shares."""
@@ -1245,7 +1218,6 @@ def stage_5():
     save(m, "model_cottage_5")
 
 
-
 # --- The potter's corner -------------------------------------------------------------------
 
 WHEEL = (0, .56, -.13)      # The middle of the wheel head, on its top.
@@ -1764,7 +1736,6 @@ def record_stand():
     save(m, "record_stand")
 
 
-
 def fern_prints():
     m = Relief()
     first = 0
@@ -2118,7 +2089,6 @@ def shell_tray():
         put(m, g, (x+.03*(-1)**k*0, .0555 if k < 3 else .0535, .0095 if k < 3 else .1595), spin(X, -.38))
     plainly(m, first)
     save(m, "shell_tray")
-
 
 
 # --- Music corner --------------------------------------------------------------------------
@@ -2611,7 +2581,6 @@ def _inlay_frame(m, x, y, w, h, z=0.0, color="e6c485"):
 def _bell(m, x, y, z, r):
     """A lily of the valley bell, hanging, in low relief towards +Z."""
     m.sweep([((x, y+r*1.05, z), r*.25, .9), ((x, y+r*.85, z), r*.7, 1), ((x, y+r*.2, z), r*.95, 1.02), ((x, y-r*.45, z), r*.8, 1.04), ((x, y-r*.8, z), r*1.02, 1.1), ((x, y-r*.85, z), r*.3, .8)], "f7ecd2", 10, Z, deform=lambda p, a, i, c: ((p[0], p[1]-(.18*r*abs(cos(3*a)) if i == 4 else 0), z+(p[2]-z)*.45), c))
-
 
 
 ORGAN = dict(back=-.54, front=.06, half=.6, treadle=(.165, .075, -.27), seat=(0, .45, .36))

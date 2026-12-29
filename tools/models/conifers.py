@@ -10,7 +10,7 @@ the top first and leaves a bare pole.
 """
 from math import cos, pi, sin, sqrt, tan, tau, radians
 from random import Random
-from garden_kit import OUT, O, Y, Model, add, cross, mul, paint, sub, unit
+from kit.core import O, Y, Model, add, cross, mul, smooth, sub, unit
 from woodland import Canopy, radial
 
 NEEDLES = (.93, 1, .9)
@@ -22,11 +22,6 @@ WOOD = (1, .6, .66)
 
 def mix(a, b, f):
     return tuple(x+(y-x)*f for x, y in zip(a, b))
-
-
-def smooth(a, b, x):
-    t = min(1, max(0, (x-a)/(b-a)))
-    return t*t*(3-2*t)
 
 
 class Needles(Canopy):

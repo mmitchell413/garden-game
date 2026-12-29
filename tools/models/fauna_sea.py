@@ -2,9 +2,10 @@
 See critter.py. Crabs, fish and snails are chains of joints as in fauna_cold.py. Stars, anemones and
 urchins have arms all round, "arm0_0" and on: the arm, and the joint on it. See _pose_star in
 src/world/fauna_model.gd."""
-from critter import (Creature, Vector, atan2, blend, cos, dabs, pi, sin, smooth, sqrt, tau, tone)
+from critter import Creature, Vector, atan2, blend, cos, dabs, pi, sin, sqrt, tau
 from fauna_bugs import SIDES
 from fauna_cold import Chain, bead
+from kit.core import smooth, tone
 
 
 # --- Crabs and their cousins ----------------------------------------------------------------------
