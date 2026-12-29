@@ -14,7 +14,7 @@ const SEATED := ["pump_organ", "potters_wheel"]
 ## These stay as they were left, also after the garden has been closed.
 const KEEPS: Array[String] = ["boat_bowl", "ribbon_pole", "sprinkler_flower", "painting_easel", "potters_wheel", "finds_case", "clay_oven", "wishing_branch"]
 ## They remember the night they were put down, because they change with time.
-const GROWS: Array[String] = ["fairy_ring", "model_cottage", "topiary_snail", "topiary_hare", "topiary_teapot", "topiary_spiral"]
+const GROWS: Array[String] = ["fairy_ring", "model_cottage", "topiary_snail", "topiary_hare", "topiary_teapot", "topiary_spiral", "box_hedge"]
 ## What changes about a piece without it having to be drawn again.
 const VOLATILE: Array[String] = ["step", "left", "gift", "wished", "since", "told"]
 

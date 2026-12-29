@@ -691,7 +691,7 @@ func _test_paint() -> void:
 		for ingredient in paint.craft:
 			_check(RawMaterial.find(ingredient) != null or Species.find(ingredient) != null, "%s is made of %s" % [paint.id, ingredient])
 	var paintable := PieceKind.all().filter(func(kind: PieceKind) -> bool: return kind.takes_paint)
-	_equal(paintable.size(), 25, "pieces that take paint")
+	_equal(paintable.size(), 27, "pieces that take paint")
 	for kind: PieceKind in paintable:
 		var visual := PieceModel.create(kind, kind.size).get_child(0) as MeshInstance3D
 		var bare := 0

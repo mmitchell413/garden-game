@@ -18,6 +18,7 @@
 #   square X Y          look at square X (0 to 17), Y (0 to 11) of the lawn, for building. The
 #                       first bed covers squares 6 to 11 across and 2 to 4 down. After "key
 #                       build", wait a second for the view to rise.
+#   build PIECE X Y X Y  build a bed or a path at once, from one square of the lawn to another
 #   drag X Y X Y        press at one square of the lawn, look to another and let go
 #   use [SECONDS]       click, or hold the button, with the tool in hand
 #   tend X Y X Y ...    walk to each of these spots in turn and click it
@@ -26,7 +27,7 @@
 #   face X Y Z          look directly at a world position
 #   sit PIECE           sit down on the first piece of this kind
 #   play PIECE [CHOICE] use the first toy or instrument of this kind, such as "play log_drum 2"
-#   piece PIECE KEY VALUE  change what is remembered about the first piece of this kind, such as
+#   piece PIECE KEY VALUE [all]  change what is remembered about the first piece of this kind, such as
 #                       "piece topiary_hare since -60" for a hedge that is 60 nights old
 #   view X Y Z X Y Z [FOV]  take pictures from the first point towards the second from now on, without
 #                       the screen or a gnome that does not sit. In the cottage, both count from the middle of its floor

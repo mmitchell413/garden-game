@@ -88,7 +88,17 @@ All five toys share their turns with visitors. The theatre, gate, cart, stall di
 | Look up | Ceiling lamp, hoop of dried flowers, paper birds, pan rack | |
 | Zen's things | Scratching log, felt moth, sunny perch | He uses them himself when he is about. |
 
-More wishes for the branch and a taller hedge gate are still open. Paint in six colors goes on 25 pieces, see `data/paints.json`. To let another piece take it, give it `"paint": true` in `data/pieces.json` and a rule in `tools/models/paint_marks.py`, and run that after `finish.py`.
+Five garden styles run through the paths, beds, fences, gates and edgings, so that a player can pick one and carry it through:
+
+| Style | Paths | Beds | Fences and gates |
+|---|---|---|---|
+| Woodland | Mossy stones | Log bed | Log rails, log gate |
+| Formal | Flagstones | | Iron railings, iron gate, low box hedge |
+| Seaside | Boardwalk, crushed shell | | Rope and posts, driftwood gate |
+| Warm | Clay tiles | Woven bed | Bamboo gate, bamboo hoops |
+| Mountain | Cobbles | Stone bed | Stone-post gate, river stones |
+
+More wishes for the branch and a taller hedge gate are still open. Paint in six colors goes on 27 pieces, see `data/paints.json`. To let another piece take it, give it `"paint": true` in `data/pieces.json` and a rule in `tools/models/paint_marks.py`, and run that after `finish.py`.
 
 ## Finding and making things
 

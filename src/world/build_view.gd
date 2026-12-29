@@ -6,6 +6,8 @@ extends Node3D
 
 const GRID_SHADER := preload("res://shaders/build_grid.gdshader")
 const MARKER_SHADER := preload("res://shaders/marker.gdshader")
+## More squares of a path than this are only outlined before they are laid.
+const MOST_PREVIEWED := 48
 const FITS := Color("f7ebd3")
 const BLOCKED := Color("d9694a")
 const CHOSEN := Palette.MUSTARD
@@ -20,7 +22,7 @@ const STOOD_DETAIL := 4
 const OVER_GRASS := 0.26
 const OVER_FLOOR := 0.04
 ## Beds are drawn by GardenView, so in the grass and ground they only need to be "something".
-const BED_VALUE := 9.0
+const BED_VALUE := 99.0
 
 ## Every pane glows. Only the four nearest posts need real lights.
 const MAX_LIGHTS := 8
@@ -287,15 +289,16 @@ func show_ghost(kind: PieceKind, area: Rect2i, does_fit: bool) -> void:
 	_reach.visible = kind.waters > 0 and does_fit
 	if _reach.visible:
 		_place_marker(_reach, area.grow(kind.waters).intersection(Layout.LAWN), 0.62, Palette.WASHED_BLUE)
-	var look := "%s %s %s" % [kind.id, area.size, does_fit]
+	var joins := _ghost_joins(kind, area)
+	var look := "%s %s %s %s" % [kind.id, area.size, does_fit, joins]
 	if look != _ghost_look:
 		_drop_ghost()
 		_ghost_look = look
-		if does_fit and not kind.paving and kind.placing != PieceKind.Placing.LINE:
-			_ghost = _make_ghost(kind, area)
+		if does_fit and kind.placing != PieceKind.Placing.LINE and (not kind.paving or area.get_area() <= MOST_PREVIEWED):
+			_ghost = _make_ghost(kind, area, joins)
 			add_child(_ghost)
 	if _ghost:
-		_ghost.position = middle + Vector3.UP * (height if kind.layer == PieceKind.Layer.SUPPORT else 0.0)
+		_ghost.position = middle + Vector3.UP * (height if kind.layer == PieceKind.Layer.SUPPORT else 0.03 if kind.paving else 0.0)
 
 
 ## Outlines the piece that would be moved or taken back, or nothing for 0.
@@ -319,12 +322,22 @@ func hide_ghost() -> void:
 	_drop_ghost()
 
 
-func _make_ghost(kind: PieceKind, area: Rect2i) -> Node3D:
+## Which way a path that turns would lie, once it has joined the squares around it.
+func _ghost_joins(kind: PieceKind, area: Rect2i) -> Array[Vector2i]:
+	if kind.id != "boardwalk":
+		return [Vector2i.DOWN if area.size.y > area.size.x else Vector2i.RIGHT]
+	var last := area.end - Vector2i.ONE
+	var down := area.size.y + _run_from(kind, area.position, Vector2i.UP) + _run_from(kind, last, Vector2i.DOWN)
+	var across := area.size.x + _run_from(kind, area.position, Vector2i.LEFT) + _run_from(kind, last, Vector2i.RIGHT)
+	return [Vector2i.DOWN if down > across else Vector2i.RIGHT]
+
+
+func _make_ghost(kind: PieceKind, area: Rect2i, joins: Array[Vector2i]) -> Node3D:
 	if kind.placing != PieceKind.Placing.EACH:
 		return PieceModel.create(kind, area.size)
 	var ghost := Node3D.new()
 	for square in Layout.squares_in(Rect2i(Vector2i.ZERO, area.size)):
-		var one := PieceModel.create(kind, Vector2i.ONE)
+		var one := PieceModel.create(kind, Vector2i.ONE, PieceModel.LOWEST_COVER, joins)
 		var offset := (Vector2(square) + Vector2.ONE * 0.5 - Vector2(area.size) / 2.0) * MapData.SQUARE
 		one.position = Vector3(offset.x, 0.0, offset.y)
 		ghost.add_child(one)
@@ -381,7 +394,7 @@ func _match_garden(is_change: bool) -> void:
 		var area := layout.area_of(id)
 		if kind.paving or kind.is_bed():
 			for square in Layout.squares_in(area):
-				var turn := PieceModel.loose_turn(square) if kind.paving in [2, 4] else 0.0
+				var turn := PieceModel.paving_turn(kind, square, _joins_of(id)) if kind.id in PieceModel.PAVING else 0.0
 				_built.set_pixelv(square, Color(kind.paving if kind.paving else BED_VALUE, turn, 0.0))
 		if kind.is_bed():
 			continue
@@ -872,9 +885,15 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 				Props.add_box(body, Vector3(1.62, 0.4, 0.28), Vector3(0, 0.2, 0.65 * side))
 		"stone_lantern":
 			Props.add_box(body, Vector3(0.5, 1.14, 0.5), Vector3.UP * 0.57)
-		"cone_edging", "shell_edging":
+		"cone_edging", "shell_edging", "bamboo_hoops", "river_stones":
 			# Low enough to walk over.
 			pass
+		"log_rails":
+			Props.add_box(body, Vector3(piece["length"], 0.62, 0.16), Vector3.UP * 0.31)
+		"iron_railings":
+			Props.add_box(body, Vector3(piece["length"], 0.76, 0.1), Vector3.UP * 0.38)
+		"rope_posts":
+			Props.add_box(body, Vector3(piece["length"], 0.56, 0.12), Vector3.UP * 0.28)
 		"reed_screen":
 			Props.add_box(body, Vector3(piece["length"], 1.2, 0.14), Vector3.UP * 0.6)
 		"rain_gutter":
@@ -896,10 +915,13 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 				Props.add_box(body, Vector3(0.1, 1.86, 2.0), Vector3(-0.47 * side, 0.83, 0), Basis(Vector3.BACK, -0.47 * side))
 		"stone_wall":
 			Props.add_box(body, Vector3(piece["length"], kind.top.y, 0.3), Vector3.UP * kind.top.y / 2.0)
-		"garden_gate":
+		"garden_gate", "log_gate", "iron_gate", "driftwood_gate", "bamboo_gate":
 			# Only the posts, because the gate opens for everybody.
 			for side in [-1, 1]:
 				Props.add_box(body, Vector3(0.18, 1.1, 0.18), Vector3(0.71 * side, 0.55, 0))
+		"stone_gate":
+			for side in [-1, 1]:
+				Props.add_box(body, Vector3(0.3, 1.0, 0.3), Vector3(0.72 * side, 0.5, 0))
 		"tumbled_pots":
 			Props.add_box(body, Vector3(0.95, 0.42, 0.5), Vector3(0, 0.21, -0.1))
 		"barrow_planter":
@@ -1117,6 +1139,8 @@ func _nod(node: Node3D) -> void:
 func _joins_of(id: int) -> Array[Vector2i]:
 	var layout := Session.garden.layout
 	var joins: Array[Vector2i] = []
+	if layout.kind_of(id).id == "boardwalk":
+		return [Vector2i.DOWN if _run_of(id, Vector2i.DOWN) > _run_of(id, Vector2i.RIGHT) else Vector2i.RIGHT]
 	if layout.kind_of(id).group != "water":
 		return joins
 	var is_hose := layout.kind_of(id).layer == PieceKind.Layer.HOSE
@@ -1127,6 +1151,25 @@ func _joins_of(id: int) -> Array[Vector2i]:
 		if layout.piece_at(PieceKind.Layer.HOSE, at + side) or meets_fixture:
 			joins.append(side)
 	return joins
+
+
+## How many squares of the same path lie in a row here.
+func _run_of(id: int, way: Vector2i) -> int:
+	var layout := Session.garden.layout
+	var at: Vector2i = layout.pieces[id]["at"]
+	return 1 + _run_from(layout.kind_of(id), at, way) + _run_from(layout.kind_of(id), at, -way)
+
+
+## How many more of these follow one square, going one way.
+func _run_from(kind: PieceKind, at: Vector2i, way: Vector2i) -> int:
+	var layout := Session.garden.layout
+	var count := 0
+	while true:
+		var next := layout.piece_at(PieceKind.Layer.GROUND, at + way * (count + 1))
+		if not next or layout.kind_of(next) != kind:
+			return count
+		count += 1
+	return count
 
 
 ## High enough for whatever is planted below to reach its full size.

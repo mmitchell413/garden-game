@@ -11,7 +11,7 @@ const HOME := "fairy_home"
 const KINDS: Array[String] = ["toadstool_house", "acorn_house", "teapot_house", "birch_tower", "root_door", "stump_stair", "firefly_jar",
 	"fairy_ring", "puddle_pond", "leaf_swing", "fairy_table", "wishing_branch", "skirting_door", "jar_garden", "fairy_dollhouse",
 	"petal_mobile", "book_stairs", "boat_bowl", "log_drum", "acorn_xylophone", "gourd_rattles", "reed_pipes", "camp_kettle",
-	"rain_gutter", "bucket_wheel", "drip_cups", "overflow_barrel", "topiary_snail", "topiary_hare", "topiary_teapot", "topiary_spiral",
+	"rain_gutter", "bucket_wheel", "drip_cups", "overflow_barrel", "topiary_snail", "topiary_hare", "topiary_teapot", "topiary_spiral", "box_hedge",
 	"ribbon_pole", "sprinkler_flower", "leaf_pile", "snow_lantern", "painting_easel", "model_cottage", "potters_wheel", "finds_case",
 	"record_stand", "fiddle_stand", "music_box", "pump_organ", "barrel_tub", "clay_oven", "cooling_rack", "cookie_crock",
 	"paper_birds", "felt_moth"]
@@ -533,7 +533,7 @@ func _check() -> void:
 			_hang_wishes()
 		"camp_kettle":
 			_smoke.emitting = _id != 0 and night > BuildView.FIRE_LIT and not Settings.less_motion
-		"topiary_snail", "topiary_hare", "topiary_teapot", "topiary_spiral":
+		"topiary_snail", "topiary_hare", "topiary_teapot", "topiary_spiral", "box_hedge":
 			_grow_hedge()
 		"model_cottage":
 			_build_on()
@@ -698,7 +698,15 @@ func _grow_hedge() -> void:
 		return
 	_clear_parts()
 	if stage != "":
-		_put(_kind.id + stage)
+		# A hedge is as long as its panel.
+		_put(_kind.id + stage).scale.x = _piece.get("length", DecorSpots.PANEL) / DecorSpots.PANEL if _kind.is_fence else 1.0
+	if _kind.is_fence and _id and stage != "":
+		# Young plants can be stepped over. Even a grown hedge is low enough to hop onto.
+		var body := StaticBody3D.new()
+		var high := 0.44 if stage == "_full" else 0.27
+		Props.add_box(body, Vector3(_piece["length"], high, 0.26), Vector3.UP * high / 2.0)
+		add_child(body)
+		_parts.append(body)
 
 
 func _build_on() -> void:

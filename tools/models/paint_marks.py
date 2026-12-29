@@ -175,6 +175,11 @@ def canopy(part):
     return spread / np.maximum(part.colors.max(1), .01) > .5
 
 
+def iron(part):
+    """Forged bars. The brass and the flower stay."""
+    return part.bright < .62 and part.rich < .4
+
+
 MARKS = {
     "picket_post": wood, "picket_half": wood, "garden_gate": wood, "garden_gate_leaf": wood,
     "bench": any_planks, "picnic_table": wood, "swing_seat": wood, "swing_seat_bench": wood,
@@ -183,6 +188,7 @@ MARKS = {
     "birdhouse": wood, "beehive": planks, "ladder_chair": ladder, "high_settle": planks, "farm_table": blocks,
     "hall_table": wood, "writing_desk": planks, "bookcase": planks, "tea_dresser": dresser, "wardrobe": planks,
     "blanket_chest": planks, "paint_pot": white,
+    "iron_railings_0": iron, "iron_railings_1": iron, "iron_gate": iron, "iron_gate_leaf": iron,
 }
 
 
