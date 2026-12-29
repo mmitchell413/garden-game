@@ -1413,7 +1413,8 @@ func paint(color: String, id: int, whole_fence := false, player := 1) -> Diction
 	return patch
 
 
-## The wallpaper on a wall of the cottage, or "".
+## The wallpaper on a wall of the cottage, or what lies on its floor or hangs at a window, or "".
+## All of these are in "walls", see Wallpaper.
 func paper_on(wall: int) -> String:
 	return walls[wall]["paper"] if walls.has(wall) else ""
 
@@ -1422,7 +1423,8 @@ func paper_on(wall: int) -> String:
 ## what somebody else has hung alone.
 func walls_to_paper(paper: String, wall: int, player := 1) -> Array[int]:
 	var found: Array[int] = []
-	for one in Wallpaper.WALLS:
+	var kind := Wallpaper.find(paper)
+	for one in Wallpaper.places_for(kind.sort if kind else Wallpaper.sort_of(maxi(wall, 0))):
 		if wall in [one, Wallpaper.EVERY_WALL] and paper_on(one) != paper and (player == 1 or not walls.has(one) or walls[one]["by"] == player):
 			found.append(one)
 	return found
@@ -1443,9 +1445,12 @@ func why_not_paper(paper: String, wall: int, player := 1) -> String:
 		return "There is no such wallpaper"
 	var changing := walls_to_paper(paper, wall, player)
 	if changing.is_empty():
-		if wall >= 0 and wall < Wallpaper.WALLS and paper_on(wall) != paper:
-			return "Only the host can change this wall"
-		return "%s hangs here" % Wallpaper.find(paper).title if paper != "" else "There is no wallpaper here"
+		var sort := Wallpaper.find(paper).sort if paper != "" else Wallpaper.sort_of(maxi(wall, 0))
+		if wall >= 0 and wall < Wallpaper.PLACES and paper_on(wall) != paper:
+			return "Only the host can change this %s" % {Wallpaper.PAPER: "wall", Wallpaper.FLOORING: "floor", Wallpaper.CURTAINS: "window"}[Wallpaper.sort_of(wall)]
+		if paper != "":
+			return ("%s is on the floor" if sort == Wallpaper.FLOORING else "%s hangs here") % Wallpaper.find(paper).title
+		return {Wallpaper.PAPER: "There is no wallpaper here", Wallpaper.FLOORING: "These are the boards the cottage came with", Wallpaper.CURTAINS: "There are no curtains here"}[sort]
 	var cost := paper_cost(paper, changing)
 	return "That costs %d coins, and you have %d" % [cost, market.coins] if cost > market.coins else ""
 

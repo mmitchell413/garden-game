@@ -50,7 +50,8 @@ static var groups: Array[String] = PieceKind.GROUPS + ([PAINT, WALLS] as Array[S
 
 var is_open := false
 var group := 0
-## The wallpaper last chosen, and the wall looked at.
+## The wallpaper, floor or curtains last chosen, and the wall, floor or window looked at. The places
+## are numbered as in Wallpaper.
 var paper := Wallpaper.all()[0]
 var wall := NO_WALL
 ## The paint shown, or "" for the finish that things come with, and the one last chosen by the player,
@@ -106,6 +107,8 @@ var _waits_for_release := false
 var _is_tipping := false
 ## The paper that was just taken down here, which is not tried again until the view moves on.
 var _shown_off := ""
+## What was last chosen of each sort of wallpaper, floor and curtains.
+var _papers: Dictionary[String, Wallpaper] = {}
 
 
 func setup(gnome: Gnome, belt: ToolBelt, view: BuildView) -> void:
@@ -225,6 +228,17 @@ func shelves() -> Array[String]:
 
 ## Goes to the first piece of another sort. False past the last one.
 func _step_shelf(step: int, wraps := true) -> bool:
+	if is_papering():
+		var sorts: Array = Wallpaper.DATA.keys()
+		var to := sorts.find(paper.sort) + step
+		if not wraps and (to < 0 or to >= sorts.size()):
+			return false
+		_papers[paper.sort] = paper
+		var sort: String = sorts[posmod(to, sorts.size())]
+		paper = _papers.get(sort, Wallpaper.all(sort)[0])
+		_shown_off = ""
+		chose.emit()
+		return true
 	if not _has_kind():
 		return false
 	var all := shelves()
@@ -421,7 +435,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed("right_tool") and is_papering():
-		if wall != NO_WALL:
+		if wall != NO_WALL and paper.sort != Wallpaper.FLOORING:
 			if _may_paper_all():
 				Session.hang_paper(paper.id, Wallpaper.EVERY_WALL)
 			else:
@@ -478,7 +492,7 @@ func _step_choice(step: int) -> void:
 		return
 	_let_go()
 	if is_papering():
-		var papers := Wallpaper.all()
+		var papers := Wallpaper.all(paper.sort)
 		paper = papers[posmod(papers.find(paper) + step, papers.size())]
 		_shown_off = ""
 		chose.emit()
@@ -674,9 +688,14 @@ func _aim_at_wall() -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if not hit.is_empty() and absf(hit["normal"].y) < 0.3:
 		wall = Wallpaper.wall_facing(hit["normal"])
+	if paper.sort == Wallpaper.FLOORING:
+		# There is only one floor, wherever the view goes.
+		wall = Wallpaper.FLOOR
+	elif paper.sort == Wallpaper.CURTAINS:
+		wall = Wallpaper.WINDOWS.get(wall, NO_WALL)
 	if wall != before:
 		_shown_off = ""
-	_reason = "Look at a wall" if wall == NO_WALL else Session.garden.why_not_paper(paper.id, wall, _gnome.peer_id)
+	_reason = "Look at a %s" % ("window" if paper.sort == Wallpaper.CURTAINS else "wall") if wall == NO_WALL else Session.garden.why_not_paper(paper.id, wall, _gnome.peer_id)
 	_try_paper(NO_WALL if _shown_off == paper.id else wall)
 
 
@@ -718,10 +737,14 @@ func _why_not_all() -> String:
 	var others := _others_to_paper()
 	if others.is_empty():
 		return Session.garden.why_not_paper(paper.id, Wallpaper.EVERY_WALL, _gnome.peer_id)
-	return "Papering %s costs %d coins, and you have %d" % [_words_for(others), Session.garden.paper_cost(paper.id, others), Session.garden.market.coins]
+	return "%s %s %s %d coins, and you have %d" % ["Curtains for" if paper.sort == Wallpaper.CURTAINS else "Papering", _words_for(others), "cost" if paper.sort == Wallpaper.CURTAINS else "costs", Session.garden.paper_cost(paper.id, others), Session.garden.market.coins]
 
 
 func _words_for(others: Array[int]) -> String:
+	if paper.sort == Wallpaper.CURTAINS:
+		if others.size() == Wallpaper.WINDOWS.size() or wall in others:
+			return "every window"
+		return "one more window" if others.size() == 1 else "the other windows"
 	if others.size() == Wallpaper.WALLS:
 		return "the whole room"
 	for one in Wallpaper.WALLS:
@@ -1095,19 +1118,19 @@ func _free_prompt() -> String:
 
 func _paper_prompt() -> String:
 	if wall == NO_WALL:
-		return "Look at a wall to try %s" % paper.title
+		return "Look at a %s to try %s" % ["window" if paper.sort == Wallpaper.CURTAINS else "wall", paper.title]
 	var garden := Session.garden
 	var lines: Array[String] = [_reason]
 	if _reason == "":
-		lines[0] = "{use_tool}   Hang %s here, %s" % [paper.title, _coins_text(garden.paper_cost(paper.id, garden.walls_to_paper(paper.id, wall, _gnome.peer_id)))]
+		lines[0] = "{use_tool}   %s %s here, %s" % ["Lay" if paper.sort == Wallpaper.FLOORING else "Hang", paper.title, _coins_text(garden.paper_cost(paper.id, garden.walls_to_paper(paper.id, wall, _gnome.peer_id)))]
 	var others := _others_to_paper()
 	if not others.is_empty() and others != ([wall] as Array[int]):
 		if _may_paper_all():
-			lines.append("{right_tool}   Paper %s, %s" % [_words_for(others), _coins_text(garden.paper_cost(paper.id, others))])
+			lines.append("{right_tool}   %s %s, %s" % ["Hang them at" if paper.sort == Wallpaper.CURTAINS else "Paper", _words_for(others), _coins_text(garden.paper_cost(paper.id, others))])
 		elif _reason == "" or not wall in others:
 			lines.append(_why_not_all())
 	if garden.walls.has(wall) and why_keep() == "":
-		lines.append("{hold_take_back}   Take down %s, %s" % [Wallpaper.find(garden.paper_on(wall)).title, _coins_text(-int(garden.walls[wall]["paid"]))])
+		lines.append("{hold_take_back}   Take %s %s, %s" % ["up" if paper.sort == Wallpaper.FLOORING else "down", Wallpaper.find(garden.paper_on(wall)).title, _coins_text(-int(garden.walls[wall]["paid"]))])
 	if lines.size() > 1 and garden.paper_on(wall) == paper.id:
 		# The other lines already say what hangs here.
 		lines.remove_at(0)

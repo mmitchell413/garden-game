@@ -70,7 +70,7 @@ def noise(seed, across, down):
     return soft / (np.abs(soft).max() + 1e-6)
 
 
-def finish(sheet):
+def finish(sheet, repeats=False):
     """Stacks the layers like cut and painted paper: each catches light at its upper left edge
     and drops a small plum shadow. Then the whole sheet gets brushwork, grain and wobbly lines."""
     picture = draw(f'<rect width="{W}" height="{H}" fill="{sheet.ground}"/>' + sheet.under)[..., :3]
@@ -97,8 +97,9 @@ def finish(sheet):
     paint = 1 + .035 * noise(1, 60, 60) + .03 * noise(2, 3, 22) + .022 * noise(3, 1.0, 1.0) + .02 * noise(4, 14, 2)
     picture = np.clip(picture * paint[..., None], 0, 1)
     # The outermost rows mixed top and bottom above. They lie under the beam and the rail.
-    picture[:14] = picture[14]
-    picture[-14:] = picture[-15]
+    if not repeats:
+        picture[:14] = picture[14]
+        picture[-14:] = picture[-15]
     return picture
 
 

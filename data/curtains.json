@@ -1,0 +1,8 @@
+{
+	"linen": {"name": "Cream Linen", "cost": 8, "note": "Plain, with white daisies sewn on."},
+	"gingham": {"name": "Picnic Check", "cost": 10, "note": "Cut from the picnic blanket. The other half is still in use."},
+	"leaves": {"name": "Leaf Print", "cost": 12, "note": "Green sprigs and rowan berries."},
+	"berries": {"name": "Berry Stripe", "cost": 12, "note": "Strawberries between stripes of pink."},
+	"sea": {"name": "Sea Blue", "cost": 12, "note": "Small waves, with something from the beach on each."},
+	"stars": {"name": "Starry Night", "cost": 14, "note": "Drawn at night, they put the stars indoors."}
+}

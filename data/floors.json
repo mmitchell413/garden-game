@@ -1,0 +1,8 @@
+{
+	"whitewashed": {"name": "Whitewashed Boards", "cost": 30, "note": "Pale boards, worn to the wood where everybody walks."},
+	"rushes": {"name": "Rush Matting", "cost": 35, "note": "Plaited from the edge of the pond, and quiet underfoot."},
+	"checks": {"name": "Painted Checks", "cost": 40, "note": "Cream and sage, painted on the boards one rainy week."},
+	"tiles": {"name": "Clay Tiles", "cost": 40, "note": "Six-sided tiles, warm from the kiln."},
+	"herringbone": {"name": "Herringbone Oak", "cost": 45, "note": "Every block laid by hand, and not one of them straight."},
+	"flagstones": {"name": "Mossy Flagstones", "cost": 50, "note": "Stones from the stream. The moss came along."}
+}
