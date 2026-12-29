@@ -114,3 +114,21 @@ tries. Loops had looping on. Four takes of each sound cost about 4 to 32 credits
 | `loop_hive` | 22 | Low soft hum of a contented honeybee hive, many small bees murmuring together, warm and steady, far from alarming. |
 
 Lessons from the companions: a first wording full of "soft", "gentle" and "quiet" gave squeaky chirps, a cut-off quack and digging that was only hiss. Saying what is heard and how often ("quack quack", "eight scrapes", "foley of") fixed all three.
+
+## Instrument notes
+
+Made on December 29, 2026, four takes each, about 100 credits with the second tries. The game plays every
+note of an instrument from one recorded C, so `finish_takes.py` brings each to an exact pitch. "One single
+note, middle C, no melody" gave a usable C nearly every time, except for the music box, which came out one
+or two octaves high until the prompt described a kalimba. Held notes (fiddle, organ) are cut in the game
+when their beat is over. Without that, real bow strokes smear into each other.
+
+| Sound | Seconds | Prompt |
+| --- | --- | --- |
+| `note_fiddle` | 2 | One single long violin note, middle C, one smooth slow bow stroke on a warm old folk fiddle, gentle vibrato, steady pitch. Close-up, dry recording, solo, no melody, no other notes. |
+| `note_box` | 2.5 | Kalimba-like music box tine, single note C5, plucked once, bright metal overtones over a warm wooden box, long gentle fade. Close-up, dry recording, one note only. |
+| `note_box` (under it) | 2.5 | One single music box note, C, one steel tooth plucked once, sweet and delicate, ringing and fading away naturally. Close-up, dry recording, no melody, no other notes, no winding. |
+| `note_organ` | 2 | One single held note, middle C, on a small old pump organ, harmonium reeds, warm and round, steady pitch, then released. Close-up, dry recording, one key only, no chord, no melody. |
+| `note_drum` | 1.5 | One single hit on a wooden tongue drum with a soft rubber mallet, middle C, warm hollow round note that hums and fades. Close-up, dry recording, one stroke only. |
+| `note_wood` | 1.5 | One single marimba note, middle C, a wooden xylophone bar struck once with a soft mallet, warm, woody, clear pitch, short natural decay. Close-up, dry recording, one note only. |
+| `note_pipe` | 2 | One single pan flute note, middle C, soft breathy puff across the top of a bamboo pipe, mellow and steady pitch, gentle ending. Close-up, dry recording, solo, one note only, no melody. |

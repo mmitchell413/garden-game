@@ -38,7 +38,8 @@ LOUDNESS = {
     "voice": -18, "thunder": -30, "cue_sprout": -17, "cue_harvest": -17, "cue_discover": -19, "cue_night": -18, "loop_breeze": -31,
     "cast": -27, "plop": -24, "bite": -22, "splash": -24, "bounce": -23, "hop": -31, "shells": -26,
     "wool": -29, "moss": -27, "shutter": -26, "compost": -24, "net": -27, "honey": -26, "gate": -28, "creak": -31, "rope": -32,
-    "mailbox": -26, "cue_friend": -19, "loop_brook": -28, "loop_pond": -33, "loop_trickle": -31, "loop_fire": -31, "loop_hive": -34,
+    "mailbox": -26, "cue_friend": -19, "note_fiddle": -15.6, "note_box": -14.9, "note_organ": -19.1, "note_drum": -16.4,
+    "note_wood": -17.7, "note_pipe": -17.1, "loop_brook": -28, "loop_pond": -33, "loop_trickle": -31, "loop_fire": -31, "loop_hive": -34,
     "loop_wind": -26, "loop_rain": -27, "loop_hail": -29, "loop_crickets": -33, "loop_sea": -28,
 }
 
@@ -135,6 +136,15 @@ RECIPES = {
     "cue_night": dict(takes=["cue_night_3"], top=6000),
     # One clean C, struck as G and then as C.
     "cue_friend": dict(takes=[("cue_friend_4", 0.749, 0.32)], top=5000, again=(0.2, 1.335)),
+    # The instruments. Their takes are in a file of their own. The game plays every other note from
+    # this one, so each is brought to an exact C. The music box is an octave up, like a real one,
+    # with a quiet C two octaves higher for the ring of its steel.
+    "note_fiddle": dict(takes=[("fiddle_2", 0.9983)], top=3500, low=150, begin=-14, gentle=(0.006, 0.2)),
+    "note_box": dict(takes=["boxc_1"], top=9000, low=300, gentle=(0.001, 0.3), under=("box", 1.3418, 9000, 0.3)),
+    "note_organ": dict(takes=[("organ_1", 0.992)], top=5000, low=150, begin=-10, gentle=(0.01, 0.2)),
+    "note_drum": dict(takes=["drum_3"], top=5000, low=130, gentle=(0.001, 0.2)),
+    "note_wood": dict(takes=[("wood_1", 0.9983)], top=7000, low=150, begin=-12, gentle=(0.001, 0.2)),
+    "note_pipe": dict(takes=[("pipe_2", 1.0078)], top=4500, low=180, begin=-14, longest=1.15, gentle=(0.01, 0.45)),
 }
 LOOPS = {
     "loop_breeze": dict(low=140, top=6000),
