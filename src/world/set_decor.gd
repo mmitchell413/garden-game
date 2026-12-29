@@ -700,6 +700,13 @@ func _grow_hedge() -> void:
 	if stage != "":
 		# A hedge is as long as its panel.
 		_put(_kind.id + stage).scale.x = _piece.get("length", DecorSpots.PANEL) / DecorSpots.PANEL if _kind.is_fence else 1.0
+	if _kind.is_fence and _id and stage != "":
+		# Young plants can be stepped over. Even a grown hedge is low enough to hop onto.
+		var body := StaticBody3D.new()
+		var high := 0.44 if stage == "_full" else 0.27
+		Props.add_box(body, Vector3(_piece["length"], high, 0.26), Vector3.UP * high / 2.0)
+		add_child(body)
+		_parts.append(body)
 
 
 func _build_on() -> void:

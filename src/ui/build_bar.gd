@@ -187,7 +187,7 @@ func _show_paints() -> void:
 	_coin.visible = false
 	if _builder.color == "":
 		_cost.text = "Original finish"
-		_note.text = "The wood or clay it came with. Taking paint off is free too."
+		_note.text = "The look it came with. Taking paint off is free too."
 		return
 	var chosen := PieceKind.find(_builder.color)
 	if _builder.has_brewed(chosen.id):
@@ -232,7 +232,8 @@ func _show_shelves(chosen: PieceKind) -> void:
 func _make_more(sign: String) -> Label:
 	var more := Label.new()
 	more.text = sign
-	more.add_theme_color_override("font_color", CozyTheme.FADED_INK)
+	more.add_theme_font_override("font", CozyTheme.strong_font())
+	more.add_theme_font_size_override("font_size", 28)
 	return more
 
 

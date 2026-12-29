@@ -338,7 +338,7 @@ def flagstones():
     m, uv = Model(), []
     for i, (x, z, w, d) in enumerate(fill(set(), [])):
         h = dice.uniform(.034, .046)
-        color = ("d9cbb0", "c9bba4", "e0d2b8", "c4b8a8", "d2c0a0", "cfc4b2")[(i*5+w) % 6]
+        color = ("c8b999", "b5a78f", "d2c3a6", "aea393", "c2ae8b", "bbb09d")[(i*5+w) % 6]
         laid(m, uv, box(-.8+.2*x, -.8+.2*z, .2*w, .2*d), .0095, .024,
              [(-.02, 0, .5), (.008, 0, .68), (h-.012, .001, .92), (h-.003, .006, 1.06), (h, .016, 1.1), (h+.001, .05, 1.0), (h+.002, .12, .97)],
              color, dice, .0012, i*.37)
@@ -363,13 +363,14 @@ def clay_tiles():
             x, z = -.8+side*i, -.8+side*j
             # Half of each belongs to the next square.
             small = [p for p in ((x, z-cut), (x+cut, z), (x, z+cut), (x-cut, z))]
-            small = [(min(.8, max(-.8, px)), min(.8, max(-.8, pz))) for px, pz in small]
+            # Cut a hair past the edge, so that the two halves close up into one tile.
+            small = [(min(.813, max(-.813, px)), min(.813, max(-.813, pz))) for px, pz in small]
             if (i in (0, 4)) + (j in (0, 4)) == 2:
                 small = [(x, z)]+[p for p in small if p != (x, z)]
             small = [p for k, p in enumerate(small) if p not in small[:k]]
             h = .033
             laid(m, uv, small, .0065, .008, [(-.02, 0, .5), (.006, 0, .7), (h-.007, .0005, .95), (h-.001, .003, 1.12), (h, .0075, 1.08)],
-                 ("4f8f8a", "efe2c6")[(i+j) % 2], dice, .0004, 9+i*.31+j*.57, 3)
+                 ("4f8f8a", "efe2c6")[(i+j) % 2], dice, .0004, 9+i % 4*.31+j % 4*.57, 3)
     m.save("landscape/clay_tiles", uv=uv)
 
 
@@ -506,21 +507,22 @@ def mossy_stones():
             long = ((a[0]-b[0])**2+(a[1]-b[1])**2)**.5
             for k in range(round(long/.085)):
                 t = (k+dice.random())/max(1, round(long/.085))
-                joints.append((a[0]+t*(b[0]-a[0]), a[1]+t*(b[1]-a[1])))
-    for i, (x, z) in enumerate(joints):
-        # Low cushions of moss in the joints that run into each other. Some climb onto the stones.
-        r = dice.uniform(.026, .046)
+                joints.append((a[0]+t*(b[0]-a[0]), a[1]+t*(b[1]-a[1]), atan2(a[1]-b[1], b[0]-a[0])))
+    for i, (x, z, way) in enumerate(joints):
+        # Low pads of moss, longer than wide, that run into each other along the joints.
+        r = dice.uniform(.03, .048)
         x, z = x+dice.uniform(-.01, .01), z+dice.uniform(-.01, .01)
-        h = dice.uniform(.022, .04)
-        color = ("74883f", "7f9445", "687d3a", "8a9d4c")[i*3 % 4]
+        h = dice.uniform(.015, .03)
+        color = ("748840", "7b8f43", "6d813c", "80944a")[i*3 % 4]
         turn = dice.uniform(0, tau)
         last = None
-        for y, k, shade in ((-.004, 1, .62), (h*.7, .8, .88), (h, .38, 1.04)):
+        for y, k, shade in ((-.004, 1, .7), (h*.55, .86, .86), (h*.9, .56, .98), (h, .22, 1.04)):
             ring = []
-            for j in range(7):
-                a = j*tau/7+turn
-                w = r*k*(1+.2*sin(2*a+i))
-                ring.append(m.point((x+w*cos(a), y, z-w*sin(a)), paint(color, shade*(1+.06*sin(3*a+i)))))
+            for j in range(11):
+                a = j*tau/11+turn
+                w = r*k*(1+.12*sin(2*a+i)+.07*sin(5*a+i))
+                u, v = 1.75*w*cos(a), .8*w*sin(a)
+                ring.append(m.point((x+u*cos(way)-v*sin(way), y, z-u*sin(way)-v*cos(way)), paint(color, shade*(1+.06*sin(3*a+i)))))
                 uv.append((-1., i*.3))
             if last:
                 m.strip(last, ring)

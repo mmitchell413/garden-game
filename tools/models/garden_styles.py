@@ -127,9 +127,16 @@ def bar(m, a, b, r, color=IRON, n=10):
     iron(m, first)
 
 
+def timber(m, a, b, *rest):
+    """A beam with its faces the right way out. The older pieces are lit for the other way."""
+    first = len(m.faces)
+    beam(m, a, b, *rest)
+    m.faces[first:] = [f[::-1] for f in m.faces[first:]]
+
+
 def flat_bar(m, a, b, tall, deep, color=IRON):
     first = len(m.points)
-    beam(m, a, b, tall, deep, color, 0, None)
+    timber(m, a, b, tall, deep, color, 0, None)
     iron(m, first)
 
 
@@ -561,7 +568,7 @@ def stone_gate():
     for s in (-1, 1):
         x = .72*s
         first = len(m.points)
-        m.block(x, .42, .16, .84, -.08, .08, "6f6963", .01, closed=True)
+        m.block(x, .42, .176, .84, -.088, .088, "8a847b", .03, closed=True)
         plainly(m, first)
         for i, (y, h, w) in enumerate(((.1, .125, .155), (.29, .098, .146), (.455, .09, .143), (.61, .088, .138), (.76, .082, .134))):
             seed = 420+i+9*(s > 0)
@@ -591,7 +598,7 @@ def stone_gate():
         m.mark("upright", first, (.21*i+.07) % 1)
     for y in (.24, .6):
         board(m, wide/2, y, wide-.04, .088, -.042, -.002, OAK, .3+y)
-    beam(m, (.12, .27, -.022), (wide-.12, .57, -.022), .08, .036, "8a5735", .4, "board")
+    timber(m, (.12, .27, -.022), (wide-.12, .57, -.022), .08, .036, "8a5735", .4, "board")
     first = len(m.points)
     for y in (.24, .6):
         # Forged hinges that end in a curl.
@@ -640,26 +647,35 @@ def box_hedge():
         # Young plants in a row, behind a low rail of bent willow.
         first = len(m.points)
         rows = []
-        for i in range(21):
-            x = -half+PANEL*i/20
+        for i in range(45):
+            x = -half+PANEL*i/44
             ring = []
-            for j in range(9):
-                u = j/8*2-1
-                bump = .009*wave(9*x, 7*u, part)+.006*wave(21*x, 15*u, part)
-                ring.append(m.point((x, max(-.03, .038*(1-u**4)+bump*(1-u*u)-.018*(abs(u) > .99)), .13*u*(1+.09*wave(5*x, u, 3))), paint("5d4838", .82+.34*(1-u*u)*.5+.25*wave(11*x, 9*u))))
+            # The heaped soil slopes down at both ends, and crumbles unevenly along the sides.
+            end = min(1, .35+.65*min(i, 44-i)/3)
+            for j in range(11):
+                u = j/10*2-1
+                bump = .013*wave(9*x, 7*u, part)+.009*wave(23*x, 15*u, part)
+                rim = 1+.13*wave(7*x, (u > 0)*3, 3)+.1*wave(27*x, (u > 0)*5, 1)
+                ring.append(m.point((x, max(-.03, (.045*(1-u**4)+bump*(1-u*u))*end-.02*(abs(u) > .99)), .125*u*rim*(.8+.2*end)), paint("5d4838", .82+.34*(1-u*u)*.5+.25*wave(11*x, 9*u))))
             rows.append(ring)
         for a, b in zip(rows, rows[1:]):
-            for j in range(8):
+            for j in range(10):
                 m.faces += [(a[j], a[j+1], b[j]), (b[j], a[j+1], b[j+1])]
+        for i in range(26):
+            # Clods that rolled off the heap.
+            s = 1 if i % 2 else -1
+            r = .009+.009*abs(sin(3.7*i+part))
+            ball(m, (-half+PANEL*(i+.5)/26, r*.3, s*(.122+.022*sin(5.3*i+2*part))), (r*1.25, r*.8, r), ("5d4838", "6b5341", "513e30")[i % 3], 7)
         plainly(m, first)
+        grass(m, ((-.5+.2*part, .15), (.36, -.15), (.1-.3*part, .16)), .1)
         for i in range(7):
             x = -half+PANEL*(i+.5)/7
             seedling(m, (x+.02*sin(5*i), .025, .02*cos(3*i)), .17+.03*sin(4*i+part), i+3+11*part, .042)
         for s in (-1, 1):
             for i in range(5):
-                x = -half+PANEL*i/5
+                x = -half+.02+(PANEL-.04-.39)*i/4
                 first = len(m.points)
-                m.sweep([((x+PANEL/5*t, -.02+.15*sin(pi*t)**.7, .135*s), .0085, .85+.15*sin(pi*t)) for t in (0, .06, .15, .3, .5, .7, .85, .94, 1)], (WILLOW, "c49c58")[i % 2], 7, Z)
+                m.sweep([((x+.39*(1-cos(pi*t))/2, -.03+.17*sin(pi*t)**.8, (.135+.012*(i % 2))*s), .0082, .85+.15*sin(pi*t)) for t in (j/18 for j in range(19))], (WILLOW, "c49c58")[i % 2], 7, Z)
                 plainly(m, first)
         save(m, "box_hedge_%d" % part)
     m = Relief()

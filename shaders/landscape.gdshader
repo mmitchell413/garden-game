@@ -24,6 +24,13 @@ void fragment() {
 	float wash = value_noise(p * 4.8);
 	float stroke = value_noise(p * vec2(16.0, 38.0) + wash);
 	float grit = pigment_noise(p * 93.0);
+	if (paving == 7.0) {
+		// These strokes would cross the grain of the boards.
+		stroke = 0.5;
+		grit = 0.5;
+	} else if (paving == 5.0) {
+		stroke = mix(stroke, 0.5, 0.6);
+	}
 	vec3 base = COLOR.rgb * (0.75 + 0.22 * wash + 0.16 * stroke + 0.13 * grit);
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	if (paving == 2.0) {
@@ -49,8 +56,11 @@ void fragment() {
 		float broad = value_noise(p * 2.3 + UV.y * 7.0);
 		float layers = value_noise(vec2(p.x + p.y * 0.4, p.y - p.x * 0.3) * vec2(5.0, 15.0) + UV.y * 5.0);
 		float chip = smoothstep(0.7, 0.8, value_noise(p * 21.0 + UV.y * 3.0));
-		base *= mix(vec3(0.93, 0.94, 0.99), vec3(1.08, 1.04, 0.96), broad) * (0.95 + 0.12 * layers) * (1.0 - 0.1 * chip);
-		base += vec3(0.035, 0.03, 0.02) * smoothstep(0.62, 0.86, layers) * up;
+		base *= mix(vec3(0.93, 0.94, 0.99), vec3(1.08, 1.04, 0.96), broad) * (0.95 + (paving == 5.0 ? 0.05 : 0.12) * layers) * (1.0 - 0.1 * chip);
+		if (paving == 5.0)
+			base *= 0.9 + 0.2 * hash21(vec2(UV.y, 3.7));
+		else
+			base += vec3(0.035, 0.03, 0.02) * smoothstep(0.62, 0.86, layers) * up;
 		if (paving == 9.0) {
 			if (UV.x < 0.0) {
 				base *= 0.86 + 0.34 * grit;
@@ -73,8 +83,9 @@ void fragment() {
 		float fibre = value_noise(vec2(UV.x * 2.1, UV.y * 17.0));
 		float fine = value_noise(vec2(UV.x * 5.0, UV.y * 41.0));
 		float split = smoothstep(0.76, 0.84, value_noise(vec2(UV.x * 1.3, UV.y * 23.0) + 4.0));
-		base *= (0.89 + 0.17 * fibre + 0.08 * fine) * (1.0 - 0.22 * split);
-		base += vec3(0.03, 0.033, 0.034) * smoothstep(0.5, 0.85, fibre) * up;
+		float close = 1.0 - smoothstep(0.02, 0.09, fwidth(UV.y));
+		base *= mix(1.0, (0.91 + 0.15 * fibre + 0.04 * fine) * (1.0 - 0.2 * split), close);
+		base += vec3(0.03, 0.033, 0.034) * smoothstep(0.5, 0.85, mix(0.55, fibre, close)) * up;
 	} else if (paving == 8.0) {
 		// Mother of pearl, very faintly.
 		base *= mix(vec3(1.06, 0.99, 0.96), vec3(0.96, 1.0, 1.03), pigment_noise(p * 17.0 + UV.y * 5.0));

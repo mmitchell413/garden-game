@@ -98,7 +98,7 @@ func _test_styles() -> void:
 		var bed := PieceKind.find(BEDS[i])
 		_equal([bed.cost, bed.drains, bed.cool_gain, bed.drying, bed.height], [like.cost, like.drains, like.cool_gain, like.drying, like.height], "%s grows as its plain sister does" % BEDS[i])
 	# A gate of every kind joins on to a fence of every kind.
-	for fence in FENCES.slice(0, 4):
+	for fence in FENCES:
 		for gate in GATES:
 			var yard := Garden.new()
 			yard.market.coins = 100
@@ -113,6 +113,9 @@ func _test_styles() -> void:
 	var hedge := _put_down(garden, "box_hedge", _on_lawn(6, 4.4))
 	garden.market.nights += 70
 	_equal(garden.market.nights - int(garden.layout.pieces[hedge].get("since", -1)), 70, "a hedge remembers when it was planted")
+	garden.take_back(hedge)
+	hedge = _put_down(garden, "box_hedge", _on_lawn(6, 4.4))
+	_equal(garden.market.nights - int(garden.layout.pieces[hedge].get("since", -1)), 70, "and still does after it was packed")
 
 
 func _test_pieces() -> void:

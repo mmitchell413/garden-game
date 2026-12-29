@@ -26,7 +26,7 @@
 	},
 	"stone_bed": {
 		"name": "stone bed", "group": "beds", "layer": "ground", "placing": "area", "most": [8, 4],
-		"cost": 22, "note": "Low stone walls that hold the sun. Grows just like a raised bed: never soggy, and a little warmer.",
+		"cost": 22, "note": "Low stone walls that hold the sun. Never soggy, a little warmer, and dries a little faster.",
 		"height": 0.5, "rim": 0.62, "drains": true, "cool_gain": 4, "drying": 1.2
 	},
 	"pond": {
@@ -64,7 +64,7 @@
 	},
 	"shell_path": {
 		"name": "crushed shell path", "group": "paths", "tread": "sand", "layer": "ground", "placing": "each",
-		"cost": 4, "note": "Crunches underfoot, and gleams in the evening.", "paving": 8
+		"cost": 4, "note": "Crunches underfoot. Pale, with a hint of pearl.", "paving": 8
 	},
 	"mossy_stones": {
 		"name": "mossy stones", "group": "paths", "tread": "stone", "plural": true, "layer": "ground", "placing": "each",

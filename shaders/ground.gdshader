@@ -114,6 +114,10 @@ vec3 laid_bed(float kind, vec2 at, float distance_out) {
 // Paths laid on the lawn. Loose ones have ragged edges and laid ones have straight ones.
 vec3 with_paving(vec3 color, vec2 at, float distance_out) {
 	float kind = built_at(at);
+	// Every other row of cobbles reaches half a stone into the next square.
+	float shifted = built_at(at - vec2(0.1 * mod(floor((at.y + built_half.y) / 0.2), 2.0), 0.0));
+	if ((kind == 10.0 || shifted == 10.0) && max(kind, shifted) < BED)
+		kind = shifted;
 	if (kind == 3.0) {
 		return brick_pattern(at);
 	}
@@ -123,10 +127,19 @@ vec3 with_paving(vec3 color, vec2 at, float distance_out) {
 	// Only feather loose paving into open turf. Two materials sharing a
 	// boundary must never reveal a thin green seam.
 	vec2 wobble = (vec2(value_noise(at * 4.1), value_noise(at * 4.1 + 7.0)) - 0.5) * 0.21;
-	float other = built_at(at + wobble);
 	vec4 here = loose_color(kind);
-	vec4 near = here.a > 0.0 && (other == 3.0 || is_laid(other)) ? here : loose_color(other);
-	vec4 loose = mix(here, near, 0.72);
+	vec4 loose = vec4(0.0);
+	float trodden = 0.0;
+	for (int i = 0; i < 4; i++) {
+		// Four looks close together, for a crumbled edge that is neither sharp nor see-through.
+		vec2 near = vec2(i < 2 ? -0.022 : 0.022, (i & 1) == 0 ? -0.022 : 0.022);
+		float other = built_at(at + wobble + near);
+		loose += 0.25 * (here.a > 0.0 && (other == 3.0 || is_laid(other)) ? here : loose_color(other));
+		trodden += is_laid(other) ? 0.25 : 0.0;
+	}
+	// Bare earth shows here and there along stones and boards.
+	if (kind == 0.0)
+		color = mix(color, garden_pigment(vec3(0.42, 0.34, 0.23)) * (0.7 + 0.5 * pigment_noise(at * 31.0)), 0.7 * trodden);
 	if (loose.a > 0.0) {
 		float wash = value_noise(at * 6.7);
 		float grit = pigment_noise(at * 31.0);
@@ -135,9 +148,10 @@ vec3 with_paving(vec3 color, vec2 at, float distance_out) {
 		if (here.a > 0.0 && kind != 9.0) {
 			vec2 square = at / (built_half * 2.0) + 0.5;
 			float angle = texture(built, square).g;
-			vec2 tile = fract(square * vec2(textureSize(built, 0))) - 0.5;
+			vec2 cell = square * vec2(textureSize(built, 0));
+			vec2 tile = fract(cell) - 0.5;
 			mat2 turn = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)));
-			vec3 contact = texture(loose_contacts, turn * tile + 0.5).rgb;
+			vec3 contact = textureGrad(loose_contacts, turn * tile + 0.5, turn * dFdx(cell), turn * dFdy(cell)).rgb;
 			float fade = 1.0 - smoothstep(16.0, 20.0, distance_out);
 			loose.rgb *= 1.0 - fade * (kind == 2.0 ? 0.54 * contact.r : kind == 4.0 ? 0.54 * contact.g : 0.4 * contact.b);
 		}
