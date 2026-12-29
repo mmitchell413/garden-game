@@ -284,8 +284,9 @@ func _step() -> int:
 	return SetToys.step_of(_id, _piece) if _id else 0
 
 
-## Runs through the notes of a tune in time with the shared cue. "at" is called for each.
-func _play_tune(sound: String, at: Vector3, louder: float) -> bool:
+## Runs through the notes of a tune in time with the shared cue. The notes of a bow or bellows
+## are held for as long as they are written, and others ring on.
+func _play_tune(sound: String, at: Vector3, louder: float, is_held := false) -> bool:
 	var game := _game_now()
 	if not game or not game.busy():
 		_next_note = 0
@@ -298,7 +299,8 @@ func _play_tune(sound: String, at: Vector3, louder: float) -> bool:
 	while _next_note < notes.size() and game.seconds() >= _note_at:
 		var late := game.seconds() - _note_at
 		if notes[_next_note] != SetToys.REST and late < 0.3:
-			Sounds.play_note(sound, global_transform * at, notes[_next_note], louder)
+			var lasts := float(notes[_next_note + 1]) * float(tune[0]) if is_held else 0.0
+			Sounds.play_note(sound, global_transform * at, notes[_next_note], louder, lasts)
 			heard = true
 		_note_at += notes[_next_note + 1] * float(tune[0])
 		_next_note += 2
@@ -949,7 +951,7 @@ func _move(delta: float) -> void:
 			_part.rotation.x += delta * (1.0 if Settings.less_motion else 3.2) if plays else 0.0
 			_parts[0].rotation.y += delta * (0.5 if Settings.less_motion else 1.5) if plays else 0.0
 		"pump_organ":
-			var plays := _play_tune("note_organ", Vector3(0, 0.9, -0.2), -5.0)
+			var plays := _play_tune("note_organ", Vector3(0, 0.9, -0.2), -5.0, true)
 			_open = move_toward(_open, 1.0 if plays else 0.0, delta * 3.0)
 			for i in 2:
 				_parts[i].rotation.x = -0.24 + _open * (0.12 + 0.12 * sin(_time * (1.6 if Settings.less_motion else 5.0) + PI * i))
@@ -1178,7 +1180,7 @@ func _shape_clay(delta: float) -> void:
 
 
 func _fiddle(delta: float) -> void:
-	var plays := _play_tune("note_fiddle", Vector3(0, 0.8, 0.1), -6.0)
+	var plays := _play_tune("note_fiddle", Vector3(0, 0.8, 0.1), -6.0, true)
 	_open = move_toward(_open, 1.0 if plays else 0.0, delta * 2.5)
 	if _swing >= 1.0:
 		_swing = 0.0
