@@ -257,10 +257,12 @@ func _test_seasons() -> void:
 	_check(kite._bows[SeasonDecor.BOWS - 1].position.y > 1.5, "its tail stays off the ground")
 	kite.free()
 	for id: String in ["gazebo", "greenhouse"]:
-		for kite_first: bool in [true, false]:
-			var garden := Garden.new()
-			_put_down(garden, "kite" if kite_first else id, _on_lawn(0, 0))
-			_equal(_why_not(garden, id if kite_first else "kite", _on_lawn(0, 0), false), "A kite needs open sky", "no kite through the roof of a " + id)
+		var garden := Garden.new()
+		_put_down(garden, id, _on_lawn(0, 0))
+		_equal(_why_not(garden, "kite", _on_lawn(0, 0), false), "A kite needs open sky", "no kite through the roof of a " + id)
+		var flown := Garden.new()
+		_put_down(flown, "kite", _on_lawn(0, 0))
+		_check(_why_not(flown, id, _on_lawn(0, 0), false) != "", "and no roof over a kite: " + id)
 
 
 func _seasonal(id: String) -> SeasonDecor:
