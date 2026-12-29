@@ -395,6 +395,38 @@
 		"name": "moon gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "outdoors": true, "fence": true, "tall": 2.3, "taught": "burdock", "foot": [2.7, 0.46],
 		"cost": 0, "craft": {"stone": 14, "clay": 3}, "note": "A full circle of stone to walk through. It joins on to the end of a fence."
 	},
+	"log_trough": {
+		"name": "log trough", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "leans": true, "tall": 0.9, "filled": {"name": "log trough of %s", "note": "A hollow log full of %s."}, "foot": [1.36, 0.52],
+		"cost": 0, "craft": {"wood": 4, "flower": 3}, "note": "Half a log, hollowed out and full of whichever flower you choose."
+	},
+	"flower_basket": {
+		"name": "hanging flower basket", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "outdoors": true, "tall": 1.9, "filled": {"name": "hanging flower basket of %s", "note": "%s up where the bees can find them."}, "foot": [1.0, 0.66],
+		"cost": 0, "craft": {"willow": 3, "wood": 2, "flower": 2}, "note": "A round willow basket below the arm of a post. For whichever flower you choose."
+	},
+	"pedestal_urn": {
+		"name": "pedestal urn", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "tall": 1.35, "filled": {"name": "pedestal urn of %s", "note": "Carved stone, and %s to look up to."}, "foot": [0.72, 0.72],
+		"cost": 0, "craft": {"stone": 5, "clay": 1, "flower": 3}, "note": "Carved stone on a tall foot. It makes any flower look important."
+	},
+	"square_tub": {
+		"name": "square tub", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "tall": 1.05, "filled": {"name": "square tub of %s", "note": "A painted box full of %s."}, "foot": [0.68, 0.68],
+		"paint": true, "cost": 0, "craft": {"wood": 4, "clay": 1, "flower": 3}, "note": "A painted box between four posts. Two of them look smart beside a door."
+	},
+	"rowboat_planter": {
+		"name": "rowboat planter", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "outdoors": true, "leans": true, "tall": 0.95, "filled": {"name": "rowboat planter of %s", "note": "Its rowing days are over. Now it carries %s."}, "foot": [2.05, 0.95],
+		"cost": 0, "craft": {"wood": 5, "shells": 2, "flower": 3}, "note": "Its rowing days are over. Now it carries whichever flower you choose."
+	},
+	"pot_stand": {
+		"name": "three-step pot stand", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "tall": 1.35, "filled": {"name": "three-step pot stand of %s", "note": "Three pots of %s, one step above the other."}, "foot": [0.72, 0.9],
+		"cost": 0, "craft": {"bamboo": 4, "clay": 2, "flower": 3}, "note": "Bamboo steps with a pot on each, so that every flower gets its sun."
+	},
+	"stone_sink": {
+		"name": "stone sink", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "tall": 1.05, "filled": {"name": "stone sink of %s", "note": "An old kitchen sink, full of %s now."}, "foot": [1.12, 0.68],
+		"cost": 0, "craft": {"stone": 5, "wool": 1, "flower": 3}, "note": "An old kitchen sink with better things to do. Wool stops the drain."
+	},
+	"flower_box": {
+		"name": "flower box", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "small": true, "tall": 0.5, "filled": {"name": "flower box of %s", "note": "A small box of %s for a table or a wall."}, "foot": [0.62, 0.28],
+		"paint": true, "cost": 0, "craft": {"wood": 2, "flower": 2}, "note": "Small enough for a table or the top of a stone wall. For whichever flower you choose."
+	},
 	"clay_boot": {
 		"name": "clay boot", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "small": true, "foot": [0.4, 0.62],
 		"cost": 0, "craft": {"clay": 3, "pansy": 2}, "note": "Somebody's old boot, in clay. Full of pansies now."

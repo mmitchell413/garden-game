@@ -54,7 +54,8 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"dandelion_lamp", "twin_sconce", "star_lantern", "teacup_chandelier", "candle_wheel", "toadstool_lamp", "patchwork_lamp",
 	"honey_lamp", "moon_sconce",
 	"log_gate", "iron_gate", "driftwood_gate", "bamboo_gate", "stone_gate",
-	"potting_shed", "covered_bench", "pergola", "gazebo", "greenhouse", "beach_hut", "tea_house", "mountain_shelter"]
+	"potting_shed", "covered_bench", "pergola", "gazebo", "greenhouse", "beach_hut", "tea_house", "mountain_shelter",
+	"log_trough", "flower_basket", "pedestal_urn", "square_tub", "rowboat_planter", "pot_stand", "stone_sink", "flower_box"]
 ## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
 ## except where one fills a whole panel.
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
@@ -141,6 +142,18 @@ const POST := preload("res://assets/models/structures/picket_post.glb")
 const PICKETS := preload("res://assets/models/structures/picket_half.glb")
 const BOARD := 0.16
 const VASE_NECK := 0.3
+## Where the flowers stand in a planter that takes any kind: just above its soil, and with W their
+## size. Their stems reach down into the soil.
+const PLANTED: Dictionary[String, Array] = {
+	"log_trough": [Vector4(-0.42, 0.36, 0.0, 0.8), Vector4(-0.14, 0.36, -0.03, 0.9), Vector4(0.15, 0.36, 0.02, 0.85), Vector4(0.43, 0.36, -0.01, 0.8)],
+	"flower_basket": [Vector4(0.0, 1.0, 0.07, 0.7), Vector4(0.19, 1.0, 0.05, 0.66), Vector4(0.1, 1.0, -0.11, 0.72)],
+	"pedestal_urn": [Vector4(-0.12, 0.87, 0.07, 0.82), Vector4(0.12, 0.87, 0.06, 0.78), Vector4(0.0, 0.87, -0.12, 0.92)],
+	"square_tub": [Vector4(-0.12, 0.52, 0.09, 0.85), Vector4(0.12, 0.52, 0.08, 0.8), Vector4(0.0, 0.52, -0.1, 1.0)],
+	"rowboat_planter": [Vector4(-0.43, 0.38, 0.06, 0.85), Vector4(-0.2, 0.38, -0.1, 0.95), Vector4(-0.13, 0.38, 0.12, 0.8), Vector4(0.08, 0.38, -0.05, 0.95), Vector4(0.27, 0.38, 0.05, 0.8)],
+	"pot_stand": [Vector4(0.12, 0.44, 0.22, 0.6), Vector4(-0.1, 0.72, -0.02, 0.64), Vector4(0.07, 0.96, -0.26, 0.6)],
+	"stone_sink": [Vector4(-0.29, 0.56, 0.0, 0.82), Vector4(-0.03, 0.56, -0.05, 0.95), Vector4(0.24, 0.56, 0.02, 0.85)],
+	"flower_box": [Vector4(-0.16, 0.18, 0.0, 0.52), Vector4(0.0, 0.18, -0.01, 0.58), Vector4(0.16, 0.18, 0.0, 0.52)],
+}
 const PORTRAITS: Dictionary[String, Texture2D] = {
 	"zen_portrait": preload("res://assets/ui/portraits/zen.png"), "junior_portrait": preload("res://assets/ui/portraits/junior.png"),
 	"clover_portrait": preload("res://assets/ui/portraits/clover.png"), "pebble_portrait": preload("res://assets/ui/portraits/pebble.png"),
@@ -271,6 +284,16 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 		tiny.position.y = 0.32
 		tiny.scale = Vector3.ONE * (0.56 if kind.base == "thimble_planter" else 0.72)
 		model.add_child(tiny)
+	elif PLANTED.has(kind.base):
+		var posy := PlantShapes.posy(Species.find(kind.filling if kind.filling != "" else "pansy"))
+		for i in PLANTED[kind.base].size():
+			var at: Vector4 = PLANTED[kind.base][i]
+			var flowers := MeshInstance3D.new()
+			flowers.mesh = posy
+			flowers.position = Vector3(at.x, at.y, at.z)
+			flowers.rotation.y = i * 2.2
+			flowers.scale = Vector3.ONE * at.w
+			model.add_child(flowers)
 	elif kind.filling != "":
 		var stems := MeshInstance3D.new()
 		stems.mesh = PlantShapes.posy(Species.find(kind.filling))
