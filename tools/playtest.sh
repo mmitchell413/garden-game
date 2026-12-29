@@ -27,7 +27,7 @@
 #   face X Y Z          look directly at a world position
 #   sit PIECE           sit down on the first piece of this kind
 #   play PIECE [CHOICE] use the first toy or instrument of this kind, such as "play log_drum 2"
-#   piece PIECE KEY VALUE  change what is remembered about the first piece of this kind, such as
+#   piece PIECE KEY VALUE [all]  change what is remembered about the first piece of this kind, such as
 #                       "piece topiary_hare since -60" for a hedge that is 60 nights old
 #   view X Y Z X Y Z [FOV]  take pictures from the first point towards the second from now on, without
 #                       the screen or a gnome that does not sit. In the cottage, both count from the middle of its floor
