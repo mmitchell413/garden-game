@@ -68,6 +68,11 @@ var _view: BuildView
 ## The kind last chosen in each group, or "" for the first. The list grows and shrinks with
 ## what has been crafted, so a number would not do.
 var _choices: Array[String] = []
+## What options() and kind() last gave, and what they were worked out from. Both are asked for
+## many times a frame, and sorting every piece each time is slow once much has been crafted.
+var _options: Array[PieceKind] = []
+var _option: PieceKind
+var _options_from: Array = []
 var _square := NOWHERE
 var _drag_from := NOWHERE
 var _turns := 0
@@ -121,8 +126,30 @@ func is_papering() -> bool:
 	return groups[group] == WALLS
 
 
-## Never called while papering, when "paper" is what is chosen.
+## Never called while papering, when "paper" is what is chosen. Not to be changed by the caller.
 func options() -> Array[PieceKind]:
+	_match_options()
+	return _options
+
+
+## Works out the options again if anything they depend on is different.
+func _match_options() -> void:
+	var market := Session.garden.market
+	var from := [group, _belt.in_own_home(), _choices[group], market.crafted.hash(), market.butterflies, market.fireflies, market.prizes]
+	if from == _options_from:
+		return
+	_options_from = from
+	_options = _find_options()
+	_option = null
+	for item in _options:
+		if item.id == _choices[group]:
+			_option = item
+			return
+	if not _options.is_empty():
+		_option = _options[0]
+
+
+func _find_options() -> Array[PieceKind]:
 	var kinds := PieceKind.in_group(groups[group])
 	if _belt.in_own_home():
 		kinds = kinds.filter(func(item: PieceKind) -> bool: return item.goes_inside)
@@ -171,11 +198,8 @@ func _step_shelf(step: int, wraps := true) -> bool:
 
 
 func kind() -> PieceKind:
-	var kinds := options()
-	for item in kinds:
-		if item.id == _choices[group]:
-			return item
-	return kinds[0]
+	_match_options()
+	return _option
 
 
 ## Whether there is anything in a group for where the player is.
