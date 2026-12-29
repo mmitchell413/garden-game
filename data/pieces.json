@@ -244,7 +244,7 @@
 		"cost": 0, "craft": {"wood": 2}, "note": "Two rails lashed to round posts, with the bark still on."
 	},
 	"iron_railings": {
-		"name": "iron railings", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.16],
+		"name": "iron railings", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.16], "paint": true,
 		"cost": 6, "note": "Forged bars with a ring between each pair, and brass on every post."
 	},
 	"rope_posts": {
@@ -256,7 +256,7 @@
 		"cost": 0, "craft": {"wood": 5}, "note": "A heart cut from the end of a log. It joins on to the end of a fence, and opens for every gnome."
 	},
 	"iron_gate": {
-		"name": "iron gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2],
+		"name": "iron gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2], "paint": true,
 		"cost": 30, "note": "Scrolls and spear tips under a gentle arch. It joins on to the end of a fence, and opens for every gnome."
 	},
 	"driftwood_gate": {

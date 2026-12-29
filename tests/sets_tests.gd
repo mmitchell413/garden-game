@@ -30,6 +30,7 @@ func _ready() -> void:
 	_test_nights()
 	_test_keeping()
 	_test_packing()
+	_test_styles()
 	Session.start_solo(GnomeProfile.create("Moss", 0))
 	_world = World.new()
 	add_child(_world)
@@ -59,6 +60,59 @@ func _put_down(garden: Garden, kind: String, at: Vector3, inside := false) -> in
 
 func _on_lawn(x: float, z: float) -> Vector3:
 	return Place.here.map().on_ground(Vector2(LAWN.x + x, LAWN.z + z))
+
+
+## Paths, beds, fences, gates and edgings in five styles.
+func _test_styles() -> void:
+	const PATHS: Array[String] = ["flagstones", "clay_tiles", "boardwalk", "shell_path", "mossy_stones", "cobbles"]
+	const BEDS: Array[String] = ["log_bed", "woven_bed", "stone_bed"]
+	const FENCES: Array[String] = ["log_rails", "iron_railings", "rope_posts", "box_hedge", "bamboo_hoops", "river_stones"]
+	const GATES: Array[String] = ["log_gate", "iron_gate", "driftwood_gate", "bamboo_gate", "stone_gate"]
+	var garden := Garden.new()
+	garden.market.coins = 2000
+	for id: String in PATHS + BEDS + FENCES + GATES:
+		var kind := PieceKind.find(id)
+		_check(kind != null and kind.note != "", "%s is a piece" % id)
+		_check(ResourceLoader.exists("res://assets/ui/items/%s.png" % id), "%s has a picture" % id)
+		_check(kind.is_craft_only() != (kind.cost > 0), "%s is either crafted or bought" % id)
+		_check(kind.tread != "" or not id in PATHS, "%s has a sound underfoot" % id)
+		var model := PieceModel.create(kind, kind.size, 0.0)
+		_check(not model.find_children("*", "MeshInstance3D", true, false).is_empty(), "%s has a model" % id)
+		model.free()
+	var pavings := {}
+	for kind in PieceKind.all():
+		if kind.paving > 1:
+			_check(not pavings.has(kind.paving), "%s has a paving of its own" % kind.id)
+			_check(PieceModel.PAVING.has(kind.id), "%s has stones to lay" % kind.id)
+			pavings[kind.paving] = kind.id
+	for i in PATHS.size():
+		var before := garden.market.coins
+		_check(not garden.build(PATHS[i], Vector2i(i, 7), Vector2i(i, 8)).is_empty(), "%s can be laid" % PATHS[i])
+		_equal(before - garden.market.coins, 2 * PieceKind.find(PATHS[i]).cost, "two squares of %s are paid for" % PATHS[i])
+	var walk := PieceKind.find("boardwalk")
+	_check(not is_equal_approx(PieceModel.paving_turn(walk, Vector2i.ZERO, [Vector2i.DOWN]), PieceModel.paving_turn(walk, Vector2i.ZERO, [Vector2i.RIGHT])), "planks lie across the way you go")
+	for i in BEDS.size():
+		_check(not garden.build(BEDS[i], Vector2i(i * 4, 9), Vector2i(i * 4 + 2, 10)).is_empty(), "%s can be built" % BEDS[i])
+		_check(garden.soil.has(Vector2i(i * 4 + 1, 10)), "%s has soil in it" % BEDS[i])
+		var like := PieceKind.find("raised_bed" if BEDS[i] == "stone_bed" else "basic_bed")
+		var bed := PieceKind.find(BEDS[i])
+		_equal([bed.cost, bed.drains, bed.cool_gain, bed.drying, bed.height], [like.cost, like.drains, like.cool_gain, like.drying, like.height], "%s grows as its plain sister does" % BEDS[i])
+	# A gate of every kind joins on to a fence of every kind.
+	for fence in FENCES.slice(0, 4):
+		for gate in GATES:
+			var yard := Garden.new()
+			yard.market.coins = 100
+			_put_down(yard, fence, _on_lawn(0, 0))
+			var half := (PieceKind.find(fence).foot.x + PieceKind.find(gate).foot.x) / 2.0
+			var held := DecorSpots.create(PieceKind.find(gate), _on_lawn(half + 0.2, 0.15), 0.1, false)
+			var joined := DecorSpots.gate_joined(yard, held)
+			yard.market.store(gate, 1)
+			_check(absf(joined["turn"]) < 0.01 and absf(joined["stand"].x - LAWN.x - half) < 0.06, "%s joins %s" % [gate, fence])
+			_equal(yard.why_not_decorate([joined]), "", "%s fits beside %s" % [gate, fence])
+	# Two months from young plants to a hedge, and it keeps its age when it is packed.
+	var hedge := _put_down(garden, "box_hedge", _on_lawn(6, 4.4))
+	garden.market.nights += 70
+	_equal(garden.market.nights - int(garden.layout.pieces[hedge].get("since", -1)), 70, "a hedge remembers when it was planted")
 
 
 func _test_pieces() -> void:

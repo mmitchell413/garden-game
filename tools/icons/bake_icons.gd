@@ -74,7 +74,7 @@ func _items() -> Array[String]:
 		found.append(id)
 	var pieces: Dictionary = load("res://data/pieces.json").data
 	for id: String in pieces:
-		if pieces[id].has("craft"):
+		if pieces[id].has("craft") or ResourceLoader.exists("res://assets/ui/items/%s.png" % id) or id in OS.get_cmdline_user_args():
 			found.append(id)
 	found.append_array(load("res://data/paints.json").data.keys())
 	return found
