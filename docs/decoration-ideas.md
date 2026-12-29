@@ -146,3 +146,7 @@ The [catalog](../data/pieces.json) sorts its decorations onto [Decor shelves](..
 **Play and games** holds the trail, playground, games, theatre, market stall and scales. **Tiny neighbors** holds the five new mouse-sized pieces. The original mouse door stays in **Yard art**. **Kitchen and pantry** holds the six cooking and serving pieces. The boot bench is under **Seats**. Look under **Home comforts** for the picnic and entry pieces, quilt and bedside crate.
 
 Before widening the catalog, check that a controller player can find the new shelf at large text size, a solo gnome can use every play piece, and four friends can finish a round without waiting for a particular player. In the cottage, try the whole entry set with the door, bed and ribbon board still easy to reach.
+
+## Floors and curtains
+
+Six floors and six pairs of curtains share the bookkeeping of the wallpaper: `Garden.walls` holds what is in each place of the cottage, and `src/garden/wallpaper.gd` numbers them (four walls, the floor, three windows). Names and prices are in `data/floors.json` and `data/curtains.json`, and `tools/wallpapers/make_floors_curtains.py` draws the pictures. A floor is a thin sheet over the boards, drawn in `shaders/cottage_surface.gdshader`. Curtains hang in folds in `shaders/curtain.gdshader`, and `src/world/window_curtains.gd` closes them at dusk.

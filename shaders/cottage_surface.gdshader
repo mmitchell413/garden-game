@@ -7,7 +7,7 @@ uniform float night;
 uniform bool clapboard;
 uniform bool alpine;
 uniform vec3 pigment : source_color;
-uniform int finish = 0; // 0 plaster, 1 timber, 2 wool, 3 floor
+uniform int finish = 0; // 0 plaster, 1 timber, 2 wool, 3 floor, 4 a floor laid over the boards
 // Wallpaper: the sheet on the wall, and the roll that comes down over it. See interior.gd.
 uniform int facing; // The way the wall faces, in quarter turns.
 uniform bool under_is_paper;
@@ -118,6 +118,20 @@ void fragment() {
 			tone *= 1.0 - .37 * seen * smoothstep(.457,.49,joint);
 			tone *= 1.0 + .15 * seen * smoothstep(.41,.46,joint);
 		}
+	} else if (finish == 4) {
+		// New floors are laid from the bed towards the door. Where there is none, the boards show.
+		vec2 on_sheet = room.xz / vec2(4.,3.);
+		float laid = rolled * 1.04 - (room.z + 3.) / 6. - .006 * value_noise(vec2(room.x * 3., 1.));
+		bool is_over = over_is_paper && laid > 0.;
+		if (!is_over && !under_is_paper) discard;
+		vec3 under = texture(under_sheet, on_sheet).rgb;
+		vec3 over = texture(over_sheet, on_sheet).rgb;
+		tone = is_over ? over : under;
+		if (over_is_paper && rolled > 0. && rolled < 1.) {
+			tone *= is_over ? mix(1.25, 1., smoothstep(.0,.008,laid)) : mix(.5, 1., smoothstep(.0,.02,-laid));
+		}
+		// The pattern comes back every few steps, so wear and shade go their own way.
+		tone *= 1. + .13 * mottling + .1 * (value_noise(room.xz * .9 + 7.) - .5);
 	} else if (finish == 1 || finish == 3) {
 		float lengthwise = dot(room, grain_axis);
 		float widthwise = dot(room, vec3(1.) - grain_axis);

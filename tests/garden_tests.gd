@@ -747,11 +747,40 @@ func _test_paint() -> void:
 	_check(Garden.from_dictionary(saved).market.paints.is_empty(), "older saves have no paint")
 
 
+## They share the walls' bookkeeping, so only what differs is looked at here.
+func _test_floors_and_curtains() -> void:
+	_equal([Wallpaper.all(Wallpaper.FLOORING).size(), Wallpaper.all(Wallpaper.CURTAINS).size()], [6, 6], "six floors and six pairs of curtains")
+	for paper in Wallpaper.all(Wallpaper.FLOORING) + Wallpaper.all(Wallpaper.CURTAINS):
+		_check(paper.sheet() != null and paper.cost > 0 and paper.note != "", paper.id + " can be had")
+		_equal((paper.sample() as AtlasTexture).region.end.x <= Wallpaper.SAMPLES_OF[paper.sort].get_width(), true, paper.id + " has a sample")
+	var garden := Garden.new()
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	garden.market.coins = 200
+	guest.apply_patch(garden.hang_paper("tiles", Wallpaper.FLOOR))
+	_equal([guest.paper_on(Wallpaper.FLOOR), garden.market.coins], ["tiles", 160], "a floor is laid and paid for")
+	guest.apply_patch(garden.hang_paper("stars", 6))
+	_equal([guest.paper_on(6), guest.paper_on(5), garden.market.coins], ["stars", "", 146], "each window has its own curtains")
+	guest.apply_patch(garden.hang_paper("sea", Wallpaper.EVERY_WALL))
+	_equal([5, 6, 7].map(func(place: int) -> String: return guest.paper_on(place)), ["sea", "sea", "sea"], "or all of them the same")
+	_equal([garden.market.coins, guest.paper_on(Wallpaper.FLOOR), guest.paper_on(0)], [124, "tiles", ""], "with the old ones paid back, and nothing on the walls or the floor")
+	for bad: Array in [["tiles", 0], ["tiles", 5], ["sea", Wallpaper.FLOOR], ["picnic", Wallpaper.FLOOR], ["sea", 8], ["", 8]]:
+		_check(garden.hang_paper(bad[0], bad[1]).is_empty(), "it only goes where it belongs: %s" % [bad])
+	_equal(Garden.from_dictionary(bytes_to_var(var_to_bytes(garden.to_dictionary()))).walls, garden.walls, "it is all saved")
+	_equal(Wallpaper.settle({4: {"paper": "sea", "by": 1, "paid": 12}, 5: {"paper": "sea", "by": 1, "paid": 12}}).keys(), [5], "nonsense in a save is left out")
+	_check(garden.hang_paper("rushes", Wallpaper.FLOOR, 7).is_empty() and garden.why_not_paper("rushes", Wallpaper.FLOOR, 7).contains("host can change this floor"), "a guest leaves the host's floor alone")
+	garden.hang_paper("", Wallpaper.EVERY_WALL)
+	_equal(garden.walls.size(), 4, "bare walls leave the floor and the curtains")
+	for place: int in [4, 5, 6, 7]:
+		guest.apply_patch(garden.hang_paper("", place))
+	_equal([garden.market.coins, guest.walls.size()], [200, 0], "every coin comes back")
+
+
 func _test_wallpaper() -> void:
 	_equal(Wallpaper.all().size(), 12, "a dozen wallpapers")
+	_test_floors_and_curtains()
 	for paper in Wallpaper.all():
 		_check(paper.sheet() != null and paper.cost > 0 and paper.note != "", paper.id + " has a sheet, a price and a note")
-		_equal(paper.sample().get_size(), Vector2.ONE * Wallpaper.SAMPLES.get_height(), paper.id + " has a sample")
+		_equal(paper.sample().get_size(), Vector2.ONE * Wallpaper.SAMPLES_OF[Wallpaper.PAPER].get_height(), paper.id + " has a sample")
 	for wall in 4:
 		_equal(Wallpaper.wall_facing(Vector3.BACK.rotated(Vector3.UP, wall * PI / 2.0)), wall, "walls count in quarter turns")
 	var garden := Garden.new()
@@ -2818,6 +2847,28 @@ func _paper_room(gnome: Gnome, press: InputEventAction) -> void:
 	_equal(room._tried[0], "", "a wall that was just cleared stays bare for a look")
 	Session.hang_paper("", Wallpaper.EVERY_WALL)
 	_equal(Session.garden.market.coins, 200, "every coin comes back")
+	press.action = "tool_9"
+	builder._unhandled_input(press)
+	builder._aim()
+	_equal([builder.paper.sort, builder.wall, room._tried[4]], [Wallpaper.FLOORING, Wallpaper.FLOOR, builder.paper.id], "the ninth key again goes to the floors")
+	_check(builder.prompt_text().contains("Lay") and not builder.prompt_text().contains("whole room"), "which are laid: " + builder.prompt_text())
+	builder._unhandled_input(press)
+	builder._aim()
+	_equal([builder.paper.sort, builder.wall, room._tried[4], room._curtains[5].tried], [Wallpaper.CURTAINS, 5, "", builder.paper.id], "and then to the curtains")
+	_check(builder.prompt_text().contains("every window"), "for one window or all of them: " + builder.prompt_text())
+	Session.hang_paper("stars", 7)
+	_equal(builder._words_for([5, 6] as Array[int]), "the 2 windows you can change", "or only those that a friend may change")
+	Session.hang_paper("", 7)
+	press.action = "right_tool"
+	builder._unhandled_input(press)
+	_equal([5, 6, 7].map(func(place: int) -> String: return room._curtains[place].hung), [builder.paper.id, builder.paper.id, builder.paper.id], "the turn key hangs them everywhere")
+	for place: int in [5, 6, 7]:
+		Session.hang_paper("", place)
+	press.action = "tool_9"
+	builder._unhandled_input(press)
+	builder._aim()
+	_equal(builder.paper.sort, Wallpaper.PAPER, "and round again to the paper")
+	press.action = "right_tool"
 	var told: Array[String] = []
 	var listen := func(text: String) -> void: told.append(text)
 	Session.told.connect(listen)
@@ -3202,7 +3253,8 @@ func _test_furniture() -> void:
 		piece["stand"] = DecorSpots.slid_in(piece, DecorSpots.WALLS)
 		_equal(garden.why_not_decorate([piece]), "", "%s fits on the shelf" % small)
 	# Tall furniture goes in front of the flower box and the shelf of pots, low furniture under them.
-	_equal(DecorSpots.past_shelves(PieceKind.find("wardrobe"), Vector3(0.5, 0, -3.0), 0.0), DecorSpots.PAST_SHELF, "a wardrobe stands in front of the flower box")
+	_equal(DecorSpots.past_shelves(PieceKind.find("wardrobe"), Vector3(0.5, 0, -3.0), 0.0), DecorSpots.PAST_CURTAINS, "a wardrobe stands in front of the curtains")
+	_equal(DecorSpots.past_shelves(PieceKind.find("wardrobe"), Vector3(2.4, 0, -3.0), 0.0), DecorSpots.PAST_SHELF, "and of the shelf of pots")
 	_equal(DecorSpots.past_shelves(PieceKind.find("hall_table"), Vector3(0.5, 0, -3.0), 0.0), 0.0, "a hall table goes under it")
 	_equal(DecorSpots.past_shelves(PieceKind.find("tall_clock"), Vector3(4.0, 0, 1.6), -PI / 2.0), 0.0, "a clock goes right up to a bare wall")
 	on_it.y = 0.0
