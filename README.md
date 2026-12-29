@@ -455,6 +455,9 @@ Decorations can stand on slopes, grass or a path. They keep clear of water, beds
 gates, bridges and stalls. Select **Paths** to move the paving underneath,
 or **Decor** to move the object on top.
 
+Garden buildings, such as the potting shed and the gazebo, are places to walk into. Furniture can stand
+inside them, and moves along when you move the building. The roof fades while it is in the way of your view.
+
 Forty-four plants have special varieties to find among ordinary seedlings, 45 in all.
 About one in sixteen is special, and the first of a kind is sure by the eighth plant, or the
 third for slow and costly ones. A

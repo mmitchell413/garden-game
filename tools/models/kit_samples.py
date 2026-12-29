@@ -146,6 +146,9 @@ SAMPLES = {
     "acorn": lambda m: plants.acorn(m, O, .1, HONEY),
     "apple": lambda m: plants.apple(m, O, .14),
     "strawberry": lambda m: plants.strawberry(m, O, .13, fine=True),
+    "leaf": lambda m: [plants.leaf(m, (x, -.12, 0), (x*.6, 1, .5), .26, c) for x, c in ((-.14, "6f9345"), (0, "7f9f4e"), (.14, "5f8540"))],
+    "leafy": lambda m: plants.leafy(m, (0, 0, 0), (0, .5, 1), .2, 7, ("6f9345", "7f9f4e", "5f8540")),
+    "trailing": lambda m: plants.trailing(m, [(-.2, .16, 0), (-.05, .19, .05), (.05, .05, .08), (.03, -.2, .06)], 10),
     "ivy_leaf": lambda m: [plants.ivy_leaf(m, (x, y, 0), Z, .13, i) for i, (x, y) in enumerate(((-.13, .06), (.02, .14), (.13, 0)))],
     "shelf_fungus": lambda m: tipped(m, .3, trunk),
     # motifs

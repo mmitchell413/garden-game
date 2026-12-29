@@ -94,6 +94,7 @@ Several of these look alike. This is which to take:
 | Grass at the foot of a garden piece | `grass`, which stays away in the cottage |
 | Fine blades of grass | `grass_tuft` |
 | Broad leaves in a pot | `tuft`, or `spray` for bamboo |
+| Many leaves along a stem that climbs or hangs | `leafy` at each step, or `trailing` for a whole stem. Both are cheap |
 | A flower that is carved, painted or sewn on | `flower` on the current plane, `bloom` facing any way, `seam_flower` on cloth |
 | A real flower that is seen close | `petals` with `rows=10, columns=8`, or `blossom` facing up |
 | Ivy and strawberries | `ivy_leaf`, and `strawberry` with `fine=True`. The plain ones are for older pieces |

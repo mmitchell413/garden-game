@@ -5,8 +5,8 @@ from math import cos, pi, sin, sqrt, tau
 from .core import GOLDEN, X, Y, Z, add, cross, finer, mix, mul, paint, smooth, sub, tone, unit
 from .marks import clean, plainly
 from .palette import BLADES, BRICK, JADE, LAWN, LEAF, MINT, MOSS, OAK, STRAW
-from .place import aim, turning_in, wander
-from .shapes import ball, sheet, skin
+from .place import aim, bend, turning_in, wander
+from .shapes import ball, rod, sheet, skin
 
 
 def sprig(m, x, y, z, angle, length, width, color, height=.028, sides=12):
@@ -443,6 +443,44 @@ def stalk(m, a, b, color, r=.0075):
     """One straw, a little bent."""
     middle = add(mul(add(a, b), .5), (0, .006, 0))
     m.sweep([(a, r*.9, .8), (middle, r, 1), (b, r*.85, 1.12)], color, 5, Y if abs(unit(sub(b, a))[1]) < .8 else X)
+
+
+def leaf(m, root, out, long, color, lean=0.0):
+    """A pointed leaf folded along its middle, in few points."""
+    out = unit(out)
+    side = unit(cross(out, Y if abs(out[1]) < .9 else X))
+    up = unit(cross(side, out))
+    side, up = add(mul(side, cos(lean)), mul(up, sin(lean))), add(mul(up, cos(lean)), mul(side, -sin(lean)))
+    dark, light = tone(color, .72), tone(color, 1.12)
+    for way in (1, -1):
+        lift = .002*way
+        rib = [m.point(add(root, mul(out, long*t), mul(up, lift-.1*long*t*t)), c) for t, c in ((0, dark), (.45, tone(color)), (1, light))]
+        for s in (-1, 1):
+            rim = [m.point(add(root, mul(out, long*t), mul(side, s*long*w), mul(up, lift+long*h)), c) for t, w, h, c in ((.2, .24, .07, tone(color, .9)), (.55, .3, .05, light))]
+            for f in ((rib[0], rib[1], rim[0]), (rim[0], rib[1], rim[1]), (rib[1], rib[2], rim[1])):
+                m.faces.append(f if s*way < 0 else f[::-1])
+
+
+def leafy(m, p, out, long, count, colors, start=0):
+    """A few leaves around one point of a stem that lean "out". Cheap enough to cover a pergola with."""
+    side, over = aim(unit(out))
+    for i in range(count):
+        a = start+i*2.4
+        way = add(mul(unit(out), .55), mul(side, cos(a)), mul(over, sin(a)))
+        leaf(m, p, way, long*(.75+.35*((i*.618+start*.3) % 1)), colors[(i+int(start)) % len(colors)], .5*sin(a*3))
+
+
+def trailing(m, path, count, long=.075, seed=0, colors=LEAF):
+    """A stem that hangs over the rim, with leaves along it."""
+    line = bend(path, 5)
+    rod(m, line, .006, "6b8745", 5, curve=False)
+    for i in range(count):
+        t = (i+.6)/count*(len(line)-1)
+        k = int(t)
+        j = min(k+1, len(line)-1)
+        p = add(mul(line[k], 1-t+k), mul(line[j], t-k))
+        a = i*2.4+seed
+        leafy(m, p, (cos(a), .2, sin(a)), long*(1.1-.4*i/count), 2, colors, i+seed)
 
 
 def ear(m, at, way, size, color=STRAW[1], pairs=6):

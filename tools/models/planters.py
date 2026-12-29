@@ -13,19 +13,20 @@ from math import cos, pi, sin, tau
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from garden_buildings import CREAMY, FLOOR, beam, clean_all, spray, stone  # noqa: E402
-from kit.core import O, X, Y, Z, add, mul, unit  # noqa: E402
+from kit.core import O, X, Y, Z, add, mul, tone, unit  # noqa: E402
 from kit.files import run, save  # noqa: E402
 from kit.marks import plainly  # noqa: E402
-from kit.palette import BAMBOO, BARK, CLAY, CREAM, DARK, EARTH, HONEY, IRON, OAK, PALE_WOOD, ROPE, SAGE, WALNUT, WILLOW  # noqa: E402
+from kit.motifs import heart_mark  # noqa: E402
+from kit.palette import BAMBOO, BARK, CLAY, CREAM, CREAMY, EARTH, HONEY, OAK, PALE_WOOD, ROPE, SAGE, SHELLS, WALNUT, WILLOW  # noqa: E402
 from kit.place import put, spin  # noqa: E402
-from kit.plants import grass, moss_pad  # noqa: E402
+from kit.plants import grass, leafy, moss_pad, trailing  # noqa: E402
 from kit.pottery import pot, soil  # noqa: E402
 from kit.relief import Relief  # noqa: E402
 from kit.rope import weaver, wound  # noqa: E402
 from kit.shapes import ball, collar, hoop, rod, skin, soft  # noqa: E402
-from kit.wood import board, cane, cut_end, sawn, turned  # noqa: E402
-from kit.core import tone  # noqa: E402
+from kit.shells import scallop  # noqa: E402
+from kit.stone import stone  # noqa: E402
+from kit.wood import beam, board, cane, sawn, turned  # noqa: E402
 
 GREEN = ("6f9345", "7f9f4e", "5f8540", "86a856")
 
@@ -51,21 +52,7 @@ def fringe(m, spots, long=.13, seed=0, count=5):
     """Leaves around the foot of the flowers. Spots are (x, y, z, outward angle or None)."""
     for i, (x, y, z, a) in enumerate(spots):
         out = (.8*cos(a), .55, .8*sin(a)) if a is not None else (0, 1, 0)
-        spray(m, (x, y, z), out, long*(.85+.3*((i*.618+seed*.3) % 1)), count, GREEN, i+seed)
-
-
-def trailing(m, path, count, long=.075, seed=0):
-    """A stem that hangs over the rim, with leaves along it."""
-    from kit.place import bend
-    line = bend(path, 5)
-    rod(m, line, .006, "6b8745", 5, curve=False)
-    for i in range(count):
-        t = (i+.6)/count*(len(line)-1)
-        k = int(t)
-        j = min(k+1, len(line)-1)
-        p = add(mul(line[k], 1-t+k), mul(line[j], t-k))
-        a = i*2.4+seed
-        spray(m, p, (cos(a), .2, sin(a)), long*(1.1-.4*i/count), 2, GREEN, i+seed)
+        leafy(m, (x, y, z), out, long*(.85+.3*((i*.618+seed*.3) % 1)), count, GREEN, i+seed)
 
 
 def log_trough():
@@ -294,9 +281,7 @@ def rowboat_planter():
     for s in (-1, 1):
         beam(m, (-.5, .035, s*.13), (-.42, .035, s*.13), .08, .16, WALNUT, s, "board")
         beam(m, (.36, .035, s*.12), (.44, .035, s*.12), .08, .16, WALNUT, s, "board")
-    from kit.palette import SHELLS
-    from kit.shells import scallop
-    scallop(m, (.55, .03, .42), (.2, .9, .4), Y if False else Z, .05, SHELLS[0])
+    scallop(m, (.55, .03, .42), (.2, .9, .4), Z, .05, SHELLS[0])
     scallop(m, (-.9, .02, .3), (-.2, .9, .3), X, .045, SHELLS[2])
     grass(m, ((-.75, -.28), (.6, -.33), (.95, .12), (-.3, .46)), .17)
     save(m, "rowboat_planter")
@@ -404,8 +389,7 @@ def flower_box():
         x = -w/2-.015+r*(2*i+1)
         m.slab([(x-r, h-.028)]+[(x+r*cos(pi+pi*j/8), h-.03+r*.9*sin(pi+pi*j/8)) for j in range(1, 8)]+[(x+r, h-.028)], d/2+.01, d/2+.021, CREAMY[i % 2], .003, closed=True)
     m.block(0, h-.012, w+.035, .036, d/2+.01, d/2+.027, CREAMY[0], .008)
-    from garden_buildings import heart
-    heart(m, (0, .07, d/2+.013), .026, "8a6a4c")
+    heart_mark(m, 0, .07, d/2+.013, .026, "8a6a4c")
     plainly(m, k)
     earth(m, w-.05, d-.03, h-.03)
     fringe(m, [(x, h-.01, z, a) for x, z, a in ((-.2, .05, 1.8), (-.07, .06, 1.6), (.07, .06, 1.5), (.2, .05, 1.2), (-.13, -.03, None), (.02, -.03, None), (.16, -.03, None), (-.2, 0, None), (.2, 0, None))], .09, 0, 4)

@@ -100,7 +100,7 @@ const GLASS_GLOW: Dictionary[String, float] = {"shell_lamp": 0.8, "lantern_line"
 	"seed_lights": 0.9, "ceiling_lamp": 0.95, SetDecor.HOME: 1.1, "snow_lantern": 1.3,
 	"shepherd_lantern": 0.75, "crescent_lamp": 0.95, "sunflower_lamp": 0.8, "glowcaps": 0.9, "skep_lamp": 0.9, "acorn_lantern": 0.9, "can_lamp": 1.2,
 	"jar_tree": 1.0, "fern_light": 1.0, "lily_lamp": 1.1, "gnome_lamp": 1.0, "snail_lamp": 0.65, "glow_arch": 1.3, "acorn_line": 0.75,
-	"dandelion_lamp": 0.55, "star_lantern": 0.55, "teacup_chandelier": 0.75, "toadstool_lamp": 0.85, "patchwork_lamp": 0.55, "honey_lamp": 0.6, "moon_sconce": 0.6, "tea_house": 0.45}
+	"dandelion_lamp": 0.55, "star_lantern": 0.55, "teacup_chandelier": 0.75, "toadstool_lamp": 0.85, "patchwork_lamp": 0.55, "honey_lamp": 0.6, "moon_sconce": 0.6, "tea_house": 0.7}
 const PANES: Dictionary[String, PackedScene] = {
 	"glow_post": preload("res://assets/models/structures/glow_pane.glb"),
 	"moon_lamp": preload("res://assets/models/structures/glow_pane.glb"),

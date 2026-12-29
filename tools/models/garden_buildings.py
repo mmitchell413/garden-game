@@ -17,18 +17,17 @@ from kit.core import O, X, Y, Z, add, cross, mul, sub, tone, unit  # noqa: E402
 from kit.files import run, save  # noqa: E402
 from kit.marks import plainly  # noqa: E402
 from kit.palette import BRASS, BRICK, CLAY, CREAM, DARK, EARTH, HONEY, IRON, OAK, PALE_WOOD, PINE, ROPE, SAGE, TEAL, WALNUT, WILLOW  # noqa: E402
-from kit.place import aim, put, spin  # noqa: E402
-from kit.plants import bloom, grass, moss_pad, tuft  # noqa: E402
+from kit.place import bend, put, spin  # noqa: E402
+from kit.plants import bloom, grass, leafy, moss_pad, tuft  # noqa: E402
 from kit.cloth import cushion  # noqa: E402
-from kit.palette import BAMBOO, BAMBOO_GREEN, LINEN, MUSTARD, ROSE, SHELLS  # noqa: E402
+from kit.palette import BAMBOO, BAMBOO_GREEN, CREAMY, LINEN, MUSTARD, ROSE, SHELLS  # noqa: E402
 from kit.pottery import cup, pot  # noqa: E402
 from kit.shells import scallop  # noqa: E402
 from kit.relief import Relief  # noqa: E402
 from kit.rope import wound  # noqa: E402
 from kit.shapes import ball, collar, rod  # noqa: E402
 from kit.stone import stone  # noqa: E402
-from kit import wood  # noqa: E402
-from kit.wood import STOUT, board, cane, planks, turned  # noqa: E402
+from kit.wood import STOUT, beam, board, cane, planks, turned  # noqa: E402
 
 BACK = (0, 0, -1)
 LEFT = (-1, 0, 0)
@@ -37,18 +36,10 @@ FLOOR = ("b98455", "a87548", "c08d5e", "ad7b4e", "b58051")
 SHINGLES = ("7b6a58", "6b5d50", "877460", "73665a", "7f7560")
 TEAL_SHINGLES = ("4f8078", "46746d", "5b8d83", "437068", "558478")
 ROSY_SHINGLES = ("a9614c", "9a5544", "b66d55", "915040", "a25a48")
-CREAMY = ("f1e3c4", "eadab8", "f5e9ce", "e6d5b2")
 BLUES = ("8fb3bd", "86aab6", "98bbc4")
 
 
 # --- Shared parts --------------------------------------------------------------------------
-
-def beam(m, a, b, wide, deep, color, seed=.3, grain="upright", face=Z):
-    """A timber between two points, whichever way it runs."""
-    if abs(unit(sub(b, a))[2]) > .98 and face == Z:
-        face = X
-    wood.beam(m, a, b, wide, deep, color, seed, grain, face)
-
 
 def post(m, x, z, low, high, wide, color, seed=.2):
     """A square post with a stout foot and a small cap."""
@@ -363,34 +354,8 @@ def heart(m, at, r, color, way=1):
     m.plane()
 
 
-def leaf(m, root, out, long, color, lean=0.0):
-    """A pointed leaf folded along its middle, in few points."""
-    out = unit(out)
-    side = unit(cross(out, Y if abs(out[1]) < .9 else X))
-    up = unit(cross(side, out))
-    side, up = add(mul(side, cos(lean)), mul(up, sin(lean))), add(mul(up, cos(lean)), mul(side, -sin(lean)))
-    dark, light = tone(color, .72), tone(color, 1.12)
-    for way in (1, -1):
-        lift = .002*way
-        rib = [m.point(add(root, mul(out, long*t), mul(up, lift-.1*long*t*t)), c) for t, c in ((0, dark), (.45, tone(color)), (1, light))]
-        for s in (-1, 1):
-            rim = [m.point(add(root, mul(out, long*t), mul(side, s*long*w), mul(up, lift+long*h)), c) for t, w, h, c in ((.2, .24, .07, tone(color, .9)), (.55, .3, .05, light))]
-            for f in ((rib[0], rib[1], rim[0]), (rim[0], rib[1], rim[1]), (rib[1], rib[2], rim[1])):
-                m.faces.append(f if s*way < 0 else f[::-1])
-
-
-def spray(m, p, out, long, count, colors, start=0):
-    """A few leaves around one point of a stem."""
-    side, over = aim(unit(out))
-    for i in range(count):
-        a = start+i*2.4
-        way = add(mul(unit(out), .55), mul(side, cos(a)), mul(over, sin(a)))
-        leaf(m, p, way, long*(.75+.35*((i*.618+start*.3) % 1)), colors[(i+int(start)) % len(colors)], .5*sin(a*3))
-
-
 def climber(m, path, leaves, colors, size, seed=0, blooms=True):
     """A stem that winds along a path, with leaves and flowers in turn."""
-    from kit.place import bend
     line = bend(path, 6)
     rod(m, line, .014, "7a6a42", 7, curve=False)
     for i in range(leaves):
@@ -399,7 +364,7 @@ def climber(m, path, leaves, colors, size, seed=0, blooms=True):
         p = add(mul(line[k], 1-t+k), mul(line[min(k+1, len(line)-1)], t-k))
         a = i*2.4+seed
         out = unit((cos(a), .35+.3*sin(i*1.7), sin(a)))
-        spray(m, p, out, .13, 4, ("6f9345", "7f9f4e", "5f8540", "86a856"), i)
+        leafy(m, p, out, .13, 4, ("6f9345", "7f9f4e", "5f8540", "86a856"), i)
         if blooms and i % 3 == 1:
             bloom(m, add(p, mul(out, .07)), out, size*(1+.2*sin(i*3)), colors[i//3 % len(colors)])
 
@@ -461,7 +426,6 @@ def pergola():
         paths.append([(x+.1*sx, 0, z+.1*sz), (x+.09*sx, .5, z-.02), (x-.02, 1.0, z+.1*sz), (x+.09*sx, 1.5, z), (x, 2.0, z+.1*sz), (x-.4*sx, 2.26, z-.1*sz),
                       (x-1.1*sx, 2.33, z-.35*sz), (x-1.8*sx, 2.31, z-.2*sz), (x-2.6*sx, 2.33, z-.5*sz)])
         paths.append([(x+.05*sx, 1.4, z+.05*sz), (x+.05*sx, 1.95, z-.3*sz), (x-.1*sx, 2.3, z-.8*sz), (x-.35*sx, 2.33, z-1.5*sz), (x-.8*sx, 2.32, z-2.0*sz)])
-    from kit.place import bend
     for name in ("stems", "leaves", "roses"):
         m = Relief()
         for k, path in enumerate(paths):
@@ -478,7 +442,7 @@ def pergola():
                 out = unit((cos(a), .2+.5*(p[1] > 2)+.3*sin(i*1.7), sin(a)))
                 root = add(p, mul(out, .05+.03*sin(i*5)))
                 if name == "leaves":
-                    spray(m, root, out, .19, 9, ("5f8540", "6f9345", "7f9f4e", "557a3a"), i)
+                    leafy(m, root, out, .19, 9, ("5f8540", "6f9345", "7f9f4e", "557a3a"), i)
                 elif i % 2:
                     rose(m, add(root, mul(out, .06)), out, .062+.014*sin(i*3), ("d9646a", "e58a86", "c94f5c", "f0aaa0")[i//2 % 4])
         save(m, "pergola_"+name)
@@ -638,7 +602,7 @@ def greenhouse():
     for i in range(34):
         a, b = i*2.4, 1-2*(i+.5)/34
         q = (w/2-.42+.27*cos(a)*sqrt1(b), 1.18+.26*b, .55+.27*sin(a)*sqrt1(b))
-        spray(m, q, (cos(a)*sqrt1(b), b+.3, sin(a)*sqrt1(b)), .13, 6, ("4f7a3c", "5f8a45", "6f9a50"), i)
+        leafy(m, q, (cos(a)*sqrt1(b), b+.3, sin(a)*sqrt1(b)), .13, 6, ("4f7a3c", "5f8a45", "6f9a50"), i)
         if i % 6 == 2:
             ball(m, add(q, (.03*cos(a), -.03, .03*sin(a))), (.045, .05, .045), "f2b53c", 12)
     for x, z in ((-w/2-.18, .6), (-w/2-.18, -.4), (w/2+.18, 0), (.9, d/2+.17), (-1.2, d/2+.18), (.4, -d/2-.18)):
