@@ -65,11 +65,13 @@ static func dress_wave(hand: Node3D, look: Dictionary) -> void:
 	Paint.shelter(hand)
 
 
-## The arm a player sees in first person: a knitted sleeve, or skin above the cuff of the glove.
+## The arm a player sees in first person: the sleeve of the top, or skin above the cuff of the glove.
 static func forearm(parent: Node3D, look: Dictionary) -> MeshInstance3D:
 	if not "arms" in Garment.worn(look, "top").bares:
 		var top := Garment.worn(look, "top")
-		return part(parent, SLEEVE, Finish.WOOL, Color(top.sleeve) if top.sleeve != "" else Garment.color_of(look, "top").lightened(0.1))
+		if top.sleeve != "":
+			return part(parent, SLEEVE, Finish.COTTON, Color(top.sleeve))
+		return part(parent, SLEEVE, Finish[String(top.parts[0]["finish"]).to_upper()], Garment.color_of(look, "top").lightened(0.1))
 	var arm := part(parent, FOREARM, Finish.SKIN, Color.WHITE)
 	part(arm, FOREARM_CUFF, Finish.LEATHER, Color.WHITE, Vector3(0, 0, -0.012))
 	return arm

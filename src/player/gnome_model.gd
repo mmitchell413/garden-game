@@ -134,6 +134,7 @@ func dress(profile: Dictionary) -> void:
 
 func _put_on_clothes(profile: Dictionary) -> void:
 	var bare := []
+	var stockings := Garment.worn(profile, "bottom").is_stocking
 	for slot: String in Garment.slots:
 		var piece := Garment.worn(profile, slot)
 		bare.append_array(piece.bares)
@@ -141,13 +142,15 @@ func _put_on_clothes(profile: Dictionary) -> void:
 		if slot == "top" and profile.has("coat_color"):
 			color = Color(profile["coat_color"])
 		for part: Dictionary in piece.parts:
+			if stockings and part.has("sock"):
+				continue
 			_hang(Garment.model_of(part), Garment.paint(part, color), part["on"])
 	var skin := GardenKit.painted(GardenKit.Finish.SKIN, Color.WHITE)
 	if "arms" in bare:
 		_hang(ARM, skin, "arms")
 		_hang(GLOVE_CUFF, GardenKit.painted(GardenKit.Finish.LEATHER, Color.WHITE), "arms")
 	# Ankles show between trousers and sandals too.
-	if "legs" in bare or "feet" in bare:
+	if "legs" in bare or "feet" in bare and not stockings:
 		_hang(LEG, skin, "legs")
 	if "feet" in bare:
 		_hang(FOOT, skin, "legs")

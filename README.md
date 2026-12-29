@@ -631,7 +631,8 @@ the number of its hat.
 sweater with sleeves of any length that bend with the arms, and a piece says which skin it `bares`.
 `clothes_more.py` has the other tops, pants, shoes and sunglasses, and `hats.py` the hats. Paint cloth
 white so that dyes color it. Values above a half in the second UV channel take the trim color of the
-piece. A trim about as bright as the dye turns brick red so that it still shows, unless the piece
+piece. A piece comes in its `dye`, which its picture shows. Pants that are `stockings` go down into
+the shoes, and any part of a shoe marked `sock` stays off with them. A trim about as bright as the dye turns brick red so that it still shows, unless the piece
 `keeps_trim`. Then:
 
 1. Run the script, and `finish.py`, below, with `-- clothes`.

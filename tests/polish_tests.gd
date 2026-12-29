@@ -296,7 +296,7 @@ func _test_clothes(model: GnomeModel) -> void:
 				var meshes := model.find_children("*", "MeshInstance3D", true, false).map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
 				_equal(GardenKit.mesh(GnomeModel.ARM) in meshes, "arms" in top.bares, "arms are bare under short sleeves")
 				_equal(GardenKit.mesh(GnomeModel.FOOT) in meshes, shoes.id == "sandals", "feet are bare in sandals")
-				_equal(GardenKit.mesh(GnomeModel.LEG) in meshes, bottom.id == "shorts" or shoes.id == "sandals", "legs show below shorts and above sandals")
+				_equal(GardenKit.mesh(GnomeModel.LEG) in meshes, bottom.id == "shorts" or shoes.id == "sandals" and not bottom.is_stocking, "legs show below shorts and above sandals")
 
 
 func _hat_model(hat: int) -> PackedScene:
@@ -330,19 +330,24 @@ func _test_wardrobe() -> void:
 	Session.change_look({"shoes": "sandals"})
 	own = Session.roster[Session.own_id()]
 	_equal([own["top"], own["bottom"], own["shoes"]], ["sweater", "shorts", "sandals"], "a change leaves everything else alone")
-	_check(wardrobe._hat_note.visible, "faded hats are explained")
+	_equal(wardrobe._choices["hat"][1].text, "On Bram", "a hat that is taken says by whom")
 	for id: String in Wardrobe.PAGES:
 		menu.open("wardrobe", id)
-		var keys: Array = wardrobe._keys[id]
+		# A row of colors may stand above the pieces.
+		var keys: Array = wardrobe._keys[id].filter(func(key: String) -> bool: return not key.ends_with("_dye"))
 		var first: Control = wardrobe._choices[keys[0]].values()[0]
 		_equal(first.get_node(first.focus_neighbor_left), menu._rail_buttons[id], "left of a row on %s is the list of pages" % id)
 		var way_up: Control = menu._back.get_node(menu._back.focus_neighbor_top)
 		_check(way_up.is_visible_in_tree(), "up from the way out is on the page of %s" % id)
 		menu._enter_page()
 		_equal(get_viewport().gui_get_focus_owner(), wardrobe._choices[keys[0]][own[keys[0]]], "%s starts at what is worn" % id)
-	_check(not wardrobe._names["glasses_dye"].is_visible_in_tree(), "no glasses, no color")
+	_check(not wardrobe._choices["glasses_dye"]["rose"].is_visible_in_tree(), "no glasses, no color")
 	wardrobe._choices["glasses"]["heart_glasses"].pressed.emit()
-	_check(wardrobe._names["glasses_dye"].is_visible_in_tree(), "frames come in colors")
+	_check(wardrobe._choices["glasses_dye"]["rose"].is_visible_in_tree(), "frames come in colors")
+	_equal(Session.roster[Session.own_id()]["glasses_dye"], "cherry", "a piece comes in the color of its picture")
+	wardrobe._choices["top"]["raincoat"].pressed.emit()
+	wardrobe._choices["top"]["sweater"].pressed.emit()
+	_equal(Session.roster[Session.own_id()]["top_dye"], "rose", "and keeps the color picked for it")
 	wardrobe._choices["hat_dye"]["teal"].pressed.emit()
 	own = Session.roster[Session.own_id()]
 	_equal([own["glasses"], own["hat_dye"]], ["heart_glasses", "teal"], "glasses and the color of a hat reach the garden")

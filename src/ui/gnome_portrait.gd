@@ -11,7 +11,9 @@ const DRAG_TURN := 0.012
 
 ## What to look at: how high the middle of the picture is, and how wide the view.
 enum Part { ALL, HEAD, BODY, LEGS }
-const VIEWS := {Part.ALL: Vector2(0.76, 32.0), Part.HEAD: Vector2(1.03, 25.5), Part.BODY: Vector2(0.74, 27.0), Part.LEGS: Vector2(0.32, 20.0)}
+const VIEWS := {Part.ALL: Vector2(0.76, 32.0), Part.HEAD: Vector2(1.03, 25.5), Part.BODY: Vector2(0.74, 27.0), Part.LEGS: Vector2(0.27, 13.5)}
+## How wide the picture has to be for its height. A narrower one steps back to show as much.
+const SHAPE := 0.64
 
 var model := GnomeModel.new()
 var part := Part.ALL
@@ -57,12 +59,13 @@ func _process(delta: float) -> void:
 		if _view != VIEWS[part]:
 			var wanted: Vector2 = VIEWS[part]
 			_view = wanted if Settings.less_motion or _view.distance_to(wanted) < 0.02 else _view.lerp(wanted, 1.0 - exp(-9.0 * delta))
-			_aim()
+		_aim()
 
 
 func _aim() -> void:
 	(material as ShaderMaterial).set_shader_parameter("fade", 0.0 if _view == VIEWS[Part.ALL] else 0.09)
-	_camera.fov = _view.y
+	var narrow := maxf(1.0, SHAPE * size.y / maxf(size.x, 1.0)) if part != Part.ALL else 1.0
+	_camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(_view.y) * 0.5) * narrow))
 	_camera.position = Vector3(0.0, _view.x + 0.2, -3.1)
 	_camera.rotation_degrees = Vector3(-4.0, 180.0, 0.0)
 

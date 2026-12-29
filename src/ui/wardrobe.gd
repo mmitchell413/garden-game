@@ -42,7 +42,8 @@ var _tabs: Dictionary[String, Button] = {}
 var _choices: Dictionary[String, Dictionary] = {}
 ## Key of the profile -> the words beside its row, which name the color.
 var _names: Dictionary[String, Label] = {}
-var _hat_note := Label.new()
+## Piece, or "hat" and its number -> the color it had on when it was last worn.
+var _picked: Dictionary[String, String] = {}
 ## The hat a guest asked for, until the host's answer, or -1.
 var _asked_hat := -1
 var _before: Control
@@ -122,26 +123,28 @@ func _fill_style(rows: Control) -> void:
 	_add_words(_add_row(rows, "Beard"), "beard", {true: "Beard", false: "No beard"})
 
 
+## The colors come first, so that they stay in sight when large text makes the page longer than the screen.
 func _fill_hats(rows: Control) -> void:
+	_add_dyes(_add_row(rows, "Color", SWATCH.y), "hat_dye", Garment.hat_dyes(0), "hat")
 	var tiles := _add_tiles(rows)
 	_choices["hat"] = {}
 	for i in Garment.hats.size():
 		var title: String = Garment.hats[i]["name"]
 		_add_tile(tiles, "hat", i, title, ToolIcons.hat(i, PICTURE), func() -> void:
+			_picked["hat %d" % _profile["hat"]] = _profile["hat_dye"]
 			_asked_hat = i
-			_change({"hat": i}))
-	_hat_note.text = "Friends are wearing the faded ones."
-	_hat_note.add_theme_font_size_override("font_size", 17)
-	rows.add_child(_hat_note)
-	_add_dyes(_add_row(rows, "Color", SWATCH.y), "hat_dye", Garment.hat_dyes(0), "hat")
+			_change({"hat": i, "hat_dye": _picked.get("hat %d" % i, Garment.OWN)}))
 
 
 func _fill_slot(rows: Control, slot: String) -> void:
+	_add_dyes(_add_row(rows, "Color", SWATCH.y), slot + "_dye", Garment.dyes(slot), String(Garment.slots[slot]["name"]).to_lower())
 	var tiles := _add_tiles(rows)
 	_choices[slot] = {}
 	for piece in Garment.all(slot):
-		_add_tile(tiles, slot, piece.id, piece.title, ToolIcons.garment(piece, PICTURE), _change.bind({slot: piece.id}))
-	_add_dyes(_add_row(rows, "Color", SWATCH.y), slot + "_dye", Garment.dyes(slot), String(Garment.slots[slot]["name"]).to_lower())
+		_add_tile(tiles, slot, piece.id, piece.title, ToolIcons.garment(piece, PICTURE), func() -> void:
+			# It comes in the color of its picture, or in the one it had before.
+			_picked[_profile[slot]] = _profile[slot + "_dye"]
+			_change({slot: piece.id, slot + "_dye": _picked.get(piece.id, piece.dye)}))
 
 
 func show_page(id: String) -> void:
@@ -164,15 +167,21 @@ func refresh() -> void:
 	for i: int in _choices["hat"]:
 		var hat: Button = _choices["hat"][i]
 		hat.disabled = Session.is_hat_taken(i)
-		hat.modulate.a = 0.45 if hat.disabled else 1.0
-		hat.tooltip_text = "A friend has this one on." if hat.disabled else ""
-		hat.accessibility_name = Garment.hats[i]["name"] + (" (a friend has this one on)" if hat.disabled else "")
-	_hat_note.visible = _choices["hat"].values().any(func(hat: Button) -> bool: return hat.disabled)
+		hat.text = "On " + _wearer(i) if hat.disabled else String(Garment.hats[i]["name"])
+		hat.tooltip_text = "%s is wearing the %s." % [_wearer(i), String(Garment.hats[i]["name"]).to_lower()] if hat.disabled else ""
+		hat.accessibility_name = hat.tooltip_text if hat.disabled else hat.text
 
 
-## The choice that is on, or the first tab where there are any.
+func _wearer(hat: int) -> String:
+	for id in Session.roster:
+		if id != Session.own_id() and Session.roster[id]["hat"] == hat:
+			return Session.roster[id]["name"]
+	return ""
+
+
+## The piece that is on.
 func focus_first() -> void:
-	var key: String = _keys[page][0]
+	var key: String = _keys[page].filter(func(row: String) -> bool: return not row.ends_with("_dye"))[0]
 	_choices[key][_profile[key]].grab_focus()
 
 
@@ -192,7 +201,7 @@ func _join_focus() -> void:
 	var last: Control
 	for key: String in _keys[page]:
 		var row: Array = _choices[key].values()
-		if not row[0].is_visible_in_tree() and _is_dye_hidden(key):
+		if _is_dye_hidden(key):
 			continue
 		for i in row.size():
 			var button: Control = row[i]
@@ -200,6 +209,8 @@ func _join_focus() -> void:
 			var right: Control = row[mini(i + 1, row.size() - 1)]
 			button.focus_neighbor_left = button.get_path_to(left if left else button)
 			button.focus_neighbor_right = button.get_path_to(right)
+			if with_tabs and is_zero_approx(button.position.y) and not last:
+				button.focus_neighbor_top = button.get_path_to(_tabs[page])
 		last = row[0]
 	_below.focus_neighbor_top = _below.get_path_to(last)
 
@@ -230,15 +241,32 @@ func _keep_hat() -> void:
 		_asked_hat = -1
 
 
+## On the title screen Q and E and a controller's triggers turn the pages, as they do in the menu.
+func _unhandled_input(event: InputEvent) -> void:
+	if not with_tabs or not is_visible_in_tree() or not event.is_pressed() or event.is_echo() or get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	var step := 0
+	if event is InputEventKey:
+		step = int(event.physical_keycode == KEY_E) - int(event.physical_keycode == KEY_Q)
+	elif event is InputEventJoypadMotion:
+		step = int(event.is_action_pressed("use_tool")) - int(event.is_action_pressed("right_tool"))
+	if step != 0:
+		get_viewport().set_input_as_handled()
+		var ids := PAGES.keys()
+		show_page(ids[posmod(ids.find(page) + step, ids.size())])
+		focus_first()
+
+
 func _show() -> void:
 	_portrait.model.dress(_profile)
 	for key in _names:
-		_names[key].text = _choices[key][_profile[key]].get_meta("title")
+		_name_color(key, _profile[key])
 	for key in _choices:
 		for value: Variant in _choices[key]:
 			_choices[key][value].set_pressed_no_signal(value == _profile[key])
 		if key.ends_with("_dye"):
-			_names[key].get_parent().visible = not _is_dye_hidden(key)
+			# The row keeps its place, so that the pieces below it do not jump.
+			_choices[key].values()[0].get_parent().visible = not _is_dye_hidden(key)
 	_paint_swatch(_choices["hat_dye"][Garment.OWN], Color(Garment.hats[_profile["hat"]]["color"]))
 	_join_focus()
 
@@ -277,14 +305,19 @@ func _add_words(row: Control, key: String, titles: Dictionary, on_pick := Callab
 ## The words beside a row name what is under the pointer or has the focus, and otherwise what is on.
 func _name_on_focus(button: Button, key: String) -> void:
 	for looked: Signal in [button.focus_entered, button.mouse_entered]:
-		looked.connect(func() -> void: _names[key].text = button.get_meta("title"))
+		looked.connect(func() -> void: _name_color(key, _choices[key].find_key(button)))
 	for left: Signal in [button.focus_exited, button.mouse_exited]:
-		left.connect(func() -> void: _names[key].text = _choices[key][_profile[key]].get_meta("title"))
+		left.connect(func() -> void: _name_color(key, _profile[key]))
+
+
+func _name_color(key: String, dye: String) -> void:
+	_names[key].text = "" if _is_dye_hidden(key) else "Color\n" + _choices[key][dye].get_meta("title")
 
 
 func _add_dyes(row: Control, key: String, dyes: Dictionary, thing: String) -> void:
 	_choices[key] = {}
 	_names[key] = row.get_node("../Title")
+	_names[key].add_theme_constant_override("line_spacing", -2)
 	for dye: String in dyes:
 		var swatch := _swatch(Color(dyes[dye][1]), "%s %s" % [dyes[dye][0], thing] if dye != Garment.OWN else "The %s’s own color" % thing, _change.bind({key: dye}))
 		row.add_child(swatch)
@@ -310,6 +343,7 @@ func _add_tile(tiles: Control, key: String, value: Variant, title: String, pictu
 	tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	tile.custom_minimum_size = TILE
+	tile.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	tile.add_theme_font_size_override("font_size", 17)
 	tile.add_theme_constant_override("h_separation", 2)
 	tiles.add_child(tile)

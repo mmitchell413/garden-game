@@ -5,7 +5,8 @@ extends RefCounted
 ## A new one needs an entry there and its models in assets/models/clothes. Each part says what
 ## it hangs on: "body" bends with the arms like a coat, "torso" leans with the back, "head" sits
 ## in the frame of the head, and "arms" and "legs" are modeled for the right side and mirrored
-## for the left. A part takes the dye unless it has a "color" or is not "dyed" at all.
+## for the left. A part takes the dye unless it has a "color" or is not "dyed" at all, and a "sock"
+## stays off with pants that are "stockings".
 ##
 ## Hats are a list of their own, because friends are told apart by the number of their hat.
 
@@ -25,11 +26,15 @@ var id := ""
 var title := ""
 ## "top", "bottom", "shoes" or "glasses".
 var slot := ""
+## The color it comes in, which its picture in the wardrobe shows.
+var dye := ""
 ## The skin it leaves uncovered: "arms", "legs" or "feet".
 var bares: Array = []
 var parts: Array = []
 ## The color of its sleeves in first person, when that is not the dye.
 var sleeve := ""
+## Pants that reach into the shoes like stockings, so nobody sees a sock or a calf.
+var is_stocking := false
 
 
 static func all(in_slot := "") -> Array[Garment]:
@@ -81,9 +86,11 @@ static func _load() -> void:
 		piece.id = piece_id
 		piece.title = entry["name"]
 		piece.slot = entry["slot"]
+		piece.dye = entry.get("dye", slots[piece.slot]["dye"])
 		piece.bares = entry["bares"]
 		piece.parts = entry["parts"]
 		piece.sleeve = entry.get("sleeve", "")
+		piece.is_stocking = entry.get("stockings", false)
 		_all[piece_id] = piece
 
 

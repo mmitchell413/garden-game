@@ -110,13 +110,13 @@ def straw_hat():
             fat = sin(pi*min(1, u*.93+.05))**.7
             return add(knot, mul(along, s*(.006+.098*u)), mul(Y, .028*sin(a)*(.35+.9*fat*u**.4)+.022*u*u), mul(out, .016+.017*cos(a)*fat+.012*u))
         outward(m, first_faces(m, lambda: sheet(m, 12, 22, loop, lambda u, v: paint(WHITE, .74+.3*u**.5+.06*cos(3*tau*v)))))
-        tail = [(add(knot, mul(along, s*(.012+.05*t)), mul(Y, -.012-.058*t+.004*sin(5*t+s)), mul(out, .014+.052*t)), .021*(.55+.6*t), .8+.26*t) for t in (0, .2, .45, .7, .92, 1)]
+        tail = [(add(knot, mul(along, s*(.012+.05*t)), mul(Y, -.012-.052*t+.004*sin(5*t+s)), mul(out, .014+.052*t)), .021*(.55+.6*t), .8+.26*t) for t in (0, .2, .45, .7, .92, 1)]
         m.sweep(tail, WHITE, 14, Y, deform=lambda p, a, i, c, tail=tail: (add(tail[i][0], squash(sub(p, tail[i][0]), unit(add(out, mul(Y, .8))), .22)), c))
     ball(m, add(knot, mul(out, .02)), (.019, .021, .019), WHITE, 16)
     m.save("clothes/hat_straw_ribbon")
 
     m = Model()
-    petals(m, add(knot, mul(out, .036)), out, .036, 9, CREAM, "eeb13c", wide=.42, cup=.12, rows=8, columns=6, eye_r=.34)
+    petals(m, add(knot, mul(out, .036)), out, .036, 9, CREAM, "eeb13c", wide=.42, cup=.12, rows=8, columns=6, eye_r=.34, outward=True)
     m.regions = {}
     m.save("clothes/hat_straw_daisy")
 
@@ -157,12 +157,12 @@ def flat_cap():
         body = smooth(.2, .235, y)
         front = max(0, sin(t))
         check = (.5+.5*sin(24*t))*(.5+.5*sin(y*260)) if y < .33 else .5+.5*sin(24*t)*min(1, r/.12)
-        return (.075*front*body-.018*seam*body+.012*sin(5*t+1)*body, -.045*front*body*smooth(.05, .24, r)-.006*seam*body, -.13*seam*body-.10*check*body)
+        return (.075*front*body-.018*seam*body+.012*sin(5*t+1)*body, -.045*front*body*smooth(.05, .24, r)-.006*seam*body, -.13*seam*body-.19*check*body)
 
     def lines(t, i, y):
         # One pale thread down the middle of every panel.
         near = abs(((t/tau*8+1) % 1)-.5)
-        return max(0, .9-near*12) if y > .235 else 0
+        return max(0, .9-near*17)*smooth(.222, .262, y)
     turned(m, [(.168, .212, .5), (.165, .236, .7), (.170, .247, .9), (.188, .2495, 1), (.206, .249, .95), (.213, .246, .74), (.216, .252, .82), (.226, .272, .98), (.246, .292, 1.02),
                (.268, .294, 1.03), (.288, .280, 1.03), (.303, .250, 1.04), (.314, .205, 1.05), (.321, .15, 1.05), (.325, .09, 1.05), (.327, .035, 1.04), (.327, .006, 1)], cloth, lines)
     lean(m, .012, -.02, .21, 1)
@@ -251,9 +251,9 @@ def beret():
 def acorn_cap():
     m = Garment()
     rows = [(.150, .215, .42), (.140, .238, .55), (.141, .262, .74), (.152, .278, .92), (.168, .282, 1)]
-    scales, turns = 7, 18
+    scales, turns = 6, 13
     # Rows of scales that overlap like tiles, each lifted at its lower tip.
-    steps = 10
+    steps = 14
     for k in range(scales*steps):
         u = (k+1)/(scales*steps)
         a = u*pi/2*.985
@@ -266,18 +266,26 @@ def acorn_cap():
         row, share = k//steps, (k % steps)/steps
         a = (t*turns/tau+.5*(row % 2)) % 1-.5
         # The lower edge is rounded: near its corners the scale below shows.
-        tip = share-2.0*abs(a)**2.6
+        tip = share-.62*(1-sqrt(max(0, 1-(2*a)**2)))
         up = max(0, tip)
         size = min(1, r/.12)
         ridge = exp(-(a/.09)**2)
         high = (.072*(1-up)**1.5+.012*ridge if tip > 0 else -.006)*size
         return high, 0, (.10*(1-up)-.02 if tip > 0 else -.30)*size-.13*up*size
-    turned(m, rows, scaled, n=176)
+    turned(m, rows, scaled, n=208)
     # The stalk, thick at its foot and cut off at a slant.
     m.sweep([((0, .372, 0), .052, .7), ((0, .395, 0), .036, .84), ((.002, .420, .002), .027, .95), ((.010, .452, .006), .0235, 1), ((.026, .484, .012), .0235, 1.03),
              ((.046, .510, .018), .026, 1.06), ((.053, .517, .020), .021, 1.1)], WHITE, 18, Z,
             deform=lambda p, a, i, c: (p, mul(c, 1+.07*cos(6*a+i*.4))), soften=True)
     m.save("clothes/hat_acorn")
+
+
+def settled(p, at, out, round_=.40):
+    """Bends the rim of a flat wart down onto the curve of the cap."""
+    v = sub(p, at)
+    up = sum(a*b for a, b in zip(v, out))
+    flat = sum(a*a for a in v)-up*up
+    return sub(p, mul(out, flat/(2*round_)))
 
 
 def mushroom_cap():
@@ -303,18 +311,20 @@ def mushroom_cap():
     recolor(m, 0, "f4e3c1")
     # Soft warts, fewer and larger towards the top.
     for k, (a, h, size) in enumerate([(1.35, .30, .046), (2.25, .20, .034), (.55, .205, .036), (3.05, .29, .043), (-.15, .30, .040), (4.0, .21, .036), (5.0, .30, .048), (5.75, .20, .033),
-                                      (1.75, .375, .040), (3.75, .372, .038), (5.6, .378, .036), (1.45, .185, .028), (2.75, .172, .025), (.05, .178, .026), (4.6, .182, .030), (.75, .362, .030)]):
+                                      (1.75, .375, .040), (3.75, .372, .038), (5.6, .378, .036), (1.45, .212, .029), (2.72, .214, .026), (.08, .212, .027), (4.55, .212, .030), (.75, .362, .030)]):
         i = next(j for j in range(5, len(outline)) if outline[j][0] >= h)
         (y0, r0, _), (y1, r1, _) = outline[i-1:i+1]
         s = (h-y0)/(y1-y0)
         r = r0+(r1-r0)*s
+        edge = smooth(.24, .37, r)
+        r *= 1+.014*sin(5*a+.8)*edge+.008*sin(8*a)*edge
         out = unit((cos(a)*(y1-y0), r0-r1, -sin(a)*(y1-y0)))
         settle = tilt(a, -r*sin(a))*max(0, 1-(h-.2)/.201)
         at = add((r*cos(a), h+settle+.010*sin(4*a+2)*smooth(.24, .37, r), -r*sin(a)), mul(out, -.004))
         first = len(m.points)
-        m.profile(at, [(0, size*1.02, .82), (size*.13, size, .95), (size*.24, size*.88, 1.03), (size*.33, size*.62, 1.06), (size*.37, size*.3, 1.07), (size*.38, size*.02, 1.07)], WHITE, 26, out,
+        m.profile(at, [(0, size*1.02, .82), (size*.13, size, .95), (size*.24, size*.88, 1.03), (size*.33, size*.64, 1.06), (size*.375, size*.4, 1.07), (size*.40, size*.18, 1.07), (size*.405, size*.05, 1.07)], WHITE, 26, out,
                   ref=X if abs(out[0]) < .8 else Z, caps=True,
-                  deform=lambda p, b, j, c, at=at, k=k: (add(at, mul(sub(p, at), 1+.05*sin(2*b+k)+.035*sin(3*b+2*k))), c))
+                  deform=lambda p, b, j, c, at=at, k=k, out=out: (settled(add(at, mul(sub(p, at), 1+.05*sin(2*b+k)+.035*sin(3*b+2*k))), at, out), c))
         recolor(m, first, "f7ead0")
     m.save("clothes/hat_mushroom_spots")
 
@@ -333,6 +343,13 @@ def flower_wreath():
             b = 11*a+strand*tau/3
             path.append((spot(a, .011*sin(b), .011*cos(b)), .0085, .88+.16*cos(b)))
         hoop(m, path, ("8a6a42", "77905a", "9a7a4c")[strand], 7)
+    flowers = []
+    # The largest over the left brow, smaller ones away from it.
+    for k in range(17):
+        a = 1.95+tau*k/17
+        away = min(k, 17-k)/8.5
+        size = (.060, .048, .040, .050, .036, .044)[k % 6]*(1.12-.22*away)
+        flowers.append((a, size, k))
     for k in range(46):
         a = tau*k/46+.03*sin(k*5)
         up = (-1)**k
@@ -341,20 +358,16 @@ def flower_wreath():
         out = (cos(a), 0, -sin(a))
         run = (-sin(a)*way, 0, -cos(a)*way)
         tip = add(root, mul(run, .046), mul(out, .022), mul(Y, .030*up))
+        if any(sum((p-q)**2 for p, q in zip(tip, spot(b, .006, .025))) < (.85*size)**2 for b, size, _ in flowers):
+            # It would grow through the flower.
+            continue
         blade(m, root, tip, .017, ("6f8f4e", "86a45c", "5c7f4a")[k % 3], up=unit(add(out, mul(Y, .5*up))), curl=.1, fold=.2, veins=3, rows=5, columns=4)
     m.regions = {}
-    flowers = []
-    # The largest over the left brow, smaller ones away from it.
-    for k in range(17):
-        a = 1.95+tau*k/17
-        away = min(k, 17-k)/8.5
-        size = (.060, .048, .040, .050, .036, .044)[k % 6]*(1.12-.22*away)
-        flowers.append((a, size, k))
     for a, size, k in flowers:
         if k % 3 == 1:
             # Little daisies that stay cream between the dyed ones.
             at = spot(a, .006, .020)
-            petals(m, at, unit((cos(a), .35, -sin(a))), size*.82, 9, CREAM, "eeb13c", wide=.42, cup=.12, start=k, rows=5, columns=4, eye_r=.34)
+            petals(m, at, unit((cos(a), .35, -sin(a))), size*.82, 9, CREAM, "eeb13c", wide=.42, cup=.12, start=k, rows=5, columns=4, eye_r=.34, outward=True)
         else:
             facing = unit((cos(a), .4, -sin(a)))
             at = add(spot(a, .006, .020), mul(facing, size*.17))
@@ -376,8 +389,8 @@ def flower_wreath():
         if k % 3 == 1:
             continue
         at, facing = spot(a, .006, .020), unit((cos(a), .4, -sin(a)))
-        petals(m, at, facing, size, 6, paint(WHITE, 1), None, wide=.62, cup=.24, start=k*.7, notch=.12, rows=7, columns=5, deep=paint(WHITE, .8))
-        petals(m, add(at, mul(facing, size*.10)), facing, size*.62, 5, paint(WHITE, 1), None, wide=.62, cup=.5, start=k*.7+.5, notch=.1, rows=5, columns=5, deep=paint(WHITE, .78))
+        petals(m, at, facing, size, 6, paint(WHITE, 1), None, wide=.62, cup=.24, start=k*.7, notch=.12, rows=7, columns=5, deep=paint(WHITE, .9), outward=True)
+        petals(m, add(at, mul(facing, size*.10)), facing, size*.62, 5, paint(WHITE, 1), None, wide=.62, cup=.5, start=k*.7+.5, notch=.1, rows=5, columns=5, deep=paint(WHITE, .88), outward=True)
     m.regions = {}
     m.save("clothes/hat_wreath_petals")
 

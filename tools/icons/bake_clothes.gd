@@ -8,19 +8,13 @@ extends Node
 const OUT := "res://assets/ui/clothes.png"
 const CELL := 128
 const COLUMNS := 8
-## What each piece is shown in, when the dye it starts with would hide how it is made.
-const DYES := {
-	"sweater": "teal", "t_shirt": "sky", "checked_shirt": "brick", "striped_jersey": "blue", "knit_vest": "sage", "raincoat": "sunflower",
-	"apron": "sage", "shorts": "blue", "patched_pants": "blue", "rolled_jeans": "blue", "knickerbockers": "ochre", "striped_leggings": "berry",
-	"sandals": "tan", "clogs": "sunflower", "sneakers": "cherry", "rain_boots": "sunflower", "curly_shoes": "moss",
-	"flower_glasses": "rose", "heart_glasses": "cherry", "square_glasses": "ink",
-}
 
 
 func _ready() -> void:
 	var portrait := GnomePortrait.new()
-	portrait.set_process(false)
 	add_child(portrait)
+	# Its camera is aimed here instead.
+	portrait.set_process(false)
 	var view := portrait._viewport
 	view.size = Vector2i.ONE * CELL * 4
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -32,7 +26,7 @@ func _ready() -> void:
 	for piece in Garment.all():
 		if piece.parts.is_empty():
 			continue
-		looks.append({"hat": 0, piece.slot: piece.id, piece.slot + "_dye": DYES.get(piece.id, Garment.slots[piece.slot]["dye"])})
+		looks.append({"hat": 0, piece.slot: piece.id, piece.slot + "_dye": piece.dye})
 	var sheet := Image.create_empty(CELL * COLUMNS, CELL * ceili(looks.size() / float(COLUMNS)), false, Image.FORMAT_RGBA8)
 	for i in looks.size():
 		var look := looks[i]

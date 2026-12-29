@@ -65,7 +65,7 @@ def checked_shirt():
         [(.366, .225, .45), (.352, .268, .55), (.340, .279, .74), (.337, .284, .95)], body,
         [(.742, .176, .8), (.746, .168, .7)],
         sleeve, lambda t, y: drape(t, y), trim, lambda d: (lambda j: .62 if j % 8 == 6 and d < .165 else 0.0),
-        shade=shade, sleeve_shade=sleeve_shade)
+        untangle, shade=shade, sleeve_shade=sleeve_shade)
 
     m = Garment()
     at = front_of(body, .004)
@@ -116,6 +116,28 @@ def checked_shirt():
     m.save("clothes/checked_shirt_buttons")
 
 
+def untangle(m):
+    """Turns the diagonals of squares where two lines of trim cross, which would fill in the corners."""
+    def high(k):
+        return m.trim.get(k, 0) > .5
+
+    def long(a, b):
+        return sum((p-q)**2 for p, q in zip(m.points[a], m.points[b]))
+    edges = {}
+    for n, f in enumerate(m.faces):
+        for i in range(3):
+            edges[f[i], f[(i+1) % 3]] = n, f[(i+2) % 3]
+    turned = set()
+    for (p, q), (n, r) in edges.items():
+        if (q, p) not in edges or not (high(p) and high(q)):
+            continue
+        o, s = edges[q, p]
+        if n in turned or o in turned or high(r) == high(s) or long(p, q) < max(long(p, r), long(q, r), long(p, s), long(q, s)):
+            continue
+        m.faces[n], m.faces[o] = (r, p, s), (r, s, q)
+        turned |= {n, o}
+
+
 def outward_front(m, first):
     """Turns the faces since "first" towards the front."""
     total = 0
@@ -154,7 +176,7 @@ def striped_jersey():
     top("striped_jersey",
         [(.374, .21, .45), (.360, .262, .55), (.350, .272, .74), (.347, .279, .95)], body,
         [(.739, .186, 1), (.750, .188, 1.04), (.759, .182, 1.05), (.763, .172, .98), (.760, .162, .76), (.748, .154, .5)],
-        sleeve, fold, lambda i, y: 0.0 if y > .736 else .12 if at_arm(i, y) else stripe(y), bands)
+        sleeve, fold, lambda i, y: 0.0 if y > .736 else .12 if at_arm(i, y) or y < .366 else stripe(y), bands)
 
 
 def knit_vest():
@@ -206,9 +228,9 @@ def knit_vest():
                     turn = (y-.384)/.030*pi+strand*pi
                     u = x*(1-.35*smooth(.56, .70, y))+.0135*sin(turn)
                     r = blend(body, y)[0]
-                    z = -sqrt(max(.001, r*r-u*u))*.91-.0015-.0055*cos(turn)
+                    z = -sqrt(max(.001, r*r-u*u))*.91+.0025-.0055*cos(turn)
                     ends = min(1, 4*min(k, count-k)/count+.35)
-                    path.append(((u, y, z*way), .0100*ends, .90+.14*cos(turn)))
+                    path.append(((u, y, z*way), .0118*ends, .90+.14*cos(turn)))
                 m.sweep(path, WHITE, 10, X)
     m.save("clothes/knit_vest_plaits")
 
@@ -222,14 +244,14 @@ def knit_vest():
             b = tau*v
             wide = .5+.5*cos(b)
             point = smooth(.7, 1, u)
-            r = .168+wide*(.034+.012*point)
+            r = .173+wide*(.034+.012*point)
             return (s*-r*cos(a)*(1-.08*point), .774-wide*(.046+.034*point)-.020*u*u+.0055*sin(b), -r*sin(a)*.93-.018*point*wide-.010*point)
         sheet(m, 26, 18, wing, lambda u, v: paint(WHITE, .88+.14*sin(tau*v)-(.12 if .86 < (.5+.5*cos(tau*v)) < .97 else 0)))
         outward(m, first)
     m.save("clothes/knit_vest_collar")
 
 
-RAIN = [(rows_below(21), .310, .98), (.30, .306, 1), (.36, .297, 1), (.44, .286, 1), (.52, .275, 1), (.60, .262, 1), (.655, .249, 1), (.70, .222, .99), (.735, .184, .92)]
+RAIN = [(rows_below(19), .306, .98), (.325, .303, 1), (.36, .297, 1), (.44, .286, 1), (.52, .275, 1), (.60, .262, 1), (.655, .249, 1), (.70, .222, .99), (.735, .184, .92)]
 
 
 def raincoat():
@@ -240,7 +262,7 @@ def raincoat():
     sleeve = [(.074, .103, .16, 1), (.092, .106, .30, 1), (.110, .108, .48, 1), (.128, .107, .68, 1), (.146, .103, .86, .97), (.158, .099, .96, .92), (.17, .099, 1, 1), (.19, .097, 1, 1), (.21, .094, 1, 1),
               (.222, .093, 1, .84), (.225, .099, 1, 1), (.24, .101, 1, 1.03), (.262, .100, 1, 1.04), (.270, .097, 1, .96), (.267, .082, 1, .6), (.25, .07, 1, .45)]
     top("raincoat",
-        [(.30, .24, .42), (.284, .286, .52), (.273, .300, .72), (.271, .308, .95)], RAIN,
+        [(.326, .24, .42), (.310, .284, .52), (.299, .297, .72), (.297, .304, .95)], RAIN,
         [(.742, .178, .84), (.752, .180, 1), (.772, .178, 1.03), (.784, .170, 1.02), (.785, .158, .8), (.77, .15, .5)],
         sleeve, fold, lambda i, y: 0.0, lambda d: 0.0)
 
@@ -253,7 +275,7 @@ def raincoat():
         a = tau*v
         c, s = cos(a), sin(a)
         x = .004+.046*abs(c)**.35*(1 if c > 0 else -1)
-        y = .272+.468*u
+        y = .298+.442*u
         return (x, y+.006*(1-u)*c, at(x, y)-.006-.007*s-.006*(1-u)**3)
     sheet(m, 40, 22, flap, lambda u, v: paint(WHITE, .80+.22*max(0, sin(tau*v))-(.18 if .74 < abs(cos(tau*v))**.35 < .86 else 0)))
     outward(m, first)
@@ -283,8 +305,10 @@ def raincoat():
         c, q = cos(b), sin(b)
         # A rolled rim above, and below it the bag of the hood, which hangs to a blunt point.
         bag = max(0, -q)**1.2
-        thick = .018+.034*full
-        r = .184+.028*full+thick*c*(1-.25*bag)+.012*full*(1-abs(c))*(1 if q > 0 else 0)
+        # Both ends run out below the collar.
+        ends = min(1, (1-abs(2*u-1))/.20)**.6
+        thick = (.018+.034*full)*(.35+.65*ends)
+        r = .172+.012*ends+.028*full+thick*c*(1-.25*bag)+.012*full*(1-abs(c))*(1 if q > 0 else 0)
         hang = .024+.022*full+.118*back**4*bag
         y = .764-.012*back-.030*back**2*max(0, c)+(.022+.020*full if q > 0 else hang)*q
         # The fold between them.
@@ -327,13 +351,14 @@ def apron():
 
     def half(y):
         """How far around the apron reaches at a height, as an angle."""
-        return .56+1.22*smooth(.512, .468, y)-.10*smooth(.40, .30, y)
+        return .56+1.22*smooth(.545, .450, y)-.10*smooth(.40, .30, y)
 
     def surface(a, y, lift):
         t = pi/2-a
         r = blend(APRON, y)[0]*(1+fold(t, y)[0])+lift
-        flare = .030*smooth(.44, .29, y)
-        r += flare+.010*sin(7*a+1)*smooth(.42, .30, y)
+        # The skirt stands off in front, and its edges lie on the shirt behind.
+        near = max(0, 1-(abs(a)/half(y))**5) if y < .47 else 1
+        r += (.030*smooth(.44, .30, y)+.010*sin(7*a+1)*smooth(.42, .31, y))*near
         return (r*cos(t), y, -r*sin(t)*.91)
 
     def cloth(u, v):
@@ -342,7 +367,7 @@ def apron():
         w = 1-abs(2*v-1)*2
         out = v < .5
         a = half(y)*max(-1, min(1, w*1.0))
-        return surface(a, y, .020 if out else .004)
+        return surface(a, y, .005+.009*(1-abs(w)**6) if out else .001)
 
     def tint(u, v):
         w = abs(1-abs(2*v-1)*2)
@@ -363,18 +388,21 @@ def apron():
         c, s = cos(b), sin(b)
         k = (abs(c)**7+abs(s)**7)**(-1/7)
         a, y = .46*c*k*r, .405+.047*s*k*r
-        return surface(a, y, .021+.012*(1-r**12)*(1-.55*exp(-(a/.03)**2)))
+        return surface(a, y, .013+.012*(1-r**12)*(1-.55*exp(-(a/.03)**2)))
     grid = sheet(m, 14, 60, pocket, lambda u, v: paint(WHITE, 1.02-(.15 if .86 < sin(pi*u/2) < .94 else 0)-.14*u**16-.20*exp(-(pocket(u, v)[0]/.006)**2)))
     outward_front(m, first)
     for k in range(start, len(m.points)):
         m.trim[k] = max(0, min(1, .5+60*(m.points[k][1]-.4405)))
+    def behind(x, y, lift=.009):
+        r = blend(APRON, y)[0]*(1+fold(-pi/2, y)[0])+lift
+        return (x, y, sqrt(max(.01, r*r-x*x))*.91)
     # Straps over the shoulders, and a sash tied behind.
     for s in (-1, 1):
-        path = bend([surface(s*.50, .640, .020), add(surface(s*.52, .690, .016), (0, .004, 0)), (s*.142, .742, -.120), (s*.150, .766, -.030), (s*.140, .770, .055), (s*.095, .752, .150), (s*.02, .700, .212), (-s*.045, .62, .244), (-s*.10, .53, .254), (-s*.13, .478, .250)], 4)
+        path = bend([surface(s*.50, .640, .014), surface(s*.56, .685, .012), (s*.158, .728, -.118), (s*.192, .749, -.040), (s*.192, .750, .040), behind(s*.150, .722), behind(s*.095, .675), behind(s*.035, .61), behind(-s*.035, .545), behind(-s*.10, .478)], 4)
         band(m, path, (0, .40, .02), .019, .0055)
-    sash = [surface(pi*(2*k/60-1), .474, .024) for k in range(61)]
+    sash = [surface(pi*(2*k/60-1), .474, .009+.009*smooth(1.8, 1.5, abs(pi*(2*k/60-1)))) for k in range(61)]
     band(m, sash, None, .016, .0055, True)
-    knot = (0, .474, .268)
+    knot = (0, .474, .258)
     for s in (-1, 1):
         first = len(m.faces)
 
@@ -507,7 +535,7 @@ def patched_pants():
     def patch(t, y):
         """Above zero on the patch."""
         x = ((t-pi/2+pi) % tau-pi)*.09
-        return .038-(abs(x-.002)**4+abs((y+.078)*.98+.10*x)**4)**.25
+        return .038-(abs(x-.002)**4+abs((y+.060)*.98+.10*x)**4)**.25
 
     def form(t, y):
         d = patch(t, y)
@@ -525,7 +553,7 @@ def patched_pants():
         q = (abs(c)**4+abs(s)**4)**(-.25)
         ends = []
         for reach in (.029, .044):
-            x, y = reach*c*q+.002, (reach*s*q-.10*(reach*c*q+.002))/.98-.078
+            x, y = reach*c*q+.002, (reach*s*q-.10*(reach*c*q+.002))/.98-.060
             t = pi/2+x/.09
             r = blend([(-.175, .080), (-.146, .0805), (-.11, .090), (-.07, .098), (-.03, .102), (.03, .108)], y)[0]
             r *= 1+.045*smooth(-.003, .004, patch(t, y))+.012*sin(4*t+34*y+.6)
@@ -556,8 +584,8 @@ def knickerbockers():
         if y < -.122:
             return .022*cos(20*t), .06*cos(20*t)
         return .030*gather*near if y > -.107 else 0, .11*gather*near if y > -.107 else 0
-    hem = [(-.185, .056, .45), (-.206, .061, .6), (-.212, .0655, .85)]
-    leg("knickers_leg", hem, [(-.210, .0685, 1), (-.198, .070, 1.02), (-.192, .067, .88), (-.17, .0685, 1), (-.14, .070, 1), (-.127, .070, .74), (-.1255, .079, .8), (-.122, .0835, 1), (-.112, .0835, 1.02), (-.1075, .080, .7), (-.102, .088, .86),
+    hem = [(-.185, .053, .45), (-.206, .057, .6), (-.212, .0600, .85)]
+    leg("knickers_leg", hem, [(-.210, .0625, 1), (-.198, .0635, 1.02), (-.192, .0632, .88), (-.17, .0675, 1), (-.14, .070, 1), (-.127, .070, .74), (-.1255, .079, .8), (-.122, .0835, 1), (-.112, .0835, 1.02), (-.1075, .080, .7), (-.102, .088, .86),
                               (-.092, .104, .98), (-.075, .116, 1.02), (-.05, .121, 1.02), (-.02, .119, 1), (.01, .114, 1), (.04, .104, .96), (.068, .085, .8)],
         form, lambda t, y, inside: 1.0 if inside or y < -.1262 else 0.0, n=80, folds=.004)
     m = Model()
@@ -589,8 +617,8 @@ def checked_pants():
 def striped_leggings():
     def trim(t, y, inside=False):
         return 0 if inside else .5+60*(.0085-abs(y % .034-.017))
-    leg("leggings_leg", [(-.19, .055, .45), (-.206, .060, .6), (-.212, .0645, .85)],
-        [(-.210, .068, 1), (-.198, .069, 1), (-.16, .0695, 1), (-.13, .0735, 1), (-.10, .081, 1), (-.06, .088, 1), (0, .096, 1), (.03, .099, 1), (.066, .084, .8)],
+    leg("leggings_leg", [(-.19, .052, .45), (-.206, .057, .6), (-.212, .0595, .85)],
+        [(-.210, .0625, 1), (-.198, .0635, 1), (-.16, .0695, 1), (-.13, .0735, 1), (-.10, .081, 1), (-.06, .088, 1), (0, .096, 1), (.03, .099, 1), (.066, .084, .8)],
         lambda t, y: (.007*cos(18*t), .035*cos(18*t)), trim, n=72, folds=.006, step=.0045)
     hips("leggings_hips", lambda t, y: 0, trim)
 
@@ -648,7 +676,7 @@ def clogs():
         return .008*sin(9*t+3*i) if 3 < i < 10 else 0, .035*sin(9*t+3*i)
     rows = [(-.300, .064, .55), (-.297, .078, .68), (-.288, .085, .82), (-.272, .0905, .95), (-.255, .0925, 1), (-.238, .0905, 1.03), (-.222, .084, 1.05), (-.210, .0765, 1.07), (-.204, .072, 1.1), (-.203, .067, 1.02),
              (-.208, .063, .7), (-.222, .060, .5), (-.235, .05, .42)]
-    form = {"slope": .030, "long": .78, "toe": .034, "wide": .14}
+    form = {"slope": .030, "long": .80, "toe": .058, "wide": .14}
     shoe(m, rows, carved, **form)
     m.save("clothes/clog")
     m = Model()
@@ -660,7 +688,7 @@ def clogs():
         # On the outside of the shoe, up from low on the toe.
         y = -.247+v
         t = pi/2-u/.088
-        r = blend(rows[2:9], min(y, -.2045))[0]+.0012
+        r = blend(rows[2:9], min(y, -.2045))[0]-.0015
         return last((r*cos(t), y, -r*sin(t)), **form)
     out = unit((0, .45, -.9))
     for u, tip, lean_ in ((0, .040, 0), (-.012, .034, -.012), (.012, .034, .012)):
@@ -695,14 +723,17 @@ def sneakers():
 
     def cap(u, v):
         a = pi*(.5+(v-.5)*1.02)
-        y = -.274+.040*u
+        y = -.277+.043*u*min(1, 4*min(v, 1-v))**.6
         # The edge turns in over the canvas.
         r = .0885-.0095*u-.008*u**12
         p = last((r*cos(a), y, -r*sin(a)), .70, .044, .18, 0, -.18)
         return p[0], p[1], p[2]-.001
     sheet(m, 12, 30, cap, lambda u, v: paint("f3ead6", .92+.12*u), False)
     outward(m, first)
-    sock(m, color="f0e6d2", high=-.140)
+    # The tongue, which stands up behind the laces.
+    lies = unit((0, .55, -.84))
+    tongue = [((0, -.240, -.104), .012, .8), ((0, -.232, -.102), .021, .9), ((0, -.205, -.084), .024, .98), ((0, -.180, -.069), .025, 1.02), ((0, -.164, -.064), .022, 1.05), ((0, -.158, -.063), .010, 1.05)]
+    m.sweep(tongue, "f3ead6", 18, X, deform=lambda p, a, i, c: (add(tongue[i][0], squash(sub(p, tongue[i][0]), lies, .3)), c))
     # Laces cross over the tongue, with a bow at the top.
     rungs = []
     for k in range(4):
@@ -721,6 +752,9 @@ def sneakers():
         m.sweep([(head, .0036, .95), (add(head, (s*.010, -.016, -.010)), .0036, 1), (add(head, (s*.018, -.034, -.016)), .0036, 1)], "fbf4e4", 8, Z)
     ball(m, add(head, (0, 0, -.006)), (.007, .006, .005), "fbf4e4", 10)
     m.save("clothes/sneaker_sole")
+    m = Model()
+    sock(m, color="f0e6d2", high=-.140)
+    m.save("clothes/sneaker_sock")
 
 
 def rain_boots():
@@ -731,8 +765,8 @@ def rain_boots():
 
     def boot(p, t, i, c):
         return p, c
-    rows = [(-.300, .080, .5), (-.297, .089, .64), (-.288, .092, .8), (-.278, .093, .86), (-.274, .090, .66), (-.268, .0885, .9), (-.255, .0885, 1), (-.238, .085, 1.02), (-.220, .080, 1.02), (-.202, .0775, .98), (-.185, .0785, 1),
-            (-.165, .083, 1), (-.145, .0875, 1), (-.128, .091, 1), (-.1255, .0935, .9), (-.122, .095, 1.03), (-.108, .0965, 1.05), (-.102, .0955, 1.03), (-.1005, .091, .8), (-.108, .087, .5), (-.13, .08, .4)]
+    rows = [(-.300, .080, .5), (-.297, .089, .64), (-.288, .092, .8), (-.278, .093, .86), (-.274, .090, .66), (-.268, .0885, .9), (-.255, .0885, 1), (-.238, .085, 1.02), (-.220, .080, 1.02), (-.202, .0775, .98), (-.185, .081, 1),
+            (-.170, .086, 1), (-.158, .0885, 1), (-.1495, .090, 1), (-.147, .0925, .9), (-.144, .094, 1.03), (-.131, .0953, 1.05), (-.125, .0945, 1.03), (-.1235, .090, .8), (-.131, .0855, .5), (-.150, .080, .4)]
     shoe(m, rows, rubber, lambda t, i, y: 1.0 if i in (0, 1, 2, 3) or i >= 14 else 0.0, slope=.040, long=.74, wide=.20, top_at=-.20, tall=True, n=60)
     m.save_worn("rain_boot")
 
@@ -743,7 +777,7 @@ def curly_shoes():
     shoe(m, [(-.300, .072, .55), (-.297, .080, .68), (-.288, .0845, .82), (-.274, .087, .96), (-.258, .0855, 1), (-.240, .080, 1.02), (-.222, .0735, 1.02), (-.206, .070, 1), (-.192, .0685, .95), (-.18, .0685, .8), (-.178, .062, .5)],
          lambda t, i, y: (.006*sin(5*t+i), .02*sin(5*t+i)), slope=.036, long=.74, toe=.030, top_at=-.18)
     # The toe runs out into a curl.
-    curl = [((0, -.264, -.100), .040, .98), ((0, -.261, -.130), .032, 1), ((0, -.252, -.155), .0235, 1.01), ((0, -.234, -.171), .0175, 1.02), ((0, -.213, -.171), .0140, 1.03), ((0, -.199, -.158), .0115, 1.04), ((0, -.197, -.145), .008, 1.05)]
+    curl = [((0, -.262, -.082), .050, .97), ((0, -.262, -.108), .042, .98), ((0, -.260, -.132), .032, 1), ((0, -.252, -.155), .0235, 1.01), ((0, -.234, -.171), .0175, 1.02), ((0, -.213, -.171), .0140, 1.03), ((0, -.199, -.158), .0115, 1.04), ((0, -.197, -.145), .008, 1.05)]
     m.sweep(curl, WHITE, 26, X, soften=True)
     m.save("clothes/curly_shoe")
     m = Garment()
@@ -767,7 +801,7 @@ def curly_shoes():
     m.sweep([(add(at, (-.009, -.008, -.0125)), .0022, .3), (add(at, (0, -.0095, -.0150)), .0026, .28), (add(at, (.009, -.008, -.0125)), .0022, .3)], "6b4530", 8, Y)
     m.save("clothes/curly_shoe_bell")
     m = Model()
-    sock(m, color="f0e2c4", bottom=-.20, high=-.128, r=.0685, cuff=.012)
+    sock(m, color="f0e2c4", bottom=-.20, high=-.123, r=.0698, cuff=.012)
     m.save("clothes/curly_shoe_sock")
 
 

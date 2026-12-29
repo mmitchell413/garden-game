@@ -221,6 +221,7 @@ func _make_wardrobe_card(parent: Control) -> void:
 	column.add_theme_constant_override("separation", 12)
 	_wardrobe_card.add_child(column)
 	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 16)
 	column.add_child(header)
 	header.add_child(CozyTheme.heading("My gnome", 32))
 	_name_edit.accessibility_name = "Gnome name"
