@@ -11,7 +11,7 @@ const MARKER_PICTURE := 0.235
 ## A marker shows whatever grows within this reach, until somebody chooses.
 const BESIDE := 2.5
 ## The middle of the words on an arm.
-const ARM_WORDS := 0.3
+const ARM_WORDS := 0.315
 const ARM_TOP := 1.74
 const ARM_GAP := 0.185
 ## Every arm points somewhat to the left or right, so all of them can be read from the front.
@@ -26,7 +26,7 @@ const SLATE_TILT := -0.2
 const DRAWING := Vector3(0.0, 0.69, 0.02)
 const CAPTION := Vector3(0.0, 0.375, 0.021)
 const WIDEST := 0.44
-const ARM_WIDEST := 0.4
+const ARM_WIDEST := 0.41
 const WEATHERS := 10
 ## The words below the drawings that can be chalked in place of the weather.
 const CAPTIONS: Array[String] = ["Hello, friend!", "Gone fishing", "Tea at four", "Shh, cat nap", "Mind the bees", "Pick a bunch!"]
@@ -35,6 +35,7 @@ const PICTURE := Vector3(0.0, -0.31, 0.017)
 
 var _shows := ""
 var _words: Label3D
+var _sprout: MeshInstance3D
 
 
 ## The plants of this garden that a marker can show, in the order of the almanac.
@@ -48,9 +49,12 @@ static func growing(garden: Garden) -> Array[String]:
 	return ids
 
 
-## What to show after "now". An empty name goes back to whatever grows beside the marker.
-static func next_plant(garden: Garden, now: String) -> String:
+## What to show after "now". An empty name goes back to whatever grows beside the marker, so that is
+## not offered a second time.
+static func next_plant(garden: Garden, piece: Dictionary) -> String:
+	var now: String = piece.get("shows", "")
 	var ids := growing(garden)
+	ids.erase(beside(garden, piece))
 	return ids[0] if now == "" and not ids.is_empty() else ids[ids.find(now) + 1] if now in ids and now != ids[-1] else ""
 
 
@@ -71,6 +75,7 @@ static func beside(garden: Garden, piece: Dictionary) -> String:
 func _dress() -> void:
 	match _kind.base:
 		"plant_marker":
+			_sprout = _add("plant_marker_sprout", Vector3(0.0, MARKER.y, 0.0135))
 			for side: float in [1.0, -1.0]:
 				var picture := MeshInstance3D.new()
 				picture.mesh = QuadMesh.new()
@@ -149,6 +154,7 @@ func _show_plant(plant: String) -> void:
 		return
 	_shows = plant
 	var species := Species.find(plant) if plant != "" else null
+	_sprout.visible = species == null
 	for picture: MeshInstance3D in _parts:
 		picture.set_meta(&"drawn", true)
 		picture.visible = species != null

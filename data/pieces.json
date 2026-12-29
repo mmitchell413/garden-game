@@ -1204,7 +1204,7 @@
 		"cost": 0, "craft": {"stone": 7, "wool": 1}, "note": "Somebody knitted it a scarf. It gets cold up there."
 	},
 	"plant_marker": {
-		"name": "plant marker", "group": "decor", "layer": "decor", "shelf": "statues", "placing": "fixed", "tall": 0.62, "foot": [0.34, 0.14],
+		"name": "plant marker", "group": "decor", "layer": "decor", "shelf": "statues", "placing": "fixed", "tall": 0.62, "foot": [0.34, 0.14], "outdoors": true,
 		"cost": 0, "craft": {"wood": 1}, "note": "Shows whatever grows beside it. Use it to choose another plant from your garden."
 	},
 	"fingerpost": {

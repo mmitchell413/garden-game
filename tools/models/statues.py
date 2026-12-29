@@ -86,7 +86,7 @@ def carved(points, cuts):
 
 
 def face_lines(points, cuts):
-    """Lines given as (x, y) alone are drawn onto the front of the figure."""
+    """Lines given as (x, y) alone are drawn onto the front of the figure, and the others onto the skin nearest to them."""
     p, out = np.array(points), []
     for line, width, depth in cuts:
         if len(line[0]) == 2:
@@ -96,8 +96,16 @@ def face_lines(points, cuts):
                 near = np.linalg.norm(p[:, :2]-np.array(q), axis=1)
                 near = near < max(near.min()*1.5, .006)
                 line.append((q[0], q[1], p[near][:, 2].max()))
+        else:
+            line = [tuple(p[np.argmin(np.linalg.norm(p-np.array(q), axis=1))]) for q in (bend(line, 3) if len(line) > 2 else line)]
         out.append((line, width, depth))
     return out
+
+
+def front(m, x, y):
+    """How far the skin comes forward there."""
+    near = [p for p in m.points if abs(p[0]-x) < .016 and abs(p[1]-y) < .016]
+    return max(p[2] for p in near)
 
 
 def coat(points, ways, n, long, width, depth, where, seed):
@@ -202,12 +210,25 @@ def gnome_statue():
     cuts += [([around(a, .24, b+.215) for a in (i*tau/24 for i in range(25))], .05, .02), ([around(a, .205, b+.2) for a in (i*tau/24 for i in range(25))], .03, -.008)]
     cuts += [([around(a, .16, b+.735) for a in (i*tau/24 for i in range(25))], .012, .008)]
     cuts += [([(s*.095+dx, b+.065, .225), (s*.095+dx, b+.095, .13)], .007, .006) for s in (-1, 1) for dx in (-.02, .02)]
+    cuts += [([around(a, .25, b+.135) for a in (i*tau/24 for i in range(25))], .017, -.011)]
     sculpt(m, body, .0125, 24000, 3, GREY, cuts, .75)
+    # A buckle on his belt, and two buttons below it.
+    first = len(m.points)
+    y = b+.213
+    z = front(m, .035, y)-.004
+    ring = [(.035+.034*sx, y+.028*sy, z) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]
+    for p, q in zip(ring, ring[1:]):
+        reach = mul(unit(sub(q, p)), .007)
+        m.sweep([(sub(p, reach), .0085, 1), (add(q, reach), .0085, 1)], "c9c6b8", 8, Z)
+    m.sweep([((.035, y, z+.002), .006, 1), ((.069, y, z+.002), .006, 1)], "c9c6b8", 7, Z)
+    for by in (b+.165, b+.115):
+        ball(m, (.03, by, front(m, .03, by)), (.0145, .0145, .008), "c9c6b8", 14)
+    clean(m, first)
     # His spade is stone too.
     k = Relief()
-    s = [((.305, b+.03+.5*i/16, .205), .017, (1, 1.4, 1)) for i in range(2, 17)]
-    s += [((.25+.11*i/8, b+.545, .205), .019, (1.2, 1, 1)) for i in range(9)]
-    s += [((.305+.045*x, b+.0+.03*y, .205), .036, (1, 1, .38)) for x in (-1, 0, 1) for y in (0, 1, 2, 3) if not (y == 0 and x)]
+    s = [((.275, b+.03+.5*i/40, .215), .017, (1, 1.2, 1)) for i in range(4, 41)]
+    s += [((.22+.11*i/8, b+.545, .215), .019, (1.2, 1, 1)) for i in range(9)]
+    s += [((.275+.045*x, b+.0+.03*y, .215), .036, (1, 1, .38)) for x in (-1, 0, 1) for y in (0, 1, 2, 3) if not (y == 0 and x)]
     sculpt(k, s, .008, 1500, 5, GREY, (), .2)
     m.merge(k) if hasattr(m, "merge") else put(m, k, O)
     # A real flower grew in a crack.
@@ -304,7 +325,7 @@ def stone_crane():
             rod(m, [(s*.045, .165, z+.01), add((s*.045, .162, z+.01), around(a, .04)), add((s*.045, .15, z+.01), around(a, .085 if a < 3 else .055))], .0105, "c9ad5c", 7, end=.005)
     body = [((0, b, -.02), .13, (.92, .92, 1.25)), ((0, b+.035, .09), .112, (.92, .95, 1.1)), ((0, b-.015, -.16), .092, (.95, .8, 1.3))]
     body += both([((.07, b+.02, -.05+.0), .1, (.55, .85, 1.45)), ((.062, b-.01, -.2), .066, (.6, .75, 1.6))])
-    body += [((.035*x, b-.05-.02*k-.012*abs(x), -.26-.055*k), .046-.007*k, (.8, .7, 1.4)) for x in (-1.5, -.5, .5, 1.5) for k in range(4)]
+    body += [((.029*x, b-.045-.02*k-.01*abs(x), -.25-.05*k), .046-.0055*k, (.95, .62, 1.6)) for x in (-1.5, -.5, .5, 1.5) for k in range(5)]
     body += chain([(0, b+.06, .15), (0, b+.17, .225), (0, b+.3, .225), (0, b+.42, .17), (0, b+.52, .165), (0, b+.585, .2)], (.088, .058, .043, .036, .034, .038), 7)
     body += [((0, b+.6, .215), .05, (.88, .9, 1.15))]
     body += chain([(0, b+.595, .26), (0, b+.578, .33), (0, b+.556, .42)], (.024, .0165, .007), 6)
@@ -319,12 +340,16 @@ def stone_crane():
 
     def shade(q, way):
         # The red cap that cranes wear, worn thin by the rain.
-        if q.y > b+.628 and q.z > .17:
+        if q.y > b+.617 and .15 < q.z < .262:
             return mix(paint("b9493d"), paint("b3aba0"), .25+.3*noise.noise((q.x*40, q.y*40, q.z*40)))
         if .1 < q.y-b < .5 and q.z > .1:
             return .86
         return 1.0
     sculpt(m, body, .0095, 20000, 14, COOL, cuts, .5, .003, shade)
+    first = len(m.points)
+    for s in (-1, 1):
+        ball(m, (s*.0425, b+.606, .238), (.006, .0095, .0095), "33302f", 12)
+    clean(m, first)
     moss(m, (-.12, .15, -.08), .09, 9, .028)
     grass(m, ((-.32, .1), (.31, .08), (.05, -.27), (.12, .26)), .22)
     save(m, "stone_crane")
@@ -369,6 +394,11 @@ def mountain_goat():
             return .82
         return .84 if q.y < .4 and any(abs(q.x-x*1.05) < .06 and abs(q.z-z) < .08 and q.y < y+.035 for (x, z), y in legs.items()) else 1.08
     sculpt(m, body, .0125, 28000, 17, WARM, cuts, .5, .003, shade, hair=fur)
+    first = len(m.points)
+    for s in (-1, 1):
+        ball(m, (s*.0745, b+.393, .409), (.0095, .0135, .0155), "3a2f2c", 14)
+        ball(m, (s*.082, b+.399, .4145), (.003, .0042, .0042), "fff4e0", 8)
+    clean(m, first)
     # Somebody was afraid it would be cold up there.
     first = len(m.points)
     n = 60
@@ -412,12 +442,28 @@ def driftwood_whale():
         drift(b, [(-.7, y+.22, .0), (-.77, y+.29, .1*s), (-.87, y+.33, .21*s), (-.97, y+.31, .3*s)], (.04, .072, .06, .012), s+6, 0, .3, (.4, 1, 0), 14, twist=.3)
         # A shell and a dark pebble for an eye.
         q = len(b.points)
-        at = (.43, y+.055, .232*s)
+        at = (.43, y+.055, .22*s)
         scallop(b, add(at, (0, -.036, -.008*s)), (0, 0, s), (0, 1, 0), .072, ("f3e6cf", "d8b48c"))
         ball(b, add(at, (.0, .0, .014*s)), (.021, .021, .012), "2c2629", 16)
         ball(b, add(at, (.007, .007, .0245*s)), (.0055, .0055, .003), "fff4e0", 8)
-        rod(b, bend([(.615, y-.035, .08*s), (.55, y-.055, .185*s), (.45, y-.05, .235*s), (.38, y-.015, .24*s)], 5), .009, "5b4a44", 7, end=.004)
         plainly(b, q)
+    # One smile goes around its nose, laid on the wood.
+    skin = np.array(b.points)
+    smile = []
+    for x, dy, z in bend([(.4, .0, -.3), (.47, -.045, -.27), (.58, -.06, -.2), (.68, -.05, -.09), (.72, -.045, 0), (.68, -.05, .09), (.58, -.06, .2), (.47, -.045, .27), (.4, .0, .3)], 5):
+        out = np.array((x-.38, 0, z))
+        out /= np.linalg.norm(out)
+        # The farthest wood that way, at this height.
+        off = skin-np.array((.38, y+dy, 0))
+        along = off @ out
+        side = np.linalg.norm(off-along[:, None]*out, axis=1)
+        at = along[(side < .03) & (along > 0)].max()
+        smile.append((.38+out[0]*at, y+dy, out[2]*at))
+    for _ in range(2):
+        smile = smile[:1]+[tuple((np.array(a)+2*np.array(c)+np.array(e))/4) for a, c, e in zip(smile, smile[1:], smile[2:])]+smile[-1:]
+    q = len(b.points)
+    rod(b, smile, .0115, "5b4a44", 8, end=.005, curve=False)
+    plainly(b, q)
     # Cord holds the tail on.
     wound(b, (-.625, y+.13, 0), (-1, .9, 0), .058, .009, 5)
     # The spout, of thin willow that curls over, with drops of sea glass.
@@ -460,6 +506,13 @@ def plant_marker():
     leaf(m, (-.012, y-.15, .02), (-.8, .4, .4), .052, LEAF[1], .2)
     grass(m, ((.05, .03), (-.06, -.02)), .11)
     save(m, "plant_marker")
+    # What is painted on it while nothing grows nearby.
+    m = Relief()
+    for s, k, size in ((-1, 0, .075), (1, 1, .085)):
+        shaped(m, [(s*(.012+size*t), .012+size*(.55*t+w*sin(pi*t)**.8)) for w, ts in ((.33, range(13)), (-.22, range(11, 0, -1))) for t in (q/12 for q in ts)], 0, .004, LEAF[k], .0015)
+    m.sweep([((.004*sin(q), -.075+.017*q, .002), .0055, 1) for q in range(6)], LEAF[1], 7, Z)
+    clean(m)
+    hung(m, "plant_marker_sprout", .6)
 
 
 def fingerpost():
@@ -529,6 +582,7 @@ def chalkboard():
 
 
 def ring_(x, y, r, a0=0, a1=tau, n=26, wide=1.0):
+    n = max(n, int((22 if r < .02 else 42)*abs(a1-a0)/tau)+1)
     return [(x+r*wide*cos(a0+(a1-a0)*i/n), y+r*sin(a0+(a1-a0)*i/n)) for i in range(n+1)]
 
 
@@ -543,11 +597,11 @@ def chalk_drawings():
     wavy = lambda y, x0, x1, h=.012, c=W: (c, [(x0+(x1-x0)*i/24, y+h*sin(i*.8)) for i in range(25)])
     pictures = [
         sun(0, .01, .06)+smile(0, .005, .03),
-        [(W, cloud()), (W, cloud(-.03, -.055, .55))],
+        [(W, cloud()), (W, cloud(.035, -.095, .5))],
         [(W, cloud(0, .06, .8))]+[wavy(-.02-.03*i, -.12+.02*(i % 2), .1+.02*(i % 2)) for i in range(4)],
         [(W, cloud())]+drops(4, .022),
         [(W, cloud())]+drops(6, .055),
-        [(W, cloud()), (G, [(.01, -.03), (-.025, -.075), (.008, -.075), (-.02, -.13)])]+drops(2, .05),
+        [(W, cloud()), (G, [(.018, -.03), (-.03, -.082), (.02, -.08), (-.018, -.14)])]+drops(2, .05),
         [(W, [(-.13, .035), (.05, .035)]+ring_(.05, .07, .035, -pi/2, pi*.9, 16)), (W, [(-.1, 0), (.1, 0)]+ring_(.1, -.03, .03, pi/2, -pi*.9, 16)), (W, [(-.13, -.035), (.02, -.035)]+ring_(.02, -.06, .025, pi/2, -pi*.9, 14)), (L, [(-.09, .085), (-.06, .1), (-.03, .085), (-.06, .07), (-.09, .085)])],
         [(W, cloud())]+[(B, ring_(-.08+.05*i, -.07-.03*(i % 2), .012, n=12)) for i in range(4)],
         [(W, cloud(0, .06, .8))]+flake(-.07, -.04, .026)+flake(.01, -.075, .03)+flake(.085, -.035, .024),
@@ -555,17 +609,28 @@ def chalk_drawings():
         # A gnome who says hello, a fish, a pot of tea, a sleeping cat, a bee and a heart.
         [(P, [(-.075, .022), (-.05, .06), (-.02, .11), (.02, .145), (.055, .135), (.03, .1), (.05, .06), (.075, .022)]), (P, [(-.085, .018)]+[(-.085+.17*i/12, .012-.012*sin(pi*i/12)) for i in range(13)]), (W, [(-.062, .0), (-.072, -.03), (-.06, -.068), (-.03, -.1), (.0, -.122), (.03, -.1), (.06, -.068), (.072, -.03), (.062, .0)]), (P, ring_(0, -.018, .016)), (W, ring_(-.03, -.012, .004, n=8)), (W, ring_(.03, -.012, .004, n=8)), (W, ring_(0, -.044, .024, -pi*.9, -pi*.1, 10)), (W, [(-.03, -.066), (-.02, -.09)]), (W, [(.03, -.066), (.02, -.09)])],
         [(B, ring_(-.01, 0, .05, .35, tau-.35, 30, 1.7)), (B, [(.07, .017), (.13, .05), (.115, 0), (.13, -.05), (.07, -.017)]), (W, ring_(-.055, .012, .007, n=10)), (B, ring_(-.03, 0, .035, -.9, .9, 8)), (W, ring_(-.115, .05, .008, n=10)), (W, ring_(-.13, .08, .011, n=12))],
-        [(W, ring_(0, -.02, .062, pi*.62, pi*2.38, 30, 1.15)), (W, [(-.045, .036), (.045, .036)]), (W, ring_(0, .049, .01, n=12)), (W, [(.065, -.03), (.1, .0), (.115, .04)]), (W, ring_(-.085, -.015, .03, pi*.45, pi*1.55, 14)), (P, ring_(0, -.02, .02, n=14)), (W, [(.03+.0, .075), (.022, .095), (.036, .11), (.028, .13)])],
-        [(W, ring_(.01, -.03, .055, -.1, pi*1.02, 24, 1.6)), (W, [(-.085, -.035), (-.09, -.06), (.095, -.06), (.098, -.035)]), (W, ring_(-.075, -.025, .036, n=22)), (W, [(-.105, .0), (-.108, .035), (-.086, .01)]), (W, [(-.064, .01), (-.045, .036), (-.045, .0)]), (P, ring_(-.09, -.02, .008, -pi, 0, 6)), (P, ring_(-.062, -.02, .008, -pi, 0, 6)), (B, [(-.02, .06), (.01, .06), (-.02, .035), (.01, .035)]), (B, [(.035, .105), (.075, .105), (.035, .07), (.075, .07)])],
-        [(G, ring_(0, -.01, .042, n=26, wide=1.45)), (W, [(-.02, .03), (-.02, -.05)]), (W, [(.012, .032), (.012, -.052)]), (W, ring_(-.015, .062, .028, -.6, pi+.4, 14)), (W, ring_(.03, .056, .024, -.9, pi, 14)), (G, [(-.052, .018), (-.075, .05)]), (W, ring_(-.042, .0, .004, n=8))]+[(W, [(.075+.022*i, -.03+.03*sin(i*1.3)), (.085+.022*i, -.03+.03*sin(i*1.3+.6))]) for i in range(3)],
+        [(W, ring_(0, -.02, .062, pi*.62, pi*2.38, 30, 1.15)), (W, [(-.045, .036), (.045, .036)]), (W, ring_(0, .049, .01, n=12)), (W, [(.066, -.045), (.092, -.02), (.106, .02), (.122, .036)]), (W, [(.071, -.008), (.085, .012), (.094, .034), (.122, .036)]), (W, ring_(-.07, -.018, .036, pi*.36, pi*1.64, 14)), (P, ring_(0, -.02, .02, n=14)), (W, [(.03+.0, .075), (.022, .095), (.036, .11), (.028, .13)])],
+        [(W, ring_(.01, -.03, .055, -.1, pi*.74, 24, 1.6)), (W, [(-.05, -.06), (.02, -.062), (.085, -.06), (.097, -.036)]), (W, [(.097, -.036), (.128, -.03), (.132, .0), (.112, .012)]), (W, ring_(-.075, -.025, .036, n=22)), (W, [(-.105, .0), (-.108, .035), (-.086, .01)]), (W, [(-.064, .01), (-.045, .036), (-.045, .0)]), (P, ring_(-.09, -.02, .008, -pi, 0, 6)), (P, ring_(-.062, -.02, .008, -pi, 0, 6)), (B, [(-.02, .06), (.01, .06), (-.02, .035), (.01, .035)]), (B, [(.035, .105), (.075, .105), (.035, .07), (.075, .07)])],
+        [(G, ring_(0, -.01, .042, n=26, wide=1.45)), (W, [(-.02, .03), (-.02, -.05)]), (W, [(.012, .032), (.012, -.052)]), (W, ring_(-.015, .062, .028, -.6, pi+.4, 14)), (W, ring_(.03, .056, .024, -.9, pi, 14)), (W, [(-.05, .02), (-.062, .044), (-.082, .05)]), (W, [(-.034, .028), (-.04, .058), (-.056, .072)]), (W, ring_(-.042, .0, .004, n=8))]+[(P, [(.07+.07*sin(q), -.055-.05*(1-cos(q))*.9+.02*q) for q in (.55*i, .55*i+.17, .55*i+.33)]) for i in range(5)],
         [(P, [(.0, -.09)]+[(.1*(sin(q)**3), .085*(.8125*cos(q)-.3125*cos(2*q)-.125*cos(3*q)-.0625*cos(4*q))+.01) for q in (pi+.25+(tau-.5)*i/36 for i in range(37))]+[(.0, -.09)]), (W, ring_(-.035, .035, .02, pi*.5, pi, 8))],
     ]
     for i, lines in enumerate(pictures):
         m = Relief()
         for k, (color, line) in enumerate(lines):
-            path = [(1.35*x, 1.35*y, .0) for x, y in line]
-            m.sweep([(p, .0052*(1+.22*sin(3*j+k)), .95+.08*sin(5*j)) for j, p in enumerate(path)], color, 5, Z)
-        m.points = [(p[0], p[1], .35*p[2]) for p in m.points]
+            path = [(1.62*x, 1.62*y, .0) for j, (x, y) in enumerate(line) if not j or abs(x-line[j-1][0])+abs(y-line[j-1][1]) > 1e-5]
+            # A new stroke begins at every sharp corner, or the line would pinch there.
+            strokes = [path[:1]]
+            for j in range(1, len(path)):
+                strokes[-1].append(path[j])
+                if j+1 < len(path):
+                    a, b = unit(sub(path[j], path[j-1])), unit(sub(path[j+1], path[j]))
+                    if sum(p*q for p, q in zip(a, b)) < .7:
+                        strokes.append(path[j:j+1])
+            for stroke in strokes:
+                a, b = unit(sub(stroke[1], stroke[0])), unit(sub(stroke[-1], stroke[-2]))
+                stroke = [sub(stroke[0], mul(a, .003))]+stroke+[add(stroke[-1], mul(b, .003))]
+                m.sweep([(p, .0074*(.55 if j in (0, len(stroke)-1) else 1+.13*sin(1.3*j+k)), .95+.07*sin(2.1*j)) for j, p in enumerate(stroke)], color, 6, Z)
+        m.points = [(p[0], p[1], .16*p[2]) for p in m.points]
         clean(m)
         hung(m, "chalk_%d" % i, 1)
 
@@ -603,7 +668,12 @@ def hanging_sign():
     plainly(m, first)
     for s in (-1, 1):
         for q in range(2):
-            twist(m, bend([(s*.15, -.125, .018*(1-2*q)), (s*.15, -.05, .034*(1-2*q)), (s*.15, .02, .034*(1-2*q)), (s*.15, .075, 0)], 4), .0065, "b98f4c", 24)
+            twist(m, bend([(s*.15, -.165, .021*(1-2*q)), (s*.15, -.11, .027*(1-2*q)), (s*.15, -.05, .034*(1-2*q)), (s*.15, .02, .034*(1-2*q)), (s*.15, .075, 0)], 4), .0065, "b98f4c", 24)
+    first = len(m.points)
+    for s in (-1, 1):
+        for z in (-1, 1):
+            ball(m, (s*.15, -.165, .021*z), (.0135, .0135, .009), BRASS, 12)
+    clean(m, first)
     hung(m, "hanging_sign_board", 1.42)
     sign_pictures()
 
@@ -640,7 +710,9 @@ def sign_pictures():
             m.sweep([((x+.006*(1-(t/4-1)**2), -.012+h*(t/4-1), .022+.013*(1-(t/4-1)**2)), .009, 1) for t in range(9)], "57413a", 7, Z)
         ball(m, (-.066, 0, .03), (.007, .008, .005), "3a2c2a", 10)
         for s in (0, 1):
-            rod(m, bend([(-.07, .03, .015), (-.095, .06, .018), (-.115+.02*s, .07+.015*s, .018)], 4), .004, "57413a", 6)
+            tip = (-.135+.055*s, .062+.03*s, .018)
+            rod(m, bend([(-.07+.012*s, .024+.008*s, .015), (-.092+.018*s, .05+.012*s, .018), tip], 4), .0042, "57413a", 6)
+            ball(m, tip, (.0075, .0075, .006), "57413a", 8)
 
     def moon_(m):
         # A crescent does not reach around its middle, so it is made of short lengths.
@@ -679,6 +751,7 @@ def sign_pictures():
         bloom(m, (-.036, .158, .018), Z, .026, "f6cf5c", sides=16)
         bloom(m, (.0, .14, .018), Z, .021, "f0a3a8", sides=16)
         rod(m, [(-.002, .11, .012), (.0, .135, .014)], .0045, "7da04a", 6)
+        m.points = [(.84*p[0]-.012, .84*p[1]-.018, p[2]) for p in m.points]
 
     for i, draw in enumerate((strawberry_, teapot_, bee_, moon_, fish_, tulip_, toadstool_, boot_)):
         m = Relief()

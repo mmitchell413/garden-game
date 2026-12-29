@@ -301,8 +301,13 @@ func _test_signs() -> void:
 	_equal(SetToys.why_not(garden, marker), "", "it can show something else")
 	var shown: Array[String] = []
 	for i in 4:
-		shown.append(SignDecor.next_plant(garden, shown[-1] if shown else ""))
-	_equal(shown, ["basil", "carrot", "tomato", ""] as Array[String], "every plant takes a turn, then its neighbor again")
+		piece["shows"] = SignDecor.next_plant(garden, piece)
+		shown.append(piece["shows"])
+	_equal(shown, ["carrot", "tomato", "", "carrot"] as Array[String], "every other plant takes a turn, then its neighbor again")
+	piece["shows"] = "tomato"
+	garden.take_back(marker)
+	garden.decorate("plant_marker", _on_lawn(0, 0), _on_lawn(0, 0), 0.0, false)
+	_equal(garden.layout.pieces[garden.layout.next_id - 1].get("shows"), "tomato", "what was chosen is still on it when it is unpacked")
 	garden.plants.clear()
 
 
@@ -666,9 +671,9 @@ func _test_keeping() -> void:
 func _test_packing() -> void:
 	var garden := Garden.new()
 	garden.market.nights = 60
-	for id: String in ["topiary_hare", "wishing_branch"]:
+	for id: String in ["topiary_hare", "wishing_branch", "chalkboard", "hanging_sign"]:
 		var piece := _put_down(garden, id, _on_lawn(0, 0))
-		garden.layout.pieces[piece]["step"] = 4 if id == "wishing_branch" else 0
+		garden.layout.pieces[piece]["step"] = 0 if id == "topiary_hare" else 4
 		if id == "topiary_hare":
 			garden.layout.pieces[piece]["since"] = 10
 		garden.take_back(piece)
@@ -677,7 +682,7 @@ func _test_packing() -> void:
 		garden.market.nights = 65
 		garden.decorate(id, _on_lawn(1, 0), _on_lawn(1, 0), 0.0, false)
 		var again := garden.layout.pieces[garden.layout.next_id - 1]
-		_equal(again.get("step", 0), 4 if id == "wishing_branch" else 0, "%s has what hung on it" % id)
+		_equal(again.get("step", 0), 0 if id == "topiary_hare" else 4, "%s has what hung on it" % id)
 		if id == "topiary_hare":
 			_equal(65 - again["since"], 50, "and is as old as before")
 		_check(not garden.market.packed.has(id), "which is only used once")

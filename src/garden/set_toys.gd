@@ -107,11 +107,13 @@ static func kept_step(piece: Dictionary) -> int:
 
 ## What a piece remembers goes along when it is packed up, and comes back with it.
 static func pack(garden: Garden, piece: Dictionary) -> void:
-	if piece["kind"] in GROWS or piece["kind"] == "wishing_branch" or piece.has("paint"):
+	if piece["kind"] in GROWS or piece["kind"] == "wishing_branch" or piece.has("paint") or piece.get("shows", "") != "" or (piece["kind"] in ["chalkboard", "hanging_sign"] and kept_step(piece)):
 		var kept: Array = garden.market.packed.get(piece["kind"], [])
 		kept.append({"age": maxi(garden.market.nights - int(piece.get("since", garden.market.nights)), 0), "step": kept_step(piece)})
 		if piece.has("paint"):
 			kept[-1]["paint"] = piece["paint"]
+		if piece.get("shows", "") != "":
+			kept[-1]["shows"] = piece["shows"]
 		garden.market.packed[piece["kind"]] = kept
 
 
@@ -125,6 +127,8 @@ static func unpack(garden: Garden, piece: Dictionary) -> void:
 		piece["since"] = garden.market.nights - before["age"]
 	if before.has("paint") and not piece.has("paint"):
 		piece["paint"] = before["paint"]
+	if before.has("shows"):
+		piece["shows"] = before["shows"]
 	if before["step"]:
 		piece["step"] = before["step"]
 
@@ -201,8 +205,8 @@ static func why_not(garden: Garden, id: int) -> String:
 			if water_near(garden, piece).is_empty():
 				return "Move the bowl closer to a pond to sail these"
 		"plant_marker":
-			if garden.plants.is_empty():
-				return "Plant something, and its picture can go on here"
+			if piece.get("shows", "") == "" and SignDecor.next_plant(garden, piece) == "":
+				return "Plant something, and its picture can go on here" if garden.plants.is_empty() else "Grow something else too, and you can choose what this shows"
 		"wishing_branch":
 			if piece.get("wished", -1) == garden.market.nights and kept_step(piece) <= MOST_WISHES:
 				return "Today's wish is tied on. Come back tomorrow for another."
@@ -254,8 +258,8 @@ static func prompt(garden: Garden, id: int, step: int, cue: int, can_paint := tr
 		"sprinkler_flower":
 			return use + ("Turn the water off" if step else "Turn the water on")
 		"plant_marker":
-			var next := SignDecor.next_plant(garden, piece.get("shows", ""))
-			return use + ("Show whatever grows beside it" if next == "" else "Show %s" % Species.find(next).plural)
+			var next := SignDecor.next_plant(garden, piece)
+			return use + ("Show whatever grows beside it" if next == "" else "Show %s" % Species.find(next).title)
 		"chalkboard":
 			return use + ("Wipe it, and chalk up the weather" if step == CHALKINGS - 1 else "Chalk up something else")
 		"hanging_sign":
@@ -284,7 +288,7 @@ static func follow_up(garden: Garden, id: int, step: int) -> Dictionary:
 	if piece["kind"] in DOORS:
 		patch = FairyCorner.call_at(garden, id)
 	elif piece["kind"] == "plant_marker":
-		piece["shows"] = SignDecor.next_plant(garden, piece.get("shows", ""))
+		piece["shows"] = SignDecor.next_plant(garden, piece)
 	elif piece["kind"] in KEEPS:
 		piece["step"] = step
 		if piece["kind"] == "wishing_branch":
