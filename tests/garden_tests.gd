@@ -2714,9 +2714,28 @@ func _decorate_room(gnome: Gnome, press: InputEventAction) -> void:
 	builder._unhandled_input(press)
 	builder._unhandled_input(release)
 	_equal(Session.garden.layout.pieces.size(), count, "a click where two panels meet buys nothing")
+	_test_kept_options(builder)
 	await _paper_room(gnome, press)
 	_paint_room(gnome, press)
 	builder.close()
+
+
+## The plans ask what can be placed many times a frame, so the answer is kept until it changes.
+func _test_kept_options(builder: Builder) -> void:
+	var market := Session.garden.market
+	var before := builder.options()
+	_check(is_same(before, builder.options()), "the pieces to choose from are not sorted again and again")
+	var new_kind: PieceKind = PieceKind.in_group("decor").filter(func(kind: PieceKind) -> bool:
+		return kind.is_craft_only() and kind.goes_inside and not kind.has_choice() and market.has_plan(kind.id) and not kind in before)[0]
+	market.store(new_kind.id, 1)
+	_check(new_kind in builder.options(), "something just crafted can be chosen at once")
+	var chosen := builder._choices[6]
+	builder._choices[6] = new_kind.id
+	_equal(builder.kind(), new_kind, "and is what goes down")
+	market.store(new_kind.id, -1)
+	_check(new_kind in builder.options(), "the last one placed stays chosen")
+	builder._choices[6] = chosen
+	_check(not new_kind in builder.options() and builder.kind() != new_kind, "until something else is")
 
 
 func _paint_room(gnome: Gnome, press: InputEventAction) -> void:
