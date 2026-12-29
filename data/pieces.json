@@ -1099,6 +1099,46 @@
 		"name": "overflow barrel", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.07, "foot": [0.68, 0.8],
 		"cost": 0, "craft": {"wood": 5, "willow": 1, "clay": 1}, "note": "Catches the rain. Turn the tap and the whole rain run beside it flows for a while."
 	},
+	"tiered_fountain": {
+		"name": "tiered fountain", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.62, "foot": [1.86, 1.86],
+		"cost": 0, "craft": {"stone": 12, "clay": 4}, "note": "Water wells up from a stone lily and spills from bowl to bowl. The heart of a tidy garden."
+	},
+	"reflecting_pool": {
+		"name": "reflecting pool", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 0.36, "foot": [2.56, 1.26],
+		"cost": 0, "craft": {"stone": 12}, "note": "Still enough to hold the moon at night. Three goldfish have moved in."
+	},
+	"water_channel": {
+		"name": "water channel", "group": "decor", "layer": "decor", "placing": "line", "shelf": "stone", "fence": true, "outdoors": true, "tall": 0.15, "foot": [1.6, 0.5],
+		"cost": 0, "craft": {"stone": 2}, "note": "Drag a row to lead water across the lawn. It turns corners through small round pools."
+	},
+	"lily_tub": {
+		"name": "lily tub", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.0, "foot": [0.98, 0.98],
+		"cost": 0, "craft": {"wood": 4, "clay": 1}, "note": "Half a barrel of water lilies. They open in the morning and close for the night."
+	},
+	"hand_pump": {
+		"name": "hand pump", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.44, "foot": [1.9, 0.64], "paint": true,
+		"cost": 0, "craft": {"wood": 5, "stone": 3}, "note": "Work the handle and watch the trough fill. Three good pumps will do it."
+	},
+	"clam_fountain": {
+		"name": "clam fountain", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 0.95, "foot": [1.3, 1.16],
+		"cost": 0, "craft": {"shells": 6, "stone": 4}, "note": "A shell as wide as a gnome's hat is tall, with a pearl that nobody has claimed."
+	},
+	"spout_basin": {
+		"name": "bamboo spout basin", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.0, "foot": [1.2, 1.06],
+		"cost": 0, "craft": {"bamboo": 3, "stone": 5}, "note": "A thin stream into a mossy bowl. The ladle is there for thirsty guests."
+	},
+	"log_spring": {
+		"name": "log trough spring", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.32, "foot": [2.1, 0.66],
+		"cost": 0, "craft": {"wood": 7, "stone": 3}, "note": "Cold mountain water, a hollow log, and a small roof so the spring stays dry."
+	},
+	"little_waterfall": {
+		"name": "little waterfall", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.3, "foot": [1.8, 1.6],
+		"cost": 0, "craft": {"stone": 16, "clay": 2}, "note": "Two drops and a pool, with ferns in every crack. It looks as if it was always there."
+	},
+	"arched_bridge": {
+		"name": "arched bridge", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.0, "foot": [1.06, 2.4], "paint": true,
+		"cost": 0, "craft": {"wood": 9, "willow": 2}, "note": "Up one side and down the other. A water channel fits underneath."
+	},
 	"topiary_snail": {
 		"name": "box snail", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "yard", "outdoors": true, "tall": 1.08, "foot": [0.96, 0.72],
 		"cost": 0, "craft": {"willow": 3, "wood": 2}, "note": "A willow frame today. The hedge needs about two months to become a snail."

@@ -33,12 +33,15 @@ func _ready() -> void:
 	_test_styles()
 	_test_buildings()
 	_test_planters()
+	_test_water()
 	Session.start_solo(GnomeProfile.create("Moss", 0))
 	_world = World.new()
 	add_child(_world)
 	_world.enter()
 	await _frames(4)
 	await _test_walking_in()
+	await _test_bridge()
+	await _test_running_water()
 	await _test_playing()
 	await _test_every_season()
 	await _test_zen()
@@ -218,6 +221,105 @@ func _test_planters() -> void:
 
 
 ## In through the door of every building and up its step, and no further than its back wall.
+## Ten water features, and the water channel that runs below a bridge.
+func _test_water() -> void:
+	_equal(WaterDecor.FEATURES.size(), 10, "ten water features")
+	for id in WaterDecor.FEATURES:
+		var kind := PieceKind.find(id)
+		_check(kind and not kind.craft.is_empty() and kind.cost == 0 and not kind.goes_inside, id + " is made for the garden")
+		_check(ToolIcons.item(id) != null, id + " has a picture")
+		_put_down(Garden.new(), id, _on_lawn(0, 0))
+	for bridge_first: bool in [true, false]:
+		for turn: float in [0.0, 0.6]:
+			var garden := Garden.new()
+			for id: String in ["arched_bridge", "water_channel"] if bridge_first else ["water_channel", "arched_bridge"]:
+				var piece := DecorSpots.create(PieceKind.find(id), _on_lawn(0, 0), turn, false)
+				garden.market.store(id, 1)
+				_equal(garden.why_not_decorate([piece]), "", "%s fits with a bridge over water, turned %.1f" % [id, turn])
+				garden.decorate(id, piece["stand"], piece["stand"], turn, false)
+	var crossed := Garden.new()
+	_put_down(crossed, "arched_bridge", _on_lawn(0, 0))
+	_check(_why_not(crossed, "water_channel", _on_lawn(0, 1.0), false) != "", "no channel through the foot of a bridge")
+	_check(_why_not(crossed, "lily_tub", _on_lawn(0, 0), false) != "", "no tub below a bridge")
+
+
+## A gnome goes up one side of the bridge and down the other.
+func _test_bridge() -> void:
+	var gnome := _world.own_gnome()
+	var middle := _on_lawn(0, 1.0)
+	for id: String in ["water_channel", "arched_bridge"]:
+		Session.garden.market.store(id, 1)
+		Session.decorate(id, middle, middle, 0.0, false)
+	await _frames(3)
+	gnome.stand_at(middle + Vector3(0.0, 0.05, 1.9))
+	gnome.face(0.0)
+	await _frames(4)
+	var highest := 0.0
+	Input.action_press("move_forward")
+	for i in 110:
+		await _frames(1)
+		highest = maxf(highest, gnome.position.y - middle.y)
+	Input.action_release("move_forward")
+	_check(highest > 0.38 and highest < 0.62, "over the top of the bridge: %.2f" % highest)
+	_check(gnome.position.z < middle.z - 1.2, "and off it on the other side: %.2f" % (gnome.position.z - middle.z))
+	# Sideways across the channel, beside the bridge.
+	gnome.stand_at(middle + Vector3(0.68, 0.05, 0.7))
+	await _frames(4)
+	Input.action_press("move_forward")
+	await _frames(40)
+	Input.action_release("move_forward")
+	_check(gnome.position.z < middle.z - 0.3, "a step across the channel: %.2f" % (gnome.position.z - middle.z))
+	gnome.stand_at(_on_lawn(-6, 0))
+	for id in Session.garden.layout.pieces.keys():
+		if Session.garden.layout.pieces[id]["kind"] in ["water_channel", "arched_bridge"]:
+			Session.take_back(id)
+	await _frames(3)
+
+
+func _decor_of(id: int) -> WaterDecor:
+	for one in _world.find_children("*", "", true, false):
+		if one is WaterDecor and one._id == id:
+			return one
+	return null
+
+
+## Lilies keep hours, channels end in one pool each, and the pump fills its trough.
+func _test_running_water() -> void:
+	var garden := Session.garden
+	var was := Session.clock.hour
+	var tub := _put_down(garden, "lily_tub", _on_lawn(0, 0))
+	var first := _put_down(garden, "water_channel", _on_lawn(0, 2.0))
+	var second := _put_down(garden, "water_channel", _on_lawn(1.6, 2.0))
+	garden.market.store("water_channel", 1)
+	var corner := _on_lawn(2.4, 2.8)
+	garden.decorate("water_channel", corner, corner, PI / 2.0, false)
+	var third := garden.layout.next_id - 1
+	var pump := _put_down(garden, "hand_pump", _on_lawn(-2.4, 0))
+	Session.garden_replaced.emit()
+	await _frames(3)
+	for hour: float in [12.0, 23.0]:
+		Session.clock.hour = hour
+		var lilies := _decor_of(tub)
+		lilies._check()
+		_equal(lilies._parts[1].visible, hour < 18.0, "lilies are open at noon and not at night: %.0f" % hour)
+		_equal(lilies._parts[2].visible, hour > 18.0, "and shut at night: %.0f" % hour)
+	Session.clock.hour = was
+	var pools := [first, second, third].map(func(id: int) -> int:
+		var channel := _decor_of(id)
+		channel._check()
+		return channel._caps.filter(func(cap: Node3D) -> bool: return cap.visible).size())
+	_equal(pools, [1, 1, 1], "a pool at each end and one in the corner, but none in a straight run")
+	for i in 5:
+		_check(_play(pump), "the pump can be worked")
+		_equal(garden.layout.pieces[pump].get("step"), mini(i + 1, SetToys.TROUGH_FULL), "the trough fills: %d" % i)
+		for k in 20:
+			_skip_ahead()
+	for id: int in [tub, first, second, third, pump]:
+		Session.take_back(id)
+	Session.games.clear()
+	await _frames(3)
+
+
 func _test_walking_in() -> void:
 	var gnome := _world.own_gnome()
 	Controls.simulate_mouse = true

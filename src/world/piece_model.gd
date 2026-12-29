@@ -55,11 +55,12 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"honey_lamp", "moon_sconce",
 	"log_gate", "iron_gate", "driftwood_gate", "bamboo_gate", "stone_gate",
 	"potting_shed", "covered_bench", "pergola", "gazebo", "greenhouse", "beach_hut", "tea_house", "mountain_shelter",
-	"log_trough", "flower_basket", "pedestal_urn", "square_tub", "rowboat_planter", "pot_stand", "stone_sink", "flower_box"]
+	"log_trough", "flower_basket", "pedestal_urn", "square_tub", "rowboat_planter", "pot_stand", "stone_sink", "flower_box",
+	"tiered_fountain", "reflecting_pool", "lily_tub", "hand_pump", "clam_fountain", "spout_basin", "log_spring", "little_waterfall", "arched_bridge"]
 ## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
 ## except where one fills a whole panel.
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
-	"bamboo_screen": 0.8, "pebble_path": 0.8, "twig_fence": 0.4, "reed_screen": 0.8, "rain_gutter": 0.8, "lantern_line": DecorSpots.PANEL, "acorn_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL,
+	"bamboo_screen": 0.8, "pebble_path": 0.8, "twig_fence": 0.4, "reed_screen": 0.8, "rain_gutter": 0.8, "water_channel": 0.8, "lantern_line": DecorSpots.PANEL, "acorn_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL,
 	"log_rails": DecorSpots.PANEL, "iron_railings": DecorSpots.PANEL, "rope_posts": DecorSpots.PANEL, "box_hedge": DecorSpots.PANEL, "bamboo_hoops": 0.8, "river_stones": 0.8}
 const FLAME := preload("res://assets/models/structures/fire_flame.glb")
 const CANDLE_FLAME := preload("res://assets/models/structures/candle_flame.glb")

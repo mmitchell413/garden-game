@@ -27,6 +27,8 @@ const FAR_APART := 7.0
 const LEVEL := 0.16
 ## How far above or below the ground a floor to stand on can be, such as a bridge.
 const HIGHEST := 3.2
+## How much of the length of an arched bridge has room for water below it.
+const UNDER_ARCH := 1.5
 const LOWEST := -0.5
 ## Something this far above the ground stands on boards or a rock.
 const RAISED := 0.2
@@ -428,10 +430,19 @@ static func why_no_room(garden: Garden, piece: Dictionary, along: Array[int]) ->
 			var are_panels := kind.placing == PieceKind.Placing.LINE and there.placing == kind.placing
 			if flat(other["stand"]).distance_to(foot.middle) > PANEL * (0.3 if are_panels else 0.6):
 				continue
-		if is_on(piece, other) or is_within(other, piece):
+		if is_on(piece, other) or is_within(other, piece) or _passes_under(piece, other) or _passes_under(other, piece):
 			continue
 		return "There is already %s here" % there.with_article()
 	return ""
+
+
+## Whether a water channel runs through below an arched bridge, clear of both of its ends.
+static func _passes_under(low: Dictionary, bridge: Dictionary) -> bool:
+	if low["kind"] != "water_channel" or bridge["kind"] != "arched_bridge":
+		return false
+	var across := foot_of(bridge)
+	var arch_room := Foot.new(across.middle, Vector2(across.half.x * 2.0 + 2.0 * LONGEST_PANEL, UNDER_ARCH), across.turn)
+	return Array(foot_of(low).grown(-LEEWAY).corners()).all(func(corner: Vector2) -> bool: return arch_room.has_point(corner))
 
 
 ## Whether the raised floor of a building would swallow this.

@@ -911,6 +911,11 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			Props.add_box(body, Vector3(piece["length"], 0.56, 0.12), Vector3.UP * 0.28)
 		"reed_screen":
 			Props.add_box(body, Vector3(piece["length"], 1.2, 0.14), Vector3.UP * 0.6)
+		"arched_bridge":
+			WaterDecor.make_bridge(body)
+		"water_channel":
+			# Low enough to step across.
+			pass
 		"rain_gutter":
 			Props.add_box(body, Vector3(piece["length"], 0.7, 0.2), Vector3.UP * 0.35)
 		"twig_fence", "pebble_path":
