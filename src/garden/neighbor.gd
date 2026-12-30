@@ -21,7 +21,12 @@ var look := {}
 var hello := ""
 ## What they say about their wares.
 var tips: Array = []
-var thanks := ""
+var thanks: Array = []
+## Said when you put something off. Nothing here is ever urgent.
+var later: Array = []
+## Ways to ask for a favor, with "what" and "why" in curly brackets, or "What" and "Why" to
+## begin a sentence.
+var asks: Array = []
 ## What a neighbor wants something for, such as "for a soup".
 var reasons: Array = []
 
@@ -59,6 +64,8 @@ static func _load() -> void:
 		neighbor.tips = entry["tips"]
 		neighbor.thanks = entry["thanks"]
 		neighbor.reasons = entry["reasons"]
+		neighbor.later = entry["later"]
+		neighbor.asks = entry["asks"]
 		_all[neighbor_id] = neighbor
 
 
@@ -72,5 +79,20 @@ func bond_words(market: Market) -> String:
 func request_text(market: Market) -> String:
 	var request := market.requests[id]
 	var count := Species.find(request["species"]).count_text(request["count"])
-	var reason: String = reasons[hash("%s%d" % [request["species"], request["coins"]]) % reasons.size()]
-	return "Might you spare %s %s? Whenever suits." % [count.to_lower(), reason]
+	var luck := hash("%s%d" % [request["species"], request["coins"]])
+	var why: String = reasons[luck % reasons.size()]
+	return (asks[luck / 7 % asks.size()] as String).format({"what": count.to_lower(), "What": Species.capitalized(count), "why": why, "Why": Species.capitalized(why)})
+
+
+## How a favor stands: what is in the basket, and what they give for it.
+static func request_terms(request: Dictionary, have: int) -> String:
+	return "You have %d. In return: %d coins%s." % [have, request["coins"],
+		" and some %s" % Species.find(request["gift"]).starts_name() if request["gift"] != "" else ""]
+
+
+func pick_later(day: int) -> String:
+	return later[day % later.size()]
+
+
+func pick_thanks(count: int) -> String:
+	return thanks[count % thanks.size()]

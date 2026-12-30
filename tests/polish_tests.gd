@@ -1823,12 +1823,13 @@ func _test_decisions() -> void:
 	var stall := TalkCard.new()
 	add_child(stall)
 	stall.open("pip")
-	stall._toggle_story()
+	stall._open_story()
+	stall.skip()
 	var story := stall._speech.text
 	stall.say("A receipt")
 	_check(stall._speech.text == story and not stall._bye.visible, "a receipt leaves the story alone")
 	stall._unhandled_input(_key(KEY_ESCAPE))
-	_check(stall.visible and not stall._telling and stall._story.has_focus(), "Back leaves the story at the stall")
+	_check(stall.visible and stall._topic == "" and stall._shop.has_focus(), "Back leaves the story at the stall")
 	stall.close()
 	stall.free()
 	var post := market.post

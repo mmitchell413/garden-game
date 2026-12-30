@@ -1,7 +1,7 @@
 class_name StallCard
 extends PanelContainer
-## A stall at the market: what its keeper buys, sells and would like. While they are away the
-## honesty box does the counting.
+## A stall at the market: what its keeper buys and sells. What they would like, and everything else
+## they have to say, is in talk_card.gd. While they are away the honesty box does the counting.
 
 signal closed
 
@@ -35,10 +35,6 @@ var _title := CozyTheme.heading("", 30)
 var _role := CozyTheme.note()
 var _purse := Label.new()
 var _speech := Label.new()
-var _wish := PanelContainer.new()
-var _wish_words := Label.new()
-var _wish_note := CozyTheme.note()
-var _give := CozyTheme.button("", _on_give)
 var _levels: Dictionary[String, int] = {}
 var _upgraded_at := -PAUSE_AFTER_UPGRADE_MS
 var _shelf := Shelf.NOW
@@ -75,21 +71,6 @@ func _ready() -> void:
 	_speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_speech.add_theme_font_size_override("font_size", 22)
 	column.add_child(_speech)
-
-	_wish.add_theme_stylebox_override("panel", CozyTheme.slip(true))
-	var wish_row := HBoxContainer.new()
-	wish_row.add_theme_constant_override("separation", 14)
-	_wish.add_child(wish_row)
-	var wish_text := VBoxContainer.new()
-	wish_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wish_text.add_theme_constant_override("separation", 0)
-	_wish_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	wish_text.add_child(_wish_words)
-	wish_text.add_child(_wish_note)
-	wish_row.add_child(wish_text)
-	_give.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	wish_row.add_child(_give)
-	column.add_child(_wish)
 
 	_shelves.add_theme_constant_override("separation", 8)
 	column.add_child(_shelves)
@@ -160,7 +141,6 @@ func refresh() -> void:
 		_upgraded_at = Time.get_ticks_msec()
 	var kept := _focused_name()
 	var kept_row := _focused_row()
-	_show_wish(market)
 	for old in _rows.get_children():
 		_rows.remove_child(old)
 		old.queue_free()
@@ -220,28 +200,6 @@ func _restore_focus(deal: String, row: int) -> void:
 				button.grab_focus()
 				return
 	_bye.grab_focus()
-
-
-func _show_wish(market: Market) -> void:
-	_wish.visible = market.requests.has(neighbor.id)
-	if not _wish.visible:
-		return
-	var request := market.requests[neighbor.id]
-	var species := Species.find(request["species"])
-	var have := market.count_of(species.id)
-	_wish_words.text = neighbor.request_text(market)
-	_wish_note.text = wish_terms(request, have)
-	_give.text = "Hand over %d" % request["count"]
-	_give.disabled = have < request["count"] or not Session.may_trade(Session.own_id())
-
-
-static func wish_terms(request: Dictionary, have: int) -> String:
-	return "You have %d. In return: %d coins%s." % [have, request["coins"],
-		" and some %s" % Species.find(request["gift"]).starts_name() if request["gift"] != "" else ""]
-
-
-func _on_give() -> void:
-	Session.trade("give", neighbor.id)
 
 
 func _market_tabs(market: Market) -> void:

@@ -179,8 +179,8 @@ how to earn it and what is still missing. Your ribbons hang on the wooden rack
 at the entrance to the market green. Face the rack and press **E** to browse
 them there. Earlier harvests and discoveries count too.
 
-At a market stall choose **Hear a story**, then **How can I help?** Follow the
-clue, face the keepsake and press **E**. Choose **Return find** at the stall to
+Talk to a neighbor and ask **Tell me a story?**, then **How can I help?** Follow the
+clue, face the keepsake and press **E**. Go back and talk to them again to
 finish the story. Each neighbor restores part of the **Grand Botanical Garden**
 on the short branch of the market path. Stories can be completed in any order
 and friends can take turns on the same story.
@@ -402,7 +402,7 @@ first week in Cottage Hollow.
 - **Spring 6** — Collect Burdock's bundle beside the Mole Road door. Visit the blue
   stakes near the cottage and pond to preview a perch. Press **E** to install it,
   call Clover back, or move it for free at the other stake.
-- **Spring 7** — At Bramble's stall choose **Join for tea**. Sharing a spare crop
+- **Spring 7** — Talk to Bramble and choose **I'd love some tea**. Sharing a spare crop
   is optional. Raise a toast together and look for your keepsake on the picnic
   stump. You can still visit for tea and build the perch after the first week.
 - **Spring 8 onward** — Check the calendar for a fresh clue in Cottage Hollow.
@@ -415,7 +415,7 @@ first week in Cottage Hollow.
   Examine the find, visit its neighbor on a later day and choose what to make
   together. Return after another night to finish the project. Everyone in the
   garden shares the first choice. Started projects can wait across seasons.
-  At the stall, use **Remember together** to hear what happened afterward.
+  Ask them **Do you remember...?** to hear what happened afterward.
 - **Summer** — Fill a birdbath on a hot day or wave to the moonflowers after
   8 pm. Once you've collected all three lights and all three miniatures,
   lantern walks lead between two groups of glowing mushrooms.
@@ -517,7 +517,11 @@ discoveries and rewards across all gardens.
 - Watch the birdhouse from a few steps away in daylight. The robin visits in every season.
   Storms and hail keep all five visitors away from their shelters.
 
-The market is along the path beyond the far gate. Press E at a stall: Bramble buys crops, Pip
+Press **E** to talk with a neighbor, and again for the next page. They say at most three lines at a
+time. After the last page choose an answer, look at their stall or say goodbye. Favors, stories and
+things to make together are all part of the conversation.
+
+The market is along the path beyond the far gate: Bramble buys crops, Pip
 sells seeds, Burdock makes better tools and Wren watches the weather. Good care earns more, and
 selling a lot of one crop lowers its price for a few days. Neighbors sometimes ask for a small
 favor, with no deadline. Pip stocks more kinds of seed as you harvest more: common plants
