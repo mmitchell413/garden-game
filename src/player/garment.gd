@@ -81,8 +81,11 @@ static func bare_head() -> int:
 	return range(hats.size()).filter(is_bare)[0]
 
 
-## Neighbors bring a "hat_color" of their own.
+## Neighbors bring a "hat_color" of their own. The map marks friends with it, so without a hat it is
+## the color of the top.
 static func hat_color(look: Dictionary) -> Color:
+	if is_bare(int(look.get("hat", 0))):
+		return color_of(look, "top")
 	return Color(look["hat_color"] if look.has("hat_color") else hat_dyes(int(look.get("hat", 0)))[look.get("hat_dye", OWN)][1])
 
 

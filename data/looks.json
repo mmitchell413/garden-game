@@ -1,15 +1,15 @@
 {
 	"skins": {
-		"fair": ["Fair", "ffd6b8"],
-		"light": ["Light", "f9c69f"],
+		"fair": ["Fair", "ffdcc4"],
+		"light": ["Light", "fac7a0"],
 		"rosy": ["Rosy", "f3b485"],
-		"golden": ["Golden", "e4a768"],
+		"golden": ["Golden", "e0a263"],
 		"olive": ["Olive", "c39c69"],
-		"tan": ["Tan", "c08152"],
-		"bronze": ["Bronze", "a4693e"],
-		"brown": ["Brown", "8f5a39"],
-		"deep_brown": ["Deep brown", "774a33"],
-		"deep": ["Deep", "5e3b2b"]
+		"tan": ["Tan", "bb7c4e"],
+		"bronze": ["Bronze", "9f643b"],
+		"brown": ["Brown", "865132"],
+		"rich_brown": ["Rich brown", "6f452f"],
+		"deep": ["Deep", "583628"]
 	},
 	"hair_dyes": {
 		"cream": ["Cream", "f7ebd3"],
@@ -28,20 +28,20 @@
 		"moss": ["Moss green", "85a45c"]
 	},
 	"hairs": {
-		"short": {"name": "Short", "parts": [{"model": "gnome_hair"}], "crown": {"model": "clothes/hair_top"}},
-		"braids": {"name": "Braids", "parts": [{"model": "gnome_hair"}, {"model": "gnome_braids"}, {"model": "gnome_ribbons", "finish": "felt", "color": "f2c45a"}], "crown": {"model": "clothes/hair_top"}},
-		"bun": {"name": "Bun", "parts": [{"model": "gnome_hair"}, {"model": "gnome_bun"}], "crown": {"model": "clothes/hair_top"}},
-		"bob": {"name": "Bob", "parts": [{"model": "hair/bob"}], "crown": {"model": "clothes/hair_top"}},
-		"long": {"name": "Long", "parts": [{"model": "hair/long"}], "crown": {"model": "clothes/hair_top"}},
-		"ponytail": {"name": "Ponytail", "parts": [{"model": "hair/ponytail"}, {"model": "hair/ponytail_tie", "finish": "felt", "color": "f2c45a"}], "crown": {"model": "hair/crown_slick"}},
-		"side_braid": {"name": "Side braid", "parts": [{"model": "hair/side_braid"}, {"model": "hair/side_braid_tie", "finish": "felt", "color": "f2c45a"}], "crown": {"model": "hair/crown_slick"}},
-		"curls": {"name": "Ringlets", "parts": [{"model": "hair/curls"}], "crown": {"model": "clothes/hair_top"}},
-		"coils": {"name": "Short coils", "parts": [{"model": "hair/coils"}], "crown": {"model": "hair/crown_coily"}},
-		"afro": {"name": "Afro", "parts": [{"model": "hair/afro"}], "crown": {"model": "hair/crown_coily"}, "bare_crown": {"model": "hair/crown_afro"}},
-		"puffs": {"name": "Afro puffs", "parts": [{"model": "hair/puffs"}, {"model": "hair/puffs_tie", "finish": "felt", "color": "f2c45a"}], "crown": {"model": "hair/crown_slick"}},
-		"locs": {"name": "Locs", "parts": [{"model": "hair/locs"}, {"model": "hair/locs_beads", "finish": "glossy", "color": "e0a83e"}], "crown": {"model": "hair/crown_rows"}},
-		"box_braids": {"name": "Box braids", "parts": [{"model": "hair/box_braids"}, {"model": "hair/box_braids_beads", "finish": "glossy", "color": "e0a83e"}], "crown": {"model": "hair/crown_rows"}},
-		"buzz": {"name": "Buzz cut", "parts": [{"model": "hair/buzz"}], "crown": {"model": "hair/crown_buzz"}},
-		"shaved": {"name": "Shaved", "parts": [{"model": "hair/brows"}], "crown": {"model": "hair/scalp", "finish": "skin"}}
+		"short": {"name": "Short", "parts": [{"model": "gnome_hair"}], "crown": [{"model": "clothes/hair_top"}]},
+		"braids": {"name": "Braids", "parts": [{"model": "gnome_hair"}, {"model": "gnome_braids"}, {"model": "gnome_ribbons", "finish": "felt", "color": "f2c45a"}], "crown": [{"model": "clothes/hair_top"}]},
+		"bun": {"name": "Bun", "parts": [{"model": "gnome_hair"}, {"model": "gnome_bun"}], "crown": [{"model": "clothes/hair_top"}]},
+		"bob": {"name": "Bob", "parts": [{"model": "hair/bob"}], "crown": [{"model": "clothes/hair_top"}]},
+		"long": {"name": "Long", "parts": [{"model": "hair/long"}], "crown": [{"model": "clothes/hair_top"}]},
+		"ponytail": {"name": "Ponytail", "parts": [{"model": "hair/ponytail"}, {"model": "hair/ponytail_tie", "finish": "felt", "color": "f2c45a"}], "crown": [{"model": "hair/scalp", "finish": "skin"}, {"model": "hair/crown_slick"}]},
+		"side_braid": {"name": "Side braid", "parts": [{"model": "hair/side_braid"}, {"model": "hair/side_braid_tie", "finish": "felt", "color": "f2c45a"}], "crown": [{"model": "hair/scalp", "finish": "skin"}, {"model": "hair/crown_slick"}]},
+		"curls": {"name": "Ringlets", "parts": [{"model": "hair/curls"}], "crown": [{"model": "clothes/hair_top"}]},
+		"coils": {"name": "Short coils", "parts": [{"model": "hair/coils"}], "crown": [{"model": "hair/crown_coily"}]},
+		"afro": {"name": "Afro", "parts": [{"model": "hair/afro"}], "crown": [{"model": "hair/crown_coily"}], "bare_crown": [{"model": "hair/crown_afro"}]},
+		"puffs": {"name": "Afro puffs", "parts": [{"model": "hair/puffs"}, {"model": "hair/puffs_tie", "finish": "felt", "color": "f2c45a"}], "crown": [{"model": "hair/scalp", "finish": "skin"}, {"model": "hair/crown_slick"}]},
+		"locs": {"name": "Locs", "parts": [{"model": "hair/locs"}, {"model": "hair/locs_beads", "finish": "glossy", "color": "e0a83e"}], "crown": [{"model": "hair/scalp", "finish": "skin"}, {"model": "hair/crown_rows"}]},
+		"box_braids": {"name": "Box braids", "parts": [{"model": "hair/box_braids"}, {"model": "hair/box_braids_beads", "finish": "glossy", "color": "e0a83e"}], "crown": [{"model": "hair/scalp", "finish": "skin"}, {"model": "hair/crown_rows"}]},
+		"buzz": {"name": "Buzz cut", "parts": [{"model": "hair/buzz"}], "crown": [{"model": "hair/scalp", "finish": "skin"}, {"model": "hair/crown_buzz"}]},
+		"shaved": {"name": "Shaved", "parts": [{"model": "hair/brows"}], "crown": [{"model": "hair/scalp", "finish": "skin"}]}
 	}
 }

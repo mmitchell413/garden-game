@@ -14,7 +14,7 @@
 	},
 	"pip": {
 		"name": "Pip", "role": "seed seller", "trade": "seeds",
-		"look": {"hat": 1, "hat_color": "7f9f5a", "coat_color": "b0724f", "skin": "deep_brown", "hair": "box_braids", "beard": false, "hair_color": "3b2720"},
+		"look": {"hat": 1, "hat_color": "7f9f5a", "coat_color": "b0724f", "skin": "rich_brown", "hair": "box_braids", "beard": false, "hair_color": "3b2720"},
 		"hello": "Hello! Seeds, seeds, seeds. Every one of them is a surprise waiting.",
 		"tips": [
 			"The more you harvest, the more kinds I can order in.",

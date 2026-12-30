@@ -9,6 +9,12 @@ extends Node
 const OUT := "res://assets/ui/clothes.png"
 const CELL := 128
 const COLUMNS := 8
+## A different gnome for each hairstyle: skin tone and hair color.
+const SITTERS := [
+	["tan", "dark_brown"], ["light", "golden"], ["olive", "black"], ["deep", "black"], ["fair", "copper"],
+	["brown", "chestnut"], ["rosy", "auburn"], ["golden", "dark_brown"], ["bronze", "black"], ["rich_brown", "dark_brown"],
+	["deep", "black"], ["brown", "black"], ["rich_brown", "chestnut"], ["light", "brown"], ["bronze", "silver"],
+]
 ## Hairstyles that show best from the side or the front.
 const TURNS := {"bun": 1.75, "ponytail": 1.55, "puffs": 0.25}
 
@@ -32,8 +38,10 @@ func _ready() -> void:
 		if piece.parts.is_empty():
 			continue
 		looks.append({"hat": 0, piece.slot: piece.id, piece.slot + "_dye": piece.dye})
+	var sitter := 0
 	for style: String in GnomeProfile.hairs:
-		looks.append({"hat": Garment.bare_head(), "hair": style, "hair_dye": "chestnut", "skin": "golden"})
+		looks.append({"hat": Garment.bare_head(), "hair": style, "skin": SITTERS[sitter % SITTERS.size()][0], "hair_dye": SITTERS[sitter % SITTERS.size()][1]})
+		sitter += 1
 	var sheet := Image.create_empty(CELL * COLUMNS, CELL * ceili(looks.size() / float(COLUMNS)), false, Image.FORMAT_RGBA8)
 	for i in looks.size():
 		var look := looks[i]

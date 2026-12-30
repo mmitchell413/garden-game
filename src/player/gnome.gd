@@ -127,7 +127,7 @@ func setup(id: int, profile: Dictionary, own: bool, at: Vector3) -> void:
 		_name_tag = Label3D.new()
 		_name_tag.text = profile["name"]
 		_name_tag.font = CozyTheme.FONT
-		_name_tag.position.y = 1.85
+		_name_tag.position.y = 1.55 if Garment.is_bare(profile["hat"]) else 1.85
 		_name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_name_tag.font_size = 48
 		_name_tag.pixel_size = 0.004

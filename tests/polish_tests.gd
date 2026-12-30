@@ -327,8 +327,8 @@ func _test_hair_and_skin(model: GnomeModel) -> void:
 			model.dress(GnomeProfile.create("Gnome", hat, {"hair": style}))
 			var worn: Array = meshes.call()
 			_check(hair["parts"].all(func(part: Dictionary) -> bool: return GardenKit.mesh(Garment.model_of(part)) in worn), "%s is all there" % hair["name"])
-			var crown: Dictionary = hair.get("bare_crown", hair["crown"]) if Garment.is_bare(hat) else hair["crown"]
-			_equal(GardenKit.mesh(Garment.model_of(crown)) in worn, hat != 0, "%s has a crown where it shows" % hair["name"])
+			var crown: Array = hair.get("bare_crown", hair["crown"]) if Garment.is_bare(hat) else hair["crown"]
+			_equal(crown.any(func(part: Dictionary) -> bool: return GardenKit.mesh(Garment.model_of(part)) in worn), hat != 0, "%s has a crown where it shows" % hair["name"])
 	for tone: String in GnomeProfile.skins:
 		var look := GnomeProfile.create("Gnome", 0, {"skin": tone, "top": "t_shirt", "bottom": "shorts", "shoes": "sandals"})
 		model.dress(look)

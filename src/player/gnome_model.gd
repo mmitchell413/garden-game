@@ -121,10 +121,11 @@ func dress(profile: Dictionary) -> void:
 
 	if hat.get("open", false):
 		var has_own := is_bare and hair.has("bare_crown")
-		var crown := _add_hair(hair["bare_crown" if has_own else "crown"], profile, brim)
-		if is_bare and not has_own:
-			crown.scale.y = CROWN_STRETCH
-			crown.position.y = CROWN_FOOT * (1.0 - CROWN_STRETCH)
+		for part: Dictionary in hair["bare_crown" if has_own else "crown"]:
+			var crown := _add_hair(part, profile, brim)
+			if is_bare and not has_own:
+				crown.scale.y = CROWN_STRETCH
+				crown.position.y = CROWN_FOOT * (1.0 - CROWN_STRETCH)
 	for part: Dictionary in hat["parts"]:
 		_hang(Garment.model_of(part), Garment.paint(part, Garment.hat_color(profile)), "head").position.y = part.get("lift", 0.0)
 	Paint.shelter(self)

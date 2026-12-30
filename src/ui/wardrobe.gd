@@ -20,6 +20,8 @@ const LABEL_WIDTH := 108.0
 const WORD_HEIGHT := 46.0
 ## Small enough for twelve dyes in a row.
 const SWATCH := Vector2(37.0, 36.0)
+## And for the fourteen colors of hair.
+const NARROW_SWATCH := Vector2(30.0, 36.0)
 ## Five in a row.
 const TILE := Vector2(125.0, 116.0)
 const PICTURE := 70
@@ -135,11 +137,12 @@ func _fill_style(rows: Control) -> void:
 
 
 func _fill_hair(rows: Control) -> void:
-	_add_dyes(_add_row(rows, "Color", SWATCH.y), "hair_dye", GnomeProfile.hair_dyes, "hair")
+	_add_dyes(_add_row(rows, "Color", SWATCH.y), "hair_dye", GnomeProfile.hair_dyes, "hair", NARROW_SWATCH)
 	var tiles := _add_tiles(rows)
 	_choices["hair"] = {}
 	for style: String in GnomeProfile.hairs:
 		_add_tile(tiles, "hair", style, GnomeProfile.hairs[style]["name"], ToolIcons.hair(style, PICTURE), _change.bind({"hair": style}))
+		_choices["hair"][style].accessibility_name = "Hairstyle: " + String(GnomeProfile.hairs[style]["name"])
 
 
 ## The colors come first, so that they stay in sight when large text makes the page longer than the screen.
@@ -152,7 +155,7 @@ func _fill_hats(rows: Control) -> void:
 	order.sort_custom(func(one: int, other: int) -> bool: return Garment.is_bare(one) and not Garment.is_bare(other) or Garment.is_bare(one) == Garment.is_bare(other) and one < other)
 	for i: int in order:
 		var title: String = Garment.hats[i]["name"]
-		_add_tile(tiles, "hat", i, title, ToolIcons.hat(i, PICTURE), func() -> void:
+		_add_tile(tiles, "hat", i, title, ToolIcons.hair("short", PICTURE) if Garment.is_bare(i) else ToolIcons.hat(i, PICTURE), func() -> void:
 			_picked["hat %d" % _profile["hat"]] = _profile["hat_dye"]
 			_asked_hat = i
 			_change({"hat": i, "hat_dye": _picked.get("hat %d" % i, Garment.OWN)}))
@@ -235,8 +238,7 @@ func _join_focus() -> void:
 			var right: Control = row[mini(i + 1, row.size() - 1)]
 			button.focus_neighbor_left = button.get_path_to(left if left else button)
 			button.focus_neighbor_right = button.get_path_to(right)
-			if with_tabs and is_zero_approx(button.position.y) and not last:
-				button.focus_neighbor_top = button.get_path_to(_tabs[page])
+			button.focus_neighbor_top = button.get_path_to(_tabs[page]) if with_tabs and is_zero_approx(button.position.y) and not last else NodePath()
 		last = _choices[key].get(_profile.get(key), row[0])
 	_below.focus_neighbor_top = _below.get_path_to(last)
 
@@ -307,7 +309,13 @@ func _show() -> void:
 			_choices[key][value].set_pressed_no_signal(value == _profile[key])
 		if key.ends_with("_dye"):
 			# The row keeps its place, so that the pieces below it do not jump.
-			_choices[key].values()[0].get_parent().visible = not _is_dye_hidden(key)
+			var flow: Control = _choices[key].values()[0].get_parent()
+			var row: Control = flow.get_parent()
+			if flow.visible:
+				row.custom_minimum_size.y = row.size.y if _is_dye_hidden(key) else 0.0
+			flow.visible = not _is_dye_hidden(key)
+			if flow.visible:
+				row.custom_minimum_size.y = 0.0
 	_paint_swatch(_choices["hat_dye"][Garment.OWN], Color(Garment.hats[_profile["hat"]]["color"]))
 	_join_focus()
 
@@ -327,6 +335,8 @@ func _add_row(rows: Control, title: String, height := WORD_HEIGHT) -> HFlowConta
 	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	flow.add_theme_constant_override("h_separation", 7)
 	flow.add_theme_constant_override("v_separation", 8)
+	# Which buttons are in the first row is only known once they have their places.
+	flow.sort_children.connect(_join_focus, CONNECT_DEFERRED)
 	row.add_child(flow)
 	return flow
 
@@ -355,12 +365,13 @@ func _name_color(key: String, dye: String) -> void:
 	_names[key].text = "" if _is_dye_hidden(key) else ("Skin\n" if key == "skin" else "Color\n") + _choices[key][dye].get_meta("title")
 
 
-func _add_dyes(row: Control, key: String, dyes: Dictionary, thing: String) -> void:
+func _add_dyes(row: Control, key: String, dyes: Dictionary, thing: String, swatch_size := SWATCH) -> void:
 	_choices[key] = {}
 	_names[key] = row.get_node("../Title")
 	_names[key].add_theme_constant_override("line_spacing", -2)
 	for dye: String in dyes:
 		var swatch := _swatch(Color(dyes[dye][1]), "%s %s" % [dyes[dye][0], thing] if dye != Garment.OWN else "The %s’s own color" % thing, _change.bind({key: dye}))
+		swatch.custom_minimum_size = swatch_size
 		row.add_child(swatch)
 		_choices[key][dye] = swatch
 		swatch.set_meta("title", dyes[dye][0])
@@ -371,6 +382,7 @@ func _add_tiles(rows: Control) -> HFlowContainer:
 	var tiles := HFlowContainer.new()
 	tiles.add_theme_constant_override("h_separation", 5)
 	tiles.add_theme_constant_override("v_separation", 7)
+	tiles.sort_children.connect(_join_focus, CONNECT_DEFERRED)
 	rows.add_child(tiles)
 	return tiles
 

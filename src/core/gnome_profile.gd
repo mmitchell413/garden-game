@@ -8,7 +8,7 @@ extends RefCounted
 ## friends can be told apart by its shape, and "hat_dye" is its color.
 ##
 ## Skin tones, hair colors and hairstyles are in data/looks.json. A new hairstyle needs an entry
-## there and its models from tools/models/hair.py. Its "parts" show below a hat, and its "crown" when
+## there and its models from tools/models/hair.py. Its "parts" show below a hat, and those of its "crown" when
 ## the hat leaves the top of the head open. Crowns are low enough for a wreath and stretch to a round
 ## head without one, unless there is a "bare_crown" for that. A part is hair unless it has a "finish", and takes the
 ## color of the hair, or of the skin for that finish, unless it has a "color".

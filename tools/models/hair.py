@@ -127,9 +127,10 @@ def curly(m, base, rows, columns, size, deep, shade=1.0, wraps=True, seed=1):
     return made, first
 
 
-def arch(m, far, middle, half, size, deep, rows, columns, seed=1, power=5):
+def arch(m, far, middle, half, size, deep, rows, columns, seed=1, power=5, lean=0.0):
     """Curls from one temple around the back to the other. middle(a) gives the distance from the
-    middle of the head and the height, half(a) half the depth and half the height."""
+    middle of the head and the height, half(a) half the depth and half the height. The top
+    leans in by "lean" at the back, under the brim of a hat."""
     w = radians(far)
 
     def base(u, v):
@@ -141,7 +142,7 @@ def arch(m, far, middle, half, size, deep, rows, columns, seed=1, power=5):
         b = tau*v
         out = (cos(b)/hr, sin(b)/hy)
         long = sqrt(out[0]**2+out[1]**2)
-        x = r+hr*end*cos(b)
+        x = r+hr*end*cos(b)-lean*max(0, sin(b))**2*max(0, cos(a))
         return (x*sin(a), y+hy*end*sin(b), x*cos(a)*FLAT), unit((out[0]/long*sin(a), out[1]/long, out[0]/long*cos(a)))
     rings, first = curly(m, base, rows, columns, size, deep, seed=seed)
     m.cap(rings[0][::-1])
@@ -226,9 +227,9 @@ def bob():
     under(m)
     for k in range(19):
         a = radians(-119+238*k/18)
-        s = .034*sin(a)**2
+        s = .052*sin(a)**2
         low = -.086+.008*cos(5*k)
-        spots = [(.186, .168, .030, .70), (.125, .205, .046, .93), (.055, .226+s, .052, 1), (-.015, .226+s, .052, 1), (-.062, .212+s*.8, .040, .96), (low, .183+s*.6, .008, .84)]
+        spots = [(.186, .168, .030, .70), (.128, .209+s*.75, .047, .93), (.055, .226+s, .052, 1), (-.015, .226+s, .052, 1), (-.062, .212+s*.8, .040, .96), (low, .183+s*.6, .008, .84)]
         tress(m, [((r*sin(a), y, r*cos(a)*FLAT), w, c) for y, r, w, c in spots], .60, seed=k)
     save(m, "bob")
 
@@ -243,14 +244,15 @@ def long_hair():
             u = 2*k/(count-1)-1
             a = radians(far*u)
             x = .185*u
+            out = .050*sin(a)**6
             sway = .012*sin(2.3*k+layer)
             end = low-.022*cos(3*k)+.03*abs(u)
-            tress(m, [((.170*sin(a), .188, .170*cos(a)*FLAT), .032, .70), ((.212*sin(a), .110, .212*cos(a)*FLAT), .050, .94), (((.225+lift)*sin(a*.96), .020, (.225+lift)*cos(a*.96)), .055, 1),
+            tress(m, [((.170*sin(a), .188, .170*cos(a)*FLAT), .032, .70), (((.216+out)*sin(a), .118, .212*cos(a)*FLAT), .050, .94), (((.225+lift+out)*sin(a*.96), .020, (.225+lift)*cos(a*.96)), .055, 1),
                       ((x*1.12+sway, -.070, .262+lift-.05*u*u), .056, 1), ((x*1.05-sway, -.170, .285+lift-.05*u*u), .053, .98), ((x+sway, (end-.17)/2-.03, .287+lift-.05*u*u), .042, 1), ((x*.92, end, .272+lift-.05*u*u), .005, .90)], .55, seed=k+layer)
     # Two locks on each side fall over the shoulders in front.
     for s in (-1, 1):
         for k, (dx, dz, low) in enumerate(((.0, .0, -.285), (.030, .062, -.225))):
-            tress(m, [((s*.178, .182, -.050+dz), .030, .72), ((s*(.215+dx*.5), .110, -.066+dz), .043, .93), ((s*(.240+dx*.6), .030, -.074+dz), .044, 1), ((s*(.246+dx*.5), -.050, -.108+dz*.6), .043, 1),
+            tress(m, [((s*.178, .182, -.050+dz), .030, .72), ((s*(.236+dx*.7), .110, -.060+dz), .045, .93), ((s*(.258+dx*.7), .030, -.066+dz), .048, 1), ((s*(.246+dx*.5), -.050, -.108+dz*.6), .043, 1),
                       ((s*(.228+dx*.4), -.120, -.176+dz*.4), .041, .97), ((s*(.222+dx), (low-.12)/2-.02, -.208+dz*.4), .036, 1), ((s*(.200+dx), low, -.214+dz*.4), .005, .9)], .66, seed=k*2+s)
     save(m, "long")
 
@@ -335,11 +337,11 @@ def afro():
     brows(m)
 
     def middle(a):
-        return .245, .056+.010*sin(a)**2
+        return .245, .048+.010*sin(a)**2
 
     def half(a):
-        return .098, .132-.012*sin(a)**2
-    arch(m, 118, middle, half, .050, .020, 112, 64, seed=5, power=3.4)
+        return .098, .124-.012*sin(a)**2
+    arch(m, 118, middle, half, .050, .020, 112, 64, seed=5, power=3.4, lean=.045)
     save(m, "afro")
 
 
@@ -350,7 +352,7 @@ def puffs():
     for s in (-1, 1):
         # Combed away from the part at the back.
         tie = (s*.190, .058, .120)
-        pulled(m, tie, [(s*3, .178), (s*4, .110), (s*5, .045), (s*8, -.020), (s*30, .186), (s*24, -.050), (s*84, .178), (s*104, .165), (s*102, .115), (s*78, .020)], wide=.034)
+        pulled(m, tie, [(s*2, .182), (s*2, .150), (s*2, .116), (s*2, .082), (s*2, .046), (s*3, .010), (s*5, -.026), (s*18, -.052), (s*20, .188), (s*42, .190), (s*62, .186), (s*84, .180), (s*102, .168), (s*104, .130), (s*98, .090), (s*80, .020), (s*52, -.040)], lift=.015, wide=.027)
         heart = (s*.262, .062, .160)
 
         def ball_of_curls(u, v, heart=heart):
@@ -369,28 +371,31 @@ def puffs():
     save(m, "puffs")
     m = Model()
     for s in (-1, 1):
-        band_at(m, (s*.196, .060, .124), (s*.8, 0, .5), .038, .009)
+        band_at(m, (s*.208, .060, .130), (s*.8, 0, .5), .052, .0115)
     save(m, "puffs_tie")
 
 
 def falls(count, far, low, front_low, seed=0.0, reach=.0, top=.176):
-    """Paths for ropes of hair: from the head down the back, and over the shoulders in front."""
+    """Paths for ropes of hair: down the back, behind the ears, and over the shoulders in front."""
     out = []
     for k in range(count):
         u = 2*k/(count-1)-1
         a = radians(far*u)
-        side = sin(a)**2
-        start = at(a, top, .004)
-        if abs(u) > .66:
-            # These fall in front.
-            s = 1 if u > 0 else -1
-            v = (abs(u)-.66)/.34
+        s = 1 if u > 0 else -1
+        start = at(a, top, -.010)
+        if abs(u) > .74:
+            v = (abs(u)-.74)/.26
             x = .262-.050*v+reach
             end = front_low+.04*(1-v)+.014*cos(3*k)
-            out.append([start, at(a, .115, .026+reach), (s*(.250-.008*v+reach), .040, .055-.150*v), (s*(.262-.012*v+reach), -.045, .020-.135*v), (s*(x-.004), -.115, -.070-.105*v), (s*(x-.012), -.115+(end+.115)*.55, -.125-.095*v), (s*(x-.022), end, -.130-.095*v)])
+            out.append([start, at(a, .115, .026+reach), (s*(.250-.008*v+reach), .040, .010-.105*v), (s*(.262-.012*v+reach), -.045, -.020-.095*v), (s*(x-.004), -.115, -.080-.095*v), (s*(x-.012), -.115+(end+.115)*.55, -.125-.095*v), (s*(x-.022), end, -.130-.095*v)])
+        elif abs(u) > .54:
+            # Behind the ear, down onto the shoulder.
+            v = (abs(u)-.54)/.20
+            end = low+.09+.03*v+.012*cos(2.3*k+seed)
+            out.append([start, at(a, .105, .024+reach), at(a, .020, .034+reach), (s*(.212+.034*v), -.065, .200-.105*v+reach), (s*(.206+.044*v), -.115, .226-.112*v+reach), (s*(.200+.046*v), end, .236-.112*v+reach)])
         else:
-            x = .25*u
-            z = .272+reach-.10*u*u
+            x = .30*u
+            z = .272+reach-.12*u*u
             end = low+.016*cos(2.3*k+seed)+.05*u*u
             out.append([start, at(a, .105, .024+reach), at(a*.98, .020, .030+reach), (x*1.05, -.070, z), (x*1.02+.006*sin(k), -.150, z+.016), (x, (end-.15)/2-.02, z+.018), (x*.98, end, z+.008)])
     return out
@@ -400,7 +405,7 @@ def locs():
     m, beads = Model(), Model()
     brows(m)
     under(m)
-    for layer, paths in enumerate((falls(19, 112, -.255, -.215), falls(14, 96, -.200, -.165, 1.0, .026, .160))):
+    for layer, paths in enumerate((falls(25, 112, -.255, -.215), falls(18, 98, -.200, -.165, 1.0, .026, .160))):
         for k, points in enumerate(paths):
             path = bend(points, 6)
             n = len(path)
@@ -419,7 +424,7 @@ def box_braids():
     m, beads = Model(), Model()
     brows(m)
     under(m)
-    for layer, paths in enumerate((falls(21, 112, -.310, -.290), falls(16, 98, -.285, -.255, 1.0, .020, .164))):
+    for layer, paths in enumerate((falls(29, 112, -.310, -.290), falls(20, 98, -.285, -.255, 1.0, .020, .164))):
         for k, points in enumerate(paths):
             path = bend(points, 8)
             n = len(path)
@@ -441,21 +446,20 @@ def buzz():
     m = Model()
     brows(m)
     first = len(m.faces)
-    w = radians(118)
+    w = radians(111)
 
     def close(u, v):
         a = (2*v-1)*w
         ear = exp(-((abs(a)-radians(86))/radians(17))**2)
-        front = smooth(radians(98), radians(116), abs(a))
-        low = -.030+.158*ear+.095*front
+        front = smooth(radians(97), w, abs(a))
+        low = min(.188, -.030+.150*ear+.27*front)
         y = .190+(low-.190)*u
         lift = .0085*(1-smooth(.80, 1, u)**2)-.002*smooth(.96, 1, u)
         return at(a, y, lift)
 
     def grain(u, v):
-        s = sin(911*u+377*v)*sin(533*u-721*v)
-        return paint(WHITE, .84+.10*s-.10*u)
-    sheet(m, 26, 110, close, grain, False)
+        return paint(WHITE, .84+.12*speckle(u*911+v*3771)-.10*u)
+    sheet(m, 32, 170, close, grain, False)
     face_out(m, first)
     save(m, "buzz")
 
@@ -516,17 +520,28 @@ def crown_afro():
     save(m, "crown_afro")
 
 
-def smooth_crown(name, high, lines, front=.182, back=.130, wide=.219, rows=26, columns=140, color=WHITE):
-    """A crown whose surface is lifted and shaded by lines(p, u, t)."""
+def bald(rows, columns):
+    return dome(rows, columns, .279, lambda t: .2095-.0045*smooth(-.15, .75, sin(t)), hairline(.140, .112))
+
+
+def combed(name, lines, brow=.50, temple=.30, rows=26, columns=140):
+    """A crown that lies on the scalp and thins out to nothing at the hairline. "brow" and "temple" say
+    how far up it starts, and lines(p, u, t) gives its thickness and shade."""
     m = Model()
-    base = dome(rows, columns, high, wide if callable(wide) else lambda t: wide, hairline(front, back))
+    base = bald(1, 1)
     rings = []
     for i in range(rows+1):
         ring = []
         for j in range(columns):
-            p, out = base(i/rows, j/columns)
-            lift, shade = lines(p, i/rows, tau*j/columns)
-            ring.append(m.point(add(p, mul(out, lift)), paint(color, shade)))
+            t = tau*j/columns
+            front = smooth(-.05, .55, sin(t))
+            # High over the brow, lower at the temples, and down to the hair at the sides.
+            start = front*(temple+(brow-temple)*smooth(.55, .98, sin(t)))
+            u = i/rows
+            p, out = base(min(1, start+(1-start)*u), j/columns)
+            lift, shade = lines(p, u, t)
+            edge = 1-front*(1-smooth(-.02, .17, u))
+            ring.append(m.point(add(p, mul(out, -.003+(lift+.003)*edge)), paint(WHITE, shade*(.86+.14*edge))))
         rings.append(ring)
     first = len(m.faces)
     for a, b in zip(rings, rings[1:]):
@@ -540,9 +555,8 @@ def crown_slick():
         # Combed straight back from the forehead.
         x = p[0]*(1+.5*max(0, p[2]))
         ridge = abs(cos(48*x+1.2*sin(9*p[2])))**.6
-        edge = smooth(0, .10, u)
-        return .010*(ridge-.5)*edge-.006*(1-edge), .72+.26*ridge*edge+.03*u
-    smooth_crown("crown_slick", .292, lines)
+        return .008+.010*ridge, .74+.25*ridge
+    combed("crown_slick", lines)
 
 
 def crown_rows():
@@ -552,20 +566,29 @@ def crown_rows():
         off = abs(k-round(k))*2
         round_ = sqrt(max(0, 1-off**2.2))
         weave = cos(p[2]*230+(1 if k > round(k) else -1)*1.3)
-        edge = smooth(0, .07, u)
-        return (.013*round_+.0028*weave*round_)*edge-.004, .38+.56*round_**.7+.09*weave*round_
-    smooth_crown("crown_rows", .284, lines, front=.178, rows=60, columns=200, wide=.216)
+        return .003+.0165*round_+.0028*weave*round_, .42+.54*round_**.7+.09*weave*round_
+    combed("crown_rows", lines, rows=60, columns=200)
+
+
+def speckle(k):
+    return (sin(k*12.9898+4.1)*43758.5453) % 1
 
 
 def crown_buzz():
     def lines(p, u, t):
-        edge = smooth(0, .05, u)
-        return .0075*edge-.003, .84+.10*sin(p[0]*611+p[2]*377)*sin(p[2]*733-p[1]*521)
-    smooth_crown("crown_buzz", .283, lines, front=.172, wide=.206)
+        return .0070, .86+.12*speckle(p[0]*913+p[1]*517+p[2]*271)
+    combed("crown_buzz", lines, brow=.46, temple=.26, rows=40, columns=170)
 
 
 def scalp():
-    smooth_crown("scalp", .279, lambda p, u, t: (.004-.010*(1-smooth(0, .22, u)), 1), front=.140, back=.112, wide=lambda t: .2095-.0045*smooth(-.15, .75, sin(t)), rows=18, columns=64, color=SKIN)
+    m = Model()
+    base = bald(1, 1)
+    rings = [[m.point(add(p, mul(out, .004-.010*(1-smooth(0, .22, i/18)))), paint(SKIN, 1)) for p, out in (base(i/18, j/64) for j in range(64))] for i in range(19)]
+    first = len(m.faces)
+    for a, b in zip(rings, rings[1:]):
+        m.strip(a, b)
+    signed(m, first)
+    save(m, "scalp")
 
 
 def styles():

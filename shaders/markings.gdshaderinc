@@ -43,14 +43,18 @@ vec3 markings(vec3 base, vec3 pos, vec2 tag) {
 	} else if (id == 6 && pos.z < -0.09) {
 		// Dwarf cheeks and eyes. Freckles and the smile are darker on darker skin.
 		vec3 tone = min(garden_pigment(tint), vec3(1.0));
-		// A lighter rim keeps the eyes clear on dark skin.
-		base *= 1.0 + 0.26 * smoothstep(0.35, 0.75, 1.0 - tone.g) * dab(p - vec2(0.076, 0.101), vec2(0.027, 0.034));
+		float dark_skin = smoothstep(0.30, 0.72, 1.0 - tone.g);
+		// The blush is painted for light skin and would turn dark red.
+		vec3 calm = base.r * vec3(1.0, 0.745, 0.548) * tone / max(tone.r, 0.01);
+		base = mix(base, max(base, calm), 0.62 * dark_skin);
+		// A soft light around the eyes keeps them clear.
+		base *= 1.0 + 0.20 * dark_skin * (1.0 - smoothstep(0.3, 1.0, length((p - vec2(0.076, 0.101)) / vec2(0.044, 0.052))));
 		base = painted_eye(base, (pos.xy - vec2(side * 0.076, 0.102)) / vec2(0.016, 0.022), dark, 0.92);
 		float freckles = dab(p - vec2(0.117,0.059),vec2(0.0036)) + dab(p - vec2(0.138,0.065),vec2(0.004))
 			+ dab(p - vec2(0.146,0.05),vec2(0.003));
 		base = mix(base, vec3(0.66,0.335,0.18) * tone, freckles * 0.67);
 		float smile = p.y + 0.008 - 5.4 * p.x * p.x;
-		base = mix(base, vec3(0.45, 0.21, 0.15) * tone, dab(vec2(p.x, smile), vec2(0.043, 0.0042)));
+		base = mix(base, vec3(0.45, 0.21, 0.15) * tone * (1.0 - 0.6 * dark_skin), dab(vec2(p.x, smile), vec2(0.043, 0.0042)));
 	}
 	return base;
 }
