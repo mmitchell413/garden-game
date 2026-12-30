@@ -142,6 +142,7 @@ func _test_cards() -> void:
 	talk.skip()
 	_check(talk._topic == "" and talk._speech.text.contains("somebody"), "a friend was first")
 	talk.close()
+	_test_openings(talk)
 	_test_pages(talk)
 	Session.told.disconnect(talk.say)
 	talk.free()
@@ -155,6 +156,68 @@ func _test_cards() -> void:
 	stall.close()
 	stall.free()
 	Session.leave(false)
+
+
+## Whatever is waiting is brought up once a day, and then there is time for a chat.
+func _test_openings(talk: TalkCard) -> void:
+	var market := Session.garden.market
+	var project := Session.garden.project
+	Session.clock.day = 17
+	Session.clock.hour = 12.0
+	market.folk.met["wren"] = true
+	market.stories["wren"] = TalkCard.STORIES.RESTORED
+	project.current = "breeze"
+	project.found = 16
+	var began: Array[String] = []
+	for i in 5:
+		talk.open("wren")
+		began.append(talk._topic)
+		talk.skip()
+		talk.close()
+	_equal(began, ["project", "wheels", "", "", ""] as Array[String], "each once, and then a chat")
+	talk.open("wren")
+	talk.skip()
+	_press(talk, "“About that tangled spool...”")
+	talk.skip()
+	_check(talk._buttons()[-1].has_focus(), "no project by tapping on")
+	var kept := talk._buttons()
+	Session.garden_changed.emit({"market": {}})
+	Controls.changed.emit()
+	_equal(talk._buttons(), kept, "a change elsewhere leaves the buttons in place")
+	project.current = ""
+	project.found = 0
+	talk.close()
+	# A line with replies: they stay while you look around, and go with the subject.
+	market.folk.met["bramble"] = true
+	talk.open("bramble")
+	var line: Dictionary = NeighborTalk.LINES["bramble"].data.filter(func(one: Dictionary) -> bool: return one["say"].begins_with("A mouse"))[0]
+	talk._tell(line["say"], "", "", {"line": line})
+	talk.skip()
+	_check(talk._buttons()[0].has_focus() and talk._buttons()[0].text == "“What will you do now?”", "a question waits for an answer")
+	talk._open_more(1)
+	talk._go_back()
+	_equal(talk._buttons()[0].text, "“What will you do now?”", "it is still there after a look around")
+	talk._open_story()
+	talk.skip()
+	_press(talk, "“Another time.”")
+	talk.skip()
+	_check(talk._buttons().all(func(button: Button) -> bool: return not button.text.contains("mouse")), "nobody answers an old question")
+	# A friend's find is not yours.
+	var words := talk._speech.text
+	Session.garden_changed.emit({"first_days": {}, "find": "pot", "discovery": "A pot"})
+	_equal(talk._speech.text, words, "Bramble thanks whoever came for it")
+	talk.close()
+	# A friend hands it over a moment before you do.
+	market.requests["bramble"] = {"species": "radish", "count": 1, "coins": 9, "gift": ""}
+	talk.open("bramble")
+	talk._tell("Radish?", "favor")
+	talk.skip()
+	talk._is_giving = true
+	market.requests.erase("bramble")
+	Session.garden_changed.emit({"market": {}})
+	talk._process(TalkCard.THANKS_SECONDS + 0.1)
+	_check(not talk._is_giving and talk._pages[0] == TalkCard.FRIEND_FIRST, "and you hear about it")
+	talk.close()
 
 
 ## At most three lines at a time, whatever is said, and nothing gets lost.

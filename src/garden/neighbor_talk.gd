@@ -112,10 +112,10 @@ static func pick(who: String, facts: Dictionary, folk: Folk) -> Dictionary:
 	if not facts["memories"].is_empty():
 		lines = lines + facts["memories"].map(func(memory: String) -> Dictionary: return {"say": memory})
 	for line: Dictionary in lines:
+		if not fits(line, facts):
+			continue
 		if line.has("nod"):
 			nods.append(line)
-			continue
-		if not fits(line, facts):
 			continue
 		if facts.get("brief", false) and (line.has("replies") or line["say"].contains("\n\n")):
 			continue

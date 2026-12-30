@@ -285,9 +285,9 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			var card: TalkCard = main._hud._talk
 			if not card.visible or rest.to_int() >= NeighborTalk.LINES[card.neighbor.id].data.size():
 				return false
-			card._line = NeighborTalk.LINES[card.neighbor.id].data[rest.to_int()]
+			var line: Dictionary = NeighborTalk.LINES[card.neighbor.id].data[rest.to_int()]
 			card._facts = NeighborTalk.here_and_now(card.neighbor.id)
-			card._tell(NeighborTalk.words(card._line["say"], card._facts, card._line))
+			card._tell(NeighborTalk.words(line["say"], card._facts, line), "", "", {"line": line})
 			await _frames(2)
 		"favor":
 			# A neighbor would like something: "favor pip radish 3", and "favor pip radish 3 5" puts five in the basket.

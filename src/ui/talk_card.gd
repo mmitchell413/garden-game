@@ -17,6 +17,7 @@ const EDGE := 56.0
 const FACE := Vector2(156, 176)
 const CHOICES_WIDTH := 470.0
 const FONT_SIZE := 24
+const THANKS_SECONDS := 2.0
 ## Letters in a second. A press shows the rest at once.
 const PACE := 85.0
 ## A press meant for the last words must not choose the first answer that comes up under it.
@@ -31,10 +32,14 @@ const IN_PERSON := {
 	"ribbon": "My ribbon! I'm tying it on with three knots this time. One for the wind, one for luck, and one for a very persuasive sparrow.",
 }
 
+const KEEPSAKES := {"bramble": "pie_pumpkin", "burdock": "wood", "wren": "wind_bells"}
+const FRIEND_FIRST := "Oh, somebody's just brought me some! Aren't you all kind."
+
 var neighbor: Neighbor
 
 var _title := CozyTheme.heading("", 28)
 var _role := CozyTheme.note()
+var _keepsake := TextureRect.new()
 var _face := GnomePortrait.new()
 var _speech := Label.new()
 var _next := CozyTheme.secondary(CozyTheme.button("", advance))
@@ -56,16 +61,26 @@ var _answers_since := 0
 var _aside := ""
 ## How many things to talk about were in the first list.
 var _told_topics := 0
-## The favor was handed over from here, so the thanks are for this player.
+## The favor was handed over from here, so the thanks are for this player. They are here in a moment,
+## unless a friend was first.
 var _is_giving := false
+var _giving_left := 0.0
+## This player chose something to do together, so the answer is for them.
+var _is_doing := false
+## What to choose from: words, what follows, and whether it is the main thing.
+var _answers: Array[Array] = []
+## The line from data/talk that was said last, and what was true then.
 var _line := {}
 var _facts := {}
+## The first answer follows what was said, so start there and not at the stall.
+var _leads := false
+var _is_keepsake := false
 ## The clue for Wren's wind wheels is for this player alone.
 static var _clue := WindSignal.LOOSE
 ## Neighbor id -> the favor they brought up last. After that it waits until you ask, or can do it.
 static var _asked: Dictionary[String, String] = {}
-## Neighbor id -> the day, and what they opened with on it. Once is enough, and then they chat.
-static var _opened: Dictionary[String, String] = {}
+## What each neighbor opened with on which day. Once is enough, and then they chat.
+static var _opened: Dictionary[String, bool] = {}
 
 
 func _ready() -> void:
@@ -114,6 +129,9 @@ func _ready() -> void:
 	_role.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_role.size_flags_vertical = Control.SIZE_SHRINK_END
 	top.add_child(_role)
+	top.add_spacer(false)
+	_keepsake.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	top.add_child(_keepsake)
 	_speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_speech.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_speech.add_theme_font_size_override("font_size", FONT_SIZE)
@@ -131,7 +149,7 @@ func _ready() -> void:
 	visible = false
 	Session.garden_changed.connect(_on_garden_changed)
 	Session.permissions_changed.connect(_look_again)
-	Controls.changed.connect(_look_again)
+	Controls.changed.connect(_name_key)
 	get_viewport().size_changed.connect(_fit_window)
 
 
@@ -181,9 +199,11 @@ static func _fits(text: String, font: Font, font_size: int, width: float) -> boo
 func open(neighbor_id: String) -> void:
 	neighbor = Neighbor.find(neighbor_id)
 	_is_giving = false
+	_is_doing = false
 	_facts = {}
 	_face.model.dress(neighbor.look)
 	_title.text = neighbor.title
+	_keepsake.texture = ToolIcons.plant(Species.find("calendula"), 34) if neighbor_id == "pip" else ToolIcons.item(KEEPSAKES[neighbor_id], 34)
 	visible = true
 	_fit_window()
 	CozyTheme.reveal(self)
@@ -249,6 +269,10 @@ func step_back() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	if _is_giving and _giving_left > 0.0:
+		_giving_left -= delta
+		if _giving_left <= 0.0:
+			say(FRIEND_FIRST)
 	var is_speaking := _speech.visible_characters >= 0
 	_face.nod = 0.0 if not is_speaking or Settings.less_motion else 0.07 * sin(_shown * 0.22)
 	if is_speaking:
@@ -258,9 +282,14 @@ func _process(delta: float) -> void:
 			_finish_page()
 
 
-func _tell(text: String, topic := "", aside := "") -> void:
+## Says something new. "more" can have the "line" from data/talk with its replies, whether it
+## "leads" to the first answer, and whether it is the "keepsake" story.
+func _tell(text: String, topic := "", aside := "", more := {}) -> void:
 	_topic = topic
 	_aside = aside
+	_line = more.get("line", {})
+	_leads = more.get("leads", false) or _line.has("replies")
+	_is_keepsake = more.get("keepsake", false)
 	_pages = _split(text)
 	_open_page(0)
 
@@ -311,7 +340,6 @@ func _greet() -> void:
 	var day := Session.clock.day
 	var at: NeighborDay.At = NeighborDay.now(neighbor.id)["at"]
 	var chats := folk.chats_today(neighbor.id, market.nights)
-	_line = {}
 	if at == NeighborDay.At.FEAST and folk.met.has(neighbor.id):
 		_tell(FestivalEvening.line(folk, neighbor.id, day, Session.own_id(), chats))
 		Session.hear(neighbor.id, 0)
@@ -337,33 +365,34 @@ func _greet() -> void:
 			Session.send_signal(WindSignal.TOLD, Vector2.ZERO)
 			return
 	if market.stories.get(neighbor.id, 0) == STORIES.RETURN and _is_news("story"):
-		_tell(_after(words, STORIES.TALES[neighbor.id].returning), "story")
+		_tell(_after(words, STORIES.TALES[neighbor.id].returning), "story", "", {"keepsake": true})
 		return
 	var invitation := _invitation(day)
 	if invitation != "" and _is_news(invitation):
-		_tell(_after(words, invitation))
+		_tell(_after(words, invitation), "", "", {"leads": true})
 		return
 	var wish := _wish_token()
 	var brings_up: bool = wish != "" and _asked.get(neighbor.id, "") != wish
+	var line := {}
 	if words == "":
 		_facts = NeighborTalk.here_and_now(neighbor.id)
 		_facts["brief"] = brings_up
-		_line = NeighborTalk.pick(neighbor.id, _facts, folk)
-		words = NeighborTalk.words(_line["say"], _facts, _line)
-		Session.hear(neighbor.id, NeighborTalk.key_of(neighbor.id, _line))
+		line = NeighborTalk.pick(neighbor.id, _facts, folk)
+		words = NeighborTalk.words(line["say"], _facts, line)
+		Session.hear(neighbor.id, NeighborTalk.key_of(neighbor.id, line))
 	if brings_up:
 		_asked[neighbor.id] = wish
 		_tell(_after(words, neighbor.request_text(market)), "favor")
 	else:
-		_tell(words)
+		_tell(words, "", "", {"line": line})
 
 
 ## Whether they have not opened with this today.
 func _is_news(what: String) -> bool:
-	var token := "%d %s" % [Session.clock.day, what]
-	if _opened.get(neighbor.id, "") == token:
+	var token := "%d %s %d %s" % [Session.garden.get_instance_id(), neighbor.id, Session.clock.day, what]
+	if _opened.has(token):
 		return false
-	_opened[neighbor.id] = token
+	_opened[token] = true
 	return true
 
 
@@ -377,7 +406,7 @@ func _wish_token() -> String:
 	if not market.requests.has(neighbor.id):
 		return ""
 	var request := market.requests[neighbor.id]
-	return "%s %d %d %s" % [request["species"], request["count"], request.get("day", 0), market.count_of(request["species"]) >= request["count"]]
+	return "%d %s %d %d %s" % [Session.garden.get_instance_id(), request["species"], request["count"], request.get("day", 0), market.count_of(request["species"]) >= request["count"]]
 
 
 ## Something for today only, or that they are waiting to begin with you.
@@ -417,6 +446,10 @@ func _is_busy() -> bool:
 # What you can answer.
 
 
+func _name_key() -> void:
+	_next.text = Controls.fill("Go on   {interact}")
+
+
 func _look_again() -> void:
 	if visible:
 		refresh()
@@ -428,10 +461,13 @@ func refresh() -> void:
 	var kept := str(focused.get_meta("option", "")) if focused and is_ancestor_of(focused) else ""
 	var is_yours := is_done()
 	_role.text = "%s   ·   %s" % [neighbor.role.left(1).to_upper() + neighbor.role.substr(1), neighbor.bond_words(market)]
-	_next.text = Controls.fill("Go on   {interact}")
+	_keepsake.visible = _is_keepsake
+	if _is_keepsake:
+		_role.text = STORIES.TALES[neighbor.id].title
+	_name_key()
 	_next.visible = not is_yours
 	_panel.visible = is_yours
-	MenuParts.clear(_options)
+	_answers.clear()
 	_note.text = _aside
 	_shop.visible = _topic == "" and NeighborDay.is_at_stall(neighbor.id)
 	_shop.text = STALL_WORDS[neighbor.id]
@@ -460,6 +496,7 @@ func refresh() -> void:
 			for topic in _topics().slice(_told_topics):
 				_offer(topic[0], topic[1])
 			_offer_back("“Never mind.”")
+	_show_answers()
 	_note.visible = _note.text != ""
 	reset_size()
 	var buttons := _buttons()
@@ -469,11 +506,15 @@ func refresh() -> void:
 			return
 	if focused in [_shop, _bye] and focused.visible:
 		return
-	if _topic == "" and _shop.visible:
+	if _topic == "project":
+		# The choice is for good, so nobody makes it by tapping on.
+		buttons[-1].grab_focus()
+		return
+	if _topic == "" and not _leads and _shop.visible:
 		_shop.grab_focus()
 		return
 	for button in buttons:
-		if not button.disabled and (_topic != "" or NeighborDay.now(neighbor.id)["at"] == NeighborDay.At.TEA):
+		if not button.disabled and (_topic != "" or _leads or NeighborDay.now(neighbor.id)["at"] == NeighborDay.At.TEA):
 			button.grab_focus()
 			return
 	_bye.grab_focus()
@@ -487,14 +528,29 @@ func _buttons() -> Array[Button]:
 	return buttons
 
 
-func _offer(text: String, action: Callable, is_main := false) -> Button:
-	var button := CozyTheme.button(text, action)
-	if not is_main:
-		CozyTheme.secondary(button)
-	_fit(button)
-	button.set_meta("option", text)
-	_options.add_child(button)
-	return button
+func _offer(text: String, action: Callable, is_main := false) -> void:
+	_answers.append([text, action, is_main])
+
+
+## Keeps the buttons when the answers are still the same. A new one in its place would lose a click
+## that has begun.
+func _show_answers() -> void:
+	var buttons := _buttons()
+	if buttons.map(func(button: Button) -> String: return button.text) != _answers.map(func(answer: Array) -> String: return answer[0]):
+		MenuParts.clear(_options)
+		buttons.clear()
+		for answer in _answers:
+			var button := Button.new()
+			button.text = answer[0]
+			if not answer[2]:
+				CozyTheme.secondary(button)
+			_fit(button)
+			button.set_meta("option", answer[0])
+			button.pressed.connect(func() -> void: (button.get_meta("action") as Callable).call())
+			_options.add_child(button)
+			buttons.append(button)
+	for i in buttons.size():
+		buttons[i].set_meta("action", _answers[i][1])
 
 
 ## Long answers go on over two lines.
@@ -510,6 +566,7 @@ func _offer_back(text: String, answer := "") -> void:
 
 func _go_back() -> void:
 	_topic = ""
+	_leads = false
 	_aside = ""
 	_answers_since = Time.get_ticks_msec()
 	refresh()
@@ -535,14 +592,16 @@ func _list_menu() -> void:
 			_offer(topic[0], topic[1])
 
 
+func _do(action: String) -> void:
+	_is_doing = true
+	starter_requested.emit(action)
+
+
 func _reply(answer: String) -> void:
-	var words := NeighborTalk.words(answer, _facts, _line)
-	_line = {}
-	_tell(words)
+	_tell(NeighborTalk.words(answer, _facts, _line))
 
 
 func _open_more(from: int) -> void:
-	_line = {}
 	_told_topics = from
 	_topic = "more"
 	refresh()
@@ -562,11 +621,14 @@ func _topics() -> Array[Array]:
 		if neighbor.id == "bramble":
 			var action := first.stall_action(day)
 			if action != "":
-				found.append(["“I'd love a pot of cress.”" if action == "pot" else "“Here's some cress for the sandwiches.”", starter_requested.emit.bind(action)])
+				found.append(["“I'd love a pot of cress.”" if action == "pot" else "“Here's some cress for the sandwiches.”", _do.bind(action)])
 			if outing.day == day and outing.active("tea"):
-				found.append(["“Tell me the story, then.”", starter_requested.emit.bind(outing.token())])
+				found.append(["“Tell me the story, then.”", _do.bind(outing.token())])
 		if neighbor.id == "pip" and _has_ribbon():
-			found.append(["“It is. Here's your ribbon!”", starter_requested.emit.bind(outing.token())])
+			found.append(["“It is. Here's your ribbon!”", _do.bind(outing.token())])
+	var has_tea := Place.here.id == Place.HOME and neighbor.id == "bramble" and day >= 7
+	if first.toast == "" and has_tea:
+		found.append(["“I'd love some tea.”", _open_tea])
 	var stage: int = market.stories.get(neighbor.id, STORIES.INTRO)
 	if stage == STORIES.RETURN:
 		found.append(["“Look what I found!”", _open_story])
@@ -574,8 +636,8 @@ func _topics() -> Array[Array]:
 		var wanted := Species.find(market.requests[neighbor.id]["species"])
 		found.append(["“About the %s...”" % (wanted.plural if market.requests[neighbor.id]["count"] > 1 else wanted.item),
 			func() -> void: _tell(neighbor.request_text(market), "favor")])
-	if Place.here.id == Place.HOME and neighbor.id == "bramble" and day >= 7:
-		found.append(["“I'd love some tea.”" if first.toast == "" else "“That was a lovely toast.”", _open_tea])
+	if first.toast != "" and has_tea:
+		found.append(["“That was a lovely toast.”", _open_tea])
 	if neighbor.trade == Neighbor.Trade.WEATHER:
 		found.append(["“What's the weather up to?”", func() -> void: _tell(GardenWords.outlook(Session.weather, Session.clock.day))])
 	if stage == STORIES.INTRO:
@@ -622,6 +684,7 @@ func _list_favor(market: Market) -> void:
 	elif have >= request["count"]:
 		_offer("Hand over %s" % species.count_text(request["count"]).to_lower(), func() -> void:
 			_is_giving = true
+			_giving_left = 0.0
 			Session.trade("give", neighbor.id), true)
 		_offer_back("“Not just now.”", neighbor.pick_later(Session.clock.day))
 		return
@@ -631,7 +694,7 @@ func _list_favor(market: Market) -> void:
 func _list_project() -> void:
 	var project := Session.garden.project
 	for option in 2:
-		_offer(project.PROJECTS[project.current].options[option], starter_requested.emit.bind(project.token(option)), true)
+		_offer(project.PROJECTS[project.current].options[option], _do.bind(project.token(option)), true)
 	_offer_back("“Let me think about it.”", neighbor.pick_later(Session.clock.day))
 
 
@@ -643,13 +706,13 @@ func _open_story() -> void:
 	var tale: Dictionary = STORIES.TALES[neighbor.id]
 	match market.stories.get(neighbor.id, STORIES.INTRO):
 		STORIES.INTRO:
-			_tell(tale.opening, "story")
+			_tell(tale.opening, "story", "", {"keepsake": true})
 		STORIES.SEARCH:
-			_tell(tale.clue, "", Controls.fill("Face the %s and press {interact}.") % tale.item)
+			_tell(tale.clue, "", Controls.fill("Face the %s and press {interact}.") % tale.item, {"keepsake": true})
 		STORIES.RETURN:
-			_tell(tale.returning, "story")
+			_tell(tale.returning, "story", "", {"keepsake": true})
 		STORIES.RESTORED:
-			_tell(tale.finish, "", "Grand Botanical Garden · %d of 4 restored. Visit the bell by the market path." % STORIES.restored(market.stories))
+			_tell(tale.finish, "", "Grand Botanical Garden · %d of 4 restored. Visit the bell by the market path." % STORIES.restored(market.stories), {"keepsake": true})
 
 
 func _list_story(market: Market) -> void:
@@ -675,7 +738,7 @@ func _open_tea() -> void:
 func _list_tea(market: Market) -> void:
 	var first := Session.garden.first_days
 	for who: String in first.TOASTS:
-		_offer("“To friends!”" if who == "friends" else "“To the garden!”", starter_requested.emit.bind(who), true)
+		_offer("“To friends!”" if who == "friends" else "“To the garden!”", _do.bind(who), true)
 	if first.offering != "":
 		_note.text = "One %s for the table. Thank you!" % Species.find(first.offering).item
 	elif Session.may_trade(Session.own_id()):
@@ -683,7 +746,7 @@ func _list_tea(market: Market) -> void:
 		for crop: String in market.stores:
 			if market.spare(crop) > 0 and shown < 3:
 				shown += 1
-				_offer("Share one %s before the toast" % Species.find(crop).item, starter_requested.emit.bind("bring/" + crop))
+				_offer("Share one %s before the toast" % Species.find(crop).item, _do.bind("bring/" + crop))
 	_offer_back("“In a little while.”")
 
 
@@ -734,8 +797,9 @@ func _on_garden_changed(patch: Dictionary) -> void:
 		if _is_giving:
 			# The thanks are on their way.
 			_topic = ""
+			_giving_left = THANKS_SECONDS
 		else:
-			_tell("Oh, somebody's just brought me some! Aren't you all kind.")
+			_tell(FRIEND_FIRST)
 			return
 	if _topic == "project" and not _is_busy():
 		_tell(patch.get("discovery", "That's settled, then! I can't wait."))
@@ -748,7 +812,8 @@ func _on_garden_changed(patch: Dictionary) -> void:
 		return
 	if _topic in ["wheels", "plan"] and market.folk.signal_asked:
 		_topic = ""
-	if _topic == "" and patch.get("find") in ["pot", "share", "ribbon", "tea"] and neighbor.id == ("pip" if patch.find == "ribbon" else "bramble"):
+	if _is_doing and patch.get("find") in ["pot", "share", "ribbon", "tea"]:
+		_is_doing = false
 		_tell(IN_PERSON.get(patch.find, patch.get("discovery", "")))
 		return
 	if patch.has("market") or patch.has("folk") or patch.has("outing") or patch.has("project") or patch.has("first_days"):
