@@ -63,9 +63,10 @@ cottage** to put a favorite on an easel by the door. Take as many photos as you 
 on this device across gardens and co-op games.
 
 Choose **Name & wardrobe** on the title screen, or open **Wardrobe** in the menu of the garden, to
-set your gnome's gender, hair, beard, hat, clothes, sunglasses and neckwear. Everything goes together in any
+set your gnome's gender, skin tone, hair, beard, hat, clothes, sunglasses and neckwear. Everything goes together in any
 combination, each in a color of its own, and friends see the change at once. Every gender can wear
-everything. Two friends in the same garden never wear the same hat, so you can tell each other apart.
+everything. Two friends in the same garden never wear the same hat, so you can tell each other apart, but anyone
+may go without one.
 
 Fallen logs, stone piles, clay patches, willow clumps and piles of pinecones turn up in new
 places in every garden each morning. Each has its own tool: the hatchet, the pick, the shovel, the
@@ -645,6 +646,15 @@ gnome sits. Keep a skirt within .26 of the middle above the hem of a top, and ne
    pattern in the trim color. Godot's simpler versions smear it.
 3. Run `godot --path . res://tools/icons/bake_clothes.tscn` for the pictures in the wardrobe.
 4. Raise `PROTOCOL` in `src/net/session.gd`, because older versions would not know the piece.
+
+### Adding hairstyles, hair colors and skin tones
+
+These are in `data/looks.json`. Skin tones and hair colors only need a name and a color. A hairstyle
+needs an entry, explained in `src/core/gnome_profile.gd`, and models from `tools/models/hair.py`: what
+shows below a hat, and a crown for a wreath or a bare head, which styles can share. Hair that reaches
+above .17 has to stay within .22 of the middle of the head, so that it fits under every hat.
+Paint it white. Then run the script, `finish.py` with `-- hair/`, and `bake_clothes.tscn` for its
+picture, and raise `PROTOCOL` as for clothes.
 
 ### Rebuilding the sculpted models
 

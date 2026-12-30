@@ -5,7 +5,7 @@ shader_type spatial;
 #include "season.gdshaderinc"
 
 uniform vec3 tint : source_color = vec3(1.0);
-// Cloth takes this color wherever UV2.x is above a half.
+// Cloth takes this color wherever UV2.x is above a half. On skin, black means that no hat shades the face.
 uniform vec3 trim : source_color = vec3(1.0);
 uniform int finish : hint_enum("Wool", "Felt", "Hair", "Skin", "Leather", "Tin", "Tool", "Wicker", "Bark", "Masonry", "Slate", "Joinery", "Gourd", "Wildlife", "Botanical", "Picket", "Clay", "Cotton", "Glossy") = 0;
 global uniform float bloom;
@@ -212,6 +212,9 @@ void fragment() {
 		float contact = (1.0 - smoothstep(0.2, 1.2, chin)) * smoothstep(-0.28, -0.236, local.z);
 		base *= 1.0 - 0.28 * contact;
 		base *= vec3(0.91, 0.89, 0.82);
+		// A soft sheen lets the locks of dark hair show.
+		float dark_hair = 1.0 - smoothstep(0.10, 0.34, dot(garden_pigment(tint), vec3(0.3, 0.59, 0.11)));
+		base += vec3(0.085, 0.076, 0.080) * dark_hair * (0.9 * edge + 0.7 * smoothstep(-0.2, 0.9, n.y)) * smoothstep(0.35, 0.95, COLOR.g);
 		brush.y *= 0.52;
 		lightness = 0.104;
 	} else if (finish == GOURD) {
@@ -235,7 +238,7 @@ void fragment() {
 		// Under the brim and around the bulb of the nose.
 		// Bare arms and legs have neither.
 		float is_face = 1.0 - step(28.5, UV.x);
-		float brim = smoothstep(0.004, 0.145, local.y + 0.15 * local.x - 0.24 * local.x * local.x);
+		float brim = smoothstep(0.004, 0.145, local.y + 0.15 * local.x - 0.24 * local.x * local.x) * trim.r;
 		base *= mix(vec3(0.94, 0.87, 0.86), mix(vec3(1.0), vec3(0.76, 0.69, 0.74), brim), is_face);
 		base *= mix(0.95, 0.91, is_face) + mix(0.07, 0.14, is_face) * smoothstep(-0.6, 0.7, n.y);
 		base += warm * 0.065 * is_face * smoothstep(0.22, 0.86, n.y) * (1.0 - smoothstep(-0.26, -0.225, local.z));

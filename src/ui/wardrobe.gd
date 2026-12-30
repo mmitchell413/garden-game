@@ -1,6 +1,6 @@
 class_name Wardrobe
 extends HBoxContainer
-## Dresses the player's gnome: gender, hair, hat, and a piece and dye for each slot of
+## Dresses the player's gnome: gender, skin, hair, hat, and a piece and dye for each slot of
 ## data/clothes.json. Every change shows at once, to friends too, and is kept for next time.
 ##
 ## It shows one page at a time. The garden's menu lists them beside it, and elsewhere
@@ -8,11 +8,11 @@ extends HBoxContainer
 
 signal turned
 
-## Page -> its name. All but the first belong to a slot, or to the hats.
-const PAGES := {"style": "Style", "hats": "Hats", "tops": "Tops", "bottoms": "Pants & skirts", "shoes": "Shoes", "glasses": "Sunglasses", "neck": "Neckwear"}
+## Page -> its name. All but the first three belong to a slot.
+const PAGES := {"style": "Style", "hair": "Hair", "hats": "Hats", "tops": "Tops", "bottoms": "Bottoms", "shoes": "Shoes", "glasses": "Sunglasses", "neck": "Neckwear"}
 const SLOTS := {"tops": "top", "bottoms": "bottom", "shoes": "shoes", "glasses": "glasses", "neck": "neck"}
 const VIEWS := {
-	"style": GnomePortrait.Part.ALL, "hats": GnomePortrait.Part.HEAD, "tops": GnomePortrait.Part.BODY,
+	"style": GnomePortrait.Part.ALL, "hair": GnomePortrait.Part.HEAD, "hats": GnomePortrait.Part.HEAD, "tops": GnomePortrait.Part.BODY,
 	"bottoms": GnomePortrait.Part.LEGS, "shoes": GnomePortrait.Part.LEGS, "glasses": GnomePortrait.Part.HEAD,
 	"neck": GnomePortrait.Part.HEAD,
 }
@@ -48,6 +48,8 @@ var _names: Dictionary[String, Label] = {}
 var _picked: Dictionary[String, String] = {}
 ## The hat a guest asked for, until the host's answer, or -1.
 var _asked_hat := -1
+## Says that the portrait leaves the hat off, on the page for hair.
+var _hat_note := Label.new()
 var _before: Control
 var _below: Control
 
@@ -62,6 +64,11 @@ func _ready() -> void:
 	_portrait.custom_minimum_size = PORTRAIT
 	_portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(_portrait)
+	_hat_note.text = "Shown without your hat"
+	_hat_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hat_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hat_note.add_theme_font_size_override("font_size", 16)
+	left.add_child(_hat_note)
 	var turns := HBoxContainer.new()
 	turns.alignment = BoxContainer.ALIGNMENT_CENTER
 	turns.add_theme_constant_override("separation", 10)
@@ -106,6 +113,8 @@ func _ready() -> void:
 		var known := _choices.keys()
 		if id == "style":
 			_fill_style(rows)
+		elif id == "hair":
+			_fill_hair(rows)
 		elif id == "hats":
 			_fill_hats(rows)
 		else:
@@ -121,8 +130,16 @@ func _ready() -> void:
 func _fill_style(rows: Control) -> void:
 	_add_words(_add_row(rows, "Gender"), "gender", GnomeProfile.GENDERS, func(gender: String) -> void:
 		_change(GnomeProfile.with_gender(_profile, gender)))
-	_add_words(_add_row(rows, "Hair"), "hair", GnomeProfile.HAIRS)
+	_add_dyes(_add_row(rows, "Skin", SWATCH.y), "skin", GnomeProfile.skins, "skin")
 	_add_words(_add_row(rows, "Beard"), "beard", {true: "Beard", false: "No beard"})
+
+
+func _fill_hair(rows: Control) -> void:
+	_add_dyes(_add_row(rows, "Color", SWATCH.y), "hair_dye", GnomeProfile.hair_dyes, "hair")
+	var tiles := _add_tiles(rows)
+	_choices["hair"] = {}
+	for style: String in GnomeProfile.hairs:
+		_add_tile(tiles, "hair", style, GnomeProfile.hairs[style]["name"], ToolIcons.hair(style, PICTURE), _change.bind({"hair": style}))
 
 
 ## The colors come first, so that they stay in sight when large text makes the page longer than the screen.
@@ -130,7 +147,10 @@ func _fill_hats(rows: Control) -> void:
 	_add_dyes(_add_row(rows, "Color", SWATCH.y), "hat_dye", Garment.hat_dyes(0), "hat")
 	var tiles := _add_tiles(rows)
 	_choices["hat"] = {}
-	for i in Garment.hats.size():
+	# A bare head comes first, like no glasses does.
+	var order := range(Garment.hats.size())
+	order.sort_custom(func(one: int, other: int) -> bool: return Garment.is_bare(one) and not Garment.is_bare(other) or Garment.is_bare(one) == Garment.is_bare(other) and one < other)
+	for i: int in order:
 		var title: String = Garment.hats[i]["name"]
 		_add_tile(tiles, "hat", i, title, ToolIcons.hat(i, PICTURE), func() -> void:
 			_picked["hat %d" % _profile["hat"]] = _profile["hat_dye"]
@@ -157,6 +177,8 @@ func show_page(id: String) -> void:
 		_tabs[other].set_pressed_no_signal(other == id)
 	scroll.scroll_vertical = 0
 	_portrait.part = VIEWS[id]
+	if not _profile.is_empty():
+		_dress_portrait()
 	_join_focus()
 	turned.emit()
 
@@ -219,8 +241,10 @@ func _join_focus() -> void:
 	_below.focus_neighbor_top = _below.get_path_to(last)
 
 
-## There is nothing to color on no glasses, or on acorns.
+## There is nothing to color on a bare head, no glasses, or acorns.
 func _is_dye_hidden(key: String) -> bool:
+	if key == "hat_dye":
+		return Garment.is_bare(_profile["hat"])
 	var slot := key.trim_suffix("_dye")
 	return slot != key and Garment.slots.has(slot) and not Garment.worn(_profile, slot).takes_dye()
 
@@ -267,8 +291,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			scroll.ensure_control_visible(worn)
 
 
+## A hat would hide most of a hairstyle.
+func _dress_portrait() -> void:
+	var is_off: bool = page == "hair" and not Garment.is_bare(_profile["hat"])
+	_portrait.model.dress(_profile.merged({"hat": Garment.bare_head()}, true) if is_off else _profile)
+	_hat_note.visible = is_off
+
+
 func _show() -> void:
-	_portrait.model.dress(_profile)
+	_dress_portrait()
 	for key in _names:
 		_name_color(key, _profile[key])
 	for key in _choices:
@@ -321,7 +352,7 @@ func _name_on_focus(button: Button, key: String) -> void:
 
 
 func _name_color(key: String, dye: String) -> void:
-	_names[key].text = "" if _is_dye_hidden(key) else "Color\n" + _choices[key][dye].get_meta("title")
+	_names[key].text = "" if _is_dye_hidden(key) else ("Skin\n" if key == "skin" else "Color\n") + _choices[key][dye].get_meta("title")
 
 
 func _add_dyes(row: Control, key: String, dyes: Dictionary, thing: String) -> void:

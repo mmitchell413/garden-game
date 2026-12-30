@@ -34,7 +34,8 @@ static func mesh(scene: PackedScene) -> Mesh:
 
 
 static func painted(finish: Finish, tint: Color, trim := Color.WHITE) -> ShaderMaterial:
-	var key := "%d/%s/%s" % [finish, tint.to_html(), trim.to_html()]
+	# Light skin goes past white, which to_html() would cut off.
+	var key := "%d/%s/%s" % [finish, tint, trim.to_html()]
 	if not _finishes.has(key):
 		var material := ShaderMaterial.new()
 		material.shader = PAINTED
@@ -72,6 +73,6 @@ static func forearm(parent: Node3D, look: Dictionary) -> MeshInstance3D:
 		if top.sleeve != "":
 			return part(parent, SLEEVE, Finish.COTTON, Color(top.sleeve))
 		return part(parent, SLEEVE, Finish[String(top.parts[0]["finish"]).to_upper()], Garment.color_of(look, "top").lightened(0.1))
-	var arm := part(parent, FOREARM, Finish.SKIN, Color.WHITE)
+	var arm := part(parent, FOREARM, Finish.SKIN, GnomeProfile.skin_tint(look))
 	part(arm, FOREARM_CUFF, Finish.LEATHER, Color.WHITE, Vector3(0, 0, -0.012))
 	return arm
