@@ -13,8 +13,9 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kit.core import mix, smooth  # noqa: E402
+from kit.stone import creases, fuse  # noqa: E402
 from pets import Flesh, Skin, bind, turned  # noqa: E402
-from sculpted import creases, fuse, mix, smooth  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[2] / "assets/models/wildlife/puddle.glb"
 

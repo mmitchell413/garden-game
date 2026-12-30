@@ -199,15 +199,23 @@ func _ready() -> void:
 	middle.add_child(_travel)
 	_travel.closed.connect(_on_card_closed)
 	add_child(middle)
+	# Along the bottom, below the neighbor.
+	var below := MarginContainer.new()
+	below.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	below.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	below.add_theme_constant_override("margin_bottom", 26)
+	_talk.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_talk.size_flags_vertical = Control.SIZE_SHRINK_END
+	below.add_child(_talk)
+	add_child(below)
 	# To the right, so the neighbor stays in view on the left.
 	var side := MarginContainer.new()
 	side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side.add_theme_constant_override("margin_right", 28)
-	for card: Control in [_stall, _talk]:
-		card.size_flags_horizontal = Control.SIZE_SHRINK_END
-		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		side.add_child(card)
+	_stall.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_stall.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	side.add_child(_stall)
 	_stall.closed.connect(_on_card_closed)
 	_talk.closed.connect(func() -> void:
 		if not _stall.visible:
@@ -607,7 +615,7 @@ func open_menu(section := "", page := "") -> void:
 		return
 	menu.remember_packet(_belt.packet)
 	if page == "" and _builder.needs_recipe() and (section == "inventory" or (section == "" and Controls.is_pad)):
-		menu.open_recipe(_builder.kind().id)
+		menu.open_recipe(_builder.recipe())
 		return
 	if section == "inventory" and page == "" and not _builder.is_open:
 		page = menu.inventory_for(_belt.tool, _belt.packet)
@@ -853,6 +861,9 @@ func _prompt_top() -> float:
 		return minf(176.0, lowest) if _toolbar.visible else 176.0
 	if _hive or _story_spot != "" or _belt.indoors():
 		return 132.0
+	if Session.aiming.x and Session.garden.layout.pieces.get(Session.aiming.x, {}).get("kind", "") in SignDecor.SIGNS:
+		# What is on the sign has to stay in view while it is chosen.
+		return 176.0
 	return 104.0 if _belt.node_target else 26.0
 
 

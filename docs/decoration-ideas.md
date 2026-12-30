@@ -88,7 +88,49 @@ All five toys share their turns with visitors. The theatre, gate, cart, stall di
 | Look up | Ceiling lamp, hoop of dried flowers, paper birds, pan rack | |
 | Zen's things | Scratching log, felt moth, sunny perch | He uses them himself when he is about. |
 
-Colors to choose from, more wishes for the branch and a taller hedge gate are still open.
+Five garden styles run through the paths, beds, fences, gates and edgings, so that a player can pick one and carry it through:
+
+| Style | Paths | Beds | Fences and gates |
+|---|---|---|---|
+| Woodland | Mossy stones | Log bed | Log rails, log gate |
+| Formal | Flagstones | | Iron railings, iron gate, low box hedge |
+| Seaside | Boardwalk, crushed shell | | Rope and posts, driftwood gate |
+| Warm | Clay tiles | Woven bed | Bamboo gate, bamboo hoops |
+| Mountain | Cobbles | Stone bed | Stone-post gate, river stones |
+
+More wishes for the branch and a taller hedge gate are still open. Paint in six colors goes on 41 pieces, see `data/paints.json`. To let another piece take it, give it `"paint": true` in `data/pieces.json` and a rule in `tools/models/paint_marks.py`, and run that after `finish.py`.
+
+The same styles come back in eight planters and eight garden buildings:
+
+| Style | Planters | Buildings |
+|---|---|---|
+| Woodland | Log trough, hanging flower basket | Potting shed, covered bench |
+| Formal | Pedestal urn, square tub | Pergola, gazebo, greenhouse |
+| Seaside | Rowboat planter | Beach hut |
+| Warm | Three-step pot stand, flower box | Bamboo tea house |
+| Mountain | Stone sink | Mountain shelter |
+
+A planter takes any flower, as the vase does. Where the flowers stand is in `PLANTED` in `src/world/piece_model.gd`.
+
+A building is a piece on the shelf "buildings". It stands level, and gnomes walk in. Its model comes in two parts, `NAME.glb` and `NAME_roof.glb`, because the roof fades while it hides the gnome or the place you are pointing at. What is solid, the floor, the way up and the roof are in `src/world/building.gd`. In `data/pieces.json`, `open` is the part of the floor where furniture can stand and `floor` is how high it lies. What stands inside moves along with the building.
+
+## Water features
+
+Ten pieces hold running or still water: a tiered fountain, a reflecting pool, a water channel, a lily tub, a hand pump, a clam fountain, a bamboo spout basin, a log trough spring, a little waterfall and an arched bridge. A water channel is dragged like a fence and fits below the bridge.
+
+The models come from `tools/models/water_features.py`. What moves is in `src/world/water_decor.gd`, and the lips and spouts there have to agree with the models. Falling water is drawn by `shaders/falling_water.gdshader`, and the reflecting pool by `shaders/mirror_water.gdshader`. All of it stands still and goes quiet while the snow is deeper than `FROZEN`.
+
+## Through the seasons
+
+Ten pieces suit a time of year, and none of them is locked to it: a season wreath, a season garland, party bunting, an egg tree, a kite, a lemonade stand, a corn stook, a harvest cart, a trimmed fir and a winter sled. They have a shelf of their own.
+
+The wreath and the garland change their leaves, flowers and fruit with each season, and the stand pours lemonade in spring and summer and cocoa in autumn and winter. The kite flies higher in a stronger wind. The models come from `tools/models/seasonal.py`, and what moves or changes is in `src/world/season_decor.gd`. The places where eggs, the crow and the string of the kite are tied have to agree in both.
+
+## Statues and signs
+
+Ten pieces give a garden a face and a voice: a stone gnome, a stone cat, a carved bear, a driftwood whale, a stone crane, a mountain goat, a plant marker, a fingerpost, a chalkboard and a hanging sign. They have a shelf of their own.
+
+A plant marker shows whatever grows nearest to it, within two and a half steps, or any plant of the garden that you choose. The fingerpost names the other gardens. The chalkboard has the weather of the day on it, or one of six drawings. The hanging sign has eight pictures. The models come from `tools/models/statues.py`, and what is written, chalked and painted is in `src/world/sign_decor.gd`. The places of the pictures have to agree in both. The statues are sculpted from overlapping balls that melt into one skin (`sculpt`), with faces and fur carved into it as lines.
 
 ## Finding and making things
 
@@ -104,3 +146,7 @@ The [catalog](../data/pieces.json) sorts its decorations onto [Decor shelves](..
 **Play and games** holds the trail, playground, games, theatre, market stall and scales. **Tiny neighbors** holds the five new mouse-sized pieces. The original mouse door stays in **Yard art**. **Kitchen and pantry** holds the six cooking and serving pieces. The boot bench is under **Seats**. Look under **Home comforts** for the picnic and entry pieces, quilt and bedside crate.
 
 Before widening the catalog, check that a controller player can find the new shelf at large text size, a solo gnome can use every play piece, and four friends can finish a round without waiting for a particular player. In the cottage, try the whole entry set with the door, bed and ribbon board still easy to reach.
+
+## Floors and curtains
+
+Six floors and six pairs of curtains share the bookkeeping of the wallpaper: `Garden.walls` holds what is in each place of the cottage, and `src/garden/wallpaper.gd` numbers them (four walls, the floor, three windows). Names and prices are in `data/floors.json` and `data/curtains.json`, and `tools/wallpapers/make_floors_curtains.py` draws the pictures. A floor is a thin sheet over the boards, drawn in `shaders/cottage_surface.gdshader`. Curtains hang in folds in `shaders/curtain.gdshader`, and `src/world/window_curtains.gd` closes them at dusk.

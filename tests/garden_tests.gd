@@ -30,6 +30,7 @@ func _ready() -> void:
 	_test_building()
 	_test_decor()
 	_test_wallpaper()
+	_test_paint()
 	_test_decor_anywhere()
 	_test_old_decorations()
 	_test_gathering()
@@ -682,11 +683,104 @@ func _test_decor() -> void:
 	_equal(DecorSpots.joined(garden, end, false)[1], Vector3.ZERO, "a corner leads nowhere on its own")
 
 
+func _test_paint() -> void:
+	_equal(PieceKind.paints().size(), 6, "six paints")
+	for paint in PieceKind.paints():
+		_check(paint.is_paint() and paint.coat.a == 1.0 and paint.note != "" and PieceKind.find(paint.id) == paint and not paint in PieceKind.all(), paint.id + " is a paint and not a piece")
+		_check(ToolIcons.item(paint.id) != null, paint.id + " has a picture")
+		for ingredient in paint.craft:
+			_check(RawMaterial.find(ingredient) != null or Species.find(ingredient) != null, "%s is made of %s" % [paint.id, ingredient])
+	var paintable := PieceKind.all().filter(func(kind: PieceKind) -> bool: return kind.takes_paint)
+	_equal(paintable.size(), 41, "pieces that take paint")
+	for kind: PieceKind in paintable:
+		var visual := PieceModel.create(kind, kind.size).get_child(0) as MeshInstance3D
+		var bare := 0
+		var painted := 0
+		for i in visual.mesh.get_surface_count():
+			for point: Color in visual.mesh.surface_get_arrays(i)[Mesh.ARRAY_COLOR]:
+				if point.a > 0.95:
+					bare += 1
+				elif point.a > 0.02:
+					painted += 1
+		_check(painted > 20 and bare > 20, "%s has painted parts and parts that keep their color: %d and %d" % [kind.id, painted, bare])
+		visual.get_parent().free()
+	var garden := Garden.new()
+	var guest := Garden.new()
+	garden.market.coins = 500
+	garden.market.materials["clay"] = 7
+	guest.apply_patch(garden.craft("paint_cream"))
+	_equal([garden.market.materials["clay"], garden.market.paints, guest.market.paints], [4, ["paint_cream"], ["paint_cream"]], "a color is brewed for everybody")
+	_check(not garden.market.crafted.has("paint_cream") and garden.craft("paint_cream").is_empty() and garden.market.materials["clay"] == 4, "and only once")
+	_check(garden.build("paint_cream", Vector2i(2, 7), Vector2i(2, 7)).is_empty() and garden.decorate("paint_cream", Vector3.ZERO, Vector3.ZERO, 0.0, false).is_empty(), "a pot of paint is not put down")
+	var spot := Place.here.map().on_ground(Vector2(-3, 9))
+	var end := Place.here.map().on_ground(Vector2(1.8, 9))
+	guest.apply_patch(garden.decorate("picket_fence", spot, end, 0.0, false))
+	var fence: Array[int] = [garden.layout.free_at(spot + Vector3.RIGHT * 0.5), garden.layout.free_at(end + Vector3.LEFT * 0.5)]
+	var patch := garden.paint("paint_cream", fence[0])
+	guest.apply_patch(patch)
+	_equal([guest.paint_on(fence[0]), guest.paint_on(fence[1]), garden.market.coins], ["paint_cream", "", 500 - 9], "one panel is painted, for nothing")
+	_check(garden.paint("paint_cream", fence[0]).is_empty(), "the same color does not go on twice")
+	_check(garden.paint("paint_red", fence[0]).is_empty() and garden.why_not_paint("paint_red", fence[0]).contains("Brew"), "paint has to be brewed first")
+	guest.apply_patch(garden.paint("paint_cream", fence[0], true))
+	_equal(guest.layout.pieces.values().filter(func(piece: Dictionary) -> bool: return piece.get("paint") == "paint_cream").size(), 3, "the whole fence follows")
+	_check(garden.paint("", fence[0], false, 7).is_empty(), "a guest leaves what the host built alone")
+	garden.market.crafted["bench"] = 1
+	garden.market.crafted["sundial"] = 1
+	var seat := Place.here.map().on_ground(Vector2(-4, 6))
+	guest.apply_patch(garden.decorate("bench", seat, seat, 0.0, false, 7, "paint_cream"))
+	var bench := garden.layout.free_at(seat)
+	_equal([guest.paint_on(bench), garden.paint("", bench, false, 7).is_empty()], ["paint_cream", false], "a piece can go up painted, and whoever built it can take the paint off")
+	_check(not garden.layout.pieces[bench].has("paint"), "which leaves nothing behind")
+	var dial := seat + Vector3.RIGHT * 2.0
+	garden.decorate("sundial", dial, dial, 0.0, false, 1, "paint_cream")
+	_check(garden.paint_on(garden.layout.free_at(dial)) == "" and garden.paint("paint_cream", garden.layout.free_at(dial)).is_empty(), "stone keeps its own color")
+	garden.arrange(fence[1], garden.layout.pieces[fence[1]]["stand"] + Vector3(0, 0, 2), 0.4)
+	_equal(garden.paint_on(fence[1]), "paint_cream", "a moved piece keeps its paint")
+	var saved: Dictionary = bytes_to_var(var_to_bytes(garden.to_dictionary()))
+	var loaded := Garden.from_dictionary(saved)
+	_equal([loaded.paint_on(fence[0]), loaded.market.paints], ["paint_cream", ["paint_cream"]], "paint is saved")
+	saved["pieces"][fence[0]]["paint"] = "gone"
+	saved["market"]["paints"] = ["gone", 4]
+	loaded = Garden.from_dictionary(saved)
+	_check(loaded != null and loaded.paint_on(fence[0]) == "" and loaded.market.paints.is_empty(), "what makes no sense is left out")
+	saved["market"].erase("paints")
+	_check(Garden.from_dictionary(saved).market.paints.is_empty(), "older saves have no paint")
+
+
+## They share the walls' bookkeeping, so only what differs is looked at here.
+func _test_floors_and_curtains() -> void:
+	_equal([Wallpaper.all(Wallpaper.FLOORING).size(), Wallpaper.all(Wallpaper.CURTAINS).size()], [6, 6], "six floors and six pairs of curtains")
+	for paper in Wallpaper.all(Wallpaper.FLOORING) + Wallpaper.all(Wallpaper.CURTAINS):
+		_check(paper.sheet() != null and paper.cost > 0 and paper.note != "", paper.id + " can be had")
+		_equal((paper.sample() as AtlasTexture).region.end.x <= Wallpaper.SAMPLES_OF[paper.sort].get_width(), true, paper.id + " has a sample")
+	var garden := Garden.new()
+	var guest := Garden.from_dictionary(garden.to_dictionary())
+	garden.market.coins = 200
+	guest.apply_patch(garden.hang_paper("tiles", Wallpaper.FLOOR))
+	_equal([guest.paper_on(Wallpaper.FLOOR), garden.market.coins], ["tiles", 160], "a floor is laid and paid for")
+	guest.apply_patch(garden.hang_paper("stars", 6))
+	_equal([guest.paper_on(6), guest.paper_on(5), garden.market.coins], ["stars", "", 146], "each window has its own curtains")
+	guest.apply_patch(garden.hang_paper("sea", Wallpaper.EVERY_WALL))
+	_equal([5, 6, 7].map(func(place: int) -> String: return guest.paper_on(place)), ["sea", "sea", "sea"], "or all of them the same")
+	_equal([garden.market.coins, guest.paper_on(Wallpaper.FLOOR), guest.paper_on(0)], [124, "tiles", ""], "with the old ones paid back, and nothing on the walls or the floor")
+	for bad: Array in [["tiles", 0], ["tiles", 5], ["sea", Wallpaper.FLOOR], ["picnic", Wallpaper.FLOOR], ["sea", 8], ["", 8]]:
+		_check(garden.hang_paper(bad[0], bad[1]).is_empty(), "it only goes where it belongs: %s" % [bad])
+	_equal(Garden.from_dictionary(bytes_to_var(var_to_bytes(garden.to_dictionary()))).walls, garden.walls, "it is all saved")
+	_equal(Wallpaper.settle({4: {"paper": "sea", "by": 1, "paid": 12}, 5: {"paper": "sea", "by": 1, "paid": 12}}).keys(), [5], "nonsense in a save is left out")
+	_check(garden.hang_paper("rushes", Wallpaper.FLOOR, 7).is_empty() and garden.why_not_paper("rushes", Wallpaper.FLOOR, 7).contains("host can change this floor"), "a guest leaves the host's floor alone")
+	garden.hang_paper("", Wallpaper.EVERY_WALL)
+	_equal(garden.walls.size(), 4, "bare walls leave the floor and the curtains")
+	for place: int in [4, 5, 6, 7]:
+		guest.apply_patch(garden.hang_paper("", place))
+	_equal([garden.market.coins, guest.walls.size()], [200, 0], "every coin comes back")
+
+
 func _test_wallpaper() -> void:
 	_equal(Wallpaper.all().size(), 12, "a dozen wallpapers")
+	_test_floors_and_curtains()
 	for paper in Wallpaper.all():
 		_check(paper.sheet() != null and paper.cost > 0 and paper.note != "", paper.id + " has a sheet, a price and a note")
-		_equal(paper.sample().get_size(), Vector2.ONE * Wallpaper.SAMPLES.get_height(), paper.id + " has a sample")
+		_equal(paper.sample().get_size(), Vector2.ONE * Wallpaper.SAMPLES_OF[Wallpaper.PAPER].get_height(), paper.id + " has a sample")
 	for wall in 4:
 		_equal(Wallpaper.wall_facing(Vector3.BACK.rotated(Vector3.UP, wall * PI / 2.0)), wall, "walls count in quarter turns")
 	var garden := Garden.new()
@@ -850,7 +944,7 @@ func _test_special_materials() -> void:
 		_check(hidden.all(opened.is_discovered), "they stay known when the %s is used up and the garden saved" % kind.title)
 	var both := Market.new()
 	both.materials = {"shells": 4, "beeswax": 1}
-	_equal(both.recipes_brought_by("beeswax").size(), 13, "a shell lamp that is known already is not new")
+	_equal(both.recipes_brought_by("beeswax").size(), 14, "a shell lamp that is known already is not new")
 	for place in Place.all():
 		var wilds := WildNodes.new()
 		wilds.scatter(place.map(), 5, 31)
@@ -2649,17 +2743,84 @@ func _decorate_room(gnome: Gnome, press: InputEventAction) -> void:
 	builder._unhandled_input(press)
 	builder._unhandled_input(release)
 	_equal(Session.garden.layout.pieces.size(), count, "a click where two panels meet buys nothing")
+	_test_kept_options(builder)
 	await _paper_room(gnome, press)
+	_paint_room(gnome, press)
 	builder.close()
+
+
+## The plans ask what can be placed many times a frame, so the answer is kept until it changes.
+func _test_kept_options(builder: Builder) -> void:
+	var market := Session.garden.market
+	var before := builder.options()
+	_check(is_same(before, builder.options()), "the pieces to choose from are not sorted again and again")
+	var new_kind: PieceKind = PieceKind.in_group("decor").filter(func(kind: PieceKind) -> bool:
+		return kind.is_craft_only() and kind.goes_inside and not kind.has_choice() and market.has_plan(kind.id) and not kind in before)[0]
+	market.store(new_kind.id, 1)
+	_check(new_kind in builder.options(), "something just crafted can be chosen at once")
+	var chosen := builder._choices[6]
+	builder._choices[6] = new_kind.id
+	_equal(builder.kind(), new_kind, "and is what goes down")
+	market.store(new_kind.id, -1)
+	_check(new_kind in builder.options(), "the last one placed stays chosen")
+	builder._choices[6] = chosen
+	_check(not new_kind in builder.options() and builder.kind() != new_kind, "until something else is")
+
+
+func _paint_room(gnome: Gnome, press: InputEventAction) -> void:
+	var builder := gnome.builder
+	var garden := Session.garden
+	var view := builder._view
+	for id: int in garden.layout.pieces.keys():
+		if garden.layout.pieces[id].get("inside", false):
+			Session.take_back(id)
+	garden.market.crafted["ladder_chair"] = 1
+	var stand := gnome.position - MapData.ROOM - gnome.basis.z * 1.3
+	stand.y = 0.0
+	Session.decorate("ladder_chair", stand, stand, 0.0, true)
+	var chair := garden.layout.free_at(stand, true)
+	_check(chair != 0, "a chair to paint")
+	garden.market.paints.assign(["paint_cream", "paint_red"])
+	press.action = "tool_8"
+	builder._unhandled_input(press)
+	_check(builder.is_painting() and builder.color == "paint_cream" and builder.fence_color == "", "the eighth key opens the paints, at one that is brewed")
+	gnome.pitch = -0.55
+	gnome.walk(Vector2.ZERO, false, 1.0 / 60)
+	builder.force_update_transform()
+	builder._aim()
+	_equal(builder.piece, chair, "the chair is looked at")
+	_equal([builder.color, view._coats[chair], garden.paint_on(chair)], ["paint_cream", "paint_cream", ""], "a color is only held up at first")
+	_check(builder.prompt_text().contains("Paint the") and builder.has_brewed(builder.color), "the prompt offers it: " + builder.prompt_text())
+	press.action = "use_tool"
+	builder._unhandled_input(press)
+	_equal(garden.paint_on(chair), "paint_cream", "a click paints")
+	press.action = "next_seed"
+	builder._unhandled_input(press)
+	builder._unhandled_input(press)
+	_check(builder.color == "paint_butter" and not builder.has_brewed(builder.color) and builder.recipe() == "paint_butter" and view._coats[chair] == "paint_butter", "colors that are not brewed can be tried too")
+	press.action = "use_tool"
+	builder._unhandled_input(press)
+	_equal(garden.paint_on(chair), "paint_cream", "but not used")
+	_equal([builder.color_for(PieceKind.find("picket_fence")), builder.color_for(PieceKind.find("bench"))], ["", ""], "nor put on a new fence")
+	builder.fence_color = "paint_red"
+	_equal([builder.color_for(PieceKind.find("picket_fence")), builder.color_for(PieceKind.find("bench"))], ["paint_red", ""], "a new fence takes the last color")
+	builder.close()
+	_equal(view._coats[chair], "paint_cream", "putting the plans away puts the color back")
+	builder.color = ""
+	builder.fence_color = ""
+	Session.take_back(chair)
+	_equal([garden.market.packed_paint("ladder_chair"), builder.color_for(PieceKind.find("ladder_chair"))], ["paint_cream", "paint_cream"], "what was packed up painted comes out painted")
+	Session.decorate("ladder_chair", stand, stand, 0.0, true)
+	_equal([garden.paint_on(garden.layout.free_at(stand, true)), garden.market.packed_paint("ladder_chair")], ["paint_cream", ""], "once")
 
 
 func _paper_room(gnome: Gnome, press: InputEventAction) -> void:
 	var builder := gnome.builder
 	var room := get_tree().get_first_node_in_group(&"papered_room")
 	Session.garden.market.coins = 200
-	press.action = "tool_8"
+	press.action = "tool_9"
 	builder._unhandled_input(press)
-	_check(builder.is_papering(), "the eighth key opens the wallpapers")
+	_check(builder.is_papering(), "the ninth key opens the wallpapers")
 	gnome.face(0.0)
 	gnome.pitch = 0.15
 	gnome.walk(Vector2.ZERO, false, 1.0 / 60)
@@ -2686,6 +2847,28 @@ func _paper_room(gnome: Gnome, press: InputEventAction) -> void:
 	_equal(room._tried[0], "", "a wall that was just cleared stays bare for a look")
 	Session.hang_paper("", Wallpaper.EVERY_WALL)
 	_equal(Session.garden.market.coins, 200, "every coin comes back")
+	press.action = "tool_9"
+	builder._unhandled_input(press)
+	builder._aim()
+	_equal([builder.paper.sort, builder.wall, room._tried[4]], [Wallpaper.FLOORING, Wallpaper.FLOOR, builder.paper.id], "the ninth key again goes to the floors")
+	_check(builder.prompt_text().contains("Lay") and not builder.prompt_text().contains("whole room"), "which are laid: " + builder.prompt_text())
+	builder._unhandled_input(press)
+	builder._aim()
+	_equal([builder.paper.sort, builder.wall, room._tried[4], room._curtains[5].tried], [Wallpaper.CURTAINS, 5, "", builder.paper.id], "and then to the curtains")
+	_check(builder.prompt_text().contains("every window"), "for one window or all of them: " + builder.prompt_text())
+	Session.hang_paper("stars", 7)
+	_equal(builder._words_for([5, 6] as Array[int]), "the 2 windows you can change", "or only those that a friend may change")
+	Session.hang_paper("", 7)
+	press.action = "right_tool"
+	builder._unhandled_input(press)
+	_equal([5, 6, 7].map(func(place: int) -> String: return room._curtains[place].hung), [builder.paper.id, builder.paper.id, builder.paper.id], "the turn key hangs them everywhere")
+	for place: int in [5, 6, 7]:
+		Session.hang_paper("", place)
+	press.action = "tool_9"
+	builder._unhandled_input(press)
+	builder._aim()
+	_equal(builder.paper.sort, Wallpaper.PAPER, "and round again to the paper")
+	press.action = "right_tool"
 	var told: Array[String] = []
 	var listen := func(text: String) -> void: told.append(text)
 	Session.told.connect(listen)
@@ -3063,14 +3246,15 @@ func _test_furniture() -> void:
 	var high := Vector3(3.9, 1.3, -1.9)
 	_check(not garden.decorate("wall_shelf", high, high, -PI / 2, true).is_empty(), "a shelf hangs on the wall: " + garden.why_not_decorate([DecorSpots.create(PieceKind.find("wall_shelf"), high, -PI / 2, true)]))
 	var shelf: Dictionary = garden.layout.pieces.values().filter(func(piece: Dictionary) -> bool: return piece["kind"] == "wall_shelf")[0]
-	var on_it: Vector3 = shelf["stand"] + Vector3(0.0, PieceKind.find("wall_shelf").top.y, PieceKind.find("wall_shelf").top_offset)
+	var on_it: Vector3 = shelf["stand"] + Vector3(0.0, PieceKind.find("wall_shelf").top.y, PieceKind.find("wall_shelf").top_offset.y)
 	for small: String in ["clay_snail", "candle_cluster"]:
 		var piece := DecorSpots.create(PieceKind.find(small), on_it, -PI / 2, true)
 		_check(DecorSpots.is_on_any(garden, piece), "%s is on it" % small)
 		piece["stand"] = DecorSpots.slid_in(piece, DecorSpots.WALLS)
 		_equal(garden.why_not_decorate([piece]), "", "%s fits on the shelf" % small)
 	# Tall furniture goes in front of the flower box and the shelf of pots, low furniture under them.
-	_equal(DecorSpots.past_shelves(PieceKind.find("wardrobe"), Vector3(0.5, 0, -3.0), 0.0), DecorSpots.PAST_SHELF, "a wardrobe stands in front of the flower box")
+	_equal(DecorSpots.past_shelves(PieceKind.find("wardrobe"), Vector3(0.5, 0, -3.0), 0.0), DecorSpots.PAST_CURTAINS, "a wardrobe stands in front of the curtains")
+	_equal(DecorSpots.past_shelves(PieceKind.find("wardrobe"), Vector3(2.4, 0, -3.0), 0.0), DecorSpots.PAST_SHELF, "and of the shelf of pots")
 	_equal(DecorSpots.past_shelves(PieceKind.find("hall_table"), Vector3(0.5, 0, -3.0), 0.0), 0.0, "a hall table goes under it")
 	_equal(DecorSpots.past_shelves(PieceKind.find("tall_clock"), Vector3(4.0, 0, 1.6), -PI / 2.0), 0.0, "a clock goes right up to a bare wall")
 	on_it.y = 0.0

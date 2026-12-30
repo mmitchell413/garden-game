@@ -14,168 +14,25 @@ from pathlib import Path
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from boundaries import sprig  # noqa: E402
-from cottage import Relief  # noqa: E402
-from decorations import ball, board, flat, hoop  # noqa: E402
-from decorations_finds import moss_pad, sagging  # noqa: E402
-from decorations_more import put, rock, spin  # noqa: E402
-from furniture import clean, grained, plainly, run, shaped  # noqa: E402
-from garden_kit import O, X, Y, Z, add, cross, mul, paint, sub, unit  # noqa: E402
-from gathering import CLAY, sawn, stone  # noqa: E402
-from market import CREAM, DARK, HONEY, OAK  # noqa: E402
-from outings import bend, blade, sheet, tone, wander  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import BRASS, ROPE, save  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, mix, mul, smooth, sub, tone, unit  # noqa: E402
+from kit.files import run, save  # noqa: E402
+from kit.marks import clean, grained, plainly  # noqa: E402
+from kit.palette import BRASS, CREAM, HAZEL, HONEY, LAWN, PALE_WOOD as PALE, PEBBLES, ROPE, TWIG_BARK as BARK  # noqa: E402
+from kit.place import aim, bend, flat, put, sagging, spin, turning, turning_in, wander  # noqa: E402
+from kit.plants import acorn_cap, blade, cushion_moss, grass_tuft as tuft, grassy, leaf_litter, petals, sprig  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.rope import bind, cord  # noqa: E402
+from kit.shapes import ball, hoop, sheet, skin  # noqa: E402
+from kit.stone import pebble, stone  # noqa: E402
+from kit.wood import board, cut_end as cut, sawn, twig  # noqa: E402
 
-BARK, HAZEL, PALE = "7d5a40", "96704c", "e2bd84"
 GREEN = ("5f8a45", "76a052", "8cb060")
 DEEP = ("4d7a40", "5d8c48", "6d9a50")
-LAWN = ("9fc056", "aecb62", "8fb04c", "b6d06e")
 SLATE, SLATE_DARK = "6585a0", "4b6a86"
-PEBBLES = ("c9bda9", "a9a49e", "cfa98a", "e0d6c4", "8f979c")
 GRASS_ROPE = ("b7a860", "9da659")
 
 
 # --- Shared parts --------------------------------------------------------------------------
-
-def aim(axis, near=Y):
-    """Two directions across an axis, so that side x over runs along it."""
-    axis = unit(axis)
-    side = unit(cross(near, axis)) if abs(sum(a*b for a, b in zip(axis, near))) < .97 else unit(cross(Z if abs(axis[2]) < .9 else X, axis))
-    return side, cross(axis, side)
-
-
-def skin(m, rows, columns, point, color, out, wraps=True, back=None):
-    """A sheet that surely faces the right way. "out" is a direction, or the middle of what it encloses as ("heart", point)."""
-    first = len(m.faces)
-    sheet(m, rows, columns, point, color, wraps)
-    total = 0
-    for f in m.faces[first:]:
-        a, b, c = (m.points[k] for k in f)
-        way = sub(mul(add(a, b, c), 1/3), out[1]) if out[0] == "heart" else out
-        total += sum(u*v for u, v in zip(cross(sub(b, a), sub(c, a)), way))
-    if total < 0:
-        m.faces[first:] = [f[::-1] for f in m.faces[first:]]
-
-
-def turning(axis, r, a, near=Y):
-    side, over = aim(axis, near)
-    return add(mul(side, r*cos(a)), mul(over, r*sin(a)))
-
-
-def twig(m, points, r, tip=None, color=BARK, seed=0.0, cuts=(True, True), steps=4, n=9, knots=.16, every=5):
-    """A knobbly twig through all the points, thicker where buds were, with pale cut ends."""
-    path = bend(points, steps) if len(points) > 2 else [add(mul(points[0], 1-k/6), mul(points[-1], k/6)) for k in range(7)]
-    last = len(path)-1
-    tip = r*.8 if tip is None else tip
-    first = len(m.points)
-    rows = []
-    for i, p in enumerate(path):
-        bump = max(0, cos((i+seed*3)*tau/every))**4
-        rows.append((p, (r+(tip-r)*i/last)*(1+knots*bump+.05*sin(2.1*i+seed)), .92+.1*sin(1.7*i+seed)-.1*bump))
-
-    def bark(p, a, i, tint):
-        c = rows[i][0]
-        return add(c, mul(sub(p, c), 1+.07*sin(3*a+seed+.5*i))), mul(tint, 1+.08*sin(4*a+2*seed+.8*i))
-    way = unit(sub(path[-1], path[0]))
-    m.sweep(rows, color, n, X if abs(way[0]) < .8 else Y, deform=bark)
-    m.mark("log_bark", first)
-    for end, a, b, k in ((0, path[0], path[1], r), (1, path[-1], path[-2], tip)):
-        if cuts[end]:
-            cut(m, a, unit(sub(a, b)), k*.93)
-    return path
-
-
-def cut(m, at, way, r, color=PALE):
-    """The pale end of a twig, with a darker heart."""
-    first = len(m.points)
-    m.profile(at, [(0, r, .82), (r*.12, r*.86, 1.02), (r*.13, r*.5, .92), (r*.14, r*.34, 1.04), (r*.14, r*.08, .86)], color, 10, way, ref=X if abs(way[0]) < .8 else Y)
-    plainly(m, first)
-
-
-def bind(m, at, axis, r, turns=3.5, thick=.004, color=ROPE, tail=True, seed=0.0):
-    """Cord wound around something, with a short end that sticks out."""
-    first = len(m.points)
-    axis = unit(axis)
-    count = max(12, round(turns*7))
-    path = []
-    for i in range(count+1):
-        a = i/count*turns*tau+seed
-        path.append((add(at, turning(axis, r+thick*.6, a), mul(axis, (i/count-.5)*turns*thick*1.75)), thick*(1+.08*(-1)**i), .96+.09*(i % 2)))
-    if tail:
-        out = unit(sub(path[-1][0], add(at, mul(axis, .5*turns*thick*1.75))))
-        path.append((add(path[-1][0], mul(out, thick*2.6), (0, -thick*2, 0)), thick*.9, 1))
-        path.append((add(path[-1][0], mul(out, thick*1.6), (0, -thick*4, 0)), thick*.8, 1.05))
-    m.sweep(path, color, 6, axis)
-    plainly(m, first)
-
-
-def cord(m, points, r, color=ROPE, seed=0.0, n=6):
-    """A twisted cord."""
-    first = len(m.points)
-    m.sweep([(p, r*(1+.07*(-1)**i), .95+.1*(i % 2)) for i, p in enumerate(points)], color, n, X if abs(unit(sub(points[-1], points[0]))[0]) < .8 else Z)
-    plainly(m, first)
-
-
-def grassy(m, root, tip, width, color, lift=.3, foot=.66):
-    """One blade of grass, bent and folded, in as few points as it takes."""
-    way = sub(tip, root)
-    across = unit(cross(way, Y) if abs(way[0])+abs(way[2]) > 1e-5 else X)
-    out = unit(cross(across, way))
-    if out[1] < 0:
-        out = mul(out, -1)
-    base = tone(color)
-    first = len(m.points)
-    rings = []
-    for t, w, s in ((0, .7, foot), (.35, 1, max(.9, foot)), (.7, .74, 1.06)):
-        c = add(root, mul(way, t), (0, lift*sin(pi*t)*way[1]*.5, 0))
-        rings.append([m.point(add(c, mul(across, -width*w)), mul(base, s)), m.point(add(c, mul(out, -width*w*.35)), mul(base, s*.84)), m.point(add(c, mul(across, width*w)), mul(base, s*1.05)),
-                      m.point(add(c, mul(out, width*w*.12)), mul(base, s*.93))])
-    end = m.point(tip, mul(base, 1.2))
-    faces = []
-    for a, b in zip(rings, rings[1:]):
-        for i in range(4):
-            faces += [(a[i-1], b[i], a[i]), (b[i], a[i-1], b[i-1])]
-    faces += [(rings[-1][i-1], end, rings[-1][i]) for i in range(4)]
-    p, q, r = (m.points[k] for k in faces[0])
-    heart = mul(add(*(m.points[k] for k in rings[0]+rings[1])), 1/8)
-    if sum(u*v for u, v in zip(cross(sub(q, p), sub(r, p)), sub(mul(add(p, q, r), 1/3), heart))) < 0:
-        faces = [f[::-1] for f in faces]
-    m.faces.extend(faces)
-    plainly(m, first)
-
-
-def tuft(m, x, y, z, count, high, rng, colors=LAWN, spread=.6, width=.006, foot=.66):
-    """Blades that come up together and lean apart."""
-    turn = rng.uniform(0, tau)
-    for i in range(count):
-        a = turn+i*tau/count+rng.uniform(-.35, .35)
-        h = high*rng.uniform(.72, 1)
-        lean = h*spread*rng.uniform(.55, 1.15)
-        grassy(m, (x+.006*cos(a), y-.008, z+.006*sin(a)), (x+lean*cos(a), y+h, z+lean*sin(a)), width*rng.uniform(.85, 1.2), colors[(i+int(turn*3)) % len(colors)], .45, foot)
-
-
-def petals(m, at, facing, r, count, color, eye=None, wide=.62, cup=.25, start=0.0, notch=.0, rows=4, columns=3, eye_r=.2, deep=None):
-    """An open flower with separate, overlapping petals around its eye."""
-    first = len(m.points)
-    facing = unit(facing)
-    side, over = aim(facing)
-    base, throat = tone(color), tone(deep or color, .8 if not deep else 1)
-    for k in range(count):
-        a = start+k*tau/count
-        out, along = add(mul(side, cos(a)), mul(over, sin(a))), add(mul(side, -sin(a)), mul(over, cos(a)))
-        lean = 1+.12*sin(5*k+start)
-
-        def place(u, v):
-            s = 2*v-1
-            reach = r*lean*(.08+.92*u)*(1-.13*s*s*u-notch*(1-abs(s))*u*u)
-            w = r*wide*sin(pi*min(1, .13+.72*u))**.8*s
-            return add(at, mul(out, reach), mul(along, w), mul(facing, r*(cup*u*u+.09*u*s*s+.05*s)))
-        sheet(m, rows, columns, place, lambda u, v: mul(mix(throat, base, smooth(.1, .5, u)), .88+.18*u-.07*(1-abs(2*v-1))), False, back=r*.035)
-    if eye:
-        m.profile(at, [(r*.01, r*eye_r, .8), (r*.12, r*eye_r*.75, 1.05), (r*.16, r*.01, 1.05)], eye, 7, facing, ref=side, caps=False)
-    plainly(m, first)
-
 
 def pack(count, inside, size, seed, turns=160):
     """Spreads circles over a shape until they hardly overlap. "inside" pulls a point back into the shape."""
@@ -239,60 +96,6 @@ def cobble(m, spots, index, height, color, gap=.006, edge=None, lay=None, n=15, 
     clean(m, first)
 
 
-def pebble(m, at, size, color, seed=0.0, turn=0.0, n=13, rows=8, moss=0.0, lean=0.0):
-    """A worn pebble, seen from all sides. "moss" is how much of its shoulder is green."""
-    first = len(m.points)
-    c, s = cos(turn), sin(turn)
-    base = tone(color)
-
-    def place(u, v):
-        b, a = pi*u, tau*v
-        w = (sin(b)*cos(a), cos(b), sin(b)*sin(a))
-        k = 1+.09*wander(1.1*w[0]+seed, .9*w[1]+seed*2, 1.3*w[2])+.05*wander(2.2*w[2]+seed, w[0], w[1])
-        x, y, z = (size[i]*w[i]*k*(1 if i == 1 else (abs(w[0])**4+abs(w[2])**4+1e-9)**0) for i in range(3))
-        y += lean*x
-        return add(at, (c*x+s*z, y, -s*x+c*z))
-
-    def shade(u, v):
-        up = cos(pi*u)
-        q = mul(base, .86+.16*smooth(-1, .7, up)+.05*wander(seed+3*u, 5*v, seed))
-        # A paler vein crosses some of them.
-        q = mix(q, tone("efe6d6"), .5*(seed*7 % 3 < 1)*smooth(.93, 1, cos(tau*v+2.5*u+seed)))
-        return mix(q, tone("8fa24a"), moss*smooth(.35, .8, up+.35*wander(4*v*tau, seed, 3*u)))
-    skin(m, rows, n, lambda u, v: place(u, v), shade, ("heart", at))
-    clean(m, first)
-
-
-def cushion_moss(m, at, size, seed=0, count=70, length=.02, width=.01, colors=("425c26", "88993f")):
-    """A deep cushion of moss: soft domes that have grown together, and a few shoots. "count" is its detail."""
-    first = len(m.points)
-    lumps = max(5, min(26, count//4))
-    spots = [(sqrt((i+.4)/lumps), i*GOLDEN+seed, .8+.5*((i*.389+seed*.3) % 1)) for i in range(lumps)]
-    rows, columns = (5, 16) if count < 45 else (8, 25)
-
-    def swell(k, a):
-        x, z = k*cos(a), k*sin(a)
-        near = min(((x-q*cos(b))**2+(z-q*sin(b))**2)/w for q, b, w in spots)
-        return sqrt(max(0, 1-near*lumps*.62))
-
-    def place(u, v):
-        a = tau*v
-        k = u*(1+.1*sin(3*a+seed)+.06*sin(5*a+2*seed))
-        h = (1-u**2.6)*(.66+.34*swell(k, a))-.3*(u > .99)
-        return at[0]+size[0]*k*cos(a), at[1]+size[1]*h, at[2]+size[2]*k*sin(a)
-
-    def shade(u, v):
-        a = tau*v
-        return mul(mix(tone(colors[0]), tone(colors[1]), .1+.75*swell(u, a)+.15*(1-u)), 1+.09*wander(9*u*cos(a)+seed, 2*seed, 9*u*sin(a)))
-    skin(m, rows, columns, place, shade, Y)
-    for i in range(count//6 if colors[0] == "425c26" else 0):
-        q, a = .85*sqrt((i+.5)/(count//6)), i*GOLDEN+seed*2
-        p = place(q, (a/tau) % 1)
-        t = size[1]*.32+.003
-        grassy(m, add(p, (0, -.002, 0)), add(p, (.4*t*cos(a), t, .4*t*sin(a))), t*.17, ("a5b659", "8fa348")[i % 2])
-    clean(m, first)
-
-
 def toadstool(m, at, axis, r, dome, rise, colors, gills=18, umbo=0.0, lip=.05, wavy=.02, seed=0.0, stem=.14, fine=6, streaks=.0, spread=None, rows=11, notch=0.0, deep=.075):
     """A cap on its stalk's tip "at": skin above, real gills or pores below. "dome" bends its skin and "rise"
     is how high it is. "colors" are for the rim, the middle and the gills."""
@@ -327,15 +130,6 @@ def toadstool(m, at, axis, r, dome, rise, colors, gills=18, umbo=0.0, lip=.05, w
         roof = height(1, a)-lip*r*(u > 0)+rise*.62*smooth(1, .2, k)*(u > .1)
         return spot(k*(1 if u else 1), a, roof-deep*(1-ridge)*smooth(1, .82, k)*smooth(stem*.8, stem*2, k))
     skin(m, 6, columns, under, lambda u, v: mul(below if u > .08 else mix(rim, below, .4), .62+.42*(1-abs(sin(gills*pi*v))**.8)-.12*u), mul(axis, -1))
-    plainly(m, first)
-
-
-def leaf_litter(m, at, turn, size, color, seed=0.0, teeth=.0, curl=.12):
-    first = len(m.points)
-    way = (cos(turn), .05*sin(seed*3), sin(turn))
-    blade(m, add(at, mul(way, -size*.5)), add(at, mul(way, size*.5)), size*.27, color, curl=curl, teeth=teeth, rows=9, columns=6, veins=5)
-    tail = add(at, mul(way, -size*.5))
-    m.sweep([(add(tail, mul(way, size*.03)), size*.022, .9), (add(tail, mul(way, -size*.14), (0, size*.02, 0)), size*.016, .85), (add(tail, mul(way, -size*.24), (0, size*.05, 0)), size*.02, .8)], color, 5, Y)
     plainly(m, first)
 
 
@@ -737,41 +531,6 @@ def pebble_path():
 
 
 # --- 5. Twig fence -------------------------------------------------------------------------
-
-def acorn_cap(m, at, axis, r, color="8b5f3c", stalk=True, seed=0.0, inside=True, fine=True):
-    """The scaly cup of an acorn, turned over. "at" is the middle of its rim, and the axis points at its stalk."""
-    first = len(m.points)
-    axis = unit(axis)
-    side, over = aim(axis, Z)
-
-    def place(u, v):
-        a, b = tau*v, u*pi/2
-        rows = 6
-        k = (u*rows) % 1
-        turn = floor_half(u*rows)
-        scale = max(0, cos(9*(a+turn)))
-        q = r*cos(b)**.75*(1+.075*(1-k)*(.4+scale))
-        return add(at, mul(side, q*cos(a)), mul(over, q*sin(a)), mul(axis, r*.68*sin(b)))
-
-    def floor_half(x):
-        return (int(x+1e-6) % 2)*pi/9
-
-    def shade(u, v):
-        k = (u*6) % 1
-        return tone(color, .74+.42*(1-k)*(.5+.5*cos(9*(tau*v+floor_half(u*6))))+.1*u)
-    skin(m, 18 if fine else 12, 54 if r > .02 and fine else 36, place, shade, axis)
-    if inside:
-        skin(m, 6 if fine else 4, 24 if fine else 16, lambda u, v: add(at, turning_in(side, over, r*.9*cos(u*pi/2)**.8, tau*v), mul(axis, r*.48*sin(u*pi/2))), lambda u, v: tone("c39a6a", .95-.4*u), mul(axis, -1))
-        skin(m, 1, 36 if fine else 20, lambda u, v: add(at, turning_in(side, over, r*(1.03-.13*u), tau*v)), lambda u, v: tone("a87d52"), mul(axis, -1))
-    if stalk:
-        top = add(at, mul(axis, r*.66))
-        m.sweep([(top, r*.13, .85), (add(top, mul(axis, r*.2), mul(side, r*.04)), r*.1, 1), (add(top, mul(axis, r*.42), mul(side, r*.14)), r*.12, 1.08)], "6f4a30", 8, over)
-    plainly(m, first)
-
-
-def turning_in(side, over, r, a):
-    return add(mul(side, r*cos(a)), mul(over, r*sin(a)))
-
 
 def button(m, at, facing, r, color, thread=CREAM):
     """A coat button with a raised rim, four holes and the stitches that hold it."""

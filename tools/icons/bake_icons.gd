@@ -43,7 +43,9 @@ func _bake() -> void:
 		var model := _make(id)
 		view.add_child(model)
 		var box := _bounds(model)
-		var toward := Vector3(0.45, 0.42, 1.0).normalized()
+		var piece: Object = load("res://src/garden/piece_kind.gd").call("find", id)
+		var is_flat: bool = piece != null and piece.paving > 0
+		var toward := (Vector3(0.0, 1.05, 1.0) if is_flat else Vector3(0.45, 0.42, 1.0)).normalized()
 		camera.look_at_from_position(box.get_center() + toward * 8.0, box.get_center())
 		# Fit all eight corners.
 		var reach := 0.0
@@ -69,13 +71,14 @@ func _bake() -> void:
 
 
 func _items() -> Array[String]:
-	var found: Array[String] = ["hatchet", "pick"]
+	var found: Array[String] = ["hatchet", "pick", "bare_wood"]
 	for id: String in load("res://data/materials.json").data:
 		found.append(id)
 	var pieces: Dictionary = load("res://data/pieces.json").data
 	for id: String in pieces:
-		if pieces[id].has("craft"):
+		if pieces[id].has("craft") or ResourceLoader.exists("res://assets/ui/items/%s.png" % id) or id in OS.get_cmdline_user_args():
 			found.append(id)
+	found.append_array(load("res://data/paints.json").data.keys())
 	return found
 
 
@@ -90,9 +93,32 @@ func _make(id: String) -> Node3D:
 		held.basis = Basis(Vector3.BACK, -0.7) * Basis(Vector3.UP, PI / 2) * Basis(Vector3.RIGHT, PI / 2)
 		tool.add_child(held)
 		return tool
+	if id == "bare_wood":
+		# Pickets without any paint, for the finish that things come with.
+		var panel := Node3D.new()
+		var pickets := MeshInstance3D.new()
+		pickets.mesh = load("res://src/world/garden_kit.gd").call("mesh", load("res://assets/models/structures/picket_half.glb"))
+		pickets.material_override = models.painted_finish()
+		panel.add_child(pickets)
+		return panel
 	var kind: Object = kinds.call("find", id)
+	if kind and kind.is_paint():
+		var pot := Node3D.new()
+		var jar := MeshInstance3D.new()
+		jar.mesh = load("res://src/world/garden_kit.gd").call("mesh", load("res://assets/models/structures/paint_pot.glb"))
+		jar.material_override = models.painted_finish()
+		jar.set_instance_shader_parameter("coat", kind.coat)
+		pot.add_child(jar)
+		return pot
 	if kind:
 		var model: Node3D = models.call("create", kind, kind.get("size"))
+		var painter: GDScript = load("res://src/world/paint.gd")
+		var beneath: Dictionary = load("res://tools/gallery/plants_and_places.gd").UNDER_PATHS
+		if beneath.has(id):
+			# The game paints the ground under these.
+			painter.call("part", model, painter.call("box", Vector3(1.56, 0.016, 1.56)), beneath[id])
+		elif kind.group == "beds":
+			painter.call("part", model, painter.call("box", Vector3(1.42, 0.02, 1.42)), Color("6a4630"), Vector3.UP * (kind.height - 0.03))
 		if models.PANES.has(id):
 			models.call("add_glass", model, {"kind": id})
 		if id in ["bamboo_torch", "candle_stump", "twin_sconce", "candle_wheel"]:

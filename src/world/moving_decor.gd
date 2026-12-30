@@ -9,7 +9,8 @@ extends Node3D
 const PART := "res://assets/models/structures/%s.glb"
 const MOVES: Array[String] = ["garden_gate", "whirligig", "sundial", "bubble_stone", "rocking_chair", "toadstool_seat",
 	"swing_seat", "hanging_basket", "wind_bells", "frog_spout", "clay_stove", "willow_tunnel", "wishing_well",
-	"shell_chime", "bamboo_tipper", "peapod_seesaw", "pinecone_skittles", "twig_washline", "boot_scraper", "tall_clock", "shepherd_lantern"]
+	"shell_chime", "bamboo_tipper", "peapod_seesaw", "pinecone_skittles", "twig_washline", "boot_scraper", "tall_clock", "shepherd_lantern",
+	"log_gate", "iron_gate", "driftwood_gate", "bamboo_gate", "stone_gate"]
 ## The middle of the face of the tall clock, and where its pendulum hangs. It swings once a second
 ## each way.
 const DIAL := Vector3(0.0, 1.36, 0.147)
@@ -105,11 +106,17 @@ static var _idle_lane := Skittles.new()
 
 
 static func moves(kind: PieceKind) -> bool:
-	return kind.id in MOVES or kind.id in Minigame.KINDS or kind.base in SetDecor.KINDS
+	return kind.id in MOVES or kind.id in Minigame.KINDS or kind.base in SetDecor.KINDS or kind.base in WaterDecor.FEATURES or kind.base in SeasonDecor.THINGS or kind.base in SignDecor.SIGNS
 
 
 ## Whichever of these looks after the moving parts of this kind.
 static func create(kind: PieceKind) -> MovingDecor:
+	if kind.base in WaterDecor.FEATURES:
+		return WaterDecor.new()
+	if kind.base in SeasonDecor.THINGS:
+		return SeasonDecor.new()
+	if kind.base in SignDecor.SIGNS:
+		return SignDecor.new()
 	return SetDecor.new() if kind.base in SetDecor.KINDS else MovingDecor.new()
 
 
@@ -155,8 +162,8 @@ func setup(id: int, piece: Dictionary) -> void:
 			_hedgehog.scale = Vector3.ONE * 0.78
 			for i in Skittles.GROOVES.size():
 				_pins.append(_add("skittles_pin", Skittles.pin_at(i)))
-		"garden_gate":
-			_part = _add("garden_gate_leaf", HINGE)
+		"garden_gate", "log_gate", "iron_gate", "driftwood_gate", "bamboo_gate", "stone_gate":
+			_part = _add(_kind.id + "_leaf", HINGE)
 		"whirligig":
 			_part = _add("whirligig_blades", HUB)
 		"sundial":
@@ -221,7 +228,7 @@ func _process(delta: float) -> void:
 			_seesaw(delta)
 		"pinecone_skittles":
 			_skittles()
-		"garden_gate":
+		"garden_gate", "log_gate", "iron_gate", "driftwood_gate", "bamboo_gate", "stone_gate":
 			var wanted := _wanted_opening() if _id else 0.0
 			if wanted != 0.0 and not _is_opening and delta > 0.0:
 				Sounds.play_at("gate", global_position + Vector3.UP * 0.6, -3.0)

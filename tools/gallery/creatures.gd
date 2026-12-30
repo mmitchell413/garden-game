@@ -20,8 +20,8 @@ const AGAIN := 2.2
 
 static func gnomes() -> Array[Exhibit]:
 	var all: Array[Exhibit] = []
-	for hat in GnomeProfile.HAT_NAMES.size():
-		all.append(_gnome("Players", GnomeProfile.HAT_NAMES[hat], {"hat": hat, "top_dye": Garment.dyes("top").keys()[hat]}.merged(HEADS[hat % 3])))
+	for hat in Garment.hats.size():
+		all.append(_gnome("Players", Garment.hats[hat]["name"], {"hat": hat, "top_dye": Garment.dyes("top").keys()[hat % Garment.dyes("top").size()]}.merged(HEADS[hat % 3])))
 	for neighbor in Neighbor.all():
 		var look := neighbor.look.duplicate()
 		all.append(_gnome("Neighbors", "%s, %s" % [neighbor.title, neighbor.role], look, -1, 0.0, "", "data/neighbors.json"))
@@ -46,7 +46,7 @@ static func gnomes() -> Array[Exhibit]:
 
 static func _gnome(group: String, title: String, look: Dictionary, tool := -1, speed := 0.0, repeats := "",
 		note := "src/player/gnome_model.gd") -> Exhibit:
-	var profile := look.merged({"hat": 0, "gender": "man", "hair": "short", "beard": true})
+	var profile := look.merged({"hat": 0, "gender": "man", "hair": "short", "hair_dye": GnomeProfile.USUAL_HAIR_DYE, "skin": GnomeProfile.USUAL_SKIN, "beard": true})
 	var now := {"tool": tool, "speed": speed, "look": 0.0, "again": 0.4, "repeats": repeats}
 	var dress := func(gnome: GnomeModel) -> void:
 		gnome.dress(profile)
@@ -57,7 +57,7 @@ static func _gnome(group: String, title: String, look: Dictionary, tool := -1, s
 		if now.tool == Garden.Tool.CAN and gnome.is_inside_tree():
 			# As GardenView does when somebody waters.
 			gnome.add_child(GardenView.SHOWER.new(gnome.watering_can(), Vector3(0.0, 0.0, -1.1)))
-	var hats: Array = GnomeProfile.HAT_NAMES
+	var hats := Garment.hats.map(func(hat: Dictionary) -> String: return hat["name"])
 	var made := Exhibit.of(group, title, note, func() -> Node3D:
 		var gnome := GnomeModel.new()
 		dress.call(gnome)
@@ -93,10 +93,13 @@ static func _gnome(group: String, title: String, look: Dictionary, tool := -1, s
 				profile[slot + "_dye"] = dyes.keys()[index]
 				profile.erase("coat_color")
 				dress.call(gnome))
-	for choice: Array in [["Gender", "gender", GnomeProfile.GENDERS], ["Hair", "hair", GnomeProfile.HAIRS], ["Beard", "beard", {true: "Beard", false: "No beard"}]]:
+	for choice: Array in [["Gender", "gender", GnomeProfile.GENDERS], ["Hair", "hair", _names(GnomeProfile.hairs)], ["Hair color", "hair_dye", _names(GnomeProfile.hair_dyes)], ["Skin", "skin", _names(GnomeProfile.skins)], ["Beard", "beard", {true: "Beard", false: "No beard"}]]:
 		var values: Array = choice[2].keys()
 		made.pick(choice[0], choice[2].values(), values.find(profile[choice[1]]), func(gnome: GnomeModel, index: int) -> void:
 			profile[choice[1]] = values[index]
+			# A neighbor's own color would hide the choice.
+			if choice[1] == "hair_dye":
+				profile.erase("hair_color")
 			dress.call(gnome))
 	return made.moves(func(gnome: GnomeModel, delta: float) -> void:
 		now.again -= delta
@@ -111,6 +114,13 @@ static func _gnome(group: String, title: String, look: Dictionary, tool := -1, s
 		if now.tool >= 0:
 			gnome.show_tool(now.tool, true)
 		gnome.animate(delta, now.speed, now.look), 0.62)
+
+
+static func _names(looks: Dictionary) -> Dictionary:
+	var names := {}
+	for id: String in looks:
+		names[id] = looks[id]["name"] if looks[id] is Dictionary else looks[id][0]
+	return names
 
 
 static func tools() -> Array[Exhibit]:

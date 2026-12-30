@@ -4,27 +4,20 @@ extends Node3D
 
 const HAND := preload("res://assets/models/gnome_hand.glb")
 const FACE := preload("res://assets/models/gnome_face.glb")
-const HAIR := preload("res://assets/models/gnome_hair.glb")
-const BRAIDS := preload("res://assets/models/gnome_braids.glb")
-const BUN := preload("res://assets/models/gnome_bun.glb")
-const RIBBONS := preload("res://assets/models/gnome_ribbons.glb")
-const TASSEL := preload("res://assets/models/gnome_tassel.glb")
 const BEARD := preload("res://assets/models/gnome_beard.glb")
 const LASHES := preload("res://assets/models/clothes/lashes.glb")
 const ARM := preload("res://assets/models/clothes/arm.glb")
 const GLOVE_CUFF := preload("res://assets/models/clothes/glove_cuff.glb")
 const LEG := preload("res://assets/models/clothes/leg.glb")
 const FOOT := preload("res://assets/models/clothes/foot.glb")
-# Order matches GnomeProfile.HAT_COLORS.
-const HATS: Array[PackedScene] = [
-	preload("res://assets/models/gnome_hat_0.glb"),
-	preload("res://assets/models/gnome_hat_1.glb"),
-	preload("res://assets/models/gnome_hat_2.glb"),
-	preload("res://assets/models/gnome_hat_3.glb"),
-]
 const WAVE_SECONDS := 1.8
 const STROKE_SECONDS := 2.6
 const STRIDE := 5.2
+# A skirt hangs from the waist, and is this share of its length when its owner sits.
+const WAIST := 0.46
+const LAP := 0.52
+const CROWN_FOOT := 0.15
+const CROWN_STRETCH := 1.42
 const SWING_SECONDS := ToolModel.SWING_SECONDS
 
 ## From the hand to the middle of a lantern in it.
@@ -38,6 +31,7 @@ static var _tops: Dictionary[PackedScene, ArrayMesh] = {}
 ## A light to carry in the left hand. It hangs upright and lifts the arm while it is visible.
 var lantern: Node3D
 var _legs: Array[Node3D] = []
+var _skirts: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _gloves: Array[MeshInstance3D] = []
 var _rig: Skeleton3D
@@ -85,6 +79,7 @@ func dress(profile: Dictionary) -> void:
 	for child in get_children():
 		child.free()
 	_legs.clear()
+	_skirts.clear()
 	_arms.clear()
 	_gloves.clear()
 	_tool = -1
@@ -112,27 +107,27 @@ func dress(profile: Dictionary) -> void:
 	_pose_coat()
 
 	_head.position.y = 0.82
-	GardenKit.part(_head, FACE, GardenKit.Finish.SKIN, Color.WHITE)
+	var hat: Dictionary = Garment.hats[int(profile["hat"])]
+	var is_bare := Garment.is_bare(int(profile["hat"]))
+	var brim := Color.BLACK if is_bare else Color.WHITE
+	GardenKit.part(_head, FACE, GardenKit.Finish.SKIN, Color.WHITE).material_override = GardenKit.painted(GardenKit.Finish.SKIN, GnomeProfile.skin_tint(profile), brim)
 	if profile.get("gender") == "woman":
 		GardenKit.part(_head, LASHES, GardenKit.Finish.HAIR, Color.WHITE)
-	var hair_color := Color(profile["hair_color"]) if profile.has("hair_color") else Palette.CREAM
-	var hair: String = profile.get("hair", "short")
-	GardenKit.part(_head, HAIR, GardenKit.Finish.HAIR, hair_color)
+	var hair: Dictionary = GnomeProfile.hairs[profile.get("hair", "short")]
+	for part: Dictionary in hair["parts"]:
+		_add_hair(part, profile, brim)
 	if profile.get("beard", true):
-		GardenKit.part(_head, BEARD, GardenKit.Finish.HAIR, hair_color)
-	if hair == "braids":
-		GardenKit.part(_head, BRAIDS, GardenKit.Finish.HAIR, hair_color)
-		GardenKit.part(_head, RIBBONS, GardenKit.Finish.FELT, Palette.BUTTER)
-	elif hair == "bun":
-		GardenKit.part(_head, BUN, GardenKit.Finish.HAIR, hair_color)
+		GardenKit.part(_head, BEARD, GardenKit.Finish.HAIR, GnomeProfile.hair_color(profile))
 
-	var hat_shape := int(profile["hat"])
-	var hat := Color(profile["hat_color"]) if profile.has("hat_color") else GnomeProfile.HAT_COLORS[hat_shape]
-	GardenKit.part(_head, HATS[hat_shape], GardenKit.Finish.FELT, hat)
-	if hat_shape == 1:
-		GardenKit.part(_head, TASSEL, GardenKit.Finish.WOOL, Palette.CREAM)
-	elif hat_shape == 2:
-		GardenKit.part(_head, preload("res://assets/models/house/hat_band.glb"), GardenKit.Finish.WOOL, Palette.LINEN, Vector3(0, 0.268, 0))
+	if hat.get("open", false):
+		var has_own := is_bare and hair.has("bare_crown")
+		for part: Dictionary in hair["bare_crown" if has_own else "crown"]:
+			var crown := _add_hair(part, profile, brim)
+			if is_bare and not has_own:
+				crown.scale.y = CROWN_STRETCH
+				crown.position.y = CROWN_FOOT * (1.0 - CROWN_STRETCH)
+	for part: Dictionary in hat["parts"]:
+		_hang(Garment.model_of(part), Garment.paint(part, Garment.hat_color(profile)), "head").position.y = part.get("lift", 0.0)
 	Paint.shelter(self)
 	# Whatever was in hand stays there.
 	if held >= 0:
@@ -140,8 +135,27 @@ func dress(profile: Dictionary) -> void:
 		_held.visible = is_shown
 
 
+## "brim" is for bare skin, as in the shader.
+func _add_hair(part: Dictionary, profile: Dictionary, brim: Color) -> MeshInstance3D:
+	var finish: GardenKit.Finish = GardenKit.Finish[String(part.get("finish", "hair")).to_upper()]
+	var color := GnomeProfile.skin_tint(profile) if finish == GardenKit.Finish.SKIN else GnomeProfile.hair_color(profile)
+	var piece := GardenKit.part(_head, Garment.model_of(part), finish, Color(part["color"]) if part.has("color") else color)
+	if finish == GardenKit.Finish.SKIN:
+		piece.material_override = GardenKit.painted(finish, color, brim)
+	return piece
+
+
 func _put_on_clothes(profile: Dictionary) -> void:
 	var bare := []
+	var stockings := Garment.worn(profile, "bottom").is_stocking
+	var hidden := {}
+	if stockings:
+		hidden["sock"] = "bottom"
+	if stockings or not "legs" in Garment.worn(profile, "bottom").bares:
+		hidden["frill"] = "bottom"
+	for slot: String in Garment.slots:
+		for mark: String in Garment.worn(profile, slot).hides:
+			hidden[mark] = slot
 	for slot: String in Garment.slots:
 		var piece := Garment.worn(profile, slot)
 		bare.append_array(piece.bares)
@@ -149,42 +163,44 @@ func _put_on_clothes(profile: Dictionary) -> void:
 		if slot == "top" and profile.has("coat_color"):
 			color = Color(profile["coat_color"])
 		for part: Dictionary in piece.parts:
-			_hang(Garment.model_of(part), Garment.paint(part, color), part["on"])
-	var skin := GardenKit.painted(GardenKit.Finish.SKIN, Color.WHITE)
+			if hidden.keys().any(func(mark: String) -> bool: return part.has(mark) and hidden[mark] != slot):
+				continue
+			var worn := _hang(Garment.model_of(part), Garment.paint(part, color), part["on"])
+			if part.has("skirt"):
+				_skirts.append(worn)
+	var skin := GardenKit.painted(GardenKit.Finish.SKIN, GnomeProfile.skin_tint(profile))
 	if "arms" in bare:
 		_hang(ARM, skin, "arms")
 		_hang(GLOVE_CUFF, GardenKit.painted(GardenKit.Finish.LEATHER, Color.WHITE), "arms")
 	# Ankles show between trousers and sandals too.
-	if "legs" in bare or "feet" in bare:
+	if "legs" in bare or "feet" in bare and not stockings:
 		_hang(LEG, skin, "legs")
 	if "feet" in bare:
 		_hang(FOOT, skin, "legs")
 
 
-func _hang(model: PackedScene, surface: ShaderMaterial, on: String) -> void:
-	if on in ["arms", "legs"]:
-		var limbs := _arms if on == "arms" else _legs
-		for i in 2:
-			var side := -1.0 if i == 0 else 1.0
-			var worn := MeshInstance3D.new()
-			worn.mesh = GardenKit.mesh(model)
-			worn.material_override = surface
-			worn.scale.x = side
-			if on == "legs":
-				worn.rotation_degrees.y = -6.0 * side
-			limbs[i].add_child(worn)
-		return
+func _hang(model: PackedScene, surface: ShaderMaterial, on: String) -> MeshInstance3D:
 	var piece := MeshInstance3D.new()
 	piece.material_override = surface
-	if on == "torso":
-		piece.mesh = GardenKit.mesh(model)
-		_torso.add_child(piece)
-		return
-	piece.mesh = _skinned(model)
-	piece.skin = _skin
-	piece.skeleton = NodePath("..")
-	_rig.add_child(piece)
-	piece.set_instance_shader_parameter("flutter", 1.0)
+	if on == "body":
+		piece.mesh = _skinned(model)
+		piece.skin = _skin
+		piece.skeleton = NodePath("..")
+		_rig.add_child(piece)
+		piece.set_instance_shader_parameter("flutter", 1.0)
+		return piece
+	piece.mesh = GardenKit.mesh(model)
+	if on in ["torso", "head"]:
+		(_torso if on == "torso" else _head).add_child(piece)
+		return piece
+	var limbs := _arms if on == "arms" else _legs
+	for i in 2:
+		var worn := piece if i == 1 else piece.duplicate() as MeshInstance3D
+		worn.scale.x = -1.0 if i == 0 else 1.0
+		if on == "legs":
+			worn.rotation_degrees.y = -6.0 * worn.scale.x
+		limbs[i].add_child(worn)
+	return piece
 
 
 ## A top and its sleeves share one surface. Each arm has a half-turn shoulder bone so
@@ -297,6 +313,8 @@ func sit(delta: float, look_pitch: float, look_yaw: float) -> void:
 	animate(delta, 0.0, look_pitch)
 	for side in 2:
 		_legs[side].rotation = Vector3(1.36, 0.0, 0.0)
+	# A skirt gathers on the lap, above the legs.
+	_fold_skirts(LAP)
 	_head.rotation.y = clampf(look_yaw, -1.1, 1.1)
 	if _wave_left <= 0.0:
 		for side in 2:
@@ -305,9 +323,16 @@ func sit(delta: float, look_pitch: float, look_yaw: float) -> void:
 		_pose_coat()
 
 
+func _fold_skirts(share: float) -> void:
+	for skirt in _skirts:
+		skirt.scale.y = share
+		skirt.position.y = WAIST * (1.0 - share)
+
+
 func animate(delta: float, speed: float, look_pitch: float) -> void:
 	if _legs.is_empty():
 		return
+	_fold_skirts(1.0)
 	_stride += delta * speed * STRIDE
 	_swing = lerpf(_swing, clampf(speed / 4.0, 0.0, 1.0), 1.0 - exp(-10.0 * delta))
 	var step := sin(_stride) * _swing

@@ -15,17 +15,17 @@ from pathlib import Path
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief  # noqa: E402
-from decorations import ball, beam as beam_, hoop  # noqa: E402
-from decorations_more import bark_round, spin  # noqa: E402
-from fairy_garden import BARK, HAZEL, PEBBLES, aim, bind, cord, cushion_moss, grassy, leaf_litter, pebble, petals, skin, tuft, twig  # noqa: E402
-from furniture import clean, grained, plainly, run, turned  # noqa: E402
-from garden_kit import O, X, Y, Z, add, cross, mul, sub, unit  # noqa: E402
-from gathering import sawn, stone  # noqa: E402
-from outings import bend, blade, sheet, tone, wander  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import ROPE, save  # noqa: E402
-from weather_garden import ivy  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, mix, mul, smooth, sub, tone, unit  # noqa: E402
+from kit.files import run, save  # noqa: E402
+from kit.marks import clean, grained, plainly  # noqa: E402
+from kit.palette import HAZEL, PEBBLES, ROPE, TWIG_BARK as BARK  # noqa: E402
+from kit.place import aim, bend, spin, wander  # noqa: E402
+from kit.plants import blade, cushion_moss, grass_tuft as tuft, grassy, ivy, leaf_litter, petals  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.rope import bind, cord  # noqa: E402
+from kit.shapes import ball, hoop, sheet, skin  # noqa: E402
+from kit.stone import pebble, stone  # noqa: E402
+from kit.wood import bark_round, beam, sawn, turned, twig  # noqa: E402
 
 GLOW = "ffd288"
 IRON = "55545c"
@@ -34,13 +34,6 @@ STRAW = ("cda756", "c09a4a", "d8b766", "b68e42")
 
 
 # --- Shared parts --------------------------------------------------------------------------
-
-def beam(m, *args, **kw):
-    """A squared timber whose faces look outwards."""
-    first = len(m.faces)
-    beam_(m, *args, **kw)
-    m.faces[first:] = [f[::-1] for f in m.faces[first:]]
-
 
 def feet(m, stones=(), tufts=(), seed=1):
     """A few stones and single tufts at the foot of a post. Stones are (x, z, size), tufts are (x, z, height)."""

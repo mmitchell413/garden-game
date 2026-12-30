@@ -2,7 +2,7 @@
 from math import cos, sin, tau
 from random import Random
 
-from garden_kit import Model, OUT, paint, unit
+from kit.core import OUT, Model, paint, unit
 
 
 def slab(index, color, corners, height):

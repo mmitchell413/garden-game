@@ -7,20 +7,20 @@ import sys
 from math import cos, pi, sin, sqrt, tau
 from pathlib import Path
 
+import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 from mathutils import Vector, geometry, noise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief
-from decorations import BRICK, GOLD, ball, beam, bloom, board, flat, hoop
-from decorations_more import BARK, bark_round, put, spin, strawberry
-from garden_kit import O, X, Y, Z, add, mul, paint, unit
-from gathering import WILLOW, WILLOW_DARK, moss
-from market import CREAM, DARK, HONEY, OAK
-from outings import sheet
-from play import LINEN, JADE, SKY, boot_print, pin
-from sculpted import mix, smooth
-from structures import BRASS, ROPE, TEAL, cloth_lid, collar, save
-from wildlife import plume
+from kit.core import O, X, Y, Z, add, mix, mul, paint, smooth, unit
+from kit.files import save
+from kit.palette import BARK, BRASS, BRICK, CREAM, DARK, GOLD, HONEY, JADE, OAK, ROPE, TEAL, WILLOW, WILLOW_DARK
+from kit.place import flat, put, spin
+from kit.plants import bloom, moss, plume, strawberry
+from kit.pottery import cloth_lid
+from kit.relief import Relief
+from kit.shapes import ball, collar, hoop, sheet
+from kit.wood import bark_round, beam_inside_out as beam, board
+from play import LINEN, SKY, boot_print, pin
 
 LEAF, CRUST, INK, BERRY = "87a744", "cb7537", "503529", "9c3741"
 

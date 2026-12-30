@@ -52,15 +52,22 @@ const PLAIN: Array[String] = ["toadstool_seat", "willow_chair", "picnic_table", 
 	"shepherd_lantern", "crescent_lamp", "sunflower_lamp", "glowcaps", "skep_lamp", "acorn_lantern", "can_lamp",
 	"jar_tree", "fern_light", "lily_lamp", "gnome_lamp", "snail_lamp", "candle_stump", "glow_arch",
 	"dandelion_lamp", "twin_sconce", "star_lantern", "teacup_chandelier", "candle_wheel", "toadstool_lamp", "patchwork_lamp",
-	"honey_lamp", "moon_sconce"]
+	"honey_lamp", "moon_sconce",
+	"log_gate", "iron_gate", "driftwood_gate", "bamboo_gate", "stone_gate",
+	"potting_shed", "covered_bench", "pergola", "gazebo", "greenhouse", "beach_hut", "tea_house", "mountain_shelter",
+	"log_trough", "flower_basket", "pedestal_urn", "square_tub", "rowboat_planter", "pot_stand", "stone_sink", "flower_box",
+	"tiered_fountain", "reflecting_pool", "lily_tub", "hand_pump", "clam_fountain", "spout_basin", "log_spring", "little_waterfall", "arched_bridge",
+	"season_wreath", "egg_tree", "kite", "lemonade_stand", "corn_stook", "harvest_cart", "trimmed_fir", "winter_sled",
+	"gnome_statue", "stone_cat", "carved_bear", "driftwood_whale", "stone_crane", "mountain_goat", "plant_marker", "fingerpost", "chalkboard", "hanging_sign"]
 ## Fences built up along their length, and how long each part is. Two sorts of parts take turns,
 ## except where one fills a whole panel.
 const RUNS: Dictionary[String, float] = {"cone_edging": 0.4, "stone_wall": 0.8, "willow_hurdle": 0.8, "shell_edging": 0.4,
-	"bamboo_screen": 0.8, "pebble_path": 0.8, "twig_fence": 0.4, "reed_screen": 0.8, "rain_gutter": 0.8, "lantern_line": DecorSpots.PANEL, "acorn_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL}
+	"bamboo_screen": 0.8, "pebble_path": 0.8, "twig_fence": 0.4, "reed_screen": 0.8, "rain_gutter": 0.8, "water_channel": 0.8, "lantern_line": DecorSpots.PANEL, "acorn_line": DecorSpots.PANEL, "wool_bunting": DecorSpots.PANEL, "season_garland": DecorSpots.PANEL, "bunting": DecorSpots.PANEL,
+	"log_rails": DecorSpots.PANEL, "iron_railings": DecorSpots.PANEL, "rope_posts": DecorSpots.PANEL, "box_hedge": DecorSpots.PANEL, "bamboo_hoops": 0.8, "river_stones": 0.8}
 const FLAME := preload("res://assets/models/structures/fire_flame.glb")
 const CANDLE_FLAME := preload("res://assets/models/structures/candle_flame.glb")
 ## These burn with one small flame on each wick.
-const CANDLES: Array[String] = ["candle_cluster", "candle_stump", "twin_sconce", "candle_wheel"]
+const CANDLES: Array[String] = ["candle_cluster", "candle_stump", "twin_sconce", "candle_wheel", "trimmed_fir"]
 ## A fire as wide as a hearth.
 const HEARTH_FLAME := preload("res://assets/models/structures/hearth_flame.glb")
 ## What burns at dusk: where each flame stands, and with W its size.
@@ -68,7 +75,9 @@ const FIRES: Dictionary[String, Array] = {
 	"fire_ring": [Vector4(0.0, 0.0, 0.0, 1.0)], "cone_torch": [Vector4(0.0, 1.12, 0.0, 1.05)], "clay_stove": [Vector4(0.0, 0.2, 0.1, 0.42)],
 	"bamboo_torch": [Vector4(0.0, 1.27, 0.0, 0.8)],
 	"candle_cluster": [Vector4(-0.049, 0.232, -0.03, 0.088), Vector4(0.076, 0.167, -0.035, 0.083), Vector4(0.011, 0.117, 0.075, 0.083)],
+	"trimmed_fir": [Vector4(0.093, 0.614, 0.461, 0.07), Vector4(0.479, 0.654, 0.034, 0.07), Vector4(0.201, 0.604, -0.425, 0.07), Vector4(-0.330, 0.644, -0.348, 0.07), Vector4(-0.415, 0.594, 0.220, 0.07), Vector4(0.266, 0.954, 0.211, 0.07), Vector4(0.254, 0.994, -0.227, 0.07), Vector4(-0.150, 0.944, -0.305, 0.07), Vector4(-0.326, 1.004, 0.096, 0.07), Vector4(0.062, 1.294, 0.201, 0.07), Vector4(0.120, 1.324, -0.160, 0.07), Vector4(-0.200, 1.284, -0.065, 0.07)],
 	"camp_kettle": [Vector4(0.0, 0.06, 0.0, 0.34)],
+	"mountain_shelter": [Vector4(-1.4, 0.2, -0.86, 0.8), Vector4(-1.28, 0.18, -0.78, 0.55)],
 	"stone_hearth": [Vector4(0.0, 0.19, -0.03, 1.0), Vector4(0.03, 0.18, 0.06, 0.66)],
 	"candle_stump": [Vector4(-0.015, 0.487, -0.074, 0.088), Vector4(0.08, 0.433, -0.044, 0.083), Vector4(-0.1, 0.393, -0.019, 0.083), Vector4(0.025, 0.442, 0.036, 0.088), Vector4(-0.05, 0.36, 0.086, 0.077), Vector4(0.113, 0.362, 0.051, 0.077), Vector4(0.095, 0.091, 0.256, 0.05), Vector4(-0.239, 0.074, 0.113, 0.05), Vector4(0.26, 0.082, 0.018, 0.05), Vector4(0.107, 0.06, -0.253, 0.05)],
 	"twin_sconce": [Vector4(-0.157, 0.313, 0.058, 0.094), Vector4(0.168, 0.317, 0.064, 0.088)],
@@ -82,20 +91,20 @@ const GLASS_COLORS: Dictionary[String, Color] = {"carved_pumpkin": Color("6b3513
 	"acorn_lantern": Color("d9b26a"), "can_lamp": Color("f0c674"), "jar_tree": Color("f0bc60"), "fern_light": Color("e3e6a8"), "lily_lamp": Color("f3dc9c"),
 	"gnome_lamp": Color("e8cf98"), "snail_lamp": Color("cf8f3c"), "glow_arch": Color("f0e2b8"), "acorn_line": Color("e9c98a"), "dandelion_lamp": Color("f1eedd"),
 	"star_lantern": Color("d9b982"), "teacup_chandelier": Color("cdbb94"), "toadstool_lamp": Color("b8371f"), "patchwork_lamp": Color("d0965a"), "honey_lamp": Color("c97a18"),
-	"moon_sconce": Color("f0dfae")}
+	"moon_sconce": Color("f0dfae"), "tea_house": Color("f3e4c4")}
 ## Glass that glows in its own color instead of like a candle.
 const GLASS_LIGHT: Dictionary[String, Color] = {"snow_lantern": Color("ffb347"), "bluebell_lamp": Color("b3b0f5"), "foxfire_log": Color("6fdc8c"),
 	"crescent_lamp": Color("ffe08a"), "glowcaps": Color("4fbfd0"), "sunflower_lamp": Color("ff9d2a"), "skep_lamp": Color("ff9c2e"), "lily_lamp": Color("ffa86a"),
 	"snail_lamp": Color("ff8a22"), "dandelion_lamp": Color("e8dcae"), "toadstool_lamp": Color("ff7a3a"), "honey_lamp": Color("ff8f1a"), "patchwork_lamp": Color("ffb060"),
 	"shepherd_lantern": Color("ffac4a"), "acorn_lantern": Color("ffac4a"), "can_lamp": Color("ffac4a"), "jar_tree": Color("ffac4a"), "fern_light": Color("d8e05a"),
 	"gnome_lamp": Color("ffac4a"), "glow_arch": Color("ffac4a"), "acorn_line": Color("ffac4a"), "star_lantern": Color("ffb75c"), "teacup_chandelier": Color("ffb75c"),
-	"moon_sconce": Color("ffc367")}
+	"moon_sconce": Color("ffc367"), "tea_house": Color("ffbe6a")}
 ## Those that would burn out to white at the full strength of a lamp post.
 const GLASS_GLOW: Dictionary[String, float] = {"shell_lamp": 0.8, "lantern_line": 0.95, "bluebell_lamp": 0.9, "snowdrop_lamps": 0.9, "foxfire_log": 0.55,
 	"seed_lights": 0.9, "ceiling_lamp": 0.95, SetDecor.HOME: 1.1, "snow_lantern": 1.3,
 	"shepherd_lantern": 0.75, "crescent_lamp": 0.95, "sunflower_lamp": 0.8, "glowcaps": 0.9, "skep_lamp": 0.9, "acorn_lantern": 0.9, "can_lamp": 1.2,
 	"jar_tree": 1.0, "fern_light": 1.0, "lily_lamp": 1.1, "gnome_lamp": 1.0, "snail_lamp": 0.65, "glow_arch": 1.3, "acorn_line": 0.75,
-	"dandelion_lamp": 0.55, "star_lantern": 0.55, "teacup_chandelier": 0.75, "toadstool_lamp": 0.85, "patchwork_lamp": 0.55, "honey_lamp": 0.6, "moon_sconce": 0.6}
+	"dandelion_lamp": 0.55, "star_lantern": 0.55, "teacup_chandelier": 0.75, "toadstool_lamp": 0.85, "patchwork_lamp": 0.55, "honey_lamp": 0.6, "moon_sconce": 0.6, "tea_house": 0.7}
 const PANES: Dictionary[String, PackedScene] = {
 	"glow_post": preload("res://assets/models/structures/glow_pane.glb"),
 	"moon_lamp": preload("res://assets/models/structures/glow_pane.glb"),
@@ -129,6 +138,7 @@ const PANES: Dictionary[String, PackedScene] = {
 	"patchwork_lamp": preload("res://assets/models/structures/patchwork_lamp_pane.glb"),
 	"honey_lamp": preload("res://assets/models/structures/honey_lamp_pane.glb"),
 	"moon_sconce": preload("res://assets/models/structures/moon_sconce_pane.glb"),
+	"tea_house": preload("res://assets/models/structures/tea_house_pane.glb"),
 }
 ## The ring of the shepherd's lantern on its crook. All that hangs there sways with the wind.
 const CROOK := Vector3(0.05, 1.472, 0.0)
@@ -136,6 +146,18 @@ const POST := preload("res://assets/models/structures/picket_post.glb")
 const PICKETS := preload("res://assets/models/structures/picket_half.glb")
 const BOARD := 0.16
 const VASE_NECK := 0.3
+## Where the flowers stand in a planter that takes any kind: just above its soil, and with W their
+## size. Their stems reach down into the soil.
+const PLANTED: Dictionary[String, Array] = {
+	"log_trough": [Vector4(-0.42, 0.36, 0.0, 0.8), Vector4(-0.14, 0.36, -0.03, 0.9), Vector4(0.15, 0.36, 0.02, 0.85), Vector4(0.43, 0.36, -0.01, 0.8)],
+	"flower_basket": [Vector4(0.0, 1.0, 0.07, 0.7), Vector4(0.19, 1.0, 0.05, 0.66), Vector4(0.1, 1.0, -0.11, 0.72)],
+	"pedestal_urn": [Vector4(-0.12, 0.87, 0.07, 0.82), Vector4(0.12, 0.87, 0.06, 0.78), Vector4(0.0, 0.87, -0.12, 0.92)],
+	"square_tub": [Vector4(-0.12, 0.52, 0.09, 0.85), Vector4(0.12, 0.52, 0.08, 0.8), Vector4(0.0, 0.52, -0.1, 1.0)],
+	"rowboat_planter": [Vector4(-0.43, 0.38, 0.06, 0.85), Vector4(-0.2, 0.38, -0.1, 0.95), Vector4(-0.13, 0.38, 0.12, 0.8), Vector4(0.08, 0.38, -0.05, 0.95), Vector4(0.27, 0.38, 0.05, 0.8)],
+	"pot_stand": [Vector4(0.12, 0.44, 0.22, 0.6), Vector4(-0.1, 0.72, -0.02, 0.64), Vector4(0.07, 0.96, -0.26, 0.6)],
+	"stone_sink": [Vector4(-0.29, 0.56, 0.0, 0.82), Vector4(-0.03, 0.56, -0.05, 0.95), Vector4(0.24, 0.56, 0.02, 0.85)],
+	"flower_box": [Vector4(-0.16, 0.18, 0.0, 0.52), Vector4(0.0, 0.18, -0.01, 0.58), Vector4(0.16, 0.18, 0.0, 0.52)],
+}
 const PORTRAITS: Dictionary[String, Texture2D] = {
 	"zen_portrait": preload("res://assets/ui/portraits/zen.png"), "junior_portrait": preload("res://assets/ui/portraits/junior.png"),
 	"clover_portrait": preload("res://assets/ui/portraits/clover.png"), "pebble_portrait": preload("res://assets/ui/portraits/pebble.png"),
@@ -171,7 +193,15 @@ const PAVING := {
 	"brick": preload("res://assets/models/landscape/brick.glb"),
 	"gravel": preload("res://assets/models/landscape/gravel.glb"),
 	"bark": preload("res://assets/models/landscape/bark.glb"),
+	"flagstones": preload("res://assets/models/landscape/flagstones.glb"),
+	"clay_tiles": preload("res://assets/models/landscape/clay_tiles.glb"),
+	"boardwalk": preload("res://assets/models/landscape/boardwalk.glb"),
+	"shell_path": preload("res://assets/models/landscape/shell_path.glb"),
+	"mossy_stones": preload("res://assets/models/landscape/mossy_stones.glb"),
+	"cobbles": preload("res://assets/models/landscape/cobbles.glb"),
 }
+## These run on from square to square, so they all lie the same way.
+const IN_ROWS: Array[String] = ["brick", "clay_tiles", "cobbles", "mossy_stones", "boardwalk"]
 const LANDSCAPE := preload("res://shaders/landscape.gdshader")
 static var _path_finish: ShaderMaterial
 const STEPS := [
@@ -211,7 +241,7 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 	if kind.id == "stones":
 		return _stepping_stone(square)
 	if kind.id in PAVING:
-		return _paving(kind, square)
+		return _paving(kind, square, joins)
 	var model := Node3D.new()
 	var key := "%s %s %.1f %s" % [kind.id, size, top, joins]
 	if not _cache.has(key):
@@ -258,6 +288,16 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 		tiny.position.y = 0.32
 		tiny.scale = Vector3.ONE * (0.56 if kind.base == "thimble_planter" else 0.72)
 		model.add_child(tiny)
+	elif PLANTED.has(kind.base):
+		var posy := PlantShapes.posy(Species.find(kind.filling if kind.filling != "" else "pansy"))
+		for i in PLANTED[kind.base].size():
+			var at: Vector4 = PLANTED[kind.base][i]
+			var flowers := MeshInstance3D.new()
+			flowers.mesh = posy
+			flowers.position = Vector3(at.x, at.y, at.z)
+			flowers.rotation.y = i * 2.2
+			flowers.scale = Vector3.ONE * at.w
+			model.add_child(flowers)
 	elif kind.filling != "":
 		var stems := MeshInstance3D.new()
 		stems.mesh = PlantShapes.posy(Species.find(kind.filling))
@@ -265,6 +305,8 @@ static func create(kind: PieceKind, size: Vector2i, top := LOWEST_COVER,
 		model.add_child(stems)
 	if kind.layer == PieceKind.Layer.COVER:
 		model.add_child(_make_cloth(kind, size, top))
+	elif Building.is_one(kind):
+		model.add_child(Building.create(kind))
 	return model
 
 
@@ -276,12 +318,18 @@ static func create_free(piece: Dictionary) -> Node3D:
 	var length := snappedf(piece["length"], 0.02)
 	var key := "%s %.2f" % [kind.id, length]
 	if not _cache.has(key):
-		_cache[key] = _fence_run(kind.id, length) if RUNS.has(kind.id) else _fence_panel(length)
+		_cache[key] = ArrayMesh.new() if kind.id == DecorSpots.CHANNEL else _fence_run(kind.id, length) if RUNS.has(kind.id) else _fence_panel(length)
 	var model := Node3D.new()
 	var visual := Paint.part(model, _cache[key], Color.WHITE)
 	visual.material_override = painted_finish()
 	visual.set_instance_shader_parameter("thins_out", 1.0)
 	return model
+
+
+## Gives a finished piece and its moving parts a coat of paint, or takes it off for a clear color.
+static func coat(node: Node, color: Color) -> void:
+	for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		part.set_instance_shader_parameter("coat", color)
 
 
 ## The flames of something in FIRES. Their sizes stay with them, because flames flicker.
@@ -391,6 +439,8 @@ static func _draw(kind: PieceKind, size: Vector2i, top: float, joins: Array[Vect
 			_add_planks(root, half, kind.rim, 2, Palette.HONEY_OAK, Palette.DARK_OAK)
 		"raised_bed":
 			_add_planks(root, half, kind.rim, 3, CEDAR, CEDAR.darkened(0.25))
+		"log_bed", "woven_bed", "stone_bed":
+			_add_sides(root, half, kind.id)
 		"metal_bed":
 			_add_steel(root, half, kind.rim)
 		"pond":
@@ -479,6 +529,23 @@ static func _add_planks(root: Node3D, half: Vector2, rim: float, layers: int, co
 			Paint.part(root, GardenKit.mesh(GardenKit.POST), post.lightened(0.12),
 				Vector3(edge.x * side, (rim + 0.1) / 2.0, edge.y * end),
 				Vector3(0, turn, 0), Vector3(0.32, rim + 0.16, 0.32))
+
+
+## Beds whose sides are modeled one square at a time, in two sorts that take turns, with a corner.
+static func _add_sides(root: Node3D, half: Vector2, id: String) -> void:
+	var edge := half + Vector2.ONE * BOARD / 2.0
+	for axis in 2:
+		var count := roundi(half[axis] * 2.0 / MapData.SQUARE)
+		for side: float in [-1.0, 1.0]:
+			for i in count:
+				var at := Vector3.ZERO
+				at[2 * axis] = (i + 0.5) * MapData.SQUARE - half[axis]
+				at[2 - 2 * axis] = edge[1 - axis] * side
+				var turn := (0.0 if side > 0.0 else 180.0) + 90.0 * axis
+				_part(root, load(MADE % ("%s_%d" % [id, (i + axis + int(side > 0.0)) % 2])), at, Vector3(0, turn, 0))
+	for corner in 4:
+		var at := Vector3(edge.x if corner in [0, 1] else -edge.x, 0, edge.y if corner in [0, 3] else -edge.y)
+		_part(root, load(MADE % (id + "_corner")), at, Vector3(0, 90.0 * corner, 0))
 
 
 static func _part(root: Node3D, scene: PackedScene, at := Vector3.ZERO,
@@ -573,14 +640,36 @@ static func _make_glass(half: Vector2, top: float) -> MeshInstance3D:
 		faces.append([Vector3(-edge.x, eave, z), Vector3(edge.x, eave, z), Vector3(edge.x, top, 0.0), Vector3(-edge.x, top, 0.0)])
 		faces.append([Vector3(x, 0.0, -edge.y), Vector3(x, 0.0, edge.y), Vector3(x, eave, edge.y), Vector3(x, eave, -edge.y)])
 		faces.append([Vector3(x, eave, -edge.y), Vector3(x, eave, edge.y), Vector3(x, top, 0.0)])
+	_add_faces(surface, faces)
+	var glass := MeshInstance3D.new()
+	glass.mesh = surface.commit()
+	return glass
+
+
+static func _add_faces(surface: SurfaceTool, faces: Array[PackedVector3Array]) -> void:
 	for face in faces:
 		surface.set_normal((face[1] - face[0]).cross(face[2] - face[0]).normalized())
 		for i in range(1, face.size() - 1):
 			for corner: int in [0, i, i + 1]:
 				surface.set_uv(Vector2(face[corner].x + face[corner].z, face[corner].y))
 				surface.add_vertex(face[corner])
+
+
+## Sheets of the same glass for a greenhouse, with a finish of their own. "rail" is how high up the
+## bar between two rows of panes runs.
+static func panes(faces: Array[PackedVector3Array], rail: float) -> MeshInstance3D:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_faces(surface, faces)
 	var glass := MeshInstance3D.new()
 	glass.mesh = surface.commit()
+	glass.material_override = ShaderMaterial.new()
+	glass.material_override.shader = CLOTH_SHADER
+	glass.material_override.set_shader_parameter("color", CLOTHS["glasshouse"])
+	glass.material_override.set_shader_parameter("glass", true)
+	glass.material_override.set_shader_parameter("is_net", false)
+	glass.material_override.set_shader_parameter("eave", rail)
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return glass
 
 
@@ -595,18 +684,24 @@ static func loose_turn(square: Vector2i) -> float:
 	return (hash(square) % 4) * PI * 0.5
 
 
-static func _paving(kind: PieceKind, square: Vector2i) -> Node3D:
+## Boards lie across the way that the path runs, which "joins" says.
+static func paving_turn(kind: PieceKind, square: Vector2i, joins: Array[Vector2i]) -> float:
+	if kind.id == "boardwalk":
+		return 0.0 if Vector2i.DOWN in joins else PI / 2.0
+	return 0.0 if kind.id in IN_ROWS else loose_turn(square)
+
+
+static func _paving(kind: PieceKind, square: Vector2i, joins: Array[Vector2i]) -> Node3D:
 	var model := Node3D.new()
 	var detail := MeshInstance3D.new()
 	detail.mesh = GardenKit.mesh(PAVING[kind.id])
 	detail.material_override = path_finish()
 	detail.set_instance_shader_parameter("paving", float(kind.paving))
 	detail.set_instance_shader_parameter("thins_out", 1.0)
-	# Keep the running bond aligned across adjacent brick squares.
-	if kind.id != "brick":
-		detail.rotation.y = loose_turn(square)
+	# Keep the running bond aligned across adjacent squares.
+	detail.rotation.y = paving_turn(kind, square, joins)
 	detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	detail.visibility_range_end = 26.0
+	detail.visibility_range_end = 26.0 if kind.paving in [2, 3, 4, 8] else 44.0
 	model.add_child(detail)
 	return model
 

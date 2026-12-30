@@ -2,9 +2,9 @@
 from math import sin, cos, pi, tau
 from random import Random
 
-from cottage import Relief
-from garden_kit import OUT, X, Y, Z, O, add, mul, paint
-from market import oval
+from kit.core import O, OUT, X, Y, Z, add, mul, paint
+from kit.relief import Relief
+from kit.shapes import small_oval as oval
 
 CREAM, ROOF, DARK = "ffe4b4", "b55237", "483234"
 TIN, COPPER = "58717a", "ce8845"

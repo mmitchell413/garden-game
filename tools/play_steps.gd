@@ -45,6 +45,15 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 				return false
 			Session.garden.market.coins = rest.to_int()
 			Session.garden_replaced.emit()
+		"build":
+			if words.size() < 6 or PieceKind.find(words[1]) == null:
+				return false
+			var from := Vector2i(words[2].to_int(), words[3].to_int())
+			var to := Vector2i(words[4].to_int(), words[5].to_int())
+			var before := Session.garden.layout.next_id
+			Session.build(words[1], from, to)
+			await _frames(4)
+			return Session.garden.layout.next_id > before
 		"travel":
 			if not Session.is_host() or Place.find(rest) == null:
 				return false
@@ -87,8 +96,11 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			var kind := PieceKind.find(rest)
 			if not builder or not builder.is_open or not kind:
 				return false
-			builder.group = PieceKind.GROUPS.find(kind.group)
-			builder._choices[builder.group] = kind.id
+			builder.group = Builder.groups.find(kind.group)
+			if kind.is_paint():
+				builder.color = kind.id
+			else:
+				builder._choices[builder.group] = kind.id
 			builder.chose.emit()
 			await _frames(4)
 		"decorate", "furnish":
@@ -128,18 +140,37 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 					return true
 			return false
 		"piece":
-			# Changes what is written down about the first piece of a kind, such as its age.
+			# Changes what is written down about the first piece of a kind, or all of them, such as its age.
+			var is_found := false
 			for id in Session.garden.layout.pieces:
 				if words.size() > 3 and Session.garden.layout.pieces[id]["kind"] == words[1]:
 					Session.garden.layout.pieces[id][words[2]] = str_to_var(words[3])
-					await _frames(40)
-					return true
-			return false
+					is_found = true
+					if words.size() == 4:
+						break
+			await _frames(40)
+			return is_found
 		"alone":
 			# Asks every companion to stay out of the picture.
 			for id: String in Market.COMPANIONS:
 				Session.command_companion(id, "away")
 			await _frames(4)
+		"brew":
+			# Every paint, or only the ones named.
+			if not Session.is_host():
+				return false
+			for paint in PieceKind.paints():
+				if (rest == "" or paint.id in words) and not paint.id in Session.garden.market.paints:
+					Session.garden.market.paints.append(paint.id)
+			await _frames(2)
+		"paint":
+			# The first piece of this kind that is not painted yet, or its whole fence.
+			for id in Session.garden.layout.pieces:
+				if words.size() > 2 and Session.garden.layout.pieces[id]["kind"] == words[1] and Session.garden.paint_on(id) == "":
+					Session.paint(words[2], id, words.size() > 3)
+					await _frames(30)
+					return true
+			return false
 		"paper":
 			# Hangs a wallpaper in the cottage at no cost, on one wall or on all of them.
 			if not Session.is_host() or words.size() < 2 or not Wallpaper.find(words[1]):
@@ -236,6 +267,37 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			var from := face - folk.global_basis.z * 2.1 + folk.global_basis.x * 0.9 + Vector3.UP * 0.2
 			_view_from(PackedStringArray(["view", str(from.x), str(from.y), str(from.z), str(face.x), str(face.y), str(face.z), "50"]))
 			await _frames(1)
+		"text_size":
+			Settings.text_size = clampf(rest.to_float(), 1.0, 1.25)
+			Settings.changed.emit()
+			await _frames(2)
+		"visit":
+			# Walks up to a neighbor, wherever they are, such as "visit pip".
+			if _own() == null or not NeighborDay.HOURS.has(rest):
+				return false
+			var there := NeighborDay.now(rest)
+			var spot: Vector2 = Place.here.map().stalls[rest] if there["at"] == NeighborDay.At.STALL else there["spot"] + there["ahead"] * 1.4
+			_own().stand_at(Place.here.map().on_ground(spot) + Vector3.UP * 0.1)
+			await _look_at(Place.here.map().on_ground(there["spot"]) + Vector3.UP * 0.7)
+			await _frames(20)
+		"line":
+			# Whoever you talk with says one of their lines from data/talk, counted from 0: "line 74".
+			var card: TalkCard = main._hud._talk
+			if not card.visible or rest.to_int() >= NeighborTalk.LINES[card.neighbor.id].data.size():
+				return false
+			var line: Dictionary = NeighborTalk.LINES[card.neighbor.id].data[rest.to_int()]
+			card._facts = NeighborTalk.here_and_now(card.neighbor.id)
+			card._tell(NeighborTalk.words(line["say"], card._facts, line), "", "", {"line": line})
+			await _frames(2)
+		"favor":
+			# A neighbor would like something: "favor pip radish 3", and "favor pip radish 3 5" puts five in the basket.
+			if not Session.is_host() or words.size() < 4 or not NeighborDay.HOURS.has(words[1]) or Species.find(words[2]) == null:
+				return false
+			Session.garden.market.requests[words[1]] = {"species": words[2], "count": words[3].to_int(), "coins": 24, "gift": "pea", "day": Session.clock.day}
+			if words.size() > 4:
+				Session.garden.market.add_produce(words[2], words[4].to_int(), 1.0)
+			Session.garden_replaced.emit()
+			await _frames(2)
 		"ground":
 			if words.size() < 3 or _own() == null:
 				return false

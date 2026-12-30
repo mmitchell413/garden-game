@@ -29,7 +29,8 @@ const SECTIONS := {
 	"inventory": ["Inventory", CozyTheme.Art.BASKET, {"seeds": "Seeds", "harvest": "Harvest", "materials": "Materials", "decorations": "Decorations", "craft": "Craft"}],
 	"journal": ["Journal", CozyTheme.Art.LETTUCE, {"plants": "Plants", "records": "Records", "companions": "Companions", "wildlife": "Wildlife", "fish": "Fish", "ribbons": "Ribbons", "photos": "Photos"}],
 	"places": ["Places", CozyTheme.Art.PATH, {"map": "Map", "gardens": "Gardens", "neighbors": "Neighbors"}],
-	"game": ["Game", CozyTheme.Art.KNOB, {"friends": "Friends", "wardrobe": "My gnome", "sound": "Sound", "view": "View", "comfort": "Comfort", "controls": "Controls", "shortcuts": "Key guide", "leave": "Leave"}],
+	"wardrobe": ["Wardrobe", null, Wardrobe.PAGES],
+	"game": ["Game", CozyTheme.Art.KNOB, {"friends": "Friends", "sound": "Sound", "view": "View", "comfort": "Comfort", "controls": "Controls", "shortcuts": "Key guide", "leave": "Leave"}],
 }
 const CRAFT_PAGES: Array[String] = [CraftPage.SEEDS, CraftPage.HARVEST, CraftPage.MATERIALS, CraftPage.DECORATIONS, CraftPage.CRAFT]
 ## Action -> the section it opens.
@@ -136,7 +137,7 @@ func _make_top() -> Control:
 	top.add_theme_constant_override("separation", 8)
 	for id: String in SECTIONS:
 		var tab := CozyTheme.tab(SECTIONS[id][0], _go_to.bind(id))
-		tab.icon = CozyTheme.art(SECTIONS[id][1], 30)
+		tab.icon = CozyTheme.art(SECTIONS[id][1], 30) if SECTIONS[id][1] != null else ToolIcons.hat(0, 30)
 		tab.add_theme_font_size_override("font_size", 22)
 		top.add_child(tab)
 		_tabs[id] = tab
@@ -399,7 +400,7 @@ func _enter_page() -> void:
 	if page in CRAFT_PAGES:
 		_craft._focus_chosen()
 		return
-	if page == "wardrobe":
+	if section == "wardrobe":
 		_wardrobe.focus_first()
 		return
 	var view := _view_of(page)
@@ -444,8 +445,6 @@ func _view_of(which: String) -> Control:
 			return photos
 		"companions":
 			return _companions
-		"wardrobe":
-			return _wardrobe
 		"gardens", "neighbors":
 			return _places
 		"map":
@@ -456,6 +455,8 @@ func _view_of(which: String) -> Control:
 			return _game
 	if which in CRAFT_PAGES:
 		return _craft
+	if which in Wardrobe.PAGES:
+		return _wardrobe
 	return _settings if which in SETTINGS_PAGES else _journal
 
 
@@ -472,9 +473,6 @@ func _fill() -> void:
 			photos.open()
 		"companions":
 			_companions.refresh()
-		"wardrobe":
-			_wardrobe.refresh()
-			_wardrobe.connect_focus(_rail_buttons[page], _back)
 		"gardens":
 			_places.show_gardens()
 		"map":
@@ -490,6 +488,10 @@ func _fill() -> void:
 		_:
 			if page in CRAFT_PAGES:
 				_craft.show_page(page)
+			if page in Wardrobe.PAGES:
+				_wardrobe.refresh()
+				_wardrobe.show_page(page)
+				_wardrobe.connect_focus(_rail_buttons[page], _back)
 			if page in SETTINGS_PAGES:
 				_settings.visible = true
 				_settings.show_page(SETTINGS_PAGES.find(page))
@@ -584,8 +586,8 @@ func _refresh_hint() -> void:
 	if _news != "":
 		return
 	_focus_hint = _inventory_hint()
-	if page == "wardrobe":
-		_hint.text = "Wardrobe · Just your gnome. Changes save as you go."
+	if section == "wardrobe":
+		_hint.text += "      Changes save as you go."
 	elif _focus_hint != "":
 		if _focus_hint == "Browse":
 			_hint.text += "     →  Browse"

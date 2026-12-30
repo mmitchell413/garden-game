@@ -3,7 +3,8 @@
 A wing is a fan of rays from its root to its outline, so what runs along its edge stays even. Its
 paint gets a Place on it.
 """
-from critter import Vector, blend, cos, pi, sin, smooth, sqrt, tau, tone
+from critter import Vector, blend, cos, pi, sin, sqrt, tau
+from kit.core import smooth, tone
 
 INK, CREAM = "35303a", "f3ead6"
 

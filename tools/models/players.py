@@ -6,19 +6,21 @@ import sys
 from math import cos, exp, pi, sin, sqrt, tau
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief
-from decorations import BRICK, GOLD, ball, beam, bloom, board, hoop
-from decorations_more import BARK, put, spin
-from garden_kit import O, X, Y, Z, add, finer, mul, paint, unit
-from gathering import WILLOW, moss
-from market import CREAM, DARK, HONEY, OAK
-from pantry import BERRY, INK, LEAF, circle, lash, plank, twig
-from play import JADE, LINEN, SKY, pin
-from structures import BRASS, ROPE, TEAL, collar, save
-from wildlife import plume
+import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 
-ROSE, BELL, NIGHT, MINT = "c76056", "6e608d", "384459", "9cc588"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kit.core import O, X, Y, Z, add, finer, mul, paint, unit
+from kit.files import save
+from kit.palette import BARK, BRASS, BRICK, CREAM, DARK, GOLD, HONEY, JADE, MINT, OAK, ROPE, TEAL, WILLOW
+from kit.place import put, spin
+from kit.plants import acorn, apple, bloom, moss, plume
+from kit.relief import Relief
+from kit.shapes import ball, collar, hoop
+from kit.wood import beam_inside_out as beam, board
+from pantry import BERRY, INK, LEAF, circle, lash, plank, twig
+from play import LINEN, SKY, pin
+
+ROSE, BELL, NIGHT = "c76056", "6e608d", "384459"
 
 
 def drape(m, left, right, top, bottom, depth, bands, half=.006, columns=28):
@@ -49,25 +51,6 @@ def drape(m, left, right, top, bottom, depth, bands, half=.006, columns=28):
 def rim(m, at, radius, width, tone, n=28):
     hoop(m, [(add(at, (radius*cos(tau*i/n), radius*sin(tau*i/n), 0)), width, 1)
              for i in range(n)], tone, 7, Z)
-
-
-def apple(m, at, r, tone=BRICK, leaf=1):
-    """Five soft shoulders around a dimple, streaked from the stalk and blushed on its sunny side."""
-    x, y, z = at
-    blush = paint("f6c36a")
-
-    def skin(p, a, i, tint):
-        high = (p[1]-y)/r
-        lobe = 1+.035*cos(5*a)*(.5+abs(high))
-        streak = max(0, sin(13*a+3*sin(3*a)))**3*max(0, high+.2)
-        pale = min(.6, .3*streak+.45*max(0, cos(a-1.1))**4*max(0, 1-abs(high-.1)))
-        tone_ = add(mul(tint, 1-pale), mul(blush, pale))
-        return (x+(p[0]-x)*lobe, p[1], z+(p[2]-z)*lobe), tone_
-    m.profile(at, [(r*h, r*w, k) for h, w, k in finer(
-                   [(-.8, .1, .6), (-.88, .24, .72), (-.9, .4, .78), (-.78, .66, .86), (-.5, .87, .93), (-.15, .98, .98), (.2, 1, 1.02),
-                    (.52, .92, 1.08), (.76, .73, 1.12), (.87, .5, 1.1), (.86, .33, 1), (.76, .16, .8), (.64, .05, .62)], 2)], tone, 36, deform=skin)
-    m.sweep([(add(at, (0, r*.6, 0)), r*.05, .8), (add(at, (r*.03, r*.95, 0)), r*.05, .95), (add(at, (r*.12, r*1.22, 0)), r*.06, 1.05), (add(at, (r*.17, r*1.38, 0)), r*.085, 1.2)], OAK, 9)
-    plume(m, add(at, (.05*r, r*.98, 0)), add(at, (.98*r*leaf, r*1.36, .05*r)), r*.33*leaf, MINT if leaf > 1 else JADE, Z)
 
 
 def snail_theatre():
@@ -470,16 +453,6 @@ def matchbox_cart():
             for k in (-.0028, .0028):
                 wheel.cord([(s*.019+k,-.019,z),(s*.019+k,-.008,z+up),(s*.019+k,.008,z+up),(s*.019+k,.019,z)], .0028, CREAM, 8, X)
     save(wheel,"match_wheel")
-
-
-def acorn(m,at,r,color):
-    """A turned finial: a scaly cup below and a smooth nut above, worn pale along its shoulder."""
-    x,y,z = at
-    def scales(p,a,i,tint):
-        k = 1+.05*abs(sin(5*a+(i%2)*pi/2))
-        return (x+(p[0]-x)*k,p[1],z+(p[2]-z)*k),mul(tint,.82+.3*abs(sin(5*a+(i%2)*pi/2)))
-    m.profile(at,[(0,r*.6,.75),(r*.12,r*.95,.9),(r*.3,r*1.08,1),(r*.48,r*1.08,1.05),(r*.56,r*.98,1.1),(r*.56,r*.82,.7)],"8a5a38",30,deform=scales)
-    m.profile(at,[(r*.5,r*.86,.75),(r*.8,r*.9,1),(r*1.15,r*.76,1.08),(r*1.42,r*.46,1.14),(r*1.55,r*.16,1.2),(r*1.72,r*.07,1.05),(r*1.78,r*.02,1)],color,24)
 
 
 def mouse_gate():

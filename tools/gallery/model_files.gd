@@ -40,6 +40,7 @@ const LOOKS := [
 	["clothes/arm", F.SKIN], ["clothes/forearm_cuff", F.LEATHER], ["clothes/forearm", F.SKIN], ["clothes/leg", F.SKIN], ["clothes/foot", F.SKIN],
 	["clothes/t_shirt", F.COTTON], ["clothes/shorts", F.COTTON], ["clothes/hips", F.COTTON], ["clothes/sweater", F.WOOL], ["clothes/lashes", F.HAIR],
 	["clothes/", F.LEATHER],
+	["hair/scalp", F.SKIN], ["hair/locs_beads", F.GLOSSY], ["hair/box_braids_beads", F.GLOSSY], ["hair/ponytail_tie", F.FELT], ["hair/side_braid_tie", F.FELT], ["hair/puffs_tie", F.FELT], ["hair/", F.HAIR],
 	["gnome_beard", F.HAIR], ["gnome_braids", F.HAIR], ["gnome_bun", F.HAIR], ["gnome_hair", F.HAIR], ["gnome_face", F.SKIN],
 	["gnome_hat", F.FELT], ["gnome_belt", F.LEATHER], ["gnome_hand", F.LEATHER], ["gnome_", F.WOOL],
 	["grip", F.LEATHER], ["wave", F.LEATHER], ["sleeve", F.WOOL], ["basket", F.WICKER], ["watering_can", F.TIN],

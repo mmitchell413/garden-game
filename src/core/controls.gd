@@ -281,7 +281,7 @@ func fill(text: String) -> String:
 		text = text.replace("{tools}", tools)
 	if text.contains("{groups}"):
 		var groups := "%s and %s" % [button_for("group_previous"), button_for("group_next")] if is_pad \
-			else "%s to %s" % [keycap(KEY_1), keycap(KEY_7)]
+			else "%s to %s" % [keycap(KEY_1), keycap(KEY_8)]
 		text = text.replace("{groups}", groups)
 	for action in InputMap.get_actions():
 		var mark := "{%s}" % action

@@ -14,6 +14,21 @@
 		"cost": 30, "note": "Corrugated steel. Warmest in spring and never soggy. Dries fastest, and runs hot in summer.",
 		"height": 0.46, "rim": 0.56, "drains": true, "cool_gain": 7, "heat_gain": 5, "drying": 1.45
 	},
+	"log_bed": {
+		"name": "log bed", "group": "beds", "layer": "ground", "placing": "area", "most": [8, 4],
+		"cost": 12, "note": "Round logs with the bark left on. Grows just like a basic bed.",
+		"height": 0.24, "rim": 0.36, "drying": 0.85
+	},
+	"woven_bed": {
+		"name": "woven bed", "group": "beds", "layer": "ground", "placing": "area", "most": [8, 4],
+		"cost": 12, "note": "Willow woven around stakes, like a basket. Grows just like a basic bed.",
+		"height": 0.24, "rim": 0.36, "drying": 0.85
+	},
+	"stone_bed": {
+		"name": "stone bed", "group": "beds", "layer": "ground", "placing": "area", "most": [8, 4],
+		"cost": 22, "note": "Low stone walls that hold the sun. Never soggy, a little warmer, and dries a little faster.",
+		"height": 0.5, "rim": 0.62, "drains": true, "cool_gain": 4, "drying": 1.2
+	},
 	"pond": {
 		"name": "lily pond", "group": "beds", "layer": "ground", "placing": "area", "most": [6, 4],
 		"cost": 24, "note": "Fills itself. Grow water plants here and look for frogs above 50°F.",
@@ -34,6 +49,30 @@
 	"bark": {
 		"name": "bark path", "group": "paths", "tread": "wood", "layer": "ground", "placing": "each",
 		"cost": 3, "note": "Chipped bark, like a woodland trail.", "paving": 4
+	},
+	"flagstones": {
+		"name": "flagstones", "group": "paths", "tread": "stone", "plural": true, "layer": "ground", "placing": "each",
+		"cost": 5, "note": "Pale dressed slabs, for a terrace or a straight walk.", "paving": 5
+	},
+	"clay_tiles": {
+		"name": "clay tiles", "group": "paths", "tread": "stone", "plural": true, "layer": "ground", "placing": "each",
+		"cost": 7, "note": "Eight-sided tiles with small glazed ones between them.", "paving": 6
+	},
+	"boardwalk": {
+		"name": "boardwalk", "group": "paths", "tread": "wood", "layer": "ground", "placing": "each",
+		"cost": 5, "note": "Planks silvered by salt. They turn to lie across the way you go.", "paving": 7
+	},
+	"shell_path": {
+		"name": "crushed shell path", "group": "paths", "tread": "sand", "layer": "ground", "placing": "each",
+		"cost": 4, "note": "Crunches underfoot. Pale, with a hint of pearl.", "paving": 8
+	},
+	"mossy_stones": {
+		"name": "mossy stones", "group": "paths", "tread": "stone", "plural": true, "layer": "ground", "placing": "each",
+		"cost": 5, "note": "Old stones that have grown together with moss.", "paving": 9
+	},
+	"cobbles": {
+		"name": "cobbles", "group": "paths", "tread": "stone", "plural": true, "layer": "ground", "placing": "each",
+		"cost": 6, "note": "Rounded stones in rows, worn smooth by many boots.", "paving": 10
 	},
 	"tap": {
 		"name": "water tap", "group": "water", "layer": "ground", "placing": "fixed", "size": [1, 1],
@@ -93,11 +132,11 @@
 	},
 	"birdhouse": {
 		"name": "birdhouse", "group": "wildlife", "layer": "decor", "placing": "fixed", "foot": [0.7, 0.7], "outdoors": true,
-		"cost": 22, "craft": {"wood": 4, "willow": 1}, "note": "A perch for the robin in every season. Watch from a few steps away."
+		"paint": true, "cost": 22, "craft": {"wood": 4, "willow": 1}, "note": "A perch for the robin in every season. Watch from a few steps away."
 	},
 	"beehive": {
 		"name": "beehive", "group": "wildlife", "layer": "decor", "placing": "fixed", "foot": [1.05, 0.95], "outdoors": true,
-		"cost": 24, "craft": {"wood": 6, "willow": 2}, "note": "Bottle seasonal honey after three days, or two with flowers in bloom. Sell jars to Bramble."
+		"paint": true, "cost": 24, "craft": {"wood": 6, "willow": 2}, "note": "Bottle seasonal honey after three days, or two with flowers in bloom. Sell jars to Bramble."
 	},
 	"sanctuary": {
 		"name": "sanctuary", "group": "wildlife", "layer": "decor", "placing": "fixed", "foot": [1.2, 1.2],
@@ -105,11 +144,11 @@
 	},
 	"picket_fence": {
 		"name": "pickets", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.2],
-		"cost": 3, "craft": {"wood": 1}, "note": "Drag a row. Pickets join around corners and are low enough to hop over."
+		"paint": true, "cost": 3, "craft": {"wood": 1}, "note": "Drag a row. Pickets join around corners and are low enough to hop over."
 	},
 	"bench": {
 		"name": "bench", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[-0.32, 0.49, 0.04, 0], [0.32, 0.49, 0.04, 0]], "foot": [1.36, 0.65], "leans": true,
-		"cost": 14, "craft": {"wood": 5, "willow": 1}, "note": "A little oak seat with painted daisies. Hop up for a view of your beds."
+		"paint": true, "cost": 14, "craft": {"wood": 5, "willow": 1}, "note": "A little oak seat with painted daisies. Hop up for a view of your beds."
 	},
 	"rose_arch": {
 		"name": "rose arch", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "foot": [1.65, 0.6],
@@ -117,11 +156,11 @@
 	},
 	"glow_post": {
 		"name": "lantern", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "foot": [0.45, 0.45],
-		"cost": 12, "craft": {"wood": 2, "stone": 2}, "note": "Lights the way at dusk. The morning sun puts it out."
+		"paint": true, "cost": 12, "craft": {"wood": 2, "stone": 2}, "note": "Lights the way at dusk. The morning sun puts it out."
 	},
 	"flower_sign": {
 		"name": "sign", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "yard", "foot": [1.2, 0.3],
-		"cost": 6, "craft": {"wood": 2}, "note": "A sunflower arrow. Turn it to point the way."
+		"paint": true, "cost": 6, "craft": {"wood": 2}, "note": "A sunflower arrow. Turn it to point the way."
 	},
 	"log_stool": {
 		"name": "log stool", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[0, 0.5, 0, 0]], "foot": [0.7, 0.6], "leans": true,
@@ -137,7 +176,7 @@
 	},
 	"clay_urn": {
 		"name": "clay urn", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "foot": [0.8, 0.65], "leans": true,
-		"cost": 0, "craft": {"clay": 4}, "note": "A big red pot, planted up with trailing flowers that look after themselves."
+		"paint": true, "cost": 0, "craft": {"clay": 4}, "note": "A big red pot, planted up with trailing flowers that look after themselves."
 	},
 	"scarecrow": {
 		"name": "scarecrow", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "yard", "foot": [0.7, 0.5],
@@ -182,7 +221,7 @@
 	},
 	"picnic_table": {
 		"name": "picnic table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "tall": 0.75, "top": [1.62, 0.7, 0.62], "seats": [[-0.42, 0.4, 0.63, 180], [0.42, 0.4, 0.63, 180], [-0.42, 0.4, -0.63, 0], [0.42, 0.4, -0.63, 0]], "foot": [1.9, 1.66],
-		"cost": 0, "craft": {"wood": 9, "willow": 2}, "note": "Room for four gnomes, and for a vase in the middle."
+		"paint": true, "cost": 0, "craft": {"wood": 9, "willow": 2}, "note": "Room for four gnomes, and for a vase in the middle."
 	},
 	"cone_torch": {
 		"name": "pinecone torch", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.3, "foot": [0.5, 0.5],
@@ -196,17 +235,93 @@
 		"name": "dry stone wall", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "top": [1.6, 0.56, 0.34], "foot": [1.6, 0.34],
 		"cost": 0, "craft": {"stone": 3}, "note": "No mortar, only stones that fit. Small things can stand on top."
 	},
+	"potting_shed": {
+		"name": "potting shed", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 2.7, "floor": 0.06, "open": [-1.2, -0.52, 2.4, 1.6], "top": [2.4, 0.74, 0.5], "top_offset": [0, -0.87], "foot": [2.9, 2.6],
+		"paint": true, "cost": 0, "craft": {"wood": 16, "stone": 4, "willow": 2}, "note": "Walk right in. The counter holds small things, and there is room for a stool or a small table."
+	},
+	"covered_bench": {
+		"name": "covered bench", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 2.3, "seats": [[-0.34, 0.48, 0.06, 0], [0.34, 0.48, 0.06, 0]], "foot": [2.8, 1.3],
+		"paint": true, "cost": 0, "craft": {"wood": 10, "willow": 4}, "note": "A roof, a trellis and two cushions. A fine place to wait out the rain."
+	},
+	"pergola": {
+		"name": "rose pergola", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 2.5, "open": [-1.95, -1.4, 3.9, 2.8], "foot": [4.5, 2.9],
+		"paint": true, "cost": 0, "craft": {"wood": 14, "willow": 6, "rose": 3}, "note": "Roses climb it in spring and summer, turn gold in autumn and rest in winter. Room for a table below."
+	},
+	"gazebo": {
+		"name": "gazebo", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 3.6, "floor": 0.16, "open": [-1.05, -1.05, 2.1, 2.5], "seats": [[-1.115, 0.6, 1.115, 135], [-1.115, 0.6, -1.115, 45], [0, 0.6, -1.578, 0], [1.578, 0.6, 0, -90]], "foot": [4.3, 4.5],
+		"paint": true, "cost": 0, "craft": {"wood": 18, "stone": 6, "clay": 4}, "note": "Eight sides, four benches and a brass top. The middle is free for a table."
+	},
+	"greenhouse": {
+		"name": "greenhouse", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 2.8, "floor": 0.06, "open": [-1.95, -0.62, 3.4, 1.8], "top": [3.8, 0.74, 0.5], "top_offset": [0, -0.93], "foot": [4.5, 2.9],
+		"paint": true, "cost": 0, "craft": {"wood": 14, "stone": 10}, "note": "For show and for shelter, with a long shelf for pots. Crops still grow in beds."
+	},
+	"beach_hut": {
+		"name": "beach hut", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 2.9, "floor": 0.3, "open": [-1.05, -1.12, 2.1, 1.7], "seats": [[-0.3, 0.34, 0.86, 0], [0.3, 0.34, 0.86, 0]], "foot": [2.7, 2.8],
+		"paint": true, "cost": 0, "craft": {"wood": 14, "shells": 6, "willow": 2}, "note": "Striped boards on short legs. Sit on the step, or put a deck chair inside."
+	},
+	"tea_house": {
+		"name": "bamboo tea house", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 3.3, "floor": 0.28, "seats": [[0, 0.4, 0.66, 180], [0, 0.4, -0.66, 0], [-0.74, 0.4, 0, 90], [0.74, 0.4, 0, -90]], "foot": [3.7, 3.9],
+		"cost": 0, "craft": {"bamboo": 16, "wood": 6, "willow": 4}, "note": "Four cushions around the tea. The paper screens glow from dusk on."
+	},
+	"mountain_shelter": {
+		"name": "mountain shelter", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "buildings", "outdoors": true, "tall": 2.7, "floor": 0.06, "open": [-1.55, -0.52, 2.9, 1.6], "seats": [[0.52, 0.54, -0.74, 0], [1.18, 0.54, -0.74, 0]], "foot": [4.5, 2.9],
+		"cost": 0, "craft": {"stone": 16, "wood": 8, "wool": 3}, "note": "Three stone walls and a roof of turf. The fire lights itself at dusk."
+	},
 	"garden_gate": {
 		"name": "garden gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2],
-		"cost": 0, "craft": {"wood": 4, "stone": 1, "willow": 1}, "note": "Swings open as a gnome walks up. It joins on to the end of a fence."
+		"paint": true, "cost": 0, "craft": {"wood": 4, "stone": 1, "willow": 1}, "note": "Swings open as a gnome walks up. It joins on to the end of a fence."
+	},
+	"log_rails": {
+		"name": "log rails", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.2],
+		"cost": 0, "craft": {"wood": 2}, "note": "Two rails lashed to round posts, with the bark still on."
+	},
+	"iron_railings": {
+		"name": "iron railings", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.16], "paint": true,
+		"cost": 6, "note": "Forged bars with a ring between each pair, and brass on every post."
+	},
+	"rope_posts": {
+		"name": "rope and posts", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.2],
+		"cost": 0, "craft": {"wood": 1, "willow": 1}, "note": "A thick rope that swings from post to post, as along a harbor."
+	},
+	"log_gate": {
+		"name": "log gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2],
+		"cost": 0, "craft": {"wood": 5}, "note": "A heart cut from the end of a log. It joins on to the end of a fence, and opens for every gnome."
+	},
+	"iron_gate": {
+		"name": "iron gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2], "paint": true,
+		"cost": 30, "note": "Scrolls and spear tips under a gentle arch. It joins on to the end of a fence, and opens for every gnome."
+	},
+	"driftwood_gate": {
+		"name": "driftwood gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2],
+		"cost": 0, "craft": {"wood": 4, "shells": 2}, "note": "No two sticks alike, with a starfish that dried on the way home. It joins on to the end of a fence."
+	},
+	"bamboo_gate": {
+		"name": "bamboo gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.6, 0.2],
+		"cost": 0, "craft": {"bamboo": 5, "willow": 1}, "note": "Crossed canes above and straight ones below. It joins on to the end of a fence."
+	},
+	"stone_gate": {
+		"name": "stone-post gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "fence": true, "tall": 1.3, "foot": [1.7, 0.32],
+		"cost": 0, "craft": {"stone": 6, "wood": 3}, "note": "Stout posts that no snow can lean over. It joins on to the end of a fence."
+	},
+	"box_hedge": {
+		"name": "low box hedge", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "outdoors": true, "foot": [1.6, 0.26],
+		"cost": 0, "craft": {"willow": 2}, "note": "A row of young box plants today. In about two months it is a hedge, clipped smooth."
+	},
+	"bamboo_hoops": {
+		"name": "bamboo hoops", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.16],
+		"cost": 0, "craft": {"bamboo": 1}, "note": "Split canes bent into a row of arches. Low enough to step over."
+	},
+	"river_stones": {
+		"name": "river stones", "group": "decor", "layer": "decor", "placing": "line", "shelf": "fences", "fence": true, "plural": true, "foot": [1.6, 0.22],
+		"cost": 0, "craft": {"stone": 2}, "note": "Smooth stones from the stream, side by side. Low enough to step over."
 	},
 	"tumbled_pots": {
 		"name": "tumbled pots", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "leans": true, "plural": true, "foot": [1.3, 0.95],
-		"cost": 0, "craft": {"clay": 4}, "note": "Three pots tipped over, with the flowers spilling out."
+		"paint": true, "cost": 0, "craft": {"clay": 4}, "note": "Three pots tipped over, with the flowers spilling out."
 	},
 	"barrow_planter": {
 		"name": "barrow planter", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "leans": true, "foot": [0.95, 1.6],
-		"cost": 0, "craft": {"wood": 5, "stone": 1, "willow": 1, "marigold": 3}, "note": "A retired wheelbarrow, full of the marigolds you grew."
+		"paint": true, "cost": 0, "craft": {"wood": 5, "stone": 1, "willow": 1, "marigold": 3}, "note": "A retired wheelbarrow, full of the marigolds you grew."
 	},
 	"sundial": {
 		"name": "sundial", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "foot": [0.75, 0.75],
@@ -222,7 +337,7 @@
 	},
 	"whirligig": {
 		"name": "whirligig", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "yard", "tall": 1.5, "foot": [0.5, 0.5],
-		"cost": 0, "craft": {"wood": 3, "clay": 1}, "note": "Spins in the wind, and faster on a windy day."
+		"paint": true, "cost": 0, "craft": {"wood": 3, "clay": 1}, "note": "Spins in the wind, and faster on a windy day."
 	},
 	"little_human": {
 		"name": "little human", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "yard", "leans": true, "small": true, "foot": [0.45, 0.7],
@@ -234,11 +349,11 @@
 	},
 	"bookcase": {
 		"name": "bookcase", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "storage", "tall": 1.5, "top": [1.05, 1.42, 0.36], "foot": [1.15, 0.45],
-		"cost": 0, "craft": {"wood": 6}, "note": "Seed books, a jar and a gap for one more. A vase fits on top."
+		"paint": true, "cost": 0, "craft": {"wood": 6}, "note": "Seed books, a jar and a gap for one more. A vase fits on top."
 	},
 	"rocking_chair": {
 		"name": "rocking chair", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[0, 0.43, 0.06, 0]], "foot": [0.8, 1.1],
-		"cost": 0, "craft": {"wood": 5, "willow": 2}, "note": "Rocks while you sit, and a little while after you hop off."
+		"paint": true, "cost": 0, "craft": {"wood": 5, "willow": 2}, "note": "Rocks while you sit, and a little while after you hop off."
 	},
 	"flower_vase": {
 		"name": "flower vase", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "small": true, "filled": {"name": "vase of %s", "note": "Three %s that never wilt."}, "foot": [0.3, 0.3],
@@ -258,7 +373,7 @@
 	},
 	"swing_seat": {
 		"name": "swing seat", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "outdoors": true, "tall": 1.7, "seats": [[-0.2, 0.47, 0.02, 0], [0.32, 0.47, 0.02, 0]], "foot": [1.95, 1.05],
-		"cost": 0, "craft": {"wood": 6, "willow": 4}, "note": "Sways a little in the wind, and a little more with somebody on it. Room for two."
+		"paint": true, "cost": 0, "craft": {"wood": 6, "willow": 4}, "note": "Sways a little in the wind, and a little more with somebody on it. Room for two."
 	},
 	"bamboo_torch": {
 		"name": "bamboo torch", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "lights", "outdoors": true, "tall": 1.5, "foot": [0.5, 0.5],
@@ -279,6 +394,38 @@
 	"moon_gate": {
 		"name": "moon gate", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "fences", "outdoors": true, "fence": true, "tall": 2.3, "taught": "burdock", "foot": [2.7, 0.46],
 		"cost": 0, "craft": {"stone": 14, "clay": 3}, "note": "A full circle of stone to walk through. It joins on to the end of a fence."
+	},
+	"log_trough": {
+		"name": "log trough", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "leans": true, "tall": 0.9, "filled": {"name": "log trough of %s", "note": "A hollow log full of %s."}, "foot": [1.36, 0.52],
+		"cost": 0, "craft": {"wood": 4, "flower": 3}, "note": "Half a log, hollowed out and full of whichever flower you choose."
+	},
+	"flower_basket": {
+		"name": "hanging flower basket", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "outdoors": true, "tall": 1.9, "filled": {"name": "hanging flower basket of %s", "note": "%s up where the bees can find them."}, "foot": [1.0, 0.66],
+		"cost": 0, "craft": {"willow": 3, "wood": 2, "flower": 2}, "note": "A round willow basket below the arm of a post. Fill it with any flower you like."
+	},
+	"pedestal_urn": {
+		"name": "pedestal urn", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "tall": 1.35, "filled": {"name": "pedestal urn of %s", "note": "Carved stone, and %s to look up to."}, "foot": [0.72, 0.72],
+		"cost": 0, "craft": {"stone": 5, "clay": 1, "flower": 3}, "note": "Carved stone on a tall foot. It makes any flower look important."
+	},
+	"square_tub": {
+		"name": "square tub", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "tall": 1.05, "filled": {"name": "square tub of %s", "note": "A painted box full of %s."}, "foot": [0.68, 0.68],
+		"paint": true, "cost": 0, "craft": {"wood": 4, "clay": 1, "flower": 3}, "note": "A painted box between four posts. Two of them look smart beside a door."
+	},
+	"rowboat_planter": {
+		"name": "rowboat planter", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "outdoors": true, "leans": true, "tall": 0.95, "filled": {"name": "rowboat planter of %s", "note": "Its rowing days are over. Now it carries %s."}, "foot": [2.05, 0.95],
+		"cost": 0, "craft": {"wood": 5, "shells": 2, "flower": 3}, "note": "Its rowing days are over. Now it carries whichever flower you choose."
+	},
+	"pot_stand": {
+		"name": "three-step pot stand", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "tall": 1.35, "filled": {"name": "three-step pot stand of %s", "note": "Three pots of %s, each a step above the last."}, "foot": [0.72, 0.9],
+		"cost": 0, "craft": {"bamboo": 4, "clay": 2, "flower": 3}, "note": "Bamboo steps with a pot on each, so that every flower gets its sun."
+	},
+	"stone_sink": {
+		"name": "stone sink", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "tall": 1.05, "filled": {"name": "stone sink of %s", "note": "An old kitchen sink, full of %s now."}, "foot": [1.12, 0.68],
+		"cost": 0, "craft": {"stone": 5, "wool": 1, "flower": 3}, "note": "An old kitchen sink with better things to do. Wool stops the drain."
+	},
+	"flower_box": {
+		"name": "flower box", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "small": true, "tall": 0.5, "filled": {"name": "flower box of %s", "note": "A small box of %s for a table or the top of a wall."}, "foot": [0.62, 0.28],
+		"paint": true, "cost": 0, "craft": {"wood": 2, "flower": 2}, "note": "Small enough for a table or the top of a stone wall. Fill it with any flower you like."
 	},
 	"clay_boot": {
 		"name": "clay boot", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "pots", "small": true, "foot": [0.4, 0.62],
@@ -338,7 +485,7 @@
 	},
 	"tea_dresser": {
 		"name": "tea dresser", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "storage", "tall": 1.8, "foot": [1.3, 0.5],
-		"cost": 0, "craft": {"wood": 6, "clay": 3}, "note": "Shelves of plates and cups, and not one of them chipped."
+		"paint": true, "cost": 0, "craft": {"wood": 6, "clay": 3}, "note": "Shelves of plates and cups, and not one of them chipped."
 	},
 	"flower_screen": {
 		"name": "flower screen", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "comforts", "tall": 1.4, "foot": [1.3, 0.32],
@@ -626,7 +773,7 @@
 	},
 	"ladder_chair": {
 		"name": "ladderback chair", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[0, 0.43, 0.03, 0]], "tall": 1.25, "foot": [0.6, 0.62],
-		"cost": 0, "craft": {"wood": 3, "willow": 2}, "note": "A rush seat and a straight back. It goes with any table."
+		"paint": true, "cost": 0, "craft": {"wood": 3, "willow": 2}, "note": "A rush seat and a straight back. It goes with any table."
 	},
 	"daisy_chair": {
 		"name": "daisy chair", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[0, 0.42, 0.05, 0]], "tall": 1.2, "foot": [0.64, 0.68],
@@ -658,7 +805,7 @@
 	},
 	"high_settle": {
 		"name": "high-backed settle", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "backed": true, "seats": [[-0.3, 0.473, 0.05, 0], [0.3, 0.473, 0.05, 0]], "tall": 1.45, "foot": [1.38, 0.6],
-		"cost": 0, "craft": {"wood": 8, "willow": 1}, "note": "The tall back keeps out the draft. Room for two by the fire."
+		"paint": true, "cost": 0, "craft": {"wood": 8, "willow": 1}, "note": "The tall back keeps out the draft. Room for two by the fire."
 	},
 	"trunk_chair": {
 		"name": "tree stump throne", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "leans": true, "seats": [[0, 0.475, 0.08, 0]], "tall": 1.2, "foot": [1.2, 1.05],
@@ -670,7 +817,7 @@
 	},
 	"deck_chair": {
 		"name": "deck chair", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "leans": true, "seats": [[0, 0.37, 0.12, 0]], "tall": 1.17, "foot": [0.76, 0.9],
-		"cost": 0, "craft": {"wood": 3, "willow": 2}, "note": "Striped canvas, for sitting back and watching things grow."
+		"paint": true, "cost": 0, "craft": {"wood": 3, "willow": 2}, "note": "Striped canvas, for sitting back and watching things grow."
 	},
 	"bamboo_chair": {
 		"name": "bamboo armchair", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "seats", "seats": [[0, 0.464, 0.05, 0]], "tall": 1.04, "foot": [0.74, 0.76],
@@ -690,7 +837,7 @@
 	},
 	"farm_table": {
 		"name": "long farm table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "top": [1.7, 0.762, 0.24], "tall": 0.78, "foot": [2.0, 0.66],
-		"cost": 0, "craft": {"wood": 8, "willow": 2}, "note": "Long enough for the whole harvest, and for everybody who picked it."
+		"paint": true, "cost": 0, "craft": {"wood": 8, "willow": 2}, "note": "Long enough for the whole harvest, and for everybody who picked it."
 	},
 	"clover_table": {
 		"name": "clover table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "leans": true, "top": [0.36, 0.627, 0.36], "tall": 0.75, "foot": [0.8, 0.8],
@@ -714,15 +861,15 @@
 	},
 	"hall_table": {
 		"name": "hall table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "backed": true, "top": [0.6, 0.8, 0.24], "top_offset": 0.16, "tall": 0.87, "foot": [1.04, 0.44],
-		"cost": 0, "craft": {"wood": 4, "clay": 1}, "note": "Keys go in the bowl. There is room beside it for a vase."
+		"paint": true, "cost": 0, "craft": {"wood": 4, "clay": 1}, "note": "Keys go in the bowl. There is room beside it for a vase."
 	},
 	"parasol_table": {
 		"name": "parasol table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "outdoors": true, "top": [0.3, 0.72, 0.6], "top_offset": 0.32, "tall": 2.15, "foot": [1.1, 1.1],
-		"cost": 0, "craft": {"wood": 5, "willow": 4}, "note": "Shade for the tea and for whoever pours it."
+		"paint": true, "cost": 0, "craft": {"wood": 5, "willow": 4}, "note": "Shade for the tea and for whoever pours it."
 	},
 	"writing_desk": {
 		"name": "writing desk", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "backed": true, "tall": 1.05, "foot": [1.24, 0.64],
-		"cost": 0, "craft": {"wood": 6, "clay": 1}, "note": "Ink, a quill and a pigeonhole for every seed list."
+		"paint": true, "cost": 0, "craft": {"wood": 6, "clay": 1}, "note": "Ink, a quill and a pigeonhole for every seed list."
 	},
 	"bamboo_table": {
 		"name": "bamboo tea table", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "tables", "top": [0.8, 0.528, 0.42], "tall": 0.55, "foot": [1.0, 0.64],
@@ -730,7 +877,7 @@
 	},
 	"wardrobe": {
 		"name": "painted wardrobe", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "storage", "backed": true, "tall": 2.1, "foot": [1.27, 0.68],
-		"cost": 0, "craft": {"wood": 9, "clay": 2}, "note": "Two doors, two painted vines and a hatbox that did not fit inside."
+		"paint": true, "cost": 0, "craft": {"wood": 9, "clay": 2}, "note": "Two doors, two painted vines and a hatbox that did not fit inside."
 	},
 	"matchbox_drawers": {
 		"name": "matchbox drawers", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "storage", "backed": true, "top": [0.8, 0.86, 0.4], "tall": 0.92, "foot": [1.02, 0.68],
@@ -738,7 +885,7 @@
 	},
 	"blanket_chest": {
 		"name": "blanket chest", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "storage", "backed": true, "tall": 0.85, "foot": [1.17, 0.72],
-		"cost": 0, "craft": {"wood": 5, "wool": 3}, "note": "It has not closed properly since the last cold winter."
+		"paint": true, "cost": 0, "craft": {"wood": 5, "wool": 3}, "note": "It has not closed properly since the last cold winter."
 	},
 	"seed_cabinet": {
 		"name": "seed cabinet", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "storage", "backed": true, "top": [0.9, 1.225, 0.2], "tall": 1.35, "foot": [1.08, 0.48],
@@ -951,6 +1098,126 @@
 	"overflow_barrel": {
 		"name": "overflow barrel", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.07, "foot": [0.68, 0.8],
 		"cost": 0, "craft": {"wood": 5, "willow": 1, "clay": 1}, "note": "Catches the rain. Turn the tap and the whole rain run beside it flows for a while."
+	},
+	"tiered_fountain": {
+		"name": "tiered fountain", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.62, "foot": [1.86, 1.86],
+		"cost": 0, "craft": {"stone": 12, "clay": 4}, "note": "Water wells up from a stone lily and spills from bowl to bowl. The heart of a tidy garden."
+	},
+	"reflecting_pool": {
+		"name": "reflecting pool", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 0.36, "foot": [2.56, 1.26],
+		"cost": 0, "craft": {"stone": 12}, "note": "Still enough to hold the moon at night. Three goldfish have moved in."
+	},
+	"water_channel": {
+		"name": "water channel", "group": "decor", "layer": "decor", "placing": "line", "shelf": "stone", "fence": true, "outdoors": true, "tall": 0.15, "foot": [1.6, 0.5],
+		"cost": 0, "craft": {"stone": 2}, "note": "Drag a row to lead water across the lawn. It turns corners through small round pools."
+	},
+	"lily_tub": {
+		"name": "lily tub", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.0, "foot": [0.98, 0.98],
+		"cost": 0, "craft": {"wood": 4, "clay": 1}, "note": "Half a barrel of water lilies. They open in the morning and close for the night."
+	},
+	"hand_pump": {
+		"name": "hand pump", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.44, "foot": [1.9, 0.64], "paint": true,
+		"cost": 0, "craft": {"wood": 5, "stone": 3}, "note": "Work the handle and watch the trough fill. Three good turns will do it, and a fourth runs over."
+	},
+	"clam_fountain": {
+		"name": "clam fountain", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 0.95, "foot": [1.3, 1.16],
+		"cost": 0, "craft": {"shells": 6, "stone": 4}, "note": "A shell as wide as a gnome's hat is tall, with a pearl that nobody has claimed."
+	},
+	"spout_basin": {
+		"name": "bamboo spout basin", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.0, "foot": [1.2, 1.06],
+		"cost": 0, "craft": {"bamboo": 3, "stone": 5}, "note": "A thin stream into a mossy bowl. The ladle is there for thirsty guests."
+	},
+	"log_spring": {
+		"name": "log trough spring", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.32, "foot": [2.1, 0.66],
+		"cost": 0, "craft": {"wood": 7, "stone": 3}, "note": "Cold mountain water, a hollow log, and a small roof so the spring stays dry."
+	},
+	"little_waterfall": {
+		"name": "little waterfall", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.3, "foot": [1.8, 1.6],
+		"cost": 0, "craft": {"stone": 16, "clay": 2}, "note": "Two drops and a pool, with ferns in every crack. It looks as if it was always there."
+	},
+	"arched_bridge": {
+		"name": "arched bridge", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "stone", "outdoors": true, "tall": 1.0, "foot": [1.06, 2.4], "paint": true, "leans": true,
+		"cost": 0, "craft": {"wood": 9, "willow": 2}, "note": "Up one side and down the other. A water channel fits underneath."
+	},
+	"season_wreath": {
+		"name": "season wreath", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "hangs": true, "tall": 0.65, "foot": [0.64, 0.18],
+		"cost": 0, "craft": {"willow": 3, "pinecone": 1}, "note": "Blossom in spring, berries in summer, oak leaves in autumn and fir in winter. It changes by itself. Hangs on a wall of the cottage."
+	},
+	"season_garland": {
+		"name": "season garland", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "line", "outdoors": true, "fence": true, "tall": 1.5, "foot": [1.6, 0.24],
+		"cost": 0, "craft": {"willow": 2}, "note": "Drag it along a path. It wears whatever the season has to give."
+	},
+	"bunting": {
+		"name": "party bunting", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "line", "outdoors": true, "fence": true, "tall": 1.6, "foot": [1.6, 0.16],
+		"cost": 0, "craft": {"wood": 1, "willow": 1}, "note": "Striped, spotted and checked flags on candy-cane poles. No party needed."
+	},
+	"egg_tree": {
+		"name": "egg tree", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "tall": 1.15, "foot": [1.0, 0.7],
+		"cost": 0, "craft": {"willow": 2, "clay": 2}, "note": "Painted eggs on budding branches, for the first warm mornings. They swing in the breeze."
+	},
+	"kite": {
+		"name": "kite", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "tall": 0.75, "foot": [0.44, 0.4],
+		"cost": 0, "craft": {"wood": 2, "willow": 2}, "note": "It needs open sky. The harder it blows, the higher it goes."
+	},
+	"lemonade_stand": {
+		"name": "lemonade stand", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "tall": 1.98, "foot": [1.8, 1.0], "paint": true,
+		"cost": 0, "craft": {"wood": 7, "clay": 2}, "note": "Cold lemonade in spring and summer, hot cocoa in autumn and winter."
+	},
+	"corn_stook": {
+		"name": "corn stook", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "tall": 1.4, "foot": [1.0, 0.98],
+		"cost": 0, "craft": {"corn": 3, "willow": 1}, "note": "Save some corn from the harvest for it. The crow comes free and will not say why."
+	},
+	"harvest_cart": {
+		"name": "harvest cart", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "outdoors": true, "leans": true, "tall": 1.1, "foot": [1.74, 0.96], "paint": true,
+		"cost": 0, "craft": {"wood": 6, "pumpkin": 2}, "note": "More pumpkins than anybody could eat, and a few apples for the road."
+	},
+	"trimmed_fir": {
+		"name": "trimmed fir", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "tall": 1.9, "foot": [1.16, 1.16],
+		"cost": 0, "craft": {"wood": 4, "pinecone": 4, "beeswax": 1}, "note": "Berries, popped corn and wooden stars. Its candles light up at dusk."
+	},
+	"winter_sled": {
+		"name": "winter sled", "group": "decor", "layer": "decor", "shelf": "seasons", "placing": "fixed", "seats": [[0, 0.3, 0.08, 0]], "leans": true, "tall": 0.5, "foot": [0.56, 1.36],
+		"cost": 0, "craft": {"wood": 4, "pinecone": 2}, "note": "There is room for one, and for the blanket. Sit down and dream of a hill."
+	},
+	"gnome_statue": {
+		"name": "gnome statue", "group": "decor", "layer": "decor", "shelf": "statues", "placing": "fixed", "outdoors": true, "tall": 1.42, "foot": [0.74, 0.7],
+		"cost": 0, "craft": {"stone": 9}, "note": "He has leaned on that spade since before anybody can remember. Still not started."
+	},
+	"stone_cat": {
+		"name": "stone cat", "group": "decor", "layer": "decor", "shelf": "statues", "placing": "fixed", "small": true, "tall": 0.47, "foot": [0.34, 0.36],
+		"cost": 0, "craft": {"stone": 4}, "note": "Fits on a wall, a table or a windowsill. Asleep, or pretending."
+	},
+	"carved_bear": {
+		"name": "carved bear", "group": "decor", "layer": "decor", "shelf": "statues", "placing": "fixed", "tall": 1.05, "foot": [0.78, 0.86],
+		"cost": 0, "craft": {"wood": 8}, "note": "Carved from a single log, and very pleased with the honey."
+	},
+	"driftwood_whale": {
+		"name": "driftwood whale", "group": "decor", "layer": "decor", "shelf": "statues", "placing": "fixed", "outdoors": true, "tall": 1.2, "foot": [1.7, 0.7],
+		"cost": 0, "craft": {"wood": 5, "shells": 2}, "note": "It washed up in pieces. Now it swims over the flowers."
+	},
+	"stone_crane": {
+		"name": "stone crane", "group": "decor", "layer": "decor", "shelf": "statues", "placing": "fixed", "outdoors": true, "tall": 1.4, "foot": [0.66, 0.6],
+		"cost": 0, "craft": {"stone": 5, "bamboo": 1}, "note": "Stands very still beside water, even when there is no water."
+	},
+	"mountain_goat": {
+		"name": "mountain goat", "group": "decor", "layer": "decor", "shelf": "statues", "placing": "fixed", "outdoors": true, "tall": 1.45, "foot": [0.8, 1.0],
+		"cost": 0, "craft": {"stone": 7, "wool": 1}, "note": "Somebody knitted it a scarf. It gets cold up there."
+	},
+	"plant_marker": {
+		"name": "plant marker", "group": "decor", "layer": "decor", "shelf": "statues", "placing": "fixed", "tall": 0.62, "foot": [0.34, 0.14], "outdoors": true,
+		"cost": 0, "craft": {"wood": 1}, "note": "Shows whatever grows beside it. Use it to choose another plant from your garden."
+	},
+	"fingerpost": {
+		"name": "fingerpost", "group": "decor", "layer": "decor", "shelf": "statues", "placing": "fixed", "outdoors": true, "tall": 2.0, "foot": [1.3, 1.3],
+		"cost": 0, "craft": {"wood": 4}, "note": "Points to all the other gardens at the end of the Mole Road."
+	},
+	"chalkboard": {
+		"name": "chalkboard", "group": "decor", "layer": "decor", "shelf": "statues", "placing": "fixed", "tall": 1.12, "foot": [0.66, 0.6], "paint": true,
+		"cost": 0, "craft": {"wood": 3, "clay": 1}, "note": "Has today's weather on it every morning. Use it to chalk up something else."
+	},
+	"hanging_sign": {
+		"name": "hanging sign", "group": "decor", "layer": "decor", "shelf": "statues", "placing": "fixed", "outdoors": true, "tall": 1.72, "foot": [1.0, 0.3], "paint": true,
+		"cost": 0, "craft": {"wood": 3, "willow": 1}, "note": "Eight pictures to choose from. It creaks when the wind is up."
 	},
 	"topiary_snail": {
 		"name": "box snail", "group": "decor", "layer": "decor", "placing": "fixed", "shelf": "yard", "outdoors": true, "tall": 1.08, "foot": [0.96, 0.72],

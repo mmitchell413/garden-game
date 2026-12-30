@@ -22,9 +22,14 @@ const JOIN_REACH := 0.5
 ## Pieces can touch, and even overlap by this much on each side.
 const LEEWAY := 0.05
 ## No two pieces this far apart can touch.
-const FAR_APART := 4.0
+const FAR_APART := 7.0
+## The ground below a building can fall away by this much from one corner to another.
+const LEVEL := 0.16
 ## How far above or below the ground a floor to stand on can be, such as a bridge.
 const HIGHEST := 3.2
+const CHANNEL := "water_channel"
+## How much of the length of an arched bridge has room for water below it.
+const UNDER_ARCH := 1.5
 const LOWEST := -0.5
 ## Something this far above the ground stands on boards or a rock.
 const RAISED := 0.2
@@ -60,6 +65,8 @@ const STICKS_OUT: Array[Array] = [
 	[Rect2(-0.85, 1.05, 1.7, 1.6)],
 ]
 const PAST_SHELF := 0.36
+## The curtains of the back window hang further out, in front of its shutters.
+const PAST_CURTAINS := 0.54
 ## The ceiling, and the three beams under it that things hang from where they would be in the way.
 const CEILING := 3.24
 const BEAMS: Array[float] = [-2.7, 0.0, 2.7]
@@ -156,6 +163,8 @@ static func create(kind: PieceKind, stand: Vector3, turn: float, inside: bool) -
 		piece["length"] = PANEL
 	if kind.is_ceiling:
 		piece["stand"] = under_ceiling(stand)
+	if kind.is_building and not inside:
+		piece["stand"] = on_level(piece)
 	return hung(piece) if kind.hangs else piece
 
 
@@ -163,6 +172,26 @@ static func create(kind: PieceKind, stand: Vector3, turn: float, inside: bool) -
 static func under_ceiling(stand: Vector3) -> Vector3:
 	var is_beam := BEAMS.any(func(beam: float) -> bool: return absf(stand.x - beam) < BEAM_HALF)
 	return Vector3(stand.x, BEAM_LOW if is_beam else CEILING, stand.z)
+
+
+## A building stands on the highest ground below it, and its foot hides the rest.
+static func on_level(piece: Dictionary) -> Vector3:
+	var stand: Vector3 = piece["stand"]
+	stand.y = _heights_below(piece).y
+	return stand
+
+
+## The lowest and the highest ground below a piece.
+static func _heights_below(piece: Dictionary) -> Vector2:
+	var map := Place.here.map()
+	var foot := foot_of(piece)
+	var found := Vector2(INF, -INF)
+	for x in range(-2, 3):
+		for y in range(-2, 3):
+			var at := foot.middle + foot.right() * foot.half.x * x / 2.0 + foot.back() * foot.half.y * y / 2.0
+			var height := map.height_at(at.x, at.y)
+			found = Vector2(minf(found.x, height), maxf(found.y, height))
+	return found
 
 
 ## Pieces that wade never sink deeper than their legs are long.
@@ -192,6 +221,8 @@ static func past_shelves(kind: PieceKind, at: Vector3, turn: float) -> float:
 	var quarter := posmod(roundi(turn / (PI / 2.0)), 4)
 	var along := at.z if quarter % 2 == 1 else at.x
 	var space := Rect2(along - kind.foot.x / 2.0, 0.0, kind.foot.x, kind.tall)
+	if quarter == 0 and space.intersects(STICKS_OUT[0][0]):
+		return PAST_CURTAINS
 	return PAST_SHELF if STICKS_OUT[quarter].any(func(there: Rect2) -> bool: return space.intersects(there)) else 0.0
 
 
@@ -201,28 +232,50 @@ static func seat_of(kind: PieceKind, seat: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, at.w + PI), Vector3(at.x, at.y, at.z))
 
 
-## Whether something small stands on this piece.
+## Whether a piece stands inside a building, on its floor or on something in there.
+static func is_within(piece: Dictionary, below: Dictionary) -> bool:
+	var kind := PieceKind.find(below["kind"])
+	if not kind.is_building or not (kind.open.has_area() or PieceKind.find(piece["kind"]).is_rug) or piece["inside"] != below["inside"] or PieceKind.find(piece["kind"]).is_building:
+		return false
+	var height: float = piece["stand"].y - below["stand"].y
+	if height < kind.floor_height - LEVEL or height > kind.tall:
+		return false
+	var turn := -float(below["turn"])
+	if PieceKind.find(piece["kind"]).is_rug:
+		return Building.is_on_floor(kind, flat((piece["stand"] - below["stand"]).rotated(Vector3.UP, turn)))
+	var room := kind.open.grow(0.01)
+	return Array(foot_of(piece).grown(-LEEWAY).corners()).all(func(corner: Vector2) -> bool:
+		var at := Vector3(corner.x - below["stand"].x, 0.0, corner.y - below["stand"].z).rotated(Vector3.UP, turn)
+		return room.has_point(flat(at)))
+
+
+## Whether this stands on something, or in it, and so belongs with it.
 static func is_on(piece: Dictionary, below: Dictionary) -> bool:
+	return is_within(piece, below) or _is_on_top(piece, below)
+
+
+## Whether something small stands on this piece.
+static func _is_on_top(piece: Dictionary, below: Dictionary) -> bool:
 	var kind := PieceKind.find(below["kind"])
 	if kind.top == Vector3.ZERO or not PieceKind.find(piece["kind"]).is_small or piece["inside"] != below["inside"]:
 		return false
 	# In the space of the piece below, because a wall on a slope climbs with it.
 	var at := BuildView.pose_of(below).affine_inverse() * place_of(piece)
-	return (absf(at.y - kind.top.y) <= ON_TOP and absf(at.x - kind.top_offset) <= below.get("length", kind.top.x) / 2.0 + 0.01
-			and absf(at.z) <= kind.top.z / 2.0 + 0.01)
+	return (absf(at.y - kind.top.y) <= ON_TOP and absf(at.x - kind.top_offset.x) <= below.get("length", kind.top.x) / 2.0 + 0.01
+			and absf(at.z - kind.top_offset.y) <= kind.top.z / 2.0 + 0.01)
 
 
 ## Whether something small stands on any piece at all.
 static func is_on_any(garden: Garden, piece: Dictionary) -> bool:
 	return PieceKind.find(piece["kind"]).is_small and garden.layout.pieces.values().any(func(below: Dictionary) -> bool:
-		return is_free(below) and is_on(piece, below))
+		return is_free(below) and _is_on_top(piece, below))
 
 
-## Everything that stands on a piece, and so moves along with it.
+## Everything that stands on a piece or in it, and so moves along with it.
 static func riders(garden_layout: Layout, id: int) -> Array[int]:
 	var found: Array[int] = []
 	var below := garden_layout.pieces[id]
-	if not is_free(below) or garden_layout.kind_of(id).top == Vector3.ZERO:
+	if not is_free(below) or (garden_layout.kind_of(id).top == Vector3.ZERO and not garden_layout.kind_of(id).is_building):
 		return found
 	for other in garden_layout.pieces:
 		if other != id and is_free(garden_layout.pieces[other]) and is_on(garden_layout.pieces[other], below):
@@ -286,13 +339,13 @@ static func sides_of(piece: Dictionary) -> Array[Vector2i]:
 
 ## The end of a fence close to a point, and which way it leads on from there, or no direction
 ## when more panels meet there already. The point itself when there is no fence.
-static func joined(garden: Garden, stand: Vector3, inside: bool, reach := JOIN_REACH, moving := 0) -> PackedVector3Array:
+static func joined(garden: Garden, stand: Vector3, inside: bool, reach := JOIN_REACH, moving := 0, is_water := false) -> PackedVector3Array:
 	var best := PackedVector3Array([stand, Vector3.ZERO])
 	var nearest := reach
 	var map := Place.here.map()
 	for id in garden.layout.pieces:
 		var piece := garden.layout.pieces[id]
-		if id == moving or not is_free(piece) or not garden.layout.kind_of(id).is_fence or piece["inside"] != inside:
+		if id == moving or not is_free(piece) or not garden.layout.kind_of(id).is_fence or piece["inside"] != inside or (piece["kind"] == CHANNEL) != is_water:
 			continue
 		if piece["stand"].distance_to(stand) > LONGEST_PANEL + reach:
 			continue
@@ -307,6 +360,26 @@ static func joined(garden: Garden, stand: Vector3, inside: bool, reach := JOIN_R
 				nearest = end.distance_to(stand)
 				best = PackedVector3Array([end, onward])
 	return best
+
+
+## Everything that is joined to this piece end to end, along with itself: a fence and its gates.
+static func fence_of(garden: Garden, id: int) -> Array[int]:
+	var found: Array[int] = [id]
+	if not garden.layout.pieces.has(id) or not garden.layout.kind_of(id).is_fence:
+		return found
+	var fences := garden.layout.pieces.keys().filter(func(other: int) -> bool:
+		return other != id and is_free(garden.layout.pieces[other]) and garden.layout.kind_of(other).is_fence and (garden.layout.pieces[other]["kind"] == CHANNEL) == (garden.layout.pieces[id]["kind"] == CHANNEL) and garden.layout.pieces[other]["inside"] == garden.layout.pieces[id]["inside"])
+	var next := 0
+	while next < found.size():
+		var ends := ends_of(garden.layout.pieces[found[next]])
+		next += 1
+		for other: int in fences.duplicate():
+			for end in ends_of(garden.layout.pieces[other]):
+				if Array(ends).any(func(here: Vector3) -> bool: return flat(here).distance_to(flat(end)) < LEEWAY * 3.0 and absf(here.y - end.y) < 1.0):
+					found.append(other)
+					fences.erase(other)
+					break
+	return found
 
 
 ## A gate beside the end of a fence swings into line with it. The same piece if there is none.
@@ -333,11 +406,23 @@ static func why_not(garden: Garden, piece: Dictionary, map: MapData, market: Mar
 	var reason := _why_not_in_room(garden, kind, piece, foot) if piece["inside"] else _why_not_on_land(garden, piece, foot, map, market)
 	if reason != "":
 		return reason
+	var along: Array[int] = [moving]
+	if moving:
+		along.append_array(riders(garden.layout, moving))
+	return why_no_room(garden, piece, along)
+
+
+## What is in the way of a piece here, leaving out the pieces that move along with it.
+static func why_no_room(garden: Garden, piece: Dictionary, along: Array[int]) -> String:
+	var kind := PieceKind.find(piece["kind"])
+	var foot := foot_of(piece)
 	for id in garden.layout.pieces:
 		var other := garden.layout.pieces[id]
-		if id == moving or not is_free(other) or other["inside"] != piece["inside"]:
+		if id in along or not is_free(other) or other["inside"] != piece["inside"]:
 			continue
 		var there := garden.layout.kind_of(id)
+		if _is_buried(other, piece):
+			return "There is already %s here" % there.with_article()
 		var gap := _low(other, there) - _low(piece, kind)
 		if gap > kind.tall or -gap > there.tall or kind.is_rug != there.is_rug:
 			continue
@@ -346,14 +431,47 @@ static func why_not(garden: Garden, piece: Dictionary, map: MapData, market: Mar
 		if not foot.grown(-LEEWAY).overlaps(foot_of(other).grown(-LEEWAY)):
 			continue
 		# Panels meet and cross at any angle, but never lie on top of each other.
-		if kind.is_fence and there.is_fence:
+		if piece["kind"] == CHANNEL and other["kind"] == CHANNEL:
+			if _meet(piece, other):
+				continue
+			return "Channels only meet end to end"
+		if kind.is_fence and there.is_fence and piece["kind"] != CHANNEL and other["kind"] != CHANNEL:
 			var are_panels := kind.placing == PieceKind.Placing.LINE and there.placing == kind.placing
 			if flat(other["stand"]).distance_to(foot.middle) > PANEL * (0.3 if are_panels else 0.6):
 				continue
-		if is_on(piece, other) or (moving and is_on(other, garden.layout.pieces[moving])):
+		if (kind.id == "kite" and there.is_building) or (there.id == "kite" and kind.is_building):
+			return "A kite needs open sky"
+		if is_on(piece, other) or is_within(other, piece) or _passes_under(piece, other) or _passes_under(other, piece):
 			continue
+		if [piece["kind"], other["kind"]] in [[CHANNEL, "arched_bridge"], ["arched_bridge", CHANNEL]]:
+			return "Lead the water straight through under the middle of the bridge"
 		return "There is already %s here" % there.with_article()
 	return ""
+
+
+## Whether two panels share an end, without one lying on the other.
+static func _meet(piece: Dictionary, other: Dictionary) -> bool:
+	for end in ends_of(piece):
+		for there in ends_of(other):
+			if flat(end).distance_to(flat(there)) < WaterDecor.MEETS:
+				return flat(end.direction_to(piece["stand"])).dot(flat(there.direction_to(other["stand"]))) < 0.8
+	return false
+
+
+## Whether a water channel runs through below an arched bridge, clear of both of its ends.
+static func _passes_under(low: Dictionary, bridge: Dictionary) -> bool:
+	if low["kind"] != CHANNEL or bridge["kind"] != "arched_bridge" or absf(cos(low["turn"] - bridge["turn"])) < 0.7:
+		return false
+	var across := foot_of(bridge)
+	var arch_room := Foot.new(across.middle, Vector2(across.half.x * 2.0 + 2.0 * LONGEST_PANEL, UNDER_ARCH), across.turn)
+	return Array(foot_of(low).grown(-LEEWAY).corners()).all(func(corner: Vector2) -> bool: return arch_room.has_point(corner))
+
+
+## Whether the raised floor of a building would swallow this.
+static func _is_buried(piece: Dictionary, building: Dictionary) -> bool:
+	var kind := PieceKind.find(building["kind"])
+	return (kind.is_building and kind.floor_height > 0.0 and piece["stand"].y < building["stand"].y + kind.floor_height - 0.02
+			and piece["stand"].y > building["stand"].y - LEVEL - 0.1 and foot_of(piece).grown(-LEEWAY).overlaps(foot_of(building).grown(-LEEWAY)))
 
 
 ## How high up the lowest part of it is.
@@ -424,6 +542,12 @@ static func _why_not_on_land(garden: Garden, piece: Dictionary, foot: Foot, map:
 	var ground := map.ground_at(at)
 	if ground != "" and not Market.GROUNDS.is_open(Place.here, ground, market):
 		return "Open the gate to this part first"
+	if PieceKind.find(piece["kind"]).is_building:
+		var ground_below := _heights_below(piece)
+		if ground_below.y - ground_below.x > LEVEL:
+			return "The ground slopes too much here"
+		if absf(stand.y - ground_below.y) > 0.01:
+			return "This stands on the ground"
 	var above := stand.y - map.height_at(at.x, at.y)
 	if above < LOWEST or above > HIGHEST:
 		return "Out of reach"
@@ -508,6 +632,11 @@ static func is_over(piece: Dictionary, feet: Vector3) -> bool:
 	if kind.is_rug or kind.hangs or kind.is_ceiling:
 		return false
 	var offset := feet - place_of(piece)
+	if kind.open.has_area() and kind.floor_height < 0.1:
+		# A building can go up around somebody.
+		var at := offset.rotated(Vector3.UP, -float(piece["turn"]))
+		if kind.open.grow(-0.2).has_point(flat(at)):
+			return false
 	return absf(offset.y) < 1.2 and foot_of(piece).distance_to(flat(feet) - flat(place_of(piece)) + flat(piece["stand"])) < 0.25
 
 

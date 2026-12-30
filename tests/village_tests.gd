@@ -15,11 +15,12 @@ func _check(ok: bool, what: String) -> void:
 ## All of them, or only the ones named after "--", such as "winter".
 func _ready() -> void:
 	var tests := {"days": _test_days, "visits": _test_visits, "meeting": _test_meeting, "cards": _test_cards, "talk": _test_talk,
-		"wheels": _test_wheels, "letters": _test_letters, "evenings": _test_evenings, "winter": _test_winter}
+		"wheels": _test_wheels, "letters": _test_letters, "evenings": _test_evenings, "winter": _test_winter,
+		"pad": _test_pad}
 	var named := OS.get_cmdline_user_args()
 	for test: String in tests:
 		if named.is_empty() or test in named:
-			tests[test].call()
+			await tests[test].call()
 	print("%d checks, %d failed" % [checks, failures])
 	get_tree().quit(1 if failures else 0)
 
@@ -101,20 +102,49 @@ func _test_cards() -> void:
 	add_child(talk)
 	for id: String in NeighborDay.HOURS:
 		talk.open(id)
-		_check(talk._shop.visible and talk._shop.has_focus() and talk._speech.text != "", "%s has a stall to show" % id)
+		_check(not talk._shop.is_visible_in_tree() and talk._next.has_focus(), "%s speaks before you choose" % id)
+		talk.skip()
+		if id == "pip":
+			_equal(talk._topic, "favor", "Pip brings up the favor")
+			_press(talk, "“Not just now.”")
+			talk.skip()
+		_check(talk._shop.is_visible_in_tree() and talk._shop.has_focus() and talk._bye.visible and talk._speech.text != "", "%s has a stall to show at the end" % id)
 		talk.close()
 	Session.clock.hour = 22.0
 	talk.open("pip")
+	talk.skip()
+	_equal(talk._topic, "", "nobody asks for the same thing twice")
 	_check(not talk._shop.visible and talk._bye.has_focus(), "no stall to show at home")
-	_check(talk._wish.visible and not talk._give.disabled, "but a favor can be done there")
+	_press(talk, "“About the radishes...”")
+	talk.skip()
+	_check(talk._note.text.contains("You have 4. In return: 30 coins"), "but a favor can be done there")
 	var coins := market.coins
-	talk._give.pressed.emit()
-	_check(market.coins == coins + 30 and market.friendship("pip") == 1 and not talk._wish.visible, "and it is paid for")
-	talk._toggle_story()
-	_check(talk._telling and talk._chapter.has_focus(), "a story by the fire")
+	Session.told.connect(talk.say)
+	_press(talk, "Hand over two radishes")
+	_check(market.coins == coins + 30 and market.friendship("pip") == 1, "and it is paid for")
+	_equal(talk._pages[0], Neighbor.find("pip").pick_thanks(0), "with thanks")
+	talk.skip()
+	_check(talk._bye.visible and not talk._speech.text.is_empty(), "and then anything can come next")
+	_press(talk, "“Tell me a story?”")
+	talk.skip()
+	_check(talk._topic == "story" and _button(talk, "How can I help?").has_focus(), "a story by the fire")
 	talk.step_back()
+	_check(talk.visible and talk._topic == "", "back to the other things")
 	talk.step_back()
 	_check(not talk.visible and not Session.is_talking, "goodbye")
+	# Somebody else brings it while you are asked.
+	market.requests["burdock"] = {"species": "radish", "count": 1, "coins": 9, "gift": ""}
+	talk.open("burdock")
+	talk.skip()
+	_equal(talk._topic, "favor", "Burdock asks")
+	market.requests.erase("burdock")
+	Session.garden_changed.emit({"market": {}})
+	talk.skip()
+	_check(talk._topic == "" and talk._speech.text.contains("somebody"), "a friend was first")
+	talk.close()
+	_test_openings(talk)
+	_test_pages(talk)
+	Session.told.disconnect(talk.say)
 	talk.free()
 	var stall := StallCard.new()
 	add_child(stall)
@@ -128,6 +158,100 @@ func _test_cards() -> void:
 	Session.leave(false)
 
 
+## Whatever is waiting is brought up once a day, and then there is time for a chat.
+func _test_openings(talk: TalkCard) -> void:
+	var market := Session.garden.market
+	var project := Session.garden.project
+	Session.clock.day = 17
+	Session.clock.hour = 12.0
+	market.folk.met["wren"] = true
+	market.stories["wren"] = TalkCard.STORIES.RESTORED
+	project.current = "breeze"
+	project.found = 16
+	var began: Array[String] = []
+	for i in 5:
+		talk.open("wren")
+		began.append(talk._topic)
+		talk.skip()
+		talk.close()
+	_equal(began, ["project", "wheels", "", "", ""] as Array[String], "each once, and then a chat")
+	talk.open("wren")
+	talk.skip()
+	_press(talk, "“About that tangled spool...”")
+	talk.skip()
+	_check(talk._buttons()[-1].has_focus(), "no project by tapping on")
+	var kept := talk._buttons()
+	Session.garden_changed.emit({"market": {}})
+	Controls.changed.emit()
+	_equal(talk._buttons(), kept, "a change elsewhere leaves the buttons in place")
+	project.current = ""
+	project.found = 0
+	talk.close()
+	# A line with replies: they stay while you look around, and go with the subject.
+	market.folk.met["bramble"] = true
+	talk.open("bramble")
+	var line: Dictionary = NeighborTalk.LINES["bramble"].data.filter(func(one: Dictionary) -> bool: return one["say"].begins_with("A mouse"))[0]
+	talk._tell(line["say"], "", "", {"line": line})
+	talk.skip()
+	_check(talk._buttons()[0].has_focus() and talk._buttons()[0].text == "“What will you do now?”", "a question waits for an answer")
+	talk._open_more(1)
+	talk._go_back()
+	_equal(talk._buttons()[0].text, "“What will you do now?”", "it is still there after a look around")
+	talk._open_story()
+	talk.skip()
+	_press(talk, "“Another time.”")
+	talk.skip()
+	_check(talk._buttons().all(func(button: Button) -> bool: return not button.text.contains("mouse")), "nobody answers an old question")
+	# A friend's find is not yours.
+	var words := talk._speech.text
+	Session.garden_changed.emit({"first_days": {}, "find": "pot", "discovery": "A pot"})
+	_equal(talk._speech.text, words, "Bramble thanks whoever came for it")
+	talk.close()
+	# A friend hands it over a moment before you do.
+	market.requests["bramble"] = {"species": "radish", "count": 1, "coins": 9, "gift": ""}
+	talk.open("bramble")
+	talk._tell("Radish?", "favor")
+	talk.skip()
+	talk._is_giving = true
+	market.requests.erase("bramble")
+	Session.garden_changed.emit({"market": {}})
+	talk._process(TalkCard.THANKS_SECONDS + 0.1)
+	_check(not talk._is_giving and talk._pages[0] == TalkCard.FRIEND_FIRST, "and you hear about it")
+	talk.close()
+
+
+## At most three lines at a time, whatever is said, and nothing gets lost.
+func _test_pages(talk: TalkCard) -> void:
+	var font := talk._speech.get_theme_font("font")
+	for width: float in [talk._speech.custom_minimum_size.x, 560.0]:
+		var everything: Array[String] = [WindSignal.PLAN, "word ".repeat(200).strip_edges()]
+		for who: String in NeighborTalk.LINES:
+			for line: Dictionary in NeighborTalk.LINES[who].data:
+				everything.append(line["say"])
+				everything.append_array(line.get("replies", {}).values())
+			everything.append_array(TalkCard.STORIES.TALES[who].values())
+			for tale: Array in WinterEvening.WORDS["tales"][who]:
+				everything.append("\n\n".join(tale))
+		for text in everything:
+			var pages := TalkCard.pages_of(text, font, TalkCard.FONT_SIZE, width)
+			_check(" ".join(pages) == text.replace("\n\n", " "), "every word of: " + text)
+			for page in pages:
+				_check(TalkCard._fits(page, font, TalkCard.FONT_SIZE, width), "three lines: " + page)
+	talk.open("bramble")
+	talk.skip()
+	for text: String in everything_long():
+		talk._tell(text)
+		for page in talk._pages.size():
+			talk._finish_page()
+			_check(talk._speech.get_line_count() <= TalkCard.LINES, "the box shows three lines, not %d: %s" % [talk._speech.get_line_count(), talk._speech.text])
+			talk.advance()
+	talk.close()
+
+
+func everything_long() -> Array:
+	return NeighborTalk.LINES["bramble"].data.map(func(line: Dictionary) -> String: return line["say"]) + WinterEvening.WORDS["tales"]["pip"].map(func(tale: Array) -> String: return "\n\n".join(tale))
+
+
 ## A year of a hello a day, and of three a day: how soon does anybody repeat themselves?
 func _test_talk() -> void:
 	Session.start_solo(GnomeProfile.create("Fern", 0))
@@ -139,10 +263,11 @@ func _test_talk() -> void:
 			var key := NeighborTalk.key_of(who, line)
 			_check(not keys.has(key), "every line has a key of its own")
 			keys[key] = true
-			_check(line.has("reply") == line.has("answer"), "a question gets an answer: " + line["say"])
-			_check(line["say"].length() <= 190 and not line["say"].contains("—"), "short and plain: " + line["say"])
+			for page: String in line["say"].split("\n\n") + PackedStringArray(line.get("replies", {}).values()):
+				_check(page != "" and page.length() <= 190 and not page.contains("—"), "short and plain: " + page)
+			_check(line.get("replies", {}).size() <= 2, "two answers at most: " + line["say"])
 			for need: String in line:
-				_check(need in ["say", "reply", "answer", "season", "sky", "at", "from", "to", "bond", "festival", "picked", "medal", "grows", "bare", "pal", "hat", "snow", "frost", "days", "nod", "flag", "letter"], "knows what %s is" % need)
+				_check(need in ["say", "replies", "season", "sky", "at", "from", "to", "bond", "festival", "picked", "medal", "grows", "bare", "pal", "hat", "snow", "frost", "days", "nod", "flag", "letter"], "knows what %s is" % need)
 	market.put_in_basket(Species.find("radish"), 2, 1.0)
 	var hours := [9.0, 13.0, 20.5]
 	for per_day in [1, 3]:
@@ -203,7 +328,9 @@ func _test_wheels() -> void:
 	add_child(talk)
 	talk.open("wren")
 	_check(talk._speech.text == WindSignal.INVITE, "then she asks")
+	talk.skip()
 	_press(talk, "teach them")
+	talk.skip()
 	_press(talk, "Sweet dreams")
 	_check(folk.signal_asked and talk._speech.text == WindSignal.CLUES["SMM"], "and passes on the clue")
 	talk.close()
@@ -239,6 +366,13 @@ func _press(talk: TalkCard, words: String) -> void:
 			button.pressed.emit()
 			return
 	_check(false, "a reply with " + words)
+
+
+func _button(talk: TalkCard, words: String) -> Button:
+	for button in talk._buttons():
+		if button.text.contains(words):
+			return button
+	return Button.new()
 
 
 func _equal(actual: Variant, expected: Variant, what: String) -> void:
@@ -424,12 +558,11 @@ func _test_winter() -> void:
 		add_child(talk)
 		talk.open(who)
 		var told: int = folk.tales.get(who, 0)
+		talk.skip()
 		_press(talk, "“Tell me a story.”")
-		for page in 5:
-			if folk.tales.get(who, 0) > told:
-				break
-			_check(talk._speech.text.length() > 40 and talk._speech.text.length() < 400, "a page to read")
-			_press(talk, "“Go on.”")
+		while not talk.is_done():
+			_equal(folk.tales.get(who, 0), told, "not told before the end")
+			talk.advance()
 		talk.close()
 		talk.free()
 		_equal(market.friendship(who), before + 1, "a tale brings you closer")
@@ -550,3 +683,139 @@ func _test_winter() -> void:
 	post.deliver(Session.weather.on(winter + 30), Place.HOME, 221, market)
 	_check(post.letters[0].id != "catalog_seeds", "only once")
 	Session.leave(false)
+
+
+## A controller gets to every button of every card, and left and right stay in the row.
+func _test_pad() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var market := Session.garden.market
+	market.coins = 5000
+	market.add_produce("radish", 9, 1.0)
+	market.add_produce("pea", 9, 1.0)
+	for id: String in NeighborDay.HOURS:
+		market.folk.met[id] = true
+		market.requests[id] = {"species": "radish", "count": 2, "coins": 30, "gift": ""}
+	market.stories["wren"] = TalkCard.STORIES.RESTORED
+	Session.clock.hour = 12.0
+	var talk := TalkCard.new()
+	add_child(talk)
+	for day: int in [1, 3, 7]:
+		Session.clock.day = day
+		for id: String in NeighborDay.HOURS:
+			talk.open(id)
+			await _walk_card(talk, "%s speaking on day %d" % [id, day])
+			talk.skip()
+			await _walk_card(talk, "%s on day %d" % [id, day])
+			if day == 7 and id == "wren":
+				_press(talk, "teach them")
+				talk.skip()
+				await _walk_card(talk, "choosing a flag")
+			if day == 7 and id == "bramble":
+				talk._open_tea()
+				talk.skip()
+				await _walk_card(talk, "tea with Bramble")
+			talk._open_story()
+			talk.skip()
+			await _walk_card(talk, id + "'s story")
+			talk.close()
+	talk.free()
+	var stall := StallCard.new()
+	add_child(stall)
+	for id: String in NeighborDay.HOURS:
+		stall.open(id)
+		await _walk_card(stall, id + "'s stall")
+		stall.close()
+	stall.free()
+	var travel := TravelCard.new()
+	add_child(travel)
+	travel.open()
+	await _walk_card(travel, "the Mole Road")
+	travel._asked = "prairie"
+	travel._price = Place.find("prairie").cost
+	travel._balance = market.coins
+	travel.refresh()
+	await _walk_card(travel, "opening a garden", 2)
+	travel.close()
+	travel.free()
+	var mail := MailCard.new()
+	add_child(mail)
+	for id: String in ["pie", "teasel_1"]:
+		market.post.letters.push_front({"id": id, "day": 1 + market.post.letters.size(), "place": Place.HOME, "then": 0, "name": "carrot"})
+	market.post.pending["coins"] = 5
+	mail.open()
+	await _walk_card(mail, "the mailbox")
+	mail.close()
+	mail.free()
+	var festival := FestivalCard.new()
+	add_child(festival)
+	for season in 4:
+		Session.clock.day = _festival_day(season)
+		festival.open()
+		await _walk_card(festival, "the festival evening of season %d" % season)
+		festival.close()
+	festival.free()
+	var flag := SignalCard.new()
+	add_child(flag)
+	flag.open("SMS")
+	await _walk_card(flag, "the wind wheels")
+	flag.close()
+	flag.free()
+	var naming := NameCard.new()
+	add_child(naming)
+	naming.open(Variety.find(OwnBloom.write("dahlia", Color.RED, Color.WHITE, "pompom")))
+	await _walk_card(naming, "naming a flower")
+	naming.close()
+	naming.free()
+	Session.leave(false)
+
+
+func _festival_day(season: int) -> int:
+	for day in range(1, GardenCalendar.DAYS_PER_YEAR + 1):
+		if GardenCalendar.season_of(day) == season and GardenCalendar.festival_open(day):
+			return day
+	return 1
+
+
+## Goes everywhere the D-pad leads from where the card opens. With a limit, only that many
+## buttons have to be in reach, for a question that closes when you leave it.
+func _walk_card(card: Control, what: String, least := 0) -> void:
+	for i in 3:
+		await get_tree().process_frame
+	var ways := {JOY_BUTTON_DPAD_UP: "up", JOY_BUTTON_DPAD_DOWN: "down", JOY_BUTTON_DPAD_LEFT: "left", JOY_BUTTON_DPAD_RIGHT: "right"}
+	var start := get_viewport().gui_get_focus_owner()
+	_check(start != null and card.is_ancestor_of(start), what + " has a button to start from")
+	if not start:
+		return
+	var reached: Array[Control] = [start]
+	var at := 0
+	while at < reached.size():
+		var from := reached[at]
+		at += 1
+		for button: JoyButton in ways:
+			if not is_instance_valid(from) or not from.is_inside_tree():
+				continue
+			from.grab_focus()
+			if from is LineEdit and button in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+				from.unedit()
+			var here := from.get_global_rect()
+			for is_down: bool in [true, false]:
+				var press := InputEventJoypadButton.new()
+				press.device = Controls.SCRIPTED_PAD
+				press.button_index = button
+				press.pressed = is_down
+				get_viewport().push_input(press)
+			var to := get_viewport().gui_get_focus_owner()
+			_check(to != null and card.is_ancestor_of(to), "%s keeps the focus going %s" % [what, ways[button]])
+			if not to:
+				continue
+			if button in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+				var there := to.get_global_rect()
+				_check(here.position.y < there.end.y and there.position.y < here.end.y, "%s: %s of %s stays in the row, not %s" % [what, ways[button], from.get("text"), to.get("text")])
+			if to not in reached:
+				reached.append(to)
+	if least:
+		_check(reached.size() >= least, "%s offers %d answers" % [what, least])
+		return
+	for button: BaseButton in card.find_children("*", "BaseButton", true, false):
+		if button.is_visible_in_tree() and not button.disabled:
+			_check(button in reached, "%s: %s is in reach" % [what, button.get("text")])

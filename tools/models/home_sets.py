@@ -13,19 +13,19 @@ import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 from mathutils import noise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from boundaries import flower, sprig  # noqa: E402
-from cottage import Relief  # noqa: E402
-from decorations import ball, beam, bloom, board, flat, hoop, patch, side_on  # noqa: E402
-from decorations_finds import clump, plait  # noqa: E402
-from decorations_more import put, rock, spin  # noqa: E402
-from furniture import (BRICK, CREAM, DARK, HONEY, LINEN, MUSTARD, OAK, PINE, ROSE, SAGE, SLATE, TEAL, WALNUT,  # noqa: E402
-                       bowed, clean, grained, heart_mark, pad, piping, plainly, planks, run, shaped, span, sun_mark, tone, turned, wheat_mark)
-from garden_kit import O, X, Y, Z, add, cross, finer, mul, paint, sub, unit  # noqa: E402
-from gathering import WILLOW, WILLOW_DARK, log, sawn  # noqa: E402
-from outings import bend, blade, sheet  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import ROPE, collar, save  # noqa: E402
-from wildlife import plume  # noqa: E402
+from kit.cloth import cloth, pad, piping  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, finer, mix, mul, paint, smooth, sub, tone, unit  # noqa: E402
+from kit.files import hung, run, save  # noqa: E402
+from kit.marks import clean, grained, plainly  # noqa: E402
+from kit.motifs import wheat_mark  # noqa: E402
+from kit.palette import HONEY, OAK, PINE, ROPE, ROSE, SLATE, WALNUT, WILLOW, WILLOW_DARK  # noqa: E402
+from kit.place import bend, finer_path, flat, put, side_on, span, spin  # noqa: E402
+from kit.plants import blade, clump, plume, sprig  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.rope import plait, twist, wound  # noqa: E402
+from kit.shapes import ball, hoop, patch, shaped, sheet, soft  # noqa: E402
+from kit.stone import rock  # noqa: E402
+from kit.wood import beam_inside_out as beam, board, bowed, log, planks, turned  # noqa: E402
 
 TONES = (HONEY, "c98a50", "d9a062", "c58448")
 SOOT, IRON, COPPER = "382b2a", "57525c", "a9654c"
@@ -37,48 +37,11 @@ HAZEL = "8a6243"
 
 # --- Shared parts --------------------------------------------------------------------------
 
-def hung(m, name, base=1.0):
-    """The shader darkens what is near the floor, by the height in the model. Undo that for what hangs, or stands at "base"."""
-    for i, (p, c) in enumerate(zip(m.points, m.colors)):
-        k = (.73+.27*smooth(-.04, .32, p[1]+base))/(.73+.27*smooth(-.04, .32, p[1]))
-        m.colors[i] = mul(c[:3], max(1, min(k, 1/max(max(c[:3]), .01))))
-    save(m, name)
-
-
-def soft(m, at, rows, color, n=36, steps=3, axis=Y, **kw):
-    """Something thrown on the wheel, with a smooth curve through its rows."""
-    m.profile(at, finer(rows, steps), color, n, axis=axis, ref=X if abs(axis[0]) < .8 else Y, **kw)
-
-
 def lowered(part):
     """Set a part that was turned back on the floor."""
     low = min(p[1] for p in part.points)
     part.points = [(x, y-low, z) for x, y, z in part.points]
     return part
-
-
-def cloth(m, path, across, half, thick, color, columns=16, place=None):
-    """Thick cloth along a path. "color" gets a share along it, one across from -1 to 1, and which side it is."""
-    first = len(m.points)
-    across = unit(across)
-    vs = [-1, -.975, -.93]+[-.86+1.72*k/(columns-1) for k in range(columns)]+[.93, .975, 1]
-    rings = []
-    for i, p in enumerate(path):
-        way = unit(sub(path[min(i+1, len(path)-1)], path[max(i-1, 0)]))
-        n = cross(across, way)
-        end = .45 if i in (0, len(path)-1) else 1
-        ring = []
-        for side in (1, -1):
-            for v in (vs if side > 0 else vs[-2:0:-1]):
-                bulge = sqrt(max(0, 1-max(0, (abs(v)-.86)/.14)**2))
-                q = add(p, mul(across, v*half), mul(n, side*thick/2*bulge*end))
-                ring.append(m.point(place(q, i/(len(path)-1), v) if place else q, mul(color(i/(len(path)-1), v, side), .9+.12*bulge)))
-        rings.append(ring)
-    for a, b in zip(rings, rings[1:]):
-        m.strip(a, b)
-    m.cap(rings[0][::-1])
-    m.cap(rings[-1])
-    plainly(m, first)
 
 
 def banded(color, stripe, spots):
@@ -407,12 +370,6 @@ def jug_basin():
     put(m, part, (0, y+.0195, -.052), spin(Y, .5))
     clean(m, first)
     save(m, "jug_basin")
-
-
-def finer_path(rows, steps=4):
-    """A smooth curve through rows of (center, radius, shade)."""
-    dense = finer([(*p, r, s) for p, r, s in rows], steps)
-    return [((x, y, z), r, s) for x, y, z, r, s in dense]
 
 
 def towel_stool():
@@ -1512,43 +1469,6 @@ def cookie_crock():
 
 
 # --- Up above ------------------------------------------------------------------------------
-
-def twist(m, points, r, color=ROPE, turns=40, n=6):
-    """A rope of two strands. "turns" is how many to a unit of length, "points" a line without sharp corners."""
-    lengths = [0]
-    for a, b in zip(points, points[1:]):
-        lengths.append(lengths[-1]+sqrt(sum(k*k for k in sub(b, a))))
-    count = max(4, round(lengths[-1]*turns*4))
-    dense = []
-    j = 0
-    for i in range(count+1):
-        at = lengths[-1]*i/count
-        while j < len(points)-2 and lengths[j+1] < at:
-            j += 1
-        k = (at-lengths[j])/max(1e-9, lengths[j+1]-lengths[j])
-        dense.append(add(mul(points[j], 1-k), mul(points[j+1], k)))
-    way = unit(sub(points[-1], points[0]))
-    ref = X if abs(way[0]) < .8 else Z
-    for strand in (0, pi):
-        path = []
-        for i, p in enumerate(dense):
-            along = unit(sub(dense[min(i+1, count)], dense[max(i-1, 0)]))
-            side = unit(cross(along, ref))
-            up = cross(side, along)
-            a = i*pi/2+strand
-            path.append((add(p, mul(side, r*.5*cos(a)), mul(up, r*.5*sin(a))), r*.62, .97+.06*cos(a)))
-        m.sweep(path, color, n, ref)
-
-
-def wound(m, at, axis, r, thick, count, color=ROPE, n=18):
-    """Some turns of cord around a rod."""
-    axis = unit(axis)
-    side = unit(cross(axis, X if abs(axis[0]) < .8 else Y))
-    up = cross(side, axis)
-    for k in range(count):
-        c = add(at, mul(axis, (k-(count-1)/2)*thick*1.8))
-        hoop(m, [(add(c, mul(side, r*cos(b)), mul(up, r*sin(b)), mul(axis, .3*thick*sin(b+k))), thick, .92+.1*(k % 2)) for b in (i*tau/n for i in range(n))], color, 6, axis)
-
 
 LAMPS = ((pi/2+.35, -.66, .118, "d98f6c"), (pi/2+.35+tau/3, -.735, .11, "e6c890"), (pi/2+.35+2*tau/3, -.845, .122, "b7705f"))
 LAMP_HOOP = (-.34, .25)

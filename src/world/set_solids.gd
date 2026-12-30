@@ -4,6 +4,70 @@ extends RefCounted
 ## on them. Anything left out can be walked over, or hangs out of the way.
 
 const BOXES: Dictionary[String, Array] = {
+	"gnome_statue": [AABB(Vector3(-0.35, 0, -0.33), Vector3(0.7, 0.34, 0.66)), AABB(Vector3(-0.25, 0.3, -0.2), Vector3(0.58, 0.75, 0.46))],
+	"stone_cat": [AABB(Vector3(-0.13, 0, -0.16), Vector3(0.28, 0.44, 0.32))],
+	"carved_bear": [AABB(Vector3(-0.34, 0, -0.33), Vector3(0.68, 0.18, 0.7)), AABB(Vector3(-0.27, 0.15, -0.25), Vector3(0.54, 0.85, 0.6))],
+	"driftwood_whale": [AABB(Vector3(-0.68, 0.34, -0.26), Vector3(1.4, 0.5, 0.52)), AABB(Vector3(0.18, 0, -0.06), Vector3(0.12, 0.4, 0.12)), AABB(Vector3(-0.26, 0, -0.06), Vector3(0.12, 0.4, 0.12))],
+	"stone_crane": [AABB(Vector3(-0.3, 0, -0.24), Vector3(0.58, 0.16, 0.48)), AABB(Vector3(-0.15, 0.15, -0.28), Vector3(0.3, 1.2, 0.55))],
+	"mountain_goat": [AABB(Vector3(-0.32, 0, -0.42), Vector3(0.66, 0.26, 0.8)), AABB(Vector3(-0.19, 0.25, -0.42), Vector3(0.38, 1.1, 0.9))],
+	"plant_marker": [AABB(Vector3(-0.15, 0, -0.04), Vector3(0.3, 0.6, 0.08))],
+	"fingerpost": [AABB(Vector3(-0.1, 0, -0.1), Vector3(0.2, 2.0, 0.2))],
+	"chalkboard": [AABB(Vector3(-0.31, 0, -0.24), Vector3(0.62, 1.05, 0.44))],
+	"hanging_sign": [AABB(Vector3(-0.42, 0, -0.07), Vector3(0.13, 1.7, 0.14))],
+	"egg_tree": [AABB(Vector3(-0.19, 0, -0.19), Vector3(0.38, 0.6, 0.38))],
+	"kite": [AABB(Vector3(-0.12, 0, -0.1), Vector3(0.24, 0.66, 0.2))],
+	"lemonade_stand": [
+		AABB(Vector3(-0.83, 0, -0.3), Vector3(1.66, 0.84, 0.66)),
+		AABB(Vector3(-0.78, 0, 0.2), Vector3(0.1, 2.4, 0.1)), AABB(Vector3(0.68, 0, 0.2), Vector3(0.1, 2.4, 0.1)),
+		AABB(Vector3(-0.78, 0, -0.3), Vector3(0.1, 2.4, 0.1)), AABB(Vector3(0.68, 0, -0.3), Vector3(0.1, 2.4, 0.1))],
+	"corn_stook": [AABB(Vector3(-0.24, 0, -0.24), Vector3(0.48, 1.15, 0.48)), AABB(Vector3(0.2, 0, 0.1), Vector3(0.32, 0.26, 0.32)), AABB(Vector3(-0.45, 0, 0.2), Vector3(0.25, 0.2, 0.25))],
+	"harvest_cart": [
+		AABB(Vector3(-0.81, 0, -0.44), Vector3(1.1, 0.72, 0.88)),
+		AABB(Vector3(0.25, 0.36, -0.27), Vector3(0.62, 0.2, 0.08)), AABB(Vector3(0.25, 0.36, 0.19), Vector3(0.62, 0.2, 0.08))],
+	"trimmed_fir": [AABB(Vector3(-0.36, 0, -0.36), Vector3(0.72, 1.0, 0.72)), AABB(Vector3(-0.2, 1.0, -0.2), Vector3(0.4, 0.8, 0.4))],
+	"winter_sled": [AABB(Vector3(-0.25, 0, -0.56), Vector3(0.5, 0.29, 1.1)), AABB(Vector3(-0.2, 0.28, -0.48), Vector3(0.4, 0.14, 0.26))],
+	"tiered_fountain": [
+		AABB(Vector3(-0.88, 0, -0.4), Vector3(1.76, 0.34, 0.8)),
+		AABB(Vector3(-0.4, 0, -0.88), Vector3(0.8, 0.34, 1.76)),
+		AABB(Vector3(-0.68, 0, -0.68), Vector3(1.36, 0.34, 1.36)),
+		AABB(Vector3(-0.38, 0.3, -0.38), Vector3(0.76, 1.1, 0.76))],
+	"reflecting_pool": [
+		AABB(Vector3(-1.23, 0, -0.58), Vector3(2.46, 0.15, 0.15)), AABB(Vector3(-1.23, 0, 0.43), Vector3(2.46, 0.15, 0.15)),
+		AABB(Vector3(-1.23, 0, -0.43), Vector3(0.15, 0.15, 0.86)), AABB(Vector3(1.08, 0, -0.43), Vector3(0.15, 0.15, 0.86))],
+	"lily_tub": [AABB(Vector3(-0.4, 0, -0.4), Vector3(0.8, 0.43, 0.8))],
+	"hand_pump": [
+		AABB(Vector3(-0.66, 0, -0.14), Vector3(0.28, 1.35, 0.28)),
+		AABB(Vector3(-0.32, 0, -0.24), Vector3(1.18, 0.44, 0.48))],
+	"clam_fountain": [
+		AABB(Vector3(-0.44, 0, -0.38), Vector3(0.88, 0.4, 0.78)),
+		AABB(Vector3(-0.36, 0.3, -0.5), Vector3(0.72, 0.55, 0.26))],
+	"spout_basin": [
+		AABB(Vector3(-0.2, 0, -0.25), Vector3(0.6, 0.4, 0.6)),
+		AABB(Vector3(-0.46, 0, -0.14), Vector3(0.16, 1.0, 0.16))],
+	"log_spring": [
+		AABB(Vector3(-0.9, 0, -0.12), Vector3(0.24, 1.3, 0.24)),
+		AABB(Vector3(-0.68, 0, -0.23), Vector3(1.48, 0.48, 0.46))],
+	"little_waterfall": [
+		AABB(Vector3(-0.7, 0, -0.74), Vector3(1.4, 1.15, 0.5)),
+		AABB(Vector3(-0.76, 0, -0.26), Vector3(1.52, 0.55, 0.36)),
+		AABB(Vector3(-0.72, 0, 0.1), Vector3(1.44, 0.13, 0.6))],
+	"log_trough": [AABB(Vector3(-0.67, 0, -0.24), Vector3(1.34, 0.42, 0.48))],
+	"flower_basket": [
+		AABB(Vector3(-0.42, 0, -0.06), Vector3(0.12, 1.8, 0.12)),
+		AABB(Vector3(-0.17, 0.72, -0.27), Vector3(0.54, 0.3, 0.54))],
+	"pedestal_urn": [
+		AABB(Vector3(-0.25, 0, -0.25), Vector3(0.5, 0.5, 0.5)),
+		AABB(Vector3(-0.31, 0.5, -0.31), Vector3(0.62, 0.38, 0.62))],
+	"square_tub": [AABB(Vector3(-0.3, 0, -0.3), Vector3(0.6, 0.56, 0.6))],
+	"rowboat_planter": [
+		AABB(Vector3(-0.98, 0, -0.34), Vector3(1.6, 0.42, 0.68)),
+		AABB(Vector3(0.62, 0, -0.18), Vector3(0.38, 0.55, 0.36))],
+	"pot_stand": [
+		AABB(Vector3(-0.31, 0, -0.4), Vector3(0.62, 0.95, 0.28)),
+		AABB(Vector3(-0.31, 0, -0.14), Vector3(0.62, 0.68, 0.24)),
+		AABB(Vector3(-0.31, 0, 0.1), Vector3(0.62, 0.42, 0.26))],
+	"stone_sink": [AABB(Vector3(-0.51, 0, -0.29), Vector3(1.02, 0.56, 0.58))],
+	"flower_box": [AABB(Vector3(-0.29, 0, -0.1), Vector3(0.58, 0.18, 0.2))],
 	"toadstool_house": [
 		AABB(Vector3(-0.28, 0, -0.28), Vector3(0.56, 0.54, 0.56)),
 		AABB(Vector3(-0.39, 0.57, -0.4), Vector3(0.8, 0.36, 0.8))],

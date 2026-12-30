@@ -11,18 +11,17 @@ from pathlib import Path
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief  # noqa: E402
-from decorations import ball, hoop, patch  # noqa: E402
-from decorations_finds import clump  # noqa: E402
-from decorations_more import put, spin  # noqa: E402
-from furniture import clean, grained, plainly, run, shaped, tone, turned  # noqa: E402
-from garden_kit import O, X, Y, Z, add, cross, finer, mul, paint, sub, unit  # noqa: E402
-from gathering import WILLOW, WILLOW_DARK  # noqa: E402
-from home_sets import cloth, finer_path, hung, soft  # noqa: E402
-from home_sets import twist as rope, wound as wrap  # noqa: E402
-from outings import bend, blade, sheet  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import ROPE, save  # noqa: E402
+from kit.cloth import cloth  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, finer, mix, mul, paint, smooth, sub, unit  # noqa: E402
+from kit.files import hung, run, save  # noqa: E402
+from kit.marks import clean, grained, plainly  # noqa: E402
+from kit.palette import ROPE, WILLOW, WILLOW_DARK  # noqa: E402
+from kit.place import bend, finer_path, put, spin  # noqa: E402
+from kit.plants import blade, clump  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.rope import twist as rope, wound as wrap  # noqa: E402
+from kit.shapes import ball, hoop, patch, shaped, sheet, soft  # noqa: E402
+from kit.wood import turned  # noqa: E402
 
 WAX, WAX_DARK = "d8a548", "c08a38"
 IRON, PEWTER = "57525c", "8d8f93"

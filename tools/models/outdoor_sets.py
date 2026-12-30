@@ -1,6 +1,6 @@
 """Build the outdoor sets of decorations: the pond edge, garden music and the camp-out.
 
-Shares its parts with decorations.py and furniture.py, and is run the same way:
+Its shared parts are in the kit, see docs/modeling.md. Run it like decorations.py:
     blender --background --python tools/models/outdoor_sets.py
 Add -- NAME [NAME ...] to build only some. Run finish.py with the same names afterwards.
 
@@ -15,17 +15,16 @@ from mathutils import noise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import structures  # noqa: E402
-from boundaries import sprig  # noqa: E402
-from cottage import Relief  # noqa: E402
-from decorations import LEAF, ball, flat, hoop  # noqa: E402
-from decorations_finds import coat  # noqa: E402
-from decorations_more import put, rock, spin  # noqa: E402
-from furniture import clean, cushion, grained, plainly, run, shaped, tone  # noqa: E402
-from garden_kit import O, X, Y, Z, add, cross, mul, paint, sub, unit  # noqa: E402
-from gathering import MOSS, grass, moss, stone  # noqa: E402
-from outings import bend, blade, sheet, wander  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from wildlife import plume  # noqa: E402
+from kit.cloth import cushion  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, mix, mul, paint, smooth, sub, tone, unit  # noqa: E402
+from kit.files import run  # noqa: E402
+from kit.marks import clean, grained, plainly  # noqa: E402
+from kit.palette import LEAF, MOSS  # noqa: E402
+from kit.place import bend, flat, put, spin, wander  # noqa: E402
+from kit.plants import blade, grass, moss, plume, sprig  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.shapes import ball, hoop, sheet  # noqa: E402
+from kit.stone import rock, stone  # noqa: E402
 
 ROPE, TWINE, RAFFIA = "ecd3a0", "d9b880", "d8bd7c"
 HAZEL, HAZEL_DARK, PEELED = "9a6a45", "7a5138", "dfb67c"

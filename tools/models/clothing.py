@@ -8,8 +8,8 @@ modeled for the right side, from the shoulder or hip down, and mirrored for the 
 Cloth is painted white here, so any dye can color it.
 """
 from math import cos, sin, pi, tau, exp, sqrt
-from garden_kit import Model, Y, Z, O, add, mul, sub, cross, unit, paint
 from gnome import compact_surface
+from kit.core import O, Y, Z, Model, add, cross, mul, paint, sub, unit
 
 WHITE = "ffffff"
 SKIN = "f3b485"
@@ -54,11 +54,17 @@ class Garment(Model):
         uv = [weights.get(k, (0, 0)) for k in used] if weights else None
         self.save("clothes/" + name, uv=uv or [(0, 0)] * len(used), uv2=[(self.trim.get(k, 0), 0) for k in used])
 
+    def save_trimmed(self, name):
+        """For what is made of several parts, or open, and only needs its trim."""
+        self.save("clothes/" + name, uv=[(0, 0)] * len(self.points), uv2=[(self.trim.get(k, 0), 0) for k in range(len(self.points))])
 
-def top(name, edge, body, collar, sleeve, fold, trim, sleeve_trim, extra=None):
+
+def top(name, edge, body, collar, sleeve, fold, trim, sleeve_trim, extra=None,
+        shade=None, sleeve_shade=None):
     """edge: the turned-in hem, (y, radius, shade) from the inside out. body: a curve of
     (y, radius, shade) up to the neck. collar: rows that finish the neck. sleeve: (distance
-    from the shoulder, radius, how far it follows the arm, shade)."""
+    from the shoulder, radius, how far it follows the arm, shade). "shade" and "sleeve_shade" paint
+    a pattern: they take (column, height) and (column, distance) and give light to add."""
     m = Garment()
     # Even rows between the hem and the neck, with a row on each side of the armhole.
     step = (SHOULDER - ARMPIT) / 14
@@ -71,13 +77,14 @@ def top(name, edge, body, collar, sleeve, fold, trim, sleeve_trim, extra=None):
     rows = list(edge) + [(y, *blend(body, y)) for y in heights] + list(collar)
     first = len(edge) + below
     rings = []
-    for y, r, shade in rows:
+    for y, r, light in rows:
         spots = []
+        outside = len(edge) <= len(rings) < len(rows) - len(collar)
         for i in range(COLUMNS):
             t = tau * i / COLUMNS
             swell, lift = fold(t, y)
             q = r * (1 + swell)
-            spots.append(((q * cos(t), y + lift, -q * sin(t) * .91), paint(WHITE, min(1.12, shade + swell * 1.7))))
+            spots.append(((q * cos(t), y + lift, -q * sin(t) * .91), paint(WHITE, min(1.12, light + swell * 1.7 + (shade(i, y) if shade and outside else 0)))))
         rings.append(m.ring(spots, lambda i: trim(i, y)))
     m.loft(rings)
 
@@ -96,14 +103,14 @@ def top(name, edge, body, collar, sleeve, fold, trim, sleeve_trim, extra=None):
         for a, k in zip(turns, last):
             x, y, z = m.points[k]
             m.points[k] = (x, .4 * y + .6 * (.638 + .096 * sin(a)), .4 * z - .06 * side * cos(a))
-        for d, r, w, shade in sleeve:
+        for d, r, w, light in sleeve:
             spots = []
-            for a in turns:
+            for j, a in enumerate(turns):
                 rib = sleeve_fold(name, a, d)
                 q = r * (1 + rib)
                 bend = max(0, sin(pi * min(1, (d - .074) / .2)))
                 spots.append(((side * (.213 + d), .65 + q * sin(a), -side * q * cos(a) + .012 * bend),
-                              paint(WHITE, min(1.12, shade + rib * 1.7))))
+                              paint(WHITE, min(1.12, light + rib * 1.7 + (sleeve_shade(j, d) if sleeve_shade else 0)))))
             ring = m.ring(spots, sleeve_trim(d))
             weights.update({k: (int(side > 0), w) for k in ring})
             m.strip(last, ring)
@@ -115,10 +122,10 @@ def top(name, edge, body, collar, sleeve, fold, trim, sleeve_trim, extra=None):
 
 
 def sleeve_fold(name, a, d):
-    if name == "t_shirt":
+    if name in ("t_shirt", "checked_shirt", "apron_shirt", "sundress", "flower_blouse"):
         return .022 * sin(3 * a + d * 30) * min(1, max(0, (.158 - d) / .05))
-    if d > .2:
-        return .03 * cos(20 * a)
+    if name in ("sweater", "knit_vest", "striped_jersey") and d > .2:
+        return (.03 if name == "sweater" else .015) * cos(20 * a)
     return .02 * sin(5 * a + d * 21) + .012 * cos(9 * a - d * 60)
 
 

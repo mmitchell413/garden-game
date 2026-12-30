@@ -1,12 +1,16 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded;
 #include "palette.gdshaderinc"
+#include "roofs.gdshaderinc"
 
 void vertex() {
 	float phase = TIME * 3.2 + dot(MODEL_MATRIX[3].xyz, vec3(0.91, 0.48, 1.31));
 	float tilt = sin(phase) * 1.26;
 	VERTEX.yz = mat2(vec2(cos(tilt), sin(tilt)), vec2(-sin(tilt), cos(tilt))) * VERTEX.yz;
 	VERTEX.x += 0.18 * sin(phase * 0.56);
+	if (is_under_roof(MODEL_MATRIX[3].xyz)) {
+		VERTEX = vec3(0.0);
+	}
 }
 
 void fragment() {

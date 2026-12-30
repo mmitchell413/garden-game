@@ -11,21 +11,19 @@ from pathlib import Path
 import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from boundaries import flower, sprig  # noqa: E402
-from cottage import Relief  # noqa: E402
-from decorations import CLAY, EARTH, ball, beam, bloom, board, flat, hoop, marigold, pot, side_on, weaver  # noqa: E402
-from decorations_finds import puff  # noqa: E402
-from decorations_more import cup, pansy, put, rock, spin, tuft  # noqa: E402
-from furniture import apple_mark, clean, heart_mark, sun_mark, wheat_mark  # noqa: E402
-from furniture import (BRICK, CREAM, DARK, HONEY, LINEN, MULBERRY, MUSTARD, OAK, PINE, ROSE, SAGE, SLATE, STOUT, TAPER, TEAL, TURNED, WALNUT,  # noqa: E402
-                       apron, bowed, cushion, daisy_knob, disc, drawer, grained, knob, pad, patched, piping, plainly, planks, run, seam_flower, shaped,
-                       span, tone, turned, turned_feet, vine)
-from garden_kit import O, X, Y, Z, add, cross, mul, paint, sub, unit  # noqa: E402
-from gathering import CLAY_DARK, WILLOW, WILLOW_DARK, grass, log, moss, sawn  # noqa: E402
-from outings import bend, blade, sheet, wander  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import BRASS, IRON, ROPE, collar, save  # noqa: E402
-from wildlife import plume  # noqa: E402
+from kit.cloth import pad, patched, piping  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, mix, mul, paint, smooth, sub, tone, unit  # noqa: E402
+from kit.files import run, save  # noqa: E402
+from kit.marks import clean, grained, plainly  # noqa: E402
+from kit.motifs import apple_mark, heart_mark, sun_mark, vine  # noqa: E402
+from kit.palette import BRASS, BRICK, CLAY, CREAM, DARK, HONEY, LINEN, MUSTARD, OAK, PINE, ROPE, SAGE, TEAL, WALNUT  # noqa: E402
+from kit.place import bend, flat, put, side_on, span, spin  # noqa: E402
+from kit.plants import blade, bloom, flower, moss, pansy, plume, sprig, tuft  # noqa: E402
+from kit.pottery import pot  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.shapes import ball, hoop, sheet  # noqa: E402
+from kit.stone import rock  # noqa: E402
+from kit.wood import STOUT, TURNED, apron, beam_inside_out as beam, board, bowed, knob, log, planks, sawn, turned, turned_feet  # noqa: E402
 
 TONES = (HONEY, "c98a50", "d9a062", "c58448")
 COVERS = ("a4533f", "5c7f7c", "c99a4a", "7a6488", "7d9472", "b97a58", "4f6a86", "d6c08c", "8c4a4a")
@@ -463,7 +461,7 @@ def log_bookshelf():
     m.slab([(-.026, -.02), (.026, -.02), (.026, .02), (-.026, .02)], -.02, .002, CREAM, .002)
     sprig(m, 0, 0, .002, .7, .016, .007, "7d9472", .004)
     m.plane()
-    from players import acorn
+    from kit.plants import acorn
     acorn(m, (.36, levels[0], .06), .034, "cf9450")
     plainly(m, first)
     # Chocks, moss and a twig that is still in leaf.
@@ -627,7 +625,7 @@ def harvest_rack():
         z = .13+.012*sin(5*i)
         y = floor(.52, z)
         _carrot(m, (x, y+.052+.022*(i % 2), -.0+.025*sin(3*i)), (.05*sin(7*i), -.2, 1), .185+.02*sin(3*i))
-    from players import apple
+    from kit.plants import apple
     for i in range(16):
         x, z = -.37+.105*(i % 8)+.05*(i//8), .08-.13*(i//8)
         if x > .41:
@@ -1199,7 +1197,7 @@ def stone_hearth():
     # On the mantel: a jug of wheat at one end and a clay bird at the other, with room between them.
     at = (-.68, 1.095, .05)
     m.profile(at, [(0, .05, .7), (.008, .062, .92), (.06, .08, 1), (.11, .07, 1.02), (.15, .046, 1), (.18, .05, 1.07), (.183, .044, .7), (.15, .036, .4)], "5f7f93", 26, caps=False)
-    from decorations_finds import ear, stalk
+    from kit.plants import ear, stalk
     for i in range(9):
         a = i*GOLDEN
         tip = add(at, (.085*cos(a), .33+.03*sin(3*i), .06*sin(a)))

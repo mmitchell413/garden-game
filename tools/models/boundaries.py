@@ -2,8 +2,11 @@
 from math import cos, sin, pi, tau
 from random import Random
 
-from cottage import Relief
-from garden_kit import OUT, O, X, Y, Z, add, cross, mul, paint, sub, unit
+from kit.core import O, OUT, X, Y, Z, add, cross, mul, paint, sub, unit
+from kit.palette import BRASS, RUST_IRON as IRON
+from kit.plants import flower, sprig
+from kit.relief import Relief
+from kit.wood import hood_tiles
 
 # Board, shadow wood, trim, flower, lantern hood
 PALETTES = {
@@ -14,36 +17,6 @@ PALETTES = {
     "chalet": ("b56840", "783d2b", "ad3a34", "fff5cf", "44556a"),
     "hut": ("e6b765", "ae6b37", "339e8a", "ff6951", "dd9338"),
 }
-BRASS, IRON = "e1ad62", "634938"
-
-
-def sprig(m, x, y, z, angle, length, width, color, height=.028):
-    u, v = cos(angle), sin(angle)
-    # Taper botanical reliefs towards their stems. Leave studs and centres round.
-    petal = length > 1.17*width and height > .013
-    ring = []
-    for j in range(12):
-        a = tau*j/12
-        along, across = length*cos(a), width*sin(a)
-        if petal:
-            across *= 1+.21*cos(a)
-            across += width*.14*sin(a)**2*sin(3*angle)
-        ring.append((x+u*along-v*across,y+v*along+u*across))
-    shift = -.17*length if petal else 0
-    m.mound(ring, z, (x+u*shift, y+v*shift), z+height, color, .84 if petal else .78)
-    # Give projecting petals a shaded underside when seen through the gate.
-    if height > .02:
-        m.cap(list(range(len(m.points)-1,len(m.points)-13,-1)))
-
-
-def flower(m, x, y, z, r, color, sunflower=False):
-    n = 10 if sunflower else 6
-    for i in range(n):
-        phase = 3.1*x+7*y+i*2.4
-        a = tau*i/n+.065*sin(phase)
-        sprig(m, x+.54*r*cos(a), y+.54*r*sin(a), z, a, r*(.52+.04*cos(phase)),
-              r*1.68/n, color, r*(.31+.04*sin(phase)))
-    sprig(m, x, y, z+r*.17, 0, r*.4, r*.4, "924c27" if sunflower else "ffcd46", r*.34)
 
 
 def ring(m, x, y, r, h, color, n=10):
@@ -74,23 +47,6 @@ def courses(m, ridge, eave, back, front, color, rows, columns, seed=0):
             p = add(ridge, mul(slope, span-step*row+.012*sin(k)), (0, 0, z), mul(up, .008*sin(2.3*k)))
             tint = mul(paint(color), .84+.24*(.5+.5*sin(k*1.9)))
             m.tile(p, slope, up, half*.97, step*1.55, tint, .016)
-
-
-def hood_tiles(m, rows, color, count, thick=.007):
-    """Shingles around a round hood. Rows are (height, radius) of each course, from the eave up."""
-    for j in range(len(rows)-1):
-        (y, r), (h, q) = rows[j], rows[j+1]
-        n = max(7, round(count*r/rows[0][1]))
-        for i in range(n):
-            a = tau*(i+.5*(j % 2))/n
-            out = (cos(a), 0, sin(a))
-            foot, head = add(mul(out, r), (0, y, 0)), add(mul(out, q), (0, h, 0))
-            slope = unit(sub(foot, head))
-            up = unit(add(mul(out, -slope[1]), mul(Y, slope[0]*cos(a)+slope[2]*sin(a))))
-            length = sum(k*k for k in sub(foot, head))**.5
-            k = i*4.1+j*2.7
-            m.tile(add(foot, mul(slope, .012+.004*sin(k))), slope, up, pi*r/n*1.02, length*1.35,
-                   mul(paint(color), .84+.26*(.5+.5*sin(k*2.3))), thick)
 
 
 def picket(style, board, dark, trim):

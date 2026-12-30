@@ -1158,6 +1158,8 @@ func rebuilt_bed(kind: PieceKind, from: Vector2i, to: Vector2i) -> int:
 
 ## Why the group cannot make this kind yet, or "".
 func why_no_plan(kind: PieceKind) -> String:
+	if kind.is_paint():
+		return "Paint goes on something that stands here"
 	if market.has_plan(kind.id):
 		return ""
 	if kind.id == "sanctuary":
@@ -1286,7 +1288,7 @@ func decor_cost(kind: PieceKind, count: int) -> int:
 
 ## Puts a decoration or a wildlife home down at a point, or a fence from one point to another.
 ## In the cottage, points count from the middle of the floor.
-func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool, player := 1) -> Dictionary:
+func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: bool, player := 1, paint := "") -> Dictionary:
 	var kind := PieceKind.find(kind_id)
 	if kind == null or not kind.is_free() or kind.has_choice() or not from.is_finite() or not to.is_finite() or not is_finite(turn):
 		return {}
@@ -1297,6 +1299,8 @@ func decorate(kind_id: String, from: Vector3, to: Vector3, turn: float, inside: 
 	var patch := {"pieces": {}}
 	for piece in fitting:
 		piece["by"] = player
+		if kind.takes_paint and paint in market.paints:
+			piece["paint"] = paint
 		if market.crafted.has(kind.id):
 			market.store(kind.id, -1)
 			piece["made"] = true
@@ -1314,11 +1318,36 @@ func moved_decor(id: int, stand: Vector3, turn: float) -> Dictionary:
 	var moved := layout.pieces[id].merged({"stand": stand, "turn": wrapf(turn, -PI, PI)}, true)
 	if layout.kind_of(id).is_ceiling:
 		moved["stand"] = DecorSpots.under_ceiling(stand)
+	if layout.kind_of(id).is_building:
+		moved["stand"] = DecorSpots.on_level(moved)
 	return DecorSpots.hung(moved) if layout.kind_of(id).hangs else moved
 
 
 func why_not_arrange(id: int, stand: Vector3, turn: float) -> String:
-	return DecorSpots.why_not(self, moved_decor(id, stand, turn), Place.here.map(), market, id)
+	var reason := DecorSpots.why_not(self, moved_decor(id, stand, turn), Place.here.map(), market, id)
+	if reason != "" or not layout.kind_of(id).is_building:
+		return reason
+	var carried := moved_riders(id, stand, turn)
+	var along: Array[int] = [id]
+	along.append_array(carried.keys())
+	for rider in carried:
+		reason = DecorSpots.why_no_room(self, carried[rider], along)
+		if reason != "":
+			return reason
+	return ""
+
+
+## What stands on a piece or in it, where it would be after a move.
+func moved_riders(id: int, stand: Vector3, turn: float) -> Dictionary[int, Dictionary]:
+	var found: Dictionary[int, Dictionary] = {}
+	var old := layout.pieces[id]
+	var moved := moved_decor(id, stand, turn)
+	var shift := BuildView.pose_of(moved) * BuildView.pose_of(old).affine_inverse()
+	for rider in DecorSpots.riders(layout, id):
+		var carried := layout.pieces[rider]
+		var there: Vector3 = carried["stand"] + shift * DecorSpots.place_of(carried) - DecorSpots.place_of(carried)
+		found[rider] = carried.merged({"stand": there, "turn": wrapf(carried["turn"] + moved["turn"] - old["turn"], -PI, PI)}, true)
+	return found
 
 
 ## Moves and turns a piece that stands free, along with what stands on it. It stays indoors or
@@ -1328,22 +1357,64 @@ func arrange(id: int, stand: Vector3, turn: float) -> Dictionary:
 		return {}
 	if why_not_arrange(id, stand, turn) != "":
 		return {}
-	var old := layout.pieces[id]
 	var moved := moved_decor(id, stand, turn)
 	var patch := {"pieces": {}}
-	var shift := BuildView.pose_of(moved) * BuildView.pose_of(old).affine_inverse()
-	for rider in DecorSpots.riders(layout, id):
-		var carried := layout.pieces[rider]
-		var there: Vector3 = carried["stand"] + shift * DecorSpots.place_of(carried) - DecorSpots.place_of(carried)
-		carried = carried.merged({"stand": there, "turn": wrapf(carried["turn"] + moved["turn"] - old["turn"], -PI, PI)}, true)
-		layout.put(rider, carried)
-		patch["pieces"][rider] = carried.duplicate()
+	var carried := moved_riders(id, stand, turn)
+	for rider in carried:
+		layout.put(rider, carried[rider])
+		patch["pieces"][rider] = carried[rider].duplicate()
 	layout.put(id, moved)
 	patch["pieces"][id] = moved.duplicate()
 	return patch
 
 
-## The wallpaper on a wall of the cottage, or "".
+## The paint on a piece, or "" for the finish it came with.
+func paint_on(id: int) -> String:
+	return layout.pieces[id].get("paint", "")
+
+
+## What would change if this got a new coat: the piece, or all of the fence it is part of. Friends
+## leave what somebody else has put up alone.
+func pieces_to_paint(paint: String, id: int, whole_fence: bool, player := 1) -> Array[int]:
+	var found: Array[int] = []
+	for one in DecorSpots.fence_of(self, id) if whole_fence else ([id] as Array[int]):
+		if layout.pieces.has(one) and layout.kind_of(one).takes_paint and paint_on(one) != paint and layout.belongs_to(one, player):
+			found.append(one)
+	return found
+
+
+## Why this cannot be painted, or "". Paint costs nothing once it is brewed, and "" is the finish a
+## piece came with.
+func why_not_paint(paint: String, id: int, whole_fence := false, player := 1) -> String:
+	if not layout.pieces.has(id) or not layout.kind_of(id).takes_paint:
+		return "This keeps its own colors"
+	var kind := PieceKind.find(paint)
+	if paint != "" and (kind == null or not kind.is_paint()):
+		return "There is no such paint"
+	if paint != "" and not paint in market.paints:
+		return "Brew %s first" % kind.title
+	if pieces_to_paint(paint, id, whole_fence, player).is_empty():
+		if paint_on(id) != paint or not layout.belongs_to(id, player):
+			return "Only the host can paint this"
+		return "This has %s already" % kind.title if paint != "" else "This has its original finish"
+	return ""
+
+
+func paint(color: String, id: int, whole_fence := false, player := 1) -> Dictionary:
+	if why_not_paint(color, id, whole_fence, player) != "":
+		return {}
+	var patch := {"pieces": {}, "painted": id}
+	for one in pieces_to_paint(color, id, whole_fence, player):
+		if color == "":
+			layout.pieces[one].erase("paint")
+		else:
+			layout.pieces[one]["paint"] = color
+		patch["pieces"][one] = layout.pieces[one].duplicate()
+	return patch
+
+
+## The wallpaper on a wall of the cottage, or what lies on its floor or hangs at a window, or "".
+## All of these are in "walls", see Wallpaper.
 func paper_on(wall: int) -> String:
 	return walls[wall]["paper"] if walls.has(wall) else ""
 
@@ -1352,7 +1423,8 @@ func paper_on(wall: int) -> String:
 ## what somebody else has hung alone.
 func walls_to_paper(paper: String, wall: int, player := 1) -> Array[int]:
 	var found: Array[int] = []
-	for one in Wallpaper.WALLS:
+	var kind := Wallpaper.find(paper)
+	for one in Wallpaper.places_for(kind.sort if kind else Wallpaper.sort_of(maxi(wall, 0))):
 		if wall in [one, Wallpaper.EVERY_WALL] and paper_on(one) != paper and (player == 1 or not walls.has(one) or walls[one]["by"] == player):
 			found.append(one)
 	return found
@@ -1373,9 +1445,12 @@ func why_not_paper(paper: String, wall: int, player := 1) -> String:
 		return "There is no such wallpaper"
 	var changing := walls_to_paper(paper, wall, player)
 	if changing.is_empty():
-		if wall >= 0 and wall < Wallpaper.WALLS and paper_on(wall) != paper:
-			return "Only the host can change this wall"
-		return "%s hangs here" % Wallpaper.find(paper).title if paper != "" else "There is no wallpaper here"
+		var sort := Wallpaper.find(paper).sort if paper != "" else Wallpaper.sort_of(maxi(wall, 0))
+		if wall >= 0 and wall < Wallpaper.PLACES and paper_on(wall) != paper:
+			return "Only the host can change this %s" % {Wallpaper.PAPER: "wall", Wallpaper.FLOORING: "floor", Wallpaper.CURTAINS: "window"}[Wallpaper.sort_of(wall)]
+		if paper != "":
+			return ("%s is on the floor" if sort == Wallpaper.FLOORING else "%s hangs here") % Wallpaper.find(paper).title
+		return {Wallpaper.PAPER: "There is no wallpaper here", Wallpaper.FLOORING: "These are the boards the cottage came with", Wallpaper.CURTAINS: "There are no curtains here"}[sort]
 	var cost := paper_cost(paper, changing)
 	return "That costs %d coins, and you have %d" % [cost, market.coins] if cost > market.coins else ""
 
@@ -1442,7 +1517,7 @@ func why_keep(id: int) -> String:
 	if layout.pieces[id].has("honey"):
 		return "Bottle the honey first, or move the hive instead"
 	if not DecorSpots.riders(layout, id).is_empty():
-		return "To take it back, clear the top first"
+		return "To take it back, move out what is inside first" if layout.kind_of(id).is_building else "To take it back, clear the top first"
 	if layout.kind_of(id).is_heated():
 		var bed := layout.bed_at(layout.pieces[id]["at"])
 		for plant in plants_in(bed) if bed else ([] as Array[int]):
@@ -2107,7 +2182,10 @@ static func from_dictionary(raw: Dictionary) -> Garden:
 				continue
 			if not kind.is_free() and garden.layout.why_not(kind, Rect2i(piece["at"], piece["size"]), id) != "":
 				return null
-			garden.layout.put(id, piece.duplicate())
+			piece = piece.duplicate()
+			if piece.has("paint") and not (kind.takes_paint and piece["paint"] is String and PieceKind.coat_of(piece["paint"]).a > 0.0):
+				piece.erase("paint")
+			garden.layout.put(id, piece)
 	for bed in garden.layout.beds():
 		for square in Layout.squares_in(garden.layout.area_of(bed)):
 			var ground: Variant = raw["soil"].get(square)

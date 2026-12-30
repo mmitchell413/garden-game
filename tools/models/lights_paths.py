@@ -16,17 +16,18 @@ import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 from mathutils import noise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief  # noqa: E402
-from decorations import ball, hoop  # noqa: E402
 from decorations_finds import line_path  # noqa: E402
-from decorations_more import put, spin  # noqa: E402
-from fairy_garden import HAZEL, PEBBLES, acorn_cap, aim, bind, cord, cushion_moss, grassy, leaf_litter, pebble, skin, tuft, twig  # noqa: E402
-from furniture import clean, plainly, run  # noqa: E402
-from garden_kit import O, X, Y, Z, add, cross, finer, mul, sub, unit  # noqa: E402
-from gathering import WILLOW, WILLOW_DARK  # noqa: E402
-from outings import bend, blade, sheet, tone, wander  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import ROPE, save  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, finer, mix, mul, smooth, sub, tone, unit  # noqa: E402
+from kit.files import run, save  # noqa: E402
+from kit.marks import clean, plainly  # noqa: E402
+from kit.palette import HAZEL, PEBBLES, ROPE, WILLOW, WILLOW_DARK  # noqa: E402
+from kit.place import aim, around, bend, put, spin, wander  # noqa: E402
+from kit.plants import acorn_cap, blade, cushion_moss, grass_tuft as tuft, grassy, leaf_litter, lily_pad, petal  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.rope import bind, cord  # noqa: E402
+from kit.shapes import ball, hoop, sheet, skin  # noqa: E402
+from kit.stone import pebble  # noqa: E402
+from kit.wood import twig  # noqa: E402
 
 GLOW = "ffd288"
 GRASS = ("7fa84a", "8fb552", "739a42")
@@ -44,43 +45,6 @@ def feet(m, stones=(), tufts=(), seed=1):
     rng = random.Random(seed)
     for i, (x, z, h) in enumerate(tufts):
         tuft(m, x, -.004, z, 5+i % 3, h, rng, GRASS, .55, .0085)
-
-
-def around(a, r=1.0, y=0.0):
-    """A place on a circle. Angle 0 is in front, and it runs to the right."""
-    return r*sin(a), y, r*cos(a)
-
-
-def petal(m, at, a, low, high, length, width, color, tip, cup=.35, rows=10, columns=6, point=.8, thick=.004, veins=.1, base=None, warm=.35):
-    """One petal that leaves "at" at the slope "low" and ends at the slope "high", both in radians."""
-    out = around(a)
-    side = cross(out, Y)
-    line, r, h = [], 0, 0
-    for i in range(rows*2+1):
-        e = low+(high-low)*i/(rows*2)
-        line.append((r, h, e))
-        r += length/(rows*2)*cos(e)
-        h += length/(rows*2)*sin(e)
-
-    def place(t, v):
-        k = min(rows*2-1e-6, t*rows*2)
-        i = int(k)
-        (r0, h0, e), (r1, h1, _) = line[i], line[i+1]
-        r_, h_ = r0+(r1-r0)*(k-i), h0+(h1-h0)*(k-i)
-        s = 2*v-1
-        w = width*sin(pi*(.05+.945*t**.8))**point
-        up = add(mul(out, -sin(e)), mul(Y, cos(e)))
-        return add(at, mul(out, r_), (0, h_, 0), mul(side, w*s), mul(up, w*cup*s*s))
-
-    def shade(t, v):
-        s = abs(2*v-1)
-        q = mix(tone(base or color), tone(color), smooth(0, warm, t))
-        q = mix(q, tone(tip), smooth(.45, 1, t)*.85)
-        return mul(q, .95+.1*t+veins*max(0, cos(9*pi*s*(1-.3*t)))**3*(1-t)-.05*(s < .1))
-    sheet(m, rows, columns, place, shade, False)
-    # The outside is nearly as bright, for light falls through it.
-    under = lambda t, v: add(place(t, v), mul(add(mul(out, sin(line[round(t*rows*2)][2])), mul(Y, -cos(line[round(t*rows*2)][2]))), thick*sin(pi*min(1, .1+.85*t))))
-    sheet(m, rows, columns, lambda t, v: under(t, 1-v), lambda t, v: mul(shade(t, 1-v), 1.02), False)
 
 
 def candle(m, at, r, high, color, seed=0.0, runs=3, n=26, below=None):
@@ -231,31 +195,6 @@ def fern_light():
 
 
 # --- Water lily ----------------------------------------------------------------------------
-
-def lily_pad(m, at, r, turn, seed=0.0, notch=.2):
-    """A round leaf with its slit, and a rim that turns up a little."""
-    first = len(m.points)
-
-    def place(u, v, shift=0.0):
-        a = turn+notch+(tau-2*notch)*v
-        lip = smooth(.8, 1, u)
-        q = r*u*(1+.025*sin(5*a+seed)+.015*sin(9*a))*(1-.05*smooth(.06, 0, min(v, 1-v))*u)
-        rib = max(0, cos(7*(a-turn)))**12*u*(1-u*.6)
-        return add(at, around(a, q, .009*sin(2*a+seed)*u*u+.016*lip-.006*(1-u)-shift-.0035*rib))
-
-    def green(u, v):
-        a = turn+notch+(tau-2*notch)*v
-        rib = max(0, cos(7*(a-turn)))**10*(1-u*.55)
-        q = mix(tone("5f8a4a"), tone("7fa656"), .5+.5*wander(4*u*cos(a)+seed, 1, 4*u*sin(a)))
-        q = mix(q, tone("a8c274"), .55*rib+.45*exp(-u*9))
-        return mul(mix(q, tone("a8604a"), .7*smooth(.9, 1, u)), 1.02)
-    skin(m, 9, 44, place, green, Y, False)
-    skin(m, 5, 44, lambda u, v: place(u, v, .009*(1-.4*u)), lambda u, v: tone("a0665a", .82), (0, -1, 0), False)
-    skin(m, 1, 44, lambda u, v: place(1, v, .0054*u), lambda u, v: tone("a8604a", .95), ("heart", at), False)
-    for v in (0, 1):
-        skin(m, 9, 1, lambda u, w: place(u, v, .009*(1-.4*u)*w), lambda u, w: tone("8a7a4a", .9), around(turn), False)
-    clean(m, first)
-
 
 def lily_lamp():
     m, glow = Relief(), Relief()

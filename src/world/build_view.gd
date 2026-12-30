@@ -6,6 +6,8 @@ extends Node3D
 
 const GRID_SHADER := preload("res://shaders/build_grid.gdshader")
 const MARKER_SHADER := preload("res://shaders/marker.gdshader")
+## More squares of a path than this are only outlined before they are laid.
+const MOST_PREVIEWED := 48
 const FITS := Color("f7ebd3")
 const BLOCKED := Color("d9694a")
 const CHOSEN := Palette.MUSTARD
@@ -20,7 +22,7 @@ const STOOD_DETAIL := 4
 const OVER_GRASS := 0.26
 const OVER_FLOOR := 0.04
 ## Beds are drawn by GardenView, so in the grass and ground they only need to be "something".
-const BED_VALUE := 9.0
+const BED_VALUE := 99.0
 
 ## Every pane glows. Only the four nearest posts need real lights.
 const MAX_LIGHTS := 8
@@ -48,7 +50,8 @@ const LIGHT_HEIGHTS: Dictionary[String, float] = {"fire_ring": FIRE_LIGHT, "ston
 	"shepherd_lantern": 1.14, "crescent_lamp": 1.19, "sunflower_lamp": 1.08, "glowcaps": 0.5, "skep_lamp": 0.75, "acorn_lantern": 0.3,
 	"can_lamp": 0.42, "jar_tree": 0.6, "fern_light": 0.38, "lily_lamp": 0.66, "gnome_lamp": 0.3, "snail_lamp": 0.36,
 	"candle_stump": 0.72, "glow_arch": 1.6, "acorn_line": 1.15, "dandelion_lamp": 1.0, "twin_sconce": 0.4, "star_lantern": -1.21,
-	"teacup_chandelier": -1.15, "candle_wheel": -1.06, "toadstool_lamp": 0.35, "patchwork_lamp": 1.05, "honey_lamp": 0.2, "moon_sconce": 0.29}
+	"teacup_chandelier": -1.15, "candle_wheel": -1.06, "toadstool_lamp": 0.35, "patchwork_lamp": 1.05, "honey_lamp": 0.2, "moon_sconce": 0.29,
+	"tea_house": 1.5, "mountain_shelter": 0.6, "trimmed_fir": 1.05}
 ## Where it shines from when that is not above the middle, in the space of the piece.
 const LIGHT_ASIDE: Dictionary[String, Vector3] = {"bluebell_lamp": Vector3(0.345, 0.0, 0.0), "stone_hearth": Vector3(0.0, 0.0, 0.5), "seed_lights": Vector3(0.0, 0.0, 0.3),
 	"clay_oven": Vector3(0.0, 0.0, 0.55), "toadstool_house": Vector3(0.0, 0.0, 0.6), "acorn_house": Vector3(0.0, 0.0, 0.55), "teapot_house": Vector3(0.0, 0.0, 0.6),
@@ -58,7 +61,8 @@ const LIGHT_ASIDE: Dictionary[String, Vector3] = {"bluebell_lamp": Vector3(0.345
 	"skep_lamp": Vector3(0.0, 0.0, 0.45), "acorn_lantern": Vector3(0.0, 0.0, 0.45), "can_lamp": Vector3(0.295, 0.0, 0.6), "jar_tree": Vector3(0.0, 0.0, 0.65),
 	"fern_light": Vector3(-0.02, 0.0, 0.28), "lily_lamp": Vector3(0.0, 0.0, 0.05), "gnome_lamp": Vector3(0.0, 0.0, 0.44), "snail_lamp": Vector3(-0.05, 0.0, 0.36),
 	"candle_stump": Vector3(0.0, 0.0, 0.12), "acorn_line": Vector3(0.0, 0.0, 0.28), "dandelion_lamp": Vector3(0.02, 0.0, 0.48), "twin_sconce": Vector3(0.0, 0.0, 0.2),
-	"toadstool_lamp": Vector3(0.0, 0.0, 0.38), "patchwork_lamp": Vector3(0.0, 0.0, 0.52), "honey_lamp": Vector3(-0.03, 0.0, 0.33), "moon_sconce": Vector3(0.0, 0.0, 0.25)}
+	"toadstool_lamp": Vector3(0.0, 0.0, 0.38), "patchwork_lamp": Vector3(0.0, 0.0, 0.52), "honey_lamp": Vector3(-0.03, 0.0, 0.33), "moon_sconce": Vector3(0.0, 0.0, 0.25),
+	"tea_house": Vector3(0.0, 0.0, 0.3), "mountain_shelter": Vector3(-1.3, 0.0, 0.0), "trimmed_fir": Vector3(0.0, 0.0, 0.95)}
 ## Those that do not shine like a candle.
 const LIGHT_TINTS: Dictionary[String, Color] = {"foxfire_log": Color("9fe0a8"), "firefly_jar": Color("e6ef8e"), "jar_garden": Color("e6ef8e"),
 	"crescent_lamp": Color("ffe6b0"), "glowcaps": Color("8fdbe6"), "lily_lamp": Color("ffc6b0"), "dandelion_lamp": Color("f4e6c0"),
@@ -66,9 +70,9 @@ const LIGHT_TINTS: Dictionary[String, Color] = {"foxfire_log": Color("9fe0a8"), 
 	"shepherd_lantern": Color("ffc88a"), "sunflower_lamp": Color("ffc88a"), "skep_lamp": Color("ffc88a"), "acorn_lantern": Color("ffc88a"), "can_lamp": Color("ffc88a"),
 	"jar_tree": Color("ffc88a"), "fern_light": Color("e6e58c"), "gnome_lamp": Color("ffc88a"), "candle_stump": Color("ffc88a"), "glow_arch": Color("ffc88a"),
 	"acorn_line": Color("ffc88a"), "twin_sconce": Color("ffc88a"), "star_lantern": Color("ffc88a"), "teacup_chandelier": Color("ffc88a"), "candle_wheel": Color("ffc88a"),
-	"patchwork_lamp": Color("ffc88a"), "moon_sconce": Color("ffc88a")}
+	"patchwork_lamp": Color("ffc88a"), "moon_sconce": Color("ffc88a"), "trimmed_fir": Color("ffc88a")}
 ## Tall poles with something hung between them.
-const STRUNG: Array[String] = ["lantern_line", "acorn_line", "wool_bunting", "bunting"]
+const STRUNG: Array[String] = ["lantern_line", "acorn_line", "wool_bunting", "bunting", "season_garland"]
 ## Lights with something right beside them. They fade slowly from a gentle start, because one that
 ## fades as fast as a lamp post's is far too bright up close.
 const SMALL_LIGHTS: Array[String] = ["candle_cluster", "carved_pumpkin", "shell_lamp", "lantern_line", "bamboo_torch", "bluebell_lamp",
@@ -76,13 +80,13 @@ const SMALL_LIGHTS: Array[String] = ["candle_cluster", "carved_pumpkin", "shell_
 	"toadstool_house", "acorn_house", "teapot_house", "birch_tower", "root_door", "stump_stair", "skirting_door", "book_stairs",
 	"shepherd_lantern", "crescent_lamp", "sunflower_lamp", "glowcaps", "skep_lamp", "acorn_lantern", "can_lamp",
 	"jar_tree", "fern_light", "lily_lamp", "gnome_lamp", "snail_lamp", "candle_stump", "glow_arch",
-	"acorn_line", "dandelion_lamp", "twin_sconce", "toadstool_lamp", "patchwork_lamp", "honey_lamp", "moon_sconce"]
+	"acorn_line", "dandelion_lamp", "twin_sconce", "toadstool_lamp", "patchwork_lamp", "honey_lamp", "moon_sconce", "trimmed_fir"]
 ## How strong they are, where that is less than others. People set these in rows, or many together.
 const LIGHT_POWER: Dictionary[String, float] = {
 	"shepherd_lantern": 0.71, "crescent_lamp": 0.42, "sunflower_lamp": 0.71, "glowcaps": 0.6, "skep_lamp": 0.71, "acorn_lantern": 0.71, "can_lamp": 0.71,
 	"jar_tree": 0.71, "fern_light": 0.55, "lily_lamp": 0.37, "gnome_lamp": 0.41, "snail_lamp": 0.34, "candle_stump": 0.71, "glow_arch": 0.71,
 	"acorn_line": 0.61, "dandelion_lamp": 0.51, "twin_sconce": 0.59, "star_lantern": 0.85, "teacup_chandelier": 0.94, "candle_wheel": 1.02, "toadstool_lamp": 0.51,
-	"patchwork_lamp": 0.71, "honey_lamp": 0.42, "moon_sconce": 0.42}
+	"patchwork_lamp": 0.71, "honey_lamp": 0.42, "moon_sconce": 0.42, "trimmed_fir": 0.85}
 ## A fire in the wall lights the floor and the faces before it, not the stones around it.
 const HEARTH_LIGHT := Color("ffa65c")
 ## Fires are lit once it is this dark, from 0 to 1.
@@ -103,6 +107,9 @@ var _meadow: Meadow
 ## Piece id -> its node, and a note of how it was drawn, to spot what needs drawing again.
 var _shown: Dictionary[int, Node3D] = {}
 var _looks: Dictionary[int, String] = {}
+## Piece id -> the paint it is shown in, and the piece that a color is only held up to, or 0.
+var _coats: Dictionary[int, String] = {}
+var _tried := 0
 ## Sprinkler id -> its spray, and seconds left to show it off.
 var _sprays: Dictionary[int, CPUParticles3D] = {}
 var _showing_off: Dictionary[int, float] = {}
@@ -284,15 +291,16 @@ func show_ghost(kind: PieceKind, area: Rect2i, does_fit: bool) -> void:
 	_reach.visible = kind.waters > 0 and does_fit
 	if _reach.visible:
 		_place_marker(_reach, area.grow(kind.waters).intersection(Layout.LAWN), 0.62, Palette.WASHED_BLUE)
-	var look := "%s %s %s" % [kind.id, area.size, does_fit]
+	var joins := _ghost_joins(kind, area)
+	var look := "%s %s %s %s" % [kind.id, area.size, does_fit, joins]
 	if look != _ghost_look:
 		_drop_ghost()
 		_ghost_look = look
-		if does_fit and not kind.paving and kind.placing != PieceKind.Placing.LINE:
-			_ghost = _make_ghost(kind, area)
+		if does_fit and kind.placing != PieceKind.Placing.LINE and (not kind.paving or area.get_area() <= MOST_PREVIEWED):
+			_ghost = _make_ghost(kind, area, joins)
 			add_child(_ghost)
 	if _ghost:
-		_ghost.position = middle + Vector3.UP * (height if kind.layer == PieceKind.Layer.SUPPORT else 0.0)
+		_ghost.position = middle + Vector3.UP * (height if kind.layer == PieceKind.Layer.SUPPORT else 0.03 if kind.paving else 0.0)
 
 
 ## Outlines the piece that would be moved or taken back, or nothing for 0.
@@ -316,12 +324,22 @@ func hide_ghost() -> void:
 	_drop_ghost()
 
 
-func _make_ghost(kind: PieceKind, area: Rect2i) -> Node3D:
+## Which way a path that turns would lie, once it has joined the squares around it.
+func _ghost_joins(kind: PieceKind, area: Rect2i) -> Array[Vector2i]:
+	if kind.id != "boardwalk":
+		return [Vector2i.DOWN if area.size.y > area.size.x else Vector2i.RIGHT]
+	var last := area.end - Vector2i.ONE
+	var down := area.size.y + _run_from(kind, area.position, Vector2i.UP) + _run_from(kind, last, Vector2i.DOWN)
+	var across := area.size.x + _run_from(kind, area.position, Vector2i.LEFT) + _run_from(kind, last, Vector2i.RIGHT)
+	return [Vector2i.DOWN if down > across else Vector2i.RIGHT]
+
+
+func _make_ghost(kind: PieceKind, area: Rect2i, joins: Array[Vector2i]) -> Node3D:
 	if kind.placing != PieceKind.Placing.EACH:
 		return PieceModel.create(kind, area.size)
 	var ghost := Node3D.new()
 	for square in Layout.squares_in(Rect2i(Vector2i.ZERO, area.size)):
-		var one := PieceModel.create(kind, Vector2i.ONE)
+		var one := PieceModel.create(kind, Vector2i.ONE, PieceModel.LOWEST_COVER, joins)
 		var offset := (Vector2(square) + Vector2.ONE * 0.5 - Vector2(area.size) / 2.0) * MapData.SQUARE
 		one.position = Vector3(offset.x, 0.0, offset.y)
 		ghost.add_child(one)
@@ -351,6 +369,12 @@ func _on_garden_changed(patch: Dictionary) -> void:
 		_ghost_look = ""
 	if patch.has("pieces") or patch.has("plants"):
 		_match_garden(true)
+	if patch.has("painted"):
+		for id: int in patch["pieces"]:
+			if _shown.has(id):
+				for part in _shown[id].get_children():
+					if part is MeshInstance3D or part is MovingDecor or part is Building:
+						_nod(part)
 	if patch.has("pieces") and _stands_elsewhere(patch["pieces"]):
 		_keep_grass_down()
 
@@ -372,7 +396,7 @@ func _match_garden(is_change: bool) -> void:
 		var area := layout.area_of(id)
 		if kind.paving or kind.is_bed():
 			for square in Layout.squares_in(area):
-				var turn := PieceModel.loose_turn(square) if kind.paving in [2, 4] else 0.0
+				var turn := PieceModel.paving_turn(kind, square, _joins_of(id)) if kind.id in PieceModel.PAVING else 0.0
 				_built.set_pixelv(square, Color(kind.paving if kind.paving else BED_VALUE, turn, 0.0))
 		if kind.is_bed():
 			continue
@@ -411,8 +435,11 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 	var drawn := piece.duplicate()
 	for key in SetToys.VOLATILE:
 		drawn.erase(key)
+	drawn.erase("paint")
 	var look := str([drawn, piece["inside"] or _meadow_map == Place.here.map()])
 	if _looks.get(id, "") == look:
+		if id != _tried:
+			_show_coat(id, piece.get("paint", ""))
 		return
 	var is_new := not _shown.has(id)
 	_clear(id)
@@ -423,6 +450,15 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 	_shown[id] = node
 	_solid_parts(node, piece)
 	node.set_meta(&"piece", id)
+	if Building.is_one(kind):
+		(node.get_node("Building") as Building).is_watching = true
+		node.get_node("Building").add_to_group(&"roofs")
+		if not kind.base in Building.LEAKY:
+			Building.keep_dry(node, Building.dry_part(kind.base))
+	else:
+		for other: Dictionary in Session.garden.layout.pieces.values():
+			if DecorSpots.is_free(other) and not PieceKind.find(other["kind"]).base in Building.LEAKY and DecorSpots.is_within(piece, other):
+				Building.keep_dry(node, Vector4(99.0, 99.0, 0.0, 99.0))
 	if not kind.seats.is_empty():
 		node.add_to_group(&"seats")
 	if kind.id == "beehive":
@@ -457,13 +493,29 @@ func _match_free(id: int, kind: PieceKind, is_change: bool) -> void:
 		var motion := MovingDecor.create(kind)
 		node.add_child(motion)
 		motion.setup(id, piece)
+	_show_coat(id, piece.get("paint", ""))
 	if piece["inside"]:
 		Paint.shelter(node)
 	if is_change and is_new:
 		# Keep the collider still while the painted part settles.
 		for part in node.get_children():
-			if part is MeshInstance3D or part is MovingDecor:
+			if part is MeshInstance3D or part is MovingDecor or part is Building:
 				_settle(part)
+
+
+func _show_coat(id: int, paint: String) -> void:
+	if _coats.get(id, "") != paint and _shown.has(id):
+		_coats[id] = paint
+		PieceModel.coat(_shown[id], PieceKind.coat_of(paint))
+
+
+## Shows a piece in another color for as long as it is looked at. 0 puts the last one back.
+func try_paint(id: int, paint := "") -> void:
+	if _tried and _tried != id:
+		_show_coat(_tried, Session.garden.paint_on(_tried) if Session.garden.layout.pieces.has(_tried) else "")
+	_tried = id
+	if id:
+		_show_coat(id, paint)
 
 
 ## Where a free piece stands in the world. Low and wide ones lean with a slope, a fence climbs
@@ -508,11 +560,12 @@ func show_free_ghost(planned: Array[Dictionary], fitting: Array[Dictionary]) -> 
 		line["stand"] = (first["stand"] + planned[-1]["stand"]) / 2.0
 		size.x *= planned.size()
 	_place_free_marker(_outline, line, size, BLOCKED if fitting.is_empty() else FITS)
-	var look := str(fitting.map(func(piece: Dictionary) -> Array: return [piece["kind"], piece.get("length"), piece.get("sides")]))
+	var look := str(fitting.map(func(piece: Dictionary) -> Array: return [piece["kind"], piece.get("length"), piece.get("sides"), piece.get("paint")]))
 	if look != _ghost_look:
 		_drop_ghost()
 		_ghost_look = look
 		_ghost = Node3D.new()
+		WaterDecor.plan = fitting
 		for piece in fitting:
 			var part := PieceModel.create_free(piece)
 			if PieceModel.PANES.has(piece["kind"]):
@@ -521,6 +574,7 @@ func show_free_ghost(planned: Array[Dictionary], fitting: Array[Dictionary]) -> 
 				var still := MovingDecor.create(PieceKind.find(piece["kind"]))
 				part.add_child(still)
 				still.setup(0, piece)
+			PieceModel.coat(part, PieceKind.coat_of(piece.get("paint", "")))
 			_ghost.add_child(part)
 		add_child(_ghost)
 	for i in fitting.size():
@@ -569,6 +623,8 @@ func looked_at(from: Vector3, direction: Vector3, reach: float) -> int:
 				var there: Variant = box.intersects_ray(pose * from, pose.basis * direction)
 				if there != null and (hit == null or (pose * from).distance_to(there) < (pose * from).distance_to(hit)):
 					hit = there
+		if Building.is_one(layout.kind_of(id)):
+			hit = Building.met_by(layout.kind_of(id).base, pose * from, pose.basis * direction, (_shown[id].get_node("Building") as Building).is_open())
 		if hit == null:
 			continue
 		var distance := (_shown[id].transform * (hit as Vector3)).distance_to(from)
@@ -584,13 +640,13 @@ func looked_at(from: Vector3, direction: Vector3, reach: float) -> int:
 
 
 ## The colliders of everything that stands free, for looking past it. Those with a top to put
-## things on can be left out.
-func free_bodies(but_tables := false) -> Array[RID]:
+## things on can be left out. The floors of buildings stay in, but for the one that is moving.
+func free_bodies(but_tables := false, moving := 0) -> Array[RID]:
 	var found: Array[RID] = []
 	for id in _shown:
 		if Session.garden.layout.pieces.has(id) and Session.garden.layout.kind_of(id).is_free() and not (but_tables and Session.garden.layout.kind_of(id).top != Vector3.ZERO):
 			for part in _shown[id].get_children():
-				if part is StaticBody3D:
+				if part is StaticBody3D and (id == moving or not part.has_meta(&"floor")):
 					found.append((part as StaticBody3D).get_rid())
 	return found
 
@@ -726,6 +782,8 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 		body.basis = node.basis.inverse() * Basis(Vector3.UP, piece["turn"])
 	for box: AABB in FurnitureSolids.BOXES.get(kind.base, SetSolids.BOXES.get(kind.base, [])):
 		Props.add_box(body, box.size, box.get_center())
+	if Building.is_one(kind):
+		Building.make_solid(node, body, kind)
 	match kind.base:
 		"hopping_round":
 			var round_top := CylinderShape3D.new()
@@ -843,11 +901,22 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 				Props.add_box(body, Vector3(1.62, 0.4, 0.28), Vector3(0, 0.2, 0.65 * side))
 		"stone_lantern":
 			Props.add_box(body, Vector3(0.5, 1.14, 0.5), Vector3.UP * 0.57)
-		"cone_edging", "shell_edging":
+		"cone_edging", "shell_edging", "bamboo_hoops", "river_stones":
 			# Low enough to walk over.
 			pass
+		"log_rails":
+			Props.add_box(body, Vector3(piece["length"], 0.62, 0.16), Vector3.UP * 0.31)
+		"iron_railings":
+			Props.add_box(body, Vector3(piece["length"], 0.76, 0.1), Vector3.UP * 0.38)
+		"rope_posts":
+			Props.add_box(body, Vector3(piece["length"], 0.56, 0.12), Vector3.UP * 0.28)
 		"reed_screen":
 			Props.add_box(body, Vector3(piece["length"], 1.2, 0.14), Vector3.UP * 0.6)
+		"arched_bridge":
+			WaterDecor.make_bridge(body)
+		"water_channel":
+			# Low enough to step across.
+			pass
 		"rain_gutter":
 			Props.add_box(body, Vector3(piece["length"], 0.7, 0.2), Vector3.UP * 0.35)
 		"twig_fence", "pebble_path":
@@ -867,10 +936,13 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 				Props.add_box(body, Vector3(0.1, 1.86, 2.0), Vector3(-0.47 * side, 0.83, 0), Basis(Vector3.BACK, -0.47 * side))
 		"stone_wall":
 			Props.add_box(body, Vector3(piece["length"], kind.top.y, 0.3), Vector3.UP * kind.top.y / 2.0)
-		"garden_gate":
+		"garden_gate", "log_gate", "iron_gate", "driftwood_gate", "bamboo_gate":
 			# Only the posts, because the gate opens for everybody.
 			for side in [-1, 1]:
 				Props.add_box(body, Vector3(0.18, 1.1, 0.18), Vector3(0.71 * side, 0.55, 0))
+		"stone_gate":
+			for side in [-1, 1]:
+				Props.add_box(body, Vector3(0.3, 1.0, 0.3), Vector3(0.72 * side, 0.5, 0))
 		"tumbled_pots":
 			Props.add_box(body, Vector3(0.95, 0.42, 0.5), Vector3(0, 0.21, -0.1))
 		"barrow_planter":
@@ -886,7 +958,7 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			Props.add_box(body, Vector3(0.14, 1.2, 0.14), Vector3.UP * 0.6)
 		"little_human":
 			Props.add_box(body, Vector3(0.28, 0.6, 0.5), Vector3.UP * 0.3)
-		"willow_mat", "cone_garland", "pebble_mosaic", "wool_rug", "corn_dolly":
+		"willow_mat", "cone_garland", "pebble_mosaic", "wool_rug", "corn_dolly", "season_wreath":
 			pass
 		"tea_table":
 			Props.add_box(body, Vector3(0.7, 0.44, 0.7), Vector3.UP * 0.22)
@@ -968,7 +1040,7 @@ func _solid_parts(node: Node3D, piece: Dictionary) -> void:
 			Props.add_box(body, Vector3(0.42, 0.36, 0.42), Vector3.UP * 0.18)
 		"shell_lamp":
 			Props.add_box(body, Vector3(0.3, 0.36, 0.3), Vector3.UP * 0.18)
-		"lantern_line", "acorn_line", "wool_bunting":
+		"lantern_line", "acorn_line", "wool_bunting", "bunting", "season_garland":
 			# Only the poles, so that everybody can walk below.
 			for side in [-1, 1]:
 				Props.add_box(body, Vector3(0.09, 1.4, 0.09), Vector3(piece["length"] / 2.0 * side, 0.7, 0))
@@ -1064,7 +1136,7 @@ func _clear(id: int) -> void:
 	_fires.erase(id)
 	if _shown.has(id):
 		_shown[id].queue_free()
-	for notes: Dictionary in [_shown, _looks, _sprays, _showing_off]:
+	for notes: Dictionary in [_shown, _looks, _coats, _sprays, _showing_off]:
 		notes.erase(id)
 
 
@@ -1076,10 +1148,20 @@ func _settle(node: Node3D) -> void:
 	tween.tween_property(node, "position:y", rest, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
+## A fresh coat of paint swells for a moment.
+func _nod(node: Node3D) -> void:
+	if Settings.less_motion:
+		return
+	node.scale = Vector3.ONE * 1.05
+	node.create_tween().tween_property(node, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 ## The sides on which a hose, tap or sprinkler meets another hose.
 func _joins_of(id: int) -> Array[Vector2i]:
 	var layout := Session.garden.layout
 	var joins: Array[Vector2i] = []
+	if layout.kind_of(id).id == "boardwalk":
+		return [Vector2i.DOWN if _run_of(id, Vector2i.DOWN) > _run_of(id, Vector2i.RIGHT) else Vector2i.RIGHT]
 	if layout.kind_of(id).group != "water":
 		return joins
 	var is_hose := layout.kind_of(id).layer == PieceKind.Layer.HOSE
@@ -1090,6 +1172,25 @@ func _joins_of(id: int) -> Array[Vector2i]:
 		if layout.piece_at(PieceKind.Layer.HOSE, at + side) or meets_fixture:
 			joins.append(side)
 	return joins
+
+
+## How many squares of the same path lie in a row here.
+func _run_of(id: int, way: Vector2i) -> int:
+	var layout := Session.garden.layout
+	var at: Vector2i = layout.pieces[id]["at"]
+	return 1 + _run_from(layout.kind_of(id), at, way) + _run_from(layout.kind_of(id), at, -way)
+
+
+## How many more of these follow one square, going one way.
+func _run_from(kind: PieceKind, at: Vector2i, way: Vector2i) -> int:
+	var layout := Session.garden.layout
+	var count := 0
+	while true:
+		var next := layout.piece_at(PieceKind.Layer.GROUND, at + way * (count + 1))
+		if not next or layout.kind_of(next) != kind:
+			return count
+		count += 1
+	return count
 
 
 ## High enough for whatever is planted below to reach its full size.

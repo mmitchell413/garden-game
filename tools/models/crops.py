@@ -5,7 +5,7 @@ fits a unit radius around Y, so ripening can change girth and length apart.
 """
 import json
 from math import cos, sin, pi, sqrt
-from garden_kit import Model, OUT, X, Y, O, paint, mul
+from kit.core import O, OUT, X, Y, Model, mul, paint
 
 # Half widths from petiole to tip. Fine leaves use fewer sections as there
 # can be hundreds in a single fennel or asparagus plant.

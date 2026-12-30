@@ -1,7 +1,7 @@
 """Build the modular gnome meshes alongside the garden kit. Run with Python 3.10+.
 The other clothes, and the arms and legs under them, are in clothing.py."""
 from math import cos, sin, pi, exp, sqrt
-from garden_kit import Model, X, Y, Z, O, add, mul, paint
+from kit.core import O, X, Y, Z, Model, add, mul, paint
 
 WHITE = "ffffff"
 
@@ -29,6 +29,17 @@ def lock(m, path, color=WHITE, ref=Z, n=12):
             shade *= .88
         return (p[0],p[1],z+.73*(p[2]-z)), mul(tint,shade)
     m.sweep([((x,y,z),r,s) for x,y,z,r,s in path],color,n,ref,deform=shape,soften=True)
+
+
+def brow(m, s):
+    lock(m,[(s*.034,.146,-.201,.009,.91),(s*.056,.151,-.193,.016,1),
+            (s*.09,.15,-.181,.016,1),(s*.116,.14,-.165,.01,.92)])
+
+
+def brows(m):
+    """For the hairstyles in hair.py. The first ones have their brows in gnome_hair."""
+    for s in (-1, 1):
+        brow(m, s)
 
 
 def face():
@@ -87,8 +98,7 @@ def face():
 
     m = Model()
     for s in [-1,1]:
-        lock(m,[(s*.034,.146,-.201,.009,.91),(s*.056,.151,-.193,.016,1),
-                (s*.09,.15,-.181,.016,1),(s*.116,.14,-.165,.01,.92)])
+        brow(m, s)
         # Hair over the ears and around the nape.
         for i in range(3):
             z = -.074 + .064*i

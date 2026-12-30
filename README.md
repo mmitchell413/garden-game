@@ -39,7 +39,7 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Friends, settings, all keys and the way out. Esc also closes any page |
 
-Inside the menu, **1 to 5** change section and **Q** and **E** turn the pages. On a controller,
+Inside the menu, **1 to 6** change section and **Q** and **E** turn the pages. On a controller,
 LB and RB change section, and LT and RT turn the pages.
 
 Press **V** or the controller’s **B** button while exploring to switch views. The game remembers
@@ -62,10 +62,11 @@ fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame 
 cottage** to put a favorite on an easel by the door. Take as many photos as you like. They stay
 on this device across gardens and co-op games.
 
-Choose **Name & wardrobe** on the title screen, or **Game → My gnome** in the garden, to
-set your gnome's gender, hair, beard, hat and clothes. Tops, bottoms and shoes go together in any
+Choose **Name & wardrobe** on the title screen, or open **Wardrobe** in the menu of the garden, to
+set your gnome's gender, skin tone, hair, beard, hat, clothes, sunglasses and neckwear. Everything goes together in any
 combination, each in a color of its own, and friends see the change at once. Every gender can wear
-everything. Two friends in the same garden never wear the same hat, so you can tell each other apart.
+everything. Two friends in the same garden never wear the same hat, so you can tell each other apart, but anyone
+may go without one.
 
 Fallen logs, stone piles, clay patches, willow clumps and piles of pinecones turn up in new
 places in every garden each morning. Each has its own tool: the hatchet, the pick, the shovel, the
@@ -178,8 +179,8 @@ how to earn it and what is still missing. Your ribbons hang on the wooden rack
 at the entrance to the market green. Face the rack and press **E** to browse
 them there. Earlier harvests and discoveries count too.
 
-At a market stall choose **Hear a story**, then **How can I help?** Follow the
-clue, face the keepsake and press **E**. Choose **Return find** at the stall to
+Talk to a neighbor and ask **Tell me a story?**, then **How can I help?** Follow the
+clue, face the keepsake and press **E**. Go back and talk to them again to
 finish the story. Each neighbor restores part of the **Grand Botanical Garden**
 on the short branch of the market path. Stories can be completed in any order
 and friends can take turns on the same story.
@@ -325,9 +326,25 @@ Point at a clear wall for hangings, at a tabletop for small decorations, or at t
 for furniture. Leave room for the way in and the bed. Festival prizes, the butterfly sanctuary and the
 mooncap become available as you earn them. Each garden remembers its own room. Friends with building permission can decorate too.
 
-Press **8** for wallpaper. Look at a wall and a roll comes partway down it, so you can see how it
+Press **9** for wallpaper, and again for floors and for curtains. Look at a wall and a roll comes partway down it, so you can see how it
 goes before you pay. **R** or the wheel changes the paper, a click hangs it, **Q** papers the whole
 room and holding **X** takes it down. All the coins come back when you change or take down a paper.
+Floors and curtains work the same way: a floor covers the whole room, and every window has curtains of its
+own, which close when it gets dark. The boards the cottage came with are always underneath.
+
+**Garden styles**  Fences, gates, beds and paths come in families that go together. For woodland there are
+log beds, log rails, a log gate and mossy stones. For a tidy formal garden, flagstones, iron railings with
+their gate, and a low box hedge that takes two months to grow. By the sea, a boardwalk, a crushed shell
+path, rope and posts and a driftwood gate. Clay tiles, a bamboo gate and bamboo hoops suit warm gardens,
+and cobbles, stone beds, a stone-post gate and river stones suit the mountains. Mix them as you like: every
+gate joins on to the end of every fence, and log, woven and stone beds grow just like the wooden ones.
+
+**Paint**  Brew a color once from three of a crop or some clay on the Craft page, and everybody in the
+garden can use it for good: cream, brick red, butter yellow, meadow green, washed blue and soft plum.
+Press **8** while building and look at a bench, a fence, a pot or one of the cottage's cupboards. It
+shows the color before you paint it, and also those you have not brewed yet. **R** or the wheel changes the color, a click paints,
+and **Q** paints the whole fence. The first choice brings the original finish back. New fences and
+gates go up in the last color you chose, and what you crafted keeps its paint in your inventory. Painting costs nothing.
 
 **Visiting neighbors**  Take the fork on the cottage path for Pip or the turn before
 the Mole Road for Burdock. From the far garden gate, the first branch toward the
@@ -385,7 +402,7 @@ first week in Cottage Hollow.
 - **Spring 6** — Collect Burdock's bundle beside the Mole Road door. Visit the blue
   stakes near the cottage and pond to preview a perch. Press **E** to install it,
   call Clover back, or move it for free at the other stake.
-- **Spring 7** — At Bramble's stall choose **Join for tea**. Sharing a spare crop
+- **Spring 7** — Talk to Bramble and choose **I'd love some tea**. Sharing a spare crop
   is optional. Raise a toast together and look for your keepsake on the picnic
   stump. You can still visit for tea and build the perch after the first week.
 - **Spring 8 onward** — Check the calendar for a fresh clue in Cottage Hollow.
@@ -398,7 +415,7 @@ first week in Cottage Hollow.
   Examine the find, visit its neighbor on a later day and choose what to make
   together. Return after another night to finish the project. Everyone in the
   garden shares the first choice. Started projects can wait across seasons.
-  At the stall, use **Remember together** to hear what happened afterward.
+  Ask them **Do you remember...?** to hear what happened afterward.
 - **Summer** — Fill a birdbath on a hot day or wave to the moonflowers after
   8 pm. Once you've collected all three lights and all three miniatures,
   lantern walks lead between two groups of glowing mushrooms.
@@ -410,7 +427,8 @@ whole garden and in your cottage.
 | Key while building | Action |
 | --- | --- |
 | 1 to 7 | Beds, paths, water, supports, covers, wildlife or decor |
-| 8 | Wallpaper, inside your cottage |
+| 8 | Paint |
+| 9 | Wallpaper, floors and curtains, inside your cottage |
 | R or mouse wheel | Next choice |
 | Q | Turn a decoration a little. Hold it to keep turning |
 | Click, or click and drag | Place it, or fill an area |
@@ -439,6 +457,9 @@ after dusk. Pick up a decoration with **F** and click to place it.
 Decorations can stand on slopes, grass or a path. They keep clear of water, beds, doors,
 gates, bridges and stalls. Select **Paths** to move the paving underneath,
 or **Decor** to move the object on top.
+
+Garden buildings, such as the potting shed and the gazebo, are places to walk into. Furniture can stand
+inside them, and moves along when you move the building. The roof fades while it is in the way of your view.
 
 Forty-four plants have special varieties to find among ordinary seedlings, 45 in all.
 About one in sixteen is special, and the first of a kind is sure by the eighth plant, or the
@@ -496,7 +517,11 @@ discoveries and rewards across all gardens.
 - Watch the birdhouse from a few steps away in daylight. The robin visits in every season.
   Storms and hail keep all five visitors away from their shelters.
 
-The market is along the path beyond the far gate. Press E at a stall: Bramble buys crops, Pip
+Press **E** to talk with a neighbor, and again for the next page. They say at most three lines at a
+time. After the last page choose an answer, look at their stall or say goodbye. Favors, stories and
+things to make together are all part of the conversation.
+
+The market is along the path beyond the far gate: Bramble buys crops, Pip
 sells seeds, Burdock makes better tools and Wren watches the weather. Good care earns more, and
 selling a lot of one crop lowers its price for a few days. Neighbors sometimes ask for a small
 favor, with no deadline. Pip stocks more kinds of seed as you harvest more: common plants
@@ -584,6 +609,12 @@ pass and shared painted fill lighting. Mesh colors and washes are authored in sR
 Use `garden_albedo` from `shaders/palette.gdshaderinc` after mixing painted pigments.
 Use `garden_pigment` on source-color inputs before mixing them into that palette.
 
+### Making models
+
+[docs/modeling.md](docs/modeling.md) explains how the models are built and shows every part in
+`tools/models/kit`, the library that the model scripts share: boards, turned legs, cushions,
+flowers, stones and the named colors. Read it before making a new model.
+
 ### Rebuilding the gnome
 
 Run `python tools/models/gnome.py` and let Godot reimport the generated meshes. It makes the head,
@@ -595,15 +626,39 @@ remain separate so the character can relax, wave and grip tools.
 
 ### Adding clothes
 
-Everything a gnome can wear is listed in `data/clothes.json`: the slots, the dyes and the pieces.
-A new piece needs an entry there and models in `assets/models/clothes`, and then shows up in the
-wardrobe, in the gallery and for friends. `src/player/garment.gd` explains the parts.
+Everything a gnome can wear is listed in `data/clothes.json`: the hats, the slots (tops, pants, shoes,
+sunglasses and neckwear), the dyes and the pieces. A new piece needs an entry there and models in
+`assets/models/clothes`, and then shows up in the wardrobe, in the gallery and for friends.
+`src/player/garment.gd` explains the parts. Add hats at the end of the list, because a gnome remembers
+the number of its hat.
 
-`tools/models/clothing.py` builds the models. `top()` makes a shirt or sweater with sleeves of any
-length that bend with the arms, and a piece says which skin it `bares`. Paint cloth white so that
-dyes color it. Values above a half in the second UV channel take the trim color of the piece. Run
-the script and then `finish.py`, below, with `-- clothes`. Raise `PROTOCOL` in
-`src/net/session.gd` when you add pieces, because older versions would not know them.
+`tools/models/clothing.py` has the first pieces and the tools for the rest: `top()` makes a shirt or
+sweater with sleeves of any length that bend with the arms, and a piece says which skin it `bares`.
+`clothes_more.py` has more of each and the sunglasses, `clothes_extra.py` the skirts, the neckwear and
+the newest pieces, and `hats.py` the hats. Paint cloth
+white so that dyes color it. Values above a half in the second UV channel take the trim color of the
+piece. A piece comes in its `dye`, which its picture shows. Pants that are `stockings` go down into
+the shoes, and any part of a shoe marked `sock` stays off with them. A piece `hides`
+parts of others that carry a mark: flared jeans the `cuff` of a boot, a hood the back half of
+neckwear, marked `nape`, and a dress a `skirt`. A part marked `skirt` gathers on the lap when the
+gnome sits. Keep a skirt within .26 of the middle above the hem of a top, and neckwear outside the
+`NECK` outline in `clothes_extra.py`, so that they fit every top. A trim about as bright as the dye turns brick red so that it still shows, unless the piece
+`keeps_trim`. Then:
+
+1. Run the script, and `finish.py`, below, with `-- clothes`.
+2. Turn off `meshes/generate_lods` in the import settings of a model with stripes, checks or another
+   pattern in the trim color. Godot's simpler versions smear it.
+3. Run `godot --path . res://tools/icons/bake_clothes.tscn` for the pictures in the wardrobe.
+4. Raise `PROTOCOL` in `src/net/session.gd`, because older versions would not know the piece.
+
+### Adding hairstyles, hair colors and skin tones
+
+These are in `data/looks.json`. Skin tones and hair colors only need a name and a color. A hairstyle
+needs an entry, explained in `src/core/gnome_profile.gd`, and models from `tools/models/hair.py`: what
+shows below a hat, and a crown for a wreath or a bare head, which styles can share. Hair that reaches
+above .17 has to stay within .22 of the middle of the head, so that it fits under every hat.
+Paint it white. Then run the script, `finish.py` with `-- hair/`, and `bake_clothes.tscn` for its
+picture, and raise `PROTOCOL` as for clothes.
 
 ### Rebuilding the sculpted models
 
@@ -617,13 +672,15 @@ It rounds off the plainest models and paints soft shade into their creases. Mode
 have it are skipped, so it only touches the ones you rebuilt.
 
 Run `furniture_seats.py`, `furniture_tables.py` and `furniture_rooms.py` in `tools/models/` the
-same way for the furniture. They share their joinery, cushions and painted flowers in `furniture.py`,
-and take a selection after `--`. Keep the boxes in `src/world/furniture_solids.gd` in step with them.
+same way for the furniture. They take a selection after `--`. Keep the boxes in `src/world/furniture_solids.gd` in step with them.
 
 The fairy garden and the sets that came with it are in `fairy_homes.py`, `fairy_garden.py`,
 `outdoor_sets.py`, `weather_garden.py`, `hobby_sets.py` and `home_sets.py`, which take a selection in
 the same way. Their moving parts, water and lights are in `src/world/set_decor.gd` and what
 they are solid with is in `src/world/set_solids.gd`. A new pivot in a model needs the same number there.
+
+The beds, fences, gates and edgings in five styles are built by `garden_styles.py`, and the paths by
+`landscape.py`, which also saves the shadows their stones cast.
 
 The 24 newer lights are built by `lights_garden.py`, `lights_paths.py` and `lights_home.py` in
 `tools/models`. The glass that glows is a model of its own (`NAME_pane.glb`); its colors are in
@@ -680,8 +737,9 @@ the notes and the tools that let Claude look at the running game and play a copy
 
 ## Sounds
 
-`tools/icons/bake_icons.gd` photographs the materials and craftable pieces for the inventory. Run it
-again after changing one of their models. `tools/models/gathering.py` builds those models.
+`tools/icons/bake_icons.gd` photographs the materials and craftable pieces as a reference for their
+painted icons. Run it again after changing one of their models. `tools/models/gathering.py` builds the
+models of the materials.
 
 The wandering animals, the songbirds, the pond's fish, the bees, butterflies, dragonflies, the
 snail and the ladybug are built by `python3 tools/models/fauna.py`, or

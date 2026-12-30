@@ -11,11 +11,12 @@ from pathlib import Path
 import bpy  # noqa: F401, before mathutils
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief
-from decorations import ball, beam, hoop, pot
-from garden_kit import X, Z, paint
-from market import CREAM, DARK, HONEY, OAK
-from structures import BRASS, TEAL, save
+from kit.core import X, Z, paint
+from kit.files import save
+from kit.palette import BRASS, DARK, HONEY, OAK
+from kit.pottery import pot
+from kit.relief import Relief
+from kit.shapes import ball, hoop
 
 IRON = "4b4a52"
 SOIL = "5b4030"

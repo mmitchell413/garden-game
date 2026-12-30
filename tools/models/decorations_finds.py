@@ -1,7 +1,7 @@
 """Build the crafted decorations of the third batch, and the ingredients that belong to one garden
 each: straw, moss, shells, wool and bamboo, with the beeswax that comes with honey.
 
-Shares its parts with decorations.py, and is run the same way:
+Its shared parts are in the kit, see docs/modeling.md. Run it like decorations.py:
     blender --background --python tools/models/decorations_finds.py
 Add -- NAME [NAME ...] to build only some. Run finish.py with the same names afterwards.
 
@@ -16,261 +16,22 @@ import bpy  # noqa: F401  Has to come before mathutils outside Blender.
 from mathutils import noise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cottage import Relief  # noqa: E402
-from decorations import CLAY, LEAF, SAGE, WATER, ball, beam, bloom, hoop  # noqa: E402
-from decorations_more import CONE, bark_round, put, ring, rock, spin, tuft  # noqa: E402
-from garden_kit import O, X, Y, Z, add, cross, mul, paint, sub, unit  # noqa: E402
-from gathering import MOSS, WILLOW, WILLOW_DARK, grass, log, moss, sawn, stone  # noqa: E402
-from market import CREAM, DARK, HONEY, OAK  # noqa: E402
-from sculpted import GOLDEN, mix, smooth  # noqa: E402
-from structures import BRASS, ROPE, TEAL, collar, rope, save  # noqa: E402
-from wildlife import plume  # noqa: E402
+from kit.cloth import fleece, puff, wisp  # noqa: E402
+from kit.core import GOLDEN, O, X, Y, Z, add, cross, mix, mul, paint, smooth, sub, unit  # noqa: E402
+from kit.files import save  # noqa: E402
+from kit.palette import (BAMBOO, BAMBOO_GREEN, BLADES, BRASS, CLAY, CREAM, DARK, FLEECE, HONEY, LEAF, MOSS, OAK, ROPE, SHELLS, STRAW,  # noqa: E402
+                         TEAL, WATER, WILLOW, WILLOW_DARK)
+from kit.place import circle as ring, sagging, spin  # noqa: E402
+from kit.plants import bloom, clump, coat, ear, grass, moss, moss_pad, plume, spray, stalk, tuft  # noqa: E402
+from kit.relief import Relief  # noqa: E402
+from kit.rope import plait, rope  # noqa: E402
+from kit.shapes import ball, collar, hoop, thin_solid as sheet  # noqa: E402
+from kit.shells import scallop, whelk  # noqa: E402
+from kit.stone import rock, stone  # noqa: E402
+from kit.wood import cane, log, sawn  # noqa: E402
 
-STRAW = ("dcb25c", "e8c678", "c9994a", "d4a650")
-FLEECE = ("f3e8d0", "e9dabd", "f8f0de")
 BROWN_WOOL, GRAY_WOOL = "8a6248", "b9a58c"
 WAX, WAX_DARK = "e8b04a", "c98a32"
-BAMBOO, BAMBOO_GREEN = "d2b566", "9fae5c"
-BLADES = ("6f9345", "8aa650", "7a9c4b")
-SHELLS = (("f0d2b8", "d99a7c"), ("f3e6cf", "d8b48c"), ("e6b49c", "bf7a62"), ("e9dcc8", "a98f80"))
-
-
-# --- Shared parts --------------------------------------------------------------------------
-
-def sheet(m, grid, out, thickness, front, back=None):
-    """A thin solid from rows of points. "front" and "back" give the color at (row, column)."""
-    back = back or front
-    push = mul(unit(out), -thickness)
-    fore = [[m.point(p, front(i, j)) for j, p in enumerate(row)] for i, row in enumerate(grid)]
-    rear = [[m.point(add(p, push), back(i, j)) for j, p in enumerate(row)] for i, row in enumerate(grid)]
-    rows, columns = len(grid), len(grid[0])
-    a, b, c = grid[rows//2][columns//2], grid[rows//2][columns//2-1], grid[rows//2-1][columns//2]
-    is_out = sum(u*v for u, v in zip(cross(sub(b, a), sub(c, a)), out)) > 0
-
-    def quad(p, q, r, s, flip):
-        faces = [(p, q, r), (r, s, p)]
-        m.faces.extend(faces if flip else [face[::-1] for face in faces])
-    for i in range(1, rows):
-        for j in range(1, columns):
-            quad(fore[i][j], fore[i][j-1], fore[i-1][j-1], fore[i-1][j], is_out)
-            quad(rear[i][j], rear[i][j-1], rear[i-1][j-1], rear[i-1][j], not is_out)
-    for i in range(1, rows):
-        quad(fore[i][0], rear[i][0], rear[i-1][0], fore[i-1][0], is_out)
-        quad(fore[i][-1], rear[i][-1], rear[i-1][-1], fore[i-1][-1], not is_out)
-    for j in range(1, columns):
-        quad(fore[0][j], fore[0][j-1], rear[0][j-1], rear[0][j], is_out)
-        quad(fore[-1][j], fore[-1][j-1], rear[-1][j-1], rear[-1][j], not is_out)
-
-
-def scallop(m, at, out, up, r, colors, chip=0.0, ribs=9, fine=8, spread=1.12):
-    """A fan shell. "at" is its hinge, "out" the way it bulges and "chip" where a bit is missing."""
-    out, up = unit(out), unit(up)
-    side = cross(up, out)
-    pale, band = paint(colors[0]), paint(colors[1])
-    rows, columns = 11, ribs*fine+1
-    grid = []
-    for i in range(rows):
-        k = .05+.95*i/(rows-1)
-        row = []
-        for j in range(columns):
-            t = (j/(columns-1)*2-1)*spread
-            rib = 2*abs(sin(ribs*pi*j/(columns-1)))**.7-1
-            reach = r*k*(1+.028*rib*k*k)*(1-.1*abs(t)**2)
-            if chip and k > .6:
-                reach *= 1-.09*smooth(.12, .05, abs(t-chip))*smooth(.75, 1, k)
-            dome = r*(.3*sin(min(k*1.12, 1)*pi*.86)*cos(t*.95)+.022*rib*k)
-            row.append(add(at, mul(up, reach*cos(t)), mul(side, reach*sin(t)*1.04), mul(out, dome)))
-        grid.append(row)
-
-    def tint(i, j):
-        k = i/(rows-1)
-        rib = 2*abs(sin(ribs*pi*j/(columns-1)))**.7-1
-        return mul(mix(pale, band, .75*max(0, sin(k*15))**2*smooth(.1, .5, k)+.25*(1-k)), .92+.09*rib+.08*k)
-    sheet(m, grid, out, r*.05, tint, lambda i, j: mul(paint("fbeedd"), .84+.12*i/(rows-1)))
-    # The two little ears at the hinge.
-    for s in (-1, 1):
-        m.sweep([(add(at, mul(side, .02*r*s), mul(out, .03*r)), .05*r, .85), (add(at, mul(side, .2*r*s), mul(up, .04*r), mul(out, .02*r)), .045*r, 1), (add(at, mul(side, .27*r*s), mul(up, .06*r)), .015*r, 1)], colors[0], 7, out)
-
-
-def whelk(m, at, axis, r, colors, turns=3.2):
-    """A turreted shell. "at" is the middle of its mouth end and its tip points along the axis."""
-    axis = unit(axis)
-    side = unit(cross(axis, X if abs(axis[0]) < .8 else Y))
-    over = cross(side, axis)
-    path = []
-    count = round(turns*11)
-    for i in range(count+1):
-        t = i/count
-        s = 1-t*.93
-        a = t*turns*tau
-        path.append((add(at, mul(axis, r*2.1*(1-s**1.15)), mul(side, r*.52*s*cos(a)), mul(over, r*.52*s*sin(a))), r*.52*s, .92+.13*sin(5*a)*.5+.1*t))
-    m.sweep(path, colors[0], 11, axis, deform=lambda p, a, i, tint: (p, mix(tint, paint(colors[1]), .6*max(0, cos(a+.6))**3)))
-
-
-def coat(m, first, count, length, width, colors, seed=1, droop=.25, keep=None):
-    """Covers every face since "first" with soft little tufts, spread evenly over the surface."""
-    rng = random.Random(seed)
-    faces = m.faces[first:]
-    areas = []
-    for a, b, c in faces:
-        n = cross(sub(m.points[b], m.points[a]), sub(m.points[c], m.points[a]))
-        areas.append(sqrt(sum(v*v for v in n)))
-    whole, reached, spread = sum(areas), 0, []
-    for face, area in zip(faces, areas):
-        reached += area/whole*count
-        spread += [face]*(int(reached)-len(spread))
-    for i, (a, b, c) in enumerate(spread):
-        u, v = rng.random(), rng.random()
-        if u+v > 1:
-            u, v = 1-u, 1-v
-        p = add(m.points[a], mul(sub(m.points[b], m.points[a]), u), mul(sub(m.points[c], m.points[a]), v))
-        n = unit(cross(sub(m.points[b], m.points[a]), sub(m.points[c], m.points[a])))
-        if keep and not keep(p, n):
-            continue
-        k = rng.uniform(.75, 1.25)
-        lean = add(n, (rng.uniform(-.4, .4), rng.uniform(-.4, .4)-droop, rng.uniform(-.4, .4)))
-        clump(m, p, n, unit(lean), length*k, width*k, colors[i % len(colors)])
-
-
-def clump(m, p, normal, way, length, width, color):
-    side = unit(cross(normal, X if abs(normal[0]) < .8 else Y))
-    over = cross(normal, side)
-    rings = []
-    for along, wide, shade in ((-.3, .8, .8), (.45, 1, .98)):
-        middle = add(p, mul(normal, along*length*.6), mul(way, along*length*.4))
-        rings.append([m.point(add(middle, mul(side, width*wide*cos(j*tau/4)), mul(over, width*wide*sin(j*tau/4))), paint(color, shade)) for j in range(4)])
-    tip = m.point(add(p, mul(way, length)), paint(color, 1.1))
-    # Which way around the rings go does not depend on the direction, because side and over follow it.
-    for j in range(4):
-        a, b = rings[0][j-1], rings[0][j]
-        c, d = rings[1][j], rings[1][j-1]
-        m.faces.extend([(a, b, c), (c, d, a), (rings[1][j-1], rings[1][j], tip)])
-
-
-def puff(m, at, radii, seed, color=FLEECE[0], n=26, curl=1.0, whorl=None):
-    """A lump of wool, with soft waves all over. "whorl" is the way that a rolled lock faces."""
-    if whorl:
-        across = unit(cross(whorl, X if abs(whorl[0]) < .8 else Y))
-        over = cross(whorl, across)
-    rows = round(n*.6)
-    last = None
-    for i in range(rows+1):
-        b = .06+(pi-.12)*i/rows
-        row = []
-        for j in range(n):
-            a = j*tau/n
-            way = (sin(b)*cos(a), cos(b), sin(b)*sin(a))
-            q = add(mul(way, 2.7), (seed*3.1, seed*1.7, 0))
-            lumps = abs(noise.noise(q))
-            fine = abs(noise.noise(mul(q, 2.3)))
-            k = 1+curl*(.24*lumps+.07*fine-.07)
-            groove = 0
-            if whorl:
-                # The lock winds inwards, as a snail shell does.
-                u, v = (sum(p*q for p, q in zip(way, side)) for side in (across, over))
-                groove = max(0, cos(atan2(v, u)-9.5*sqrt(u*u+v*v)+seed))**3*smooth(-.35, .1, sum(p*q for p, q in zip(way, whorl)))
-                k -= .17*groove
-            row.append(m.point(add(at, tuple(r*w*k for r, w in zip(radii, way))), paint(color, .92+.2*lumps+.1*fine+.05*way[1]-.34*groove)))
-        if last:
-            m.strip(last, row)
-        else:
-            m.cap(row[::-1])
-        last = row
-    m.cap(last)
-
-
-def fleece(m, at, radii, seed, tone=0, curls=24, n=16):
-    """A lock of raw wool: small puffs packed together, as on the footstool."""
-    puff(m, at, mul(radii, .8), seed, FLEECE[tone], n+4, .5)
-    size = 1.95/sqrt(curls)
-    for i in range(curls):
-        y = 1-2*(i+.5)/curls
-        a = i*GOLDEN+seed
-        s = sqrt(1-y*y)
-        way = (s*cos(a), y, s*sin(a))
-        r = size*(1+.2*sin(5*i+seed))
-        puff(m, add(at, tuple(u*v*.74 for u, v in zip(radii, way))), tuple(u*r for u in radii), i+seed*5, FLEECE[(tone+(i % 4 == 0)) % 3], n+2, .75, unit(way))
-
-
-def wisp(m, points, r, seed):
-    """Loose wool that trails off in ever smaller puffs."""
-    for i, p in enumerate(points):
-        k = r*(1-.72*i/(len(points)-1))
-        puff(m, p, (k*1.25, k*.85, k), seed+i, FLEECE[(seed+i) % 3], 12, .75)
-
-
-def cane(m, a, b, r, color=BAMBOO, seed=0, step=.23, n=12, cut=(True, True)):
-    """A length of bamboo, with its joints, and hollow where it is cut."""
-    along = sub(b, a)
-    long = sqrt(sum(v*v for v in along))
-    way = unit(along)
-    ref = X if abs(way[0]) < .8 else Y
-    rows = [(0, 1, .84)]
-    at = step*(.35+.5*((seed*.618) % 1))
-    while at < long-.04:
-        rows += [(at-step*.4, .975, 1), (at-.016, .97, .97), (at-.006, 1.09, 1.08), (at+.002, 1.1, 1.1), (at+.008, .97, .72), (at+.022, .96, .95)]
-        at += step*(.94+.12*sin(3*at+seed))
-    rows = sorted(row for row in rows if 0 <= row[0] < long)+[(long, 1, .98)]
-    tint = lambda p, t, i, c: (p, mul(c, 1+.05*sin(t*2+seed)))
-    m.sweep([(add(a, mul(way, t)), r*k, s) for t, k, s in rows], color, n, ref, fixed=way, deform=tint)
-    for end, point, out in ((0, a, mul(way, -1)), (1, b, way)):
-        if cut[end]:
-            m.profile(point, [(0, r*.98, 1.05), (.003, r*.9, 1.22), (.003, r*.62, 1.18), (.0032, r*.6, .5), (.0034, r*.02, .32)], color, n, out, ref=ref, caps=False)
-
-
-def spray(m, root, way, size, count=5, colors=BLADES, seed=0):
-    """A spray of bamboo leaves."""
-    way = unit(way)
-    for i in range(count):
-        a = seed+i*GOLDEN
-        tip = add(root, mul(way, size*(.7+.3*sin(i*2+seed))), (size*.55*cos(a), size*(.12-.4*((i*.38) % 1)), size*.55*sin(a)))
-        plume(m, root, tip, size*.11, colors[i % 3], normal=unit((.2*cos(a), 1, .2*sin(a))), distant=True)
-
-
-def stalk(m, a, b, color, r=.0075):
-    """One straw, a little bent."""
-    middle = add(mul(add(a, b), .5), (0, .006, 0))
-    m.sweep([(a, r*.9, .8), (middle, r, 1), (b, r*.85, 1.12)], color, 5, Y if abs(unit(sub(b, a))[1]) < .8 else X)
-
-
-def ear(m, at, way, size, color=STRAW[1], pairs=6):
-    """An ear of grain with short whiskers."""
-    way = unit(way)
-    side = unit(cross(way, Z if abs(way[2]) < .8 else X))
-    over = cross(side, way)
-    for i in range(pairs):
-        for s in range(3):
-            a = s*tau/3+i*.9
-            out = add(mul(side, cos(a)), mul(over, sin(a)))
-            root = add(at, mul(way, size*i/pairs*.8))
-            plume(m, root, add(root, mul(way, size*.26), mul(out, size*.1)), size*.075, (color, STRAW[0], STRAW[3])[(i+s) % 3], normal=out, thickness=.7, distant=True)
-    for s in range(3):
-        a = s*tau/3
-        root = add(at, mul(way, size*.8))
-        m.sweep([(root, size*.018, .9), (add(root, mul(way, size*.42), mul(side, size*.13*cos(a)), mul(over, size*.13*sin(a))), size*.004, 1.1)], STRAW[1], 4, out)
-
-
-def plait(m, points, r, colors, faces=Z, strands=3, tight=5.5):
-    """Three strands braided along a path."""
-    dense = []
-    for (a, b) in zip(points, points[1:]):
-        dense += [add(mul(a, 1-k/8), mul(b, k/8)) for k in range(8)]
-    dense.append(points[-1])
-    for strand in range(strands):
-        path = []
-        gone = 0
-        for i, p in enumerate(dense):
-            along = unit(sub(dense[min(i+1, len(dense)-1)], dense[max(i-1, 0)]))
-            if i:
-                gone += sqrt(sum(v*v for v in sub(p, dense[i-1])))
-            wide = unit(cross(along, faces))
-            t = gone/r/tight*tau+strand*tau/strands
-            path.append((add(p, mul(wide, r*1.05*sin(t)), mul(faces, r*.5*sin(2*t))), r*.68, .98+.1*sin(2*t)))
-        m.sweep(path, colors[strand % len(colors)], 7, faces)
-
-
-def sagging(a, b, drop, count):
-    return [add(mul(a, 1-i/(count-1)), mul(b, i/(count-1)), (0, -drop*4*(i/(count-1))*(1-i/(count-1)), 0)) for i in range(count)]
 
 
 # --- Where the ingredients are found -------------------------------------------------------
@@ -295,17 +56,6 @@ def node_straw():
         plume(m, root, add(root, (.36*cos(a), .16+.16*((i*.38) % 1), .36*sin(a))), .02, (STRAW[2], "b9934c", "a3a055")[i % 3], normal=unit((cos(a), .5, sin(a))), distant=True)
     grass(m, ((-.36, .1), (.24, .32), (.1, -.36)), .2)
     save(m, "node_straw")
-
-
-def moss_pad(m, center, radii, count, seed, length=.034, width=.0145):
-    """A deep cushion of moss."""
-    first = len(m.faces)
-
-    def lumps(p, a, row, tint):
-        k = 1+.09*sin(3*a+seed)+.05*sin(5*a+2*seed)
-        return (center[0]+(p[0]-center[0])*k, p[1], center[2]+(p[2]-center[2])*k*radii[2]/radii[0]), tint
-    m.profile(center, [(-.02, radii[0]*.96, .6), (radii[1]*.3, radii[0], .8), (radii[1]*.65, radii[0]*.83, .95), (radii[1]*.9, radii[0]*.5, 1), (radii[1], radii[0]*.04, 1.05)], MOSS[0], 22, deform=lumps, caps=False)
-    coat(m, first, count, length, width, MOSS, seed)
 
 
 def node_moss():

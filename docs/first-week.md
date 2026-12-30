@@ -121,7 +121,7 @@ Watch repeat pond and tea visits in the next human test. Both are short once the
 
 ### 4. Seasonal projects and neighbor memories
 
-[Seasonal projects](../src/garden/season_projects.gd) run alongside daily outings in Cottage Hollow. A find leads to a conversation after one night. The first player to choose decides for everyone. After another night, anyone can finish the project at its destination. No produce, coins or permission to trade are needed. Completing a project counts like one favor for friendly greetings without changing the request economy. The stall keeps a **Remember together** button for each shared memory.
+[Seasonal projects](../src/garden/season_projects.gd) run alongside daily outings in Cottage Hollow. A find leads to a conversation after one night. The first player to choose decides for everyone. After another night, anyone can finish the project at its destination. No produce, coins or permission to trade are needed. Completing a project counts like one favor for friendly greetings without changing the request economy. Their neighbor tells each shared memory again when asked **Do you remember...?**
 
 | Season | Earliest starts | Choices and outcomes |
 | --- | --- | --- |

@@ -16,7 +16,7 @@ const TOMATO := preload("res://assets/models/tomato.glb")
 const CALYX := preload("res://assets/models/calyx.glb")
 
 # Order matches the finish selector in painted.gdshader.
-enum Finish { WOOL, FELT, HAIR, SKIN, LEATHER, TIN, TOOL, WICKER, BARK, MASONRY, SLATE, JOINERY, GOURD, WILDLIFE, BOTANICAL, PICKET, CLAY, COTTON }
+enum Finish { WOOL, FELT, HAIR, SKIN, LEATHER, TIN, TOOL, WICKER, BARK, MASONRY, SLATE, JOINERY, GOURD, WILDLIFE, BOTANICAL, PICKET, CLAY, COTTON, GLOSSY }
 const PAINTED := preload("res://shaders/painted.gdshader")
 static var _finishes: Dictionary[String, ShaderMaterial] = {}
 static var _meshes: Dictionary[PackedScene, Mesh] = {}
@@ -34,7 +34,8 @@ static func mesh(scene: PackedScene) -> Mesh:
 
 
 static func painted(finish: Finish, tint: Color, trim := Color.WHITE) -> ShaderMaterial:
-	var key := "%d/%s/%s" % [finish, tint.to_html(), trim.to_html()]
+	# Light skin goes past white, which to_html() would cut off.
+	var key := "%d/%s/%s" % [finish, tint, trim.to_html()]
 	if not _finishes.has(key):
 		var material := ShaderMaterial.new()
 		material.shader = PAINTED
@@ -65,10 +66,13 @@ static func dress_wave(hand: Node3D, look: Dictionary) -> void:
 	Paint.shelter(hand)
 
 
-## The arm a player sees in first person: a knitted sleeve, or skin above the cuff of the glove.
+## The arm a player sees in first person: the sleeve of the top, or skin above the cuff of the glove.
 static func forearm(parent: Node3D, look: Dictionary) -> MeshInstance3D:
 	if not "arms" in Garment.worn(look, "top").bares:
-		return part(parent, SLEEVE, Finish.WOOL, Garment.color_of(look, "top").lightened(0.1))
-	var arm := part(parent, FOREARM, Finish.SKIN, Color.WHITE)
+		var top := Garment.worn(look, "top")
+		if top.sleeve != "":
+			return part(parent, SLEEVE, Finish.COTTON, Color(top.sleeve))
+		return part(parent, SLEEVE, Finish[String(top.parts[0]["finish"]).to_upper()], Garment.color_of(look, "top").lightened(0.1))
+	var arm := part(parent, FOREARM, Finish.SKIN, GnomeProfile.skin_tint(look))
 	part(arm, FOREARM_CUFF, Finish.LEATHER, Color.WHITE, Vector3(0, 0, -0.012))
 	return arm

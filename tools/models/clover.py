@@ -15,8 +15,9 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from coats import Locks, clump, raise_locks  # noqa: E402
 from junior import egg  # noqa: E402
+from kit.core import mix, smooth  # noqa: E402
+from kit.stone import creases, fuse  # noqa: E402
 from pets import Flesh, Skin, turned  # noqa: E402
-from sculpted import creases, fuse, mix, smooth  # noqa: E402
 
 FOLDER = Path(__file__).resolve().parents[2] / "assets/models/wildlife"
 

@@ -3,7 +3,7 @@ The grip is at the origin, blades extend along -Z. Each shear half is
 built about its pivot so both blades and finger loops rotate together.
 """
 from math import cos, pi, sin, tau
-from garden_kit import Model, O, X, Y, Z, add, mul, paint
+from kit.core import O, X, Y, Z, Model, add, mul, paint
 
 ASH = "b07843"
 OAK = "94512c"

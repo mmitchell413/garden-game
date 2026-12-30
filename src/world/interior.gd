@@ -29,28 +29,35 @@ func _ready() -> void:
 	Session.garden_changed.connect(func(patch: Dictionary) -> void:
 		if patch.has("walls") and is_inside_tree():
 			for wall: int in patch["walls"]:
-				_hang(wall, Session.garden.paper_on(wall))
-			Sounds.play_at("page", position + Vector3.UP * 2.0, 2.0)
+				if _curtains.has(wall):
+					_curtains[wall].hang(Session.garden.paper_on(wall))
+				else:
+					_hang(wall, Session.garden.paper_on(wall))
+			Sounds.play_at(_sound_of(patch["walls"].keys()[0]), position + Vector3.UP * 2.0, 2.0)
 		if patch.has("market"):
 			_show_ribbons())
 	_refresh()
 
 
 const SURFACE := preload("res://shaders/cottage_surface.gdshader")
-enum Finish { LIMEWASH, TIMBER, WOOL, FLOOR }
+enum Finish { LIMEWASH, TIMBER, WOOL, FLOOR, LAID }
 ## The room that everybody can paper is in this group.
 const PAPERED := &"papered_room"
 ## How far down a roll hangs while it is only being tried, and the seconds to get there, to go
 ## all the way and to roll up again.
 const TRIED := 0.6
+## Most of a new floor is laid out, since it is hidden near the bed when you face the door.
+const FLOOR_TRIED := 0.86
 const TRY_SECONDS := 0.35
 const HANG_SECONDS := 1.1
 const UNROLL_SECONDS := 0.3
-## The paint and paper of each wall, by the way it faces in quarter turns.
+## The paint and paper of each wall, by the way it faces in quarter turns, and then of the floor.
+## Places are numbered as in Wallpaper.
 var _walls: Array[ShaderMaterial] = []
-var _papers: Array[String] = ["", "", "", ""]
-var _tried: Array[String] = ["", "", "", ""]
-var _rolling: Array[Tween] = [null, null, null, null]
+var _papers: Array[String] = ["", "", "", "", ""]
+var _tried: Array[String] = ["", "", "", "", ""]
+var _rolling: Array[Tween] = [null, null, null, null, null]
+var _curtains: Dictionary[int, WindowCurtains] = {}
 var _finishes: Dictionary[String, ShaderMaterial] = {}
 var _sunbeam := SpotLight3D.new()
 var _pendants: Array[OmniLight3D] = []
@@ -141,7 +148,11 @@ const GLOOM := {DayWeather.Kind.SNOW: 0.6, DayWeather.Kind.STORM: 0.6, DayWeathe
 
 func set_night(night: float) -> void:
 	_pane.set_shader_parameter("night", night)
+	var outside := night
 	night = maxf(night, GLOOM.get(Session.today().kind, 0.0) if Session.is_active() else 0.0)
+	# Under a snowy sky it is as dim indoors all day, but the curtains still wait for the evening.
+	for curtains: WindowCurtains in _curtains.values():
+		curtains.set_night(outside, night)
 	if is_equal_approx(_last_night, night):
 		return
 	_last_night = night
@@ -162,22 +173,55 @@ func _wall(facing: int, at: Vector3, size: Vector3) -> void:
 	paint.set_shader_parameter("facing", facing)
 	_finishes["wall/%d" % facing] = paint
 	board.material_override = paint
-	_walls.resize(Wallpaper.WALLS)
+	_walls.resize(Wallpaper.FLOOR + 1)
 	_walls[facing] = paint
 	Props.add_box(self, size, at)
+
+
+## A thin sheet over the boards, which shows only where another floor has been laid.
+func _laid_floor() -> void:
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(8.0, 6.0)
+	var floor_ := Paint.part(self, sheet, Color.WHITE, Vector3.UP * 0.004)
+	_finish(floor_, Color.WHITE, Finish.LAID)
+	floor_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_walls[Wallpaper.FLOOR] = floor_.material_override
+
+
+func _sound_of(place: int) -> String:
+	if place != Wallpaper.FLOOR:
+		return "wool" if _curtains.has(place) else "page"
+	return "step_stone" if Session.garden.paper_on(place) in ["tiles", "flagstones"] else "step_wood"
+
+
+## A rod over a window, for the curtains that may hang there.
+func _curtain_rod(frame: Node3D, wall: int) -> void:
+	var is_round := wall != 0
+	var curtains := WindowCurtains.new()
+	curtains.position = Vector3(0.0, 0.76, 0.27) if is_round else Vector3(0.0, 0.93, 0.31) if _door_style() == "hut" else Vector3(0.0, 0.84, 0.5)
+	frame.add_child(curtains)
+	if is_round:
+		curtains.setup(0.76, 0.5, 1.35)
+	elif _door_style() == "hut":
+		curtains.setup(0.94, 0.6, 1.58)
+	else:
+		curtains.setup(0.97, 0.56, 1.39)
+	_curtains[Wallpaper.WINDOWS[wall]] = curtains
 
 
 ## Holds a roll up against one wall to see how it looks, and rolls up any other. No paper or
 ## what already hangs there puts everything back.
 func try_paper(wall: int, paper: String) -> void:
-	for one in Wallpaper.WALLS:
+	for one: int in _curtains:
+		_curtains[one].try_on(paper if one == wall else "")
+	for one in Wallpaper.FLOOR + 1:
 		var wanted := paper if one == wall and paper != _papers[one] else ""
 		if wanted == _tried[one]:
 			continue
 		_tried[one] = wanted
 		if wanted != "":
 			_dress(one, "over", wanted)
-			_roll(one, 0.0, TRIED, TRY_SECONDS)
+			_roll(one, 0.0, FLOOR_TRIED if one == Wallpaper.FLOOR else TRIED, TRY_SECONDS)
 		else:
 			_roll(one, _rolled(one), 0.0, UNROLL_SECONDS)
 
@@ -227,7 +271,9 @@ func _dress(wall: int, layer: String, paper: String) -> void:
 
 ## Shows what hangs in this garden at once.
 func _show_papers() -> void:
-	for wall in Wallpaper.WALLS:
+	for window: int in _curtains:
+		_curtains[window].show_now(Session.garden.paper_on(window))
+	for wall in Wallpaper.FLOOR + 1:
 		if _rolling[wall]:
 			_rolling[wall].kill()
 		_papers[wall] = Session.garden.paper_on(wall)
@@ -250,11 +296,12 @@ func _shell() -> void:
 	for side: int in [-1, 1]:
 		_wall(1 if side < 0 else 3, Vector3(side * 4.1, 1.6, 0), Vector3(0.2, 3.5, 6.6))
 		_wall(0 if side < 0 else 2, Vector3(0, 1.6, side * 3.1), Vector3(8.5, 3.5, 0.2))
-		for y: float in [0.14, 0.86, 3.08]:
+		for y: float in [0.07, 0.86, 3.08]:
 			_board(Vector3(side * 3.97, y, 0), Vector3(0.16, 0.15, 6.1), WOOD)
 			_board(Vector3(0, y, side * 2.97), Vector3(8, 0.15, 0.16), WOOD)
 		for end: int in [-1, 1]:
 			_board(Vector3(side * 3.9, 1.6, end * 2.9), Vector3(0.34, 3.4, 0.34), WOOD)
+	_laid_floor()
 	for x: float in [-2.7, 0, 2.7]:
 		_board(Vector3(x, 3.15, 0), Vector3(0.23, 0.33, 6.1), HONEY)
 	for angle: float in [0, 90, -90]:
@@ -271,6 +318,8 @@ func _shell() -> void:
 		else:
 			_art("porthole", GardenKit.Finish.JOINERY, Vector3.ZERO, 1.0, frame)
 			Props.glow(frame, _pane, Paint.tube(0.53, 0.53, 0.04, 36), Vector3(0, 0, 0.07), Vector3(90, 0, 0))
+		if position == MapData.ROOM:
+			_curtain_rod(frame, 0 if angle == 0 else 1 if angle > 0 else 3)
 	_joinery()
 	_door()
 	_rug()

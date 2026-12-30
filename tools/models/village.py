@@ -12,12 +12,14 @@ import bpy  # noqa: F401, before mathutils
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sculpted
-from cottage import Relief
-from decorations import ball, beam, board, flat, hoop
-from furniture import heart_mark, knob
-from garden_kit import Z, paint
-from market import CREAM, DARK, HONEY, OAK
-from structures import BRASS, TEAL, collar, save
+from kit.core import Z, paint
+from kit.files import save
+from kit.motifs import heart_mark
+from kit.palette import BRASS, CREAM, DARK, HONEY, OAK, TEAL
+from kit.place import flat
+from kit.relief import Relief
+from kit.shapes import ball, collar, hoop
+from kit.wood import beam_inside_out as beam, board, knob
 from winter import blade
 
 SLATE = "4a5560"

@@ -1,6 +1,6 @@
 class_name NeighborTalk
 extends RefCounted
-## Picks what a neighbor says. The lines are in data/talk, each with what has to be true for it: the
+## Picks what a neighbor says. An empty line in the words starts a new page. The lines are in data/talk, each with what has to be true for it: the
 ## season, the sky, the hour, the place, what was picked, who came along, how well you know each other.
 ##
 ##   season, sky     any of these ("sky" as in DayWeather.Kind, in small letters)
@@ -15,6 +15,7 @@ extends RefCounted
 ##   letter          a letter that has come in the last month
 ##   snow, frost     lying now, or coming tonight
 ##   days            days since the first
+##   replies         what you can say back, each with the answer to it
 ##   nod             a word in passing, for when you come by again and again on one day
 
 const LINES := {
@@ -28,7 +29,10 @@ const LATELY := 3
 const FESTIVAL_NEAR := 3
 ## Lines with at least this weight are about the moment, not only about the season.
 const ABOUT_NOW := 5.0
-const NEEDS: Array[String] = ["say", "reply", "answer"]
+const NEEDS: Array[String] = ["say", "replies"]
+## Whole lines in a day before a word in passing will do, and how many have to be left for other days.
+const CHATS := 3
+const KEPT := 6
 
 
 ## What is true for this neighbor now, for the player on this computer.
@@ -39,12 +43,14 @@ static func here_and_now(who: String) -> Dictionary:
 	var day := Session.clock.day
 	var date := GardenCalendar.day_of_season(day)
 	var today := Session.today()
+	var look: Dictionary = Session.roster.get(Session.own_id(), {})
 	var facts := {
 		"day": day, "night": market.nights, "hour": Session.clock.hour, "bond": market.friendship(who),
 		"season": GardenCalendar.season_name(day), "sky": (DayWeather.Kind.keys()[today.kind] as String).to_lower(),
 		"at": (NeighborDay.At.keys()[NeighborDay.now(who)["at"]] as String).to_lower(),
 		"snow": Session.snow_depth() > 0.2, "frost": today.has_frost(),
-		"hat": Session.roster.get(Session.own_id(), {}).get("hat", -1),
+		# They remark on its color too, so only on a hat that still has its own.
+		"hat": look.get("hat", -1) if look.get("hat_dye", Garment.OWN) == Garment.OWN else -1,
 		"pals": market.COMPANIONS.keys().filter(func(id: String) -> bool: return market.has_companion(id)),
 		"crop": "", "medal": "", "plant": "", "bare": garden.plants.is_empty(), "festival": "", "flag": folk.flag,
 		"letters": market.post.sent.keys().filter(func(id: String) -> bool: return market.nights - market.post.sent[id] <= 28),
@@ -94,29 +100,35 @@ static func key_of(who: String, line: Dictionary) -> int:
 
 
 ## The line for now: one that has not been said for two weeks, more likely one that suits the moment.
-## Once they have had their say for the day, only something about the moment brings a new one. Then
-## it is a word in passing.
+## After a few in one day, only something about the moment brings a new one. Then it is a word in
+## passing. With "brief" in the facts it is a short one, as they have something to ask after it.
 static func pick(who: String, facts: Dictionary, folk: Folk) -> Dictionary:
 	var fresh: Array[Dictionary] = []
 	var oldest := {}
 	var nods: Array[Dictionary] = []
 	var is_again: bool = folk.last_chat(who) == facts["night"]
+	var chats := folk.chats_today(who, facts["night"])
 	var lines: Array = LINES[who].data
 	if not facts["memories"].is_empty():
 		lines = lines + facts["memories"].map(func(memory: String) -> Dictionary: return {"say": memory})
 	for line: Dictionary in lines:
+		if not fits(line, facts):
+			continue
 		if line.has("nod"):
 			nods.append(line)
 			continue
-		if not fits(line, facts) or (is_again and weight(line) < ABOUT_NOW):
+		if facts.get("brief", false) and (line.has("replies") or line["say"].contains("\n\n")):
 			continue
 		var key := key_of(who, line)
 		if folk.is_fresh(key, facts["night"]):
 			fresh.append(line)
 		elif oldest.is_empty() or folk.heard[key] < folk.heard[key_of(who, oldest)]:
 			oldest = line
+	var general := fresh.filter(func(line: Dictionary) -> bool: return weight(line) < ABOUT_NOW).size()
+	if is_again and (chats >= CHATS or general <= KEPT):
+		fresh = fresh.filter(func(line: Dictionary) -> bool: return weight(line) >= ABOUT_NOW)
 	if fresh.is_empty():
-		return nods[folk.chats_today(who, facts["night"]) % nods.size()] if is_again else oldest
+		return nods[chats % nods.size()] if is_again else oldest
 	var total := 0.0
 	for line in fresh:
 		total += weight(line)

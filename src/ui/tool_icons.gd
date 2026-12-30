@@ -23,6 +23,9 @@ const BIRD_START := 0
 const INSECT_START := 30
 const FISH_START := 66
 static var _wildlife: Image
+## See tools/icons/bake_clothes.gd.
+const CLOTHES := preload("res://assets/ui/clothes.png")
+static var _clothes: Image
 const FAUNA := preload("res://assets/ui/fauna.png")
 static var _fauna: Image
 
@@ -115,11 +118,33 @@ static func building(group: String, size := 44) -> Texture2D:
 		return _detail(Detail.LANTERN, size)
 	if group == Builder.WALLS:
 		return CozyTheme.icon_texture(PAPER_ROLL.get_image(), size)
+	if group == Builder.PAINT:
+		return item("paint_red", size)
 	return CozyTheme.art(BUILDING[group], size)
 
 
-static func hat(index: int) -> Texture2D:
-	return _detail(Detail.TALL + index, 26)
+## Null for a bare head.
+static func hat(index: int, size := 84) -> Texture2D:
+	return null if Garment.is_bare(index) else _worn(range(index).filter(func(other: int) -> bool: return not Garment.is_bare(other)).size(), size)
+
+
+static func _worn(index: int, size: int) -> Texture2D:
+	if _clothes == null:
+		_clothes = CLOTHES.get_image()
+	return _cell("clothes:%d" % index, _clothes, index, size)
+
+
+## Null for no glasses and a bare neck, which have nothing to show.
+static func garment(piece: Garment, size := 84) -> Texture2D:
+	if piece.parts.is_empty():
+		return null
+	var shown := Garment.all().filter(func(other: Garment) -> bool: return not other.parts.is_empty())
+	return _worn(Garment.hats.filter(func(entry: Dictionary) -> bool: return not entry["parts"].is_empty()).size() + shown.find(piece), size)
+
+
+static func hair(style: String, size := 84) -> Texture2D:
+	var shown := Garment.all().filter(func(piece: Garment) -> bool: return not piece.parts.is_empty())
+	return _worn(Garment.hats.filter(func(entry: Dictionary) -> bool: return not entry["parts"].is_empty()).size() + shown.size() + GnomeProfile.hairs.keys().find(style), size)
 
 
 static func ribbon(color: String, size := 48) -> Texture2D:

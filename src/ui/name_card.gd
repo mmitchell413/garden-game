@@ -23,6 +23,7 @@ var _later := CozyTheme.secondary(CozyTheme.button("Not now", _put_off))
 
 
 func _ready() -> void:
+	add_child(CardFocus.new())
 	hide()
 	custom_minimum_size.x = 620
 	var page := VBoxContainer.new()

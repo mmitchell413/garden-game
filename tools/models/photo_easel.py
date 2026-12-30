@@ -1,9 +1,10 @@
 """A pegged oak field easel with a 3:2 opening and painted daisies."""
-from cottage import Relief
-from garden_kit import Z
-from market import OAK, DARK, CREAM, HONEY
-from structures import collar, BRASS, save
-from boundaries import flower, sprig
+from kit.core import Z
+from kit.files import save
+from kit.palette import BRASS, CREAM, DARK, HONEY, OAK
+from kit.plants import flower, sprig
+from kit.relief import Relief
+from kit.shapes import collar
 
 m = Relief()
 TEAL = '397168'
