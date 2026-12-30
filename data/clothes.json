@@ -33,13 +33,45 @@
 		{"name": "Bucket hat", "color": "93a56f", "parts": [
 			{"model": "clothes/hat_bucket", "finish": "cotton", "trim": "efe0c0"},
 			{"model": "clothes/hat_bucket_eyelets", "finish": "leather", "dyed": false}
+		]},
+		{"name": "Strawberry hat", "color": "cc4337", "parts": [
+			{"model": "clothes/hat_strawberry", "finish": "felt"},
+			{"model": "clothes/hat_strawberry_leaves", "finish": "cotton", "dyed": false}
+		]},
+		{"name": "Bellflower hat", "color": "8a80bd", "parts": [
+			{"model": "clothes/hat_bellflower", "finish": "felt"},
+			{"model": "clothes/hat_bellflower_stalk", "finish": "cotton", "dyed": false}
+		]},
+		{"name": "Pumpkin hat", "color": "d97f38", "parts": [
+			{"model": "clothes/hat_pumpkin", "finish": "felt"},
+			{"model": "clothes/hat_pumpkin_leaf", "finish": "cotton", "dyed": false}
+		]},
+		{"name": "Headscarf", "color": "b9534a", "parts": [{"model": "clothes/hat_kerchief", "finish": "cotton", "trim": "f3e8d0"}]},
+		{"name": "Top hat", "color": "57505e", "parts": [
+			{"model": "clothes/hat_top", "finish": "felt"},
+			{"model": "clothes/hat_top_band", "finish": "cotton", "color": "a4473c"},
+			{"model": "clothes/hat_top_feather", "finish": "cotton", "dyed": false}
+		]},
+		{"name": "Frog hat", "color": "86a859", "parts": [
+			{"model": "clothes/hat_frog", "finish": "cotton"},
+			{"model": "clothes/hat_frog_face", "finish": "cotton", "dyed": false}
+		]},
+		{"name": "Starry hat", "color": "4c5a86", "parts": [
+			{"model": "clothes/hat_star", "finish": "cotton", "trim": "ecc566"},
+			{"model": "clothes/hat_star_band", "finish": "cotton", "color": "8c5a78"},
+			{"model": "clothes/hat_star_moon", "finish": "glossy", "dyed": false}
+		]},
+		{"name": "Autumn wreath", "color": "cf7a3c", "open": true, "parts": [
+			{"model": "clothes/hat_autumn", "finish": "cotton", "dyed": false},
+			{"model": "clothes/hat_autumn_leaves", "finish": "cotton"}
 		]}
 	],
 	"slots": {
 		"top": {"name": "Top", "dyes": "cloth", "piece": "wool_coat", "dye": "olive"},
 		"bottom": {"name": "Pants", "dyes": "cloth", "piece": "trousers", "dye": "chestnut"},
 		"shoes": {"name": "Shoes", "dyes": "leather", "piece": "boots", "dye": "oak"},
-		"glasses": {"name": "Sunglasses", "dyes": "frames", "piece": "no_glasses", "dye": "tortoise"}
+		"glasses": {"name": "Sunglasses", "dyes": "frames", "piece": "no_glasses", "dye": "tortoise"},
+		"neck": {"name": "Neckwear", "dyes": "cloth", "piece": "no_neckwear", "dye": "brick"}
 	},
 	"dyes": {
 		"cloth": {
@@ -231,6 +263,181 @@
 			"parts": [
 				{"model": "clothes/glasses_heart", "on": "head", "finish": "glossy"},
 				{"model": "clothes/glasses_heart_lens", "on": "head", "finish": "glossy", "dyed": false}
+			]
+		},
+		"star_glasses": {
+			"name": "Star frames", "slot": "glasses", "dye": "sunflower", "bares": [],
+			"parts": [
+				{"model": "clothes/glasses_star", "on": "head", "finish": "glossy"},
+				{"model": "clothes/glasses_star_lens", "on": "head", "finish": "glossy", "dyed": false}
+			]
+		},
+		"cat_glasses": {
+			"name": "Cat-eye frames", "slot": "glasses", "dye": "ink", "bares": [],
+			"parts": [
+				{"model": "clothes/glasses_cat", "on": "head", "finish": "glossy"},
+				{"model": "clothes/glasses_cat_lens", "on": "head", "finish": "glossy", "dyed": false}
+			]
+		},
+		"leaf_glasses": {
+			"name": "Leaf frames", "slot": "glasses", "dye": "mint", "bares": [],
+			"parts": [
+				{"model": "clothes/glasses_leaf", "on": "head", "finish": "glossy"},
+				{"model": "clothes/glasses_leaf_lens", "on": "head", "finish": "glossy", "dyed": false}
+			]
+		},
+		"butterfly_glasses": {
+			"name": "Butterfly frames", "slot": "glasses", "dye": "lilac", "bares": [],
+			"parts": [
+				{"model": "clothes/glasses_butterfly", "on": "head", "finish": "glossy"},
+				{"model": "clothes/glasses_butterfly_lens", "on": "head", "finish": "glossy", "dyed": false}
+			]
+		},
+		"cardigan": {
+			"name": "Cardigan", "slot": "top", "dye": "berry", "bares": [],
+			"parts": [
+				{"model": "clothes/cardigan", "on": "body", "finish": "wool", "trim": "efe3ca", "keeps_trim": true},
+				{"model": "clothes/cardigan_band", "on": "torso", "finish": "wool"},
+				{"model": "clothes/cardigan_buttons", "on": "torso", "finish": "cotton", "dyed": false}
+			]
+		},
+		"hoodie": {
+			"name": "Hoodie", "slot": "top", "dye": "sage", "bares": [],
+			"parts": [
+				{"model": "clothes/hoodie", "on": "body", "finish": "cotton"},
+				{"model": "clothes/hoodie_hood", "on": "torso", "finish": "cotton"},
+				{"model": "clothes/hoodie_cords", "on": "torso", "finish": "cotton", "dyed": false}
+			]
+		},
+		"puffy_jacket": {
+			"name": "Puffy jacket", "slot": "top", "dye": "coral", "bares": [],
+			"parts": [
+				{"model": "clothes/puffy_jacket", "on": "body", "finish": "cotton", "trim": "efe0c4"},
+				{"model": "clothes/puffy_jacket_zip", "on": "torso", "finish": "cotton"},
+				{"model": "clothes/puffy_jacket_teeth", "on": "torso", "finish": "glossy", "dyed": false}
+			]
+		},
+		"waistcoat": {
+			"name": "Waistcoat", "slot": "top", "dye": "chestnut", "sleeve": "efe3ca", "bares": [],
+			"parts": [
+				{"model": "clothes/waistcoat", "on": "body", "finish": "cotton", "trim": "efe3ca", "keeps_trim": true},
+				{"model": "clothes/waistcoat_lapels", "on": "torso", "finish": "cotton"},
+				{"model": "clothes/knit_vest_collar", "on": "torso", "finish": "cotton", "color": "efe3ca"},
+				{"model": "clothes/waistcoat_buttons", "on": "torso", "finish": "glossy", "dyed": false}
+			]
+		},
+		"flower_blouse": {
+			"name": "Flower blouse", "slot": "top", "dye": "linen", "bares": ["arms"],
+			"parts": [
+				{"model": "clothes/flower_blouse", "on": "body", "finish": "cotton"},
+				{"model": "clothes/flower_blouse_flowers", "on": "torso", "finish": "cotton", "dyed": false}
+			]
+		},
+		"sundress": {
+			"name": "Sundress", "slot": "top", "dye": "sunflower", "bares": ["arms"],
+			"parts": [
+				{"model": "clothes/sundress", "on": "body", "finish": "cotton", "trim": "f3e8d0"},
+				{"model": "clothes/sundress_skirt", "on": "torso", "finish": "cotton", "trim": "f3e8d0", "skirt": true},
+				{"model": "clothes/sundress_sash", "on": "torso", "finish": "cotton", "color": "f3e8d0"}
+			]
+		},
+		"pleated_skirt": {
+			"name": "Pleated skirt", "slot": "bottom", "dye": "brick", "bares": ["legs"],
+			"parts": [
+				{"model": "clothes/pleated_skirt", "on": "torso", "finish": "wool", "trim": "efe0c0", "skirt": true},
+				{"model": "clothes/pleated_skirt_pin", "on": "torso", "finish": "glossy", "dyed": false, "skirt": true}
+			]
+		},
+		"petal_skirt": {
+			"name": "Petal skirt", "slot": "bottom", "dye": "coral", "bares": ["legs"],
+			"parts": [
+				{"model": "clothes/petal_skirt", "on": "torso", "finish": "cotton", "skirt": true},
+				{"model": "clothes/petal_skirt_leaves", "on": "torso", "finish": "cotton", "dyed": false, "skirt": true}
+			]
+		},
+		"pajama_pants": {
+			"name": "Pajama pants", "slot": "bottom", "dye": "lavender", "bares": [],
+			"parts": [
+				{"model": "clothes/hips", "on": "torso", "finish": "cotton"},
+				{"model": "clothes/pajama_leg", "on": "legs", "finish": "cotton", "trim": "f3e8d0"}
+			]
+		},
+		"corduroy_pants": {
+			"name": "Corduroys", "slot": "bottom", "dye": "ochre", "bares": [],
+			"parts": [
+				{"model": "clothes/hips", "on": "torso", "finish": "cotton"},
+				{"model": "clothes/corduroy_leg", "on": "legs", "finish": "cotton"}
+			]
+		},
+		"flared_jeans": {
+			"name": "Flared jeans", "slot": "bottom", "dye": "blue", "bares": [], "flared": true,
+			"parts": [
+				{"model": "clothes/hips", "on": "torso", "finish": "cotton"},
+				{"model": "clothes/flared_leg", "on": "legs", "finish": "cotton"},
+				{"model": "clothes/flared_flowers", "on": "legs", "finish": "cotton", "dyed": false}
+			]
+		},
+		"bunny_slippers": {
+			"name": "Bunny slippers", "slot": "shoes", "dye": "cream", "bares": [],
+			"parts": [
+				{"model": "clothes/bunny_slipper", "on": "legs", "finish": "wool"},
+				{"model": "clothes/bunny_slipper_face", "on": "legs", "finish": "cotton", "dyed": false},
+				{"model": "clothes/clog_sock", "on": "legs", "finish": "wool", "dyed": false, "sock": true}
+			]
+		},
+		"mary_janes": {
+			"name": "Strap shoes", "slot": "shoes", "dye": "plum", "bares": [],
+			"parts": [
+				{"model": "clothes/mary_jane", "on": "legs", "finish": "glossy"},
+				{"model": "clothes/mary_jane_button", "on": "legs", "finish": "glossy", "dyed": false},
+				{"model": "clothes/mary_jane_sock", "on": "legs", "finish": "cotton", "dyed": false, "sock": true}
+			]
+		},
+		"hiking_boots": {
+			"name": "Hiking boots", "slot": "shoes", "dye": "tan", "bares": [],
+			"parts": [
+				{"model": "clothes/hiking_boot", "on": "legs", "finish": "leather"},
+				{"model": "clothes/hiking_boot_sole", "on": "legs", "finish": "cotton", "dyed": false}
+			]
+		},
+		"winter_boots": {
+			"name": "Winter boots", "slot": "shoes", "dye": "moss", "bares": [],
+			"parts": [
+				{"model": "clothes/winter_boot", "on": "legs", "finish": "felt"},
+				{"model": "clothes/winter_boot_fleece", "on": "legs", "finish": "wool", "dyed": false, "cuff": true}
+			]
+		},
+		"no_neckwear": {"name": "Nothing", "slot": "neck", "bares": [], "parts": []},
+		"scarf": {
+			"name": "Knitted scarf", "slot": "neck", "dye": "brick", "bares": [],
+			"parts": [
+				{"model": "clothes/scarf", "on": "torso", "finish": "wool", "trim": "efe0c0"}
+			]
+		},
+		"bow_tie": {
+			"name": "Bow tie", "slot": "neck", "dye": "teal", "bares": [],
+			"parts": [
+				{"model": "clothes/bow_tie", "on": "torso", "finish": "cotton", "trim": "f3e8d0"}
+			]
+		},
+		"bandana": {
+			"name": "Neckerchief", "slot": "neck", "dye": "brick", "bares": [],
+			"parts": [
+				{"model": "clothes/bandana", "on": "torso", "finish": "cotton", "trim": "f3e8d0"}
+			]
+		},
+		"flower_garland": {
+			"name": "Flower garland", "slot": "neck", "dye": "coral", "bares": [],
+			"parts": [
+				{"model": "clothes/garland_petals", "on": "torso", "finish": "cotton"},
+				{"model": "clothes/garland_green", "on": "torso", "finish": "cotton", "dyed": false}
+			]
+		},
+		"acorn_necklace": {
+			"name": "Acorn necklace", "slot": "neck", "bares": [],
+			"parts": [
+				{"model": "clothes/necklace_cord", "on": "torso", "finish": "leather", "dyed": false},
+				{"model": "clothes/necklace_acorns", "on": "torso", "finish": "cotton", "dyed": false}
 			]
 		}
 	}

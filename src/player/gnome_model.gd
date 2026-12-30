@@ -19,6 +19,9 @@ const FOOT := preload("res://assets/models/clothes/foot.glb")
 const WAVE_SECONDS := 1.8
 const STROKE_SECONDS := 2.6
 const STRIDE := 5.2
+# A skirt hangs from the waist, and is this share of its length when its owner sits.
+const WAIST := 0.46
+const LAP := 0.52
 const SWING_SECONDS := ToolModel.SWING_SECONDS
 
 ## From the hand to the middle of a lantern in it.
@@ -32,6 +35,7 @@ static var _tops: Dictionary[PackedScene, ArrayMesh] = {}
 ## A light to carry in the left hand. It hangs upright and lifts the arm while it is visible.
 var lantern: Node3D
 var _legs: Array[Node3D] = []
+var _skirts: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _gloves: Array[MeshInstance3D] = []
 var _rig: Skeleton3D
@@ -79,6 +83,7 @@ func dress(profile: Dictionary) -> void:
 	for child in get_children():
 		child.free()
 	_legs.clear()
+	_skirts.clear()
 	_arms.clear()
 	_gloves.clear()
 	_tool = -1
@@ -135,6 +140,7 @@ func dress(profile: Dictionary) -> void:
 func _put_on_clothes(profile: Dictionary) -> void:
 	var bare := []
 	var stockings := Garment.worn(profile, "bottom").is_stocking
+	var flared := Garment.worn(profile, "bottom").is_flared
 	for slot: String in Garment.slots:
 		var piece := Garment.worn(profile, slot)
 		bare.append_array(piece.bares)
@@ -142,9 +148,11 @@ func _put_on_clothes(profile: Dictionary) -> void:
 		if slot == "top" and profile.has("coat_color"):
 			color = Color(profile["coat_color"])
 		for part: Dictionary in piece.parts:
-			if stockings and part.has("sock"):
+			if stockings and part.has("sock") or flared and part.has("cuff"):
 				continue
-			_hang(Garment.model_of(part), Garment.paint(part, color), part["on"])
+			var worn := _hang(Garment.model_of(part), Garment.paint(part, color), part["on"])
+			if part.has("skirt"):
+				_skirts.append(worn)
 	var skin := GardenKit.painted(GardenKit.Finish.SKIN, Color.WHITE)
 	if "arms" in bare:
 		_hang(ARM, skin, "arms")
@@ -290,6 +298,8 @@ func sit(delta: float, look_pitch: float, look_yaw: float) -> void:
 	animate(delta, 0.0, look_pitch)
 	for side in 2:
 		_legs[side].rotation = Vector3(1.36, 0.0, 0.0)
+	# A skirt gathers on the lap, above the legs.
+	_fold_skirts(LAP)
 	_head.rotation.y = clampf(look_yaw, -1.1, 1.1)
 	if _wave_left <= 0.0:
 		for side in 2:
@@ -298,9 +308,16 @@ func sit(delta: float, look_pitch: float, look_yaw: float) -> void:
 		_pose_coat()
 
 
+func _fold_skirts(share: float) -> void:
+	for skirt in _skirts:
+		skirt.scale.y = share
+		skirt.position.y = WAIST * (1.0 - share)
+
+
 func animate(delta: float, speed: float, look_pitch: float) -> void:
 	if _legs.is_empty():
 		return
+	_fold_skirts(1.0)
 	_stride += delta * speed * STRIDE
 	_swing = lerpf(_swing, clampf(speed / 4.0, 0.0, 1.0), 1.0 - exp(-10.0 * delta))
 	var step := sin(_stride) * _swing

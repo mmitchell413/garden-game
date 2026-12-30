@@ -21,7 +21,7 @@ const AGAIN := 2.2
 static func gnomes() -> Array[Exhibit]:
 	var all: Array[Exhibit] = []
 	for hat in Garment.hats.size():
-		all.append(_gnome("Players", Garment.hats[hat]["name"], {"hat": hat, "top_dye": Garment.dyes("top").keys()[hat]}.merged(HEADS[hat % 3])))
+		all.append(_gnome("Players", Garment.hats[hat]["name"], {"hat": hat, "top_dye": Garment.dyes("top").keys()[hat % Garment.dyes("top").size()]}.merged(HEADS[hat % 3])))
 	for neighbor in Neighbor.all():
 		var look := neighbor.look.duplicate()
 		all.append(_gnome("Neighbors", "%s, %s" % [neighbor.title, neighbor.role], look, -1, 0.0, "", "data/neighbors.json"))

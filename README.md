@@ -63,7 +63,7 @@ cottage** to put a favorite on an easel by the door. Take as many photos as you 
 on this device across gardens and co-op games.
 
 Choose **Name & wardrobe** on the title screen, or open **Wardrobe** in the menu of the garden, to
-set your gnome's gender, hair, beard, hat, clothes and sunglasses. Everything goes together in any
+set your gnome's gender, hair, beard, hat, clothes, sunglasses and neckwear. Everything goes together in any
 combination, each in a color of its own, and friends see the change at once. Every gender can wear
 everything. Two friends in the same garden never wear the same hat, so you can tell each other apart.
 
@@ -621,18 +621,22 @@ remain separate so the character can relax, wave and grip tools.
 
 ### Adding clothes
 
-Everything a gnome can wear is listed in `data/clothes.json`: the hats, the slots (tops, pants, shoes
-and sunglasses), the dyes and the pieces. A new piece needs an entry there and models in
+Everything a gnome can wear is listed in `data/clothes.json`: the hats, the slots (tops, pants, shoes,
+sunglasses and neckwear), the dyes and the pieces. A new piece needs an entry there and models in
 `assets/models/clothes`, and then shows up in the wardrobe, in the gallery and for friends.
 `src/player/garment.gd` explains the parts. Add hats at the end of the list, because a gnome remembers
 the number of its hat.
 
 `tools/models/clothing.py` has the first pieces and the tools for the rest: `top()` makes a shirt or
 sweater with sleeves of any length that bend with the arms, and a piece says which skin it `bares`.
-`clothes_more.py` has the other tops, pants, shoes and sunglasses, and `hats.py` the hats. Paint cloth
+`clothes_more.py` has more of each and the sunglasses, `clothes_extra.py` the skirts, the neckwear and
+the newest pieces, and `hats.py` the hats. Paint cloth
 white so that dyes color it. Values above a half in the second UV channel take the trim color of the
 piece. A piece comes in its `dye`, which its picture shows. Pants that are `stockings` go down into
-the shoes, and any part of a shoe marked `sock` stays off with them. A trim about as bright as the dye turns brick red so that it still shows, unless the piece
+the shoes, and any part of a shoe marked `sock` stays off with them. Pants that are
+`flared` hide a `cuff` on a boot in the same way. A part marked `skirt` gathers on the lap when the
+gnome sits. Keep a skirt within .26 of the middle above the hem of a top, and neckwear outside the
+`NECK` outline in `clothes_extra.py`, so that they fit every top. A trim about as bright as the dye turns brick red so that it still shows, unless the piece
 `keeps_trim`. Then:
 
 1. Run the script, and `finish.py`, below, with `-- clothes`.

@@ -251,6 +251,34 @@ def knit_vest():
     m.save("clothes/knit_vest_collar")
 
 
+def hood_roll(m):
+    """A hood, folded down: a full roll of cloth that sags behind the neck."""
+    first = len(m.faces)
+
+    def hood(u, v):
+        a = -pi*(.5+1.26*(u-.5))
+        b = tau*v
+        back = max(0, cos(pi*(u-.5)*1.05))
+        full = .30+.70*back**1.3
+        c, q = cos(b), sin(b)
+        # A rolled rim above, and below it the bag of the hood, which hangs to a blunt point.
+        bag = max(0, -q)**1.2
+        # Both ends run out below the collar.
+        ends = min(1, (1-abs(2*u-1))/.20)**.6
+        thick = (.018+.034*full)*(.35+.65*ends)
+        r = .172+.012*ends+.028*full+thick*c*(1-.25*bag)+.012*full*(1-abs(c))*(1 if q > 0 else 0)
+        hang = .024+.022*full+.118*back**4*bag
+        y = .764-.012*back-.030*back**2*max(0, c)+(.022+.020*full if q > 0 else hang)*q
+        # The fold between them.
+        nip = exp(-((b-.12*pi+(tau if b > pi*1.5 else 0)*-1)/.24)**2)
+        r -= .016*full*nip
+        return (r*cos(a), y, -r*sin(a)*.98)
+    ends = sheet(m, 44, 30, hood, lambda u, v: paint(WHITE, 1.0+.04*sin(tau*v)-.26*exp(-((((v+.5) % 1)-.56)/.035)**2)*max(0, cos(pi*(u-.5)))**.5), True)
+    m.cap(ends[0][::-1])
+    m.cap(ends[-1])
+    outward(m, first)
+
+
 RAIN = [(rows_below(19), .306, .98), (.325, .303, 1), (.36, .297, 1), (.44, .286, 1), (.52, .275, 1), (.60, .262, 1), (.655, .249, 1), (.70, .222, .99), (.735, .184, .92)]
 
 
@@ -294,31 +322,7 @@ def raincoat():
             return (rr*cos(b), y0, -rr*sin(b)*.91)
         sheet(m, 10, 44, pocket, lambda u, v: paint(WHITE, 1.03-(.2 if .82 < sin(pi*u/2) < .93 else 0)-.12*u**14))
         outward_front(m, first)
-    # The hood, folded down: a full roll of cloth that sags behind the neck.
-    first = len(m.faces)
-
-    def hood(u, v):
-        a = -pi*(.5+1.26*(u-.5))
-        b = tau*v
-        back = max(0, cos(pi*(u-.5)*1.05))
-        full = .30+.70*back**1.3
-        c, q = cos(b), sin(b)
-        # A rolled rim above, and below it the bag of the hood, which hangs to a blunt point.
-        bag = max(0, -q)**1.2
-        # Both ends run out below the collar.
-        ends = min(1, (1-abs(2*u-1))/.20)**.6
-        thick = (.018+.034*full)*(.35+.65*ends)
-        r = .172+.012*ends+.028*full+thick*c*(1-.25*bag)+.012*full*(1-abs(c))*(1 if q > 0 else 0)
-        hang = .024+.022*full+.118*back**4*bag
-        y = .764-.012*back-.030*back**2*max(0, c)+(.022+.020*full if q > 0 else hang)*q
-        # The fold between them.
-        nip = exp(-((b-.12*pi+(tau if b > pi*1.5 else 0)*-1)/.24)**2)
-        r -= .016*full*nip
-        return (r*cos(a), y, -r*sin(a)*.98)
-    ends = sheet(m, 44, 30, hood, lambda u, v: paint(WHITE, 1.0+.04*sin(tau*v)-.26*exp(-((((v+.5) % 1)-.56)/.035)**2)*max(0, cos(pi*(u-.5)))**.5), True)
-    m.cap(ends[0][::-1])
-    m.cap(ends[-1])
-    outward(m, first)
+    hood_roll(m)
     m.save_trimmed("raincoat_flap")
 
     m = Model()
@@ -880,6 +884,34 @@ def outward_ring(m, first, side):
         m.faces[first:] = [f[::-1] for f in m.faces[first:]]
 
 
+def more_sunglasses():
+    def star(a):
+        # Five soft points, one of them up.
+        r = .064-.030*abs(((5*(a-pi/2)/tau+.5) % 1)-.5)**.8*1.74
+        return r*cos(a), r*sin(a)-.002
+    frames("glasses_star", star, bar=.0085, bridge_y=.012, hinge=.052)
+
+    def cat_eye(a):
+        c, s = cos(a), sin(a)
+        k = (abs(c)**2.6+abs(s)**2.6)**(-1/2.6)
+        u, v = .049*c*k, .033*s*k
+        up = max(0, u/.049)**2.4*max(0, .25+s)
+        return u*(1+.32*up)+.001, v+.034*up
+    frames("glasses_cat", cat_eye, bar=.0095, bridge_y=.012, hinge=.054)
+
+    def leaf(a):
+        # A beech leaf that points outward and up.
+        u, v = .060*cos(a), .038*sin(a)*(1-.55*abs(cos(a))**5)
+        return u*.93-v*.36, v*.93+u*.36
+    frames("glasses_leaf", leaf, bar=.0082, bridge_y=.0, hinge=.050)
+
+    def wing(a):
+        # The upper wing is the larger one.
+        r = .036+.034*max(0, cos(a-.80))**2.2+.020*max(0, cos(a+1.05))**5+.010*max(0, cos(a-pi))**2
+        return r*cos(a), r*sin(a)-.002
+    frames("glasses_butterfly", wing, bar=.0085, bridge_y=.006, hinge=.052)
+
+
 def sunglasses():
     frames("glasses_round", lambda a: (.047*cos(a), .047*sin(a)))
 
@@ -920,3 +952,4 @@ if __name__ == "__main__":
     rain_boots()
     curly_shoes()
     sunglasses()
+    more_sunglasses()

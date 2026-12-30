@@ -5,8 +5,9 @@ extends RefCounted
 ## A new one needs an entry there and its models in assets/models/clothes. Each part says what
 ## it hangs on: "body" bends with the arms like a coat, "torso" leans with the back, "head" sits
 ## in the frame of the head, and "arms" and "legs" are modeled for the right side and mirrored
-## for the left. A part takes the dye unless it has a "color" or is not "dyed" at all, and a "sock"
-## stays off with pants that are "stockings".
+## for the left. A part takes the dye unless it has a "color" or is not "dyed" at all. A "sock"
+## stays off with pants that are "stockings", and a "cuff" with "flared" ones. A "skirt" gathers on
+## the lap when its owner sits.
 ##
 ## Hats are a list of their own, because friends are told apart by the number of their hat.
 
@@ -24,7 +25,7 @@ static var _all: Dictionary[String, Garment] = {}
 
 var id := ""
 var title := ""
-## "top", "bottom", "shoes" or "glasses".
+## "top", "bottom", "shoes", "glasses" or "neck".
 var slot := ""
 ## The color it comes in, which its picture in the wardrobe shows.
 var dye := ""
@@ -35,6 +36,8 @@ var parts: Array = []
 var sleeve := ""
 ## Pants that reach into the shoes like stockings, so nobody sees a sock or a calf.
 var is_stocking := false
+## Pants that hang over the top of a boot.
+var is_flared := false
 
 
 static func all(in_slot := "") -> Array[Garment]:
@@ -91,6 +94,7 @@ static func _load() -> void:
 		piece.parts = entry["parts"]
 		piece.sleeve = entry.get("sleeve", "")
 		piece.is_stocking = entry.get("stockings", false)
+		piece.is_flared = entry.get("flared", false)
 		_all[piece_id] = piece
 
 
