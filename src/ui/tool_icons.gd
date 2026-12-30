@@ -23,6 +23,9 @@ const BIRD_START := 0
 const INSECT_START := 30
 const FISH_START := 66
 static var _wildlife: Image
+## See tools/icons/bake_clothes.gd.
+const CLOTHES := preload("res://assets/ui/clothes.png")
+static var _clothes: Image
 const FAUNA := preload("res://assets/ui/fauna.png")
 static var _fauna: Image
 
@@ -120,8 +123,18 @@ static func building(group: String, size := 44) -> Texture2D:
 	return CozyTheme.art(BUILDING[group], size)
 
 
-static func hat(index: int) -> Texture2D:
-	return _detail(Detail.TALL + index, 26)
+static func hat(index: int, size := 84) -> Texture2D:
+	if _clothes == null:
+		_clothes = CLOTHES.get_image()
+	return _cell("clothes:%d" % index, _clothes, index, size)
+
+
+## Null for no glasses, which have nothing to show.
+static func garment(piece: Garment, size := 84) -> Texture2D:
+	if piece.parts.is_empty():
+		return null
+	var shown := Garment.all().filter(func(other: Garment) -> bool: return not other.parts.is_empty())
+	return hat(Garment.hats.size() + shown.find(piece), size)
 
 
 static func ribbon(color: String, size := 48) -> Texture2D:

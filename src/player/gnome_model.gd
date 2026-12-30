@@ -8,20 +8,14 @@ const HAIR := preload("res://assets/models/gnome_hair.glb")
 const BRAIDS := preload("res://assets/models/gnome_braids.glb")
 const BUN := preload("res://assets/models/gnome_bun.glb")
 const RIBBONS := preload("res://assets/models/gnome_ribbons.glb")
-const TASSEL := preload("res://assets/models/gnome_tassel.glb")
 const BEARD := preload("res://assets/models/gnome_beard.glb")
+## The top of the hair, under a hat that leaves it open.
+const CROWN := preload("res://assets/models/clothes/hair_top.glb")
 const LASHES := preload("res://assets/models/clothes/lashes.glb")
 const ARM := preload("res://assets/models/clothes/arm.glb")
 const GLOVE_CUFF := preload("res://assets/models/clothes/glove_cuff.glb")
 const LEG := preload("res://assets/models/clothes/leg.glb")
 const FOOT := preload("res://assets/models/clothes/foot.glb")
-# Order matches GnomeProfile.HAT_COLORS.
-const HATS: Array[PackedScene] = [
-	preload("res://assets/models/gnome_hat_0.glb"),
-	preload("res://assets/models/gnome_hat_1.glb"),
-	preload("res://assets/models/gnome_hat_2.glb"),
-	preload("res://assets/models/gnome_hat_3.glb"),
-]
 const WAVE_SECONDS := 1.8
 const STROKE_SECONDS := 2.6
 const STRIDE := 5.2
@@ -126,13 +120,11 @@ func dress(profile: Dictionary) -> void:
 	elif hair == "bun":
 		GardenKit.part(_head, BUN, GardenKit.Finish.HAIR, hair_color)
 
-	var hat_shape := int(profile["hat"])
-	var hat := Color(profile["hat_color"]) if profile.has("hat_color") else GnomeProfile.HAT_COLORS[hat_shape]
-	GardenKit.part(_head, HATS[hat_shape], GardenKit.Finish.FELT, hat)
-	if hat_shape == 1:
-		GardenKit.part(_head, TASSEL, GardenKit.Finish.WOOL, Palette.CREAM)
-	elif hat_shape == 2:
-		GardenKit.part(_head, preload("res://assets/models/house/hat_band.glb"), GardenKit.Finish.WOOL, Palette.LINEN, Vector3(0, 0.268, 0))
+	var hat: Dictionary = Garment.hats[int(profile["hat"])]
+	if hat.get("open", false):
+		GardenKit.part(_head, CROWN, GardenKit.Finish.HAIR, hair_color)
+	for part: Dictionary in hat["parts"]:
+		_hang(Garment.model_of(part), Garment.paint(part, Garment.hat_color(profile)), "head").position.y = part.get("lift", 0.0)
 	Paint.shelter(self)
 	# Whatever was in hand stays there.
 	if held >= 0:
@@ -142,6 +134,7 @@ func dress(profile: Dictionary) -> void:
 
 func _put_on_clothes(profile: Dictionary) -> void:
 	var bare := []
+	var stockings := Garment.worn(profile, "bottom").is_stocking
 	for slot: String in Garment.slots:
 		var piece := Garment.worn(profile, slot)
 		bare.append_array(piece.bares)
@@ -149,42 +142,42 @@ func _put_on_clothes(profile: Dictionary) -> void:
 		if slot == "top" and profile.has("coat_color"):
 			color = Color(profile["coat_color"])
 		for part: Dictionary in piece.parts:
+			if stockings and part.has("sock"):
+				continue
 			_hang(Garment.model_of(part), Garment.paint(part, color), part["on"])
 	var skin := GardenKit.painted(GardenKit.Finish.SKIN, Color.WHITE)
 	if "arms" in bare:
 		_hang(ARM, skin, "arms")
 		_hang(GLOVE_CUFF, GardenKit.painted(GardenKit.Finish.LEATHER, Color.WHITE), "arms")
 	# Ankles show between trousers and sandals too.
-	if "legs" in bare or "feet" in bare:
+	if "legs" in bare or "feet" in bare and not stockings:
 		_hang(LEG, skin, "legs")
 	if "feet" in bare:
 		_hang(FOOT, skin, "legs")
 
 
-func _hang(model: PackedScene, surface: ShaderMaterial, on: String) -> void:
-	if on in ["arms", "legs"]:
-		var limbs := _arms if on == "arms" else _legs
-		for i in 2:
-			var side := -1.0 if i == 0 else 1.0
-			var worn := MeshInstance3D.new()
-			worn.mesh = GardenKit.mesh(model)
-			worn.material_override = surface
-			worn.scale.x = side
-			if on == "legs":
-				worn.rotation_degrees.y = -6.0 * side
-			limbs[i].add_child(worn)
-		return
+func _hang(model: PackedScene, surface: ShaderMaterial, on: String) -> MeshInstance3D:
 	var piece := MeshInstance3D.new()
 	piece.material_override = surface
-	if on == "torso":
-		piece.mesh = GardenKit.mesh(model)
-		_torso.add_child(piece)
-		return
-	piece.mesh = _skinned(model)
-	piece.skin = _skin
-	piece.skeleton = NodePath("..")
-	_rig.add_child(piece)
-	piece.set_instance_shader_parameter("flutter", 1.0)
+	if on == "body":
+		piece.mesh = _skinned(model)
+		piece.skin = _skin
+		piece.skeleton = NodePath("..")
+		_rig.add_child(piece)
+		piece.set_instance_shader_parameter("flutter", 1.0)
+		return piece
+	piece.mesh = GardenKit.mesh(model)
+	if on in ["torso", "head"]:
+		(_torso if on == "torso" else _head).add_child(piece)
+		return piece
+	var limbs := _arms if on == "arms" else _legs
+	for i in 2:
+		var worn := piece if i == 1 else piece.duplicate() as MeshInstance3D
+		worn.scale.x = -1.0 if i == 0 else 1.0
+		if on == "legs":
+			worn.rotation_degrees.y = -6.0 * worn.scale.x
+		limbs[i].add_child(worn)
+	return piece
 
 
 ## A top and its sleeves share one surface. Each arm has a half-turn shoulder bone so

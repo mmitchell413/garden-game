@@ -140,10 +140,9 @@ func _draw_players() -> void:
 		var at := project(DecorSpots.flat(gnome.position))
 		var radius := 10.0 if preview else 5.0
 		var profile := Session.roster[gnome.peer_id]
-		var hat: int = profile.hat
 		_players.draw_circle(at, radius + 1.5, CozyTheme.INK, true, -1.0, true)
 		_players.draw_circle(at, radius, CozyTheme.PAPER, true, -1.0, true)
-		_players.draw_circle(at, radius - 1.5, GnomeProfile.HAT_COLORS[hat], true, -1.0, true)
+		_players.draw_circle(at, radius - 1.5, Garment.hat_color(profile), true, -1.0, true)
 		if preview:
 			var initial := str(profile.name).left(1).to_upper()
 			var start := at + Vector2(-radius, 5.0)

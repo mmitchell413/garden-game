@@ -159,7 +159,7 @@ func _test_leaf_surfaces() -> void:
 func _test_gnome() -> void:
 	var model := GnomeModel.new()
 	var profiles: Array[Dictionary] = []
-	for i in GnomeProfile.HAT_COLORS.size():
+	for i in Garment.hats.size():
 		profiles.append(GnomeProfile.create("Gnome", i))
 	for neighbor in Neighbor.all():
 		profiles.append(neighbor.look)
@@ -167,12 +167,12 @@ func _test_gnome() -> void:
 		model.dress(profile)
 		var parts := model.find_children("*", "MeshInstance3D", true, false)
 		var meshes := parts.map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
-		_check(GardenKit.mesh(GnomeModel.HATS[profile["hat"]]) in meshes, "hat follows profile")
+		_check(GardenKit.mesh(_hat_model(profile["hat"])) in meshes, "hat follows profile")
 		_equal(GardenKit.mesh(GnomeModel.BEARD) in meshes, profile["beard"], "beard follows profile")
 		_equal(GardenKit.mesh(GnomeModel.BRAIDS) in meshes, profile.get("hair") == "braids", "braids follow profile")
 		_equal(GardenKit.mesh(GnomeModel.RIBBONS) in meshes, profile.get("hair") == "braids", "ties follow braids")
 		_equal(GardenKit.mesh(GnomeModel.BUN) in meshes, profile.get("hair") == "bun", "bun follows profile")
-		_equal(GardenKit.mesh(GnomeModel.TASSEL) in meshes, profile["hat"] == 1, "tassel follows floppy hat")
+		_equal(GardenKit.mesh(preload("res://assets/models/gnome_tassel.glb")) in meshes, profile["hat"] == 1, "tassel follows floppy hat")
 	_equal(model._rig.get_bone_count(), 5, "coat binds torso and both sleeves")
 	_test_clothes(model)
 	var coat := GnomeModel._skinned(Garment.model_of(Garment.find("wool_coat").parts[0])).surface_get_arrays(0)
@@ -282,14 +282,25 @@ func _test_clothes(model: GnomeModel) -> void:
 			if part["on"] == "body":
 				var arrays := GnomeModel._skinned(Garment.model_of(part)).surface_get_arrays(0)
 				_equal(Array(arrays[Mesh.ARRAY_BONES] as PackedInt32Array).max(), 4, "both sleeves of the %s bend" % piece.title)
+	for i in Garment.hats.size():
+		model.dress(GnomeProfile.create("Gnome", i))
+		var worn := model.find_children("*", "MeshInstance3D", true, false).map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
+		for part: Dictionary in Garment.hats[i]["parts"]:
+			_check(GardenKit.mesh(Garment.model_of(part)) in worn, "%s is all there" % Garment.hats[i]["name"])
+		_equal(GardenKit.mesh(GnomeModel.CROWN) in worn, i == 10, "hair shows on top only in a flower crown")
+	_equal(ToolIcons.CLOTHES.get_height(), 128 * ceili((Garment.hats.size() + Garment.all().size() - 1) / 8.0), "every piece has its picture")
 	for top in Garment.all("top"):
 		for bottom in Garment.all("bottom"):
 			for shoes in Garment.all("shoes"):
 				model.dress(GnomeProfile.create("Gnome", 0, {"top": top.id, "bottom": bottom.id, "shoes": shoes.id}))
 				var meshes := model.find_children("*", "MeshInstance3D", true, false).map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
-				_equal(GardenKit.mesh(GnomeModel.ARM) in meshes, top.id == "t_shirt", "arms are bare in a T-shirt")
+				_equal(GardenKit.mesh(GnomeModel.ARM) in meshes, "arms" in top.bares, "arms are bare under short sleeves")
 				_equal(GardenKit.mesh(GnomeModel.FOOT) in meshes, shoes.id == "sandals", "feet are bare in sandals")
-				_equal(GardenKit.mesh(GnomeModel.LEG) in meshes, bottom.id == "shorts" or shoes.id == "sandals", "legs show below shorts and above sandals")
+				_equal(GardenKit.mesh(GnomeModel.LEG) in meshes, bottom.id == "shorts" or shoes.id == "sandals" and not bottom.is_stocking, "legs show below shorts and above sandals")
+
+
+func _hat_model(hat: int) -> PackedScene:
+	return Garment.model_of(Garment.hats[hat]["parts"][0])
 
 
 func _test_wardrobe() -> void:
@@ -299,9 +310,10 @@ func _test_wardrobe() -> void:
 	Session.roster[77] = GnomeProfile.create("Bram", 1)
 	var menu := GardenMenu.new()
 	add_child(menu)
-	menu.open("game", "wardrobe")
+	menu.open("wardrobe", "tops")
 	var wardrobe := menu._wardrobe
 	_check(wardrobe._choices["hat"][1].disabled, "a friend's hat cannot be taken")
+	_equal(menu.SECTIONS.keys().find("wardrobe"), 4, "clothes have a section of their own")
 	wardrobe._choices["gender"]["woman"].pressed.emit()
 	wardrobe._choices["top"]["sweater"].pressed.emit()
 	wardrobe._choices["top_dye"]["rose"].pressed.emit()
@@ -318,12 +330,28 @@ func _test_wardrobe() -> void:
 	Session.change_look({"shoes": "sandals"})
 	own = Session.roster[Session.own_id()]
 	_equal([own["top"], own["bottom"], own["shoes"]], ["sweater", "shorts", "sandals"], "a change leaves everything else alone")
-	_check(wardrobe._hat_note.visible, "faded hats are explained")
-	var genders: Array = wardrobe._choices["gender"].values()
-	_equal(genders[0].get_node(genders[0].focus_neighbor_left), menu._rail_buttons["wardrobe"], "left of a row is the list of pages")
-	_equal(menu._back.get_node(menu._back.focus_neighbor_top), wardrobe._choices["shoes_dye"].values()[0], "up from the way out is the last row")
-	menu._enter_page()
-	_check(wardrobe._choices["gender"]["woman"].has_focus(), "the page starts at the first row")
+	_equal(wardrobe._choices["hat"][1].text, "On Bram", "a hat that is taken says by whom")
+	for id: String in Wardrobe.PAGES:
+		menu.open("wardrobe", id)
+		# A row of colors may stand above the pieces.
+		var keys: Array = wardrobe._keys[id].filter(func(key: String) -> bool: return not key.ends_with("_dye"))
+		var first: Control = wardrobe._choices[keys[0]].values()[0]
+		_equal(first.get_node(first.focus_neighbor_left), menu._rail_buttons[id], "left of a row on %s is the list of pages" % id)
+		var way_up: Control = menu._back.get_node(menu._back.focus_neighbor_top)
+		_check(way_up.is_visible_in_tree(), "up from the way out is on the page of %s" % id)
+		menu._enter_page()
+		_equal(get_viewport().gui_get_focus_owner(), wardrobe._choices[keys[0]][own[keys[0]]], "%s starts at what is worn" % id)
+	_check(not wardrobe._choices["glasses_dye"]["rose"].is_visible_in_tree(), "no glasses, no color")
+	wardrobe._choices["glasses"]["heart_glasses"].pressed.emit()
+	_check(wardrobe._choices["glasses_dye"]["rose"].is_visible_in_tree(), "frames come in colors")
+	_equal(Session.roster[Session.own_id()]["glasses_dye"], "cherry", "a piece comes in the color of its picture")
+	wardrobe._choices["top"]["raincoat"].pressed.emit()
+	wardrobe._choices["top"]["sweater"].pressed.emit()
+	_equal(Session.roster[Session.own_id()]["top_dye"], "rose", "and keeps the color picked for it")
+	wardrobe._choices["hat_dye"]["teal"].pressed.emit()
+	own = Session.roster[Session.own_id()]
+	_equal([own["glasses"], own["hat_dye"]], ["heart_glasses", "teal"], "glasses and the color of a hat reach the garden")
+	_equal(Garment.hat_color(own), Color(Garment.dyes("top")["teal"][1]), "and the hat is dyed")
 	var gnome := GnomeModel.new()
 	add_child(gnome)
 	gnome.dress(own)
@@ -344,7 +372,7 @@ func _test_painted_materials() -> void:
 	var coat := Color("5f6b45")
 	var sleeve := GardenKit.part(root, GardenKit.SLEEVE, GardenKit.Finish.WOOL, coat)
 	var second := GardenKit.part(root, Garment.model_of(Garment.find("wool_coat").parts[0]), GardenKit.Finish.WOOL, coat)
-	var felt := GardenKit.part(root, GnomeModel.HATS[0], GardenKit.Finish.FELT, coat)
+	var felt := GardenKit.part(root, _hat_model(0), GardenKit.Finish.FELT, coat)
 	_check(sleeve.material_override == second.material_override, "matching wool shares a material")
 	_check(sleeve.material_override != felt.material_override, "felt keeps its own brushwork")
 	var can := ToolModel.create(Garden.Tool.CAN)
@@ -1349,7 +1377,7 @@ func _test_shared_stock() -> void:
 	market.seeds[red] = 4
 	market.seeds["lettuce"] = 0
 	market.seeds[mystery] = 2
-	menu.open("game", "wardrobe")
+	menu.open("wardrobe", "tops")
 	menu.close()
 	menu.remember_packet(red)
 	menu.open("inventory", menu.inventory_for(Garden.Tool.TROWEL, red))

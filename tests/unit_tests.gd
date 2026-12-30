@@ -70,7 +70,7 @@ func _test_clock() -> void:
 func _test_profile_sanitizing() -> void:
 	var profile := GnomeProfile.sanitize({"name": "  " + "x".repeat(5000), "hat": 99, "top": "crown", "bottom": "boots", "top_dye": 7, "hair": []})
 	_equal(profile["name"].length(), GnomeProfile.MAX_NAME_LENGTH, "long name is cut")
-	_equal(profile["hat"], GnomeProfile.HAT_COLORS.size() - 1, "hat stays in range")
+	_equal(profile["hat"], Garment.hats.size() - 1, "hat stays in range")
 	_equal([profile["top"], profile["bottom"], profile["top_dye"], profile["hair"]], ["wool_coat", "trousers", "olive", "short"], "only clothes that exist, each in its own slot")
 	var dressed := GnomeProfile.create("Moss", 1, {"gender": "woman", "top": "t_shirt", "top_dye": "sky", "shoes": "sandals"})
 	_equal(GnomeProfile.sanitize(dressed), dressed, "a finished look passes unchanged")

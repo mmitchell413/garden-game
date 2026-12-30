@@ -20,8 +20,8 @@ const AGAIN := 2.2
 
 static func gnomes() -> Array[Exhibit]:
 	var all: Array[Exhibit] = []
-	for hat in GnomeProfile.HAT_NAMES.size():
-		all.append(_gnome("Players", GnomeProfile.HAT_NAMES[hat], {"hat": hat, "top_dye": Garment.dyes("top").keys()[hat]}.merged(HEADS[hat % 3])))
+	for hat in Garment.hats.size():
+		all.append(_gnome("Players", Garment.hats[hat]["name"], {"hat": hat, "top_dye": Garment.dyes("top").keys()[hat]}.merged(HEADS[hat % 3])))
 	for neighbor in Neighbor.all():
 		var look := neighbor.look.duplicate()
 		all.append(_gnome("Neighbors", "%s, %s" % [neighbor.title, neighbor.role], look, -1, 0.0, "", "data/neighbors.json"))
@@ -57,7 +57,7 @@ static func _gnome(group: String, title: String, look: Dictionary, tool := -1, s
 		if now.tool == Garden.Tool.CAN and gnome.is_inside_tree():
 			# As GardenView does when somebody waters.
 			gnome.add_child(GardenView.SHOWER.new(gnome.watering_can(), Vector3(0.0, 0.0, -1.1)))
-	var hats: Array = GnomeProfile.HAT_NAMES
+	var hats := Garment.hats.map(func(hat: Dictionary) -> String: return hat["name"])
 	var made := Exhibit.of(group, title, note, func() -> Node3D:
 		var gnome := GnomeModel.new()
 		dress.call(gnome)

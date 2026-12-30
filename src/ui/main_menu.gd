@@ -13,7 +13,7 @@ const LOGO := preload("res://assets/ui/brand/logo.png")
 ## The widest the logo is drawn, and the space kept around it.
 const LOGO_WIDTH := 960.0
 const LOGO_MARGIN := 32.0
-const WARDROBE_SIZE := Vector2(1080.0, 760.0)
+const WARDROBE_SIZE := Vector2(1080.0, 828.0)
 
 var _name_edit := LineEdit.new()
 var _address_edit := LineEdit.new()
@@ -221,6 +221,7 @@ func _make_wardrobe_card(parent: Control) -> void:
 	column.add_theme_constant_override("separation", 12)
 	_wardrobe_card.add_child(column)
 	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 16)
 	column.add_child(header)
 	header.add_child(CozyTheme.heading("My gnome", 32))
 	_name_edit.accessibility_name = "Gnome name"
@@ -232,6 +233,7 @@ func _make_wardrobe_card(parent: Control) -> void:
 	header.add_child(_name_edit)
 	header.add_spacer(false)
 	header.add_child(CozyTheme.heading("Changes save as you go.", 20))
+	_wardrobe.with_tabs = true
 	column.add_child(_wardrobe)
 	var done := CozyTheme.button("Done", _close_wardrobe)
 	column.add_child(done)

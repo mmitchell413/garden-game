@@ -39,7 +39,7 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | T | Let an hour pass (host only, a preview control) |
 | Esc | Friends, settings, all keys and the way out. Esc also closes any page |
 
-Inside the menu, **1 to 5** change section and **Q** and **E** turn the pages. On a controller,
+Inside the menu, **1 to 6** change section and **Q** and **E** turn the pages. On a controller,
 LB and RB change section, and LT and RT turn the pages.
 
 Press **V** or the controller’s **B** button while exploring to switch views. The game remembers
@@ -62,8 +62,8 @@ fill the flower stamps. Choose a stamp to revisit its newest photo. Use **Frame 
 cottage** to put a favorite on an easel by the door. Take as many photos as you like. They stay
 on this device across gardens and co-op games.
 
-Choose **Name & wardrobe** on the title screen, or **Game → My gnome** in the garden, to
-set your gnome's gender, hair, beard, hat and clothes. Tops, bottoms and shoes go together in any
+Choose **Name & wardrobe** on the title screen, or open **Wardrobe** in the menu of the garden, to
+set your gnome's gender, hair, beard, hat, clothes and sunglasses. Everything goes together in any
 combination, each in a color of its own, and friends see the change at once. Every gender can wear
 everything. Two friends in the same garden never wear the same hat, so you can tell each other apart.
 
@@ -621,15 +621,25 @@ remain separate so the character can relax, wave and grip tools.
 
 ### Adding clothes
 
-Everything a gnome can wear is listed in `data/clothes.json`: the slots, the dyes and the pieces.
-A new piece needs an entry there and models in `assets/models/clothes`, and then shows up in the
-wardrobe, in the gallery and for friends. `src/player/garment.gd` explains the parts.
+Everything a gnome can wear is listed in `data/clothes.json`: the hats, the slots (tops, pants, shoes
+and sunglasses), the dyes and the pieces. A new piece needs an entry there and models in
+`assets/models/clothes`, and then shows up in the wardrobe, in the gallery and for friends.
+`src/player/garment.gd` explains the parts. Add hats at the end of the list, because a gnome remembers
+the number of its hat.
 
-`tools/models/clothing.py` builds the models. `top()` makes a shirt or sweater with sleeves of any
-length that bend with the arms, and a piece says which skin it `bares`. Paint cloth white so that
-dyes color it. Values above a half in the second UV channel take the trim color of the piece. Run
-the script and then `finish.py`, below, with `-- clothes`. Raise `PROTOCOL` in
-`src/net/session.gd` when you add pieces, because older versions would not know them.
+`tools/models/clothing.py` has the first pieces and the tools for the rest: `top()` makes a shirt or
+sweater with sleeves of any length that bend with the arms, and a piece says which skin it `bares`.
+`clothes_more.py` has the other tops, pants, shoes and sunglasses, and `hats.py` the hats. Paint cloth
+white so that dyes color it. Values above a half in the second UV channel take the trim color of the
+piece. A piece comes in its `dye`, which its picture shows. Pants that are `stockings` go down into
+the shoes, and any part of a shoe marked `sock` stays off with them. A trim about as bright as the dye turns brick red so that it still shows, unless the piece
+`keeps_trim`. Then:
+
+1. Run the script, and `finish.py`, below, with `-- clothes`.
+2. Turn off `meshes/generate_lods` in the import settings of a model with stripes, checks or another
+   pattern in the trim color. Godot's simpler versions smear it.
+3. Run `godot --path . res://tools/icons/bake_clothes.tscn` for the pictures in the wardrobe.
+4. Raise `PROTOCOL` in `src/net/session.gd`, because older versions would not know the piece.
 
 ### Rebuilding the sculpted models
 

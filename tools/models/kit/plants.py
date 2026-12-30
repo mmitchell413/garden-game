@@ -124,8 +124,9 @@ def tuft(m, root, reach, height, count, width=.02, colors=LEAF, start=0):
               normal=unit((cos(a), .6, sin(a))), distant=True)
 
 
-def petals(m, at, facing, r, count, color, eye=None, wide=.62, cup=.25, start=0.0, notch=.0, rows=4, columns=3, eye_r=.2, deep=None):
-    """An open flower with separate, overlapping petals around its eye. For one that is seen close, use rows=10, columns=8."""
+def petals(m, at, facing, r, count, color, eye=None, wide=.62, cup=.25, start=0.0, notch=.0, rows=4, columns=3, eye_r=.2, deep=None, outward=False):
+    """An open flower with separate, overlapping petals around its eye. "outward" shows the pale side of the petals
+    to whoever looks at the flower, which older models do not have. For one that is seen close, use rows=10, columns=8."""
     first = len(m.points)
     facing = unit(facing)
     side, over = aim(facing)
@@ -140,7 +141,7 @@ def petals(m, at, facing, r, count, color, eye=None, wide=.62, cup=.25, start=0.
             reach = r*lean*(.08+.92*u)*(1-.13*s*s*u-notch*(1-abs(s))*u*u)
             w = r*wide*sin(pi*min(1, .13+.72*u))**.8*s
             return add(at, mul(out, reach), mul(along, w), mul(facing, r*(cup*u*u+.09*u*s*s+.05*s)))
-        sheet(m, rows, columns, place, lambda u, v: mul(mix(throat, base, smooth(.1, .5, u)), .88+.18*u-.07*(1-abs(2*v-1))), False, back=r*.035)
+        sheet(m, rows, columns, (lambda u, v: place(u, 1-v)) if outward else place, lambda u, v: mul(mix(throat, base, smooth(.1, .5, u)), .88+.18*u-.07*(1-abs(2*v-1))), False, back=r*.035)
     if eye:
         m.profile(at, [(r*.01, r*eye_r, .8), (r*.12, r*eye_r*.75, 1.05), (r*.16, r*.01, 1.05)], eye, 7, facing, ref=side, caps=False)
     plainly(m, first)
