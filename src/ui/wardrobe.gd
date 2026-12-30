@@ -9,18 +9,20 @@ extends HBoxContainer
 signal turned
 
 ## Page -> its name. All but the first belong to a slot, or to the hats.
-const PAGES := {"style": "Style", "hats": "Hats", "tops": "Tops", "bottoms": "Pants", "shoes": "Shoes", "glasses": "Sunglasses"}
-const SLOTS := {"tops": "top", "bottoms": "bottom", "shoes": "shoes", "glasses": "glasses"}
+const PAGES := {"style": "Style", "hats": "Hats", "tops": "Tops", "bottoms": "Pants & skirts", "shoes": "Shoes", "glasses": "Sunglasses", "neck": "Neckwear"}
+const SLOTS := {"tops": "top", "bottoms": "bottom", "shoes": "shoes", "glasses": "glasses", "neck": "neck"}
 const VIEWS := {
 	"style": GnomePortrait.Part.ALL, "hats": GnomePortrait.Part.HEAD, "tops": GnomePortrait.Part.BODY,
 	"bottoms": GnomePortrait.Part.LEGS, "shoes": GnomePortrait.Part.LEGS, "glasses": GnomePortrait.Part.HEAD,
+	"neck": GnomePortrait.Part.HEAD,
 }
 const LABEL_WIDTH := 108.0
 const WORD_HEIGHT := 46.0
 ## Small enough for twelve dyes in a row.
 const SWATCH := Vector2(37.0, 36.0)
-const TILE := Vector2(154.0, 118.0)
-const PICTURE := 72
+## Five in a row.
+const TILE := Vector2(125.0, 116.0)
+const PICTURE := 70
 const PORTRAIT := Vector2(330.0, 360.0)
 ## What the choices need beside the portrait, which gets narrower on a small screen.
 const CHOICES_WIDTH := 700.0
@@ -167,6 +169,8 @@ func refresh() -> void:
 	for i: int in _choices["hat"]:
 		var hat: Button = _choices["hat"][i]
 		hat.disabled = Session.is_hat_taken(i)
+		# Friends may have long names.
+		hat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if hat.disabled else TextServer.AUTOWRAP_OFF
 		hat.text = "On " + _wearer(i) if hat.disabled else String(Garment.hats[i]["name"])
 		hat.tooltip_text = "%s is wearing the %s." % [_wearer(i), String(Garment.hats[i]["name"]).to_lower()] if hat.disabled else ""
 		hat.accessibility_name = hat.tooltip_text if hat.disabled else hat.text
@@ -186,7 +190,7 @@ func focus_first() -> void:
 
 
 ## Keeps the arrow keys on the page. Left of a row is "before", or nothing without one, and
-## the way up from "below" is the last row.
+## the way up from "below" is what is worn in the last row.
 func connect_focus(before: Control, below: Control) -> void:
 	_before = before
 	_below = below
@@ -211,11 +215,11 @@ func _join_focus() -> void:
 			button.focus_neighbor_right = button.get_path_to(right)
 			if with_tabs and is_zero_approx(button.position.y) and not last:
 				button.focus_neighbor_top = button.get_path_to(_tabs[page])
-		last = row[0]
+		last = _choices[key].get(_profile.get(key), row[0])
 	_below.focus_neighbor_top = _below.get_path_to(last)
 
 
-## There is nothing to color on no glasses.
+## There is nothing to color on no glasses, or on acorns.
 func _is_dye_hidden(key: String) -> bool:
 	var slot := key.trim_suffix("_dye")
 	return slot != key and Garment.slots.has(slot) and not Garment.worn(_profile, slot).takes_dye()
@@ -255,6 +259,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ids := PAGES.keys()
 		show_page(ids[posmod(ids.find(page) + step, ids.size())])
 		focus_first()
+		# A new page only knows how long it is after a moment, and what is worn may be far down.
+		for frame in 2:
+			await get_tree().process_frame
+		var worn := get_viewport().gui_get_focus_owner()
+		if worn and scroll.is_ancestor_of(worn):
+			scroll.ensure_control_visible(worn)
 
 
 func _show() -> void:
@@ -328,8 +338,8 @@ func _add_dyes(row: Control, key: String, dyes: Dictionary, thing: String) -> vo
 
 func _add_tiles(rows: Control) -> HFlowContainer:
 	var tiles := HFlowContainer.new()
-	tiles.add_theme_constant_override("h_separation", 9)
-	tiles.add_theme_constant_override("v_separation", 9)
+	tiles.add_theme_constant_override("h_separation", 5)
+	tiles.add_theme_constant_override("v_separation", 7)
 	rows.add_child(tiles)
 	return tiles
 
@@ -344,9 +354,15 @@ func _add_tile(tiles: Control, key: String, value: Variant, title: String, pictu
 	tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	tile.custom_minimum_size = TILE
 	tile.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	tile.add_theme_font_size_override("font_size", 17)
-	tile.add_theme_constant_override("h_separation", 2)
+	tile.add_theme_font_size_override("font_size", 16)
 	tiles.add_child(tile)
+	# Names get almost the whole width.
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var box := tile.get_theme_stylebox(state).duplicate()
+		box.content_margin_left = 3.0
+		box.content_margin_right = 3.0
+		tile.add_theme_stylebox_override(state, box)
+	tile.add_theme_constant_override("h_separation", 2)
 	_choices[key][value] = tile
 
 

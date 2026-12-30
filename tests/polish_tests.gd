@@ -287,8 +287,8 @@ func _test_clothes(model: GnomeModel) -> void:
 		var worn := model.find_children("*", "MeshInstance3D", true, false).map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
 		for part: Dictionary in Garment.hats[i]["parts"]:
 			_check(GardenKit.mesh(Garment.model_of(part)) in worn, "%s is all there" % Garment.hats[i]["name"])
-		_equal(GardenKit.mesh(GnomeModel.CROWN) in worn, i == 10, "hair shows on top only in a flower crown")
-	_equal(ToolIcons.CLOTHES.get_height(), 128 * ceili((Garment.hats.size() + Garment.all().size() - 1) / 8.0), "every piece has its picture")
+		_equal(GardenKit.mesh(GnomeModel.CROWN) in worn, Garment.hats[i].get("open", false), "hair shows on top only in a wreath")
+	_equal(ToolIcons.CLOTHES.get_height(), 128 * ceili((Garment.hats.size() + Garment.all().filter(func(piece: Garment) -> bool: return not piece.parts.is_empty()).size()) / 8.0), "every piece has its picture")
 	for top in Garment.all("top"):
 		for bottom in Garment.all("bottom"):
 			for shoes in Garment.all("shoes"):
@@ -296,7 +296,25 @@ func _test_clothes(model: GnomeModel) -> void:
 				var meshes := model.find_children("*", "MeshInstance3D", true, false).map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
 				_equal(GardenKit.mesh(GnomeModel.ARM) in meshes, "arms" in top.bares, "arms are bare under short sleeves")
 				_equal(GardenKit.mesh(GnomeModel.FOOT) in meshes, shoes.id == "sandals", "feet are bare in sandals")
-				_equal(GardenKit.mesh(GnomeModel.LEG) in meshes, bottom.id == "shorts" or shoes.id == "sandals" and not bottom.is_stocking, "legs show below shorts and above sandals")
+				_equal(GardenKit.mesh(GnomeModel.LEG) in meshes, "legs" in bottom.bares or shoes.id == "sandals" and not bottom.is_stocking, "legs show below shorts and skirts and above sandals")
+	model.dress(GnomeProfile.create("Gnome", 0, {"top": "sundress", "bottom": "pleated_skirt"}))
+	_equal(model._skirts.size(), 1, "a dress hides the skirt below it")
+	model.dress(GnomeProfile.create("Gnome", 0, {"bottom": "pleated_skirt"}))
+	_equal(model._skirts.size(), 2, "a skirt and its pin hang from the waist")
+	model.sit(0.0, 0.0, 0.0)
+	_check(model._skirts.all(func(skirt: Node3D) -> bool: return skirt.scale.y < 0.6), "skirts gather on the lap")
+	model.animate(0.0, 0.0, 0.0)
+	_check(model._skirts.all(func(skirt: Node3D) -> bool: return is_equal_approx(skirt.scale.y, 1.0)), "and fall back on standing up")
+	var tail := GardenKit.mesh(preload("res://assets/models/clothes/scarf_nape.glb"))
+	for top: String in ["sweater", "hoodie"]:
+		model.dress(GnomeProfile.create("Gnome", 0, {"top": top, "neck": "scarf"}))
+		var meshes := model.find_children("*", "MeshInstance3D", true, false).map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
+		_equal(tail in meshes, top == "sweater", "a hood covers the back of a scarf")
+	var fleece := GardenKit.mesh(preload("res://assets/models/clothes/winter_boot_fleece.glb"))
+	for bottom: String in ["trousers", "flared_jeans"]:
+		model.dress(GnomeProfile.create("Gnome", 0, {"bottom": bottom, "shoes": "winter_boots"}))
+		var meshes := model.find_children("*", "MeshInstance3D", true, false).map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
+		_equal(fleece in meshes, bottom == "trousers", "a fleece cuff stays off under flared pants")
 
 
 func _hat_model(hat: int) -> PackedScene:
@@ -341,10 +359,13 @@ func _test_wardrobe() -> void:
 		_check(way_up.is_visible_in_tree(), "up from the way out is on the page of %s" % id)
 		menu._enter_page()
 		_equal(get_viewport().gui_get_focus_owner(), wardrobe._choices[keys[0]][own[keys[0]]], "%s starts at what is worn" % id)
+	menu.open("wardrobe", "glasses")
 	_check(not wardrobe._choices["glasses_dye"]["rose"].is_visible_in_tree(), "no glasses, no color")
 	wardrobe._choices["glasses"]["heart_glasses"].pressed.emit()
 	_check(wardrobe._choices["glasses_dye"]["rose"].is_visible_in_tree(), "frames come in colors")
 	_equal(Session.roster[Session.own_id()]["glasses_dye"], "cherry", "a piece comes in the color of its picture")
+	wardrobe._choices["neck"]["scarf"].pressed.emit()
+	_equal(Session.roster[Session.own_id()]["neck"], "scarf", "a scarf reaches the garden")
 	wardrobe._choices["top"]["raincoat"].pressed.emit()
 	wardrobe._choices["top"]["sweater"].pressed.emit()
 	_equal(Session.roster[Session.own_id()]["top_dye"], "rose", "and keeps the color picked for it")

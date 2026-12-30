@@ -122,7 +122,7 @@ def top(name, edge, body, collar, sleeve, fold, trim, sleeve_trim, extra=None,
 
 
 def sleeve_fold(name, a, d):
-    if name in ("t_shirt", "checked_shirt", "apron_shirt"):
+    if name in ("t_shirt", "checked_shirt", "apron_shirt", "sundress", "flower_blouse"):
         return .022 * sin(3 * a + d * 30) * min(1, max(0, (.158 - d) / .05))
     if name in ("sweater", "knit_vest", "striped_jersey") and d > .2:
         return (.03 if name == "sweater" else .015) * cos(20 * a)

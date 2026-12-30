@@ -129,7 +129,7 @@ static func hat(index: int, size := 84) -> Texture2D:
 	return _cell("clothes:%d" % index, _clothes, index, size)
 
 
-## Null for no glasses, which have nothing to show.
+## Null for no glasses and a bare neck, which have nothing to show.
 static func garment(piece: Garment, size := 84) -> Texture2D:
 	if piece.parts.is_empty():
 		return null

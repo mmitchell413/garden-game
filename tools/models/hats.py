@@ -5,11 +5,12 @@ A hat is modeled in the frame of the head. Its band sits at about y .17 with a r
 higher over the brow, and has to cover the top of the hair. What takes the dye is painted white.
 A hat that leaves the crown of the head open needs "open" in its entry, which adds hair there.
 """
-from math import cos, exp, pi, sin, sqrt, tau
+from math import atan2, cos, exp, pi, sin, sqrt, tau
 
 from clothing import WHITE, Garment
-from kit.core import GOLDEN, O, X, Y, Z, Model, add, finer, mix, mul, paint, smooth, sub, unit
+from kit.core import GOLDEN, O, X, Y, Z, Model, add, cross, finer, mix, mul, paint, smooth, sub, unit
 from kit.palette import CREAM
+from kit.place import bend
 from kit.plants import blade, petals
 from kit.shapes import ball, hoop, sheet
 
@@ -421,6 +422,322 @@ def bucket_hat():
     m.save("clothes/hat_bucket_eyelets")
 
 
+def crown(low=.155):
+    """The lower edge of a close cap, turned in below the hair."""
+    return [(low, .205, .5), (low-.005, .232, .72), (low-.002, .25, .92), (low+.013, .258, 1), (low+.045, .2595, 1)]
+
+
+def star_at(u, v, size, turn=0.0):
+    """Above a half inside a five-pointed star around (0, 0)."""
+    a = (5*(atan2(u, v)+turn)/tau) % 1
+    edge = size*(1-1.05*min(a, 1-a))
+    return .5+(edge-sqrt(u*u+v*v))/size*1.6
+
+
+def strawberry_hat():
+    """A ripe strawberry with its leaves on."""
+    m = Garment()
+    rows = crown()+[(.24, .274, 1), (.285, .281, 1), (.33, .272, 1.02), (.37, .246, 1.03), (.402, .204, 1.04), (.424, .150, 1.04), (.436, .090, 1), (.438, .040, .96), (.437, .006, .95)]
+    seeds = []
+    for i in range(74):
+        h = .205+.215*((i+.5)/74)**.85
+        a = i*GOLDEN
+        k = next(j for j in range(1, len(rows)) if rows[j][0] >= h)
+        (y0, r0, _), (y1, r1, _) = rows[k-1:k+1]
+        seeds.append((a, h, r0+(r1-r0)*(h-y0)/max(1e-6, y1-y0), unit((cos(a)*(y1-y0), r0-r1, -sin(a)*(y1-y0)))))
+
+    def dimpled(t, i, y, r):
+        # The flesh swells between the seeds.
+        near = min((((t-a+pi) % tau-pi)*max(.05, r))**2+(y-h)**2 for a, h, _, _ in seeds)
+        return -.030*exp(-near/.00016)*(y > .19), 0, -.17*exp(-near/.00022)*(y > .19)
+    turned(m, rows, dimpled, n=150, steps=3)
+    m.save("clothes/hat_strawberry")
+
+    m = Model()
+    for a, h, r, out in seeds:
+        settle = tilt(a, -r*sin(a))*max(0, 1-max(0, h-.2)/.238)
+        at = add((r*cos(a), h+settle, -r*sin(a)), mul(out, -.0045))
+        along = unit(sub(Y, mul(out, out[1])))
+        m.sweep([(add(at, mul(along, -.010)), .0015, .9), (add(at, mul(along, -.003)), .0062, 1), (add(at, mul(along, .005)), .0045, 1), (add(at, mul(along, .011)), .0010, 1)], "f0cf83", 8, X if abs(out[0]) < .8 else Z)
+    # A ruff of leaves that arch out and droop over the top.
+    for k in range(9):
+        a = tau*k/9+.15*sin(3*k)
+        long = .205+.022*sin(5*k)
+        out = (cos(a), 0, -sin(a))
+        root = add((0, .436, 0), mul(out, .012))
+        tip = add((0, .372, 0), mul(out, long))
+        blade(m, root, tip, .062, ("6f9450", "7fa35a", "628646")[k % 3], up=unit(add(Y, mul(out, .35))), curl=.30, fold=.2, veins=5, rows=10, columns=6)
+    m.sweep([((0, .430, 0), .026, .8), ((0, .448, 0), .0165, .92), ((.003, .475, .001), .0135, 1), ((.012, .503, .004), .0135, 1.03), ((.026, .526, .006), .0165, 1.05), ((.029, .530, .006), .012, 1.05)], "7d9a55", 16, Z, soften=True)
+    m.regions = {}
+    m.save("clothes/hat_strawberry_leaves")
+
+
+def bellflower_hat():
+    """A bluebell worn upside down."""
+    m = Garment()
+    rows = [(.196, .205, .5), (.186, .236, .62), (.178, .270, .72), (.176, .305, .80), (.182, .338, .86), (.192, .360, .92), (.203, .371, 1.02), (.210, .366, 1.06), (.206, .345, 1.04), (.202, .310, 1.02), (.206, .278, 1), (.222, .258, 1), (.25, .251, 1),
+            (.29, .243, 1), (.33, .230, 1.01), (.37, .209, 1.02), (.405, .180, 1.02), (.435, .143, 1.01), (.458, .102, 1), (.472, .058, .97), (.476, .006, .95)]
+
+    def petal_(t, i, y, r):
+        # Six petals grown together, whose tips curl up around the brim.
+        k = cos(6*(t-pi/2))
+        edge = smooth(.27, .37, r)
+        rib = exp(-((((6*(t-pi/2)/tau+.5) % 1)-.5)/.05)**2)
+        seam = exp(-((((6*(t-pi/2)/tau) % 1)-.5)/.06)**2)
+        body = min(1, r/.12)
+        return (.105*k*edge+(.012*rib-.030*seam)*body, (.040*(.5+.5*k)**1.5-.012)*edge, (.05*rib-.13*seam)*body)
+    turned(m, rows, petal_, n=144, steps=2)
+    m.save("clothes/hat_bellflower")
+    m = Model()
+    for k in range(6):
+        a = tau*(k+.5)/6
+        out = (cos(a), 0, -sin(a))
+        blade(m, add((0, .478, 0), mul(out, .01)), add((0, .400, 0), mul(out, .197)), .030, ("7b9a55", "6d8d4b")[k % 2], up=unit(add(Y, mul(out, .9))), curl=.14, fold=.2, veins=3, rows=10, columns=5)
+    m.sweep([((0, .470, 0), .040, .8), ((0, .490, 0), .023, .92), ((.004, .520, .002), .0155, 1), ((.022, .556, .006), .014, 1.02), ((.056, .580, .012), .014, 1.04), ((.090, .578, .016), .0155, 1.05), ((.098, .574, .016), .011, 1.05)], "7b9a55", 16, Z, soften=True)
+    m.regions = {}
+    m.save("clothes/hat_bellflower_stalk")
+
+
+def pumpkin_hat():
+    m = Garment()
+
+    def ribbed(t, i, y, r):
+        k = abs(cos(5*t+.3))
+        soft = min(1, r/.14)*smooth(.158, .21, y)
+        return (.085*k**.7-.045)*soft, 0, (.13*k**.6-.11)*min(1, r/.10)*smooth(.15, .20, y)+.02*sin(23*t+40*y)*soft
+    turned(m, crown()+[(.235, .284, 1), (.275, .302, 1), (.315, .300, 1.01), (.350, .278, 1.03), (.377, .238, 1.04), (.394, .186, 1.02), (.398, .130, .97), (.390, .080, .88), (.380, .040, .78), (.376, .006, .7)], ribbed, n=160, steps=2)
+    m.save("clothes/hat_pumpkin")
+    m = Model()
+    # A ridged stalk, a leaf and a tendril.
+    m.sweep([((0, .372, 0), .066, .72), ((0, .392, 0), .043, .86), ((.002, .418, .001), .030, .96), ((.010, .450, .004), .0255, 1), ((.028, .482, .008), .026, 1.03), ((.050, .505, .010), .030, 1.06), ((.056, .510, .010), .024, 1.10)], "8a9356", 30, Z, soften=True,
+            deform=lambda p, a, i, c: (p, mul(c, 1+.16*cos(6*a+i*.25))))
+    blade(m, (-.02, .392, -.030), (-.175, .392, -.165), .058, "76964f", up=unit((-.3, 1, -.3)), curl=.18, fold=.18, veins=5, teeth=.18, rows=14, columns=8)
+    curl = []
+    for k in range(44):
+        t = k/43
+        a = 5.2*pi*t
+        r = .024*(1-.35*t)
+        curl.append(((.030+.115*t+r*cos(a)*.35, .424-.014*t+r*sin(a), -.030-.110*t+r*cos(a)*.8), .0050-.0026*t, .95))
+    m.sweep(curl, "8aa65c", 8, Y)
+    m.regions = {}
+    m.save("clothes/hat_pumpkin_leaf")
+
+
+def kerchief():
+    """A dotted cloth over the hair, knotted at the back."""
+    m = Garment()
+    rows = [(.160, .222, .5), (.152, .240, .7), (.152, .252, .92), (.162, .2575, 1.04), (.172, .2565, .90), (.18, .2575, 1), (.21, .256, 1), (.24, .247, 1), (.268, .228, 1.01), (.292, .197, 1.02), (.310, .155, 1.03), (.321, .108, 1.03), (.327, .058, 1.02), (.328, .006, 1.02)]
+
+    def cloth(t, i, y, r):
+        back = max(0, -sin(t))
+        low = max(0, 1-(y-.15)/.15)
+        # Folds run towards the knot.
+        pull = sin(9*t)*exp(-((t-1.5*pi)/.7)**2)*smooth(.33, .2, y)
+        return .026*pull+.030*back**2*low+.006*sin(5*t+30*y)*min(1, r/.1), -.085*back**2.5*low, .05*pull
+
+    # How far each height is from the brim, along the cloth, so that the dots stay round on top.
+    way = [(rows[4][0], 0.0, rows[4][1])]
+    for y, r, _ in finer(rows[4:], 6)[1:]:
+        way.append((y, way[-1][1]+sqrt((y-way[-1][0])**2+(r-way[-1][2])**2), r))
+
+    def dots(t, i, y):
+        if y < .176:
+            return 0
+        far = next((b[1]+(a[1]-b[1])*(y-b[0])/(a[0]-b[0]) for b, a in zip(way, way[1:]) if a[0] >= y), way[-1][1])
+        best = 9
+        for row in range(7):
+            middle = .030+.047*row
+            if middle > way[-1][1]:
+                break
+            r = next(w[2] for w in way if w[1] >= middle)
+            count = max(1, round(tau*r/.076))
+            u = ((t/tau*count+.5*(row % 2)+.5) % 1-.5)*tau*r/count
+            best = min(best, sqrt(u*u+(far-middle)**2))
+        return .5+60*(.0118-best)
+    turned(m, finer(rows[:5], 1)+finer(rows[4:], 6)[1:], cloth, dots, n=200)
+    # The knot, with two short ends.
+    first = len(m.points)
+    knot = (0, .092, .254)
+    for s in (-1, 1):
+        tail = [(add(knot, (s*(.004+.078*t), -.004-.100*t-.02*t*t, .010+.030*t)), .031*(.45+.75*t), .80+.24*t) for t in (0, .2, .45, .7, .92, 1)]
+        m.sweep(tail, WHITE, 16, X, deform=lambda p, a, i, c, tail=tail: (add(tail[i][0], squash(sub(p, tail[i][0]), unit((s*.2, .25, 1)), .24)), c))
+    ball(m, add(knot, (0, .002, .012)), (.031, .025, .021), WHITE, 18)
+    m.save_trimmed("hat_kerchief")
+
+
+def top_hat():
+    m = Garment()
+
+    def felt(t, i, y, r):
+        brim = smooth(.27, .36, r)*(1 if y < .26 else 0)
+        return .004*sin(5*t+20*y), .030*abs(cos(t))**2.2*brim-.004*brim, .02*sin(7*t+30*y)
+    turned(m, [(.200, .205, .5), (.194, .236, .66), (.188, .275, .78), (.186, .320, .85), (.190, .350, .90), (.198, .362, .98), (.207, .362, 1.06), (.210, .352, 1.05), (.204, .320, 1.01), (.203, .284, .98), (.209, .258, .90), (.222, .2475, .92),
+               (.26, .241, 1), (.32, .2365, 1), (.38, .238, 1), (.44, .246, 1.02), (.480, .255, 1.04), (.492, .256, 1.07), (.499, .249, 1.08), (.501, .232, 1.04), (.496, .20, 1), (.494, .12, 1), (.495, .006, 1)], felt, n=112, steps=2)
+    lean(m, .018, 0, .21, 1)
+    m.save("clothes/hat_top")
+    m = Garment()
+
+    def silk(t, i, y, r):
+        return .003*sin(4*t+50*y), 0, .05*sin(6*t+60*y)
+    turned(m, [(.216, .238, .5), (.215, .2510, .78), (.219, .2555, .95), (.240, .2520, 1.03), (.262, .2490, 1), (.272, .2470, .95), (.275, .240, .7), (.272, .230, .5)], silk)
+    m.save("clothes/hat_top_band")
+    m = Model()
+    # A feather and three small flowers tucked into the band.
+    root = (.160, .235, -.205)
+    out = unit((.62, 0, -.78))
+    quill = [root, add(root, (.030, .075, .004)), add(root, (.070, .150, .012)), add(root, (.112, .215, .026)), add(root, (.158, .262, .050))]
+    spine = bend(quill, 5)
+    m.sweep([(p, .0052-.0036*k/(len(spine)-1), .9) for k, p in enumerate(spine)], "efe3c8", 8, X)
+    for k in range(3, len(spine)):
+        t = k/(len(spine)-1)
+        run = unit(sub(spine[k], spine[k-1]))
+        wide = .046*sin(pi*min(1, t*.90+.10))**.7
+        side = unit(cross(run, out))
+        for s in (-1, 1):
+            tip = add(spine[k], mul(side, s*wide), mul(run, .042), mul(out, -.004))
+            blade(m, spine[k], tip, .021, ("d8894a", "e9b061", "f0dcb4")[(k//2) % 3], up=out, curl=.05, fold=.1, veins=2, rows=5, columns=3)
+    for k, (a, h, size) in enumerate(((.90, .262, .032), (.70, .253, .025), (1.09, .250, .024))):
+        p = (.262*cos(a), h, -.262*sin(a))
+        petals(m, p, unit((cos(a), .15, -sin(a))), size, 6, ("f3e4c6", "d9705a", "eab14c")[k], ("eeb13c", "eeb13c", "a8622f")[k], wide=.55, cup=.2, start=k, rows=5, columns=4, eye_r=.32, outward=True)
+    m.regions = {}
+    m.save("clothes/hat_top_feather")
+
+
+def frog_hat():
+    """A soft cap with a frog's face."""
+    m = Garment()
+
+    def cloth(t, i, y, r):
+        ribbed = cos(40*t)*(1 if y < .205 else 0)
+        return .010*ribbed+.006*sin(4*t+18*y)*smooth(.2, .3, y), 0, .06*ribbed
+    turned(m, crown()+[(.206, .2570, .82), (.212, .2620, .95), (.25, .2660, 1), (.29, .2580, 1), (.33, .236, 1.02), (.362, .200, 1.03), (.385, .152, 1.04), (.398, .098, 1.04), (.404, .045, 1.03), (.405, .006, 1.03)], cloth, n=120, steps=2)
+    for s in (-1, 1):
+        # Bulging eyes sit on top, in lids of the same cloth.
+        c = (s*.125, .372, -.095)
+        ball(m, c, (.070, .072, .066), WHITE, 28)
+    m.save("clothes/hat_frog")
+    m = Model()
+    for s in (-1, 1):
+        c = (s*.125, .376, -.095)
+        look = unit((s*.10, .10, -1))
+        m.profile(add(c, mul(look, .040)), [(-.004, .050, .8), (.010, .0485, .95), (.020, .041, 1.02), (.0265, .029, 1.04), (.0300, .015, 1.05), (.0308, .001, 1.05)], "f7efdc", 28, look)
+        m.profile(add(c, mul(look, .0635)), [(-.004, .025, 1), (.0045, .0235, 1), (.0085, .016, 1), (.0102, .001, 1)], "3b3130", 22, look)
+        ball(m, add(c, mul(look, .0725), (-.008, .010, 0)), (.0062, .0062, .003), "fffaf0", 10)
+        # Rosy cheeks.
+        a = pi/2-s*.62
+        p = (.262*cos(a), .262, -.262*sin(a))
+        m.profile(p, [(-.003, .024, .95), (.003, .022, 1), (.005, .012, 1.02), (.0055, .001, 1.02)], "e59a86", 20, unit((cos(a), .05, -sin(a))))
+    # A wide smile, stitched on.
+    smile = []
+    for k in range(25):
+        u = k/12-1
+        a = pi/2-u*.40
+        y = .262-.028*(1-u*u)
+        smile.append(((.2685*cos(a), y+.030, -.2685*sin(a)), .0046, 1))
+    m.sweep(smile, "4b5a3a", 10, Y)
+    m.regions = {}
+    m.save("clothes/hat_frog_face")
+
+
+def star_hat():
+    """A stargazer's hat with a bent tip."""
+    m = Garment()
+    brim = [(.204, .205, .5), (.198, .238, .64), (.190, .285, .76), (.184, .335, .82), (.184, .375, .88), (.190, .392, .98), (.199, .394, 1.06), (.204, .382, 1.05), (.202, .345, 1.02), (.206, .300, 1), (.216, .264, .92), (.230, .250, .9)]
+    cone = [(.230, .250, .9), (.28, .236, 1), (.34, .210, 1), (.40, .178, 1), (.46, .144, 1.01), (.52, .110, 1.01), (.58, .076, 1.02), (.63, .046, 1.03), (.665, .026, 1.04), (.685, .012, 1.05), (.690, .004, 1.05)]
+    fine = finer(cone, 6)
+    stars = [(1.35, .335, .036), (2.35, .322, .028), (.45, .325, .030), (3.30, .345, .034), (4.25, .328, .030), (5.20, .340, .036), (5.95, .400, .026), (1.95, .425, .030), (4.05, .430, .030), (.70, .455, .029), (2.95, .485, .028), (5.05, .485, .028), (1.45, .530, .026)]
+
+    def cloth(t, i, y, r):
+        wide = smooth(.27, .39, r)*(1 if y < .23 else 0)
+        crease = sin(26*y+2*sin(t))*smooth(.24, .34, y)*min(1, r/.05)
+        return .022*crease+.006*sin(5*t)*min(1, r/.1), wide*(.024*sin(2*t+.9)+.012*sin(3*t)), .07*crease
+
+    def sky(t, i, y):
+        if i < len(brim):
+            return .5+60*(.010-abs(i-6)*.0085) if 4 <= i <= 8 else 0
+        r = fine[min(len(fine)-1, i-len(brim)+1)][1]
+        best = 0
+        for k, (a, h, size) in enumerate(stars):
+            u = ((t-a+pi) % tau-pi)*r
+            if abs(u) < .05 and abs(y-h) < .05:
+                best = max(best, star_at(u, (y-h)*1.06, size, .4*sin(5*k)))
+        return min(1, best)
+    turned(m, brim+fine[1:], cloth, sky, n=220)
+    # The tip leans back and curls over.
+    for k, (x, y, z) in enumerate(m.points):
+        h = max(0, (y-.36)/.33)
+        m.points[k] = (x+.155*h**2, y-.070*h**3, z+.075*h**2)
+    m.save_trimmed("hat_star")
+    m = Garment()
+    turned(m, [(.240, .240, .5), (.238, .2620, .78), (.242, .2670, .95), (.262, .2620, 1.03), (.280, .2560, .96), (.284, .247, .7), (.281, .234, .5)], lambda t, i, y, r: (.004*sin(5*t+40*y), 0, .04*sin(7*t)))
+    m.save("clothes/hat_star_band")
+    m = Model()
+    # A moon for a buckle.
+    a = 1.95
+    out = unit((cos(a), .22, -sin(a)))
+    at = (.276*cos(a), .268, -.276*sin(a))
+    side, over = unit((sin(a), 0, cos(a))), Y
+    path = []
+    for k in range(21):
+        b = pi*.32+(tau-pi*.64)*k/20
+        path.append((add(at, mul(side, .034*cos(b)), mul(over, .034*sin(b))), .0015+.0135*sin(pi*k/20)**.8, 1))
+    m.sweep(path, "e0b04f", 12, Z)
+    m.save("clothes/hat_star_moon")
+
+
+def autumn_wreath():
+    """Leaves, acorns and berries on open hair. The leaves take the dye."""
+    def spot(a, lift=0.0, out=0.0):
+        r = .222+out
+        z = -r*sin(a)
+        return (r*cos(a), .222+tilt(a, z)+lift, z)
+    m = Model()
+    for strand in range(3):
+        path = []
+        for i in range(96):
+            a = tau*i/96
+            b = 11*a+strand*tau/3
+            path.append((spot(a, .010*sin(b), .010*cos(b)), .008, .88+.16*cos(b)))
+        hoop(m, path, ("8a6a42", "a07a4a", "745536")[strand], 7)
+    for k in range(13):
+        a = 1.7+tau*k/13
+        if k % 3 == 0:
+            out = unit((cos(a), -.2, -sin(a)))
+            at = spot(a, .002, .024)
+            m.profile(at, [(-.012, .012, .8), (-.004, .0175, .92), (.010, .0180, 1), (.022, .0135, 1.04), (.030, .006, 1.05), (.034, .001, 1.05)], "c08a4c", 20, out, soften=True)
+            m.profile(at, [(-.020, .003, .8), (-.018, .014, .85), (-.008, .0215, .95), (.001, .0215, 1), (.003, .018, .8)], "7d5a3a", 20, out, deform=lambda p, b, i, c: (p, mul(c, .9+.14*cos(9*b+i*2.6))))
+        else:
+            for j in range(3):
+                b = j*GOLDEN
+                ball(m, add(spot(a, .010*sin(b), .026), mul((sin(a), 0, cos(a)), .013*cos(b))), (.0115,)*3, ("b8432f", "c9553a", "d98a3c")[(j+k) % 3], 12)
+    m.regions = {}
+    m.save("clothes/hat_autumn")
+    m = Model()
+    for ring, (count, up, reach, wide) in enumerate(((21, .055, .098, .030), (21, -.040, .090, .028))):
+        for k in range(count):
+            a = tau*(k+.5*ring)/count+.08*sin(4*k)
+            root = spot(a, .006*(1 if up > 0 else -1), .004)
+            out = (cos(a), 0, -sin(a))
+            run = (-sin(a), 0, -cos(a))
+            turn = .66 if ring else -.66
+            tip = add(root, mul(run, reach*turn), mul(out, .034), mul(Y, up+.010*sin(3*k)))
+            tip = add(root, mul(unit(sub(tip, root)), reach))
+            blade(m, root, tip, wide, (WHITE, "ffe6a6", "e8b8a4")[(k+ring) % 3], up=unit(add(out, mul(Y, .6 if up > 0 else .1))), curl=.05, fold=.08, veins=5, teeth=.12, rows=12, columns=6)
+    m.regions = {}
+    m.save("clothes/hat_autumn_leaves")
+
+
+def more_hats():
+    strawberry_hat()
+    bellflower_hat()
+    pumpkin_hat()
+    kerchief()
+    top_hat()
+    frog_hat()
+    star_hat()
+    autumn_wreath()
+
+
 def hair_top():
     """The hair over the crown of the head, for hats that leave it open."""
     m = Model()
@@ -455,3 +772,4 @@ if __name__ == "__main__":
     flower_wreath()
     bucket_hat()
     hair_top()
+    more_hats()
