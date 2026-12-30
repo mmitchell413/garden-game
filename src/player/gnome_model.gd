@@ -4,13 +4,7 @@ extends Node3D
 
 const HAND := preload("res://assets/models/gnome_hand.glb")
 const FACE := preload("res://assets/models/gnome_face.glb")
-const HAIR := preload("res://assets/models/gnome_hair.glb")
-const BRAIDS := preload("res://assets/models/gnome_braids.glb")
-const BUN := preload("res://assets/models/gnome_bun.glb")
-const RIBBONS := preload("res://assets/models/gnome_ribbons.glb")
 const BEARD := preload("res://assets/models/gnome_beard.glb")
-## The top of the hair, under a hat that leaves it open.
-const CROWN := preload("res://assets/models/clothes/hair_top.glb")
 const LASHES := preload("res://assets/models/clothes/lashes.glb")
 const ARM := preload("res://assets/models/clothes/arm.glb")
 const GLOVE_CUFF := preload("res://assets/models/clothes/glove_cuff.glb")
@@ -22,6 +16,8 @@ const STRIDE := 5.2
 # A skirt hangs from the waist, and is this share of its length when its owner sits.
 const WAIST := 0.46
 const LAP := 0.52
+const CROWN_FOOT := 0.15
+const CROWN_STRETCH := 1.42
 const SWING_SECONDS := ToolModel.SWING_SECONDS
 
 ## From the hand to the middle of a lantern in it.
@@ -111,23 +107,25 @@ func dress(profile: Dictionary) -> void:
 	_pose_coat()
 
 	_head.position.y = 0.82
-	GardenKit.part(_head, FACE, GardenKit.Finish.SKIN, Color.WHITE)
+	var hat: Dictionary = Garment.hats[int(profile["hat"])]
+	var is_bare := Garment.is_bare(int(profile["hat"]))
+	var brim := Color.BLACK if is_bare else Color.WHITE
+	GardenKit.part(_head, FACE, GardenKit.Finish.SKIN, Color.WHITE).material_override = GardenKit.painted(GardenKit.Finish.SKIN, GnomeProfile.skin_tint(profile), brim)
 	if profile.get("gender") == "woman":
 		GardenKit.part(_head, LASHES, GardenKit.Finish.HAIR, Color.WHITE)
-	var hair_color := Color(profile["hair_color"]) if profile.has("hair_color") else Palette.CREAM
-	var hair: String = profile.get("hair", "short")
-	GardenKit.part(_head, HAIR, GardenKit.Finish.HAIR, hair_color)
+	var hair: Dictionary = GnomeProfile.hairs[profile.get("hair", "short")]
+	for part: Dictionary in hair["parts"]:
+		_add_hair(part, profile, brim)
 	if profile.get("beard", true):
-		GardenKit.part(_head, BEARD, GardenKit.Finish.HAIR, hair_color)
-	if hair == "braids":
-		GardenKit.part(_head, BRAIDS, GardenKit.Finish.HAIR, hair_color)
-		GardenKit.part(_head, RIBBONS, GardenKit.Finish.FELT, Palette.BUTTER)
-	elif hair == "bun":
-		GardenKit.part(_head, BUN, GardenKit.Finish.HAIR, hair_color)
+		GardenKit.part(_head, BEARD, GardenKit.Finish.HAIR, GnomeProfile.hair_color(profile))
 
-	var hat: Dictionary = Garment.hats[int(profile["hat"])]
 	if hat.get("open", false):
-		GardenKit.part(_head, CROWN, GardenKit.Finish.HAIR, hair_color)
+		var has_own := is_bare and hair.has("bare_crown")
+		for part: Dictionary in hair["bare_crown" if has_own else "crown"]:
+			var crown := _add_hair(part, profile, brim)
+			if is_bare and not has_own:
+				crown.scale.y = CROWN_STRETCH
+				crown.position.y = CROWN_FOOT * (1.0 - CROWN_STRETCH)
 	for part: Dictionary in hat["parts"]:
 		_hang(Garment.model_of(part), Garment.paint(part, Garment.hat_color(profile)), "head").position.y = part.get("lift", 0.0)
 	Paint.shelter(self)
@@ -135,6 +133,16 @@ func dress(profile: Dictionary) -> void:
 	if held >= 0:
 		hold_tool(held)
 		_held.visible = is_shown
+
+
+## "brim" is for bare skin, as in the shader.
+func _add_hair(part: Dictionary, profile: Dictionary, brim: Color) -> MeshInstance3D:
+	var finish: GardenKit.Finish = GardenKit.Finish[String(part.get("finish", "hair")).to_upper()]
+	var color := GnomeProfile.skin_tint(profile) if finish == GardenKit.Finish.SKIN else GnomeProfile.hair_color(profile)
+	var piece := GardenKit.part(_head, Garment.model_of(part), finish, Color(part["color"]) if part.has("color") else color)
+	if finish == GardenKit.Finish.SKIN:
+		piece.material_override = GardenKit.painted(finish, color, brim)
+	return piece
 
 
 func _put_on_clothes(profile: Dictionary) -> void:
@@ -160,7 +168,7 @@ func _put_on_clothes(profile: Dictionary) -> void:
 			var worn := _hang(Garment.model_of(part), Garment.paint(part, color), part["on"])
 			if part.has("skirt"):
 				_skirts.append(worn)
-	var skin := GardenKit.painted(GardenKit.Finish.SKIN, Color.WHITE)
+	var skin := GardenKit.painted(GardenKit.Finish.SKIN, GnomeProfile.skin_tint(profile))
 	if "arms" in bare:
 		_hang(ARM, skin, "arms")
 		_hang(GLOVE_CUFF, GardenKit.painted(GardenKit.Finish.LEATHER, Color.WHITE), "arms")

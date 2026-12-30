@@ -50,7 +50,7 @@ const SHUT_MSEC := 5000
 ## Time for the reason to arrive before a stranger is shown out.
 const GOODBYE_SECONDS := 0.5
 ## Raise this whenever a message changes, so mismatched versions refuse politely.
-const PROTOCOL := 74
+const PROTOCOL := 75
 const STORIES := preload("res://src/garden/neighbor_stories.gd")
 const AWAY := preload("res://src/garden/away_growth.gd")
 const DUET_WINDOW := 12.0
@@ -312,7 +312,7 @@ func change_look(changes: Dictionary) -> void:
 
 ## Whether a friend has this hat on.
 func is_hat_taken(hat: int) -> bool:
-	return roster.keys().any(func(id: int) -> bool: return id != own_id() and roster[id]["hat"] == hat)
+	return not Garment.is_bare(hat) and roster.keys().any(func(id: int) -> bool: return id != own_id() and roster[id]["hat"] == hat)
 
 
 func send_wave() -> void:
@@ -1533,7 +1533,9 @@ func _reset(save := true) -> void:
 ## every player, and newcomers whose hat is taken get the next one along.
 func _with_free_hat(profile: Dictionary) -> Dictionary:
 	var taken := roster.values().map(func(player: Dictionary) -> int: return player["hat"])
-	while taken.has(profile["hat"]):
+	if Garment.is_bare(profile["hat"]):
+		return profile
+	while taken.has(profile["hat"]) or Garment.is_bare(profile["hat"]):
 		profile["hat"] = (profile["hat"] + 1) % Garment.hats.size()
 	return profile
 
@@ -1542,7 +1544,7 @@ func _with_free_hat(profile: Dictionary) -> Dictionary:
 func _apply_look(id: int, changes: Dictionary) -> void:
 	var profile := GnomeProfile.sanitize(roster[id].merged(changes, true))
 	profile["name"] = roster[id]["name"]
-	if roster.keys().any(func(other: int) -> bool: return other != id and roster[other]["hat"] == profile["hat"]):
+	if not Garment.is_bare(profile["hat"]) and roster.keys().any(func(other: int) -> bool: return other != id and roster[other]["hat"] == profile["hat"]):
 		profile["hat"] = roster[id]["hat"]
 	roster[id] = profile
 	if mode == Mode.HOST:

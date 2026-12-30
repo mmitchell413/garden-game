@@ -64,7 +64,8 @@
 		{"name": "Autumn wreath", "color": "cf7a3c", "open": true, "parts": [
 			{"model": "clothes/hat_autumn", "finish": "cotton", "dyed": false},
 			{"model": "clothes/hat_autumn_leaves", "finish": "cotton"}
-		]}
+		]},
+		{"name": "No hat", "color": "f7ebd3", "open": true, "parts": []}
 	],
 	"slots": {
 		"top": {"name": "Top", "dyes": "cloth", "piece": "wool_coat", "dye": "olive"},

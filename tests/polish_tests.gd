@@ -160,7 +160,8 @@ func _test_gnome() -> void:
 	var model := GnomeModel.new()
 	var profiles: Array[Dictionary] = []
 	for i in Garment.hats.size():
-		profiles.append(GnomeProfile.create("Gnome", i))
+		if not Garment.is_bare(i):
+			profiles.append(GnomeProfile.create("Gnome", i))
 	for neighbor in Neighbor.all():
 		profiles.append(neighbor.look)
 	for profile in profiles:
@@ -169,12 +170,13 @@ func _test_gnome() -> void:
 		var meshes := parts.map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
 		_check(GardenKit.mesh(_hat_model(profile["hat"])) in meshes, "hat follows profile")
 		_equal(GardenKit.mesh(GnomeModel.BEARD) in meshes, profile["beard"], "beard follows profile")
-		_equal(GardenKit.mesh(GnomeModel.BRAIDS) in meshes, profile.get("hair") == "braids", "braids follow profile")
-		_equal(GardenKit.mesh(GnomeModel.RIBBONS) in meshes, profile.get("hair") == "braids", "ties follow braids")
-		_equal(GardenKit.mesh(GnomeModel.BUN) in meshes, profile.get("hair") == "bun", "bun follows profile")
+		for part: Dictionary in GnomeProfile.hairs[profile.get("hair", "short")]["parts"]:
+			_check(GardenKit.mesh(Garment.model_of(part)) in meshes, "hair follows profile")
+		_equal(GardenKit.mesh(preload("res://assets/models/gnome_bun.glb")) in meshes, profile.get("hair") == "bun", "only a bun has a bun")
 		_equal(GardenKit.mesh(preload("res://assets/models/gnome_tassel.glb")) in meshes, profile["hat"] == 1, "tassel follows floppy hat")
 	_equal(model._rig.get_bone_count(), 5, "coat binds torso and both sleeves")
 	_test_clothes(model)
+	_test_hair_and_skin(model)
 	var coat := GnomeModel._skinned(Garment.model_of(Garment.find("wool_coat").parts[0])).surface_get_arrays(0)
 	var weights: PackedFloat32Array = coat[Mesh.ARRAY_WEIGHTS]
 	var bones: PackedInt32Array = coat[Mesh.ARRAY_BONES]
@@ -287,8 +289,8 @@ func _test_clothes(model: GnomeModel) -> void:
 		var worn := model.find_children("*", "MeshInstance3D", true, false).map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
 		for part: Dictionary in Garment.hats[i]["parts"]:
 			_check(GardenKit.mesh(Garment.model_of(part)) in worn, "%s is all there" % Garment.hats[i]["name"])
-		_equal(GardenKit.mesh(GnomeModel.CROWN) in worn, Garment.hats[i].get("open", false), "hair shows on top only in a wreath")
-	_equal(ToolIcons.CLOTHES.get_height(), 128 * ceili((Garment.hats.size() + Garment.all().filter(func(piece: Garment) -> bool: return not piece.parts.is_empty()).size()) / 8.0), "every piece has its picture")
+		_equal(GardenKit.mesh(preload("res://assets/models/clothes/hair_top.glb")) in worn, Garment.hats[i].get("open", false), "hair shows on top only in a wreath or without a hat")
+	_equal(ToolIcons.CLOTHES.get_height(), 128 * ceili((Garment.hats.size() - 1 + GnomeProfile.hairs.size() + Garment.all().filter(func(piece: Garment) -> bool: return not piece.parts.is_empty()).size()) / 8.0), "every piece has its picture")
 	for top in Garment.all("top"):
 		for bottom in Garment.all("bottom"):
 			for shoes in Garment.all("shoes"):
@@ -315,6 +317,36 @@ func _test_clothes(model: GnomeModel) -> void:
 		model.dress(GnomeProfile.create("Gnome", 0, {"bottom": bottom, "shoes": "winter_boots"}))
 		var meshes := model.find_children("*", "MeshInstance3D", true, false).map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
 		_equal(fleece in meshes, bottom == "trousers", "a fleece cuff stays off under flared pants")
+
+
+func _test_hair_and_skin(model: GnomeModel) -> void:
+	var meshes := func() -> Array: return model.find_children("*", "MeshInstance3D", true, false).map(func(part: MeshInstance3D) -> Mesh: return part.mesh)
+	for style: String in GnomeProfile.hairs:
+		var hair: Dictionary = GnomeProfile.hairs[style]
+		for hat: int in [0, 10, Garment.bare_head()]:
+			model.dress(GnomeProfile.create("Gnome", hat, {"hair": style}))
+			var worn: Array = meshes.call()
+			_check(hair["parts"].all(func(part: Dictionary) -> bool: return GardenKit.mesh(Garment.model_of(part)) in worn), "%s is all there" % hair["name"])
+			var crown: Array = hair.get("bare_crown", hair["crown"]) if Garment.is_bare(hat) else hair["crown"]
+			_equal(crown.any(func(part: Dictionary) -> bool: return GardenKit.mesh(Garment.model_of(part)) in worn), hat != 0, "%s has a crown where it shows" % hair["name"])
+	for tone: String in GnomeProfile.skins:
+		var look := GnomeProfile.create("Gnome", 0, {"skin": tone, "top": "t_shirt", "bottom": "shorts", "shoes": "sandals"})
+		model.dress(look)
+		var tint := GnomeProfile.skin_tint(look)
+		var shown := 0
+		for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			var paint := part.material_override as ShaderMaterial
+			if paint and paint.get_shader_parameter("finish") == GardenKit.Finish.SKIN:
+				shown += 1
+				_equal(paint.get_shader_parameter("tint"), tint, "all of the skin is %s" % tone)
+		_equal(shown, 7, "face, arms, legs and feet")
+		var hand := Node3D.new()
+		_equal((GardenKit.forearm(hand, look).material_override as ShaderMaterial).get_shader_parameter("tint"), tint, "so is the arm in first person")
+		hand.free()
+	_equal(GnomeProfile.skin_tint({}), Color.WHITE, "a gnome from before looks the same")
+	model.dress(GnomeProfile.create("Gnome", 0, {"hair_dye": "copper"}))
+	var beard := model.find_children("*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool: return part.mesh == GardenKit.mesh(GnomeModel.BEARD))
+	_equal(((beard[0] as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("tint"), Color(GnomeProfile.hair_dyes["copper"][1]), "a beard matches the hair")
 
 
 func _hat_model(hat: int) -> PackedScene:
@@ -369,6 +401,23 @@ func _test_wardrobe() -> void:
 	wardrobe._choices["top"]["raincoat"].pressed.emit()
 	wardrobe._choices["top"]["sweater"].pressed.emit()
 	_equal(Session.roster[Session.own_id()]["top_dye"], "rose", "and keeps the color picked for it")
+	wardrobe._choices["skin"]["deep"].pressed.emit()
+	wardrobe._choices["hair"]["locs"].pressed.emit()
+	wardrobe._choices["hair_dye"]["black"].pressed.emit()
+	own = Session.roster[Session.own_id()]
+	_equal([own["skin"], own["hair"], own["hair_dye"]], ["deep", "locs", "black"], "skin and hair reach the garden")
+	_equal(Settings.profile()["skin"], "deep", "and are kept for next time")
+	menu.open("wardrobe", "hair")
+	_check(wardrobe._hat_note.visible, "the portrait on the page for hair has no hat on")
+	menu.open("wardrobe", "hats")
+	_check(not wardrobe._hat_note.visible, "and has it back on the next page")
+	Session.roster[77]["hat"] = Garment.bare_head()
+	wardrobe.refresh()
+	_check(not wardrobe._choices["hat"][Garment.bare_head()].disabled, "friends may all go without a hat")
+	wardrobe._choices["hat"][Garment.bare_head()].pressed.emit()
+	_equal(Session.roster[Session.own_id()]["hat"], Garment.bare_head(), "a bare head reaches the garden")
+	_check(not wardrobe._choices["hat_dye"]["teal"].is_visible_in_tree(), "no hat, no color")
+	wardrobe._choices["hat"][2].pressed.emit()
 	wardrobe._choices["hat_dye"]["teal"].pressed.emit()
 	own = Session.roster[Session.own_id()]
 	_equal([own["glasses"], own["hat_dye"]], ["heart_glasses", "teal"], "glasses and the color of a hat reach the garden")

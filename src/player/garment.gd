@@ -17,7 +17,7 @@ const MODELS := "res://assets/models/%s.glb"
 ## Slot -> its name, the dyes it takes, and the piece and dye everyone starts with.
 static var slots: Dictionary = DATA.data["slots"]
 ## Every hat by its number: its name, its own color, its parts, and whether it is "open" and
-## shows the hair on top. Add new ones at the end.
+## shows the hair on top. Add new ones at the end. One has no parts and is a bare head.
 static var hats: Array = DATA.data["hats"]
 ## The dye of a hat in the color it came in.
 const OWN := "own"
@@ -71,8 +71,21 @@ static func hat_dyes(hat: int) -> Dictionary:
 	return {OWN: ["Original", hats[hat]["color"]]}.merged(DATA.data["dyes"]["cloth"])
 
 
-## Neighbors bring a "hat_color" of their own.
+## Several friends may go without a hat, but not wear the same one.
+static func is_bare(hat: int) -> bool:
+	return hats[hat]["parts"].is_empty()
+
+
+## The number that stands for no hat.
+static func bare_head() -> int:
+	return range(hats.size()).filter(is_bare)[0]
+
+
+## Neighbors bring a "hat_color" of their own. The map marks friends with it, so without a hat it is
+## the color of the top.
 static func hat_color(look: Dictionary) -> Color:
+	if is_bare(int(look.get("hat", 0))):
+		return color_of(look, "top")
 	return Color(look["hat_color"] if look.has("hat_color") else hat_dyes(int(look.get("hat", 0)))[look.get("hat_dye", OWN)][1])
 
 
