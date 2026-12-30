@@ -267,6 +267,37 @@ func _run(verb: String, rest: String, words: PackedStringArray) -> bool:
 			var from := face - folk.global_basis.z * 2.1 + folk.global_basis.x * 0.9 + Vector3.UP * 0.2
 			_view_from(PackedStringArray(["view", str(from.x), str(from.y), str(from.z), str(face.x), str(face.y), str(face.z), "50"]))
 			await _frames(1)
+		"text_size":
+			Settings.text_size = clampf(rest.to_float(), 1.0, 1.25)
+			Settings.changed.emit()
+			await _frames(2)
+		"visit":
+			# Walks up to a neighbor, wherever they are, such as "visit pip".
+			if _own() == null or not NeighborDay.HOURS.has(rest):
+				return false
+			var there := NeighborDay.now(rest)
+			var spot: Vector2 = Place.here.map().stalls[rest] if there["at"] == NeighborDay.At.STALL else there["spot"] + there["ahead"] * 1.4
+			_own().stand_at(Place.here.map().on_ground(spot) + Vector3.UP * 0.1)
+			await _look_at(Place.here.map().on_ground(there["spot"]) + Vector3.UP * 0.7)
+			await _frames(20)
+		"line":
+			# Whoever you talk with says one of their lines from data/talk, counted from 0: "line 74".
+			var card: TalkCard = main._hud._talk
+			if not card.visible or rest.to_int() >= NeighborTalk.LINES[card.neighbor.id].data.size():
+				return false
+			var line: Dictionary = NeighborTalk.LINES[card.neighbor.id].data[rest.to_int()]
+			card._facts = NeighborTalk.here_and_now(card.neighbor.id)
+			card._tell(NeighborTalk.words(line["say"], card._facts, line), "", "", {"line": line})
+			await _frames(2)
+		"favor":
+			# A neighbor would like something: "favor pip radish 3", and "favor pip radish 3 5" puts five in the basket.
+			if not Session.is_host() or words.size() < 4 or not NeighborDay.HOURS.has(words[1]) or Species.find(words[2]) == null:
+				return false
+			Session.garden.market.requests[words[1]] = {"species": words[2], "count": words[3].to_int(), "coins": 24, "gift": "pea", "day": Session.clock.day}
+			if words.size() > 4:
+				Session.garden.market.add_produce(words[2], words[4].to_int(), 1.0)
+			Session.garden_replaced.emit()
+			await _frames(2)
 		"ground":
 			if words.size() < 3 or _own() == null:
 				return false

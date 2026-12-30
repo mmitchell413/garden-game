@@ -9,7 +9,21 @@
 			"Well-kept plants fetch more. Folk can taste the care.",
 			"Take your time. The basket keeps."
 		],
-		"thanks": "Oh, these are perfect. Bless you.",
+		"thanks": [
+			"Oh, these are perfect. Bless you.",
+			"Look at that! You've made my week, and it was a good week already.",
+			"You're a star. I'll save you the first bowl, and the last one."
+		],
+		"later": [
+			"No rush at all. It'll keep, and so will I.",
+			"Whenever you like. Good things take a while, and so does soup.",
+			"Don't you worry about it. You've plenty on your plate, and I should know, I look at plates all day."
+		],
+		"asks": [
+			"Now then, I've a small favor to ask. Might you spare {what} {why}? Whenever suits.",
+			"You wouldn't happen to have {what} going, would you? It's {why}. No hurry.",
+			"I've been humming and wondering all morning, and what I'm missing is {what}. It's {why}. Could you help?"
+		],
 		"reasons": ["for a big pot of soup", "for the front of the stall", "for Sunday supper"]
 	},
 	"pip": {
@@ -22,7 +36,21 @@
 			"Marigolds sell well, and they cheer up a corner.",
 			"Dig up a seed by mistake? Pop it back in the packet. No harm done."
 		],
-		"thanks": "For me? You're a treasure.",
+		"thanks": [
+			"For me? You're a treasure.",
+			"You remembered! I'm going to draw them all first, and THEN I'm going to say thank you properly.",
+			"Oh! Oh, they're so GOOD. Look at them! I'm keeping one on my hat."
+		],
+		"later": [
+			"That's all right! I'm good at waiting. I sell seeds!",
+			"Whenever! I'll just think about it quietly. And sometimes loudly.",
+			"No hurry! Things come up when they come up. That's practically my whole job."
+		],
+		"asks": [
+			"Ooh, can I ask you something? Could you spare {what}? It's {why}. Only if you've got some!",
+			"I've been trying to think how to ask this and I've forgotten the clever way. Please may I have {what}? It's {why}!",
+			"You know what I'd really love? {What}. {Why}! You don't have to. But you could!"
+		],
 		"reasons": ["to save the best for seed", "for my lunch", "to paint on a packet"]
 	},
 	"burdock": {
@@ -35,7 +63,21 @@
 			"Raised beds drain. Metal ones warm up. Plain ones hold their water. All good beds.",
 			"Peas want a trellis. Tomatoes want a stake or a cage. I don't make the rules."
 		],
-		"thanks": "Hm. That's kind. Very kind.",
+		"thanks": [
+			"Hm. That's kind. Very kind.",
+			"Good. Those are good. I'll say it once more, so you know. Good.",
+			"Well now. I've something in my eye. Sawdust, that'll be."
+		],
+		"later": [
+			"No rush. Wood taught me that.",
+			"When you're ready. I'm not going anywhere. The bench is heavy.",
+			"Take your time. I would."
+		],
+		"asks": [
+			"Wouldn't ask, but. Could use {what}. {Why}. Whenever suits.",
+			"Got a favor to ask. Practiced it on the way in. Might you spare {what}? {Why}.",
+			"If you've {what} going spare, I'd be glad. {Why}. No rush."
+		],
 		"reasons": ["to go with my bread", "for my mother", "to share at the workshop"]
 	},
 	"wren": {
@@ -48,7 +90,21 @@
 			"Rain is just watering that someone else did.",
 			"Snow is a blanket, you know. The hardy ones sleep well under it."
 		],
-		"thanks": "How lovely. The sky is brighter already.",
+		"thanks": [
+			"How lovely. The sky is brighter already.",
+			"Oh, you wonder! I shall write it in the almanac. 'Fair, with sudden kindness.'",
+			"For me? I never saw that coming, and I'm supposed to be good at this."
+		],
+		"later": [
+			"Of course. The moon takes a month to get anywhere, and nobody minds.",
+			"Whenever the wind's behind you. I'll be here, looking up.",
+			"No hurry at all. I'd only forget I'd asked, and then it's a surprise."
+		],
+		"asks": [
+			"I wonder, might you spare {what}? It's {why}. Whenever suits.",
+			"I've a forecast for you. I foresee {what}, {why}. I can't see who brings them. It's a bit hazy just there.",
+			"The oddest thing, I woke up thinking of {what}. {Why}, I expect. Could you help, one day soon?"
+		],
 		"reasons": ["to eat while I watch the clouds", "for the robin and me", "to brighten the lookout"]
 	}
 }

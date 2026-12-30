@@ -473,7 +473,7 @@ func _give(neighbor_id: String) -> String:
 	var before := friendship(neighbor_id)
 	favors[neighbor_id] = favors.get(neighbor_id, 0) + 1
 	requests.erase(neighbor_id)
-	var words := Neighbor.find(neighbor_id).thanks
+	var words := Neighbor.find(neighbor_id).pick_thanks(favors[neighbor_id] - 1)
 	if before < Neighbor.FRIEND_AFTER:
 		var lesson := lesson_from(neighbor_id)
 		if lesson != "":

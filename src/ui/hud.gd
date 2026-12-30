@@ -199,15 +199,23 @@ func _ready() -> void:
 	middle.add_child(_travel)
 	_travel.closed.connect(_on_card_closed)
 	add_child(middle)
+	# Along the bottom, below the neighbor.
+	var below := MarginContainer.new()
+	below.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	below.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	below.add_theme_constant_override("margin_bottom", 26)
+	_talk.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_talk.size_flags_vertical = Control.SIZE_SHRINK_END
+	below.add_child(_talk)
+	add_child(below)
 	# To the right, so the neighbor stays in view on the left.
 	var side := MarginContainer.new()
 	side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side.add_theme_constant_override("margin_right", 28)
-	for card: Control in [_stall, _talk]:
-		card.size_flags_horizontal = Control.SIZE_SHRINK_END
-		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		side.add_child(card)
+	_stall.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_stall.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	side.add_child(_stall)
 	_stall.closed.connect(_on_card_closed)
 	_talk.closed.connect(func() -> void:
 		if not _stall.visible:

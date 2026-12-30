@@ -2,6 +2,26 @@
 
 Design proposal for Cottage Hollow and the other five gardens
 
+## What is built
+
+[TalkCard](../src/ui/talk_card.gd) is the dialog box along the bottom of the screen: the neighbor's
+face, at most three lines, and **Go on** while there is more. Then the answers come up above it.
+[StallCard](../src/ui/stall_card.gd) only trades.
+
+- `pages_of` splits any text into pages of three lines, after a full sentence if it can. An empty
+  line in the text (`\n\n` in JSON) starts a new page.
+- `_topics` lists what can be talked about, the most pressing first. Four fit at once, and the rest
+  wait behind **And another thing**. Stall and goodbye are always last.
+- A neighbor brings up a favor once, and again when you have it with you. Season projects, a found
+  keepsake and today's invitations open the conversation once a day.
+- Their lines are in [data/talk](../data/talk), about 95 each. `replies` gives up to two things to say
+  back, each with its answer. The conditions are explained in
+  [neighbor_talk.gd](../src/garden/neighbor_talk.gd). How they ask, thank and wait is in
+  [neighbors.json](../data/neighbors.json).
+- Playtest steps: `visit pip`, `favor pip radish 3 5`, `line 74`, `text_size 1.25`.
+
+The rest of this page is the original proposal.
+
 **Start with Wren.** A player who came for the forecast should be able to leave with a secret alphabet, try it on the two pinwheels by the bell, and come back to find out what a child made of their message. A player who just wants the forecast should see it in one choice.
 
 ## What opens when I talk?
