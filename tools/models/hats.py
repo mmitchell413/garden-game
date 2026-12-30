@@ -516,8 +516,8 @@ def pumpkin_hat():
     for k in range(44):
         t = k/43
         a = 5.2*pi*t
-        r = .030*(1-.45*t)
-        curl.append(((.030+.115*t+r*cos(a)*.35, .400-.015*t+r*sin(a), -.030-.110*t+r*cos(a)*.8), .0050-.0026*t, .95))
+        r = .024*(1-.35*t)
+        curl.append(((.030+.115*t+r*cos(a)*.35, .424-.014*t+r*sin(a), -.030-.110*t+r*cos(a)*.8), .0050-.0026*t, .95))
     m.sweep(curl, "8aa65c", 8, Y)
     m.regions = {}
     m.save("clothes/hat_pumpkin_leaf")
@@ -533,7 +533,7 @@ def kerchief():
         low = max(0, 1-(y-.15)/.15)
         # Folds run towards the knot.
         pull = sin(9*t)*exp(-((t-1.5*pi)/.7)**2)*smooth(.33, .2, y)
-        return .012*pull+.030*back**2*low+.006*sin(5*t+30*y)*min(1, r/.1), -.085*back**2.5*low, .05*pull
+        return .026*pull+.030*back**2*low+.006*sin(5*t+30*y)*min(1, r/.1), -.085*back**2.5*low, .05*pull
 
     # How far each height is from the brim, along the cloth, so that the dots stay round on top.
     way = [(rows[4][0], 0.0, rows[4][1])]
@@ -553,11 +553,11 @@ def kerchief():
             count = max(1, round(tau*r/.076))
             u = ((t/tau*count+.5*(row % 2)+.5) % 1-.5)*tau*r/count
             best = min(best, sqrt(u*u+(far-middle)**2))
-        return .5+60*(.0135-best)
+        return .5+60*(.0118-best)
     turned(m, finer(rows[:5], 1)+finer(rows[4:], 6)[1:], cloth, dots, n=200)
     # The knot, with two short ends.
     first = len(m.points)
-    knot = (0, .086, .268)
+    knot = (0, .092, .254)
     for s in (-1, 1):
         tail = [(add(knot, (s*(.004+.078*t), -.004-.100*t-.02*t*t, .010+.030*t)), .031*(.45+.75*t), .80+.24*t) for t in (0, .2, .45, .7, .92, 1)]
         m.sweep(tail, WHITE, 16, X, deform=lambda p, a, i, c, tail=tail: (add(tail[i][0], squash(sub(p, tail[i][0]), unit((s*.2, .25, 1)), .24)), c))
@@ -596,7 +596,7 @@ def top_hat():
         for s in (-1, 1):
             tip = add(spine[k], mul(side, s*wide), mul(run, .042), mul(out, -.004))
             blade(m, spine[k], tip, .021, ("d8894a", "e9b061", "f0dcb4")[(k//2) % 3], up=out, curl=.05, fold=.1, veins=2, rows=5, columns=3)
-    for k, (a, h, size) in enumerate(((.90, .243, .034), (.70, .232, .027), (1.09, .228, .026))):
+    for k, (a, h, size) in enumerate(((.90, .262, .032), (.70, .253, .025), (1.09, .250, .024))):
         p = (.262*cos(a), h, -.262*sin(a))
         petals(m, p, unit((cos(a), .15, -sin(a))), size, 6, ("f3e4c6", "d9705a", "eab14c")[k], ("eeb13c", "eeb13c", "a8622f")[k], wide=.55, cup=.2, start=k, rows=5, columns=4, eye_r=.32, outward=True)
     m.regions = {}
@@ -644,8 +644,8 @@ def star_hat():
     m = Garment()
     brim = [(.204, .205, .5), (.198, .238, .64), (.190, .285, .76), (.184, .335, .82), (.184, .375, .88), (.190, .392, .98), (.199, .394, 1.06), (.204, .382, 1.05), (.202, .345, 1.02), (.206, .300, 1), (.216, .264, .92), (.230, .250, .9)]
     cone = [(.230, .250, .9), (.28, .236, 1), (.34, .210, 1), (.40, .178, 1), (.46, .144, 1.01), (.52, .110, 1.01), (.58, .076, 1.02), (.63, .046, 1.03), (.665, .026, 1.04), (.685, .012, 1.05), (.690, .004, 1.05)]
-    fine = finer(cone, 5)
-    stars = [(1.35, .335, .036), (2.35, .300, .028), (.45, .310, .030), (3.30, .345, .034), (4.25, .300, .030), (5.20, .340, .036), (5.95, .400, .026), (1.95, .425, .030), (4.05, .425, .028), (.75, .455, .025), (2.95, .480, .022), (5.05, .480, .024), (1.35, .530, .020), (3.9, .555, .016)]
+    fine = finer(cone, 6)
+    stars = [(1.35, .335, .036), (2.35, .322, .028), (.45, .325, .030), (3.30, .345, .034), (4.25, .328, .030), (5.20, .340, .036), (5.95, .400, .026), (1.95, .425, .030), (4.05, .430, .030), (.70, .455, .029), (2.95, .485, .028), (5.05, .485, .028), (1.45, .530, .026)]
 
     def cloth(t, i, y, r):
         wide = smooth(.27, .39, r)*(1 if y < .23 else 0)
@@ -669,18 +669,18 @@ def star_hat():
         m.points[k] = (x+.155*h**2, y-.070*h**3, z+.075*h**2)
     m.save_trimmed("hat_star")
     m = Garment()
-    turned(m, [(.224, .238, .5), (.223, .2535, .78), (.227, .258, .95), (.243, .2525, 1.03), (.256, .2480, .96), (.260, .240, .7), (.257, .230, .5)], lambda t, i, y, r: (.004*sin(5*t+40*y), 0, .04*sin(7*t)))
+    turned(m, [(.240, .240, .5), (.238, .2620, .78), (.242, .2670, .95), (.262, .2620, 1.03), (.280, .2560, .96), (.284, .247, .7), (.281, .234, .5)], lambda t, i, y, r: (.004*sin(5*t+40*y), 0, .04*sin(7*t)))
     m.save("clothes/hat_star_band")
     m = Model()
     # A moon for a buckle.
     a = 1.95
     out = unit((cos(a), .22, -sin(a)))
-    at = (.262*cos(a), .247, -.262*sin(a))
+    at = (.276*cos(a), .268, -.276*sin(a))
     side, over = unit((sin(a), 0, cos(a))), Y
     path = []
     for k in range(21):
         b = pi*.32+(tau-pi*.64)*k/20
-        path.append((add(at, mul(side, .027*cos(b)), mul(over, .027*sin(b))), .0015+.0105*sin(pi*k/20)**.8, 1))
+        path.append((add(at, mul(side, .034*cos(b)), mul(over, .034*sin(b))), .0015+.0135*sin(pi*k/20)**.8, 1))
     m.sweep(path, "e0b04f", 12, Z)
     m.save("clothes/hat_star_moon")
 

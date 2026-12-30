@@ -169,6 +169,8 @@ func refresh() -> void:
 	for i: int in _choices["hat"]:
 		var hat: Button = _choices["hat"][i]
 		hat.disabled = Session.is_hat_taken(i)
+		# Friends may have long names.
+		hat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if hat.disabled else TextServer.AUTOWRAP_OFF
 		hat.text = "On " + _wearer(i) if hat.disabled else String(Garment.hats[i]["name"])
 		hat.tooltip_text = "%s is wearing the %s." % [_wearer(i), String(Garment.hats[i]["name"]).to_lower()] if hat.disabled else ""
 		hat.accessibility_name = hat.tooltip_text if hat.disabled else hat.text
@@ -188,7 +190,7 @@ func focus_first() -> void:
 
 
 ## Keeps the arrow keys on the page. Left of a row is "before", or nothing without one, and
-## the way up from "below" is the last row.
+## the way up from "below" is what is worn in the last row.
 func connect_focus(before: Control, below: Control) -> void:
 	_before = before
 	_below = below
@@ -213,7 +215,7 @@ func _join_focus() -> void:
 			button.focus_neighbor_right = button.get_path_to(right)
 			if with_tabs and is_zero_approx(button.position.y) and not last:
 				button.focus_neighbor_top = button.get_path_to(_tabs[page])
-		last = row[0]
+		last = _choices[key].get(_profile.get(key), row[0])
 	_below.focus_neighbor_top = _below.get_path_to(last)
 
 
@@ -257,6 +259,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ids := PAGES.keys()
 		show_page(ids[posmod(ids.find(page) + step, ids.size())])
 		focus_first()
+		# A new page only knows how long it is after a moment, and what is worn may be far down.
+		for frame in 2:
+			await get_tree().process_frame
+		var worn := get_viewport().gui_get_focus_owner()
+		if worn and scroll.is_ancestor_of(worn):
+			scroll.ensure_control_visible(worn)
 
 
 func _show() -> void:

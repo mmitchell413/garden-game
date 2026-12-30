@@ -128,7 +128,7 @@
 			]
 		},
 		"raincoat": {
-			"name": "Raincoat", "slot": "top", "dye": "sunflower", "bares": [],
+			"name": "Raincoat", "slot": "top", "hides": ["nape"], "dye": "sunflower", "bares": [],
 			"parts": [
 				{"model": "clothes/raincoat", "on": "body", "finish": "glossy"},
 				{"model": "clothes/raincoat_flap", "on": "torso", "finish": "glossy"},
@@ -302,7 +302,7 @@
 			]
 		},
 		"hoodie": {
-			"name": "Hoodie", "slot": "top", "dye": "sage", "bares": [],
+			"name": "Hoodie", "slot": "top", "hides": ["nape"], "dye": "sage", "bares": [],
 			"parts": [
 				{"model": "clothes/hoodie", "on": "body", "finish": "cotton"},
 				{"model": "clothes/hoodie_hood", "on": "torso", "finish": "cotton"},
@@ -334,7 +334,7 @@
 			]
 		},
 		"sundress": {
-			"name": "Sundress", "slot": "top", "dye": "sunflower", "bares": ["arms"],
+			"name": "Sundress", "slot": "top", "hides": ["skirt"], "dye": "sunflower", "bares": ["arms"],
 			"parts": [
 				{"model": "clothes/sundress", "on": "body", "finish": "cotton", "trim": "f3e8d0"},
 				{"model": "clothes/sundress_skirt", "on": "torso", "finish": "cotton", "trim": "f3e8d0", "skirt": true},
@@ -370,7 +370,7 @@
 			]
 		},
 		"flared_jeans": {
-			"name": "Flared jeans", "slot": "bottom", "dye": "blue", "bares": [], "flared": true,
+			"name": "Flared jeans", "slot": "bottom", "dye": "blue", "bares": [], "hides": ["cuff"],
 			"parts": [
 				{"model": "clothes/hips", "on": "torso", "finish": "cotton"},
 				{"model": "clothes/flared_leg", "on": "legs", "finish": "cotton"},
@@ -390,7 +390,8 @@
 			"parts": [
 				{"model": "clothes/mary_jane", "on": "legs", "finish": "glossy"},
 				{"model": "clothes/mary_jane_button", "on": "legs", "finish": "glossy", "dyed": false},
-				{"model": "clothes/mary_jane_sock", "on": "legs", "finish": "cotton", "dyed": false, "sock": true}
+				{"model": "clothes/mary_jane_sock", "on": "legs", "finish": "cotton", "dyed": false, "sock": true},
+				{"model": "clothes/mary_jane_frill", "on": "legs", "finish": "cotton", "dyed": false, "frill": true}
 			]
 		},
 		"hiking_boots": {
@@ -411,32 +412,38 @@
 		"scarf": {
 			"name": "Knitted scarf", "slot": "neck", "dye": "brick", "bares": [],
 			"parts": [
-				{"model": "clothes/scarf", "on": "torso", "finish": "wool", "trim": "efe0c0"}
+				{"model": "clothes/scarf", "on": "torso", "finish": "wool", "trim": "efe0c0"},
+				{"model": "clothes/scarf_nape", "on": "torso", "finish": "wool", "trim": "efe0c0", "nape": true}
 			]
 		},
 		"bow_tie": {
 			"name": "Bow tie", "slot": "neck", "dye": "teal", "bares": [],
 			"parts": [
-				{"model": "clothes/bow_tie", "on": "torso", "finish": "cotton", "trim": "f3e8d0"}
+				{"model": "clothes/bow_tie", "on": "torso", "finish": "cotton", "trim": "f3e8d0"},
+				{"model": "clothes/bow_tie_nape", "on": "torso", "finish": "cotton", "trim": "f3e8d0", "nape": true}
 			]
 		},
 		"bandana": {
 			"name": "Neckerchief", "slot": "neck", "dye": "brick", "bares": [],
 			"parts": [
-				{"model": "clothes/bandana", "on": "torso", "finish": "cotton", "trim": "f3e8d0"}
+				{"model": "clothes/bandana", "on": "torso", "finish": "cotton", "trim": "f3e8d0"},
+				{"model": "clothes/bandana_nape", "on": "torso", "finish": "cotton", "trim": "f3e8d0", "nape": true}
 			]
 		},
 		"flower_garland": {
 			"name": "Flower garland", "slot": "neck", "dye": "coral", "bares": [],
 			"parts": [
 				{"model": "clothes/garland_petals", "on": "torso", "finish": "cotton"},
-				{"model": "clothes/garland_green", "on": "torso", "finish": "cotton", "dyed": false}
+				{"model": "clothes/garland_petals_nape", "on": "torso", "finish": "cotton", "nape": true},
+				{"model": "clothes/garland_green", "on": "torso", "finish": "cotton", "dyed": false},
+				{"model": "clothes/garland_green_nape", "on": "torso", "finish": "cotton", "dyed": false, "nape": true}
 			]
 		},
 		"acorn_necklace": {
 			"name": "Acorn necklace", "slot": "neck", "bares": [],
 			"parts": [
 				{"model": "clothes/necklace_cord", "on": "torso", "finish": "leather", "dyed": false},
+				{"model": "clothes/necklace_cord_nape", "on": "torso", "finish": "leather", "dyed": false, "nape": true},
 				{"model": "clothes/necklace_acorns", "on": "torso", "finish": "cotton", "dyed": false}
 			]
 		}

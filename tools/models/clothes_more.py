@@ -251,8 +251,9 @@ def knit_vest():
     m.save("clothes/knit_vest_collar")
 
 
-def hood_roll(m):
-    """A hood, folded down: a full roll of cloth that sags behind the neck."""
+def hood_roll(m, soft=False):
+    """A hood, folded down: a full roll of cloth that sags behind the neck. The ends of a soft one
+    narrow and slip below the collar."""
     first = len(m.faces)
 
     def hood(u, v):
@@ -265,10 +266,15 @@ def hood_roll(m):
         bag = max(0, -q)**1.2
         # Both ends run out below the collar.
         ends = min(1, (1-abs(2*u-1))/.20)**.6
-        thick = (.018+.034*full)*(.35+.65*ends)
+        if soft:
+            ends = smooth(0, .62, 1-abs(2*u-1))
+        thick = (.018+.034*full)*((.10+.90*ends) if soft else (.35+.65*ends))
         r = .172+.012*ends+.028*full+thick*c*(1-.25*bag)+.012*full*(1-abs(c))*(1 if q > 0 else 0)
         hang = .024+.022*full+.118*back**4*bag
-        y = .764-.012*back-.030*back**2*max(0, c)+(.022+.020*full if q > 0 else hang)*q
+        if soft:
+            r -= .016*(1-ends)
+            hang -= .018*back**4*bag
+        y = .764-(.016*(1-ends) if soft else 0)-.012*back-.030*back**2*max(0, c)+(.022+.020*full if q > 0 else hang)*q
         # The fold between them.
         nip = exp(-((b-.12*pi+(tau if b > pi*1.5 else 0)*-1)/.24)**2)
         r -= .016*full*nip
@@ -658,13 +664,13 @@ def shoe(m, rows, form=None, trim=None, n=56, **shape):
 
 def sock(m, bottom=-.255, high=-.135, r=.070, cuff=.02, color=None):
     """A ribbed sock from inside the shoe up to where trousers or a bare shin begin."""
-    rows = [(bottom, .054, .6), (-.222, .060, .74), (-.205, .0645, .9), (-.185, r-.002, .98), (high-cuff-.004, r, .98), (high-cuff-.001, r-.001, .74), (high-cuff+.002, r+.005, .92), (high-.006, r+.006, 1.03), (high-.001, r+.004, 1.05),
+    rows = [(bottom, .054, .6), (-.222, .060, .74), (-.205, .0645, .9), (-.185, r-.002, .98), (high-cuff-.004, r, .98), (high-cuff-.001, r-.001, .74), (high-cuff+.002, r+.0015, .92), (high-.006, r+.002, 1.03), (high-.001, r+.001, 1.05),
             (high, r-.002, .9), (high-.008, r-.007, .6)]
     first = len(m.points)
 
     def rib(p, t, i, c):
         k = cos(22*t)*(1 if i < 9 else .3)
-        return (p[0]*(1+.016*k), p[1], p[2]*(1+.016*k)+.003), mul(c, 1+.06*k)
+        return (p[0]*(1+.016*k), p[1], p[2]*(1+.016*k)+(.0045 if i < 5 else .0015)), mul(c, 1+.06*k)
     m.profile(O, rows, color or WHITE, 66, deform=rib)
     for k in range(first, len(m.points)):
         if hasattr(m, "trim"):
@@ -896,12 +902,12 @@ def more_sunglasses():
         k = (abs(c)**2.6+abs(s)**2.6)**(-1/2.6)
         u, v = .049*c*k, .033*s*k
         up = max(0, u/.049)**2.4*max(0, .25+s)
-        return u*(1+.32*up)+.001, v+.034*up
+        return u*(1+.50*up)+.001, v+.042*up
     frames("glasses_cat", cat_eye, bar=.0095, bridge_y=.012, hinge=.054)
 
     def leaf(a):
         # A beech leaf that points outward and up.
-        u, v = .060*cos(a), .038*sin(a)*(1-.55*abs(cos(a))**5)
+        u, v = .064*cos(a), .042*sin(a)*(1-.80*abs(cos(a))**2.6)
         return u*.93-v*.36, v*.93+u*.36
     frames("glasses_leaf", leaf, bar=.0082, bridge_y=.0, hinge=.050)
 

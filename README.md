@@ -633,8 +633,9 @@ sweater with sleeves of any length that bend with the arms, and a piece says whi
 the newest pieces, and `hats.py` the hats. Paint cloth
 white so that dyes color it. Values above a half in the second UV channel take the trim color of the
 piece. A piece comes in its `dye`, which its picture shows. Pants that are `stockings` go down into
-the shoes, and any part of a shoe marked `sock` stays off with them. Pants that are
-`flared` hide a `cuff` on a boot in the same way. A part marked `skirt` gathers on the lap when the
+the shoes, and any part of a shoe marked `sock` stays off with them. A piece `hides`
+parts of others that carry a mark: flared jeans the `cuff` of a boot, a hood the back half of
+neckwear, marked `nape`, and a dress a `skirt`. A part marked `skirt` gathers on the lap when the
 gnome sits. Keep a skirt within .26 of the middle above the hem of a top, and neckwear outside the
 `NECK` outline in `clothes_extra.py`, so that they fit every top. A trim about as bright as the dye turns brick red so that it still shows, unless the piece
 `keeps_trim`. Then:

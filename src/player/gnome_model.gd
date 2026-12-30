@@ -140,7 +140,14 @@ func dress(profile: Dictionary) -> void:
 func _put_on_clothes(profile: Dictionary) -> void:
 	var bare := []
 	var stockings := Garment.worn(profile, "bottom").is_stocking
-	var flared := Garment.worn(profile, "bottom").is_flared
+	var hidden := {}
+	if stockings:
+		hidden["sock"] = "bottom"
+	if stockings or not "legs" in Garment.worn(profile, "bottom").bares:
+		hidden["frill"] = "bottom"
+	for slot: String in Garment.slots:
+		for mark: String in Garment.worn(profile, slot).hides:
+			hidden[mark] = slot
 	for slot: String in Garment.slots:
 		var piece := Garment.worn(profile, slot)
 		bare.append_array(piece.bares)
@@ -148,7 +155,7 @@ func _put_on_clothes(profile: Dictionary) -> void:
 		if slot == "top" and profile.has("coat_color"):
 			color = Color(profile["coat_color"])
 		for part: Dictionary in piece.parts:
-			if stockings and part.has("sock") or flared and part.has("cuff"):
+			if hidden.keys().any(func(mark: String) -> bool: return part.has(mark) and hidden[mark] != slot):
 				continue
 			var worn := _hang(Garment.model_of(part), Garment.paint(part, color), part["on"])
 			if part.has("skirt"):

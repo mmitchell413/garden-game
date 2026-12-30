@@ -107,7 +107,7 @@ def hoodie():
     """Thick cotton with a hood, a pocket to warm the hands and a leaf printed on the chest."""
     top("hoodie", RIBBED_HEM, HOODY, [(.742, .178, .84), (.752, .180, 1), (.768, .178, 1.03), (.778, .168, 1), (.776, .156, .8), (.76, .148, .5)], LONG_SLEEVE, ribbed(), lambda i, y: 0.0, lambda d: 0.0)
     m = Garment()
-    hood_roll(m)
+    hood_roll(m, True)
     at = front_of(HOODY, .003)
     first = len(m.faces)
 
@@ -130,10 +130,10 @@ def hoodie():
         end = path[-1]
         m.sweep([(add(end, (0, .008, 0)), .0075, .9), (end, .0105, 1), (add(end, (0, -.012, 0)), .0095, 1), (add(end, (0, -.024, 0)), .0085, .95), (add(end, (0, -.026, 0)), .003, .9)], "f0e2c4", 12, X)
     # A sprout on the chest.
-    c = on(HOODY, 0, .565, .006)
+    c = on(HOODY, 0, .542, .006)
     m.sweep([(add(c, (0, -.040, .002)), .0040, .9), (add(c, (.003, -.010, -.001)), .0045, 1), (add(c, (0, .012, 0)), .0035, 1)], "f0e2c4", 10, X)
     for s in (-1, 1):
-        blade(m, add(c, (0, .004, -.001)), add(c, (s*.052, .036, .004)), .036, "f0e2c4", up=(0, 0, -1), curl=.04, fold=.08, veins=3, rows=12, columns=8)
+        blade(m, add(c, (0, .004, -.001)), add(c, (s*.056, .040, .004)), .021, "5a8544", up=(0, 0, -1), curl=.04, fold=.08, veins=3, rows=12, columns=8)
     m.regions = {}
     m.save("clothes/hoodie_cords")
 
@@ -164,16 +164,19 @@ def puffy_jacket():
         sleeve, fold, lambda i, y: 0.0, lambda d: 1.0 if d > .25 else 0.0, shade=lambda i, y: -.16*(1-puffed(y)) if PUFF < y < .728 else 0)
     m = Garment()
     # A placket over the zip, and a patch pocket.
-    path = [on(body, 0, y, .011+.012*puffed(y)) for y in [.340+.008*k for k in range(48)]]
-    path += [(0, .735, -.200), (0, .755, -.206), (0, .772, -.204), (0, .784, -.194)]
+    collar = [(.728, .1845), (.742, .184), (.750, .196), (.764, .203), (.778, .200), (.788, .190), (.80, .186)]
+
+    def front(y, lift):
+        r = blend(collar, y)[0] if y > .728 else blend(body, y)[0]*(1+.062*puffed(y)-.010)
+        return (0, y, -r*.91-lift)
+    path = [front(y, .003) for y in [.340+.0075*k for k in range(60)]]
     band(m, path, (0, .52, .2), .017, .006)
     m.save_trimmed("puffy_jacket_zip")
     m = Model()
     for k in range(43):
         y = .345+.0092*k
-        z = on(body, 0, min(y, .728), .019+.012*puffed(y))[2] if y < .722 else -.212
-        ball(m, (0, y, z), (.0050, .0026, .0028), "d8b36a", 6)
-    p = (0, .715, -.226)
+        ball(m, front(y, .0095), (.0050, .0026, .0028), "d8b36a", 6)
+    p = front(.722, .016)
     m.sweep([(p, .006, .9), (add(p, (0, -.012, -.004)), .0085, 1), (add(p, (0, -.034, -.006)), .0075, 1.04), (add(p, (0, -.038, -.006)), .003, 1.04)], BRASS, 12, X,
             deform=lambda q, a, i, c: ((q[0], q[1], p[2]-.004+(q[2]-p[2]+.004)*.5), c))
     m.save("clothes/puffy_jacket_teeth")
@@ -207,7 +210,7 @@ def waistcoat():
         first = len(m.faces)
 
         def lapel(u, v, s=s):
-            y = .575+.150*u
+            y = .575+.137*u
             inner = (y-.575)/1.25+.004
             wide = .046*sin(pi*min(1, .12+.80*u))**.8+.004
             b = tau*v
@@ -253,7 +256,7 @@ def flower_blouse():
     spots = [(pi/2+.27*k, .690-.030*exp(-(k/2.2)**2)-(.002 if k % 2 else 0), (.026, .020)[k % 2], k) for k in range(-4, 5)]
     spots += [(tau*k/18+.1, .392+.006*(-1)**k, (.027, .019)[k % 2], k+3) for k in range(18)]
     for a, y, size, k in spots:
-        p = around(BLOUSE, a, y, .007+.004*(y < .45))
+        p = around(BLOUSE, a, y, .011+.004*(y < .45))
         facing = unit((cos(a), .1, -sin(a)))
         petals(m, p, facing, size, 6 if k % 2 else 5, colors[k % 4], "f3e4c6" if k % 4 == 1 else "eeb13c", wide=.6, cup=.08, start=k, rows=5, columns=4, eye_r=.30, outward=True)
         for s in (-1, 1):
@@ -295,7 +298,7 @@ def full(low, wide, high=.478, waist=.262, hidden=None):
         r = wide+(waist-wide)*u**1.35+.012*sin(pi*u)
         if hidden:
             y = low+(high-low)*u
-            r = hidden+(wide-hidden)*smooth(.385, low, y)**.8 if y < .385 else hidden
+            r = hidden+(wide-hidden)*smooth(.322, low, y)**.8 if y < .322 else hidden
         out.append((low+(high-low)*u, r, 1.02-.04*u))
     return out+[(high, waist, .86)]
 
@@ -346,7 +349,7 @@ def pleated_skirt():
     def pleat(t, y):
         # Each pleat rises slowly and folds back at once.
         u = (24*t/tau) % 1
-        low = smooth(.385, .29, y)
+        low = smooth(.315, .25, y)
         saw = u if u < .82 else (1-u)/.18*.82
         return .062*(saw-.4)*low, 0, (.14*(saw-.5))*(.4+.6*low)-(.20 if u > .93 else 0)*low-.17*smooth(.35, .65, .5+.5*sin(tau*y/.074))-.13*(1 if (24*t/tau) % 3 < 1 else 0)
 
@@ -356,7 +359,7 @@ def pleated_skirt():
     skirt("pleated_skirt", full(.195, .325, waist=.245, hidden=.252), pleat, lines, n=288)
     m = Model()
     a = pi/2-.62
-    p, q = (.308*cos(a), .312, -.308*sin(a)*.92), (.326*cos(a), .240, -.326*sin(a)*.92)
+    p, q = (.283*cos(a), .280, -.283*sin(a)*.92), (.324*cos(a), .222, -.324*sin(a)*.92)
     out = unit((cos(a), .1, -sin(a)))
     p, q = add(p, mul(out, .010)), add(q, mul(out, .014))
     m.sweep([(p, .0050, 1), (mix(p, q, .5), .0050, 1), (q, .0050, 1)], BRASS, 10, X)
@@ -506,8 +509,10 @@ def mary_janes():
         k = cos(16*a)
         r = .074+.018*u+.006*k*u
         return (r*cos(a), -.150-.022*u-.003*k*u, -r*sin(a)+.002)
-    sheet(m, 6, 128, frill, lambda u, v: paint("f7efe0", .88+.14*u+.06*cos(32*pi*v)*u), back=.003)
     m.save("clothes/mary_jane_sock")
+    m = Model()
+    sheet(m, 6, 128, frill, lambda u, v: paint("f7efe0", .88+.14*u+.06*cos(32*pi*v)*u), back=.003)
+    m.save("clothes/mary_jane_frill")
 
 
 def hiking_boots():
@@ -547,7 +552,7 @@ def hiking_boots():
 
 
 def winter_boots():
-    """Felt boots with a thick cuff of fleece and a toggle."""
+    """Felt boots with a thick cuff of fleece."""
     m = Garment()
     shoe(m, [(-.288, .084, .7), (-.278, .0895, .92), (-.264, .0905, 1), (-.246, .0875, 1.02), (-.226, .082, 1.02), (-.206, .0795, 1), (-.186, .081, 1), (-.166, .084, .95), (-.150, .085, .8), (-.148, .076, .5)],
          lambda t, i, y: (.008*sin(5*t+i), .02*sin(5*t+i)-(.16 if abs(abs((t-pi/2+pi) % tau-pi)-.02) < .05 and i > 2 else 0)), slope=.034, long=.72, wide=.22, top_at=-.20, tall=True)
@@ -555,32 +560,53 @@ def winter_boots():
     m = Model()
     m.profile(O, [(-.301, .080, .6), (-.299, .090, .8), (-.290, .0935, .95), (-.283, .0935, 1.02), (-.279, .089, .98), (-.28, .080, .8)], "8a6a50", 60, deform=lambda p, t, i, c: (last(p, .72, 0, .22), c))
     # The cuff is a ring of curls.
-    n = 190
-    hoop(m, [((.086*cos(tau*k/48), -.142, -.086*sin(tau*k/48)), .026, .92) for k in range(48)], "f3e7cf", 14)
+    n = 150
+    hoop(m, [((.078*cos(tau*k/48), -.142, -.078*sin(tau*k/48)), .024, .98) for k in range(48)], "f3e7cf", 14)
     for i in range(n):
         a = i*GOLDEN
         b = -1.9+3.8*((i*.7548777) % 1)
         out = (cos(a)*cos(b), sin(b), -sin(a)*cos(b))
-        at = add((.086*cos(a), -.142, -.086*sin(a)), mul(out, .022))
-        s = .0112+.0018*sin(i*7.1)
-        ball(m, at, (s, s, s), mix_hex(i), 0)
+        at = add((.078*cos(a), -.142, -.078*sin(a)), mul(out, .015))
+        s = .0150+.0012*sin(i*7.1)
+        ball(m, at, (s, s, s), mix_hex(i), 7)
     m.regions = {}
     m.save("clothes/winter_boot_fleece")
 
 
 def mix_hex(i):
-    return ("f6ecd8", "efe0c4", "faf2e2")[i % 3]
+    return ("f6ecd8", "f2e6d0", "f8efde")[i % 3]
 
 
 # --- Around the neck -------------------------------------------------------------------------
 
 # Just outside the collars of all tops.
-NECK = [(.44, .300), (.52, .286), (.60, .270), (.655, .257), (.70, .238), (.735, .222), (.77, .212)]
+NECK = [(.44, .300), (.52, .286), (.60, .270), (.655, .257), (.70, .238), (.735, .220), (.77, .205)]
+
+
+def halves(name, build):
+    """Two models: what lies on the chest, and what lies on the nape and stays off under a hood."""
+    for back in (False, True):
+        m = Garment()
+        build(m, back)
+        m.save_trimmed(name+("_nape" if back else ""))
+
+
+# The part in front reaches a little behind the shoulders, where a hood covers its ends.
+FRONT = (-.22, pi+.22)
+BACK = (pi+.20, tau-.20)
+
+
+def arc(back, count):
+    a, b = BACK if back else FRONT
+    return [a+(b-a)*k/count for k in range(count+1)]
 
 
 def scarf():
+    halves("scarf", scarf_half)
+
+
+def scarf_half(m, back):
     """A long knitted scarf with stripes and a fringe, wound once around."""
-    m = Garment()
 
     def knit(a, i):
         return .10*cos(9*a)+.03*sin(i*1.9)
@@ -588,9 +614,9 @@ def scarf():
     def stripes(i):
         return 1.0 if i % 12 in (0, 1, 2) else 0.0
     rings = []
-    n, count = 28, 96
-    for k in range(count):
-        t = tau*k/count
+    n = 28
+    for t in arc(back, 36 if back else 60):
+        k = round(t/tau*96)
         lift = .010*sin(t)*-1
         c = (.196*cos(t), .762+lift-.012*max(0, sin(t)), -.196*sin(t)*.96)
         out = unit((cos(t), 0, -sin(t)))
@@ -601,10 +627,12 @@ def scarf():
             r = .034*(1+.16*cos(2*a+.6)+.05*sin(3*t))
             spots.append((add(c, mul(out, r*cos(a)*1.02), mul(Y, r*sin(a)*1.22)), paint(WHITE, .90+.12*sin(a)+.6*knit(a, k)*.6)))
         rings.append(m.ring(spots, stripes(k)))
-    for a, b in zip(rings, rings[1:]+rings[:1]):
+    for a, b in zip(rings, rings[1:]):
         m.strip(b, a)
+    m.cap(rings[0])
+    m.cap(rings[-1][::-1])
     # One end hangs in front and the other behind the shoulder.
-    for side, front, long in ((1, True, .300), (-1, False, .230)):
+    for side, front, long in ((-1, False, .230),) if back else ((1, True, .300),):
         path = []
         steps = 46
         for k in range(steps+1):
@@ -641,14 +669,18 @@ def scarf():
             m.sweep([(add(root, (0, .004, 0)), .0058, .85), (add(root, (0, -.018, 0), mul(out, .002)), .0062, 1), (add(root, (0, -.040, 0), mul(across, .003*sin(j*2)), mul(out, .003)), .0045, 1.04)], WHITE, 8, X)
             for i in range(before, len(m.points)):
                 m.trim[i] = 1.0
-    m.save_trimmed("scarf")
 
 
 def bow_tie():
+    halves("bow_tie", bow_half)
+
+
+def bow_half(m, back):
     """A large bow tie with dots, on a ribbon."""
-    m = Garment()
-    hoop_band(m, [(.200*cos(tau*k/60), .744-.022*max(0, sin(tau*k/60)), -.200*sin(tau*k/60)*.98) for k in range(61)], .012, .005)
-    knot = (0, .716, -.222)
+    band(m, [(.191*cos(a), .744-.022*max(0, sin(a)), -.191*sin(a)*.98) for a in arc(back, 30)], None, .012, .005)
+    if back:
+        return
+    knot = (0, .714, -.209)
     for s in (-1, 1):
         first, start = len(m.faces), len(m.points)
 
@@ -668,29 +700,35 @@ def bow_tie():
             d = sqrt(((u-.5*(row % 2)-round(u-.5*(row % 2)))*.030)**2+((w-row)*.026)**2)
             m.trim[k] = max(0, min(1, .5+80*(.0072-d)))
     m.sweep([(add(knot, (0, .023, -.004)), .010, .85), (add(knot, (0, .013, -.011)), .0155, .98), (add(knot, (0, 0, -.013)), .0165, 1.03), (add(knot, (0, -.013, -.011)), .0155, .98), (add(knot, (0, -.023, -.004)), .010, .85)], WHITE, 16, X)
-    m.save_trimmed("bow_tie")
 
 
 def bandana():
+    halves("bandana", bandana_half)
+
+
+def bandana_half(m, back):
     """A dotted neckerchief with its point in front."""
-    m = Garment()
+    start, end = BACK if back else FRONT
 
     def roll(u, v):
-        a = tau*u
+        a = start+(end-start)*u
         b = tau*v
         r = .017*(1+.12*sin(5*a+2*b))
         return ((.200+r*cos(b))*cos(a), .752-.012*max(0, sin(a))+r*1.25*sin(b), -(.200+r*cos(b))*sin(a)*.97)
     first = len(m.faces)
-    sheet(m, 96, 18, roll, lambda u, v: paint(WHITE, .90+.12*sin(tau*v)+.05*sin(9*tau*u+tau*v)))
+    sheet(m, 40 if back else 60, 18, roll, lambda u, v: paint(WHITE, .90+.12*sin(tau*v)+.05*sin(9*tau*u+tau*v)))
     # A closed ring has its outside judged at one spot.
     f = m.faces[first+4]
     a, b, c = (m.points[i] for i in f)
     middle = mul(add(a, b, c), 1/3)
-    heart = (.200*cos(tau*.005), .752, 0)
+    heart = (.200*cos(start), .752, -.194*sin(start))
     u_, v_ = sub(b, a), sub(c, a)
     n = (u_[1]*v_[2]-u_[2]*v_[1], u_[2]*v_[0]-u_[0]*v_[2], u_[0]*v_[1]-u_[1]*v_[0])
     if sum(p*q for p, q in zip(n, sub(middle, heart))) < 0:
         m.faces[first:] = [f[::-1] for f in m.faces[first:]]
+    if back:
+        bandana_knot(m)
+        return
     first, start = len(m.faces), len(m.points)
 
     def flap(u, v):
@@ -699,8 +737,8 @@ def bandana():
         half = 1.25*(1-u)**.85+.02
         a = pi/2+half*w
         y = .748-.150*u-.012*cos(half*w)
-        r = blend(NECK, y)[0]+.010+.006*sin(9*w*(1-u*.5)+2*u)*(1-u)*smooth(0, .2, u)
-        return (r*cos(a), y, -r*sin(a)*.94)
+        r = blend(NECK, y)[0]+.010*(1-u)**2+.001+.006*sin(9*w*(1-u*.5)+2*u)*(1-u)*smooth(0, .2, u)
+        return (r*cos(a), y, -r*sin(a)*(.915+.03*(1-u)))
     sheet(m, 44, 90, flap, lambda u, v: paint(WHITE, .92+.10*sin(9*(2*v-1)+2*u)*(1-u)-(.14 if 1-abs(2*v-1) < .03 or u > .965 else 0)), False, back=.006)
     for k in range(start, len(m.points)):
         x, y, z = m.points[k]
@@ -717,28 +755,37 @@ def bandana():
     if total < 0:
         # The first layer is the one in front, so it has to face there.
         m.faces[first:] = [f[::-1] for f in m.faces[first:]]
-    # A knot at the back of the neck.
+
+
+def bandana_knot(m):
+    """The knot at the back of the neck."""
     knot = (0, .750, .222)
     ball(m, knot, (.026, .022, .018), WHITE, 18)
     for s in (-1, 1):
         tail = [(add(knot, (s*(.006+.058*t), -.006-.062*t, .006+.018*t)), .020*(.5+.7*t), .80+.22*t) for t in (0, .2, .45, .7, .92, 1)]
         m.sweep(tail, WHITE, 14, X, deform=lambda p, a, i, c, tail=tail: (add(tail[i][0], squash(sub(p, tail[i][0]), Z, .25)), c))
-    m.save_trimmed("bandana")
 
 
 def garland_spot(a, drop=.105):
     """A garland lies on the shoulders and hangs lower in front."""
     front = max(0, sin(a))
-    y = .752-drop*front**1.6-.012*max(0, -sin(a))
-    r = blend(NECK, y)[0]+.012
+    y = .752-drop*(.5+.5*sin(a))**2.1-.008*max(0, -sin(a))
+    r = blend(NECK, y)[0]+.006
     return (r*cos(a), y, -r*sin(a)*.94), unit((cos(a), .75-.45*front, -sin(a)))
 
 
 def flower_garland():
+    for back in (False, True):
+        garland_half(back)
+
+
+def garland_half(back):
     m, green = Model(), Model()
     count = 26
     for k in range(count):
         a = tau*k/count
+        if (sin(a) < -.12) != back:
+            continue
         p, out = garland_spot(a)
         size = (.040, .033)[k % 2]
         if k % 4 == 3:
@@ -753,13 +800,14 @@ def flower_garland():
             blade(green, p, add(p, mul(side, .034), mul(run, .022*s), mul(out, .006)), .022, ("6f8f4e", "86a45c")[k % 2], up=out, curl=.08, fold=.2, veins=3, rows=6, columns=4)
     for g, name in ((m, "garland_petals"), (green, "garland_green")):
         g.regions = {}
-        g.save("clothes/"+name)
+        g.save("clothes/"+name+("_nape" if back else ""))
 
 
 def acorn_necklace():
-    m = Model()
-    hoop(m, [(add(garland_spot(tau*k/96, .150)[0], mul(garland_spot(tau*k/96, .150)[1], .004)), .0062, .9+.1*(k % 2)) for k in range(96)], "7a5238", 8)
-    m.save("clothes/necklace_cord")
+    for back in (False, True):
+        m = Model()
+        m.sweep([(add(garland_spot(a, .150)[0], mul(garland_spot(a, .150)[1], .012*(1-max(0, sin(a))**4)+.001)), .0062, .9+.1*(k % 2)) for k, a in enumerate(arc(back, 40 if back else 64))], "7a5238", 8, Y)
+        m.save("clothes/necklace_cord"+("_nape" if back else ""))
     m = Model()
     for k, a in enumerate((pi/2, pi/2-.32, pi/2+.32, pi/2-.62, pi/2+.62, pi/2-.92, pi/2+.92)):
         p, out = garland_spot(a, .150)
