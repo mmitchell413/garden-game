@@ -429,7 +429,8 @@ whole garden and in your cottage.
 | 1 to 7 | Beds, paths, water, supports, covers, wildlife or decor |
 | 8 | Paint |
 | 9 | Wallpaper, floors and curtains, inside your cottage |
-| R or mouse wheel | Next choice |
+| R or mouse wheel | Cycle through pieces. Press the active group number again to change shelves |
+| I in Decor or Wildlife | Browse all pieces by name, shelf, location or what you own. When a crafted piece runs out, open its recipe |
 | Q | Turn a decoration a little. Hold it to keep turning |
 | Click, or click and drag | Place it, or fill an area |
 | F | Move what you are looking at (Q turns a decoration, R turns a bed, F or Esc leaves it where it was) |
@@ -449,7 +450,11 @@ it. The calendar lists the stops you still need. Friends can split up, and each
 garden has a walk of its own during the same five days. Complete the walk to unlock a free decoration for
 all your gardens. Each season has its own design, and repeat walks earn compost.
 
-Choose **Decor** with **7** while building. Point anywhere you can walk, turn the piece with
+Choose **Decor** with **7** while building. The tray remembers your last choice on each shelf.
+On a controller, use the shoulder buttons for pieces and D-pad Left and Right for shelves and
+groups. D-pad Down opens the collection. Choose **Preview in Build** to try a piece without
+spending anything. The garden uses owned pieces first. When they run out, check the price
+beside Place before spending coins. Point anywhere you can walk, turn the piece with
 **Q** and click. Drag from one place to another for a fence in any direction. A fence that
 starts or ends near another joins it, so corners can have any angle. Hop over pickets
 or onto a bench, walk through a rose arch, or follow the sunflower signs and lanterns
@@ -745,9 +750,13 @@ The wandering animals, the songbirds, the pond's fish, the bees, butterflies, dr
 snail and the ladybug are built by `python3 tools/models/fauna.py`, or
 `python3 tools/models/fauna.py -- rabbit` for one of them, and their burrows by
 `tools/models/dens.py`. Both need Blender 5.3 or `pip install bpy`. Then import, and run
-`godot --path . tools/icons/bake_fauna.tscn` for the journal pictures. Their names, hours, haunts
-and rarity are in `src/garden/fauna.gd`, their paths in `src/world/roamer.gd`, and the way they
-move in `src/world/fauna_model.gd`.
+`godot --path . tools/icons/bake_fauna.tscn` for a model reference in `.godot/fauna_reference.png`.
+The painted journal sheet in `assets/ui/fauna.png` follows `Fauna.KINDS` in rows of ten 128 × 128 cells.
+For companions, `tools/icons/bake_pets.tscn` saves references in `.godot/companion_renders/`.
+Their painted icons and the Wardrobe tab share `assets/ui/details.png` in `ToolIcons.Detail` order.
+
+The wandering animals' names, hours, haunts and rarity are in `src/garden/fauna.gd`,
+their paths in `src/world/roamer.gd`, and the way they move in `src/world/fauna_model.gd`.
 
 The effects, animals, chimes and weather loops in `assets/sounds` were generated with ElevenLabs.
 `tools/sounds/finish_takes.py` cut, softened and leveled them, and
@@ -764,6 +773,7 @@ picked at random.
 Fredoka and Courgette are used under the SIL Open Font License. See
 `assets/fonts/Fredoka-OFL.txt` and `assets/fonts/Courgette-OFL.txt`.
 
-The painted interface sprites in `assets/ui/journal.png` and `assets/ui/garden.png`
-and the icons for the [three decoration sets](docs/decoration-ideas.md) were
-generated with OpenAI image generation. `CozyTheme` defines the sprite regions.
+The painted interface sprites in `assets/ui/journal.png` and `assets/ui/garden.png`,
+the [decoration icons](docs/decoration-ideas.md), the companion and wildlife icons,
+and the Wardrobe tab icon were generated with OpenAI image generation.
+`CozyTheme` and `ToolIcons` define the sprite regions.

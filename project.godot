@@ -16,6 +16,8 @@ run/main_scene="res://scenes/main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Garden Game"
 config/features=PackedStringArray("4.8", "Forward Plus")
+boot_splash/bg_color=Color(0.294118, 0.458824, 0.282353, 1)
+boot_splash/image="res://assets/ui/brand/loading.png"
 config/icon="res://assets/ui/brand/icon.png"
 config/windows_native_icon="res://assets/ui/brand/icon.ico"
 

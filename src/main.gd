@@ -16,6 +16,9 @@ const DEV_CONSOLE := "res://tools/devconsole/devconsole.gd"
 
 enum Exit { STAY, TITLE, QUIT }
 
+## Returning from the developer gallery creates a new Main in the same run.
+static var _started := false
+
 var _recovery := preload("res://src/ui/paper_dialog.gd").new()
 var _destination := Exit.STAY
 var _opened_for_save := false
@@ -67,7 +70,23 @@ func _ready() -> void:
 	Session.ended.connect(_return_to_menu)
 	_refresh_saved_garden()
 	_menu.focus_first()
-	_follow_command_line()
+	if _follow_command_line() or get_parent() != get_tree().root or _started:
+		return
+	_started = true
+	if not Settings.less_motion and DisplayServer.get_name() != "headless":
+		_play_intro()
+
+
+func _play_intro() -> void:
+	# The backdrop starts the garden sounds and title music on its first frame.
+	world.set_process(false)
+	_menu.hide()
+	var intro := preload("res://src/ui/studio_intro.gd").new()
+	intro.finished.connect(func() -> void:
+		world.set_process(true)
+		_menu.show()
+		_menu.focus_first())
+	_screen.add_child(intro)
 
 
 ## Tucked in a corner of the main menu, behind everything a player would use.
@@ -127,10 +146,14 @@ func _open_menu(event: InputEvent) -> bool:
 		_hud.open_menu()
 		return true
 	for action: String in GardenMenu.SHORTCUTS:
-		# While building, the arrows of a controller belong to the pieces.
-		if event.is_action_pressed(action) and not (event is InputEventJoypadButton and action != "pause" and _hud.is_building()):
-			_hud.open_menu(GardenMenu.SHORTCUTS[action])
-			return true
+		# Left and right step through shelves. Down opens the decoration browser.
+		if not event.is_action_pressed(action):
+			continue
+		if event is InputEventJoypadButton and action != "pause" and _hud.is_building():
+			if action != "inventory" or not _hud.can_browse_build():
+				continue
+		_hud.open_menu(GardenMenu.SHORTCUTS[action])
+		return true
 	return false
 
 
@@ -159,7 +182,8 @@ func _read_options() -> void:
 			_port = argument.trim_prefix("--port=").to_int()
 
 
-func _follow_command_line() -> void:
+## Direct starts go straight to the requested garden or connection status.
+func _follow_command_line() -> bool:
 	for argument in OS.get_cmdline_user_args():
 		if argument == "--solo":
 			_start_solo()
@@ -167,6 +191,10 @@ func _follow_command_line() -> void:
 			_start_host()
 		elif argument.begins_with("--join="):
 			_start_join(argument.trim_prefix("--join="))
+		else:
+			continue
+		return true
+	return false
 
 
 func _start_solo() -> void:

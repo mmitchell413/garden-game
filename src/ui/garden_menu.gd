@@ -41,6 +41,7 @@ var friends := FriendsPage.new()
 var photos := PhotoBook.new()
 var section := "today"
 var page := "overview"
+var _browsing_build := false
 
 var _history: Array[Dictionary] = []
 var _card := PanelContainer.new()
@@ -137,7 +138,7 @@ func _make_top() -> Control:
 	top.add_theme_constant_override("separation", 8)
 	for id: String in SECTIONS:
 		var tab := CozyTheme.tab(SECTIONS[id][0], _go_to.bind(id))
-		tab.icon = CozyTheme.art(SECTIONS[id][1], 30) if SECTIONS[id][1] != null else ToolIcons.hat(0, 30)
+		tab.icon = ToolIcons.wardrobe() if id == "wardrobe" else CozyTheme.art(SECTIONS[id][1], 30)
 		tab.add_theme_font_size_override("font_size", 22)
 		top.add_child(tab)
 		_tabs[id] = tab
@@ -216,6 +217,7 @@ func start_over() -> void:
 ## Opens a page, or the one last read when none is named.
 func open(to_section := "", to_page := "") -> void:
 	var was_open := visible
+	_back.text = "Back to Build" if _browsing_build else "Back to the garden"
 	visible = true
 	if not was_open:
 		CozyTheme.reveal(_card)
@@ -231,6 +233,7 @@ func close() -> void:
 	_settings.leave()
 	Settings.save()
 	visible = false
+	_browsing_build = false
 	_news = ""
 	Session.is_talking = false
 	Sounds.play("page")
@@ -272,6 +275,13 @@ func inventory_for(tool: Garden.Tool, packet: String) -> String:
 func open_recipe(id: String) -> void:
 	_craft.target("craft", id)
 	open("inventory", "craft")
+
+
+func browse_build(id: String) -> void:
+	_browsing_build = true
+	_craft.target(CraftPage.BUILD, id, "", "Fits here")
+	open("inventory", CraftPage.DECORATIONS)
+	_craft._focus_chosen()
 
 
 func _find_crop(id: String) -> void:
@@ -347,7 +357,8 @@ func _go_to(to_section: String, to_page := "", following := false) -> void:
 	for id: String in pages:
 		if id == "craft":
 			_rail.add_child(HSeparator.new())
-		var button := CozyTheme.tab(pages[id], _turn_to.bind(id))
+		var title: String = "Browse all" if _browsing_build and id == CraftPage.DECORATIONS else pages[id]
+		var button := CozyTheme.tab(title, _turn_to.bind(id))
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.gui_input.connect(func(event: InputEvent) -> void:
 			if event.is_action_pressed("ui_right"):
@@ -371,10 +382,11 @@ func _turn_to(to_page: String, following := false) -> void:
 		_history.clear()
 	_settings.leave()
 	page = to_page
-	if page in CRAFT_PAGES and page != "craft":
+	var browsing := _browsing_build and page == CraftPage.DECORATIONS
+	if page in CRAFT_PAGES and page != "craft" and not browsing:
 		_last_stock = page
 	# Nobody wants to meet the way out first thing next time.
-	if page != "leave":
+	if page != "leave" and not browsing:
 		_last_page[section] = page
 	Sounds.play("page")
 	for id in _rail_buttons:
@@ -487,7 +499,7 @@ func _fill() -> void:
 			_game.show_leave()
 		_:
 			if page in CRAFT_PAGES:
-				_craft.show_page(page)
+				_craft.show_page(CraftPage.BUILD if _browsing_build and page == CraftPage.DECORATIONS else page)
 			if page in Wardrobe.PAGES:
 				_wardrobe.refresh()
 				_wardrobe.show_page(page)
@@ -527,7 +539,7 @@ func _count_text(which: String, market: Market) -> String:
 		"materials":
 			return str(CraftPage.total(market.materials))
 		"decorations":
-			return str(CraftPage.total(market.crafted))
+			return "" if _browsing_build else str(CraftPage.total(market.crafted))
 		"plants":
 			return "%d of %d" % [market.harvested.size(), Species.all().size()] if market.harvested.size() > 0 else ""
 		"records":

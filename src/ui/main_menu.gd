@@ -10,9 +10,6 @@ signal garden_chosen(slot: int)
 
 const MODEL_SPIN := 0.5
 const LOGO := preload("res://assets/ui/brand/logo.png")
-## The widest the logo is drawn, and the space kept around it.
-const LOGO_WIDTH := 960.0
-const LOGO_MARGIN := 32.0
 const WARDROBE_SIZE := Vector2(1080.0, 828.0)
 
 var _name_edit := LineEdit.new()
@@ -43,7 +40,8 @@ var _naming_slot := 0
 var _previous_slot := 0
 var _is_busy := false
 var _settings := SettingsCard.new()
-var _panel: Control
+var _title := VBoxContainer.new()
+var _panel := PanelContainer.new()
 var _shade := ColorRect.new()
 var _logo := TextureRect.new()
 var _portrait := GnomePortrait.new()
@@ -57,21 +55,21 @@ var _profile := BoxContainer.new()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = CozyTheme.create()
+	_title.add_theme_constant_override("separation", 18)
+	add_child(_title)
 	_logo.texture = LOGO
 	_logo.accessibility_name = "Gnomegrown"
-	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_logo.expand_mode = TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL
 	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_logo)
+	_title.add_child(_logo)
 
-	var panel := PanelContainer.new()
-	panel.position = Vector2(64.0, 160.0)
-	panel.custom_minimum_size.x = 440.0
-	add_child(panel)
+	_panel.custom_minimum_size.x = 440.0
+	_title.add_child(_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
-	panel.add_child(column)
+	_panel.add_child(column)
 
 	_profile.add_theme_constant_override("separation", 14)
 	column.add_child(_profile)
@@ -141,7 +139,6 @@ func _ready() -> void:
 	_refresh_model()
 	# Clothes may have changed in the garden.
 	visibility_changed.connect(_refresh_model)
-	_panel = panel
 	_shade.color = Color("38264466")
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.visible = false
@@ -152,8 +149,7 @@ func _ready() -> void:
 	middle.add_child(_settings)
 	add_child(middle)
 	_settings.closed.connect(func() -> void:
-		_panel.visible = true
-		_logo.visible = true
+		_title.visible = true
 		_shade.visible = false
 		_options.grab_focus())
 	_make_wardrobe_card(middle)
@@ -208,8 +204,7 @@ func _back_home() -> void:
 
 
 func _open_settings() -> void:
-	_panel.visible = false
-	_logo.visible = false
+	_title.visible = false
 	_shade.visible = true
 	_settings.open()
 
@@ -244,8 +239,7 @@ func _make_wardrobe_card(parent: Control) -> void:
 
 
 func _open_wardrobe() -> void:
-	_panel.visible = false
-	_logo.visible = false
+	_title.visible = false
 	_shade.visible = true
 	_wardrobe_card.custom_minimum_size = WARDROBE_SIZE.min(size - Vector2(40.0, 40.0))
 	_wardrobe_card.visible = true
@@ -257,8 +251,7 @@ func _close_wardrobe() -> void:
 	_wardrobe_card.visible = false
 	take_profile()
 	_name_edit.text = Settings.gnome_name
-	_panel.visible = true
-	_logo.visible = true
+	_title.visible = true
 	_shade.visible = false
 	_refresh_model()
 	_dress_button.grab_focus()
@@ -267,7 +260,7 @@ func _close_wardrobe() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
 		return
-	if _panel.visible and not _home.visible:
+	if _title.visible and not _home.visible:
 		get_viewport().set_input_as_handled()
 		_back_home()
 	elif _wardrobe_card.visible:
@@ -276,20 +269,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not Settings.less_motion and visible and _panel.visible:
+	if not Settings.less_motion and visible and _title.visible:
 		_portrait.model.rotation.y += delta * MODEL_SPIN
 	_fit()
 
 
 func _fit() -> void:
-	_panel.reset_size()
-	_panel.position.y = maxf(8.0, (size.y - _panel.size.y) * 0.5)
-	# The logo hangs in the middle of the open garden to the right of the panel.
-	var left := _panel.position.x + _panel.size.x + LOGO_MARGIN
-	var room := size.x - left - LOGO_MARGIN
-	var width := clampf(room, 0.0, LOGO_WIDTH)
-	_logo.size = Vector2(width, width * LOGO.get_height() / LOGO.get_width())
-	_logo.position = Vector2(left + (room - width) / 2.0, LOGO_MARGIN)
+	_title.reset_size()
+	# Long names and status messages can make the column taller at Largest.
+	var fit := minf(1.0, (size.y - 32.0) / _title.size.y)
+	_title.scale = Vector2.ONE * fit
+	_title.position = Vector2(64.0, roundf((size.y - _title.size.y * fit) * 0.5))
 
 
 func show_status(text := "", busy := false) -> void:

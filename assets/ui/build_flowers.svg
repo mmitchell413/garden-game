@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="270" height="204" viewBox="0 0 90 68">
+  <defs>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#9bae42"/><stop offset=".58" stop-color="#577522"/><stop offset="1" stop-color="#334912"/>
+    </linearGradient>
+    <linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fffef5"/><stop offset=".57" stop-color="#fff4d6"/><stop offset="1" stop-color="#f0c276"/>
+    </linearGradient>
+    <radialGradient id="gold" cx=".35" cy=".25" r=".8">
+      <stop stop-color="#ffef76"/><stop offset=".57" stop-color="#ffb524"/><stop offset="1" stop-color="#d76d09"/>
+    </radialGradient>
+    <g id="leaf">
+      <path d="M0 0Q-21 -8 -5 -32Q15 -25 0 0" fill="url(#green)" stroke="#53621e" stroke-width=".6"/>
+      <path d="M0 0Q-6 -13 -4 -28Q-4 -13 1 0" fill="#b8b84c"/>
+    </g>
+    <path id="petal" d="M0 0C-17 -15 3 -25 4 -12Q5 -6 0 0" fill="url(#ivory)" stroke="#edc883" stroke-width=".45"/>
+    <g id="daisy">
+      <use xlink:href="#petal"/><use xlink:href="#petal" transform="rotate(47)"/>
+      <use xlink:href="#petal" transform="rotate(90) scale(.95 1.12)"/>
+      <use xlink:href="#petal" transform="rotate(137)"/>
+      <use xlink:href="#petal" transform="rotate(181) scale(1 .9)"/>
+      <use xlink:href="#petal" transform="rotate(229)"/>
+      <use xlink:href="#petal" transform="rotate(269) scale(1.1 .94)"/>
+      <use xlink:href="#petal" transform="rotate(313)"/>
+      <circle r="6.5" cy="1" fill="#bd6105"/>
+      <circle r="6" fill="url(#gold)"/><circle cx="-2" cy="-2" r="1" fill="#fff2a3"/>
+    </g>
+  </defs>
+  <g transform="translate(38 42)">
+    <use xlink:href="#leaf" transform="rotate(-24) scale(1.1 1.28)"/>
+    <use xlink:href="#leaf" transform="rotate(19) scale(.9 1.03)"/>
+    <use xlink:href="#leaf" transform="rotate(50) scale(.92 1.27)"/>
+    <use xlink:href="#leaf" transform="rotate(78) scale(1.05 1.52)"/>
+    <use xlink:href="#leaf" transform="rotate(114) scale(.83 1.38)"/>
+    <use xlink:href="#leaf" transform="rotate(163) scale(.65 .86)"/>
+    <use xlink:href="#leaf" transform="rotate(-98) scale(.75 1.03)"/>
+    <use xlink:href="#leaf" transform="rotate(-137) scale(.78 .92)"/>
+    <use xlink:href="#daisy" transform="translate(-14 -15) rotate(-10) scale(.59)"/>
+    <use xlink:href="#daisy" transform="translate(20 6) rotate(18) scale(.64)"/>
+    <use xlink:href="#daisy" transform="rotate(12) scale(1.06 .95)"/>
+  </g>
+</svg>

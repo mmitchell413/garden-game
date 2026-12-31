@@ -38,7 +38,7 @@ enum Detail {
 	BRONZE, SILVER, GOLD, EMPTY, RIBBON, HONEY, BEE,
 	DRAGONFLY, BUTTERFLY, SONGBIRD, FISH, CLOVER, ZEN, FROG,
 	LADYBUG, SOLITARY_BEE, TALL, FLOPPY, WIDE, CURLED, JUNIOR,
-	PEBBLE, HAZEL, PUDDLE,
+	PEBBLE, HAZEL, PUDDLE, WARDROBE,
 }
 static var _details: Image
 
@@ -94,10 +94,10 @@ static func tool(which: Garden.Tool, size := 44) -> Texture2D:
 
 
 ## Painted pieces, materials, gathering tools and market goods.
-static func item(id: String, size := 72) -> Texture2D:
+static func item(id: String, size := 72, trim := false) -> Texture2D:
 	if id in PIECES:
 		return CozyTheme.art(PIECES[id], size)
-	var key := "item:%s:%d" % [id, size]
+	var key := "item:%s:%d:%s" % [id, size, trim]
 	if not _cache.has(key):
 		var image: Image = (load("res://assets/ui/items/%s.png" % id.get_slice("/", 0)) as Texture2D).get_image().duplicate()
 		if id.contains("/"):
@@ -109,6 +109,11 @@ static func item(id: String, size := 72) -> Texture2D:
 			image.convert(Image.FORMAT_RGBA8)
 			badge.convert(Image.FORMAT_RGBA8)
 			image.blend_rect(badge, Rect2i(Vector2i.ZERO, badge.get_size()), image.get_size() - badge.get_size())
+		if trim:
+			# The tray can use the full card width for long, low pieces.
+			var used := image.get_used_rect()
+			if used.has_area():
+				image = image.get_region(used)
 		_cache[key] = CozyTheme.icon_texture(image, size)
 	return _cache[key]
 
@@ -121,6 +126,10 @@ static func building(group: String, size := 44) -> Texture2D:
 	if group == Builder.PAINT:
 		return item("paint_red", size)
 	return CozyTheme.art(BUILDING[group], size)
+
+
+static func wardrobe(size := 30) -> Texture2D:
+	return _detail(Detail.WARDROBE, size)
 
 
 ## Null for a bare head.
@@ -169,7 +178,7 @@ static func insect(index: int) -> Texture2D:
 	return _species(INSECT_START + index)
 
 
-## See tools/icons/bake_fauna.gd.
+## The painted portraits follow Fauna.KINDS, like the reference sheet from bake_fauna.gd.
 static func fauna(id: String) -> Texture2D:
 	if _fauna == null:
 		_fauna = FAUNA.get_image()

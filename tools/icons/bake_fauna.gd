@@ -1,10 +1,10 @@
 extends Node
-## Photographs every wandering animal for the journal, one 128-pixel cell each, in the order of
-## fauna.gd. Run it again after adding an animal or changing a model. Needs a screen, or Xvfb.
+## Model references for the painted journal sheet, in the order of Fauna.KINDS.
+## Run again after adding an animal or changing a model. Needs a screen, or Xvfb.
 ##
 ##     godot --path . tools/icons/bake_fauna.tscn
 
-const OUT := "res://assets/ui/fauna.png"
+const OUT := "res://.godot/fauna_reference.png"
 const CELL := 128
 const COLUMNS := 10
 ## These show their best side from above or in the act of something.

@@ -74,6 +74,7 @@ var _view: BuildView
 ## The kind last chosen in each group, or "" for the first. The list grows and shrinks with
 ## what has been crafted, so a number would not do.
 var _choices: Array[String] = []
+var _last_on_shelf: Dictionary[String, String] = {}
 ## What options() and kind() last gave, and what they were worked out from. Both are asked for
 ## many times a frame, and sorting every piece each time is slow once much has been crafted.
 var _options: Array[PieceKind] = []
@@ -194,21 +195,26 @@ func _match_options() -> void:
 
 
 func _find_options() -> Array[PieceKind]:
-	var kinds := PieceKind.in_group(groups[group])
-	if _belt.in_own_home():
-		kinds = kinds.filter(func(item: PieceKind) -> bool: return item.goes_inside)
 	if not groups[group] in ["decor", "wildlife"]:
-		return kinds
+		return PieceKind.in_group(groups[group])
+	var inside := _belt.in_own_home()
+	return available_pieces(groups[group], _choices[group]).filter(func(item: PieceKind) -> bool:
+		return _location_problem(item, inside) == "")
+
+
+## Browse all uses the same stock, plans and filled variants as the tray. Only the
+## tray keeps a depleted selection, so another press cannot place a different item.
+static func available_pieces(which: String, selected := "") -> Array[PieceKind]:
 	var market := Session.garden.market
 	var ready: Array[PieceKind] = []
-	for item in kinds:
+	for item in PieceKind.in_group(which):
 		if item.has_choice():
-			for made: String in market.crafted.keys() + [_choices[group]]:
+			for made: String in market.crafted.keys() + [selected]:
 				var variant := PieceKind.find(made)
-				if variant and variant.base == item.id and not variant in ready:
+				if variant and variant.base == item.id and variant.filling != "" and not variant in ready:
 					ready.append(variant)
 		# The last one placed stays chosen, so the next press never buys something else.
-		elif market.has_plan(item.id) and (not item.is_craft_only() or market.crafted.has(item.id) or item.id == _choices[group]):
+		elif market.has_plan(item.id) and (not item.is_craft_only() or market.crafted.has(item.id) or item.id == selected):
 			ready.append(item)
 	# Sorts of decoration stay together, in the order of their tabs.
 	var sorted: Array[PieceKind] = []
@@ -226,7 +232,7 @@ func shelves() -> Array[String]:
 	return found
 
 
-## Goes to the first piece of another sort. False past the last one.
+## Revisit the last piece on a shelf if it's still available.
 func _step_shelf(step: int, wraps := true) -> bool:
 	if is_papering():
 		var sorts: Array = Wallpaper.DATA.keys()
@@ -247,9 +253,28 @@ func _step_shelf(step: int, wraps := true) -> bool:
 		return false
 	_let_go()
 	var wanted := all[posmod(next, all.size())]
-	_choices[group] = options().filter(func(item: PieceKind) -> bool: return item.shelf == wanted)[0].id
+	var items := options().filter(func(item: PieceKind) -> bool: return item.shelf == wanted)
+	var previous := PieceKind.find(_last_on_shelf.get(wanted, ""))
+	_choose(previous if previous in items else items[0])
 	chose.emit()
 	return true
+
+
+func _choose(item: PieceKind) -> void:
+	_choices[group] = item.id
+	if item.shelf != "":
+		_last_on_shelf[item.shelf] = item.id
+
+
+func can_browse() -> bool:
+	return is_open and not carrying and not _is_dragging() and groups[group] in ["decor", "wildlife"]
+
+
+func next_group(step: int) -> int:
+	var index := posmod(group + step, groups.size())
+	while not is_offered(index):
+		index = posmod(index + step, groups.size())
+	return index
 
 
 func kind() -> PieceKind:
@@ -295,22 +320,26 @@ func placement_problem(wanted: PieceKind) -> String:
 		return "Only the host can build"
 	if wanted.is_paint():
 		return "Leave your neighbor’s home first" if _belt.indoors() and not _belt.in_own_home() else ""
-	if wanted.hangs and not _belt.in_own_home():
-		return "Cottage wall only"
-	if wanted.is_ceiling and not _belt.in_own_home():
-		return "Cottage ceiling only"
-	if _belt.indoors() and not wanted.goes_inside:
-		return "Outdoors only"
 	if _belt.indoors() and not _belt.in_own_home():
 		return "Leave your neighbor’s home first"
 	if not wanted.is_free() and _from_lawn() > FARTHEST:
 		return "Walk back to the lawn"
+	return _location_problem(wanted, _belt.in_own_home())
+
+
+static func _location_problem(wanted: PieceKind, inside: bool) -> String:
+	if wanted.hangs and not inside:
+		return "Cottage wall only"
+	if wanted.is_ceiling and not inside:
+		return "Cottage ceiling only"
+	if inside and not wanted.goes_inside:
+		return "Outdoors only"
 	return ""
 
 
 func needs_recipe() -> bool:
 	if is_open and is_painting():
-		return color != ""
+		return not has_brewed(color)
 	return is_open and not carrying and not is_papering() and kind().is_craft_only() and not Session.garden.market.crafted.has(kind().id)
 
 
@@ -329,14 +358,17 @@ func open_with(kind_id: String) -> void:
 	if not wanted.is_free() and not wanted.is_paint():
 		if _from_lawn() > 0.0:
 			_gnome.face(atan2(_gnome.position.x, _gnome.position.z))
+	_let_go()
 	group = groups.find(wanted.group)
 	if wanted.is_paint():
 		color = kind_id
 		fence_color = kind_id
 	else:
-		_choices[group] = kind_id
+		_choose(wanted)
 	Session.stand_up()
 	_set_open(true)
+	_view.show_grid(not is_free())
+	_aim()
 	chose.emit()
 
 
@@ -356,6 +388,7 @@ func _set_open(open: bool) -> void:
 	if is_open == open:
 		return
 	is_open = open
+	piece = 0
 	_was_turned = false
 	_belt.is_building = open
 	_let_go()
@@ -429,9 +462,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 			_let_go()
-			group = posmod(group + step, groups.size())
-			while not is_offered(group):
-				group = posmod(group + step, groups.size())
+			group = next_group(step)
 			_open_paints()
 			chose.emit()
 			get_viewport().set_input_as_handled()
@@ -506,7 +537,7 @@ func _step_choice(step: int) -> void:
 		chose.emit()
 		return
 	var kinds := options()
-	_choices[group] = kinds[posmod(kinds.find(kind()) + step, kinds.size())].id
+	_choose(kinds[posmod(kinds.find(kind()) + step, kinds.size())])
 	chose.emit()
 
 
@@ -635,8 +666,9 @@ func _aim() -> void:
 	if not is_open:
 		return
 	var garden := Session.garden
-	if not garden.layout.pieces.has(carrying):
-		carrying = 0
+	if carrying and not garden.layout.pieces.has(carrying):
+		# A neighbor took it back. Restore the chosen shelf and its controls.
+		_let_go()
 	if is_papering():
 		_view.try_paint(0)
 		_aim_at_wall()
@@ -1102,7 +1134,15 @@ func prompt_text() -> String:
 	return "\n".join(lines)
 
 
-func _free_prompt() -> String:
+## The tray already identifies the item and shows stock. Keep the immediate
+## charge on the action, including the first purchase after stock runs out.
+func tray_prompt() -> String:
+	if _has_kind() and is_free():
+		return _free_prompt(true)
+	return prompt_text()
+
+
+func _free_prompt(compact := false) -> String:
 	if carrying:
 		var put := _reason if _reason != "" else "{use_tool}   Put it down here"
 		return "%s\n%s{move_piece}   Leave it where it was" % [put, "" if _in_hand().hangs else "{right_tool}   Turn it        "]
@@ -1115,7 +1155,14 @@ func _free_prompt() -> String:
 	var lines: Array[String] = []
 	if _reason == "":
 		var turn := "        {right_tool}   Turn it" if _onward == Vector3.ZERO and not kind().hangs else ""
-		lines.append("%s   Place %s, %s%s" % ["{drag}" if _is_dragged_out() else "{use_tool}", kind().with_article(), _free_price(), turn])
+		var use := "{drag}" if _is_dragged_out() else "{use_tool}"
+		if compact:
+			var cost := Session.garden.decor_cost(kind(), _fitting.size())
+			lines.append(use + "   Place" + (" for %d coins" % cost if cost else ""))
+			if turn != "":
+				lines.append("{right_tool}   Turn")
+		else:
+			lines.append("%s   Place %s, %s%s" % [use, kind().with_article(), _free_price(), turn])
 	elif not piece or not Session.garden.layout.kind_of(piece).is_free() or (kind().is_small and (Session.garden.layout.kind_of(piece).top != Vector3.ZERO or _is_full(Session.garden.layout.kind_of(piece)))):
 		lines.append(_reason)
 	if piece:
@@ -1180,7 +1227,8 @@ func _piece_lines() -> Array[String]:
 	var keep := why_keep()
 	if keep == "":
 		var is_single := looked.placing in [PieceKind.Placing.EACH, PieceKind.Placing.LINE]
-		lines.append("{hold_take_back}%s   Take back the %s%s" % [" and sweep" if is_single and not Settings.tap_to_hold else "", looked.title, _refund_text()])
+		# Move already names the target. Keep its return destination legible on a controller.
+		lines.append("{hold_take_back}%s   Take back%s" % [" and sweep" if is_single and not Settings.tap_to_hold else "", _refund_text()])
 	elif _reason != "" and looked.is_free() == is_free():
 		# Not worth saying while something else can be built here.
 		lines.append(keep)
@@ -1204,9 +1252,9 @@ func _price_text(from: Vector2i) -> String:
 
 func _refund_text() -> String:
 	if Session.garden.layout.pieces[piece].get("made", false):
-		return ", into your inventory"
+		return " to inventory"
 	var refund := Session.garden.refund_of(piece)
-	return ", %d coins back" % refund if refund else ""
+	return " for %d coins" % refund if refund else ""
 
 
 func _is_past_limit() -> bool:

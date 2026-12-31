@@ -17,7 +17,7 @@ func _ready() -> void:
 	_test_solo_session()
 	await _test_walking()
 	await _test_bouncing()
-	await _test_screens_fill_window()
+	await _test_startup()
 	print("%d checks, %d failed" % [_checks, _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -195,14 +195,19 @@ func _test_bouncing() -> void:
 	world.queue_free()
 
 
-## A screen added while the game runs keeps no size unless it asks for one.
-func _test_screens_fill_window() -> void:
+func _test_startup() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame
 	var window := get_viewport().get_visible_rect().size
 	for screen: Control in main.get_node("Screen").get_children():
 		_equal(screen.size, window, "%s fills the window" % screen.get_script().get_global_name())
+	await _test_studio_intro(main)
+	var logo: Rect2 = main._menu._logo.get_global_rect()
+	var panel: Rect2 = main._menu._panel.get_global_rect()
+	_check(logo.size.y > 0.0 and logo.end.y < panel.position.y, "the title sits above the menu")
+	_equal(logo.position.x, panel.position.x, "the title lines up with the left edge of the menu")
+	_equal(logo.size.x, panel.size.x, "the title matches the menu width")
 	var previous_mode := Input.mouse_mode
 	_check(not Controls._use_free_mouse("Windows", []), "desktop gameplay captures the mouse by default")
 	_check(Controls._use_free_mouse("Windows", ["--free-mouse"]), "desktop capture can be disabled")
@@ -215,6 +220,35 @@ func _test_screens_fill_window() -> void:
 	Controls.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Controls.simulate_mouse = previous_simulation
 	main.queue_free()
+
+
+func _test_studio_intro(main: Node) -> void:
+	_check(main._menu.visible, "embedded playtests open directly on the menu")
+	main._play_intro()
+	var intro: ColorRect = main._screen.get_child(-1)
+	var player: VideoStreamPlayer = intro._player
+	_check(player.is_playing() and player.material is ShaderMaterial, "the studio film plays with its transparency mask")
+	_equal(player.bus, &"Effects", "the studio audio follows the effects volume")
+	_equal(intro.color, ProjectSettings.get_setting("application/boot_splash/bg_color"), "the loading colour continues behind the film")
+	_check(not main._menu.visible and not main.world.is_processing(), "the title and garden sounds wait for the film")
+	var press := InputEventKey.new()
+	press.keycode = KEY_ENTER
+	press.pressed = true
+	get_viewport().push_input(press)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	press.echo = true
+	get_viewport().push_input(press)
+	_check(player.is_playing(), "a key held at startup cannot dismiss the film")
+	_equal(player.size, Vector2.ONE * minf(intro.size.x, intro.size.y), "the artwork stays square")
+	press.echo = false
+	get_viewport().push_input(press)
+	_check(not player.is_playing(), "skipping stops the studio audio")
+	press.pressed = false
+	get_viewport().push_input(press)
+	await get_tree().process_frame
+	_check(main._menu.visible and main.world.is_processing(), "skipping reveals the title")
+	_check(get_viewport().gui_get_focus_owner() == main._menu._play and not Session.is_active(), "Enter skips without starting a garden")
 
 
 func _walk_to(gnome: Gnome, target: Vector2, max_steps := 400) -> void:

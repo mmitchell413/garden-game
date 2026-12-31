@@ -8,6 +8,7 @@ const FILTERS := {
 	"harvest": ["All", "Requested"],
 	"materials": ["All", "In stock"],
 	"decorations": ["All", "Fits here"],
+	"build": ["All", "Fits here", "Owned"],
 	"craft": ["All", "Can make", "New"],
 }
 const ALL := "All"
@@ -63,12 +64,12 @@ func reset() -> void:
 	_new.clear()
 
 
-func clear_page(page: String, query := "") -> void:
+func clear_page(page: String, query := "", choice := ALL) -> void:
 	if page == "craft":
 		ingredient = ""
 	_queries[page] = query
 	_shelf[page] = ""
-	_filter[page] = ALL
+	_filter[page] = choice
 
 
 func filtered() -> bool:
@@ -92,9 +93,9 @@ func show_page(page: String, fresh: Array[String]) -> void:
 		button.add_theme_font_size_override("font_size", 17)
 		button.set_pressed_no_signal(_filter.get(page, ALL) == option)
 		filters.add_child(button)
-	shelves.visible = page in ["craft", "decorations"]
+	shelves.visible = page in ["craft", "decorations", "build"]
 	search.text = _queries.get(page, "")
-	search.placeholder_text = "Name or ingredient" if page == "craft" else "Search " + page
+	search.placeholder_text = "Name or ingredient" if page == "craft" else "Search decorations" if page == "build" else "Search " + page
 	search.accessibility_name = search.placeholder_text
 
 
@@ -112,6 +113,10 @@ func stock() -> Array[String]:
 	var market := Session.garden.market
 	_advice.clear()
 	match _page:
+		"build":
+			for group: String in ["decor", "wildlife"]:
+				for kind in Builder.available_pieces(group):
+					ids.append(kind.id)
 		"seeds":
 			for id in market.seeds:
 				if market.seeds[id] > 0:
@@ -204,7 +209,7 @@ static func uses(kind: PieceKind, id: String) -> bool:
 func matches(id: String, can_make: bool) -> bool:
 	var query := search.text.strip_edges()
 	var label := title(id)
-	if _page in ["craft", "decorations"]:
+	if _page in ["craft", "decorations", "build"]:
 		var shelf: String = _shelf.get(_page, "")
 		var kind := PieceKind.find(id)
 		if shelf != "" and kind.shelf != shelf:
@@ -230,6 +235,8 @@ func matches(id: String, can_make: bool) -> bool:
 	if query != "" and not label.containsn(query):
 		return false
 	match _filter.get(_page, ALL):
+		"Owned":
+			return Session.garden.market.crafted.get(id, 0) > 0
 		"Can make":
 			return can_make
 		"New":
@@ -278,7 +285,7 @@ func tag(id: String, can_make: bool) -> String:
 				return "%d coins a jar" % Market.HONEY[id.trim_prefix(HarvestPage.JAR)].price
 			var text := HarvestPage.wishes(id, market)
 			return "%d requested" % market.wanted(id) if text.contains(",") else text
-		"decorations":
+		"decorations", "build":
 			return location(PieceKind.find(id))
 		"craft":
 			var kind := PieceKind.find(id)

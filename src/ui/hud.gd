@@ -617,6 +617,9 @@ func open_menu(section := "", page := "") -> void:
 	if page == "" and _builder.needs_recipe() and (section == "inventory" or (section == "" and Controls.is_pad)):
 		menu.open_recipe(_builder.recipe())
 		return
+	if section == "inventory" and page == "" and can_browse_build():
+		menu.browse_build(_builder.kind().id)
+		return
 	if section == "inventory" and page == "" and not _builder.is_open:
 		page = menu.inventory_for(_belt.tool, _belt.packet)
 	# Unread news is what the menu opens on.
@@ -843,15 +846,6 @@ func _match_builder() -> void:
 
 ## Below the middle, and lower where the words would cover what they are about.
 func _prompt_top() -> float:
-	if _builder.is_open and _builder.is_free():
-		# Whatever is about to be placed stands in the middle, so the words go under it.
-		# Never over the dot in the middle. With large text there may be no room left above the
-		# plans, and then they go over it.
-		var tall := _prompt.get_combined_minimum_size().y
-		var below := _build_bar.panel_top() - size.y / 2.0 - tall - 10.0
-		return below if below >= 14.0 else -tall - 24.0
-	if _builder.is_open:
-		return -120.0
 	if _belt.at_fish_point:
 		return 132.0
 	if _belt.pet_target != "":
@@ -869,6 +863,10 @@ func _prompt_top() -> float:
 
 func is_building() -> bool:
 	return is_instance_valid(_builder) and _builder.is_open
+
+
+func can_browse_build() -> bool:
+	return is_building() and _builder.can_browse()
 
 
 func stop_building() -> void:
@@ -1225,6 +1223,7 @@ func _add_garden_parts() -> void:
 	add_child(_toolbar)
 	_build_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_build_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_build_bar.offset_top = -360.0
 	_build_bar.offset_bottom = -8.0
 	_build_bar.visible = false
 	add_child(_build_bar)
@@ -1306,7 +1305,9 @@ func _refresh_target() -> void:
 	_next_step.visible = not _belt.indoors() and target.is_empty() and not _news.is_unread() and _next_step_words.text != "" and not _guide.visible and not is_reading and not _builder.is_open
 	if _asked != "" and (is_reading or not _is_asking(_asked) or not Session.may_trade(Session.own_id()) or _first_target() != _asked):
 		_asked = ""
-	_prompt.text = "" if is_reading else Controls.fill(_prompt_text())
+	if _builder.is_open and not is_reading:
+		_build_bar.show_actions()
+	_prompt.text = "" if is_reading or _builder.is_open else Controls.fill(_prompt_text())
 	_prompt.visible = _prompt.text != ""
 	var top := _prompt_top()
 	if _toolbar.visible:
@@ -1332,8 +1333,6 @@ func _refresh_target() -> void:
 func _prompt_text() -> String:
 	if Session.is_in_bed(Session.own_id()):
 		return ""
-	if _builder.is_open:
-		return _builder.prompt_text()
 	if Session.seated.has(Session.own_id()):
 		if Session.aiming.x:
 			return _belt.game_prompt()

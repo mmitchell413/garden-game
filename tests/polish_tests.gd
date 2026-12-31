@@ -50,6 +50,7 @@ func _ready() -> void:
 	await _test_inventory()
 	await _test_seed_packets()
 	await _test_shared_stock()
+	_test_build_collection()
 	_test_nodes_view()
 	await _test_garden_menu()
 	await _test_decisions()
@@ -94,15 +95,17 @@ func _test_garden_kit() -> void:
 		_equal(texture.get_size(), Vector2(42, 42), "the icon fits its logical slot")
 		var source := texture.get_image()
 		_check(source.get_width() >= 128 and source.has_mipmaps(), "the icon retains high-resolution pixels")
-	var wildlife := {}
+	var pictures := {}
 	for group in [[Market.WINGS.GUIDE.BIRD_NAMES, ToolIcons.songbird],
 			[Market.WINGS.NAMES, ToolIcons.insect], [Market.FISH.NAMES, ToolIcons.fish]]:
 		for i in group[0].size():
-			var animal: Image = group[1].call(i).get_image()
-			var pixels := hash(animal.get_data())
-			_check(animal.get_used_rect().has_area(), "%s has a visible icon" % group[0][i])
-			_check(not wildlife.has(pixels), "%s has a unique icon" % group[0][i])
-			wildlife[pixels] = true
+			_check_icon(pictures, group[0][i], group[1].call(i))
+	for id: String in Fauna.KINDS:
+		_check_icon(pictures, id, ToolIcons.fauna(id))
+	for id: String in Market.COMPANIONS:
+		_check_icon(pictures, id, ToolIcons.visitor(id))
+	for piece in PieceKind.in_group("decor"):
+		_check_icon(pictures, piece.id, ToolIcons.item(piece.id))
 	var icons := {}
 	for species in Species.all():
 		var texture := ToolIcons.plant(species, 34)
@@ -127,6 +130,14 @@ func _test_garden_kit() -> void:
 			_equal(arrays[Mesh.ARRAY_COLOR].size(), count, label + " has health and color data")
 			_equal(arrays[Mesh.ARRAY_TEX_UV].size(), count, label + " has wind data")
 			_equal(arrays[Mesh.ARRAY_TEX_UV2].size(), count, label + " has leaf coordinates")
+
+
+func _check_icon(pictures: Dictionary, id: String, texture: Texture2D) -> void:
+	var image := texture.get_image()
+	var pixels := hash(image.get_data())
+	_check(image.get_used_rect().has_area(), "%s has a visible icon" % id)
+	_check(not pictures.has(pixels), "%s has a unique icon" % id)
+	pictures[pixels] = id
 
 
 func _test_leaf_surfaces() -> void:
@@ -364,6 +375,8 @@ func _test_wardrobe() -> void:
 	var wardrobe := menu._wardrobe
 	_check(wardrobe._choices["hat"][1].disabled, "a friend's hat cannot be taken")
 	_equal(menu.SECTIONS.keys().find("wardrobe"), 4, "clothes have a section of their own")
+	_equal(menu._tabs["wardrobe"].icon, ToolIcons.wardrobe(), "the wardrobe tab shows the painted cabinet")
+	_check(ToolIcons.wardrobe().get_image().get_used_rect().has_area(), "the cabinet has a visible icon")
 	wardrobe._choices["gender"]["woman"].pressed.emit()
 	wardrobe._choices["top"]["sweater"].pressed.emit()
 	wardrobe._choices["top_dye"]["rose"].pressed.emit()
@@ -1554,6 +1567,65 @@ func _test_shared_stock() -> void:
 		deals[0].pressed.emit()
 		_equal(market.count_of("radish"), 1, "a second press explicitly sells one")
 	stall.free()
+	Session.leave()
+
+
+func _test_build_collection() -> void:
+	Session.start_solo(GnomeProfile.create("Fern", 0))
+	var player := Gnome.new()
+	player.setup(Session.own_id(), Session.roster[Session.own_id()], true, Vector3.ZERO)
+	add_child(player)
+	player.take_tools(null, null, {})
+	var builder := player.builder
+	var market := Session.garden.market
+	builder.group = Builder.groups.find("decor")
+	for id: String in ["log_stool", "twin_sconce", "teacup_chandelier", "flower_vase/tulip"]:
+		market.store(id, 1)
+	var stool := PieceKind.find("log_stool")
+	var sconce := PieceKind.find("twin_sconce")
+	var ceiling := PieceKind.find("teacup_chandelier")
+	_check(sconce not in builder.options() and ceiling not in builder.options(), "skip wall and ceiling pieces on the lawn")
+	builder._step_choice(1)
+	_equal(builder.kind(), stool, "the wheel selects a second seat")
+	builder._step_shelf(1)
+	builder._step_shelf(-1)
+	_equal(builder.kind(), stool, "returning to Seats remembers the stool")
+	builder._step_shelf(1)
+	market.store(stool.id, -1)
+	builder._step_shelf(-1)
+	_equal(builder.kind().id, "bench", "the first available seat replaces a missing one on return")
+	player.position = MapData.ROOM
+	_check(sconce in builder.options() and ceiling in builder.options(), "wall and ceiling pieces return in the cottage")
+	player.position = Vector3.ZERO
+	var menu := GardenMenu.new()
+	add_child(menu)
+	var stock := menu._craft
+	stock.catalog.placement_check = builder.placement_problem
+	menu.browse_build("bench")
+	_check(stock._chosen.build == "bench" and stock._tiles[stock._ids.find("bench")].has_focus(), "Browse all focuses the current plan")
+	_check(sconce.id not in stock._ids and "flower_vase/tulip" in stock._ids, "Browse all starts with the same location check and keeps filled variants")
+	stock.catalog._choose("All")
+	stock._look_at(sconce.id)
+	_check(stock._act.disabled and stock._act.text == "Cottage wall only", "All explains an incompatible piece")
+	stock.catalog._choose("Owned")
+	_check("bench" not in stock._ids and sconce.id in stock._ids, "Owned excludes purchasable plans")
+	stock.catalog._choose("Fits here")
+	stock._look_at("bench")
+	var purse := market.coins
+	var picked: Array[String] = []
+	menu.decoration_chosen.connect(func(id: String) -> void: picked.append(id))
+	stock._on_act()
+	_check(picked == ["bench"] and market.coins == purse and not menu.visible, "previewing a purchase closes the browser without spending")
+	market.store("flower_vase", 1)
+	menu.open_recipe(stool.id)
+	_equal(stock._chosen.craft, stool.id, "opening a depleted piece's recipe from Build selects it")
+	_check("" not in CraftPage.fillings(PieceKind.find("flower_vase")), "an unfilled plan cannot be used as a recipe ingredient")
+	market.store("flower_vase", -1)
+	menu.close()
+	menu.open("inventory", "decorations")
+	_check("bench" not in stock._ids and sconce.id in stock._ids, "ordinary Decorations keeps its own stock and filters")
+	menu.free()
+	player.free()
 	Session.leave()
 
 

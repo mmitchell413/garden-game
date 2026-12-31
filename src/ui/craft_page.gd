@@ -13,6 +13,8 @@ const SEEDS := "seeds"
 const HARVEST := "harvest"
 const MATERIALS := "materials"
 const DECORATIONS := "decorations"
+## A separate selection and filters for the builder, including purchasable plans.
+const BUILD := "build"
 const CRAFT := "craft"
 const COLUMNS := 4
 const TILE := Vector2(136.0, 122.0)
@@ -251,8 +253,8 @@ func reset() -> void:
 	_starter = ""
 
 
-func target(page: String, id: String, query := "") -> void:
-	catalog.clear_page(page, query)
+func target(page: String, id: String, query := "", choice := "All") -> void:
+	catalog.clear_page(page, query, choice)
 	_pinned = true
 	if page == CRAFT and query != "":
 		catalog.ingredient = id
@@ -335,7 +337,7 @@ static func fillings(kind: PieceKind) -> Array[String]:
 		return market.spare(a) > market.spare(b) if market.spare(a) != market.spare(b) else a < b)
 	for made: String in market.crafted:
 		var variant := PieceKind.find(made)
-		if variant.base == kind.id and not variant.filling in found:
+		if variant.base == kind.id and variant.filling != "" and not variant.filling in found:
 			found.append(variant.filling)
 	return found
 
@@ -458,15 +460,17 @@ func _summary(stock: Array[String]) -> void:
 	var noun := "seed" if _page == SEEDS else "decoration"
 	var summary := "%d %s · %d %s" % [count, noun if count == 1 else noun + "s", stock.size(), "kind" if stock.size() == 1 else "kinds"]
 	match _page:
+		BUILD:
+			summary = "%d of %d kinds · Choose a piece to preview" % [_ids.size(), stock.size()]
 		HARVEST:
 			summary = GardenWords.stores_text(Session.garden)
 		MATERIALS:
 			summary = "%d gathered · %d kinds" % [count, stock.size()]
 		CRAFT:
 			summary = "%d recipes · %d ready to make" % [stock.size(), _makeable.values().count(true)]
-	if catalog.filtered():
+	if _page != BUILD and catalog.filtered():
 		summary = "%d shown · " % _ids.size() + summary
-	catalog.summary.text = ("Shared · " if _page != CRAFT else "") + summary
+	catalog.summary.text = ("Shared · " if _page not in [CRAFT, BUILD] else "") + summary
 	if not _welcome.visible:
 		return
 	if not stock.is_empty():
@@ -544,7 +548,8 @@ func _make_tile(id: String) -> Button:
 	tile.icon = catalog.picture(id, 54)
 	var tag := catalog.tag(id, _makeable.get(id, false))
 	if tag != "":
-		var status := CozyTheme.heading(tag, 15)
+		# Only the location fits under a decoration. Keep the full tag in the details and accessible name.
+		var status := CozyTheme.heading(tag.get_slice(" · ", 0) if _page in [DECORATIONS, BUILD] else tag, 15)
 		status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		status.add_theme_color_override("font_color", CozyTheme.LEAF if not tag.begins_with("Ask ") else CozyTheme.FADED_INK)
@@ -582,10 +587,29 @@ func _make_tile(id: String) -> Button:
 	focus.border_color = CozyTheme.INK
 	# Drawn inside the tile, because the list would cut off a wider outline.
 	tile.add_theme_stylebox_override("focus", focus)
-	if count == 0 and not _makeable.get(id, false):
+	if count == 0 and _page != BUILD and not _makeable.get(id, false):
 		for state: String in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
 			tile.add_theme_color_override(state, Color(1.0, 1.0, 1.0, 0.5))
-	if (count > 0 and not (_page == CRAFT and PieceKind.find(id).is_paint())) or _page == MATERIALS:
+	if _page == BUILD and count == 0:
+		var kind := PieceKind.find(id)
+		var price := CozyTheme.heading(str(kind.cost) if kind.cost else "Gift", 16)
+		var badge := HBoxContainer.new()
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		badge.position += Vector2(-9, 7)
+		badge.add_theme_constant_override("separation", 1)
+		if kind.cost:
+			var coin := TextureRect.new()
+			coin.texture = ToolIcons.coin(16)
+			coin.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge.add_child(coin)
+		price.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_child(price)
+		tile.add_child(badge)
+		tile.accessibility_name = "%s, %s, %s" % [kind.label(), kind.cost_text(), tag]
+	elif (count > 0 and not (_page == CRAFT and PieceKind.find(id).is_paint())) or _page == MATERIALS:
 		var corner := Label.new()
 		corner.text = str(count)
 		corner.add_theme_font_override("font", CozyTheme.strong_font())
@@ -809,15 +833,21 @@ func _describe(id: String) -> void:
 		MATERIALS:
 			_show_material(RawMaterial.find(id), count)
 			_offer_recipes(id)
-		DECORATIONS:
+		DECORATIONS, BUILD:
 			var piece := PieceKind.find(id)
 			var problem := catalog.placement_problem(piece)
 			_kind.text = "%d owned · %s" % [count, catalog.location(piece)]
 			_facts.text = piece.note
 			_act.disabled = problem != ""
 			_act.text = problem if problem != "" else "Place it"
+			if _page == BUILD:
+				if not count:
+					_kind.text = "%s · %s" % [piece.cost_text(), catalog.location(piece)]
+				elif piece.cost:
+					_kind.text += " · Then " + piece.cost_text()
+				_act.text = problem if problem != "" else "Preview in Build"
 			if not piece.craft.is_empty():
-				_offer("Make another", CRAFT, id)
+				_offer("Make another" if count else "See recipe", CRAFT, id)
 		CRAFT:
 			_show_recipe(PieceKind.find(id), count)
 			var problem := catalog.placement_problem(PieceKind.find(_to_craft(id)))
@@ -1035,7 +1065,9 @@ func _on_place() -> void:
 	var id := _chosen[_page]
 	if _page == CRAFT:
 		id = _to_craft(id)
-	if (Session.garden.market.crafted.get(id, 0) > 0 or id in Session.garden.market.paints) and catalog.placement_problem(PieceKind.find(id)) == "":
+	var kind := PieceKind.find(id)
+	var plan := _page == BUILD and not kind.is_craft_only() and Session.garden.market.has_plan(id)
+	if (plan or Session.garden.market.crafted.get(id, 0) > 0 or id in Session.garden.market.paints) and catalog.placement_problem(kind) == "":
 		decoration_chosen.emit(id)
 
 
@@ -1072,7 +1104,7 @@ func _on_act() -> void:
 				link.emit("neighbors", "bramble", "")
 		MATERIALS:
 			tool_chosen.emit(RawMaterial.find(id).tool)
-		DECORATIONS:
+		DECORATIONS, BUILD:
 			_on_place()
 		CRAFT:
 			if _lesson != "":
