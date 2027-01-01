@@ -152,7 +152,7 @@ var tended_today := false
 var todays_notes: Array[String] = []
 ## Days spent with each four-legged companion since everybody met it. Whoever is missing here is
 ## still to be met. Clover has her own count.
-var bonds: Dictionary[String, int] = {"zen": 1}
+var bonds: Dictionary[String, int] = {}
 ## Who has had their day of friendship already.
 var greeted: Dictionary[String, bool] = {}
 ## The companion chosen to help, and the last one petted, who helps when nobody was chosen.
@@ -165,6 +165,10 @@ var gift_night := -1
 ## Junior waits at the garden gate from this day on.
 const JUNIOR_DAY := 3
 const JUNIOR_SPOT := Vector2(0.2, -13.1)
+## A first harvest brings Zen to the cottage path.
+const ZEN_SPOT := Vector2(-12.0, -15.0)
+const ZEN_TASK := "Pick your first crop, then look for a tuxedo cat on the cottage path in Cottage Hollow."
+const ZEN_READY := "A tuxedo cat is waiting on the cottage path in Cottage Hollow. Say hello to bring Zen along."
 ## Pebble turns up in Prairie Rise after this many plants have been picked there.
 const PEBBLE_PLACE := "prairie"
 const PEBBLE_PICKS := 5
@@ -196,6 +200,7 @@ const HELPS := 3
 const BEST := 5
 const NEW_STEPS := {
 	"zen": {
+		1: "Zen has chosen you! Find him in Journal → Companions.",
 		2: "Zen feels at home with you. Wave, and he blinks slowly: that is how a cat smiles.",
 		3: "Zen trusts you! After dusk he'll stare at animals that your journal is missing.",
 		4: "Zen is devoted to you! A willow cat basket is new in Craft.",
@@ -719,7 +724,7 @@ func restore_friends(raw: Variant) -> void:
 		# In older gardens both of them were there from the start.
 		bonds = {"zen": 1, "junior": 1}
 		return
-	bonds = {"zen": 1}
+	bonds = {}
 	for id: String in NEW_STEPS:
 		if raw.get("bonds") is Dictionary and raw.bonds.get(id) is int:
 			bonds[id] = clampi(raw.bonds[id], 0, BEST)

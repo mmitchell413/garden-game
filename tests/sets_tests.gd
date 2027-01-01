@@ -792,6 +792,7 @@ func _test_every_season() -> void:
 
 
 func _test_zen() -> void:
+	Session.garden.market.bonds["zen"] = 1
 	var zen: Zen = _world._zen
 	var gnome := _world.own_gnome()
 	var garden := Session.garden

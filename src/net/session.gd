@@ -408,6 +408,8 @@ func _stroke_pet(id: String, by: int) -> void:
 func meeting_spot(id: String) -> Vector2:
 	if garden.market.has_companion(id):
 		return Vector2.INF
+	if id == "zen" and Place.here.id == Place.HOME and garden.market.pickings > 0:
+		return Market.ZEN_SPOT
 	if id == "junior" and Place.here.id == Place.HOME and clock.day >= Market.JUNIOR_DAY:
 		return Market.JUNIOR_SPOT
 	if id == "pebble" and Place.here.id == Market.PEBBLE_PLACE and garden.market.prairie_picks >= Market.PEBBLE_PICKS:

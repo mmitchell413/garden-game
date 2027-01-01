@@ -112,13 +112,14 @@ func _gap() -> float:
 
 func _test_company() -> void:
 	Session.start_solo(GnomeProfile.create("Moss", 0))
+	Session.garden.market.bonds["zen"] = 1
 	_world = World.new()
 	add_child(_world)
 	_world.enter()
 	var zen: Zen = _world._zen
 	var gnome := _world.own_gnome()
 	await _run(0.5)
-	_check(zen.visible and _gap() < 3.0, "he is there from the start, %.1f away" % _gap())
+	_check(zen.visible and _gap() < 3.0, "he follows once recruited, %.1f away" % _gap())
 
 	# Round three sides of the first bed. He may not cut across it.
 	var bed := Session.garden.layout.beds()[0]
@@ -179,7 +180,9 @@ func _test_company() -> void:
 	for place in Place.all():
 		if place.id == Place.here.id:
 			continue
-		Session._stand_in(place, Garden.new(), Weather.new(3, place.climate))
+		var destination := Garden.new()
+		destination.market = Session.garden.market
+		Session._stand_in(place, destination, Weather.new(3, place.climate))
 		Session._settle_in()
 		await _run(1.0)
 		_check(zen.visible and _gap() < 3.0, "he comes along to %s, %.1f away" % [place.id, _gap()])

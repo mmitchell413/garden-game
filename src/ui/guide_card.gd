@@ -11,8 +11,36 @@ const STEPS: Array[Array] = [
 	["Dig three holes", "Look down at the bed and {press_use} with the shovel, wherever you like. The circles show how much room your seeds want, so keep them from crossing."],
 	["Plant some seeds", "Look at a hole and take the trowel with {right_tool}, which always finds the right tool. Radishes are quick, and don't mind cold nights."],
 	["Water them", "Look at the seeds and take the watering can with {right_tool}. Then give them a drink."],
-	["Through the far gate", "Your seeds can grow while you explore. Look for two radishes beside the market path."],
+	["Through the far gate", "Look for two radishes beside the market path. Your seeds grow overnight. Press {interact} by your cottage bed to sleep."],
 ]
+
+## Available after the first few days, including when the corner prompts are off.
+const LESSONS := [
+	[
+		["Your first planting", "Dig a hole in a bed with the shovel. Leave room between the circles. Look at the hole and press {right_tool} for the trowel. Choose seeds with {next_seed}, plant with {use_tool}, then switch to the watering can."],
+		["What slows a plant down?", "Look at the plant to see its needs. Each night the lowest of Water, Warmth, Light and Soil food limits growth. Crowding slows it further. Good care over many nights improves the harvest."],
+		["Read the soil", "Water dry roots. If the soil is soggy, let it drain. Compost feeds tired soil. Leave more room next time if the roots are crowded. Check Journal → Plants for each crop’s season and spacing."],
+		["Before you turn in", "Check Today → Overview for thirsty plants and the forecast. Cover tender crops with frost cloth before a cold night. When a crop is ready, aim at it and press {right_tool} to find the harvest tool."],
+		["Sleep at your cottage", "Press {interact} at the cottage door, then stand by the bed and press {interact} to sleep until morning. In co-op everyone needs to be in bed together. One night advances every garden."],
+	],
+	[
+		["Earn your first coins", "Take your harvest through the far gate to the market. Check Today → Overview for neighbors’ requests before selling. Keep what they need and sell the rest."],
+		["Open another garden", "Open Places → Gardens and compare climates and prices. Choose Open, check the coins you’ll have left, then confirm with Spend. If you’re visiting, you may need the host’s trading permission."],
+		["Travel and tend", "Choose Go beside an open garden. Time is the same everywhere. Tend beds before leaving for the day. Ripe crops wait for you, and Today → Overview lists your other gardens."],
+		["A cat on the cottage path", "Pick your first crop. Find Zen on the cottage path in Cottage Hollow and press {interact} to say hello. From day 3, look for Junior by the garden gate too. Wave with {wave} to call a follower. Journal → Companions lets you ask them to stay."],
+		["Wildlife close-ups", "Check Journal → Wildlife for places and times. Press {camera} and center the animal. Move closer until you see Ready for journal, then press {use_tool}. Zoom with {right_tool} to frame the shot. Revisit your pictures in Journal → Photos."],
+	],
+]
+
+
+static func fill_book(book: HBoxContainer) -> void:
+	MenuParts.clear(book)
+	book.add_theme_constant_override("separation", 24)
+	for lessons: Array in LESSONS:
+		var column := MenuParts.column(book)
+		for lesson: Array in lessons:
+			MenuParts.line(MenuParts.slip(column), null, lesson[0], Controls.fill(lesson[1]))
+
 
 var is_done := false
 

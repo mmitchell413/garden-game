@@ -57,15 +57,18 @@ func _ready() -> void:
 
 func _test_friendship() -> void:
 	var market := Market.new()
-	_check(market.has_companion("zen") and not market.has_companion("junior"), "Zen is there from the start and Junior is not")
-	_check(market.bond("zen") == 1 and market.bond("junior") == 0, "one is curious and one a stranger")
+	_check(not market.has_companion("zen") and not market.has_companion("junior"), "both friends wait to be met")
+	var fresh := Market.new()
+	fresh.restore_friends(market.to_dictionary().friends)
+	_check(not fresh.has_companion("zen"), "saving does not skip the first meeting")
+	_check(market.befriend("zen") != "" and market.bond("zen") == 1, "Zen joins on his first hello")
 	_check(market.befriend("junior") != "" and market.bond("junior") == 1, "the first hello is a step")
 	_check(market.befriend("junior") == "" and market.bonds.junior == 1, "a day counts once")
 	market.befriend("zen")
 	for day in 6:
 		market.new_day_with_friends()
 		market.befriend("zen")
-		_check(market.bond("zen") == mini(day + 3, 5), "step %d after day %d" % [market.bond("zen"), day + 2])
+		_check(market.bond("zen") == mini(day + 2, 5), "step %d after day %d" % [market.bond("zen"), day + 2])
 	_check(market.helper() == "zen", "whoever trusts everybody helps")
 	_check(not market.choose_helper("junior"), "a new friend cannot help yet")
 	market.bonds.junior = 3
@@ -133,10 +136,17 @@ func _put(at: Vector2) -> void:
 
 
 func _test_arrival() -> void:
-	await _begin({"zen": 1})
+	await _begin({})
 	var dog := _world._junior
 	await _run(0.5)
-	_check(not dog.visible and _world._zen.visible, "nobody waits on the first day")
+	_check(not dog.visible and not _world._zen.visible, "nobody waits before the first harvest")
+	Session.garden.market.put_in_basket(Species.find("radish"), 1, 1.0)
+	await _run(0.5)
+	_check(_world._zen.visible and Pet._flat(_world._zen.position, Place.here.map().on_ground(Market.ZEN_SPOT)) < 0.1, "Zen waits on the cottage path")
+	_put(Market.ZEN_SPOT + Vector2(1.0, 0.0))
+	await _run(0.3)
+	Session.stroke_pet("zen")
+	_check(Session.garden.market.bond("zen") == 1 and not Session.meeting_spot("zen").is_finite(), "Zen joins after a greeting")
 	Session.clock.day = Market.JUNIOR_DAY
 	await _run(0.5)
 	_check(dog.visible and Pet._flat(dog.position, Place.here.map().on_ground(Market.JUNIOR_SPOT)) < 0.1, "he waits by the gate on day 3")
@@ -150,6 +160,12 @@ func _test_arrival() -> void:
 	_put(Market.JUNIOR_SPOT + Vector2(-5.0, -3.0))
 	await _run(6.0)
 	_check(Pet._flat(dog.position, _world.own_gnome().position) < dog.leash + 0.6, "and he follows")
+	# A gap beyond the old teleport threshold should leave both animals on foot.
+	var before := [dog.position, _world._zen.position]
+	_put(Vector2(17.0, -16.0))
+	await _run(0.2)
+	for pet: Pet in [dog, _world._zen]:
+		_check(Pet._flat(pet.position, before.pop_front()) < 2.1, pet.id + " does not snap across the garden")
 	await _end()
 
 

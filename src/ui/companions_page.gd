@@ -55,6 +55,7 @@ const OWN := {
 	"reed_nest": "her nest", "puddle_portrait": "her portrait",
 }
 const CLUES := {
+	"zen": Market.ZEN_TASK,
 	"junior": "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later.",
 	"clover": "Plant, water, prune or pick a crop to meet this little bluebird.",
 	"pebble": "Pick five plants in Prairie Rise, then look for a big oak leaf just outside the garden gate.",
@@ -169,7 +170,9 @@ class CompanionCard extends PanelContainer:
 		if not met:
 			status.text = "Waiting to meet you"
 			note.text = CLUES[id]
-			if id == "pebble" and market.prairie_picks >= Market.PEBBLE_PICKS:
+			if id == "zen" and market.pickings > 0:
+				note.text = Market.ZEN_READY
+			elif id == "pebble" and market.prairie_picks >= Market.PEBBLE_PICKS:
 				note.text = "Something stirred in Prairie Rise. Look for a big oak leaf just outside the garden gate."
 			elif id == "pebble" and market.prairie_picks > 0:
 				note.text += "\nPicked so far: %d of %d." % [market.prairie_picks, Market.PEBBLE_PICKS]

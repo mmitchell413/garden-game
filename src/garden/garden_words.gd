@@ -938,4 +938,4 @@ static func next_step(garden: Garden, today: DayWeather) -> String:
 			return "Give your plants a drink with the watering can."
 	if today.day >= 2 and market.coins == Market.START_COINS:
 		return "While these grow, %s sells seeds at the market, along the path beyond the far gate." % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
-	return "Plants grow overnight. Check {calendar} for the forecast."
+	return "Plants grow overnight. Sleep by your cottage bed with {interact}. Find more tips in Today → Garden guide."

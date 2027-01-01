@@ -47,6 +47,8 @@ var _hop_to := Vector3.ZERO
 
 func _init() -> void:
 	id = "zen"
+	can_sprint = true
+	lost_at = MOST_CRUMBS * CRUMB
 	model = ZenModel.new()
 	# His shoulder comes up to a gnome's, as a small cat's would.
 	size = 0.84

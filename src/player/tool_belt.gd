@@ -19,7 +19,7 @@ var _was_inside := false
 
 const PET := "{interact}   Pet %s"
 const SAY_HELLO := "{interact}   Say hello to the %s"
-const STRANGERS := {"junior": "golden dog", "pebble": "little turtle", "hazel": "red squirrel", "puddle": "brown duck"}
+const STRANGERS := {"zen": "tuxedo cat", "junior": "golden dog", "pebble": "little turtle", "hazel": "red squirrel", "puddle": "brown duck"}
 const RUB_BELLY := "{interact}   Rub %s’s belly"
 const WRIST := Vector3(0.046, -0.033, -0.024)
 const REPEAT_SECONDS := 0.28

@@ -25,7 +25,7 @@ const NEWS_SECONDS := 5.0
 const SETTINGS_PAGES: Array[String] = ["sound", "view", "comfort", "controls"]
 ## Section -> its name, its picture, and its pages by id.
 const SECTIONS := {
-	"today": ["Today", CozyTheme.Art.SUN, {"overview": "Overview", "calendar": "Calendar", "letters": "Letters"}],
+	"today": ["Today", CozyTheme.Art.SUN, {"overview": "Overview", "calendar": "Calendar", "letters": "Letters", "guide": "Garden guide"}],
 	"inventory": ["Inventory", CozyTheme.Art.BASKET, {"seeds": "Seeds", "harvest": "Harvest", "materials": "Materials", "decorations": "Decorations", "craft": "Craft"}],
 	"journal": ["Journal", CozyTheme.Art.LETTUCE, {"plants": "Plants", "records": "Records", "companions": "Companions", "wildlife": "Wildlife", "fish": "Fish", "ribbons": "Ribbons", "photos": "Photos"}],
 	"places": ["Places", CozyTheme.Art.PATH, {"map": "Map", "gardens": "Gardens", "neighbors": "Neighbors"}],
@@ -66,6 +66,7 @@ var _back := CozyTheme.secondary(CozyTheme.button("Back to the garden", close))
 var _last_page: Dictionary[String, String] = {}
 var _views: Array[Control] = []
 var _today := TodayPage.new()
+var _guide_book := HBoxContainer.new()
 var _calendar := CalendarCard.new()
 var _letters := LettersPage.new()
 var _last_stock := "seeds"
@@ -162,7 +163,7 @@ func _make_top() -> Control:
 
 
 func _make_views() -> void:
-	for view: Control in [_today, _letters, _places, friends, _game, _calendar, _companions]:
+	for view: Control in [_today, _guide_book, _letters, _places, friends, _game, _calendar, _companions]:
 		view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_scrolled.add_child(view)
 		_views.append(view)
@@ -449,6 +450,8 @@ func _view_of(which: String) -> Control:
 	match which:
 		"overview":
 			return _today
+		"guide":
+			return _guide_book
 		"calendar":
 			return _calendar
 		"letters":
@@ -477,6 +480,8 @@ func _fill() -> void:
 	match page:
 		"overview":
 			_today.refresh()
+		"guide":
+			GuideCard.fill_book(_guide_book)
 		"calendar":
 			_calendar.show_day(Session.weather, Session.clock.day, Session.garden.market.forecast_days())
 		"letters":
@@ -622,6 +627,8 @@ func _on_controls_changed() -> void:
 	_refresh_top()
 	if page == "shortcuts":
 		_game.show_shortcuts()
+	elif page == "guide":
+		GuideCard.fill_book(_guide_book)
 	elif page == "companions":
 		_companions.refresh()
 

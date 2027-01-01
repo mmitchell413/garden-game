@@ -10,6 +10,7 @@ signal companions_wanted(id: String)
 ## The four-legged companions, and how large they stand on the page.
 const PETS := {
 	"zen": {
+		"clue": Market.ZEN_TASK,
 		"name": "Zen", "kind": "Tuxedo cat   ·   Garden cat", "scale": 0.46,
 		"facts": "When Zen is following, wave with {wave} to call him over. Press {interact} beside him to pet him, even when he's staying.",
 	},

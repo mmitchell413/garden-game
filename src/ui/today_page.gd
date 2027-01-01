@@ -144,6 +144,8 @@ static func _clues(include_next_step: bool) -> Array[String]:
 	var clues: Array[String] = []
 	var garden := Session.garden
 	var day := Session.clock.day
+	if not garden.market.has_companion("zen"):
+		clues.append(Market.ZEN_READY if garden.market.pickings > 0 else Market.ZEN_TASK)
 	var evening := FestivalEvening.invitation(garden.market.folk, day)
 	if evening != "":
 		clues.append(evening)

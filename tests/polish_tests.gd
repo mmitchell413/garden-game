@@ -1358,7 +1358,8 @@ func _test_inventory() -> void:
 	for kind in RawMaterial.all():
 		market.materials[kind.id] = market.materials.get(kind.id, 0)
 	menu.open("inventory", "craft")
-	_check("willow_basket" in craft._ids and not "dog_cushion" in craft._ids, "nothing is made for a companion you have not met")
+	_check(not "willow_basket" in craft._ids and not "dog_cushion" in craft._ids, "nothing is made for a companion you have not met")
+	market.befriend("zen")
 	market.befriend("junior")
 	market.befriend("pebble")
 	market.befriend("hazel")
@@ -1822,7 +1823,13 @@ func _test_garden_menu() -> void:
 	_equal(menu.page, "calendar", "E turns to the next page")
 	menu._step_page(-1)
 	menu._step_page(-1)
-	_equal(menu.page, "letters", "pages go round")
+	_equal(menu.page, "guide", "pages wrap to the garden guide")
+	_equal(menu._guide_book.get_child_count(), 2, "both columns of lessons are available")
+	for lessons: Array in GuideCard.LESSONS:
+		for lesson: Array in lessons:
+			_check(not Controls.fill(lesson[1]).contains("{"), lesson[0] + " uses known controls")
+	menu._step_page(-1)
+	_equal(menu.page, "letters", "letters are beside the guide")
 	menu._press_key(_key(KEY_M))
 	_equal(menu.section, "places", "M goes to Places")
 	menu._press_key(_key(KEY_M))

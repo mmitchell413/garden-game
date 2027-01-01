@@ -974,6 +974,7 @@ func _pull(id: int, square: Vector2i) -> float:
 ## Picks the plant here, and with a better tool the ripe ones of its kind around it too.
 func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 	var species := species_of(first)
+	var first_harvest := market.pickings == 0
 	var picked: Array[int] = [first]
 	for id: int in _by_bed[_bed_of[first]]:
 		# Anyone who keeps a cabbage for its flowers can still pick the ones around it, and the
@@ -1024,6 +1025,8 @@ func _harvest(tool: Tool, first: int, player: int) -> Dictionary:
 		patch["say"] += "\n" + GardenWords.size_text(species, measured, total)
 		if measured["is_record"]:
 			patch["record"] = measured.merged({"by": player})
+	if first_harvest and not market.has_companion("zen"):
+		patch["say"] += "\n" + Market.ZEN_READY
 	var stirring := market.pick_near_pebble(Place.here.id, picked.size())
 	if stirring != "":
 		patch["say"] += "\n" + stirring

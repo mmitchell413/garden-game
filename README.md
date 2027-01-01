@@ -84,6 +84,8 @@ the packet you’re looking at. Choose **Take** to switch packets and return wit
 **Tab** returns to your last page, or to **Today** if you have unread news. Today keeps
 discoveries, new recipes and companion notes until morning. Open **Journal** while a
 harvest medal is showing to go straight to its record.
+Visit **Today → Garden guide** at any time for planting, crop care, sleeping, opening gardens,
+meeting companions and taking wildlife photos.
 Use the arrows to look around. Press **Enter** or the controller’s accept button to move from
 a tile to its action, then press again to use it. **Esc** or **B** goes back one step,
 including from an action to its tile, a growing guide to its packet, or a story to the stall.
@@ -270,7 +272,8 @@ gardener to tend a bed. Each day you garden together counts once for the whole
 group. She finds seeds every third gardening day and brings an extra seed once
 you become best friends. Check Wildlife in the journal to see your progress.
 
-**Zen**, a black tuxedo cat with green eyes, lives in every garden from the first day. He follows
+**Zen**, a black tuxedo cat with green eyes, waits on the cottage path in Cottage Hollow after your first harvest.
+Say hello with **E** to invite him along. He follows
 the gnome who last called or petted him, naps when you stay in one place, and slips indoors
 behind you. Wave to call him over, and press **E** beside him to pet him.
 

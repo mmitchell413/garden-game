@@ -51,6 +51,8 @@ var _shake_wait := 0.0
 
 func _init() -> void:
 	id = "junior"
+	can_sprint = true
+	lost_at = MOST_CRUMBS * CRUMB
 	model = _dog
 	# His back comes up to a gnome's shoulder.
 	size = 1.08

@@ -60,6 +60,10 @@ var nest_spot := Vector3.ZERO
 var cuts_corners := 0.35
 ## Farther off than this it simply turns up beside its gnome.
 var lost_at := LOST
+## Fast runners can close a long gap and retry a blocked route before reappearing.
+var can_sprint := false
+var _retry_in := 0.0
+var _misses := 0
 ## How high above the ground it needs an open way.
 var needs_open: Array[float] = [0.42, 0.95]
 ## How it lies in its nest, turned from the front of it.
@@ -159,6 +163,8 @@ func rest() -> void:
 	hide()
 	_is_here = false
 	_state = {}
+	_retry_in = 0.0
+	_misses = 0
 	_trails.clear()
 	_was_at.clear()
 	_path.clear()
@@ -271,7 +277,12 @@ func live(gnomes: Dictionary[int, Gnome], map: MapData, delta: float, wait_at :=
 	var is_moving := before.distance_to(gnome.position) > 0.6 * delta
 	_calm = 0.0 if is_moving else _calm + delta
 	var away := _flat(position, gnome.position)
-	if not _is_here or away > lost_at or absf(position.y - gnome.position.y) > 5.0:
+	_retry_in = maxf(0.0, _retry_in - delta)
+	if away <= leash:
+		_misses = 0
+		_retry_in = 0.0
+	var through_door := _is_indoors(position) != _is_indoors(gnome.position) if can_sprint else absf(position.y - gnome.position.y) > 5.0
+	if not _is_here or away > lost_at or through_door:
 		_turn_up(gnome, map)
 		away = _flat(position, gnome.position)
 	match _mode:
@@ -323,6 +334,8 @@ func _leave_crumb(id: int, gnome: Gnome) -> void:
 
 ## Appears beside its gnome, as animals do.
 func _turn_up(gnome: Gnome, map: MapData) -> void:
+	_misses = 0
+	_retry_in = 0.0
 	var spot := _spot_near(gnome, map)
 	position = spot if spot.is_finite() else gnome.position + gnome.basis * Vector3(-0.9, 0.0, 0.5)
 	rotation.y = _towards(gnome) + 0.5
@@ -368,6 +381,8 @@ func _stay(gnome: Gnome, map: MapData, away: float, is_moving: bool, delta: floa
 			_set_off(gnome, map)
 		return
 	if away > reach:
+		if _retry_in > 0.0:
+			return
 		if model.pose in [PetModel.Pose.LIE, PetModel.Pose.SLEEP] and away < maxf(7.0, reach + 0.5):
 			_settle(PetModel.Pose.STRETCH, STRETCH_SECONDS)
 		else:
@@ -574,6 +589,12 @@ func _set_off(gnome: Gnome, map: MapData) -> void:
 	_path.assign(_way_beside(gnome.position, map, BY_ITS_GNOME, BERTH) if _flat(position, gnome.position) < LONGEST_WALK else [])
 	if not _path.is_empty():
 		return
+	if can_sprint and _misses < 4:
+		# A jumping gnome or a busy gateway can leave no safe destination for a moment.
+		_misses += 1
+		_retry_in = 0.5
+		_settle(PetModel.Pose.STAND, _retry_in)
+		return
 	# No open way from here, so it takes one that nobody else knows.
 	_turn_up(gnome, map)
 
@@ -589,7 +610,10 @@ func _come_along(gnome: Gnome, map: MapData, away: float, delta: float) -> void:
 	if away < NEAR:
 		_arrive(gnome, map)
 		return
-	_walk(delta, paces[1] if away < NEAR + 0.6 else paces[2] if away < 5.0 else paces[3])
+	var pace := paces[1] if away < NEAR + 0.6 else paces[2] if away < 5.0 else paces[3]
+	if can_sprint:
+		pace += 2.4 * smoothstep(5.0, 12.0, away)
+	_walk(delta, pace)
 
 
 func _walk(delta: float, pace: float) -> void:
@@ -620,6 +644,8 @@ func _walk(delta: float, pace: float) -> void:
 		_settle(PetModel.Pose.SIT, 0.5)
 		return
 	position = next
+	if step > 0.2 * delta:
+		_misses = 0
 	_stuck = _stuck + delta if step < 0.2 * delta else 0.0
 	if _stuck > 1.5:
 		_settle(PetModel.Pose.SIT, 4.0)
