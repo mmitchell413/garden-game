@@ -42,7 +42,7 @@ var _shown := ""
 var _glows: Array[ShaderMaterial] = []
 var _lamps: Array[OmniLight3D] = []
 var _floats: Array[Dictionary] = []
-var _brought := Node3D.new()
+var _brought: Node3D
 var _solid: StaticBody3D
 var _time := 0.0
 var _note := -1
@@ -84,6 +84,7 @@ func _clear() -> void:
 	_glows.clear()
 	_lamps.clear()
 	_floats.clear()
+	_brought = null
 	_solid = null
 
 

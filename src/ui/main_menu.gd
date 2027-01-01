@@ -10,6 +10,7 @@ signal garden_chosen(slot: int)
 
 const MODEL_SPIN := 0.5
 const LOGO := preload("res://assets/ui/brand/logo.png")
+const CREDITS := preload("res://src/ui/credits.gd")
 const WARDROBE_SIZE := Vector2(1080.0, 828.0)
 
 var _name_edit := LineEdit.new()
@@ -30,6 +31,7 @@ var _back: Button
 var _visit_button: Button
 var _slots := OptionButton.new()
 var _rename := preload("res://src/ui/paper_dialog.gd").new()
+var _credits := CREDITS.new()
 var _save_name := CozyTheme.button("Save name", _save_garden_name)
 var _name_hint := CozyTheme.note()
 var _garden_name := LineEdit.new()
@@ -108,6 +110,13 @@ func _ready() -> void:
 	_home.add_child(HSeparator.new())
 	var row := _add_pair(_home, "Settings", _open_settings, "Quit", func() -> void: get_tree().quit())
 	_options = row.get_child(0)
+	var credits := _add_button(row, "Credits", func() -> void: _credits.open(_title))
+	credits.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.move_child(credits, 1)
+	var build := CozyTheme.note(CREDITS.build_label())
+	build.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	build.add_theme_font_size_override("font_size", 16)
+	_home.add_child(build)
 
 	_friends.add_child(_host)
 	_friends.add_child(HSeparator.new())
@@ -153,6 +162,7 @@ func _ready() -> void:
 		_shade.visible = false
 		_options.grab_focus())
 	_make_wardrobe_card(middle)
+	add_child(_credits)
 
 
 func _open_friends() -> void:

@@ -45,6 +45,13 @@ func _ready() -> void:
 	column.add_child(_where)
 	row.add_child(_crop)
 	visible = false
+	Controls.changed.connect(_refresh_hint)
+
+
+func _refresh_hint() -> void:
+	if visible:
+		_where.text = Controls.fill("%s   ·   {journal}  Records" % CropSize.text(Species.find(record.species), record["size"]))
+		reset_size()
 
 
 func _process(delta: float) -> void:
@@ -63,9 +70,8 @@ func celebrate(new_record: Dictionary) -> void:
 	_title.text = "%s %s!" % [CropSize.TIER_NAMES[tier] if _medal.visible else "First", species.title]
 	_words.text = record.get("picking", "")
 	_words.visible = _words.text != ""
-	_where.text = Controls.fill("%s   ·   {journal}  Records" % CropSize.text(species, record["size"]))
 	visible = true
-	reset_size()
+	_refresh_hint()
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()

@@ -158,6 +158,9 @@ static func make_row(place: Place, market: Market, button: Control = null) -> Co
 	var title := CozyTheme.heading(place.title, 23)
 	heading.add_child(title)
 	var state := CozyTheme.note(state_text(place, market))
+	# In Places there is no purchase button to carry the price.
+	if button == null and place.id != Place.here.id and not market.gardens.has(place.id):
+		state.text = "%s coins" % grouped(place.cost) + ("   ·   " + state.text if state.text != "" else "")
 	state.autowrap_mode = TextServer.AUTOWRAP_OFF
 	state.add_theme_font_size_override("font_size", 17)
 	state.size_flags_vertical = Control.SIZE_SHRINK_END

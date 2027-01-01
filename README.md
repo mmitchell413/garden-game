@@ -36,7 +36,7 @@ run `godot --path . -- --free-mouse`. In that mode, mouse look stops at the wind
 | E | Check the mailbox, enter or leave the cottage, sleep beside the quilt, talk at the market, take the Mole Road at the round door, brush the flowers of a crop, or pet Zen, Junior, Pebble, Hazel or Puddle |
 | Y and N | Agree to a trip a friend suggests, or not yet |
 | G | Wave, which also calls Zen, Junior, Pebble, Hazel and Puddle over while they're following |
-| T | Let an hour pass (host only, a preview control) |
+| T | Wait one hour while gardening alone. To start tomorrow, sleep at the cottage. |
 | Esc | Friends, settings, all keys and the way out. Esc also closes any page |
 
 Inside the menu, **1 to 6** change section and **Q** and **E** turn the pages. On a controller,
@@ -82,7 +82,7 @@ the packet you’re looking at. Choose **Take** to switch packets and return wit
 **Plant now** filters out crops at risk of frost. You can still take them from **All**.
 
 **Tab** returns to your last page, or to **Today** if you have unread news. Today keeps
-discoveries, new recipes and companion notes until morning. Open **Journal** while a
+discoveries, new recipes and companion notes until morning. Open **Journal** or press the controller's **View** button while a
 harvest medal is showing to go straight to its record.
 Visit **Today → Garden guide** at any time for planting, crop care, sleeping, opening gardens,
 meeting companions and taking wildlife photos.
@@ -272,7 +272,7 @@ gardener to tend a bed. Each day you garden together counts once for the whole
 group. She finds seeds every third gardening day and brings an extra seed once
 you become best friends. Check Wildlife in the journal to see your progress.
 
-**Zen**, a black tuxedo cat with green eyes, waits on the cottage path in Cottage Hollow after your first harvest.
+**Zen**, a black tuxedo cat with green eyes, waits on the cottage path in Cottage Hollow after your first harvest from a garden bed. The two radishes by the gate are a gift and don't count toward meeting him.
 Say hello with **E** to invite him along. He follows
 the gnome who last called or petted him, naps when you stay in one place, and slips indoors
 behind you. Wave to call him over, and press **E** beside him to pet him.
@@ -375,7 +375,7 @@ an Xbox controller.
 | X | Talk, sleep, travel or brush flowers. Move a piece while building |
 | Y | Next seed packet. Turn a piece while building. Say yes to a trip |
 | B | Go back one step. In the garden, hold to take a piece back or decline a visible trip invitation |
-| D-pad | Left for the camera, up to build, down for the inventory, right to let an hour pass. Left and right change group while building |
+| D-pad | Left for the camera, up to build, down for the inventory, right to wait one hour when alone. Left and right change group while building |
 | View and Menu | The menu, and friends and settings |
 
 The illustrated packet above the tools shows your crop and how many are left. With the
@@ -549,7 +549,13 @@ Under **Choose or start a garden**, select an existing garden or choose **Start 
 and give it a name. Each garden has its own save. The host's Godot user data folder holds each game
 separately as `garden.save`, `garden-2.save`, and so on. Use **Name garden** or **Rename**
 below the selector to give a garden a name of up to 24 characters. Include the matching
-`.save.name` file when transferring a named save.
+`.save.name` file when transferring a named save. Keep the matching `.save.old` as a backup.
+
+The title shows **Backup** when your previous save is the newest readable copy.
+If neither copy opens or a newer game wrote the save, both files stay in place.
+Choose another garden or reopen this one in the version that saved it.
+If two windows change the same garden, choose **Save as new garden** to keep both versions.
+Reopen the album to see photos taken in another window.
 
 When the game cannot save, the garden stays open. Choose **Try again** after checking
 the save folder and available space, or **Stay here** to continue. Leaving without saving
@@ -600,8 +606,8 @@ result. Playing alone is the same thing with no guests, so new features need onl
 Walking is the exception: each player moves their own gnome, and the host checks and passes
 on where it is.
 
-The group is always in one garden together. The others are kept by the host, in the same save,
-on the date they were left. Coins, seeds, the basket and tools are shared by all of them.
+The group is always in one garden together. The host keeps all gardens in the same save,
+and every garden advances overnight. Coins, seeds, the basket and tools are shared by all of them.
 
 A garden's weather is worked out from one saved number, so every player's computer makes the
 same days and only that number is shared. Shaders read the season and weather from the global
@@ -712,8 +718,40 @@ with about 10 pixels of padding along its longest side.
 
 ## Test and review
 
-`tests/run.sh` runs every automated test, including a host, three guests and a fifth visitor
-who gets turned away.
+### Windows playtest
+
+Use the standard Godot 4.8 stable editor and the matching standard export templates.
+On Windows, run this command from the project folder in PowerShell.
+
+```powershell
+.\tools\build_windows.ps1 -GodotPath 'C:\Godot\Godot_v4.8-stable_win64_console.exe'
+```
+
+Use the actual console executable path. The script uses installed templates when available.
+Otherwise it reads the official `Godot_v4.8-stable_export_templates.tpz` from Downloads
+or the path given with `-TemplateArchive` and caches the Windows files in `.godot`.
+It exports to `build/windows` and starts the game headlessly with a disposable player profile.
+After a successful start, it packages the executable and both font notices in a versioned
+Windows ZIP under `build`. Extract all three files together. **Credits** on the title screen includes
+the notices and engine licenses. Check the version under the title buttons before joining friends.
+
+On a Windows desktop, run `.\tools\test_windows.ps1` after the build to check the graphics
+and save cycle. It plays solo twice with muted audio in the same temporary profile and uses
+the normal window close request. It checks that the first save becomes the backup on the
+second visit. Logs and test saves stay under `.godot/windows-build`.
+
+### Garden performance
+
+Run `godot --path . --disable-vsync res://tools/garden_benchmark.tscn -- --size=1600x900`.
+Append `--light` for lighter drawing. Omit the size to test at native fullscreen resolution.
+Compare mean and 95th percentile frame times
+on the same machine. The storm scene uses a mature lawn, decorations and three simulated visitors.
+Headless mode only verifies the scene setup. Test actual internet connections separately.
+
+### Automated tests
+
+`tests/run.sh` runs the automated tests, including a host, three guests and a fifth visitor
+who gets turned away. One guest reconnects to verify shared progress and changed permissions.
 
 `tools/playtest.sh` plays the game from a list of steps and takes screenshots.
 The playtest scene simulates mouse capture automatically, so your desktop cursor stays free.

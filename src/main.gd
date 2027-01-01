@@ -130,6 +130,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("wave"):
 		Session.send_wave()
 	elif event.is_action_pressed("pass_hour") and not (Controls.is_pad and _hud.is_building()):
+		_pass_hour()
+
+
+## Waiting for an evening visitor is handy. A single press should never
+## finish the day or take away a friend's time in the garden.
+func _pass_hour() -> void:
+	if not Session.is_host() or Session.roster.size() > 1:
+		Session.told.emit("You can let an hour pass when you're gardening alone.")
+	elif Session.clock.hour + 1.0 >= DayClock.DAY_END_HOUR:
+		Session.told.emit("It's nearly midnight. Sleep at your cottage to start tomorrow.")
+	else:
 		Session.skip_hours(1.0)
 
 
@@ -200,7 +211,6 @@ func _follow_command_line() -> bool:
 func _start_solo() -> void:
 	Session.start_solo(_menu.take_profile())
 	_open_saved_garden()
-	_enter_garden()
 
 
 func _start_host() -> void:
@@ -209,12 +219,27 @@ func _start_host() -> void:
 		_menu.show_status("Could not open the garden to friends. Is it already open in another window?")
 		return
 	_open_saved_garden()
-	_enter_garden()
 
 
 func _open_saved_garden() -> void:
-	if not Session.keep_garden_at(GardenStore.slot_path(_slot)):
-		Session.told.emit.call_deferred("The saved garden could not be read, so it was set aside and a new one started.")
+	if Session.keep_garden_at(GardenStore.slot_path(_slot)):
+		_enter_garden()
+		return
+	# Give up any hosting port without saving a fresh garden over this one.
+	var reason := _slot_warning(Session.garden_status)
+	Session.leave(false)
+	_refresh_saved_garden()
+	_menu.focus_first()
+	_menu.show_status(reason + " Your files are untouched. Choose another garden to play.")
+
+
+func _slot_warning(status: GardenStore.SlotStatus) -> String:
+	match status:
+		GardenStore.SlotStatus.NEWER:
+			return "This garden needs a newer version of Gnomegrown."
+		GardenStore.SlotStatus.UNREADABLE:
+			return "We couldn't read this garden or its backup."
+	return ""
 
 
 func _select_garden(slot: int) -> void:
@@ -237,14 +262,19 @@ func _refresh_saved_garden() -> void:
 				_slot = slot
 	if not slots.has(_slot):
 		slots.append(_slot)
-	var saved := GardenStore.open(GardenStore.slot_path(_slot))
+	var slot_info := GardenStore.load_slot(GardenStore.slot_path(_slot))
+	var saved: Dictionary = slot_info.saved
+	var description := _slot_warning(slot_info.status)
 	# The garden you left shows behind the menu.
 	if saved.is_empty():
-		Session.leave()
+		Session.leave(false)
 		Session.garden_replaced.emit()
 	else:
 		Session.show_saved(saved)
-	_menu.set_saved_garden(slots, _slot, "" if saved.is_empty() else "%s · %s" % [Place.here.title, GardenCalendar.label(saved["day"])])
+		description = "%s · %s" % [Place.here.title, GardenCalendar.label(saved["day"])]
+		if slot_info.status == GardenStore.SlotStatus.RECOVERED:
+			description = "Backup · " + description
+	_menu.set_saved_garden(slots, _slot, description)
 
 
 func _start_join(address: String) -> void:
@@ -282,7 +312,8 @@ func _try_save(destination: Exit) -> void:
 
 
 func _save_failed(error: Error) -> void:
-	if not _hud.visible:
+	# The viewfinder and the photo album replace the HUD while playing.
+	if not _hud.visible and not _photos.visible:
 		return
 	_last_error = error
 	if not _recovery.visible:
@@ -304,14 +335,32 @@ func _show_recovery(discard := false) -> void:
 		_recovery.actions.add_child(CozyTheme.secondary(CozyTheme.button("Discard changes and leave", _finish_exit)))
 		_recovery.present(_hud, "Leave without saving?", back)
 		return
-	_recovery.body.add_child(CozyTheme.note("Your garden is still open. Check the save folder and free space, then try again."))
-	_recovery.body.add_child(CozyTheme.note("Save error · " + error_string(_last_error)))
+	var conflict := _last_error == ERR_ALREADY_IN_USE
+	if conflict:
+		_recovery.body.add_child(CozyTheme.note("This garden changed in another window. Save your progress in a new garden to keep both copies."))
+	elif _last_error == ERR_BUSY:
+		_recovery.body.add_child(CozyTheme.note("Another copy is saving this garden. Wait a moment and try again."))
+	else:
+		_recovery.body.add_child(CozyTheme.note("Your garden is still open. Check the save folder and free space, then try again."))
+		_recovery.body.add_child(CozyTheme.note("Save error · " + error_string(_last_error)))
 	if _destination != Exit.STAY:
 		_recovery.actions.add_child(CozyTheme.secondary(CozyTheme.button("Leave without saving…", _show_recovery.bind(true))))
 	_recovery.actions.add_child(CozyTheme.secondary(CozyTheme.button("Stay here", _stay)))
-	var retry := CozyTheme.button("Try again", _try_save.bind(_destination))
+	var retry := CozyTheme.button("Save as new garden", _save_another) if conflict else CozyTheme.button("Try again", _try_save.bind(_destination))
 	_recovery.actions.add_child(retry)
 	_recovery.present(_hud, "We couldn’t save your garden", retry)
+
+
+func _save_another() -> void:
+	var slot := Session.save_as_new_slot()
+	if slot == 0:
+		return
+	_slot = slot
+	if _destination == Exit.STAY:
+		_stay()
+		Session.told.emit("Saved as %s. Your other garden is safe." % GardenStore.slot_name(slot))
+	else:
+		_finish_exit()
 
 
 func _stay() -> void:

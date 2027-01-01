@@ -2668,15 +2668,68 @@ func _test_saving() -> void:
 	damaged.store_string("not a garden at all")
 	damaged.close()
 	_equal(GardenStore.open(SAVE_PATH).get("day"), 12, "a damaged save falls back to the older copy")
+	Session.leave(false)
+
+	Session.start_solo(profile)
+	_check(Session.keep_garden_at(SAVE_PATH), "a backup opens for play")
+	_equal(Session.garden_status, GardenStore.SlotStatus.RECOVERED, "the player can be told about recovery")
+	var backup := SAVE_PATH + ".old"
+	var previous := FileAccess.get_sha256(backup)
+	Session.clock.day = 13
+	_equal(Session.save_garden(), OK, "the recovered garden saves again")
+	_equal(FileAccess.get_sha256(backup), previous, "the damaged primary never displaces the last good copy")
+	_equal(GardenStore.open(backup).get("day"), 12, "the backup remains readable after recovery")
+	_equal(GardenStore.open(SAVE_PATH).get("day"), 13, "the recovered garden has a fresh primary")
+	Session.clock.day = 14
+	_equal(Session.save_garden(), OK, "normal rotation resumes")
+	_equal(GardenStore.open(backup).get("day"), 13, "the new primary becomes the next backup")
+
+	# A second copy of the game saves to the same slot, within the same second.
+	Session.clock.day = 15
+	_equal(Session.save_copy(SAVE_PATH), OK, "another writer advances this save")
+	Session.clock.day = 16
+	_equal(Session.save_garden(), ERR_ALREADY_IN_USE, "a stale window cannot overwrite the newer garden")
+	_equal(GardenStore.open(SAVE_PATH).get("day"), 15, "the other window's save survives")
+	_equal(GardenStore.rename_slot(3, "Reserved", SAVE_PATH), OK, "a new garden already has its name")
+	_equal(Session.save_as_new_slot(SAVE_PATH), 4, "save as skips the original, a backup-only slot and a named slot")
+	var copy := GardenStore.slot_path(4, SAVE_PATH)
+	_equal(GardenStore.open(copy).get("day"), 16, "the second garden keeps our progress")
+	Session.clock.day = 17
 	Session.leave()
+	_equal(GardenStore.open(copy).get("day"), 17, "the final save goes to the new garden")
+	_equal(GardenStore.open(SAVE_PATH).get("day"), 15, "the original never changes")
+
+	var future := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	future.store_var({"version": GardenStore.VERSION + 1})
+	future.close()
+	previous = FileAccess.get_sha256(SAVE_PATH)
+	Session.start_solo(profile)
+	_check(not Session.keep_garden_at(SAVE_PATH), "a future version does not silently open the older backup")
+	_equal(Session.garden_status, GardenStore.SlotStatus.NEWER, "a future version has its own explanation")
+	_check(Session._save_path.is_empty() and GardenStore.open(SAVE_PATH).is_empty(), "no autosave or misleading preview")
+	Session.leave()
+	_equal(FileAccess.get_sha256(SAVE_PATH), previous, "the newer version stays intact")
+	_equal(GardenStore.open(backup).get("day"), 14, "its backup stays intact too")
+
+	for path: String in [SAVE_PATH, backup]:
+		damaged = FileAccess.open(path, FileAccess.WRITE)
+		damaged.store_string("torn")
+		damaged.close()
+	Session.start_solo(profile)
+	_check(not Session.keep_garden_at(SAVE_PATH), "two unreadable copies block the visit")
+	_equal(Session.garden_status, GardenStore.SlotStatus.UNREADABLE, "an unreadable garden is not a new slot")
+	Session.leave()
+	for path: String in [SAVE_PATH, backup]:
+		_equal(FileAccess.get_file_as_string(path), "torn", "unreadable saves are left for recovery")
 	_remove_saves()
 
 
 func _remove_saves() -> void:
-	var second := GardenStore.slot_path(2, SAVE_PATH)
-	for path: String in [SAVE_PATH, SAVE_PATH + ".old", second, second + ".old", second + ".name"]:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(path)
+	for slot in range(1, 5):
+		var path := GardenStore.slot_path(slot, SAVE_PATH)
+		for file: String in [path, path + ".old", path + ".name"]:
+			if FileAccess.file_exists(file):
+				DirAccess.remove_absolute(file)
 
 
 func _test_bedtime() -> void:

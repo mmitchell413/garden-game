@@ -109,13 +109,17 @@ var _hold_spot := ""
 var _waking_left := 0.0
 
 
+## The toolbar may use a belt without ever equipping it on a gnome.
+func _init() -> void:
+	add_child(_rig)
+	_rig.add_child(_hand)
+	_hand.add_child(_support)
+
+
 func setup(gnome: Gnome, beds: GardenView, look: Dictionary) -> void:
 	_gnome = gnome
 	_beds = beds
-	add_child(_rig)
-	_rig.add_child(_hand)
 	_glove = GardenKit.part(_hand, GardenKit.GRIP, GardenKit.Finish.LEATHER, Color.WHITE)
-	_hand.add_child(_support)
 	var left := GardenKit.part(_support, GardenKit.GRIP, GardenKit.Finish.LEATHER, Color.WHITE)
 	left.basis = Basis.from_scale(Vector3(-1, 1, 1)) * ToolModel.grip_basis(-1.25)
 	_left_wrist = left.basis * WRIST

@@ -11,7 +11,7 @@ const KEYS := [
 	["{build}", "build"], ["{calendar}", "calendar"], ["{journal}", "journal and seeds"], ["{inventory}", "inventory and crafting"], ["{interact}", "sleep, talk, travel or brush flowers"],
 	["{wave}", "wave"],
 ]
-const HOST_KEY := ["{pass_hour}", "let an hour pass"]
+const HOST_KEY := ["{pass_hour}", "wait one hour alone"]
 
 ## Where friends connect, for opening the way to the internet.
 var port := Session.DEFAULT_PORT
@@ -209,7 +209,7 @@ func _toggle_shortcuts() -> void:
 
 
 func _list_keys() -> void:
-	var keys: Array = KEYS + [HOST_KEY] if Session.is_host() else KEYS
+	var keys: Array = KEYS + [HOST_KEY] if Session.is_host() and Session.roster.size() <= 1 else KEYS
 	for old in _keys.get_children():
 		_keys.remove_child(old)
 		old.queue_free()

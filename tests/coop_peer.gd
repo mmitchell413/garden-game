@@ -203,9 +203,35 @@ func _run_player() -> void:
 		_check(await _wait_for(func() -> bool: return Session.roster.size() == 1, 10.0), "leaving guests are noticed")
 		await get_tree().process_frame
 		_check(_world.find_children("*", "Gnome", true, false).size() == 1, "their gnomes go home")
+		# Change permissions while nobody is connected. A returning gardener
+		# needs a new snapshot of both the garden and their permissions.
+		Session.let_guests(false, false)
+		_check(await _wait_for(func() -> bool: return Session.roster.size() == 2, 15.0), "one friend can rejoin")
+		_check(await _wait_for(func() -> bool: return Session.roster.size() == 1, 12.0), "the returning friend leaves cleanly")
 	else:
 		await _seconds(1.0)
+		if _slot == 1:
+			await _return_visit(profile)
 	Session.leave()
+
+
+func _return_visit(profile: Dictionary) -> void:
+	var day := Session.clock.day
+	var coins := Session.garden.market.coins
+	var projects := Session.garden.project.snapshot()
+	var finds := Session.garden.market.finds.duplicate()
+	Session.leave(false)
+	_world.leave()
+	await _seconds(2.0)
+	await _join(profile)
+	if not Session.is_active():
+		return
+	_world.enter()
+	_check(Session.roster.size() == 2 and Session.clock.day == day and Place.here.id == Place.HOME, "return to the current garden and date")
+	_check(not Session.guests_may_build and not Session.guests_may_trade, "the host's new permissions apply")
+	_check(Session.garden.market.coins == coins and Session.garden.market.finds == finds, "no duplicate purchases or discoveries on rejoin")
+	_check(Session.garden.project.snapshot() == projects, "completed projects survive a reconnect")
+	await _seconds(1.0)
 
 
 ## Two guests brush the same flowers at once, and a third is too far away.

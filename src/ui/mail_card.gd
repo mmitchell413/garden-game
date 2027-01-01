@@ -159,10 +159,15 @@ func _refresh() -> void:
 				button.grab_focus.call_deferred()
 	reset_size()
 	# The buttons of the replies are gone once one is sent.
-	(func() -> void:
-		reset_size()
-		if visible and not get_viewport().gui_get_focus_owner():
-			focus_card()).call_deferred()
+	_restore_focus.call_deferred()
+
+
+func _restore_focus() -> void:
+	if not is_visible_in_tree():
+		return
+	reset_size()
+	if not get_viewport().gui_get_focus_owner():
+		focus_card()
 
 
 ## Two short replies to choose from, or the one that was sent.

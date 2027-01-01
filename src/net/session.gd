@@ -132,6 +132,8 @@ var _own_key := 0
 var _wrong_codes := 0
 var _shut_until := 0
 var _save_path := ""
+var _save_revision := {}
+var garden_status := GardenStore.SlotStatus.EMPTY
 var _autosave_left := AUTOSAVE_SECONDS
 enum FloatState { IDLE, WAITING, BITE }
 var cork := FloatState.IDLE
@@ -488,18 +490,23 @@ func skip_hours(hours: float) -> void:
 
 
 ## Opens the garden saved at this path, or keeps the new one there if nothing is saved yet.
-## Call it right after starting. Without it nothing is saved. Returns false if there is a
-## save that cannot be read, which is then put aside.
+## A blocked slot stays untouched, even if the session closes or an autosave fires.
 func keep_garden_at(path: String) -> bool:
+	var slot := GardenStore.load_slot(path)
+	garden_status = slot.status
+	if garden_status in [GardenStore.SlotStatus.NEWER, GardenStore.SlotStatus.UNREADABLE]:
+		_save_path = ""
+		_save_revision = {}
+		return false
 	_save_path = path
-	var saved := GardenStore.open(path)
+	_save_revision = slot.revision
+	var saved: Dictionary = slot.saved
 	if saved.is_empty():
-		var was_unreadable := GardenStore.exists(path)
-		if was_unreadable:
-			GardenStore.set_aside(path)
-		return not was_unreadable
+		return true
 	show_saved(saved)
-	if saved["caught_up"]:
+	if garden_status == GardenStore.SlotStatus.RECOVERED:
+		told.emit.call_deferred("We opened your backup from %s. Your most recent changes may be missing." % GardenCalendar.label(clock.day))
+	elif saved["caught_up"]:
 		told.emit.call_deferred("All your gardens now share one calendar, so it is %s everywhere. If it is colder than you remember, tender plants may need a cover." % GardenCalendar.label(clock.day))
 	return true
 
@@ -599,11 +606,41 @@ func save_garden() -> Error:
 	_autosave_left = AUTOSAVE_SECONDS
 	if _save_path == "" or not is_host():
 		return OK
-	var error := save_copy(_save_path)
+	var error := GardenStore.save(_save_path, garden, clock, weather, Place.here, _others, _save_revision)
 	if error != OK:
 		push_warning("Could not save the garden: %s" % error_string(error))
 		save_failed.emit(error)
 	return error
+
+
+## Another window has changed this garden. Keep both versions by committing
+## ours to an unused slot, then redirect all future autosaves to that slot.
+func save_as_new_slot(base := GardenStore.DEFAULT_PATH) -> int:
+	if not is_host() or _save_path == "":
+		save_failed.emit(ERR_UNCONFIGURED)
+		return 0
+	var occupied := GardenStore.slots(base)
+	var slot := 1
+	while true:
+		var path := GardenStore.slot_path(slot, base)
+		if path == _save_path or occupied.has(slot):
+			slot += 1
+			continue
+		var revision := {}
+		var error := GardenStore.save(path, garden, clock, weather, Place.here, _others, revision, true)
+		if error == ERR_ALREADY_EXISTS:
+			# Somebody took this slot after we listed the gardens.
+			slot += 1
+			continue
+		if error != OK:
+			save_failed.emit(error)
+			return 0
+		_save_path = path
+		_save_revision = revision
+		garden_status = GardenStore.SlotStatus.READY
+		_autosave_left = AUTOSAVE_SECONDS
+		return slot
+	return 0
 
 
 ## Writes the garden as it is now to any file. A guest's copy has only the garden they are in.
@@ -1500,6 +1537,8 @@ func _reset(save := true) -> void:
 	if save:
 		save_garden()
 	_save_path = ""
+	_save_revision = {}
+	garden_status = GardenStore.SlotStatus.EMPTY
 	is_talking = false
 	doorway.shut()
 	door_key = 0

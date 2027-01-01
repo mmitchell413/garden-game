@@ -67,7 +67,7 @@ static func read(variety_id: String) -> Dictionary:
 	if parts.size() != 5 or parts[0] + "." != MARK or not SHAPES.has(parts[1]) or not SHAPES[parts[1]].has(parts[4]):
 		return {}
 	for color in [parts[2], parts[3]]:
-		if color.length() != 6 or not color.is_valid_hex_number() or color != Color(color).to_html(false):
+		if color.length() != 6 or not Color.html_is_valid(color) or color != Color(color).to_html(false):
 			return {}
 	return {"species": parts[1], "outer": Color(parts[2]), "heart": Color(parts[3]), "shape": parts[4]}
 

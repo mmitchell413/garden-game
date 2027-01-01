@@ -167,7 +167,7 @@ const JUNIOR_DAY := 3
 const JUNIOR_SPOT := Vector2(0.2, -13.1)
 ## A first harvest brings Zen to the cottage path.
 const ZEN_SPOT := Vector2(-12.0, -15.0)
-const ZEN_TASK := "Pick your first crop, then look for a tuxedo cat on the cottage path in Cottage Hollow."
+const ZEN_TASK := "Pick a ripe crop from a garden bed, then look for a tuxedo cat on the cottage path in Cottage Hollow."
 const ZEN_READY := "A tuxedo cat is waiting on the cottage path in Cottage Hollow. Say hello to bring Zen along."
 ## Pebble turns up in Prairie Rise after this many plants have been picked there.
 const PEBBLE_PLACE := "prairie"

@@ -622,13 +622,13 @@ func open_menu(section := "", page := "") -> void:
 		return
 	if section == "inventory" and page == "" and not _builder.is_open:
 		page = menu.inventory_for(_belt.tool, _belt.packet)
-	# Unread news is what the menu opens on.
+	# The controller's menu button doubles as the journal shortcut during a medal.
+	if page == "" and _medal_card.visible and (section == "journal" or (section == "" and Controls.is_pad)):
+		menu.open_record(_medal_card.record.species)
+		return
 	if section == "" and _news.is_unread():
 		section = "today"
 		page = "overview"
-	if section == "journal" and page == "" and _medal_card.visible:
-		menu.open_record(_medal_card.record.species)
-		return
 	menu.open(section, page)
 
 
@@ -1285,7 +1285,7 @@ func _refresh_target() -> void:
 	var is_reading := is_card_open()
 	if menu.visible and menu.section == "today" and menu.page == "overview":
 		_news.mark_read()
-	_news.visible = _news.is_unread() and not is_reading and not _builder.is_open
+	_news.visible = _news.is_unread() and not is_reading and not _builder.is_open and not (Controls.is_pad and _medal_card.visible)
 	_news.pass_time(get_process_delta_time())
 	_card.visible = not target.is_empty() and not is_reading
 	_next_step_words.text = Controls.fill(GardenWords.next_step(Session.garden, Session.today()))
@@ -1419,6 +1419,8 @@ func _prompt_text() -> String:
 		var is_in: bool = NeighborDay.now(_belt.doorstep)["at"] == NeighborDay.At.HOME
 		return ("{interact}   Knock at %s’s door" if is_in else "{interact}   Look in at %s’s home") % Neighbor.find(_belt.doorstep).title
 	if _belt.is_at_door:
+		if Settings.show_guide and Session.clock.day <= GuideCard.LAST_DAY:
+			return "{interact}   Enter cottage\nSleep by the quilt when you’re ready for morning."
 		return "{interact}   Enter cottage"
 	if _belt.neighbor != "":
 		return "{interact}   Talk to %s" % Neighbor.find(_belt.neighbor).title

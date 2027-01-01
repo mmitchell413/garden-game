@@ -11,7 +11,7 @@ const STEPS: Array[Array] = [
 	["Dig three holes", "Look down at the bed and {press_use} with the shovel, wherever you like. The circles show how much room your seeds want, so keep them from crossing."],
 	["Plant some seeds", "Look at a hole and take the trowel with {right_tool}, which always finds the right tool. Radishes are quick, and don't mind cold nights."],
 	["Water them", "Look at the seeds and take the watering can with {right_tool}. Then give them a drink."],
-	["Through the far gate", "Look for two radishes beside the market path. Your seeds grow overnight. Press {interact} by your cottage bed to sleep."],
+	["Through the far gate", "Your seeds grow overnight. Follow the market path through the far gate. See two red tops? Press {interact} by the planter to pull the radishes."],
 ]
 
 ## Available after the first few days, including when the corner prompts are off.
@@ -25,9 +25,9 @@ const LESSONS := [
 	],
 	[
 		["Earn your first coins", "Take your harvest through the far gate to the market. Check Today → Overview for neighbors’ requests before selling. Keep what they need and sell the rest."],
-		["Open another garden", "Open Places → Gardens and compare climates and prices. Choose Open, check the coins you’ll have left, then confirm with Spend. If you’re visiting, you may need the host’s trading permission."],
-		["Travel and tend", "Choose Go beside an open garden. Time is the same everywhere. Tend beds before leaving for the day. Ripe crops wait for you, and Today → Overview lists your other gardens."],
-		["A cat on the cottage path", "Pick your first crop. Find Zen on the cottage path in Cottage Hollow and press {interact} to say hello. From day 3, look for Junior by the garden gate too. Wave with {wave} to call a follower. Journal → Companions lets you ask them to stay."],
+		["Open another garden", "Compare gardens in Places → Gardens. Walk to the round door of the Mole Road and press {interact}. Choose Open, check what you’ll have left, then choose Spend. Guests need the host’s permission to trade."],
+		["Travel and tend", "At the round door, choose Go beside an open garden. Everyone travels together. Tend your beds before leaving. Ripe crops wait for you, and Today → Overview lists your other gardens."],
+		["A cat on the cottage path", "Harvest from a garden bed. The radishes by the gate don’t count. Press {interact} to greet Zen on the cottage path in Cottage Hollow. Junior waits by the gate from day 3. Call them with {wave} or ask them to stay in Journal → Companions."],
 		["Wildlife close-ups", "Check Journal → Wildlife for places and times. Press {camera} and center the animal. Move closer until you see Ready for journal, then press {use_tool}. Zoom with {right_tool} to frame the shot. Revisit your pictures in Journal → Photos."],
 	],
 ]

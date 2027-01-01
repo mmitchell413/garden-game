@@ -936,6 +936,8 @@ static func next_step(garden: Garden, today: DayWeather) -> String:
 		var is_growing: bool = garden.stage_of(id) != Garden.Stage.SPENT and garden.needs(id, today)["warmth"] >= Garden.RESTING_WARMTH
 		if is_growing and garden.soil_under(id, "moisture") + garden.rain_to_come(today) < DRYING_MOISTURE:
 			return "Give your plants a drink with the watering can."
+	if today.day == 1 and Place.here.id == Place.HOME and garden.first_days.enabled:
+		return "Your seeds grow overnight. There’s time to explore." if garden.first_days.pulled else "While your seeds grow, follow the market path through the far gate."
 	if today.day >= 2 and market.coins == Market.START_COINS:
 		return "While these grow, %s sells seeds at the market, along the path beyond the far gate." % Neighbor.with_trade(Neighbor.Trade.SEEDS).title
 	return "Plants grow overnight. Sleep by your cottage bed with {interact}. Find more tips in Today → Garden guide."

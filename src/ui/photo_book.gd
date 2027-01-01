@@ -56,6 +56,8 @@ func use(new_album: ALBUM, world: World) -> void:
 
 ## Opens on the newest small prints.
 func open(message := "") -> void:
+	album.read()
+	_update_frame()
 	_page = 0
 	_is_sheet = true
 	_refresh()
@@ -67,6 +69,8 @@ func open(message := "") -> void:
 
 ## Shows the photograph that was just taken.
 func open_newest(message := "") -> void:
+	# Keep the snapshot returned by keep() so this is always our own shot.
+	_update_frame()
 	_page = 0
 	_is_sheet = false
 	_from_sheet = false
@@ -417,11 +421,28 @@ func _describe(index: int) -> String:
 
 
 func _frame() -> void:
-	if album.frame(-1 if _page == album.favorite else _page):
-		_world.frame_photo(album.texture(album.favorite))
-		_refresh()
-	else:
+	var file := album.name_at(_page)
+	var saved := album.frame(-1 if _page == album.favorite else _page)
+	_after_edit(file)
+	if not saved:
 		_caption.text = "Could not update the frame."
+
+
+func _update_frame() -> void:
+	if _world and album.readable:
+		_world.frame_photo(album.texture(album.favorite))
+
+
+## Another window can change the order while a full-size print is open.
+func _after_edit(file: String) -> void:
+	_update_frame()
+	if album.pictures.is_empty():
+		_page = 0
+		show_sheet()
+		return
+	var at := album.index_of(file)
+	_page = at if at >= 0 else mini(_page, album.pictures.size() - 1)
+	_refresh()
 
 
 func _cancel_delete() -> void:
@@ -438,13 +459,11 @@ func _remove() -> void:
 		var lost := album.lost_stamps(_page)
 		_caption.text = "Delete this photo?" if lost.is_empty() else "Deleting removes these stamps — " + ", ".join(lost)
 		return
-	if album.remove(_page):
-		_page = mini(_page, maxi(0, album.pictures.size() - 1))
-		_world.frame_photo(album.texture(album.favorite))
-		if album.pictures.is_empty():
-			show_sheet()
-			return
-		_refresh()
-		_delete.grab_focus()
-	else:
+	var target := album.name_at(_page)
+	var neighbor := album.name_at(_page + 1 if _page + 1 < album.pictures.size() else _page - 1)
+	var saved := album.remove(_page)
+	_after_edit(neighbor if saved else target)
+	if not saved:
 		_caption.text = "Could not delete the photo."
+	elif not _is_sheet:
+		_delete.grab_focus()

@@ -10,6 +10,7 @@ var _pages := PhotoBook.new()
 var _hint := Label.new()
 var _subject := Label.new()
 var _busy := false
+var _saved := false
 var _zoom := false
 var _animal := ""
 var _pending: Wildlife.Guest
@@ -192,9 +193,10 @@ func _take() -> void:
 	var screen := get_viewport().get_texture().get_image()
 	var image := screen.get_region(Rect2i(_crop(screen.get_size())))
 	image.resize(album.SIZE.x, album.SIZE.y, Image.INTERPOLATE_LANCZOS)
-	var before := album.pictures.size()
 	var message := _keep(image, day, place)
-	_open_book(message, album.pictures.size() > before)
+	# A garden save error during registration can have closed the camera.
+	if visible:
+		_open_book(message, _saved)
 
 
 func _keep(image: Image, day: int, place: String) -> String:
@@ -203,7 +205,8 @@ func _keep(image: Image, day: int, place: String) -> String:
 	var camera := get_viewport().get_camera_3d()
 	var focus := _world.photo_focus(camera, _crop(size))
 	var animal: String = focus.get("animal", "")
-	if not album.keep(image, day, place, animal):
+	_saved = album.keep(image, day, place, animal)
+	if not _saved:
 		return "Could not save the photo. The disk may be full."
 	if focus.has("guest"):
 		Session.wildlife_photo(focus.guest, day, place, Session.clock.hour, camera.global_position, -camera.global_basis.z)

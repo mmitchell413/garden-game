@@ -54,7 +54,9 @@ func _init() -> void:
 func _process(delta: float) -> void:
 	if is_visible_in_tree():
 		# The window can change size at any time, and this control with it.
-		var pixels := Vector2i((size * get_viewport().get_screen_transform().get_scale()).round())
+		var viewport := get_viewport()
+		var scale_factor := viewport.get_screen_transform().get_scale() if viewport is Window else Vector2.ONE
+		var pixels := Vector2i((size * scale_factor).round())
 		if pixels.x > 0 and pixels.y > 0 and pixels != _viewport.size:
 			_viewport.size = pixels
 		model.animate(delta, 0.0, nod)

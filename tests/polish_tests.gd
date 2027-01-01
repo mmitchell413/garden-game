@@ -45,6 +45,7 @@ func _ready() -> void:
 	_test_no_mark_is_left()
 	_test_guide()
 	_test_news_card()
+	await _test_medal_shortcut()
 	_test_journal_ui()
 	_test_wardrobe()
 	await _test_inventory()
@@ -1876,6 +1877,11 @@ func _test_decisions() -> void:
 	Session.start_solo(GnomeProfile.create("Fern", 0))
 	var market := Session.garden.market
 	market.coins = 4200
+	var prairie := Place.find("prairie")
+	var listing := TravelCard.make_row(prairie, market)
+	var price := TravelCard.grouped(prairie.cost)
+	_check(listing.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return price in label.text), "Places still shows the price once we can afford a garden")
+	listing.free()
 	var road := TravelCard.new()
 	add_child(road)
 	road.open()
@@ -1950,10 +1956,52 @@ func _test_guide() -> void:
 	_equal(GuideCard.step_of(garden, 1, far), 3, "then watering")
 	garden.use(Garden.Tool.CAN, spot, "radish")
 	_equal(GuideCard.step_of(garden, 1, far), 4, "then explore past the gate")
+	var invitation: String = GuideCard.STEPS[4][1]
+	_check("{interact}" in invitation and "radish" in invitation and "sleep" not in invitation.to_lower(), "the first outing teaches picking before bedtime")
+	_check("far gate" in GardenWords.next_step(garden, Weather.new(1).on(1)), "the outing still leads the way with the guide off")
+	var directions: String = GuideCard.LESSONS[1][1][1]
+	_check("Mole Road" in directions and "{interact}" in directions, "the guide sends players to the round door to buy gardens")
+	_check("garden bed" in Market.ZEN_TASK, "Zen waits for a harvest from a bed")
 	garden.first_days.pulled = true
 	_equal(GuideCard.step_of(garden, 1, far), GuideCard.STEPS.size(), "no repeat invitation after finding the planter")
 	_equal(GuideCard.step_of(garden, 2, far), GuideCard.STEPS.size(), "and then the guide is done")
 	_equal(GuideCard.step_of(Garden.new(), 40, far), GuideCard.STEPS.size(), "no guide in an old garden")
+
+
+func _test_medal_shortcut() -> void:
+	var profile := GnomeProfile.create("Fern", 0)
+	Session.start_solo(profile)
+	# Exercise the real menu and tool belt without running a world or loading a save.
+	var player := Gnome.new()
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	player.setup(Session.own_id(), profile, true, Vector3.ZERO)
+	add_child(player)
+	player.take_tools(null, null, profile)
+	var hud := Hud.new()
+	hud.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(hud)
+	hud.begin(player)
+	hud._news.fold_note("New discovery", null)
+	var crop := Species.find("carrot")
+	var record := Session.garden.market.measure(crop, crop.biggest)
+	hud._medal_card.celebrate(record)
+	Controls._pick_up(true, Controls.SCRIPTED_PAD)
+	_check(Controls.fill("{menu}") in hud._medal_card._where.text, "a medal follows a switch to the controller")
+	hud.open_menu()
+	_equal([hud.menu.page, hud.menu._journal._species, hud._news.is_unread()], ["records", crop, true], "View opens the matching record and keeps unread news")
+	hud.menu.close()
+	hud.open_menu()
+	_equal(hud.menu.page, "overview", "View returns to unread news after the medal")
+	hud.menu.close()
+	Controls._pick_up(false, 0)
+	hud._medal_card.celebrate(record)
+	hud.open_menu("journal")
+	_equal(hud.menu.page, "records", "the keyboard journal shortcut opens the record too")
+	hud.menu.close()
+	await get_tree().process_frame
+	hud.free()
+	player.free()
+	Session.leave(false)
 
 
 func _test_opening_to_friends() -> void:

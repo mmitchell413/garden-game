@@ -13,7 +13,7 @@ const KEYS := [
 ]
 ## On a controller these are a page away from the menu button.
 const KEYBOARD_KEYS := [["{calendar}", "today and calendar"], ["{journal}", "journal"], ["{places}", "places"]]
-const HOST_KEY := ["{pass_hour}", "let an hour pass"]
+const HOST_KEY := ["{pass_hour}", "wait one hour alone"]
 
 var _is_sure := false
 var _note: Label
@@ -36,7 +36,7 @@ func show_shortcuts() -> void:
 	var keys: Array = KEYS.duplicate()
 	if not Controls.is_pad:
 		keys.append_array(KEYBOARD_KEYS)
-	if Session.is_host():
+	if Session.is_host() and Session.roster.size() <= 1:
 		keys.append(HOST_KEY)
 	for entry: Array in keys:
 		var key := CozyTheme.note(Controls.fill(entry[0]))

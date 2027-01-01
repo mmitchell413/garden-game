@@ -17,7 +17,10 @@ failed=0
 launch() {
 	local name="$1"
 	shift
-	timeout 150 "$GODOT" --headless --path . "$@" > "$LOGS/$name" 2>&1 &
+	local seconds=150
+	# The gallery builds every exhibit and can take several minutes on a cold cache.
+	if [[ "$name" == gallery ]]; then seconds=360; fi
+	timeout "$seconds" "$GODOT" --headless --path . "$@" > "$LOGS/$name" 2>&1 &
 	jobs[$name]=$!
 }
 
@@ -42,6 +45,8 @@ finish() {
 launch unit res://tests/unit_tests.tscn
 launch polish res://tests/polish_tests.tscn
 launch garden res://tests/garden_tests.tscn
+launch album res://tests/album_tests.tscn
+launch release res://tests/release_tests.tscn
 launch discoveries res://tests/discovery_tests.tscn
 launch daily res://tests/daily_tests.tscn
 launch species res://tests/species_tests.tscn
