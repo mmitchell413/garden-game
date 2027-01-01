@@ -1783,6 +1783,32 @@ func _test_album(menu: GardenMenu, room: Vector2) -> void:
 	DirAccess.remove_absolute(album.folder())
 
 
+func _test_visitor_groups(journal: JournalCard) -> void:
+	var market := Session.garden.market
+	var met := Market.COMPANIONS.keys().filter(market.has_companion).size()
+	journal._wildlife_group(JournalCard.Group.VISITORS)
+	_equal(journal._grid.get_child_count(), 6, "Visitors has just the six companions")
+	_equal(journal._groups.get_child(0).text, "Visitors\n%d / 6" % met, "Visitors counts friends already met")
+	_equal(journal._habitat, "clover", "Visitors opens on its first companion")
+	var before := market.portraits.duplicate()
+	market.portraits.clear()
+	for habitat: String in Market.VISITOR_NAMES:
+		var group := JournalCard._group_of(habitat)
+		_check(group in [JournalCard.Group.BUGS, JournalCard.Group.BIRDS, JournalCard.Group.REPTILES], habitat + " belongs with wildlife")
+		var animals := JournalCard._animals(group)
+		_equal(animals.count(habitat), 1, habitat + " appears once")
+		journal._wildlife_group(group)
+		var tab: Button = journal._groups.get_child(group)
+		var count := tab.text.get_slice("\n", 1).get_slice(" / ", 0).to_int()
+		journal._show_visitor(habitat)
+		market.portraits[habitat] = true
+		journal._refresh_list(true)
+		_equal(tab.text, "%s\n%d / %d" % [JournalCard.GROUPS[group], count + 1, animals.size()], habitat + " photo advances the correct group")
+		var tile: Button = journal._grid.get_child(animals.find(habitat))
+		_equal(tile.icon, ToolIcons.visitor(habitat, 42), habitat + " portrait is revealed")
+	market.portraits = before
+
+
 func _test_wildlife_pictures(journal: JournalCard) -> void:
 	var market := Session.garden.market
 	var before := [market.butterflies, market.birds]
@@ -1825,6 +1851,7 @@ func _test_garden_menu() -> void:
 			if page != "wildlife":
 				continue
 			_test_wildlife_pictures(menu._journal)
+			_test_visitor_groups(menu._journal)
 			for group in menu._journal._groups.get_child_count():
 				menu._journal._wildlife_group(group)
 				for i in 3:

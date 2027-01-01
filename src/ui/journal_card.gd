@@ -35,6 +35,11 @@ const PETS := {
 
 const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Mammals", "Frogs & reptiles", "Water life", "Finds"]
 enum Group { VISITORS, BUGS, BIRDS, MAMMALS, REPTILES, SWIMMERS, FINDS }
+## Close-ups at built habitats have their own saved photos, separate from roaming species.
+const HABITAT_GROUPS := {
+	"bee_hotel": Group.BUGS, "butterfly_dish": Group.BUGS, "ladybug_logs": Group.BUGS,
+	"birdhouse": Group.BIRDS, "pond": Group.REPTILES,
+}
 ## Where the animals of fauna.gd belong.
 const FAUNA_GROUPS := {Fauna.BUG: Group.BUGS, Fauna.BIRD: Group.BIRDS, Fauna.MAMMAL: Group.MAMMALS, Fauna.REPTILE: Group.REPTILES, Fauna.SWIMMER: Group.SWIMMERS}
 ## How tall a songbird stands in its picture.
@@ -80,7 +85,7 @@ var _groups := HFlowContainer.new()
 ## Which part of the Varieties page to show, one of KINDS.
 var _kinds := HBoxContainer.new()
 var _shown_kind := 0
-var _habitat := "bee_hotel"
+var _habitat := "clover"
 var _visitor_model: Node3D
 var _insect_kind := FLIGHT.Kind.BUTTERFLY
 var _preview_time := 0.0
@@ -738,7 +743,7 @@ func _shadow_visitor() -> void:
 func _wildlife_group(group: int) -> void:
 	match group:
 		Group.VISITORS:
-			_habitat = "bee_hotel"
+			_habitat = "clover"
 		Group.FINDS:
 			_habitat = "find_" + _first_find()
 		_:
@@ -763,7 +768,6 @@ static func _bits(mask: int) -> int:
 
 
 func _show_visitors(move_focus: bool) -> void:
-	var portraits := Session.garden.market.portraits
 	_empty.hide()
 	_browse.hide()
 	_illustration.hide()
@@ -774,8 +778,12 @@ func _show_visitors(move_focus: bool) -> void:
 	_grid.add_theme_constant_override("v_separation", 4)
 	var group := _group_of(_habitat)
 	var market := Session.garden.market
-	var counts: Array[int] = [portraits.size(), _bits(market.butterflies), _bits(market.birds), 0, 0, 0, Market.LOCAL.FINDS.keys().filter(func(id: String) -> bool: return market.finds.has(id)).size()]
-	var totals: Array[int] = [Market.VISITOR_GIFTS.size(), Market.WINGS.NAMES.size(), Market.WINGS.GUIDE.BIRD_NAMES.size(), 0, 0, 0, Market.LOCAL.FINDS.size()]
+	var counts: Array[int] = [Market.COMPANIONS.keys().filter(market.has_companion).size(), _bits(market.butterflies), _bits(market.birds), 0, 0, 0, Market.LOCAL.FINDS.keys().filter(func(id: String) -> bool: return market.finds.has(id)).size()]
+	var totals: Array[int] = [Market.COMPANIONS.size(), Market.WINGS.NAMES.size(), Market.WINGS.GUIDE.BIRD_NAMES.size(), 0, 0, 0, Market.LOCAL.FINDS.size()]
+	for habitat: String in HABITAT_GROUPS:
+		var section: Group = HABITAT_GROUPS[habitat]
+		totals[section] += 1
+		counts[section] += int(market.portraits.has(habitat))
 	for id: String in Fauna.KINDS:
 		totals[FAUNA_GROUPS[Fauna.KINDS[id]["group"]]] += 1
 		counts[FAUNA_GROUPS[Fauna.KINDS[id]["group"]]] += int(market.finds.has(id))
@@ -797,25 +805,12 @@ func _show_visitors(move_focus: bool) -> void:
 		_grid.add_child(pet)
 		if move_focus and _habitat == id:
 			pet.grab_focus()
-	for habitat: String in Market.VISITOR_GIFTS:
-		var guest: String = Market.VISITOR_NAMES[habitat]
-		var status := "Recorded" if portraits.has(habitat) else "How to photograph"
-		var tile := CozyTheme.button("%s\n%s" % [guest, status], _show_visitor.bind(habitat))
-		tile.custom_minimum_size = Vector2(266, 65)
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.add_theme_font_size_override("font_size", 17)
-		tile.icon = ToolIcons.visitor(habitat, 42)
-		if not portraits.has(habitat):
-			tile.icon = ToolIcons.silhouette(tile.icon, SHADOW)
-		_mark(tile, portraits.has(habitat))
-		tile.focus_entered.connect(_show_visitor.bind(habitat))
-		_grid.add_child(tile)
-		if move_focus and habitat == _habitat:
-			tile.grab_focus()
 	_show_visitor(_habitat)
 
 
 static func _group_of(habitat: String) -> Group:
+	if habitat in HABITAT_GROUPS:
+		return HABITAT_GROUPS[habitat]
 	if habitat.begins_with("find_"):
 		return Group.FINDS
 	if habitat.begins_with("wild_"):
@@ -826,7 +821,7 @@ static func _group_of(habitat: String) -> Group:
 
 
 ## All the animals of a group. First come those of this garden, with those that are about today in
-## front, then the songbirds or the butterflies and bees, then those of other gardens.
+## front, then habitat portraits, songbirds or flying insects, then those of other gardens.
 static func _animals(group: Group) -> Array[String]:
 	var listed: Array[String] = []
 	var ids := Fauna.KINDS.keys().filter(func(id: String) -> bool: return FAUNA_GROUPS[Fauna.KINDS[id]["group"]] == group)
@@ -836,6 +831,9 @@ static func _animals(group: Group) -> Array[String]:
 		for id: String in here:
 			if (id in today) == is_about:
 				listed.append("wild_" + id)
+	for habitat: String in HABITAT_GROUPS:
+		if HABITAT_GROUPS[habitat] == group:
+			listed.append(habitat)
 	if group == Group.BIRDS:
 		for i in Market.WINGS.GUIDE.BIRD_NAMES.size():
 			listed.append("bird_%d" % i)
@@ -863,6 +861,10 @@ func _show_animals(move_focus: bool, group: Group) -> void:
 			seen = market.finds.has(id)
 			words = "%s\n%s%s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), "  ·  " + ("About today" if id in today else Place.here.title if Place.here.id in Fauna.places(id) else Place.find(Fauna.places(id)[0]).title)]
 			picture = ToolIcons.fauna(id)
+		elif habitat in HABITAT_GROUPS:
+			seen = market.portraits.has(habitat)
+			words = "%s\n%s" % [Market.VISITOR_NAMES[habitat], "Recorded" if seen else PieceKind.find(habitat).title]
+			picture = ToolIcons.visitor(habitat, 42)
 		else:
 			var birds := group == Group.BIRDS
 			var i := int(habitat.trim_prefix("bird_")) if birds else Market.WINGS.IDS.find(habitat)
