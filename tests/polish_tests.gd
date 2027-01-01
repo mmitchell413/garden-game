@@ -1783,6 +1783,64 @@ func _test_album(menu: GardenMenu, room: Vector2) -> void:
 	DirAccess.remove_absolute(album.folder())
 
 
+func _test_visitor_groups(journal: JournalCard) -> void:
+	var market := Session.garden.market
+	var met := Market.COMPANIONS.keys().filter(market.has_companion).size()
+	journal._wildlife_group(JournalCard.Group.VISITORS)
+	_equal(journal._grid.get_child_count(), 6, "Visitors has just the six companions")
+	_equal(journal._groups.get_child(0).text, "Visitors\n%d / 6" % met, "Visitors counts friends already met")
+	_equal(journal._habitat, "clover", "Visitors opens on its first companion")
+	var before := market.portraits.duplicate()
+	market.portraits.clear()
+	for habitat: String in Market.VISITOR_NAMES:
+		var group := JournalCard._group_of(habitat)
+		_check(group in [JournalCard.Group.BUGS, JournalCard.Group.BIRDS, JournalCard.Group.REPTILES], habitat + " belongs with wildlife")
+		var animals := JournalCard._animals(group)
+		_equal(animals.count(habitat), 1, habitat + " appears once")
+		journal._wildlife_group(group)
+		var tab: Button = journal._groups.get_child(group)
+		var count := tab.text.get_slice("\n", 1).get_slice(" / ", 0).to_int()
+		journal._show_visitor(habitat)
+		var hidden: Button = journal._grid.get_child(animals.find(habitat))
+		_equal(hidden.text.get_slice("\n", 0), "Not photographed yet", habitat + " tile hides its name")
+		_equal(journal._name.text, "Not photographed yet", habitat + " preview hides its name")
+		_check(not journal._facts.text.containsn(Market.VISITOR_NAMES[habitat]), habitat + " clue keeps the name hidden")
+		market.portraits[habitat] = true
+		journal._refresh_list(true)
+		_equal(tab.text, "%s\n%d / %d" % [JournalCard.GROUPS[group], count + 1, animals.size()], habitat + " photo advances the correct group")
+		var tile: Button = journal._grid.get_child(animals.find(habitat))
+		_equal(tile.icon, ToolIcons.visitor(habitat, 42), habitat + " portrait is revealed")
+		_equal(journal._name.text, Market.VISITOR_NAMES[habitat], habitat + " photo reveals the name")
+	market.portraits = before
+
+
+func _test_wildlife_pictures(journal: JournalCard) -> void:
+	var market := Session.garden.market
+	var before := [market.butterflies, market.birds]
+	for group: JournalCard.Group in [JournalCard.Group.BUGS, JournalCard.Group.BIRDS]:
+		var bird := group == JournalCard.Group.BIRDS
+		var id: String = "bird_0" if bird else Market.WINGS.IDS[0]
+		var original := ToolIcons.songbird(0) if bird else ToolIcons.insect(0)
+		var index := JournalCard._animals(group).find(id)
+		var title: String = Market.WINGS.GUIDE.BIRD_NAMES[0] if bird else Market.WINGS.NAMES[0]
+		var latin: String = Market.WINGS.GUIDE.BIRD_SCIENTIFIC[0] if bird else Market.WINGS.GUIDE.BUG_SCIENTIFIC[0]
+		for seen: bool in [false, true]:
+			market.birds = int(seen)
+			market.butterflies = int(seen)
+			journal._wildlife_group(group)
+			var tile: Button = journal._grid.get_child(index)
+			_equal(tile.icon == original, seen, id + " shows its painted icon only after a photo")
+			tile.pressed.emit()
+			_equal(tile.text.get_slice("\n", 0), title if seen else "Not photographed yet", id + " tile follows photo status")
+			_equal(journal._name.text, title if seen else "Not photographed yet", id + " preview follows photo status")
+			_equal(journal._facts.text.contains(latin), seen, id + " scientific name follows photo status")
+			_check(journal._facts.text.contains("Lives in"), id + " location hint remains available")
+			var part: MeshInstance3D = journal._visitor_model.find_children("*", "MeshInstance3D", true, false)[0]
+			_equal(part.material_override is StandardMaterial3D and part.material_override.albedo_color == JournalCard.SHADOW, not seen, id + " preview matches its icon")
+	market.butterflies = before[0]
+	market.birds = before[1]
+
+
 ## Every page has to open and to fit the smallest screen, at the largest text.
 func _test_garden_menu() -> void:
 	var small := SubViewport.new()
@@ -1803,6 +1861,8 @@ func _test_garden_menu() -> void:
 			_check(menu._card.get_combined_minimum_size() <= room, "%s fits, at %s" % [page, menu._card.get_combined_minimum_size()])
 			if page != "wildlife":
 				continue
+			_test_wildlife_pictures(menu._journal)
+			_test_visitor_groups(menu._journal)
 			for group in menu._journal._groups.get_child_count():
 				menu._journal._wildlife_group(group)
 				for i in 3:
@@ -1813,6 +1873,10 @@ func _test_garden_menu() -> void:
 	await _test_album(menu, room)
 	await _test_craft_card(menu, small, room)
 	menu.open("today", "overview")
+	menu.set_morning("Today’s news", ["A note that can wrap onto another line without running into the next item.", "Two.", "Three."] as Array[String])
+	_equal(menu._today._left.find_children("*", "HSeparator", true, false).size(), 2, "news has a divider between entries")
+	menu.set_morning("Today’s news", ["One."] as Array[String])
+	_equal(menu._today._left.find_children("*", "HSeparator", true, false).size(), 0, "one entry needs no divider")
 	_check(Session.is_talking, "time waits behind the menu")
 	menu.open("journal", "fish")
 	menu.open("today")

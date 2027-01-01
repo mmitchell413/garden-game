@@ -7,37 +7,44 @@ signal chosen(packet: String)
 signal naming_wanted(variety: String)
 signal companions_wanted(id: String)
 
+const CompanionCard := preload("res://src/ui/companions_page.gd").CompanionCard
+
 ## The four-legged companions, and how large they stand on the page.
 const PETS := {
 	"zen": {
-		"clue": Market.ZEN_TASK,
 		"name": "Zen", "kind": "Tuxedo cat   ·   Garden cat", "scale": 0.46,
 		"facts": "When Zen is following, wave with {wave} to call him over. Press {interact} beside him to pet him, even when he's staying.",
 	},
 	"junior": {
 		"name": "Junior", "kind": "Golden retriever   ·   Garden dog", "scale": 0.41,
 		"facts": "When Junior is following, wave with {wave} and he comes running. Press {interact} beside him to pet him. Pet him again for a belly rub.",
-		"clue": "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later.",
 	},
 	"pebble": {
 		"name": "Pebble", "kind": "Ornate box turtle   ·   Garden turtle", "scale": 0.92,
 		"facts": "Pebble keeps her own pace, but she always turns up. Wave with {wave} to call her when she's following. Press {interact} beside her to pet her.",
-		"clue": "Pick five plants in Prairie Rise, then look for a big oak leaf just outside the garden gate.",
 	},
 	"hazel": {
 		"name": "Hazel", "kind": "Red squirrel   ·   Garden squirrel", "scale": 0.58,
 		"facts": "Hazel is never still for long. Wave with {wave} to call her when she's following. Press {interact} beside her to pet her.",
-		"clue": "Gather pinecones on five different days, then leave three on the old stump by the gate of Mossy Wood.",
 	},
 	"puddle": {
 		"name": "Puddle", "kind": "Mallard hen   ·   Garden duck", "scale": 0.86,
 		"facts": "Only the hens quack like this. The drakes just rasp. Wave with {wave} to call Puddle when she's following. Press {interact} beside her to pet her.",
-		"clue": "Catch six kinds of fish, in any pond. Then look at the pond in Seaside Terrace.",
 	},
 }
 
 const GROUPS: Array[String] = ["Visitors", "Bugs", "Birds", "Mammals", "Frogs & reptiles", "Water life", "Finds"]
 enum Group { VISITORS, BUGS, BIRDS, MAMMALS, REPTILES, SWIMMERS, FINDS }
+## Close-ups at built habitats have their own saved photos, separate from roaming species.
+const HABITAT_GROUPS := {
+	"bee_hotel": Group.BUGS, "butterfly_dish": Group.BUGS, "ladybug_logs": Group.BUGS,
+	"birdhouse": Group.BIRDS, "pond": Group.REPTILES,
+}
+const UNPHOTOGRAPHED := "Not photographed yet"
+const HABITAT_CLUES := {
+	"bee_hotel": "At the hotel", "butterfly_dish": "At the dish", "ladybug_logs": "On the logs",
+	"birdhouse": "On the perch", "pond": "By the pond",
+}
 ## Where the animals of fauna.gd belong.
 const FAUNA_GROUPS := {Fauna.BUG: Group.BUGS, Fauna.BIRD: Group.BIRDS, Fauna.MAMMAL: Group.MAMMALS, Fauna.REPTILE: Group.REPTILES, Fauna.SWIMMER: Group.SWIMMERS}
 ## How tall a songbird stands in its picture.
@@ -62,7 +69,7 @@ const FILTERS := {"plants": [SUGGESTED, 1, ALL, 2, 3, 4, SAVED]}
 const FISH := Market.FISH
 const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
 ## What has not been found is drawn in this.
-const SHADOW := Color("7d6a5e")
+const SHADOW := ToolIcons.SHADOW
 const COLUMNS := 5
 const TILE := Vector2(126.0, 104.0)
 ## Above the picture on a tile, as much room as there is under the name.
@@ -83,7 +90,7 @@ var _groups := HFlowContainer.new()
 ## Which part of the Varieties page to show, one of KINDS.
 var _kinds := HBoxContainer.new()
 var _shown_kind := 0
-var _habitat := "bee_hotel"
+var _habitat := "clover"
 var _visitor_model: Node3D
 var _insect_kind := FLIGHT.Kind.BUTTERFLY
 var _preview_time := 0.0
@@ -729,10 +736,19 @@ func _shadow_paint() -> StandardMaterial3D:
 	return paint
 
 
+## Flying insects use the root mesh for the body and child meshes for the wings.
+func _shadow_visitor() -> void:
+	var paint := _shadow_paint()
+	if _visitor_model is MeshInstance3D:
+		_visitor_model.material_override = paint
+	for part: MeshInstance3D in _visitor_model.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = paint
+
+
 func _wildlife_group(group: int) -> void:
 	match group:
 		Group.VISITORS:
-			_habitat = "bee_hotel"
+			_habitat = "clover"
 		Group.FINDS:
 			_habitat = "find_" + _first_find()
 		_:
@@ -757,7 +773,6 @@ static func _bits(mask: int) -> int:
 
 
 func _show_visitors(move_focus: bool) -> void:
-	var portraits := Session.garden.market.portraits
 	_empty.hide()
 	_browse.hide()
 	_illustration.hide()
@@ -768,8 +783,12 @@ func _show_visitors(move_focus: bool) -> void:
 	_grid.add_theme_constant_override("v_separation", 4)
 	var group := _group_of(_habitat)
 	var market := Session.garden.market
-	var counts: Array[int] = [portraits.size(), _bits(market.butterflies), _bits(market.birds), 0, 0, 0, Market.LOCAL.FINDS.keys().filter(func(id: String) -> bool: return market.finds.has(id)).size()]
-	var totals: Array[int] = [Market.VISITOR_GIFTS.size(), Market.WINGS.NAMES.size(), Market.WINGS.GUIDE.BIRD_NAMES.size(), 0, 0, 0, Market.LOCAL.FINDS.size()]
+	var counts: Array[int] = [Market.COMPANIONS.keys().filter(market.has_companion).size(), _bits(market.butterflies), _bits(market.birds), 0, 0, 0, Market.LOCAL.FINDS.keys().filter(func(id: String) -> bool: return market.finds.has(id)).size()]
+	var totals: Array[int] = [Market.COMPANIONS.size(), Market.WINGS.NAMES.size(), Market.WINGS.GUIDE.BIRD_NAMES.size(), 0, 0, 0, Market.LOCAL.FINDS.size()]
+	for habitat: String in HABITAT_GROUPS:
+		var section: Group = HABITAT_GROUPS[habitat]
+		totals[section] += 1
+		counts[section] += int(market.portraits.has(habitat))
 	for id: String in Fauna.KINDS:
 		totals[FAUNA_GROUPS[Fauna.KINDS[id]["group"]]] += 1
 		counts[FAUNA_GROUPS[Fauna.KINDS[id]["group"]]] += int(market.finds.has(id))
@@ -783,44 +802,20 @@ func _show_visitors(move_focus: bool) -> void:
 	if group != Group.VISITORS:
 		_show_animals(move_focus, group)
 		return
-	var companion := CozyTheme.button("Clover\nGarden companion", _show_visitor.bind("clover"))
-	companion.custom_minimum_size = Vector2(266, 65)
-	companion.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	companion.add_theme_font_size_override("font_size", 17)
-	companion.icon = ToolIcons.visitor("clover", 42)
-	_mark(companion, Session.garden.market.clover_days > 0)
-	companion.focus_entered.connect(_show_visitor.bind("clover"))
-	_grid.add_child(companion)
-	if move_focus and _habitat == "clover":
-		companion.grab_focus()
-	for id: String in PETS:
-		var pet := CozyTheme.button(PETS[id].name + "\nGarden companion", _show_visitor.bind(id))
-		pet.custom_minimum_size = companion.custom_minimum_size
-		pet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pet.add_theme_font_size_override("font_size", 17)
-		pet.icon = ToolIcons.visitor(id, 42)
-		_mark(pet, Session.garden.market.has_companion(id))
-		pet.focus_entered.connect(_show_visitor.bind(id))
+	for id: String in ["clover"] + PETS.keys():
+		var met := market.has_companion(id)
+		var words := "%s\nGarden companion" % Market.COMPANIONS[id] if met else "Garden companion\nStill to meet"
+		var pet := _wide_tile(words, ToolIcons.companion(id, 42, met), _show_visitor.bind(id))
+		_mark(pet, met)
 		_grid.add_child(pet)
 		if move_focus and _habitat == id:
 			pet.grab_focus()
-	for habitat: String in Market.VISITOR_GIFTS:
-		var guest: String = Market.VISITOR_NAMES[habitat]
-		var status := "Recorded" if portraits.has(habitat) else "How to photograph"
-		var tile := CozyTheme.button("%s\n%s" % [guest, status], _show_visitor.bind(habitat))
-		tile.custom_minimum_size = Vector2(266, 65)
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.add_theme_font_size_override("font_size", 17)
-		tile.icon = ToolIcons.visitor(habitat, 42)
-		_mark(tile, portraits.has(habitat))
-		tile.focus_entered.connect(_show_visitor.bind(habitat))
-		_grid.add_child(tile)
-		if move_focus and habitat == _habitat:
-			tile.grab_focus()
 	_show_visitor(_habitat)
 
 
 static func _group_of(habitat: String) -> Group:
+	if habitat in HABITAT_GROUPS:
+		return HABITAT_GROUPS[habitat]
 	if habitat.begins_with("find_"):
 		return Group.FINDS
 	if habitat.begins_with("wild_"):
@@ -831,7 +826,7 @@ static func _group_of(habitat: String) -> Group:
 
 
 ## All the animals of a group. First come those of this garden, with those that are about today in
-## front, then the songbirds or the butterflies and bees, then those of other gardens.
+## front, then habitat portraits, songbirds or flying insects, then those of other gardens.
 static func _animals(group: Group) -> Array[String]:
 	var listed: Array[String] = []
 	var ids := Fauna.KINDS.keys().filter(func(id: String) -> bool: return FAUNA_GROUPS[Fauna.KINDS[id]["group"]] == group)
@@ -841,6 +836,9 @@ static func _animals(group: Group) -> Array[String]:
 		for id: String in here:
 			if (id in today) == is_about:
 				listed.append("wild_" + id)
+	for habitat: String in HABITAT_GROUPS:
+		if HABITAT_GROUPS[habitat] == group:
+			listed.append(habitat)
 	if group == Group.BIRDS:
 		for i in Market.WINGS.GUIDE.BIRD_NAMES.size():
 			listed.append("bird_%d" % i)
@@ -860,22 +858,31 @@ func _show_animals(move_focus: bool, group: Group) -> void:
 	var market := Session.garden.market
 	var today := _wild_today()
 	for habitat in _animals(group):
-		var words := ""
+		var title: String
+		var hint: String
 		var picture: Texture2D
 		var seen := false
 		if habitat.begins_with("wild_"):
 			var id := habitat.trim_prefix("wild_")
 			seen = market.finds.has(id)
-			words = "%s\n%s%s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), "  ·  " + ("About today" if id in today else Place.here.title if Place.here.id in Fauna.places(id) else Place.find(Fauna.places(id)[0]).title)]
-			# Only the outline of a new one, as a hint of what to look for.
-			picture = ToolIcons.fauna(id) if seen else ToolIcons.fauna_shadow(id, SHADOW)
+			title = Fauna.KINDS[id]["name"]
+			hint = Fauna.rarity(id) + "  ·  " + ("About today" if id in today else Place.here.title if Place.here.id in Fauna.places(id) else Place.find(Fauna.places(id)[0]).title)
+			picture = ToolIcons.fauna(id)
+		elif habitat in HABITAT_GROUPS:
+			seen = market.portraits.has(habitat)
+			title = Market.VISITOR_NAMES[habitat]
+			hint = "Recorded" if seen else HABITAT_CLUES[habitat]
+			picture = ToolIcons.visitor(habitat, 42)
 		else:
 			var birds := group == Group.BIRDS
 			var i := int(habitat.trim_prefix("bird_")) if birds else Market.WINGS.IDS.find(habitat)
 			seen = ((market.birds if birds else market.butterflies) & (1 << i)) != 0
-			words = "%s\n%s" % [(Market.WINGS.GUIDE.BIRD_NAMES if birds else Market.WINGS.NAMES)[i], "Recorded" if seen else Market.WINGS.next_visit(i, Session.clock.day, Session.clock.hour, birds, market.gardens)]
+			title = (Market.WINGS.GUIDE.BIRD_NAMES if birds else Market.WINGS.NAMES)[i]
+			hint = "Recorded" if seen else Market.WINGS.next_visit(i, Session.clock.day, Session.clock.hour, birds, market.gardens)
 			picture = ToolIcons.songbird(i) if birds else ToolIcons.insect(i)
-		var tile := _wide_tile(words, picture, _show_visitor.bind(habitat))
+		if not seen:
+			picture = ToolIcons.silhouette(picture, SHADOW)
+		var tile := _wide_tile("%s\n%s" % [title if seen else UNPHOTOGRAPHED, hint], picture, _show_visitor.bind(habitat))
 		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_mark(tile, seen)
 		_grid.add_child(tile)
@@ -901,7 +908,7 @@ func _show_wild(id: String) -> void:
 	var kind: Dictionary = Fauna.KINDS[id]
 	var times: int = Session.garden.market.finds.get(id, 0)
 	var homes := " and ".join(Fauna.places(id).map(func(place_id: String) -> String: return Place.find(place_id).title))
-	_name.text = kind["name"] if times else "Not photographed yet"
+	_name.text = kind["name"] if times else UNPHOTOGRAPHED
 	_kind.text = "%s   ·   %s" % [Fauna.rarity(id), homes]
 	var seasons := Fauna.seasons_text(id)
 	var when := "%s, %s." % [seasons, Fauna.hours_text(id)]
@@ -924,8 +931,7 @@ func _show_wild(id: String) -> void:
 	_visitor_model.add_child(animal)
 	animal.snap()
 	if not times:
-		for part: MeshInstance3D in animal.find_children("*", "MeshInstance3D", true, false):
-			part.material_override = _shadow_paint()
+		_shadow_visitor()
 	var box := animal.bounds()
 	var size := 1.0 / maxf(box.size.y, maxf(box.size.x, box.size.z) * 0.75)
 	animal.scale = Vector3.ONE * size
@@ -951,7 +957,7 @@ func _show_finds(move_focus: bool) -> void:
 		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
-		tile.icon = ToolIcons.lens(seen)
+		tile.icon = ToolIcons.lens(true) if seen else ToolIcons.silhouette(ToolIcons.lens(false), SHADOW)
 		_mark(tile, seen)
 		tile.focus_entered.connect(_show_visitor.bind("find_" + id))
 		_grid.add_child(tile)
@@ -984,7 +990,7 @@ func _show_find(id: String) -> void:
 		_visitor_model.position.y = -0.3
 	else:
 		var lens := Sprite3D.new()
-		lens.texture = ToolIcons.lens(false)
+		lens.texture = ToolIcons.silhouette(ToolIcons.lens(false), SHADOW)
 		lens.pixel_size = 0.011
 		_visitor_model.add_child(lens)
 	# Pool animals are small beside their pool, so look at them from nearer by.
@@ -1000,7 +1006,7 @@ func _show_clover() -> void:
 	var market := Session.garden.market
 	_name.text = "Clover"
 	_kind.text = "Bluebird   ·   " + Market.BOND_NAMES[market.bond()]
-	_facts.text = "Plant, water, prune or pick something to meet Clover." if market.clover_days == 0 else "Clover can follow the last gardener to tend a bed or wait on her perch."
+	_facts.text = "Clover can follow the last gardener to tend a bed or wait on her perch."
 	_facts.text += " She finds seeds every third gardening day. Best friends get an extra seed."
 	var days := market.clover_days
 	var next := 3 - days % 3
@@ -1023,9 +1029,6 @@ func _show_pet(id: String) -> void:
 	_facts.text = Controls.fill(pet.facts)
 	var step := Session.garden.market.bond(id)
 	_record.text = "%s   ·   Friendship %d of %d" % [Market.BOND_NAMES[step], step, Market.BEST]
-	if not Session.garden.market.has_companion(id):
-		_facts.text = Session.garden.market.where_the_duck_is() if id == "puddle" and Session.garden.market.is_duck_waiting() else pet.clue
-		_record.text = "Still to meet"
 	_model.mesh = null
 	_model.rotation.y = PI - 0.42
 	var animal: PetModel = JuniorModel.new() if id == "junior" else TurtleModel.new() if id == "pebble" else HazelModel.new() if id == "hazel" else DuckModel.new() if id == "puddle" else ZenModel.new()
@@ -1042,31 +1045,38 @@ func _show_pet(id: String) -> void:
 
 func _show_butterfly(index: int) -> void:
 	var visit := Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, false, Session.garden.market.gardens)
-	_name.text = Market.WINGS.NAMES[index]
 	_kind.text = "%s   ·   7 AM to 6 PM" % visit
-	_facts.text = Market.WINGS.GUIDE.BUG_SCIENTIFIC[index] + "\n\n" + _where_to_look(index, false) + " Your first bug photo unlocks a free sanctuary."
-	_record.text = "In your journal" if Session.garden.market.butterflies & (1 << index) else "Still to discover"
+	var seen := (Session.garden.market.butterflies & (1 << index)) != 0
+	_flight_notes(index, false, seen)
 	_model.mesh = null
 	_model.rotation.y = 1.32 if Market.WINGS.is_bee(index) else PI
 	_insect_kind = FLIGHT.kind_of(index)
 	_visitor_model = FLIGHT.butterfly(_model, index)
+	if not seen:
+		_shadow_visitor()
 	_camera.position = Vector3(0, 0.21, 0.31) if Market.WINGS.is_bee(index) else Vector3(0, 0.62, 0.40)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 
 
-func _where_to_look(index: int, is_bird: bool) -> String:
+func _flight_notes(index: int, is_bird: bool, seen: bool) -> void:
 	var title: String = Market.WINGS.GUIDE.BIRD_NAMES[index] if is_bird else Market.WINGS.NAMES[index]
 	var where := "on low branches and rocks" if is_bird else "among wildflowers and blooming beds"
-	return Controls.fill("Lives in %s. Look %s. Use {camera} and center it within %d m. Press {use_tool} to take a photo." % [
+	_name.text = title if seen else UNPHOTOGRAPHED
+	_record.text = "In your journal" if seen else "Still to photograph"
+	_facts.text = Controls.fill("Lives in %s. Look %s. Use {camera} and center it within %d m. Press {use_tool} to take a photo." % [
 		Market.WINGS.HOMES.homes_of(title), where, Market.WINGS.photo_range(is_bird)])
+	if seen:
+		var latin: String = (Market.WINGS.GUIDE.BIRD_SCIENTIFIC if is_bird else Market.WINGS.GUIDE.BUG_SCIENTIFIC)[index]
+		_facts.text = latin + "\n\n" + _facts.text
+	if not is_bird:
+		_facts.text += " Your first bug photo unlocks a free sanctuary."
 
 
 func _show_bird(index: int) -> void:
-	_name.text = Market.WINGS.GUIDE.BIRD_NAMES[index]
 	_kind.text = "%s   ·   6–7 AM or 6–9 PM" % Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, true, Session.garden.market.gardens)
-	_facts.text = Market.WINGS.GUIDE.BIRD_SCIENTIFIC[index] + "\n\n" + _where_to_look(index, true)
-	_record.text = "In your journal" if Session.garden.market.birds & (1 << index) else "Still to discover"
+	var seen := (Session.garden.market.birds & (1 << index)) != 0
+	_flight_notes(index, true, seen)
 	_model.mesh = null
 	_model.rotation.y = 2.48
 	var bird := Robin.new()
@@ -1074,6 +1084,8 @@ func _show_bird(index: int) -> void:
 	_model.add_child(bird)
 	_visitor_model = bird
 	_seat_bird(bird)
+	if not seen:
+		_shadow_visitor()
 	_camera.position = Vector3(0, 0.36, 1.26)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
@@ -1091,7 +1103,7 @@ func _show_visitor(habitat: String) -> void:
 	if _visitor_model:
 		_visitor_model.queue_free()
 	_habitat = habitat
-	_companions.visible = habitat in Market.COMPANIONS
+	_companions.visible = habitat in Market.COMPANIONS and Session.garden.market.has_companion(habitat)
 	if habitat.begins_with("bird_"):
 		_show_bird(habitat.trim_prefix("bird_").to_int())
 		return
@@ -1105,23 +1117,30 @@ func _show_visitor(habitat: String) -> void:
 	if index >= 0:
 		_show_butterfly(index)
 		return
-	if habitat == "clover":
-		_show_clover()
-		return
-	if habitat in PETS:
-		_show_pet(habitat)
+	if habitat in Market.COMPANIONS:
+		if habitat == "clover":
+			_show_clover()
+		else:
+			_show_pet(habitat)
+		if not Session.garden.market.has_companion(habitat):
+			_name.text = "Garden companion"
+			_kind.text = "Still to meet"
+			_record.text = ""
+			_facts.text = CompanionCard.clue(habitat, Session.garden.market)
+			_shadow_visitor()
 		return
 	var bee := habitat == "bee_hotel"
-	var seen := Session.garden.market.visits.has(habitat)
-	_name.text = Market.VISITOR_NAMES[habitat]
-	_kind.text = "In your journal" if Session.garden.market.portraits.has(habitat) else Controls.fill("{camera}   Photograph within %d m" % Market.WINGS.photo_range(habitat == "birdhouse"))
+	var visited := Session.garden.market.visits.has(habitat)
+	var recorded := Session.garden.market.portraits.has(habitat)
+	_name.text = Market.VISITOR_NAMES[habitat] if recorded else UNPHOTOGRAPHED
+	_kind.text = "In your journal" if recorded else Controls.fill("{camera}   Photograph within %d m" % Market.WINGS.photo_range(habitat == "birdhouse"))
 	match habitat:
 		"bee_hotel":
-			_facts.text = "Build a bee hotel. Bees set one extra fruit on uncovered crops like cucumbers. With two kinds of flower in bloom close by, fruit can grow bigger too."
+			_facts.text = "Build a bee hotel. Bees set one extra fruit on uncovered crops like cucumbers. With two kinds of flower in bloom close by, fruit can grow bigger too." if recorded else "Build a little hotel for pollinators. Watch the holes for a visitor."
 		"butterfly_dish":
-			_facts.text = "Butterflies sip minerals from damp sand. Build a butterfly dish and keep a plant in bloom."
+			_facts.text = "Butterflies sip minerals from damp sand. Build a butterfly dish and keep a plant in bloom." if recorded else "Set out a dish of damp sand and keep a plant in bloom. Look for a visitor sipping minerals."
 		"ladybug_logs":
-			_facts.text = "Ladybugs tuck themselves into bark. Build ladybug logs and look for a spotted back on the top log."
+			_facts.text = "Ladybugs tuck themselves into bark. Build ladybug logs and look for a spotted back on the top log." if recorded else "Build a pile of logs for insects. Look for a spotted back on the top log."
 		"pond":
 			_facts.text = "Build a lily pond from the Beds group. Leave it uncovered and look on the stones above 50°F, even in the rain."
 		"birdhouse":
@@ -1131,10 +1150,10 @@ func _show_visitor(habitat: String) -> void:
 	else:
 		_facts.text += "\n\nStay in during storms and hail."
 	var gift := Species.find(Market.VISITOR_GIFTS[habitat])
-	_record.text = ("Pip sent %s." if seen else "First visit earns %s.") % gift.starts_text(gift.packet_seeds)
+	_record.text = ("Pip sent %s." if visited else "First visit earns %s.") % gift.starts_text(gift.packet_seeds)
 	_model.mesh = null
 	_model.rotation.y = 2.45
-	if bee:
+	if bee and recorded:
 		var jars := Session.garden.market.jars
 		var varieties := PackedStringArray()
 		for flavor: String in Market.HONEY:
@@ -1159,6 +1178,8 @@ func _show_visitor(habitat: String) -> void:
 			_insect_kind = FLIGHT.Kind.BEE if bee else FLIGHT.Kind.BUTTERFLY
 			_visitor_model = VISITORS.flier(_model, bee)
 			_camera.position = Vector3(0, 0.19, 0.39) if bee else Vector3(0, 0.38, 0.43)
+	if not recorded:
+		_shadow_visitor()
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 

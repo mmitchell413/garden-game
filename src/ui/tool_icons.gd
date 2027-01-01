@@ -3,6 +3,7 @@ extends RefCounted
 ## Painted sprites for the garden UI.
 
 
+const SHADOW := Color("7d6a5e")
 const NEEDS := {
 	"water": CozyTheme.Art.DROP, "warmth": CozyTheme.Art.THERMOMETER,
 	"light": CozyTheme.Art.SUN, "nutrients": CozyTheme.Art.SOIL,
@@ -197,6 +198,11 @@ static func fish(index: int) -> Texture2D:
 	return _species(FISH_START + index)
 
 
+static func companion(id: String, size: int, met: bool) -> Texture2D:
+	var icon := visitor(id, size)
+	return icon if met else silhouette(icon, SHADOW)
+
+
 static func visitor(habitat: String, size := 44) -> Texture2D:
 	const VISITORS := {
 		"clover": Detail.CLOVER, "zen": Detail.ZEN, "junior": Detail.JUNIOR, "pebble": Detail.PEBBLE, "hazel": Detail.HAZEL, "puddle": Detail.PUDDLE, "pond": Detail.FROG,
@@ -301,10 +307,11 @@ static func shadow(id: String, color: Color, size := 54) -> Texture2D:
 	return _cache[key]
 
 
-static func fauna_shadow(id: String, color: Color) -> Texture2D:
-	var key := "fauna_shadow:%s:%s" % [id, color.to_html()]
+## Reuse the outline of a cached portrait without tinting the original.
+static func silhouette(icon: Texture2D, color: Color) -> Texture2D:
+	var key := "silhouette:%d:%s" % [icon.get_instance_id(), color.to_html()]
 	if not _cache.has(key):
-		_cache[key] = _outline(fauna(id), color, 42)
+		_cache[key] = _outline(icon, color, icon.get_width())
 	return _cache[key]
 
 

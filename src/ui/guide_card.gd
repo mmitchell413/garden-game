@@ -27,7 +27,7 @@ const LESSONS := [
 		["Earn your first coins", "Take your harvest through the far gate to the market. Check Today → Overview for neighbors’ requests before selling. Keep what they need and sell the rest."],
 		["Open another garden", "Compare gardens in Places → Gardens. Walk to the round door of the Mole Road and press {interact}. Choose Open, check what you’ll have left, then choose Spend. Guests need the host’s permission to trade."],
 		["Travel and tend", "At the round door, choose Go beside an open garden. Everyone travels together. Tend your beds before leaving. Ripe crops wait for you, and Today → Overview lists your other gardens."],
-		["A cat on the cottage path", "Harvest from a garden bed. The radishes by the gate don’t count. Press {interact} to greet Zen on the cottage path in Cottage Hollow. Junior waits by the gate from day 3. Call them with {wave} or ask them to stay in Journal → Companions."],
+		["A cat on the cottage path", "Harvest from a garden bed. The radishes by the gate don’t count. Press {interact} to greet the cat on the cottage path in Cottage Hollow. A dog waits by the gate from day 3. Call them with {wave} or ask them to stay in Journal → Companions."],
 		["Wildlife close-ups", "Check Journal → Wildlife for places and times. Press {camera} and center the animal. Move closer until you see Ready for journal, then press {use_tool}. Zoom with {right_tool} to frame the shot. Revisit your pictures in Journal → Photos."],
 	],
 ]

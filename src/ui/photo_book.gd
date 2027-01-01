@@ -116,7 +116,6 @@ func _ready() -> void:
 	title.add_spacer(false)
 	title.add_child(_number)
 	add_child(_prints)
-	_first_photo.texture = ToolIcons.visitor("clover", 124)
 	_first_photo.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	_prints.add_child(_first_photo)
 	_prints.add_child(_sheet)
@@ -332,6 +331,8 @@ func _refresh() -> void:
 	var count := album.pictures.size()
 	_sheet.visible = _is_sheet and count > 0
 	_first_photo.visible = count == 0
+	if count == 0:
+		_first_photo.texture = ToolIcons.companion("clover", 124, Session.garden.market.has_companion("clover"))
 	_back.text = "Take your first photo" if album.pictures.is_empty() else "Camera"
 	_photo.visible = not _is_sheet
 	for button in [_all, _pin, _delete]:
