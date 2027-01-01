@@ -729,6 +729,15 @@ func _shadow_paint() -> StandardMaterial3D:
 	return paint
 
 
+## Flying insects use the root mesh for the body and child meshes for the wings.
+func _shadow_visitor() -> void:
+	var paint := _shadow_paint()
+	if _visitor_model is MeshInstance3D:
+		_visitor_model.material_override = paint
+	for part: MeshInstance3D in _visitor_model.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = paint
+
+
 func _wildlife_group(group: int) -> void:
 	match group:
 		Group.VISITORS:
@@ -812,6 +821,8 @@ func _show_visitors(move_focus: bool) -> void:
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
 		tile.icon = ToolIcons.visitor(habitat, 42)
+		if not portraits.has(habitat):
+			tile.icon = ToolIcons.silhouette(tile.icon, SHADOW)
 		_mark(tile, portraits.has(habitat))
 		tile.focus_entered.connect(_show_visitor.bind(habitat))
 		_grid.add_child(tile)
@@ -867,14 +878,15 @@ func _show_animals(move_focus: bool, group: Group) -> void:
 			var id := habitat.trim_prefix("wild_")
 			seen = market.finds.has(id)
 			words = "%s\n%s%s" % [Fauna.KINDS[id]["name"] if seen else "Not photographed yet", Fauna.rarity(id), "  ·  " + ("About today" if id in today else Place.here.title if Place.here.id in Fauna.places(id) else Place.find(Fauna.places(id)[0]).title)]
-			# Only the outline of a new one, as a hint of what to look for.
-			picture = ToolIcons.fauna(id) if seen else ToolIcons.fauna_shadow(id, SHADOW)
+			picture = ToolIcons.fauna(id)
 		else:
 			var birds := group == Group.BIRDS
 			var i := int(habitat.trim_prefix("bird_")) if birds else Market.WINGS.IDS.find(habitat)
 			seen = ((market.birds if birds else market.butterflies) & (1 << i)) != 0
 			words = "%s\n%s" % [(Market.WINGS.GUIDE.BIRD_NAMES if birds else Market.WINGS.NAMES)[i], "Recorded" if seen else Market.WINGS.next_visit(i, Session.clock.day, Session.clock.hour, birds, market.gardens)]
 			picture = ToolIcons.songbird(i) if birds else ToolIcons.insect(i)
+		if not seen:
+			picture = ToolIcons.silhouette(picture, SHADOW)
 		var tile := _wide_tile(words, picture, _show_visitor.bind(habitat))
 		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_mark(tile, seen)
@@ -924,8 +936,7 @@ func _show_wild(id: String) -> void:
 	_visitor_model.add_child(animal)
 	animal.snap()
 	if not times:
-		for part: MeshInstance3D in animal.find_children("*", "MeshInstance3D", true, false):
-			part.material_override = _shadow_paint()
+		_shadow_visitor()
 	var box := animal.bounds()
 	var size := 1.0 / maxf(box.size.y, maxf(box.size.x, box.size.z) * 0.75)
 	animal.scale = Vector3.ONE * size
@@ -951,7 +962,7 @@ func _show_finds(move_focus: bool) -> void:
 		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_font_size_override("font_size", 17)
-		tile.icon = ToolIcons.lens(seen)
+		tile.icon = ToolIcons.lens(true) if seen else ToolIcons.silhouette(ToolIcons.lens(false), SHADOW)
 		_mark(tile, seen)
 		tile.focus_entered.connect(_show_visitor.bind("find_" + id))
 		_grid.add_child(tile)
@@ -984,7 +995,7 @@ func _show_find(id: String) -> void:
 		_visitor_model.position.y = -0.3
 	else:
 		var lens := Sprite3D.new()
-		lens.texture = ToolIcons.lens(false)
+		lens.texture = ToolIcons.silhouette(ToolIcons.lens(false), SHADOW)
 		lens.pixel_size = 0.011
 		_visitor_model.add_child(lens)
 	# Pool animals are small beside their pool, so look at them from nearer by.
@@ -1045,11 +1056,14 @@ func _show_butterfly(index: int) -> void:
 	_name.text = Market.WINGS.NAMES[index]
 	_kind.text = "%s   ·   7 AM to 6 PM" % visit
 	_facts.text = Market.WINGS.GUIDE.BUG_SCIENTIFIC[index] + "\n\n" + _where_to_look(index, false) + " Your first bug photo unlocks a free sanctuary."
-	_record.text = "In your journal" if Session.garden.market.butterflies & (1 << index) else "Still to discover"
+	var seen := (Session.garden.market.butterflies & (1 << index)) != 0
+	_record.text = "In your journal" if seen else "Still to discover"
 	_model.mesh = null
 	_model.rotation.y = 1.32 if Market.WINGS.is_bee(index) else PI
 	_insect_kind = FLIGHT.kind_of(index)
 	_visitor_model = FLIGHT.butterfly(_model, index)
+	if not seen:
+		_shadow_visitor()
 	_camera.position = Vector3(0, 0.21, 0.31) if Market.WINGS.is_bee(index) else Vector3(0, 0.62, 0.40)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
@@ -1066,7 +1080,8 @@ func _show_bird(index: int) -> void:
 	_name.text = Market.WINGS.GUIDE.BIRD_NAMES[index]
 	_kind.text = "%s   ·   6–7 AM or 6–9 PM" % Market.WINGS.next_visit(index, Session.clock.day, Session.clock.hour, true, Session.garden.market.gardens)
 	_facts.text = Market.WINGS.GUIDE.BIRD_SCIENTIFIC[index] + "\n\n" + _where_to_look(index, true)
-	_record.text = "In your journal" if Session.garden.market.birds & (1 << index) else "Still to discover"
+	var seen := (Session.garden.market.birds & (1 << index)) != 0
+	_record.text = "In your journal" if seen else "Still to discover"
 	_model.mesh = null
 	_model.rotation.y = 2.48
 	var bird := Robin.new()
@@ -1074,6 +1089,8 @@ func _show_bird(index: int) -> void:
 	_model.add_child(bird)
 	_visitor_model = bird
 	_seat_bird(bird)
+	if not seen:
+		_shadow_visitor()
 	_camera.position = Vector3(0, 0.36, 1.26)
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
@@ -1159,6 +1176,8 @@ func _show_visitor(habitat: String) -> void:
 			_insect_kind = FLIGHT.Kind.BEE if bee else FLIGHT.Kind.BUTTERFLY
 			_visitor_model = VISITORS.flier(_model, bee)
 			_camera.position = Vector3(0, 0.19, 0.39) if bee else Vector3(0, 0.38, 0.43)
+	if not Session.garden.market.portraits.has(habitat):
+		_shadow_visitor()
 	_camera.rotation.x = -atan2(_camera.position.y, _camera.position.z)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 

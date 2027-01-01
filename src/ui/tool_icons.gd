@@ -301,10 +301,11 @@ static func shadow(id: String, color: Color, size := 54) -> Texture2D:
 	return _cache[key]
 
 
-static func fauna_shadow(id: String, color: Color) -> Texture2D:
-	var key := "fauna_shadow:%s:%s" % [id, color.to_html()]
+## Reuse the outline of a cached portrait without tinting the original.
+static func silhouette(icon: Texture2D, color: Color) -> Texture2D:
+	var key := "silhouette:%d:%s" % [icon.get_instance_id(), color.to_html()]
 	if not _cache.has(key):
-		_cache[key] = _outline(fauna(id), color, 42)
+		_cache[key] = _outline(icon, color, icon.get_width())
 	return _cache[key]
 
 

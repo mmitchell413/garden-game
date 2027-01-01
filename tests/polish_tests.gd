@@ -1783,6 +1783,27 @@ func _test_album(menu: GardenMenu, room: Vector2) -> void:
 	DirAccess.remove_absolute(album.folder())
 
 
+func _test_wildlife_pictures(journal: JournalCard) -> void:
+	var market := Session.garden.market
+	var before := [market.butterflies, market.birds]
+	for group: JournalCard.Group in [JournalCard.Group.BUGS, JournalCard.Group.BIRDS]:
+		var bird := group == JournalCard.Group.BIRDS
+		var id: String = "bird_0" if bird else Market.WINGS.IDS[0]
+		var original := ToolIcons.songbird(0) if bird else ToolIcons.insect(0)
+		var index := JournalCard._animals(group).find(id)
+		for seen: bool in [false, true]:
+			market.birds = int(seen)
+			market.butterflies = int(seen)
+			journal._wildlife_group(group)
+			var tile: Button = journal._grid.get_child(index)
+			_equal(tile.icon == original, seen, id + " shows its painted icon only after a photo")
+			tile.pressed.emit()
+			var part: MeshInstance3D = journal._visitor_model.find_children("*", "MeshInstance3D", true, false)[0]
+			_equal(part.material_override is StandardMaterial3D and part.material_override.albedo_color == JournalCard.SHADOW, not seen, id + " preview matches its icon")
+	market.butterflies = before[0]
+	market.birds = before[1]
+
+
 ## Every page has to open and to fit the smallest screen, at the largest text.
 func _test_garden_menu() -> void:
 	var small := SubViewport.new()
@@ -1803,6 +1824,7 @@ func _test_garden_menu() -> void:
 			_check(menu._card.get_combined_minimum_size() <= room, "%s fits, at %s" % [page, menu._card.get_combined_minimum_size()])
 			if page != "wildlife":
 				continue
+			_test_wildlife_pictures(menu._journal)
 			for group in menu._journal._groups.get_child_count():
 				menu._journal._wildlife_group(group)
 				for i in 3:
