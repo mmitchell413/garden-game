@@ -3,6 +3,7 @@ extends RefCounted
 ## Painted sprites for the garden UI.
 
 
+const SHADOW := Color("7d6a5e")
 const NEEDS := {
 	"water": CozyTheme.Art.DROP, "warmth": CozyTheme.Art.THERMOMETER,
 	"light": CozyTheme.Art.SUN, "nutrients": CozyTheme.Art.SOIL,
@@ -195,6 +196,11 @@ static func songbird(index: int) -> Texture2D:
 
 static func fish(index: int) -> Texture2D:
 	return _species(FISH_START + index)
+
+
+static func companion(id: String, size: int, met: bool) -> Texture2D:
+	var icon := visitor(id, size)
+	return icon if met else silhouette(icon, SHADOW)
 
 
 static func visitor(habitat: String, size := 44) -> Texture2D:

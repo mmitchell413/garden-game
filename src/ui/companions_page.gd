@@ -95,6 +95,8 @@ class CompanionCard extends PanelContainer:
 	var id: String
 	## The tile that opens this card.
 	var tile: Button
+	var portrait := TextureRect.new()
+	var title := CozyTheme.heading("", 38)
 	## A piece of its own that can be made now and nobody has yet.
 	var piece := ""
 	var make := CozyTheme.secondary(CozyTheme.button("", func() -> void: wanted.emit(piece)))
@@ -123,11 +125,9 @@ class CompanionCard extends PanelContainer:
 		who.custom_minimum_size.x = 210.0
 		who.alignment = BoxContainer.ALIGNMENT_CENTER
 		halves.add_child(who)
-		var portrait := TextureRect.new()
-		portrait.texture = ToolIcons.visitor(id, 118)
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		who.add_child(portrait)
-		for part: Control in [CozyTheme.heading(Market.COMPANIONS[id], 38), steps, bond]:
+		for part: Control in [title, steps, bond]:
 			if part is Label:
 				(part as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			who.add_child(part)
@@ -146,12 +146,39 @@ class CompanionCard extends PanelContainer:
 			for button: Button in pair:
 				button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				actions.add_child(button)
-		away.accessibility_name = "Take a break, " + Market.COMPANIONS[id]
+
+
+	## Both journal pages give the same lead until this friend joins.
+	static func clue(id: String, market: Market) -> String:
+		var text: String = CLUES[id]
+		if id == "zen" and market.pickings > 0:
+			text = Market.ZEN_READY
+		elif id == "pebble" and market.prairie_picks >= Market.PEBBLE_PICKS:
+			text = "Something stirred in Prairie Rise. Look for a big oak leaf just outside the garden gate."
+		elif id == "pebble" and market.prairie_picks > 0:
+			text += "\nPicked so far: %d of %d." % [market.prairie_picks, Market.PEBBLE_PICKS]
+		elif id == "hazel" and market.cones_left:
+			text = "A red squirrel has found your pinecones. Say hello at the old stump by the gate of Mossy Wood."
+		elif id == "hazel" and market.is_stump_bare():
+			text = "Leave three pinecones on the old stump by the gate of Mossy Wood."
+		elif id == "hazel" and market.cone_days > 0:
+			text += "\nDays so far: %d of %d." % [market.cone_days, Market.HAZEL_DAYS]
+		elif id == "puddle" and market.is_duck_waiting():
+			text = market.where_the_duck_is()
+		elif id == "puddle" and not market.fish_records.is_empty():
+			text += "\nKinds so far: %d of %d." % [market.fish_records.size(), Market.PUDDLE_KINDS]
+		return text
 
 
 	func refresh() -> void:
 		var market := Session.garden.market
 		var met := market.has_companion(id)
+		tile.text = Market.COMPANIONS[id] if met else "???"
+		tile.accessibility_name = tile.text if met else "Unknown companion %d" % (tile.get_index() + 1)
+		tile.icon = ToolIcons.companion(id, 44, met)
+		portrait.texture = ToolIcons.companion(id, 118, met)
+		title.text = tile.text
+		away.accessibility_name = "Take a break, " + tile.text
 		var mode := market.companion_mode(id)
 		var focused: Button = null
 		for button: Button in [help, make, command, away]:
@@ -169,23 +196,7 @@ class CompanionCard extends PanelContainer:
 		make.visible = false
 		if not met:
 			status.text = "Waiting to meet you"
-			note.text = CLUES[id]
-			if id == "zen" and market.pickings > 0:
-				note.text = Market.ZEN_READY
-			elif id == "pebble" and market.prairie_picks >= Market.PEBBLE_PICKS:
-				note.text = "Something stirred in Prairie Rise. Look for a big oak leaf just outside the garden gate."
-			elif id == "pebble" and market.prairie_picks > 0:
-				note.text += "\nPicked so far: %d of %d." % [market.prairie_picks, Market.PEBBLE_PICKS]
-			elif id == "hazel" and market.cones_left:
-				note.text = "A red squirrel has found your pinecones. Say hello at the old stump by the gate of Mossy Wood."
-			elif id == "hazel" and market.is_stump_bare():
-				note.text = "Leave three pinecones on the old stump by the gate of Mossy Wood."
-			elif id == "hazel" and market.cone_days > 0:
-				note.text += "\nDays so far: %d of %d." % [market.cone_days, Market.HAZEL_DAYS]
-			elif id == "puddle" and market.is_duck_waiting():
-				note.text = market.where_the_duck_is()
-			elif id == "puddle" and not market.fish_records.is_empty():
-				note.text += "\nKinds so far: %d of %d." % [market.fish_records.size(), Market.PUDDLE_KINDS]
+			note.text = clue(id, market)
 			return
 		bond.text = "%s   ·   %d of %d" % [Market.BOND_NAMES[step], step, Market.BEST]
 		var words: Array = TALENTS[id]
@@ -295,8 +306,7 @@ func _ready() -> void:
 		var card := CompanionCard.new(id)
 		card.wanted.connect(func(piece: String) -> void: link.emit("craft", piece, ""))
 		_cards.append(card)
-		var tile := CozyTheme.tab(Market.COMPANIONS[id], show_friend.bind(id))
-		tile.icon = ToolIcons.visitor(id, 44)
+		var tile := CozyTheme.tab("???", show_friend.bind(id))
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.focus_entered.connect(show_friend.bind(id))
 		card.tile = tile
@@ -321,10 +331,10 @@ func show_friend(id: String) -> void:
 
 
 func refresh() -> void:
-	_hint.text = "Pet them or garden with them, and friendship grows a step a day. Each day, Clover and one other friend help."
+	_hint.text = "Pet them or garden with them, and friendship grows a step a day."
+	if Session.garden.market.has_companion("clover"):
+		_hint.text += " Each day, Clover and one other friend help."
 	if Session.mode in [Session.Mode.HOST, Session.Mode.GUEST]:
 		_hint.text = "Everyone shares these friends. " + _hint.text
-	for i in _cards.size():
-		_cards[i].refresh()
-		var is_met := Session.garden.market.has_companion(_cards[i].id)
-		(_friends.get_child(i) as Button).add_theme_color_override("icon_normal_color", Color.WHITE if is_met else Color(1, 1, 1, 0.45))
+	for card in _cards:
+		card.refresh()

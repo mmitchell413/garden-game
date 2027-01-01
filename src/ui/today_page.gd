@@ -63,7 +63,7 @@ func refresh() -> void:
 		_left.add_child(CozyTheme.heading("Something to find", 26))
 		var finds := MenuParts.slip(_left)
 		for clue in clues:
-			MenuParts.line(finds, ToolIcons.visitor("clover", 36), clue)
+			MenuParts.line(finds, ToolIcons.companion("clover", 36, market.has_companion("clover")), clue)
 
 	if not market.requests.is_empty():
 		_right.add_child(CozyTheme.heading("Neighbors would like", 26))

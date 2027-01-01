@@ -7,32 +7,29 @@ signal chosen(packet: String)
 signal naming_wanted(variety: String)
 signal companions_wanted(id: String)
 
+const CompanionCard := preload("res://src/ui/companions_page.gd").CompanionCard
+
 ## The four-legged companions, and how large they stand on the page.
 const PETS := {
 	"zen": {
-		"clue": Market.ZEN_TASK,
 		"name": "Zen", "kind": "Tuxedo cat   ·   Garden cat", "scale": 0.46,
 		"facts": "When Zen is following, wave with {wave} to call him over. Press {interact} beside him to pet him, even when he's staying.",
 	},
 	"junior": {
 		"name": "Junior", "kind": "Golden retriever   ·   Garden dog", "scale": 0.41,
 		"facts": "When Junior is following, wave with {wave} and he comes running. Press {interact} beside him to pet him. Pet him again for a belly rub.",
-		"clue": "Somebody golden may come by the garden gate in Cottage Hollow on day 3 or later.",
 	},
 	"pebble": {
 		"name": "Pebble", "kind": "Ornate box turtle   ·   Garden turtle", "scale": 0.92,
 		"facts": "Pebble keeps her own pace, but she always turns up. Wave with {wave} to call her when she's following. Press {interact} beside her to pet her.",
-		"clue": "Pick five plants in Prairie Rise, then look for a big oak leaf just outside the garden gate.",
 	},
 	"hazel": {
 		"name": "Hazel", "kind": "Red squirrel   ·   Garden squirrel", "scale": 0.58,
 		"facts": "Hazel is never still for long. Wave with {wave} to call her when she's following. Press {interact} beside her to pet her.",
-		"clue": "Gather pinecones on five different days, then leave three on the old stump by the gate of Mossy Wood.",
 	},
 	"puddle": {
 		"name": "Puddle", "kind": "Mallard hen   ·   Garden duck", "scale": 0.86,
 		"facts": "Only the hens quack like this. The drakes just rasp. Wave with {wave} to call Puddle when she's following. Press {interact} beside her to pet her.",
-		"clue": "Catch six kinds of fish, in any pond. Then look at the pond in Seaside Terrace.",
 	},
 }
 
@@ -62,7 +59,7 @@ const FILTERS := {"plants": [SUGGESTED, 1, ALL, 2, 3, 4, SAVED]}
 const FISH := Market.FISH
 const RIBBONS := preload("res://src/garden/garden_ribbons.gd")
 ## What has not been found is drawn in this.
-const SHADOW := Color("7d6a5e")
+const SHADOW := ToolIcons.SHADOW
 const COLUMNS := 5
 const TILE := Vector2(126.0, 104.0)
 ## Above the picture on a tile, as much room as there is under the name.
@@ -792,24 +789,11 @@ func _show_visitors(move_focus: bool) -> void:
 	if group != Group.VISITORS:
 		_show_animals(move_focus, group)
 		return
-	var companion := CozyTheme.button("Clover\nGarden companion", _show_visitor.bind("clover"))
-	companion.custom_minimum_size = Vector2(266, 65)
-	companion.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	companion.add_theme_font_size_override("font_size", 17)
-	companion.icon = ToolIcons.visitor("clover", 42)
-	_mark(companion, Session.garden.market.clover_days > 0)
-	companion.focus_entered.connect(_show_visitor.bind("clover"))
-	_grid.add_child(companion)
-	if move_focus and _habitat == "clover":
-		companion.grab_focus()
-	for id: String in PETS:
-		var pet := CozyTheme.button(PETS[id].name + "\nGarden companion", _show_visitor.bind(id))
-		pet.custom_minimum_size = companion.custom_minimum_size
-		pet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pet.add_theme_font_size_override("font_size", 17)
-		pet.icon = ToolIcons.visitor(id, 42)
-		_mark(pet, Session.garden.market.has_companion(id))
-		pet.focus_entered.connect(_show_visitor.bind(id))
+	for id: String in ["clover"] + PETS.keys():
+		var met := market.has_companion(id)
+		var words := "%s\nGarden companion" % Market.COMPANIONS[id] if met else "Garden companion\nStill to meet"
+		var pet := _wide_tile(words, ToolIcons.companion(id, 42, met), _show_visitor.bind(id))
+		_mark(pet, met)
 		_grid.add_child(pet)
 		if move_focus and _habitat == id:
 			pet.grab_focus()
@@ -1011,7 +995,7 @@ func _show_clover() -> void:
 	var market := Session.garden.market
 	_name.text = "Clover"
 	_kind.text = "Bluebird   ·   " + Market.BOND_NAMES[market.bond()]
-	_facts.text = "Plant, water, prune or pick something to meet Clover." if market.clover_days == 0 else "Clover can follow the last gardener to tend a bed or wait on her perch."
+	_facts.text = "Clover can follow the last gardener to tend a bed or wait on her perch."
 	_facts.text += " She finds seeds every third gardening day. Best friends get an extra seed."
 	var days := market.clover_days
 	var next := 3 - days % 3
@@ -1034,9 +1018,6 @@ func _show_pet(id: String) -> void:
 	_facts.text = Controls.fill(pet.facts)
 	var step := Session.garden.market.bond(id)
 	_record.text = "%s   ·   Friendship %d of %d" % [Market.BOND_NAMES[step], step, Market.BEST]
-	if not Session.garden.market.has_companion(id):
-		_facts.text = Session.garden.market.where_the_duck_is() if id == "puddle" and Session.garden.market.is_duck_waiting() else pet.clue
-		_record.text = "Still to meet"
 	_model.mesh = null
 	_model.rotation.y = PI - 0.42
 	var animal: PetModel = JuniorModel.new() if id == "junior" else TurtleModel.new() if id == "pebble" else HazelModel.new() if id == "hazel" else DuckModel.new() if id == "puddle" else ZenModel.new()
@@ -1108,7 +1089,7 @@ func _show_visitor(habitat: String) -> void:
 	if _visitor_model:
 		_visitor_model.queue_free()
 	_habitat = habitat
-	_companions.visible = habitat in Market.COMPANIONS
+	_companions.visible = habitat in Market.COMPANIONS and Session.garden.market.has_companion(habitat)
 	if habitat.begins_with("bird_"):
 		_show_bird(habitat.trim_prefix("bird_").to_int())
 		return
@@ -1122,11 +1103,17 @@ func _show_visitor(habitat: String) -> void:
 	if index >= 0:
 		_show_butterfly(index)
 		return
-	if habitat == "clover":
-		_show_clover()
-		return
-	if habitat in PETS:
-		_show_pet(habitat)
+	if habitat in Market.COMPANIONS:
+		if habitat == "clover":
+			_show_clover()
+		else:
+			_show_pet(habitat)
+		if not Session.garden.market.has_companion(habitat):
+			_name.text = "Garden companion"
+			_kind.text = "Still to meet"
+			_record.text = ""
+			_facts.text = CompanionCard.clue(habitat, Session.garden.market)
+			_shadow_visitor()
 		return
 	var bee := habitat == "bee_hotel"
 	var seen := Session.garden.market.visits.has(habitat)
