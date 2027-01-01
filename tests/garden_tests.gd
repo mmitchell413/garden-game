@@ -1891,9 +1891,11 @@ func _test_companion() -> void:
 	var market := Session.garden.market
 	Session.use_tool(Garden.Tool.TROWEL, BED, "radish")
 	_equal(market.clover_days, 0, "a failed planting does not count")
+	market.bonds["zen"] = 2
 	for tool in [Garden.Tool.SHOVEL, Garden.Tool.TROWEL, Garden.Tool.CAN]:
 		Session.use_tool(tool, BED, "radish")
 	_equal(market.clover_days, 1, "planting and watering together count once")
+	_check(market.todays_notes.has(Market.NEW_STEPS.zen[3]), "Zen's news has its own entry when Clover also has news")
 	var garden := Garden.from_dictionary(Session.garden.to_dictionary())
 	Session.leave()
 	market = garden.market

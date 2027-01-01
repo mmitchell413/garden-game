@@ -54,7 +54,10 @@ func refresh() -> void:
 	if not morning.is_empty():
 		_left.add_child(CozyTheme.heading(morning_title, 26))
 		var report := MenuParts.slip(_left)
+		report.add_theme_constant_override("separation", 7)
 		for note in morning:
+			if report.get_child_count() > 0:
+				report.add_child(HSeparator.new())
 			MenuParts.line(report, null, Controls.fill(note))
 
 	var told := morning.map(func(note: String) -> String: return Controls.fill(note))
